@@ -6,11 +6,17 @@
 //  - points shared/live.js at the games server through Discord's proxy (/play, a URL Mapping in the portal);
 //  - loads the Rajdhani font from this site (Google Fonts is outside the proxy);
 //  - adds a "Games" button that goes back to the picker, and says hello to Discord (vendor SDK).
+// Discord only takes the SDK's hello once per launch, so the picker page never goes away: it opens each game in a
+// full-screen frame on top of itself (discord/hub.js), and a game page in that frame borrows the picker's details
+// instead of starting the SDK again.
 // Everyone in the same voice call is in the same "call" (Discord's instance id): the server keeps one room per
 // game per call, so when one person opens Poker, the others' picker shows it and takes them there.
 window.AceDiscord = (() => {
   const q = new URLSearchParams(location.search);
   const inDiscord = /\.discordsays\.com$/.test(location.hostname);
+  let picker = null;                             // the picker page this game is framed in, if it is
+  try { if (window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub) picker = window.parent.AceDiscord; } catch { /* not ours */ }
+  if (picker) return framed(picker);
   const ss = {
     get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* blocked storage: keep going */ } },
@@ -49,7 +55,35 @@ window.AceDiscord = (() => {
   };
   // Kept for the picker's "who's playing what": which game this page is.
   api.game = (location.pathname.split("/")[1] || "").toLowerCase();
+  extras(api);
 
+  // The SDK needs frame_id in the address when it starts, so it starts now, before a game tidies the address.
+  // The picker signs in (it knows the app id from the games server); game pages only say hello.
+  if (inDiscord) {
+    if (!/[?&]frame_id=/.test(location.search)) history.replaceState(history.state, "", location.pathname + "?" + saved.query + (q.get("room") ? "&room=" + encodeURIComponent(q.get("room")) : ""));
+    document.write('<script src="/shared/vendor/discord-sdk.js?v=2.5.0"><\/script><script src="/shared/discord-hello.js?v=20261129b"><\/script>');
+  }
+  return api;
+
+  // A game opened from the picker, in its frame: same games server and call, and "Games" just closes the frame.
+  function framed(p) {
+    document.documentElement.classList.add("in-discord");
+    const a = {
+      inDiscord: p.inDiscord, hub: false, framed: true, call: p.call, play: p.play, socketPath: p.socketPath,
+      clientId: p.clientId, store: p.store, sdk: null,
+      go(folder, extra) {
+        if (!folder || folder === "discord") p.closeGame();
+        else location.href = "/" + folder + "/" + (extra ? "?" + extra : "");
+      },
+      game: (location.pathname.split("/")[1] || "").toLowerCase(),
+    };
+    extras(a);
+    return a;
+  }
+
+  // The font, the "Games" button and links that stay inside the activity.
+  function extras(api) {
+  const hub = api.hub;
   const font = document.createElement("style");
   font.textContent = ["600", "700"].map(w => `@font-face{font-family:"Rajdhani";font-style:normal;font-weight:${w};font-display:swap;src:url(/shared/fonts/rajdhani-${w}.woff2) format("woff2")}`).join("");
   document.head.appendChild(font);
@@ -87,11 +121,5 @@ window.AceDiscord = (() => {
     api.go(folder || "discord", u.search.slice(1));
   });
 
-  // The SDK needs frame_id in the address when it starts, so it starts now, before a game tidies the address.
-  // The picker signs in (it knows the app id from the games server); game pages only say hello.
-  if (inDiscord) {
-    if (!/[?&]frame_id=/.test(location.search)) history.replaceState(history.state, "", location.pathname + "?" + saved.query + (q.get("room") ? "&room=" + encodeURIComponent(q.get("room")) : ""));
-    document.write('<script src="/shared/vendor/discord-sdk.js?v=2.5.0"><\/script><script src="/shared/discord-hello.js?v=20261129"><\/script>');
   }
-  return api;
 })();
