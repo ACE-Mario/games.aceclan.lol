@@ -88,3 +88,7 @@ body.stage-open .stage-shade { opacity: 1; pointer-events: auto; }
   .stage-toast { animation: none; }
   body.in-stage .stage-drawer, .stage-shade { transition: none; }
 }
+
+/* Fit-to-screen pages (stage.js shrinks the column): no forced full height, slim top margin. */
+body.stage-fit.in-stage .layout { padding-block: 54px 0; }
+body.stage-fit.in-stage .board-col { min-height: 0; justify-content: flex-start; gap: 10px; }

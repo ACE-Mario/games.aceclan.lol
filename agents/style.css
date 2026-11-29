@@ -427,3 +427,5 @@
 @media (prefers-reduced-motion: reduce) {
   #boardView .card.just, #boardView .card.just::after { animation: none; }
 }
+body.stage-fit #boardView .board-col { min-height: 0; padding-top: 0; margin-top: 50px; }
+body.stage-fit #boardView.layout { padding-block: 10px 0; }
