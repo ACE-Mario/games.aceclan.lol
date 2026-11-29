@@ -8,7 +8,7 @@
 
   // Square n (1-100) -> centre in board percent. Row 1 runs left to right along the bottom.
   function xy(n) {
-    if (n <= 0) return { x: 4, y: 97 };       // not on the board yet: wait in the corner by square 1
+    if (n <= 0) return { x: 5, y: 94 };       // not on the board yet: wait on the START square
     const row = Math.floor((n - 1) / 10), col = (n - 1) % 10;
     const c = row % 2 ? 9 - col : col;
     return { x: c * 10 + 5, y: 100 - (row * 10 + 5) };
@@ -27,7 +27,7 @@
       for (let c = 0; c < 10; c++) {
         const n = r * 10 + (r % 2 ? 9 - c : c) + 1;
         const d = document.createElement("div");
-        d.className = "sq" + (n === 100 ? " end" : (n % 7 === 0 ? " c" + (n % 4 + 1) : ""));
+        d.className = "sq" + (n === 100 ? " end" : n === 1 ? " start" : (n % 7 === 0 ? " c" + (n % 4 + 1) : ""));
         d.textContent = n;
         sq.appendChild(d);
       }
@@ -232,25 +232,41 @@
     }
     lastRoll = last ? last.n : 0;
 
-    // Who's where: an avatar per player, glowing on their turn.
+    // The race: an avatar per player with a progress bar, glowing on their turn.
     const racers = $("racers");
     racers.innerHTML = "";
+    const best = Math.max(0, ...pos);
     s.seats.forEach((x, i) => {
       const li = document.createElement("li");
-      li.className = api.inGame && i === s.turn ? "turn" : "";
+      li.className = (api.inGame && i === s.turn ? "turn " : "") + (i === s.mySeat ? "me " : "") + (s.started && best > 0 && pos[i] === best ? "lead" : "");
+      li.style.setProperty("--av", AceFX.color(i));
       li.appendChild(AceFX.avatar(x.name, i, api.inGame && i === s.turn ? "turn" : ""));
-      const t = document.createElement("span");
-      t.innerHTML = "<b></b><small></small>";
-      t.querySelector("b").textContent = x.name + (i === s.mySeat ? " (you)" : "");
-      t.querySelector("small").textContent = !s.started ? COLOR_NAMES[i] : pos[i] ? `square ${pos[i]}` : "at the start";
-      li.appendChild(t);
+      const b = document.createElement("b");
+      b.textContent = x.name + (i === s.mySeat ? " (you)" : "");
+      const em = document.createElement("em");
+      em.textContent = !s.started ? COLOR_NAMES[i] : pos[i] ? pos[i] : "start";
+      const bar = document.createElement("span");
+      bar.className = "bar";
+      bar.innerHTML = "<i></i>";
+      bar.firstChild.style.setProperty("--p", (s.started ? pos[i] || 0 : 0) + "%");
+      li.append(b, em, bar);
       racers.appendChild(li);
     });
 
     const myTurn = api.inGame && s.mySeat === s.turn;
     $("rollBtn").hidden = !api.inGame;
     $("rollBtn").disabled = !myTurn;
+    $("tray").disabled = !myTurn;
     $("rollBtn").textContent = myTurn ? "Roll the die" : `${api.seatName(s.turn)} is rolling`;
+    const tag = $("turnTag");
+    tag.className = "sn-turn" + (myTurn ? " mine" : "");
+    tag.replaceChildren();
+    if (api.inGame) {
+      tag.appendChild(AceFX.avatar(api.seatName(s.turn), s.turn, "lg"));
+      tag.append(myTurn ? "Your roll!" : `${api.seatName(s.turn)}'s roll`);
+    } else if (s.over && s.winner != null) {
+      tag.append(`🏆 ${api.seatName(s.winner)} wins`);
+    }
 
     if (!s.started) {
       api.status("Lobby", "Everyone starts off the board. First to square 100 wins.");
@@ -269,6 +285,7 @@
 
   let send = null;
   $("rollBtn").addEventListener("click", () => send && send("roll"));
+  $("tray").addEventListener("click", () => send && send("roll"));
 
   AceRoom.start({
     game: "snakes",

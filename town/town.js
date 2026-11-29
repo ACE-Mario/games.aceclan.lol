@@ -22,7 +22,21 @@
 
   let send = null, state = null, api = null;
   let deadline = 0, timer = 0, lastSecond = null, prevPhase = null, chatKey = "", tab = null, hideRole = false;
-  let willDirty = false, willTimer = 0, notesKey = "";
+  let willDirty = false, willTimer = 0, notesKey = "", phaseKey = "", phaseTotal = 1, pane = "chat";
+  const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const WOLF = '<path d="M4 3l4 5h8l4-5v9l-3 5-5 4-5-4-3-5z"/><path d="M9 12h.01M15 12h.01"/><path d="M10 16l2 1 2-1"/>';
+  const EMBLEM = {
+    villager: ico('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+    seer: ico('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    healer: ico('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v8M8 12h8"/>'),
+    hunter: ico('<path d="M6 3a16 16 0 0 1 15 15"/><path d="M6 3l15 15"/><path d="M3 21l10-10"/><path d="M3 21v-4M3 21h4"/>'),
+    lookout: ico('<circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M11 15h2M5 11l2-6h3v6M19 11l-2-6h-3v6"/>'),
+    stunner: ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+    mayor: ico('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
+    wolf: ico(WOLF),
+    alpha: ico(WOLF + '<path d="M8.5 5.5L10 2l2 2.5L14 2l1.5 3.5"/>'),
+    jester: ico('<path d="M4 18c2-6 4.5-10 8-11 3.5 1 6 5 8 11"/><path d="M12 7C10 4 7 3 4 4M12 7c2-3 5-4 8-3"/><circle cx="4" cy="4" r="1.5"/><circle cx="20" cy="4" r="1.5"/><path d="M3 18h18v3H3z"/>'),
+  };
 
   const name = (s, seat) => (s.people[seat] || {}).name || "Someone";
   const roleName = (s, id) => (id && s.roleNames[id]) || "";
@@ -35,7 +49,9 @@
     const left = Math.max(0, (deadline - Date.now()) / 1000), sec = Math.ceil(left);
     const m = Math.floor(sec / 60), r = sec % 60;
     $("twClock").textContent = m ? `${m}:${String(r).padStart(2, "0")}` : String(sec);
-    $("twClock").classList.toggle("low", left < 10);
+    $("twClock").parentElement.classList.toggle("low", left < 10);
+    $("twClock").parentElement.classList.toggle("off", !s.remaining && !left);
+    $("twRing").style.strokeDashoffset = String(119.4 * (1 - Math.min(1, left / phaseTotal)));
     if (left < 6 && left > 0 && sec !== lastSecond && ["night", "judgement", "hunter"].includes(s.phase)) AceFX.sound("tick");
     lastSecond = sec;
   }
@@ -44,6 +60,8 @@
   function render(s) {
     state = s;
     deadline = Date.now() + (s.remaining || 0) * 1000;
+    const pk = `${s.day}/${s.phase}/${s.trials}/${s.accused}`;
+    if (pk !== phaseKey) { phaseKey = pk; phaseTotal = Math.max(1, s.remaining || 1); }
     clearInterval(timer);
     timer = setInterval(tickClock, 250);
     const on = s.started && s.phase && s.phase !== "";
@@ -79,7 +97,6 @@
   function head(s) {
     const [title, sub] = PHASES[s.over ? "done" : s.phase] || ["", ""];
     const n = ["night", "dawn", "day", "defence", "judgement", "verdict"].includes(s.phase) ? ` ${s.day}` : "";
-    $("town").querySelector(".tw-head").hidden = !!s.over;
     $("twPhase").textContent = title + (s.over ? "" : n);
     let text = s.over ? s.result : sub;
     if (s.phase === "night" && !s.nightKill) text = "First night: no kills tonight, but powers still work.";
@@ -99,6 +116,7 @@
     if (!r) return;
     box.className = "tw-role team-" + r.team + (hideRole ? " hidden-role" : "") + (s.alive ? "" : " dead");
     $("twRoleName").textContent = r.name + (s.alive || s.over ? "" : " (dead)");
+    $("twEmblem").innerHTML = EMBLEM[r.id] || EMBLEM.villager;
     $("twTeam").textContent = TEAM_NAMES[r.team];
     $("twAbout").textContent = r.about;
     $("twGoal").textContent = "Goal: " + r.goal;
@@ -187,61 +205,71 @@
 
   function grid(s) {
     const box = $("twGrid");
-    const before = AceFX.snap(box);
     box.innerHTML = "";
     const me = mySeat(s);
+    const n = s.people.length;
+    box.classList.toggle("crowd", n > 11);
     const wolfPicks = {};
     (s.pack || []).forEach(p => { if (p.pick != null) (wolfPicks[p.pick] = wolfPicks[p.pick] || []).push(p.seat); });
-    s.people.forEach(p => {
+    s.people.forEach((p, k) => {
       const li = document.createElement("li");
       const team = p.role ? s.roleTeams[p.role] : "";
       li.className = "tw-card" + (p.alive ? "" : " dead") + (p.seat === me ? " me" : "") + (p.online ? "" : " away") +
         (team ? " team-" + team : "") + (s.accused === p.seat && !s.over ? " accused" : "") +
         (s.lastNight.includes(p.seat) ? " fresh" : "");
       li.dataset.key = p.seat;
-      li.appendChild(AceFX.avatar(p.name, p.seat, "md"));
-      const info = document.createElement("div");
-      info.className = "tw-info";
-      const nm = document.createElement("b");
-      nm.textContent = p.name;
-      info.appendChild(nm);
-      const tags = document.createElement("small");
-      const bits = [];
-      if (p.seat === me) bits.push("You");
-      if (p.mayor) bits.push("👑 Mayor");
-      if (p.role && !(p.mayor && p.role === "mayor")) bits.push(roleName(s, p.role));
-      if (!p.alive) bits.push(p.death ? `☠ ${p.death.how}, day ${p.death.day}` : "☠ dead");
-      if (p.bot) bits.push("bot");
-      if (!p.online) bits.push("away");
-      tags.textContent = bits.join(" · ");
-      info.appendChild(tags);
-      if (s.phase === "day" && p.voteFor != null && p.alive) {
-        const v = document.createElement("small");
-        v.className = "tw-votefor";
-        v.textContent = p.voteFor === "skip" ? "→ skip" : "→ " + name(s, p.voteFor);
-        info.appendChild(v);
-      }
-      if (wolfPicks[p.seat]) {
-        const w = document.createElement("small");
-        w.className = "tw-wolfpick";
-        w.textContent = "🐺 " + wolfPicks[p.seat].map(x => name(s, x)).join(", ");
-        info.appendChild(w);
-      }
-      li.appendChild(info);
+      // Round the square, with you at the front (the bottom middle).
+      const a = Math.PI / 2 + ((k - (me != null ? me : 0)) / n) * Math.PI * 2;
+      li.style.left = (50 + Math.cos(a) * 44) + "%";
+      li.style.top = (52 + Math.sin(a) * 40) + "%";
+
+      const token = document.createElement("div");
+      token.className = "tw-token";
+      if (p.alive) token.appendChild(AceFX.avatar(p.name, p.seat, "md"));
+      else { const t = document.createElement("span"); t.className = "tw-tomb"; t.textContent = "RIP"; token.appendChild(t); }
+      if (p.mayor) { const c = document.createElement("span"); c.className = "tw-crown"; c.textContent = "👑"; token.appendChild(c); }
       if (s.phase === "day" && p.votes) {
         const c = document.createElement("span");
         c.className = "tw-count";
         c.textContent = p.votes;
         c.title = `${p.votes} of ${s.need} votes`;
-        li.appendChild(c);
+        token.appendChild(c);
       }
+      li.appendChild(token);
+
+      const plate = document.createElement("div");
+      plate.className = "tw-plate";
+      const nm = document.createElement("b");
+      nm.textContent = p.name;
+      plate.appendChild(nm);
+      const bits = [];
+      if (p.seat === me) bits.push("You");
+      if (p.mayor) bits.push("Mayor");
+      if (p.role && !(p.mayor && p.role === "mayor")) bits.push(roleName(s, p.role));
+      if (!p.alive) bits.push(p.death ? `${p.death.how}, day ${p.death.day}` : "dead");
+      if (p.bot && p.alive) bits.push("bot");
+      if (!p.online && !p.bot) bits.push("away");
+      if (bits.length) { const t = document.createElement("small"); t.textContent = bits.join(" · "); plate.appendChild(t); }
+      if (s.phase === "day" && p.voteFor != null && p.alive) {
+        const v = document.createElement("small");
+        v.className = "tw-votefor";
+        v.textContent = p.voteFor === "skip" ? "→ skip" : "→ " + name(s, p.voteFor);
+        plate.appendChild(v);
+      }
+      if (wolfPicks[p.seat]) {
+        const w = document.createElement("small");
+        w.className = "tw-wolfpick";
+        w.textContent = "🐺 " + wolfPicks[p.seat].map(x => name(s, x)).join(", ");
+        plate.appendChild(w);
+      }
+      li.appendChild(plate);
       const btn = cardButton(s, p);
       if (btn) li.appendChild(btn);
       if (!p.alive && p.will) {
         const d = document.createElement("details");
         d.className = "tw-will";
         const sum = document.createElement("summary");
-        sum.textContent = "Last will";
+        sum.textContent = "📜 Last will";
         const q = document.createElement("p");
         q.textContent = p.will;
         d.append(sum, q);
@@ -249,7 +277,6 @@
       }
       box.appendChild(li);
     });
-    AceFX.slide(box, before);
   }
 
   function cardButton(s, p) {
@@ -337,10 +364,19 @@
     $("twText").value = "";
   });
 
+  function showPane(name) {
+    pane = name;
+    document.querySelectorAll(".tw-bt").forEach(b => b.classList.toggle("on", b.dataset.pane === name));
+    document.querySelectorAll(".tw-pane").forEach(d => { d.hidden = d.dataset.pane !== name; });
+    if (name === "notes") $("twNoteDot").hidden = true;
+  }
+  document.querySelectorAll(".tw-bt").forEach(b => b.addEventListener("click", () => showPane(b.dataset.pane)));
+
   function notes(s) {
     const list = $("twNotes");
     const key = s.notes.length + "|" + (s.notes.length ? s.notes[s.notes.length - 1].text : "");
     if (key === notesKey) return;
+    if (notesKey && pane !== "notes") $("twNoteDot").hidden = false;
     notesKey = key;
     list.innerHTML = "";
     if (!s.notes.length) list.innerHTML = '<li class="muted">Nothing yet.</li>';
