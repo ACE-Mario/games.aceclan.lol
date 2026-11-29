@@ -35,14 +35,15 @@ ALLOWED_ORIGINS = [
     "https://games.aceclan.lol", "http://games.aceclan.lol", "https://play.aceclan.lol",
     f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}",
 ]
-DISCORD_APP = discord_auth.load(HERE)              # ACEdle as a Discord Activity (server/discord.env)
-if DISCORD_APP:                                    # pages inside Discord come from <app id>.discordsays.com
-    ALLOWED_ORIGINS.append(f"https://{DISCORD_APP}.discordsays.com")
+DISCORD_APPS = discord_auth.load(HERE)             # ACEdle and ACE Games as Discord Activities (server/discord.env)
+for _app_id in DISCORD_APPS:                       # pages inside Discord come from <app id>.discordsays.com
+    ALLOWED_ORIGINS.append(f"https://{_app_id}.discordsays.com")
 MAX_ROOMS = 60
 MAX_PLAYERS = 30
 ROOM_IDLE_SECONDS = 6 * 60 * 60                   # rooms nobody has touched for 6 hours are removed
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"         # no I or O, so codes are easy to read out
 PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
+CALL_ID = re.compile(r"^[A-Za-z0-9_:.-]{4,100}$")  # a Discord activity instance (everyone in one voice call)
 
 app = Flask(__name__, static_folder=None)
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=ALLOWED_ORIGINS)
@@ -54,7 +55,7 @@ def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
-discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle activity
+discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
@@ -66,6 +67,7 @@ class Room:
         self.players = {}          # player id -> {"name", "team", "role", "sids": set()}
         self.host = None
         self.touched = time.time()
+        self.call = None           # the Discord call (activity instance) this room was made in, if any
 
     def is_host(self, pid):
         """The leader (host) runs the room. If they have left, anyone still here can act as leader."""
@@ -82,6 +84,34 @@ class Room:
 
 rooms = {}
 sid_index = {}                     # socket id -> (room code, player id)
+calls = {}                         # Discord call -> {game id: room code}: the ACE Games activity's rooms per call
+call_sent = {}                     # Discord call -> the last summary sent to its game picker
+
+
+def call_summary(call):
+    """The rooms open in one Discord call, for the ACE Games picker (discord/index.html)."""
+    out = []
+    for gid, code in list(calls.get(call, {}).items()):
+        room = rooms.get(code)
+        if not room:
+            calls[call].pop(gid, None)
+            continue
+        host = room.players.get(room.host) or {}
+        out.append({"game": gid, "room": code, "by": host.get("name", ""),
+                    "players": [p["name"] for p in room.players.values() if p["sids"] and not p.get("bot")],
+                    "phase": room.state.get("phase", "") if isinstance(room.state, dict) else ""})
+    return out
+
+
+def send_call(call, force=False):
+    """Tell everyone on the call's game picker what's open, when it changed."""
+    if not call:
+        return
+    summary = call_summary(call)
+    key = repr(summary)
+    if force or call_sent.get(call) != key:
+        call_sent[call] = key
+        socketio.emit("call", {"rooms": summary}, to="call:" + call)
 
 
 def new_code():
@@ -122,6 +152,7 @@ def broadcast(room):
         payload = {**shared, **view, "you": pid, "isHost": room.is_host(pid)}
         for sid in list(p["sids"]):
             socketio.emit("state", payload, to=sid)
+    send_call(room.call)
 
 
 def seat_player(room, pid, name, sid):
@@ -170,7 +201,11 @@ def cleanup_loop():
             now = time.time()
             for code in [c for c, r in rooms.items() if now - r.touched > ROOM_IDLE_SECONDS]:
                 log(f"room {code} closed (idle)")
-                del rooms[code]
+                call = rooms.pop(code).call
+                send_call(call)
+                if call and not calls.get(call):
+                    calls.pop(call, None)
+                    call_sent.pop(call, None)
 
 
 # ---- Socket events -------------------------------------------------------------------------
@@ -181,7 +216,17 @@ def on_create(data):
     game = GAMES.get(data.get("game"))
     if not PLAYER_ID.match(pid) or not game:
         return {"error": "Couldn't create a room. Reload the page and try again."}
+    call = str(data.get("call") or "")
+    call = call if CALL_ID.match(call) else None
     with lock:
+        if call:                                         # ACE Games in Discord: one room per game per call
+            same = rooms.get(calls.get(call, {}).get(game.id, ""))
+            if same:                                     # someone in the call already made one: join theirs
+                err = seat_player(same, pid, clean_name(data.get("name")), request.sid)
+                if err:
+                    return {"error": err}
+                broadcast(same)
+                return {"room": same.code, "joined": True}
         if len(rooms) >= MAX_ROOMS:
             return {"error": "The server has too many rooms open right now."}
         options = data.get("options") or {}
@@ -198,9 +243,23 @@ def on_create(data):
         rooms[room.code] = room
         room.host = pid
         seat_player(room, pid, clean_name(data.get("name")), request.sid)
-        log(f"room {room.code} created ({game.name}) by {room.players[pid]['name']}")
+        if call:
+            room.call = call
+            calls.setdefault(call, {})[game.id] = room.code
+        log(f"room {room.code} created ({game.name}) by {room.players[pid]['name']}" + (" in a Discord call" if call else ""))
         broadcast(room)
         return {"room": room.code}
+
+
+@socketio.on("call")
+def on_call(data):
+    """The ACE Games picker in a Discord call listens for the rooms people in that call open."""
+    call = str((data or {}).get("call") or "")
+    if not CALL_ID.match(call):
+        return {"error": "This only works inside Discord."}
+    with lock:
+        join_room("call:" + call)
+        return {"rooms": call_summary(call)}
 
 
 @socketio.on("join")
@@ -258,6 +317,7 @@ def on_action(data):
             if closed and closed(room):                  # e.g. an ACE Board that was deleted
                 rooms.pop(room.code, None)
                 log(f"room {room.code} closed ({room.game.name})")
+                send_call(room.call)
         return {"error": err} if err else {"ok": True}
 
 
