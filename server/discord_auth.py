@@ -104,7 +104,7 @@ def register(app, log):
         except (urllib.error.URLError, KeyError, ValueError) as e:
             detail = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else repr(e)
             log(f"discord sign-in failed: {detail}")
-            return jsonify(error="Discord didn't accept the sign-in. Close the activity and open it again."), 502
+            return jsonify(error="Discord didn't accept the sign-in. Close the activity and open it again."), 400   # not 5xx: Cloudflare would swap in its own page
         user = {"id": str(me["id"]), "name": (me.get("global_name") or me.get("username") or "Player")[:32],
                 "avatar": me.get("avatar") or ""}
         log(f"discord sign-in: {user['name']}")

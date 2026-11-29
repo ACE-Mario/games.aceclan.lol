@@ -129,17 +129,20 @@ window.AceActivity = (() => {
   }
 
   async function start() {
-    const app = await (await fetch(PLAY + "/api/discord/app")).json();
+    setState("Connecting to the games server…");
+    const app = await (await fetch(PLAY + "/api/discord/app")).json().catch(() => ({}));
     if (!app.client_id) throw new Error("Discord sign-in isn't set up on the games server yet.");
     const sdk = new DiscordSDKLib.DiscordSDK(app.client_id);
+    setState("Waiting for Discord…");
     await sdk.ready();
+    setState("Asking Discord who you are…");
     const { code } = await sdk.commands.authorize({
       client_id: app.client_id, response_type: "code", state: "", prompt: "none", scope: ["identify"],
     });
     const r = await fetch(PLAY + "/api/discord/token", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }),
     });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}. Close ACEdle and open it again.` }));
     if (!r.ok) throw new Error(d.error || "Discord sign-in failed.");
     await sdk.commands.authenticate({ access_token: d.access_token });
     api.user = d.user;
@@ -153,6 +156,7 @@ window.AceActivity = (() => {
 
   api.ready = start().catch(e => {
     console.warn("ACEdle activity:", e);
+    if (e && e.code !== undefined && !e.message?.includes(" ")) e = new Error(`Discord said no (${e.code}${e.message ? ": " + e.message : ""}).`);
     setState(e.message === "Failed to fetch" ? "The games server is offline, so you can play but won't see the others." : e.message);
     return null;
   });
