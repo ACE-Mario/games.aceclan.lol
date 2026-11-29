@@ -65,7 +65,7 @@
   function showStart(slug, error) {
     $("gameView").hidden = true;
     $("startView").hidden = false;
-    document.body.classList.remove("on-board");
+    document.body.classList.remove("on-board", "bd-open");
     pendingSlug = slug || "";
     history.replaceState(null, "", location.pathname);
     document.title = "ACE Board";
@@ -99,6 +99,8 @@
     try { await navigator.clipboard.writeText(text); note("Link copied. Paste it anywhere, like Discord."); }
     catch { note("Copy this link: " + text); }
   }
+  const TINTS = ["#fff3a3", "#ffd6a5", "#ffc6d9", "#d7c6ff", "#bde0fe", "#c8f7c5"];
+  const hashStr = t => [...String(t)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   function renderList() {
     const q = $("boardSearch").value.trim().toLowerCase();
     const list = $("boardList");
@@ -106,29 +108,32 @@
     const shown = boards.filter(b => !q || b.name.toLowerCase().includes(q));
     for (const b of shown) {
       const li = document.createElement("li");
-      li.className = "board-row" + (b.slug === pendingSlug ? " wanted" : "");
-      const info = document.createElement("div");
-      info.className = "board-info";
+      li.className = "board-row" + (b.slug === pendingSlug ? " wanted" : "") + (b.online ? " live" : "");
+      li.style.setProperty("--tint", TINTS[hashStr(b.slug) % TINTS.length]);
       const a = document.createElement("a");
+      a.className = "board-sheet";
       a.href = "?b=" + b.slug;
-      a.textContent = b.name;
       a.addEventListener("click", e => { e.preventDefault(); openBoard(b.slug); });
+      const name = document.createElement("b");
+      name.textContent = b.name;
       const meta = document.createElement("span");
-      meta.className = "muted small";
-      meta.textContent = `${b.items} thing${b.items === 1 ? "" : "s"} · changed ${ago(b.updated)}` + (b.online ? ` · ${b.online} here now` : "");
-      if (b.online) li.classList.add("live");
-      info.append(a, meta);
+      meta.className = "board-meta";
+      meta.textContent = `${b.items} thing${b.items === 1 ? "" : "s"} · changed ${ago(b.updated)}`;
+      a.append(name, meta);
+      if (b.online) {
+        const live = document.createElement("span");
+        live.className = "board-live";
+        live.textContent = `${b.online} here now`;
+        a.append(live);
+      }
       const copy = document.createElement("button");
       copy.type = "button";
-      copy.className = "btn small-btn";
-      copy.textContent = "Copy link";
+      copy.className = "board-copy";
+      copy.title = "Copy the link to " + b.name;
+      copy.setAttribute("aria-label", copy.title);
+      copy.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
       copy.addEventListener("click", () => copyText(boardLink(b.slug), msg => { $("listNote").textContent = msg; }));
-      const open = document.createElement("button");
-      open.type = "button";
-      open.className = "btn primary small-btn";
-      open.textContent = "Open";
-      open.addEventListener("click", () => openBoard(b.slug));
-      li.append(info, copy, open);
+      li.append(a, copy);
       list.append(li);
     }
     $("boardCount").textContent = boards.length ? `(${boards.length})` : "";
@@ -190,7 +195,7 @@
     $("startView").hidden = true;
     $("gameView").hidden = false;
     document.body.classList.add("on-board");
-    setPanel(innerWidth > 900);
+    setPanel(false);
     recentre();
     socket = AceLive.connect();
     const setConn = msg => { $("connNote").textContent = msg || ""; $("connNote").hidden = !msg; };
@@ -1125,7 +1130,7 @@
     e.stopPropagation();                // typing in a text box: no tool shortcuts (Ctrl+Z undoes the typing)
   });
   document.addEventListener("pointerdown", e => {
-    if (editing && !viewport.contains(e.target) && !e.target.closest(".bd-bar")) finishEdit();
+    if (editing && !viewport.contains(e.target) && !e.target.closest(".bd-dock, .bd-style")) finishEdit();
   });
 
   // ---- Pictures ------------------------------------------------------------------------------
@@ -1584,6 +1589,7 @@
         });
     }
     box.hidden = !box.children.length;
+    $("styleBar").hidden = sw.hidden && box.hidden;
   }
   function pickColour(c) {
     const mode = paletteMode();
@@ -1606,7 +1612,7 @@
   $("dupBtn").addEventListener("click", duplicateSelected);
   $("delBtn").addEventListener("click", deleteSelected);
   // Colour and size buttons shouldn't take focus away from a text box being typed in.
-  document.querySelector(".bd-bar").addEventListener("pointerdown", e => {
+  $("styleBar").addEventListener("pointerdown", e => {
     if (editing && e.target.closest(".sw, .sz")) e.preventDefault();
   });
 
@@ -1644,11 +1650,18 @@
 
   // ---- Floating panel, full screen -----------------------------------------------------------
   function setPanel(open) {
-    $("panel").hidden = !open;
+    document.body.classList.toggle("bd-open", open);
     $("panelBtn").setAttribute("aria-expanded", String(open));
-    $("panelBtn").title = open ? "Hide the players panel" : "Show the players panel";
+    $("panelBtn").title = open ? "Close the board panel" : "Players and board options";
+    if (!open && $("panel").contains(document.activeElement)) viewport.focus({ preventScroll: true });
   }
-  $("panelBtn").addEventListener("click", () => setPanel($("panel").hidden));
+  $("panelBtn").addEventListener("click", () => setPanel(!document.body.classList.contains("bd-open")));
+  $("panelShade").addEventListener("click", () => setPanel(false));
+  $("panelClose").addEventListener("click", () => setPanel(false));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("bd-open")) setPanel(false); });
+  $("shareBtn").addEventListener("click", () => {
+    if (state && state.board) copyText(boardLink(state.board.slug), note);
+  });
   $("fullBtn").addEventListener("click", () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else document.documentElement.requestFullscreen?.().catch(() => note("Your browser didn't allow full screen."));
@@ -1704,6 +1717,20 @@
       list.append(li);
     }
     const here = state.players.filter(p => p.online).length;
+    const faces = $("faces");
+    faces.innerHTML = "";
+    const online = people.filter(p => p.online);
+    for (const p of online.slice(0, 5)) {
+      const a = FX.avatar(p.name, colourIndex(p.id));
+      a.title = p.name;
+      faces.append(a);
+    }
+    if (online.length > 5) {
+      const more = document.createElement("span");
+      more.className = "avatar more";
+      more.textContent = "+" + (online.length - 5);
+      faces.append(more);
+    }
     $("playerCount").textContent = `${here} here` + (hidden.size ? ` · ${hidden.size} hidden` : "");
     $("showAll").hidden = !hidden.size;
     $("clearAll").hidden = !state.isHost;
