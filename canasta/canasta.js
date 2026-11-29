@@ -203,8 +203,8 @@
     const inGroups = stagedCards();
     const can = playable(s, myTurn);
     const shownHand = (s.hand || []).filter(c => !inGroups.has(c));
-    const w = innerWidth < 560 ? 50 : 72;
-    const room = Math.max(200, handEl.clientWidth - 8);
+    const w = innerWidth < 560 ? 46 : 72;
+    const room = Math.max(200, Math.min(handEl.clientWidth, innerWidth - 16) - w * 0.7);
     const step = shownHand.length > 1 ? Math.min(w * 0.72, (room - w) / (shownHand.length - 1)) : w;
     shownHand.forEach((c, k) => {
       const b = AceCards.make(c, { w, button: true });
@@ -313,7 +313,14 @@
     const had = new Set(p.hand || []);
     let k = 0;
     document.querySelectorAll("#hand .pcard").forEach(c => {
-      if (!had.has(c.dataset.card)) AceFX.fly($("stock"), c, { delay: k++ * 140, sound: "deal", spin: -15 });
+      if (had.has(c.dataset.card)) return;
+      // Off the stock face down, then it turns over in your hand.
+      const ghost = AceCards.make("??", { w: c.getBoundingClientRect().width || 58 });
+      c.style.visibility = "hidden";
+      AceFX.fly($("stock"), c, { ghost, delay: k++ * 160, sound: "deal", spin: -15 }).then(() => {
+        c.style.visibility = "";
+        c.classList.add("flip-in");
+      });
     });
     if (s.pileTop && s.pileTop !== p.pileTop && s.pileSize > (p.pileSize || 0)) {
       const who = p.turn;
@@ -324,12 +331,13 @@
       AceFX.sound("chime");                      // someone took the pile
     }
     const before = new Set([...(p.melds || []).flat().flatMap(m => m.cards), ...(p.red3 || []).flat()]);
+    // New meld cards fly in from whoever laid them down: your hand, or their seat.
+    const layer = p.turn === s.mySeat ? $("hand") : document.querySelector(`#others .other[data-seat="${p.turn}"]`);
     let m = 0;
     document.querySelectorAll("#sides .meld .pcard").forEach(c => {
-      if (!before.has(c.dataset.card)) {
-        c.classList.add("deal-in");
-        c.style.animationDelay = (m++ * 60) + "ms";
-      }
+      if (before.has(c.dataset.card)) return;
+      if (layer) AceFX.fly(layer, c, { delay: m++ * 70, duration: 440, spin: 10 });
+      else { c.classList.add("deal-in"); c.style.animationDelay = (m++ * 60) + "ms"; }
     });
     if (m) AceFX.sound("flip");
   }
