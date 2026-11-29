@@ -1,9 +1,12 @@
 // Connection to the ACE Games live server (server/server.py), shared by every game.
 // On games.aceclan.lol it talks to https://play.aceclan.lol (the tunnel to the host's PC).
 // When the page is opened from the server itself (http://localhost:5050) it uses that.
+// Inside Discord (the ACE Games activity, shared/discord-game.js) it goes through Discord's proxy, and rooms
+// people create are tied to the voice call, so everyone in the call lands in the same room.
 window.AceLive = (() => {
+  const DC = window.AceDiscord || null;
   const onServer = ["localhost", "127.0.0.1"].includes(location.hostname);
-  const SERVER = onServer ? location.origin : "https://play.aceclan.lol";
+  const SERVER = DC ? DC.play : onServer ? location.origin : "https://play.aceclan.lol";
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -36,7 +39,12 @@ window.AceLive = (() => {
   }
 
   function connect() {
-    return window.io(SERVER, { transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
+    if (!DC) return window.io(SERVER, { transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
+    const socket = window.io(location.origin, { path: DC.socketPath, transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
+    const emit = socket.emit.bind(socket);
+    socket.emit = (ev, data, ...rest) =>                 // a room made in a Discord call belongs to that call
+      emit(ev, ev === "create" && data && typeof data === "object" && DC.call ? { ...data, call: DC.call } : data, ...rest);
+    return socket;
   }
 
   return {

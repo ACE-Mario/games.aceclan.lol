@@ -201,3 +201,29 @@ Without that file everything else works as before; the activity just says sign-i
 Discord is saved separately from the website (a different address), and the leaderboard name fills in with your
 Discord name.
 
+
+## ACE Games in Discord
+
+A second Discord Activity, **ACE Games**, puts every party game in a voice call (ACEdle stays its own activity).
+It's a separate Discord app with the **same URL Mappings** as ACEdle (table above). Discord opens `/`, and
+`shared/discord-start.js` sends any app that isn't ACEdle to `discord/`, the game picker:
+
+- You sign in with Discord once (`/api/discord/token` with `app: "games"`), and every game uses your Discord name.
+- The picker shows who's in the activity and the rooms people in this call have open. Pick a game: if someone in
+  the call already has it open you go straight into their room; if not, you get the game's start screen, and the
+  room you make pops up for everyone else on the picker, who are taken to it after 5 seconds.
+- The server keeps one room per game per call (`calls` in `server.py`; a second "Create room" in the same call
+  joins the first one).
+- `shared/discord-game.js` (on every game page) does the Discord part: goes through the proxy, keeps Discord's
+  launch details between pages, adds the "Games" button back to the picker, and loads Rajdhani from `shared/fonts/`.
+  Socket.IO and the Discord SDK are in `shared/vendor/` because pages inside Discord can't load other sites' scripts.
+
+`server/discord.env` gets the second app's id and secret:
+
+```
+DISCORD_GAMES_CLIENT_ID=234567890123456789
+DISCORD_GAMES_CLIENT_SECRET=the secret from OAuth2 in the portal
+```
+
+Test it on the PC without Discord: `http://localhost:5050/discord/?frame_id=x&instance_id=test&dctest=1`
+in two browser windows.
