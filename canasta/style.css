@@ -159,3 +159,19 @@ body.in-stage #scoreBox { max-width: 760px; align-self: center; width: 100%; }
   .ctable .meld .fan .pcard { --w: 30px !important; }
   body.in-stage #controls { border-radius: 18px; }
 }
+
+/* Fit-to-screen (Discord, laptops): stock and pile sit to the right of both teams' melds,
+   and the duplicate help line goes, so the whole table fits without scrolling. */
+@media (min-width: 700px) {
+  body.stage-fit .ctable { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; gap: 10px 16px; padding: 14px 18px 16px; margin-top: 18px; }
+  body.stage-fit .ctable .others { grid-column: 1 / -1; grid-row: 1; }
+  body.stage-fit .ctable .side:not(.mine) { grid-column: 1; grid-row: 2; }
+  body.stage-fit .ctable .side.mine { grid-column: 1; grid-row: 3; }
+  body.stage-fit .ctable .middle { grid-column: 2; grid-row: 2 / 4; flex-direction: column; flex-wrap: nowrap; align-self: center; gap: 14px; padding: 0 6px; }
+  body.stage-fit .ctable .middle .staged { flex-direction: column; max-width: 220px; }
+  body.stage-fit .ctable .melds { min-height: 64px; }
+}
+body.stage-fit .help-text { display: none; }
+body.stage-fit.in-stage .status { padding: 6px 22px 8px; }
+body.stage-fit.in-stage .status-main { font-size: 1.4rem; }
+body.stage-fit .hand { padding-top: 16px; min-height: 0; }
