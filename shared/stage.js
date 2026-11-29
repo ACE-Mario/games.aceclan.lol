@@ -64,6 +64,7 @@ window.AceStage = (() => {
     if (opts.log) watchLog(opts.log, toasts);
 
     built = { tools, btn, shade, toasts, setOpen };
+    if (document.body.classList.contains("stage-fit")) fitToScreen(root.querySelector(".board-col"));
     return built;
   }
 
@@ -89,6 +90,36 @@ window.AceStage = (() => {
     box.prepend(t);
     while (box.children.length > 1) box.lastChild.remove();
     setTimeout(() => t.remove(), 3800);
+  }
+
+  // Pages with <body class="stage-fit">: shrink the board column so the whole game fits the
+  // window with no scrolling (Discord Activity panels, small laptop screens). It never grows
+  // past normal size and never shrinks below 45%. CSS zoom keeps clicks and layout exact.
+  function fitToScreen(col) {
+    if (!col) return;
+    let frame = 0, z = 1;
+    const fit = () => {
+      frame = 0;
+      if (!document.body.classList.contains("in-stage")) { col.style.zoom = ""; col.style.width = ""; z = 1; return; }
+      // Keep the column's layout width what it would be at full size, so shrinking it doesn't
+      // make width-driven parts (tables, grids) taller; it then shows narrower, centred.
+      const parent = col.parentElement, ps = getComputedStyle(parent);
+      const base = parent.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+      const top = col.getBoundingClientRect().top + window.scrollY;
+      const natural = col.scrollHeight;                    // scrollHeight is in unzoomed px
+      const room = window.innerHeight - Math.max(0, top) - 8;
+      const next = Math.max(0.45, Math.min(1, room / Math.max(1, natural)));
+      if (Math.abs(next - z) > 0.01) {
+        z = next;
+        col.style.zoom = z === 1 ? "" : z.toFixed(3);
+        col.style.width = z === 1 ? "" : base + "px";
+        col.style.marginInline = z === 1 ? "" : "auto";
+      }
+    };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(fit); };
+    new MutationObserver(soon).observe(col, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    window.addEventListener("resize", soon);
+    soon();
   }
 
   function open(on = true) { if (built) built.setOpen(on); }
