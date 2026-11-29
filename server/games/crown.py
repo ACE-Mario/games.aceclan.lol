@@ -8,8 +8,8 @@ right on a vault and you also win that category's gem. With every gem, get back 
 (you can stop there on any roll that reaches it) and answer the Crown question, from your worst
 category so far. Right: you win. Wrong: you're knocked off the Throne to a random vault.
 
-Questions: General, Video games and History come from Clan Trivia (trivia/questions.js); League,
-Science & nature and Around the world live in crown/questions.js. Same format in both files.
+Questions: all six categories live in crown/questions.js (Geography, Entertainment, History,
+Arts & Literature, Science & Nature, Sport & Leisure).
 """
 import os
 import random
@@ -24,12 +24,12 @@ CROWN_JS = os.path.join(SITE, "crown", "questions.js")
 
 # The six categories, in board order: key, name, gem, where the questions come from.
 CATS = [
-    ("league", "League of Legends", "Sapphire", "crown"),
-    ("games", "Video games", "Amethyst", "trivia"),
-    ("world", "Around the world", "Ruby", "crown"),
-    ("general", "General knowledge", "Topaz", "trivia"),
-    ("science", "Science & nature", "Emerald", "crown"),
-    ("history", "History", "Amber", "trivia"),
+    ("geo", "Geography", "Sapphire", "crown"),
+    ("ent", "Entertainment", "Amethyst", "crown"),
+    ("arts", "Arts & Literature", "Ruby", "crown"),
+    ("sport", "Sport & Leisure", "Topaz", "crown"),
+    ("science", "Science & Nature", "Emerald", "crown"),
+    ("history", "History", "Amber", "crown"),
 ]
 KEYS = [c[0] for c in CATS]
 REVEAL_SECONDS = 3.5
@@ -129,7 +129,7 @@ class Crown(SeatedGame):
         qs = load_questions()
         empty = [name for key, name, _g, _s in CATS if not qs.get(key)]
         if empty:
-            return f"No questions found for {', '.join(empty)}. Check crown/questions.js and trivia/questions.js."
+            return f"No questions found for {', '.join(empty)}. Check crown/questions.js."
         n = len(s["seats"])
         s.update({
             "pos": [THRONE] * n, "gems": [[] for _ in range(n)],
