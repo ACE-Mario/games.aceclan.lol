@@ -123,7 +123,7 @@
         if (s.red3[sd].length) {
           const m = document.createElement("div");
           m.className = "meld red3";
-          m.appendChild(cardsRow(s.red3[sd], 34));
+          m.appendChild(cardsRow(s.red3[sd], 40));
           m.appendChild(Object.assign(document.createElement("small"), { textContent: "Red 3s" }));
           melds.appendChild(m);
         }
@@ -145,7 +145,7 @@
           const canasta = m.cards.length >= 7;
           const natural = !m.cards.some(isWild);
           el.className = "meld" + (canasta ? (natural ? " canasta natural" : " canasta mixed") : "");
-          el.appendChild(cardsRow(m.cards, 34));
+          el.appendChild(cardsRow(m.cards, 40));
           el.appendChild(Object.assign(document.createElement("small"), {
             textContent: `${rankName(m.rank)} · ${m.cards.length}` + (canasta ? (natural ? " · natural canasta" : " · mixed canasta") : ""),
           }));
@@ -161,10 +161,10 @@
     $("stock").innerHTML = "";
     $("pile").innerHTML = "";
     if (playing) {
-      $("stock").appendChild(AceCards.make("??", { w: 58 }));
+      $("stock").appendChild(AceCards.make("??", { w: 64 }));
       $("stockText").textContent = `Stock: ${s.stock}`;
       if (s.pileTop) {
-        const top = AceCards.make(s.pileTop, { w: 58, button: true });
+        const top = AceCards.make(s.pileTop, { w: 64, button: true });
         top.classList.toggle("picked", pilePicked);
         top.disabled = !(myTurn && s.phase === "draw");
         top.title = "Select the top card to meld it and take the pile";
@@ -203,7 +203,7 @@
     const inGroups = stagedCards();
     const can = playable(s, myTurn);
     const shownHand = (s.hand || []).filter(c => !inGroups.has(c));
-    const w = innerWidth < 560 ? 46 : 58;
+    const w = innerWidth < 560 ? 50 : 72;
     const room = Math.max(200, handEl.clientWidth - 8);
     const step = shownHand.length > 1 ? Math.min(w * 0.72, (room - w) / (shownHand.length - 1)) : w;
     shownHand.forEach((c, k) => {

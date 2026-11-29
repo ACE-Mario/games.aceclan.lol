@@ -64,6 +64,7 @@ window.AceRoom = (() => {
   function showStart(cfg, room, error) {
     $("gameView").hidden = true;
     $("startView").hidden = false;
+    if (window.AceStage) AceStage.unmount();
     history.replaceState(null, "", room ? "?room=" + room : location.pathname);
     if (!startBuilt) {
       startBuilt = true;
@@ -168,6 +169,7 @@ window.AceRoom = (() => {
       <div id="lobbyBar" class="lobby-bar" hidden>
         <p id="lobbyText" class="small"></p>
         <div class="actions">
+          <button class="btn stage-seats" type="button" onclick="window.AceStage && AceStage.open()">Players &amp; seats</button>
           <button id="addBot" class="btn" type="button" hidden>Add bot</button>
           <button id="startGame" class="btn primary start-btn" type="button" hidden>Start game</button>
         </div>
@@ -230,6 +232,7 @@ window.AceRoom = (() => {
       </div>
       <div class="box"><h2>Log</h2><ol id="log" class="log"></ol></div>
       <details class="box rules"><summary><h2>How to play</h2></summary>${cfg.rules || ""}</details>`;
+    if (window.AceStage) AceStage.mount({ root: $("gameView"), panel: $("panel"), log: $("log") });
 
     function showError(msg) {
       const e = $("actionError");

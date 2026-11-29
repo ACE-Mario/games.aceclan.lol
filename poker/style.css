@@ -1,14 +1,30 @@
 /* Ace Poker Night: an oval felt table with a padded wooden rail and the seats round the edge. */
 .table { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 340px; margin-block: 44px 24px; }
+/* The rail: padded black leather with gold stitching, on a thin wooden trim. */
+.table::before, .table::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+.table::before {
+  inset: calc(12% - 20px) calc(10% - 20px);
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(255,255,255,.16), transparent 55%),
+    radial-gradient(ellipse at 50% 100%, rgba(0,0,0,.5), transparent 60%),
+    linear-gradient(180deg, #3b2a20, #1b120d 60%, #120b07);
+  box-shadow: 0 0 0 3px #8a5a2b, 0 0 0 5px #2a170a, 0 22px 50px rgba(0,0,0,.7), inset 0 2px 1px rgba(255,255,255,.12);
+}
+.table::after { inset: calc(12% - 10px) calc(10% - 10px); border: 1.5px dashed rgba(233,196,106,.45); }
 .felt {
-  position: absolute; inset: 12% 10%; border-radius: 50% / 50%;
-  border: 12px solid #4a2c15;
-  box-shadow: inset 0 0 0 3px #2a170a, inset 0 0 50px rgba(0,0,0,.55), 0 0 0 3px #7b4a22, 0 0 0 5px #2a170a, 0 14px 36px rgba(0,0,0,.6);
+  position: absolute; inset: 12% 10%; border-radius: 50% / 50%; z-index: 0;
+  border: 3px solid #0b0705;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), inset 0 0 70px rgba(0,0,0,.6), inset 0 12px 30px rgba(0,0,0,.35);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px;
 }
-.felt::before {
-  content: "ACE"; position: absolute; top: 50%; left: 50%; translate: -50% 60%; pointer-events: none;
-  font: 700 clamp(1.6rem, 6vw, 3rem)/1 var(--display); letter-spacing: 10px; color: rgba(255,255,255,.06);
+.felt::after {                       /* the printed betting line */
+  content: ""; position: absolute; inset: 9% 7%; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgba(233,196,106,.22); box-shadow: 0 0 0 5px rgba(233,196,106,.05);
+}
+.felt::before {                      /* the ACE crest printed under the board */
+  content: ""; position: absolute; top: 50%; left: 50%; width: min(26%, 150px); aspect-ratio: 1; translate: -50% -38%; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3 97 50 50 97 3 50z' fill='none' stroke='%23f2e3b3' stroke-width='2.5'/%3E%3Cpath d='M50 13 87 50 50 87 13 50z' fill='none' stroke='%23f2e3b3' stroke-width='1'/%3E%3Ctext x='50' y='59' text-anchor='middle' font-family='Rajdhani,Arial,sans-serif' font-weight='700' font-size='26' letter-spacing='2' fill='%23f2e3b3'%3EACE%3C/text%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: .1;
 }
 .felt-row { display: flex; align-items: center; gap: 12px; }
 .deck { position: relative; width: 40px; height: 56px; flex: none; }
@@ -23,14 +39,22 @@
 
 /* Chip piles: thin discs stacked upwards. */
 .chipstack { display: inline-block; position: relative; width: 16px; height: 22px; vertical-align: middle; margin-right: 4px; }
+/* Casino chips: a coloured disc with white edge spots, seen side-on in stacks. */
 .chipstack i, .chip-ghost {
   --c: #e5484d;
   position: absolute; left: 0; bottom: calc(var(--k, 0) * 3px); width: 16px; height: 6px; border-radius: 50%;
-  background: var(--c); border: 1px solid rgba(0,0,0,.45);
-  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55), 0 1px 0 rgba(0,0,0,.4);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.35), transparent 45%, rgba(0,0,0,.25)),
+    linear-gradient(var(--c), var(--c)) center / 46% 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--c) 0 2.5px, #f4f1ea 2.5px 4.5px);
+  border: 1px solid rgba(0,0,0,.5);
+  box-shadow: 0 1px 0 rgba(0,0,0,.45);
 }
-.chip-ghost { position: fixed; bottom: auto; width: 16px; height: 16px; border-radius: 50%;
-  background: radial-gradient(circle, var(--c) 0 40%, #fff 41% 50%, var(--c) 51%); border: 1px solid rgba(0,0,0,.4); }
+.chip-ghost { position: fixed; bottom: auto; width: 18px; height: 18px; border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--c) 0 30%, rgba(255,255,255,.85) 31% 35%, var(--c) 36% 58%, transparent 59%),
+    repeating-conic-gradient(var(--c) 0 30deg, #f4f1ea 30deg 45deg);
+  border: 1px solid rgba(0,0,0,.5); box-shadow: 0 3px 6px rgba(0,0,0,.45); }
 .pot-chips .chipstack { width: 20px; height: 34px; }
 .pot-chips .chipstack i { width: 20px; height: 7px; }
 
@@ -43,7 +67,8 @@
 .pseat-cards .pcard.back + .pcard.back { margin-left: -10px; rotate: 8deg; }
 .pseat-cards .pcard.back::after { display: none; }
 .plate {
-  width: 100%; background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 12px;
+  width: 100%; background: linear-gradient(180deg, rgba(40,42,56,.92), rgba(18,19,26,.94)); border: 1px solid rgba(255,255,255,.1); border-radius: 12px;
+  backdrop-filter: blur(6px);
   padding: 5px 8px 5px 6px; display: flex; align-items: center; gap: 7px; text-align: left;
   box-shadow: 0 4px 12px rgba(0,0,0,.45);
 }
@@ -105,3 +130,34 @@
   .board-cards .pcard { --w: 38px !important; }
 }
 @media (prefers-reduced-motion: reduce) { .bet.pop { animation: none; } }
+
+/* After a hand: the result as a ribbon across the felt. */
+.pot-text.result {
+  position: relative; z-index: 1; padding: 6px 18px; border-radius: 6px; color: #1a1205; text-shadow: none;
+  background: linear-gradient(180deg, #f6dc8c, #d9a83f); border: 1px solid #fff2c4;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), 0 0 24px rgba(233,196,106,.35);
+  animation: ribbon-in .5s cubic-bezier(.2,1.3,.4,1) .6s backwards;
+}
+@keyframes ribbon-in { from { transform: scale(.6); opacity: 0; } }
+.pseat-cards .pcard:not(.back) + .pcard:not(.back) { margin-left: -8px; rotate: 6deg; }
+.pseat-cards .pcard.win { translate: 0 -4px; }
+.board-cards .pcard.win { translate: 0 -8px; }
+.hole-fan .pcard.win { translate: 0 -10px; }
+@media (prefers-reduced-motion: reduce) { .pot-text.result { animation: none; } }
+
+/* ---- On the full-screen stage: the table fits the screen, your cards tuck under the rail ---- */
+body.in-stage .table { width: min(100%, calc((100dvh - 330px) * 1.6)); min-width: min(100%, 620px); margin: 26px auto 0; }
+body.in-stage .my-hand { margin-top: -54px; position: relative; z-index: 3; }
+body.in-stage .hole-fan .pcard { --w: 92px !important; }
+body.in-stage .action-bar, body.in-stage #afterBar {
+  align-self: center; width: auto; max-width: 100%; border-radius: 999px; padding: 10px 14px;
+  background: rgba(16,15,21,.92); border-color: rgba(167,139,250,.5); box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 26px rgba(124,58,237,.22);
+}
+body.in-stage #afterBar { border-color: rgba(233,196,106,.45); }
+body.in-stage .my-label { text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+@media (max-width: 640px) {
+  body.in-stage .table { width: 100%; min-width: 0; margin-top: 30px; }
+  body.in-stage .my-hand { margin-top: -30px; }
+  body.in-stage .hole-fan .pcard { --w: 74px !important; }
+  body.in-stage .action-bar { border-radius: 18px; }
+}

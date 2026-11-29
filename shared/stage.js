@@ -1,0 +1,101 @@
+// The game-first "stage" shared by every game: while a game is on, the site header and footer
+// go away, the game fills the screen, the side panel (room, players, leader tools, log, rules)
+// becomes a drawer behind a Room button, and each new log line pops up for a few seconds.
+//
+//   AceStage.mount({ root: gameViewEl, panel: panelEl, log: logEl, label: "Room" });
+//   AceStage.unmount();      // back to the normal page (start screen)
+//
+// Needs shared/stage.css. Pages set the backdrop with a class on <body>: stage-felt, stage-desk,
+// stage-night, stage-studio (see stage.css), or their own background.
+window.AceStage = (() => {
+  "use strict";
+  let built = null;
+
+  function soundTwin() {
+    const sound = document.querySelector(".sitebar .sound-btn");
+    if (!sound) return null;
+    const twin = document.createElement("button");
+    twin.type = "button";
+    twin.className = "stage-btn stage-sound";
+    const copy = () => {
+      twin.textContent = sound.textContent;
+      twin.setAttribute("aria-pressed", sound.getAttribute("aria-pressed") || "false");
+      twin.title = sound.textContent;
+    };
+    twin.addEventListener("click", () => { sound.click(); copy(); });
+    copy();
+    return twin;
+  }
+
+  function mount(opts) {
+    const root = opts.root, panel = opts.panel;
+    document.body.classList.add("in-stage");
+    if (built) return built;
+
+    const tools = document.createElement("div");
+    tools.className = "stage-tools";
+    tools.innerHTML = '<a class="stage-btn stage-home" href="../">ACE<span>.</span>Games</a>';
+    const twin = soundTwin();
+    if (twin) tools.appendChild(twin);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "stage-btn stage-drawer-btn";
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span></span>';
+    btn.querySelector("span").textContent = opts.label || "Room";
+    const shade = document.createElement("div");
+    shade.className = "stage-shade";
+    const setOpen = open => {
+      document.body.classList.toggle("stage-open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      if (open && panel) panel.scrollTop = 0;
+    };
+    btn.addEventListener("click", () => setOpen(!document.body.classList.contains("stage-open")));
+    shade.addEventListener("click", () => setOpen(false));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
+    if (panel) panel.classList.add("stage-drawer");
+    root.append(tools, btn, shade);
+
+    const toasts = document.createElement("div");
+    toasts.className = "stage-toasts";
+    toasts.setAttribute("aria-hidden", "true");
+    document.body.appendChild(toasts);
+    if (opts.log) watchLog(opts.log, toasts);
+
+    built = { tools, btn, shade, toasts, setOpen };
+    return built;
+  }
+
+  // The newest log line (the first <li>) pops up on the stage.
+  function watchLog(log, toasts) {
+    let last = null;
+    new MutationObserver(() => {
+      const li = log.firstElementChild;
+      const text = li ? li.textContent.trim() : "";
+      if (last === null) { last = text; return; }       // the first fill is old news
+      if (!text || text === last) return;
+      last = text;
+      toast(text, li.className || "", toasts);
+    }).observe(log, { childList: true, subtree: true, characterData: true });
+  }
+
+  function toast(text, kind = "", box) {
+    box = box || (built && built.toasts);
+    if (!box) return;
+    const t = document.createElement("div");
+    t.className = "stage-toast " + kind;
+    t.textContent = text;
+    box.prepend(t);
+    while (box.children.length > 1) box.lastChild.remove();
+    setTimeout(() => t.remove(), 3800);
+  }
+
+  function open(on = true) { if (built) built.setOpen(on); }
+
+  function unmount() {
+    document.body.classList.remove("in-stage", "stage-open");
+  }
+
+  return { mount, unmount, toast, open };
+})();
