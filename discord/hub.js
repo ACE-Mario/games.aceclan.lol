@@ -12,7 +12,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const games = {};                     // folder -> { title, art (svg html), style }
-  let me = null, people = [], live = [], known = null, timer = 0, pending = null;
+  let me = null, people = [], live = [], known = null, timer = 0, pending = null, playing = null;
 
   // ---- Games: the cards from the home page, minus ACEdle (its own activity) and hidden games ----------------
   async function loadGames() {
@@ -49,12 +49,35 @@
     drawLive();
   }
 
+  // Games open in a full-screen frame on top of the picker, so this page (and Discord's SDK, which only says hello
+  // once per launch) stays alive. The game's "Games" button calls D.closeGame().
   function open(folder, room) {
     if (!D) { location.href = "/" + folder + "/" + (room ? "?room=" + room : ""); return; }
     const r = room || live.find(x => x.game === folder)?.room;
     window.AceFX?.sound?.("tick");
-    D.go(folder, r ? "room=" + r : "");
+    clearInterval(timer); pending = null; $("toast").hidden = true;
+    let frame = $("gameFrame");
+    if (!frame) {
+      frame = document.createElement("iframe");
+      frame.id = "gameFrame";
+      frame.className = "game-frame";
+      frame.title = "Game";
+      frame.allow = "autoplay; fullscreen; clipboard-write";
+      document.body.appendChild(frame);
+    }
+    frame.src = "/" + folder + "/" + (r ? "?room=" + encodeURIComponent(r) : "");
+    frame.hidden = false;
+    document.body.classList.add("playing");
+    playing = folder;
+    frame.focus();
   }
+  D && (D.closeGame = () => {
+    const frame = $("gameFrame");
+    if (frame) { frame.src = "about:blank"; frame.hidden = true; }    // leaving the page leaves its room
+    document.body.classList.remove("playing");
+    playing = null;
+    drawLive();
+  });
 
   // ---- People ------------------------------------------------------------------------------------------------
   function avatar(id, hash) {
@@ -133,8 +156,8 @@
     const codes = new Set(live.map(r => r.room));
     if (known) {
       const fresh = live.find(r => !known.has(r.room) && (!me || r.by !== me.name.slice(0, 20)));
-      if (fresh) toast(fresh, 5);
-    } else if (live.length === 1) {
+      if (fresh && !playing) toast(fresh, 5);         // not while you're already in a game
+    } else if (live.length === 1 && !playing) {
       toast(live[0], 0);                              // you opened the activity after someone started a game
     }
     if (pending && !codes.has(pending.room)) { clearInterval(timer); pending = null; $("toast").hidden = true; }
