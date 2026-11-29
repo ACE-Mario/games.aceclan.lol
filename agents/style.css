@@ -264,7 +264,7 @@
 #boardView .board-col {
   display: grid; gap: 14px 16px; align-items: center;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas: "red status purple" "note note note" "grid grid grid" "tray tray tray";
+  grid-template-areas: "red status purple" "you you you" "note note note" "grid grid grid" "tray tray tray";
   min-height: calc(100dvh - 32px); align-content: center; padding-top: 44px;
 }
 #boardView #grid { width: min(100%, calc((100dvh - 290px) * 1.5)); min-width: min(100%, 560px); justify-self: center; }
@@ -272,7 +272,9 @@
 #boardView .score.red { grid-area: red; justify-self: start; }
 #boardView .score.purple { grid-area: purple; justify-self: end; flex-direction: row-reverse; }
 #boardView #status { grid-area: status; }
-#boardView #youText, #boardView #connNote, #boardView #actionError, #boardView #lobbyBar, #boardView #spyConfirm { grid-column: 1 / -1; }
+#boardView #youText, #boardView #connNote { grid-area: you; justify-self: center; text-align: center; border-radius: 999px; background: rgba(15,15,21,.75); }
+#boardView #lobbyBar, #boardView #spyConfirm, #boardView #actionError { grid-area: note; justify-self: center; width: min(100%, 760px); }
+#boardView #lobbyBar { background: rgba(15,15,21,.85); border-radius: 14px; }
 #boardView #grid { grid-area: grid; }
 #boardView .tray { grid-area: tray; }
 
@@ -411,7 +413,7 @@
 #boardView .clue-box[hidden] { display: none; }
 
 @media (max-width: 760px) {
-  #boardView .board-col { grid-template-columns: 1fr 1fr; grid-template-areas: "status status" "red purple" "grid grid" "tray tray"; gap: 10px; padding-top: 52px; min-height: 0; }
+  #boardView .board-col { grid-template-columns: 1fr 1fr; grid-template-areas: "status status" "red purple" "you you" "note note" "grid grid" "tray tray"; gap: 10px; padding-top: 52px; min-height: 0; }
   #boardView #grid, #boardView .tray { width: 100%; min-width: 0; }
   #boardView .status-main { font-size: 1.35rem; }
   #boardView .score { padding: 6px 10px 6px 8px; }

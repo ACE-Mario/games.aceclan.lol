@@ -75,7 +75,10 @@
     <p id="actionError" class="error" hidden></p>
     <div id="lobbyBar" class="lobby-bar" hidden>
       <p id="lobbyText" class="small"></p>
-      <button id="startGame" class="btn primary start-btn" type="button" hidden>Start game</button>
+      <div class="row">
+        <button class="btn stage-seats" type="button" onclick="window.AceStage && AceStage.open()">Teams</button>
+        <button id="startGame" class="btn primary start-btn" type="button" hidden>Start game</button>
+      </div>
     </div>
     <div class="board-actions">
       <button id="endTurn" class="btn" type="button">End turn</button>

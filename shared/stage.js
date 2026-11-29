@@ -91,9 +91,11 @@ window.AceStage = (() => {
     setTimeout(() => t.remove(), 3800);
   }
 
+  function open(on = true) { if (built) built.setOpen(on); }
+
   function unmount() {
     document.body.classList.remove("in-stage", "stage-open");
   }
 
-  return { mount, unmount, toast };
+  return { mount, unmount, toast, open };
 })();

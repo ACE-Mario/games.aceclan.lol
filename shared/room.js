@@ -169,6 +169,7 @@ window.AceRoom = (() => {
       <div id="lobbyBar" class="lobby-bar" hidden>
         <p id="lobbyText" class="small"></p>
         <div class="actions">
+          <button class="btn stage-seats" type="button" onclick="window.AceStage && AceStage.open()">Players &amp; seats</button>
           <button id="addBot" class="btn" type="button" hidden>Add bot</button>
           <button id="startGame" class="btn primary start-btn" type="button" hidden>Start game</button>
         </div>
