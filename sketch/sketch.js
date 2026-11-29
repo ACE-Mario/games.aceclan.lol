@@ -13,6 +13,16 @@
   let strokes = [], ink = -1, drawingKey = "";
   let tool = "pen", colour = "#000000", size = 10;
   let deadline = 0, timer = 0, lastSecond = null, prevPhase = null, shownScores = {}, chatKey = "";
+  let phaseKey = "", phaseTotal = 1, prevMask = "";
+  const ICON = {
+    pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+    eraser: '<path d="M8 20h12"/><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M9 11l6 6"/>',
+    fill: '<path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15c1 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 1-2.1 2-3.6z"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    clear: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+  };
+  const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const PENCIL = `<svg class="pencil" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 50l4-14 28-28 10 10-28 28z" fill="#ffc53d"/><path d="M46 8l10 10 4-4a3 3 0 0 0 0-4l-6-6a3 3 0 0 0-4 0z" fill="#ff8fa3"/><path d="M42 12l10 10" stroke="#8d8d8d" stroke-width="4"/><path d="M14 50l4-14 10 10z" fill="#f5d0b5"/><path d="M14 50l1.6-5.6 4 4z" fill="#2a2140"/></svg>`;
   const pad = $("pad"), ctx = pad.getContext("2d");
 
   // ---- Drawing the strokes -----------------------------------------------------------------
@@ -133,13 +143,15 @@
     const box = $("tools");
     box.innerHTML = `
       <div class="swatches">${COLOURS.map(c => `<button type="button" class="sw" data-c="${c}" style="--c:${c}" aria-label="Colour ${c}"></button>`).join("")}</div>
-      <div class="sizes">${SIZES.map(w => `<button type="button" class="sz" data-w="${w}" aria-label="Size ${w}"><i style="--w:${Math.min(28, w)}px"></i></button>`).join("")}</div>
+      <span class="tool-sep"></span>
+      <div class="sizes">${SIZES.map(w => `<button type="button" class="sz" data-w="${w}" aria-label="Size ${w}"><i style="--w:${Math.max(5, Math.min(26, w * .65))}px"></i></button>`).join("")}</div>
+      <span class="tool-sep"></span>
       <div class="tool-btns">
-        <button type="button" class="tb" data-t="pen" title="Pen">✏️</button>
-        <button type="button" class="tb" data-t="eraser" title="Eraser">🧽</button>
-        <button type="button" class="tb" data-t="fill" title="Paint bucket">🪣</button>
-        <button type="button" class="tb" id="undoBtn" title="Undo">↶</button>
-        <button type="button" class="tb" id="clearBtn" title="Clear">🗑️</button>
+        <button type="button" class="tb" data-t="pen" title="Pen" aria-label="Pen">${svg(ICON.pen)}</button>
+        <button type="button" class="tb" data-t="eraser" title="Eraser" aria-label="Eraser">${svg(ICON.eraser)}</button>
+        <button type="button" class="tb" data-t="fill" title="Paint bucket" aria-label="Paint bucket">${svg(ICON.fill)}</button>
+        <button type="button" class="tb" id="undoBtn" title="Undo" aria-label="Undo">${svg(ICON.undo)}</button>
+        <button type="button" class="tb" id="clearBtn" title="Clear" aria-label="Clear">${svg(ICON.clear)}</button>
       </div>`;
     box.addEventListener("click", e => {
       const b = e.target.closest("button");
@@ -155,7 +167,10 @@
   }
   function paintTools() {
     document.querySelectorAll(".sw").forEach(b => b.classList.toggle("on", b.dataset.c === colour && tool !== "eraser"));
-    document.querySelectorAll(".sz").forEach(b => b.classList.toggle("on", +b.dataset.w === size));
+    document.querySelectorAll(".sz").forEach(b => {
+      b.classList.toggle("on", +b.dataset.w === size);
+      b.style.setProperty("--dot", tool === "eraser" || colour === "#000000" ? "var(--text)" : colour);
+    });
     document.querySelectorAll(".tb[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tool));
     pad.style.cursor = iDraw() ? (tool === "fill" ? "cell" : "crosshair") : "default";
   }
@@ -166,7 +181,10 @@
     if (!s || !s.started || s.over) { $("skClock").textContent = ""; return; }
     const left = Math.max(0, (deadline - Date.now()) / 1000), sec = Math.ceil(left);
     $("skClock").textContent = s.phase === "reveal" ? "" : String(sec);
-    $("skClock").classList.toggle("low", s.phase === "draw" && left < 10);
+    const clock = $("skClock").parentElement;
+    clock.classList.toggle("low", s.phase === "draw" && left < 10);
+    clock.classList.toggle("off", s.phase === "reveal");
+    $("skRing").style.strokeDashoffset = String(119.4 * (1 - Math.min(1, left / phaseTotal)));
     if (s.phase === "draw" && left < 10 && left > 0 && sec !== lastSecond) AceFX.sound("tick");
     lastSecond = sec;
   }
@@ -175,10 +193,27 @@
   function render(s) {
     state = s;
     deadline = Date.now() + (s.remaining || 0) * 1000;
+    const pk = `${s.round}/${s.drawer}/${s.phase}`;
+    if (pk !== phaseKey) { phaseKey = pk; phaseTotal = s.phase === "draw" ? (s.limit || s.remaining || 1) : Math.max(1, s.remaining || 1); }
+    document.body.classList.toggle("sk-live", !!(s.started && !s.over));
     clearInterval(timer);
     timer = setInterval(tickClock, 250);
     const seated = api.me.role === "player";
-    $("sketch").hidden = !s.started || s.over;
+    $("sketch").hidden = !!s.over;
+    if (!s.started) {
+      const ov = $("overlay");
+      ov.hidden = false;
+      if (!ov.querySelector(".lobby-note")) {
+        ov.innerHTML = `${PENCIL}<p class="lobby-note">Sketch &amp; Guess</p><p class="small">Waiting for the leader to start</p>`;
+        strokes = []; paper(); drawingKey = "";
+      }
+      $("tools").hidden = true;
+      $("sketch").classList.add("no-tools");
+      $("skRound").textContent = "Lobby";
+      $("skWho").textContent = "";
+      tiles("", false);
+      $("skClock").parentElement.classList.add("off");
+    }
 
     if (s.started && !s.over) {
       // The picture: take the server's copy for a new drawing, a reconnect, or anything we missed.
@@ -192,30 +227,34 @@
       ink = s.ink;
 
       $("skRound").textContent = `Round ${s.round} of ${s.rounds}`;
-      const word = $("skWord");
-      if (s.word) { word.textContent = s.word; word.className = "sk-word known"; }
-      else if (s.mask) { word.textContent = s.mask.replace(/ /g, "  "); word.className = "sk-word"; }
-      else { word.textContent = ""; word.className = "sk-word"; }
+      const who = $("skWho");
+      who.textContent = s.phase === "reveal" ? "Time's up" : s.drawer === s.you ? (s.phase === "choose" ? "Your turn to draw" : "You're drawing")
+        : `${s.drawerName} is ${s.phase === "choose" ? "picking" : "drawing"}`;
+      who.className = "sk-who" + (s.drawer === s.you ? " me" : "");
+      tiles(s.phase === "draw" || s.phase === "reveal" ? (s.word || s.mask) : "", !!s.word);
 
       // Overlay: picking a word, or the answer between drawings.
       const ov = $("overlay");
       ov.hidden = s.phase === "draw";
       if (s.phase === "choose") {
         if (s.picks.length) {
-          ov.innerHTML = `<p>Pick a word to draw</p><div class="picks">${s.picks.map((w, i) => `<button type="button" class="btn primary" data-i="${i}"></button>`).join("")}</div>`;
+          ov.innerHTML = `<p class="small">Your turn</p><p>Pick a word to draw</p><div class="picks">${s.picks.map((w, i) => `<button type="button" class="pick" data-i="${i}"></button>`).join("")}</div>`;
           ov.querySelectorAll("button").forEach(b => {
             b.textContent = s.picks[+b.dataset.i];
             b.addEventListener("click", () => send("choose", { choice: +b.dataset.i }));
           });
         } else {
-          ov.innerHTML = `<p></p>`;
+          ov.innerHTML = `${PENCIL}<p></p><p class="small">Get ready to guess</p>`;
           ov.querySelector("p").textContent = `${s.drawerName} is picking a word…`;
         }
       } else if (s.phase === "reveal") {
-        ov.innerHTML = `<p class="small muted">The word was</p><p class="answer-word"></p>`;
+        ov.innerHTML = `<p class="small">The word was</p><p class="answer-word"></p><p class="got"></p>`;
         ov.querySelector(".answer-word").textContent = s.word;
+        const got = (s.board || []).filter(r => r.guessed).map(r => r.name);
+        ov.querySelector(".got").textContent = got.length ? `Got it: ${got.join(", ")}` : "Nobody got it this time.";
       }
       $("tools").hidden = !iDraw();
+      $("sketch").classList.toggle("no-tools", !iDraw());
       paintTools();
       const guessing = s.phase === "draw" && !s.iGuessed && s.drawer !== s.you;
       $("guess").placeholder = guessing ? "Type your guess…" : "Chat…";
@@ -255,6 +294,26 @@
     tickClock();
   }
 
+  // The word as letter tiles: blanks for hidden letters, a pop when a hint letter turns up.
+  function tiles(text, known) {
+    const box = $("skWord");
+    box.className = "sk-word" + (known ? " known" : "");
+    if (box.dataset.text === text + known) return;
+    const was = prevMask;
+    box.dataset.text = text + known;
+    prevMask = known ? "" : text;
+    box.replaceChildren();
+    [...text].forEach((c, i) => {
+      const t = document.createElement("span");
+      if (c === " ") t.className = "tile gap";
+      else if (c === "_") t.className = "tile blank";
+      else if (!/[\p{L}\p{N}]/u.test(c)) { t.className = "tile punct"; t.textContent = c; }
+      else { t.className = "tile" + (!known && was[i] === "_" ? " hint" : ""); t.textContent = c; }
+      box.appendChild(t);
+    });
+    box.setAttribute("aria-label", known ? text : `${text.replace(/[^_]/g, "").length} letters to guess`);
+  }
+
   function chat(s) {
     const list = $("chat");
     const msgs = s.chat || [];
@@ -286,12 +345,13 @@
     rows.forEach((r, i) => {
       const li = document.createElement("li");
       li.className = (r.id === s.you ? "me " : "") + (r.online === false ? "away " : "") +
-        ((s.winners || []).includes(r.id) ? "winner " : "") + (r.guessed ? "answered " : "");
+        ((s.winners || []).includes(r.id) ? "winner " : "") + (r.guessed ? "answered " : "") + (r.drawing ? "drawing " : "");
       li.dataset.key = r.id;
-      li.innerHTML = `<span class="rank">${i + 1}</span><span class="who"></span><small class="gain"></small><span class="pts"></span>`;
+      li.innerHTML = `<span class="rank">${i + 1}</span><span class="who"><b></b><small></small></span><small class="gain"></small><span class="pts"></span>`;
       const seat = s.seats.findIndex(x => x.id === r.id);
-      li.insertBefore(AceFX.avatar(r.name, seat >= 0 ? seat : 8, "sm"), li.querySelector(".who"));
-      li.querySelector(".who").textContent = r.name + (r.drawing ? "  ✏️" : "");
+      li.insertBefore(AceFX.avatar(r.name, seat >= 0 ? seat : 8, r.drawing ? "turn" : ""), li.querySelector(".who"));
+      li.querySelector(".who b").textContent = r.name;
+      li.querySelector(".who small").textContent = r.drawing ? "✏️ drawing" : r.guessed ? "✓ guessed it" : r.online === false ? "away" : (s.winners || []).includes(r.id) ? "🏆 winner" : "";
       li.querySelector(".gain").textContent = r.gained ? `+${r.gained}` : "";
       const was = shownScores[r.id] ?? r.score;
       if (was !== r.score) AceFX.countUp(li.querySelector(".pts"), was, r.score);

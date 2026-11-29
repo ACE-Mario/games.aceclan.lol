@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/site.css?v=20261119">
-<link rel="stylesheet" href="../shared/room.css?v=20261119">
-<link rel="stylesheet" href="../shared/fx.css?v=20261119">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../shared/stage.css?v=20261129">
-<link rel="stylesheet" href="style.css?v=20261119">
+<link rel="stylesheet" href="style.css?v=20261129b">
 </head>
-<body class="stage-studio">
+<body class="sk-page">
 <header class="sitebar">
   <div class="wrap sitebar-inner">
     <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
@@ -28,18 +28,33 @@
 
 <main id="gameView" class="wrap layout" hidden>
   <section class="board-col" aria-label="Drawing">
-    <div id="sketch" class="sketch" hidden>
-      <div class="sk-head">
-        <span id="skRound" class="sk-round"></span>
-        <span id="skWord" class="sk-word" aria-live="polite"></span>
-        <span id="skClock" class="sk-clock"></span>
+    <div class="sk-grid">
+      <aside class="sk-players" aria-label="Scores">
+        <h2>Players</h2>
+        <ol id="board" class="leaderboard"></ol>
+      </aside>
+      <div class="sk-main">
+        <div id="sketch" class="sketch" hidden>
+          <div class="sk-head">
+            <div class="sk-left"><span id="skRound" class="sk-round"></span><span id="skWho" class="sk-who"></span></div>
+            <div id="skWord" class="sk-word" aria-live="polite"></div>
+            <div class="sk-clock" aria-label="Time left">
+              <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle id="skRing" class="ring" cx="22" cy="22" r="19"/></svg>
+              <span id="skClock"></span>
+            </div>
+          </div>
+          <div class="sk-paper">
+            <div class="sk-stage">
+              <canvas id="pad" width="1000" height="750" aria-label="Drawing board"></canvas>
+              <div id="overlay" class="sk-overlay" hidden></div>
+            </div>
+          </div>
+          <div id="tools" class="sk-tools" hidden></div>
+        </div>
+        <div id="podium" class="podium" hidden></div>
       </div>
-      <div class="sk-stage">
-        <canvas id="pad" width="1000" height="750" aria-label="Drawing board"></canvas>
-        <div id="overlay" class="sk-overlay" hidden></div>
-      </div>
-      <div id="tools" class="sk-tools" hidden></div>
       <div class="sk-chat">
+        <h2>Guesses</h2>
         <ol id="chat" class="chat" aria-live="polite"></ol>
         <form id="guessForm" class="guess-row" autocomplete="off">
           <label class="sr" for="guess">Your guess</label>
@@ -48,11 +63,6 @@
         </form>
       </div>
     </div>
-    <div id="podium" class="podium" hidden></div>
-    <div class="box">
-      <h2>Scores</h2>
-      <ol id="board" class="leaderboard"></ol>
-    </div>
   </section>
   <aside id="panel" class="panel"></aside>
 </main>
@@ -60,10 +70,10 @@
 <footer class="site-foot wrap">ACE Clan · Sketch &amp; Guess</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
-<script src="../shared/live.js?v=20261119"></script>
-<script src="../shared/fx.js?v=20261119"></script>
+<script src="../shared/live.js?v=20261129"></script>
+<script src="../shared/fx.js?v=20261129"></script>
 <script src="../shared/stage.js?v=20261129"></script>
-<script src="../shared/room.js?v=20261119"></script>
-<script src="sketch.js?v=20261119"></script>
+<script src="../shared/room.js?v=20261129"></script>
+<script src="sketch.js?v=20261129b"></script>
 </body>
 </html>
