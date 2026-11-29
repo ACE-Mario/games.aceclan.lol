@@ -1,6 +1,12 @@
-// Discord opens the ACEdle Activity at the top of the site; send it on to ACEdle (keeping Discord's details).
+// Discord opens an Activity at the top of the site. Two Discord apps use this site:
+//  - ACEdle (app 1575817606538076230): sent on to acedle/.
+//  - ACE Games (any other app id): sent on to discord/, the game picker for every party game.
+// Inside Discord the page's address is <app id>.discordsays.com, which says which app opened it.
 // The Discord SDK talks to Discord using document.referrer, which this redirect would change to our own address,
-// so the real referrer (the Discord app) goes along in the link and acedle/discord.js puts it back.
+// so the real referrer (the Discord app) goes along in the link and the next page puts it back.
 if (new URLSearchParams(location.search).has("frame_id")) {
-  location.replace("acedle/" + location.search + "&ace_ref=" + encodeURIComponent(document.referrer || "none"));
+  const ACEDLE = "1575817606538076230";
+  const app = location.hostname.split(".")[0];
+  const to = /\.discordsays\.com$/.test(location.hostname) && app !== ACEDLE ? "discord/" : "acedle/";
+  location.replace(to + location.search + "&ace_ref=" + encodeURIComponent(document.referrer || "none"));
 }

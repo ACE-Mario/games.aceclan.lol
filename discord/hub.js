@@ -1,0 +1,209 @@
+// ACE Games in Discord: the game picker. Discord opens the site's top page, shared/discord-start.js sends the
+// ACE Games app here, and then:
+//  1. You sign in with Discord (the games server swaps the code for a token, server/discord_auth.py, app "games"),
+//     so every game uses your Discord name.
+//  2. The picker shows who is in the activity and the rooms people in this call have open (the server keeps one
+//     room per game per call, server.py "call").
+//  3. Pick a game: if someone in the call already has it open you go straight into their room; if not, you get the
+//     game's start screen, and the room you create shows up for everyone else, who are taken to it automatically.
+(() => {
+  "use strict";
+  const D = window.AceDiscord;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const games = {};                     // folder -> { title, art (svg html), style }
+  let me = null, people = [], live = [], known = null, timer = 0, pending = null;
+
+  // ---- Games: the cards from the home page, minus ACEdle (its own activity) and hidden games ----------------
+  async function loadGames() {
+    const [html, hidden] = await Promise.all([
+      fetch("/index.html", { cache: "no-store" }).then(r => r.text()),
+      fetch("/hidden.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+    ]);
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const skip = new Set([...(hidden.hidden || []), "acedle"]);
+    const box = $("shelves");
+    box.innerHTML = "";
+    doc.querySelectorAll("section.shelf").forEach(shelf => {
+      shelf.querySelectorAll("a.game").forEach(a => {
+        const folder = (a.getAttribute("href") || "").replace(/\/+$/, "");
+        if (!/^[a-z]+$/.test(folder) || skip.has(folder)) { a.remove(); return; }
+        games[folder] = { title: a.querySelector("h3")?.textContent || folder, art: a.querySelector(".art")?.innerHTML || "",
+          style: a.getAttribute("style") || "" };
+        a.setAttribute("href", "#" + folder);
+        a.dataset.game = folder;
+        a.classList.remove("feature");
+      });
+      const n = shelf.querySelectorAll("a.game").length;
+      if (!n) return;
+      shelf.style.setProperty("--n", n);
+      shelf.removeAttribute("aria-labelledby");
+      box.appendChild(document.importNode(shelf, true));
+    });
+    box.addEventListener("click", e => {
+      const a = e.target.closest("a.game");
+      if (!a) return;
+      e.preventDefault();
+      open(a.dataset.game);
+    });
+    drawLive();
+  }
+
+  function open(folder, room) {
+    if (!D) { location.href = "/" + folder + "/" + (room ? "?room=" + room : ""); return; }
+    const r = room || live.find(x => x.game === folder)?.room;
+    window.AceFX?.sound?.("tick");
+    D.go(folder, r ? "room=" + r : "");
+  }
+
+  // ---- People ------------------------------------------------------------------------------------------------
+  function avatar(id, hash) {
+    const base = D && D.inDiscord ? location.origin + "/dcdn" : "https://cdn.discordapp.com";
+    if (hash) return `${base}/avatars/${id}/${hash}.png?size=64`;
+    let n = 0;
+    try { n = Number(BigInt(id || "0") >> 22n) % 6; } catch { /* not a Discord id */ }
+    return `${base}/embed/avatars/${n}.png`;
+  }
+  const face = (name, src) => src ? `<img src="${esc(src)}" alt="" data-name="${esc(name)}">` : `<span class="initial">${esc((name || "?").charAt(0).toUpperCase())}</span>`;
+  document.addEventListener("error", e => {           // a picture that won't load becomes the person's initial
+    const img = e.target;
+    if (img.tagName !== "IMG" || !img.dataset.name) return;
+    const s = document.createElement("span");
+    s.className = "initial";
+    s.textContent = img.dataset.name.trim().charAt(0).toUpperCase() || "?";
+    img.replaceWith(s);
+  }, true);
+
+  function drawPeople() {
+    const list = people.length ? people : me ? [me] : [];
+    $("people").innerHTML = list.map(p => {
+      const where = live.find(r => r.players.includes(p.name.slice(0, 20)));
+      return `<li class="${me && p.id === me.id ? "me-face" : ""}">${face(p.name, avatar(p.id, p.avatar))}<span>${esc(p.name)}</span>${where ? `<span class="where">${esc(games[where.game]?.title || where.game)}</span>` : ""}</li>`;
+    }).join("") || `<li class="muted">…</li>`;
+  }
+
+  // ---- Rooms open in this call -------------------------------------------------------------------------------
+  function drawLive() {
+    const box = $("live");
+    box.innerHTML = live.length ? live.map(r => {
+      const g = games[r.game] || { title: r.game, art: "", style: "" };
+      const who = r.players.length ? r.players.slice(0, 4).join(", ") + (r.players.length > 4 ? ` +${r.players.length - 4}` : "") : "Nobody in it right now";
+      return `<button class="live-room" type="button" data-game="${esc(r.game)}" data-room="${esc(r.room)}" style="${esc(g.style)}">
+        <span class="mini-art">${g.art.replace(/<div class="art">|<\/div>/g, "")}</span>
+        <span><b><i class="pulse"></i>${esc(g.title)}</b><small>${esc(who)}</small></span><span class="go">Join</span></button>`;
+    }).join("") : `<p class="muted">Nothing yet. Pick a game below and everyone in the call can jump in.</p>`;
+    document.querySelectorAll("#shelves a.game").forEach(a => {
+      const r = live.find(x => x.game === a.dataset.game);
+      a.classList.toggle("has-room", !!r);
+      let badge = a.querySelector(".room-badge");
+      if (r && !badge) { badge = document.createElement("span"); badge.className = "room-badge"; a.appendChild(badge); }
+      if (badge) { if (r) badge.textContent = `${r.players.length || "Open"} playing`; else badge.remove(); }
+      if (badge && r && !r.players.length) badge.textContent = "Open";
+    });
+    drawPeople();
+  }
+  $("live").addEventListener("click", e => {
+    const b = e.target.closest(".live-room");
+    if (b) open(b.dataset.game, b.dataset.room);
+  });
+
+  // Someone in the call opened a game: show it, and take everyone still on the picker there in a few seconds.
+  function toast(r, countdown) {
+    clearInterval(timer);
+    pending = r;
+    const g = games[r.game] || { title: r.game };
+    const host = people.find(p => p.name.slice(0, 20) === r.by);
+    $("toastFace").src = host ? avatar(host.id, host.avatar) : avatar("0", "");
+    $("toastTitle").textContent = `${r.by || "Someone"} opened ${g.title}`;
+    $("toast").hidden = false;
+    let left = countdown;
+    const tick = () => {
+      $("toastSub").textContent = left ? `Taking you there in ${left}…` : "Everyone in the call can join.";
+      if (countdown && left-- <= 0) { clearInterval(timer); open(r.game, r.room); }
+    };
+    tick();
+    if (countdown) timer = setInterval(tick, 1000);
+    window.AceFX?.sound?.("ding");
+  }
+  $("toastGo").addEventListener("click", () => pending && open(pending.game, pending.room));
+  $("toastStay").addEventListener("click", () => { clearInterval(timer); pending = null; $("toast").hidden = true; });
+
+  function gotRooms(rooms) {
+    live = Array.isArray(rooms) ? rooms : [];
+    const codes = new Set(live.map(r => r.room));
+    if (known) {
+      const fresh = live.find(r => !known.has(r.room) && (!me || r.by !== me.name.slice(0, 20)));
+      if (fresh) toast(fresh, 5);
+    } else if (live.length === 1) {
+      toast(live[0], 0);                              // you opened the activity after someone started a game
+    }
+    if (pending && !codes.has(pending.room)) { clearInterval(timer); pending = null; $("toast").hidden = true; }
+    known = codes;
+    drawLive();
+  }
+
+  function listen() {
+    const socket = AceLive.connect();
+    socket.on("connect", () => socket.emit("call", { call: D.call }, r => {
+      if (r?.error) return note(r.error);
+      note("");
+      gotRooms(r.rooms);
+    }));
+    socket.on("call", d => gotRooms(d.rooms));
+    socket.on("connect_error", () => note("The games server is offline, so online rooms can't open right now. It runs on the ACE host's PC."));
+  }
+
+  function note(t) { $("note").textContent = t; $("note").hidden = !t; }
+  function setMe(text, cls) { $("me").className = "me " + (cls || ""); $("meText").textContent = text; }
+
+  // ---- Discord sign-in ---------------------------------------------------------------------------------------
+  async function signIn() {
+    if (!D.inDiscord) {                              // ?dctest=1 on the PC: no Discord, pretend to be signed in
+      const name = AceLive.name() || "Tester";
+      AceLive.setName(name);
+      me = { id: AceLive.playerId(), name, avatar: "" };
+      return;
+    }
+    const sdk = await D.ready;
+    setMe("Asking Discord who you are…");
+    const { code } = await sdk.commands.authorize({
+      client_id: D.clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"],
+    });
+    const r = await fetch(D.play + "/api/discord/token", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, app: "games" }),
+    });
+    const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}. Close ACE Games and open it again.` }));
+    if (!r.ok) throw new Error(d.error || "Discord sign-in failed.");
+    await sdk.commands.authenticate({ access_token: d.access_token });
+    me = d.user;
+    AceLive.setName(me.name);                        // every game's "Your name"
+    AceLive.store.set("ace-player", "d" + me.id);    // the same seat on every game page and after a refresh
+    const fill = list => {
+      people = (list || []).map(p => ({ id: p.id, name: p.nickname || p.global_name || p.username || "Player", avatar: p.avatar || "" }));
+      drawPeople();
+    };
+    sdk.commands.getInstanceConnectedParticipants().then(x => fill(x.participants)).catch(() => {});
+    sdk.subscribe("ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE", x => fill(x.participants)).catch(() => {});
+  }
+
+  loadGames().catch(() => { $("shelves").innerHTML = `<p class="muted">Couldn't load the games. Close ACE Games and open it again.</p>`; });
+  if (!D) {
+    setMe("Open this from a Discord call", "bad");
+    note("This is the ACE Games Discord Activity. Open it with the rocket button in a Discord voice call, or play on games.aceclan.lol.");
+    return;
+  }
+  signIn().then(() => {
+    setMe("", "ok");
+    $("me").innerHTML = `${face(me.name, avatar(me.id, me.avatar))}<span>${esc(me.name)}</span>`;
+    drawPeople();
+    listen();
+  }).catch(e => {
+    console.warn("ACE Games activity:", e);
+    let msg = e && e.message;
+    if (e && e.code !== undefined && !String(msg || "").includes(" ")) msg = `Discord said no (${e.code}${msg ? ": " + msg : ""}).`;
+    if (msg === "Failed to fetch") msg = "The games server is offline. It runs on the ACE host's PC.";
+    setMe("Not signed in", "bad");
+    note(msg || "Discord sign-in failed. Close ACE Games and open it again.");
+    listen();                                         // still show what's open; games ask for a name instead
+  });
+})();

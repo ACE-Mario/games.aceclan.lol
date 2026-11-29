@@ -1,4 +1,4 @@
-"""Discord sign-in for games played as a Discord Activity (ACEdle inside a voice call).
+"""Discord sign-in for games played as a Discord Activity (ACEdle, and ACE Games, inside a voice call).
 
 Inside Discord, a game page asks the Discord app for a one-time code (the Embedded App SDK's
 authorize command). The page sends that code here; this swaps it for an access token using the
@@ -6,9 +6,13 @@ app's client secret (which must never be in the website), looks up who it belong
 page back the token plus a signed "ticket". The page shows the ticket to the live room, so the room
 knows the player's Discord name is real without asking Discord again.
 
-The app id and secret come from environment variables, or from server/discord.env (never committed):
-    DISCORD_CLIENT_ID=123456789012345678
+There are two Discord apps, each with its own id and secret. They come from environment variables, or from
+server/discord.env (never committed):
+    DISCORD_CLIENT_ID=123456789012345678          # ACEdle
     DISCORD_CLIENT_SECRET=...
+    DISCORD_GAMES_CLIENT_ID=234567890123456789    # ACE Games (every party game, with a game picker)
+    DISCORD_GAMES_CLIENT_SECRET=...
+The page says which app it is with "app" ("acedle" when left out, or "games").
 """
 import base64
 import hashlib
@@ -27,10 +31,19 @@ UA = "ACE-Games (https://games.aceclan.lol, 1.0)"
 TICKET_SECONDS = 12 * 60 * 60
 
 CONFIG = {}
+APPS = {"acedle": "DISCORD_", "games": "DISCORD_GAMES_"}     # app name -> start of its settings' names
+
+
+def _app(name):
+    """(client id, secret) for an app name, or ("", "") when that app isn't set up."""
+    pre = APPS.get(name or "acedle")
+    cid, secret = (CONFIG.get(pre + "CLIENT_ID", ""), CONFIG.get(pre + "CLIENT_SECRET", "")) if pre else ("", "")
+    return (cid, secret) if cid and secret else ("", "")
 
 
 def load(here):
-    """Read the app id and secret. Returns the app id, or "" when Discord sign-in isn't set up."""
+    """Read the app ids and secrets. Returns the ids of the apps that are set up (pages inside Discord come
+    from <app id>.discordsays.com, so the server lets those addresses in)."""
     path = os.path.join(here, "discord.env")
     if os.path.exists(path):
         with open(path, encoding="utf-8-sig") as f:
@@ -38,14 +51,20 @@ def load(here):
                 key, sep, value = line.strip().partition("=")
                 if sep and not key.startswith("#"):
                     CONFIG[key.strip()] = value.strip().strip('"')
-    for key in ("DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET"):
-        if os.environ.get(key):
-            CONFIG[key] = os.environ[key]
-    return CONFIG.get("DISCORD_CLIENT_ID", "") if CONFIG.get("DISCORD_CLIENT_SECRET") else ""
+    for pre in APPS.values():
+        for key in (pre + "CLIENT_ID", pre + "CLIENT_SECRET"):
+            if os.environ.get(key):
+                CONFIG[key] = os.environ[key]
+    return [cid for cid in (_app(name)[0] for name in APPS) if cid]
+
+
+def _secret():
+    """The secret tickets are signed with: ACEdle's, or ACE Games' when only that one is set up."""
+    return _app("acedle")[1] or _app("games")[1]
 
 
 def _key():
-    return hashlib.sha256(b"ace-activity-ticket:" + CONFIG.get("DISCORD_CLIENT_SECRET", "").encode()).digest()
+    return hashlib.sha256(b"ace-activity-ticket:" + _secret().encode()).digest()
 
 
 def make_ticket(user):
@@ -57,7 +76,7 @@ def make_ticket(user):
 
 def read_ticket(ticket):
     """The Discord user a ticket was made for ({"id", "name", "avatar"}), or None if it's fake or old."""
-    if not CONFIG.get("DISCORD_CLIENT_SECRET") or not isinstance(ticket, str) or "." not in ticket:
+    if not _secret() or not isinstance(ticket, str) or "." not in ticket:
         return None
     body, _, sig = ticket.rpartition(".")
     if not hmac.compare_digest(sig, hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()):
@@ -86,19 +105,20 @@ def register(app, log):
     @app.route("/api/discord/app")
     def discord_app():
         """The page asks which Discord app it's running in (the app id is public, the secret is not)."""
-        ready = bool(CONFIG.get("DISCORD_CLIENT_SECRET"))
-        return jsonify(client_id=CONFIG.get("DISCORD_CLIENT_ID", "") if ready else "")
+        return jsonify(client_id=_app(request.args.get("app"))[0])
 
     @app.route("/api/discord/token", methods=["POST"])
     def discord_token():
-        if not CONFIG.get("DISCORD_CLIENT_SECRET"):
+        body = request.get_json(silent=True) or {}
+        cid, secret = _app(str(body.get("app") or "acedle"))
+        if not cid:
             return jsonify(error="Discord sign-in isn't set up on the games server (server/discord.env)."), 503
-        code = str((request.get_json(silent=True) or {}).get("code", ""))[:200]
+        code = str(body.get("code", ""))[:200]
         if not code:
             return jsonify(error="No sign-in code."), 400
         try:
             tok = _call(API + "/oauth2/token", {
-                "client_id": CONFIG["DISCORD_CLIENT_ID"], "client_secret": CONFIG["DISCORD_CLIENT_SECRET"],
+                "client_id": cid, "client_secret": secret,
                 "grant_type": "authorization_code", "code": code})
             me = _call(API + "/users/@me", token=tok["access_token"])
         except (urllib.error.URLError, KeyError, ValueError) as e:
