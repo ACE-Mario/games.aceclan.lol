@@ -43,7 +43,7 @@ those come back).
 - `shared/room.js` and `shared/room.css`: the start screen, lobby and room panel (players, leader, admin panel,
   log) for the seated games below. Each of those games only draws its own board.
 - `snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
-- `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). Its own categories are in `crown/questions.js`; General, Video games and History come from `trivia/questions.js`.
+- `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). All six categories' questions are in `crown/questions.js`.
 - `trivia/`: Clan Trivia, multiple-choice questions against the clock.
   - `questions.js`: the question packs (General knowledge, Video games, History, and Clan & gaming for your
     own questions). The leader ticks any mix of packs. One question per line, right answer first. The server
