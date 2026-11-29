@@ -41,6 +41,7 @@ for _app_id in DISCORD_APPS:                       # pages inside Discord come f
 MAX_ROOMS = 60
 MAX_PLAYERS = 30
 ROOM_IDLE_SECONDS = 6 * 60 * 60                   # rooms nobody has touched for 6 hours are removed
+ROOM_EMPTY_SECONDS = int(os.environ.get("ACE_ROOM_EMPTY_SECONDS", "60"))  # a game room with nobody in it (bots don't count) closes after a minute
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"         # no I or O, so codes are easy to read out
 PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
 CALL_ID = re.compile(r"^[A-Za-z0-9_:.-]{4,100}$")  # a Discord activity instance (everyone in one voice call)
@@ -68,6 +69,7 @@ class Room:
         self.host = None
         self.touched = time.time()
         self.call = None           # the Discord call (activity instance) this room was made in, if any
+        self.empty_since = None    # when the last person left (see empty_loop)
 
     def is_host(self, pid):
         """The leader (host) runs the room. If they have left, anyone still here can act as leader."""
@@ -192,6 +194,33 @@ def tick_loop():
                         changed = False
                     if changed:
                         broadcast(room)
+
+
+def closes_when_empty(room):
+    """Party game rooms close once everyone has left. Rooms a game keeps by name (ACE Board, ACE Tabletop, ACEdle's
+    call rooms) stay: they're saved or come back by their name."""
+    return not getattr(room.game, "room_key", None) and not getattr(room.game, "restore", None)
+
+
+def empty_loop():
+    """Close game rooms nobody is in any more, a minute after the last person left (time to reload or reconnect)."""
+    while True:
+        socketio.sleep(10)
+        with lock:
+            now = time.time()
+            for code, room in list(rooms.items()):
+                if not closes_when_empty(room):
+                    continue
+                if any(p["sids"] and not p.get("bot") for p in room.players.values()):
+                    room.empty_since = None
+                elif room.empty_since is None:
+                    room.empty_since = now
+                elif now - room.empty_since >= ROOM_EMPTY_SECONDS:
+                    log(f"room {code} closed (everyone left)")
+                    del rooms[code]
+                    if room.call:
+                        calls.get(room.call, {}).pop(room.game.id, None)
+                        send_call(room.call)
 
 
 def cleanup_loop():
@@ -470,6 +499,7 @@ if __name__ == "__main__":
     if not local:
         start_tunnel()
     socketio.start_background_task(cleanup_loop)
+    socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
     log(f"ACE Games server on http://localhost:{PORT}  (games: {', '.join(g.name for g in GAMES.values())})")
     log("Close this window to stop the server" + ("" if local else " and the tunnel") + ".")
