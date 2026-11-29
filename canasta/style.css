@@ -61,3 +61,93 @@ button.meld:hover { border-color: var(--accent); }
 .score-table th:first-child, .score-table td:first-child { text-align: left; white-space: normal; }
 .score-table th { color: var(--muted); font-weight: 600; }
 #scores .btn { align-self: flex-start; margin-top: 8px; }
+
+/* ==== The table: one felt with a padded rail. Opponents along the top, their melds, the
+   stock and pile in the middle, your team's melds nearest you, your hand under the rail. ==== */
+.ctable {
+  position: relative; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 22px; border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255,255,240,.14), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 45%, #22744d, #145036 62%, #0d3826);
+  border: 3px solid #0b0705;
+  box-shadow: 0 0 0 14px #2a1c14, 0 0 0 15px rgba(233,196,106,.35), 0 0 0 17px #1b120d, 0 0 0 20px #8a5a2b, 0 0 0 22px #2a170a,
+    0 26px 60px rgba(0,0,0,.7), inset 0 0 70px rgba(0,0,0,.55);
+  margin: 24px 22px 10px;
+}
+.ctable::before {                     /* printed crest */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 180px; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; opacity: .07;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3 97 50 50 97 3 50z' fill='none' stroke='%23f2e3b3' stroke-width='2.5'/%3E%3Cpath d='M50 13 87 50 50 87 13 50z' fill='none' stroke='%23f2e3b3' stroke-width='1'/%3E%3Ctext x='50' y='59' text-anchor='middle' font-family='Rajdhani,Arial,sans-serif' font-weight='700' font-size='26' letter-spacing='2' fill='%23f2e3b3'%3EACE%3C/text%3E%3C/svg%3E") center / contain no-repeat;
+}
+.ctable .sides { display: contents; }
+.ctable .side:not(.mine) { order: 1; }
+.ctable .middle { order: 2; }
+.ctable .side.mine { order: 3; }
+.ctable .others { order: 0; justify-content: center; }
+
+/* Opponents: name plates with their fanned backs, like seats round the table. */
+.ctable .other {
+  flex: 0 1 230px; flex-direction: row; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30,30,38,.9), rgba(14,14,20,.92)); border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 8px 18px rgba(0,0,0,.45);
+}
+.ctable .other.partner { box-shadow: 0 8px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(233,196,106,.45); background: linear-gradient(180deg, rgba(48,40,26,.9), rgba(20,17,12,.92)); }
+.ctable .other.turn { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 22px color-mix(in srgb, var(--accent) 60%, transparent); }
+.ctable .backs { margin-left: auto; }
+.ctable .backs .pcard { --w: 26px !important; }
+.ctable .backs .pcard + .pcard { margin-left: -18px; }
+
+/* Each team's melds sit straight on the felt. */
+.ctable .side { background: rgba(0,0,0,.16); border: 1px dashed rgba(242,227,179,.18); border-radius: 16px; padding: 8px 12px 12px; }
+.ctable .side.mine { border-color: rgba(233,196,106,.42); background: rgba(0,0,0,.2); }
+.ctable .side-head b { color: #f2e3b3; font: 700 .95rem/1.2 var(--display); letter-spacing: 1.5px; text-transform: uppercase; }
+.ctable .side-score { color: #f6dc8c; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.ctable .side .muted { color: #cfe3d6; }
+.ctable .melds { gap: 14px; min-height: 76px; align-items: flex-end; }
+.ctable .meld { background: none; border: 0; padding: 4px 2px 0; gap: 6px; }
+.ctable button.meld { border-radius: 10px; }
+.ctable button.meld:hover { background: rgba(255,255,255,.08); box-shadow: 0 0 0 2px var(--accent); }
+.ctable .meld small { color: #e8f1ea; font: 600 .72rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.ctable .meld .fan .pcard + .pcard { margin-left: calc(var(--w, 40px) * -0.66); }
+/* A finished canasta squares up into one pile with a ribbon: red for natural, black for mixed. */
+.ctable .meld.canasta { position: relative; box-shadow: none; }
+.ctable .meld.canasta .fan .pcard + .pcard { margin-left: calc(var(--w, 40px) * -0.96); }
+.ctable .meld.canasta .fan .pcard:last-child { box-shadow: 0 1px 0 #fff inset, 2px 2px 0 #e6dcc6, 4px 4px 0 #d9ceb5, 6px 6px 10px rgba(0,0,0,.45); }
+.ctable .meld.canasta::after {
+  content: ""; position: absolute; left: -3px; right: -3px; top: 38%; height: 9px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(180deg, #ff5a6a, #b30f25); box-shadow: 0 2px 4px rgba(0,0,0,.5);
+}
+.ctable .meld.canasta.mixed::after { background: linear-gradient(180deg, #4a4a55, #111116); }
+.ctable .meld.canasta small { color: #ffd166; }
+
+/* Stock and discard pile in the middle. */
+.ctable .middle { border: 0; box-shadow: none; padding: 6px 4px; background: none; justify-content: center; gap: 26px; }
+.ctable .pile-spot .muted { color: #e8f1ea; font: 600 .75rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; }
+.ctable #stock { position: relative; }
+.ctable #stock .pcard { box-shadow: 0 1px 1px rgba(0,0,0,.35), 2px 2px 0 #f4eee0, 3px 3px 0 #2a1d58, 4px 4px 0 #f4eee0, 5px 5px 0 #2a1d58, 0 12px 22px rgba(0,0,0,.5); }
+.ctable #pile { position: relative; }
+.ctable #pile::before, .ctable #pile::after {   /* the messy pile under the top card */
+  content: ""; position: absolute; inset: 0; border-radius: 6px; background: #f1ebdc; border: 1px solid #c9bfa8; z-index: -1;
+  rotate: -7deg; translate: -3px 2px; box-shadow: 0 4px 8px rgba(0,0,0,.35);
+}
+.ctable #pile::after { rotate: 5deg; translate: 4px 1px; }
+.ctable #pile:has(.blank)::before, .ctable #pile:has(.blank)::after { display: none; }
+.ctable #pile { isolation: isolate; }
+.ctable .staged { flex: 0 1 auto; }
+
+/* Under the table: the turn buttons as a pill, then your hand. */
+body.in-stage #controls {
+  align-self: center; justify-content: center; border-radius: 999px; padding: 8px 12px;
+  background: rgba(16,15,21,.92); border: 1px solid rgba(167,139,250,.5); box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 26px rgba(124,58,237,.22);
+}
+body.in-stage .help-text { text-align: center; max-width: 720px; align-self: center; }
+body.in-stage .hand { margin-top: -6px; min-height: 140px; }
+body.in-stage #scoreBox { max-width: 760px; align-self: center; width: 100%; }
+
+@media (max-width: 640px) {
+  .ctable { margin: 14px 8px 8px; padding: 12px 10px 14px; border-radius: 18px;
+    box-shadow: 0 0 0 7px #2a1c14, 0 0 0 9px #8a5a2b, 0 16px 40px rgba(0,0,0,.6), inset 0 0 50px rgba(0,0,0,.5); }
+  .ctable .other { flex: 1 1 100%; }
+  .ctable .meld .fan .pcard { --w: 30px !important; }
+  body.in-stage #controls { border-radius: 18px; }
+}

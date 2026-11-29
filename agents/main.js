@@ -10,11 +10,23 @@
   const cleanRoom = s => String(s || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   AceFX.soundButton();
 
+  // ---- Game-first layout: the turn buttons and clue console sit in a tray under the board ----
+  (function tray() {
+    const col = document.querySelector("#boardView .board-col");
+    const t = document.createElement("div");
+    t.className = "tray";
+    t.append(document.querySelector("#boardView .board-actions"), $("clueForm"));
+    col.appendChild(t);
+  })();
+
   function setMode(mode) {
     $("startView").hidden = mode !== "start";
     $("boardView").hidden = mode === "start";
     document.querySelectorAll(".only-online").forEach(el => { el.hidden = mode !== "online"; });
     document.querySelectorAll(".only-local").forEach(el => { el.hidden = mode !== "local"; });
+    if (!window.AceStage) return;
+    if (mode === "start") AceStage.unmount();
+    else AceStage.mount({ root: $("boardView"), panel: document.querySelector("#boardView .panel"), log: $("log") });
   }
 
   function randomCode() {
