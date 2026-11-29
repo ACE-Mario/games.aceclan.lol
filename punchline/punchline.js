@@ -10,17 +10,32 @@
   let built = "", prevPhase = null, prevKey = "", shownScores = {};
 
   // ---- Clock ---------------------------------------------------------------------------------
+  // A lit dial that empties as the time runs out.
+  let clockMax = 1, clockKey = "";
   function tickClock() {
     const s = state, clock = $("stClock");
-    if (!s || !s.started || s.over) { clock.textContent = ""; return; }
+    if (!clock.querySelector("svg")) {
+      clock.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" cx="22" cy="22" r="19"/></svg><span></span>';
+    }
+    const timed = s && s.started && !s.over && ["write", "final_write", "vote", "final_vote"].includes(s.phase);
+    clock.classList.toggle("off", !timed);
+    if (!timed) { clock.classList.remove("low"); return; }
     const left = Math.max(0, (deadline - Date.now()) / 1000), sec = Math.ceil(left);
-    const timed = ["write", "final_write", "vote", "final_vote"].includes(s.phase);
-    clock.textContent = timed || s.phase === "ready" ? String(sec) : "";
-    const low = timed && left < 10 && left > 0;
+    const key = s.phase + "/" + s.round + "/" + (s.match ? s.match.num : "");
+    if (key !== clockKey) { clockKey = key; clockMax = Math.max(left, 1); }
+    clockMax = Math.max(clockMax, left);
+    clock.querySelector("span").textContent = String(sec);
+    const c = 2 * Math.PI * 19, fg = clock.querySelector(".ring-fg");
+    fg.style.strokeDasharray = c;
+    fg.style.strokeDashoffset = String(c * (1 - Math.min(1, left / clockMax)));
+    const low = left < 10 && left > 0;
     clock.classList.toggle("low", low);
-    if (low && sec !== lastSecond) AceFX.sound("tick");
+    if (low && sec !== lastSecond) { AceFX.sound("tick"); AceFX.pulse(clock, "beat"); }
     lastSecond = sec;
   }
+
+  const seatOf = (s, id) => (s.seats || []).findIndex(x => x.id === id);
+  const seatByName = (s, name) => (s.seats || []).findIndex(x => x.name === name);
 
   // ---- Lobby: players' own prompts --------------------------------------------------------------
   function lobby(s) {
@@ -28,27 +43,32 @@
     if (built !== "lobby") {
       built = "lobby";
       body.innerHTML = `
-        <div class="intro">
-          <p class="big">Write the funniest answer. Win the vote.</p>
-          <p class="muted">Each prompt goes to two players, and everyone else votes for the answer they like best without knowing who wrote it.</p>
+        <div class="title-card">
+          <p class="neon"><small>ACE Clan presents</small>Punchline</p>
+          <p class="tagline">Write the funniest answer. Win the vote. Each prompt goes to two players, and everyone else votes for the one they like best without knowing who wrote it.</p>
         </div>
-        <form id="addForm" class="add-row" autocomplete="off">
-          <label class="sr" for="addText">Add your own prompt</label>
-          <input id="addText" maxlength="160" placeholder="Add your own prompt, e.g. {player}'s worst ever purchase">
-          <button class="btn" type="submit">Add</button>
-        </form>
-        <p class="muted small">Tip: write <code>{player}</code> and it becomes someone's name in the game.</p>
-        <ul id="customList" class="custom-list"></ul>
-        <section class="own-pack">
-          <h3>ACE Custom pack</h3>
-          <p id="ownNote" class="muted small"></p>
-          <form id="ownForm" class="own-add" autocomplete="off" hidden>
-            <label class="sr" for="ownText">New prompts for the ACE Custom pack</label>
-            <textarea id="ownText" rows="3" maxlength="20000" placeholder="Type prompts here, one per line. Paste a whole list if you like."></textarea>
-            <button class="btn primary" type="submit">Add to pack</button>
-          </form>
-          <ul id="ownList" class="custom-list own-list"></ul>
-        </section>`;
+        <div class="lobby-grid">
+          <section class="lobby-card">
+            <h3>Room prompts</h3>
+            <form id="addForm" class="add-row" autocomplete="off">
+              <label class="sr" for="addText">Add your own prompt</label>
+              <input id="addText" maxlength="160" placeholder="e.g. {player}'s worst ever purchase">
+              <button class="btn" type="submit">Add</button>
+            </form>
+            <p class="muted small">Write <code>{player}</code> and it becomes someone's name in the game.</p>
+            <ul id="customList" class="custom-list"></ul>
+          </section>
+          <section class="lobby-card own-pack">
+            <h3>ACE Custom pack</h3>
+            <p id="ownNote" class="muted small"></p>
+            <form id="ownForm" class="own-add" autocomplete="off" hidden>
+              <label class="sr" for="ownText">New prompts for the ACE Custom pack</label>
+              <textarea id="ownText" rows="3" maxlength="20000" placeholder="Type prompts here, one per line. Paste a whole list if you like."></textarea>
+              <button class="btn primary" type="submit">Add to pack</button>
+            </form>
+            <ul id="ownList" class="custom-list own-list"></ul>
+          </section>
+        </div>`;
       $("addForm").addEventListener("submit", e => {
         e.preventDefault();
         const text = $("addText").value.trim();
@@ -138,20 +158,25 @@
     if (built !== key) {
       built = key;
       body.innerHTML = "";
+      if (s.phase === "final_write") body.insertAdjacentHTML("beforeend", '<p class="kicker">Everyone gets the same prompt</p>');
       if (!s.mine || !s.mine.length) {
-        body.innerHTML = `<div class="wait"><p class="big">Everyone's writing…</p><p class="muted" id="waitNote"></p></div>`;
+        body.insertAdjacentHTML("beforeend", `<div class="wait"><p class="big">Everyone's writing…</p><div class="writers" id="writers"></div><p class="muted" id="waitNote"></p></div>`);
       }
+      const cards = document.createElement("div");
+      cards.className = "cards";
+      body.appendChild(cards);
       (s.mine || []).forEach((m, i) => {
         const card = document.createElement("form");
         card.className = "prompt-card pop-in";
         card.style.setProperty("--d", i * 90 + "ms");
         card.autocomplete = "off";
         card.innerHTML = `
+          <span class="stamp" aria-hidden="true">Sent</span>
           <p class="prompt"></p>
           <div class="write-row">
             <label class="sr" for="ans${i}">Your answer</label>
             <input id="ans${i}" maxlength="${MAX}" placeholder="Your answer…" enterkeyhint="send">
-            <button class="btn primary" type="submit">Send</button>
+            <button class="send-btn" type="submit">Send</button>
           </div>
           <div class="card-foot">
             <span class="sent"></span>
@@ -175,7 +200,7 @@
           else input.blur();
         });
         card.querySelector(".pick").addEventListener("click", () => send("pick_for_me", { prompt: i }));
-        body.appendChild(card);
+        cards.appendChild(card);
       });
       if (s.mine && s.mine.length && !matchMedia("(pointer: coarse)").matches) body.querySelector("input").focus();
     }
@@ -189,28 +214,55 @@
     });
     const note = $("waitNote");
     if (note) note.textContent = s.writing ? `${s.writing} player${s.writing === 1 ? " is" : "s are"} still writing.` : "";
+    const writers = $("writers");
+    if (writers) {
+      writers.innerHTML = "";
+      s.board.filter(r => r.playing).forEach(r => {
+        const a = AceFX.avatar(r.name, seatOf(s, r.id), r.todo ? "busy" : "done");
+        a.title = r.name + (r.todo ? " is writing" : " is done");
+        writers.appendChild(a);
+      });
+    }
   }
 
   // ---- Voting and reveals ---------------------------------------------------------------------
+  // One answer as a speech bubble. On the reveal it gains who wrote it, the points, a vote bar
+  // and the voters' faces.
   function answerButton(a, i, opts) {
+    const s = state;
     const b = document.createElement("button");
     b.type = "button";
-    b.className = `ans a${i % 2}` + (opts.mine ? " mine" : "") + (opts.win ? " win" : "") + (opts.show ? " shown" : "") + (opts.pop ? " pop-in" : "");
-    b.style.setProperty("--d", i * 110 + "ms");
+    b.className = `ans a${i % 2}` + (opts.mine ? " mine" : "") + (opts.win ? " win" : "") + (opts.show ? " shown" : "")
+      + (opts.pop ? " pop-in" : "") + (opts.show && opts.total && !opts.win && opts.anyWin ? " dim" : "");
+    b.style.setProperty("--d", i * 120 + "ms");
     b.disabled = !opts.can;
     b.innerHTML = `<span class="text"></span>`;
     b.querySelector(".text").textContent = a.text || "(no answer)";
+    const ribbon = opts.win ? (opts.rank || "Winner") : opts.mine ? "Your vote" : a.own && !opts.show ? "Yours" : "";
+    if (ribbon) b.insertAdjacentHTML("afterbegin", `<span class="ribbon">${esc(ribbon)}</span>`);
     if (opts.show) {
       const who = document.createElement("span");
       who.className = "by";
-      who.innerHTML = `<b></b><em></em>`;
+      who.appendChild(AceFX.avatar(a.name, seatOf(s, a.by)));
+      who.insertAdjacentHTML("beforeend", "<b></b>");
       who.querySelector("b").textContent = a.name;
-      who.querySelector("em").textContent = `+${a.pts}`;
       if (a.safe) who.insertAdjacentHTML("beforeend", '<span class="tag">Picked for them</span>');
       b.appendChild(who);
+      b.insertAdjacentHTML("beforeend", `<span class="pts${a.pts ? "" : " zero"}">+${a.pts}</span>`);
+      const pct = opts.total ? Math.round(100 * a.voters.length / opts.total) : 0;
+      b.insertAdjacentHTML("beforeend", `<span class="meter" aria-hidden="true"><i style="--w:${pct}%"></i></span>`);
       const v = document.createElement("span");
-      v.className = "voters muted small";
-      v.textContent = a.voters.length ? `${a.voters.length} vote${a.voters.length === 1 ? "" : "s"}: ${a.voters.join(", ")}` : "No votes";
+      v.className = "voters";
+      if (a.voters.length) {
+        v.insertAdjacentHTML("beforeend", `<span class="pct">${pct}%</span>`);
+        a.voters.forEach((n, k) => {
+          const av = AceFX.avatar(n, seatByName(s, n) >= 0 ? seatByName(s, n) : 8 + k);
+          av.style.setProperty("--i", k);
+          av.title = n;
+          v.appendChild(av);
+        });
+        v.setAttribute("aria-label", `${a.voters.length} vote${a.voters.length === 1 ? "" : "s"}: ${a.voters.join(", ")}`);
+      } else v.textContent = "No votes";
       b.appendChild(v);
     }
     const choice = opts.choice ?? i;
@@ -224,25 +276,35 @@
     const fresh = key !== prevKey;
     const body = $("stBody");
     built = key;
-    body.innerHTML = `<p class="prompt big-prompt"></p><div class="versus"></div><p class="vote-note muted"></p>`;
+    body.innerHTML = `<p class="prompt big-prompt"></p><div class="versus"></div><p class="vote-note"></p>`;
     body.querySelector(".prompt").textContent = m.prompt;
     const vs = body.querySelector(".versus");
     const top = show ? Math.max(...m.answers.map(a => a.voters.length)) : -1;
+    const total = show ? m.answers.reduce((n, a) => n + a.voters.length, 0) : 0;
+    const winner = show && top > 0 && m.answers.filter(x => x.voters.length === top).length === 1;
     m.answers.forEach((a, i) => {
       if (i === 1) vs.insertAdjacentHTML("beforeend", '<span class="vs" aria-hidden="true">VS</span>');
       vs.appendChild(answerButton(a, i, {
-        can: s.phase === "vote" && !m.iWrote && !s.over, mine: m.myVote === i, show, pop: fresh,
-        win: show && top > 0 && a.voters.length === top && m.answers.filter(x => x.voters.length === top).length === 1,
+        can: s.phase === "vote" && !m.iWrote && !s.over, mine: m.myVote === i && !show, show, pop: fresh, total, anyWin: winner,
+        win: winner && a.voters.length === top,
       }));
     });
+    const sweep = show && m.answers.some(a => a.voters.length && a.voters.length === m.voted && m.voted > 1);
+    if (show && (m.note === "jinx" || sweep)) {
+      body.querySelector(".vote-note").insertAdjacentHTML("beforebegin",
+        m.note === "jinx" ? '<p class="big-stamp jinx">Jinx!</p>' : '<p class="big-stamp sweep">Clean sweep!</p>');
+    }
     let note = "";
     if (m.note === "jinx") note = "Jinx! You both wrote the same thing. No points.";
     else if (m.note === "walkover") note = "Only one answer came in, so it wins by walkover.";
     else if (s.phase === "vote") note = m.iWrote ? "You wrote one of these. Sit back and hope." : m.myVote != null ? "Vote in. You can change it until time's up." : "Tap the answer you like best.";
-    else if (show && m.answers.some(a => a.voters.length && a.voters.length === m.voted && m.voted > 1)) note = "Clean sweep! Every vote went one way.";
-    if (s.phase === "vote") note += `  ${m.voted} of ${m.voters} voted.`;
-    body.querySelector(".vote-note").textContent = note.trim();
+    else if (sweep) note = "Every vote went one way: +250 bonus.";
+    else if (show && m.myVote != null) note = `You voted for ${m.answers[m.myVote] ? m.answers[m.myVote].name : "?"}.`;
+    const noteEl = body.querySelector(".vote-note");
+    noteEl.textContent = note.trim();
+    if (s.phase === "vote") noteEl.appendChild(voteDots(m.voted, m.voters));
     if (fresh && show) AceFX.sound(m.note === "jinx" ? "buzz" : "chime");
+    if (fresh && show && sweep) AceFX.confetti(90);
     if (fresh && !show) AceFX.sound("flip");
     prevKey = key;
   }
@@ -253,23 +315,26 @@
     const fresh = key !== prevKey;
     const body = $("stBody");
     built = key;
-    body.innerHTML = `<p class="kicker">The Last Laugh</p><p class="prompt big-prompt"></p><div class="final-grid"></div><p class="vote-note muted"></p>`;
+    body.innerHTML = `<p class="prompt big-prompt"></p><div class="final-grid"></div><p class="vote-note"></p>`;
     body.querySelector(".prompt").textContent = f.prompt;
     const grid = body.querySelector(".final-grid");
     let rows = f.answers.map((a, i) => ({ a, i }));
     if (show) rows = rows.sort((x, y) => y.a.voters.length - x.a.voters.length);
     const top = show && rows.length ? rows[0].a.voters.length : -1;
+    const total = show ? rows.reduce((n, r) => n + r.a.voters.length, 0) : 0;
     rows.forEach(({ a, i }, k) => {
       const b = answerButton(a, k, {
-        choice: i, can: s.phase === "final_vote" && !a.own, mine: f.myVote === i, show, pop: fresh,
-        win: show && top > 0 && a.voters.length === top,
+        choice: i, can: s.phase === "final_vote" && !a.own, mine: f.myVote === i && !show, show, pop: fresh, total, anyWin: top > 0,
+        win: show && top > 0 && a.voters.length === top, rank: "Last Laugh",
       });
       if (a.own && !show) b.classList.add("own");
       grid.appendChild(b);
     });
-    body.querySelector(".vote-note").textContent = s.phase === "final_vote"
-      ? `${f.myVote != null ? "Vote in. " : "Vote for your favourite (not your own). "}${f.voted} of ${f.voters} voted.`
+    const noteEl = body.querySelector(".vote-note");
+    noteEl.textContent = s.phase === "final_vote"
+      ? (f.myVote != null ? "Vote in. You can change it until time's up." : "Vote for your favourite (not your own).")
       : `Each vote was worth 300 points.`;
+    if (s.phase === "final_vote") noteEl.appendChild(voteDots(f.voted, f.voters));
     if (fresh) AceFX.sound(show ? "chime" : "flip");
     prevKey = key;
   }
@@ -280,42 +345,65 @@
     if (built === key) return;
     built = key;
     if (s.phase === "ready") {
-      body.innerHTML = `<div class="wait"><p class="big">Get ready…</p><p class="muted">Prompts are on their way.</p></div>`;
+      body.innerHTML = `<div class="title-card"><p class="kicker">Get ready</p><p class="neon">Punchline</p>
+        <div class="burst"><span>${s.rounds} round${s.rounds > 1 ? "s" : ""}<b>+1</b>Last Laugh</span></div>
+        <p class="tagline">Prompts are on their way. Keep it funny.</p></div>`;
       return;
     }
     const best = s.board.filter(r => r.gained).sort((a, b) => b.gained - a.gained)[0];
-    body.innerHTML = `<div class="wait"><p class="big"></p><p class="muted"></p></div>`;
-    body.querySelector(".big").textContent = `Round ${s.round} done`;
-    body.querySelector(".muted").textContent = (best ? `Best round: ${best.name} with +${best.gained}. ` : "") +
-      (s.round >= s.rounds ? "Next up: the Last Laugh." : `Round ${s.round + 1} is worth ${s.round + 1}x points.`);
+    const last = s.round >= s.rounds;
+    body.innerHTML = `<div class="title-card"><p class="kicker">Round ${s.round} complete</p>
+      <div class="burst"><span>${last ? "Next up<b>Last</b>Laugh" : `Round ${s.round + 1}<b>${s.round + 1}x</b>points`}</span></div>
+      <p class="big best"></p></div>`;
+    body.querySelector(".best").textContent = best ? `Best round: ${best.name} with +${best.gained}` : "";
   }
 
   // ---- Scores ------------------------------------------------------------------------------------
+  // The contestants' desks: avatar, name, a lamp (amber while writing, green when done, pink when
+  // their answer is on screen) and the score on a lit display.
   function board(s) {
     const box = $("board");
+    box.hidden = !!(s.over && s.board && s.board.length <= 3);   // the podium already shows everyone
     const before = AceFX.snap(box);
     box.innerHTML = "";
     const rows = s.started ? s.board : s.players.filter(p => p.role === "player").map(p => ({ id: p.id, name: p.name, score: 0, online: p.online }));
     if (!rows.length) box.innerHTML = '<li class="muted">Nobody has a seat yet.</li>';
     const writing = s.phase === "write" || s.phase === "final_write";
+    const spot = s.phase === "reveal" && s.match ? s.match.answers.map(a => a.by) : [];
+    const lead = s.started && rows.length && rows[0].score > 0 ? rows[0].score : null;
     rows.forEach((r, i) => {
       const li = document.createElement("li");
-      li.className = (r.id === s.you ? "me " : "") + (r.online === false ? "away " : "") +
-        ((s.winners || []).includes(r.id) ? "winner " : "") + (writing && !r.todo && r.playing ? "answered " : "");
+      li.className = "desk" + (r.id === s.you ? " me" : "") + (r.online === false ? " away" : "") +
+        ((s.winners || []).includes(r.id) ? " winner" : "") + (writing && r.playing ? (r.todo ? " busy" : " done") : "") +
+        (spot.includes(r.id) ? " spot" : "") + (lead != null && r.score === lead ? " lead" : "");
       li.dataset.key = r.id;
-      li.innerHTML = `<span class="rank">${i + 1}</span><span class="who"></span><small class="gain"></small><span class="pts"></span>`;
-      const seat = s.seats.findIndex(x => x.id === r.id);
-      li.insertBefore(AceFX.avatar(r.name, seat >= 0 ? seat : 8, "sm"), li.querySelector(".who"));
-      li.querySelector(".who").textContent = r.name + (writing && r.todo ? "  ✍️" : "");
-      li.querySelector(".gain").textContent = r.gained ? `+${r.gained}` : "";
+      li.innerHTML = `<span class="desk-rank"></span><span class="desk-gain"></span><div class="desk-top"></div>
+        <div class="desk-front"><span class="desk-name"></span><span class="desk-pts"></span></div>`;
+      const seat = seatOf(s, r.id);
+      li.insertBefore(AceFX.avatar(r.name, seat >= 0 ? seat : i), li.querySelector(".desk-top"));
+      li.querySelector(".desk-rank").textContent = s.started ? i + 1 : "";
+      if (!s.started) li.querySelector(".desk-rank").remove();
+      li.querySelector(".desk-name").textContent = r.name;
+      li.title = r.name + (writing && r.todo ? " is writing" : "");
+      li.querySelector(".desk-gain").textContent = r.gained ? `+${r.gained}` : "";
+      const pts = li.querySelector(".desk-pts");
       const was = shownScores[r.id] ?? r.score;
-      if (was !== r.score) AceFX.countUp(li.querySelector(".pts"), was, r.score);
-      else li.querySelector(".pts").textContent = r.score;
+      if (was !== r.score) AceFX.countUp(pts, was, r.score);
+      else pts.textContent = r.score;
       shownScores[r.id] = r.score;
       box.appendChild(li);
     });
     AceFX.slide(box, before);
     if (!s.started) shownScores = {};
+  }
+
+  function voteDots(n, of) {
+    const d = document.createElement("span");
+    d.className = "vote-dots";
+    d.setAttribute("aria-label", `${n} of ${of} voted`);
+    d.title = `${n} of ${of} voted`;
+    for (let k = 0; k < of; k++) d.insertAdjacentHTML("beforeend", `<i class="${k < n ? "on" : ""}"></i>`);
+    return d;
   }
 
   function podium(s) {
@@ -329,7 +417,7 @@
       if (!r) return;
       const d = document.createElement("div");
       d.className = "step p" + (k + 1);
-      d.appendChild(AceFX.avatar(r.name, s.seats.findIndex(x => x.id === r.id), "lg"));
+      d.appendChild(AceFX.avatar(r.name, seatOf(s, r.id), "lg"));
       const name = document.createElement("b");
       name.textContent = r.name;
       const pts = document.createElement("span");
