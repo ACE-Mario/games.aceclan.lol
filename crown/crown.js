@@ -8,7 +8,7 @@
   const NS = "http://www.w3.org/2000/svg";
   const LETTERS = "ABCD";
   const RING = 36, THRONE = 48;
-  const COLORS = { league: "#3e7bfa", games: "#9b5cf6", world: "#e5484d", general: "#f2b632", science: "#2fc178", history: "#e8833a" };
+  const COLORS = { geo: "#3e7bfa", ent: "#9b5cf6", arts: "#e5484d", sport: "#f2b632", science: "#2fc178", history: "#e8833a" };
   const GEM_PATH = "M-3.2,-1.2 L-1.7,-3 L1.7,-3 L3.2,-1.2 L0,3.2 Z";
 
   let cats = [], catByKey = {}, pathFrom = [0, 12, 24], kinds = [];
@@ -475,7 +475,7 @@
     seatTag: (i, s) => s.started && s.gems ? `${s.gems[i].length}/${s.need} gems` : "",
     rules: `<ol>
       <li>Everyone starts on the <b>Throne</b> in the middle. On your turn, roll the die, then tap one of the glowing squares that many steps away (you can't double back during a move).</li>
-      <li>Answer a question from the colour you land on: <b style="color:#3e7bfa">League</b>, <b style="color:#9b5cf6">Video games</b>, <b style="color:#e5484d">Around the world</b>, <b style="color:#f2b632">General</b>, <b style="color:#2fc178">Science &amp; nature</b> or <b style="color:#e8833a">History</b>. Right: roll again. Wrong: next player.</li>
+      <li>Answer a question from the colour you land on: <b style="color:#3e7bfa">Geography</b>, <b style="color:#9b5cf6">Entertainment</b>, <b style="color:#e5484d">Arts &amp; Literature</b>, <b style="color:#f2b632">Sport &amp; Leisure</b>, <b style="color:#2fc178">Science &amp; Nature</b> or <b style="color:#e8833a">History</b>. Right: roll again. Wrong: next player.</li>
       <li>The six big squares are <b>gem vaults</b>. Answer right on one and you win its gem.</li>
       <li><b>↻</b> squares roll again straight away. <b>★</b> Wild squares (and the Throne before you're ready) let you pick the category.</li>
       <li>Got every gem? Get back to the Throne (any roll that reaches it will do) and answer the <b>Crown question</b>, from your weakest category. Right and you win. Wrong and you're knocked off to a random vault.</li>
