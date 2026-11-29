@@ -113,11 +113,12 @@ button.meld:hover { border-color: var(--accent); }
 .ctable .meld.canasta { position: relative; box-shadow: none; }
 .ctable .meld.canasta .fan .pcard + .pcard { margin-left: calc(var(--w, 40px) * -0.96); }
 .ctable .meld.canasta .fan .pcard:last-child { box-shadow: 0 1px 0 #fff inset, 2px 2px 0 #e6dcc6, 4px 4px 0 #d9ceb5, 6px 6px 10px rgba(0,0,0,.45); }
-.ctable .meld.canasta::after {
+.ctable .meld.canasta .fan { position: relative; }
+.ctable .meld.canasta .fan::after {
   content: ""; position: absolute; left: -3px; right: -3px; top: 38%; height: 9px; border-radius: 2px; pointer-events: none;
   background: linear-gradient(180deg, #ff5a6a, #b30f25); box-shadow: 0 2px 4px rgba(0,0,0,.5);
 }
-.ctable .meld.canasta.mixed::after { background: linear-gradient(180deg, #4a4a55, #111116); }
+.ctable .meld.canasta.mixed .fan::after { background: linear-gradient(180deg, #4a4a55, #111116); }
 .ctable .meld.canasta small { color: #ffd166; }
 
 /* Stock and discard pile in the middle. */
@@ -147,7 +148,14 @@ body.in-stage #scoreBox { max-width: 760px; align-self: center; width: 100%; }
 @media (max-width: 640px) {
   .ctable { margin: 14px 8px 8px; padding: 12px 10px 14px; border-radius: 18px;
     box-shadow: 0 0 0 7px #2a1c14, 0 0 0 9px #8a5a2b, 0 16px 40px rgba(0,0,0,.6), inset 0 0 50px rgba(0,0,0,.5); }
-  .ctable .other { flex: 1 1 100%; }
+  .ctable .others { flex-wrap: nowrap; gap: 6px; }
+  .ctable .other { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; }
+  .ctable .other .who .muted { font-size: .72rem; }
+  .ctable .other b { font-size: .82rem; }
+  .ctable .other .avatar { width: 22px; height: 22px; font-size: .72rem; }
+  .ctable .backs { margin-left: 0; }
+  .ctable .backs .pcard { --w: 18px !important; }
+  .ctable .backs .pcard + .pcard { margin-left: -14px; }
   .ctable .meld .fan .pcard { --w: 30px !important; }
   body.in-stage #controls { border-radius: 18px; }
 }
