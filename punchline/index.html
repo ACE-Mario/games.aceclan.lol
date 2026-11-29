@@ -8,11 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/site.css?v=20261127">
-<link rel="stylesheet" href="../shared/room.css?v=20261127">
-<link rel="stylesheet" href="../shared/fx.css?v=20261127">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../shared/stage.css?v=20261129">
-<link rel="stylesheet" href="style.css?v=20261127">
+<link rel="stylesheet" href="style.css?v=20261129b">
 </head>
 <body class="stage-studio">
 <header class="sitebar">
@@ -27,19 +27,18 @@
 <main id="startView" class="wrap start" hidden></main>
 
 <main id="gameView" class="wrap layout" hidden>
+  <div class="studio-lights" aria-hidden="true"><i></i><i></i></div>
   <section class="board-col" aria-label="Game">
-    <div id="stage" class="stage">
-      <div class="st-head">
+    <div id="stage" class="show">
+      <div class="show-head">
         <span id="stRound" class="st-round"></span>
+        <span class="show-logo" aria-hidden="true">ACE <b>Punchline</b></span>
         <span id="stClock" class="st-clock"></span>
       </div>
       <div id="stBody" class="st-body"></div>
     </div>
     <div id="podium" class="podium" hidden></div>
-    <div class="box">
-      <h2>Scores</h2>
-      <ol id="board" class="leaderboard"></ol>
-    </div>
+    <ol id="board" class="desks" aria-label="Scores"></ol>
   </section>
   <aside id="panel" class="panel"></aside>
 </main>
@@ -47,10 +46,10 @@
 <footer class="site-foot wrap">ACE Clan · ACE Punchline</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
-<script src="../shared/live.js?v=20261127"></script>
-<script src="../shared/fx.js?v=20261127"></script>
+<script src="../shared/live.js?v=20261129"></script>
+<script src="../shared/fx.js?v=20261129"></script>
 <script src="../shared/stage.js?v=20261129"></script>
-<script src="../shared/room.js?v=20261127"></script>
-<script src="punchline.js?v=20261127"></script>
+<script src="../shared/room.js?v=20261129"></script>
+<script src="punchline.js?v=20261129b"></script>
 </body>
 </html>

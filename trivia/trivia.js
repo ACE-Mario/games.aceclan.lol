@@ -31,7 +31,13 @@
       lastSecond = sec;
     } else if (s.phase === "ready") {
       setClock("", null);
-      $("qText").textContent = `Get ready… ${Math.ceil(left)}`;
+      const n = left > 0.2 ? String(Math.ceil(left)) : "Go!", q = $("qText");
+      if (q.dataset.n !== n) {
+        q.dataset.n = n;
+        q.innerHTML = '<small class="kicker">Get ready</small><span></span>';
+        q.querySelector("span").textContent = n;
+        AceFX.pulse(q, "tick");
+      }
     } else if (s.phase === "reveal") {
       setClock(left > 0.3 ? `Next in ${Math.ceil(left)}` : "", null);
     }
@@ -40,6 +46,7 @@
   // The clock: a number inside a ring that empties as time runs out (text only between questions).
   function setClock(text, frac) {
     const clock = $("qClock");
+    clock.classList.toggle("off", !text);
     if (!clock.querySelector("svg")) {
       clock.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" cx="22" cy="22" r="19"/></svg><span></span>';
     }
@@ -64,8 +71,7 @@
       if (!r) return;
       const d = document.createElement("div");
       d.className = "step p" + (k + 1);
-      const seat = s.seats.findIndex(x => x.id === r.id);
-      d.appendChild(AceFX.avatar(r.name, seat, "lg"));
+      d.appendChild(AceFX.avatar(r.name, seatOf(s, r.id), "lg"));
       const name = document.createElement("b");
       name.textContent = r.name;
       const pts = document.createElement("span");
@@ -78,6 +84,70 @@
     });
   }
 
+  const seatOf = (s, id) => (s.seats || []).findIndex(x => x.id === id);
+
+  // The lobby's title card lists the categories the leader has ticked.
+  function lobbyCard(s) {
+    const box = $("lobbyPacks");
+    const picked = String((s.options || {}).pack || "").split(",").filter(Boolean);
+    const names = s.packs || Object.fromEntries(Object.entries(window.TRIVIA_PACKS || {}).map(([k, p]) => [k, p.name]));
+    const key = picked.join(",") + "|" + ((s.options || {}).count || "") + "|" + ((s.options || {}).time || "");
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = "";
+    picked.forEach(k => {
+      const t = document.createElement("span");
+      t.textContent = names[k] || k;
+      box.appendChild(t);
+    });
+    const o = s.options || {};
+    if (o.count || o.time) {
+      const t = document.createElement("span");
+      t.className = "info";
+      t.textContent = [o.count && `${o.count} questions`, o.time && `${o.time}s each`].filter(Boolean).join(" · ");
+      box.appendChild(t);
+    }
+  }
+
+  // The contestants' desks: avatar, name, a lamp (green once locked in; on the reveal green for
+  // right and red for wrong), a streak flame and the score on a lit display.
+  function desks(s) {
+    const box = $("board");
+    box.hidden = !!(s.over && s.board && s.board.length <= 3);   // the podium already shows everyone
+    const before = AceFX.snap(box);
+    box.innerHTML = "";
+    const rows = s.started ? s.board : s.players.filter(p => p.role === "player").map(p => ({ id: p.id, name: p.name, score: 0, online: p.online }));
+    if (!rows.length) box.innerHTML = '<li class="muted">Nobody has a seat yet.</li>';
+    const reveal = s.phase === "reveal" || s.phase === "done";
+    const lead = s.started && rows.length && rows[0].score > 0 ? rows[0].score : null;
+    rows.forEach((r, i) => {
+      const li = document.createElement("li");
+      let lamp = "";
+      if (s.started && s.phase === "question" && r.answered) lamp = " locked";
+      if (s.started && reveal && s.right != null && r.playing) lamp = r.choice === s.right ? " right" : r.choice != null ? " wrong" : "";
+      li.className = "desk" + (r.id === s.you ? " me" : "") + (r.online === false ? " away" : "") +
+        ((s.winners || []).includes(r.id) ? " winner" : "") + lamp + (lead != null && r.score === lead ? " lead" : "");
+      li.dataset.key = r.id;
+      li.innerHTML = `<span class="desk-streak"></span><span class="desk-rank"></span><span class="desk-gain"></span><div class="desk-top"></div>
+        <div class="desk-front"><span class="desk-name"></span><span class="desk-pts"></span></div>`;
+      const seat = seatOf(s, r.id);
+      li.insertBefore(AceFX.avatar(r.name, seat >= 0 ? seat : i), li.querySelector(".desk-top"));
+      if (s.started) li.querySelector(".desk-rank").textContent = i + 1;
+      else li.querySelector(".desk-rank").remove();
+      li.querySelector(".desk-streak").textContent = r.streak >= 3 ? `🔥${r.streak}` : "";
+      li.querySelector(".desk-name").textContent = r.name;
+      li.querySelector(".desk-gain").textContent = r.gained ? `+${r.gained}` : "";
+      const pts = li.querySelector(".desk-pts");
+      const was = shownScores[r.id] ?? r.score;
+      if (was !== r.score) AceFX.countUp(pts, was, r.score);
+      else pts.textContent = r.score;
+      shownScores[r.id] = r.score;
+      box.appendChild(li);
+    });
+    AceFX.slide(box, before);
+    if (!s.started) shownScores = {};
+  }
+
   function render(s, api) {
     state = s;
     const phaseChanged = s.phase !== prevPhase || s.index !== prevIndex;
@@ -88,41 +158,73 @@
     const seated = me.role === "player";
 
     $("quiz").hidden = !s.started || s.over;            // the podium takes its place at the end
+    $("lobbyShow").hidden = s.started;
+    if (!s.started) lobbyCard(s);
     const ans = $("answers");
     if (s.started) {
       const q = s.question;
       $("qNum").textContent = s.phase === "ready" ? `${s.total} questions` : `Question ${s.index + 1} of ${s.total}`;
-      $("qText").textContent = q ? q.q : "Get ready…";
+      const qText = $("qText");
+      if (q || s.phase !== "ready") { qText.textContent = q ? q.q : ""; delete qText.dataset.n; }
+      qText.classList.toggle("ready", !q);
+      if (phaseChanged && s.phase === "question") AceFX.pulse(qText, "fresh");
       $("timerBar").parentElement.hidden = s.phase !== "question";
       ans.innerHTML = "";
+      ans.classList.toggle("locked", s.myChoice != null);
       if (q) {
+        const reveal = s.right != null;
+        const total = reveal && s.counts ? s.counts.reduce((a, b) => a + b, 0) : 0;
         q.answers.forEach((a, i) => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = `answer a${i}` + (phaseChanged && s.phase === "question" ? " pop-in" : "");
-          b.style.setProperty("--d", i * 70 + "ms");
+          b.style.setProperty("--d", i * 80 + "ms");
           if (s.myChoice === i) b.classList.add("mine");
-          if (s.right != null) b.classList.add(i === s.right ? "right" : "wrong");
+          if (reveal) b.classList.add(i === s.right ? "right" : "wrong");
           b.disabled = !(s.phase === "question" && seated && s.myChoice == null && !s.over);
-          b.innerHTML = `<b>${LETTERS[i]}</b><span></span>${s.counts ? `<small>${s.counts[i]}</small>` : ""}`;
-          b.querySelector("span").textContent = a;
+          b.innerHTML = `<b><i>${LETTERS[i]}</i></b><span class="txt"></span>`;
+          b.querySelector(".txt").textContent = a;
+          if (s.myChoice === i && !reveal) b.insertAdjacentHTML("beforeend", '<span class="lock">Locked in</span>');
+          if (reveal && s.counts) {
+            b.style.setProperty("--share", total ? s.counts[i] / total : 0);
+            b.insertAdjacentHTML("afterbegin", '<span class="bar" aria-hidden="true"></span>');
+            const who = document.createElement("span");
+            who.className = "pickers";
+            s.board.filter(r => r.choice === i).slice(0, 6).forEach((r, k) => {
+              const av = AceFX.avatar(r.name, seatOf(s, r.id));
+              av.style.setProperty("--i", k);
+              av.title = r.name;
+              who.appendChild(av);
+            });
+            who.insertAdjacentHTML("beforeend", `<small>${s.counts[i]}</small>`);
+            who.setAttribute("aria-label", `${s.counts[i]} picked this`);
+            b.appendChild(who);
+          }
           b.addEventListener("click", () => send("answer", { choice: i }));
           ans.appendChild(b);
         });
       }
       const answered = s.board.filter(r => r.answered).length;
       const playing = s.board.filter(r => r.playing && r.online).length;
-      let note = "";
+      let note = "", tone = "";
       if (s.phase === "question") {
         note = s.myChoice != null ? `Locked in ${LETTERS[s.myChoice]}. ` : "";
-        note += `${answered} of ${playing} answered.`;
+        note += `${answered} of ${playing} answered`;
       } else if (s.phase === "reveal" || s.over) {
         if (s.myChoice == null) note = seated ? "You didn't answer that one." : "";
-        else if (s.myChoice === s.right) note = `Right! +${s.myGained} points.`;
-        else note = "Not this time.";
+        else if (s.myChoice === s.right) { note = `Right! +${s.myGained} points`; tone = " good"; }
+        else { note = "Not this time."; tone = " bad"; }
       }
-      $("qNote").textContent = note;
-      $("qNote").className = "q-note" + (s.right != null && s.myChoice === s.right ? " good" : "");
+      const qNote = $("qNote");
+      qNote.textContent = note;
+      qNote.className = "q-note" + tone;
+      if (s.phase === "question" && playing) {
+        const dots = document.createElement("span");
+        dots.className = "answer-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (let k = 0; k < playing; k++) dots.insertAdjacentHTML("beforeend", `<i class="${k < answered ? "on" : ""}"></i>`);
+        qNote.appendChild(dots);
+      }
       if (phaseChanged && s.phase === "reveal" && prevPhase === "question") {
         if (s.myChoice === s.right) AceFX.sound("chime");
         else if (s.myChoice != null) AceFX.sound("buzz");
@@ -131,30 +233,7 @@
       if (phaseChanged && s.phase === "question") AceFX.sound("flip");
     }
 
-    // Leaderboard
-    const board = $("board");
-    const before = AceFX.snap(board);
-    board.innerHTML = "";
-    const rows = s.started ? s.board : s.players.filter(p => p.role === "player").map(p => ({ id: p.id, name: p.name, score: 0, online: p.online }));
-    if (!rows.length) board.innerHTML = '<li class="muted">Nobody has a seat yet.</li>';
-    rows.forEach((r, i) => {
-      const li = document.createElement("li");
-      li.className = (r.id === s.you ? "me " : "") + (r.online === false ? "away " : "") + ((s.winners || []).includes(r.id) ? "winner" : "");
-      li.dataset.key = r.id;
-      li.innerHTML = `<span class="rank">${i + 1}</span><span class="who"></span><small class="gain"></small><span class="pts"></span>`;
-      const seat = s.seats.findIndex(x => x.id === r.id);
-      li.insertBefore(AceFX.avatar(r.name, seat >= 0 ? seat : 8, "sm"), li.querySelector(".who"));
-      li.querySelector(".who").textContent = r.name + (r.streak >= 3 ? `  🔥${r.streak}` : "");
-      li.querySelector(".gain").textContent = r.gained ? `+${r.gained}` : "";
-      const was = shownScores[r.id] ?? r.score;
-      if (was !== r.score) AceFX.countUp(li.querySelector(".pts"), was, r.score);
-      else li.querySelector(".pts").textContent = r.score;
-      shownScores[r.id] = r.score;
-      if (s.phase === "question" && r.answered) li.classList.add("answered");
-      board.appendChild(li);
-    });
-    AceFX.slide(board, before);
-    if (!s.started) shownScores = {};
+    desks(s);
     podium(s);
     prevPhase = s.phase;
     prevIndex = s.index;

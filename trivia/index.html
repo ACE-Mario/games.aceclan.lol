@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../shared/room.css?v=20261129">
 <link rel="stylesheet" href="../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../shared/stage.css?v=20261129">
-<link rel="stylesheet" href="style.css?v=20261129">
+<link rel="stylesheet" href="style.css?v=20261129b">
 </head>
 <body class="stage-studio">
 <header class="sitebar">
@@ -27,22 +27,30 @@
 <main id="startView" class="wrap start" hidden></main>
 
 <main id="gameView" class="wrap layout" hidden>
+  <div class="studio-lights" aria-hidden="true"><i></i><i></i></div>
   <section class="board-col" aria-label="Quiz">
-    <div id="quiz" class="quiz" hidden>
-      <div class="q-head">
+    <div id="lobbyShow" class="show lobby-show" hidden>
+      <div class="screen title-card">
+        <p class="neon"><small>ACE Clan presents</small>Clan Trivia</p>
+        <p class="tagline">Be right, be fast. 500 points for a right answer and up to 500 more for speed.</p>
+        <div id="lobbyPacks" class="packs"></div>
+      </div>
+    </div>
+    <div id="quiz" class="show quiz" hidden>
+      <div class="show-head">
         <span id="qNum" class="q-num"></span>
+        <span class="show-logo" aria-hidden="true">Clan <b>Trivia</b></span>
         <span id="qClock" class="q-clock"></span>
       </div>
-      <div class="timer"><i id="timerBar"></i></div>
-      <h2 id="qText" class="q-text"></h2>
-      <div id="answers" class="answers"></div>
-      <p id="qNote" class="q-note" aria-live="polite"></p>
+      <div class="screen">
+        <div class="timer" aria-hidden="true"><i id="timerBar"></i></div>
+        <h2 id="qText" class="q-text"></h2>
+        <div id="answers" class="answers"></div>
+        <p id="qNote" class="q-note" aria-live="polite"></p>
+      </div>
     </div>
     <div id="podium" class="podium" hidden></div>
-    <div class="box">
-      <h2>Leaderboard</h2>
-      <ol id="board" class="leaderboard"></ol>
-    </div>
+    <ol id="board" class="desks" aria-label="Leaderboard"></ol>
   </section>
   <aside id="panel" class="panel"></aside>
 </main>
@@ -55,6 +63,6 @@
 <script src="../shared/stage.js?v=20261129"></script>
 <script src="../shared/room.js?v=20261129"></script>
 <script src="questions.js?v=20261129"></script>
-<script src="trivia.js?v=20261129"></script>
+<script src="trivia.js?v=20261129b"></script>
 </body>
 </html>
