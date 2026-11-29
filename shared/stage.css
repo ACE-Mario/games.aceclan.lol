@@ -1,5 +1,5 @@
 /* The game-first stage (shared/stage.js): full-screen game, Room drawer, pop-up moves. */
-body.in-stage { min-height: 100dvh; background: var(--stage-bg, var(--bg)); background-attachment: fixed; }
+body.in-stage { overflow-x: hidden; min-height: 100dvh; background: var(--stage-bg, var(--bg)); background-attachment: fixed; }
 body.in-stage > .sitebar, body.in-stage > .site-foot { display: none; }
 
 /* Backdrops */
