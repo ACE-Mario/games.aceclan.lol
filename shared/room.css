@@ -123,48 +123,72 @@ ol.players.seats > li::before { counter-increment: seat; content: counter(seat);
 
 /* Playing cards (poker and canasta), drawn by cards.js. Everything scales with --w. */
 .pcard {
-  --w: 54px; --ink: #1a1c24; width: var(--w); aspect-ratio: 5 / 7; border-radius: calc(var(--w) * .1); flex: none; position: relative;
-  background: linear-gradient(160deg, #fffdf7, #f1ebdc 70%, #e6dcc6); color: var(--ink);
-  border: 1px solid #bdb4a0; box-shadow: 0 1px 0 #fff inset, 0 3px 6px rgba(0,0,0,.4), 0 1px 1px rgba(0,0,0,.3);
+  --w: 54px; --ink: #1a1c24; width: var(--w); aspect-ratio: 5 / 7; border-radius: calc(var(--w) * .09); flex: none; position: relative;
+  background:
+    radial-gradient(120% 90% at 30% 0%, #ffffff 0%, transparent 60%),
+    linear-gradient(165deg, #fffefa, #f6f1e4 65%, #ebe2cd);
+  color: var(--ink);
+  border: 1px solid #c9bfa8;
+  box-shadow: inset 0 0 0 calc(var(--w) * .025) #fffdf6, inset 0 0 0 calc(var(--w) * .035) rgba(0,0,0,.06),
+    0 1px 1px rgba(0,0,0,.35), 0 calc(var(--w) * .06) calc(var(--w) * .14) rgba(0,0,0,.42);
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   font: 700 calc(var(--w) * .36)/1 var(--display); user-select: none; overflow: hidden;
-  transition: transform .16s ease, box-shadow .16s ease, translate .16s ease;
+  transition: transform .18s cubic-bezier(.2,.8,.3,1), box-shadow .18s ease, translate .18s cubic-bezier(.2,.8,.3,1), filter .2s;
 }
 .pcard.red { --ink: #c8102e; }
-.pcard .ci { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: .9; }
-.pcard .ci b { font-size: calc(var(--w) * .27); letter-spacing: -.5px; }
-.pcard .ci i { font-style: normal; font-size: calc(var(--w) * .21); }
-.pcard .tl { top: calc(var(--w) * .06); left: calc(var(--w) * .07); }
-.pcard .br { bottom: calc(var(--w) * .06); right: calc(var(--w) * .07); transform: rotate(180deg); }
-.pcard .mid { display: grid; place-items: center; }
-.pcard .pip { font: calc(var(--w) * .5)/1 "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif; }
-.pcard .pip.big { font-size: calc(var(--w) * .66); }
-.pcard .face {
-  width: calc(var(--w) * .56); height: calc(var(--w) * .82); border-radius: calc(var(--w) * .06);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
-  border: 1.5px solid color-mix(in srgb, var(--ink) 55%, #c89b3c);
-  background: linear-gradient(180deg, #fbe7a6, #e9c46a 55%, #d9a53f);
-  box-shadow: inset 0 0 0 2px rgba(255,255,255,.55);
-}
-.pcard .face i { font: normal calc(var(--w) * .42)/1 "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; color: var(--ink); }
-.pcard .face b { font-size: calc(var(--w) * .2); line-height: 1; }
+.pcard .sv { display: block; width: 1em; height: 1em; fill: currentColor; }
+.pcard .ci { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: .85; z-index: 1; }
+.pcard .ci b { font-size: calc(var(--w) * .25); letter-spacing: -.04em; }
+.pcard .ci b.ten { letter-spacing: -.12em; font-size: calc(var(--w) * .21); margin-left: -.06em; }
+.pcard .ci .sv { font-size: calc(var(--w) * .15); margin-top: calc(var(--w) * .02); }
+.pcard .tl { top: calc(var(--w) * .05); left: calc(var(--w) * .055); }
+.pcard .br { bottom: calc(var(--w) * .05); right: calc(var(--w) * .055); transform: rotate(180deg); }
+.pcard .mid { position: absolute; inset: 11% 21%; display: grid; place-items: center; }
+.pcard .mid.one .pip { font-size: calc(var(--w) * .46); filter: drop-shadow(0 1px 0 rgba(0,0,0,.12)); }
+.pcard .mid.one .pip.big { font-size: calc(var(--w) * .62); }
+.pcard:not(.red) .mid.one .pip.big { fill: #1a1c24; filter: drop-shadow(0 0 0 #c89b3c) drop-shadow(0 1px 0 rgba(0,0,0,.2)); }
+.pcard .mid.pips { inset: 9% 23%; }
+.pcard .mid.pips .p { position: absolute; translate: -50% -50%; font-size: calc(var(--w) * .175); line-height: 0; }
+.pcard .mid.pips .p.u { rotate: 180deg; }
+.pcard .mid.art { inset: 8% 19.5%; }
+.pcard .court { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.pcard.small .mid { inset: 18% 14%; }
 .pcard.mini { gap: 0; }
-.pcard.mini .s { font-size: calc(var(--w) * .34); line-height: 1; }
+.pcard.mini .s { font-size: calc(var(--w) * .34); }
 .pcard.joker { --ink: var(--purple); }
-.pcard.joker .jk { writing-mode: vertical-rl; font-size: calc(var(--w) * .2); letter-spacing: 1px; }
-.pcard.joker.mini { font-size: calc(var(--w) * .22); }
+.pcard.joker.mini, .pcard.joker.small { font-size: calc(var(--w) * .22); }
+.pcard.joker.small .s, .pcard.joker.mini .s { font-size: calc(var(--w) * .34); }
 .pcard.back {
   background:
-    radial-gradient(circle at 50% 50%, transparent calc(var(--w) * .16), rgba(255,255,255,.12) calc(var(--w) * .17), transparent calc(var(--w) * .2)),
-    repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 3px, transparent 3px 7px),
-    linear-gradient(160deg, #4a35a0, #2a1d58);
-  border: 2px solid #f4f1ea; box-shadow: inset 0 0 0 calc(var(--w) * .05) #2a1d58, inset 0 0 0 calc(var(--w) * .07) #8b74e8, 0 3px 6px rgba(0,0,0,.45);
+    radial-gradient(circle at 50% 50%, rgba(167,139,250,.35), transparent 55%),
+    repeating-linear-gradient(45deg, rgba(233,196,106,.16) 0 1px, transparent 1px calc(var(--w) * .09)),
+    repeating-linear-gradient(-45deg, rgba(233,196,106,.16) 0 1px, transparent 1px calc(var(--w) * .09)),
+    linear-gradient(160deg, #4b36a6, #2a1d58 70%, #1e1442);
+  border: calc(var(--w) * .045) solid #f6f1e4;
+  box-shadow: inset 0 0 0 calc(var(--w) * .03) #e9c46a, inset 0 0 0 calc(var(--w) * .045) #2a1d58,
+    0 1px 1px rgba(0,0,0,.35), 0 calc(var(--w) * .06) calc(var(--w) * .14) rgba(0,0,0,.45);
 }
-.pcard.back::after { content: "A"; font: 700 calc(var(--w) * .3)/1 var(--display); color: #f2e3b3; opacity: .85; }
-.pcard.blank { background: transparent; border: 1px dashed var(--line); box-shadow: none; }
+.pcard.back .emblem { width: 72%; height: auto; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.pcard.back::before {               /* foil sheen that sweeps across on hover */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.28) 48%, transparent 60%);
+  translate: -110% 0; transition: translate .6s ease;
+}
+.pcard.back:hover::before { translate: 110% 0; }
+.pcard.blank { background: rgba(0,0,0,.12); border: 1.5px dashed rgba(242,227,179,.28); box-shadow: inset 0 0 12px rgba(0,0,0,.25); }
 button.pcard { cursor: pointer; padding: 0; }
 button.pcard:disabled { cursor: default; }
-button.pcard.picked { transform: translateY(-12px); outline: 3px solid var(--accent); outline-offset: 1px; }
+button.pcard:not(:disabled):hover { box-shadow: inset 0 0 0 calc(var(--w) * .025) #fffdf6, 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent), 0 calc(var(--w) * .12) calc(var(--w) * .26) rgba(0,0,0,.5); }
+button.pcard.picked { transform: translateY(-12px); outline: 3px solid var(--accent); outline-offset: 1px;
+  box-shadow: 0 0 0 1px #fff, 0 0 18px color-mix(in srgb, var(--accent) 80%, transparent), 0 calc(var(--w) * .14) calc(var(--w) * .28) rgba(0,0,0,.5); }
 .pcard.deal-in { animation: deal-in .45s cubic-bezier(.2,.8,.3,1) backwards; }
 @keyframes deal-in { from { transform: translateY(-30px) rotateY(90deg) scale(.8); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pcard { transition: none; } .pcard.deal-in { animation: none; } }
+.pcard.flip-in { animation: flip-in .55s cubic-bezier(.3,.7,.3,1.15) backwards; backface-visibility: hidden; }
+@keyframes flip-in {
+  0% { transform: perspective(600px) rotateY(-180deg) scale(1.08); filter: brightness(.4); }
+  50% { filter: brightness(.7); }
+  100% { transform: perspective(600px) rotateY(0) scale(1); filter: none; }
+}
+.pcard.win { box-shadow: 0 0 0 2px #e9c46a, 0 0 22px 4px color-mix(in srgb, #e9c46a 70%, transparent), 0 6px 14px rgba(0,0,0,.5); translate: 0 -6px; z-index: 2; }
+.pcard.lose { filter: brightness(.55) saturate(.6); }
+@media (prefers-reduced-motion: reduce) { .pcard { transition: none; } .pcard.deal-in, .pcard.flip-in { animation: none; } .pcard.back::before { display: none; } }

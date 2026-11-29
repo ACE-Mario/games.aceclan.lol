@@ -34,25 +34,42 @@
   // The deck sits on the felt as a little pile of face-down cards.
   for (let k = 0; k < 3; k++) $("deck").appendChild(AceCards.make("??", { w: 40 }));
 
-  // A pile of chips: more chips for bigger amounts (compared with the big blind).
-  const CHIP_COLORS = ["#e5484d", "#3e7bfa", "#2fa565", "#1b1b1f", "#a855f7", "#d9a21b"];
+  // A pile of chips: more chips for bigger amounts (compared with the big blind), coloured by
+  // value like casino chips: white 1, red 5, green 25, black 100, purple 500, gold 1,000.
+  const DENOMS = [[1000, "#d9a21b"], [500, "#8b5cf6"], [100, "#1b1b1f"], [25, "#2fa565"], [5, "#e5484d"], [1, "#e9e6dc"]];
+  const CHIP_COLORS = DENOMS.map(d => d[1]);
+  function chipColors(amount, want, max) {
+    let list = [];
+    let left = Math.round(amount);
+    for (const [v, c] of DENOMS) while (left >= v && list.length < 40) { list.push([v, c]); left -= v; }
+    // Too few chips for a satisfying pile: break the biggest ones into the next size down.
+    for (let guard = 0; list.length < want && guard < 30; guard++) {
+      const k = list.findIndex(([v]) => v > 1);
+      if (k < 0) break;
+      const v = list[k][0], d = DENOMS.findIndex(x => x[0] === v), [nv, nc] = DENOMS[d + 1];
+      const parts = Array.from({ length: Math.floor(v / nv) }, () => [nv, nc]);
+      list.splice(k, 1, ...parts);
+      list.sort((a, b) => b[0] - a[0]);
+    }
+    return list.slice(0, max).map(x => x[1]);
+  }
   function chips(amount, big, max = 7) {
     const d = document.createElement("span");
     d.className = "chipstack";
     if (!amount) return d;
     const n = Math.max(1, Math.min(max, Math.ceil(Math.log2(amount / Math.max(1, big) + 1) * 1.6)));
-    for (let k = 0; k < n; k++) {
+    chipColors(amount, n, max).forEach((col, k) => {
       const c = document.createElement("i");
-      c.style.setProperty("--c", CHIP_COLORS[(k + Math.floor(amount)) % CHIP_COLORS.length]);
+      c.style.setProperty("--c", col);
       c.style.setProperty("--k", k);
       d.appendChild(c);
-    }
+    });
     return d;
   }
   const chipGhost = () => {
     const g = document.createElement("span");
     g.className = "chip-ghost";
-    g.style.setProperty("--c", CHIP_COLORS[Math.floor(Math.random() * CHIP_COLORS.length)]);
+    g.style.setProperty("--c", CHIP_COLORS[Math.floor(Math.random() * (CHIP_COLORS.length - 1))]);
     return g;
   };
 
@@ -77,6 +94,11 @@
     const table = s.table || [];
     const n = s.seats.length;
     const playing = s.started && table.length;
+    // After a showdown: the cards that won the main pot light up, the rest of the board dims.
+    const res = s.phase === "between" && s.results && s.results.showdown ? s.results : null;
+    const winCards = new Set();
+    if (res && res.best) (res.pots[0] ? res.pots[0].winners : []).forEach(w => (res.best[String(w)] || []).forEach(c => winCards.add(c)));
+    const spot = (el, c) => { if (winCards.size) el.classList.add(winCards.has(c) ? "win" : "lose"); return el; };
 
     // Seats
     s.seats.forEach((x, i) => {
@@ -95,7 +117,7 @@
       d.style.top = p.y + "%";
       const cards = document.createElement("div");
       cards.className = "pseat-cards";
-      if (t.cards && i !== s.mySeat) t.cards.forEach(c => cards.appendChild(AceCards.make(c, { w: 30 })));
+      if (t.cards && i !== s.mySeat) t.cards.forEach(c => cards.appendChild(spot(AceCards.make(c, { w: 34 }), c)));
       else if (playing && i !== s.mySeat && !t.folded && !t.out && !s.over) {
         for (let k = 0; k < 2; k++) cards.appendChild(AceCards.make("??", { w: 24 }));       // their hidden hand
       }
@@ -141,11 +163,12 @@
     if (playing) {
       for (let k = 0; k < 5; k++) {
         const c = s.board[k];
-        felt.appendChild(c ? AceCards.make(c, { w: 50 }) : Object.assign(document.createElement("div"), { className: "pcard blank" }));
+        felt.appendChild(c ? spot(AceCards.make(c, { w: 50 }), c) : Object.assign(document.createElement("div"), { className: "pcard blank" }));
       }
       if (s.pot) $("potChips").appendChild(chips(s.pot, s.big, 9));
       const side = (s.pots || []).length > 1 ? ` (main ${fmt(s.pots[0])}, side ${s.pots.slice(1).map(fmt).join(", ")})` : "";
       $("potText").textContent = s.pot ? `Pot ${fmt(s.pot)}${side}` : "";
+      $("potText").classList.toggle("result", !!(s.results && s.phase === "between"));
       if (s.results && s.phase === "between") {
         $("potText").textContent = s.results.pots.map(pt => `${pt.winners.map(api.seatName).join(" & ")} won ${fmt(pt.amount)}${pt.hand ? " · " + pt.hand : ""}`).join(" | ");
       }
@@ -161,7 +184,7 @@
       const fan = document.createElement("div");
       fan.className = "hole-fan" + (mine.folded ? " folded" : "");
       mine.cards.forEach((c, k) => {
-        const card = AceCards.make(c, { w: 76 });
+        const card = spot(AceCards.make(c, { w: 76 }), c);
         card.style.setProperty("--r", (k - (mine.cards.length - 1) / 2) * 9 + "deg");
         fan.appendChild(card);
       });
@@ -234,15 +257,24 @@
     const deck = $("deck");
     // A new hand: my two cards and everyone's backs come off the deck.
     if (!sameHand) {
-      document.querySelectorAll("#myHand .pcard").forEach((c, k) => AceFX.fly(deck, c, { delay: 120 + k * 160, sound: "deal", spin: -20 }));
+      document.querySelectorAll("#myHand .pcard").forEach((c, k) => flyFaceDown(deck, c, { delay: 120 + k * 160, sound: "deal", spin: -20 }, 260 + k * 120));
       document.querySelectorAll("#seatsRing .pseat-cards .pcard").forEach((c, k) => AceFX.fly(deck, c, { delay: k * 50, duration: 360 }));
     }
     // New board cards come off the deck.
     const had = sameHand ? (p.board || []).length : 0;
     const boardCards = document.querySelectorAll("#boardCards .pcard:not(.blank)");
     boardCards.forEach((c, k) => {
-      if (k >= had) AceFX.fly(deck, c, { delay: 250 + (k - had) * 140, sound: "flip", spin: 12 });
+      if (k >= had) flyFaceDown(deck, c, { delay: 250 + (k - had) * 140, sound: "deal", spin: 12 }, (k - had) * 160, "flip");
     });
+    // A showdown: everyone's hidden cards turn face up, one player after another.
+    if (p.phase !== "between" && s.phase === "between" && s.results && s.results.showdown) {
+      let j = 0;
+      document.querySelectorAll("#seatsRing .pseat").forEach(seat => {
+        const cs = seat.querySelectorAll(".pseat-cards .pcard:not(.back)");
+        cs.forEach((c, k) => { c.classList.add("flip-in"); c.style.animationDelay = (j * 260 + k * 90) + "ms"; });
+        if (cs.length) j++;
+      });
+    }
     // Bets that have gone (into the pot at the end of a round): chips slide to the pot.
     const pot = $("potChips");
     let n = 0;
@@ -277,6 +309,23 @@
       });
       if (winners.includes(s.mySeat)) setTimeout(() => AceFX.sound("chime"), 900);
     }
+  }
+
+  // A card flies off the deck face down, lands, then turns over.
+  function flyFaceDown(from, card, opts, flipDelay = 0, flipSound = null) {
+    const w = card.getBoundingClientRect().width || 50;
+    const ghost = AceCards.make("??", { w });
+    card.style.visibility = "hidden";
+    AceFX.fly(from, card, { ...opts, ghost }).then(() => {
+      setTimeout(() => {
+        card.style.visibility = "";
+        if (!card.isConnected) return;
+        card.classList.remove("flip-in");
+        void card.offsetWidth;
+        card.classList.add("flip-in");
+        if (flipSound) AceFX.sound(flipSound);
+      }, flipDelay);
+    });
   }
 
   AceRoom.start({
