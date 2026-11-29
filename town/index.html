@@ -8,13 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/site.css?v=20261119">
-<link rel="stylesheet" href="../shared/room.css?v=20261119">
-<link rel="stylesheet" href="../shared/fx.css?v=20261119">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../shared/stage.css?v=20261129">
-<link rel="stylesheet" href="style.css?v=20261127">
+<link rel="stylesheet" href="style.css?v=20261129b">
 </head>
-<body class="stage-night">
+<body class="tw-page">
 <header class="sitebar">
   <div class="wrap sitebar-inner">
     <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
@@ -29,51 +29,82 @@
 <main id="gameView" class="wrap layout" hidden>
   <section class="board-col" aria-label="Town">
     <div id="town" class="town" hidden>
-      <div class="tw-head">
-        <span id="twIcon" class="tw-icon" aria-hidden="true"></span>
-        <div class="tw-title">
-          <b id="twPhase"></b>
-          <span id="twSub"></span>
+      <div class="tw-village">
+        <div class="tw-skyline" aria-hidden="true"></div>
+        <div class="tw-square" aria-hidden="true"></div>
+        <div class="tw-center">
+          <div class="tw-head">
+            <span id="twIcon" class="tw-icon" aria-hidden="true"></span>
+            <div class="tw-title">
+              <b id="twPhase"></b>
+              <span id="twSub"></span>
+            </div>
+            <div class="tw-clock" aria-label="Time left">
+              <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle id="twRing" class="ring" cx="22" cy="22" r="19"/></svg>
+              <span id="twClock"></span>
+            </div>
+          </div>
+          <div id="twFire" class="tw-fire" aria-hidden="true">
+            <svg viewBox="0 0 120 100">
+              <ellipse cx="60" cy="88" rx="44" ry="8" fill="rgba(0,0,0,.45)"/>
+              <g class="stones" fill="#5d5650" stroke="#2c2724" stroke-width="1.5">
+                <ellipse cx="22" cy="84" rx="9" ry="6"/><ellipse cx="98" cy="84" rx="9" ry="6"/><ellipse cx="38" cy="90" rx="9" ry="6"/><ellipse cx="82" cy="90" rx="9" ry="6"/><ellipse cx="60" cy="92" rx="9" ry="6"/>
+              </g>
+              <g class="logs"><rect x="24" y="74" width="72" height="10" rx="5" fill="#6b4423" transform="rotate(-14 60 79)"/><rect x="24" y="74" width="72" height="10" rx="5" fill="#7d5130" transform="rotate(14 60 79)"/></g>
+              <g class="flames">
+                <path class="fl f1" d="M60 18c10 16 22 26 22 42a22 22 0 0 1-44 0c0-10 6-14 8-22 4 6 6 8 8 8-2-10 0-20 6-28z" fill="#ff7a1a"/>
+                <path class="fl f2" d="M60 36c6 10 14 16 14 28a14 14 0 0 1-28 0c0-8 6-12 8-18 2 4 4 6 6 6-1-6-1-11 0-16z" fill="#ffc53d"/>
+                <path class="fl f3" d="M60 52c3 6 7 9 7 15a7 7 0 0 1-14 0c0-5 4-8 7-15z" fill="#fff3c2"/>
+              </g>
+            </svg>
+          </div>
+          <div id="twTrial" class="tw-trial" hidden></div>
+          <div id="twActions" class="actions tw-actions" hidden></div>
         </div>
-        <span id="twClock" class="tw-clock" aria-label="Time left"></span>
+        <ul id="twGrid" class="tw-grid" aria-label="Players"></ul>
       </div>
 
-      <div id="twRole" class="tw-role">
-        <button id="twRoleToggle" class="tw-peek" type="button">Hide my role</button>
-        <div class="tw-role-body">
-          <small>Your role</small>
-          <b id="twRoleName"></b>
-          <span id="twTeam" class="tw-team"></span>
-          <p id="twAbout"></p>
-          <p id="twGoal" class="muted small"></p>
-          <p id="twPack" class="tw-pack small" hidden></p>
+      <div class="tw-side">
+        <div id="twRole" class="tw-role">
+          <div class="tw-flip">
+            <div class="tw-role-body">
+              <span id="twEmblem" class="tw-emblem" aria-hidden="true"></span>
+              <small>Your role</small>
+              <b id="twRoleName"></b>
+              <span id="twTeam" class="tw-team"></span>
+              <p id="twAbout"></p>
+              <p id="twGoal" class="tw-goal"></p>
+              <p id="twPack" class="tw-pack small" hidden></p>
+            </div>
+            <div class="tw-role-back" aria-hidden="true"><span>ACE</span><small>Role hidden</small></div>
+          </div>
+          <button id="twRoleToggle" class="tw-peek" type="button">Hide my role</button>
         </div>
-      </div>
 
-      <div id="twTrial" class="tw-trial" hidden></div>
-
-      <div id="twActions" class="actions tw-actions" hidden></div>
-      <ul id="twGrid" class="tw-grid" aria-label="Players"></ul>
-
-      <div class="tw-chat">
-        <div id="twTabs" class="tw-tabs" role="tablist"></div>
-        <ol id="twChat" class="tw-log" aria-live="polite"></ol>
-        <form id="twForm" class="guess-row" autocomplete="off">
-          <label class="sr" for="twText">Message</label>
-          <input id="twText" maxlength="300" placeholder="Say something…">
-          <button class="btn primary" type="submit">Send</button>
-        </form>
-      </div>
-
-      <div class="tw-two">
-        <div class="box">
-          <h2>Your notebook <small>only you see this</small></h2>
-          <ol id="twNotes" class="tw-notes"></ol>
-        </div>
-        <div class="box">
-          <h2>Last will <small>read out when you die</small></h2>
-          <textarea id="twWill" maxlength="400" rows="5" placeholder="Night 1: checked Bot 2, not a wolf…"></textarea>
-          <p id="twWillNote" class="muted small"></p>
+        <div class="tw-book">
+          <div class="tw-booktabs" role="tablist">
+            <button type="button" class="tw-bt on" data-pane="chat" role="tab">Chat</button>
+            <button type="button" class="tw-bt" data-pane="notes" role="tab">Notebook <i id="twNoteDot" class="dot" hidden></i></button>
+            <button type="button" class="tw-bt" data-pane="will" role="tab">Last will</button>
+          </div>
+          <div class="tw-pane" data-pane="chat">
+            <div id="twTabs" class="tw-tabs" role="tablist"></div>
+            <ol id="twChat" class="tw-log" aria-live="polite"></ol>
+            <form id="twForm" class="guess-row" autocomplete="off">
+              <label class="sr" for="twText">Message</label>
+              <input id="twText" maxlength="300" placeholder="Say something…">
+              <button class="btn primary" type="submit">Send</button>
+            </form>
+          </div>
+          <div class="tw-pane" data-pane="notes" hidden>
+            <p class="tw-pane-note">Only you see this. Your night results land here.</p>
+            <ol id="twNotes" class="tw-notes"></ol>
+          </div>
+          <div class="tw-pane" data-pane="will" hidden>
+            <p class="tw-pane-note">Read out to everyone when you die.</p>
+            <textarea id="twWill" maxlength="400" rows="7" placeholder="Night 1: checked Bot 2, not a wolf…"></textarea>
+            <p id="twWillNote" class="muted small"></p>
+          </div>
         </div>
       </div>
     </div>
@@ -93,10 +124,10 @@
 <footer class="site-foot wrap">ACE Clan · Town of ACE</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
-<script src="../shared/live.js?v=20261119"></script>
-<script src="../shared/fx.js?v=20261119"></script>
+<script src="../shared/live.js?v=20261129"></script>
+<script src="../shared/fx.js?v=20261129"></script>
 <script src="../shared/stage.js?v=20261129"></script>
-<script src="../shared/room.js?v=20261119"></script>
-<script src="town.js?v=20261127"></script>
+<script src="../shared/room.js?v=20261129"></script>
+<script src="town.js?v=20261129b"></script>
 </body>
 </html>

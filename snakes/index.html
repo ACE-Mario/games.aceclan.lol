@@ -12,9 +12,9 @@
 <link rel="stylesheet" href="../shared/room.css?v=20261129">
 <link rel="stylesheet" href="../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../shared/stage.css?v=20261129">
-<link rel="stylesheet" href="style.css?v=20261129">
+<link rel="stylesheet" href="style.css?v=20261129b">
 </head>
-<body class="stage-night">
+<body class="sn-page">
 <header class="sitebar">
   <div class="wrap sitebar-inner">
     <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
@@ -28,13 +28,18 @@
 
 <main id="gameView" class="wrap layout" hidden>
   <section class="board-col" aria-label="Board">
-    <div class="board-wrap">
-      <div id="board" class="board"></div>
-    </div>
-    <div class="actions roll-row">
-      <div id="die" class="die" aria-live="polite"></div>
-      <button id="rollBtn" class="btn primary roll-btn" type="button">Roll the die</button>
-      <ul id="racers" class="racers"></ul>
+    <div class="sn-stage">
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+      </div>
+      <div class="sn-dock">
+        <div id="turnTag" class="sn-turn"></div>
+        <button id="tray" class="sn-tray" type="button" aria-label="Roll the die">
+          <div id="die" class="die" aria-live="polite"></div>
+        </button>
+        <button id="rollBtn" class="btn primary roll-btn" type="button">Roll the die</button>
+        <ol id="racers" class="racers" aria-label="The race"></ol>
+      </div>
     </div>
   </section>
   <aside id="panel" class="panel"></aside>
@@ -47,6 +52,6 @@
 <script src="../shared/fx.js?v=20261129"></script>
 <script src="../shared/stage.js?v=20261129"></script>
 <script src="../shared/room.js?v=20261129"></script>
-<script src="snakes.js?v=20261129"></script>
+<script src="snakes.js?v=20261129b"></script>
 </body>
 </html>
