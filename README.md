@@ -43,6 +43,7 @@ those come back).
 - `shared/room.js` and `shared/room.css`: the start screen, lobby and room panel (players, leader, admin panel,
   log) for the seated games below. Each of those games only draws its own board.
 - `snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
+- `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). Its own categories are in `crown/questions.js`; General, Video games and History come from `trivia/questions.js`.
 - `trivia/`: Clan Trivia, multiple-choice questions against the clock.
   - `questions.js`: the question packs (General knowledge, Video games, History, and Clan & gaming for your
     own questions). The leader ticks any mix of packs. One question per line, right answer first. The server
@@ -106,6 +107,7 @@ those come back).
   - `games/agents.py`: Ace Agents rules. The server checks every move and only sends the key to spymasters.
   - `games/base.py`: lobby, seats and admin panel shared by the seated games.
   - `games/snakes.py`: Snakes & Ladders rules. The server rolls the die.
+  - `games/crown.py`: ACE Crown Quest rules: the board, moves, questions, bots.
   - `games/trivia.py`: Clan Trivia rules. The server runs the timers and keeps answers secret until time's up.
   - `games/punchline.py`: ACE Punchline rules. Who wrote which answer stays on the server until each reveal.
   - `games/poker.py`: poker rules: dealing, blinds, betting rounds, side pots and hand ranking. Hole cards
