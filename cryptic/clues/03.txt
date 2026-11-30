@@ -33,7 +33,7 @@ NOTICE | [Announcement] isn't diamonds | NOT + ICE{diamonds}
 CAPITAL | Hat with sex appeal for Al in [London, say] | CAP{hat} + IT{sex appeal} + AL
 CARBON | Motor good in Paris? [Element] | CAR{motor} + BON{good, in French}
 COPPER | [Metal] [policeman] | dd
-MERCURY | [Planet] [liquid metal] | dd
+MERCURY | [Planet] or [liquid metal] | dd
 IRON | [Press] [metal] | dd
 LEAD | [Guide] [heavy metal] | dd
 RESTFUL | Fluster disturbed, yet [calming] | anag(FLUSTER)
