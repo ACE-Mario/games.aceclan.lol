@@ -163,7 +163,8 @@ body.cx-page.in-stage .status { display: none; }
 }
 .cx-chip.on { background: var(--gold); color: #2a1d08; border-color: var(--gold); }
 .cx-chip:disabled { cursor: default; }
-.cx-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 104px); justify-content: center; gap: 12px; }
+.cx-tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.cx-tiles li { width: 104px; }
 .cx-tile {
   width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
   border: 0; border-radius: 6px; color: var(--ink); position: relative; overflow: hidden;
@@ -177,8 +178,14 @@ body.cx-page.in-stage .status { display: none; }
 .cx-tile span { font: 600 .82rem/1 var(--display); letter-spacing: .8px; color: var(--ink2); text-transform: uppercase; }
 .cx-tile:hover:not(:disabled) { translate: 0 -3px; box-shadow: 0 16px 26px rgba(0,0,0,.5); }
 .cx-tile:disabled { cursor: default; }
-.cx-tile.done { opacity: .72; }
-.cx-tile.done::after { content: "✓"; position: absolute; top: 6px; right: 9px; font: 700 1.1rem/1 var(--display); color: #2f7a2a; }
+.cx-tile.done { filter: saturate(.7); }
+.cx-tile.done b, .cx-tile.done span { position: relative; z-index: 1; }
+.cx-tile.done b { color: #1d4f19; text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper); }
+.cx-tile.done span { color: #1d4f19; font-weight: 700; }
+.cx-tile.done::after {                       /* finished: a big tick behind the number, and it can't be played again */
+  content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 8px;
+  font: 700 6.4rem/1 var(--display); color: rgba(60, 140, 52, .38); rotate: -8deg; pointer-events: none;
+}
 .cx-tile.half { box-shadow: 0 10px 20px rgba(0,0,0,.4), inset 0 -5px 0 var(--gold); }
 
 /* ---- Letter wheel ------------------------------------------------------------------------- */
