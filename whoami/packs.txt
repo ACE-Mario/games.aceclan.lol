@@ -1,0 +1,913 @@
+# ACE Who Am I? card packs.
+# A pack starts with a line   ## key | Pack name | colour
+# then one card per line:      Name | other spellings the guess checker should accept, split with commas
+# The other spellings are optional. Lines starting with # are ignored.
+# League champions come from acedle/champions.txt and VALORANT agents from acedle/agents.txt,
+# so new ones show up by themselves. Save, then push the games site and restart the games server.
+
+## famous | Famous people | #f2b632
+Taylor Swift
+Beyoncé | beyonce
+Rihanna
+Adele
+Ed Sheeran
+Drake
+Eminem | slim shady
+Kanye West | ye, kanye
+Lady Gaga
+Billie Eilish
+Ariana Grande
+Justin Bieber
+Harry Styles
+Dua Lipa
+Bruno Mars
+Snoop Dogg | snoop dog
+Shakira
+Elton John
+Freddie Mercury
+Michael Jackson
+Elvis Presley | elvis
+Madonna
+Dolly Parton
+Bob Marley
+David Bowie
+John Lennon
+Paul McCartney
+Kurt Cobain
+Ozzy Osbourne
+Stormzy
+Dwayne Johnson | the rock, dwayne the rock johnson
+Tom Cruise
+Tom Hanks
+Leonardo DiCaprio | leo dicaprio
+Brad Pitt
+Will Smith
+Johnny Depp
+Keanu Reeves
+Morgan Freeman
+Samuel L. Jackson | samuel jackson
+Robert Downey Jr. | robert downey, robert downey junior, rdj
+Scarlett Johansson
+Margot Robbie
+Zendaya
+Tom Holland
+Ryan Reynolds
+Jennifer Lawrence
+Jennifer Aniston
+Emma Watson
+Daniel Radcliffe
+Meryl Streep
+Arnold Schwarzenegger | arnold
+Sylvester Stallone | stallone
+Jackie Chan
+Hugh Jackman
+Timothée Chalamet | timothee chalamet
+Pedro Pascal
+Jim Carrey
+Adam Sandler
+Kevin Hart
+Rowan Atkinson | mr bean
+Charlie Chaplin
+Marilyn Monroe
+Audrey Hepburn
+Steven Spielberg
+Quentin Tarantino | tarantino
+Danny DeVito
+Nicolas Cage | nic cage
+Chuck Norris
+Mr. T | mr t
+Ian McKellen
+Gordon Ramsay
+Jamie Oliver
+David Attenborough
+Oprah Winfrey | oprah
+Simon Cowell
+Kim Kardashian
+Kylie Jenner
+Paris Hilton
+Jeremy Clarkson
+Bob Ross
+MrBeast | mr beast, jimmy donaldson
+PewDiePie | felix kjellberg
+KSI
+Logan Paul
+Ninja
+xQc
+Pokimane
+Markiplier
+Dream
+Technoblade
+Faker
+Lionel Messi | messi, leo messi
+Cristiano Ronaldo | ronaldo, cr7
+Kylian Mbappé | mbappe, kylian mbappe
+Erling Haaland | haaland
+Neymar
+David Beckham
+Wayne Rooney
+Harry Kane
+Mohamed Salah | mo salah, salah
+Zlatan Ibrahimović | zlatan, zlatan ibrahimovic
+Pelé | pele
+Diego Maradona | maradona
+LeBron James | lebron
+Michael Jordan
+Kobe Bryant
+Stephen Curry | steph curry
+Shaquille O'Neal | shaq
+Serena Williams
+Roger Federer
+Rafael Nadal | rafa nadal
+Novak Djokovic
+Andy Murray
+Usain Bolt
+Tiger Woods
+Lewis Hamilton
+Max Verstappen
+Michael Schumacher
+Muhammad Ali
+Mike Tyson
+Conor McGregor
+Tyson Fury
+Simone Biles
+Tom Brady
+Albert Einstein | einstein
+Isaac Newton
+Stephen Hawking
+Marie Curie
+Charles Darwin
+Nikola Tesla
+Thomas Edison
+Leonardo da Vinci | da vinci, leonardo davinci
+Michelangelo
+Vincent van Gogh | van gogh
+Pablo Picasso | picasso
+William Shakespeare | shakespeare
+Charles Dickens
+J. K. Rowling | jk rowling
+Stephen King
+Napoleon Bonaparte | napoleon
+Julius Caesar
+Cleopatra
+Queen Victoria
+Queen Elizabeth II | queen elizabeth, the queen
+King Charles III | king charles, prince charles
+Prince Harry
+Princess Diana | lady di
+Henry VIII | henry the eighth, king henry
+Winston Churchill | churchill
+Abraham Lincoln | lincoln
+George Washington
+Martin Luther King Jr. | martin luther king, mlk
+Nelson Mandela | mandela
+Mahatma Gandhi | gandhi
+Barack Obama | obama
+Donald Trump | trump
+Joe Biden | biden
+Elon Musk
+Bill Gates
+Steve Jobs
+Mark Zuckerberg | zuckerberg
+Jeff Bezos
+Walt Disney
+Neil Armstrong
+Christopher Columbus | columbus
+Genghis Khan
+Joan of Arc
+Mozart | wolfgang amadeus mozart
+Beethoven | ludwig van beethoven
+
+## characters | Film, TV & book characters | #9b5cf6
+Harry Potter
+Hermione Granger | hermione
+Ron Weasley
+Dumbledore | albus dumbledore
+Voldemort | lord voldemort
+Hagrid
+Snape | severus snape
+Gandalf
+Frodo | frodo baggins
+Gollum | smeagol
+Aragorn
+Legolas
+Bilbo Baggins | bilbo
+Darth Vader | vader, anakin skywalker
+Luke Skywalker
+Princess Leia | leia
+Han Solo
+Yoda
+Chewbacca | chewie
+R2-D2 | r2d2
+Grogu | baby yoda
+The Mandalorian | mandalorian, mando
+Spider-Man | spiderman, peter parker
+Batman | bruce wayne
+Superman | clark kent
+Wonder Woman
+Iron Man | tony stark
+Captain America | steve rogers
+Thor
+Hulk | bruce banner, the hulk
+Black Widow
+Thanos
+Loki
+Deadpool
+Wolverine | logan
+The Joker | joker
+Harley Quinn
+Catwoman
+Groot
+Black Panther | tchalla
+Doctor Strange
+James Bond | 007, bond
+Sherlock Holmes | sherlock
+Indiana Jones | indy
+Jack Sparrow | captain jack sparrow
+Shrek
+Donkey
+Puss in Boots
+Mickey Mouse
+Minnie Mouse
+Donald Duck
+Goofy
+Winnie the Pooh | pooh, pooh bear
+Bugs Bunny
+Scooby-Doo | scooby doo, scooby
+Shaggy
+SpongeBob SquarePants | spongebob
+Patrick Star | patrick
+Squidward
+Homer Simpson | homer
+Bart Simpson | bart
+Marge Simpson | marge
+Lisa Simpson
+Peter Griffin
+Stewie Griffin | stewie
+Rick Sanchez | rick
+Morty Smith | morty
+Elsa
+Olaf
+Simba
+Mufasa
+Buzz Lightyear
+Woody
+Nemo
+Dory
+Wall-E | walle
+Mr. Incredible | mr incredible
+Princess Fiona | fiona
+Cinderella
+Snow White
+Ariel | the little mermaid
+Rapunzel
+Moana
+Mulan
+Aladdin
+Genie
+Peter Pan
+Tinker Bell | tinkerbell
+Captain Hook
+Pinocchio
+Alice in Wonderland | alice
+The Cheshire Cat | cheshire cat
+Willy Wonka
+Mary Poppins
+Paddington Bear | paddington
+Peppa Pig | peppa
+Bluey
+Mr. Bean | mr bean
+Dracula | count dracula
+Frankenstein's monster | frankenstein
+Godzilla
+King Kong
+E.T. | et
+Forrest Gump | forrest
+The Terminator | terminator
+Rocky Balboa | rocky
+John Wick
+Neo
+Hannibal Lecter
+Freddy Krueger
+Michael Myers
+Chucky
+Pennywise
+Jaws
+Walter White | heisenberg
+Jon Snow
+Daenerys Targaryen | daenerys, khaleesi
+Tyrion Lannister | tyrion
+Eleven
+Michael Scott
+Dwight Schrute | dwight
+Joey Tribbiani | joey
+Barney Stinson | barney
+Sheldon Cooper | sheldon
+Tommy Shelby
+Doctor Who | the doctor
+Wednesday Addams | wednesday
+Barbie
+Ken
+Kermit the Frog | kermit
+Miss Piggy
+Elmo
+Cookie Monster
+Big Bird
+Garfield
+Snoopy
+Charlie Brown
+Tom Cat | tom
+Jerry Mouse | jerry
+Scrooge McDuck | scrooge
+Ebenezer Scrooge
+Santa Claus | santa, father christmas
+The Grinch | grinch
+Robin Hood
+King Arthur
+Merlin
+Tarzan
+Zorro
+Optimus Prime
+Gru
+A Minion | minion, minions
+Po | kung fu panda
+Totoro
+Naruto
+Goku
+Luffy | monkey d luffy
+Pikachu
+Ash Ketchum | ash
+
+## gaming | Video game characters | #2fc178
+Mario
+Luigi
+Princess Peach | peach
+Bowser
+Yoshi
+Wario
+Donkey Kong
+Toad
+Link
+Zelda | princess zelda
+Ganondorf | ganon
+Samus Aran | samus
+Kirby
+Pikachu
+Charizard
+Mewtwo
+Jigglypuff
+Eevee
+Snorlax
+Sonic | sonic the hedgehog
+Tails
+Knuckles
+Dr. Eggman | eggman, robotnik, dr robotnik
+Pac-Man | pacman
+Steve
+Alex
+A Creeper | creeper
+The Ender Dragon | ender dragon
+An Enderman | enderman
+Herobrine
+A Villager | villager
+Master Chief
+Kratos
+Lara Croft
+Nathan Drake
+Geralt of Rivia | geralt
+Ezio Auditore | ezio
+Solid Snake | snake
+Cloud Strife | cloud
+Sephiroth
+Crash Bandicoot | crash
+Spyro
+Rayman
+Sackboy
+Ratchet
+Banjo
+Gordon Freeman
+GLaDOS
+Doomguy | doom slayer
+Ryu
+Chun-Li | chun li
+Scorpion
+Sub-Zero | sub zero
+Pyramid Head
+Leon Kennedy | leon
+Arthur Morgan
+CJ | carl johnson
+Trevor Philips | trevor
+Ellie
+Joel
+Aloy
+Isaac Clarke
+Shovel Knight
+Cuphead
+The Knight | hollow knight
+Madeline
+Sans
+Among Us Crewmate | crewmate, among us
+Fall Guy | fall guys bean, fall guys
+Jonesy
+Peely
+Tracer
+Mercy
+Reinhardt
+D.Va | dva
+Heavy | heavy weapons guy
+Scout
+Agent 47
+Dante
+Bayonetta
+Captain Price | price
+Ghost
+Soap MacTavish | soap
+Isabelle
+Tom Nook
+Inkling
+Olimar
+Fox McCloud | fox
+Falco
+Ness
+Marth
+Pit
+Shadow the Hedgehog | shadow
+Amy Rose
+Daxter
+Jak
+Claptrap
+Handsome Jack
+Bowser Jr. | bowser jr
+Rosalina
+Waluigi
+Diddy Kong
+King Dedede | dedede
+Meta Knight
+Gex
+Frogger
+Lakitu
+Boo
+Goomba
+Koopa Troopa | koopa
+Chain Chomp
+Shy Guy
+
+## animals | Animals | #e8833a
+Dog
+Cat
+Hamster
+Rabbit | bunny
+Guinea pig
+Goldfish
+Parrot
+Horse
+Donkey
+Cow
+Pig
+Sheep
+Goat
+Chicken
+Duck
+Goose
+Turkey
+Lion
+Tiger
+Leopard
+Cheetah
+Jaguar
+Panther
+Lynx
+Snow leopard
+Elephant
+Giraffe
+Zebra
+Hippo | hippopotamus
+Rhino | rhinoceros
+Gorilla
+Chimpanzee | chimp
+Orangutan
+Monkey
+Lemur
+Sloth
+Kangaroo
+Koala
+Wombat
+Platypus
+Tasmanian devil
+Panda | giant panda
+Red panda
+Polar bear
+Grizzly bear | grizzly
+Brown bear
+Raccoon
+Skunk
+Fox
+Wolf
+Hyena
+Meerkat
+Badger
+Hedgehog
+Squirrel
+Mole
+Bat
+Mouse
+Rat
+Beaver
+Otter
+Moose
+Deer
+Reindeer
+Camel
+Llama
+Alpaca
+Bison
+Armadillo
+Anteater
+Porcupine
+Penguin
+Flamingo
+Peacock
+Owl
+Eagle
+Falcon
+Vulture
+Pelican
+Toucan
+Swan
+Crow
+Pigeon
+Ostrich
+Emu
+Hummingbird
+Woodpecker
+Seagull
+Dolphin
+Whale | blue whale
+Killer whale | orca
+Shark
+Great white shark
+Hammerhead shark
+Octopus
+Squid
+Jellyfish
+Starfish
+Seahorse
+Crab
+Lobster
+Shrimp | prawn
+Seal
+Walrus
+Sea turtle | turtle
+Clownfish
+Pufferfish
+Stingray
+Eel
+Salmon
+Piranha
+Crocodile
+Alligator
+Snake
+Python
+Cobra
+Rattlesnake
+Lizard
+Chameleon
+Iguana
+Komodo dragon
+Gecko
+Tortoise
+Frog
+Toad
+Axolotl
+Bee
+Wasp
+Ant
+Butterfly
+Moth
+Ladybird | ladybug
+Spider
+Tarantula
+Scorpion
+Snail
+Slug
+Worm | earthworm
+Mosquito
+Fly | housefly
+Grasshopper
+Cockroach
+Dragonfly
+Dinosaur | t rex, tyrannosaurus
+Woolly mammoth | mammoth
+Dodo
+Unicorn
+Dragon
+
+## food | Food & drink | #e5484d
+Pizza
+Burger | hamburger
+Hot dog
+Chips | french fries, fries
+Kebab
+Taco
+Burrito
+Sushi
+Ramen
+Noodles
+Spaghetti
+Lasagne | lasagna
+Curry
+Fish and chips
+Sunday roast
+Full English breakfast | fry up, english breakfast
+Bacon
+Sausage
+Fried chicken
+Chicken nuggets | nuggets
+Steak
+Sandwich
+Toast
+Beans on toast
+Cheese on toast
+Porridge
+Cereal
+Pancake
+Waffle
+Croissant
+Bagel
+Doughnut | donut
+Muffin
+Cupcake
+Birthday cake | cake
+Cheesecake
+Brownie
+Cookie | biscuit
+Ice cream
+Chocolate
+Jelly | jello
+Custard
+Apple pie
+Mince pie
+Popcorn
+Crisps | potato chips
+Nachos
+Pretzel
+Marshmallow
+Candy floss | cotton candy
+Lollipop
+Chewing gum | gum
+Apple
+Banana
+Orange
+Lemon
+Strawberry
+Grapes
+Watermelon
+Pineapple
+Mango
+Cherry
+Coconut
+Kiwi
+Avocado
+Peach
+Pear
+Blueberry
+Carrot
+Potato
+Broccoli
+Brussels sprout | sprout
+Tomato
+Onion
+Garlic
+Mushroom
+Sweetcorn | corn
+Peas
+Cucumber
+Lettuce
+Chilli pepper | chili
+Pumpkin
+Egg
+Cheese
+Butter
+Milk
+Yoghurt | yogurt
+Bread
+Rice
+Soup
+Salad
+Peanut butter
+Jam
+Nutella
+Ketchup
+Mayonnaise | mayo
+Mustard
+Honey
+Salt
+Pepper
+Tea
+Coffee
+Hot chocolate
+Orange juice
+Lemonade
+Cola | coke
+Energy drink | red bull, monster
+Milkshake
+Smoothie
+Water
+Bubble tea | boba
+Gravy
+Yorkshire pudding
+Pot Noodle
+Haggis
+Marmite
+
+## things | Everyday things | #3e7bfa
+Toothbrush
+Toilet
+Bath
+Shower
+Mirror
+Bed
+Pillow
+Sofa | couch
+Chair
+Table
+Lamp
+Fridge | refrigerator
+Oven
+Microwave
+Toaster
+Kettle
+Washing machine
+Hoover | vacuum cleaner, vacuum
+Television | tv
+Remote control | remote
+Phone | smartphone, mobile phone
+Laptop
+Keyboard
+Mouse | computer mouse
+Headphones | headset
+Gaming chair
+Games console | console, playstation, xbox
+Controller
+Camera
+Clock
+Alarm clock
+Umbrella
+Backpack
+Wallet
+Key
+Glasses
+Sunglasses
+Watch
+Ring
+Hat
+Shoe
+Sock
+Pants | underwear, boxers
+Hoodie
+Scarf
+Gloves
+Bicycle | bike
+Car
+Bus
+Train
+Plane | aeroplane, airplane
+Helicopter
+Boat
+Rocket
+Skateboard
+Football
+Trampoline
+Candle
+Balloon
+Kite
+Scissors
+Pencil
+Pen
+Book
+Newspaper
+Guitar
+Piano
+Drum
+Paintbrush
+Hammer
+Screwdriver
+Ladder
+Bin | rubbish bin, trash can
+Teddy bear
+Lego brick | lego
+Rubber duck
+Fidget spinner
+Traffic light
+Lighthouse
+Windmill
+Snowman
+Christmas tree
+Pumpkin lantern | jack o lantern
+Fire extinguisher
+Shopping trolley | shopping cart, trolley
+Wheelie bin
+Plunger
+Toilet roll | toilet paper
+Sponge
+Fork
+Spoon
+Knife
+Frying pan
+Tin of beans | baked beans
+Bubble wrap
+Sellotape | tape
+Paperclip
+Battery
+Light bulb
+Plug
+Charger
+WiFi router | router
+USB stick | memory stick
+
+## jobs | Jobs | #14b8a6
+Doctor
+Nurse
+Dentist
+Vet
+Teacher
+Police officer | policeman, police
+Firefighter | fireman
+Paramedic
+Soldier
+Pilot
+Astronaut
+Chef
+Waiter
+Barista
+Farmer
+Builder
+Plumber
+Electrician
+Mechanic
+Hairdresser
+Postman | postie
+Bin man
+Lorry driver | truck driver
+Taxi driver
+Bus driver
+Train driver
+Lifeguard
+Footballer
+Referee
+Personal trainer
+Scientist
+Programmer | coder, software developer
+Streamer
+YouTuber
+Pro gamer | esports player
+Game developer
+Artist
+Photographer
+Musician
+DJ
+Singer
+Actor
+Comedian
+Magician
+Clown
+Dancer
+Lawyer
+Judge
+Accountant
+Banker
+Shopkeeper
+Cashier
+Librarian
+Journalist
+Weather presenter | weatherman
+Politician
+Prime Minister
+King
+Queen
+Spy
+Detective
+Pirate
+Ninja
+Knight
+Wizard
+Cowboy
+Lumberjack
+Fisherman
+Miner
+Zookeeper
+Butcher
+Baker
+Tattoo artist
+Architect
+Surgeon
+Pharmacist
+Estate agent
+Security guard | bouncer
+Delivery driver
+Influencer
+Astronomer
+Archaeologist
+Window cleaner
+Ice cream man
+Santa's elf | elf
+Tooth fairy
