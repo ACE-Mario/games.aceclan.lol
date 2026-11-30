@@ -1,6 +1,11 @@
 """Build the numbered ACE Cryptic puzzles from the clue bank.
 
     python cryptic/tools/build_puzzles.py            # writes cryptic/puzzles.json
+    python cryptic/tools/build_puzzles.py --add 10   # keeps every published puzzle, adds 10 new ones
+
+With --add, published puzzles are never touched (their saved progress and finish times are tied
+to their exact grid), and new puzzles only use answers no published puzzle has used, favouring
+the hand-picked ones in best.txt.
 
 Each puzzle is a 13 by 13 grid of crossing answers, packed as tightly as the bank allows. The
 build is seeded, so it gives the same puzzles every time unless the bank changes. Words are
@@ -73,6 +78,15 @@ class Grid:
         self.words.append((word, r, c, d))
 
 
+BEST = set()          # hand-picked answers (best.txt): placed first when --add builds
+
+
+def load_best():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "best.txt")
+    with open(path, encoding="utf-8") as f:
+        return {w for line in f if not line.startswith("#") for w in line.split()}
+
+
 def layout(pool, rng):
     g = Grid(SIZE)
     longs = [w for w in pool if 8 <= len(w) <= SIZE]
@@ -84,7 +98,7 @@ def layout(pool, rng):
     have = {first}
     stale = 0
     order = rng.sample(pool, min(len(pool), 320))
-    order.sort(key=lambda w: -len(w) + rng.random() * 6)
+    order.sort(key=lambda w: -len(w) - (4 if w in BEST else 0) + rng.random() * 6)
     while stale < 2 and len(g.words) < 40:
         placed = False
         for w in order:
@@ -111,11 +125,14 @@ def layout(pool, rng):
 def rate(g):
     filled = sum(1 for row in g.cells for ch in row if ch)
     crossed = sum(1 for k, v in g.used_dirs.items() if len(v) == 2)
-    return len(g.words) * 4 + filled * .5 + crossed * 2
+    best = sum(1 for w, *_ in g.words if w in BEST)
+    return len(g.words) * 4 + filled * .5 + crossed * 2 + best * 3
 
 
 def _try(args):
-    pool, seed = args
+    pool, seed, best = args
+    BEST.clear()
+    BEST.update(best)
     g = layout(pool, random.Random(seed))
     return g, rate(g)
 
@@ -148,7 +165,7 @@ def build(bank, count, seed=2026):
         pool = [w for w in words if uses[w] <= low + (1 if p % 2 else 0) and p - last[w] > GAP]
         if len(pool) < 120:
             pool = [w for w in words if p - last[w] > GAP]
-        seeds = [(pool, rng.random()) for _ in range(TRIES)]
+        seeds = [(pool, rng.random(), BEST) for _ in range(TRIES)]
         with multiprocessing.Pool() as workers:
             tried = workers.map(_try, seeds, chunksize=20)
         best, best_score = None, -1
@@ -170,10 +187,45 @@ def build(bank, count, seed=2026):
     return puzzles
 
 
+def add(bank, count, published, seed=2026):
+    """New puzzles after the published ones, each answer used once across all puzzles."""
+    by_word = {c["word"]: c for c in bank}
+    used = {e["answer"] for p in published for e in p["entries"]}
+    free = [c["word"] for c in bank if 3 <= len(c["word"]) <= SIZE and c["word"] not in used]
+    out = []
+    for k in range(count):
+        no = len(published) + k + 1
+        rng = random.Random(seed * 1000 + no)
+        seeds = [(free, rng.random(), BEST) for _ in range(TRIES)]
+        with multiprocessing.Pool() as workers:
+            tried = workers.map(_try, seeds, chunksize=20)
+        good = [(s, g) for g, s in tried if len(g.words) >= MIN_WORDS]
+        if not good:
+            print(f"puzzle {no}: couldn't reach {MIN_WORDS} words, stopping")
+            break
+        best = max(good, key=lambda x: x[0])[1]
+        words = {w for w, *_ in best.words}
+        free = [w for w in free if w not in words]
+        cells = ["".join(ch or "." for ch in row) for row in best.cells]
+        out.append({"no": no, "size": SIZE, "grid": cells, "entries": number(best, by_word)})
+        print(f"puzzle {no}: {len(words)} clues, {sum(1 for w in words if w in BEST)} hand-picked, {len(free)} answers left")
+    return out
+
+
 if __name__ == "__main__":
     bank, problems = load()
     if problems:
         sys.exit("Fix the clue bank first.")
+    if "--add" in sys.argv:
+        BEST.update(load_best())
+        n = int(sys.argv[sys.argv.index("--add") + 1])
+        with open(OUT, encoding="utf-8") as f:
+            published = json.load(f)["puzzles"]
+        new = add(bank, n, published)
+        with open(OUT, "w", encoding="utf-8") as f:
+            json.dump({"puzzles": published + new}, f, separators=(",", ":"))
+        print(f"wrote {len(published) + len(new)} puzzles ({len(new)} new) to {OUT}")
+        sys.exit(0)
     count = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 50
     puzzles = build(bank, count)
     with open(OUT, "w", encoding="utf-8") as f:
