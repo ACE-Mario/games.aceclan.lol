@@ -55,7 +55,7 @@ PARASITE | Soldier's location for a [freeloader] | PARA{soldier} + SITE{location
 PARAMOUNT | Soldier's horse is [supreme] | PARA{soldier} + MOUNT{horse}
 PARAPET | Soldier's favourite [wall along a roof] | PARA{soldier} + PET{favourite}
 BRACELET | Pair allow a [wrist ornament] | BRACE{pair} + LET{allow}
-NECKLACE | Kiss tie? [Jewellery] | NECK{kiss} + LACE{tie}
+NECKLACE | Snog and tie up a [string of pearls] | NECK{snog} + LACE{tie up}
 EARRING | Listener's call for a [lobe ornament] | EAR{listener} + RING{call}
 SLIPPER | Error each? Wear a [house shoe] | SLIP{error} + PER{each}
 JUMPER | [Sweater] or [kangaroo] | dd
@@ -105,7 +105,7 @@ EVANGELIST | Evil's agent, oddly, a [preacher] | anag(EVILS + AGENT)
 EARL | [Nobleman] near London, in part | hid
 EMIR | [Ruler] in the mirror | hid
 AGENT | [Spy] in magenta | hid
-SATIN | [Shiny fabric] was a tiny bit hidden | hid
+SATIN | [Smooth fabric] was a tiny bit hidden | hid
 DENIM | [Jeans material] in golden image | hid
 EMIT | Time to turn back and [give off] | rev(TIME)
 TOOL | Loot back for an [implement] | rev(LOOT)

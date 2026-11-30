@@ -100,6 +100,7 @@ def parse(tokens):
                 raise Bad(f"letters must be in capitals: {tok}")
             node = ("lit", tok)
         if isinstance(peek(), tuple):            # {gloss}
+            node = ("g", node, peek()[1])
             pos += 1
         return node
 
@@ -111,6 +112,8 @@ def parse(tokens):
 
 def fixed(node):
     """The letters a node always gives (for anag and del), or None if it can vary."""
+    if node[0] == "g":
+        return fixed(node[1])
     kind, val = node
     if kind == "lit":
         return val
@@ -125,6 +128,8 @@ def fixed(node):
 
 def outcomes(node):
     """Every string a node can give, where that's a small set (del can remove any one run)."""
+    if node[0] == "g":
+        return outcomes(node[1])
     kind, val = node
     if kind == "del":
         whole, take = fixed(val[0]), fixed(val[1])
@@ -139,6 +144,8 @@ def outcomes(node):
 
 
 def match(node, target):
+    if node[0] == "g":
+        return match(node[1], target)
     kind, val = node
     if kind == "lit":
         return val == target
@@ -178,8 +185,30 @@ def match_seq(parts, target):
 
 
 # ---- Explanation text for players ---------------------------------------------------------
+def render(node, top=True):
+    """Readable wordplay, e.g. 'H (hospital) inside TREAT', 'anagram of ROPE ENDS IT'."""
+    if node[0] == "g":
+        return f"{render(node[1], False)} ({node[2]})"
+    kind, val = node
+    if kind == "lit":
+        return val
+    if kind == "cat":
+        return " + ".join(render(p, False) for p in val)
+    if kind == "anag":
+        inner = val[0]
+        parts = inner[1] if inner[0] == "cat" else [inner]
+        return "anagram of " + " ".join(render(p, False) for p in parts)
+    if kind == "rev":
+        return render(val[0], False) + " reversed"
+    if kind == "ins":
+        return f"{render(val[0], False)} inside {render(val[1], False)}"
+    if kind == "del":
+        return f"{render(val[0], False)} without {render(val[1], False)}"
+    return "?"
+
+
 def explain(formula):
-    """Turn the formula into a readable line, e.g. 'S (small) + PARE (trim)'."""
+    """Turn the formula into a readable line for players."""
     f = formula.strip()
     if f == "dd":
         return "Double definition."
@@ -191,13 +220,29 @@ def explain(formula):
         return "Hidden backwards in the clue."
     if f.startswith("hom"):
         return "Sounds like " + f[3:].strip(" ()") + "."
-    out = f
-    out = re.sub(r"\{([^}]*)\}", r" (\1)", out)
-    out = re.sub(r"anag\(", "anagram of (", out)
-    out = re.sub(r"rev\(", "reversed (", out)
-    out = re.sub(r"ins\(", "inside (", out)
-    out = re.sub(r"del\(", "take away (", out)
-    return out
+    node = parse(tokenize(f))
+    out = render(node)
+    if node[0] == "cat":                      # a charade: wrap anagrams/containers in brackets for clarity
+        out = " + ".join(f"[{render(p, False)}]" if p[0] in ("anag", "ins", "rev", "del") or (p[0] == "g" and p[1][0] in ("anag", "ins", "rev", "del"))
+                         else render(p, False) for p in node[1])
+    return out[0].upper() + out[1:] + "."
+
+
+def show_hidden(clue, word, backwards=False):
+    """'Hidden in micRO BINoculars.': the words that hold the answer, with it in capitals."""
+    shown = clue.replace("[", "").replace("]", "")
+    target = word[::-1] if backwards else word
+    idx = [i for i, ch in enumerate(shown) if ch.isalpha()]
+    letters = "".join(shown[i] for i in idx).upper()
+    k = letters.find(target)
+    if k < 0:
+        return None
+    a, b = idx[k], idx[k + len(target) - 1]
+    start = shown.rfind(" ", 0, a) + 1
+    end = shown.find(" ", b)
+    end = len(shown) if end < 0 else end
+    out = "".join(ch.upper() if a <= i <= b and ch.isalpha() else ch.lower() for i, ch in enumerate(shown[start:end], start))
+    return f"Hidden {'backwards ' if backwards else ''}in {out.strip(' ,.?!')}."
 
 
 # ---- The bank -----------------------------------------------------------------------------
@@ -269,8 +314,11 @@ def load(strict=True):
                     problems.append(f"{where}: {answer} is already in {seen[word]}")
                     continue
                 seen[word] = where
+                how = explain(formula)
+                if formula.strip() in ("hid", "hidrev"):
+                    how = show_hidden(clue, word, formula.strip() == "hidrev") or how
                 bank.append({"answer": answer, "word": word, "clue": clue, "enum": enumeration(answer),
-                             "how": explain(formula), "file": where})
+                             "how": how, "file": where})
     if problems and strict:
         print("\n".join(problems))
     return bank, problems

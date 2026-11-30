@@ -3,12 +3,12 @@
 
 ACORN | A cereal for the [oak's seed] | A + CORN{cereal}
 BEDLAM | [Chaos] in bed? Beat it! | BED + LAM{beat}
-CASTLE | Throw the French [stronghold] | CAST{throw} + LE{the, in French}
+CASTLE | Players and the French [fortress] | CAST{players} + LE{the, in French}
 DEMON | [Devil] made monkey business, partly | hid
 EAGLE | [Bird] of English gale, whirling | E{English} + anag(GALE)
 LISTEN | Silent, unusually, to [pay attention] | anag(SILENT)
 TEARDROP | Parted or broken: a [sign of sorrow] | anag(PARTED + OR)
-CARPET | Vehicle with pet on the [rug] | CAR{vehicle} + PET
+CARPET | Motor with pet on the [rug] | CAR{motor} + PET
 SPARE | [Extra] small trim | S{small} + PARE{trim}
 ORANGE | Ring on the stove for a [fruit] | O{ring} + RANGE{stove}
 PLANET | Aircraft on time? [Mars], for one | PLANE{aircraft} + T{time}
@@ -16,23 +16,23 @@ STAPLE | [Fasten] plates, broken | anag(PLATES)
 DIAMOND | Duke and domain, ruined, for a [gem] | anag(D + DOMAIN)
 GARDEN | Strangely, danger in the [yard] | anag(DANGER)
 SILVER | Livers, cooked, for the [runner-up's medal] | anag(LIVERS)
-HEARTH | [Fireplace] centre's hot | HEART{centre} + H{hot}
+HEARTH | Core's hot by the [fireside] | HEART{core} + H{hot}
 MONSTER | Mentors run wild as a [beast] | anag(MENTORS)
-ROBIN | [Bird] to steal at home | ROB{steal} + IN{at home}
+ROBIN | [Bird] spotted in micro binoculars | hid
 TOWER | Haul the Queen to the [tall building] | TOW{haul} + ER{the Queen}
 WINTER | Wife to bury in [cold season] | W{wife} + INTER{bury}
-BREAD | [Dough] born and studied | B{born} + READ{studied}
+BREAD | Book read for some [dough] | B{book} + READ
 CANDLE | Lanced? A strange [source of light] | anag(LANCED)
 DRAGON | Pull on a [fire-breather] | DRAG{pull} + ON
 FOREST | Foster gets lost in the [woods] | anag(FOSTER)
 GHOST | Good crowd for a [spook] | G{good} + HOST{crowd}
 HONEY | Hey, no! Mixing up [sweet stuff] | anag(HEY + NO)
-ISLAND | Is country [surrounded by sea]? | IS + LAND{country}
+ISLAND | Is country [a place cut off by the sea]? | IS + LAND{country}
 JIGSAW | Dance with a cutting tool? It's a [puzzle] | JIG{dance} + SAW{cutting tool}
-KNIGHT | King and night for a [chess piece] | K{king} + NIGHT
+KNIGHT | King's dark hours for a [chess piece] | K{king} + NIGHT{dark hours}
 LANTERN | Rental arranged with new [light] | anag(RENTAL + N{new})
 MARBLE | Ramble wildly for a [stone] | anag(RAMBLE)
-NEEDLE | Require the French to [annoy] | NEED{require} + LE{the, in French}
+NEEDLE | Want the French [to wind up] | NEED{want} + LE{the, in French}
 OYSTER | Storey collapsed? There's a [pearl producer] | anag(STOREY)
 PARROT | Normal decay for a [talking bird] | PAR{normal} + ROT{decay}
 RABBIT | Religious teacher's time to [chatter] | RABBI{religious teacher} + T{time}
@@ -56,21 +56,21 @@ OVERNIGHT | [Until morning], finished with evening | OVER{finished} + NIGHT{even
 NUCLEAR | Unclear, reformed and [atomic] | anag(UNCLEAR)
 OLIVE | Love to dwell in the [Mediterranean tree] | O{love} + LIVE{dwell}
 BOOTH | Both holding nothing: a [kiosk] | ins(O{nothing}, BOTH)
-FOUGHT | Loud should have [battled] | F{loud} + OUGHT{should}
+FOUGHT | [Battled] loudly, as one should | F{loudly} + OUGHT{should}
 BORDER | [Edge] born of command | B{born} + ORDER{command}
-BLAST | Book final for a [blow-out] | B{book} + LAST{final}
+BLAST | Book to endure a [gust] | B{book} + LAST{endure}
 VEGAN | Van holding, say, a [non-meat eater] | ins(EG{say}, VAN)
 CAMERA | Arrived with artist and [Polaroid, perhaps] | CAME{arrived} + RA{artist}
 REQUEST | [Ask] about search | RE{about} + QUEST{search}
-THREAT | Hospital within treat poses a [danger] | ins(H{hospital}, TREAT)
+THREAT | Hospital in treat poses a [menace] | ins(H{hospital}, TREAT)
 POKER | Fine, contained by each [card game] | ins(OK{fine}, PER{each})
 LABOUR | Laboratory of ours? [Toil] | LAB{laboratory} + OUR
 AGREE | Eager to change and [concur] | anag(EAGER)
 CARGO | Motor goes with a [load] | CAR{motor} + GO{goes}
-MUSEUM | Mother takes in advantage at the [gallery] | ins(USE{advantage}, MUM{mother})
+MUSEUM | Mother takes in use at the [gallery] | ins(USE, MUM{mother})
 DEBUT | Debt about university marks a [first appearance] | ins(U{university}, DEBT)
 REALM | Genuine and married in the [kingdom] | REAL{genuine} + M{married}
-ANGLE | Angel flying from a [point of view] | anag(ANGEL)
+ANGLE | [Slant] of a fallen angel | anag(ANGEL)
 SECURE | Rescue, sorted, keeps you [safe] | anag(RESCUE)
 PROTEIN | Pointer moved to find [nutrient] | anag(POINTER)
 DRANK | Daughter's position: [swallowed] | D{daughter} + RANK{position}
@@ -80,7 +80,7 @@ SPORT | [Game] for southern harbour | S{southern} + PORT{harbour}
 LEGEND | Limb's finish? That's a [myth] | LEG{limb} + END{finish}
 FORECAST | Woods take in about [prediction] | ins(CA{about}, FOREST{woods})
 CONFIRM | [Verify] against company | CON{against} + FIRM{company}
-ACCOUNT | A century? Then a nobleman's [story] | A + C{century} + COUNT{nobleman}
+ACCOUNT | A hundred, then a nobleman's [report] | A + C{hundred} + COUNT{nobleman}
 TERRAIN | Trainer goes wild on the [ground] | anag(TRAINER)
 PROFIT | For the healthy, a [gain] | PRO{for} + FIT{healthy}
 PASTOR | Old gold given to the [minister] | PAST{old} + OR{gold}
@@ -96,20 +96,20 @@ WARDEN | Hospital room with a measure for the [keeper] | WARD{hospital room} + E
 BANDIT | Group with sex appeal? [Outlaw] | BAND{group} + IT{sex appeal}
 HATCHET | Plot by an alien with an [axe] | HATCH{plot} + ET{alien}
 KIDNAP | [Snatch] child's sleep | KID{child} + NAP{sleep}
-LOCKET | Curl for an alien's [pendant] | LOCK{curl} + ET{alien}
+LOCKET | Curl round a film alien's [pendant] | LOCK{curl} + ET{film alien}
 MASCOT | Mother and son's bed: a [lucky charm] | MA{mother} + S{son} + COT{bed}
 NOTABLE | Not capable, yet [remarkable] | NOT + ABLE{capable}
 RANSOM | Romans upset with [hostage payment] | anag(ROMANS)
 SCARF | Mark on female [neckwear] | SCAR{mark} + F{female}
 TRUMPET | Beat alien with a [horn] | TRUMP{beat} + ET{alien}
-BUCKET | Dollar for an alien's [pail] | BUCK{dollar} + ET{alien}
-CANDID | Tin did, being [frank] | CAN{tin} + DID
+BUCKET | Stag meets visitor from space with a [pail] | BUCK{stag} + ET{visitor from space}
+CANDID | Is able to and did, being [honest] | CAN{is able to} + DID
 FLAGON | Tire on a [large jug] | FLAG{tire} + ON
 KINDLE | Nice, the French [set fire to] | KIND{nice} + LE{the, in French}
 MANTLE | Ruined lament for a [cloak] | anag(LAMENT)
 NESTLE | Home for the French to [snuggle] | NEST{home} + LE{the, in French}
 PALACE | Friend and expert at the [royal residence] | PAL{friend} + ACE{expert}
-SEASON | [Spice] ocean with son | SEA{ocean} + SON
+SEASON | [Flavour] the sea, son! | SEA + SON
 BARGAIN | Pub profit, a [good deal] | BAR{pub} + GAIN{profit}
 CABBAGE | Taxi, sack and English [vegetable] | CAB{taxi} + BAG{sack} + E{English}
 DOORMAT | Entrance rug? It's a [pushover] | DOOR{entrance} + MAT{rug}
@@ -127,12 +127,12 @@ KEYBOARD | Vital committee for the [piano] | KEY{vital} + BOARD{committee}
 LADYBIRD | Woman? Woman! [Spotted beetle] | LADY{woman} + BIRD{woman}
 PEACOCK | Vegetable rooster, a [proud bird] | PEA{vegetable} + COCK{rooster}
 SCARECROW | Frighten boast? It's a [straw man] | SCARE{frighten} + CROW{boast}
-TOADSTOOL | Amphibian seat: [mushroom] | TOAD{amphibian} + STOOL{seat}
+TOADSTOOL | Croaker's seat? A [poisonous fungus] | TOAD{croaker} + STOOL{seat}
 ASTRONOMER | Moon starer, unusually, [studies the sky] | anag(MOON + STARER)
 DORMITORY | Dirty room, sorted out, [for sleeping students] | anag(DIRTY + ROOM)
 CONVERSATION | Voices rant on wildly in [talk] | anag(VOICES + RANT + ON)
 FUNERAL | Real fun, possibly, at a [burial service] | anag(REAL + FUN)
-DESPERATION | A rope ends it, twisted in [hopelessness] | anag(A + ROPE + ENDS + IT)
+DESPERATION | A rope ends it, twisted with [hopelessness] | anag(A + ROPE + ENDS + IT)
 SCHOOLMASTER | [Teacher] in the classroom, oddly | anag(THE + CLASSROOM)
 SLOT MACHINES | Cash lost in me, strangely, in [one-armed bandits] | anag(CASH + LOST + IN + ME)
 DEBIT CARD | Bad credit, possibly, from a [plastic way to pay] | anag(BAD + CREDIT)
@@ -149,7 +149,7 @@ STRESSED | Desserts turned over? I'm [under pressure] | rev(DESSERTS)
 SNAP | Pans sent back? [Card game] | rev(PANS)
 STAR | Rats come back for the [celebrity] | rev(RATS)
 LIVE | Evil returns to [exist] | rev(EVIL)
-SLEEK | Keels up? [Smooth] | rev(KEELS)
+SLEEK | Overturned keels look [smooth] | rev(KEELS)
 DOOM | Mood turns to [fate] | rev(MOOD)
 REGAL | Lager, brought back, is [kingly] | rev(LAGER)
 SPOOL | Loops back on a [reel] | rev(LOOPS)
@@ -158,7 +158,7 @@ EDIT | Tide comes back to [revise] | rev(TIDE)
 SPAT | Taps returned for a [tiff] | rev(TAPS)
 STOP | Pots back? [Halt]! | rev(POTS)
 TRAP | Part returned to [snare] | rev(PART)
-GULP | [Swallow] plug, upturned | rev(PLUG)
+GULP | [Swallow] a plug turned round | rev(PLUG)
 WARD | Draw back into the [hospital room] | rev(DRAW)
 REED | Deer back in the [marsh plant] | rev(DEER)
 DIAL | Laid back? [Phone]! | rev(LAID)
