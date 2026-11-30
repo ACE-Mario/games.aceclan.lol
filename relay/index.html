@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Relay</title>
+<meta name="description" content="Write a prompt, then drawings and guesses pass down the line. Watch every chain fall apart at the end.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../shared/stage.css?v=20261129">
+<link rel="stylesheet" href="style.css?v=20261130a">
+</head>
+<body class="rl-page stage-fit">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="ACE Relay">
+    <div id="rl" class="rl">
+      <div class="rl-head">
+        <div class="rl-left"><span id="rlKicker" class="rl-kicker"></span><span id="rlTitle" class="rl-title"></span></div>
+        <ol id="rlLine" class="rl-line" aria-label="The relay line"></ol>
+        <div id="rlClock" class="rl-clock off" aria-label="Time left">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle id="rlRing" class="ring" cx="22" cy="22" r="19"/></svg>
+          <span id="rlSecs"></span>
+        </div>
+      </div>
+
+      <!-- Lobby: how a chain works -->
+      <div id="lobbyView" class="rl-lobby" hidden></div>
+
+      <!-- Writing a prompt -->
+      <div id="writeView" class="rl-write" hidden>
+        <form id="writeForm" class="index-card" autocomplete="off">
+          <p class="card-kicker">Step 1 · Your prompt</p>
+          <h2>Write something for the next person to draw</h2>
+          <p class="card-sub">Funny, weird, specific. The sillier, the better the chain.</p>
+          <div class="write-row">
+            <label class="sr" for="writeInput">Your prompt</label>
+            <input id="writeInput" maxlength="80" placeholder="A goose robbing a bank…">
+            <button id="ideaBtn" class="btn idea-btn" type="button" title="Give me an idea"><span aria-hidden="true">🎲</span> Idea</button>
+          </div>
+          <button class="btn primary done-btn" type="submit">Done</button>
+        </form>
+      </div>
+
+      <!-- Drawing or guessing -->
+      <div id="workView" class="rl-work" hidden>
+        <div id="taskCard" class="task-card"></div>
+        <div class="paper">
+          <div class="sheet">
+            <canvas id="pad" width="1000" height="750" aria-label="Drawing paper"></canvas>
+            <div id="padNote" class="pad-note" hidden></div>
+          </div>
+        </div>
+        <div id="tools" class="tools" hidden></div>
+        <form id="guessForm" class="guess-bar" autocomplete="off" hidden>
+          <label class="sr" for="guessInput">What is this?</label>
+          <input id="guessInput" maxlength="80" placeholder="What is this a drawing of?">
+          <button class="btn primary" type="submit">Done</button>
+        </form>
+      </div>
+
+      <!-- Waiting for the others -->
+      <div id="waitView" class="rl-wait" hidden></div>
+
+      <!-- Playback -->
+      <div id="showView" class="rl-show" hidden>
+        <div class="show-stage">
+          <div id="showBefore" class="show-before"></div>
+          <div id="showArrow" class="show-arrow" aria-hidden="true"><svg viewBox="0 0 40 24"><path d="M2 12h32M24 3l10 9-10 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div id="showNow" class="show-now"></div>
+        </div>
+        <div class="show-foot">
+          <ol id="strip" class="strip" aria-label="This chain so far"></ol>
+          <div class="show-btns">
+            <button id="heartBtn" class="btn heart-btn" type="button" hidden><span aria-hidden="true">♥</span> <b>0</b></button>
+            <button id="nextBtn" class="btn primary" type="button" hidden>Next</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final: awards and the album -->
+      <div id="doneView" class="rl-done" hidden>
+        <div id="awards" class="awards"></div>
+        <div class="album">
+          <div class="album-head">
+            <h2>The album</h2>
+            <div id="albumTabs" class="album-tabs" role="tablist"></div>
+            <button id="saveBtn" class="btn" type="button">Save as image</button>
+          </div>
+          <ol id="albumRow" class="album-row"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Relay</footer>
+
+<script src="../shared/discord-game.js?v=20261129b"></script>
+<script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../shared/live.js?v=20261130r"></script>
+<script src="../shared/fx.js?v=20261129"></script>
+<script src="../shared/stage.js?v=20261129"></script>
+<script src="../shared/room.js?v=20261130r"></script>
+<script src="pad.js?v=20261130a"></script>
+<script src="relay.js?v=20261130a"></script>
+</body>
+</html>
