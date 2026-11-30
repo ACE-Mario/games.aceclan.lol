@@ -1,0 +1,817 @@
+"""ACE Bomb Squad: a talk-it-through co-op defusal game for live rooms.
+
+Each round one player is the Defuser: they see the bomb (a casing with a timer and a set of
+modules) but not the rules. Everyone else is an Expert: they see the field manual but not the
+bomb. The group talks it through on Discord before the clock runs out. A wrong move is a strike
+(and knocks time off the clock); too many strikes and it goes bang. The Defuser role moves round
+the table every bomb.
+
+Every game prints a fresh edition of the manual: the rule lists, tables, charts and codes are all
+drawn at random from the game's seed, so nobody can learn the answers by heart. The rules are
+generated and checked here; the page only draws what it's sent. The Defuser's view never carries
+the answers or the manual, and the Experts' view never carries the bomb.
+
+Modules: Cables, Runes, Word Lock, Switches, Radio, Valve, Star Chart, Math Lock, Patch Panel, plus
+the needy Pressure Vent on Hard and Expert, which wakes up now and then and must be answered.
+"""
+import random
+import string
+import time
+
+from .base import SeatedGame
+
+# ---- Settings --------------------------------------------------------------------------------
+LEVELS = {
+    #            modules, seconds, strikes allowed, vent, module pool (None = all)
+    "training": (3, 300, 3, False, ["cables", "word", "stars", "switches", "runes"]),
+    "standard": (5, 300, 3, False, None),
+    "hard":     (7, 360, 3, True, None),
+    "expert":   (9, 420, 2, True, None),
+}
+LEVEL_NAMES = {"training": "Training", "standard": "Standard", "hard": "Hard", "expert": "Expert"}
+MODULES = ["cables", "runes", "word", "switches", "radio", "valve", "stars", "math", "patch"]
+MODULE_NAMES = {
+    "cables": "Cables", "runes": "Runes", "word": "Word Lock", "switches": "Switches", "radio": "Radio",
+    "valve": "Valve", "stars": "Star Chart", "math": "Math Lock", "patch": "Patch Panel", "vent": "Pressure Vent",
+}
+STRIKE_PENALTY = 15          # seconds knocked off the clock by each strike
+BRIEF_SECONDS = 5            # "bomb incoming" countdown before the clock starts
+RESULT_SECONDS = 25          # the results card stays up this long, then the next bomb comes in
+VENT_FIRST = (35, 55)        # seconds into the bomb before the vent first wakes
+VENT_GAP = (30, 50)          # seconds between vent alarms
+VENT_WINDOW = 30             # seconds to answer a vent alarm
+
+# ---- Words and pictures shared with the page ---------------------------------------------------
+CABLE_COLOURS = ["red", "blue", "yellow", "white", "black"]
+STICKER_COLOURS = ["red", "blue", "green", "yellow"]
+CASINGS = ["steel", "olive", "navy", "orange"]
+LAMP_COLOURS = ["red", "blue", "green", "yellow"]
+JACK_COLOURS = ["red", "blue", "green", "yellow", "purple", "orange"]
+JACK_LETTERS = list("ABCDEFGH")
+MATH_SYMBOLS = ["triangle", "circle", "square", "diamond", "club"]
+MATH_SHOW = {"triangle": "▲", "circle": "●", "square": "■", "diamond": "◆", "club": "♣"}
+RUNE_COUNT = 24              # the page draws rune pictures 0-23 (bomb/bomb.js RUNES)
+WAVE_SHAPES = ["sine", "square", "saw", "triangle"]
+STAR_SIZE = 6
+VOWELS = set("AEIOU")
+STAMP_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXZ"         # no I/O/Y, so nobody mixes them up with 1/0
+# Word Lock words: lots of sound-alikes, so the Defuser has to spell them out.
+WORDS = ["THERE", "THEIR", "THEYRE", "RIGHT", "WRITE", "RITE", "KNIGHT", "NIGHT", "FLOUR", "FLOWER",
+         "WAIT", "WEIGHT", "FOUR", "FOR", "FORE", "TWO", "TOO", "READ", "RED", "REED", "HEAR", "HERE",
+         "SEA", "SEE", "WON", "ONE", "NO", "KNOW", "ATE", "EIGHT", "BLUE", "BLEW"]
+ORD = ["first", "second", "third", "fourth", "fifth", "sixth"]
+
+
+# ---- Casing conditions ("edgework") --------------------------------------------------------------
+def new_casing(rng):
+    stamp = [rng.choice(STAMP_LETTERS + string.digits) for _ in range(5)] + [rng.choice(string.digits)]
+    if not any(c.isalpha() for c in stamp[:5]):
+        stamp[rng.randrange(5)] = rng.choice(STAMP_LETTERS)
+    return {
+        "stamp": "".join(stamp),
+        "cells": rng.choice([0, 1, 1, 2, 2, 3, 4]),
+        "stickers": sorted(rng.sample(STICKER_COLOURS, rng.choice([0, 1, 1, 2, 2, 3]))),
+        "antenna": rng.random() < 0.5,
+        "casing": rng.choice(CASINGS),
+    }
+
+
+def edge_cond(rng, avoid=()):
+    """A random fact about the casing, for the manual to test."""
+    while True:
+        k = rng.choice(["odd", "even", "vowel", "cells_ge", "cells_0", "sticker", "antenna", "no_antenna", "casing"])
+        c = {"k": k}
+        if k == "cells_ge":
+            c["n"] = rng.choice([2, 3])
+        if k == "sticker":
+            c["c"] = rng.choice(STICKER_COLOURS)
+        if k == "casing":
+            c["c"] = rng.choice(CASINGS)
+        if c not in avoid:
+            return c
+
+
+def edge_true(c, e):
+    k = c["k"]
+    last = int(e["stamp"][-1])
+    if k == "odd":
+        return last % 2 == 1
+    if k == "even":
+        return last % 2 == 0
+    if k == "vowel":
+        return any(ch in VOWELS for ch in e["stamp"])
+    if k == "cells_ge":
+        return e["cells"] >= c["n"]
+    if k == "cells_0":
+        return e["cells"] == 0
+    if k == "sticker":
+        return c["c"] in e["stickers"]
+    if k == "antenna":
+        return e["antenna"]
+    if k == "no_antenna":
+        return not e["antenna"]
+    if k == "casing":
+        return e["casing"] == c["c"]
+    return False
+
+
+def edge_text(c):
+    k = c["k"]
+    return {
+        "odd": "the last digit of the stamp is odd",
+        "even": "the last digit of the stamp is even",
+        "vowel": "the stamp has a vowel in it",
+        "cells_ge": f"the bomb has {c.get('n')} or more power cells",
+        "cells_0": "the bomb has no power cells",
+        "sticker": f"there's a {c.get('c')} sticker on the casing",
+        "antenna": "the bomb has an antenna",
+        "no_antenna": "the bomb has no antenna",
+        "casing": f"the casing is {c.get('c')}",
+    }[k]
+
+
+# ---- The manual: one random edition per game -----------------------------------------------------
+def _cable_rules(rng, n):
+    rules, used = [], []
+    for _ in range(rng.choice([3, 4])):
+        while True:
+            kind = rng.choice(["none", "many", "one", "last", "first"] if n > 3 else ["none", "many", "one", "last", "first"])
+            col = rng.choice(CABLE_COLOURS)
+            if (kind, col) not in used:
+                used.append((kind, col))
+                break
+        rule = {"kind": kind, "c": col}
+        if rng.random() < 0.3:
+            rule["edge"] = edge_cond(rng)
+        has_col = kind in ("many", "one", "last", "first")
+        if has_col and rng.random() < 0.55:
+            rule["act"] = {"k": rng.choice(["last_of", "first_of"]), "c": col}
+        else:
+            rule["act"] = {"k": "pos", "n": rng.randrange(n)}
+        rules.append(rule)
+    return {"rules": rules, "else": {"k": "pos", "n": rng.randrange(n)}}
+
+
+def _cable_cond_text(r):
+    c = r["c"]
+    t = {"none": f"there are no {c} cables", "many": f"there's more than one {c} cable",
+         "one": f"there's exactly one {c} cable", "last": f"the last cable is {c}",
+         "first": f"the first cable is {c}"}[r["kind"]]
+    if r.get("edge"):
+        t += " and " + edge_text(r["edge"])
+    return t
+
+
+def _cable_act_text(a, n):
+    if a["k"] == "pos":
+        return "cut the last cable" if a["n"] == n - 1 else f"cut the {ORD[a['n']]} cable"
+    return f"cut the {'last' if a['k'] == 'last_of' else 'first'} {a['c']} cable"
+
+
+def new_manual(seed):
+    rng = random.Random(seed)
+    m = {"edition": seed % 9000 + 1000}
+    # Cables
+    m["cables"] = {str(n): _cable_rules(rng, n) for n in range(3, 7)}
+    # Runes
+    values = rng.sample(range(10, 100), RUNE_COUNT)
+    m["runes"] = {"values": values, "flip": edge_cond(rng)}
+    # Word Lock
+    codes = set()
+    while len(codes) < len(WORDS):
+        codes.add("".join(rng.choice(string.digits) for _ in range(4)))
+    codes = list(codes)
+    rng.shuffle(codes)
+    m["word"] = {"codes": dict(zip(WORDS, codes)), "flip": edge_cond(rng)}
+    # Switches
+    pats = rng.sample(range(1, 32), 8)
+    m["switches"] = {"rows": [[p, rng.randrange(1, 31)] for p in pats], "flip": edge_cond(rng)}
+    # Radio
+    freqs = sorted(rng.sample(range(500, 600, 5), len(WAVE_SHAPES) * 4))
+    waves = [(sh, cy) for sh in WAVE_SHAPES for cy in range(1, 5)]
+    order = list(range(len(waves)))
+    rng.shuffle(order)
+    m["radio"] = {"freqs": freqs, "waves": [[waves[i][0], waves[i][1], freqs[j]] for j, i in enumerate(order)]}
+    # Valve
+    kinds = rng.sample(["tens", "ones", "sum", "cells", "stamp", "diff"], len(LAMP_COLOURS))
+    m["valve"] = {"rows": [[col, k, rng.choice("LR")] for col, k in zip(LAMP_COLOURS, kinds)], "flip": edge_cond(rng)}
+    # Star Chart
+    charts, seen = [], set()
+    while len(charts) < 8:
+        cells = rng.sample(range(STAR_SIZE * STAR_SIZE), 5)
+        stars, target = sorted(cells[:4]), cells[4]
+        if tuple(stars) in seen:
+            continue
+        seen.add(tuple(stars))
+        charts.append({"stars": stars, "target": target})
+    m["stars"] = {"charts": charts}
+    # Math Lock
+    m["math"] = {"rows": [[sym, _math_steps(rng)] for sym in MATH_SYMBOLS]}
+    # Patch Panel
+    cols = [rng.sample(JACK_LETTERS, len(JACK_COLOURS)) for _ in range(3)]
+    c1, c2 = edge_cond(rng), None
+    c2 = edge_cond(rng, avoid=[c1])
+    m["patch"] = {"cols": cols, "rules": [[c1, 2], [c2, 3]]}
+    # Pressure Vent
+    m["vent"] = {"rows": [[col, rng.randrange(30, 75), rng.choice(["above", "below"])] for col in LAMP_COLOURS],
+                 "flip": edge_cond(rng)}
+    return m
+
+
+def _math_steps(rng):
+    pool = [["add_cells"], ["add_last"], ["add", rng.choice([4, 6, 9, 12])], ["sub", rng.choice([3, 5, 8])],
+            ["mul", rng.choice([2, 3])], ["sub_stickers"], ["antenna_add", rng.choice([7, 11])], ["half"]]
+    steps = rng.sample(pool, rng.choice([2, 3]))
+    return steps
+
+
+def math_answer(steps, n, e):
+    v = n
+    for st in steps:
+        k = st[0]
+        if k == "add_cells":
+            v += e["cells"]
+        elif k == "add_last":
+            v += int(e["stamp"][-1])
+        elif k == "add":
+            v += st[1]
+        elif k == "sub":
+            v -= st[1]
+        elif k == "mul":
+            v *= st[1]
+        elif k == "sub_stickers":
+            v -= 2 * len(e["stickers"])
+        elif k == "antenna_add":
+            v += st[1] if e["antenna"] else 0
+        elif k == "half":
+            v //= 2
+    return abs(v)
+
+
+def math_step_text(st):
+    k = st[0]
+    return {
+        "add_cells": "Add the number of power cells.",
+        "add_last": "Add the last digit of the stamp.",
+        "add": f"Add {st[1] if len(st) > 1 else ''}.",
+        "sub": f"Take away {st[1] if len(st) > 1 else ''}.",
+        "mul": f"Multiply by {st[1] if len(st) > 1 else ''}.",
+        "sub_stickers": "Take away 2 for every sticker on the casing.",
+        "antenna_add": f"If the bomb has an antenna, add {st[1] if len(st) > 1 else ''}.",
+        "half": "Halve it (round down).",
+    }[k]
+
+
+VALVE_TEXT = {
+    "tens": "the first digit of the pressure",
+    "ones": "the last digit of the pressure",
+    "sum": "the last digit of (first digit + last digit)",
+    "cells": "the number of power cells + 2",
+    "stamp": "the last digit of the stamp",
+    "diff": "the difference between the two digits of the pressure",
+}
+
+
+def valve_clicks(kind, pressure, e):
+    t, o = divmod(pressure, 10)
+    v = {"tens": t, "ones": o, "sum": (t + o) % 10, "cells": e["cells"] + 2, "stamp": int(e["stamp"][-1]),
+         "diff": abs(t - o)}[kind]
+    return v or 10
+
+
+def manual_pages(m):
+    """The manual as the Experts read it: words worked out here, tables and pictures as data."""
+    pages = {}
+    pages["cables"] = {"sections": [
+        {"n": int(n), "rules": [{"if": _cable_cond_text(r), "then": _cable_act_text(r["act"], int(n))} for r in sec["rules"]],
+         "else": _cable_act_text(sec["else"], int(n))}
+        for n, sec in sorted(m["cables"].items(), key=lambda kv: int(kv[0]))]}
+    pages["runes"] = {"values": m["runes"]["values"], "flip": edge_text(m["runes"]["flip"])}
+    pages["word"] = {"codes": sorted(m["word"]["codes"].items()), "flip": edge_text(m["word"]["flip"])}
+    pages["switches"] = {"rows": m["switches"]["rows"], "flip": edge_text(m["switches"]["flip"])}
+    pages["radio"] = {"waves": m["radio"]["waves"]}
+    pages["valve"] = {"rows": [[col, VALVE_TEXT[k], d] for col, k, d in m["valve"]["rows"]],
+                      "flip": edge_text(m["valve"]["flip"])}
+    pages["stars"] = {"charts": m["stars"]["charts"], "size": STAR_SIZE}
+    pages["math"] = {"rows": [[MATH_SHOW[sym], sym, [math_step_text(st) for st in steps]] for sym, steps in m["math"]["rows"]]}
+    pages["patch"] = {"colours": JACK_COLOURS, "cols": m["patch"]["cols"],
+                      "rules": [[edge_text(c), col] for c, col in m["patch"]["rules"]]}
+    pages["vent"] = {"rows": m["vent"]["rows"], "flip": edge_text(m["vent"]["flip"])}
+    return pages
+
+
+# ---- Building a bomb ----------------------------------------------------------------------------
+def solve_cables(sec, cables, e):
+    def count(c):
+        return sum(1 for x in cables if x == c)
+
+    for r in sec["rules"]:
+        kind, c = r["kind"], r["c"]
+        hit = {"none": count(c) == 0, "many": count(c) > 1, "one": count(c) == 1,
+               "last": cables[-1] == c, "first": cables[0] == c}[kind]
+        if hit and (not r.get("edge") or edge_true(r["edge"], e)):
+            return _cable_target(r["act"], cables)
+    return _cable_target(sec["else"], cables)
+
+
+def _cable_target(a, cables):
+    if a["k"] == "pos":
+        return min(a["n"], len(cables) - 1)
+    idx = [i for i, x in enumerate(cables) if x == a["c"]]
+    return idx[-1] if a["k"] == "last_of" else idx[0]
+
+
+def build_module(kind, m, e, rng):
+    """{"type", "pub": what the Defuser sees, "sol": the answer (never sent), plus working state}."""
+    if kind == "cables":
+        n = rng.choice([3, 4, 4, 5, 5, 6])
+        cables = [rng.choice(CABLE_COLOURS) for _ in range(n)]
+        return {"pub": {"cables": cables, "cut": []}, "sol": solve_cables(m["cables"][str(n)], cables, e)}
+    if kind == "runes":
+        shown = rng.sample(range(RUNE_COUNT), 4)
+        vals = m["runes"]["values"]
+        order = sorted(range(4), key=lambda i: vals[shown[i]], reverse=edge_true(m["runes"]["flip"], e))
+        return {"pub": {"runes": shown, "done": []}, "sol": order}
+    if kind == "word":
+        word = rng.choice(WORDS)
+        code = m["word"]["codes"][word]
+        if edge_true(m["word"]["flip"], e):
+            code = code[::-1]
+        return {"pub": {"word": word}, "sol": code}
+    if kind == "switches":
+        lamps, target = rng.choice(m["switches"]["rows"])
+        if edge_true(m["switches"]["flip"], e):
+            target ^= 31
+        start = rng.randrange(32)
+        while start == target:
+            start = rng.randrange(32)
+        return {"pub": {"lamps": lamps, "pos": start}, "sol": target}
+    if kind == "radio":
+        sh, cy, f = rng.choice(m["radio"]["waves"])
+        freqs = m["radio"]["freqs"]
+        return {"pub": {"shape": sh, "cycles": cy, "freqs": freqs, "at": rng.randrange(len(freqs))},
+                "sol": freqs.index(f)}
+    if kind == "valve":
+        col, k, d = rng.choice(m["valve"]["rows"])
+        pressure = rng.randrange(10, 100)
+        clicks = valve_clicks(k, pressure, e)
+        if edge_true(m["valve"]["flip"], e):
+            d = "L" if d == "R" else "R"
+        return {"pub": {"lamp": col, "pressure": pressure, "turn": 0}, "sol": clicks if d == "R" else -clicks}
+    if kind == "stars":
+        chart = rng.choice(m["stars"]["charts"])
+        return {"pub": {"stars": chart["stars"], "size": STAR_SIZE, "wrong": []}, "sol": chart["target"]}
+    if kind == "math":
+        sym, steps = rng.choice(m["math"]["rows"])
+        n = rng.randrange(12, 60)
+        return {"pub": {"sym": MATH_SHOW[sym], "symName": sym, "n": n}, "sol": str(math_answer(steps, n, e))}
+    if kind == "patch":
+        col = 1
+        for c, which in m["patch"]["rules"]:
+            if edge_true(c, e):
+                col = which
+                break
+        table = dict(zip(JACK_COLOURS, m["patch"]["cols"][col - 1]))
+        jacks = rng.sample(JACK_COLOURS, 4)
+        targets = [table[j] for j in jacks]
+        decoy = rng.choice([x for x in JACK_LETTERS if x not in targets])
+        right = targets + [decoy]
+        rng.shuffle(right)
+        return {"pub": {"left": jacks, "right": right, "links": [None] * 4},
+                "sol": [right.index(t) for t in targets]}
+    raise ValueError(kind)
+
+
+def vent_alarm(m, e, rng):
+    col, limit, way = rng.choice(m["vent"]["rows"])
+    reading = rng.randrange(10, 100)
+    while reading == limit:
+        reading = rng.randrange(10, 100)
+    vent = reading > limit if way == "above" else reading < limit
+    if edge_true(m["vent"]["flip"], e):
+        vent = not vent
+    return {"lamp": col, "reading": reading, "sol": "vent" if vent else "hold"}
+
+
+# ---- The game -------------------------------------------------------------------------------------
+class Bomb(SeatedGame):
+    id = "bomb"
+    name = "ACE Bomb Squad"
+    min_players = 2
+    max_players = 10
+    late_join = True        # someone joining mid-game becomes an Expert straight away
+    lobby_text = "Take a seat (2 to 10 players), then the leader starts. One Defuser sees the bomb, everyone else reads the manual."
+    options = {
+        "level": [("standard", "Standard: 5 modules, 5 minutes"), ("training", "Training: 3 modules, 5 minutes"),
+                  ("hard", "Hard: 7 modules + vent, 6 minutes"), ("expert", "Expert: 9 modules + vent, 7 minutes, 2 strikes")],
+        "rounds": [("1", "Everyone defuses once"), ("2", "Everyone defuses twice"), ("0", "Just one bomb")],
+    }
+
+    def new_state(self, options=None, old=None):
+        s = super().new_state(options, old)
+        s["phase"] = "lobby"
+        return s
+
+    # ---- Setup ----------------------------------------------------------------------------------
+    def begin(self, room, s):
+        seed = random.randrange(10 ** 9)
+        n = len(s["seats"])
+        rounds = int(s["options"]["rounds"])
+        s.update({
+            "seed": seed, "manual": new_manual(seed), "round": 0, "total": n * rounds if rounds else 1,
+            "history": [], "defuser": None, "phase": "brief", "bomb": None, "turnN": 0,
+        })
+        s["pages"] = manual_pages(s["manual"])
+        self._log(s, f"Field manual edition No. {s['manual']['edition']} is out. Experts, get reading!", "go")
+        self._new_bomb(room, s)
+        return None
+
+    def _pick_defuser(self, room, s):
+        order = s["seats"]
+        start = s["round"] % len(order)
+        for i in range(len(order)):
+            pid = order[(start + i) % len(order)]
+            if room.players.get(pid, {}).get("role") == "player" and self.present(room, pid):
+                return pid
+        return order[start]
+
+    def _new_bomb(self, room, s):
+        for pid, p in room.players.items():           # anyone who took a seat since the last bomb joins the rota
+            if p.get("role") == "player" and pid not in s["seats"]:
+                s["seats"].append(pid)
+        lvl = LEVELS[s["options"]["level"]]
+        count, seconds, strikes, vent, pool = lvl
+        rng = random.Random()
+        e = new_casing(rng)
+        kinds = rng.sample(pool or MODULES, min(count, len(pool or MODULES)))
+        mods = []
+        for k in kinds:
+            mod = build_module(k, s["manual"], e, rng)
+            mod.update({"type": k, "solved": False})
+            mods.append(mod)
+        s["defuser"] = self._pick_defuser(room, s)
+        s["bomb"] = {
+            "casing": e, "mods": mods, "strikes": 0, "maxStrikes": strikes, "seconds": seconds,
+            "vent": {"on": False, "due": None, "alarm": None, "until": None, "n": 0} if vent else None,
+            "ends": None, "left": seconds, "start": None, "cause": None, "id": s["round"] + 1, "flash": None,
+        }
+        s["phase"] = "brief"
+        s["until"] = time.time() + BRIEF_SECONDS
+        name = room.players.get(s["defuser"], {}).get("name", "Someone")
+        self._log(s, f"Bomb {s['round'] + 1} of {s['total']}: {name} is on the bomb. Everyone else, open your manuals!", "go")
+
+    def _arm(self, s, now):
+        b = s["bomb"]
+        b["start"] = now
+        b["ends"] = now + b["seconds"]
+        if b["vent"]:
+            b["vent"]["due"] = now + random.uniform(*VENT_FIRST)
+        s["phase"] = "live"
+        s["until"] = None
+
+    def _strike(self, room, s, why):
+        b = s["bomb"]
+        b["strikes"] += 1
+        b["flash"] = {"n": b["strikes"], "why": why, "t": time.time()}
+        name = self.seat_name_pid(room, s["defuser"])
+        if b["strikes"] >= b["maxStrikes"]:
+            self._log(s, f"Strike {b['strikes']}! {why}", "bad")
+            self._boom(room, s, f"Too many strikes ({why})")
+            return
+        b["ends"] -= STRIKE_PENALTY
+        self._log(s, f"Strike {b['strikes']} for {name}: {why} The clock loses {STRIKE_PENALTY} seconds.", "bad")
+        if b["ends"] <= time.time():
+            self._boom(room, s, "The clock ran out")
+
+    def seat_name_pid(self, room, pid):
+        return room.players.get(pid, {}).get("name", "Someone")
+
+    def _boom(self, room, s, cause):
+        b = s["bomb"]
+        b["cause"] = cause
+        b["left"] = max(0, round(b["ends"] - time.time(), 1)) if b["ends"] else 0
+        self._end_bomb(room, s, False)
+
+    def _defused(self, room, s):
+        b = s["bomb"]
+        b["left"] = max(0, round(b["ends"] - time.time(), 1))
+        self._end_bomb(room, s, True)
+
+    def _end_bomb(self, room, s, ok):
+        b = s["bomb"]
+        b["ends"] = None
+        if b["vent"]:
+            b["vent"]["on"] = False
+        name = self.seat_name_pid(room, s["defuser"])
+        s["history"].append({"n": s["round"] + 1, "who": name, "pid": s["defuser"], "ok": ok, "left": b["left"],
+                             "strikes": b["strikes"], "cause": b["cause"], "level": s["options"]["level"],
+                             "solved": sum(1 for x in b["mods"] if x["solved"]), "mods": len(b["mods"])})
+        s["phase"] = "result"
+        s["until"] = time.time() + RESULT_SECONDS
+        if ok:
+            mins, secs = divmod(int(b["left"]), 60)
+            self._log(s, f"Defused! {name} and the Experts stopped bomb {s['round'] + 1} with {mins}:{secs:02d} to spare.", "win")
+        else:
+            self._log(s, f"BOOM! Bomb {s['round'] + 1} went off. {b['cause']}.", "bomb")
+
+    def _next_round(self, room, s):
+        s["round"] += 1
+        if s["round"] >= s["total"]:
+            won = sum(1 for h in s["history"] if h["ok"])
+            s["teamWin"] = won * 2 >= len(s["history"])
+            s["phase"] = "done"
+            s["until"] = None
+            verdict = "Clean sweep, the squad is unstoppable!" if won == len(s["history"]) else \
+                "Not bad, squad." if s["teamWin"] else "The squad needs more training."
+            self.finish(s, None, f"The squad defused {won} of {len(s['history'])} bomb{'s' if len(s['history']) != 1 else ''}. {verdict}",
+                        "win" if s["teamWin"] else "bad")
+            return
+        self._new_bomb(room, s)
+
+    # ---- Moves ------------------------------------------------------------------------------------
+    def play(self, room, s, pid, action, data):
+        phase = s.get("phase")
+        if action == "next":
+            if phase != "result":
+                return "There's no bomb to move on from."
+            if not room.is_host(pid) and pid != s["defuser"]:
+                return "The leader or the Defuser moves on to the next bomb."
+            self._next_round(room, s)
+            return None
+        if action == "ready":
+            if phase != "brief":
+                return None
+            if pid != s["defuser"]:
+                return "Only the Defuser can start the clock early."
+            self._arm(s, time.time())
+            return None
+        if action != "mod":
+            return "Unknown action."
+        if pid != s["defuser"]:
+            return "Only the Defuser can touch the bomb. Read them the manual!"
+        if phase != "live":
+            return "The bomb isn't armed right now."
+        b = s["bomb"]
+        if data.get("vent") is not None:
+            return self._vent_answer(room, s, str(data.get("vent")))
+        try:
+            i = int(data.get("i"))
+        except (TypeError, ValueError):
+            return "Pick a module."
+        if not 0 <= i < len(b["mods"]):
+            return "Pick a module."
+        mod = b["mods"][i]
+        if mod["solved"]:
+            return "That module is already done."
+        err = self._module_move(room, s, mod, str(data.get("op", "")), data)
+        if err:
+            return err
+        if s["phase"] == "live" and all(x["solved"] for x in b["mods"]):
+            self._defused(room, s)
+        return None
+
+    def _solve(self, room, s, mod):
+        mod["solved"] = True
+        b = s["bomb"]
+        done = sum(1 for x in b["mods"] if x["solved"])
+        if done < len(b["mods"]):
+            self._log(s, f"{MODULE_NAMES[mod['type']]} done ({done} of {len(b['mods'])}).", "good")
+
+    def _module_move(self, room, s, mod, op, data):
+        kind, pub, sol = mod["type"], mod["pub"], mod["sol"]
+        label = MODULE_NAMES[kind]
+
+        def num(key, lo, hi):
+            try:
+                v = int(data.get(key))
+            except (TypeError, ValueError):
+                return None
+            return v if lo <= v <= hi else None
+
+        if kind == "cables":
+            k = num("k", 0, len(pub["cables"]) - 1)
+            if op != "cut" or k is None:
+                return "Pick a cable to cut."
+            if k in pub["cut"]:
+                return "That cable is already cut."
+            pub["cut"].append(k)
+            if k == sol:
+                self._solve(room, s, mod)
+            else:
+                self._strike(room, s, f"{label}: cut the wrong cable.")
+            return None
+        if kind == "runes":
+            k = num("k", 0, 3)
+            if op != "press" or k is None:
+                return "Press a rune."
+            if k in pub["done"]:
+                return None
+            if sol[len(pub["done"])] == k:
+                pub["done"].append(k)
+                if len(pub["done"]) == 4:
+                    self._solve(room, s, mod)
+            else:
+                pub["done"] = []
+                self._strike(room, s, f"{label}: pressed out of order.")
+            return None
+        if kind in ("word", "math"):
+            code = "".join(ch for ch in str(data.get("code", "")) if ch.isdigit())[:4]
+            if op != "enter" or not code:
+                return "Type a number first."
+            if code.lstrip("0") == sol.lstrip("0") or code == sol:
+                self._solve(room, s, mod)
+            else:
+                self._strike(room, s, f"{label}: {code} is the wrong code.")
+            return None
+        if kind == "switches":
+            if op == "flip":
+                k = num("k", 0, 4)
+                if k is None:
+                    return "Pick a switch."
+                pub["pos"] ^= 1 << k
+                return None
+            if op == "set":
+                if pub["pos"] == sol:
+                    self._solve(room, s, mod)
+                else:
+                    self._strike(room, s, f"{label}: wrong switch positions.")
+                return None
+            return "Flip the switches, then press Set."
+        if kind == "radio":
+            if op == "tune":
+                d = num("d", -1, 1)
+                if d is None:
+                    return "Tune up or down."
+                pub["at"] = max(0, min(len(pub["freqs"]) - 1, pub["at"] + d))
+                return None
+            if op == "tx":
+                if pub["at"] == sol:
+                    self._solve(room, s, mod)
+                else:
+                    self._strike(room, s, f"{label}: wrong frequency.")
+                return None
+            return "Tune the radio, then press TX."
+        if kind == "valve":
+            if op == "turn":
+                d = num("d", -1, 1)
+                if d is None:
+                    return "Turn left or right."
+                pub["turn"] = max(-15, min(15, pub["turn"] + d))
+                return None
+            if op == "seal":
+                if pub["turn"] == sol:
+                    self._solve(room, s, mod)
+                else:
+                    pub["turn"] = 0
+                    self._strike(room, s, f"{label}: turned the wrong amount.")
+                return None
+            return "Turn the wheel, then press Seal."
+        if kind == "stars":
+            k = num("k", 0, STAR_SIZE * STAR_SIZE - 1)
+            if op != "press" or k is None:
+                return "Press a cell on the chart."
+            if k == sol:
+                self._solve(room, s, mod)
+            else:
+                if k not in pub["wrong"]:
+                    pub["wrong"].append(k)
+                self._strike(room, s, f"{label}: wrong cell.")
+            return None
+        if kind == "patch":
+            if op == "link":
+                a, r = num("a", 0, 3), num("b", 0, len(pub["right"]) - 1)
+                if a is None or r is None:
+                    return "Pick a plug and a socket."
+                pub["links"] = [None if x == r else x for x in pub["links"]]
+                pub["links"][a] = r
+                return None
+            if op == "unlink":
+                a = num("a", 0, 3)
+                if a is not None:
+                    pub["links"][a] = None
+                return None
+            if op == "set":
+                if None in pub["links"]:
+                    return "Plug in all four leads first."
+                if pub["links"] == sol:
+                    self._solve(room, s, mod)
+                else:
+                    pub["links"] = [None] * 4
+                    self._strike(room, s, f"{label}: wrong leads.")
+                return None
+            return "Plug in the leads, then press Set."
+        return "Unknown module."
+
+    def _vent_answer(self, room, s, choice):
+        v = s["bomb"]["vent"]
+        if not v or not v["on"]:
+            return "The vent is quiet right now."
+        if choice not in ("vent", "hold"):
+            return "Vent or hold?"
+        self._vent_close(s, time.time())
+        if choice == v["alarm"]["sol"]:
+            self._log(s, "Pressure Vent: sorted.", "good")
+        else:
+            self._strike(room, s, f"Pressure Vent: should have pressed {v['alarm']['sol'].upper()}.")
+        return None
+
+    def _vent_close(self, s, now):
+        v = s["bomb"]["vent"]
+        v["on"] = False
+        v["until"] = None
+        v["due"] = now + random.uniform(*VENT_GAP)
+
+    # ---- Clock ------------------------------------------------------------------------------------
+    def tick(self, room, now):
+        s = room.state
+        if not self.in_game(s):
+            return False
+        phase = s.get("phase")
+        if phase == "brief" and now >= s["until"]:
+            self._arm(s, now)
+            return True
+        if phase == "result" and now >= s["until"]:
+            self._next_round(room, s)
+            return True
+        if phase != "live":
+            return False
+        b = s["bomb"]
+        if now >= b["ends"]:
+            self._boom(room, s, "The clock ran out")
+            return True
+        v = b["vent"]
+        if v:
+            if v["on"] and now >= v["until"]:
+                self._vent_close(s, now)
+                self._strike(room, s, "Pressure Vent: nobody answered the alarm.")
+                return True
+            if not v["on"] and now >= v["due"]:
+                rng = random.Random()
+                v["on"] = True
+                v["n"] += 1
+                v["alarm"] = vent_alarm(s["manual"], b["casing"], rng)
+                v["until"] = now + VENT_WINDOW
+                self._log(s, "The Pressure Vent alarm is going off!", "bad")
+                return True
+        return False
+
+    def skip(self, room, s):
+        """The leader's Skip: hand the bomb to the next player (the Defuser has gone away)."""
+        if s.get("phase") not in ("brief", "live"):
+            return "There's no bomb being defused right now."
+        order = s["seats"]
+        i = order.index(s["defuser"]) if s["defuser"] in order else -1
+        for step in range(1, len(order) + 1):
+            pid = order[(i + step) % len(order)]
+            if pid != s["defuser"] and room.players.get(pid, {}).get("role") == "player" and self.present(room, pid):
+                s["defuser"] = pid
+                self._log(s, f"{self.seat_name_pid(room, pid)} takes over the bomb.", "go")
+                return None
+        return "There's nobody else here to take over."
+
+    def skip_label(self, room, s):
+        return f"{self.seat_name_pid(room, s.get('defuser'))} as Defuser"
+
+    def joined(self, room, s, pid):
+        if self.in_game(s) and pid not in s["seats"]:
+            s["seats"].append(pid)
+            self._log(s, f"{self.seat_name_pid(room, pid)} joins the squad as an Expert.")
+
+    # ---- What each player sees ----------------------------------------------------------------------
+    def game_view(self, room, s, pid):
+        out = {"levelNames": LEVEL_NAMES, "moduleNames": MODULE_NAMES}
+        if not s["started"]:
+            return out
+        now = time.time()
+        b = s.get("bomb")
+        phase = s.get("phase")
+        defuser = s.get("defuser")
+        seated = pid in s["seats"] or room.players.get(pid, {}).get("role") == "player"
+        role = "defuser" if pid == defuser else ("expert" if seated else "watcher")
+        out.update({
+            "phase": phase, "role": role, "round": s["round"], "total": s["total"], "history": s["history"],
+            "defuser": defuser, "defuserName": self.seat_name_pid(room, defuser),
+            "until": max(0.0, round(s["until"] - now, 2)) if s.get("until") else None,
+            "edition": s["manual"]["edition"], "teamWin": s.get("teamWin"),
+        })
+        if b:
+            out["clock"] = {
+                "left": max(0.0, round(b["ends"] - now, 2)) if b["ends"] else b["left"],
+                "running": bool(b["ends"]), "seconds": b["seconds"], "strikes": b["strikes"],
+                "maxStrikes": b["maxStrikes"], "flash": b["flash"],
+                "solved": sum(1 for x in b["mods"] if x["solved"]), "mods": len(b["mods"]),
+                "vent": bool(b["vent"] and b["vent"]["on"]), "cause": b["cause"], "id": b["id"],
+            }
+        if role == "expert" or (phase in ("result", "done") and seated):
+            out["manual"] = s["pages"]
+        if b and (role in ("defuser", "watcher") or phase in ("result",)):
+            v = b["vent"]
+            out["bomb"] = {
+                "casing": b["casing"],
+                "mods": [{"type": x["type"], "solved": x["solved"], **x["pub"]} for x in b["mods"]],
+                "vent": None if not v else {
+                    "on": v["on"], "lamp": v["alarm"]["lamp"] if v["on"] else None,
+                    "reading": v["alarm"]["reading"] if v["on"] else None,
+                    "left": max(0.0, round(v["until"] - now, 2)) if v["on"] else None},
+            }
+        return out
