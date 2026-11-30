@@ -1,0 +1,174 @@
+# ACE Cryptic clue bank, part 2.
+
+WORLD | [Earth]: promise to keep left | ins(L{left}, WORD{promise})
+FEEDBACK | Nourish the rear? That's a [response] | FEED{nourish} + BACK{rear}
+WEIGHT | [Heaviness] of wife and eight | W{wife} + EIGHT
+PREACH | Quietly arrive to [give a sermon] | P{quietly} + REACH{arrive}
+DEADLINE | Lifeless queue at the [cut-off] | DEAD{lifeless} + LINE{queue}
+RETAIN | [Keep] an alien in the shower | ins(ET{alien}, RAIN{shower})
+REMARK | About a stain, a [comment] | RE{about} + MARK{stain}
+TEASING | Drink and carol for [banter] | TEA{drink} + SING{carol}
+STAGE | Saint's era: a [phase] | ST{saint} + AGE{era}
+MORALE | Lesson with English [spirit] | MORAL{lesson} + E{English}
+ARMOUR | [Protection] limb of ours | ARM{limb} + OUR
+OUTPUT | Not at home, place [production] | OUT{not at home} + PUT{place}
+HARDSHIP | Difficult vessel brings [suffering] | HARD{difficult} + SHIP{vessel}
+SPREAD | Spared? Unusually, a [feast] | anag(SPARED)
+MASON | Mother's son, a [stone worker] | MA{mother} + SON
+KNOCKOUT | Rap away? A [stunner] | KNOCK{rap} + OUT{away}
+RAVEN | Party with a new [black bird] | RAVE{party} + N{new}
+PATCH | Tap church to [mend] | PAT{tap} + CH{church}
+RECOVER | [Get better] concerning a lid | RE{concerning} + COVER{lid}
+REACTOR | Creator reformed a [nuclear plant] | anag(CREATOR)
+FIREPLACE | Sack position by the [hearth] | FIRE{sack} + PLACE{position}
+BRITAIN | Mind with sex appeal inside? [Country] | ins(IT{sex appeal}, BRAIN{mind})
+THRILL | Hour in cash register? [Excite]! | ins(HR{hour}, TILL{cash register})
+FEVER | Loud always? [Temperature] | F{loud} + EVER{always}
+GATEWAY | Getaway arranged at the [entrance] | anag(GETAWAY)
+OPERATE | Show note to [work] | OPERA{show} + TE{note}
+SATAN | Santa turned into the [devil] | anag(SANTA)
+LEASE | Learner's comfort: [rent] | L{learner} + EASE{comfort}
+LIVESTOCK | Exist supply? [Farm animals] | LIVE{exist} + STOCK{supply}
+SWEET | Us in the group? [Candy] | ins(WE{us}, SET{group})
+OUTSIDE | Tedious wandering [outdoors] | anag(TEDIOUS)
+DEMAND | Madden, upset, [insist] | anag(MADDEN)
+COUNTDOWN | Nobleman's feathers? [Ten, nine, eight...] | COUNT{nobleman} + DOWN{feathers}
+RELAY | [Pass on] the [baton race] | dd
+CARDBOARD | Joker plank for [packaging] | CARD{joker} + BOARD{plank}
+MOONLIGHT | Satellite lamp to [have a second job] | MOON{satellite} + LIGHT{lamp}
+SCENT | Son's penny for [perfume] | S{son} + CENT{penny}
+STATE | Taste, sorted, in [condition] | anag(TASTE)
+PARENT | Father to let, as a [mum or dad] | PA{father} + RENT{let}
+PASTA | Over a [penne, say] | PAST{over} + A
+LANDMARK | Country stain: a [turning point] | LAND{country} + MARK{stain}
+PLAIN | Learner in pain? It's [simple] | ins(L{learner}, PAIN)
+RENTAL | Learnt about [hire] | anag(LEARNT)
+DUSTY | Study arranged? [Grimy] | anag(STUDY)
+SHAME | Hospital inside the same? [Disgrace] | ins(H{hospital}, SAME)
+OVERLAP | Finished circuit? [Coincide partly] | OVER{finished} + LAP{circuit}
+DREAM | Armed, oddly, with a [fantasy] | anag(ARMED)
+MENTAL | New in metal, it's [crazy] | ins(N{new}, METAL)
+TARGET | Sailor to obtain an [aim] | TAR{sailor} + GET{obtain}
+FRICTION | Novels hold right [conflict] | ins(R{right}, FICTION{novels})
+BLANK | Left in the bank? [Empty]! | ins(L{left}, BANK)
+FRANK | Female grade: [candid] | F{female} + RANK{grade}
+STROLL | Street bun for a [walk] | ST{street} + ROLL{bun}
+CRAVING | Carving, misshapen, shows a [longing] | anag(CARVING)
+DOMAIN | [Realm] party at sea | DO{party} + MAIN{sea}
+AGONY | Try inside any [torment] | ins(GO{try}, ANY)
+MANDATE | Fellow with fruit has [authority] | MAN{fellow} + DATE{fruit}
+PACKAGE | Fill era? [Parcel] | PACK{fill} + AGE{era}
+THROW | Worth changing? [Toss] it | anag(WORTH)
+STATUS | Figures about university [standing] | ins(U{university}, STATS{figures})
+REPLAY | Player's off for a [rerun] | anag(PLAYER)
+THREAD | Hatred spun into [cotton] | anag(HATRED)
+ANIMAL | Manila ripped by a [beast] | anag(MANILA)
+FARTHER | Father keeps right, [further away] | ins(R{right}, FATHER)
+LOCAL | [Nearby] [boozer] | dd
+EXPRESS | Former newspapers' [fast train] | EX{former} + PRESS{newspapers}
+MASTER | Stream flowing for the [expert] | anag(STREAM)
+DANGER | Gander, flustered, senses [peril] | anag(GANDER)
+RECIPE | Pierce cooked up a [method for a dish] | anag(PIERCE)
+LEMON | Melon, cut up, for a [citrus fruit] | anag(MELON)
+TINSEL | Listen out for [Christmas decoration] | anag(LISTEN)
+SILENT | Enlist badly, being [mute] | anag(ENLIST)
+ARTIST | Traits mixed up in [painter] | anag(TRAITS)
+SENATOR | Treason plot by [politician] | anag(TREASON)
+CAUTION | Auction trouble? Take [care] | anag(AUCTION)
+REACTION | Creation, rejigged, sparks a [response] | anag(CREATION)
+HORSE | [Mount] shore, rolling | anag(SHORE)
+EARTH | [Soil] heart, broken | anag(HEART)
+THING | [Object] night, disturbed | anag(NIGHT)
+ANTLER | Rental changed for a [stag's horn] | anag(RENTAL)
+ELBOW | Below, out of place, the [arm joint] | anag(BELOW)
+BELOW | Bowel trouble [underneath] | anag(BOWEL)
+PETAL | Plate smashed, a [part of a flower] | anag(PLATE)
+STEAK | Takes, cooked, as [beef] | anag(TAKES)
+SWORD | Words cross? A [blade] | anag(WORDS)
+SMILE | Slime spread on a [grin] | anag(SLIME)
+PAINTER | Pertain to arrange a [decorator] | anag(PERTAIN)
+TEACHER | Cheater, unusually, becomes a [tutor] | anag(CHEATER)
+ORCHESTRA | Carthorse? Wildly, a [band] | anag(CARTHORSE)
+IGNORE | Region sorted? [Disregard] it | anag(REGION)
+DECIMAL | Claimed to be wrong? [Like base ten] | anag(CLAIMED)
+CINEMA | Iceman wandering into the [pictures] | anag(ICEMAN)
+TRIANGLE | Relating, awkwardly, to a [three-sided shape] | anag(RELATING)
+STRAIN | Small coach under [stress] | S{small} + TRAIN{coach}
+BRAIN | Book shower? Use your [mind] | B{book} + RAIN{shower}
+TRAIN | [Coach] to [teach] | dd
+CRATE | About speed for a [box] | C{about} + RATE{speed}
+PIRATE | Good rate for a [buccaneer] | PI{good} + RATE
+MARINE | Remain at sea? [Of the ocean] | anag(REMAIN)
+CORNER | [Nook] grain for the Queen | CORN{grain} + ER{the Queen}
+BOTTLE | [Courage] in a [flask] | dd
+PILOT | Pious fate for a [flyer] | PI{pious} + LOT{fate}
+CARROT | Auto decay? [Orange vegetable] | CAR{auto} + ROT{decay}
+SWALLOW | [Bird] to [gulp] | dd
+FLOUNDER | [Struggle] like a [flatfish] | dd
+CRANE | [Bird] or [lifting machine] | dd
+KIWI | [Bird] or [fruit] | dd
+TOAST | [Bread] to [salute] | dd
+SPELL | [Period] of [magic] | dd
+CHECK | [Examine] the [bill] | dd
+STRIKE | [Walkout]? [Hit]! | dd
+STAFF | [Rod] for [employees] | dd
+PUNCH | [Blow] on the [party drink] | dd
+RACKET | [Din] from a [tennis bat] | dd
+SQUASH | [Game] to [crush] | dd
+SUIT | [Outfit] to [please] | dd
+TRUNK | [Elephant's nose] or [chest] | dd
+FILE | [Folder] to [smooth nails] | dd
+ROOK | [Castle] [swindle] | dd
+BRIDGE | [Card game] [crossing] | dd
+CATKIN | Pet family produces a [hanging flower] | CAT{pet} + KIN{family}
+HAMLET | Bad actor to allow a [small village] | HAM{bad actor} + LET{allow}
+PENTAGON | Writer's label on [five-sided figure] | PEN{writer} + TAG{label} + ON
+BOOKCASE | Reserve suitcase for the [shelves] | BOOK{reserve} + CASE{suitcase}
+TANGO | [Dance]: brown, then turn | TAN{brown} + GO{turn}
+BANDAGE | [Dressing] of the group's era | BAND{group} + AGE{era}
+RAMPART | Sheep's role on the [fortification] | RAM{sheep} + PART{role}
+PINAFORE | Brooch, a front? [Apron dress] | PIN{brooch} + A + FORE{front}
+PIGTAIL | Glutton to follow a [braid] | PIG{glutton} + TAIL{follow}
+CARAVAN | Motor, a lorry, a [mobile home] | CAR{motor} + A + VAN{lorry}
+ORDEAL | [Trial] of gold trade | OR{gold} + DEAL{trade}
+PANTRY | Criticise attempt in the [larder] | PAN{criticise} + TRY{attempt}
+MOTHBALL | Insect dance to [put on hold] | MOTH{insect} + BALL{dance}
+ONSET | Working group at the [start] | ON{working} + SET{group}
+OFFSET | Bad group to [counterbalance] | OFF{bad} + SET{group}
+MENACE | Soldiers' expert is a [threat] | MEN{soldiers} + ACE{expert}
+CANTEEN | Tin adolescent in the [mess hall] | CAN{tin} + TEEN{adolescent}
+PARSNIP | Averages bite of [root vegetable] | PARS{averages} + NIP{bite}
+PEANUT | Vegetable head for a [monkey nut] | PEA{vegetable} + NUT{head}
+CURATE | Dog dined with the [clergyman] | CUR{dog} + ATE{dined}
+TENDON | Look after leg in the [sinew] | TEND{look after} + ON{leg side, in cricket}
+MANOR | Fellow with gold in the [stately home] | MAN{fellow} + OR{gold}
+MINOR | Minute gold piece, [lesser] | MIN{minute} + OR{gold}
+WEDLOCK | Marry and bolt? That's [marriage] | WED{marry} + LOCK{bolt}
+PADDOCK | Home by the pier? A [field] | PAD{home} + DOCK{pier}
+HADDOCK | Owned harbour [fish] | HAD{owned} + DOCK{harbour}
+HEMLOCK | Border curl for [poison] | HEM{border} + LOCK{curl}
+SHAMROCK | Fake stone for an [Irish emblem] | SHAM{fake} + ROCK{stone}
+BEDROCK | Flower bed's stone is the [foundation] | BED + ROCK{stone}
+BOYCOTT | Lad's bed time? [Shun] | BOY{lad} + COT{bed} + T{time}
+TEMPLATE | Stand-in dead? Use a [pattern] | TEMP{stand-in} + LATE{dead}
+POPCORN | Dad's maize, a [cinema snack] | POP{dad} + CORN{maize}
+ROOSTER | [Cock]'s perch for the Queen | ROOST{perch} + ER{the Queen}
+SPARROW | Box and argue like a [small bird] | SPAR{box} + ROW{argue}
+HERON | That woman's on a [wading bird] | HER{that woman} + ON
+STARLING | Celebrity fish? It's a [bird] | STAR{celebrity} + LING{fish}
+PARTRIDGE | Role on a crest for a [game bird] | PART{role} + RIDGE{crest}
+WAGTAIL | Joker to follow a [small bird] | WAG{joker} + TAIL{follow}
+LEMUR | Some table murals show a [primate] | hid
+STRAW | Warts come up? [Drinking tube] | rev(WARTS)
+REVEL | Lever goes back to [celebrate] | rev(LEVER)
+KEEL | Leek back on the [ship's bottom] | rev(LEEK)
+MOOR | Room returned to [heath] | rev(ROOM)
+PEEK | Keep back for a [glance] | rev(KEEP)
+SPOT | Tops turned over a [pimple] | rev(TOPS)
+WOLF | Flow back for a [pack animal] | rev(FLOW)
+GOLF | Flog, sent back, for a [round on the course] | rev(FLOG)
+STRAP | Parts turned for a [band] | rev(PARTS)
+STEW | Wets back in the [casserole] | rev(WETS)
+SNORER | [A sound sleeper?] | cd
+ASTRONAUT | [One taking up space?] | cd
+UMBRELLA | [It goes up when the rain comes down] | cd

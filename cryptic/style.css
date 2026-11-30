@@ -1,0 +1,224 @@
+/* ACE Cryptic: a newspaper crossword on a lamp-lit desk. Cream paper, ink-black squares, a
+   serif clue face; your word glows yellow and everyone else's cursor shows in their colour. */
+body.cx-page {
+  --stage-bg:
+    radial-gradient(ellipse 55% 45% at 30% 0%, rgba(255, 214, 150, .20), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, rgba(80, 52, 30, .35), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #2a211b, #15110e);
+  --paper: #f6f0e1; --paper2: #ece3cd; --ink: #17140f; --ink2: #5c5345;
+  --hi: #ffd84d; --word: #fff1a8; --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --gold: #e3b552;
+}
+body.cx-page.in-stage .layout { max-width: 1400px; padding-block: 58px 10px; }
+body.cx-page.in-stage.cx-playing .status, body.cx-page.in-stage .you-text { display: none; }
+body.cx-page.in-stage .board-col { min-height: calc(100dvh - 70px); justify-content: flex-start; }
+body.cx-page.in-stage .room-top { position: relative; z-index: 2; }
+
+/* ---- Play area: grid on the left; clue, tools and lists on the right -------------------------- */
+.cx-play {
+  --gs: min(calc(100dvh - 136px), calc(100vw - 500px), 860px);
+  display: grid; grid-template-columns: var(--gs) minmax(320px, 1fr); grid-template-rows: auto auto 1fr;
+  grid-template-areas: "bar side" "paper side" "keys side"; gap: 10px 22px; align-items: start; width: 100%;
+}
+body:not(.in-stage) .cx-play { --gs: min(92vw, 560px); grid-template-columns: 1fr; grid-template-areas: "bar" "paper" "keys" "side"; }
+.cx-bar { grid-area: bar; }
+.cx-paper { grid-area: paper; }
+.cx-keys { grid-area: keys; }
+.cx-side { grid-area: side; display: flex; flex-direction: column; gap: 10px; min-width: 0; height: calc(100dvh - 92px); }
+
+.cx-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: #f1e6cf; min-height: 30px; }
+.cx-title { font: 700 1.25rem/1 var(--display); letter-spacing: 2.5px; text-transform: uppercase; color: var(--gold); }
+.cx-progress { font: 600 .95rem/1 var(--display); letter-spacing: 1px; color: #cbbd9f; }
+.cx-timer {
+  margin-left: auto; font: 700 1.1rem/1 var(--display); letter-spacing: 1.5px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(0,0,0,.35); border: 1px solid rgba(227,181,82,.35); color: #fff3d6; font-variant-numeric: tabular-nums;
+}
+.cx-people { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cx-people li {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 .8rem/1 var(--display);
+  background: var(--pc); color: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.4); text-shadow: 0 1px 1px rgba(0,0,0,.4);
+}
+
+/* The clue you're on, in a paper strip above the grid. */
+.cx-current {
+  min-height: 62px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 11px 16px;
+  background: linear-gradient(180deg, var(--paper), var(--paper2)); color: var(--ink); border-radius: 6px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.4), inset 0 -2px 0 rgba(0,0,0,.08);
+}
+.cx-num { font: 700 .95rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #8a5a12; white-space: nowrap; }
+.cx-clue { font: 400 1.32rem/1.3 var(--serif); flex: 1 1 260px; }
+.cx-clue .enum, .cx-list .enum { color: var(--ink2); white-space: nowrap; }
+.cx-with { display: flex; gap: 4px; align-items: center; font-size: .8rem; color: var(--ink2); }
+.cx-with i { font-style: normal; font-weight: 700; color: var(--pc); }
+.cx-how { flex-basis: 100%; font: 400 .98rem/1.35 var(--serif); color: #2f5d2a; }
+.cx-how b { letter-spacing: 1px; margin-right: 4px; }
+.cx-how small { color: var(--ink2); margin-left: 6px; }
+u.def { text-decoration: underline 2px #c0392b; text-underline-offset: 3px; }
+
+/* The grid itself */
+.cx-paper {
+  position: relative; width: var(--gs); max-width: 100%; aspect-ratio: 1; padding: 10px; border-radius: 6px;
+  background: var(--paper); box-shadow: 0 26px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.25);
+  rotate: -.4deg;
+}
+.cx-grid {
+  display: grid; grid-template-columns: repeat(var(--n, 13), 1fr); gap: 0; width: 100%; height: 100%;
+  container-type: inline-size; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.cx-sq {
+  position: relative; background: #fffdf6; outline: 1px solid #2a251d; outline-offset: -.5px; cursor: pointer;
+  display: grid; place-items: center; transition: background .12s;
+}
+.cx-sq.block { background: var(--paper); outline: 0; cursor: default; }
+.cx-sq small { position: absolute; top: 1px; left: 2px; font: 600 calc(100cqw / 13 * .26)/1 var(--body); color: #3a3329; pointer-events: none; }
+.cx-sq b { font: 600 calc(100cqw / 13 * .58)/1 var(--serif); color: var(--ink); pointer-events: none; padding-top: 6%; }
+.cx-sq .own { position: absolute; left: 12%; right: 12%; bottom: 7%; height: 3px; border-radius: 2px; pointer-events: none; }
+.cx-sq .tag {
+  position: absolute; bottom: 100%; left: 50%; translate: -50% 2px; z-index: 3; font: 700 .68rem/1 var(--display); letter-spacing: .5px;
+  padding: 2px 6px; border-radius: 999px; background: var(--pc); color: #fff; white-space: nowrap; pointer-events: none; font-style: normal;
+}
+.cx-sq .tag:empty { display: none; }
+.cx-sq.word { background: var(--word); }
+.cx-sq.on { background: var(--hi); z-index: 2; }
+.cx-sq.peer-word { background: color-mix(in srgb, var(--pc) 16%, #fffdf6); }
+.cx-sq.peer { box-shadow: inset 0 0 0 3px var(--pc); z-index: 2; }
+.cx-sq.locked b { color: #1f4f8f; }
+.cx-sq.revealed b { color: #8b2a1d; }
+.cx-sq.revealed::after { content: ""; position: absolute; top: 0; right: 0; border: 5px solid transparent; border-top-color: #c0392b; border-right-color: #c0392b; }
+.cx-sq.wrong::before { content: ""; position: absolute; inset: 18%; background: linear-gradient(to top right, transparent 46%, #d23b2a 47% 53%, transparent 54%); pointer-events: none; }
+.cx-sq.pending b { opacity: .75; }
+.cx-sq.pop b { animation: pop .25s ease-out; }
+@keyframes pop { 40% { scale: 1.25; } }
+
+/* Help tools */
+.cx-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.cx-tool {
+  font: 600 .88rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  background: rgba(246,240,225,.08); color: #f1e6cf; border: 1px solid rgba(246,240,225,.22);
+}
+.cx-tool:hover:not(:disabled) { border-color: var(--gold); color: #fff; }
+.cx-tool:disabled { opacity: .4; cursor: default; }
+.cx-tool.sure { background: #c0392b; border-color: #c0392b; color: #fff; }
+.cx-tool.wheel-btn { margin-left: auto; }
+body.cx-page.in-stage .status { display: none; }
+
+/* Clue lists: two columns of newsprint beside the grid */
+.cx-side { min-width: 0; }
+.cx-lists {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; flex: 1 1 0; min-height: 160px; overflow-y: auto; position: relative;
+  padding: 16px 18px; border-radius: 6px; background: linear-gradient(180deg, var(--paper), var(--paper2)); color: var(--ink);
+  box-shadow: 0 20px 40px rgba(0,0,0,.45); scrollbar-width: thin;
+}
+@media (max-width: 1240px) { .cx-lists { grid-template-columns: 1fr; } }
+.cx-lists h3 {
+  margin: 0 0 6px; font: 700 1.05rem/1 var(--display); letter-spacing: 3px; text-transform: uppercase; color: #8a5a12;
+  border-bottom: 2px solid var(--ink); padding-bottom: 5px;
+}
+.cx-lists section { min-width: 0; }
+.cx-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.cx-list li {
+  display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; padding: 5px 6px; border-radius: 4px; cursor: pointer;
+  font: 400 1rem/1.32 var(--serif);
+}
+.cx-list li:hover { background: rgba(0,0,0,.05); }
+.cx-list li .n { font: 700 .95rem/1.4 var(--body); }
+.cx-list li.on { background: var(--hi); }
+.cx-list li.cross { background: rgba(255,216,77,.3); }
+.cx-list li.filled .t { color: var(--ink2); }
+.cx-list li.solved .t { color: #6f675a; }
+.cx-list li.solved .n { color: #2f7a2a; }
+.cx-list .tick { color: #2f7a2a; font-weight: 700; }
+.cx-list .how { display: block; margin-top: 2px; font-size: .88rem; color: #2f5d2a; font-style: italic; }
+.cx-list .how b { font-style: normal; letter-spacing: .8px; margin-right: 3px; }
+
+/* Finish card */
+.cx-done { position: absolute; inset: 0; display: grid; place-items: center; z-index: 5; background: rgba(23,20,15,.55); border-radius: 6px; backdrop-filter: blur(2px); }
+.cx-done-card {
+  width: min(92%, 420px); padding: 22px 22px 18px; border-radius: 10px; text-align: center; color: var(--ink);
+  background: var(--paper); box-shadow: 0 20px 50px rgba(0,0,0,.6); border-top: 6px solid var(--gold); animation: rise .35s ease-out;
+}
+@keyframes rise { from { translate: 0 20px; opacity: 0; } }
+.cx-done-card h2 { margin: 0; font: 700 2rem/1 var(--display); letter-spacing: 4px; text-transform: uppercase; color: #8a5a12; }
+.cx-done-card .big { margin: 4px 0; font: 700 2.6rem/1 var(--display); letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.cx-done-card p { margin: 6px 0; font-family: var(--serif); }
+.cx-done-card .row { justify-content: center; margin-top: 10px; }
+.cx-done-card .muted { color: var(--ink2); }
+.cx-who { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.cx-who li { display: grid; grid-template-columns: 90px 1fr 26px; align-items: center; gap: 8px; text-align: left; font-weight: 600; }
+.cx-who li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-who li i { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #e3b552, #c07a1c); }
+
+/* ---- The shelf of puzzles ------------------------------------------------------------------ */
+.cx-shelf { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.cx-shelf-head { text-align: center; color: #f1e6cf; }
+.cx-shelf-head h1 { margin: 0; font: 700 3rem/1 var(--display); letter-spacing: 6px; text-transform: uppercase; }
+.cx-shelf-head h1 span { color: var(--gold); }
+.cx-shelf-head p { margin: 8px auto; max-width: 620px; font: 400 1.1rem/1.4 var(--serif); color: #d9ccb0; }
+.cx-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cx-chips .sep { width: 14px; }
+.cx-chip {
+  font: 600 .85rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; padding: 8px 12px; border-radius: 999px;
+  background: rgba(0,0,0,.3); color: #d9ccb0; border: 1px solid rgba(246,240,225,.2); cursor: pointer;
+}
+.cx-chip.on { background: var(--gold); color: #2a1d08; border-color: var(--gold); }
+.cx-chip:disabled { cursor: default; }
+.cx-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, 104px); justify-content: center; gap: 12px; }
+.cx-tile {
+  width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+  border: 0; border-radius: 6px; color: var(--ink); position: relative; overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.07) 1px, transparent 1px) 0 0 / 20% 20%,
+    linear-gradient(rgba(0,0,0,.07) 1px, transparent 1px) 0 0 / 20% 20%,
+    linear-gradient(180deg, var(--paper), var(--paper2));
+  box-shadow: 0 10px 20px rgba(0,0,0,.4); transition: translate .15s, box-shadow .15s;
+}
+.cx-tile b { font: 700 2.1rem/1 var(--display); }
+.cx-tile span { font: 600 .82rem/1 var(--display); letter-spacing: .8px; color: var(--ink2); text-transform: uppercase; }
+.cx-tile:hover:not(:disabled) { translate: 0 -3px; box-shadow: 0 16px 26px rgba(0,0,0,.5); }
+.cx-tile:disabled { cursor: default; }
+.cx-tile.done { opacity: .72; }
+.cx-tile.done::after { content: "✓"; position: absolute; top: 6px; right: 9px; font: 700 1.1rem/1 var(--display); color: #2f7a2a; }
+.cx-tile.half { box-shadow: 0 10px 20px rgba(0,0,0,.4), inset 0 -5px 0 var(--gold); }
+
+/* ---- Letter wheel ------------------------------------------------------------------------- */
+.cx-wheel { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.55); }
+.cx-wheel-card { width: min(92vw, 360px); padding: 18px; border-radius: 10px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; gap: 10px; }
+.cx-wheel-card h3 { margin: 0; font: 700 1.2rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: #8a5a12; }
+.cx-wheel-card .muted { color: var(--ink2); margin: 0; }
+.cx-wheel-card input { font: 600 1.2rem/1 var(--display); letter-spacing: 3px; text-transform: uppercase; padding: 8px 10px; background: #fff; color: var(--ink); border: 1px solid #b9ad94; border-radius: 6px; }
+.cx-ring { position: relative; width: 220px; height: 220px; margin: 4px auto; border-radius: 50%; background: radial-gradient(circle, #fff8e4 55%, #efe3c4 56%); }
+.cx-ring span { position: absolute; translate: -50% -50%; font: 600 1.7rem/1 var(--serif); transition: left .3s, top .3s; }
+.cx-wheel-card .row { justify-content: flex-end; }
+
+/* ---- On-screen keyboard (touch screens) ---------------------------------------------------- */
+.cx-keys { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 4px; }
+.cx-keys .kr { display: flex; justify-content: center; gap: 4px; }
+.cx-keys button {
+  flex: 1 1 0; max-width: 46px; height: 44px; border-radius: 6px; border: 0; cursor: pointer; padding: 0;
+  background: var(--paper); color: var(--ink); font: 600 1.15rem/1 var(--display); box-shadow: 0 2px 0 rgba(0,0,0,.4);
+}
+.cx-keys button.wide { max-width: 64px; flex-grow: 1.5; background: #d8ccb1; }
+.cx-keys button:active { background: var(--hi); }
+
+/* ---- Narrow screens: grid on top, keyboard, then the clue lists ----------------------------- */
+@media (max-width: 860px) {
+  .cx-play { --gs: min(calc(100vw - 28px), 560px); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cx-play > *, .cx-side > * { width: var(--gs); }
+  .cx-side { display: contents; height: auto; }
+  .cx-bar { order: 1; } .cx-current { order: 2; } .cx-paper { order: 3; } .cx-keys { order: 4; } .cx-tools { order: 5; } .cx-lists { order: 6; }
+  .cx-lists { max-height: none; flex: none; grid-template-columns: 1fr; width: 100%; }
+  .cx-current { position: sticky; top: 52px; z-index: 4; min-height: 0; }
+  .cx-clue { font-size: 1.1rem; }
+  body.cx-touch .cx-keys { position: sticky; bottom: 0; z-index: 4; background: rgba(21,17,14,.92); width: calc(100% + 28px); padding: 6px 8px 10px; }
+  .cx-tool { padding: 7px 9px; font-size: .78rem; }
+  .cx-shelf-head h1 { font-size: 2.2rem; }
+}
+/* Short, wide windows (Discord activity on a laptop): keep the grid as big as the height allows. */
+@media (max-height: 640px) and (min-width: 861px) {
+  .cx-play { --gs: min(calc(100dvh - 122px), calc(100vw - 460px)); }
+  .cx-side { height: calc(100dvh - 74px); }
+  .cx-current { min-height: 0; padding: 7px 12px; }
+  .cx-clue { font-size: 1.1rem; }
+  body.cx-page.in-stage .layout { padding-block: 52px 6px; }
+}
