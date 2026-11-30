@@ -28,7 +28,7 @@ GATEWAY | Getaway arranged at the [entrance] | anag(GETAWAY)
 OPERATE | Show note to [work] | OPERA{show} + TE{note}
 SATAN | Santa turned into the [devil] | anag(SANTA)
 LEASE | Learner's comfort: [rent] | L{learner} + EASE{comfort}
-LIVESTOCK | Exist supply? [Farm animals] | LIVE{exist} + STOCK{supply}
+LIVESTOCK | Exist on supplies? [Farm animals] do | LIVE{exist} + STOCK{supplies}
 SWEET | Us in the group? [Candy] | ins(WE{us}, SET{group})
 OUTSIDE | Tedious wandering [outdoors] | anag(TEDIOUS)
 DEMAND | Madden, upset, [insist] | anag(MADDEN)
@@ -38,7 +38,7 @@ CARDBOARD | Joker plank for [packaging] | CARD{joker} + BOARD{plank}
 MOONLIGHT | Satellite lamp to [have a second job] | MOON{satellite} + LIGHT{lamp}
 SCENT | Son's penny for [perfume] | S{son} + CENT{penny}
 STATE | Taste, sorted, in [condition] | anag(TASTE)
-PARENT | Father to let, as a [mum or dad] | PA{father} + RENT{let}
+PARENT | Father to let? Not a [mum], perhaps | PA{father} + RENT{let}
 PASTA | Over a [penne, say] | PAST{over} + A
 LANDMARK | Country stain: a [turning point] | LAND{country} + MARK{stain}
 PLAIN | Learner in pain? It's [simple] | ins(L{learner}, PAIN)
@@ -57,7 +57,7 @@ CRAVING | Carving, misshapen, shows a [longing] | anag(CARVING)
 DOMAIN | [Realm] party at sea | DO{party} + MAIN{sea}
 AGONY | Try inside any [torment] | ins(GO{try}, ANY)
 MANDATE | Fellow with fruit has [authority] | MAN{fellow} + DATE{fruit}
-PACKAGE | Fill era? [Parcel] | PACK{fill} + AGE{era}
+PACKAGE | Gang of wolves' era? [Parcel] | PACK{gang of wolves} + AGE{era}
 THROW | Worth changing? [Toss] it | anag(WORTH)
 STATUS | Figures about university [standing] | ins(U{university}, STATS{figures})
 REPLAY | Player's off for a [rerun] | anag(PLAYER)
@@ -69,7 +69,7 @@ EXPRESS | Former newspapers' [fast train] | EX{former} + PRESS{newspapers}
 MASTER | Stream flowing for the [expert] | anag(STREAM)
 DANGER | Gander, flustered, senses [peril] | anag(GANDER)
 RECIPE | Pierce cooked up a [method for a dish] | anag(PIERCE)
-LEMON | Melon, cut up, for a [citrus fruit] | anag(MELON)
+LEMON | Melon, sliced up, gives a [sour fruit] | anag(MELON)
 TINSEL | Listen out for [Christmas decoration] | anag(LISTEN)
 SILENT | Enlist badly, being [mute] | anag(ENLIST)
 ARTIST | Traits mixed up in [painter] | anag(TRAITS)
@@ -147,7 +147,7 @@ WEDLOCK | Marry and bolt? That's [marriage] | WED{marry} + LOCK{bolt}
 PADDOCK | Home by the pier? A [field] | PAD{home} + DOCK{pier}
 HADDOCK | Owned harbour [fish] | HAD{owned} + DOCK{harbour}
 HEMLOCK | Border curl for [poison] | HEM{border} + LOCK{curl}
-SHAMROCK | Fake stone for an [Irish emblem] | SHAM{fake} + ROCK{stone}
+SHAMROCK | Fake diamond for an [Irish emblem] | SHAM{fake} + ROCK{diamond}
 BEDROCK | Flower bed's stone is the [foundation] | BED + ROCK{stone}
 BOYCOTT | Lad's bed time? [Shun] | BOY{lad} + COT{bed} + T{time}
 TEMPLATE | Stand-in dead? Use a [pattern] | TEMP{stand-in} + LATE{dead}
@@ -159,7 +159,7 @@ STARLING | Celebrity fish? It's a [bird] | STAR{celebrity} + LING{fish}
 PARTRIDGE | Role on a crest for a [game bird] | PART{role} + RIDGE{crest}
 WAGTAIL | Joker to follow a [small bird] | WAG{joker} + TAIL{follow}
 LEMUR | Some table murals show a [primate] | hid
-STRAW | Warts come up? [Drinking tube] | rev(WARTS)
+STRAW | Warts turned round on a [drinking tube] | rev(WARTS)
 REVEL | Lever goes back to [celebrate] | rev(LEVER)
 KEEL | Leek back on the [ship's bottom] | rev(LEEK)
 MOOR | Room returned to [heath] | rev(ROOM)
