@@ -34,7 +34,7 @@ LANTERN | Rental arranged with new [light] | anag(RENTAL + N{new})
 MARBLE | Ramble wildly for a [stone] | anag(RAMBLE)
 NEEDLE | Want the French [to wind up] | NEED{want} + LE{the, in French}
 OYSTER | Storey collapsed? There's a [pearl producer] | anag(STOREY)
-PARROT | Normal decay for a [talking bird] | PAR{normal} + ROT{decay}
+PARROT | Average rubbish from a [talking bird] | PAR{average} + ROT{rubbish}
 RABBIT | Religious teacher's time to [chatter] | RABBI{religious teacher} + T{time}
 TABLE | Bill the French for a [piece of furniture] | TAB{bill} + LE{the, in French}
 DONOR | Put on gold for the [giver] | DON{put on} + OR{gold}
@@ -58,7 +58,7 @@ OLIVE | Love to dwell in the [Mediterranean tree] | O{love} + LIVE{dwell}
 BOOTH | Both holding nothing: a [kiosk] | ins(O{nothing}, BOTH)
 FOUGHT | [Battled] loudly, as one should | F{loudly} + OUGHT{should}
 BORDER | [Edge] born of command | B{born} + ORDER{command}
-BLAST | Book to endure a [gust] | B{book} + LAST{endure}
+BLAST | Book final? [Damn]! | B{book} + LAST{final}
 VEGAN | Van holding, say, a [non-meat eater] | ins(EG{say}, VAN)
 CAMERA | Arrived with artist and [Polaroid, perhaps] | CAME{arrived} + RA{artist}
 REQUEST | [Ask] about search | RE{about} + QUEST{search}
@@ -182,7 +182,7 @@ TIRED | [Worn out] and [hackneyed] | dd
 RING | [Call] for a [wedding band] | dd
 NOVEL | [Fresh] [read] | dd
 COUNTER | [Token] to [oppose] | dd
-STAMP | [Postage] [stomp] | dd
+STAMP | [Postage] to [put one's foot down] | dd
 LIGHT | [Lamp] that's [not heavy] | dd
 FAST | [Quick] to [go without food] | dd
 MOLE | [Spy] with a [mark on the skin] | dd
@@ -192,9 +192,9 @@ FISHMONGER | [A seller of soles?] | cd
 PALE | Friend with energy, but [pasty] | PAL{friend} + E{energy}
 SEAT | Ocean time? Take a [chair] | SEA{ocean} + T{time}
 NOTE | Not English? Take a [memo] | NOT + E{English}
-PEAR | Vegetable right for a [fruit] | PEA{vegetable} + R{right}
+PEAR | Some pea rows hide a [fruit] | hid
 DEAR | Daughter's ear? [Expensive] | D{daughter} + EAR
-MANE | [Lion's hair] on man, English | MAN + E{English}
+MANE | [Lion's hair] gives man energy | MAN + E{energy}
 TAME | Team out of order? [Docile] | anag(TEAM)
 CAPE | Hat with English [headland] | CAP{hat} + E{English}
 SNOW | [Flakes] small at present | S{small} + NOW{at present}
