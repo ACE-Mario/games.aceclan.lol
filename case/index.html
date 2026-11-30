@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Case Files</title>
+<meta name="description" content="A co-op detective game. Everyone holds different evidence: talk it through, pin what matters, and accuse together. An ACE Clan game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Special+Elite&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../shared/stage.css?v=20261129">
+<link rel="stylesheet" href="style.css?v=20261130a">
+</head>
+<body class="cf-page">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Case">
+    <div id="shelf" class="cf-shelf" hidden></div>
+
+    <div id="desk" class="cf-desk" hidden>
+      <header class="cf-bar">
+        <button id="briefBtn" class="cf-case" type="button" title="Read the case again">
+          <span class="cf-no"></span><b class="cf-title"></b>
+        </button>
+        <span id="timer" class="cf-timer" title="Time on the case">0:00</span>
+        <ul id="people" class="cf-people" aria-label="Detectives"></ul>
+      </header>
+
+      <div id="main" class="cf-main" data-tab="board">
+        <section class="cf-col cf-hand" aria-labelledby="hHand">
+          <div class="cf-col-head">
+            <h2 id="hHand">Your evidence</h2>
+            <small>Only you can see these. Read them out, pin the ones that matter.</small>
+          </div>
+          <div id="hand" class="cf-hand-list"></div>
+        </section>
+
+        <section class="cf-col cf-board" aria-labelledby="hBoard">
+          <div class="cf-col-head cf-board-head">
+            <h2 id="hBoard">The board</h2>
+            <span id="slots" class="cf-slots"></span>
+            <button id="leadsBtn" class="cf-leads-btn" type="button" aria-expanded="false">Leads</button>
+          </div>
+          <div id="leads" class="cf-leads" hidden></div>
+          <div class="cf-cork"><div id="board" class="cf-board-grid"></div></div>
+        </section>
+
+        <section class="cf-col cf-notes" aria-labelledby="hNotes">
+          <div class="cf-col-head">
+            <h2 id="hNotes">The accusation</h2>
+            <small>Shared by everyone. Tap to pick, × to rule out.</small>
+          </div>
+          <div id="notes" class="cf-notes-body"></div>
+          <div id="accuse" class="cf-accuse"></div>
+        </section>
+      </div>
+
+      <nav class="cf-tabs" aria-label="Sections">
+        <button type="button" data-tab="hand">Evidence <i id="tabHand"></i></button>
+        <button type="button" data-tab="board">Board <i id="tabBoard"></i></button>
+        <button type="button" data-tab="notes">Accuse <i id="tabNotes"></i></button>
+      </nav>
+    </div>
+
+    <div id="viewer" class="cf-viewer" hidden>
+      <div class="cf-viewer-in" role="dialog" aria-modal="true" aria-label="Evidence">
+        <div id="viewerCard" class="cf-viewer-card"></div>
+        <div id="viewerBar" class="cf-viewer-bar"></div>
+      </div>
+    </div>
+
+    <div id="brief" class="cf-brief" hidden></div>
+    <div id="reveal" class="cf-reveal" hidden></div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Case Files</footer>
+
+<script src="../shared/discord-game.js?v=20261129b"></script>
+<script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../shared/live.js?v=20261130r"></script>
+<script src="../shared/fx.js?v=20261129"></script>
+<script src="../shared/stage.js?v=20261129"></script>
+<script src="../shared/room.js?v=20261130r"></script>
+<script src="case.js?v=20261130a"></script>
+</body>
+</html>

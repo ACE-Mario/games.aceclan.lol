@@ -51,6 +51,15 @@ those come back).
     reads this file too; restart it after editing.
 - `poker/`: Ace Poker Night, Texas hold'em for points (never real money), 2 to 9 players.
 - `canasta/`: Canasta, classic rules for 2 to 4 players (4 play as two teams of 2).
+- `case/`: ACE Case Files, a co-op detective game for 1 to 8. Each player is dealt different evidence only they can
+  see (statements, camera stills, receipts, texts, logs, reports); they talk it through, pin cards to a shared cork board
+  (limited room: Normal, Tight or Open board), point everyone at a card, cross suspects off a shared notebook, and can
+  open sealed leads for -10 points each. When every seated player presses Ready, the server reveals who, how and why
+  (50/25/25 points) and then the solution, with the cards that prove each step.
+  - `cases.json`: the cases (suspects, how/why choices, cards, leads, answer, reasoning steps, story). Cards marked
+    `key` are dealt first so they spread round the table. Check a case with `python case/tools/check_cases.py`.
+  - Server: `server/games/casefiles.py`. Other players' cards, key flags, sealed leads and the answer never leave the
+    server before the reveal. Best scores (only when the culprit was caught) are saved to `server/saved/case.json`.
 - `board/`: ACE Board, a shared live whiteboard for ideas and studying: text, sticky notes, pen, highlighter, boxes,
   circles, lines and arrows, and pasted or dropped pictures. The board has no edges and fills the window (with a
   full-screen button); middle-click drag or Space+drag moves around, the scroll wheel or a pinch zooms, and the target
