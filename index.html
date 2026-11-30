@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/site.css?v=20261129">
 <link rel="stylesheet" href="shared/room.css?v=20261129">
-<link rel="stylesheet" href="home.css?v=20261129">
+<link rel="stylesheet" href="home.css?v=20261130r">
 <noscript><style>.games.checking { visibility: visible; }</style></noscript>
 </head>
 <body>
@@ -31,6 +31,7 @@
       <h1>Game <span>night</span></h1>
       <p class="lede">Party games for the clan. Make a room, drop the invite link in Discord, and everyone plays from their own phone or PC. When the game server is off, games still work on one shared screen.</p>
       <div class="cta">
+        <a id="rejoinBtn" class="btn primary big rejoin" href="#" hidden>Back to your game</a>
         <a class="btn primary big" href="#h-party">Pick a party game</a>
         <a class="btn big ghost" href="acedle/">Today's ACEdle</a>
       </div>
@@ -407,7 +408,25 @@
       clearTimeout(t);
       pill.className = "pill " + (up ? "up" : "down");
       pill.textContent = up ? "Game server is on · rooms are open" : "Game server is off · one-screen games still work";
+      if (up) rejoin(url.replace("/health", "/api/rejoin"));
     });
+  // Still have a seat in a game that's on (you closed the tab, or your connection dropped)? Offer the way back.
+  function rejoin(api) {
+    var pid = null;
+    try { pid = localStorage.getItem("ace-player"); } catch (e) { return; }
+    if (!pid) return;
+    fetch(api, { method: "POST", body: JSON.stringify({ playerId: pid }), headers: { "Content-Type": "text/plain" }, cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (d) {
+        var g = d && d.games && d.games[0];
+        var b = document.getElementById("rejoinBtn");
+        if (!g || !/^[a-z]+$/.test(g.game)) return;
+        b.href = g.game + "/?room=" + encodeURIComponent(g.room);
+        b.textContent = "Back to your " + g.title + " game";
+        b.hidden = false;
+      })
+      .catch(function () {});
+  }
 })();
 
 // The hand of cards in the hero.

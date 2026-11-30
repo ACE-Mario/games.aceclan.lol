@@ -17,6 +17,8 @@ body {
 }
 .lede { color: #b8bccb; max-width: 54ch; margin: 0; font-size: 1.08rem; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+.cta .btn[hidden] { display: none; }
+.btn.primary.big.rejoin { background: linear-gradient(180deg, #34d399, #059669); border-color: #34d399; box-shadow: 0 10px 26px rgba(16,185,129,.4); }
 .btn.big { display: inline-flex; align-items: center; padding: 14px 22px; border-radius: 12px; font-size: 1.05rem; text-decoration: none; }
 .btn.primary.big { background: linear-gradient(180deg, #8b5cf6, #6d28d9); border-color: #8b5cf6; box-shadow: 0 10px 26px rgba(124,58,237,.45); color: #fff; }
 .btn.ghost { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.14); color: var(--text); }

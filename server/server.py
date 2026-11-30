@@ -42,6 +42,7 @@ MAX_ROOMS = 60
 MAX_PLAYERS = 30
 ROOM_IDLE_SECONDS = 6 * 60 * 60                   # rooms nobody has touched for 6 hours are removed
 ROOM_EMPTY_SECONDS = int(os.environ.get("ACE_ROOM_EMPTY_SECONDS", "60"))  # a game room with nobody in it (bots don't count) closes after a minute
+ROOM_EMPTY_INGAME_SECONDS = int(os.environ.get("ACE_ROOM_EMPTY_INGAME_SECONDS", "900"))  # ...or 15 minutes while a game is on, so people can get back in
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"         # no I or O, so codes are easy to read out
 PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
 CALL_ID = re.compile(r"^[A-Za-z0-9_:.-]{4,100}$")  # a Discord activity instance (everyone in one voice call)
@@ -70,6 +71,7 @@ class Room:
         self.touched = time.time()
         self.call = None           # the Discord call (activity instance) this room was made in, if any
         self.empty_since = None    # when the last person left (see empty_loop)
+        self.alias = {}            # player id -> the id they had before (they came back on a new device, see reclaim)
 
     def is_host(self, pid):
         """The leader (host) runs the room. If they have left, anyone still here can act as leader."""
@@ -82,6 +84,46 @@ class Room:
         return [{"id": pid, "name": p["name"], "team": p.get("team"), "role": p.get("role"),
                  "online": bool(p["sids"]) or bool(p.get("bot")), "bot": bool(p.get("bot"))}
                 for pid, p in self.players.items()]
+
+
+def in_progress(room):
+    """Is a game on in this room (dealt and not finished)? Seated games say with in_game, ACE Agents with locked."""
+    s, g = room.state, room.game
+    try:
+        if hasattr(g, "in_game"):
+            return isinstance(s, dict) and bool(g.in_game(s))
+        if hasattr(g, "locked"):
+            return bool(g.locked(s))
+    except Exception:                                    # an odd state must never stop anyone joining
+        return False
+    return False
+
+
+def holds_place(room, pid):
+    """Has this player got something to come back to: a seat (cards, letters, a role, a score) in the game."""
+    p = room.players.get(pid)
+    if not p or p.get("bot"):
+        return False
+    s = room.state
+    if isinstance(s, dict) and pid in (s.get("seats") or []):
+        return True
+    return bool(p.get("role")) or bool(p.get("team"))
+
+
+def reclaim(room, pid, name):
+    """Someone new to the room with the same name as a player who dropped out mid-game is taken to be that
+    player on another device (or after their browser forgot them): they get that seat back instead of watching.
+    Two different Discord accounts ("d" ids) are never mixed up."""
+    if pid in room.players or not in_progress(room) or name == "Agent":     # "Agent": no name given
+        return pid
+    want = name.casefold()
+    for old, p in room.players.items():
+        if (p["name"].casefold() == want and not p["sids"] and holds_place(room, old)
+                and not (old.startswith("d") and pid.startswith("d"))):
+            room.alias[pid] = old
+            log(f"room {room.code}: {name} came back on a new device and has their seat again")
+            return old
+    return pid
 
 
 rooms = {}
@@ -158,6 +200,10 @@ def broadcast(room):
 
 
 def seat_player(room, pid, name, sid):
+    """Put a player in the room. Someone already in it (a reload, a dropped connection, Discord reopening the
+    activity) keeps everything: the game keeps players by id, so they are simply back in their seat."""
+    pid = room.alias.get(pid, pid)
+    pid = reclaim(room, pid, name)
     p = room.players.get(pid)
     if p is None:
         if len(room.players) >= MAX_PLAYERS:
@@ -215,7 +261,7 @@ def empty_loop():
                     room.empty_since = None
                 elif room.empty_since is None:
                     room.empty_since = now
-                elif now - room.empty_since >= ROOM_EMPTY_SECONDS:
+                elif now - room.empty_since >= (ROOM_EMPTY_INGAME_SECONDS if in_progress(room) else ROOM_EMPTY_SECONDS):
                     log(f"room {code} closed (everyone left)")
                     del rooms[code]
                     if room.call:
@@ -280,15 +326,42 @@ def on_create(data):
         return {"room": room.code}
 
 
+def my_games(pid, game=None, call=None):
+    """The games on right now where this player has a seat, newest first: what "rejoin" takes them back to."""
+    out = []
+    for room in rooms.values():
+        real = room.alias.get(pid, pid)
+        if (game and room.game.id != game) or (call and room.call != call):
+            continue
+        if in_progress(room) and holds_place(room, real):
+            out.append((room.touched, {"room": room.code, "game": room.game.id, "title": room.game.name,
+                                       "away": not room.players[real]["sids"]}))
+    return [r for _, r in sorted(out, key=lambda x: -x[0])]
+
+
+@app.route("/api/rejoin", methods=["POST"])
+def api_rejoin():
+    """A game page (or the home page) asks if this browser has a game to get back to after it was closed."""
+    data = request.get_json(force=True, silent=True) or {}     # sent as text/plain: no CORS preflight
+    pid = str(data.get("playerId", ""))
+    if not PLAYER_ID.match(pid):
+        return jsonify(games=[])
+    game = str(data.get("game") or "") or None
+    with lock:
+        return jsonify(games=my_games(pid, game))
+
+
 @socketio.on("call")
 def on_call(data):
     """The ACE Games picker in a Discord call listens for the rooms people in that call open."""
     call = str((data or {}).get("call") or "")
     if not CALL_ID.match(call):
         return {"error": "This only works inside Discord."}
+    pid = str((data or {}).get("playerId") or "")
     with lock:
         join_room("call:" + call)
-        return {"rooms": call_summary(call)}
+        mine = my_games(pid, call=call) if PLAYER_ID.match(pid) else []
+        return {"rooms": call_summary(call), "mine": mine}
 
 
 @socketio.on("join")
@@ -373,7 +446,10 @@ def on_disconnect(*_):
         where = sid_index.pop(request.sid, None)
         room = rooms.get(where[0]) if where else None
         if room and where[1] in room.players:
-            room.players[where[1]]["sids"].discard(request.sid)
+            p = room.players[where[1]]
+            p["sids"].discard(request.sid)
+            if not p["sids"]:
+                p["left_at"] = time.time()               # timed games wait a little for them (base.present)
             broadcast(room)
 
 

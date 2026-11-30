@@ -167,9 +167,11 @@
 
   function listen() {
     const socket = AceLive.connect();
-    socket.on("connect", () => socket.emit("call", { call: D.call }, r => {
+    socket.on("connect", () => socket.emit("call", { call: D.call, playerId: AceLive.playerId() }, r => {
       if (r?.error) return note(r.error);
       note("");
+      const back = (r.mine || [])[0];               // Discord dropped you mid-game: straight back to your seat
+      if (back && !playing) { known = new Set((r.rooms || []).map(x => x.room)); open(back.game, back.room); }
       gotRooms(r.rooms);
     }));
     socket.on("call", d => gotRooms(d.rooms));

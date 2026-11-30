@@ -134,7 +134,7 @@ class Sketch(SeatedGame):
 
     def _here(self, room, pid):
         p = room.players.get(pid, {})
-        return p.get("role") == "player" and bool(p.get("sids"))
+        return p.get("role") == "player" and self.present(room, pid)
 
     def _next_turn(self, room, s, now):
         """Hand the pen to the next player still here who hasn't drawn this round."""

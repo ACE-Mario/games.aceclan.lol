@@ -271,14 +271,13 @@ class Punchline(SeatedGame):
         return 0
 
     def _all_written(self, room, s):
-        waiting = [pid for pid in self._writers(room, s)
-                   if room.players[pid].get("sids") or room.players[pid].get("bot")]
+        waiting = [pid for pid in self._writers(room, s) if self.present(room, pid)]
         return all(self._todo(s, pid) == 0 for pid in waiting)
 
     def _voters(self, room, s, authors):
         """Online people (seated or watching) who may vote: anyone who didn't write an answer."""
         return [pid for pid, p in room.players.items()
-                if pid not in authors and (p.get("sids") or p.get("bot"))
+                if pid not in authors and self.present(room, pid)
                 and (p.get("role") == "player" or not p.get("bot"))]
 
     def _next_match(self, room, s, now):
