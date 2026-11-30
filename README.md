@@ -44,6 +44,7 @@ those come back).
   log) for the seated games below. Each of those games only draws its own board.
 - `snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
 - `kaboom/`: ACE Kaboom, pass-the-bomb word game for 2 to 10 players (type a word with the bomb's letters before its secret fuse runs out). Dictionary in `kaboom/words.txt.gz` (SCOWL).
+- `bigboard/`: ACE Big Board, a buzzer quiz show (board of 6 categories x 5 clues, reply with the question, Double Downs, Double Board, Final Board bets). Clues are in `bigboard/clues.txt`.
 - `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). All six categories' questions are in `crown/questions.js`.
 - `dice/`: ACE Dice, the classic five-dice scorecard game (Yacht rules: 13 boxes, 63 top-half bonus, five of a kind is an ACE) for 1 to 8 players, with bots.
 - `trivia/`: Clan Trivia, multiple-choice questions against the clock.
@@ -119,6 +120,7 @@ those come back).
   - `games/base.py`: lobby, seats and admin panel shared by the seated games.
   - `games/snakes.py`: Snakes & Ladders rules. The server rolls the die.
   - `games/kaboom.py`: ACE Kaboom rules: secret fuses, letter prompts, hearts, bots.
+  - `games/bigboard.py`: ACE Big Board rules: the board, buzzers, lenient answer judge, bets, bots.
   - `games/crown.py`: ACE Crown Quest rules: the board, moves, questions, bots.
   - `games/dice.py`: ACE Dice rules: rolls, holds, scoring (with the joker rule), bots.
   - `games/trivia.py`: Clan Trivia rules. The server runs the timers and keeps answers secret until time's up.
