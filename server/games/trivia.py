@@ -96,7 +96,7 @@ class Trivia(SeatedGame):
     def _answering(self, room, s):
         """Players the quiz waits for: seated, still playing, and online."""
         return [pid for pid in s["seats"]
-                if room.players.get(pid, {}).get("role") == "player" and room.players[pid]["sids"]]
+                if room.players.get(pid, {}).get("role") == "player" and self.present(room, pid)]
 
     def _ask_next(self, room, s, now):
         s["index"] += 1

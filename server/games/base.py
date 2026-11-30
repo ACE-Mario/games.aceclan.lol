@@ -19,6 +19,7 @@ import string
 import time
 
 BOT_DELAY = 1.2           # seconds a bot waits before each move, so people can follow along
+DROP_GRACE = 20           # seconds someone who dropped out (a reload, Discord reopening) still counts as here
 
 
 class SeatedGame:
@@ -80,6 +81,12 @@ class SeatedGame:
     def seat_name(self, room, s, seat):
         pid = s["seats"][seat] if seat is not None and 0 <= seat < len(s["seats"]) else None
         return room.players.get(pid, {}).get("name", "Someone")
+
+    def present(self, room, pid):
+        """Is this player here: connected, a bot, or dropped out only a moment ago (they're likely on their way
+        back, so timed games wait for them a little instead of skipping their go)."""
+        p = room.players.get(pid) or {}
+        return bool(p.get("sids")) or bool(p.get("bot")) or time.time() - p.get("left_at", 0) < DROP_GRACE
 
     def playing(self, room):
         return [pid for pid, p in room.players.items() if p.get("role") == "player"]

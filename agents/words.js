@@ -45,14 +45,13 @@ window.WORD_PACKS = {
     name: "VALORANT",
     words: `astra breach brimstone chamber clove cypher deadlock fade gekko harbor iso jett kayo killjoy
       neon omen phoenix raze reyna sage skye sova tejo veto viper vyse waylay yoru`
-  }
-   ACE Clan: {
+  },
+  aceclan: {
     name: "Good Luck",
-    words: `lantern, pickle, glacier, trumpet, velvet, cactus, thunder, biscuit, compass, jellyfish,
-marble, volcano, saddle, whisper, pancake, octopus, ladder, comet, pretzel, harbour,
-feather, rocket, walrus, candle, puzzle, meadow, anchor, noodle, wizard, sponge,
-tornado, kettle, giraffe, mirror, pumpkin, castle, banjo, iceberg, scooter, pebble,
-dragon, umbrella, waffle, lighthouse, koala, magnet, cupcake, jungle, helmet, snowflake`
+    words: `lantern pickle glacier trumpet velvet cactus thunder biscuit compass jellyfish marble volcano saddle
+      whisper pancake octopus ladder comet pretzel harbour feather rocket walrus candle puzzle meadow
+      anchor noodle wizard sponge tornado kettle giraffe mirror pumpkin castle banjo iceberg scooter
+      pebble dragon umbrella waffle lighthouse koala magnet cupcake jungle helmet snowflake`
   }
 };
 

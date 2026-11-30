@@ -38,6 +38,22 @@ window.AceLive = (() => {
     } catch { return false; }
   }
 
+  // Games on right now where this browser (or Discord account) has a seat: after the page was closed or Discord
+  // reloaded the activity, the game page uses this to put you straight back in. Resolves to [] if anything fails.
+  async function mine(game) {
+    if (!window.io) return [];
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch(SERVER + "/api/rejoin", {
+        method: "POST", body: JSON.stringify({ playerId: playerId(), game: game || "" }),
+        headers: { "Content-Type": "text/plain" }, signal: ctl.signal, cache: "no-store",
+      });
+      clearTimeout(t);
+      return r.ok ? ((await r.json()).games || []) : [];
+    } catch { return []; }
+  }
+
   function connect() {
     if (!DC) return window.io(SERVER, { transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
     const socket = window.io(location.origin, { path: DC.socketPath, transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
@@ -48,7 +64,7 @@ window.AceLive = (() => {
   }
 
   return {
-    SERVER, store, playerId, isOnline, connect,
+    SERVER, store, playerId, isOnline, connect, mine,
     name: () => (store.get("ace-name") || "").slice(0, 20),
     setName: n => store.set("ace-name", n.trim().slice(0, 20)),
   };
