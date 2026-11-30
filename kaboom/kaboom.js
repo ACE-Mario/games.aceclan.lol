@@ -478,6 +478,7 @@
       { key: "lives", label: "Hearts each", choices: [["3", "3 hearts"], ["2", "2 hearts (quick)"], ["4", "4 hearts"], ["5", "5 hearts (long game)"]] },
       { key: "fuse", label: "Fuse", choices: [["normal", "Normal fuse"], ["short", "Short fuse (frantic)"], ["long", "Long fuse (relaxed)"]] },
       { key: "start", label: "Letters", choices: [["1", "Start easy, get harder"], ["0", "Start very easy (kids, new players)"], ["2", "Start hard"], ["3", "Brutal from the start"]] },
+      { key: "hold", label: "Time after a pass", choices: [["auto", "Fuse's own (4 s normal, 3 short, 5 long)"], ["2", "At least 2 s after a pass"], ["3", "At least 3 s"], ["4", "At least 4 s"], ["5", "At least 5 s"], ["6", "At least 6 s"], ["8", "At least 8 s"], ["10", "At least 10 s"], ["0", "None (it can blow the moment it lands)"]] },
     ],
     myTurn: s => s.phase === "lit" && s.turn === s.mySeat,
     seatTag: (i, s) => s.started && s.lives ? (s.lives[i] > 0 ? "♥".repeat(s.lives[i]) : "out") : "",
@@ -486,6 +487,7 @@
       <li>A lit bomb is handed to someone round the table. It has <b>letters on it</b>, like <b>AN</b> or <b>RTH</b>.</li>
       <li>If it's yours, type a real English word with those letters <b>together, in that order</b> (ANT, MONTH, EARTHLY…) and press <b>Enter</b> (or <b>Throw</b> on a phone). The bomb flies to the next player with new letters.</li>
       <li>The fuse is <b>secret</b>. It could go after 6 seconds or after 40. Whoever is holding it when it blows <b>loses a heart</b>. Lose them all and you're out.</li>
+      <li>When the bomb reaches you, you always get a few seconds before it can blow (the leader picks how long under <b>Time after a pass</b>).</li>
       <li>No word can be used twice in a game. Everyone can see what the holder is typing.</li>
       <li>A word of <b>11 or more letters</b> wins back a heart (up to what you started with).</li>
       <li>It gets hotter as you go: rarer letters, and shorter fuses after every blast. Last one standing wins.</li>

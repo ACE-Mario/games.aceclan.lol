@@ -9,7 +9,8 @@ with a heart left wins.
 
 - A word can only be used once per game, by anyone.
 - It gets harder as the game goes on: rarer letter groups and shorter fuses after each blast.
-- Every holder gets a few seconds at least, so a bomb never goes off the instant it lands.
+- Every holder gets a few seconds at least, so a bomb never goes off the instant it lands (the
+  leader can set that minimum, or switch it off).
 - A long word (11+ letters) wins back a heart, up to what everyone started with.
 
 Words: kaboom/words.txt.gz, about 115,000 English words from SCOWL (spelling lists by Kevin
@@ -102,6 +103,9 @@ class Kaboom(SeatedGame):
         "fuse": [("normal", "Normal fuse"), ("short", "Short fuse (frantic)"), ("long", "Long fuse (relaxed)")],
         "start": [("1", "Start easy, get harder"), ("0", "Start very easy (kids, new players)"),
                   ("2", "Start hard"), ("3", "Brutal from the start")],
+        "hold": [("auto", "Fuse's own (4 s normal, 3 short, 5 long)"), ("2", "At least 2 s after a pass"),
+                 ("3", "At least 3 s"), ("4", "At least 4 s"), ("5", "At least 5 s"), ("6", "At least 6 s"),
+                 ("8", "At least 8 s"), ("10", "At least 10 s"), ("0", "None (it can blow the moment it lands)")],
     }
     lobby_text = "Take a seat, then the leader lights the first bomb."
 
@@ -164,6 +168,9 @@ class Kaboom(SeatedGame):
         f = FUSES.get(s["options"]["fuse"], FUSES["normal"])
         hi = max(f["floor"], f["hi"] - f["drop"] * s["blasts"])
         lo = min(f["lo"], hi - 4)
+        hold = s["options"].get("hold", "auto")
+        if hold != "auto":                         # the leader picked a fixed minimum
+            return random.uniform(lo, hi), float(hold)
         return random.uniform(lo, hi), f["hold"] if s["blasts"] < 4 else max(2.2, f["hold"] - 1)
 
     def _light(self, room, s, now):
