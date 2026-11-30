@@ -1,6 +1,6 @@
 # ACE Cryptic clue bank, part 4.
 
-SPACESHIP | Room vessel for a [rocket] | SPACE{room} + SHIP{vessel}
+SPACESHIP | Room on a vessel? That's a [rocket] | SPACE{room} + SHIP{vessel}
 STARBOARD | Lead committee on the [right side of a ship] | STAR{lead} + BOARD{committee}
 BANDSTAND | Group endure the [park platform] | BAND{group} + STAND{endure}
 DRAGONFLY | Fierce woman's zip on an [insect] | DRAGON{fierce woman} + FLY{zip}
@@ -19,10 +19,10 @@ FIREWORK | Sack job for a [rocket] | FIRE{sack} + WORK{job}
 PATCHWORK | Mend function in a [quilt] | PATCH{mend} + WORK{function}
 TIMETABLE | Sentence list? [Schedule] | TIME{sentence} + TABLE{list}
 BRAINWAVE | Mind breaker? A [sudden idea] | BRAIN{mind} + WAVE{breaker}
-PINSTRIPE | Brooch band on a [suit pattern] | PIN{brooch} + STRIPE{band}
+PINSTRIPE | Fix a band on a [suit pattern] | PIN{fix} + STRIPE{band}
 MOUSETRAP | Timid one's mouth? A [snare for a rodent] | MOUSE{timid one} + TRAP{mouth}
 SUNFLOWER | Star river? [Tall yellow bloom] | SUN{star} + FLOWER{river, a thing that flows}
-BLUEBELL | Sad ring for a [woodland flower] | BLUE{sad} + BELL{ring}
+BLUEBELL | Feeling down? Call a [woodland flower] | BLUE{down} + BELL{call}
 BUTTERCUP | Spread trophy for a [yellow flower] | BUTTER{spread} + CUP{trophy}
 SNOWDROP | Flakes fall for an [early flower] | SNOW{flakes} + DROP{fall}
 PRIMROSE | Prudish, got up as a [pale flower] | PRIM{prudish} + ROSE{got up}
@@ -47,10 +47,10 @@ TROUT | Time to defeat a [river fish] | T{time} + ROUT{defeat}
 SQUID | Son's pound for a [tentacled creature] | S{son} + QUID{pound}
 SHARK | Son, listen! A [predator] | S{son} + HARK{listen}
 WHALE | Wife healthy as a [big swimmer] | W{wife} + HALE{healthy}
-SEAL | [Close] [marine mammal] | dd
+SEAL | Sale rearranged? [Close] it! | anag(SALE)
 BLANKET | Empty alien's [bedcover] | BLANK{empty} + ET{alien}
 PICKET | Choose alien [demonstrator] | PICK{choose} + ET{alien}
-TORRENT | Hill tear for a [flood] | TOR{hill} + RENT{tear}
+TORRENT | Hill split by a [flood] | TOR{hill} + RENT{split}
 PARASITE | Soldier's location for a [freeloader] | PARA{soldier} + SITE{location}
 PARAMOUNT | Soldier's horse is [supreme] | PARA{soldier} + MOUNT{horse}
 PARAPET | Soldier's favourite [wall along a roof] | PARA{soldier} + PET{favourite}
@@ -88,7 +88,7 @@ DESERT | [Abandon] the [Sahara, say] | dd
 RELAX | About slack? [Unwind] | RE{about} + LAX{slack}
 SCOLD | Son's chill? [Tell off] | S{son} + COLD{chill}
 WANDER | Wife and Queen [roam] | W{wife} + AND + ER{Queen}
-DART | [Missile] to [dash] | dd
+DART | Drat! Upset by a [missile] | anag(DRAT)
 DASH | [Hurry]! [Drat]! | dd
 GALLOP | Nerve work at a [fast pace] | GALL{nerve} + OP{work}
 TROT | Time for nonsense? [Jog] | T{time} + ROT{nonsense}
@@ -96,15 +96,15 @@ CANTER | Hypocrisy, hesitation in a [steady pace] | CANT{hypocrisy} + ER{hesitat
 MARCH | [Month] to [walk in step] | dd
 PERCH | [Fish] [roost] | dd
 MORSE CODE | Come doers, sending [dots and dashes] | anag(COME + DOERS)
-PRESBYTERIAN | Best in prayer, oddly, a [Scottish churchgoer] | anag(BEST + IN + PRAYER)
+PRESBYTERIAN | Best in prayer, wildly, a [Scottish churchgoer] | anag(BEST + IN + PRAYER)
 CONSIDERATE | Care is noted, unusually, when [thoughtful] | anag(CARE + IS + NOTED)
 ANIMOSITY | Is no amity, broken, showing [hostility] | anag(IS + NO + AMITY)
 MARRIED | Admirer stirred? [Wed]! | anag(ADMIRER)
 PUNISHMENT | Nine thumps, delivered as [penalty] | anag(NINE + THUMPS)
-EVANGELIST | Evil's agent, oddly, a [preacher] | anag(EVILS + AGENT)
-EARL | [Nobleman] near London, in part | hid
+EVANGELIST | Evil agents converted into a [preacher] | anag(EVIL + AGENTS)
+EARL | [Nobleman] in a real mess | anag(REAL)
 EMIR | [Ruler] in the mirror | hid
-AGENT | [Spy] in magenta | hid
+AGENT | Age, new and tense, for a [spy] | AGE + N{new} + T{tense}
 SATIN | [Smooth fabric] was a tiny bit hidden | hid
 DENIM | [Jeans material] in golden image | hid
 EMIT | Time to turn back and [give off] | rev(TIME)

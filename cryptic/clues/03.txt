@@ -1,10 +1,10 @@
 # ACE Cryptic clue bank, part 3.
 
-CHAMPION | Chew particle? [Winner]! | CHAMP{chew} + ION{particle}
-CARNATION | Vehicle country? It's a [flower] | CAR{vehicle} + NATION{country}
+CHAMPION | Munch on a particle? You're the [winner]! | CHAMP{munch} + ION{particle}
+CARNATION | Motor and country make a [flower] | CAR{motor} + NATION{country}
 PINEAPPLE | Long for fruit? Have a [tropical fruit] | PINE{long} + APPLE{fruit}
 BLACKMAIL | Dark post leads to [extortion] | BLACK{dark} + MAIL{post}
-BUTTERFLY | Spread zip for a [swimming stroke] | BUTTER{spread} + FLY{zip}
+BUTTERFLY | Flatter, then flee, doing a [swimming stroke] | BUTTER{flatter} + FLY{flee}
 HANDBAG | Help catch a [purse] | HAND{help} + BAG{catch}
 BACKFIRE | Support sack? It may [go wrong] | BACK{support} + FIRE{sack}
 PASSWORD | Go by promise? Need a [secret code] | PASS{go by} + WORD{promise}
@@ -18,9 +18,9 @@ HEADSTRONG | Boss powerful and [obstinate] | HEAD{boss} + STRONG{powerful}
 BOOMERANG | Roar, age, no good: [it comes back to you] | BOOM{roar} + ERA{age} + NG{no good}
 TRAMPOLINE | Vagrant to ring queue for a [bouncer] | TRAMP{vagrant} + O{ring} + LINE{queue}
 EARMARK | Organ sign to [set aside] | EAR{organ} + MARK{sign}
-SHORTBREAD | Brief money for a [biscuit] | SHORT{brief} + BREAD{money}
+SHORTBREAD | Lacking cash, buy a [biscuit] | SHORT{lacking} + BREAD{cash}
 HONEYMOON | Darling satellite for a [wedding trip] | HONEY{darling} + MOON{satellite}
-BOOTLEG | Kick limb, [illegal] | BOOT{kick} + LEG{limb}
+BOOTLEG | Kick limb? That's [illegal]! | BOOT{kick} + LEG{limb}
 SCAPEGOAT | Small headland animal is the [fall guy] | S{small} + CAPE{headland} + GOAT{animal}
 PEPPERMINT | Pelt a fortune? Have a [sweet] | PEPPER{pelt} + MINT{fortune}
 DIPLOMAT | Swim, look, rug: [ambassador] | DIP{swim} + LO{look} + MAT{rug}
@@ -34,8 +34,8 @@ CAPITAL | Hat with sex appeal for Al in [London, say] | CAP{hat} + IT{sex appeal
 CARBON | Motor good in Paris? [Element] | CAR{motor} + BON{good, in French}
 COPPER | [Metal] [policeman] | dd
 MERCURY | [Planet] or [liquid metal] | dd
-IRON | [Press] [metal] | dd
-LEAD | [Guide] [heavy metal] | dd
+IRON | Seaweed returned to [press] | rev(NORI{seaweed})
+LEAD | Shuffle deal to [go first] | anag(DEAL)
 RESTFUL | Fluster disturbed, yet [calming] | anag(FLUSTER)
 STRANGE | Garnets set off? [Odd] | anag(GARNETS)
 DEALER | Leader rejigged as a [card distributor] | anag(LEADER)
@@ -62,10 +62,10 @@ SMART | Trams return? Look [stylish] | rev(TRAMS)
 TUBA | Abut, from the other side, a [brass instrument] | rev(ABUT)
 SPAN | Naps back over the [width] | rev(NAPS)
 SLAP | Pals turn to [smack] | rev(PALS)
-SNIP | Pins back for a [bargain] | rev(PINS)
+SNIP | Pins upset? A [bargain]! | anag(PINS)
 RECAP | Pacer back to [sum up] | rev(PACER)
 CRICKET | [Insect] [game] | dd
-PALM | [Tree] in the [hand] | dd
+PALM | Lamp shattered by a [tree] | anag(LAMP)
 CLUB | [Bat] [society] | dd
 POST | [Mail] [pole] | dd
 SINK | [Basin] to [go under] | dd
@@ -80,7 +80,7 @@ TRAMP | [Vagrant] on a [hike] | dd
 BOXER | [Fighter] or [dog] | dd
 SPIRIT | [Ghost] [whisky] | dd
 COACH | [Bus] [trainer] | dd
-CHEST | [Box] or [torso] | dd
+CHEST | [Box] found in each estate | hid
 ORGAN | [Liver, say] or [instrument] | dd
 RANGE | [Cooker]'s [scope] | dd
 RECORD | [Disc] that's the [best ever] | dd
@@ -101,7 +101,7 @@ BILLION | Account particle? [A thousand million] | BILL{account} + ION{particle}
 SHALLOW | Show includes everyone? It's [superficial] | ins(ALL{everyone}, SHOW)
 BARELY | Graduate to depend, [only just] | BA{graduate} + RELY{depend}
 PANIC | Photo holding an [alarm] | ins(AN, PIC{photo})
-COCKTAIL | Rooster's rear for a [mixed drink] | COCK{rooster} + TAIL{rear}
+COCKTAIL | Bird's rear end? A [mixed drink]! | COCK{bird} + TAIL{rear end}
 PARISH | French capital, hot, in the [church district] | PARIS{French capital} + H{hot}
 BOTTOM | Dry in boom? [Rear] | ins(TT{dry}, BOOM)
 COLLEGE | Cabbage holding leg at the [university] | ins(LEG, COLE{cabbage})
@@ -110,7 +110,7 @@ PERFORM | Each class must [act] | PER{each} + FORM{class}
 OUTLOOK | Away look? [Prospect] | OUT{away} + LOOK
 RESEARCH | About hunt? [Study] | RE{about} + SEARCH{hunt}
 BACKPACK | Support group's [rucksack] | BACK{support} + PACK{group}
-PORTABLE | Wine competent? It's [easily carried] | PORT{wine} + ABLE{competent}
+PORTABLE | Fortified wine fit and [easy to carry] | PORT{fortified wine} + ABLE{fit}
 SHINE | She's in, to [polish] | ins(IN, SHE)
 RALLY | Right friend to [gather] | R{right} + ALLY{friend}
 SCREW | Small team to [twist] | S{small} + CREW{team}
@@ -122,7 +122,7 @@ ENFORCE | Measure strength to [impose] | EN{measure} + FORCE{strength}
 MASSAGE | Service era? A [rub-down] | MASS{service} + AGE{era}
 BILLBOARD | Account committee's [advertising sign] | BILL{account} + BOARD{committee}
 TRADEMARK | Business sign? [Logo] | TRADE{business} + MARK{sign}
-AIRLINE | Tune queue for a [carrier] | AIR{tune} + LINE{queue}
+AIRLINE | Melody line for a [carrier] | AIR{melody} + LINE
 ACTION | Law particle? [Deed] | ACT{law} + ION{particle}
 COMBINE | Arrive with bin inside to [merge] | ins(BIN, COME{arrive})
 WITHSTAND | Alongside position to [resist] | WITH{alongside} + STAND{position}

@@ -134,7 +134,7 @@ ORDEAL | [Trial] of gold trade | OR{gold} + DEAL{trade}
 PANTRY | Criticise attempt in the [larder] | PAN{criticise} + TRY{attempt}
 MOTHBALL | Insect dance to [put on hold] | MOTH{insect} + BALL{dance}
 ONSET | Working group at the [start] | ON{working} + SET{group}
-OFFSET | Bad group to [counterbalance] | OFF{bad} + SET{group}
+OFFSET | Rotten lot to [counterbalance] | OFF{rotten} + SET{lot}
 MENACE | Soldiers' expert is a [threat] | MEN{soldiers} + ACE{expert}
 CANTEEN | Tin adolescent in the [mess hall] | CAN{tin} + TEEN{adolescent}
 PARSNIP | Averages bite of [root vegetable] | PARS{averages} + NIP{bite}
@@ -168,7 +168,7 @@ SPOT | Tops turned over a [pimple] | rev(TOPS)
 WOLF | Flow back for a [pack animal] | rev(FLOW)
 GOLF | Flog, sent back, for a [round on the course] | rev(FLOG)
 STRAP | Parts turned for a [band] | rev(PARTS)
-STEW | Wets back in the [casserole] | rev(WETS)
+STEW | [Casserole] made with best ewe, in part | hid
 SNORER | [A sound sleeper?] | cd
 ASTRONAUT | [One taking up space?] | cd
 UMBRELLA | [It goes up when the rain comes down] | cd
