@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Cryptic</title>
+<meta name="description" content="Proper cryptic crosswords that the whole group solves together on one shared grid. An ACE Clan game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../shared/stage.css?v=20261129">
+<link rel="stylesheet" href="style.css?v=20261130">
+</head>
+<body class="cx-page">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Crossword">
+    <div id="shelf" class="cx-shelf" hidden></div>
+    <div id="play" class="cx-play" hidden>
+      <div class="cx-bar">
+        <span id="title" class="cx-title"></span>
+        <span id="progress" class="cx-progress"></span>
+        <span id="timer" class="cx-timer">0:00</span>
+        <ul id="people" class="cx-people" aria-label="Who's solving"></ul>
+      </div>
+      <div class="cx-paper">
+        <div id="grid" class="cx-grid" role="grid" aria-label="Crossword grid"></div>
+        <div id="done" class="cx-done" hidden></div>
+      </div>
+      <div id="keys" class="cx-keys" hidden></div>
+      <div class="cx-side">
+        <div id="current" class="cx-current" aria-live="polite"></div>
+        <div class="cx-tools" id="tools">
+          <button class="cx-tool" type="button" data-do="check-word">Check word</button>
+          <button class="cx-tool" type="button" data-do="check-all">Check grid</button>
+          <button class="cx-tool" type="button" data-do="reveal-letter">Reveal letter</button>
+          <button class="cx-tool" type="button" data-do="reveal-word">Reveal word</button>
+          <button class="cx-tool" type="button" data-do="hint">Hint</button>
+          <button class="cx-tool wheel-btn" type="button" data-do="wheel" title="Letter wheel: jumble letters to help with anagrams">Letter wheel</button>
+        </div>
+        <div class="cx-lists" id="lists">
+          <section><h3>Across</h3><ol id="across" class="cx-list"></ol></section>
+          <section><h3>Down</h3><ol id="down" class="cx-list"></ol></section>
+        </div>
+      </div>
+    </div>
+    <div id="wheel" class="cx-wheel" hidden>
+      <div class="cx-wheel-card">
+        <h3>Letter wheel</h3>
+        <p class="muted small">Type the letters you think are being mixed up. Only you can see this.</p>
+        <input id="wheelIn" maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. SILENT">
+        <div id="wheelRing" class="cx-ring"></div>
+        <div class="row"><button id="wheelMix" class="btn" type="button">Shuffle</button><button id="wheelClose" class="btn primary" type="button">Close</button></div>
+      </div>
+    </div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Cryptic</footer>
+
+<script src="../shared/discord-game.js?v=20261129b"></script>
+<script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../shared/live.js?v=20261129"></script>
+<script src="../shared/fx.js?v=20261129"></script>
+<script src="../shared/stage.js?v=20261129"></script>
+<script src="../shared/room.js?v=20261129"></script>
+<script src="cryptic.js?v=20261130"></script>
+</body>
+</html>

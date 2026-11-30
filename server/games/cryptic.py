@@ -1,0 +1,449 @@
+"""ACE Cryptic: numbered cryptic crosswords that a whole room solves together on one grid.
+
+Everyone types into the same grid at once and sees each other's letters (in their own colour)
+and where each other's cursor is. The server keeps the answers to itself. With "ticks" on, an
+answer gets a tick (and is locked) as soon as it's right, with who solved it and how the clue
+works; with ticks off you only find out when you Check. Help: Check a word or the grid (marks
+wrong letters), Reveal a letter or a word, and Hint (underlines the clue's definition).
+
+Puzzles come from cryptic/puzzles.json, built from the clue bank by cryptic/tools/build_puzzles.py.
+Progress on each puzzle is saved to server/saved/cryptic.json, so a puzzle half done can be picked
+up again later (or after a restart), and finished puzzles are remembered with their time.
+"""
+import json
+import os
+import random
+import re
+import threading
+import time
+
+from .base import SeatedGame
+
+SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PUZZLES = os.path.join(SITE, "cryptic", "puzzles.json")
+SAVE = os.environ.get("ACE_CRYPTIC_SAVE") or os.path.join(SITE, "server", "saved", "cryptic.json")
+SAVE_AFTER = 4
+_lock = threading.Lock()
+_cache = {"mtime": None, "puzzles": []}
+
+
+def puzzles():
+    try:
+        mtime = os.path.getmtime(PUZZLES)
+    except OSError:
+        return []
+    if _cache["mtime"] != mtime:
+        try:
+            with open(PUZZLES, encoding="utf-8") as f:
+                _cache["puzzles"] = json.load(f)["puzzles"]
+            _cache["mtime"] = mtime
+        except (OSError, ValueError, KeyError):
+            return _cache["puzzles"]
+    return _cache["puzzles"]
+
+
+def load_save():
+    try:
+        with open(SAVE, encoding="utf-8") as f:
+            data = json.load(f)
+        return {"done": data.get("done", {}), "progress": data.get("progress", {})}
+    except (OSError, ValueError):
+        return {"done": {}, "progress": {}}
+
+
+def write_save(data):
+    with _lock:
+        try:
+            os.makedirs(os.path.dirname(SAVE), exist_ok=True)
+            tmp = SAVE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, SAVE)
+        except OSError as e:
+            print(time.strftime("%H:%M:%S"), f"cryptic progress not saved: {e!r}", flush=True)
+
+
+def clean_clue(text):
+    return text.replace("[", "").replace("]", "")
+
+
+def definitions(text):
+    return re.findall(r"\[([^\]]+)\]", text)
+
+
+def clock(secs):
+    secs = int(secs)
+    h, m, s = secs // 3600, secs // 60 % 60, secs % 60
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+class Cryptic(SeatedGame):
+    id = "cryptic"
+    name = "ACE Cryptic"
+    min_players = 1
+    max_players = 30
+    late_join = True
+    lobby_text = "Pick a crossword and start. Everyone in the room fills in the same grid."
+
+    @property
+    def options(self):
+        saved = load_save()
+        pick = [("next", "Next one we haven't finished"), ("random", "A random unfinished one")]
+        for p in puzzles():
+            no = str(p["no"])
+            tag = ""
+            if no in saved["done"]:
+                tag = f" (done in {clock(saved['done'][no].get('secs', 0))})"
+            elif no in saved["progress"] and saved["progress"][no].get("fill"):
+                tag = " (half done)"
+            pick.append((no, f"No. {no}{tag}"))
+        return {
+            "puzzle": pick,
+            "ticks": [("on", "Tick answers as soon as they're right"), ("off", "No ticks: use Check")],
+            "help": [("on", "Check, reveal and hints allowed"), ("off", "No help at all")],
+        }
+
+    # ---- Starting a puzzle ---------------------------------------------------------------
+    def begin(self, room, s):
+        all_p = puzzles()
+        if not all_p:
+            return "No puzzles found. Build them with cryptic/tools/build_puzzles.py."
+        saved = load_save()
+        pick = s["options"]["puzzle"]
+        if pick in ("next", "random"):
+            todo = [p for p in all_p if str(p["no"]) not in saved["done"]] or all_p
+            started = [p for p in todo if saved["progress"].get(str(p["no"]), {}).get("fill")]
+            puzzle = (started or todo)[0] if pick == "next" else random.choice(todo)
+        else:
+            puzzle = next((p for p in all_p if str(p["no"]) == pick), all_p[0])
+        no = str(puzzle["no"])
+        prog = saved["progress"].get(no, {})
+        if no in saved["done"]:
+            prog = {}                                    # a finished one starts again from empty
+        size = puzzle["size"]
+        answer = {}
+        for e in puzzle["entries"]:
+            for i, ch in enumerate(e["answer"]):
+                r, c = (e["row"], e["col"] + i) if e["dir"] == "a" else (e["row"] + i, e["col"])
+                answer[f"{r},{c}"] = ch
+        s.update({
+            "phase": "solving", "no": no, "size": size, "answer": answer,
+            "entries": puzzle["entries"],
+            "fill": {k: v for k, v in prog.get("fill", {}).items() if k in answer},
+            "by": {k: v for k, v in prog.get("by", {}).items() if k in answer},
+            "names": dict(prog.get("names", {})),
+            "revealed": [k for k in prog.get("revealed", []) if k in answer],
+            "hints": [i for i in prog.get("hints", []) if isinstance(i, int)],
+            "solved": {int(k): v for k, v in prog.get("solved", {}).items()},
+            "wrong": [], "checks": int(prog.get("checks", 0)), "reveals": int(prog.get("reveals", 0)),
+            "secs": float(prog.get("secs", 0)), "t0": time.time(), "dirty": 0,
+        })
+        for pid in s["seats"]:
+            s["names"][pid] = room.players.get(pid, {}).get("name", "Someone")
+        self._tick_solved(room, s, None)
+        if prog.get("fill"):
+            self._log(s, f"Back to Cryptic No. {no}, where you left off ({len(s['solved'])} of "
+                         f"{len(s['entries'])} answers in). Good luck!", "go")
+        else:
+            self._log(s, f"Cryptic No. {no}: {len(s['entries'])} clues. Good luck!", "go")
+        self._save(s, now=True)
+        return None
+
+    def joined(self, room, s, pid):
+        if self.in_game(s) and pid not in s["seats"]:
+            s["seats"].append(pid)
+        if self.in_game(s):
+            s["names"][pid] = room.players.get(pid, {}).get("name", "Someone")
+
+    # ---- Helpers -------------------------------------------------------------------------
+    @staticmethod
+    def cells_of(e):
+        return [f"{e['row']},{e['col'] + i}" if e["dir"] == "a" else f"{e['row'] + i},{e['col']}"
+                for i in range(len(e["answer"]))]
+
+    def _locked(self, s, key):
+        if key in s["revealed"]:
+            return True
+        if s["options"]["ticks"] == "on":
+            return any(key in self.cells_of(s["entries"][i]) for i in s["solved"])
+        return False
+
+    def _tick_solved(self, room, s, pid):
+        """Note entries that are now completely right (and who finished them)."""
+        newly = []
+        for i, e in enumerate(s["entries"]):
+            if i in s["solved"]:
+                continue
+            if all(s["fill"].get(k) == s["answer"][k] for k in self.cells_of(e)):
+                who = pid or s["by"].get(self.cells_of(e)[-1]) or ""
+                revealed = all(k in s["revealed"] for k in self.cells_of(e))
+                s["solved"][i] = "" if revealed else who
+                newly.append(i)
+        return newly
+
+    def _elapsed(self, s):
+        return s["secs"] + (time.time() - s["t0"] if self.in_game(s) else 0)
+
+    def _save(self, s, now=False):
+        s["dirty"] = time.time() if not now else 0
+        if not now:
+            return
+        data = load_save()
+        no = s.get("no")
+        if not no:
+            return
+        if s.get("phase") == "done" and s.get("finished"):
+            data["done"][no] = {"secs": round(s["final_secs"]), "when": int(time.time()),
+                                "players": sorted(set(s["names"].values())),
+                                "checks": s["checks"], "reveals": s["reveals"]}
+            data["progress"].pop(no, None)
+        else:
+            data["progress"][no] = {"fill": s["fill"], "by": s["by"], "names": s["names"],
+                                    "revealed": s["revealed"], "hints": s["hints"],
+                                    "solved": {str(k): v for k, v in s["solved"].items()},
+                                    "checks": s["checks"], "reveals": s["reveals"],
+                                    "secs": round(self._elapsed(s)), "when": int(time.time())}
+        write_save(data)
+
+    def tick(self, room, now):
+        s = room.state
+        if s.get("dirty") and now - s["dirty"] > SAVE_AFTER:
+            self._save(s, now=True)
+        return False
+
+    def _finish(self, room, s):
+        s["final_secs"] = round(self._elapsed(s))
+        s["secs"] = s["final_secs"]
+        s["phase"] = "done"
+        s["finished"] = True
+        counts = {}
+        for i, who in s["solved"].items():
+            if who:
+                counts[who] = counts.get(who, 0) + 1
+        best = max(counts.values()) if counts else 0
+        stars = [s["names"].get(p, "Someone") for p, n in counts.items() if n == best and best]
+        extra = []
+        if s["checks"]:
+            extra.append(f"{s['checks']} check{'s' if s['checks'] != 1 else ''}")
+        if s["reveals"]:
+            extra.append(f"{s['reveals']} reveal{'s' if s['reveals'] != 1 else ''}")
+        how = f" with {' and '.join(extra)}" if extra else " with no help"
+        star = f" Most answers: {' and '.join(stars)} ({best})." if stars else ""
+        self.finish(s, None, f"Cryptic No. {s['no']} solved in {clock(s['final_secs'])}{how}!{star}", "win")
+        self._save(s, now=True)
+
+    # ---- Moves ---------------------------------------------------------------------------
+    def play(self, room, s, pid, action, data):
+        if s.get("phase") != "solving":
+            return "The puzzle is finished."
+        name = room.players[pid]["name"]
+        s["names"][pid] = name
+        helps = s["options"]["help"] == "on"
+
+        if action == "fill":
+            changes = data.get("cells")
+            if not isinstance(changes, list) or not changes or len(changes) > 15:
+                return "Nothing to fill."
+            changed = False
+            for item in changes:
+                if not isinstance(item, (list, tuple)) or len(item) != 2:
+                    continue
+                key, ch = str(item[0]), str(item[1] or "").upper()[:1]
+                if key not in s["answer"] or (ch and not ch.isalpha()) or self._locked(s, key):
+                    continue
+                if ch:
+                    if s["fill"].get(key) != ch:
+                        s["fill"][key] = ch
+                        s["by"][key] = pid
+                        changed = True
+                elif key in s["fill"]:
+                    s["fill"].pop(key)
+                    s["by"].pop(key, None)
+                    changed = True
+                if key in s["wrong"]:
+                    s["wrong"].remove(key)
+            if not changed:
+                return None
+            newly = self._tick_solved(room, s, pid)
+            if s["options"]["ticks"] == "on":
+                for i in newly:
+                    e = s["entries"][i]
+                    self._log(s, f"{name} got {e['num']} {'across' if e['dir'] == 'a' else 'down'}: "
+                                 f"{e['answer']}.", "good")
+            self._save(s)
+            if all(s["fill"].get(k) == v for k, v in s["answer"].items()):
+                self._finish(room, s)
+            return None
+
+        if action in ("check", "reveal", "hint") and not helps:
+            return "Help is switched off for this puzzle."
+
+        if action == "check":
+            keys = self._target(s, data)
+            if keys is None:
+                return "Pick a clue to check."
+            wrong = [k for k in keys if s["fill"].get(k) and s["fill"][k] != s["answer"][k]]
+            s["wrong"] = sorted(set(s["wrong"]) | set(wrong))
+            s["checks"] += 1
+            what = "the whole grid" if data.get("all") else self._label(s, data)
+            if wrong:
+                self._log(s, f"{name} checked {what}: {len(wrong)} wrong letter{'s' if len(wrong) != 1 else ''}.", "bad")
+            else:
+                self._log(s, f"{name} checked {what}: nothing wrong so far.", "good")
+            self._save(s)
+            return None
+
+        if action == "reveal":
+            if data.get("cell") is not None:
+                key = str(data.get("cell"))
+                if key not in s["answer"]:
+                    return "Pick a square to reveal."
+                keys = [key]
+                what = "a letter"
+            else:
+                keys = self._target(s, data)
+                if keys is None:
+                    return "Pick a clue to reveal."
+                what = self._label(s, data)
+            keys = [k for k in keys if s["fill"].get(k) != s["answer"][k] or k not in s["revealed"]]
+            if not keys:
+                return None
+            for k in keys:
+                s["fill"][k] = s["answer"][k]
+                s["by"][k] = pid
+                if k not in s["revealed"]:
+                    s["revealed"].append(k)
+                if k in s["wrong"]:
+                    s["wrong"].remove(k)
+            s["reveals"] += 1
+            self._log(s, f"{name} revealed {what}.", "admin")
+            self._tick_solved(room, s, None)
+            self._save(s)
+            if all(s["fill"].get(k) == v for k, v in s["answer"].items()):
+                self._finish(room, s)
+            return None
+
+        if action == "hint":
+            i = self._index(s, data)
+            if i is None:
+                return "Pick a clue for a hint."
+            if i not in s["hints"]:
+                s["hints"].append(i)
+                e = s["entries"][i]
+                self._log(s, f"{name} asked for a hint on {e['num']} {'across' if e['dir'] == 'a' else 'down'}.", "admin")
+                self._save(s)
+            return None
+
+        if action == "clear_wrong":
+            s["wrong"] = []
+            return None
+
+        return "Unknown move."
+
+    def _index(self, s, data):
+        try:
+            i = int(data.get("entry"))
+        except (TypeError, ValueError):
+            return None
+        return i if 0 <= i < len(s["entries"]) else None
+
+    def _target(self, s, data):
+        if data.get("all"):
+            return list(s["answer"])
+        i = self._index(s, data)
+        return self.cells_of(s["entries"][i]) if i is not None else None
+
+    def _label(self, s, data):
+        i = self._index(s, data)
+        if i is None:
+            return "the grid"
+        e = s["entries"][i]
+        return f"{e['num']} {'across' if e['dir'] == 'a' else 'down'}"
+
+    def skip(self, room, s):
+        return "There are no turns in a crossword."
+
+    def handle(self, room, pid, action, data):
+        if action == "admin_end" and self.in_game(room.state) and room.is_host(pid):
+            s = room.state
+            s["secs"] = self._elapsed(s)
+            self._save(s, now=True)                    # keep progress: it can be carried on later
+            s["phase"] = "done"
+            s["over"] = True
+            s["result"] = f"Stopped for now. Pick No. {s['no']} again (or Next) to carry on."
+            self._log(s, f"[Admin] {room.players[pid]['name']} stopped the puzzle. Progress is saved.", "admin")
+            return None
+        if action == "admin_reveal_all":
+            s = room.state
+            if not room.is_host(pid):
+                return "Only the leader can reveal the whole grid."
+            if not self.in_game(s):
+                return "There's no puzzle on."
+            for k, v in s["answer"].items():
+                if s["fill"].get(k) != v:
+                    s["fill"][k] = v
+                    s["by"][k] = pid
+                    s["revealed"].append(k)
+            s["reveals"] += 1
+            self._tick_solved(room, s, None)
+            self._log(s, f"[Admin] {room.players[pid]['name']} revealed the whole grid.", "admin")
+            s["final_secs"] = self._elapsed(s)
+            s["secs"] = s["final_secs"]
+            s["phase"] = "done"
+            self.finish(s, None, f"Cryptic No. {s['no']}: the leader revealed the answers after "
+                                 f"{clock(s['final_secs'])}.", "")
+            data_ = load_save()
+            data_["progress"].pop(s["no"], None)
+            write_save(data_)
+            return None
+        return super().handle(room, pid, action, data)
+
+    # ---- Live cursors --------------------------------------------------------------------
+    def relay(self, room, pid, data):
+        if data.get("type") != "cursor" or not self.in_game(room.state):
+            return None
+        key = str(data.get("cell", ""))[:8]
+        d = "d" if data.get("dir") == "d" else "a"
+        return {"type": "cursor", "id": pid, "cell": key, "dir": d}
+
+    # ---- What players see ----------------------------------------------------------------
+    def game_view(self, room, s, pid):
+        shelf = None
+        if not self.in_game(s):
+            saved = load_save()
+            shelf = []
+            for p in puzzles():
+                no = str(p["no"])
+                d, g = saved["done"].get(no), saved["progress"].get(no)
+                shelf.append({"no": p["no"], "clues": len(p["entries"]),
+                              "done": round(d["secs"]) if d else None,
+                              "half": len(g.get("solved", {})) if (g and g.get("fill") and not d) else None})
+        if not s.get("no"):
+            return {"phase": "lobby", "shelf": shelf}
+        ticks = s["options"]["ticks"] == "on"
+        over = s.get("phase") == "done"
+        shown_solved = {i: who for i, who in s["solved"].items()} if (ticks or over) else {}
+        entries = []
+        for i, e in enumerate(s["entries"]):
+            item = {"num": e["num"], "dir": e["dir"], "row": e["row"], "col": e["col"],
+                    "len": len(e["answer"]), "clue": clean_clue(e["clue"]), "enum": e["enum"]}
+            if i in s["hints"] or over:
+                item["defs"] = definitions(e["clue"])
+            if i in shown_solved:
+                who = shown_solved[i]
+                item["solved"] = True
+                item["by"] = s["names"].get(who, "") if who else ""
+                item["how"] = e["how"]
+                item["answer"] = e["answer"]
+            entries.append(item)
+        cells = sorted(s["answer"])
+        out = {
+            "phase": s["phase"], "no": s["no"], "size": s["size"], "cells": cells, "entries": entries,
+            "fill": s["fill"], "by": s["by"], "revealed": s["revealed"], "wrong": s["wrong"],
+            "names": s["names"], "checks": s["checks"], "reveals": s["reveals"],
+            "elapsed": round(self._elapsed(s), 1), "running": self.in_game(s),
+            "ticks": ticks, "help": s["options"]["help"] == "on", "shelf": shelf,
+        }
+        if over and s.get("finished"):
+            out["finalSecs"] = round(s["final_secs"])
+        return out
