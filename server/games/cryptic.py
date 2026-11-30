@@ -10,6 +10,7 @@ Puzzles come from cryptic/puzzles.json, built from the clue bank by cryptic/tool
 Progress on each puzzle is saved to server/saved/cryptic.json, so a puzzle half done can be picked
 up again later (or after a restart), and finished puzzles are remembered with their time.
 """
+import hashlib
 import json
 import os
 import random
@@ -40,6 +41,13 @@ def puzzles():
         except (OSError, ValueError, KeyError):
             return _cache["puzzles"]
     return _cache["puzzles"]
+
+
+def save_key(p):
+    """Where a puzzle's progress is saved: its number plus a fingerprint of its answers, so a
+    rebuilt puzzle with the same number never picks up progress or a finish time from the old one."""
+    words = "|".join(f"{e['row']},{e['col']},{e['dir']},{e['answer']}" for e in p["entries"])
+    return f"{p['no']}-{hashlib.sha1(words.encode()).hexdigest()[:10]}"
 
 
 def load_save():
@@ -90,11 +98,11 @@ class Cryptic(SeatedGame):
         saved = load_save()
         pick = [("next", "Next one we haven't finished"), ("random", "A random unfinished one")]
         for p in puzzles():
-            no = str(p["no"])
+            no, key = str(p["no"]), save_key(p)
             tag = ""
-            if no in saved["done"]:
-                tag = f" (done in {clock(saved['done'][no].get('secs', 0))})"
-            elif no in saved["progress"] and saved["progress"][no].get("fill"):
+            if key in saved["done"]:
+                tag = f" (done in {clock(saved['done'][key].get('secs', 0))})"
+            elif key in saved["progress"] and saved["progress"][key].get("fill"):
                 tag = " (half done)"
             pick.append((no, f"No. {no}{tag}"))
         return {
@@ -111,14 +119,14 @@ class Cryptic(SeatedGame):
         saved = load_save()
         pick = s["options"]["puzzle"]
         if pick in ("next", "random"):
-            todo = [p for p in all_p if str(p["no"]) not in saved["done"]] or all_p
-            started = [p for p in todo if saved["progress"].get(str(p["no"]), {}).get("fill")]
+            todo = [p for p in all_p if save_key(p) not in saved["done"]] or all_p
+            started = [p for p in todo if saved["progress"].get(save_key(p), {}).get("fill")]
             puzzle = (started or todo)[0] if pick == "next" else random.choice(todo)
         else:
             puzzle = next((p for p in all_p if str(p["no"]) == pick), all_p[0])
-        no = str(puzzle["no"])
-        prog = saved["progress"].get(no, {})
-        if no in saved["done"]:
+        no, key = str(puzzle["no"]), save_key(puzzle)
+        prog = saved["progress"].get(key, {})
+        if key in saved["done"]:
             prog = {}                                    # a finished one starts again from empty
         size = puzzle["size"]
         answer = {}
@@ -127,7 +135,7 @@ class Cryptic(SeatedGame):
                 r, c = (e["row"], e["col"] + i) if e["dir"] == "a" else (e["row"] + i, e["col"])
                 answer[f"{r},{c}"] = ch
         s.update({
-            "phase": "solving", "no": no, "size": size, "answer": answer,
+            "phase": "solving", "no": no, "key": key, "size": size, "answer": answer,
             "entries": puzzle["entries"],
             "fill": {k: v for k, v in prog.get("fill", {}).items() if k in answer},
             "by": {k: v for k, v in prog.get("by", {}).items() if k in answer},
@@ -189,7 +197,7 @@ class Cryptic(SeatedGame):
         if not now:
             return
         data = load_save()
-        no = s.get("no")
+        no = s.get("key")
         if not no:
             return
         if s.get("phase") == "done" and s.get("finished"):
@@ -393,7 +401,7 @@ class Cryptic(SeatedGame):
             self.finish(s, None, f"Cryptic No. {s['no']}: the leader revealed the answers after "
                                  f"{clock(s['final_secs'])}.", "")
             data_ = load_save()
-            data_["progress"].pop(s["no"], None)
+            data_["progress"].pop(s.get("key"), None)
             write_save(data_)
             return None
         return super().handle(room, pid, action, data)
@@ -413,8 +421,8 @@ class Cryptic(SeatedGame):
             saved = load_save()
             shelf = []
             for p in puzzles():
-                no = str(p["no"])
-                d, g = saved["done"].get(no), saved["progress"].get(no)
+                key = save_key(p)
+                d, g = saved["done"].get(key), saved["progress"].get(key)
                 shelf.append({"no": p["no"], "clues": len(p["entries"]),
                               "done": round(d["secs"]) if d else None,
                               "half": len(g.get("solved", {})) if (g and g.get("fill") and not d) else None})
