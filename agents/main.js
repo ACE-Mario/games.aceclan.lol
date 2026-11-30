@@ -108,5 +108,12 @@
     goOnline({ room });
   } else {
     showStart(room);
+    // Closed the page (or Discord reloaded) in the middle of a game? Go straight back to your team.
+    if (!room && AceLive.mine && AceLive.name()) AceLive.mine("agents").then(list => {
+      if (list[0] && !$("startView").hidden) {
+        history.replaceState(null, "", "?room=" + list[0].room);
+        goOnline({ room: list[0].room });
+      }
+    });
   }
 })();

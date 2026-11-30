@@ -35,7 +35,21 @@ window.AceRoom = (() => {
     const params = new URLSearchParams(location.search);
     const room = cleanRoom(params.get("room"));
     if (room && AceLive.name() && window.io) play(cfg, { room });
-    else showStart(cfg, room);
+    else {
+      showStart(cfg, room);
+      if (!room) rejoin(cfg);
+    }
+  }
+
+  // Closed the page (or Discord reloaded) in the middle of a game? Go straight back to your seat.
+  function rejoin(cfg) {
+    if (!AceLive.mine || !AceLive.name()) return;
+    AceLive.mine(cfg.game).then(list => {
+      const back = list[0];
+      if (!back || playing || !$("startView") || $("startView").hidden) return;
+      history.replaceState(null, "", "?room=" + back.room);
+      play(cfg, { room: back.room, back: true });
+    });
   }
 
   // ---- Start screen -----------------------------------------------------------------------
@@ -282,11 +296,20 @@ window.AceRoom = (() => {
         });
       }
     }
+    let welcome = !!opts.back;
     socket.on("connect", () => { setConn(""); enter(); });
     socket.on("disconnect", () => setConn("Connection lost. Reconnecting…"));
     socket.on("connect_error", () => setConn(state ? "Connection lost. Reconnecting…"
       : "Can't reach the game server. It may be switched off. Retrying…"));
-    socket.on("state", s => { state = s; render(); });
+    socket.on("state", s => {
+      state = s;
+      render();
+      if (welcome) {                                  // came back from the start screen: say so for a moment
+        welcome = false;
+        setConn("You're back in your game.");
+        setTimeout(() => { if ($("connNote").textContent === "You're back in your game.") setConn(""); }, 5000);
+      }
+    });
 
     // ---- Panel controls ----
     $("startGame").addEventListener("click", () => send("start", { options: hostOptions() }));
