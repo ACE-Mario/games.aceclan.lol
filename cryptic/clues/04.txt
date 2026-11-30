@@ -1,0 +1,116 @@
+# ACE Cryptic clue bank, part 4.
+
+SPACESHIP | Room vessel for a [rocket] | SPACE{room} + SHIP{vessel}
+STARBOARD | Lead committee on the [right side of a ship] | STAR{lead} + BOARD{committee}
+BANDSTAND | Group endure the [park platform] | BAND{group} + STAND{endure}
+DRAGONFLY | Fierce woman's zip on an [insect] | DRAGON{fierce woman} + FLY{zip}
+HOURGLASS | Time mirror? [Egg timer] | HOUR{time} + GLASS{mirror}
+LIGHTHOUSE | Pale home for a [beacon] | LIGHT{pale} + HOUSE{home}
+SPEARMINT | Lance new [chewing gum flavour] | SPEAR{lance} + MINT{new}
+STOCKPILE | Supply heap? [Hoard] | STOCK{supply} + PILE{heap}
+CROSSWORD | Angry promise? Solve this [puzzle]! | CROSS{angry} + WORD{promise}
+BEEFEATER | Complaint from diner at the [Tower guard] | BEEF{complaint} + EATER{diner}
+FORTNIGHT | Castle at night for [fourteen days] | FORT{castle} + NIGHT
+DRAWBRIDGE | Tie card game at the [moat crossing] | DRAW{tie} + BRIDGE{card game}
+WATCHDOG | Timepiece to follow the [regulator] | WATCH{timepiece} + DOG{follow}
+LOOPHOLE | Ring gap for an [escape clause] | LOOP{ring} + HOLE{gap}
+NIGHTINGALE | Evening in a storm? [Songbird]! | NIGHT{evening} + IN + GALE{storm}
+FIREWORK | Sack job for a [rocket] | FIRE{sack} + WORK{job}
+PATCHWORK | Mend function in a [quilt] | PATCH{mend} + WORK{function}
+TIMETABLE | Sentence list? [Schedule] | TIME{sentence} + TABLE{list}
+BRAINWAVE | Mind breaker? A [sudden idea] | BRAIN{mind} + WAVE{breaker}
+PINSTRIPE | Brooch band on a [suit pattern] | PIN{brooch} + STRIPE{band}
+MOUSETRAP | Timid one's mouth? A [snare for a rodent] | MOUSE{timid one} + TRAP{mouth}
+SUNFLOWER | Star river? [Tall yellow bloom] | SUN{star} + FLOWER{river, a thing that flows}
+BLUEBELL | Sad ring for a [woodland flower] | BLUE{sad} + BELL{ring}
+BUTTERCUP | Spread trophy for a [yellow flower] | BUTTER{spread} + CUP{trophy}
+SNOWDROP | Flakes fall for an [early flower] | SNOW{flakes} + DROP{fall}
+PRIMROSE | Prudish, got up as a [pale flower] | PRIM{prudish} + ROSE{got up}
+HEATHER | Warmth for her? [Moor plant] | HEAT{warmth} + HER
+CLOVER | About a sweetheart? [Lucky plant] | C{about} + LOVER{sweetheart}
+ROSEMARY | Got up for Mary? [Herb] | ROSE{got up} + MARY
+THYME | [Herb] heard for a period | hom(TIME)
+GINGER | [Spice] [redhead] | dd
+PEPPER | [Spice] to [pelt] | dd
+CURRY | [Spicy dish] to [seek favour] | dd
+TART | [Pie]? [Sour]! | dd
+FUDGE | [Sweet] to [dodge the issue] | dd
+TRIFLE | [Dessert] of [little importance] | dd
+CRUMBLE | [Pudding] to [fall apart] | dd
+SCONE | Small cornet for a [teatime bake] | S{small} + CONE{cornet}
+MUFFIN | Bungle at home for a [breakfast bake] | MUFF{bungle} + IN{at home}
+WAFFLE | [Talk nonsense] over a [breakfast treat] | dd
+NOODLE | [Pasta strip], or [head] | dd
+CHICKEN | [Fowl] [coward] | dd
+HERRING | Her call for a [fish] | HER + RING{call}
+TROUT | Time to defeat a [river fish] | T{time} + ROUT{defeat}
+SQUID | Son's pound for a [tentacled creature] | S{son} + QUID{pound}
+SHARK | Son, listen! A [predator] | S{son} + HARK{listen}
+WHALE | Wife healthy as a [big swimmer] | W{wife} + HALE{healthy}
+SEAL | [Close] [marine mammal] | dd
+BLANKET | Empty alien's [bedcover] | BLANK{empty} + ET{alien}
+PICKET | Choose alien [demonstrator] | PICK{choose} + ET{alien}
+TORRENT | Hill tear for a [flood] | TOR{hill} + RENT{tear}
+PARASITE | Soldier's location for a [freeloader] | PARA{soldier} + SITE{location}
+PARAMOUNT | Soldier's horse is [supreme] | PARA{soldier} + MOUNT{horse}
+PARAPET | Soldier's favourite [wall along a roof] | PARA{soldier} + PET{favourite}
+BRACELET | Pair allow a [wrist ornament] | BRACE{pair} + LET{allow}
+NECKLACE | Kiss tie? [Jewellery] | NECK{kiss} + LACE{tie}
+EARRING | Listener's call for a [lobe ornament] | EAR{listener} + RING{call}
+SLIPPER | Error each? Wear a [house shoe] | SLIP{error} + PER{each}
+JUMPER | [Sweater] or [kangaroo] | dd
+CARDIGAN | Motor to dig a [woolly top] | CAR{motor} + DIG + AN{a}
+BONNET | [Hat] on the [car] | dd
+BERET | [Hat] to be retiring, partly | hid
+PATIENCE | [Calm] [card game] | dd
+PRIDE | Parking trip for [lions] | P{parking} + RIDE{trip}
+MALICE | Mother's parasites show [spite] | MA{mother} + LICE{parasites}
+MISERY | Scrooge's year of [woe] | MISER{Scrooge} + Y{year}
+SORROW | Son, gold and argument bring [grief] | S{son} + OR{gold} + ROW{argument}
+PASSION | Succeed with a particle of [ardour] | PASS{succeed} + ION{particle}
+EMOTION | English proposal stirs [feeling] | E{English} + MOTION{proposal}
+DESIRE | Reside, moving, with [longing] | anag(RESIDE)
+CHARADE | Tea drink in a [farce] | CHAR{tea} + ADE{fruit drink}
+SONNET | Boy's catch? A [fourteen-line poem] | SON{boy} + NET{catch}
+BALLAD | Dance notice for a [folk song] | BALL{dance} + AD{notice}
+ENCORE | Measure heart for [another!] | EN{measure} + CORE{heart}
+USHER | Us and her? [Show to a seat] | US + HER
+AIRPORT | Tune wine at the [terminal] | AIR{tune} + PORT{wine}
+TEMPLE | Stand-in the French [place of worship] | TEMP{stand-in} + LE{the, in French}
+CONVENT | Trick opening into the [nunnery] | CON{trick} + VENT{opening}
+COTTAGE | Bed label in English for a [country home] | COT{bed} + TAG{label} + E{English}
+CABIN | Taxi home to the [hut] | CAB{taxi} + IN{home}
+STABLE | Son's chart is [steady] | S{son} + TABLE{chart}
+ATTIC | [Loft] in flat ticket | hid
+LARDER | Fat queen's [pantry] | LARD{fat} + ER{queen}
+STUDY | [Den] to [learn] | dd
+DESERT | [Abandon] the [Sahara, say] | dd
+RELAX | About slack? [Unwind] | RE{about} + LAX{slack}
+SCOLD | Son's chill? [Tell off] | S{son} + COLD{chill}
+WANDER | Wife and Queen [roam] | W{wife} + AND + ER{Queen}
+DART | [Missile] to [dash] | dd
+DASH | [Hurry]! [Drat]! | dd
+GALLOP | Nerve work at a [fast pace] | GALL{nerve} + OP{work}
+TROT | Time for nonsense? [Jog] | T{time} + ROT{nonsense}
+CANTER | Hypocrisy, hesitation in a [steady pace] | CANT{hypocrisy} + ER{hesitation}
+MARCH | [Month] to [walk in step] | dd
+PERCH | [Fish] [roost] | dd
+MORSE CODE | Come doers, sending [dots and dashes] | anag(COME + DOERS)
+PRESBYTERIAN | Best in prayer, oddly, a [Scottish churchgoer] | anag(BEST + IN + PRAYER)
+CONSIDERATE | Care is noted, unusually, when [thoughtful] | anag(CARE + IS + NOTED)
+ANIMOSITY | Is no amity, broken, showing [hostility] | anag(IS + NO + AMITY)
+MARRIED | Admirer stirred? [Wed]! | anag(ADMIRER)
+PUNISHMENT | Nine thumps, delivered as [penalty] | anag(NINE + THUMPS)
+EVANGELIST | Evil's agent, oddly, a [preacher] | anag(EVILS + AGENT)
+EARL | [Nobleman] near London, in part | hid
+EMIR | [Ruler] in the mirror | hid
+AGENT | [Spy] in magenta | hid
+SATIN | [Shiny fabric] was a tiny bit hidden | hid
+DENIM | [Jeans material] in golden image | hid
+EMIT | Time to turn back and [give off] | rev(TIME)
+TOOL | Loot back for an [implement] | rev(LOOT)
+GNAT | Tang returned with an [insect] | rev(TANG)
+TRAM | Mart sent back by [streetcar] | rev(MART)
+SNUG | Guns turned? [Cosy] | rev(GUNS)
+SMUG | Gums brought back? [Self-satisfied] | rev(GUMS)
+AVID | Diva backs [keen] | rev(DIVA)

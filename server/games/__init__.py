@@ -6,6 +6,7 @@ from .agents import Agents
 from .board import Board
 from .canasta import Canasta
 from .crown import Crown
+from .cryptic import Cryptic
 from .poker import Poker
 from .punchline import Punchline
 from .sketch import Sketch
@@ -15,4 +16,4 @@ from .town import Town
 from .trivia import Trivia
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
-                            Punchline(), Town(), Crown())}
+                            Punchline(), Town(), Crown(), Cryptic())}
