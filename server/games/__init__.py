@@ -8,6 +8,7 @@ from .bomb import Bomb
 from .canasta import Canasta
 from .casefiles import CaseFiles
 from .crown import Crown
+from .dice import Dice
 from .cryptic import Cryptic
 from .kaboom import Kaboom
 from .poker import Poker
@@ -21,4 +22,5 @@ from .trivia import Trivia
 from .whoami import WhoAmI
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
-                            Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles())}
+                            Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
+                            Dice())}
