@@ -26,7 +26,7 @@ from .base import SeatedGame
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PUZZLES = os.path.join(SITE, "cryptic", "puzzles.json")
 SAVE = os.environ.get("ACE_CRYPTIC_SAVE") or os.path.join(SITE, "server", "saved", "cryptic.json")
-SAVE_AFTER = 4
+SAVE_AFTER = 1
 SETTINGS = os.environ.get("ACE_CRYPTIC_SETTINGS") or os.path.join(SITE, "server", "saved", "cryptic_settings.json")
 HELP_KINDS = ("ticks", "check", "reveal", "hint")
 _settings = {"mtime": None, "value": {k: False for k in HELP_KINDS}}
@@ -124,8 +124,8 @@ class Cryptic(SeatedGame):
             no, key = str(p["no"]), save_key(p)
             tag = ""
             if key in saved["done"]:
-                tag = f" (done in {clock(saved['done'][key].get('secs', 0))})"
-            elif key in saved["progress"] and saved["progress"][key].get("fill"):
+                continue                                  # finished puzzles are never played again
+            if key in saved["progress"] and saved["progress"][key].get("fill"):
                 tag = " (half done)"
             pick.append((no, f"No. {no}{tag}"))
         return {"puzzle": pick}
@@ -137,16 +137,20 @@ class Cryptic(SeatedGame):
             return "No puzzles found. Build them with cryptic/tools/build_puzzles.py."
         saved = load_save()
         pick = s["options"]["puzzle"]
+        todo = [p for p in all_p if save_key(p) not in saved["done"]]
+        if not todo:
+            return "You've finished every crossword. New ones are on the way."
         if pick in ("next", "random"):
-            todo = [p for p in all_p if save_key(p) not in saved["done"]] or all_p
             started = [p for p in todo if saved["progress"].get(save_key(p), {}).get("fill")]
             puzzle = (started or todo)[0] if pick == "next" else random.choice(todo)
         else:
-            puzzle = next((p for p in all_p if str(p["no"]) == pick), all_p[0])
+            puzzle = next((p for p in all_p if str(p["no"]) == pick), None)
+            if puzzle is None:
+                return "That crossword isn't on the shelf."
+            if save_key(puzzle) in saved["done"]:
+                return f"You've already finished No. {puzzle['no']}. Finished crosswords can't be played again."
         no, key = str(puzzle["no"]), save_key(puzzle)
         prog = saved["progress"].get(key, {})
-        if key in saved["done"]:
-            prog = {}                                    # a finished one starts again from empty
         size = puzzle["size"]
         answer = {}
         for e in puzzle["entries"]:
@@ -429,8 +433,11 @@ class Cryptic(SeatedGame):
             s["phase"] = "done"
             self.finish(s, None, f"Cryptic No. {s['no']}: the leader revealed the answers after "
                                  f"{clock(s['final_secs'])}.", "")
-            data_ = load_save()
+            data_ = load_save()                       # seen the answers: it's finished, never to be played again
             data_["progress"].pop(s.get("key"), None)
+            data_["done"][s["key"]] = {"secs": round(s["final_secs"]), "when": int(time.time()), "revealed": True,
+                                       "players": sorted(set(s["names"].values())),
+                                       "checks": s["checks"], "reveals": s["reveals"]}
             write_save(data_)
             return None
         return super().handle(room, pid, action, data)
@@ -455,8 +462,10 @@ class Cryptic(SeatedGame):
                 shelf.append({"no": p["no"], "clues": len(p["entries"]),
                               "done": round(d["secs"]) if d else None,
                               "half": len(g.get("solved", {})) if (g and g.get("fill") and not d) else None})
+        saved_now = load_save()
+        left = sum(1 for p in puzzles() if save_key(p) not in saved_now["done"])
         if not s.get("no"):
-            return {"phase": "lobby", "shelf": shelf}
+            return {"phase": "lobby", "shelf": shelf, "left": left}
         allowed = help_settings()
         ticks = allowed["ticks"]
         over = s.get("phase") == "done"
@@ -480,7 +489,7 @@ class Cryptic(SeatedGame):
             "fill": s["fill"], "by": s["by"], "revealed": s["revealed"], "wrong": s["wrong"],
             "names": s["names"], "checks": s["checks"], "reveals": s["reveals"],
             "elapsed": round(self._elapsed(s), 1), "running": self.in_game(s),
-            "ticks": ticks, "allow": {k: allowed[k] for k in ("check", "reveal", "hint")}, "shelf": shelf,
+            "ticks": ticks, "allow": {k: allowed[k] for k in ("check", "reveal", "hint")}, "shelf": shelf, "left": left,
         }
         if over and s.get("finished"):
             out["finalSecs"] = round(s["final_secs"])
