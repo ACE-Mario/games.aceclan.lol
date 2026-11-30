@@ -59,13 +59,24 @@ those come back).
 - `shared/room.js` and `shared/room.css`: the start screen, lobby and room panel (players, leader, admin panel,
   log) for the seated games below. Each of those games only draws its own board.
 - `snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
+- `kaboom/`: ACE Kaboom, pass-the-bomb word game for 2 to 10 players (type a word with the bomb's letters before its secret fuse runs out). Dictionary in `kaboom/words.txt.gz` (SCOWL).
 - `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). All six categories' questions are in `crown/questions.js`.
+- `dice/`: ACE Dice, the classic five-dice scorecard game (Yacht rules: 13 boxes, 63 top-half bonus, five of a kind is an ACE) for 1 to 8 players, with bots.
 - `trivia/`: Clan Trivia, multiple-choice questions against the clock.
   - `questions.js`: the question packs (General knowledge, Video games, History, and Clan & gaming for your
     own questions). The leader ticks any mix of packs. One question per line, right answer first. The server
     reads this file too; restart it after editing.
 - `poker/`: Ace Poker Night, Texas hold'em for points (never real money), 2 to 9 players.
 - `canasta/`: Canasta, classic rules for 2 to 4 players (4 play as two teams of 2).
+- `case/`: ACE Case Files, a co-op detective game for 1 to 8. Each player is dealt different evidence only they can
+  see (statements, camera stills, receipts, texts, logs, reports); they talk it through, pin cards to a shared cork board
+  (limited room: Normal, Tight or Open board), point everyone at a card, cross suspects off a shared notebook, and can
+  open sealed leads for -10 points each. When every seated player presses Ready, the server reveals who, how and why
+  (50/25/25 points) and then the solution, with the cards that prove each step.
+  - `cases.json`: the cases (suspects, how/why choices, cards, leads, answer, reasoning steps, story). Cards marked
+    `key` are dealt first so they spread round the table. Check a case with `python case/tools/check_cases.py`.
+  - Server: `server/games/casefiles.py`. Other players' cards, key flags, sealed leads and the answer never leave the
+    server before the reveal. Best scores (only when the culprit was caught) are saved to `server/saved/case.json`.
 - `board/`: ACE Board, a shared live whiteboard for ideas and studying: text, sticky notes, pen, highlighter, boxes,
   circles, lines and arrows, and pasted or dropped pictures. The board has no edges and fills the window (with a
   full-screen button); middle-click drag or Space+drag moves around, the scroll wheel or a pinch zooms, and the target
@@ -123,7 +134,9 @@ those come back).
   - `games/agents.py`: Ace Agents rules. The server checks every move and only sends the key to spymasters.
   - `games/base.py`: lobby, seats and admin panel shared by the seated games.
   - `games/snakes.py`: Snakes & Ladders rules. The server rolls the die.
+  - `games/kaboom.py`: ACE Kaboom rules: secret fuses, letter prompts, hearts, bots.
   - `games/crown.py`: ACE Crown Quest rules: the board, moves, questions, bots.
+  - `games/dice.py`: ACE Dice rules: rolls, holds, scoring (with the joker rule), bots.
   - `games/trivia.py`: Clan Trivia rules. The server runs the timers and keeps answers secret until time's up.
   - `games/punchline.py`: ACE Punchline rules. Who wrote which answer stays on the server until each reveal.
   - `games/dub.py`: ACE Dub Off rules: rounds, takes, the synced premiere, votes, clan clip uploads.
