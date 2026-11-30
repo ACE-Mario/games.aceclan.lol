@@ -205,11 +205,14 @@
   }
 
   function drawTools(cur) {
-    const can = S.help && S.phase === "solving" && S.mySeat !== null || (S.help && S.phase === "solving" && S.lateJoin);
+    // Check, reveal and hint only exist when they've been switched on (through Jerry).
+    const allow = S.allow || {};
+    const can = S.phase === "solving" && (S.mySeat !== null || S.lateJoin);
     for (const b of $("tools").querySelectorAll("[data-do]")) {
       if (b.dataset.do === "wheel") continue;
-      b.hidden = !S.help;
-      b.disabled = !can || !cur || (b.dataset.do === "hint" && (cur.defs || cur.solved));
+      const kind = b.dataset.do.split("-")[0];
+      b.hidden = !allow[kind];
+      b.disabled = !can || !cur || (kind === "hint" && (cur.defs || cur.solved));
     }
   }
 
@@ -397,25 +400,18 @@
   $("wheel").addEventListener("click", ev => { if (ev.target === $("wheel")) $("wheel").hidden = true; });
 
   // ---- The shelf: pick a puzzle (before a game, and after one) --------------------------
-  let shelfPick = { ticks: "on", help: "on" };
   function drawShelf(s) {
     const box = $("shelf");
     const shelf = s.shelf || [];
     const done = shelf.filter(p => p.done != null).length;
     const leader = s.isHost;
-    if (box.dataset.sig === JSON.stringify([shelf, leader, shelfPick])) return;
-    box.dataset.sig = JSON.stringify([shelf, leader, shelfPick]);
-    const opt = (key, val, text) => `<button type="button" class="cx-chip${shelfPick[key] === val ? " on" : ""}" data-opt="${key}" data-val="${val}"${leader ? "" : " disabled"}>${text}</button>`;
+    if (box.dataset.sig === JSON.stringify([shelf, leader])) return;
+    box.dataset.sig = JSON.stringify([shelf, leader]);
     box.innerHTML = `
       <div class="cx-shelf-head">
         <h1>ACE <span>Cryptic</span></h1>
         <p>${shelf.length} proper cryptic crosswords, solved together. ${done ? `You've finished ${done}.` : "Pick one to start."}
         ${leader ? "Tap a puzzle to start it for everyone." : "The leader picks the puzzle."}</p>
-        <div class="cx-chips">
-          ${opt("ticks", "on", "Tick right answers")}${opt("ticks", "off", "No ticks")}
-          <span class="sep"></span>
-          ${opt("help", "on", "Help allowed")}${opt("help", "off", "No help")}
-        </div>
       </div>
       <ol class="cx-tiles">${shelf.map(p => `
         <li><button type="button" data-no="${p.no}" class="cx-tile${p.done != null ? " done" : p.half != null ? " half" : ""}"${leader ? "" : " disabled"}>
@@ -424,10 +420,8 @@
         </button></li>`).join("")}</ol>`;
   }
   $("shelf").addEventListener("click", ev => {
-    const chip = ev.target.closest("[data-opt]");
-    if (chip && !chip.disabled) { shelfPick[chip.dataset.opt] = chip.dataset.val; drawShelf(S); return; }
     const tile = ev.target.closest("[data-no]");
-    if (tile && !tile.disabled) api.send("start", { options: { puzzle: tile.dataset.no, ...shelfPick } });
+    if (tile && !tile.disabled) api.send("start", { options: { puzzle: tile.dataset.no } });
   });
 
   // ---- The finish card ------------------------------------------------------------------
@@ -457,8 +451,8 @@
     const b = ev.target.closest("[data-act]");
     if (!b) return;
     if (b.dataset.act === "look") { $("done").hidden = true; $("done").dataset.closed = "1"; }
-    if (b.dataset.act === "next") api.send("start", { options: { puzzle: "next", ...shelfPick } });
-    if (b.dataset.act === "shelf") api.send("new_game", { options: { puzzle: "next", ...shelfPick } });
+    if (b.dataset.act === "next") api.send("start", { options: { puzzle: "next" } });
+    if (b.dataset.act === "shelf") api.send("new_game", { options: { puzzle: "next" } });
   });
 
   // ---- Render from the room -------------------------------------------------------------
@@ -475,7 +469,6 @@
     recvAt = Date.now();
     elapsedAt = s.elapsed || 0;
     running = !!s.running;
-    if (s.options) shelfPick = { ticks: s.options.ticks || shelfPick.ticks, help: s.options.help || shelfPick.help };
 
     const showShelf = !s.started || !s.cells;
     const playing = !showShelf;
@@ -510,8 +503,6 @@
     players: "Any number of solvers.",
     options: [
       { key: "puzzle", label: "Puzzle", choices: [["next", "Next one we haven't finished"], ["random", "A random unfinished one"]] },
-      { key: "ticks", label: "Right answers", choices: [["on", "Tick answers as soon as they're right"], ["off", "No ticks: use Check"]] },
-      { key: "help", label: "Help", choices: [["on", "Check, reveal and hints allowed"], ["off", "No help at all"]] },
     ],
     lobbyText: (s, text) => s.over ? (s.isHost ? "Press Next crossword, or Pick another to see the shelf." : "Waiting for the leader to pick the next crossword.")
       : s.isHost ? "Pick a puzzle from the shelf to start it for everyone." : text,
@@ -522,8 +513,7 @@
       <li>Tap a square (tap again to switch between across and down), or tap a clue. Type to fill in. Arrow keys move, Tab jumps to the next clue, Space switches direction.</li>
       <li>Every clue has two parts: a straight <b>definition</b> at the start or the end, and <b>wordplay</b> that builds the same answer: anagrams (words "broken", "upset" or "wild"), hidden words, words reversed, one word inside another, or bits joined up. Some clues are two definitions side by side, and a few with a question mark are cryptic definitions.</li>
       <li>Common crossword shorthand: <i>a</i>, <i>one</i> = A or I; <i>ring</i>, <i>love</i>, <i>nothing</i> = O; <i>quiet</i> = P or SH; <i>loud</i> = F; <i>sailor</i> = AB or TAR; <i>about</i> = C, CA or RE; <i>the Queen</i> = ER; <i>the French</i> = LE; <i>doctor</i> = DR or MO; <i>street</i> or <i>saint</i> = ST.</li>
-      <li><b>Hint</b> underlines the definition. <b>Check</b> marks wrong letters. <b>Reveal</b> fills in a letter or a word. The <b>letter wheel</b> mixes up letters to help with anagrams (only you see it).</li>
-      <li>With ticks on, a right answer gets a tick straight away, shows how the clue works, and locks. Progress is saved: stop any time and pick the same puzzle later to carry on.</li>
+      <li>No help by default: you find out when the whole grid is right. The <b>letter wheel</b> mixes up letters to help with anagrams (only you see it). Progress is saved: stop any time and pick the same puzzle later to carry on.</li>
     </ol>`,
     render,
   });
