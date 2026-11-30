@@ -1,10 +1,13 @@
 """ACE Cryptic: numbered cryptic crosswords that a whole room solves together on one grid.
 
 Everyone types into the same grid at once and sees each other's letters (in their own colour)
-and where each other's cursor is. The server keeps the answers to itself. With "ticks" on, an
-answer gets a tick (and is locked) as soon as it's right, with who solved it and how the clue
-works; with ticks off you only find out when you Check. Help: Check a word or the grid (marks
-wrong letters), Reveal a letter or a word, and Hint (underlines the clue's definition).
+and where each other's cursor is. The server keeps the answers to itself.
+
+Help is off unless it's switched on through Jerry, which writes server/saved/cryptic_settings.json
+(env ACE_CRYPTIC_SETTINGS): {"ticks": bool, "check": bool, "reveal": bool, "hint": bool}.
+ticks: a right answer gets a tick (and locks) straight away, with who solved it and how the clue
+works. check: Check word / Check grid (marks wrong letters). reveal: Reveal letter / Reveal word.
+hint: underlines the clue's definition. Rooms pick up a change within a few seconds.
 
 Puzzles come from cryptic/puzzles.json, built from the clue bank by cryptic/tools/build_puzzles.py.
 Progress on each puzzle is saved to server/saved/cryptic.json, so a puzzle half done can be picked
@@ -24,6 +27,26 @@ SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PUZZLES = os.path.join(SITE, "cryptic", "puzzles.json")
 SAVE = os.environ.get("ACE_CRYPTIC_SAVE") or os.path.join(SITE, "server", "saved", "cryptic.json")
 SAVE_AFTER = 4
+SETTINGS = os.environ.get("ACE_CRYPTIC_SETTINGS") or os.path.join(SITE, "server", "saved", "cryptic_settings.json")
+HELP_KINDS = ("ticks", "check", "reveal", "hint")
+_settings = {"mtime": None, "value": {k: False for k in HELP_KINDS}}
+
+
+def help_settings():
+    """What help Jerry has switched on: {"ticks", "check", "reveal", "hint"} -> bool (all off by default)."""
+    try:
+        mtime = os.path.getmtime(SETTINGS)
+    except OSError:
+        _settings.update(mtime=None, value={k: False for k in HELP_KINDS})
+        return dict(_settings["value"])
+    if mtime != _settings["mtime"]:
+        try:
+            with open(SETTINGS, encoding="utf-8") as f:
+                data = json.load(f)
+            _settings.update(mtime=mtime, value={k: data.get(k) is True for k in HELP_KINDS})
+        except (OSError, ValueError, AttributeError):
+            pass                                          # half-written file: keep what we had
+    return dict(_settings["value"])
 _lock = threading.Lock()
 _cache = {"mtime": None, "puzzles": []}
 
@@ -105,11 +128,7 @@ class Cryptic(SeatedGame):
             elif key in saved["progress"] and saved["progress"][key].get("fill"):
                 tag = " (half done)"
             pick.append((no, f"No. {no}{tag}"))
-        return {
-            "puzzle": pick,
-            "ticks": [("on", "Tick answers as soon as they're right"), ("off", "No ticks: use Check")],
-            "help": [("on", "Check, reveal and hints allowed"), ("off", "No help at all")],
-        }
+        return {"puzzle": pick}
 
     # ---- Starting a puzzle ---------------------------------------------------------------
     def begin(self, room, s):
@@ -172,7 +191,7 @@ class Cryptic(SeatedGame):
     def _locked(self, s, key):
         if key in s["revealed"]:
             return True
-        if s["options"]["ticks"] == "on":
+        if help_settings()["ticks"]:
             return any(key in self.cells_of(s["entries"][i]) for i in s["solved"])
         return False
 
@@ -217,6 +236,11 @@ class Cryptic(SeatedGame):
         s = room.state
         if s.get("dirty") and now - s["dirty"] > SAVE_AFTER:
             self._save(s, now=True)
+        allowed = help_settings()                         # Jerry switched help on or off: show it now
+        if s.get("no") and s.get("allowed") != allowed:
+            changed = s.get("allowed") is not None
+            s["allowed"] = allowed
+            return changed
         return False
 
     def _finish(self, room, s):
@@ -246,7 +270,7 @@ class Cryptic(SeatedGame):
             return "The puzzle is finished."
         name = room.players[pid]["name"]
         s["names"][pid] = name
-        helps = s["options"]["help"] == "on"
+        allowed = help_settings()
 
         if action == "fill":
             changes = data.get("cells")
@@ -273,7 +297,7 @@ class Cryptic(SeatedGame):
             if not changed:
                 return None
             newly = self._tick_solved(room, s, pid)
-            if s["options"]["ticks"] == "on":
+            if allowed["ticks"]:
                 for i in newly:
                     e = s["entries"][i]
                     self._log(s, f"{name} got {e['num']} {'across' if e['dir'] == 'a' else 'down'}: "
@@ -281,10 +305,15 @@ class Cryptic(SeatedGame):
             self._save(s)
             if all(s["fill"].get(k) == v for k, v in s["answer"].items()):
                 self._finish(room, s)
+            elif len(s["fill"]) == len(s["answer"]) and not s.get("told_full"):
+                s["told_full"] = True                     # say it once, so a full grid that's wrong isn't a dead end
+                self._log(s, "The grid's full, but something isn't right yet.", "bad")
+            elif len(s["fill"]) < len(s["answer"]):
+                s["told_full"] = False
             return None
 
-        if action in ("check", "reveal", "hint") and not helps:
-            return "Help is switched off for this puzzle."
+        if action in ("check", "reveal", "hint") and not allowed[action]:
+            return "That help isn't switched on."
 
         if action == "check":
             keys = self._target(s, data)
@@ -428,7 +457,8 @@ class Cryptic(SeatedGame):
                               "half": len(g.get("solved", {})) if (g and g.get("fill") and not d) else None})
         if not s.get("no"):
             return {"phase": "lobby", "shelf": shelf}
-        ticks = s["options"]["ticks"] == "on"
+        allowed = help_settings()
+        ticks = allowed["ticks"]
         over = s.get("phase") == "done"
         shown_solved = {i: who for i, who in s["solved"].items()} if (ticks or over) else {}
         entries = []
@@ -450,7 +480,7 @@ class Cryptic(SeatedGame):
             "fill": s["fill"], "by": s["by"], "revealed": s["revealed"], "wrong": s["wrong"],
             "names": s["names"], "checks": s["checks"], "reveals": s["reveals"],
             "elapsed": round(self._elapsed(s), 1), "running": self.in_game(s),
-            "ticks": ticks, "help": s["options"]["help"] == "on", "shelf": shelf,
+            "ticks": ticks, "allow": {k: allowed[k] for k in ("check", "reveal", "hint")}, "shelf": shelf,
         }
         if over and s.get("finished"):
             out["finalSecs"] = round(s["final_secs"])
