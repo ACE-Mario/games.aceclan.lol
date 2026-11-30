@@ -14,6 +14,7 @@ from .snakes import Snakes
 from .tabletop import Tabletop
 from .town import Town
 from .trivia import Trivia
+from .whoami import WhoAmI
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
-                            Punchline(), Town(), Crown(), Cryptic())}
+                            Punchline(), Town(), Crown(), Cryptic(), WhoAmI())}
