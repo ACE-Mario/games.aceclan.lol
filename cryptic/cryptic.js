@@ -410,13 +410,13 @@
     box.innerHTML = `
       <div class="cx-shelf-head">
         <h1>ACE <span>Cryptic</span></h1>
-        <p>${shelf.length} proper cryptic crosswords, solved together. ${done ? `You've finished ${done}.` : "Pick one to start."}
-        ${leader ? "Tap a puzzle to start it for everyone." : "The leader picks the puzzle."}</p>
+        <p>${shelf.length === 1 ? "One proper cryptic crossword" : `${shelf.length} proper cryptic crosswords`}, solved together. ${done ? `You've finished ${done}.` : "Pick one to start."}
+        ${done === shelf.length ? "That's all of them for now: new ones are on the way." : leader ? "Tap a puzzle to start it for everyone." : "The leader picks the puzzle."}</p>
       </div>
       <ol class="cx-tiles">${shelf.map(p => `
-        <li><button type="button" data-no="${p.no}" class="cx-tile${p.done != null ? " done" : p.half != null ? " half" : ""}"${leader ? "" : " disabled"}>
+        <li><button type="button" data-no="${p.no}" class="cx-tile${p.done != null ? " done" : p.half != null ? " half" : ""}"${leader && p.done == null ? "" : " disabled"}${p.done != null ? ` title="Finished in ${clock(p.done)}"` : ""}>
           <b>${p.no}</b>
-          <span>${p.done != null ? `✓ ${clock(p.done)}` : p.half != null ? `${p.half}/${p.clues} in` : `${p.clues} clues`}</span>
+          <span>${p.done != null ? `Done ${clock(p.done)}` : p.half != null ? `${p.half}/${p.clues} in` : `${p.clues} clues`}</span>
         </button></li>`).join("")}</ol>`;
   }
   $("shelf").addEventListener("click", ev => {
@@ -443,7 +443,8 @@
       ${s.finalSecs != null ? `<p class="muted small">Every clue now shows how it works in the lists.</p>` : ""}
       <div class="row">
         <button type="button" class="btn" data-act="look">Look at the grid</button>
-        ${s.isHost ? `<button type="button" class="btn" data-act="shelf">Pick another</button><button type="button" class="btn primary" data-act="next">Next crossword</button>` : `<span class="muted small">The leader can start the next one.</span>`}
+        ${!s.left ? `<span class="muted small">That was the last one for now. New crosswords are on the way.</span>`
+          : s.isHost ? `<button type="button" class="btn" data-act="shelf">Pick another</button><button type="button" class="btn primary" data-act="next">Next crossword</button>` : `<span class="muted small">The leader can start the next one.</span>`}
       </div></div>`;
     box.hidden = false;
   }
@@ -505,6 +506,7 @@
       { key: "puzzle", label: "Puzzle", choices: [["next", "Next one we haven't finished"], ["random", "A random unfinished one"]] },
     ],
     lobbyText: (s, text) => s.over ? (s.isHost ? "Press Next crossword, or Pick another to see the shelf." : "Waiting for the leader to pick the next crossword.")
+      : s.left === 0 ? "You've finished every crossword. New ones are on the way."
       : s.isHost ? "Pick a puzzle from the shelf to start it for everyone." : text,
     myTurn: () => false,
     iWon: s => s.finalSecs != null,
