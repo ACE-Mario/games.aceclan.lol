@@ -77,6 +77,14 @@ those come back).
   first), each with Open and Copy link. A board's link is `board/?b=<name-as-slug>` (e.g. `?b=biology-revision`),
   and the open board's panel shows it with a Copy button. Boards are kept for good; only the person who made one
   can delete it.
+- `bingo/`: ACE Bingo, a prediction bingo card everyone makes together, live (made for The Game Awards). Cards are named
+  and kept like ACE Board's boards (`bingo/?c=<slug>`, room name `bingo:<slug>`, saved to `server/saved/bingo/<slug>.json`,
+  listed at `/api/bingo/list`). Make mode: type in any square (everyone sees each letter; the square shows who's typing),
+  keep spare predictions in the ideas list, drag squares and ideas around, shuffle, pick the card at random, paste a list,
+  3×3 / 4×4 / 5×5 with an optional free middle. Play mode: tap a square when it happens; stamps belong to the prediction,
+  so they show on every card. Anyone can get their own card dealt at random from every prediction, and the server calls
+  each new BINGO. The maker can lock the predictions and delete the card. Download picture saves the card as a PNG.
+  Server: `server/games/bingo.py`.
 - `dnd/`: ACE Tabletop, an online table for roleplaying campaigns (games.aceclan.lol/dnd). Whoever starts a campaign
   is its DM; they can make others DMs, and the DM code (Room tab) makes you DM on another device. Scenes are maps on a
   square grid (a picture, or a blank grid), with tokens, drawings and spell areas, a ruler and pings, and fog of war
