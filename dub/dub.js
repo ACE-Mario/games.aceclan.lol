@@ -757,6 +757,11 @@
       row = dock.querySelector(".strip");
       row.dataset.k = built;
     }
+    const note = $("stripNote");
+    if (note) note.textContent = s.phase === "show" ? "Now showing. Sit back." : s.phase === "vote" ? `${s.voted} of ${s.voters} voted` : "";
+    const sig = [s.phase, showing, s.myVote, voting, (s.entries || []).length].join("/");
+    if (row.dataset.sig === sig) return;            // nothing on the cards changed: leave them (a click may be on its way)
+    row.dataset.sig = sig;
     row.innerHTML = "";
     (s.entries || []).forEach((e, k) => {
       const li = document.createElement("li");
@@ -774,8 +779,6 @@
       watch({ def: s.def, clip: s.clip }, takes, `DUB ${k + 1}`);
     }));
     row.querySelectorAll("[data-vote]").forEach(b => b.addEventListener("click", () => { api.send("vote", { entry: +b.dataset.vote }); AceFX.sound("tick"); }));
-    const note = $("stripNote");
-    if (note) note.textContent = s.phase === "show" ? "Now showing. Sit back." : s.phase === "vote" ? `${s.voted} of ${s.voters} voted` : "";
   }
 
   function results(s) {
