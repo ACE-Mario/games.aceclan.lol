@@ -4,6 +4,7 @@ build on base.SeatedGame, which already handles the lobby, seats and admin panel
 from .acedle import Acedle
 from .agents import Agents
 from .bigboard import BigBoard
+from .bingo import Bingo
 from .board import Board
 from .bomb import Bomb
 from .canasta import Canasta
@@ -24,4 +25,4 @@ from .whoami import WhoAmI
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
-                            Dice(), BigBoard())}
+                            Dice(), Bingo(), BigBoard())}
