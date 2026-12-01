@@ -121,3 +121,23 @@ body[data-light="tension"] .sm-answers .answer.final:not(.choosing) { animation:
 @media (prefers-reduced-motion: reduce) {
   .sm-bar i, .sm-result, .summit-page .show-ladder li.at, body[data-light="tension"] .sm-answers .answer.final { animation: none; }
 }
+
+/* ---- Team climb: the team bank, the vote count, everyone's picks on the panels ---- */
+.sm-climber { flex-wrap: wrap; gap: 8px 16px; }
+.sm-team { display: flex; flex-direction: column; align-items: center; }
+.sm-team b { color: var(--orange); font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255,159,46,.5); }
+.sm-votes { padding: 4px 12px; border-radius: 999px; font: 700 .85rem/1.2 var(--display); letter-spacing: 1px; color: #cbd5ff; background: rgba(90,123,255,.16); box-shadow: inset 0 0 0 1px rgba(160,180,255,.25); }
+.sm-votes.agree { color: #08311d; background: var(--good); box-shadow: 0 0 14px rgba(63,220,138,.6); }
+.sm-votes.split { color: #fff; background: #b3263a; animation: alarm .8s steps(1) infinite; }
+.sm-answers.agreeing .answer.choosing { animation: final-throb .6s ease-in-out infinite; }
+.sm-answers .answer .pickers { margin-left: auto; }
+.sm-walk { display: inline-flex; align-items: center; gap: 10px; }
+.sm-walk.on { background: linear-gradient(180deg, #ffb347, var(--orange)); color: #1c1103; box-shadow: 0 0 18px rgba(255,159,46,.5); }
+.sm-walk .pickers .avatar { width: 22px; height: 22px; font-size: .7rem; margin-left: -6px; box-shadow: 0 0 0 2px #120c22; }
+.sm-walk .pickers .avatar:first-child { margin-left: 0; }
+.sm-final { margin: 10px auto; padding: 22px 46px; }
+.sm-final b { font-size: clamp(2.6rem, 9vw, 4.2rem); }
+.sm-climbs { margin-top: 6px; font: 700 .9rem/1.2 var(--display); letter-spacing: 1px; color: var(--ice); }
+.summit-page .desk.locked { --lamp: var(--orange); }
+.summit-page .desk.right { --lamp: var(--good); }
+.summit-page .desk.wrong { --lamp: var(--bad); }
