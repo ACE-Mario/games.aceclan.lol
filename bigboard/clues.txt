@@ -1,0 +1,811 @@
+# ACE Big Board clue bank.
+#
+# A category starts with "== Name ==" (people categories: "== Name | who ==", so the answer
+# reads "Who is ...?"). Then one clue per line:
+#     level | clue (the "answer" shown on the board) | right response | other accepted responses; separated; by semicolons
+# Level 1 is the easiest (top row) and 5 the hardest. Every category needs at least one clue per
+# level; two or more per level means each show gets a different mix.
+# A single response can override the ask word: "who: Marie Curie", "are: the Alps", "what: ...".
+# Parts in (brackets) are optional: "(Mount) Everest" accepts "Everest" and "Mount Everest".
+# The judge is lenient already (spelling slips, "what is", articles, plurals, surnames for people),
+# so only list alternatives that are genuinely different words.
+#
+# The Final Board clues are at the bottom under "== FINAL ==":  category | clue | response | alts
+
+== The Solar System ==
+1 | Known as the Red Planet, it has the tallest volcano in the solar system, Olympus Mons | Mars
+1 | It's the largest planet in our solar system | Jupiter
+2 | This planet's famous rings are made mostly of chunks of ice | Saturn
+2 | It's the planet closest to the Sun | Mercury
+3 | Venus spins in this direction, the opposite way to most planets | Backwards | retrograde; clockwise; east to west
+3 | In 2006 this former ninth planet was reclassified as a dwarf planet | Pluto
+4 | This planet is tipped on its side, with an axial tilt of about 98 degrees | Uranus
+4 | The Great Red Spot on Jupiter is a giant one of these | Storm | hurricane; anticyclone
+5 | This largest moon of Saturn has a thick atmosphere and lakes of liquid methane | Titan
+5 | This dwarf planet is the largest object in the asteroid belt | Ceres
+
+== Animal Kingdom ==
+1 | This black-and-white bear eats almost nothing but bamboo | (Giant) Panda
+1 | It's the tallest land animal on Earth | Giraffe
+2 | A group of these birds is called a parliament | Owl
+2 | This animal, the largest ever to have lived, can be over 30 metres long | Blue whale
+3 | It's the only mammal capable of true flight | Bat
+3 | The Komodo dragon, the world's largest lizard, is found in this country | Indonesia
+4 | A baby kangaroo is called this | Joey
+4 | These eight-armed animals have three hearts and blue blood | Octopus | octopuses; octopi
+5 | This flightless parrot from New Zealand is the world's heaviest parrot | Kakapo
+5 | This egg-laying mammal of Australia has a duck-like bill and venomous ankle spurs | Platypus
+
+== World Capitals ==
+1 | The Eiffel Tower stands in this capital city | Paris
+1 | This capital of Japan is the most populous metropolitan area in the world | Tokyo
+2 | This city, not Sydney, is the capital of Australia | Canberra
+2 | It's the capital of Canada | Ottawa
+3 | This Bolivian city, the seat of government, is the highest capital in the world | La Paz
+3 | Brasilia replaced this city as Brazil's capital in 1960 | Rio de Janeiro | rio
+4 | It's the capital of Turkey, not Istanbul | Ankara
+4 | This capital of New Zealand is on the southern tip of the North Island | Wellington
+5 | It's the capital of Kazakhstan, renamed back from Nur-Sultan in 2022 | Astana
+5 | This Baltic capital was founded by Germans in 1201 and is Latvia's largest city | Riga
+
+== Word Origins ==
+1 | This word for a quick meal comes from an Earl who liked to eat beef between bread | Sandwich
+1 | "Lunch" plus this other meal gives you "brunch" | Breakfast
+2 | The word "alphabet" comes from alpha and this second Greek letter | Beta
+2 | "Robot" comes from a Czech play; the word originally meant this kind of forced labour | Work | labour; labor; drudgery; forced labour
+3 | This unit of distance comes from the Latin for "a thousand paces" | Mile
+3 | "Salary" may come from the Latin for this seasoning | Salt
+4 | This word for a TV broadcast comes from the Greek for "far" plus the Latin for "seeing" | Television
+4 | "Disaster" literally means a bad one of these in the sky | Star
+5 | "Quarantine" comes from the Italian for this number of days ships were kept isolated | Forty | 40
+5 | This word for a self-important official comes from a French word for an office desk | Bureaucrat
+
+== Famous Painters | who ==
+1 | He painted the Mona Lisa | Leonardo da Vinci | leonardo; da vinci
+1 | This Dutch painter famously cut off part of his own ear | Vincent van Gogh | van gogh
+2 | He painted the ceiling of the Sistine Chapel | Michelangelo
+2 | This Spanish artist co-founded Cubism and painted "Guernica" | Pablo Picasso
+3 | This Norwegian painted "The Scream" | Edvard Munch
+3 | This French Impressionist painted water lilies at his garden in Giverny | Claude Monet
+4 | This surrealist painted melting clocks in "The Persistence of Memory" | Salvador Dali
+4 | He painted "The Girl with a Pearl Earring" | Johannes Vermeer
+5 | This Mexican artist painted many self-portraits, often with monkeys and parrots | Frida Kahlo
+5 | This Austrian painted "The Kiss", covered in gold leaf | Gustav Klimt
+
+== Shakespeare ==
+1 | "To be or not to be" is asked by this Danish prince | Hamlet
+1 | These "star-crossed lovers" die at the end of a tragedy set in Verona | Romeo and Juliet
+2 | Three witches tell this Scottish nobleman he will be king | Macbeth
+2 | Shakespeare's plays were performed at this circular London theatre | The Globe
+3 | This jealous general of Venice is tricked by Iago | Othello
+3 | Shakespeare was born in this English town in 1564 | Stratford upon Avon | stratford
+4 | This king divides his kingdom among his daughters Goneril, Regan and Cordelia | King Lear | lear
+4 | Puck and the fairy king Oberon appear in this comedy | A Midsummer Night's Dream
+5 | In "The Tempest", this magician is the exiled Duke of Milan | Prospero
+5 | Shylock demands a "pound of flesh" in this play | The Merchant of Venice
+
+== Science Lab ==
+1 | H2O is the chemical formula for this | Water
+1 | This force keeps your feet on the ground | Gravity
+2 | Plants make food from sunlight in this process | Photosynthesis
+2 | It's the hardest natural substance on Earth | Diamond
+3 | Au is the chemical symbol for this metal | Gold
+3 | The pH scale measures how much of an acid or this opposite a liquid is | Base | alkali; alkaline
+4 | This scientist's laws of motion include "every action has an equal and opposite reaction" | who: Isaac Newton
+4 | This gas makes up about 78 percent of Earth's atmosphere | Nitrogen
+5 | This is the only metal that is liquid at room temperature | Mercury
+5 | Measured in hertz, it's the number of waves passing a point every second | Frequency
+
+== Human Body ==
+1 | This organ pumps blood around your body | Heart
+1 | Adults usually have 32 of these | Teeth | tooth
+2 | It's the largest organ of the human body | Skin
+2 | The femur, the longest bone in the body, is in this part of the leg | Thigh
+3 | These tiny air sacs in the lungs are where oxygen enters the blood | Alveoli | alveolus
+3 | This organ produces insulin | Pancreas
+4 | The smallest bone in the body, the stapes, is found here | Ear | middle ear
+4 | This liquid part of blood makes up more than half its volume | Plasma
+5 | The patella is the medical name for this bone | Kneecap | knee cap
+5 | This part of the brain at the back helps control balance and coordination | Cerebellum
+
+== Mountains & Rivers ==
+1 | This mountain on the Nepal-China border is the highest above sea level | (Mount) Everest
+1 | This long river flows north through Egypt to the Mediterranean | Nile
+2 | It's the largest river in the world by the amount of water it carries | Amazon
+2 | This mountain range separates Europe and Asia in Russia | Ural Mountains | urals
+3 | Mont Blanc, the highest peak in the Alps, sits on the border of Italy and this country | France
+3 | This river flows through more countries than any other, including Austria and Hungary | Danube
+4 | Kilimanjaro, Africa's highest mountain, is in this country | Tanzania
+4 | It's the longest river in Asia | Yangtze | chang jiang
+5 | Aconcagua, the highest peak outside Asia, is in this mountain range | Andes
+5 | This river flows through Baghdad | Tigris
+
+== 80s Movies ==
+1 | Marty McFly travels to 1955 in a DeLorean in this film | Back to the Future
+1 | In this 1982 film, a boy named Elliott helps an alien phone home | E.T. | et the extra terrestrial; e t
+2 | "Who you gonna call?" asks the theme song of this 1984 comedy | Ghostbusters
+2 | This archaeologist hunts the Ark of the Covenant in "Raiders of the Lost Ark" | who: Indiana Jones | indy
+3 | Five students spend a Saturday detention together in this 1985 film | The Breakfast Club
+3 | This 1984 film about a killer robot sent back in time made Arnold Schwarzenegger a star | The Terminator
+4 | A cyborg cop patrols a future Detroit in this 1987 film | RoboCop
+4 | In 1988's "Die Hard", John McClane fights terrorists in this kind of building | Skyscraper | tower; office building; nakatomi plaza
+5 | This 1982 Ridley Scott film follows Deckard as he hunts replicants | Blade Runner
+5 | Bill and Ted's excellent adventure uses this kind of booth as a time machine | Phone booth | telephone box; phone box; telephone booth
+
+== Pop Music ==
+1 | This singer released the albums "1989" and "Midnights" | who: Taylor Swift
+1 | Michael Jackson is known as the "King of" this | Pop
+2 | This British band's members were John, Paul, George and Ringo | who: The Beatles
+2 | Adele's albums are named after these, like "21" and "25" | Ages | her age; numbers; age
+3 | This singer's "Bad Romance" and "Poker Face" were hits | who: Lady Gaga
+3 | "Baby One More Time" was the 1998 debut single of this pop star | who: Britney Spears
+4 | This Swedish group won Eurovision in 1974 with "Waterloo" | who: ABBA
+4 | This Canadian rapper's albums include "Take Care" and "Views" | who: Drake
+5 | Queen's Freddie Mercury was born on this island in East Africa | Zanzibar
+5 | This K-pop group had a 2020 hit with "Dynamite" | who: BTS
+
+== Sports ==
+1 | A soccer team has this many players on the pitch | Eleven | 11
+1 | This sport uses terms like "love", "deuce" and "ace" | Tennis
+2 | The Olympic Games are held every this many years | Four | 4
+2 | In golf, this term means one stroke under par on a hole | Birdie
+3 | This country has won the most FIFA World Cups | Brazil
+3 | A perfect game in ten-pin bowling scores this many points | 300 | three hundred
+4 | Usain Bolt holds the 100m world record with a time of 9.58 seconds, set in this city in 2009 | Berlin
+4 | This sport's Stanley Cup is the oldest trophy in North American pro sport | (Ice) Hockey
+5 | The marathon distance is 42.195 kilometres, or about this many miles | 26 | 26.2; twenty six
+5 | This swimmer has won the most Olympic medals ever, 28 | who: Michael Phelps
+
+== Food & Drink ==
+1 | Guacamole is made mostly from this fruit | Avocado
+1 | This Italian dish is a flatbread topped with tomato and cheese | Pizza
+2 | Sushi is a traditional dish from this country | Japan
+2 | This spice, the most expensive by weight, comes from crocus flowers | Saffron
+3 | It's the main ingredient in hummus | Chickpeas | chickpea; garbanzo beans
+3 | Champagne must come from this country | France
+4 | Paella comes from this Spanish city's region | Valencia
+4 | This Mexican spirit is made from the blue agave plant | Tequila
+5 | Gruyere cheese comes from this country | Switzerland
+5 | This French term for a dish served with its own juices literally means "with juice" | Au jus
+
+== Geography Mixed Bag ==
+1 | It's the largest ocean on Earth | Pacific
+1 | This country is shaped like a boot | Italy
+2 | It's the largest hot desert in the world | Sahara
+2 | This is the smallest country in the world, inside Rome | Vatican City | vatican; holy see
+3 | It's the largest country in South America | Brazil
+3 | Greenland is a self-governing territory of this country | Denmark
+4 | This sea is so salty people float easily in it; it borders Israel and Jordan | Dead Sea
+4 | This African country has three capital cities | South Africa
+5 | Lake Baikal, the world's deepest lake, is in this region of Russia | Siberia
+5 | This strait separates Europe from Africa at its narrowest point | Strait of Gibraltar | gibraltar
+
+== World History ==
+1 | This ship sank on its maiden voyage in April 1912 | Titanic
+1 | This wall divided a German city from 1961 to 1989 | Berlin Wall
+2 | The ancient Egyptians built these as tombs for pharaohs | Pyramids
+2 | This French emperor was defeated at Waterloo in 1815 | who: Napoleon (Bonaparte)
+3 | This Mongol leader founded the largest land empire in history | who: Genghis Khan | chinggis khan
+3 | The Magna Carta was signed by this English king in 1215 | who: King John
+4 | This empire was ruled from Constantinople until 1453 | Byzantine Empire | eastern roman empire; byzantium
+4 | The French Revolution began in this year with the storming of the Bastille | 1789
+5 | This Carthaginian general crossed the Alps with elephants | who: Hannibal (Barca)
+5 | The Hundred Years' War was fought mainly between England and this country | France
+
+== American Presidents | who ==
+1 | He was the first President of the United States | George Washington
+1 | This president gave the Gettysburg Address | Abraham Lincoln
+2 | This president was assassinated in Dallas in 1963 | John F Kennedy | jfk
+2 | This president, a former actor, served from 1981 to 1989 | Ronald Reagan
+3 | He was the only president to serve more than two terms | Franklin D Roosevelt | fdr; franklin roosevelt
+3 | This president resigned over the Watergate scandal | Richard Nixon
+4 | The teddy bear was named after this president | Theodore Roosevelt | teddy roosevelt
+4 | This author of the Declaration of Independence became the third president | Thomas Jefferson
+5 | This president's face is on the $20 bill | Andrew Jackson
+5 | He was president when the US bought Alaska from Russia in 1867 | Andrew Johnson
+
+== Video Games ==
+1 | Mario's brother wears green and is named this | Luigi
+1 | This game about mining and crafting is the best-selling video game of all time | Minecraft
+2 | In Pac-Man, the ghosts are named Blinky, Pinky, Inky and this | Clyde
+2 | This blue hedgehog is Sega's mascot | who: Sonic (the Hedgehog)
+3 | Link is the hero of this Nintendo series | The Legend of Zelda | zelda
+3 | Tetris was created in this country in 1984 | Soviet Union | ussr; russia
+4 | The PlayStation is made by this Japanese company | Sony
+4 | Pikachu is this type of Pokemon | Electric
+5 | Master Chief is the hero of this game series | Halo
+5 | This 1972 Atari arcade game simulated table tennis | Pong
+
+== Literature ==
+1 | This boy wizard attends Hogwarts | who: Harry Potter
+1 | Charles Dickens wrote this Christmas story about Ebenezer Scrooge | A Christmas Carol
+2 | George Orwell wrote this novel where Big Brother is watching | 1984 | nineteen eighty four
+2 | This author created Sherlock Holmes | who: Arthur Conan Doyle
+3 | This Jane Austen novel features Elizabeth Bennet and Mr Darcy | Pride and Prejudice
+3 | In "Moby-Dick", Captain Ahab hunts a white one of these | Whale | sperm whale
+4 | This Russian wrote "War and Peace" | who: Leo Tolstoy
+4 | Bilbo Baggins is the hero of this 1937 novel | The Hobbit
+5 | This novel by Mary Shelley is subtitled "The Modern Prometheus" | Frankenstein
+5 | Gabriel Garcia Marquez wrote "One Hundred Years of" this | Solitude
+
+== Inventions ==
+1 | Alexander Graham Bell is credited with inventing this in 1876 | Telephone
+1 | The Wright brothers made the first powered flight in one of these in 1903 | Aeroplane | airplane; plane
+2 | Johannes Gutenberg's invention, around 1440, changed how books were made | Printing press
+2 | Thomas Edison is famous for a long-lasting version of this | Light bulb
+3 | Tim Berners-Lee invented this in 1989 | World Wide Web | the web; www
+3 | Alexander Fleming discovered this antibiotic in 1928 | Penicillin
+4 | The Chinese invented this black powder used in fireworks | Gunpowder
+4 | This Italian is credited with pioneering radio | who: Guglielmo Marconi
+5 | James Watt greatly improved this kind of engine | Steam engine
+5 | Velcro was inspired by these seeds that stuck to a dog's fur | Burrs | burr; burdock
+
+== Mythology ==
+1 | He is the king of the Greek gods | Zeus
+1 | Thor, the Norse god of thunder, carries this hammer | Mjolnir
+2 | This hero had a weak heel | Achilles
+2 | This snake-haired Gorgon could turn people to stone | Medusa
+3 | The Greek god of the sea, he carries a trident | Poseidon
+3 | The Egyptian god of the dead, he has the head of a jackal | Anubis
+4 | Odin's eight-legged horse is named this | Sleipnir
+4 | This Titan holds up the sky as a punishment | Atlas
+5 | This Greek god of the underworld kidnapped Persephone | Hades
+5 | This weaver was turned into a spider by Athena | Arachne
+
+== Countries by Flag ==
+1 | This country's flag is a red circle on a white background | Japan
+1 | This country's flag features a red maple leaf | Canada
+2 | This country's flag has 50 stars | United States | usa; america; us
+2 | The Union Jack is the flag of this country | United Kingdom | uk; britain; great britain
+3 | This country's flag has a green, white and orange vertical tricolour | Ireland
+3 | This Asian country's flag has a red dot on a green background | Bangladesh
+4 | This country's flag has a cedar tree in the middle | Lebanon
+4 | This is the only country with a non-rectangular flag | Nepal
+5 | This country's flag shows an eagle eating a snake on a cactus | Mexico
+5 | This country's flag is a white cross on a red background, and it's square | Switzerland
+
+== Ocean Life ==
+1 | This fish, star of a Pixar film, is an orange-and-white clownfish | Nemo
+1 | This shark, the largest fish in the sea, eats plankton | Whale shark
+2 | These animals use ink to escape predators | Squid | octopus; cuttlefish
+2 | The Great Barrier Reef is off the coast of this country | Australia
+3 | Male seahorses do this, unlike most animals | Give birth | get pregnant; carry the babies; carry eggs
+3 | A starfish can regrow lost body parts called this | Arms | arm; limbs
+4 | This whale is famous for its long single tusk | Narwhal
+4 | Orcas are also known by this scary nickname | Killer whale
+5 | This sea creature with a box-shaped bell is one of the most venomous animals | Box jellyfish | sea wasp
+5 | This fish swims upstream to spawn where it was born | Salmon
+
+== Double Meanings ==
+1 | This word is both a fruit and a tech company that makes iPhones | Apple
+1 | This word means both a flying mammal and the stick you hit a cricket ball with | Bat
+2 | This word is both the front of a ship and what you do at the end of a show | Bow
+2 | This word is both a deep-voiced singer and a freshwater fish | Bass
+3 | This word is both a dog's sound and the outside of a tree | Bark
+3 | This word is both a hot drink's container and a sports trophy | Cup
+4 | This word is both a flat-bottomed boat and a punt kicked in rugby | Punt
+4 | This word is both a playing-card suit and a digging tool | Spade
+5 | This word is both a weapon fired from a bow and a symbol pointing the way | Arrow
+5 | This word is both a long seat in a park and the reserve players in sport | Bench
+
+== Numbers ==
+1 | It's the number of sides on a hexagon | Six | 6
+1 | A dozen is this many | Twelve | 12
+2 | It's the number of days in a leap year | 366
+2 | Water boils at this many degrees Celsius at sea level | 100 | one hundred
+3 | This many squares are on a chessboard | 64 | sixty four
+3 | Pi rounded to two decimal places | 3.14
+4 | It's the number of bones in the adult human body | 206
+4 | It's the smallest prime number | Two | 2
+5 | This many players are on a rugby union team | Fifteen | 15
+5 | A baker's dozen is this many | Thirteen | 13
+
+== Disney & Pixar ==
+1 | This snowman from "Frozen" loves warm hugs | Olaf
+1 | Woody and Buzz Lightyear star in this film series | Toy Story
+2 | In "The Lion King", Simba's evil uncle is named this | Scar
+2 | This Pixar film follows a rat who wants to cook in Paris | Ratatouille
+3 | In "Up", Carl's house is lifted by thousands of these | Balloons
+3 | This Disney heroine disguises herself as a man to take her father's place in the army | who: Mulan
+4 | This Pixar robot cleans up an abandoned Earth | WALL-E | walle
+4 | In "Finding Nemo", Dory is this kind of fish | Blue tang | tang; regal tang
+5 | This 1937 film was Disney's first full-length animated feature | Snow White and the Seven Dwarfs | snow white
+5 | In "Coco", Miguel enters the Land of the Dead on this Mexican holiday | Day of the Dead | dia de los muertos; dia de muertos
+
+== TV Shows ==
+1 | Ross, Rachel, Monica, Chandler, Joey and Phoebe were these | Friends
+1 | This yellow family lives in Springfield | The Simpsons
+2 | Walter White is a chemistry teacher turned drug maker in this show | Breaking Bad
+2 | Eleven has telekinetic powers in this Netflix show set in Hawkins | Stranger Things
+3 | "Winter is coming" is the motto of House Stark in this show | Game of Thrones
+3 | Michael Scott manages Dunder Mifflin's Scranton branch in this show | The Office
+4 | This show's Doctor travels in the TARDIS | Doctor Who
+4 | The Dothraki and White Walkers come from books by this author | who: George R R Martin | grrm
+5 | This anime features Luffy and the Straw Hat Pirates | One Piece
+5 | This 1990s sitcom about four New Yorkers was famously called "a show about nothing" | Seinfeld
+
+== Brands & Logos ==
+1 | This company's logo is a swoosh | Nike
+1 | This fast-food chain's logo is golden arches | McDonald's
+2 | This car company's logo is a prancing horse | Ferrari
+2 | This coffee chain's logo is a twin-tailed mermaid | Starbucks
+3 | This German car brand's logo is four interlinked rings | Audi
+3 | This social media app's logo was a blue bird before it became X | Twitter
+4 | This company's name comes from the Latin for "I roll" | Volvo
+4 | This toy company's name comes from the Danish "leg godt", meaning "play well" | Lego
+5 | This tech company's name is a misspelling of a number with 100 zeros | Google
+5 | This Japanese company began in 1889 making playing cards | Nintendo
+
+== Elements ==
+1 | O is the symbol for this gas we breathe | Oxygen
+1 | Balloons that float are often filled with this gas | Helium
+2 | Fe is the symbol for this metal | Iron
+2 | It's the lightest element | Hydrogen
+3 | Na is the symbol for this element, half of table salt | Sodium
+3 | Pencil "lead" is actually a form of this element | Carbon | graphite
+4 | This element, number 79, has the symbol Au | Gold
+4 | This radioactive element is named after Marie Curie's homeland | Polonium
+5 | Pb, from the Latin "plumbum", is the symbol for this metal | Lead
+5 | This noble gas glows red-orange in signs | Neon
+
+== Space Exploration ==
+1 | In 1969 he became the first person to walk on the Moon | who: Neil Armstrong
+1 | NASA stands for National Aeronautics and this Administration | Space
+2 | This Soviet cosmonaut became the first human in space in 1961 | who: Yuri Gagarin
+2 | Launched in 1957, it was the first artificial satellite | Sputnik
+3 | This space telescope launched in 1990 is named after an American astronomer | Hubble
+3 | Apollo 13 suffered an explosion in one of these tanks | Oxygen tank | oxygen
+4 | The ISS stands for this | International Space Station
+4 | This company founded by Elon Musk launches Falcon 9 rockets | SpaceX
+5 | This NASA rover landed on Mars in 2021 with a helicopter called Ingenuity | Perseverance
+5 | This 1977 probe is the farthest human-made object from Earth | Voyager 1 | voyager
+
+== Weather ==
+1 | It's frozen rain that falls as balls of ice | Hail
+1 | This instrument measures temperature | Thermometer
+2 | A spinning column of air touching the ground | Tornado | twister
+2 | This scale measures hurricane strength in categories 1 to 5 | Saffir-Simpson | saffir simpson scale
+3 | This instrument measures air pressure | Barometer
+3 | Fluffy, heaped white clouds are called this | Cumulus
+4 | Lightning heats the air to make this sound | Thunder
+4 | A hurricane in the western Pacific is called this | Typhoon
+5 | This periodic warming of the Pacific Ocean affects weather worldwide | El Nino
+5 | The calm centre of a hurricane is called this | Eye
+
+== Musical Instruments ==
+1 | This instrument has 88 keys | Piano
+1 | This instrument with six strings is played by strumming | Guitar
+2 | The largest string instrument in the orchestra | Double bass | bass; contrabass
+2 | This brass instrument has a slide | Trombone
+3 | This Scottish instrument has a bag and drones | Bagpipes
+3 | This drum is tuned by pedal and is also called a kettledrum | Timpani
+4 | This Baroque keyboard instrument plucks its strings instead of hitting them | Harpsichord
+4 | This Australian Aboriginal wind instrument is a long wooden tube | Didgeridoo
+5 | The oboe gives this note to tune the orchestra | A
+5 | This double-reed instrument is the bass voice of the woodwind section | Bassoon
+
+== Languages ==
+1 | This is the most spoken language in Brazil | Portuguese
+1 | "Hola" means hello in this language | Spanish
+2 | It's the most spoken native language in the world | Mandarin | chinese; mandarin chinese
+2 | "Danke" means thank you in this language | German
+3 | This language is spoken in Iran | Persian | farsi
+3 | This country's four national languages are German, French, Italian and Romansh | Switzerland
+4 | Esperanto is an example of this kind of language | Constructed language | conlang; artificial language; invented language
+4 | Swahili is widely spoken on this continent | Africa
+5 | This language, spoken in the Basque region, is unrelated to any other known language | Basque | euskara
+5 | Hangul is the alphabet for this language | Korean
+
+== Famous Scientists | who ==
+1 | He developed the theory of relativity | Albert Einstein
+1 | This English naturalist wrote "On the Origin of Species" | Charles Darwin
+2 | She was the first woman to win a Nobel Prize | Marie Curie
+2 | This Italian astronomer was put on trial for saying the Earth orbits the Sun | Galileo (Galilei)
+3 | This British physicist wrote "A Brief History of Time" | Stephen Hawking
+3 | He proposed that the Sun, not the Earth, is the centre of the solar system | Nicolaus Copernicus
+4 | This Austrian monk is known as the father of genetics | Gregor Mendel
+4 | Rosalind Franklin's X-ray images helped Watson and this man discover DNA's structure | Francis Crick
+5 | This Serbian-American inventor championed alternating current | Nikola Tesla
+5 | This Danish physicist developed a famous model of the atom in 1913 | Niels Bohr
+
+== Fairy Tales ==
+1 | She left a glass slipper at the ball | Cinderella
+1 | This girl in a red hood meets a wolf on the way to grandma's | Little Red Riding Hood
+2 | This princess sleeps for 100 years after pricking her finger on a spindle | Sleeping Beauty | aurora; briar rose
+2 | Jack trades a cow for these | Magic beans | beans
+3 | Hansel and Gretel find a house made of this | Gingerbread | candy; sweets; cake
+3 | Rapunzel lets down this from her tower | Hair
+4 | This little girl breaks into the house of three bears | Goldilocks
+4 | He spins straw into gold and demands a firstborn child | Rumpelstiltskin
+5 | These German brothers collected many famous fairy tales | Brothers Grimm | grimm
+5 | This Danish author wrote "The Little Mermaid" | who: Hans Christian Andersen
+
+== Ancient Rome ==
+1 | This Roman leader was stabbed on the Ides of March | who: Julius Caesar
+1 | Gladiators fought in this huge amphitheatre in Rome | Colosseum
+2 | According to legend, Rome was founded by Romulus and this twin | Remus
+2 | This volcano buried Pompeii in 79 AD | (Mount) Vesuvius
+3 | Latin was the language of ancient Rome; it's the root of these languages like French and Spanish | Romance languages | romance
+3 | This Roman emperor is said to have "fiddled while Rome burned" | Nero
+4 | This wall built by the Romans crosses northern England | Hadrian's Wall
+4 | This first Roman emperor was Julius Caesar's adopted heir | who: Augustus | octavian
+5 | Roman soldiers were grouped into these units of about 5,000 | Legions | legion
+5 | The Roman god of war, also a planet | Mars
+
+== Landmarks ==
+1 | This statue in New York Harbor was a gift from France | Statue of Liberty
+1 | This long wall was built to protect China | Great Wall (of China)
+2 | This Indian mausoleum was built by Shah Jahan for his wife | Taj Mahal
+2 | Pisa's famous bell tower is known for doing this | Leaning | lean; tilt; it leans; tilting
+3 | This ancient Inca city sits high in the Andes of Peru | Machu Picchu
+3 | This London clock tower's bell is nicknamed Big Ben; the tower is officially named after this queen | Elizabeth | Elizabeth Tower
+4 | The statue of Christ the Redeemer overlooks this city | Rio de Janeiro | rio
+4 | This Jordanian city is carved into rose-red rock | Petra
+5 | This Cambodian temple complex is the largest religious monument in the world | Angkor Wat
+5 | This stone circle on Salisbury Plain is over 4,000 years old | Stonehenge
+
+== Cars ==
+1 | This company made the Model T | Ford
+1 | The Beetle was made by this German company | Volkswagen | vw
+2 | This Italian company's logo is a raging bull | Lamborghini
+2 | This Japanese company is the world's biggest carmaker by sales, maker of the Corolla | Toyota
+3 | Tesla makes cars that run on this | Electricity | battery; batteries; electric
+3 | The "Mini" was first built in this country | United Kingdom | uk; britain; england
+4 | James Bond drove a DB5 made by this British company | Aston Martin
+4 | This British company makes the luxury car "Phantom" | Rolls-Royce | rolls royce
+5 | This German company makes the 911 sports car | Porsche
+5 | Formula 1's most successful team by constructors' titles | Ferrari
+
+== Dinosaurs ==
+1 | This huge meat-eater's name means "tyrant lizard king" | Tyrannosaurus Rex | t rex; tyrannosaurus
+1 | This dinosaur had three horns on its face | Triceratops
+2 | This dinosaur had plates on its back and a spiked tail | Stegosaurus
+2 | Dinosaurs went extinct about 66 million years ago, probably after one of these hit Earth | Asteroid | meteor; comet; meteorite
+3 | Birds are thought to be living descendants of these | Dinosaurs | theropods
+3 | These flying reptiles were not technically dinosaurs | Pterosaurs | pterodactyl; pterodactyls
+4 | The film "Jurassic Park" made this fast, clever dinosaur famous | Velociraptor | raptor
+4 | Dinosaurs lived during the Mesozoic Era, made up of the Triassic, Jurassic and this period | Cretaceous
+5 | The study of fossils is called this | Paleontology | palaeontology
+5 | This long-necked dinosaur was once called Brontosaurus | Apatosaurus
+
+== Holidays ==
+1 | This holiday on 31 October involves trick-or-treating | Halloween
+1 | Santa Claus brings presents on this holiday | Christmas
+2 | In the US, this holiday is celebrated with turkey on the fourth Thursday of November | Thanksgiving
+2 | Chinese New Year celebrations end with this festival | Lantern Festival
+3 | This Hindu festival of lights is celebrated in autumn | Diwali
+3 | This Jewish festival of lights lasts eight nights | Hanukkah | chanukah
+4 | This Irish saint's day is 17 March | who: Saint Patrick | st patrick
+4 | Mardi Gras is French for this day | Fat Tuesday
+5 | Guy Fawkes Night is celebrated in this country | United Kingdom | uk; britain; england
+5 | Eid al-Fitr marks the end of this holy month | Ramadan
+
+== Fruits & Veg ==
+1 | This yellow fruit grows in bunches | Banana
+1 | Popeye gets strong from eating this | Spinach
+2 | Raisins are dried versions of this fruit | Grapes
+2 | A pumpkin is a type of this | Squash | gourd
+3 | This tropical fruit has a crown of spiky leaves | Pineapple
+3 | This orange vegetable is high in beta carotene | Carrot
+4 | Botanically, a tomato is classified as this | Fruit | berry
+4 | This vegetable, a member of the onion family, is a Welsh national emblem | Leek
+5 | This fruit, called "the king of fruits" in Asia, is famous for its strong smell | Durian
+5 | Kiwifruit were once called "Chinese" this | Gooseberry | gooseberries
+
+== Time & Calendars ==
+1 | It's the number of days in a week | Seven | 7
+1 | There are this many minutes in an hour | Sixty | 60
+2 | There are this many seconds in an hour | 3600
+2 | The month with the fewest days | February
+3 | A millennium is this many years | 1000 | thousand
+3 | This calendar used today was introduced by a pope in 1582 | Gregorian
+4 | This imaginary line at 0 degrees longitude runs through Greenwich | Prime meridian
+4 | A light-year measures this | Distance
+5 | It's the time it takes light from the Sun to reach Earth, about | Eight minutes | 8 minutes
+5 | A fortnight is this many days | Fourteen | 14
+
+== Art & Architecture ==
+1 | This Paris museum is home to the Mona Lisa | Louvre
+1 | Michelangelo sculpted this biblical hero in marble | David
+2 | This architectural style features pointed arches and flying buttresses | Gothic
+2 | This Spanish architect designed the Sagrada Familia | who: Antoni Gaudi
+3 | This Australian building has sail-like roofs | Sydney Opera House
+3 | Pop artist Andy Warhol painted cans of this brand's soup | Campbell's
+4 | This Guggenheim museum is in a Spanish city famous for its titanium building | Bilbao
+4 | A painting on wet plaster is called this | Fresco
+5 | This art movement, led by Monet, takes its name from his painting "Impression, Sunrise" | Impressionism
+5 | This Dutch artist made mind-bending drawings of impossible stairs | who: M C Escher | escher
+
+== Chess & Board Games ==
+1 | In chess, this piece can move any number of squares diagonally | Bishop
+1 | This board game is about buying properties and collecting rent | Monopoly
+2 | In chess, this move involves the king and a rook | Castling
+2 | The game of "Go" is played with black and white these | Stones
+3 | This game's tiles are worth points like Q=10 and Z=10 | Scrabble
+3 | The only chess piece that can jump over others | Knight
+4 | A player who checkmates wins; this word comes from the Persian for "the king is helpless" | Checkmate | shah mat
+4 | This board game is about solving a murder with suspects like Colonel Mustard | Cluedo | clue
+5 | In backgammon, each player has this many checkers | Fifteen | 15
+5 | This world chess champion lost to IBM's Deep Blue in 1997 | who: Garry Kasparov
+
+== Kitchen Science ==
+1 | This kitchen appliance heats food using microwaves | Microwave | microwave oven
+1 | Bread rises because of this living fungus | Yeast
+2 | This browning reaction gives toast and steak flavour | Maillard reaction | maillard
+2 | Salt is made of sodium and this | Chlorine | chloride
+3 | Water freezes at this many degrees Fahrenheit | 32 | thirty two
+3 | Onions make you cry because they release a compound containing this element | Sulfur | sulphur
+4 | This leavening agent is also called sodium bicarbonate | Baking soda | bicarbonate of soda; bicarb
+4 | Vinegar is mostly water and this acid | Acetic acid | acetic; ethanoic acid
+5 | The Scoville scale measures this | Spiciness | heat; spice; pungency; capsaicin; hotness
+5 | Cooking an egg changes these molecules, which is why it goes solid | Proteins | protein
+
+== Superheroes ==
+1 | Bruce Wayne is this superhero | Batman
+1 | Peter Parker gets his powers from the bite of this animal | Spider
+2 | Superman's home planet | Krypton
+2 | This green hero is Bruce Banner's alter ego | The Hulk | hulk
+3 | Thor's adopted brother and trickster god | Loki
+3 | This Wakandan king is the Black Panther | who: T'Challa
+4 | This Marvel villain wanted all six Infinity Stones | Thanos
+4 | Diana Prince is this Amazon hero | Wonder Woman
+5 | Wolverine's claws are coated with this metal | Adamantium
+5 | Captain America's shield is made of this metal | Vibranium
+
+== Oceans & Seas ==
+1 | The Titanic sank in this ocean | Atlantic
+1 | This frozen ocean surrounds the North Pole | Arctic
+2 | This sea lies between Europe and Africa | Mediterranean
+2 | The Mariana Trench, the deepest point on Earth, is in this ocean | Pacific
+3 | This sea is named after a colour and lies between Africa and Arabia | Red Sea
+3 | This ocean surrounds Antarctica | Southern Ocean | antarctic ocean
+4 | This landlocked "sea" is the largest lake in the world by area | Caspian Sea | caspian
+4 | The Bermuda Triangle is in this ocean | Atlantic
+5 | This sea, once one of the largest lakes in the world, has mostly dried up between Kazakhstan and Uzbekistan | Aral Sea | aral
+5 | This sea has no coastline; it's bounded by ocean currents in the Atlantic | Sargasso Sea | sargasso
+
+== Rhyme Time ==
+1 | A very large hog | Big pig
+1 | An overweight feline | Fat cat
+2 | A snake that isn't real | Fake snake
+2 | A rodent's headwear | Rat hat
+3 | A host who is a spirit | Ghost host
+3 | A moose that has got free | Loose moose
+4 | A lizard caught in a snowstorm | Blizzard lizard
+4 | A bear with no fur | Bare bear
+5 | A crow that moves very slowly | Slow crow
+5 | A thin, skinny teenager | Lean teen
+
+== Birds ==
+1 | This bird is the national symbol of the United States | Bald eagle | eagle
+1 | These black-and-white birds of Antarctica can't fly but swim superbly | Penguins
+2 | It's the largest living bird, and it can't fly | Ostrich
+2 | This tiny bird can fly backwards | Hummingbird
+3 | This pink wading bird gets its colour from its food | Flamingo
+3 | This bird, a symbol of peace, is often shown carrying an olive branch | Dove
+4 | Ravens are kept at this London fortress; legend says if they leave, the kingdom will fall | Tower of London
+4 | This extinct flightless bird lived only on Mauritius | Dodo
+5 | This seabird has the largest wingspan of any living bird | (Wandering) Albatross
+5 | This New Zealand bird lays one of the largest eggs relative to its body size | Kiwi
+
+== Islands ==
+1 | This US state is made up entirely of islands in the Pacific | Hawaii
+1 | It's the largest island in the world | Greenland
+2 | This Mediterranean island is the largest; it's home to Mount Etna | Sicily
+2 | This island country off the coast of Africa is famous for lemurs | Madagascar
+3 | The ancient Palace of Knossos is on this largest Greek island | Crete
+3 | Napoleon died in exile on this remote South Atlantic island | Saint Helena | st helena
+4 | Tasmania is an island state of this country | Australia
+4 | This Chilean island is famous for its giant stone heads called moai | Easter Island | rapa nui
+5 | The Galapagos Islands belong to this country | Ecuador
+5 | This island is split between Haiti and the Dominican Republic | Hispaniola
+
+== The Olympics ==
+1 | The Olympic flag has this many rings | Five | 5
+1 | The ancient Olympic Games began in this country | Greece
+2 | Olympic first-place medals are mostly made of this metal, with a gold coating | Silver
+2 | This city hosted the Summer Olympics in 2012 | London
+3 | This event combines ten track and field events | Decathlon
+3 | This city hosted the first modern Olympics in 1896 | Athens
+4 | Jesse Owens won four gold medals at the 1936 Olympics in this city | Berlin
+4 | Curling, played on ice, uses stones made of this rock | Granite
+5 | The Winter Olympics were first held in 1924 in this French town | Chamonix
+5 | Nadia Comaneci scored the first perfect 10 in gymnastics for this country | Romania
+
+== Football (Soccer) ==
+1 | Only this player on a team may handle the ball in the penalty area | Goalkeeper | keeper; goalie
+1 | Lionel Messi is from this country | Argentina
+2 | This card means a player is sent off | Red card
+2 | The FIFA World Cup is held every this many years | Four | 4
+3 | Cristiano Ronaldo is from this country | Portugal
+3 | Real Madrid and this club play "El Clasico" | Barcelona | barca
+4 | This country hosted and won the 1966 World Cup | England
+4 | This Brazilian legend won three World Cups and was known by one name | who: Pele
+5 | Scoring three goals in one game is called this | Hat-trick | hat trick
+5 | This country won the first World Cup in 1930 | Uruguay
+
+== Cities of the World ==
+1 | This city is known as the Big Apple | New York | nyc; new york city
+1 | This Italian city is famous for its canals and gondolas | Venice
+2 | This city is the capital of the UK | London
+2 | This Russian city was called Leningrad for most of the Soviet era | (Saint) Petersburg | st petersburg
+3 | This Turkish city straddles Europe and Asia | Istanbul
+3 | This Indian city was formerly called Bombay | Mumbai
+4 | This Moroccan city's name is also a famous 1942 film | Casablanca
+4 | Hollywood is a neighbourhood in this city | Los Angeles | la
+5 | This Vietnamese city was formerly called Saigon | Ho Chi Minh City | ho chi minh
+5 | This Scottish capital hosts the world's largest arts festival, the Fringe | Edinburgh
+
+== Money ==
+1 | It's the currency of Japan | Yen
+1 | This currency is used by many EU countries | Euro
+2 | The pound is the currency of this country | United Kingdom | uk; britain
+2 | Bitcoin is the best-known of these digital currencies | Cryptocurrency | crypto; cryptocurrencies
+3 | India's currency is this | Rupee
+3 | Russia's currency | Rouble | ruble
+4 | This country's currency is the rand | South Africa
+4 | This currency is used in Switzerland | (Swiss) Franc
+5 | China's currency is officially called renminbi; its unit is this | Yuan
+5 | The first paper money was used in this country | China
+
+== Gemstones & Rocks ==
+1 | This red gemstone is the birthstone for July | Ruby
+1 | This green gem is the birthstone for May | Emerald
+2 | Pearls are made inside these sea creatures | Oysters | oyster; mussels; clams
+2 | This blue gemstone is the birthstone for September | Sapphire
+3 | Rock formed from cooled lava or magma is called this | Igneous
+3 | Marble is formed from this rock under heat and pressure | Limestone
+4 | This yellow fossilised tree resin can trap insects | Amber
+4 | This purple form of quartz is the birthstone for February | Amethyst
+5 | On the Mohs scale, this mineral is the softest, rated 1 | Talc
+5 | Opals are mostly mined in this country | Australia
+
+== Kings & Queens | who ==
+1 | She was Britain's longest-reigning monarch | Queen Elizabeth II | elizabeth ii; elizabeth
+1 | This English king had six wives | Henry VIII | henry the eighth; henry
+2 | This French queen is famous (perhaps wrongly) for saying "Let them eat cake" | Marie Antoinette
+2 | She was Queen of the UK for most of the 19th century | Queen Victoria
+3 | This ancient Egyptian queen was linked to Julius Caesar and Mark Antony | Cleopatra
+3 | This boy pharaoh's tomb was found almost untouched in 1922 | Tutankhamun | king tut
+4 | This French "Sun King" built the Palace of Versailles | Louis XIV | louis the fourteenth; louis
+4 | This Scottish queen was executed by Elizabeth I in 1587 | Mary Queen of Scots | mary stuart
+5 | This Russian tsar founded St Petersburg | Peter the Great
+5 | This Macedonian king conquered a huge empire before dying at 32 | Alexander the Great
+
+== Explorers | who ==
+1 | He sailed across the Atlantic in 1492 | Christopher Columbus
+1 | This Venetian travelled to China and met Kublai Khan | Marco Polo
+2 | His expedition was the first to sail around the world, though he died on the way | Ferdinand Magellan
+2 | This Norwegian was the first to reach the South Pole, in 1911 | Roald Amundsen
+3 | This Portuguese explorer was the first to sail from Europe to India | Vasco da Gama
+3 | This British captain charted the east coast of Australia in 1770 | James Cook | captain cook
+4 | Edmund Hillary and this Sherpa were first to the top of Everest | Tenzing Norgay
+4 | Lewis and this man explored the American West from 1804 | William Clark
+5 | This Irish explorer's ship Endurance was crushed by Antarctic ice | Ernest Shackleton
+5 | This Viking is believed to have reached North America around the year 1000 | Leif Erikson
+
+== Insects & Bugs ==
+1 | A caterpillar turns into this | Butterfly | moth
+1 | These insects make honey | Bees | honeybees
+2 | Insects have this many legs | Six | 6
+2 | This insect's larva lives in water; the adult carries malaria | Mosquito
+3 | Spiders aren't insects; they belong to this class | Arachnids
+3 | A firefly makes light, which is called this | Bioluminescence
+4 | This insect's name means "praying" for the way it holds its forelegs | Mantis | praying mantis
+4 | Monarch butterflies migrate to this country each winter | Mexico
+5 | The queen of this insect colony is the only one that lays eggs | Ant | bee; termite
+5 | This beetle was sacred in ancient Egypt | Scarab
+
+== Famous Quotes ==
+1 | "I'll be back" was said by the Terminator, played by this actor | who: Arnold Schwarzenegger
+1 | "May the Force be with you" comes from this film series | Star Wars
+2 | "I have a dream" was a 1963 speech by this civil rights leader | who: Martin Luther King (Jr) | mlk
+2 | "Houston, we have a problem" is linked to this Apollo mission | Apollo 13 | 13
+3 | "Elementary, my dear Watson" is often attributed to this detective | who: Sherlock Holmes
+3 | "I think, therefore I am" was written by this French philosopher | who: Rene Descartes
+4 | "Here's looking at you, kid" is a line from this 1942 film set in Morocco | Casablanca
+4 | "Veni, vidi, vici" ("I came, I saw, I conquered") is attributed to this Roman | who: Julius Caesar
+5 | "We shall fight on the beaches" was a 1940 speech by this prime minister | who: Winston Churchill
+5 | "Ask not what your country can do for you" was said by this US president | who: John F Kennedy | jfk
+
+== Famous Duos ==
+1 | Batman's sidekick | Robin
+1 | Mario's brother | Luigi
+2 | In Sesame Street, Bert's roommate | Ernie
+2 | Sherlock Holmes's companion | (Doctor) Watson
+3 | The partner of Laurel in an old comedy duo | Hardy
+3 | Simon's singing partner in a 1960s folk duo | Garfunkel
+4 | Ben's partner in an ice cream company | Jerry
+4 | Bonnie's partner in crime in the 1930s | Clyde
+5 | The other half of the Wright brothers with Wilbur | Orville
+5 | The comic duo of Wallace and this dog | Gromit
+
+== Computers & Tech ==
+1 | You click with this device next to the keyboard | Mouse
+1 | WWW stands for World Wide this | Web
+2 | This company makes Windows | Microsoft
+2 | The "brain" of a computer is the CPU, standing for central this unit | Processing
+3 | 1,024 megabytes make one of these | Gigabyte | gb
+3 | This founder of Apple introduced the iPhone in 2007 | who: Steve Jobs
+4 | Binary uses only these two digits | 0 and 1 | zero and one; 1 and 0; ones and zeros
+4 | This open-source operating system was created by Linus Torvalds | Linux
+5 | In computing, RAM stands for this | Random access memory
+5 | This British mathematician's work at Bletchley Park helped crack Enigma | who: Alan Turing
+
+== Colours ==
+1 | Mix blue and yellow and you get this colour | Green
+1 | This colour is made by mixing red and white | Pink
+2 | It's the colour at the top of a rainbow | Red
+2 | Mix red and blue and you get this | Purple | violet
+3 | Jealousy is described as being this colour with envy | Green
+3 | This colour shares its name with a citrus fruit | Orange
+4 | Royalty traditionally wore this colour, once made from sea snails | Purple | tyrian purple
+4 | The primary colours of light are red, green and this | Blue
+5 | This colour, a greenish-blue, is named after a gemstone; it's also a Persian word | Turquoise
+5 | Absorbing all colours makes this colour | Black
+
+== Famous Ships ==
+1 | Noah built this to survive the flood | Ark | noah's ark
+1 | The Pilgrims sailed to America in 1620 on this ship | Mayflower
+2 | Captain Hook's ship in Peter Pan | Jolly Roger
+2 | Charles Darwin sailed around the world on this ship | HMS Beagle | beagle
+3 | This ship of Admiral Nelson's is preserved in Portsmouth | HMS Victory | victory
+3 | Captain Kirk commands this starship | Enterprise | uss enterprise
+4 | This ghost ship was found abandoned in 1872 with no crew aboard | Mary Celeste
+4 | Jack Sparrow's ship | Black Pearl
+5 | The fastest tea clipper of its day, now in Greenwich, is this ship | Cutty Sark
+5 | In Greek myth, Jason sailed on this ship | Argo
+
+== Dogs ==
+1 | This spotted breed appears 101 times in a Disney film title | Dalmatian
+1 | This dog breed is the fastest, often raced on tracks | Greyhound
+2 | Scooby-Doo is this breed | Great Dane
+2 | This small Mexican breed is the smallest dog breed | Chihuahua
+3 | This Swiss rescue dog was famously pictured with a barrel round its neck | St Bernard | saint bernard
+3 | This breed is used to herd sheep and is considered very clever | Border collie | collie
+4 | Lassie was this breed | (Rough) Collie
+4 | Queen Elizabeth II famously kept this breed with short legs | Corgi | welsh corgi
+5 | This breed from China has a blue-black tongue | Chow Chow
+5 | The Shiba Inu comes from this country | Japan
+
+== FINAL ==
+World Capitals | This capital city's name means "black pool" in Irish | Dublin
+Science | This element, discovered in the Sun's spectrum before it was found on Earth, is named after the Greek word for Sun | Helium
+History | This 1648 treaty ended the Thirty Years' War and is often called the birth of the modern state | Peace of Westphalia | westphalia; treaty of westphalia
+Literature | This 1851 novel begins "Call me Ishmael" | Moby-Dick | moby dick
+Geography | The Atlantic and Indian Oceans officially meet at Cape Agulhas, the southern tip of this country | South Africa
+Space | This planet has the shortest day in the solar system, about 10 hours | Jupiter
+Art | This Dutch artist painted "The Night Watch" | who: Rembrandt (van Rijn)
+Movies | This 1994 film won Best Picture; its hero says "Life is like a box of chocolates" | Forrest Gump
+Music | This composer wrote nine symphonies and kept composing after he went deaf | who: Ludwig van Beethoven
+Animals | This animal's fingerprints are so similar to humans' they could confuse a crime scene | Koala
+Sport | This is the only country to have played in every FIFA World Cup | Brazil
+Inventions | This Scottish inventor is credited with the first working television in 1926 | who: John Logie Baird
+Mythology | In Norse myth, this giant tree connects the nine worlds | Yggdrasil
+Body | This is the only part of the human body with no blood supply, getting oxygen straight from the air | Cornea
+Food | This country produces the most coffee in the world | Brazil
+Language | The word "alphabet" and the word "Bible" both come from words in this language | Greek
+US States | This is the only US state whose name is one syllable | Maine
+Oceans | This lake, shared by Israel and Jordan, is the lowest point on land on Earth | Dead Sea
+Elements | This element has the highest melting point of any metal, used in old light bulb filaments | Tungsten
+Kings & Queens | This English king was the last to die in battle, at Bosworth in 1485 | who: Richard III | richard the third
+Landmarks | This building, completed in 2010 in Dubai, is the tallest in the world | Burj Khalifa
+Explorers | Juan Sebastian Elcano brought the ship Victoria home in 1522, completing the round-the-world voyage begun by this man | who: Ferdinand Magellan | magellan
+Video Games | This 1980s Nintendo character first appeared in "Donkey Kong" as "Jumpman" | who: Mario
+Holidays | This is the country where Halloween traditions began, with the festival of Samhain | Ireland
+Words | This 10-letter word, a machine, can be typed using only the top row of a keyboard | Typewriter
+Disney | This was the first Pixar feature film, released in 1995 | Toy Story
+Countries | This country has the most time zones, including overseas territories | France
+Ancient World | This wonder of the ancient world is the only one still standing | Great Pyramid of Giza | pyramids; great pyramid; pyramid of giza
+Weather | This continent is the driest, windiest and coldest | Antarctica
+Computers | This programming language, created in 1991, is named after a British comedy group, not a snake | Python
+TV | This long-running British sci-fi show began in 1963 | Doctor Who
+Science | This scientist's famous equation is E = mc squared | who: Albert Einstein
+Geography | This river forms much of the border between the US and Mexico | Rio Grande
+Literature | In "The Lord of the Rings", Frodo must destroy the One Ring in the fires of this mountain | Mount Doom | orodruin
+History | This queen of the Iceni led a revolt against the Romans in Britain | who: Boudica | boadicea; boudicca
+Animals | This bird can't fly, but is the fastest running bird on land | Ostrich
+Space | This is the hottest planet in the solar system, even though it's not the closest to the Sun | Venus
+Numbers | In Roman numerals, this letter stands for 1,000 | M
+Music | This band's album "The Dark Side of the Moon" has a prism on the cover | who: Pink Floyd
+Food | This Italian cheese is traditionally made from water buffalo milk | Mozzarella
