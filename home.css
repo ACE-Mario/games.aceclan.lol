@@ -151,3 +151,7 @@ body {
   .fan .pcard, .hero-art .die, .hero-art .chip, .hero-art .sticky, .hero-art .bubble, .pill.up::before { animation: none; }
   .game:hover { transform: none; }
 }
+
+/* ---- Game shows shelf: a lit marquee heading ---- */
+.shelf-show .shelf-head h2 { color: #fff; text-shadow: 0 0 8px rgba(255,79,163,.8), 0 0 22px rgba(255,79,163,.45); }
+.shelf-show .shelf-head h2::before { background: radial-gradient(circle, #fff6dc 30%, #ffd98a 60%); box-shadow: 0 0 10px #ffd98a; border-radius: 50%; rotate: 0deg; }
