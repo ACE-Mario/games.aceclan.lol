@@ -1,0 +1,143 @@
+/* ACE Summit: a cold, high-altitude studio. Deep indigo and ice blue, a points ladder up the side,
+   uniform lit answer panels that turn orange when locked in and flash green or red on the reveal.
+   The studio itself (screen, desks, rig, host, lifelines, ladder) comes from shared/showtime.css. */
+.summit-page { --ice: #9fb4ff; --deep: #0d1440; --orange: #ff9f2e; }
+body.summit-page.stage-studio { --stage-bg:
+  radial-gradient(ellipse 60% 50% at 50% -10%, rgba(120,150,255,.32), transparent 70%),
+  linear-gradient(180deg, #0c1233, #070a1d 70%, #05060f); }
+
+/* Mountains along the bottom of the studio */
+.summit-page .show-rig::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28vh; opacity: .55;
+  background:
+    linear-gradient(transparent, #05060f 95%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100 L0 70 L40 40 L70 62 L120 18 L160 58 L200 30 L240 60 L290 10 L330 55 L370 35 L400 55 L400 100Z' fill='%23182260'/%3E%3Cpath d='M0 100 L0 85 L60 60 L100 80 L150 50 L210 82 L260 55 L320 85 L360 65 L400 80 L400 100Z' fill='%230e1545'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat;
+}
+
+/* The show frame in ice blue rather than Trivia's purple */
+.summit-page .show { background: linear-gradient(180deg, #1a2460, #111843 60%, #0b1030); box-shadow: 0 0 0 2px #050817, 0 0 0 5px #3a4fb0, 0 0 0 7px #050817, 0 30px 60px rgba(0,0,0,.6), 0 0 80px rgba(80,110,255,.25); }
+.summit-page .show::before, .summit-page .show::after { --b: radial-gradient(circle, #ffffff 0 2px, #cfe0ff 2.6px 3.8px, transparent 4.8px); filter: drop-shadow(0 0 4px rgba(180,210,255,.9)); }
+.summit-page .screen { background: repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px), radial-gradient(ellipse 80% 70% at 50% 40%, rgba(80,110,255,.22), transparent 70%), linear-gradient(180deg, #0a0f2c, #070a1d); min-height: min(42vh, 380px); gap: 14px; }
+.summit-page .show-logo { text-shadow: 0 0 10px rgba(120,160,255,.8); }
+.summit-page .show-logo b { color: var(--ice); font-style: normal; }
+.summit-page .neon { text-shadow: 0 0 6px #fff, 0 0 18px #5a7bff, 0 0 42px #5a7bff, 0 0 80px rgba(90,123,255,.5); }
+.summit-page .neon small { color: var(--orange); text-shadow: 0 0 10px var(--orange), 0 0 28px var(--orange); }
+.summit-page .q-text { text-shadow: 0 0 24px rgba(120,160,255,.5); }
+.sm-peak { width: 140px; height: 70px; filter: drop-shadow(0 0 18px rgba(120,160,255,.5)); }
+
+/* Layout: the show on the left, the ladder on the right */
+.sm-stage { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 18px; align-items: start; }
+.sm-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.sm-side { position: sticky; top: 64px; }
+.sm-mini { display: none; }
+.show-host { margin-bottom: 14px; }
+
+/* The Climber's name badge on the screen */
+.sm-climber { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; }
+.sm-climber:empty { display: none; }
+.sm-climber .avatar { width: 34px; height: 34px; box-shadow: 0 0 0 2px var(--orange), 0 0 14px rgba(255,159,46,.6); }
+.sm-climber small { display: block; font: 700 .7rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--ice); }
+.sm-climber b { font: 700 1.15rem/1.1 var(--display); letter-spacing: .5px; }
+
+/* Answer panels: all the same deep blue with an ice rim */
+.sm-answers .answer { --c: #5a7bff; }
+.sm-answers .answer::after { background: linear-gradient(180deg, rgba(255,255,255,.08), transparent 50%), linear-gradient(90deg, #121a52, #0a0f30 55%, #121a52); }
+.sm-answers .answer b { rotate: 0deg; border-radius: 50%; width: 34px; height: 34px; background: transparent; box-shadow: none; }
+.sm-answers .answer b i { rotate: 0deg; color: var(--orange); font-size: 1.3rem; }
+.sm-answers .answer.gone { visibility: hidden; }
+.sm-answers .answer.guess { --c: #9fb4ff; }
+.sm-answers .answer.guess::after { background: linear-gradient(90deg, #26357f, #172261); }
+.sm-answers .answer.guess .txt::after { content: "  · your guess"; font-size: .75em; color: var(--ice); }
+.sm-answers .answer.final { --c: var(--orange); animation: none; }
+.sm-answers .answer.final::after { background: linear-gradient(180deg, rgba(255,255,255,.18), transparent 60%), linear-gradient(90deg, #d8761a, #b35a0b 60%, #8a4306); }
+.sm-answers .answer.final b i { color: #fff; }
+.sm-answers .answer.final.choosing { filter: drop-shadow(0 0 14px rgba(255,159,46,.55)); }
+body[data-light="tension"] .sm-answers .answer.final:not(.choosing) { animation: final-throb 1s ease-in-out infinite; }
+@keyframes final-throb { 50% { filter: drop-shadow(0 0 20px rgba(255,159,46,.85)) brightness(1.12); } }
+.sm-answers .answer.right { --c: #3fdc8a; }
+.sm-answers .answer.right::after { background: linear-gradient(90deg, #1f8a55, #146b40 60%, #10563a); }
+.sm-answers .answer.right b i { color: #fff; }
+.sm-answers .answer.wrong.mine::after { background: linear-gradient(90deg, #b3263a, #7a1424); }
+.sm-answers.locked .answer { opacity: 1; }
+
+/* Extras on the screen: Camp poll bars, the radio call, the end-of-climb card */
+.sm-extra:empty { display: none; }
+.sm-extra { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sm-poll { display: flex; justify-content: center; align-items: flex-end; gap: 18px; height: 150px; padding: 8px 18px 0; border-radius: 12px; background: rgba(5,8,25,.6); box-shadow: inset 0 0 0 1px rgba(160,180,255,.15); }
+.sm-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; width: 46px; }
+.sm-bar i { display: block; width: 100%; height: calc(var(--p) * 100px); min-height: 3px; border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #cfe0ff, #5a7bff); box-shadow: 0 0 12px rgba(90,123,255,.6); animation: bar-up .9s cubic-bezier(.2,.8,.3,1) backwards; }
+.sm-bar b { font: 700 1.1rem/1 var(--display); color: var(--orange); padding-bottom: 6px; }
+.sm-bar .pct { font: 700 .95rem/1 var(--display); color: #fff; }
+@keyframes bar-up { from { height: 0; } }
+.sm-callout { margin: 0; padding: 10px 16px; border-radius: 12px; text-align: center; font: 600 1.05rem/1.3 var(--body); color: #fff; background: rgba(90,123,255,.16); box-shadow: inset 0 0 0 1px rgba(160,180,255,.25); }
+.sm-radio.done { background: rgba(255,159,46,.16); box-shadow: inset 0 0 0 1px rgba(255,159,46,.4); }
+.sm-radio.me { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sm-conf { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sm-result { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 30px; border-radius: 16px; background: rgba(5,8,25,.7); box-shadow: inset 0 0 0 2px var(--orange), 0 0 30px rgba(255,159,46,.35); animation: pop-card .6s cubic-bezier(.2,1.4,.4,1); }
+.sm-result small { font: 700 .85rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--ice); }
+.sm-result b { font: 700 clamp(2rem, 6vw, 3rem)/1 var(--display); color: var(--orange); text-shadow: 0 0 20px rgba(255,159,46,.6); font-variant-numeric: tabular-nums; }
+.sm-result span { color: #cbd5ff; }
+.sm-result.summit { box-shadow: inset 0 0 0 2px var(--bulb), 0 0 60px rgba(255,217,138,.7); }
+.sm-result.summit b { color: var(--bulb); }
+@keyframes pop-card { from { transform: scale(.6); opacity: 0; } }
+
+/* Under the screen: lifelines and the Climber's buttons */
+.sm-tools { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 8px 4px; }
+.sm-tools:empty { display: none; }
+.sm-tools .lifeline .ll-icon { color: #fff; }
+.sm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.sm-lock { min-width: 200px; font-size: 1.05rem; }
+.sm-lock:not(:disabled) { background: linear-gradient(180deg, #ffb347, var(--orange)); color: #1c1103; box-shadow: 0 0 20px rgba(255,159,46,.55); }
+.sm-friends { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(5,8,25,.6); }
+.sm-friends p { margin: 0 6px 0 0; width: 100%; text-align: center; }
+
+/* The ladder on the side */
+.summit-page .show-ladder li.at { animation: rung-glow 1.6s ease-in-out infinite; }
+@keyframes rung-glow { 50% { box-shadow: 0 0 28px rgba(255,159,46,.9); } }
+
+.summit-page .desk-tag { position: absolute; top: -6px; left: -2px; z-index: 3; padding: 2px 7px; border-radius: 999px; font: 700 .8rem/1.2 var(--display); color: #fff; background: #2b3a8c; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.summit-page .desk-tag:empty { display: none; }
+.summit-page .desk-pts { color: var(--orange); text-shadow: 0 0 8px rgba(255,159,46,.6); font-size: 1.05rem; }
+.summit-page .desk-front { background: linear-gradient(180deg, #24306e, #161e4c 70%, #10163a); }
+.summit-page .desk.me .desk-front { background: linear-gradient(180deg, #3a4fb0, #26357f 70%, #1a2461); }
+
+/* Phones and the Discord window: the ladder becomes a one-line strip above the screen */
+@media (max-width: 860px) {
+  .sm-stage { grid-template-columns: minmax(0, 1fr); }
+  .sm-side { position: static; order: -1; }
+  .show-ladder { display: none; }
+  .sm-mini { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 6px 12px; border-radius: 999px;
+    font: 700 .9rem/1.2 var(--display); letter-spacing: 1px; color: #cbd5ff; background: rgba(10,14,40,.8); box-shadow: inset 0 0 0 1px rgba(160,180,255,.18); }
+  .sm-mini:empty { display: none; }
+  .sm-mini b { color: var(--orange); }
+  .sm-poll { gap: 10px; height: 130px; }
+  .lifeline .ll-icon { width: 50px; height: 34px; }
+  .lifeline { font-size: .62rem; }
+}
+@media (max-height: 640px) and (min-width: 861px) {
+  .show-ladder li { padding-block: 1px; font-size: .82rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-bar i, .sm-result, .summit-page .show-ladder li.at, body[data-light="tension"] .sm-answers .answer.final { animation: none; }
+}
+
+/* ---- Team climb: the team bank, the vote count, everyone's picks on the panels ---- */
+.sm-climber { flex-wrap: wrap; gap: 8px 16px; }
+.sm-team { display: flex; flex-direction: column; align-items: center; }
+.sm-team b { color: var(--orange); font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255,159,46,.5); }
+.sm-votes { padding: 4px 12px; border-radius: 999px; font: 700 .85rem/1.2 var(--display); letter-spacing: 1px; color: #cbd5ff; background: rgba(90,123,255,.16); box-shadow: inset 0 0 0 1px rgba(160,180,255,.25); }
+.sm-votes.agree { color: #08311d; background: var(--good); box-shadow: 0 0 14px rgba(63,220,138,.6); }
+.sm-votes.split { color: #fff; background: #b3263a; animation: alarm .8s steps(1) infinite; }
+.sm-answers.agreeing .answer.choosing { animation: final-throb .6s ease-in-out infinite; }
+.sm-answers .answer .pickers { margin-left: auto; }
+.sm-walk { display: inline-flex; align-items: center; gap: 10px; }
+.sm-walk.on { background: linear-gradient(180deg, #ffb347, var(--orange)); color: #1c1103; box-shadow: 0 0 18px rgba(255,159,46,.5); }
+.sm-walk .pickers .avatar { width: 22px; height: 22px; font-size: .7rem; margin-left: -6px; box-shadow: 0 0 0 2px #120c22; }
+.sm-walk .pickers .avatar:first-child { margin-left: 0; }
+.sm-final { margin: 10px auto; padding: 22px 46px; }
+.sm-final b { font-size: clamp(2.6rem, 9vw, 4.2rem); }
+.sm-climbs { margin-top: 6px; font: 700 .9rem/1.2 var(--display); letter-spacing: 1px; color: var(--ice); }
+.summit-page .desk.locked { --lamp: var(--orange); }
+.summit-page .desk.right { --lamp: var(--good); }
+.summit-page .desk.wrong { --lamp: var(--bad); }
