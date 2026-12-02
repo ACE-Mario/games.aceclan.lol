@@ -1,0 +1,69 @@
+# name: Chemistry and the elements
+# group: Science & nature
+# blurb: The periodic table, symbols and everyday chemistry
+What is the chemical symbol for gold? | Au
+What is the chemical symbol for silver? | Ag
+What is the chemical symbol for iron? | Fe
+What is the chemical symbol for lead? | Pb
+What is the chemical symbol for sodium? | Na
+What is the chemical symbol for potassium? | K
+What is the chemical symbol for copper? | Cu
+What is the chemical symbol for tin? | Sn
+What is the chemical symbol for mercury? | Hg
+What is the chemical symbol for tungsten? | W
+Which element has the symbol O? | Oxygen
+Which element has the symbol C? | Carbon
+Which element has the symbol N? | Nitrogen
+Which element has the symbol He? | Helium
+Which element has the symbol Cl? | Chlorine
+Which element has the symbol Ca? | Calcium
+Which element has the symbol Si? | Silicon
+Which element has the symbol U? | Uranium
+Which element has the symbol Zn? | Zinc
+Which element has the symbol S? | Sulphur | Sulfur
+Which element is number 1 on the periodic table? | Hydrogen
+Which element is number 2 on the periodic table? | Helium
+Which element is number 6 on the periodic table? | Carbon
+Which element is number 8 on the periodic table? | Oxygen
+What is the atomic number of carbon? | 6 | six
+What is the atomic number of oxygen? | 8 | eight
+What is the atomic number of gold? | 79
+Who created the first widely used periodic table? | Dmitri Mendeleev | Mendeleev
+Which metal is liquid at room temperature? | Mercury
+Which element is the most abundant gas in Earth's air? | Nitrogen
+Which gas do plants give out in photosynthesis? | Oxygen
+What is the chemical formula for water? | H2O
+What is the chemical formula for carbon dioxide? | CO2
+What is the chemical name for table salt? | Sodium chloride
+What is the common name for sodium bicarbonate? | Baking soda | Bicarbonate of soda | Bicarb
+What is the common name for frozen carbon dioxide? | Dry ice
+Which gas makes balloons float and voices squeaky? | Helium
+Which noble gas glows red-orange in signs? | Neon
+What is the name for the group of unreactive gases in the last column of the table? | Noble gases | Noble gas | Inert gases
+What is the name for elements in group 1, like lithium and sodium? | Alkali metals | Alkali metal
+What is the hardest natural form of carbon? | Diamond
+What is the soft form of carbon used in pencils? | Graphite
+Which element was named after the Sun? | Helium
+Which element with symbol Cm is named after Marie and Pierre Curie? | Curium
+Which element did Marie Curie discover along with radium, named after her home country? | Polonium
+Which element is the main part of steel? | Iron
+Which two metals are mixed to make brass? | Copper and zinc | Zinc and copper
+Which two metals are mixed to make bronze? | Copper and tin | Tin and copper
+What does pH measure? | Acidity | How acidic | Acid or alkali | Hydrogen ions
+What is the pH of pure water? | 7 | seven
+What colour does litmus paper turn in acid? | Red
+What colour does litmus paper turn in an alkali? | Blue
+What is the name for a substance that speeds up a reaction without being used up? | Catalyst
+What is it called when a solid turns straight into a gas? | Sublimation
+What is the name for the centre of an atom? | Nucleus
+Which particle in an atom has a negative charge? | Electron
+Which particle in an atom has no charge? | Neutron
+Which particle in an atom has a positive charge? | Proton
+What is the most common element in the universe? | Hydrogen
+What is the most common element in the Earth's crust? | Oxygen
+Which radioactive gas can build up in houses from rocks? | Radon
+Which element is used in batteries for phones and electric cars? | Lithium
+Which gas is known as laughing gas? | Nitrous oxide | N2O
+Which element makes up most of the Sun? | Hydrogen
+Which element is the main part of sand and computer chips? | Silicon
+What is the name of rust, chemically? | Iron oxide

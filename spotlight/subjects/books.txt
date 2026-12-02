@@ -1,0 +1,65 @@
+# name: Famous books
+# group: Arts
+# blurb: Classic novels, their authors and characters
+Who wrote Pride and Prejudice? | Jane Austen | Austen
+Who wrote Oliver Twist? | Charles Dickens | Dickens
+Who wrote 1984? | George Orwell | Orwell
+Who wrote Animal Farm? | George Orwell | Orwell
+Who wrote Frankenstein? | Mary Shelley | Shelley
+Who wrote Dracula? | Bram Stoker | Stoker
+Who wrote The Hobbit? | J.R.R. Tolkien | JRR Tolkien | Tolkien
+Who wrote Charlie and the Chocolate Factory? | Roald Dahl | Dahl
+Who wrote The Very Hungry Caterpillar? | Eric Carle | Carle
+Who wrote The Gruffalo? | Julia Donaldson | Donaldson
+Who wrote Alice's Adventures in Wonderland? | Lewis Carroll | Carroll
+Who wrote The Lion, the Witch and the Wardrobe? | C.S. Lewis | CS Lewis | Lewis
+Who wrote Treasure Island? | Robert Louis Stevenson | Stevenson | RL Stevenson
+Who wrote The Adventures of Tom Sawyer? | Mark Twain | Twain
+Who wrote Moby-Dick? | Herman Melville | Melville
+Who wrote The Great Gatsby? | F. Scott Fitzgerald | Scott Fitzgerald | Fitzgerald
+Who wrote To Kill a Mockingbird? | Harper Lee | Lee
+Who wrote Of Mice and Men? | John Steinbeck | Steinbeck
+Who wrote Jane Eyre? | Charlotte Bronte | Charlotte Brontë
+Who wrote Wuthering Heights? | Emily Bronte | Emily Brontë
+Who wrote War and Peace? | Leo Tolstoy | Tolstoy
+Who wrote Don Quixote? | Miguel de Cervantes | Cervantes
+Who wrote The Hunger Games? | Suzanne Collins | Collins
+Who wrote the Sherlock Holmes stories? | Arthur Conan Doyle | Conan Doyle | Doyle
+Who wrote Murder on the Orient Express? | Agatha Christie | Christie
+What is the name of Agatha Christie's Belgian detective? | Hercule Poirot | Poirot
+What is the name of Agatha Christie's elderly lady detective? | Miss Marple | Marple
+What is the name of Sherlock Holmes's friend and narrator? | Dr Watson | Watson | John Watson
+Where did Sherlock Holmes live? | 221B Baker Street | Baker Street | 221B
+Who is the whale-hunting captain in Moby-Dick? | Captain Ahab | Ahab
+What is the name of the boy who never grows up? | Peter Pan
+Who wrote Peter Pan? | J.M. Barrie | JM Barrie | Barrie
+In which book does Pip have great expectations? | Great Expectations
+In A Christmas Carol, what is the name of the miser? | Ebenezer Scrooge | Scrooge
+In A Christmas Carol, what is the name of Scrooge's dead partner? | Jacob Marley | Marley
+Who is the young narrator of To Kill a Mockingbird? | Scout | Scout Finch
+In 1984, what is the name of the leader everyone is watched by? | Big Brother
+In Animal Farm, which animals run the farm? | Pigs
+What is the name of the pig leader in Animal Farm who takes power? | Napoleon
+Which Roald Dahl giant blows dreams into children's bedrooms? | The BFG | BFG | Big Friendly Giant
+Which Roald Dahl girl has magical powers and loves books? | Matilda
+What is the name of the boy who wins the golden ticket in Charlie and the Chocolate Factory? | Charlie Bucket | Charlie
+What is the name of the chocolate factory owner? | Willy Wonka | Wonka
+Who wrote the Diary of a Wimpy Kid books? | Jeff Kinney | Kinney
+What is the name of the bear from Darkest Peru who lives with the Browns? | Paddington | Paddington Bear
+What is the name of A.A. Milne's honey-loving bear? | Winnie-the-Pooh | Winnie the Pooh | Pooh
+In The Wind in the Willows, which animal loves motor cars? | Toad | Mr Toad
+Who wrote The Wind in the Willows? | Kenneth Grahame | Grahame
+What is the name of the boy raised by wolves in The Jungle Book? | Mowgli
+Who wrote The Jungle Book? | Rudyard Kipling | Kipling
+Who wrote The Catcher in the Rye? | J.D. Salinger | JD Salinger | Salinger
+Who wrote Little Women? | Louisa May Alcott | Alcott
+Who wrote Romeo and Juliet? | William Shakespeare | Shakespeare
+Which Shakespeare play has the line "To be, or not to be"? | Hamlet
+Which Shakespeare play features three witches and a Scottish king? | Macbeth
+Who wrote The Odyssey? | Homer
+Who wrote Gulliver's Travels? | Jonathan Swift | Swift
+What is the name of the tiny people in Gulliver's Travels? | Lilliputians | Lilliput
+Who wrote The Da Vinci Code? | Dan Brown | Brown
+Who wrote the Discworld novels? | Terry Pratchett | Pratchett
+Who wrote The Hitchhiker's Guide to the Galaxy? | Douglas Adams | Adams
+In The Hitchhiker's Guide to the Galaxy, what is the answer to life, the universe and everything? | 42 | forty-two | forty two

@@ -1,0 +1,69 @@
+# name: Video game history
+# group: Games
+# blurb: Classic consoles, famous series and the people behind them
+Which company makes the PlayStation? | Sony
+Which company makes the Xbox? | Microsoft
+In which year was the first PlayStation released in Japan? | 1994
+Which Atari game from 1972 was a simple table tennis game? | Pong
+Which yellow character eats dots and is chased by ghosts? | Pac-Man | Pacman
+What is the name of the red ghost in Pac-Man? | Blinky
+Which 1978 arcade game has rows of aliens moving down the screen? | Space Invaders
+Which falling-block puzzle game was created by Alexey Pajitnov? | Tetris
+In which country was Tetris created? | Soviet Union | USSR | Russia
+What is the name of Sega's blue hedgehog mascot? | Sonic | Sonic the Hedgehog
+What is the name of Sonic's two-tailed fox friend? | Tails
+What is the name of Sonic's main villain? | Dr. Robotnik | Eggman | Dr Eggman | Robotnik
+What do Sonic's rings protect him from? | Losing a life | Dying | Damage
+Which company makes the Grand Theft Auto games? | Rockstar Games | Rockstar
+Which fictional city, based on Los Angeles, is in GTA V? | Los Santos
+Which fictional city, based on Miami, is in a 2002 GTA game? | Vice City
+Who are the three playable characters in GTA V? | Michael, Franklin and Trevor | Michael Franklin Trevor
+What is the name of the cowboy hero of Red Dead Redemption 2? | Arthur Morgan | Arthur
+Which battle royale game by Epic Games launched in 2017? | Fortnite
+In Fortnite, what do you ride to drop onto the island? | Battle Bus | Bus
+Which game series features Master Chief? | Halo
+What is the name of Master Chief's AI companion? | Cortana
+Which game series follows Kratos, the god of war? | God of War
+Which game series has Lara Croft as its hero? | Tomb Raider
+Which game series follows Nathan Drake? | Uncharted
+What is the name of the plumber-free platform hero who is a bandicoot? | Crash Bandicoot | Crash
+What is the name of the purple dragon in a PlayStation platform series? | Spyro
+Which game series has Solid Snake? | Metal Gear | Metal Gear Solid
+Which zombie survival series is set in Raccoon City? | Resident Evil
+Which company made Half-Life and Portal? | Valve
+What is the name of the scientist hero of Half-Life? | Gordon Freeman | Freeman
+What is the name of Valve's PC game store? | Steam
+Which game series has Geralt of Rivia? | The Witcher | Witcher
+Which game series by FromSoftware is famous for being hard, with Lordran and Lothric? | Dark Souls
+Which FromSoftware game released in 2022 is set in the Lands Between? | Elden Ring
+Which company makes the FIFA and Sims games? | EA | Electronic Arts
+What is the name of the life simulation game where you control little people called Sims? | The Sims | Sims
+What language do the Sims speak? | Simlish
+Which game has players as crewmates and impostors on a spaceship? | Among Us
+Which game by Riot Games is a tactical five-versus-five shooter? | Valorant
+Which Blizzard game is set in Azeroth and is a massive online RPG? | World of Warcraft | WoW
+Which Blizzard hero shooter came out in 2016? | Overwatch
+Which game series features the Covenant, Spartans and Flood? | Halo
+Which farming game is set around Pelican Town? | Stardew Valley
+Which series has Ezio Auditore and the Animus? | Assassin's Creed | Assassins Creed
+Which company makes Assassin's Creed? | Ubisoft
+Which game series features Cloud Strife and Sephiroth? | Final Fantasy
+Which Japanese company makes Street Fighter? | Capcom
+Which Street Fighter character shouts "Hadouken"? | Ryu | Ken
+Which fighting game series has the phrase "Finish Him"? | Mortal Kombat
+Which handheld console did Sony release in 2004? | PlayStation Portable | PSP
+What was the name of Sega's last home console, released in 1998? | Dreamcast | Sega Dreamcast
+What was the name of Sega's 16-bit console known as the Genesis in America? | Mega Drive | Sega Mega Drive
+Which game series features the Vault Dwellers and Pip-Boy? | Fallout
+Which open-world game is set in Skyrim? | The Elder Scrolls V: Skyrim | Skyrim | Elder Scrolls
+What is the name of the gaming console Valve released in 2022 as a handheld PC? | Steam Deck
+Which game asks you to "Press F to pay respects"? | Call of Duty | Call of Duty: Advanced Warfare | Advanced Warfare
+Which game series features Ellie and Joel? | The Last of Us | Last of Us
+Which rhythm game uses a guitar-shaped controller? | Guitar Hero | Rock Band
+What does NPC stand for? | Non-player character | Non playable character
+What does RPG stand for? | Role-playing game | Role playing game
+What does MMO stand for? | Massively multiplayer online | Massively Multiplayer Online
+What does FPS stand for in gaming genres? | First-person shooter | First person shooter
+What is the name of the evil AI in Portal? | GLaDOS | Glados
+Which Warcraft III mod grew into Dota 2? | Defense of the Ancients | DotA
+What is the name of the pink ghost in Pac-Man? | Pinky

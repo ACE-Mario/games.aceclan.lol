@@ -1,0 +1,74 @@
+# name: Disney and Pixar films
+# group: Film & TV
+# blurb: Animated classics from Snow White to Inside Out
+What was Disney's first full-length animated feature film? | Snow White and the Seven Dwarfs | Snow White
+What was Pixar's first feature film? | Toy Story
+In which year was Toy Story released? | 1995
+What is the name of the cowboy in Toy Story? | Woody | Sheriff Woody
+What is the name of the space ranger in Toy Story? | Buzz Lightyear | Buzz
+What is Buzz Lightyear's catchphrase? | To infinity and beyond | To infinity and beyond!
+What is the name of the boy who owns the toys in Toy Story? | Andy
+What is the name of the toy-torturing neighbour in Toy Story? | Sid
+What kind of fish is Nemo? | Clownfish | Clown fish
+What is the name of the forgetful blue fish in Finding Nemo? | Dory
+What is the name of Nemo's father? | Marlin
+What is the name of the lion cub hero of The Lion King? | Simba
+What is the name of Simba's evil uncle? | Scar
+What is the name of Simba's father? | Mufasa
+What phrase do Timon and Pumbaa sing, meaning "no worries"? | Hakuna Matata
+What kind of animal is Pumbaa? | Warthog
+What kind of animal is Timon? | Meerkat
+What is the name of the snowman in Frozen? | Olaf
+Which Frozen sister has ice powers? | Elsa
+What is the name of the song Elsa sings as she builds her ice palace? | Let It Go
+What is the name of the reindeer in Frozen? | Sven
+What is the name of the mermaid in The Little Mermaid? | Ariel
+What is the name of the sea witch in The Little Mermaid? | Ursula
+What is the name of the crab in The Little Mermaid? | Sebastian
+What is the name of Aladdin's monkey? | Abu
+What does the Genie give Aladdin? | Three wishes | 3 wishes | Wishes
+What is the name of the villain in Aladdin? | Jafar
+What is the name of Jafar's parrot? | Iago
+What is the name of the beast's prisoner and love in Beauty and the Beast? | Belle
+What is the name of the candlestick in Beauty and the Beast? | Lumiere
+What is the name of the clock in Beauty and the Beast? | Cogsworth
+What is the name of the teapot in Beauty and the Beast? | Mrs Potts | Mrs. Potts
+What is the name of the villain who wants to marry Belle? | Gaston
+What is the name of the old man who ties balloons to his house in Up? | Carl Fredricksen | Carl
+What is the name of the talking dog in Up? | Dug
+What is the name of the robot who cleans the Earth in a Pixar film? | WALL-E | Wall-E | Walle
+What is the name of the rat who wants to cook in Ratatouille? | Remy
+In which city is Ratatouille set? | Paris
+What is the name of the race car hero of Cars? | Lightning McQueen | McQueen
+What is the name of the rusty tow truck in Cars? | Mater | Tow Mater
+What is the name of the big blue furry monster in Monsters, Inc.? | Sulley | Sullivan | James P. Sullivan
+What is the name of the one-eyed green monster in Monsters, Inc.? | Mike Wazowski | Mike
+What is the name of the little girl in Monsters, Inc.? | Boo
+What fuels the city of Monstropolis? | Screams | Children's screams | Scream
+What is the name of the family of superheroes in a Pixar film? | The Incredibles | Incredibles | Parr
+What is the name of the costume designer in The Incredibles? | Edna Mode | Edna
+What is Edna Mode's rule about superhero costumes? | No capes | No capes!
+What is the name of the happy yellow emotion in Inside Out? | Joy
+What is the name of the girl whose mind is shown in Inside Out? | Riley
+What is the name of Riley's imaginary friend in Inside Out? | Bing Bong
+Which Pixar film is set on the Day of the Dead? | Coco
+What is the name of the boy hero of Coco? | Miguel
+What is the name of the demigod in Moana? | Maui
+What is the name of the chicken in Moana? | Heihei
+What is the name of the Chinese heroine who disguises herself as a soldier? | Mulan
+What is the name of Mulan's small dragon companion? | Mushu
+What is the name of the girl with very long hair in Tangled? | Rapunzel
+What is the name of the thief in Tangled? | Flynn Rider | Flynn | Eugene Fitzherbert | Eugene
+What is the name of the fairy in Peter Pan? | Tinker Bell | Tinkerbell
+What is the name of Captain Hook's sidekick? | Mr Smee | Smee
+What animal is Dumbo? | Elephant
+What is the name of the deer whose mother is shot by hunters? | Bambi
+What is the name of Bambi's rabbit friend? | Thumper
+What is the name of the wooden boy whose nose grows? | Pinocchio
+What is the name of Pinocchio's cricket conscience? | Jiminy Cricket | Jiminy
+What is the name of the 101 Dalmatians villain? | Cruella de Vil | Cruella
+What is the name of the bear in The Jungle Book? | Baloo
+What is the name of the panther in The Jungle Book? | Bagheera
+What is the name of the tiger in The Jungle Book? | Shere Khan
+What is the name of Disney's famous mouse? | Mickey Mouse | Mickey
+What was Mickey Mouse's first released cartoon with sound, from 1928? | Steamboat Willie

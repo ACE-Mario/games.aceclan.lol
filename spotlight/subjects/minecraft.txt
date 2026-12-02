@@ -1,0 +1,68 @@
+# name: Minecraft
+# group: Games
+# blurb: Mobs, blocks, crafting, the Nether and the End
+Which company made Minecraft before Microsoft bought it? | Mojang | Mojang Studios
+What is the nickname of Minecraft's original creator, Markus Persson? | Notch
+Which green mob hisses and then explodes? | Creeper
+Which tall black mob teleports and gets angry if you look at it? | Enderman
+What is the name of the boss dragon in the End? | Ender Dragon
+Which three-headed boss do you build from soul sand and wither skeleton skulls? | Wither
+Which ore do you need an iron pickaxe or better to mine, and is used for the strongest tools before netherite? | Diamond
+What material is made by combining netherite scrap with gold ingots? | Netherite | Netherite ingot
+Which block do you need to build a Nether portal? | Obsidian
+What is formed when water flows onto a lava source block? | Obsidian
+What do you need to light a Nether portal? | Flint and steel
+Which item do you throw to find a stronghold? | Eye of Ender
+Which two items are crafted together to make an Eye of Ender? | Ender pearl and blaze powder | blaze powder and ender pearl
+Which mob drops blaze rods? | Blaze
+Which flying Nether mob shoots fireballs and cries? | Ghast
+Which mob drops gunpowder? | Creeper
+Which item do you use to tame a wolf? | Bone
+Which food do you use to tame a cat or ocelot? | Raw fish | Fish | Raw cod | Cod | Salmon
+Which villager trades are paid for with which green gem? | Emerald | Emeralds
+Which block is crafted from nine iron ingots? | Block of iron | Iron block
+How many blocks of obsidian are needed for the smallest Nether portal frame without corners? | 10 | ten
+Which block do you get when you mine stone without Silk Touch? | Cobblestone | Cobble
+Which potion is brewed from a golden carrot? | Potion of Night Vision | Night Vision
+Which tool do you use to collect wool from a sheep without killing it? | Shears
+Which hostile mob burns in sunlight and drops rotten flesh? | Zombie
+Which hostile mob burns in sunlight and shoots arrows? | Skeleton
+Which mob in the oceans protects monuments? | Guardian | Elder Guardian
+Which boss mob was added in the Wild Update and lives in the Deep Dark? | Warden
+What is the name of the Deep Dark's biggest structure, with sculk and soul fire? | Ancient City
+Which block detects vibrations and can summon the Warden when shrieking? | Sculk Shrieker
+Which Nether mob trades with you if you give it gold? | Piglin
+What is the name of the shiny trade where you give gold to a piglin? | Bartering
+Which wood-like Nether blocks come in crimson and which other colour? | Warped
+Which item is used to breathe underwater, crafted from nautilus shells and a heart of the sea? | Conduit
+Which enchantment makes you take less fall damage? | Feather Falling
+Which enchantment lets a pickaxe drop the block itself instead of the item? | Silk Touch
+Which enchantment increases block drops like diamonds? | Fortune
+Which enchantment lets your tools repair with experience orbs? | Mending
+Which enchantment lets you walk on water by freezing it? | Frost Walker
+Which enchantment makes a trident fly you through the rain? | Riptide
+Which item lets you glide through the air, found in End cities? | Elytra
+Which block do you use to brew potions? | Brewing stand
+Which red dust is used to make circuits? | Redstone
+Which redstone block pushes other blocks? | Piston
+Which mob was added as the result of a mistake making a pig model? | Creeper
+What do you right-click with to sleep and set your spawn point? | Bed
+What happens if you try to sleep in a bed in the Nether? | It explodes | explodes | explosion
+What colour is the experience bar? | Green
+How many hearts of health does a player have at full health? | 10 | ten
+What is the name of the default male player skin? | Steve
+What is the name of the default female player skin from the original pair? | Alex
+Which game mode gives you unlimited blocks and lets you fly? | Creative | Creative mode
+In which game mode do you only get one life, and the world is deleted if you die? | Hardcore
+Which dimension is the end of the game, with floating islands? | The End | End
+What do you craft with three wool and three wooden planks? | Bed
+What is the name of the Minecraft server network where ACE plays Bedwars? | Hypixel
+Which minigame has players protect a bed on an island? | Bedwars | Bed Wars
+Which blocky farm animal gives you milk? | Cow
+Which mob drops ender pearls? | Enderman
+Which item lets you see a top-down picture of an area? | Map
+Which mob turns into a witch when struck by lightning? | Villager
+Which mob turns into a charged creeper when struck by lightning? | Creeper
+Which raid captain mob carries a banner? | Pillager | Illager
+Which food, with a potion of weakness, cures a zombie villager? | Golden apple
+Which item, dropped by the Wither, is needed to craft a beacon? | Nether star

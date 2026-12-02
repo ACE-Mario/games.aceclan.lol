@@ -1,0 +1,70 @@
+# name: Football
+# group: Sport
+# blurb: The Premier League, the World Cup and the great players
+How many players does each team have on the pitch in football? | 11 | eleven
+How long is a normal football match, in minutes? | 90 | ninety
+Which country won the first FIFA World Cup in 1930? | Uruguay
+Which country has won the most men's World Cups? | Brazil
+In which year did England win the World Cup? | 1966
+Who scored a hat-trick for England in the 1966 World Cup final? | Geoff Hurst | Hurst
+Which country won the 2022 World Cup? | Argentina
+Which country hosted the 2022 World Cup? | Qatar
+Which country won the 2018 World Cup? | France
+Which country won the 2014 World Cup? | Germany
+Which country won the 2010 World Cup? | Spain
+Which Argentine scored the "Hand of God" goal in 1986? | Diego Maradona | Maradona
+Which Brazilian won three World Cups as a player? | Pele
+In which year did the Premier League begin? | 1992
+Which club won the first Premier League title? | Manchester United | Man United | Man Utd
+Which club went a whole Premier League season unbeaten in 2003-04? | Arsenal
+What nickname was given to Arsenal's unbeaten side? | The Invincibles | Invincibles
+Which club won the Premier League in 2015-16 at odds of 5000 to 1? | Leicester City | Leicester
+Who managed Manchester United from 1986 to 2013? | Sir Alex Ferguson | Alex Ferguson | Ferguson
+Who is the Premier League's all-time top goalscorer? | Alan Shearer | Shearer
+What is the name of Liverpool's stadium? | Anfield
+What is the name of Manchester United's stadium? | Old Trafford
+What is the name of Arsenal's stadium since 2006? | Emirates Stadium | Emirates
+What is the name of Chelsea's stadium? | Stamford Bridge
+Which club's stadium is St James' Park in the Premier League? | Newcastle United | Newcastle
+Which club is nicknamed the Toffees? | Everton
+Which club is nicknamed the Gunners? | Arsenal
+Which club is nicknamed the Red Devils? | Manchester United | Man United | Man Utd
+Which club is nicknamed the Hammers? | West Ham United | West Ham
+Which club is nicknamed the Magpies? | Newcastle United | Newcastle
+Which club is nicknamed the Citizens? | Manchester City | Man City
+Which club is nicknamed Spurs? | Tottenham Hotspur | Tottenham
+Which club is nicknamed the Blues and plays at Stamford Bridge? | Chelsea
+What is the name of the song Liverpool fans sing? | You'll Never Walk Alone | Youll Never Walk Alone
+Which Spanish club plays at the Bernabéu? | Real Madrid
+Which Spanish club plays at the Camp Nou? | Barcelona | FC Barcelona | Barca
+Which Italian club is nicknamed the Old Lady? | Juventus
+Which German club plays at the Allianz Arena? | Bayern Munich | Bayern
+What is the name of the European club trophy with big handles? | Champions League | European Cup | UEFA Champions League
+Which club has won the most European Cups or Champions Leagues? | Real Madrid
+Which Portuguese forward is known as CR7? | Cristiano Ronaldo | Ronaldo
+Which Argentine won the Ballon d'Or eight times? | Lionel Messi | Messi
+What is the award for the world's best footballer called, French for golden ball? | Ballon d'Or | Ballon dOr
+What colour card sends a player off? | Red
+What colour card is a caution? | Yellow
+How many yellow cards in one match lead to a red? | 2 | two
+What is it called when a player scores three goals in a match? | Hat-trick | Hat trick
+What is the name of the rule where an attacker is behind the last defender when the ball is played? | Offside
+What does VAR stand for? | Video Assistant Referee | Video Assistant Referees
+From how many yards is a penalty taken? | 12 | twelve
+What is the name of the oldest football cup competition in the world, in England? | FA Cup
+At which stadium is the FA Cup final played? | Wembley | Wembley Stadium
+Who won the women's Euro 2022 tournament? | England
+What are England's women's team nicknamed? | The Lionesses | Lionesses
+Which country won the 2023 Women's World Cup? | Spain
+Which Norwegian striker joined Manchester City in 2022? | Erling Haaland | Haaland
+Which Egyptian forward joined Liverpool in 2017? | Mohamed Salah | Salah | Mo Salah
+Which Welsh player moved to Real Madrid for a world record fee in 2013? | Gareth Bale | Bale
+Which player was sold from Barcelona to PSG for a world record 222 million euros? | Neymar
+Which city has the clubs Everton and Liverpool? | Liverpool
+What is the name of the derby between Arsenal and Tottenham? | North London Derby
+What is the name of the derby between Celtic and Rangers? | Old Firm | Old Firm derby
+Which country hosts the 2026 World Cup along with Canada and Mexico? | USA | United States | America
+Which French player headbutted Marco Materazzi in the 2006 World Cup final? | Zinedine Zidane | Zidane
+How many points does a win give in a league? | 3 | three
+Which England manager led them to the 2018 World Cup semi-final? | Gareth Southgate | Southgate
+Who was Italy's captain when they won the 2006 World Cup? | Fabio Cannavaro | Cannavaro
