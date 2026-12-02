@@ -1,0 +1,66 @@
+# name: Star Wars
+# group: Film & TV
+# blurb: The Skywalker saga and the galaxy far, far away
+Who created Star Wars? | George Lucas | Lucas
+In which year was the first Star Wars film released? | 1977
+What is the name of Luke Skywalker's father? | Anakin Skywalker | Anakin | Darth Vader | Vader
+What is the name of Han Solo's ship? | Millennium Falcon | Falcon
+What species is Chewbacca? | Wookiee | Wookie
+What is the name of Han Solo's co-pilot? | Chewbacca | Chewie
+Which planet is Luke Skywalker's home? | Tatooine
+What is the name of Princess Leia's home planet, destroyed by the Death Star? | Alderaan
+What is the name of the gold protocol droid? | C-3PO | C3PO | See Threepio
+What is the name of the blue and white astromech droid? | R2-D2 | R2D2 | Artoo
+Who trains Luke in the swamps of Dagobah? | Yoda
+Who is Luke's first Jedi mentor? | Obi-Wan Kenobi | Obi-Wan | Ben Kenobi | Kenobi
+What colour is Darth Vader's lightsaber? | Red
+What colour is Yoda's lightsaber? | Green
+What colour is Mace Windu's lightsaber? | Purple
+Who plays Mace Windu? | Samuel L. Jackson | Samuel L Jackson | Samuel Jackson
+What is the name of the Empire's moon-sized space station? | Death Star
+What is the name of the ice planet in The Empire Strikes Back? | Hoth
+What is the name of the forest moon with the Ewoks? | Endor
+What is the name of the cloud city run by Lando Calrissian? | Cloud City | Bespin
+What substance is Han Solo frozen in? | Carbonite
+Which bounty hunter takes the frozen Han Solo to Jabba? | Boba Fett
+What is the name of the giant slug-like crime lord on Tatooine? | Jabba the Hutt | Jabba
+What is the famous line Darth Vader says to Luke in The Empire Strikes Back? | No, I am your father | I am your father
+What is the name of the Sith Lord who becomes Emperor? | Palpatine | Darth Sidious | Sidious | Emperor Palpatine
+What special weapon does Darth Maul use? | Double-bladed lightsaber | Double bladed lightsaber | Double lightsaber
+What is the name of the young Anakin's racing sport? | Podracing | Pod racing | Podrace
+What is the name of Anakin's secret wife? | Padme Amidala | Padme
+What is the name of the clone army's original template, a bounty hunter? | Jango Fett | Jango
+Who do the clone troopers turn on during Order 66? | The Jedi | Jedi
+What is the name of the planet made entirely of city? | Coruscant
+On which lava planet do Obi-Wan and Anakin duel? | Mustafar
+What is the name of the evil group that rises after the Empire in the sequel trilogy? | First Order | The First Order
+What is Kylo Ren's real name? | Ben Solo | Ben
+Who is Kylo Ren's mother? | Leia | Princess Leia | Leia Organa
+What is the name of the scavenger heroine of the sequel trilogy? | Rey
+What is the name of the ball-shaped droid in The Force Awakens? | BB-8 | BB8
+What is the name of the stormtrooper who leaves the First Order? | Finn | FN-2187
+What is the name of the Disney+ series about a bounty hunter and Grogu? | The Mandalorian | Mandalorian
+What do fans call Grogu? | Baby Yoda
+What is the Mandalorian's real name? | Din Djarin | Mando
+What is the name of the film about stealing the Death Star plans? | Rogue One | Rogue One: A Star Wars Story
+What is the opening line of every main Star Wars film? | A long time ago in a galaxy far, far away | A long time ago in a galaxy far far away
+What is the energy field that gives Jedi their power? | The Force | Force
+What are the tiny life forms in blood that measure Force power? | Midi-chlorians | Midichlorians
+Who composed the music for the Star Wars films? | John Williams | Williams
+What kind of creatures are the small, furry, teddy-bear-like natives of Endor? | Ewoks | Ewok
+What is the name of the Jedi Master who discovered Anakin? | Qui-Gon Jinn | Qui-Gon | Qui Gon
+Which actor played Han Solo in the original trilogy? | Harrison Ford | Ford
+Which actress played Princess Leia? | Carrie Fisher | Fisher
+Which actor played Luke Skywalker? | Mark Hamill | Hamill
+What do Jedi say to wish each other well? | May the Force be with you
+What is the name of the clumsy Gungan from The Phantom Menace? | Jar Jar Binks | Jar Jar
+What is the name of the coughing cyborg general in Revenge of the Sith? | General Grievous | Grievous
+What is Count Dooku's Sith name? | Darth Tyranus | Tyranus
+What is the name of the planet-sized weapon in The Force Awakens? | Starkiller Base | Starkiller
+What is the name of Darth Vader's son? | Luke Skywalker | Luke
+On which planet is the Mos Eisley cantina? | Tatooine
+Who shot first in the Mos Eisley cantina? | Han Solo | Han
+What is the name of the green bounty hunter Han shoots in the cantina? | Greedo
+On which island planet is Luke hiding in The Last Jedi? | Ahch-To
+What is the name of Luke's uncle on Tatooine? | Owen Lars | Owen | Uncle Owen
+What is the name of the monster in the pit under Jabba's palace? | Rancor

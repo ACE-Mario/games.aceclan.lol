@@ -1,0 +1,64 @@
+# name: Animals
+# group: Science & nature
+# blurb: Wildlife, record holders and animal facts
+What is the fastest land animal? | Cheetah
+What is the largest animal ever known to have lived? | Blue whale
+What is the tallest animal? | Giraffe
+What is the largest land animal? | African elephant | Elephant | African bush elephant
+What is the largest bird? | Ostrich
+What is the only mammal that can truly fly? | Bat
+What is a baby kangaroo called? | Joey
+What is a baby swan called? | Cygnet
+What is a baby goat called? | Kid
+What is a baby owl called? | Owlet
+What is a baby hare called? | Leveret
+What is a group of lions called? | Pride
+What is a group of crows called? | Murder
+What is a group of wolves called? | Pack
+What is a group of fish called? | School | Shoal
+What is a group of geese on the ground called? | Gaggle
+What is a male duck called? | Drake
+What is a female fox called? | Vixen
+What is a male deer called? | Stag | Buck
+What is a female sheep called? | Ewe
+How many legs does a spider have? | 8 | eight
+How many legs does an insect have? | 6 | six
+How many hearts does an octopus have? | 3 | three
+What colour is a polar bear's skin? | Black
+Which animal has black and white stripes and is a type of horse? | Zebra
+What do pandas mostly eat? | Bamboo
+Which country are koalas from? | Australia
+What do koalas eat? | Eucalyptus | Eucalyptus leaves | Gum leaves
+Which bird is the symbol of peace? | Dove
+Which bird lays the largest eggs? | Ostrich
+Which flightless bird lives in New Zealand and is its national symbol? | Kiwi
+Which penguin is the largest? | Emperor penguin | Emperor
+On which continent do emperor penguins breed? | Antarctica
+Which animal is known as the "ship of the desert"? | Camel
+Which mammal lays eggs and has a duck's bill? | Platypus | Duck-billed platypus
+Which reptile can change colour and move its eyes separately? | Chameleon
+Which animal has the longest pregnancy, about 22 months? | Elephant
+What is the name for an animal that eats only plants? | Herbivore
+What is the name for an animal that eats both plants and meat? | Omnivore
+What is the name for animals that are active at night? | Nocturnal
+What is the name for an animal's long winter sleep? | Hibernation
+Which big cat has spots arranged in rosettes and is found in the Americas? | Jaguar
+What is the largest big cat? | Tiger
+Which sea creature has a body made mostly of water and no brain? | Jellyfish
+What is the largest fish in the world? | Whale shark
+Which fish is famous for its sharp teeth and lives in the Amazon? | Piranha
+Which snake is the longest venomous snake? | King cobra
+What is the largest snake by weight? | Green anaconda | Anaconda
+What do caterpillars turn into? | Butterflies | Moths | Butterfly
+What is a frog's life stage before it grows legs? | Tadpole
+Which animal is the closest living relative of humans? | Chimpanzee | Bonobo | Chimp
+What is the largest ape? | Gorilla
+What is a group of owls called? | Parliament
+What is the national animal of Scotland? | Unicorn
+Which bird can fly backwards? | Hummingbird
+What is the slowest mammal? | Sloth | Three-toed sloth
+Which large farm animal can sleep standing up thanks to locking legs? | Horse
+Which marine mammal is known as the "unicorn of the sea"? | Narwhal
+What is the name for a dog's ancestor, a wild animal? | Wolf | Grey wolf | Gray wolf
+Which animal produces the loudest sound of any animal? | Sperm whale
+How many stomach chambers does a cow have? | 4 | four

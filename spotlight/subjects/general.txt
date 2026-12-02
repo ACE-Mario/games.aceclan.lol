@@ -1,0 +1,220 @@
+# name: General knowledge
+# group: General
+# blurb: The second round, for everyone
+What is the capital of Australia? | Canberra
+How many sides does a hexagon have? | 6 | six
+How many sides does an octagon have? | 8 | eight
+How many minutes are in a day? | 1440
+How many days are in a leap year? | 366
+How many hours are in a week? | 168
+What is the square root of 144? | 12 | twelve
+What is 15 multiplied by 4? | 60 | sixty
+What is the smallest prime number? | 2 | two
+How many degrees are in a right angle? | 90 | ninety
+How many degrees are in a full circle? | 360
+What is the freezing point of water in Fahrenheit? | 32
+At what temperature in Celsius does water boil at sea level? | 100
+What is the chemical symbol for gold? | Au
+Which planet is known as the Red Planet? | Mars
+Which is the largest planet in the Solar System? | Jupiter
+What is the largest ocean on Earth? | Pacific | Pacific Ocean
+What is the longest river in Africa? | Nile
+What is the tallest mountain in the world? | Everest | Mount Everest
+Which country is home to the kangaroo? | Australia
+Who painted the Mona Lisa? | Leonardo da Vinci | Leonardo | da Vinci
+Who painted The Starry Night? | Vincent van Gogh | Van Gogh
+Who painted the ceiling of the Sistine Chapel? | Michelangelo
+Who wrote Romeo and Juliet? | William Shakespeare | Shakespeare
+Who wrote Oliver Twist? | Charles Dickens | Dickens
+Who discovered penicillin? | Alexander Fleming | Fleming
+Who developed the theory of relativity? | Albert Einstein | Einstein
+Who is said to have discovered gravity after seeing an apple fall? | Isaac Newton | Newton
+Who invented the telephone, according to the 1876 patent? | Alexander Graham Bell | Bell | Graham Bell
+Who invented the World Wide Web? | Tim Berners-Lee | Berners-Lee | Tim Berners Lee
+Which company makes the iPhone? | Apple
+What does CPU stand for? | Central Processing Unit
+What does USB stand for? | Universal Serial Bus
+What does HTML stand for? | HyperText Markup Language | Hypertext Markup Language
+What does Wi-Fi let devices connect to without wires? | The internet | Internet | A network | Network
+In which year did the Titanic sink? | 1912
+In which year did the Berlin Wall fall? | 1989
+In which year did World War One begin? | 1914
+In which year did the Second World War end? | 1945
+In which year did humans first land on the Moon? | 1969
+Who was the first person to walk on the Moon? | Neil Armstrong | Armstrong
+Who was the first President of the United States? | George Washington | Washington
+Which US President is on the one-dollar bill? | George Washington | Washington
+Who was the British Prime Minister during most of the Second World War? | Winston Churchill | Churchill
+Who was the first woman Prime Minister of the UK? | Margaret Thatcher | Thatcher
+What is the currency of Japan? | Yen
+What is the currency of the USA? | Dollar | US dollar
+What is the currency of Switzerland? | Swiss franc | Franc
+What is the currency of the United Kingdom? | Pound sterling | Pound | Sterling
+How many players are in a rugby union team? | 15 | fifteen
+How many players are in a basketball team on court? | 5 | five
+How many players are in a cricket team? | 11 | eleven
+In which sport would you use a shuttlecock? | Badminton
+In which sport is the Ashes contested? | Cricket
+In which sport do you score a strike or a spare? | Ten-pin bowling | Bowling | Tenpin bowling
+How many holes are on a standard golf course? | 18 | eighteen
+What is the highest possible break in snooker without fouls? | 147
+Which tennis tournament is played on grass in London? | Wimbledon
+What is the name of the sport played on horseback with mallets? | Polo
+What is a group of crows called? | Murder
+What is a baby kangaroo called? | Joey
+What is the fastest land animal? | Cheetah
+What is the largest mammal? | Blue whale
+How many legs does a spider have? | 8 | eight
+What do bees make? | Honey
+What is a female deer called? | Doe | Hind
+What is the only mammal that can truly fly? | Bat
+Which bird is the symbol of the USA? | Bald eagle | Eagle
+What is the main ingredient of guacamole? | Avocado
+What is the main ingredient of hummus? | Chickpeas | Chickpea
+Which country does paella come from? | Spain
+Which fruit is dried to make a raisin? | Grape | Grapes
+Which vegetable is used to make chips and crisps? | Potato | Potatoes
+Which drink is made from fermented apples? | Cider
+What colour do you get by mixing blue and yellow? | Green
+What colour do you get by mixing red and white? | Pink
+How many colours are in a rainbow? | 7 | seven
+What is the opposite of "north-east" on a compass? | South-west | Southwest
+What is the hardest natural substance? | Diamond
+What is the chemical formula for water? | H2O
+What gas do humans breathe out? | Carbon dioxide | CO2
+What gas do humans need to breathe in? | Oxygen
+How many bones are in the adult human body? | 206
+What is the largest organ of the human body? | Skin
+How many teeth does an adult usually have? | 32
+What organ pumps blood around the body? | Heart
+What part of the plant makes food using sunlight? | Leaf | Leaves
+What is the process plants use to make food from sunlight? | Photosynthesis
+What is the name of the closest star to Earth? | Sun | The Sun
+What is the name of Earth's natural satellite? | The Moon | Moon
+How many planets are in the Solar System? | 8 | eight
+What is the capital of France? | Paris
+What is the capital of Italy? | Rome
+What is the capital of Germany? | Berlin
+What is the capital of Spain? | Madrid
+What is the capital of Canada? | Ottawa
+What is the capital of Japan? | Tokyo
+What is the capital of Egypt? | Cairo
+What is the capital of Ireland? | Dublin
+What is the capital of Scotland? | Edinburgh
+What is the capital of Wales? | Cardiff
+Which country has the largest population? | India
+What is the largest country by area? | Russia
+What is the smallest country in the world? | Vatican City | Vatican
+Which country is shaped like a boot? | Italy
+Which city is known as the Big Apple? | New York | New York City | NYC
+Which city is known as the City of Love and has the Eiffel Tower? | Paris
+In which city is the Colosseum? | Rome
+In which country are the pyramids of Giza? | Egypt
+In which country is Machu Picchu? | Peru
+In which country is the Great Wall? | China
+Which ocean lies between Europe and America? | Atlantic | Atlantic Ocean
+What language is spoken in Brazil? | Portuguese
+What language has the most native speakers? | Mandarin | Mandarin Chinese | Chinese
+How many letters are in the English alphabet? | 26
+Which letter is the most common in English writing? | E
+What is the plural of "mouse"? | Mice
+What is the opposite of "ancient"? | Modern | New
+How many strings does a standard guitar have? | 6 | six
+How many keys does a standard piano have? | 88
+Which instrument has 47 strings and pedals, and is played in orchestras? | Harp
+Which composer wrote the Moonlight Sonata and went deaf? | Ludwig van Beethoven | Beethoven
+Which composer wrote The Magic Flute? | Wolfgang Amadeus Mozart | Mozart
+Which band sang Bohemian Rhapsody? | Queen
+Who sang Thriller? | Michael Jackson | Jackson
+Which band was John Lennon in? | The Beatles | Beatles
+What is the name of Harry Potter's school? | Hogwarts
+What is the name of Mickey Mouse's girlfriend? | Minnie Mouse | Minnie
+What is the name of the toy cowboy in Toy Story? | Woody
+What is the name of the lion in The Lion King? | Simba
+What is Superman's real name? | Clark Kent | Kal-El
+What is Batman's real name? | Bruce Wayne
+What is Spider-Man's real name? | Peter Parker
+In which city does Batman live? | Gotham | Gotham City
+What colour is the Hulk? | Green
+What is the name of the green ogre in a DreamWorks film? | Shrek
+What is the name of the snowman in Frozen? | Olaf
+What is the name of the yellow sponge who lives in a pineapple? | SpongeBob SquarePants | SpongeBob | Spongebob
+Who lives in a dustbin on Sesame Street and is grouchy? | Oscar the Grouch | Oscar
+Which game company makes League of Legends? | Riot Games | Riot
+Which block-building game was made by Mojang? | Minecraft
+Which plumber is Nintendo's mascot? | Mario
+Which Pokémon is yellow with red cheeks? | Pikachu
+Which company created Sonic the Hedgehog? | Sega
+What does "www" stand for in a web address? | World Wide Web
+What is the name of the social media app with short videos owned by ByteDance? | TikTok | Tik Tok
+Which company owns Instagram and WhatsApp? | Meta | Facebook
+What is the name of Amazon's voice assistant? | Alexa
+What is the name of Apple's voice assistant? | Siri
+How many years are in a century? | 100
+How many years are in a millennium? | 1000
+How many years are celebrated in a golden wedding anniversary? | 50
+How many years are celebrated in a silver wedding anniversary? | 25
+What is the name for a five-sided shape? | Pentagon
+What is the name for a triangle with all sides equal? | Equilateral | Equilateral triangle
+What is 7 times 8? | 56
+What is 100 divided by 4? | 25
+What is 12 squared? | 144
+What is the Roman numeral for 10? | X
+What is the Roman numeral for 5? | V
+What is the Roman numeral for 100? | C
+What is the next prime number after 7? | 11 | eleven
+Which month has 28 days in a non-leap year? | February
+Which day of the week is named after the Norse god Thor? | Thursday
+Which month is named after Julius Caesar? | July
+What is the first month of the year that has 30 days? | April
+Which season comes after summer? | Autumn | Fall
+On which date is Christmas Day? | 25 December | December 25 | 25th December
+On which date is Halloween? | 31 October | October 31 | 31st October
+On which date is Bonfire Night in the UK? | 5 November | November 5 | 5th November
+What is the name of the patron saint of England? | St George | George
+What is the name of the patron saint of Scotland? | St Andrew | Andrew
+What is the name of the patron saint of Ireland? | St Patrick | Patrick
+What is the name of the patron saint of Wales? | St David | David
+What is the national animal of Wales on its flag? | Dragon | Red dragon
+Which famous clock tower bell is in London? | Big Ben
+Where does the King of the UK live in London? | Buckingham Palace
+How many points is a touchdown worth in American football? | 6 | six
+What is the name of the trophy for the NFL champions' game? | Super Bowl | Vince Lombardi Trophy | Lombardi Trophy
+Which sport uses the terms "love" and "deuce"? | Tennis
+Which sport is played at Twickenham? | Rugby | Rugby union
+Which country won the 2022 FIFA World Cup? | Argentina
+Which country invented pizza? | Italy
+Which country invented sushi? | Japan
+Which country gave the Statue of Liberty to the USA? | France
+Which country has a maple leaf on its flag? | Canada
+Which country has a red circle on a white flag? | Japan
+Which country has a red cross on a white flag, the cross of St George? | England
+How many stars are on the flag of the USA? | 50 | fifty
+How many stripes are on the flag of the USA? | 13 | thirteen
+What is the name of the line that divides the Earth into north and south halves? | Equator
+Which is the coldest continent? | Antarctica
+Which desert is the largest hot desert? | Sahara
+What is frozen water called? | Ice
+What is a scientist who studies rocks called? | Geologist
+What is a scientist who studies the stars called? | Astronomer
+What is the name for someone who studies the weather? | Meteorologist
+What is the name for a doctor who treats teeth? | Dentist
+What do caterpillars turn into? | Butterflies | Butterfly | Moths
+What is a baby frog called? | Tadpole
+What is the name of the place where bees live? | Hive | Beehive
+How many wheels does a tricycle have? | 3 | three
+What colour are emeralds? | Green
+What colour are rubies? | Red
+What colour are sapphires usually? | Blue
+Which gemstone is the birthstone for April? | Diamond
+What is the name of the toy with coloured squares you twist to solve? | Rubik's Cube | Rubiks Cube | Rubik's cube
+In chess, which piece can only move diagonally? | Bishop
+In chess, which piece moves in an L-shape? | Knight
+How many squares are on a chess board? | 64
+How many dots are on a standard six-sided die in total? | 21
+In a deck of cards, how many cards are there without jokers? | 52
+How many suits are in a deck of cards? | 4 | four
+In Monopoly, what is the most expensive property on the UK board? | Mayfair
+In Monopoly, what colour are the cheapest properties on the UK board? | Brown
+Which word game uses letter tiles on a 15 by 15 board? | Scrabble
+What is the name of the clan behind this website? | ACE | ACE Clan

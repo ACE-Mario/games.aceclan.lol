@@ -1,0 +1,65 @@
+# name: UK geography
+# group: Geography
+# blurb: Towns, rivers, mountains and landmarks of the British Isles
+What is the highest mountain in the UK? | Ben Nevis
+What is the highest mountain in England? | Scafell Pike
+What is the highest mountain in Wales? | Snowdon | Yr Wyddfa
+What is the longest river in the UK? | Severn | River Severn | The Severn
+Which river flows through London? | Thames | River Thames | The Thames
+What is the largest lake in the UK, in Northern Ireland? | Lough Neagh
+Which Scottish loch is home to a famous monster? | Loch Ness | Ness
+What is the largest loch in Scotland by area? | Loch Lomond | Lomond
+What is the largest lake in England? | Windermere | Lake Windermere
+In which national park is Windermere? | Lake District | The Lake District
+Which rock formation of hexagonal columns is in Northern Ireland? | Giant's Causeway | Giants Causeway
+On which plain is Stonehenge? | Salisbury Plain | Salisbury
+Which wall was built across northern England by the Romans? | Hadrian's Wall | Hadrians Wall
+What is the most southerly point of mainland Britain? | Lizard Point | The Lizard
+What is the most south-westerly point of England, famous for its signpost? | Land's End | Lands End
+What place in Scotland is famous for being at the far end of the mainland from Land's End? | John o' Groats | John o Groats | John O'Groats
+Which city is known as the Granite City? | Aberdeen
+Which city is known as the Steel City? | Sheffield
+Which city's people are called Scousers? | Liverpool
+Which city's people are called Geordies? | Newcastle | Newcastle upon Tyne
+Which city's people are called Brummies? | Birmingham
+Which city is the second largest in the UK by population? | Birmingham
+Which city is home to the Clifton Suspension Bridge? | Bristol
+Which English city has the famous Roman baths? | Bath
+Which city has the Royal Mile and an old castle on a volcanic rock? | Edinburgh
+Which Welsh city is the largest after Cardiff? | Swansea
+Which city is the largest in Scotland? | Glasgow
+Which seaside town has a famous Tower and illuminations? | Blackpool
+Which city has the Royal Pavilion and a pier, south of London? | Brighton
+Which island in the Solent is a county of its own? | Isle of Wight
+Which island in the Irish Sea has its own parliament, the Tynwald? | Isle of Man
+Which group of islands off Cornwall are known for flowers and mild weather? | Isles of Scilly | Scilly Isles | Scilly
+Which Scottish island group includes Skye, Mull and Islay? | Inner Hebrides | Hebrides
+What are the most northerly islands of the UK? | Shetland | Shetland Islands | Shetlands
+Which range of hills is called "the backbone of England"? | Pennines | The Pennines
+Which national park is the oldest in the UK, from 1951? | Peak District | The Peak District
+Which county is England's largest? | North Yorkshire | Yorkshire
+Which English county is known as the Garden of England? | Kent
+Which county has the city of Truro? | Cornwall
+Which sea lies between Great Britain and Ireland? | Irish Sea
+Which sea lies to the east of England? | North Sea
+Which body of water separates England from France? | English Channel | The Channel | Channel
+Which tunnel runs under the English Channel? | Channel Tunnel | Eurotunnel | Chunnel
+Which white cliffs face France? | White Cliffs of Dover | Dover
+Which river runs through Cardiff? | Taff | River Taff
+Which river runs through Glasgow? | Clyde | River Clyde
+Which river runs through Newcastle? | Tyne | River Tyne
+Which river runs through Liverpool? | Mersey | River Mersey
+Which river runs through Cambridge? | Cam | River Cam
+Which river is called the Isis as it passes through Oxford? | Thames
+Which London airport is the busiest in the UK? | Heathrow | London Heathrow
+What is the name of the clock tower bell at the Houses of Parliament? | Big Ben
+What is the name of the tower Big Ben hangs in? | Elizabeth Tower
+In which county is Stonehenge? | Wiltshire
+Which Northern Irish city has a walled old town and is called Londonderry by some? | Derry | Londonderry
+Which mountain range in Wales has Snowdon? | Snowdonia | Eryri
+Which Scottish mountain range includes Ben Nevis? | Grampians | Grampian Mountains
+How many countries make up the United Kingdom? | 4 | four
+What is the capital of Wales? | Cardiff
+What is the national flower of Wales? | Daffodil | Leek
+What is the national flower of Scotland? | Thistle
+What is the national flower of England? | Rose | Tudor rose

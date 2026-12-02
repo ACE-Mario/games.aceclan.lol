@@ -1,0 +1,52 @@
+# name: Formula 1
+# group: Sport
+# blurb: Drivers, teams, circuits and the rules of F1
+Which British driver has won seven F1 world titles? | Lewis Hamilton | Hamilton
+Which German driver also won seven F1 world titles? | Michael Schumacher | Schumacher
+With which team did Michael Schumacher win five titles in a row? | Ferrari
+Which Dutch driver won his first title in 2021? | Max Verstappen | Verstappen
+For which team does Max Verstappen race? | Red Bull | Red Bull Racing
+For which team did Lewis Hamilton win six titles? | Mercedes
+Which team did Lewis Hamilton join in 2025? | Ferrari
+What colour is Ferrari's famous racing colour? | Red | Rosso Corsa
+Which Italian circuit is called the Temple of Speed? | Monza
+Which race is held on the streets of a tiny principality? | Monaco Grand Prix | Monaco
+Which British circuit hosts the British Grand Prix? | Silverstone
+Which Belgian circuit has the Eau Rouge corner? | Spa | Spa-Francorchamps
+Which country hosts the Suzuka circuit? | Japan
+Which city hosts a night race on a street circuit at Marina Bay? | Singapore
+What colour flag signals the end of a race? | Chequered | Checkered | Black and white
+What colour flag tells a driver to let a faster car pass? | Blue
+What colour flag stops the session? | Red
+What colour flag warns of danger and bans overtaking? | Yellow
+What does DRS stand for? | Drag Reduction System
+What is the name of the safety device above the driver's head? | Halo
+How many points does a race winner get in F1? | 25
+What is the name of the car that leads the field when there's a crash? | Safety Car
+What is the name of a stop in the pit lane to change tyres? | Pit stop
+What is the Saturday session that decides the starting grid called? | Qualifying
+What is first place on the grid called? | Pole position | Pole
+Which Brazilian driver won three titles and died at Imola in 1994? | Ayrton Senna | Senna
+Which French driver was Senna's great rival at McLaren? | Alain Prost | Prost
+Which Spanish driver won the title in 2005 and 2006? | Fernando Alonso | Alonso
+Which German driver won four titles in a row with Red Bull from 2010? | Sebastian Vettel | Vettel
+Which Finnish driver won the title with Ferrari in 2007? | Kimi Raikkonen | Raikkonen
+Which British driver won the title in 2009 with Brawn GP? | Jenson Button | Button
+Which German driver beat Lewis Hamilton to the 2016 title? | Nico Rosberg | Rosberg
+Which team is based in Woking, England, and races in papaya orange? | McLaren
+In which year was the first F1 World Championship? | 1950
+Which country's driver Jackie Stewart was a three-time champion? | Scotland | United Kingdom | UK | Britain
+Which British driver won the title in 1996, son of Graham Hill? | Damon Hill | Hill
+What is the name of the Netflix series about F1? | Drive to Survive
+How many wheels does an F1 car have? | 4 | four
+What colour tyres are the softest in F1? | Red
+What colour tyres are for wet weather? | Blue
+What are the green-marked tyres for light rain called? | Intermediates | Inters | Intermediate
+Which country hosts the Interlagos circuit? | Brazil
+Which city hosts a Grand Prix on the famous Strip since 2023? | Las Vegas | Vegas
+What is the governing body of F1 called? | FIA
+Which team did Sebastian Vettel join from Red Bull in 2015? | Ferrari
+Which British driver joined Mercedes for 2022 and won races there? | George Russell | Russell
+Which British driver races in McLaren's number 4 car? | Lando Norris | Norris
+What is the name of the team owned by an energy drink company that also owns a second team? | Red Bull
+Which Monegasque driver won his home Grand Prix in 2024? | Charles Leclerc | Leclerc

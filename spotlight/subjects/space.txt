@@ -1,0 +1,66 @@
+# name: Space and astronomy
+# group: Science & nature
+# blurb: Planets, stars, moons and space travel
+Which planet is closest to the Sun? | Mercury
+Which is the largest planet in the Solar System? | Jupiter
+Which planet is known as the Red Planet? | Mars
+Which planet is the hottest, because of its thick atmosphere? | Venus
+Which planet has the most famous rings? | Saturn
+Which planet spins on its side? | Uranus
+Which planet is farthest from the Sun? | Neptune
+How many planets are in the Solar System? | 8 | eight
+What was reclassified as a dwarf planet in 2006? | Pluto
+What is the name of Jupiter's huge long-lasting storm? | Great Red Spot | Red Spot
+What is the name of the galaxy we live in? | Milky Way | The Milky Way
+What is the nearest large galaxy to the Milky Way? | Andromeda | Andromeda Galaxy
+What is the nearest star to Earth? | The Sun | Sun
+What is the nearest star to the Sun? | Proxima Centauri | Proxima
+Roughly how long does light from the Sun take to reach Earth, in minutes? | 8 | eight
+Who was the first person in space? | Yuri Gagarin | Gagarin
+In which year did Yuri Gagarin go into space? | 1961
+Who was the first person to walk on the Moon? | Neil Armstrong | Armstrong
+Which mission first landed people on the Moon? | Apollo 11
+In which year did people first land on the Moon? | 1969
+Who was the second person to walk on the Moon? | Buzz Aldrin | Aldrin
+Which Apollo mission had an explosion, with "Houston, we've had a problem"? | Apollo 13
+Who was the first woman in space? | Valentina Tereshkova | Tereshkova
+What was the name of the first artificial satellite, launched in 1957? | Sputnik | Sputnik 1
+What was the name of the dog sent into orbit in 1957? | Laika
+What is the name of the space telescope launched in 1990? | Hubble | Hubble Space Telescope
+What is the name of the space telescope launched in 2021, Hubble's successor? | James Webb | James Webb Space Telescope | JWST | Webb
+What does ISS stand for? | International Space Station
+What does NASA stand for? | National Aeronautics and Space Administration
+What is the name of Mars's largest volcano? | Olympus Mons
+How many moons does Mars have? | 2 | two
+Which is the larger of Mars's two moons? | Phobos
+Which is the largest moon of Saturn? | Titan
+Which is the largest moon in the Solar System, orbiting Jupiter? | Ganymede
+Which icy moon of Jupiter may have an ocean under its crust? | Europa
+Which moon of Jupiter has the most volcanoes? | Io
+What is a star that suddenly explodes at the end of its life called? | Supernova
+What is the name for a region of space where gravity is so strong not even light escapes? | Black hole
+What is the name of the boundary around a black hole where nothing can escape? | Event horizon
+What is the belt of rocks between Mars and Jupiter called? | Asteroid belt | The asteroid belt
+Which is the largest object in the asteroid belt? | Ceres
+What is a "shooting star" really? | Meteor | Meteoroid
+What do we call a meteor that reaches the ground? | Meteorite
+Which famous comet returns about every 76 years? | Halley's Comet | Halley | Halleys comet
+What is the name of the star constellation with a belt of three stars? | Orion
+Which constellation contains the Plough, or Big Dipper? | Ursa Major | Great Bear
+What is the name of the Pole Star? | Polaris
+What is the name of the theory that the universe began with a huge expansion? | Big Bang | The Big Bang
+Roughly how old is the universe, in billions of years? | 13.8 | 14
+What is a light year a measure of? | Distance
+Which planet has a day longer than its year? | Venus
+Which planet has the shortest year? | Mercury
+What are the Northern Lights also called? | Aurora Borealis | Aurora
+What is the name of SpaceX's huge rocket designed to go to Mars? | Starship
+Who founded SpaceX? | Elon Musk | Musk
+What was the name of the US space shuttle that broke apart in 1986? | Challenger
+What was the name of the first reusable space shuttle to reach orbit? | Columbia
+What is the name of NASA's rover that landed on Mars in 2021? | Perseverance
+What is the name of the small helicopter that flew on Mars? | Ingenuity
+Which British astronaut went to the ISS in 2015? | Tim Peake | Peake
+What is the name of the Sun's outer atmosphere seen in an eclipse? | Corona
+What happens when the Moon passes between the Earth and the Sun? | Solar eclipse | Eclipse
+What is the name for a moon with its whole face lit? | Full moon

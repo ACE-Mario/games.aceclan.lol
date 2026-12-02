@@ -1,0 +1,76 @@
+# name: Harry Potter
+# group: Film & TV
+# blurb: The books and films of the wizarding world
+Who wrote the Harry Potter books? | J.K. Rowling | JK Rowling | Rowling
+What is the name of Harry's owl? | Hedwig
+What is the name of the wizarding school Harry attends? | Hogwarts
+Which house is Harry sorted into? | Gryffindor
+Which house is Draco Malfoy sorted into? | Slytherin
+Which Hogwarts house has a badger as its emblem? | Hufflepuff
+Which house's emblem is an eagle? | Ravenclaw
+Who founded the house Gryffindor? | Godric Gryffindor | Godric
+What is the name of the Weasley family home? | The Burrow | Burrow
+On which platform does the Hogwarts Express leave King's Cross? | Platform 9¾ | 9 3/4 | Nine and three quarters | 9 and 3/4
+What is the name of the wizarding bank run by goblins? | Gringotts
+What is the name of the wizard sport played on broomsticks? | Quidditch
+Which ball must the Seeker catch in Quidditch? | Golden Snitch | Snitch
+How many points is catching the Snitch worth? | 150
+What position does Harry play in Quidditch? | Seeker
+What is the name of Hagrid's three-headed dog? | Fluffy
+What is the name of Ron's pet rat? | Scabbers
+Who was Scabbers really? | Peter Pettigrew | Pettigrew | Wormtail
+What is the name of Hermione's cat? | Crookshanks
+What is Hermione's surname? | Granger
+What is the name of the Dursleys' son? | Dudley
+On which street do the Dursleys live? | Privet Drive
+What is the name of the Dark Lord who killed Harry's parents? | Lord Voldemort | Voldemort | Tom Riddle | You-Know-Who
+What is Voldemort's real name? | Tom Marvolo Riddle | Tom Riddle
+What shape is the scar on Harry's forehead? | Lightning bolt | Lightning
+Who is the headmaster of Hogwarts for most of the series? | Albus Dumbledore | Dumbledore
+Who teaches Potions in Harry's first year? | Severus Snape | Snape
+Who is Harry's godfather? | Sirius Black | Sirius
+Which animal can Sirius Black turn into? | Dog | Black dog
+What is the name for a wizard who can turn into an animal? | Animagus
+Which animal does Professor McGonagall turn into? | Cat | Tabby cat
+What is the name of the prison guarded by Dementors? | Azkaban
+Which spell is used to fight off Dementors? | Expecto Patronum | Patronus
+Which spell disarms an opponent? | Expelliarmus
+Which spell makes objects float? | Wingardium Leviosa
+Which spell produces light from a wand? | Lumos
+Which spell is the Killing Curse? | Avada Kedavra
+Which Unforgivable Curse causes unbearable pain? | Crucio | Cruciatus Curse | Cruciatus
+Which Unforgivable Curse controls a person's actions? | Imperio | Imperius Curse | Imperius
+What do wizards call non-magical people in Britain? | Muggles | Muggle
+What is the name of the house-elf freed by Harry with a sock? | Dobby
+What is the name of the Malfoy family's head, Draco's father? | Lucius Malfoy | Lucius
+What does Harry catch with his mouth in his first Quidditch match? | The Snitch | Golden Snitch | Snitch
+What is the name of Harry's first broomstick? | Nimbus 2000 | Nimbus
+What is the name of the mirror that shows your deepest desire? | Mirror of Erised | Erised
+What object does Nicolas Flamel create that gives eternal life? | Philosopher's Stone | Sorcerer's Stone
+What creature lives in the Chamber of Secrets? | Basilisk
+What does Harry use to destroy Tom Riddle's diary? | Basilisk fang | Basilisk tooth | Fang
+What are the objects Voldemort hid pieces of his soul in called? | Horcruxes | Horcrux
+Which Deathly Hallow is the unbeatable wand? | Elder Wand
+Which Deathly Hallow brings back the dead? | Resurrection Stone
+Which Deathly Hallow makes you unseen? | Invisibility Cloak | Cloak of Invisibility | Cloak
+In which village near Hogwarts is the Three Broomsticks pub? | Hogsmeade
+What sweet drink is popular at the Three Broomsticks? | Butterbeer
+What is the name of the joke shop opened by Fred and George? | Weasleys' Wizard Wheezes | Wizard Wheezes
+Which tournament is held in Harry's fourth year? | Triwizard Tournament | Triwizard
+Who is the Hogwarts champion in the Triwizard Tournament, apart from Harry? | Cedric Diggory | Cedric
+What is the name of the newspaper of the wizarding world? | Daily Prophet | The Daily Prophet
+What is the name of Luna Lovegood's father's magazine? | The Quibbler | Quibbler
+Which pink-clad teacher takes over Hogwarts in Order of the Phoenix? | Dolores Umbridge | Umbridge
+What is the name of Dumbledore's phoenix? | Fawkes
+What is the name of the potion that makes the drinker lucky? | Felix Felicis | Liquid Luck
+What is the name of the truth potion? | Veritaserum
+What potion lets you take another person's appearance? | Polyjuice Potion | Polyjuice
+Who is the Half-Blood Prince? | Severus Snape | Snape
+Who kills Dumbledore? | Severus Snape | Snape
+What is the name of Voldemort's snake? | Nagini
+Who kills Nagini? | Neville Longbottom | Neville
+What is the name of Harry and Ginny's first child? | James Sirius Potter | James
+What is the name of the giant spider in the Forbidden Forest? | Aragog
+What is the name of the hippogriff Harry rides in Prisoner of Azkaban? | Buckbeak
+What job does Hagrid have at Hogwarts in Harry's first year? | Keeper of Keys and Grounds | Gamekeeper | Keeper of Keys
+What are the wizard police who catch dark wizards called? | Aurors | Auror

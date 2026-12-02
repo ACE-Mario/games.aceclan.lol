@@ -1,0 +1,64 @@
+# name: Food and drink
+# group: Lifestyle
+# blurb: Dishes, ingredients and drinks from around the world
+Which country does paella come from? | Spain
+Which country does the dish sushi come from? | Japan
+Which Italian city is famous for the original pizza Margherita? | Naples | Napoli
+Which cheese goes on a pizza Margherita? | Mozzarella
+Which fruit is used to make guacamole? | Avocado
+What is the main ingredient of hummus? | Chickpeas | Chickpea
+Which country does the dish moussaka come from? | Greece
+Which grain is used to make risotto? | Rice | Arborio
+What is the main ingredient in a traditional Spanish tortilla, apart from eggs? | Potato | Potatoes
+Which spice gives paella its yellow colour? | Saffron
+Which is the most expensive spice by weight? | Saffron
+What is tofu made from? | Soya beans | Soybeans | Soy | Soya
+Which nut is used to make marzipan? | Almond | Almonds
+Which nut is used to make pesto? | Pine nuts | Pine nut
+What is the main herb in pesto? | Basil
+What is the Scottish dish made with sheep's heart, liver and lungs? | Haggis
+Which pudding is traditionally eaten with roast beef? | Yorkshire pudding | Yorkshire puddings
+What meat is in a traditional shepherd's pie? | Lamb | Mutton
+What meat is in a traditional cottage pie? | Beef
+What is the name of the British dish of sausages in batter? | Toad in the hole
+What is the British dish of fried leftover potato and cabbage? | Bubble and squeak
+Which country does feta cheese come from? | Greece
+Which English village gave its name to a famous cheese, though it's made elsewhere? | Cheddar
+Which blue cheese comes from Leicestershire's Melton Mowbray area? | Stilton
+Which French cheese is soft with a white rind and comes from Normandy? | Camembert
+Which Italian cheese is grated over pasta and comes from Parma? | Parmesan | Parmigiano Reggiano | Parmigiano
+What is the Japanese spicy green paste served with sushi? | Wasabi
+What is the name of the Japanese noodle soup? | Ramen
+What is the Korean dish of fermented cabbage? | Kimchi
+What is the German dish of pickled cabbage? | Sauerkraut
+What is the Indian clarified butter called? | Ghee
+Which Indian curry's name means "two onions"? | Dopiaza | Do pyaza
+Which city did chicken tikka masala supposedly come from? | Glasgow
+What drink is made from fermented apples? | Cider
+What drink is made from fermented honey? | Mead
+What is the Japanese rice wine called? | Sake
+Which spirit is made from the blue agave plant? | Tequila
+Which spirit is flavoured with juniper berries? | Gin
+Which country does champagne have to come from? | France
+Which bean is used to make chocolate? | Cocoa | Cacao | Cocoa bean
+Which bean is used to make coffee? | Coffee bean | Coffee
+Which coffee is espresso with steamed milk and lots of foam? | Cappuccino
+Which coffee drink is espresso with hot water? | Americano
+Which country drinks the most tea per person? | Turkey
+Which tea is flavoured with bergamot? | Earl Grey
+What is the main ingredient of a traditional French onion soup? | Onions | Onion
+What sauce is made from egg yolks, butter and lemon juice? | Hollandaise
+What sauce is made with butter, flour and milk? | Bechamel | White sauce
+Which dish is meat or fish served raw and thinly sliced, Italian style? | Carpaccio
+What dessert is named after a Russian ballerina? | Pavlova
+Which Italian dessert means "pick me up"? | Tiramisu
+Which fruit is used in a tarte Tatin? | Apple | Apples
+Which British cake is made with layers of jam and cream, named after a queen? | Victoria sponge | Victoria sandwich
+Which cake has a pink and yellow chequered pattern? | Battenberg
+Which fruit is dried to make a prune? | Plum
+Which fruit is dried to make a raisin? | Grape
+What is a baby cow's meat called? | Veal
+What meat is used in a traditional doner kebab? | Lamb
+What type of pastry is used in profiteroles? | Choux | Choux pastry
+What is the main ingredient of a Bloody Mary, apart from vodka? | Tomato juice | Tomato
+Which vegetable is the main ingredient of borscht? | Beetroot | Beet
