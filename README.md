@@ -49,6 +49,14 @@ those come back).
     back from `/api/dub/asset/...`.
   - Mic in Discord: the picker's game frame allows the microphone. If Discord still won't give the page the mic,
     "Open in my browser" moves the player's seat to a browser tab (a one-time link) and they stay in the call.
+- `hunted/`: ACE Hunted, a quiz game show (Game shows shelf) for 1 to 4 contestants against the Hunter (the computer
+  as The Fox, The Wolf or The Viper, or a player who volunteers in the lobby). Each contestant plays a Cash Builder
+  (£1,000 a right answer against the clock), picks an offer (start 2, 3 or 4 steps ahead of the Hunter), then races
+  the Hunter down an 8-step board, three options a question. Everyone who gets home plays the Final Hunt together
+  (one step head start each, first tap counts), then the Hunter chases that target; a Hunter miss stops the clock and
+  the team can push them back. Rules in `server/games/hunted.py`.
+  - `questions.js`: its own three-option bank (`Question | right | wrong | wrong`); the server also uses
+    ACE Crown Quest's bank. Restart the games server after editing.
 - `agents/`: Ace Agents, a two-team word game.
   - `index.html`: start screen, board, online panels and the one-screen key view.
   - `main.js`: picks the mode from the link (`?room=KQTZ` online, `?code=FALCON-42` one screen).
