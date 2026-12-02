@@ -235,3 +235,29 @@ body.in-stage.sp-page .layout { max-width: 1100px; }
 @media (prefers-reduced-motion: reduce) {
   .sp-haze, .sp-typing.on::after, .sp-show.finishing .sp-clock span { animation: none; }
 }
+
+/* Fit-to-window (PCs and the Discord window): keep the long lists short so the show doesn't shrink too far. */
+body.stage-fit .sp-subjects { max-height: 34vh; }
+body.stage-fit .sp-review .sp-answers { max-height: 140px; }
+
+/* A phone in the chair: one slim row (clock, name, score) so the question and the box stay above the keyboard. */
+@media (max-width: 640px) {
+  .sp-card-head { font-size: .72rem; letter-spacing: 1px; }
+  body.sp-mychair .sp-chair, body.sp-mychair .sp-beam, body.sp-mychair .you-text, body.sp-mychair .status-sub { display: none; }
+  body.sp-mychair .status { padding: 6px 16px; }
+  body.sp-mychair .status-main { font-size: 1.1rem; }
+  body.sp-mychair .sp-set { align-items: center; padding-top: 0; }
+  body.sp-mychair .sp-clock { width: 64px; margin: 0; }
+  body.sp-mychair .sp-clock span { font-size: 1.2rem; }
+  body.sp-mychair .sp-clock small { display: none; }
+  body.sp-mychair .sp-score { flex-direction: row; margin: 0; gap: 4px; }
+  body.sp-mychair .sp-score div { min-width: 48px; padding: 4px 6px; }
+  body.sp-mychair .sp-score b { font-size: 1.3rem; }
+  body.sp-mychair .sp-score span { font-size: .58rem; letter-spacing: 1px; }
+  body.sp-mychair .sp-plate { margin: 0; }
+  body.sp-mychair .sp-card { min-height: 0; }
+  body.sp-mychair.in-stage .layout { padding-top: 56px; }
+  body.sp-mychair.in-stage .board-col { min-height: 0; justify-content: flex-start; gap: 8px; }
+  body.sp-mychair .sp-show.finishing .sp-plate span::after { content: " · I've started, so I'll finish"; color: var(--sp-bad); }
+}
+.sp-review h3 small { letter-spacing: 0; }

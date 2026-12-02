@@ -269,6 +269,8 @@
     $("show").classList.toggle("lit", !!c && ["walk", "ask", "finish", "tally"].includes(s.phase));
     $("show").classList.toggle("asking", s.phase === "ask");
     $("show").classList.toggle("finishing", s.phase === "finish");
+    // Answering on a phone: the keyboard takes half the screen, so the set folds into one slim row.
+    document.body.classList.toggle("sp-mychair", s.mySeat != null && s.mySeat === s.turn && (s.phase === "ask" || s.phase === "finish"));
     $("roundTag").textContent = s.round ? `Round ${s.round === "spec" ? 1 : 2} · ${ROUND[s.round]}` : "";
     const n = c ? s.answers.filter(a => a.seat === s.turn && a.round === s.round).length + 1 : 0;
     $("qTag").textContent = (s.phase === "ask" || s.phase === "finish") ? `Question ${n}` : "";
@@ -349,6 +351,7 @@
     }
     lobby(s);
     $("show").hidden = !s.started || s.over;
+    if ($("show").hidden) document.body.classList.remove("sp-mychair");
     if (s.started && !s.over) {
       set(s);
       announce(s);
@@ -417,6 +420,9 @@
   }
 
   hookInputs();
+  // On PCs and in the Discord window the whole show shrinks to fit with no scrolling. Not on phones, where the
+  // keyboard would shrink it every time it opens.
+  if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
   AceRoom.start({
     game: "spotlight",
     title: "ACE Spotlight",

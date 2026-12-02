@@ -30,22 +30,7 @@
   <div class="sp-haze" aria-hidden="true"></div>
   <section class="board-col" aria-label="ACE Spotlight">
 
-    <!-- Lobby: the title card and everyone's specialist subject -->
-    <div id="lobby" class="sp-lobby" hidden>
-      <div class="sp-title">
-        <p class="sp-logo"><small>ACE Clan presents</small>Spotlight</p>
-        <p class="sp-tag">One chair. One light. Your specialist subject, then general knowledge, against the clock.</p>
-      </div>
-      <div id="contestants" class="sp-contestants" aria-label="Contestants"></div>
-      <div id="picker" class="sp-picker" hidden>
-        <div class="sp-picker-head">
-          <h2>Your specialist subject</h2>
-          <label class="sr" for="subjectSearch">Search subjects</label>
-          <input id="subjectSearch" type="search" placeholder="Search subjects" autocomplete="off">
-        </div>
-        <div id="subjectList" class="sp-subjects"></div>
-      </div>
-    </div>
+    <div id="final" class="sp-final" hidden></div>
 
     <!-- The show -->
     <div id="show" class="sp-show" hidden>
@@ -117,8 +102,25 @@
       <div id="review" class="sp-review" hidden></div>
     </div>
 
-    <div id="final" class="sp-final" hidden></div>
     <ol id="lineup" class="sp-lineup" aria-label="Scoreboard"></ol>
+
+    <!-- Lobby: the title card and everyone's specialist subject -->
+    <div id="lobby" class="sp-lobby" hidden>
+      <div class="sp-title">
+        <p class="sp-logo"><small>ACE Clan presents</small>Spotlight</p>
+        <p class="sp-tag">One chair. One light. Your specialist subject, then general knowledge, against the clock.</p>
+      </div>
+      <div id="contestants" class="sp-contestants" aria-label="Contestants"></div>
+      <div id="picker" class="sp-picker" hidden>
+        <div class="sp-picker-head">
+          <h2>Your specialist subject</h2>
+          <label class="sr" for="subjectSearch">Search subjects</label>
+          <input id="subjectSearch" type="search" placeholder="Search subjects" autocomplete="off">
+        </div>
+        <div id="subjectList" class="sp-subjects"></div>
+      </div>
+    </div>
+
   </section>
   <aside id="panel" class="panel"></aside>
 </main>
