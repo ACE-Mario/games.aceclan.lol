@@ -56,6 +56,13 @@ those come back).
 - `spotlight/`: ACE Spotlight, a one-at-a-time chair quiz show for 1 to 8 contestants: a timed round on your own specialist subject, then general knowledge (lowest score first). Typed answers with a forgiving checker the leader can overrule, passes break ties, "I've started, so I'll finish", live typing for watchers and quiet play-along. Questions: one file per subject in `spotlight/subjects/` (see the README there; `general.txt` is round 2).
 - `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). All six categories' questions are in `crown/questions.js`.
 - `dice/`: ACE Dice, the classic five-dice scorecard game (Yacht rules: 13 boxes, 63 top-half bonus, five of a kind is an ACE) for 1 to 8 players, with bots.
+- `longshot/`: ACE Long Shot, a game show where the most obscure right answer wins ("we asked 100 people").
+  Everyone types one answer; the column drops from 100 to how many of the 100 gave it; wrong or blank scores 100;
+  a right answer nobody gave is a Long Shot (0). Lowest total wins. The leader can press Allow it for a right answer
+  the list is missing (it scores 0).
+  - `questions.txt`: the packs (`[key] Name`, `? Title | Question`, then `Answer / Other spelling 12` per line).
+    The scores are our own estimates, not a real survey. The server reads this file too (no restart needed;
+    it reloads when the file changes). Check it with `python longshot/tools/check.py`.
 - `trivia/`: Clan Trivia, multiple-choice questions against the clock.
   - `questions.js`: the question packs (General knowledge, Video games, History, and Clan & gaming for your
     own questions). The leader ticks any mix of packs. One question per line, right answer first. The server
