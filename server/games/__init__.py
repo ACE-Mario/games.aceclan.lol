@@ -16,6 +16,7 @@ from .punchline import Punchline
 from .relay import Relay
 from .sketch import Sketch
 from .snakes import Snakes
+from .spotlight import Spotlight
 from .tabletop import Tabletop
 from .town import Town
 from .trivia import Trivia
@@ -23,4 +24,4 @@ from .whoami import WhoAmI
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
-                            Dice())}
+                            Dice(), Spotlight())}

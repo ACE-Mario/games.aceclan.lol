@@ -1,0 +1,77 @@
+# name: Pokémon
+# group: Games
+# blurb: Pokémon, types, games and the anime
+What number is Bulbasaur in the National Pokédex? | 1 | one
+What number is Mew in the National Pokédex? | 151
+Which Pokémon is Ash Ketchum's first partner in the anime? | Pikachu
+What does Pikachu evolve into? | Raichu
+Which item makes Pikachu evolve? | Thunder Stone | Thunderstone
+What does Charmander evolve into? | Charmeleon
+What is the final evolution of Squirtle? | Blastoise
+What is the final evolution of Bulbasaur? | Venusaur
+What is the final evolution of Charmander? | Charizard
+Which legendary Pokémon was cloned to create Mewtwo? | Mew
+Which three legendary birds appear in Pokémon Red and Blue? | Articuno, Zapdos and Moltres | Articuno Zapdos Moltres
+Which legendary bird is Ice and Flying type? | Articuno
+Which legendary bird is Electric and Flying type? | Zapdos
+Which legendary bird is Fire and Flying type? | Moltres
+Which Pokémon evolves from Eevee with a Water Stone? | Vaporeon
+Which Pokémon evolves from Eevee with a Fire Stone? | Flareon
+Which Pokémon evolves from Eevee with a Thunder Stone? | Jolteon
+Which Eevee evolution is Fairy type? | Sylveon
+Which Eevee evolution is Dark type? | Umbreon
+Which Eevee evolution is Psychic type? | Espeon
+Which Eevee evolution is Grass type? | Leafeon
+Which Eevee evolution is Ice type? | Glaceon
+What type is super effective against Water? Name one. | Grass | Electric
+What type is Gengar? Name its main type. | Ghost
+Which professor gives you your first Pokémon in Pallet Town? | Professor Oak | Oak
+What is the name of Ash's hometown? | Pallet Town | Pallet
+What is the name of the villainous team with Jessie, James and Meowth? | Team Rocket | Rocket
+Who is the leader of Team Rocket? | Giovanni
+Which Pokémon talks in the anime and belongs to Team Rocket? | Meowth
+Which Pokémon is famous for sleeping and blocking the road? | Snorlax
+Which Pokémon is number 25 in the Pokédex? | Pikachu
+Which Pokémon evolves into Gyarados? | Magikarp
+Which move does Magikarp use that does nothing? | Splash
+Which region is the setting of Pokémon Red and Blue? | Kanto
+Which region is the setting of Pokémon Gold and Silver? | Johto
+Which region is the setting of Pokémon Ruby and Sapphire? | Hoenn
+Which region is the setting of Pokémon Diamond and Pearl? | Sinnoh
+Which region is the setting of Pokémon Black and White? | Unova
+Which region is the setting of Pokémon X and Y, based on France? | Kalos
+Which region is the setting of Pokémon Sun and Moon, based on Hawaii? | Alola
+Which region is the setting of Pokémon Sword and Shield, based on Great Britain? | Galar
+Which region is the setting of Pokémon Scarlet and Violet? | Paldea
+What item do you throw to catch a Pokémon? | Poke Ball | Pokeball | Pokemon ball
+Which Poké Ball catches any wild Pokémon without fail? | Master Ball
+Which legendary Pokémon is on the box of Pokémon Gold? | Ho-Oh | Hooh
+Which legendary Pokémon is on the box of Pokémon Silver? | Lugia
+Which legendary Pokémon is on the box of Pokémon Ruby? | Groudon
+Which legendary Pokémon is on the box of Pokémon Sapphire? | Kyogre
+Which legendary Pokémon calms Groudon and Kyogre? | Rayquaza
+Which Pokémon is known as the God Pokémon, said to have shaped the universe? | Arceus
+How many Pokémon were in the original Pokédex? | 151
+Which Pokémon evolves from Pichu? | Pikachu
+Which Pokémon is a pink balloon that sings people to sleep? | Jigglypuff
+Which Pokémon mimics other Pokémon by transforming? | Ditto
+Which Pokémon is famous for its headache and is a yellow duck? | Psyduck
+What is the name of the Pokémon healing centre nurse? | Nurse Joy | Joy
+What is the name of the police officer in the Pokémon anime? | Officer Jenny | Jenny
+Which gym leader of Pewter City uses Rock types? | Brock
+Which gym leader of Cerulean City uses Water types? | Misty
+What does HP stand for in Pokémon? | Hit Points
+Which type is immune to Normal and Fighting moves? | Ghost
+Which type is immune to Electric moves? | Ground
+Which type is immune to Dragon moves? | Fairy
+Which type was added in Pokémon X and Y? | Fairy
+Which two types were added in Pokémon Gold and Silver? | Dark and Steel | Steel and Dark
+What is the name of the mobile game where you catch Pokémon in the real world? | Pokemon Go | Pokemon GO
+Which company developed the main Pokémon games? | Game Freak | GameFreak
+What colour is a shiny Charizard? | Black
+Which Pokémon has the Pokédex number 150? | Mewtwo
+Which baby Pokémon evolves into Snorlax? | Munchlax
+Which Pokémon evolves into Alakazam? | Kadabra
+How do you evolve Kadabra, Machoke, Graveler and Haunter in the original games? | Trading | trade | Trade them
+Which Pokémon was Ash's first Pokémon caught, the bug that evolves into Butterfree? | Caterpie
+Which Pokémon has a tail with a flame that would die if it went out? | Charmander

@@ -1,0 +1,60 @@
+# name: The human body
+# group: Science & nature
+# blurb: Bones, organs, blood and the senses
+How many bones are in the adult human body? | 206
+What is the largest organ of the human body? | Skin | The skin
+What is the longest bone in the human body? | Femur | Thigh bone
+What is the smallest bone in the human body, in the ear? | Stapes | Stirrup
+How many chambers does the human heart have? | 4 | four
+Which organ pumps blood around the body? | Heart
+Which organ filters blood to make urine? | Kidneys | Kidney
+Which organ produces bile? | Liver
+Where is bile stored before it's used? | Gallbladder | Gall bladder
+Which organ makes insulin? | Pancreas
+What is the name of the muscle under the lungs that helps you breathe? | Diaphragm
+How many lungs do humans have? | 2 | two
+What are the tiny air sacs in the lungs called? | Alveoli | Alveolus
+What carries oxygen in red blood cells? | Haemoglobin | Hemoglobin
+Which blood cells fight infection? | White blood cells | White cells | Leukocytes
+Which cells help blood clot? | Platelets
+What are the blood vessels that carry blood away from the heart called? | Arteries | Artery
+What are the blood vessels that carry blood back to the heart called? | Veins | Vein
+What is the largest artery in the body? | Aorta
+Which blood group is known as the universal donor? | O negative | O- | O neg
+What is the name of the coloured part of the eye? | Iris
+What is the name of the black hole in the middle of the eye? | Pupil
+What is the light-sensitive layer at the back of the eye? | Retina
+What is the hardest substance in the human body? | Tooth enamel | Enamel
+How many teeth does an adult usually have, including wisdom teeth? | 32
+How many milk teeth does a child usually have? | 20 | twenty
+What is the common name for the patella? | Kneecap | Knee cap
+What is the common name for the clavicle? | Collarbone | Collar bone
+What is the common name for the scapula? | Shoulder blade
+What is the common name for the sternum? | Breastbone | Breast bone
+What is the medical name for the skull bone casing of the brain? | Cranium
+Which part of the brain controls balance and coordination? | Cerebellum
+What is the largest part of the brain? | Cerebrum
+What is the name of the tube that carries food from the mouth to the stomach? | Oesophagus | Esophagus | Gullet
+What is the name of the flap that stops food going into the windpipe? | Epiglottis
+What is the medical name for the windpipe? | Trachea
+Which part of the digestive system absorbs most nutrients? | Small intestine
+What is the name of the pouch at the start of the large intestine, with the appendix? | Caecum | Cecum
+Which gland in the neck controls metabolism? | Thyroid | Thyroid gland
+Which hormone causes the "fight or flight" response? | Adrenaline | Epinephrine
+What is the largest muscle in the body? | Gluteus maximus | Glutes | Gluteus
+Which tendon connects the calf muscle to the heel? | Achilles tendon | Achilles
+How many pairs of ribs does a human usually have? | 12 | twelve
+What does DNA stand for? | Deoxyribonucleic acid
+How many pairs of chromosomes do humans have? | 23
+What is the normal human body temperature in Celsius, roughly? | 37 | 37 degrees
+Which vitamin does the skin make in sunlight? | Vitamin D | D
+Which vitamin deficiency causes scurvy? | Vitamin C | C
+What is the name of the funny bone, really a nerve? | Ulnar nerve | Ulnar
+Which sense is linked to the olfactory nerve? | Smell
+Which ear bone is also called the hammer? | Malleus | Hammer
+What part of the ear helps with balance? | Semicircular canals | Inner ear | Vestibular system
+What is the medical name for a heart attack? | Myocardial infarction
+What is the name of the knee joint's front ligament often torn by athletes? | ACL | Anterior cruciate ligament
+Which organ can regrow if part of it is removed? | Liver
+What is the name of the soft spot on a baby's head? | Fontanelle | Fontanel
+What do you call the involuntary contraction of the diaphragm causing a "hic"? | Hiccup | Hiccups | Hiccough
