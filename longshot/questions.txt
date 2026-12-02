@@ -1,0 +1,1193 @@
+# ACE Long Shot questions. The server reads this file; restart it after editing.
+#
+# [key] Pack name                    starts a pack
+# ? Short title | The question as the host reads it
+# Answer 41                          one right answer per line, then its score: how many of 100
+#                                    people we reckon would give it (0 = a Long Shot)
+# Answer / Other spelling 5          more accepted spellings after " / "
+#
+# There's no real survey: scores are careful estimates of how well known each answer is
+# (think "100 people in the UK, 100 seconds to name as many as they can").
+# Check the file with: python longshot/tools/check.py
+
+[geo] Geography
+
+? Countries beginning with B | Name any country whose name begins with the letter B.
+Brazil 58
+Belgium 52
+Bulgaria 24
+Bolivia 17
+Bangladesh 15
+Barbados 13
+Bahamas 12
+Belarus 10
+Bosnia and Herzegovina / Bosnia / Bosnia Herzegovina 9
+Botswana 7
+Bahrain 6
+Belize 4
+Bhutan 3
+Brunei 3
+Burkina Faso / Burkina 2
+Burundi 1
+Benin 1
+
+? Countries beginning with M | Name any country whose name begins with the letter M.
+Mexico 61
+Morocco 31
+Malta 29
+Malaysia 22
+Madagascar 18
+Monaco 16
+Mongolia 11
+Maldives 10
+Mozambique 8
+Mali 6
+Mauritius 6
+Montenegro 5
+Malawi 4
+Moldova 4
+Myanmar / Burma 3
+Mauritania 2
+Micronesia 1
+Marshall Islands 0
+
+? Countries beginning with S | Name any country whose name begins with the letter S.
+Spain 64
+Sweden 45
+Switzerland 33
+South Africa 29
+Saudi Arabia 18
+Singapore 14
+Slovakia 9
+Slovenia 8
+Serbia 8
+Sri Lanka 8
+Syria 7
+Somalia 6
+Sudan 6
+South Korea / Korea South 6
+Senegal 4
+Sierra Leone 4
+Seychelles 3
+San Marino 3
+South Sudan 2
+Samoa 2
+Suriname 1
+Solomon Islands 1
+Saint Lucia / St Lucia 1
+Saint Kitts and Nevis / St Kitts and Nevis / Saint Kitts / St Kitts 0
+Saint Vincent and the Grenadines / St Vincent and the Grenadines / Saint Vincent / St Vincent 0
+Sao Tome and Principe / Sao Tome 0
+
+? South American countries | Name any country in South America.
+Brazil 74
+Argentina 62
+Peru 41
+Chile 39
+Colombia 36
+Venezuela 26
+Ecuador 19
+Bolivia 18
+Uruguay 15
+Paraguay 13
+Guyana 4
+Suriname 2
+
+? Countries ending in "stan" | Name any country whose name ends in the letters "stan".
+Afghanistan 56
+Pakistan 54
+Kazakhstan 32
+Uzbekistan 24
+Turkmenistan 12
+Tajikistan 9
+Kyrgyzstan 4
+
+? Countries bordering Germany | Name any country that shares a land border with Germany.
+France 63
+Poland 49
+Austria 47
+Switzerland 38
+Netherlands / Holland / The Netherlands 33
+Belgium 31
+Denmark 24
+Czech Republic / Czechia 19
+Luxembourg 10
+
+? Mediterranean coastline | Name any country with a coastline on the Mediterranean Sea.
+Italy 66
+Spain 62
+Greece 55
+France 52
+Turkey / Turkiye 34
+Egypt 28
+Cyprus 22
+Croatia 19
+Malta 18
+Israel 15
+Morocco 13
+Tunisia 11
+Libya 10
+Lebanon 7
+Algeria 6
+Syria 5
+Monaco 5
+Albania 4
+Montenegro 3
+Slovenia 2
+Bosnia and Herzegovina / Bosnia / Bosnia Herzegovina 0
+Palestine / Gaza 1
+
+? EU member states | Name any country that is a member of the European Union (in 2026).
+France 64
+Germany 63
+Spain 52
+Italy 50
+Belgium 32
+Netherlands / Holland / The Netherlands 30
+Ireland / Republic of Ireland / Eire 29
+Portugal 27
+Greece 26
+Poland 24
+Austria 18
+Sweden 18
+Denmark 17
+Finland 11
+Luxembourg 11
+Czech Republic / Czechia 10
+Hungary 10
+Croatia 8
+Malta 8
+Cyprus 8
+Romania 8
+Bulgaria 6
+Slovakia 5
+Slovenia 4
+Estonia 4
+Latvia 3
+Lithuania 3
+
+? Landlocked countries in Europe | Name any European country that has no coastline.
+Switzerland 48
+Austria 42
+Hungary 21
+Czech Republic / Czechia 19
+Luxembourg 18
+Liechtenstein 12
+Slovakia 11
+Andorra 10
+Vatican City / Vatican / Holy See 8
+San Marino 7
+Belarus 6
+Serbia 5
+North Macedonia / Macedonia 3
+Moldova 3
+Kosovo 2
+
+? Countries in Africa | Name any country in Africa.
+Egypt 52
+South Africa 51
+Nigeria 38
+Kenya 36
+Morocco 30
+Ghana 26
+Ethiopia 22
+Zimbabwe 20
+Algeria 15
+Uganda 15
+Tunisia 15
+Libya 14
+Tanzania 14
+Somalia 13
+Sudan 12
+Senegal 12
+Madagascar 12
+Cameroon 10
+Zambia 10
+Ivory Coast / Cote d'Ivoire 9
+Rwanda 9
+Angola 9
+Mozambique 8
+Namibia 8
+Botswana 8
+Congo / Republic of the Congo 8
+Democratic Republic of the Congo / DR Congo / DRC / Democratic Republic of Congo 7
+Mali 7
+Sierra Leone 6
+Malawi 5
+Niger 5
+Chad 5
+Gambia / The Gambia 5
+Liberia 5
+Eritrea 4
+Lesotho 3
+Eswatini / Swaziland 3
+Mauritius 3
+Seychelles 3
+Burkina Faso / Burkina 3
+Gabon 3
+Guinea 3
+Mauritania 2
+South Sudan 2
+Togo 2
+Benin 2
+Burundi 2
+Djibouti 2
+Central African Republic / CAR 2
+Equatorial Guinea 1
+Guinea-Bissau / Guinea Bissau 1
+Cape Verde / Cabo Verde 1
+Comoros 0
+Sao Tome and Principe / Sao Tome 0
+
+? US states | Name any of the 50 states of the USA.
+California 58
+Texas 55
+Florida 47
+New York 45
+Alaska 24
+Hawaii 23
+Nevada 19
+Washington 18
+Arizona 15
+Ohio 15
+Colorado 14
+Georgia 14
+Kentucky 14
+Michigan 13
+Illinois 12
+Louisiana 12
+Tennessee 12
+Utah 11
+Virginia 11
+Alabama 11
+Oregon 10
+Massachusetts 10
+New Jersey 10
+Kansas 10
+Mississippi 10
+Montana 9
+North Carolina 9
+Pennsylvania 9
+Missouri 9
+Oklahoma 9
+South Carolina 8
+Minnesota 8
+Arkansas 8
+Wisconsin 7
+Nebraska 7
+Iowa 7
+Idaho 6
+Indiana 6
+Maine 6
+Wyoming 5
+Vermont 5
+Connecticut 5
+North Dakota 5
+South Dakota 5
+New Mexico 5
+Maryland 4
+West Virginia 4
+New Hampshire 3
+Rhode Island 3
+Delaware 2
+
+? Canadian provinces and territories | Name any of Canada's ten provinces or three territories.
+Quebec 44
+Ontario 39
+British Columbia 30
+Alberta 26
+Nova Scotia 20
+Manitoba 15
+Saskatchewan 14
+Newfoundland and Labrador / Newfoundland 13
+Yukon 10
+New Brunswick 9
+Prince Edward Island / PEI 7
+Nunavut 4
+Northwest Territories 4
+
+? London Underground lines | Name any line on the London Underground (not the Overground or DLR).
+Central 39
+Northern 38
+Piccadilly 37
+Jubilee 35
+Victoria 34
+District 31
+Circle 29
+Bakerloo 21
+Metropolitan 20
+Hammersmith and City / Hammersmith & City 11
+Waterloo and City / Waterloo & City 6
+
+? Summer Olympic host cities | Name any city that has hosted the Summer Olympic Games (up to 2024).
+London 71
+Paris 38
+Beijing 36
+Rio de Janeiro / Rio 33
+Sydney 30
+Athens 29
+Los Angeles / LA 23
+Barcelona 21
+Tokyo 20
+Atlanta 15
+Moscow 11
+Seoul 10
+Berlin 10
+Montreal 9
+Munich 9
+Mexico City 7
+Rome 7
+Melbourne 4
+Amsterdam 3
+Helsinki 3
+Stockholm 2
+Antwerp 1
+St Louis / Saint Louis 0
+
+? European capitals | Name the capital city of any country in Europe.
+Paris 70
+London 66
+Madrid 54
+Rome 52
+Berlin 49
+Dublin 33
+Lisbon 31
+Athens 30
+Amsterdam 27
+Brussels 26
+Vienna 24
+Oslo 20
+Stockholm 20
+Copenhagen 19
+Warsaw 17
+Prague 17
+Helsinki 15
+Budapest 14
+Moscow 13
+Bern 7
+Reykjavik 7
+Kyiv / Kiev 7
+Bucharest 6
+Belgrade 5
+Sofia 5
+Zagreb 5
+Luxembourg 4
+Monaco 4
+Valletta 4
+Tallinn 3
+Riga 3
+Vilnius 3
+Bratislava 3
+Ljubljana 2
+Minsk 3
+Sarajevo 2
+Tirana 2
+Andorra la Vella 1
+Vaduz 1
+Podgorica 1
+Skopje 1
+Chisinau 1
+San Marino 1
+Vatican City 1
+Pristina 0
+Nicosia 2
+Ankara 3
+
+[ent] Film & TV
+
+? Pixar films | Name any feature-length film made by Pixar Animation Studios (up to the end of 2026).
+Toy Story 62
+Finding Nemo 48
+Monsters Inc / Monsters, Inc 43
+Cars 38
+The Incredibles / Incredibles 37
+Up 34
+Inside Out 32
+Ratatouille 28
+WALL-E / Wall E 27
+Toy Story 2 25
+Coco 22
+Toy Story 3 22
+A Bug's Life / Bugs Life 17
+Finding Dory 16
+Brave 15
+Monsters University 12
+Toy Story 4 12
+Incredibles 2 10
+Cars 2 9
+Inside Out 2 9
+Soul 8
+Luca 6
+Turning Red 6
+Elemental 5
+Onward 4
+Lightyear 4
+Cars 3 4
+The Good Dinosaur 3
+Toy Story 5 3
+Elio 1
+Hoppers 1
+
+? Star Wars films | Name any live-action Star Wars film released in cinemas.
+A New Hope / Star Wars / Episode IV / Episode 4 / Star Wars A New Hope 42
+The Empire Strikes Back / Empire Strikes Back / Episode V / Episode 5 46
+Return of the Jedi / Episode VI / Episode 6 41
+The Phantom Menace / Phantom Menace / Episode I / Episode 1 31
+Attack of the Clones / Episode II / Episode 2 25
+Revenge of the Sith / Episode III / Episode 3 27
+The Force Awakens / Force Awakens / Episode VII / Episode 7 22
+The Last Jedi / Last Jedi / Episode VIII / Episode 8 17
+The Rise of Skywalker / Rise of Skywalker / Episode IX / Episode 9 14
+Rogue One / Rogue One A Star Wars Story 15
+Solo / Solo A Star Wars Story 9
+The Mandalorian and Grogu / Mandalorian and Grogu 2
+
+? Marvel Cinematic Universe films | Name any film in the Marvel Cinematic Universe released in cinemas (up to November 2026).
+Iron Man 38
+Avengers Endgame / Endgame 30
+The Avengers / Avengers / Avengers Assemble 29
+Avengers Infinity War / Infinity War 25
+Black Panther 24
+Captain America The First Avenger / The First Avenger / First Avenger 13
+Guardians of the Galaxy 22
+Thor 20
+Spider-Man Homecoming / Spiderman Homecoming / Homecoming 12
+Spider-Man No Way Home / Spiderman No Way Home / No Way Home 15
+Captain America Civil War / Civil War 14
+Captain Marvel 12
+Doctor Strange 12
+Ant-Man / Antman 12
+Deadpool and Wolverine / Deadpool & Wolverine 11
+Thor Ragnarok / Ragnarok 11
+Iron Man 2 10
+Iron Man 3 10
+The Incredible Hulk / Incredible Hulk 8
+Black Widow 8
+Captain America The Winter Soldier / The Winter Soldier / Winter Soldier 8
+Avengers Age of Ultron / Age of Ultron 8
+Guardians of the Galaxy Vol 2 / Guardians of the Galaxy 2 6
+Guardians of the Galaxy Vol 3 / Guardians of the Galaxy 3 5
+Spider-Man Far From Home / Spiderman Far From Home / Far From Home 6
+Thor The Dark World / The Dark World 5
+Shang-Chi and the Legend of the Ten Rings / Shang-Chi / Shang Chi 5
+Eternals / The Eternals 4
+Ant-Man and the Wasp / Antman and the Wasp 4
+Black Panther Wakanda Forever / Wakanda Forever 4
+Doctor Strange in the Multiverse of Madness / Multiverse of Madness 4
+Thor Love and Thunder / Love and Thunder 4
+The Marvels 3
+Ant-Man and the Wasp Quantumania / Quantumania 2
+Captain America Brave New World / Brave New World 2
+Thunderbolts / Thunderbolts* 3
+The Fantastic Four First Steps / Fantastic Four First Steps / Fantastic Four / The Fantastic Four 4
+Spider-Man Brand New Day / Spiderman Brand New Day / Brand New Day 3
+
+? James Bond actors | Name any actor who has played James Bond in a film.
+Sean Connery / Connery 71
+Daniel Craig / Craig 73
+Roger Moore / Moore 58
+Pierce Brosnan / Brosnan 52
+Timothy Dalton / Dalton 14
+George Lazenby / Lazenby 5
+David Niven / Niven 1
+
+? Doctor Who actors | Name any actor who has played the Doctor in Doctor Who on TV.
+David Tennant / Tennant 64
+Matt Smith 49
+Jodie Whittaker / Whittaker 38
+Peter Capaldi / Capaldi 33
+Christopher Eccleston / Eccleston 27
+Tom Baker 24
+Ncuti Gatwa / Gatwa 19
+Jon Pertwee / Pertwee 8
+Peter Davison / Davison 7
+William Hartnell / Hartnell 6
+Patrick Troughton / Troughton 5
+Colin Baker 5
+Sylvester McCoy / McCoy 5
+Paul McGann / McGann 3
+John Hurt 4
+Jo Martin 0
+Richard Hurndall / Hurndall 0
+David Bradley 1
+
+? Harry Potter books | Name any of the seven main Harry Potter books.
+Harry Potter and the Philosopher's Stone / Philosopher's Stone / Philosophers Stone / Sorcerer's Stone / Sorcerers Stone 62
+Harry Potter and the Chamber of Secrets / Chamber of Secrets 50
+Harry Potter and the Prisoner of Azkaban / Prisoner of Azkaban 44
+Harry Potter and the Goblet of Fire / Goblet of Fire 45
+Harry Potter and the Deathly Hallows / Deathly Hallows 41
+Harry Potter and the Half-Blood Prince / Half-Blood Prince / Half Blood Prince 33
+Harry Potter and the Order of the Phoenix / Order of the Phoenix 32
+
+? Shakespeare plays | Name any play written (or co-written) by William Shakespeare.
+Romeo and Juliet 72
+Macbeth 59
+Hamlet 57
+A Midsummer Night's Dream / Midsummer Night's Dream 32
+Othello 27
+King Lear 22
+The Merchant of Venice / Merchant of Venice 20
+Julius Caesar 19
+Twelfth Night 17
+The Tempest / Tempest 16
+Much Ado About Nothing 14
+The Taming of the Shrew / Taming of the Shrew 13
+As You Like It 9
+Richard III / Richard 3 / Richard the Third 8
+Antony and Cleopatra 7
+Henry V / Henry 5 / Henry the Fifth 7
+The Merry Wives of Windsor / Merry Wives of Windsor 4
+The Winter's Tale / Winter's Tale 4
+Richard II / Richard 2 / Richard the Second 3
+Henry IV Part 1 / Henry IV Part One / Henry IV / Henry 4 / Henry 4 Part 1 3
+Henry IV Part 2 / Henry IV Part Two / Henry 4 Part 2 1
+Henry VIII / Henry 8 2
+King John 1
+Henry VI Part 1 / Henry VI Part One / Henry VI / Henry 6 / Henry 6 Part 1 1
+Henry VI Part 2 / Henry VI Part Two / Henry 6 Part 2 0
+Henry VI Part 3 / Henry VI Part Three / Henry 6 Part 3 0
+Coriolanus 2
+Titus Andronicus 3
+Measure for Measure 3
+The Comedy of Errors / Comedy of Errors 3
+Love's Labour's Lost / Loves Labours Lost 2
+All's Well That Ends Well / Alls Well That Ends Well 3
+The Two Gentlemen of Verona / Two Gentlemen of Verona 2
+Troilus and Cressida 1
+Cymbeline 1
+Timon of Athens 1
+Pericles 1
+The Two Noble Kinsmen / Two Noble Kinsmen 0
+
+? Snow White's dwarfs | Name any of the seven dwarfs in Disney's Snow White and the Seven Dwarfs (1937).
+Grumpy 66
+Dopey 58
+Happy 52
+Sleepy 50
+Sneezy 44
+Doc 40
+Bashful 31
+
+? Main characters in Friends | Name any of the six main characters in the TV sitcom Friends (first name is fine).
+Rachel / Rachel Green 58
+Ross / Ross Geller 57
+Joey / Joey Tribbiani 54
+Chandler / Chandler Bing 52
+Monica / Monica Geller 48
+Phoebe / Phoebe Buffay 47
+
+[music] Music
+
+? Beatles studio albums | Name any of the Beatles' original UK studio albums.
+Abbey Road 44
+Sgt Pepper's Lonely Hearts Club Band / Sgt Pepper / Sergeant Pepper / Sgt Peppers 39
+Revolver 25
+Let It Be 24
+Help 22
+Yellow Submarine 21
+The White Album / White Album / The Beatles 15
+A Hard Day's Night / Hard Days Night 15
+Rubber Soul 15
+Magical Mystery Tour 12
+Please Please Me 9
+With the Beatles 3
+Beatles for Sale 3
+
+? Taylor Swift albums | Name any of Taylor Swift's studio albums (not the re-recordings).
+1989 / Nineteen Eighty Nine 34
+Red 25
+Reputation 24
+Folklore 21
+Fearless 20
+Midnights 20
+Lover 18
+The Tortured Poets Department / Tortured Poets Department / TTPD 14
+Speak Now 11
+Evermore 10
+The Life of a Showgirl / Life of a Showgirl 12
+Taylor Swift / Debut 3
+
+? Instruments in a symphony orchestra | Name any instrument you'd find in a standard symphony orchestra.
+Violin 70
+Cello 52
+Double Bass / Bass / Contrabass / Upright Bass 23
+Viola 23
+Flute 39
+Clarinet 35
+Oboe 22
+Bassoon 18
+Piccolo 9
+Cor Anglais / English Horn 2
+Contrabassoon / Double Bassoon 1
+Trumpet 40
+Trombone 32
+French Horn / Horn 22
+Tuba 25
+Timpani / Kettle Drum / Kettle Drums 12
+Drum / Drums / Bass Drum / Snare Drum 15
+Cymbals / Cymbal 14
+Triangle 15
+Harp 23
+Piano 25
+Xylophone 7
+Glockenspiel 5
+Celesta 1
+Tubular Bells 1
+Tambourine 3
+Gong / Tam-tam 2
+Bass Clarinet 1
+Organ 2
+Saxophone / Sax 4
+
+[sport] Sport
+
+? Premier League clubs 2025-26 | Name any club that played in the 2025-26 English Premier League season.
+Manchester United / Man United / Man Utd 61
+Liverpool 60
+Arsenal 58
+Chelsea 56
+Manchester City / Man City 52
+Tottenham Hotspur / Tottenham / Spurs 46
+Newcastle United / Newcastle 30
+Aston Villa / Villa 26
+West Ham United / West Ham 25
+Everton 22
+Leeds United / Leeds 13
+Crystal Palace / Palace 13
+Brighton and Hove Albion / Brighton 13
+Nottingham Forest / Forest 11
+Wolverhampton Wanderers / Wolves / Wolverhampton 11
+Fulham 9
+Sunderland 8
+Bournemouth / AFC Bournemouth 8
+Brentford 7
+Burnley 6
+
+? Premier League winners | Name any club that won the English Premier League title (from 1992-93 to 2024-25).
+Manchester United / Man United / Man Utd 63
+Manchester City / Man City 58
+Chelsea 46
+Liverpool 39
+Arsenal 41
+Leicester City / Leicester 24
+Blackburn Rovers / Blackburn 11
+
+? Men's World Cup winners | Name any country that won the men's FIFA World Cup before 2026.
+Brazil 68
+Germany / West Germany 52
+Argentina 48
+France 46
+Italy 41
+England 49
+Spain 32
+Uruguay 9
+
+? Formula 1 world champions | Name any Formula 1 World Drivers' Champion, up to 2025 (surname is fine).
+Hamilton / Lewis Hamilton 63
+Schumacher / Michael Schumacher 59
+Senna / Ayrton Senna 37
+Verstappen / Max Verstappen 41
+Vettel / Sebastian Vettel 26
+Button / Jenson Button 23
+Alonso / Fernando Alonso 19
+Hill / Damon Hill / Graham Hill / Phil Hill 21
+Mansell / Nigel Mansell 18
+Prost / Alain Prost 11
+Lauda / Niki Lauda 12
+Norris / Lando Norris 20
+Hunt / James Hunt 9
+Stewart / Jackie Stewart 9
+Rosberg / Nico Rosberg / Keke Rosberg 9
+Raikkonen / Kimi Raikkonen 9
+Hakkinen / Mika Hakkinen 7
+Fangio / Juan Manuel Fangio 4
+Clark / Jim Clark 3
+Piquet / Nelson Piquet 3
+Villeneuve / Jacques Villeneuve 4
+Brabham / Jack Brabham 3
+Fittipaldi / Emerson Fittipaldi 2
+Andretti / Mario Andretti 2
+Surtees / John Surtees 1
+Scheckter / Jody Scheckter 1
+Hulme / Denny Hulme 0
+Rindt / Jochen Rindt 0
+Jones / Alan Jones 1
+Ascari / Alberto Ascari 1
+Farina / Nino Farina / Giuseppe Farina 0
+Hawthorn / Mike Hawthorn 1
+
+? Wimbledon men's champions | Name any man who won the Wimbledon singles title between 1990 and 2025 (surname is fine).
+Federer / Roger Federer 66
+Djokovic / Novak Djokovic 55
+Murray / Andy Murray 58
+Nadal / Rafael Nadal / Rafa Nadal 41
+Sampras / Pete Sampras 23
+Alcaraz / Carlos Alcaraz 26
+Agassi / Andre Agassi 15
+Sinner / Jannik Sinner 14
+Hewitt / Lleyton Hewitt 6
+Ivanisevic / Goran Ivanisevic 5
+Edberg / Stefan Edberg 4
+Krajicek / Richard Krajicek 2
+Stich / Michael Stich 1
+
+? Snooker ball colours | Name any colour of ball used in a game of snooker.
+Red 63
+Black 58
+Pink 46
+Blue 46
+Yellow 43
+Green 42
+Brown 38
+White 32
+
+[science] Science & Nature
+
+? One-letter element symbols | Name any chemical element whose symbol is a single letter.
+Oxygen / O 55
+Hydrogen / H 54
+Carbon / C 46
+Nitrogen / N 36
+Potassium / K 22
+Sulphur / Sulfur / S 21
+Iodine / I 13
+Phosphorus / P 13
+Fluorine / F 11
+Uranium / U 11
+Boron / B 9
+Tungsten / W 7
+Vanadium / V 3
+Yttrium / Y 2
+
+? Elements beginning with C | Name any chemical element whose name begins with the letter C.
+Carbon 72
+Calcium 44
+Copper 37
+Chlorine 35
+Cobalt 15
+Chromium 12
+Caesium / Cesium 9
+Cadmium 6
+Californium 3
+Curium 2
+Cerium 1
+Copernicium 0
+
+? Noble gases | Name any of the noble gases (group 18 of the periodic table).
+Helium 64
+Neon 55
+Argon 44
+Krypton 30
+Xenon 27
+Radon 17
+Oganesson 2
+
+? Planets | Name any planet in our solar system (Pluto doesn't count).
+Mars 72
+Jupiter 69
+Saturn 62
+Venus 58
+Mercury 55
+Earth 30
+Neptune 45
+Uranus 40
+
+? Bones of the human body | Name any bone in the human body (common names are fine).
+Femur / Thigh Bone 52
+Skull / Cranium 41
+Rib / Ribs 35
+Tibia / Shin Bone / Shinbone 31
+Humerus 26
+Fibula 22
+Radius 18
+Ulna 17
+Clavicle / Collarbone / Collar Bone 22
+Patella / Kneecap / Knee Cap 20
+Pelvis / Hip Bone / Hip 18
+Scapula / Shoulder Blade 13
+Sternum / Breastbone / Breast Bone 12
+Mandible / Jaw Bone / Jawbone / Jaw 15
+Vertebra / Vertebrae / Spine 14
+Coccyx / Tailbone / Tail Bone 10
+Phalanges / Phalanx 7
+Metatarsal / Metatarsals 7
+Metacarpal / Metacarpals 5
+Carpal / Carpals 4
+Tarsal / Tarsals 4
+Stapes / Stirrup 4
+Incus / Anvil 2
+Malleus / Hammer 2
+Maxilla 2
+Sacrum 3
+Hyoid 1
+Calcaneus / Heel Bone 2
+Talus / Ankle Bone 2
+Scaphoid 2
+Ilium 1
+Ischium 1
+Pubis / Pubic Bone 1
+Zygomatic / Cheekbone / Cheek Bone 3
+Frontal / Frontal Bone 1
+Parietal / Parietal Bone 1
+Temporal / Temporal Bone 1
+Occipital / Occipital Bone 1
+Sphenoid 0
+Ethmoid 0
+Nasal / Nasal Bone 1
+Lacrimal 0
+Vomer 0
+Palatine 0
+Lunate 0
+Triquetrum 0
+Pisiform 0
+Trapezium 0
+Trapezoid 0
+Capitate 0
+Hamate 0
+Cuboid 0
+Navicular 0
+Cuneiform 0
+Atlas 1
+Axis 0
+
+? Zodiac signs | Name any of the twelve star signs of the western zodiac.
+Leo 49
+Scorpio 46
+Aries 44
+Gemini 43
+Taurus 42
+Virgo 40
+Pisces 39
+Capricorn 38
+Libra 37
+Cancer 37
+Sagittarius 33
+Aquarius 33
+
+? Chinese zodiac animals | Name any of the twelve animals of the Chinese zodiac.
+Dragon 58
+Rat 48
+Tiger 44
+Snake 38
+Horse 35
+Monkey 35
+Dog 34
+Pig / Boar 31
+Rabbit / Hare 30
+Ox / Cow / Bull / Buffalo 29
+Goat / Sheep / Ram 24
+Rooster / Chicken / Cockerel 22
+
+? Colours of the rainbow | Name any of the seven colours of the rainbow.
+Red 71
+Blue 64
+Green 62
+Yellow 63
+Orange 59
+Indigo 45
+Violet / Purple 52
+
+[words] Words & Everyday
+
+? NATO phonetic alphabet | Name any code word from the NATO phonetic alphabet (Alfa, Bravo, Charlie...).
+Alpha / Alfa 58
+Bravo 54
+Charlie 55
+Delta 47
+Echo 45
+Foxtrot 42
+Golf 26
+Hotel 26
+India 22
+Juliet / Juliett 21
+Kilo 15
+Lima 14
+Mike 15
+November 15
+Oscar 18
+Papa 14
+Quebec 10
+Romeo 21
+Sierra 13
+Tango 24
+Uniform 9
+Victor 14
+Whiskey / Whisky 13
+X-ray / Xray 17
+Yankee 15
+Zulu 25
+
+? Greek alphabet | Name any letter of the Greek alphabet.
+Alpha 66
+Beta 52
+Gamma 42
+Delta 44
+Omega 35
+Pi 32
+Sigma 25
+Theta 23
+Epsilon 19
+Lambda 19
+Zeta 14
+Omicron 12
+Mu 12
+Kappa 13
+Iota 9
+Eta 8
+Phi 11
+Psi 7
+Chi 9
+Tau 8
+Rho 7
+Nu 6
+Xi 5
+Upsilon 4
+
+? Monopoly squares (UK) | Name any property, station or utility on the classic UK Monopoly board.
+Mayfair 61
+Park Lane 52
+Old Kent Road 41
+Trafalgar Square 15
+Leicester Square 16
+Bond Street 17
+Oxford Street 19
+Regent Street 14
+Piccadilly 13
+Whitechapel Road / Whitechapel 13
+King's Cross Station / Kings Cross 22
+Liverpool Street Station / Liverpool Street 17
+Fenchurch Street Station / Fenchurch Street 13
+Marylebone Station / Marylebone 15
+Pall Mall 9
+Fleet Street 9
+Strand / The Strand 10
+Coventry Street 4
+Vine Street 6
+Bow Street 6
+Marlborough Street 5
+Whitehall 6
+Northumberland Avenue 4
+Euston Road 6
+Pentonville Road 4
+The Angel Islington / Angel Islington / The Angel 6
+Electric Company 9
+Water Works / Waterworks 10
+
+? Fruits beginning with P | Name any fruit whose name begins with the letter P.
+Pear 56
+Peach 49
+Pineapple 48
+Plum 43
+Pomegranate 25
+Passion Fruit 20
+Papaya 16
+Physalis 3
+Persimmon 3
+Prune 4
+Plantain 2
+Pomelo 2
+Pitaya / Pitahaya 1
+Pawpaw / Paw Paw 1
+Prickly Pear 1
+Pumpkin 2
+Pepino 0
+Pluot 0
+
+? Chess pieces | Name any of the six kinds of piece in a game of chess.
+King 59
+Queen 59
+Knight / Horse 51
+Bishop 50
+Rook / Castle 50
+Pawn 47
+
+[gaming] Gaming
+
+? League champions beginning with A | Name any League of Legends champion whose name begins with A. (We asked 100 League players.)
+Ahri 66
+Ashe 58
+Annie 55
+Amumu 48
+Akali 46
+Alistar 41
+Aatrox 40
+Anivia 28
+Aphelios 24
+Azir 23
+Aurelion Sol / ASol / Aurelion 19
+Akshan 11
+Aurora 13
+Ambessa 7
+
+? League champions beginning with S | Name any League of Legends champion whose name begins with S. (We asked 100 League players.)
+Sona 47
+Soraka 47
+Sett 42
+Shaco 38
+Sylas 33
+Samira 30
+Senna 29
+Seraphine 27
+Syndra 28
+Singed 24
+Sion 21
+Sivir 22
+Shen 22
+Swain 19
+Sejuani 18
+Shyvana 13
+Skarner 10
+Smolder 12
+
+? League champions beginning with K | Name any League of Legends champion whose name begins with K. (We asked 100 League players.)
+Katarina / Kat 51
+Kai'Sa / Kaisa 48
+Kayn 41
+Kha'Zix / Khazix 37
+Karthus 30
+Kayle 29
+Karma 26
+Kassadin 24
+Kindred 19
+Kalista 18
+Kog'Maw / Kogmaw / Kog 17
+Kennen 15
+Kled 11
+K'Sante / Ksante 13
+
+? Runeterra regions | Name any of the regions of Runeterra from League of Legends lore.
+Demacia 58
+Noxus 56
+Ionia 41
+Piltover 36
+Zaun 34
+Freljord 28
+Shadow Isles 27
+Bilgewater 21
+Shurima 23
+Targon / Mount Targon 15
+The Void / Void 12
+Bandle City / Bandle 9
+Ixtal 3
+
+? League summoner spells | Name any summoner spell you can take in League of Legends (any mode).
+Flash 82
+Ignite 61
+Teleport / TP 54
+Smite 48
+Heal 46
+Exhaust 40
+Barrier 33
+Ghost 37
+Cleanse 23
+Mark / Snowball / Dash 9
+Clarity 6
+
+? VALORANT agents | Name any VALORANT agent (up to the end of 2025).
+Jett 66
+Reyna 55
+Sage 52
+Phoenix 43
+Omen 39
+Sova 37
+Raze 37
+Killjoy 33
+Cypher 30
+Viper 29
+Brimstone 27
+Skye 22
+Chamber 20
+Neon 19
+Breach 16
+Yoru 16
+Fade 14
+Astra 13
+KAY/O / Kayo / KAYO 13
+Clove 11
+Gekko 10
+Iso 7
+Harbor 6
+Deadlock 5
+Vyse 5
+Tejo 3
+Waylay 2
+Veto 1
+
+? VALORANT maps | Name any VALORANT map that has been in competitive play (up to the end of 2025).
+Bind 45
+Haven 42
+Ascent 49
+Split 40
+Icebox 35
+Breeze 30
+Lotus 24
+Pearl 18
+Fracture 17
+Sunset 15
+Abyss 9
+Corrode 3
+
+? Pokemon types | Name any of the 18 Pokemon types.
+Fire 66
+Water 65
+Grass 58
+Electric 47
+Psychic 34
+Ice 30
+Fighting 28
+Ground 26
+Rock 30
+Flying 26
+Dragon 31
+Ghost 29
+Poison 27
+Bug 22
+Dark 22
+Normal 24
+Steel 15
+Fairy 18
+
+? Starter Pokemon | Name any Pokemon you can choose as your first partner in a main-series game.
+Charmander 64
+Bulbasaur 59
+Squirtle 60
+Pikachu 22
+Eevee 4
+Cyndaquil 20
+Totodile 18
+Chikorita 15
+Mudkip 23
+Torchic 18
+Treecko 14
+Piplup 17
+Chimchar 11
+Turtwig 11
+Oshawott 9
+Tepig 8
+Snivy 8
+Froakie 11
+Fennekin 6
+Chespin 5
+Rowlet 10
+Litten 9
+Popplio 6
+Scorbunny 6
+Grookey 6
+Sobble 6
+Sprigatito 4
+Fuecoco 4
+Quaxly 3
+
+? Minecraft ores | Name any ore block you can mine in Minecraft (overworld or Nether).
+Diamond 74
+Iron 64
+Gold 55
+Coal 52
+Emerald 41
+Redstone 40
+Lapis Lazuli / Lapis 33
+Copper 20
+Nether Quartz / Quartz 17
+Ancient Debris / Netherite 22
+Nether Gold 5
