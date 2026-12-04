@@ -6,7 +6,7 @@ import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS,
 import { makeKit } from "./kit.js";
 import { Voice } from "./voice.js";
 
-const V = "20261204c";
+const V = "20261204d";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
