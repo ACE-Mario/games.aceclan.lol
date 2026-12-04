@@ -25,7 +25,7 @@ SAVE_FILE = os.path.join(SAVE_DIR, "wallets.json")
 PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
 
 _lock = threading.RLock()
-_data = {"uptime": 0.0, "players": {}, "jackpot": None}
+_data = {"uptime": 0.0, "players": {}, "jackpot": None, "links": {}}   # links: other id -> the wallet it shares
 _dirty = False
 _listeners = []                             # called (pid) after Jerry changes someone's money, so tables refresh
 _feed = []                                  # recent big wins across the casino, newest last
@@ -37,12 +37,13 @@ def _load():
         with open(SAVE_FILE, encoding="utf-8") as f:
             d = json.load(f)
         if isinstance(d, dict) and isinstance(d.get("players"), dict):
-            _data = {"uptime": float(d.get("uptime", 0)), "players": d["players"], "jackpot": d.get("jackpot")}
+            _data = {"uptime": float(d.get("uptime", 0)), "players": d["players"], "jackpot": d.get("jackpot"),
+                     "links": d.get("links") or {}}
             _feed[:] = d.get("feed", [])[-30:]
             # Money that was out on the tables when the server stopped (bets, poker chips) goes back to its owners.
             back = 0
             for pid, amount in (d.get("escrow") or {}).items():
-                acct = _data["players"].get(pid)
+                acct = _acct(pid)
                 if acct and int(amount) > 0:
                     acct["balance"] = min(MAX_BALANCE, acct["balance"] + int(amount))
                     back += int(amount)
@@ -102,6 +103,15 @@ def _changed():
     _dirty = True
 
 
+def _main(pid):
+    """The wallet id a player id uses: their own, or the one it was linked to (a website id linked to a Discord id)."""
+    return _data["links"].get(pid, pid)
+
+
+def _acct(pid):
+    return _data["players"].get(_main(pid))
+
+
 def _settle(acct):
     """Pay any hourly money this player has earned since we last looked."""
     hours = int((_data["uptime"] - acct["start"]) // 3600) + 1      # +1: the first hour is paid on arrival
@@ -127,10 +137,10 @@ def touch(pid, name=None):
     if not PLAYER_ID.match(pid or ""):
         return 0
     with _lock:
-        acct = _data["players"].get(pid)
+        acct = _acct(pid)
         if acct is None:
             acct = _new(pid, name)
-        elif name and name != "Agent" and acct.get("name") != name:
+        elif name and name != "Agent" and acct.get("name") != name and _main(pid) == pid:   # a linked id keeps the main name
             acct["name"] = name
             _changed()
         _settle(acct)
@@ -139,7 +149,7 @@ def touch(pid, name=None):
 
 def balance(pid):
     with _lock:
-        acct = _data["players"].get(pid)
+        acct = _acct(pid)
         if not acct:
             return 0
         _settle(acct)
@@ -149,7 +159,7 @@ def balance(pid):
 def next_pay_in(pid):
     """Seconds of server uptime until this player's next hourly pay."""
     with _lock:
-        acct = _data["players"].get(pid)
+        acct = _acct(pid)
         if not acct:
             return 0
         return max(0, int(acct["start"] + acct["paid"] * 3600 - _data["uptime"]))
@@ -161,7 +171,7 @@ def take(pid, amount):
     if amount <= 0:
         return False
     with _lock:
-        acct = _data["players"].get(pid)
+        acct = _acct(pid)
         if not acct:
             return False
         _settle(acct)
@@ -179,7 +189,7 @@ def give(pid, amount, staked=0):
     if amount <= 0:
         return
     with _lock:
-        acct = _data["players"].get(pid)
+        acct = _acct(pid)
         if not acct:
             return
         acct["balance"] = min(MAX_BALANCE, acct["balance"] + amount)
@@ -196,7 +206,7 @@ def refund(pid, amount):
     if amount <= 0:
         return
     with _lock:
-        acct = _data["players"].get(pid)
+        acct = _acct(pid)
         if acct:
             acct["balance"] = min(MAX_BALANCE, acct["balance"] + amount)
             acct["wagered"] = max(0, acct.get("wagered", 0) - amount)
@@ -206,7 +216,7 @@ def refund(pid, amount):
 def shout(pid, game, text, amount):
     """Put a big win in the feed every table shows."""
     with _lock:
-        name = _data["players"].get(pid, {}).get("name", "Someone")
+        name = (_acct(pid) or {}).get("name", "Someone")
         _feed.append({"name": name, "game": game, "text": text, "amount": int(amount), "at": int(time.time())})
         del _feed[:-30]
         _changed()
@@ -239,7 +249,7 @@ def jackpot_win(seed):
 
 def name_of(pid):
     with _lock:
-        return _data["players"].get(pid, {}).get("name", "Someone")
+        return (_acct(pid) or {}).get("name", "Someone")
 
 
 def leaders(n=10):
@@ -276,8 +286,12 @@ def _find(target):
     if m:
         t = m.group(1)
     players = _data["players"]
+    if t in _data["links"]:
+        return _main(t), None
     if t in players:
         return t, None
+    if t.isdigit() and ("d" + t) in _data["links"]:
+        return _main("d" + t), None
     if t.isdigit() and ("d" + t) in players:
         return "d" + t, None
     if t.isdigit() and 15 <= len(t) <= 22:
@@ -294,7 +308,9 @@ def _find(target):
 def _row(pid, a):
     return {"id": pid, "name": a["name"], "balance": a["balance"], "discord": pid[1:] if pid.startswith("d") and pid[1:].isdigit() else None,
             "earned": a.get("earned", 0), "wagered": a.get("wagered", 0), "won": a.get("won", 0),
-            "biggest": a.get("biggest", 0), "joined": a.get("joined", 0)}
+            "biggest": a.get("biggest", 0), "joined": a.get("joined", 0),
+            "linked": [{"id": o, "discord": o[1:] if o.startswith("d") and o[1:].isdigit() else None}
+                       for o, m in _data["links"].items() if m == pid]}
 
 
 def admin(op, target, amount=0, name=None):
@@ -330,6 +346,60 @@ def admin(op, target, amount=0, name=None):
     return row, None
 
 
+def link(other, into):
+    """Make `other` share `into`'s wallet (one person on the website and in Discord). Its money moves across.
+    Returns (row, error)."""
+    with _lock:
+        a, err = _find(other)
+        if err:
+            return None, err
+        b, err = _find(into)
+        if err:
+            return None, err
+        if a == b:
+            return None, "Those are already the same wallet."
+        if b not in _data["players"]:
+            return None, "The wallet to keep has never been in the casino."
+        keep = _data["players"][b]
+        gone = _data["players"].pop(a, None)
+        if gone:
+            _settle(gone)
+            _settle(keep)
+            keep["balance"] = min(MAX_BALANCE, keep["balance"] + gone["balance"])
+            for k in ("earned", "wagered", "won"):
+                keep[k] = keep.get(k, 0) + gone.get(k, 0)
+            keep["biggest"] = max(keep.get("biggest", 0), gone.get("biggest", 0))
+            keep["start"] = min(keep["start"], gone["start"])       # the earlier arrival keeps counting the hours,
+            keep["paid"] = int((_data["uptime"] - keep["start"]) // 3600) + 1   # and both were just paid up to now
+        for o, m in list(_data["links"].items()):                   # anything linked to the old wallet follows it
+            if m == a:
+                _data["links"][o] = b
+        _data["links"][a] = b
+        _data["links"].pop(b, None)
+        _changed()
+        row = _row(b, keep)
+    for fn in _listeners:
+        for p in (a, b):
+            try:
+                fn(p)
+            except Exception:
+                pass
+    return row, None
+
+
+def unlink(other):
+    """Give a linked id its own wallet again (starting from $0, and no fresh hourly money)."""
+    with _lock:
+        if other not in _data["links"]:
+            return None, "That id isn't linked to anything."
+        main = _data["links"].pop(other)
+        _data["players"][other] = {"name": _data["players"].get(main, {}).get("name", "Player"), "balance": 0,
+                                    "start": _data["uptime"], "paid": 1, "joined": int(time.time()),
+                                    "earned": 0, "wagered": 0, "won": 0, "biggest": 0}
+        _changed()
+        return _row(other, _data["players"][other]), None
+
+
 def on_change(fn):
     _listeners.append(fn)
 
@@ -360,7 +430,25 @@ def register(app, log):
             for a in _data["players"].values():
                 _settle(a)
             rows = sorted((_row(p, a) for p, a in _data["players"].items()), key=lambda r: -r["balance"])
-            return jsonify(ok=True, players=rows, hourly=HOURLY, uptimeHours=round(_data["uptime"] / 3600, 2))
+            # Website wallets with the same name as a Discord wallet: probably one person, worth linking.
+            discord = {r["name"].casefold(): r for r in rows if r["discord"]}
+            maybe = [{"other": r["id"], "otherName": r["name"], "into": discord[r["name"].casefold()]["id"]}
+                     for r in rows if not r["discord"] and r["name"].casefold() in discord]
+            return jsonify(ok=True, players=rows, hourly=HOURLY, uptimeHours=round(_data["uptime"] / 3600, 2), maybeSame=maybe)
+
+    @app.route("/api/wallet/admin/link", methods=["POST"])
+    def wallet_link():
+        if not from_this_pc():
+            abort(403)
+        d = request.get_json(force=True, silent=True) or {}
+        if d.get("undo"):
+            row, err = unlink(str(d.get("other", "")))
+        else:
+            row, err = link(d.get("other", ""), d.get("into", ""))
+        if err:
+            return jsonify(ok=False, error=err), 400
+        log(f"casino: Jerry {'unlinked' if d.get('undo') else 'linked'} {d.get('other')} {'' if d.get('undo') else '-> ' + row['name']}")
+        return jsonify(ok=True, player=row)
 
     @app.route("/api/wallet/admin/<op>", methods=["POST"])
     def wallet_admin(op):
