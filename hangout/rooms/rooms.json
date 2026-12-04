@@ -1,10 +1,18 @@
 {
   "start": "lounge",
+<<<<<<< HEAD
   "server": "/api/hangoutbuild/list",
   "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
     { "id": "lounge", "name": "Lounge" },
     { "id": "arcade", "name": "Arcade" },
     { "id": "trophies", "name": "Trophy Room" }
+=======
+  "rooms": [
+    { "id": "lounge", "name": "Lounge" },
+    { "id": "arcade", "name": "Arcade" },
+    { "id": "trophies", "name": "Trophy Room" },
+    { "id": "casino", "name": "Casino" }
+>>>>>>> origin/main
   ]
 }
