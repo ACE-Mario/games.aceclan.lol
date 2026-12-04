@@ -3,6 +3,7 @@
   "rooms": [
     { "id": "lounge", "name": "Lounge" },
     { "id": "arcade", "name": "Arcade" },
-    { "id": "trophies", "name": "Trophy Room" }
+    { "id": "trophies", "name": "Trophy Room" },
+    { "id": "casino", "name": "Casino" }
   ]
 }
