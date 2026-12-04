@@ -13,7 +13,7 @@ export function makeKit(engine, area) {
   const mats = new Map();
   const R = {
     root, blocks: [], doors: [], uses: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
-    listeners: new Map(), screens: [], lights: 0, bounds: null,
+    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [],
   };
   const mobile = engine.mobile;
 
@@ -390,8 +390,20 @@ export function makeKit(engine, area) {
     /** A 2D window over the 3D view (menus, card tables, slot machines): {title, html, wide, onClose}.
      *  Returns { el (the window's body element), close() }. */
     panel: p => engine.panel(p),
+    /** Open a link to another site (works inside Discord too, where plain links don't). Links in kit.panel windows do this already. */
+    openExternal: url => engine.openExternal(url),
     /** Start an ACE game for everyone here (like an arcade cabinet does). */
     launch: (game, title) => engine.launch(game, title),
+    // ---- Screens you can touch (casino machines etc.) -----------------------------------------------------------
+    /** Move the camera to a fixed spot looking at a screen: { x, y, z, look: [x, y, z], fov, onExit }.
+     *  Walking and camera turning stop until it's released: Esc, the close button, a joystick push or leaving the
+     *  room do that and call onExit. Returns { release() } (release() does not call onExit). */
+    focus: opts => engine.focus(area.id, opts),
+    /** fn(hit, event) when someone clicks or taps this mesh (or its children). hit is the three.js intersection:
+     *  hit.uv (0..1, origin bottom left) maps onto a canvas texture. A click on it never turns the camera. */
+    click(mesh, fn) { R.clicks.push({ mesh, fn }); return mesh; },
+    /** fn(hit) while the mouse is over this mesh, fn(null) when it leaves. The cursor becomes a pointer over clickable meshes. */
+    hover(mesh, fn) { R.hovers.push({ mesh, fn }); return mesh; },
     /** The clan's League records, leaderboard and members (from the clan stats API). A promise. */
     clan: () => engine.clan(),
     /** The games server connection helpers (shared/live.js): AceLive.connect(), AceLive.playerId(), AceLive.SERVER. */

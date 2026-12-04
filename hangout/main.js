@@ -6,13 +6,13 @@ import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS,
 import { makeKit } from "./kit.js";
 import { Voice } from "./voice.js";
 
-const V = "20261204a";
+const V = "20261204c";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
 const Live = window.AceLive;
 const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const WALK = 4.2, RUN = 7.2, RADIUS = 0.34, GRAVITY = 16, JUMP = 5.6;
+const WALK = 4.6, RUN = 7.2, RADIUS = 0.34, GRAVITY = 16, JUMP = 5.6;
 const parentDC = (() => { try { return window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub ? window.parent.AceDiscord : null; } catch { return null; } })();
 
 // ---- Renderer -------------------------------------------------------------------------------------------------------
@@ -51,7 +51,7 @@ const cam = { yaw: 0, pitch: 0.32, dist: mobile ? 6.2 : 5.6, want: 5.6 };
 const S = {
   areas: new Map(), order: [], start: "lounge", hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
-  doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(), rings: false,
+  doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
   links: new Map(), paused: false, hooks: { area: [], frame: [], state: [] },
 };
 me.avatar = new Avatar(look, me.name);
@@ -69,6 +69,8 @@ const engine = {
   me: () => ({ id: me.id, name: me.name, look }),
   peopleIn: area => [...S.people.values()].filter(p => p.online && p.area === area).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.cur.x, z: p.cur.z })),
   toast: (t, ms) => toast(t, ms),
+  openExternal: url => openExternal(url),
+  focus: (area, o) => focus(area, o),
   panel: p => openPanel(p),
   clan: () => clan(),
   // A door with an id ("lounge.north") can be linked to a door in another room by the world map (rooms.json "world").
@@ -141,6 +143,7 @@ async function enterArea(id, from, toDoor) {
     S.entering = false;
     return;
   }
+  endFocus(true); clearHover();
   if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); }
   S.area = id; S.R = R;
   scene.add(R.root);
@@ -169,34 +172,93 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const keys = new Set();
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 const typing = () => { const a = document.activeElement; return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable); };
+// Roblox-style controls on a computer: WASD walks (relative to the camera), Space jumps, hold the RIGHT mouse
+// button to turn the camera (the cursor stays put), scroll or I/O to zoom (all the way in is first person),
+// Shift toggles shift lock (the camera locks to the mouse and you face where you look), left/right arrows turn the
+// camera, E uses things, / or Enter chats. The left mouse button stays free. Phones keep the joystick and drag-to-look.
 addEventListener("keydown", e => {
   if (typing()) {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
   }
   if (S.panel && e.key === "Escape") { S.panel.close(); return; }
+  if (S.focus && e.key === "Escape") { endFocus(true); return; }
   if (S.panel || S.editing) return;
   const k = e.key.toLowerCase();
-  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " "].includes(k)) { keys.add(k); e.preventDefault(); }
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { keys.add(k); e.preventDefault(); }
   if (k === " " && !e.repeat) jump();
   if (k === "e" || k === "f") useNearest();
-  if (k === "enter" || k === "t") { e.preventDefault(); openChat(); }
+  if (k === "enter" || k === "/" || k === "t") { e.preventDefault(); openChat(); }
   if (k === "m") toggleMute();
+  if (k === "shift" && !e.repeat && !mobile) toggleShiftLock();
+  if (k === "i") zoom(0.8);
+  if (k === "o") zoom(1.25);
   if (/^[1-8]$/.test(k)) emote(Object.keys(EMOTES)[Number(k) - 1]);
 });
 addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => { keys.clear(); S.rmb = false; });
 
-// Look around: drag anywhere on the world (mouse or a finger that isn't on the joystick). Wheel or pinch to zoom.
+const MIN_ZOOM = 0.5, MAX_ZOOM = 14;
+const firstPerson = () => cam.want <= 0.6;
+const locked = () => document.pointerLockElement === canvas;
+const wantLock = () => !S.focus && (S.rmb || S.shiftLock || firstPerson());
+function lock() {
+  if (locked() || mobile) return;
+  try {
+    const p = canvas.requestPointerLock({ unadjustedMovement: true });
+    if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* not allowed here: dragging still turns the camera */ } });
+  } catch { /* old browsers or a frame without pointer lock */ }
+}
+function unlock() { if (locked() && !wantLock()) document.exitPointerLock(); }
+function zoom(f) {
+  let z = cam.want * f;
+  if (f < 1 && z < 1.1) z = MIN_ZOOM;                   // snap into first person
+  if (f > 1 && cam.want <= MIN_ZOOM + 0.01) z = 1.6;     // and back out
+  cam.want = clamp(z, MIN_ZOOM, MAX_ZOOM);
+  if (!firstPerson()) cam.pitch = clamp(cam.pitch, -0.6, 1.3);
+  if (firstPerson()) lock(); else unlock();
+  drawCrosshair();
+}
+function toggleShiftLock() {
+  S.shiftLock = !S.shiftLock;
+  if (S.shiftLock) lock(); else unlock();
+  toast(S.shiftLock ? "Shift lock on: the camera follows your mouse. Shift again to turn it off." : "Shift lock off", 1800);
+  drawCrosshair();
+}
+function drawCrosshair() {
+  let c = $("crosshair");
+  if (!c) { c = document.createElement("div"); c.id = "crosshair"; c.className = "crosshair"; document.body.appendChild(c); }
+  c.hidden = !(S.shiftLock || firstPerson());
+  c.classList.toggle("shift", !!S.shiftLock);
+}
+document.addEventListener("pointerlockchange", () => {
+  if (!locked() && S.shiftLock && !S.rmb) { S.shiftLock = false; drawCrosshair(); }   // Esc lets go of shift lock too
+});
+
 const drags = new Map();
 canvas.addEventListener("pointerdown", e => {
   if (S.editing) return;
+  if ((e.pointerType !== "mouse" || e.button === 0) && pick(e, "clicks", true)) return;   // a room's touchable screen
+  if (S.focus) return;
+  if (e.pointerType === "mouse") {
+    if (e.button === 2) { S.rmb = true; lock(); }
+    else if (e.button === 0 && (firstPerson() || S.shiftLock)) lock();      // a click takes the mouse back after Esc
+    return;
+  }
   canvas.setPointerCapture(e.pointerId);
   drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
+document.addEventListener("mousemove", e => {
+  if (e.target === canvas && !S.rmb && !locked()) hoverAt(e);
+  if (S.editing || S.focus || !(S.rmb || locked())) return;
+  const k = 0.0042;
+  cam.yaw -= (e.movementX || 0) * k;
+  cam.pitch = clamp(cam.pitch + (e.movementY || 0) * k, firstPerson() ? -1.35 : -0.6, firstPerson() ? 1.35 : 1.3);
+});
+addEventListener("mouseup", e => { if (e.button === 2 && S.rmb) { S.rmb = false; unlock(); } });
 canvas.addEventListener("pointermove", e => {
   const d = drags.get(e.pointerId);
-  if (!d) return;
+  if (!d || S.focus) return;
   if (drags.size === 2) {                      // pinch zoom
     const [a, b] = [...drags.values()];
     const before = Math.hypot(a.x - b.x, a.y - b.y);
@@ -206,7 +268,7 @@ canvas.addEventListener("pointermove", e => {
     cam.want = clamp(cam.want * (before / Math.max(1, after)), 2.4, 11);
     return;
   }
-  const k = e.pointerType === "touch" ? 0.0075 : 0.0052;
+  const k = 0.0075;
   cam.yaw -= (e.clientX - d.x) * k;
   cam.pitch = clamp(cam.pitch + (e.clientY - d.y) * k * 0.8, -0.05, 1.25);
   d.x = e.clientX; d.y = e.clientY;
@@ -214,13 +276,14 @@ canvas.addEventListener("pointermove", e => {
 const endDrag = e => drags.delete(e.pointerId);
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
-canvas.addEventListener("wheel", e => { e.preventDefault(); cam.want = clamp(cam.want * (e.deltaY > 0 ? 1.1 : 0.9), 2.4, 11); }, { passive: false });
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : 0.89); }, { passive: false });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 
 // Phone joystick: the left part of the screen.
 const pad = $("joyZone"), knob = $("joyKnob"), base = $("joyBase");
 pad.addEventListener("pointerdown", e => {
   if (joy.id !== null) return;
+  if (S.focus) endFocus(true);                         // pushing the stick walks away from a screen
   joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
   pad.setPointerCapture(e.pointerId);
   base.style.left = e.clientX + "px"; base.style.top = e.clientY + "px";
@@ -273,15 +336,18 @@ function collide(x, z) {
 
 function step(dt) {
   let ix = 0, iz = 0;
-  if (!S.panel && !S.editing && !S.paused && !typing()) {
+  if (!S.panel && !S.editing && !S.paused && !S.focus && !typing()) {
     if (keys.has("w") || keys.has("arrowup")) iz += 1;
     if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
-    if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
-    if (keys.has("d") || keys.has("arrowright")) ix += 1;
+    if (keys.has("a")) ix -= 1;
+    if (keys.has("d")) ix += 1;
+    if (keys.has("arrowleft")) cam.yaw += 2.4 * dt;            // arrows turn the camera, like Roblox
+    if (keys.has("arrowright")) cam.yaw -= 2.4 * dt;
     ix += joy.x; iz -= joy.y;
   }
   const len = Math.hypot(ix, iz);
-  const run = keys.has("shift") || len > 0.95 && joy.id !== null;
+  const run = len > 0.95 && joy.id !== null;
+  const faceCamera = S.shiftLock || firstPerson();
   let moving = 0;
   if (len > 0.08) {
     const n = Math.min(1, len);
@@ -291,11 +357,12 @@ function step(dt) {
     const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix;
     const sp = (run ? RUN : WALK) * n;
     [player.x, player.z] = collide(player.x + dx * sp * dt, player.z + dz * sp * dt);
-    player.f += angleTo(player.f, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
+    if (!faceCamera) player.f += angleTo(player.f, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
     moving = sp / WALK;
   } else {
     [player.x, player.z] = collide(player.x, player.z);
   }
+  if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * Math.min(1, dt * 20);
   player.speed = moving;
   player.vy -= GRAVITY * dt;
   player.y = Math.max(0, player.y + player.vy * dt);
@@ -346,10 +413,30 @@ function placeCamera(dt) {
     camera.lookAt(player.x + Math.cos(f) * side * 0.9, wide ? 1.2 : 0.05, player.z - Math.sin(f) * side * 0.9);   // phones: you stand above the panel
     return;
   }
+  if (S.focus) {                                 // looking at a room's screen
+    const F = S.focus, k = Math.min(1, dt * 5);
+    camera.position.lerp(F.pos, k);
+    F.cur.lerp(F.look, k);
+    camera.lookAt(F.cur);
+    if (Math.abs(camera.fov - F.fov) > 0.05) { camera.fov += (F.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
+    head.set(player.x, 1.1 + player.y, player.z);  // hide yourself if you stand between the camera and the screen
+    me.avatar.group.visible = segDist(head, camera.position, F.look) > 0.7;
+    return;
+  }
+  if (S.fovBack) { camera.fov += (S.fovBack - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); if (Math.abs(camera.fov - S.fovBack) < 0.05) { camera.fov = S.fovBack; camera.updateProjectionMatrix(); S.fovBack = 0; } }
   cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 8);
-  head.set(player.x, 1.55 + player.y * 0.5, player.z);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   dir.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp).normalize();
+  const fp = firstPerson() && cam.dist < 1.2;
+  me.avatar.group.visible = !fp;
+  if (fp) {                                                  // first person: the camera is your eyes
+    head.set(player.x, 1.62 + player.y, player.z);
+    camera.position.copy(head);
+    camera.lookAt(want.copy(head).addScaledVector(dir, -1));
+    return;
+  }
+  head.set(player.x, 1.55 + player.y * 0.5, player.z);
+  if (S.shiftLock) head.add(want.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(0.85));   // over the shoulder
   let d = cam.dist;
   if (S.R && S.R.camBlockers.length) {
     ray.set(head, dir);
@@ -363,6 +450,70 @@ function placeCamera(dt) {
   camera.position.lerp(want, Math.min(1, dt * 14));
   camera.lookAt(head);
 }
+
+const segA = new THREE.Vector3(), segB = new THREE.Vector3();
+function segDist(p, a, b) {
+  segB.subVectors(b, a);
+  const t = clamp(segA.subVectors(p, a).dot(segB) / Math.max(1e-6, segB.lengthSq()), 0, 1);
+  return segA.copy(a).addScaledVector(segB, t).distanceTo(p);
+}
+
+// ---- Screens rooms can focus on and touch (kit.focus / kit.click / kit.hover) ---------------------------------------
+function focus(area, o = {}) {
+  if (area !== S.area) return { release() {} };
+  endFocus(false);
+  freeMouse();
+  keys.clear();
+  const look = o.look || [o.x || 0, o.y || 1.5, (o.z || 0) - 1];
+  const F = {
+    pos: new THREE.Vector3(o.x || 0, o.y ?? 1.6, o.z || 0), look: new THREE.Vector3(...look),
+    cur: camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(4)),
+    fov: o.fov || 50, fov0: S.fovBack || camera.fov, onExit: o.onExit,
+  };
+  S.focus = F;
+  $("focusExit").hidden = false;
+  return { release() { if (S.focus === F) endFocus(false); } };
+}
+function endFocus(byUser) {
+  const F = S.focus;
+  if (!F) return;
+  S.focus = null;
+  S.fovBack = F.fov0;
+  $("focusExit").hidden = true;
+  if (byUser && F.onExit) safe(F.onExit);
+}
+$("focusExit").addEventListener("click", () => endFocus(true));
+
+const pointer = new THREE.Vector2(), pickRay = new THREE.Raycaster();
+/** The nearest of this room's clickable (or hoverable) meshes under the pointer, or under the middle of the screen when the mouse is locked. */
+function hitAt(e, list) {
+  if (!S.R || !S.R[list].length) return null;
+  if (locked()) pointer.set(0, 0);
+  else { const r = canvas.getBoundingClientRect(); pointer.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); }
+  pickRay.setFromCamera(pointer, camera);
+  let best = null;
+  for (const c of S.R[list]) {
+    const h = pickRay.intersectObject(c.mesh, true)[0];
+    if (h && (!best || h.distance < best.hit.distance)) best = { c, hit: h };
+  }
+  return best;
+}
+function pick(e, list) {
+  const b = hitAt(e, list);
+  if (!b) return false;
+  safe(b.c.fn, b.hit, e);
+  return true;
+}
+let hovered = null;
+function hoverAt(e) {
+  if (!S.R || (!S.R.hovers.length && !S.R.clicks.length)) { if (hovered) clearHover(); return; }
+  const b = hitAt(e, "hovers");
+  if (hovered && (!b || b.c !== hovered)) safe(hovered.fn, null);
+  hovered = b ? b.c : null;
+  if (b) safe(b.c.fn, b.hit);
+  canvas.style.cursor = (b || hitAt(e, "clicks")) ? "pointer" : "";
+}
+function clearHover() { if (hovered) safe(hovered.fn, null); hovered = null; canvas.style.cursor = ""; }
 
 // ---- Other players ------------------------------------------------------------------------------------------------------
 function person(p) {
@@ -540,7 +691,19 @@ function launchPrompt(L) {
 }
 
 // ---- Chat, emotes, people ----------------------------------------------------------------------------------------------------------
+// Links to other sites. Inside Discord a page can't open them itself: the Discord SDK asks the user and opens them.
+function openExternal(url) {
+  const sdk = (parentDC && parentDC.sdk) || (DC && DC.sdk);
+  if (DC && DC.inDiscord) {
+    if (sdk) sdk.commands.openExternalLink({ url }).catch(e => toast("Discord couldn't open the link: " + (e.message || e), 4000));
+    else toast("Open " + url + " in your browser.", 6000);
+    return;
+  }
+  window.open(url, "_blank", "noopener");
+}
+function freeMouse() { S.rmb = false; if (document.pointerLockElement) document.exitPointerLock(); }
 function openChat() {
+  freeMouse();
   $("chatBox").hidden = false;
   $("chatInput").focus();
 }
@@ -597,6 +760,7 @@ function toast(text, ms = 3200) {
 // ---- Panels (2D windows rooms can open) -----------------------------------------------------------------------------------------
 function openPanel(p) {
   if (S.panel) S.panel.close();
+  freeMouse();
   const wrap = document.createElement("div");
   wrap.className = "panel-wrap";
   wrap.innerHTML = `<section class="panel ${p.wide ? "wide" : ""}" role="dialog" aria-label="${esc(p.title || "")}">
@@ -616,6 +780,12 @@ function openPanel(p) {
     },
   };
   wrap.querySelector(".x").addEventListener("click", api.close);
+  wrap.addEventListener("click", e => {                // links to other sites (Discord needs its SDK for those)
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || !/^https?:/i.test(a.getAttribute("href")) || new URL(a.href).origin === location.origin) return;
+    e.preventDefault();
+    openExternal(a.href);
+  });
   wrap.addEventListener("pointerdown", e => { if (e.target === wrap) api.close(); });
   S.panel = api;
   return api;
@@ -643,7 +813,7 @@ async function voiceButton() {
   $("voiceBtn").disabled = false;
   if (DC && mode !== "mic") {                    // Discord didn't let the activity have the mic
     voice.stop();
-    discordRings(true);
+    toast("Discord doesn't let activities use your mic, so talk in the Discord call as normal. Proximity voice works on games.aceclan.lol/hangout in a browser.", 8000);
     return;
   }
   if (S.connected) S.socket.emit("action", { type: "voice", on: true });
@@ -670,33 +840,15 @@ function drawVoice() {
   const on = !!voice?.on;
   b.classList.toggle("on", on && !voice.muted);
   b.classList.toggle("muted", on && voice.muted);
-  $("voiceLabel").textContent = on ? (voice.muted ? "Muted" : voice.stream ? "Mic on" : "Listening") : S.rings ? "Talking rings" : "Voice";
+  $("voiceLabel").textContent = on ? (voice.muted ? "Muted" : voice.stream ? "Mic on" : "Listening") : "Voice";
   $("leaveVoice").hidden = !on;
 }
 $("voiceBtn").addEventListener("click", voiceButton);
 $("leaveVoice").addEventListener("click", leaveVoice);
 
-// In Discord you're already in the call's voice: show who's talking there with the same rings.
-async function discordRings(explain) {
-  if (S.rings) return;
-  const hub = parentDC || DC;
-  if (!hub || typeof hub.voiceRings !== "function") {
-    toast("Discord keeps the mic for the call, so talk in Discord as normal.", 6000);
-    return;
-  }
-  try {
-    await hub.voiceRings((userId, on) => S.dcSpeaking.set("d" + userId, on));
-    S.rings = true;
-    if (explain) toast("Discord doesn't give activities the mic, so talk in the Discord call. A green ring shows who's talking.", 7000);
-  } catch (e) {
-    console.warn("Hangout: Discord speaking events", e);
-    toast("Talk in the Discord call as normal. (Discord said no to showing who's talking.)", 6000);
-  }
-  drawVoice();
-}
-
 // ---- Your look --------------------------------------------------------------------------------------------------------------------
 function openLook(first) {
+  freeMouse();
   S.editing = true;
   document.body.classList.add("editing");
   const sw = (list, key) => list.map(c => `<button type="button" class="sw ${look[key] === c ? "on" : ""}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("");

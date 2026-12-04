@@ -174,3 +174,12 @@ body.touch .chat-log { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 120
 /* Inside Discord the "Games" button goes top-left, out of the joystick's way. */
 html.in-discord .dc-back { top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto !important; }
 html.in-discord .brand { pointer-events: none; }
+
+/* Shift lock and first person: a small crosshair in the middle. */
+.crosshair { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 17; pointer-events: none; }
+.crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(255, 255, 255, .9); box-shadow: 0 0 3px rgba(0, 0, 0, .8); border-radius: 2px; }
+.crosshair::before { left: 10px; top: 3px; width: 2px; height: 16px; }
+.crosshair::after { top: 10px; left: 3px; height: 2px; width: 16px; }
+.crosshair.shift::before, .crosshair.shift::after { background: #ffe066; }
+.focus-exit { position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 18; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(11, 10, 18, .82); color: #fff; font: 700 15px Rajdhani, system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; backdrop-filter: blur(6px); }
+.focus-exit:hover { background: rgba(30, 28, 44, .92); }
