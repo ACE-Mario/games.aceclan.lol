@@ -4,8 +4,13 @@
 // radians around the up axis: 0 faces +z (towards the camera at the start), Math.PI/2 faces +x.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
+import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
+
 const loader = new THREE.TextureLoader();
 let gltfLoader = null;
+const getLoader = () => { if (!gltfLoader) { gltfLoader = new THREE.GLTFLoader(); gltfLoader.setMeshoptDecoder(MeshoptDecoder); } return gltfLoader; };
+const PROPS = new URL("assets/props/", import.meta.url).href;
+const props = new Map();          // name -> Promise<gltf scene>, shared by every room
 
 export function makeKit(engine, area) {
   const root = new THREE.Group();
@@ -28,7 +33,7 @@ export function makeKit(engine, area) {
   const shadows = (o, p) => {
     o.traverse(m => {
       if (!m.isMesh) return;
-      m.castShadow = !mobile && p.shadow !== false && p.castShadow !== false;
+      m.castShadow = p.shadow !== false && p.castShadow !== false;      // the graphics setting decides if shadows draw at all
       m.receiveShadow = p.receiveShadow !== false;
     });
   };
@@ -36,6 +41,8 @@ export function makeKit(engine, area) {
   const kit = {
     THREE, engine, area, root,
     mobile,
+    /** The graphics setting when the room was built: "low", "medium" or "high". Skip pricey extras on "low". */
+    quality: engine.quality || "medium",
     /** Add any three.js object to the room. Returns it. */
     add(o) { root.add(o); return o; },
 
@@ -107,8 +114,7 @@ export function makeKit(engine, area) {
     /** A model file (glTF / .glb). Resolves to the loaded scene once it's in the room.
      *  {x, y, z, ry, scale, solid: true (a block the size of the model's footprint)} */
     async gltf(url, p = {}) {
-      if (!gltfLoader) gltfLoader = new THREE.GLTFLoader();
-      const g = await gltfLoader.loadAsync(url);
+      const g = await getLoader().loadAsync(url);
       const o = g.scene;
       place(o, p);
       shadows(o, p);
@@ -117,9 +123,47 @@ export function makeKit(engine, area) {
       return o;
     },
 
+    /** A piece of furniture or decor from the Hangout's model library (Kenney Furniture Kit, CC0; the names are the files
+     *  in hangout/assets/props/: loungeSofa, loungeSofaCorner, loungeChairRelax, tableCoffee, tableRound, lampRoundFloor,
+     *  lampSquareTable, pottedPlant, plantSmall1, plantSmall2, bookcaseOpen, bookcaseClosedWide, books, speaker,
+     *  televisionModern, radio, rugRound, rugRectangle). It appears as soon as it has loaded (they're tiny), so build()
+     *  doesn't wait. {x, y, z, ry, scale (default 2.2: the kit is small), colors: { materialName: "#hex" } to restyle
+     *  (sofas: carpet, wood; plants: plant, wood, woodDark; most things: metal, metalDark, wood, carpet ...), solid,
+     *  block: {w, d, h} (a known footprint, so solid works before it loads)}. Returns the group it goes in. */
+    prop(name, p = {}) {
+      const g = new THREE.Group();
+      place(g, { ...p, scale: undefined });
+      g.scale.setScalar(p.scale ?? 2.2);
+      root.add(g);
+      if (p.block) kit.block({ x: p.x, z: p.z, ry: p.ry, ...p.block });
+      if (!/^[A-Za-z0-9_-]+$/.test(name)) return g;
+      if (!props.has(name)) props.set(name, getLoader().loadAsync(PROPS + name + ".glb").then(x => {
+        // centre the model on its footprint, standing on the floor (the kit's models sit off to one side)
+        const box = new THREE.Box3().setFromObject(x.scene), c = box.getCenter(new THREE.Vector3());
+        const w = new THREE.Group();
+        x.scene.position.set(-c.x, -box.min.y, -c.z);
+        w.add(x.scene);
+        return w;
+      }));
+      props.get(name).then(src => {
+        const o = src.clone(true);
+        if (p.colors) o.traverse(m => {
+          if (!m.isMesh || !p.colors[m.material.name]) return;
+          const k = "prop:" + m.material.name + p.colors[m.material.name];
+          if (!mats.has(k)) { const c = m.material.clone(); c.color.set(p.colors[m.material.name]); mats.set(k, c); }
+          m.material = mats.get(k);
+        });
+        shadows(o, p);
+        g.add(o);
+        if (p.solid && !p.block) kit.solid(g);
+      }).catch(e => console.warn("Hangout: prop", name, e));
+      return g;
+    },
+
     // ---- Rooms and walls ------------------------------------------------------------------------------------
     /** Floor, four walls (and ceiling) for a w x d room centred on 0,0, with collision. Returns the meshes.
-     *  {w, d, h, floor, wall, ceiling (colour or false), trim (skirting colour), floorMaterial, wallMaterial} */
+     *  {w, d, h, floor, wall, ceiling (colour or false), trim (skirting colour), floorMaterial, wallMaterial,
+     *  shine (0..1, how much the floor reflects on High graphics; default 0.22, 0 for none)} */
     room(p) {
       const w = p.w || 20, d = p.d || 20, h = p.h || 5, t = 0.4;
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), p.floorMaterial || kit.mat(p.floor || "#3a3445", { flat: false, roughness: 0.85 }));
@@ -151,6 +195,7 @@ export function makeKit(engine, area) {
         root.add(ceiling);
       }
       R.bounds = { w, d, h };
+      R.floor = { mesh: floor, w, d, shine: p.shine ?? 0.22 };
       return { floor, walls, ceiling };
     },
     /** A square of floor nobody can walk through: {x, z, w, d, ry (only 0 or ±π/2 turn it)}. */
@@ -189,7 +234,7 @@ export function makeKit(engine, area) {
         l.target.position.set(tx, ty, tz);
         root.add(l.target);
       }
-      if (p.shadow && !mobile && l.shadow) {
+      if (p.shadow && l.shadow) {                                     // drawn only when the graphics setting has shadows
         l.castShadow = true;
         l.shadow.mapSize.set(1024, 1024);
         l.shadow.bias = -0.0008;
@@ -205,6 +250,12 @@ export function makeKit(engine, area) {
     sky(color, fog) {
       R.sky = { color, fog };
     },
+    /** The room's music and ambience: "lounge" (lo-fi), "arcade" (chiptune), "trophies" (calm and grand), "casino"
+     *  (swing), "chill" (soft pads, the default) or "off". */
+    music(mood) { R.music = mood; },
+    /** Where the room's light probe looks round from (default the middle at head height), and how strongly the room's
+     *  own light colours everything ({x, y, z, intensity}, intensity default 0.45). */
+    probe(p) { R.probeAt = { x: p.x || 0, y: p.y ?? 1.7, z: p.z || 0 }; if (p.intensity != null) R.envIntensity = p.intensity; },
 
     // ---- Text, signs and screens ----------------------------------------------------------------------------
     /** A flat canvas you draw on: {w, h (metres), px (canvas width, default 512), draw(ctx, W, H, t), fps, glow, x, y, z, ry,
@@ -278,7 +329,7 @@ export function makeKit(engine, area) {
       g.position.set(p.x || 0, 0, p.z || 0);
       g.rotation.y = facing;
       const frame = kit.mat(p.frame || "#1c1828");
-      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !mobile; g.add(o); return o; };
+      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
       R.camBlockers.push(add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, -1.35, 1.6, 0.05), add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, 1.35, 1.6, 0.05));
       add(new THREE.BoxGeometry(3, 0.35, 0.5), frame, 0, 3.2, 0.05);
       add(new THREE.BoxGeometry(0.06, 3, 0.06), kit.glow(color, 1.6), -1.18, 1.5, 0.31);
@@ -318,7 +369,7 @@ export function makeKit(engine, area) {
       g.position.set(p.x || 0, 0, p.z || 0);
       g.rotation.y = p.facing || 0;
       const body = kit.mat(p.body || "#1d1a2b"), side = kit.mat(color, { roughness: 0.5 });
-      const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = !mobile; o.receiveShadow = true; g.add(o); return o; };
+      const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
       R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.8), body, 0, 0.5, 0));   // base
       add(new THREE.BoxGeometry(1.0, 0.18, 0.62), body, 0, 1.02, 0.12, 0.35);    // control panel
       R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.55), body, 0, 1.6, -0.1));   // screen box

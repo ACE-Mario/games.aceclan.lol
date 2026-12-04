@@ -30,6 +30,9 @@ export default {
 
     kit.door({ to: "lounge", id: "arcade.west", x: -W / 2, z: 0, facing: Math.PI / 2, color: "#a78bfa" });
     kit.spawn({ x: -7, z: 0, facing: Math.PI / 2 });
+    // corner plants and a sound system
+    for (const [x, z] of [[10, 12], [10, -12], [-10, 12], [-10, -12]]) kit.prop("pottedPlant", { x, z, ry: x + z, scale: 4, colors: { wood: "#1d1a2b", woodDark: "#14121e" }, block: { w: 0.8, d: 0.8, h: 2.4 } });
+    kit.music("arcade");
 
     // neon stripes along the top of the walls
     const stripe = (x, z, w, d, c) => kit.box({ x, z, y: H - 0.5, w, d, h: 0.06, material: kit.glow(c, 1.6), shadow: false });

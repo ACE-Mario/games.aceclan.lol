@@ -21,7 +21,8 @@ GAME = re.compile(r"^[a-z]{2,16}$")
 ROOM_CODE = re.compile(r"^[A-Za-z0-9_:.-]{4,80}$")
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 HATS = {"none", "cap", "crown", "beanie", "horns", "halo", "tophat", "headset", "party"}
-FACES = {"smile", "grin", "cool", "wink", "sleepy", "angry"}
+FACES = {"natural", "smile", "grin", "cool", "wink", "sleepy", "angry"}
+STYLES = {"curly", "beard", "spiky", "specs", "buzz", "buns", "beanie", "bob", "tied", "bunches"}   # hangout/avatar.js STYLES
 EMOTES = {"wave", "dance", "cheer", "laugh", "gg", "sit", "jump", "point"}
 SITE_WORLD = "hangout"              # the website's one room
 MAX_SIGNAL = 12000                  # bytes: an SDP offer with its candidates fits easily
@@ -80,6 +81,7 @@ class Hangout:
                 "skin": look.get("skin") if COLOR.match(str(look.get("skin", ""))) else "#f1c27d",
                 "hat": look.get("hat") if look.get("hat") in HATS else "none",
                 "face": look.get("face") if look.get("face") in FACES else "smile",
+                **({"style": look.get("style")} if look.get("style") in STYLES else {}),
             }
             return None
         if action == "area":
@@ -130,8 +132,9 @@ class Hangout:
             if AREA.match(area):
                 me["area"] = area
             me["pos"] = pos
-            return {"t": "mv", "id": pid, "p": pos, "a": me["area"], "m": 1 if data.get("m") else 0,
-                    "y": round(_num(data.get("y"), 0, 5), 2)}
+            # m: 0 still, 1 walking, up to 2.5 running. k: 1 in the air, 2 crouching, 4 going up (for the animations)
+            return {"t": "mv", "id": pid, "p": pos, "a": me["area"], "m": round(_num(data.get("m"), 0, 2.5), 1) if data.get("m") else 0,
+                    "k": int(_num(data.get("k"), 0, 7)), "y": round(_num(data.get("y"), 0, 5), 2)}
         if t == "emo":
             e = str(data.get("e", ""))
             return {"t": "emo", "id": pid, "e": e} if e in EMOTES else None
