@@ -15,7 +15,8 @@ window.AceDiscord = (() => {
   const q = new URLSearchParams(location.search);
   const inDiscord = /\.discordsays\.com$/.test(location.hostname);
   let picker = null;                             // the picker page this game is framed in, if it is
-  try { if (window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub) picker = window.parent.AceDiscord; } catch { /* not ours */ }
+  const embedded = q.get("embed") === "1";      // a page shown inside another ACE page (the Hangout's casino tables)
+  try { if (window.parent !== window && window.parent.AceDiscord && (window.parent.AceDiscord.hub || embedded)) picker = window.parent.AceDiscord; } catch { /* not ours */ }
   if (picker) return framed(picker);
   const ss = {
     get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -69,10 +70,10 @@ window.AceDiscord = (() => {
   function framed(p) {
     document.documentElement.classList.add("in-discord");
     const a = {
-      inDiscord: p.inDiscord, hub: false, framed: true, call: p.call, play: p.play, socketPath: p.socketPath,
+      inDiscord: p.inDiscord, hub: false, framed: true, embedded, call: p.call, play: p.play, socketPath: p.socketPath,
       clientId: p.clientId, store: p.store, sdk: null,
       go(folder, extra) {
-        if (!folder || folder === "discord") p.closeGame();
+        if (!folder || folder === "discord") { if (p.closeGame) p.closeGame(); }
         else location.href = "/" + folder + "/" + (extra ? "?" + extra : "");
       },
       game: (location.pathname.split("/")[1] || "").toLowerCase(),
@@ -88,7 +89,7 @@ window.AceDiscord = (() => {
   font.textContent = ["600", "700"].map(w => `@font-face{font-family:"Rajdhani";font-style:normal;font-weight:${w};font-display:swap;src:url(/shared/fonts/rajdhani-${w}.woff2) format("woff2")}`).join("");
   document.head.appendChild(font);
 
-  if (!hub) {
+  if (!hub && !api.embedded) {
     const css = document.createElement("style");
     css.textContent = `.dc-back{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:9000;
       display:inline-flex;align-items:center;gap:6px;padding:8px 13px 8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);
