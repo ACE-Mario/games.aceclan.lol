@@ -72,7 +72,8 @@ body {
   background: linear-gradient(135deg, var(--red), var(--purple)); }
 .shelf-head p { margin: 0; color: var(--muted); }
 .shelf .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; padding: 0; }
-.shelf[style*="--n: 1"] .games, .shelf[style*="--n:1"] .games { grid-template-columns: minmax(0, 520px); }
+/* A shelf with one game left: one card, not a stretched one. data-n is set by the page script (an exact match, so 11 games is not "1"). */
+.shelf[data-n="1"] .games { grid-template-columns: minmax(0, 520px); }
 
 .game {
   --g1: #20242f; --g2: #13161d; --glow: var(--accent);
@@ -130,8 +131,8 @@ body {
   content: "Today's puzzle"; align-self: flex-start; padding: 4px 10px; border-radius: 999px; font: 700 .72rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase;
   color: #0b1f14; background: var(--glow);
 }
-.shelf[style*="--n:1"] .games:has(.feature), .shelf[style*="--n: 1"] .games:has(.feature) { grid-template-columns: minmax(0, 860px); }
-.shelf[style*="--n:1"] .game.feature, .shelf[style*="--n: 1"] .game.feature { grid-column: 1 / -1; }
+.shelf[data-n="1"] .games:has(.feature) { grid-template-columns: minmax(0, 860px); }
+.shelf[data-n="1"] .game.feature { grid-column: 1 / -1; }
 @media (max-width: 640px) {
   .game.feature { grid-column: auto; flex-direction: column; }
   .game.feature .art { min-height: 0; aspect-ratio: 16 / 8.5; }
