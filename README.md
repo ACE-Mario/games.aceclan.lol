@@ -57,6 +57,15 @@ those come back).
   the team can push them back. Rules in `server/games/hunted.py`.
   - `questions.js`: its own three-option bank (`Question | right | wrong | wrong`); the server also uses
     ACE Crown Quest's bank. Restart the games server after editing.
+- `hangout/`: ACE Hangout, a shared 3D lobby (three.js, `shared/vendor/three-ace.min.js`). Everyone on the website is in
+  one room ("hangout"); in Discord each call gets its own. Avatars walk around (keyboard + mouse, or a phone joystick),
+  chat bubbles and emotes, proximity voice (WebRTC browser to browser, volume by distance; the server only passes the
+  set-up messages), arcade cabinets that start a party game for everyone (the others get a Join prompt), and a trophy
+  room from the clan stats API (the server asks the RIOT API on this PC: `ACE_CLAN_API`, default
+  `http://127.0.0.1:5080`, through `/api/hangout/lookup/clan`). Server side: `server/games/hangout.py`.
+  - Rooms are plug-in modules in `hangout/rooms/` listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
+  - In Discord, Voice tries the mic first; if Discord doesn't let the activity have it, the Hangout shows a green ring on whoever is talking in the Discord
+    call instead (speaking events, `rpc.voice.read`, asked for when someone presses Voice).
 - `agents/`: Ace Agents, a two-team word game.
   - `index.html`: start screen, board, online panels and the one-screen key view.
   - `main.js`: picks the mode from the link (`?room=KQTZ` online, `?code=FALCON-42` one screen).

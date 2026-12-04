@@ -1,0 +1,861 @@
+// ACE Hangout: the shared 3D lobby. This file runs the world: the renderer and camera, walking (keyboard, mouse,
+// phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
+// server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
+import * as THREE from "../shared/vendor/three-ace.min.js";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES } from "./avatar.js";
+import { makeKit } from "./kit.js";
+import { Voice } from "./voice.js";
+
+const V = "20261204a";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const DC = window.AceDiscord || null;
+const Live = window.AceLive;
+const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const WALK = 4.2, RUN = 7.2, RADIUS = 0.34, GRAVITY = 16, JUMP = 5.6;
+const parentDC = (() => { try { return window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub ? window.parent.AceDiscord : null; } catch { return null; } })();
+
+// ---- Renderer -------------------------------------------------------------------------------------------------------
+const canvas = $("world");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: "high-performance" });
+} catch (e) {
+  $("boot").innerHTML = `<div class="boot-card"><h1>ACE Hangout</h1><p>Your browser couldn't start 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.</p><a class="btn" href="../">Back to ACE Games</a></div>`;
+  throw e;
+}
+let pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+renderer.setPixelRatio(pixelRatio);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.4;
+renderer.shadowMap.enabled = !mobile;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = innerWidth < innerHeight ? 74 : 62;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+
+// ---- State ------------------------------------------------------------------------------------------------------------
+const store = Live.store;
+let look = (() => { try { return cleanLook(JSON.parse(store.get("ace-hangout-look") || "null") || randomLook()); } catch { return cleanLook(randomLook()); } })();
+const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
+const player = { x: 0, z: 0, y: 0, vy: 0, f: 0, speed: 0 };
+const cam = { yaw: 0, pitch: 0.32, dist: mobile ? 6.2 : 5.6, want: 5.6 };
+const S = {
+  areas: new Map(), order: [], start: "lounge", hidden: new Set(), built: new Map(), area: null, R: null,
+  people: new Map(), socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
+  doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(), rings: false,
+  links: new Map(), paused: false, hooks: { area: [], frame: [], state: [] },
+};
+me.avatar = new Avatar(look, me.name);
+me.avatar.tag.visible = false;            // you know your own name; your chat bubbles still show
+scene.add(me.avatar.group);
+
+// ---- Rooms ------------------------------------------------------------------------------------------------------------
+const engine = {
+  mobile,
+  hasArea: id => S.areas.has(id),
+  areaName: id => S.areas.get(id)?.name || id,
+  isHidden: game => S.hidden.has(game),
+  launch: (game, title) => launch(game, title),
+  sendCustom(area, k, d) { if (S.connected && area === S.area) S.socket.emit("live", { t: "x", k, d }); },
+  me: () => ({ id: me.id, name: me.name, look }),
+  peopleIn: area => [...S.people.values()].filter(p => p.online && p.area === area).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.cur.x, z: p.cur.z })),
+  toast: (t, ms) => toast(t, ms),
+  panel: p => openPanel(p),
+  clan: () => clan(),
+  // A door with an id ("lounge.north") can be linked to a door in another room by the world map (rooms.json "world").
+  linkOf: id => { const t = S.links.get(id); return t ? { to: t.split(".")[0], door: t } : null; },
+};
+
+async function loadAreas() {
+  const [list, hidden] = await Promise.all([
+    fetch("rooms/rooms.json?v=" + V, { cache: "no-cache" }).then(r => r.json()),
+    fetch("../hidden.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+  ]);
+  S.start = list.start || "lounge";
+  addAreas(list.rooms || []);
+  (hidden.hidden || []).forEach(g => S.hidden.add(g));
+  // Rooms kept on the games server (made in build mode) and the world map's door links. Both optional.
+  const extra = async (path, use) => {
+    if (!path || !window.io) return;
+    try {
+      const ctl = new AbortController();
+      setTimeout(() => ctl.abort(), 4000);
+      const r = await fetch(Live.SERVER + path, { cache: "no-store", signal: ctl.signal });
+      if (r.ok) use(await r.json());
+    } catch { /* server off: the built-in rooms still work */ }
+  };
+  await Promise.all([
+    extra(list.server, d => addAreas(d.rooms || [])),
+    extra(list.world, d => setLinks(d.links || [])),
+  ]);
+}
+
+/** Rooms: [{ id, name, file (module in rooms/, default <id>.js), v, data (object or URL, passed to build(kit, data)) }]. */
+function addAreas(rooms) {
+  for (const a of rooms) {
+    if (!/^[a-z0-9-]{1,24}$/.test(a.id || "")) continue;
+    if (!S.areas.has(a.id)) S.order.push(a.id);
+    S.areas.set(a.id, { id: a.id, name: a.name || a.id, file: a.file || a.id + ".js", v: a.v || V, data: a.data });
+  }
+}
+/** Door links: [{ a: "lounge.north", b: "casino.main" }], both ways. */
+function setLinks(links) {
+  S.links.clear();
+  for (const l of links) if (l && l.a && l.b) { S.links.set(String(l.a), String(l.b)); S.links.set(String(l.b), String(l.a)); }
+}
+
+async function build(id) {
+  if (S.built.has(id)) return S.built.get(id);
+  const area = S.areas.get(id);
+  if (!/^[A-Za-z0-9_.-]+\.js$/.test(area.file)) throw new Error("Bad room file name.");
+  const mod = await import(`./rooms/${area.file}?v=${area.v}`);
+  let data = area.data;
+  if (typeof data === "string") data = await fetch(data.startsWith("/api/") ? Live.SERVER + data : data, { cache: "no-store" }).then(r => r.json());
+  const { kit, R } = makeKit(engine, area);
+  await mod.default.build(kit, data);
+  R.root.updateMatrixWorld(true);
+  S.built.set(id, R);
+  return R;
+}
+
+async function enterArea(id, from, toDoor) {
+  if (S.entering || !S.areas.has(id)) return;
+  S.entering = true;
+  const fade = $("fade");
+  if (S.area) { fade.classList.add("on"); await sleep(260); }
+  let R;
+  try { R = await build(id); }
+  catch (e) {
+    console.error("Hangout: room", id, e);
+    toast(`The ${engine.areaName(id)} couldn't load. ${e.message || ""}`, 5000);
+    fade.classList.remove("on");
+    S.entering = false;
+    return;
+  }
+  if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); }
+  S.area = id; S.R = R;
+  scene.add(R.root);
+  scene.background = new THREE.Color(R.sky?.color || "#0b0a12");
+  scene.fog = R.sky?.fog ? new THREE.Fog(R.sky.color || "#0b0a12", R.sky.fog[0], R.sky.fog[1]) : null;
+  const door = (toDoor && R.doors.find(d => d.id === toDoor)) || (from && R.doors.find(d => d.to === from));
+  const at = door ? door.arrive : R.spawns[0] || { x: 0, z: 0, facing: 0 };
+  player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0;
+  cam.yaw = at.facing + Math.PI;
+  S.doorCool = 0.8; S.onDoor = door || null;
+  R.enters.forEach(fn => safe(fn));
+  $("areaName").textContent = engine.areaName(id);
+  if (S.connected) S.socket.emit("action", { type: "area", area: id, p: [player.x, player.z, player.f] });
+  sendMove(true);
+  drawPeople();
+  S.hooks.area.forEach(fn => safe(fn, id, R));
+  await sleep(40);
+  fade.classList.remove("on");
+  S.entering = false;
+}
+
+function safe(fn, ...a) { try { return fn(...a); } catch (e) { console.warn("Hangout room:", e); } }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ---- Input -------------------------------------------------------------------------------------------------------------
+const keys = new Set();
+const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
+const typing = () => { const a = document.activeElement; return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable); };
+addEventListener("keydown", e => {
+  if (typing()) {
+    if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
+    return;
+  }
+  if (S.panel && e.key === "Escape") { S.panel.close(); return; }
+  if (S.panel || S.editing) return;
+  const k = e.key.toLowerCase();
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift", " "].includes(k)) { keys.add(k); e.preventDefault(); }
+  if (k === " " && !e.repeat) jump();
+  if (k === "e" || k === "f") useNearest();
+  if (k === "enter" || k === "t") { e.preventDefault(); openChat(); }
+  if (k === "m") toggleMute();
+  if (/^[1-8]$/.test(k)) emote(Object.keys(EMOTES)[Number(k) - 1]);
+});
+addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => keys.clear());
+
+// Look around: drag anywhere on the world (mouse or a finger that isn't on the joystick). Wheel or pinch to zoom.
+const drags = new Map();
+canvas.addEventListener("pointerdown", e => {
+  if (S.editing) return;
+  canvas.setPointerCapture(e.pointerId);
+  drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
+});
+canvas.addEventListener("pointermove", e => {
+  const d = drags.get(e.pointerId);
+  if (!d) return;
+  if (drags.size === 2) {                      // pinch zoom
+    const [a, b] = [...drags.values()];
+    const before = Math.hypot(a.x - b.x, a.y - b.y);
+    d.x = e.clientX; d.y = e.clientY;
+    const [a2, b2] = [...drags.values()];
+    const after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
+    cam.want = clamp(cam.want * (before / Math.max(1, after)), 2.4, 11);
+    return;
+  }
+  const k = e.pointerType === "touch" ? 0.0075 : 0.0052;
+  cam.yaw -= (e.clientX - d.x) * k;
+  cam.pitch = clamp(cam.pitch + (e.clientY - d.y) * k * 0.8, -0.05, 1.25);
+  d.x = e.clientX; d.y = e.clientY;
+});
+const endDrag = e => drags.delete(e.pointerId);
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("wheel", e => { e.preventDefault(); cam.want = clamp(cam.want * (e.deltaY > 0 ? 1.1 : 0.9), 2.4, 11); }, { passive: false });
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+// Phone joystick: the left part of the screen.
+const pad = $("joyZone"), knob = $("joyKnob"), base = $("joyBase");
+pad.addEventListener("pointerdown", e => {
+  if (joy.id !== null) return;
+  joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
+  pad.setPointerCapture(e.pointerId);
+  base.style.left = e.clientX + "px"; base.style.top = e.clientY + "px";
+  base.classList.add("on");
+});
+pad.addEventListener("pointermove", e => {
+  if (e.pointerId !== joy.id) return;
+  let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
+  const len = Math.hypot(dx, dy), max = 52;
+  if (len > max) { dx *= max / len; dy *= max / len; }
+  joy.x = dx / max; joy.y = dy / max;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+});
+const joyEnd = e => {
+  if (e.pointerId !== joy.id) return;
+  joy.id = null; joy.x = joy.y = 0;
+  knob.style.transform = "";
+  base.classList.remove("on");
+};
+pad.addEventListener("pointerup", joyEnd);
+pad.addEventListener("pointercancel", joyEnd);
+
+function jump() { if (player.y <= 0.001) { player.vy = JUMP; } }
+$("jumpBtn").addEventListener("click", jump);
+$("useBtn").addEventListener("click", useNearest);
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const angleTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+
+// ---- Moving and bumping into things ---------------------------------------------------------------------------------
+function collide(x, z) {
+  const R = S.R;
+  if (!R) return [x, z];
+  for (let pass = 0; pass < 3; pass++) {
+    for (const b of R.blocks) {
+      if (player.y > b.h) continue;                       // jumped on top of something low
+      const cx = clamp(x, b.x - b.hw, b.x + b.hw), cz = clamp(z, b.z - b.hd, b.z + b.hd);
+      const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= RADIUS * RADIUS) continue;
+      if (d2 > 1e-9) { const d = Math.sqrt(d2); x = cx + dx / d * RADIUS; z = cz + dz / d * RADIUS; }
+      else {                                                // inside the box: out the nearest side
+        const opts = [[b.x - b.hw - RADIUS - x, 0], [b.x + b.hw + RADIUS - x, 0], [0, b.z - b.hd - RADIUS - z], [0, b.z + b.hd + RADIUS - z]];
+        opts.sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]));
+        x += opts[0][0]; z += opts[0][1];
+      }
+    }
+  }
+  return [x, z];
+}
+
+function step(dt) {
+  let ix = 0, iz = 0;
+  if (!S.panel && !S.editing && !S.paused && !typing()) {
+    if (keys.has("w") || keys.has("arrowup")) iz += 1;
+    if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
+    if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
+    if (keys.has("d") || keys.has("arrowright")) ix += 1;
+    ix += joy.x; iz -= joy.y;
+  }
+  const len = Math.hypot(ix, iz);
+  const run = keys.has("shift") || len > 0.95 && joy.id !== null;
+  let moving = 0;
+  if (len > 0.08) {
+    const n = Math.min(1, len);
+    ix /= len; iz /= len;
+    const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);           // straight ahead, away from the camera
+    const rx = -fz, rz = fx;
+    const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix;
+    const sp = (run ? RUN : WALK) * n;
+    [player.x, player.z] = collide(player.x + dx * sp * dt, player.z + dz * sp * dt);
+    player.f += angleTo(player.f, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
+    moving = sp / WALK;
+  } else {
+    [player.x, player.z] = collide(player.x, player.z);
+  }
+  player.speed = moving;
+  player.vy -= GRAVITY * dt;
+  player.y = Math.max(0, player.y + player.vy * dt);
+  if (player.y === 0) player.vy = Math.max(0, player.vy);
+  me.avatar.group.position.set(player.x, 0, player.z);
+  me.avatar.group.rotation.y = player.f;
+  me.avatar.update(dt, moving, player.y);
+
+  // doors
+  S.doorCool = Math.max(0, S.doorCool - dt);
+  const R = S.R;
+  if (R && !S.entering) {
+    const on = R.doors.find(d => Math.hypot(d.x - player.x, d.z - player.z) < 1.0);
+    if (on && on !== S.onDoor && S.doorCool <= 0) {
+      if (on.open) enterArea(on.to, S.area, on.toDoor);
+      else toast(`${on.label || "That room"} is coming soon.`);
+    }
+    S.onDoor = on || null;
+  }
+  // something to use?
+  let best = null, bd = Infinity;
+  if (R) for (const u of R.uses) {
+    const d = Math.hypot(u.x - player.x, u.z - player.z);
+    if (d < u.r && d < bd) { best = u; bd = d; }
+  }
+  if (best !== S.near) {
+    S.near = best;
+    $("usePrompt").hidden = !best;
+    document.body.classList.toggle("can-use", !!best);
+    if (best) $("useLabel").textContent = best.label;
+  }
+}
+
+function useNearest() {
+  if (!S.near || S.panel || S.editing) return;
+  window.AceFX?.sound?.("tick");
+  safe(S.near.onUse, S.built.get(S.area));
+}
+
+// ---- Camera -------------------------------------------------------------------------------------------------------------
+const ray = new THREE.Raycaster();
+const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3();
+function placeCamera(dt) {
+  if (S.editing) {                               // looking at your own avatar while you change it
+    const f = player.f, wide = innerWidth > 760, side = wide ? -0.9 : 0, dist = wide ? 3.4 : 4.6;
+    const cx = player.x + Math.sin(f) * dist + Math.cos(f) * side, cz = player.z + Math.cos(f) * dist - Math.sin(f) * side;
+    camera.position.lerp(want.set(cx, wide ? 1.55 : 1.3, cz), Math.min(1, dt * 6));
+    camera.lookAt(player.x + Math.cos(f) * side * 0.9, wide ? 1.2 : 0.05, player.z - Math.sin(f) * side * 0.9);   // phones: you stand above the panel
+    return;
+  }
+  cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 8);
+  head.set(player.x, 1.55 + player.y * 0.5, player.z);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  dir.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp).normalize();
+  let d = cam.dist;
+  if (S.R && S.R.camBlockers.length) {
+    ray.set(head, dir);
+    ray.far = d;
+    const hit = ray.intersectObjects(S.R.camBlockers, false)[0];
+    if (hit) d = Math.max(0.8, hit.distance - 0.25);
+  }
+  want.copy(head).addScaledVector(dir, d);
+  if (S.R?.bounds) { want.y = Math.min(want.y, S.R.bounds.h - 0.3); }
+  want.y = Math.max(0.4, want.y);
+  camera.position.lerp(want, Math.min(1, dt * 14));
+  camera.lookAt(head);
+}
+
+// ---- Other players ------------------------------------------------------------------------------------------------------
+function person(p) {
+  let o = S.people.get(p.id);
+  if (!o) {
+    o = { id: p.id, name: p.name, look: p.look, area: p.area, online: p.online, voice: false, cur: { x: 0, z: 0, f: 0, y: 0 }, target: { x: 0, z: 0, f: 0, y: 0 }, placed: false, moving: 0, seen: 0 };
+    o.avatar = new Avatar(p.look, p.name);
+    o.avatar.group.visible = false;
+    scene.add(o.avatar.group);
+    S.people.set(p.id, o);
+  }
+  return o;
+}
+
+function onState(s) {
+  const ids = new Set();
+  for (const p of s.people || []) {
+    if (p.id === me.id) continue;
+    ids.add(p.id);
+    const o = person(p);
+    o.name = p.name; o.look = p.look; o.area = p.area; o.voice = p.voice;
+    if (o.online && !p.online) voice?.drop(p.id);
+    o.online = p.online;
+    o.avatar.setLook(p.look);
+    o.avatar.setName(p.name);
+    if (p.pos && !o.placed) { o.placed = true; Object.assign(o.cur, { x: p.pos[0], z: p.pos[1], f: p.pos[2] }); Object.assign(o.target, o.cur); }
+  }
+  for (const [id, o] of S.people) if (!ids.has(id)) { scene.remove(o.avatar.group); o.avatar.dispose(); S.people.delete(id); voice?.drop(id); }
+  if (voice?.on) voice.sync([...S.people.values()].filter(o => o.online && o.voice).map(o => o.id));
+  // chat lines
+  for (const c of s.chat || []) {
+    if (c.n <= S.chatSeen) continue;
+    if (S.chatSeen >= 0 || c.ago < 8) showChat(c);
+  }
+  S.chatSeen = Math.max(S.chatSeen, ...(s.chat || []).map(c => c.n), 0);
+  // someone started a game at the arcade
+  const L = s.launch;
+  if (L && S.launchSeen >= 0 && L.n > S.launchSeen && L.byId !== me.id && L.ago < 30) launchPrompt(L);
+  if (S.launchSeen < 0 || (L && L.n > S.launchSeen)) S.launchSeen = L ? L.n : 0;
+  drawPeople();
+  S.hooks.state.forEach(fn => safe(fn, s));
+}
+
+function onLive(d) {
+  if (!d || typeof d !== "object") return;
+  if (d.t === "mv") {
+    const o = S.people.get(d.id);
+    if (!o) return;
+    o.area = d.a;
+    Object.assign(o.target, { x: d.p[0], z: d.p[1], f: d.p[2], y: d.y || 0 });
+    if (!o.placed) { o.placed = true; Object.assign(o.cur, o.target); }
+    o.moving = d.m; o.seen = performance.now();
+  } else if (d.t === "emo") {
+    S.people.get(d.id)?.avatar.play(d.e);
+  } else if (d.t === "sig") {
+    voice?.onSignal(d.from, d.d);
+  } else if (d.t === "x") {
+    const R = S.built.get(d.a);
+    if (R && d.a === S.area) (R.listeners.get(d.k) || []).forEach(fn => safe(fn, d.d, d.id));
+  }
+}
+
+function updatePeople(dt) {
+  for (const o of S.people.values()) {
+    const show = o.online && o.placed && o.area === S.area;
+    o.avatar.group.visible = show;
+    if (!show) continue;
+    const k = Math.min(1, dt * 10);
+    const dx = o.target.x - o.cur.x, dz = o.target.z - o.cur.z;
+    o.cur.x += dx * k; o.cur.z += dz * k; o.cur.y += (o.target.y - o.cur.y) * k;
+    o.cur.f += angleTo(o.cur.f, o.target.f) * k;
+    const sp = Math.hypot(dx, dz) / Math.max(dt, 1e-3) / 10;
+    o.avatar.group.position.set(o.cur.x, 0, o.cur.z);
+    o.avatar.group.rotation.y = o.cur.f;
+    const lvl = voice?.levelOf(o.id) || (S.dcSpeaking.get(o.id) ? 0.6 : 0);
+    o.avatar.speaking += (lvl - o.avatar.speaking) * Math.min(1, dt * 12);
+    o.avatar.voiceOn = o.voice;
+    o.avatar.update(dt, o.moving ? clamp(sp / WALK * 10, 0.6, 1.8) : 0, o.cur.y);
+  }
+  const mine = voice?.on ? voice.level : S.dcSpeaking.get(me.id) ? 0.6 : 0;
+  me.avatar.speaking += (mine - me.avatar.speaking) * Math.min(1, dt * 12);
+  me.avatar.voiceOn = !!voice?.on && !voice.muted;
+}
+
+let lastSent = { x: 0, z: 0, f: 0, m: 0, y: 0, t: 0 };
+function sendMove(force) {
+  if (!S.connected || !S.area) return;
+  const now = performance.now();
+  const m = player.speed > 0.05 ? 1 : 0;
+  const changed = Math.abs(player.x - lastSent.x) > 0.02 || Math.abs(player.z - lastSent.z) > 0.02 || Math.abs(angleTo(lastSent.f, player.f)) > 0.03 || m !== lastSent.m || Math.abs(player.y - lastSent.y) > 0.05;
+  if (!force && (now - lastSent.t < 90 || (!changed && now - lastSent.t < 2500))) return;
+  lastSent = { x: player.x, z: player.z, f: player.f, m, y: player.y, t: now };
+  S.socket.emit("live", { t: "mv", p: [round(player.x), round(player.z), Math.round(player.f * 1000) / 1000], a: S.area, m, y: round(player.y) });
+}
+const round = v => Math.round(v * 100) / 100;
+
+// ---- Server ----------------------------------------------------------------------------------------------------------------
+function connect() {
+  if (!window.io) { setNet("Offline: the games server couldn't load, so you're on your own.", "bad"); return; }
+  const socket = S.socket = Live.connect();
+  socket.on("connect", () => {
+    const hello = { playerId: me.id, name: me.name || "Guest" };
+    const done = r => {
+      if (!r || r.error) { setNet(r?.error || "Couldn't join the hangout.", "bad"); return; }
+      S.connected = true; S.joined = true;
+      setNet("", "ok");
+      socket.emit("action", { type: "look", look });
+      socket.emit("action", { type: "voice", on: !!voice?.on });
+      if (S.area) socket.emit("action", { type: "area", area: S.area, p: [player.x, player.z, player.f] });
+      sendMove(true);
+    };
+    if (DC && DC.call) socket.emit("create", { ...hello, game: "hangout" }, done);   // one hangout per Discord call
+    else socket.emit("join", { ...hello, room: "hangout" }, done);
+  });
+  socket.on("state", onState);
+  socket.on("live", onLive);
+  socket.on("disconnect", () => { S.connected = false; setNet("Reconnecting to the games server…", "warn"); });
+  socket.on("connect_error", () => { if (!S.joined) setNet("The games server is offline, so you're here on your own. It runs on the ACE host's PC.", "bad"); });
+}
+
+function setNet(text, cls) {
+  const n = $("netNote");
+  n.textContent = text;
+  n.className = "net-note " + (cls || "");
+  n.hidden = !text;
+}
+
+// ---- Starting games from the arcade -------------------------------------------------------------------------------------------
+async function launch(game, title) {
+  if (!S.connected) { toast("The games server is offline, so games can't start from here right now."); return; }
+  if (S.launching) return;
+  S.launching = true;
+  toast(`Starting ${title}…`);
+  try {
+    const code = await new Promise((resolve, reject) => {
+      const s = Live.connect();
+      const t = setTimeout(() => { s.disconnect(); reject(new Error("The games server didn't answer.")); }, 9000);
+      s.on("connect", () => s.emit("create", { game, playerId: me.id, name: me.name || "Guest" }, r => {
+        clearTimeout(t);
+        s.disconnect();
+        if (r && r.room) resolve(r.room); else reject(new Error(r?.error || "Couldn't start the game."));
+      }));
+    });
+    S.socket.emit("action", { type: "launch", game, room: code, title });
+    window.AceFX?.sound?.("ding");
+    await sleep(350);
+    goToGame(game, code);
+  } catch (e) {
+    toast(e.message || "Couldn't start the game.", 5000);
+  } finally { S.launching = false; }
+}
+
+function goToGame(game, code) {
+  voice?.stop();
+  location.href = `../${encodeURIComponent(game)}/?room=${encodeURIComponent(code)}`;
+}
+
+let launchTimer = 0;
+function launchPrompt(L) {
+  clearInterval(launchTimer);
+  const box = $("launch");
+  const same = L.area === S.area;
+  let left = same ? 10 : 0;
+  $("launchTitle").textContent = `${L.by} started ${L.title}`;
+  const tick = () => {
+    $("launchSub").textContent = left > 0 ? `Taking you there in ${left}…` : "Jump in with them?";
+    if (same && left-- <= 0) { clearInterval(launchTimer); goToGame(L.game, L.room); }
+  };
+  box.hidden = false;
+  tick();
+  if (same) launchTimer = setInterval(tick, 1000);
+  $("launchGo").onclick = () => { clearInterval(launchTimer); goToGame(L.game, L.room); };
+  $("launchStay").onclick = () => { clearInterval(launchTimer); box.hidden = true; };
+  window.AceFX?.sound?.("ding");
+}
+
+// ---- Chat, emotes, people ----------------------------------------------------------------------------------------------------------
+function openChat() {
+  $("chatBox").hidden = false;
+  $("chatInput").focus();
+}
+$("chatBtn").addEventListener("click", openChat);
+$("chatBox").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = $("chatInput").value.trim();
+  $("chatInput").value = "";
+  $("chatInput").blur();
+  $("chatBox").hidden = true;
+  if (!text) return;
+  if (S.connected) S.socket.emit("action", { type: "chat", text });
+  else { me.avatar.say(text); }
+});
+function showChat(c) {
+  const who = c.id === me.id ? me : S.people.get(c.id);
+  if (who && c.area === S.area) who.avatar.say(c.text);
+  const log = $("chatLog");
+  const line = document.createElement("p");
+  const where = c.area !== S.area ? ` <i>(${esc(engine.areaName(c.area))})</i>` : "";
+  line.innerHTML = `<b>${esc(c.by)}</b>${where} ${esc(c.text)}`;
+  log.appendChild(line);
+  while (log.children.length > 6) log.firstChild.remove();
+  setTimeout(() => line.classList.add("old"), 12000);
+}
+
+function emote(e) {
+  if (!e) return;
+  me.avatar.play(e);
+  if (S.connected) S.socket.emit("live", { t: "emo", e });
+}
+$("emotes").innerHTML = Object.keys(EMOTES).map((e, i) => `<button type="button" data-e="${e}" title="${e} (${i + 1})">${{ wave: "👋", dance: "💃", cheer: "🙌", laugh: "😂", gg: "GG", jump: "⤴", point: "👉", sit: "🪑" }[e]}</button>`).join("");
+$("emotes").addEventListener("click", e => { const b = e.target.closest("button"); if (b) emote(b.dataset.e); });
+$("emoteBtn").addEventListener("click", () => $("emotes").classList.toggle("open"));
+
+function drawPeople() {
+  const list = [...S.people.values()].filter(p => p.online);
+  $("peopleCount").textContent = list.length + 1;
+  const row = (name, area, mic, isMe) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}</li>`;
+  $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.name, p.area, p.voice)).join("");
+}
+$("peopleBtn").addEventListener("click", () => $("peoplePanel").classList.toggle("open"));
+
+let toastTimer = 0;
+function toast(text, ms = 3200) {
+  const t = $("toast");
+  t.textContent = text;
+  t.hidden = false;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove("show"); setTimeout(() => { t.hidden = true; }, 300); }, ms);
+}
+
+// ---- Panels (2D windows rooms can open) -----------------------------------------------------------------------------------------
+function openPanel(p) {
+  if (S.panel) S.panel.close();
+  const wrap = document.createElement("div");
+  wrap.className = "panel-wrap";
+  wrap.innerHTML = `<section class="panel ${p.wide ? "wide" : ""}" role="dialog" aria-label="${esc(p.title || "")}">
+    <header><h2>${esc(p.title || "")}</h2><button type="button" class="x" aria-label="Close">✕</button></header>
+    <div class="panel-body"></div></section>`;
+  const body = wrap.querySelector(".panel-body");
+  if (p.html) body.innerHTML = p.html;
+  document.body.appendChild(wrap);
+  keys.clear();
+  const api = {
+    el: body,
+    close() {
+      if (S.panel !== api) return;
+      S.panel = null;
+      wrap.remove();
+      safe(p.onClose || (() => {}));
+    },
+  };
+  wrap.querySelector(".x").addEventListener("click", api.close);
+  wrap.addEventListener("pointerdown", e => { if (e.target === wrap) api.close(); });
+  S.panel = api;
+  return api;
+}
+
+// ---- Clan records (trophy room) ---------------------------------------------------------------------------------------------------
+let clanPromise = null;
+function clan() {
+  if (!clanPromise) {
+    clanPromise = fetch(Live.SERVER + "/api/hangout/lookup/clan", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error("The games server is offline.")))
+      .then(d => d.error ? Promise.reject(new Error(d.error)) : d);
+    clanPromise.catch(() => setTimeout(() => { clanPromise = null; }, 30000));
+  }
+  return clanPromise;
+}
+
+// ---- Voice ------------------------------------------------------------------------------------------------------------------------
+let voice = null;
+async function voiceButton() {
+  if (voice?.on) { toggleMute(); return; }
+  voice = voice || new Voice({ myId: me.id, signal: (to, d) => S.connected && S.socket.emit("live", { t: "sig", to, d }) });
+  $("voiceBtn").disabled = true;
+  const mode = await voice.start();
+  $("voiceBtn").disabled = false;
+  if (DC && mode !== "mic") {                    // Discord didn't let the activity have the mic
+    voice.stop();
+    discordRings(true);
+    return;
+  }
+  if (S.connected) S.socket.emit("action", { type: "voice", on: true });
+  voice.sync([...S.people.values()].filter(o => o.online && o.voice).map(o => o.id));
+  if (mode === "mic") toast(DC ? "Proximity voice is on. Mute yourself in Discord so people don't hear you twice." : "Voice is on. People hear you louder the closer you are. M mutes you.", 5000);
+  else toast("Your mic isn't available, so you can listen but nobody will hear you. Check the browser's mic permission.", 6000);
+  drawVoice();
+  drawPeople();
+}
+function toggleMute() {
+  if (!voice?.on) return;
+  voice.setMuted(!voice.muted);
+  toast(voice.muted ? "Mic muted" : "Mic on", 1400);
+  drawVoice();
+}
+function leaveVoice() {
+  voice?.stop();
+  if (S.connected) S.socket.emit("action", { type: "voice", on: false });
+  drawVoice();
+  drawPeople();
+}
+function drawVoice() {
+  const b = $("voiceBtn");
+  const on = !!voice?.on;
+  b.classList.toggle("on", on && !voice.muted);
+  b.classList.toggle("muted", on && voice.muted);
+  $("voiceLabel").textContent = on ? (voice.muted ? "Muted" : voice.stream ? "Mic on" : "Listening") : S.rings ? "Talking rings" : "Voice";
+  $("leaveVoice").hidden = !on;
+}
+$("voiceBtn").addEventListener("click", voiceButton);
+$("leaveVoice").addEventListener("click", leaveVoice);
+
+// In Discord you're already in the call's voice: show who's talking there with the same rings.
+async function discordRings(explain) {
+  if (S.rings) return;
+  const hub = parentDC || DC;
+  if (!hub || typeof hub.voiceRings !== "function") {
+    toast("Discord keeps the mic for the call, so talk in Discord as normal.", 6000);
+    return;
+  }
+  try {
+    await hub.voiceRings((userId, on) => S.dcSpeaking.set("d" + userId, on));
+    S.rings = true;
+    if (explain) toast("Discord doesn't give activities the mic, so talk in the Discord call. A green ring shows who's talking.", 7000);
+  } catch (e) {
+    console.warn("Hangout: Discord speaking events", e);
+    toast("Talk in the Discord call as normal. (Discord said no to showing who's talking.)", 6000);
+  }
+  drawVoice();
+}
+
+// ---- Your look --------------------------------------------------------------------------------------------------------------------
+function openLook(first) {
+  S.editing = true;
+  document.body.classList.add("editing");
+  const sw = (list, key) => list.map(c => `<button type="button" class="sw ${look[key] === c ? "on" : ""}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("");
+  const chip = (list, key) => list.map(v => `<button type="button" class="chip ${look[key] === v ? "on" : ""}" data-k="${key}" data-v="${v}">${v === "none" ? "No hat" : v[0].toUpperCase() + v.slice(1)}</button>`).join("");
+  const nameLocked = !!(DC && DC.inDiscord && me.name);
+  $("lookPanel").innerHTML = `
+    <h1>${first ? "Welcome to the <span>Hangout</span>" : "Your look"}</h1>
+    ${first ? `<p class="muted">Walk around with the clan, start games together at the arcade, and check the trophy room.</p>` : ""}
+    <label class="field">Your name<input id="nameInput" maxlength="20" value="${esc(me.name)}" placeholder="Name the others will see" ${nameLocked ? "readonly" : ""}></label>
+    <div class="group"><h3>Body</h3><div class="row">${sw(BODY_COLORS, "body")}</div></div>
+    <div class="group"><h3>Details</h3><div class="row">${sw(ACCENT_COLORS, "accent")}</div></div>
+    <div class="group"><h3>Skin</h3><div class="row">${sw(SKIN_COLORS, "skin")}</div></div>
+    <div class="group"><h3>Hat</h3><div class="row">${chip(HATS, "hat")}</div></div>
+    <div class="group"><h3>Face</h3><div class="row">${chip(FACES, "face")}</div></div>
+    <div class="look-actions">
+      <button type="button" class="btn ghost" id="lookRandom">Shuffle</button>
+      <button type="button" class="btn primary" id="lookDone">${first ? "Enter the Hangout" : "Done"}</button>
+    </div>
+    <p class="error" id="lookError" hidden></p>`;
+  $("lookPanel").hidden = false;
+  const p = $("lookPanel");
+  p.onclick = e => {
+    const b = e.target.closest("[data-k]");
+    if (b) {
+      look = cleanLook({ ...look, [b.dataset.k]: b.dataset.v });
+      p.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x => x.classList.toggle("on", x === b));
+      me.avatar.setLook(look);
+      if (b.dataset.k === "hat" || b.dataset.k === "face") me.avatar.play("wave");
+    }
+  };
+  $("lookRandom").onclick = () => { look = cleanLook(randomLook()); me.avatar.setLook(look); me.avatar.play("dance"); openLook(first); };
+  $("lookDone").onclick = () => {
+    const name = $("nameInput").value.replace(/\s+/g, " ").trim().slice(0, 20);
+    if (!name) { $("lookError").textContent = "Pick a name first."; $("lookError").hidden = false; return; }
+    me.name = name;
+    Live.setName(name);
+    me.avatar.setName(name);
+    store.set("ace-hangout-look", JSON.stringify(look));
+    $("lookPanel").hidden = true;
+    S.editing = false;
+    document.body.classList.remove("editing");
+    cam.yaw = player.f + Math.PI;
+    if (!S.socket) connect();
+    else if (S.connected) {
+      S.socket.emit("action", { type: "rename", name });
+      S.socket.emit("action", { type: "look", look });
+    }
+    drawPeople();
+    if (first) showHelp();
+  };
+  me.avatar.play("wave");
+}
+$("lookBtn").addEventListener("click", () => openLook(false));
+
+function showHelp() {
+  if (store.get("ace-hangout-help")) return;
+  store.set("ace-hangout-help", "1");
+  $("help").hidden = false;
+  setTimeout(() => $("help").classList.add("show"), 30);
+  const close = () => { $("help").classList.remove("show"); setTimeout(() => { $("help").hidden = true; }, 300); };
+  $("helpClose").onclick = close;
+  setTimeout(close, 14000);
+}
+$("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", ""); showHelp(); });
+
+// ---- Frame loop -------------------------------------------------------------------------------------------------------------------
+const clock = new THREE.Timer();
+let slow = 0, frames = 0, tAcc = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  clock.update();
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.getElapsed();
+  if (S.R) {
+    step(dt);
+    for (const fn of S.R.frames) safe(fn, dt, t);
+    for (const s of S.R.screens) if (t >= s.next) { s.t = t; s.redraw(); s.next = t + 1 / s.fps; }
+  }
+  S.hooks.frame.forEach(fn => safe(fn, dt, t));
+  updatePeople(dt);
+  voice?.update({ x: player.x, z: player.z, yaw: cam.yaw + Math.PI }, id => {
+    const o = S.people.get(id);
+    return o ? { x: o.cur.x, z: o.cur.z, sameRoom: o.online && o.area === S.area } : null;
+  }, dt);
+  placeCamera(dt);
+  sendMove(false);
+  renderer.render(scene, camera);
+  // Phones that struggle get fewer pixels.
+  frames++; tAcc += dt;
+  if (tAcc > 2) {
+    const fps = frames / tAcc;
+    frames = 0; tAcc = 0;
+    if (fps < 40 && pixelRatio > 0.9) { if (++slow >= 2) { pixelRatio = Math.max(0.85, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); slow = 0; } }
+    else slow = 0;
+  }
+}
+
+// ---- For add-ons (build mode, the world map): window.hangout ------------------------------------------------------------
+window.hangout = {
+  THREE, scene, camera, renderer, engine, makeKit, player, cam,
+  get area() { return S.area; },
+  get room() { return S.R; },                          // { root, blocks, doors, uses, spawns, ... } of the room you're in
+  get socket() { return S.socket; },
+  get connected() { return S.connected; },
+  get voice() { return voice; },
+  me: () => ({ id: me.id, name: me.name, look }),
+  /** Stop (true) or allow (false) walking with the keys and joystick, e.g. while a build menu is open. */
+  pause(on) { S.paused = !!on; if (on) keys.clear(); },
+  /** Go to a room by id (fades, puts you at its spawn). */
+  enter: id => enterArea(id),
+  /** Throw away a built room and build it again (after build mode saved it); you stay where you are if you're in it. */
+  async reload(id, data) {
+    const a = S.areas.get(id);
+    if (!a) return;
+    if (data !== undefined) a.data = data;
+    a.v = V + "-" + Date.now();
+    S.built.delete(id);
+    if (S.area === id) {
+      const keep = { x: player.x, z: player.z, f: player.f };
+      S.area = null;
+      if (S.R) { scene.remove(S.R.root); S.R = null; }
+      await enterArea(id);
+      Object.assign(player, { x: keep.x, z: keep.z, f: keep.f });
+    }
+  },
+  addAreas, setLinks,
+  areas: () => [...S.areas.values()],
+  /** A round button in the top bar: { title, svg or text, onClick }. Returns the button. */
+  addButton(p) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "hud-btn icon";
+    b.title = p.title || "";
+    b.innerHTML = p.svg || esc(p.text || "?");
+    b.addEventListener("click", p.onClick);
+    document.querySelector(".hud-right").prepend(b);
+    return b;
+  },
+  /** on("area", fn(id, room)), on("frame", fn(dt, t)), on("state", fn(serverState)) */
+  on(ev, fn) { (S.hooks[ev] || []).push(fn); },
+  panel: p => openPanel(p),
+  toast: (t, ms) => toast(t, ms),
+};
+
+// ---- Start ------------------------------------------------------------------------------------------------------------------------
+document.body.classList.toggle("touch", mobile);
+(async () => {
+  try {
+    await loadAreas();
+    await enterArea(S.start);
+  } catch (e) {
+    console.error(e);
+    $("boot").querySelector("p").textContent = "The hangout couldn't load. Reload the page to try again.";
+    return;
+  }
+  $("boot").classList.add("gone");
+  setTimeout(() => $("boot").remove(), 600);
+  requestAnimationFrame(frame);
+  if (me.name && store.get("ace-hangout-look")) { connect(); showHelp(); }   // been here before: straight in
+  else openLook(true);
+})();
+document.addEventListener("visibilitychange", () => { if (document.hidden) keys.clear(); });

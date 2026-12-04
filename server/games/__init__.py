@@ -18,6 +18,7 @@ from .crown import Crown
 from .dice import Dice
 from .dub import Dub
 from .cryptic import Cryptic
+from .hangout import Hangout
 from .hunted import Hunted
 from .kaboom import Kaboom
 from .longshot import LongShot
@@ -37,4 +38,4 @@ from .whoami import WhoAmI
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
-                            Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots())}
+                            Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), Hangout())}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>ACE Hangout</title>
+<meta name="description" content="ACE Clan's 3D hangout: walk around together, start games at the arcade, and see the clan's records in the trophy room.">
+<meta name="theme-color" content="#0b0a12">
+<script src="../shared/discord-game.js?v=20261129b"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="hangout.css?v=20261204a">
+</head>
+<body class="hangout">
+<canvas id="world" aria-label="The 3D hangout"></canvas>
+
+<header class="hud-top">
+  <a class="brand" href="../" title="Back to ACE Games"><span class="ace">ACE<span>.</span></span><small>Hangout</small></a>
+  <span class="area" id="areaName">…</span>
+  <div class="hud-right">
+    <button type="button" class="hud-btn" id="voiceBtn" title="Proximity voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="voiceLabel">Voice</span></button>
+    <button type="button" class="hud-btn icon" id="leaveVoice" title="Leave voice" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="hud-btn" id="peopleBtn" title="Who's here"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.5-4.8-3.7-5.6"/></svg><span id="peopleCount">1</span></button>
+    <button type="button" class="hud-btn icon" id="lookBtn" title="Change your look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4c-.5 1.7-2 3-4 3S8.5 4.7 8 3z"/></svg></button>
+    <button type="button" class="hud-btn icon" id="helpBtn" title="Controls"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button>
+  </div>
+</header>
+
+<aside class="people-panel" id="peoplePanel"><h2>In the hangout</h2><ul id="peopleList"></ul></aside>
+<p class="net-note" id="netNote" hidden></p>
+
+<div class="chat-log" id="chatLog" aria-live="polite"></div>
+<form class="chat-box" id="chatBox" hidden autocomplete="off"><input id="chatInput" maxlength="140" placeholder="Say something… (Enter to send)"></form>
+
+<div class="use-prompt" id="usePrompt" hidden><kbd>E</kbd><span id="useLabel"></span></div>
+
+<div class="dock">
+  <div class="emotes" id="emotes"></div>
+  <button type="button" class="dock-btn" id="emoteBtn" title="Emotes">😀</button>
+  <button type="button" class="dock-btn" id="chatBtn" title="Chat (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+</div>
+
+<div class="touch-ui">
+  <div class="joy-zone" id="joyZone"><div class="joy-base" id="joyBase"><div class="joy-knob" id="joyKnob"></div></div><span class="joy-hint">Drag to walk</span></div>
+  <button type="button" class="touch-btn use" id="useBtn">Use</button>
+  <button type="button" class="touch-btn jump" id="jumpBtn" aria-label="Jump">⤴</button>
+</div>
+
+<div class="launch" id="launch" hidden role="status">
+  <div class="l-text"><b id="launchTitle"></b><small id="launchSub"></small></div>
+  <button type="button" class="btn primary" id="launchGo">Join</button>
+  <button type="button" class="btn ghost" id="launchStay">Stay</button>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<section class="look-panel" id="lookPanel" hidden></section>
+
+<div class="help" id="help" hidden>
+  <h2>How to get around</h2>
+  <ul class="keys-desktop">
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk, <kbd>Shift</kbd> run, <kbd>Space</kbd> jump</li>
+    <li>Drag with the mouse to look around, scroll to zoom</li>
+    <li><kbd>E</kbd> use (play an arcade game), walk onto a door to go through</li>
+    <li><kbd>Enter</kbd> chat, <kbd>1</kbd>–<kbd>8</kbd> emotes, <kbd>M</kbd> mute</li>
+  </ul>
+  <ul class="keys-touch">
+    <li>Left thumb: drag to walk (push far to run)</li>
+    <li>Drag anywhere else to look, pinch to zoom</li>
+    <li>Tap <b>Use</b> by an arcade cabinet to start a game for everyone</li>
+  </ul>
+  <p class="muted">Turn on <b>Voice</b> to talk: people sound louder the closer they are.</p>
+  <button type="button" class="btn primary" id="helpClose">Got it</button>
+</div>
+
+<div class="fade" id="fade"></div>
+<div class="boot" id="boot"><div class="boot-card"><div class="spinner"></div><h1>ACE <span>Hangout</span></h1><p>Building the hangout…</p></div></div>
+
+<script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../shared/live.js?v=20261130r"></script>
+<script src="../shared/fx.js?v=20261129"></script>
+<script type="module" src="main.js?v=20261204a"></script>
+</body>
+</html>
