@@ -1,0 +1,38 @@
+/* ACE Hangout map (Jerry's bird's-eye editor). */
+.hm { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 340px; background: #07060c; color: #ece9f5;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.hm-stage { position: relative; overflow: hidden; }
+.hm-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hm-ui { cursor: grab; }
+.hm-help { position: absolute; left: 14px; bottom: 12px; padding: 7px 12px; border-radius: 10px; background: rgba(14, 12, 24, .82); color: #b9b4c9; font-size: 12.5px; pointer-events: none; }
+.hm-help b { color: #fff; }
+.hm-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 700 22px Rajdhani, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #a78bfa; }
+.hm-side { border-left: 1px solid #221e30; background: #0e0c16; overflow: auto; padding: 16px 16px 30px; }
+.hm-side header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.hm-side h1 { margin: 0; flex: 1; font: 700 24px/1 Rajdhani, system-ui, sans-serif; letter-spacing: .03em; }
+.hm-side h2 { margin: 20px 0 8px; font: 700 13px/1 Rajdhani, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8a8599; }
+.hm-side h3 { margin: 0 0 4px; font: 700 20px/1.1 Rajdhani, system-ui, sans-serif; }
+.hm-side h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #8a8599; }
+.hm-side button { padding: 7px 11px; border-radius: 9px; border: 1px solid #2f2a42; background: #1a1726; color: #fff; cursor: pointer; font: 600 13px system-ui, sans-serif; }
+.hm-side button:hover:not(:disabled) { background: #2b2440; }
+.hm-side button.danger:hover { background: #a61e1e; }
+.hm-save { background: #7c3aed !important; border-color: #a78bfa !important; }
+.hm-save:disabled { background: #1a1726 !important; border-color: #2f2a42 !important; color: #8a8599; cursor: default; }
+.hm-side input, .hm-side select { width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid #2f2a42; background: #07060c; color: #fff; font: 13px system-ui, sans-serif; }
+.hm-side label { display: grid; gap: 4px; margin-top: 10px; color: #8a8599; font-size: 12px; }
+.hm-card { padding: 12px; border-radius: 12px; background: #15121f; border: 1px solid #221e30; }
+.hm-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.hm-door { display: grid; gap: 4px; margin-bottom: 8px; }
+.hm-rooms, .hm-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.hm-rooms li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; cursor: pointer; }
+.hm-rooms li:hover, .hm-rooms li.on { background: #1a1726; }
+.hm-rooms li i { width: 10px; height: 10px; border-radius: 3px; }
+.hm-rooms li small, .muted { color: #8a8599; font-size: 12px; }
+.hm-links li { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 9px; background: #15121f; font-size: 12.5px; }
+.hm-links li span { flex: 1; }
+.hm-links li button { padding: 2px 8px; }
+.bad { color: #ff8787; }
+.hm-toast { position: fixed; left: calc((100vw - 340px) / 2); top: 16px; transform: translate(-50%, -10px); opacity: 0; transition: .2s; padding: 9px 16px; border-radius: 10px;
+  background: #1a1726; border: 1px solid #a78bfa; pointer-events: none; z-index: 5; }
+.hm-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 800px) { .hm { grid-template-columns: 1fr; grid-template-rows: 1fr 45vh; } .hm-side { border-left: 0; border-top: 1px solid #221e30; } .hm-toast { left: 50%; } }

@@ -1,5 +1,7 @@
 {
   "start": "lounge",
+  "server": "/api/hangoutbuild/list",
+  "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
     { "id": "lounge", "name": "Lounge" },
     { "id": "arcade", "name": "Arcade" },
