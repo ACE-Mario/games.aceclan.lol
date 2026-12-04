@@ -69,10 +69,14 @@ All shape helpers take `x, y, z, ry` and `solid` (blocks walking). `y` is the **
 | `kit.use({ x, z, r, label, onUse })` | Something to use. Shows "E  label" (a Use button on phones) when you're within `r` metres. |
 | `kit.cabinet({ game, title, color, x, z, facing, art })` | An arcade cabinet that starts an ACE game (folder id, e.g. `"poker"`) for everyone. |
 | `kit.panel({ title, html, wide, onClose })` | A 2D window over the 3D view (card tables, slot machines, menus). Returns `{ el, close() }`; walking stops while it's open. |
+| `kit.focus({ x, y, z, look: [x, y, z], fov, onExit })` | Fly the camera to a spot looking at a screen (play on the machine itself instead of a panel). Walking and camera turning stop; your avatar hides if it's in the way. Esc, the "Step back" button, a joystick push or leaving the room end it and call `onExit`. Returns `{ release() }` (which doesn't call `onExit`). |
+| `kit.click(mesh, (hit, event) => ...)` | Clicks and taps on a mesh (or its children). `hit.uv` (0 to 1, from the bottom left) maps onto a `kit.canvas` texture: `px = hit.uv.x * W`, `py = (1 - hit.uv.y) * H`. A click on it never turns the camera. |
+| `kit.hover(mesh, hit => ...)` | Mouse over a mesh: `hit` while over it, `null` when it leaves. The cursor turns into a pointer over anything clickable. |
 | `kit.onFrame((dt, t) => ...)`, `kit.onEnter(fn)`, `kit.onLeave(fn)` | Animation every frame while you're in the room; coming and going. |
 | `kit.net.send(kind, data)`, `kit.net.on(kind, (data, fromId) => ...)` | Quick messages to everyone in this room (JSON, under 2 KB). Not saved: for shared state use your own server game (below). |
 | `kit.me()`, `kit.people()` | You (`{ id, name, look }`) and everyone else in the room (`{ id, name, look, x, z }`). |
 | `kit.toast(text)`, `kit.launch(game, title)`, `kit.clan()` | A short message; start an ACE game; the clan's League records (a promise). |
+| `kit.openExternal(url)` | Open a link to another site (works in Discord too). Links in `kit.panel` windows do this already. |
 | `kit.live` | `AceLive` (shared/live.js): `kit.live.connect()` opens your own games-server connection. |
 
 ## 4. Shared state and money (casino tables, etc.)

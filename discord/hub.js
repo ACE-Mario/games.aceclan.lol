@@ -79,30 +79,6 @@
     drawLive();
   });
 
-  // ACE Hangout (in the game frame) shows who's talking in the call: Discord's speaking events need the
-  // rpc.voice.read permission, asked for only when the hangout wants it (Discord shows its permission box once).
-  let rings = null;
-  D && (D.voiceRings = onSpeak => {
-    if (!rings) rings = (async () => {
-      if (!D.inDiscord) throw new Error("Only inside Discord.");
-      const sdk = await D.ready;
-      const { code } = await sdk.commands.authorize({ client_id: D.clientId, response_type: "code", state: "", scope: ["identify", "rpc.voice.read"] });
-      const r = await fetch(D.play + "/api/discord/token", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, app: "games" }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.access_token) throw new Error(d.error || "Discord sign-in failed.");
-      await sdk.commands.authenticate({ access_token: d.access_token });
-      const listeners = new Set();
-      const tell = on => e => listeners.forEach(fn => { try { fn(String(e.user_id), on); } catch { /* frame gone */ } });
-      await sdk.subscribe("SPEAKING_START", tell(true), { channel_id: sdk.channelId });
-      await sdk.subscribe("SPEAKING_STOP", tell(false), { channel_id: sdk.channelId });
-      return listeners;
-    })();
-    rings.catch(() => { rings = null; });
-    return rings.then(listeners => { listeners.add(onSpeak); });
-  });
-
   // ---- People ------------------------------------------------------------------------------------------------
   function avatar(id, hash) {
     const base = D && D.inDiscord ? location.origin + "/dcdn" : "https://cdn.discordapp.com";
