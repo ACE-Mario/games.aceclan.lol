@@ -1,0 +1,401 @@
+// ACE Hangout room kit: everything a room module gets to build its space with.
+// A room module (hangout/rooms/<id>.js) exports  { id, name, build(kit) }  and build() uses this kit.
+// The full guide is hangout/ROOMS.md. Units are metres, the floor is y = 0, and "facing" is an angle in
+// radians around the up axis: 0 faces +z (towards the camera at the start), Math.PI/2 faces +x.
+import * as THREE from "../shared/vendor/three-ace.min.js";
+
+const loader = new THREE.TextureLoader();
+let gltfLoader = null;
+
+export function makeKit(engine, area) {
+  const root = new THREE.Group();
+  root.name = "room:" + area.id;
+  const mats = new Map();
+  const R = {
+    root, blocks: [], doors: [], uses: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
+    listeners: new Map(), screens: [], lights: 0, bounds: null,
+  };
+  const mobile = engine.mobile;
+
+  const place = (o, p = {}) => {
+    o.position.set(p.x || 0, p.y || 0, p.z || 0);
+    if (p.ry || p.facing) o.rotation.y = p.ry ?? p.facing;
+    if (p.rx) o.rotation.x = p.rx;
+    if (p.rz) o.rotation.z = p.rz;
+    if (p.scale) typeof p.scale === "number" ? o.scale.setScalar(p.scale) : o.scale.set(...p.scale);
+    return o;
+  };
+  const shadows = (o, p) => {
+    o.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = !mobile && p.shadow !== false && p.castShadow !== false;
+      m.receiveShadow = p.receiveShadow !== false;
+    });
+  };
+
+  const kit = {
+    THREE, engine, area, root,
+    mobile,
+    /** Add any three.js object to the room. Returns it. */
+    add(o) { root.add(o); return o; },
+
+    // ---- Materials --------------------------------------------------------------------------------------
+    /** A flat-shaded standard material, shared for the same colour and options. */
+    mat(color, opts = {}) {
+      const key = color + JSON.stringify(opts);
+      if (!mats.has(key)) {
+        const { flat = true, ...rest } = opts;
+        mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.02, flatShading: flat, ...rest }));
+      }
+      return mats.get(key);
+    },
+    /** Something that glows (neon tubes, screens, lamps). Not affected by lights; blooms a little via tone mapping. */
+    glow(color, strength = 1) {
+      const key = "glow" + color + strength;
+      if (!mats.has(key)) mats.set(key, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), toneMapped: strength <= 1 }));
+      return mats.get(key);
+    },
+    /** A picture from a URL as a texture (repeat: [x, y] tiles it). */
+    texture(url, { repeat } = {}) {
+      const t = loader.load(url);
+      t.colorSpace = THREE.SRGBColorSpace;
+      if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+      return t;
+    },
+
+    // ---- Shapes (all take x, y, z, ry and solid; y is the BOTTOM of the shape) ----------------------------
+    /** A box. {w, h, d, color | material, x, y, z, ry, solid} */
+    box(p) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w || 1, p.h || 1, p.d || 1), p.material || kit.mat(p.color || "#888", p.matOpts));
+      place(m, p);
+      m.position.y = (p.y || 0) + (p.h || 1) / 2;
+      shadows(m, p);
+      root.add(m);
+      if (p.solid) kit.block({ x: p.x, z: p.z, w: p.w || 1, d: p.d || 1, ry: p.ry, h: (p.y || 0) + (p.h || 1) });
+      if (p.camera) R.camBlockers.push(m);
+      return m;
+    },
+    /** A cylinder (or a cone with rTop 0). {r, rTop, h, sides, color | material, x, y, z, solid} */
+    cyl(p) {
+      const r = p.r ?? 0.5;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(p.rTop ?? r, r, p.h || 1, p.sides || 10), p.material || kit.mat(p.color || "#888", p.matOpts));
+      place(m, p);
+      m.position.y = (p.y || 0) + (p.h || 1) / 2;
+      shadows(m, p);
+      root.add(m);
+      if (p.solid) kit.block({ x: p.x, z: p.z, w: r * 2, d: r * 2, h: (p.y || 0) + (p.h || 1) });
+      return m;
+    },
+    /** A ball. {r, detail, color | material, x, y, z} (y is the centre here) */
+    ball(p) {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(p.r ?? 0.5, p.detail ?? 1), p.material || kit.mat(p.color || "#888", p.matOpts));
+      place(m, p);
+      shadows(m, p);
+      root.add(m);
+      return m;
+    },
+    /** A flat rectangle lying on the floor (rugs, markings). {w, d, color | material, x, z, y} */
+    rug(p) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.d || 1), p.material || kit.mat(p.color || "#444", p.matOpts));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(p.x || 0, (p.y || 0) + 0.006, p.z || 0);
+      if (p.ry) m.rotation.z = p.ry;
+      m.receiveShadow = true;
+      root.add(m);
+      return m;
+    },
+    /** A model file (glTF / .glb). Resolves to the loaded scene once it's in the room.
+     *  {x, y, z, ry, scale, solid: true (a block the size of the model's footprint)} */
+    async gltf(url, p = {}) {
+      if (!gltfLoader) gltfLoader = new THREE.GLTFLoader();
+      const g = await gltfLoader.loadAsync(url);
+      const o = g.scene;
+      place(o, p);
+      shadows(o, p);
+      root.add(o);
+      if (p.solid) kit.solid(o);
+      return o;
+    },
+
+    // ---- Rooms and walls ------------------------------------------------------------------------------------
+    /** Floor, four walls (and ceiling) for a w x d room centred on 0,0, with collision. Returns the meshes.
+     *  {w, d, h, floor, wall, ceiling (colour or false), trim (skirting colour), floorMaterial, wallMaterial} */
+    room(p) {
+      const w = p.w || 20, d = p.d || 20, h = p.h || 5, t = 0.4;
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), p.floorMaterial || kit.mat(p.floor || "#3a3445", { flat: false, roughness: 0.85 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      root.add(floor);
+      const wm = p.wallMaterial || kit.mat(p.wall || "#2a2438", { flat: false, roughness: 0.9 });
+      const walls = [[0, -d / 2 - t / 2, w + t * 2, t], [0, d / 2 + t / 2, w + t * 2, t], [-w / 2 - t / 2, 0, t, d], [w / 2 + t / 2, 0, t, d]].map(([x, z, ww, dd]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(ww, h, dd), wm);
+        m.position.set(x, h / 2, z);
+        m.receiveShadow = true;
+        root.add(m);
+        R.camBlockers.push(m);
+        kit.block({ x, z, w: ww, d: dd, h });
+        return m;
+      });
+      if (p.trim) {
+        [[0, -d / 2 + 0.04, w, 0.08], [0, d / 2 - 0.04, w, 0.08], [-w / 2 + 0.04, 0, 0.08, d], [w / 2 - 0.04, 0, 0.08, d]].forEach(([x, z, ww, dd]) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.16, dd), kit.mat(p.trim));
+          m.position.set(x, 0.08, z);
+          root.add(m);
+        });
+      }
+      let ceiling = null;
+      if (p.ceiling !== false) {
+        ceiling = new THREE.Mesh(new THREE.PlaneGeometry(w, d), kit.mat(p.ceiling || "#17131f", { flat: false, roughness: 1 }));
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.y = h;
+        root.add(ceiling);
+      }
+      R.bounds = { w, d, h };
+      return { floor, walls, ceiling };
+    },
+    /** A square of floor nobody can walk through: {x, z, w, d, ry (only 0 or ±π/2 turn it)}. */
+    block(p) {
+      let w = p.w || 1, d = p.d || 1;
+      if (p.ry && Math.abs(Math.sin(p.ry)) > 0.7) [w, d] = [d, w];
+      const b = { x: p.x || 0, z: p.z || 0, hw: w / 2, hd: d / 2, h: p.h ?? 3 };
+      R.blocks.push(b);
+      return b;
+    },
+    /** Block the floor under an object (its bounding box), e.g. a loaded model. */
+    solid(o) {
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(o);
+      return kit.block({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, w: box.max.x - box.min.x, d: box.max.z - box.min.z, h: box.max.y });
+    },
+
+    // ---- Light -----------------------------------------------------------------------------------------------
+    /** {type: "ambient" | "hemi" | "sun" | "point" | "spot", color, ground, intensity, x, y, z, distance, target: [x, y, z], shadow}
+     *  Phones get fewer point lights: lights after the 4th are skipped on phones unless important: true. */
+    light(p) {
+      let l;
+      const c = p.color || "#ffffff";
+      if (p.type === "ambient") l = new THREE.AmbientLight(c, p.intensity ?? 0.4);
+      else if (p.type === "hemi") l = new THREE.HemisphereLight(c, p.ground || "#222", p.intensity ?? 0.6);
+      else if (p.type === "sun") l = new THREE.DirectionalLight(c, p.intensity ?? 1.2);
+      else if (p.type === "spot") l = new THREE.SpotLight(c, p.intensity ?? 20, p.distance ?? 18, p.angle ?? 0.6, p.penumbra ?? 0.5, p.decay ?? 1.6);
+      else {
+        if (mobile && R.lights >= 4 && !p.important) return null;
+        R.lights++;
+        l = new THREE.PointLight(c, p.intensity ?? 8, p.distance ?? 12, p.decay ?? 1.6);
+      }
+      l.position.set(p.x || 0, p.y ?? 3, p.z || 0);
+      if (l.target) {
+        const [tx, ty, tz] = p.target || [p.x || 0, 0, p.z || 0];
+        l.target.position.set(tx, ty, tz);
+        root.add(l.target);
+      }
+      if (p.shadow && !mobile && l.shadow) {
+        l.castShadow = true;
+        l.shadow.mapSize.set(1024, 1024);
+        l.shadow.bias = -0.0008;
+        if (l.isDirectionalLight) {
+          const s = p.shadowSize || 16;
+          Object.assign(l.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 60 });
+        }
+      }
+      root.add(l);
+      return l;
+    },
+    /** Background colour and fog for this room. */
+    sky(color, fog) {
+      R.sky = { color, fog };
+    },
+
+    // ---- Text, signs and screens ----------------------------------------------------------------------------
+    /** A flat canvas you draw on: {w, h (metres), px (canvas width, default 512), draw(ctx, W, H, t), fps, glow, x, y, z, ry,
+     *  transparent}. y is the CENTRE. fps > 0 redraws it that often while you're in the room; call .redraw() any time. */
+    canvas(p) {
+      const W = p.px || 512, H = Math.round(W * (p.h || 1) / (p.w || 1));
+      const c = document.createElement("canvas");
+      c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.h || 1),
+        p.lit ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, transparent: !!p.transparent })
+          : new THREE.MeshBasicMaterial({ map: tex, transparent: !!p.transparent, toneMapped: false }));
+      place(m, p);
+      root.add(m);
+      const s = { mesh: m, canvas: c, ctx, W, H, t: 0, fps: p.fps || 0, next: 0,
+        redraw() { ctx.clearRect(0, 0, W, H); p.draw(ctx, W, H, s.t); tex.needsUpdate = true; } };
+      s.redraw();
+      if (s.fps) R.screens.push(s);
+      return s;
+    },
+    /** Text on a sign: {text, w, h, x, y, z, ry, color, bg, font, size (px on a 512 wide canvas), align, glow (neon-like), lit}.
+     *  Returns { mesh, set(text) }. */
+    text(p) {
+      let text = p.text || "";
+      const s = kit.canvas({ ...p, transparent: !p.bg, draw(ctx, W, H) {
+        if (p.bg) { ctx.fillStyle = p.bg; ctx.beginPath(); ctx.roundRect(0, 0, W, H, p.radius ?? 18); ctx.fill(); }
+        ctx.font = p.font || `700 ${p.size || 64}px Rajdhani, "Segoe UI", system-ui, sans-serif`;
+        ctx.fillStyle = p.color || "#fff";
+        ctx.textAlign = p.align || "center";
+        ctx.textBaseline = "middle";
+        if (p.glow) { ctx.shadowColor = p.glow === true ? p.color || "#fff" : p.glow; ctx.shadowBlur = 18; }
+        const lines = String(text).split("\n");
+        const lh = (p.size || 64) * 1.1;
+        const x = ctx.textAlign === "left" ? 24 : ctx.textAlign === "right" ? W - 24 : W / 2;
+        lines.forEach((l, i) => {
+          const y = H / 2 + (i - (lines.length - 1) / 2) * lh;
+          ctx.fillText(l, x, y);
+          if (p.glow) ctx.fillText(l, x, y);
+        });
+      } });
+      return { mesh: s.mesh, set(t) { text = t; s.redraw(); } };
+    },
+    /** A neon sign: glowing text with a soft light in front. {text, color, x, y, z, ry, w, h, size, light: false} */
+    neon(p) {
+      const sign = kit.text({ size: 120, ...p, color: "#fff", glow: p.color || "#ff4fd8", px: p.px || 1024 });
+      if (p.light !== false) {
+        const f = new THREE.Vector3(Math.sin(p.ry || 0), 0, Math.cos(p.ry || 0));
+        kit.light({ type: "point", color: p.color || "#ff4fd8", intensity: p.intensity ?? 6, distance: p.distance ?? 8,
+          x: (p.x || 0) + f.x * 0.8, y: p.y || 3, z: (p.z || 0) + f.z * 0.8 });
+      }
+      return sign;
+    },
+
+    // ---- Moving about ------------------------------------------------------------------------------------------
+    /** Where people arrive in this room when they don't come through a door. {x, z, facing} */
+    spawn(p) { R.spawns.push({ x: p.x || 0, z: p.z || 0, facing: p.facing || 0 }); },
+    /** A door to another room. Stand on the glowing mat to go through. {to: room id, x, z (on the wall),
+     *  facing (into this room), label, color, id (optional, e.g. "lounge.north": the world map can relink it)}. You arrive in front of the door in the other room that leads back here.
+     *  A door to a room that isn't installed yet shows "Coming soon" and stays shut. */
+    door(p) {
+      const facing = p.facing || 0;
+      const fx = Math.sin(facing), fz = Math.cos(facing);
+      const link = p.id && engine.linkOf ? engine.linkOf(p.id) : null;   // the world map can point a door elsewhere
+      const to = link ? link.to : p.to;
+      const open = engine.hasArea(to);
+      const color = p.color || "#a78bfa";
+      const g = new THREE.Group();
+      g.position.set(p.x || 0, 0, p.z || 0);
+      g.rotation.y = facing;
+      const frame = kit.mat(p.frame || "#1c1828");
+      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !mobile; g.add(o); return o; };
+      R.camBlockers.push(add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, -1.35, 1.6, 0.05), add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, 1.35, 1.6, 0.05));
+      add(new THREE.BoxGeometry(3, 0.35, 0.5), frame, 0, 3.2, 0.05);
+      add(new THREE.BoxGeometry(0.06, 3, 0.06), kit.glow(color, 1.6), -1.18, 1.5, 0.31);
+      add(new THREE.BoxGeometry(0.06, 3, 0.06), kit.glow(color, 1.6), 1.18, 1.5, 0.31);
+      add(new THREE.BoxGeometry(2.4, 0.06, 0.06), kit.glow(color, 1.6), 0, 3.0, 0.31);
+      const portalMat = new THREE.MeshBasicMaterial({ color: open ? color : "#2a2633", transparent: true, opacity: open ? 0.55 : 0.95, side: THREE.DoubleSide, toneMapped: false });
+      const portal = add(new THREE.PlaneGeometry(2.36, 2.98), portalMat, 0, 1.49, 0.08);
+      const mat2 = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: open ? 0.35 : 0.08, depthWrite: false, toneMapped: false }));
+      mat2.rotation.x = -Math.PI / 2;
+      mat2.position.set(0, 0.012, 0.85);
+      g.add(mat2);
+      root.add(g);
+      const label = (link ? "" : p.label) || engine.areaName(to);
+      kit.text({ text: open ? label : `${label}\nComing soon`, size: open ? 72 : 56, w: 2.6, h: open ? 0.5 : 0.8, color: "#fff", glow: color,
+        x: (p.x || 0) + fx * 0.32, y: open ? 3.7 : 3.85, z: (p.z || 0) + fz * 0.32, ry: facing });
+      const d = { id: p.id || null, to, toDoor: link ? link.door : null, open, label, x: (p.x || 0) + fx * 0.9, z: (p.z || 0) + fz * 0.9, facing,
+        arrive: { x: (p.x || 0) + fx * 2.4, z: (p.z || 0) + fz * 2.4, facing } };
+      R.doors.push(d);
+      R.frames.push((dt, t) => { portalMat.opacity = open ? 0.45 + Math.sin(t * 2.4) * 0.12 : 0.95; });
+      return d;
+    },
+
+    // ---- Things to use -------------------------------------------------------------------------------------------
+    /** Something you can walk up to and use: {x, z, r (how close, default 1.6), label ("Play Poker"), onUse(kit), facing
+     *  (optional: only from the front)}. The bottom of the screen shows "E  label" (a button on phones). */
+    use(p) {
+      const u = { x: p.x || 0, z: p.z || 0, r: p.r || 1.6, label: p.label || "Use", onUse: p.onUse, facing: p.facing };
+      R.uses.push(u);
+      return u;
+    },
+    /** An arcade cabinet that starts an ACE game for everyone here: {game: folder id ("poker"), title, color, x, z, facing,
+     *  light (a small coloured light in front), art(ctx, W, H, t) (draw your own attract screen)}. */
+    cabinet(p) {
+      if (engine.isHidden(p.game)) return null;
+      const color = p.color || "#a78bfa";
+      const g = new THREE.Group();
+      g.position.set(p.x || 0, 0, p.z || 0);
+      g.rotation.y = p.facing || 0;
+      const body = kit.mat(p.body || "#1d1a2b"), side = kit.mat(color, { roughness: 0.5 });
+      const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = !mobile; o.receiveShadow = true; g.add(o); return o; };
+      R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.8), body, 0, 0.5, 0));   // base
+      add(new THREE.BoxGeometry(1.0, 0.18, 0.62), body, 0, 1.02, 0.12, 0.35);    // control panel
+      R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.55), body, 0, 1.6, -0.1));   // screen box
+      add(new THREE.BoxGeometry(1.06, 0.36, 0.7), body, 0, 2.2, -0.02);            // top
+      for (const sx of [-0.53, 0.53]) add(new THREE.BoxGeometry(0.05, 2.38, 0.9), side, sx, 1.19, -0.02);
+      add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), kit.mat("#222"), -0.22, 1.18, 0.2);
+      add(new THREE.IcosahedronGeometry(0.05, 0), kit.mat("#ff4655"), -0.22, 1.26, 0.2);
+      [[0.08, "#ffd43b"], [0.22, "#3bc9db"], [0.36, "#ff4655"]].forEach(([x, c]) =>
+        add(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 8), kit.glow(c, 1.2), x, 1.13, 0.17, 0.35));
+      root.add(g);
+      // marquee and screen
+      const f = new THREE.Vector3(Math.sin(p.facing || 0), 0, Math.cos(p.facing || 0));
+      const at = (dz, y) => ({ x: (p.x || 0) + f.x * dz, y, z: (p.z || 0) + f.z * dz, ry: p.facing || 0 });
+      kit.text({ text: p.title || p.game, size: 92, w: 0.98, h: 0.3, bg: color, color: "#fff", glow: "#fff", radius: 4, px: 640, ...at(0.335, 2.2) });
+      const title = p.title || p.game;
+      const seed = [...title].reduce((a, c) => a + c.charCodeAt(0), 0);
+      const scr = kit.canvas({ w: 0.86, h: 0.72, px: 320, fps: 8, ...at(0.18, 1.62), draw(ctx, W, H, t) {
+        const grd = ctx.createLinearGradient(0, 0, 0, H);
+        grd.addColorStop(0, "#0b0a14"); grd.addColorStop(1, color);
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "rgba(255,255,255,.75)";
+        for (let i = 0; i < 26; i++) {
+          const x = (i * 97 + seed * 13 + t * 30 * (1 + (i % 3))) % W, y = (i * 53 + seed) % (H * 0.6);
+          ctx.fillRect(x, y, 2, 2);
+        }
+        if (p.art) p.art(ctx, W, H, t);
+        else {
+          const k = (Math.sin(t * 3) + 1) / 2;
+          ctx.fillStyle = color;
+          for (let i = 0; i < 5; i++) ctx.fillRect(W * (0.18 + i * 0.15), H * 0.62 - ((i + Math.floor(t * 4)) % 3) * 10, 22, 22);
+          ctx.globalAlpha = 0.5 + k * 0.5;
+        }
+        ctx.font = `700 ${Math.round(W / Math.max(6, title.length * 0.62))}px Rajdhani, sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff"; ctx.shadowColor = color; ctx.shadowBlur = 14;
+        ctx.fillText(title.toUpperCase(), W / 2, H * 0.34);
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+        if (Math.floor(t * 2) % 2 === 0) { ctx.font = "700 22px Rajdhani, sans-serif"; ctx.fillStyle = "#ffe066"; ctx.fillText("PRESS START", W / 2, H * 0.86); }
+        ctx.fillStyle = "rgba(0,0,0,.18)";
+        for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+      } });
+      scr.t = seed % 7;
+      if (p.light) kit.light({ type: "point", color, intensity: 2.2, distance: 3.2, ...at(0.9, 1.7) });
+      kit.block({ x: p.x, z: p.z, w: 1.1, d: 0.9, ry: p.facing });
+      return kit.use({ ...at(1.0, 0), r: 1.25, label: `Play ${title}`, facing: p.facing,
+        onUse: () => engine.launch(p.game, title) });
+    },
+
+    // ---- Every frame, and coming and going ----------------------------------------------------------------------
+    /** fn(dt, t) runs every frame while you're in this room (dt seconds since the last frame, t seconds in total). */
+    onFrame(fn) { R.frames.push(fn); },
+    /** fn() runs each time you walk into this room, and onLeave each time you leave. */
+    onEnter(fn) { R.enters.push(fn); },
+    onLeave(fn) { R.leaves.push(fn); },
+
+    // ---- Talking to other players --------------------------------------------------------------------------------
+    net: {
+      /** Send {kind, data} to everyone in this room right now (data: anything JSON, under 2 KB). */
+      send(kind, data) { engine.sendCustom(area.id, kind, data); },
+      /** fn(data, fromPlayerId) for messages other people in this room sent with net.send(kind). */
+      on(kind, fn) { if (!R.listeners.has(kind)) R.listeners.set(kind, []); R.listeners.get(kind).push(fn); },
+    },
+    /** You: { id, name, look }. */
+    me: () => engine.me(),
+    /** Everyone else in this room now: [{ id, name, look, x, z }]. */
+    people: () => engine.peopleIn(area.id),
+    /** A short message at the top of the screen. */
+    toast: (text, ms) => engine.toast(text, ms),
+    /** A 2D window over the 3D view (menus, card tables, slot machines): {title, html, wide, onClose}.
+     *  Returns { el (the window's body element), close() }. */
+    panel: p => engine.panel(p),
+    /** Start an ACE game for everyone here (like an arcade cabinet does). */
+    launch: (game, title) => engine.launch(game, title),
+    /** The clan's League records, leaderboard and members (from the clan stats API). A promise. */
+    clan: () => engine.clan(),
+    /** The games server connection helpers (shared/live.js): AceLive.connect(), AceLive.playerId(), AceLive.SERVER. */
+    live: window.AceLive,
+  };
+  return { kit, R };
+}
