@@ -318,8 +318,10 @@ window.DubEngine = (() => {
   // ---- Microphone --------------------------------------------------------------------------------------------------
   // One open mic for the page. Keeps the last 30 seconds of sound with the audio clock time of each chunk, so a
   // take can be cut out exactly between two moments of the scene.
+  // Settings (saved per browser by the page): which mic, a boost for quiet mics, and the browser's auto level.
   const Mic = {
-    stream: null, node: null, chunks: [], level: -90, hz: 0, error: null, listeners: new Set(),
+    stream: null, node: null, gainNode: null, src: null, chunks: [], level: -90, peak: 0, clipAt: 0, hz: 0, error: null,
+    listeners: new Set(), settings: { deviceId: "", gain: 1, auto: false },
     async open() {
       if (this.stream) return true;
       const c = audio();
@@ -327,23 +329,38 @@ window.DubEngine = (() => {
         this.error = "nomedia";
         return false;
       }
+      const st = this.settings;
+      const want = { echoCancellation: true, noiseSuppression: true, autoGainControl: !!st.auto, channelCount: 1 };
       try {
-        this.stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 },
-        });
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({ audio: st.deviceId ? { ...want, deviceId: { exact: st.deviceId } } : want });
+        } catch (e) {
+          if (!st.deviceId || (e && e.name === "NotAllowedError")) throw e;
+          this.stream = await navigator.mediaDevices.getUserMedia({ audio: want });     // that mic has gone: use the default
+        }
       } catch (e) {
         this.error = e && e.name || "error";
         return false;
       }
       this.error = null;
       const src = c.createMediaStreamSource(this.stream);
+      const boost = c.createGain();
+      boost.gain.value = Math.max(0.5, Math.min(8, +st.gain || 1));
       const node = c.createScriptProcessor(2048, 1, 1);
       const sink = c.createGain();
       sink.gain.value = 0;
-      src.connect(node); node.connect(sink); sink.connect(c.destination);
+      src.connect(boost); boost.connect(node); node.connect(sink); sink.connect(c.destination);
       node.onaudioprocess = e => {
         const data = new Float32Array(e.inputBuffer.getChannelData(0));
         const start = e.playbackTime - 2 * e.inputBuffer.duration;     // when this sound reached the mic
+        let pk = 0;
+        for (let i = 0; i < data.length; i++) {
+          const a = Math.abs(data[i]);
+          if (a > pk) pk = a;
+          if (a > 1) data[i] = data[i] > 0 ? 1 : -1;                   // boosted past the top: keep it in range
+        }
+        this.peak = pk;
+        if (pk >= 0.99) this.clipAt = performance.now();
         this.chunks.push({ start, data, rate: e.inputBuffer.sampleRate });
         const keep = 30 * c.sampleRate;
         let total = this.chunks.reduce((s, x) => s + x.data.length, 0);
@@ -355,9 +372,35 @@ window.DubEngine = (() => {
         this.hz = this.level > -50 ? yin(small, 0, Math.min(small.length, 900), 11025) : 0;
         this.listeners.forEach(fn => fn(this.level, this.hz, start));
       };
-      this.node = node;
+      this.node = node; this.gainNode = boost; this.src = src; this.sink = sink;
       return true;
     },
+    // Close the mic (to open another one, or switch the browser's auto level).
+    close() {
+      if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+      [this.src, this.gainNode, this.node, this.sink].forEach(n => { try { n && n.disconnect(); } catch { /* gone */ } });
+      if (this.node) this.node.onaudioprocess = null;
+      this.stream = null; this.node = null; this.gainNode = null; this.src = null; this.sink = null;
+      this.chunks = []; this.level = -90; this.peak = 0;
+    },
+    setGain(x) {
+      this.settings.gain = Math.max(0.5, Math.min(8, +x || 1));
+      if (this.gainNode) this.gainNode.gain.setTargetAtTime(this.settings.gain, audio().currentTime, 0.02);
+    },
+    async reopen(changes) {
+      Object.assign(this.settings, changes || {});
+      const was = !!this.stream;
+      this.close();
+      return was ? this.open() : true;
+    },
+    // The microphones this browser can use (names show once the mic has been allowed).
+    async devices() {
+      try {
+        return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId !== "communications");
+      } catch { return []; }
+    },
+    get label() { const t = this.stream && this.stream.getAudioTracks()[0]; return t ? t.label : ""; },
+    get clipping() { return performance.now() - this.clipAt < 1200; },
     // The sound between two audio clock times, at RATE.
     cut(from, to) {
       const c = audio(), rate = c.sampleRate, n = Math.max(0, Math.round((to - from) * rate));
