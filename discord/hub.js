@@ -37,6 +37,7 @@
       const n = shelf.querySelectorAll("a.game").length;
       if (!n) return;
       shelf.style.setProperty("--n", n);
+      shelf.dataset.n = n;
       shelf.removeAttribute("aria-labelledby");
       box.appendChild(document.importNode(shelf, true));
     });
