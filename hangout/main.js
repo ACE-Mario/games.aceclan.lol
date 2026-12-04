@@ -702,7 +702,9 @@ function goToGame(game, code, host) {
     closeGame();
   };
   document.body.appendChild(wrap);
-  S.playing = { game, code, wrap };
+  S.playing = { game, code, wrap, spot: { area: S.area, x: player.x, z: player.z, f: player.f, yaw: cam.yaw, pitch: cam.pitch } };
+  canvas.style.visibility = "hidden";
+  if (mobile) setTimeout(() => { if (S.playing) unloadWorld(); }, 300);   // phones: give the memory back too, rebuilt on return
   requestAnimationFrame(() => wrap.classList.add("show"));
   frame.focus();
 }
@@ -715,7 +717,33 @@ function closeGame(by) {
   P.wrap.querySelector("iframe").src = "about:blank";     // leaves the game (your seat is kept if you go back in)
   setTimeout(() => P.wrap.remove(), 250);
   if (by) toast(`${by} brought everyone back to the arcade.`, 3500);
+  canvas.style.visibility = "";
+  if (S.stopped) { S.stopped = false; clock.update(); clock.getDelta(); requestAnimationFrame(frame); }
+  if (S.unloaded) reloadWorld(P.spot);
   canvas.focus?.();
+}
+/** Throw away every built room (geometry, textures) while a game is open on a phone. */
+function unloadWorld() {
+  if (!S.R) return;
+  S.R.leaves.forEach(fn => safe(fn));
+  scene.remove(S.R.root);
+  for (const R of S.built.values()) R.root.traverse(o => {
+    o.geometry?.dispose?.();
+    for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose?.(); }
+  });
+  S.built.clear();
+  S.R = null;
+  renderer.renderLists.dispose();
+  S.unloaded = true;
+}
+async function reloadWorld(spot) {
+  S.unloaded = false;
+  const keep = S.area;
+  S.area = null;                                   // so enterArea builds it again
+  await enterArea(spot.area || keep);
+  if (S.area !== (spot.area || keep)) return;
+  player.x = spot.x; player.z = spot.z; player.f = spot.f; cam.yaw = spot.yaw; cam.pitch = spot.pitch;
+  sendMove(true);
 }
 
 let launchTimer = 0;
@@ -965,6 +993,7 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 const clock = new THREE.Timer();
 let slow = 0, frames = 0, tAcc = 0;
 function frame() {
+  if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
   requestAnimationFrame(frame);
   clock.update();
   const dt = Math.min(0.05, clock.getDelta());
