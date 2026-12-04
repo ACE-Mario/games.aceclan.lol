@@ -118,6 +118,10 @@ class MoneyWheel(RoundTable):
     def pays(self, key, o):
         return WHEEL_PAYS[key] if key == o["sym"] else 0
 
+    def describe_short(self, o):
+        sym = o["sym"]
+        return "on the ACE" if sym == "ace" else "on the Crown" if sym == "crown" else "on $" + sym
+
     def describe(self, o):
         sym = o["sym"]
         return f"The wheel stops on {'the ACE' if sym == 'ace' else 'the Crown' if sym == 'crown' else '$' + sym}."
@@ -188,6 +192,10 @@ class Baccarat(RoundTable):
         if key == "tie":
             return 9 if o["winner"] == "tie" else 0
         return 12 if o[key] else 0
+
+    def describe_short(self, o):
+        w = o["winner"]
+        return "on a tie" if w == "tie" else f"on {w.capitalize()} ({o['pt']} to {o['bt']})"
 
     def describe(self, o):
         w = o["winner"]

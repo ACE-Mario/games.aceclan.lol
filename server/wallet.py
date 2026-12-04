@@ -25,7 +25,7 @@ SAVE_FILE = os.path.join(SAVE_DIR, "wallets.json")
 PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
 
 _lock = threading.RLock()
-_data = {"uptime": 0.0, "players": {}, "jackpot": None, "links": {}}   # links: other id -> the wallet it shares
+_data = {"uptime": 0.0, "players": {}, "jackpot": None, "links": {}, "feedId": 0}   # links: other id -> the wallet it shares
 _dirty = False
 _listeners = []                             # called (pid) after Jerry changes someone's money, so tables refresh
 _feed = []                                  # recent big wins across the casino, newest last
@@ -38,8 +38,8 @@ def _load():
             d = json.load(f)
         if isinstance(d, dict) and isinstance(d.get("players"), dict):
             _data = {"uptime": float(d.get("uptime", 0)), "players": d["players"], "jackpot": d.get("jackpot"),
-                     "links": d.get("links") or {}}
-            _feed[:] = d.get("feed", [])[-30:]
+                     "links": d.get("links") or {}, "feedId": int(d.get("feedId") or 0)}
+            _feed[:] = [_tidy(f) for f in d.get("feed", [])[-30:]]
             # Money that was out on the tables when the server stopped (bets, poker chips) goes back to its owners.
             back = 0
             for pid, amount in (d.get("escrow") or {}).items():
@@ -101,6 +101,20 @@ def _write(esc):
 def _changed():
     global _dirty
     _dirty = True
+
+
+_OLD_WORDING = [(re.compile(r"^a (\d+) at blackjack$"), r"with \1"), (re.compile(r"^Blackjack!$"), "with a blackjack")]
+
+
+def _tidy(f):
+    """Feed entries from before they had ids, or with the old wording ("a 21 at blackjack")."""
+    f = dict(f)
+    if not f.get("id"):
+        _data["feedId"] = _data.get("feedId", 0) + 1
+        f["id"] = _data["feedId"]
+    for pat, new in _OLD_WORDING:
+        f["text"] = pat.sub(new, str(f.get("text", "")))
+    return f
 
 
 def _main(pid):
@@ -217,7 +231,8 @@ def shout(pid, game, text, amount):
     """Put a big win in the feed every table shows."""
     with _lock:
         name = (_acct(pid) or {}).get("name", "Someone")
-        _feed.append({"name": name, "game": game, "text": text, "amount": int(amount), "at": int(time.time())})
+        _data["feedId"] = _data.get("feedId", 0) + 1
+        _feed.append({"id": _data["feedId"], "name": name, "game": game, "text": text, "amount": int(amount), "at": int(time.time())})
         del _feed[:-30]
         _changed()
 
@@ -400,6 +415,33 @@ def unlink(other):
         return _row(other, _data["players"][other]), None
 
 
+def feed_admin(op, fid=None, amount=None, text=None, name=None):
+    """Jerry's admin panel edits the Big wins list: delete one, clear all, or edit one. Returns (list, error)."""
+    with _lock:
+        if op == "clear":
+            _feed.clear()
+        elif op in ("delete", "edit"):
+            f = next((f for f in _feed if f.get("id") == fid), None)
+            if not f:
+                return None, "That win isn't in the list any more."
+            if op == "delete":
+                _feed.remove(f)
+            else:
+                if amount is not None:
+                    if amount < 0:
+                        return None, "Use a number of 0 or more."
+                    f["amount"] = int(amount)
+                if text is not None:
+                    f["text"] = str(text).strip()[:80]
+                if name is not None and str(name).strip():
+                    f["name"] = str(name).strip()[:20]
+        elif op != "list":
+            return None, "Unknown change."
+        if op != "list":
+            _changed()
+        return list(reversed(_feed)), None
+
+
 def on_change(fn):
     _listeners.append(fn)
 
@@ -449,6 +491,23 @@ def register(app, log):
             return jsonify(ok=False, error=err), 400
         log(f"casino: Jerry {'unlinked' if d.get('undo') else 'linked'} {d.get('other')} {'' if d.get('undo') else '-> ' + row['name']}")
         return jsonify(ok=True, player=row)
+
+    @app.route("/api/wallet/admin/feed", methods=["GET", "POST"])
+    def wallet_feed():
+        if not from_this_pc():
+            abort(403)
+        d = request.get_json(force=True, silent=True) or {} if request.method == "POST" else {}
+        try:
+            amount = int(float(d["amount"])) if d.get("amount") not in (None, "") else None
+            fid = int(d["id"]) if d.get("id") not in (None, "") else None
+        except (TypeError, ValueError):
+            return jsonify(ok=False, error="That isn't a number."), 400
+        rows, err = feed_admin(str(d.get("op", "list")), fid, amount, d.get("text"), d.get("name"))
+        if err:
+            return jsonify(ok=False, error=err), 400
+        if d.get("op") and d.get("op") != "list":
+            log(f"casino: Jerry {d.get('op')} big win {fid or ''}")
+        return jsonify(ok=True, feed=rows)
 
     @app.route("/api/wallet/admin/<op>", methods=["POST"])
     def wallet_admin(op):
