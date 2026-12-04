@@ -1,0 +1,347 @@
+"""ACE Casino wallet: everyone's play money (no real money, ever).
+
+Each player has one balance, kept by their player id: "d" + Discord id inside Discord (the ACE Games activity and
+the Hangout), or the random id a browser keeps in localStorage on the website. Everyone earns HOURLY dollars for
+every hour the games server has been running since they first walked into the casino: the first hour is paid the
+moment they arrive, the next after one more hour of server uptime, and so on (time the server is off doesn't count).
+
+Saved to server/saved/casino/wallets.json a few seconds after each change.
+
+Jerry (the Discord bot on this PC) sets, adds and takes money with the /api/wallet/admin/ routes. They only answer
+programs on this PC, never anything through the tunnel (same rule as Songbank's admin routes).
+"""
+import json
+import os
+import re
+import threading
+import time
+
+from flask import abort, jsonify, request
+
+HOURLY = int(os.environ.get("ACE_CASINO_HOURLY", "100"))
+MAX_BALANCE = 10 ** 12                      # a trillion: keeps numbers sane if Jerry gets carried away
+SAVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saved", "casino")
+SAVE_FILE = os.path.join(SAVE_DIR, "wallets.json")
+PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
+
+_lock = threading.RLock()
+_data = {"uptime": 0.0, "players": {}, "jackpot": None}
+_dirty = False
+_listeners = []                             # called (pid) after Jerry changes someone's money, so tables refresh
+_feed = []                                  # recent big wins across the casino, newest last
+
+
+def _load():
+    global _data
+    try:
+        with open(SAVE_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict) and isinstance(d.get("players"), dict):
+            _data = {"uptime": float(d.get("uptime", 0)), "players": d["players"], "jackpot": d.get("jackpot")}
+            _feed[:] = d.get("feed", [])[-30:]
+    except FileNotFoundError:
+        pass
+    except Exception as e:                  # a broken file must not stop the server: keep a copy and start fresh
+        print("wallets.json could not be read:", e, flush=True)
+        try:
+            os.replace(SAVE_FILE, SAVE_FILE + ".broken-" + time.strftime("%Y%m%d-%H%M%S"))
+        except OSError:
+            pass
+
+
+def _save():
+    global _dirty
+    with _lock:
+        if not _dirty:
+            return
+        text = json.dumps({**_data, "feed": _feed}, separators=(",", ":"))
+        _dirty = False
+    os.makedirs(SAVE_DIR, exist_ok=True)
+    tmp = SAVE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, SAVE_FILE)
+
+
+def _changed():
+    global _dirty
+    _dirty = True
+
+
+def _settle(acct):
+    """Pay any hourly money this player has earned since we last looked."""
+    hours = int((_data["uptime"] - acct["start"]) // 3600) + 1      # +1: the first hour is paid on arrival
+    if hours > acct["paid"]:
+        acct["balance"] = min(MAX_BALANCE, acct["balance"] + HOURLY * (hours - acct["paid"]))
+        acct["earned"] = acct.get("earned", 0) + HOURLY * (hours - acct["paid"])
+        acct["paid"] = hours
+        _changed()
+
+
+def _new(pid, name):
+    acct = {"name": name or "Player", "balance": 0, "start": _data["uptime"], "paid": 0, "joined": int(time.time()),
+            "earned": 0, "wagered": 0, "won": 0, "biggest": 0}
+    _data["players"][pid] = acct
+    _settle(acct)
+    _changed()
+    return acct
+
+
+def touch(pid, name=None):
+    """A player walked in (or did something): make their wallet if it's new, keep their name up to date,
+    pay what they've earned. Returns their balance."""
+    if not PLAYER_ID.match(pid or ""):
+        return 0
+    with _lock:
+        acct = _data["players"].get(pid)
+        if acct is None:
+            acct = _new(pid, name)
+        elif name and name != "Agent" and acct.get("name") != name:
+            acct["name"] = name
+            _changed()
+        _settle(acct)
+        return acct["balance"]
+
+
+def balance(pid):
+    with _lock:
+        acct = _data["players"].get(pid)
+        if not acct:
+            return 0
+        _settle(acct)
+        return acct["balance"]
+
+
+def next_pay_in(pid):
+    """Seconds of server uptime until this player's next hourly pay."""
+    with _lock:
+        acct = _data["players"].get(pid)
+        if not acct:
+            return 0
+        return max(0, int(acct["start"] + acct["paid"] * 3600 - _data["uptime"]))
+
+
+def take(pid, amount):
+    """Take a bet. False if they haven't got it."""
+    amount = int(amount)
+    if amount <= 0:
+        return False
+    with _lock:
+        acct = _data["players"].get(pid)
+        if not acct:
+            return False
+        _settle(acct)
+        if acct["balance"] < amount:
+            return False
+        acct["balance"] -= amount
+        acct["wagered"] = acct.get("wagered", 0) + amount
+        _changed()
+        return True
+
+
+def give(pid, amount, staked=0):
+    """Pay out `amount` (stake included). `staked` is what they bet, so a big win can go in the casino feed."""
+    amount = int(amount)
+    if amount <= 0:
+        return
+    with _lock:
+        acct = _data["players"].get(pid)
+        if not acct:
+            return
+        acct["balance"] = min(MAX_BALANCE, acct["balance"] + amount)
+        profit = amount - int(staked or 0)
+        if profit > 0:
+            acct["won"] = acct.get("won", 0) + profit
+            acct["biggest"] = max(acct.get("biggest", 0), profit)
+        _changed()
+
+
+def refund(pid, amount):
+    """Hand back a bet that never played (taken off the table, or the round was cancelled)."""
+    amount = int(amount)
+    if amount <= 0:
+        return
+    with _lock:
+        acct = _data["players"].get(pid)
+        if acct:
+            acct["balance"] = min(MAX_BALANCE, acct["balance"] + amount)
+            acct["wagered"] = max(0, acct.get("wagered", 0) - amount)
+            _changed()
+
+
+def shout(pid, game, text, amount):
+    """Put a big win in the feed every table shows."""
+    with _lock:
+        name = _data["players"].get(pid, {}).get("name", "Someone")
+        _feed.append({"name": name, "game": game, "text": text, "amount": int(amount), "at": int(time.time())})
+        del _feed[:-30]
+        _changed()
+
+
+def feed(n=8):
+    with _lock:
+        return list(reversed(_feed[-n:]))
+
+
+def jackpot(seed):
+    with _lock:
+        return int(_data.get("jackpot") or seed)
+
+
+def jackpot_add(amount, seed):
+    with _lock:
+        _data["jackpot"] = float(_data.get("jackpot") or seed) + amount
+        _changed()
+
+
+def jackpot_win(seed):
+    """Someone hit it: hand over the whole pot and start it again from the seed."""
+    with _lock:
+        won = int(_data.get("jackpot") or seed)
+        _data["jackpot"] = float(seed)
+        _changed()
+        return won
+
+
+def name_of(pid):
+    with _lock:
+        return _data["players"].get(pid, {}).get("name", "Someone")
+
+
+def leaders(n=10):
+    with _lock:
+        for a in _data["players"].values():
+            _settle(a)
+        rows = sorted(_data["players"].items(), key=lambda kv: -kv[1]["balance"])[:n]
+        return [{"name": a["name"], "balance": a["balance"], "discord": pid.startswith("d")} for pid, a in rows]
+
+
+# ---- Server uptime -----------------------------------------------------------------------------
+def uptime_loop(sleep):
+    """Count how long the server has been running (pass socketio.sleep). A gap longer than a minute (the PC was
+    asleep) only counts as a minute. Saves every few seconds when something changed."""
+    last = time.time()
+    while True:
+        sleep(5)
+        now = time.time()
+        with _lock:
+            _data["uptime"] += min(60.0, max(0.0, now - last))
+            _changed()
+        last = now
+        try:
+            _save()
+        except OSError as e:
+            print("wallets.json could not be saved:", e, flush=True)
+
+
+# ---- Admin (Jerry) -----------------------------------------------------------------------------
+def _find(target):
+    """Who Jerry means: a player id, a Discord id (with or without the "d"), a Discord mention, or a name."""
+    t = str(target or "").strip()
+    m = re.fullmatch(r"<@!?(\d+)>", t)
+    if m:
+        t = m.group(1)
+    players = _data["players"]
+    if t in players:
+        return t, None
+    if t.isdigit() and ("d" + t) in players:
+        return "d" + t, None
+    if t.isdigit() and 15 <= len(t) <= 22:
+        return "d" + t, None                          # a Discord account that hasn't been in yet: make its wallet
+    want = t.casefold()
+    found = [pid for pid, a in players.items() if a.get("name", "").casefold() == want]
+    if len(found) == 1:
+        return found[0], None
+    if len(found) > 1:
+        return None, f"{len(found)} players are called {t}. Use their Discord @mention or id instead."
+    return None, f"Nobody called {t} has been in the casino yet."
+
+
+def _row(pid, a):
+    return {"id": pid, "name": a["name"], "balance": a["balance"], "discord": pid[1:] if pid.startswith("d") and pid[1:].isdigit() else None,
+            "earned": a.get("earned", 0), "wagered": a.get("wagered", 0), "won": a.get("won", 0),
+            "biggest": a.get("biggest", 0), "joined": a.get("joined", 0)}
+
+
+def admin(op, target, amount=0, name=None):
+    """op: set / add / remove / get. Returns (row, error)."""
+    with _lock:
+        pid, err = _find(target)
+        if err:
+            return None, err
+        acct = _data["players"].get(pid) or _new(pid, name or ("Discord " + pid[1:][-4:]))
+        if name and acct["name"].startswith("Discord "):
+            acct["name"] = name
+        _settle(acct)
+        if op != "get":
+            amount = int(amount)
+            if amount < 0:
+                return None, "Use a number of 0 or more."
+            if op == "set":
+                acct["balance"] = min(MAX_BALANCE, amount)
+            elif op == "add":
+                acct["balance"] = min(MAX_BALANCE, acct["balance"] + amount)
+            elif op == "remove":
+                acct["balance"] = max(0, acct["balance"] - amount)
+            else:
+                return None, "Unknown change."
+            _changed()
+        row = _row(pid, acct)
+    if op != "get":
+        for fn in _listeners:
+            try:
+                fn(pid)
+            except Exception:
+                pass
+    return row, None
+
+
+def on_change(fn):
+    _listeners.append(fn)
+
+
+def register(app, log):
+    """HTTP routes: a player's own balance (the casino lobby), and Jerry's admin routes (this PC only)."""
+    _load()
+
+    def from_this_pc():
+        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
+                and not request.headers.get("Origin"))
+
+    @app.route("/api/wallet", methods=["POST"])
+    def wallet_me():
+        d = request.get_json(force=True, silent=True) or {}          # text/plain: no CORS preflight
+        pid = str(d.get("playerId", ""))
+        if not PLAYER_ID.match(pid):
+            return jsonify(error="bad player"), 400
+        name = re.sub(r"\s+", " ", str(d.get("name") or "")).strip()[:20] or None
+        bal = touch(pid, name)
+        return jsonify(balance=bal, hourly=HOURLY, nextPayIn=next_pay_in(pid), leaders=leaders(), feed=feed())
+
+    @app.route("/api/wallet/admin/list")
+    def wallet_list():
+        if not from_this_pc():
+            abort(403)
+        with _lock:
+            for a in _data["players"].values():
+                _settle(a)
+            rows = sorted((_row(p, a) for p, a in _data["players"].items()), key=lambda r: -r["balance"])
+            return jsonify(ok=True, players=rows, hourly=HOURLY, uptimeHours=round(_data["uptime"] / 3600, 2))
+
+    @app.route("/api/wallet/admin/<op>", methods=["POST"])
+    def wallet_admin(op):
+        if not from_this_pc():
+            abort(403)
+        if op not in ("set", "add", "remove", "get"):
+            abort(404)
+        d = request.get_json(force=True, silent=True) or {}
+        try:
+            amount = int(float(d.get("amount", 0) or 0))
+        except (TypeError, ValueError):
+            return jsonify(ok=False, error="That amount isn't a number."), 400
+        row, err = admin(op, d.get("target", ""), amount, d.get("name"))
+        if err:
+            return jsonify(ok=False, error=err), 400
+        if op != "get":
+            log(f"casino: Jerry {op} {amount:,} for {row['name']} (now {row['balance']:,})")
+        return jsonify(ok=True, player=row)

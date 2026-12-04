@@ -1,0 +1,346 @@
+"""ACE Casino blackjack: five seats against the dealer, six-deck shoe.
+
+Dealer stands on all 17s, blackjack pays 3 to 2, double on any first two cards (after a split too), split a pair
+once (split aces get one card each). The dealer checks for blackjack when showing an ace or a ten.
+
+Round: sit down and put a bet in the circle -> a countdown starts (everyone pressing Deal starts it sooner) ->
+each hand plays in turn (TURN_SECONDS each; someone who left stands) -> the dealer draws -> payouts -> next round.
+"""
+import time
+
+import wallet
+
+from .casino_base import CasinoTable, amount_of, money, shoe
+
+SEATS = 5
+BET_SECONDS = 15
+TURN_SECONDS = 25
+AWAY_SECONDS = 3           # a hand whose player has gone stands after this long
+DEALER_STEP = 0.9
+DONE_SECONDS = 6
+
+
+def value(cards):
+    """(total, soft) for a hand."""
+    total, aces = 0, 0
+    for c in cards:
+        r = c[0]
+        if r == "A":
+            total, aces = total + 11, aces + 1
+        elif r in "TJQK":
+            total += 10
+        else:
+            total += int(r)
+    while total > 21 and aces:
+        total, aces = total - 10, aces - 1
+    return total, aces > 0
+
+
+def is_bj(cards):
+    return len(cards) == 2 and value(cards)[0] == 21
+
+
+def ten(c):
+    return c[0] in "TJQK"
+
+
+class Blackjack(CasinoTable):
+    id = "blackjack"
+    name = "Blackjack"
+    tables = {"casino-blackjack-1": "Blackjack", "casino-blackjack-2": "Blackjack (second table)"}
+
+    def setup(self, s):
+        s.update({"phase": "open", "ends": 0, "seats": [None] * SEATS, "bets": [0] * SEATS, "ready": [],
+                  "hands": [[] for _ in range(SEATS)], "dealer": [], "hole": True, "turn": None,
+                  "shoe": shoe(6), "last": [0] * SEATS, "round": 0})
+
+    def _seat(self, s, pid):
+        return s["seats"].index(pid) if pid in s["seats"] else None
+
+    # ---- Moves -------------------------------------------------------------------------------
+    def act(self, room, s, pid, action, data):
+        seat = self._seat(s, pid)
+        if action == "sit":
+            try:
+                want = int(data.get("seat"))
+            except (TypeError, ValueError):
+                return "Pick a seat."
+            if not 0 <= want < SEATS:
+                return "Pick a seat."
+            if seat is not None:
+                if s["phase"] in ("play", "dealer") and s["hands"][seat]:
+                    return "Finish this hand first."
+                if s["bets"][seat]:
+                    return "Take your bet back before you move."
+            holder = s["seats"][want]
+            if holder and holder != pid:
+                if self.here(room, holder) or s["bets"][want] or s["hands"][want]:
+                    return "Someone's sitting there."
+                s["seats"][want] = None                      # they left: the seat's free
+            if seat is not None:
+                s["seats"][seat] = None
+            s["seats"][want] = pid
+            return None
+        if action == "leave":
+            if seat is None:
+                return None
+            if s["hands"][seat] and s["phase"] in ("play", "dealer"):
+                return "Finish this hand first."
+            wallet.refund(pid, s["bets"][seat])
+            s["bets"][seat] = 0
+            s["seats"][seat] = None
+            self._check_open(s)
+            return None
+        if seat is None:
+            return "Take a seat first."
+        if action in ("bet", "rebet", "clear", "deal"):
+            if s["phase"] not in ("open", "bets", "done"):
+                return "Wait for this hand to finish."
+            if action == "clear":
+                wallet.refund(pid, s["bets"][seat])
+                s["bets"][seat] = 0
+                self._check_open(s)
+                return None
+            if action == "deal":
+                if not s["bets"][seat]:
+                    return "Put a bet in your circle first."
+                if pid not in s["ready"]:
+                    s["ready"].append(pid)
+                if s["phase"] == "bets" and self._all_ready(room, s):
+                    self._deal(room, s)
+                return None
+            amount = s["last"][seat] if action == "rebet" else amount_of(data)
+            if not amount:
+                return "You didn't bet last hand." if action == "rebet" else "Pick a chip first."
+            if not wallet.take(pid, amount):
+                return f"You haven't got {money(amount)}. You have {money(wallet.balance(pid))}."
+            s["bets"][seat] += amount
+            if pid in s["ready"]:
+                s["ready"].remove(pid)
+            if s["phase"] == "open":
+                s["phase"], s["ends"] = "bets", time.time() + BET_SECONDS
+            return None
+        if action in ("hit", "stand", "double", "split"):
+            if s["phase"] != "play" or not s["turn"] or s["turn"][0] != seat:
+                return "It's not your turn."
+            return self._play(room, s, seat, action)
+        return "Unknown move."
+
+    def _all_ready(self, room, s):
+        betting = [s["seats"][i] for i in range(SEATS) if s["bets"][i] and s["seats"][i]]
+        return bool(betting) and all(q in s["ready"] or not self.here(room, q) for q in betting)
+
+    def _check_open(self, s):
+        if s["phase"] == "bets" and not any(s["bets"]):
+            s["phase"], s["ends"] = "open", 0
+
+    def _clear_round(self, s):
+        s["hands"] = [[] for _ in range(SEATS)]
+        s["dealer"] = []
+        s["turn"] = None
+        s["phase"], s["ends"] = "open", 0
+
+    # ---- The deal ----------------------------------------------------------------------------
+    def _draw(self, s):
+        if len(s["shoe"]) < 20:
+            s["shoe"] = shoe(6)
+        return s["shoe"].pop()
+
+    def _deal(self, room, s):
+        if len(s["shoe"]) < 75:
+            s["shoe"] = shoe(6)
+            self._log(s, "A fresh shoe goes in.")
+        s["round"] += 1
+        s["ready"] = []
+        s["hands"] = [[] for _ in range(SEATS)]
+        for i in range(SEATS):
+            if s["bets"][i] and s["seats"][i]:
+                s["hands"][i] = [{"cards": [], "bet": s["bets"][i], "done": False, "doubled": False,
+                                  "split": False, "result": None, "paid": 0}]
+                s["last"][i] = s["bets"][i]
+            elif s["bets"][i]:                               # nobody in the seat any more
+                s["bets"][i] = 0
+        s["bets"] = [0] * SEATS
+        s["dealer"] = []
+        s["hole"] = True
+        for _ in range(2):
+            for i in range(SEATS):
+                for h in s["hands"][i]:
+                    h["cards"].append(self._draw(s))
+            s["dealer"].append(self._draw(s))
+        up = s["dealer"][0]
+        if (up[0] == "A" or ten(up)) and is_bj(s["dealer"]):
+            s["hole"] = False
+            self._log(s, "The dealer has blackjack.", "bad")
+            self._finish(room, s)
+            return
+        for i in range(SEATS):
+            for h in s["hands"][i]:
+                if is_bj(h["cards"]):
+                    h["done"] = True
+                    h["result"] = "blackjack"
+        s["phase"] = "play"
+        s["turn"] = None
+        self._next_turn(room, s)
+
+    def _next_turn(self, room, s):
+        start = s["turn"] or (0, 0)
+        for i in range(start[0], SEATS):
+            for k, h in enumerate(s["hands"][i]):
+                if (i, k) < start:
+                    continue
+                if not h["done"]:
+                    s["turn"] = (i, k)
+                    s["ends"] = time.time() + TURN_SECONDS
+                    return
+        s["turn"] = None
+        s["phase"] = "dealer"
+        s["hole"] = False
+        s["ends"] = time.time() + DEALER_STEP
+
+    def _play(self, room, s, seat, action):
+        k = s["turn"][1]
+        hands = s["hands"][seat]
+        h = hands[k]
+        pid = s["seats"][seat]
+        if action == "hit":
+            h["cards"].append(self._draw(s))
+            total = value(h["cards"])[0]
+            if total > 21:
+                h["done"], h["result"] = True, "bust"
+            elif total == 21:
+                h["done"] = True
+        elif action == "stand":
+            h["done"] = True
+        elif action == "double":
+            if len(h["cards"]) != 2 or (h["split"] and h["cards"][0][0] == "A"):
+                return "You can only double on your first two cards."
+            if not wallet.take(pid, h["bet"]):
+                return f"You need another {money(h['bet'])} to double."
+            h["bet"] *= 2
+            h["doubled"] = True
+            h["cards"].append(self._draw(s))
+            h["done"] = True
+            if value(h["cards"])[0] > 21:
+                h["result"] = "bust"
+        elif action == "split":
+            c = h["cards"]
+            if len(hands) > 1 or len(c) != 2 or not (c[0][0] == c[1][0] or (ten(c[0]) and ten(c[1]))):
+                return "You can split a pair once."
+            if not wallet.take(pid, h["bet"]):
+                return f"You need another {money(h['bet'])} to split."
+            second = {"cards": [c.pop()], "bet": h["bet"], "done": False, "doubled": False, "split": True,
+                      "result": None, "paid": 0}
+            h["split"] = True
+            hands.append(second)
+            for hand in hands:
+                hand["cards"].append(self._draw(s))
+                if hand["cards"][0][0] == "A":           # split aces: one card each
+                    hand["done"] = True
+                elif value(hand["cards"])[0] == 21:
+                    hand["done"] = True
+            self._log(s, f"{self.name_of(room, pid)} splits.")
+        if h["done"]:
+            self._next_turn(room, s)
+        else:
+            s["ends"] = time.time() + TURN_SECONDS
+        return None
+
+    def _finish(self, room, s):
+        d_total = value(s["dealer"])[0]
+        d_bj = is_bj(s["dealer"])
+        for i in range(SEATS):
+            pid = s["seats"][i]
+            for h in s["hands"][i]:
+                total = value(h["cards"])[0]
+                bj = is_bj(h["cards"]) and not h["split"]
+                if h["result"] == "bust":
+                    back, res = 0, "bust"
+                elif d_bj:
+                    back, res = (h["bet"], "push") if bj else (0, "lose")
+                elif bj:
+                    back, res = h["bet"] + h["bet"] * 3 // 2, "blackjack"
+                elif d_total > 21 or total > d_total:
+                    back, res = h["bet"] * 2, "win"
+                elif total == d_total:
+                    back, res = h["bet"], "push"
+                else:
+                    back, res = 0, "lose"
+                h["result"], h["paid"] = res, back
+                if pid and back:
+                    self.pay(room, s, pid, back, h["bet"], "Blackjack!" if res == "blackjack" else f"a {total} at blackjack")
+                name = self.name_of(room, pid)
+                if res in ("win", "blackjack"):
+                    self._log(s, f"{name} wins {money(back - h['bet'])}" + (" with blackjack!" if res == "blackjack" else "."), "win")
+                elif res == "push":
+                    self._log(s, f"{name} pushes.")
+                else:
+                    self._log(s, f"{name} {'busts' if res == 'bust' else 'loses'} ({money(h['bet'])}).", "bad")
+        s["phase"], s["ends"] = "done", time.time() + DONE_SECONDS
+
+    def tick(self, room, now):
+        s = room.state
+        ph = s["phase"]
+        if ph == "bets" and (now >= s["ends"] or self._all_ready(room, s)):
+            if any(s["bets"]):
+                self._deal(room, s)
+            else:
+                s["phase"], s["ends"] = "open", 0
+            return True
+        if ph == "play" and s["turn"]:
+            seat = s["turn"][0]
+            pid = s["seats"][seat]
+            away = not (pid and self.here(room, pid))
+            if now >= s["ends"] or (away and now >= s["ends"] - TURN_SECONDS + AWAY_SECONDS):
+                self._play(room, s, seat, "stand")
+                return True
+            return False
+        if ph == "dealer" and now >= s["ends"]:
+            live = any(h["result"] not in ("bust", "blackjack") for hs in s["hands"] for h in hs)
+            total, soft = value(s["dealer"])
+            if live and total < 17:
+                s["dealer"].append(self._draw(s))
+                s["ends"] = now + DEALER_STEP
+            else:
+                self._finish(room, s)
+            return True
+        if ph == "done" and now >= s["ends"]:
+            keep = list(s["bets"])
+            self._clear_round(s)
+            s["bets"] = keep
+            for i, pid in enumerate(s["seats"]):              # people who walked off lose their seat
+                if pid and not self.here(room, pid) and not s["bets"][i]:
+                    s["seats"][i] = None
+            if any(s["bets"]):
+                s["phase"], s["ends"] = "bets", now + BET_SECONDS
+            return True
+        return False
+
+    # ---- View --------------------------------------------------------------------------------
+    def table_view(self, room, s, pid):
+        seats = []
+        for i in range(SEATS):
+            q = s["seats"][i]
+            seats.append({
+                "id": q, "name": self.name_of(room, q) if q else None, "away": bool(q) and not self.here(room, q),
+                "bet": s["bets"][i], "ready": q in s["ready"] if q else False,
+                "hands": [{**{k: h[k] for k in ("cards", "bet", "done", "doubled", "result", "paid")},
+                           "total": value(h["cards"])[0], "soft": value(h["cards"])[1]} for h in s["hands"][i]],
+            })
+        dealer = s["dealer"]
+        shown = dealer if not s["hole"] else (dealer[:1] + ["??"] if dealer else [])
+        me = self._seat(s, pid)
+        turn = s["turn"]
+        can = {}
+        if s["phase"] == "play" and turn and turn[0] == me:
+            h = s["hands"][me][turn[1]]
+            c = h["cards"]
+            can = {"double": len(c) == 2 and not (h["split"] and c[0][0] == "A"),
+                   "split": len(s["hands"][me]) == 1 and len(c) == 2 and (c[0][0] == c[1][0] or (ten(c[0]) and ten(c[1])))}
+        return {
+            "phase": s["phase"], "left": max(0.0, round(s["ends"] - time.time(), 1)) if s["ends"] else None,
+            "duration": BET_SECONDS if s["phase"] == "bets" else TURN_SECONDS,
+            "seats": seats, "mySeat": me, "turn": list(turn) if turn else None, "can": can,
+            "dealer": shown, "dealerTotal": value(dealer)[0] if dealer and not s["hole"] else (value(dealer[:1])[0] if dealer else None),
+            "lastBet": s["last"][me] if me is not None else 0, "round": s["round"],
+        }
