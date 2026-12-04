@@ -3,9 +3,11 @@
   "server": "/api/hangoutbuild/list",
   "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
-    { "id": "lounge", "name": "Lounge" },
-    { "id": "arcade", "name": "Arcade" },
-    { "id": "trophies", "name": "Trophy Room" },
-    { "id": "casino", "name": "Casino", "v": "20261204c" }
+    { "id": "lounge", "name": "Lounge", "hall": false },
+    { "id": "arcade", "name": "Arcade", "hall": false },
+    { "id": "trophies", "name": "Trophy Room", "hall": false },
+    { "id": "casino", "name": "Casino", "v": "20261204c", "hall": false },
+    { "id": "hallway", "name": "Hallway", "hall": false },
+    { "id": "cinema", "name": "Cinema" }
   ]
 }

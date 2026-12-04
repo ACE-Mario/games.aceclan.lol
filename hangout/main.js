@@ -6,7 +6,7 @@ import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS,
 import { makeKit } from "./kit.js";
 import { Voice } from "./voice.js";
 
-const V = "20261204d";
+const V = "20261204h";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -19,7 +19,8 @@ const parentDC = (() => { try { return window.parent !== window && window.parent
 const canvas = $("world");
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: "high-performance" });
+  // alpha: a room can cut a see-through hole in the canvas (kit.hole) to show a web page lined up behind it (the cinema's YouTube player).
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, alpha: true, powerPreference: "high-performance" });
 } catch (e) {
   $("boot").innerHTML = `<div class="boot-card"><h1>ACE Hangout</h1><p>Your browser couldn't start 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.</p><a class="btn" href="../">Back to ACE Games</a></div>`;
   throw e;
@@ -49,7 +50,7 @@ const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
 const player = { x: 0, z: 0, y: 0, vy: 0, f: 0, speed: 0 };
 const cam = { yaw: 0, pitch: 0.32, dist: mobile ? 6.2 : 5.6, want: 5.6 };
 const S = {
-  areas: new Map(), order: [], start: "lounge", hidden: new Set(), built: new Map(), area: null, R: null,
+  areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockN: 0, hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
   links: new Map(), paused: false, hooks: { area: [], frame: [], state: [] },
@@ -75,6 +76,29 @@ const engine = {
   clan: () => clan(),
   // A door with an id ("lounge.north") can be linked to a door in another room by the world map (rooms.json "world").
   linkOf: id => { const t = S.links.get(id); return t ? { to: t.split(".")[0], door: t } : null; },
+  /** Every room: [{ id, name, hall }] (hall: false keeps a room off the hallway). The hallway builds its doors from this. */
+  areas: () => [...S.areas.values()].filter(a => !a.id.startsWith("build-")).map(a => ({ id: a.id, name: a.name, hall: a.hall, saved: a.file === "_data.js" })),
+  /** Every door id the world map links to something ("lounge.north", "myroom.3"). */
+  linkedDoors: () => [...S.links.keys()],
+  /** Ask the games server to change something in the hangout (room modules: type "screen" etc.). Resolves to the error text or null. */
+  action: (area, type, data) => new Promise(res => {
+    if (!S.connected || area !== S.area) { res("The games server is offline."); return; }
+    S.socket.emit("action", { ...data, type, area }, r => res(r && r.error ? r.error : null));
+  }),
+  /** The latest server state (rooms read their own part of it, e.g. state.screens[area]). */
+  state: () => S.lastState,
+  /** Seconds on the games server's clock (for things everyone must see at the same moment, like a film's position). */
+  serverTime: () => Date.now() / 1000 + S.clockOffset,
+  /** Put yourself somewhere in the room you're in (a cinema seat), facing a way, and maybe play an emote ("sit"). */
+  teleport(area, p) {
+    if (area !== S.area) return;
+    player.x = p.x; player.z = p.z; player.y = 0; player.vy = 0;
+    if (p.facing !== undefined) { player.f = p.facing; cam.yaw = p.facing + Math.PI; }
+    sendMove(true);
+  },
+  emote: e => emote(e),
+  /** The 3D view's camera and canvas (a room lining a web page up with a screen, like the cinema's YouTube player). */
+  camera, canvas,
 };
 
 async function loadAreas() {
@@ -103,16 +127,26 @@ async function loadAreas() {
 
 /** Rooms: [{ id, name, file (module in rooms/, default <id>.js), v, data (object or URL, passed to build(kit, data)) }]. */
 function addAreas(rooms) {
+  let changed = false;
   for (const a of rooms) {
     if (!/^[a-z0-9-]{1,24}$/.test(a.id || "")) continue;
-    if (!S.areas.has(a.id)) S.order.push(a.id);
-    S.areas.set(a.id, { id: a.id, name: a.name || a.id, file: a.file || a.id + ".js", v: a.v || V, data: a.data });
+    const old = S.areas.get(a.id);
+    if (!old) S.order.push(a.id);
+    if (!old || old.name !== (a.name || a.id)) changed = changed || !a.id.startsWith("build-");
+    S.areas.set(a.id, { id: a.id, name: a.name || a.id, file: a.file || a.id + ".js", v: a.v || V, data: a.data, hall: a.hall !== false });
   }
+  if (changed) staleHall();
+}
+/** The hallway grows a door for every room, so it's built again when rooms or door links change. */
+function staleHall() {
+  for (const id of S.built.keys()) if (id === "hallway" || id === "lounge") { if (S.area !== id) S.built.delete(id); else S.hallStale = true; }
 }
 /** Door links: [{ a: "lounge.north", b: "casino.main" }], both ways. */
 function setLinks(links) {
+  const before = JSON.stringify([...S.links]);
   S.links.clear();
   for (const l of links) if (l && l.a && l.b) { S.links.set(String(l.a), String(l.b)); S.links.set(String(l.b), String(l.a)); }
+  if (JSON.stringify([...S.links]) !== before) staleHall();
 }
 
 async function build(id) {
@@ -145,6 +179,7 @@ async function enterArea(id, from, toDoor) {
   }
   endFocus(true); clearHover();
   if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); }
+  if (S.hallStale && S.area && S.area !== id && (S.area === "hallway" || S.area === "lounge")) { S.built.delete(S.area); S.hallStale = false; }
   S.area = id; S.R = R;
   scene.add(R.root);
   scene.background = new THREE.Color(R.sky?.color || "#0b0a12");
@@ -155,6 +190,7 @@ async function enterArea(id, from, toDoor) {
   cam.yaw = at.facing + Math.PI;
   S.doorCool = 0.8; S.onDoor = door || null;
   R.enters.forEach(fn => safe(fn));
+  if (S.lastState) R.states.forEach(fn => safe(fn, S.lastState));
   $("areaName").textContent = engine.areaName(id);
   if (S.connected) S.socket.emit("action", { type: "area", area: id, p: [player.x, player.z, player.f] });
   sendMove(true);
@@ -529,6 +565,12 @@ function person(p) {
 }
 
 function onState(s) {
+  S.lastState = s;
+  if (typeof s.now === "number") {                 // the server's clock, smoothed (a film's position is worked out from it)
+    const off = s.now - Date.now() / 1000;
+    S.clockOffset = S.clockN++ ? S.clockOffset + (off - S.clockOffset) * (Math.abs(off - S.clockOffset) > 2 ? 1 : 0.25) : off;
+  }
+  if (S.R) S.R.states.forEach(fn => safe(fn, s));
   const ids = new Set();
   for (const p of s.people || []) {
     if (p.id === me.id) continue;

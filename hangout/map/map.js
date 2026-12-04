@@ -51,7 +51,8 @@ export async function mountMap(root, api) {
   let dirty = false;
   const stub = { mobile: false, hasArea: id => rooms.has(id), areaName: id => rooms.get(id)?.name || id, isHidden: () => false, launch() {}, sendCustom() {},
     me: () => ({ id: "map", name: "Map", look: {} }), peopleIn: () => [], toast() {}, panel: () => ({ el: document.createElement("div"), close() {} }),
-    clan: () => new Promise(() => {}), linkOf: () => null };
+    clan: () => new Promise(() => {}), linkOf: () => null,
+    areas: () => [...rooms.values()].map(r => ({ id: r.id, name: r.name, hall: r.meta?.hall, saved: r.saved })), linkedDoors: () => [] };
 
   async function load() {
     const [list, data] = await Promise.all([fetch(new URL("../rooms/rooms.json", import.meta.url), { cache: "no-cache" }).then(r => r.json()), api.data()]);

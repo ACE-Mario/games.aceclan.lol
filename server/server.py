@@ -21,6 +21,7 @@ import time
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from flask_socketio import SocketIO, join_room
 
+import cinema
 import discord_auth
 import songbank
 import wallet
@@ -62,6 +63,7 @@ def log(msg):
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
+cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
@@ -634,7 +636,7 @@ def close_with_us(proc):
     info.BasicLimitInformation.LimitFlags = 0x2000          # kill the tunnel when this process ends
     k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
     k32.AssignProcessToJobObject(job, int(proc._handle))
-    globals()["_tunnel_job"] = job                          # keep the handle open while we run
+    globals().setdefault("_jobs", []).append(job)            # keep the handle open while we run
 
 
 def start_tunnel():
@@ -660,6 +662,10 @@ if __name__ == "__main__":
     logging.getLogger("werkzeug").addFilter(QuietHealth())
     if not local:
         start_tunnel()
+    mtx = cinema.start_mediamtx(log, close_with_us)         # OBS live streams into the Hangout cinema (if installed)
+    if mtx:
+        atexit.register(mtx.terminate)
+    socketio.start_background_task(cinema.live_loop, socketio.sleep)
     socketio.start_background_task(cleanup_loop)
     socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
