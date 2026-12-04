@@ -250,7 +250,7 @@ window.Casino = (() => {
     $("dock").innerHTML = "";
   }
   function goFloor() {
-    if (EMBED) { parent.postMessage({ type: "ace-casino-close" }, "*"); return; }
+    if (EMBED) { leaveTable(); parent.postMessage({ type: "ace-casino-close" }, "*"); return; }
     history.pushState(null, "", "./");
     showFloor();
   }
@@ -387,5 +387,5 @@ window.Casino = (() => {
     else showFloor();
   }
 
-  return { register, boot, money, short, esc, GAMES };
+  return { register, boot, money, short, esc, GAMES, leave: leaveTable };   // leave: the Hangout stands you up when it closes a table
 })();
