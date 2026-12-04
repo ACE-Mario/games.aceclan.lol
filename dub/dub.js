@@ -536,8 +536,18 @@
   function uploader() {
     const box = modal(`
       <h2>Upload a clip</h2>
-      <p class="muted small">Your own video only: a League clip, something you filmed. Up to 60 seconds. ACE finds the talking; check the lines, type what's said, and save.</p>
-      <label class="field">Video <input id="upFile" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v"></label>
+      <p class="muted small">Pick a video file. If it's longer than 60 seconds, you choose the part you want and ACE cuts it out here. Then ACE finds the talking; check the lines, type what's said, and save.</p>
+      <label class="field">Video <input id="upFile" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v,.mkv"></label>
+      <div id="upTrim" class="up-trim" hidden>
+        <video id="upSrc" class="up-video" playsinline controls></video>
+        <div class="trim-bar"><canvas id="trimBar" width="1000" height="44"></canvas></div>
+        <div class="trim-row">
+          <label class="field">Start <input id="trimStart" type="range" min="0" step="0.1" value="0"></label>
+          <label class="field">Length <input id="trimLen" type="range" min="2" max="60" step="0.5" value="30"></label>
+        </div>
+        <p id="trimInfo" class="small"></p>
+        <div class="row"><button id="trimPlay" class="btn" type="button">▶ Preview this part</button><button id="trimHere" class="btn" type="button">Start from the video's position</button><button id="trimCut" class="btn primary" type="button">✂ Cut this part</button></div>
+      </div>
       <div id="upEdit" hidden>
         <label class="field">Title <input id="upTitle" maxlength="40" placeholder="e.g. Baron steal gone wrong"></label>
         <video id="upVideo" class="up-video" playsinline controls></video>
@@ -548,25 +558,131 @@
       </div>
       <p id="upNote" class="muted small"></p>
       <div class="row end"><button class="btn" type="button" data-close>Cancel</button><button id="upSave" class="btn primary" type="button" disabled>Save clip</button></div>`);
-    let file = null, pcm = null, dur = 0, lines = [], feat = null, sel = -1;
+    let file = null, fileExt = "mp4", pcm = null, dur = 0, lines = [], feat = null, sel = -1;
     const note = t => { box.querySelector("#upNote").textContent = t; };
     const v = box.querySelector("#upVideo"), wave = box.querySelector("#upWave");
+    const srcV = box.querySelector("#upSrc"), tS = box.querySelector("#trimStart"), tL = box.querySelector("#trimLen");
+    let srcDur = 0, cutting = false;
     box.querySelector("#upFile").addEventListener("change", async e => {
-      file = e.target.files[0];
-      if (!file) return;
-      const ext = (file.name.split(".").pop() || "").toLowerCase();
-      if (!["mp4", "webm", "mov", "m4v"].includes(ext)) return note("Pick an MP4, WebM or MOV video.");
-      if (file.size > 40e6) return note("That video is over 40 MB. Trim it shorter first.");
+      const f = e.target.files[0];
+      if (!f || cutting) return;
+      const ext = (f.name.split(".").pop() || "").toLowerCase();
+      if (!["mp4", "webm", "mov", "m4v", "mkv"].includes(ext)) return note("Pick an MP4, WebM, MOV or MKV video.");
+      box.querySelector("#upEdit").hidden = true;
+      box.querySelector("#upTrim").hidden = true;
+      box.querySelector("#upSave").disabled = true;
       note("Loading the video…");
-      v.src = URL.createObjectURL(file);
+      srcV.src = URL.createObjectURL(f);
+      await new Promise(r => { srcV.onloadedmetadata = r; srcV.onerror = r; });
+      srcDur = srcV.duration || 0;
+      if (!srcDur || !isFinite(srcDur)) return note("That video won't play in this browser. Try an MP4.");
+      if (srcDur <= 60.5 && f.size <= 40e6 && ext !== "mkv") return useClip(f, ext === "m4v" ? "mp4" : ext, f.name);
+      // Too long (or too big) to upload whole: choose a part and cut it here.
+      tS.max = Math.max(0, srcDur - 2).toFixed(1);
+      tL.max = Math.min(60, srcDur).toFixed(1);
+      tL.value = Math.min(30, srcDur);
+      tS.value = 0;
+      box.querySelector("#upTrim").hidden = false;
+      box.dataset.name = f.name;
+      trimDraw();
+      note(`That video is ${clock(srcDur)} long. Clips can be up to 60 seconds: pick the part you want, then press Cut.`);
+    });
+    const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+    const part = () => { const a = Math.min(+tS.value, srcDur - 1), l = Math.min(+tL.value, 60, srcDur - a); return [a, l]; };
+    function trimDraw() {
+      const c = box.querySelector("#trimBar"), g = c.getContext("2d"), W = c.width, H = c.height;
+      const [a, l] = part(), x = t => t / srcDur * W;
+      g.fillStyle = "#13111e"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "rgba(167,139,250,.35)"; g.fillRect(x(a), 0, Math.max(3, x(l)), H);
+      g.fillStyle = "#a78bfa"; g.fillRect(x(a) - 2, 0, 4, H); g.fillRect(x(a + l) - 2, 0, 4, H);
+      g.fillStyle = "#ff4655"; g.fillRect(x(srcV.currentTime || 0) - 1, 0, 2, H);
+      box.querySelector("#trimInfo").textContent = `Cutting ${clock(a)} to ${clock(a + l)} (${l.toFixed(1)} seconds)`;
+    }
+    tS.addEventListener("input", () => { srcV.currentTime = +tS.value; trimDraw(); });
+    tL.addEventListener("input", trimDraw);
+    srcV.addEventListener("timeupdate", () => { if (!box.querySelector("#upTrim").hidden) trimDraw(); });
+    box.querySelector("#trimBar").addEventListener("pointerdown", e => {
+      const r = e.target.getBoundingClientRect();
+      srcV.currentTime = Math.max(0, Math.min(srcDur, (e.clientX - r.left) / r.width * srcDur));
+      trimDraw();
+    });
+    box.querySelector("#trimHere").addEventListener("click", () => { tS.value = Math.min(+tS.max, srcV.currentTime || 0); trimDraw(); });
+    let previewT = 0;
+    box.querySelector("#trimPlay").addEventListener("click", () => {
+      const [a, l] = part();
+      srcV.currentTime = a; srcV.play();
+      clearTimeout(previewT); previewT = setTimeout(() => srcV.pause(), l * 1000);
+    });
+    // The cut plays the chosen part once in real time and records the picture and sound.
+    let srcNode = null;
+    box.querySelector("#trimCut").addEventListener("click", async () => {
+      if (cutting) return;
+      const [a, l] = part();
+      const cap = srcV.captureStream ? srcV.captureStream() : srcV.mozCaptureStream ? srcV.mozCaptureStream() : null;
+      if (!cap || !window.MediaRecorder) return note("This browser can't cut videos. Try Chrome or Edge, or trim it in another app first.");
+      const types = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4;codecs=avc1,mp4a", "video/mp4"];
+      const type = types.find(t => MediaRecorder.isTypeSupported(t));
+      if (!type) return note("This browser can't cut videos. Try Chrome or Edge, or trim it in another app first.");
+      cutting = true;
+      clearTimeout(previewT);
+      $("modal").dataset.lock = "1";
+      const btns = box.querySelectorAll("#upTrim button, #upFile");
+      btns.forEach(b => { b.disabled = true; });
+      // Sound goes through Web Audio so the recording gets it at full volume.
+      const c = E.audio();
+      if (!srcNode) { srcNode = c.createMediaElementSource(srcV); srcNode.connect(c.destination); }
+      const dest = c.createMediaStreamDestination();
+      srcNode.connect(dest);
+      const stream = new MediaStream([...cap.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      srcV.pause();
+      srcV.currentTime = a;
+      await new Promise(r => { const done = () => { srcV.removeEventListener("seeked", done); r(); }; srcV.addEventListener("seeked", done); setTimeout(done, 3000); });
+      const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 3_000_000, audioBitsPerSecond: 128_000 });
+      const parts = [];
+      rec.ondataavailable = ev => { if (ev.data && ev.data.size) parts.push(ev.data); };
+      const stopped = new Promise(r => { rec.onstop = r; });
+      rec.start(500);
+      await srcV.play().catch(() => {});
+      await new Promise(r => {
+        const tick = () => {
+          const k = (srcV.currentTime - a) / l;
+          note(`Cutting… ${Math.min(100, Math.max(0, Math.round(k * 100)))}% (it plays through once)`);
+          if (srcV.currentTime >= a + l || srcV.ended) return r();
+          setTimeout(tick, 100);
+        };
+        tick();
+      });
+      srcV.pause();
+      rec.stop();
+      await stopped;
+      srcNode.disconnect(dest);
+      cutting = false;
+      delete $("modal").dataset.lock;
+      btns.forEach(b => { b.disabled = false; });
+      const ext = type.startsWith("video/mp4") ? "mp4" : "webm";
+      const blob = new Blob(parts, { type: type.split(";")[0] });
+      if (blob.size > 40e6) return note("That part came out over 40 MB. Pick a shorter part.");
+      const name = (box.dataset.name || "clip").replace(/\.[^.]+$/, "");
+      box.querySelector("#upTrim").hidden = true;
+      useClip(blob, ext, name, `${name} ${clock(a)}`);
+    });
+    async function useClip(blob, ext, name, title) {
+      file = blob; fileExt = ext;
+      note("Loading the video…");
+      v.src = URL.createObjectURL(blob);
       await new Promise(r => { v.onloadedmetadata = r; v.onerror = r; });
       dur = v.duration || 0;
+      if (dur === Infinity) {                // recorded WebM has no length written in; find it
+        v.currentTime = 1e6;
+        await new Promise(r => { v.ontimeupdate = () => { v.ontimeupdate = null; r(); }; setTimeout(r, 2000); });
+        dur = v.duration; v.currentTime = 0;
+      }
       if (!dur || !isFinite(dur)) return note("That video won't play in this browser. Try an MP4.");
-      if (dur > 60.5) return note(`That video is ${Math.round(dur)} seconds. Trim it to 60 seconds or less.`);
+      if (dur > 60.5) return note(`That video is ${Math.round(dur)} seconds. Clips can be up to 60.`);
       note("Finding the talking…");
       try {
         const c = E.audio();
-        const audioBuf = await c.decodeAudioData(await file.arrayBuffer());
+        const audioBuf = await c.decodeAudioData(await blob.arrayBuffer());
         const mono = new Float32Array(audioBuf.length);
         for (let ch = 0; ch < audioBuf.numberOfChannels; ch++) {
           const d = audioBuf.getChannelData(ch);
@@ -579,12 +695,12 @@
       feat = E.analyze(E.resample(pcm, E.RATE, 11025), 11025);
       lines = E.findLines(pcm, E.RATE).filter(l => l.t + l.d <= dur + 0.05);
       if (!lines.length) lines = [{ t: Math.min(1, dur / 4), d: Math.min(2.5, dur / 2), text: "" }];
-      box.querySelector("#upTitle").value = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
+      box.querySelector("#upTitle").value = (title || name.replace(/\.[^.]+$/, "")).slice(0, 40);
       box.querySelector("#upEdit").hidden = false;
       box.querySelector("#upSave").disabled = false;
       note(`Found ${lines.length} line${lines.length === 1 ? "" : "s"}. Check them, type the words (so subtitles show), and remove any that aren't voices.`);
       draw(); list();
-    });
+    }
     function draw() {
       const g = wave.getContext("2d"), Wd = wave.width, Hd = wave.height;
       g.clearRect(0, 0, Wd, Hd);
@@ -662,8 +778,7 @@
       const btn = box.querySelector("#upSave");
       btn.disabled = true;
       $("modal").dataset.lock = "1";
-      const ext = (file.name.split(".").pop() || "mp4").toLowerCase();
-      const up = await upload(file, { kind: "clip", ext: ext === "m4v" ? "mp4" : ext }, k => note(`Uploading… ${Math.round(k * 100)}%`));
+      const up = await upload(file, { kind: "clip", ext: fileExt }, k => note(`Uploading… ${Math.round(k * 100)}%`));
       if (!up || !up.id) { delete $("modal").dataset.lock; btn.disabled = false; return note((up && up.error) || "The upload failed."); }
       note("Saving the lines…");
       const out = lines.map(l => ({ t: +l.t.toFixed(2), d: +l.d.toFixed(2), text: l.text.trim(), ref: E.reference(pcm, E.RATE, l.t, l.d) }));

@@ -46,7 +46,10 @@ those come back).
   - Clan clips: anyone can upload their own short video in the lobby (60 s, 40 MB); the page finds the talking, the
     uploader fixes the lines and types the words. Saved on the PC in `server/saved/dub/clips/` (not git). Takes are
     WAV files in `server/saved/dub/takes/<room>/`, deleted after 6 hours. Both go through `/api/dub/upload` and come
-    back from `/api/dub/asset/...`.
+    back from `/api/dub/asset/...`. A longer video (a scene from a show, say) can be dropped in too: the uploader
+    picks up to 60 seconds of it and the browser cuts that part out (it plays through once) before uploading.
+  - `library/`: the clip library page Jerry shows at `/dub_clips` (owner only): watch, rename, fix lines, hide from
+    the games, delete. Jerry calls the games server's PC-only `/api/dub/admin/...` routes.
   - Mic in Discord: the picker's game frame allows the microphone. If Discord still won't give the page the mic,
     "Open in my browser" moves the player's seat to a browser tab (a one-time link) and they stay in the call.
 - `hunted/`: ACE Hunted, a quiz game show (Game shows shelf) for 1 to 4 contestants against the Hunter (the computer

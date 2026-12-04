@@ -209,3 +209,6 @@ body.dub-page.in-stage .room-top .status { display: none; }
 }
 .wrap-card { padding-bottom: 0; }
 .wrap-card .podium { margin-top: 6px; }
+.trim-bar canvas { width: 100%; height: 36px; border-radius: 8px; margin-top: 8px; cursor: pointer; display: block; }
+.trim-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.trim-row input[type=range] { width: 100%; accent-color: #a78bfa; }
