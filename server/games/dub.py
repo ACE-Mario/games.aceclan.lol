@@ -100,7 +100,8 @@ def load_clip(cid):
         return None
 
 
-def all_clips():
+def all_clips(include_hidden=True):
+    """Every saved clip, newest first. Clips hidden in Jerry's clip library stay on the PC but leave the games."""
     out = []
     try:
         names = os.listdir(CLIP_DIR)
@@ -108,7 +109,7 @@ def all_clips():
         return out
     for cid in names:
         meta = load_clip(cid)
-        if meta:
+        if meta and (include_hidden or not meta.get("hidden")):
             out.append(meta)
     out.sort(key=lambda m: -m.get("added", 0))
     return out
@@ -153,6 +154,78 @@ def clean_clip_lines(lines, dur):
     return out
 
 
+def library_save(data):
+    """Jerry's clip library: rename a clip, hide it from the games, or change its lines. Returns (meta, error)."""
+    old = load_clip(data.get("id"))
+    if not old:
+        return None, "That clip has gone."
+    meta = dict(old)
+    if "title" in data:
+        meta["title"] = clean(data.get("title"), 40) or "Untitled clip"
+    if "hidden" in data:
+        if data.get("hidden"):
+            meta["hidden"] = True
+        else:
+            meta.pop("hidden", None)
+    if "lines" in data:
+        lines = clean_clip_lines(data.get("lines"), float(old.get("dur") or MAX_CLIP_SECONDS))
+        if not lines:
+            return None, "A clip needs at least one line."
+        meta["lines"] = lines
+    meta["edited"] = time.time()
+    save_clip_meta(meta)
+    return meta, None
+
+
+def library_delete(cid):
+    meta = load_clip(cid)
+    if not meta:
+        return "That clip has gone already."
+    shutil.rmtree(os.path.join(CLIP_DIR, meta["id"]), ignore_errors=True)
+    return None
+
+
+def register_admin(app, log_fn):
+    """Jerry's clip library routes (/api/dub/admin/...). Like the casino's admin routes, they only answer programs
+    on this PC, never anything through the tunnel. Jerry (bot.py, /dub_clips) calls them and serves the page."""
+    from flask import abort, jsonify, request
+
+    def from_this_pc():
+        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
+                and not request.headers.get("Cf-Connecting-Ip") and not request.headers.get("Origin"))
+
+    @app.route("/api/dub/admin/clips")
+    def dub_admin_clips():
+        if not from_this_pc():
+            abort(403)
+        return jsonify(ok=True, clips=all_clips(), folder=CLIP_DIR)
+
+    @app.route("/api/dub/admin/save", methods=["POST"])
+    def dub_admin_save():
+        if not from_this_pc():
+            abort(403)
+        d = request.get_json(force=True, silent=True) or {}
+        try:
+            meta, err = library_save(d)
+        except OSError as e:
+            meta, err = None, f"Couldn't save the clip ({e.strerror or e})."
+        if err:
+            return jsonify(ok=False, error=err), 400
+        log_fn(f"dub: Jerry updated the clip {meta['title']} ({meta['id']}){' (hidden)' if meta.get('hidden') else ''}")
+        return jsonify(ok=True, clip=meta)
+
+    @app.route("/api/dub/admin/delete", methods=["POST"])
+    def dub_admin_delete():
+        if not from_this_pc():
+            abort(403)
+        d = request.get_json(force=True, silent=True) or {}
+        err = library_delete(str(d.get("id", "")))
+        if err:
+            return jsonify(ok=False, error=err), 400
+        log_fn(f"dub: Jerry deleted the clip {d.get('id')}")
+        return jsonify(ok=True)
+
+
 def tidy_files(now=None):
     """Delete takes older than 6 hours and clip uploads that were never saved (an hour)."""
     now = now or time.time()
@@ -188,7 +261,7 @@ class Dub(SeatedGame):
 
     @property
     def options(self):
-        n = len(all_clips())
+        n = len(all_clips(False))
         return {
             "pack": [("originals", f"ACE originals ({len(scenes())} scenes)"),
                      ("clips", f"Clan clips ({n} uploaded)" if n else "Clan clips (none yet: upload one in the lobby)")],
@@ -205,7 +278,7 @@ class Dub(SeatedGame):
         if "originals" in packs:
             pool += [("orig", sc["id"], sc) for sc in scenes()]
         if "clips" in packs:
-            pool += [("clip", c["id"], c) for c in all_clips()]
+            pool += [("clip", c["id"], c) for c in all_clips(False)]
         random.shuffle(pool)
         out = []
         want = int(opts["rounds"])
@@ -551,6 +624,8 @@ class Dub(SeatedGame):
         meta = {"id": cid, "title": title, "by": owner, "byName": (old or {}).get("byName") or self._name(room, pid),
                 "dur": dur, "ext": ext, "src": f"c/{cid}/video.{ext}", "added": (old or {}).get("added") or time.time(),
                 "lines": lines}
+        if (old or {}).get("hidden"):
+            meta["hidden"] = True
         try:
             save_clip_meta(meta)
         except OSError as e:
@@ -581,7 +656,7 @@ class Dub(SeatedGame):
         out = {"now": now * 1000,
                "clips": [{"id": c["id"], "title": c["title"], "byName": c.get("byName", ""), "dur": c["dur"],
                           "lines": len(c["lines"]), "mine": c.get("by") == pid, "src": c["src"]}
-                         for c in all_clips()]}
+                         for c in all_clips(False)]}
         if not s["started"]:
             return out
         r = self._cur(s)
