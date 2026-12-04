@@ -8,6 +8,11 @@ from .bingo import Bingo
 from .board import Board
 from .bomb import Bomb
 from .canasta import Canasta
+from .casino_blackjack import Blackjack
+from .casino_craps import Craps
+from .casino_holdem import Holdem
+from .casino_rounds import Baccarat, MoneyWheel, Roulette
+from .casino_slots import Slots
 from .casefiles import CaseFiles
 from .crown import Crown
 from .dice import Dice
@@ -33,4 +38,5 @@ from .whoami import WhoAmI
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
-                            Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(), Hangout(), HangoutBuild())}
+                            Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
+                            Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), Hangout(), HangoutBuild())}
