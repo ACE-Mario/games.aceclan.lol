@@ -48,6 +48,10 @@ those come back).
     WAV files in `server/saved/dub/takes/<room>/`, deleted after 6 hours. Both go through `/api/dub/upload` and come
     back from `/api/dub/asset/...`. A longer video (a scene from a show, say) can be dropped in too: the uploader
     picks up to 60 seconds of it and the browser cuts that part out (it plays through once) before uploading.
+  - YouTube clips: paste a link in the uploader, pick up to 60 seconds and mark the lines (with how each is said).
+    Only the video id and times are saved; the game plays it in YouTube's embedded player (IFrame Player API) with
+    the volume down on dubbed lines, and nothing is drawn over the player (subtitles and the lane sit below it).
+    Discord blocks YouTube inside activities, so there the page offers "Open in my browser". No "Save video" for them.
   - `library/`: the clip library page Jerry shows at `/dub_clips` (owner only): watch, rename, fix lines, hide from
     the games, delete. Jerry calls the games server's PC-only `/api/dub/admin/...` routes.
   - Mic in Discord: the picker's game frame allows the microphone. If Discord still won't give the page the mic,

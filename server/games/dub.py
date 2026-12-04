@@ -15,6 +15,10 @@ clan clips: short videos people in the room upload themselves (their own League 
 server/saved/dub/clips/ (not git). The uploader marks the lines; the original voice on each line is what takes
 are scored against.
 
+YouTube clips: a part (up to 60 s) of a YouTube video, saved as just the video id, start and end. Nothing is
+downloaded: every browser plays it in YouTube's own embedded player, with the volume turned down on dubbed lines.
+Their lines carry a tone (how it's said) instead of a measured original voice.
+
 Recordings (WAV) and clip videos reach the server over HTTP (server.py's /api/dub/upload), not the socket, and are
 served back from /api/dub/asset/... . Takes are kept for 6 hours in server/saved/dub/takes/<room>/.
 """
@@ -49,6 +53,8 @@ MAX_CLIP_LINES = 12
 TAKE_KEEP_SECONDS = 6 * 3600
 CLIP_EXT = {"mp4": "video/mp4", "webm": "video/webm", "mov": "video/quicktime", "m4v": "video/mp4"}
 ID_OK = re.compile(r"^[a-z0-9]{6,16}$")
+YT_OK = re.compile(r"^[A-Za-z0-9_-]{11}$")
+TONE_OK = re.compile(r"^[a-z]{2,16}$")
 
 _scenes = {"mtime": None, "list": []}
 
@@ -149,7 +155,11 @@ def clean_clip_lines(lines, dur):
         if t + d > dur + 0.05:
             d = round(max(0.4, dur - t), 2)
         ref = clean_ref(ln.get("ref"), int((d + 1.2) * 50) + 10)
-        out.append({"t": t, "d": d, "text": clean(ln.get("text"), 90), "ref": ref})
+        row = {"t": t, "d": d, "text": clean(ln.get("text"), 90), "ref": ref}
+        tone = str(ln.get("tone") or "")
+        if TONE_OK.match(tone):                 # YouTube clips: how the line is said (no original voice to measure)
+            row["tone"] = tone
+        out.append(row)
     out.sort(key=lambda x: x["t"])
     return out
 
@@ -495,6 +505,8 @@ class Dub(SeatedGame):
             return {"clip": meta} if meta else "That clip has gone."
         if action == "clip_save":
             return self._clip_save(room, pid, data)
+        if action == "clip_save_yt":
+            return self._clip_save_yt(room, pid, data)
         if action == "clip_delete":
             meta = load_clip(data.get("id"))
             if not meta:
@@ -602,6 +614,35 @@ class Dub(SeatedGame):
             json.dump({"by": pid, "ext": ext, "bytes": len(body)}, f)
         return {"ok": True, "id": cid, "src": f"c/{cid}/video.{ext}"}
 
+    def _clip_save_yt(self, room, pid, data):
+        """A part of a YouTube video: nothing is downloaded, the game plays it in YouTube's embedded player."""
+        if self.in_game(room.state):
+            return "Add clips in the lobby, between games."
+        v = str(data.get("v") or "")
+        if not YT_OK.match(v):
+            return "That isn't a YouTube video."
+        start = round(num(data.get("start"), 0, 86400), 2)
+        end = round(num(data.get("end"), 0, 86400), 2)
+        dur = round(end - start, 2)
+        if dur < 1 or dur > MAX_CLIP_SECONDS + 0.5:
+            return f"Pick between 1 and {MAX_CLIP_SECONDS} seconds of the video."
+        lines = clean_clip_lines(data.get("lines"), dur)
+        if not lines:
+            return "Mark at least one line to dub."
+        if len(all_clips()) >= MAX_CLIPS:
+            return f"There are already {MAX_CLIPS} clips. Delete an old one first."
+        cid = new_id(10)
+        os.makedirs(os.path.join(CLIP_DIR, cid), exist_ok=True)
+        title = clean(data.get("title"), 40) or "YouTube clip"
+        meta = {"id": cid, "title": title, "by": pid, "byName": self._name(room, pid), "dur": dur, "ext": None,
+                "src": "yt", "yt": {"v": v, "start": start, "end": end}, "added": time.time(), "lines": lines}
+        try:
+            save_clip_meta(meta)
+        except OSError as e:
+            return f"Couldn't save the clip ({e.strerror or e})."
+        self._log(room.state, f"{self._name(room, pid)} added the YouTube clip {title}.")
+        return None
+
     def _clip_save(self, room, pid, data):
         cid = str(data.get("id") or "")
         if not ID_OK.match(cid) or not os.path.isdir(os.path.join(CLIP_DIR, cid)):
@@ -624,6 +665,8 @@ class Dub(SeatedGame):
         meta = {"id": cid, "title": title, "by": owner, "byName": (old or {}).get("byName") or self._name(room, pid),
                 "dur": dur, "ext": ext, "src": f"c/{cid}/video.{ext}", "added": (old or {}).get("added") or time.time(),
                 "lines": lines}
+        if (old or {}).get("yt"):
+            meta.update(src="yt", yt=old["yt"], ext=None, dur=old["dur"])
         if (old or {}).get("hidden"):
             meta["hidden"] = True
         try:
@@ -655,7 +698,7 @@ class Dub(SeatedGame):
         now = time.time()
         out = {"now": now * 1000,
                "clips": [{"id": c["id"], "title": c["title"], "byName": c.get("byName", ""), "dur": c["dur"],
-                          "lines": len(c["lines"]), "mine": c.get("by") == pid, "src": c["src"]}
+                          "lines": len(c["lines"]), "mine": c.get("by") == pid, "src": c["src"], "yt": bool(c.get("yt"))}
                          for c in all_clips(False)]}
         if not s["started"]:
             return out

@@ -845,6 +845,10 @@ window.DubEngine = (() => {
     drawClip(g, t) {
       g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
       const v = this.video;
+      if (v && v.isYT) {                              // the player sits over this box (see YT_BOX); strip below
+        g.fillStyle = "#0b0a12"; g.fillRect(0, YT_BOX.h, W, H - YT_BOX.h);
+        return;
+      }
       if (v && v.readyState >= 2 && v.videoWidth) {
         const k = Math.min(W / v.videoWidth, H / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
         try { g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); } catch { /* not ready */ }
@@ -862,12 +866,16 @@ window.DubEngine = (() => {
       if (ov.lane) this.lane(g, t, ov.lane);
       if (ov.label) {
         g.font = "700 30px Rajdhani, sans-serif";
-        const w = g.measureText(ov.label).width + 44;
-        g.fillStyle = "rgba(10,9,18,.78)"; rr(g, 24, 22, w, 50, 25); g.fill();
-        g.fillStyle = "#ff4655"; g.beginPath(); g.arc(48, 47, 8, 0, 7); g.fill();
-        g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(ov.label, 64, 48);
+        const w = g.measureText(ov.label).width + 44, y = this.clip && this.video && this.video.isYT ? YT_BOX.h + 12 : 22;
+        g.fillStyle = "rgba(10,9,18,.78)"; rr(g, 24, y, w, 50, 25); g.fill();
+        g.fillStyle = "#ff4655"; g.beginPath(); g.arc(48, y + 25, 8, 0, 7); g.fill();
+        g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(ov.label, 64, y + 26);
       }
-      if (ov.countdown) {
+      if (ov.countdown && this.video && this.video.isYT && this.clip) {     // never over the YouTube player
+        g.fillStyle = "rgba(8,7,16,.92)"; g.fillRect(0, YT_BOX.h, W, H - YT_BOX.h);
+        g.fillStyle = "#fff"; g.font = "700 150px Rajdhani, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(ov.countdown, W / 2, (YT_BOX.h + H) / 2 + 6); g.textAlign = "left";
+      } else if (ov.countdown) {
         g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, W, H);
         g.fillStyle = "#fff"; g.font = "700 220px Rajdhani, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillText(ov.countdown, W / 2, H / 2); g.textAlign = "left";
@@ -978,6 +986,106 @@ window.DubEngine = (() => {
     g.restore();
   }
 
+  // ---- YouTube clips ----------------------------------------------------------------------------------------------
+  // A clip can be a part of a YouTube video instead of an uploaded file. It plays in YouTube's own embedded player
+  // (the IFrame Player API): nothing is downloaded. The page only seeks, plays, pauses and turns the volume down on
+  // dubbed lines. Nothing is drawn over the player: subtitles and the recording lane sit in the strip below it, and
+  // the player is hidden (its thumbnail shows) whenever it isn't playing, so cards and score pops never cover it.
+  const YT_BOX = { x: 186, y: 0, w: 908, h: 510 };       // where the player sits on the 1280 x 720 screen
+  let ytApi = null;
+  function ytLoad() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (!ytApi) {
+      ytApi = new Promise((ok, fail) => {
+        const prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { if (typeof prev === "function") prev(); ok(window.YT); };
+        const s = document.createElement("script");
+        s.src = "https://www.youtube.com/iframe_api";
+        s.onerror = () => fail(new Error("blocked"));
+        document.head.appendChild(s);
+        setTimeout(() => fail(new Error("timeout")), 12000);
+      }).catch(e => { ytApi = null; throw e; });
+    }
+    return ytApi;
+  }
+  // The 11-character video id from any YouTube link (watch, youtu.be, shorts, embed, live) or a bare id.
+  function ytId(text) {
+    const s = String(text || "").trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    let u;
+    try { u = new URL(/^https?:/i.test(s) ? s : "https://" + s); } catch { return null; }
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    let id = null;
+    if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      id = u.searchParams.get("v") || (u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/) || [])[1];
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  }
+  // "1:23", "83", "1m23s" -> seconds (the t= in a shared link)
+  function ytTime(text) {
+    const s = String(text || "").trim();
+    if (!s) return 0;
+    if (/^\d+(\.\d+)?$/.test(s)) return +s;
+    const m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+    if (m && (m[1] || m[2] || m[3])) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+    const parts = s.split(":").map(Number);
+    if (parts.every(n => isFinite(n))) return parts.reduce((a, b) => a * 60 + b, 0);
+    return 0;
+  }
+  // Looks like a <video> to the rest of the engine: currentTime (clip time, from the part's start), play(), pause().
+  class YTClip {
+    constructor(host) {
+      this.host = host; this.p = null; this.v = null; this.start = 0; this.end = 0; this.vol = 100; this.state = -1;
+      this.isYT = true; this.error = null;
+    }
+    async load(v, start, end, opts = {}) {
+      const YT = await ytLoad();
+      this.start = start; this.end = end; this.error = null;
+      this.host.style.backgroundImage = `url("https://i.ytimg.com/vi/${v}/hqdefault.jpg")`;
+      if (!this.p) {
+        const el = document.createElement("div");
+        this.host.appendChild(el);
+        await new Promise((ok, fail) => {
+          this.p = new YT.Player(el, {
+            videoId: v, width: "100%", height: "100%",
+            playerVars: { start: Math.floor(start), controls: opts.controls ? 1 : 0, disablekb: opts.controls ? 0 : 1, rel: 0,
+              playsinline: 1, iv_load_policy: 3, fs: 0, origin: location.origin },
+            events: {
+              onReady: () => ok(),
+              onError: e => { this.error = e.data; },
+              onStateChange: e => { this.state = e.data; this.host.classList.toggle("live", e.data === 1 || e.data === 3); },
+            },
+          });
+          setTimeout(() => fail(new Error("timeout")), 15000);
+        });
+        this.v = v;
+      } else if (this.v !== v) {
+        this.p.cueVideoById({ videoId: v, startSeconds: start });
+        this.v = v;
+      }
+      for (let k = 0; k < 60 && !(this.p.getDuration() > 0) && this.error == null; k++) await new Promise(r => setTimeout(r, 100));
+      if (this.error != null) throw new Error(this.error === 101 || this.error === 150 ? "noembed" : this.error === 100 ? "gone" : "error");
+      this.p.setVolume(this.vol);
+    }
+    get readyState() { return this.p ? 4 : 0; }
+    get full() { return this.p ? this.p.getDuration() : 0; }           // the whole YouTube video
+    get duration() { return this.end - this.start; }
+    get currentTime() { return this.p ? Math.max(0, this.p.getCurrentTime() - this.start) : 0; }
+    set currentTime(t) {
+      if (!this.p) return;
+      const wasPaused = this.paused;
+      this.p.seekTo(this.start + Math.max(0, t), true);
+      if (wasPaused) this.p.pauseVideo();
+    }
+    get paused() { return !this.p || this.p.getPlayerState() !== 1; }
+    play() { if (this.p) this.p.playVideo(); return Promise.resolve(); }
+    pause() { if (this.p) this.p.pauseVideo(); }
+    volume(x) { const v = Math.round(clamp01(x) * 100); if (v !== this.vol) { this.vol = v; if (this.p) this.p.setVolume(v); } }
+    get muted() { return !!(this.p && this.p.isMuted()); }
+    mute(on) { if (this.p) on ? this.p.mute() : this.p.unMute(); }
+  }
+
   // ---- Playing a scene ------------------------------------------------------------------------------------------
   // opts: { def: {from, to, lines}, takes: {lineIndex: {buffer, at}}, start (audio clock time when `from` plays),
   //         mute (line index whose original sound/take to leave out: the one being recorded), lane, onFrame(t), onEnd,
@@ -1022,8 +1130,20 @@ window.DubEngine = (() => {
       }
     }
     // Clip video: original sound ducked under every dubbed line
-    let video = null, duck = null;
-    if (clip && screen.video) {
+    let stopped = false;
+    let video = null, duck = null, ytv = null, ytWin = [], ytFix = 0;
+    if (clip && screen.video && screen.video.isYT) {       // YouTube: volume down on dubbed lines
+      ytv = screen.video;
+      def.lines.forEach(i => {
+        const ln = lineList[i];
+        if (ln && ((opts.takes && opts.takes[i]) || i === opts.mute)) ytWin.push([ln.t - 0.15, ln.t + ln.d + 0.25]);
+      });
+      ytv.volume(1);
+      const sceneNow = from + (c.currentTime - start);
+      ytv.currentTime = Math.max(from, sceneNow - 0.05);
+      const go = () => { if (!stopped) ytv.play(); };
+      if (start > c.currentTime + 0.25) setTimeout(go, (start - c.currentTime - 0.2) * 1000); else go();
+    } else if (clip && screen.video) {
       video = screen.video;
       duck = clipGain(video);
       duck.disconnect(); duck.connect(bus);
@@ -1047,7 +1167,7 @@ window.DubEngine = (() => {
       const go = () => video.play().catch(() => {});
       if (start > c.currentTime) setTimeout(go, (start - c.currentTime) * 1000); else go();
     }
-    let raf = 0, stopped = false;
+    let raf = 0;
     const mouths = {};
     const frame = () => {
       if (stopped) return;
@@ -1069,6 +1189,12 @@ window.DubEngine = (() => {
         if (ln && t >= ln.t - 0.3 && t <= ln.t + ln.d + 0.5) mouths[ln.who] = lerp(mouths[ln.who] || 0, clamp01((Mic.level + 48) / 30), 0.6);
       }
       if (video && Math.abs(video.currentTime - Math.max(from, t)) > 0.25 && t > from && t < to) video.currentTime = t;
+      if (ytv) {
+        ytv.volume(ytWin.some(([a, b]) => t >= a && t <= b) ? 0.05 : 1);
+        const now = performance.now();
+        if (t > from + 0.4 && t < to - 0.3 && now - ytFix > 1500 && !ytv.paused && Math.abs(ytv.currentTime - t) > 0.4) { ytFix = now; ytv.currentTime = t; }
+        if (t > from + 0.2 && t < to - 0.3 && ytv.paused && ytv.state !== 3 && now - ytFix > 1500) { ytFix = now; ytv.currentTime = t; ytv.play(); }
+      }
       screen.draw(Math.max(from, Math.min(to, t)), mouths);
       if (opts.onFrame) opts.onFrame(t);
       if (t >= to) { end(); return; }
@@ -1085,6 +1211,7 @@ window.DubEngine = (() => {
       cancelAnimationFrame(raf);
       nodes.forEach(n => { try { n.stop(); } catch { /* done already */ } });
       if (video) { video.pause(); if (duck) { duck.gain.cancelScheduledValues(0); duck.gain.value = 1; } }
+      if (ytv) { ytv.pause(); ytv.volume(1); }
       setTimeout(() => { try { bus.disconnect(); } catch { /* gone */ } }, 300);
     }
     raf = requestAnimationFrame(frame);
@@ -1134,7 +1261,7 @@ window.DubEngine = (() => {
 
   return {
     W, H, FPS, RATE, audio, analyze, resample, scoreLine, reference, findLines, wav, Mic, sfx, Screen, play,
-    recordVideo, TONES, tone, toSt, median, voiceMask,
+    recordVideo, TONES, tone, toSt, median, voiceMask, YTClip, ytLoad, ytId, ytTime, YT_BOX,
     get master() { audio(); return master; },
   };
 })();
