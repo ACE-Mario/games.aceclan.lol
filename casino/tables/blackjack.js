@@ -1,0 +1,151 @@
+// ACE Casino blackjack: five seats round the dealer.
+Casino.register("blackjack", {
+  mount(root, ctx) {
+    "use strict";
+    const POS = [[12, 56], [30, 74], [50, 82], [70, 74], [88, 56]];      // seat spots (% of the table), left to right
+    root.stage.classList.add("bj-room");
+    root.stage.innerHTML = `
+      <div class="bj">
+        <div class="bj-table felt">
+          <div class="bj-dealer"><div class="cards"></div><b class="tot" hidden></b></div>
+          <div class="bj-shoe" aria-hidden="true"></div>
+          <svg class="bj-arc" viewBox="0 0 1000 400" aria-hidden="true"><path id="bjArc" d="M230 64 Q500 250 770 64" fill="none"/>
+            <text><textPath href="#bjArc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
+            <path id="bjArc2" d="M300 116 Q500 258 700 116" fill="none"/>
+            <text class="small"><textPath href="#bjArc2" startOffset="50%" text-anchor="middle">DEALER STANDS ON ALL 17s</textPath></text></svg>
+          <div class="bj-seats"></div>
+        </div>
+      </div>`;
+    const status = document.createElement("div");
+    status.className = "status";
+    root.stage.append(status);
+    const seatsBox = root.stage.querySelector(".bj-seats");
+    const dealerBox = root.stage.querySelector(".bj-dealer");
+    seatsBox.innerHTML = POS.map(([x, y], i) => `<div class="bj-seat" data-i="${i}" style="left:${x}%;top:${y}%">
+      <div class="hands"></div><button class="spot" type="button" aria-label="Seat ${i + 1}"></button><div class="plate"></div></div>`).join("");
+    seatsBox.addEventListener("click", e => {
+      const seat = e.target.closest(".bj-seat");
+      if (!seat || !e.target.closest(".spot, .sit")) return;
+      const i = Number(seat.dataset.i);
+      if (last && last.mySeat === i) {
+        if (["open", "bets", "done"].includes(last.phase)) { ctx.toss(seat.querySelector(".spot")); ctx.send("bet", { amount: ctx.chip }); }
+      } else ctx.send("sit", { seat: i }).then(ok => ok && ctx.FX.sound("chip"));
+    });
+
+    root.dock.innerHTML = `
+      <div class="group"><div class="tmr"></div></div>
+      <div class="group bet-ui"><div class="chips-row"></div>
+        <button class="btn ghost" data-a="clear" type="button">Clear</button>
+        <button class="btn ghost" data-a="rebet" type="button">Rebet</button>
+        <button class="btn green" data-a="deal" type="button">Deal</button></div>
+      <div class="group play-ui">
+        <button class="btn green big" data-a="hit" type="button">Hit</button>
+        <button class="btn red big" data-a="stand" type="button">Stand</button>
+        <button class="btn blue" data-a="double" type="button">Double</button>
+        <button class="btn blue" data-a="split" type="button">Split</button></div>
+      <p class="hint"></p>
+      <div class="group"><button class="btn ghost" data-a="leave" type="button">Stand up</button></div>`;
+    const t = ctx.timer(root.dock.querySelector(".tmr"));
+    const rack = ctx.rack(root.dock.querySelector(".chips-row"));
+    root.dock.querySelectorAll("[data-a]").forEach(b => { b.onclick = () => ctx.send(b.dataset.a).then(ok => ok && ["hit", "double", "split"].includes(b.dataset.a) && ctx.FX.sound("deal")); });
+    const $d = a => root.dock.querySelector(`[data-a="${a}"]`);
+
+    const cardKey = cards => cards.join(",");
+    let last = null, poppedFor = -1;
+    function drawCards(box, cards, prevCards, w) {
+      const before = prevCards || [];
+      if (cardKey(cards) === box.dataset.k) return;
+      box.dataset.k = cardKey(cards);
+      box.innerHTML = "";
+      cards.forEach((c, i) => {
+        const el = AceCards.make(c, { w });
+        if (before[i] !== c) {
+          el.classList.add(before[i] === "??" ? "flip-in" : "deal-in");
+          el.style.animationDelay = (before[i] === "??" ? 0 : Math.max(0, i - before.length) * 0.12) + "s";
+          ctx.FX.sound(before[i] === "??" ? "flip" : "deal");
+        }
+        box.append(el);
+      });
+    }
+
+    function render(s, prev) {
+      last = s;
+      const me = s.mySeat;
+      const myTurn = s.phase === "play" && s.turn && s.turn[0] === me;
+      const betting = ["open", "bets", "done"].includes(s.phase);
+      // Dealer
+      drawCards(dealerBox.querySelector(".cards"), s.dealer, prev && prev.dealer, 76);
+      const dt = dealerBox.querySelector(".tot");
+      dt.hidden = !s.dealer.length;
+      dt.textContent = s.dealerTotal ?? "";
+      dt.classList.toggle("bust", s.dealerTotal > 21 && !s.dealer.includes("??"));
+      // Seats
+      s.seats.forEach((p, i) => {
+        const el = seatsBox.children[i];
+        const pp = prev && prev.seats[i];
+        el.classList.toggle("mine", i === me);
+        el.classList.toggle("empty", !p.id);
+        el.classList.toggle("turn", !!(s.turn && s.turn[0] === i && s.phase === "play"));
+        el.classList.toggle("away", !!p.away);
+        const plate = el.querySelector(".plate");
+        plate.innerHTML = p.id ? `<b>${ctx.esc(p.name)}</b>${p.ready && betting ? '<small class="ok">Ready</small>' : ""}`
+          : (me == null ? `<button class="sit btn ghost" type="button">Sit here</button>` : "");
+        const spot = el.querySelector(".spot");
+        spot.innerHTML = "";
+        const amount = p.bet || (p.hands.length && !betting ? p.hands.reduce((a, h) => a + h.bet, 0) : 0) ||
+          (s.phase === "done" ? p.hands.reduce((a, h) => a + h.bet, 0) : 0);
+        if (amount) ctx.stack(spot, amount, "50%", "50%", s.phase === "done" && p.hands.some(h => h.paid > h.bet) ? "win" : "");
+        spot.disabled = !(i === me ? betting : !p.id && me == null);
+        const hb = el.querySelector(".hands");
+        const want = p.hands.length;
+        while (hb.children.length > want) hb.lastChild.remove();
+        while (hb.children.length < want) hb.insertAdjacentHTML("beforeend", `<div class="hand"><div class="cards"></div><span class="tot"></span><span class="res"></span></div>`);
+        p.hands.forEach((h, k) => {
+          const hEl = hb.children[k];
+          drawCards(hEl.querySelector(".cards"), h.cards, pp && pp.hands[k] && pp.hands[k].cards, 58);
+          hEl.querySelector(".tot").textContent = (h.soft && h.total < 21 ? "soft " : "") + h.total;
+          hEl.classList.toggle("active", !!(s.turn && s.turn[0] === i && s.turn[1] === k && s.phase === "play"));
+          const res = { win: "Win", blackjack: "Blackjack!", push: "Push", lose: "Lose", bust: "Bust" }[h.result] || "";
+          const rEl = hEl.querySelector(".res");
+          rEl.textContent = h.result === "blackjack" || h.result === "bust" || s.phase === "done" ? res : "";
+          rEl.className = "res " + (h.result || "");
+          hEl.classList.toggle("doubled", h.doubled);
+        });
+      });
+      // Dock
+      root.dock.querySelector(".bet-ui").hidden = me == null || !betting;
+      root.dock.querySelector(".play-ui").hidden = !myTurn;
+      $d("leave").hidden = me == null;
+      rack.draw(s.balance);
+      if (me != null) {
+        const mine = s.seats[me];
+        $d("clear").disabled = !mine.bet;
+        $d("rebet").disabled = !!mine.bet || !s.lastBet;
+        $d("rebet").textContent = s.lastBet ? `Rebet ${ctx.money(s.lastBet)}` : "Rebet";
+        $d("deal").disabled = !mine.bet || mine.ready;
+        $d("deal").textContent = mine.ready ? "Waiting…" : "Deal";
+        $d("double").hidden = !s.can.double;
+        $d("split").hidden = !s.can.split;
+      }
+      const turnName = s.turn ? s.seats[s.turn[0]].name : "";
+      const hint = root.dock.querySelector(".hint");
+      hint.textContent = me == null ? "Pick an empty seat to play. Everyone else can watch."
+        : betting && !s.seats[me].bet ? "Click your circle (or a chip, then your circle) to bet." : !myTurn && s.phase === "play" ? `${turnName} is playing…` : "";
+      t.set(s.phase === "bets" || s.phase === "play" ? s.left : null, s.duration);
+      status.textContent = { open: "Place your bets", bets: "Place your bets", play: myTurn ? "Your move" : `${turnName}'s turn`,
+        dealer: "Dealer's turn", done: "Next hand coming up" }[s.phase] || "";
+      ctx.holdBalance(s.phase === "dealer");
+      if (s.phase === "done" && poppedFor !== s.round && me != null && s.seats[me].hands.length) {
+        poppedFor = s.round;
+        const hs = s.seats[me].hands;
+        const net = hs.reduce((a, h) => a + h.paid - h.bet, 0);
+        if (hs.some(h => h.result === "blackjack")) ctx.pop("Blackjack!", "+" + ctx.money(net), "big");
+        else if (net > 0) ctx.pop("+" + ctx.money(net), "You win", true);
+        else if (net < 0) ctx.pop(ctx.money(net), hs.every(h => h.result === "bust") ? "Bust" : "Dealer wins", false);
+        else ctx.pop("Push", "Money back", true);
+      }
+      if (myTurn && !(prev && prev.turn && prev.phase === "play" && prev.turn[0] === me)) ctx.FX.sound("ding");
+    }
+    return { render, leave: () => last && last.mySeat != null && ctx.send("leave") };
+  },
+});

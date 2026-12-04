@@ -23,6 +23,7 @@ from flask_socketio import SocketIO, join_room
 
 import discord_auth
 import songbank
+import wallet
 from games import GAMES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +59,7 @@ def log(msg):
 
 
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
+wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
@@ -274,7 +276,8 @@ def cleanup_loop():
         socketio.sleep(600)
         with lock:
             now = time.time()
-            for code in [c for c, r in rooms.items() if now - r.touched > ROOM_IDLE_SECONDS]:
+            for code in [c for c, r in rooms.items() if now - r.touched > ROOM_IDLE_SECONDS
+                         and not getattr(r.game, "casino", False)]:      # casino tables can hold people's money
                 log(f"room {code} closed (idle)")
                 call = rooms.pop(code).call
                 send_call(call)
@@ -472,6 +475,47 @@ def health():
     return jsonify(ok=True, games=list(GAMES), rooms=len(rooms))
 
 
+@app.route("/api/casino/tables")
+def casino_tables():
+    """The ACE Casino lobby: every table, who's at it and what it's doing."""
+    out = []
+    with lock:
+        for game in GAMES.values():
+            if not getattr(game, "casino", False):
+                continue
+            for code, label in game.tables.items():
+                room = rooms.get(code)
+                people = [p["name"] for p in room.players.values() if p["sids"]] if room else []
+                phase = room.state.get("phase", "") if room and isinstance(room.state, dict) else ""
+                out.append({"table": code, "game": game.id, "label": label, "people": people, "phase": phase})
+    return jsonify(tables=out, jackpot=wallet.jackpot(2500))
+
+
+def casino_refresh(pid):
+    """Jerry changed someone's money: show them their new balance at any casino table they're at."""
+    with lock:
+        for room in list(rooms.values()):
+            if getattr(room.game, "casino", False) and pid in room.players:
+                broadcast(room)
+
+
+wallet.on_change(casino_refresh)
+
+
+def casino_escrow():
+    """Everyone's money out on the casino tables right now (called holding `lock`): saved with the wallets, so a
+    restart mid-hand hands it back."""
+    out = {}
+    for room in rooms.values():
+        if getattr(room.game, "casino", False):
+            for pid, amount in room.game.on_table(room.state).items():
+                out[pid] = out.get(pid, 0) + amount
+    return out
+
+
+wallet.escrow_from(casino_escrow, lock)
+
+
 @app.route("/api/<game_id>/list")
 def game_list(game_id):
     """Rooms a game keeps and lists for everyone (ACE Board's named boards)."""
@@ -617,6 +661,7 @@ if __name__ == "__main__":
     socketio.start_background_task(cleanup_loop)
     socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
+    socketio.start_background_task(wallet.uptime_loop, socketio.sleep)
     log(f"ACE Games server on http://localhost:{PORT}  (games: {', '.join(g.name for g in GAMES.values())})")
     log("Close this window to stop the server" + ("" if local else " and the tunnel") + ".")
     socketio.run(app, host="127.0.0.1", port=PORT, debug=False, use_reloader=False,

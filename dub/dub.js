@@ -218,14 +218,39 @@
     if (rec.busy) return;
     const sc = sceneOf(info.def, info.clip);
     if (!sc || !(await mic())) return;
+    if (!(await soundOn())) return;
     rec.busy = true;
+    renderLines();
+    try {
+      await takeLine(info, i, sc);
+    } catch (err) {
+      stopPlayer();
+      screen.over = null;
+      api.error(err && err.message === "clock"
+        ? "Your browser paused the sound, so the take stopped. Click Record again."
+        : "That take didn't work. Click Record to try again.");
+    } finally {
+      rec.busy = false;
+      renderLines();
+    }
+  }
+  // The browser can keep sound switched off until the page is clicked; the mic clock stops with it.
+  async function soundOn() {
+    const c = E.audio();
+    if (c.state !== "running") {
+      try { await Promise.race([c.resume(), new Promise(r => setTimeout(r, 1500))]); } catch {}
+    }
+    if (c.state === "running") return true;
+    api.error("Sound is switched off for this page. Click anywhere on the page, then press Record again.");
+    return false;
+  }
+  async function takeLine(info, i, sc) {
     stopPlayer();
     await show(info.def, info.clip);
     const c = E.audio();
     const line = sc.lines[i];
     const sceneEnd = sc.isClip ? sc.dur : sc.dur;
     const pre = Math.max(0, line.t - 1.8), end = Math.min(sceneEnd, line.t + line.d + 1.0);
-    renderLines();
     // Count in: 3, 2, 1
     for (const n of ["3", "2", "1"]) {
       screen.over = { countdown: n, lane: { line: i, trail: [] } };
@@ -253,9 +278,11 @@
       onEnd: () => liveEnd(),
     });
     playing = "rec";
-    const pcm = await E.Mic.capture(start, start + (end - pre));
-    await ended;
-    off();
+    let pcm;
+    try {
+      pcm = await E.Mic.capture(start, start + (end - pre));
+      await Promise.race([ended, new Promise(r => setTimeout(r, 3000))]);
+    } finally { off(); }
     player = null; playing = "";
     const feat = E.analyze(pcm);
     const sco = E.scoreLine(feat, pre, line, voice());
@@ -273,8 +300,6 @@
       if (res && res.file) take.file = res.file;
       else { take.failed = true; api.error((res && res.error) || "Your take didn't upload. Record it again."); }
     }
-    rec.busy = false;
-    renderLines();
     still(info.def, info.clip, line.t + line.d * 0.5, null);
   }
   function toBuffer(pcm) {
