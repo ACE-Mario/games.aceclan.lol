@@ -60,8 +60,16 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
   }
 
   // ---- Rooms: shadows sized for the tier, the light probe, floor reflections -----------------------------------------
+  // A room with a see-through hole in the canvas (the cinema shows a video player behind it) draws without bloom,
+  // because the bloom pass would paint over the hole.
+  function holes(R) {
+    let found = false;
+    R.root.traverse(o => { const m = o.material; if (!found && m && !Array.isArray(m) && m.blending === THREE.NoBlending && m.opacity === 0) found = true; });
+    R.noPost = found || !!R.noPost;
+  }
   function dressRoom(R) {
     room = R;
+    holes(R);
     R.root.traverse(o => {
       if (o.isLight && o.castShadow && o.shadow) {
         const s = T.shadowSize || 1024;
@@ -121,6 +129,12 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     scene.environmentIntensity = R.envIntensity ?? 0.45;
   }
 
+  let holeCheck = 0, holeSeen = false;
+  function holeNow() {                     // holes can appear after the room is built: look again now and then
+    if (!room || ++holeCheck % 30) return holeSeen;
+    holes(room); holeSeen = room.noPost;
+    return holeSeen;
+  }
   return {
     get tier() { return tier; },
     get T() { return T; },
@@ -129,15 +143,17 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     /** A room came on screen: size its shadows, set up the probe and the floor mirror. Probe again a moment later
      *  for anything that loaded in (models, textures). */
     enterRoom(R) {
+      holeSeen = false; holeCheck = 0;
       dressRoom(R);
       clearTimeout(this._again);
-      this._again = setTimeout(() => { if (room === R && T.probe) capture(R); }, 1800);
+      this._again = setTimeout(() => { if (room !== R) return; holes(R); if (T.probe) capture(R); }, 1800);
     },
     /** People and other moving things the probe shouldn't bake in. */
     hide(o) { hidden.push(o); },
     unhide(o) { const i = hidden.indexOf(o); if (i >= 0) hidden.splice(i, 1); },
     render() {
-      if (composer) composer.render();
+      if (room?.noPost && room.mirror?.parent) room.root.remove(room.mirror);
+      if (composer && !room?.noPost && !holeNow()) composer.render();
       else renderer.render(scene, camera);
     },
     /** Struggling devices: fewer pixels (down to 60%). */
