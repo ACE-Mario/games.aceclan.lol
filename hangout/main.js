@@ -3,7 +3,7 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES } from "./avatar.js";
-import { makeKit } from "./kit.js";
+import { makeKit } from "./kit.js?v=20261204h";
 import { Voice } from "./voice.js";
 
 const V = "20261204h";

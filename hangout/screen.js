@@ -347,7 +347,10 @@ export class SharedScreen {
     const v = this.video;
     if (!v) return;
     if (c.kind === "live") {
-      if (playing && v.paused) this.play(v);
+      if (playing && v.paused) {                      // back at the live edge after a pause
+        if (this.hls && Number.isFinite(this.hls.liveSyncPosition)) v.currentTime = this.hls.liveSyncPosition;
+        this.play(v);
+      }
       if (!playing && !v.paused) v.pause();
       return;
     }

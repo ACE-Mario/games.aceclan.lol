@@ -287,8 +287,9 @@ def live_loop(sleep):
         on = False
         if _live["configured"]:
             try:
-                with urllib.request.urlopen(f"{MTX_API}/v3/paths/get/{LIVE_PATH}", timeout=2) as r:
-                    on = bool(json.loads(r.read().decode("utf-8")).get("ready"))
+                with urllib.request.urlopen(f"{MTX_API}/v3/paths/list", timeout=2) as r:
+                    items = json.loads(r.read().decode("utf-8")).get("items") or []
+                    on = any(i.get("name") == LIVE_PATH and i.get("ready") for i in items)
             except (OSError, ValueError, urllib.error.URLError):
                 on = False
         _live.update(on=on, at=time.time())
