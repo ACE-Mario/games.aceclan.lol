@@ -17,6 +17,9 @@
   }).catch(() => {});
 
   // Your normal speaking voice (from the mic check): loudness and pitch the tones are judged against.
+  // Mic settings for this browser: which mic, the boost for quiet mics, the browser's auto level.
+  try { Object.assign(E.Mic.settings, JSON.parse(store.get("ace-dub-mic") || "{}")); } catch { /* defaults */ }
+  const saveMic = () => store.set("ace-dub-mic", JSON.stringify(E.Mic.settings));
   let base = null;
   try { base = JSON.parse(store.get("ace-dub-voice") || "null"); } catch { base = null; }
   const voice = () => base || { db: -26, st: E.toSt(150) };
@@ -231,6 +234,61 @@
     AceFX.sound("ding");
   }
 
+  // The mic controls: pick the mic, boost it, see the level live, auto level. In the lobby and the record screen.
+  function micPanel(el) {
+    const st = E.Mic.settings;
+    el.innerHTML = `
+      <label class="field">Microphone <select class="mp-dev"><option value="">Default mic</option></select></label>
+      <label class="field">Boost <span class="mp-row"><input class="mp-gain" type="range" min="1" max="6" step="0.25" value="${st.gain || 1}"><b class="mp-gv"></b></span></label>
+      <div class="meter mp-meter"><i></i><span class="mp-mark" title="Aim for here when you talk normally"></span></div>
+      <p class="mp-warn small muted">Talk normally: the bar should reach the white line.</p>
+      <label class="mp-tick"><input class="mp-auto" type="checkbox" ${st.auto ? "checked" : ""}> Auto level (the browser evens out how loud you are)</label>`;
+    const q = c => el.querySelector(c);
+    const gv = () => { q(".mp-gv").textContent = (+st.gain || 1).toFixed(2).replace(/\.?0+$/, "") + "×"; };
+    gv();
+    async function fill() {
+      const list = await E.Mic.devices();
+      const sel = q(".mp-dev");
+      if (!sel) return;
+      sel.innerHTML = `<option value="">Default mic</option>` + list.filter(d => d.deviceId && d.deviceId !== "default")
+        .map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || "Microphone " + (i + 1))}</option>`).join("");
+      sel.value = [...sel.options].some(o => o.value === st.deviceId) ? st.deviceId : "";
+    }
+    const changed = () => { saveMic(); if (base) q(".mp-warn").textContent = "Do the mic check again so scoring knows your new normal."; };
+    const ensure = async () => { if (!E.Mic.stream) { await mic(); fill(); } };
+    q(".mp-dev").addEventListener("focus", ensure, { once: true });
+    q(".mp-dev").addEventListener("change", async e => {
+      await E.Mic.reopen({ deviceId: e.target.value });
+      if (!E.Mic.stream) await mic();
+      changed();
+    });
+    q(".mp-gain").addEventListener("input", e => { E.Mic.setGain(e.target.value); gv(); });
+    q(".mp-gain").addEventListener("change", () => { ensure(); changed(); });
+    q(".mp-auto").addEventListener("change", async e => {
+      await E.Mic.reopen({ auto: e.target.checked });
+      if (!E.Mic.stream) await mic();
+      changed();
+    });
+    fill();
+    let hold = -90;
+    const t = setInterval(() => {
+      if (!el.isConnected) { clearInterval(t); return; }
+      const bar = q(".mp-meter i"), warn = q(".mp-warn");
+      if (!E.Mic.stream) { bar.style.width = "0"; return; }
+      const lvl = E.Mic.level;
+      hold = Math.max(lvl, hold - 1.5);
+      bar.style.width = Math.round(Math.max(0, Math.min(1, (lvl + 60) / 50)) * 100) + "%";
+      if (E.Mic.clipping) { warn.textContent = "Too loud: it's clipping. Turn the boost down."; warn.className = "mp-warn small bad"; }
+      else if (warn.classList.contains("bad")) { warn.textContent = "Talk normally: the bar should reach the white line."; warn.className = "mp-warn small muted"; }
+    }, 80);
+  }
+  function micModal() {
+    const box = modal(`<h2>Your mic</h2><p class="muted small">Quiet mic? Turn the boost up until your normal voice reaches the white line, without the bar hitting the end.</p>
+      <div class="mic-set"></div><div class="row end"><button class="btn primary" type="button" data-close>Done</button></div>`);
+    micPanel(box.querySelector(".mic-set"));
+    mic();
+  }
+
   // ---- Modal -------------------------------------------------------------------------------------------------------------
   function modal(html) {
     const m = $("modal"), box = m.querySelector(".modal-box");
@@ -396,6 +454,7 @@
         <div class="rec-head">
           <div><h3>${esc(sc ? sc.title : "Scene")}</h3><p class="muted small" id="recSub"></p></div>
           <div class="rec-actions">
+            <button id="micSetBtn" class="btn" type="button" title="Mic settings">🎙 Mic</button>
             <button id="watchBtn" class="btn" type="button">▶ Watch my dub</button>
             ${info.upload ? `<button id="doneBtn" class="btn primary" type="button">I'm done</button>` : `<button id="backBtn" class="btn" type="button">Back to the lobby</button>`}
           </div>
@@ -403,6 +462,7 @@
         <ol id="lineList" class="line-list"></ol>
         <p class="muted small tip">Headphones help: the scene's sound won't get into your mic. Press <b>Record</b>, wait for 3-2-1, and say the line when it reaches the red playhead.</p>
       </div>`;
+    $("micSetBtn").addEventListener("click", micModal);
     $("watchBtn").addEventListener("click", () => {
       const takes = {};
       info.def.lines.forEach(j => { const tk = myTakes.get(info.key(j)); if (tk) takes[j] = tk; });
@@ -491,6 +551,7 @@
             <p class="muted small">Do this once: it learns your normal voice, so shouting, whispering, high and low can be scored fairly.</p>
             <button id="micBtn" class="btn primary" type="button">🎙 Mic check</button>
             <div id="micOut" class="mic-out">${base ? `<p class="good">Mic checked. You can do it again any time.</p>` : ""}</div>
+            <details class="mic-more"><summary>Mic too quiet? Pick the mic and boost it</summary><div id="micSet" class="mic-set"></div></details>
           </section>
           <section class="card">
             <h3>Practice</h3>
@@ -506,6 +567,7 @@
           </section>
         </div>`;
       $("micBtn").addEventListener("click", () => micCheck($("micOut")));
+      micPanel($("micSet"));
       $("pracBtn").addEventListener("click", () => practice($("pracScene").value));
       $("clipBtn").addEventListener("click", uploader);
       scenesReady.then(() => {
