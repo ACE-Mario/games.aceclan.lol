@@ -437,7 +437,12 @@ def on_live(data):
         out = relay(room, where[1], data)
         if out is not None:
             room.touched = time.time()
-            socketio.emit("live", out, to=room.code, skip_sid=request.sid)
+            to = out.pop("_to", None) if isinstance(out, dict) else None
+            if to:                                       # for one player only (ACE Hangout's voice set-up)
+                for sid in list(room.players.get(to, {}).get("sids", ())):
+                    socketio.emit("live", out, to=sid)
+            else:
+                socketio.emit("live", out, to=room.code, skip_sid=request.sid)
 
 
 @socketio.on("disconnect")
