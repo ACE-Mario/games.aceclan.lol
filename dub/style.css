@@ -229,3 +229,16 @@ body.dub-page.in-stage .room-top .status { display: none; }
 .up-lines select { background: #0e0c16; color: var(--text); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px; font: inherit; font-size: .85rem; }
 .up-lines.yt li { grid-template-columns: 26px 90px 1fr 130px auto auto; }
 .mark-btn.on { background: #ff4655; border-color: #ff4655; color: #fff; }
+/* Mic settings (lobby card and the record screen's Mic button) */
+.mic-more { margin-top: 10px; }
+.mic-more summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.mic-set { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.mic-set select { background: #0e0c16; color: var(--text); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 7px; font: inherit; max-width: 100%; }
+.mp-row { display: flex; align-items: center; gap: 10px; }
+.mp-row input { flex: 1; accent-color: #a78bfa; }
+.mp-row b { min-width: 3.2em; text-align: right; color: var(--text); }
+.mp-meter { position: relative; height: 14px; }
+.mp-mark { position: absolute; top: 0; bottom: 0; left: 64%; width: 2px; background: rgba(255,255,255,.8); }
+.mp-tick { display: flex; align-items: center; gap: 8px; font-size: .85rem; cursor: pointer; }
+.mp-tick input { width: 16px; height: 16px; accent-color: #a78bfa; margin: 0; }
+.mp-warn.bad { color: var(--onair, #ff4655); }
