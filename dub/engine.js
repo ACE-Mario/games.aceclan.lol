@@ -374,10 +374,14 @@ window.DubEngine = (() => {
     // Wait until the clock passes `to`, then cut.
     capture(from, to) {
       const c = audio();
-      return new Promise(resolve => {
+      // If the audio clock stops (the browser suspended sound), give up instead of waiting forever.
+      return new Promise((resolve, reject) => {
+        let last = c.currentTime, still = Date.now();
         const check = () => {
-          if (c.currentTime >= to + 0.25) resolve(this.cut(from, to));
-          else setTimeout(check, 60);
+          if (c.currentTime >= to + 0.25) return resolve(this.cut(from, to));
+          if (c.currentTime !== last) { last = c.currentTime; still = Date.now(); }
+          else if (Date.now() - still > 2500) return reject(new Error("clock"));
+          setTimeout(check, 60);
         };
         check();
       });
