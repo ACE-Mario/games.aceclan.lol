@@ -180,7 +180,8 @@ window.Casino = (() => {
       back.innerHTML = `<form class="modal"><h2>Welcome to the ACE Casino</h2>
         <p>Play money only. Everyone gets $100 for every hour the server's up, starting now.</p>
         <label for="nm">Your name at the tables</label><input id="nm" maxlength="20" autocomplete="nickname" required>
-        <div class="row"><button class="btn" type="submit">Walk in</button></div></form>`;
+        <div class="row">${!window.AceDiscord && !EMBED ? `<a class="btn ghost dc-signin" href="../signin/?back=${encodeURIComponent(location.pathname + location.search)}">Sign in with Discord</a>` : ""}<button class="btn" type="submit">Walk in</button></div>
+        ${!window.AceDiscord && !EMBED ? `<p class="muted" style="font-size:.85rem;margin:10px 0 0">Signing in with Discord gives you one wallet here and in the Discord activity.</p>` : ""}</form>`;
       document.body.append(back);
       back.querySelector("input").focus();
       back.querySelector("form").onsubmit = e => {
@@ -403,6 +404,11 @@ window.Casino = (() => {
   // ---- Start --------------------------------------------------------------------------------------------
   async function boot() {
     if (EMBED) document.body.classList.add("embed");
+    // On the website (not inside Discord or the Hangout), offer Discord sign-in: one wallet with the Discord activity.
+    if (!window.AceDiscord && !EMBED && !AceLive.playerId().startsWith("d")) {
+      $("signin").href = "../signin/?back=" + encodeURIComponent(location.pathname + location.search);
+      $("signin").hidden = false;
+    }
     FX.soundButton && FX.soundButton();
     $("backBtn").onclick = goFloor;
     $("tiles").onclick = e => {

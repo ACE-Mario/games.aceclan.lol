@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in with Discord · ACE Games</title>
+<meta name="robots" content="noindex">
+<style>
+  @font-face { font-family: Rajdhani; font-weight: 700; src: url(../shared/fonts/rajdhani-700.woff2) format("woff2"); }
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 0%, #2a1a4a, #0b0912 70%); color: #eee; font: 16px/1.5 system-ui, sans-serif; }
+  main { min-height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+  .card { width: min(440px, 100%); text-align: center; background: #15121f; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 30px 26px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  h1 { font: 700 2rem/1.1 Rajdhani, sans-serif; margin: 0 0 10px; letter-spacing: .02em; }
+  p { color: #b9b4c7; margin: 0 0 18px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 12px; border: 0; background: #5865f2; color: #fff; font: 700 1.1rem Rajdhani, sans-serif; letter-spacing: .04em; cursor: pointer; text-decoration: none; }
+  .btn.ghost { background: rgba(255,255,255,.08); }
+  .err { color: #ff8787; }
+  .who { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 14px; }
+  .who img { width: 56px; height: 56px; border-radius: 50%; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main><div class="card" id="card"><h1>Signing you in…</h1><p>One moment.</p></div></main>
+<script src="../shared/live.js?v=20261130r"></script>
+<script>
+// "Sign in with Discord" for the website. After signing in, this browser plays as your Discord account
+// ("d" + your Discord id), the same player as in the ACE Games Discord activity: one casino wallet, the same
+// seat in every game. Any casino money this browser had moves into that wallet.
+(async () => {
+  "use strict";
+  const q = new URLSearchParams(location.search);
+  const ss = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} } };
+  const card = document.getElementById("card");
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const redirect = location.origin + "/signin/";
+  const safeBack = b => (/^\/(?!\/)[A-Za-z0-9_\-/.?=&%]*$/.test(b || "") ? b : "/");
+  const show = (title, text, buttons) => { card.innerHTML = `<h1>${title}</h1><p>${text}</p><div class="row">${buttons || ""}</div>`; };
+  const fail = msg => show("Couldn't sign you in", `<span class="err">${esc(msg)}</span>`,
+    `<a class="btn" href="./?back=${encodeURIComponent(ss.get("ace-signin-back") || "/")}">Try again</a> <a class="btn ghost" href="${esc(safeBack(ss.get("ace-signin-back")))}">Go back</a>`);
+
+  if (q.get("error")) return fail(q.get("error") === "access_denied" ? "You said no on Discord's page." : q.get("error"));
+
+  if (q.get("signout")) {                          // play as a fresh website player again
+    AceLive.store.set("ace-player", "");
+    AceLive.store.set("ace-discord", "");
+    AceLive.playerId();
+    location.replace(safeBack(q.get("back")));
+    return;
+  }
+
+  if (!q.get("code")) {                            // step 1: off to Discord
+    try {
+      const r = await fetch(AceLive.SERVER + "/api/discord/app?app=games", { cache: "no-store" });
+      const d = await r.json();
+      if (!d.client_id) throw new Error("Discord sign-in isn't set up on the games server yet.");
+      const state = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+      ss.set("ace-signin-state", state);
+      ss.set("ace-signin-back", safeBack(q.get("back")));
+      location.replace("https://discord.com/oauth2/authorize?" + new URLSearchParams({
+        client_id: d.client_id, response_type: "code", scope: "identify", redirect_uri: redirect, state, prompt: "none" }));
+    } catch (e) {
+      fail(e.message === "Failed to fetch" ? "The games server isn't answering. It runs on the ACE host's PC." : e.message);
+    }
+    return;
+  }
+
+  // step 2: Discord sent us back with a code
+  if (!q.get("state") || q.get("state") !== ss.get("ace-signin-state")) return fail("That sign-in link is old. Start again.");
+  ss.set("ace-signin-state", "");
+  history.replaceState(null, "", "./");
+  try {
+    const r = await fetch(AceLive.SERVER + "/api/discord/web-signin", {
+      method: "POST", headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ code: q.get("code"), redirect, playerId: AceLive.playerId() }) });
+    const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}.` }));
+    if (!r.ok || d.error) throw new Error(d.error || "Sign-in failed.");
+    AceLive.store.set("ace-player", d.playerId);
+    AceLive.store.set("ace-discord", JSON.stringify(d.user));
+    AceLive.setName(d.user.name);
+    const back = safeBack(ss.get("ace-signin-back"));
+    const pic = d.user.avatar ? `<img src="https://cdn.discordapp.com/avatars/${esc(d.user.id)}/${esc(d.user.avatar)}.png?size=128" alt="">` : "";
+    card.innerHTML = `<div class="who">${pic}<h1 style="margin:0">Hi ${esc(d.user.name)}</h1></div>
+      <p>You're signed in. You're the same player here as in Discord, with one casino wallet${d.merged ? ` (the ${"$" + d.merged.toLocaleString("en-GB")} from this browser moved into it)` : ""}.</p>
+      <div class="row"><a class="btn" href="${esc(back)}">Carry on</a></div>`;
+    setTimeout(() => location.replace(back), 2500);
+  } catch (e) {
+    fail(e.message === "Failed to fetch" ? "The games server isn't answering. It runs on the ACE host's PC." : e.message);
+  }
+})();
+</script>
+</body>
+</html>
