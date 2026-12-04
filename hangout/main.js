@@ -9,7 +9,7 @@ import { makeGfx, TIERS } from "./gfx.js";
 import { makeAudio } from "./audio.js";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js";
 
-const V = "20261204f";
+const V = "20261204g";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -199,6 +199,7 @@ const fps = () => style().view === "first" && !(settings.move === "blocky" && ca
 // use Shift to walk quietly. E uses things, / or Enter chats. Phones keep the joystick and drag-to-look.
 let lastTap = { k: "", t: 0 };
 addEventListener("keydown", e => {
+  if (S.playing) return;                                    // the game over the Hangout has the keyboard
   if (typing()) {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
@@ -708,6 +709,8 @@ function onLive(d) {
     S.people.get(d.id)?.avatar.play(d.e);
   } else if (d.t === "sig") {
     voice?.onSignal(d.from, d.d);
+  } else if (d.t === "x" && d.k === "arcade.back") {         // whoever started the game brought everyone back
+    if (S.playing && d.d && S.playing.code === d.d.room) closeGame(S.people.get(d.id)?.name || "The host");
   } else if (d.t === "x") {
     const R = S.built.get(d.a);
     if (R && d.a === S.area) (R.listeners.get(d.k) || []).forEach(fn => safe(fn, d.d, d.id));
@@ -810,15 +813,88 @@ async function launch(game, title) {
     S.socket.emit("action", { type: "launch", game, room: code, title });
     window.AceFX?.sound?.("ding");
     await sleep(350);
-    goToGame(game, code);
+    goToGame(game, code, true);
   } catch (e) {
     toast(e.message || "Couldn't start the game.", 5000);
   } finally { S.launching = false; }
 }
 
-function goToGame(game, code) {
-  voice?.stop();
-  location.href = `../${encodeURIComponent(game)}/?room=${encodeURIComponent(code)}`;
+// Games started at a cabinet open over the Hangout instead of leaving it: you stay standing in the arcade (others still see
+// you, voice keeps going) and "Back to the arcade" closes the game. The person who started it can bring everyone back.
+function goToGame(game, code, host) {
+  if (S.playing) closeGame();
+  $("launch").hidden = true;
+  clearInterval(launchTimer);
+  freeMouse();
+  keys.clear();
+  S.paused = true;
+  const wrap = document.createElement("div");
+  wrap.className = "play-frame";
+  wrap.innerHTML = `<div class="play-bar"><button type="button" class="btn" data-back>← Back to the ${esc(engine.areaName(S.area || "arcade"))} <kbd>Esc</kbd></button>` +
+    (host ? `<button type="button" class="btn ghost" data-all title="Closes the game for everyone who joined from the Hangout">Everyone back</button>` : "") +
+    `</div><iframe title="Game" allow="autoplay; microphone; clipboard-write; fullscreen"></iframe>`;
+  const frame = wrap.querySelector("iframe");
+  frame.src = `../${encodeURIComponent(game)}/?room=${encodeURIComponent(code)}&embed=1`;
+  // The game's own links home (the ACE Games badge) mean "leave the game": close it rather than show the site in here.
+  frame.addEventListener("load", () => {
+    try {
+      const w = frame.contentWindow;
+      if (w.location.pathname.split("/")[1] !== game) { closeGame(); return; }
+      w.addEventListener("keydown", e => {                // Esc (when you're not typing) also takes you back
+        const t = e.target, typingThere = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+        if (e.key === "Escape" && !typingThere && !e.defaultPrevented) closeGame();
+      });
+    } catch { /* not ours */ }
+  });
+  wrap.querySelector("[data-back]").onclick = () => closeGame();
+  const all = wrap.querySelector("[data-all]");
+  if (all) all.onclick = () => {
+    if (S.connected) S.socket.emit("live", { t: "x", k: "arcade.back", d: { room: code } });
+    closeGame();
+  };
+  document.body.appendChild(wrap);
+  S.playing = { game, code, wrap, spot: { area: S.area, x: player.x, z: player.z, f: player.f, yaw: cam.yaw, pitch: cam.pitch } };
+  canvas.style.visibility = "hidden";
+  if (mobile) setTimeout(() => { if (S.playing) unloadWorld(); }, 300);   // phones: give the memory back too, rebuilt on return
+  requestAnimationFrame(() => wrap.classList.add("show"));
+  frame.focus();
+}
+function closeGame(by) {
+  const P = S.playing;
+  if (!P) return;
+  S.playing = null;
+  S.paused = false;
+  P.wrap.classList.remove("show");
+  P.wrap.querySelector("iframe").src = "about:blank";     // leaves the game (your seat is kept if you go back in)
+  setTimeout(() => P.wrap.remove(), 250);
+  if (by) toast(`${by} brought everyone back to the arcade.`, 3500);
+  canvas.style.visibility = "";
+  if (S.stopped) { S.stopped = false; clock.update(); clock.getDelta(); requestAnimationFrame(frame); }
+  if (S.unloaded) reloadWorld(P.spot);
+  canvas.focus?.();
+}
+/** Throw away every built room (geometry, textures) while a game is open on a phone. */
+function unloadWorld() {
+  if (!S.R) return;
+  S.R.leaves.forEach(fn => safe(fn));
+  scene.remove(S.R.root);
+  for (const R of S.built.values()) R.root.traverse(o => {
+    o.geometry?.dispose?.();
+    for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose?.(); }
+  });
+  S.built.clear();
+  S.R = null;
+  renderer.renderLists.dispose();
+  S.unloaded = true;
+}
+async function reloadWorld(spot) {
+  S.unloaded = false;
+  const keep = S.area;
+  S.area = null;                                   // so enterArea builds it again
+  await enterArea(spot.area || keep);
+  if (S.area !== (spot.area || keep)) return;
+  player.x = spot.x; player.z = spot.z; player.f = spot.f; cam.yaw = spot.yaw; cam.pitch = spot.pitch;
+  sendMove(true);
 }
 
 let launchTimer = 0;
@@ -1135,6 +1211,7 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 const clock = new THREE.Timer();
 let slow = 0, frames = 0, tAcc = 0;
 function frame() {
+  if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
   requestAnimationFrame(frame);
   clock.update();
   const dt = Math.min(0.05, clock.getDelta());
