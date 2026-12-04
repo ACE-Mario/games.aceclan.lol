@@ -325,6 +325,7 @@ window.Casino = (() => {
     $("stage").innerHTML = "";
     $("dock").innerHTML = "";
     me.view = mod.mount({ stage: $("stage"), dock: $("dock") }, ctx);
+    fitStage();
 
     const join = () => socket.timeout(8000).emit("join", { playerId: AceLive.playerId(), name: AceLive.name(), room: code }, (err, res) => {
       if (err) return setConn("Can't reach the casino. Retrying…");
@@ -364,6 +365,39 @@ window.Casino = (() => {
     const t = $("ticker");
     t.hidden = !feed || !feed.length;
     t.innerHTML = `<div>${(feed || []).map(f => `<b>${money(f.amount)}</b> ${esc(f.name)} at ${esc(f.game)} (${esc(f.text)})`).join(" &nbsp;✦&nbsp; ")}</div>`;
+  }
+
+  // ---- Fit the table to the window ----------------------------------------------------------------------
+  // A table never scrolls: when its layout is taller or wider than the space it has (a small window, or inside
+  // the Hangout), it's scaled down to fit, centred.
+  let fitObs = null, fitQueued = false;
+  function fitNow() {
+    fitQueued = false;
+    const st = $("stage"), el = st.firstElementChild;
+    if (!el || st.hidden) return;
+    el.style.transform = "";
+    el.style.transformOrigin = "";
+    const W = st.clientWidth, H = st.clientHeight;
+    if (!W || !H) return;
+    const w = Math.max(el.scrollWidth, el.offsetWidth), h = Math.max(el.scrollHeight, el.offsetHeight);
+    const k = Math.min(1, W / w, H / h);
+    st.classList.toggle("fitted", k < 1);
+    if (k < 0.995) {
+      el.style.transformOrigin = "50% 0";
+      el.style.transform = `translateY(${Math.max(0, (H - h * k) / 2)}px) scale(${k})`;
+    }
+  }
+  function queueFit() { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitNow); } }
+  function fitStage() {
+    if (!fitObs && window.ResizeObserver) {
+      fitObs = new ResizeObserver(queueFit);
+      fitObs.observe($("stage"));
+      fitObs.observe($("dock"));
+      new MutationObserver(queueFit).observe($("stage"), { childList: true, attributes: true, attributeFilter: ["class"] });
+    }
+    queueFit();
+    setTimeout(queueFit, 300);    // fonts and cards arriving
+    setTimeout(queueFit, 1200);
   }
 
   // ---- Start --------------------------------------------------------------------------------------------
