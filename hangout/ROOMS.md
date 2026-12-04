@@ -43,7 +43,12 @@ came from (here, the casino door with `to: "lounge"`).
   A door's facing points *into* the room, away from its wall.
 - Each room is its own space. You see and hear only the people in the same room.
 - Phones run the same rooms. `kit.mobile` is true there: keep point lights to about 4 (extra ones are skipped
-  on phones unless you pass `important: true`), and skip expensive extras.
+  on phones unless you pass `important: true`), and skip expensive extras. `kit.quality` is the player's Graphics
+  setting (`"low"`, `"medium"`, `"high"`; phones start on Low): skip pricey extras on `"low"`.
+- Shadows, bloom and reflections are the engine's job (hangout/gfx.js): give the `sun` `shadow: true` and it draws
+  shadows on Medium and High (soft on High). Anything with `kit.glow` blooms on Medium and High. Every room gets a light
+  probe (shiny materials reflect the room, and its colours bounce onto people), and on High the floor made by
+  `kit.room` reflects like polished wood or stone (`shine`, 0 to 1).
 - Use original art only. Shapes made with the kit, canvas drawings, or your own `.glb` models in `hangout/rooms/<id>/`.
   Keep downloads small.
 
@@ -54,11 +59,14 @@ All shape helpers take `x, y, z, ry` and `solid` (blocks walking). `y` is the **
 | Call | What it does |
 |---|---|
 | `kit.THREE` | three.js (r187) if you need anything the kit doesn't have. `kit.add(object)` puts it in the room. |
-| `kit.room({ w, d, h, floor, wall, ceiling, trim, floorMaterial, wallMaterial })` | Floor, walls and ceiling with collision. |
+| `kit.room({ w, d, h, floor, wall, ceiling, trim, floorMaterial, wallMaterial, shine })` | Floor, walls and ceiling with collision. `shine` (default 0.22): how much the floor reflects on High. |
 | `kit.box({ w, h, d, color \| material, x, y, z, ry, solid, camera })` | A box. `camera: true` stops the camera going through it. |
 | `kit.cyl({ r, rTop, h, sides, ... })`, `kit.ball({ r, detail, ... })` (y is the centre), `kit.rug({ w, d, color })` | More shapes. |
-| `kit.mat(color, opts)`, `kit.glow(color, strength)`, `kit.texture(url, { repeat })` | Materials. `glow` ignores light (neon, screens). |
-| `kit.block({ x, z, w, d })`, `kit.solid(object)` | Floor nobody can walk through (an invisible box, or under a model). |
+| `kit.mat(color, opts)`, `kit.glow(color, strength)`, `kit.texture(url, { repeat })` | Materials. `glow` ignores light (neon, screens) and blooms: strength above 1 glows more. Low `roughness` (0.2 to 0.4) in `opts` makes something shiny, reflecting the room. |
+| `kit.prop(name, { x, y, z, ry, scale, colors, block, solid })` | Furniture and decor from the model library (Kenney Furniture Kit, CC0): `loungeSofa`, `loungeSofaCorner`, `loungeChairRelax`, `tableCoffee`, `tableRound`, `lampRoundFloor`, `lampSquareTable`, `pottedPlant`, `plantSmall1`, `plantSmall2`, `bookcaseOpen`, `bookcaseClosedWide`, `books`, `speaker`, `televisionModern`, `radio`, `rugRound`, `rugRectangle` (files in `hangout/assets/props/`). Centred on x, z, standing on the floor. `scale` defaults to 2.2 (the kit is small). `colors` restyles by material name, e.g. `{ carpet: "#5b3fb5", wood: "#2a1f44" }` (plants: `plant`, `wood`, `woodDark`). `block: { w, d, h }` makes it solid straight away. It appears as soon as it loads, so `build()` doesn't wait. |
+| `kit.music(mood)` | The room's music and ambience, made live in the browser: `"lounge"` (lo-fi), `"arcade"` (chiptune), `"trophies"` (calm and grand), `"casino"` (swing), `"chill"` (soft pads; the default) or `"off"`. |
+| `kit.probe({ x, y, z, intensity })` | Where the light probe looks round from (default the middle at head height) and how strongly the room's light colours everything (default 0.45). |
+| `kit.block({ x, z, w, d, h })`, `kit.solid(object)` | Floor nobody can walk through (an invisible box, or under a model). People can stand on top of anything up to 2.6 m high: they step up onto blocks lower than about 0.45 m and can jump onto ones up to about 1 m. Give `h` (the height, default 3) so tables and sofas can be climbed. |
 | `kit.light({ type: "ambient" \| "hemi" \| "sun" \| "point" \| "spot", color, intensity, x, y, z, distance, target, shadow, important })` | Lights. Only the `sun` should cast shadows. |
 | `kit.text({ text, w, h, x, y, z, ry, size, color, bg, glow })` | A sign. Returns `{ mesh, set(text) }`. `y` is the centre. |
 | `kit.neon({ text, color, w, h, x, y, z, ry })` | A glowing neon sign with a soft light. |
@@ -104,3 +112,13 @@ second socket). The Hangout's own connection must stay on the hangout room.
 
 Run the games server locally (`python server/server.py --local`), open `http://localhost:5050/hangout/`, and walk
 through the door. In the browser console, `hangout.enter("casino")` jumps straight there.
+
+## 7. People and movement (for reference)
+
+- Avatars are rigged, animated Kenney Mini Characters (CC0, `hangout/assets/chars/`), recoloured with each player's
+  look (`style`, `body` = top, `accent` = trousers, `skin`, `hat`, `face`; `face: "natural"` keeps the character's own).
+  They blend idle, walk, sprint, jump, fall, sit and crouch, and the emotes are layered on top. They're about 1.8 m tall.
+- Movement styles (Settings, the gear): Roblox (default), Tactical FPS, Source engine and Block game, in
+  `hangout/move.js`. They only change how you move on your own screen.
+- Sounds: footsteps and landings from Kenney Impact Sounds (CC0, `hangout/assets/sfx/`), everything else made live in
+  `hangout/audio.js`. Credits: `hangout/assets/CREDITS.md`.
