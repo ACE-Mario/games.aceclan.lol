@@ -104,6 +104,10 @@ class CasinoTable:
     def act(self, room, s, pid, action, data):
         return "Unknown move."
 
+    def on_table(self, s):
+        """{player id: money of theirs sitting on this table right now} (bets not settled, poker chips)."""
+        return {}
+
     def table_view(self, room, s, pid):
         return {}
 
@@ -115,6 +119,9 @@ class RoundTable(CasinoTable):
     def setup(self, s):
         s.update({"phase": "open", "ends": 0, "bets": {}, "last": {}, "ready": [], "outcome": None,
                   "history": [], "round": 0, "results": {}})
+
+    def on_table(self, s):
+        return {pid: sum(b.values()) for pid, b in s["bets"].items()}
 
     # ---- Subclass ----------------------------------------------------------------------------
     def valid(self, key):

@@ -344,6 +344,14 @@ class Holdem(CasinoTable):
                 changed = True
         return changed
 
+    def on_table(self, s):
+        """Chips in front of each player, plus what they've put in a pot that isn't decided yet."""
+        out = {}
+        for p in s["seats"]:
+            if p:
+                out[p["id"]] = out.get(p["id"], 0) + p["chips"] + (p["put"] if s["phase"] == "betting" else 0)
+        return out
+
     # ---- View --------------------------------------------------------------------------------
     def table_view(self, room, s, pid):
         me = self._seat(s, pid)

@@ -220,6 +220,9 @@ class Craps(CasinoTable):
             return True
         return False
 
+    def on_table(self, s):
+        return {pid: sum(b.values()) for pid, b in s["bets"].items()}
+
     # ---- View --------------------------------------------------------------------------------
     def table_view(self, room, s, pid):
         shooter = s["shooter"] if s["shooter"] and self.here(room, s["shooter"]) else None

@@ -39,6 +39,16 @@ def _load():
         if isinstance(d, dict) and isinstance(d.get("players"), dict):
             _data = {"uptime": float(d.get("uptime", 0)), "players": d["players"], "jackpot": d.get("jackpot")}
             _feed[:] = d.get("feed", [])[-30:]
+            # Money that was out on the tables when the server stopped (bets, poker chips) goes back to its owners.
+            back = 0
+            for pid, amount in (d.get("escrow") or {}).items():
+                acct = _data["players"].get(pid)
+                if acct and int(amount) > 0:
+                    acct["balance"] = min(MAX_BALANCE, acct["balance"] + int(amount))
+                    back += int(amount)
+            if back:
+                print(f"casino: handed back ${back:,} that was on the tables when the server stopped", flush=True)
+                _changed()
     except FileNotFoundError:
         pass
     except Exception as e:                  # a broken file must not stop the server: keep a copy and start fresh
@@ -49,13 +59,37 @@ def _load():
             pass
 
 
+_escrow = {"source": None, "lock": None, "last": {}}
+
+
+def escrow_from(source, lock):
+    """source() -> {player id: money they have out on a table right now}, read while holding the server's lock.
+    It's saved with the wallets, so a restart in the middle of a hand hands it back (see _load)."""
+    _escrow["source"], _escrow["lock"] = source, lock
+
+
 def _save():
     global _dirty
+    esc = None
+    if _escrow["source"]:
+        with _escrow["lock"]:
+            esc = {p: int(v) for p, v in _escrow["source"]().items() if v}
+            with _lock:
+                if esc != _escrow["last"]:
+                    _escrow["last"] = esc
+                    _changed()
+                return _write(esc)
     with _lock:
-        if not _dirty:
-            return
-        text = json.dumps({**_data, "feed": _feed}, separators=(",", ":"))
-        _dirty = False
+        return _write(esc)
+
+
+def _write(esc):
+    """Write the file (called holding the wallet lock, and the server lock when there's an escrow source)."""
+    global _dirty
+    if not _dirty:
+        return
+    text = json.dumps({**_data, "feed": _feed, "escrow": esc or {}}, separators=(",", ":"))
+    _dirty = False
     os.makedirs(SAVE_DIR, exist_ok=True)
     tmp = SAVE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

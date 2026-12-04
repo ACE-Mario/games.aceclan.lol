@@ -316,6 +316,18 @@ class Blackjack(CasinoTable):
             return True
         return False
 
+    def on_table(self, s):
+        out = {}
+        for i, pid in enumerate(s["seats"]):
+            if not pid:
+                continue
+            amount = s["bets"][i]
+            if s["phase"] in ("play", "dealer"):                  # hands not paid yet
+                amount += sum(h["bet"] for h in s["hands"][i])
+            if amount:
+                out[pid] = out.get(pid, 0) + amount
+        return out
+
     # ---- View --------------------------------------------------------------------------------
     def table_view(self, room, s, pid):
         seats = []
