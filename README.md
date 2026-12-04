@@ -33,6 +33,22 @@ those come back).
   - The **ACE Custom** pack is the leader's own prompts, typed in on the site (lobby: add one per line, edit,
     delete). It is saved on the PC in `server/saved/punchline/ace-custom.json` (not in git) and kept for every game;
     tick "ACE Custom" in the Leader box to play with it.
+- `dub/`: ACE Dub Off, a voice dubbing party game for 1 to 12 players with a mic each. Every round everyone dubs
+  the same scene (every line, every voice) in their own browser, as many retakes as the clock allows. Each take is
+  scored for sync (talking while the line is on) and tone (how the line should be said: shout, whisper, a rising
+  question, low and evil..., or on a clip how close you are to the original voice). Then the premiere plays every dub
+  on everyone's screen at the same time, without names, and everyone votes. Points: dub score (up to 1000), 400 a
+  vote, 200 for a clear crowd favourite.
+  - `scenes.json`: the ACE original scenes (cast, lines with timing and tone, beats, sound effects). Written for ACE;
+    no film or TV clips. The server reads it for round lengths; restart it after editing.
+  - `engine.js`: draws the scenes (characters, backdrops, all on a canvas), synthesises the sound effects, records
+    the mic, measures loudness and pitch (YIN), scores takes, plays dubs in sync and saves a dub as a video.
+  - Clan clips: anyone can upload their own short video in the lobby (60 s, 40 MB); the page finds the talking, the
+    uploader fixes the lines and types the words. Saved on the PC in `server/saved/dub/clips/` (not git). Takes are
+    WAV files in `server/saved/dub/takes/<room>/`, deleted after 6 hours. Both go through `/api/dub/upload` and come
+    back from `/api/dub/asset/...`.
+  - Mic in Discord: the picker's game frame allows the microphone. If Discord still won't give the page the mic,
+    "Open in my browser" moves the player's seat to a browser tab (a one-time link) and they stay in the call.
 - `hunted/`: ACE Hunted, a quiz game show (Game shows shelf) for 1 to 4 contestants against the Hunter (the computer
   as The Fox, The Wolf or The Viper, or a player who volunteers in the lobby). Each contestant plays a Cash Builder
   (£1,000 a right answer against the clock), picks an offer (start 2, 3 or 4 steps ahead of the Hunter), then races
@@ -152,6 +168,7 @@ those come back).
   - `games/dice.py`: ACE Dice rules: rolls, holds, scoring (with the joker rule), bots.
   - `games/trivia.py`: Clan Trivia rules. The server runs the timers and keeps answers secret until time's up.
   - `games/punchline.py`: ACE Punchline rules. Who wrote which answer stays on the server until each reveal.
+  - `games/dub.py`: ACE Dub Off rules: rounds, takes, the synced premiere, votes, clan clip uploads.
   - `games/poker.py`: poker rules: dealing, blinds, betting rounds, side pots and hand ranking. Hole cards
     only go to their owner until a showdown.
   - `games/canasta.py`: Canasta rules: melds, wild cards, the frozen pile, red and black 3s, going out and scoring.

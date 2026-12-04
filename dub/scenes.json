@@ -1,0 +1,167 @@
+{
+  "_about": "ACE Dub Off original scenes. Everything here is written for ACE: the characters, the lines and the look (drawn live by dub/engine.js). t = when a line starts (seconds), d = how long it lasts, tone = how it should be said (normal, question, shout, whisper, sad, excited, evil, announce). The games server reads this file for round lengths, so restart it after edits.",
+  "scenes": [
+    {
+      "id": "kitchen", "title": "Kitchen Nightmare", "bg": "kitchen", "dur": 13.8,
+      "blurb": "A head chef finds something unforgivable in the lasagne.",
+      "cast": [
+        {"id": "chef", "name": "Chef Bap", "color": "#f2b04a", "shape": "blob", "hat": "chef", "x": 0.3},
+        {"id": "toast", "name": "Toast", "color": "#c7ccd6", "shape": "box", "hat": "none", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "chef", "t": 1.0, "d": 2.6, "text": "WHO put pineapple in my lasagne?!", "tone": "shout", "mood": "angry"},
+        {"who": "toast", "t": 4.3, "d": 2.2, "text": "Nobody. It was... nobody.", "tone": "whisper", "mood": "scared"},
+        {"who": "chef", "t": 7.2, "d": 2.1, "text": "Then why are YOU sweating?", "tone": "question", "mood": "angry"},
+        {"who": "toast", "t": 10.0, "d": 2.6, "text": "Because I'm a TOASTER, chef!", "tone": "excited", "mood": "happy"}
+      ],
+      "beats": [
+        {"t": 0.9, "who": "chef", "do": "shake"}, {"t": 6.6, "who": "toast", "do": "jump"},
+        {"t": 7.1, "who": "chef", "do": "lean"}, {"t": 12.7, "who": "toast", "do": "jump"}
+      ],
+      "sfx": [{"t": 0.7, "s": "sting"}, {"t": 6.6, "s": "boing"}, {"t": 12.8, "s": "ding"}]
+    },
+    {
+      "id": "launch", "title": "Do Not Touch", "bg": "space", "dur": 14.6,
+      "blurb": "Mission control has one rule for the rookie.",
+      "cast": [
+        {"id": "vee", "name": "Commander Vee", "color": "#5eb3f2", "shape": "tall", "hat": "headset", "x": 0.28},
+        {"id": "pip", "name": "Rookie Pip", "color": "#f7f3e8", "shape": "blob", "hat": "helmet", "x": 0.7, "face": -1}
+      ],
+      "lines": [
+        {"who": "vee", "t": 0.8, "d": 3.0, "text": "Pip, you're clear for launch. Do NOT touch the red button.", "tone": "normal", "mood": "calm"},
+        {"who": "pip", "t": 4.6, "d": 2.2, "text": "The red one? Like... this one?", "tone": "question", "mood": "happy"},
+        {"who": "vee", "t": 8.0, "d": 2.4, "text": "PIP! THAT WAS THE RED BUTTON!", "tone": "shout", "mood": "angry"},
+        {"who": "pip", "t": 11.3, "d": 2.5, "text": "In my defence, it was very shiny.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 7.1, "who": "pip", "do": "jump"}, {"t": 7.4, "do": "flash"}, {"t": 7.6, "who": "vee", "do": "shake"}, {"t": 8.0, "do": "zoom", "who": "vee"}, {"t": 11.0, "do": "unzoom"}],
+      "sfx": [{"t": 7.2, "s": "alarm"}]
+    },
+    {
+      "id": "decree", "title": "The Royal Decree", "bg": "castle", "dur": 14.2,
+      "blurb": "The king has an announcement, and it changes everything.",
+      "cast": [
+        {"id": "herald", "name": "The Herald", "color": "#7fd3a0", "shape": "tall", "hat": "feather", "x": 0.25},
+        {"id": "king", "name": "King Grumbo", "color": "#b48df0", "shape": "blob", "hat": "crown", "x": 0.68, "face": -1, "size": 1.15}
+      ],
+      "lines": [
+        {"who": "herald", "t": 1.2, "d": 3.0, "text": "Presenting... His Royal Grumpiness, King Grumbo!", "tone": "announce", "mood": "happy"},
+        {"who": "king", "t": 5.0, "d": 2.0, "text": "Silence. I have an announcement.", "tone": "evil", "mood": "angry"},
+        {"who": "king", "t": 7.7, "d": 2.4, "text": "From today, Mondays are ILLEGAL!", "tone": "shout", "mood": "happy"},
+        {"who": "herald", "t": 10.9, "d": 2.3, "text": "Sire... that's actually a good idea.", "tone": "whisper", "mood": "surprised"}
+      ],
+      "beats": [{"t": 4.4, "who": "king", "do": "enter"}, {"t": 7.6, "who": "king", "do": "jump"}, {"t": 10.6, "who": "herald", "do": "lean"}],
+      "sfx": [{"t": 0.4, "s": "fanfare"}, {"t": 8.9, "s": "crash"}]
+    },
+    {
+      "id": "news", "title": "Live at the Scene", "bg": "news", "dur": 14.8,
+      "blurb": "The news crosses live to a reporter in a storm. He isn't alone.",
+      "cast": [
+        {"id": "dana", "name": "Anchor Dana", "color": "#f08da2", "shape": "tall", "hat": "none", "x": 0.25},
+        {"id": "mo", "name": "Reporter Mo", "color": "#f2d06b", "shape": "blob", "hat": "hood", "x": 0.72, "face": -1, "screen": true}
+      ],
+      "lines": [
+        {"who": "dana", "t": 0.8, "d": 2.7, "text": "Good evening. We go live to Mo, at the scene.", "tone": "normal", "mood": "calm"},
+        {"who": "mo", "t": 4.3, "d": 2.5, "text": "THANKS DANA! IT IS VERY WINDY HERE!", "tone": "shout", "mood": "happy"},
+        {"who": "dana", "t": 7.6, "d": 2.3, "text": "Mo... are you holding a goose?", "tone": "question", "mood": "surprised"},
+        {"who": "mo", "t": 10.7, "d": 3.0, "text": "HE FOLLOWED ME, DANA. HE'S MY PRODUCER NOW.", "tone": "excited", "mood": "happy"}
+      ],
+      "beats": [{"t": 4.0, "do": "goose"}, {"t": 10.5, "who": "mo", "do": "shake"}],
+      "sfx": [{"t": 0.2, "s": "news"}, {"t": 4.0, "s": "wind"}, {"t": 7.3, "s": "honk"}, {"t": 13.9, "s": "honk"}]
+    },
+    {
+      "id": "campfire", "title": "Campfire Story", "bg": "forest", "dur": 13.6,
+      "blurb": "Two scouts, one campfire, and the scariest story ever told.",
+      "cast": [
+        {"id": "ren", "name": "Scout Ren", "color": "#ef8a5b", "shape": "blob", "hat": "scout", "x": 0.3},
+        {"id": "ollie", "name": "Scout Ollie", "color": "#8fc7f0", "shape": "blob", "hat": "beanie", "x": 0.7, "face": -1, "size": 0.9}
+      ],
+      "lines": [
+        {"who": "ren", "t": 0.9, "d": 3.0, "text": "And then... the wifi went down. Forever.", "tone": "whisper", "mood": "evil"},
+        {"who": "ollie", "t": 4.6, "d": 1.9, "text": "Stop. That's too scary.", "tone": "sad", "mood": "scared"},
+        {"who": "ollie", "t": 7.6, "d": 1.6, "text": "Did you hear that?", "tone": "question", "mood": "scared"},
+        {"who": "ren", "t": 10.0, "d": 2.2, "text": "RUN! IT'S THE TAX MAN!", "tone": "shout", "mood": "scared"}
+      ],
+      "beats": [{"t": 6.9, "who": "ollie", "do": "shake"}, {"t": 9.8, "who": "ren", "do": "jump"}, {"t": 11.6, "who": "ren", "do": "exit"}, {"t": 12.0, "who": "ollie", "do": "exit"}],
+      "sfx": [{"t": 6.9, "s": "snap"}, {"t": 11.5, "s": "whoosh"}]
+    },
+    {
+      "id": "tower", "title": "The Final Climb", "bg": "tower", "dur": 14.4,
+      "blurb": "A hero finally reaches the dark lord's tower. It was a lot of stairs.",
+      "cast": [
+        {"id": "clank", "name": "Sir Clank", "color": "#c9ced8", "shape": "box", "hat": "knight", "x": 0.28},
+        {"id": "nib", "name": "Dark Lord Nib", "color": "#6b4fc8", "shape": "tall", "hat": "horns", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "nib", "t": 0.8, "d": 2.6, "text": "So. You've finally reached my tower.", "tone": "evil", "mood": "evil"},
+        {"who": "clank", "t": 4.2, "d": 2.2, "text": "Your reign ends here, Nib!", "tone": "excited", "mood": "angry"},
+        {"who": "nib", "t": 7.2, "d": 2.8, "text": "Did you take the stairs? All three hundred?", "tone": "question", "mood": "surprised"},
+        {"who": "clank", "t": 10.9, "d": 2.4, "text": "I need... a minute.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 0.4, "do": "flash"}, {"t": 4.1, "who": "clank", "do": "jump"}, {"t": 10.6, "who": "clank", "do": "fall"}],
+      "sfx": [{"t": 0.4, "s": "thunder"}, {"t": 4.1, "s": "sword"}, {"t": 10.7, "s": "clang"}]
+    },
+    {
+      "id": "helpdesk", "title": "Tech Support", "bg": "office", "dur": 15.2,
+      "blurb": "Have you tried turning it off and on again?",
+      "cast": [
+        {"id": "tammy", "name": "Tammy", "color": "#9be07a", "shape": "blob", "hat": "headset", "x": 0.3},
+        {"id": "doug", "name": "Doug", "color": "#e6a0f0", "shape": "tall", "hat": "none", "x": 0.73, "face": -1, "screen": true}
+      ],
+      "lines": [
+        {"who": "tammy", "t": 0.8, "d": 3.0, "text": "Thanks for calling! Have you tried turning it off and on again?", "tone": "normal", "mood": "happy"},
+        {"who": "doug", "t": 4.6, "d": 1.8, "text": "IT'S A CAT, TAMMY!", "tone": "shout", "mood": "angry"},
+        {"who": "tammy", "t": 7.4, "d": 3.0, "text": "...Have you tried turning it off and on again?", "tone": "whisper", "mood": "calm"},
+        {"who": "doug", "t": 11.6, "d": 2.5, "text": "...He's purring now. Thank you.", "tone": "sad", "mood": "surprised"}
+      ],
+      "beats": [{"t": 4.5, "who": "doug", "do": "shake"}, {"t": 10.9, "do": "cat"}],
+      "sfx": [{"t": 0.2, "s": "ring"}, {"t": 10.9, "s": "purr"}]
+    },
+    {
+      "id": "talent", "title": "Got Talent?", "bg": "stage", "dur": 13.4,
+      "blurb": "A talent show host meets a pigeon with a very specific skill.",
+      "cast": [
+        {"id": "spark", "name": "Host Spark", "color": "#f5c542", "shape": "tall", "hat": "tophat", "x": 0.28},
+        {"id": "gus", "name": "Gus", "color": "#9aa6b8", "shape": "bird", "hat": "none", "x": 0.7, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "spark", "t": 0.8, "d": 2.4, "text": "Next up: Gus! What's your talent?", "tone": "announce", "mood": "happy"},
+        {"who": "gus", "t": 4.0, "d": 2.3, "text": "I can say the alphabet backwards.", "tone": "normal", "mood": "calm"},
+        {"who": "spark", "t": 7.0, "d": 1.6, "text": "Wow! Go on then!", "tone": "excited", "mood": "happy"},
+        {"who": "gus", "t": 9.4, "d": 1.8, "text": "TEBAHPLA EHT!", "tone": "shout", "mood": "happy"}
+      ],
+      "beats": [{"t": 9.2, "do": "spot", "who": "gus"}, {"t": 11.4, "who": "gus", "do": "jump"}, {"t": 11.6, "who": "spark", "do": "jump"}],
+      "sfx": [{"t": 0.3, "s": "drumroll"}, {"t": 11.3, "s": "applause"}]
+    },
+    {
+      "id": "pirates", "title": "Land Ho!", "bg": "ship", "dur": 12.6,
+      "blurb": "A pirate captain spots treasure island. His parrot spots something else.",
+      "cast": [
+        {"id": "rusty", "name": "Captain Rusty", "color": "#e0765a", "shape": "blob", "hat": "pirate", "x": 0.32, "size": 1.1},
+        {"id": "polly", "name": "Polly", "color": "#5fd08a", "shape": "bird", "hat": "none", "x": 0.68, "face": -1, "size": 0.75}
+      ],
+      "lines": [
+        {"who": "rusty", "t": 0.8, "d": 2.8, "text": "Land ho! Treasure island, dead ahead!", "tone": "shout", "mood": "happy"},
+        {"who": "polly", "t": 4.5, "d": 2.4, "text": "Captain... is that a hardware store?", "tone": "question", "mood": "surprised"},
+        {"who": "rusty", "t": 8.2, "d": 2.6, "text": "...Get the sausages, lads.", "tone": "whisper", "mood": "calm"}
+      ],
+      "beats": [{"t": 0.6, "who": "rusty", "do": "lean"}, {"t": 4.2, "who": "polly", "do": "jump"}, {"t": 11.0, "who": "rusty", "do": "jump"}],
+      "sfx": [{"t": 0.2, "s": "waves"}, {"t": 11.0, "s": "ding"}]
+    },
+    {
+      "id": "wizard", "title": "Spell Check", "bg": "tower", "dur": 13.2,
+      "blurb": "An apprentice wizard tries their first spell. It works. Sort of.",
+      "cast": [
+        {"id": "mags", "name": "Old Mags", "color": "#8c9cf2", "shape": "tall", "hat": "wizard", "x": 0.27},
+        {"id": "tib", "name": "Apprentice Tib", "color": "#f2a65e", "shape": "blob", "hat": "wizard", "x": 0.7, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "mags", "t": 0.8, "d": 2.6, "text": "Now, Tib. Say the magic words. Slowly.", "tone": "normal", "mood": "calm"},
+        {"who": "tib", "t": 4.2, "d": 2.2, "text": "ABRA... KA... SANDWICH!", "tone": "announce", "mood": "happy"},
+        {"who": "mags", "t": 8.0, "d": 2.2, "text": "Tib. Why am I a frog?", "tone": "evil", "mood": "angry"},
+        {"who": "tib", "t": 10.8, "d": 1.6, "text": "...Ribbit?", "tone": "question", "mood": "scared"}
+      ],
+      "beats": [{"t": 6.6, "do": "flash"}, {"t": 6.7, "who": "mags", "do": "frog"}],
+      "sfx": [{"t": 6.5, "s": "magic"}, {"t": 7.2, "s": "croak"}]
+    }
+  ]
+}
