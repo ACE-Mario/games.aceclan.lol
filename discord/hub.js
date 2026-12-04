@@ -62,7 +62,7 @@
       frame.id = "gameFrame";
       frame.className = "game-frame";
       frame.title = "Game";
-      frame.allow = "autoplay; fullscreen; clipboard-write; microphone";
+      frame.allow = "autoplay; fullscreen; clipboard-write; microphone";   // microphone: ACE Dub Off
       document.body.appendChild(frame);
     }
     frame.src = "/" + folder + "/" + (r ? "?room=" + encodeURIComponent(r) : "");

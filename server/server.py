@@ -495,6 +495,41 @@ def game_lookup(game_id, kind):
     return jsonify(lookup(kind, request.args))
 
 
+@app.route("/api/<game_id>/upload", methods=["POST"])
+def game_upload(game_id):
+    """A file a player sends a game (ACE Dub Off: a recorded line, or a clip to dub). The page sends it as
+    text/plain with the room and player in the address, so there's no CORS preflight (Discord's proxy too).
+    The body is read before taking the lock: a video can take a while to arrive."""
+    game = GAMES.get(game_id)
+    upload = getattr(game, "upload", None)
+    if not upload:
+        abort(404)
+    limit = getattr(game, "upload_limit", 50_000_000)
+    if (request.content_length or 0) > limit:
+        return jsonify(error="That file is too big."), 413
+    body = request.get_data(cache=False)
+    if len(body) > limit:
+        return jsonify(error="That file is too big."), 413
+    pid = str(request.args.get("player", ""))
+    code = str(request.args.get("room", "")).upper()
+    with lock:
+        room = rooms.get(code)
+        if not room or room.game is not game:
+            return jsonify(error="That room has closed."), 404
+        pid = room.alias.get(pid, pid)
+        if not PLAYER_ID.match(pid) or pid not in room.players:
+            return jsonify(error="You're not in that room. Reload the page."), 403
+        try:
+            out = upload(room, pid, request.args, body) or {}
+        except OSError as e:
+            log(f"room {code} upload failed: {e!r}")
+            return jsonify(error="The server couldn't save that file."), 500
+        room.touched = time.time()
+        if out.pop("changed", False):
+            broadcast(room)
+        return jsonify(out), (400 if out.get("error") else 200)
+
+
 @app.route("/api/<game_id>/asset/<path:key>")
 def game_asset(game_id, key):
     """Pictures a game keeps as files (ACE Tabletop's maps and tokens). Their names never change, so browsers
