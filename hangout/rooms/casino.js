@@ -82,13 +82,16 @@ export default {
     // ---- The slot bank: both sides of the door ----
     const reels = [];
     const per = mobile ? 3 : 5;
+    const slots = slotsLink(kit);
     for (const side of [-1, 1]) {
       for (let i = 0; i < per; i++) {
         const x = side * (3.4 + i * 1.3);
-        reels.push(slotMachine(kit, x, D / 2 - 0.75, i + (side > 0 ? 10 : 0)));
-        kit.use({ x, z: D / 2 - 1.9, r: 0.95, label: "Play the slots", onUse: () => openTable("casino-slots", "Slots") });
+        const m = slotMachine(kit, x, D / 2 - 0.75, i + (side > 0 ? 10 : 0), slots, () => openTable("casino-slots", "Slots"));
+        reels.push(m);
+        kit.use({ x, z: D / 2 - 1.9, r: 0.95, label: "Play the slots", onUse: m.sit });
       }
     }
+    kit.onLeave(() => { reels.forEach(m => m.leave()); slots.close(); });
     const jackpot = [-1, 1].map(side => kit.canvas({ w: 4.6, h: 0.9, px: 900, x: side * (3.4 + (per - 1) * 0.65), y: 3.5, z: D / 2 - 0.12, ry: Math.PI,
       draw: (ctx, w, h) => drawJackpot(ctx, w, h, state.jackpot) }));
 
@@ -142,7 +145,7 @@ export default {
       roulette.wheel.rotation.y += rouletteSpeed * dt;
       roulette.ball.position.set(Math.cos(-t * rouletteSpeed * 1.7) * 0.36, roulette.ball.position.y, Math.sin(-t * rouletteSpeed * 1.7) * 0.36);
       for (const c of chandeliers) c.rotation.y = t * 0.15;
-      if (!mobile) for (const r of reels) r.tick(t);
+      for (const r of reels) r.tick(dt, t, !mobile);
     });
 
     // ---- Tables open in a window over the room ----
@@ -154,7 +157,7 @@ export default {
       const onMsg = e => { if (frame && e.source === frame.contentWindow && e.data && e.data.type === "ace-casino-close") p.close(); };
       const p = kit.panel({ title, wide: true,
         html: `<iframe src="../casino/?${code ? "t=" + encodeURIComponent(code) + "&" : ""}embed=1" title="${title.replace(/"/g, "")}" allow="autoplay; clipboard-write"
-          style="display:block;width:100%;height:100%;border:0;border-radius:0 0 18px 18px;background:#08060a"></iframe>`,
+          style="display:block;width:100%;height:100%;border:0;border-radius:18px;background:#08060a"></iframe>`,
         onClose: () => {
           window.removeEventListener("message", onMsg);
           document.removeEventListener("keydown", esc, { capture: true });
@@ -162,7 +165,12 @@ export default {
         } });
       frame = p.el.querySelector("iframe");
       const box = p.el.closest(".panel");
-      if (box) Object.assign(box.style, { width: "min(1320px, 98vw)", height: "min(900px, 94dvh)", maxHeight: "94dvh" });
+      if (box) {
+        // One bar only: the table's own (with its Close button), so it feels like part of the room, not another page.
+        Object.assign(box.style, { width: "min(1320px, 98vw)", height: "min(900px, 94dvh)", maxHeight: "94dvh", overflow: "hidden" });
+        const head = box.querySelector("header");
+        if (head) head.style.display = "none";
+      }
       Object.assign(p.el.style, { padding: "0", flex: "1", overflow: "hidden" });
       const wrap = p.el.closest(".panel-wrap");
       if (wrap) {
@@ -447,69 +455,362 @@ function moneyWheel(kit, x, z) {
   return wheel;
 }
 
-function slotMachine(kit, x, z, seed) {
+// ---- Slot machines you play on their own screen ---------------------------------------------------------------------
+// Each machine's screen is a canvas: jackpot, five reels, your bet, SPIN, AUTO, your balance and a pay table. Walk up
+// and press E (or click the screen): the camera moves in to the screen and you play by clicking it (Space spins).
+// The spins themselves happen on the games server (the "casino-slots" room), the same as the website's slots.
+
+const SYMS = ["J", "Q", "K", "A", "gem", "bell", "crown", "seven", "wild", "coin"];
+const LINE_COLOURS = ["#ff4fa0", "#f0c560", "#22d3ee", "#2fc178", "#a78bfa", "#ff8a24", "#e5484d", "#3e7bfa", "#ffffff", "#b4ff6a"];
+const SW = 640, SH = 834;                                   // screen canvas size (0.86 m x 1.12 m)
+const REEL = { x: 22, y: 128, w: 596, h: 390 };              // the reel window on the screen
+const BUTTONS = {
+  minus: { x: 22, y: 588, w: 70, h: 70 }, plus: { x: 210, y: 588, w: 70, h: 70 },
+  spin: { x: 296, y: 580, w: 200, h: 86 }, auto: { x: 510, y: 588, w: 108, h: 70 },
+  pays: { x: 22, y: 770, w: 180, h: 50 }, back: { x: 438, y: 770, w: 180, h: 50 },
+};
+
+let artPromise = null;
+function slotArt() {                                         // the symbols, drawn from the casino's own SVG art
+  if (!artPromise) {
+    artPromise = new Promise(resolve => {
+      const done = () => {
+        const imgs = {};
+        let left = SYMS.length;
+        for (const k of SYMS) {
+          const img = new Image();
+          img.onload = img.onerror = () => { if (--left === 0) resolve(imgs); };
+          img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(window.AceSlotArt.file(k));
+          imgs[k] = img;
+        }
+      };
+      if (window.AceSlotArt) return done();
+      const s = document.createElement("script");
+      s.src = "../casino/tables/slot-art.js?v=20261204c";
+      s.onload = done;
+      s.onerror = () => resolve(null);
+      document.head.append(s);
+    });
+  }
+  return artPromise;
+}
+
+const rnd = () => SYMS[Math.floor(Math.random() * SYMS.length)];
+const inBox = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+const ease = t => 1 - Math.pow(1 - t, 3);
+
+// One connection to the slots room for the whole casino, opened the first time someone sits at a machine.
+function slotsLink(kit) {
+  const L = { socket: null, state: null, listeners: new Set(), joined: false };
+  L.open = () => {
+    if (L.socket) return;
+    const s = L.socket = kit.live.connect();
+    const join = () => s.emit("join", { playerId: kit.me().id, name: kit.me().name || "Guest", room: "casino-slots" }, r => {
+      L.joined = !(r && r.error);
+      if (r && r.error) kit.toast(r.error);
+    });
+    s.on("connect", join);
+    s.on("state", st => { L.state = st; L.listeners.forEach(fn => fn(st)); });
+  };
+  L.close = () => { if (L.socket) { L.socket.disconnect(); L.socket = null; L.joined = false; } };
+  L.spin = bet => new Promise(resolve => {
+    if (!L.socket || !L.socket.connected) return resolve("The casino isn't connected yet. Try again in a second.");
+    L.socket.timeout(6000).emit("action", { type: "spin", bet }, (err, res) => resolve(err ? "The casino didn't answer." : res && res.error));
+  });
+  return L;
+}
+
+function slotMachine(kit, x, z, seed, link, onFallback) {
   const { THREE } = kit;
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  g.rotation.y = Math.PI;
+  g.rotation.y = Math.PI;                                    // the front faces into the room (-z)
   const body = kit.mat("#1d1222"), trim = kit.mat(GOLD, { metalness: 0.7, roughness: 0.35 });
   const add = (geo, m, px, py, pz, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.x = rx; o.castShadow = !kit.mobile; g.add(o); return o; };
-  add(new THREE.BoxGeometry(1, 1, 0.75), body, 0, 0.5, 0);
-  add(new THREE.BoxGeometry(1, 0.12, 0.5), trim, 0, 1.03, 0.14, 0.3);
-  add(new THREE.BoxGeometry(1, 1.05, 0.55), body, 0, 1.6, -0.08);
-  add(new THREE.BoxGeometry(1.06, 0.36, 0.62), trim, 0, 2.28, -0.08);
-  add(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), kit.mat("#bbb", { metalness: 0.8 }), 0.56, 1.5, 0.05);
-  add(new THREE.SphereGeometry(0.07, 10, 8), kit.mat("#e5484d", { flat: false }), 0.56, 1.78, 0.05);
-  const syms = ["7", "★", "A", "K", "♦", "♣", "Q", "J", "$"];
-  const colours = { "7": "#e5484d", "★": "#f2c232", "A": "#7048e8", "K": "#1c7ed6", "♦": "#e64980", "♣": "#2f9e44", "Q": "#fd7e14", "J": "#20c997", "$": "#ffd43b" };
-  let off = [seed % 9, (seed * 4) % 9, (seed * 7) % 9];
-  const screen = kit.canvas({ w: 0.82, h: 0.62, px: 300, x: 0, y: 0, z: 0, draw: (ctx, W, H) => {
-    ctx.fillStyle = "#fffaf0"; ctx.fillRect(0, 0, W, H);
-    for (let r = 0; r < 3; r++) {
-      ctx.fillStyle = r % 2 ? "#f1e8d6" : "#fffaf0";
-      ctx.fillRect(r * W / 3, 0, W / 3, H);
-      for (let k = -1; k <= 1; k++) {
-        const s = syms[(off[r] + k + 9) % 9];
-        ctx.fillStyle = colours[s];
-        ctx.font = `700 ${k ? 48 : 70}px sans-serif`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.globalAlpha = k ? 0.45 : 1;
-        ctx.fillText(s, r * W / 3 + W / 6, H / 2 + k * H * 0.36);
-      }
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = "#e5484d"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
-  } });
+  add(new THREE.BoxGeometry(1, 0.95, 0.75), body, 0, 0.475, 0);
+  add(new THREE.BoxGeometry(1, 0.1, 0.46), trim, 0, 0.99, 0.15, 0.3);
+  add(new THREE.BoxGeometry(1, 1.3, 0.5), body, 0, 1.68, -0.1);
+  add(new THREE.BoxGeometry(1.06, 0.3, 0.6), trim, 0, 2.46, -0.08);
+  for (const sx of [-0.51, 0.51]) add(new THREE.BoxGeometry(0.04, 1.3, 0.54), trim, sx, 1.68, -0.1);
+  add(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), kit.mat("#bbb", { metalness: 0.8 }), 0.58, 1.5, 0.0);
+  add(new THREE.SphereGeometry(0.07, 10, 8), kit.mat("#e5484d", { flat: false }), 0.58, 1.78, 0.0);
+
+  const SCREEN_Y = 1.68, SCREEN_FRONT = 0.155;
+  const M = {                                                // this machine's own state
+    active: false, art: null, reels: [0, 1, 2, 3, 4].map(() => ({ col: [rnd(), rnd(), rnd()], anim: null })),
+    bet: Number(kit.live.store.get("casino-slot-bet")) || 1, bets: [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000],
+    auto: false, pays: false, msg: "", wins: [], hits: new Set(), seen: null, spinning: false, shown: null, flash: 0,
+    attract: 3 + (seed % 7) * 1.7, dirty: true,
+  };
+  const screen = kit.canvas({ w: 0.86, h: 1.12, px: SW, x: 0, y: 0, z: 0, draw: (ctx) => drawScreen(ctx, M, link) });
   kit.root.remove(screen.mesh);
-  screen.mesh.position.set(0, 1.62, 0.2);
+  screen.mesh.position.set(0, SCREEN_Y, SCREEN_FRONT);
   g.add(screen.mesh);
-  const topSign = kit.canvas({ w: 0.98, h: 0.3, px: 300, draw: (ctx, W, H) => {
+  const topSign = kit.canvas({ w: 0.98, h: 0.26, px: 300, draw: (ctx, W, H) => {
     ctx.fillStyle = "#2a0f14"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#ffd43b"; ctx.font = "700 54px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(["LUCKY ACE", "GOLD RUSH", "ACE HIGH", "JACKPOT"][seed % 4], W / 2, H / 2);
   } });
   kit.root.remove(topSign.mesh);
-  topSign.mesh.position.set(0, 2.28, 0.235);
+  topSign.mesh.position.set(0, 2.46, 0.225);
   g.add(topSign.mesh);
   kit.add(g);
-  kit.block({ x, z, w: 1.05, d: 0.8, h: 2.4 });
+  kit.block({ x, z, w: 1.05, d: 0.8, h: 2.6 });
   stool(kit, x, z - 1.0);
-  // Now and then the reels spin on their own: an attract mode.
-  let spinning = 0, next = 2 + (seed % 7) * 1.3, step = 0;
+  slotArt().then(a => { M.art = a; M.dirty = true; });
+
+  // ---- Playing ----
+  const screenZ = z - SCREEN_FRONT;                          // world z of the screen's face
+  let focus = null;
+  function sit() {
+    if (!kit.focus || !kit.click) return onFallback();
+    if (M.active) return;
+    link.open();
+    M.active = true;
+    M.pays = false;
+    M.msg = link.state ? "Press SPIN (or Space) to play" : "Connecting…";
+    M.dirty = true;
+    const fov = 50, t = Math.tan((fov / 2) * Math.PI / 180), aspect = innerWidth / Math.max(1, innerHeight);
+    const dist = Math.max(0.64 / t, 0.5 / (t * aspect)) + 0.05;
+    focus = kit.focus({ x, y: SCREEN_Y, z: screenZ - dist, look: [x, SCREEN_Y, screenZ], fov, onExit: stand });
+    addEventListener("keydown", onKey);
+  }
+  function stand() {
+    if (!M.active) return;
+    M.active = false;
+    M.auto = false;
+    focus = null;
+    removeEventListener("keydown", onKey);
+    M.dirty = true;
+  }
+  function leave() { if (focus) { focus.release(); stand(); } }
+  function onKey(e) {
+    if (e.code === "Space" && !e.target.closest?.("input, textarea")) { e.preventDefault(); spin(); }
+  }
+  async function spin() {
+    if (M.spinning || !M.active) return;
+    const st = link.state;
+    if (!st) { M.msg = "Connecting…"; M.dirty = true; return; }
+    if (st.balance < M.bet) { M.auto = false; M.msg = "Not enough for that bet"; M.dirty = true; window.AceFX?.sound?.("buzz"); return; }
+    M.spinning = true;
+    M.shown = st.balance - M.bet;                             // your balance waits for the reels to stop
+    M.wins = []; M.hits.clear(); M.msg = "Good luck…";
+    M.reels.forEach(r => { r.anim = { spinning: true, t0: performance.now() }; });
+    M.dirty = true;
+    window.AceFX?.sound?.("chip");
+    const err = await link.spin(M.bet);
+    if (err) {
+      M.spinning = false; M.auto = false; M.shown = null; M.msg = err;
+      M.reels.forEach(r => { r.anim = null; });
+      M.dirty = true;
+    }
+  }
+  function result(sp, st) {                                  // the server's answer: stop the reels on it
+    const now = performance.now();
+    M.reels.forEach((r, i) => {
+      const filler = Array.from({ length: 10 + i * 4 }, rnd);
+      r.anim = { strip: [...sp.grid[i], ...filler, ...r.col], t0: now, dur: 700 + i * 260 };
+      r.col = [...sp.grid[i]];
+    });
+    M.pending = { sp, st, at: now + 700 + 4 * 260 };
+  }
+  function landed() {
+    const { sp, st } = M.pending;
+    M.pending = null;
+    M.spinning = false;
+    M.shown = null;
+    M.wins = sp.wins.map(w => ({ line: st.lines[w.line], colour: LINE_COLOURS[w.line % LINE_COLOURS.length], count: w.count }));
+    M.hits.clear();
+    M.wins.forEach(w => w.line.slice(0, w.count).forEach((row, c) => M.hits.add(c + ":" + row)));
+    if (sp.coins >= 3) sp.grid.forEach((col, c) => col.forEach((k, row) => { if (k === "coin") M.hits.add(c + ":" + row); }));
+    if (sp.jackpot) { M.msg = "JACKPOT! " + money(sp.jackpot); M.auto = false; M.flash = 3; window.AceFX?.sound?.("fanfare"); }
+    else if (sp.won) {
+      M.msg = "WIN " + money(sp.won) + (sp.coins >= 3 ? ` · ${sp.coins} coins` : "");
+      M.flash = sp.won >= sp.bet * 15 ? 2.5 : 1;
+      if (sp.won >= sp.bet * 15) M.auto = false;
+      window.AceFX?.sound?.(sp.won > sp.bet ? "win" : "chime");
+    } else M.msg = "No win this time";
+    M.dirty = true;
+    if (M.auto) setTimeout(() => { if (M.auto && M.active) spin(); }, sp.won ? 1300 : 650);
+  }
+  link.listeners.add(st => {
+    if (st.bets && st.bets.length) M.bets = st.bets;
+    if (!M.bets.includes(M.bet)) M.bet = M.bets[0];
+    const sp = st.spin;
+    if (sp && M.seen !== sp.id) {
+      const fresh = M.seen !== null || M.spinning;
+      M.seen = sp.id;
+      if (fresh && M.active && M.spinning) result(sp, st);
+    }
+    if (M.active && M.msg === "Connecting…") M.msg = "Press SPIN (or Space) to play";
+    M.dirty = true;
+  });
+  function press(px, py) {
+    if (!M.active) return sit();
+    const b = BUTTONS;
+    const step = d => { const i = M.bets.indexOf(M.bet); M.bet = M.bets[Math.max(0, Math.min(M.bets.length - 1, i + d))]; kit.live.store.set("casino-slot-bet", String(M.bet)); window.AceFX?.sound?.("chip"); };
+    if (inBox(b.back, px, py)) return leave();
+    if (inBox(b.pays, px, py)) { M.pays = !M.pays; M.dirty = true; return; }
+    if (M.pays) { M.pays = false; M.dirty = true; return; }
+    if (M.spinning) return;
+    if (inBox(b.minus, px, py)) step(-1);
+    else if (inBox(b.plus, px, py)) step(1);
+    else if (inBox(b.auto, px, py)) { M.auto = !M.auto; if (M.auto) spin(); }
+    else if (inBox(b.spin, px, py) || inBox(REEL, px, py)) spin();
+    M.dirty = true;
+  }
+  if (kit.click) kit.click(screen.mesh, hit => hit.uv && press(hit.uv.x * SW, (1 - hit.uv.y) * SH));
+
   return {
-    tick(t) {
-      if (t > next && !spinning) { spinning = 1; step = t; }
-      if (spinning && t - step > 0.09) {
-        step = t;
-        off = off.map((o, i) => (spinning < 6 + i * 3 ? (o + 1) % 9 : o));
-        spinning++;
-        screen.redraw();
-        if (spinning > 13) { spinning = 0; next = t + 6 + Math.random() * 8; }
+    sit, leave,
+    get active() { return M.active; },
+    tick(dt, t, attractOn) {
+      const now = performance.now();
+      let moving = false;
+      for (const r of M.reels) if (r.anim) moving = true;
+      if (M.pending && now >= M.pending.at) landed();
+      if (M.flash > 0) { M.flash = Math.max(0, M.flash - dt); moving = true; }
+      if (!M.active && attractOn && !moving && t > M.attract) {   // nobody's here: spin on its own now and then
+        M.attract = t + 7 + Math.random() * 9;
+        const now2 = performance.now();
+        M.reels.forEach((r, i) => {
+          const col = [rnd(), rnd(), rnd()];
+          r.anim = { strip: [...col, ...Array.from({ length: 8 + i * 3 }, rnd), ...r.col], t0: now2, dur: 600 + i * 220 };
+          r.col = col;
+        });
+        moving = true;
       }
+      for (const r of M.reels) if (r.anim && r.anim.strip && now - r.anim.t0 >= r.anim.dur) r.anim = null;
+      if (moving || M.dirty) { M.dirty = false; screen.redraw(); }
     },
   };
 }
+
+function drawScreen(ctx, M, link) {
+  const st = link.state;
+  const W = SW, H = SH;
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#5a0c3f"); bg.addColorStop(0.6, "#2a0620"); bg.addColorStop(1, "#1a0314");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#f0c560"; ctx.lineWidth = 6; ctx.strokeRect(3, 3, W - 6, H - 6);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  // jackpot
+  const jg = ctx.createRadialGradient(W / 2, 0, 10, W / 2, 0, 360);
+  jg.addColorStop(0, "#ff7ab8"); jg.addColorStop(1, "#8a0f4f");
+  ctx.fillStyle = jg; round(ctx, 22, 18, W - 44, 96, 18); ctx.fill();
+  ctx.strokeStyle = "#f0c560"; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = "#ffe1ef"; ctx.font = "700 18px Rajdhani, sans-serif";
+  ctx.fillText("P R O G R E S S I V E   J A C K P O T", W / 2, 40);
+  ctx.fillStyle = "#fff"; ctx.shadowColor = "#ff4fa0"; ctx.shadowBlur = 18; ctx.font = "700 56px Rajdhani, sans-serif";
+  ctx.fillText(money(st ? st.jackpot : 2500), W / 2, 82); ctx.shadowBlur = 0;
+
+  // reels (or the pay table)
+  ctx.fillStyle = "#12020d"; round(ctx, REEL.x - 6, REEL.y - 6, REEL.w + 12, REEL.h + 12, 16); ctx.fill();
+  if (M.pays && st && st.pays) drawPays(ctx, M, st);
+  else drawReels(ctx, M);
+
+  // message
+  const flash = M.flash > 0 && Math.floor(M.flash * 6) % 2 === 0;
+  ctx.fillStyle = flash ? "#fff" : M.msg.startsWith("WIN") || M.msg.startsWith("JACKPOT") ? "#ffd43b" : "#ffe1ef";
+  ctx.font = `700 ${M.msg.startsWith("JACKPOT") ? 44 : 34}px Rajdhani, sans-serif`;
+  ctx.fillText(M.active ? M.msg : "PRESS E OR CLICK TO PLAY", W / 2, 553);
+
+  // controls
+  const b = BUTTONS, dim = M.spinning || !M.active;
+  const coin = (box, label) => {
+    ctx.fillStyle = dim ? "#6b5a3a" : "#e7b84a"; ctx.beginPath(); ctx.arc(box.x + box.w / 2, box.y + box.h / 2, box.w / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#2a1503"; ctx.font = "700 48px Rajdhani, sans-serif"; ctx.fillText(label, box.x + box.w / 2, box.y + box.h / 2 + 2);
+  };
+  coin(b.minus, "−"); coin(b.plus, "+");
+  ctx.fillStyle = "#c9a7b8"; ctx.font = "700 16px Rajdhani, sans-serif"; ctx.fillText("BET", 151, 600);
+  ctx.fillStyle = "#f0c560"; ctx.font = "700 36px Rajdhani, sans-serif"; ctx.fillText(money(M.bet), 151, 634);
+  const sg = ctx.createLinearGradient(0, b.spin.y, 0, b.spin.y + b.spin.h);
+  sg.addColorStop(0, dim ? "#7a4060" : "#ff9ccc"); sg.addColorStop(1, dim ? "#4a1a33" : "#c2185b");
+  ctx.fillStyle = sg; round(ctx, b.spin.x, b.spin.y, b.spin.w, b.spin.h, 43); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "700 44px Rajdhani, sans-serif"; ctx.fillText(M.spinning ? "…" : "SPIN", b.spin.x + b.spin.w / 2, b.spin.y + b.spin.h / 2 + 2);
+  ctx.fillStyle = M.auto ? "#ff4fa0" : "rgba(255,255,255,.08)"; round(ctx, b.auto.x, b.auto.y, b.auto.w, b.auto.h, 35); ctx.fill();
+  ctx.strokeStyle = "#f0c560"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.font = "700 26px Rajdhani, sans-serif"; ctx.fillText("AUTO", b.auto.x + b.auto.w / 2, b.auto.y + b.auto.h / 2 + 1);
+
+  // balance (only on the machine you're playing)
+  ctx.fillStyle = "rgba(0,0,0,.35)"; round(ctx, 22, 684, W - 44, 70, 14); ctx.fill();
+  if (!M.active) {
+    ctx.fillStyle = "#c9a7b8"; ctx.font = "700 26px Rajdhani, sans-serif";
+    ctx.fillText("10 LINES · BETS $1 TO $1,000 · ACE IS WILD", W / 2, 720);
+    return;
+  }
+  ctx.textAlign = "left"; ctx.fillStyle = "#c9a7b8"; ctx.font = "700 18px Rajdhani, sans-serif"; ctx.fillText("BALANCE", 42, 704);
+  ctx.fillStyle = "#ffd43b"; ctx.font = "700 36px Rajdhani, sans-serif";
+  ctx.fillText(st ? money(M.shown != null ? M.shown : st.balance) : "…", 42, 734);
+  if (st && st.nextPayIn != null) {
+    ctx.textAlign = "right"; ctx.fillStyle = "#e5e7eb"; ctx.font = "600 22px Rajdhani, sans-serif";
+    ctx.fillText(`+${money(st.hourly || 100)} in ${Math.ceil(st.nextPayIn / 60)} min`, W - 42, 720);
+  }
+  // footer buttons
+  ctx.textAlign = "center";
+  const pill = (box, label) => {
+    ctx.fillStyle = "rgba(255,255,255,.08)"; round(ctx, box.x, box.y, box.w, box.h, 25); ctx.fill();
+    ctx.strokeStyle = "rgba(240,197,96,.6)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "700 24px Rajdhani, sans-serif"; ctx.fillText(label, box.x + box.w / 2, box.y + box.h / 2 + 1);
+  };
+  if (M.active) { pill(b.pays, M.pays ? "REELS" : "PAYS"); pill(b.back, "STEP BACK"); }
+}
+
+function drawReels(ctx, M) {
+  const cw = REEL.w / 5, ch = REEL.h / 3, now = performance.now();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(REEL.x, REEL.y, REEL.w, REEL.h); ctx.clip();
+  M.reels.forEach((r, c) => {
+    const x = REEL.x + c * cw;
+    ctx.fillStyle = "#fffaf0"; ctx.fillRect(x + 3, REEL.y, cw - 6, REEL.h);
+    let list = r.col, off = 0;
+    if (r.anim && r.anim.spinning) {                         // waiting for the server: a blur of symbols
+      list = Array.from({ length: 4 }, (_, i) => SYMS[(Math.floor(now / 55) + i * 3 + c * 7) % SYMS.length]);
+      off = ((now / 55) % 1) * ch - ch;
+    } else if (r.anim && r.anim.strip) {
+      const p = Math.min(1, (now - r.anim.t0) / r.anim.dur);
+      const n = r.anim.strip.length - 3;
+      list = r.anim.strip;
+      off = -n * ch * (1 - ease(p));
+    }
+    list.forEach((k, row) => {
+      const y = REEL.y + off + row * ch;
+      if (y > REEL.y + REEL.h || y + ch < REEL.y) return;
+      if (!r.anim && M.hits.has(c + ":" + row)) { ctx.fillStyle = "rgba(255,212,59,.45)"; ctx.fillRect(x + 3, y, cw - 6, ch); }
+      const img = M.art && M.art[k];
+      const s = Math.min(cw, ch) * 0.82;
+      if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x + (cw - s) / 2, y + (ch - s) / 2, s, s);
+      else { ctx.fillStyle = "#333"; ctx.font = "700 40px sans-serif"; ctx.fillText(k[0].toUpperCase(), x + cw / 2, y + ch / 2); }
+    });
+  });
+  ctx.restore();
+  if (!M.spinning) for (const w of M.wins) {                 // the winning lines
+    ctx.strokeStyle = w.colour; ctx.lineWidth = 7; ctx.lineCap = ctx.lineJoin = "round"; ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    w.line.forEach((row, c) => { const px = REEL.x + c * cw + cw / 2, py = REEL.y + row * ch + ch / 2; c ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+
+function drawPays(ctx, M, st) {
+  const rows = Object.entries(st.pays).reverse();
+  const top = REEL.y + 12, lh = (REEL.h - 50) / (rows.length + 1);
+  ctx.font = "700 22px Rajdhani, sans-serif";
+  ctx.fillStyle = "#c9a7b8";
+  ["×3", "×4", "×5"].forEach((t, i) => ctx.fillText(t, REEL.x + 250 + i * 120, top + 6));
+  [...rows, ["coin", null]].forEach(([k, p], i) => {
+    const y = top + 30 + i * lh;
+    const img = M.art && M.art[k];
+    if (img && img.complete) ctx.drawImage(img, REEL.x + 90, y - lh * 0.45, lh * 0.9, lh * 0.9);
+    ctx.fillStyle = "#f0c560";
+    const vals = p ? p.map(v => v / 10) : [st.scatter[3], st.scatter[4], "JACKPOT"];
+    vals.forEach((v, j) => { ctx.fillStyle = v === "JACKPOT" ? "#ff7ab8" : "#f0c560"; ctx.fillText(String(v), REEL.x + 250 + j * 120, y); });
+  });
+  ctx.fillStyle = "#c9a7b8"; ctx.font = "600 18px Rajdhani, sans-serif";
+  ctx.fillText("Times your bet. ACE is wild. Gold coins pay anywhere.", SW / 2, REEL.y + REEL.h - 16);
+}
+
+function round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
 function chandelier(kit, x, H, z) {
   const { THREE } = kit;

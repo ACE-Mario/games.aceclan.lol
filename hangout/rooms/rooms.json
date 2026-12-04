@@ -6,6 +6,6 @@
     { "id": "lounge", "name": "Lounge" },
     { "id": "arcade", "name": "Arcade" },
     { "id": "trophies", "name": "Trophy Room" },
-    { "id": "casino", "name": "Casino" }
+    { "id": "casino", "name": "Casino", "v": "20261204c" }
   ]
 }

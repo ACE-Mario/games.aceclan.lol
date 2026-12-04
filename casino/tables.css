@@ -220,6 +220,12 @@
 .sl-side { width: 320px; display: flex; flex-direction: column; gap: 14px; }
 .sl-pays .pay { display: grid; grid-template-columns: 40px repeat(3, 1fr); gap: 6px; align-items: center; font-size: .85rem; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
 .sl-pays .ic svg { width: 34px; height: 34px; } .sl-pays b { color: var(--gold); font-family: var(--display); } .sl-pays b.j { color: #ff7ab8; }
-@media (max-width: 1100px) { .sl-side { width: min(720px, 100%); flex-direction: row; flex-wrap: wrap; } .sl-side .panel { flex: 1; min-width: 260px; } }
+.sl-pays-btn { display: none; }
+@media (min-width: 761px) { .sl { flex-wrap: nowrap; } .sl-machine { flex-shrink: 0; } }
+@media (max-width: 760px) {
+  .sl-side { width: min(720px, 100%); display: none; } .sl-side .panel { flex: 1; min-width: 260px; }
+  .sl-pays-btn { display: inline-flex; }
+  .show-pays .sl-machine { display: none; } .show-pays .sl-side { display: flex; }
+}
 @media (max-width: 560px) { .sl-machine { padding: 10px; } .sl-reels { gap: 4px; } .sl-spin { width: 120px; height: 58px; font-size: 1.6rem; } }
 .bj-seat .spot:disabled { opacity: 1; cursor: default; }

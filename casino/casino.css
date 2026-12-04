@@ -145,7 +145,7 @@ input { font: inherit; }
 
 /* ---- A table page ------------------------------------------------------------------------------ */
 .table-page { display: flex; flex-direction: column; overflow: hidden; }
-.stage { position: relative; flex: 1; min-height: 0; overflow: auto; }
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .felt {
   background:
     radial-gradient(ellipse 70% 60% at 50% 40%, rgba(255, 255, 255, .1), transparent 70%),
@@ -248,7 +248,8 @@ input { font: inherit; }
 
 /* Embedded in the Hangout: no top-bar logo link, a bit tighter */
 body.embed .logo { pointer-events: none; }
-body.embed .logo b { font-size: 1.2rem; }
+body.embed .logo { display: none; }
+body.embed { --topbar: 50px; }
 
 @media (max-width: 640px) {
   :root { --topbar: 54px; }
