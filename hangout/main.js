@@ -625,8 +625,7 @@ function connect() {
       if (S.area) socket.emit("action", { type: "area", area: S.area, p: [player.x, player.z, player.f] });
       sendMove(true);
     };
-    if (DC && DC.call) socket.emit("create", { ...hello, game: "hangout" }, done);   // one hangout per Discord call
-    else socket.emit("join", { ...hello, room: "hangout" }, done);
+    socket.emit("join", { ...hello, room: "hangout" }, done);   // one hangout for everyone: the website and every Discord call
   });
   socket.on("state", onState);
   socket.on("live", onLive);
