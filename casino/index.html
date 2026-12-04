@@ -6,7 +6,7 @@
 <title>ACE Casino</title>
 <meta name="description" content="The ACE Clan casino: blackjack, roulette, poker, slots, craps, baccarat and the money wheel. Play money only.">
 <link rel="stylesheet" href="cards.css?v=20261204">
-<link rel="stylesheet" href="casino.css?v=20261204c">
+<link rel="stylesheet" href="casino.css?v=20261204d">
 <link rel="stylesheet" href="tables.css?v=20261204c">
 </head>
 <body>
@@ -18,6 +18,7 @@
   <button id="backBtn" class="tb-btn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg><span id="backText">Casino floor</span></button>
   <span id="tableName" class="muted" style="font:700 1.05rem var(--display);letter-spacing:.08em"></span>
   <span class="spacer"></span>
+  <a id="signin" class="tb-btn dc-signin" href="../signin/" hidden title="Sign in with Discord: one wallet and the same player here and in the Discord activity"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 5.3A17 17 0 0 0 15.8 4l-.5 1a15.7 15.7 0 0 0-6.6 0l-.5-1A17 17 0 0 0 4 5.3C1.4 9.2.7 13 1 16.8a17 17 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12 12 0 0 0 12 0l.4.3-1.7.8 1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.2-3-11.5zM8.5 14.5c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.9 2.1-1.9 2.1zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span>Sign in</span></a>
   <div class="wallet" title="Your play money. Everyone gets $100 for every hour the server is up.">
     <svg class="coin" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#f0c560" stroke="#6d4a10" stroke-width="2"/><circle cx="20" cy="20" r="13" fill="none" stroke="#b8862b" stroke-width="2" stroke-dasharray="3 3"/><text x="20" y="26" text-anchor="middle" font-family="Rajdhani, sans-serif" font-weight="700" font-size="16" fill="#6d4a10">$</text></svg>
     <div><div id="bal" class="bal">$0</div><div id="pay" class="pay"></div></div>
@@ -60,7 +61,7 @@
 <script src="../shared/live.js?v=20261130r"></script>
 <script src="../shared/fx.js?v=20261129"></script>
 <script src="../shared/cards.js?v=20261129"></script>
-<script src="casino.js?v=20261204c"></script>
+<script src="casino.js?v=20261204d"></script>
 <script src="tables/round.js?v=20261204"></script>
 <script src="tables/roulette.js?v=20261204"></script>
 <script src="tables/wheel.js?v=20261204"></script>

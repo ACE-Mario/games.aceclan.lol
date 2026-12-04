@@ -270,3 +270,9 @@ body.embed { --topbar: 50px; }
   .dock .btn { padding: 8px 12px; font-size: .9rem; }
   .status { font-size: .95rem; top: 8px; }
 }
+
+/* Sign in with Discord (website only) */
+.dc-signin { background: #5865f2; color: #fff; text-decoration: none; box-shadow: none; }
+.dc-signin:hover { background: #4752c4; }
+@media (max-width: 640px) { .dc-signin span { display: none; } }
+.dc-signin[hidden] { display: none; }

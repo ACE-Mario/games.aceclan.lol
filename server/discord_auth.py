@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -29,6 +30,7 @@ from flask import jsonify, request
 API = "https://discord.com/api/v10"
 UA = "ACE-Games (https://games.aceclan.lol, 1.0)"
 TICKET_SECONDS = 12 * 60 * 60
+WEB_REDIRECT = re.compile(r"https://games\.aceclan\.lol/signin/|http://(localhost|127\.0\.0\.1):5050/signin/")
 
 CONFIG = {}
 APPS = {"acedle": "DISCORD_", "games": "DISCORD_GAMES_"}     # app name -> start of its settings' names
@@ -129,3 +131,47 @@ def register(app, log):
                 "avatar": me.get("avatar") or ""}
         log(f"discord sign-in: {user['name']}")
         return jsonify(access_token=tok["access_token"], user=user, ticket=make_ticket(user))
+
+    @app.route("/api/discord/web-signin", methods=["POST"])
+    def discord_web_signin():
+        """"Sign in with Discord" on the website (games.aceclan.lol/signin/): the page was sent back here by Discord
+        with a code. From now on the browser plays as "d" + Discord id, the same player as inside Discord, and
+        the casino money its old website id had moves into that one wallet."""
+        body = request.get_json(force=True, silent=True) or {}       # text/plain from the website: no CORS preflight
+        cid, secret = _app("games")
+        if not cid:
+            cid, secret = _app("acedle")
+        if not cid:
+            return jsonify(error="Discord sign-in isn't set up on the games server (server/discord.env)."), 503
+        redirect = str(body.get("redirect", ""))
+        if not WEB_REDIRECT.fullmatch(redirect):
+            return jsonify(error="That sign-in page isn't one of ours."), 400
+        code = str(body.get("code", ""))[:200]
+        if not code:
+            return jsonify(error="No sign-in code."), 400
+        try:
+            tok = _call(API + "/oauth2/token", {
+                "client_id": cid, "client_secret": secret, "grant_type": "authorization_code",
+                "code": code, "redirect_uri": redirect})
+            me = _call(API + "/users/@me", token=tok["access_token"])
+        except (urllib.error.URLError, KeyError, ValueError) as e:
+            detail = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else repr(e)
+            log(f"discord web sign-in failed: {detail}")
+            return jsonify(error="Discord didn't accept the sign-in. Try again."), 400
+        user = {"id": str(me["id"]), "name": (me.get("global_name") or me.get("username") or "Player")[:20],
+                "avatar": me.get("avatar") or ""}
+        pid = "d" + user["id"]
+        old = str(body.get("playerId", ""))
+        merged = 0
+        try:
+            import wallet                                   # one wallet per person: the website one joins the Discord one
+            wallet.touch(pid, user["name"])
+            if old and old != pid and not old.startswith("d"):
+                before = wallet.balance(old)
+                row, err = wallet.link(old, pid)
+                if row:
+                    merged = before
+        except Exception as e:                              # the sign-in still works without the casino
+            log(f"discord web sign-in: wallet merge failed: {e!r}")
+        log(f"discord web sign-in: {user['name']}" + (f" (merged ${merged:,} from the website wallet)" if merged else ""))
+        return jsonify(user=user, playerId=pid, merged=merged, ticket=make_ticket(user))
