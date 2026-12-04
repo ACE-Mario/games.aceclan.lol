@@ -25,6 +25,7 @@ import discord_auth
 import songbank
 import wallet
 from games import GAMES
+from games.dub import register_admin as dub_admin
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)                      # the games.aceclan.lol folder
@@ -60,6 +61,7 @@ def log(msg):
 
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
+dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
