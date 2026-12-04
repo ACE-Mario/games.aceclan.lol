@@ -390,6 +390,8 @@ export function makeKit(engine, area) {
     /** A 2D window over the 3D view (menus, card tables, slot machines): {title, html, wide, onClose}.
      *  Returns { el (the window's body element), close() }. */
     panel: p => engine.panel(p),
+    /** Open a link to another site (works inside Discord too, where plain links don't). Links in kit.panel windows do this already. */
+    openExternal: url => engine.openExternal(url),
     /** Start an ACE game for everyone here (like an arcade cabinet does). */
     launch: (game, title) => engine.launch(game, title),
     /** The clan's League records, leaderboard and members (from the clan stats API). A promise. */

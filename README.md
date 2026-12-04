@@ -64,8 +64,8 @@ those come back).
   room from the clan stats API (the server asks the RIOT API on this PC: `ACE_CLAN_API`, default
   `http://127.0.0.1:5080`, through `/api/hangout/lookup/clan`). Server side: `server/games/hangout.py`.
   - Rooms are plug-in modules in `hangout/rooms/` listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
-  - In Discord, Voice tries the mic first; if Discord doesn't let the activity have it, the Hangout shows a green ring on whoever is talking in the Discord
-    call instead (speaking events, `rpc.voice.read`, asked for when someone presses Voice).
+  - In Discord, Voice tries the mic; Discord doesn't give activities the mic, so it says to talk in the Discord call. Showing who's
+    talking (speaking events) needs the rpc.voice.read scope, which Discord only gives approved partners.
 - `agents/`: Ace Agents, a two-team word game.
   - `index.html`: start screen, board, online panels and the one-screen key view.
   - `main.js`: picks the mode from the link (`?room=KQTZ` online, `?code=FALCON-42` one screen).
