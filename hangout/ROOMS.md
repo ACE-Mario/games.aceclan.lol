@@ -86,6 +86,9 @@ All shape helpers take `x, y, z, ry` and `solid` (blocks walking). `y` is the **
 `server/games/<name>.py`, register it in `server/games/__init__.py`, and have your room open a second connection
 with `kit.live.connect()` and join a room for it (see `server/games/hangout.py` and how `main.js` `launch()` uses a
 second socket). The Hangout's own connection must stay on the hangout room.
+To show another game's room on a screen without taking a seat in it, join it with `watch: true`
+(`socket.emit("join", { playerId, name, room, watch: true })`): someone new comes in watching. The Game Show Studio
+(`rooms/studio.js`, `server/games/studio.py`) does this for every show on its stage.
 
 ## 5. Rooms from data and the world map (for build mode)
 
