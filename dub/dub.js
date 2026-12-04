@@ -57,7 +57,19 @@
   async function show(def, clip) {
     const sc = sceneOf(def, clip);
     if (!sc) return null;
-    if (sc.isClip) {
+    const host = $("ytHost");
+    host.closest(".screen-frame").classList.toggle("yt-mode", !!(sc.isClip && sc.yt));
+    host.hidden = !(sc.isClip && sc.yt);
+    if (ytGame && !(sc.isClip && sc.yt)) ytGame.pause();
+    if (sc.isClip && sc.yt) {
+      const y = ytv();
+      try {
+        await y.load(sc.yt.v, sc.yt.start, sc.yt.end);
+      } catch (err) {
+        ytProblem(err && err.message);
+      }
+      screen.setClip(sc, y);
+    } else if (sc.isClip) {
       const v = video(), url = assetUrl(sc.src);
       if (v.dataset.src !== url) {
         v.dataset.src = url;
@@ -69,6 +81,25 @@
     } else screen.setScene(sc);
     return sc;
   }
+  // YouTube clips play in YouTube's own player, over the top part of the screen.
+  let ytGame = null, ytWarned = "";
+  const ytv = () => ytGame || (ytGame = new E.YTClip($("ytHost")));
+  function ytProblem(why) {
+    const key = why + (state ? state.round : "");
+    if (ytWarned === key) return;
+    ytWarned = key;
+    let html;
+    if (why === "noembed") html = `<h2>This YouTube video won't play here</h2><p>Whoever posted it on YouTube doesn't let it play on other sites. Pick another video for this clip.</p>`;
+    else if (why === "gone") html = `<h2>This YouTube video has gone</h2><p>It was taken down or made private.</p>`;
+    else if (inDiscord()) html = `<h2>Discord won't play YouTube inside games</h2>
+        <p>This clip is from YouTube. Open ACE Dub Off in your browser to see it. You keep your seat and your score, and you can stay in the Discord call.</p>
+        <div class="row"><button id="handoffBtn" class="btn primary" type="button">Open in my browser</button></div>
+        <p id="handoffNote" class="muted small"></p>`;
+    else html = `<h2>YouTube didn't load</h2><p>Something on this computer (an ad blocker or a network filter) stopped YouTube's player. Allow youtube.com for this site and reload.</p>`;
+    modal(html + `<div class="row end"><button class="btn" type="button" data-close>OK</button></div>`);
+    const b = $("handoffBtn");
+    if (b) b.addEventListener("click", handoff);
+  }
   function stopPlayer() {
     if (player) { try { player.stop(); } catch { /* done */ } }
     player = null; playing = "";
@@ -76,7 +107,7 @@
   function still(def, clip, t, over) {
     const sc = sceneOf(def, clip);
     if (!sc) return;
-    if (sc.isClip) { show(def, clip).then(() => { video().currentTime = t ?? def.from; setTimeout(() => { screen.over = over || null; screen.draw(t ?? def.from); }, 200); }); return; }
+    if (sc.isClip) { show(def, clip).then(() => { (sc.yt ? ytv() : video()).currentTime = t ?? def.from; setTimeout(() => { screen.over = over || null; screen.draw(t ?? def.from); }, 200); }); return; }
     screen.setScene(sc);
     screen.over = over || null;
     screen.draw(t ?? def.from ?? 0, {});
@@ -397,7 +428,7 @@
       const li = document.createElement("li");
       li.className = "line-row" + (tk ? " has" : "");
       li.style.setProperty("--who", ch.color || "#a78bfa");
-      const toneLabel = !sc.isClip && ln.tone ? E.tone(ln.tone).label : "Match the original";
+      const toneLabel = (!sc.isClip || sc.yt) && ln.tone ? E.tone(ln.tone).label : sc.yt ? "Match the timing" : "Match the original";
       li.innerHTML = `
         <span class="who"><i></i>${esc(ch.name)}</span>
         <span class="text">${esc(ln.text || "(no words written for this line)")}<small>${esc(toneLabel)} · ${ln.d.toFixed(1)}s</small></span>
@@ -493,7 +524,7 @@
     list.innerHTML = s.clips.length ? "" : `<li class="muted small">No clips yet.</li>`;
     s.clips.forEach(c => {
       const li = document.createElement("li");
-      li.innerHTML = `<span><b>${esc(c.title)}</b><small>${esc(c.byName)} · ${c.lines} line${c.lines === 1 ? "" : "s"} · ${Math.round(c.dur)}s</small></span>
+      li.innerHTML = `<span><b>${esc(c.title)}</b><small>${c.yt ? "YouTube · " : ""}${esc(c.byName)} · ${c.lines} line${c.lines === 1 ? "" : "s"} · ${Math.round(c.dur)}s</small></span>
         ${c.mine || s.isHost ? `<button class="link-btn" type="button">Delete</button>` : ""}`;
       const del = li.querySelector("button");
       if (del) del.addEventListener("click", () => { if (confirm(`Delete the clip "${c.title}" for everyone?`)) api.send("clip_delete", { id: c.id }); });
@@ -536,8 +567,11 @@
   function uploader() {
     const box = modal(`
       <h2>Upload a clip</h2>
-      <p class="muted small">Pick a video file. If it's longer than 60 seconds, you choose the part you want and ACE cuts it out here. Then ACE finds the talking; check the lines, type what's said, and save.</p>
+      <p class="muted small">Paste a YouTube link, or pick a video file. Choose up to 60 seconds of it, mark the lines, type what's said, and save.</p>
+      <div class="up-yt"><label class="field">YouTube link <span class="yt-row"><input id="upYT" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"><button id="upYTGo" class="btn primary" type="button">Load</button></span></label></div>
+      <p class="up-or">or a video file</p>
       <label class="field">Video <input id="upFile" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v,.mkv"></label>
+      <div id="upYTHost" class="up-ythost" hidden></div>
       <div id="upTrim" class="up-trim" hidden>
         <video id="upSrc" class="up-video" playsinline controls></video>
         <div class="trim-bar"><canvas id="trimBar" width="1000" height="44"></canvas></div>
@@ -551,8 +585,9 @@
       <div id="upEdit" hidden>
         <label class="field">Title <input id="upTitle" maxlength="40" placeholder="e.g. Baron steal gone wrong"></label>
         <video id="upVideo" class="up-video" playsinline controls></video>
+        <button id="upMark" class="btn mark-btn" type="button" hidden>● Mark a line</button>
         <canvas id="upWave" class="up-wave" width="1000" height="110"></canvas>
-        <p class="muted small">Drag a line's edges on the waveform to fit. Click the waveform to jump there.</p>
+        <p id="upHint" class="muted small">Drag a line's edges on the waveform to fit. Click the waveform to jump there.</p>
         <ol id="upLines" class="up-lines"></ol>
         <button id="upAdd" class="btn" type="button">+ Add a line at the video's position</button>
       </div>
@@ -560,9 +595,99 @@
       <div class="row end"><button class="btn" type="button" data-close>Cancel</button><button id="upSave" class="btn primary" type="button" disabled>Save clip</button></div>`);
     let file = null, fileExt = "mp4", pcm = null, dur = 0, lines = [], feat = null, sel = -1;
     const note = t => { box.querySelector("#upNote").textContent = t; };
-    const v = box.querySelector("#upVideo"), wave = box.querySelector("#upWave");
+    let v = box.querySelector("#upVideo");
+    const vFile = v, wave = box.querySelector("#upWave");
     const srcV = box.querySelector("#upSrc"), tS = box.querySelector("#trimStart"), tL = box.querySelector("#trimLen");
-    let srcDur = 0, cutting = false;
+    let srcDur = 0, cutting = false, src = srcV, yt = null, ytInfo = null, mark = null;
+    const ytHost = box.querySelector("#upYTHost");
+    // ---- A YouTube link: plays in YouTube's player, nothing is downloaded ----
+    async function loadYT() {
+      if (cutting) return;
+      const raw = box.querySelector("#upYT").value;
+      const id = E.ytId(raw);
+      if (!id) return note("That doesn't look like a YouTube link. Copy it from the address bar or the Share button.");
+      let hint = 0;
+      try { hint = E.ytTime(new URL(/^https?:/i.test(raw.trim()) ? raw.trim() : "https://" + raw.trim()).searchParams.get("t")); } catch { hint = 0; }
+      box.querySelector("#upEdit").hidden = true;
+      box.querySelector("#upSave").disabled = true;
+      file = null;
+      note("Loading YouTube…");
+      ytHost.hidden = false;
+      srcV.hidden = true;
+      if (!yt) yt = new E.YTClip(ytHost);
+      try {
+        await yt.load(id, 0, 0, { controls: true });
+      } catch (err) {
+        const m = err && err.message;
+        ytHost.hidden = true;
+        return note(m === "noembed" ? "Whoever posted that video doesn't let it play on other sites. Try another upload of the same scene."
+          : m === "gone" ? "That video is private or was taken down."
+          : inDiscord() ? "Discord won't load YouTube inside games. Open ACE Dub Off in your browser to add YouTube clips."
+          : "YouTube's player didn't load. An ad blocker might be stopping it.");
+      }
+      srcDur = yt.full;
+      yt.end = srcDur;
+      if (!srcDur) return note("YouTube didn't say how long that video is. Try again.");
+      ytInfo = { v: id };
+      src = yt;
+      tS.max = Math.max(0, srcDur - 2).toFixed(1);
+      tL.max = Math.min(60, srcDur).toFixed(1);
+      tL.value = Math.min(20, srcDur);
+      tS.value = Math.min(+tS.max, hint);
+      yt.currentTime = +tS.value;
+      box.querySelector("#trimCut").textContent = "✓ Use this part";
+      box.querySelector("#upTrim").hidden = false;
+      trimDraw();
+      note(`That video is ${clock(srcDur)} long. Pick the part you want (up to 60 seconds), preview it, then press Use this part.`);
+    }
+    box.querySelector("#upYTGo").addEventListener("click", loadYT);
+    box.querySelector("#upYT").addEventListener("keydown", e => { if (e.key === "Enter") loadYT(); });
+    function useYT() {
+      const [a, l] = part();
+      yt.pause();
+      yt.start = a; yt.end = a + l;
+      ytInfo = { v: ytInfo.v, start: +a.toFixed(2), end: +(a + l).toFixed(2) };
+      v = yt; dur = l; pcm = null; feat = null; sel = -1; lines = []; mark = null;
+      yt.currentTime = 0;
+      vFile.hidden = true;
+      box.querySelector("#upTrim").hidden = true;
+      box.querySelector("#upMark").hidden = false;
+      box.querySelector("#upLines").classList.add("yt");
+      box.querySelector("#upHint").textContent = "Play the video and press Mark a line when someone starts talking, and again when they stop. Type the words and pick how it's said: YouTube clips are scored on timing and delivery. Drag a line's edges on the bar to fine-tune.";
+      box.querySelector("#upTitle").value = ((yt.p && yt.p.getVideoData && yt.p.getVideoData().title) || "").slice(0, 40);
+      box.querySelector("#upEdit").hidden = false;
+      box.querySelector("#upSave").disabled = false;
+      note("");
+      draw(); list();
+    }
+    box.querySelector("#upMark").addEventListener("click", () => {
+      const b = box.querySelector("#upMark");
+      if (!mark) {
+        if (lines.length >= 12) return note("12 lines is the most a clip can have.");
+        if (v.paused) v.play();
+        mark = { t: Math.max(0, v.currentTime - 0.1) };
+        b.classList.add("on"); b.textContent = "■ Press again when they stop";
+        return;
+      }
+      const end = Math.min(dur, v.currentTime + 0.1);
+      const l = { t: +mark.t.toFixed(2), d: +Math.max(0.4, Math.min(10, end - mark.t)).toFixed(2), text: "", tone: "normal" };
+      mark = null;
+      b.classList.remove("on"); b.textContent = "● Mark a line";
+      lines.push(l); lines.sort((x, y) => x.t - y.t);
+      sel = lines.indexOf(l);
+      list(); draw();
+      const inp = box.querySelectorAll("#upLines input")[sel];
+      if (inp) inp.focus({ preventScroll: true });
+    });
+    const ytTick = setInterval(() => {
+      if (!box.isConnected || !box.querySelector("#upTrim")) { clearInterval(ytTick); if (yt) yt.pause(); return; }
+      if (!yt) return;
+      if (!box.querySelector("#upTrim").hidden) trimDraw();
+      else if (!box.querySelector("#upEdit").hidden) {
+        if (!yt.paused && yt.currentTime > dur + 0.15) yt.pause();
+        draw();
+      }
+    }, 120);
     box.querySelector("#upFile").addEventListener("change", async e => {
       const f = e.target.files[0];
       if (!f || cutting) return;
@@ -571,6 +696,11 @@
       box.querySelector("#upEdit").hidden = true;
       box.querySelector("#upTrim").hidden = true;
       box.querySelector("#upSave").disabled = true;
+      if (yt) yt.pause();
+      ytHost.hidden = true; ytInfo = null; src = srcV; srcV.hidden = false; v = vFile; vFile.hidden = false;
+      box.querySelector("#upMark").hidden = true;
+      box.querySelector("#upLines").classList.remove("yt");
+      box.querySelector("#trimCut").textContent = "✂ Cut this part";
       note("Loading the video…");
       srcV.src = URL.createObjectURL(f);
       await new Promise(r => { srcV.onloadedmetadata = r; srcV.onerror = r; });
@@ -595,28 +725,30 @@
       g.fillStyle = "#13111e"; g.fillRect(0, 0, W, H);
       g.fillStyle = "rgba(167,139,250,.35)"; g.fillRect(x(a), 0, Math.max(3, x(l)), H);
       g.fillStyle = "#a78bfa"; g.fillRect(x(a) - 2, 0, 4, H); g.fillRect(x(a + l) - 2, 0, 4, H);
-      g.fillStyle = "#ff4655"; g.fillRect(x(srcV.currentTime || 0) - 1, 0, 2, H);
-      box.querySelector("#trimInfo").textContent = `Cutting ${clock(a)} to ${clock(a + l)} (${l.toFixed(1)} seconds)`;
+      g.fillStyle = "#ff4655"; g.fillRect(x(src.currentTime || 0) - 1, 0, 2, H);
+      box.querySelector("#trimInfo").textContent = `${ytInfo ? "Using" : "Cutting"} ${clock(a)} to ${clock(a + l)} (${l.toFixed(1)} seconds)`;
     }
-    tS.addEventListener("input", () => { srcV.currentTime = +tS.value; trimDraw(); });
+    tS.addEventListener("input", () => { src.currentTime = +tS.value; trimDraw(); });
     tL.addEventListener("input", trimDraw);
     srcV.addEventListener("timeupdate", () => { if (!box.querySelector("#upTrim").hidden) trimDraw(); });
     box.querySelector("#trimBar").addEventListener("pointerdown", e => {
       const r = e.target.getBoundingClientRect();
-      srcV.currentTime = Math.max(0, Math.min(srcDur, (e.clientX - r.left) / r.width * srcDur));
+      src.currentTime = Math.max(0, Math.min(srcDur, (e.clientX - r.left) / r.width * srcDur));
       trimDraw();
     });
-    box.querySelector("#trimHere").addEventListener("click", () => { tS.value = Math.min(+tS.max, srcV.currentTime || 0); trimDraw(); });
+    box.querySelector("#trimHere").addEventListener("click", () => { tS.value = Math.min(+tS.max, src.currentTime || 0); trimDraw(); });
     let previewT = 0;
     box.querySelector("#trimPlay").addEventListener("click", () => {
       const [a, l] = part();
-      srcV.currentTime = a; srcV.play();
-      clearTimeout(previewT); previewT = setTimeout(() => srcV.pause(), l * 1000);
+      const p = src;
+      p.currentTime = a; p.play();
+      clearTimeout(previewT); previewT = setTimeout(() => p.pause(), l * 1000);
     });
     // The cut plays the chosen part once in real time and records the picture and sound.
     let srcNode = null;
     box.querySelector("#trimCut").addEventListener("click", async () => {
       if (cutting) return;
+      if (ytInfo) { clearTimeout(previewT); return useYT(); }
       const [a, l] = part();
       const cap = srcV.captureStream ? srcV.captureStream() : srcV.mozCaptureStream ? srcV.mozCaptureStream() : null;
       if (!cap || !window.MediaRecorder) return note("This browser can't cut videos. Try Chrome or Edge, or trim it in another app first.");
@@ -753,8 +885,11 @@
         li.className = i === sel ? "sel" : "";
         li.innerHTML = `<span class="n">${i + 1}</span><span class="tm">${l.t.toFixed(1)}–${(l.t + l.d).toFixed(1)}s</span>
           <input maxlength="90" placeholder="What's said (shows as a subtitle)" value="${esc(l.text)}">
+          ${ytInfo ? `<select title="How it's said">${Object.entries(E.TONES).map(([k, x]) => `<option value="${k}" ${k === (l.tone || "normal") ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>` : ""}
           <button class="btn icon" type="button" title="Play this line">▶</button><button class="btn icon" type="button" title="Remove">✕</button>`;
         li.querySelector("input").addEventListener("input", e => { l.text = e.target.value; });
+        const toneSel = li.querySelector("select");
+        if (toneSel) toneSel.addEventListener("change", e => { l.tone = e.target.value; });
         const [playB, delB] = li.querySelectorAll("button");
         playB.addEventListener("click", () => {
           sel = i; draw();
@@ -768,12 +903,23 @@
     box.querySelector("#upAdd").addEventListener("click", () => {
       if (lines.length >= 12) return note("12 lines is the most a clip can have.");
       const t = Math.min(Math.max(0, v.currentTime || 0), Math.max(0, dur - 1));
-      lines.push({ t: +t.toFixed(2), d: Math.min(2, dur - t), text: "" });
+      lines.push({ t: +t.toFixed(2), d: Math.min(2, dur - t), text: "", tone: "normal" });
       lines.sort((a, b) => a.t - b.t);
       sel = lines.findIndex(l => Math.abs(l.t - t) < 0.01);
       list(); draw();
     });
     box.querySelector("#upSave").addEventListener("click", async () => {
+      if (ytInfo && ytInfo.end != null) {
+        if (!lines.length) return note("Mark at least one line.");
+        const btn = box.querySelector("#upSave");
+        btn.disabled = true;
+        note("Saving…");
+        const ok = await api.send("clip_save_yt", { ...ytInfo, title: box.querySelector("#upTitle").value.trim(),
+          lines: lines.map(l => ({ t: +l.t.toFixed(2), d: +l.d.toFixed(2), text: l.text.trim(), tone: l.tone || "normal" })) });
+        if (ok) { closeModal(); AceStage.toast("Clip saved. Tick Clan clips in the game settings to play it."); }
+        else { btn.disabled = false; note("Couldn't save the clip."); }
+        return;
+      }
       if (!file || !lines.length) return note("Mark at least one line.");
       const btn = box.querySelector("#upSave");
       btn.disabled = true;
@@ -952,15 +1098,15 @@
     $("screenOver").innerHTML = `<div class="title-card wrap-card"><small>That's a wrap</small><h2>${champs.length ? esc(champs.join(" & ")) + (champs.length > 1 ? " win!" : " wins!") : "Game over"}</h2>
       <div class="podium">${ranked.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><b>${esc(p.name)}</b><span>${p.pts}</span><i>${i + 1}</i></div>`).join("")}</div></div>`;
     const hist = s.history || [];
+    const clipFor = h => h.def.kind === "clip" ? (s.clips_used || {})[h.def.scene] : null;
     $("dock").innerHTML = `<div class="history"><h3>Every dub from this game</h3>
       ${hist.map((h, r) => `<div class="hist-round"><h4>Round ${h.round}: ${esc(h.def.title)}</h4><ul>
         ${h.entries.map((e, k) => `<li><span>${esc(e.name)}${e.id === s.you ? " (you)" : ""}</span>
           <button class="btn icon" type="button" data-hw="${r}:${k}" title="Watch">▶</button>
-          <button class="btn" type="button" data-hs="${r}:${k}">Save video</button></li>`).join("")}
+          ${clipFor(h) && clipFor(h).yt ? "" : `<button class="btn" type="button" data-hs="${r}:${k}">Save video</button>`}</li>`).join("")}
       </ul></div>`).join("") || `<p class="muted">Nobody recorded anything.</p>`}
-      <p class="muted small">Save video plays the dub once and records it to a file on your device.</p></div>`;
+      <p class="muted small">Save video plays the dub once and records it to a file on your device. (Not for YouTube clips: those only play on YouTube.)</p></div>`;
     const entry = v => { const [r, k] = v.split(":").map(Number); const h = hist[r]; return { h, e: h.entries[k] }; };
-    const clipFor = h => h.def.kind === "clip" ? (s.clips_used || {})[h.def.scene] : null;
     $("dock").querySelectorAll("[data-hw]").forEach(b => b.addEventListener("click", async () => {
       const { h, e } = entry(b.dataset.hw);
       $("screenOver").innerHTML = "";

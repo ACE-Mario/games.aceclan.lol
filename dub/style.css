@@ -212,3 +212,20 @@ body.dub-page.in-stage .room-top .status { display: none; }
 .trim-bar canvas { width: 100%; height: 36px; border-radius: 8px; margin-top: 8px; cursor: pointer; display: block; }
 .trim-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .trim-row input[type=range] { width: 100%; accent-color: #a78bfa; }
+/* YouTube clips: YouTube's player sits over the top of the screen (DubEngine.YT_BOX: 908 x 510 of 1280 x 720),
+   subtitles and the lane in the strip below. Nothing covers the player: it only shows while playing. */
+.yt-host { position: absolute; left: 14.53%; top: 0; width: 70.94%; height: 70.83%; z-index: 1; background: #000 center / cover no-repeat; }
+.yt-host[hidden] { display: none; }
+.yt-host iframe { display: block; width: 100%; height: 100%; border: 0; visibility: hidden; }
+.yt-host.live iframe { visibility: visible; }
+.yt-host.live ~ .screen-over { display: none; }
+.yt-mode .unmute { bottom: 8px; }
+.up-yt { margin-top: 8px; }
+.up-yt .yt-row { display: flex; gap: 8px; }
+.up-yt .yt-row input { flex: 1; }
+.up-ythost { position: relative; aspect-ratio: 16 / 9; width: 100%; max-height: 300px; background: #000 center / cover no-repeat; border-radius: 10px; overflow: hidden; margin-top: 6px; }
+.up-ythost iframe { width: 100%; height: 100%; border: 0; display: block; }
+.up-or { text-align: center; color: var(--muted); font-size: .85rem; margin: 10px 0 2px; }
+.up-lines select { background: #0e0c16; color: var(--text); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px; font: inherit; font-size: .85rem; }
+.up-lines.yt li { grid-template-columns: 26px 90px 1fr 130px auto auto; }
+.mark-btn.on { background: #ff4655; border-color: #ff4655; color: #fff; }
