@@ -1,7 +1,6 @@
 """ACE Hangout: the shared 3D lobby (hangout/ on the site).
 
-Everyone on the website is in one room, "hangout". In Discord, everyone in the same call gets their own
-(the page creates a room with the call attached, and the server keeps one room per game per call).
+Everyone is in one room, "hangout": the website and every Discord call share the same world.
 
 The 3D world is drawn on each player's own screen. This room only keeps and passes on:
   - who is here, their avatar look, which area (lounge, arcade, a plug-in room ...) they're in and where;
