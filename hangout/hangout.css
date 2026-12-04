@@ -181,3 +181,5 @@ html.in-discord .brand { pointer-events: none; }
 .crosshair::before { left: 10px; top: 3px; width: 2px; height: 16px; }
 .crosshair::after { top: 10px; left: 3px; height: 2px; width: 16px; }
 .crosshair.shift::before, .crosshair.shift::after { background: #ffe066; }
+.focus-exit { position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 18; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(11, 10, 18, .82); color: #fff; font: 700 15px Rajdhani, system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; backdrop-filter: blur(6px); }
+.focus-exit:hover { background: rgba(30, 28, 44, .92); }

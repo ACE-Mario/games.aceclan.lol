@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/site.css?v=20261129">
-<link rel="stylesheet" href="hangout.css?v=20261204b">
+<link rel="stylesheet" href="hangout.css?v=20261204c">
 </head>
 <body class="hangout">
 <canvas id="world" aria-label="The 3D hangout"></canvas>
@@ -34,6 +34,7 @@
 <div class="chat-log" id="chatLog" aria-live="polite"></div>
 <form class="chat-box" id="chatBox" hidden autocomplete="off"><input id="chatInput" maxlength="140" placeholder="Say something… (Enter to send)"></form>
 
+<button type="button" class="focus-exit" id="focusExit" hidden title="Step back (Esc)">✕ Step back</button>
 <div class="use-prompt" id="usePrompt" hidden><kbd>E</kbd><span id="useLabel"></span></div>
 
 <div class="dock">
@@ -82,6 +83,6 @@
 <script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
 <script src="../shared/live.js?v=20261130r"></script>
 <script src="../shared/fx.js?v=20261129"></script>
-<script type="module" src="main.js?v=20261204b"></script>
+<script type="module" src="main.js?v=20261204c"></script>
 </body>
 </html>

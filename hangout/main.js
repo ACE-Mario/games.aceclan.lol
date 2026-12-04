@@ -6,7 +6,7 @@ import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS,
 import { makeKit } from "./kit.js";
 import { Voice } from "./voice.js";
 
-const V = "20261204b";
+const V = "20261204c";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -70,6 +70,7 @@ const engine = {
   peopleIn: area => [...S.people.values()].filter(p => p.online && p.area === area).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.cur.x, z: p.cur.z })),
   toast: (t, ms) => toast(t, ms),
   openExternal: url => openExternal(url),
+  focus: (area, o) => focus(area, o),
   panel: p => openPanel(p),
   clan: () => clan(),
   // A door with an id ("lounge.north") can be linked to a door in another room by the world map (rooms.json "world").
@@ -142,6 +143,7 @@ async function enterArea(id, from, toDoor) {
     S.entering = false;
     return;
   }
+  endFocus(true); clearHover();
   if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); }
   S.area = id; S.R = R;
   scene.add(R.root);
@@ -180,6 +182,7 @@ addEventListener("keydown", e => {
     return;
   }
   if (S.panel && e.key === "Escape") { S.panel.close(); return; }
+  if (S.focus && e.key === "Escape") { endFocus(true); return; }
   if (S.panel || S.editing) return;
   const k = e.key.toLowerCase();
   if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { keys.add(k); e.preventDefault(); }
@@ -198,7 +201,7 @@ addEventListener("blur", () => { keys.clear(); S.rmb = false; });
 const MIN_ZOOM = 0.5, MAX_ZOOM = 14;
 const firstPerson = () => cam.want <= 0.6;
 const locked = () => document.pointerLockElement === canvas;
-const wantLock = () => S.rmb || S.shiftLock || firstPerson();
+const wantLock = () => !S.focus && (S.rmb || S.shiftLock || firstPerson());
 function lock() {
   if (locked() || mobile) return;
   try {
@@ -235,6 +238,8 @@ document.addEventListener("pointerlockchange", () => {
 const drags = new Map();
 canvas.addEventListener("pointerdown", e => {
   if (S.editing) return;
+  if ((e.pointerType !== "mouse" || e.button === 0) && pick(e, "clicks", true)) return;   // a room's touchable screen
+  if (S.focus) return;
   if (e.pointerType === "mouse") {
     if (e.button === 2) { S.rmb = true; lock(); }
     else if (e.button === 0 && (firstPerson() || S.shiftLock)) lock();      // a click takes the mouse back after Esc
@@ -244,7 +249,8 @@ canvas.addEventListener("pointerdown", e => {
   drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
 document.addEventListener("mousemove", e => {
-  if (S.editing || !(S.rmb || locked())) return;
+  if (e.target === canvas && !S.rmb && !locked()) hoverAt(e);
+  if (S.editing || S.focus || !(S.rmb || locked())) return;
   const k = 0.0042;
   cam.yaw -= (e.movementX || 0) * k;
   cam.pitch = clamp(cam.pitch + (e.movementY || 0) * k, firstPerson() ? -1.35 : -0.6, firstPerson() ? 1.35 : 1.3);
@@ -252,7 +258,7 @@ document.addEventListener("mousemove", e => {
 addEventListener("mouseup", e => { if (e.button === 2 && S.rmb) { S.rmb = false; unlock(); } });
 canvas.addEventListener("pointermove", e => {
   const d = drags.get(e.pointerId);
-  if (!d) return;
+  if (!d || S.focus) return;
   if (drags.size === 2) {                      // pinch zoom
     const [a, b] = [...drags.values()];
     const before = Math.hypot(a.x - b.x, a.y - b.y);
@@ -277,6 +283,7 @@ canvas.addEventListener("contextmenu", e => e.preventDefault());
 const pad = $("joyZone"), knob = $("joyKnob"), base = $("joyBase");
 pad.addEventListener("pointerdown", e => {
   if (joy.id !== null) return;
+  if (S.focus) endFocus(true);                         // pushing the stick walks away from a screen
   joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
   pad.setPointerCapture(e.pointerId);
   base.style.left = e.clientX + "px"; base.style.top = e.clientY + "px";
@@ -329,7 +336,7 @@ function collide(x, z) {
 
 function step(dt) {
   let ix = 0, iz = 0;
-  if (!S.panel && !S.editing && !S.paused && !typing()) {
+  if (!S.panel && !S.editing && !S.paused && !S.focus && !typing()) {
     if (keys.has("w") || keys.has("arrowup")) iz += 1;
     if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
     if (keys.has("a")) ix -= 1;
@@ -406,6 +413,17 @@ function placeCamera(dt) {
     camera.lookAt(player.x + Math.cos(f) * side * 0.9, wide ? 1.2 : 0.05, player.z - Math.sin(f) * side * 0.9);   // phones: you stand above the panel
     return;
   }
+  if (S.focus) {                                 // looking at a room's screen
+    const F = S.focus, k = Math.min(1, dt * 5);
+    camera.position.lerp(F.pos, k);
+    F.cur.lerp(F.look, k);
+    camera.lookAt(F.cur);
+    if (Math.abs(camera.fov - F.fov) > 0.05) { camera.fov += (F.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
+    head.set(player.x, 1.1 + player.y, player.z);  // hide yourself if you stand between the camera and the screen
+    me.avatar.group.visible = segDist(head, camera.position, F.look) > 0.7;
+    return;
+  }
+  if (S.fovBack) { camera.fov += (S.fovBack - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); if (Math.abs(camera.fov - S.fovBack) < 0.05) { camera.fov = S.fovBack; camera.updateProjectionMatrix(); S.fovBack = 0; } }
   cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 8);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   dir.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp).normalize();
@@ -432,6 +450,70 @@ function placeCamera(dt) {
   camera.position.lerp(want, Math.min(1, dt * 14));
   camera.lookAt(head);
 }
+
+const segA = new THREE.Vector3(), segB = new THREE.Vector3();
+function segDist(p, a, b) {
+  segB.subVectors(b, a);
+  const t = clamp(segA.subVectors(p, a).dot(segB) / Math.max(1e-6, segB.lengthSq()), 0, 1);
+  return segA.copy(a).addScaledVector(segB, t).distanceTo(p);
+}
+
+// ---- Screens rooms can focus on and touch (kit.focus / kit.click / kit.hover) ---------------------------------------
+function focus(area, o = {}) {
+  if (area !== S.area) return { release() {} };
+  endFocus(false);
+  freeMouse();
+  keys.clear();
+  const look = o.look || [o.x || 0, o.y || 1.5, (o.z || 0) - 1];
+  const F = {
+    pos: new THREE.Vector3(o.x || 0, o.y ?? 1.6, o.z || 0), look: new THREE.Vector3(...look),
+    cur: camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(4)),
+    fov: o.fov || 50, fov0: S.fovBack || camera.fov, onExit: o.onExit,
+  };
+  S.focus = F;
+  $("focusExit").hidden = false;
+  return { release() { if (S.focus === F) endFocus(false); } };
+}
+function endFocus(byUser) {
+  const F = S.focus;
+  if (!F) return;
+  S.focus = null;
+  S.fovBack = F.fov0;
+  $("focusExit").hidden = true;
+  if (byUser && F.onExit) safe(F.onExit);
+}
+$("focusExit").addEventListener("click", () => endFocus(true));
+
+const pointer = new THREE.Vector2(), pickRay = new THREE.Raycaster();
+/** The nearest of this room's clickable (or hoverable) meshes under the pointer, or under the middle of the screen when the mouse is locked. */
+function hitAt(e, list) {
+  if (!S.R || !S.R[list].length) return null;
+  if (locked()) pointer.set(0, 0);
+  else { const r = canvas.getBoundingClientRect(); pointer.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); }
+  pickRay.setFromCamera(pointer, camera);
+  let best = null;
+  for (const c of S.R[list]) {
+    const h = pickRay.intersectObject(c.mesh, true)[0];
+    if (h && (!best || h.distance < best.hit.distance)) best = { c, hit: h };
+  }
+  return best;
+}
+function pick(e, list) {
+  const b = hitAt(e, list);
+  if (!b) return false;
+  safe(b.c.fn, b.hit, e);
+  return true;
+}
+let hovered = null;
+function hoverAt(e) {
+  if (!S.R || (!S.R.hovers.length && !S.R.clicks.length)) { if (hovered) clearHover(); return; }
+  const b = hitAt(e, "hovers");
+  if (hovered && (!b || b.c !== hovered)) safe(hovered.fn, null);
+  hovered = b ? b.c : null;
+  if (b) safe(b.c.fn, b.hit);
+  canvas.style.cursor = (b || hitAt(e, "clicks")) ? "pointer" : "";
+}
+function clearHover() { if (hovered) safe(hovered.fn, null); hovered = null; canvas.style.cursor = ""; }
 
 // ---- Other players ------------------------------------------------------------------------------------------------------
 function person(p) {
