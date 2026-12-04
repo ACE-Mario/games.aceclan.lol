@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Spotlight</title>
+<meta name="description" content="One contestant in the spotlight chair: your specialist subject, then general knowledge, against the clock. An ACE Clan game show.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../shared/stage.css?v=20261129">
+<link rel="stylesheet" href="style.css?v=20261130a">
+</head>
+<body class="sp-page">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <div class="sp-haze" aria-hidden="true"></div>
+  <section class="board-col" aria-label="ACE Spotlight">
+
+    <div id="final" class="sp-final" hidden></div>
+
+    <!-- The show -->
+    <div id="show" class="sp-show" hidden>
+      <div class="sp-set">
+        <div class="sp-beam" aria-hidden="true"></div>
+        <div class="sp-clock" id="clock" aria-label="Time left">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" cx="60" cy="60" r="52"/>
+            <circle class="ring-fg" id="clockRing" cx="60" cy="60" r="52"/>
+          </svg>
+          <span id="clockText">1:30</span>
+          <small id="clockNote"></small>
+        </div>
+        <div class="sp-chair-wrap">
+          <svg class="sp-chair" viewBox="0 0 200 220" aria-hidden="true">
+            <defs>
+              <linearGradient id="leather" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#7a1424"/><stop offset=".55" stop-color="#4a0b16"/><stop offset="1" stop-color="#2a050c"/>
+              </linearGradient>
+              <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#6b6f7a"/><stop offset=".5" stop-color="#e6e9ef"/><stop offset="1" stop-color="#5a5e69"/>
+              </linearGradient>
+            </defs>
+            <ellipse cx="100" cy="208" rx="78" ry="10" fill="rgba(0,0,0,.55)"/>
+            <rect x="94" y="150" width="12" height="46" rx="3" fill="url(#chrome)"/>
+            <path d="M60 204 L100 192 L140 204" stroke="url(#chrome)" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <path d="M46 26 Q100 0 154 26 L150 118 Q100 132 50 118 Z" fill="url(#leather)"/>
+            <path d="M58 36 Q100 16 142 36 L139 108 Q100 118 61 108 Z" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="2"/>
+            <path d="M72 30 L74 112 M100 22 L100 118 M128 30 L126 112" stroke="rgba(0,0,0,.25)" stroke-width="2"/>
+            <path d="M36 118 Q100 104 164 118 L160 148 Q100 162 40 148 Z" fill="url(#leather)"/>
+            <path d="M30 100 Q24 120 34 140 L46 140 L46 104 Z M170 100 Q176 120 166 140 L154 140 L154 104 Z" fill="#3a0811"/>
+          </svg>
+          <div class="sp-plate">
+            <b id="plateName"></b>
+            <span id="plateSubject"></span>
+          </div>
+        </div>
+        <div class="sp-score" aria-live="polite">
+          <div><b id="scorePts">0</b><span>points</span></div>
+          <div><b id="scorePass">0</b><span>passes</span></div>
+        </div>
+      </div>
+
+      <div class="sp-card" id="card">
+        <div class="sp-card-head">
+          <span id="roundTag" class="sp-round"></span>
+          <span id="qTag" class="sp-qnum"></span>
+        </div>
+        <div id="cardBody" class="sp-card-body">
+          <h2 id="question" class="sp-question" aria-live="polite"></h2>
+          <p id="typing" class="sp-typing" aria-hidden="true"></p>
+          <p id="verdict" class="sp-verdict" aria-live="polite"></p>
+        </div>
+        <div id="announce" class="sp-announce" hidden></div>
+        <form id="answerForm" class="sp-answer" autocomplete="off" hidden>
+          <label class="sr" for="answerInput">Your answer</label>
+          <input id="answerInput" maxlength="80" placeholder="Type your answer and press Enter" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn primary" type="submit">Answer</button>
+          <button id="passBtn" class="btn sp-pass" type="button">Pass</button>
+        </form>
+        <form id="alongForm" class="sp-along" autocomplete="off" hidden>
+          <label class="sr" for="alongInput">Play along</label>
+          <input id="alongInput" maxlength="80" placeholder="Play along quietly: type your answer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+          <button class="btn" type="submit">Try</button>
+          <span id="alongScore" class="sp-along-score"></span>
+        </form>
+      </div>
+
+      <div id="review" class="sp-review" hidden></div>
+    </div>
+
+    <ol id="lineup" class="sp-lineup" aria-label="Scoreboard"></ol>
+
+    <!-- Lobby: the title card and everyone's specialist subject -->
+    <div id="lobby" class="sp-lobby" hidden>
+      <div class="sp-title">
+        <p class="sp-logo"><small>ACE Clan presents</small>Spotlight</p>
+        <p class="sp-tag">One chair. One light. Your specialist subject, then general knowledge, against the clock.</p>
+      </div>
+      <div id="contestants" class="sp-contestants" aria-label="Contestants"></div>
+      <div id="picker" class="sp-picker" hidden>
+        <div class="sp-picker-head">
+          <h2>Your specialist subject</h2>
+          <label class="sr" for="subjectSearch">Search subjects</label>
+          <input id="subjectSearch" type="search" placeholder="Search subjects" autocomplete="off">
+        </div>
+        <div id="subjectList" class="sp-subjects"></div>
+      </div>
+    </div>
+
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Spotlight</footer>
+
+<script src="../shared/discord-game.js?v=20261129b"></script>
+<script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../shared/live.js?v=20261130r"></script>
+<script src="../shared/fx.js?v=20261129"></script>
+<script src="../shared/stage.js?v=20261129"></script>
+<script src="../shared/room.js?v=20261130r"></script>
+<script src="spotlight.js?v=20261130a"></script>
+</body>
+</html>

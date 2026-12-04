@@ -1,0 +1,68 @@
+# name: World geography
+# group: Geography
+# blurb: Rivers, mountains, oceans and countries
+What is the longest river in Africa? | Nile | The Nile
+What is the longest river in South America? | Amazon | The Amazon
+What is the highest mountain in the world? | Everest | Mount Everest
+Mount Everest lies on the border of Nepal and which other country? | China | Tibet
+What is the second-highest mountain in the world? | K2
+What is the highest mountain in Africa? | Kilimanjaro | Mount Kilimanjaro
+What is the highest mountain in Europe, in Russia? | Elbrus | Mount Elbrus
+What is the highest mountain in western Europe, on the France-Italy border? | Mont Blanc
+What is the largest ocean? | Pacific | Pacific Ocean
+What is the largest desert in the world, including cold deserts? | Antarctica | Antarctic Desert | Antarctic
+What is the largest hot desert? | Sahara | The Sahara
+What is the largest country by area? | Russia
+What is the smallest country in the world? | Vatican City | Vatican | The Vatican
+Which country has the largest population? | India
+What is the largest island in the world that isn't a continent? | Greenland
+To which country does Greenland belong? | Denmark
+What is the deepest lake in the world, in Siberia? | Lake Baikal | Baikal
+What is the largest freshwater lake by area, on the US-Canada border? | Lake Superior | Superior
+What is the largest lake in Africa? | Lake Victoria | Victoria
+What is the deepest point in the oceans? | Mariana Trench | Challenger Deep | Marianas Trench
+Which waterfall on the Zambia-Zimbabwe border is called "the smoke that thunders"? | Victoria Falls | Victoria
+What is the highest waterfall in the world, in Venezuela? | Angel Falls
+Which falls lie on the border between Canada and the USA? | Niagara Falls | Niagara
+Which mountain range runs down the west of South America? | Andes | The Andes
+Which mountain range separates Europe and Asia? | Ural Mountains | Urals | Ural
+Which mountain range includes Everest? | Himalayas | Himalaya
+Which river flows through Paris? | Seine | The Seine
+Which river flows through Vienna, Budapest and Belgrade? | Danube | The Danube
+Which river flows through Egypt and Sudan? | Nile
+Which river flows through Baghdad? | Tigris
+Which river does the Hoover Dam hold back? | Colorado | Colorado River
+Which strait separates Spain from Morocco? | Strait of Gibraltar | Gibraltar
+Which canal links the Mediterranean and the Red Sea? | Suez Canal | Suez
+Which canal links the Atlantic and Pacific in Central America? | Panama Canal | Panama
+Which sea is so salty you float easily, between Israel and Jordan? | Dead Sea
+How many continents are there? | 7 | seven
+Which continent has the most countries? | Africa
+Which is the only continent with no permanent population? | Antarctica
+Which country has the most islands? | Sweden
+Which country is shaped like a boot? | Italy
+Which two countries share the longest international border? | Canada and the USA | USA and Canada | Canada and United States | United States and Canada
+Which country has the most time zones, counting overseas territories? | France
+In which country is the ancient city of Petra? | Jordan
+In which country is Machu Picchu? | Peru
+In which country is Angkor Wat? | Cambodia
+In which country is the Taj Mahal? | India
+In which city is the Christ the Redeemer statue? | Rio de Janeiro | Rio
+In which country is Uluru? | Australia
+What is the largest coral reef system in the world? | Great Barrier Reef
+In which ocean is Madagascar? | Indian Ocean | Indian
+Which country is both in Europe and Asia, with its largest city on the Bosphorus? | Turkey | Turkiye
+Which imaginary line divides the Earth into north and south? | Equator | The Equator
+Which line of longitude passes through Greenwich? | Prime Meridian | Greenwich Meridian | Meridian
+Which US state is made of islands in the Pacific? | Hawaii
+Which is the largest US state by area? | Alaska
+Which country did the USA buy Alaska from? | Russia
+What is the largest city in Australia? | Sydney
+What is the largest country in South America? | Brazil
+What is the largest country in Africa by area? | Algeria
+What is the most populous country in Africa? | Nigeria
+Which country is known as the Land of the Rising Sun? | Japan
+Which mountain is Japan's highest? | Mount Fuji | Fuji | Fujiyama
+Which tiny country lies between France and Spain in the Pyrenees? | Andorra
+Which country is completely surrounded by South Africa? | Lesotho
+Which river is the longest in Europe? | Volga
