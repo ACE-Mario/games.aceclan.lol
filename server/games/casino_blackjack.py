@@ -268,7 +268,7 @@ class Blackjack(CasinoTable):
                     back, res = 0, "lose"
                 h["result"], h["paid"] = res, back
                 if pid and back:
-                    self.pay(room, s, pid, back, h["bet"], "Blackjack!" if res == "blackjack" else f"a {total} at blackjack")
+                    self.pay(room, s, pid, back, h["bet"], "with a blackjack" if res == "blackjack" else f"with {total}")
                 name = self.name_of(room, pid)
                 if res in ("win", "blackjack"):
                     self._log(s, f"{name} wins {money(back - h['bet'])}" + (" with blackjack!" if res == "blackjack" else "."), "win")

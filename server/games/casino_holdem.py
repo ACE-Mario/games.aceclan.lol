@@ -251,7 +251,7 @@ class Holdem(CasinoTable):
             names = " and ".join(self.name_of(room, s["seats"][i]["id"]) for i in winners)
             self._log(s, f"{names} {'split' if len(winners) > 1 else 'wins'} {money(pot['amount'])} with {describe(best)}.", "win")
             if pot["amount"] >= 1000 and len(winners) == 1:
-                wallet.shout(s["seats"][winners[0]]["id"], self.name, f"a {money(pot['amount'])} pot with {describe(best).lower()}", pot["amount"])
+                wallet.shout(s["seats"][winners[0]]["id"], self.name, f"with {describe(best).lower()} ({money(pot['amount'])} pot)", pot["amount"])
         s["results"] = {"pots": results, "showdown": True,
                         "hands": {str(i): describe(scores[i][0]) for i in live},
                         "best": {str(i): scores[i][1] for i in live}}

@@ -92,12 +92,12 @@ class Slots(CasinoTable):
         if total:
             wallet.give(pid, total, bet)
         if jackpot:
-            wallet.shout(pid, self.name, "THE JACKPOT", jackpot)
+            wallet.shout(pid, self.name, "hitting THE JACKPOT", jackpot)
             self._log(s, f"JACKPOT! {name} wins {money(jackpot)}!", "win")
         elif total >= bet * 20 and total - bet >= 100:
             self._log(s, f"{name} wins {money(total)} on a {money(bet)} spin.", "win")
             if total - bet >= 500:
-                wallet.shout(pid, self.name, f"{money(total)} on a {money(bet)} spin", total - bet)
+                wallet.shout(pid, self.name, f"on a {money(bet)} spin", total - bet)
         if total > bet:
             s["recent"] = ([{"name": name, "won": total, "bet": bet, "at": time.time()}] + s["recent"])[:8]
         return None
