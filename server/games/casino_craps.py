@@ -167,7 +167,7 @@ class Craps(CasinoTable):
                 back += got
                 (won if got > amt else lost if got < amt else []).append(LABEL[key])
                 if got:
-                    self.pay(room, s, pid, got, amt, f"{LABEL[key]} on a {t}")
+                    self.pay(room, s, pid, got, amt, f"on {LABEL[key]} (rolled {t})")
             if not mine:
                 del s["bets"][pid]
             if won or lost:

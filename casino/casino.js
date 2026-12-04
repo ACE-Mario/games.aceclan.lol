@@ -232,7 +232,7 @@ window.Casino = (() => {
       }).join("");
       $("leaders").innerHTML = me.leaders.map((p, i) => `<li class="${p.name === AceLive.name() ? "me" : ""}"><span class="n">${i + 1}</span><span>${esc(p.name)}</span><b>${money(p.balance)}</b></li>`).join("")
         || `<li class="muted">Nobody's been in yet.</li>`;
-      $("feed").innerHTML = me.feed.map(f => `<li><b>${money(f.amount)}</b> ${esc(f.name)} <small>at ${esc(f.game)}: ${esc(f.text)}</small></li>`).join("")
+      $("feed").innerHTML = me.feed.map(f => `<li>${esc(f.name)} won <b>${money(f.amount)}</b> <small>at ${esc(f.game)} ${esc(f.text)}</small></li>`).join("")
         || `<li class="muted">No big wins yet. Make history.</li>`;
     } catch {
       $("floorNote").hidden = false;
@@ -365,7 +365,7 @@ window.Casino = (() => {
     tickerKey = key;
     const t = $("ticker");
     t.hidden = !feed || !feed.length;
-    t.innerHTML = `<div>${(feed || []).map(f => `<b>${money(f.amount)}</b> ${esc(f.name)} at ${esc(f.game)} (${esc(f.text)})`).join(" &nbsp;✦&nbsp; ")}</div>`;
+    t.innerHTML = `<div>${(feed || []).map(f => `${esc(f.name)} won <b>${money(f.amount)}</b> at ${esc(f.game)} ${esc(f.text)}`).join(" &nbsp;✦&nbsp; ")}</div>`;
   }
 
   // ---- Fit the table to the window ----------------------------------------------------------------------
