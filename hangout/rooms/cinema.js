@@ -14,6 +14,7 @@ export default {
     const north = -D / 2, south = D / 2;
     const back = kit.engine.hasArea("hallway") ? "hallway" : "lounge";
     kit.sky("#050409");
+    if (kit.music) kit.music("off");                  // the film is the sound here (background music, once the Hangout has it)
 
     // ---- Shell ----
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: carpet(THREE), roughness: 1 }),
