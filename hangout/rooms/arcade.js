@@ -22,7 +22,7 @@ export default {
     const W = 22, D = 26, H = 5.5;
     kit.sky("#07060d");
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: carpet(THREE), roughness: 0.95 }),
-      wall: "#16122a", ceiling: "#0a0812" });
+      wall: "#16122a", ceiling: "#0a0812", shine: 0.16 });
 
     kit.light({ type: "hemi", color: "#a395ff", ground: "#2a1840", intensity: kit.mobile ? 1.7 : 1.2 });
     for (const [x, z, c] of [[-5, -9, "#ff4fd8"], [5, -9, "#ff4fd8"], [-5, 9, "#3bc9db"], [5, 9, "#3bc9db"], [7.5, 0, "#ffd43b"]]) kit.light({ type: "point", color: c, intensity: 6, distance: 9, x, y: 3.6, z });

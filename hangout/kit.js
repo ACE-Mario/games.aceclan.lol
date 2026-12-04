@@ -163,7 +163,7 @@ export function makeKit(engine, area) {
     // ---- Rooms and walls ------------------------------------------------------------------------------------
     /** Floor, four walls (and ceiling) for a w x d room centred on 0,0, with collision. Returns the meshes.
      *  {w, d, h, floor, wall, ceiling (colour or false), trim (skirting colour), floorMaterial, wallMaterial,
-     *  shine (0..1, how much the floor reflects on High graphics; default 0.22, 0 for none)} */
+     *  shine (0..1, how much the floor reflects on High graphics; default 0.22 for smooth floors, less for rough ones, 0 for none)} */
     room(p) {
       const w = p.w || 20, d = p.d || 20, h = p.h || 5, t = 0.4;
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), p.floorMaterial || kit.mat(p.floor || "#3a3445", { flat: false, roughness: 0.85 }));
@@ -195,7 +195,8 @@ export function makeKit(engine, area) {
         root.add(ceiling);
       }
       R.bounds = { w, d, h };
-      R.floor = { mesh: floor, w, d, shine: p.shine ?? 0.22 };
+      const rough = floor.material.roughness ?? 0.85;               // carpets and rough floors barely reflect
+      R.floor = { mesh: floor, w, d, shine: p.shine ?? (rough <= 0.6 ? 0.22 : rough <= 0.8 ? 0.1 : 0.04) };
       return { floor, walls, ceiling };
     },
     /** A square of floor nobody can walk through: {x, z, w, d, ry (only 0 or ±π/2 turn it)}. */
