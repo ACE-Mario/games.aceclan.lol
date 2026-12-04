@@ -11,6 +11,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const COLORS = ["#a78bfa", "#3bc9db", "#ffd43b", "#ff6b6b", "#69db7c", "#f783ac", "#ffa94d", "#748ffc"];
 
 export async function mountMap(root, api) {
+  // Rooms are drawn as they look, not run: a stand-in for the games server connection some rooms reach for.
+  const nothing = () => ({ on() {}, off() {}, emit() {}, disconnect() {}, connected: false });
+  window.AceLive = window.AceLive || { SERVER: "https://play.aceclan.lol", store: { get: () => null, set() {} }, playerId: () => "map", name: () => "Map",
+    connect: nothing, isOnline: async () => false, mine: async () => [] };
   root.classList.add("hm");
   root.innerHTML = `
     <div class="hm-stage"><canvas class="hm-gl"></canvas><canvas class="hm-ui"></canvas>
