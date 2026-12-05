@@ -1,0 +1,1160 @@
+// The Campaign Map Room: an ACE Tabletop campaign's world map on a big war table, with every place on it standing up as a
+// little 3D model. Places the party hasn't found yet aren't there; the moment the DM reveals one in Tabletop (or the party
+// reaches its scene, or a quest trigger shows it) it rises up out of the table for everyone in the room.
+//
+// How it works: the room opens its own games-server connection and joins the campaign ("c:<slug>") with your usual player
+// id, exactly like the Tabletop page does, so the server decides what you get. Players only ever receive the places that
+// are shown (and only once the DM has opened the world map to them); the DM gets every place, and sees the hidden ones as
+// pale ghosts that only the DM's screen draws. Places you haven't seen rise yet rise when you walk in, so coming back
+// after a session shows you what was found.
+//
+// The campaign on the table is shared by everyone in the room (kit.net "mr-ask"/"mr-camp"), like the Tabletop room.
+
+const W = 20, D = 18, H = 6.4;
+const TW = 6.8, TD = 5.0, TH = 0.95;            // the war table (x by z) and its height
+const MAXW = 6.1, MAXD = 4.3;                   // the most map that fits inside the table's frame
+const TOP = TH + 0.014;                         // the map's surface
+const WOOD = "#4a2e1a", WOOD_DARK = "#26160b", BRASS = "#c89b3c", INK = "#2b1a0c";
+const RISE = 2.6;
+const PIECE = 1.8;                              // landmark models are built ~0.2-0.4 m tall, then scaled up by this                               // seconds a place takes to rise out of the table
+
+export default {
+  id: "maproom",
+  name: "Campaign Map Room",
+  build(kit) {
+    const { THREE } = kit;
+    const mobile = kit.mobile, low = kit.quality === "low";
+    const engine = window.hangout || null;
+    const store = kit.live.store;
+    const st = {
+      here: false, slug: "", camps: [], online: null, socket: null, S: null, error: "", loading: false, askT: 0,
+      viewing: null, ghosts: store.get("ace-map-ghosts") !== "0", first: true, img: "", mw: MAXW, md: MAXD, open: null,
+    };
+    // the map's surface clips everything under it, so places come up through the table rather than out of its side
+    if (engine && engine.renderer) engine.renderer.localClippingEnabled = true;
+    const clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP + 0.001)];
+
+    // ---- The hall ----------------------------------------------------------------------------------------------
+    kit.sky("#070b10", [18, 44]);
+    kit.room({ w: W, d: D, h: H,
+      floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.62 }),
+      wallMaterial: new THREE.MeshStandardMaterial({ map: plaster(THREE), roughness: 0.95 }),
+      ceiling: "#0d0b0a", trim: WOOD_DARK, shine: 0.16 });
+    kit.music("trophies");
+    kit.probe({ x: 0, y: 2.2, z: 2, intensity: 0.4 });
+
+    // wood panelling round the walls (the south wall has the door in it)
+    const DOOR_HALF = 1.6, southW = W / 2 - DOOR_HALF;
+    for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [-(DOOR_HALF + southW / 2), D / 2 - 0.06, southW, 0.12], [DOOR_HALF + southW / 2, D / 2 - 0.06, southW, 0.12],
+      [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
+      kit.box({ x, z, w, d, h: 1.15, color: "#2e1c10", shadow: false });
+      kit.box({ x, z, w: w === 0.12 ? 0.18 : w, d: d === 0.12 ? 0.18 : d, y: 1.15, h: 0.06, color: "#5c3a1e", shadow: false });
+    }
+    // posts and ceiling beams
+    for (const i of [-1, 1]) {
+      for (const s of [-1, 1]) kit.box({ x: i * 6.6, z: s * (D / 2 - 0.14), w: 0.34, d: 0.26, h: H, color: WOOD_DARK });
+      kit.box({ x: i * (W / 2 - 0.14), z: 0, w: 0.26, d: 0.34, h: H, color: WOOD_DARK });
+    }
+    for (const x of [-6.6, -2.2, 2.2, 6.6]) kit.box({ x, z: 0, y: H - 0.4, w: 0.3, d: D, h: 0.34, color: "#1e1209", shadow: false });
+    for (const s of [-1, 1]) {
+      kit.box({ x: 0, z: s * (D / 2 - 0.1), y: H - 0.5, w: W, d: 0.2, h: 0.3, color: WOOD_DARK, shadow: false });
+      kit.box({ x: s * (W / 2 - 0.1), z: 0, y: H - 0.5, w: 0.2, d: D, h: 0.3, color: WOOD_DARK, shadow: false });
+    }
+
+    // ---- Light: moonlight through the windows, a lamp over the table, wall lanterns (all steady) -------------------
+    kit.light({ type: "hemi", color: "#ffe2bd", ground: "#1c130c", intensity: mobile ? 1.6 : 1.25 });
+    kit.light({ type: "sun", color: "#b9ccff", intensity: 0.55, x: 9, y: 13, z: -3, target: [0, 0, 0], shadow: true, shadowSize: 11 });
+    kit.light({ type: "point", color: "#ffcf8a", intensity: 20, distance: 11, x: 0, y: 4.4, z: 0, important: true });
+    kit.light({ type: "point", color: "#ffb766", intensity: 6, distance: 8, x: -W / 2 + 1.2, y: 2.8, z: 0 });
+
+    // ---- Door and arrival ---------------------------------------------------------------------------------------
+    const hall = kit.engine.hasArea("hallway");
+    kit.door({ to: hall ? "hallway" : "lounge", id: "maproom.main", x: 0, z: D / 2, facing: Math.PI, color: BRASS });
+    kit.spawn({ x: 0, z: D / 2 - 2.4, facing: Math.PI });
+
+    // ---- The war table -------------------------------------------------------------------------------------------
+    const wood = new THREE.MeshStandardMaterial({ map: woodGrain(THREE), roughness: 0.55, metalness: 0.04 });
+    const brass = kit.mat(BRASS, { metalness: 0.85, roughness: 0.32, flat: false });
+    kit.box({ x: 0, z: 0, y: TH - 0.1, w: TW, d: TD, h: 0.1, material: wood, solid: true });
+    kit.box({ x: 0, z: 0, y: TH - 0.22, w: TW - 0.36, d: TD - 0.36, h: 0.12, color: WOOD_DARK });
+    // heavy turned legs and a stretcher between them
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const lx = sx * (TW / 2 - 0.42), lz = sz * (TD / 2 - 0.42);
+      kit.cyl({ x: lx, z: lz, r: 0.13, rTop: 0.1, h: TH - 0.22, sides: 10, color: WOOD_DARK });
+      kit.ball({ x: lx, z: lz, y: TH * 0.45, r: 0.16, detail: 1, color: "#3a2212" });
+      kit.cyl({ x: lx, z: lz, r: 0.17, h: 0.08, sides: 10, color: "#1a0f07" });
+    }
+    for (const sz of [-1, 1]) kit.box({ x: 0, z: sz * (TD / 2 - 0.42), y: 0.22, w: TW - 0.84, d: 0.1, h: 0.1, color: WOOD_DARK });
+    kit.box({ x: 0, z: 0, y: 0.22, w: 0.1, d: TD - 0.84, h: 0.1, color: WOOD_DARK });
+    // a raised frame round the map, brass corners
+    const FRAME = TH + 0.045;
+    const frameAt = [];
+    function frame(mw, md) {                                 // (rebuilt to fit the map's shape)
+      for (const m of frameAt) { kit.root.remove(m); m.geometry.dispose(); }
+      frameAt.length = 0;
+      const add = (x, z, w, d, mat, y = TH, h = 0.045) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y + h / 2, z);
+        m.castShadow = m.receiveShadow = !mobile;
+        kit.add(m);
+        frameAt.push(m);
+      };
+      add(0, -(md / 2 + 0.07), mw + 0.28, 0.14, wood); add(0, md / 2 + 0.07, mw + 0.28, 0.14, wood);
+      add(-(mw / 2 + 0.07), 0, 0.14, md, wood); add(mw / 2 + 0.07, 0, 0.14, md, wood);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(sx * (mw / 2 + 0.07), sz * (md / 2 + 0.07), 0.17, 0.17, brass, FRAME, 0.018);
+    }
+
+    // the map itself: the campaign's world picture, or a parchment card saying what's going on
+    const placeholder = document.createElement("canvas");
+    placeholder.width = 1024; placeholder.height = 720;
+    const phTex = new THREE.CanvasTexture(placeholder);
+    phTex.colorSpace = THREE.SRGBColorSpace;
+    const mapMat = new THREE.MeshStandardMaterial({ map: phTex, color: "#b0aaa0", emissive: "#ffffff", emissiveMap: phTex, emissiveIntensity: 0.2, roughness: 0.92 });
+    const mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mapMat);
+    mapMesh.rotation.x = -Math.PI / 2;
+    mapMesh.position.set(0, TOP, 0);
+    mapMesh.receiveShadow = true;
+    kit.add(mapMesh);
+    // under the map: parchment-coloured felt, so a narrow map still sits on something
+    kit.box({ x: 0, z: 0, y: TH, w: TW - 0.3, d: TD - 0.3, h: 0.008, color: "#3b2716", shadow: false });
+    let mapTex = null;
+    function fitMap(aspect) {
+      let mw = MAXW, md = MAXW / aspect;
+      if (md > MAXD) { md = MAXD; mw = MAXD * aspect; }
+      st.mw = mw; st.md = md;
+      mapMesh.scale.set(mw, md, 1);
+      frame(mw, md);
+      for (const p of places.values()) placeAt(p);
+    }
+    function paintPlaceholder() {
+      const c = placeholder.getContext("2d"), w = placeholder.width, h = placeholder.height;
+      c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h);
+      parchment(c, w, h);
+      compassRose(c, w * 0.5, h * 0.36, 120, "rgba(90,55,25,.55)");
+      c.textAlign = "center"; c.fillStyle = INK;
+      c.font = `700 ${w * 0.058}px Rajdhani, Georgia, serif`;
+      c.fillText(st.S ? st.S.camp.name : "THE MAP ROOM", w / 2, h * 0.64);
+      c.font = `600 ${w * 0.03}px Georgia, serif`; c.fillStyle = "#5a3618";
+      wrapText(c, status(), w / 2, h * 0.73, w * 0.8, w * 0.04);
+      phTex.needsUpdate = true;
+    }
+    function status() {
+      const S = st.S;
+      if (st.online === false) return "The game server is off right now.";
+      if (st.error) return st.error;
+      if (!st.slug) return st.camps.length ? "Pick a campaign with the button at the bottom." : "No campaigns yet. Make one at games.aceclan.lol/dnd";
+      if (!S) return "Unrolling the map…";
+      if (!S.world) return "The DM hasn't opened the world map yet. Once they do, the places you've found stand up here.";
+      if (!S.world.img) return S.dm ? "This campaign has no world map yet. In Tabletop, open the World map and add a picture of your world." : "The DM hasn't drawn the world map yet.";
+      return "Loading the map…";
+    }
+    function showPicture(name) {
+      if (name === st.img) return;
+      st.img = name;
+      if (!name) { useTexture(null); return; }
+      const url = `${kit.live.SERVER}/api/dnd/asset/${st.slug}/${encodeURIComponent(name)}`;
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin("anonymous");
+      loader.load(url, t => {
+        if (st.img !== name) { t.dispose(); return; }
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = mobile ? 4 : 8;
+        useTexture(t);
+      }, undefined, () => {
+        if (st.img !== name) return;
+        st.error = "The world map's picture didn't load.";
+        useTexture(null);
+      });
+    }
+    function useTexture(t) {
+      if (mapTex && mapTex !== t) mapTex.dispose();
+      mapTex = t;
+      const tex = t || phTex;
+      mapMat.map = mapMat.emissiveMap = tex;
+      mapMat.needsUpdate = true;
+      if (t) fitMap(t.image.width / t.image.height || 4 / 3);
+      else { paintPlaceholder(); fitMap(placeholder.width / placeholder.height); }
+    }
+
+    // ---- The room round the table ---------------------------------------------------------------------------------
+    // a compass rose inlaid in the floor under the table
+    const roseTex = canvasTex(THREE, 1024, 1024, (c, w, h) => {
+      c.fillStyle = "#3a2414"; c.fillRect(0, 0, w, h);
+      const g = c.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w * 0.5);
+      g.addColorStop(0, "#5a3a20"); g.addColorStop(1, "#2e1c0e");
+      c.fillStyle = g; c.beginPath(); c.arc(w / 2, h / 2, w * 0.48, 0, 7); c.fill();
+      c.strokeStyle = "#c89b3c"; c.lineWidth = 10; c.beginPath(); c.arc(w / 2, h / 2, w * 0.47, 0, 7); c.stroke();
+      c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h / 2, w * 0.43, 0, 7); c.stroke();
+      for (let i = 0; i < 64; i++) {                        // degree ticks
+        const a = i / 64 * Math.PI * 2, r1 = w * 0.43, r2 = w * (i % 8 ? 0.415 : 0.395);
+        c.beginPath(); c.moveTo(w / 2 + Math.cos(a) * r1, h / 2 + Math.sin(a) * r1); c.lineTo(w / 2 + Math.cos(a) * r2, h / 2 + Math.sin(a) * r2); c.stroke();
+      }
+      compassRose(c, w / 2, h / 2, w * 0.38, "#c89b3c", "#8a6420");
+      c.fillStyle = "#e6c77a"; c.font = "700 64px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["W", -1, 0]].forEach(([t, x, y]) => c.fillText(t, w / 2 + x * w * 0.455, h / 2 + y * h * 0.455));
+    });
+    const rose = new THREE.Mesh(new THREE.CircleGeometry(4.4, 64), new THREE.MeshStandardMaterial({ map: roseTex, roughness: 0.5, metalness: 0.1 }));
+    rose.rotation.x = -Math.PI / 2;
+    rose.position.y = 0.006;
+    rose.receiveShadow = true;
+    kit.add(rose);
+
+    // the lamp over the table: an iron ring of lanterns on chains (steady light, no flicker)
+    const lampY = 4.6;
+    const iron = kit.mat("#1b130c", { metalness: 0.55, roughness: 0.5 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.045, 6, 48), iron);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = lampY;
+    kit.add(ring);
+    const beamUnder = H - 0.4 - lampY;                       // the chains go up to the beam over the middle... the middle has none, so to the ceiling
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + Math.PI / 4;
+      const from = new THREE.Vector3(Math.cos(a) * 1.35, lampY, Math.sin(a) * 1.35), to = new THREE.Vector3(0, H, 0);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, from.distanceTo(to), 4), iron);
+      chain.position.copy(from).add(to).multiplyScalar(0.5);
+      chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+      kit.add(chain);
+    }
+    void beamUnder;
+    kit.cyl({ x: 0, z: 0, y: H - 0.1, r: 0.14, h: 0.1, sides: 8, material: iron });
+    const lanternGlow = kit.glow("#ffd08a", 1.15);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      lantern(kit, Math.cos(a) * 1.35, lampY - 0.34, Math.sin(a) * 1.35, iron, lanternGlow);
+    }
+    // wall lanterns
+    for (const [x, z, ry] of [[-W / 2 + 0.2, -4.2, Math.PI / 2], [-W / 2 + 0.2, 4.2, Math.PI / 2], [W / 2 - 0.2, -7.2, -Math.PI / 2], [W / 2 - 0.2, 7.2, -Math.PI / 2]]) {
+      const f = { x: Math.sin(ry), z: Math.cos(ry) };
+      kit.box({ x: x + f.x * 0.12, z: z + f.z * 0.12, y: 2.55, w: Math.abs(f.x) ? 0.3 : 0.05, d: Math.abs(f.z) ? 0.3 : 0.05, h: 0.05, material: iron, shadow: false });
+      lantern(kit, x + f.x * 0.3, 2.3, z + f.z * 0.3, iron, lanternGlow);
+    }
+
+    // the sign and the legend board on the north wall
+    const signBack = kit.box({ x: 0, z: -D / 2 + 0.1, y: 4.55, w: 5.4, d: 0.1, h: 0.9, material: wood, shadow: false });
+    void signBack;
+    kit.text({ text: "THE MAP ROOM", x: 0, y: 5.0, z: -D / 2 + 0.16, w: 5.0, h: 0.75, px: 1024, size: 150, color: "#e9c46a" });
+    kit.box({ x: 0, z: -D / 2 + 0.1, y: 1.4, w: 4.6, d: 0.12, h: 2.75, material: wood });
+    const legend = kit.canvas({ w: 4.3, h: 2.45, px: 1200, x: 0, y: 2.77, z: -D / 2 + 0.17, draw: (c, w, h) => drawLegend(c, w, h) });
+    // scroll racks either side of the board
+    scrollRack(kit, -4.4, -D / 2 + 0.42, 0, wood);
+    scrollRack(kit, 4.4, -D / 2 + 0.42, 0, wood);
+
+    // west wall: more map racks, a writing desk with a half-drawn map, and a globe
+    scrollRack(kit, -W / 2 + 0.42, -2.6, Math.PI / 2, wood);
+    scrollRack(kit, -W / 2 + 0.42, 2.6, Math.PI / 2, wood);
+    desk(kit, -W / 2 + 1.0, -6.4, wood);
+    globe(kit, -W / 2 + 1.6, 6.3, iron);
+
+    // east wall: two tall windows onto a moonlit night (stars don't twinkle: nothing in here blinks)
+    const nightTex = canvasTex(THREE, 512, 1024, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#0b1430"); g.addColorStop(0.7, "#1c2c55"); g.addColorStop(1, "#33466e");
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 220; i++) { c.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.6})`; const r = Math.random() * 1.8 + 0.4; c.beginPath(); c.arc(Math.random() * w, Math.random() * h * 0.75, r, 0, 7); c.fill(); }
+      c.fillStyle = "#0a0f1c";                               // far hills
+      c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 16) c.lineTo(x, h * 0.86 - Math.sin(x / 60) * 30 - Math.sin(x / 23) * 10); c.lineTo(w, h); c.fill();
+    });
+    for (const z of [-3.0, 3.0]) arch(kit, W / 2 - 0.05, z, nightTex, wood, z < 0);
+    for (const z of [-5.3, 5.3]) banner(kit, W / 2 - 0.09, z, z < 0 ? "#6b1f2a" : "#1f3a5e");
+    // south corners: barrels of rolled maps and a sea chest
+    mapBarrel(kit, -W / 2 + 1.0, D / 2 - 1.0, wood);
+    mapBarrel(kit, W / 2 - 1.0, D / 2 - 1.0, wood);
+    kit.prop("pottedPlant", { x: -3.2, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
+    kit.prop("pottedPlant", { x: 3.2, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
+    kit.rug({ x: 0, z: D / 2 - 1.6, w: 2.6, d: 1.8, color: "#4a1d1d" });
+
+    // ---- Places --------------------------------------------------------------------------------------------------
+    const placeRoot = new THREE.Group();
+    kit.add(placeRoot);
+    const places = new Map();                // mark id -> { m, g, solid, ghost, label, kind, rise, sink }
+    const M = landmarkMats(THREE, clip);
+    const ghostMat = new THREE.MeshStandardMaterial({ color: "#a8c2ff", transparent: true, opacity: 0.32, depthWrite: false, roughness: 0.6,
+      emissive: "#5577cc", emissiveIntensity: 0.25, clippingPlanes: clip });
+    const ghostM = new Proxy({}, { get: () => ghostMat });
+    const dust = [];
+    const seenKey = () => "ace-map-seen:" + st.slug;
+    let seen = new Set();
+    function loadSeen() { try { seen = new Set(JSON.parse(store.get(seenKey()) || "[]")); } catch { seen = new Set(); } }
+    function saveSeen() { store.set(seenKey(), JSON.stringify([...seen].slice(-200))); }
+
+    function placeAt(p) {
+      p.g.position.x = (p.m.x - 0.5) * st.mw;
+      p.g.position.z = (p.m.y - 0.5) * st.md;
+    }
+    function makePlace(m, ghost) {
+      const kind = kindOf(m.name);
+      const g = new THREE.Group();
+      const model = buildLandmark(THREE, kind, ghost ? ghostM : M, hashOf(m.id));
+      model.scale.setScalar(PIECE);
+      model.position.y *= PIECE;
+      g.add(model);
+      // the round brass-edged base it stands on
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * PIECE, 0.14 * PIECE, 0.025, 28), ghost ? ghostMat : M.base);
+      base.position.y = 0.0125;
+      g.add(base);
+      // the name on a little flag above it, always turned to you
+      const label = kit.text({ text: m.name + (ghost ? "\n(hidden)" : ""), w: 1.0, h: ghost ? 0.3 : 0.19, px: 512, size: 56, color: ghost ? "#dfe8ff" : "#2b1a0c",
+        bg: ghost ? "rgba(30,40,70,.78)" : "rgba(240,226,196,.95)", radius: 14 });
+      label.mesh.material.transparent = true;
+      label.mesh.material.depthWrite = false;
+      label.mesh.material.clippingPlanes = clip;
+      label.mesh.renderOrder = 2;
+      g.add(label.mesh);
+      const top = (model.userData.h || 0.25) * PIECE;
+      label.mesh.position.set(0, top + 0.2, 0);
+      g.traverse(o => { if (o.isMesh) { o.castShadow = !mobile && !ghost; o.receiveShadow = !ghost; } });
+      label.mesh.castShadow = false;
+      const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * PIECE, 0.15 * PIECE, top + 0.3, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.position.y = (top + 0.3) / 2;
+      g.add(hit);
+      const p = { m, g, ghost, label, kind, h: top + 0.4, rise: null, sink: null, hit };
+      kit.click(hit, () => openPlace(p.m.id));
+      kit.hover(hit, h => { label.mesh.scale.setScalar(h ? 1.25 : 1); });
+      placeAt(p);
+      placeRoot.add(g);
+      return p;
+    }
+    function dropPlace(p) {
+      placeRoot.remove(p.g);
+      const R = engine && engine.room;
+      if (R) { R.clicks = R.clicks.filter(c => c.mesh !== p.hit); R.hovers = R.hovers.filter(c => c.mesh !== p.hit); }
+      p.g.traverse(o => {
+        if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+        if (o === p.label.mesh || o === p.hit) { o.material.map && o.material.map.dispose(); o.material.dispose(); }
+      });
+    }
+    function clearPlaces() { for (const p of places.values()) dropPlace(p); places.clear(); for (const d of dust.splice(0)) dropDust(d); }
+
+    // Bring the table in line with the campaign: new places rise, revealed ghosts become real, gone ones sink.
+    function syncPlaces() {
+      const S = st.S, w = S && S.world;
+      const marks = w && w.img ? w.marks || [] : [];
+      const dm = !!(S && S.dm);
+      const want = new Map();
+      for (const m of marks) {
+        const shown = dm ? !!m.shown : true;
+        if (!shown && !(dm && st.ghosts)) continue;
+        want.set(m.id, { m, ghost: !shown });
+      }
+      let delay = 0;
+      for (const [id, p] of places) {
+        const w2 = want.get(id);
+        if (!w2) { if (!p.sink) { p.sink = { t: 0 }; p.rise = null; } continue; }
+        const kindNow = kindOf(w2.m.name);
+        if (p.ghost !== w2.ghost || kindNow !== p.kind || p.m.name !== w2.m.name) {
+          const becameReal = p.ghost && !w2.ghost;
+          dropPlace(p);
+          const np = makePlace(w2.m, w2.ghost);
+          places.set(id, np);
+          if (becameReal) { startRise(np, 0); seen.add(id); }
+        } else { p.m = w2.m; placeAt(p); if (p.sink) { p.sink = null; p.g.position.y = 0; } }
+      }
+      for (const [id, w2] of want) {
+        if (places.has(id) && !places.get(id).sink) continue;
+        if (places.has(id)) dropPlace(places.get(id));
+        const p = makePlace(w2.m, w2.ghost);
+        places.set(id, p);
+        if (!w2.ghost && !seen.has(id)) {                   // a place you haven't seen rise yet
+          startRise(p, delay);
+          delay += st.first ? 0.45 : 0.25;
+          seen.add(id);
+        }
+      }
+      saveSeen();
+      st.first = false;
+      updateHere();
+      legend.redraw();
+    }
+    function startRise(p, delay) {
+      p.rise = { t: -delay, dusted: false };
+      p.g.position.y = -p.h;
+      p.label.mesh.visible = false;
+    }
+    function updateHere() {
+      const S = st.S;
+      const marks = (S && S.world && S.world.marks) || [];
+      const here = marks.find(m => S.dm ? m.sc && m.sc === S.active : m.here);
+      const p = here && places.get(here.id);
+      partyFlag.visible = !!p && !p.ghost;
+      if (p) partyFlag.userData.target = p;
+    }
+
+    // the party's banner: a gold pennant beside the place the party is at
+    const partyFlag = new THREE.Group();
+    {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.95, 6), M.gold);
+      pole.position.y = 0.475;
+      partyFlag.add(pole);
+      const cloth = new THREE.Mesh(pennantGeo(THREE), new THREE.MeshStandardMaterial({ color: "#d8a630", side: THREE.DoubleSide, roughness: 0.7, emissive: "#6b4a10", emissiveIntensity: 0.25 }));
+      cloth.position.set(0.006, 0.93, 0);
+      cloth.scale.setScalar(1.7);
+      partyFlag.add(cloth);
+      partyFlag.userData.cloth = cloth;
+      const ringM = new THREE.Mesh(new THREE.RingGeometry(0.15 * PIECE, 0.17 * PIECE, 48), new THREE.MeshBasicMaterial({ color: "#ffd36a", transparent: true, opacity: 0.75, depthWrite: false }));
+      ringM.rotation.x = -Math.PI / 2;
+      ringM.position.y = 0.004;
+      partyFlag.add(ringM);
+      partyFlag.userData.ring = ringM;
+      partyFlag.visible = false;
+      kit.add(partyFlag);
+    }
+
+    // dust puffing out round a place as it comes up through the table
+    const dustTex = softDot(THREE);
+    function puff(x, z) {
+      const n = mobile || low ? 10 : 22;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(n * 3), vel = [];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, s = 0.12 + Math.random() * 0.2;
+        pos.set([x, TOP + 0.01, z], i * 3);
+        vel.push([Math.cos(a) * s, 0.05 + Math.random() * 0.12, Math.sin(a) * s]);
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ map: dustTex, size: 0.09, color: "#d9c19a", transparent: true, opacity: 0.7, depthWrite: false });
+      const pts = new THREE.Points(geo, mat);
+      kit.add(pts);
+      dust.push({ pts, vel, t: 0 });
+    }
+    function dropDust(d) { kit.root.remove(d.pts); d.pts.geometry.dispose(); d.pts.material.dispose(); }
+
+    // ---- Clicking a place -------------------------------------------------------------------------------------------
+    function openPlace(id) {
+      const S = st.S;
+      const m = S && S.world && (S.world.marks || []).find(x => x.id === id);
+      if (!m) return;
+      const dm = !!S.dm;
+      const here = dm ? m.sc && m.sc === S.active : m.here;
+      const sc = dm && m.sc ? (S.scenes || []).find(x => x.id === m.sc) : null;
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+      const lines = [
+        here ? `<p class="mr-here">The party is here.</p>` : "",
+        dm ? `<p class="muted" style="margin:0 0 6px">${m.shown ? "The players can see this place." : "Hidden: only you can see it. Revealing it makes it rise out of the table for everyone, and it shows up on their world map in Tabletop."}</p>` : `<p class="muted" style="margin:0 0 6px">Your party has found this place.</p>`,
+        dm ? `<p class="muted small" style="margin:0 0 12px">${sc ? `Leads to the scene <b>${esc(sc.name)}</b>.` : "It doesn't lead to a scene."}</p>` : "",
+      ];
+      const btns = dm ? `<div class="mr-acts">
+          ${m.shown ? `<button type="button" class="btn ghost" data-do="hide">Hide it again</button>` : `<button type="button" class="btn primary" data-do="show">Reveal to the players</button>`}
+          ${sc && !here ? `<button type="button" class="btn" data-do="go">Take the party there</button>` : ""}</div>` : "";
+      const pnl = kit.panel({ title: esc(m.name), html: lines.join("") + btns });
+      pnl.el.addEventListener("click", e => {
+        const b = e.target.closest("[data-do]");
+        if (!b) return;
+        if (b.dataset.do === "go" && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Yes, everyone goes to ${sc.name}`; return; }
+        const act = b.dataset.do === "go" ? ["mark_go", { id }] : ["mark_edit", { id, set: { shown: b.dataset.do === "show" } }];
+        send(act[0], act[1]);
+        pnl.close();
+      });
+    }
+
+    // ---- The connection to the campaign --------------------------------------------------------------------------
+    function connect() {
+      disconnect();
+      if (!st.slug || !st.here) return;
+      st.loading = true; st.error = ""; st.S = null; st.first = true;
+      loadSeen();
+      paintPlaceholder();
+      const sock = kit.live.connect();
+      st.socket = sock;
+      const slug = st.slug;
+      sock.on("connect", () => {
+        sock.timeout(8000).emit("join", { playerId: kit.live.playerId(), name: kit.live.name() || kit.me().name || "Player", room: "c:" + slug }, (err, res) => {
+          if (st.socket !== sock) return;
+          if (err) { st.error = "Can't reach the game server. Retrying…"; paintPlaceholder(); return; }
+          if (res && res.error) { st.error = "That campaign couldn't be opened. It may have been deleted."; st.loading = false; paintPlaceholder(); updateHud(); }
+        });
+      });
+      sock.on("connect_error", () => { if (st.socket === sock && !st.S) { st.error = "Can't reach the game server. Retrying…"; paintPlaceholder(); } });
+      sock.on("state", s => { if (st.socket === sock) onState(s); });
+    }
+    function disconnect() {
+      if (st.socket) { try { st.socket.disconnect(); } catch { /* gone */ } }
+      st.socket = null;
+      st.S = null;
+      st.img = "";
+      clearPlaces();
+      partyFlag.visible = false;
+      useTexture(null);
+    }
+    function send(type, data) {
+      if (!st.socket) return;
+      st.socket.timeout(10000).emit("action", { type, ...data }, (err, res) => {
+        if (err) kit.toast("The game server didn't answer.");
+        else if (res && res.error) kit.toast(res.error, 4000);
+      });
+    }
+    function onState(s) {
+      const was = st.S;
+      st.S = s;
+      st.loading = false; st.error = "";
+      if (s.deleted) { st.error = "This campaign was deleted."; }
+      const w = s.world;
+      if (was && was.world && !w && !s.dm) kit.toast("The DM closed the world map.");
+      // tell people when a place they're seeing for the first time comes up (not on the first look)
+      if (was && w) {
+        const before = new Set(((was.world && was.world.marks) || []).filter(m => s.dm ? m.shown : true).map(m => m.id));
+        const fresh = (w.marks || []).filter(m => (s.dm ? m.shown : true) && !before.has(m.id));
+        if (fresh.length === 1) kit.toast(`${fresh[0].name} rises on the map.`, 4000);
+        else if (fresh.length > 1) kit.toast(`${fresh.length} new places rise on the map.`, 4000);
+        if (fresh.length) window.AceFX?.sound?.("chime");
+      }
+      showPicture(w && w.img ? w.img : "");
+      if (!w || !w.img) paintPlaceholder();
+      syncPlaces();
+      updateHud();
+    }
+
+    // ---- Picking the campaign (shared by everyone in the room) ------------------------------------------------------
+    const campName = () => (st.S && st.S.camp && st.S.camp.name) || (st.camps.find(c => c.slug === st.slug) || {}).name || st.slug;
+    async function loadCamps() {
+      st.online = await kit.live.isOnline();
+      if (!st.online) { st.camps = []; return; }
+      try {
+        const r = await fetch(kit.live.SERVER + "/api/dnd/list", { cache: "no-store" });
+        st.camps = (await r.json()).campaigns || [];
+      } catch { st.camps = []; }
+    }
+    function setCamp(slug, announce) {
+      slug = String(slug || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+      if (!slug || slug === st.slug) return;
+      st.slug = slug;
+      store.set("ace-map-camp", slug);
+      if (announce) kit.net.send("mr-camp", { slug, by: kit.me().name || "" });
+      if (st.here) connect();
+      updateHud();
+    }
+    function defaultCamp() {
+      if (!st.camps.length) return "";
+      for (const k of ["ace-map-camp", "ace-tt3-camp"]) {
+        const saved = store.get(k);
+        if (saved && st.camps.some(c => c.slug === saved)) return saved;
+      }
+      return [...st.camps].sort((a, b) => (b.online || 0) - (a.online || 0) || (b.updated || 0) - (a.updated || 0))[0].slug;
+    }
+    async function pickCampaign() {
+      await loadCamps();
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+      const rows = st.camps.map(c => `<li${c.slug === st.slug ? ' class="on"' : ""}><div><b>${esc(c.name)}</b><small>${c.scenes} scene${c.scenes === 1 ? "" : "s"}${c.online ? ` · ${c.online} playing now` : ""}</small></div>
+        <button type="button" class="btn ${c.slug === st.slug ? "ghost" : "primary"}" data-slug="${esc(c.slug)}">${c.slug === st.slug ? "On the table" : "Put on the table"}</button></li>`).join("");
+      const p = kit.panel({ title: "Campaign on the table",
+        html: `<p class="muted" style="margin:0 0 10px">Everyone in this room sees the world map of the campaign you put on the table. You see it as you would in Tabletop: players see the places they've found, the DM sees everything.</p>
+          ${st.online === false ? `<p>The game server is off right now, so campaigns can't be opened.</p>`
+          : st.camps.length ? `<ul class="mr-camps">${rows}</ul>` : `<p>No campaigns yet.</p>`}` });
+      p.el.addEventListener("click", e => {
+        const b = e.target.closest("[data-slug]");
+        if (b) { setCamp(b.dataset.slug, true); p.close(); }
+      });
+    }
+    kit.net.on("mr-ask", () => { if (st.slug && st.here) kit.net.send("mr-camp", { slug: st.slug }); });
+    kit.net.on("mr-camp", d => {
+      if (!d || !d.slug || d.slug === st.slug) return;
+      const had = !!st.slug;
+      setCamp(d.slug, false);
+      if (had && d.by) kit.toast(`${d.by} put ${campName()} on the table.`, 4000);
+    });
+
+    // ---- Table view ------------------------------------------------------------------------------------------------
+    function tableView() {
+      if (st.viewing) { st.viewing.release(); st.viewing = null; updateHud(); return; }
+      const aspect = innerWidth / innerHeight;
+      const fov = aspect < 1 ? Math.min(100, 2 * Math.atan((st.mw / 2 + 0.3) / 4.4 / aspect) * 180 / Math.PI) : 50;
+      st.viewing = kit.focus({ x: 0, y: aspect < 1 ? TOP + 4.4 : TOP + 4.1, z: aspect < 1 ? 0.6 : 2.6, look: [0, TOP, aspect < 1 ? 0.05 : 0.2], fov,
+        onExit: () => { st.viewing = null; updateHud(); } });
+      updateHud();
+    }
+
+    // ---- The bar at the bottom ---------------------------------------------------------------------------------------
+    let hud = null;
+    function makeHud() {
+      css();
+      hud = document.createElement("div");
+      hud.className = "mr-hud";
+      hud.innerHTML = `
+        <button type="button" class="mr-camp" data-a="camp" title="Change the campaign on the table"><small>Campaign</small><b data-name>…</b></button>
+        <button type="button" class="mr-btn" data-a="view" title="Look down at the map (V)"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Table view</span><kbd>V</kbd></button>
+        <button type="button" class="mr-btn" data-a="ghosts" data-dm hidden title="Show the places the players haven't found (only on your screen)"><svg viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.3 2-2.2-2-2.2 2-2.3-2z"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/></svg><span>Hidden places</span></button>
+        <button type="button" class="mr-btn primary" data-a="open" data-dm hidden title="Let the players see the world map (here and in Tabletop)"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Open the map to players</span></button>
+        <p class="mr-tip" data-tip></p>`;
+      document.body.appendChild(hud);
+      hud.addEventListener("click", e => {
+        const a = e.target.closest("[data-a]");
+        if (!a) return;
+        if (a.dataset.a === "camp") pickCampaign();
+        if (a.dataset.a === "view") tableView();
+        if (a.dataset.a === "ghosts") { st.ghosts = !st.ghosts; store.set("ace-map-ghosts", st.ghosts ? "1" : "0"); syncPlaces(); updateHud(); }
+        if (a.dataset.a === "open") send("world_open", { open: true });
+        a.blur();
+      });
+      updateHud();
+    }
+    function updateHud() {
+      if (!hud) return;
+      const S = st.S, dm = !!(S && S.dm);
+      hud.querySelector("[data-name]").textContent = st.slug ? campName() : st.online === false ? "Server off" : "Pick one";
+      hud.querySelector('[data-a="view"]').classList.toggle("on", !!st.viewing);
+      const gb = hud.querySelector('[data-a="ghosts"]');
+      gb.hidden = !dm || !(S.world && S.world.img);
+      gb.classList.toggle("on", st.ghosts);
+      hud.querySelector('[data-a="open"]').hidden = !dm || !S.world || S.world.open || !S.world.img;
+      const marks = (S && S.world && S.world.marks) || [];
+      const found = dm ? marks.filter(m => m.shown).length : marks.length;
+      const tip = !S || !S.world || !S.world.img ? "" : dm
+        ? `${found} of ${marks.length} place${marks.length === 1 ? "" : "s"} found. Click a place to reveal it.`
+        : `${found} place${found === 1 ? "" : "s"} found`;
+      const t = hud.querySelector("[data-tip]");
+      t.textContent = tip;
+      t.hidden = !tip;
+    }
+    function onKey(e) {
+      if (!st.here || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = document.activeElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (document.querySelector(".panel-wrap:not([hidden])")) return;
+      if (e.key.toLowerCase() === "v") { e.preventDefault(); tableView(); }
+    }
+    kit.click(mapMesh, () => { if (!st.viewing) tableView(); });
+
+    // ---- The legend board ------------------------------------------------------------------------------------------
+    function drawLegend(c, w, h) {
+      c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h);
+      parchment(c, w, h);
+      const S = st.S, dm = !!(S && S.dm);
+      c.textAlign = "left"; c.fillStyle = INK;
+      c.font = "700 92px Rajdhani, Georgia, serif";
+      c.fillText(S ? S.camp.name.slice(0, 26) : "The Map Room", 60, 112);
+      c.font = "italic 600 42px Georgia, serif"; c.fillStyle = "#6b4423";
+      const marks = (S && S.world && S.world.img && S.world.marks) || [];
+      const found = marks.filter(m => !dm || m.shown);
+      c.fillText(!S ? (st.slug ? "Unrolling the map…" : "No campaign on the table yet") : !S.world ? "The world map is still closed." : `Places found: ${found.length}${dm ? ` of ${marks.length}` : ""}`, 62, 172);
+      c.strokeStyle = "rgba(90,50,20,.45)"; c.lineWidth = 3; c.beginPath(); c.moveTo(60, 200); c.lineTo(w - 60, 200); c.stroke();
+      const list = dm ? [...marks].sort((a, b) => (b.shown ? 1 : 0) - (a.shown ? 1 : 0)) : found;
+      const cols = list.length > 6 ? 2 : 1, rows = 6, colW = (w - 120) / cols;
+      list.slice(0, rows * cols).forEach((m, i) => {
+        const x = 64 + Math.floor(i / rows) * colW, y = 272 + (i % rows) * 64;
+        const here = dm ? m.sc && m.sc === S.active : m.here;
+        const hid = dm && !m.shown;
+        c.fillStyle = hid ? "rgba(70,90,140,.55)" : here ? "#b8860b" : "#5c3a1e";
+        c.beginPath(); c.arc(x + 14, y - 15, 13, 0, 7); c.fill();
+        c.font = `${hid ? "italic " : ""}600 48px Georgia, serif`;
+        c.fillStyle = hid ? "rgba(60,70,100,.7)" : INK;
+        const name = m.name.length > (cols > 1 ? 18 : 34) ? m.name.slice(0, cols > 1 ? 17 : 33) + "…" : m.name;
+        c.fillText(name + (here ? "  ★" : ""), x + 42, y);
+        if (hid) { const nw = c.measureText(name).width; c.font = "italic 32px Georgia, serif"; c.fillText("hidden", x + 56 + nw, y); }
+      });
+      if (list.length > rows * cols) { c.font = "italic 30px Georgia, serif"; c.fillStyle = "#6b4423"; c.fillText(`…and ${list.length - rows * cols} more`, 64, h - 40); }
+      if (S && S.world && !list.length) { c.font = "italic 36px Georgia, serif"; c.fillStyle = "#6b4423"; c.fillText(dm ? "No places on the world map yet." : "Nothing found yet. Go explore!", 64, 260); }
+      c.textAlign = "right"; c.font = "600 28px Georgia, serif"; c.fillStyle = "rgba(90,55,25,.8)";
+      c.fillText("★ the party is here", w - 64, h - 40);
+    }
+
+    // ---- Coming and going ----------------------------------------------------------------------------------------------
+    kit.onEnter(async () => {
+      st.here = true;
+      window.addEventListener("keydown", onKey);
+      makeHud();
+      paintPlaceholder();
+      fitMap(placeholder.width / placeholder.height);
+      const asked = st.askT = Date.now();
+      kit.net.send("mr-ask", {});
+      await loadCamps();
+      paintPlaceholder();
+      updateHud();
+      setTimeout(() => {                              // nobody here said which campaign: pick the likeliest
+        if (!st.here || st.askT !== asked) return;
+        if (!st.slug) setCamp(defaultCamp(), false);
+        else if (!st.socket) connect();
+        paintPlaceholder();
+        updateHud();
+      }, 1200);
+    });
+    kit.onLeave(() => {
+      st.here = false;
+      window.removeEventListener("keydown", onKey);
+      if (st.viewing) { st.viewing.release(); st.viewing = null; }
+      disconnect();
+      if (hud) { hud.remove(); hud = null; }
+    });
+
+    const camPos = new THREE.Vector3(), camQ = new THREE.Quaternion();
+    kit.onFrame((dt, t) => {
+      const cam = engine && engine.camera;
+      if (cam) { cam.getWorldPosition(camPos); cam.getWorldQuaternion(camQ); }
+      for (const [id, p] of places) {
+        if (p.rise) {
+          p.rise.t += dt;
+          const k = Math.max(0, Math.min(1, p.rise.t / RISE));
+          if (p.rise.t > 0 && !p.rise.dusted) { p.rise.dusted = true; puff(p.g.position.x, p.g.position.z); }
+          p.g.position.y = -p.h * (1 - easeOut(k));
+          p.label.mesh.visible = k > 0.6;
+          if (k >= 1) { p.rise = null; p.g.position.y = 0; p.label.mesh.visible = true; }
+        } else if (p.sink) {
+          p.sink.t += dt;
+          const k = Math.min(1, p.sink.t / 1.4);
+          p.g.position.y = -p.h * easeIn(k);
+          if (k >= 1) { dropPlace(p); places.delete(id); }
+        }
+        if (cam && p.label.mesh.visible) p.label.mesh.quaternion.copy(camQ);     // turned to the screen, the right way up
+      }
+      // dust settles slowly
+      for (const d of [...dust]) {
+        d.t += dt;
+        const a = d.pts.geometry.attributes.position;
+        for (let i = 0; i < d.vel.length; i++) {
+          const v = d.vel[i];
+          a.array[i * 3] += v[0] * dt; a.array[i * 3 + 1] += v[1] * dt; a.array[i * 3 + 2] += v[2] * dt;
+          v[0] *= 1 - dt * 1.8; v[2] *= 1 - dt * 1.8; v[1] -= dt * 0.05;
+        }
+        a.needsUpdate = true;
+        d.pts.material.opacity = 0.7 * Math.max(0, 1 - d.t / 2.2);
+        if (d.t > 2.2) { dropDust(d); dust.splice(dust.indexOf(d), 1); }
+      }
+      // the party flag glides to where they are; its ring turns slowly
+      if (partyFlag.visible && partyFlag.userData.target) {
+        const p = partyFlag.userData.target, tx = p.g.position.x + 0.2 * PIECE, tz = p.g.position.z - 0.05;
+        const k = Math.min(1, dt * 4);
+        partyFlag.position.x += (tx - partyFlag.position.x) * k;
+        partyFlag.position.z += (tz - partyFlag.position.z) * k;
+        partyFlag.position.y = TOP + Math.min(0, p.g.position.y);
+        partyFlag.userData.ring.position.x = -0.2 * PIECE; partyFlag.userData.ring.position.z = 0.05;
+        partyFlag.userData.ring.rotation.z = t * 0.3;
+        partyFlag.userData.cloth.rotation.y = Math.sin(t * 1.3) * 0.12;
+      }
+    });
+    placeRoot.position.y = TOP;
+    paintPlaceholder();
+    fitMap(placeholder.width / placeholder.height);
+    kit.use({ x: 0, z: TD / 2 + 0.7, r: 1.4, label: "Look down at the map", onUse: () => tableView() });
+
+    // ---- Styles for the bar (once) -----------------------------------------------------------------------------------------
+    function css() {
+      if (document.getElementById("mr-css")) return;
+      const s = document.createElement("style");
+      s.id = "mr-css";
+      s.textContent = `
+.mr-hud{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;
+  padding:7px;border-radius:16px;background:rgba(14,12,10,.86);border:1px solid rgba(200,155,60,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);
+  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box}
+.mr-hud button{font:inherit;color:inherit;cursor:pointer}
+.mr-hud [hidden]{display:none}
+.mr-camp{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;padding:5px 12px;border-radius:11px;border:1px solid rgba(200,155,60,.35);background:rgba(255,255,255,.04);max-width:200px}
+.mr-camp small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c89b3c}
+.mr-camp b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:176px}
+.mr-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;height:40px;padding:0 13px;border-radius:11px;border:1px solid rgba(200,155,60,.35);background:rgba(255,255,255,.05);font-size:16px;letter-spacing:.03em}
+.mr-btn.primary{background:linear-gradient(#d9a843,#a8761f);color:#1d1006;border-color:#f0c463}
+.mr-btn.on{background:rgba(200,155,60,.3)}
+.mr-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mr-btn kbd{font:700 11px system-ui;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.25);color:inherit;box-shadow:none;opacity:.8}
+.mr-camp:hover,.mr-btn:hover{border-color:#f0c463}
+.mr-tip{margin:0;padding:0 8px 0 4px;font-size:15px;color:#e0c48a;white-space:nowrap}
+.mr-camps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+.mr-camps li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.mr-camps li.on{border-color:#c89b3c}
+.mr-camps li div{flex:1;display:flex;flex-direction:column;min-width:0}
+.mr-camps small{opacity:.7}
+.mr-here{margin:0 0 8px;color:#e9c46a;font-weight:700}
+.mr-acts{display:flex;gap:8px;flex-wrap:wrap}
+body.touch .mr-hud{bottom:auto;top:58px;flex-wrap:wrap;justify-content:center;gap:5px;padding:5px}
+body.touch .mr-btn kbd,body.touch .mr-btn span{display:none}
+body.touch .mr-btn{width:40px;padding:0;justify-content:center}
+@media (max-width:860px){.mr-btn kbd,.mr-tip{display:none}.mr-hud{flex-wrap:wrap;justify-content:center}}`;
+      document.head.appendChild(s);
+    }
+  },
+};
+
+// ---- Landmarks: a little model for each kind of place ------------------------------------------------------------------
+
+function kindOf(name) {
+  const n = String(name || "").toLowerCase();
+  if (/\b(inn|tavern|alehouse|oxen|lodge|rest)\b/.test(n)) return "inn";
+  if (/keep|tower|spire|lighthouse|candle|beacon|observatory/.test(n)) return "tower";
+  if (/castle|fort|citadel|stronghold|palace|bastion|garrison/.test(n)) return "castle";
+  if (/temple|shrine|abbey|church|monastery|cathedral|chapel|sanctum/.test(n)) return "temple";
+  if (/ruin|crypt|tomb|barrow|grave|catacomb|ancient/.test(n)) return "ruin";
+  if (/cave|mine|cavern|grotto|lair|depths|pit|hollow|den\b/.test(n)) return "cave";
+  if (/forest|wood|grove|glade|thicket|jungle|weald/.test(n)) return "forest";
+  if (/port|harbou?r|bay|dock|wharf|isle|island|sea\b|coast(?!.*road)/.test(n)) return "port";
+  if (/mountain|peak|\bmount\b|crag|summit|cliff|spine|range/.test(n)) return "mountain";
+  if (/road|path|crossing|bridge|pass\b|trail|way\b|crossroad|ford/.test(n)) return "road";
+  if (/city|capital|gate\b|waterdeep|baldur|neverwinter|luskan/.test(n)) return "city";
+  return "village";
+}
+function hashOf(s) {
+  let h = 2166136261;
+  for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h;
+}
+
+function landmarkMats(THREE, clip) {
+  const m = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.02, flatShading: true, clippingPlanes: clip, clipShadows: true, ...o });
+  return {
+    stone: m("#c9bfac"), stoneDark: m("#8a8072"), rock: m("#6f665a"), roof: m("#9a3426"), roofBlue: m("#2f5577"), roofDark: m("#4a3a30"),
+    wood: m("#7a5030"), plaster: m("#e8dcc2"), leaf: m("#3f7a3a"), leafDark: m("#2c5a2b"), snow: m("#eef2f5"), water: m("#3d6f96", { roughness: 0.3 }),
+    gold: m("#d4a640", { metalness: 0.7, roughness: 0.35, flatShading: false }), window: m("#ffcf7a", { emissive: "#ffb347", emissiveIntensity: 0.8 }),
+    cave: m("#151110"), base: m("#3a2616", { flatShading: false }), sail: m("#efe6d2", { side: THREE.DoubleSide }),
+  };
+}
+
+// Every landmark is about 0.18 to 0.36 m tall, centred on 0,0 and standing on y = 0. userData.h = its height.
+function buildLandmark(THREE, kind, M, seed) {
+  const g = new THREE.Group();
+  let rnd = seed || 1;
+  const r = () => ((rnd = Math.imul(rnd ^ (rnd >>> 15), 2246822507) >>> 0), (rnd % 1000) / 1000);
+  const box = (w, h, d, mat, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y + h / 2, z); o.rotation.y = ry; g.add(o); return o; };
+  const cyl = (rb, rt, h, mat, x, y, z, sides = 10) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, sides), mat); o.position.set(x, y + h / 2, z); g.add(o); return o; };
+  const cone = (rad, h, mat, x, y, z, sides = 8) => cyl(rad, 0, h, mat, x, y, z, sides);
+  const rock = (rad, mat, x, y, z, sy = 0.6) => { const o = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), mat); o.scale.set(1, sy, 1); o.position.set(x, y, z); o.rotation.y = r() * 6; g.add(o); return o; };
+  const house = (x, z, w, d, h, ry, roofMat) => {
+    const o = new THREE.Group();
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.plaster); walls.position.y = h / 2; o.add(walls);
+    const rr = d * 0.62, roof = new THREE.Mesh(prism(THREE, w * 1.08, rr), roofMat || M.roof);
+    roof.position.y = h + rr * 0.5; o.add(roof);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, h * 0.3, 0.004), M.window); win.position.set(w * 0.2, h * 0.5, d / 2 + 0.002); o.add(win);
+    o.position.set(x, 0, z); o.rotation.y = ry; g.add(o); return o;
+  };
+  const tree = (x, z, s = 1) => { cyl(0.008 * s, 0.006 * s, 0.04 * s, M.wood, x, 0, z, 5); cone(0.04 * s, 0.1 * s, r() > 0.5 ? M.leaf : M.leafDark, x, 0.03 * s, z, 7); cone(0.03 * s, 0.07 * s, M.leaf, x, 0.08 * s, z, 7); };
+  let h = 0.25;
+  switch (kind) {
+    case "tower": {                                    // a tall keep on a crag
+      rock(0.11, M.rock, 0, 0.03, 0, 0.5);
+      cyl(0.065, 0.06, 0.26, M.stone, 0, 0.04, 0, 12);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; box(0.022, 0.025, 0.022, M.stone, Math.cos(a) * 0.058, 0.3, Math.sin(a) * 0.058, -a); }
+      cone(0.055, 0.1, M.roofBlue, 0, 0.3, 0, 12);
+      box(0.012, 0.03, 0.004, M.window, 0, 0.2, 0.06);
+      box(0.012, 0.03, 0.004, M.window, 0, 0.13, 0.062);
+      cyl(0.03, 0.03, 0.1, M.stoneDark, 0.07, 0.04, -0.03, 8); cone(0.034, 0.05, M.roofBlue, 0.07, 0.14, -0.03, 8);
+      h = 0.4; break;
+    }
+    case "castle": {
+      box(0.2, 0.08, 0.16, M.stoneDark, 0, 0, 0);
+      box(0.1, 0.16, 0.08, M.stone, 0, 0, -0.01);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { cyl(0.026, 0.026, 0.13, M.stone, sx * 0.1, 0, sz * 0.08, 8); cone(0.032, 0.06, M.roof, sx * 0.1, 0.13, sz * 0.08, 8); }
+      cone(0.06, 0.08, M.roof, 0, 0.16, -0.01, 4);
+      box(0.03, 0.04, 0.004, M.wood, 0, 0, 0.082);
+      h = 0.26; break;
+    }
+    case "inn": {                                      // a roadside inn with its sign and a cart
+      house(0, -0.01, 0.14, 0.09, 0.08, 0.1, M.roof);
+      house(-0.08, 0.05, 0.07, 0.06, 0.05, 1.4, M.roofDark);
+      cyl(0.004, 0.004, 0.1, M.wood, 0.09, 0, 0.06, 5);
+      box(0.004, 0.035, 0.04, M.gold, 0.09, 0.06, 0.08);
+      box(0.05, 0.02, 0.03, M.wood, 0.06, 0.012, -0.08, 0.3);
+      for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 10), M.wood); w.rotation.x = Math.PI / 2; w.position.set(0.06 + s * 0.02, 0.012, -0.08 + 0.018); g.add(w); }
+      tree(-0.1, -0.06, 0.9);
+      h = 0.2; break;
+    }
+    case "temple": {
+      box(0.18, 0.02, 0.14, M.stoneDark, 0, 0, 0); box(0.16, 0.02, 0.12, M.stone, 0, 0.02, 0);
+      for (let i = 0; i < 4; i++) for (const sz of [-1, 1]) cyl(0.008, 0.008, 0.09, M.plaster, -0.06 + i * 0.04, 0.04, sz * 0.045, 8);
+      box(0.17, 0.015, 0.13, M.stone, 0, 0.13, 0);
+      const ped = new THREE.Mesh(prism(THREE, 0.17, 0.085), M.stone); ped.scale.set(1, 0.5, 1); ped.position.set(0, 0.145 + 0.085 * 0.25, 0); g.add(ped);
+      h = 0.22; break;
+    }
+    case "ruin": {
+      box(0.16, 0.012, 0.12, M.stoneDark, 0, 0, 0);
+      [[-0.05, -0.03, 0.12], [0.05, -0.03, 0.07], [-0.05, 0.03, 0.04], [0.05, 0.03, 0.1]].forEach(([x, z, hh]) => cyl(0.012, 0.011, hh, M.stone, x, 0.012, z, 8));
+      box(0.12, 0.014, 0.022, M.stone, 0, 0.13, -0.03, 0.05);
+      rock(0.025, M.stoneDark, 0.06, 0.012, 0.07, 0.6); rock(0.02, M.stone, -0.08, 0.01, 0.06, 0.6);
+      h = 0.18; break;
+    }
+    case "cave": {
+      rock(0.12, M.rock, 0, 0.05, -0.02, 0.85); rock(0.07, M.stoneDark, 0.08, 0.03, 0.04, 0.7); rock(0.06, M.rock, -0.09, 0.025, 0.04, 0.7);
+      const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12, 0, Math.PI), M.cave); mouth.position.set(0, 0.005, 0.085); g.add(mouth);
+      h = 0.16; break;
+    }
+    case "forest": {
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + r(), d = i ? 0.05 + r() * 0.05 : 0; tree(Math.cos(a) * d, Math.sin(a) * d, 1.1 + r() * 0.6); }
+      h = 0.22; break;
+    }
+    case "port": {
+      house(-0.04, -0.04, 0.09, 0.07, 0.07, 0, M.roofBlue); house(0.06, -0.06, 0.07, 0.06, 0.05, 0.3, M.roof);
+      box(0.03, 0.006, 0.12, M.wood, 0.02, 0.01, 0.06);
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.09, 6, 1), M.wood); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.6); hull.position.set(0.075, 0.015, 0.07); g.add(hull);
+      cyl(0.003, 0.003, 0.09, M.wood, 0.075, 0.02, 0.07, 4);
+      const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05), M.sail); sail.position.set(0.075, 0.07, 0.072); sail.rotation.y = Math.PI / 2; g.add(sail);
+      h = 0.18; break;
+    }
+    case "mountain": {
+      cone(0.13, 0.22, M.rock, 0, 0, 0, 7); cone(0.05, 0.08, M.snow, 0, 0.15, 0, 7);
+      cone(0.08, 0.13, M.stoneDark, 0.1, 0, 0.04, 6);
+      h = 0.26; break;
+    }
+    case "road": {                                     // a signpost and a milestone
+      cyl(0.006, 0.006, 0.17, M.wood, 0, 0, 0, 6);
+      box(0.09, 0.02, 0.006, M.wood, 0.03, 0.13, 0, 0.3); box(0.08, 0.02, 0.006, M.wood, -0.025, 0.1, 0, 2.6);
+      box(0.03, 0.05, 0.022, M.stone, 0.06, 0, 0.05); cone(0.02, 0.02, M.stone, 0.06, 0.05, 0.05, 6);
+      tree(-0.07, -0.05, 0.9);
+      h = 0.2; break;
+    }
+    case "city": {
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; cyl(0.016, 0.016, 0.07, M.stone, Math.cos(a) * 0.11, 0, Math.sin(a) * 0.11, 6); }
+      for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; box(0.11, 0.05, 0.012, M.stoneDark, Math.cos(a) * 0.098, 0, Math.sin(a) * 0.098, -a + Math.PI / 2); }
+      house(-0.03, -0.02, 0.06, 0.05, 0.08, 0.2, M.roof); house(0.04, 0.03, 0.05, 0.05, 0.06, 1.0, M.roofBlue); house(0.02, -0.05, 0.05, 0.04, 0.1, 0.6, M.roofDark);
+      cyl(0.02, 0.018, 0.16, M.stone, -0.03, 0, 0.05, 8); cone(0.026, 0.06, M.roofBlue, -0.03, 0.16, 0.05, 8);
+      h = 0.26; break;
+    }
+    default: {                                         // a village: a few houses round a green
+      const n = 3 + Math.floor(r() * 2);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + r() * 0.5, d = 0.06 + r() * 0.02;
+        house(Math.cos(a) * d, Math.sin(a) * d, 0.055 + r() * 0.02, 0.045, 0.045 + r() * 0.02, -a + Math.PI / 2, r() > 0.6 ? M.roofDark : M.roof);
+      }
+      tree(0, 0, 0.8);
+      box(0.02, 0.07, 0.02, M.stone, 0.0, 0, -0.11);       // a little chapel tower at the back
+      cone(0.018, 0.04, M.roofDark, 0.0, 0.07, -0.11, 4);
+      h = 0.18;
+    }
+  }
+  g.position.y = 0.02;                                 // on top of the base
+  g.userData.h = h + 0.02;
+  return g;
+}
+
+// A three-sided bar along x with one edge straight up: a gable roof or a pediment. r = its corner radius; the flat
+// underside is r / 2 below the middle.
+function prism(THREE, len, r) {
+  const geo = new THREE.CylinderGeometry(r, r, len, 3);
+  geo.rotateY(Math.PI / 2);
+  geo.rotateZ(Math.PI / 2);
+  return geo;
+}
+function pennantGeo(THREE) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(0.13, -0.04); s.lineTo(0, -0.08); s.lineTo(0, 0);
+  return new THREE.ShapeGeometry(s);
+}
+
+// ---- Room props --------------------------------------------------------------------------------------------------------
+
+function lantern(kit, x, y, z, iron, glowMat) {
+  const { THREE } = kit;
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.2), iron); frame.position.y = 0.3; g.add(frame);
+  const bottom = frame.clone(); bottom.position.y = 0.0; g.add(bottom);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.26, 0.15), glowMat); glass.position.y = 0.15; g.add(glass);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), iron); p.position.set(sx * 0.09, 0.15, sz * 0.09); g.add(p); }
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 4), iron); cap.position.y = 0.36; cap.rotation.y = Math.PI / 4; g.add(cap);
+  g.position.set(x, y, z);
+  kit.add(g);
+  return g;
+}
+function scrollRack(kit, x, z, ry, wood) {
+  const { THREE } = kit;
+  const g = new THREE.Group();
+  const w = 2.4, h = 2.6, d = 0.55;
+  const side = (sx) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, d), wood); m.position.set(sx * (w / 2 - 0.04), h / 2, 0); g.add(m); };
+  side(-1); side(1);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), wood); top.position.y = h - 0.04; g.add(top);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), kit.mat("#1e1209")); back.position.set(0, h / 2, -d / 2 + 0.02); g.add(back);
+  // pigeonholes full of rolled maps: one instanced mesh for all of them
+  const rows = 6, cols = 7, cw = (w - 0.16) / cols, ch = (h - 0.2) / rows;
+  for (let i = 1; i < rows; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.025, d - 0.04), wood); s.position.set(0, 0.06 + i * ch, 0.01); g.add(s); }
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.06, d - 0.04), wood); bottom.position.set(0, 0.03, 0.01); g.add(bottom);
+  for (let i = 1; i < cols; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.02, h - 0.2, d - 0.04), wood); s.position.set(-w / 2 + 0.08 + i * cw, (h - 0.2) / 2 + 0.06, 0.01); g.add(s); }
+  const geo = new THREE.CylinderGeometry(0.045, 0.045, d - 0.1, 8);
+  geo.rotateX(Math.PI / 2);
+  const papers = ["#e8d9b5", "#d9c49a", "#efe3c6", "#cdb489"].map(c => kit.mat(c, { flat: false, roughness: 0.9 }));
+  const per = papers.map(() => []);
+  let rnd = 7;
+  const r = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
+  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+    const n = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const px = -w / 2 + 0.08 + col * cw + cw / 2 + (k - (n - 1) / 2) * 0.095, py = 0.06 + row * ch + 0.06 + (k === 1 && n === 3 ? 0.075 : 0);
+      per[Math.floor(r() * papers.length)].push([px, py, 0.02 + r() * 0.06]);
+    }
+  }
+  per.forEach((list, i) => {
+    if (!list.length) return;
+    const inst = new THREE.InstancedMesh(geo, papers[i], list.length);
+    const m4 = new THREE.Matrix4();
+    list.forEach(([px, py, pz], k) => { m4.makeTranslation(px, py, pz); inst.setMatrixAt(k, m4); });
+    g.add(inst);
+  });
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  kit.add(g);
+  kit.block({ x, z, w, d, h, ry });
+}
+function desk(kit, x, z, wood) {
+  const { THREE } = kit;
+  kit.box({ x, z, y: 0.74, w: 1.0, d: 1.9, h: 0.06, material: wood, solid: true });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.box({ x: x + sx * 0.42, z: z + sz * 0.85, w: 0.07, d: 0.07, h: 0.74, color: "#26160b" });
+  // a half-drawn map, an inkpot and a quill
+  const tex = canvasTex(THREE, 512, 360, (c, w, h) => {
+    c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h); parchment(c, w, h);
+    c.strokeStyle = "rgba(60,35,15,.75)"; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(40, 300); for (let i = 0; i < 12; i++) c.lineTo(40 + i * 30 + Math.sin(i) * 10, 300 - i * 18 + Math.cos(i * 1.7) * 14); c.stroke();
+    for (let i = 0; i < 6; i++) { const mx = 280 + i * 30, my = 110 + (i % 2) * 14; c.beginPath(); c.moveTo(mx - 16, my + 14); c.lineTo(mx, my - 8); c.lineTo(mx + 16, my + 14); c.stroke(); }
+    compassRose(c, 420, 280, 40, "rgba(90,55,25,.7)");
+  });
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.86), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  paper.rotation.x = -Math.PI / 2; paper.rotation.z = Math.PI / 2 + 0.08; paper.position.set(x, 0.802, z + 0.1);
+  kit.add(paper);
+  kit.cyl({ x: x - 0.2, z: z - 0.6, y: 0.8, r: 0.045, rTop: 0.035, h: 0.07, sides: 10, color: "#151515", matOpts: { roughness: 0.3 } });
+  const quill = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.3, 4), kit.mat("#f2ede0"));
+  quill.position.set(x - 0.2, 0.93, z - 0.58); quill.rotation.z = 0.35;
+  kit.add(quill);
+  kit.cyl({ x: x + 0.15, z: z - 0.62, y: 0.8, r: 0.06, h: 0.03, sides: 12, color: BRASS, matOpts: { metalness: 0.8, roughness: 0.3 } });
+  // a stool
+  kit.cyl({ x: x + 0.8, z, r: 0.2, h: 0.48, sides: 10, color: "#3a2212" });
+}
+function globe(kit, x, z, iron) {
+  const { THREE } = kit;
+  kit.cyl({ x, z, r: 0.3, rTop: 0.06, h: 0.7, sides: 8, material: iron });
+  const tex = canvasTex(THREE, 1024, 512, (c, w, h) => {
+    c.fillStyle = "#2f5c78"; c.fillRect(0, 0, w, h);
+    let s = 3;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 9; k++) {                              // made-up continents
+      const cx = r() * w, cy = h * 0.2 + r() * h * 0.6, rad = 40 + r() * 90;
+      c.fillStyle = k % 2 ? "#c8b07a" : "#a89a62";
+      c.beginPath();
+      for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, rr = rad * (0.6 + r() * 0.5); c.lineTo(cx + Math.cos(a) * rr * 1.4, cy + Math.sin(a) * rr * 0.8); }
+      c.fill();
+    }
+    c.strokeStyle = "rgba(230,210,160,.35)"; c.lineWidth = 2;
+    for (let i = 1; i < 8; i++) { c.beginPath(); c.moveTo(0, i * h / 8); c.lineTo(w, i * h / 8); c.stroke(); }
+    for (let i = 0; i < 16; i++) { c.beginPath(); c.moveTo(i * w / 16, 0); c.lineTo(i * w / 16, h); c.stroke(); }
+  });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 20), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
+  ball.position.set(x, 1.12, z);
+  ball.rotation.z = 0.4;
+  ball.castShadow = true;
+  kit.add(ball);
+  const meridian = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 6, 48), kit.mat(BRASS, { metalness: 0.85, roughness: 0.3, flat: false }));
+  meridian.position.copy(ball.position);
+  meridian.rotation.z = 0.4;
+  kit.add(meridian);
+  kit.block({ x, z, w: 0.8, d: 0.8, h: 1.5 });
+  kit.onFrame(dt => { ball.rotateOnAxis(new THREE.Vector3(0, 1, 0), dt * 0.08); });
+}
+function arch(kit, x, z, nightTex, wood, left) {
+  const { THREE } = kit;
+  const w = 1.7, h = 3.4, y = 1.35;
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: nightTex, toneMapped: false }));
+  win.position.set(x - 0.02, y + h / 2, z);
+  win.rotation.y = -Math.PI / 2;
+  kit.add(win);
+  // frame and glazing bars
+  const bar = (bw, bh, by, bz) => kit.box({ x: x - 0.06, z: z + bz, y: by, w: 0.08, d: bw, h: bh, material: wood, shadow: false });
+  bar(w + 0.2, 0.14, y - 0.14, 0); bar(w + 0.2, 0.14, y + h, 0);
+  bar(0.12, h, y, -w / 2 - 0.04); bar(0.12, h, y, w / 2 + 0.04);
+  bar(0.05, h, y, 0);
+  for (let i = 1; i < 4; i++) bar(w, 0.04, y + i * h / 4, 0);
+  kit.box({ x: x - 0.2, z, y: y - 0.2, w: 0.35, d: w + 0.3, h: 0.08, material: wood });         // the sill
+  void left;
+}
+function banner(kit, x, z, color) {
+  kit.box({ x: x - 0.03, z, y: 4.6, w: 0.05, d: 1.2, h: 0.05, color: "#1b130c", shadow: false });
+  kit.box({ x, z, y: 2.4, w: 0.02, d: 1.0, h: 2.2, color, shadow: false });
+  kit.box({ x: x - 0.005, z, y: 3.5, w: 0.02, d: 0.42, h: 0.42, color: BRASS, matOpts: { metalness: 0.7, roughness: 0.35 }, shadow: false });
+}
+function mapBarrel(kit, x, z, wood) {
+  const { THREE } = kit;
+  kit.cyl({ x, z, r: 0.4, rTop: 0.43, h: 0.9, sides: 14, material: wood, solid: true });
+  for (const y of [0.12, 0.72]) kit.cyl({ x, z, y, r: 0.42, rTop: 0.44, h: 0.06, sides: 14, color: "#1b130c" });
+  const geo = new THREE.CylinderGeometry(0.04, 0.04, 0.9, 8);
+  const mat = kit.mat("#e2d2ad", { flat: false, roughness: 0.9 });
+  const n = 9, inst = new THREE.InstancedMesh(geo, mat, n);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, d = i ? 0.22 : 0;
+    e.set(Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18);
+    q.setFromEuler(e);
+    m4.compose(new THREE.Vector3(x + Math.cos(a) * d, 0.95 + (i % 3) * 0.04, z + Math.sin(a) * d), q, new THREE.Vector3(1, 1, 1));
+    inst.setMatrixAt(i, m4);
+  }
+  kit.add(inst);
+}
+
+// ---- Drawing ---------------------------------------------------------------------------------------------------------------
+
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+const easeIn = k => k * k * k;
+function wrapText(c, text, x, y, maxW, lh) {
+  const words = String(text).split(" ");
+  let line = "", n = 0;
+  for (const w of words) {
+    const t = line ? line + " " + w : w;
+    if (c.measureText(t).width > maxW && line) { c.fillText(line, x, y + n * lh); line = w; n++; }
+    else line = t;
+  }
+  c.fillText(line, x, y + n * lh);
+}
+function parchment(c, w, h) {
+  const g = c.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.7);
+  g.addColorStop(0, "rgba(255,248,225,.5)"); g.addColorStop(1, "rgba(120,80,30,.45)");
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  let s = 11;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(110,70,30,${r() * 0.05})`; c.fillRect(r() * w, r() * h, 2 + r() * 30, 1 + r() * 3); }
+  c.strokeStyle = "rgba(90,50,20,.55)"; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28);
+}
+function compassRose(c, x, y, r, color, dark) {
+  c.save();
+  c.translate(x, y);
+  for (let i = 0; i < 8; i++) {
+    const long = i % 2 === 0, len = long ? r : r * 0.6, wd = long ? r * 0.13 : r * 0.09;
+    c.rotate(Math.PI / 4);
+    c.fillStyle = color;
+    c.beginPath(); c.moveTo(0, -len); c.lineTo(wd, 0); c.lineTo(0, 0); c.fill();
+    c.fillStyle = dark || "rgba(0,0,0,.25)";
+    c.beginPath(); c.moveTo(0, -len); c.lineTo(-wd, 0); c.lineTo(0, 0); c.fill();
+  }
+  c.fillStyle = color; c.beginPath(); c.arc(0, 0, r * 0.08, 0, 7); c.fill();
+  c.restore();
+}
+function canvasTex(THREE, w, h, draw, repeat) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  t.anisotropy = 4;
+  return t;
+}
+function softDot(THREE) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+function planks(THREE) {
+  return canvasTex(THREE, 512, 512, (g, w, h) => {
+    let s = 5;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const rows = 8;
+    for (let i = 0; i < rows; i++) {
+      const y = i * h / rows;
+      let x = -r() * 200;
+      while (x < w) {
+        const len = 160 + r() * 220, l = 22 + r() * 10;
+        g.fillStyle = `hsl(26, 38%, ${l}%)`; g.fillRect(x, y, len, h / rows);
+        for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(30,15,5,${r() * 0.18})`; g.fillRect(x, y + r() * h / rows, len, 1 + r() * 2); }
+        g.fillStyle = "rgba(10,5,2,.6)"; g.fillRect(x, y, 2, h / rows);
+        x += len;
+      }
+      g.fillStyle = "rgba(10,5,2,.7)"; g.fillRect(0, y, w, 2);
+    }
+  }, [5, 5]);
+}
+function plaster(THREE) {
+  return canvasTex(THREE, 512, 512, (g, w, h) => {
+    g.fillStyle = "#1f2a2a"; g.fillRect(0, 0, w, h);
+    let s = 9;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${r() > 0.5 ? "255,255,240" : "0,0,0"},${r() * 0.05})`; g.fillRect(r() * w, r() * h, 2 + r() * 18, 2 + r() * 18); }
+  }, [4, 2]);
+}
+function woodGrain(THREE) {
+  return canvasTex(THREE, 512, 512, (g, w, h) => {
+    g.fillStyle = "#5a361c"; g.fillRect(0, 0, w, h);
+    let s = 13;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${r() > 0.5 ? "30,15,5" : "120,80,45"},${0.1 + r() * 0.2})`; g.lineWidth = 1 + r() * 3; const y = r() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + r() * 20 - 10, w * 0.7, y + r() * 20 - 10, w, y + r() * 10 - 5); g.stroke(); }
+  }, [2, 1]);
+}
