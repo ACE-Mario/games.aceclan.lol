@@ -235,7 +235,7 @@ const bigboard = {
       return;
     }
     const lit = ph === "buzz";
-    if (lit) { g.lineWidth = 14; g.strokeStyle = hexA("#ffd43b", 0.6 + Math.sin(t * 8) * 0.3); g.strokeRect(10, top + 10, W - 20, H - top - 20); }
+    if (lit) { g.lineWidth = 14; g.strokeStyle = hexA("#ffd43b", 0.75 + Math.sin(t * 1.5) * 0.1); g.strokeRect(10, top + 10, W - 20, H - top - 20); }
     fit(g, (cl.q || "").toUpperCase(), W * 0.08, top + H * 0.13, W * 0.84, H * 0.5, { max: H * 0.085, color: "#fff" });
     if (ph === "answer") {
       const typed = v.typing ? `“${v.typing}”` : "typing…";
@@ -384,7 +384,7 @@ const spin = {
         const x = bx + c * cell, y = by + r * cell;
         const tile = ch && ch !== " ";
         rr(g, x + 3, y + 3, cell - 6, cell - 6, 6);
-        g.fillStyle = !tile ? "#0f5132" : ch === "_" ? "#f8f9fa" : "#ffffff";
+        g.fillStyle = !tile ? "#0f5132" : ch === "_" ? "#c9d2de" : "#e9edf2";
         g.fill();
         if (tile && ch !== "_") text(g, ch, x + cell / 2, y + cell / 2 + 2, cell * 0.66, "#111");
       }

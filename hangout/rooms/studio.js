@@ -16,16 +16,28 @@ const STUDIO = "hangout-studio";
 const PODIUMS = [[3.4, -0.6], [4.6, -2.7], [5.7, -4.8], [6.6, -6.9], [7.3, -9.0], [7.8, -11.1]];
 const DESK = { x: -8.4, z: -5.6 };
 const CENTRE = { x: -1.6, z: -6.2 };
+const DAIS = { r: 2.9, h: 0.3 };
 const WALL = { w: 13.6, h: 7.65, y: 5.05, z: -D / 2 + 0.36 };
 const LAMPS = { turn: "#4dabf7", buzz: "#ffd43b", out: "#495057", locked: "#20c997", win: "#ffd43b" };
+// Lighting moods. Kept slow and soft on purpose: colours fade over a second or two and the moving heads drift, so
+// nothing ever flashes or strobes (people with photosensitive epilepsy play too).
 const MOODS = {
-  idle: { a: "#7048e8", b: "#22b8cf", speed: 0.35, beam: 0.075, led: "#9775fa" },
-  tension: { a: "#e03131", b: "#5f3dc4", speed: 0.14, beam: 0.06, led: "#e03131" },
-  reveal: { a: "#ffffff", b: "#ffd43b", speed: 0.9, beam: 0.12, led: "#fff3bf" },
-  right: { a: "#40c057", b: "#b2f2bb", speed: 1.0, beam: 0.12, led: "#40c057" },
-  wrong: { a: "#fa5252", b: "#862e9c", speed: 0.3, beam: 0.1, led: "#fa5252" },
-  win: { a: "#ffd43b", b: "#ff922b", speed: 1.7, beam: 0.14, led: "#ffd43b" },
-  dark: { a: "#1c1c3a", b: "#101020", speed: 0.1, beam: 0.02, led: "#343a60" },
+  idle: { a: "#7048e8", b: "#22b8cf", speed: 0.05, beam: 0.05, led: "#9775fa" },
+  tension: { a: "#c92a2a", b: "#5f3dc4", speed: 0.03, beam: 0.045, led: "#e03131" },
+  reveal: { a: "#fff3bf", b: "#ffd43b", speed: 0.06, beam: 0.07, led: "#fff3bf" },
+  right: { a: "#40c057", b: "#b2f2bb", speed: 0.06, beam: 0.07, led: "#40c057" },
+  wrong: { a: "#e03131", b: "#862e9c", speed: 0.04, beam: 0.06, led: "#fa5252" },
+  win: { a: "#ffd43b", b: "#ff922b", speed: 0.08, beam: 0.08, led: "#ffd43b" },
+  dark: { a: "#1c1c3a", b: "#101020", speed: 0.03, beam: 0.02, led: "#343a60" },
+};
+// Each show's own colours (its idle lighting) and stage dressing (see dress() below).
+const SETS = {
+  bigboard: { a: "#1c3fd8", b: "#f6c453", led: "#4c6ef5" },
+  summit: { a: "#1c3fa8", b: "#ff9f2e", led: "#ff9f2e" },
+  spin: { a: "#4fa3ff", b: "#f783ac", led: "#ffd43b" },
+  hunted: { a: "#c92a2a", b: "#1b2a6b", led: "#ff3b4f" },
+  longshot: { a: "#0b7285", b: "#2ee6c8", led: "#2ee6c8" },
+  spotlight: { a: "#5f3dc4", b: "#ffc56b", led: "#ffc56b" },
 };
 
 export default {
@@ -113,6 +125,7 @@ export default {
     let zones = [];
     const PX = mobile ? 960 : 1440;
     const wall = kit.canvas({ w: WALL.w, h: WALL.h, px: PX, x: 0, y: WALL.y, z: WALL.z, draw: (g, w, h, t) => drawWall(g, w, h, t) });
+    wall.mesh.material.toneMapped = true;                    // bright tiles stay readable instead of blooming out
     kit.neon({ text: "ACE STUDIO", color: "#b197fc", x: 0, y: 9.35, z: -D / 2 + 0.25, w: 5, h: 0.8, size: 130, intensity: 4, distance: 8 });
 
     // The side screens: everyone's scores on the left, the host's line on the right
@@ -161,17 +174,33 @@ export default {
     });
 
     // ---- The host desk -------------------------------------------------------------------------------------------------
-    const desk = hostDesk(kit, DESK.x, DESK.z, led);
+    const desk = hostDesk(kit, DESK.x, DESK.z);
     kit.use({ x: desk.stand.x, z: desk.stand.z, r: 1.6, label: "Host desk", onUse: () => openDesk() });
 
     // ---- The centrepiece: the wheel (Spin & Solve) or the ACE hologram ---------------------------------------------------
-    kit.cyl({ x: CENTRE.x, z: CENTRE.z, r: 2.35, rTop: 2.2, h: 0.85, sides: 40, color: "#14121f", solid: true, matOpts: { metalness: 0.4, roughness: 0.4 } });
-    const pedRing = led(0.01, 0.01, 0.01, 0, -5, 0);           // placeholder so the pedestal ring joins the LED colours
-    const pedTorus = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.04, 6, 64), pedRing.material);
-    pedTorus.rotation.x = -Math.PI / 2; pedTorus.position.set(CENTRE.x, 0.86, CENTRE.z);
-    kit.add(pedTorus);
+    kit.cyl({ x: CENTRE.x, z: CENTRE.z, r: DAIS.r, rTop: DAIS.r - 0.08, h: DAIS.h, sides: 48, color: "#15121f", matOpts: { metalness: 0.4, roughness: 0.4 } });
+    kit.block({ x: CENTRE.x, z: CENTRE.z, w: DAIS.r * 2, d: DAIS.r * 2, h: 4 });        // the set piece on it isn't for climbing
+    const daisRing = new THREE.Mesh(new THREE.TorusGeometry(DAIS.r - 0.05, 0.035, 6, 80), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
+    daisRing.rotation.x = -Math.PI / 2; daisRing.position.set(CENTRE.x, DAIS.h + 0.01, CENTRE.z);
+    kit.add(daisRing);
+    ledMats.push(daisRing.material);
     const holo = hologram(kit, CENTRE.x, CENTRE.z);
     let wheel = null;                                        // made the first time Spin & Solve is on
+    const sets = {};                                         // each show's stage dressing, made the first time it's on
+    function dress(game) {
+      if (game && !sets[game] && DRESS[game]) {
+        const g = new THREE.Group();
+        g.userData.blocks = [];
+        const solid = (x, z, w, d) => g.userData.blocks.push(kit.block({ x, z, w, d, h: 4 }));
+        DRESS[game](kit, g, solid);
+        kit.add(g);
+        sets[game] = g;
+      }
+      for (const [k, g] of Object.entries(sets)) {
+        g.visible = k === game;
+        for (const b of g.userData.blocks) b.h = g.visible ? 4 : -1;     // a hidden set piece doesn't block anyone
+      }
+    }
 
     // ---- The audience ----------------------------------------------------------------------------------------------------
     const crowd = audience(kit, mobile);
@@ -347,7 +376,9 @@ export default {
       onAirLit(!!N.code);
       if (S && S.color) wallGlow.color.set(S.color); else wallGlow.color.set("#7048e8");
       if (wheel) wheel.group.visible = N.game === "spin";
-      holo.group.visible = !N.code;
+      holo.group.visible = !N.code || (N.game !== "spin" && N.game !== "spotlight");
+      dress(N.game);
+      hemi.intensity = (mobile ? 1.8 : 1.15) * (N.game === "spotlight" ? 0.6 : 1);
       wall.redraw();
       sideL.redraw();
       sideR.redraw();
@@ -647,8 +678,10 @@ export default {
       ui.since = N.v ? (now - N.at) / 1000 : 0;
       if (mood !== baseMood && now > moodUntil && ["right", "wrong", "win", "reveal"].includes(mood)) mood = baseMood;
       if (!["right", "wrong", "win", "reveal"].includes(mood)) mood = baseMood;
-      const M = MOODS[mood] || MOODS.idle;
-      const k = Math.min(1, dt * 3);
+      let M = MOODS[mood] || MOODS.idle;
+      if (mood === "idle" && N.game && SETS[N.game]) M = { ...MOODS.idle, ...SETS[N.game] };
+      if (mood === "idle" && N.game === "spotlight") M = { ...M, beam: 0.03 };
+      const k = Math.min(1, dt * 0.9);                   // a slow fade, never a snap
       mix.a.lerp(tmpA.set(M.a), k); mix.b.lerp(tmpB.set(M.b), k); mix.led.lerp(tmpL.set(M.led), k);
       mix.beam += (M.beam - mix.beam) * k; mix.speed += (M.speed - mix.speed) * k;
       floorMood = { a: "#" + mix.a.getHexString(), b: "#" + mix.b.getHexString(), speed: mix.speed };
@@ -656,11 +689,11 @@ export default {
       // moving heads sweep over the stage
       heads.forEach((h, i) => {
         const s = t * mix.speed + h.phase;
-        const tx = CENTRE.x + 1.5 + Math.sin(s * 1.3 + i) * 7, tz = CENTRE.z + 1 + Math.cos(s * 0.9 + i * 1.7) * 5;
+        const tx = CENTRE.x + 1.5 + Math.sin(s + i * 1.1) * 4, tz = CENTRE.z + 1 + Math.cos(s * 0.8 + i * 1.7) * 3;
         h.aim.set(tx - h.x, -7.8, tz - h.z).normalize();
         h.beam.quaternion.setFromUnitVectors(DOWN, h.aim);
         h.beam.material.color.copy(h.odd ? mix.b : mix.a);
-        h.beam.material.opacity = mix.beam * (mood === "win" ? 0.8 + Math.sin(t * 9 + i) * 0.4 : 1);
+        h.beam.material.opacity = mix.beam;
         h.lens.material.color.copy(h.odd ? mix.b : mix.a);
         if (h.spot) { h.spot.color.copy(h.odd ? mix.b : mix.a); h.spot.target.position.set(tx, 0, tz); }
       });
@@ -687,7 +720,6 @@ export default {
       if (wallT > (mobile ? 1 / 6 : live_ ? 1 / 12 : 1 / 10)) { wallT = 0; wall.t = t; wall.redraw(); }
       if (sideT > 1.5) { sideT = 0; sideL.redraw(); sideR.redraw(); }
       if (floorT > (mobile ? 0.5 : 1 / 10)) { floorT = 0; stageFloor.t = t; stageFloor.redraw(); }
-      if (Math.floor(t * 2) % 2 && N.code) onAir.mesh.material.color.set("#ffffff"); else if (N.code) onAir.mesh.material.color.set("#ffd0d0");
     });
       },
 };
@@ -780,9 +812,14 @@ function podium(kit, x, z, i, led) {
     ctx.fillText(row ? (row.sub || row.score || "") : "Press E to play", W / 2, H * 0.72);
   } });
   kit.root.remove(top.mesh);
-  top.mesh.position.set(-0.2, 1.36, -0.16);
-  top.mesh.rotation.set(-0.5, Math.PI, 0);
-  g.add(top.mesh);
+  const topG = new THREE.Group();                            // the screen in a little housing, so its back isn't see-through
+  topG.position.set(-0.2, 1.36, -0.16);
+  topG.rotation.set(-0.5, Math.PI, 0);
+  topG.add(top.mesh);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.05), body);
+  housing.position.z = -0.03;
+  topG.add(housing);
+  g.add(topG);
   const back = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
   const P = {
     button, armed: false, press: 0,
@@ -798,53 +835,82 @@ function podium(kit, x, z, i, led) {
     tick(dt, t) {
       P.press = Math.max(0, P.press - dt * 4);
       button.position.y = 1.24 - P.press * 0.04;
-      const lit = P.armed ? 0.6 + Math.sin(t * 10) * 0.4 : row && row.lamp === "buzz" ? 1 : 0.35;
+      const lit = P.armed ? 0.8 + Math.sin(t * 2.5) * 0.2 : row && row.lamp === "buzz" ? 1 : 0.35;
       btnMat.color.setRGB(0.95 * lit + 0.05, 0.12 * lit, 0.12 * lit);
     },
   };
   return P;
 }
 
-function hostDesk(kit, x, z, led) {
+function hostDesk(kit, x, z) {
   const { THREE } = kit;
   const facing = Math.atan2(4 - x, 0 - z);
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = facing;
+  const A = Math.PI * 0.36, CZ = -0.6;                     // the desk is an arc round (0, CZ), bulging towards the stage
+  // A closed curved slab: outer radius R, inner radius r, h tall, from y. Every face is solid, so it looks right from all sides.
+  const sector = (R, r, h, y, m) => {
+    const sh = new THREE.Shape();
+    const N = 24;
+    for (let i = 0; i <= N; i++) { const a = -A + (2 * A * i) / N; const px = Math.sin(a) * R, py = -Math.cos(a) * R; i ? sh.lineTo(px, py) : sh.moveTo(px, py); }
+    for (let i = N; i >= 0; i--) { const a = -A + (2 * A * i) / N; sh.lineTo(Math.sin(a) * r, -Math.cos(a) * r); }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 1 });
+    geo.rotateX(-Math.PI / 2);
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(0, y, CZ);
+    o.castShadow = !kit.mobile; o.receiveShadow = true;
+    g.add(o);
+    return o;
+  };
   const body = kit.mat("#1d1830", { metalness: 0.35, roughness: 0.45 });
-  const add = (geo, m, px, py, pz, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.y = ry; o.castShadow = !kit.mobile; o.receiveShadow = true; g.add(o); return o; };
-  add(new THREE.CylinderGeometry(1.5, 1.5, 1.08, 32, 1, false, -Math.PI / 2.6, Math.PI / 1.3), body, 0, 0.54, -0.6);
-  add(new THREE.CylinderGeometry(1.58, 1.58, 0.07, 32, 1, false, -Math.PI / 2.6, Math.PI / 1.3), kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 }), 0, 1.12, -0.6);
-  const stripMat = new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false });
-  const strip = new THREE.Mesh(new THREE.CylinderGeometry(1.51, 1.51, 0.06, 32, 1, true, -Math.PI / 2.6, Math.PI / 1.3), stripMat);
-  strip.position.set(0, 0.12, -0.6);
-  g.add(strip);
+  const goldM = kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 });
+  sector(1.5, 0.95, 1.06, 0, body);
+  sector(1.6, 0.88, 0.07, 1.06, goldM);
+  sector(1.52, 1.48, 0.05, 0.12, new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
+  const stripMat = g.children[g.children.length - 1].material;
   let info = null;
-  const front = kit.canvas({ w: 1.6, h: 0.5, px: 520, draw: (ctx, W, H) => {
+  const drawInfo = (ctx, W, H) => {
     ctx.fillStyle = "#070814"; ctx.fillRect(0, 0, W, H);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = info ? info.color : "#9775fa"; ctx.font = "700 44px Rajdhani, sans-serif";
     ctx.fillText(info ? info.title.toUpperCase() : "HOST", W / 2, H * 0.36);
     ctx.fillStyle = "#fff"; ctx.font = "600 34px Rajdhani, sans-serif";
     ctx.fillText(info ? (info.host ? `Host: ${info.host}` : "") : "Press E to put a show on", W / 2, H * 0.74);
-  } });
+  };
+  // the front screen follows the desk's curve
+  const front = kit.canvas({ w: 1.6, h: 0.5, px: 520, draw: drawInfo });
   kit.root.remove(front.mesh);
-  front.mesh.position.set(0, 0.62, 0.905);
+  const span = 1.6 / 1.505;
+  front.mesh.geometry.dispose();
+  front.mesh.geometry = new THREE.CylinderGeometry(1.505, 1.505, 0.5, 24, 1, true, -span / 2, span);
+  front.mesh.position.set(0, 0.62, CZ);
   g.add(front.mesh);
+  // the host's own monitor on the desk top, facing whoever stands behind it
+  const mon = new THREE.Group();
+  mon.position.set(0, 1.13, CZ + 1.05);
+  mon.rotation.set(-0.45, Math.PI, 0);
+  const screen = kit.canvas({ w: 0.7, h: 0.24, px: 400, draw: drawInfo });
+  kit.root.remove(screen.mesh);
+  mon.add(screen.mesh);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.3, 0.04), body);
+  back.position.z = -0.025;
+  mon.add(back);
+  g.add(mon);
   kit.add(g);
-  kit.block({ x, z, w: 2.6, d: 2.6 });
+  kit.block({ x, z, w: 2.6, d: 2.6, h: 4 });
   const f = { x: Math.sin(facing), z: Math.cos(facing) };
-  kit.text({ text: "HOST", size: 90, w: 1.6, h: 0.45, color: "#fff", glow: "#9775fa", x: x + f.x * 0.2, y: 2.3, z: z + f.z * 0.2, ry: facing, px: 512 });
   return {
     stand: { x: x - f.x * 1.9, z: z - f.z * 1.9 },
-    set(i) { const k = JSON.stringify(i); if (k === this.key) return; this.key = k; info = i; front.redraw(); stripMat.color.set(i ? i.color : "#9775fa"); },
+    set(i) { const k = JSON.stringify(i); if (k === this.key) return; this.key = k; info = i; front.redraw(); screen.redraw(); stripMat.color.set(i ? i.color : "#9775fa"); },
   };
 }
 
 function hologram(kit, x, z) {
   const { THREE } = kit;
   const group = new THREE.Group();
-  group.position.set(x, 0.86, z);
+  group.position.set(x, DAIS.h, z);
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.9, 2.4, 32, 1, true), new THREE.MeshBasicMaterial({ color: "#9775fa", transparent: true, opacity: 0.08,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   cone.position.y = 1.2;
@@ -859,78 +925,217 @@ function hologram(kit, x, z) {
   kit.root.remove(sign.mesh);
   sign.mesh.material.side = THREE.DoubleSide;
   sign.mesh.material.depthWrite = false;
-  sign.mesh.position.y = 1.3;
+  sign.mesh.position.y = 1.7;
   group.add(sign.mesh);
   kit.add(group);
-  return { group, tick(t) { sign.mesh.rotation.y = t * 0.6; sign.mesh.position.y = 1.3 + Math.sin(t * 1.4) * 0.12; cone.material.opacity = 0.06 + Math.sin(t * 3) * 0.02; } };
+  return { group, tick(t) { sign.mesh.rotation.y = t * 0.6; sign.mesh.position.y = 1.7 + Math.sin(t * 1.0) * 0.1; cone.material.opacity = 0.06 + Math.sin(t * 0.8) * 0.015; } };
 }
 
 function makeWheel(kit, x, z, wedges) {
   const { THREE } = kit;
   const COLORS = ["#e03131", "#1971c2", "#f08c00", "#2f9e44", "#9c36b5", "#0c8599", "#e8590c", "#5c940d"];
-  const n = wedges.length, WEDGE = (Math.PI * 2) / n;
+  const n = wedges.length, WEDGE = (Math.PI * 2) / n, R = 2.55;
   const c = document.createElement("canvas");
-  c.width = c.height = kit.mobile ? 512 : 1024;
-  const g = c.getContext("2d"), S = c.width, R = S / 2;
-  g.translate(R, R);
+  c.width = c.height = kit.mobile ? 1024 : 2048;
+  const g = c.getContext("2d"), S = c.width, CR = S / 2;
+  g.translate(CR, CR);
   wedges.forEach((w, i) => {
     const a0 = (i - 0.5) * WEDGE - Math.PI / 2, a1 = (i + 0.5) * WEDGE - Math.PI / 2;
-    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.98, a0, a1); g.closePath();
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, CR, a0, a1); g.closePath();
     g.fillStyle = w === "BANKRUPT" ? "#111" : w === "LOSE" ? "#f4f1ea" : w === "ACE" ? "#e0b64a" : w === "2500" ? "#c9d1df" : COLORS[i % COLORS.length];
     g.fill();
-    g.strokeStyle = "#e0b64a"; g.lineWidth = S * 0.004; g.stroke();
+    g.strokeStyle = "#f1d58a"; g.lineWidth = S * 0.005; g.stroke();
     g.save();
     g.rotate(i * WEDGE);
     g.fillStyle = w === "LOSE" || w === "2500" ? "#1d1626" : w === "ACE" ? "#3b2604" : "#fff";
     g.textAlign = "center"; g.textBaseline = "middle";
     const label = w === "LOSE" ? "LOSE A TURN" : w === "BANKRUPT" ? "BANKRUPT" : w;
+    // Letters read from the rim inwards with their tops towards the hub, so the wedge at the pointer reads the right
+    // way up from the audience (the pointer faces them).
     if (label.length > 4) {
-      g.rotate(Math.PI / 2);
-      g.font = `700 ${S * 0.03}px Rajdhani, sans-serif`;
-      g.fillText(label, -R * 0.6, 0);
+      g.rotate(-Math.PI / 2);
+      g.font = `700 ${S * 0.034}px Rajdhani, sans-serif`;
+      g.fillText(label, CR * 0.6, 0);
     } else {
-      g.font = `700 ${S * 0.048}px Rajdhani, sans-serif`;
-      [...label].forEach((ch, k) => g.fillText(ch, 0, -R * 0.86 + k * S * 0.05));
+      g.font = `700 ${S * 0.055}px Rajdhani, sans-serif`;
+      [...label].forEach((ch, k) => { g.save(); g.translate(0, -CR * 0.86 + k * S * 0.055); g.rotate(Math.PI); g.fillText(ch, 0, 0); g.restore(); });
     }
     g.restore();
   });
-  g.beginPath(); g.arc(0, 0, R * 0.16, 0, Math.PI * 2); g.fillStyle = "#e0b64a"; g.fill();
-  g.font = `700 ${S * 0.06}px Rajdhani, sans-serif`; g.fillStyle = "#3b2604"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ACE", 0, 0);
+  g.beginPath(); g.arc(0, 0, CR * 0.2, 0, Math.PI * 2); g.fillStyle = "#e0b64a"; g.fill();
+  g.lineWidth = S * 0.008; g.strokeStyle = "#7a5310"; g.stroke();
+  g.font = `700 ${S * 0.075}px Rajdhani, sans-serif`; g.fillStyle = "#3b2604"; g.textAlign = "center"; g.textBaseline = "middle"; g.rotate(Math.PI); g.fillText("ACE", 0, 0);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+
+  const gold = new THREE.MeshStandardMaterial({ color: "#d4a64a", metalness: 0.75, roughness: 0.28 });
+  const dark = kit.mat("#16121f", { metalness: 0.4, roughness: 0.4 });
   const group = new THREE.Group();
-  group.position.set(x, 0.86, z);
+  group.position.set(x, DAIS.h, z);
   group.rotation.y = Math.PI;                              // the pointer (the top of the drawing) faces the audience
-  group.rotation.x = 0;
+  const add = (parent, geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; parent.add(o); return o; };
+  // the base and hub it turns on
+  add(group, new THREE.CylinderGeometry(1.25, 1.45, 0.28, 40), dark, 0, 0.14, 0);
+  add(group, new THREE.CylinderGeometry(0.42, 0.55, 0.62, 24), gold, 0, 0.58, 0);
+  // the wheel itself: a thick disc at waist height, tipped a little towards the audience so you can read it
   const tilt = new THREE.Group();
-  tilt.rotation.x = -0.18;
+  tilt.position.y = 0.98;
+  tilt.rotation.x = 0.1;                                   // the audience side (local -z) dips
   group.add(tilt);
   const spinner = new THREE.Group();
   tilt.add(spinner);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.16, 64), [
-    new THREE.MeshStandardMaterial({ color: "#d4a64a", metalness: 0.7, roughness: 0.3 }),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.05 }),
-    new THREE.MeshStandardMaterial({ color: "#222" }),
-  ]);
-  disc.position.y = 0.12;
-  disc.castShadow = !kit.mobile;
-  spinner.add(disc);
-  // the top cap of a CylinderGeometry maps the texture with +x right and +z down; turn it so wedge 0 is at -z
-  disc.rotation.y = Math.PI;
-  const pegMat = kit.mat("#f1f3f5", { metalness: 0.8, roughness: 0.2 });
+  add(spinner, new THREE.CylinderGeometry(R, R, 0.2, 96), gold, 0, 0, 0);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(R - 0.04, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.05 }));
+  face.rotation.x = -Math.PI / 2;                          // canvas top -> -z (the pointer)
+  face.position.y = 0.102;
+  face.receiveShadow = true;
+  spinner.add(face);
+  add(spinner, new THREE.TorusGeometry(R, 0.06, 8, 96), gold, 0, 0.1, 0).rotation.x = Math.PI / 2;
+  const pegMat = kit.mat("#f1f3f5", { metalness: 0.85, roughness: 0.2 });
+  const pegGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.16, 8);
   for (let i = 0; i < n; i++) {
     const a = (i + 0.5) * WEDGE;
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), pegMat);
-    p.position.set(Math.sin(a) * 2.0, 0.26, -Math.cos(a) * 2.0);
-    spinner.add(p);
+    add(spinner, pegGeo, pegMat, Math.sin(a) * (R - 0.1), 0.18, -Math.cos(a) * (R - 0.1));
   }
-  const flap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 4), kit.mat("#ff4655", { metalness: 0.3 }));
-  flap.rotation.x = -Math.PI / 2;
-  flap.position.set(0, 0.32, -2.25);
-  tilt.add(flap);
+  // bulbs round the rim
+  const bulbMat = new THREE.MeshBasicMaterial({ color: "#fff3bf", toneMapped: false });
+  const bulbGeo = new THREE.SphereGeometry(0.035, 8, 6);
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2;
+    add(spinner, bulbGeo, bulbMat, Math.sin(a) * (R + 0.005), 0, -Math.cos(a) * (R + 0.005));
+  }
+  // the pointer: a post at the audience side with a flapper leaning over the rim
+  const post = add(tilt, new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), gold, 0, 0.12, -(R + 0.18));
+  post.rotation.x = 0;
+  const flap = add(tilt, new THREE.ConeGeometry(0.12, 0.5, 3), kit.mat("#ff4655", { metalness: 0.2, roughness: 0.4 }), 0, 0.32, -(R - 0.05));
+  flap.rotation.x = Math.PI / 2;                           // points in towards the hub
   kit.add(group);
-  return { group, spinner, disc };
+  return { group, spinner, disc: face, flap };
+}
+
+// ---- Each show's stage dressing (built the first time that show is on; hidden for the others) -----------------------
+const DRESS = {
+  // Big Board: two tall money towers flanking the wall, gold-trimmed, stacked with dollar values
+  bigboard(kit, g, solid) {
+    const { THREE } = kit;
+    for (const side of [-1, 1]) {
+      const x = side * 8.1, z = -D / 2 + 0.8;
+      boxIn(g, kit, 1.3, 7.2, 0.9, x, 0, z, kit.mat("#101a5a", { metalness: 0.3, roughness: 0.5 }));
+      solid(x, z, 1.3, 0.9);
+      boxIn(g, kit, 1.42, 0.12, 1.0, x, 7.2, z, kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 }));
+      const panel = kit.canvas({ w: 1.1, h: 6.6, px: 220, draw: (ctx, W, H) => {
+        ctx.fillStyle = "#081040"; ctx.fillRect(0, 0, W, H);
+        const vals = [1000, 800, 600, 400, 200];
+        vals.forEach((v, i) => {
+          const y = i * H / 5;
+          ctx.fillStyle = "#1730a8"; ctx.fillRect(10, y + 10, W - 20, H / 5 - 20);
+          ctx.fillStyle = "#f6c453"; ctx.font = "700 64px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("$" + v, W / 2, y + H / 10);
+        });
+      } });
+      kit.root.remove(panel.mesh);
+      panel.mesh.position.set(x, 3.6, z + 0.46);
+      g.add(panel.mesh);
+    }
+  },
+  // ACE Summit: snowy peaks either side of the wall and a glowing ladder of 15 rungs
+  summit(kit, g, solid) {
+    const { THREE } = kit;
+    const rock = kit.mat("#1d2550", { roughness: 0.9 }), snow = kit.mat("#e7ecff", { roughness: 0.7 });
+    [[-9.8, -12.4, 2.4, 5.6], [-12.9, -12.8, 1.5, 2.8], [10.4, -12.6, 2.1, 5.0], [13.2, -12.9, 1.4, 2.6]].forEach(([x, z, r, h]) => {
+      solid(x, z, r * 1.4, r * 1.4);
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), rock); m.position.set(x, h / 2, z); m.castShadow = !kit.mobile; g.add(m);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, h * 0.32, 5), snow); cap.position.set(x, h - h * 0.16 + 0.01, z); g.add(cap);
+    });
+    for (let i = 0; i < 15; i++) {
+      const safe = i === 4 || i === 9 || i === 14;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(safe ? 1.3 : 1.0, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: safe ? "#ffd43b" : "#ff9f2e", toneMapped: false }));
+      m.position.set(-7.9, 0.9 + i * 0.42, -D / 2 + 0.45);
+      g.add(m);
+    }
+    for (const sx of [-0.62, 0.62]) boxIn(g, kit, 0.1, 6.8, 0.1, -7.9 + sx, 0.5, -D / 2 + 0.45, kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 }));
+  },
+  // Spin & Solve: two marquee arches of warm bulbs either side of the puzzle board
+  spin(kit, g, solid) {
+    const { THREE } = kit;
+    const frame = kit.mat("#2a1d4a", { metalness: 0.4, roughness: 0.4 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: "#ffe8a3", toneMapped: false });
+    const bulbGeo = new THREE.SphereGeometry(0.07, 8, 6);
+    for (const side of [-1, 1]) {
+      const cx = side * 9.2, z = -D / 2 + 0.6;
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.18, 8, 32, Math.PI), frame);
+      arch.position.set(cx, 4.2, z); g.add(arch);
+      for (const px of [-2.2, 2.2]) { boxIn(g, kit, 0.36, 4.2, 0.36, cx + px, 0, z, frame); solid(cx + px, z, 0.4, 0.4); }
+      for (let i = 0; i <= 14; i++) {
+        const a = (i / 14) * Math.PI;
+        const b = new THREE.Mesh(bulbGeo, bulbMat); b.position.set(cx + Math.cos(a) * 2.2, 4.2 + Math.sin(a) * 2.2, z + 0.2); g.add(b);
+      }
+      for (let i = 0; i < 9; i++) for (const px of [-2.2, 2.2]) {
+        const b = new THREE.Mesh(bulbGeo, bulbMat); b.position.set(cx + px, 0.3 + i * 0.47, z + 0.2); g.add(b);
+      }
+    }
+  },
+  // Hunted: the Hunter's raised perch at the back, and the 8-step chase board running along the stage floor
+  hunted(kit, g, solid) {
+    const { THREE } = kit;
+    const x = -9.4, z = -11.4;
+    boxIn(g, kit, 3.0, 1.2, 2.4, x, 0, z, kit.mat("#141a3a", { metalness: 0.3, roughness: 0.5 }));
+    solid(x, z, 3.0, 2.4);
+    boxIn(g, kit, 3.1, 0.08, 2.5, x, 1.2, z, kit.mat("#c92a2a", { roughness: 0.4 }));
+    boxIn(g, kit, 1.1, 0.5, 1.0, x, 1.28, z - 0.3, kit.mat("#1b1b24"));
+    boxIn(g, kit, 1.1, 1.8, 0.25, x, 1.28, z - 0.85, kit.mat("#1b1b24"));
+    const red = new THREE.MeshBasicMaterial({ color: "#ff3b4f", toneMapped: false });
+    boxIn(g, kit, 3.12, 0.05, 0.05, x, 0.6, z + 1.22, red);
+    for (let i = 0; i < 9; i++) {
+      const home = i === 8;
+      const tile = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7), new THREE.MeshBasicMaterial({ color: home ? "#2f9e44" : i < 2 ? "#c92a2a" : "#1c2a7a", transparent: true, opacity: 0.85, toneMapped: false }));
+      tile.rotation.x = -Math.PI / 2;
+      tile.position.set(-6.8 + i * 1.12, 0.02, 1.6);
+      g.add(tile);
+    }
+  },
+  // Long Shot: a tall glass column with the countdown glowing up its middle
+  longshot(kit, g, solid) {
+    const { THREE } = kit;
+    for (const x of [-10.4, 10.4]) {
+      const z = -12.6;
+      solid(x, z, 1.6, 1.6);
+      boxIn(g, kit, 1.6, 0.3, 1.6, x, 0, z, kit.mat("#0b1e26", { metalness: 0.4 }));
+      boxIn(g, kit, 1.6, 0.3, 1.6, x, 6.4, z, kit.mat("#0b1e26", { metalness: 0.4 }));
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 6.1, 32, 1, true), new THREE.MeshStandardMaterial({ color: "#a5f3eb", transparent: true, opacity: 0.18, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+      glass.position.set(x, 3.35, z); g.add(glass);
+      const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 4.2, 24), new THREE.MeshBasicMaterial({ color: "#2ee6c8", transparent: true, opacity: 0.55, toneMapped: false }));
+      fill.position.set(x, 0.3 + 2.1, z); g.add(fill);
+    }
+  },
+  // Spotlight: one black chair on the dais under a single soft pool of light
+  spotlight(kit, g) {
+    const { THREE } = kit;
+    const leather = kit.mat("#141418", { roughness: 0.35, metalness: 0.1, flat: false });
+    const chair = new THREE.Group();
+    chair.position.set(CENTRE.x, DAIS.h, CENTRE.z);
+    chair.rotation.y = 0.35;
+    const add = (geo, px, py, pz) => { const m = new THREE.Mesh(geo, leather); m.position.set(px, py, pz); m.castShadow = !kit.mobile; chair.add(m); return m; };
+    add(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 10), 0, 0.22, 0);
+    add(new THREE.CylinderGeometry(0.45, 0.5, 0.06, 20), 0, 0.03, 0);
+    add(new THREE.BoxGeometry(0.9, 0.22, 0.85), 0, 0.55, 0);
+    add(new THREE.BoxGeometry(0.9, 1.15, 0.2), 0, 1.15, -0.38);
+    for (const sx of [-0.5, 0.5]) add(new THREE.BoxGeometry(0.12, 0.25, 0.8), sx, 0.78, 0);
+    g.add(chair);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48), new THREE.MeshBasicMaterial({ color: "#ffe8b0", transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(CENTRE.x, DAIS.h + 0.015, CENTRE.z);
+    g.add(pool);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 2.4, 7.6, 32, 1, true), new THREE.MeshBasicMaterial({ color: "#ffe8b0", transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    cone.position.set(CENTRE.x, DAIS.h + 3.8, CENTRE.z); g.add(cone);
+  },
+};
+function boxIn(g, kit, w, h, d, x, y, z, m) {
+  const o = new kit.THREE.Mesh(new kit.THREE.BoxGeometry(w, h, d), m);
+  o.position.set(x, y + h / 2, z);
+  o.castShadow = !kit.mobile; o.receiveShadow = true;
+  g.add(o);
+  return o;
 }
 
 function audience(kit, mobile) {
@@ -997,7 +1202,7 @@ function injectCss() {
   .st-top { display: flex; align-items: center; gap: 8px; }
   .st-title { font: 700 19px/1.1 Rajdhani, sans-serif; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
   .st-dot { width: 10px; height: 10px; border-radius: 50%; background: #495057; flex: none; }
-  .st-dot.on { background: #ff4655; box-shadow: 0 0 10px #ff4655; animation: stBlink 1.2s infinite; }
+  .st-dot.on { background: #ff4655; box-shadow: 0 0 10px #ff4655;  }
   @keyframes stBlink { 50% { opacity: .35; } }
   .st-sub { margin: 6px 0 8px; font-size: 14px; line-height: 1.3; color: #c9cff5; font-family: system-ui, sans-serif; }
   .st-btns { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1006,8 +1211,8 @@ function injectCss() {
   .st-btns button:hover { background: color-mix(in srgb, var(--c, #9775fa) 45%, transparent); }
   .st-btns button[hidden] { display: none; }
   .st-btns kbd { min-width: 20px; height: 20px; font-size: 12px; }
-  .st-buzz.hot { background: #e03131 !important; border-color: #ff8787 !important; box-shadow: 0 0 18px rgba(255, 70, 85, .6); animation: stPulse .6s infinite alternate; }
-  @keyframes stPulse { to { transform: scale(1.04); } }
+  .st-buzz.hot { background: #e03131 !important; border-color: #ff8787 !important; box-shadow: 0 0 18px rgba(255, 70, 85, .6); animation: stPulse 1.4s ease-in-out infinite alternate; }
+  @keyframes stPulse { to { transform: scale(1.03); } }
   @media (max-width: 760px) { .st-hud { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 150px); width: 210px; } }
   .st-answer { display: grid; gap: 10px; }
   .st-answer .st-hint { margin: 0; color: #c9cff5; font-size: 16px; line-height: 1.35; }
