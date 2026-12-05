@@ -9,7 +9,7 @@
     { "id": "casino", "name": "Casino", "v": "20261204c", "hall": false },
     { "id": "hallway", "name": "Hallway", "hall": false },
     { "id": "cinema", "name": "Cinema", "v": "20261205g" },
-    { "id": "tabletop", "name": "Tabletop", "v": "20261205g" },
+    { "id": "tabletop", "name": "Tabletop", "v": "20261205t" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261205a" }
   ]
 }

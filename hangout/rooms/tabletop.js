@@ -45,8 +45,9 @@ export default {
       wallMaterial: new THREE.MeshStandardMaterial({ map: plaster(THREE), roughness: 0.95 }),
       ceiling: "#140c07", trim: WOOD_DARK });
     // timber frame: posts, a beam round the top and beams across the ceiling
+    const DOOR_HALF = 1.55;                    // the door frame on the south wall is 3 m wide
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) {
-      kit.box({ x: i * 4.4, z: s * (D / 2 - 0.12), w: 0.36, d: 0.24, h: H, color: WOOD_DARK });
+      if (!(s > 0 && i === 0)) kit.box({ x: i * 4.4, z: s * (D / 2 - 0.12), w: 0.36, d: 0.24, h: H, color: WOOD_DARK });
       if (Math.abs(i) < 2) kit.box({ x: s * (W / 2 - 0.12), z: i * 4.2, w: 0.24, d: 0.36, h: H, color: WOOD_DARK });
     }
     for (const s of [-1, 1]) {
@@ -55,7 +56,9 @@ export default {
     }
     for (let i = -2; i <= 2; i++) kit.box({ x: i * 4.4, z: 0, y: H - 0.42, w: 0.3, d: D, h: 0.36, color: "#24140a", shadow: false });
     // wainscot
-    for (const [x, z, w, d] of [[0, -D / 2 + 0.05, W, 0.1], [0, D / 2 - 0.05, W, 0.1], [-W / 2 + 0.05, 0, 0.1, D], [W / 2 - 0.05, 0, 0.1, D]]) {
+    const southW = W / 2 - DOOR_HALF;
+    for (const [x, z, w, d] of [[0, -D / 2 + 0.05, W, 0.1], [-(DOOR_HALF + southW / 2), D / 2 - 0.05, southW, 0.1], [DOOR_HALF + southW / 2, D / 2 - 0.05, southW, 0.1],
+      [-W / 2 + 0.05, 0, 0.1, D], [W / 2 - 0.05, 0, 0.1, D]]) {
       kit.box({ x, z, w, d, h: 1.05, color: "#3a2213", shadow: false });
       kit.box({ x, z, w: w === 0.1 ? 0.16 : w, d: d === 0.1 ? 0.16 : d, y: 1.05, h: 0.06, color: "#5c3a1e", shadow: false });
     }
@@ -70,7 +73,7 @@ export default {
     const hall = kit.engine.hasArea("hallway");
     kit.door({ to: hall ? "hallway" : "lounge", id: "tabletop.main", x: 0, z: D / 2, facing: Math.PI, color: GOLD });
     kit.spawn({ x: 0, z: D / 2 - 2.6, facing: Math.PI });
-    kit.neon({ text: "THE TABLETOP", color: "#ffb347", x: 0, y: 5.0, z: -D / 2 + 0.22, w: 6.4, h: 1, size: 140, intensity: 5, distance: 8 });
+    kit.neon({ text: "THE TABLETOP", color: "#ffb347", x: 0, y: 5.0, z: -D / 2 + 0.4, w: 6.4, h: 1, size: 140, intensity: 5, distance: 8 });
 
     // ---- The table -------------------------------------------------------------------------------------------------
     const wood = new THREE.MeshStandardMaterial({ map: woodGrain(THREE), roughness: 0.6, metalness: 0.04 });
@@ -78,9 +81,10 @@ export default {
     kit.box({ x: 0, z: 0, y: TH - 0.16, w: TW - 0.3, d: TD - 0.3, h: 0.08, color: WOOD_DARK });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       kit.box({ x: sx * (TW / 2 - 0.3), z: sz * (TD / 2 - 0.3), w: 0.2, d: 0.2, h: TH - 0.12, color: WOOD_DARK });
-      kit.ball({ x: sx * (TW / 2 - 0.3), z: sz * (TD / 2 - 0.3), y: 0.1, r: 0.14, color: WOOD_DARK });
+      kit.ball({ x: sx * (TW / 2 - 0.3), z: sz * (TD / 2 - 0.3), y: 0.13, r: 0.13, color: WOOD_DARK });
     }
     // raised rim round the map, with gold corners
+    const RIM = TH + 0.05;                    // top of the raised rim
     const rim = (x, z, w, d) => kit.box({ x, z, y: TH, w, d, h: 0.05, material: wood });
     rim(0, -(MD / 2 + 0.1), MW + 0.4, 0.2); rim(0, MD / 2 + 0.1, MW + 0.4, 0.2);
     rim(-(MW / 2 + 0.1), 0, 0.2, MD); rim(MW / 2 + 0.1, 0, 0.2, MD);
@@ -94,8 +98,10 @@ export default {
     const mapTex = new THREE.CanvasTexture(mapCanvas);
     mapTex.colorSpace = THREE.SRGBColorSpace;
     mapTex.anisotropy = mobile ? 4 : 8;
+    // Lit softly so it stays readable: the candle light right over the table and bloom (Medium and High) used to burn the
+    // pale parchment of a map to white, so the map takes less of the light and glows a little on its own.
     const mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(MW, MD), new THREE.MeshStandardMaterial({
-      map: mapTex, emissive: "#ffffff", emissiveMap: mapTex, emissiveIntensity: 0.55, roughness: 0.85 }));
+      map: mapTex, color: "#9c9c9c", emissive: "#ffffff", emissiveMap: mapTex, emissiveIntensity: 0.22, roughness: 0.95 }));
     mapMesh.rotation.x = -Math.PI / 2;
     mapMesh.position.set(0, TOP, 0);
     mapMesh.receiveShadow = true;
@@ -107,26 +113,36 @@ export default {
     for (const i of [-1, 0, 1]) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.02), [kit.mat("#5b1a1a"), kit.mat("#5b1a1a"), kit.mat("#5b1a1a"), kit.mat("#5b1a1a"),
         new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.7 }), kit.mat("#3a1010")]);
-      p.position.set(i * 0.47, 0.16, i ? -0.07 : 0);
+      p.position.set(i * 0.47, 0.16, i ? -0.068 : 0);
       p.rotation.y = i * 0.32;
       p.castShadow = !mobile;
       screen.add(p);
     }
-    screen.position.set(0, TH, -TD / 2 + 0.1);        // the art faces the players, the panels wrap round the DM
+    screen.position.set(0, RIM, -TD / 2 + 0.15);      // on the rim; the art faces the players, the panels wrap round the DM
     kit.add(screen);
 
     // candles on the table corners and a chandelier
     const flames = [];
-    for (const [x, z] of [[-TW / 2 + 0.16, -TD / 2 + 0.16], [TW / 2 - 0.16, -TD / 2 + 0.16], [-TW / 2 + 0.16, TD / 2 - 0.16], [TW / 2 - 0.16, TD / 2 - 0.16]]) flames.push(candle(kit, x, TH, z, 0.16));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) flames.push(candle(kit, sx * (MW / 2 + 0.1), RIM + 0.02, sz * (MD / 2 + 0.1), 0.16));
     const chand = new THREE.Group();
     chand.position.set(0, 4.95, 0);         // high enough to stay out of the table view
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.04, 6, 40), kit.mat("#2a1a0e", { metalness: 0.5, roughness: 0.5 }));
     ring.rotation.x = Math.PI / 2;
     chand.add(ring);
+    // chains from four points on the ring up to a hook under the ceiling beam (the beam's underside is at H - 0.42)
+    const hookY = H - 0.42 - 4.95, chainMat = kit.mat("#1a1008");
     for (let i = 0; i < 4; i++) {
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, H - 4.95, 4), kit.mat("#1a1008"));
-      chain.position.set(0, (H - 4.95) / 2, 0); chand.add(chain);
+      const a = i / 4 * Math.PI * 2 + Math.PI / 8;    // between the candles
+      const from = new THREE.Vector3(Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1), to = new THREE.Vector3(0, hookY, 0);
+      const len = from.distanceTo(to);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 4), chainMat);
+      chain.position.copy(from).add(to).multiplyScalar(0.5);
+      chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+      chand.add(chain);
     }
+    const hook = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), chainMat);
+    hook.position.set(0, hookY, 0);
+    chand.add(hook);
     kit.add(chand);
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; flames.push(candle(kit, Math.cos(a) * 1.1, 4.97, Math.sin(a) * 1.1, 0.12)); }
 
@@ -136,27 +152,47 @@ export default {
     SEATS.forEach((s, i) => {
       const chairMesh = chair(kit, s, wood);
       const fx = Math.sin(s.f), fz = Math.cos(s.f);
-      cards[i] = kit.text({ text: s.dm ? "Dungeon Master" : "Free seat", w: 0.5, h: 0.11, size: 44, px: 400, color: s.dm ? "#ffd479" : "#f1e2c4", bg: "rgba(25,14,6,.88)",
-        x: s.x + fx * (s.dm ? 0.62 : 0.66), y: TH + 0.12, z: s.z + fz * (s.dm ? 0.62 : 0.66), ry: s.f, radius: 10 });   // facing the others
-      if (s.dm) cards[i].mesh.position.y = TH + 0.44;   // sits on top of the DM screen
+      // a name card with the name on both sides: a little tent on the rim, or (the DM's) a plate along the top of the screen
+      cards[i] = placeCard(s.dm ? "Dungeon Master" : "Free seat", s.dm,
+        s.dm ? { x: 0, y: RIM + 0.32, z: -TD / 2 + 0.15, ry: 0 } : { x: s.x + fx * 0.66, y: RIM, z: s.z + fz * 0.66, ry: s.f });
       const seatOpts = { x: s.x - fx * 0.15, z: s.z - fz * 0.15, r: 0.95, label: s.dm ? "Sit in the DM's chair" : "Sit at the table", onUse: () => useSeat(i) };
       seatUses[i] = kit.seat ? kit.seat({ ...seatOpts, x: s.x, z: s.z, h: 0.475, facing: s.f, useX: seatOpts.x, useZ: seatOpts.z, mesh: chairMesh }) : kit.use(seatOpts);
     });
 
+    function placeCard(text, dm, at) {
+      const g = new THREE.Group();
+      g.position.set(at.x, at.y, at.z);
+      g.rotation.y = at.ry;
+      const lean = dm ? 0 : 0.24, h = 0.11, faces = [];
+      for (const side of [0, Math.PI]) {
+        const t = kit.text({ text, w: 0.5, h, size: 44, px: 400, color: dm ? "#ffd479" : "#f1e2c4", bg: "rgba(25,14,6,.94)", radius: 10, fit: true });
+        const holder = new THREE.Group();
+        holder.rotation.y = side;
+        t.mesh.position.set(0, Math.cos(lean) * h / 2, Math.sin(lean) * h / 2 + (dm ? 0.0015 : 0));
+        t.mesh.rotation.set(-lean, 0, 0);
+        holder.add(t.mesh);                        // (moves it out of the room's root into the card)
+        g.add(holder);
+        faces.push(t);
+      }
+      kit.add(g);
+      return { text, set(v) { faces.forEach(f => f.set(v)); } };
+    }
+
     // ---- The party board on the north wall ----------------------------------------------------------------------
-    const board = kit.canvas({ w: 4.2, h: 2.4, px: 1024, x: -6.4, y: 2.6, z: -D / 2 + 0.2, lit: false, draw: (c, w, h) => drawBoard(c, w, h) });
-    kit.box({ x: -6.4, z: -D / 2 + 0.1, y: 1.3, w: 4.5, h: 2.7, d: 0.12, color: "#24140a" });
-    const help = kit.canvas({ w: 3.4, h: 2.4, px: 800, x: 6.4, y: 2.6, z: -D / 2 + 0.2, draw: (c, w, h) => drawHelp(c, w, h) });
-    kit.box({ x: 6.4, z: -D / 2 + 0.1, y: 1.3, w: 3.7, h: 2.7, d: 0.12, color: "#24140a" });
+    // (the wall posts are at x 0, ±4.4 and ±8.8: each board fits in a bay between two of them)
+    const board = kit.canvas({ w: 3.7, h: 2.3, px: 1024, x: -6.6, y: 2.6, z: -D / 2 + 0.17, lit: false, draw: (c, w, h) => drawBoard(c, w, h) });
+    kit.box({ x: -6.6, z: -D / 2 + 0.1, y: 1.3, w: 3.9, h: 2.6, d: 0.12, color: "#24140a" });
+    const help = kit.canvas({ w: 3.4, h: 2.3, px: 800, x: 6.6, y: 2.6, z: -D / 2 + 0.17, draw: (c, w, h) => drawHelp(c, w, h) });
+    kit.box({ x: 6.6, z: -D / 2 + 0.1, y: 1.3, w: 3.6, h: 2.6, d: 0.12, color: "#24140a" });
     void help;
 
     // ---- Fireplace (east) and bookshelves (west) ------------------------------------------------------------------
     fireplace(kit, W / 2, 0);
-    const fire = fireMesh(kit, W / 2 - 0.55, 0);
-    for (const z of [-5.5, -2.6, 2.6, 5.5]) bookshelf(kit, -W / 2 + 0.35, z);
+    const fire = fireMesh(kit, W / 2 - 0.47, 0);     // in the fireplace's opening
+    bookshelves(kit, -W / 2 + 0.35, [-5.5, -2.6, 2.6, 5.5]);
     for (const z of [-6, 6]) banner(kit, W / 2 - 0.08, z, z < 0 ? "#7a1f2b" : "#1f3d7a");
     kit.rug({ x: 0, z: 0, w: 8.2, d: 6.8, color: "#4a1d1d" });
-    kit.rug({ x: 0, z: 0, w: 7.8, d: 6.4, y: 0.002, color: "#6b2a24" });
+    kit.rug({ x: 0, z: 0, w: 7.8, d: 6.4, y: 0.01, color: "#6b2a24" });
     for (const s of [-1, 1]) barrel(kit, s * 8.8, D / 2 - 1.2);
 
     // ---- State -------------------------------------------------------------------------------------------------
@@ -253,7 +289,10 @@ export default {
     // Table view: the camera above the table, map the right way up.
     function tableView() {
       if (st.viewing) { st.viewing.release(); st.viewing = null; updateHud(); return; }
-      st.viewing = kit.focus({ x: 0, y: 4.5, z: 2.05, look: [0, TOP, 0.12], fov: 46, onExit: () => { st.viewing = null; updateHud(); } });
+      // on a tall phone screen the map's width is what has to fit: widen the view (the ceiling stops the camera going higher)
+      const aspect = innerWidth / innerHeight;
+      const fov = aspect < 1 ? Math.min(96, 2 * Math.atan((MW / 2 + 0.25) / 4.3 / aspect) * 180 / Math.PI) : 46;
+      st.viewing = kit.focus({ x: 0, y: aspect < 1 ? TOP + 4.3 : 4.5, z: aspect < 1 ? 0.6 : 2.05, look: [0, TOP, aspect < 1 ? 0.05 : 0.12], fov, onExit: () => { st.viewing = null; updateHud(); } });
       updateHud();
     }
 
@@ -425,7 +464,7 @@ export default {
           d.mesh.position.addScaledVector(d.v, h);
           const ang = d.w.length();
           if (ang > 1e-4) { tmpQ.setFromAxisAngle(tmpV.copy(d.w).divideScalar(ang), ang * h); d.mesh.quaternion.premultiply(tmpQ); }
-          const p = d.mesh.position, floor = TOP + d.r * 0.82;
+          const p = d.mesh.position, floor = TOP + d.bottomDist(d.mesh.quaternion);   // its lowest corner on the map
           if (p.y < floor) {
             p.y = floor;
             if (d.v.y < 0) d.v.y = -d.v.y * 0.42;
@@ -433,7 +472,7 @@ export default {
             if (Math.abs(d.v.y) > 0.4) d.bounce = (d.bounce || 0) + 1;
           }
           for (const ax of ["x", "z"]) {
-            const m = lim[ax] - d.r;
+            const m = lim[ax] - d.r * 1.15;               // corners stay off the rim
             if (p[ax] > m) { p[ax] = m; d.v[ax] = -Math.abs(d.v[ax]) * 0.55; d.w.multiplyScalar(0.8); }
             if (p[ax] < -m) { p[ax] = -m; d.v[ax] = Math.abs(d.v[ax]) * 0.55; d.w.multiplyScalar(0.8); }
           }
@@ -445,7 +484,7 @@ export default {
           if (dist > 0 && dist < min) { tmpV.multiplyScalar((min - dist) / dist / 2); d.mesh.position.add(tmpV); o.mesh.position.sub(tmpV); }
         }
         const speed = d.v.length() + d.w.length() * 0.05;
-        d.still = speed < 0.25 && d.mesh.position.y < TOP + d.r ? d.still + dt : 0;
+        d.still = speed < 0.25 && d.mesh.position.y < TOP + d.r * 1.15 ? d.still + dt : 0;
         if (d.still > 0.15 || d.life > 2.6) settle(d);
       }
     }
@@ -492,10 +531,17 @@ export default {
       g.fillStyle = "rgba(20,12,6,.9)"; g.beginPath(); g.roundRect(4, 4, 632, 172, 26); g.fill();
       g.strokeStyle = crit ? col : "rgba(200,155,60,.7)"; g.lineWidth = 5; g.stroke();
       g.textAlign = "center"; g.fillStyle = "#e0c48a";
-      g.font = "700 40px Rajdhani, system-ui, sans-serif";
-      g.fillText((secret ? "🔒 " : "") + title.slice(0, 34), 320, 62);
-      g.fillStyle = col; g.font = "700 64px Rajdhani, system-ui, sans-serif";
-      g.fillText(crit === "hit" ? `NAT 20! ${line.split("= ").pop()}` : crit === "miss" ? `NAT 1 · ${line.split("= ").pop()}` : line.slice(0, 26), 320, 140);
+      // long titles and long rolls shrink to fit (the total must never be cut off)
+      const fit = (text, px, max) => { let size = px; g.font = `700 ${size}px Rajdhani, system-ui, sans-serif`;
+        while (g.measureText(text).width > max && size > 22) { size -= 2; g.font = `700 ${size}px Rajdhani, system-ui, sans-serif`; } return text; };
+      let head = (secret ? "🔒 " : "") + title;
+      if (head.length > 48) head = head.slice(0, 47) + "…";
+      g.fillText(fit(head, 40, 580), 320, 62);
+      const total = line.split("= ").pop();
+      let big = crit === "hit" ? `NAT 20! ${total}` : crit === "miss" ? `NAT 1 · ${total}` : line;
+      if (!crit && big.length > 44) { const expr = line.slice(0, line.length - total.length - 3); big = expr.slice(0, 38 - total.length) + "… = " + total; }
+      g.fillStyle = col;
+      g.fillText(fit(big, 64, 590), 320, 140);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false }));
@@ -798,7 +844,7 @@ export default {
 body.tt3-playing .hud-top,body.tt3-playing .dock,body.tt3-playing .touch-ui,body.tt3-playing .tt3-hud,body.tt3-playing .chat-log{visibility:hidden}
 .tt3-hud{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;
   padding:7px;border-radius:16px;background:rgba(22,13,7,.86);border:1px solid rgba(200,155,60,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);
-  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;max-width:calc(100vw - 20px)}
+  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box}
 .tt3-hud.off .tt3-dice,.tt3-hud.off [data-a="play"]{opacity:.45}
 .tt3-hud button{font:inherit;color:inherit;cursor:pointer}
 .tt3-camp{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;padding:5px 12px;border-radius:11px;border:1px solid rgba(200,155,60,.35);background:rgba(255,255,255,.04);max-width:190px}
@@ -809,7 +855,7 @@ body.tt3-playing .hud-top,body.tt3-playing .dock,body.tt3-playing .touch-ui,body
 .tt3-btn.on{background:rgba(200,155,60,.3)}
 .tt3-btn.icon{width:40px;padding:0;justify-content:center}
 .tt3-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.tt3-btn kbd{font:700 11px system-ui;padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.25);opacity:.8}
+.tt3-btn kbd{font:700 11px system-ui;min-width:0;height:auto;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.25);color:inherit;box-shadow:none;opacity:.8}
 .tt3-camp:hover,.tt3-btn:hover{border-color:#f0c463}
 .tt3-dice{display:flex;align-items:center;gap:3px;padding-left:6px;border-left:1px solid rgba(200,155,60,.3)}
 .tt3-dice button{min-width:36px;height:36px;border-radius:9px;border:1px solid rgba(200,155,60,.3);background:rgba(255,255,255,.04);font-size:15px}
@@ -942,17 +988,25 @@ function chair(kit, s, wood) {
   kit.add(g);
   return g;
 }
+// A stone chimney breast 0.8 m deep with a real opening (1.7 m wide, 1.2 m high, 0.5 m deep) for the fire to sit in.
 function fireplace(kit, wx, z) {
-  const x = wx - 0.4;
-  kit.box({ x, z, w: 0.8, d: 3.2, h: 3.2, color: "#3b342e", solid: true, camera: true });
-  kit.box({ x: x - 0.42, z, w: 0.1, d: 3.4, y: 3.2, h: 0.18, color: "#2b241f" });
-  kit.box({ x: x - 0.41, z, w: 0.04, d: 1.7, y: 0.02, h: 1.2, color: "#0e0a08" });
-  kit.box({ x: x - 0.6, z, w: 0.5, d: 2.2, h: 0.08, color: "#2b241f" });
+  const x = wx - 0.4, stone = "#3b342e", soot = "#140e0a";
+  const OW = 1.7, OH = 1.2, OD = 0.5, front = x - 0.4;
+  kit.block({ x, z, w: 0.8, d: 3.2, h: 3.2 });                                                   // can't walk into it
+  kit.box({ x: wx - 0.15, z, w: 0.3, d: 3.2, h: 3.2, color: stone, camera: true });               // back, against the wall
+  for (const s of [-1, 1]) kit.box({ x: front + OD / 2, z: z + s * (OW / 2 + (3.2 - OW) / 4), w: OD, d: (3.2 - OW) / 2, h: 3.2, color: stone, camera: true });
+  kit.box({ x: front + OD / 2, z, w: OD, d: OW, y: OH, h: 3.2 - OH, color: stone, camera: true }); // over the opening
+  kit.box({ x: front + OD - 0.01, z, w: 0.02, d: OW, h: OH, color: soot, shadow: false });        // sooty inside
+  for (const s of [-1, 1]) kit.box({ x: front + OD / 2, z: z + s * (OW / 2 - 0.01), w: OD - 0.02, d: 0.02, h: OH, color: soot, shadow: false });
+  kit.box({ x: front + OD / 2, z, w: OD - 0.02, d: OW - 0.02, y: OH - 0.02, h: 0.02, color: soot, shadow: false });
+  kit.box({ x: front + OD / 2, z, w: OD - 0.02, d: OW - 0.02, h: 0.02, color: "#241a12", shadow: false });   // floor of the fire
+  kit.box({ x: front - 0.02, z, w: 0.1, d: 3.4, y: 3.2, h: 0.18, color: "#2b241f" });               // mantel
+  kit.box({ x: front - 0.2, z, w: 0.5, d: 2.2, h: 0.08, color: "#2b241f" });                         // hearth stone
 }
 function fireMesh(kit, x, z) {
   const { THREE } = kit;
   const g = new THREE.Group();
-  g.position.set(x - 0.08, 0.1, z);
+  g.position.set(x - 0.08, 0.03, z);
   const logs = kit.mat("#3a2010");
   for (const a of [-0.4, 0.4]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6), logs); l.rotation.set(Math.PI / 2, 0, a); l.position.y = 0.06; g.add(l); }
   const tongues = [];
@@ -964,19 +1018,40 @@ function fireMesh(kit, x, z) {
   kit.add(g);
   return { tick(t) { tongues.forEach((m, i) => { m.scale.y = 0.8 + Math.abs(Math.sin(t * (6 + i) + i * 1.7)) * 0.5; m.rotation.z = Math.sin(t * 4 + i) * 0.12; }); } };
 }
-function bookshelf(kit, x, z) {
-  kit.box({ x, z, w: 0.6, d: 2.2, h: 2.6, color: "#2b180c", solid: true });
-  const cols = ["#7a1f2b", "#1f3d7a", "#2f6b3a", "#8a6a1f", "#4b2a6b", "#6b3a1f"];
-  for (let shelf = 0; shelf < 4; shelf++) {
-    let zz = z - 0.98;
-    const y = 0.18 + shelf * 0.62;
-    kit.box({ x: x + 0.04, z, y: y - 0.04, w: 0.56, d: 2.1, h: 0.04, color: "#3b2213", shadow: false });
-    while (zz < z + 0.95) {
-      const t = 0.05 + Math.random() * 0.06, hh = 0.32 + Math.random() * 0.16;
-      kit.box({ x: x + 0.12, z: zz + t / 2, y, w: 0.36, d: t, h: hh, color: cols[Math.floor(Math.random() * cols.length)], shadow: false });
-      zz += t + 0.005;
+// Open bookcases (back, sides, top and shelves) with the books inside them. The books are one instanced mesh for all four
+// cases (about 270 books in 1 draw call instead of 270).
+function bookshelves(kit, x, zs) {
+  const { THREE } = kit;
+  const cols = ["#7a1f2b", "#1f3d7a", "#2f6b3a", "#8a6a1f", "#4b2a6b", "#6b3a1f"].map(c => new THREE.Color(c));
+  const books = [];
+  const W = 0.6, Dp = 2.2, Hh = 2.6, dark = "#2b180c";
+  for (const z of zs) {
+    kit.block({ x, z, w: W, d: Dp, h: Hh });
+    kit.box({ x: x - W / 2 + 0.03, z, w: 0.06, d: Dp, h: Hh, color: dark });                          // back
+    for (const s of [-1, 1]) kit.box({ x, z: z + s * (Dp / 2 - 0.03), w: W, d: 0.06, h: Hh, color: dark });   // sides
+    kit.box({ x, z, y: Hh - 0.06, w: W, d: Dp, h: 0.06, color: dark });                               // top
+    for (let shelf = 0; shelf < 4; shelf++) {
+      const y = 0.18 + shelf * 0.62;
+      kit.box({ x: x + 0.03, z, y: y - 0.04, w: W - 0.06, d: Dp - 0.12, h: 0.04, color: "#3b2213", shadow: false });
+      let zz = z - Dp / 2 + 0.08;
+      while (true) {
+        const t = 0.05 + Math.random() * 0.06, hh = 0.32 + Math.random() * 0.16;
+        if (zz + t > z + Dp / 2 - 0.07) break;
+        books.push({ x: x + 0.06, y: y + hh / 2, z: zz + t / 2, w: 0.4, h: hh, d: t, c: cols[Math.floor(Math.random() * cols.length)] });
+        zz += t + 0.005;
+      }
     }
   }
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), kit.mat("#ffffff"), books.length);
+  const m = new THREE.Matrix4();
+  books.forEach((b, i) => {
+    m.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, b.c);
+  });
+  mesh.computeBoundingSphere();                  // so it isn't culled as a 1 m box at the origin
+  mesh.receiveShadow = true;
+  kit.add(mesh);
 }
 function banner(kit, x, z, colour) {
   const { THREE } = kit;
@@ -1103,7 +1178,10 @@ function makeDie(THREE, sides, colour, kept) {
   }
   // how high the centre sits when the die rests in orientation q (its lowest vertex on the table)
   const verts = [];
-  for (let i = 0; i < p.count; i++) verts.push(new THREE.Vector3().fromBufferAttribute(p, i));
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(p, i);
+    if (!verts.some(u => u.distanceToSquared(v) < 1e-10)) verts.push(v);       // corners only once (checked every step)
+  }
   const bottomDist = q => { let lo = Infinity; const v = new THREE.Vector3(); for (const x of verts) { v.copy(x).applyQuaternion(q); lo = Math.min(lo, v.y); } return -lo; };
   return { mesh, faces, r, bottomDist };
 }
