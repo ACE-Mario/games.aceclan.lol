@@ -13,7 +13,8 @@
 .stages li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 6px; text-align: center;
   font-family: var(--display); letter-spacing: 1px; color: var(--muted); min-width: 0; }
 .stages li .ic { font-size: 1.2rem; display: block; }
-.stages li .nm { display: block; font-size: .78rem; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stages li .nm { display: flex; align-items: center; justify-content: center; min-height: 2.3em; font-size: .78rem; line-height: 1.15;
+  text-transform: uppercase; letter-spacing: .5px; overflow-wrap: anywhere; }   /* long names ("Weapon or map") take 2 lines, never "…" */
 .stages li .pt { display: block; font-size: .9rem; color: var(--text); min-height: 1.2em; }
 .stages li.current { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent) inset; }
 .stages li.won { border-color: #2f9e44; }
@@ -24,6 +25,7 @@
 .stages li[data-key], .breakdown li[data-key] { cursor: pointer; }
 .stages li[data-key]:hover, .breakdown li[data-key]:hover { filter: brightness(1.25); }
 .stages li.viewing { box-shadow: 0 0 0 2px var(--text) inset; }
+@media (max-width: 900px) { .stages li .nm { font-size: .66rem; letter-spacing: 0; } }
 @media (max-width: 760px) { .stages { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .stages li .nm { display: none; } }
 

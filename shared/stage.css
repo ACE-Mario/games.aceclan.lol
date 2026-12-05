@@ -63,7 +63,7 @@ body.stage-open .stage-drawer { translate: 0 0; }
 body.stage-open .stage-shade { opacity: 1; pointer-events: auto; }
 
 /* Pop-up moves */
-.stage-toasts { position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: 42; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; max-width: min(560px, 60vw); }
+.stage-toasts { position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: 42; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; max-width: min(560px, max(240px, 100vw - 560px)); }   /* stays clear of the corner buttons */
 .stage-toast {
   --t: var(--accent);
   padding: 8px 16px; border-radius: 999px; background: rgba(14,13,17,.94); border: 1px solid color-mix(in srgb, var(--t) 60%, transparent);
@@ -81,7 +81,8 @@ body.stage-open .stage-shade { opacity: 1; pointer-events: auto; }
 @media (max-width: 760px) {
   body.in-stage .layout { padding-block: 58px 14px; }
   body.in-stage .status-main { font-size: 1.3rem; }
-  .stage-sound { max-width: 44px; overflow: hidden; white-space: nowrap; padding-inline: 13px; }
+  .stage-sound { gap: 0; padding-inline: 12px; white-space: nowrap; }
+  .stage-sound-label { display: none; }
   .stage-toasts { top: auto; bottom: 14px; max-width: 92vw; }
 }
 @media (prefers-reduced-motion: reduce) {

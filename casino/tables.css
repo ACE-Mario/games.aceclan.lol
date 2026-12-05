@@ -35,6 +35,7 @@
   .rl-wheel { width: min(70vw, 300px); }
   .rl-board .cell { font-size: .9rem; } .rl-board .cell.num span { width: 24px; height: 24px; }
   .rl-board .cell.out { font-size: .72rem; }
+  .rl-board .cell[data-k^="col"] { font-size: .6rem; letter-spacing: 0; white-space: nowrap; }   /* "2 to 1" on one line */
 }
 
 /* ---- Money wheel --------------------------------------------------------------------------------- */
@@ -51,9 +52,9 @@
 .mw-bet { position: relative; min-height: 112px; border-radius: 14px; border: 3px solid rgba(255, 255, 255, .25); background: linear-gradient(180deg, var(--f), color-mix(in srgb, var(--f) 55%, #000));
   color: var(--i); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 10px 6px; box-shadow: 0 8px 16px rgba(0, 0, 0, .4); transition: transform .12s; }
 .mw-bet:hover { transform: translateY(-3px); }
-.mw-bet b { font: 700 1.7rem/1 var(--display); } .mw-bet small { font-size: .72rem; opacity: .85; } .mw-bet .slot { flex: 1; width: 100%; }
+.mw-bet b { font: 700 1.7rem/1 var(--display); } .mw-bet small { font-size: .72rem; opacity: .85; white-space: nowrap; } .mw-bet .slot { flex: 1; width: 100%; }
 .mw-bet.won { border-color: #fff; box-shadow: 0 0 0 3px #fff, 0 0 30px 8px var(--f); animation: pulse 1s ease infinite; }
-@media (max-width: 700px) { .mw-wheel { width: min(84vw, 340px); } .mw-bets { grid-template-columns: repeat(4, 1fr); } .mw-bet { min-height: 92px; } }
+@media (max-width: 700px) { .mw-wheel { width: min(84vw, 340px); } .mw-bets { grid-template-columns: repeat(4, 1fr); } .mw-bet { min-height: 92px; } .mw-bet small { font-size: .62rem; } }
 
 /* ---- Baccarat ------------------------------------------------------------------------------------ */
 .bc-felt { background: radial-gradient(ellipse 70% 60% at 50% 30%, rgba(167, 139, 250, .25), transparent 70%), linear-gradient(180deg, #3b1760, #160827); }

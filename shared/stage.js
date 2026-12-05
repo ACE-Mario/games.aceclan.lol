@@ -18,7 +18,12 @@ window.AceStage = (() => {
     twin.type = "button";
     twin.className = "stage-btn stage-sound";
     const copy = () => {
-      twin.textContent = sound.textContent;
+      const [icon, ...words] = sound.textContent.split(" ");   // "🔊 Sound on": phones show only the icon
+      twin.replaceChildren(icon, " ");
+      const label = document.createElement("span");
+      label.className = "stage-sound-label";
+      label.textContent = words.join(" ");
+      twin.append(label);
       twin.setAttribute("aria-pressed", sound.getAttribute("aria-pressed") || "false");
       twin.title = sound.textContent;
     };
@@ -112,9 +117,11 @@ window.AceStage = (() => {
       if (Math.abs(next - z) > 0.01) {
         z = next;
         col.style.zoom = z === 1 ? "" : z.toFixed(3);
-        col.style.width = z === 1 ? "" : base + "px";
         col.style.marginInline = z === 1 ? "" : "auto";
       }
+      // Always follow the window's width, even when the zoom stays the same, so a resized
+      // Discord panel or a turned phone doesn't keep the old (too wide) column.
+      col.style.width = z === 1 ? "" : base + "px";
     };
     const soon = () => { if (!frame) frame = requestAnimationFrame(fit); };
     new MutationObserver(soon).observe(col, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
