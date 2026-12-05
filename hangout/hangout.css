@@ -3,6 +3,7 @@ html, body.hangout { height: 100%; overflow: hidden; overscroll-behavior: none; 
 body.hangout { background: #0b0a12; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 #world { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; outline: none; cursor: grab; }
 #world:active { cursor: grabbing; }
+#world.turning { cursor: none; }
 .hangout button { font: inherit; color: inherit; }
 
 /* ---- Top bar ---- */
@@ -81,6 +82,7 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
   padding: 11px 18px; border-radius: 12px; background: rgba(20, 16, 34, .95); border: 1px solid rgba(167, 139, 250, .45); max-width: min(92vw, 560px);
   text-align: center; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); transition: .25s; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.low { top: calc(max(10px, env(safe-area-inset-top)) + 120px); }
 .launch { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 12px; padding: 16px 18px;
   border-radius: 18px; background: rgba(20, 16, 34, .96); border: 1px solid rgba(255, 224, 102, .55); box-shadow: 0 0 40px rgba(255, 224, 102, .2), 0 20px 50px rgba(0, 0, 0, .6);
   animation: pop2 .25s ease-out; max-width: 94vw; flex-wrap: wrap; justify-content: center; }
