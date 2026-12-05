@@ -103,7 +103,34 @@ To show another game's room on a screen without taking a seat in it, join it wit
   `setLinks(links)`, `addButton({ title, svg, onClick })`, `on("area" | "frame" | "state", fn)`, `panel()`, `toast()`,
   `socket`, and `makeKit(engine, area)` to build a room off-screen with your own stand-in `engine`.
 
-## 6. Check it
+## 6. The Hallway (where new rooms go)
+
+Every room gets a door in the **Hallway** (the Lounge's south door) by itself: list it in `rooms.json` (or save it in
+build mode) and it appears there with a numbered name plate showing who's inside. Rooms with `"hall": false` in
+`rooms.json` stay off it (the Lounge's own rooms), and so do rooms whose doors the world map already wired somewhere.
+The Cinema gets the big door at the far end. Hallway doors have ids `hallway.<room id>` (plus `hallway.free1` and
+`hallway.free2` for the world map to wire up), so Jerry's map can relink them.
+
+Make your room's way out lead back there, so people come out in front of your door:
+
+```js
+kit.door({ to: kit.engine.hasArea("hallway") ? "hallway" : "lounge", id: "myroom.main", x: 0, z: 9, facing: Math.PI });
+```
+
+## 7. Shared state kept by the hangout, and screens
+
+| Call | What it does |
+|---|---|
+| `kit.onState(fn)`, `kit.state()` | The hangout server's state (`state.screens[kit.area.id]` is this room's screen) each time it changes while you're in the room. |
+| `kit.action(type, data)` | Ask the hangout server to change something (`"screen"` ops: add, play, pause, seek, next, ended, remove, move, meta, clear). Resolves to the error text or null. |
+| `kit.serverTime()` | Seconds on the games server's clock (everyone agrees on it). |
+| `kit.teleport({ x, z, facing })`, `kit.emote("sit")` | Move yourself (a cinema seat) and play an emote for everyone. |
+| `kit.hole(mesh)` | Make a mesh a see-through hole in the 3D view, so a web page lined up behind the canvas shows through it. |
+
+`hangout/screen.js` (`new SharedScreen(kit, { w, h, x, y, z, ry, onLights })`) is the whole synced screen: player,
+queue, picker, control bar and focus mode. See `rooms/cinema.js` and `CINEMA.md`.
+
+## 8. Check it
 
 Run the games server locally (`python server/server.py --local`), open `http://localhost:5050/hangout/`, and walk
 through the door. In the browser console, `hangout.enter("casino")` jumps straight there.
