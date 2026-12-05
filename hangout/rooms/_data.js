@@ -314,7 +314,7 @@ def("lantern", { type: "light", name: "Lantern", icon: "🏮", size: [0.4, 0.4],
     kit.box({ w: 0.2, h: 0.32, d: 0.2, y: 0.04, material: kit.glow(P.color, 1.3) });
     kit.box({ w: 0.26, h: 0.04, d: 0.26, y: 0.36, color: "#212529" });
     const l = kit.light({ type: "point", color: P.color, intensity: 3 * P.intensity, distance: 5, y: 0.5 });
-    if (l) kit.onFrame((dt, t) => { l.intensity = 3 * P.intensity * (0.85 + Math.sin(t * 9) * 0.06 + Math.sin(t * 23) * 0.04); });
+    if (l) kit.onFrame((dt, t) => { l.intensity = 3 * P.intensity * (0.9 + Math.sin(t * 1.7) * 0.05); });   // a slow, soft glow: no flicker
   } });
 def("orb", { type: "light", name: "Glow orb", icon: "🔮", size: [0.5, 0.5], props: { color: "#748ffc", intensity: 1, h: 2.2 }, edit: ["color", "intensity", "h"],
   draw(kit, P, it) {

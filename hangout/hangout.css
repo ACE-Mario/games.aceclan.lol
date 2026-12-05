@@ -83,9 +83,9 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
 .emotes.open { transform: none; opacity: 1; pointer-events: auto; }
 .emotes button { width: 46px; height: 46px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, .07); cursor: pointer; font: 700 20px/1 var(--display) !important; }
 .emotes button:hover { background: rgba(124, 58, 237, .6); }
-.toast { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 58px); left: 50%; transform: translate(-50%, -10px); z-index: 40; opacity: 0;
+.toast { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 58px); left: 50%; transform: translate(-50%, -10px); z-index: 49; opacity: 0;
   padding: 11px 18px; border-radius: 12px; background: rgba(20, 16, 34, .95); border: 1px solid rgba(167, 139, 250, .45); max-width: min(92vw, 560px);
-  text-align: center; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); transition: .25s; }
+  text-align: center; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); transition: .25s; pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.low { top: calc(max(10px, env(safe-area-inset-top)) + 120px); }
 .launch { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 12px; padding: 16px 18px;
@@ -154,6 +154,15 @@ body.touch .chat-log { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 120
   .hud-btn { width: 38px; padding: 0; justify-content: center; }
   .area { display: none; }
 }
+/* Narrow phones: seven round buttons and the badge have to fit in one row, so they shrink a little. */
+@media (max-width: 440px) {
+  .hud-top { gap: 8px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .hud-right { gap: 5px; }
+  .hud-btn, .hud-btn.icon { width: 34px; height: 34px; }
+  .hud-btn svg { width: 17px; height: 17px; }
+  .brand small { display: none; }
+}
+@media (max-width: 340px) { .hud-btn, .hud-btn.icon { width: 31px; height: 31px; } .hud-right { gap: 4px; } }
 
 /* ---- Panels rooms open ---- */
 .panel-wrap { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(4, 3, 10, .55); backdrop-filter: blur(3px); }
@@ -227,8 +236,10 @@ html.in-discord .brand { pointer-events: none; }
 .play-frame.show { opacity: 1; }
 .play-frame iframe { flex: 1; width: 100%; border: 0; background: #0b0a12; }
 .play-bar { display: flex; gap: 8px; align-items: center; padding: 6px max(10px, env(safe-area-inset-left)); padding-top: max(6px, env(safe-area-inset-top)); background: rgba(14, 12, 24, .96); border-bottom: 1px solid rgba(255, 255, 255, .08); }
-.play-bar .btn { padding: 6px 12px; font-size: 14px; }
+.play-bar .btn { padding: 6px 12px; font-size: 14px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .play-bar kbd { margin-left: 6px; font-size: 11px; opacity: .7; }
+body.touch .play-bar kbd { display: none; }              /* phones have no Esc key */
+@media (max-width: 520px) { .play-bar .btn { padding: 6px 10px; font-size: 13px; } .play-bar .long { display: none; } }
 
 /* ---- Cinema (hangout/screen.js) ---- */
 /* The 3D view sits above the cinema's players: YouTube shows through a see-through hole cut where the screen is. */

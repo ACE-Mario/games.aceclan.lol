@@ -28,7 +28,7 @@ export default {
     // gold pilasters and a carpet runner
     for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) kit.box({ x: i * 4.4, z: side * (D / 2 - 0.08), w: 0.36, d: 0.16, h: H, color: "#8a6a2c", matOpts: { metalness: 0.6, roughness: 0.35 } });
     kit.rug({ x: 0, z: 0, w: W - 4, d: 3.2, color: "#7a1f2b" });
-    kit.rug({ x: 0, z: 0, w: W - 4.3, d: 2.9, y: 0.002, color: "#9b2335" });
+    kit.rug({ x: 0, z: 0, w: W - 4.3, d: 2.9, y: 0.008, color: "#9b2335" });
     kit.neon({ text: "HALL OF FAME", color: "#ffd43b", x: -W / 2 + 0.25, y: 5.4, z: 0, ry: Math.PI / 2, w: 8, h: 1.2, size: 150, intensity: 8, distance: 12 });
 
     // ---- The big trophy in the middle ----
@@ -93,9 +93,11 @@ export default {
 
     // ---- Fill it in from the clan stats API ----
     shown.forEach(b => b.sign.redraw());
-    const loading = kit.text({ text: "Loading the clan's records…", size: 44, w: 5, h: 0.6, color: "#ffe8c4", bg: "rgba(20,14,8,.85)", x: 0, y: 4.6, z: -3, px: 900 });
+    const loading = kit.text({ text: "Loading the clan's records…", size: 44, w: 5, h: 0.8, color: "#ffe8c4", bg: "rgba(20,14,8,.85)", x: 0, y: 4.5, z: -3, px: 900 });
+    const loadBack = kit.box({ x: 0, z: -3.03, y: 4.08, w: 5.04, h: 0.84, d: 0.04, color: "#140e08", shadow: false });     // its back, from the far side
+    const rods = [-2.2, 2.2].map(x => kit.cyl({ x, z: -3.03, y: 4.9, r: 0.015, h: H - 4.9, sides: 6, color: "#3a2c18", shadow: false }));
     kit.clan().then(data => {
-      loading.mesh.visible = false;
+      loading.mesh.visible = false; loadBack.visible = false; rods.forEach(r => { r.visible = false; });
       const names = Object.fromEntries((data.members || []).map(m => [m.id, (m.name || m.id).replace(/^ACE\s+/i, "")]));
       (data.records || []).slice(0, shown.length).forEach((rec, i) => {
         shown[i].rec = rec; shown[i].names = names; shown[i].cup.visible = true; shown[i].sign.redraw();
@@ -104,7 +106,8 @@ export default {
       boards.forEach((b, i) => { b.data = lb; b.names = names; b.n = i; b.sign.redraw(); });
       banners(kit, bannerRing, data.members || []);
     }).catch(e => {
-      loading.set(`Clan records are offline right now\n${(e && e.message || "").slice(0, 60)}`);
+      void e;
+      loading.set("The clan's records are offline right now\nThey'll be back when the clan stats server is on");
     });
   },
 };

@@ -18,7 +18,7 @@ export function makeKit(engine, area) {
   const mats = new Map();
   const R = {
     root, blocks: [], doors: [], uses: [], seats: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
-    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [],
+    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [], doorways: [],
   };
   const mobile = engine.mobile;
 
@@ -295,10 +295,12 @@ export function makeKit(engine, area) {
         if (p.glow) { ctx.shadowColor = p.glow === true ? p.color || "#fff" : p.glow; ctx.shadowBlur = 18; }
         const lines = String(text).split("\n");
         let size = p.size || 64;
-        if (p.fit && !p.font) {                          // shrink the words until the widest line fits the sign
+        if (p.fit !== false && !p.font) {                          // shrink the words until the widest line fits the sign
           const widest = Math.max(...lines.map(l => ctx.measureText(l).width));
           const room = W - 48;
-          if (widest > room) { size = Math.max(12, Math.floor(size * room / widest)); ctx.font = `700 ${size}px Rajdhani, "Segoe UI", system-ui, sans-serif`; }
+          const tall = lines.length * size * 1.1, roomH = H - 16;              // and until all the lines fit top to bottom
+          const k = Math.min(1, room / widest, roomH / tall);
+          if (k < 1) { size = Math.max(12, Math.floor(size * k)); ctx.font = `700 ${size}px Rajdhani, "Segoe UI", system-ui, sans-serif`; }
         }
         const lh = size * 1.1;
         const x = ctx.textAlign === "left" ? 24 : ctx.textAlign === "right" ? W - 24 : W / 2;
@@ -380,6 +382,7 @@ export function makeKit(engine, area) {
       const d = { id: p.id || null, to, toDoor: link ? link.door : null, open, label, x: (p.x || 0) + fx * 0.9, z: (p.z || 0) + fz * 0.9, facing,
         arrive: { x: (p.x || 0) + fx * 2.4, z: (p.z || 0) + fz * 2.4, facing } };
       R.doors.push(d);
+      R.doorways.push({ x: p.x || 0, z: p.z || 0, facing });
       let swing = 0;
       R.frames.push((dt, t) => {
         portalMat.opacity = open ? 0.45 + Math.sin(t * 2.4) * 0.12 : 0.95;
@@ -433,7 +436,7 @@ export function makeKit(engine, area) {
       add(new THREE.BoxGeometry(1.0, 0.18, 0.62), body, 0, 1.02, 0.12, 0.35);    // control panel
       R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.55), body, 0, 1.6, -0.1));   // screen box
       add(new THREE.BoxGeometry(1.06, 0.36, 0.7), body, 0, 2.2, -0.02);            // top
-      for (const sx of [-0.53, 0.53]) add(new THREE.BoxGeometry(0.05, 2.38, 0.9), side, sx, 1.19, -0.02);
+      for (const sx of [-0.53, 0.53]) add(new THREE.BoxGeometry(0.05, 2.42, 0.9), side, sx, 1.21, -0.02);   // a little over the top: no shared face to flicker
       add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), kit.mat("#222"), -0.22, 1.18, 0.2);
       add(new THREE.IcosahedronGeometry(0.05, 0), kit.mat("#ff4655"), -0.22, 1.26, 0.2);
       [[0.08, "#ffd43b"], [0.22, "#3bc9db"], [0.36, "#ff4655"]].forEach(([x, c]) =>
@@ -459,14 +462,16 @@ export function makeKit(engine, area) {
           const k = (Math.sin(t * 3) + 1) / 2;
           ctx.fillStyle = color;
           for (let i = 0; i < 5; i++) ctx.fillRect(W * (0.18 + i * 0.15), H * 0.62 - ((i + Math.floor(t * 4)) % 3) * 10, 22, 22);
-          ctx.globalAlpha = 0.5 + k * 0.5;
+          ctx.globalAlpha = 0.75 + k * 0.25;
         }
         ctx.font = `700 ${Math.round(W / Math.max(6, title.length * 0.62))}px Rajdhani, sans-serif`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillStyle = "#fff"; ctx.shadowColor = color; ctx.shadowBlur = 14;
         ctx.fillText(title.toUpperCase(), W / 2, H * 0.34);
         ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-        if (Math.floor(t * 2) % 2 === 0) { ctx.font = "700 22px Rajdhani, sans-serif"; ctx.fillStyle = "#ffe066"; ctx.fillText("PRESS START", W / 2, H * 0.86); }
+        ctx.globalAlpha = 0.55 + 0.45 * (Math.sin(t * 2.2) + 1) / 2;       // a slow glow, never a hard blink
+        ctx.font = "700 22px Rajdhani, sans-serif"; ctx.fillStyle = "#ffe066"; ctx.fillText("PRESS START", W / 2, H * 0.86);
+        ctx.globalAlpha = 1;
         ctx.fillStyle = "rgba(0,0,0,.18)";
         for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
       } });
@@ -539,6 +544,34 @@ export function makeKit(engine, area) {
       mesh.material = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false, fog: false });
       return mesh;
     },
+  };
+  /** After build(): low strips along a wall (skirting, wainscot, rails) that run straight across a doorway are cut
+   *  so the door opening is clear, instead of a panel standing in front of the bottom of the door. */
+  R.finish = () => {
+    for (const dw of R.doorways) {
+      const alongX = Math.abs(Math.cos(dw.facing)) > 0.7;          // a door in a north/south wall: the opening runs along x
+      const t = alongX ? dw.x : dw.z, n = alongX ? dw.z : dw.x;
+      for (const m of [...root.children]) {
+        if (!m.isMesh || m.geometry.type !== "BoxGeometry" || Math.abs(Math.sin(m.rotation.y * 2)) > 0.01 || m.rotation.x || m.rotation.z) continue;
+        const gp = m.geometry.parameters, turned = Math.abs(Math.sin(m.rotation.y)) > 0.7;
+        const sx = (turned ? gp.depth : gp.width) * m.scale.x, sz = (turned ? gp.width : gp.depth) * m.scale.z, sy = gp.height * m.scale.y;
+        const len = alongX ? sx : sz, thick = alongX ? sz : sx, mid = alongX ? m.position.x : m.position.z, off = alongX ? m.position.z : m.position.x;
+        if (thick > 0.5 || Math.abs(off - n) > 0.5 || m.position.y + sy / 2 > 1.5) continue;
+        const a = mid - len / 2, b = mid + len / 2;
+        if (a > t - 1.2 || b < t + 1.2) continue;
+        const gap = 1.5 - thick * 0.1;                                  // thicker strips stop a few mm sooner: no ends lining up
+        for (const [lo, hi] of [[a, t - gap], [t + gap, b]]) {
+          if (hi - lo < 0.02) continue;
+          const piece = new THREE.Mesh(new THREE.BoxGeometry(alongX ? hi - lo : sx, sy, alongX ? sz : hi - lo), m.material);
+          piece.position.copy(m.position);
+          if (alongX) piece.position.x = (lo + hi) / 2; else piece.position.z = (lo + hi) / 2;
+          piece.castShadow = m.castShadow; piece.receiveShadow = m.receiveShadow;
+          root.add(piece);
+        }
+        root.remove(m);
+        m.geometry.dispose();
+      }
+    }
   };
   return { kit, R };
 }

@@ -67,16 +67,18 @@ export default {
     const ball = kit.ball({ x: 1, y: H - 1.1, z: 0, r: 0.45, detail: 1, color: "#dee2e6", matOpts: { metalness: 1, roughness: 0.15 } });
     kit.cyl({ x: 1, z: 0, y: H - 0.65, r: 0.02, h: 0.65, color: "#555" });
     const tmp = new THREE.Color();
+    // Colours drift slowly from one to the next (about 3 s each) with a gentle brightness wave: no blinking or hard
+    // switches, so nothing flashes (keep it that way: some people can't look at flashing lights).
+    const tmp2 = new THREE.Color();
+    const mix = (out, x) => { const i = Math.floor(x), f = x - i, e = f * f * (3 - 2 * f); return out.copy(palette[i % palette.length]).lerp(palette[(i + 1) % palette.length], e); };
     kit.onFrame((dt, t) => {
-      const beat = Math.floor(t * 2.2);
+      const slow = t / 3;
       for (const tl of tiles) {
-        const k = (tl.i * 3 + tl.j * 5 + beat) % palette.length;
-        const on = (tl.i + tl.j + beat) % 3 !== 0;
-        tmp.copy(palette[k]).multiplyScalar(on ? 0.85 : 0.12);
-        tl.m.color.copy(tmp);
+        mix(tmp, slow + (tl.i * 3 + tl.j * 5) * 0.37);
+        tl.m.color.copy(tmp).multiplyScalar(0.55 + 0.25 * Math.sin(t * 0.9 + (tl.i + tl.j) * 0.6));
       }
       ball.rotation.y = t * 0.8;
-      if (discoLight) discoLight.color.copy(palette[beat % palette.length]);
+      if (discoLight) discoLight.color.copy(mix(tmp2, slow));
     });
 
     // ---- A claw machine and a prize counter by the door (just for show) ----

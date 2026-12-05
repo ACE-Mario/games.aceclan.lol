@@ -2,14 +2,14 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205g";
-import { makeKit } from "./kit.js?v=20261205g";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205q";
+import { makeKit } from "./kit.js?v=20261205q";
 import { Voice } from "./voice.js";
-import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205g";
-import { makeAudio } from "./audio.js?v=20261205g";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205g";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205q";
+import { makeAudio } from "./audio.js?v=20261205q";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205q";
 
-const V = "20261205g";
+const V = "20261205q";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -179,6 +179,7 @@ async function build(id) {
   if (typeof data === "string") data = await fetch(data.startsWith("/api/") ? Live.SERVER + data : data, { cache: "no-store" }).then(r => r.json());
   const { kit, R } = makeKit(engine, area);
   await mod.default.build(kit, data);
+  R.finish();
   R.root.updateMatrixWorld(true);
   S.built.set(id, R);
   return R;
@@ -245,6 +246,9 @@ addEventListener("keydown", e => {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
   }
+  if (e.key === "Escape" && !$("help").hidden) { $("helpClose").click(); return; }
+  if (e.key === "Escape" && !$("launch").hidden) { $("launchStay").click(); return; }
+  if (e.key === "Escape" && S.editing && !$("lookPanel").hidden && S.lookFirst === false) { $("lookDone").click(); return; }
   if (S.settingsOpen && e.key === "Escape") { closeSettings(); return; }
   if (S.panel && e.key === "Escape") { S.panel.close(); return; }
   if (S.focus && e.key === "Escape") { endFocus(true); return; }
@@ -889,7 +893,7 @@ function goToGame(game, code, host) {
   S.paused = true;
   const wrap = document.createElement("div");
   wrap.className = "play-frame";
-  wrap.innerHTML = `<div class="play-bar"><button type="button" class="btn" data-back>← Back to the ${esc(engine.areaName(S.area || "arcade"))} <kbd>Esc</kbd></button>` +
+  wrap.innerHTML = `<div class="play-bar"><button type="button" class="btn" data-back>← Back<span class="long"> to the ${esc(engine.areaName(S.area || "arcade"))}</span> <kbd>Esc</kbd></button>` +
     (host ? `<button type="button" class="btn ghost" data-all title="Closes the game for everyone who joined from the Hangout">Everyone back</button>` : "") +
     `</div><iframe title="Game" allow="autoplay; microphone; clipboard-write; fullscreen"></iframe>`;
   const frame = wrap.querySelector("iframe");
@@ -1143,6 +1147,7 @@ $("leaveVoice").addEventListener("click", leaveVoice);
 // ---- Your look --------------------------------------------------------------------------------------------------------------------
 function openLook(first) {
   freeMouse();
+  S.lookFirst = !!first;
   S.editing = true;
   document.body.classList.add("editing");
   const sw = (list, key) => list.map(c => `<button type="button" class="sw ${look[key] === c ? "on" : ""}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("");
@@ -1274,13 +1279,15 @@ function showHelp() {
   $("help").hidden = false;
   setTimeout(() => $("help").classList.add("show"), 30);
   const close = () => { $("help").classList.remove("show"); setTimeout(() => { $("help").hidden = true; }, 300); };
-  $("helpClose").onclick = close;
-  setTimeout(close, 14000);
+  $("helpClose").onclick = () => { clearTimeout(S.helpTimer); close(); };
+  clearTimeout(S.helpTimer);
+  S.helpTimer = setTimeout(close, 14000);
 }
 $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", ""); showHelp(); });
 
 // ---- Frame loop -------------------------------------------------------------------------------------------------------------------
 const clock = new THREE.Timer();
+const frustum = new THREE.Frustum(), viewBox = new THREE.Matrix4(), sphere = new THREE.Sphere();
 let slow = 0, frames = 0, tAcc = 0;
 function frame() {
   if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
@@ -1291,7 +1298,21 @@ function frame() {
   if (S.R) {
     step(dt);
     for (const fn of S.R.frames) safe(fn, dt, t);
-    for (const s of S.R.screens) if (t >= s.next) { s.t = t; s.redraw(); s.next = t + 1 / s.fps; }
+    // Animated screens only redraw while you could see them: in view and near enough to make out (each redraw re-uploads
+    // the picture to the graphics card, and a room like the arcade has two dozen of them).
+    if (S.R.screens.length) { camera.updateMatrixWorld(); viewBox.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(viewBox); }
+    for (const s of S.R.screens) if (t >= s.next) {
+      s.next = t + 1 / s.fps;
+      const m = s.mesh;
+      if (m && m.geometry) {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
+        const far = sphere.center.distanceTo(camera.position) - sphere.radius;
+        if (!m.visible || far > 26 || !frustum.intersectsSphere(sphere)) continue;
+        if (far > 9) s.next = t + 3 / s.fps;           // across the room: a third as often (too small to tell)
+      }
+      s.t = t; s.redraw();
+    }
   }
   S.hooks.frame.forEach(fn => safe(fn, dt, t));
   updatePeople(dt);
