@@ -2,14 +2,14 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205e";
-import { makeKit } from "./kit.js?v=20261205e";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205g";
+import { makeKit } from "./kit.js?v=20261205g";
 import { Voice } from "./voice.js";
-import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205e";
-import { makeAudio } from "./audio.js?v=20261205e";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205e";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205g";
+import { makeAudio } from "./audio.js?v=20261205g";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205g";
 
-const V = "20261205f";
+const V = "20261205g";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -37,13 +37,16 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 // ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
 const SETTINGS_KEY = "ace-hangout-settings";
 const settings = (() => {
-  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false };
+  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [] };
   try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
 })();
 if (!MOVES[settings.move]) settings.move = "roblox";
 if (!TIERS[settings.gfx]) settings.gfx = "medium";
 const saveSettings = () => Live.store.set(SETTINGS_KEY, JSON.stringify(settings));
 const style = () => MOVES[settings.move];
+if (!Array.isArray(settings.hidden)) settings.hidden = [];
+/** Players whose bodies you've hidden (everyone, or one at a time from the players list): their name tags stay. */
+const bodyHidden = id => settings.players === "hide" || settings.hidden.includes(String(id));
 
 const gfx = makeGfx({ renderer, scene, camera, mobile });
 const audio = makeAudio();
@@ -437,6 +440,11 @@ function collide(x, z, y = player.y, stepUp = 0.04) {
   }
   return [x, z];
 }
+/** How high the seat at this spot is (rooms add seats with kit.seat), or 0 on the floor. */
+function seatHeight(x, z) {
+  const st = S.R?.seats?.find(s => Math.hypot(s.x - x, s.z - z) < 0.35);
+  return st ? st.h : 0;
+}
 /** The highest thing under you that's no higher than y (the floor is 0). */
 function groundAt(x, z, y) {
   let g = 0;
@@ -507,7 +515,7 @@ function step(dt) {
   } else if (!player.air) stepDist = 0.5;
   me.avatar.group.position.set(player.x, 0, player.z);
   me.avatar.group.rotation.y = player.f;
-  me.avatar.update(dt, player.speed * (crouch ? 0.8 : 1), player.y, { air: player.air, vy: player.vy, crouch, landed: player.landed });
+  me.avatar.update(dt, player.speed * (crouch ? 0.8 : 1), player.y, { air: player.air, vy: player.vy, crouch, landed: player.landed, seatH: me.avatar.sitting ? seatHeight(player.x, player.z) : 0 });
   player.landed = 0;
 
   // doors
@@ -793,7 +801,9 @@ function updatePeople(dt) {
     const lvl = voice?.levelOf(o.id) || (S.dcSpeaking.get(o.id) ? 0.6 : 0);
     o.avatar.speaking += (lvl - o.avatar.speaking) * Math.min(1, dt * 12);
     o.avatar.voiceOn = o.voice;
-    o.avatar.update(dt, mv, o.cur.y, { air, vy: o.k & 4 ? 1 : -1, crouch });
+    const hideBody = bodyHidden(o.id);
+    o.avatar.rig.visible = !hideBody; o.avatar.blob.visible = !hideBody;
+    o.avatar.update(dt, mv, o.cur.y, { air, vy: o.k & 4 ? 1 : -1, crouch, seatH: o.avatar.sitting ? seatHeight(o.cur.x, o.cur.z) : 0 });
   }
   const mine = voice?.on ? voice.level : S.dcSpeaking.get(me.id) ? 0.6 : 0;
   me.avatar.speaking += (mine - me.avatar.speaking) * Math.min(1, dt * 12);
@@ -1017,10 +1027,18 @@ $("emoteBtn").addEventListener("click", () => $("emotes").classList.toggle("open
 function drawPeople() {
   const list = [...S.people.values()].filter(p => p.online);
   $("peopleCount").textContent = list.length + 1;
-  const row = (name, area, mic, isMe) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}</li>`;
-  $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.name, p.area, p.voice)).join("");
+  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}</li>`;
+  $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.name, p.area, p.voice, false, p.id)).join("");
 }
 $("peopleBtn").addEventListener("click", () => $("peoplePanel").classList.toggle("open"));
+$("peopleList").addEventListener("click", e => {
+  const b = e.target.closest("[data-hide]");
+  if (!b) return;
+  const id = b.dataset.hide, i = settings.hidden.indexOf(id);
+  if (i >= 0) settings.hidden.splice(i, 1); else settings.hidden.push(id);
+  saveSettings();
+  drawPeople();
+});
 
 let toastTimer = 0;
 function toast(text, ms = 3200) {
@@ -1207,6 +1225,9 @@ function openSettings() {
       ${slider("sens", "Mouse sensitivity", 0.3, 2.5, 0.05)}
       ${slider("fov", "First-person field of view", 60, 100, 1)}
       <label class="check"><input type="checkbox" data-check="invert" ${settings.invert ? "checked" : ""}> Invert looking up and down</label>
+      <h3>Other players</h3>
+      ${seg("players", [["show", "Show everyone"], ["hide", "Hide everyone"]])}
+      <p class="muted small">Hidden players keep their name tag so you know where they are. To hide one person, use Hide next to their name in the players list.</p>
     </div>`;
   P.hidden = false;
   requestAnimationFrame(() => P.classList.add("show"));
@@ -1220,6 +1241,7 @@ function openSettings() {
     P.querySelectorAll(`[data-set="${key}"]`).forEach(x => x.classList.toggle("on", x === b));
     if (key === "gfx") { setTier(v); S.gfxPicked = true; $("gfxNote").textContent = gfxNote(); }
     if (key === "move") applyMove();
+    if (key === "players") drawPeople();
   };
   P.oninput = e => {
     const r = e.target.closest("[data-range]"), c = e.target.closest("[data-check]");
