@@ -265,7 +265,7 @@ body.cine-focused .cine-bar:hover, body.touch.cine-focused .cine-bar { opacity: 
 .cb-play { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #ff4655; color: #fff; font: 700 18px/1 system-ui !important;
   box-shadow: 0 0 18px rgba(255, 70, 85, .45); }
 .cb-play.on { background: #2a1a22; box-shadow: none; border: 1px solid rgba(255, 255, 255, .2); }
-.cb-mid { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.cb-mid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .cb-title { font: 700 16px/1.15 var(--display); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-title small { font: 500 12px var(--body); color: var(--muted); letter-spacing: 0; }
 .cb-seek { display: flex; align-items: center; gap: 8px; font: 600 12px/1 var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
