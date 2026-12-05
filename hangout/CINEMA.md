@@ -18,8 +18,29 @@ list within a few seconds. No restart needed.
 
 ## YouTube
 
-**Choose → YouTube**, paste a link. It plays through YouTube's own player (nothing is downloaded), lined up behind the
-3D screen. Website only: Discord blocks YouTube inside activities, so people in Discord see a note instead.
+**Choose → YouTube**, paste a link, then pick how it plays:
+
+- **Through the clan PC** (the default once live streaming is set up). The clan PC plays it in its own hidden Chrome,
+  signed in to the clan PC's YouTube Premium, so there are **no ads**, and streams that tab into the cinema like the
+  OBS stream (1280x720, up to 60 FPS, stereo sound). Nothing shows on the PC's screen or plays through its speakers,
+  and nothing is downloaded. **Works inside Discord too.** Play, pause, skipping and the queue drive that Chrome;
+  everyone sees it a few seconds behind the PC.
+- **YouTube's own player** on each person's screen, lined up behind the 3D screen (with ads unless they have
+  Premium). Website only: Discord blocks YouTube inside activities.
+
+### Signing the clan PC in to YouTube (once)
+
+Double-click **`G:\AceClan\Cinema YouTube sign-in.bat`** (or `python server\cinema_chrome.py --sign-in`). It closes
+the cinema's Chrome if it's open and opens that Chrome profile (`server\saved\cinema\cinema-chrome`, separate from
+your normal Chrome) on Google's sign-in page. Sign in with the YouTube Premium account, then close the window. Google
+blocks signing in to a Chrome that's being remote controlled, which is why this is a normal window.
+
+How it works (`server/cinema_chrome.py`): the games server starts that Chrome when a "through the clan PC" video comes
+on, moved far off the screen and out of the taskbar, and closes it after 10 minutes with nothing to play. The tab
+shares itself (`getDisplayMedia` with `suppressLocalAudioPlayback`, so the sound goes into the stream, not the
+speakers) and sends it to MediaMTX over WebRTC (path `yt`, this PC only); viewers get HLS from `/api/cinema/yt/`.
+It shows in ACE Status as **Cinema YouTube (Chrome)**. Optional settings (environment variables): `ACE_YT_WIDTH`,
+`ACE_YT_HEIGHT` (1280x720), `ACE_YT_FPS` (60), `ACE_YT_KBPS` (6000), `ACE_CHROME` (Chrome's path).
 
 ## Going live from OBS
 

@@ -9,6 +9,7 @@ and recordings.
     /api/cinema/video/<id>         one video (range requests)
     /api/cinema/live               is the OBS stream on? {on, configured}
     /api/cinema/hls/<file>         the live stream as HLS, passed through from MediaMTX on this PC
+    /api/cinema/yt/<file>          YouTube played by this PC's own Chrome (cinema_chrome.py), as HLS the same way
     /api/cinema/admin/...          Jerry's list / rename / remove (this PC only, never through the tunnel)
 
 Titles you give videos in Jerry, and lengths the players found out, are kept in <folder>/cinema.json. "Remove" moves
@@ -18,6 +19,9 @@ Live: OBS streams (RTMP, with a private key) to MediaMTX, a small streaming prog
 when it finds it (tools/mediamtx/mediamtx.exe next to the games.aceclan.lol folder, or ACE_MEDIAMTX). MediaMTX only
 listens on this PC; viewers get its HLS through this server, so it works through the tunnel and inside Discord.
 The stream key is in server/saved/cinema/stream-key.txt. See hangout/CINEMA.md for the OBS settings.
+
+YouTube through the PC: cinema_chrome.py plays a YouTube link in a hidden Chrome signed in to the clan PC's YouTube
+(Premium: no ads) and sends that tab into MediaMTX over WebRTC (path "yt", this PC only).
 """
 import hashlib
 import json
@@ -33,6 +37,8 @@ import urllib.request
 
 from flask import Response, abort, jsonify, request, send_file
 
+from cinema_chrome import player as yt_player
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)
 FOLDER = os.environ.get("ACE_CINEMA_DIR") or os.path.join(os.path.dirname(SITE), "cinema")
@@ -47,11 +53,12 @@ MEDIAMTX = os.environ.get("ACE_MEDIAMTX") or os.path.join(os.path.dirname(SITE),
 MTX_API = "http://127.0.0.1:9997"
 MTX_HLS = "http://127.0.0.1:8888"
 LIVE_PATH = "cinema"
+YT_PATH = "yt"                    # YouTube from this PC's own Chrome (cinema_chrome.py)
 HLS_FILE = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 
 _lock = threading.Lock()
 _scan = {"at": 0.0, "videos": [], "by_id": {}}
-_live = {"on": False, "at": 0.0, "configured": False}
+_live = {"on": False, "at": 0.0, "configured": False, "yt": False}
 README = """ACE Cinema videos
 =================
 
@@ -236,8 +243,14 @@ hlsAlwaysRemux: yes
 hlsVariant: fmp4
 hlsSegmentCount: 7
 hlsSegmentDuration: 1s
-webrtc: no
+webrtc: yes
+webrtcAddress: 127.0.0.1:8889
+webrtcLocalUDPAddress: 127.0.0.1:8189
+webrtcLocalTCPAddress: ""
+webrtcIPsFromInterfaces: no
+webrtcAdditionalHosts: [127.0.0.1]
 srt: no
+moq: no
 playback: no
 authMethod: internal
 authInternalUsers:
@@ -253,8 +266,15 @@ authInternalUsers:
   permissions:
   - action: publish
     path: {LIVE_PATH}
+- user: chrome
+  pass: "{key}"
+  ips: ['127.0.0.1', '::1']
+  permissions:
+  - action: publish
+    path: {YT_PATH}
 paths:
   {LIVE_PATH}: {{}}
+  {YT_PATH}: {{}}
 """
 
 
@@ -277,6 +297,7 @@ def start_mediamtx(log, keep_with_us=None):
     if keep_with_us:
         keep_with_us(proc)
     _live["configured"] = True
+    yt_player.configure(stream_key(), log, keep_with_us)
     log("cinema live streams on: OBS -> rtmp://127.0.0.1:1935 (key in server/saved/cinema/stream-key.txt)")
     return proc
 
@@ -284,20 +305,21 @@ def start_mediamtx(log, keep_with_us=None):
 def live_loop(sleep):
     """Ask MediaMTX every few seconds whether OBS is streaming."""
     while True:
-        on = False
+        on = yt = False
         if _live["configured"]:
             try:
                 with urllib.request.urlopen(f"{MTX_API}/v3/paths/list", timeout=2) as r:
                     items = json.loads(r.read().decode("utf-8")).get("items") or []
                     on = any(i.get("name") == LIVE_PATH and i.get("ready") for i in items)
+                    yt = any(i.get("name") == YT_PATH and i.get("ready") for i in items)
             except (OSError, ValueError, urllib.error.URLError):
-                on = False
-        _live.update(on=on, at=time.time())
+                on = yt = False
+        _live.update(on=on, yt=yt, at=time.time())
         sleep(3)
 
 
 def live_status():
-    return {"on": bool(_live["on"]), "configured": bool(_live["configured"])}
+    return {"on": bool(_live["on"]), "configured": bool(_live["configured"]), "yt": yt_player.public(_live["yt"])}
 
 
 # ---- Routes ---------------------------------------------------------------------------------------------------------
@@ -329,9 +351,26 @@ def register(app, log):
     @app.route("/api/cinema/hls/<name>")
     def cinema_hls(name):
         """The live stream's playlists and pieces, passed through from MediaMTX."""
+        return hls(LIVE_PATH, name)
+
+    @app.route("/api/cinema/yt/<name>")
+    def cinema_yt(name):
+        """YouTube from this PC's Chrome, the same way."""
+        return hls(YT_PATH, name)
+
+    @app.route("/api/cinema/admin/youtube/close", methods=["POST"])
+    def cinema_admin_youtube_close():
+        """Close the cinema's Chrome, so the sign-in window can open its profile (cinema_chrome.py --sign-in)."""
+        if not from_this_pc():
+            abort(403)
+        yt_player.close()
+        log("cinema youtube: closed its Chrome for signing in")
+        return jsonify(ok=True)
+
+    def hls(path, name):
         if not HLS_FILE.match(name) or not _live["configured"]:
             abort(404)
-        url = f"{MTX_HLS}/{LIVE_PATH}/{name}"
+        url = f"{MTX_HLS}/{path}/{name}"
         if request.query_string:
             url += "?" + request.query_string.decode("latin-1")
         try:
