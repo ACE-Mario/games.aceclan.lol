@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205b";
-import { makeKit } from "./kit.js?v=20261205b";
+import { makeKit } from "./kit.js?v=20261205d";
 import { Voice } from "./voice.js";
 import { makeGfx, TIERS } from "./gfx.js?v=20261205b";
 import { makeAudio } from "./audio.js?v=20261205b";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205b";
 
-const V = "20261205b";
+const V = "20261205d";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
