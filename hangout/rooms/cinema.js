@@ -1,9 +1,9 @@
 // The Cinema: at the far end of the Hallway. A big screen everyone in the room watches together (hangout/screen.js):
 // videos from the cinema folder on the clan PC, YouTube links (website only) and the OBS live stream, kept in sync
-// by the hangout server. Rows of velvet seats (E to sit), curtains, a projector beam, and the lights go down when
+// by the hangout server. Rows of velvet seats (E to sit), curtains, and the lights go down when
 // something's playing. The bar at the bottom has play/pause, skipping around, the queue, volume and Focus mode
 // (the video full screen and flat, still in sync).
-import { SharedScreen } from "../screen.js?v=20261205a";
+import { SharedScreen } from "../screen.js?v=20261205c";
 
 export default {
   id: "cinema",
@@ -14,7 +14,10 @@ export default {
     const north = -D / 2, south = D / 2;
     const back = kit.engine.hasArea("hallway") ? "hallway" : "lounge";
     kit.sky("#050409");
-    if (kit.music) kit.music("off");                  // the film is the sound here (background music, once the Hangout has it)
+    if (kit.music) kit.music("off");
+    // No bloom in here: it washed the film out and spilled light over the seats. (The graphics code draws a room with
+    // noPost set straight, without bloom or floor reflections.)
+    kit.onEnter(() => { const R = window.hangout && window.hangout.room; if (R) R.noPost = true; });                  // the film is the sound here (background music, once the Hangout has it)
 
     // ---- Shell ----
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: carpet(THREE), roughness: 1 }),
@@ -62,7 +65,6 @@ export default {
         spill.intensity = dim * 14;
         if (col) spill.color.setRGB(0.35 + col[0] * 0.65, 0.35 + col[1] * 0.65, 0.35 + col[2] * 0.65);
       }
-      beamMat.opacity = 0.05 * dim;
     };
     const screen = new SharedScreen(kit, { w: SW, h: SH, x: 0, y: SY, z: SZ, onLights: lights });
 
@@ -80,18 +82,9 @@ export default {
       }
     }
 
-    // ---- Projector booth at the back, with a beam to the screen ----
+    // ---- Projector booth at the back ----
     kit.box({ x: 0, z: south - 0.6, y: 6.4, w: 4, d: 1.2, h: 2.4, color: "#140a10" });
     kit.box({ x: 0, z: south - 1.22, y: 7.2, w: 1.2, d: 0.05, h: 0.7, material: kit.glow("#fff3bf", 1.2), shadow: false });
-    const from = new THREE.Vector3(0, SY, SZ + 0.05), to = new THREE.Vector3(0, 7.55, south - 1.25);
-    const beamLen = from.distanceTo(to);
-    const beamMat = new THREE.MeshBasicMaterial({ color: "#d8e4ff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
-    const beamGeo = new THREE.ConeGeometry(SW / 2 * Math.SQRT2, beamLen, 4, 1, true, Math.PI / 4);
-    beamGeo.scale(1, 1, 9 / 16);                          // the screen's shape at the wide end
-    const beam = new THREE.Mesh(beamGeo, beamMat);        // the point (top of the cone) at the projector
-    beam.position.copy(from).add(to).multiplyScalar(0.5);
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-    kit.add(beam);
 
     // ---- Door, ticket stand and snacks ----
     kit.door({ to: back, id: "cinema.main", x: 0, z: south, facing: Math.PI, color: "#ff4655", label: back === "hallway" ? "Hallway" : "Lounge" });
