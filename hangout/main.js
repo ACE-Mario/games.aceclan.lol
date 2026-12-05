@@ -9,7 +9,7 @@ import { makeGfx, TIERS } from "./gfx.js";
 import { makeAudio } from "./audio.js";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js";
 
-const V = "20261204g";
+const V = "20261204i";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
