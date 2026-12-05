@@ -126,6 +126,9 @@ export class SharedScreen {
     let acc = 0;
     kit.onFrame((dt, t) => {
       if (this.cur && this.cur.kind === "yt" && this.ytBox && !this.focusOn) this.placeYT();
+      // Draw the newest video frame onto the screen every frame. (VideoTexture waits for the browser to say a new frame
+      // was shown, and Chrome stops saying so for a video hidden behind the 3D view, so the screen froze.)
+      if (this.vtex && this.video && this.video.readyState >= 2 && !this.video.paused) this.vtex.needsUpdate = true;
       acc += dt;
       if (acc > 0.4) { acc = 0; this.sync(); this.drawBar(); }
       if (this.poster.dirty || (!this.cur && Math.floor(t) !== this.poster.sec)) { this.poster.sec = Math.floor(t); this.poster.draw(t); }
@@ -488,10 +491,14 @@ export class SharedScreen {
     // Where the video element lives: behind the 3D view normally (it only feeds the screen's texture), full screen in focus mode.
     this.stage = document.createElement("div");
     this.stage.className = "cine-stage";
-    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div>`;
+    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-fill" title="Fill the screen (crops the edges) or fit the whole picture">⤢ Fill</button><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div>`;
     document.body.appendChild(this.stage);
     if (this.video) this.stage.appendChild(this.video);
     this.stage.querySelector(".cf-x").addEventListener("click", () => this.exitFocus());
+    const fillBtn = this.stage.querySelector(".cf-fill");
+    const setFill = on => { this.stage.classList.toggle("fill", on); fillBtn.textContent = on ? "⤡ Fit" : "⤢ Fill"; this.Live?.store?.set("ace-cinema-fill", on ? "1" : ""); };
+    setFill(!!this.Live?.store?.get("ace-cinema-fill"));
+    fillBtn.addEventListener("click", () => setFill(!this.stage.classList.contains("fill")));
 
     const bar = this.bar = document.createElement("div");
     bar.className = "cine-bar";

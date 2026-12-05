@@ -229,9 +229,12 @@ html.in-discord .brand { pointer-events: none; }
 .cine-yt { position: fixed; left: 0; top: 0; z-index: 0; transform-origin: 0 0; pointer-events: none; background: #000; }
 .cine-yt iframe { width: 100%; height: 100%; border: 0; display: block; }
 .cine-yt.focus { z-index: 46; inset: 0; width: 100vw !important; height: 100vh !important; height: 100dvh !important; transform: none !important; }
-.cine-stage { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #000; display: grid; place-items: center; }
-.cine-stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cine-stage { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: -1; pointer-events: none; background: #000; }
+.cine-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .cine-stage.focus { z-index: 45; pointer-events: auto; }
+.cine-stage.fill video { object-fit: cover; }
+.cine-focus-bar .cf-fill { margin-left: auto; }
+.cine-focus-bar .cf-fill + .btn { margin-left: 0; }
 .cine-stage.focus.is-yt video { visibility: hidden; }
 .cine-focus-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: none; align-items: center; gap: 12px;
   padding: max(10px, env(safe-area-inset-top)) 16px 26px; background: linear-gradient(rgba(0, 0, 0, .7), transparent); opacity: 0; transition: opacity .3s; }
