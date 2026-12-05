@@ -18,6 +18,11 @@
   // For now the table is just the battle map: tokens, health and fog of war. The chat and dice, turn order,
   // character sheets and notes are all still here (and on the server); set this to true to bring them back.
   const EXTRAS = false;
+  // Inside the ACE Hangout's Tabletop room (hangout/rooms/tabletop.js) the page sits in a frame: the 3D table copies this
+  // canvas onto its top ("table view": just the map, filling the frame), and Play shows the page as it is.
+  const EMBED = (q => q.get("embed") === "1" && q.get("table") === "3d")(new URLSearchParams(location.search));
+  let tableView = EMBED, paints = 0;
+  const embedHooks = [];
   const MONSTERS = [
     ["Commoner", 4, 10, 0, 1], ["Kobold", 5, 12, 2, 1], ["Goblin", 7, 15, 2, 1], ["Giant rat", 7, 12, 2, 1],
     ["Cultist", 9, 12, 1, 1], ["Bandit", 11, 12, 1, 1], ["Guard", 11, 16, 1, 1], ["Wolf", 11, 13, 2, 1],
@@ -131,6 +136,7 @@
     let img = images.get(name);
     if (!img) {
       img = new Image();
+      if (EMBED) img.crossOrigin = "anonymous";   // the 3D table copies this canvas, so it mustn't be "tainted"
       img.onload = () => { redraw(); if (act === null) refreshSceneEdit(); };
       img.src = assetUrl(name);
       images.set(name, img);
@@ -240,6 +246,9 @@
   let pendingSlug = "", camps = [], listTimer = 0, serverUp = false;
   function startError(msg) { $("startError").textContent = msg || ""; $("startError").hidden = !msg; }
   function showStart(s, error) {
+    if (EMBED) {                                  // the 3D table shows what went wrong instead of the campaign list
+      try { parent.postMessage({ type: "ace-table-error", error: error || "" }, location.origin); } catch { /* not framed */ }
+    }
     $("gameView").hidden = true;
     $("startView").hidden = false;
     document.body.classList.remove("on-table", "is-dm");
@@ -321,6 +330,11 @@
     });
     $("campSearch").addEventListener("input", renderList);
     const s = cleanSlug(new URLSearchParams(location.search).get("c"));
+    if (EMBED && s && window.io) {
+      if (!AceLive.name()) AceLive.setName("Adventurer");
+      play({ slug: s });
+      return;
+    }
     if (s && AceLive.name() && window.io) play({ slug: s });
     else {
       showStart(s);
@@ -525,10 +539,11 @@
     if (sel && !picked.has(sel)) sel = [...picked].pop() || null;
     if (pendingImport && s.dm && slug) { const t = pendingImport; pendingImport = null; setTimeout(() => uploadCamp(t), 0); }
     if (firstState && !EXTRAS) { setTab(s.dm ? "scenes" : "room"); if (!s.dm) setPanel(false); }
-    if (firstState || switched || (moved && viewSc === s.active)) { fitView(); firstState = false; }
+    if (firstState || switched || (moved && viewSc === s.active) || tableView) { fitView(); firstState = false; }
     renderAll(old);
     renderCut(old);
     if (wantAny && !s.playAs && s.dm) { wantAny = false; setAsPlayer(true); }
+    for (const f of embedHooks) { try { f(s, old); } catch (e) { console.error(e); } }
   }
   function renderAll(old) {
     $("campTitle").textContent = S.camp.name;
@@ -580,12 +595,21 @@
     dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(viewport.clientWidth * dpr);
     canvas.height = Math.round(viewport.clientHeight * dpr);
+    if (tableView) fitView();
     redraw();
   }
   const panelW = () => (innerWidth > 860 && $("panel").offsetWidth ? $("panel").offsetWidth + 20 : 0);   // "closed" only hides it on small screens
   function fitView() {
     const sc = scene();
     if (!sc) return;
+    if (tableView) {                              // the 3D table: the whole map, as big as it fits
+      const W = viewport.clientWidth, H = viewport.clientHeight;
+      cam.z = Math.max(1, Math.min(ZMAX, Math.min((W - 12) / sc.cols, (H - 12) / sc.rows)));
+      cam.x = sc.cols / 2 - W / 2 / cam.z;
+      cam.y = sc.rows / 2 - H / 2 / cam.z;
+      redraw();
+      return;
+    }
     const w = viewport.clientWidth - panelW() - 80, h = viewport.clientHeight - 100;
     cam.z = Math.max(ZMIN, Math.min(80, Math.min(w / sc.cols, h / sc.rows)));
     cam.x = sc.cols / 2 - (w / 2 + 70) / cam.z;
@@ -651,9 +675,10 @@
   }
   function paint() {
     frame = 0;
+    paints++;
     const W = canvas.width, H = canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#0a0b0f";
+    ctx.fillStyle = tableView ? "#120d09" : "#0a0b0f";
     ctx.fillRect(0, 0, W, H);
     const sc = scene();
     if (!sc) return;
@@ -4808,7 +4833,63 @@
     initRoom();
     setTool("select");
     if (!EXTRAS) setTab("room");
+    if (EMBED) initEmbed();
     initStart();
+  }
+
+  // ---- In the ACE Hangout (a frame on the 3D Tabletop room) ------------------------------------
+  function initEmbed() {
+    document.body.classList.add("tt-embed", "tt-tableview");
+    const back = document.querySelector(".tt-top a.tb");
+    if (back) {
+      back.title = "Back to the 3D table (Esc)";
+      back.setAttribute("aria-label", "Back to the 3D table");
+      back.addEventListener("click", e => { e.preventDefault(); toParent({ type: "ace-table-back" }); });
+    }
+    addEventListener("keydown", e => {               // Esc with nothing else open goes back to the table
+      if (e.key !== "Escape" || tableView || act || document.querySelector(".tt-modal:not([hidden])")) return;
+      toParent({ type: "ace-table-back" });
+    });
+    const toParent = m => { try { parent.postMessage(m, location.origin); } catch { /* not framed */ } };
+    window.aceTable = {
+      canvas,
+      get paints() { return paints; },
+      get state() { return S; },
+      get me() { return me; },
+      get table() { return tableView; },
+      isDm: () => isDm(),
+      scene: () => scene(),
+      /** Is something waiting for you on the full tabletop (a handout, a question, a sheet)? */
+      attention: () => !!document.querySelector(".tt-modal:not([hidden])") || !$("cutBars").hidden,
+      /** true: the 3D table's view (just the map, fitted). false: the full tabletop to play on. */
+      setTable(on) {
+        tableView = !!on;
+        document.body.classList.toggle("tt-tableview", tableView);
+        if (tableView && act) cancelAct();
+        resize();
+        if (tableView || firstState) fitView();
+        else if (S) { firstState = false; fitView(); }
+        if (!tableView) viewport.focus();
+      },
+      /** The scene as the table shows it: where each token stands on this canvas. */
+      view() {
+        const sc = scene();
+        if (!sc) return null;
+        return {
+          cols: sc.cols, rows: sc.rows, cam: { ...cam }, dpr, W: canvas.width, H: canvas.height, sc: sc.id,
+          tokens: sc.tokens.map(t => { const p = tokenPos(t); return { id: t.id, name: t.name, c: t.c, size: t.size, x: p.x, y: p.y,
+            hidden: !!t.hidden, hp: t.hp, mhp: t.mhp, owner: t.owner || "", img: picture(t.img) || null, icon: iconPath(t) || null }; }),
+        };
+      },
+      /** A dice roll on the server (fair for everyone): cb(error or null). */
+      roll(expr, label, opts = {}, cb) {
+        if (!socket) return cb && cb("Not at a campaign yet.");
+        socket.timeout(8000).emit("action", { type: "roll", expr, label, mode: opts.mode || "", to: opts.dm ? "dm" : null },
+          (err, res) => cb && cb(err ? "The game server didn't answer." : (res && res.error) || null));
+      },
+      onState(fn) { embedHooks.push(fn); if (S) fn(S, null); },
+    };
+    toParent({ type: "ace-table-ready" });
   }
   init();
 })();

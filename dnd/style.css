@@ -489,3 +489,7 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
   .tt-top .btn svg.ic, .tt-modebar button svg.ic { margin-right: 0; }
 }
 .tt-stack { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+
+/* Inside the ACE Hangout's 3D Tabletop room: "table view" is just the map, copied onto the 3D table top. */
+body.tt-tableview .tt-app > :not(#viewport), body.tt-tableview .tt-modal { display: none !important; }
+body.tt-tableview .tt-viewport { background: #120d09; box-shadow: none !important; pointer-events: none; }
