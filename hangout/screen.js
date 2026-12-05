@@ -58,7 +58,7 @@ function loadHls() {
   if (window.Hls) return Promise.resolve(window.Hls);
   if (!hlsLib) hlsLib = new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = new URL("../shared/vendor/hls.light.min.js?v=1.7.4", import.meta.url).href;
+    s.src = new URL("../shared/vendor/hls.min.js?v=1.7.4", import.meta.url).href;
     s.onload = () => resolve(window.Hls);
     s.onerror = () => { hlsLib = null; reject(new Error("The live player didn't load.")); };
     document.head.appendChild(s);
@@ -491,10 +491,16 @@ export class SharedScreen {
     // Where the video element lives: behind the 3D view normally (it only feeds the screen's texture), full screen in focus mode.
     this.stage = document.createElement("div");
     this.stage.className = "cine-stage";
-    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-fill" title="Fill the screen (crops the edges) or fit the whole picture">⤢ Fill</button><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div>`;
+    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-sound" hidden>🔇 Sound on</button><button type="button" class="btn ghost cf-fill" title="Fill the screen (crops the edges) or fit the whole picture">⤢ Fill</button><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div>`;
     document.body.appendChild(this.stage);
     if (this.video) this.stage.appendChild(this.video);
     this.stage.querySelector(".cf-x").addEventListener("click", () => this.exitFocus());
+    this.stage.querySelector(".cf-sound").addEventListener("click", () => this.unmute());
+    // The browser starts a video muted until you've clicked or pressed a key. Any click or key in the cinema counts,
+    // so the sound comes on by itself the moment you move, instead of waiting for "Sound on".
+    const wake = () => { if (this.here && this.soundBlocked) this.unmute(); };
+    document.addEventListener("pointerdown", wake, true);
+    document.addEventListener("keydown", wake, true);
     const fillBtn = this.stage.querySelector(".cf-fill");
     const setFill = on => { this.stage.classList.toggle("fill", on); fillBtn.textContent = on ? "⤡ Fit" : "⤢ Fill"; this.Live?.store?.set("ace-cinema-fill", on ? "1" : ""); };
     setFill(!!this.Live?.store?.get("ace-cinema-fill"));
@@ -561,6 +567,7 @@ export class SharedScreen {
       q(".cb-seek").classList.toggle("off", !c || live);
       this.stage.querySelector(".cf-title").textContent = c ? c.title : "";
       this.stage.querySelector(".cf-live").hidden = !live;
+      this.stage.querySelector(".cf-sound").hidden = !this.soundBlocked;
     }
     if (!this.seeking) {
       q(".cb-range").value = d ? Math.round(t / d * 1000) : 0;
