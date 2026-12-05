@@ -17,6 +17,7 @@ import threading
 import time
 
 from flask import abort, jsonify, request
+import local_only
 
 HOURLY = int(os.environ.get("ACE_CASINO_HOURLY", "100"))
 MAX_BALANCE = 10 ** 12                      # a trillion: keeps numbers sane if Jerry gets carried away
@@ -450,13 +451,11 @@ def register(app, log):
     """HTTP routes: a player's own balance (the casino lobby), and Jerry's admin routes (this PC only)."""
     _load()
 
-    def from_this_pc():
-        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
-                and not request.headers.get("Origin"))
+    from_this_pc = local_only.from_this_pc
 
     @app.route("/api/wallet", methods=["POST"])
     def wallet_me():
-        d = request.get_json(force=True, silent=True) or {}          # text/plain: no CORS preflight
+        d = local_only.json_body()          # text/plain: no CORS preflight
         pid = str(d.get("playerId", ""))
         if not PLAYER_ID.match(pid):
             return jsonify(error="bad player"), 400

@@ -285,8 +285,9 @@ class BigBoard(SeatedGame):
         if s["round"] + 1 < len(s["rounds"]):
             self._deal(s, s["round"] + 1)
             here = self._here(room, s) or self._players(room, s)
-            low = min(s["scores"].get(p, 0) for p in here)
-            s["control"] = random.choice([p for p in here if s["scores"].get(p, 0) == low])
+            if here:                                     # everyone may have stepped out to watch
+                low = min(s["scores"].get(p, 0) for p in here)
+                s["control"] = random.choice([p for p in here if s["scores"].get(p, 0) == low])
             s["phase"] = "intro"
             s["until"] = time.time() + INTRO_SECONDS
             self._log(s, f"On to the Double Board! Every value is doubled. {self.seat_name_pid(room, s['control'])} "
