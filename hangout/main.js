@@ -2,17 +2,20 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES } from "./avatar.js";
-import { makeKit } from "./kit.js?v=20261205a";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205b";
+import { makeKit } from "./kit.js?v=20261205b";
 import { Voice } from "./voice.js";
+import { makeGfx, TIERS } from "./gfx.js?v=20261205b";
+import { makeAudio } from "./audio.js?v=20261205b";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205b";
 
-const V = "20261205a";
+const V = "20261205b";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
 const Live = window.AceLive;
 const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const WALK = 4.6, RUN = 7.2, RADIUS = 0.34, GRAVITY = 16, JUMP = 5.6;
+const WALK = 4.6, RADIUS = 0.34;
 const parentDC = (() => { try { return window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub ? window.parent.AceDiscord : null; } catch { return null; } })();
 
 // ---- Renderer -------------------------------------------------------------------------------------------------------
@@ -25,30 +28,42 @@ try {
   $("boot").innerHTML = `<div class="boot-card"><h1>ACE Hangout</h1><p>Your browser couldn't start 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.</p><a class="btn" href="../">Back to ACE Games</a></div>`;
   throw e;
 }
-let pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
-renderer.setPixelRatio(pixelRatio);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.4;
-renderer.shadowMap.enabled = !mobile;
-renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
+
+// ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
+const SETTINGS_KEY = "ace-hangout-settings";
+const settings = (() => {
+  const d = { move: "roblox", gfx: mobile ? "low" : DC ? "medium" : "high", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false };
+  try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
+})();
+if (!MOVES[settings.move]) settings.move = "roblox";
+if (!TIERS[settings.gfx]) settings.gfx = "medium";
+const saveSettings = () => Live.store.set(SETTINGS_KEY, JSON.stringify(settings));
+const style = () => MOVES[settings.move];
+
+const gfx = makeGfx({ renderer, scene, camera, mobile });
+const audio = makeAudio();
+audio.setVolume("music", settings.music);
+audio.setVolume("sfx", settings.sfx);
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
+  gfx.resize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = innerWidth < innerHeight ? 74 : 62;
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
+gfx.setTier(settings.gfx);
 resize();
 
 // ---- State ------------------------------------------------------------------------------------------------------------
 const store = Live.store;
 let look = (() => { try { return cleanLook(JSON.parse(store.get("ace-hangout-look") || "null") || randomLook()); } catch { return cleanLook(randomLook()); } })();
 const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
-const player = { x: 0, z: 0, y: 0, vy: 0, f: 0, speed: 0 };
-const cam = { yaw: 0, pitch: 0.32, dist: mobile ? 6.2 : 5.6, want: 5.6 };
+const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false };
+const cam = { yaw: 0, pitch: 0.32, dist: mobile ? 6.2 : 5.6, want: 5.6, cd: 5.6, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
   areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockN: 0, hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
@@ -58,10 +73,12 @@ const S = {
 me.avatar = new Avatar(look, me.name);
 me.avatar.tag.visible = false;            // you know your own name; your chat bubbles still show
 scene.add(me.avatar.group);
+gfx.hide(me.avatar.group);
 
 // ---- Rooms ------------------------------------------------------------------------------------------------------------
 const engine = {
   mobile,
+  get quality() { return gfx.tier; },
   hasArea: id => S.areas.has(id),
   areaName: id => S.areas.get(id)?.name || id,
   isHidden: game => S.hidden.has(game),
@@ -186,8 +203,10 @@ async function enterArea(id, from, toDoor) {
   scene.fog = R.sky?.fog ? new THREE.Fog(R.sky.color || "#0b0a12", R.sky.fog[0], R.sky.fog[1]) : null;
   const door = (toDoor && R.doors.find(d => d.id === toDoor)) || (from && R.doors.find(d => d.to === from));
   const at = door ? door.arrive : R.spawns[0] || { x: 0, z: 0, facing: 0 };
-  player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0;
-  cam.yaw = at.facing + Math.PI;
+  player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
+  cam.yaw = at.facing + Math.PI; cam.placed = false;
+  gfx.enterRoom(R);
+  audio.setMood(R.music || (["lounge", "arcade", "trophies", "casino"].includes(id) ? id : "chill"));
   S.doorCool = 0.8; S.onDoor = door || null;
   R.enters.forEach(fn => safe(fn));
   if (S.lastState) R.states.forEach(fn => safe(fn, S.lastState));
@@ -208,37 +227,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const keys = new Set();
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 const typing = () => { const a = document.activeElement; return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable); };
-// Roblox-style controls on a computer: WASD walks (relative to the camera), Space jumps, hold the RIGHT mouse
-// button to turn the camera (the cursor stays put), scroll or I/O to zoom (all the way in is first person),
-// Shift toggles shift lock (the camera locks to the mouse and you face where you look), left/right arrows turn the
-// camera, E uses things, / or Enter chats. The left mouse button stays free. Phones keep the joystick and drag-to-look.
+const frozen = () => !!(S.panel || S.editing || S.paused || S.focus || S.playing || S.settingsOpen);
+const fps = () => style().view === "first" && !(settings.move === "blocky" && cam.view);     // a first-person style right now
+// Controls on a computer. The Roblox style (the default): WASD walks relative to the camera, Space jumps, hold the RIGHT
+// mouse button to turn the camera, scroll or I/O to zoom (all the way in is first person), Shift toggles shift lock,
+// arrows turn the camera, double-tap W to sprint, C crouches. The first-person styles lock the mouse when you click and
+// use Shift to walk quietly. E uses things, / or Enter chats. Phones keep the joystick and drag-to-look.
+let lastTap = { k: "", t: 0 };
 addEventListener("keydown", e => {
   if (S.playing) return;                                    // the game over the Hangout has the keyboard
   if (typing()) {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
   }
+  if (S.settingsOpen && e.key === "Escape") { closeSettings(); return; }
   if (S.panel && e.key === "Escape") { S.panel.close(); return; }
   if (S.focus && e.key === "Escape") { endFocus(true); return; }
-  if (S.panel || S.editing) return;
+  if (S.panel || S.editing || S.playing || S.settingsOpen) return;
   const k = e.key.toLowerCase();
-  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { keys.add(k); e.preventDefault(); }
+  if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift", "c", "control"].includes(k)) { keys.add(k); if (k !== "shift" && k !== "control") e.preventDefault(); }
   if (k === " " && !e.repeat) jump();
+  if (["w", "arrowup"].includes(k) && !e.repeat) {               // double-tap forward to sprint
+    const now = performance.now();
+    if (lastTap.k === "w" && now - lastTap.t < 300) player.sprint = true;
+    lastTap = { k: "w", t: now };
+  }
   if (k === "e" || k === "f") useNearest();
   if (k === "enter" || k === "/" || k === "t") { e.preventDefault(); openChat(); }
   if (k === "m") toggleMute();
-  if (k === "shift" && !e.repeat && !mobile) toggleShiftLock();
-  if (k === "i") zoom(0.8);
-  if (k === "o") zoom(1.25);
+  if (k === "shift" && !e.repeat && !mobile && settings.move === "roblox") toggleShiftLock();
+  if ((k === "f5" || k === "v") && settings.move === "blocky") { e.preventDefault(); cycleView(); }
+  if (k === "i" && !fps()) zoom(0.8);
+  if (k === "o" && !fps()) zoom(1.25);
   if (/^[1-8]$/.test(k)) emote(Object.keys(EMOTES)[Number(k) - 1]);
 });
-addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+addEventListener("keyup", e => {
+  const k = e.key.toLowerCase();
+  keys.delete(k);
+  if (k === "shift") keys.delete("shift");
+});
 addEventListener("blur", () => { keys.clear(); S.rmb = false; });
 
 const MIN_ZOOM = 0.5, MAX_ZOOM = 14;
-const firstPerson = () => cam.want <= 0.6;
+const firstPerson = () => fps() || (style().view !== "first" && cam.want <= 0.6);
 const locked = () => document.pointerLockElement === canvas;
-const wantLock = () => !S.focus && (S.rmb || S.shiftLock || firstPerson());
+const wantLock = () => !S.focus && (S.rmb || S.shiftLock || firstPerson() || (settings.move === "blocky"));
 function lock() {
   if (locked() || mobile) return;
   try {
@@ -248,6 +281,7 @@ function lock() {
 }
 function unlock() { if (locked() && !wantLock()) document.exitPointerLock(); }
 function zoom(f) {
+  if (fps() || (settings.move === "blocky")) return;
   let z = cam.want * f;
   if (f < 1 && z < 1.1) z = MIN_ZOOM;                   // snap into first person
   if (f > 1 && cam.want <= MIN_ZOOM + 0.01) z = 1.6;     // and back out
@@ -262,6 +296,14 @@ function toggleShiftLock() {
   toast(S.shiftLock ? "Shift lock on: the camera follows your mouse. Shift again to turn it off." : "Shift lock off", 1800);
   drawCrosshair();
 }
+// The block-game style: first person, behind you, in front of you.
+function cycleView() {
+  cam.view = (cam.view + 1) % 3;
+  cam.want = cam.view ? 4.2 : MIN_ZOOM;
+  cam.cd = cam.view ? 1.2 : 0;
+  toast(["First person", "Third person", "Facing you"][cam.view], 1000);
+  drawCrosshair();
+}
 function drawCrosshair() {
   let c = $("crosshair");
   if (!c) { c = document.createElement("div"); c.id = "crosshair"; c.className = "crosshair"; document.body.appendChild(c); }
@@ -271,15 +313,26 @@ function drawCrosshair() {
 document.addEventListener("pointerlockchange", () => {
   if (!locked() && S.shiftLock && !S.rmb) { S.shiftLock = false; drawCrosshair(); }   // Esc lets go of shift lock too
 });
+/** Apply a movement style: the first-person ones zoom right in, the others back out. */
+function applyMove() {
+  const st = style();
+  if (S.shiftLock && settings.move !== "roblox") { S.shiftLock = false; }
+  cam.view = 0;
+  if (st.view === "first") { cam.want = MIN_ZOOM; cam.cd = 0; }
+  else if (cam.want <= 0.6) { cam.want = 5.6; }
+  player.sprint = false;
+  drawCrosshair();
+}
 
 const drags = new Map();
 canvas.addEventListener("pointerdown", e => {
-  if (S.editing) return;
+  if (S.editing || S.settingsOpen) return;
+  audio.start();
   if ((e.pointerType !== "mouse" || e.button === 0) && pick(e, "clicks", true)) return;   // a room's touchable screen
   if (S.focus) return;
   if (e.pointerType === "mouse") {
     if (e.button === 2) { S.rmb = true; lock(); }
-    else if (e.button === 0 && (firstPerson() || S.shiftLock)) lock();      // a click takes the mouse back after Esc
+    else if (e.button === 0 && wantLock()) lock();      // a click takes the mouse back after Esc
     return;
   }
   canvas.setPointerCapture(e.pointerId);
@@ -287,10 +340,10 @@ canvas.addEventListener("pointerdown", e => {
 });
 document.addEventListener("mousemove", e => {
   if (e.target === canvas && !S.rmb && !locked()) hoverAt(e);
-  if (S.editing || S.focus || !(S.rmb || locked())) return;
-  const k = 0.0042;
+  if (S.editing || S.focus || S.settingsOpen || !(S.rmb || locked())) return;
+  const k = 0.0042 * settings.sens;
   cam.yaw -= (e.movementX || 0) * k;
-  cam.pitch = clamp(cam.pitch + (e.movementY || 0) * k, firstPerson() ? -1.35 : -0.6, firstPerson() ? 1.35 : 1.3);
+  cam.pitch = clamp(cam.pitch + (e.movementY || 0) * k * (settings.invert ? -1 : 1), firstPerson() ? -1.45 : -0.6, firstPerson() ? 1.45 : 1.3);
 });
 addEventListener("mouseup", e => { if (e.button === 2 && S.rmb) { S.rmb = false; unlock(); } });
 canvas.addEventListener("pointermove", e => {
@@ -302,24 +355,29 @@ canvas.addEventListener("pointermove", e => {
     d.x = e.clientX; d.y = e.clientY;
     const [a2, b2] = [...drags.values()];
     const after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
-    cam.want = clamp(cam.want * (before / Math.max(1, after)), 2.4, 11);
+    if (!fps()) cam.want = clamp(cam.want * (before / Math.max(1, after)), 2.4, 11);
     return;
   }
-  const k = 0.0075;
+  const k = 0.0075 * settings.sens;
   cam.yaw -= (e.clientX - d.x) * k;
-  cam.pitch = clamp(cam.pitch + (e.clientY - d.y) * k * 0.8, -0.05, 1.25);
+  cam.pitch = clamp(cam.pitch + (e.clientY - d.y) * k * 0.8 * (settings.invert ? -1 : 1), firstPerson() ? -1.3 : -0.05, firstPerson() ? 1.3 : 1.25);
   d.x = e.clientX; d.y = e.clientY;
 });
 const endDrag = e => drags.delete(e.pointerId);
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
-canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : 0.89); }, { passive: false });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (settings.move === "source") { if (!frozen()) { player.buffer = style().buffer; player.wheelJump = 0.15; } return; }   // scroll to bunny hop
+  zoom(e.deltaY > 0 ? 1.12 : 0.89);
+}, { passive: false });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 
 // Phone joystick: the left part of the screen.
 const pad = $("joyZone"), knob = $("joyKnob"), base = $("joyBase");
 pad.addEventListener("pointerdown", e => {
   if (joy.id !== null) return;
+  audio.start();
   if (S.focus) endFocus(true);                         // pushing the stick walks away from a screen
   joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
   pad.setPointerCapture(e.pointerId);
@@ -343,20 +401,22 @@ const joyEnd = e => {
 pad.addEventListener("pointerup", joyEnd);
 pad.addEventListener("pointercancel", joyEnd);
 
-function jump() { if (player.y <= 0.001) { player.vy = JUMP; } }
-$("jumpBtn").addEventListener("click", jump);
+function jump() { if (!frozen()) player.buffer = style().buffer; }
+$("jumpBtn").addEventListener("pointerdown", e => { e.preventDefault(); jump(); player.touchJump = 0.25; });
 $("useBtn").addEventListener("click", useNearest);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const angleTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
 // ---- Moving and bumping into things ---------------------------------------------------------------------------------
-function collide(x, z) {
+// Blocks are boxes standing on the floor (b.h tall). Anything no higher than your feet plus a small step is something
+// you can walk up onto, and you can jump onto the rest if it's low enough.
+function collide(x, z, y = player.y, stepUp = 0.04) {
   const R = S.R;
   if (!R) return [x, z];
   for (let pass = 0; pass < 3; pass++) {
     for (const b of R.blocks) {
-      if (player.y > b.h) continue;                       // jumped on top of something low
+      if (y + stepUp >= b.h) continue;                    // on top of it, or it's a step
       const cx = clamp(x, b.x - b.hw, b.x + b.hw), cz = clamp(z, b.z - b.hd, b.z + b.hd);
       const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
       if (d2 >= RADIUS * RADIUS) continue;
@@ -370,10 +430,26 @@ function collide(x, z) {
   }
   return [x, z];
 }
+/** The highest thing under you that's no higher than y (the floor is 0). */
+function groundAt(x, z, y) {
+  let g = 0;
+  const R = S.R;
+  if (!R) return 0;
+  const m = RADIUS * 0.55;
+  for (const b of R.blocks) {
+    if (b.h > y + 0.001 || b.h <= g || b.h > 2.6) continue;
+    if (Math.abs(x - b.x) <= b.hw + m && Math.abs(z - b.z) <= b.hd + m) g = b.h;
+  }
+  return g;
+}
+const world = { collide, groundAt };
 
+let stepDist = 0;
 function step(dt) {
+  const st = style();
   let ix = 0, iz = 0;
-  if (!S.panel && !S.editing && !S.paused && !S.focus && !typing()) {
+  const live = !frozen() && !typing();
+  if (live) {
     if (keys.has("w") || keys.has("arrowup")) iz += 1;
     if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
     if (keys.has("a")) ix -= 1;
@@ -381,38 +457,57 @@ function step(dt) {
     if (keys.has("arrowleft")) cam.yaw += 2.4 * dt;            // arrows turn the camera, like Roblox
     if (keys.has("arrowright")) cam.yaw -= 2.4 * dt;
     ix += joy.x; iz -= joy.y;
-  }
-  const len = Math.hypot(ix, iz);
-  const run = len > 0.95 && joy.id !== null;
-  const faceCamera = S.shiftLock || firstPerson();
-  let moving = 0;
+  } else if (S.focus || S.panel || S.playing) { player.buffer = 0; }
+  const len = Math.min(1, Math.hypot(ix, iz));
+  if (len < 0.1 && joy.id === null) player.sprint = false;     // a double-tap sprint lasts until you stop
+  const joyRun = joy.id !== null && Math.hypot(joy.x, joy.y) > 0.95;
+  const crouch = live && (keys.has("c") || keys.has("control") || (keys.has("shift") && settings.move === "blocky"));
+  const slow = live && keys.has("shift") && (settings.move === "tactical" || settings.move === "source");
+  const faceCamera = S.shiftLock || firstPerson() || (settings.move === "blocky");
+  // which way "forward" is: away from the camera
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = -fz, rz = fx;
+  let wx = 0, wz = 0;
   if (len > 0.08) {
-    const n = Math.min(1, len);
-    ix /= len; iz /= len;
-    const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);           // straight ahead, away from the camera
-    const rx = -fz, rz = fx;
-    const dx = fx * iz + rx * ix, dz = fz * iz + rz * ix;
-    const sp = (run ? RUN : WALK) * n;
-    [player.x, player.z] = collide(player.x + dx * sp * dt, player.z + dz * sp * dt);
-    if (!faceCamera) player.f += angleTo(player.f, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
-    moving = sp / WALK;
-  } else {
-    [player.x, player.z] = collide(player.x, player.z);
+    const n = Math.min(1, Math.hypot(ix, iz));
+    const ux = ix / Math.hypot(ix, iz), uz = iz / Math.hypot(ix, iz);
+    wx = (fx * uz + rx * ux) * n; wz = (fz * uz + rz * ux) * n;
   }
+  if (crouch !== player.crouch && player.air && settings.move === "source") player.y += crouch ? 0.3 : -0.3;   // crouch-jump tucks your legs up
+  player.crouch = crouch;
+  player.wheelJump = Math.max(0, (player.wheelJump || 0) - dt);
+  player.touchJump = Math.max(0, (player.touchJump || 0) - dt);
+  const ev = stepMove(st, player, {
+    wx, wz, sprint: player.sprint || joyRun, crouch, slow,
+    jumpHeld: live && (keys.has(" ") || player.wheelJump > 0 || player.touchJump > 0), canJump: live,
+  }, dt, world);
+  const sp = Math.hypot(player.vx, player.vz);
+  // facing: where you're going, turned smoothly (or where you look, in first person and shift lock)
   if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * Math.min(1, dt * 20);
-  player.speed = moving;
-  player.vy -= GRAVITY * dt;
-  player.y = Math.max(0, player.y + player.vy * dt);
-  if (player.y === 0) player.vy = Math.max(0, player.vy);
+  else if (sp > 0.3 && !S.editing) player.f += angleTo(player.f, Math.atan2(player.vx, player.vz)) * Math.min(1, dt * st.turn);
+  player.speed = sp / WALK;
+  // feel: sounds, camera dip on landing
+  if (ev.jumped) audio.jump();
+  if (ev.landed) {
+    const hard = clamp(ev.landed / 9, 0.15, 1);
+    audio.land(hard);
+    cam.dip = Math.min(0.22, cam.dip + hard * 0.18);
+    player.landed = hard;
+  }
+  if (!player.air && sp > 0.6) {
+    stepDist += sp * dt;
+    const stride = crouch || slow ? 0.75 : 0.62 + sp * 0.05;
+    if (stepDist > stride) { stepDist = 0; if (!slow) audio.step(clamp(sp / 6, 0.35, 1), 0, 0, crouch); }
+  } else if (!player.air) stepDist = 0.5;
   me.avatar.group.position.set(player.x, 0, player.z);
   me.avatar.group.rotation.y = player.f;
-  me.avatar.update(dt, moving, player.y);
+  me.avatar.update(dt, player.speed * (crouch ? 0.8 : 1), player.y, { air: player.air, vy: player.vy, crouch, landed: player.landed });
+  player.landed = 0;
 
   // doors
   S.doorCool = Math.max(0, S.doorCool - dt);
   const R = S.R;
   if (R && !S.entering) {
-    const on = R.doors.find(d => Math.hypot(d.x - player.x, d.z - player.z) < 1.0);
+    const on = R.doors.find(d => Math.hypot(d.x - player.x, d.z - player.z) < 1.0 && player.y < 1);
     if (on && on !== S.onDoor && S.doorCool <= 0) {
       if (on.open) enterArea(on.to, S.area, on.toDoor);
       else toast(`${on.label || "That room"} is coming soon.`);
@@ -440,14 +535,19 @@ function useNearest() {
 }
 
 // ---- Camera -------------------------------------------------------------------------------------------------------------
+// The camera follows a point that trails you slightly (quicker sideways than up and down, so jumps don't jolt it),
+// pulls in fast when something gets between it and you and eases back out after, widens a little when you sprint,
+// dips when you land, and in first person bobs gently with your steps.
 const ray = new THREE.Raycaster();
-const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3();
+const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector3();
 function placeCamera(dt) {
   if (S.editing) {                               // looking at your own avatar while you change it
-    const f = player.f, wide = innerWidth > 760, side = wide ? -0.9 : 0, dist = wide ? 3.4 : 4.6;
-    const cx = player.x + Math.sin(f) * dist + Math.cos(f) * side, cz = player.z + Math.cos(f) * dist - Math.sin(f) * side;
-    camera.position.lerp(want.set(cx, wide ? 1.55 : 1.3, cz), Math.min(1, dt * 6));
-    camera.lookAt(player.x + Math.cos(f) * side * 0.9, wide ? 1.2 : 0.05, player.z - Math.sin(f) * side * 0.9);   // phones: you stand above the panel
+    const f = player.f, wide = innerWidth > 760, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
+    const cx = player.x + Math.sin(f) * dist + Math.cos(f) * sd, cz = player.z + Math.cos(f) * dist - Math.sin(f) * sd;
+    camera.position.lerp(want.set(cx, player.y + (wide ? 1.55 : 1.3), cz), Math.min(1, dt * 6));
+    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + (wide ? 1.15 : 0.05), player.z - Math.sin(f) * sd * 0.9);
+    setFov(innerWidth < innerHeight ? 74 : 62, dt);
+    me.avatar.group.visible = true;
     return;
   }
   if (S.focus) {                                 // looking at a room's screen
@@ -458,34 +558,71 @@ function placeCamera(dt) {
     if (Math.abs(camera.fov - F.fov) > 0.05) { camera.fov += (F.fov - camera.fov) * k; camera.updateProjectionMatrix(); }
     head.set(player.x, 1.1 + player.y, player.z);  // hide yourself if you stand between the camera and the screen
     me.avatar.group.visible = segDist(head, camera.position, F.look) > 0.7;
+    cam.placed = false;
     return;
   }
-  if (S.fovBack) { camera.fov += (S.fovBack - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); if (Math.abs(camera.fov - S.fovBack) < 0.05) { camera.fov = S.fovBack; camera.updateProjectionMatrix(); S.fovBack = 0; } }
+  const st = style();
+  const sp = Math.hypot(player.vx, player.vz);
+  // the point we look at, smoothed
+  const eyeWant = player.crouch ? 1.15 : 1.62;
+  cam.eye += (eyeWant - cam.eye) * Math.min(1, dt * 12);
+  cam.dip += (0 - cam.dip) * Math.min(1, dt * 7);
+  const ty = player.y + (firstPerson() ? cam.eye : 1.5) - cam.dip;
+  if (!cam.placed) { cam.fx = player.x; cam.fy = ty; cam.fz = player.z; cam.placed = true; cam.cd = cam.want; }
+  const kxz = firstPerson() ? 1 : Math.min(1, dt * 18), ky = firstPerson() ? Math.min(1, dt * 22) : Math.min(1, dt * (player.air ? 6 : 12));
+  cam.fx += (player.x - cam.fx) * kxz; cam.fz += (player.z - cam.fz) * kxz; cam.fy += (ty - cam.fy) * ky;
+  // field of view: wider when sprinting
+  const base = firstPerson() ? settings.fov : innerWidth < innerHeight ? 74 : 62;
+  const kick = st.fovKick * clamp((sp - st.walk) / Math.max(0.5, st.sprint - st.walk), 0, 1);
+  setFov(base + kick, dt);
   cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 8);
-  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  dir.set(Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp).normalize();
-  const fp = firstPerson() && cam.dist < 1.2;
-  me.avatar.group.visible = !fp;
-  if (fp) {                                                  // first person: the camera is your eyes
-    head.set(player.x, 1.62 + player.y, player.z);
+  const yaw = cam.yaw + (cam.view === 2 ? Math.PI : 0), pitch = cam.view === 2 ? -cam.pitch * 0.6 + 0.15 : cam.pitch;
+  const cp = Math.cos(pitch), spp = Math.sin(pitch);
+  dir.set(Math.sin(yaw) * cp, spp, Math.cos(yaw) * cp).normalize();
+  if (firstPerson() && cam.dist < 1.2) {                                // first person: the camera is your eyes
+    me.avatar.group.visible = false;
+    cam.bobT += dt * (sp > 0.3 && !player.air ? 4 + sp * 1.2 : 0);
+    const bob = st.bob * Math.min(1, sp / 5) * (player.air ? 0 : 1);
+    head.set(cam.fx, cam.fy + Math.abs(Math.sin(cam.bobT)) * 0.05 * bob, cam.fz);
+    side.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(Math.sin(cam.bobT) * 0.025 * bob);
+    head.add(side);
     camera.position.copy(head);
     camera.lookAt(want.copy(head).addScaledVector(dir, -1));
+    camera.rotateZ(Math.sin(cam.bobT) * 0.004 * bob);
     return;
   }
-  head.set(player.x, 1.55 + player.y * 0.5, player.z);
+  head.set(cam.fx, cam.fy, cam.fz);
   if (S.shiftLock) head.add(want.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)).multiplyScalar(0.85));   // over the shoulder
+  // keep walls and big things out from between the camera and you: five rays (middle and four corners)
   let d = cam.dist;
   if (S.R && S.R.camBlockers.length) {
-    ray.set(head, dir);
-    ray.far = d;
-    const hit = ray.intersectObjects(S.R.camBlockers, false)[0];
-    if (hit) d = Math.max(0.8, hit.distance - 0.25);
+    side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.28);
+    upv.crossVectors(dir, side).normalize().multiplyScalar(0.2);
+    for (const off of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      tmp.copy(head).addScaledVector(side, off[0]).addScaledVector(upv, off[1]);
+      ray.set(tmp, dir);
+      ray.far = d + 0.3;
+      const hit = ray.intersectObjects(S.R.camBlockers, false)[0];
+      if (hit) d = Math.min(d, Math.max(0.35, hit.distance - 0.3));
+    }
   }
-  want.copy(head).addScaledVector(dir, d);
-  if (S.R?.bounds) { want.y = Math.min(want.y, S.R.bounds.h - 0.3); }
-  want.y = Math.max(0.4, want.y);
-  camera.position.lerp(want, Math.min(1, dt * 14));
+  if (d < cam.cd) cam.cd += (d - cam.cd) * Math.min(1, dt * 30);       // pull in fast
+  else cam.cd += (d - cam.cd) * Math.min(1, dt * 3.5);                  // ease back out
+  want.copy(head).addScaledVector(dir, cam.cd);
+  if (S.R?.bounds) {
+    want.y = Math.min(want.y, S.R.bounds.h - 0.3);
+    const bw = S.R.bounds.w / 2 - 0.25, bd = S.R.bounds.d / 2 - 0.25;   // never outside the room
+    want.x = clamp(want.x, -bw, bw); want.z = clamp(want.z, -bd, bd);
+  }
+  want.y = Math.max(0.35, want.y);
+  camera.position.copy(want);
   camera.lookAt(head);
+  me.avatar.group.visible = cam.cd > 0.75;
+}
+function setFov(f, dt) {
+  if (Math.abs(camera.fov - f) < 0.02) return;
+  camera.fov += (f - camera.fov) * Math.min(1, dt * 6);
+  camera.updateProjectionMatrix();
 }
 
 const segA = new THREE.Vector3(), segB = new THREE.Vector3();
@@ -560,6 +697,7 @@ function person(p) {
     o.avatar = new Avatar(p.look, p.name);
     o.avatar.group.visible = false;
     scene.add(o.avatar.group);
+    gfx.hide(o.avatar.group);
     S.people.set(p.id, o);
   }
   return o;
@@ -584,7 +722,7 @@ function onState(s) {
     o.avatar.setName(p.name);
     if (p.pos && !o.placed) { o.placed = true; Object.assign(o.cur, { x: p.pos[0], z: p.pos[1], f: p.pos[2] }); Object.assign(o.target, o.cur); }
   }
-  for (const [id, o] of S.people) if (!ids.has(id)) { scene.remove(o.avatar.group); o.avatar.dispose(); S.people.delete(id); voice?.drop(id); }
+  for (const [id, o] of S.people) if (!ids.has(id)) { scene.remove(o.avatar.group); gfx.unhide(o.avatar.group); o.avatar.dispose(); S.people.delete(id); voice?.drop(id); }
   if (voice?.on) voice.sync([...S.people.values()].filter(o => o.online && o.voice).map(o => o.id));
   // chat lines
   for (const c of s.chat || []) {
@@ -608,7 +746,7 @@ function onLive(d) {
     o.area = d.a;
     Object.assign(o.target, { x: d.p[0], z: d.p[1], f: d.p[2], y: d.y || 0 });
     if (!o.placed) { o.placed = true; Object.assign(o.cur, o.target); }
-    o.moving = d.m; o.seen = performance.now();
+    o.moving = d.m; o.k = d.k; o.seen = performance.now();
   } else if (d.t === "emo") {
     S.people.get(d.id)?.avatar.play(d.e);
   } else if (d.t === "sig") {
@@ -633,25 +771,38 @@ function updatePeople(dt) {
     const sp = Math.hypot(dx, dz) / Math.max(dt, 1e-3) / 10;
     o.avatar.group.position.set(o.cur.x, 0, o.cur.z);
     o.avatar.group.rotation.y = o.cur.f;
+    // what they're doing: newer servers pass k (1 in the air, 2 crouching, 4 going up); older ones only the height
+    const air = o.k != null ? !!(o.k & 1) : o.cur.y > 0.05, crouch = !!(o.k & 2);
+    const mv = o.moving ? clamp(typeof o.moving === "number" && o.moving > 1 ? o.moving : sp / WALK * 10, 0.6, 2) : 0;
+    if (mv && !air) {                         // their footsteps, quieter the further away
+      o.stepD = (o.stepD || 0) + mv * WALK * dt;
+      if (o.stepD > 0.7 + mv * 0.25) {
+        o.stepD = 0;
+        const ddx = o.cur.x - player.x, ddz = o.cur.z - player.z, dist = Math.hypot(ddx, ddz);
+        const pan = dist > 0.1 ? (ddx * Math.cos(cam.yaw) - ddz * Math.sin(cam.yaw)) / dist : 0;
+        audio.step(0.5, Math.max(1, dist), pan, crouch);
+      }
+    }
     const lvl = voice?.levelOf(o.id) || (S.dcSpeaking.get(o.id) ? 0.6 : 0);
     o.avatar.speaking += (lvl - o.avatar.speaking) * Math.min(1, dt * 12);
     o.avatar.voiceOn = o.voice;
-    o.avatar.update(dt, o.moving ? clamp(sp / WALK * 10, 0.6, 1.8) : 0, o.cur.y);
+    o.avatar.update(dt, mv, o.cur.y, { air, vy: o.k & 4 ? 1 : -1, crouch });
   }
   const mine = voice?.on ? voice.level : S.dcSpeaking.get(me.id) ? 0.6 : 0;
   me.avatar.speaking += (mine - me.avatar.speaking) * Math.min(1, dt * 12);
   me.avatar.voiceOn = !!voice?.on && !voice.muted;
 }
 
-let lastSent = { x: 0, z: 0, f: 0, m: 0, y: 0, t: 0 };
+let lastSent = { x: 0, z: 0, f: 0, m: 0, k: 0, y: 0, t: 0 };
 function sendMove(force) {
   if (!S.connected || !S.area) return;
   const now = performance.now();
-  const m = player.speed > 0.05 ? 1 : 0;
-  const changed = Math.abs(player.x - lastSent.x) > 0.02 || Math.abs(player.z - lastSent.z) > 0.02 || Math.abs(angleTo(lastSent.f, player.f)) > 0.03 || m !== lastSent.m || Math.abs(player.y - lastSent.y) > 0.05;
+  const m = player.speed > 0.05 ? Math.max(1, Math.round(player.speed * 10) / 10) : 0;          // 1 walking, more when running
+  const k = (player.air ? 1 : 0) | (player.crouch ? 2 : 0) | (player.vy > 0.5 ? 4 : 0);
+  const changed = Math.abs(player.x - lastSent.x) > 0.02 || Math.abs(player.z - lastSent.z) > 0.02 || Math.abs(angleTo(lastSent.f, player.f)) > 0.03 || m !== lastSent.m || k !== lastSent.k || Math.abs(player.y - lastSent.y) > 0.05;
   if (!force && (now - lastSent.t < 90 || (!changed && now - lastSent.t < 2500))) return;
-  lastSent = { x: player.x, z: player.z, f: player.f, m, y: player.y, t: now };
-  S.socket.emit("live", { t: "mv", p: [round(player.x), round(player.z), Math.round(player.f * 1000) / 1000], a: S.area, m, y: round(player.y) });
+  lastSent = { x: player.x, z: player.z, f: player.f, m, k, y: player.y, t: now };
+  S.socket.emit("live", { t: "mv", p: [round(player.x), round(player.z), Math.round(player.f * 1000) / 1000], a: S.area, m, k, y: round(player.y) });
 }
 const round = v => Math.round(v * 100) / 100;
 
@@ -969,14 +1120,17 @@ function openLook(first) {
   S.editing = true;
   document.body.classList.add("editing");
   const sw = (list, key) => list.map(c => `<button type="button" class="sw ${look[key] === c ? "on" : ""}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("");
-  const chip = (list, key) => list.map(v => `<button type="button" class="chip ${look[key] === v ? "on" : ""}" data-k="${key}" data-v="${v}">${v === "none" ? "No hat" : v[0].toUpperCase() + v.slice(1)}</button>`).join("");
+  const label = v => v === "none" ? "No hat" : v === "natural" ? "Their own" : v[0].toUpperCase() + v.slice(1);
+  const chip = (list, key) => list.map(v => `<button type="button" class="chip ${look[key] === v ? "on" : ""}" data-k="${key}" data-v="${v}">${label(v)}</button>`).join("");
+  const chars = CHARACTERS.map(c => `<button type="button" class="chip ${look.style === c.id ? "on" : ""}" data-k="style" data-v="${c.id}">${esc(c.name)}</button>`).join("");
   const nameLocked = !!(DC && DC.inDiscord && me.name);
   $("lookPanel").innerHTML = `
     <h1>${first ? "Welcome to the <span>Hangout</span>" : "Your look"}</h1>
     ${first ? `<p class="muted">Walk around with the clan, start games together at the arcade, and check the trophy room.</p>` : ""}
     <label class="field">Your name<input id="nameInput" maxlength="20" value="${esc(me.name)}" placeholder="Name the others will see" ${nameLocked ? "readonly" : ""}></label>
-    <div class="group"><h3>Body</h3><div class="row">${sw(BODY_COLORS, "body")}</div></div>
-    <div class="group"><h3>Details</h3><div class="row">${sw(ACCENT_COLORS, "accent")}</div></div>
+    <div class="group"><h3>Character</h3><div class="row">${chars}</div></div>
+    <div class="group"><h3>Top</h3><div class="row">${sw(BODY_COLORS, "body")}</div></div>
+    <div class="group"><h3>Trousers</h3><div class="row">${sw(ACCENT_COLORS, "accent")}</div></div>
     <div class="group"><h3>Skin</h3><div class="row">${sw(SKIN_COLORS, "skin")}</div></div>
     <div class="group"><h3>Hat</h3><div class="row">${chip(HATS, "hat")}</div></div>
     <div class="group"><h3>Face</h3><div class="row">${chip(FACES, "face")}</div></div>
@@ -993,7 +1147,7 @@ function openLook(first) {
       look = cleanLook({ ...look, [b.dataset.k]: b.dataset.v });
       p.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x => x.classList.toggle("on", x === b));
       me.avatar.setLook(look);
-      if (b.dataset.k === "hat" || b.dataset.k === "face") me.avatar.play("wave");
+      if (b.dataset.k === "hat" || b.dataset.k === "face" || b.dataset.k === "style") me.avatar.play("wave");
     }
   };
   $("lookRandom").onclick = () => { look = cleanLook(randomLook()); me.avatar.setLook(look); me.avatar.play("dance"); openLook(first); };
@@ -1019,6 +1173,70 @@ function openLook(first) {
   me.avatar.play("wave");
 }
 $("lookBtn").addEventListener("click", () => openLook(false));
+
+// ---- Settings: movement style, graphics, sound ----------------------------------------------------------------------------
+function openSettings() {
+  freeMouse();
+  keys.clear();
+  S.settingsOpen = true;
+  const seg = (key, list) => `<div class="seg">${list.map(([v, n]) => `<button type="button" class="${String(settings[key]) === String(v) ? "on" : ""}" data-set="${key}" data-v="${v}">${esc(n)}</button>`).join("")}</div>`;
+  const moves = MOVE_IDS.map(id => `<button type="button" class="move-card ${settings.move === id ? "on" : ""}" data-set="move" data-v="${id}"><b>${esc(MOVES[id].name)}</b><small>${esc(MOVES[id].blurb)}</small></button>`).join("");
+  const slider = (key, label, min, max, stepv) => `<label class="slide"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${stepv}" value="${settings[key]}" data-range="${key}"><output>${fmt(key, settings[key])}</output></label>`;
+  const P = $("settingsPanel");
+  P.innerHTML = `
+    <header><h2>Settings</h2><button type="button" class="x" id="settingsClose" aria-label="Close">✕</button></header>
+    <div class="set-body">
+      <h3>Movement style</h3>
+      <div class="moves">${moves}</div>
+      <p class="muted small">Only changes how you move on your screen. Everyone else sees you walk around as normal.</p>
+      <h3>Graphics</h3>
+      ${seg("gfx", Object.entries(TIERS).map(([k, t]) => [k, t.name]))}
+      <p class="muted small" id="gfxNote">${gfxNote()}</p>
+      <h3>Sound</h3>
+      ${slider("music", "Music and ambience", 0, 1, 0.05)}
+      ${slider("sfx", "Footsteps and effects", 0, 1, 0.05)}
+      <h3>Camera</h3>
+      ${slider("sens", "Mouse sensitivity", 0.3, 2.5, 0.05)}
+      ${slider("fov", "First-person field of view", 60, 100, 1)}
+      <label class="check"><input type="checkbox" data-check="invert" ${settings.invert ? "checked" : ""}> Invert looking up and down</label>
+    </div>`;
+  P.hidden = false;
+  requestAnimationFrame(() => P.classList.add("show"));
+  $("settingsClose").onclick = closeSettings;
+  P.onclick = e => {
+    const b = e.target.closest("[data-set]");
+    if (!b) return;
+    const key = b.dataset.set, v = b.dataset.v;
+    settings[key] = v;
+    saveSettings();
+    P.querySelectorAll(`[data-set="${key}"]`).forEach(x => x.classList.toggle("on", x === b));
+    if (key === "gfx") { gfx.setTier(v); resize(); $("gfxNote").textContent = gfxNote(); }
+    if (key === "move") applyMove();
+  };
+  P.oninput = e => {
+    const r = e.target.closest("[data-range]"), c = e.target.closest("[data-check]");
+    if (c) { settings[c.dataset.check] = c.checked; saveSettings(); return; }
+    if (!r) return;
+    const key = r.dataset.range, v = Number(r.value);
+    settings[key] = v;
+    r.nextElementSibling.textContent = fmt(key, v);
+    if (key === "music" || key === "sfx") audio.setVolume(key, v);
+    saveSettings();
+  };
+}
+function fmt(key, v) { return key === "fov" ? v + "°" : key === "sens" ? v.toFixed(2) + "×" : Math.round(v * 100) + "%"; }
+function gfxNote() {
+  return { low: "Fastest: no shadows or glow. Best for phones and older laptops.",
+    medium: "Shadows, glow on neon and screens, and the room's light on everything.",
+    high: "Soft shadows, glow, and shiny reflective floors. Needs a decent graphics card." }[gfx.tier];
+}
+function closeSettings() {
+  const P = $("settingsPanel");
+  S.settingsOpen = false;
+  P.classList.remove("show");
+  setTimeout(() => { if (!S.settingsOpen) P.hidden = true; }, 250);
+}
+$("settingsBtn").addEventListener("click", () => (S.settingsOpen ? closeSettings() : openSettings()));
 
 function showHelp() {
   if (store.get("ace-hangout-help")) return;
@@ -1053,14 +1271,19 @@ function frame() {
   }, dt);
   placeCamera(dt);
   sendMove(false);
-  renderer.render(scene, camera);
-  // Phones that struggle get fewer pixels.
+  audio.tick(dt);
+  gfx.render();
+  // Devices that struggle get fewer pixels, then a hint to lower the graphics.
   frames++; tAcc += dt;
   if (tAcc > 2) {
-    const fps = frames / tAcc;
+    const rate = frames / tAcc;
     frames = 0; tAcc = 0;
-    if (fps < 40 && pixelRatio > 0.9) { if (++slow >= 2) { pixelRatio = Math.max(0.85, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); slow = 0; } }
-    else slow = 0;
+    if (rate < 40 && !document.hidden) {
+      if (++slow >= 2) {
+        slow = 0;
+        if (!gfx.lower() && gfx.tier !== "low" && !S.gfxHinted) { S.gfxHinted = true; toast("Running slowly? Try a lower Graphics setting in Settings (the gear).", 6000); }
+      }
+    } else slow = 0;
   }
 }
 
@@ -1072,6 +1295,7 @@ window.hangout = {
   get socket() { return S.socket; },
   get connected() { return S.connected; },
   get voice() { return voice; },
+  settings, gfx, audio,
   me: () => ({ id: me.id, name: me.name, look }),
   /** Stop (true) or allow (false) walking with the keys and joystick, e.g. while a build menu is open. */
   pause(on) { S.paused = !!on; if (on) keys.clear(); },
@@ -1122,9 +1346,11 @@ document.body.classList.toggle("touch", mobile);
     $("boot").querySelector("p").textContent = "The hangout couldn't load. Reload the page to try again.";
     return;
   }
+  preloadStyle(look.style);
   $("boot").classList.add("gone");
   setTimeout(() => $("boot").remove(), 600);
   requestAnimationFrame(frame);
+  applyMove();
   if (me.name && store.get("ace-hangout-look")) { connect(); showHelp(); }   // been here before: straight in
   else openLook(true);
 })();

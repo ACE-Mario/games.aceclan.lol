@@ -183,6 +183,38 @@ html.in-discord .brand { pointer-events: none; }
 .crosshair.shift::before, .crosshair.shift::after { background: #ffe066; }
 .focus-exit { position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 18; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(11, 10, 18, .82); color: #fff; font: 700 15px Rajdhani, system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; backdrop-filter: blur(6px); }
 .focus-exit:hover { background: rgba(30, 28, 44, .92); }
+
+/* ---- Settings (movement style, graphics, sound) ---- */
+.settings-panel { position: fixed; z-index: 55; right: max(14px, env(safe-area-inset-right)); top: 62px; width: min(420px, calc(100vw - 28px));
+  max-height: calc(100dvh - 80px); display: flex; flex-direction: column; border-radius: 18px; background: rgba(14, 12, 24, .94);
+  border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); backdrop-filter: blur(14px);
+  opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .2s; }
+.settings-panel.show { opacity: 1; transform: none; }
+.settings-panel header { display: flex; align-items: center; padding: 14px 16px 6px; }
+.settings-panel header h2 { margin: 0; font: 700 22px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.settings-panel .x { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .08); cursor: pointer; }
+.set-body { overflow: auto; padding: 0 16px 16px; }
+.set-body h3 { margin: 16px 0 8px; font: 700 13px/1 var(--display); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+.set-body .small { font-size: 12.5px; margin: 8px 0 0; }
+.moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.move-card { text-align: left; padding: 10px 11px; border-radius: 12px; cursor: pointer; border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .05); display: flex; flex-direction: column; gap: 4px; transition: border-color .15s, background .15s; }
+.move-card b { font: 700 16px/1.1 var(--display); letter-spacing: .03em; }
+.move-card small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.move-card:hover { border-color: rgba(167, 139, 250, .6); }
+.move-card.on { border-color: var(--accent); background: rgba(124, 58, 237, .28); box-shadow: inset 0 0 0 1px var(--accent); }
+.seg { display: flex; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.seg button { flex: 1; height: 36px; border: 0; border-radius: 9px; background: none; cursor: pointer; font: 700 15px/1 var(--display) !important;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--muted) !important; }
+.seg button.on { background: var(--accent); color: #fff !important; box-shadow: 0 4px 14px rgba(124, 58, 237, .45); }
+.slide { display: grid; grid-template-columns: 1fr 52px; align-items: center; gap: 4px 10px; margin: 6px 0 10px; font-size: 14px; }
+.slide span { grid-column: 1 / -1; color: #e5e7eb; }
+.slide input { width: 100%; accent-color: var(--accent); }
+.slide output { text-align: right; font: 700 14px/1 var(--display); color: var(--muted); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+@media (max-width: 520px) { .settings-panel { top: auto; bottom: 10px; right: 10px; width: calc(100vw - 20px); max-height: 75dvh; } .moves { grid-template-columns: 1fr; } }
+
 /* A game started at a cabinet, open over the Hangout */
 .play-frame { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #0b0a12; opacity: 0; transition: opacity .22s; }
 .play-frame.show { opacity: 1; }

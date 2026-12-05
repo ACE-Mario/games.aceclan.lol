@@ -22,6 +22,9 @@ export default {
 
     kit.door({ to: "lounge", id: "trophies.east", x: W / 2, z: 0, facing: -Math.PI / 2, color: "#a78bfa" });
     kit.spawn({ x: 7, z: 0, facing: -Math.PI / 2 });
+    // potted palms in the corners
+    for (const [x, z] of [[10, 12], [10, -12], [-10, 12], [-10, -12]]) kit.prop("pottedPlant", { x, z, ry: x - z, scale: 4.4, colors: { wood: "#c89b3c", woodDark: "#7a5a1e", plant: "#2f9e44" }, block: { w: 0.8, d: 0.8, h: 2.6 } });
+    kit.music("trophies");
     // gold pilasters and a carpet runner
     for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) kit.box({ x: i * 4.4, z: side * (D / 2 - 0.08), w: 0.36, d: 0.16, h: H, color: "#8a6a2c", matOpts: { metalness: 0.6, roughness: 0.35 } });
     kit.rug({ x: 0, z: 0, w: W - 4, d: 3.2, color: "#7a1f2b" });
