@@ -1,5 +1,6 @@
 // The Lounge: where everyone arrives. Sofas round a holo table, a bar, a pool table, a night skyline,
-// and doors to the Arcade (east), the Trophy Room (west) and the Casino (north, once it's installed).
+// and doors to the Arcade (east), the Trophy Room (west), the Casino (north) and the Hallway (south), where every
+// other room has its own door.
 export default {
   id: "lounge",
   name: "Lounge",
@@ -29,6 +30,7 @@ export default {
     kit.door({ to: "arcade", id: "lounge.east", x: W / 2, z: 0, facing: -Math.PI / 2, color: "#ff4fd8" });
     kit.door({ to: "trophies", id: "lounge.west", x: -W / 2, z: 0, facing: Math.PI / 2, color: "#ffd43b" });
     kit.door({ to: "casino", id: "lounge.north", x: 0, z: -D / 2, facing: 0, color: "#40c057", label: "Casino" });
+    kit.door({ to: "hallway", id: "lounge.south", x: 0, z: D / 2, facing: Math.PI, color: "#3bc9db", label: "Hallway" });
     kit.spawn({ x: 0, z: 6.5, facing: Math.PI });
 
     // ---- Big neon sign ----
@@ -58,7 +60,8 @@ export default {
       ctx.fillText(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), 44, 240);
       const tips = ["Arcade is through the pink door: walk up to a cabinet to start a game for everyone",
         "The Trophy Room has the clan's best ever League games", "Turn on Voice and walk over to someone to talk",
-        "Press 1-8 for emotes. Try dancing on the sofa", "Press Enter to chat. Your words float over your head"];
+        "Press 1-8 for emotes. Try dancing on the sofa", "Press Enter to chat. Your words float over your head",
+        "The Hallway (south door) has a door for every room, and the Cinema at the far end"];
       ctx.fillStyle = "#e5e7eb"; ctx.font = "600 30px system-ui, sans-serif";
       wrap(ctx, tips[Math.floor(Date.now() / 8000) % tips.length], 44, 320, 720, 38);
     } });
@@ -120,11 +123,11 @@ export default {
 
     // ---- Night skyline windows on the south wall ----
     const sky = skyline(THREE);
-    for (const x of [-2.6, 2.6]) {
-      kit.box({ x, z: D / 2 - 0.12, y: 1.5, w: 4.4, h: 3.0, d: 0.2, color: "#14101f" });
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 2.6), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false }));
+    for (const x of [-4.9, 4.9]) {                       // either side of the hallway door
+      kit.box({ x, z: D / 2 - 0.12, y: 1.5, w: 3.6, h: 3.0, d: 0.2, color: "#14101f" });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.6), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false }));
       m.position.set(x, 3.0, D / 2 - 0.24); m.rotation.y = Math.PI; kit.add(m);
-      kit.box({ x, z: D / 2 - 0.26, y: 2.97, w: 4.0, h: 0.06, d: 0.06, color: "#14101f" });
+      kit.box({ x, z: D / 2 - 0.26, y: 2.97, w: 3.2, h: 0.06, d: 0.06, color: "#14101f" });
       kit.box({ x, z: D / 2 - 0.26, y: 1.7, w: 0.06, h: 2.6, d: 0.06, color: "#14101f" });
     }
 
@@ -151,7 +154,7 @@ function peopleAll(kit) {
   // Everyone online in every room, for the lounge's "In the hangout" screen.
   const e = kit.engine;
   const out = [];
-  for (const id of ["lounge", "arcade", "trophies"]) out.push(...e.peopleIn(id));
+  for (const id of e.areas ? e.areas().map(a => a.id) : ["lounge", "arcade", "trophies"]) out.push(...e.peopleIn(id));
   return out;
 }
 

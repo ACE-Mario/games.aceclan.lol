@@ -1,0 +1,715 @@
+// ACE Hangout shared screen: a big screen in a room that everyone in the room watches together (the Cinema).
+//
+// What's on is kept by the hangout server (server/games/hangout.py, action "screen"): a queue, playing or paused, and
+// the position at a moment on the server's clock. Every browser works out where the video should be now and nudges
+// its own player to match (a tiny speed change for small drift, a jump for big drift), so everyone sees the same
+// moment, and someone walking in halfway through a film lands in the right place.
+//
+// Three kinds of video:
+//   file  a video in the cinema folder on the clan PC (G:\AceClan\cinema), streamed by the games server with range
+//         requests. Drawn onto the 3D screen as a video texture. Works on the website and inside Discord.
+//   yt    a YouTube video through YouTube's own embedded player (nothing is downloaded). A YouTube player can't be
+//         drawn into 3D, so the screen becomes a see-through hole (kit.hole) and the player sits behind the 3D view,
+//         bent to fit the screen exactly each frame. People in front of the screen still cover it. Website only:
+//         Discord doesn't let activities load YouTube.
+//   live  the OBS stream (MediaMTX on the clan PC, passed through the games server as HLS). Like a file.
+//
+// Focus mode: the same player, full screen and flat (2D), still in sync. Esc or the button goes back.
+import * as THREE from "../shared/vendor/three-ace.min.js";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = s => {
+  s = Math.max(0, Math.floor(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${m}:${String(ss).padStart(2, "0")}`;
+};
+const ytId = url => {
+  const s = String(url || "").trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  try {
+    const u = new URL(s.startsWith("http") ? s : "https://" + s);
+    const host = u.hostname.replace(/^(www|m|music)\./, "");
+    if (host === "youtu.be") return u.pathname.slice(1, 12);
+    if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.searchParams.get("v")) return u.searchParams.get("v").slice(0, 11);
+      const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
+      if (m) return m[1];
+    }
+  } catch { /* not a link */ }
+  return null;
+};
+const ytStart = url => { try { const t = new URL(url).searchParams.get("t"); return t ? parseInt(t, 10) || 0 : 0; } catch { return 0; } };
+
+let ytApi = null;
+function loadYT() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (!ytApi) ytApi = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (prev) try { prev(); } catch { /* */ } resolve(window.YT); };
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { ytApi = null; reject(new Error("YouTube's player didn't load (an ad blocker or network filter?).")); };
+    document.head.appendChild(s);
+    setTimeout(() => reject(new Error("YouTube's player took too long to load.")), 15000);
+  });
+  return ytApi;
+}
+let hlsLib = null;
+function loadHls() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (!hlsLib) hlsLib = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = new URL("../shared/vendor/hls.light.min.js?v=1.7.4", import.meta.url).href;
+    s.onload = () => resolve(window.Hls);
+    s.onerror = () => { hlsLib = null; reject(new Error("The live player didn't load.")); };
+    document.head.appendChild(s);
+  });
+  return hlsLib;
+}
+
+// ---- Bending a flat web page onto the 3D screen (a projective transform as a CSS matrix3d) ------------------------
+function adj(m) {
+  return [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
+    m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
+    m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]];
+}
+function mm(a, b) {
+  const c = new Array(9);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let s = 0; for (let k = 0; k < 3; k++) s += a[3 * i + k] * b[3 * k + j]; c[3 * i + j] = s; }
+  return c;
+}
+function mv(m, v) { return [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]]; }
+function basis(p) {
+  const m = [p[0], p[2], p[4], p[1], p[3], p[5], 1, 1, 1];
+  const v = mv(adj(m), [p[6], p[7], 1]);
+  return mm(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]);
+}
+/** CSS matrix3d that maps the rectangle (0,0)-(w,h) onto four screen points [x0,y0, x1,y1, x2,y2, x3,y3] (TL, TR, BL, BR). */
+function warp(w, h, d) {
+  const t = mm(basis(d), adj(basis([0, 0, w, 0, 0, h, w, h])));
+  for (let i = 0; i < 9; i++) t[i] /= t[8];
+  return `matrix3d(${t[0]},${t[3]},0,${t[6]},${t[1]},${t[4]},0,${t[7]},0,0,1,0,${t[2]},${t[5]},0,${t[8]})`;
+}
+
+const VOL_KEY = "ace-cinema-volume";
+const BASE_W = 1280, BASE_H = 720;
+
+export class SharedScreen {
+  /** opts: { w, h (metres), x, y (centre), z, ry, title, onLights(level 0..1, color) } */
+  constructor(kit, opts) {
+    this.kit = kit;
+    this.o = opts;
+    this.area = kit.area.id;
+    this.Live = window.AceLive;
+    this.inDiscord = !!(window.AceDiscord && window.AceDiscord.inDiscord);
+    this.vol = Number(this.Live?.store?.get(VOL_KEY) ?? 0.8);
+    if (!Number.isFinite(this.vol)) this.vol = 0.8;
+    this.cur = null;            // the queue item that's loaded
+    this.sc = null;             // the server's screen state
+    this.here = false;
+    this.focusOn = false;
+    this.lastV = -1;
+    this.live = { on: false, configured: false };
+
+    // The screen itself
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(opts.w, opts.h), new THREE.MeshBasicMaterial({ color: "#000", toneMapped: false }));
+    this.mesh.position.set(opts.x || 0, opts.y, opts.z || 0);
+    this.mesh.rotation.y = opts.ry || 0;
+    kit.add(this.mesh);
+    this.poster = this.makePoster();
+    this.holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false, fog: false });
+    this.mesh.material = this.poster.mat;
+
+    kit.click(this.mesh, () => { if (!this.cur) this.openPicker(); });
+    kit.onState(s => this.onState(s));
+    kit.onEnter(() => this.enter());
+    kit.onLeave(() => this.leave());
+    let acc = 0;
+    kit.onFrame((dt, t) => {
+      if (this.cur && this.cur.kind === "yt" && this.ytBox && !this.focusOn) this.placeYT();
+      acc += dt;
+      if (acc > 0.4) { acc = 0; this.sync(); this.drawBar(); }
+      if (this.poster.dirty || (!this.cur && Math.floor(t) !== this.poster.sec)) { this.poster.sec = Math.floor(t); this.poster.draw(t); }
+      this.ambient(dt);
+    });
+  }
+
+  // ---- Coming and going ---------------------------------------------------------------------------------------
+  enter() {
+    this.here = true;
+    this.buildDom();
+    this.bar.hidden = false;
+    this.pollLive();
+    this.liveTimer = setInterval(() => this.pollLive(), 6000);
+    const s = this.kit.state();
+    if (s) this.onState(s);
+  }
+  leave() {
+    this.here = false;
+    clearInterval(this.liveTimer);
+    this.exitFocus();
+    this.unload();
+    if (this.bar) this.bar.hidden = true;
+  }
+
+  async pollLive() {
+    try {
+      const r = await fetch(this.Live.SERVER + "/api/cinema/live", { cache: "no-store" });
+      if (r.ok) { this.live = await r.json(); this.drawBar(true); }
+    } catch { /* server off */ }
+  }
+
+  // ---- Server state ---------------------------------------------------------------------------------------------
+  onState(s) {
+    const sc = (s.screens || {})[this.area] || null;
+    this.sc = sc;
+    if (!this.here) return;
+    const item = sc && sc.queue && sc.queue[0] || null;
+    if ((item && item.n) !== (this.cur && this.cur.n)) this.load(item);
+    if (sc && sc.v !== this.lastV) {
+      if (this.lastV >= 0 && sc.last && !sc.last.startsWith((this.kit.me().name || "\u0000") + " ")) this.kit.toast("🎬 " + sc.last, 2600);
+      this.lastV = sc.v;
+      this.sync(true);
+      this.drawBar(true);
+      if (this.pickerOpen) this.drawQueue();
+    }
+    this.poster.dirty = true;
+  }
+  /** Where the video should be now, in seconds. */
+  target() {
+    const sc = this.sc;
+    if (!sc || !sc.queue.length) return 0;
+    return sc.playing ? sc.pos + Math.max(0, this.kit.serverTime() - sc.at) : sc.pos;
+  }
+  act(op, data = {}) {
+    return this.kit.action("screen", { op, ...data }).then(err => { if (err) this.kit.toast(err, 3500); return err; });
+  }
+
+  // ---- Loading a video --------------------------------------------------------------------------------------------
+  unload() {
+    if (this.video) { try { this.video.pause(); } catch { /* */ } this.video.removeAttribute("src"); this.video.load(); }
+    if (this.hls) { this.hls.destroy(); this.hls = null; }
+    if (this.yt) { try { this.yt.stopVideo(); } catch { /* */ } }
+    if (this.ytBox) this.ytBox.hidden = true;
+    if (this.vtex) { this.vtex.dispose(); this.vtex = null; }
+    this.cur = null;
+    this.problem = "";
+    this.mesh.material = this.poster.mat;
+    this.poster.dirty = true;
+  }
+  load(item) {
+    this.unload();
+    if (!item) return;
+    this.cur = item;
+    this.ready = false;
+    this.endedSent = false;
+    if (item.kind === "yt") this.loadYT(item);
+    else this.loadVideo(item);
+  }
+  videoEl() {
+    if (this.video) return this.video;
+    const v = this.video = document.createElement("video");
+    v.className = "cine-video";
+    v.crossOrigin = "anonymous";
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.preload = "auto";
+    v.addEventListener("ended", () => this.ended());
+    v.addEventListener("loadedmetadata", () => {
+      this.ready = true;
+      if (this.cur && this.cur.kind === "file" && !this.cur.dur && Number.isFinite(v.duration)) this.act("meta", { n: this.cur.n, dur: v.duration });
+      this.sync(true);
+    });
+    v.addEventListener("error", () => {
+      if (!this.cur) return;
+      this.problem = this.cur.kind === "live" ? "The live stream isn't on right now." :
+        "This video won't play in the browser. MP4 (H.264 + AAC) works best.";
+      this.mesh.material = this.poster.mat;
+      this.poster.dirty = true;
+      if (this.cur.kind === "live") setTimeout(() => { if (this.cur && this.cur.kind === "live" && this.here) this.load(this.cur); }, 6000);
+    });
+    this.stage.appendChild(v);
+    return v;
+  }
+  async loadVideo(item) {
+    const v = this.videoEl();
+    v.volume = this.vol;
+    this.vtex = new THREE.VideoTexture(v);
+    this.vtex.colorSpace = THREE.SRGBColorSpace;
+    this.vidMat = this.vidMat || new THREE.MeshBasicMaterial({ toneMapped: false });
+    this.vidMat.map = this.vtex;
+    this.vidMat.needsUpdate = true;
+    v.addEventListener("playing", () => { if (this.cur === item) { this.mesh.material = this.vidMat; this.problem = ""; this.poster.dirty = true; } }, { once: true });
+    if (item.kind === "file") {
+      v.src = this.Live.SERVER + "/api/cinema/video/" + encodeURIComponent(item.src);
+    } else {
+      const url = this.Live.SERVER + "/api/cinema/hls/index.m3u8";
+      if (v.canPlayType("application/vnd.apple.mpegurl") && !window.MediaSource) v.src = url;
+      else {
+        try {
+          const Hls = await loadHls();
+          if (this.cur !== item) return;
+          if (!Hls.isSupported()) { v.src = url; return; }
+          const h = this.hls = new Hls({ liveSyncDurationCount: 3, lowLatencyMode: false, xhrSetup: x => { x.withCredentials = false; } });
+          h.on(Hls.Events.ERROR, (e, d) => {
+            if (!d.fatal) return;
+            this.problem = "The live stream isn't on right now. It'll start by itself when OBS goes live.";
+            this.mesh.material = this.poster.mat; this.poster.dirty = true;
+            h.destroy(); if (this.hls === h) this.hls = null;
+            setTimeout(() => { if (this.cur === item && this.here) this.load(item); }, 6000);
+          });
+          h.loadSource(url);
+          h.attachMedia(v);
+        } catch (e) { this.problem = e.message; this.poster.dirty = true; }
+      }
+    }
+    this.sync(true);
+  }
+
+  async loadYT(item) {
+    if (this.inDiscord) {
+      this.problem = "Discord doesn't let activities play YouTube. Watch this one on games.aceclan.lol/hangout, or open it on YouTube.";
+      this.poster.dirty = true;
+      return;
+    }
+    try {
+      const YT = await loadYT();
+      if (this.cur !== item) return;
+      if (!this.ytBox) {
+        this.ytBox = document.createElement("div");
+        this.ytBox.className = "cine-yt";
+        this.ytBox.style.width = BASE_W + "px"; this.ytBox.style.height = BASE_H + "px";
+        const slot = document.createElement("div");
+        this.ytBox.appendChild(slot);
+        document.body.appendChild(this.ytBox);
+        await new Promise((resolve, reject) => {
+          this.yt = new YT.Player(slot, {
+            width: BASE_W, height: BASE_H, host: "https://www.youtube-nocookie.com",
+            playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, origin: location.origin },
+            events: {
+              onReady: () => resolve(),
+              onStateChange: e => { if (e.data === 0) this.ended(); if (e.data === 1) this.onYTPlaying(); },
+              onError: e => { this.problem = e.data === 101 || e.data === 150 ? "This video's owner doesn't allow it to play on other sites." : "YouTube couldn't play this video."; this.mesh.material = this.poster.mat; this.poster.dirty = true; if (this.ytBox) this.ytBox.hidden = true; },
+            },
+          });
+          setTimeout(() => reject(new Error("YouTube's player didn't start.")), 15000);
+        });
+        this.ytBox.querySelector("iframe")?.setAttribute("allow", "autoplay; encrypted-media");
+      }
+      if (this.cur !== item) return;
+      this.yt.setVolume(Math.round(this.vol * 100));
+      if (this.vol === 0) this.yt.mute(); else this.yt.unMute();
+      this.yt.cueVideoById({ videoId: item.src, startSeconds: this.target() });
+      this.ytBox.hidden = false;
+      this.mesh.material = this.holeMat;
+      this.ready = true;
+      this.sync(true);
+    } catch (e) {
+      this.problem = e.message || "YouTube didn't load.";
+      this.poster.dirty = true;
+    }
+  }
+  onYTPlaying() {
+    const c = this.cur;
+    if (!c || c.kind !== "yt") return;
+    if (!c.metaSent) {
+      c.metaSent = true;
+      const d = this.yt.getVideoData ? this.yt.getVideoData() : {};
+      const dur = this.yt.getDuration ? this.yt.getDuration() : 0;
+      if ((d && d.title && c.title === "YouTube video") || (!c.dur && dur)) this.act("meta", { n: c.n, title: d && d.title, dur });
+    }
+  }
+  ended() {
+    if (!this.cur || this.endedSent || this.cur.kind === "live") return;
+    this.endedSent = true;
+    this.act("ended", { n: this.cur.n });
+  }
+
+  // ---- Keeping in step ------------------------------------------------------------------------------------------------
+  sync(hard) {
+    const c = this.cur, sc = this.sc;
+    if (!this.here || !c || !sc || !this.ready && c.kind !== "live") return;
+    const want = this.target(), playing = sc.playing;
+    if (c.kind === "yt") {
+      const p = this.yt;
+      if (!p || !p.getPlayerState) return;
+      const st = p.getPlayerState(), at = p.getCurrentTime() || 0;
+      if (c.dur && want > c.dur + 2) { this.ended(); return; }
+      if (playing) {
+        if (Math.abs(at - want) > (hard ? 0.6 : 1.4)) p.seekTo(want, true);
+        if (st !== 1 && st !== 3) p.playVideo();
+        if (st === 1 && p.isMuted && p.isMuted() && this.vol > 0 && !this.soundBlocked) { /* muted by the browser */ }
+      } else {
+        if (st === 1 || st === 3) p.pauseVideo();
+        if (Math.abs(at - want) > 0.5) p.seekTo(want, true);
+      }
+      return;
+    }
+    const v = this.video;
+    if (!v) return;
+    if (c.kind === "live") {
+      if (playing && v.paused) {                      // back at the live edge after a pause
+        if (this.hls && Number.isFinite(this.hls.liveSyncPosition)) v.currentTime = this.hls.liveSyncPosition;
+        this.play(v);
+      }
+      if (!playing && !v.paused) v.pause();
+      return;
+    }
+    const dur = Number.isFinite(v.duration) ? v.duration : c.dur;
+    if (dur && want >= dur - 0.25) { if (playing) this.ended(); if (!v.paused) v.pause(); return; }
+    const drift = v.currentTime - want;
+    if (playing) {
+      if (Math.abs(drift) > (hard ? 0.5 : 1.2)) { v.currentTime = want; v.playbackRate = 1; }
+      else if (Math.abs(drift) > 0.12) v.playbackRate = 1 - Math.max(-0.08, Math.min(0.08, drift * 0.4));
+      else v.playbackRate = 1;
+      if (v.paused) this.play(v);
+    } else {
+      if (!v.paused) v.pause();
+      if (Math.abs(drift) > 0.2) v.currentTime = want;
+    }
+  }
+  play(v) {
+    const p = v.play();
+    if (p && p.catch) p.catch(() => {                   // the browser wants a click before sound: play muted for now
+      v.muted = true;
+      this.soundBlocked = true;
+      v.play().catch(() => {});
+      this.drawBar(true);
+    });
+  }
+  unmute() {
+    this.soundBlocked = false;
+    if (this.video) { this.video.muted = false; this.video.volume = this.vol; if (this.cur && this.sc?.playing) this.video.play().catch(() => {}); }
+    if (this.yt && this.yt.unMute) { this.yt.unMute(); this.yt.setVolume(Math.round(this.vol * 100)); }
+    this.drawBar(true);
+  }
+  setVolume(v) {
+    this.vol = Math.max(0, Math.min(1, v));
+    this.Live?.store?.set(VOL_KEY, String(this.vol));
+    if (this.video) { this.video.volume = this.vol; if (this.vol > 0 && !this.soundBlocked) this.video.muted = false; }
+    if (this.yt && this.yt.setVolume) { this.yt.setVolume(Math.round(this.vol * 100)); if (this.vol === 0) this.yt.mute(); else this.yt.unMute(); }
+  }
+  /** Where the video really is on this computer (for pausing at the right spot). */
+  localTime() {
+    const c = this.cur;
+    if (!c) return 0;
+    if (c.kind === "yt" && this.yt && this.yt.getCurrentTime) return this.yt.getCurrentTime() || this.target();
+    if (this.video && c.kind === "file") return this.video.currentTime || this.target();
+    return this.target();
+  }
+
+  // ---- Lining YouTube's player up behind the 3D screen ------------------------------------------------------------
+  placeYT() {
+    const cam = this.kit.engine.camera, box = this.ytBox;
+    if (!cam || !box || box.hidden) return;
+    const w = this.o.w / 2, h = this.o.h / 2;
+    this.mesh.updateMatrixWorld();
+    const pts = [[-w, h], [w, h], [-w, -h], [w, -h]];
+    const out = [];
+    const v = this._v || (this._v = new THREE.Vector3()), c = this._c || (this._c = new THREE.Vector3());
+    for (const [x, y] of pts) {
+      v.set(x, y, 0).applyMatrix4(this.mesh.matrixWorld);
+      c.copy(v).applyMatrix4(cam.matrixWorldInverse);
+      if (c.z > -cam.near) { box.style.visibility = "hidden"; return; }   // part of the screen is behind you
+      v.project(cam);
+      out.push((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+    }
+    box.style.visibility = "";
+    box.style.transform = warp(BASE_W, BASE_H, out);
+  }
+
+  // ---- The room's lights follow the film -----------------------------------------------------------------------------
+  ambient(dt) {
+    if (!this.o.onLights) return;
+    const on = !!(this.cur && this.sc && this.sc.playing && !this.problem);
+    this.dim = (this.dim ?? 0) + ((on ? 1 : 0) - (this.dim ?? 0)) * Math.min(1, dt * 1.5);
+    this.colT = (this.colT || 0) + dt;
+    if (this.colT > 0.35 && on && this.video && this.cur.kind !== "yt" && this.video.readyState >= 2) {
+      this.colT = 0;
+      try {
+        const c = this._cc || (this._cc = Object.assign(document.createElement("canvas"), { width: 8, height: 4 }));
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(this.video, 0, 0, 8, 4);
+        const d = g.getImageData(0, 0, 8, 4).data;
+        let r = 0, gg = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+        const n = d.length / 4;
+        this.glow = [r / n / 255, gg / n / 255, b / n / 255];
+      } catch { this.glow = null; }
+    }
+    this.o.onLights(this.dim, on ? (this.glow || [0.55, 0.6, 0.9]) : null);
+  }
+
+  // ---- The picture on the screen when nothing's playing -------------------------------------------------------------
+  makePoster() {
+    const c = document.createElement("canvas");
+    c.width = 1280; c.height = Math.round(1280 * this.o.h / this.o.w);
+    const g = c.getContext("2d");
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    const P = { mat, dirty: true, sec: -1, draw: t => {
+      P.dirty = false;
+      const W = c.width, H = c.height;
+      const grd = g.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.7);
+      grd.addColorStop(0, "#2a1440"); grd.addColorStop(1, "#08060d");
+      g.fillStyle = grd; g.fillRect(0, 0, W, H);
+      g.textAlign = "center"; g.textBaseline = "middle";
+      const c0 = this.cur;
+      if (c0 && this.problem) {
+        g.fillStyle = "#ff8787"; g.font = "700 54px Rajdhani, sans-serif"; g.fillText(c0.title.slice(0, 50), W / 2, H * 0.34);
+        g.fillStyle = "#e5e7eb"; g.font = "500 34px system-ui, sans-serif";
+        wrap(g, this.problem, W / 2, H * 0.5, W * 0.75, 46);
+        return;
+      }
+      if (c0) {
+        g.fillStyle = "#fff"; g.font = "700 60px Rajdhani, sans-serif"; g.fillText(c0.title.slice(0, 50), W / 2, H * 0.42);
+        g.fillStyle = "#c4b5fd"; g.font = "600 32px system-ui, sans-serif";
+        g.fillText(c0.kind === "live" ? "Connecting to the live stream…" : "Loading…", W / 2, H * 0.56);
+        return;
+      }
+      g.fillStyle = "#fff"; g.shadowColor = "#ff4655"; g.shadowBlur = 30;
+      g.font = "700 150px Rajdhani, sans-serif"; g.fillText("ACE CINEMA", W / 2, H * 0.38);
+      g.shadowBlur = 0;
+      g.fillStyle = "#e5e7eb"; g.font = "600 40px system-ui, sans-serif";
+      g.fillText("Nothing's on. Pick something to watch together:", W / 2, H * 0.58);
+      g.fillStyle = "#ffd43b"; g.font = "700 44px Rajdhani, sans-serif";
+      g.fillText(this.kit.mobile ? "TAP THE SCREEN" : "CLICK THE SCREEN  ·  OR  “CHOOSE” BELOW", W / 2, H * 0.7);
+      if (this.live.on) { g.fillStyle = "#ff4655"; g.font = "700 48px Rajdhani, sans-serif"; g.fillText((Math.floor(t * 2) % 2 ? "● " : "○ ") + "LIVE NOW ON OBS", W / 2, H * 0.84); }
+    } };
+    P.draw(0);
+    const redraw = P.draw;
+    P.draw = t => { redraw(t); tex.needsUpdate = true; };
+    return P;
+  }
+
+  // ---- The control bar, focus mode and the picker ----------------------------------------------------------------------
+  buildDom() {
+    if (this.bar) return;
+    // Where the video element lives: behind the 3D view normally (it only feeds the screen's texture), full screen in focus mode.
+    this.stage = document.createElement("div");
+    this.stage.className = "cine-stage";
+    this.stage.innerHTML = `<div class="cine-focus-bar"><b class="cf-title"></b><span class="cf-live" hidden>● LIVE</span><button type="button" class="btn ghost cf-x">✕ Back to the cinema <kbd>Esc</kbd></button></div>`;
+    document.body.appendChild(this.stage);
+    if (this.video) this.stage.appendChild(this.video);
+    this.stage.querySelector(".cf-x").addEventListener("click", () => this.exitFocus());
+
+    const bar = this.bar = document.createElement("div");
+    bar.className = "cine-bar";
+    bar.innerHTML = `
+      <button type="button" class="cb-play" title="Play / pause">▶</button>
+      <div class="cb-mid">
+        <div class="cb-title">Nothing's on</div>
+        <div class="cb-seek"><span class="cb-t">0:00</span><input type="range" class="cb-range" min="0" max="1000" value="0" step="1" aria-label="Seek"><span class="cb-d">0:00</span></div>
+      </div>
+      <button type="button" class="cb-btn cb-sound" hidden title="Your browser started this muted">🔇 Sound on</button>
+      <label class="cb-vol" title="Volume (just for you)">🔊<input type="range" min="0" max="100" value="${Math.round(this.vol * 100)}"></label>
+      <button type="button" class="cb-btn cb-next" title="Skip to the next one">⏭</button>
+      <button type="button" class="cb-btn cb-pick">🎞 Choose</button>
+      <button type="button" class="cb-btn cb-focus" title="Full screen, still in sync with everyone">⛶ Focus</button>`;
+    document.body.appendChild(bar);
+    const q = s => bar.querySelector(s);
+    const range = q(".cb-range");
+    q(".cb-play").addEventListener("click", () => {
+      if (!this.cur) { this.openPicker(); return; }
+      this.act(this.sc?.playing ? "pause" : "play", { pos: this.localTime() });
+      if (this.soundBlocked) this.unmute();
+    });
+    q(".cb-next").addEventListener("click", () => this.cur && this.act("next", { n: this.cur.n }));
+    q(".cb-pick").addEventListener("click", () => this.openPicker());
+    q(".cb-focus").addEventListener("click", () => this.focusOn ? this.exitFocus() : this.enterFocus());
+    q(".cb-sound").addEventListener("click", () => this.unmute());
+    q(".cb-vol input").addEventListener("input", e => this.setVolume(e.target.value / 100));
+    range.addEventListener("input", () => { this.seeking = true; const d = this.duration(); q(".cb-t").textContent = fmt(range.value / 1000 * d); });
+    range.addEventListener("change", () => { this.seeking = false; const d = this.duration(); if (d) this.act("seek", { pos: range.value / 1000 * d }); });
+    for (const el of [bar, this.stage]) el.addEventListener("keydown", e => e.stopPropagation());
+    this.onKey = e => {
+      if (!this.here) return;
+      if (e.key === "Escape" && this.focusOn) { e.stopImmediatePropagation(); this.exitFocus(); }
+    };
+    addEventListener("keydown", this.onKey, true);
+    this.drawBar(true);
+  }
+  duration() {
+    const c = this.cur;
+    if (!c) return 0;
+    if (c.kind === "file" && this.video && Number.isFinite(this.video.duration)) return this.video.duration;
+    if (c.kind === "yt" && this.yt && this.yt.getDuration) return this.yt.getDuration() || c.dur;
+    return c.dur || 0;
+  }
+  drawBar(full) {
+    if (!this.bar || !this.here) return;
+    const q = s => this.bar.querySelector(s);
+    const c = this.cur, sc = this.sc;
+    const playing = !!(sc && sc.playing && c);
+    q(".cb-play").textContent = playing ? "❚❚" : "▶";
+    q(".cb-play").classList.toggle("on", playing);
+    const d = this.duration(), t = Math.min(this.target(), d || Infinity);
+    const live = c && c.kind === "live";
+    if (full) {
+      const next = sc && sc.queue[1];
+      q(".cb-title").innerHTML = c ? `${live ? '<span class="cb-live">● LIVE</span> ' : ""}${esc(c.title)} <small>${c.by ? "· " + esc(c.by) : ""}${next ? " · next: " + esc(next.title) : ""}</small>`
+        : (this.live.on ? 'Nothing\'s on · <span class="cb-live">● OBS is live</span>, press Choose' : "Nothing's on. Press Choose to pick something");
+      q(".cb-sound").hidden = !this.soundBlocked;
+      q(".cb-next").disabled = !c;
+      q(".cb-seek").classList.toggle("off", !c || live);
+      this.stage.querySelector(".cf-title").textContent = c ? c.title : "";
+      this.stage.querySelector(".cf-live").hidden = !live;
+    }
+    if (!this.seeking) {
+      q(".cb-range").value = d ? Math.round(t / d * 1000) : 0;
+      q(".cb-t").textContent = live ? "LIVE" : fmt(t);
+      q(".cb-d").textContent = live ? "" : fmt(d);
+    }
+    q(".cb-range").disabled = !c || live || !d;
+  }
+  enterFocus() {
+    if (!this.cur) { this.kit.toast("Put something on first, then Focus shows it full screen.", 3000); return; }
+    if (this.cur.kind === "yt" && (this.inDiscord || !this.ytBox)) { this.kit.toast(this.problem || "YouTube isn't ready yet.", 3500); return; }
+    this.focusOn = true;
+    document.body.classList.add("cine-focused");
+    window.hangout?.pause(true);
+    if (this.cur.kind === "yt") { this.ytBox.style.transform = ""; this.ytBox.style.visibility = ""; this.ytBox.classList.add("focus"); }
+    this.stage.classList.add("focus", this.cur.kind === "yt" ? "is-yt" : "is-video");
+    this.bar.querySelector(".cb-focus").textContent = "⛶ Back";
+    const fs = document.documentElement.requestFullscreen && !this.inDiscord && !this.kit.mobile;
+    if (fs && this.wantFullscreen !== false) document.documentElement.requestFullscreen().catch(() => {});
+  }
+  exitFocus() {
+    if (!this.focusOn) return;
+    this.focusOn = false;
+    document.body.classList.remove("cine-focused");
+    window.hangout?.pause(false);
+    if (this.ytBox) this.ytBox.classList.remove("focus");
+    this.stage.classList.remove("focus", "is-yt", "is-video");
+    if (this.bar) this.bar.querySelector(".cb-focus").textContent = "⛶ Focus";
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  async openPicker() {
+    const p = this.kit.panel({ title: "What's on at the ACE Cinema", wide: true, html: `
+      <div class="cine-pick">
+        <div class="cp-tabs">
+          <button type="button" data-t="lib" class="on">🎞 Videos</button>
+          <button type="button" data-t="yt">▶ YouTube</button>
+          <button type="button" data-t="live">● Live</button>
+          <button type="button" data-t="queue">☰ Queue</button>
+        </div>
+        <div class="cp-body"></div>
+      </div>`, onClose: () => { this.pickerOpen = null; } });
+    this.pickerOpen = p;
+    const tabs = p.el.querySelector(".cp-tabs"), body = p.el.querySelector(".cp-body");
+    const show = t => {
+      this.tab = t;
+      tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+      if (t === "lib") this.drawLibrary(body);
+      if (t === "yt") this.drawYouTube(body);
+      if (t === "live") this.drawLive(body);
+      if (t === "queue") this.drawQueue();
+    };
+    tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(b.dataset.t); });
+    p.el.addEventListener("keydown", e => e.stopPropagation());
+    show(this.sc && this.sc.queue.length > 1 ? "queue" : "lib");
+  }
+  addButtons(onAdd) {
+    const now = !!(this.cur);
+    return `<span class="cp-acts">${now ? `<button type="button" class="btn ghost" data-add="queue">+ Queue</button>` : ""}<button type="button" class="btn primary" data-add="now">${now ? "Play now" : "Play"}</button></span>`;
+  }
+  async drawLibrary(body) {
+    body.innerHTML = `<p class="muted">Loading the cinema folder…</p>`;
+    let d;
+    try {
+      const r = await fetch(this.Live.SERVER + "/api/cinema/library", { cache: "no-store" });
+      d = await r.json();
+    } catch {
+      body.innerHTML = `<p class="cp-empty">The games server is offline, so the cinema folder can't be read right now.</p>`;
+      return;
+    }
+    if (this.tab !== "lib") return;
+    const vids = d.videos || [];
+    if (!vids.length) {
+      body.innerHTML = `<div class="cp-empty"><b>The cinema folder is empty.</b><p>Put videos in <code>G:\\AceClan\\cinema</code> on the clan PC and they show up here (MP4 works best). Only things you're allowed to share, like your own clips and recordings.</p></div>`;
+      return;
+    }
+    body.innerHTML = `<input class="cp-search" placeholder="Search ${vids.length} video${vids.length === 1 ? "" : "s"}…"><ul class="cp-list"></ul>`;
+    const list = body.querySelector(".cp-list");
+    const draw = f => {
+      const k = f.trim().toLowerCase();
+      const rows = vids.filter(v => !k || (v.title + " " + v.folder).toLowerCase().includes(k));
+      list.innerHTML = rows.map(v => `<li data-id="${esc(v.id)}"><span class="cp-ico">🎞</span><span class="cp-name"><b>${esc(v.title)}</b><small>${esc([v.folder, v.dur ? fmt(v.dur) : "", mb(v.size), v.ext.toUpperCase()].filter(Boolean).join(" · "))}</small></span>${this.addButtons()}</li>`).join("")
+        || `<li class="cp-none">Nothing matches.</li>`;
+    };
+    draw("");
+    body.querySelector(".cp-search").addEventListener("input", e => draw(e.target.value));
+    list.addEventListener("click", e => {
+      const b = e.target.closest("[data-add]"), li = e.target.closest("li[data-id]");
+      if (!b || !li) return;
+      const v = vids.find(x => x.id === li.dataset.id);
+      this.act("add", { kind: "file", src: v.id, title: v.title, dur: v.dur, now: b.dataset.add === "now" }).then(err => { if (!err && b.dataset.add === "now") this.pickerOpen?.close(); else if (!err) this.kit.toast(`Queued ${v.title}`); });
+      if (this.soundBlocked) this.unmute();
+    });
+  }
+  drawYouTube(body) {
+    body.innerHTML = `
+      <label class="field">YouTube link<span class="cp-row"><input class="cp-yt" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">${this.addButtons()}</span></label>
+      <p class="muted">Plays through YouTube's own player, so nothing is downloaded.${this.inDiscord ? " <b>Inside Discord YouTube can't play</b> (Discord blocks it): people on the website see it, and you get a button to open it on YouTube." : " It plays for everyone on the website. Inside Discord, YouTube is blocked, so people there get a button to open it on YouTube instead."}</p>
+      <p class="cp-err" hidden></p>`;
+    const inp = body.querySelector(".cp-yt"), err = body.querySelector(".cp-err");
+    inp.focus();
+    body.querySelector(".cp-acts").addEventListener("click", e => {
+      const b = e.target.closest("[data-add]");
+      if (!b) return;
+      const id = ytId(inp.value);
+      if (!id) { err.textContent = "That doesn't look like a YouTube link."; err.hidden = false; return; }
+      this.act("add", { kind: "yt", src: id, title: "YouTube video", now: b.dataset.add === "now" }).then(e2 => {
+        if (e2) return;
+        const t = ytStart(inp.value);
+        if (t && b.dataset.add === "now") setTimeout(() => this.act("seek", { pos: t }), 400);
+        if (b.dataset.add === "now") this.pickerOpen?.close(); else { inp.value = ""; this.kit.toast("Queued the YouTube video"); }
+      });
+    });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") body.querySelector("[data-add=now]").click(); });
+  }
+  drawLive(body) {
+    const L = this.live;
+    body.innerHTML = L.on
+      ? `<div class="cp-live on"><span class="cp-dot"></span><div><b>OBS is live right now</b><p class="muted">Put the stream on the big screen for everyone, with sound. It runs a few seconds behind OBS.</p></div>${this.addButtons()}</div>`
+      : `<div class="cp-live"><span class="cp-dot"></span><div><b>${L.configured ? "OBS isn't streaming right now" : "Live streaming isn't set up on the clan PC yet"}</b><p class="muted">${L.configured ? "Start streaming in OBS and this turns on by itself. You can put the stream on now and it starts when OBS goes live." : "The ACE host needs MediaMTX next to the games server (see the OBS guide)."}</p></div>${L.configured ? this.addButtons() : ""}</div>`;
+    body.querySelector(".cp-acts")?.addEventListener("click", e => {
+      const b = e.target.closest("[data-add]");
+      if (!b) return;
+      this.act("add", { kind: "live", src: "live", title: "Live stream", now: b.dataset.add === "now" }).then(err => { if (!err && b.dataset.add === "now") this.pickerOpen?.close(); });
+    });
+  }
+  drawQueue() {
+    const p = this.pickerOpen;
+    if (!p || this.tab !== "queue") return;
+    const body = p.el.querySelector(".cp-body");
+    const qu = (this.sc && this.sc.queue) || [];
+    if (!qu.length) { body.innerHTML = `<p class="cp-empty">The queue's empty. Add something from Videos, YouTube or Live.</p>`; return; }
+    const ico = k => k === "yt" ? "▶" : k === "live" ? "●" : "🎞";
+    body.innerHTML = `<ol class="cp-queue">${qu.map((it, i) => `<li data-n="${it.n}" class="${i === 0 ? "now" : ""}"><span class="cp-ico">${ico(it.kind)}</span><span class="cp-name"><b>${esc(it.title)}</b><small>${i === 0 ? (this.sc.playing ? "Playing now" : "Paused") : "Up " + (i === 1 ? "next" : "#" + i)} · added by ${esc(it.by)}${it.dur ? " · " + fmt(it.dur) : ""}</small></span>
+      <span class="cp-acts">${i > 1 ? `<button type="button" class="btn ghost" data-q="up" title="Play next">⤒ Next</button>` : ""}${i > 0 ? `<button type="button" class="btn ghost" data-q="now">Play now</button>` : ""}<button type="button" class="btn ghost" data-q="rm" title="Take it off">✕</button></span></li>`).join("")}</ol>
+      <p><button type="button" class="btn ghost cp-clear">Clear the queue</button></p>`;
+    body.querySelector(".cp-queue").addEventListener("click", e => {
+      const b = e.target.closest("[data-q]"), li = e.target.closest("li[data-n]");
+      if (!b || !li) return;
+      const n = Number(li.dataset.n);
+      if (b.dataset.q === "rm") this.act("remove", { n });
+      if (b.dataset.q === "up") this.act("move", { n });
+      if (b.dataset.q === "now") this.act("move", { n, now: true });
+    });
+    body.querySelector(".cp-clear").addEventListener("click", () => this.act("clear"));
+  }
+}
+
+function mb(bytes) { return bytes > 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(bytes / 1e6)) + " MB"; }
+function wrap(ctx, text, x, y, max, lh) {
+  let line = "";
+  const lines = [];
+  for (const word of String(text).split(" ")) {
+    const t = line ? line + " " + word : word;
+    if (ctx.measureText(t).width > max && line) { lines.push(line); line = word; } else line = t;
+  }
+  if (line) lines.push(line);
+  lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+}

@@ -18,7 +18,7 @@ export function makeKit(engine, area) {
   const mats = new Map();
   const R = {
     root, blocks: [], doors: [], uses: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
-    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [],
+    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [],
   };
   const mobile = engine.mobile;
 
@@ -460,6 +460,27 @@ export function makeKit(engine, area) {
     clan: () => engine.clan(),
     /** The games server connection helpers (shared/live.js): AceLive.connect(), AceLive.playerId(), AceLive.SERVER. */
     live: window.AceLive,
+
+    // ---- Shared state kept by the hangout server (the cinema's screen) -------------------------------------------
+    /** fn(state) with the hangout's server state each time it changes while you're in this room (and when you walk in).
+     *  This room's screen is state.screens?.[kit.area.id]. */
+    onState(fn) { R.states.push(fn); },
+    /** The latest hangout server state, or null before the first one. */
+    state: () => (engine.state ? engine.state() : null),
+    /** Ask the hangout server to do something for this room: kit.action("screen", { op: "play" }). Resolves to the error text or null. */
+    action: (type, data) => (engine.action ? engine.action(area.id, type, data || {}) : Promise.resolve("Not here.")),
+    /** The games server's clock in seconds (everyone agrees on it to within a few hundredths). */
+    serverTime: () => (engine.serverTime ? engine.serverTime() : Date.now() / 1000),
+    /** Move yourself in this room: {x, z, facing}. */
+    teleport: p => engine.teleport && engine.teleport(area.id, p),
+    /** Play one of your emotes for everyone ("sit", "wave", ...). */
+    emote: e => engine.emote && engine.emote(e),
+    /** A see-through hole in the 3D view, the shape of this mesh: whatever web page sits behind the canvas shows
+     *  through it (things in front of the mesh still cover it). The cinema lines YouTube's player up behind its screen. */
+    hole(mesh) {
+      mesh.material = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false, fog: false });
+      return mesh;
+    },
   };
   return { kit, R };
 }

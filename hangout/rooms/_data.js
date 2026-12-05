@@ -540,7 +540,8 @@ export default {
     const doors = (data.items || []).filter(i => i.type === "door").length;
     if (!building && !doors) {
       const [w, d] = data.size || [16, 16];
-      kit.door({ to: "lounge", x: 0, z: d / 2 - 0.15, facing: Math.PI, label: "Back to the Lounge", id: areaId + ".exit" });
+      const hall = kit.engine.hasArea("hallway");       // saved rooms hang off the hallway
+      kit.door({ to: hall ? "hallway" : "lounge", x: 0, z: d / 2 - 0.15, facing: Math.PI, label: hall ? "Back to the Hallway" : "Back to the Lounge", id: areaId + ".exit" });
     }
     registry.set(areaId, { kit, data, shell, items, building });
   },

@@ -6,7 +6,10 @@ The 3D world is drawn on each player's own screen. This room only keeps and pass
   - who is here, their avatar look, which area (lounge, arcade, a plug-in room ...) they're in and where;
   - movement, emotes and room-module messages, as quick "live" messages (relay below);
   - WebRTC voice signalling, passed to one player only (the "_to" field, see server.py on_live);
-  - chat lines, and the arcade "launch": someone started a game at a cabinet, so the others can follow.
+  - chat lines, and the arcade "launch": someone started a game at a cabinet, so the others can follow;
+  - shared screens (the cinema): what's on, the queue, playing or paused and where, so everyone in a room watches the
+    same moment. A screen keeps the position it was at and the server time it was there ("at"); players work out
+    where it is now from the server clock ("now" in every update).
 """
 import json
 import math
@@ -15,6 +18,11 @@ import re
 import threading
 import time
 import urllib.request
+
+try:
+    import cinema as cinema_lib                   # server/cinema.py: the cinema's video folder (absent in some tests)
+except ImportError:                               # pragma: no cover
+    cinema_lib = None
 
 AREA = re.compile(r"^[a-z0-9-]{1,24}$")
 GAME = re.compile(r"^[a-z]{2,16}$")
@@ -29,6 +37,10 @@ MAX_SIGNAL = 12000                  # bytes: an SDP offer with its candidates fi
 MAX_CUSTOM = 2000                   # bytes: a room module's own message (kit.net.send)
 CLAN_API = os.environ.get("ACE_CLAN_API", "http://127.0.0.1:5080")   # the RIOT API on this PC (riot.aceclan.lol)
 CLAN_SECONDS = 10 * 60              # the trophy room's records are asked for at most every 10 minutes
+YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+FILE_ID = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
+MAX_QUEUE = 40
+MAX_SCREENS = 12
 
 
 def _num(v, lo, hi, default=0.0):
@@ -57,7 +69,7 @@ class Hangout:
         self._clan_lock = threading.Lock()
 
     def new_state(self, options=None, old=None):
-        return {"launch": None, "launches": 0, "chat": [], "chats": 0, "created": int(time.time())}
+        return {"launch": None, "launches": 0, "chat": [], "chats": 0, "created": int(time.time()), "screens": {}}
 
     def restore(self, code):
         """The website's room comes into being the first time anyone joins it (and after a restart)."""
@@ -110,7 +122,129 @@ class Hangout:
             s["launch"] = {"n": s["launches"], "game": game, "room": code, "by": me["name"], "byId": pid,
                            "title": str(data.get("title", ""))[:40] or game, "area": me.get("area"), "at": time.time()}
             return None
+        if action == "screen":
+            return self._screen(s, pid, me, data)
         return "Unknown action."
+
+    # ---- Shared screens (the cinema) ---------------------------------------------------------------------
+    @staticmethod
+    def _where(sc, now):
+        """Where the screen's video is now, in seconds."""
+        if sc["playing"] and sc["queue"]:
+            return max(0.0, sc["pos"] + (now - sc["at"]))
+        return sc["pos"]
+
+    def _screen(self, s, pid, me, data):
+        area = str(data.get("area", ""))
+        if not AREA.match(area) or me.get("area") != area:
+            return "Walk into that room first."
+        screens = s.setdefault("screens", {})
+        if area not in screens:
+            if len(screens) >= MAX_SCREENS:
+                return "Too many screens."
+            screens[area] = {"queue": [], "playing": False, "pos": 0.0, "at": time.time(), "n": 0, "v": 0, "last": ""}
+        sc = screens[area]
+        now = time.time()
+        op = str(data.get("op", ""))
+        who = me["name"]
+        cur = sc["queue"][0] if sc["queue"] else None
+
+        def start(pos=0.0, playing=True):
+            sc["pos"], sc["at"], sc["playing"] = float(pos), now, playing
+
+        if op == "add":
+            if len(sc["queue"]) >= MAX_QUEUE:
+                return f"The queue is full ({MAX_QUEUE})."
+            kind, src = str(data.get("kind", "")), str(data.get("src", ""))
+            title = re.sub(r"\s+", " ", str(data.get("title", ""))).strip()[:90]
+            dur = _num(data.get("dur"), 0, 24 * 3600)
+            if kind == "yt":
+                if not YOUTUBE_ID.match(src):
+                    return "That doesn't look like a YouTube link."
+            elif kind == "file":
+                info = cinema_lib.find(src) if cinema_lib and FILE_ID.match(src) else None
+                if not info:
+                    return "That video isn't in the cinema folder any more."
+                title, dur = title or info["title"], dur or info.get("dur", 0)
+            elif kind == "live":
+                src, title = "live", title or "Live stream"
+            else:
+                return "Unknown video."
+            sc["n"] += 1
+            item = {"n": sc["n"], "kind": kind, "src": src, "title": title or ("YouTube video" if kind == "yt" else src),
+                    "dur": round(dur, 2), "by": who}
+            if data.get("now") and cur:          # play it now: the one that was on goes after it
+                sc["queue"].insert(0, item)
+                start(0)
+            else:
+                sc["queue"].append(item)
+                if len(sc["queue"]) == 1:
+                    start(0)
+            sc["last"] = f"{who} {'put on' if sc['queue'][0] is item else 'queued'} {item['title']}"
+        elif op in ("play", "pause"):
+            if not cur:
+                return "Nothing's on. Add a video first."
+            pos = _num(data.get("pos"), 0, 24 * 3600, self._where(sc, now)) if data.get("pos") is not None else self._where(sc, now)
+            start(pos, op == "play")
+            sc["last"] = f"{who} {'pressed play' if op == 'play' else 'paused'}"
+        elif op == "seek":
+            if not cur or cur["kind"] == "live":
+                return "You can't skip around in this one."
+            pos = _num(data.get("pos"), 0, 24 * 3600)
+            if cur["dur"]:
+                pos = min(pos, max(0.0, cur["dur"] - 0.5))
+            start(pos, sc["playing"])
+            sc["last"] = f"{who} skipped to {int(pos // 60)}:{int(pos % 60):02d}"
+        elif op in ("next", "ended"):
+            n = data.get("n")
+            if not cur or (n is not None and n != cur["n"]):
+                return None                      # someone else already moved it on
+            if op == "ended" and cur["dur"] and self._where(sc, now) < cur["dur"] - 8:
+                return None                      # one browser finished early (a stall): the rest are still watching
+            sc["queue"].pop(0)
+            start(0, bool(sc["queue"]))
+            sc["last"] = (f"{who} skipped {cur['title']}" if op == "next" else f"{cur['title']} finished")
+        elif op == "remove":
+            n = data.get("n")
+            idx = next((i for i, q in enumerate(sc["queue"]) if q["n"] == n), -1)
+            if idx < 0:
+                return None
+            gone = sc["queue"].pop(idx)
+            if idx == 0:
+                start(0, bool(sc["queue"]) and sc["playing"])
+            sc["last"] = f"{who} took {gone['title']} off"
+        elif op == "move":                       # play this one next (or now: to the front)
+            n = data.get("n")
+            idx = next((i for i, q in enumerate(sc["queue"]) if q["n"] == n), -1)
+            if idx <= 0:
+                return None
+            item = sc["queue"].pop(idx)
+            if data.get("now"):
+                sc["queue"].insert(0, item)
+                start(0)
+                sc["last"] = f"{who} put on {item['title']}"
+            else:
+                sc["queue"].insert(1, item)
+                sc["last"] = f"{who} moved {item['title']} up next"
+        elif op == "meta":                       # a browser found out the title or length (YouTube, a file without one)
+            n = data.get("n")
+            item = next((q for q in sc["queue"] if q["n"] == n), None)
+            if not item:
+                return None
+            if data.get("title") and item["kind"] == "yt" and item["title"] in ("", "YouTube video"):
+                item["title"] = re.sub(r"\s+", " ", str(data["title"])).strip()[:90]
+            if not item["dur"]:
+                item["dur"] = round(_num(data.get("dur"), 0, 24 * 3600), 2)
+                if item["kind"] == "file" and cinema_lib and item["dur"]:
+                    cinema_lib.learn(item["src"], item["dur"])
+        elif op == "clear":
+            sc["queue"] = []
+            start(0, False)
+            sc["last"] = f"{who} cleared the queue"
+        else:
+            return "Unknown screen action."
+        sc["v"] += 1
+        return None
 
     @staticmethod
     def _pos(p):
@@ -163,6 +297,9 @@ class Hangout:
                        for q, p in room.players.items() if not p.get("bot")],
             "launch": launch,
             "chat": [{k: v for k, v in c.items() if k != "at"} | {"ago": round(now - c["at"], 1)} for c in s["chat"][-20:]],
+            "screens": {a: {"queue": sc["queue"], "playing": sc["playing"], "pos": round(sc["pos"], 3), "at": sc["at"],
+                            "v": sc["v"], "last": sc["last"]} for a, sc in s.get("screens", {}).items()},
+            "now": now,
         }
 
     # ---- The trophy room's data: /api/hangout/lookup/clan --------------------------------------------------
