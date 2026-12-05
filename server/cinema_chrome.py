@@ -36,7 +36,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE = os.path.join(HERE, "saved", "cinema")
 PROFILE = os.environ.get("ACE_YT_PROFILE") or os.path.join(SAVE, "cinema-chrome")
-INFO = os.path.join(SAVE, "youtube.json")          # what we last found out: signed in or not
+INFO = PROFILE.rstrip("\\/") + ".json"         # what we last found out about that profile: signed in or not
 CDP_PORT = int(os.environ.get("ACE_YT_CDP_PORT", "9224"))
 WIDTH = int(os.environ.get("ACE_YT_WIDTH", "1920"))
 HEIGHT = int(os.environ.get("ACE_YT_HEIGHT", "1080"))
