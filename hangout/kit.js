@@ -17,7 +17,7 @@ export function makeKit(engine, area) {
   root.name = "room:" + area.id;
   const mats = new Map();
   const R = {
-    root, blocks: [], doors: [], uses: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
+    root, blocks: [], doors: [], uses: [], seats: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
     listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [],
   };
   const mobile = engine.mobile;
@@ -399,6 +399,24 @@ export function makeKit(engine, area) {
     use(p) {
       const u = { x: p.x || 0, z: p.z || 0, r: p.r || 1.6, label: p.label || "Use", onUse: p.onUse, facing: p.facing };
       R.uses.push(u);
+      return u;
+    },
+    /** A seat: {x, z (where you sit), h (seat height, default 0.47), facing, label ("Sit down"), r (how close for E,
+     *  default 0.8), mesh (click it to sit, from anywhere in the room), onUse (instead of the plain sit), useX, useZ
+     *  (where the E prompt is, default the seat)}. Sitting people are drawn on the seat at height h, not sunk into it.
+     *  Returns the use (its label can change). */
+    seat(p) {
+      const st = { x: p.x || 0, z: p.z || 0, h: p.h ?? 0.47, facing: p.facing };
+      R.seats.push(st);
+      const sit = () => {
+        const who = kit.people().find(o => Math.hypot(o.x - st.x, o.z - st.z) < 0.3);
+        if (who) { kit.toast(`${who.name || "Someone"} is sitting there.`); return; }
+        kit.teleport({ x: st.x, z: st.z, facing: st.facing });
+        setTimeout(() => kit.emote("sit"), 30);
+      };
+      const go = () => (p.onUse ? p.onUse(kit) : sit());
+      const u = kit.use({ x: p.useX ?? st.x, z: p.useZ ?? st.z, r: p.r || 0.8, label: p.label || "Sit down", onUse: go });
+      if (p.mesh) kit.click(p.mesh, () => go());
       return u;
     },
     /** An arcade cabinet that starts an ACE game for everyone here: {game: folder id ("poker"), title, color, x, z, facing,

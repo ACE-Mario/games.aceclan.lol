@@ -3,7 +3,7 @@
 // by the hangout server. Rows of velvet seats (E to sit), curtains, and the lights go down when
 // something's playing. The bar at the bottom has play/pause, skipping around, the queue, volume and Focus mode
 // (the video full screen and flat, still in sync).
-import { SharedScreen } from "../screen.js?v=20261205f";
+import { SharedScreen } from "../screen.js?v=20261205g";
 
 export default {
   id: "cinema",
@@ -128,11 +128,9 @@ function seat(kit, x, z, seatMat, frame, arm, screen) {
   g.position.set(x, 0, z);
   g.rotation.y = 0;            // backs to the south, facing the screen
   kit.add(g);
-  kit.use({ x, z: z - 0.15, r: 0.55, label: "Sit down", onUse: () => {
-    kit.teleport({ x, z: z - 0.05, facing: Math.PI });
-    setTimeout(() => kit.emote("sit"), 30);
-    void screen;
-  } });
+  // E close by, or click the seat from anywhere in the room
+  kit.seat({ x, z: z - 0.05, h: 0.47, facing: Math.PI, r: 0.75, mesh: g });
+  void screen;
 }
 
 function carpet(THREE) {

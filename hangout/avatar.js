@@ -20,6 +20,7 @@ export const STYLES = [
   { id: "tied", file: "female_e", name: "Tied back" }, { id: "bunches", file: "female_f", name: "Bunches" },
 ];
 const STYLE_IDS = STYLES.map(s => s.id);
+const SIT_DROP = 0.22;          // see sitLift
 export const EMOTES = { wave: 2.4, dance: 6, cheer: 2.4, laugh: 2.2, gg: 2.6, jump: 0.9, point: 2, sit: Infinity };
 
 const mats = new Map();
@@ -533,6 +534,13 @@ export class Avatar {
     if (emote === "gg") this.say("GG! 🎉");
   }
   get sitting() { return this.emote === "sit"; }
+  /** How far to raise the body while sitting: the models' sit pose drops the hips about 0.22 m below the feet, so lift
+   *  them onto the floor, or onto a seat seatH high. Follows the sit clip as it blends in. */
+  sitLift(seatH) {
+    if (this.mixer) { const w = this.actions?.sit?.w || 0; return w > 0.001 ? (SIT_DROP + seatH) * w : 0; }
+    if (this.blocks && this.emote === "sit") return Math.max(0, seatH - 0.36);
+    return 0;
+  }
 
   /** moving: how fast (0 still, 1 walking, about 1.6 sprinting). hop: height off the ground.
    *  st (optional): { air: in the air, vy: going up (+) or down (-), crouch, landed: just hit the ground (0..1 how hard) } */
@@ -557,7 +565,7 @@ export class Avatar {
     else if (this.blocks) this.animateBlocks(dt, m);
     const sq = this.squash, sy = 1 - sq * 0.16 + (air && (st.vy ?? 0) > 1 ? 0.05 : 0), sxz = 1 + sq * 0.12;
     this.rig.scale.set(sxz, sy, sxz);
-    this.rig.position.y = hop;
+    this.rig.position.y = hop + this.sitLift(st.seatH || 0);
     this.rig.rotation.z = this.lean;
     this.blob.scale.setScalar(Math.max(0.4, 1 - hop * 0.35));
     this.blob.material.opacity = Math.max(0.25, 1 - hop * 0.5);

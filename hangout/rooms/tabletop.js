@@ -134,12 +134,13 @@ export default {
     const seatUses = [];
     const cards = [];
     SEATS.forEach((s, i) => {
-      chair(kit, s, wood);
+      const chairMesh = chair(kit, s, wood);
       const fx = Math.sin(s.f), fz = Math.cos(s.f);
       cards[i] = kit.text({ text: s.dm ? "Dungeon Master" : "Free seat", w: 0.5, h: 0.11, size: 44, px: 400, color: s.dm ? "#ffd479" : "#f1e2c4", bg: "rgba(25,14,6,.88)",
         x: s.x + fx * (s.dm ? 0.62 : 0.66), y: TH + 0.12, z: s.z + fz * (s.dm ? 0.62 : 0.66), ry: s.f, radius: 10 });   // facing the others
       if (s.dm) cards[i].mesh.position.y = TH + 0.44;   // sits on top of the DM screen
-      seatUses[i] = kit.use({ x: s.x - fx * 0.15, z: s.z - fz * 0.15, r: 0.95, label: s.dm ? "Sit in the DM's chair" : "Sit at the table", onUse: () => useSeat(i) });
+      const seatOpts = { x: s.x - fx * 0.15, z: s.z - fz * 0.15, r: 0.95, label: s.dm ? "Sit in the DM's chair" : "Sit at the table", onUse: () => useSeat(i) };
+      seatUses[i] = kit.seat ? kit.seat({ ...seatOpts, x: s.x, z: s.z, h: 0.475, facing: s.f, useX: seatOpts.x, useZ: seatOpts.z, mesh: chairMesh }) : kit.use(seatOpts);
     });
 
     // ---- The party board on the north wall ----------------------------------------------------------------------
@@ -939,6 +940,7 @@ function chair(kit, s, wood) {
   g.position.set(s.x, 0, s.z);
   g.rotation.y = s.f;
   kit.add(g);
+  return g;
 }
 function fireplace(kit, wx, z) {
   const x = wx - 0.4;
