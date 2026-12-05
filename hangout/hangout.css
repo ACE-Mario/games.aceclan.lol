@@ -276,12 +276,12 @@ body.cine-focused .cine-bar:hover, body.touch.cine-focused .cine-bar { opacity: 
 .cb-play { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #ff4655; color: #fff; font: 700 18px/1 system-ui !important;
   box-shadow: 0 0 18px rgba(255, 70, 85, .45); }
 .cb-play.on { background: #2a1a22; box-shadow: none; border: 1px solid rgba(255, 255, 255, .2); }
-.cb-mid { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.cb-mid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .cb-title { font: 700 16px/1.15 var(--display); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-title small { font: 500 12px var(--body); color: var(--muted); letter-spacing: 0; }
 .cb-seek { display: flex; align-items: center; gap: 8px; font: 600 12px/1 var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
 .cb-seek.off .cb-range { opacity: .35; }
-.cb-range, .cb-vol input { flex: 1; height: 4px; padding: 0; border: 0; accent-color: #ff4655; background: transparent; cursor: pointer; }
+.cb-range, .cb-vol input { flex: 1; min-width: 0; height: 4px; padding: 0; border: 0; accent-color: #ff4655; background: transparent; cursor: pointer; }
 .cb-vol { flex: none; display: flex; align-items: center; gap: 4px; font-size: 15px; }
 .cb-vol input { width: 70px; flex: none; }
 .cb-btn { flex: none; height: 36px; padding: 0 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
@@ -291,6 +291,8 @@ body.cine-focused .cine-bar:hover, body.touch.cine-focused .cine-bar { opacity: 
 .cb-sound { background: #ffe066; color: #1b1b24 !important; border-color: #fff3bf; }
 body.touch .cine-bar { top: calc(max(10px, env(safe-area-inset-top)) + 52px); bottom: auto; width: calc(100vw - 20px); gap: 6px; padding: 6px; }
 body.touch .cb-vol, body.touch .cb-next { display: none; }
+/* Phones: the seek bar used to keep its full width and push the times under the buttons */
+@media (max-width: 520px) { .cine-bar .cb-btn { padding: 0 8px; font-size: 12px !important; } .cb-play { width: 40px; height: 40px; } .cb-title { font-size: 14px; } }
 @media (max-width: 900px) { .cine-bar { width: calc(100vw - 140px); } .cb-vol { display: none; } }
 
 /* The picker */
