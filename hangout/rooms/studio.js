@@ -18,6 +18,9 @@ const DESK = { x: -8.4, z: -5.6 };
 const CENTRE = { x: -1.6, z: -6.2 };
 const DAIS = { r: 2.9, h: 0.3 };
 const WALL = { w: 13.6, h: 7.65, y: 5.05, z: -D / 2 + 0.36 };
+// The lighting rig: high, and its back bar well forward of the LED wall, so from the floor and the audience the lamps
+// and the bar sit above the wall's title bar and the ACE STUDIO sign instead of in front of them.
+const TRUSS_Y = 9.4, TRUSS_BACK = -9.5, TRUSS_FRONT = -1.5;   // TRUSS_Y: the underside of the bars
 const LAMPS = { turn: "#4dabf7", buzz: "#ffd43b", out: "#495057", locked: "#20c997", win: "#ffd43b" };
 // Lighting moods. Kept slow and soft on purpose: colours fade over a second or two and the moving heads drift, so
 // nothing ever flashes or strobes (people with photosensitive epilepsy play too).
@@ -93,8 +96,17 @@ export default {
     for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
       kit.box({ x: side * (W / 2 - 0.12), z: -10 + i * 4, y: 1.2, w: 0.12, d: 3.2, h: 5.6, color: i % 2 ? "#15122a" : "#1b1733" });
     }
-    const onAir = kit.text({ text: "ON AIR", size: 120, w: 2.4, h: 0.7, px: 600, color: "#3a1b20", bg: "#1a0d10", radius: 30,
-      x: 0, y: 4.6, z: D / 2 - 0.25, ry: Math.PI });
+    // lit a steady red while a show is on (no blinking), dark when it's off
+    let airOn = false;
+    const onAir = kit.canvas({ w: 2.4, h: 0.7, px: 600, transparent: true, x: 0, y: 4.6, z: D / 2 - 0.25, ry: Math.PI, draw: (g, w, h) => {
+      g.fillStyle = airOn ? "#b3121f" : "#1a0d10";
+      g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 30); g.fill();
+      g.lineWidth = 6; g.strokeStyle = airOn ? "#ff8787" : "#3a1b20"; g.stroke();
+      g.font = "700 120px Rajdhani, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      if (airOn) { g.shadowColor = "#ffc9c9"; g.shadowBlur = 16; }
+      g.fillStyle = airOn ? "#fff5f5" : "#4a2a30";
+      g.fillText(airOn ? "ON AIR" : "OFF AIR", w / 2, h / 2 + 4);
+    } });
 
     // ---- LED floor and stage -------------------------------------------------------------------------------------------
     const ledMats = [];                                   // every LED strip: they take the lighting mood's colour
@@ -126,7 +138,8 @@ export default {
     const PX = mobile ? 960 : 1440;
     const wall = kit.canvas({ w: WALL.w, h: WALL.h, px: PX, x: 0, y: WALL.y, z: WALL.z, draw: (g, w, h, t) => drawWall(g, w, h, t) });
     wall.mesh.material.toneMapped = true;                    // bright tiles stay readable instead of blooming out
-    kit.neon({ text: "ACE STUDIO", color: "#b197fc", x: 0, y: 9.35, z: -D / 2 + 0.25, w: 5, h: 0.8, size: 130, intensity: 4, distance: 8 });
+    // over the wall, in front of its frame (the frame's top is at 9.23 m, the ceiling at 10 m)
+    kit.neon({ text: "ACE STUDIO", color: "#b197fc", x: 0, y: 9.6, z: WALL.z + 0.08, w: 4.2, h: 0.62, size: 150, intensity: 4, distance: 8 });
 
     // The side screens: everyone's scores on the left, the host's line on the right
     const sideL = kit.canvas({ w: 5.2, h: 2.9, px: 760, x: -11.6, y: 4.6, z: -10.6, ry: 0.55, draw: (g, w, h) => drawScores(g, w, h) });
@@ -139,28 +152,33 @@ export default {
 
     // ---- Truss, moving heads and beams ---------------------------------------------------------------------------------
     const truss = kit.mat("#2b2b38", { metalness: 0.7, roughness: 0.4 });
-    for (const z of [-12, -1.5]) kit.box({ x: 0, z, y: 8.5, w: 26, d: 0.35, h: 0.35, material: truss, shadow: false });
-    for (const x of [-12.8, 12.8]) kit.box({ x, z: -6.75, y: 8.5, w: 0.35, d: 10.9, h: 0.35, material: truss, shadow: false });
+    for (const z of [TRUSS_BACK, TRUSS_FRONT]) kit.box({ x: 0, z, y: TRUSS_Y, w: 26, d: 0.35, h: 0.35, material: truss, shadow: false });
+    for (const x of [-12.8, 12.8]) kit.box({ x, z: (TRUSS_BACK + TRUSS_FRONT) / 2, y: TRUSS_Y, w: 0.35, d: TRUSS_FRONT - TRUSS_BACK + 0.35, h: 0.35, material: truss, shadow: false });
+    const HEAD_Y = TRUSS_Y - 0.1 - 0.25;                    // the lamp body's centre: it hangs from a clamp under the truss
+    const LENS_Y = HEAD_Y - 0.26;
     const heads = [];
     const DOWN = new THREE.Vector3(0, -1, 0);
     const beamGeo = new THREE.ConeGeometry(1.1, 8, 24, 1, true);
     beamGeo.translate(0, -4, 0);
-    const headSpots = [[-9, -12], [-3, -12], [3, -12], [9, -12], [-9, -1.5], [-3, -1.5], [3, -1.5], [9, -1.5]];
+    const headSpots = [-9, -3, 3, 9].map(x => [x, TRUSS_BACK]).concat([-9, -3, 3, 9].map(x => [x, TRUSS_FRONT]));
     const spotN = mobile ? 2 : 4;
     headSpots.forEach(([x, z], i) => {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 10), kit.mat("#16161f", { metalness: 0.5 }));
-      body.position.set(x, 8.05, z);
+      body.position.set(x, HEAD_Y, z);
       kit.add(body);
+      const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), truss);
+      clamp.position.set(x, HEAD_Y + 0.29, z);
+      kit.add(clamp);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
-      lens.rotation.x = Math.PI / 2; lens.position.set(x, 7.79, z);
+      lens.rotation.x = Math.PI / 2; lens.position.set(x, LENS_Y, z);
       kit.add(lens);
       const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: "#9775fa", transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending,
         depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-      beam.position.set(x, 7.8, z);
+      beam.position.set(x, LENS_Y, z);
       kit.add(beam);
       const h = { x, z, beam, lens, phase: i * 0.9, aim: new THREE.Vector3(), spot: null, odd: i % 2 };
       if (i % 2 === 0 && heads.filter(q => q.spot).length < spotN) {
-        h.spot = kit.light({ type: "spot", color: "#9775fa", intensity: mobile ? 30 : 45, distance: 20, angle: 0.32, penumbra: 0.6, decay: 1.2, x, y: 7.8, z, target: [x, 0, z + 3] });
+        h.spot = kit.light({ type: "spot", color: "#9775fa", intensity: mobile ? 30 : 45, distance: 21, angle: 0.32, penumbra: 0.6, decay: 1.2, x, y: LENS_Y, z, target: [x, 0, z + 3] });
       }
       heads.push(h);
     });
@@ -372,8 +390,7 @@ export default {
         p.armed = canBuzz && atMine;
       });
       desk.set(N.st && N.st.show ? { title: S ? S.title : N.st.show.title, host: hostName(), color: S ? S.color : "#9775fa" } : null);
-      onAir.set(N.code ? "ON AIR" : "OFF AIR");
-      onAirLit(!!N.code);
+      if (airOn !== !!N.code) { airOn = !!N.code; onAir.redraw(); }
       if (S && S.color) wallGlow.color.set(S.color); else wallGlow.color.set("#7048e8");
       if (wheel) wheel.group.visible = N.game === "spin";
       holo.group.visible = !N.code || (N.game !== "spin" && N.game !== "spotlight");
@@ -384,9 +401,6 @@ export default {
       sideR.redraw();
       hud.render();
       maybeAnswer();
-    }
-    function onAirLit(on) {
-      onAir.mesh.material.color.set(on ? "#ffffff" : "#555555");
     }
 
     // ---- Drawing the screens ------------------------------------------------------------------------------------------
@@ -410,11 +424,14 @@ export default {
       list.slice(0, 10).forEach((r, i) => {
         const y = 80 + i * rh;
         g.fillStyle = i % 2 ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.08)"; g.fillRect(12, y, w - 24, rh - 4);
-        g.font = `700 ${Math.round(rh * 0.55)}px Rajdhani, sans-serif`; g.textAlign = "left";
-        g.fillStyle = r.color || (r.lamp ? LAMPS[r.lamp] || "#fff" : "#fff");
-        g.fillText(r.name, 26, y + rh / 2);
+        const px = Math.round(rh * 0.55);
+        g.font = `700 ${px}px Rajdhani, sans-serif`;
+        const sw = r.score ? g.measureText(String(r.score)).width : 0;
         g.textAlign = "right"; g.fillStyle = "#ffe066";
         g.fillText(r.score || "", w - 26, y + rh / 2);
+        g.textAlign = "left";                              // the name gets what's left of the row, never running into the score
+        g.fillStyle = r.color || (r.lamp ? LAMPS[r.lamp] || "#fff" : "#fff");
+        fitText(g, r.name, 26, y + rh / 2, w - 52 - sw - 24, px);
       });
       if (S && !list.length) { g.font = "600 34px Rajdhani, sans-serif"; g.textAlign = "center"; g.fillStyle = "#aab3e8"; g.fillText("Step up to a podium to play", w / 2, h / 2); }
     }
@@ -671,7 +688,7 @@ export default {
     });
 
     // ---- Every frame -----------------------------------------------------------------------------------------------------
-    let wallT = 0, sideT = 0, floorT = 0;
+    let wallT = 0, sideT = 0, floorT = 0, floorSpin = 0;
     const tmpA = new THREE.Color(), tmpB = new THREE.Color(), tmpL = new THREE.Color();
     kit.onFrame((dt, t) => {
       const now = performance.now();
@@ -690,7 +707,7 @@ export default {
       heads.forEach((h, i) => {
         const s = t * mix.speed + h.phase;
         const tx = CENTRE.x + 1.5 + Math.sin(s + i * 1.1) * 4, tz = CENTRE.z + 1 + Math.cos(s * 0.8 + i * 1.7) * 3;
-        h.aim.set(tx - h.x, -7.8, tz - h.z).normalize();
+        h.aim.set(tx - h.x, -LENS_Y, tz - h.z).normalize();
         h.beam.quaternion.setFromUnitVectors(DOWN, h.aim);
         h.beam.material.color.copy(h.odd ? mix.b : mix.a);
         h.beam.material.opacity = mix.beam;
@@ -719,7 +736,10 @@ export default {
       wallT += dt; sideT += dt; floorT += dt;
       if (wallT > (mobile ? 1 / 6 : live_ ? 1 / 12 : 1 / 10)) { wallT = 0; wall.t = t; wall.redraw(); }
       if (sideT > 1.5) { sideT = 0; sideL.redraw(); sideR.redraw(); }
-      if (floorT > (mobile ? 0.5 : 1 / 10)) { floorT = 0; stageFloor.t = t; stageFloor.redraw(); }
+      // The rays turn by turning the floor itself (cheap); the canvas is only redrawn for the slow rings and colour fades.
+      floorSpin += dt * 0.24 * mix.speed;
+      stageFloor.mesh.rotation.z = floorSpin;
+      if (floorT > (mobile ? 1 : 0.25)) { floorT = 0; stageFloor.t = t; stageFloor.redraw(); }
     });
       },
 };
@@ -745,8 +765,7 @@ function drawFloor(g, w, h, t, m) {
   g.fillStyle = grd;
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
   g.save();
-  g.translate(cx, cy);
-  g.rotate(t * 0.08 * (m.speed || 0.3) * 3);
+  g.translate(cx, cy);                                     // (the rays turn with the floor mesh, not here: see onFrame)
   for (let i = 0; i < 24; i++) {
     g.rotate(Math.PI / 12);
     g.fillStyle = i % 2 ? hexA(m.a, 0.10) : hexA(m.b, 0.06);
@@ -762,6 +781,13 @@ function drawFloor(g, w, h, t, m) {
 }
 
 // ---- Furniture -------------------------------------------------------------------------------------------------------------
+/** fillText that shrinks the font until the text fits maxW (long names never run off a small screen). */
+function fitText(ctx, text, x, y, maxW, px, weight = 700) {
+  text = String(text);
+  let size = px;
+  do { ctx.font = `${weight} ${size}px Rajdhani, sans-serif`; size -= 2; } while (ctx.measureText(text).width > maxW && size > 12);
+  ctx.fillText(text, x, y);
+}
 function podium(kit, x, z, i, led) {
   const { THREE } = kit;
   const facing = Math.atan2(-4 - x, 2 - z);                // they face the audience side of the stage
@@ -794,11 +820,9 @@ function podium(kit, x, z, i, led) {
       return;
     }
     ctx.fillStyle = "#fff";
-    let size = 70;
-    do { ctx.font = `700 ${size}px Rajdhani, sans-serif`; size -= 4; } while (ctx.measureText(row.name).width > W - 30 && size > 24);
-    ctx.fillText(row.name, W / 2, H * 0.38);
-    ctx.fillStyle = "#ffe066"; ctx.font = "700 52px Rajdhani, sans-serif";
-    ctx.fillText(row.score || "", W / 2, H * 0.74);
+    fitText(ctx, row.name, W / 2, H * 0.38, W - 30, 70);
+    ctx.fillStyle = "#ffe066";
+    fitText(ctx, row.score || "", W / 2, H * 0.74, W - 30, 52);
   } });
   kit.root.remove(front.mesh);
   front.mesh.position.set(0, 0.62, 0.405);
@@ -806,10 +830,10 @@ function podium(kit, x, z, i, led) {
   const top = kit.canvas({ w: 0.62, h: 0.36, px: 300, draw: (ctx, W, H) => {
     ctx.fillStyle = "#070814"; ctx.fillRect(0, 0, W, H);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = mine ? "#ffe066" : "#aab3e8"; ctx.font = "700 40px Rajdhani, sans-serif";
-    ctx.fillText(row ? (mine ? "YOU" : row.name) : "FREE", W / 2, H * 0.35);
-    ctx.fillStyle = "#fff"; ctx.font = "600 34px Rajdhani, sans-serif";
-    ctx.fillText(row ? (row.sub || row.score || "") : "Press E to play", W / 2, H * 0.72);
+    ctx.fillStyle = mine ? "#ffe066" : "#aab3e8";
+    fitText(ctx, row ? (mine ? "YOU" : row.name) : "FREE", W / 2, H * 0.35, W - 20, 40);
+    ctx.fillStyle = "#fff";
+    fitText(ctx, row ? (row.sub || row.score || "") : "Press E to play", W / 2, H * 0.72, W - 20, 34, 600);
   } });
   kit.root.remove(top.mesh);
   const topG = new THREE.Group();                            // the screen in a little housing, so its back isn't see-through
@@ -874,10 +898,10 @@ function hostDesk(kit, x, z) {
   const drawInfo = (ctx, W, H) => {
     ctx.fillStyle = "#070814"; ctx.fillRect(0, 0, W, H);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = info ? info.color : "#9775fa"; ctx.font = "700 44px Rajdhani, sans-serif";
-    ctx.fillText(info ? info.title.toUpperCase() : "HOST", W / 2, H * 0.36);
-    ctx.fillStyle = "#fff"; ctx.font = "600 34px Rajdhani, sans-serif";
-    ctx.fillText(info ? (info.host ? `Host: ${info.host}` : "") : "Press E to put a show on", W / 2, H * 0.74);
+    ctx.fillStyle = info ? info.color : "#9775fa";
+    fitText(ctx, info ? info.title.toUpperCase() : "HOST", W / 2, H * 0.36, W - 24, 44);
+    ctx.fillStyle = "#fff";
+    fitText(ctx, info ? (info.host ? `Host: ${info.host}` : "") : "Press E to put a show on", W / 2, H * 0.74, W - 24, 34, 600);
   };
   // the front screen follows the desk's curve
   const front = kit.canvas({ w: 1.6, h: 0.5, px: 520, draw: drawInfo });
@@ -923,12 +947,17 @@ function hologram(kit, x, z) {
     g.font = "700 54px Rajdhani, sans-serif"; g.fillStyle = "#ffd43b"; g.fillText("GAME SHOWS", W / 2, H * 0.86);
   } });
   kit.root.remove(sign.mesh);
-  sign.mesh.material.side = THREE.DoubleSide;
   sign.mesh.material.depthWrite = false;
-  sign.mesh.position.y = 1.7;
-  group.add(sign.mesh);
+  // two faces back to back (not one double-sided one), so ACE reads the right way round from behind too
+  const spin = new THREE.Group();
+  spin.position.y = 1.7;
+  spin.add(sign.mesh);
+  const back = new THREE.Mesh(sign.mesh.geometry, sign.mesh.material);
+  back.rotation.y = Math.PI;
+  spin.add(back);
+  group.add(spin);
   kit.add(group);
-  return { group, tick(t) { sign.mesh.rotation.y = t * 0.6; sign.mesh.position.y = 1.7 + Math.sin(t * 1.0) * 0.1; cone.material.opacity = 0.06 + Math.sin(t * 0.8) * 0.015; } };
+  return { group, tick(t) { spin.rotation.y = t * 0.6; spin.position.y = 1.7 + Math.sin(t * 1.0) * 0.1; cone.material.opacity = 0.06 + Math.sin(t * 0.8) * 0.015; } };
 }
 
 function makeWheel(kit, x, z, wedges) {
@@ -977,6 +1006,8 @@ function makeWheel(kit, x, z, wedges) {
   const add = (parent, geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; parent.add(o); return o; };
   // the base and hub it turns on
   add(group, new THREE.CylinderGeometry(1.25, 1.45, 0.28, 40), dark, 0, 0.14, 0);
+  add(group, new THREE.CylinderGeometry(0.95, 1.18, 0.44, 40), dark, 0, 0.28 + 0.22, 0);      // a solid drum under the wheel
+  add(group, new THREE.TorusGeometry(0.96, 0.03, 6, 48), gold, 0, 0.72, 0).rotation.x = Math.PI / 2;
   add(group, new THREE.CylinderGeometry(0.42, 0.55, 0.62, 24), gold, 0, 0.58, 0);
   // the wheel itself: a thick disc at waist height, tipped a little towards the audience so you can read it
   const tilt = new THREE.Group();
@@ -1005,11 +1036,16 @@ function makeWheel(kit, x, z, wedges) {
     const a = (i / (n * 2)) * Math.PI * 2;
     add(spinner, bulbGeo, bulbMat, Math.sin(a) * (R + 0.005), 0, -Math.cos(a) * (R + 0.005));
   }
-  // the pointer: a post at the audience side with a flapper leaning over the rim
-  const post = add(tilt, new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), gold, 0, 0.12, -(R + 0.18));
-  post.rotation.x = 0;
-  const flap = add(tilt, new THREE.ConeGeometry(0.12, 0.5, 3), kit.mat("#ff4655", { metalness: 0.2, roughness: 0.4 }), 0, 0.32, -(R - 0.05));
+  // the pointer: a post standing on the dais at the audience side, with a flapper reaching over the rim (high enough
+  // to clear the pegs as they go past)
+  const flap = add(tilt, new THREE.ConeGeometry(0.12, 0.5, 3), kit.mat("#ff4655", { metalness: 0.2, roughness: 0.4 }), 0, 0.4, -(R - 0.05));
   flap.rotation.x = Math.PI / 2;                           // points in towards the hub
+  tilt.updateMatrix();
+  const tip = new THREE.Vector3(0, 0.4, -(R + 0.2)).applyMatrix4(tilt.matrix);   // the flapper's outer end, in the base's space
+  const postH = tip.y + 0.06;
+  add(group, new THREE.CylinderGeometry(0.06, 0.06, postH, 10), gold, 0, postH / 2, tip.z - 0.02);
+  add(group, new THREE.CylinderGeometry(0.16, 0.18, 0.05, 16), dark, 0, 0.025, tip.z - 0.02);
+  add(tilt, new THREE.BoxGeometry(0.08, 0.08, 0.3), gold, 0, 0.4, -(R + 0.12));     // the arm from the post to the flapper
   kit.add(group);
   return { group, spinner, disc: face, flap };
 }
@@ -1043,7 +1079,7 @@ const DRESS = {
   summit(kit, g, solid) {
     const { THREE } = kit;
     const rock = kit.mat("#1d2550", { roughness: 0.9 }), snow = kit.mat("#e7ecff", { roughness: 0.7 });
-    [[-9.8, -12.4, 2.4, 5.6], [-12.9, -12.8, 1.5, 2.8], [10.4, -12.6, 2.1, 5.0], [13.2, -12.9, 1.4, 2.6]].forEach(([x, z, r, h]) => {
+    [[-10.6, -12.6, 2.2, 5.2], [-13.1, -12.9, 1.4, 2.7], [10.4, -12.6, 2.1, 5.0], [13.2, -12.9, 1.4, 2.6]].forEach(([x, z, r, h]) => {
       solid(x, z, r * 1.4, r * 1.4);
       const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), rock); m.position.set(x, h / 2, z); m.castShadow = !kit.mobile; g.add(m);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.32, h * 0.32, 5), snow); cap.position.set(x, h - h * 0.16 + 0.01, z); g.add(cap);
@@ -1063,7 +1099,7 @@ const DRESS = {
     const bulbMat = new THREE.MeshBasicMaterial({ color: "#ffe8a3", toneMapped: false });
     const bulbGeo = new THREE.SphereGeometry(0.07, 8, 6);
     for (const side of [-1, 1]) {
-      const cx = side * 9.2, z = -D / 2 + 0.6;
+      const cx = side * 9.4, z = -D / 2 + 0.6;            // the inner posts clear the LED wall's frame
       const arch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.18, 8, 32, Math.PI), frame);
       arch.position.set(cx, 4.2, z); g.add(arch);
       for (const px of [-2.2, 2.2]) { boxIn(g, kit, 0.36, 4.2, 0.36, cx + px, 0, z, frame); solid(cx + px, z, 0.4, 0.4); }
@@ -1084,7 +1120,7 @@ const DRESS = {
     solid(x, z, 3.0, 2.4);
     boxIn(g, kit, 3.1, 0.08, 2.5, x, 1.2, z, kit.mat("#c92a2a", { roughness: 0.4 }));
     boxIn(g, kit, 1.1, 0.5, 1.0, x, 1.28, z - 0.3, kit.mat("#1b1b24"));
-    boxIn(g, kit, 1.1, 1.8, 0.25, x, 1.28, z - 0.85, kit.mat("#1b1b24"));
+    boxIn(g, kit, 1.1, 1.6, 0.25, x, 1.28, z - 0.85, kit.mat("#1b1b24"));   // stays under the scoreboard screen
     const red = new THREE.MeshBasicMaterial({ color: "#ff3b4f", toneMapped: false });
     boxIn(g, kit, 3.12, 0.05, 0.05, x, 0.6, z + 1.22, red);
     for (let i = 0; i < 9; i++) {
@@ -1213,7 +1249,15 @@ function injectCss() {
   .st-btns kbd { min-width: 20px; height: 20px; font-size: 12px; }
   .st-buzz.hot { background: #e03131 !important; border-color: #ff8787 !important; box-shadow: 0 0 18px rgba(255, 70, 85, .6); animation: stPulse 1.4s ease-in-out infinite alternate; }
   @keyframes stPulse { to { transform: scale(1.03); } }
-  @media (max-width: 760px) { .st-hud { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 150px); width: 210px; } }
+  @media (max-width: 760px), (max-height: 500px) {
+    /* phones: a compact card in the bottom corner, above the chat and emote buttons, so it covers less of you and the stage */
+    .st-hud { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: 176px; padding: 8px 10px; border-radius: 12px; }
+    .st-title { font-size: 15px; }
+    .st-sub { font-size: 12px; margin: 4px 0 6px; }
+    .st-btns { gap: 4px; }
+    .st-btns button { padding: 6px 8px; font-size: 13px; border-radius: 8px; }
+  }
+  body.touch .st-btns kbd { display: none; }
   .st-answer { display: grid; gap: 10px; }
   .st-answer .st-hint { margin: 0; color: #c9cff5; font-size: 16px; line-height: 1.35; }
   .st-answer input { font: 600 20px system-ui, sans-serif; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: #0d0b18; color: #fff; }
