@@ -9,7 +9,9 @@ The 3D world is drawn on each player's own screen. This room only keeps and pass
   - chat lines, and the arcade "launch": someone started a game at a cabinet, so the others can follow;
   - shared screens (the cinema): what's on, the queue, playing or paused and where, so everyone in a room watches the
     same moment. A screen keeps the position it was at and the server time it was there ("at"); players work out
-    where it is now from the server clock ("now" in every update).
+    where it is now from the server clock ("now" in every update). "ytpc" videos (YouTube played by the clan PC's
+    own Chrome, server/cinema_chrome.py) are driven from tick(): the PC's player follows the screen, and the screen
+    follows the PC's player back (its real position, the title and length, the end).
 """
 import json
 import math
@@ -23,6 +25,10 @@ try:
     import cinema as cinema_lib                   # server/cinema.py: the cinema's video folder (absent in some tests)
 except ImportError:                               # pragma: no cover
     cinema_lib = None
+try:
+    from cinema_chrome import player as pc_player  # server/cinema_chrome.py: YouTube played by this PC's own Chrome
+except ImportError:                               # pragma: no cover
+    pc_player = None
 
 AREA = re.compile(r"^[a-z0-9-]{1,24}$")
 GAME = re.compile(r"^[a-z]{2,16}$")
@@ -151,6 +157,7 @@ class Hangout:
 
         def start(pos=0.0, playing=True):
             sc["pos"], sc["at"], sc["playing"] = float(pos), now, playing
+            sc["cmd"] = sc.get("cmd", 0) + 1     # someone moved it: the PC's YouTube player goes there too
 
         if op == "add":
             if len(sc["queue"]) >= MAX_QUEUE:
@@ -158,7 +165,7 @@ class Hangout:
             kind, src = str(data.get("kind", "")), str(data.get("src", ""))
             title = re.sub(r"\s+", " ", str(data.get("title", ""))).strip()[:90]
             dur = _num(data.get("dur"), 0, 24 * 3600)
-            if kind == "yt":
+            if kind in ("yt", "ytpc"):
                 if not YOUTUBE_ID.match(src):
                     return "That doesn't look like a YouTube link."
             elif kind == "file":
@@ -171,7 +178,7 @@ class Hangout:
             else:
                 return "Unknown video."
             sc["n"] += 1
-            item = {"n": sc["n"], "kind": kind, "src": src, "title": title or ("YouTube video" if kind == "yt" else src),
+            item = {"n": sc["n"], "kind": kind, "src": src, "title": title or ("YouTube video" if kind in ("yt", "ytpc") else src),
                     "dur": round(dur, 2), "by": who}
             if data.get("now") and cur:          # play it now: the one that was on goes after it
                 sc["queue"].insert(0, item)
@@ -201,6 +208,8 @@ class Hangout:
                 return None                      # someone else already moved it on
             if op == "ended" and cur["dur"] and self._where(sc, now) < cur["dur"] - 8:
                 return None                      # one browser finished early (a stall): the rest are still watching
+            if op == "ended" and cur["kind"] == "ytpc":
+                return None                      # the PC's player says when it's over (tick)
             sc["queue"].pop(0)
             start(0, bool(sc["queue"]))
             sc["last"] = (f"{who} skipped {cur['title']}" if op == "next" else f"{cur['title']} finished")
@@ -231,7 +240,7 @@ class Hangout:
             item = next((q for q in sc["queue"] if q["n"] == n), None)
             if not item:
                 return None
-            if data.get("title") and item["kind"] == "yt" and item["title"] in ("", "YouTube video"):
+            if data.get("title") and item["kind"] in ("yt", "ytpc") and item["title"] in ("", "YouTube video"):
                 item["title"] = re.sub(r"\s+", " ", str(data["title"])).strip()[:90]
             if not item["dur"]:
                 item["dur"] = round(_num(data.get("dur"), 0, 24 * 3600), 2)
@@ -245,6 +254,58 @@ class Hangout:
             return "Unknown screen action."
         sc["v"] += 1
         return None
+
+    # ---- YouTube through the clan PC (server/cinema_chrome.py) ---------------------------------------------
+    def tick(self, room, now):
+        """Point the PC's YouTube player at what's on, and follow it back. True when everyone needs an update."""
+        if not pc_player:
+            return False
+        s = room.state
+        on = next(((a, sc) for a, sc in (s.get("screens") or {}).items()
+                   if sc["queue"] and sc["queue"][0]["kind"] == "ytpc"), None)
+        if not on:
+            pc_player.release(room.code)
+            return False
+        area, sc = on
+        cur = sc["queue"][0]
+        sc.setdefault("cmd", 0)
+        st = pc_player.status()
+        started = st.get("n") == cur["n"] and st.get("st") == 1 and st.get("vid") == cur["src"]
+        if started:
+            self._pc_started = (room.code, cur["n"])
+        elif sc["playing"] and getattr(self, "_pc_started", None) != (room.code, cur["n"]):
+            sc["at"] = now                       # the PC's Chrome is still starting it: the clock waits (from the start)
+        pc_player.want(room.code, cur["n"], cur["src"], sc["playing"], self._where(sc, now), sc["cmd"])
+        if st.get("n") != cur["n"]:
+            return False
+        changed = False
+        if st.get("vid") == cur["src"]:
+            title, dur = st.get("title") or "", round(float(st.get("dur") or 0), 2)
+            if title and cur["title"] in ("", "YouTube video"):
+                cur["title"] = re.sub(r"\s+", " ", title).strip()[:90]
+                changed = True
+            if dur > 1 and abs(dur - cur["dur"]) > 1:
+                cur["dur"] = dur
+                changed = True
+        if st.get("ended_n") == cur["n"] or st.get("error_n") == cur["n"]:
+            sc["queue"].pop(0)
+            sc["pos"], sc["at"], sc["playing"] = 0.0, now, bool(sc["queue"])
+            sc["cmd"] += 1
+            sc["last"] = (f"{cur['title']} finished" if st.get("ended_n") == cur["n"]
+                          else f"The clan PC couldn't play {cur['title']}: {st.get('problem') or 'YouTube said no'}")
+            sc["v"] += 1
+            return True
+        # The PC's player is the clock: after buffering (or a slow start) the screen's time follows it.
+        if (sc["playing"] and st.get("st") == 1 and not st.get("ad") and st.get("cmd") == sc["cmd"]
+                and now - float(st.get("applied_at") or now) > 3 and st.get("vid") == cur["src"]):
+            real = float(st.get("t") or 0) + max(0.0, now - float(st.get("at") or now))
+            if abs(real - self._where(sc, now)) > 1.5:
+                sc["pos"], sc["at"] = real, now
+                changed = True
+        if changed:
+            sc["v"] += 1
+            sc["last"] = ""                      # nothing to announce
+        return changed
 
     @staticmethod
     def _pos(p):

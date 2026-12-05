@@ -298,6 +298,10 @@ body.touch .cb-vol, body.touch .cb-next { display: none; }
 .cp-empty code { color: #ffd43b; }
 .cp-err { color: #ff8787; margin: 0; }
 .cp-none { color: var(--muted); }
+.cp-how { display: grid; gap: 6px; margin: 10px 0 4px; }
+.cp-how label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); cursor: pointer; }
+.cp-how label:has(input:checked) { background: rgba(124, 58, 237, .22); }
+.cp-how small { flex-basis: 100%; padding-left: 22px; opacity: .75; }
 .cp-live { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; background: rgba(255, 255, 255, .04); }
 .cp-live > div { flex: 1; }
 .cp-live p { margin: 4px 0 0; }
