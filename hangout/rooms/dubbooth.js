@@ -855,7 +855,7 @@ export default {
     kit.onFrame((dt, t) => {
       scrT += dt; boardT += dt; meterT += dt; volT += dt; hudT += dt;
       if (!N.full) {
-        if (scrT > (mobile || low ? 1 / 10 : 1 / 24)) { scrT = 0; screen.t = t; screen.redraw(); }
+        if (scrT > (mobile || low ? 1 / 10 : 1 / 24)) { scrT = 0; if (kit.inView(screen.mesh, 40)) { screen.t = t; screen.redraw(); } }
         if (boardT > (N.v && N.v.started ? 0.5 : 2)) { boardT = 0; board.redraw(); }
         if (glowL) glowL.color.lerp(glowTarget, Math.min(1, dt * 1.5));
         // meters: the booth's sound, smoothed (rises quick, falls slowly)

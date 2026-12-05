@@ -734,7 +734,7 @@ export default {
       // screens
       const live_ = !!N.v;
       wallT += dt; sideT += dt; floorT += dt;
-      if (wallT > (mobile ? 1 / 6 : live_ ? 1 / 12 : 1 / 10)) { wallT = 0; wall.t = t; wall.redraw(); }
+      if (wallT > (mobile ? 1 / 6 : live_ ? 1 / 12 : 1 / 10)) { wallT = 0; if (kit.inView(wall.mesh, 40)) { wall.t = t; wall.redraw(); } }
       if (sideT > 1.5) { sideT = 0; sideL.redraw(); sideR.redraw(); }
       // The rays turn by turning the floor itself (cheap); the canvas is only redrawn for the slow rings and colour fades.
       floorSpin += dt * 0.24 * mix.speed;

@@ -59,7 +59,7 @@ export class Voice {
     const want = new Set(ids);
     for (const id of [...this.peers.keys()]) if (!want.has(id)) this.drop(id);
     for (const id of want) {
-      if (!this.peers.has(id) && this.myId < id) this.call(id);   // the lower id starts the call, so two never cross
+      if (!this.peers.has(id) && this.myId < id) this.call(id).catch(e => { console.warn("Hangout voice: call", e); this.drop(id); });   // the lower id starts the call, so two never cross
     }
   }
 
@@ -142,12 +142,13 @@ export class Voice {
     if (!p) return;
     this.peers.delete(id);
     try { p.pc.close(); } catch { /* already closed */ }
-    try { p.src && p.src.disconnect(); p.panner && p.panner.disconnect(); } catch { /* gone */ }
+    try { p.src && p.src.disconnect(); p.gain && p.gain.disconnect(); p.panner && p.panner.disconnect(); } catch { /* gone */ }
     if (p.audio) p.audio.srcObject = null;
   }
 
   static rms(an) {
-    const buf = new Uint8Array(an.fftSize);
+    if (!Voice.buf || Voice.buf.length !== an.fftSize) Voice.buf = new Uint8Array(an.fftSize);   // one buffer, not a new one per voice per frame
+    const buf = Voice.buf;
     an.getByteTimeDomainData(buf);
     let s = 0;
     for (const v of buf) { const x = (v - 128) / 128; s += x * x; }
