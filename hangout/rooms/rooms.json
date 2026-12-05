@@ -8,7 +8,7 @@
     { "id": "trophies", "name": "Trophy Room", "hall": false },
     { "id": "casino", "name": "Casino", "v": "20261205q", "hall": false },
     { "id": "hallway", "name": "Hallway", "v": "20261205hc", "hall": false },
-    { "id": "cinema", "name": "Cinema", "v": "20261205hc" },
+    { "id": "cinema", "name": "Cinema", "v": "20261205bg" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261205t" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261205p" }
   ]

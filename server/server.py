@@ -22,6 +22,7 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from flask_socketio import SocketIO, join_room
 
 import cinema
+import cinema_bingo
 import discord_auth
 import songbank
 import wallet
@@ -521,6 +522,10 @@ def casino_escrow():
 
 
 wallet.escrow_from(casino_escrow, lock)
+
+
+# The cinema's bingo board (an ACE Bingo card on the wall, switched on from Jerry): /api/cinema/bingo...
+cinema_bingo.register(app, log, lock, rooms, restore_room, broadcast, GAMES["bingo"])
 
 
 @app.route("/api/<game_id>/list")

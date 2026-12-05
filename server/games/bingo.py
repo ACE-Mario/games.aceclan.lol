@@ -330,6 +330,24 @@ class Bingo:
             return ("i", i) if 0 <= i <= len(s["ideas"]) else None     # len(ideas): the end of the list
         return None
 
+    def stamp(self, room, pid, name, sid, on):
+        """Stamp a prediction (it happened!) or take the stamp off. Also used by the Hangout cinema's bingo board
+        (server/cinema_bingo.py), whose people aren't players in the card's room. True if anything changed."""
+        s = room.state
+        if sid not in s["squares"] or not self._filled(s, sid):
+            return False
+        text = s["squares"][sid]["text"]
+        if on and sid not in s["marks"]:
+            s["marks"][sid] = pid
+            self._log(s, f"{name} stamped “{text[:60]}”.")
+        elif not on and sid in s["marks"]:
+            del s["marks"][sid]
+            self._log(s, f"{name} took the stamp off “{text[:60]}”.")
+        else:
+            return False
+        self._check_bingos(s, room)
+        return True
+
     def handle(self, room, pid, action, data):
         s = room.state
         name = room.players[pid]["name"]
@@ -482,20 +500,8 @@ class Bingo:
             s["made"].pop(pid, None)
             self._tidy(s)
         elif action == "mark":                             # stamp a prediction (it happened!) or take the stamp off
-            sid = str(data.get("id", ""))
-            if sid not in s["squares"] or not self._filled(s, sid):
+            if not self.stamp(room, pid, name, str(data.get("id", "")), bool(data.get("on"))):
                 return None
-            on = bool(data.get("on"))
-            text = s["squares"][sid]["text"]
-            if on and sid not in s["marks"]:
-                s["marks"][sid] = pid
-                self._log(s, f"{name} stamped “{text[:60]}”.")
-            elif not on and sid in s["marks"]:
-                del s["marks"][sid]
-                self._log(s, f"{name} took the stamp off “{text[:60]}”.")
-            else:
-                return None
-            self._check_bingos(s, room)
         elif action == "clear_marks":
             if not room.is_host(pid) and pid != s.get("owner"):
                 return "Only the leader can take every stamp off."
