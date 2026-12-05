@@ -16,7 +16,7 @@
   let typing = {};                  // seat -> what they're typing (from the live relay)
   let lastSent = "", sendTimer = 0;
   let busy = false;
-  let fuseLen = 0, fuseSeed = 0, frame = 0, lastTick = 0;
+  let fuseLen = 0, fuseSeed = 0, lastTick = 0, idleDrawn = false, beatPhase = 0, lastFrame = 0;
 
   // ---- Sound: a few of our own on top of AceFX ---------------------------------------------
   let actx = null;
@@ -93,9 +93,11 @@
   // The fuse shows how long the bomb has burned on a curve that never reaches the end, so it
   // looks more and more urgent without giving away when it will go.
   function animate(now) {
-    frame = requestAnimationFrame(animate);
+    requestAnimationFrame(animate);
     if (!st || !fuseLen) return;
     const lit = st.phase === "lit";
+    if (!lit && idleDrawn) { lastFrame = 0; return; }   // nothing moves until it's lit again: don't restyle every frame
+    idleDrawn = !lit;
     const burned = lit ? (now - litAt) / 1000 : 0;
     const f = lit ? Math.min(.94, (1 - Math.exp(-burned / (13 + fuseSeed * 6))) * .96) : 0;
     const p = $("kbFuse").getPointAtLength(fuseLen * (1 - f));
@@ -107,15 +109,24 @@
     const heat = lit ? Math.min(1, burned / 30) : 0;
     const bomb = $("bomb");
     bomb.style.setProperty("--heat", heat.toFixed(3));
-    const beat = 1100 - heat * 800;
-    bomb.style.setProperty("--beat", beat + "ms");
+    // The heartbeat quickens smoothly. (A CSS animation whose duration changes every frame jumps
+    // about, because the browser recomputes where in the beat it is from the new length.)
+    const beat = 1100 - heat * 800, art = bomb.firstElementChild;
+    if (lit && !still()) {
+      beatPhase = (beatPhase + Math.min(100, now - (lastFrame || now)) / beat) % 1;
+      const k = beatPhase < .12 ? (1 - Math.cos(Math.PI * beatPhase / .12)) / 2
+        : (1 + Math.cos(Math.PI * (beatPhase - .12) / .88)) / 2;
+      art.style.transform = `scale(${(1 + k * (heat * .06 + .015)).toFixed(4)})`;
+    } else { art.style.transform = ""; beatPhase = 0; }
+    lastFrame = now;
     if (lit && !still()) {
       const held = (now - heldAt) / 1000;
       const gap = Math.max(170, 900 - burned * 22 - held * 25);
       if (now - lastTick > gap) { lastTick = now; sfx(Math.floor(now / gap) % 2 ? "tick" : "tock"); }
     }
     if (lit && st.turn === st.mySeat) {
-      $("entryWho").dataset.held = Math.floor((now - heldAt) / 1000);
+      const held = String(Math.floor((now - heldAt) / 1000)), who = $("entryWho");
+      if (who.dataset.held !== held) who.dataset.held = held;
     }
   }
 
@@ -405,7 +416,7 @@
     apiRef = api;
     const prev = st;
     st = s;
-    if (!$("bomb").firstChild) { buildBomb(); buildKeys(); frame = requestAnimationFrame(animate); }
+    if (!$("bomb").firstChild) { buildBomb(); buildKeys(); requestAnimationFrame(animate); }
     if (!api.socket.__kb) {
       api.socket.__kb = true;
       api.socket.on("live", m => {

@@ -4238,7 +4238,6 @@
     if (!w) return closeModal("worldMap");
     const marks = w.marks || [], m = worldSel && marks.find(x => x.id === worldSel);
     if (!m) worldSel = null;
-    const scName = id => (S.scenes.find(x => x.id === id) || {}).name;
     box.innerHTML = `<div class="win wide"><div class="row between"><h2 style="margin:0">World map</h2>
       <div class="row">${dm ? `<label class="check small"><input type="checkbox" data-open ${w.open ? "checked" : ""}> Players can open it</label>
       <button type="button" class="btn small-btn" data-img>${w.img ? "New picture" : "Add a picture"}</button>` : ""}

@@ -170,7 +170,8 @@ window.AceShow = (() => {
     el.classList.toggle("off", !show);
     if (!show) return;
     const sec = Math.ceil(left);
-    el.querySelector("span").textContent = total ? String(sec) : (opts.text || "");
+    const span = el.querySelector("span"), text = total ? String(sec) : (opts.text || "");
+    if (span.textContent !== text) span.textContent = text;
     el.classList.toggle("ringed", !!total);
     const low = total && left < Math.min(5, total / 3) && left > 0;
     el.classList.toggle("low", !!low);
