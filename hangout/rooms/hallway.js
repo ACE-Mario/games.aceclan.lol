@@ -8,7 +8,8 @@
 // "hallway.<room id>", plus "hallway.free1" and "hallway.free2", so the world map can relink any of them.
 // A room's own way back should be kit.door({ to: "hallway", ... }): you arrive in front of it from here, and walking
 // through it brings you back out in front of its door in this hallway.
-const SEG = 5.6;          // metres between door pairs
+const SEG = 6.4;          // metres between door pairs (a door, its name plate and a wall lamp each side)
+const ENTRY = 9;          // the entrance area before the first doors (the room list and the "Make a room" sign)
 const W = 8.4;            // corridor width
 const H = 5.2;
 const COLORS = ["#a78bfa", "#3bc9db", "#ffd43b", "#ff6b6b", "#69db7c", "#f783ac", "#ffa94d", "#748ffc"];
@@ -35,7 +36,7 @@ export default {
     const slots = [...side.map(r => ({ id: "hallway." + r.id, to: r.id, name: r.name })),
       { id: "hallway.free1", to: "", name: "Free door" }, { id: "hallway.free2", to: "", name: "Free door" }];
     const pairs = Math.max(3, Math.ceil(slots.length / 2));
-    const D = 6 + pairs * SEG + 3;                     // entrance area, the door pairs, a bit before the end wall
+    const D = ENTRY + pairs * SEG + 1;                     // entrance area, the door pairs, a bit before the end wall
     const south = D / 2, north = -D / 2;
     kit.sky("#0b0a12");
 
@@ -57,39 +58,40 @@ export default {
     kit.light({ type: "ambient", color: "#ffffff", intensity: 0.4 });
     kit.light({ type: "sun", color: "#ffe8cc", intensity: 0.7, x: 3, y: 16, z: south - 2, target: [0, 0, 0], shadow: true, shadowSize: Math.max(12, D * 0.6) });
     const lampEvery = Math.max(1, Math.round(pairs / 3));
-    for (let i = 0; i < pairs; i += lampEvery) kit.light({ type: "point", color: "#ffcf8a", intensity: 10, distance: 13, x: 0, y: 3.6, z: south - 6 - i * SEG - SEG / 2, important: i === 0 });
+    for (let i = 0; i < pairs; i += lampEvery) kit.light({ type: "point", color: "#ffcf8a", intensity: 10, distance: 13, x: 0, y: 3.6, z: south - ENTRY - i * SEG - SEG / 2, important: i === 0 });
 
     // ---- The way back to the Lounge ----
-    kit.door({ to: "lounge", id: "hallway.lounge", x: 0, z: south, facing: Math.PI, color: "#a78bfa", label: "Lounge" });
+    kit.door({ to: "lounge", id: "hallway.lounge", x: 0, z: south, facing: Math.PI, color: "#a78bfa", label: "Lounge", style: "doors" });
     kit.spawn({ x: 0, z: south - 3, facing: Math.PI });
-    kit.neon({ text: "ACE HALLWAY", color: "#3bc9db", x: 0, y: 4.55, z: south - 0.22, ry: Math.PI, w: 5.4, h: 0.8, size: 150, intensity: 4 });
+    kit.text({ text: "ACE HALLWAY", color: "#9be7f5", glow: "#3bc9db", x: 0, y: 4.55, z: south - 0.22, ry: Math.PI, w: 5.4, h: 0.8, size: 150, px: 1024, fit: true });
+    kit.light({ type: "point", color: "#3bc9db", intensity: 1.5, distance: 6, x: 0, y: 4.55, z: south - 1 });
 
     // ---- Doors down both sides, each with a name plate ----
     const plates = [];
     slots.forEach((s, i) => {
       const pair = Math.floor(i / 2), left = i % 2 === 0;
-      const z = south - 6 - pair * SEG;
+      const z = south - ENTRY - pair * SEG;
       const x = left ? -W / 2 : W / 2;
       const facing = left ? Math.PI / 2 : -Math.PI / 2;
       const color = s.to ? COLORS[i % COLORS.length] : "#4b4560";
-      const d = kit.door({ to: s.to, id: s.id, x, z, facing, color, label: s.to ? s.name : "Free door" });
+      const d = kit.door({ to: s.to, id: s.id, x, z, facing, color, label: s.to ? s.name : "Free door", style: "doors" });
       const num = String(i + 1).padStart(2, "0");
       const toId = d.to;                                   // the world map may have pointed it elsewhere
       const inward = left ? 1 : -1;
-      plates.push(namePlate(kit, { x: x + inward * 0.08, z: z + (left ? 2.05 : -2.05), ry: facing, num, color, get name() { return d.open ? (d.label || kit.engine.areaName(toId)) : "Free door"; }, id: toId, open: d.open }));
+      plates.push(namePlate(kit, { x: x + inward * 0.08, z: z + 2.25, ry: facing, num, color, get name() { return d.open ? (d.label || kit.engine.areaName(toId)) : "Free door"; }, id: toId, open: d.open }));
       // Wall lamps between the doors
-      sconce(kit, x + inward * 0.12, z - SEG / 2, facing);
+      sconce(kit, x + inward * 0.12, z - 3.2, facing);
     });
     // Benches and plants in the gaps along the middle
     for (let p = 0; p < pairs; p++) {
-      const z = south - 6 - p * SEG - SEG / 2;
+      const z = south - ENTRY - p * SEG - SEG / 2;
       if (p % 2 === 0) bench(kit, 0, z);
       else { plant(kit, -2.4, z); plant(kit, 2.4, z); }
     }
 
     // ---- The far end: the Cinema's grand door, or a window over the city ----
     if (end) {
-      kit.door({ to: "cinema", id: "hallway.cinema", x: 0, z: north, facing: 0, color: "#ff4655", label: end.name || "Cinema" });
+      kit.door({ to: "cinema", id: "hallway.cinema", x: 0, z: north, facing: 0, color: "#ff4655", label: end.name || "Cinema", style: "doors", wood: "#5c1020" });
       cinemaFront(kit, north);
     } else {
       kit.box({ x: 0, z: north + 0.12, y: 0.9, w: 5.2, h: 3.2, d: 0.2, color: "#14101f" });
@@ -100,8 +102,8 @@ export default {
     // ---- A directory by the entrance ----
     const list = [...(end ? [{ name: end.name || "Cinema", num: "END", id: "cinema", color: "#ff4655" }] : []),
       ...slots.filter(s => s.to).map((s, i) => ({ name: s.name, num: String(slots.indexOf(s) + 1).padStart(2, "0"), id: s.to, color: COLORS[slots.indexOf(s) % COLORS.length] }))];
-    directory(kit, -W / 2 + 0.1, south - 3.2, Math.PI / 2, list);
-    kit.canvas({ w: 2.2, h: 2.6, x: W / 2 - 0.1, y: 2.2, z: south - 3.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
+    directory(kit, -W / 2 + 0.1, south - 4.2, Math.PI / 2, list);
+    kit.canvas({ w: 2.2, h: 2.6, x: W / 2 - 0.1, y: 2.2, z: south - 4.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
       ctx.fillStyle = "#120e1c"; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
       ctx.fillStyle = "#ffd43b"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("MAKE A ROOM", w / 2, 90);
@@ -118,7 +120,9 @@ export default {
 
 // ---- Pieces ------------------------------------------------------------------------------------------------------------
 function namePlate(kit, p) {
-  const s = kit.canvas({ w: 0.92, h: 1.25, x: p.x, y: 1.85, z: p.z, ry: p.ry, px: 300, draw(ctx, w, h) {
+  // a brass-edged backing so the plate sits on the wall instead of floating
+  kit.box({ x: p.x - Math.sin(p.ry) * 0.03, z: p.z - Math.cos(p.ry) * 0.03, y: 1.85 - 0.68, w: 1.0, d: 0.05, h: 1.36, ry: p.ry, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+  const s = kit.canvas({ w: 0.92, h: 1.25, x: p.x + Math.sin(p.ry) * 0.01, y: 1.85, z: p.z + Math.cos(p.ry) * 0.01, ry: p.ry, px: 300, draw(ctx, w, h) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#1d1630"); g.addColorStop(1, "#0f0b18");
     ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 18); ctx.fill();
@@ -133,7 +137,10 @@ function namePlate(kit, p) {
     let line = "";
     for (const word of words) { const t = line ? line + " " + word : word; if (ctx.measureText(t).width > w - 40 && line) { lines.push(line); line = word; } else line = t; }
     if (line) lines.push(line);
-    lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, w / 2, 190 + i * 42));
+    const shown = lines.slice(0, 3);
+    const widest = Math.max(...shown.map(l => ctx.measureText(l).width));
+    if (widest > w - 30) ctx.font = `700 ${Math.floor(40 * (w - 30) / widest)}px Rajdhani, sans-serif`;   // a long word: smaller, never cut off
+    shown.forEach((l, i) => ctx.fillText(l, w / 2, 190 + i * 42));
     const n = p.open ? kit.engine.peopleIn(p.id).length : 0;
     ctx.font = "600 30px system-ui, sans-serif";
     ctx.fillStyle = n ? "#69db7c" : "#8b84a3";
