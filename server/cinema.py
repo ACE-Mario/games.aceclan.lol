@@ -232,6 +232,7 @@ def mediamtx_config():
     key = stream_key()
     return f"""# Written by the ACE games server (server/cinema.py) each time it starts. Don't edit: change cinema.py.
 logLevel: warn
+udpReadBufferSize: 4194304
 api: yes
 apiAddress: 127.0.0.1:9997
 rtsp: no
@@ -274,7 +275,10 @@ authInternalUsers:
     path: {YT_PATH}
 paths:
   {LIVE_PATH}: {{}}
-  {YT_PATH}: {{}}
+  {YT_PATH}:
+    # Keep Chrome's own timestamps (from its RTCP reports) instead of the time each packet arrived: smooth sound
+    # without crackle, and the picture and sound stay lined up.
+    useAbsoluteTimestamp: yes
 """
 
 

@@ -13,7 +13,7 @@
 //         bent to fit the screen exactly each frame. People in front of the screen still cover it. Website only:
 //         Discord doesn't let activities load YouTube.
 //   live  the OBS stream (MediaMTX on the clan PC, passed through the games server as HLS). Like a file.
-//   ytpc  YouTube played by the clan PC's own hidden Chrome, signed in to its YouTube Premium (no ads), and sent in
+//   ytpc  YouTube played by the clan PC's own Chrome (on its desktop 3), signed in to its YouTube Premium (no ads), and sent in
 //         like the live stream (server/cinema_chrome.py, /api/cinema/yt/). Play, pause and skipping drive that
 //         Chrome; here it's a live stream a few seconds behind. Works inside Discord too.
 //
@@ -258,7 +258,10 @@ export class SharedScreen {
           const Hls = await loadHls();
           if (this.cur !== item) return;
           if (!Hls.isSupported()) { v.src = url; return; }
-          const h = this.hls = new Hls({ liveSyncDurationCount: 3, lowLatencyMode: false, xhrSetup: x => { x.withCredentials = false; } });
+          const h = this.hls = new Hls({
+            // Everyone about 3 s behind the PC, and gently caught up (a touch faster) if they fall behind, so people
+            // watching together stay within a moment of each other.
+            liveSyncDuration: 3, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.08, lowLatencyMode: false, xhrSetup: x => { x.withCredentials = false; } });
           h.on(Hls.Events.ERROR, (e, d) => {
             if (!d.fatal) return;
             // The PC's Chrome takes a few seconds to start: "Starting YouTube on the clan PC…" (the poster), not a problem
@@ -687,7 +690,7 @@ export class SharedScreen {
     const inp = body.querySelector(".cp-yt"), err = body.querySelector(".cp-err"), note = body.querySelector(".cp-yt-note");
     const how = () => body.querySelector("input[name=cp-how]:checked")?.value || "yt";
     const drawNote = () => {
-      note.innerHTML = how() === "ytpc" ? "The clan PC plays it in its own hidden Chrome and streams it into the cinema, so nothing is downloaded. Play, pause and skipping work for everyone."
+      note.innerHTML = how() === "ytpc" ? "The clan PC plays it in its own Chrome and streams it into the cinema, so nothing is downloaded. Play, pause and skipping work for everyone."
         : "Plays through YouTube's own player, so nothing is downloaded." + (this.inDiscord ? " <b>Inside Discord YouTube can't play</b> (Discord blocks it): people on the website see it, and you get a button to open it on YouTube." : " It plays for everyone on the website. Inside Discord, YouTube is blocked, so people there get a button to open it on YouTube instead.");
     };
     drawNote();
