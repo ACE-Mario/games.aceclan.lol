@@ -249,7 +249,7 @@ window.AceFX = (() => {
 
   // ---- Text that doesn't fit ---------------------------------------------------------------
   // Names and titles that the CSS cuts off with "…" (text-overflow: ellipsis) are shrunk a little
-  // instead, down to 70% of their size, so "Declan the Great" shows in full on a narrow seat.
+  // instead, down to 64% of their size, so "Declan the Great" shows in full on a narrow seat.
   // Only past that does the "…" show. Runs by itself on every page that loads this file.
   function fitText() {
     if (/\/hangout\//.test(location.pathname)) return;         // the 3D Hangout has its own UI
@@ -267,13 +267,15 @@ window.AceFX = (() => {
       }
       return [...found].join(",");
     };
-    const WRAP = ["whiteSpace", "display", "webkitBoxOrient", "webkitLineClamp"];
+    const WRAP = ["whiteSpace", "display", "webkitBoxOrient", "webkitLineClamp", "letterSpacing", "paddingInline"];
     const over = el => el.scrollWidth > el.clientWidth + 1;
+    const MIN = 0.64;
     const shrink = (el, base) => {
-      let size = Math.max(base * 0.7, base * (el.clientWidth / el.scrollWidth) * 0.98);
+      let size = Math.max(base * MIN, base * (el.clientWidth / el.scrollWidth) * 0.98);
       el.style.fontSize = size.toFixed(1) + "px";
-      while (over(el) && size > base * 0.7 + 0.5) {
-        size = Math.max(base * 0.7, size * 0.94);
+      if (over(el)) Object.assign(el.style, { letterSpacing: "0", paddingInline: "0" });   // close the gaps first
+      while (over(el) && size > base * MIN + 0.5) {
+        size = Math.max(base * MIN, size * 0.94);
         el.style.fontSize = size.toFixed(1) + "px";
       }
     };
@@ -288,7 +290,7 @@ window.AceFX = (() => {
         el.dataset.fitBase = "1";
         shrink(el, base);
         // Still too long, and it has spaces ("Declan the Great (you)")? Let it take two lines instead.
-        if (over(el) && /\s/.test(el.textContent.trim()) && !el.children.length) {
+        if (over(el) && /\s/.test(el.textContent.trim()) && [...el.children].every(c => getComputedStyle(c).display === "inline")) {
           el.style.fontSize = "";
           Object.assign(el.style, { whiteSpace: "normal", display: "-webkit-box", webkitBoxOrient: "vertical", webkitLineClamp: "2" });
           if (over(el)) shrink(el, base);
