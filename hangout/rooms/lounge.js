@@ -119,6 +119,7 @@ export default {
     ballCols.forEach((c, i) => kit.ball({ x: px - 0.5 + (i % 4) * 0.13 + (i > 7 ? 0.9 : 0), z: pz - 0.2 + Math.floor(i / 4) * 0.13, y: 0.88, r: 0.05, detail: 1, color: c }));
     kit.box({ x: px, z: pz, y: 3.3, w: 1.8, d: 0.4, h: 0.12, color: "#1a1626" });
     kit.box({ x: px, z: pz, y: 3.25, w: 1.6, d: 0.3, h: 0.04, material: kit.glow("#fff3bf", 1.4), shadow: false });
+    for (const sx of [-0.7, 0.7]) kit.cyl({ x: px + sx, z: pz, y: 3.42, r: 0.015, h: H - 3.42, sides: 6, color: "#3a3446", shadow: false });   // hung from the ceiling
     kit.light({ type: "point", color: "#fff3bf", intensity: 5, distance: 6, x: px, y: 3.0, z: pz });
 
     // ---- Night skyline windows on the south wall ----
@@ -246,7 +247,7 @@ function sofa(kit, x, z, facing, color) {
   const g = new kit.THREE.Group();
   const m = kit.mat(color), dark = kit.mat("#2a1f44");
   const add = (w, h, d, px, py, pz, mm = m) => { const o = new kit.THREE.Mesh(new kit.THREE.BoxGeometry(w, h, d), mm); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; g.add(o); };
-  add(3.0, 0.42, 1.0, 0, 0.21, 0, dark);
+  add(2.96, 0.42, 0.96, 0, 0.21, 0, dark);         // a touch inside the arms and back, so no faces line up and flicker
   add(2.6, 0.2, 0.86, 0, 0.52, 0.04);
   add(3.0, 0.8, 0.3, 0, 0.62, -0.42);
   add(0.25, 0.62, 1.0, -1.38, 0.5, 0);
