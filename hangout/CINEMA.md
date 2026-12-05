@@ -66,3 +66,10 @@ One-time setup on the clan PC:
 
 To go live: **Start Streaming** in OBS, then in the cinema **Choose → Live → Play**. The sound plays for everyone
 in the cinema. Expect 3–6 seconds of delay. If the stream drops, the screen waits and picks it up again by itself.
+
+## Bingo board
+
+An ACE Bingo card can hang on the cinema's right-hand wall (hangout/rooms/cinema-bingo.js, server/cinema_bingo.py).
+Turn it on or off and pick the card in Jerry's dashboard (Games tab, "Cinema bingo board"). Everyone in the cinema
+sees the card live; click the board to step up to it, then click a square to stamp it. Stamps go on the real card,
+so the bingo page (bingo/?c=<card>) shows them too. The choice is saved in server/saved/cinema/bingo.json.
