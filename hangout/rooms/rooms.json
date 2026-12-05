@@ -7,6 +7,7 @@
     { "id": "arcade", "name": "Arcade" },
     { "id": "trophies", "name": "Trophy Room" },
     { "id": "casino", "name": "Casino", "v": "20261204c" },
-    { "id": "tabletop", "name": "Tabletop", "v": "20261204t" }
+    { "id": "tabletop", "name": "Tabletop", "v": "20261204t" },
+    { "id": "studio", "name": "Game Show Studio", "v": "20261204a" }
   ]
 }

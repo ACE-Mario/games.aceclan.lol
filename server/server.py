@@ -203,9 +203,10 @@ def broadcast(room):
     send_call(room.call)
 
 
-def seat_player(room, pid, name, sid):
+def seat_player(room, pid, name, sid, watch=False):
     """Put a player in the room. Someone already in it (a reload, a dropped connection, Discord reopening the
-    activity) keeps everything: the game keeps players by id, so they are simply back in their seat."""
+    activity) keeps everything: the game keeps players by id, so they are simply back in their seat.
+    watch: someone new comes in watching instead of taking a free seat (ACE Hangout's studio audience)."""
     pid = room.alias.get(pid, pid)
     pid = reclaim(room, pid, name)
     p = room.players.get(pid)
@@ -214,6 +215,8 @@ def seat_player(room, pid, name, sid):
             return "This room is full."
         p = {"name": name, "sids": set()}
         p.update(room.game.default_seat(room))
+        if watch and "role" in p:
+            p.update({"role": None, "team": None})
         room.players[pid] = p
     else:
         p["name"] = name
@@ -381,7 +384,7 @@ def on_join(data):
         room = rooms.get(code) or restore_room(code)
         if not room:
             return {"error": f"There's no room {code}. Check the code, or create a new room."}
-        err = seat_player(room, pid, clean_name(data.get("name")), request.sid)
+        err = seat_player(room, pid, clean_name(data.get("name")), request.sid, watch=bool(data.get("watch")))
         if err:
             return {"error": err}
         broadcast(room)
