@@ -12,6 +12,11 @@
     } catch (e) { console.warn("ACE Games activity:", e); D.ready = Promise.reject(e); }
     return D.ready;
   };
+  // Inside Discord the address is <app id>.discordsays.com, so the app id is known without asking the games
+  // server first. Saying hello straight away matters on phones: Discord gives up ("failed to launch") if the
+  // hello is late, and a round trip to the PC through Discord's proxy and the tunnel can be slow there.
+  const host = location.hostname.split(".")[0];
+  if (D.inDiscord && /^\d{15,22}$/.test(host)) { D.clientId = host; D.store.set("ace-dc-app", host); }
   if (D.clientId) begin(D.clientId);
   else D.ready = fetch(D.play + "/api/discord/app?app=games").then(r => r.json()).then(a => {
     if (!a.client_id) throw new Error("ACE Games isn't set up on the games server yet (server/discord.env).");
