@@ -5,7 +5,7 @@
 // its own player to match (a tiny speed change for small drift, a jump for big drift), so everyone sees the same
 // moment, and someone walking in halfway through a film lands in the right place.
 //
-// Three kinds of video:
+// Four kinds of video:
 //   file  a video in the cinema folder on the clan PC (G:\AceClan\cinema), streamed by the games server with range
 //         requests. Drawn onto the 3D screen as a video texture. Works on the website and inside Discord.
 //   yt    a YouTube video through YouTube's own embedded player (nothing is downloaded). A YouTube player can't be
@@ -13,6 +13,9 @@
 //         bent to fit the screen exactly each frame. People in front of the screen still cover it. Website only:
 //         Discord doesn't let activities load YouTube.
 //   live  the OBS stream (MediaMTX on the clan PC, passed through the games server as HLS). Like a file.
+//   ytpc  YouTube played by the clan PC's own hidden Chrome, signed in to its YouTube Premium (no ads), and sent in
+//         like the live stream (server/cinema_chrome.py, /api/cinema/yt/). Play, pause and skipping drive that
+//         Chrome; here it's a live stream a few seconds behind. Works inside Discord too.
 //
 // Focus mode: the same player, full screen and flat (2D), still in sync. Esc or the button goes back.
 import * as THREE from "../shared/vendor/three-ace.min.js";
@@ -37,6 +40,7 @@ const ytId = url => {
   } catch { /* not a link */ }
   return null;
 };
+const isStream = item => item && (item.kind === "live" || item.kind === "ytpc");   // HLS from the clan PC, not seekable here
 const ytStart = url => { try { const t = new URL(url).searchParams.get("t"); return t ? parseInt(t, 10) || 0 : 0; } catch { return 0; } };
 
 let ytApi = null;
@@ -224,11 +228,12 @@ export class SharedScreen {
     });
     v.addEventListener("error", () => {
       if (!this.cur) return;
-      this.problem = this.cur.kind === "live" ? "The live stream isn't on right now." :
+      const c = this.cur;
+      this.problem = c.kind === "live" ? "The live stream isn't on right now." : c.kind === "ytpc" ? "" :
         "This video won't play in the browser. MP4 (H.264 + AAC) works best.";
       this.mesh.material = this.poster.mat;
       this.poster.dirty = true;
-      if (this.cur.kind === "live") setTimeout(() => { if (this.cur && this.cur.kind === "live" && this.here) this.load(this.cur); }, 6000);
+      if (isStream(c)) setTimeout(() => { if (this.cur === c && this.here) this.load(c); }, c.kind === "ytpc" ? 2500 : 6000);
     });
     this.stage.appendChild(v);
     return v;
@@ -245,7 +250,8 @@ export class SharedScreen {
     if (item.kind === "file") {
       v.src = this.Live.SERVER + "/api/cinema/video/" + encodeURIComponent(item.src);
     } else {
-      const url = this.Live.SERVER + "/api/cinema/hls/index.m3u8";
+      const pc = item.kind === "ytpc";
+      const url = this.Live.SERVER + (pc ? "/api/cinema/yt/index.m3u8" : "/api/cinema/hls/index.m3u8");
       if (v.canPlayType("application/vnd.apple.mpegurl") && !window.MediaSource) v.src = url;
       else {
         try {
@@ -255,10 +261,11 @@ export class SharedScreen {
           const h = this.hls = new Hls({ liveSyncDurationCount: 3, lowLatencyMode: false, xhrSetup: x => { x.withCredentials = false; } });
           h.on(Hls.Events.ERROR, (e, d) => {
             if (!d.fatal) return;
-            this.problem = "The live stream isn't on right now. It'll start by itself when OBS goes live.";
+            // The PC's Chrome takes a few seconds to start: "Starting YouTube on the clan PC…" (the poster), not a problem
+            this.problem = pc ? (this.live.yt && this.live.yt.problem) || "" : "The live stream isn't on right now. It'll start by itself when OBS goes live.";
             this.mesh.material = this.poster.mat; this.poster.dirty = true;
             h.destroy(); if (this.hls === h) this.hls = null;
-            setTimeout(() => { if (this.cur === item && this.here) this.load(item); }, 6000);
+            setTimeout(() => { if (this.cur === item && this.here) this.load(item); }, pc ? 2500 : 6000);
           });
           h.loadSource(url);
           h.attachMedia(v);
@@ -322,7 +329,7 @@ export class SharedScreen {
     }
   }
   ended() {
-    if (!this.cur || this.endedSent || this.cur.kind === "live") return;
+    if (!this.cur || this.endedSent || isStream(this.cur)) return;
     this.endedSent = true;
     this.act("ended", { n: this.cur.n });
   }
@@ -330,7 +337,7 @@ export class SharedScreen {
   // ---- Keeping in step ------------------------------------------------------------------------------------------------
   sync(hard) {
     const c = this.cur, sc = this.sc;
-    if (!this.here || !c || !sc || !this.ready && c.kind !== "live") return;
+    if (!this.here || !c || !sc || !this.ready && !isStream(c)) return;
     const want = this.target(), playing = sc.playing;
     if (c.kind === "yt") {
       const p = this.yt;
@@ -349,7 +356,11 @@ export class SharedScreen {
     }
     const v = this.video;
     if (!v) return;
-    if (c.kind === "live") {
+    if (c.kind === "ytpc") {                         // the PC's Chrome pauses and skips: just keep showing its stream
+      if (v.paused) this.play(v);
+      return;
+    }
+    if (isStream(c)) {
       if (playing && v.paused) {                      // back at the live edge after a pause
         if (this.hls && Number.isFinite(this.hls.liveSyncPosition)) v.currentTime = this.hls.liveSyncPosition;
         this.play(v);
@@ -467,7 +478,7 @@ export class SharedScreen {
       if (c0) {
         g.fillStyle = "#fff"; g.font = "700 60px Rajdhani, sans-serif"; g.fillText(c0.title.slice(0, 50), W / 2, H * 0.42);
         g.fillStyle = "#c4b5fd"; g.font = "600 32px system-ui, sans-serif";
-        g.fillText(c0.kind === "live" ? "Connecting to the live stream…" : "Loading…", W / 2, H * 0.56);
+        g.fillText(c0.kind === "live" ? "Connecting to the live stream…" : c0.kind === "ytpc" ? "Starting YouTube on the clan PC…" : "Loading…", W / 2, H * 0.56);
         return;
       }
       g.fillStyle = "#fff"; g.shadowColor = "#ff4655"; g.shadowBlur = 30;
@@ -663,18 +674,31 @@ export class SharedScreen {
     });
   }
   drawYouTube(body) {
+    const Y = this.live.yt || {}, viaPc = !!Y.available;
+    const pcNote = Y.signedIn === false ? "The clan PC isn't signed in to YouTube yet, so ads may play." : "No ads (the clan PC's YouTube Premium).";
     body.innerHTML = `
       <label class="field">YouTube link<span class="cp-row"><input class="cp-yt" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">${this.addButtons()}</span></label>
-      <p class="muted">Plays through YouTube's own player, so nothing is downloaded.${this.inDiscord ? " <b>Inside Discord YouTube can't play</b> (Discord blocks it): people on the website see it, and you get a button to open it on YouTube." : " It plays for everyone on the website. Inside Discord, YouTube is blocked, so people there get a button to open it on YouTube instead."}</p>
+      ${viaPc ? `<div class="cp-how">
+        <label><input type="radio" name="cp-how" value="ytpc" checked> <b>Through the clan PC</b> <small>${pcNote} Works inside Discord too, a few seconds behind.</small></label>
+        <label><input type="radio" name="cp-how" value="yt"> <b>YouTube's own player</b> <small>On each screen, with ads. Website only.</small></label>
+      </div>` : ""}
+      <p class="muted cp-yt-note"></p>
       <p class="cp-err" hidden></p>`;
-    const inp = body.querySelector(".cp-yt"), err = body.querySelector(".cp-err");
+    const inp = body.querySelector(".cp-yt"), err = body.querySelector(".cp-err"), note = body.querySelector(".cp-yt-note");
+    const how = () => body.querySelector("input[name=cp-how]:checked")?.value || "yt";
+    const drawNote = () => {
+      note.innerHTML = how() === "ytpc" ? "The clan PC plays it in its own hidden Chrome and streams it into the cinema, so nothing is downloaded. Play, pause and skipping work for everyone."
+        : "Plays through YouTube's own player, so nothing is downloaded." + (this.inDiscord ? " <b>Inside Discord YouTube can't play</b> (Discord blocks it): people on the website see it, and you get a button to open it on YouTube." : " It plays for everyone on the website. Inside Discord, YouTube is blocked, so people there get a button to open it on YouTube instead.");
+    };
+    drawNote();
+    body.querySelector(".cp-how")?.addEventListener("change", drawNote);
     inp.focus();
     body.querySelector(".cp-acts").addEventListener("click", e => {
       const b = e.target.closest("[data-add]");
       if (!b) return;
       const id = ytId(inp.value);
       if (!id) { err.textContent = "That doesn't look like a YouTube link."; err.hidden = false; return; }
-      this.act("add", { kind: "yt", src: id, title: "YouTube video", now: b.dataset.add === "now" }).then(e2 => {
+      this.act("add", { kind: how(), src: id, title: "YouTube video", now: b.dataset.add === "now" }).then(e2 => {
         if (e2) return;
         const t = ytStart(inp.value);
         if (t && b.dataset.add === "now") setTimeout(() => this.act("seek", { pos: t }), 400);
@@ -700,7 +724,7 @@ export class SharedScreen {
     const body = p.el.querySelector(".cp-body");
     const qu = (this.sc && this.sc.queue) || [];
     if (!qu.length) { body.innerHTML = `<p class="cp-empty">The queue's empty. Add something from Videos, YouTube or Live.</p>`; return; }
-    const ico = k => k === "yt" ? "▶" : k === "live" ? "●" : "🎞";
+    const ico = k => k === "yt" || k === "ytpc" ? "▶" : k === "live" ? "●" : "🎞";
     body.innerHTML = `<ol class="cp-queue">${qu.map((it, i) => `<li data-n="${it.n}" class="${i === 0 ? "now" : ""}"><span class="cp-ico">${ico(it.kind)}</span><span class="cp-name"><b>${esc(it.title)}</b><small>${i === 0 ? (this.sc.playing ? "Playing now" : "Paused") : "Up " + (i === 1 ? "next" : "#" + i)} · added by ${esc(it.by)}${it.dur ? " · " + fmt(it.dur) : ""}</small></span>
       <span class="cp-acts">${i > 1 ? `<button type="button" class="btn ghost" data-q="up" title="Play next">⤒ Next</button>` : ""}${i > 0 ? `<button type="button" class="btn ghost" data-q="now">Play now</button>` : ""}<button type="button" class="btn ghost" data-q="rm" title="Take it off">✕</button></span></li>`).join("")}</ol>
       <p><button type="button" class="btn ghost cp-clear">Clear the queue</button></p>`;
