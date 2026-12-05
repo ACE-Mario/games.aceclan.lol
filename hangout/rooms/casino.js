@@ -35,13 +35,24 @@ export default {
       kit.box({ x: side * (W / 2 - 0.1), z: i * 4.4, w: 0.2, d: 0.4, h: H, color: "#7a5a22", matOpts: { metalness: 0.6, roughness: 0.35 } });
     }
     kit.rug({ x: 0, z: 7.2, w: 3, d: 9.6, color: "#6d1a24" });
-    kit.rug({ x: 0, z: 7.2, w: 2.7, d: 9.3, y: 0.002, color: "#8c2330" });
+    kit.rug({ x: 0, z: 7.2, w: 2.7, d: 9.3, y: 0.008, color: "#8c2330" });
     const chandeliers = [[-6, -3], [6, -3], [0, 3]].map(([x, z]) => chandelier(kit, x, H, z));
 
     // ---- Signs: one per table, kept up to date from the games server ----
     const signs = {};
     function sign(table, label, x, z, ry, y = 2.85) {
       const s = kit.text({ text: label, size: 54, w: 2.6, h: 0.62, color: "#ffe6a8", bg: "rgba(14,8,10,.82)", x, y, z, ry, px: 720 });
+      // A board behind it (so it isn't see-through from behind), hung from the ceiling or held off the wall by two arms.
+      const fx = Math.sin(ry), fz = Math.cos(ry), bx = x - fx * 0.035, bz = z - fz * 0.035;
+      kit.box({ x: bx, z: bz, y: y - 0.33, w: 2.64, h: 0.66, d: 0.05, ry, color: "#1a0f0c", shadow: false });
+      const wallGap = Math.min(W / 2 - Math.abs(x) + (Math.abs(fx) > 0.7 ? 0 : 99), D / 2 - Math.abs(z) + (Math.abs(fz) > 0.7 ? 0 : 99));
+      for (const k of [-1, 1]) {
+        const ax = bx + fz * k * 1.05, az = bz - fx * k * 1.05;                // along the sign
+        if (wallGap < 1) {                                                    // on a wall: an arm back to it
+          const len = wallGap + 0.02;
+          kit.box({ x: ax - fx * len / 2, z: az - fz * len / 2, y: y - 0.04, w: Math.abs(fx) > 0.7 ? len : 0.05, d: Math.abs(fx) > 0.7 ? 0.05 : len, h: 0.08, color: GOLD, shadow: false, matOpts: { metalness: 0.7, roughness: 0.35 } });
+        } else kit.cyl({ x: ax, z: az, y: y + 0.33, r: 0.014, h: H - y - 0.33, sides: 6, color: GOLD, shadow: false, matOpts: { metalness: 0.7, roughness: 0.35 } });
+      }
       signs[table] = { s, label, key: "" };
       return s;
     }
@@ -49,7 +60,7 @@ export default {
     // ---- The money wheel: upright on the north wall ----
     const wheel = moneyWheel(kit, 0, -D / 2 + 0.55);
     kit.neon({ text: "ACE CASINO", color: "#ffbf3c", x: 0, y: 5.55, z: -D / 2 + 0.2, w: 7, h: 1.1, size: 150, intensity: 8, distance: 11 });
-    sign("casino-wheel-1", "Money Wheel", -3, -D / 2 + 0.2, 0, 2.6);
+    sign("casino-wheel-1", "Money Wheel", -3, -D / 2 + 0.3, 0, 2.6);
     kit.use({ x: 0, z: -D / 2 + 3.2, r: 2, label: "Play the money wheel", onUse: () => openTable("casino-wheel-1", "Money Wheel") });
 
     // ---- Middle of the floor: roulette, craps and baccarat ----
@@ -99,6 +110,7 @@ export default {
     kit.box({ x: 5.5, z: 3.2, w: 2.6, d: 0.7, h: 1.05, color: "#24140e", solid: true });
     kit.box({ x: 5.5, z: 3.2, y: 1.05, w: 2.75, d: 0.85, h: 0.06, color: GOLD, matOpts: { metalness: 0.7, roughness: 0.35 } });
     for (const sx of [-1.2, 1.2]) kit.box({ x: 5.5 + sx, z: 3.0, y: 1.1, w: 0.08, d: 0.08, h: 1.9, color: GOLD, matOpts: { metalness: 0.7, roughness: 0.35 } });
+    kit.box({ x: 5.5, z: 3.0, y: 1.66, w: 2.34, h: 1.28, d: 0.06, color: "#140a08", shadow: false });   // the screen's back, between the posts
     const walletScreen = kit.canvas({ w: 2.2, h: 1.2, px: 600, x: 5.5, y: 2.3, z: 3.05,
       draw: (ctx, w, h) => drawWallet(ctx, w, h, state.wallet) });
     kit.text({ text: "Everyone gets $100 of play money for every hour\nthe server's up. Walk up to a table and press E.", size: 28, w: 2.5, h: 0.42,
@@ -710,8 +722,9 @@ function drawScreen(ctx, M, link) {
   else drawReels(ctx, M);
 
   // message
-  const flash = M.flash > 0 && Math.floor(M.flash * 6) % 2 === 0;
-  ctx.fillStyle = flash ? "#fff" : M.msg.startsWith("WIN") || M.msg.startsWith("JACKPOT") ? "#ffd43b" : "#ffe1ef";
+  // A win glows gold to white and back, slowly (no on/off flashing).
+  const k = M.flash > 0 ? (Math.sin(M.flash * 4) + 1) / 2 : 0;
+  ctx.fillStyle = k ? `rgb(255,${Math.round(212 + 43 * k)},${Math.round(59 + 196 * k)})` : M.msg.startsWith("WIN") || M.msg.startsWith("JACKPOT") ? "#ffd43b" : "#ffe1ef";
   ctx.font = `700 ${M.msg.startsWith("JACKPOT") ? 44 : 34}px Rajdhani, sans-serif`;
   ctx.fillText(M.active ? M.msg : "PRESS E OR CLICK TO PLAY", W / 2, 553);
 
