@@ -62,7 +62,7 @@ window.AceDiscord = (() => {
   // The picker signs in (it knows the app id from the games server); game pages only say hello.
   if (inDiscord) {
     if (!/[?&]frame_id=/.test(location.search)) history.replaceState(history.state, "", location.pathname + "?" + saved.query + (q.get("room") ? "&room=" + encodeURIComponent(q.get("room")) : ""));
-    document.write('<script src="/shared/vendor/discord-sdk.js?v=2.5.0"><\/script><script src="/shared/discord-hello.js?v=20261129b"><\/script>');
+    document.write('<script src="/shared/vendor/discord-sdk.js?v=2.5.0"><\/script><script src="/shared/discord-hello.js?v=20261205a"><\/script>');
   }
   return api;
 
