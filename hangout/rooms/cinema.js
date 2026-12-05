@@ -2,8 +2,10 @@
 // videos from the cinema folder on the clan PC, YouTube links (website only) and the OBS live stream, kept in sync
 // by the hangout server. Rows of velvet seats (E to sit), curtains, and the lights go down when
 // something's playing. The bar at the bottom has play/pause, skipping around, the queue, volume and Focus mode
-// (the video full screen and flat, still in sync).
+// (the video full screen and flat, still in sync). On the right-hand wall: the bingo board (cinema-bingo.js),
+// an ACE Bingo card Jerry switches on.
 import { SharedScreen } from "../screen.js?v=20261205g";
+import { bingoBoard } from "./cinema-bingo.js?v=20261205bg";
 
 export default {
   id: "cinema",
@@ -34,9 +36,11 @@ export default {
     const amb = kit.light({ type: "ambient", color: "#ffffff", intensity: 0.2 });
     const house = kit.light({ type: "point", color: "#ffb07a", intensity: 9, distance: 22, x: 0, y: H - 2, z: 4, important: true });
     const spill = kit.light({ type: "point", color: "#8899ff", intensity: 0, distance: 26, decay: 1.2, x: 0, y: 5, z: north + 4, important: true });
+    const BZ = north + 7, behind = [];                     // the bingo board's middle, on the right-hand wall
     for (const side of [-1, 1]) for (let z = north + 6; z < south - 2; z += 5) {
-      kit.box({ x: side * (W / 2 - 0.08), z, y: 3.2, w: 0.14, d: 0.5, h: 0.9, material: kit.glow("#ff9a76", 0.9), shadow: false });
-      kit.box({ x: side * (W / 2 - 0.06), z, y: 3.08, w: 0.16, d: 0.7, h: 0.12, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+      const lamp = [kit.box({ x: side * (W / 2 - 0.08), z, y: 3.2, w: 0.14, d: 0.5, h: 0.9, material: kit.glow("#ff9a76", 0.9), shadow: false }),
+        kit.box({ x: side * (W / 2 - 0.06), z, y: 3.08, w: 0.16, d: 0.7, h: 0.12, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } })];
+      if (side === 1 && Math.abs(z - BZ) < 3.2) behind.push(...lamp);   // hidden while the bingo board hangs there
     }
     // Aisle lights on the floor
     // (one instanced mesh: dozens of tiny boxes were dozens of draw calls)
@@ -62,7 +66,11 @@ export default {
     instanced(kit, new THREE.CylinderGeometry(0.24, 0.24, 1.0, 8), velvet, val);
     kit.block({ x: 0, z: north + 1, w: W, d: 1.6 });
 
+    // ---- The bingo board (switched on from Jerry; hidden while it's off) ----
+    const bingo = bingoBoard(kit, { x: W / 2, z: BZ, y: 4.9, w: 5.4, h: 6.4, behind });
+
     const lights = (dim, col) => {
+      bingo.dim(dim);
       if (hemi) hemi.intensity = 1.0 - dim * 0.7;
       if (amb) amb.intensity = 0.2 - dim * 0.12;
       if (house) house.intensity = 9 * (1 - dim);
