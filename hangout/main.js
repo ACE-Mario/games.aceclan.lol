@@ -9,7 +9,7 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205e";
 import { makeAudio } from "./audio.js?v=20261205e";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205e";
 
-const V = "20261205e";
+const V = "20261205f";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -268,12 +268,12 @@ addEventListener("keyup", e => {
   keys.delete(k);
   if (k === "shift") keys.delete("shift");
 });
-addEventListener("blur", () => { keys.clear(); S.rmb = false; });
+addEventListener("blur", () => { keys.clear(); S.rmb = false; canvas.classList.remove("turning"); });
 
 const MIN_ZOOM = 0.5, MAX_ZOOM = 14;
 const firstPerson = () => fps() || (style().view !== "first" && cam.want <= 0.6);
 const locked = () => document.pointerLockElement === canvas;
-const wantLock = () => !S.focus && (S.rmb || S.shiftLock || firstPerson() || (settings.move === "blocky"));
+const wantLock = () => !S.focus && (S.shiftLock || firstPerson() || (settings.move === "blocky"));
 function lock() {
   if (locked() || mobile) return;
   try {
@@ -295,7 +295,11 @@ function zoom(f) {
 function toggleShiftLock() {
   S.shiftLock = !S.shiftLock;
   if (S.shiftLock) lock(); else unlock();
-  toast(S.shiftLock ? "Shift lock on: the camera follows your mouse. Shift again to turn it off." : "Shift lock off", 1800);
+  // the full hint only the first time; after that a short note (it sits below the browser's "press Esc" bar)
+  let seen = false;
+  try { seen = localStorage.getItem("ace-hangout-shifthint") === "1"; localStorage.setItem("ace-hangout-shifthint", "1"); } catch { /* private mode */ }
+  if (!seen && S.shiftLock) toast("Shift lock on: the camera follows your mouse. Shift again to turn it off.", 2600);
+  else toast(S.shiftLock ? "Shift lock on" : "Shift lock off", 900);
   drawCrosshair();
 }
 // The block-game style: first person, behind you, in front of you.
@@ -333,7 +337,8 @@ canvas.addEventListener("pointerdown", e => {
   if ((e.pointerType !== "mouse" || e.button === 0) && pick(e, "clicks", true)) return;   // a room's touchable screen
   if (S.focus) return;
   if (e.pointerType === "mouse") {
-    if (e.button === 2) { S.rmb = true; lock(); }
+    // right-drag turns the camera without grabbing the mouse, so the browser's "press Esc" bar doesn't pop up
+    if (e.button === 2) { S.rmb = true; canvas.classList.add("turning"); }
     else if (e.button === 0 && wantLock()) lock();      // a click takes the mouse back after Esc
     return;
   }
@@ -347,7 +352,7 @@ document.addEventListener("mousemove", e => {
   cam.yaw -= (e.movementX || 0) * k;
   cam.pitch = clamp(cam.pitch + (e.movementY || 0) * k * (settings.invert ? -1 : 1), firstPerson() ? -1.45 : -0.6, firstPerson() ? 1.45 : 1.3);
 });
-addEventListener("mouseup", e => { if (e.button === 2 && S.rmb) { S.rmb = false; unlock(); } });
+addEventListener("mouseup", e => { if (e.button === 2 && S.rmb) { S.rmb = false; canvas.classList.remove("turning"); unlock(); } });
 canvas.addEventListener("pointermove", e => {
   const d = drags.get(e.pointerId);
   if (!d || S.focus) return;
@@ -971,7 +976,7 @@ function openExternal(url) {
   }
   window.open(url, "_blank", "noopener");
 }
-function freeMouse() { S.rmb = false; if (document.pointerLockElement) document.exitPointerLock(); }
+function freeMouse() { S.rmb = false; canvas.classList.remove("turning"); if (document.pointerLockElement) document.exitPointerLock(); }
 function openChat() {
   freeMouse();
   $("chatBox").hidden = false;
@@ -1021,6 +1026,7 @@ let toastTimer = 0;
 function toast(text, ms = 3200) {
   const t = $("toast");
   t.textContent = text;
+  t.classList.toggle("low", locked() || !!S.shiftLock || firstPerson());   // keep clear of the browser's "press Esc" bar
   t.hidden = false;
   t.classList.add("show");
   clearTimeout(toastTimer);
