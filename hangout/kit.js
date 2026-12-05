@@ -155,6 +155,7 @@ export function makeKit(engine, area) {
         });
         shadows(o, p);
         g.add(o);
+        engine.shadowsChanged?.();
         if (p.solid && !p.block) kit.solid(g);
       }).catch(e => console.warn("Hangout: prop", name, e));
       return g;
@@ -229,6 +230,7 @@ export function makeKit(engine, area) {
         R.lights++;
         l = new THREE.PointLight(c, p.intensity ?? 8, p.distance ?? 12, p.decay ?? 1.6);
       }
+      if (p.important) l.userData.important = true;
       l.position.set(p.x || 0, p.y ?? 3, p.z || 0);
       if (l.target) {
         const [tx, ty, tz] = p.target || [p.x || 0, 0, p.z || 0];

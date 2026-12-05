@@ -384,6 +384,8 @@ const CLIPS = ["idle", "walk", "sprint", "jump", "fall", "sit", "crouch", "emote
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 export class Avatar {
+  /** Whether people cast real shadows (the graphics setting turns this off where shadows aren't redrawn often). */
+  static shadows = true;
   constructor(look, name) {
     this.group = new THREE.Group();
     this.rig = new THREE.Group();          // everything that bobs, leans and squashes
@@ -453,7 +455,7 @@ export class Avatar {
     o.scale.setScalar(scale);
     this.atlas = paintAtlas(m, look);
     o.traverse(x => {
-      if (x.isMesh) { x.material = this.atlas.mtl; x.castShadow = true; x.receiveShadow = false; x.frustumCulled = false; }
+      if (x.isMesh) { x.material = this.atlas.mtl; x.castShadow = Avatar.shadows; x.receiveShadow = false; x.frustumCulled = false; }
     });
     const bones = this.bones = {};
     for (const n of ["root", "torso", "head", "arm-left", "arm-right", "leg-left", "leg-right"]) bones[n] = o.getObjectByName(n);
@@ -475,7 +477,7 @@ export class Avatar {
       const k = info.headW / 0.6;
       hat.scale.setScalar(k);
       hat.position.set(info.headCx, info.headTop - 0.02 * k, info.headCz);
-      hat.traverse(x => { if (x.isMesh) x.castShadow = true; });
+      hat.traverse(x => { if (x.isMesh) x.castShadow = Avatar.shadows; });
       head.add(hat);
     }
     this.mixer = new THREE.AnimationMixer(o);
