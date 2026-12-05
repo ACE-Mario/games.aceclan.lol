@@ -87,13 +87,14 @@ button.meld:hover { border-color: var(--accent); }
 
 /* Opponents: name plates with their fanned backs, like seats round the table. */
 .ctable .other {
-  flex: 0 1 230px; flex-direction: row; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px;
+  flex: 0 1 auto; flex-direction: row; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px;
   background: linear-gradient(180deg, rgba(30,30,38,.9), rgba(14,14,20,.92)); border: 1px solid rgba(255,255,255,.1);
   box-shadow: 0 8px 18px rgba(0,0,0,.45);
 }
 .ctable .other.partner { box-shadow: 0 8px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(233,196,106,.45); background: linear-gradient(180deg, rgba(48,40,26,.9), rgba(20,17,12,.92)); }
 .ctable .other.turn { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 22px color-mix(in srgb, var(--accent) 60%, transparent); }
-.ctable .backs { margin-left: auto; }
+.ctable .other b { overflow-wrap: break-word; white-space: nowrap; }      /* names stay on one line, never split mid-word */
+.ctable .backs { margin-left: auto; flex-shrink: 0; }
 .ctable .backs .pcard { --w: 26px !important; }
 .ctable .backs .pcard + .pcard { margin-left: -18px; }
 
@@ -151,7 +152,7 @@ body.in-stage #scoreBox { max-width: 760px; align-self: center; width: 100%; }
   .ctable .others { flex-wrap: nowrap; gap: 6px; }
   .ctable .other { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; }
   .ctable .other .who .muted { font-size: .72rem; }
-  .ctable .other b { font-size: .82rem; }
+  .ctable .other b { font-size: .82rem; white-space: normal; }
   .ctable .other .avatar { width: 22px; height: 22px; font-size: .72rem; }
   .ctable .backs { margin-left: 0; }
   .ctable .backs .pcard { --w: 18px !important; }
@@ -165,8 +166,8 @@ body.in-stage #scoreBox { max-width: 760px; align-self: center; width: 100%; }
 @media (min-width: 700px) {
   body.stage-fit .ctable { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto; gap: 10px 16px; padding: 14px 18px 16px; margin-top: 18px; }
   body.stage-fit .ctable .others { grid-column: 1 / -1; grid-row: 1; }
-  body.stage-fit .ctable .side:not(.mine) { grid-column: 1; grid-row: 2; }
-  body.stage-fit .ctable .side.mine { grid-column: 1; grid-row: 3; }
+  body.stage-fit .ctable .side { grid-column: 1; }     /* auto rows: 3 players means 2 other sides, each on its own row */
+  body.stage-fit .ctable:has(.sides > .side:nth-child(3)) .middle { grid-row: 2 / 5; }
   body.stage-fit .ctable .middle { grid-column: 2; grid-row: 2 / 4; flex-direction: column; flex-wrap: nowrap; align-self: center; gap: 14px; padding: 0 6px; }
   body.stage-fit .ctable .middle .staged { flex-direction: column; max-width: 220px; }
   body.stage-fit .ctable .melds { min-height: 64px; }

@@ -247,6 +247,65 @@ window.AceFX = (() => {
     return a;
   }
 
+  // ---- Text that doesn't fit ---------------------------------------------------------------
+  // Names and titles that the CSS cuts off with "…" (text-overflow: ellipsis) are shrunk a little
+  // instead, down to 70% of their size, so "Declan the Great" shows in full on a narrow seat.
+  // Only past that does the "…" show. Runs by itself on every page that loads this file.
+  function fitText() {
+    if (/\/hangout\//.test(location.pathname)) return;         // the 3D Hangout has its own UI
+    let sel, frame = 0;
+    const collect = () => {
+      const found = new Set();
+      const walk = rules => {
+        for (const r of rules) {
+          if (r.cssRules && !r.selectorText) walk(r.cssRules);          // @media, @supports, @layer
+          else if (r.selectorText && r.style && r.style.textOverflow === "ellipsis") found.add(r.selectorText);
+        }
+      };
+      for (const sheet of document.styleSheets) {
+        try { walk(sheet.cssRules); } catch { /* another site's sheet (fonts) */ }
+      }
+      return [...found].join(",");
+    };
+    const WRAP = ["whiteSpace", "display", "webkitBoxOrient", "webkitLineClamp"];
+    const over = el => el.scrollWidth > el.clientWidth + 1;
+    const shrink = (el, base) => {
+      let size = Math.max(base * 0.7, base * (el.clientWidth / el.scrollWidth) * 0.98);
+      el.style.fontSize = size.toFixed(1) + "px";
+      while (over(el) && size > base * 0.7 + 0.5) {
+        size = Math.max(base * 0.7, size * 0.94);
+        el.style.fontSize = size.toFixed(1) + "px";
+      }
+    };
+    const run = () => {
+      frame = 0;
+      if (!sel) sel = collect();
+      if (!sel) return;
+      for (const el of document.querySelectorAll(sel)) {
+        if (el.dataset.fitBase) { el.style.fontSize = ""; WRAP.forEach(k => { el.style[k] = ""; }); }
+        if (!el.clientWidth || !over(el)) { delete el.dataset.fitBase; continue; }
+        const base = parseFloat(getComputedStyle(el).fontSize);
+        el.dataset.fitBase = "1";
+        shrink(el, base);
+        // Still too long, and it has spaces ("Declan the Great (you)")? Let it take two lines instead.
+        if (over(el) && /\s/.test(el.textContent.trim()) && !el.children.length) {
+          el.style.fontSize = "";
+          Object.assign(el.style, { whiteSpace: "normal", display: "-webkit-box", webkitBoxOrient: "vertical", webkitLineClamp: "2" });
+          if (over(el)) shrink(el, base);
+        }
+      }
+    };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(run); };
+    const start = () => {
+      new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, characterData: true });
+      addEventListener("resize", soon);
+      if (document.fonts) document.fonts.ready.then(() => { sel = null; soon(); });
+      soon();
+    };
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  }
+  fitText();
+
   return {
     sound, soundButton, setMuted, get muted() { return muted; },
     fly, countUp, snap, slide, pulse, confetti, banner, avatar, color, COLORS, still,
