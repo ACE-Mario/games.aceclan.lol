@@ -159,7 +159,7 @@ body.in-stage .my-label { text-shadow: 0 2px 6px rgba(0,0,0,.6); }
   body.in-stage .table { width: 100%; min-width: 0; margin-top: 30px; }
   body.in-stage .my-hand { margin-top: 4px; }
   body.in-stage .my-label { display: none; }
-  body.in-stage .pseat { width: 92px; }
+  body.in-stage .pseat { width: 104px; }
   body.in-stage .pseat .plate small.act { display: none; }
   body.in-stage .hole-fan .pcard { --w: 74px !important; }
   body.in-stage .action-bar { border-radius: 18px; }

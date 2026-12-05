@@ -42,6 +42,8 @@ input { font: inherit; }
   font: 700 .95rem var(--display); letter-spacing: .05em; color: var(--ink); text-decoration: none; display: inline-flex; gap: 6px; align-items: center;
 }
 .tb-btn:hover { background: rgba(240, 197, 96, .2); }
+.tb-btn, #tableName, .wallet .pay { white-space: nowrap; }
+@media (max-width: 1000px) { .logo b, .wallet .pay { display: none; } }   /* small windows and Discord: keep the bar on one line */
 .tb-btn svg { width: 16px; height: 16px; }
 .spacer { flex: 1; }
 .wallet {
