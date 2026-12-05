@@ -2,14 +2,14 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205b";
-import { makeKit } from "./kit.js?v=20261205d";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205e";
+import { makeKit } from "./kit.js?v=20261205e";
 import { Voice } from "./voice.js";
-import { makeGfx, TIERS } from "./gfx.js?v=20261205b";
-import { makeAudio } from "./audio.js?v=20261205b";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205b";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205e";
+import { makeAudio } from "./audio.js?v=20261205e";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205e";
 
-const V = "20261205d";
+const V = "20261205e";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -37,7 +37,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 // ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
 const SETTINGS_KEY = "ace-hangout-settings";
 const settings = (() => {
-  const d = { move: "roblox", gfx: mobile ? "low" : DC ? "medium" : "high", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false };
+  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false };
   try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
 })();
 if (!MOVES[settings.move]) settings.move = "roblox";
@@ -55,8 +55,8 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
-gfx.setTier(settings.gfx);
-resize();
+function setTier(t) { Avatar.shadows = t === "high"; gfx.setTier(t); resize(); }
+setTier(settings.gfx);
 
 // ---- State ------------------------------------------------------------------------------------------------------------
 const store = Live.store;
@@ -79,6 +79,7 @@ gfx.hide(me.avatar.group);
 const engine = {
   mobile,
   get quality() { return gfx.tier; },
+  shadowsChanged: () => gfx.shadowsChanged(),
   hasArea: id => S.areas.has(id),
   areaName: id => S.areas.get(id)?.name || id,
   isHidden: game => S.hidden.has(game),
@@ -206,6 +207,7 @@ async function enterArea(id, from, toDoor) {
   player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
   cam.yaw = at.facing + Math.PI; cam.placed = false;
   gfx.enterRoom(R);
+  S.enteredAt = performance.now();
   audio.setMood(R.music || (["lounge", "arcade", "trophies", "casino"].includes(id) ? id : "chill"));
   S.doorCool = 0.8; S.onDoor = door || null;
   R.enters.forEach(fn => safe(fn));
@@ -1210,7 +1212,7 @@ function openSettings() {
     settings[key] = v;
     saveSettings();
     P.querySelectorAll(`[data-set="${key}"]`).forEach(x => x.classList.toggle("on", x === b));
-    if (key === "gfx") { gfx.setTier(v); resize(); $("gfxNote").textContent = gfxNote(); }
+    if (key === "gfx") { setTier(v); S.gfxPicked = true; $("gfxNote").textContent = gfxNote(); }
     if (key === "move") applyMove();
   };
   P.oninput = e => {
@@ -1227,7 +1229,7 @@ function openSettings() {
 function fmt(key, v) { return key === "fov" ? v + "°" : key === "sens" ? v.toFixed(2) + "×" : Math.round(v * 100) + "%"; }
 function gfxNote() {
   return { low: "Fastest: no shadows or glow. Best for phones and older laptops.",
-    medium: "Shadows, glow on neon and screens, and the room's light on everything.",
+    medium: "Shadows, glow on neon and screens, and the room's light on everything. The best pick for most computers.",
     high: "Soft shadows, glow, and shiny reflective floors. Needs a decent graphics card." }[gfx.tier];
 }
 function closeSettings() {
@@ -1272,16 +1274,23 @@ function frame() {
   placeCamera(dt);
   sendMove(false);
   audio.tick(dt);
+  gfx.tick(dt);
   gfx.render();
-  // Devices that struggle get fewer pixels, then a hint to lower the graphics.
+  // Keeping it smooth: after about 4 seconds under 45 frames a second, drop the graphics a step (High, Medium, Low,
+  // then fewer pixels). Not saved, so it's back to your setting next time; picking a setting yourself stops it.
   frames++; tAcc += dt;
   if (tAcc > 2) {
     const rate = frames / tAcc;
     frames = 0; tAcc = 0;
-    if (rate < 40 && !document.hidden) {
+    const settling = performance.now() - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
+    if (rate < 45 && !settling && !S.gfxPicked) {
       if (++slow >= 2) {
         slow = 0;
-        if (!gfx.lower() && gfx.tier !== "low" && !S.gfxHinted) { S.gfxHinted = true; toast("Running slowly? Try a lower Graphics setting in Settings (the gear).", 6000); }
+        const i = TIER_ORDER.indexOf(gfx.tier);
+        if (i > 0) {
+          setTier(TIER_ORDER[i - 1]);
+          toast(`Graphics lowered to ${TIERS[gfx.tier].name} to keep things smooth. You can change it with the gear.`, 4500);
+        } else gfx.lower();
       }
     } else slow = 0;
   }

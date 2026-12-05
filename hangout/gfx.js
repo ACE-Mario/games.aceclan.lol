@@ -4,16 +4,22 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, Reflector } from "../shared/vendor/three-extras.min.js";
 
+// lights: how many point and spot lights a room keeps on (the important ones first). Every extra light costs on every
+// pixel. shadowHz: how often the shadows are redrawn (0 = only when the room changes; people then use their soft blob
+// shadow instead of a real one).
 export const TIERS = {
-  low: { name: "Low", pr: 1, shadows: false, bloom: false, probe: false, reflect: false, msaa: 0 },
-  medium: { name: "Medium", pr: 1.5, shadows: "pcf", shadowSize: 1024, bloom: true, probe: true, reflect: false, msaa: 0 },
-  high: { name: "High", pr: 2, shadows: "soft", shadowSize: 2048, bloom: true, probe: true, reflect: true, msaa: 4 },
+  low: { name: "Low", pr: 1, shadows: false, bloom: false, probe: false, reflect: false, msaa: 0, lights: 4, shadowHz: 0 },
+  medium: { name: "Medium", pr: 1.25, shadows: "pcf", shadowSize: 1024, bloom: true, probe: true, reflect: false, msaa: 0, lights: 6, shadowHz: 0 },
+  high: { name: "High", pr: 1.5, shadows: "soft", shadowSize: 2048, bloom: true, probe: true, reflect: true, msaa: 0, lights: 10, shadowHz: 20 },
 };
+export const ORDER = ["low", "medium", "high"];
 
 export function makeGfx({ renderer, scene, camera, mobile }) {
   let tier = "high", T = TIERS.high, composer = null, bloom = null, room = null, probe = null, pmrem = null;
   let pr = 1, scale = 1, W = 1, H = 1;
   const hidden = [];                    // things to hide while the probe looks round the room (people)
+  let shadowT = 0, shadowDirty = 0;
+  renderer.shadowMap.autoUpdate = false;  // shadows are redrawn when needed (see render), not every frame
 
   function setTier(name) {
     tier = TIERS[name] ? name : "medium";
@@ -27,8 +33,12 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     applySize();
     if (T.bloom && !composer) makeComposer();
     if (!T.bloom && composer) { composer.dispose(); composer = null; bloom = null; }
+    hidden.forEach(avatarShadows);
     if (room) dressRoom(room);
+    shadowDirty = 3;
   }
+  // Real shadows from people only where the shadows are redrawn often enough to follow them.
+  function avatarShadows(o) { const on = !!T.shadowHz; o.traverse(m => { if (m.isMesh && m.userData.noShadow !== true) m.castShadow = on; }); }
 
   function recompile() {
     scene.traverse(o => {
@@ -82,7 +92,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     if (T.reflect && R.floor && !R.mirror) {
       const { w, d, shine } = R.floor;
       if (shine > 0) {
-        const m = new Reflector(new THREE.PlaneGeometry(w, d), { textureWidth: 1024, textureHeight: Math.round(1024 * d / w), clipBias: 0.003, multisample: 0 });
+        const m = new Reflector(new THREE.PlaneGeometry(w, d), { textureWidth: 512, textureHeight: Math.round(512 * d / w), clipBias: 0.003, multisample: 0 });
         m.material.transparent = true;
         m.material.depthWrite = false;
         m.material.uniforms.uShine = { value: shine };
@@ -100,8 +110,14 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
       if (T.reflect && !R.mirror.parent) R.root.add(R.mirror);
       if (!T.reflect && R.mirror.parent) R.root.remove(R.mirror);
     }
+    // keep the brightest few lights on: important ones (kit.light important: true) first, then the strongest
+    const lights = [];
+    R.root.traverse(o => { if ((o.isPointLight || o.isSpotLight) && !o.userData.gfxSkip) lights.push(o); });
+    lights.sort((a, b) => (b.userData.important ? 1 : 0) - (a.userData.important ? 1 : 0) || b.intensity * (b.distance || 20) - a.intensity * (a.distance || 20));
+    lights.forEach((l, i) => { l.visible = i < T.lights; });
     if (T.probe) capture(R);
     else { scene.environment = null; }
+    shadowDirty = 3;
   }
 
   /** Look round the room from the middle and use that as the light everything reflects and picks up. */
@@ -146,11 +162,20 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
       holeSeen = false; holeCheck = 0;
       dressRoom(R);
       clearTimeout(this._again);
-      this._again = setTimeout(() => { if (room !== R) return; holes(R); if (T.probe) capture(R); }, 1800);
+      this._again = setTimeout(() => { if (room !== R) return; holes(R); if (T.probe) capture(R); shadowDirty = 2; }, 1800);
     },
     /** People and other moving things the probe shouldn't bake in. */
-    hide(o) { hidden.push(o); },
+    hide(o) { hidden.push(o); avatarShadows(o); },
     unhide(o) { const i = hidden.indexOf(o); if (i >= 0) hidden.splice(i, 1); },
+    /** Seconds since the last frame: redraws the shadows when they're due. */
+    tick(dt) {
+      if (!renderer.shadowMap.enabled) return;
+      shadowT += dt;
+      if (shadowDirty > 0) { shadowDirty--; renderer.shadowMap.needsUpdate = true; }
+      else if (T.shadowHz && shadowT >= 1 / T.shadowHz) { shadowT = 0; renderer.shadowMap.needsUpdate = true; }
+    },
+    /** Something in the room moved or loaded in: redraw the shadows once. */
+    shadowsChanged() { shadowDirty = Math.max(shadowDirty, 1); },
     render() {
       if (room?.noPost && room.mirror?.parent) room.root.remove(room.mirror);
       if (composer && !room?.noPost && !holeNow()) composer.render();
