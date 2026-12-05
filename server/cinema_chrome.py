@@ -1,15 +1,16 @@
 """ACE Cinema: YouTube played by the clan PC's own Chrome, signed in to the clan PC's YouTube (Premium, so no ads).
 
 Someone pastes a YouTube link in the cinema. The games server opens YouTube in a Chrome of its own (a separate
-profile, server/saved/cinema/cinema-chrome), in a window nobody sees: moved far off the screen and left out of the
-taskbar. That Chrome shares its own tab (video and sound) with WebRTC into MediaMTX on this PC (path "yt"), and
+profile, server/saved/cinema/cinema-chrome): a normal Chrome window, put on Windows virtual desktop 3 (ACE_YT_DESKTOP;
+made if there are fewer desktops), so it's out of the way but you can go there to look at it, move it or resize it
+(the stream is scaled to fit). That Chrome shares its own tab (video and sound) with WebRTC into MediaMTX on this PC (path "yt"), and
 viewers get it as HLS through the games server (/api/cinema/yt/...), like the OBS live stream. Nothing is
 downloaded: it is YouTube's own page playing, captured as it plays.
 
-- Silent here: the tab is shared with suppressLocalAudioPlayback, so its sound goes into the stream and not out
-  of this PC's speakers.
-- Kept drawing: Chrome is told not to slow down hidden or covered windows, and a tab that's being shared counts
-  as visible.
+- Muted here: the tab is shared with suppressLocalAudioPlayback, so its sound goes into the stream and not out
+  of this PC's speakers. (Leave Chrome's own "Mute site" off: it can mute the stream too.)
+- Kept drawing on a desktop you're not looking at: Chrome is told not to slow down hidden or covered windows, and a
+  tab that's being shared counts as visible.
 - Play, pause and skipping in the cinema drive this Chrome. The hangout server (games/hangout.py, tick) tells it
   what should be on each moment (want), and follows it back (status): the length and title it found, where it
   really is (after buffering), and when the video ended.
@@ -37,15 +38,16 @@ SAVE = os.path.join(HERE, "saved", "cinema")
 PROFILE = os.environ.get("ACE_YT_PROFILE") or os.path.join(SAVE, "cinema-chrome")
 INFO = os.path.join(SAVE, "youtube.json")          # what we last found out: signed in or not
 CDP_PORT = int(os.environ.get("ACE_YT_CDP_PORT", "9224"))
-WIDTH = int(os.environ.get("ACE_YT_WIDTH", "1280"))
-HEIGHT = int(os.environ.get("ACE_YT_HEIGHT", "720"))
+WIDTH = int(os.environ.get("ACE_YT_WIDTH", "1920"))
+HEIGHT = int(os.environ.get("ACE_YT_HEIGHT", "1080"))
 FPS = int(os.environ.get("ACE_YT_FPS", "60"))
-KBPS = int(os.environ.get("ACE_YT_KBPS", "6000"))
+KBPS = int(os.environ.get("ACE_YT_KBPS", "8000"))
 WHIP = os.environ.get("ACE_YT_WHIP", "http://127.0.0.1:8889/yt/whip")
 PATH = "yt"
 IDLE_PAUSE = 3                 # seconds with nothing to play before the video is paused
 IDLE_CLOSE = 10 * 60           # ... and before Chrome is closed
-OFF = -20000                   # where the window goes: far off every screen
+OFF = -20000                   # where the window starts (off every screen) before it moves to its desktop
+DESKTOP = int(os.environ.get("ACE_YT_DESKTOP", "3"))   # the Windows virtual desktop its window goes on (0: leave it)
 SIGN_IN_URL = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F"
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
@@ -235,7 +237,7 @@ class CDP:
             pass
 
 
-# ---- The window: off every screen, out of the taskbar ---------------------------------------------------------------
+# ---- The window: a normal Chrome window on its own virtual desktop ---------------------------------------------------
 def _windows_of(pid):
     if os.name != "nt":
         return []
@@ -258,33 +260,122 @@ def _windows_of(pid):
     return found
 
 
-def hide_window(pid, grow_w=0, grow_h=0):
-    """Move Chrome's window far off the screen (still 'shown', so Chrome keeps drawing it) and out of the taskbar
-    and Alt+Tab. grow_w/grow_h make it bigger, so the page inside is exactly WIDTH x HEIGHT."""
+def move_to_desktop(hwnd, number):
+    """Put a window on Windows virtual desktop `number` (1 = the first), making desktops up to it if there are fewer.
+    Windows has no public way to do this for another program's window, so this uses the shell's own (undocumented)
+    virtual desktop interfaces, as laid out on Windows 11 22H2 and later (build 22621+; 24H2 is 26100)."""
+    import ctypes
+    import uuid
+    build = sys.getwindowsversion().build
+    if build < 22621:
+        raise RuntimeError(f"moving windows between desktops isn't supported on Windows build {build}")
+    ole = ctypes.windll.ole32
+    vp = ctypes.c_void_p
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("b", ctypes.c_ubyte * 16)]
+
+    def g(s):
+        x = GUID()
+        ctypes.memmove(ctypes.byref(x), uuid.UUID(s).bytes_le, 16)
+        return x
+
+    def call(obj, idx, *args, types=()):
+        fn = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(vp)))[0][idx]
+        return ctypes.WINFUNCTYPE(ctypes.HRESULT, vp, *types)(fn)(obj, *args)
+
+    clsid_shell = g("C2F03A33-21F5-47FA-B4BB-156362A2F239")
+    iid_services = g("6D5140C1-7436-11CE-8034-00AA006009FA")
+    clsid_vdm = g("C5E0CDCA-7B6E-41B2-9FC4-D93975CC467B")
+    iid_vdm = g("53F5CA0B-158F-4124-900C-057158060B27" if build >= 26100 else
+                "4970BA3D-FD4E-4647-BEA3-D89076EF4B9C" if build >= 22631 else "A3175F2D-239C-4BD2-8AA0-EEBA8B0B138E")
+    iid_views = g("1841C6D7-4F9D-42C0-AF41-8747538F10E5")
+    iid_desktop = g("3F07F4BE-B107-441A-AF0F-39D82529072C")
+    create_at = 11 if build >= 26100 else 10          # CreateDesktopW's place in IVirtualDesktopManagerInternal
+    ole.CoInitializeEx(None, 2)
+    held = []
+
+    def keep(p):
+        held.append(p)
+        return p
+    try:
+        services, vdm, views = keep(vp()), keep(vp()), keep(vp())
+        ole.CoCreateInstance(ctypes.byref(clsid_shell), None, 4, ctypes.byref(iid_services), ctypes.byref(services))
+        if not services.value:
+            raise RuntimeError("the Windows shell didn't answer")
+        three = (vp, vp, vp)
+        call(services, 3, ctypes.byref(clsid_vdm), ctypes.byref(iid_vdm), ctypes.byref(vdm), types=three)
+        call(services, 3, ctypes.byref(iid_views), ctypes.byref(iid_views), ctypes.byref(views), types=three)
+        count = ctypes.c_uint()
+        call(vdm, 3, ctypes.byref(count), types=(vp,))                    # GetCount
+        while count.value < number:                                     # CreateDesktopW
+            d = keep(vp())
+            call(vdm, create_at, ctypes.byref(d), types=(vp,))
+            count.value += 1
+        arr, desk, view = keep(vp()), keep(vp()), keep(vp())
+        call(vdm, 7, ctypes.byref(arr), types=(vp,))                      # GetDesktops
+        call(arr, 4, number - 1, ctypes.byref(iid_desktop), ctypes.byref(desk), types=(ctypes.c_uint, vp, vp))
+        call(views, 6, hwnd, ctypes.byref(view), types=(vp, vp))           # GetViewForHwnd
+        call(vdm, 4, view, desk, types=(vp, vp))                           # MoveViewToDesktop
+    finally:
+        for p in reversed(held):
+            if p.value:
+                try:
+                    call(p, 2)                                          # Release
+                except OSError:
+                    pass
+
+
+def place_window(pid, desktop, size=None):
+    """Chrome's window: onto its own virtual desktop (so it's out of the way, but a normal window you can open,
+    move and resize), then onto the screen there. size=(w, h) sets its outer size."""
     if os.name != "nt":
-        return 0
+        return ""
     import ctypes
     from ctypes import wintypes
     u = ctypes.windll.user32
-    GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_APPWINDOW = -20, 0x80, 0x40000
-    SWP_NOZORDER, SWP_NOACTIVATE, SWP_FRAMECHANGED = 0x4, 0x10, 0x20
-    get = getattr(u, "GetWindowLongPtrW", u.GetWindowLongW)
-    put = getattr(u, "SetWindowLongPtrW", u.SetWindowLongW)
-    get.restype = ctypes.c_ssize_t
-    put.restype = ctypes.c_ssize_t
-    get.argtypes = [wintypes.HWND, ctypes.c_int]
-    put.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
-    n = 0
+    SWP_NOZORDER, SWP_NOACTIVATE, SWP_NOSIZE = 0x4, 0x10, 0x1
+    note = ""
+    wins = []
+    for _ in range(40):                               # the window shows a moment after Chrome answers
+        wins = _windows_of(pid)
+        if wins:
+            break
+        time.sleep(0.25)
+    if not wins:
+        return "its window didn't show up"
+    for hwnd in wins:
+        if desktop:
+            err = None
+            for _ in range(20):                       # the shell needs a moment to know a new window
+                try:
+                    move_to_desktop(hwnd, desktop)
+                    err = None
+                    break
+                except OSError as e:
+                    err = e
+                    time.sleep(0.25)
+                except RuntimeError as e:
+                    err = e
+                    break
+            if err:
+                note = f"couldn't move it to desktop {desktop}: {err}"
+        w, h = size or (0, 0)
+        u.SetWindowPos(hwnd, 0, 60, 60, w, h, SWP_NOZORDER | SWP_NOACTIVATE | (0 if size else SWP_NOSIZE))
+    return note
+
+
+def resize_window(pid, grow_w, grow_h):
+    """Make Chrome's window bigger or smaller by this much (so the page inside is WIDTH x HEIGHT)."""
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
     for hwnd in _windows_of(pid):
         r = wintypes.RECT()
         u.GetWindowRect(hwnd, ctypes.byref(r))
-        w, h = r.right - r.left + grow_w, r.bottom - r.top + grow_h
-        ex = get(hwnd, GWL_EXSTYLE)
-        if not ex & WS_EX_TOOLWINDOW:
-            put(hwnd, GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
-        u.SetWindowPos(hwnd, 0, OFF, OFF, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)
-        n += 1
-    return n
+        u.SetWindowPos(hwnd, 0, 0, 0, r.right - r.left + grow_w, r.bottom - r.top + grow_h, 0x4 | 0x10 | 0x2)
 
 
 # ---- The player -----------------------------------------------------------------------------------------------------
@@ -299,6 +390,7 @@ class Player:
         self.proc = None
         self.cdp = None
         self.thread = None
+        self.fresh, self.fitted, self.tab_id = False, 0, None
         self.want_ = None                   # {owner, n, vid, playing, pos, at, cmd}
         self.idle_since = time.time()
         self.page_vid = ""                  # the video the page has loaded
@@ -427,7 +519,8 @@ class Player:
         if s.get("pc") not in ("connected", "connecting", "new") or not s.get("pc"):
             self._publish()
             return
-        self._fit_window(s)
+        if self.fitted < 2 and s.get("pc") == "connected":
+            self._fit_window(s)
         if s.get("signed") != self.signed_in and s.get("ok"):
             self.signed_in = bool(s.get("signed"))
             _save_info({"signed_in": self.signed_in, "checked": int(time.time())})
@@ -479,8 +572,13 @@ class Player:
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json", timeout=2) as r:
                     tabs = json.loads(r.read().decode("utf-8"))
-                page = next((t for t in tabs if t.get("type") == "page"), None)
+                pages = [t for t in tabs if t.get("type") == "page"]
+                # Our own tab if it's still there (other tabs may be open in the window), else a YouTube one, else any.
+                page = (next((t for t in pages if t.get("id") == self.tab_id), None)
+                        or next((t for t in pages if "youtube.com" in t.get("url", "")), None)
+                        or (pages[0] if pages else None))
                 if page:
+                    self.tab_id = page.get("id")
                     ws = page["webSocketDebuggerUrl"]
                     break
             except (OSError, ValueError):
@@ -493,7 +591,11 @@ class Player:
             raise RuntimeError("Chrome didn't start. If the YouTube sign-in window is still open, close it.")
         self.cdp = CDP(ws)
         self.page_vid, self.loaded_n = "", None
-        hide_window(self.proc.pid)
+        if self.fresh:                                  # just started: put its window on its desktop
+            self.fresh = False
+            note = place_window(self.proc.pid, DESKTOP)
+            if note:
+                self.log(f"cinema youtube: window left on this desktop ({note})")
 
     def _start_chrome(self):
         os.makedirs(PROFILE, exist_ok=True)
@@ -508,8 +610,8 @@ class Player:
                 "--disable-background-timer-throttling",
                 "--disable-features=CalculateNativeWinOcclusion,MediaRouter,GlobalMediaControls,"
                 "HardwareMediaKeyHandling,Translate",
-                f"--window-position={OFF},{OFF}", f"--window-size={WIDTH + 16},{HEIGHT + 48}",
-                "--app=about:blank"]
+                f"--window-position={OFF},{OFF}", f"--window-size={WIDTH + 16},{HEIGHT + 140}",
+                "about:blank"]
         si = None
         if os.name == "nt":
             si = subprocess.STARTUPINFO()
@@ -521,7 +623,8 @@ class Player:
                 self.keep_with_us(self.proc)
             except Exception:
                 pass
-        self.log("cinema youtube: started its Chrome (hidden)")
+        self.fresh, self.fitted, self.tab_id = True, 0, None
+        self.log(f"cinema youtube: started its Chrome" + (f" (on desktop {DESKTOP})" if DESKTOP else ""))
 
     def _stop_chrome(self):
         if self.cdp:
@@ -568,10 +671,14 @@ class Player:
         self._fit_window(c.js("__ace.status()"))
 
     def _fit_window(self, s):
-        """The page inside the window should be exactly WIDTH x HEIGHT (the 'sharing this tab' bar takes room)."""
+        """Size the window once so the page inside is WIDTH x HEIGHT, and once more when the 'sharing this tab' bar
+        shows. After that it's left alone: move or resize it as you like (the stream is scaled to fit)."""
+        if self.fitted >= 2 or not self.proc:
+            return
         dw, dh = WIDTH - int(s.get("w") or WIDTH), HEIGHT - int(s.get("h") or HEIGHT)
-        if (dw or dh) and self.proc:
-            hide_window(self.proc.pid, dw, dh)
+        if dw or dh:
+            resize_window(self.proc.pid, dw, dh)
+        self.fitted += 1
 
     def _publish(self):
         """Share the tab (video and sound) and send it to MediaMTX over WebRTC (WHIP)."""
