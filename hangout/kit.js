@@ -292,7 +292,13 @@ export function makeKit(engine, area) {
         ctx.textBaseline = "middle";
         if (p.glow) { ctx.shadowColor = p.glow === true ? p.color || "#fff" : p.glow; ctx.shadowBlur = 18; }
         const lines = String(text).split("\n");
-        const lh = (p.size || 64) * 1.1;
+        let size = p.size || 64;
+        if (p.fit && !p.font) {                          // shrink the words until the widest line fits the sign
+          const widest = Math.max(...lines.map(l => ctx.measureText(l).width));
+          const room = W - 48;
+          if (widest > room) { size = Math.max(12, Math.floor(size * room / widest)); ctx.font = `700 ${size}px Rajdhani, "Segoe UI", system-ui, sans-serif`; }
+        }
+        const lh = size * 1.1;
         const x = ctx.textAlign === "left" ? 24 : ctx.textAlign === "right" ? W - 24 : W / 2;
         lines.forEach((l, i) => {
           const y = H / 2 + (i - (lines.length - 1) / 2) * lh;
@@ -338,18 +344,50 @@ export function makeKit(engine, area) {
       add(new THREE.BoxGeometry(2.4, 0.06, 0.06), kit.glow(color, 1.6), 0, 3.0, 0.31);
       const portalMat = new THREE.MeshBasicMaterial({ color: open ? color : "#2a2633", transparent: true, opacity: open ? 0.55 : 0.95, side: THREE.DoubleSide, toneMapped: false });
       const portal = add(new THREE.PlaneGeometry(2.36, 2.98), portalMat, 0, 1.49, 0.08);
+      // style: "doors": a pair of real doors in the frame that swing open as you walk up (the glow is behind them).
+      const leaves = [];
+      if (p.style === "doors" && open) {
+        const wood = kit.mat(p.wood || "#3b2436", { roughness: 0.6 }), brass = kit.mat("#c89b3c", { metalness: 0.8, roughness: 0.3 });
+        for (const side of [-1, 1]) {
+          const hinge = new THREE.Group();
+          hinge.position.set(side * 1.18, 0, 0.16);
+          const leaf = new THREE.Group();
+          leaf.position.x = -side * 0.59;
+          const lp = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; leaf.add(o); return o; };
+          lp(new THREE.BoxGeometry(1.16, 2.94, 0.08), wood, 0, 1.49, 0);
+          for (const y of [0.75, 2.05]) lp(new THREE.BoxGeometry(0.84, 0.03, 0.02), kit.glow(color, 0.9), 0, y, 0.05);   // panel lines
+          for (const x of [-0.42, 0.42]) lp(new THREE.BoxGeometry(0.03, 1.3, 0.02), kit.glow(color, 0.9), x, 1.4, 0.05);
+          const win = lp(new THREE.CircleGeometry(0.2, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, toneMapped: false }), 0, 2.2, 0.045);
+          void win;
+          lp(new THREE.TorusGeometry(0.2, 0.025, 6, 24), brass, 0, 2.2, 0.05);
+          lp(new THREE.BoxGeometry(0.05, 0.42, 0.05), brass, side * 0.46, 1.25, 0.08);          // handle by the middle
+          hinge.add(leaf);
+          g.add(hinge);
+          leaves.push({ hinge, side });
+        }
+        portalMat.color.set(color);
+      }
       const mat2 = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: open ? 0.35 : 0.08, depthWrite: false, toneMapped: false }));
       mat2.rotation.x = -Math.PI / 2;
       mat2.position.set(0, 0.012, 0.85);
       g.add(mat2);
       root.add(g);
       const label = (link ? "" : p.label) || engine.areaName(to);
-      kit.text({ text: open ? label : `${label}\nComing soon`, size: open ? 72 : 56, w: 2.6, h: open ? 0.5 : 0.8, color: "#fff", glow: color,
+      kit.text({ text: open ? label : `${label}\nComing soon`, size: open ? 72 : 56, w: 2.9, h: open ? 0.5 : 0.8, color: "#fff", glow: color, fit: true, px: 640,
         x: (p.x || 0) + fx * 0.32, y: open ? 3.7 : 3.85, z: (p.z || 0) + fz * 0.32, ry: facing });
       const d = { id: p.id || null, to, toDoor: link ? link.door : null, open, label, x: (p.x || 0) + fx * 0.9, z: (p.z || 0) + fz * 0.9, facing,
         arrive: { x: (p.x || 0) + fx * 2.4, z: (p.z || 0) + fz * 2.4, facing } };
       R.doors.push(d);
-      R.frames.push((dt, t) => { portalMat.opacity = open ? 0.45 + Math.sin(t * 2.4) * 0.12 : 0.95; });
+      let swing = 0;
+      R.frames.push((dt, t) => {
+        portalMat.opacity = open ? 0.45 + Math.sin(t * 2.4) * 0.12 : 0.95;
+        if (!leaves.length) return;
+        const me = window.hangout && window.hangout.player;
+        const near = me ? Math.hypot(me.x - (p.x || 0), me.z - (p.z || 0)) : 99;
+        const want = near < 2.6 ? 1 : near < 4 ? (4 - near) / 1.4 : 0;
+        swing += (want - swing) * Math.min(1, dt * 6);
+        for (const l of leaves) l.hinge.rotation.y = l.side * swing * 1.35;    // into the room you're in
+      });
       return d;
     },
 
