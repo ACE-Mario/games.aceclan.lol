@@ -258,7 +258,10 @@ export class SharedScreen {
           const Hls = await loadHls();
           if (this.cur !== item) return;
           if (!Hls.isSupported()) { v.src = url; return; }
-          const h = this.hls = new Hls({ liveSyncDurationCount: 3, lowLatencyMode: false, xhrSetup: x => { x.withCredentials = false; } });
+          const h = this.hls = new Hls({
+            // Everyone about 3 s behind the PC, and gently caught up (a touch faster) if they fall behind, so people
+            // watching together stay within a moment of each other.
+            liveSyncDuration: 3, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.08, lowLatencyMode: false, xhrSetup: x => { x.withCredentials = false; } });
           h.on(Hls.Events.ERROR, (e, d) => {
             if (!d.fatal) return;
             // The PC's Chrome takes a few seconds to start: "Starting YouTube on the clan PC…" (the poster), not a problem
