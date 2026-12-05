@@ -22,7 +22,7 @@ export default {
     const W = 22, D = 26, H = 5.5;
     kit.sky("#07060d");
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: carpet(THREE), roughness: 0.95 }),
-      wall: "#16122a", ceiling: "#0a0812" });
+      wall: "#16122a", ceiling: "#0a0812", shine: 0.16 });
 
     kit.light({ type: "hemi", color: "#a395ff", ground: "#2a1840", intensity: kit.mobile ? 1.7 : 1.2 });
     for (const [x, z, c] of [[-5, -9, "#ff4fd8"], [5, -9, "#ff4fd8"], [-5, 9, "#3bc9db"], [5, 9, "#3bc9db"], [7.5, 0, "#ffd43b"]]) kit.light({ type: "point", color: c, intensity: 6, distance: 9, x, y: 3.6, z });
@@ -30,6 +30,9 @@ export default {
 
     kit.door({ to: "lounge", id: "arcade.west", x: -W / 2, z: 0, facing: Math.PI / 2, color: "#a78bfa" });
     kit.spawn({ x: -7, z: 0, facing: Math.PI / 2 });
+    // corner plants and a sound system
+    for (const [x, z] of [[10, 12], [10, -12], [-10, 12], [-10, -12]]) kit.prop("pottedPlant", { x, z, ry: x + z, scale: 4, colors: { wood: "#1d1a2b", woodDark: "#14121e" }, block: { w: 0.8, d: 0.8, h: 2.4 } });
+    kit.music("arcade");
 
     // neon stripes along the top of the walls
     const stripe = (x, z, w, d, c) => kit.box({ x, z, y: H - 0.5, w, d, h: 0.06, material: kit.glow(c, 1.6), shadow: false });

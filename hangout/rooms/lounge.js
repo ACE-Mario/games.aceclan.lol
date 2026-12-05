@@ -11,7 +11,7 @@ export default {
 
     // ---- Shell ----
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.55, metalness: 0.05 }),
-      wall: "#2b2142", ceiling: "#140f1f", trim: "#c89b3c" });
+      wall: "#2b2142", ceiling: "#140f1f", trim: "#c89b3c", shine: 0.16 });
     // wainscot and a gold rail
     for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [0, D / 2 - 0.06, W, 0.12], [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
       kit.box({ x, z, w, d, h: 1.2, color: "#1d1630" });
@@ -72,6 +72,7 @@ export default {
     sofa(kit, 0, -3.1, 0, "#5b3fb5");
     sofa(kit, -3.2, 0, Math.PI / 2, "#5b3fb5");
     sofa(kit, 3.2, 0, -Math.PI / 2, "#5b3fb5");
+    kit.music("lounge");
     kit.box({ x: 0, z: 0, w: 2.2, d: 1.3, h: 0.42, color: "#1a1626", solid: true });
     kit.box({ x: 0, z: 0, y: 0.42, w: 2.3, d: 1.4, h: 0.05, color: "#c89b3c", matOpts: { metalness: 0.8, roughness: 0.25 } });
     const holo = new THREE.Group();
@@ -130,8 +131,16 @@ export default {
       kit.box({ x, z: D / 2 - 0.26, y: 1.7, w: 0.06, h: 2.6, d: 0.06, color: "#14101f" });
     }
 
-    // ---- Plants, a jukebox and some bean bags ----
+    // ---- Plants, speakers, a reading corner, a jukebox and some bean bags ----
     for (const [x, z] of [[-11.8, -9.8], [11.8, -9.8], [11.8, 9.8], [-3.3, -9.8], [3.3, -9.8]]) plant(kit, x, z);
+    for (const x of [-9.6, 9.6]) kit.prop("speaker", { x, z: -10.35, scale: 2.6, colors: { wood: "#1d1630" }, block: { w: 0.8, d: 0.8, h: 2 } });
+    kit.prop("bookcaseOpen", { x: -12.6, z: -6.2, ry: Math.PI / 2, scale: 2.4, colors: { wood: "#3a2a4f" }, block: { w: 0.6, d: 1.9, h: 3 } });
+    kit.prop("books", { x: -12.55, z: -6.2, y: 1.06, ry: Math.PI / 2, scale: 2.2 });
+    kit.prop("loungeChairRelax", { x: -10.6, z: -3.6, ry: Math.PI * 0.75, scale: 2.4, colors: { carpet: "#c89b3c", wood: "#2a1f44" }, block: { w: 1.1, d: 1.1, h: 0.9 } });
+    kit.prop("tableRound", { x: -11.2, z: -2.2, scale: 1.6, colors: { wood: "#3a2a4f" }, block: { w: 0.8, d: 0.8, h: 0.75 } });
+    kit.prop("lampSquareTable", { x: -11.2, z: -2.2, y: 0.78, scale: 1.8 });
+    kit.prop("rugRectangle", { x: -10.8, z: -3.2, ry: Math.PI / 2, scale: 2.4, colors: { carpet: "#4c2a7a" } });
+    kit.prop("tableCoffee", { x: -6.6, z: -6.9, ry: 0.3, scale: 2.0, colors: { wood: "#3a2a4f" }, block: { w: 1.2, d: 0.7, h: 0.5 } });
     jukebox(kit, 11.9, -5.5);
     for (const [x, z, c] of [[-6, -6.5, "#e64980"], [-7.3, -5.6, "#3bc9db"], [6.6, -6.4, "#ffd43b"]]) {
       const bag = kit.ball({ x, z, y: 0.32, r: 0.55, detail: 1, color: c });
@@ -258,10 +267,7 @@ function lamp(kit, x, z) {
 }
 
 function plant(kit, x, z) {
-  kit.cyl({ x, z, r: 0.38, rTop: 0.46, h: 0.6, sides: 8, color: "#c2410c", solid: true });
-  kit.cyl({ x, z, y: 0.58, r: 0.42, h: 0.04, sides: 8, color: "#3b2416" });
-  const greens = ["#2f9e44", "#37b24d", "#2b8a3e"];
-  for (let i = 0; i < 3; i++) kit.cyl({ x, z, y: 0.6 + i * 0.45, r: 0.62 - i * 0.16, rTop: 0, h: 0.9, sides: 6, color: greens[i] });
+  kit.prop("pottedPlant", { x, z, ry: x * 1.7 + z, scale: 4.2, colors: { wood: "#2a1f44", woodDark: "#1a1626" }, block: { w: 0.8, d: 0.8, h: 2.4 } });
 }
 
 function jukebox(kit, x, z) {
