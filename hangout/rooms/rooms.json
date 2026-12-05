@@ -11,6 +11,7 @@
     { "id": "cinema", "name": "Cinema", "v": "20261205bg" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261205t" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261205p" },
-    { "id": "maproom", "name": "Campaign Map Room", "v": "20261205mr" }
+    { "id": "maproom", "name": "Campaign Map Room", "v": "20261205mr" },
+    { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261205db" }
   ]
 }
