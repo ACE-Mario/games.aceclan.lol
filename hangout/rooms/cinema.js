@@ -3,7 +3,7 @@
 // by the hangout server. Rows of velvet seats (E to sit), curtains, a projector beam, and the lights go down when
 // something's playing. The bar at the bottom has play/pause, skipping around, the queue, volume and Focus mode
 // (the video full screen and flat, still in sync).
-import { SharedScreen } from "../screen.js?v=20261204h";
+import { SharedScreen } from "../screen.js?v=20261205a";
 
 export default {
   id: "cinema",
