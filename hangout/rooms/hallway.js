@@ -42,16 +42,30 @@ export default {
 
     // ---- Shell: floor, walls, wainscot, ceiling coffers ----
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: tiles(THREE, D), roughness: 0.42, metalness: 0.08 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(THREE, D), roughness: 0.9 }), ceiling: "#120e1c", trim: "#c89b3c" });
-    for (const x of [-W / 2 + 0.06, W / 2 - 0.06]) {
-      kit.box({ x, z: 0, w: 0.12, d: D, h: 1.1, color: "#1d1630" });
-      kit.box({ x, z: 0, y: 1.1, w: 0.16, d: D, h: 0.06, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(THREE, D), roughness: 0.9 }), ceiling: "#120e1c" });
+    skirting(kit, W, D, "#c89b3c", false);
+    // The dado and its brass rail stop at each door frame (they used to run straight across the doorways, and showed
+    // through the empty free doors).
+    const doorZ = (i) => south - ENTRY - Math.floor(i / 2) * SEG;
+    for (const [x, left] of [[-W / 2 + 0.06, true], [W / 2 - 0.06, false]]) {
+      const gaps = slots.map((s, i) => i).filter(i => (i % 2 === 0) === left).map(doorZ).sort((a, b) => b - a);
+      let from = south;
+      for (const z of [...gaps, null]) {
+        const to = z === null ? north : z + 1.5;
+        if (from - to > 0.05) {
+          const mid = (from + to) / 2, len = from - to;
+          kit.box({ x, z: mid, w: 0.12, d: len, h: 1.1, color: "#1d1630" });
+          kit.box({ x, z: mid, y: 1.1, w: 0.16, d: len, h: 0.06, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+        }
+        if (z !== null) from = z - 1.5;
+      }
     }
     // A long runner down the middle
     kit.rug({ w: 2.6, d: D - 1.2, material: new THREE.MeshStandardMaterial({ map: runner(THREE, D), roughness: 0.95 }) });
     // Ceiling: beams across and a glowing strip down each side
     for (let z = south - 3; z > north + 1; z -= SEG / 2) kit.box({ x: 0, z, y: H - 0.32, w: W, d: 0.28, h: 0.32, color: "#1c1628", shadow: false });
-    for (const x of [-2.2, 2.2]) kit.box({ x, z: 0, y: H - 0.06, w: 0.16, d: D - 1, h: 0.05, material: kit.glow("#c4b5fd", 1.25), shadow: false });
+    // (the strips hang just under the beams: they used to run through them)
+    for (const x of [-2.2, 2.2]) kit.box({ x, z: 0, y: H - 0.38, w: 0.16, d: D - 1, h: 0.05, material: kit.glow("#c4b5fd", 1.25), shadow: false });
 
     // ---- Light: soft all over, warm lamps by the doors ----
     kit.light({ type: "hemi", color: "#d4c9ff", ground: "#3a2448", intensity: 1.7 });
@@ -102,8 +116,10 @@ export default {
     // ---- A directory by the entrance ----
     const list = [...(end ? [{ name: end.name || "Cinema", num: "END", id: "cinema", color: "#ff4655" }] : []),
       ...slots.filter(s => s.to).map((s, i) => ({ name: s.name, num: String(slots.indexOf(s) + 1).padStart(2, "0"), id: s.to, color: COLORS[slots.indexOf(s) % COLORS.length] }))];
-    directory(kit, -W / 2 + 0.1, south - 4.2, Math.PI / 2, list);
-    kit.canvas({ w: 2.2, h: 2.6, x: W / 2 - 0.1, y: 2.2, z: south - 4.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
+    directory(kit, -W / 2 + 0.11, south - 4.2, Math.PI / 2, list);
+    // Signs sit above the dado rail on a board, so the rail no longer cuts across their bottom.
+    kit.box({ x: W / 2 - 0.05, z: south - 4.2, y: 1.2, w: 0.1, d: 2.34, h: 2.74, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+    kit.canvas({ w: 2.2, h: 2.6, x: W / 2 - 0.11, y: 2.57, z: south - 4.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
       ctx.fillStyle = "#120e1c"; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
       ctx.fillStyle = "#ffd43b"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("MAKE A ROOM", w / 2, 90);
@@ -168,8 +184,10 @@ function plant(kit, x, z) {
 
 function directory(kit, x, z, ry, list) {
   const rows = Math.max(6, list.length);
-  const h = Math.min(3.6, 0.9 + rows * 0.24);
-  kit.canvas({ w: 2.4, h, x, y: 0.6 + h / 2, z, ry, px: 520, draw(ctx, w, hh) {
+  const h = Math.min(3.4, 0.9 + rows * 0.24);       // (stays under the ceiling beams)
+  // above the dado rail (it used to hide the bottom of a long list), on a brass-edged board
+  kit.box({ x: x - Math.sin(ry) * 0.06, z, y: 1.2, w: 2.54, d: 0.1, h: h + 0.14, ry, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+  kit.canvas({ w: 2.4, h, x, y: 1.27 + h / 2, z, ry, px: 520, draw(ctx, w, hh) {
     ctx.fillStyle = "#120e1c"; ctx.fillRect(0, 0, w, hh);
     ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, hh - 20);
     ctx.fillStyle = "#c4b5fd"; ctx.font = "700 50px Rajdhani, sans-serif"; ctx.textAlign = "center";
@@ -291,4 +309,15 @@ function night(THREE) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// The skirting board, with a gap at each door in the middle of an end wall: kit.room's own skirting ran straight
+// through the doorways, level with the door's glowing panel, and flickered against it.
+function skirting(kit, w, d, color, sides) {
+  const m = kit.mat(color);
+  for (const z of [-d / 2 + 0.04, d / 2 - 0.04]) for (const s of [-1, 1]) {
+    const len = w / 2 - 1.5;
+    kit.box({ x: s * (1.5 + len / 2), z, w: len, d: 0.08, h: 0.16, material: m, shadow: false });
+  }
+  if (sides) for (const x of [-w / 2 + 0.04, w / 2 - 0.04]) kit.box({ x, z: 0, w: 0.08, d, h: 0.16, material: m, shadow: false });
 }
