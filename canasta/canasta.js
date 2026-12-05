@@ -60,6 +60,10 @@
     return d;
   }
 
+  // The hand's fan is sized to the window, so redraw it when the window changes (phone turned, Discord resized).
+  let resizeFrame = 0;
+  addEventListener("resize", () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(draw); });
+
   function draw() {
     const s = state;
     if (!s) return;
