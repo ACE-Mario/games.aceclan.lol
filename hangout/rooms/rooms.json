@@ -10,6 +10,6 @@
     { "id": "hallway", "name": "Hallway", "hall": false },
     { "id": "cinema", "name": "Cinema" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261204t" },
-    { "id": "studio", "name": "Game Show Studio", "v": "20261204a" }
+    { "id": "studio", "name": "Game Show Studio", "v": "20261205a" }
   ]
 }
