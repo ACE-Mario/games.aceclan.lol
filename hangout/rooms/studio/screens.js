@@ -92,7 +92,14 @@ function header(g, show, label, ui, v) {
   g.fillStyle = show.color;
   g.fillRect(0, h - 4, W, 4);
   text(g, show.title.toUpperCase(), h * 0.4, h / 2, h * 0.56, "#fff", "left");
-  if (label) text(g, label, W / 2, h / 2, h * 0.46, "#e6e9ff");
+  if (label) {
+    // centred on the wall when there's room, else in the gap between the title and the clock, shrunk to fit
+    const left = h * 0.4 + g.measureText(show.title.toUpperCase()).width + h * 0.4, right = W - h * 1.5;
+    font(g, h * 0.46);
+    const lw = g.measureText(label).width;
+    if (W / 2 - lw / 2 >= left && W / 2 + lw / 2 <= right) text(g, label, W / 2, h / 2, h * 0.46, "#e6e9ff");
+    else fit(g, label, left, 0, right - left, h, { max: Math.round(h * 0.46), min: 12, color: "#e6e9ff", lh: 1 });
+  }
   const c = ui.clockLeft(v);
   if (c) dial(g, W - h * 0.85, h / 2, h * 0.36, c.left, c.total, show.color);
   return h;
@@ -488,7 +495,7 @@ const longshot = {
       text(g, score, tx + tw / 2, ty - H * 0.03, H * 0.06, "#fff");
       if (cur.score === 0 && k >= 1 && cur.kind === "right") text(g, "LONG SHOT!", tx + tw / 2, ty + th / 2, H * 0.05, "#fff");
     }
-    if (ph === "best" && (v.best || []).length) text(g, `Long shots nobody found: ${(v.best || []).slice(0, 3).join(", ")}`, W / 2, H * 0.97, H * 0.03, "#c3fae8", "center", 600);
+    if (ph === "best" && (v.best || []).length) text(g, `Long shots nobody found: ${(v.best || []).slice(0, 3).map(a => (a && a.show) || a).join(", ")}`, W / 2, H * 0.97, H * 0.03, "#c3fae8", "center", 600);
   },
   podiums(v) {
     if (!v.started || !v.board) return null;
