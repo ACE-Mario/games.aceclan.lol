@@ -7,16 +7,20 @@ import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass, Reflector } fr
 // lights: how many point and spot lights a room keeps on (the important ones first). Every extra light costs on every
 // pixel. shadowHz: how often the shadows are redrawn (0 = only when the room changes; people then use their soft blob
 // shadow instead of a real one).
+// pr: the most pixels per screen pixel. Below the screen's own (Windows display scaling at 125-150% is common, and
+// Discord adds its own zoom) the picture gets stretched and looks blurry, so desktop tiers go up to the screen's.
+// msaa: smooths the jagged edges when glow is on (the glow pass draws off-screen, where the canvas's own smoothing
+// doesn't apply).
 export const TIERS = {
-  low: { name: "Low", pr: 1, shadows: false, bloom: false, probe: false, reflect: false, msaa: 0, lights: 4, shadowHz: 0 },
-  medium: { name: "Medium", pr: 1.25, shadows: "pcf", shadowSize: 1024, bloom: true, probe: true, reflect: false, msaa: 0, lights: 6, shadowHz: 0 },
-  high: { name: "High", pr: 1.5, shadows: "soft", shadowSize: 2048, bloom: true, probe: true, reflect: true, msaa: 0, lights: 10, shadowHz: 20 },
+  low: { name: "Low", pr: 1.25, shadows: false, bloom: false, probe: false, reflect: false, msaa: 0, lights: 4, shadowHz: 0 },
+  medium: { name: "Medium", pr: 1.5, shadows: "pcf", shadowSize: 1024, bloom: true, probe: true, reflect: false, msaa: 4, lights: 6, shadowHz: 0 },
+  high: { name: "High", pr: 2, shadows: "soft", shadowSize: 2048, bloom: true, probe: true, reflect: true, msaa: 4, lights: 10, shadowHz: 20 },
 };
 export const ORDER = ["low", "medium", "high"];
 
 export function makeGfx({ renderer, scene, camera, mobile }) {
   let tier = "high", T = TIERS.high, composer = null, bloom = null, room = null, probe = null, pmrem = null;
-  let pr = 1, scale = 1, W = 1, H = 1;
+  let pr = 1, scale = 1, W = 1, H = 1, msaa = 0;
   const hidden = [];                    // things to hide while the probe looks round the room (people)
   let shadowT = 0, shadowDirty = 0;
   renderer.shadowMap.autoUpdate = false;  // shadows are redrawn when needed (see render), not every frame
@@ -48,7 +52,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
   }
 
   function makeComposer() {
-    const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: T.msaa });
+    const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: mobile ? 0 : T.msaa });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.55, 0.45, 0.82);
@@ -60,12 +64,13 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
   function applySize() {
     pr = Math.min(devicePixelRatio || 1, T.pr) * scale;
     if (mobile) pr = Math.min(pr, 1.5);
+    msaa = mobile ? 0 : T.msaa;
     renderer.setPixelRatio(pr);
     renderer.setSize(W, H, false);
     if (composer) {
       composer.setPixelRatio(pr);
       composer.setSize(W, H);
-      composer.renderTarget1.samples = composer.renderTarget2.samples = T.msaa;
+      composer.renderTarget1.samples = composer.renderTarget2.samples = msaa;
     }
   }
 
@@ -181,8 +186,9 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
       if (composer && !room?.noPost && !holeNow()) composer.render();
       else renderer.render(scene, camera);
     },
-    /** Struggling devices: fewer pixels (down to 60%). */
-    lower() { if (scale > 0.6) { scale = Math.max(0.6, scale - 0.15); applySize(); return true; } return false; },
+    /** Struggling devices: fewer pixels. Phones go down to 60%; computers only to 85%, because below that it looks
+     *  blurry (and on a computer slow 3D is nearly always hardware acceleration being off, which this can't fix). */
+    lower() { const min = mobile ? 0.6 : 0.85; if (scale > min + 0.01) { scale = Math.max(min, scale - 0.15); applySize(); return true; } return false; },
     get scale() { return scale; },
   };
 }
