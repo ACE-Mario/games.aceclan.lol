@@ -137,11 +137,11 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     scene.remove(probe);
     hidden.forEach((o, i) => { o.visible = vis[i]; });
     if (R.mirror) R.mirror.visible = mirrorVis;
-    const tex = pmrem.fromCubemap(probe.renderTarget.texture).texture;
-    if (R.envTex && R.envTex !== tex) R.envTex.dispose();
-    R.envTex = tex;
-    if (env && env !== tex && env !== R.envTex) { /* the last room's: it keeps its own */ }
-    scene.environment = tex;
+    void env;
+    // Each room keeps one probe target and draws into it again on later visits (a new one every time leaked GPU memory).
+    R.envRT = pmrem.fromCubemap(probe.renderTarget.texture, R.envRT || null);
+    R.envTex = R.envRT.texture;
+    scene.environment = R.envTex;
     scene.environmentIntensity = R.envIntensity ?? 0.45;
   }
 

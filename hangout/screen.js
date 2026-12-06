@@ -491,7 +491,7 @@ export class SharedScreen {
       g.fillText("Nothing's on. Pick something to watch together:", W / 2, H * 0.58);
       g.fillStyle = "#ffd43b"; g.font = "700 44px Rajdhani, sans-serif";
       g.fillText(this.kit.mobile ? "TAP THE SCREEN" : "CLICK THE SCREEN  ·  OR  “CHOOSE” BELOW", W / 2, H * 0.7);
-      if (this.live.on) { g.fillStyle = "#ff4655"; g.font = "700 48px Rajdhani, sans-serif"; g.fillText((Math.floor(t * 2) % 2 ? "● " : "○ ") + "LIVE NOW ON OBS", W / 2, H * 0.84); }
+      if (this.live.on) { g.fillStyle = "#ff4655"; g.font = "700 48px Rajdhani, sans-serif"; g.globalAlpha = 0.6 + 0.4 * (Math.sin(t * 2) + 1) / 2; g.fillText("● LIVE NOW ON OBS", W / 2, H * 0.84); g.globalAlpha = 1; }   // a slow pulse, no blinking
     } };
     P.draw(0);
     const redraw = P.draw;

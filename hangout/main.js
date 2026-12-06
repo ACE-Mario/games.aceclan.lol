@@ -2,14 +2,14 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261205q";
-import { makeKit } from "./kit.js?v=20261205q";
-import { Voice } from "./voice.js";
-import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261205q";
-import { makeAudio } from "./audio.js?v=20261205q";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261205q";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
+import { makeKit } from "./kit.js?v=20261206a";
+import { Voice } from "./voice.js?v=20261206a";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206a";
+import { makeAudio } from "./audio.js?v=20261206a";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261206a";
 
-const V = "20261205q";
+const V = "20261206a";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -118,6 +118,8 @@ const engine = {
     sendMove(true);
   },
   emote: e => emote(e),
+  /** Is this mesh on screen and within far metres? Rooms use it to skip redrawing canvases nobody can see. */
+  inView: (mesh, far = 26) => viewDist(mesh) <= far,
   /** The 3D view's camera and canvas (a room lining a web page up with a screen, like the cinema's YouTube player). */
   camera, canvas,
 };
@@ -160,7 +162,18 @@ function addAreas(rooms) {
 }
 /** The hallway grows a door for every room, so it's built again when rooms or door links change. */
 function staleHall() {
-  for (const id of S.built.keys()) if (id === "hallway" || id === "lounge") { if (S.area !== id) S.built.delete(id); else S.hallStale = true; }
+  for (const [id, R] of [...S.built]) if (id === "hallway" || id === "lounge") { if (S.area !== id) { S.built.delete(id); disposeRoom(R); } else S.hallStale = true; }
+}
+/** Free a built room's graphics memory (geometry, textures, the floor mirror, its light probe). Anything shared that is
+ *  still used elsewhere is simply uploaded again by three.js the next time it's drawn. */
+function disposeRoom(R) {
+  if (!R) return;
+  R.root.traverse(o => {
+    o.geometry?.dispose?.();
+    for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose?.(); }
+  });
+  R.mirror?.dispose?.();
+  R.envRT?.dispose?.(); R.envRT = null; R.envTex = null;
 }
 /** Door links: [{ a: "lounge.north", b: "casino.main" }], both ways. */
 function setLinks(links) {
@@ -201,7 +214,7 @@ async function enterArea(id, from, toDoor) {
   }
   endFocus(true); clearHover();
   if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); }
-  if (S.hallStale && S.area && S.area !== id && (S.area === "hallway" || S.area === "lounge")) { S.built.delete(S.area); S.hallStale = false; }
+  if (S.hallStale && S.area && S.area !== id && (S.area === "hallway" || S.area === "lounge")) { S.built.delete(S.area); disposeRoom(S.R); S.hallStale = false; }
   S.area = id; S.R = R;
   scene.add(R.root);
   scene.background = new THREE.Color(R.sky?.color || "#0b0a12");
@@ -353,7 +366,7 @@ canvas.addEventListener("pointerdown", e => {
   drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
 });
 document.addEventListener("mousemove", e => {
-  if (e.target === canvas && !S.rmb && !locked()) hoverAt(e);
+  if (e.target === canvas && !S.rmb && !locked()) hoverEv = e;      // checked once a frame (a fast mouse sends far more moves than frames)
   if (S.editing || S.focus || S.settingsOpen || !(S.rmb || locked())) return;
   const k = 0.0042 * settings.sens;
   cam.yaw -= (e.movementX || 0) * k;
@@ -558,6 +571,7 @@ function useNearest() {
 // pulls in fast when something gets between it and you and eases back out after, widens a little when you sprint,
 // dips when you land, and in first person bobs gently with your steps.
 const ray = new THREE.Raycaster();
+const CAM_RAYS = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector3();
 function placeCamera(dt) {
   if (S.editing) {                               // looking at your own avatar while you change it
@@ -617,7 +631,7 @@ function placeCamera(dt) {
   if (S.R && S.R.camBlockers.length) {
     side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.28);
     upv.crossVectors(dir, side).normalize().multiplyScalar(0.2);
-    for (const off of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    for (const off of CAM_RAYS) {
       tmp.copy(head).addScaledVector(side, off[0]).addScaledVector(upv, off[1]);
       ray.set(tmp, dir);
       ray.far = d + 0.3;
@@ -697,7 +711,7 @@ function pick(e, list) {
   safe(b.c.fn, b.hit, e);
   return true;
 }
-let hovered = null;
+let hovered = null, hoverEv = null;
 function hoverAt(e) {
   if (!S.R || (!S.R.hovers.length && !S.R.clicks.length)) { if (hovered) clearHover(); return; }
   const b = hitAt(e, "hovers");
@@ -792,6 +806,8 @@ function updatePeople(dt) {
     o.avatar.group.rotation.y = o.cur.f;
     // what they're doing: newer servers pass k (1 in the air, 2 crouching, 4 going up); older ones only the height
     const air = o.k != null ? !!(o.k & 1) : o.cur.y > 0.05, crouch = !!(o.k & 2);
+    // Nothing heard for a while (their tab went to the background, so their page stopped sending): stop them walking on the spot.
+    if (o.moving && performance.now() - o.seen > 4000) o.moving = 0;
     const mv = o.moving ? clamp(typeof o.moving === "number" && o.moving > 1 ? o.moving : sp / WALK * 10, 0.6, 2) : 0;
     if (mv && !air) {                         // their footsteps, quieter the further away
       o.stepD = (o.stepD || 0) + mv * WALK * dt;
@@ -941,10 +957,7 @@ function unloadWorld() {
   if (!S.R) return;
   S.R.leaves.forEach(fn => safe(fn));
   scene.remove(S.R.root);
-  for (const R of S.built.values()) R.root.traverse(o => {
-    o.geometry?.dispose?.();
-    for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v && v.isTexture) v.dispose(); m.dispose?.(); }
-  });
+  for (const R of S.built.values()) disposeRoom(R);
   S.built.clear();
   S.R = null;
   renderer.renderLists.dispose();
@@ -1044,15 +1057,15 @@ $("peopleList").addEventListener("click", e => {
   drawPeople();
 });
 
-let toastTimer = 0;
+let toastTimer = 0, toastHide = 0;
 function toast(text, ms = 3200) {
   const t = $("toast");
   t.textContent = text;
   t.classList.toggle("low", locked() || !!S.shiftLock || firstPerson());   // keep clear of the browser's "press Esc" bar
   t.hidden = false;
   t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.classList.remove("show"); setTimeout(() => { t.hidden = true; }, 300); }, ms);
+  clearTimeout(toastTimer); clearTimeout(toastHide);     // a new toast mustn't be hidden by the last one's fade-out
+  toastTimer = setTimeout(() => { t.classList.remove("show"); toastHide = setTimeout(() => { t.hidden = true; }, 300); }, ms);
 }
 
 // ---- Panels (2D windows rooms can open) -----------------------------------------------------------------------------------------
@@ -1289,6 +1302,15 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 const clock = new THREE.Timer();
 const frustum = new THREE.Frustum(), viewBox = new THREE.Matrix4(), sphere = new THREE.Sphere();
 let slow = 0, frames = 0, tAcc = 0;
+/** How far away a mesh is (metres to its nearest edge), or Infinity when it's hidden or off screen. */
+function viewDist(m) {
+  if (!m || !m.visible) return Infinity;
+  if (!m.geometry) return 0;
+  if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+  sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
+  if (!frustum.intersectsSphere(sphere)) return Infinity;
+  return Math.max(0, sphere.center.distanceTo(camera.position) - sphere.radius);
+}
 function frame() {
   if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
   requestAnimationFrame(frame);
@@ -1300,19 +1322,16 @@ function frame() {
     for (const fn of S.R.frames) safe(fn, dt, t);
     // Animated screens only redraw while you could see them: in view and near enough to make out (each redraw re-uploads
     // the picture to the graphics card, and a room like the arcade has two dozen of them).
-    if (S.R.screens.length) { camera.updateMatrixWorld(); viewBox.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(viewBox); }
+    // (last frame's camera: rooms ask engine.inView from their onFrame, before the camera moves this frame)
+    camera.updateMatrixWorld(); viewBox.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(viewBox);
     for (const s of S.R.screens) if (t >= s.next) {
       s.next = t + 1 / s.fps;
-      const m = s.mesh;
-      if (m && m.geometry) {
-        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-        sphere.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
-        const far = sphere.center.distanceTo(camera.position) - sphere.radius;
-        if (!m.visible || far > 26 || !frustum.intersectsSphere(sphere)) continue;
-        if (far > 9) s.next = t + 3 / s.fps;           // across the room: a third as often (too small to tell)
-      }
+      const far = viewDist(s.mesh);
+      if (far > 26) continue;
+      if (far > 9) s.next = t + 3 / s.fps;           // across the room: a third as often (too small to tell)
       s.t = t; s.redraw();
     }
+    if (hoverEv) { const e = hoverEv; hoverEv = null; if (!S.rmb && !locked()) hoverAt(e); }
   }
   S.hooks.frame.forEach(fn => safe(fn, dt, t));
   updatePeople(dt);
@@ -1365,14 +1384,16 @@ window.hangout = {
     if (!a) return;
     if (data !== undefined) a.data = data;
     a.v = V + "-" + Date.now();
+    const old = S.built.get(id);
     S.built.delete(id);
     if (S.area === id) {
       const keep = { x: player.x, z: player.z, f: player.f };
       S.area = null;
-      if (S.R) { scene.remove(S.R.root); S.R = null; }
+      if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); S.R = null; }   // the room's own clean-up (timers, sockets, keys) runs first
       await enterArea(id);
       Object.assign(player, { x: keep.x, z: keep.z, f: keep.f });
     }
+    if (old && old !== S.R) disposeRoom(old);
   },
   addAreas, setLinks,
   areas: () => [...S.areas.values()],

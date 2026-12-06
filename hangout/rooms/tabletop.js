@@ -785,7 +785,7 @@ export default {
         const f = flames[i];
         f.scale.y = 1 + Math.sin(t * 13 + i * 2.1) * 0.12 + Math.sin(t * 7.3 + i) * 0.08;
       }
-      fireLight.intensity = 8 + Math.sin(t * 9) * 1.2 + Math.sin(t * 23) * 0.8;
+      fireLight.intensity = 8 + Math.sin(t * 1.7) * 0.6 + Math.sin(t * 2.9) * 0.4;   // a slow warm breathing, not a flicker
       fire.tick(t);
     });
 

@@ -218,7 +218,9 @@ function cinemaFront(kit, north) {
     b.position.set(-2.7 + (i / 21) * 5.4, 3.58, north + 0.72);
     kit.add(b); bulbs.push(b);
   }
-  kit.onFrame((dt, t) => bulbs.forEach((b, i) => b.material.color.set((i + Math.floor(t * 6)) % 3 === 0 ? "#fff3bf" : "#7a5c00")));
+  // A soft wave of light rolls along the bulbs (smooth, never an on/off chase).
+  const hot = new THREE.Color("#fff3bf"), dim = new THREE.Color("#7a5c00");
+  kit.onFrame((dt, t) => bulbs.forEach((b, i) => b.material.color.lerpColors(dim, hot, (Math.sin(t * 1.6 - i * 0.55) + 1) / 2)));
   kit.light({ type: "point", color: "#ff4655", intensity: 6, distance: 8, x: 0, y: 3.2, z: north + 1.6, important: true });
   // Film posters either side (original art: shapes, not real films)
   const posters = [["ACE NIGHT", "#7c3aed", "#ff4fd8"], ["BARON STEAL", "#0f766e", "#ffd43b"], ["THE THROW", "#9f1239", "#fda4af"], ["PENTAKILL", "#1d4ed8", "#93c5fd"]];
