@@ -17,13 +17,15 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
-from flask_socketio import SocketIO, join_room
+from flask_socketio import SocketIO, join_room, leave_room
 
 import cinema
 import cinema_bingo
 import discord_auth
+import local_only
 import songbank
 import wallet
 from games import GAMES
@@ -59,6 +61,23 @@ songbank.register(app, HERE)       # song.aceclan.lol's songs (/api/songs/...)
 
 def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+_seen_errors = {}
+
+
+def log_error(what, e):
+    """Log a bug with where it happened. The same bug is written out in full once, then counted, so a broken
+    timer can't fill the window four times a second."""
+    tb = traceback.extract_tb(e.__traceback__)
+    where = f"{os.path.basename(tb[-1].filename)}:{tb[-1].lineno}" if tb else "?"
+    key = (what.split(" ")[-1], where, type(e).__name__)
+    n = _seen_errors.get(key, 0) + 1
+    _seen_errors[key] = n
+    if n == 1:
+        log(f"{what}: {e!r} at {where}\n" + "".join(traceback.format_exception(e)).rstrip())
+    elif n in (10, 100, 1000) or n % 10000 == 0:
+        log(f"{what}: {e!r} at {where} (happened {n} times)")
 
 
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
@@ -189,6 +208,11 @@ def restore_room(code):
     return None
 
 
+def as_dict(data):
+    """What a page sent with an event: a dict, or an empty one if it sent anything else."""
+    return data if isinstance(data, dict) else {}
+
+
 def clean_name(value):
     name = re.sub(r"\s+", " ", str(value or "")).strip()[:20]
     return name or "Agent"
@@ -198,8 +222,14 @@ def broadcast(room):
     """Send every connected player their own view (spymasters see the key, others don't)."""
     shared = {"room": room.code, "game": room.game.id, "host": room.host,
               "players": room.public_players()}
-    for pid, p in room.players.items():
-        view = room.game.view(room, pid)
+    for pid, p in list(room.players.items()):
+        if not p["sids"]:
+            continue                                     # nobody to send it to (bots, people who left)
+        try:
+            view = room.game.view(room, pid)
+        except Exception as e:                           # a bug in one game's view must not stop the others
+            log_error(f"room {room.code} view error", e)
+            continue
         payload = {**shared, **view, "you": pid, "isHost": room.is_host(pid)}
         for sid in list(p["sids"]):
             socketio.emit("state", payload, to=sid)
@@ -223,6 +253,9 @@ def seat_player(room, pid, name, sid, watch=False):
         room.players[pid] = p
     else:
         p["name"] = name
+    old = sid_index.get(sid)
+    if old and old != (room.code, pid):                  # this connection was in another room (or seat): leave it,
+        detach(sid, old)                                 # or that room would think they never went
     p["sids"].add(sid)
     if room.host is None or room.host not in room.players:
         room.host = pid
@@ -230,6 +263,34 @@ def seat_player(room, pid, name, sid, watch=False):
     join_room(room.code)
     room.touched = time.time()
     return None
+
+
+def detach(sid, where):
+    """Take a connection out of the room it was in."""
+    room = rooms.get(where[0])
+    if room and where[1] in room.players:
+        p = room.players[where[1]]
+        p["sids"].discard(sid)
+        if not p["sids"]:
+            p["left_at"] = time.time()               # timed games wait a little for them (base.present)
+        broadcast(room)
+    try:
+        leave_room(where[0], sid=sid)
+    except Exception:                                # outside a socket event (nothing to leave)
+        pass
+
+
+def forget_call_room(room):
+    """A room closed: take it off its Discord call's game picker, and forget the call once nothing is left in it."""
+    call = room.call
+    if not call:
+        return
+    if calls.get(call, {}).get(room.game.id) == room.code:
+        calls[call].pop(room.game.id, None)
+    send_call(call)
+    if not calls.get(call):
+        calls.pop(call, None)
+        call_sent.pop(call, None)
 
 
 def tick_loop():
@@ -244,12 +305,10 @@ def tick_loop():
                 tick = getattr(room.game, "tick", None)
                 if tick:
                     try:
-                        changed = tick(room, now)
+                        if tick(room, now):
+                            broadcast(room)
                     except Exception as e:                   # a bug in one game must not stop the clock
-                        log(f"room {room.code} tick error: {e!r}")
-                        changed = False
-                    if changed:
-                        broadcast(room)
+                        log_error(f"room {room.code} tick error", e)
 
 
 def closes_when_empty(room):
@@ -262,42 +321,50 @@ def empty_loop():
     """Close game rooms nobody is in any more, a minute after the last person left (time to reload or reconnect)."""
     while True:
         socketio.sleep(10)
-        with lock:
-            now = time.time()
-            for code, room in list(rooms.items()):
-                if not closes_when_empty(room):
-                    continue
-                if any(p["sids"] and not p.get("bot") for p in room.players.values()):
-                    room.empty_since = None
-                elif room.empty_since is None:
-                    room.empty_since = now
-                elif now - room.empty_since >= (ROOM_EMPTY_INGAME_SECONDS if in_progress(room) else ROOM_EMPTY_SECONDS):
-                    log(f"room {code} closed (everyone left)")
-                    del rooms[code]
-                    if room.call:
-                        calls.get(room.call, {}).pop(room.game.id, None)
-                        send_call(room.call)
+        try:
+            with lock:
+                close_empty_rooms(time.time())
+        except Exception as e:                           # keep the loop alive whatever happens
+            log_error("empty-room check error", e)
+
+
+def close_empty_rooms(now):
+    """Close the rooms that have been empty long enough."""
+    for code, room in list(rooms.items()):
+        if not closes_when_empty(room):
+            continue
+        if any(p["sids"] and not p.get("bot") for p in room.players.values()):
+            room.empty_since = None
+        elif room.empty_since is None:
+            room.empty_since = now
+        elif now - room.empty_since >= (ROOM_EMPTY_INGAME_SECONDS if in_progress(room) else ROOM_EMPTY_SECONDS):
+            log(f"room {code} closed (everyone left)")
+            del rooms[code]
+            forget_call_room(room)
 
 
 def cleanup_loop():
     while True:
         socketio.sleep(600)
-        with lock:
-            now = time.time()
-            for code in [c for c, r in rooms.items() if now - r.touched > ROOM_IDLE_SECONDS
-                         and not getattr(r.game, "casino", False)]:      # casino tables can hold people's money
-                log(f"room {code} closed (idle)")
-                call = rooms.pop(code).call
-                send_call(call)
-                if call and not calls.get(call):
-                    calls.pop(call, None)
+        try:
+            with lock:
+                now = time.time()
+                for code in [c for c, r in rooms.items() if now - r.touched > ROOM_IDLE_SECONDS
+                             and not getattr(r.game, "casino", False)]:      # casino tables can hold people's money
+                    log(f"room {code} closed (idle)")
+                    forget_call_room(rooms.pop(code))
+                for sid in [s for s, w in sid_index.items() if w[0] not in rooms]:
+                    sid_index.pop(sid, None)                 # connections still open to rooms that closed
+                for call in [c for c in call_sent if not calls.get(c)]:
                     call_sent.pop(call, None)
+        except Exception as e:
+            log_error("idle-room check error", e)
 
 
 # ---- Socket events -------------------------------------------------------------------------
 @socketio.on("create")
 def on_create(data):
-    data = data or {}
+    data = data if isinstance(data, dict) else {}
     pid = str(data.get("playerId", ""))
     game = GAMES.get(data.get("game"))
     if not PLAYER_ID.match(pid) or not game:
@@ -315,7 +382,8 @@ def on_create(data):
                 return {"room": same.code, "joined": True}
         if len(rooms) >= MAX_ROOMS:
             return {"error": "The server has too many rooms open right now."}
-        options = data.get("options") or {}
+        options = data.get("options")
+        options = options if isinstance(options, dict) else {}
         room_key = getattr(game, "room_key", None)       # a game can name its own rooms (ACE Board: the board's name)
         if room_key:
             code, err = room_key(options)
@@ -325,7 +393,11 @@ def on_create(data):
                 return {"error": "That name is already taken. Pick another name, or open that one from the list."}
         else:
             code = new_code()
-        room = Room(code, game, options)
+        try:
+            room = Room(code, game, options)
+        except Exception as e:
+            log_error(f"{game.id} new room error", e)
+            return {"error": "The server couldn't set that game up. Try other options."}
         rooms[room.code] = room
         room.host = pid
         seat_player(room, pid, clean_name(data.get("name")), request.sid)
@@ -353,7 +425,7 @@ def my_games(pid, game=None, call=None):
 @app.route("/api/rejoin", methods=["POST"])
 def api_rejoin():
     """A game page (or the home page) asks if this browser has a game to get back to after it was closed."""
-    data = request.get_json(force=True, silent=True) or {}     # sent as text/plain: no CORS preflight
+    data = local_only.json_body()     # sent as text/plain: no CORS preflight
     pid = str(data.get("playerId", ""))
     if not PLAYER_ID.match(pid):
         return jsonify(games=[])
@@ -365,10 +437,10 @@ def api_rejoin():
 @socketio.on("call")
 def on_call(data):
     """The ACE Games picker in a Discord call listens for the rooms people in that call open."""
-    call = str((data or {}).get("call") or "")
+    call = str(as_dict(data).get("call") or "")
     if not CALL_ID.match(call):
         return {"error": "This only works inside Discord."}
-    pid = str((data or {}).get("playerId") or "")
+    pid = str(as_dict(data).get("playerId") or "")
     with lock:
         join_room("call:" + call)
         mine = my_games(pid, call=call) if PLAYER_ID.match(pid) else []
@@ -377,7 +449,7 @@ def on_call(data):
 
 @socketio.on("join")
 def on_join(data):
-    data = data or {}
+    data = data if isinstance(data, dict) else {}
     pid = str(data.get("playerId", ""))
     raw = str(data.get("room", "")).strip()
     code = raw.upper() if re.fullmatch(r"[A-Za-z]{4}", raw) else raw[:80]   # 4-letter codes, or a game's own room names
@@ -396,31 +468,21 @@ def on_join(data):
 
 @socketio.on("action")
 def on_action(data):
-    data = data or {}
+    data = data if isinstance(data, dict) else {}
     with lock:
         where = sid_index.get(request.sid)
         room = rooms.get(where[0]) if where else None
         if not room:
             return {"error": "You're not in a room. Reload the page to rejoin."}
         pid = where[1]
-        if data.get("type") == "rename":
-            room.players[pid]["name"] = clean_name(data.get("name"))
-            err = None
-        elif data.get("type") == "make_leader":
-            target = str(data.get("player", ""))
-            if not room.is_host(pid):
-                err = "Only the leader can hand over leader."
-            elif target not in room.players:
-                err = "That player isn't in this room any more."
-            elif room.players[target].get("bot"):
-                err = "A bot can't be the leader."
-            else:
-                room.host = target
-                err = None
-                room.game._log(room.state, f"[Admin] {room.players[pid]['name']} made "
-                                           f"{room.players[target]['name']} the leader.", "admin")
-        else:
-            err = room.game.handle(room, pid, str(data.get("type", "")), data)
+        if pid not in room.players:                      # removed from the room, or the room was made again
+            sid_index.pop(request.sid, None)
+            return {"error": "You're not in this room any more. Reload the page to rejoin."}
+        try:
+            err = room_action(room, pid, data)
+        except Exception as e:                           # a bug in a game: say so instead of leaving the page waiting
+            log_error(f"room {room.code} {room.game.id} action {str(data.get('type', ''))[:30]!r} error", e)
+            return {"error": "Something went wrong on the server. Try again, or reload the page."}
         room.touched = time.time()
         if isinstance(err, dict):                        # an answer with data that changes nothing (ACE Tabletop's export)
             return {"ok": True, **err}
@@ -430,8 +492,42 @@ def on_action(data):
             if closed and closed(room):                  # e.g. an ACE Board that was deleted
                 rooms.pop(room.code, None)
                 log(f"room {room.code} closed ({room.game.name})")
-                send_call(room.call)
+                forget_call_room(room)
         return {"error": err} if err else {"ok": True}
+
+
+def note_leader(room, text):
+    """Put a leader change in the game's log, for the games that keep one in the usual shape (some don't:
+    ACE Tabletop's log takes entries, ACEdle has none)."""
+    note = getattr(room.game, "_log", None)
+    if not note or not isinstance(room.state, dict) or not isinstance(room.state.get("log"), list):
+        return
+    try:
+        note(room.state, text, "admin")
+    except TypeError:
+        pass
+
+
+def room_action(room, pid, data):
+    """One move or command from a player. Returns an error message, None, or a dict of data to answer with."""
+    if data.get("type") == "rename":
+        room.players[pid]["name"] = clean_name(data.get("name"))
+        err = None
+    elif data.get("type") == "make_leader":
+        target = str(data.get("player", ""))
+        if not room.is_host(pid):
+            err = "Only the leader can hand over leader."
+        elif target not in room.players:
+            err = "That player isn't in this room any more."
+        elif room.players[target].get("bot"):
+            err = "A bot can't be the leader."
+        else:
+            room.host = target
+            err = None
+            note_leader(room, f"[Admin] {room.players[pid]['name']} made {room.players[target]['name']} the leader.")
+    else:
+        err = room.game.handle(room, pid, str(data.get("type", "")), data)
+    return err
 
 
 @socketio.on("live")
@@ -445,7 +541,13 @@ def on_live(data):
         relay = getattr(room.game, "relay", None) if room else None
         if not relay or not isinstance(data, dict):
             return
-        out = relay(room, where[1], data)
+        if where[1] not in room.players:
+            return
+        try:
+            out = relay(room, where[1], data)
+        except Exception as e:                           # a bad quick message is dropped, not a crash
+            log_error(f"room {room.code} {room.game.id} live error", e)
+            return
         if out is not None:
             room.touched = time.time()
             to = out.pop("_to", None) if isinstance(out, dict) else None

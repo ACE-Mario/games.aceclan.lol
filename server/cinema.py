@@ -36,6 +36,7 @@ import urllib.error
 import urllib.request
 
 from flask import Response, abort, jsonify, request, send_file
+import local_only
 
 from cinema_chrome import player as yt_player
 
@@ -330,9 +331,7 @@ def live_status():
 def register(app, log):
     ensure_folder()
 
-    def from_this_pc():
-        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
-                and not request.headers.get("Cf-Connecting-Ip") and not request.headers.get("Origin"))
+    from_this_pc = local_only.from_this_pc
 
     @app.route("/api/cinema/library")
     def cinema_library():

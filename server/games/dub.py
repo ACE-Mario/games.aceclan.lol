@@ -96,7 +96,8 @@ def _clip_meta_path(cid):
 
 
 def load_clip(cid):
-    if not ID_OK.match(str(cid or "")):
+    cid = str(cid or "")
+    if not ID_OK.match(cid):
         return None
     try:
         with open(_clip_meta_path(cid), encoding="utf-8") as f:
@@ -200,9 +201,8 @@ def register_admin(app, log_fn):
     on this PC, never anything through the tunnel. Jerry (bot.py, /dub_clips) calls them and serves the page."""
     from flask import abort, jsonify, request
 
-    def from_this_pc():
-        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
-                and not request.headers.get("Cf-Connecting-Ip") and not request.headers.get("Origin"))
+    import local_only                                   # server/local_only.py: Jerry's routes answer this PC only
+    from_this_pc = local_only.from_this_pc
 
     @app.route("/api/dub/admin/clips")
     def dub_admin_clips():

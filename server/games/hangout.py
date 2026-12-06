@@ -92,7 +92,8 @@ class Hangout:
         s = room.state
         me = room.players[pid]
         if action == "look":
-            look = data.get("look") or {}
+            look = data.get("look")
+            look = look if isinstance(look, dict) else {}
             me["look"] = {
                 "body": look.get("body") if COLOR.match(str(look.get("body", ""))) else "#7c3aed",
                 "accent": look.get("accent") if COLOR.match(str(look.get("accent", ""))) else "#f4f1ea",

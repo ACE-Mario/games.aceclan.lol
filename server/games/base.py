@@ -41,6 +41,8 @@ class SeatedGame:
 
     # ---- State -------------------------------------------------------------------------
     def clean_options(self, options, old=None):
+        options = options if isinstance(options, dict) else {}       # a page (or a bad client) sent something odd
+        old = old if isinstance(old, dict) else None
         out = {}
         for key, choices in self.options.items():
             allowed = [str(v) for v, _ in choices]
@@ -142,7 +144,7 @@ class SeatedGame:
                 return f"All {self.max_players} seats are taken."
             me["role"] = "player" if play else None
             if self.teams:
-                team = data.get("team")
+                team = str(data.get("team") or "")
                 me["team"] = team if team in self.teams else (me.get("team") if me.get("team") in self.teams
                                                                else self.pick_team(room, pid))
                 if not play:
@@ -175,7 +177,7 @@ class SeatedGame:
                 return f"All {self.max_players} seats are taken."
             target["role"] = "player" if play else None
             if self.teams:
-                team = data.get("team")
+                team = str(data.get("team") or "")
                 target["team"] = (team if team in self.teams else self.pick_team(room, str(data.get("player")))) if play else None
             where = "watching"
             if play:
@@ -310,7 +312,7 @@ class SeatedGame:
         if len(self.playing(room)) >= self.max_players:
             return f"All {self.max_players} seats are taken."
         bot["role"] = "player"
-        team = data.get("team")
+        team = str(data.get("team") or "")
         bot["team"] = (team if team in self.teams else self.pick_team(room)) if self.teams else None
         room.players[pid] = bot
         where = f" to {self.teams[bot['team']]}" if self.teams else ""

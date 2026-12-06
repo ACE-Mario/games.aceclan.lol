@@ -17,6 +17,7 @@ import threading
 import time
 
 from flask import abort, jsonify, request
+import local_only
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE = os.environ.get("ACE_CINEMA_BINGO") or os.path.join(HERE, "saved", "cinema", "bingo.json")
@@ -78,9 +79,7 @@ def register(app, log, lock, rooms, restore_room, broadcast, game):
     """game: the ACE Bingo game object (server/games/bingo.py)."""
     setting()
 
-    def from_this_pc():
-        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
-                and not request.headers.get("Cf-Connecting-Ip") and not request.headers.get("Origin"))
+    from_this_pc = local_only.from_this_pc
 
     def card_state(slug):
         """The card's live state if its room is open, else the saved one (read from disk at most every few seconds)."""
@@ -108,7 +107,7 @@ def register(app, log, lock, rooms, restore_room, broadcast, game):
 
     @app.route("/api/cinema/bingo/mark", methods=["POST"])
     def cinema_bingo_mark():
-        d = request.get_json(force=True, silent=True) or {}          # text/plain: no CORS preflight
+        d = local_only.json_body()          # text/plain: no CORS preflight
         pid = str(d.get("playerId", ""))
         if not PLAYER_ID.match(pid):
             return jsonify(error="Reload the page and try again."), 400

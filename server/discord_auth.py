@@ -27,6 +27,8 @@ import urllib.request
 
 from flask import jsonify, request
 
+import local_only
+
 API = "https://discord.com/api/v10"
 UA = "ACE-Games (https://games.aceclan.lol, 1.0)"
 TICKET_SECONDS = 12 * 60 * 60
@@ -111,7 +113,8 @@ def register(app, log):
 
     @app.route("/api/discord/token", methods=["POST"])
     def discord_token():
-        body = request.get_json(silent=True) or {}
+        body = request.get_json(silent=True)
+        body = body if isinstance(body, dict) else {}
         cid, secret = _app(str(body.get("app") or "acedle"))
         if not cid:
             return jsonify(error="Discord sign-in isn't set up on the games server (server/discord.env)."), 503
@@ -137,7 +140,7 @@ def register(app, log):
         """"Sign in with Discord" on the website (games.aceclan.lol/signin/): the page was sent back here by Discord
         with a code. From now on the browser plays as "d" + Discord id, the same player as inside Discord, and
         the casino money its old website id had moves into that one wallet."""
-        body = request.get_json(force=True, silent=True) or {}       # text/plain from the website: no CORS preflight
+        body = local_only.json_body()       # text/plain from the website: no CORS preflight
         cid, secret = _app("games")
         if not cid:
             cid, secret = _app("acedle")
