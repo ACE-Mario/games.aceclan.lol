@@ -12,6 +12,23 @@ const getLoader = () => { if (!gltfLoader) { gltfLoader = new THREE.GLTFLoader()
 const PROPS = new URL("assets/props/", import.meta.url).href;
 const props = new Map();          // name -> Promise<gltf scene>, shared by every room
 
+// Text and pictures on kit.canvas surfaces: the graphics card normally fades a texture to a smaller, softer copy as
+// soon as it covers fewer pixels than it has, which turns small writing to mush (worst in a small window such as a
+// Discord activity). These surfaces lean towards the sharp copy instead, and stepping up to one (kit.focus) uses the
+// full-size one. One shared value, so switching it costs nothing.
+export const canvasSharp = { value: -0.6 };
+export const CANVAS_SHARP = { normal: -0.6, focused: -2 };
+function sharpen(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uCanvasSharp = canvasSharp;
+    sh.fragmentShader = "uniform float uCanvasSharp;\n" + sh.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#ifdef USE_MAP\n  vec4 sampledDiffuseColor = texture2D( map, vMapUv, uCanvasSharp );\n  diffuseColor *= sampledDiffuseColor;\n#endif");
+  };
+  mat.customProgramCacheKey = () => "ace-canvas-sharp";
+  return mat;
+}
+
 export function makeKit(engine, area) {
   const root = new THREE.Group();
   root.name = "room:" + area.id;
@@ -270,10 +287,10 @@ export function makeKit(engine, area) {
       const ctx = c.getContext("2d");
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.h || 1),
+      tex.anisotropy = 8;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.h || 1), sharpen(
         p.lit ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, transparent: !!p.transparent })
-          : new THREE.MeshBasicMaterial({ map: tex, transparent: !!p.transparent, toneMapped: false }));
+          : new THREE.MeshBasicMaterial({ map: tex, transparent: !!p.transparent, toneMapped: false })));
       place(m, p);
       root.add(m);
       const s = { mesh: m, canvas: c, ctx, W, H, t: 0, fps: p.fps || 0, next: 0,
