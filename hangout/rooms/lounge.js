@@ -286,7 +286,13 @@ function jukebox(kit, x, z) {
   kit.add(g);
   kit.block({ x, z, w: 0.7, d: 1.3 });
   kit.light({ type: "point", color: "#ff4fd8", intensity: 3, distance: 5, x: x - 0.8, y: 1.4, z });
-  const songs = ["ACE Anthem (Pentakill Remix)", "Lo-fi Beats to Lose LP To", "Baron Steal (Extended)", "Queue Pop Funk", "Victory Screen Waltz"];
+  // Each song is one of the music moods in audio.js; the jukebox really switches the music (just for you).
+  const songs = [["Lo-fi Beats to Lose LP To", "lounge"], ["ACE Anthem (Pentakill Remix)", "anthem"], ["Baron Steal (Extended)", "baron"],
+    ["Queue Pop Funk", "funk"], ["Victory Screen Waltz", "waltz"]];
   let n = 0;
-  kit.use({ x: x - 1.1, z, r: 1.4, label: "Change the song", onUse: () => { n = (n + 1) % songs.length; kit.toast(`🎵 Now playing: ${songs[n]}`); } });
+  kit.use({ x: x - 1.1, z, r: 1.4, label: "Change the song", onUse: () => {
+    n = (n + 1) % songs.length;
+    kit.music(songs[n][1], true);
+    kit.toast(`🎵 Now playing: ${songs[n][0]}`);
+  } });
 }

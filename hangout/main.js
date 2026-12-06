@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261206b";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261206d";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
-import { makeAudio } from "./audio.js?v=20261206c";
+import { makeAudio } from "./audio.js?v=20261206d";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261206a";
 
-const V = "20261206c";
+const V = "20261206d";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -80,6 +80,8 @@ gfx.hide(me.avatar.group);
 
 // ---- Rooms ------------------------------------------------------------------------------------------------------------
 const engine = {
+  /** Change the music right now (kit.music(mood, true), e.g. the lounge jukebox). */
+  setMusic(mood) { audio.start(); audio.setMood(mood); },
   mobile,
   get quality() { return gfx.tier; },
   shadowsChanged: () => gfx.shadowsChanged(),

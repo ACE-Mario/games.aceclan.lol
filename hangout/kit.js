@@ -272,7 +272,7 @@ export function makeKit(engine, area) {
     },
     /** The room's music and ambience: "lounge" (lo-fi), "arcade" (chiptune), "trophies" (calm and grand), "casino"
      *  (swing), "chill" (soft pads, the default) or "off". */
-    music(mood) { R.music = mood; },
+    music(mood, now) { R.music = mood; if (now) engine.setMusic?.(mood); },
     /** Where the room's light probe looks round from (default the middle at head height), and how strongly the room's
      *  own light colours everything ({x, y, z, intensity}, intensity default 0.45). */
     probe(p) { R.probeAt = { x: p.x || 0, y: p.y ?? 1.7, z: p.z || 0 }; if (p.intensity != null) R.envIntensity = p.intensity; },

@@ -15,6 +15,15 @@ const MOODS = {
     keys: "pad", bass: "pad", drums: null, crackle: false, bells: true },
   casino: { bpm: 100, swing: 0.22, chords: [[50, 53, 57, 60], [43, 47, 53, 57], [48, 52, 55, 59], [45, 49, 55, 59]],
     keys: "rhodes", bass: "walk", drums: "brush", crackle: false },
+  // the lounge jukebox's other songs
+  anthem: { bpm: 126, swing: 0, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55]],
+    keys: "pad", bass: "chip", drums: "chip", crackle: false, lead: true },
+  baron: { bpm: 92, swing: 0, chords: [[45, 48, 52], [46, 50, 53], [45, 48, 52], [44, 47, 52]],
+    keys: "arp", bass: "pad", drums: "lofi", crackle: false },
+  funk: { bpm: 104, swing: 0.12, chords: [[50, 53, 57, 60], [55, 59, 62, 65], [50, 53, 57, 60], [57, 61, 64, 67]],
+    keys: "rhodes", bass: "walk", drums: "chip", crackle: false },
+  waltz: { bpm: 84, swing: 0, chords: [[48, 52, 55, 60], [53, 57, 60, 64], [55, 59, 62, 65], [48, 52, 55, 60]],
+    keys: "pad", bass: "round", drums: "brush", crackle: false, bells: true },
   chill: { bpm: 70, swing: 0.1, chords: [[48, 55, 59, 64], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 53, 59]],
     keys: "pad", bass: "round", drums: null, crackle: false },
 };
