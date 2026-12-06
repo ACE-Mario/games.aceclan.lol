@@ -19,13 +19,12 @@
   };
   const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const PENCIL = `<svg class="pencil" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 50l4-14 28-28 10 10-28 28z" fill="#ffc53d"/><path d="M46 8l10 10 4-4a3 3 0 0 0 0-4l-6-6a3 3 0 0 0-4 0z" fill="#ff8fa3"/><path d="M42 12l10 10" stroke="#8d8d8d" stroke-width="4"/><path d="M14 50l4-14 10 10z" fill="#f5d0b5"/><path d="M14 50l1.6-5.6 4 4z" fill="#2a2140"/></svg>`;
-  const KIND = { write: "Write", draw: "Draw", guess: "Guess" };
 
   let api = null, send = null, socket = null, state = null;
   const pad = AcePad.make($("pad"));
   let strokes = [], tool = "pen", colour = "#000000", size = 10;
   let workKey = "", deadline = 0, phaseTotal = 1, timer = 0, lastSecond = null, prevPhase = null, prevKey = "";
-  let showKey = "", nowPlayed = "", albumChain = 0, albumSteps = null, albumFor = "";
+  let showKey = "", albumChain = 0, albumSteps = null, albumFor = "";
 
   // Ask the server something that doesn't change the room (my draft, an idea, the album).
   function ask(type, extra = {}) {
@@ -174,7 +173,8 @@
     clock.classList.toggle("off", !on);
     if (!on) return;
     const left = Math.max(0, (deadline - Date.now()) / 1000), sec = Math.ceil(left);
-    $("rlSecs").textContent = s.phase === "play" ? String(sec) : "";
+    const secs = s.phase === "play" ? String(sec) : "";
+    if ($("rlSecs").textContent !== secs) $("rlSecs").textContent = secs;
     clock.classList.toggle("low", s.phase === "play" && left < 10);
     clock.classList.toggle("mini", s.phase === "show");
     $("rlRing").style.strokeDashoffset = String(119.4 * (1 - Math.min(1, left / phaseTotal)));

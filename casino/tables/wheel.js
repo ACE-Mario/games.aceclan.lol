@@ -23,10 +23,9 @@ Casino.register("wheel", {
       </div>`;
     const spin = root.stage.querySelector(".mw-spin");
     const ptr = root.stage.querySelector(".mw-ptr");
-    let angle = 0, built = false, segments = [];
+    let angle = 0, built = false;
 
     function build(segs) {
-      segments = segs;
       let out = `<circle cx="200" cy="200" r="196" fill="#f0c560"/><circle cx="200" cy="200" r="188" fill="#2a1505"/>`;
       segs.forEach((sym, i) => {
         const a = i * SEG - SEG / 2, b = a + SEG, L = LOOK[sym];

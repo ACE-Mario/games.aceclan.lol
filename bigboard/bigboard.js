@@ -36,7 +36,8 @@
     if (!clock.querySelector("svg")) {
       clock.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" cx="22" cy="22" r="19"/></svg><span></span>';
     }
-    clock.querySelector("span").textContent = text;
+    const span = clock.querySelector("span");
+    if (span.textContent !== text) span.textContent = text;
     const c = 2 * Math.PI * 19, fg = clock.querySelector(".ring-fg");
     fg.style.strokeDasharray = c;
     fg.style.strokeDashoffset = String(c * (1 - Math.max(0, Math.min(1, frac || 0))));

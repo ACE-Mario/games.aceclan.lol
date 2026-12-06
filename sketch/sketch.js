@@ -180,7 +180,8 @@
     const s = state;
     if (!s || !s.started || s.over) { $("skClock").textContent = ""; return; }
     const left = Math.max(0, (deadline - Date.now()) / 1000), sec = Math.ceil(left);
-    $("skClock").textContent = s.phase === "reveal" ? "" : String(sec);
+    const secs = s.phase === "reveal" ? "" : String(sec);
+    if ($("skClock").textContent !== secs) $("skClock").textContent = secs;
     const clock = $("skClock").parentElement;
     clock.classList.toggle("low", s.phase === "draw" && left < 10);
     clock.classList.toggle("off", s.phase === "reveal");

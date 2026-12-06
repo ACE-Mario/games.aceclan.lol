@@ -9,7 +9,6 @@
 //  - Everyone in the call joins one live room on the games server (server/games/acedle.py) and sees
 //    each other's progress: stages done, guesses and points. Never the answers.
 window.AceActivity = (() => {
-  const params = new URLSearchParams(location.search);
   const PROXIED = /\.discordsays\.com$/.test(location.hostname);
   // Outside site -> prefix on the proxy. Most specific first (the SDK matches the end of the host name).
   const MAP = [

@@ -24,7 +24,8 @@
     const key = s.phase + "/" + s.round + "/" + (s.match ? s.match.num : "");
     if (key !== clockKey) { clockKey = key; clockMax = Math.max(left, 1); }
     clockMax = Math.max(clockMax, left);
-    clock.querySelector("span").textContent = String(sec);
+    const secs = clock.querySelector("span");
+    if (secs.textContent !== String(sec)) secs.textContent = String(sec);
     const c = 2 * Math.PI * 19, fg = clock.querySelector(".ring-fg");
     fg.style.strokeDasharray = c;
     fg.style.strokeDashoffset = String(c * (1 - Math.min(1, left / clockMax)));

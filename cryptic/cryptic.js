@@ -288,9 +288,8 @@
 
   function nextEntry(back) {
     const cur = sel && entryOf(sel.key, sel.dir);
-    let i = cur ? indexOf(cur) : -1;
     const order = [...entries.filter(e => e.dir === "a"), ...entries.filter(e => e.dir === "d")];
-    let j = order.indexOf(cur);
+    let j = cur ? order.indexOf(cur) : back ? 0 : -1;    // nothing picked yet: start at the first (or, going back, the last)
     for (let n = 0; n < order.length; n++) {
       j = (j + (back ? -1 : 1) + order.length) % order.length;
       if (!order[j].solved || n === order.length - 1) break;
@@ -298,7 +297,6 @@
     const e = order[j];
     const cells = cellsOf(e);
     select(cells.find(k => !letter(k)) || cells[0], e.dir, true);
-    i = j;
   }
 
   document.addEventListener("keydown", ev => {

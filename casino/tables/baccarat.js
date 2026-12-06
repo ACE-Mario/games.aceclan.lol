@@ -68,7 +68,7 @@ Casino.register("baccarat", {
     window.addEventListener("resize", () => last && Casino.drawBets(layer, last, ctx, place));
     function render(s, prev) {
       last = s;
-      const r = ui.render(s, prev);
+      ui.render(s, prev);
       const o = s.outcome;
       if (o && dealtFor !== s.round) {
         dealtFor = s.round;

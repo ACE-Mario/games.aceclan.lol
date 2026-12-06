@@ -18,7 +18,7 @@
   let api = null, S = null;
 
   // ---- The wheel ----------------------------------------------------------------------------
-  let wheelBuilt = "", rot = 0, spinSeen = 0, spinning = false, rotor = null, flapper = null, lastPeg = 0;
+  let wheelBuilt = "", rot = 0, spinSeen = 0, rotor = null, flapper = null, lastPeg = 0;
 
   function polar(r, deg) {
     const a = (deg - 90) * Math.PI / 180;
@@ -100,7 +100,6 @@
     const turns = Math.round(3 + spin.power * 4);
     const delta = ((target - cur) % 360 + 360) % 360 + turns * 360;
     const from = rot, dur = left * 1000, t0 = performance.now();
-    spinning = true;
     lastPeg = Math.floor((from + WEDGE / 2) / WEDGE);
     $("landed").hidden = true;
     const step = now => {
@@ -115,7 +114,6 @@
       }
       if (u < 1) requestAnimationFrame(step);
       else {
-        spinning = false;
         flapper.style.transform = "";
         landedPop(spin);
       }
