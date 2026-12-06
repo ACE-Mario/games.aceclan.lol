@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit } from "./kit.js?v=20261206a";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261206b";
 import { Voice } from "./voice.js?v=20261206a";
-import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206a";
-import { makeAudio } from "./audio.js?v=20261206b";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
+import { makeAudio } from "./audio.js?v=20261206c";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261206a";
 
-const V = "20261206b";
+const V = "20261206c";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -678,6 +678,7 @@ function focus(area, o = {}) {
     fov: o.fov || 50, fov0: S.fovBack || camera.fov, onExit: o.onExit,
   };
   S.focus = F;
+  canvasSharp.value = CANVAS_SHARP.focused;            // the screen you stepped up to uses its full-size picture
   $("focusExit").hidden = false;
   return { release() { if (S.focus === F) endFocus(false); } };
 }
@@ -685,6 +686,7 @@ function endFocus(byUser) {
   const F = S.focus;
   if (!F) return;
   S.focus = null;
+  canvasSharp.value = CANVAS_SHARP.normal;
   S.fovBack = F.fov0;
   $("focusExit").hidden = true;
   if (byUser && F.onExit) safe(F.onExit);
