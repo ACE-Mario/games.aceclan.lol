@@ -6,10 +6,10 @@ import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS,
 import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261206b";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
-import { makeAudio } from "./audio.js?v=20261206a";
+import { makeAudio } from "./audio.js?v=20261206c";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261206a";
 
-const V = "20261206a";
+const V = "20261206c";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
