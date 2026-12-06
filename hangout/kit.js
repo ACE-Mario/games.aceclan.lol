@@ -488,6 +488,8 @@ export function makeKit(engine, area) {
     /** fn() runs each time you walk into this room, and onLeave each time you leave. */
     onEnter(fn) { R.enters.push(fn); },
     onLeave(fn) { R.leaves.push(fn); },
+    /** Is this mesh on screen and no further than far metres (default 26)? Skip redrawing a canvas nobody can see. */
+    inView: (mesh, far) => (engine.inView ? engine.inView(mesh, far) : true),
 
     // ---- Talking to other players --------------------------------------------------------------------------------
     net: {

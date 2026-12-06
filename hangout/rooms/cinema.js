@@ -4,7 +4,7 @@
 // something's playing. The bar at the bottom has play/pause, skipping around, the queue, volume and Focus mode
 // (the video full screen and flat, still in sync). On the right-hand wall: the bingo board (cinema-bingo.js),
 // an ACE Bingo card Jerry switches on.
-import { SharedScreen } from "../screen.js?v=20261205g";
+import { SharedScreen } from "../screen.js?v=20261206a";
 import { bingoBoard } from "./cinema-bingo.js?v=20261205bg";
 
 export default {

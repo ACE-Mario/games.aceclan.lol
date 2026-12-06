@@ -1027,7 +1027,8 @@ function globe(kit, x, z, iron) {
   meridian.rotation.z = 0.4;
   kit.add(meridian);
   kit.block({ x, z, w: 0.8, d: 0.8, h: 1.5 });
-  kit.onFrame(dt => { ball.rotateOnAxis(new THREE.Vector3(0, 1, 0), dt * 0.08); });
+  const UP = new THREE.Vector3(0, 1, 0);
+  kit.onFrame(dt => { ball.rotateOnAxis(UP, dt * 0.08); });
 }
 function arch(kit, x, z, nightTex, wood, left) {
   const { THREE } = kit;
