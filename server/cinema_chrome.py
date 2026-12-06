@@ -7,8 +7,11 @@ made if there are fewer desktops), so it's out of the way but you can go there t
 viewers get it as HLS through the games server (/api/cinema/yt/...), like the OBS live stream. Nothing is
 downloaded: it is YouTube's own page playing, captured as it plays.
 
-- Muted here: the tab is shared with suppressLocalAudioPlayback, so its sound goes into the stream and not out
-  of this PC's speakers. (Leave Chrome's own "Mute site" off: it can mute the stream too.)
+- Muted here: this Chrome's sound is muted in Windows' volume mixer (mute_local_audio), so it goes into the stream
+  and not out of this PC's speakers. Chrome captures the tab's sound inside itself, before Windows, so the stream
+  keeps it. (The tab is also shared with suppressLocalAudioPlayback, but Chrome doesn't always honour that for its
+  own tab, and the video plays for a moment before sharing starts, which is how people on the PC heard it twice.)
+  Leave Chrome's own "Mute site" off: that mutes the stream too.
 - Kept drawing on a desktop you're not looking at: Chrome is told not to slow down hidden or covered windows, and a
   tab that's being shared counts as visible.
 - Play, pause and skipping in the cinema drive this Chrome. The hangout server (games/hangout.py, tick) tells it
@@ -378,6 +381,128 @@ def resize_window(pid, grow_w, grow_h):
         u.SetWindowPos(hwnd, 0, 0, 0, r.right - r.left + grow_w, r.bottom - r.top + grow_h, 0x4 | 0x10 | 0x2)
 
 
+# ---- Keeping its sound off this PC's speakers -------------------------------------------------------------------------
+def _process_tree(root):
+    """root and every process under it (Chrome plays sound from a child 'audio service' process)."""
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.windll.kernel32
+
+    class PE(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k.CreateToolhelp32Snapshot(2, 0)                       # TH32CS_SNAPPROCESS
+    if not snap or snap == wintypes.HANDLE(-1).value:
+        return {root}
+    kids = {}
+    try:
+        e = PE()
+        e.dwSize = ctypes.sizeof(PE)
+        ok = k.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            kids.setdefault(e.th32ParentProcessID, []).append(e.th32ProcessID)
+            ok = k.Process32NextW(snap, ctypes.byref(e))
+    finally:
+        k.CloseHandle(snap)
+    tree, todo = set(), [root]
+    while todo:
+        p = todo.pop()
+        if p in tree:
+            continue
+        tree.add(p)
+        todo.extend(kids.get(p, []))
+    return tree
+
+
+def mute_local_audio(root_pid):
+    """Mute this Chrome in Windows' volume mixer, on every output device. Only what reaches the speakers is muted:
+    Chrome's tab capture takes the sound inside Chrome, so the stream still has it. Returns how many were muted."""
+    if os.name != "nt" or not root_pid:
+        return 0
+    import ctypes
+    import uuid
+    ole = ctypes.windll.ole32
+    vp = ctypes.c_void_p
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("b", ctypes.c_ubyte * 16)]
+
+    def g(s):
+        x = GUID()
+        ctypes.memmove(ctypes.byref(x), uuid.UUID(s).bytes_le, 16)
+        return x
+
+    def call(obj, idx, *args, types=()):
+        fn = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(vp)))[0][idx]
+        return ctypes.WINFUNCTYPE(ctypes.HRESULT, vp, *types)(fn)(obj, *args)
+
+    clsid_enum = g("BCDE0395-E52F-467C-8E3D-C4579291692E")      # MMDeviceEnumerator
+    iid_enum = g("A95664D2-9614-4F35-A746-DE8DB63617E6")        # IMMDeviceEnumerator
+    iid_mgr2 = g("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F")        # IAudioSessionManager2
+    iid_ctl2 = g("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")        # IAudioSessionControl2
+    iid_vol = g("87CE5498-68D6-44E5-9215-6DA47EF883D8")         # ISimpleAudioVolume
+    pids = _process_tree(root_pid)
+    ole.CoInitializeEx(None, 2)
+    held, muted = [], 0
+
+    def keep(p):
+        held.append(p)
+        return p
+    try:
+        en = keep(vp())
+        ole.CoCreateInstance(ctypes.byref(clsid_enum), None, 23, ctypes.byref(iid_enum), ctypes.byref(en))
+        if not en.value:
+            return 0
+        devs = keep(vp())
+        call(en, 3, 0, 1, ctypes.byref(devs), types=(ctypes.c_int, ctypes.c_uint, vp))   # render, active
+        n = ctypes.c_uint()
+        call(devs, 3, ctypes.byref(n), types=(vp,))
+        for i in range(n.value):
+            dev, mgr, sessions = keep(vp()), keep(vp()), keep(vp())
+            call(devs, 4, i, ctypes.byref(dev), types=(ctypes.c_uint, vp))
+            if not dev.value:
+                continue
+            call(dev, 3, ctypes.byref(iid_mgr2), 23, None, ctypes.byref(mgr), types=(vp, ctypes.c_uint, vp, vp))
+            if not mgr.value:
+                continue
+            call(mgr, 5, ctypes.byref(sessions), types=(vp,))                    # GetSessionEnumerator
+            if not sessions.value:
+                continue
+            count = ctypes.c_int()
+            call(sessions, 3, ctypes.byref(count), types=(vp,))
+            for j in range(count.value):
+                ctl, ctl2, vol = keep(vp()), keep(vp()), keep(vp())
+                call(sessions, 4, j, ctypes.byref(ctl), types=(ctypes.c_int, vp))
+                if not ctl.value:
+                    continue
+                call(ctl, 0, ctypes.byref(iid_ctl2), ctypes.byref(ctl2), types=(vp, vp))   # QueryInterface
+                if not ctl2.value:
+                    continue
+                pid = ctypes.c_uint()
+                call(ctl2, 14, ctypes.byref(pid), types=(vp,))                  # GetProcessId
+                if pid.value not in pids:
+                    continue
+                call(ctl, 0, ctypes.byref(iid_vol), ctypes.byref(vol), types=(vp, vp))
+                if not vol.value:
+                    continue
+                m = ctypes.c_int()
+                call(vol, 6, ctypes.byref(m), types=(vp,))                      # GetMute
+                if not m.value:
+                    call(vol, 5, 1, None, types=(ctypes.c_int, vp))             # SetMute(TRUE)
+                    muted += 1
+    finally:
+        for p in reversed(held):
+            if p.value:
+                try:
+                    call(p, 2)                                                  # Release
+                except OSError:
+                    pass
+    return muted
+
+
 # ---- The player -----------------------------------------------------------------------------------------------------
 class Player:
     def __init__(self):
@@ -402,6 +527,7 @@ class Player:
         self.problem = ""
         self.stat = {}
         self.last_t = (None, 0.0, 0.0)      # (n, time, length) the last time it was on our video
+        self.muted_at, self.mute_logged = 0.0, False
         info = _load_info()
         self.signed_in = info.get("signed_in")
 
@@ -481,6 +607,21 @@ class Player:
                     fails = 0
                 time.sleep(min(10, 2 * fails + 1))
 
+    def _mute_here(self):
+        """Every second or so: keep this Chrome muted on this PC's speakers (Windows makes a new mixer entry when
+        Chrome starts playing again or the output device changes)."""
+        if time.time() - self.muted_at < 1.0 or not self.proc:
+            return
+        self.muted_at = time.time()
+        try:
+            if mute_local_audio(self.proc.pid) and not self.mute_logged:
+                self.mute_logged = True
+                self.log("cinema youtube: muted its Chrome on this PC's speakers (the stream still has the sound)")
+        except Exception as e:
+            if not self.mute_logged:
+                self.mute_logged = True
+                self.log(f"cinema youtube: couldn't mute its Chrome on this PC ({e})")
+
     def _idle(self):
         if not self.cdp:
             return
@@ -498,6 +639,7 @@ class Player:
     def _run(self, w):
         self._ensure_chrome()
         c = self.cdp
+        self._mute_here()
         # The page: YouTube, our helpers in it, the video we want.
         if not c.js("!!(window.__ace && __ace.status && location.host.endsWith('youtube.com'))"):
             self._open_page(w)
@@ -624,6 +766,7 @@ class Player:
             except Exception:
                 pass
         self.fresh, self.fitted, self.tab_id = True, 0, None
+        self.muted_at, self.mute_logged = 0.0, False
         self.log(f"cinema youtube: started its Chrome" + (f" (on desktop {DESKTOP})" if DESKTOP else ""))
 
     def _stop_chrome(self):
