@@ -632,7 +632,7 @@ window.DubEngine = (() => {
     // Body
     const bodyGrad = g.createLinearGradient(0, -260, 0, 0); bodyGrad.addColorStop(0, lite); bodyGrad.addColorStop(1, shade);
     g.fillStyle = bodyGrad;
-    let headY = -170, eyeY = -175, mouthY = -120, headR = 70;
+    let headY = -170, eyeY = -175, mouthY = -120;
     if (ch.shape === "box") {
       rr(g, -78, -230, 156, 230, 26); g.fill();
       g.fillStyle = shadeOf(c, -0.35); rr(g, -50, -238, 40, 12, 4); g.fill(); rr(g, 10, -238, 40, 12, 4); g.fill();   // toaster slots / visor top

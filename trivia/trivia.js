@@ -50,7 +50,8 @@
     if (!clock.querySelector("svg")) {
       clock.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" cx="22" cy="22" r="19"/></svg><span></span>';
     }
-    clock.querySelector("span").textContent = text;
+    const span = clock.querySelector("span");
+    if (span.textContent !== text) span.textContent = text;
     clock.classList.toggle("ringed", frac != null);
     if (frac == null) clock.classList.remove("low");
     const c = 2 * Math.PI * 19;

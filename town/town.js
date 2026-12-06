@@ -48,7 +48,8 @@
     if (!s || !s.started || s.over) { $("twClock").textContent = ""; return; }
     const left = Math.max(0, (deadline - Date.now()) / 1000), sec = Math.ceil(left);
     const m = Math.floor(sec / 60), r = sec % 60;
-    $("twClock").textContent = m ? `${m}:${String(r).padStart(2, "0")}` : String(sec);
+    const shown = m ? `${m}:${String(r).padStart(2, "0")}` : String(sec);
+    if ($("twClock").textContent !== shown) $("twClock").textContent = shown;
     $("twClock").parentElement.classList.toggle("low", left < 10);
     $("twClock").parentElement.classList.toggle("off", !s.remaining && !left);
     $("twRing").style.strokeDashoffset = String(119.4 * (1 - Math.min(1, left / phaseTotal)));

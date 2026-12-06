@@ -430,11 +430,11 @@
     }
     if (ventDeadline) {
       const v = Math.max(0, Math.ceil((ventDeadline - now) / 1000));
-      document.querySelectorAll("[data-vent]").forEach(e => { e.textContent = v; });
+      document.querySelectorAll("[data-vent]").forEach(e => { if (e.textContent !== String(v)) e.textContent = v; });
     }
     if (untilDeadline) {
       const u = Math.max(0, Math.ceil((untilDeadline - now) / 1000));
-      document.querySelectorAll("[data-until]").forEach(e => { e.textContent = u; });
+      document.querySelectorAll("[data-until]").forEach(e => { if (e.textContent !== String(u)) e.textContent = u; });
     }
     requestAnimationFrame(clockLoop);
   }

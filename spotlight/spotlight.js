@@ -9,14 +9,13 @@
 
   let api = null, state = null, send = null;
   let clockEnd = 0, phaseEnd = 0, ticker = 0, lastSecond = null;
-  let seenAnswer = -1, prevPhase = null, prevQn = null, prevTurn = null, typingTimer = 0, sentTyping = "";
+  let seenAnswer = -1, prevPhase = null, prevQn = null, typingTimer = 0, sentTyping = "";
   let liveHooked = false;
 
   const fmt = sec => {
     sec = Math.max(0, Math.ceil(sec));
     return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   };
-  const seatIndex = (s, id) => (s.seats || []).findIndex(x => x.id === id);
   const subjectName = (s, id) => ((s.subjects || []).find(x => x.id === id) || {}).name || "";
 
   // ---- Lobby: who's playing and the subject picker ---------------------------------------------
@@ -290,7 +289,8 @@
     if (s.phase === "ask") { left = Math.max(0, (clockEnd - Date.now()) / 1000); frac = left / s.clock; }
     else if (s.phase === "finish" || s.phase === "tally") { left = 0; frac = 0; }
     ring.style.strokeDashoffset = String(C * (1 - Math.max(0, Math.min(1, frac))));
-    text.textContent = fmt(left);
+    const shown = fmt(left);
+    if (text.textContent !== shown) text.textContent = shown;
     const low = s.phase === "ask" && left <= 10;
     clock.classList.toggle("low", low);
     if (low && left > 0) {
@@ -368,7 +368,6 @@
     tick();
     prevPhase = s.phase;
     prevQn = s.qn;
-    prevTurn = s.turn;
   }
 
   // ---- Inputs -----------------------------------------------------------------------------------

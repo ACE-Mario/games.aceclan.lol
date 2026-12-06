@@ -279,11 +279,18 @@ window.AceFX = (() => {
         el.style.fontSize = size.toFixed(1) + "px";
       }
     };
+    // Only text near a change is measured again (a ticking clock shouldn't re-measure every name
+    // on the page); a resize or new fonts measures everything.
+    let all = true, dirty = [];
     const run = () => {
       frame = 0;
+      const every = all, nodes = dirty;
+      all = false; dirty = [];
       if (!sel) sel = collect();
       if (!sel) return;
+      if (!every && !nodes.length) return;
       for (const el of document.querySelectorAll(sel)) {
+        if (!every && !nodes.some(n => n.contains(el) || el.contains(n))) continue;
         if (el.dataset.fitBase) { el.style.fontSize = ""; WRAP.forEach(k => { el.style[k] = ""; }); }
         if (!el.clientWidth || !over(el)) { delete el.dataset.fitBase; continue; }
         const base = parseFloat(getComputedStyle(el).fontSize);
@@ -298,11 +305,22 @@ window.AceFX = (() => {
       }
     };
     const soon = () => { if (!frame) frame = requestAnimationFrame(run); };
-    const start = () => {
-      new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, characterData: true });
-      addEventListener("resize", soon);
-      if (document.fonts) document.fonts.ready.then(() => { sel = null; soon(); });
+    const everything = () => { all = true; soon(); };
+    const changed = records => {
+      for (const r of records) {
+        // A text edit can only change the text it's in; added or removed children can also
+        // squeeze their siblings, so the parent counts. Shown/hidden or restyled parts count too.
+        const n = r.type === "characterData" ? r.target.parentNode : r.target;
+        if (n && !dirty.includes(n)) dirty.push(n);
+      }
+      if (dirty.length > 200) { all = true; dirty = []; }    // a big redraw: just check everything
       soon();
+    };
+    const start = () => {
+      new MutationObserver(changed).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
+      addEventListener("resize", everything);
+      if (document.fonts) document.fonts.ready.then(() => { sel = null; everything(); });
+      everything();
     };
     if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
   }
