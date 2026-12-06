@@ -44,7 +44,7 @@ class Agents:
     # ---- Dealing -------------------------------------------------------------------------
     def new_state(self, options=None, old=None):
         packs = load_packs()
-        pack = (options or {}).get("pack")
+        pack = str((options or {}).get("pack") or "")
         if pack not in packs:
             pack = old["pack"] if old and old.get("pack") in packs else "classic"
         words = random.sample(packs[pack]["words"], 25)

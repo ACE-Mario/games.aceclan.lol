@@ -14,6 +14,7 @@ import threading
 import time
 
 from flask import abort, jsonify, request, send_from_directory
+import local_only
 
 AUDIO_TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".wav": "audio/wav",
                ".opus": "audio/ogg", ".flac": "audio/flac", ".webm": "audio/webm"}
@@ -44,11 +45,7 @@ def register(app, server_dir):
             json.dump(songs, f, ensure_ascii=False, indent=1)
         os.replace(tmp, db)
 
-    def from_this_pc():
-        """Jerry calls these from this PC with no Origin. Anything through the tunnel has Cf-Ray,
-        and a web page trying to post to localhost has an Origin, so both are turned away."""
-        return (request.remote_addr == "127.0.0.1" and not request.headers.get("Cf-Ray")
-                and not request.headers.get("Origin"))
+    from_this_pc = local_only.from_this_pc
 
     def clean(form, song):
         for key, most in LIMITS.items():
