@@ -8,7 +8,7 @@ const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
 // Chords are MIDI notes. Each mood: tempo, chord loop (one chord a bar), and which parts play.
 const MOODS = {
   lounge: { bpm: 76, swing: 0.16, chords: [[50, 53, 57, 60, 64], [43, 53, 57, 59, 64], [48, 52, 55, 59, 62], [45, 52, 55, 60, 64]],
-    keys: "rhodes", bass: "round", drums: "lofi", crackle: true, lead: false },
+    keys: "rhodes", bass: "round", drums: "lofi", crackle: false, lead: false },
   arcade: { bpm: 112, swing: 0, chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]],
     keys: "arp", bass: "chip", drums: "chip", crackle: false, lead: true },
   trophies: { bpm: 60, swing: 0, chords: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]],
@@ -29,11 +29,15 @@ export function makeAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     started = true;
-    ctx = new AC();
+    // "playback" asks for a bigger audio buffer: a busy 3D page can't starve it, which is what made the music crackle
+    try { ctx = new AC({ latencyHint: "playback" }); } catch { ctx = new AC(); }
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 3;
-    comp.connect(ctx.destination);
-    master = ctx.createGain(); master.gain.value = 1; master.connect(comp);
+    // a soft safety limiter after it, so many notes at once never clip
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
+    comp.connect(lim); lim.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.9; master.connect(comp);
     music = ctx.createGain(); music.gain.value = vol.music * 0.5; music.connect(master);
     sfx = ctx.createGain(); sfx.gain.value = vol.sfx; sfx.connect(master);
     amb = ctx.createGain(); amb.gain.value = vol.music * 0.6; amb.connect(master);
@@ -47,7 +51,7 @@ export function makeAudio() {
     const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     for (const n of ["step", "land"]) fetch(SFX + n + ".ogg").then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(b => { buffers[n] = b; }).catch(() => {});
     if (moodName !== "off") setMood(moodName, true);
-    timer = setInterval(schedule, 90);
+    timer = setInterval(schedule, 100);
   }
   ["pointerdown", "keydown", "touchstart"].forEach(ev => addEventListener(ev, start, { passive: true }));
   document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
@@ -90,7 +94,11 @@ export function makeAudio() {
   // ---- the music: one bar at a time, scheduled a little ahead ------------------------------------------------------------
   function schedule() {
     if (!ctx || !mood || ctx.state !== "running") return;
-    while (nextBar < ctx.currentTime + 0.35) { playBar(nextBar, bar++); nextBar += 4 * 60 / mood.bpm; }
+    const barLen = 4 * 60 / mood.bpm, now = ctx.currentTime;
+    // If the page stalled and a bar's start has already passed, skip it rather than start notes mid-way (that clicks).
+    while (nextBar < now + 0.05) { nextBar += barLen; bar++; }
+    // Schedule well ahead (about a second) so a slow frame or a hitch in the 3D world can't make notes late.
+    while (nextBar < now + 1.2) { playBar(nextBar, bar++); nextBar += barLen; }
   }
   function playBar(t0, n) {
     const M = mood, beat = 60 / M.bpm, ch = M.chords[n % M.chords.length], barLen = beat * 4;
