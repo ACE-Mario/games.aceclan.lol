@@ -8,7 +8,7 @@
     { "id": "trophies", "name": "Trophy Room", "hall": false },
     { "id": "casino", "name": "Casino", "v": "20261205q", "hall": false },
     { "id": "hallway", "name": "Hallway", "v": "20261206a", "hall": false },
-    { "id": "cinema", "name": "Cinema", "v": "20261206a" },
+    { "id": "cinema", "name": "Cinema", "v": "20261207obs" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261206a" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261206a" },
     { "id": "maproom", "name": "Campaign Map Room", "v": "20261206a" },

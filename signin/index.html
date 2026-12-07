@@ -77,6 +77,7 @@
     if (!r.ok || d.error) throw new Error(d.error || "Sign-in failed.");
     AceLive.store.set("ace-player", d.playerId);
     AceLive.store.set("ace-discord", JSON.stringify(d.user));
+    if (d.ticket) AceLive.store.set("ace-discord-ticket", d.ticket);   // proof of who you are, e.g. for your cinema OBS key
     AceLive.setName(d.user.name);
     const back = safeBack(ss.get("ace-signin-back"));
     const pic = d.user.avatar ? `<img src="https://cdn.discordapp.com/avatars/${esc(d.user.id)}/${esc(d.user.avatar)}.png?size=128" alt="">` : "";

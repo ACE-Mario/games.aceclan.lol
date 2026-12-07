@@ -229,6 +229,7 @@
     me = d.user;
     AceLive.setName(me.name);                        // every game's "Your name"
     AceLive.store.set("ace-player", "d" + me.id);    // the same seat on every game page and after a refresh
+    if (d.ticket) AceLive.store.set("ace-discord-ticket", d.ticket);   // proof of who you are (the cinema's OBS key)
     const fill = list => {
       people = (list || []).map(p => ({ id: p.id, name: p.nickname || p.global_name || p.username || "Player", avatar: p.avatar || "" }));
       drawPeople();

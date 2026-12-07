@@ -45,6 +45,7 @@ CLAN_API = os.environ.get("ACE_CLAN_API", "http://127.0.0.1:5080")   # the RIOT 
 CLAN_SECONDS = 10 * 60              # the trophy room's records are asked for at most every 10 minutes
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 FILE_ID = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
+LIVE_SRC = re.compile(r"^live(-\d{5,25})?$")
 MAX_QUEUE = 40
 MAX_SCREENS = 12
 
@@ -174,8 +175,11 @@ class Hangout:
                 if not info:
                     return "That video isn't in the cinema folder any more."
                 title, dur = title or info["title"], dur or info.get("dur", 0)
-            elif kind == "live":
-                src, title = "live", title or "Live stream"
+            elif kind == "live":                 # "live" = the host's OBS, "live-<Discord id>" = a friend's OBS
+                src = src if LIVE_SRC.match(src) else "live"
+                if src != "live" and cinema_lib:
+                    title = f"{cinema_lib.friend_name(src)}'s stream"
+                title = title or "Live stream"
             else:
                 return "Unknown video."
             sc["n"] += 1

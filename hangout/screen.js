@@ -251,7 +251,8 @@ export class SharedScreen {
       v.src = this.Live.SERVER + "/api/cinema/video/" + encodeURIComponent(item.src);
     } else {
       const pc = item.kind === "ytpc";
-      const url = this.Live.SERVER + (pc ? "/api/cinema/yt/index.m3u8" : "/api/cinema/hls/index.m3u8");
+      const friend = !pc && /^live-\d+$/.test(item.src || "") ? item.src + "/" : "";   // a friend's OBS, not the host's
+      const url = this.Live.SERVER + (pc ? "/api/cinema/yt/index.m3u8" : "/api/cinema/hls/" + friend + "index.m3u8");
       if (v.canPlayType("application/vnd.apple.mpegurl") && !window.MediaSource) v.src = url;
       else {
         try {
@@ -265,7 +266,7 @@ export class SharedScreen {
           h.on(Hls.Events.ERROR, (e, d) => {
             if (!d.fatal) return;
             // The PC's Chrome takes a few seconds to start: "Starting YouTube on the clan PC…" (the poster), not a problem
-            this.problem = pc ? (this.live.yt && this.live.yt.problem) || "" : "The live stream isn't on right now. It'll start by itself when OBS goes live.";
+            this.problem = pc ? (this.live.yt && this.live.yt.problem) || "" : "This stream isn't on right now. It'll start by itself when OBS goes live.";
             this.mesh.material = this.poster.mat; this.poster.dirty = true;
             h.destroy(); if (this.hls === h) this.hls = null;
             setTimeout(() => { if (this.cur === item && this.here) this.load(item); }, pc ? 2500 : 6000);
@@ -491,7 +492,7 @@ export class SharedScreen {
       g.fillText("Nothing's on. Pick something to watch together:", W / 2, H * 0.58);
       g.fillStyle = "#ffd43b"; g.font = "700 44px Rajdhani, sans-serif";
       g.fillText(this.kit.mobile ? "TAP THE SCREEN" : "CLICK THE SCREEN  ·  OR  “CHOOSE” BELOW", W / 2, H * 0.7);
-      if (this.live.on) { g.fillStyle = "#ff4655"; g.font = "700 48px Rajdhani, sans-serif"; g.globalAlpha = 0.6 + 0.4 * (Math.sin(t * 2) + 1) / 2; g.fillText("● LIVE NOW ON OBS", W / 2, H * 0.84); g.globalAlpha = 1; }   // a slow pulse, no blinking
+      if (this.live.on || (this.live.streams || []).length) { g.fillStyle = "#ff4655"; g.font = "700 48px Rajdhani, sans-serif"; g.globalAlpha = 0.6 + 0.4 * (Math.sin(t * 2) + 1) / 2; g.fillText((this.live.streams || []).length > 1 ? "● LIVE NOW: " + this.live.streams.length + " STREAMS" : "● LIVE NOW ON OBS", W / 2, H * 0.84); g.globalAlpha = 1; }   // a slow pulse, no blinking
     } };
     P.draw(0);
     const redraw = P.draw;
@@ -575,7 +576,7 @@ export class SharedScreen {
     if (full) {
       const next = sc && sc.queue[1];
       q(".cb-title").innerHTML = c ? `${live ? '<span class="cb-live">● LIVE</span> ' : ""}${esc(c.title)} <small>${c.by ? "· " + esc(c.by) : ""}${next ? " · next: " + esc(next.title) : ""}</small>`
-        : (this.live.on ? 'Nothing\'s on · <span class="cb-live">● OBS is live</span>, press Choose' : "Nothing's on. Press Choose to pick something");
+        : (this.live.on || (this.live.streams || []).length ? 'Nothing\'s on · <span class="cb-live">● Someone is live on OBS</span>, press Choose' : "Nothing's on. Press Choose to pick something");
       q(".cb-sound").hidden = !this.soundBlocked;
       q(".cb-next").disabled = !c;
       q(".cb-seek").classList.toggle("off", !c || live);
@@ -711,15 +712,54 @@ export class SharedScreen {
     inp.addEventListener("keydown", e => { if (e.key === "Enter") body.querySelector("[data-add=now]").click(); });
   }
   drawLive(body) {
-    const L = this.live;
-    body.innerHTML = L.on
-      ? `<div class="cp-live on"><span class="cp-dot"></span><div><b>OBS is live right now</b><p class="muted">Put the stream on the big screen for everyone, with sound. It runs a few seconds behind OBS.</p></div>${this.addButtons()}</div>`
-      : `<div class="cp-live"><span class="cp-dot"></span><div><b>${L.configured ? "OBS isn't streaming right now" : "Live streaming isn't set up on the clan PC yet"}</b><p class="muted">${L.configured ? "Start streaming in OBS and this turns on by itself. You can put the stream on now and it starts when OBS goes live." : "The ACE host needs MediaMTX next to the games server (see the OBS guide)."}</p></div>${L.configured ? this.addButtons() : ""}</div>`;
-    body.querySelector(".cp-acts")?.addEventListener("click", e => {
-      const b = e.target.closest("[data-add]");
-      if (!b) return;
-      this.act("add", { kind: "live", src: "live", title: "Live stream", now: b.dataset.add === "now" }).then(err => { if (!err && b.dataset.add === "now") this.pickerOpen?.close(); });
+    const L = this.live, friends = (L.streams || []).filter(x => x.id !== "live");
+    const host = L.on
+      ? `<div class="cp-live on" data-src="live"><span class="cp-dot"></span><div><b>The ACE host is live on OBS</b><p class="muted">Put the stream on the big screen for everyone, with sound. It runs a few seconds behind OBS.</p></div>${this.addButtons()}</div>`
+      : `<div class="cp-live" data-src="live"><span class="cp-dot"></span><div><b>${L.configured ? "The ACE host's OBS isn't streaming" : "Live streaming isn't set up on the clan PC yet"}</b><p class="muted">${L.configured ? "When the host streams from the clan PC this turns on by itself. You can put it on now and it starts when OBS goes live." : "The ACE host needs MediaMTX next to the games server (see the OBS guide)."}</p></div>${L.configured ? this.addButtons() : ""}</div>`;
+    const rows = friends.map(f => `<div class="cp-live on" data-src="${esc(f.id)}"><span class="cp-dot"></span><div><b>${esc(f.name)} is live</b><p class="muted">Streaming from their own PC with OBS.</p></div>${this.addButtons()}</div>`).join("");
+    body.innerHTML = `<div class="cp-lives">${rows}${host}</div>${L.configured ? `<div class="cp-obs"><h3>Stream from your PC with OBS</h3><div class="cp-obs-body"></div></div>` : ""}`;
+    body.querySelector(".cp-lives").addEventListener("click", e => {
+      const b = e.target.closest("[data-add]"), row = b && b.closest("[data-src]");
+      if (!row) return;
+      const src = row.dataset.src, f = friends.find(x => x.id === src);
+      this.act("add", { kind: "live", src, title: f ? `${f.name}'s stream` : "Live stream", now: b.dataset.add === "now" })
+        .then(err => { if (!err && b.dataset.add === "now") this.pickerOpen?.close(); });
     });
+    const box = body.querySelector(".cp-obs-body");
+    if (box) this.drawObs(box);
+  }
+  drawObs(box, reset = false) {
+    // Anyone signed in with Discord gets their own stream key. OBS's "WHIP" service sends to the clan PC from anywhere.
+    const ticket = this.Live.store.get("ace-discord-ticket");
+    if (!ticket) {
+      box.innerHTML = this.inDiscord
+        ? `<p class="muted">Open the Hangout on <b>games.aceclan.lol/hangout</b> and sign in with Discord to get your OBS settings.</p>`
+        : `<p class="muted">Go live from your own PC and anyone in the cinema can put you on the big screen. Sign in with Discord first, so the stream has your name on it.</p>
+           <a class="btn primary" href="../signin/?back=${encodeURIComponent(location.pathname + location.search)}">Sign in with Discord</a>`;
+      return;
+    }
+    box.innerHTML = `<p class="muted">Getting your settings…</p>`;
+    fetch(this.Live.SERVER + "/api/cinema/stream/me", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ticket, reset }) })
+      .then(r => r.json().then(d => ({ ok: r.ok, status: r.status, d })))
+      .then(({ ok, status, d }) => {
+        if (status === 401) { this.Live.store.set("ace-discord-ticket", ""); this.drawObs(box); return; }
+        if (!ok || d.error) { box.innerHTML = `<p class="cp-err">${esc(d.error || "That didn't work.")}</p>`; return; }
+        box.innerHTML = `
+          <ol class="cp-steps">
+            <li>Get <b>OBS 30.2 or newer</b> (obsproject.com).</li>
+            <li>In OBS: <b>Settings → Stream</b>, Service <b>WHIP</b>.</li>
+            <li>Server: <span class="cp-copy"><code>${esc(d.server)}</code><button type="button" class="btn ghost" data-copy="${esc(d.server)}">Copy</button></span></li>
+            <li>Bearer Token (your own key, keep it secret): <span class="cp-copy"><code class="cp-key">••••••••••••</code><button type="button" class="btn ghost" data-show>Show</button><button type="button" class="btn ghost" data-copy="${esc(d.key)}">Copy</button></span></li>
+            <li><b>Settings → Output</b>: Video encoder x264 or NVENC (H.264), <b>keyframe interval 1 s</b>, bitrate about 4000–6000 Kbps. Then press <b>Start Streaming</b>.</li>
+            <li>You show up here as <b>${esc(d.name)} is live</b>. Anyone in the cinema presses Play to put you on the screen.</li>
+          </ol>
+          <p class="muted small">Key leaked? <button type="button" class="btn ghost" data-reset>Get a new key</button> (the old one stops working).</p>`;
+        box.querySelector("[data-show]").onclick = e => { box.querySelector(".cp-key").textContent = d.key; e.target.remove(); };
+        box.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy)
+          .then(() => this.kit.toast("Copied", 1500), () => this.kit.toast("Couldn't copy. Select it and copy it yourself.", 3000)));
+        box.querySelector("[data-reset]").onclick = () => this.drawObs(box, true);
+      })
+      .catch(() => { box.innerHTML = `<p class="cp-err">The games server isn't answering.</p>`; });
   }
   drawQueue() {
     const p = this.pickerOpen;
