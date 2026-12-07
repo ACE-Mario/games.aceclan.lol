@@ -161,6 +161,13 @@ body[data-phase="h2h_end"] .hx-lights i, body[data-phase="pushback"] .hx-lights 
 .hx-flash span { font: 700 1.2rem/1.2 var(--display); color: #fff; background: rgba(0,0,0,.45); padding: 6px 14px; border-radius: 10px; }
 .hx-flash.good { background: radial-gradient(circle, rgba(53,224,143,.32), transparent 65%); } .hx-flash.good b { color: var(--hx-good); }
 .hx-flash.bad { background: radial-gradient(circle, rgba(255,59,79,.3), transparent 65%); } .hx-flash.bad b { color: var(--hx-red); }
+.hx-flash em { font: 700 1rem/1 var(--display); font-style: normal; color: #ffd1d6; background: rgba(255,59,79,.55); padding: 5px 12px; border-radius: 10px; }
+.hx-flash.pass { background: radial-gradient(circle, rgba(160,175,220,.25), transparent 65%); } .hx-flash.pass b { font-size: 3.4rem; color: #dfe6ff; letter-spacing: 2px; text-transform: uppercase; }
+.hx-pass { display: block; margin: 12px auto 4px; min-width: 160px; padding: 10px 26px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 700 1rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: #dfe6ff; background: rgba(255,255,255,.08);
+  box-shadow: inset 0 0 0 2px rgba(180,195,240,.45); transition: transform .12s, box-shadow .12s, background .12s; }
+.hx-pass:not(:disabled):hover { transform: translateY(-2px); background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 2px #c9d6ff, 0 0 18px rgba(160,180,255,.35); }
+.hx-pass:disabled { opacity: .45; cursor: default; }
 @keyframes hxFlash { 0% { opacity: 0; transform: scale(.85); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Big moments */
