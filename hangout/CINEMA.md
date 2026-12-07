@@ -67,6 +67,31 @@ One-time setup on the clan PC:
 To go live: **Start Streaming** in OBS, then in the cinema **Choose → Live → Play**. The sound plays for everyone
 in the cinema. Expect 3–6 seconds of delay. If the stream drops, the screen waits and picks it up again by itself.
 
+## Friends going live from their own PC (OBS, from anywhere)
+
+Anyone can stream into the cinema from their own PC with OBS, over the internet. Each person gets their own key, and
+several people can be live at once: the cinema's **Choose → Live** tab lists everyone who's live ("Mario is live")
+and anyone in the cinema presses **Play** to put that stream on the big screen.
+
+What a friend does (the **Live** tab walks them through it):
+
+1. On games.aceclan.lol/hangout, go to the cinema, **Choose → Live**, and **Sign in with Discord** (so the stream
+   has their name). Their OBS settings appear under "Stream from your PC with OBS".
+2. OBS **30.2 or newer**: **Settings → Stream**, Service **WHIP**, Server `https://play.aceclan.lol/api/cinema/whip`,
+   Bearer Token = their own key (Show/Copy buttons). **Get a new key** makes a fresh one if it leaks.
+3. **Settings → Output**: x264 or NVENC H.264, **keyframe interval 1 s**, about 4000–6000 Kbps. **Start Streaming**.
+
+How it works: OBS sends its offer to the games server (through the tunnel), which checks the key and passes it to
+MediaMTX for that person's own path (`live-<Discord id>`). The picture and sound then go **straight from their PC to
+this PC over UDP port 8189**, found with STUN (Cloudflare's and Google's), so no router change is needed in most homes.
+Viewers get it as HLS through `/api/cinema/hls/live-<id>/`, the same as the host's stream, so it works in Discord too.
+Keys are kept in `server/saved/cinema/streamers.json` (delete someone's entry to take their key away). The host can
+use WHIP too, with the main key from `stream-key.txt` as the Bearer Token: that goes to the normal host stream.
+
+If Windows asks whether **mediamtx** may use the network, press **Allow** (tick both Private and Public), or friends'
+streams can't reach this PC. If a friend's OBS says it connected but the cinema never shows them live, their network
+or this PC's blocks UDP: forwarding UDP 8189 on the router to this PC fixes it (`ACE_WHIP_UDP_PORT` changes the port).
+
 ## Bingo board
 
 An ACE Bingo card can hang on the cinema's right-hand wall (hangout/rooms/cinema-bingo.js, server/cinema_bingo.py).
