@@ -491,7 +491,9 @@ def register(app, log):
         except urllib.error.HTTPError as e:
             status, data, h = e.code, e.read() or b"", e.headers
         except OSError:
-            return jsonify(error="The clan PC's streaming program isn't answering."), 503
+            resp = jsonify(error="The clan PC's streaming program isn't answering.")
+            resp.status_code = 503
+            return resp
         resp = Response(data, status=status, content_type=h.get("Content-Type", "text/plain"))
         for name in ("ETag", "Accept-Patch"):
             if h.get(name):
@@ -507,9 +509,13 @@ def register(app, log):
         return resp
 
     def whip_key():
-        auth = request.headers.get("Authorization", "")
-        key = auth[7:] if auth[:7].lower() == "bearer " else request.args.get("key", "")
-        return path_for_key(key)
+        auth = request.headers.get("Authorization", "").strip()
+        key = request.args.get("key", "")
+        while auth[:7].lower() == "bearer ":       # people paste "Bearer <key>" into OBS's Bearer Token box too
+            auth = key = auth[7:].strip()
+        key = key.strip().strip('"\'').strip()
+        m = re.search(r"pass=([A-Za-z0-9_-]+)", key)   # the host's RTMP key ("cinema?user=obs&pass=...") pasted whole
+        return path_for_key(m.group(1) if m else key)
 
     @app.route("/api/cinema/whip", methods=["POST", "OPTIONS"])
     def cinema_whip():
@@ -520,6 +526,9 @@ def register(app, log):
             return whip_pass("OPTIONS", f"{LIVE_PATH}/whip")
         path, who = whip_key()
         if not path:
+            auth = request.headers.get("Authorization", "")
+            log(f"cinema: OBS sent a stream key that isn't one of ours (Authorization: {auth[:10]!r}..., "
+                f"{len(auth)} characters; a friend's key is 35 characters and starts with 'ace')")
             return jsonify(error="That stream key isn't one of ours. Get yours from the cinema's Live tab."), 401
         if len(request.data or b"") > 64 * 1024:
             return jsonify(error="Too big."), 413
