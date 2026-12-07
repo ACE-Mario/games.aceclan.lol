@@ -301,7 +301,24 @@ def friend_name(path):
     return (row or {}).get("name") or "Friend"
 
 
-def mediamtx_config():
+def public_ip():
+    """This PC's internet address, put in WHIP answers next to what STUN finds, so friends' OBS has somewhere to send
+    the picture even if STUN comes back empty. ACE_PUBLIC_IP overrides it."""
+    ip = os.environ.get("ACE_PUBLIC_IP", "").strip()
+    if ip:
+        return ip
+    for url in ("https://api.ipify.org", "https://ipv4.icanhazip.com"):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "ACE-Cinema"}), timeout=4) as r:
+                ip = r.read().decode().strip()
+                if re.match(r"^\d{1,3}(\.\d{1,3}){3}$", ip):
+                    return ip
+        except (OSError, ValueError):
+            pass
+    return ""
+
+
+def mediamtx_config(pub=""):
     """MediaMTX's settings: everything on this PC only, except the UDP port friends' OBS sends media to (WebRTC, found
     with STUN). OBS needs a key to publish; HLS for the games server."""
     key = stream_key()
@@ -327,7 +344,7 @@ webrtcAddress: 127.0.0.1:8889
 webrtcLocalUDPAddress: 0.0.0.0:{WHIP_PORT}
 webrtcLocalTCPAddress: ""
 webrtcIPsFromInterfaces: no
-webrtcAdditionalHosts: [127.0.0.1]
+webrtcAdditionalHosts: [127.0.0.1{", " + pub if pub else ""}]
 webrtcICEServers2:{stun}
 webrtcHandshakeTimeout: 15s
 srt: no
@@ -377,8 +394,10 @@ def start_mediamtx(log, keep_with_us=None):
         return None
     os.makedirs(SAVE, exist_ok=True)
     conf = os.path.join(SAVE, "mediamtx.yml")
+    pub = public_ip()
+    log(f"cinema: friends' OBS sends to {pub or '(public address unknown: STUN only)'}:{WHIP_PORT} UDP")
     with open(conf, "w", encoding="utf-8") as f:
-        f.write(mediamtx_config())
+        f.write(mediamtx_config(pub))
     try:
         proc = subprocess.Popen([MEDIAMTX, conf], cwd=SAVE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -535,7 +554,9 @@ def register(app, log):
         resp = whip_pass("POST", f"{path}/whip", request.get_data(),
                          {"Content-Type": request.headers.get("Content-Type", "application/sdp")})
         if resp.status_code < 300:
-            log(f"cinema: {who} went live with OBS ({path})")
+            cands = re.findall(r"a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (\w+)", resp.get_data(as_text=True))
+            log(f"cinema: {who} went live with OBS ({path}); this PC offered "
+                + (", ".join(f"{t} {ip}:{port}" for ip, port, t in cands) or "no addresses"))
         return resp
 
     @app.route("/api/cinema/whip/<path>/<session>", methods=["PATCH", "DELETE"])
