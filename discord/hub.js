@@ -51,7 +51,12 @@
   }
 
   // Games open in a full-screen frame on top of the picker, so this page (and Discord's SDK, which only says hello
-  // once per launch) stays alive. The game's "Games" button calls D.closeGame().
+  // once per launch) stays alive. The game's "Games" button calls D.closeGame(), which only hides the frame: the game
+  // keeps running behind the picker (still connected, still in your seat) until you go back to it or open another one.
+  let parked = null;                    // { game, room } of the game hidden behind the picker
+  function frameRoom(frame) {           // the room the game in the frame is in now (a new game puts ?room= in its address)
+    try { return new URLSearchParams(frame.contentWindow.location.search).get("room") || ""; } catch { return ""; }
+  }
   function open(folder, room) {
     if (!D) { location.href = "/" + folder + "/" + (room ? "?room=" + room : ""); return; }
     const r = room || live.find(x => x.game === folder)?.room;
@@ -66,19 +71,39 @@
       frame.allow = "autoplay; fullscreen; clipboard-write; microphone";   // microphone: ACE Dub Off
       document.body.appendChild(frame);
     }
-    frame.src = "/" + folder + "/" + (r ? "?room=" + encodeURIComponent(r) : "");
+    const resume = parked && parked.game === folder && (!room || room === (frameRoom(frame) || parked.room));
+    if (!resume) frame.src = "/" + folder + "/" + (r ? "?room=" + encodeURIComponent(r) : "");   // another game: leaves the old one
+    parked = null;
+    drawResume();
     frame.hidden = false;
     document.body.classList.add("playing");
     playing = folder;
     frame.focus();
+    if (resume) try { frame.contentWindow.dispatchEvent(new Event("resize")); } catch { /* not ours */ }
   }
   D && (D.closeGame = () => {
     const frame = $("gameFrame");
-    if (frame) { frame.src = "about:blank"; frame.hidden = true; }    // leaving the page leaves its room
+    if (frame && playing) { parked = { game: playing, room: frameRoom(frame) }; frame.hidden = true; }
     document.body.classList.remove("playing");
     playing = null;
+    drawResume();
     drawLive();
   });
+  function leaveParked() {
+    const frame = $("gameFrame");
+    if (frame) { frame.src = "about:blank"; frame.hidden = true; }    // leaving the page leaves its room
+    parked = null;
+    drawResume();
+    drawLive();
+  }
+  function drawResume() {
+    const box = $("resume");
+    if (!box) return;
+    box.hidden = !parked;
+    if (parked) $("resumeTitle").textContent = `You're still in ${games[parked.game]?.title || parked.game}`;
+  }
+  $("resumeGo")?.addEventListener("click", () => parked && open(parked.game));
+  $("resumeLeave")?.addEventListener("click", leaveParked);
 
   // ---- People ------------------------------------------------------------------------------------------------
   function avatar(id, hash) {
@@ -157,8 +182,8 @@
     const codes = new Set(live.map(r => r.room));
     if (known) {
       const fresh = live.find(r => !known.has(r.room) && (!me || r.by !== me.name.slice(0, 20)));
-      if (fresh && !playing) toast(fresh, 5);         // not while you're already in a game
-    } else if (live.length === 1 && !playing) {
+      if (fresh && !playing && !parked) toast(fresh, 5);         // not while you're already in a game
+    } else if (live.length === 1 && !playing && !parked) {
       toast(live[0], 0);                              // you opened the activity after someone started a game
     }
     if (pending && !codes.has(pending.room)) { clearInterval(timer); pending = null; $("toast").hidden = true; }
@@ -172,7 +197,7 @@
       if (r?.error) return note(r.error);
       note("");
       const back = (r.mine || [])[0];               // Discord dropped you mid-game: straight back to your seat
-      if (back && !playing) { known = new Set((r.rooms || []).map(x => x.room)); open(back.game, back.room); }
+      if (back && !playing && !parked) { known = new Set((r.rooms || []).map(x => x.room)); open(back.game, back.room); }
       gotRooms(r.rooms);
     }));
     socket.on("call", d => gotRooms(d.rooms));
