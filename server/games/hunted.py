@@ -40,6 +40,7 @@ FINAL_INTRO = 7.0
 FINAL_BREAK = 7.0
 PUSHBACK = 10.0
 NOBODY_HOME_POT = 10000
+WRONG_PENALTY = 5.0       # seconds off the clock for a wrong answer in the Cash Builder and the Final
 
 LEVELS = {
     # name, head-to-head accuracy, final accuracy, seconds per final question
@@ -234,13 +235,20 @@ class Hunted(SeatedGame):
         self._log(s, f"{self.seat_name(room, s, seat)} steps up for the Cash Builder.", "go")
 
     def _cash_answer(self, room, s, choice):
+        """choice None is a pass: no money, no penalty, straight on to the next question.
+        A wrong answer takes WRONG_PENALTY seconds off the clock, so guessing fast doesn't pay."""
         cb = s["cb"]
         q = cb["q"]
-        right = choice == q["right"]
+        passed = choice is None
+        right = not passed and choice == q["right"]
         cb["asked"] += 1
         if right:
             cb["right"] += 1
-        cb["last"] = {"id": q["id"], "right": right, "answer": q["answers"][q["right"]], "q": q["q"]}
+        elif not passed:
+            cb["wrong"] = cb.get("wrong", 0) + 1
+            s["until"] -= WRONG_PENALTY
+        cb["last"] = {"id": q["id"], "right": right, "pass": passed, "answer": q["answers"][q["right"]], "q": q["q"],
+                      "penalty": WRONG_PENALTY if not right and not passed else 0}
         cb["q"] = self._question(s)
         cb["at"] = time.time()
 
@@ -409,12 +417,16 @@ class Hunted(SeatedGame):
 
     def _final_team_answer(self, room, s, seat, choice):
         f, q = s["final"], s["q"]
-        right = choice == q["right"]
+        passed = choice is None
+        right = not passed and choice == q["right"]
         f["asked"] += 1
         if right:
             f["steps"] += 1
-        f["last"] = {"id": q["id"], "right": right, "answer": q["answers"][q["right"]], "q": q["q"],
-                     "by": self.seat_name(room, s, seat) if seat is not None else None}
+        elif not passed and f["clockEnd"]:
+            f["clockEnd"] -= WRONG_PENALTY
+        f["last"] = {"id": q["id"], "right": right, "pass": passed, "answer": q["answers"][q["right"]], "q": q["q"],
+                     "by": self.seat_name(room, s, seat) if seat is not None else None,
+                     "penalty": WRONG_PENALTY if not right and not passed else 0}
         s["q"] = self._question(s)
         s["asked"] = time.time()
 
@@ -436,6 +448,13 @@ class Hunted(SeatedGame):
         if s["hunter"] is None:
             pace = LEVELS[s["level"]][3]
             s["hunterAt"] = time.time() + pace * random.uniform(0.7, 1.3)
+
+    def _final_hunter_pass(self, room, s):
+        """The Hunter passes: no step, no push back chance for the team, next question."""
+        f, q = s["final"], s["q"]
+        f["hAsked"] += 1
+        f["last"] = {"id": q["id"], "right": False, "pass": True, "answer": q["answers"][q["right"]], "q": q["q"], "by": "hunter"}
+        self._hunt_question(room, s)
 
     def _final_hunter_answer(self, room, s, choice):
         f, q = s["final"], s["q"]
@@ -510,6 +529,30 @@ class Hunted(SeatedGame):
             choice = int(data.get("choice"))
         except (TypeError, ValueError):
             choice = None
+
+        if action == "pass":
+            if phase == "cash":
+                if seat != s["cb"]["seat"]:
+                    return "It's not your Cash Builder."
+                if time.time() < s["cb"]["go"] or qid != s["cb"]["q"]["id"]:
+                    return None
+                self._cash_answer(room, s, None)
+                return None
+            if phase == "final":
+                if seat not in s["final"]["team"]:
+                    return "Only the team in the Final can pass."
+                if qid != s["q"]["id"]:
+                    return None
+                self._final_team_answer(room, s, seat, None)
+                return None
+            if phase == "final_hunt":
+                if hunter is None or seat != hunter:
+                    return "It's the Hunter's turn."
+                if qid != s["q"]["id"]:
+                    return None
+                self._final_hunter_pass(room, s)
+                return None
+            return "You can't pass right now."
 
         if action == "answer":
             if choice is None or not 0 <= choice < 3:
@@ -788,6 +831,6 @@ class Hunted(SeatedGame):
             "q": qview(s.get("q"), reveal_q) if phase not in ("cash",) else None,
             "picks": picks, "final": final, "line": s.get("line"), "pushWrong": s.get("pushWrong") if phase == "pushback" else None,
             "remaining": round(max(0.0, s["until"] - now), 2) if s.get("until") and phase not in ("final", "final_hunt") else None,
-            "h2hLimit": H2H_LIMIT, "contestant": self.contestant(s),
+            "h2hLimit": H2H_LIMIT, "contestant": self.contestant(s), "penalty": WRONG_PENALTY,
         })
         return out

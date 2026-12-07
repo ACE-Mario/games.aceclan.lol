@@ -157,6 +157,17 @@
       return `<button type="button" class="${cls}" data-i="${i}"${dis}><b>${LET[i]}</b><span>${esc(a)}</span>${tags.join("")}</button>`;
     }).join("")}</div>`;
   }
+  function passButton(show) {
+    return show ? `<button type="button" class="hx-pass" id="passBtn">Pass</button>` : "";
+  }
+  function wirePass(box, qid) {
+    const p = box.querySelector("#passBtn");
+    if (!p) return;
+    p.addEventListener("click", () => {
+      api.send("pass", { qid });
+      box.querySelectorAll(".hx-ans, #passBtn").forEach(x => { x.disabled = true; });
+    });
+  }
   function wireAnswers(box, fn) {
     box.querySelectorAll(".hx-ans").forEach(b => b.addEventListener("click", () => {
       if (b.disabled) return;
@@ -170,8 +181,16 @@
     flashSeen = last.id;
     if (first) return;
     const f = document.createElement("div");
+    if (last.pass) {
+      f.className = "hx-flash pass";
+      f.innerHTML = `<b>Pass</b>`;
+      box.appendChild(f);
+      setTimeout(() => f.remove(), 800);
+      AceFX.sound("flick");
+      return;
+    }
     f.className = "hx-flash " + (last.right ? "good" : "bad");
-    f.innerHTML = last.right ? `<b>✓</b>` : `<b>✗</b><span>${last.answer ? esc(last.answer) : ""}</span>`;
+    f.innerHTML = last.right ? `<b>✓</b>` : `<b>✗</b><span>${last.answer ? esc(last.answer) : ""}</span>${last.penalty ? `<em>−${last.penalty} seconds</em>` : ""}`;
     box.appendChild(f);
     setTimeout(() => f.remove(), 1100);
     AceFX.sound(last.right ? "chime" : "buzz");
@@ -233,12 +252,14 @@
         <div class="hx-bank"><small>${cb.right} right</small><b id="cbBank">${money(cb.right * 1000)}</b></div>
         ${ready ? `<div class="hx-ready"><small>${mine ? "Get ready" : esc(who) + " is getting ready"}</small><b id="cbGo"></b></div>`
           : `<h2 class="hx-q">${esc(q.q)}</h2>${answerButtons(q, { canClick: true, guess: guess[q.id] })}
-             <p class="hx-note">${mine ? "Tap fast. Wrong answers cost nothing but time." : "Guess along. Only " + esc(who) + "'s answers count."}</p>`}
+             ${passButton(mine)}
+             <p class="hx-note">${mine ? `Not sure? Pass. A wrong answer takes ${s.penalty || 5} seconds off your clock.` : "Guess along. Only " + esc(who) + "'s answers count."}</p>`}
       </div>`, box => {
+      if (mine && q) wirePass(box, q.id);
       wireAnswers(box, (i, b) => {
         if (mine) {
           api.send("answer", { qid: q.id, choice: i });
-          box.querySelectorAll(".hx-ans").forEach(x => { x.disabled = true; });
+          box.querySelectorAll(".hx-ans, #passBtn").forEach(x => { x.disabled = true; });
           b.classList.add("mine");
         } else {
           guess[q.id] = i;
@@ -410,13 +431,15 @@
           : `<b id="fNum">${f.steps}</b><small>steps${f.head ? ` (${f.head} head start)` : ""}</small>`}</div>
         <h2 class="hx-q">${esc(q.q)}</h2>
         ${answerButtons(q, { canClick: canAnswer || (!hunting && !meH), guess: guess[q.id] })}
-        <p class="hx-note">${hunting ? (meH ? "Answer as fast as you can. Every miss lets the team push you back." : "When the Hunter misses, the clock stops and the team can push them back.")
-          : meTeam ? "Tap fast. First answer from the team counts." : "Guess along."}</p>
+        ${passButton(canAnswer)}
+        <p class="hx-note">${hunting ? (meH ? "Answer as fast as you can. Every miss lets the team push you back. Pass to skip it safely." : "When the Hunter misses, the clock stops and the team can push them back.")
+          : meTeam ? `First answer from the team counts. Not sure? Pass. A wrong answer takes ${s.penalty || 5} seconds off the clock.` : "Guess along."}</p>
       </div>`, box => {
+      if (canAnswer) wirePass(box, q.id);
       wireAnswers(box, (i, b) => {
         if (canAnswer) {
           api.send("answer", { qid: q.id, choice: i });
-          box.querySelectorAll(".hx-ans").forEach(x => { x.disabled = true; });
+          box.querySelectorAll(".hx-ans, #passBtn").forEach(x => { x.disabled = true; });
           b.classList.add("mine");
         } else {
           guess[q.id] = i;
@@ -609,10 +632,10 @@
       return r && r.out ? (r.out === "home" ? "home" : "caught") : "";
     },
     rules: `<ol>
-      <li><b>Cash Builder.</b> One contestant at a time answers quick-fire questions against the clock. Every right answer is £1,000.</li>
+      <li><b>Cash Builder.</b> One contestant at a time answers quick-fire questions against the clock. Every right answer is £1,000. A wrong answer takes 5 seconds off the clock, so <b>pass</b> if you're not sure.</li>
       <li><b>The offer.</b> Play for your Cash Builder money from 3 steps ahead of the Hunter, take the Hunter's <b>high offer</b> and start a step closer, or the <b>low offer</b> and start a step further away.</li>
       <li><b>Head to head.</b> You and the Hunter answer the same question. A right answer moves you one step down the board. Reach <b>home</b> and the money goes in the team pot. If the Hunter lands on your step, you're <b>caught</b>.</li>
-      <li><b>The Final Hunt.</b> Everyone who got home plays together, one step head start each. Every right answer in the time is a step (first tap from the team counts). Then the Hunter gets the same time to catch the total. When the Hunter misses, the clock stops and the team can <b>push them back</b> a step by getting it right.</li>
+      <li><b>The Final Hunt.</b> Everyone who got home plays together, one step head start each. Every right answer in the time is a step (first tap from the team counts). Wrong answers cost 5 seconds, passing costs nothing. Then the Hunter gets the same time to catch the total. When the Hunter misses, the clock stops and the team can <b>push them back</b> a step by getting it right.</li>
       <li>If nobody gets home, everyone plays the Final for £10,000 with no head start.</li>
       <li>The Hunter is the computer (The Fox, The Wolf or The Viper) or a player. With a player Hunter, tap <b>I'll be the Hunter</b> in the lobby, or one is picked at random.</li>
     </ol>`,
