@@ -382,8 +382,9 @@ def resize_window(pid, grow_w, grow_h):
 
 
 # ---- Keeping its sound off this PC's speakers -------------------------------------------------------------------------
-def _process_tree(root):
-    """root and every process under it (Chrome plays sound from a child 'audio service' process)."""
+def _process_tree(root, chromes=None):
+    """root and every process under it (Chrome plays sound from a child 'audio service' process). If chromes is a set,
+    every chrome.exe running on this PC is added to it too (the person's own Chrome as well as the cinema's)."""
     import ctypes
     from ctypes import wintypes
     k = ctypes.windll.kernel32
@@ -404,6 +405,8 @@ def _process_tree(root):
         ok = k.Process32FirstW(snap, ctypes.byref(e))
         while ok:
             kids.setdefault(e.th32ParentProcessID, []).append(e.th32ProcessID)
+            if chromes is not None and e.szExeFile.lower() == "chrome.exe":
+                chromes.add(e.th32ProcessID)
             ok = k.Process32NextW(snap, ctypes.byref(e))
     finally:
         k.CloseHandle(snap)
@@ -417,9 +420,14 @@ def _process_tree(root):
     return tree
 
 
-def mute_local_audio(root_pid):
+def mute_local_audio(root_pid, mute=True, freed=None):
     """Mute this Chrome in Windows' volume mixer, on every output device. Only what reaches the speakers is muted:
-    Chrome's tab capture takes the sound inside Chrome, so the stream still has it. Returns how many were muted."""
+    Chrome's tab capture takes the sound inside Chrome, so the stream still has it. Returns how many were muted.
+
+    Windows remembers a mute for chrome.exe as a whole, so the person's own Chrome can start muted while (or after)
+    the cinema's Chrome is muted. With freed (a set), any other Chrome's sound that comes up muted is unmuted once
+    (its process id goes in freed, so a mute the person sets themselves afterwards stays). mute=False unmutes the
+    cinema's Chrome, done just before it closes so Windows remembers Chrome as unmuted."""
     if os.name != "nt" or not root_pid:
         return 0
     import ctypes
@@ -444,7 +452,8 @@ def mute_local_audio(root_pid):
     iid_mgr2 = g("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F")        # IAudioSessionManager2
     iid_ctl2 = g("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")        # IAudioSessionControl2
     iid_vol = g("87CE5498-68D6-44E5-9215-6DA47EF883D8")         # ISimpleAudioVolume
-    pids = _process_tree(root_pid)
+    chromes = set()
+    pids = _process_tree(root_pid, chromes)
     ole.CoInitializeEx(None, 2)
     held, muted = [], 0
 
@@ -483,15 +492,21 @@ def mute_local_audio(root_pid):
                     continue
                 pid = ctypes.c_uint()
                 call(ctl2, 14, ctypes.byref(pid), types=(vp,))                  # GetProcessId
-                if pid.value not in pids:
+                ours = pid.value in pids
+                other = (not ours and freed is not None and pid.value in chromes and pid.value not in freed)
+                if not ours and not other:
                     continue
                 call(ctl, 0, ctypes.byref(iid_vol), ctypes.byref(vol), types=(vp, vp))
                 if not vol.value:
                     continue
                 m = ctypes.c_int()
                 call(vol, 6, ctypes.byref(m), types=(vp,))                      # GetMute
-                if not m.value:
-                    call(vol, 5, 1, None, types=(ctypes.c_int, vp))             # SetMute(TRUE)
+                if other:                                                       # the person's own Chrome
+                    freed.add(pid.value)
+                    if m.value:
+                        call(vol, 5, 0, None, types=(ctypes.c_int, vp))         # SetMute(FALSE)
+                elif bool(m.value) != mute:
+                    call(vol, 5, 1 if mute else 0, None, types=(ctypes.c_int, vp))
                     muted += 1
     finally:
         for p in reversed(held):
@@ -528,6 +543,7 @@ class Player:
         self.stat = {}
         self.last_t = (None, 0.0, 0.0)      # (n, time, length) the last time it was on our video
         self.muted_at, self.mute_logged = 0.0, False
+        self.freed = set()
         info = _load_info()
         self.signed_in = info.get("signed_in")
 
@@ -614,7 +630,7 @@ class Player:
             return
         self.muted_at = time.time()
         try:
-            if mute_local_audio(self.proc.pid) and not self.mute_logged:
+            if mute_local_audio(self.proc.pid, freed=self.freed) and not self.mute_logged:
                 self.mute_logged = True
                 self.log("cinema youtube: muted its Chrome on this PC's speakers (the stream still has the sound)")
         except Exception as e:
@@ -767,9 +783,15 @@ class Player:
                 pass
         self.fresh, self.fitted, self.tab_id = True, 0, None
         self.muted_at, self.mute_logged = 0.0, False
+        self.freed = set()
         self.log(f"cinema youtube: started its Chrome" + (f" (on desktop {DESKTOP})" if DESKTOP else ""))
 
     def _stop_chrome(self):
+        if self.proc and self.proc.poll() is None:
+            try:                                      # leave Windows remembering Chrome as unmuted
+                mute_local_audio(self.proc.pid, mute=False)
+            except Exception:
+                pass
         if self.cdp:
             try:
                 self.cdp.call("Browser.close", timeout=3)
