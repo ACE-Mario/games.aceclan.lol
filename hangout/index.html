@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/site.css?v=20261129">
-<link rel="stylesheet" href="hangout.css?v=20261207obs">
+<link rel="stylesheet" href="hangout.css?v=20261208tv">
 <link rel="stylesheet" href="build/build.css?v=20261208mcx">
 </head>
 <body class="hangout">
@@ -25,6 +25,7 @@
   <div class="hud-right">
     <button type="button" class="hud-btn" id="voiceBtn" title="Proximity voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="voiceLabel">Voice</span></button>
     <button type="button" class="hud-btn icon" id="leaveVoice" title="Leave voice" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="hud-btn icon" id="travelBtn" title="Go to a room (Tab)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
     <button type="button" class="hud-btn" id="peopleBtn" title="Who's here"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.5-4.8-3.7-5.6"/></svg><span id="peopleCount">1</span></button>
     <button type="button" class="hud-btn icon" id="lookBtn" title="Change your look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4c-.5 1.7-2 3-4 3S8.5 4.7 8 3z"/></svg></button>
     <button type="button" class="hud-btn icon" id="settingsBtn" title="Settings: movement style, graphics, sound"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -71,6 +72,7 @@
     <li>Scroll or <kbd>I</kbd>/<kbd>O</kbd> to zoom; zoom all the way in for first person</li>
     <li><kbd>Shift</kbd> shift lock (the camera follows the mouse)</li>
     <li><kbd>E</kbd> use (play an arcade game), walk onto a door to go through</li>
+    <li><kbd>Tab</kbd> or the map button jumps to any room, <b>Go</b> in the people list takes you to a friend</li>
     <li><kbd>/</kbd> or <kbd>Enter</kbd> chat, <kbd>1</kbd>–<kbd>8</kbd> emotes, <kbd>M</kbd> mute</li>
     <li>The <b>gear</b> has movement styles (Roblox, Tactical FPS, Source engine, Block game), graphics and sound</li>
   </ul>
@@ -89,7 +91,7 @@
 <script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
 <script src="../shared/live.js?v=20261130r"></script>
 <script src="../shared/fx.js?v=20261129"></script>
-<script type="module" src="main.js?v=20261208gl2"></script>
+<script type="module" src="main.js?v=20261208tv"></script>
 <script type="module" src="build/build.js?v=20261208mcx"></script>
 </body>
 </html>

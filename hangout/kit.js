@@ -401,7 +401,7 @@ export function makeKit(engine, area) {
       g.add(mat2);
       root.add(g);
       const label = (link ? "" : p.label) || engine.areaName(to);
-      kit.text({ text: open ? label : `${label}\nComing soon`, size: open ? 72 : 56, w: 2.9, h: open ? 0.5 : 0.8, color: "#fff", glow: color, fit: true, px: 640,
+      const sign = kit.text({ text: open ? label : `${label}\nComing soon`, size: open ? 72 : 56, w: 2.9, h: open ? 0.5 : 0.8, color: "#fff", glow: color, fit: true, px: 640,
         x: (p.x || 0) + fx * 0.32, y: open ? 3.7 : 3.85, z: (p.z || 0) + fz * 0.32, ry: facing });
       const d = { id: p.id || null, to, toDoor: link ? link.door : null, open, label, x: (p.x || 0) + fx * 0.9, z: (p.z || 0) + fz * 0.9, facing,
         arrive: { x: (p.x || 0) + fx * 2.4, z: (p.z || 0) + fz * 2.4, facing } };
@@ -410,6 +410,14 @@ export function makeKit(engine, area) {
       let swing = 0;
       R.frames.push((dt, t) => {
         portalMat.opacity = open ? 0.45 + Math.sin(t * 2.4) * 0.12 : 0.95;
+        // the camera may back into the doorway (rooms keep it inside their walls, not out of door frames): hide the door
+        // while the camera is in it, or the frame's glow bar and the portal fill the screen as a flat band of colour
+        const cp = engine.camera ? engine.camera.position : null;
+        if (cp) {
+          const lx = cp.x - (p.x || 0), lz = cp.z - (p.z || 0);
+          const ahead = lx * fx + lz * fz, across = Math.abs(lx * fz - lz * fx);
+          g.visible = sign.mesh.visible = !(ahead < 0.7 && across < 1.7);   // the frame's glowing top bar was the band
+        }
         if (!leaves.length) return;
         const me = window.hangout && window.hangout.player;
         const near = me ? Math.hypot(me.x - (p.x || 0), me.z - (p.z || 0)) : 99;
