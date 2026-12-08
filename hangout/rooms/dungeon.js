@@ -266,7 +266,7 @@ export default {
         });
         im.castShadow = !k.fog; im.receiveShadow = !k.fog;
         level.add(im);
-        if (!k.fog) L.cam.push(im);
+        if (!k.fog) { L.cam.push(im); const r = R(); if (r) r.camBlockers.push(im); }
       }
       // fog squares get a soft mist along their edge with seen ground, so the dark doesn't look like a solid wall
       if (T.includes("?")) {
@@ -433,6 +433,7 @@ export default {
         const r = R();
         for (const arr of [L.uses, r && r.uses].filter(Boolean)) { const i = arr.indexOf(d.u); if (i >= 0) arr.splice(i, 1); }
         if (d.b) dropBlock(d.b);
+        for (const m of d.camMeshes) for (const arr of [L.cam, r && r.camBlockers].filter(Boolean)) { const i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); }
         L.doors.delete(id);
       }
     }
@@ -486,9 +487,12 @@ export default {
       g.add(lintel);
       g.traverse(o => { if (o.isMesh) { o.castShadow = !mobile; o.receiveShadow = true; } });
       level.add(g);
+      const r = R();                                  // the camera doesn't pass through doors or their frames
+      const camMeshes = [slab, ...g.children.filter(o => o.isMesh)];
+      for (const m of camMeshes) { L.cam.push(m); if (r) r.camBlockers.push(m); }
       const mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const d = { g, hinge, leaf, lock, w, open: w.open ? 1 : 0, want: w.open ? 1 : 0, b: null, len, mx, mz,
-        across: Math.abs(bx - ax) > Math.abs(bz - az) };
+        across: Math.abs(bx - ax) > Math.abs(bz - az), camMeshes };
       d.u = use({ x: mx, z: mz, r: 2.4, label: "Open the door", onUse: () => send("door", { sc: sc.id, id: w.id }) });
       hinge.rotation.y = d.open * Math.PI * 0.55;
       setDoorBlock(d);
