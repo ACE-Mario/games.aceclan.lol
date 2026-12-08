@@ -22,6 +22,10 @@ import time
 import urllib.request
 
 try:
+    from history_hall import HistoryHall           # server/history_hall.py: the History Hall's month-by-month data
+except ImportError:                               # pragma: no cover
+    HistoryHall = None
+try:
     import cinema as cinema_lib                   # server/cinema.py: the cinema's video folder (absent in some tests)
 except ImportError:                               # pragma: no cover
     cinema_lib = None
@@ -74,6 +78,7 @@ class Hangout:
     def __init__(self):
         self._clan = (0, None)
         self._clan_lock = threading.Lock()
+        self._history = HistoryHall(self._get) if HistoryHall else None
 
     def new_state(self, options=None, old=None):
         return {"launch": None, "launches": 0, "chat": [], "chats": 0, "created": int(time.time()), "screens": {}}
@@ -372,6 +377,8 @@ class Hangout:
     def lookup(self, kind, args):
         """Clan records, leaderboard and members from the clan stats API (/v1 on the RIOT API), trimmed to what
         the trophy room shows. Asked for on this PC, so it works inside Discord too (no extra URL mapping)."""
+        if kind == "history":                        # the History Hall (hangout/rooms/history.js)
+            return self._history.lookup() if self._history else {"error": "The History Hall isn't installed."}
         if kind != "clan":
             return {"error": "Unknown lookup."}
         with self._clan_lock:

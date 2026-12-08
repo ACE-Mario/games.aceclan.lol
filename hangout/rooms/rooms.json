@@ -12,6 +12,7 @@
     { "id": "tabletop", "name": "Tabletop", "v": "20261208p" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261208p" },
     { "id": "maproom", "name": "Campaign Map Room", "v": "20261208p" },
-    { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261208p" }
+    { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261208p" },
+    { "id": "history", "name": "History Hall", "v": "20261208hh" }
   ]
 }
