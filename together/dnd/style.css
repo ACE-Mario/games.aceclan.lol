@@ -494,6 +494,44 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 body.tt-tableview .tt-app > :not(#viewport), body.tt-tableview .tt-modal { display: none !important; }
 body.tt-tableview .tt-viewport { background: #120d09; box-shadow: none !important; pointer-events: none; }
 
+/* Encounter builder (encounter.js) */
+.enc-win { gap: 10px; }
+.enc-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 14px; }
+.enc-pick, .enc-side { min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.enc-side { overflow-y: auto; padding-right: 4px; }
+.enc-side h4 { margin: 6px 0 0; font: 700 .8rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.enc-filters { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+.enc-filters input[type=search] { flex: 1 1 200px; min-width: 0; }
+.enc-filters label { display: flex; align-items: center; gap: 4px; }
+.enc-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.enc-mon { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); cursor: pointer; }
+.enc-mon:hover { border-color: var(--accent); }
+.enc-mon .face { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: center / cover no-repeat; }
+.enc-mon .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.enc-mon .info b, .enc-mon .info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enc-mon .cr { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: .85rem; min-width: 64px; }
+.enc-mon .cr small { font-weight: 400; color: var(--muted); }
+.enc-party { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+.enc-pc { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); }
+.enc-pc .row { gap: 4px; flex-wrap: nowrap; }
+.enc-pc input.num { width: 3.2em; }
+.enc-draft, .enc-saved { display: flex; flex-direction: column; gap: 4px; }
+.enc-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); }
+.enc-row.on { border-color: var(--accent); }
+.enc-row .nm { min-width: 0; overflow-wrap: anywhere; }
+.enc-row .row { flex-wrap: nowrap; gap: 4px; }
+.enc-row .cnt { min-width: 1.6em; text-align: center; }
+.enc-rate { --dc: #6b7280; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--dc); background: color-mix(in srgb, var(--dc) 14%, var(--bg2)); display: flex; flex-direction: column; gap: 6px; }
+.enc-diff { font: 800 1.3rem/1 var(--display); color: var(--dc); letter-spacing: .5px; }
+.d-trivial { --dc: #8b95a5; } .d-easy { --dc: #3fbf7f; } .d-medium { --dc: #e8b931; } .d-hard { --dc: #f08c2e; } .d-deadly { --dc: #e5484d; }
+.enc-bar { position: relative; height: 12px; border-radius: 6px; background: var(--bg); margin: 14px 0 2px; }
+.enc-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--dc); transition: width .2s; }
+.enc-bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); z-index: 1; }
+.enc-bar .tick i { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-style: normal; font-size: .65rem; color: var(--muted); white-space: nowrap; }
+.enc-bar .t-easy { background: #3fbf7f; } .enc-bar .t-medium { background: #e8b931; } .enc-bar .t-hard { background: #f08c2e; } .enc-bar .t-deadly { background: #e5484d; }
+.pill { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: .7rem; font-weight: 700; color: #111; background: var(--dc); vertical-align: middle; }
+@media (max-width: 760px) { .enc-cols { grid-template-columns: 1fr; overflow-y: auto; } .enc-list { max-height: 45vh; } .enc-side { overflow: visible; } }
+
 /* Generate window (gen/core.js): pick a generator, its settings and a seed; preview on the right */
 .tt-modal > .win.tt-genwin { width: min(1000px, 100%); }
 .tt-gen-tabs { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }

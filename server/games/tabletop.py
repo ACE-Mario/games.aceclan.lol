@@ -2073,7 +2073,40 @@ class Tabletop:
             lvl = num(data.get("lvl"), 1, 20)
             diff = data.get("diff") if data.get("diff") in ENC_DIFFS else s["enc"].get("diff", "medium")
             size = num(data.get("size"), 0, 12) if "size" in data else s["enc"].get("size", 0)
-            s["enc"] = {"lvl": lvl or s["enc"].get("lvl", 1), "diff": diff, "size": size or 0}
+            s["enc"].update(lvl=lvl or s["enc"].get("lvl", 1), diff=diff, size=size or 0)
+            if "party" in data:                       # encounter builder: each player's own level
+                party = data.get("party") if isinstance(data.get("party"), list) else []
+                s["enc"]["party"] = [v for v in (num(x, 1, 20) for x in party[:12]) if v]
+            return None
+        if action == "enc_save":                      # encounter builder: keep a built fight to use later
+            if not dm:
+                return need_dm
+            name = str(data.get("name") or "").strip()[:60] or "Encounter"
+            mons = []
+            for m in (data.get("mons") if isinstance(data.get("mons"), list) else [])[:20]:
+                if not isinstance(m, dict) or not str(m.get("name") or "").strip():
+                    continue
+                e = {"name": str(m["name"]).strip()[:60], "n": num(m.get("n"), 1, 30) or 1}
+                for k in ("lib", "srd"):
+                    if m.get(k):
+                        e[k] = str(m[k])[:80]
+                mons.append(e)
+            if not mons:
+                return "Add a monster to the encounter first."
+            saved = s["enc"].setdefault("saved", [])
+            eid = str(data.get("id") or "")[:16]
+            old = next((x for x in saved if x.get("id") == eid), None) if eid else None
+            if old:
+                old.update(name=name, mons=mons)
+            else:
+                if len(saved) >= 60:
+                    return "That's a lot of saved encounters. Delete some first."
+                saved.append({"id": new_id(), "name": name, "mons": mons})
+            return None
+        if action == "enc_del":
+            if not dm:
+                return need_dm
+            s["enc"]["saved"] = [x for x in s["enc"].get("saved", []) if x.get("id") != str(data.get("id") or "")]
             return None
         if action == "lib_del":
             if not dm:
