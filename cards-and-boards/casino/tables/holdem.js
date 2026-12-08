@@ -71,6 +71,8 @@ Casino.register("holdem", {
         <button class="btn ghost" data-a="topup" type="button">Top up</button>
         <button class="btn ghost" data-a="sitout" type="button">Sit out</button>
         <button class="btn ghost" data-a="leave" type="button">Stand up</button>
+        <button class="btn ghost" data-a="add_bot" type="button" title="A house bot with its own chips (not anyone's wallet)">Add bot</button>
+        <button class="btn ghost" data-a="remove_bots" type="button">Bots leave</button>
       </div>
       <p class="hint"></p>`;
     const t = ctx.timer(root.dock.querySelector(".tmr"));
@@ -94,6 +96,8 @@ Casino.register("holdem", {
     $d("topup").onclick = () => buyIn(last.mySeat, true);
     $d("sitout").onclick = () => ctx.send("sitout", { out: !last.seats[last.mySeat].out });
     $d("leave").onclick = () => ctx.send("leave");
+    $d("add_bot").onclick = () => ctx.send("add_bot").then(ok => ok && ctx.FX.sound("chip"));
+    $d("remove_bots").onclick = () => ctx.send("remove_bots");
 
     let last = null, resultFor = -1;
     const key = c => (c || []).join(",");
@@ -128,7 +132,7 @@ Casino.register("holdem", {
         el.querySelector(".sit").hidden = !!p || me != null;
         el.querySelector(".btn-d").hidden = !(p && s.dealer === i && s.hand);
         if (!p) { el.querySelector(".cards").innerHTML = ""; el.querySelector(".cards").dataset.k = ""; el.querySelector(".bet").innerHTML = ""; return; }
-        el.querySelector(".nm").textContent = p.name;
+        el.querySelector(".nm").textContent = p.name + (p.bot ? " 🤖" : "");
         el.querySelector(".ch").textContent = p.allin && s.phase === "betting" ? "ALL IN" : ctx.money(p.chips);
         el.querySelector(".act").textContent = p.out ? "Sitting out" : p.away ? "Away" : (res && res.hands && res.hands[i]) || p.action || "";
         const best = res && res.best && res.best[i];
@@ -165,11 +169,13 @@ Casino.register("holdem", {
         $d("show").hidden = !(s.phase !== "betting" && mine.cards && !mine.cards.includes("??") && res && !res.showdown);
         $d("sitout").textContent = mine.out ? "I'm back" : "Sit out";
         $d("topup").disabled = mine.inhand && s.phase === "betting";
+        $d("add_bot").hidden = !(s.bots < s.maxBots && s.seats.some(x => !x));
+        $d("remove_bots").hidden = !s.bots;
       }
       const hint = root.dock.querySelector(".hint");
       const seated = s.seats.filter(Boolean).length;
       hint.textContent = me == null ? `Pick a seat to buy in (${ctx.money(s.minBuy)} to ${ctx.money(s.maxBuy)}). Blinds ${ctx.money(s.big / 2)} / ${ctx.money(s.big)}.`
-        : s.phase === "waiting" ? (seated < 2 ? "Waiting for someone else to sit down…" : "Next hand in a moment…")
+        : s.phase === "waiting" ? (seated < 2 ? "Waiting for someone else to sit down… or press Add bot to play a house bot." : "Next hand in a moment…")
         : !myTurn && s.phase === "betting" && s.turn != null ? `${s.seats[s.turn].name} to act…` : "";
       t.set(s.phase === "betting" ? s.left : null, s.duration);
       status.textContent = s.phase === "betting" ? ({ preflop: "Pre-flop", flop: "The flop", turn: "The turn", river: "The river" }[s.street] || "")
