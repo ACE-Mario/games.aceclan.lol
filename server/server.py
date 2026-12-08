@@ -11,6 +11,7 @@ Start it with "Games server.bat" in G:\\AceClan, or:
 import atexit
 import json
 import logging
+import mimetypes
 import os
 import random
 import re
@@ -22,6 +23,10 @@ import traceback
 
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from flask_socketio import SocketIO, join_room, leave_room
+
+mimetypes.add_type("application/wasm", ".wasm")     # Windows may not know it (the Chess Room's Stockfish)
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/javascript", ".mjs")
 
 import cinema
 import cinema_bingo

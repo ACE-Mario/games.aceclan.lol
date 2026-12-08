@@ -15,6 +15,7 @@
     { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261208p" },
     { "id": "history", "name": "History Hall", "v": "20261208hh" },
     { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261208dg2" },
-    { "id": "townsquare", "name": "Town of ACE Square", "v": "20261208a" }
+    { "id": "townsquare", "name": "Town of ACE Square", "v": "20261208a" },
+    { "id": "chessroom", "name": "Chess Room", "v": "20261208a" }
   ]
 }
