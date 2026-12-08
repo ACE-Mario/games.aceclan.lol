@@ -416,7 +416,7 @@
         used.add(sign);
         if (kind === "inn") innName = sign;
         let hallV = V;
-        if (kind === "inn" && V >= 6 && U >= 6) {        // guest rooms along the back, each with its own door
+        if (kind === "inn" && V >= 7 && U >= 6) {        // guest rooms along the back, each with its own door
           const pv = V - 3;
           for (let u = 0; u < U; u++) wallLocal(u, pv);
           for (let u0 = 0; u0 + 1 < U; u0 += 3) {
@@ -629,6 +629,7 @@
         tiles: T.join(""), wl: WL.join(""), props, locked, labels, tokens, trig, spawn, fog: !!o.fog,
       }],
       notes, marks, shops,
+      done: "The people, the town's trouble, rumours and hooks are in Notes, and every NPC token has its own note.",
       // handy for tests and for the dialog's summary line
       summary: `${town}: ${buildings.length} buildings, ${tokens.length} people. Trouble: ${trouble.t}.`,
     };
