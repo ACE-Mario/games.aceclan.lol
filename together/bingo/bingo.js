@@ -19,6 +19,10 @@
   let holds = {};                 // square id (or "title") -> who is typing in it
   let editing = null;             // { id, el (textarea), cell, last } while you type in a square or idea
   let lastSeq = null, noteTimer = 0, leaveCard = null;
+  let picking = null;             // { grid } while you build your own card by hand
+  const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.5 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z"/></svg>';
+  const MEDALS = ["🥇", "🥈", "🥉"];
+  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"));
 
   // ---- Start screen: make a card, or open one from the list --------------------------------
   const cleanSlug = v => String(v || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
@@ -156,8 +160,11 @@
       play({ create: name });
     });
     $("cardSearch").addEventListener("input", renderList);
-    const slug = cleanSlug(new URLSearchParams(location.search).get("c"));
-    if (slug && AceLive.name() && window.io) play({ slug });
+    const q = new URLSearchParams(location.search);
+    const slug = cleanSlug(q.get("c"));
+    const copyFrom = cleanSlug(q.get("copy")), copyName = (q.get("name") || "").slice(0, 40);
+    if (copyFrom && copyName && AceLive.name() && window.io) play({ create: copyName, copy: copyFrom });
+    else if (slug && AceLive.name() && window.io) play({ slug });
     else {
       showStart(slug);
       if (slug) startError("Type your name, then press the card (it's highlighted in the list).");
@@ -172,6 +179,7 @@
     clearTimeout(listTimer);
     room = opts.slug || null;
     let create = opts.create || "";
+    const copy = opts.copy || "";
     $("startView").hidden = true;
     $("gameView").hidden = false;
     document.body.classList.add("on-card");
@@ -192,7 +200,7 @@
     function enter() {
       const base = { playerId: AceLive.playerId(), name: AceLive.name() };
       if (create) {
-        socket.timeout(8000).emit("create", { ...base, game: "bingo", options: { name: create } }, (err, res) => {
+        socket.timeout(8000).emit("create", { ...base, game: "bingo", options: copy ? { name: create, copy } : { name: create } }, (err, res) => {
           if (err) return fail("The game server didn't answer. Try again in a moment.");
           if (res.error) { room = null; return fail(res.error); }
           create = "";
@@ -254,11 +262,12 @@
     if (first) {
       let saved = null;
       try { saved = localStorage.getItem("ace-bingo-mode:" + room); } catch { /* blocked storage */ }
-      mode = saved === "play" || saved === "make" ? saved : (s.locked || Object.keys(s.marks).length ? "play" : "make");
+      mode = ["play", "make", "recap"].includes(saved) ? saved : (s.locked || Object.keys(s.marks).length ? "play" : "make");
       document.title = s.card.name + " · ACE Bingo";
     }
     if (view && !s.cards[view]) view = "";
     if (s.locked && editing) stopEdit(false);
+    if (picking && picking.size !== s.size) { picking = null; note("The card size changed, so picking your card started again."); }
     // BINGO calls the server made since the last update (not the old ones from before we arrived).
     const calls = s.calls || [];
     if (lastSeq === null) lastSeq = calls.length ? calls[calls.length - 1].seq : 0;
@@ -266,7 +275,9 @@
       if (c.seq <= lastSeq) continue;
       lastSeq = c.seq;
       const mine = c.who === me;
-      FX.banner("BINGO!", `${mine ? "You have" : c.name + " has"} ${c.lines} line${c.lines === 1 ? "" : "s"}${c.who === "" ? "" : " on their own card"}.`, true);
+      const goal = (s.goals || {})[c.goal] || `${c.lines} line${c.lines === 1 ? "" : "s"}`;
+      FX.banner("BINGO!", c.who === "" ? `The shared card got ${goal}.`
+        : `${mine ? "You" : c.name} got ${goal}${c.place ? ` and finished ${ordinal(c.place)}` : ""}!`, true);
       FX.confetti(mine || c.who === "" ? 220 : 120);
       FX.sound("win");
     }
@@ -291,10 +302,29 @@
   // ---- Drawing the card ------------------------------------------------------------------------
   const filled = id => !!(state.squares[id] && state.squares[id].text.trim());
   function shown() {                       // the grid and size on screen
+    if (picking) return { grid: picking.grid, size: picking.size, own: true, picking: true };
     if (view && state.cards[view]) return { grid: state.cards[view].grid, size: state.cards[view].size, own: true };
     return { grid: state.grid, size: state.size, own: false };
   }
-  const canEdit = () => mode === "make" && !view && !state.locked;
+  const canEdit = () => mode === "make" && !view && !state.locked && !picking;
+  // Your calls, and who backed each prediction.
+  const myCalls = () => (state.backs && state.backs[me]) || [];
+  function backersOf(id) {
+    const out = [];
+    for (const [pid, ids] of Object.entries(state.backs || {})) if (ids.includes(id)) out.push(pid);
+    return out;
+  }
+  function drawCall(btn, id) {
+    // The star on a square or idea: filled when it's one of your calls, with how many backed it.
+    const who = backersOf(id), mineOn = myCalls().includes(id);
+    btn.classList.toggle("on", mineOn);
+    btn.classList.toggle("some", who.length > 0);
+    btn.hidden = !filled(id);
+    btn.querySelector("i").textContent = who.length ? who.length : "";
+    btn.title = (mineOn ? "One of your calls (press to take it back)" : state.locked ? "Calls are locked" : "Call it: say this will happen")
+      + (who.length ? ` · backed by ${who.map(nameOf).join(", ")}` : "");
+    btn.disabled = !!state.locked;
+  }
   function winLines(grid, size) {
     const done = grid.map(g => g === FREE || (g in state.marks));
     const lines = [];
@@ -326,8 +356,13 @@
     const online = state.players.filter(p => p.online && !p.bot);
     $("playerCount").textContent = `${online.length} here`;
     renderBar();
-    renderGrid();
-    renderIdeas();
+    const recap = mode === "recap" && !picking;
+    $("recap").hidden = !recap;
+    document.body.classList.toggle("bg-recapping", recap);
+    $("ideasBox").hidden = recap;
+    document.querySelector(".bg-col #card").hidden = recap;
+    if (recap) renderRecap();
+    else { renderGrid(); renderIdeas(); }
     renderDock();
     renderPanel();
   }
@@ -344,6 +379,12 @@
     for (const [pid, c] of Object.entries(state.cards)) if (pid !== me) want.push([pid, c.name, c.lines]);
     views.hidden = want.length < 2;
     views.innerHTML = "";
+    const calls = myCalls().length, max = state.maxCalls || 5;
+    $("callCount").innerHTML = `${STAR}<span>${calls}/${max} calls</span>`;
+    $("callCount").classList.toggle("full", calls >= max);
+    $("callCount").hidden = mode === "recap";
+    views.hidden = views.hidden || mode === "recap";
+    if (picking) views.hidden = true;
     for (const [pid, label, lines] of want) {
       const b = document.createElement("button");
       b.type = "button";
@@ -372,13 +413,14 @@
     if (size === 5 && !letters.children.length) for (const ch of "BINGO") { const b = document.createElement("b"); b.textContent = ch; letters.append(b); }
     // Title: the shared one, or whose card this is.
     const t = $("titleInput");
-    if (document.activeElement !== t) t.value = own ? `${state.cards[view].name}'s card` : state.title;
+    if (document.activeElement !== t) t.value = picking ? "Picking your card" : own ? `${state.cards[view].name}'s card` : state.title;
     t.readOnly = own || !!state.locked;
     const th = holds.title && holds.title !== me ? holds.title : null;
     $("titleHold").hidden = !th;
     if (th) { $("titleHold").textContent = nameOf(th) + " is typing"; $("titleHold").style.setProperty("--pc", colourOf(th)); }
     const preds = state.grid.filter(id => id !== FREE && filled(id)).length + state.ideas.length;
-    $("cardOwner").textContent = own ? `Picked at random from ${preds} predictions · ${state.title}` : `${state.card.name}`;
+    $("cardOwner").textContent = picking ? `Pick from ${preds} predictions · ${state.title}`
+      : own ? `${state.cards[view].picked ? "Picked by hand" : "Picked at random"} from ${preds} predictions · ${state.title}` : `${state.card.name}`;
 
     while (g.children.length > grid.length) g.lastChild.remove();
     while (g.children.length < grid.length) {
@@ -386,7 +428,8 @@
       cell.className = "sq";
       cell.setAttribute("role", "gridcell");
       cell.innerHTML = '<span class="sq-text"></span><span class="sq-hold"></span><span class="stamp" aria-hidden="true"></span>' +
-        '<button class="sq-del" type="button" tabindex="-1" title="Rub this square out" aria-label="Rub out">×</button>';
+        '<button class="sq-del" type="button" tabindex="-1" title="Rub this square out" aria-label="Rub out">×</button>' +
+        `<button class="sq-call" type="button" tabindex="-1" aria-label="Call it">${STAR}<i></i></button>`;
       g.append(cell);
     }
     const { n, win } = winLines(grid, size);
@@ -402,6 +445,8 @@
       cell.classList.toggle("gone", !isFree && !sq);
       cell.classList.toggle("marked", !isFree && id in state.marks);
       cell.classList.toggle("win", win.has(i));
+      cell.classList.toggle("pickslot", !!picking && !isFree && !id);
+      drawCall(cell.querySelector(".sq-call"), id);
       const holder = !isFree && holds[id] && holds[id] !== me ? holds[id] : null;
       cell.classList.toggle("held", !!holder);
       const ht = cell.querySelector(".sq-hold");
@@ -417,7 +462,8 @@
         span.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.5 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z"/></svg><b>FREE</b>';
         cell.setAttribute("aria-label", "Free square");
       } else {
-        span.textContent = text.trim() ? text : (sq ? (canEdit() ? "Type a prediction" : "") : "Taken off the list");
+        span.textContent = text.trim() ? text : picking ? (i === picking.grid.indexOf(null) ? "Pick one from the list →" : "")
+          : (sq ? (canEdit() ? "Type a prediction" : "") : "Taken off the list");
         cell.className = cell.className.replace(/\bl[1-5]\b/g, "").trim() + " " + lenClass(text);
         cell.setAttribute("aria-label", (text || "Empty square") + (id in state.marks ? ", stamped" : ""));
       }
@@ -427,18 +473,22 @@
       : `${grid.filter(id => id !== FREE && filled(id)).length} of ${grid.filter(id => id !== FREE).length} squares filled`;
     $("lineCount").classList.toggle("hot", !!n && (mode === "play" || own));
     $("lockNote").hidden = !state.locked;
+    $("goalNote").hidden = mode === "make" && !picking;
+    $("goalNote").textContent = picking ? `${picking.grid.filter(g => g && g !== FREE).length} of ${picking.grid.filter(g => g !== FREE).length} picked`
+      : `To win: ${(state.goals || {})[state.goal] || "a line"}`;
     $("grid").classList.toggle("can-edit", canEdit());
   }
 
   function renderIdeas() {
     const list = $("ideas");
-    const playList = mode === "play" || !!view;
+    const playList = mode === "play" || !!view || !!picking;
     $("ideasTitle").textContent = playList ? "Predictions" : "Ideas";
     const ids = playList ? [...state.grid.filter(id => id !== FREE && filled(id)), ...state.ideas] : state.ideas;
     $("ideasCount").textContent = playList
       ? `${ids.filter(id => id in state.marks).length} of ${ids.length} happened`
       : `${state.ideas.length}`;
-    $("ideasHelp").textContent = playList
+    $("ideasHelp").textContent = picking ? "Tap a prediction to put it on your card. Tap a square on your card to take it off."
+      : playList
       ? "Tap one when it happens. The stamp shows on every card that has it."
       : state.locked ? "The predictions are locked." : "Predictions that aren't on the card yet. Drag one onto a square to swap it in.";
     $("addForm").hidden = playList || !!state.locked;
@@ -454,6 +504,7 @@
         li = document.createElement("li");
         li.className = "idea";
         li.innerHTML = '<span class="idea-stamp" aria-hidden="true"></span><span class="sq-text"></span><span class="sq-hold"></span>' +
+          `<button class="sq-call" type="button" aria-label="Call it">${STAR}<i></i></button>` +
           '<button class="idea-del" type="button" title="Take it off the list" aria-label="Take it off the list">×</button>';
       }
       li.dataset.id = id;
@@ -462,7 +513,8 @@
       const holder = holds[id] && holds[id] !== me ? holds[id] : null;
       li.classList.toggle("held", !!holder);
       li.classList.toggle("marked", id in state.marks);
-      li.classList.toggle("oncard", playList && state.grid.includes(id));
+      li.classList.toggle("oncard", playList && shown().grid.includes(id));
+      drawCall(li.querySelector(".sq-call"), id);
       li.querySelector(".sq-hold").textContent = holder ? nameOf(holder) : "";
       if (holder) li.style.setProperty("--pc", colourOf(holder));
       if (id in state.marks) li.style.setProperty("--stamp", colourOf(state.marks[id]));
@@ -483,8 +535,22 @@
 
   function renderDock() {
     const own = !!view;
-    $("makeTools").hidden = mode !== "make" || own;
-    $("playTools").hidden = mode !== "play" && !own;
+    $("pickTools").hidden = !picking;
+    $("makeTools").hidden = mode !== "make" || own || !!picking;
+    $("playTools").hidden = (mode !== "play" && !own) || !!picking;
+    if (picking) {
+      const left = picking.grid.filter(g => g === null).length;
+      $("pickHint").textContent = left ? `${left} square${left === 1 ? "" : "s"} to fill` : "All filled!";
+      $("pickSave").disabled = !!left;
+    }
+    const gs = $("goalSelect");
+    if (gs.options.length !== Object.keys(state.goals || {}).length) {
+      gs.innerHTML = "";
+      for (const [k, label] of Object.entries(state.goals || {})) gs.add(new Option("Win: " + label, k));
+    }
+    gs.value = state.goal || "line";
+    gs.disabled = !(state.isOwner || state.isHost);
+    $("pickCardBtn").disabled = !!state.locked && (!!state.cards[me] || Object.keys(state.marks).length > 0);
     for (const b of $("sizes").querySelectorAll("button")) {
       const on = +b.dataset.size === state.size;
       b.classList.toggle("on", on);
@@ -498,7 +564,7 @@
     for (const id of ["shuffleBtn", "pickBtn", "pasteBtn"]) $(id).disabled = !!state.locked;
     const mine = state.cards[me];
     $("dealBtn").querySelector("span").textContent = mine ? "New card for me" : "My own card";
-    $("dealBtn").disabled = !!state.locked && !!mine;
+    $("dealBtn").disabled = !!state.locked && (!!mine || Object.keys(state.marks).length > 0);
   }
 
   function renderPanel() {
@@ -628,6 +694,15 @@
     const cell = e.target.closest(".sq, .idea");
     if (!cell || !state || cell.classList.contains("editing")) return;
     const id = cell.dataset.id;
+    if (e.target.closest(".sq-call")) {
+      if (state.locked) return note("Calls are locked along with the predictions.");
+      const on = !myCalls().includes(id);
+      if (on && myCalls().length >= (state.maxCalls || 5)) return note(`You've made all ${state.maxCalls || 5} of your calls. Take one back first.`);
+      action("back", { id, on });
+      FX.sound(on ? "chip" : "flick");
+      return;
+    }
+    if (picking) return pickClick(cell, id);
     if (e.target.closest(".sq-del, .idea-del")) {
       if (!state.locked) action("delete", { id });
       return;
@@ -646,6 +721,166 @@
     startEdit(cell);
   }
 
+  // ---- Picking your own card by hand -----------------------------------------------------------
+  function startPicking() {
+    const size = state.size, mid = state.free ? Math.floor(size * size / 2) : -1;
+    if (editing) stopEdit(true);
+    const preds = state.grid.filter(id => id !== FREE && filled(id)).length + state.ideas.length;
+    const need = size * size - (mid >= 0 ? 1 : 0);
+    if (preds < need) return note(`There are ${preds} predictions. Your own ${size}×${size} card needs at least ${need}: add more ideas first.`);
+    picking = { size, grid: Array.from({ length: size * size }, (_, i) => i === mid ? FREE : null) };
+    render();
+  }
+  function pickClick(cell, id) {
+    if (cell.classList.contains("sq")) {
+      const i = +cell.dataset.place.split(":")[1];
+      if (picking.grid[i] && picking.grid[i] !== FREE) { picking.grid[i] = null; FX.sound("flick"); render(); }
+      return;
+    }
+    if (!filled(id)) return;
+    const at = picking.grid.indexOf(id);
+    if (at >= 0) { picking.grid[at] = null; render(); return; }
+    const slot = picking.grid.indexOf(null);
+    if (slot < 0) return note("Your card is full. Tap a square to take it off first.");
+    picking.grid[slot] = id;
+    FX.sound("chip");
+    render();
+  }
+  function pickFill() {
+    const pool = [...state.grid.filter(id => id !== FREE && filled(id)), ...state.ideas].filter(id => !picking.grid.includes(id));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    picking.grid = picking.grid.map(g => g === null ? (pool.pop() || null) : g);
+    FX.sound("deal");
+    render();
+  }
+
+  // ---- Recap: the night in order ---------------------------------------------------------------
+  const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  function recapData() {
+    const times = state.times || {};
+    const stamped = Object.keys(state.marks).filter(id => state.squares[id]).sort((a, b) => (times[a] || 0) - (times[b] || 0));
+    const t0 = stamped.length ? times[stamped[0]] || 0 : 0;
+    const preds = state.grid.filter(id => id !== FREE && filled(id)).length + state.ideas.length;
+    return { stamped, t0, preds, times };
+  }
+  function renderRecap() {
+    const { stamped, t0, preds, times } = recapData();
+    $("recapTitle").textContent = state.title || state.card.name;
+    const last = stamped.length ? times[stamped[stamped.length - 1]] : 0;
+    const mins = t0 && last ? Math.round((last - t0) / 60) : 0;
+    $("recapStats").innerHTML = "";
+    for (const [n, label] of [[`${stamped.length}/${preds}`, "predictions happened"], [Object.keys(state.cards).length + 1, "cards in play"],
+      [(state.places || []).filter(p => p.who).length, "players finished"], [mins ? `${mins} min` : "–", "first to last stamp"]]) {
+      const d = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = n;
+      const sp = document.createElement("span"); sp.textContent = label;
+      d.append(b, sp);
+      $("recapStats").append(d);
+    }
+    const places = $("recapPlaces");
+    places.innerHTML = "";
+    let rank = 0;
+    (state.places || []).forEach(p => {
+      const li = document.createElement("li");
+      li.style.setProperty("--pc", p.who ? colourOf(p.who) : "var(--gold)");
+      const medal = p.who ? (MEDALS[rank] || ordinal(rank + 1)) : "★";
+      if (p.who) rank++;
+      li.innerHTML = `<span class="medal">${medal}</span><b></b><span class="when"></span>`;
+      li.querySelector("b").textContent = p.who === "" ? "The shared card" : (p.who === me ? "You" : nameOf(p.who) || p.name);
+      li.querySelector(".when").textContent = p.at ? clock(p.at) + (t0 ? ` · ${Math.max(0, Math.round((p.at - t0) / 60))} min in` : "") : "";
+      places.append(li);
+    });
+    if (!places.children.length) places.innerHTML = `<li class="muted">Nobody has ${(state.goals || {})[state.goal] || "a line"} yet.</li>`;
+    const scores = $("recapScores");
+    scores.innerHTML = "";
+    (state.scores || []).forEach((r, i) => {
+      const li = document.createElement("li");
+      li.style.setProperty("--pc", colourOf(r.pid));
+      li.innerHTML = `<span class="rank">${i + 1}</span><b></b><span class="pts"></span><span class="why"></span>`;
+      li.querySelector("b").textContent = r.pid === me ? "You" : nameOf(r.pid);
+      li.querySelector(".pts").textContent = r.points + " pts";
+      const calls = ((state.backs || {})[r.pid] || []).length;
+      li.querySelector(".why").textContent = `${r.hits} of ${calls} call${calls === 1 ? "" : "s"} came true` + (r.wrote ? ` · wrote ${r.wrote} that happened` : "");
+      scores.append(li);
+    });
+    if (!scores.children.length) scores.innerHTML = '<li class="muted">Nobody made any calls. Star predictions in Make to call them.</li>';
+    $("scoreHelp").textContent = `A call that happens scores 10 if only you backed it, less the more people did. Writing one that happens: +${state.writerBonus || 3}.`;
+    const tl = $("recapTimeline");
+    tl.innerHTML = "";
+    for (const id of stamped) {
+      const li = document.createElement("li");
+      li.style.setProperty("--stamp", colourOf(state.marks[id]));
+      const who = backersOf(id);
+      li.innerHTML = '<span class="t"></span><span class="dot"></span><div><b></b><span class="meta"></span></div>';
+      li.querySelector(".t").textContent = times[id] ? clock(times[id]) : "";
+      li.querySelector("b").textContent = state.squares[id].text;
+      li.querySelector(".meta").textContent = `stamped by ${state.marks[id] === me ? "you" : nameOf(state.marks[id])}` +
+        (who.length ? ` · called by ${who.map(p => p === me ? "you" : nameOf(p)).join(", ")}` : " · nobody called it");
+      tl.append(li);
+    }
+    if (!stamped.length) tl.innerHTML = '<li class="muted">Nothing stamped yet. Switch to Play during the show and tap what happens.</li>';
+  }
+  function downloadRecap() {
+    const { stamped, times } = recapData();
+    const W = 1200, rows = stamped.length, places = state.places || [], scores = (state.scores || []).slice(0, 8);
+    const H = 300 + Math.max(places.length, scores.length, 1) * 46 + 80 + rows * 44 + 90;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const g = cv.getContext("2d");
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#1b1530"); bg.addColorStop(1, "#0a0912");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = "#e3b341"; g.lineWidth = 8; g.strokeRect(20, 20, W - 40, H - 40);
+    const display = '"Rajdhani", "Segoe UI", Arial, sans-serif', body = 'system-ui, "Segoe UI", sans-serif';
+    const fit = (t, max) => { let s = String(t); while (g.measureText(s).width > max && s.length > 2) s = s.slice(0, -2); return s === String(t) ? s : s + "…"; };
+    g.textBaseline = "middle";
+    g.fillStyle = "#f5d77a"; g.font = `700 60px ${display}`; g.textAlign = "center";
+    g.fillText(fit(state.title || state.card.name, W - 140), W / 2, 90);
+    g.fillStyle = "#cfc6e6"; g.font = `600 26px ${display}`;
+    g.fillText(`${stamped.length} predictions happened · to win: ${(state.goals || {})[state.goal] || "a line"}`, W / 2, 145);
+    g.textAlign = "left";
+    let y = 215;
+    g.fillStyle = "#f5d77a"; g.font = `700 32px ${display}`;
+    g.fillText("FINISHING ORDER", 70, y); g.fillText("WHO CALLED IT", 630, y);
+    y += 50;
+    g.font = `600 26px ${body}`;
+    const top = y;
+    let rk = 0;
+    places.forEach((p, i) => {
+      g.fillStyle = "#fff";
+      const medal = p.who ? (MEDALS[rk] || ordinal(rk + 1)) : "★";
+      if (p.who) rk++;
+      g.fillText(`${medal}  ${fit(p.who === "" ? "The shared card" : nameOf(p.who) || p.name, 380)}`, 70, top + i * 46);
+    });
+    if (!places.length) { g.fillStyle = "#9d93b8"; g.fillText("Nobody finished", 70, top); }
+    scores.forEach((r, i) => {
+      g.fillStyle = "#fff";
+      g.fillText(`${i + 1}. ${fit(nameOf(r.pid), 330)}`, 630, top + i * 46);
+      g.fillStyle = "#f5d77a"; g.textAlign = "right"; g.fillText(r.points + " pts", W - 70, top + i * 46); g.textAlign = "left";
+    });
+    if (!scores.length) { g.fillStyle = "#9d93b8"; g.fillText("No calls made", 630, top); }
+    y = top + Math.max(places.length, scores.length, 1) * 46 + 40;
+    g.fillStyle = "#f5d77a"; g.font = `700 32px ${display}`; g.fillText("WHAT HAPPENED", 70, y);
+    y += 50;
+    g.font = `600 24px ${body}`;
+    for (const id of stamped) {
+      g.fillStyle = "#9d93b8"; g.fillText(times[id] ? clock(times[id]) : "", 70, y);
+      g.fillStyle = colourOf(state.marks[id]); g.beginPath(); g.arc(205, y, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fbf7ee"; g.fillText(fit(state.squares[id].text, W - 330), 230, y);
+      y += 44;
+    }
+    g.fillStyle = "#9d93b8"; g.font = `600 24px ${display}`; g.textAlign = "center";
+    g.fillText("games.aceclan.lol/together/bingo", W / 2, H - 50);
+    cv.toBlob(blob => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = (state.card.slug || "bingo") + "-recap.png";
+      document.body.append(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }, "image/png");
+  }
+
   // ---- Dragging squares and ideas around (Make mode) -------------------------------------------
   let drag = null;
   function placeOf(el) {
@@ -655,6 +890,7 @@
     return null;
   }
   function onDown(e) {
+    if (picking) return;
     if (!state || !canEditIdea(e.target.closest(".sq, .idea") || document.body) || e.button > 0) return;
     const el = e.target.closest(".sq, .idea");
     if (!el || !el.dataset.place || el.classList.contains("editing") || e.target.closest("button, textarea")) return;
@@ -728,6 +964,7 @@
   }
   function download() {
     if (!state) return;
+    if (picking) return note("Save your card first, then download it.");
     const { grid, size, own } = shown();
     const W = 1200, pad = 60, cell = (W - pad * 2) / size;
     const head = size === 5 ? 250 : 170;
@@ -813,6 +1050,7 @@
     });
     for (const b of $("modeSeg").querySelectorAll("button")) b.addEventListener("click", () => {
       if (editing) stopEdit(true);
+      if (picking) { picking = null; note("Picking your card was cancelled."); }
       mode = b.dataset.mode;
       try { localStorage.setItem("ace-bingo-mode:" + room, mode); } catch { /* blocked storage */ }
       if (mode === "make" && view) view = "";
@@ -870,7 +1108,30 @@
       view = me;
       FX.sound("deal");
     });
-    $("downloadBtn").addEventListener("click", download);
+    $("downloadBtn").addEventListener("click", () => mode === "recap" ? downloadRecap() : download());
+    $("recapDownload").addEventListener("click", downloadRecap);
+    $("pickCardBtn").addEventListener("click", startPicking);
+    $("pickFill").addEventListener("click", pickFill);
+    $("pickCancel").addEventListener("click", () => { picking = null; render(); });
+    $("pickSave").addEventListener("click", () => {
+      if (!picking || picking.grid.includes(null)) return;
+      const grid = picking.grid;
+      socket.timeout(6000).emit("action", { type: "own", grid }, (err, res) => {
+        if (err) return note("The server didn't answer. Try again.");
+        if (res && res.error) return note(res.error);
+        picking = null;
+        view = me;
+        FX.sound("deal");
+        render();
+      });
+    });
+    $("goalSelect").addEventListener("change", () => action("goal", { goal: $("goalSelect").value }));
+    $("copyForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = $("copyName").value.trim();
+      if (!name) { $("copyName").focus(); return note('Name the new card first, like "Game Awards 2027".'); }
+      location.href = location.pathname + "?copy=" + encodeURIComponent(room) + "&name=" + encodeURIComponent(name);
+    });
     $("lockBtn").addEventListener("click", () => action("lock", { on: !state.locked }));
     $("clearMarks").addEventListener("click", () => { if (confirmTwice("clearMarks", "Press again to take every stamp off")) action("clear_marks"); });
     $("clearCard").addEventListener("click", () => { if (confirmTwice("clearCard", "Press again to empty the card")) action("clear_card"); });

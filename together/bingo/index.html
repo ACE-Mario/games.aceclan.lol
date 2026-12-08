@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../../shared/site.css?v=20261129">
 <link rel="stylesheet" href="../../shared/room.css?v=20261208w">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261123">
-<link rel="stylesheet" href="style.css?v=20261201">
+<link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body>
 <header class="sitebar">
@@ -83,6 +83,10 @@
       <li><kbd>Size</kbd><div><b>3×3, 4×4 or 5×5</b> With a free middle square on 3×3 and 5×5. Paste a list to fill lots at once.</div></li>
       <li><kbd>Play</kbd><div><b>Stamp it</b> Switch to Play during the show and tap a square when it happens. Everyone's card gets the stamp.</div></li>
       <li><kbd>Mine</kbd><div><b>Your own card</b> Each person can get their own card picked at random from every prediction, and race the others to a line.</div></li>
+      <li><kbd>★</kbd><div><b>Make your calls</b> Star up to five predictions you're sure will happen. When one does you score, more if fewer people backed it. Whoever wrote it gets a bonus too.</div></li>
+      <li><kbd>Win</kbd><div><b>Pick what wins</b> A line, two lines, an X, four corners, the outside edge or the whole card. Everyone is placed 1st, 2nd, 3rd as they finish.</div></li>
+      <li><kbd>Pick</kbd><div><b>Build your own card</b> Pick your own predictions for your card instead of a random one.</div></li>
+      <li><kbd>Recap</kbd><div><b>The night in order</b> Every stamp with its time, the finishing order and who called it, ready to download.</div></li>
       <li><kbd>Lock</kbd><div><b>No changing your mind</b> The card's maker can lock the predictions once the show starts. Stamps still work.</div></li>
       <li><kbd>PNG</kbd><div><b>Share it</b> Download picture saves the card as an image for Discord.</div></li>
     </ul>
@@ -116,7 +120,11 @@
               <svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Make</button>
             <button type="button" data-mode="play" role="tab" aria-selected="false">
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>Play</button>
+            <button type="button" data-mode="recap" role="tab" aria-selected="false">
+              <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>Recap</button>
           </div>
+          <span class="bg-goal" id="goalNote"></span>
+          <span class="bg-callcount" id="callCount" title="Your calls: predictions you say will happen. When one does, you score."></span>
           <div class="bg-views" id="views" aria-label="Whose card"></div>
         </div>
 
@@ -138,6 +146,19 @@
             <span class="bg-brand">ACE<i>.</i>Bingo</span>
           </div>
         </div>
+        <section class="bg-recap" id="recap" hidden aria-label="Recap of the night">
+          <div class="bg-recap-head">
+            <div><p class="bg-eyebrow">The night so far</p><h2 id="recapTitle"></h2></div>
+            <button id="recapDownload" class="btn small-btn" type="button">Download recap</button>
+          </div>
+          <div class="bg-recap-stats" id="recapStats"></div>
+          <div class="bg-recap-cols">
+            <div class="bg-recap-box"><h3>Finishing order</h3><ol id="recapPlaces" class="bg-places"></ol></div>
+            <div class="bg-recap-box"><h3>Who called it</h3><ol id="recapScores" class="bg-scores"></ol>
+              <p class="muted small" id="scoreHelp"></p></div>
+          </div>
+          <div class="bg-recap-box"><h3>What happened, in order</h3><ol id="recapTimeline" class="bg-timeline"></ol></div>
+        </section>
       </div>
 
       <aside class="bg-ideas" id="ideasBox" aria-label="Prediction ideas">
@@ -177,6 +198,18 @@
     <div class="bg-group" id="playTools" hidden>
       <button id="dealBtn" class="tb wide" type="button" title="Get your own card, picked at random from every prediction">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>My own card</span></button>
+      <button id="pickCardBtn" class="tb wide" type="button" title="Build your own card by picking predictions from the list">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg><span>Pick my card</span></button>
+      <label class="bg-goalpick" id="goalPick" title="What wins (the card's maker or the leader can change it)">
+        <span class="sr">What wins</span>
+        <select id="goalSelect"></select>
+      </label>
+    </div>
+    <div class="bg-group" id="pickTools" hidden>
+      <span class="bg-pickhint" id="pickHint"></span>
+      <button id="pickFill" class="btn small-btn" type="button">Fill the rest at random</button>
+      <button id="pickCancel" class="btn small-btn" type="button">Cancel</button>
+      <button id="pickSave" class="btn primary small-btn" type="button">Save my card</button>
     </div>
     <i class="bg-sep" aria-hidden="true"></i>
     <button id="downloadBtn" class="tb" type="button" title="Download the card as a picture" aria-label="Download picture">
@@ -229,6 +262,15 @@
       <p id="cardInfo" class="muted small"></p>
     </div>
     <div class="bg-sec">
+      <h2>Make a copy</h2>
+      <p class="muted small">A new card with the same predictions and size, but no stamps or calls. Good for next year's show.</p>
+      <form id="copyForm" class="row" autocomplete="off">
+        <label class="sr" for="copyName">Name of the new card</label>
+        <input id="copyName" maxlength="40" placeholder="e.g. Game Awards 2027">
+        <button class="btn" type="submit">Copy</button>
+      </form>
+    </div>
+    <div class="bg-sec">
       <h2>What happened</h2>
       <ul id="log" class="bg-log"></ul>
       <a class="link-btn" href="./">All cards</a>
@@ -249,6 +291,6 @@
 <script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
 <script src="../../shared/live.js?v=20261130r"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
-<script src="bingo.js?v=20261201"></script>
+<script src="bingo.js?v=20261209"></script>
 </body>
 </html>
