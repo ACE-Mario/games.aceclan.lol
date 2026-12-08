@@ -88,6 +88,7 @@ class Town(SeatedGame):
     min_players = 4
     max_players = 16
     bots = True
+    bot_fill = 6
     multi = ("extras",)
     lobby_text = "Take a seat. Everyone gets a secret role when the leader starts."
     options = {
