@@ -90,17 +90,21 @@ class Holdem(CasinoTable):
                     self._cash_out(room, s, i)
 
     def _bot_move(self, room, s, i):
-        """Same thinking as the Poker Night bots: play strong hands hard, call fair prices, fold junk."""
+        """Same thinking as the Poker Night bots: chance of winning (dealt out a few hundred times) against
+        the price of a call, with a style per bot and the odd bluff."""
         p = s["seats"][i]
         owe = max(0, s["to_call"] - p["bet"])
         stack, big = p["chips"], s["big"]
         pot = sum(q["put"] for q in s["seats"] if q)
-        st = _rules._strength(p["cards"], s["board"]) + random.uniform(-0.05, 0.05)
+        style = _rules.STYLES[("tight", "loose", "aggro")[sum(map(ord, p["id"])) % 3]]
+        opps = sum(1 for j, q in enumerate(s["seats"]) if q and j != i and q.get("cards") and not q.get("folded"))
+        eq = _rules._equity(p["cards"], s["board"], opps, sims=max(70, 440 // (opps + 1))) + random.uniform(-0.03, 0.03)
+        fair = 1 / (opps + 1)
         can_raise = stack > owe and not (i in s["no_reraise"] and p["acted"])
         r = random.random()
 
         def raise_by(frac):
-            target = s["to_call"] + max(s["min_raise"], int(pot * frac))
+            target = s["to_call"] + max(s["min_raise"], int(max(pot, big * 2) * frac))
             step = max(1, big // 2)
             target = -(-target // step) * step
             if target >= p["bet"] + stack:
@@ -110,22 +114,23 @@ class Holdem(CasinoTable):
         def passive():
             return self._act(room, s, i, "check" if owe == 0 else "call", {})
 
-        fold = lambda: self._act(room, s, i, "fold", {})
-        if st >= 0.75:
-            return raise_by(0.75) if can_raise and r < 0.8 else passive()
-        if st >= 0.55:
-            if owe == 0:
-                return raise_by(0.5) if can_raise and r < 0.5 else passive()
-            return passive() if owe <= max(pot * 0.75, big * 3) else fold()
-        if st >= 0.35:
-            if owe == 0:
-                return raise_by(0.4) if can_raise and r < 0.15 else passive()
-            return passive() if owe <= max(big, pot * 0.35) else fold()
+        if eq >= max(style["value"], fair * 1.9) and can_raise and r < 0.8:
+            return raise_by(style["size"] + (0.3 if eq > 0.85 else 0))
         if owe == 0:
-            return raise_by(0.5) if can_raise and r < 0.06 else passive()      # the odd bluff
-        if s["street"] == "preflop" and owe <= big // 2:
+            if can_raise and eq >= max(0.5, fair * 1.4) and r < 0.55:
+                return raise_by(style["size"] * 0.75)
+            if can_raise and s["street"] != "preflop" and r < style["bluff"]:
+                return raise_by(0.5)
             return passive()
-        return fold()
+        price = owe / (pot + owe)
+        margin = style["call"] + (0.08 if owe > stack * 0.5 else 0)
+        if eq >= price + margin:
+            if can_raise and eq >= max(0.55, fair * 1.6) and r < 0.35:
+                return raise_by(style["size"])
+            return passive()
+        if s["street"] == "preflop" and owe <= big // 2 and eq > 0.25:
+            return passive()
+        return self._act(room, s, i, "fold", {})
 
     # ---- Seating -----------------------------------------------------------------------------
     def act(self, room, s, pid, action, data):
