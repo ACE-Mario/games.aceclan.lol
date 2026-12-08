@@ -635,7 +635,8 @@
   }
 
   const def = {
-    id: "town", name: "Town or village", icon: "house",
+    id: "town", name: "Town", icon: "🏘️",
+    blurb: "A hamlet, village or town: streets, a market square, buildings you walk into (inn, temple, smithy, shops, homes), named NPCs with what they want, a town trouble, a rumours and hooks table, and a hidden pin on the world map.",
     fields: [
       { k: "size", name: "Size", type: "select", values: ["hamlet", "village", "town"], labels: ["Hamlet (44 × 32)", "Village (60 × 42)", "Town (80 × 56)"], def: "village" },
       { k: "name", name: "Name (blank for a random one)", type: "text", def: "" },
