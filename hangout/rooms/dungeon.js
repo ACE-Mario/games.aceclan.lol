@@ -1469,12 +1469,21 @@ export default {
       css();
       const w = document.createElement("div");
       w.className = "dg-flat";
-      w.innerHTML = `<iframe title="ACE Tabletop" allow="autoplay; clipboard-write" src="../together/dnd/?c=${encodeURIComponent(st.slug)}"></iframe>
+      w.innerHTML = `<iframe title="ACE Tabletop" allow="autoplay; clipboard-write" src="../together/dnd/?c=${encodeURIComponent(st.slug)}&from=dungeon"></iframe>
         <button type="button" class="dg-btn dg-back3d" title="Back to the 3D dungeon (only for you)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span>Back to 3D</span></button>
         <p class="dg-fighttag" hidden>⚔ Fight on: 2D till it's over</p>`;
       document.body.appendChild(w);
       w.querySelector(".dg-back3d").addEventListener("click", closeFlat);
       st.flat = w;
+      if (!st.flatMsg) {                                  // V on the 2D map (keys.js) asks to come back to 3D
+        st.flatMsg = true;
+        addEventListener("message", e => {
+          if (e.origin !== location.origin || !e.data || e.data.type !== "ace-dg-3d" || !st.flat) return;
+          const b = st.flat.querySelector(".dg-back3d");
+          if (b && b.hidden) { kit.toast("The fight's on the 2D map until it's over.", 3000); return; }
+          closeFlat();
+        });
+      }
       lockFlat();
       store.set("ace-dg-view", "2d");
       w.querySelector(".dg-back3d span").textContent = view() === "table" ? "Back to 2.5D" : "Back to 3D";
@@ -1510,6 +1519,7 @@ export default {
       walk: '<circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M7 12l3-4 4 1 3 3"/>',
       party: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4.5 4.5 0 0 1 8 0"/>',
       flat: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+      keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
       build: '<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 6.4 15 4l3-1 3 3-1 3-2.4-2.6zM12 9l3 3"/>',
     };
     const btn = (a, label, key, extra = "") => `<button type="button" class="dg-btn" data-a="${a}" ${extra}><svg viewBox="0 0 24 24">${ICON[a]}</svg><span>${label}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
@@ -1524,10 +1534,11 @@ export default {
         ${btn("dice", "Dice", "R", "title=\"Roll dice (everyone sees them land)\" hidden")}
         ${btn("dm", "DM", "", "title=\"DM tools: scenes, fog, the party\" hidden")}
         ${btn("build", "Build", "B", "title=\"Build this map in 3D (it saves into Tabletop)\" hidden")}
-        ${btn("view", "Map", "V", "title=\"Look down on the whole map\" hidden")}
-        <span class="dg-seg" data-seg hidden>${btn("table", "2.5D", "", "title=\"Lean over the map like a table: click a square and your mini walks there\"")}${btn("flat", "2D", "", "title=\"The flat Tabletop map (only for you)\"")}${btn("walk", "Walk", "", "title=\"Walk round in 3D as your avatar\"")}</span>
+        ${btn("view", "Map", "", "title=\"Look down on the whole map\" hidden")}
+        <span class="dg-seg" data-seg hidden>${btn("table", "2.5D", "", "title=\"Lean over the map like a table: click a square and your mini walks there\"")}${btn("flat", "2D", "V", "title=\"The flat Tabletop map (only for you)\"")}${btn("walk", "Walk", "", "title=\"Walk round in 3D as your avatar\"")}</span>
         ${btn("party", "Split up", "", "title=\"The party moves as one token. Split up to move everyone on their own (a fight), regroup to move together again\" hidden")}
         ${btn("leave", "Entrance", "", "title=\"Back to the entrance hall\" hidden")}
+        ${btn("keys", "Keys", "?", "title=\"Keyboard shortcuts\"")}
         <p class="dg-tip" data-tip></p>`;
       document.body.appendChild(hud);
       hud.addEventListener("click", e => {
@@ -1546,6 +1557,7 @@ export default {
         if (k === "table") setView("table");
         if (k === "walk") setView("walk");
         if (k === "party") { const sc = curScene(), P = table.party(); if (sc) send("party", { sc: sc.id, together: !P.together }); }
+        if (k === "keys") keyCard();
         a.blur();
       });
       updateHud();
@@ -1583,14 +1595,42 @@ export default {
         : dm ? (sc && sc.fog ? "Shaded squares: the players haven't seen them yet" : "Click a token to run it") : "";
       tip.hidden = !tip.textContent;
     }
+    // One set of keys for the 2D table and this dungeon: together/dnd/keys.js has the list and the "?" card.
+    function keyCard() {
+      const show = () => window.ACE_KEYS.toggle("3d", !!(st.S && st.S.dm));
+      if (window.ACE_KEYS) return show();
+      const s = document.createElement("script");
+      s.src = "../together/dnd/keys.js?v=20261208k";
+      s.onload = show;
+      document.head.appendChild(s);
+    }
+    function sheetPanel() {
+      if (!st.slug) return;
+      css();
+      const p = kit.panel({ title: "Your character", wide: true,
+        html: `<iframe class="dg-sheetframe" title="Character sheet" src="../sheet/?c=${encodeURIComponent(st.slug)}"></iframe>` });
+      const onMsg = e => { if (e.origin === location.origin && e.data && e.data.type === "ace-sheet-close") { p.close(); window.focus(); } };
+      addEventListener("message", onMsg);
+      const frame = p.el.querySelector("iframe");
+      const gone = new MutationObserver(() => { if (!frame.isConnected) { removeEventListener("message", onMsg); gone.disconnect(); } });
+      gone.observe(document.body, { childList: true });
+    }
     function onKey(e) {
       if (!st.here || st.flat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (document.querySelector(".panel-wrap:not([hidden])")) return;
+      if (e.key === "?") { e.preventDefault(); keyCard(); return; }
       const k = e.key.toLowerCase();
-      if (k === "v" && st.inLevel) { e.preventDefault(); mapView(); }      // T and M are the Hangout's chat and mute
+      if (builder.on && k === "v") { e.preventDefault(); mapView(); return; }   // building: V looks down from above
+      if (k === "v" && st.slug && st.S) { e.preventDefault(); openFlat(); }       // 3D <-> 2D map (V on the 2D map comes back)
       if (k === "r" && st.inLevel && st.S) { e.preventDefault(); dicePanel(); }
+      if (k === "c" && st.S) { e.preventDefault(); sheetPanel(); }       // (the Hangout's crouch isn't needed down here)
+      if (k === "n" && st.S && st.S.init && (st.S.init.list || []).length) {
+        e.preventDefault();
+        if (!e.shiftKey) send("init_next", {});                          // the server only lets a player end their own turn
+        else if (st.S.dm) send("init_prev", {});
+      }
       if (k === "b" && st.S && st.S.dm && (st.inLevel || !st.sig)) { e.preventDefault(); builder.toggle(); }
     }
 
@@ -1762,6 +1802,7 @@ body.touch .dg-btn{width:40px;padding:0;justify-content:center}
 .dg-flat{position:fixed;inset:0;z-index:80;background:#0b0a09}
 .dg-flat [hidden]{display:none!important}
 .dg-flat iframe{width:100%;height:100%;border:0;display:block}
+.dg-sheetframe{width:min(900px,86vw);height:76vh;border:0;display:block;border-radius:10px;background:#0b0a09}
 .dg-fighttag{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:81;margin:0;padding:6px 14px;border-radius:999px;background:rgba(150,30,25,.92);color:#ffe9d6;font:600 13px/1.3 system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .dg-check{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin-top:4px}
 .dg-back3d{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:81;background:linear-gradient(#d99a43,#a8661f)!important;color:#1d1006!important;border-color:#f0b463!important;

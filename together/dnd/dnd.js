@@ -22,6 +22,8 @@
   // Inside the ACE Hangout's Tabletop room (hangout/rooms/tabletop.js) the page sits in a frame: the 3D table copies this
   // canvas onto its top ("table view": just the map, filling the frame), and Play shows the page as it is.
   const EMBED = (q => q.get("embed") === "1" && q.get("table") === "3d")(new URLSearchParams(location.search));
+  // The 2D map opened from the Hangout Walk-in Dungeon (V or "Back to 3D" goes back there)
+  const IN_DUNGEON = new URLSearchParams(location.search).get("from") === "dungeon" && parent !== window;
   let tableView = EMBED, paints = 0;
   const embedHooks = [];
   const MONSTERS = [
@@ -2723,6 +2725,7 @@
       if (!$("worldMap").hidden) return closeModal("worldMap");
       if (act) return cancelAct();
       if (wallPts) { wallPts = null; return redraw(); }
+      if (tool !== "select") { setTool("select"); return; }   // Esc puts the tool down (V used to)
       selectToken(null);
       return;
     }
@@ -2735,14 +2738,25 @@
       return;
     }
     if (e.key === " ") { spaceDown = true; e.preventDefault(); return; }
-    const keys = { v: "select", r: "ruler", d: "draw", e: "erase", g: "ping", f: "fog", w: "walls", b: "build", l: "lib", k: "script" };
+    // One set of keys for the 2D table and the 3D Walk-in Dungeon: the list (and the "?" card) is in keys.js.
+    if (window.ACE_KEYS && ACE_KEYS.isHelp(e)) { e.preventDefault(); ACE_KEYS.toggle(IN_DUNGEON ? "2d-in-3d" : "2d", isDm()); return; }
+    if (e.altKey) return;
+    const keys = { u: "ruler", d: "draw", x: "erase", g: "ping", f: "fog", w: "walls", b: "build", l: "lib", k: "script" };
     const k = e.key.toLowerCase();
-    if (keys[k] && !e.ctrlKey && !e.metaKey && (!"fwblk".includes(k) || isDm())) {
-      if (mode === "play" && TOOL_MODE[keys[k]]) { note("That's for Map making, Scripting or Tokens. Pick that tab at the top first."); return; }   // DM play: no stray map edits
+    const plain = !e.ctrlKey && !e.metaKey;
+    if (k === "r" && plain && tool === "build" && build.mode === "prop") { build.rot = (build.rot + 1) % 4; renderToolOpts(); return redraw(); }
+    if ((k === "[" || k === "]") && plain && tool === "build" && (build.mode === "brush" || build.mode === "erase")) {
+      const sizes = [1, 2, 3, 5], i = sizes.indexOf(build.brush);
+      build.brush = sizes[Math.max(0, Math.min(sizes.length - 1, (i < 0 ? 0 : i) + (k === "]" ? 1 : -1)))];
+      renderToolOpts();
+      return redraw();
+    }
+    if (plain && hotKey(k, e)) { e.preventDefault(); return; }
+    if (keys[k] && plain && (!"fwblk".includes(k) || isDm())) {
+      if (mode === "play" && TOOL_MODE[keys[k]] && k !== "b") { note("That's for Map making, Scripting or Tokens. Pick that tab at the top first (B goes straight to building)."); return; }   // DM play: no stray map edits
       setTool(keys[k]);
       return;
     }
-    if (k === "t" && tool === "build" && build.mode === "prop") { build.rot = (build.rot + 1) % 4; renderToolOpts(); return redraw(); }
     if (k === "a" && (e.ctrlKey || e.metaKey)) {             // select every token you can move
       e.preventDefault();
       picked.clear();
@@ -2768,6 +2782,32 @@
     }
   });
   addEventListener("keyup", e => { if (e.key === " ") spaceDown = false; });
+  // The keys that do the same thing here and in the 3D dungeon (keys.js): R dice, C sheet, N turn, V 3D.
+  function hotKey(k, e) {
+    if (k === "r" && FEAT.dice) {                         // roll: open the dice box, cursor in it
+      setPanel(true);
+      setTab("chat");
+      const i = $("chatInput");
+      if (i) { i.focus(); i.select(); }
+      return true;
+    }
+    if (k === "c" && FEAT.sheets) {                       // your character sheet (DM: the party list)
+      const mine = S.chars.filter(c => c.owner === me);
+      if (isDm() && !mine.length) { setPanel(true); setTab("party"); return true; }
+      if (mine.length) openSheet((mine.find(c => sheetOn(c)) || mine[0]).id);
+      else openSheet(null, "build");
+      return true;
+    }
+    if (k === "n" && FEAT.turns && S.init && S.init.list.length) {
+      if (e.shiftKey) { if (isDm()) action("init_prev"); }
+      else action("init_next");                           // the server only lets a player end their own turn
+      return true;
+    }
+    if (k === "v" && IN_DUNGEON) { try { parent.postMessage({ type: "ace-dg-3d" }, location.origin); } catch { /* not framed */ } return true; }
+    return false;
+  }
+  // a character that has a token on the scene you're looking at comes first
+  const sheetOn = c => { const sc = scene(); return !!sc && sc.tokens.some(t => t.char === c.id); };
 
   // ---- Tools ---------------------------------------------------------------------------------
   function showMode() {
@@ -3612,7 +3652,7 @@
       }
       box.append(grid);
       const r = row();
-      r.append(btn("Turn (T)", "btn small-btn", () => { build.rot = (build.rot + 1) % 4; redraw(); }));
+      r.append(btn("Turn (R)", "btn small-btn", () => { build.rot = (build.rot + 1) % 4; redraw(); }));
       box.append(r);
       const hid = document.createElement("label");
       hid.className = "check";
@@ -3884,6 +3924,7 @@
   }
   function initCheat() {
     $("cheatBtn").addEventListener("click", () => { cheatOpen = !cheatOpen; renderCheat(); });
+    $("keysBtn").addEventListener("click", () => window.ACE_KEYS && ACE_KEYS.toggle(IN_DUNGEON ? "2d-in-3d" : "2d", isDm()));
     $("cheat").addEventListener("click", e => {
       if (e.target.closest("[data-close]")) { cheatOpen = false; return renderCheat(); }
       const li = e.target.closest("li"), sc = scene();

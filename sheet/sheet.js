@@ -293,6 +293,13 @@
     });
   });
 
+  // Opened with C in the Hangout's 3D dungeon (a frame): Esc closes it there, like every other window
+  if (parent !== window) addEventListener("keydown", e => {
+    const a = document.activeElement;
+    if (e.key !== "Escape" || e.defaultPrevented || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    try { parent.postMessage({ type: "ace-sheet-close" }, location.origin); } catch { /* not ours */ }
+  });
+
   AceSheet.data().catch(() => {});
   if (slug && AceLive.name()) join(); else showPick();
 })();
