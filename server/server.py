@@ -582,7 +582,12 @@ def cors(resp):
 
 @app.route("/health")
 def health():
-    return jsonify(ok=True, games=list(GAMES), rooms=len(rooms))
+    """Also says how many people are connected and how many games are mid-play, so the PC's
+    auto deploy (G:\\AceClan\\tools\\auto_deploy.py) waits for a quiet moment before restarting."""
+    with lock:
+        players = sum(1 for room in rooms.values() for p in room.players.values() if p["sids"] and not p.get("bot"))
+        playing = sum(1 for room in rooms.values() if closes_when_empty(room) and in_progress(room))
+    return jsonify(ok=True, games=list(GAMES), rooms=len(rooms), players=players, playing=playing)
 
 
 @app.route("/api/casino/tables")
