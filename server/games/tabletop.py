@@ -95,7 +95,8 @@ DM_PROPS = ("trap",)                                # players never get these, u
 # The DM's list of ready tokens to drag onto the map, by kind. A campaign starts with a few of each.
 LIB_CATS = ("enemy", "boss", "npc")
 LIB_COLOUR = {"enemy": "#e5484d", "boss": "#8e4ec6", "npc": "#2f9e44"}
-LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img")
+LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img", "voice", "npc", "icon")
+NPC_KEYS = (("race", 20), ("age", 10), ("job", 20), ("look", 200), ("quirk", 200), ("motive", 200), ("secret", 200))  # the NPC generator's words
 MAX_LIB = 200
 STARTER_LIB = (                   # name, kind, HP, AC, initiative bonus, size
     ("Bandit", "enemy", 11, 12, 1, 1), ("Goblin", "enemy", 7, 15, 2, 1), ("Skeleton", "enemy", 13, 13, 2, 1),
@@ -683,6 +684,184 @@ class Tabletop:
         if isinstance(camp.get("scenes"), dict) and not isinstance(camp.get("order"), list):
             camp["order"] = list(camp["scenes"])
 
+    def _gen_add(self, s, data):
+        """Scenes made by a generator in the page (dungeon, town, wilderness), in the campaign-file shape but as
+        lists, with their own keys for links between them: stairs and triggers ("to"), loot ("items"), door keys
+        and world map places ("sc"). They're added to the campaign with fresh ids, or the first one replaces the
+        map of the scene in "replace" (the party's tokens stay). Checked like a campaign file: all or nothing."""
+        scenes = data.get("scenes")
+        if not isinstance(scenes, list) or not scenes or len(scenes) > 12:
+            return "The generator didn't make anything."
+        replace = s["scenes"].get(str(data.get("replace") or "")) if data.get("replace") else None
+        if len(s["scenes"]) + len(scenes) - (1 if replace else 0) > MAX_SCENES:
+            return f"A campaign can have {MAX_SCENES} scenes. Delete some first."
+        items = data.get("items") if isinstance(data.get("items"), list) else []
+        if len(s["items"]) + len(items) > 400:
+            return "The campaign has too many items for that."
+        ids = {}                                       # the generator's keys -> real ids
+        for i, g in enumerate(scenes):
+            if not isinstance(g, dict):
+                return "The generator made a broken scene."
+            ids[str(g.get("key") or f"scene{i}")] = replace["id"] if (replace and i == 0) else new_id()
+        item_ids = {str(it.get("key") or f"item{i}"): new_id() for i, it in enumerate(items) if isinstance(it, dict)}
+        made, loot_later = [], []
+        for i, g in enumerate(scenes):
+            cols, rows = num(g.get("cols"), 6, MAX_GRID), num(g.get("rows"), 6, MAX_GRID)
+            tiles = str(g.get("tiles") or "")
+            if not cols or not rows or len(tiles) != cols * rows or set(tiles) - set(TILES):
+                return "The generator made a broken map."
+            wl = str(g.get("wl") or "")
+            if len(wl) != len(tiles) or set(wl) - {"0", "1"}:
+                wl = "1" * len(tiles)
+            sid = ids[str(g.get("key") or f"scene{i}")]
+            sc = self._scene(line(g.get("name"), 40) or "Generated map", cols, rows)
+            sc.update(id=sid, tiles=tiles, wl=wl, fog=bool(g.get("fog", True)), auto=bool(g.get("fog", True)))
+            sp = g.get("spawn")
+            if isinstance(sp, dict):
+                x, y = num(sp.get("x"), 0, cols - 1), num(sp.get("y"), 0, rows - 1)
+                if x is not None and y is not None:
+                    sc["spawn"] = {"x": x, "y": y, "w": num(sp.get("w"), 1, cols - x) or 1, "h": num(sp.get("h"), 1, rows - y) or 1}
+            cell = lambda d: (num(d.get("x"), 0, cols - 1), num(d.get("y"), 0, rows - 1))
+            for pr in (g.get("props") if isinstance(g.get("props"), list) else [])[:MAX_PROPS]:
+                if not isinstance(pr, dict) or pr.get("k") not in PROPS:
+                    continue
+                x, y = cell(pr)
+                if x is None or y is None:
+                    continue
+                q = {"id": new_id(), "k": pr["k"], "x": x, "y": y, "r": num(pr.get("r"), 0, 3) or 0, "hidden": bool(pr.get("hidden"))}
+                for key, n in (("name", 40), ("text", 1000), ("dm", 1000)):
+                    if pr.get(key):
+                        q[key] = line(pr[key], n) if n == 40 else text(pr[key], n)
+                if pr.get("to") is not None:
+                    q["to"] = ids.get(str(pr["to"])) or (str(pr["to"]) if str(pr["to"]) in s["scenes"] else None)
+                    q["open"] = bool(pr.get("open", True)) and bool(q["to"])
+                sc["props"][q["id"]] = q
+                lo = pr.get("loot")
+                if pr["k"] == "chest" and isinstance(lo, dict) and hasattr(self, "_loot_chest"):
+                    loot_later.append((sid, x, y, lo, q.get("name") or "Chest"))
+            for lb in (g.get("labels") if isinstance(g.get("labels"), list) else [])[:MAX_LABELS]:
+                if isinstance(lb, dict) and lb.get("text"):
+                    x, y = num(lb.get("x"), 0, cols, 2), num(lb.get("y"), 0, rows, 2)
+                    if x is not None and y is not None:
+                        k = new_id()
+                        sc["labels"][k] = {"id": k, "x": x, "y": y, "text": line(lb["text"], 40), "dm": bool(lb.get("dm"))}
+            tok_ids = {}
+            for j, t in enumerate((g.get("tokens") if isinstance(g.get("tokens"), list) else [])[:MAX_TOKENS]):
+                if not isinstance(t, dict):
+                    continue
+                x, y = cell(t)
+                if x is None or y is None:
+                    continue
+                k = new_id()
+                tok_ids[str(t.get("key") or f"tok{j}")] = k
+                cat = t.get("cat") if t.get("cat") in LIB_CATS else "enemy"
+                q = {"id": k, "name": "Monster", "x": x, "y": y, "size": 1, "c": LIB_COLOUR[cat], "img": None, "hp": None, "mhp": None,
+                     "ac": None, "init": None, "conds": [], "hidden": False, "showhp": False, "owner": None, "char": None, "note": ""}
+                self._token_fields(s, q, {key: t[key] for key in ("name", "c", "size", "mhp", "ac", "init", "speed", "note", "icon",
+                                                                  "stats", "voice", "hidden") if key in t}, True)
+                q["hp"] = q["mhp"]
+                if t.get("model"):                     # the 3D creature kind (Walk-in Dungeon)
+                    q["model"] = line(t["model"], 40)
+                sc["tokens"][k] = q
+            for tr in (g.get("trig") if isinstance(g.get("trig"), list) else [])[:MAX_TRIGS]:
+                if not isinstance(tr, dict):
+                    continue
+                k = new_id()
+                q = {"id": k, "name": line(tr.get("name"), 40) or "Trigger", "when": tr.get("when") if tr.get("when") in TRIG_WHEN else "enter",
+                     "do": tr.get("do") if tr.get("do") in TRIG_DO else "tell", "who": "all" if tr.get("who") == "all" else "them",
+                     "once": bool(tr.get("once", True)), "used": False, "seen": False, "inside": [], "pending": None,
+                     "ask": bool(tr.get("ask")), "text": text(tr.get("text") or "", 1000), "to": None, "tok": None,
+                     "x": 0, "y": 0, "w": 1, "h": 1}
+                if tr.get("tok") is not None:
+                    q["tok"] = tok_ids.get(str(tr["tok"]))
+                    if not q["tok"]:
+                        continue
+                    if q["when"] == "enter":
+                        q["when"] = "see"
+                else:
+                    x, y = cell(tr)
+                    if x is None or y is None:
+                        continue
+                    q.update(x=x, y=y, w=num(tr.get("w"), 1, cols - x) or 1, h=num(tr.get("h"), 1, rows - y) or 1)
+                if tr.get("to") is not None:
+                    q["to"] = ids.get(str(tr["to"])) or (str(tr["to"]) if str(tr["to"]) in s["scenes"] else None)
+                if isinstance(tr.get("items"), list):
+                    q["items"] = [item_ids[str(i)] for i in tr["items"][:MAX_ITEMS] if str(i) in item_ids]
+                g2 = tr.get("tgt")
+                if isinstance(g2, dict):
+                    gx, gy = cell(g2)
+                    if gx is not None and gy is not None:
+                        q["tgt"] = {"x": gx, "y": gy, "w": num(g2.get("w"), 1, cols - gx) or 1, "h": num(g2.get("h"), 1, rows - gy) or 1}
+                if q["do"] in ("reveal", "open") and q["tok"] and not q.get("tgt"):
+                    q["do"] = "tell"
+                sc["trig"][k] = q
+            locked = {str(v) for v in (g.get("locked") if isinstance(g.get("locked"), list) else [])[:MAX_AUTO_WALLS]}
+            keys = g.get("keys") if isinstance(g.get("keys"), dict) else {}
+            self._auto_walls(sc)
+            for w in sc["walls"].values():
+                if w.get("auto") and w.get("door"):
+                    w["locked"] = w.get("tile") in locked or str(keys.get(w.get("tile"))) in item_ids
+                    if str(keys.get(w.get("tile"))) in item_ids:
+                        w["key"] = item_ids[str(keys[w["tile"]])]
+            made.append(sc)
+        # all checked: now change the campaign
+        for i, it in enumerate(items):
+            if not isinstance(it, dict):
+                continue
+            k = item_ids[str(it.get("key") or f"item{i}")]
+            s["items"][k] = {"id": k, "name": line(it.get("name"), 60) or "Something", "text": text(it.get("text") or "", 2000),
+                             "kind": it.get("kind") if it.get("kind") in ITEM_KINDS else "item", "img": None, "given": False}
+        for i, sc in enumerate(made):
+            if replace and i == 0:
+                keep = {k: t for k, t in replace["tokens"].items() if self._pc(t)}
+                for k in ("cols", "rows", "tiles", "wl", "seen", "props", "labels", "trig", "walls", "spawn", "fog", "auto"):
+                    replace[k] = sc[k]
+                replace["img"], replace["hp"] = None, {}
+                for t in keep.values():
+                    t["x"], t["y"] = min(t["x"], sc["cols"] - 1), min(t["y"], sc["rows"] - 1)
+                replace["tokens"] = {**sc["tokens"], **keep}
+                sc = replace
+            else:
+                s["scenes"][sc["id"]] = sc
+                s["order"].append(sc["id"])
+            self._reveal(sc)
+        for n in (data.get("notes") if isinstance(data.get("notes"), list) else [])[:10]:
+            if isinstance(n, dict) and len(s["notes"]) < MAX_NOTES:
+                k = new_id()
+                s["notes"][k] = {"id": k, "title": line(n.get("title"), 60) or "Generated", "text": text(n.get("text") or "", 20000),
+                                 "shared": bool(n.get("shared"))}
+        marks = s["world"].setdefault("marks", {})
+        for m in (data.get("marks") if isinstance(data.get("marks"), list) else [])[:20]:
+            if isinstance(m, dict) and len(marks) < MAX_MARKS:
+                mx, my = num(m.get("x"), 0, 1, 4), num(m.get("y"), 0, 1, 4)
+                if mx is None or my is None:
+                    continue
+                k = new_id()
+                sc_ = ids.get(str(m.get("sc"))) or (str(m.get("sc")) if str(m.get("sc")) in s["scenes"] else None)
+                marks[k] = {"id": k, "x": mx, "y": my, "name": line(m.get("name"), 40) or "Somewhere", "sc": sc_,
+                            "shown": bool(m.get("shown", True))}
+                if m.get("text"):
+                    marks[k]["text"] = text(m["text"], 1000)
+        if loot_later:                                 # chests filled from the treasure tables (treasure.py), when they're there
+            try:
+                from . import treasure
+            except ImportError:
+                treasure = None
+            for sid, x, y, lo, name in loot_later if treasure else []:
+                try:
+                    kind = "hoard" if lo.get("kind") == "hoard" else "pocket"
+                    self._loot_chest(s, s["scenes"][sid], x, y, treasure.roll(num(lo.get("lvl"), 1, 20) or 1, kind), name=name)
+                except Exception:
+                    pass
+        if hasattr(self, "_add_shop"):                 # shops a town brings (the shop keepers' stock)
+            for sh in (data.get("shops") if isinstance(data.get("shops"), list) else [])[:12]:
+                if isinstance(sh, dict):
+                    try:
+                        self._add_shop(s, sh.get("kind"), sh.get("size"), name=sh.get("name"), keeper=sh.get("keeper"))
+                    except Exception:
+                        pass
+        return None                                    # (not a dict: a dict reply isn't saved or sent to everyone)
+
     def _fix(self, s):
         """Fill in anything an older save (or an imported file) is missing."""
         if not s["order"]:
@@ -749,6 +928,69 @@ class Tabletop:
                for slug, m in _campaigns().items()]
         out.sort(key=lambda c: (-c["online"], -c["updated"]))
         return {"campaigns": out, "max": MAX_CAMPAIGNS}
+
+    def party(self, s, online=()):
+        """Jerry's DM party screen: the numbers a DM keeps an eye on for each character (HP, AC, passive
+        Perception, spell slots, conditions), plus any player at the table who has no sheet yet. online is the
+        player ids connected right now. Conditions live on tokens, so they come from the character's token on
+        the active scene (or any scene, if it has none there)."""
+        names = s.get("names") or {}
+        scenes = [s["scenes"][s["active"]]] if s.get("active") in s["scenes"] else []
+        scenes += [sc for sid, sc in s["scenes"].items() if sid != s.get("active")]
+
+        def token_for(match):
+            for i, sc in enumerate(scenes):
+                for t in sc["tokens"].values():
+                    if match(t):
+                        return t, i == 0, sc.get("name") or ""
+            return None, False, ""
+
+        def mod(v):
+            return (int(v or 10) - 10) // 2
+
+        out, has_sheet = [], set()
+        for ch in s["chars"].values():
+            abil = ch.get("abil") or {}
+            level = int(ch.get("level") or 1)
+            pb = ch["pb"] if ch.get("pb") is not None else 2 + (level - 1) // 4
+            skills, expert = ch.get("skills") or [], ch.get("expert") or []
+            pp = 10 + mod(abil.get("wis")) + (pb * (2 if "perception" in expert else 1) if "perception" in skills else 0)
+            if isinstance(ch.get("pp"), int):                    # the sheet's own override (character sheets work)
+                pp = ch["pp"]
+            t, here, where = token_for(lambda t, cid=ch["id"]: t.get("char") == cid)
+            owner = ch.get("owner")
+            has_sheet.add(owner)
+            out.append({"id": ch["id"], "name": ch.get("name") or "Character", "kind": ch.get("kind") or "",
+                        "level": level, "c": ch.get("c") or "#3e63dd", "img": ch.get("img"),
+                        "owner": owner, "player": names.get(owner, ""), "online": owner in online,
+                        "dm": bool(owner) and self.is_dm(s, owner),
+                        "hp": ch.get("hp"), "mhp": ch.get("mhp"), "thp": ch.get("thp") or 0, "ac": ch.get("ac"),
+                        "pp": pp, "slots": [list(p) for p in (ch.get("slots") or [])],
+                        "conds": list(ch["conds"]) if isinstance(ch.get("conds"), list)
+                        else list(t.get("conds") or []) if t else [], "ds": ch.get("ds") or [0, 0],
+                        "res": [{"n": r.get("n"), "max": r.get("max"), "used": r.get("used")}
+                                for r in (ch.get("res") or []) if isinstance(r, dict)],
+                        "insp": bool(ch.get("insp")), "token": bool(t), "here": here, "scene": where})
+        for pid, pname in names.items():
+            if pid in has_sheet or self.is_dm(s, pid):
+                continue
+            t, here, where = token_for(lambda t, pid=pid: t.get("owner") == pid and not t.get("char"))
+            if not t and pid not in online:
+                continue
+            out.append({"id": "p:" + pid, "name": t["name"] if t else pname, "kind": "", "level": None,
+                        "c": t["c"] if t else "#6e6e6e", "img": t.get("img") if t else None, "owner": pid,
+                        "player": pname, "online": pid in online, "dm": False, "nosheet": True,
+                        "hp": t.get("hp") if t else None, "mhp": t.get("mhp") if t else None, "thp": 0,
+                        "ac": t.get("ac") if t else None, "pp": None, "slots": [],
+                        "conds": list(t.get("conds") or []) if t else [], "ds": [0, 0], "insp": False,
+                        "token": bool(t), "here": here, "scene": where})
+        out.sort(key=lambda e: (bool(e.get("nosheet")), not e["online"], e["name"].lower()))
+        sc = s["scenes"].get(s.get("active")) or {}
+        ini = s.get("init") if isinstance(s.get("init"), dict) else {}
+        cur = next((e for e in ini.get("list") or [] if e.get("id") == ini.get("cur")), None)
+        return {"name": s.get("name") or s.get("slug"), "slug": s.get("slug"), "scene": sc.get("name") or "",
+                "party": out, "online": sorted(names.get(p, "") for p in online if p in names),
+                "round": ini.get("round") or 0, "turn": cur.get("name") if cur else None}
 
     def asset(self, key):
         """(file path, mime type) for /api/dnd/asset/<slug>/<id>.<ext>, or None."""
@@ -1222,6 +1464,8 @@ class Tabletop:
         if dm:
             if "voice" in d:                            # how an NPC talks: a reminder for the DM, never sent to players
                 t["voice"] = line(d["voice"], 150)
+            if "npc" in d:                              # the NPC generator's race, job, wants and secret: DM only too
+                t["npc"] = self._npc_fields(d["npc"])
             if "hidden" in d:
                 t["hidden"] = bool(d["hidden"])
             if "showhp" in d:
@@ -1234,6 +1478,15 @@ class Tabletop:
             x, y = num(d.get("x", t.get("x")), -50, MAX_GRID + 50, 2), num(d.get("y", t.get("y")), -50, MAX_GRID + 50, 2)
             if x is not None and y is not None:
                 t["x"], t["y"] = x, y
+
+    @staticmethod
+    def _npc_fields(d):
+        if not isinstance(d, dict):
+            return None
+        out = {k: line(d.get(k), n) for k, n in NPC_KEYS}
+        face = num(d.get("face"), 0, 2 ** 31)
+        out["face"] = int(face) if face is not None else 1
+        return out
 
     def _hp_of(self, s, t):
         """A token linked to a character shows the sheet's HP and AC."""
@@ -1789,6 +2042,31 @@ class Tabletop:
                      name=re.sub(r"\s+\d+$", "", t["name"]) or t["name"], mhp=mhp if mhp is not None else hp, ac=ac)
             lib[e["id"]] = e
             return None
+        if action == "npc_save":                      # the NPC generator: a new NPC on the list, or changes to one
+            if not dm:
+                return need_dm
+            lib = s.setdefault("lib", {})
+            eid = str(data.get("id", ""))
+            e = lib.get(eid)
+            if e is None:
+                if len(lib) >= MAX_LIB:
+                    return f"The list can hold {MAX_LIB} tokens. Take some off first."
+                if not re.fullmatch(r"[A-Za-z0-9]{8,16}", eid):
+                    eid = new_id()
+                e = {"id": eid, "cat": "npc", "c": LIB_COLOUR["npc"], "size": 1, "mhp": 4, "ac": 10, "init": 0, "img": None}
+            npc = self._npc_fields(data.get("npc"))
+            if not npc:
+                return "Couldn't read that NPC."
+            if data.get("src"):
+                pic, err = self._store_image(s, data["src"])
+                if err:
+                    return err
+                e["img"] = pic
+            e.update(name=line(data.get("name"), 40) or "Stranger", c=colour(data.get("c"), e.get("c") or LIB_COLOUR["npc"]),
+                     voice=line(data.get("voice"), 150), npc=npc)
+            lib[eid] = e
+            self._tidy_assets(s)
+            return None
         if action == "enc_set":                       # random encounters: the party's level and how hard a fight
             if not dm:
                 return need_dm
@@ -1960,6 +2238,10 @@ class Tabletop:
             if not dm:
                 return need_dm
             return {"camp": self._export(s)}
+        if action == "gen_add":                       # a map generator's result: new scenes (or this one's map), tokens, triggers, loot
+            if not dm:
+                return need_dm
+            return self._gen_add(s, data)
         if action == "import_part":                   # a campaign file, sent in pieces; the last one loads it
             if not dm:
                 return need_dm
@@ -2805,6 +3087,7 @@ class Tabletop:
             if not dm:
                 v.pop("stats", None)
                 v.pop("voice", None)
+                v.pop("npc", None)
             if not dm and not self._pc(t) and not t.get("showhp"):
                 # players see how hurt a monster looks, not its numbers
                 v["hp"] = v["mhp"] = v["ac"] = v["init"] = None
