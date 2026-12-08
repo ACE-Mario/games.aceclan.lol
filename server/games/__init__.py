@@ -1,6 +1,7 @@
 """Games the live server can host. Add a new game by writing a module like agents.py
 (new_state, default_seat, handle, view) and listing it here. Seated turn-based games can
 build on base.SeatedGame, which already handles the lobby, seats and admin panel."""
+from .acechess import AceChess
 from .acedle import Acedle
 from .agents import Agents
 from .bigboard import BigBoard
@@ -34,6 +35,7 @@ from .studio import Studio
 from .summit import Summit
 from .tabletop import Tabletop
 from .town import Town
+from .townsquare import TownSquare
 from .trivia import Trivia
 from .whoami import WhoAmI
 
@@ -41,4 +43,4 @@ GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Ske
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), Hangout(), HangoutBuild(),
-                            Studio())}
+                            Studio(), TownSquare(), AceChess())}

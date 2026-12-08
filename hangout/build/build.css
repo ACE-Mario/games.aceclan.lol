@@ -101,3 +101,9 @@ body.touch .bm-side { top: auto; bottom: calc(max(10px, env(safe-area-inset-bott
 body.touch.building .use-prompt, body.touch.building .chat-log, body.touch.building .dock { bottom: revert-layer; }
 body.touch .bm-mini { top: calc(max(10px, env(safe-area-inset-top)) + 56px); bottom: auto; }
 .bm-side .btn { padding: 9px 12px; font-size: 14px; letter-spacing: .04em; }
+
+/* Minecraft import (the Minecraft Import Room) */
+.bm-import { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px 4px; max-width: 520px; }
+.bm-import p { margin: 0; font-size: 13px; line-height: 1.35; opacity: .9; }
+.bm-import .bm-busy { color: #ffd43b; font-weight: 600; }
+.bm-import a { color: #a78bfa; }
