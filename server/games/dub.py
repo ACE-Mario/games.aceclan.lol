@@ -45,7 +45,8 @@ SHOW_GAP = 1.6                     # seconds between dubs in the premiere
 SHOW_LEAD = 4.0                    # the first dub starts this long after the premiere begins (time to download)
 VOTE_POINTS = 400
 FAV_POINTS = 200
-MAX_TAKE_BYTES = 1_600_000         # a WAV of one line (22 kHz mono 16-bit is 44 KB a second)
+MAX_TAKE_BYTES = 1_600_000         # a WAV of one line: up to 48 kHz mono 16-bit, 96 KB a second; the longest
+                                   # take (a 10 s clip line plus 2.8 s around it) is about 1.25 MB
 MAX_CLIP_BYTES = 40_000_000
 MAX_CLIP_SECONDS = 60
 MAX_CLIPS = 80

@@ -3,7 +3,8 @@
 //   DubEngine.audio()                         the shared AudioContext (call from a click first)
 //   new DubEngine.Screen(canvas)              draws a scene (ACE original) or a clip (video) at any moment
 //   DubEngine.play(screen, opts)              plays a scene with takes, sound effects and (clips) the video
-//   DubEngine.Mic                             the microphone: open(), level/pitch live, capture(from, to)
+//   DubEngine.Mic                             the microphone: open(), level/pitch live, capture(from, to) for scoring,
+//                                             take(from, to) for scoring plus the full-quality sound
 //   DubEngine.analyze(pcm, rate)              loudness + pitch, 50 frames a second
 //   DubEngine.scoreLine(...)                  { sync, tone } 0..100 for one take
 //   DubEngine.wav(pcm, rate) / resample()     what gets uploaded
@@ -12,7 +13,9 @@
 // Everything is drawn and synthesised here: the characters, the backdrops and the sound effects are made for ACE.
 window.DubEngine = (() => {
   "use strict";
-  const W = 1280, H = 720, FPS = 50, RATE = 22050;
+  const W = 1280, H = 720, FPS = 50, RATE = 22050;   // RATE: what takes are scored at
+  const TAKE_RATE = 48000;                           // takes are played and uploaded at the mic's own rate, up to this
+  const HERE = (document.currentScript && document.currentScript.src) || location.href;   // where engine.js came from
   const clamp01 = v => Math.max(0, Math.min(1, v));
   const lerp = (a, b, k) => a + (b - a) * k;
   const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
@@ -41,6 +44,22 @@ window.DubEngine = (() => {
       out[i] = cnt ? sum / cnt : 0;
     }
     return out;
+  }
+  // resample() is quick and fine for measuring, but too rough for sound people hear. This uses the browser's own
+  // filtered resampler instead (only needed when the sound card runs faster than TAKE_RATE).
+  async function rerate(pcm, from, to) {
+    try {
+      const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(pcm.length * to / from)), to);
+      const b = off.createBuffer(1, Math.max(1, pcm.length), from);
+      b.copyToChannel(pcm, 0);
+      const s = off.createBufferSource();
+      s.buffer = b;
+      s.connect(off.destination);
+      s.start();
+      return (await off.startRendering()).getChannelData(0);
+    } catch {
+      return resample(pcm, from, to);
+    }
   }
 
   // Pitch of one window by YIN (difference function + cumulative mean normalisation). Hz, or 0 when unvoiced.
@@ -318,68 +337,111 @@ window.DubEngine = (() => {
   // ---- Microphone --------------------------------------------------------------------------------------------------
   // One open mic for the page. Keeps the last 30 seconds of sound with the audio clock time of each chunk, so a
   // take can be cut out exactly between two moments of the scene.
-  // Settings (saved per browser by the page): which mic, a boost for quiet mics, and the browser's auto level.
+  // Settings (saved per browser by the page): which mic, a boost for quiet mics, the browser's auto level, and
+  // headphones. The browser's call filters (echo cancelling and noise suppression) keep the scene's own sound out of
+  // a take when it plays through speakers, but they squash the voice; with headphones on nothing leaks into the mic,
+  // so they're turned off and the voice comes through as the mic hears it.
+  // The sound is collected on the audio thread by an AudioWorklet (mic-worklet.js), so a busy page (drawing the
+  // scene, playing the video) can't drop pieces of it. Browsers without AudioWorklet use a ScriptProcessor instead.
+  const MIC_CHUNK = 2048;                     // samples a chunk; the live level and pitch are worked out per chunk
+  let tapModule = null;
+  function micTap(c) {
+    if (!c.audioWorklet || !window.AudioWorkletNode) return Promise.resolve(false);
+    if (!tapModule) tapModule = c.audioWorklet.addModule(new URL("mic-worklet.js?v=20261208a", HERE).href).then(() => true, () => false);
+    return tapModule;
+  }
   const Mic = {
     stream: null, node: null, gainNode: null, src: null, chunks: [], level: -90, peak: 0, clipAt: 0, hz: 0, error: null,
-    listeners: new Set(), settings: { deviceId: "", gain: 1, auto: false },
-    async open() {
-      if (this.stream) return true;
+    listeners: new Set(), settings: { deviceId: "", gain: 1, auto: false, phones: false },
+    opening: null, gen: 0,
+    // Open the mic (once: asking again while it opens waits for the same answer). True when it's on.
+    open() {
+      if (this.stream) return Promise.resolve(true);
+      if (!this.opening) {
+        const p = this.start().finally(() => { if (this.opening === p) this.opening = null; });
+        this.opening = p;
+      }
+      return this.opening;
+    },
+    async start() {
+      const gen = this.gen;
       const c = audio();
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         this.error = "nomedia";
         return false;
       }
       const st = this.settings;
-      const want = { echoCancellation: true, noiseSuppression: true, autoGainControl: !!st.auto, channelCount: 1 };
+      const filters = !st.phones;
+      const want = { echoCancellation: filters, noiseSuppression: filters, autoGainControl: !!st.auto, channelCount: 1 };
+      let stream;
       try {
         try {
-          this.stream = await navigator.mediaDevices.getUserMedia({ audio: st.deviceId ? { ...want, deviceId: { exact: st.deviceId } } : want });
+          stream = await navigator.mediaDevices.getUserMedia({ audio: st.deviceId ? { ...want, deviceId: { exact: st.deviceId } } : want });
         } catch (e) {
           if (!st.deviceId || (e && e.name === "NotAllowedError")) throw e;
-          this.stream = await navigator.mediaDevices.getUserMedia({ audio: want });     // that mic has gone: use the default
+          stream = await navigator.mediaDevices.getUserMedia({ audio: want });     // that mic has gone: use the default
         }
       } catch (e) {
         this.error = e && e.name || "error";
         return false;
       }
+      const worklet = await micTap(c);
+      if (gen !== this.gen) {                  // closed while it was opening
+        stream.getTracks().forEach(t => t.stop());
+        return false;
+      }
+      this.stream = stream;
       this.error = null;
-      const src = c.createMediaStreamSource(this.stream);
+      const src = c.createMediaStreamSource(stream);
       const boost = c.createGain();
       boost.gain.value = Math.max(0.5, Math.min(8, +st.gain || 1));
-      const node = c.createScriptProcessor(2048, 1, 1);
+      let node;
+      if (worklet) {
+        node = new AudioWorkletNode(c, "ace-mic-tap", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+          channelCount: 1, channelCountMode: "explicit", processorOptions: { size: MIC_CHUNK } });
+        node.port.onmessage = e => this.chunk(e.data.start, e.data.data, c.sampleRate);
+      } else {
+        node = c.createScriptProcessor(MIC_CHUNK, 1, 1);
+        node.onaudioprocess = e => this.chunk(e.playbackTime - 2 * e.inputBuffer.duration,     // when it reached the mic
+          new Float32Array(e.inputBuffer.getChannelData(0)), e.inputBuffer.sampleRate);
+      }
       const sink = c.createGain();
       sink.gain.value = 0;
       src.connect(boost); boost.connect(node); node.connect(sink); sink.connect(c.destination);
-      node.onaudioprocess = e => {
-        const data = new Float32Array(e.inputBuffer.getChannelData(0));
-        const start = e.playbackTime - 2 * e.inputBuffer.duration;     // when this sound reached the mic
-        let pk = 0;
-        for (let i = 0; i < data.length; i++) {
-          const a = Math.abs(data[i]);
-          if (a > pk) pk = a;
-          if (a > 1) data[i] = data[i] > 0 ? 1 : -1;                   // boosted past the top: keep it in range
-        }
-        this.peak = pk;
-        if (pk >= 0.99) this.clipAt = performance.now();
-        this.chunks.push({ start, data, rate: e.inputBuffer.sampleRate });
-        const keep = 30 * c.sampleRate;
-        let total = this.chunks.reduce((s, x) => s + x.data.length, 0);
-        while (total > keep && this.chunks.length > 1) total -= this.chunks.shift().data.length;
-        let s = 0;
-        for (let i = 0; i < data.length; i++) s += data[i] * data[i];
-        this.level = 10 * Math.log10(s / data.length + 1e-12);
-        const small = resample(data, c.sampleRate, 11025);
-        this.hz = this.level > -50 ? yin(small, 0, Math.min(small.length, 900), 11025) : 0;
-        this.listeners.forEach(fn => fn(this.level, this.hz, start));
-      };
       this.node = node; this.gainNode = boost; this.src = src; this.sink = sink;
       return true;
     },
-    // Close the mic (to open another one, or switch the browser's auto level).
+    // One chunk of mic sound; `start` is the audio clock time of its first sample.
+    chunk(start, data, rate) {
+      let pk = 0;
+      for (let i = 0; i < data.length; i++) {
+        const a = Math.abs(data[i]);
+        if (a > pk) pk = a;
+        if (a > 1) data[i] = data[i] > 0 ? 1 : -1;                   // boosted past the top: keep it in range
+      }
+      this.peak = pk;
+      if (pk >= 0.99) this.clipAt = performance.now();
+      this.chunks.push({ start, data, rate });
+      const keep = 30 * rate;
+      let total = this.chunks.reduce((s, x) => s + x.data.length, 0);
+      while (total > keep && this.chunks.length > 1) total -= this.chunks.shift().data.length;
+      let s = 0;
+      for (let i = 0; i < data.length; i++) s += data[i] * data[i];
+      this.level = 10 * Math.log10(s / data.length + 1e-12);
+      const small = resample(data, rate, 11025);
+      this.hz = this.level > -50 ? yin(small, 0, Math.min(small.length, 900), 11025) : 0;
+      this.listeners.forEach(fn => fn(this.level, this.hz, start));
+    },
+    // Close the mic (to open another one, or switch the auto level or headphones).
     close() {
+      this.gen++;                              // a mic still opening is closed as soon as it arrives
+      this.opening = null;
       if (this.stream) this.stream.getTracks().forEach(t => t.stop());
       [this.src, this.gainNode, this.node, this.sink].forEach(n => { try { n && n.disconnect(); } catch { /* gone */ } });
-      if (this.node) this.node.onaudioprocess = null;
+      if (this.node) {
+        this.node.onaudioprocess = null;
+        if (this.node.port) this.node.port.onmessage = null;
+      }
       this.stream = null; this.node = null; this.gainNode = null; this.src = null; this.sink = null;
       this.chunks = []; this.level = -90; this.peak = 0;
     },
@@ -389,7 +451,7 @@ window.DubEngine = (() => {
     },
     async reopen(changes) {
       Object.assign(this.settings, changes || {});
-      const was = !!this.stream;
+      const was = !!(this.stream || this.opening);
       this.close();
       return was ? this.open() : true;
     },
@@ -401,8 +463,8 @@ window.DubEngine = (() => {
     },
     get label() { const t = this.stream && this.stream.getAudioTracks()[0]; return t ? t.label : ""; },
     get clipping() { return performance.now() - this.clipAt < 1200; },
-    // The sound between two audio clock times, at RATE.
-    cut(from, to) {
+    // The sound between two audio clock times, at the audio clock's own rate.
+    raw(from, to) {
       const c = audio(), rate = c.sampleRate, n = Math.max(0, Math.round((to - from) * rate));
       const out = new Float32Array(n);
       for (const ch of this.chunks) {
@@ -412,22 +474,36 @@ window.DubEngine = (() => {
           if (j >= 0 && j < n) out[j] = ch.data[i];
         }
       }
-      return resample(out, rate, RATE);
+      return out;
     },
-    // Wait until the clock passes `to`, then cut.
-    capture(from, to) {
+    // The same at RATE, for scoring.
+    cut(from, to) { return resample(this.raw(from, to), audio().sampleRate, RATE); },
+    // Wait until the clock passes `to` (and the last chunk has come in).
+    wait(to) {
       const c = audio();
       // If the audio clock stops (the browser suspended sound), give up instead of waiting forever.
       return new Promise((resolve, reject) => {
         let last = c.currentTime, still = Date.now();
         const check = () => {
-          if (c.currentTime >= to + 0.25) return resolve(this.cut(from, to));
+          if (c.currentTime >= to + 0.25) return resolve();
           if (c.currentTime !== last) { last = c.currentTime; still = Date.now(); }
           else if (Date.now() - still > 2500) return reject(new Error("clock"));
           setTimeout(check, 60);
         };
         check();
       });
+    },
+    // The sound between two times at RATE, for scoring (the mic check).
+    async capture(from, to) {
+      await this.wait(to);
+      return this.cut(from, to);
+    },
+    // A take: { pcm } at RATE for scoring, and { full, rate }: the sound at full quality (the mic's own rate, up to
+    // TAKE_RATE) for playing back and uploading.
+    async take(from, to) {
+      await this.wait(to);
+      const src = audio().sampleRate, raw = this.raw(from, to), rate = Math.min(src, TAKE_RATE);
+      return { pcm: resample(raw, src, RATE), full: rate === src ? raw : await rerate(raw, src, rate), rate };
     },
     listen(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   };

@@ -43,6 +43,10 @@ those come back).
     no film or TV clips. The server reads it for round lengths; restart it after editing.
   - `engine.js`: draws the scenes (characters, backdrops, all on a canvas), synthesises the sound effects, records
     the mic, measures loudness and pitch (YIN), scores takes, plays dubs in sync and saves a dub as a video.
+  - `mic-worklet.js`: collects the mic sound on the browser's audio thread (AudioWorklet), so a busy page can't drop
+    pieces of a take. Takes are kept and uploaded at the mic's own rate (up to 48 kHz); scoring uses a 22 kHz copy.
+    The mic panel's "I'm wearing headphones" turns off the browser's call filters (echo cancelling, noise
+    suppression), which squash the voice; they stay on otherwise so the scene's sound from speakers stays out of takes.
   - Clan clips: anyone can upload their own short video in the lobby (60 s, 40 MB); the page finds the talking, the
     uploader fixes the lines and types the words. Saved on the PC in `server/saved/dub/clips/` (not git). Takes are
     WAV files in `server/saved/dub/takes/<room>/`, deleted after 6 hours. Both go through `/api/dub/upload` and come
