@@ -532,6 +532,24 @@ body.tt-tableview .tt-viewport { background: #120d09; box-shadow: none !importan
 .pill { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: .7rem; font-weight: 700; color: #111; background: var(--dc); vertical-align: middle; }
 @media (max-width: 760px) { .enc-cols { grid-template-columns: 1fr; overflow-y: auto; } .enc-list { max-height: 45vh; } .enc-side { overflow: visible; } }
 
+/* Generate window (gen/core.js): pick a generator, its settings and a seed; preview on the right */
+.tt-modal > .win.tt-genwin { width: min(1000px, 100%); }
+.tt-gen-tabs { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+.tt-gen-body { display: grid; grid-template-columns: minmax(240px, 330px) 1fr; gap: 14px; align-items: start; }
+.tt-gen-side { display: flex; flex-direction: column; gap: 8px; }
+.tt-gen-fields { display: grid; gap: 8px; }
+.tt-gen-f.field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.tt-gen-f.field > span:first-child { color: var(--muted, #9aa0aa); }
+.tt-gen-f select, .tt-gen-f input:not([type=checkbox]):not([type=range]), .tt-gen-seed input { width: 100%; }
+.tt-gen-f .row, .tt-gen-seed .row { gap: 8px; flex-wrap: nowrap; }
+.tt-gen-f input[type=range] { flex: 1; accent-color: var(--purple); }
+.tt-gen-f b { min-width: 64px; font-weight: 600; color: var(--muted, #999); font-size: .78rem; }
+.tt-gen-where { flex-direction: column; align-items: flex-start; gap: 4px; }
+.tt-gen-preview { display: flex; flex-direction: column; gap: 6px; }
+.tt-gen-preview canvas { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #111; }
+.tt-gen-floors { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+@media (max-width: 720px) { .tt-gen-body { grid-template-columns: 1fr; } }
+
 /* NPC generator */
 .tt-modal > .win.npc-win { width: min(820px, 100%); }
 .npc-win > * { flex-shrink: 0; }
