@@ -1,0 +1,1175 @@
+// The Walk-in Dungeon: an ACE Tabletop map built as a 3D level you can walk round with your Hangout avatar.
+//
+// Every square of the map becomes 2 m of floor. Painted walls stand up as stone, doors hang in their doorways (walk up
+// and press E to open or shut them, exactly like clicking them in Tabletop), props become little 3D models, labels float
+// over the places they name, and every token stands on its square as a paper mini. Players only get what Tabletop shows
+// them: squares still under the fog are a wall of black mist that you can't walk into, and it lifts as the party
+// explores (move your token from here with "Bring my token here" (B), or in Tabletop as usual). The DM sees the whole map,
+// with the squares the players haven't seen yet shaded, and can walk any scene of the campaign.
+//
+// How it works: like the Campaign Map Room, the room opens its own games-server connection and joins the campaign
+// ("c:<slug>") with your usual player id, so the server decides what each person gets. Nothing new on the server.
+// The campaign is shared by everyone in the room (kit.net "dg-ask"/"dg-camp"); which scene the DM walks is their own.
+//
+// The room itself is a small stone entrance hall (door back to the Hallway, a model of the map on a plinth, and an
+// archway into the level). The level is built north of it, far enough away that the hall's walls hide it.
+
+const CELL = 2.0;                 // metres per map square
+const WALLH = 3.4;                // painted walls
+const ROCKH = 3.0;                // "nothing" squares round a dungeon: rough rock
+const HALL_W = 16, HALL_D = 12, HALL_H = 6;
+const GAP = 24;
+const HALL_BOUNDS = { w: HALL_W + 0.4, d: HALL_D + 0.4, h: HALL_H };                   // from the hall's back wall to the level's south edge
+const TILE_COL = { f: "#b9b3a6", o: "#9a7046", g: "#6f9a4a", d: "#a48a5e", s: "#3f7fae", l: "#e06a1f", p: "#141210", D: "#9a7046", S: "#b9b3a6" };
+const OUTDOOR = "gds";
+const BLOCKED = ".whHp?";         // squares you can't walk onto (h only reaches the DM; players get floor there)
+
+export default {
+  id: "dungeon",
+  name: "Walk-in Dungeon",
+  build(kit) {
+    const { THREE } = kit;
+    const mobile = kit.mobile, low = kit.quality === "low";
+    const engine = window.hangout || null;
+    const store = kit.live.store;
+    const st = {
+      here: false, slug: "", camps: [], online: null, socket: null, S: null, error: "", loading: false, askT: 0,
+      scene: "",                  // the scene being walked (the DM picks; players get the one they're on)
+      sig: "", sceneShown: "", inLevel: false, viewing: null,
+    };
+
+    // ---- The entrance hall ----------------------------------------------------------------------------------------
+    kit.sky("#0b0d12", [30, 120]);
+    kit.music("trophies");
+    const stoneTex = bricks(THREE, "#6d675e", "#4b463f");
+    const stone = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.92 });
+    const flagTex = flags(THREE);
+    const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_D), new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.8 }));
+    hallFloor.rotation.x = -Math.PI / 2;
+    hallFloor.receiveShadow = true;
+    kit.add(hallFloor);
+    const ARCH = 2.4;                                         // half the archway's width in the north wall
+    const wallBox = (x, z, w, d, h = HALL_H, y = 0) => kit.box({ x, z, y, w, d, h, material: stone, solid: y === 0, camera: true });
+    wallBox(-(ARCH + (HALL_W / 2 - ARCH) / 2), -HALL_D / 2 - 0.3, HALL_W / 2 - ARCH, 0.6);
+    wallBox(ARCH + (HALL_W / 2 - ARCH) / 2, -HALL_D / 2 - 0.3, HALL_W / 2 - ARCH, 0.6);
+    wallBox(0, -HALL_D / 2 - 0.3, ARCH * 2, 0.6, HALL_H - 4.2, 4.2);
+    kit.block({ x: 0, z: -HALL_D / 2 - 0.3, w: ARCH * 2, d: 0.6, h: 9 });    // the archway is a picture you use, not a way through
+    for (const s of [-1, 1]) wallBox(s * (HALL_W / 2 + 0.3), 0, 0.6, HALL_D + 1.2);
+    wallBox(-(HALL_W / 4 + 0.8), HALL_D / 2 + 0.3, HALL_W / 2 - 1.6, 0.6);
+    wallBox(HALL_W / 4 + 0.8, HALL_D / 2 + 0.3, HALL_W / 2 - 1.6, 0.6);
+    wallBox(0, HALL_D / 2 + 0.3, 3.2, 0.6, HALL_H - 3.4, 3.4);
+    kit.box({ x: 0, z: 0, y: HALL_H, w: HALL_W + 1.2, d: HALL_D + 1.2, h: 0.3, color: "#16130f", shadow: false });
+    // pillars and ribs
+    for (const sx of [-1, 1]) for (const z of [-3, 1.5]) {
+      kit.cyl({ x: sx * (HALL_W / 2 - 0.9), z, r: 0.42, h: HALL_H, sides: 8, material: stone, solid: true });
+      kit.cyl({ x: sx * (HALL_W / 2 - 0.9), z, r: 0.58, h: 0.4, sides: 8, color: "#3a352e" });
+    }
+    for (const z of [-3, 1.5]) kit.box({ x: 0, z, y: HALL_H - 0.45, w: HALL_W, d: 0.4, h: 0.45, color: "#2b261f", shadow: false });
+    // the archway: a dark doorway with a glow you step through
+    const archMat = new THREE.MeshBasicMaterial({ color: "#1d2a3a", transparent: true, opacity: 0.92, toneMapped: false });
+    const archMesh = new THREE.Mesh(new THREE.PlaneGeometry(ARCH * 2, 4.2), archMat);
+    archMesh.position.set(0, 2.1, -HALL_D / 2 + 0.02);
+    kit.add(archMesh);
+    for (const s of [-1, 1]) kit.box({ x: s * (ARCH + 0.15), z: -HALL_D / 2 + 0.1, w: 0.4, d: 0.5, h: 4.4, color: "#2b261f" });
+    kit.box({ x: 0, z: -HALL_D / 2 + 0.1, y: 4.2, w: ARCH * 2 + 0.7, d: 0.5, h: 0.5, color: "#2b261f" });
+    const archSign = kit.text({ text: "THE WALK-IN DUNGEON", w: 6, h: 0.7, x: 0, y: 5.2, z: -HALL_D / 2 + 0.36, size: 70, color: "#f3d9a4", glow: "#c8892c", px: 1024 });
+    const sceneSign = kit.text({ text: "", w: 4.6, h: 0.5, x: 0, y: 4.75, z: -HALL_D / 2 + 0.38, size: 54, color: "#d8c39a", px: 1024 });
+    // torches on the walls by the arch
+    const flame = kit.glow("#ffb347", 2.2);
+    const flames = [];
+    for (const s of [-1, 1]) {
+      kit.box({ x: s * 3.4, z: -HALL_D / 2 + 0.15, y: 2.2, w: 0.14, d: 0.3, h: 0.5, color: "#2a2018" });
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 7), flame);
+      f.position.set(s * 3.4, 2.9, -HALL_D / 2 + 0.3);
+      kit.add(f); flames.push(f);
+      kit.light({ type: "point", color: "#ffaa55", intensity: 9, distance: 10, x: s * 3.4, y: 3.1, z: -HALL_D / 2 + 0.9, important: s < 0 });
+    }
+    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#1d1712", intensity: mobile ? 1.5 : 1.05 });
+    // the sun is shared with the level: it's moved over the map once one is built
+    const sun = kit.light({ type: "sun", color: "#fff1dc", intensity: 0.8, x: 6, y: 18, z: 4, target: [0, 0, 0], shadow: true, shadowSize: 12 });
+
+    const hall = kit.engine.hasArea("hallway");
+    kit.door({ to: hall ? "hallway" : "lounge", id: "dungeon.main", x: 0, z: HALL_D / 2, facing: Math.PI, color: "#c8892c" });
+    kit.spawn({ x: 0, z: HALL_D / 2 - 2.4, facing: Math.PI });
+
+    // the plinth with a model of the map: click it to change the campaign
+    const PL = { x: 0, z: -0.6, w: 3.6, d: 2.6, h: 1.0 };
+    kit.box({ x: PL.x, z: PL.z, w: PL.w + 0.3, d: PL.d + 0.3, h: 0.16, color: "#2b261f" });
+    kit.box({ x: PL.x, z: PL.z, w: PL.w, d: PL.d, h: PL.h, material: stone, solid: true });
+    const miniCanvas = document.createElement("canvas");
+    miniCanvas.width = 512; miniCanvas.height = 370;
+    const miniTex = new THREE.CanvasTexture(miniCanvas);
+    miniTex.colorSpace = THREE.SRGBColorSpace;
+    const miniMesh = new THREE.Mesh(new THREE.PlaneGeometry(PL.w - 0.3, PL.d - 0.3), new THREE.MeshStandardMaterial({ map: miniTex, roughness: 0.85, emissive: "#ffffff", emissiveMap: miniTex, emissiveIntensity: 0.25 }));
+    miniMesh.rotation.x = -Math.PI / 2;
+    miniMesh.position.set(PL.x, PL.h + 0.01, PL.z);
+    kit.add(miniMesh);
+    kit.click(miniMesh, () => pickCampaign());
+    kit.use({ x: PL.x, z: PL.z + PL.d / 2 + 0.8, r: 1.5, label: "Choose the campaign", onUse: () => pickCampaign() });
+    kit.use({ x: 0, z: -HALL_D / 2 + 1.3, r: 2.2, label: "Walk into the dungeon", onUse: () => enterLevel() });
+    kit.click(archMesh, () => enterLevel());
+    function paintMini() {
+      const c = miniCanvas.getContext("2d"), W = miniCanvas.width, H = miniCanvas.height;
+      c.fillStyle = "#1b1712"; c.fillRect(0, 0, W, H);
+      const sc = curScene();
+      if (sc && sc.tiles && sc.tiles.length === sc.cols * sc.rows) {
+        const k = Math.min((W - 30) / sc.cols, (H - 30) / sc.rows), ox = (W - k * sc.cols) / 2, oy = (H - k * sc.rows) / 2;
+        for (let y = 0; y < sc.rows; y++) for (let x = 0; x < sc.cols; x++) {
+          const t = sc.tiles[y * sc.cols + x];
+          c.fillStyle = t === "?" ? "#050505" : t === "." ? "#2a251f" : "wHh".includes(t) ? "#5c554d" : TILE_COL[t] || "#888";
+          c.fillRect(ox + x * k, oy + y * k, Math.ceil(k), Math.ceil(k));
+        }
+        for (const t of sc.tokens || []) {
+          c.fillStyle = t.c || "#fff";
+          c.beginPath(); c.arc(ox + (t.x + (t.size || 1) / 2) * k, oy + (t.y + (t.size || 1) / 2) * k, Math.max(2.5, k * 0.45 * (t.size || 1)), 0, 7); c.fill();
+        }
+      } else {
+        c.fillStyle = "#d8c39a"; c.textAlign = "center";
+        c.font = "700 34px Rajdhani, Georgia, serif";
+        c.fillText(st.S ? "This scene has no painted map" : "Choose a campaign", W / 2, H / 2 - 6);
+        c.font = "24px Georgia, serif"; c.fillStyle = "#a8957a";
+        c.fillText(status(), W / 2, H / 2 + 30);
+      }
+      miniTex.needsUpdate = true;
+      sceneSign.set(sc ? sc.name : st.slug ? status() : "");
+    }
+    function status() {
+      if (st.error) return st.error;
+      if (st.online === false) return "The game server is off right now.";
+      if (!st.slug) return "Click the map to choose a campaign.";
+      if (st.loading || !st.S) return "Opening the campaign…";
+      return "";
+    }
+
+    // ---- The level -----------------------------------------------------------------------------------------------------
+    // Map square (x, y) has its top-left corner at world (L.ox + x * CELL, L.oz + y * CELL).
+    const level = new THREE.Group();
+    level.name = "dungeon-level";
+    kit.add(level);
+    const L = { ox: 0, oz: 0, cols: 0, rows: 0, blocks: [], cam: [], doors: new Map(), uses: [], tokens: new Map(), labels: [], torches: [], water: null, lights: [] };
+    const cx = x => L.ox + x * CELL, cz = y => L.oz + y * CELL;
+    const cellOf = (wx, wz) => [Math.floor((wx - L.ox) / CELL), Math.floor((wz - L.oz) / CELL)];
+    const R = () => (engine && engine.room) || null;
+
+    function curScene() {
+      const S = st.S;
+      if (!S || !S.scenes || !S.scenes.length) return null;
+      if (!S.dm) return S.scenes[0];
+      return S.scenes.find(s => s.id === st.scene) || S.scenes.find(s => s.id === S.active) || S.scenes[0];
+    }
+    function clearLevel() {
+      const r = R();
+      if (r) {
+        const drop = (arr, list) => { for (const v of list) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); } };
+        drop(r.blocks, L.blocks); drop(r.camBlockers, L.cam); drop(r.uses, L.uses);
+      }
+      L.blocks = []; L.cam = []; L.uses = []; L.labels = []; L.torches = []; L.water = null; L.lights = [];
+      L.doors.clear(); L.tokens.clear();
+      level.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) for (const m of [].concat(o.material)) { if (m.map && m.userData.own) m.map.dispose(); if (m.userData.own) m.dispose(); }
+      });
+      level.clear();
+      st.sig = "";
+    }
+    const own = m => { m.userData.own = true; return m; };
+    function block(x, z, w, d, h) {
+      const b = { x, z, hw: w / 2, hd: d / 2, h };
+      L.blocks.push(b);
+      const r = R();
+      if (r) r.blocks.push(b);
+      return b;
+    }
+    function use(u) {
+      L.uses.push(u);
+      const r = R();
+      if (r) r.uses.push(u);
+      return u;
+    }
+
+    /** Join squares that match into rectangles (fewer blocks to bump into). */
+    function rects(cols, rows, test) {
+      const done = new Uint8Array(cols * rows), out = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const i = y * cols + x;
+        if (done[i] || !test(x, y)) continue;
+        let w = 1;
+        while (x + w < cols && !done[i + w] && test(x + w, y)) w++;
+        let h = 1;
+        grow: while (y + h < rows) {
+          for (let k = 0; k < w; k++) if (done[(y + h) * cols + x + k] || !test(x + k, y + h)) break grow;
+          h++;
+        }
+        for (let yy = 0; yy < h; yy++) for (let k = 0; k < w; k++) done[(y + yy) * cols + x + k] = 1;
+        out.push({ x, y, w, h });
+      }
+      return out;
+    }
+
+    function buildLevel(sc) {
+      clearLevel();
+      const { cols, rows } = sc;
+      const T = sc.tiles || "";
+      if (!cols || !rows || T.length !== cols * rows || !T.replace(/[.?]/g, "")) return false;
+      L.cols = cols; L.rows = rows;
+      L.ox = -cols * CELL / 2;
+      L.oz = -HALL_D / 2 - GAP - rows * CELL;
+      const tile = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? "." : T[y * cols + x]);
+      const outdoor = [...T].filter(t => OUTDOOR.includes(t)).length > T.length * 0.15;
+      const dm = !!(st.S && st.S.dm);
+      const unseen = dm && sc.fog && sc.seen && sc.seen.length === T.length ? sc.seen : "";
+
+      // floor: one painted picture for the whole map
+      const ppc = Math.max(8, Math.min(48, Math.floor((mobile || low ? 2048 : 4096) / Math.max(cols, rows))));
+      const fc = document.createElement("canvas");
+      fc.width = cols * ppc; fc.height = rows * ppc;
+      paintFloor(fc.getContext("2d"), T, cols, rows, ppc, unseen);
+      const ftex = new THREE.CanvasTexture(fc);
+      ftex.colorSpace = THREE.SRGBColorSpace;
+      ftex.anisotropy = 8;
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * CELL, rows * CELL), own(new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.88 })));
+      floor.material.map.userData = {};
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(L.ox + cols * CELL / 2, 0.01, L.oz + rows * CELL / 2);
+      floor.receiveShadow = true;
+      level.add(floor);
+      // a wide dark ground round the map, so it doesn't float in space
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(cols * CELL + 400, rows * CELL + 400), own(new THREE.MeshStandardMaterial({ color: outdoor ? "#2c3a24" : "#0d0b09", roughness: 1 })));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(floor.position.x, -0.02, floor.position.z);
+      level.add(ground);
+
+      // walls (painted walls, shown hidden walls; the DM also sees hidden ones, purple), rock round dungeons, fog
+      const wallGeo = new THREE.BoxGeometry(CELL, WALLH, CELL);
+      const kinds = [
+        { test: t => t === "w" || t === "H", h: WALLH, mat: own(new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9 })) },
+        { test: t => t === "h", h: WALLH, mat: own(new THREE.MeshStandardMaterial({ map: stoneTex, color: "#b9a3ff", roughness: 0.9, transparent: true, opacity: 0.55 })) },
+        { test: t => t === ".", h: ROCKH, mat: own(new THREE.MeshStandardMaterial({ color: "#2a251f", roughness: 1, flatShading: true })), rock: true },
+        { test: t => t === "?", h: WALLH + 0.6, mat: own(new THREE.MeshBasicMaterial({ color: "#020203" })), fog: true },
+      ];
+      const m4 = new THREE.Matrix4();
+      for (const k of kinds) {
+        const cells = [];
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          if (!k.test(T[y * cols + x])) continue;
+          // rock nobody can reach or see (nowhere near an open square) isn't worth drawing
+          if (k.rock && ![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => { const t = tile(x + a, y + b); return t !== "." && t !== "?"; })) continue;
+          cells.push([x, y]);
+        }
+        if (!cells.length) continue;
+        const geo = k.h === WALLH ? wallGeo : new THREE.BoxGeometry(CELL, k.h, CELL);
+        const im = new THREE.InstancedMesh(geo, k.mat, cells.length);
+        cells.forEach(([x, y], i) => {
+          const jit = k.rock ? (hash(x, y) - 0.5) * 0.8 : 0;
+          m4.makeScale(1, 1 + jit * 0.3, 1).setPosition(cx(x) + CELL / 2, (k.h * (1 + jit * 0.3)) / 2, cz(y) + CELL / 2);
+          im.setMatrixAt(i, m4);
+        });
+        im.castShadow = !k.fog; im.receiveShadow = !k.fog;
+        level.add(im);
+        if (!k.fog) { L.cam.push(im); const r = R(); if (r) r.camBlockers.push(im); }
+      }
+      // fog squares get a soft mist along their edge with seen ground, so the dark doesn't look like a solid wall
+      if (T.includes("?")) {
+        const pos = [];
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          if (T[y * cols + x] !== "?") continue;
+          for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const n = tile(x + a, y + b);
+            if (n === "?" || n === ".") continue;
+            pos.push(cx(x) + CELL / 2 + a * (CELL / 2 + 0.02), cz(y) + CELL / 2 + b * (CELL / 2 + 0.02), a !== 0 ? Math.PI / 2 : 0);
+          }
+        }
+        if (pos.length) {
+          const mg = new THREE.PlaneGeometry(CELL, WALLH + 0.6);
+          const mm = own(new THREE.MeshBasicMaterial({ map: mistTex(THREE), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+          const im = new THREE.InstancedMesh(mg, mm, pos.length / 3);
+          for (let i = 0; i < pos.length / 3; i++) {
+            m4.makeRotationY(pos[i * 3 + 2]).setPosition(pos[i * 3], (WALLH + 0.6) / 2, pos[i * 3 + 1]);
+            im.setMatrixAt(i, m4);
+          }
+          level.add(im);
+          L.mist = mm;
+        }
+      }
+      // battlements on walls that face the open air
+      if (outdoor && !low) {
+        const merl = [];
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          if (tile(x, y) !== "w" || (x + y) % 2) continue;
+          if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => OUTDOOR.includes(tile(x + a, y + b)))) merl.push([x, y]);
+        }
+        if (merl.length) {
+          const im = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL * 0.55, 0.7, CELL * 0.55), kinds[0].mat, merl.length);
+          merl.forEach(([x, y], i) => { m4.makeTranslation(cx(x) + CELL / 2, WALLH + 0.35, cz(y) + CELL / 2); im.setMatrixAt(i, m4); });
+          im.castShadow = true;
+          level.add(im);
+        }
+      }
+      // water and lava: a moving surface over the painted floor (you can wade through water)
+      const wet = rects(cols, rows, (x, y) => T[y * cols + x] === "s");
+      if (wet.length) {
+        const wm = own(new THREE.MeshStandardMaterial({ color: "#2f6f9f", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72 }));
+        for (const r of wet) {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w * CELL, r.h * CELL), wm);
+          m.rotation.x = -Math.PI / 2;
+          m.position.set(cx(r.x) + r.w * CELL / 2, 0.12, cz(r.y) + r.h * CELL / 2);
+          level.add(m);
+        }
+        L.water = wm;
+      }
+      for (const r of rects(cols, rows, (x, y) => T[y * cols + x] === "l")) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w * CELL, r.h * CELL), kit.glow("#ff6a1a", 1.5));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(cx(r.x) + r.w * CELL / 2, 0.06, cz(r.y) + r.h * CELL / 2);
+        level.add(m);
+      }
+      // what you can't walk through: walls, rock, pits, the fog, and the edge of the map
+      for (const r of rects(cols, rows, (x, y) => BLOCKED.includes(T[y * cols + x]))) {
+        const t = T[r.y * cols + r.x];
+        block(cx(r.x) + r.w * CELL / 2, cz(r.y) + r.h * CELL / 2, r.w * CELL, r.h * CELL, t === "p" ? 9 : 9);
+      }
+      const MW = cols * CELL, MD = rows * CELL;
+      block(L.ox + MW / 2, L.oz - 0.5, MW + 2, 1, 9); block(L.ox + MW / 2, L.oz + MD + 0.5, MW + 2, 1, 9);
+      block(L.ox - 0.5, L.oz + MD / 2, 1, MD + 2, 9); block(L.ox + MW + 0.5, L.oz + MD / 2, 1, MD + 2, 9);
+
+      // props
+      let lights = 0;
+      const maxLights = low ? 0 : mobile ? 2 : 8;
+      for (const pr of sc.props || []) {
+        const g = propModel(THREE, kit, pr.k, pr);
+        if (!g) continue;
+        g.position.set(cx(pr.x) + CELL / 2, 0, cz(pr.y) + CELL / 2);
+        g.rotation.y = -(pr.r || 0) * Math.PI / 2;
+        if (pr.hidden) g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); own(o.material); o.material.transparent = true; o.material.opacity = 0.4; } });
+        g.traverse(o => { if (o.isMesh) { o.castShadow = !mobile; o.receiveShadow = true; } });
+        level.add(g);
+        const solid = SOLID_PROPS[pr.k];
+        if (solid && !pr.hidden) block(g.position.x, g.position.z, CELL * solid[0], CELL * solid[0], solid[1]);
+        if ((pr.k === "torch" || pr.k === "campfire") && !pr.off) {
+          L.torches.push(g.userData.flame);
+          if (lights < maxLights) {
+            lights++;
+            const l = new THREE.PointLight("#ffa24d", pr.k === "campfire" ? 14 : 9, pr.k === "campfire" ? 12 : 9, 1.6);
+            l.position.set(g.position.x, pr.k === "campfire" ? 1.2 : 2.6, g.position.z);
+            level.add(l); L.lights.push(l);
+          }
+        }
+      }
+
+      // the sun and its shadows cover the whole map; dungeons are dark, with only torches and a dim glow
+      const span = Math.max(MW, MD) / 2 + 4;
+      const mx = L.ox + MW / 2, mz = L.oz + MD / 2;
+      sun.position.set(mx + span * 0.35, span * 1.2 + 10, mz + span * 0.5);
+      sun.target.position.set(mx, 0, mz);
+      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 4 + 40 });
+      sun.shadow.camera.updateProjectionMatrix();
+      if (!mobile && !low) sun.shadow.mapSize.set(2048, 2048);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      sun.intensity = outdoor ? 1.6 : 0.35;
+      sun.color.set(outdoor ? "#fff1dc" : "#8fa3c9");
+      L.outdoor = outdoor;
+      const scn = engine && engine.scene;                 // open-air maps get a dusk sky instead of the dungeon dark
+      if (scn) {
+        const sky = outdoor ? "#5d7898" : "#0b0d12";
+        if (scn.background && scn.background.isColor) scn.background.set(sky);
+        if (scn.fog) { scn.fog.color.set(sky); if ("far" in scn.fog) { scn.fog.near = outdoor ? 60 : 30; scn.fog.far = outdoor ? 220 : 120; } }
+      }
+      st.sceneShown = sc.id;
+      return true;
+    }
+
+    function paintFloor(c, T, cols, rows, k, unseen) {
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const t = T[y * cols + x], X = x * k, Y = y * k;
+        const h = hash(x, y);
+        if (t === "?" || t === ".") { c.fillStyle = "#0a0908"; c.fillRect(X, Y, k, k); continue; }
+        if ("wHh".includes(t)) { c.fillStyle = "#4b463f"; c.fillRect(X, Y, k, k); continue; }
+        const base = new THREE.Color(TILE_COL[t] || "#9a9a9a").offsetHSL(0, 0, (h - 0.5) * 0.06);
+        c.fillStyle = "#" + base.getHexString();
+        c.fillRect(X, Y, k, k);
+        if (t === "f" || t === "S") {                     // flagstones: four slabs a square
+          c.strokeStyle = "rgba(40,34,28,.35)"; c.lineWidth = Math.max(1, k / 24);
+          const off = (y % 2) * k / 4;
+          for (let i = 0; i < 2; i++) { c.strokeRect(X + i * k / 2 + off - (off && i ? k : 0) + 0.5, Y + 0.5, k / 2, k / 2); c.strokeRect(X + i * k / 2 + 0.5, Y + k / 2 + 0.5, k / 2, k / 2); }
+        } else if (t === "o" || t === "D") {               // planks
+          c.strokeStyle = "rgba(50,28,10,.45)"; c.lineWidth = Math.max(1, k / 28);
+          for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(X, Y + i * k / 4); c.lineTo(X + k, Y + i * k / 4); c.stroke(); }
+          c.beginPath(); c.moveTo(X + ((x * 7 + y * 3) % 4) * k / 4, Y); c.lineTo(X + ((x * 7 + y * 3) % 4) * k / 4, Y + k / 4); c.stroke();
+        } else if (t === "g") {                           // tufts of grass
+          c.strokeStyle = "rgba(40,80,25,.55)"; c.lineWidth = Math.max(1, k / 32);
+          for (let i = 0; i < 6; i++) {
+            const a = hash(x * 13 + i, y * 7 - i), b = hash(x * 5 - i, y * 11 + i);
+            c.beginPath(); c.moveTo(X + a * k, Y + b * k); c.lineTo(X + a * k + k * 0.04, Y + b * k - k * 0.12); c.stroke();
+          }
+        } else if (t === "d") {                           // pebbles
+          c.fillStyle = "rgba(90,70,45,.4)";
+          for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(X + hash(x + i, y * 3) * k, Y + hash(x * 3, y + i) * k, k * 0.03 + 0.5, 0, 7); c.fill(); }
+        } else if (t === "p") {
+          const gr = c.createRadialGradient(X + k / 2, Y + k / 2, 0, X + k / 2, Y + k / 2, k * 0.7);
+          gr.addColorStop(0, "#000"); gr.addColorStop(1, "#2a2520");
+          c.fillStyle = gr; c.fillRect(X, Y, k, k);
+        }
+        if (unseen && unseen[y * cols + x] !== "1") { c.fillStyle = "rgba(10,12,30,.45)"; c.fillRect(X, Y, k, k); }
+      }
+    }
+
+    // ---- Doors: walk up and press E, like clicking them in Tabletop --------------------------------------------------
+    function syncDoors(sc) {
+      const dm = !!(st.S && st.S.dm);
+      const seen = new Set();
+      for (const w of sc.walls || []) {
+        if (!w.door || !Array.isArray(w.p)) continue;
+        seen.add(w.id);
+        let d = L.doors.get(w.id);
+        if (!d) { d = makeDoor(sc, w); L.doors.set(w.id, d); }
+        d.w = w;
+        d.want = w.open ? 1 : 0;
+        d.lock.visible = !!w.locked && (dm || !!w.showlock);
+        d.leaf.traverse(o => { if (o.isMesh && o.material.userData.door) o.material.opacity = w.secret ? 0.45 : 1; });
+        d.u.label = `${w.open ? "Shut" : "Open"} the ${w.secret ? "secret door" : "door"}`;
+      }
+      for (const [id, d] of L.doors) if (!seen.has(id)) {
+        level.remove(d.g);
+        const r = R();
+        for (const arr of [L.uses, r && r.uses].filter(Boolean)) { const i = arr.indexOf(d.u); if (i >= 0) arr.splice(i, 1); }
+        if (d.b) dropBlock(d.b);
+        for (const m of d.camMeshes) for (const arr of [L.cam, r && r.camBlockers].filter(Boolean)) { const i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); }
+        L.doors.delete(id);
+      }
+    }
+    function dropBlock(b) {
+      const r = R();
+      for (const arr of [L.blocks, r && r.blocks].filter(Boolean)) { const i = arr.indexOf(b); if (i >= 0) arr.splice(i, 1); }
+    }
+    const doorWood = own(new THREE.MeshStandardMaterial({ color: "#6b4524", roughness: 0.7 }));
+    doorWood.userData.door = true; doorWood.transparent = true;
+    const iron = kit.mat("#2b2b30", { metalness: 0.7, roughness: 0.45 });
+    function makeDoor(sc, w) {
+      const [x1, y1, x2, y2] = w.p;
+      const ax = cx(x1), az = cz(y1), bx = cx(x2), bz = cz(y2);
+      const len = Math.hypot(bx - ax, bz - az) || CELL;
+      const g = new THREE.Group();
+      g.position.set(ax, 0, az);
+      g.rotation.y = -Math.atan2(bz - az, bx - ax);
+      const hinge = new THREE.Group();
+      g.add(hinge);
+      const leaf = new THREE.Group();
+      const H = Math.min(WALLH - 0.3, 2.9);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(len - 0.12, H, 0.14), doorWood);
+      slab.position.set(len / 2, H / 2, 0);
+      leaf.add(slab);
+      for (const yy of [0.5, H - 0.5]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(len - 0.2, 0.1, 0.18), iron);
+        band.position.set(len / 2, yy, 0);
+        leaf.add(band);
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 6, 14), iron);
+      ring.position.set(len - 0.35, 1.15, 0.11);
+      leaf.add(ring);
+      const ring2 = ring.clone(); ring2.position.z = -0.11; leaf.add(ring2);
+      hinge.add(leaf);
+      // a padlock (the DM always sees it; players only when the DM shows it)
+      const lock = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.24), kit.mat("#c89b3c", { metalness: 0.8, roughness: 0.3 }));
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 12, Math.PI), iron);
+      shackle.position.y = 0.11;
+      lock.add(body, shackle);
+      lock.position.set(len - 0.35, 1.45, 0);
+      leaf.add(lock);
+      // the frame round it
+      for (const px of [0, len]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, WALLH, 0.5), kit.mat("#3b2a1c"));
+        post.position.set(px, WALLH / 2, 0);
+        g.add(post);
+      }
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(len + 0.26, WALLH - H, 0.5), kit.mat("#3b2a1c"));
+      lintel.position.set(len / 2, H + (WALLH - H) / 2, 0);
+      g.add(lintel);
+      g.traverse(o => { if (o.isMesh) { o.castShadow = !mobile; o.receiveShadow = true; } });
+      level.add(g);
+      const r = R();                                  // the camera doesn't pass through doors or their frames
+      const camMeshes = [slab, ...g.children.filter(o => o.isMesh)];
+      for (const m of camMeshes) { L.cam.push(m); if (r) r.camBlockers.push(m); }
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      const d = { g, hinge, leaf, lock, w, open: w.open ? 1 : 0, want: w.open ? 1 : 0, b: null, len, mx, mz,
+        across: Math.abs(bx - ax) > Math.abs(bz - az), camMeshes };
+      d.u = use({ x: mx, z: mz, r: 2.4, label: "Open the door", onUse: () => send("door", { sc: sc.id, id: w.id }) });
+      hinge.rotation.y = d.open * Math.PI * 0.55;
+      setDoorBlock(d);
+      return d;
+    }
+    function setDoorBlock(d) {
+      const shut = d.want < 0.5;
+      if (shut && !d.b) d.b = block(d.mx, d.mz, d.across ? d.len : 0.3, d.across ? 0.3 : d.len, 9);
+      if (!shut && d.b) { dropBlock(d.b); d.b = null; }
+    }
+
+    // ---- Tokens: paper minis on round bases --------------------------------------------------------------------------
+    const imgCache = new Map();
+    function tokenPicture(t) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 320;
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const draw = img => {
+        const g = c.getContext("2d");
+        g.clearRect(0, 0, 256, 320);
+        g.fillStyle = "#f4ead3"; g.beginPath(); g.roundRect(4, 4, 248, 312, 22); g.fill();
+        g.lineWidth = 8; g.strokeStyle = t.c || "#888"; g.stroke();
+        if (img) {
+          g.save(); g.beginPath(); g.roundRect(18, 18, 220, 220, 14); g.clip();
+          const s = Math.max(220 / img.width, 220 / img.height);
+          g.drawImage(img, 128 - img.width * s / 2, 128 - img.height * s / 2, img.width * s, img.height * s);
+          g.restore();
+        } else {
+          g.fillStyle = t.c || "#666"; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.fill();
+          g.fillStyle = "#fff"; g.font = "700 110px Rajdhani, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+          g.fillText((t.name || "?").trim().charAt(0).toUpperCase(), 128, 136);
+        }
+        g.fillStyle = "#2b1a0c"; g.font = "700 34px Rajdhani, Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        const nm = (t.name || "").length > 14 ? t.name.slice(0, 13) + "…" : t.name || "";
+        g.fillText(nm, 128, 276);
+        tex.needsUpdate = true;
+      };
+      draw(null);
+      if (t.img && st.slug) {
+        const url = `${kit.live.SERVER}/api/dnd/asset/${st.slug}/${encodeURIComponent(t.img)}`;
+        let p = imgCache.get(url);
+        if (!p) {
+          p = new Promise(res => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
+          imgCache.set(url, p);
+        }
+        p.then(im => { if (im) draw(im); });
+      }
+      return tex;
+    }
+    function syncTokens(sc) {
+      const dm = !!(st.S && st.S.dm);
+      const mine = myTokenIds();
+      const seen = new Set();
+      for (const t of sc.tokens || []) {
+        seen.add(t.id);
+        const key = [t.name, t.img, t.c, t.size, !!t.hidden, mine.has(t.id)].join("|");
+        let m = L.tokens.get(t.id);
+        if (m && m.key !== key) { level.remove(m.g); m = null; }
+        const size = Math.max(0.5, Math.min(6, t.size || 1));
+        const wx = cx(t.x + size / 2), wz = cz(t.y + size / 2);
+        if (!m) {
+          const g = new THREE.Group();
+          const s = size * CELL;
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.36, s * 0.4, 0.12, 24), kit.mat(t.c || "#666", { roughness: 0.5 }));
+          base.position.y = 0.06;
+          g.add(base);
+          if (mine.has(t.id)) {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(s * 0.43, 0.04, 6, 32), kit.glow("#ffd36b", 1.6));
+            ring.rotation.x = Math.PI / 2; ring.position.y = 0.05;
+            g.add(ring);
+          }
+          const tex = tokenPicture(t);
+          const ch = Math.min(3.4, 1.5 + size * 0.75);
+          const cardMat = own(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, side: THREE.DoubleSide, transparent: true, alphaTest: 0.1 }));
+          tex.userData = {}; cardMat.map.userData.own = true;
+          if (t.hidden) cardMat.opacity = 0.45;
+          const card = new THREE.Mesh(new THREE.PlaneGeometry(ch * 0.8, ch), cardMat);
+          card.position.y = 0.12 + ch / 2;
+          card.castShadow = !mobile;
+          g.add(card);
+          g.position.set(wx, 0, wz);
+          level.add(g);
+          m = { g, card, key, x: wx, z: wz };
+          L.tokens.set(t.id, m);
+        }
+        m.x = wx; m.z = wz; m.t = t;
+        if (dm && t.hidden) m.card.material.opacity = 0.45;
+      }
+      for (const [id, m] of L.tokens) if (!seen.has(id)) { level.remove(m.g); L.tokens.delete(id); }
+    }
+    function myTokenIds() {
+      const S = st.S, me = kit.live.playerId(), out = new Set();
+      const sc = curScene();
+      if (!S || !sc) return out;
+      const chars = new Map((S.chars || []).map(c => [c.id, c]));
+      for (const t of sc.tokens || []) {
+        if (t.owner === me || (t.char && chars.get(t.char) && chars.get(t.char).owner === me)) out.add(t.id);
+      }
+      return out;
+    }
+    function myToken() {
+      const sc = curScene(), ids = myTokenIds();
+      return sc ? (sc.tokens || []).find(t => ids.has(t.id)) || null : null;
+    }
+
+    // ---- Labels over the places they name ----------------------------------------------------------------------------------
+    function syncLabels(sc) {
+      for (const l of L.labels) level.remove(l.mesh);
+      L.labels = [];
+      for (const lb of (sc.labels || []).slice(0, 60)) {
+        const s = kit.text({ text: lb.text, w: 7, h: 0.9, size: 64, color: lb.dm ? "#d0bfff" : "#fff4d6", glow: "#000000", px: 1024 });
+        kit.root.remove(s.mesh);
+        s.mesh.position.set(cx(lb.x), WALLH + 1.6, cz(lb.y));
+        own(s.mesh.material);
+        s.mesh.material.depthTest = true;
+        level.add(s.mesh);
+        L.labels.push(s);
+      }
+    }
+
+    // ---- Keeping the level in step with the campaign -----------------------------------------------------------------------
+    function refresh() {
+      const sc = curScene();
+      try { sync(sc); } finally { paintMini(); updateHud(); }
+    }
+    function sync(sc) {
+      if (!st.here) return;
+      if (!sc) { if (st.sig) clearLevel(); return; }
+      const dm = !!(st.S && st.S.dm);
+      const sig = [sc.id, sc.cols, sc.rows, sc.tiles, sc.wl, dm ? sc.seen : "", JSON.stringify(sc.props || [])].join("§");
+      if (sig !== st.sig) {
+        const was = st.sceneShown;
+        const ok = buildLevel(sc);
+        st.sig = ok ? sig : "";
+        if (!ok && st.inLevel) { toEntrance(); kit.toast(`${sc.name} has no painted map to walk round.`, 4500); }
+        if (ok && st.inLevel && was && was !== sc.id) { kit.toast(`On to ${sc.name}.`, 3500); arrive(); }
+        else if (ok && st.inLevel && standingInRock()) arrive();       // the map changed under your feet
+      }
+      if (!st.sig) return;
+      syncDoors(sc);
+      syncTokens(sc);
+      syncLabels(sc);
+    }
+
+    function spotFor() {
+      const sc = curScene();
+      if (!sc || !st.sig) return null;
+      const T = sc.tiles;
+      const free = (x, y) => x >= 0 && y >= 0 && x < sc.cols && y < sc.rows && !BLOCKED.includes(T[y * sc.cols + x]);
+      // next to your own token, else the party's way in, else any player's token, else the open square nearest the middle
+      const pcs = (sc.tokens || []).filter(t => t.owner || t.char);
+      const t = myToken() || pcs[0];
+      let want = t ? [Math.floor(t.x + (t.size || 1) / 2), Math.floor(t.y + (t.size || 1) / 2)]
+        : sc.spawn ? [sc.spawn.x + Math.floor(sc.spawn.w / 2), sc.spawn.y + Math.floor(sc.spawn.h / 2)]
+          : [Math.floor(sc.cols / 2), Math.floor(sc.rows / 2)];
+      let best = null, bd = 1e9;
+      for (let y = 0; y < sc.rows; y++) for (let x = 0; x < sc.cols; x++) {
+        if (!free(x, y)) continue;
+        const d = (x - want[0]) ** 2 + (y - want[1]) ** 2 + (t && x === want[0] && y === want[1] ? 2.5 : 0);   // beside the token, not in it
+        if (d < bd) { bd = d; best = [x, y]; }
+      }
+      if (!best) return null;
+      return { x: cx(best[0]) + CELL / 2, z: cz(best[1]) + CELL / 2, facing: Math.PI };
+    }
+    function standingInRock() {
+      const sc = curScene(), me = engine && engine.player;
+      if (!sc || !me) return false;
+      const [x, y] = cellOf(me.x, me.z);
+      return x < 0 || y < 0 || x >= sc.cols || y >= sc.rows || BLOCKED.includes(sc.tiles[y * sc.cols + x]);
+    }
+    function enterLevel() {
+      if (!st.S) { if (!st.slug) pickCampaign(); else kit.toast(status() || "Opening the campaign…"); return; }
+      const sc = curScene();
+      if (!st.sig) { kit.toast(sc ? `${sc.name} has no painted map to walk round.` : "This campaign has no scenes yet.", 4500); return; }
+      st.inLevel = true;
+      arrive();
+      window.AceFX?.sound?.("whoosh");
+      updateHud();
+    }
+    function arrive() {
+      const p = spotFor();
+      if (p) kit.teleport(p);
+    }
+    function toEntrance() {
+      st.inLevel = false;
+      kit.teleport({ x: 0, z: -HALL_D / 2 + 2.2, facing: 0 });
+      updateHud();
+    }
+    function bringToken() {
+      const t = myToken(), me = engine && engine.player, sc = curScene();
+      if (!t || !me || !sc) { kit.toast("You don't have a token on this map. The DM can give you one in Tabletop.", 4500); return; }
+      const [x, y] = cellOf(me.x, me.z);
+      if (x < 0 || y < 0 || x >= sc.cols || y >= sc.rows) { kit.toast("Walk into the map first."); return; }
+      const size = t.size || 1;
+      send("tok_move", { sc: sc.id, id: t.id, x: Math.max(0, Math.min(sc.cols - size, x - Math.floor((size - 1) / 2))), y: Math.max(0, Math.min(sc.rows - size, y - Math.floor((size - 1) / 2))) });
+    }
+    function mapView() {
+      if (st.viewing) { st.viewing.release(); st.viewing = null; updateHud(); return; }
+      if (!st.sig) return;
+      const MW = L.cols * CELL, MD = L.rows * CELL;
+      const aspect = innerWidth / innerHeight, fov = 55;
+      const half = Math.tan(fov * Math.PI / 360);
+      const hgt = Math.max(MD / 2 / half, MW / 2 / half / aspect) * 1.05 + WALLH;
+      st.viewing = kit.focus({ x: L.ox + MW / 2, y: hgt, z: L.oz + MD / 2 + 0.01, look: [L.ox + MW / 2, 0, L.oz + MD / 2], fov,
+        onExit: () => { st.viewing = null; updateHud(); } });
+      updateHud();
+    }
+
+    // ---- The connection to the campaign (same as the Map Room) ----------------------------------------------------------
+    function connect() {
+      disconnect();
+      if (!st.slug || !st.here) return;
+      st.loading = true; st.error = ""; st.S = null;
+      paintMini();
+      const sock = kit.live.connect();
+      st.socket = sock;
+      const slug = st.slug;
+      sock.on("connect", () => {
+        sock.timeout(8000).emit("join", { playerId: kit.live.playerId(), name: kit.live.name() || kit.me().name || "Player", room: "c:" + slug }, (err, res) => {
+          if (st.socket !== sock) return;
+          if (err) { st.error = "Can't reach the game server. Retrying…"; paintMini(); return; }
+          if (res && res.error) { st.error = "That campaign couldn't be opened. It may have been deleted."; st.loading = false; paintMini(); updateHud(); }
+        });
+      });
+      sock.on("connect_error", () => { if (st.socket === sock && !st.S) { st.error = "Can't reach the game server. Retrying…"; paintMini(); } });
+      sock.on("state", s => { if (st.socket === sock) onState(s); });
+    }
+    function disconnect() {
+      if (st.socket) { try { st.socket.disconnect(); } catch { /* gone */ } }
+      st.socket = null;
+      st.S = null;
+      if (st.inLevel && st.here) toEntrance();
+      clearLevel();
+    }
+    function send(type, data) {
+      if (!st.socket) return;
+      st.socket.timeout(10000).emit("action", { type, ...data }, (err, res) => {
+        if (err) kit.toast("The game server didn't answer.");
+        else if (res && res.error) kit.toast(res.error, 4000);
+      });
+    }
+    function onState(s) {
+      st.S = s;
+      st.loading = false; st.error = "";
+      if (s.deleted) st.error = "This campaign was deleted.";
+      if (s.dm && !st.scene) st.scene = store.get("ace-dg-scene:" + st.slug) || "";
+      if (s.dm && st.scene && !s.scenes.some(x => x.id === st.scene)) st.scene = "";
+      refresh();
+    }
+
+    // ---- Picking the campaign (shared by everyone in the room) and the DM's scene -----------------------------------------
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const campName = () => (st.S && st.S.camp && st.S.camp.name) || (st.camps.find(c => c.slug === st.slug) || {}).name || st.slug;
+    async function loadCamps() {
+      st.online = await kit.live.isOnline();
+      if (!st.online) { st.camps = []; return; }
+      try {
+        const r = await fetch(kit.live.SERVER + "/api/dnd/list", { cache: "no-store" });
+        st.camps = (await r.json()).campaigns || [];
+      } catch { st.camps = []; }
+    }
+    function setCamp(slug, announce) {
+      slug = String(slug || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+      if (!slug || slug === st.slug) return;
+      st.slug = slug;
+      st.scene = "";
+      store.set("ace-dg-camp", slug);
+      if (announce) kit.net.send("dg-camp", { slug, by: kit.me().name || "" });
+      if (st.here) connect();
+      updateHud();
+    }
+    function defaultCamp() {
+      if (!st.camps.length) return "";
+      for (const k of ["ace-dg-camp", "ace-tt3-camp", "ace-map-camp"]) {
+        const saved = store.get(k);
+        if (saved && st.camps.some(c => c.slug === saved)) return saved;
+      }
+      return [...st.camps].sort((a, b) => (b.online || 0) - (a.online || 0) || (b.updated || 0) - (a.updated || 0))[0].slug;
+    }
+    async function pickCampaign() {
+      await loadCamps();
+      const rows = st.camps.map(c => `<li${c.slug === st.slug ? ' class="on"' : ""}><div><b>${esc(c.name)}</b><small>${c.scenes} scene${c.scenes === 1 ? "" : "s"}${c.online ? ` · ${c.online} playing now` : ""}</small></div>
+        <button type="button" class="btn ${c.slug === st.slug ? "ghost" : "primary"}" data-slug="${esc(c.slug)}">${c.slug === st.slug ? "Open now" : "Walk this one"}</button></li>`).join("");
+      const p = kit.panel({ title: "Which campaign?",
+        html: `<p class="muted" style="margin:0 0 10px">Everyone in this room walks the same campaign. You see it the way you do in Tabletop: players see what the party has found, the DM sees everything.</p>
+          ${st.online === false ? `<p>The game server is off right now, so campaigns can't be opened.</p>`
+          : st.camps.length ? `<ul class="dg-list">${rows}</ul>` : `<p>No campaigns yet.</p>`}` });
+      p.el.addEventListener("click", e => {
+        const b = e.target.closest("[data-slug]");
+        if (b) { setCamp(b.dataset.slug, true); p.close(); }
+      });
+    }
+    function pickScene() {
+      const S = st.S;
+      if (!S || !S.dm) return;
+      const cur = curScene();
+      const rows = S.scenes.map(s => {
+        const painted = s.tiles && s.tiles.replace(/[.]/g, "").length > 0;
+        return `<li${cur && s.id === cur.id ? ' class="on"' : ""}><div><b>${esc(s.name)}</b><small>${s.cols} × ${s.rows}${s.id === S.active ? " · the party is here" : ""}${painted ? "" : " · no painted map"}</small></div>
+          <button type="button" class="btn ${cur && s.id === cur.id ? "ghost" : "primary"}" data-sc="${esc(s.id)}"${painted ? "" : " disabled"}>${cur && s.id === cur.id ? "Here now" : "Walk it"}</button></li>`;
+      }).join("");
+      const p = kit.panel({ title: "Which scene? (DM)", html: `<p class="muted" style="margin:0 0 10px">Only you change scene: players always walk the one they're on in Tabletop.</p><ul class="dg-list">${rows}</ul>` });
+      p.el.addEventListener("click", e => {
+        const b = e.target.closest("[data-sc]");
+        if (!b) return;
+        st.scene = b.dataset.sc;
+        store.set("ace-dg-scene:" + st.slug, st.scene);
+        p.close();
+        refresh();
+      });
+    }
+    kit.net.on("dg-ask", () => { if (st.slug && st.here) kit.net.send("dg-camp", { slug: st.slug }); });
+    kit.net.on("dg-camp", d => {
+      if (!d || !d.slug || d.slug === st.slug) return;
+      const had = !!st.slug;
+      setCamp(d.slug, false);
+      if (had && d.by) kit.toast(`${d.by} opened ${campName()}.`, 4000);
+    });
+
+    // ---- The bar at the bottom -------------------------------------------------------------------------------------------
+    let hud = null;
+    const ICON = {
+      camp: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/>',
+      scene: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+      enter: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
+      leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17-5-5 5-5M11 12h10"/>',
+      token: '<circle cx="12" cy="7" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+      view: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    };
+    const btn = (a, label, key, extra = "") => `<button type="button" class="dg-btn" data-a="${a}" ${extra}><svg viewBox="0 0 24 24">${ICON[a]}</svg><span>${label}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
+    function makeHud() {
+      css();
+      hud = document.createElement("div");
+      hud.className = "dg-hud";
+      hud.innerHTML = `
+        <button type="button" class="dg-camp" data-a="camp" title="Change the campaign"><small>Campaign</small><b data-name>…</b></button>
+        ${btn("scene", "Scene", "", "data-dm hidden title=\"Walk another scene (only you)\"")}
+        ${btn("enter", "Walk in", "", "title=\"Into the map\"")}
+        ${btn("token", "Bring my token here", "B", "title=\"Move your Tabletop token to where you're standing\" hidden")}
+        ${btn("view", "Map view", "V", "title=\"Look down on the whole map\" hidden")}
+        ${btn("leave", "Entrance", "", "title=\"Back to the entrance hall\" hidden")}
+        <p class="dg-tip" data-tip></p>`;
+      document.body.appendChild(hud);
+      hud.addEventListener("click", e => {
+        const a = e.target.closest("[data-a]");
+        if (!a) return;
+        const k = a.dataset.a;
+        if (k === "camp") pickCampaign();
+        if (k === "scene") pickScene();
+        if (k === "enter") enterLevel();
+        if (k === "leave") { if (st.viewing) { st.viewing.release(); st.viewing = null; } toEntrance(); }
+        if (k === "token") bringToken();
+        if (k === "view") mapView();
+        a.blur();
+      });
+      updateHud();
+    }
+    function updateHud() {
+      if (!hud) return;
+      const S = st.S, dm = !!(S && S.dm), sc = curScene();
+      hud.querySelector("[data-name]").textContent = st.slug ? campName() : st.online === false ? "Server off" : "Pick one";
+      hud.querySelector('[data-a="scene"]').hidden = !dm;
+      hud.querySelector('[data-a="scene"] span').textContent = sc ? sc.name : "Scene";
+      hud.querySelector('[data-a="enter"]').hidden = st.inLevel || !st.sig;
+      hud.querySelector('[data-a="leave"]').hidden = !st.inLevel;
+      hud.querySelector('[data-a="view"]').hidden = !st.inLevel;
+      hud.querySelector('[data-a="view"]').classList.toggle("on", !!st.viewing);
+      hud.querySelector('[data-a="token"]').hidden = !st.inLevel || !myToken() || dm;
+      const tip = hud.querySelector("[data-tip]");
+      const fogged = sc && sc.tiles && sc.tiles.includes("?");
+      tip.textContent = !st.inLevel ? (sc ? sc.name : status()) : dm ? (sc && sc.fog ? "Shaded squares: the players haven't seen them yet" : "")
+        : fogged ? "Move your token to push back the dark" : "";
+      tip.hidden = !tip.textContent;
+    }
+    function onKey(e) {
+      if (!st.here || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = document.activeElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (document.querySelector(".panel-wrap:not([hidden])")) return;
+      const k = e.key.toLowerCase();
+      if (k === "v" && st.inLevel) { e.preventDefault(); mapView(); }      // T and M are the Hangout's chat and mute
+      if (k === "b" && st.inLevel) { e.preventDefault(); bringToken(); }
+    }
+
+    // ---- Coming and going --------------------------------------------------------------------------------------------------
+    kit.onEnter(async () => {
+      st.here = true;
+      st.inLevel = false;
+      window.addEventListener("keydown", onKey);
+      makeHud();
+      paintMini();
+      const asked = st.askT = Date.now();
+      kit.net.send("dg-ask", {});
+      await loadCamps();
+      paintMini();
+      updateHud();
+      setTimeout(() => {                              // nobody here said which campaign: pick the likeliest
+        if (!st.here || st.askT !== asked) return;
+        if (!st.slug) setCamp(defaultCamp(), false);
+        else if (!st.socket) connect();
+        paintMini();
+        updateHud();
+      }, 1200);
+    });
+    kit.onLeave(() => {
+      st.here = false;
+      st.inLevel = false;
+      window.removeEventListener("keydown", onKey);
+      if (st.viewing) { st.viewing.release(); st.viewing = null; }
+      disconnect();
+      if (hud) { hud.remove(); hud = null; }
+    });
+
+    const camQ = new THREE.Quaternion();
+    kit.onFrame((dt, t) => {
+      const r = R();                                  // in the hall the camera stays inside it; out in the level it roams
+      const me0 = engine && engine.player;
+      if (r && me0) r.bounds = me0.z < -HALL_D / 2 - 1 ? null : HALL_BOUNDS;
+      for (const f of flames) f.scale.y = 1 + Math.sin(t * 9 + f.position.x) * 0.12;
+      archMat.opacity = 0.86 + Math.sin(t * 1.6) * 0.06;
+      if (!st.sig) return;
+      const me = engine && engine.player;
+      // walking out of the level's end (or into the hall) keeps the bar right
+      if (me) {
+        const inMap = me.z < -HALL_D / 2 - 1;
+        if (inMap !== st.inLevel) { st.inLevel = inMap; updateHud(); }
+      }
+      for (const fl of L.torches) if (fl) fl.scale.setScalar(1 + Math.sin(t * 11 + fl.id) * 0.1);
+      for (const l of L.lights) l.intensity += ((l.userData.base ??= l.intensity) * (0.9 + Math.random() * 0.2) - l.intensity) * Math.min(1, dt * 8);
+      if (L.water) L.water.opacity = 0.7 + Math.sin(t * 1.3) * 0.05;
+      for (const d of L.doors.values()) {
+        if (d.open !== d.want) {
+          d.open += Math.sign(d.want - d.open) * Math.min(Math.abs(d.want - d.open), dt * 2.2);
+          d.hinge.rotation.y = d.open * Math.PI * 0.55;
+          setDoorBlock(d);
+          if (d.open === d.want) window.AceFX?.sound?.("click");
+        }
+      }
+      const k = Math.min(1, dt * 6);
+      const cam = engine && engine.camera;
+      if (cam) cam.getWorldQuaternion(camQ);
+      for (const m of L.tokens.values()) {
+        m.g.position.x += (m.x - m.g.position.x) * k;
+        m.g.position.z += (m.z - m.g.position.z) * k;
+        if (cam) { const dx = cam.position.x - m.g.position.x, dz = cam.position.z - m.g.position.z; m.card.rotation.y = Math.atan2(dx, dz); }
+      }
+      if (cam) for (const l of L.labels) l.mesh.quaternion.copy(camQ);
+    });
+    paintMini();
+
+    // ---- Styles for the bar (once) -------------------------------------------------------------------------------------------
+    function css() {
+      if (document.getElementById("dg-css")) return;
+      const s = document.createElement("style");
+      s.id = "dg-css";
+      s.textContent = `
+.dg-hud{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;
+  padding:7px;border-radius:16px;background:rgba(12,11,10,.86);border:1px solid rgba(200,137,44,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);
+  backdrop-filter:blur(8px);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box}
+.dg-hud button{font:inherit;color:inherit;cursor:pointer}
+.dg-hud [hidden]{display:none}
+.dg-camp{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05;padding:5px 12px;border-radius:11px;border:1px solid rgba(200,137,44,.35);background:rgba(255,255,255,.04);max-width:200px}
+.dg-camp small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c8892c}
+.dg-camp b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:176px}
+.dg-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;height:40px;padding:0 13px;border-radius:11px;border:1px solid rgba(200,137,44,.35);background:rgba(255,255,255,.05);font-size:16px;letter-spacing:.03em}
+.dg-btn[data-a="enter"]{background:linear-gradient(#d99a43,#a8661f);color:#1d1006;border-color:#f0b463}
+.dg-btn.on{background:rgba(200,137,44,.3)}
+.dg-btn span{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.dg-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.dg-btn kbd{font:700 11px system-ui;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.25);color:inherit;box-shadow:none;opacity:.8}
+.dg-camp:hover,.dg-btn:hover{border-color:#f0b463}
+.dg-tip{margin:0;padding:0 8px 0 4px;font-size:15px;color:#e0b97a;white-space:nowrap}
+.dg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+.dg-list li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.dg-list li.on{border-color:#c8892c}
+.dg-list li div{flex:1;display:flex;flex-direction:column;min-width:0}
+.dg-list small{opacity:.7}
+body.touch .dg-hud{bottom:auto;top:58px;flex-wrap:wrap;justify-content:center;gap:5px;padding:5px}
+body.touch .dg-btn kbd,body.touch .dg-btn span,body.touch .dg-tip{display:none}
+body.touch .dg-btn{width:40px;padding:0;justify-content:center}
+@media (max-width:860px){.dg-btn kbd,.dg-tip{display:none}.dg-hud{flex-wrap:wrap;justify-content:center}}`;
+      document.head.appendChild(s);
+    }
+    void archSign;
+  },
+};
+
+// ---- Props as little 3D models (one map square is 2 m across) -------------------------------------------------------------
+// [footprint in squares, height you can climb onto] for props you can't walk through
+const SOLID_PROPS = {
+  table: [0.8, 0.9], barrel: [0.5, 1.1], crate: [0.6, 0.9], chest: [0.6, 0.7], bed: [0.8, 0.7], shelf: [0.8, 2.4],
+  pillar: [0.5, 9], statue: [0.5, 9], altar: [0.7, 1.1], well: [0.7, 1.0], tree: [0.25, 9], rock: [0.6, 0.9],
+};
+function propModel(THREE, kit, k, pr) {
+  const g = new THREE.Group();
+  const C = 2;                                                    // CELL
+  const add = (geo, color, x, y, z, opts) => {
+    const m = new THREE.Mesh(geo, typeof color === "string" ? kit.mat(color, opts) : color);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const Cy = (r, h, s = 10, rt = r) => new THREE.CylinderGeometry(rt, r, h, s);
+  const wood = "#7a5230", dark = "#4a3020", stone = "#8d877c";
+  switch (k) {
+    case "table":
+      add(B(C * 0.85, 0.09, C * 0.55), wood, 0, 0.86, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(B(0.09, 0.82, 0.09), dark, sx * C * 0.36, 0.41, sz * C * 0.22);
+      break;
+    case "chair":
+      add(B(0.5, 0.07, 0.5), wood, 0, 0.47, 0);
+      add(B(0.5, 0.6, 0.07), wood, 0, 0.8, -0.22);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(B(0.06, 0.47, 0.06), dark, sx * 0.2, 0.23, sz * 0.2);
+      break;
+    case "barrel":
+      add(Cy(0.42, 1.1, 14, 0.38), wood, 0, 0.55, 0);
+      for (const y of [0.2, 0.9]) add(Cy(0.43, 0.06, 14), "#3a3a3f", 0, y, 0, { metalness: 0.6 });
+      break;
+    case "crate":
+      add(B(1.1, 0.9, 1.1), "#9a7448", 0, 0.45, 0);
+      add(B(1.12, 0.1, 0.12), dark, 0, 0.45, 0.5); add(B(0.12, 0.1, 1.12), dark, 0.5, 0.45, 0);
+      break;
+    case "chest":
+      add(B(1.0, 0.5, 0.65), "#7a4a24", 0, 0.25, 0);
+      add(new THREE.CylinderGeometry(0.33, 0.33, 1.0, 12, 1, false, 0, Math.PI), "#6a3e1c", 0, 0.5, 0).rotation.z = Math.PI / 2;
+      add(B(0.14, 0.18, 0.08), "#c89b3c", 0, 0.5, 0.34, { metalness: 0.8 });
+      break;
+    case "bed":
+      add(B(1.2, 0.45, 1.9), wood, 0, 0.22, 0);
+      add(B(1.1, 0.16, 1.8), "#d9cdb5", 0, 0.52, 0);
+      add(B(0.8, 0.12, 0.35), "#f1ead8", 0, 0.66, -0.65);
+      add(B(1.12, 0.1, 1.1), "#8b2f2f", 0, 0.62, 0.32);
+      break;
+    case "shelf": {
+      add(B(1.6, 2.3, 0.5), dark, 0, 1.15, -0.6);
+      const cols = ["#7d2a2a", "#2a4f7d", "#2e6b3a", "#8a6a2a", "#5a2a6b"];
+      for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) add(B(0.16, 0.36, 0.3), cols[(i + r * 2) % 5], -0.6 + i * 0.24, 0.35 + r * 0.52, -0.5);
+      break;
+    }
+    case "pillar":
+      add(Cy(0.42, 0.25, 8), stone, 0, 0.12, 0);
+      add(Cy(0.32, 3.4, 12), stone, 0, 1.9, 0);
+      add(Cy(0.45, 0.25, 8), stone, 0, 3.6, 0);
+      break;
+    case "statue":
+      add(B(0.9, 0.6, 0.9), stone, 0, 0.3, 0);
+      add(Cy(0.28, 1.3, 8, 0.2), "#a9a397", 0, 1.25, 0);
+      add(new THREE.IcosahedronGeometry(0.2, 1), "#a9a397", 0, 2.05, 0);
+      break;
+    case "stairs":
+      for (let i = 0; i < 5; i++) add(B(C * 0.9, 0.16 * (i + 1), C * 0.18), stone, 0, 0.08 * (i + 1), -C * 0.36 + i * C * 0.18);
+      break;
+    case "torch": {
+      add(Cy(0.05, 1.6, 6), dark, 0, 0.8, 0);
+      add(Cy(0.11, 0.18, 8, 0.07), "#3a3a3f", 0, 1.68, 0);
+      const f = add(new THREE.ConeGeometry(0.13, 0.4, 7), kit.glow("#ffb347", 2.2), 0, 1.95, 0);
+      g.userData.flame = f;
+      break;
+    }
+    case "campfire": {
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; add(new THREE.DodecahedronGeometry(0.16), "#6b665e", Math.cos(a) * 0.5, 0.1, Math.sin(a) * 0.5); }
+      for (let i = 0; i < 3; i++) { const l = add(Cy(0.07, 0.8, 6), dark, 0, 0.12, 0); l.rotation.set(Math.PI / 2, 0, i * Math.PI / 3); }
+      const f = add(new THREE.ConeGeometry(0.28, 0.75, 7), kit.glow("#ff9a3c", 2.4), 0, 0.45, 0);
+      g.userData.flame = f;
+      break;
+    }
+    case "altar":
+      add(B(1.5, 1.0, 0.9), "#b8b2a6", 0, 0.5, 0);
+      add(B(1.6, 0.1, 1.0), "#d6d0c3", 0, 1.05, 0);
+      add(Cy(0.05, 0.25, 6), "#efe6cf", -0.5, 1.22, 0); add(Cy(0.05, 0.25, 6), "#efe6cf", 0.5, 1.22, 0);
+      break;
+    case "well":
+      add(Cy(0.7, 0.9, 14), stone, 0, 0.45, 0);
+      add(Cy(0.55, 0.05, 14), "#0c1a26", 0, 0.88, 0);
+      for (const s of [-1, 1]) add(B(0.1, 1.5, 0.1), dark, s * 0.6, 1.4, 0);
+      add(B(1.4, 0.1, 0.1), dark, 0, 2.1, 0);
+      add(new THREE.ConeGeometry(1.0, 0.6, 4), "#6b3a22", 0, 2.4, 0).rotation.y = Math.PI / 4;
+      break;
+    case "tree":
+      add(Cy(0.22, 2.0, 7, 0.16), "#5a3d24", 0, 1.0, 0);
+      add(new THREE.IcosahedronGeometry(1.1, 0), "#3f6e2e", 0, 2.6, 0);
+      add(new THREE.IcosahedronGeometry(0.8, 0), "#4d8237", 0.3, 3.3, 0.2);
+      break;
+    case "bush":
+      add(new THREE.IcosahedronGeometry(0.55, 0), "#4a7d34", 0, 0.45, 0);
+      add(new THREE.IcosahedronGeometry(0.4, 0), "#5a9140", 0.35, 0.35, 0.2);
+      break;
+    case "rock":
+      add(new THREE.DodecahedronGeometry(0.6), "#7d776d", 0, 0.4, 0).scale.set(1.2, 0.75, 1);
+      break;
+    case "rubble":
+      for (let i = 0; i < 6; i++) add(new THREE.DodecahedronGeometry(0.12 + (i % 3) * 0.06), "#7d776d", Math.cos(i * 2.1) * 0.5, 0.08, Math.sin(i * 1.7) * 0.5);
+      break;
+    case "rug": {
+      const m = add(new THREE.PlaneGeometry(C * 0.9, C * 0.65), "#7a2f2f", 0, 0.03, 0);
+      m.rotation.x = -Math.PI / 2;
+      const b = add(new THREE.PlaneGeometry(C * 0.75, C * 0.5), "#b8863a", 0, 0.035, 0);
+      b.rotation.x = -Math.PI / 2;
+      break;
+    }
+    case "web": {
+      const m = add(new THREE.CircleGeometry(0.9, 8), new THREE.MeshBasicMaterial({ color: "#e9e9ef", transparent: true, opacity: 0.35, side: THREE.DoubleSide, wireframe: true }), 0, 1.4, 0);
+      m.rotation.y = Math.PI / 4;
+      break;
+    }
+    case "trap": {
+      const m = add(new THREE.PlaneGeometry(C * 0.7, C * 0.7), "#5a1d1d", 0, 0.03, 0);
+      m.rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 5; i++) add(new THREE.ConeGeometry(0.06, 0.25, 5), "#b8b8c0", -0.4 + i * 0.2, 0.15, 0, { metalness: 0.7 });
+      break;
+    }
+    case "lever":
+      add(B(0.4, 0.5, 0.3), "#5a5550", 0, 0.25, 0);
+      add(Cy(0.04, 0.8, 6), "#3a3a3f", 0, 0.75, 0).rotation.z = pr && pr.off ? -0.5 : 0.5;
+      break;
+    case "plate": {
+      const m = add(B(C * 0.7, 0.05, C * 0.7), "#6a655c", 0, 0.025, 0);
+      void m;
+      break;
+    }
+    default:
+      add(B(0.5, 0.5, 0.5), "#888", 0, 0.25, 0);
+  }
+  return g;
+}
+
+// ---- Textures (made here, no downloads) -----------------------------------------------------------------------------------
+function hash(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+function bricks(THREE, a, b) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = b; g.fillRect(0, 0, 256, 256);
+  for (let r = 0; r < 8; r++) for (let i = 0; i < 5; i++) {
+    const x = i * 64 - (r % 2) * 32, y = r * 32;
+    const col = new THREE.Color(a).offsetHSL(0, 0, (hash(i, r) - 0.5) * 0.12);
+    g.fillStyle = "#" + col.getHexString();
+    g.fillRect(x + 2, y + 2, 60, 28);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function flags(THREE) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#3a352e"; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const col = new THREE.Color("#7a7366").offsetHSL(0, 0, (hash(x, y) - 0.5) * 0.1);
+    g.fillStyle = "#" + col.getHexString();
+    g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 2.25);
+  return t;
+}
+let mistCache = null;
+function mistTex(THREE) {
+  if (mistCache) return mistCache;
+  const c = document.createElement("canvas");
+  c.width = 64; c.height = 256;
+  const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, "rgba(10,10,16,0)");
+  gr.addColorStop(0.35, "rgba(14,14,22,.55)");
+  gr.addColorStop(1, "rgba(18,18,28,.85)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  mistCache = new THREE.CanvasTexture(c);
+  return mistCache;
+}
