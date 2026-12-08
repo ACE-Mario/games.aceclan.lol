@@ -29,6 +29,7 @@ class SeatedGame:
     max_players = 6
     teams = None          # e.g. {"A": "Team A", "B": "Team B"} for partnership games
     late_join = False     # True: people can take a seat while a game is running (trivia)
+    spectate = True       # people can watch a game live without a seat (server.py seat_player); they see what someone without a seat sees
     bots = False          # True: the leader can add computer players (the game writes bot_move)
     bot_fill = 4          # "Fill with bots" tops the seats up to this many (at least min_players)
     options = {}

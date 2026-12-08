@@ -278,7 +278,7 @@ class Punchline(SeatedGame):
     def _voters(self, room, s, authors):
         """Online people (seated or watching) who may vote: anyone who didn't write an answer."""
         return [pid for pid, p in room.players.items()
-                if pid not in authors and self.present(room, pid)
+                if pid not in authors and self.present(room, pid) and not p.get("spectator")
                 and (p.get("role") == "player" or not p.get("bot"))]
 
     def _next_match(self, room, s, now):

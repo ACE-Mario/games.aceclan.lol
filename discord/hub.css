@@ -91,3 +91,13 @@ body.playing { overflow: hidden; }
 body.playing .hub { visibility: hidden; }
 /* Dec 8: category tabs (shared/shelves.js) sit on the picker's own background. */
 .dc-hub .shelf-tabs { background: linear-gradient(180deg, rgba(16,13,30,.97) 70%, rgba(16,13,30,0)); }
+
+/* Watch (spectate) buttons: next to a room in this call, and games on elsewhere */
+.live-wrap { display: flex; gap: 6px; align-items: stretch; }
+.live-wrap .live-room { flex: 1; min-width: 0; }
+.watch-btn { flex: none; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(167,139,250,.55); background: rgba(167,139,250,.14);
+  color: #fff; font: 700 .85rem var(--display); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.watch-btn:hover { background: rgba(167,139,250,.28); }
+.elsewhere { margin: 0 0 18px; }
+.elsewhere[hidden] { display: none; }
+.elsewhere h2 { margin: 0 0 10px; font-size: 1rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
