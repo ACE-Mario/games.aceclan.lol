@@ -561,6 +561,7 @@
     renderParty();
     renderNotes();
     renderItems();
+    if (window.aceTreasure) aceTreasure.render();
     renderWorldBtn();
     if (!$("worldMap").hidden) renderWorld();
     if (!$("boardBox").hidden) renderBoard();
@@ -2253,6 +2254,7 @@
       if (!mine.length && pr.k === "lever") add("Make it work: open something when pulled…", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1, when: "use", do: "open", name: "Lever", once: false }));
       if (!mine.length && pr.k === "plate") add("Make it work: something happens when stepped on…", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1, when: "enter", do: "open", name: "Pressure plate" }));
       if (!mine.length && pr.k === "chest") add("Make it a loot chest…", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1, when: "use", do: "give", name: "Chest", text: "You open the chest." }));
+      if (pr.k === "chest" && window.aceTreasure) add("Fill it with random treasure…", () => aceTreasure.openLoot({ chest: { sc: sc.id, x: c.x, y: c.y } }));
       if (pr.hidden) add("Trigger: reveal it when a player steps here", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1, do: "reveal", when: "enter", name: `Find the ${name.toLowerCase()}` }));
       else if (pr.k !== "trap" && !propsAt(c).some(x => x.hidden)) add("Hide stairs under it", () => { addProp({ k: "stairs", x: c.x, y: c.y, r: 0, hidden: true }); note("Hidden stairs added. Right-click again to choose where they lead, or to add a trigger that finds them."); });
       add("Delete", () => { const was = propSnap(pr); remember({ what: "taking a prop away", undo: () => addProp(was), redo: () => delPropAt(was) }); action("prop_del", { sc: sc.id, id: pr.id }); }, "danger");
@@ -4528,9 +4530,10 @@
     $("itemEmpty").hidden = !!list.length;
     const keep = $("itemList").scrollTop;
     $("itemList").innerHTML = list.map(it => {
-      const pic = it.img ? `<span class="face" style="background-image:url('${assetUrl(it.img)}')"></span>` : `<span class="face ico">${ITEM_ICON[it.kind] || "🎒"}</span>`;
+      const pic = it.img ? `<span class="face" style="background-image:url('${assetUrl(it.img)}')"></span>` : `<span class="face ico">${(it.src && window.aceTreasure && aceTreasure.icon(it)) || ITEM_ICON[it.kind] || "🎒"}</span>`;
       const doors = it.kind === "key" ? S.scenes.reduce((n, sc) => n + (sc.walls || []).filter(w => w.key === it.id).length, 0) : 0;
-      const sub = [it.kind === "key" ? "Key" : it.kind === "handout" ? "Handout" : "Item",
+      const sub = [it.kind === "key" ? "Key" : it.kind === "handout" ? "Handout" : (it.qty > 1 ? `×${it.qty}` : "") + (it.rar ? ` ${it.rar[0].toUpperCase() + it.rar.slice(1)}${it.att ? ", attunement" : ""}` : it.src === "gem" ? " Gem" : it.src === "art" ? " Art" : it.coins ? " Coins" : " Item"),
+        it.value && window.aceTreasure ? aceTreasure.money(it.value) : "",
         dm ? (it.given ? "Given" : "Not given yet") : "", dm && it.kind === "key" ? (doors ? `opens ${doors} door${doors > 1 ? "s" : ""}` : "no doors yet") : ""].filter(Boolean).join(" · ");
       return `<li data-id="${it.id}" class="${dm && !it.given ? "ungiven" : ""}"><button type="button" class="it-open" data-open>${pic}<span class="info"><b>${esc(it.name)}</b><span class="muted small">${esc(sub)}</span></span></button>
         ${dm ? `<div class="btns"><button type="button" class="btn small-btn${it.given ? "" : " primary"}" data-give>${it.given ? "Take back" : "Give"}</button><button type="button" class="btn small-btn" data-pin title="Put it on the handout board, or take it down">${it.pin ? "Unpin" : "Pin"}</button><button type="button" class="btn small-btn" data-edit>Edit</button><button type="button" class="btn small-btn" data-pic>${it.img ? "New picture" : "Picture"}</button><button type="button" class="btn danger small-btn" data-del aria-label="Delete ${esc(it.name)}">✕</button></div>` : ""}</li>`;
@@ -4543,7 +4546,8 @@
     const box = $("handout");
     box.innerHTML = `<div class="win"><div class="row between"><h2 style="margin:0">${ITEM_ICON[it.kind] || ""} ${esc(it.name)}</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>
       ${it.img ? `<img class="handout-img" src="${assetUrl(it.img)}" alt="">` : ""}${it.text ? `<div class="note-text">${esc(it.text)}</div>` : ""}
-      ${it.kind === "key" ? `<p class="muted small">Walk up to a locked door and open it. If this is its key, it opens.</p>` : ""}</div>`;
+      ${it.kind === "key" ? `<p class="muted small">Walk up to a locked door and open it. If this is its key, it opens.</p>` : ""}
+      ${window.aceTreasure ? aceTreasure.itemExtra(it) : ""}</div>`;
     box.hidden = false;
   }
   async function itemPicture() {
@@ -5257,5 +5261,21 @@
     };
     toParent({ type: "ace-table-ready" });
   }
+  // For treasure.js (loot and shops): more hooks on the same window.aceTT the encounter builder uses.
+  Object.defineProperties(window.aceTT, Object.getOwnPropertyDescriptors({
+    get me() { return me; },
+    askFields, askText, setTab, setPanel,
+    /** An action whose answer you want back (like loot_roll): resolves to the reply, or null on an error. */
+    ask(type, extra = {}) {
+      return new Promise(done => {
+        if (!socket) return done(null);
+        socket.timeout(15000).emit("action", { type, ...extra }, (err, res) => {
+          if (err) { note("The server didn't answer. Check your connection and try again."); return done(null); }
+          if (res && res.error) { note(res.error); return done(null); }
+          done(res || {});
+        });
+      });
+    },
+  }));
   init();
 })();

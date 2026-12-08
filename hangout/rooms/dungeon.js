@@ -17,6 +17,7 @@
 import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208srd";
 import { makeDice } from "./dungeon/dice.js?v=20261208snd";
 import { makeDungeonSound } from "./dungeon/sound.js?v=20261208snd";
+import { makeBuilder } from "./dungeon/build.js?v=20261208b";
 
 const CELL = 2.0;                 // metres per map square
 const WALLH = 3.4;                // painted walls
@@ -760,6 +761,7 @@ export default {
     function enterLevel() {
       if (!st.S) { if (!st.slug) pickCampaign(); else kit.toast(status() || "Opening the campaign…"); return; }
       const sc = curScene();
+      if (!st.sig && sc && st.S.dm) { builder.startBlank(); return; }      // the DM builds an empty scene from nothing
       if (!st.sig) { kit.toast(sc ? `${sc.name} has no painted map to walk round.` : "This campaign has no scenes yet.", 4500); return; }
       st.inLevel = true;
       arrive();
@@ -787,6 +789,11 @@ export default {
       updateHud();
     }
 
+    // ---- Build mode (DM): build the map in 3D; every edit goes into the Tabletop scene (see dungeon/build.js) -------------
+    const builder = makeBuilder({ THREE, kit, st, level, L, CELL, WALLH, cx, cz, curScene, esc: s => esc(s), propModel,
+      enter: () => enterLevel(), changed: () => updateHud(),
+      walkScene: id => { st.scene = id; store.set("ace-dg-scene:" + st.slug, id); refresh(); } });
+
     // ---- The connection to the campaign (same as the Map Room) ----------------------------------------------------------
     function connect() {
       disconnect();
@@ -811,6 +818,7 @@ export default {
       st.socket = null;
       st.S = null;
       st.ctrl = ""; st.lastLog = -1; st.pending = false; st.sentTo = null; st.popSeen = -1;
+      builder.stop();
       drawInit();
       if (st.inLevel && st.here) toEntrance();
       clearLevel();
@@ -948,7 +956,7 @@ export default {
       const rows = S.scenes.map(s => {
         const painted = s.tiles && s.tiles.replace(/[.]/g, "").length > 0;
         return `<li${cur && s.id === cur.id ? ' class="on"' : ""}><div><b>${esc(s.name)}</b><small>${s.cols} × ${s.rows}${s.id === S.active ? " · the party is here" : ""}${painted ? "" : " · no painted map"}</small></div>
-          <button type="button" class="btn ${cur && s.id === cur.id ? "ghost" : "primary"}" data-sc="${esc(s.id)}"${painted ? "" : " disabled"}>${cur && s.id === cur.id ? "Here now" : "Walk it"}</button></li>`;
+          <button type="button" class="btn ${cur && s.id === cur.id ? "ghost" : "primary"}" data-sc="${esc(s.id)}">${cur && s.id === cur.id ? "Here now" : painted ? "Walk it" : "Build it"}</button></li>`;
       }).join("");
       const p = kit.panel({ title: "Which scene? (DM)", html: `<p class="muted" style="margin:0 0 10px">Only you change scene: players always walk the one they're on in Tabletop.</p><ul class="dg-list">${rows}</ul>` });
       p.el.addEventListener("click", e => {
@@ -958,6 +966,7 @@ export default {
         store.set("ace-dg-scene:" + st.slug, st.scene);
         p.close();
         refresh();
+        if (!st.sig) builder.startBlank();                // nothing painted yet: start building it
       });
     }
     kit.net.on("dg-ask", () => { if (st.slug && st.here) kit.net.send("dg-camp", { slug: st.slug }); });
@@ -1177,6 +1186,7 @@ export default {
         <div class="dg-acts dg-col">
           <button type="button" class="btn ghost" data-do="scene">Walk another scene…</button>
           <button type="button" class="btn ghost" data-do="srd">Put down an SRD monster…</button>
+          <button type="button" class="btn ghost" data-do="build">${builder.on ? "Stop building" : "Build this map in 3D (B)"}</button>
           ${sc.id !== S.active ? `<button type="button" class="btn primary" data-do="party">Move the party to ${esc(sc.name)}</button>` : ""}
           ${sc.fog ? `<button type="button" class="btn ghost" data-do="fogon">Show the players this whole map</button><button type="button" class="btn ghost" data-do="fogoff">Cover it all with fog again</button>` : ""}
           ${wt ? `<button type="button" class="btn ghost" data-do="stop">Stop walking as ${esc(wt.name)}</button>` : ""}
@@ -1188,6 +1198,7 @@ export default {
         const k = b.dataset.do;
         if (k === "scene") { p.close(); setTimeout(pickScene, 50); return; }
         if (k === "srd") { p.close(); setTimeout(srdPick, 50); return; }
+        if (k === "build") builder.toggle();
         if (k === "party") { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Yes, move everyone to ${sc.name}`; return; } send("scene_show", { sc: sc.id }); }
         if (k === "fogon") send("fog_all", { sc: sc.id, show: true });
         if (k === "fogoff") send("fog_all", { sc: sc.id, show: false });
@@ -1200,6 +1211,7 @@ export default {
     // ---- 2D: the Tabletop page itself, just for you -----------------------------------------------------------------------
     function openFlat() {
       if (st.flat || !st.slug) return;
+      builder.stop();
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
       css();
       const w = document.createElement("div");
@@ -1237,6 +1249,7 @@ export default {
       view: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
       dice: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
       flat: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+      build: '<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 6.4 15 4l3-1 3 3-1 3-2.4-2.6zM12 9l3 3"/>',
     };
     const btn = (a, label, key, extra = "") => `<button type="button" class="dg-btn" data-a="${a}" ${extra}><svg viewBox="0 0 24 24">${ICON[a]}</svg><span>${label}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
     function makeHud() {
@@ -1249,6 +1262,7 @@ export default {
         ${btn("token", "Make my token", "", "title=\"Put a token for you on this map: walking moves it\" hidden")}
         ${btn("dice", "Dice", "R", "title=\"Roll dice (everyone sees them land)\" hidden")}
         ${btn("dm", "DM", "", "title=\"DM tools: scenes, fog, the party\" hidden")}
+        ${btn("build", "Build", "B", "title=\"Build this map in 3D (it saves into Tabletop)\" hidden")}
         ${btn("view", "Map", "V", "title=\"Look down on the whole map\" hidden")}
         ${btn("flat", "2D", "", "title=\"Switch to the flat Tabletop view (only for you)\" hidden")}
         ${btn("leave", "Entrance", "", "title=\"Back to the entrance hall\" hidden")}
@@ -1260,6 +1274,7 @@ export default {
         const k = a.dataset.a;
         if (k === "camp") pickCampaign();
         if (k === "dm") dmPanel();
+        if (k === "build") builder.toggle();
         if (k === "enter") enterLevel();
         if (k === "leave") { if (st.viewing) { st.viewing.release(); st.viewing = null; } toEntrance(); }
         if (k === "token") makeMyToken();
@@ -1276,6 +1291,8 @@ export default {
       const S = st.S, dm = !!(S && S.dm), sc = curScene(), wt = walkToken();
       hud.querySelector("[data-name]").textContent = st.slug ? campName() : st.online === false ? "Server off" : "Pick one";
       hud.querySelector('[data-a="dm"]').hidden = !dm || !st.inLevel;
+      hud.querySelector('[data-a="build"]').hidden = !dm || !S || !sc || (!st.inLevel && !!st.sig);
+      hud.querySelector('[data-a="build"]').classList.toggle("on", builder.on);
       hud.querySelector('[data-a="enter"]').hidden = st.inLevel || !st.sig;
       hud.querySelector('[data-a="leave"]').hidden = !st.inLevel;
       hud.querySelector('[data-a="view"]').hidden = !st.inLevel;
@@ -1297,6 +1314,7 @@ export default {
       const k = e.key.toLowerCase();
       if (k === "v" && st.inLevel) { e.preventDefault(); mapView(); }      // T and M are the Hangout's chat and mute
       if (k === "r" && st.inLevel && st.S) { e.preventDefault(); dicePanel(); }
+      if (k === "b" && st.S && st.S.dm && (st.inLevel || !st.sig)) { e.preventDefault(); builder.toggle(); }
     }
 
     // ---- Coming and going --------------------------------------------------------------------------------------------------
@@ -1332,6 +1350,7 @@ export default {
       if (lantern) { lantern.intensity = 0; lanternOn = 0; }
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
       closeFlat(true);
+      builder.destroy();
       disconnect();
       if (hud) { hud.remove(); hud = null; }
       if (initEl) { initEl.remove(); initEl = null; }
@@ -1389,6 +1408,7 @@ export default {
       }
       if (cam) for (const l of L.labels) l.mesh.quaternion.copy(camQ);
       dice.step(dt);
+      builder.frame();
       const now = performance.now();
       walkStep(now);
       if (now - st.followT > 500) { st.followT = now; followToken(now); }
