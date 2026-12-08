@@ -549,7 +549,8 @@
     if (chests) lines.push(`• ${chests} chest${chests === 1 ? "" : "s"} to find. Put loot in them from the Items tab.`);
     if (traps) lines.push(`• ${traps} trap${traps === 1 ? "" : "s"} (only you see them; a player stepping on one sets it off).`);
     const notes = [{ title: `${name}: DM notes`, text: lines.join("\n").slice(0, 3000), shared: false }];
-    return { scenes: [sc], notes, summary: `${name}: ${m.cols} × ${m.rows}, ${foes} monster${foes === 1 ? "" : "s"}, ${chests} chest${chests === 1 ? "" : "s"}, ${traps} trap${traps === 1 ? "" : "s"}.` };
+    const done = `${foes ? "The monsters are hidden until you show them. " : ""}Only you see the traps and the labels marked for you. What's where is in Notes. The party arrives at the spawn.`;
+    return { scenes: [sc], notes, done, summary: `${name}: ${m.cols} × ${m.rows}, ${foes} monster${foes === 1 ? "" : "s"}, ${chests} chest${chests === 1 ? "" : "s"}, ${traps} trap${traps === 1 ? "" : "s"}.` };
   }
 
   const AMOUNT = ["None", "A few", "Some", "Lots"];
