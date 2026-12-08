@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../shared/errors.js?v=20261208"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Character Sheet</title>
+<meta name="description" content="Your ACE Tabletop character on its own page: the full sheet, dice and builder, live with your token on the table.">
+<meta name="theme-color" content="#0d0f14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/site.css?v=20261123">
+<link rel="stylesheet" href="../together/dnd/charsheet.css?v=20261208cs">
+<link rel="stylesheet" href="sheet.css?v=20261208cs">
+</head>
+<body>
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../">ACE<span>.</span><small>Sheet</small></a>
+    <nav><span id="campName" class="muted"></span><button id="campBtn" class="btn small" type="button" hidden>Campaigns</button><a id="tableLink" class="btn small" href="../together/dnd/" hidden>Open the table</a></nav>
+  </div>
+</header>
+
+<main class="wrap sh-main">
+  <section id="pick" class="sh-pick" hidden>
+    <h1>Your character sheet</h1>
+    <p class="muted">Your ACE Tabletop character on its own page, for a phone or a second screen while the map is on the big one.
+      Everything here is live: HP, conditions and rolls show on the table and in the 3D dungeon.</p>
+    <label class="field">Your name <input id="myName" maxlength="20" placeholder="The name the party sees"></label>
+    <h2>Pick your campaign</h2>
+    <p id="status" class="muted">Looking for campaigns…</p>
+    <ul id="camps" class="sh-camps"></ul>
+  </section>
+
+  <section id="party" class="sh-party" hidden>
+    <aside class="sh-side">
+      <h3>Your characters</h3>
+      <ul id="mine" class="sh-chars"></ul>
+      <div class="sh-sidebtns">
+        <button id="buildBtn" class="btn primary" type="button">Build a character</button>
+        <button id="ddbBtn" class="btn" type="button">Import from D&amp;D Beyond</button>
+      </div>
+      <h3>The party</h3>
+      <ul id="others" class="sh-chars"></ul>
+      <h3>Dice</h3>
+      <div class="sh-dice" id="dice"></div>
+      <form id="diceForm" class="sh-diceform" autocomplete="off"><input id="diceIn" placeholder="2d6+3 or 1d20+5 adv" maxlength="40"><button class="btn" type="submit">Roll</button></form>
+      <label class="sh-check"><input id="toDm" type="checkbox"> Roll for the DM only</label>
+      <h3>Rolls</h3>
+      <ol id="rolls" class="sh-rolls"></ol>
+      <button id="deviceBtn" class="btn small" type="button">Use on another device…</button>
+    </aside>
+    <div class="sh-sheet">
+      <div id="tokNote" class="sh-tok" hidden></div>
+      <div id="sheet"></div>
+    </div>
+  </section>
+  <p id="conn" class="sh-conn" hidden></p>
+  <div id="toast" class="sh-toast" hidden></div>
+</main>
+
+<script src="../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../shared/live.js?v=20261130r"></script>
+<script src="../together/dnd/charsheet.js?v=20261208cs"></script>
+<script src="sheet.js?v=20261208cs"></script>
+</body>
+</html>

@@ -15,9 +15,10 @@
   const ABIL = ["str", "dex", "con", "int", "wis", "cha"];
   const ABIL_NAME = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
   const ZMIN = 6, ZMAX = 220;
-  // For now the table is just the battle map: tokens, health and fog of war. The chat and dice, turn order,
-  // character sheets and notes are all still here (and on the server); set this to true to bring them back.
-  const EXTRAS = false;
+  // Which side panels are on. Character sheets (charsheet.js, also games.aceclan.lol/sheet/) came back Dec 8 2026,
+  // with the dice log and turn order; chat and notes stay off (the party talks on Discord). The server keeps all of them.
+  const FEAT = { sheets: true, dice: true, turns: true, chat: false, notes: false };
+  const EXTRAS = FEAT.chat && FEAT.notes;
   // Inside the ACE Hangout's Tabletop room (hangout/rooms/tabletop.js) the page sits in a frame: the 3D table copies this
   // canvas onto its top ("table view": just the map, filling the frame), and Play shows the page as it is.
   const EMBED = (q => q.get("embed") === "1" && q.get("table") === "3d")(new URLSearchParams(location.search));
@@ -538,7 +539,7 @@
     for (const id of [...picked]) if (!tokenById(id)) picked.delete(id);
     if (sel && !picked.has(sel)) sel = [...picked].pop() || null;
     if (pendingImport && s.dm && slug) { const t = pendingImport; pendingImport = null; setTimeout(() => uploadCamp(t), 0); }
-    if (firstState && !EXTRAS) { setTab(s.dm ? "scenes" : "room"); if (!s.dm) setPanel(false); }
+    if (firstState && !EXTRAS) { setTab(s.dm ? "scenes" : FEAT.sheets ? "party" : "room"); if (!s.dm) setPanel(false); }
     if (firstState || switched || (moved && viewSc === s.active) || tableView) { fitView(); firstState = false; }
     renderAll(old);
     renderCut(old);
@@ -747,7 +748,7 @@
     paintWalls(sc, px);
 
     // tokens
-    const cur = EXTRAS && S.init.cur && S.init.list.find(e => e.id === S.init.cur);
+    const cur = FEAT.turns && S.init.cur && S.init.list.find(e => e.id === S.init.cur);
     for (const t of sc.tokens) {               // the rest of a walking token's route, faintly
       const at = slides.has(t.id) && slideAt(t);
       if (!at) continue;
@@ -2673,7 +2674,7 @@
   viewport.addEventListener("contextmenu", e => e.preventDefault());
   viewport.addEventListener("dblclick", e => {
     const t = tokenAt(worldPt(e));
-    if (t && t.char && EXTRAS) openSheet(t.char);
+    if (t && t.char && FEAT.sheets) openSheet(t.char);
   });
   viewport.addEventListener("wheel", e => {
     e.preventDefault();
@@ -3595,7 +3596,7 @@
     let h = `<div class="row between card-head">${t.img ? `<img class="tt-face" src="${assetUrl(t.img)}" alt="">` : ""}${can ? `<input class="name" data-k="name" value="${esc(t.name)}" maxlength="40" aria-label="Token name">` : `<h3>${esc(t.name)}</h3>`}
       ${t.ac != null ? `<span class="badge" title="Armour class">AC ${t.ac}</span>` : ""}<button type="button" class="x" data-close aria-label="Close">✕</button></div>`;
     if (dm && t.voice) h += `<p class="tt-voice" title="How they talk (only you see this)">🗣 ${esc(t.voice)}</p>`;
-    if (ch && EXTRAS) h += `<button type="button" class="link-btn" data-sheet>Open ${esc(ch.name)}'s sheet</button>`;
+    if (ch && FEAT.sheets) h += `<button type="button" class="link-btn" data-sheet>Open ${esc(ch.name)}'s sheet</button>`;
     if (can) h += `<div class="row tt-picrow"><span class="small muted">Picture</span><button type="button" class="btn small-btn" data-pic>${t.img ? "Change" : "Upload"}</button>
       <button type="button" class="btn small-btn" data-picfind title="Search free pictures on Wikimedia Commons">Find one online</button>
       ${t.img ? `<button type="button" class="btn small-btn" data-picdel>Remove</button>` : ""}</div>`;
@@ -3870,7 +3871,7 @@
     const players = Object.entries(S.names).filter(([q]) => !S.dms.includes(q));
     box.innerHTML = `<form class="win narrow" autocomplete="off">
       <div class="row between"><h2 style="margin:0">Add a token</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>
-      ${mine.length && EXTRAS ? `<label class="field">From a character<select name="char"><option value="">None, a new token</option>${mine.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>` : ""}
+      ${mine.length && FEAT.sheets ? `<label class="field">From a character<select name="char"><option value="">None, a new token</option>${mine.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label>` : ""}
       ${dm ? `<label class="field">Ready-made<select name="monster"><option value="">Pick one to fill in the numbers…</option>${MONSTERS.map(([n, hp, ac], i) => `<option value="${i}">${n} (HP ${hp}, AC ${ac})</option>`).join("")}</select></label>` : ""}
       <div class="form-grid">
         <label class="field full">Name<input name="name" maxlength="40" value="${esc(prefill.name || "")}" placeholder="${dm ? "Goblin, Guard captain…" : "Your character"}"></label>
@@ -4021,9 +4022,9 @@
       while (ol.children.length > list.length) ol.firstChild.remove();
       if (added.length) {
         const r = [...added].reverse().find(e => e.kind === "roll");
-        if (r && EXTRAS) popRoll(r);
+        if (r && (FEAT.dice || FEAT.sheets)) popRoll(r);
         const shown = [...added].reverse().find(e => e.kind === "show");
-        if (shown && EXTRAS) openHandout(shown.note);
+        if (shown && FEAT.notes) openHandout(shown.note);
         if (added.some(e => e.kind === "roll")) FX.sound("roll");
         else if (added.some(e => e.kind === "chat" && e.by !== me)) FX.sound("tick");
         if (tab !== "chat") $$tab("chat").classList.add("ping");
@@ -4054,7 +4055,7 @@
     box.hidden = false;
   }
   function roll(expr, label, as) {
-    action("roll", { expr, label: label || "", as: as || "", mode: rollMode, to: $("toDm").checked ? "dm" : "" });
+    action("roll", { expr, label: label || "", who: as || "", mode: rollMode, to: $("toDm").checked ? "dm" : "" });
   }
   function initChat() {
     const db = $("diceBtns");
@@ -4081,6 +4082,7 @@
       const m = v.match(/^\/(?:r|roll)\s+(.+)$/i);
       if (m) roll(m[1]);
       else if (/^\d*d(\d+|%)([\s+\-\dkhld%]|adv|dis)*$/i.test(v)) roll(v);
+      else if (!FEAT.chat) note("Type dice like 2d6+3 or 1d20+5 adv. Chat is off: talk on Discord.");
       else action("chat", { text: v, to: $("toDm").checked ? "dm" : "" });
       $("chatInput").value = "";
     });
@@ -4088,7 +4090,7 @@
 
   // ---- Turn order ----------------------------------------------------------------------------
   function renderTurnBanner() {
-    if (!EXTRAS) return;
+    if (!FEAT.turns) return;
     const b = $("turnBanner"), init = S.init;
     if (!init.cur) { b.hidden = true; return; }
     const cur = init.list.find(e => e.id === init.cur);
@@ -4390,7 +4392,7 @@
       const f = ch.mhp ? Math.max(0, Math.min(1, ch.hp / ch.mhp)) : 0;
       const can = ownsChar(ch);
       return `<li data-id="${ch.id}">${face(ch)}<div class="info"><b>${esc(ch.name)}</b>
-        <span class="muted small">${esc(ch.kind || "Level " + ch.level)} · ${esc(nameOf(ch.owner))}</span>
+        <span class="muted small">${esc((ch.cls || []).length ? ch.cls.map(c => `${c.n} ${c.lv}`).join(" / ") : ch.kind || "Level " + ch.level)} · ${esc(nameOf(ch.owner))}</span>
         <div class="hpbar"><i style="width:${f * 100}%"></i><b>${ch.hp}/${ch.mhp} HP${ch.thp ? ` +${ch.thp}` : ""} · AC ${ch.ac}</b></div></div>
         <div class="btns"><button type="button" class="btn small-btn" data-open>Sheet</button>${can ? `<button type="button" class="btn small-btn" data-place>On map</button>` : ""}</div></li>`;
     }).join("");
@@ -4407,7 +4409,8 @@
     action("tok_add", { sc: sc.id, tok: { name: ch.name, char: ch.id, c: ch.c, x: Math.max(0, Math.min(sc.cols - 1, Math.floor(vx))), y: Math.max(0, Math.min(sc.rows - 1, Math.floor(vy))) } });
   }
   function initParty() {
-    $("newChar").addEventListener("click", () => action("char_add", { name: AceLive.name() + "'s character" }));
+    $("newChar").addEventListener("click", () => openSheet(null, "build"));
+    $("sheetSite").addEventListener("click", () => { $("sheetSite").href = `../../sheet/?c=${encodeURIComponent(slug || "")}`; });
     $("charList").addEventListener("click", e => {
       const li = e.target.closest("li");
       const ch = li && charById(li.dataset.id);
@@ -4418,175 +4421,78 @@
   }
 
   // ---- Character sheet -----------------------------------------------------------------------
-  let sheetId = null, sheetStale = false;
-  function openSheet(id) {
+  // The sheet, builder and level up live in charsheet.js (window.AceSheet), shared with games.aceclan.lol/sheet/.
+  let sheetId = null, sheetMode = "sheet";
+  function sheetIo(ch) {
+    return {
+      can: ownsChar(ch), dm: isDm(), names: S.names, conditions: S.conditions || [],
+      send: (type, data) => action(type, data), roll: (expr, label) => roll(expr, label, ch.name),
+      asset: assetUrl, note, close: () => closeModal("sheet"),
+      place: () => { placeChar(ch); closeModal("sheet"); },
+      levelUp: c => openSheet(c.id, "level"), rebuild: c => openSheet(c.id, "rebuild"),
+      pickImage: async c => {
+        const f = await pickFile();
+        if (!f) return;
+        try { action("char_img", { id: c.id, src: (await shrink(f, 256, true)).url }); }
+        catch { note("That picture couldn't be used. Try a PNG or JPG."); }
+      },
+    };
+  }
+  function sheetWin() {
+    const box = $("sheet");
+    if (!box.firstElementChild || !box.firstElementChild.classList.contains("cs-win")) box.innerHTML = `<div class="win cs-win"></div>`;
+    return box.firstElementChild;
+  }
+  function openSheet(id, mode = "sheet") {
     sheetId = id;
+    sheetMode = mode;
     $("sheet").hidden = false;
+    $("sheet").innerHTML = "";
+    const win = sheetWin(), ch = id && charById(id);
+    if (mode === "build" || mode === "rebuild") {
+      AceSheet.builder(win, {
+        name: mode === "build" ? "" : ch && ch.name, from: mode === "rebuild" ? ch : null,
+        cancel: () => (mode === "rebuild" ? openSheet(id) : closeModal("sheet")),
+        done: set => {
+          if (mode === "rebuild") { action("char_edit", { id, set }); return openSheet(id); }
+          const cid = newCharId();
+          action("char_add", { cid, name: set.name, set });
+          sheetId = cid; sheetMode = "sheet";
+          $("sheet").innerHTML = "";
+          sheetWin().innerHTML = `<p class="muted">Making ${esc(set.name)}…</p>`;
+        },
+      });
+      return;
+    }
+    if (mode === "level") {
+      AceSheet.levelUp(win, ch, {
+        roll: (expr, label) => roll(expr, label, ch.name),
+        cancel: () => openSheet(id),
+        done: set => { action("char_edit", { id, set }); note(`${ch.name} is now level ${set.level}!`); FX.sound("ding"); openSheet(id); },
+      });
+      return;
+    }
     renderSheet();
   }
+  function newCharId() {
+    const abc = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    return Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % abc.length]).join("");
+  }
   function refreshSheet() {
-    if (!sheetId) return;
-    if (!charById(sheetId)) { closeModal("sheet"); return; }
-    if ($("sheet").contains(document.activeElement) && document.activeElement.matches("input:not([type=checkbox]), textarea")) { sheetStale = true; return; }
+    if (!sheetId || $("sheet").hidden) return;
+    if (sheetMode !== "sheet") return;                    // the builder and level up keep their own state
+    if (!charById(sheetId)) return;
     renderSheet();
   }
   function renderSheet() {
     const ch = charById(sheetId);
     if (!ch) return;
-    sheetStale = false;
-    const can = ownsChar(ch), dis = can ? "" : " disabled";
-    const scrollTop = $("sheet").firstElementChild ? $("sheet").firstElementChild.scrollTop : 0;
-    const P = pb(ch);
-    const inp = (f, v, extra = "") => `<input data-f="${f}" value="${esc(v)}"${dis}${extra}>`;
-    const R = (expr, label, txt) => can ? `<span class="rollable" data-roll="${esc(expr)}" data-label="${esc(label)}" title="Roll ${esc(expr)}">${txt}</span>` : txt;
-    const abil = ABIL.map(a => {
-      const m = mod(ch.abil[a]), sv = saveBonus(ch, a);
-      return `<div class="stat abil"><span class="lbl">${R("1d20" + sign(m), ABIL_NAME[a] + " check", ABIL_NAME[a])}</span>
-        <span class="mod">${R("1d20" + sign(m), ABIL_NAME[a] + " check", sign(m))}</span>
-        <input type="number" data-f="abil.${a}" value="${ch.abil[a]}" min="1" max="30"${dis} aria-label="${ABIL_NAME[a]} score">
-        <label class="save"><input type="checkbox" data-f="saves:${a}"${ch.saves.includes(a) ? " checked" : ""}${dis}>${R("1d20" + sign(sv), ABIL_NAME[a] + " save", "Save " + sign(sv))}</label></div>`;
-    }).join("");
-    const skills = Object.keys(S.skills).map(sk => {
-      const b = skillBonus(ch, sk);
-      return `<li><input type="checkbox" data-f="skills:${sk}"${ch.skills.includes(sk) ? " checked" : ""}${dis} title="Proficient" aria-label="Proficient in ${sk}">
-        <input type="checkbox" class="ex" data-f="expert:${sk}"${ch.expert.includes(sk) ? " checked" : ""}${dis} title="Expertise (double)" aria-label="Expertise in ${sk}">
-        <span class="b">${sign(b)}</span>${R("1d20" + sign(b), sk[0].toUpperCase() + sk.slice(1), `<span style="text-transform:capitalize">${sk}</span>`)} <span class="ab">${S.skills[sk]}</span></li>`;
-    }).join("");
-    const atks = ch.attacks.map((a, i) => {
-      const hit = parseInt(String(a.hit).replace(/\s/g, ""), 10);
-      const dmg = (String(a.dmg).match(/^[\dd+\-\s%khl]+/i) || [""])[0].trim();
-      return `<div class="atk"><input data-f="atk.${i}.n" value="${esc(a.n)}" placeholder="Longsword"${dis} aria-label="Attack name">
-        <input data-f="atk.${i}.hit" value="${esc(a.hit)}" placeholder="+5"${dis} aria-label="To hit">
-        <input data-f="atk.${i}.dmg" value="${esc(a.dmg)}" placeholder="1d8+3 slashing"${dis} aria-label="Damage">
-        ${can ? `<button type="button" class="btn small-btn" data-roll="1d20${isNaN(hit) ? "" : sign(hit)}" data-label="${esc(a.n || "Attack")}: attack">Hit</button>
-        <button type="button" class="btn small-btn" data-dmg="${esc(dmg)}" data-label="${esc(a.n || "Attack")}: damage" title="Shift+click for a critical hit (double dice)"${dmg ? "" : " disabled"}>Dmg</button>
-        <button type="button" class="x" data-atkdel="${i}" aria-label="Remove attack">✕</button>` : ""}</div>`;
-    }).join("");
-    const ds = (k, cls) => [0, 1, 2].map(j => `<input type="checkbox" class="${cls}" data-f="ds.${k}.${j}"${ch.ds[k] > j ? " checked" : ""}${dis}>`).join("");
-    const people = Object.entries(S.names);
-    $("sheet").innerHTML = `<div class="win${can ? "" : " sheet-ro"}">
-      <div class="win-head">${face(ch, can)}
-        <div class="grow"><input class="big" id="sheetName" data-f="name" value="${esc(ch.name)}" maxlength="40"${dis} aria-label="Character name">
-          <div class="row"><input data-f="kind" value="${esc(ch.kind)}" placeholder="Ancestry, class and background" maxlength="60"${dis} style="flex:1">
-          <label class="small muted">Level <input type="number" class="num" data-f="level" value="${ch.level}" min="1" max="30"${dis}></label></div></div>
-        <button type="button" class="x" data-close aria-label="Close" style="align-self:flex-start">✕</button></div>
-      <div class="row between"><span class="muted small">Played by ${esc(nameOf(ch.owner))}${can ? " · click a name or bonus to roll it" : ""}</span>
-        <span class="row">${can ? `<label class="check"><input type="checkbox" data-f="insp"${ch.insp ? " checked" : ""}> Inspiration</label>` : ""}
-        ${isDm() ? `<select data-f="owner" aria-label="Played by">${people.map(([q, n]) => `<option value="${q}"${q === ch.owner ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}
-        ${can ? `<span class="row">${TOKEN_COLOURS.slice(0, 8).map(c => `<button type="button" class="sw${c === ch.c ? " on" : ""}" style="--c:${c};width:18px;height:18px" data-colour="${c}" aria-label="Colour"></button>`).join("")}</span>` : ""}</span></div>
-      <div class="stats">
-        <div class="stat"><label>AC</label><input type="number" data-f="ac" value="${ch.ac}"${dis}></div>
-        <div class="stat"><label>HP</label><input type="number" data-f="hp" value="${ch.hp}"${dis}></div>
-        <div class="stat"><label>Max HP</label><input type="number" data-f="mhp" value="${ch.mhp}"${dis}></div>
-        <div class="stat"><label>Temp HP</label><input type="number" data-f="thp" value="${ch.thp}"${dis}></div>
-        <div class="stat"><span class="lbl">${R("1d20" + sign(initBonus(ch)), "Initiative", "Initiative")}</span><span class="big">${R("1d20" + sign(initBonus(ch)), "Initiative", sign(initBonus(ch)))}</span></div>
-        <div class="stat"><label>Init extra</label><input type="number" data-f="initb" value="${ch.initb}"${dis} title="Added to Dexterity for initiative"></div>
-        <div class="stat"><label>Speed</label><input type="number" data-f="speed" value="${ch.speed}"${dis}></div>
-        <div class="stat"><label>Proficiency</label><input type="number" data-f="pb" value="${ch.pb ?? ""}" placeholder="${sign(P)}"${dis} title="Leave empty to work it out from the level"></div>
-        <div class="stat"><span class="lbl">Passive Perception</span><span class="big">${10 + skillBonus(ch, "perception")}</span></div>
-      </div>
-      <div class="sheet-grid">
-        <div class="sec"><h4>Abilities</h4><div class="abils">${abil}</div>
-          <h4>Death saves</h4><div class="ds"><span>Saves ${ds(0, "ok")}</span><span>Fails ${ds(1, "bad")}</span>
-          ${can ? `<button type="button" class="btn small-btn" data-roll="1d20" data-label="Death save">Roll</button>` : ""}</div></div>
-        <div class="sec"><h4>Skills <small class="muted" style="text-transform:none;letter-spacing:0">tick: proficient · gold: expertise</small></h4><ul class="skill-list">${skills}</ul></div>
-      </div>
-      <div class="sec"><h4>Attacks</h4>${atks || `<p class="muted small" style="margin:0">No attacks yet.</p>`}
-        ${can ? `<button type="button" class="btn small-btn" data-atkadd style="align-self:flex-start">Add attack</button>` : ""}</div>
-      <div class="sec"><h4>Spell slots <small class="muted" style="text-transform:none;letter-spacing:0">how many of each level, and tick the ones used</small></h4>
-        <div class="slots">${(ch.slots || []).map(([mx, used], i) => `<div class="slot"><span class="lbl">${["1st", "2nd", "3rd"][i] || i + 1 + "th"}</span>
-          <input type="number" min="0" max="9" data-f="slotmax.${i}" value="${mx}"${dis} aria-label="Level ${i + 1} slots">
-          <span class="pips">${Array.from({ length: mx }, (_, j) => `<input type="checkbox" data-f="slotuse.${i}.${j}"${used > j ? " checked" : ""}${dis} aria-label="Level ${i + 1} slot ${j + 1} used">`).join("")}</span></div>`).join("")}</div></div>
-      <div class="row"><label class="small muted">Hit dice <input data-f="hd" value="${esc(ch.hd || "")}" placeholder="3d10" maxlength="30" style="width:110px"${dis}></label>
-        ${can ? `<button type="button" class="btn small-btn" data-rest="short">Short rest</button><button type="button" class="btn small-btn" data-rest="long">Long rest</button>` : ""}</div>
-      <div class="form-grid">
-        <label class="field">Features and traits<textarea data-f="feats" rows="5"${dis}>${esc(ch.feats)}</textarea></label>
-        <label class="field">Spells and slots<textarea data-f="spells" rows="5"${dis}>${esc(ch.spells)}</textarea></label>
-        <label class="field">Gear and money<textarea data-f="gear" rows="5"${dis}>${esc(ch.gear)}</textarea></label>
-        <label class="field">Notes and backstory<textarea data-f="notes" rows="5"${dis}>${esc(ch.notes)}</textarea></label>
-      </div>
-      ${can ? `<div class="row between"><button type="button" class="btn small-btn" data-place>Put on the map</button><button type="button" class="btn danger small-btn" data-chardel>Delete character</button></div>` : ""}
-    </div>`;
-    $("sheet").firstElementChild.scrollTop = scrollTop;
-  }
-  function sheetSet(ch, set) {
-    for (const [k, v] of Object.entries(set)) {
-      if (k === "abil") Object.assign(ch.abil, v);
-      else ch[k] = v;
-    }
-    action("char_edit", { id: ch.id, set });
+    AceSheet.render(sheetWin(), ch, sheetIo(ch));
   }
   function initSheet() {
     const box = $("sheet");
-    box.addEventListener("click", async e => {
-      if (e.target === box) return closeModal("sheet");
-      const ch = charById(sheetId);
-      if (!ch) return;
-      const b = e.target.closest("button, .rollable, [data-portrait]");
-      if (!b) return;
-      if (b.dataset.close != null) return closeModal("sheet");
-      if (b.dataset.roll) return roll(b.dataset.roll, b.dataset.label, ch.name);
-      if (b.dataset.dmg) {
-        let expr = b.dataset.dmg;
-        if (e.shiftKey) expr = expr.replace(/(\d*)d(\d+)/gi, (_, n, s) => `${2 * (Number(n) || 1)}d${s}`);
-        return roll(expr, b.dataset.label + (e.shiftKey ? " (critical)" : ""), ch.name);
-      }
-      if (!ownsChar(ch)) return;
-      if (b.dataset.colour) { sheetSet(ch, { c: b.dataset.colour }); return renderSheet(); }
-      if (b.dataset.rest === "long") { if (confirm(`Long rest for ${ch.name}? HP, temporary HP, death saves and spell slots go back to normal.`)) action("char_rest", { id: ch.id, long: true }); return; }
-      if (b.dataset.rest === "short") {
-        const die = ((ch.hd || "").match(/d\d+/) || ["d8"])[0], c = mod(ch.abil.con);
-        const expr = prompt("Spend hit dice to heal? Type the dice to roll, or leave it empty for none.", `1${die}${c ? sign(c) : ""}`);
-        if (expr !== null) action("char_rest", { id: ch.id, expr: expr.trim() });
-        return;
-      }
-      if (b.dataset.atkadd != null) { sheetSet(ch, { attacks: [...ch.attacks, { n: "", hit: "", dmg: "" }] }); return renderSheet(); }
-      if (b.dataset.atkdel != null) { sheetSet(ch, { attacks: ch.attacks.filter((_, i) => i !== Number(b.dataset.atkdel)) }); return renderSheet(); }
-      if (b.dataset.place != null) { placeChar(ch); return closeModal("sheet"); }
-      if (b.dataset.chardel != null) {
-        if (confirm(`Delete ${ch.name}? This can't be undone.`)) { action("char_del", { id: ch.id }); closeModal("sheet"); }
-        return;
-      }
-      if (b.dataset.portrait != null) {
-        const f = await pickFile();
-        if (!f) return;
-        try { action("char_img", { id: ch.id, src: (await shrink(f, 256, true)).url }); }
-        catch { note("That picture couldn't be used. Try a PNG or JPG."); }
-      }
-    });
-    box.addEventListener("change", e => {
-      const ch = charById(sheetId), f = e.target.dataset.f;
-      if (!ch || !f || !ownsChar(ch)) return;
-      const el = e.target, v = el.type === "checkbox" ? el.checked : el.value;
-      if (f.startsWith("abil.")) sheetSet(ch, { abil: { [f.slice(5)]: Number(v) } });
-      else if (f.includes(":")) {
-        const [list, key] = f.split(":");
-        sheetSet(ch, { [list]: v ? [...new Set([...ch[list], key])] : ch[list].filter(x => x !== key) });
-      } else if (f.startsWith("ds.")) {
-        const [, k, j] = f.split(".").map(Number);
-        const ds = [...ch.ds];
-        ds[k] = v ? j + 1 : j;
-        sheetSet(ch, { ds });
-      } else if (f.startsWith("slotmax.") || f.startsWith("slotuse.")) {
-        const parts = f.split(".");
-        const slots = (ch.slots || []).map(x => [...x]), i = Number(parts[1]);
-        if (parts[0] === "slotmax") { slots[i][0] = Math.max(0, Math.min(9, Number(v) || 0)); slots[i][1] = Math.min(slots[i][1], slots[i][0]); }
-        else slots[i][1] = v ? Number(parts[2]) + 1 : Number(parts[2]);
-        sheetSet(ch, { slots });
-        renderSheet();
-      } else if (f.startsWith("atk.")) {
-        const [, i, key] = f.split(".");
-        const attacks = ch.attacks.map(a => ({ ...a }));
-        attacks[Number(i)][key] = v;
-        sheetSet(ch, { attacks });
-      } else if (["level", "hp", "mhp", "thp", "ac", "speed", "initb"].includes(f)) sheetSet(ch, { [f]: Number(v) || 0 });
-      else if (f === "pb") sheetSet(ch, { pb: v === "" ? null : Number(v) });
-      else sheetSet(ch, { [f]: v });
-      if (el.type === "checkbox" || el.type === "number" || el.tagName === "SELECT") renderSheet();
-    });
-    box.addEventListener("focusout", () => setTimeout(() => {
-      if (sheetStale && !box.contains(document.activeElement)) renderSheet();
-    }, 0));
+    box.addEventListener("click", e => { if (e.target === box) closeModal("sheet"); });
+    AceSheet.data().catch(() => {});
   }
 
   // ---- Notes ---------------------------------------------------------------------------------
@@ -4810,6 +4716,7 @@
   // ---- Start ---------------------------------------------------------------------------------
   function init() {
     document.body.classList.toggle("extras", EXTRAS);
+    for (const [k, on] of Object.entries(FEAT)) document.body.classList.toggle("f-" + k, on);
     initStats();
     document.querySelectorAll(".tt-tools [data-tool]").forEach(b => b.addEventListener("click", () => setTool(b.dataset.tool)));
     const MODE_ICON = {"play": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polyline points=\"14.5 17.5 3 6 3 3 6 3 17.5 14.5\"/> <line x1=\"13\" x2=\"19\" y1=\"19\" y2=\"13\"/> <line x1=\"16\" x2=\"20\" y1=\"16\" y2=\"20\"/> <line x1=\"19\" x2=\"21\" y1=\"21\" y2=\"19\"/> <polyline points=\"14.5 6.5 18 3 21 3 21 6 17.5 9.5\"/> <line x1=\"5\" x2=\"9\" y1=\"14\" y2=\"18\"/> <line x1=\"7\" x2=\"4\" y1=\"17\" y2=\"20\"/> <line x1=\"3\" x2=\"5\" y1=\"19\" y2=\"21\"/></svg>", "map": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/></svg>", "script": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/></svg>", "tokens": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/> <circle cx=\"9\" cy=\"7\" r=\"4\"/> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/> <path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg>"};   // Lucide icons (ISC licence, see dnd/CREDITS.md)
@@ -4837,7 +4744,7 @@
     initScenes();
     initRoom();
     setTool("select");
-    if (!EXTRAS) setTab("room");
+    if (!EXTRAS) setTab(FEAT.sheets ? "party" : "room");
     if (EMBED) initEmbed();
     initStart();
   }
