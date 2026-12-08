@@ -25,6 +25,7 @@ from flask_socketio import SocketIO, join_room, leave_room
 import cinema
 import cinema_bingo
 import discord_auth
+import error_report
 import local_only
 import songbank
 import wallet
@@ -74,12 +75,14 @@ def log_error(what, e):
     key = (what.split(" ")[-1], where, type(e).__name__)
     n = _seen_errors.get(key, 0) + 1
     _seen_errors[key] = n
+    error_report.server_error(what, e)            # Jerry's Errors tab (grouped and counted there)
     if n == 1:
         log(f"{what}: {e!r} at {where}\n" + "".join(traceback.format_exception(e)).rstrip())
     elif n in (10, 100, 1000) or n % 10000 == 0:
         log(f"{what}: {e!r} at {where} (happened {n} times)")
 
 
+error_report.register(app, log)    # /api/errors: errors from the games pages and the Hangout, passed on to Jerry
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
@@ -783,6 +786,24 @@ def start_tunnel():
     close_with_us(proc)
     atexit.register(proc.terminate)
     log("tunnel started: https://play.aceclan.lol")
+
+
+@app.errorhandler(Exception)
+def http_error(e):
+    """A crash in an HTTP route: log it (and send it to Jerry) and answer 500 as Flask would."""
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    log_error(f"http {request.method} {request.path[:60]} error", e)
+    return jsonify(error="Something went wrong on the server."), 500
+
+
+def _thread_crash(args):
+    if args.exc_value is not None and not isinstance(args.exc_value, SystemExit):
+        log_error(f"thread {getattr(args.thread, 'name', '?')} crashed", args.exc_value)
+
+
+threading.excepthook = _thread_crash
 
 
 class QuietHealth(logging.Filter):
