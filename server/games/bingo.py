@@ -15,6 +15,13 @@ Cards are kept like ACE Board's boards: named by their maker ("Game Awards 2026"
 "bingo:<slug>", link bingo/?c=<slug>, saved to server/saved/bingo/<slug>.json a few seconds after each
 change, listed at /api/bingo/list, brought back after a restart, and only their maker can delete them.
 The maker can also lock the predictions once the show starts (stamps still work).
+
+The maker (or leader) picks what wins: a line, two lines, an X, the four corners, the outside edge or the
+whole card. Cards are placed 1st, 2nd, 3rd... in the order they get there. Before the predictions are locked,
+each player can back up to CALLS predictions as their calls ("I called it"): when one happens, everyone who
+backed it scores, more the fewer people backed it, and whoever wrote it gets a bonus. Each stamp keeps the time
+it happened, so the page can show a recap of the night in order. Players can pick their own card by hand
+instead of being dealt one, and a card can be copied as the start of a new one (next year's show).
 """
 import json
 import os
@@ -31,6 +38,10 @@ MAX_IMPORT = 200                   # lines pasted at once
 MAX_NAME = 40
 MAX_CARDS = 300                    # cards kept on disk at most
 SAVE_AFTER = 3
+CALLS = 5                          # predictions each player can back as their calls
+WRITER_BONUS = 3                   # points to whoever wrote a prediction that happens
+GOALS = {"line": "a line", "two": "two lines", "x": "an X", "corners": "the four corners",
+         "edge": "the outside edge", "full": "the whole card"}
 FREE = "free"                      # the free middle square's place in a grid
 
 SAVE_DIR = os.environ.get("ACE_BINGO_DIR") or os.path.join(
@@ -74,6 +85,28 @@ def lines_of(n, free):
 
 def middle(n):
     return (n * n) // 2 if n % 2 else None
+
+
+def goal_met(goal, done, n):
+    """Does a card with these places done (a list of n*n bools) meet the goal?"""
+    lines = lines_of(n, False)
+    full = sum(1 for line in lines if all(done[i] for i in line))
+    if goal == "two":
+        return full >= 2
+    if goal == "x":
+        return all(done[i] for i in lines[-2]) and all(done[i] for i in lines[-1])
+    if goal == "corners":
+        return all(done[i] for i in (0, n - 1, n * (n - 1), n * n - 1))
+    if goal == "edge":
+        return all(done[i] for i in range(n * n) if i // n in (0, n - 1) or i % n in (0, n - 1))
+    if goal == "full":
+        return all(done)
+    return full >= 1
+
+
+def call_points(backers):
+    """Points for a call that happened: 10 if you were the only one to back it, less the more people did."""
+    return max(2, -(-10 // max(1, backers)))
 
 
 # ---- Saving cards (one background thread writes the files) ----------------------------------
@@ -137,7 +170,12 @@ def _cards():
     return _index
 
 
-SAVED_KEYS = ("title", "size", "free", "grid", "ideas", "squares", "marks", "cards", "names", "locked", "made")
+SAVED_KEYS = ("title", "size", "free", "grid", "ideas", "squares", "marks", "cards", "names", "locked", "made",
+              "goal", "places", "times", "backs")
+
+
+def ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
 class Bingo:
@@ -149,8 +187,29 @@ class Bingo:
         s = {"card": name, "slug": slug_of(name), "title": name, "size": 5, "free": True,
              "grid": [], "ideas": [], "squares": {}, "marks": {}, "cards": {}, "names": {},
              "locked": False, "made": {}, "holds": {}, "calls": [], "seq": 0, "log": [],
+             "goal": "line", "places": [], "times": {}, "backs": {},
              "owner": None, "created": int(time.time()), "deleted": False, "dirty": True, "changed": 0.0}
         self._layout(s, 5, True)
+        src = slug_of(str((options or {}).get("copy") or ""))
+        if src and src in _cards():                    # a copy of another card: its predictions, nothing else
+            try:
+                with open(_path(src), encoding="utf-8") as f:
+                    f.readline()
+                    body = json.loads(f.readline() or "{}")
+                squares = {k: {"id": k, "text": clean_text(v.get("text")), "by": v.get("by")}
+                           for k, v in body["squares"].items() if SQ_ID.match(k) and isinstance(v, dict)}
+                size = body["size"] if body.get("size") in SIZES else 5
+                grid = [g for g in body["grid"] if g == FREE or g in squares]
+                if len(grid) == size * size:
+                    s.update(squares=squares, size=size, grid=grid, free=FREE in grid,
+                             ideas=[i for i in body.get("ideas", []) if i in squares],
+                             title=name if (body.get("title") or "") in ("", _cards()[src].get("name")) else clean_text(body.get("title"), MAX_TITLE),
+                             goal=body.get("goal") if body.get("goal") in GOALS else "line",
+                             names={str(k): str(v)[:20] for k, v in (body.get("names") or {}).items()})
+                    self._tidy(s)
+                    self._log(s, f"Copied from “{_cards()[src].get('name') or src}”.")
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
         return s
 
     def default_seat(self, room):
@@ -185,6 +244,9 @@ class Bingo:
         for sid in [k for k in s["squares"] if k not in used]:
             del s["squares"][sid]
             s["marks"].pop(sid, None)
+            s["times"].pop(sid, None)
+        for pid in list(s["backs"]):
+            s["backs"][pid] = [i for i in s["backs"][pid] if i in s["squares"]]
 
     def _layout(self, s, size, free):
         """Make the grid size x size, keeping the predictions in reading order; extras go to the ideas list."""
@@ -220,21 +282,62 @@ class Bingo:
             done[mid] = True
         return sum(1 for line in lines_of(size, False) if all(done[i] for i in line))
 
-    def _check_bingos(self, s, room):
-        """After a stamp: anyone (or the shared card) with more lines than before gets a BINGO call."""
+    def _done(self, s, grid, size):
+        mid = middle(size)
+        done = [g == FREE or (g in s["marks"]) for g in grid]
+        if mid is not None and grid[mid] == FREE:
+            done[mid] = True
+        return done
+
+    def _boards(self, s):
         boards = {"": (s["grid"], s["size"])}
         for pid, c in s["cards"].items():
             boards[pid] = (c["grid"], c["size"])
+        return boards
+
+    def _check_bingos(self, s, room):
+        """After a stamp: count lines, and any card that has just met the goal gets its place and a BINGO call.
+        A card that no longer meets it (a stamp taken off by mistake) loses its place."""
+        goal = s.get("goal", "line")
+        boards = self._boards(s)
+        s["places"] = [p for p in s["places"] if p["who"] in boards
+                       and goal_met(goal, self._done(s, *boards[p["who"]]), boards[p["who"]][1])]
+        placed = {p["who"] for p in s["places"]}
         for key, (grid, size) in boards.items():
             n = self._count(s, grid, size)
-            before = s["made"].get(key, 0)
-            if n > before:
-                who = "The shared card" if key == "" else (room.players.get(key, {}).get("name") or s["names"].get(key) or "Someone")
-                s["seq"] += 1
-                s["calls"].append({"seq": s["seq"], "who": key, "name": who, "lines": n})
-                del s["calls"][:-10]
-                self._log(s, f"BINGO! {who} has {n} line{'s' if n != 1 else ''}.", "win")
             s["made"][key] = n
+            if key in placed or not goal_met(goal, self._done(s, grid, size), size):
+                continue
+            who = "The shared card" if key == "" else (room.players.get(key, {}).get("name") or s["names"].get(key) or "Someone")
+            place = len([p for p in s["places"] if p["who"]]) + 1 if key else None   # the shared card isn't placed
+            s["places"].append({"who": key, "name": who, "at": int(time.time())})
+            s["seq"] += 1
+            s["calls"].append({"seq": s["seq"], "who": key, "name": who, "lines": n, "place": place, "goal": goal})
+            del s["calls"][:-10]
+            self._log(s, f"BINGO! {who} got {GOALS[goal]}" + (f" and finished {ordinal(place)}." if key else "."), "win")
+
+    def _scores(self, s):
+        """Points for calls that happened and for writing predictions that happened: [{pid, name, points, hits, wrote}]."""
+        backers = {}
+        for pid, ids in s["backs"].items():
+            for sid in ids:
+                backers.setdefault(sid, []).append(pid)
+        table = {}
+        def row(pid):
+            return table.setdefault(pid, {"pid": pid, "points": 0, "hits": 0, "wrote": 0})
+        for sid in s["marks"]:
+            for pid in backers.get(sid, []):
+                r = row(pid)
+                r["points"] += call_points(len(backers[sid]))
+                r["hits"] += 1
+            sq = s["squares"].get(sid)
+            if sq and sq.get("by"):
+                r = row(sq["by"])
+                r["points"] += WRITER_BONUS
+                r["wrote"] += 1
+        for pid in s["backs"]:
+            row(pid)
+        return sorted(table.values(), key=lambda r: (-r["points"], -r["hits"]))
 
     # ---- Names, saving, listing (server.py calls these) -------------------------------------
     def room_key(self, options):
@@ -298,7 +401,12 @@ class Bingo:
                             if isinstance(c, dict) and c.get("size") in SIZES and len(c.get("grid", [])) == c["size"] ** 2
                             and all(g == FREE or g in squares for g in c["grid"])},
                      names={str(k): str(v)[:20] for k, v in (body.get("names") or {}).items()},
-                     locked=bool(body.get("locked")), made=dict(body.get("made") or {}))
+                     locked=bool(body.get("locked")), made=dict(body.get("made") or {}),
+                     goal=body.get("goal") if body.get("goal") in GOALS else "line",
+                     places=[p for p in (body.get("places") or []) if isinstance(p, dict) and isinstance(p.get("who"), str)],
+                     times={k: int(v) for k, v in (body.get("times") or {}).items() if k in squares and isinstance(v, (int, float))},
+                     backs={str(p): [i for i in v if i in squares][:CALLS] for p, v in (body.get("backs") or {}).items()
+                            if isinstance(v, list)})
         except (KeyError, TypeError, ValueError, AttributeError):
             pass                                       # an unreadable save: a fresh card with the same name
         return s
@@ -339,9 +447,11 @@ class Bingo:
         text = s["squares"][sid]["text"]
         if on and sid not in s["marks"]:
             s["marks"][sid] = pid
+            s["times"][sid] = int(time.time())
             self._log(s, f"{name} stamped “{text[:60]}”.")
         elif not on and sid in s["marks"]:
             del s["marks"][sid]
+            s["times"].pop(sid, None)
             self._log(s, f"{name} took the stamp off “{text[:60]}”.")
         else:
             return False
@@ -352,9 +462,13 @@ class Bingo:
         s = room.state
         name = room.players[pid]["name"]
         s["names"][pid] = name
-        editing = action in ("size", "free", "shuffle", "move", "add", "delete", "import", "deal", "title")
+        editing = action in ("size", "free", "shuffle", "move", "add", "delete", "import", "title", "back")
         if editing and s["locked"]:
             return "The predictions are locked. The card's maker can unlock them in the Card menu."
+        if action in ("deal", "own") and s["locked"] and (s["marks"] or pid in s["cards"]):
+            # Once the show has started (locked, and something's been stamped) nobody gets a new card.
+            return ("The predictions are locked and the stamps have started, so own cards can't change now."
+                    if s["marks"] else "The predictions are locked, so your own card stays as it is.")
 
         if action == "size":
             size = data.get("size")
@@ -494,6 +608,49 @@ class Bingo:
             s["cards"][pid] = {"grid": grid, "size": size}
             s["made"][pid] = self._count(s, grid, size)
             self._log(s, f"{name} got their own card.")
+        elif action == "own":                              # a card you picked yourself, square by square
+            pool = set(self._all_predictions(s))
+            size = s["size"]
+            mid = middle(size) if s["free"] else None
+            grid = data.get("grid")
+            if not isinstance(grid, list) or len(grid) != size * size:
+                return "Fill every square of your card first."
+            grid = [str(g) for g in grid]
+            picks = [g for i, g in enumerate(grid) if i != mid]
+            if mid is not None and grid[mid] != FREE:
+                return "The middle square is the free one."
+            if any(g not in pool for g in picks) or len(set(picks)) != len(picks):
+                return "Each square needs a different prediction from the list."
+            s["cards"][pid] = {"grid": grid, "size": size, "picked": True}
+            self._log(s, f"{name} picked their own card.")
+        elif action == "back":                             # back a prediction as one of your calls (or stop backing it)
+            sid = str(data.get("id", ""))
+            mine = s["backs"].setdefault(pid, [])
+            if data.get("on"):
+                if not self._filled(s, sid):
+                    return None
+                if sid not in mine:
+                    if len(mine) >= CALLS:
+                        return f"You've made all {CALLS} of your calls. Take one back first."
+                    mine.append(sid)
+            elif sid in mine:
+                mine.remove(sid)
+            self._changed(s)
+            return None
+        elif action == "goal":
+            goal = data.get("goal")
+            if goal not in GOALS:
+                return None
+            if pid != s.get("owner") and not room.is_host(pid):
+                return "Only the card's maker (or the leader) can change what wins."
+            if goal == s.get("goal"):
+                return None
+            s["goal"] = goal
+            s["places"] = []
+            self._log(s, f"{name} changed what wins to {GOALS[goal]}.", "admin")
+            self._check_bingos(s, room)
+            self._changed(s)
+            return None
         elif action == "drop_card":
             if s["cards"].pop(pid, None) is None:
                 return None
@@ -506,6 +663,8 @@ class Bingo:
             if not room.is_host(pid) and pid != s.get("owner"):
                 return "Only the leader can take every stamp off."
             s["marks"].clear()
+            s["times"].clear()
+            s["places"] = []
             s["made"] = {}
             self._log(s, f"{name} took every stamp off.", "admin")
         elif action == "lock":
@@ -577,6 +736,8 @@ class Bingo:
             "squares": s["squares"], "marks": s["marks"], "cards": cards, "lines": s["made"].get("", 0),
             "locked": s["locked"], "holds": {k: v for k, v in s["holds"].items() if v in online},
             "calls": s["calls"][-5:], "names": s["names"],
+            "goal": s.get("goal", "line"), "goals": GOALS, "places": s["places"], "times": s["times"],
+            "backs": s["backs"], "maxCalls": CALLS, "scores": self._scores(s), "writerBonus": WRITER_BONUS,
             "colours": {p: n for n, p in enumerate(room.players)},
             "log": s["log"][-12:], "limits": {"text": MAX_TEXT, "title": MAX_TITLE, "ideas": MAX_IDEAS},
         }
