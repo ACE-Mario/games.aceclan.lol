@@ -113,9 +113,11 @@ STARTER_LIB = (                   # name, kind, HP, AC, initiative bonus, size
 # steps into it ("enter"), can see it ("see": any distance, walls and shut doors block, hidden tokens can't be seen),
 # or clicks it while standing on it or right next to it ("use": a chest, a lever, a door, an NPC).
 TRIG_WHEN = ("enter", "see", "use")
-TRIG_DO = ("tell", "text", "scene", "reveal", "open", "give")   # give: a loot chest, its items go to the party   # tell the DM, show a message, move them, unhide things, open things
+TRIG_DO = ("tell", "text", "scene", "reveal", "open", "give", "fight")   # give: a loot chest, its items go to the party   # tell the DM, show a message, move them, unhide things, open things
 # "reveal" and "open" work on the trigger's own squares, or on another area of the map ("tgt": a lever across the room).
 # "open" opens doors (unlocking them), turns secret doors into doors and takes hidden walls away: a secret passage.
+# "fight": an ambush. Unhides the tokens in its area (or "tgt"), rolls initiative for them, its own token and the party on
+# the map, starts round 1 and marks the fight "flat": the Walk-in Dungeon drops everyone into the 2D map until it's over.
 # "ask": the trigger doesn't do anything by itself; the DM is told, has the player roll (off the site), then sets it
 # off or skips it from the right-click menu ("pending" until then).
 MAX_ITEMS = 100
@@ -1530,7 +1532,9 @@ class Tabletop:
             got = ([f"{n} hidden token{'s' if n != 1 else ''}"] * bool(n) + [f"{m} hidden prop{'s' if m != 1 else ''}"] * bool(m)
                    + ["a hidden wall"] * bool(w))
             did = f" Revealed {' and '.join(got)}." if got else ""
-        if tr["do"] in ("open", "reveal") and (tr.get("text") or "").strip() and to:   # a lever or an ambush can say what happens
+        elif tr["do"] == "fight":
+            did = self._start_fight(s, sc, tr, cells)
+        if tr["do"] in ("open", "reveal", "fight") and (tr.get("text") or "").strip() and to:   # a lever or an ambush can say what happens
             self._pop(s, tr["name"], tr["text"], to=to)
             did += f' Showed {"everyone" if everyone else "them"} the message.'
         mk = s["world"]["marks"].get(tr.get("place") or "")
@@ -1540,6 +1544,38 @@ class Tabletop:
             self._new_place(s, mk)
         verb = {"enter": "stepped into", "use": "used"}.get(how, "can see")
         self._pop(s, tr["name"], f'{t["name"]} {verb} it.{did}', dm=True, sc=sc["id"], at=at)
+
+    def _start_fight(self, s, sc, tr, cells):
+        """A "fight" trigger: whatever is in its area (and its own token) and the party on this map roll initiative, and the
+        fight is played on the flat map (init "flat": the Walk-in Dungeon switches everyone to 2D)."""
+        area = self._tgt_cells(sc, tr) or cells
+        foes, shown = [], 0
+        for o in sc["tokens"].values():
+            if self._pc(o) or re.match(r"(?i)dm\b|dm:", o.get("name") or ""):   # "DM ..." tokens are the DM's markers
+                continue
+            if o["id"] == tr.get("tok") or (area and self._touches(o, area)):
+                if o.get("hidden"):
+                    o["hidden"] = False
+                    shown += 1
+                foes.append(o)
+        if shown:
+            self._reveal(sc)
+        init = s["init"]
+        have = {e.get("tok") for e in init["list"]}
+        new = [o for o in [*foes, *(o for o in sc["tokens"].values() if self._pc(o) and not o.get("hidden"))] if o["id"] not in have]
+        for o in new:
+            res, _ = roll_dice(f"1d20{self._init_bonus(s, o):+d}")
+            init["list"].append({"id": new_id(), "name": o["name"], "val": res["total"], "tok": o["id"], "sc": sc["id"],
+                                 "hidden": False, "by": s["owner"], "pc": self._pc(o), "dex": self._init_bonus(s, o)})
+        if not init["list"]:
+            return " There was nobody to fight."
+        self._sort_init(s)
+        init["flat"] = True
+        if init["cur"] not in [e["id"] for e in init["list"]]:
+            init["cur"], init["round"] = init["list"][0]["id"], max(1, init["round"])
+            self._sys(s, "Roll for it: the fight begins. Round 1.")
+        names = ", ".join(o["name"] for o in foes) or "nobody new"
+        return f" A fight started ({names}){f', {shown} came out of hiding' if shown else ''}: everyone's on the 2D map."
 
     def _tgt_cells(self, sc, tr):
         g = tr.get("tgt")
@@ -2214,7 +2250,15 @@ class Tabletop:
                 s["settings"]["unit"] = line(data.get("unit"), 8) or "ft"
             if "split" in data:                       # may players take stairs off on their own?
                 s["settings"]["split"] = bool(data["split"])
+            if "fight2d" in data:                     # every fight drops the Walk-in Dungeon into the 2D map
+                s["settings"]["fight2d"] = bool(data["fight2d"])
+            if "flat" in data and s["init"]["list"]:  # this fight: 2D (or back to walking in 3D)
+                s["init"]["flat"] = bool(data["flat"])
             return None
+
+        # -- The party token (Walk-in Dungeon): the player characters move as one, stacked on one square --
+        if action in ("party_leader", "party", "party_move"):
+            return self._party(s, pid, dm, action, data)
         if action == "clear_chat":
             if not dm:
                 return need_dm
@@ -3200,6 +3244,8 @@ class Tabletop:
         if action.startswith("init_"):
             init = s["init"]
             if action == "init_add":
+                if not init["list"]:                  # a new fight: on the flat map if the DM said every fight is
+                    init["flat"] = bool(s["settings"].get("fight2d"))
                 sc = self._scene_of(s, data, dm, pid)
                 ids = data.get("ids") if isinstance(data.get("ids"), list) else []
                 have = {e.get("tok") for e in init["list"]}
@@ -3518,6 +3564,109 @@ class Tabletop:
                              if w.get("door") and not w.get("secret") and self._door_seen(sc, w)]
         return out
 
+    # ---- The party token -------------------------------------------------------------------------------------------
+    # The player characters on a map travel as one party token: they stand stacked on one square and move together.
+    # The DM can crown a party leader: then only the leader (and the DM) moves it, so two people don't drag it about at
+    # once. Without a leader anyone in the party may. "Split up" spreads them onto their own squares (for a fight, or to
+    # wander off); "Regroup" stacks them back onto one square. Nothing here is a rule: it's a way to move minis.
+    def _party_tokens(self, sc):
+        return [t for t in sc["tokens"].values() if self._pc(t) and not t.get("hidden")]
+
+    def _party_lead(self, s, sc, pid, toks):
+        """The token that walks in front: the leader's own, else the mover's own, else the first."""
+        for who in (s["settings"].get("leader"), pid):
+            for t in toks:
+                if who and self._owner_of(s, t) == who:
+                    return t
+        return toks[0]
+
+    def _party(self, s, pid, dm, action, data):
+        cfg = s["settings"]
+        if action == "party_leader":
+            if not dm:
+                return "Only the DM can crown the party leader."
+            who = str(data.get("pid") or "")
+            cfg["leader"] = who if who in s["names"] else None
+            name = s["names"].get(who) if cfg["leader"] else None
+            self._sys(s, f"{name} leads the party now." if name else "The party has no leader: anyone in it can move it.")
+            return None
+        leader = cfg.get("leader")
+        if leader and not dm and pid != leader:
+            return f"{s['names'].get(leader, 'The party leader')} leads the party. Ask them to move it."
+        if self._cut(s) and not dm:
+            return "Hold on: the DM is showing you something."
+        sc = self._scene_of(s, data, dm, pid)
+        if not sc:
+            return "That scene isn't there any more."
+        toks = self._party_tokens(sc)
+        if not toks:
+            return "There's no party on this map yet."
+        lead = self._party_lead(s, sc, pid, toks)
+        if action == "party":
+            together = bool(data.get("together"))
+            cfg["apart"] = not together
+            if together:                               # everyone walks to the lead's square
+                x, y = int(lead["x"] + 0.001), int(lead["y"] + 0.001)
+                return self._party_walk(s, sc, pid, dm, toks, lead, x, y)
+            taken = set()
+            for t in toks:                             # each onto a free square of their own, round where they stood
+                t.pop("path", None)
+                if t is lead:
+                    taken.add((int(t["x"]), int(t["y"])))
+                    continue
+                keep = (t["x"], t["y"])
+                x, y = self._free_spot(sc, t, (int(t["x"] + 0.001), int(t["y"] + 0.001)))
+                if (x, y) in taken or self._path(sc, {**t, "x": keep[0], "y": keep[1]}, x, y) is None:
+                    x, y = keep
+                t["x"], t["y"] = x, y
+                taken.add((x, y))
+                self._reveal(sc, t["id"])
+            self._sys(s, "The party splits up.")
+            return None
+        if cfg.get("apart"):
+            return "The party has split up: everyone moves their own mini. Regroup to move together."
+        x, y = num(data.get("x"), 0, sc["cols"] - 1), num(data.get("y"), 0, sc["rows"] - 1)
+        if x is None or y is None:
+            return "Pick a square on the map."
+        return self._party_walk(s, sc, pid, dm, toks, lead, int(x), int(y))
+
+    def _party_walk(self, s, sc, pid, dm, toks, lead, x, y):
+        """The lead walks to (x, y) square by square (fog, traps and triggers as usual); the others follow to wherever it
+        stopped. Whoever can't find a way through is set down there anyway: the party travels together."""
+        if self._path(sc, lead, x, y) is None:
+            return "There's a wall in the way."
+        moved = []
+        for t in [lead] + [o for o in toks if o is not lead]:
+            if t["id"] not in sc["tokens"]:
+                continue
+            t.pop("path", None)
+            path = self._path(sc, t, x, y)
+            stopped = False
+            if path:
+                stopped = len(path) > 1 and self._walk(s, sc, t, path[:-1], pid)
+            if not stopped:
+                if t.get("path"):
+                    t["path"] = (t["path"] + [[x, y]])[-120:]
+                elif path:
+                    t["path"] = [[t["x"], t["y"]], [x, y]]
+                t["x"], t["y"] = x, y
+                self._reveal(sc, t["id"])
+            if t["id"] in sc["tokens"]:
+                moved.append(t)
+            if t is lead:
+                if t["id"] not in sc["tokens"]:        # a trigger took the lead off this map: the rest go too
+                    x, y = None, None
+                else:
+                    x, y = int(t["x"] + 0.001), int(t["y"] + 0.001)
+            if x is None:
+                break
+        for t in moved:
+            self._take_stairs(s, sc, t, pid, dm)
+        here = [t for t in moved if t["id"] in sc["tokens"]]
+        if here:
+            self._triggers(s, sc, here, not dm)
+        return None
+
     def _cut(self, s):
         """The cutscene going on, if any (it ends by itself when the party moves to another scene)."""
         c = s.get("cut")
@@ -3642,7 +3791,7 @@ class Tabletop:
             "mine": s["mine"].get(pid, ""),
             "log": log,
             "init": {"list": [{**{k: e[k] for k in ("id", "name", "val", "tok", "sc", "by", "pc")}, "hidden": unseen(e)} for e in order],
-                     "cur": cur, "round": init["round"]},
+                     "cur": cur, "round": init["round"], "flat": bool(init.get("flat")) and bool(init["list"])},
             "settings": s["settings"],
             "lib": list(s.get("lib", {}).values()) if dm else [],
             "enc": s.get("enc") if dm else None,

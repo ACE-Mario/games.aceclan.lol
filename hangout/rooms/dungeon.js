@@ -18,6 +18,7 @@ import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208
 import { makeDice } from "./dungeon/dice.js?v=20261208snd";
 import { makeDungeonSound } from "./dungeon/sound.js?v=20261208snd";
 import { makeBuilder } from "./dungeon/build.js?v=20261208b";
+import { makeTable } from "./dungeon/table.js?v=20261208tb";
 
 const CELL = 2.0;                 // metres per map square
 const WALLH = 3.4;                // painted walls
@@ -183,7 +184,9 @@ export default {
       L.props = new Map(); L.tblocks = []; L.tcam = []; L.terrain = null; L.floor = null;
       for (const l of L.lights) { l.userData.pid = null; l.userData.base = 0; l.intensity = 0; }
       for (const m of L.tokens.values()) dropFigure(m);
+      for (const d of L.doors.values()) unclick(d.leaf);
       L.doors.clear(); L.tokens.clear();
+      if (partyBase) partyBase.visible = false;
       dice.clear();
       level.traverse(o => {
         if (o.geometry) o.geometry.dispose();
@@ -196,6 +199,10 @@ export default {
       st.sig = "";
     }
     const own = m => { m.userData.own = true; return m; };
+    function unclick(mesh) {
+      const r = R();
+      if (r) { const i = r.clicks.findIndex(c => c.mesh === mesh); if (i >= 0) r.clicks.splice(i, 1); }
+    }
     function block(x, z, w, d, h) {
       const b = { x, z, hw: w / 2, hd: d / 2, h };
       L.blocks.push(b);
@@ -578,6 +585,7 @@ export default {
       }
       for (const [id, d] of L.doors) if (!seen.has(id)) {
         level.remove(d.g);
+        unclick(d.leaf);
         const r = R();
         for (const arr of [L.uses, r && r.uses].filter(Boolean)) { const i = arr.indexOf(d.u); if (i >= 0) arr.splice(i, 1); }
         if (d.b) dropBlock(d.b);
@@ -639,6 +647,11 @@ export default {
       const camMeshes = [slab, ...g.children.filter(o => o.isMesh)];
       for (const m of camMeshes) { L.cam.push(m); if (r) r.camBlockers.push(m); }
       const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      kit.click(leaf, () => {                         // in the tabletop view you click a door to open or shut it
+        if (!st.table) return;
+        table.noteClick();
+        send("door", { sc: sc.id, id: w.id });
+      });
       const d = { g, hinge, leaf, lock, w, open: w.open ? 1 : 0, want: w.open ? 1 : 0, b: null, len, mx, mz,
         across: Math.abs(bx - ax) > Math.abs(bz - az), camMeshes };
       d.u = use({ x: mx, z: mz, r: 2.4, label: "Open the door", onUse: () => send("door", { sc: sc.id, id: w.id }) });
@@ -703,6 +716,8 @@ export default {
       const mine = myTokenIds();
       const turn = currentTurnTok();
       const seen = new Set();
+      const lay = table.layout(), P = table.party();
+      let base = null;
       for (const t of sc.tokens || []) {
         const kind = kindOf(t);
         if (kind === "marker" && !dm) continue;
@@ -711,7 +726,9 @@ export default {
         let m = L.tokens.get(t.id);
         if (m && m.key !== key) { dropFigure(m); L.tokens.delete(t.id); m = null; }
         const size = Math.max(0.5, Math.min(6, t.size || 1));
-        const wx = cx(t.x + size / 2), wz = cz(t.y + size / 2);
+        const off = lay.get(t.id);                          // the party: everyone on one base round the square
+        if (off && off.tag) base = [cx(t.x + size / 2), cz(t.y + size / 2)];
+        const wx = cx(t.x + size / 2) + (off ? off.dx : 0), wz = cz(t.y + size / 2) + (off ? off.dz : 0);
         if (!m) {
           const g = new THREE.Group();
           const fig = makeCreature(THREE, t, { shadows: !mobile });
@@ -723,20 +740,32 @@ export default {
           fig.group.rotation.y = 0;                         // facing south (towards the hall) until it moves
           level.add(g);
           const id = t.id;
-          kit.click(g, () => tokenPanel(id));
+          kit.click(g, () => { table.noteClick(); tokenPanel(id); });
           m = { g, fig, ring, key, tag: null, tagKey: "", x: wx, z: wz, ghost: null, down: false };
           L.tokens.set(t.id, m);
         }
+        if (Math.abs(m.x - wx) > 0.01 || Math.abs(m.z - wz) > 0.01) {
+          // it moved: walk the squares it went through (the server sends the way it walked), not straight over walls
+          const p = Array.isArray(t.path) && t.path.length > 1 ? t.path : null;
+          const last = p && p[p.length - 1];
+          m.way = p && Math.round(last[0]) === Math.round(t.x) && Math.round(last[1]) === Math.round(t.y) && p.length < 80
+            ? p.slice(1, -1).map(([px, py]) => [cx(px + size / 2) + (off ? off.dx : 0), cz(py + size / 2) + (off ? off.dz : 0)]) : null;
+        }
         m.x = wx; m.z = wz; m.t = t;
-        const sub = hpLine(t, dm, mine.has(t.id));
-        const tagKey = t.name + "|" + (sub ? sub.text : "") + "|" + mine.has(t.id);
+        m.g.scale.setScalar(off ? off.s : 1);
+        const head = off && off.tag;
+        const sub = head ? { text: P.leaderName ? `👑 ${P.leaderName}` : `${P.toks.length} adventurers`, colour: "#ffd43b" } : hpLine(t, dm, mine.has(t.id));
+        const label = head ? "The party" : t.name || "?";
+        const tagKey = label + "|" + (sub ? sub.text : "") + "|" + mine.has(t.id) + "|" + (off ? off.s : 1);
         if (tagKey !== m.tagKey) {
           if (m.tag) { m.g.remove(m.tag); m.tag.material.userData.tex.dispose(); m.tag.material.dispose(); }
-          m.tag = tagSprite(t.name || "?", sub, mine.has(t.id) ? "#4dabf7" : null);
+          m.tag = tagSprite(label, sub, head ? "#ffd43b" : mine.has(t.id) ? "#4dabf7" : null);
+          m.tag.userData.base = m.tag.scale.clone();
           m.tag.position.y = m.fig.height + 0.55;
           m.g.add(m.tag);
           m.tagKey = tagKey;
         }
+        m.tag.visible = !off || !!off.tag;
         const ringCol = t.id === turn ? "#ffd43b" : mine.has(t.id) ? "#4dabf7" : dm && t.hidden ? "#b197fc" : "";
         m.ring.visible = !!ringCol;
         if (ringCol) m.ring.material.color.set(ringCol);
@@ -746,7 +775,14 @@ export default {
         if (down !== m.down) { m.down = down; m.fig.group.rotation.z = down ? Math.PI / 2 * 0.95 : 0; m.fig.group.position.y = down ? 0.35 : 0; }
       }
       for (const [id, m] of L.tokens) if (!seen.has(id)) { dropFigure(m); L.tokens.delete(id); }
+      if (!partyBase && base) {
+        partyBase = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.04, 40), new THREE.MeshBasicMaterial({ color: "#ffd43b", transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+        partyBase.rotation.x = -Math.PI / 2;
+        kit.add(partyBase);
+      }
+      if (partyBase) { partyBase.visible = !!base; if (base) partyBase.userData.to = base; }
     }
+    let partyBase = null;
     function ownerOf(t) {
       if (!t) return "";
       const ch = t.char && (st.S.chars || []).find(c => c.id === t.char);
@@ -768,7 +804,15 @@ export default {
       const sc = curScene();
       if (!sc) return null;
       if (st.ctrl) return (sc.tokens || []).find(t => t.id === st.ctrl) || null;
-      return st.S && !st.S.dm ? myToken() : null;
+      if (!st.S || st.S.dm) return null;
+      const t = myToken(), P = table.party();
+      if (t && P.together && P.toks.some(x => x.id === t.id) && !P.canLead) return null;   // the party leader walks the party
+      return t;
+    }
+    /** Walking this token moves the whole party (it's one of the party and they're together). */
+    function movesParty(t) {
+      const P = table.party();
+      return !st.ctrl && P.together && P.toks.some(x => x.id === t.id);
     }
 
     // ---- Walking is moving your token ----------------------------------------------------------------------------------
@@ -776,7 +820,7 @@ export default {
     // walks it square by square, so walls, doors, fog, traps, "ask the DM" triggers and stairs all work as usual. If the
     // server stops it short (a trap, a trigger, a cutscene), you're put back on your token.
     function walkStep(now) {
-      if (!st.inLevel || st.viewing || st.flat || !st.socket) return;
+      if (!st.inLevel || st.viewing || st.flat || !st.socket || st.table) return;
       const t = walkToken(), sc = curScene(), me = engine && engine.player;
       if (!t || !sc || !me) return;
       const [x, y] = cellOf(me.x, me.z);
@@ -788,7 +832,8 @@ export default {
       if (st.sentTo && st.sentTo[0] === tx && st.sentTo[1] === ty && now - st.sentAt < 1500) return;
       const to = [tx, ty], id = t.id;
       st.pending = true; st.sentTo = to; st.sentAt = now;
-      st.socket.timeout(8000).emit("action", { type: "tok_move", sc: sc.id, id, x: tx, y: ty }, (err, res) => {
+      const msg = movesParty(t) ? { type: "party_move", sc: sc.id, x: tx, y: ty } : { type: "tok_move", sc: sc.id, id, x: tx, y: ty };
+      st.socket.timeout(8000).emit("action", msg, (err, res) => {
         st.pending = false;
         if (err) return;
         if (res && res.error) { kit.toast(res.error, 3500); snapToToken(); st.sentTo = null; return; }
@@ -801,13 +846,13 @@ export default {
     }
     function snapToToken() {
       const t = walkToken();
-      if (!t || !st.inLevel) return;
+      if (!t || !st.inLevel || st.table) return;
       const size = t.size || 1;
       kit.teleport({ x: cx(t.x + size / 2), z: cz(t.y + size / 2), facing: engine ? engine.player.f : Math.PI });
     }
     // the DM (or a trigger) moved your token while you stood still: follow it
     function followToken(now) {
-      if (!st.inLevel || st.pending || now - st.sentAt < 2000 || st.flat) return;
+      if (!st.inLevel || st.pending || now - st.sentAt < 2000 || st.flat || st.table) return;
       const t = walkToken(), me = engine && engine.player;
       if (!t || !me) return;
       const size = t.size || 1;
@@ -855,13 +900,14 @@ export default {
         st.sigBase = ok ? base : "";
         st.sig = ok ? sig : "";
         if (!ok && st.inLevel) { toEntrance(); kit.toast(`${sc.name} has no painted map to walk round.`, 4500); }
-        if (ok && st.inLevel && was && was !== sc.id) { kit.toast(`On to ${sc.name}.`, 3500); arrive(); }
-        else if (ok && st.inLevel && standingInRock()) arrive();       // the map changed under your feet
+        if (ok && st.inLevel && was && was !== sc.id) { kit.toast(`On to ${sc.name}.`, 3500); if (!st.table) arrive(); }
+        else if (ok && st.inLevel && !st.table && standingInRock()) arrive();       // the map changed under your feet
       }
       if (!st.sig) return;
       syncDoors(sc);
       syncTokens(sc);
       syncLabels(sc);
+      table.changed();
     }
 
     function spotFor() {
@@ -900,18 +946,37 @@ export default {
       st.inLevel = true;
       arrive();
       window.AceFX?.sound?.("whoosh");
+      if (view() === "table") table.start();
       updateHud();
+    }
+    // How you see the level: "table" (2.5D, leaning over the map; the default) or "walk" (your avatar, third person).
+    // 2D is the Tabletop page itself (openFlat). Remembered per browser.
+    const view = () => (store.get("ace-dg-mode") === "walk" ? "walk" : "table");
+    function setView(v) {
+      if (v === "2d") { openFlat(); return; }
+      if (st.flat) closeFlat();
+      store.set("ace-dg-mode", v);
+      if (!st.inLevel) { enterLevel(); return; }
+      if (v === "table") { if (st.viewing) { st.viewing.release(); st.viewing = null; } table.start(); }
+      else if (table.on) { table.stop(); st.inLevel = true; arrive(); }
+      updateHud();
+    }
+    // In the tabletop view your avatar waits in the entrance hall, off to the side (everyone else sees your mini)
+    function park() {
+      kit.teleport({ x: -HALL_W / 2 + 2.6, z: 0.5, facing: Math.PI / 2 });
     }
     function arrive() {
       const p = spotFor();
       if (p) kit.teleport(p);
     }
     function toEntrance() {
+      table.stop();
       st.inLevel = false;
       kit.teleport({ x: 0, z: -HALL_D / 2 + 2.2, facing: 0 });
       updateHud();
     }
     function mapView() {
+      if (table.on) { table.overview(); return; }
       if (st.viewing) { st.viewing.release(); st.viewing = null; updateHud(); return; }
       if (!st.sig) return;
       const MW = L.cols * CELL, MD = L.rows * CELL;
@@ -927,6 +992,10 @@ export default {
     const builder = makeBuilder({ THREE, kit, st, level, L, CELL, WALLH, cx, cz, curScene, esc: s => esc(s), propModel,
       enter: () => enterLevel(), changed: () => updateHud(),
       walkScene: id => { st.scene = id; store.set("ace-dg-scene:" + st.slug, id); refresh(); } });
+
+    // ---- The tabletop view (2.5D): click a square and the mini or the party walks there (see dungeon/table.js) ------------
+    const table = makeTable({ THREE, kit, st, L, CELL, cx, cz, curScene, BLOCKED, send: (t, d) => send(t, d), myTokenIds: () => myTokenIds(),
+      ownerOf: t => ownerOf(t), park: () => park(), building: () => builder.on, onChange: () => updateHud() });
 
     // ---- The connection to the campaign (same as the Map Room) ----------------------------------------------------------
     function connect() {
@@ -983,6 +1052,34 @@ export default {
       drawInit();
       showPops(s);
       fightMusic();
+      flatFight();
+    }
+
+    // ---- Fights on the flat map: a Tabletop "fight" trigger (or "every fight goes 2D") puts everyone in 2D till it's over ----
+    function flatFight() {
+      const I = st.S && st.S.init, on = !!(st.here && I && I.flat && (I.list || []).length);
+      if (on !== st.flatFight) {
+        const was = st.flatFight;
+        st.flatFight = on;
+        if (on && !st.flat) {
+          openFlat();
+          st.forced = true;                       // we moved you, so we move you back after
+          store.set("ace-dg-view", "3d");         // and next time you come in it's 3D, as you had it
+          kit.toast("⚔ A fight! Everyone's on the 2D map until it's over.", 5000);
+        } else if (!on && was !== undefined) {
+          const back = st.forced && st.flat;
+          st.forced = false;
+          if (back) { closeFlat(); kit.toast("The fight's over: back in 3D.", 4000); }
+        }
+      }
+      lockFlat();
+    }
+    function lockFlat() {
+      if (!st.flat) return;
+      const locked = !!(st.flatFight && !(st.S && st.S.dm));   // players stay on the 2D map while the fight's on; the DM can leave
+      const b = st.flat.querySelector(".dg-back3d"), tag = st.flat.querySelector(".dg-fighttag");
+      b.hidden = locked;
+      tag.hidden = !st.flatFight;
     }
 
     // ---- Atmosphere: music that turns to a fight when initiative starts, room sound, the lantern glow ---------------------
@@ -1037,6 +1134,8 @@ export default {
         lantern.intensity = lanternOn < 0.01 ? 0 : lanternOn;
         // held a little to the side and behind you (the way the camera looks from), not right over your head
         const yaw = engine.cam ? engine.cam.yaw : me.f + Math.PI;
+        const sel = table.on && table.selection(), lm = sel && sel.t && L.tokens.get(sel.t.id);
+        if (lm) { lantern.position.set(lm.g.position.x, 2.6, lm.g.position.z + 0.5); return; }
         lantern.position.set(me.x + Math.sin(yaw) * 1.5 + Math.cos(yaw) * 0.6, 2.1, me.z + Math.cos(yaw) * 1.5 - Math.sin(yaw) * 0.6);
       }
     }
@@ -1232,7 +1331,8 @@ export default {
         <div class="dg-acts">
           ${can ? `<button type="button" class="btn ghost" data-do="roll">Roll for it</button>` : ""}
           ${can && !inFight ? `<button type="button" class="btn ghost" data-do="fight">Add to the fight</button>` : ""}
-          ${dm ? `<button type="button" class="btn ${st.ctrl === id ? "ghost" : "primary"}" data-do="ctrl">${st.ctrl === id ? "Stop walking as it" : "Walk as this"}</button>` : ""}
+          ${dm ? `<button type="button" class="btn ${st.ctrl === id ? "ghost" : "primary"}" data-do="ctrl">${st.ctrl === id ? (st.table ? "Stop moving it" : "Stop walking as it") : st.table ? "Move this (click squares)" : "Walk as this"}</button>` : ""}
+          ${dm && ownerOf(t) && ownerOf(t) !== (S.settings || {}).leader ? `<button type="button" class="btn ghost" data-do="crown">👑 Make ${esc((S.names || {})[ownerOf(t)] || "them")} the party leader</button>` : ""}
           ${dm ? `<button type="button" class="btn ghost" data-do="here">Bring it to me</button>` : ""}
           ${dm ? `<button type="button" class="btn ghost" data-do="hide">${t.hidden ? "Show it to players" : "Hide it from players"}</button>` : ""}
         </div>` });
@@ -1249,9 +1349,10 @@ export default {
         if (k === "roll") { p.close(); setTimeout(() => dicePanel(), 50); return; }
         if (k === "fight") send("init_add", { sc: sc.id, ids: [id], roll: true });
         if (k === "hide") send("tok_edit", { sc: sc.id, id, set: { hidden: !t.hidden } });
+        if (k === "crown") send("party_leader", { pid: ownerOf(t) });
         if (k === "ctrl") {
           st.ctrl = st.ctrl === id ? "" : id;
-          if (st.ctrl) { kit.toast(`You're walking as ${t.name}. Click it again to stop.`, 4000); snapToToken(); }
+          if (st.ctrl) { kit.toast(st.table ? `Click a square and ${t.name} walks there. Click it again to stop.` : `You're walking as ${t.name}. Click it again to stop.`, 4000); snapToToken(); }
           syncTokens(sc);
         }
         if (k === "here") {
@@ -1316,6 +1417,7 @@ export default {
       const S = st.S, sc = curScene();
       if (!S || !S.dm || !sc) return;
       const wt = st.ctrl && walkToken();
+      const fighting = !!(S.init && (S.init.list || []).length);
       const p = kit.panel({ title: "DM tools", html: `
         <div class="dg-acts dg-col">
           <button type="button" class="btn ghost" data-do="scene">Walk another scene…</button>
@@ -1323,7 +1425,10 @@ export default {
           <button type="button" class="btn ghost" data-do="build">${builder.on ? "Stop building" : "Build this map in 3D (B)"}</button>
           ${sc.id !== S.active ? `<button type="button" class="btn primary" data-do="party">Move the party to ${esc(sc.name)}</button>` : ""}
           ${sc.fog ? `<button type="button" class="btn ghost" data-do="fogon">Show the players this whole map</button><button type="button" class="btn ghost" data-do="fogoff">Cover it all with fog again</button>` : ""}
-          ${wt ? `<button type="button" class="btn ghost" data-do="stop">Stop walking as ${esc(wt.name)}</button>` : ""}
+          ${wt ? `<button type="button" class="btn ghost" data-do="stop">Stop ${st.table ? "moving" : "walking as"} ${esc(wt.name)}</button>` : ""}
+          ${leaderPick()}
+          ${fighting ? `<button type="button" class="btn ${S.init.flat ? "ghost" : "primary"}" data-do="flat">${S.init.flat ? "Let this fight go back to 3D" : "Move this fight to 2D (everyone)"}</button>` : ""}
+          <label class="dg-check"><input type="checkbox" data-do="fight2d"${S.settings && S.settings.fight2d ? " checked" : ""}> Every fight goes to the 2D map</label>
           <p class="muted" style="margin:4px 0 0">Click any token to hurt, heal, hide it or walk as it. Doors open with E. Rolls you make here show in Tabletop's log too.</p>
         </div>` });
       p.el.addEventListener("click", e => {
@@ -1337,9 +1442,23 @@ export default {
         if (k === "fogon") send("fog_all", { sc: sc.id, show: true });
         if (k === "fogoff") send("fog_all", { sc: sc.id, show: false });
         if (k === "stop") { st.ctrl = ""; syncTokens(sc); }
+        if (k === "lead") send("party_leader", { pid: b.dataset.pid || "" });
+        if (k === "flat") send("settings", { flat: !S.init.flat });
+        if (k === "fight2d") { send("settings", { fight2d: b.checked }); return; }
         p.close();
         updateHud();
       });
+    }
+
+    /** The DM's party leader buttons: whoever has a character on this map. */
+    function leaderPick() {
+      const S = st.S, P = table.party();
+      const who = [...new Set(P.toks.map(t => ownerOf(t)).filter(Boolean))];
+      if (!who.length) return "";
+      const name = q => esc((S.names || {})[q] || "Player");
+      return `<p class="muted" style="margin:6px 0 0">Party leader: they move the party token (with you). ${P.leader ? `Now: <b>${name(P.leader)}</b>` : "Nobody yet, so anyone in the party can."}</p>
+        <div class="dg-acts">${who.map(q => `<button type="button" class="btn ${q === P.leader ? "primary" : "ghost"}" data-do="lead" data-pid="${esc(q)}">👑 ${name(q)}</button>`).join("")}
+        ${P.leader ? `<button type="button" class="btn ghost" data-do="lead" data-pid="">No leader</button>` : ""}</div>`;
     }
 
     // ---- 2D: the Tabletop page itself, just for you -----------------------------------------------------------------------
@@ -1351,11 +1470,14 @@ export default {
       const w = document.createElement("div");
       w.className = "dg-flat";
       w.innerHTML = `<iframe title="ACE Tabletop" allow="autoplay; clipboard-write" src="../together/dnd/?c=${encodeURIComponent(st.slug)}"></iframe>
-        <button type="button" class="dg-btn dg-back3d" title="Back to the 3D dungeon (only for you)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span>Back to 3D</span></button>`;
+        <button type="button" class="dg-btn dg-back3d" title="Back to the 3D dungeon (only for you)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span>Back to 3D</span></button>
+        <p class="dg-fighttag" hidden>⚔ Fight on: 2D till it's over</p>`;
       document.body.appendChild(w);
       w.querySelector(".dg-back3d").addEventListener("click", closeFlat);
       st.flat = w;
+      lockFlat();
       store.set("ace-dg-view", "2d");
+      w.querySelector(".dg-back3d span").textContent = view() === "table" ? "Back to 2.5D" : "Back to 3D";
       engine?.pause(true);
       if (hud) hud.hidden = true;
       drawInit();
@@ -1364,11 +1486,13 @@ export default {
       if (!st.flat) return;
       st.flat.remove();
       st.flat = null;
+      st.forced = false;
       if (keep !== true) store.set("ace-dg-view", "3d");
       engine?.pause(false);
       if (hud) hud.hidden = false;
       window.focus();
       drawInit();
+      if (keep !== true && st.here && !st.inLevel && st.sig) enterLevel();   // back from 2D: into the map, the way you like it
       updateHud();
     }
 
@@ -1382,6 +1506,9 @@ export default {
       token: '<circle cx="12" cy="7" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',
       view: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
       dice: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
+      table: '<path d="M3 15 12 19l9-4-9-4z"/><path d="M12 11V4M9 6l3-2 3 2"/>',
+      walk: '<circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M7 12l3-4 4 1 3 3"/>',
+      party: '<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 21a6 6 0 0 1 12 0M14 21a4.5 4.5 0 0 1 8 0"/>',
       flat: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
       build: '<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 6.4 15 4l3-1 3 3-1 3-2.4-2.6zM12 9l3 3"/>',
     };
@@ -1398,7 +1525,8 @@ export default {
         ${btn("dm", "DM", "", "title=\"DM tools: scenes, fog, the party\" hidden")}
         ${btn("build", "Build", "B", "title=\"Build this map in 3D (it saves into Tabletop)\" hidden")}
         ${btn("view", "Map", "V", "title=\"Look down on the whole map\" hidden")}
-        ${btn("flat", "2D", "", "title=\"Switch to the flat Tabletop view (only for you)\" hidden")}
+        <span class="dg-seg" data-seg hidden>${btn("table", "2.5D", "", "title=\"Lean over the map like a table: click a square and your mini walks there\"")}${btn("flat", "2D", "", "title=\"The flat Tabletop map (only for you)\"")}${btn("walk", "Walk", "", "title=\"Walk round in 3D as your avatar\"")}</span>
+        ${btn("party", "Split up", "", "title=\"The party moves as one token. Split up to move everyone on their own (a fight), regroup to move together again\" hidden")}
         ${btn("leave", "Entrance", "", "title=\"Back to the entrance hall\" hidden")}
         <p class="dg-tip" data-tip></p>`;
       document.body.appendChild(hud);
@@ -1414,7 +1542,10 @@ export default {
         if (k === "token") makeMyToken();
         if (k === "dice") dicePanel();
         if (k === "view") mapView();
-        if (k === "flat") openFlat();
+        if (k === "flat") setView("2d");
+        if (k === "table") setView("table");
+        if (k === "walk") setView("walk");
+        if (k === "party") { const sc = curScene(), P = table.party(); if (sc) send("party", { sc: sc.id, together: !P.together }); }
         a.blur();
       });
       updateHud();
@@ -1430,13 +1561,25 @@ export default {
       hud.querySelector('[data-a="enter"]').hidden = st.inLevel || !st.sig;
       hud.querySelector('[data-a="leave"]').hidden = !st.inLevel;
       hud.querySelector('[data-a="view"]').hidden = !st.inLevel;
+      hud.querySelector('[data-a="view"] span').textContent = st.table ? "Whole map" : "Map";
       hud.querySelector('[data-a="dice"]').hidden = !st.inLevel;
-      hud.querySelector('[data-a="flat"]').hidden = !st.slug || !S;
+      const seg = hud.querySelector("[data-seg]");
+      seg.hidden = !st.slug || !S || (!st.inLevel && !st.sig);
+      seg.querySelector('[data-a="table"]').classList.toggle("on", !!st.table);
+      seg.querySelector('[data-a="walk"]').classList.toggle("on", st.inLevel && !st.table);
+      const P = table.party(), pb = hud.querySelector('[data-a="party"]');
+      pb.hidden = !st.inLevel || !S || !P.toks.length || !P.canLead || (P.toks.length < 2 && P.together);
+      pb.querySelector("span").textContent = P.together ? "Split up" : "Regroup";
+      pb.classList.toggle("on", !P.together);
       hud.querySelector('[data-a="view"]').classList.toggle("on", !!st.viewing);
       hud.querySelector('[data-a="token"]').hidden = !st.inLevel || !!myToken() || dm || !S;
       const tip = hud.querySelector("[data-tip]");
       const fogged = sc && sc.tiles && sc.tiles.includes("?");
-      tip.textContent = !st.inLevel ? (sc ? sc.name : status()) : wt ? (dm ? `Walking as ${wt.name}` : fogged ? "Walk to explore: you are your token" : "You are your token")
+      const sel = st.table && table.selection();
+      tip.textContent = !st.inLevel ? (sc ? sc.name : status())
+        : st.table ? (sel ? `Click a square: ${sel.kind === "party" ? (P.canLead ? "the party walks there" : `${P.leaderName} moves the party`) : `${sel.t.name} walks there`}`
+          : dm ? "Click a token, then Move this" : "Make your token to move on the map")
+        : wt ? (dm ? `Walking as ${wt.name}` : fogged ? "Walk to explore: you are your token" : "You are your token")
         : dm ? (sc && sc.fog ? "Shaded squares: the players haven't seen them yet" : "Click a token to run it") : "";
       tip.hidden = !tip.textContent;
     }
@@ -1479,11 +1622,12 @@ export default {
       window.removeEventListener("keydown", onKey);
       engine?.audio?.setStepVoice(null);
       snd.stopAmbience(); st.ambOut = null;
-      st.fight = false; st.turn = ""; st.popSeen = -1;
+      st.fight = false; st.turn = ""; st.popSeen = -1; st.flatFight = undefined;
       kit.music("delve");                                 // next time you come in it starts calm
       if (lantern) { lantern.intensity = 0; lanternOn = 0; }
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
       closeFlat(true);
+      table.destroy();
       builder.destroy();
       disconnect();
       if (hud) { hud.remove(); hud = null; }
@@ -1502,7 +1646,7 @@ export default {
       const me = engine && engine.player;
       // walking out of the level's end (or into the hall) keeps the bar right
       if (me) {
-        const inMap = me.z < -HALL_D / 2 - 1;
+        const inMap = me.z < -HALL_D / 2 - 1 || st.table;
         if (inMap !== st.inLevel) { st.inLevel = inMap; updateHud(); }
       }
       // flames sway and torch light breathes slowly (the person's rule: no blinking or flicker, only slow smooth fades)
@@ -1526,7 +1670,9 @@ export default {
       const walkers = new Set(kit.people().filter(p => p.z < -HALL_D / 2 - 1).map(p => p.id));
       const wt = st.inLevel ? walkToken() : null;
       for (const m of L.tokens.values()) {
-        const dx = m.x - m.g.position.x, dz = m.z - m.g.position.z, dist = Math.hypot(dx, dz);
+        while (m.way && m.way.length && Math.hypot(m.way[0][0] - m.g.position.x, m.way[0][1] - m.g.position.z) < 0.05) m.way.shift();
+        const to = m.way && m.way.length ? m.way[0] : [m.x, m.z];
+        const dx = to[0] - m.g.position.x, dz = to[1] - m.g.position.z, dist = Math.hypot(dx, dz);
         const sp = Math.min(dist, dt * (dist > CELL * 4 ? 14 : 4.6));
         if (dist > 0.01) {
           m.g.position.x += dx / dist * sp; m.g.position.z += dz / dist * sp;
@@ -1536,11 +1682,21 @@ export default {
         }
         m.fig.setMoving(dist > 0.05 ? 1 : 0, dt);
         const owner = m.t ? ownerOf(m.t) : "";
-        const stoodIn = (wt && wt.id === m.t.id) || (owner && walkers.has(owner) && owner !== kit.live.playerId());
+        const stoodIn = !st.table && ((wt && wt.id === m.t.id) || (owner && walkers.has(owner) && owner !== kit.live.playerId()));
+        if (m.tag) { const k = (st.table ? 1.8 : 1) / m.g.scale.x; if (m.tag.userData.k !== k) { m.tag.userData.k = k; m.tag.scale.copy(m.tag.userData.base).multiplyScalar(k); } }
         m.g.visible = !stoodIn;
         if (m.turn) m.ring.material.opacity = 0.7 + Math.sin(t * 1.6) * 0.2;
       }
       if (cam) for (const l of L.labels) l.mesh.quaternion.copy(camQ);
+      if (partyBase && partyBase.visible) {                // the party's base slides along under them
+        const [bx, bz] = partyBase.userData.to, k = Math.min(1, dt * 6);
+        let near = null;
+        for (const m of L.tokens.values()) if (m.tag && m.tag.visible && m.g.scale.x < 1) near = m;
+        if (near) partyBase.position.set(near.g.position.x - (near.x - bx), 0.06, near.g.position.z - (near.z - bz));
+        else partyBase.position.set(partyBase.position.x + (bx - partyBase.position.x) * k, 0.06, partyBase.position.z + (bz - partyBase.position.z) * k);
+      }
+      table.frame(dt);
+      if (builder.on && table.on) table.stop();
       dice.step(dt);
       builder.frame();
       const now = performance.now();
@@ -1570,7 +1726,8 @@ export default {
 .dg-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .dg-btn kbd{font:700 11px system-ui;padding:2px 6px;border-radius:5px;background:rgba(0,0,0,.25);color:inherit;box-shadow:none;opacity:.8}
 .dg-camp:hover,.dg-btn:hover{border-color:#f0b463}
-.dg-tip{margin:0;padding:0 8px 0 4px;font-size:15px;color:#e0b97a;white-space:nowrap}
+.dg-tip{margin:0;padding:0 8px 0 4px;font-size:15px;color:#e0b97a;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dg-hud>button,.dg-seg{flex-shrink:0}
 .dg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
 .dg-list li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
 .dg-list li.on{border-color:#c8892c}
@@ -1603,10 +1760,24 @@ body.touch .dg-btn{width:40px;padding:0;justify-content:center}
 .dg-acts{display:flex;gap:8px;flex-wrap:wrap}
 .dg-acts.dg-col{flex-direction:column;align-items:stretch}
 .dg-flat{position:fixed;inset:0;z-index:80;background:#0b0a09}
+.dg-flat [hidden]{display:none!important}
 .dg-flat iframe{width:100%;height:100%;border:0;display:block}
+.dg-fighttag{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:81;margin:0;padding:6px 14px;border-radius:999px;background:rgba(150,30,25,.92);color:#ffe9d6;font:600 13px/1.3 system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.dg-check{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin-top:4px}
 .dg-back3d{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:81;background:linear-gradient(#d99a43,#a8661f)!important;color:#1d1006!important;border-color:#f0b463!important;
   box-shadow:0 8px 24px rgba(0,0,0,.5);font:600 16px Rajdhani,system-ui,sans-serif;cursor:pointer}
-body.touch .dg-init{top:104px}`;
+body.touch .dg-init{top:104px}
+.dg-seg{display:inline-flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid rgba(200,137,44,.45)}
+.dg-seg[hidden]{display:none}
+.dg-seg .dg-btn{border:0;border-radius:0;background:rgba(255,255,255,.03)}
+.dg-seg .dg-btn+.dg-btn{border-left:1px solid rgba(200,137,44,.3)}
+.dg-seg .dg-btn.on{background:linear-gradient(#d99a43,#a8661f);color:#1d1006}
+body.dg-table #focusExit{display:none!important}
+body.dg-table #joyZone,body.dg-table #jumpBtn{display:none!important}
+.dg-dist{position:fixed;z-index:40;pointer-events:none;padding:3px 9px;border-radius:8px;background:rgba(12,11,10,.88);border:1px solid #ffd43b;color:#fff4d6;
+  font:700 15px Rajdhani,system-ui,sans-serif;white-space:nowrap}
+.dg-dist.over{border-color:#ff922b;color:#ffc078}
+.dg-dist[hidden]{display:none}`;
       document.head.appendChild(s);
     }
     void archSign;
