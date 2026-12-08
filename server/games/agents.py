@@ -40,6 +40,7 @@ def load_packs():
 
 class Agents:
     id = "agents"
+    spectate = True       # the Watch buttons: spectators see the board like an operative (never the key)
     name = "Ace Agents"
 
     # ---- Dealing -------------------------------------------------------------------------
@@ -74,7 +75,7 @@ class Agents:
         return {"team": team, "role": "operative"}
 
     def shuffle_teams(self, room):
-        people = [pid for pid, p in room.players.items() if p["sids"]]
+        people = [pid for pid, p in room.players.items() if p["sids"] and not p.get("spectator")]
         random.shuffle(people)
         for n, pid in enumerate(people):
             team = TEAMS[n % 2]

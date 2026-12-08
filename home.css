@@ -199,3 +199,25 @@ body {
   .game .body { padding: 10px 11px 12px; }
 }
 @media (min-width: 700px) { .shelf-tabs { flex-wrap: wrap; overflow: visible; } }
+/* Live now: games being played right now, with Watch (spectate) buttons. Filled by the page script from /api/live. */
+.live-now { margin: 6px 0 30px; }
+.live-now[hidden] { display: none; }
+.live-now h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; font-size: 1.7rem; letter-spacing: 2px; text-transform: uppercase; }
+.live-now h2 small { font-size: .9rem; letter-spacing: 0; text-transform: none; color: var(--muted); font-weight: 400; }
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff4655; box-shadow: 0 0 10px #ff4655; margin-right: 10px; translate: 0 -3px;
+  animation: live-dot 2.4s ease-in-out infinite; }
+@keyframes live-dot { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.live-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.live-card { --g1: #20242f; --g2: #13161d; --glow: var(--accent);
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; color: var(--text);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--glow) 22%, #15161e), #13141b 70%); border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent);
+  box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.live-card .mini-art { width: 62px; flex: none; border-radius: 10px; overflow: hidden; }
+.live-card .mini-art svg, .live-card .mini-art img { width: 100%; height: auto; display: block; }
+.live-card .live-text { flex: 1; min-width: 0; }
+.live-card b { display: block; font: 700 1.2rem/1.1 Rajdhani, system-ui, sans-serif; letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-card small { display: block; color: #b8bccb; font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-card small.eyes { color: #c4b5fd; }
+.live-card .live-btns { display: flex; gap: 6px; flex: none; }
+.live-card .btn { padding: 7px 14px; text-decoration: none; }

@@ -14,6 +14,10 @@
 //     render: (s, api) => { ... },          // draw the game; api.send(type, extra) makes a move
 //   });
 //
+// ?room=CODE&watch=1 opens the room as a spectator (the Watch buttons on the home page, in the Hangout and in
+// Discord): you see the game like someone without a seat (never anyone's hidden cards), can't make moves, and a
+// "Play" button joins the room properly. The server sends s.spectating while you're watching.
+//
 // The page needs <main id="startView">, and <main id="gameView"> with a .board-col section
 // (the game's board goes in it) and an <aside id="panel">. It also needs shared/fx.js, which
 // plays a ding when your turn comes round and shows the banner (and confetti) at the end.
@@ -34,7 +38,8 @@ window.AceRoom = (() => {
     FX.soundButton();
     const params = new URLSearchParams(location.search);
     const room = cleanRoom(params.get("room"));
-    if (room && AceLive.name() && window.io) play(cfg, { room });
+    if (room && params.get("watch") === "1" && window.io) play(cfg, { room, watch: true });
+    else if (room && AceLive.name() && window.io) play(cfg, { room });
     else {
       showStart(cfg, room);
       if (!room) rejoin(cfg);
@@ -168,6 +173,7 @@ window.AceRoom = (() => {
 
     let room = opts.room || null;
     let pendingCreate = opts.create || null;
+    let watching = !!opts.watch;                     // a spectator (see the top of this file)
     let state = null;
     let errTimer = 0;
     let wasMyTurn = null, wasOver = null;
@@ -177,6 +183,11 @@ window.AceRoom = (() => {
     const col = document.querySelector("#gameView .board-col");
     const top = el("div", "room-top");
     top.innerHTML = `
+      <div id="spectateBar" class="spectate-bar" hidden role="status">
+        <span class="eye" aria-hidden="true">👀</span>
+        <span class="t"><b>Watching live</b><small>You see what the table sees. Nobody's hidden cards, answers or manuals.</small></span>
+        <button id="spectatePlay" class="btn primary" type="button">Play</button>
+      </div>
       <div id="status" class="status"><div id="statusMain" class="status-main"></div><div id="statusSub" class="status-sub"></div></div>
       <p id="youText" class="you-text"></p>
       <p id="connNote" class="conn-note" hidden></p>
@@ -257,6 +268,10 @@ window.AceRoom = (() => {
       errTimer = setTimeout(() => { e.hidden = true; }, 6000);
     }
     function send(type, extra = {}) {
+      if (state && state.spectating && type !== "rename") {
+        showError("You're only watching. Press Play to join the room.");
+        return Promise.resolve(false);
+      }
       return new Promise(resolve => {
         socket.timeout(6000).emit("action", { type, ...extra }, (err, res) => {
           if (err) showError("The server didn't answer. Check your connection and try again.");
@@ -287,6 +302,7 @@ window.AceRoom = (() => {
           history.replaceState(null, "", "?room=" + room);
         });
       } else {
+        if (watching) { base.spectate = true; if (!base.name) delete base.name; }
         socket.timeout(8000).emit("join", { ...base, room }, (err, res) => {
           if (err) return setConn("Can't reach the game server. Retrying…");
           if (res.error) return fail(res.error);
@@ -310,6 +326,14 @@ window.AceRoom = (() => {
         setConn("You're back in your game.");
         setTimeout(() => { if ($("connNote").textContent === "You're back in your game.") setConn(""); }, 5000);
       }
+    });
+
+    // ---- Spectating: Play joins the room for real (with a name: no name yet goes to the start screen) ----
+    $("spectatePlay").addEventListener("click", () => {
+      if (!AceLive.name()) { location.href = "?room=" + encodeURIComponent(room); return; }
+      watching = false;
+      history.replaceState(null, "", "?room=" + room);
+      enter();
     });
 
     // ---- Panel controls ----
@@ -382,11 +406,15 @@ window.AceRoom = (() => {
       const inGame = s.started && !s.over;
       api.me = me;
       api.inGame = inGame;
+      api.spectating = !!s.spectating;
+      $("spectateBar").hidden = !s.spectating;
+      document.body.classList.toggle("ace-spectating", !!s.spectating);
+      $("myName").parentElement.firstChild.textContent = s.spectating ? "You're watching as " : "You're playing as ";
 
       // Lobby bar (before a game, and after one ends)
       const hostName = (s.players.find(p => p.id === s.host) || {}).name || "the leader";
       const seated = s.players.filter(p => p.role === "player");
-      $("lobbyBar").hidden = inGame;
+      $("lobbyBar").hidden = inGame || !!s.spectating;
       $("startGame").hidden = !s.isHost;
       $("addBot").hidden = !(s.isHost && s.botsAllowed && seated.length < s.maxPlayers);
       $("fillBots").hidden = !(s.isHost && s.botsAllowed && s.botFill && seated.length < s.botFill);
@@ -437,7 +465,7 @@ window.AceRoom = (() => {
       $("seatCount").textContent = inGame ? "" : `${seated.length}/${s.maxPlayers}`;
       const btns = $("seatBtns");
       btns.innerHTML = "";
-      if (!locked) {
+      if (!locked && !s.spectating) {
         if (!s.teams && me.role !== "player") {
           const b = el("button", "seat", "Take a seat");
           b.type = "button";
@@ -453,7 +481,7 @@ window.AceRoom = (() => {
       }
       $("lockNote").hidden = !locked;
       $("lockNote").textContent = "Seats are locked while the game is on. The leader can hand a seat to someone watching from the admin panel.";
-      const watchers = s.players.filter(p => !seatedIds.has(p.id) && (inGame || p.role !== "player"));
+      const watchers = s.players.filter(p => !seatedIds.has(p.id) && (inGame || p.role !== "player") && (!p.spectator || p.online));
       const wl = $("watchers");
       wl.innerHTML = "";
       if (!watchers.length) wl.appendChild(el("li", "muted", "Nobody"));
@@ -482,6 +510,7 @@ window.AceRoom = (() => {
         const keep = adminSel.value;
         adminSel.innerHTML = "";
         for (const p of s.players) {
+          if (p.spectator) continue;                 // only watching: nothing to move them to
           const seatIdx = s.seats.findIndex(x => x.id === p.id);
           const where = inGame ? (seatIdx >= 0 ? `seat ${seatIdx + 1}` : "watching")
             : p.role === "player" ? (s.teams && p.team ? s.teams[p.team] : "seated") : "watching";
@@ -549,6 +578,7 @@ window.AceRoom = (() => {
       if (seat != null && s.teams && p.team) tags.push([s.teams[p.team], "teamtag"]);
       if (p.id === s.host) tags.push(["leader", "leader"]);
       if (p.id === s.you) tags.push(["you", "you"]);
+      if (p.spectator) tags.push(["👀", "spectator"]);
       if (p.bot) tags.push(["bot", "bot"]);
       else if (p.online === false) tags.push(["away", "away"]);
       for (const [t, c] of tags) li.appendChild(el("small", "tag " + c, t));
@@ -556,7 +586,7 @@ window.AceRoom = (() => {
         const extra = cfg.seatTag(seat, s);
         if (extra) li.appendChild(el("small", "seat-extra", extra));
       }
-      if (s.isHost && p.id !== s.you && p.id !== s.host && !p.bot) {
+      if (s.isHost && p.id !== s.you && p.id !== s.host && !p.bot && !p.spectator) {
         const b = el("button", "promote", "Make leader");
         b.type = "button";
         b.title = `Make ${p.name} the leader`;

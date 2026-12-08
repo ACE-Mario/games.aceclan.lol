@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/site.css?v=20261129">
-<link rel="stylesheet" href="shared/room.css?v=20261129">
-<link rel="stylesheet" href="home.css?v=20261208">
+<link rel="stylesheet" href="shared/room.css?v=20261208w">
+<link rel="stylesheet" href="home.css?v=20261208w">
 <noscript><style>.games.checking { visibility: visible; }</style></noscript>
 </head>
 <body>
@@ -50,6 +50,11 @@
       <div class="sticky">GG<br><small>rematch?</small></div>
       <div class="bubble">who's the wolf 👀</div>
     </div>
+  </section>
+
+  <section id="liveNow" class="live-now" aria-labelledby="h-live" hidden>
+    <h2 id="h-live"><i class="live-dot"></i>Live now <small>Watch any game without taking a seat. Nobody's hidden cards are shown.</small></h2>
+    <div id="liveList" class="live-list"></div>
   </section>
 
   <div class="games checking">
@@ -700,7 +705,38 @@
       pill.className = "pill " + (up ? "up" : "down");
       pill.textContent = up ? "Game server is on · rooms are open" : "Game server is off · one-screen games still work";
       if (up) rejoin(url.replace("/health", "/api/rejoin"));
+      if (up) liveNow(url.replace("/health", "/api/live"));
     });
+  // Games being played right now: Watch opens the game as a spectator (?watch=1, shared/room.js).
+  function liveNow(api) {
+    var box = document.getElementById("liveNow"), list = document.getElementById("liveList");
+    var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    function cardOf(id) { return document.querySelector('.games a.game[href="' + AcePaths.path(id).slice(1) + '"]'); }
+    function load() {
+      fetch(api, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+        .then(function (d) {
+          var games = ((d && d.games) || []).filter(function (g) {
+            return /^[a-z]+$/.test(g.game) && /^[A-Z]{4}$/.test(g.room) && cardOf(g.game);
+          });
+          box.hidden = !games.length;
+          list.innerHTML = games.map(function (g) {
+            var card = cardOf(g.game);
+            var who = g.players.slice(0, 4).join(", ") + (g.players.length > 4 ? " +" + (g.players.length - 4) : "");
+            if (g.bots) who += (who ? " + " : "") + g.bots + " bot" + (g.bots > 1 ? "s" : "");
+            var base = AcePaths.path(g.game).slice(1) + "?room=" + g.room;
+            return '<div class="live-card" style="' + esc(card.getAttribute("style") || "") + '">' +
+              '<span class="mini-art">' + (card.querySelector(".art") ? card.querySelector(".art").innerHTML : "") + '</span>' +
+              '<span class="live-text"><b>' + esc(card.querySelector("h3") ? card.querySelector("h3").textContent : g.title) + '</b>' +
+              '<small>' + (g.inGame ? "Playing" : "In the lobby") + (g.discord ? " in Discord" : "") + " · " + esc(who) + '</small>' +
+              (g.watchers ? '<small class="eyes">👀 ' + g.watchers + ' watching</small>' : "") + '</span>' +
+              '<span class="live-btns"><a class="btn primary" href="' + base + '&watch=1">Watch</a>' +
+              (g.inGame ? "" : '<a class="btn ghost" href="' + base + '">Join</a>') + '</span></div>';
+          }).join("");
+        });
+    }
+    load();
+    setInterval(function () { if (!document.hidden) load(); }, 15000);
+  }
   // Still have a seat in a game that's on (you closed the tab, or your connection dropped)? Offer the way back.
   function rejoin(api) {
     var pid = null;

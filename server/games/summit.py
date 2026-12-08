@@ -290,7 +290,7 @@ class Summit(ShowGame):
 
     def _watchers(self, room, s):
         return [pid for pid, p in room.players.items()
-                if p.get("role") != "player" and not p.get("bot") and self.present(room, pid)]
+                if p.get("role") != "player" and not p.get("bot") and not p.get("spectator") and self.present(room, pid)]
 
     def _close_poll(self, room, s):
         q, poll = s["q"], s["poll"]

@@ -1,6 +1,7 @@
 // The Arcade: a cabinet for every ACE party game. Walk up to one and press E (or tap Use) to start that game for
 // everyone; the others get a "Join" prompt and follow you in. Party games on the north wall, game shows on the
-// south wall, cards and board games on the east wall, and a light-up dance floor in the middle.
+// south wall, cards and board games on the east wall, and a light-up dance floor in the middle. A "Live now" screen on the
+// west wall lists ACE games being played anywhere (website, Discord, here) and lets you watch one without a seat.
 const PARTY = [
   ["sketch", "Sketch & Guess", "#e5484d"], ["relay", "Relay", "#12a594"], ["town", "Town of ACE", "#ffc53d"], ["case", "Case Files", "#e0b64a"],
   ["bomb", "Bomb Squad", "#f2c232"], ["whoami", "Who Am I?", "#f783ac"], ["agents", "Ace Agents", "#ff4655"], ["kaboom", "Kaboom", "#ff7a1f"], ["dub", "Dub Off", "#c084fc"],
@@ -51,6 +52,8 @@ export default {
     kit.text({ text: "Walk up to a cabinet and press E (or tap Use)\nto start that game for everyone here", size: 30, w: 4.4, h: 0.9, color: "#e5e7eb",
       bg: "rgba(10,8,20,.85)", x: -W / 2 + 0.25, y: 2.2, z: 6.2, ry: Math.PI / 2, px: 900 });
 
+    liveScreen(kit, -W / 2 + 0.06, -6.3);
+
     // ---- Dance floor ----
     const N = 6, S = 1.1;
     const tiles = [];
@@ -92,6 +95,65 @@ export default {
     kit.use({ x: -8.2, z: 9.1, r: 1.4, label: "Check the prize counter", onUse: () => kit.toast("🎟️ Prizes coming soon. For now, bragging rights only.") });
   },
 };
+
+// ---- Live now: watch any ACE game without taking a seat (server.py /api/live, spectators see no hidden cards) ----------
+function liveScreen(kit, x, z) {
+  const Live = window.AceLive;
+  let games = [], status = "Looking for games…", timer = 0;
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const who = g => g.players.slice(0, 3).join(", ") + (g.players.length > 3 ? ` +${g.players.length - 3}` : "") + (g.bots ? ` + ${g.bots} bot${g.bots > 1 ? "s" : ""}` : "");
+  kit.box({ x: x + 0.04, z, y: 1.1, w: 0.08, d: 3.5, h: 2.1, color: "#0b0a12" });
+  const scr = kit.canvas({ w: 3.3, h: 1.9, px: 900, x: x + 0.09, y: 2.15, z, ry: Math.PI / 2, draw(ctx, W, H) {
+    ctx.fillStyle = "#0d0b18"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#ff4655"; ctx.beginPath(); ctx.arc(54, 62, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "700 84px Rajdhani, sans-serif"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
+    ctx.fillText("LIVE NOW", 84, 64);
+    ctx.font = "600 34px Rajdhani, sans-serif"; ctx.fillStyle = "#a78bfa"; ctx.textAlign = "right";
+    ctx.fillText("Press E here to watch", W - 30, 66); ctx.textAlign = "left";
+    const list = games.filter(g => g.inGame).slice(0, 4);
+    if (!list.length) {
+      ctx.font = "600 46px Rajdhani, sans-serif"; ctx.fillStyle = "#c9c6d9";
+      ctx.fillText(status || "No games on right now. Start one at a cabinet!", 40, H / 2 + 20);
+      return;
+    }
+    list.forEach((g, i) => {
+      const y = 160 + i * 94;
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,.03)" : "rgba(167,139,250,.08)"; ctx.fillRect(24, y - 42, W - 48, 86);
+      ctx.font = "700 50px Rajdhani, sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(g.title.replace(/^(ACE|Ace) /, ""), 44, y - 10);
+      ctx.font = "500 32px Rajdhani, sans-serif"; ctx.fillStyle = "#b8bccb"; ctx.fillText(who(g).slice(0, 44), 44, y + 26);
+      ctx.textAlign = "right"; ctx.font = "700 36px Rajdhani, sans-serif"; ctx.fillStyle = "#ffd43b";
+      ctx.fillText((g.discord ? "DISCORD · " : "") + (g.watchers ? `👀 ${g.watchers}` : "LIVE"), W - 44, y);
+      ctx.textAlign = "left";
+    });
+  } });
+  async function load() {
+    if (!Live) { status = "The games server isn't reachable from here."; scr.redraw(); return; }
+    try {
+      const r = await fetch(Live.SERVER + "/api/live", { cache: "no-store" });
+      games = r.ok ? ((await r.json()).games || []).filter(g => /^[a-z]+$/.test(g.game) && /^[A-Z]{4}$/.test(g.room)) : [];
+      status = "";
+    } catch { games = []; status = "The games server is offline right now."; }
+    scr.redraw();
+  }
+  kit.onEnter(() => { load(); clearInterval(timer); timer = setInterval(load, 10000); });
+  kit.onLeave(() => clearInterval(timer));
+  kit.use({ x: x + 1.5, z, r: 1.6, label: "Watch a live game", onUse: async () => {
+    await load();
+    const list = games.filter(g => g.inGame);
+    const panel = kit.panel({ title: "Watch a live game", html: list.length
+      ? `<p class="muted">You watch without a seat. Nobody's hidden cards, answers or bomb manual are shown.</p><div class="watch-list">` +
+        list.map(g => `<div class="watch-row" style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)">` +
+          `<span style="flex:1;min-width:0"><b>${esc(g.title)}</b><br><small class="muted">${esc(who(g))}${g.discord ? " · in Discord" : ""}${g.watchers ? ` · 👀 ${g.watchers} watching` : ""}</small></span>` +
+          `<button type="button" class="btn primary" data-game="${esc(g.game)}" data-room="${esc(g.room)}">Watch</button></div>`).join("") + `</div>`
+      : `<p>${esc(status || "No games on right now. Start one at a cabinet and others can watch it here.")}</p>` });
+    panel.el.addEventListener("click", e => {
+      const b = e.target.closest("button[data-room]");
+      if (!b) return;
+      panel.close();
+      kit.watch(b.dataset.game, b.dataset.room);
+    });
+  } });
+}
 
 function carpet(THREE) {
   const c = document.createElement("canvas");
