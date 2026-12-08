@@ -1,8 +1,11 @@
 """ACE Board rules for live rooms: a shared whiteboard for ideas and studying.
 
 Anyone in the room can write text and sticky notes, draw with the pen or highlighter, add boxes,
-circles and arrows, and paste or drop pictures anywhere on the board, and everyone sees it as it
-happens. You can move, change and delete your own things; the leader can also delete anyone's and
+circles and arrows (an arrow drawn from one thing to another stays joined to both), frames (named
+areas that carry what's inside them), and paste or drop pictures anywhere on the board, and everyone
+sees it as it happens. On an open board (the default) everyone can move, change and delete anything;
+the board's maker can switch it to "only your own things", and then the leader can still delete
+anyone's. Locked things can't be moved, changed or deleted until someone unlocks them. The leader can
 clear the whole board. Hiding someone's writing (the eye button) happens in each viewer's browser,
 so the server doesn't need to know about it.
 
@@ -35,6 +38,8 @@ MAX_STROKE = 6000                 # numbers in one pen line (x, y, x, y, ...)
 MAX_CHUNK = 400                   # numbers in one live piece of a line
 TEXT_SIZES = (14, 18, 20, 24, 36, 56, 80)
 SHAPES = ("rect", "ellipse", "line", "arrow")
+KINDS = ("text", "image", "pen", "shape", "frame")
+MAX_TITLE = 80                    # characters in a frame's title
 
 SAVE_DIR = os.environ.get("ACE_BOARD_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saved", "boards")
 SAVE_AFTER = 3                    # seconds after a change before the board is written to disk
@@ -200,7 +205,7 @@ class Board:
     def new_state(self, options=None, old=None):
         name = clean_name((options or {}).get("name"))
         return {"items": {}, "names": {}, "synced": {}, "ink": 0, "log": [], "board": name, "slug": slug_of(name),
-                "owner": None, "created": int(time.time()), "deleted": False,
+                "owner": None, "open": True, "presenter": None, "created": int(time.time()), "deleted": False,
                 "dirty": True, "changed": 0.0}               # a new board is saved straight away, so it shows in the list
 
     def default_seat(self, room):
@@ -247,7 +252,7 @@ class Board:
             s["dirty"] = False
             items = list(s["items"].values())
             meta = {"name": s["board"], "slug": s["slug"], "owner": s["owner"], "created": s["created"],
-                    "updated": int(now), "items": len(items)}
+                    "updated": int(now), "items": len(items), "open": s["open"]}
             body = {"items": items, "names": {p: s["names"].get(p, "") for p in {i["by"] for i in items}}}
             _boards()[s["slug"]] = meta
             _queue_write(s["slug"], json.dumps(meta) + "\n" + json.dumps(body, separators=(",", ":")))
@@ -265,9 +270,10 @@ class Board:
         except (OSError, ValueError):
             return None
         s = self.new_state({"name": meta.get("name") or slug})
-        s.update(slug=slug, owner=meta.get("owner"), created=meta.get("created") or int(time.time()), dirty=False)
+        s.update(slug=slug, owner=meta.get("owner"), created=meta.get("created") or int(time.time()), dirty=False,
+                 open=meta.get("open", True) is not False)
         for it in body.get("items", []):
-            if isinstance(it, dict) and ITEM_ID.match(str(it.get("id", ""))) and it.get("kind") in ("text", "image", "pen", "shape"):
+            if isinstance(it, dict) and ITEM_ID.match(str(it.get("id", ""))) and it.get("kind") in KINDS:
                 s["items"][it["id"]] = it
         s["ink"] = sum(len(i.get("p", [])) for i in s["items"].values() if i["kind"] == "pen")
         names = body.get("names")
@@ -291,7 +297,7 @@ class Board:
             s["synced"].pop(pid, None)
             return None
         if action == "clear_mine":
-            mine = [i for i, it in s["items"].items() if it["by"] == pid]
+            mine = [i for i, it in s["items"].items() if it["by"] == pid and not it.get("lk")]
             for i in mine:
                 self._drop(s, i)
             if mine:
@@ -305,6 +311,20 @@ class Board:
             s["ink"] = 0
             self._log(s, f"{name} cleared the board.", "admin")
             self._changed(s)
+            return None
+        if action == "set_open":                      # who can change things: everyone, or only their own
+            if pid != s.get("owner"):
+                return "Only the person who made this board can change who can edit things."
+            s["open"] = bool(data.get("on"))
+            self._log(s, f"{name} {'let everyone change anything' if s['open'] else 'made it only your own things'}.", "admin")
+            self._changed(s)
+            return None
+        if action == "present":                       # show the others your view (they follow you)
+            if data.get("on"):
+                s["presenter"] = pid
+                self._log(s, f"{name} is presenting.")
+            elif s.get("presenter") == pid or room.is_host(pid):
+                s["presenter"] = None
             return None
         if action == "delete_board":
             if pid != s.get("owner"):
@@ -366,9 +386,25 @@ class Board:
             sw = num(d.get("sw"), 1, 40)
             if shape not in SHAPES or w is None or h is None or sw is None:
                 return None
-            return {**base, "shape": shape, "w": w, "h": h, "c": colour(d.get("c")), "sw": sw,
+            item = {**base, "shape": shape, "w": w, "h": h, "c": colour(d.get("c")), "sw": sw,
                     "fill": bool(d.get("fill")) and shape in ("rect", "ellipse")}
+            if shape in ("line", "arrow"):            # a connector: each end can be joined to another thing
+                for end in ("a", "b"):
+                    ref = str(d.get(end) or "")
+                    if ITEM_ID.match(ref) and ref != iid:
+                        item[end] = ref
+            return item
+        if kind == "frame":                           # a named area; moving it carries what's inside
+            w, h = num(d.get("w"), 60, BIG * 2), num(d.get("h"), 40, BIG * 2)
+            if w is None or h is None:
+                return None
+            return {**base, "w": w, "h": h, "title": clean_text(d.get("title"))[:MAX_TITLE].replace("\n", " "),
+                    "c": colour(d.get("c"), "#3e63dd")}
         return None
+
+    def _may_change(self, room, s, pid, it):
+        """Can this player move or change this thing? Anyone on an open board, else only its maker; never while locked."""
+        return not it.get("lk") and (s.get("open", True) or it["by"] == pid)
 
     def relay(self, room, pid, data):
         """One change from a player: check it, keep it, and return what to pass on to everyone else."""
@@ -388,14 +424,48 @@ class Board:
             self._changed(s)
             return {"k": "add", "item": item}
 
+        if kind in ("view", "summon"):                # where someone is looking (for following them): passed on, never kept
+            x, y = num(data.get("x"), -FAR, FAR), num(data.get("y"), -FAR, FAR)
+            w, h = num(data.get("w"), 1, FAR), num(data.get("h"), 1, FAR)
+            return None if None in (x, y, w, h) else {"k": kind, "by": pid, "x": x, "y": y, "w": w, "h": h}
+        if kind == "order":                           # bring to the front or send to the back
+            ids = data.get("ids")
+            if not isinstance(ids, list) or data.get("to") not in ("front", "back"):
+                return None
+            ids = [i for i in dict.fromkeys(str(i) for i in ids[:500]) if i in s["items"]
+                   and self._may_change(room, s, pid, s["items"][i])]
+            if not ids:
+                return None
+            if data["to"] == "front":
+                for i in ids:
+                    s["items"][i] = s["items"].pop(i)
+            else:
+                rest = {k: v for k, v in s["items"].items() if k not in ids}
+                s["items"] = {**{i: s["items"][i] for i in ids}, **rest}
+            self._changed(s)
+            return {"k": "order", "ids": ids, "to": data["to"]}
+
         it = s["items"].get(str(data.get("id", "")))
         if not it:
             return None
-        if kind == "del" and (it["by"] == pid or room.is_host(pid)):     # the leader can delete anyone's
+        if kind in ("hold", "free"):                  # "I'm typing in this" (a courtesy shown to the others)
+            return {"k": kind, "id": it["id"], "by": pid}
+        if kind == "lock":
+            if not (s.get("open", True) or it["by"] == pid or room.is_host(pid)):
+                return None
+            if data.get("on"):
+                it["lk"] = True
+            else:
+                it.pop("lk", None)
+            self._changed(s)
+            return {"k": "lock", "id": it["id"], "on": bool(it.get("lk"))}
+        if kind == "del":
+            if it.get("lk") or not (self._may_change(room, s, pid, it) or room.is_host(pid)):   # the leader can delete anyone's
+                return None
             self._drop(s, it["id"])
             self._changed(s)
             return {"k": "del", "id": it["id"]}
-        if it["by"] != pid:                           # otherwise you can only change your own things
+        if not self._may_change(room, s, pid, it):
             return None
         out = None
         if kind == "pts":
@@ -411,15 +481,22 @@ class Board:
                 return None
             it["x"], it["y"] = x, y
             out = {"k": "move", "id": it["id"], "x": x, "y": y}
-            if it["kind"] in ("image", "shape") and "w" in data:
-                lo = 16 if it["kind"] == "image" else -BIG
-                w, h = num(data.get("w"), lo, BIG), num(data.get("h"), lo, BIG)
+            if it["kind"] in ("image", "shape", "frame") and "w" in data:
+                lo, hi = {"image": (16, BIG), "shape": (-BIG, BIG), "frame": (60, BIG * 2)}[it["kind"]]
+                w, h = num(data.get("w"), lo, hi), num(data.get("h"), min(lo, 40) if it["kind"] == "frame" else lo, hi)
                 if w is not None and h is not None:
                     it["w"], it["h"] = w, h
                     out.update(w=w, h=h)
         elif kind == "edit":
             if it["kind"] == "image":
                 return None
+            if it["kind"] == "frame":
+                if "title" in data:
+                    it["title"] = clean_text(data.get("title"))[:MAX_TITLE].replace("\n", " ")
+                if "c" in data:
+                    it["c"] = colour(data.get("c"), it["c"])
+                self._changed(s)
+                return {"k": "edit", "id": it["id"], "c": it["c"], "title": it["title"]}
             if it["kind"] == "text" and "text" in data:
                 text = clean_text(data.get("text"))
                 if not text:
@@ -451,7 +528,8 @@ class Board:
             s["synced"][pid] = sids
         out = {
             "board": {"name": s["board"], "slug": s["slug"]}, "isOwner": pid == s.get("owner"),
-            "deleted": bool(s.get("deleted")),
+            "deleted": bool(s.get("deleted")), "open": s.get("open", True),
+            "presenter": s.get("presenter") if (room.players.get(s.get("presenter")) or {}).get("sids") else None,
             "ids": list(s["items"]),
             "colours": {p: n for n, p in enumerate(room.players)},     # player colour = order they arrived
             # People whose things are on the board but who aren't in the room (a board brought back from disk).
