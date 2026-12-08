@@ -841,11 +841,24 @@ class Tabletop:
                             "shown": bool(m.get("shown", True))}
                 if m.get("text"):
                     marks[k]["text"] = text(m["text"], 1000)
-        for sid, x, y, lo, name in loot_later:           # the loot thread's treasure tables, when they're there
+        if loot_later:                                 # chests filled from the treasure tables (treasure.py), when they're there
             try:
-                self._loot_chest(s, s["scenes"][sid], x, y, lo, name=name)
-            except Exception:
-                pass
+                from . import treasure
+            except ImportError:
+                treasure = None
+            for sid, x, y, lo, name in loot_later if treasure else []:
+                try:
+                    kind = "hoard" if lo.get("kind") == "hoard" else "pocket"
+                    self._loot_chest(s, s["scenes"][sid], x, y, treasure.roll(num(lo.get("lvl"), 1, 20) or 1, kind), name=name)
+                except Exception:
+                    pass
+        if hasattr(self, "_add_shop"):                 # shops a town brings (the shop keepers' stock)
+            for sh in (data.get("shops") if isinstance(data.get("shops"), list) else [])[:12]:
+                if isinstance(sh, dict):
+                    try:
+                        self._add_shop(s, sh.get("kind"), sh.get("size"), name=sh.get("name"), keeper=sh.get("keeper"))
+                    except Exception:
+                        pass
         return None                                    # (not a dict: a dict reply isn't saved or sent to everyone)
 
     def _fix(self, s):
