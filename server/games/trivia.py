@@ -49,6 +49,9 @@ class Trivia(SeatedGame):
     min_players = 1
     max_players = 30
     late_join = True
+    bots = True
+    bot_fill = 3
+    bot_right = 0.6          # how often a bot knows the answer
     multi = ("pack",)
     lobby_text = "Take a seat to play. The leader picks the questions and starts the quiz."
 
@@ -108,6 +111,7 @@ class Trivia(SeatedGame):
         s["until"] = now + s["limit"]
         s["answers"] = {}
         s["gained"] = {}
+        s["bot_plan"] = {}
 
     def _reveal(self, room, s, now):
         q = s["quiz"][s["index"]]
@@ -156,6 +160,7 @@ class Trivia(SeatedGame):
             self._ask_next(room, s, now)
             return True
         if s["phase"] == "question":
+            changed = self._bots_answer(room, s, now) or changed
             waiting = self._answering(room, s)
             if now >= s["until"] or (waiting and all(p in s["answers"] for p in waiting)):
                 self._reveal(room, s, now)
@@ -164,6 +169,26 @@ class Trivia(SeatedGame):
             self._ask_next(room, s, now)
             return True
         return changed
+
+    def _bots_answer(self, room, s, now):
+        """Bots think for a few seconds, then answer: right about 60% of the time, quicker when they know it."""
+        q = s["quiz"][s["index"]]
+        plan = s.setdefault("bot_plan", {})
+        moved = False
+        for pid in s["seats"]:
+            if not self.is_bot(room, pid) or pid in s["answers"]:
+                continue
+            if pid not in plan:
+                knows = random.random() < self.bot_right
+                wrong = [i for i in range(len(q["answers"])) if i != q["right"]]
+                pick = q["right"] if knows or not wrong else random.choice(wrong)
+                think = random.uniform(0.15, 0.5) if knows else random.uniform(0.35, 0.85)
+                plan[pid] = [s["asked"] + 1.5 + think * max(1, s["limit"] - 2), pick]
+            at, pick = plan[pid]
+            if now >= at:
+                s["answers"][pid] = (pick, max(0.0, now - s["asked"]))
+                moved = True
+        return moved
 
     # ---- Actions ---------------------------------------------------------------------------
     def play(self, room, s, pid, action, data):
@@ -211,7 +236,8 @@ class Trivia(SeatedGame):
             ans = s["answers"].get(p)
             board.append({
                 "id": p, "name": room.players.get(p, {}).get("name", "?"), "score": s["scores"].get(p, 0),
-                "online": bool(room.players.get(p, {}).get("sids")),
+                "online": bool(room.players.get(p, {}).get("sids")) or self.is_bot(room, p),
+                "bot": self.is_bot(room, p),
                 "playing": room.players.get(p, {}).get("role") == "player",
                 "answered": ans is not None,
                 "choice": ans[0] if ans and phase in ("reveal", "done") else None,

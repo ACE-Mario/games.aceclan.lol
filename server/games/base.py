@@ -30,6 +30,7 @@ class SeatedGame:
     teams = None          # e.g. {"A": "Team A", "B": "Team B"} for partnership games
     late_join = False     # True: people can take a seat while a game is running (trivia)
     bots = False          # True: the leader can add computer players (the game writes bot_move)
+    bot_fill = 4          # "Fill with bots" tops the seats up to this many (at least min_players)
     options = {}
     multi = ()
     lobby_text = "Take a seat, then the leader starts the game."
@@ -158,6 +159,11 @@ class SeatedGame:
                 return "Only the leader can add bots."
             return self.add_bot(room, s, name, data)
 
+        if action == "fill_bots":
+            if not leader:
+                return "Only the leader can add bots."
+            return self.fill_bots(room, s, name)
+
         if action in ("admin_seat", "admin_give_seat", "admin_skip", "admin_end"):
             if not leader:
                 return "Only the leader can use the admin panel."
@@ -276,19 +282,57 @@ class SeatedGame:
     def is_bot(self, room, pid):
         return bool(room.players.get(pid, {}).get("bot"))
 
-    def add_bot(self, room, s, leader_name, data):
-        """Add a computer player: to a free seat in the lobby, or mid-game into seat `seat`
-        (taking over from someone who has gone away)."""
+    def fill_target(self, room):
+        """How many seats "Fill with bots" fills up to."""
+        return max(self.min_players, min(self.max_players, self.bot_fill))
+
+    def fill_bots(self, room, s, leader_name):
+        """Top the lobby up with bots so a couple of people can still play a full game."""
         if not self.bots:
             return f"{self.name} doesn't have bots."
-        if len(room.players) >= 30:
-            return "This room is full."
+        if self.in_game(s):
+            return "Add bots before the game starts (or use Give it to a bot for an away player)."
+        want = self.fill_target(room) - len(self.playing(room))
+        if want <= 0:
+            return "The seats are already full enough. Use Add bot for one more."
+        added = []
+        for _ in range(want):
+            if len(room.players) >= 30 or len(self.playing(room)) >= self.max_players:
+                break
+            pid, bot = self._new_bot(room)
+            bot["role"] = "player"
+            bot["team"] = self.pick_team(room) if self.teams else None
+            room.players[pid] = bot
+            added.append(bot["name"])
+        if not added:
+            return "There's no room for more bots."
+        self._log(s, f"{leader_name} filled the empty seats with {len(added)} bot{'s' if len(added) > 1 else ''}.")
+        return None
+
+    def _new_bot(self, room):
         taken = {p["name"] for p in room.players.values()}
         n = 1
         while f"Bot {n}" in taken:
             n += 1
         pid = "bot" + "".join(random.choice(string.ascii_letters) for _ in range(12))
-        bot = {"name": f"Bot {n}", "sids": set(), "bot": True, "role": None, "team": None}
+        return pid, {"name": f"Bot {n}", "sids": set(), "bot": True, "role": None, "team": None}
+
+    def add_bot(self, room, s, leader_name, data):
+        """Add a computer player: to a free seat in the lobby, or mid-game into seat `seat`
+        (taking over from someone who has gone away). Late-join games (trivia) can also just
+        take one more bot mid-game with no seat picked."""
+        if not self.bots:
+            return f"{self.name} doesn't have bots."
+        if len(room.players) >= 30:
+            return "This room is full."
+        pid, bot = self._new_bot(room)
+        if self.in_game(s) and self.late_join and data.get("seat") in (None, ""):
+            if len(self.playing(room)) >= self.max_players:
+                return f"All {self.max_players} seats are taken."
+            bot["role"] = "player"
+            room.players[pid] = bot
+            self.joined(room, s, pid)
+            return None
         if self.in_game(s):
             try:
                 seat = int(data.get("seat"))
@@ -394,6 +438,7 @@ class SeatedGame:
             "mySeat": seat, "log": s["log"][-80:],
             "minPlayers": self.min_players, "maxPlayers": self.max_players,
             "teams": self.teams, "lateJoin": self.late_join, "botsAllowed": self.bots,
+            "botFill": self.fill_target(room) if self.bots else 0,
         }
         out.update(self.game_view(room, s, pid if self.late_join else seat))
         return out

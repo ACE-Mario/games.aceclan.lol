@@ -184,6 +184,7 @@ window.AceRoom = (() => {
         <p id="lobbyText" class="small"></p>
         <div class="actions">
           <button class="btn stage-seats" type="button" onclick="window.AceStage && AceStage.open()">Players &amp; seats</button>
+          <button id="fillBots" class="btn" type="button" hidden title="Bots take the empty seats so you can play a full game">Fill with bots</button>
           <button id="addBot" class="btn" type="button" hidden>Add bot</button>
           <button id="startGame" class="btn primary start-btn" type="button" hidden>Start game</button>
         </div>
@@ -314,6 +315,7 @@ window.AceRoom = (() => {
     // ---- Panel controls ----
     $("startGame").addEventListener("click", () => send("start", { options: hostOptions() }));
     $("addBot").addEventListener("click", () => send("add_bot"));
+    $("fillBots").addEventListener("click", () => send("fill_bots"));
     $("adminBot").addEventListener("click", () => send("add_bot", { seat: $("adminSeatPick").value }));
     $("newGame").addEventListener("click", () => send("new_game", { options: hostOptions() }));
     const adminTarget = () => $("adminPlayer").value;
@@ -387,6 +389,7 @@ window.AceRoom = (() => {
       $("lobbyBar").hidden = inGame;
       $("startGame").hidden = !s.isHost;
       $("addBot").hidden = !(s.isHost && s.botsAllowed && seated.length < s.maxPlayers);
+      $("fillBots").hidden = !(s.isHost && s.botsAllowed && s.botFill && seated.length < s.botFill);
       $("startGame").textContent = s.over ? "Play again" : "Start game";
       if (!inGame) {
         const need = s.minPlayers - seated.length;

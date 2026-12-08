@@ -11,7 +11,7 @@ import time
 import wallet
 
 from .casino_base import CasinoTable, amount_of, money
-from .poker import best_hand, describe, pretty, RANKS, SUITS
+from .poker import Poker, best_hand, describe, pretty, RANKS, SUITS
 
 SEATS = 6
 TURN_SECONDS = 25
@@ -19,6 +19,9 @@ AWAY_TURN = 4              # someone who's gone gets this long on their turn
 NEXT_HAND = 6
 AWAY_CASHOUT = 300
 STREETS = ["preflop", "flop", "turn", "river"]
+MAX_BOTS = 3               # house bots per table (they bring their own chips, never anyone's wallet money)
+BOT_NAMES = ["Dealer Dan", "Lucky Lou", "Chip Charlie", "River Rita", "Bluffing Bea", "All-in Al"]
+_rules = Poker()           # for its hand-strength guess
 
 
 class Holdem(CasinoTable):
@@ -45,8 +48,94 @@ class Holdem(CasinoTable):
                 return i
         return None
 
+    # ---- House bots --------------------------------------------------------------------------
+    @staticmethod
+    def _is_bot(pid):
+        return str(pid).startswith("hbot")
+
+    def here(self, room, pid):
+        return self._is_bot(pid) or super().here(room, pid)
+
+    def name_of(self, room, pid):
+        if self._is_bot(pid):
+            return next((p["name"] for p in room.state.get("seats", []) if p and p["id"] == pid), "House bot")
+        return super().name_of(room, pid)
+
+    def _humans(self, s):
+        return [p for p in s["seats"] if p and not self._is_bot(p["id"])]
+
+    def _add_bot(self, room, s, pid):
+        if self._seat(s, pid) is None:
+            return "Sit down first, then add bots to play against."
+        if sum(1 for p in s["seats"] if p and self._is_bot(p["id"])) >= MAX_BOTS:
+            return f"There are already {MAX_BOTS} bots at this table."
+        free = [i for i, p in enumerate(s["seats"]) if not p]
+        if not free:
+            return "The table's full."
+        used = {p.get("name") for p in s["seats"] if p}
+        name = next((n for n in BOT_NAMES if n not in used), "House bot")
+        bid = "hbot" + "".join(random.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(10))
+        seat = {"id": bid, "name": name, "bot": True, "chips": s["big"] * 100, "out": False, "leaving": False, "timeouts": 0}
+        self._blank_one(seat)
+        s["seats"][random.choice(free)] = seat
+        self._log(s, f"{name} (bot) sits down with {money(seat['chips'])} of house chips.")
+        return None
+
+    def _remove_bots(self, room, s):
+        for i, p in enumerate(s["seats"]):
+            if p and self._is_bot(p["id"]):
+                if p["inhand"] and not p["folded"] and s["phase"] == "betting":
+                    p["leaving"] = True
+                else:
+                    self._cash_out(room, s, i)
+
+    def _bot_move(self, room, s, i):
+        """Same thinking as the Poker Night bots: play strong hands hard, call fair prices, fold junk."""
+        p = s["seats"][i]
+        owe = max(0, s["to_call"] - p["bet"])
+        stack, big = p["chips"], s["big"]
+        pot = sum(q["put"] for q in s["seats"] if q)
+        st = _rules._strength(p["cards"], s["board"]) + random.uniform(-0.05, 0.05)
+        can_raise = stack > owe and not (i in s["no_reraise"] and p["acted"])
+        r = random.random()
+
+        def raise_by(frac):
+            target = s["to_call"] + max(s["min_raise"], int(pot * frac))
+            step = max(1, big // 2)
+            target = -(-target // step) * step
+            if target >= p["bet"] + stack:
+                return self._act(room, s, i, "allin", {})
+            return self._act(room, s, i, "raise", {"to": target})
+
+        def passive():
+            return self._act(room, s, i, "check" if owe == 0 else "call", {})
+
+        fold = lambda: self._act(room, s, i, "fold", {})
+        if st >= 0.75:
+            return raise_by(0.75) if can_raise and r < 0.8 else passive()
+        if st >= 0.55:
+            if owe == 0:
+                return raise_by(0.5) if can_raise and r < 0.5 else passive()
+            return passive() if owe <= max(pot * 0.75, big * 3) else fold()
+        if st >= 0.35:
+            if owe == 0:
+                return raise_by(0.4) if can_raise and r < 0.15 else passive()
+            return passive() if owe <= max(big, pot * 0.35) else fold()
+        if owe == 0:
+            return raise_by(0.5) if can_raise and r < 0.06 else passive()      # the odd bluff
+        if s["street"] == "preflop" and owe <= big // 2:
+            return passive()
+        return fold()
+
     # ---- Seating -----------------------------------------------------------------------------
     def act(self, room, s, pid, action, data):
+        if action == "add_bot":
+            return self._add_bot(room, s, pid)
+        if action == "remove_bots":
+            if self._seat(s, pid) is None:
+                return "Sit down first."
+            self._remove_bots(room, s)
+            return None
         i = self._seat(s, pid)
         if action == "sit":
             if i is not None:
@@ -118,6 +207,10 @@ class Holdem(CasinoTable):
 
     def _cash_out(self, room, s, i):
         p = s["seats"][i]
+        if self._is_bot(p["id"]):                       # house chips go back to the house
+            self._log(s, f"{p['name']} (bot) leaves the table.")
+            s["seats"][i] = None
+            return
         if p["chips"]:
             wallet.give(p["id"], p["chips"])
         self._log(s, f"{self.name_of(room, p['id'])} stands up with {money(p['chips'])}.")
@@ -125,8 +218,11 @@ class Holdem(CasinoTable):
 
     # ---- Hands -------------------------------------------------------------------------------
     def _ready(self, room, s):
-        return [i for i, p in enumerate(s["seats"]) if p and p["chips"] > 0 and not p["out"] and not p["leaving"]
-                and self.here(room, p["id"])]
+        ready = [i for i, p in enumerate(s["seats"]) if p and p["chips"] > 0 and not p["out"] and not p["leaving"]
+                 and self.here(room, p["id"])]
+        if all(self._is_bot(s["seats"][i]["id"]) for i in ready):
+            return []                                   # bots don't play on their own
+        return ready
 
     def _next(self, s, i, pred):
         for k in range(1, SEATS + 1):
@@ -250,7 +346,7 @@ class Holdem(CasinoTable):
             results.append({"amount": pot["amount"], "winners": winners, "hand": describe(best)})
             names = " and ".join(self.name_of(room, s["seats"][i]["id"]) for i in winners)
             self._log(s, f"{names} {'split' if len(winners) > 1 else 'wins'} {money(pot['amount'])} with {describe(best)}.", "win")
-            if pot["amount"] >= 1000 and len(winners) == 1:
+            if pot["amount"] >= 1000 and len(winners) == 1 and not self._is_bot(s["seats"][winners[0]]["id"]):
                 wallet.shout(s["seats"][winners[0]]["id"], self.name, f"with {describe(best).lower()} ({money(pot['amount'])} pot)", pot["amount"])
         s["results"] = {"pots": results, "showdown": True,
                         "hands": {str(i): describe(scores[i][0]) for i in live},
@@ -319,6 +415,20 @@ class Holdem(CasinoTable):
     def tick(self, room, now):
         s = room.state
         changed = False
+        if s["phase"] != "betting":
+            for i, p in enumerate(s["seats"]):          # bots go when the people do, or when they're broke
+                if p and self._is_bot(p["id"]) and (p["chips"] <= 0 or not any(self.here(room, q["id"]) for q in self._humans(s))):
+                    self._cash_out(room, s, i)
+                    changed = True
+        if s["phase"] == "betting" and s["turn"] is not None and s["seats"][s["turn"]] and self._is_bot(s["seats"][s["turn"]]["id"]):
+            key = [s["hand"], s["street"], s["turn"], s["to_call"]]
+            if s.get("bot_key") != key:
+                s["bot_key"], s["bot_due"] = key, now + random.uniform(1.2, 2.6)
+            elif now >= s["bot_due"]:
+                s.pop("bot_key", None)
+                if self._bot_move(room, s, s["turn"]):
+                    self._act(room, s, s["turn"], "check" if s["to_call"] <= s["seats"][s["turn"]]["bet"] else "fold", {})
+                return True
         for i, p in enumerate(s["seats"]):              # gone for good: chips back to their wallet
             if p and not (p["inhand"] and s["phase"] == "betting"):
                 gone = room.players.get(p["id"], {}).get("left_at", 0)
@@ -348,7 +458,7 @@ class Holdem(CasinoTable):
         """Chips in front of each player, plus what they've put in a pot that isn't decided yet."""
         out = {}
         for p in s["seats"]:
-            if p:
+            if p and not self._is_bot(p["id"]):
                 out[p["id"]] = out.get(p["id"], 0) + p["chips"] + (p["put"] if s["phase"] == "betting" else 0)
         return out
 
@@ -363,7 +473,7 @@ class Holdem(CasinoTable):
             visible = p["cards"] and (i == me or p["shown"])
             seats.append({"id": p["id"], "name": self.name_of(room, p["id"]), "chips": p["chips"], "bet": p["bet"],
                           "folded": p["folded"], "allin": p["allin"], "inhand": p["inhand"], "out": p["out"],
-                          "away": not self.here(room, p["id"]), "action": p["action"],
+                          "away": not self.here(room, p["id"]), "action": p["action"], "bot": self._is_bot(p["id"]),
                           "cards": p["cards"] if visible else (["??", "??"] if p["cards"] and not p["folded"] else None)})
         you = {}
         if me is not None and s["phase"] == "betting" and s["turn"] == me:
@@ -381,4 +491,5 @@ class Holdem(CasinoTable):
             "pot": sum(p["put"] for p in s["seats"] if p),
             "pots": [p["amount"] for p in self._pots(s, live=True)] if s["phase"] == "betting" else [],
             "toCall": s["to_call"], "street": s["street"], "results": s["results"], "act": you, "hand": s["hand"],
+            "bots": sum(1 for p in s["seats"] if p and self._is_bot(p["id"])), "maxBots": MAX_BOTS,
         }
