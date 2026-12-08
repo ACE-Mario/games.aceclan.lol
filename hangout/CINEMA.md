@@ -31,7 +31,7 @@ list within a few seconds. No restart needed.
 
 ### Signing the clan PC in to YouTube (once)
 
-Double-click **`G:\AceClan\Cinema YouTube sign-in.bat`** (or `python server\cinema_chrome.py --sign-in`). It closes
+Double-click **`G:\AceClan\Launchers\Cinema YouTube sign-in.bat`** (or `python server\cinema_chrome.py --sign-in`). It closes
 the cinema's Chrome if it's open and opens that Chrome profile (`server\saved\cinema\cinema-chrome`, separate from
 your normal Chrome) on Google's sign-in page. Sign in with the YouTube Premium account, then close the window. Google
 blocks signing in to a Chrome that's being remote controlled, which is why this is a normal window.

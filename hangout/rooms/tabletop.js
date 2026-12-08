@@ -220,7 +220,7 @@ export default {
       f.title = "ACE Tabletop";
       f.setAttribute("allow", "autoplay; clipboard-write");
       f.tabIndex = -1;
-      f.src = `../dnd/?c=${encodeURIComponent(st.slug)}&embed=1&table=3d`;
+      f.src = `../together/dnd/?c=${encodeURIComponent(st.slug)}&embed=1&table=3d`;
       st.frame = f;
       frameSize(false);
       document.body.appendChild(f);
@@ -312,7 +312,7 @@ export default {
         : st.error ? st.error
         : st.slug ? (st.loading ? `Setting up ${campName()}…` : `${campName()}`)
         : st.camps.length ? "Pick a campaign with the button at the bottom."
-        : "No campaigns yet. Make one at games.aceclan.lol/dnd";
+        : "No campaigns yet. Make one at games.aceclan.lol/together/dnd";
       wrapText(c, msg, CW / 2, CH * 0.5, CW * 0.78, CW * 0.045);
       c.font = `600 ${CW * 0.024}px system-ui, sans-serif`;
       c.fillStyle = "rgba(241,226,196,.6)";
@@ -639,12 +639,12 @@ export default {
         html: `<p class="muted" style="margin:0 0 10px">Everyone in this room plays the campaign you put on the table. You join it with your usual ACE name, so the DM is still the DM.</p>
           ${st.online === false ? `<p>The game server is off right now, so campaigns can't be opened.</p>`
           : st.camps.length ? `<ul class="tt3-camps">${rows}</ul>` : `<p>No campaigns yet.</p>`}
-          <p class="muted small" style="margin:12px 0 0">New campaigns are made on the ACE Tabletop page: <a href="../dnd/" data-new>open it</a>.</p>` });
+          <p class="muted small" style="margin:12px 0 0">New campaigns are made on the ACE Tabletop page: <a href="../together/dnd/" data-new>open it</a>.</p>` });
       p.el.addEventListener("click", e => {
         const b = e.target.closest("[data-slug]");
         if (b) { setCamp(b.dataset.slug, true); p.close(); return; }
         const n = e.target.closest("[data-new]");
-        if (n) { e.preventDefault(); kit.openExternal(new URL("../dnd/", location.href).href); }
+        if (n) { e.preventDefault(); kit.openExternal(new URL("../together/dnd/", location.href).href); }
       });
     }
     kit.net.on("tt-ask", () => { if (st.slug && st.here) kit.net.send("tt-camp", { slug: st.slug }); });

@@ -13,9 +13,10 @@ import re
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-QUESTIONS_JS = os.path.join(SITE, "trivia", "questions.js")
+QUESTIONS_JS = os.path.join(game_dir("trivia"), "questions.js")
 READY_SECONDS = 4
 REVEAL_SECONDS = 6
 LETTERS = "ABCD"

@@ -31,6 +31,7 @@ import songbank
 import wallet
 from games import GAMES
 from games.dub import register_admin as dub_admin
+from games.paths import moved as moved_path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)                      # the games.aceclan.lol folder
@@ -739,6 +740,11 @@ def site(path):
     if parts[0] == "server" or any(p.startswith(".") for p in parts):
         abort(404)
     full = os.path.join(SITE, path)
+    if not os.path.exists(full):               # an old link from before the games moved into category folders
+        new = moved_path(path)
+        if new:
+            query = request.query_string.decode("latin-1")
+            return app.redirect("/" + new + ("?" + query if query else ""))
     if os.path.isdir(full):
         if path and not path.endswith("/"):
             return app.redirect("/" + path + "/")
