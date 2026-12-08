@@ -5,6 +5,11 @@
 // away. The full room update carries the whole board only when this tab doesn't have it yet; otherwise it
 // lists the item ids, so we can drop anything stale and ask again if we missed something.
 //
+// Frames are named areas (a div drawn behind everything) that carry what's inside them when moved. A line or
+// arrow drawn from one thing to another keeps "a" and "b" (the ids of the things it joins) and is drawn
+// between them wherever they go. On an open board anyone can change anything; "lk" marks a locked thing.
+// Everyone's view is passed round too (never kept), so you can follow someone, or present to everyone.
+//
 // Each item is its own element (text and notes: a div, picture: a div with an img, lines and shapes: an svg)
 // inside one "world" element that is moved and scaled to pan and zoom. Hiding a player's writing (the eye)
 // just hides their elements, on this screen only. Undo (Ctrl+Z) keeps a list of your own changes and sends
@@ -41,6 +46,12 @@
   const busy = new Set();           // ids being dragged, drawn or typed in right now
   const hidden = new Set();         // players whose writing is hidden on this screen
   const sel = new Set();            // selected item ids
+  const links = new Map();          // item id -> ids of the arrows and lines joined to it
+  const holds = new Map();          // text id -> who is typing in it (someone else)
+  const views = new Map();          // player id -> the part of the board they're looking at
+  let following = null;             // the player whose view we follow (or null)
+  const FRAME_COLOURS = ["#3e63dd", "#8e4ec6", "#e5484d", "#f76b15", "#d6a100", "#2f9e44", "#12a594", "#6b7280"];
+  let frameColour = FRAME_COLOURS[0];
   let tool = "select", ink = INK[0], hlColour = HL[0], noteColour = NOTES[0];
   let penSize = 6, hlSize = 24, shapeSize = 4, textSize = 24, shapeKind = "rect", shapeFill = false;
   let editing = null, editStart = null, lastResync = 0, noteTimer = 0, leaveBoard = null;
@@ -288,19 +299,68 @@
       lastResync = now;                                   // we missed something: ask for the whole board
       action("resync");
     }
-    if (wasHost !== s.isHost) for (const it of items.values()) draw(it);
+    syncOrder(s.ids);
+    const wasOpen = prevOpen;
+    prevOpen = s.open !== false;
+    if (wasHost !== s.isHost || wasOpen !== prevOpen) for (const it of items.values()) draw(it);
+    if (wasOpen !== null && wasOpen !== prevOpen) note(prevOpen ? "Everyone can change anything on this board now." : "Now you can only change your own things.");
+    // Someone started presenting: follow them (unless it's us). When they stop, stop following them.
+    if ((s.presenter || null) !== presenterSeen) {
+      const old = presenterSeen;
+      presenterSeen = s.presenter || null;
+      if (presenterSeen && presenterSeen !== me) follow(presenterSeen, true);
+      else if (old && following === old) follow(null);
+    }
+    if (presenting !== null && s.presenter !== me) stopPresenting(false);
+    renderFrames();
     renderPanel();
+    syncSelButtons();
+  }
+  let prevOpen = null, presenterSeen = null;
+
+  // Keep the elements in the server's order (what's drawn last is on top), after "bring to front" and the like.
+  function syncOrder(ids) {
+    const els = [];
+    for (const id of ids) { const it = items.get(id); if (it) els.push(it.el); }
+    const now = [...world.children].filter(el => el.classList.contains("bd-item") && items.get(el.dataset.id) && !pending.has(el.dataset.id));
+    const inOrder = now.filter(el => els.includes(el));
+    if (inOrder.length === els.length && inOrder.every((el, i) => el === els[i])) return;
+    for (const el of els) world.insertBefore(el, handle);
+    for (const el of now) if (!els.includes(el)) world.insertBefore(el, handle);   // ours, not confirmed yet: on top
+  }
+  function reorder(ids, to) {
+    const els = ids.map(id => items.get(id)).filter(Boolean).map(it => it.el);
+    if (to === "front") for (const el of els) world.insertBefore(el, handle);
+    else { const first = world.firstChild; for (const el of els) world.insertBefore(el, first); }
   }
 
   function onLive(m) {
     if (m.k === "cur") return showCursor(m);
+    if (m.k === "view" || m.k === "summon") return gotView(m);
     if (m.k === "add") { if (!gone.has(m.item.id)) applyItem(m.item); renderPanel(); return; }
+    if (m.k === "order") return reorder(m.ids, m.to);
     const it = items.get(m.id);
     if (!it) return;
     const d = it.d;
+    if (m.k === "hold" || m.k === "free") {
+      if (m.k === "hold") holds.set(m.id, m.by); else if (holds.get(m.id) === m.by) holds.delete(m.id);
+      draw(it);
+      return;
+    }
+    if (busy.has(m.id) && (m.k === "move" || m.k === "edit")) {
+      // We're moving or typing in it right now: our version wins, so don't jump back.
+      if (m.k === "edit" && editing !== m.id) for (const k of ["c", "s", "bg", "title"]) if (k in m) d[k] = m[k];
+      if (editing !== m.id) draw(it);
+      return;
+    }
     if (m.k === "pts") d.p.push(...m.p);
     else if (m.k === "move") { d.x = m.x; d.y = m.y; if ("w" in m) { d.w = m.w; d.h = m.h; } }
-    else if (m.k === "edit") { for (const k of ["text", "c", "s", "bg"]) if (k in m) d[k] = m[k]; }
+    else if (m.k === "edit") { for (const k of ["text", "c", "s", "bg", "title"]) if (k in m) d[k] = m[k]; }
+    else if (m.k === "lock") {
+      if (m.on) d.lk = true; else delete d.lk;
+      if (m.on && sel.has(m.id)) setSel([...sel]);
+      syncSelButtons();
+    }
     else if (m.k === "del") { removeItem(m.id); renderPanel(); return; }
     draw(it);
   }
@@ -317,7 +377,10 @@
     return state.players.length + Math.max(0, away.indexOf(pid));
   }
   const playerColour = pid => FX.color(colourIndex(pid));
-  const canDelete = it => it && (it.d.by === me || (state && state.isHost));
+  // On an open board (the default) anyone can change anything; otherwise only your own. Locked things: nobody.
+  const canChange = it => !!it && !it.d.lk && (it.d.by === me || !!(state && state.open !== false));
+  const canDelete = it => !!it && !it.d.lk && (canChange(it) || !!(state && state.isHost));
+  const canLock = it => !!it && (it.d.by === me || !!(state && (state.open !== false || state.isHost)));
 
   // ---- Drawing items -------------------------------------------------------------------------
   function applyItem(d) {
@@ -325,7 +388,12 @@
     if (!it) {
       let el;
       if (d.kind === "text") el = document.createElement("div");
-      else if (d.kind === "image") {
+      else if (d.kind === "frame") {
+        el = document.createElement("div");
+        const tab = document.createElement("div");
+        tab.className = "ft";
+        el.append(tab);
+      } else if (d.kind === "image") {
         el = document.createElement("div");
         const img = document.createElement("img");
         img.alt = "Picture";
@@ -341,10 +409,38 @@
       items.set(d.id, it);
       world.insertBefore(el, handle);
     } else {
+      if (!("lk" in d)) delete it.d.lk;
       Object.assign(it.d, d, d.p ? { p: [...d.p] } : {});
     }
+    for (const end of [it.d.a, it.d.b]) if (end) { if (!links.has(end)) links.set(end, new Set()); links.get(end).add(it.d.id); }
     draw(it);
     return it;
+  }
+
+  // ---- Arrows and lines joined to things -----------------------------------------------------
+  const isLink = d => d.kind === "shape" && (d.shape === "line" || d.shape === "arrow");
+  const linkable = it => it && !isLink(it.d) && !it.draft;
+  function edgePoint(b, tx, ty, gap = 8) {
+    // Where a line from the middle of box b towards (tx, ty) leaves the box (plus a small gap).
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = tx - cx, dy = ty - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    const t = Math.min(dx ? (b.w / 2) / Math.abs(dx) : Infinity, dy ? (b.h / 2) / Math.abs(dy) : Infinity);
+    const k = isFinite(t) ? t : 0;
+    return { x: Math.round(cx + dx * k + dx / len * gap), y: Math.round(cy + dy * k + dy / len * gap) };
+  }
+  function linkGeom(d) {
+    // A joined line's ends, worked out from the things it joins (or its own ends when it isn't joined).
+    const A = d.a && items.get(d.a), B = d.b && items.get(d.b);
+    if (!A && !B) return d;
+    const ba = A && itemBox(A), bb = B && itemBox(B);
+    const s0 = ba ? { x: ba.x + ba.w / 2, y: ba.y + ba.h / 2 } : { x: d.x, y: d.y };
+    const e0 = bb ? { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 } : { x: d.x + d.w, y: d.y + d.h };
+    const st = ba ? edgePoint(ba, e0.x, e0.y) : s0, en = bb ? edgePoint(bb, s0.x, s0.y) : e0;
+    return { ...d, x: st.x, y: st.y, w: en.x - st.x, h: en.y - st.y };
+  }
+  function drawLinks(id) {
+    const set = links.get(id);
+    if (set) for (const lid of set) { const l = items.get(lid); if (l) draw(l); }
   }
 
   // A shape's box with left/top first (w and h can be negative while it's drawn or resized).
@@ -378,12 +474,25 @@
     el.classList.toggle("can-del", canDelete(it));
     el.classList.toggle("sel", sel.has(d.id));
     el.style.setProperty("--pc", playerColour(d.by));
-    const what = { text: d.bg ? "Sticky note" : "Text", image: "Picture", pen: d.hl ? "Highlight" : "Drawing", shape: "Shape" }[d.kind];
-    const label = what + " by " + playerName(d.by) + (mine ? " (you)" : "");
+    el.classList.toggle("can-edit", canChange(it));
+    el.classList.toggle("locked", !!d.lk);
+    const holder = holds.get(d.id);
+    el.classList.toggle("held", !!holder && holder !== me);
+    if (holder && holder !== me) { el.dataset.holder = playerName(holder) + " is typing"; el.style.setProperty("--hc", playerColour(holder)); }
+    const what = { text: d.bg ? "Sticky note" : "Text", image: "Picture", pen: d.hl ? "Highlight" : "Drawing",
+      shape: isLink(d) && (d.a || d.b) ? "Joined " + d.shape : "Shape", frame: "Frame" }[d.kind];
+    const label = what + " by " + playerName(d.by) + (mine ? " (you)" : "") + (d.lk ? " · locked" : "");
     if (d.kind === "pen" || d.kind === "shape") el.setAttribute("aria-label", label);
     else el.title = label;
     el.style.display = hidden.has(d.by) ? "none" : "";
-    if (d.kind === "text") {
+    if (d.kind === "frame") {
+      Object.assign(el.style, { left: d.x + "px", top: d.y + "px", width: d.w + "px", height: d.h + "px" });
+      el.style.setProperty("--fc", d.c);
+      const tab = el.firstChild;
+      if (!tab.isContentEditable && tab.textContent !== (d.title || "")) tab.textContent = d.title || "";
+      tab.classList.toggle("empty", !d.title);
+      tab.title = label + ". Drag to move it with everything inside, double-click to rename.";
+    } else if (d.kind === "text") {
       el.style.left = d.x + "px";
       el.style.top = d.y + "px";
       el.style.color = d.c;
@@ -410,11 +519,13 @@
         sw = d.w;
         x0 += d.x; x1 += d.x; y0 += d.y; y1 += d.y;          // a line's x, y is how far it was moved
       } else {
-        const b = shapeBox(d);
+        const g = isLink(d) ? linkGeom(d) : d;
+        const b = shapeBox(g);
         x0 = b.x; y0 = b.y; x1 = b.x + b.w; y1 = b.y + b.h;
-        path = shapePath(d);
+        path = shapePath(g);
         sw = d.sw;
-        if (d.shape === "arrow") for (const [hx, hy] of arrowHead(d)) { x0 = Math.min(x0, hx); x1 = Math.max(x1, hx); y0 = Math.min(y0, hy); y1 = Math.max(y1, hy); }
+        el.classList.toggle("joined", g !== d);
+        if (d.shape === "arrow") for (const [hx, hy] of arrowHead(g)) { x0 = Math.min(x0, hx); x1 = Math.max(x1, hx); y0 = Math.min(y0, hy); y1 = Math.max(y1, hy); }
       }
       pad = sw / 2 + 10;
       const bw = x1 - x0 + pad * 2, bh = y1 - y0 + pad * 2;
@@ -435,6 +546,7 @@
       hit.classList.toggle("filled", !!d.fill);
     }
     if (sel.size === 1 && sel.has(d.id)) placeHandle();
+    if (!isLink(d)) drawLinks(d.id);
   }
   const isLight = c => {
     const n = parseInt(c.slice(1), 16);
@@ -444,6 +556,7 @@
   // Where an item sits on the board (for selecting with a box, fitting the view and downloading).
   function itemBox(it) {
     const d = it.d, el = it.el;
+    if (d.kind === "frame") return { x: d.x, y: d.y, w: d.w, h: d.h };
     if (d.kind === "text" || d.kind === "image") return { x: d.x, y: d.y, w: el.offsetWidth || d.w || 0, h: el.offsetHeight || d.h || 0 };
     return { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: +el.getAttribute("width"), h: +el.getAttribute("height") };
   }
@@ -451,6 +564,14 @@
   function removeItem(id) {
     const it = items.get(id);
     if (!it) return;
+    // Lines joined to it stay where they are now (their own ends take over).
+    for (const lid of links.get(id) || []) {
+      const l = items.get(lid);
+      if (l) { Object.assign(l.d, (({ x, y, w, h }) => ({ x, y, w, h }))(linkGeom(l.d))); delete l.d[l.d.a === id ? "a" : "b"]; }
+    }
+    links.delete(id);
+    for (const end of [it.d.a, it.d.b]) if (end && links.has(end)) links.get(end).delete(id);
+    holds.delete(id);
     it.el.remove();
     items.delete(id);
     if (sel.delete(id)) selChanged();
@@ -483,7 +604,7 @@
   function deleteItem(id) {
     const it = items.get(id);
     if (!canDelete(it)) return null;
-    const snap = it.d.by === me && !it.draft ? { t: "del", d: snapshot(it) } : null;
+    const snap = canChange(it) && !it.draft ? { t: "del", d: snapshot(it) } : null;
     if (!it.draft) live({ k: "del", id });
     gone.set(id, Date.now());
     removeItem(id);
@@ -498,7 +619,7 @@
     sendMove(it.d);
   }
   function sendMove(d) {
-    live(d.kind === "image" || d.kind === "shape" ? { k: "move", id: d.id, x: d.x, y: d.y, w: d.w, h: d.h } : { k: "move", id: d.id, x: d.x, y: d.y });
+    live(d.kind === "image" || d.kind === "shape" || d.kind === "frame" ? { k: "move", id: d.id, x: d.x, y: d.y, w: d.w, h: d.h } : { k: "move", id: d.id, x: d.x, y: d.y });
   }
   function editItem(id, vals) {
     const it = items.get(id);
@@ -521,21 +642,58 @@
     selChanged();
   }
   const selItems = () => [...sel].map(id => items.get(id)).filter(Boolean);
-  const ownSel = () => selItems().filter(it => it.d.by === me);
+  const ownSel = () => selItems().filter(canChange);         // the selected things you can change
   function selChanged() {
     placeHandle();
-    $("selBtns").hidden = !sel.size;
-    $("dupBtn").hidden = !ownSel().length;
+    syncSelButtons();
     syncToolbar();
+  }
+  function syncSelButtons() {
+    const list = selItems();
+    $("selBtns").hidden = !list.length;
+    if (!list.length) return;
+    $("dupBtn").hidden = false;
+    const lockable = list.filter(canLock);
+    const allLocked = lockable.length && lockable.every(it => it.d.lk);
+    $("lockBtn").hidden = !lockable.length;
+    $("lockBtn").classList.toggle("on", !!allLocked);
+    $("lockBtn").title = allLocked ? "Unlock (Ctrl+L)" : "Lock in place, so nobody moves or changes it by mistake (Ctrl+L)";
+    $("lockBtn").setAttribute("aria-label", allLocked ? "Unlock" : "Lock");
+    const changeable = list.some(canChange);
+    $("frontBtn").hidden = $("backBtn").hidden = !changeable;
+    $("delBtn").hidden = !list.some(canDelete);
   }
   function placeHandle() {
     const [it] = sel.size === 1 ? selItems() : [];
-    const ok = it && it.d.by === me && (it.d.kind === "image" || it.d.kind === "shape") && it.el.style.display !== "none";
+    const ok = it && canChange(it) && (it.d.kind === "image" || it.d.kind === "frame" || (it.d.kind === "shape" && !it.d.b))
+      && it.el.style.display !== "none";
     handle.hidden = !ok;
     if (!ok) return;
     const d = it.d;
     handle.style.left = d.x + d.w + "px";
     handle.style.top = d.y + d.h + "px";
+  }
+  // Lock or unlock the selection; bring it to the front or send it to the back.
+  function lockSelected() {
+    const list = selItems().filter(canLock);
+    if (!list.length) return;
+    const on = !list.every(it => it.d.lk);
+    for (const it of list) {
+      if (on) it.d.lk = true; else delete it.d.lk;
+      live({ k: "lock", id: it.d.id, on });
+      draw(it);
+    }
+    note(on ? `Locked ${list.length === 1 ? "it" : list.length + " things"}. Nobody can move, change or delete ${list.length === 1 ? "it" : "them"} until it's unlocked.` : "Unlocked.");
+    syncSelButtons();
+    syncToolbar();
+  }
+  function orderSelected(to) {
+    const list = ownSel();
+    if (!list.length) return;
+    // Keep their order among themselves (what was on top stays on top).
+    const ids = [...world.children].filter(el => el.classList.contains("bd-item") && list.some(it => it.el === el)).map(el => el.dataset.id);
+    reorder(ids, to);
+    live({ k: "order", ids, to });
   }
   function deleteSelected() {
     const undo = selItems().map(it => deleteItem(it.d.id)).filter(Boolean);
@@ -546,18 +704,24 @@
   // Copies of your own things: Ctrl+C / Ctrl+V, Ctrl+X, Ctrl+D.
   let clip = null, clipToken = "", pasteCount = 0;
   function copySelected() {
-    const own = ownSel();
+    const own = selItems().filter(it => !it.draft);
     if (!own.length) return false;
-    clip = own.map(snapshot);
+    const ids = new Set(own.map(it => it.d.id));
+    // Copies of joined lines stay joined only if what they join is copied too (the ids are swapped in placeCopies).
+    clip = own.map(it => { const d = snapshot(it); delete d.lk; for (const e of ["a", "b"]) if (d[e] && !ids.has(d[e])) { Object.assign(d, (({ x, y, w, h }) => ({ x, y, w, h }))(linkGeom(it.d))); delete d[e]; } return d; });
     clipToken = newId();
     pasteCount = 0;
     return true;
   }
   function placeCopies(list, dx, dy) {
     const added = [], ids = [];
-    for (const src of list) {
+    const fresh = new Map(list.map(src => [src.id, newId()]));
+    // Lines last, so the things they join are there first.
+    const ordered = [...list.filter(x => !isLink(x)), ...list.filter(isLink)];
+    for (const src of ordered) {
       if (!roomFor(src.kind, src.src ? src.src.length : 0)) break;
-      const d = { ...src, id: newId(), x: src.x + dx, y: src.y + dy, p: src.p ? [...src.p] : undefined };
+      const d = { ...src, id: fresh.get(src.id), x: src.x + dx, y: src.y + dy, p: src.p ? [...src.p] : undefined };
+      for (const e of ["a", "b"]) if (d[e]) { if (fresh.has(d[e])) d[e] = fresh.get(d[e]); else delete d[e]; }
       addItem(d);
       added.push({ t: "add", d: { ...d, p: d.p ? [...d.p] : undefined } });
       ids.push(d.id);
@@ -567,8 +731,7 @@
     setSel(ids);
   }
   function duplicateSelected() {
-    const own = ownSel();
-    if (own.length) placeCopies(own.map(snapshot), 30, 30);
+    if (copySelected()) placeCopies(clip, 30, 30);
   }
 
   // ---- Undo and redo (your own changes only) -------------------------------------------------
@@ -655,7 +818,20 @@
     viewport.style.backgroundSize = `${g}px ${g}px`;
     viewport.style.backgroundPosition = `${-cam.x * cam.z}px ${-cam.y * cam.z}px`;
     $("zoomLabel").textContent = Math.round(cam.z * 100) + "%";
+    if (!viewTimer) viewTimer = setTimeout(sendView, 200);
   }
+  let viewTimer = 0, viewSent = "";
+  function sendView() {
+    // Where we're looking, for anyone following us (passed on by the server, never kept).
+    viewTimer = 0;
+    if (!socket || !state) return;
+    const v = viewRect();
+    const key = [v.x, v.y, v.w, v.h].join(",");
+    if (key === viewSent) return;
+    viewSent = key;
+    live({ k: "view", ...v });
+  }
+  const viewRect = () => ({ x: Math.round(cam.x), y: Math.round(cam.y), w: Math.max(1, Math.round(viewport.clientWidth / cam.z)), h: Math.max(1, Math.round(viewport.clientHeight / cam.z)) });
   function screenPt(e) {
     const r = viewport.getBoundingClientRect();
     return { sx: e.clientX - r.left, sy: e.clientY - r.top };
@@ -704,14 +880,15 @@
   viewport.addEventListener("wheel", e => {
     // The scroll wheel zooms in and out around the pointer (middle-click drag or Space+drag to move around).
     e.preventDefault();
+    userCam();
     const { sx, sy } = screenPt(e);
     const dy = Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 33 : 1)));
     zoomAt(cam.z * Math.exp(-dy * 0.0022), sx, sy);
   }, { passive: false });
-  $("zoomIn").addEventListener("click", () => zoomAt(cam.z * 1.25));
-  $("zoomOut").addEventListener("click", () => zoomAt(cam.z / 1.25));
-  $("zoomLabel").addEventListener("click", fitAll);
-  $("homeBtn").addEventListener("click", recentre);
+  $("zoomIn").addEventListener("click", () => { userCam(); zoomAt(cam.z * 1.25); });
+  $("zoomOut").addEventListener("click", () => { userCam(); zoomAt(cam.z / 1.25); });
+  $("zoomLabel").addEventListener("click", () => { userCam(); fitAll(); });
+  $("homeBtn").addEventListener("click", () => { userCam(); recentre(); });
 
   // ---- Pointer: select/move, text, notes, pen, highlighter, shapes, eraser, pan, pinch -------
   let drag = null;           // what the pointer is doing right now
@@ -728,6 +905,7 @@
     return el ? items.get(el.dataset.id) : null;
   }
   function startPan(e) {
+    userCam();
     drag = { type: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
     viewport.classList.add("panning");
   }
@@ -739,6 +917,7 @@
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2) {                         // second finger: stop what the first was doing and pinch
         cancelDrag();
+        userCam();
         const [a, b] = [...touches.values()];
         pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
         return;
@@ -747,6 +926,7 @@
     }
     const target = e.target;
     if (editing && target.closest(".bd-item")?.dataset.id === editing) return;     // clicking inside the text you're typing
+    if (target.closest(".ft.editing")) return;                                      // or a frame title you're naming
     if (editing) finishEdit();
     viewport.focus({ preventScroll: true });
     try { viewport.setPointerCapture(e.pointerId); } catch { /* a pointer that's already gone */ }
@@ -773,19 +953,29 @@
       e.preventDefault();
       if (!roomFor("shape")) return;
       const d = { id: newId(), kind: "shape", shape: shapeKind, x: pt.x, y: pt.y, w: 0, h: 0, c: ink, sw: shapeSize, fill: shapeFill && (shapeKind === "rect" || shapeKind === "ellipse") };
+      // A line or arrow started on something is joined to it (and to whatever it ends on).
+      const from = isLink(d) ? linkTarget(e) : null;
+      if (from) { d.a = from.d.id; const b = itemBox(from); d.x = Math.round(b.x + b.w / 2); d.y = Math.round(b.y + b.h / 2); }
       addItem(d);
       busy.add(d.id);
-      drag = { type: "shape", id: d.id, from: pt };
+      drag = { type: "shape", id: d.id, from: { x: d.x, y: d.y } };
+    } else if (tool === "frame") {
+      e.preventDefault();
+      const d = { id: newId(), kind: "frame", x: pt.x, y: pt.y, w: 60, h: 40, title: "", c: frameColour };
+      applyItem({ ...d, by: me });
+      items.get(d.id).draft = true;              // sent when the pointer comes up (a frame starts at its real size)
+      busy.add(d.id);
+      drag = { type: "frame", id: d.id, from: pt };
     } else if (tool === "eraser") {
       e.preventDefault();
       drag = { type: "erase", erased: [] };
       if (it) erase(it);
     } else if (tool === "text" || tool === "note") {
       e.preventDefault();
-      if (it && it.d.by === me && it.d.kind === "text") startEdit(it.d.id);
+      if (it && canChange(it) && it.d.kind === "text") startEdit(it.d.id);
       else newText(pt, tool === "note");
     } else {                                    // select
-      if (it && (it.d.by === me || state.isHost)) {
+      if (it && (canChange(it) || canLock(it) || state.isHost)) {
         e.preventDefault();
         const id = it.d.id;
         if (e.shiftKey) {
@@ -793,9 +983,16 @@
           if (!sel.has(id)) return;
         } else if (!sel.has(id)) setSel([id]);
         const moving = ownSel();
-        if (!moving.length) return;                    // the leader picked someone else's thing: select only
-        moving.forEach(m => busy.add(m.d.id));
-        drag = { type: "move", from: pt, moved: false, starts: new Map(moving.map(m => [m.d.id, { x: m.d.x, y: m.d.y }])) };
+        if (!moving.length) {                          // locked, or someone else's: select only
+          if (it.d.lk && !e.shiftKey) note("That's locked. Press the lock button (or Ctrl+L) to unlock it first.");
+          return;
+        }
+        // A frame carries everything that's inside it (that you can move).
+        const carried = new Set(moving.map(m => m.d.id));
+        for (const f of moving.filter(m => m.d.kind === "frame")) for (const m of insideFrame(f)) carried.add(m.d.id);
+        const all = [...carried].map(i => items.get(i)).filter(m => m && canChange(m));
+        all.forEach(m => busy.add(m.d.id));
+        drag = { type: "move", from: pt, moved: false, starts: new Map(all.map(m => [m.d.id, { x: m.d.x, y: m.d.y }])) };
       } else if (e.pointerType === "touch") {
         if (!e.shiftKey) setSel([]);
         startPan(e);                            // one finger on empty space moves the board
@@ -806,6 +1003,34 @@
       }
     }
   });
+
+  // What's inside a frame: things whose box sits wholly inside it (lines joined at both ends follow by themselves).
+  function insideFrame(f) {
+    const fb = f.d, out = [];
+    for (const m of items.values()) {
+      if (m === f || m.draft || m.el.style.display === "none" || (isLink(m.d) && m.d.a && m.d.b)) continue;
+      if (m.d.kind === "frame" && m.d.w * m.d.h >= fb.w * fb.h) continue;
+      const b = m.d.kind === "pen" ? itemBox(m) : isLink(m.d) ? shapeBox(linkGeom(m.d)) : itemBox(m);
+      if (b.x >= fb.x && b.y >= fb.y && b.x + b.w <= fb.x + fb.w && b.y + b.h <= fb.y + fb.h) out.push(m);
+    }
+    return out;
+  }
+  // The thing under the pointer that a line or arrow can be joined to (looking past the line being drawn).
+  function linkTarget(e, not) {
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const it = itemAt(el);
+      if (it && it.d.id !== not && linkable(it) && it.el.style.display !== "none") return it;
+      if (el === viewport) break;
+    }
+    return null;
+  }
+  let linkHover = null;
+  function showLinkHover(it) {
+    if (linkHover === it) return;
+    if (linkHover) linkHover.el.classList.remove("link-target");
+    linkHover = it;
+    if (it) it.el.classList.add("link-target");
+  }
 
   function erase(it) {
     if (!canDelete(it)) return;
@@ -874,8 +1099,17 @@
       }
       draw(it);
       if (!sendTimer) sendTimer = setTimeout(flushPen, 40);
+    } else if (drag.type === "frame") {
+      it.d.x = Math.min(pt.x, drag.from.x); it.d.y = Math.min(pt.y, drag.from.y);
+      it.d.w = Math.max(60, Math.abs(pt.x - drag.from.x)); it.d.h = Math.max(40, Math.abs(pt.y - drag.from.y));
+      drag.moved = true;
+      draw(it);
     } else if (drag.type === "shape") {
       let w = pt.x - drag.from.x, h = pt.y - drag.from.y;
+      if (isLink(it.d)) {
+        const to = linkTarget(e, it.d.a);
+        showLinkHover(to && to.d.id !== it.d.a ? to : null);
+      }
       if (e.shiftKey) {                         // Shift: a square or circle, or a line at 45° steps
         if (it.d.shape === "line" || it.d.shape === "arrow") {
           const a = Math.round(Math.atan2(h, w) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(w, h);
@@ -891,7 +1125,10 @@
       if (!sendTimer) sendTimer = setTimeout(() => { sendTimer = 0; sendMove(it.d); }, 50);
     } else if (drag.type === "resize") {
       drag.moved = true;
-      if (it.d.kind === "image") {
+      if (it.d.kind === "frame") {
+        it.d.w = Math.max(60, Math.round(drag.start.w + (pt.x - drag.from.x)));
+        it.d.h = Math.max(40, Math.round(drag.start.h + (pt.y - drag.from.y)));
+      } else if (it.d.kind === "image") {
         const ratio = drag.start.h / drag.start.w;
         const w = Math.max(40, Math.min(8000, drag.start.w + (pt.x - drag.from.x)));
         it.d.w = Math.round(w);
@@ -930,14 +1167,49 @@
       flushPen();
       if (it) record({ t: "add", d: snapshot(it) });
     } else if (drag.type === "shape" && it) {
+      const to = linkHover;
+      showLinkHover(null);
+      if (to && isLink(it.d) && to.d.id !== it.d.a && items.has(to.d.id)) {
+        // Ended on something: join it. The add can't carry it any more (it's been sent), so send it again joined.
+        const b = itemBox(to);
+        it.d.b = to.d.id;
+        it.d.w = Math.round(b.x + b.w / 2) - it.d.x; it.d.h = Math.round(b.y + b.h / 2) - it.d.y;
+        const d = snapshot(it);
+        busy.delete(it.d.id);
+        deleteItem(it.d.id);
+        d.id = newId();
+        Object.assign(d, (({ x, y, w, h }) => ({ x, y, w, h }))(linkGeom(d)));
+        addItem(d);
+        record({ t: "add", d: { ...d } });
+        drag = null;
+        viewport.classList.remove("panning");
+        return;
+      }
       if (Math.abs(it.d.w) < 4 && Math.abs(it.d.h) < 4) {              // a click, not a drag: make a default size
         const def = { rect: [160, 100], ellipse: [140, 100], line: [160, 0], arrow: [160, 0] }[it.d.shape];
         it.d.w = def[0]; it.d.h = def[1];
       }
       tidyShape(it.d);
+      if (it.d.a) Object.assign(it.d, (({ x, y, w, h }) => ({ x, y, w, h }))(linkGeom(it.d)), { a: it.d.a });
       draw(it);
       sendMove(it.d);
       record({ t: "add", d: snapshot(it) });
+    } else if (drag.type === "frame" && it) {
+      if (!drag.moved || (it.d.w < 80 && it.d.h < 60)) {                // a click: a frame about the size of the screen
+        const w = Math.round(Math.min(900, viewport.clientWidth * 0.6 / cam.z)), h = Math.round(Math.min(600, viewport.clientHeight * 0.55 / cam.z));
+        Object.assign(it.d, { x: drag.from.x - Math.round(w / 2), y: drag.from.y - Math.round(h / 2), w, h });
+      }
+      it.draft = false;
+      busy.delete(it.d.id);
+      const d = snapshot(it);
+      removeItem(it.d.id);
+      addItem(d);
+      record({ t: "add", d: { ...d } });
+      setTool("select");
+      setSel([d.id]);
+      drag = null;
+      setTimeout(() => editFrameTitle(d.id), 0);
+      return;
     } else if (drag.type === "move") {
       flushMove();
       if (drag.moved) {
@@ -964,9 +1236,10 @@
       if (drag.rect) {
         const r = drag.rect, picked = [];
         for (const m of items.values()) {
-          if (m.el.style.display === "none" || !(m.d.by === me || state.isHost) || m.draft) continue;
+          if (m.el.style.display === "none" || !(canChange(m) || state.isHost) || m.d.lk || m.draft) continue;
           const b = itemBox(m);
-          if (b.x < r.x1 && b.x + b.w > r.x0 && b.y < r.y1 && b.y + b.h > r.y0) picked.push(m.d.id);
+          if (m.d.kind === "frame") { if (b.x >= r.x0 && b.y >= r.y0 && b.x + b.w <= r.x1 && b.y + b.h <= r.y1) picked.push(m.d.id); }
+          else if (b.x < r.x1 && b.x + b.w > r.x0 && b.y < r.y1 && b.y + b.h > r.y0) picked.push(m.d.id);
         }
         setSel([...new Set([...drag.add, ...picked])]);
       }
@@ -977,7 +1250,9 @@
   }
   function cancelDrag() {
     if (!drag) return;
+    if (drag.type === "frame") { busy.delete(drag.id); removeItem(drag.id); drag = null; return; }
     if ((drag.type === "pen" && items.get(drag.id)?.d.p.length <= 4) || drag.type === "shape") {
+      showLinkHover(null);
       busy.delete(drag.id);                             // a stroke or shape just begun by the first finger
       deleteItem(drag.id);
       drag = null;
@@ -995,8 +1270,9 @@
   viewport.addEventListener("pointercancel", pointerUp);
   viewport.addEventListener("dblclick", e => {
     const it = itemAt(e.target);
-    if (it && it.d.by === me && it.d.kind === "text") startEdit(it.d.id);
-    else if (!it && tool === "select") newText(toBoard(e), false);
+    if (it && canChange(it) && it.d.kind === "text") startEdit(it.d.id);
+    else if (it && canChange(it) && it.d.kind === "frame") editFrameTitle(it.d.id);
+    else if ((!it || it.d.kind === "frame") && tool === "select") newText(toBoard(e), false);
   });
 
   // ---- Live cursors --------------------------------------------------------------------------
@@ -1066,7 +1342,10 @@
   function startEdit(id) {
     const it = items.get(id);
     if (!it) return;
+    const holder = holds.get(id);
+    if (holder && holder !== me) { note(`${playerName(holder)} is typing in that one.`); return; }
     if (editing && editing !== id) finishEdit();
+    if (!it.draft) live({ k: "hold", id });
     editing = id;
     editStart = { id, text: it.d.text, isNew: !!it.draft };
     busy.add(id);
@@ -1102,6 +1381,7 @@
     editStart = null;
     if (!it) return;
     busy.delete(id);
+    if (!it.draft) live({ k: "free", id });
     it.el.contentEditable = "false";
     it.el.classList.remove("editing");
     const text = readText(it.el);
@@ -1121,6 +1401,7 @@
     const it = itemAt(e.target);
     if (!it || it.d.id !== editing) return;
     if (it.el.innerText.length > LIM.text) note(`A text box holds ${LIM.text} characters at most.`);
+    drawLinks(it.d.id);
     clearTimeout(editTimer);
     editTimer = setTimeout(() => sendText(it), it.draft ? 0 : 180);    // everyone sees it as you type
   });
@@ -1132,6 +1413,45 @@
   document.addEventListener("pointerdown", e => {
     if (editing && !viewport.contains(e.target) && !e.target.closest(".bd-dock, .bd-style")) finishEdit();
   });
+
+  // ---- Frame titles --------------------------------------------------------------------------
+  function editFrameTitle(id) {
+    const it = items.get(id);
+    if (!it || it.d.kind !== "frame" || !canChange(it)) return;
+    const tab = it.el.firstChild, before = it.d.title || "";
+    busy.add(id);
+    tab.contentEditable = "true";
+    tab.classList.remove("empty");
+    tab.classList.add("editing");
+    tab.focus({ preventScroll: true });
+    const r = document.createRange();
+    r.selectNodeContents(tab);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+    let done = false;
+    const finish = keep => {
+      if (done) return;
+      done = true;
+      busy.delete(id);
+      tab.contentEditable = "false";
+      tab.classList.remove("editing");
+      const title = keep ? tab.textContent.replace(/\s+/g, " ").trim().slice(0, 80) : before;
+      tab.textContent = title;
+      if (items.has(id) && title !== before) {
+        editItem(id, { title });
+        record({ t: "edit", id, from: { title: before }, to: { title } });
+      }
+      draw(it);
+      renderFrames();
+      viewport.focus({ preventScroll: true });
+    };
+    tab.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    });
+    tab.addEventListener("blur", () => finish(true), { once: true });
+  }
 
   // ---- Pictures ------------------------------------------------------------------------------
   function loadImage(file) {
@@ -1450,9 +1770,10 @@
     }
     return out;
   }
-  function downloadPicture() {
-    const b = visibleBounds();
+  function downloadPicture(frame) {
+    const b = frame && frame.d ? { x0: frame.d.x, y0: frame.d.y - 44, x1: frame.d.x + frame.d.w, y1: frame.d.y + frame.d.h } : visibleBounds();
     if (!b) return note("There's nothing on the board to download yet.");
+    const touches = it => { const r = itemBox(it); return r.x < b.x1 && r.x + r.w > b.x0 && r.y < b.y1 && r.y + r.h > b.y0; };
     const pad = 40, w = b.x1 - b.x0 + pad * 2, h = b.y1 - b.y0 + pad * 2;
     const scale = Math.min(2, 8000 / Math.max(w, h), Math.sqrt(40e6 / (w * h)));
     const c = document.createElement("canvas");
@@ -1462,11 +1783,28 @@
     g.fillStyle = "#fbfaf7";
     g.fillRect(0, 0, c.width, c.height);
     g.setTransform(scale, 0, 0, scale, (pad - b.x0) * scale, (pad - b.y0) * scale);
-    for (const el of world.querySelectorAll(".bd-item")) {
+    const all = [...world.querySelectorAll(".bd-item")];
+    for (const el of [...all.filter(e => e.classList.contains("bd-frame")), ...all.filter(e => !e.classList.contains("bd-frame"))]) {
       const it = items.get(el.dataset.id);
-      if (!it || el.style.display === "none") continue;
+      if (!it || el.style.display === "none" || it.draft || (frame && !touches(it))) continue;
       const d = it.d;
       g.save();
+      if (frame && frame.d) { g.beginPath(); g.rect(b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 2, b.y1 - b.y0 + 2); g.clip(); }
+      if (d.kind === "frame") {
+        g.fillStyle = d.c + "14";
+        g.strokeStyle = d.c;
+        g.lineWidth = 2;
+        g.beginPath(); g.roundRect ? g.roundRect(d.x, d.y, d.w, d.h, 14) : g.rect(d.x, d.y, d.w, d.h);
+        g.fill(); g.stroke();
+        if (d.title) {
+          g.font = `700 22px ${FONT}`;
+          g.fillStyle = d.c;
+          g.textBaseline = "bottom";
+          g.fillText(d.title, d.x + 4, d.y - 10, d.w);
+        }
+        g.restore();
+        continue;
+      }
       if (d.kind === "image") {
         g.drawImage(el.firstChild, d.x, d.y, d.w, d.h);
       } else if (d.kind === "text") {
@@ -1502,14 +1840,263 @@
       if (!blob) return note("The picture couldn't be made. Try zooming in on part of the board.");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `ace-board-${room || "board"}.png`;
+      a.download = `ace-board-${room || "board"}` + (frame && frame.d && frame.d.title ? "-" + frame.d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : "") + ".png";
       document.body.append(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }, "image/png");
   }
-  $("downloadBtn").addEventListener("click", downloadPicture);
+  $("downloadBtn").addEventListener("click", () => downloadPicture());
+
+  // ---- Following someone, presenting, and bringing everyone to you ---------------------------
+  let camAnim = 0;
+  function showRect(r, animate = true) {
+    // Fit a part of the board (x, y, w, h) on the screen, gliding there.
+    const vw = viewport.clientWidth, vh = viewport.clientHeight;
+    const z = Math.max(ZMIN, Math.min(ZMAX, Math.min(vw / r.w, vh / r.h)));
+    const to = { z, x: r.x + r.w / 2 - vw / 2 / z, y: r.y + r.h / 2 - vh / 2 / z };
+    cancelAnimationFrame(camAnim);
+    if (!animate || FX.still?.()) { Object.assign(cam, to); applyCam(); return; }
+    const from = { ...cam }, t0 = performance.now(), T = 380;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / T), e = 1 - Math.pow(1 - k, 3);
+      // Zoom moves in log space so it feels even.
+      cam.z = Math.exp(Math.log(from.z) + (Math.log(to.z) - Math.log(from.z)) * e);
+      const cx = (from.x + viewport.clientWidth / 2 / from.z) + ((to.x + vw / 2 / to.z) - (from.x + vw / 2 / from.z)) * e;
+      const cy = (from.y + viewport.clientHeight / 2 / from.z) + ((to.y + vh / 2 / to.z) - (from.y + vh / 2 / from.z)) * e;
+      cam.x = cx - vw / 2 / cam.z;
+      cam.y = cy - vh / 2 / cam.z;
+      applyCam();
+      if (k < 1) camAnim = requestAnimationFrame(step);
+    };
+    camAnim = requestAnimationFrame(step);
+  }
+  function gotView(m) {
+    views.set(m.by, m);
+    if (m.k === "summon") {
+      if (presenting !== null) return;
+      showRect(m);
+      note(`${playerName(m.by)} brought everyone to what they're looking at.`);
+      return;
+    }
+    if (following === m.by) showRect(m, true);
+  }
+  function follow(pid, quiet) {
+    if (pid === me) pid = null;
+    following = pid;
+    $("followBar").hidden = !pid;
+    if (pid) {
+      $("followName").textContent = playerName(pid);
+      $("followBar").style.setProperty("--pc", playerColour(pid));
+      const v = views.get(pid);
+      if (v) showRect(v);
+      if (!quiet) note(`Following ${playerName(pid)}. Move around yourself to stop.`);
+    }
+    renderPanel();
+  }
+  function userCam() {
+    // You moved the view yourself: stop following (and stop any glide).
+    cancelAnimationFrame(camAnim);
+    if (following) { const who = playerName(following); follow(null); note(`Stopped following ${who}.`); }
+  }
+  // Frames in reading order: top to bottom in rows, left to right along a row.
+  function framesInOrder() {
+    const list = [...items.values()].filter(it => it.d.kind === "frame" && !it.draft && it.el.style.display !== "none");
+    const rowH = 240;
+    return list.sort((a, b) => Math.floor(a.d.y / rowH) - Math.floor(b.d.y / rowH) || a.d.x - b.d.x || a.d.y - b.d.y);
+  }
+  const frameRect = f => ({ x: f.d.x - 30, y: f.d.y - 60, w: f.d.w + 60, h: f.d.h + 90 });
+  function goFrame(f) {
+    userCam();
+    showRect(frameRect(f));
+    setTimeout(sendView, 420);
+  }
+  let presenting = null;                       // which frame we're on while presenting (-1: no frames, just our view)
+  function startPresenting() {
+    setFramesPop(false);
+    presenting = -1;
+    action("present", { on: true });
+    const frames = framesInOrder();
+    if (frames.length) presentStep(0);
+    renderFrames();
+    note(frames.length ? "You're presenting: everyone follows your view. Use the arrows (or ← →) to go through the frames."
+      : "You're presenting: everyone follows your view. Add frames to step through parts of the board.");
+  }
+  function presentStep(i) {
+    const frames = framesInOrder();
+    if (!frames.length) return;
+    presenting = (i + frames.length) % frames.length;
+    goFrame(frames[presenting]);
+    renderFrames();
+  }
+  function stopPresenting(tell = true) {
+    if (presenting === null) return;
+    presenting = null;
+    if (tell) action("present", { on: false });
+    renderFrames();
+  }
+  function summon() {
+    setFramesPop(false);
+    live({ k: "summon", ...viewRect() });
+    note("Everyone's view jumped to yours.");
+  }
+  function setFramesPop(open) {
+    $("framesPop").hidden = !open;
+    $("framesBtn").setAttribute("aria-expanded", String(open));
+    if (open) { setTplPop(false); renderFrames(); }
+  }
+  function renderFrames() {
+    if (!state) return;
+    const frames = framesInOrder();
+    const list = $("frameList");
+    list.innerHTML = "";
+    frames.forEach((f, i) => {
+      const li = document.createElement("li");
+      li.style.setProperty("--fc", f.d.c);
+      const go = button("fr-go", "Go to " + (f.d.title || "this frame"), "", presenting === i, () => {
+        if (presenting !== null) presentStep(i); else goFrame(f);
+        setFramesPop(false);
+      });
+      const n = document.createElement("i");
+      n.textContent = i + 1;
+      const t = document.createElement("span");
+      t.textContent = f.d.title || "Untitled frame";
+      go.append(n, t);
+      const dl = button("fr-dl", "Download " + (f.d.title || "this frame") + " as a picture",
+        '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>', false, () => downloadPicture(f));
+      li.append(go, dl);
+      list.append(li);
+    });
+    $("framesEmpty").hidden = !!frames.length;
+    $("framesCount").textContent = frames.length ? String(frames.length) : "";
+    const presenter = state.presenter && state.presenter !== me ? state.presenter : null;
+    $("presentBtn").textContent = presenting !== null ? "Stop presenting" : "Present";
+    $("presentBtn").disabled = !!presenter;
+    $("presentBtn").title = presenter ? `${playerName(presenter)} is presenting` : "Everyone follows your view while you step through the frames";
+    $("presentBar").hidden = presenting === null;
+    if (presenting !== null) {
+      const f = frames[presenting];
+      $("presentWhere").textContent = f ? `${presenting + 1} / ${frames.length} · ${f.d.title || "Untitled frame"}` : "Everyone is following your view";
+      $("presentPrev").hidden = $("presentNext").hidden = frames.length < 2;
+    }
+  }
+  $("framesBtn").addEventListener("click", () => setFramesPop($("framesPop").hidden));
+  $("presentBtn").addEventListener("click", () => { if (presenting !== null) stopPresenting(); else startPresenting(); setFramesPop(false); });
+  $("summonBtn").addEventListener("click", summon);
+  $("presentPrev").addEventListener("click", () => presentStep(presenting - 1));
+  $("presentNext").addEventListener("click", () => presentStep(presenting + 1));
+  $("presentStop").addEventListener("click", () => stopPresenting());
+  $("followStop").addEventListener("click", () => { const who = following; follow(null); if (who && state && state.presenter === who) note("You stopped following the presentation. Click their face to follow again."); });
+  $("faces").addEventListener("click", e => {
+    const a = e.target.closest("[data-pid]");
+    if (a) follow(following === a.dataset.pid ? null : a.dataset.pid);
+  });
+
+  // ---- Templates: ready-made layouts of frames, notes and arrows ------------------------------
+  const TEMPLATES = [
+    { id: "kanban", name: "Task board", about: "To do, doing, done" },
+    { id: "mindmap", name: "Mind map", about: "One idea in the middle, branches around it" },
+    { id: "proscons", name: "Pros and cons", about: "Two sides and a verdict" },
+    { id: "timeline", name: "Timeline", about: "Steps joined left to right" },
+    { id: "week", name: "Week plan", about: "Monday to Sunday" },
+    { id: "retro", name: "Look back", about: "Went well, didn't, try next time" },
+    { id: "study", name: "Revision", about: "Topics, what I know, what to revise" },
+    { id: "flow", name: "Flowchart", about: "Start, a choice, two outcomes" },
+  ];
+  function buildTemplate(kind, c) {
+    // Returns items placed around c (the middle of the screen). Notes are 220 wide.
+    const out = [];
+    const id = () => newId();
+    const frame = (x, y, w, h, title, col = "#3e63dd") => { const d = { id: id(), kind: "frame", x, y, w, h, title, c: col }; out.push(d); return d; };
+    const noteAt = (x, y, text, bg = NOTES[0], s = NOTE_SIZE) => { const d = { id: id(), kind: "text", x, y, text, c: "#1f2328", s, bg }; out.push(d); return d; };
+    const textAt = (x, y, text, s = 36, col = "#1f2328") => { const d = { id: id(), kind: "text", x, y, text, c: col, s }; out.push(d); return d; };
+    const join = (a, b, shape = "arrow") => { out.push({ id: id(), kind: "shape", shape, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y, c: "#1f2328", sw: 4, fill: false, a: a.id, b: b.id }); };
+    const X = c.x, Y = c.y;
+    if (kind === "kanban") {
+      [["To do", "#6b7280", NOTES[0]], ["Doing", "#f76b15", NOTES[1]], ["Done", "#2f9e44", NOTES[5]]].forEach(([t, col, bg], i) => {
+        const fx = X - 600 + i * 400;
+        frame(fx, Y - 300, 360, 640, t, col);
+        noteAt(fx + 70, Y - 250, i === 0 ? "Something to do" : i === 1 ? "Being done now" : "Finished!", bg);
+      });
+    } else if (kind === "mindmap") {
+      const mid = noteAt(X - 110, Y - 50, "Big idea", NOTES[3], 24);
+      const spots = [[-480, -260], [260, -260], [-520, 40], [300, 40], [-380, 300], [160, 300]];
+      spots.forEach(([dx, dy], i) => join(mid, noteAt(X + dx, Y + dy, "Branch " + (i + 1), NOTES[(i % 5) + 0]), "line"));
+    } else if (kind === "proscons") {
+      frame(X - 560, Y - 320, 520, 560, "Pros", "#2f9e44");
+      frame(X + 40, Y - 320, 520, 560, "Cons", "#e5484d");
+      textAt(X - 520, Y - 380, "Should we…?", 44);
+      noteAt(X - 520, Y - 260, "A good thing", NOTES[5]);
+      noteAt(X + 80, Y - 260, "A bad thing", NOTES[2]);
+      frame(X - 560, Y + 280, 1120, 200, "Verdict", "#8e4ec6");
+    } else if (kind === "timeline") {
+      const steps = [];
+      for (let i = 0; i < 5; i++) steps.push(noteAt(X - 760 + i * 320, Y - 50, ["First", "Then", "Next", "After that", "Finally"][i], NOTES[4]));
+      for (let i = 0; i < 4; i++) join(steps[i], steps[i + 1]);
+      textAt(X - 760, Y - 170, "Timeline", 44);
+    } else if (kind === "week") {
+      ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].forEach((day, i) => {
+        frame(X - 980 + (i % 4) * 500, Y - 420 + Math.floor(i / 4) * 460, 460, 400, day, i >= 5 ? "#d6409f" : "#3e63dd");
+      });
+    } else if (kind === "retro") {
+      [["Went well", "#2f9e44", NOTES[5]], ["Didn't go well", "#e5484d", NOTES[2]], ["Try next time", "#3e63dd", NOTES[4]]].forEach(([t, col, bg], i) => {
+        const fx = X - 600 + i * 400;
+        frame(fx, Y - 300, 360, 560, t, col);
+        noteAt(fx + 70, Y - 250, "…", bg);
+      });
+    } else if (kind === "study") {
+      frame(X - 700, Y - 340, 420, 680, "Topics", "#3e63dd");
+      frame(X - 240, Y - 340, 460, 680, "I know this", "#2f9e44");
+      frame(X + 260, Y - 340, 460, 680, "Revise again", "#e5484d");
+      noteAt(X - 600, Y - 280, "Topic 1", NOTES[4]);
+      noteAt(X - 600, Y - 120, "Topic 2", NOTES[4]);
+    } else if (kind === "flow") {
+      const a = noteAt(X - 110, Y - 360, "Start", NOTES[5]);
+      const q = noteAt(X - 110, Y - 110, "A choice?", NOTES[0]);
+      const y = noteAt(X - 460, Y + 160, "Yes: do this", NOTES[4]);
+      const n = noteAt(X + 240, Y + 160, "No: do that", NOTES[2]);
+      join(a, q); join(q, y); join(q, n);
+    }
+    return out;
+  }
+  function placeTemplate(kind) {
+    setTplPop(false);
+    const list = buildTemplate(kind, viewCentre());
+    const added = [];
+    for (const d of [...list.filter(d => !isLink(d)), ...list.filter(isLink)]) {
+      addItem(d);
+      if (isLink(d)) { const it = items.get(d.id); if (it) { Object.assign(it.d, (({ x, y, w, h }) => ({ x, y, w, h }))(linkGeom(it.d))); sendMove(it.d); } }
+      added.push({ t: "add", d: { ...d } });
+    }
+    if (!added.length) return;
+    record({ t: "many", list: added });
+    setTool("select");
+    setSel(list.filter(d => d.kind !== "shape").map(d => d.id));
+    const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const d of list) { const it = items.get(d.id); if (!it) continue; const r = itemBox(it); b.x0 = Math.min(b.x0, r.x); b.y0 = Math.min(b.y0, r.y); b.x1 = Math.max(b.x1, r.x + r.w); b.y1 = Math.max(b.y1, r.y + r.h); }
+    if (isFinite(b.x0)) { userCam(); showRect({ x: b.x0 - 60, y: b.y0 - 80, w: b.x1 - b.x0 + 120, h: b.y1 - b.y0 + 160 }); }
+    note("Added. Double-click a note or frame title to change it.");
+  }
+  function setTplPop(open) {
+    $("tplPop").hidden = !open;
+    $("tplBtn").setAttribute("aria-expanded", String(open));
+    if (open) setFramesPop(false);
+  }
+  (() => {
+    const ul = $("tplList");
+    for (const t of TEMPLATES) {
+      const b = button("tpl", t.name, `<i class="tpl-art tpl-${t.id}"></i><b>${t.name}</b><span>${t.about}</span>`, false, () => placeTemplate(t.id));
+      const li = document.createElement("li");
+      li.append(b);
+      ul.append(li);
+    }
+  })();
+  $("tplBtn").addEventListener("click", () => setTplPop($("tplPop").hidden));
+  document.addEventListener("pointerdown", e => {
+    if (!e.target.closest("#framesPop, #framesBtn")) setFramesPop(false);
+    if (!e.target.closest("#tplPop, #tplBtn")) setTplPop(false);
+  });
 
   // ---- Toolbar -------------------------------------------------------------------------------
   function setTool(t) {
@@ -1523,6 +2110,7 @@
   // What the colour buttons change: sticky notes' paper, highlighter, or ink (text, pen, shapes).
   function paletteMode() {
     const own = ownSel();
+    if (tool === "frame" || (own.length && own.every(it => it.d.kind === "frame"))) return "frame";
     if (tool === "note" || (own.length && own.every(it => it.d.bg))) return "note";
     if (tool === "hl" || (own.length && own.every(it => it.d.hl))) return "hl";
     return "ink";
@@ -1548,13 +2136,13 @@
     const one = own.length === 1 ? own[0] : null;
     const mode = paletteMode();
     // Colours
-    const palette = mode === "note" ? NOTES : mode === "hl" ? HL : INK;
-    const current = one ? (one.d.bg || one.d.c) : mode === "note" ? noteColour : mode === "hl" ? hlColour : ink;
+    const palette = mode === "frame" ? FRAME_COLOURS : mode === "note" ? NOTES : mode === "hl" ? HL : INK;
+    const current = one ? (one.d.bg || one.d.c) : mode === "frame" ? frameColour : mode === "note" ? noteColour : mode === "hl" ? hlColour : ink;
     const sw = $("swatches");
     sw.innerHTML = "";
     sw.hidden = tool === "eraser" || (tool === "select" && sel.size && !own.some(it => it.d.kind !== "image"));
     for (const c of palette) {
-      const b = button("sw", (mode === "note" ? "Note colour " : "Colour ") + c, "", c === current, () => pickColour(c));
+      const b = button("sw", (mode === "note" ? "Note colour " : mode === "frame" ? "Frame colour " : "Colour ") + c, "", c === current, () => pickColour(c));
       b.style.setProperty("--c", c);
       sw.append(b);
     }
@@ -1593,11 +2181,11 @@
   }
   function pickColour(c) {
     const mode = paletteMode();
-    if (mode === "note") noteColour = c; else if (mode === "hl") hlColour = c; else ink = c;
+    if (mode === "frame") frameColour = c; else if (mode === "note") noteColour = c; else if (mode === "hl") hlColour = c; else ink = c;
     // Change your selected things too (pictures have no colour).
     const changes = [];
     for (const it of ownSel()) {
-      if (it.d.kind === "image") continue;
+      if (it.d.kind === "image" || (mode === "frame") !== (it.d.kind === "frame")) continue;
       const key = it.d.bg ? "bg" : "c";
       if ((mode === "note") !== !!it.d.bg || it.d[key] === c) continue;
       if ((mode === "hl") !== !!it.d.hl && it.d.kind === "pen") continue;
@@ -1611,6 +2199,9 @@
   document.querySelectorAll("#tools .tb").forEach(b => b.addEventListener("click", () => setTool(b.dataset.tool)));
   $("dupBtn").addEventListener("click", duplicateSelected);
   $("delBtn").addEventListener("click", deleteSelected);
+  $("lockBtn").addEventListener("click", lockSelected);
+  $("frontBtn").addEventListener("click", () => orderSelected("front"));
+  $("backBtn").addEventListener("click", () => orderSelected("back"));
   // Colour and size buttons shouldn't take focus away from a text box being typed in.
   $("styleBar").addEventListener("pointerdown", e => {
     if (editing && e.target.closest(".sw, .sz")) e.preventDefault();
@@ -1624,24 +2215,30 @@
       if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
       else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
       else if (k === "d") { e.preventDefault(); duplicateSelected(); }
-      else if (k === "a") { e.preventDefault(); setTool("select"); setSel([...items.values()].filter(it => it.d.by === me && it.el.style.display !== "none").map(it => it.d.id)); }
-      else if (k === "=" || k === "+") { e.preventDefault(); zoomAt(cam.z * 1.25); }
-      else if (k === "-") { e.preventDefault(); zoomAt(cam.z / 1.25); }
-      else if (k === "0") { e.preventDefault(); fitAll(); }
+      else if (k === "a") { e.preventDefault(); setTool("select"); setSel([...items.values()].filter(it => canChange(it) && !it.draft && it.el.style.display !== "none").map(it => it.d.id)); }
+      else if (k === "l") { e.preventDefault(); lockSelected(); }
+      else if (k === "]" ) { e.preventDefault(); orderSelected("front"); }
+      else if (k === "[") { e.preventDefault(); orderSelected("back"); }
+      else if (k === "=" || k === "+") { e.preventDefault(); userCam(); zoomAt(cam.z * 1.25); }
+      else if (k === "-") { e.preventDefault(); userCam(); zoomAt(cam.z / 1.25); }
+      else if (k === "0") { e.preventDefault(); userCam(); fitAll(); }
       return;
     }
     if (e.altKey) return;
     if (e.key === " ") { spaceDown = true; viewport.classList.add("can-pan"); e.preventDefault(); return; }
-    const keys = { v: "select", t: "text", n: "note", p: "pen", h: "hl", s: "shape", e: "eraser" };
+    if (presenting !== null && ["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) { e.preventDefault(); presentStep(presenting + 1); return; }
+    if (presenting !== null && ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); presentStep(presenting - 1); return; }
+    const keys = { v: "select", t: "text", n: "note", p: "pen", h: "hl", s: "shape", f: "frame", e: "eraser" };
     if (keys[k]) { setTool(keys[k]); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && sel.size) {
       e.preventDefault();
       deleteSelected();
-    } else if (e.key === "Escape") setSel([]);
-    else if (e.key === "Home") recentre();
+    } else if (e.key === "Escape") { if (presenting !== null && !sel.size) stopPresenting(); setSel([]); }
+    else if (e.key === "Home") { userCam(); recentre(); }
     else if (e.key === "Enter" && sel.size === 1) {
       const [it] = selItems();
-      if (it.d.by === me && it.d.kind === "text") { e.preventDefault(); startEdit(it.d.id); }
+      if (canChange(it) && it.d.kind === "text") { e.preventDefault(); startEdit(it.d.id); }
+      else if (canChange(it) && it.d.kind === "frame") { e.preventDefault(); editFrameTitle(it.d.id); }
     }
   });
   document.addEventListener("keyup", e => {
@@ -1713,7 +2310,15 @@
         renderPanel();
       });
       eye.setAttribute("aria-pressed", String(!off));
-      li.append(name, n, eye);
+      li.append(name, n);
+      if (p.online && p.id !== me) {
+        const on = following === p.id;
+        const fb = button("eye follow" + (on ? " on" : ""), on ? `Stop following ${p.name}` : `Follow ${p.name}'s view`,
+          '<svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>', on, () => { follow(on ? null : p.id); });
+        fb.setAttribute("aria-pressed", String(on));
+        li.append(fb);
+      }
+      li.append(eye);
       list.append(li);
     }
     const here = state.players.filter(p => p.online).length;
@@ -1722,7 +2327,11 @@
     const online = people.filter(p => p.online);
     for (const p of online.slice(0, 5)) {
       const a = FX.avatar(p.name, colourIndex(p.id));
-      a.title = p.name;
+      a.title = p.id === me ? p.name + " (you)" : (following === p.id ? `Following ${p.name}: click to stop` : `${p.name}: click to follow their view`)
+        + (state.presenter === p.id ? " · presenting" : "");
+      a.dataset.pid = p.id;
+      a.classList.toggle("following", following === p.id);
+      a.classList.toggle("presenting", state.presenter === p.id);
       faces.append(a);
     }
     if (online.length > 5) {
@@ -1734,10 +2343,16 @@
     $("playerCount").textContent = `${here} here` + (hidden.size ? ` · ${hidden.size} hidden` : "");
     $("showAll").hidden = !hidden.size;
     $("clearAll").hidden = !state.isHost;
+    const open = state.open !== false;
+    $("openRow").hidden = !state.isOwner;
+    $("openToggle").checked = open;
+    $("openNote").textContent = open ? "Everyone can move, change and delete anything (locked things stay put)."
+      : "People can only change their own things." + (state.isOwner ? "" : " The board's maker can change this.");
     syncCursors();
     const pics = [...items.values()].filter(i => i.d.kind === "image").length;
-    $("boardInfo").textContent = `${items.size} thing${items.size === 1 ? "" : "s"} on the board, ${pics} picture${pics === 1 ? "" : "s"}.`
-      + (state.isHost ? " As leader you can also select and delete anyone's things." : "");
+    const frames = [...items.values()].filter(i => i.d.kind === "frame").length;
+    $("boardInfo").textContent = `${items.size} thing${items.size === 1 ? "" : "s"} on the board, ${pics} picture${pics === 1 ? "" : "s"}, ${frames} frame${frames === 1 ? "" : "s"}.`
+      + (state.isHost && !open ? " As leader you can also select and delete anyone's things." : "");
   }
 
   function initPanel() {
@@ -1747,11 +2362,12 @@
       syncCursors();
       renderPanel();
     });
+    $("openToggle").addEventListener("change", () => action("set_open", { on: $("openToggle").checked }));
     $("clearMine").addEventListener("click", () => {
-      if (!confirm("Delete everything you've put on this board? You can undo it with Ctrl+Z.")) return;
+      if (!confirmTwice("clearMine", "Press again to delete all your things")) return;
       const list = [];
       for (const it of [...items.values()]) {
-        if (it.d.by !== me || it.draft) continue;
+        if (it.d.by !== me || it.draft || it.d.lk) continue;
         list.push({ t: "del", d: snapshot(it) });
         gone.set(it.d.id, Date.now());
         removeItem(it.d.id);
@@ -1761,7 +2377,7 @@
       renderPanel();
     });
     $("clearAll").addEventListener("click", () => {
-      if (confirm("Clear the whole board for everyone? This can't be undone.")) action("clear_all");
+      if (confirmTwice("clearAll", "Press again: clears it for everyone, for good")) action("clear_all");
     });
     $("renameForm").addEventListener("submit", e => {
       e.preventDefault();
@@ -1782,9 +2398,18 @@
     });
     $("boardLink").addEventListener("focus", () => $("boardLink").select());
     $("deleteBoard").addEventListener("click", () => {
-      const name = state && state.board ? state.board.name : "this board";
-      if (confirm(`Delete "${name}" for everyone? Everything on it is gone for good, and it leaves the list.`)) action("delete_board");
+      if (confirmTwice("deleteBoard", "Press again to delete the board for good")) action("delete_board");
     });
+  }
+  // A second press within 4 seconds confirms. (No browser pop-ups: they're blocked inside Discord.)
+  const armed = {};
+  function confirmTwice(id, msg) {
+    const b = $(id);
+    if (armed[id]) { clearTimeout(armed[id].t); b.textContent = armed[id].text; b.classList.remove("armed"); delete armed[id]; return true; }
+    armed[id] = { text: b.textContent, t: setTimeout(() => { b.textContent = armed[id].text; b.classList.remove("armed"); delete armed[id]; }, 4000) };
+    b.textContent = msg;
+    b.classList.add("armed");
+    return false;
   }
 
   setTool("select");
