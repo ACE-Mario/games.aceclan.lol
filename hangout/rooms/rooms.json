@@ -14,7 +14,7 @@
     { "id": "maproom", "name": "Campaign Map Room", "v": "20261208p" },
     { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261208p" },
     { "id": "history", "name": "History Hall", "v": "20261208hh" },
-    { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261208play2" },
+    { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261208snd" },
     { "id": "townsquare", "name": "Town of ACE Square", "v": "20261208gl" },
     { "id": "chessroom", "name": "Chess Room", "v": "20261208a" }
   ]
