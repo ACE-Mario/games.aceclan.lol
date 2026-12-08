@@ -157,8 +157,8 @@ export default {
     level.name = "dungeon-level";
     kit.add(level);
     const dice = makeDice(THREE, kit.root, (x, z, v) => snd.dieHit(x, z, v));
-    const L = { ox: 0, oz: 0, cols: 0, rows: 0, blocks: [], cam: [], doors: new Map(), uses: [], tokens: new Map(), labels: [], torches: [], water: null, lights: [],
-      fires: [], surf: new Map(), tiles: "" };
+    const L = { ox: 0, oz: 0, cols: 0, rows: 0, blocks: [], cam: [], doors: new Map(), uses: [], tokens: new Map(), labels: new Map(), torches: [], water: null, lights: [],
+      fires: [], surf: new Map(), tiles: "", props: new Map(), tblocks: [], tcam: [], terrain: null, floor: null, mats: null };
     // A warm glow round you in the level, as if you carried a lantern: it fades in when you walk in and out when you
     // leave. (Made once so adding it later doesn't make every material rebuild; it's off on Low graphics.)
     const lantern = low ? null : new THREE.PointLight("#ffb066", 0, 9, 1.6);
@@ -179,15 +179,20 @@ export default {
         const drop = (arr, list) => { for (const v of list) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); } };
         drop(r.blocks, L.blocks); drop(r.camBlockers, L.cam); drop(r.uses, L.uses);
       }
-      L.blocks = []; L.cam = []; L.uses = []; L.labels = []; L.torches = []; L.water = null; L.lights = []; L.fires = []; L.surf = new Map(); L.tiles = "";
+      L.blocks = []; L.cam = []; L.uses = []; L.labels = new Map(); L.torches = []; L.water = null; L.fires = []; L.surf = new Map(); L.tiles = "";
+      L.props = new Map(); L.tblocks = []; L.tcam = []; L.terrain = null; L.floor = null;
+      for (const l of L.lights) { l.userData.pid = null; l.userData.base = 0; l.intensity = 0; }
       for (const m of L.tokens.values()) dropFigure(m);
       L.doors.clear(); L.tokens.clear();
       dice.clear();
       level.traverse(o => {
         if (o.geometry) o.geometry.dispose();
+        if (o.isInstancedMesh) o.dispose();
         if (o.material) for (const m of [].concat(o.material)) { if (m.map && m.userData.own) m.map.dispose(); if (m.userData.own) m.dispose(); }
       });
       level.clear();
+      if (L.mats) for (const m of Object.values(L.mats)) m.dispose();
+      L.mats = null;
       st.sig = "";
     }
     const own = m => { m.userData.own = true; return m; };
@@ -224,24 +229,42 @@ export default {
       return out;
     }
 
+    // The level is kept in layers, so a fog reveal (a token takes a step and a few squares come out of the dark) only
+    // redoes what changed instead of the whole level: the TERRAIN (walls, rock, fog, mist, water, what you bump into)
+    // is cheap to make again; the floor picture repaints only the squares that changed; PROPS come and go one by one;
+    // tokens, doors and labels are left alone. Torch lights come from a fixed set, so the number of lights in the scene
+    // never changes as torches come into view (a change makes three.js recompile every material: a long freeze).
+    const maxLights = low ? 0 : mobile ? 2 : 8;
+    const pool = [];
+    for (let i = 0; i < maxLights; i++) {
+      const l = new THREE.PointLight("#ffa24d", 0, 9, 1.6);
+      Object.assign(l.userData, { gfxSkip: true, base: 0, phase: 0, pid: null });
+      l.visible = false;                                  // turned on with the first level, then kept on
+      l.position.set(0, -40, 0);
+      kit.add(l); pool.push(l);
+    }
+    L.lights = pool;
+    const shadowsMoved = () => { try { engine && engine.shadowsChanged && engine.shadowsChanged(); } catch { /* old engine */ } };
+    const validTiles = sc => !!(sc.cols && sc.rows && (sc.tiles || "").length === sc.cols * sc.rows && sc.tiles.replace(/[.?]/g, ""));
+    const isOutdoor = T => [...T].filter(t => OUTDOOR.includes(t)).length > T.length * 0.15;
+
     function buildLevel(sc) {
       clearLevel();
       const { cols, rows } = sc;
-      const T = sc.tiles || "";
-      if (!cols || !rows || T.length !== cols * rows || !T.replace(/[.?]/g, "")) return false;
-      L.cols = cols; L.rows = rows; L.tiles = T;
+      if (!validTiles(sc)) return false;
+      const T = sc.tiles;
+      L.cols = cols; L.rows = rows;
       L.ox = -cols * CELL / 2;
       L.oz = -HALL_D / 2 - GAP - rows * CELL;
-      const tile = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? "." : T[y * cols + x]);
-      const outdoor = [...T].filter(t => OUTDOOR.includes(t)).length > T.length * 0.15;
+      const outdoor = isOutdoor(T);
       const dm = !!(st.S && st.S.dm);
       const unseen = dm && sc.fog && sc.seen && sc.seen.length === T.length ? sc.seen : "";
 
-      // floor: one painted picture for the whole map
+      // floor: one painted picture for the whole map (later only changed squares are painted again)
       const ppc = Math.max(8, Math.min(48, Math.floor((mobile || low ? 2048 : 4096) / Math.max(cols, rows))));
       const fc = document.createElement("canvas");
       fc.width = cols * ppc; fc.height = rows * ppc;
-      paintFloor(fc.getContext("2d"), T, cols, rows, ppc, unseen);
+      paintFloor(fc.getContext("2d"), T, cols, rows, ppc, unseen, null);
       const ftex = new THREE.CanvasTexture(fc);
       ftex.colorSpace = THREE.SRGBColorSpace;
       ftex.anisotropy = 8;
@@ -251,21 +274,111 @@ export default {
       floor.position.set(L.ox + cols * CELL / 2, 0.01, L.oz + rows * CELL / 2);
       floor.receiveShadow = true;
       level.add(floor);
+      L.floor = { c: fc, tex: ftex, ppc, unseen };
       // a wide dark ground round the map, so it doesn't float in space
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(cols * CELL + 400, rows * CELL + 400), own(new THREE.MeshStandardMaterial({ color: outdoor ? "#2c3a24" : "#0d0b09", roughness: 1 })));
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(floor.position.x, -0.02, floor.position.z);
       level.add(ground);
 
+      // materials the terrain keeps between rebuilds (a new material would have to be set up again on the GPU)
+      L.mats = {
+        wall: own(new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9 })),
+        hidden: own(new THREE.MeshStandardMaterial({ map: stoneTex, color: "#b9a3ff", roughness: 0.9, transparent: true, opacity: 0.55 })),
+        rock: own(new THREE.MeshStandardMaterial({ color: "#2a251f", roughness: 1, flatShading: true })),
+        fog: own(new THREE.MeshBasicMaterial({ color: "#020203" })),
+        mist: own(new THREE.MeshBasicMaterial({ map: mistTex(THREE), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })),
+        water: own(new THREE.MeshStandardMaterial({ color: "#2f6f9f", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72 })),
+      };
+      L.mist = L.mats.mist;
+      L.terrain = new THREE.Group();
+      level.add(L.terrain);
+      buildTerrain(T, outdoor);
+      L.tiles = T;
+
+      const MW = cols * CELL, MD = rows * CELL;           // the edge of the map
+      block(L.ox + MW / 2, L.oz - 0.5, MW + 2, 1, 9); block(L.ox + MW / 2, L.oz + MD + 0.5, MW + 2, 1, 9);
+      block(L.ox - 0.5, L.oz + MD / 2, 1, MD + 2, 9); block(L.ox + MW + 0.5, L.oz + MD / 2, 1, MD + 2, 9);
+
+      for (const l of pool) l.visible = true;
+      syncProps(sc);
+
+      // the sun and its shadows cover the whole map; dungeons are dark, with only torches and a dim glow
+      const span = Math.max(MW, MD) / 2 + 4;
+      const mx = L.ox + MW / 2, mz = L.oz + MD / 2;
+      sun.position.set(mx + span * 0.35, span * 1.2 + 10, mz + span * 0.5);
+      sun.target.position.set(mx, 0, mz);
+      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 4 + 40 });
+      sun.shadow.camera.updateProjectionMatrix();
+      const shadowSize = !mobile && !low ? 2048 : sun.shadow.mapSize.x;
+      if (sun.shadow.mapSize.x !== shadowSize) {
+        sun.shadow.mapSize.set(shadowSize, shadowSize);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+      sun.intensity = outdoor ? 1.6 : 0.35;
+      sun.color.set(outdoor ? "#fff1dc" : "#8fa3c9");
+      L.outdoor = outdoor;
+      const scn = engine && engine.scene;                 // open-air maps get a dusk sky instead of the dungeon dark
+      if (scn) {
+        const sky = outdoor ? "#5d7898" : "#0b0d12";
+        if (scn.background && scn.background.isColor) scn.background.set(sky);
+        if (scn.fog) { scn.fog.color.set(sky); if ("far" in scn.fog) { scn.fog.near = outdoor ? 60 : 30; scn.fog.far = outdoor ? 220 : 120; } }
+      }
+      shadowsMoved();
+      st.sceneShown = sc.id;
+      return true;
+    }
+
+    /** The same map with some squares changed (fog lifted, the DM painted, squares seen): only the cheap parts again.
+     *  Returns false when it needs the whole level built again instead. */
+    function updateLevel(sc) {
+      if (!validTiles(sc) || !L.floor || !L.terrain || sc.cols !== L.cols || sc.rows !== L.rows) return false;
+      const T = sc.tiles, cols = sc.cols, rows = sc.rows;
+      const outdoor = isOutdoor(T);
+      if (outdoor !== L.outdoor) return false;           // the sky and the sun change too
+      const dm = !!(st.S && st.S.dm);
+      const unseen = dm && sc.fog && sc.seen && sc.seen.length === T.length ? sc.seen : "";
+      const oldT = L.tiles, oldU = L.floor.unseen;
+      let dirty = null;
+      for (let i = 0; i < T.length; i++) {
+        if (T[i] === oldT[i] && (unseen ? unseen[i] === "1" : true) === (oldU ? oldU[i] === "1" : true)) continue;
+        (dirty = dirty || new Uint8Array(T.length))[i] = 1;
+      }
+      if (dirty) {
+        paintFloor(L.floor.c.getContext("2d"), T, cols, rows, L.floor.ppc, unseen, dirty);
+        L.floor.tex.needsUpdate = true;
+      }
+      L.floor.unseen = unseen;
+      if (T !== oldT) { buildTerrain(T, outdoor); L.tiles = T; }
+      syncProps(sc);
+      shadowsMoved();
+      return true;
+    }
+
+    /** Walls, rock, fog, mist, battlements, water and lava, and the blocks you bump into. Remade whole (it's quick);
+     *  the materials are kept. */
+    function buildTerrain(T, outdoor) {
+      const { cols, rows } = L;
+      const r = R();
+      for (const b of L.tblocks) dropBlock(b);
+      for (const m of L.tcam) for (const arr of [L.cam, r && r.camBlockers].filter(Boolean)) { const i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); }
+      L.tblocks = []; L.tcam = [];
+      L.terrain.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+      L.terrain.clear();
+      L.water = null;
+      const add = o => { L.terrain.add(o); return o; };
+      const tile = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? "." : T[y * cols + x]);
+
       // walls (painted walls, shown hidden walls; the DM also sees hidden ones, purple), rock round dungeons, fog
-      const wallGeo = new THREE.BoxGeometry(CELL, WALLH, CELL);
+      const M = L.mats;
       const kinds = [
-        { test: t => t === "w" || t === "H", h: WALLH, mat: own(new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9 })) },
-        { test: t => t === "h", h: WALLH, mat: own(new THREE.MeshStandardMaterial({ map: stoneTex, color: "#b9a3ff", roughness: 0.9, transparent: true, opacity: 0.55 })) },
-        { test: t => t === ".", h: ROCKH, mat: own(new THREE.MeshStandardMaterial({ color: "#2a251f", roughness: 1, flatShading: true })), rock: true },
-        { test: t => t === "?", h: WALLH + 0.6, mat: own(new THREE.MeshBasicMaterial({ color: "#020203" })), fog: true },
+        { test: t => t === "w" || t === "H", h: WALLH, mat: M.wall },
+        { test: t => t === "h", h: WALLH, mat: M.hidden },
+        { test: t => t === ".", h: ROCKH, mat: M.rock, rock: true },
+        { test: t => t === "?", h: WALLH + 0.6, mat: M.fog, fog: true },
       ];
       const m4 = new THREE.Matrix4();
+      let wallGeo = null;
       for (const k of kinds) {
         const cells = [];
         for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
@@ -275,7 +388,7 @@ export default {
           cells.push([x, y]);
         }
         if (!cells.length) continue;
-        const geo = k.h === WALLH ? wallGeo : new THREE.BoxGeometry(CELL, k.h, CELL);
+        const geo = k.h === WALLH ? (wallGeo = wallGeo || new THREE.BoxGeometry(CELL, WALLH, CELL)) : new THREE.BoxGeometry(CELL, k.h, CELL);
         const im = new THREE.InstancedMesh(geo, k.mat, cells.length);
         cells.forEach(([x, y], i) => {
           const jit = k.rock ? (hash(x, y) - 0.5) * 0.8 : 0;
@@ -283,8 +396,8 @@ export default {
           im.setMatrixAt(i, m4);
         });
         im.castShadow = !k.fog; im.receiveShadow = !k.fog;
-        level.add(im);
-        if (!k.fog) { L.cam.push(im); const r = R(); if (r) r.camBlockers.push(im); }
+        add(im);
+        if (!k.fog) { L.cam.push(im); L.tcam.push(im); if (r) r.camBlockers.push(im); }
       }
       // fog squares get a soft mist along their edge with seen ground, so the dark doesn't look like a solid wall
       if (T.includes("?")) {
@@ -298,15 +411,12 @@ export default {
           }
         }
         if (pos.length) {
-          const mg = new THREE.PlaneGeometry(CELL, WALLH + 0.6);
-          const mm = own(new THREE.MeshBasicMaterial({ map: mistTex(THREE), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-          const im = new THREE.InstancedMesh(mg, mm, pos.length / 3);
+          const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(CELL, WALLH + 0.6), M.mist, pos.length / 3);
           for (let i = 0; i < pos.length / 3; i++) {
             m4.makeRotationY(pos[i * 3 + 2]).setPosition(pos[i * 3], (WALLH + 0.6) / 2, pos[i * 3 + 1]);
             im.setMatrixAt(i, m4);
           }
-          level.add(im);
-          L.mist = mm;
+          add(im);
         }
       }
       // battlements on walls that face the open air
@@ -317,122 +427,135 @@ export default {
           if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => OUTDOOR.includes(tile(x + a, y + b)))) merl.push([x, y]);
         }
         if (merl.length) {
-          const im = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL * 0.55, 0.7, CELL * 0.55), kinds[0].mat, merl.length);
+          const im = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL * 0.55, 0.7, CELL * 0.55), M.wall, merl.length);
           merl.forEach(([x, y], i) => { m4.makeTranslation(cx(x) + CELL / 2, WALLH + 0.35, cz(y) + CELL / 2); im.setMatrixAt(i, m4); });
           im.castShadow = true;
-          level.add(im);
+          add(im);
         }
       }
       // water and lava: a moving surface over the painted floor (you can wade through water)
       const wet = rects(cols, rows, (x, y) => T[y * cols + x] === "s");
-      if (wet.length) {
-        const wm = own(new THREE.MeshStandardMaterial({ color: "#2f6f9f", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.72 }));
-        for (const r of wet) {
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w * CELL, r.h * CELL), wm);
-          m.rotation.x = -Math.PI / 2;
-          m.position.set(cx(r.x) + r.w * CELL / 2, 0.12, cz(r.y) + r.h * CELL / 2);
-          level.add(m);
-        }
-        L.water = wm;
-      }
-      for (const r of rects(cols, rows, (x, y) => T[y * cols + x] === "l")) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w * CELL, r.h * CELL), kit.glow("#ff6a1a", 1.5));
+      for (const q of wet) {
+        const m = add(new THREE.Mesh(new THREE.PlaneGeometry(q.w * CELL, q.h * CELL), M.water));
         m.rotation.x = -Math.PI / 2;
-        m.position.set(cx(r.x) + r.w * CELL / 2, 0.06, cz(r.y) + r.h * CELL / 2);
-        level.add(m);
+        m.position.set(cx(q.x) + q.w * CELL / 2, 0.12, cz(q.y) + q.h * CELL / 2);
       }
-      // what you can't walk through: walls, rock, pits, the fog, and the edge of the map
-      for (const r of rects(cols, rows, (x, y) => BLOCKED.includes(T[y * cols + x]))) {
-        const t = T[r.y * cols + r.x];
-        block(cx(r.x) + r.w * CELL / 2, cz(r.y) + r.h * CELL / 2, r.w * CELL, r.h * CELL, t === "p" ? 9 : 9);
+      if (wet.length) L.water = M.water;
+      for (const q of rects(cols, rows, (x, y) => T[y * cols + x] === "l")) {
+        const m = add(new THREE.Mesh(new THREE.PlaneGeometry(q.w * CELL, q.h * CELL), kit.glow("#ff6a1a", 1.5)));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(cx(q.x) + q.w * CELL / 2, 0.06, cz(q.y) + q.h * CELL / 2);
       }
-      const MW = cols * CELL, MD = rows * CELL;
-      block(L.ox + MW / 2, L.oz - 0.5, MW + 2, 1, 9); block(L.ox + MW / 2, L.oz + MD + 0.5, MW + 2, 1, 9);
-      block(L.ox - 0.5, L.oz + MD / 2, 1, MD + 2, 9); block(L.ox + MW + 0.5, L.oz + MD / 2, 1, MD + 2, 9);
-
-      // props
-      let lights = 0;
-      const maxLights = low ? 0 : mobile ? 2 : 8;
-      for (const pr of sc.props || []) {
-        const g = propModel(THREE, kit, pr.k, pr);
-        if (!g) continue;
-        g.position.set(cx(pr.x) + CELL / 2, 0, cz(pr.y) + CELL / 2);
-        g.rotation.y = -(pr.r || 0) * Math.PI / 2;
-        if (pr.hidden) g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); own(o.material); o.material.transparent = true; o.material.opacity = 0.4; } });
-        g.traverse(o => { if (o.isMesh) { o.castShadow = !mobile; o.receiveShadow = true; } });
-        level.add(g);
-        const solid = SOLID_PROPS[pr.k];
-        if (solid && !pr.hidden) block(g.position.x, g.position.z, CELL * solid[0], CELL * solid[0], solid[1]);
-        if (pr.k === "rug" || pr.k === "rubble") L.surf.set(pr.x + "," + pr.y, pr.k === "rug" ? "rug" : "gravel");
-        if ((pr.k === "torch" || pr.k === "campfire") && !pr.off) {
-          L.torches.push(g.userData.flame);
-          L.fires.push({ x: g.position.x, z: g.position.z, big: pr.k === "campfire" });
-          if (lights < maxLights) {
-            lights++;
-            // torches light up slowly when the level appears, then breathe gently (no flicker)
-            const l = new THREE.PointLight("#ffa24d", 0, pr.k === "campfire" ? 12 : 9, 1.6);
-            l.userData.base = pr.k === "campfire" ? 14 : 9;
-            l.userData.phase = (pr.x * 1.7 + pr.y * 2.3) % 6.28;
-            l.position.set(g.position.x, pr.k === "campfire" ? 1.2 : 2.6, g.position.z);
-            level.add(l); L.lights.push(l);
-          }
-        }
+      // what you can't walk through: walls, rock, pits and the fog
+      for (const q of rects(cols, rows, (x, y) => BLOCKED.includes(T[y * cols + x]))) {
+        L.tblocks.push(block(cx(q.x) + q.w * CELL / 2, cz(q.y) + q.h * CELL / 2, q.w * CELL, q.h * CELL, 9));
       }
-
-      // the sun and its shadows cover the whole map; dungeons are dark, with only torches and a dim glow
-      const span = Math.max(MW, MD) / 2 + 4;
-      const mx = L.ox + MW / 2, mz = L.oz + MD / 2;
-      sun.position.set(mx + span * 0.35, span * 1.2 + 10, mz + span * 0.5);
-      sun.target.position.set(mx, 0, mz);
-      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: span * 4 + 40 });
-      sun.shadow.camera.updateProjectionMatrix();
-      if (!mobile && !low) sun.shadow.mapSize.set(2048, 2048);
-      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-      sun.intensity = outdoor ? 1.6 : 0.35;
-      sun.color.set(outdoor ? "#fff1dc" : "#8fa3c9");
-      L.outdoor = outdoor;
-      const scn = engine && engine.scene;                 // open-air maps get a dusk sky instead of the dungeon dark
-      if (scn) {
-        const sky = outdoor ? "#5d7898" : "#0b0d12";
-        if (scn.background && scn.background.isColor) scn.background.set(sky);
-        if (scn.fog) { scn.fog.color.set(sky); if ("far" in scn.fog) { scn.fog.near = outdoor ? 60 : 30; scn.fog.far = outdoor ? 220 : 120; } }
-      }
-      st.sceneShown = sc.id;
-      return true;
     }
 
-    function paintFloor(c, T, cols, rows, k, unseen) {
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-        const t = T[y * cols + x], X = x * k, Y = y * k;
-        const h = hash(x, y);
-        if (t === "?" || t === ".") { c.fillStyle = "#0a0908"; c.fillRect(X, Y, k, k); continue; }
-        if ("wHh".includes(t)) { c.fillStyle = "#4b463f"; c.fillRect(X, Y, k, k); continue; }
-        const base = new THREE.Color(TILE_COL[t] || "#9a9a9a").offsetHSL(0, 0, (h - 0.5) * 0.06);
-        c.fillStyle = "#" + base.getHexString();
-        c.fillRect(X, Y, k, k);
-        if (t === "f" || t === "S") {                     // flagstones: four slabs a square
-          c.strokeStyle = "rgba(40,34,28,.35)"; c.lineWidth = Math.max(1, k / 24);
-          const off = (y % 2) * k / 4;
-          for (let i = 0; i < 2; i++) { c.strokeRect(X + i * k / 2 + off - (off && i ? k : 0) + 0.5, Y + 0.5, k / 2, k / 2); c.strokeRect(X + i * k / 2 + 0.5, Y + k / 2 + 0.5, k / 2, k / 2); }
-        } else if (t === "o" || t === "D") {               // planks
-          c.strokeStyle = "rgba(50,28,10,.45)"; c.lineWidth = Math.max(1, k / 28);
-          for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(X, Y + i * k / 4); c.lineTo(X + k, Y + i * k / 4); c.stroke(); }
-          c.beginPath(); c.moveTo(X + ((x * 7 + y * 3) % 4) * k / 4, Y); c.lineTo(X + ((x * 7 + y * 3) % 4) * k / 4, Y + k / 4); c.stroke();
-        } else if (t === "g") {                           // tufts of grass
-          c.strokeStyle = "rgba(40,80,25,.55)"; c.lineWidth = Math.max(1, k / 32);
-          for (let i = 0; i < 6; i++) {
-            const a = hash(x * 13 + i, y * 7 - i), b = hash(x * 5 - i, y * 11 + i);
-            c.beginPath(); c.moveTo(X + a * k, Y + b * k); c.lineTo(X + a * k + k * 0.04, Y + b * k - k * 0.12); c.stroke();
-          }
-        } else if (t === "d") {                           // pebbles
-          c.fillStyle = "rgba(90,70,45,.4)";
-          for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(X + hash(x + i, y * 3) * k, Y + hash(x * 3, y + i) * k, k * 0.03 + 0.5, 0, 7); c.fill(); }
-        } else if (t === "p") {
-          const gr = c.createRadialGradient(X + k / 2, Y + k / 2, 0, X + k / 2, Y + k / 2, k * 0.7);
-          gr.addColorStop(0, "#000"); gr.addColorStop(1, "#2a2520");
-          c.fillStyle = gr; c.fillRect(X, Y, k, k);
+    // ---- Props, one by one -----------------------------------------------------------------------------------------------
+    const propId = pr => String(pr.id ?? `${pr.k}@${pr.x},${pr.y}`);
+    function addProp(pr) {
+      const e = { pr, key: JSON.stringify(pr), g: null, b: null };
+      const g = propModel(THREE, kit, pr.k, pr);
+      if (!g) return e;
+      g.position.set(cx(pr.x) + CELL / 2, 0, cz(pr.y) + CELL / 2);
+      g.rotation.y = -(pr.r || 0) * Math.PI / 2;
+      if (pr.hidden) g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); own(o.material); o.material.transparent = true; o.material.opacity = 0.4; } });
+      g.traverse(o => { if (o.isMesh) { o.castShadow = !mobile; o.receiveShadow = true; } });
+      level.add(g);
+      e.g = g;
+      const solid = SOLID_PROPS[pr.k];
+      if (solid && !pr.hidden) e.b = block(g.position.x, g.position.z, CELL * solid[0], CELL * solid[0], solid[1]);
+      return e;
+    }
+    function dropProp(e) {
+      if (e.b) dropBlock(e.b);
+      if (!e.g) return;
+      level.remove(e.g);
+      e.g.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) for (const m of [].concat(o.material)) if (m.userData.own) m.dispose();
+      });
+    }
+    function syncProps(sc) {
+      const want = new Map();
+      for (const pr of sc.props || []) want.set(propId(pr), pr);
+      for (const [id, e] of L.props) {
+        const pr = want.get(id);
+        if (pr && JSON.stringify(pr) === e.key) { e.pr = pr; continue; }
+        dropProp(e); L.props.delete(id);
+      }
+      for (const [id, pr] of want) if (!L.props.has(id)) L.props.set(id, addProp(pr));
+      L.torches = []; L.fires = []; L.surf = new Map();
+      const lit = [];
+      for (const [id, e] of L.props) {
+        const pr = e.pr;
+        if (pr.k === "rug" || pr.k === "rubble") L.surf.set(pr.x + "," + pr.y, pr.k === "rug" ? "rug" : "gravel");
+        if ((pr.k === "torch" || pr.k === "campfire") && !pr.off && e.g) {
+          L.torches.push(e.g.userData.flame);
+          L.fires.push({ x: e.g.position.x, z: e.g.position.z, big: pr.k === "campfire" });
+          lit.push([id, e]);
         }
+      }
+      // torches light up slowly when they appear, then breathe gently (no flicker). A light keeps its torch while it can.
+      const want2 = new Set(lit.slice(0, pool.length).map(([id]) => id));
+      for (const l of pool) if (l.userData.pid && !want2.has(l.userData.pid)) { l.userData.pid = null; l.userData.base = 0; }
+      const held = new Set(pool.map(l => l.userData.pid).filter(Boolean));
+      for (const [id, e] of lit.slice(0, pool.length)) {
+        if (held.has(id)) continue;
+        const l = pool.find(p => !p.userData.pid);
+        if (!l) break;
+        const big = e.pr.k === "campfire";
+        l.userData.pid = id;
+        l.userData.base = big ? 14 : 9;
+        l.userData.phase = (e.pr.x * 1.7 + e.pr.y * 2.3) % 6.28;
+        l.distance = big ? 12 : 9;
+        l.intensity = 0;
+        l.position.set(e.g.position.x, big ? 1.2 : 2.6, e.g.position.z);
+      }
+    }
+
+    /** Paints the floor picture: every square, or only the ones marked in `only` (each square stays inside its own box,
+     *  so painting one again never smudges its neighbours). */
+    function paintFloor(c, T, cols, rows, k, unseen, only) {
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        if (only && !only[y * cols + x]) continue;
+        const X = x * k, Y = y * k;
+        c.save();
+        c.beginPath(); c.rect(X, Y, k, k); c.clip();
+        paintSquare(c, T[y * cols + x], x, y, X, Y, k);
         if (unseen && unseen[y * cols + x] !== "1") { c.fillStyle = "rgba(10,12,30,.45)"; c.fillRect(X, Y, k, k); }
+        c.restore();
+      }
+    }
+    function paintSquare(c, t, x, y, X, Y, k) {
+      const h = hash(x, y);
+      if (t === "?" || t === ".") { c.fillStyle = "#0a0908"; c.fillRect(X, Y, k, k); return; }
+      if ("wHh".includes(t)) { c.fillStyle = "#4b463f"; c.fillRect(X, Y, k, k); return; }
+      const base = new THREE.Color(TILE_COL[t] || "#9a9a9a").offsetHSL(0, 0, (h - 0.5) * 0.06);
+      c.fillStyle = "#" + base.getHexString();
+      c.fillRect(X, Y, k, k);
+      if (t === "f" || t === "S") {                     // flagstones: four slabs a square
+        c.strokeStyle = "rgba(40,34,28,.35)"; c.lineWidth = Math.max(1, k / 24);
+        const off = (y % 2) * k / 4;
+        for (let i = 0; i < 2; i++) { c.strokeRect(X + i * k / 2 + off - (off && i ? k : 0) + 0.5, Y + 0.5, k / 2, k / 2); c.strokeRect(X + i * k / 2 + 0.5, Y + k / 2 + 0.5, k / 2, k / 2); }
+      } else if (t === "o" || t === "D") {               // planks
+        c.strokeStyle = "rgba(50,28,10,.45)"; c.lineWidth = Math.max(1, k / 28);
+        for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(X, Y + i * k / 4); c.lineTo(X + k, Y + i * k / 4); c.stroke(); }
+        c.beginPath(); c.moveTo(X + ((x * 7 + y * 3) % 4) * k / 4, Y); c.lineTo(X + ((x * 7 + y * 3) % 4) * k / 4, Y + k / 4); c.stroke();
+      } else if (t === "g") {                           // tufts of grass
+        c.strokeStyle = "rgba(40,80,25,.55)"; c.lineWidth = Math.max(1, k / 32);
+        for (let i = 0; i < 6; i++) {
+          const a = hash(x * 13 + i, y * 7 - i), b = hash(x * 5 - i, y * 11 + i);
+          c.beginPath(); c.moveTo(X + a * k, Y + b * k); c.lineTo(X + a * k + k * 0.04, Y + b * k - k * 0.12); c.stroke();
+        }
+      } else if (t === "d") {                           // pebbles
+        c.fillStyle = "rgba(90,70,45,.4)";
+        for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(X + hash(x + i, y * 3) * k, Y + hash(x * 3, y + i) * k, k * 0.03 + 0.5, 0, 7); c.fill(); }
+      } else if (t === "p") {
+        const gr = c.createRadialGradient(X + k / 2, Y + k / 2, 0, X + k / 2, Y + k / 2, k * 0.7);
+        gr.addColorStop(0, "#000"); gr.addColorStop(1, "#2a2520");
+        c.fillStyle = gr; c.fillRect(X, Y, k, k);
       }
     }
 
@@ -693,16 +816,24 @@ export default {
 
     // ---- Labels over the places they name ----------------------------------------------------------------------------------
     function syncLabels(sc) {
-      for (const l of L.labels) level.remove(l.mesh);
-      L.labels = [];
-      for (const lb of (sc.labels || []).slice(0, 60)) {
+      // only labels that are new or changed are drawn again (each is a big canvas picture; this runs on every update)
+      const want = new Map();
+      for (const lb of (sc.labels || []).slice(0, 60)) want.set(JSON.stringify([lb.text, lb.x, lb.y, !!lb.dm]), lb);
+      for (const [key, s] of L.labels) if (!want.has(key)) {
+        level.remove(s.mesh);
+        s.mesh.geometry?.dispose();
+        s.mesh.material.map?.dispose(); s.mesh.material.dispose();
+        L.labels.delete(key);
+      }
+      for (const [key, lb] of want) {
+        if (L.labels.has(key)) continue;
         const s = kit.text({ text: lb.text, w: 7, h: 0.9, size: 64, color: lb.dm ? "#d0bfff" : "#fff4d6", glow: "#000000", px: 1024 });
         kit.root.remove(s.mesh);
         s.mesh.position.set(cx(lb.x), WALLH + 1.6, cz(lb.y));
         own(s.mesh.material);
         s.mesh.material.depthTest = true;
         level.add(s.mesh);
-        L.labels.push(s);
+        L.labels.set(key, s);
       }
     }
 
@@ -715,10 +846,13 @@ export default {
       if (!st.here) return;
       if (!sc) { if (st.sig) clearLevel(); return; }
       const dm = !!(st.S && st.S.dm);
-      const sig = [sc.id, sc.cols, sc.rows, sc.tiles, sc.wl, dm ? sc.seen : "", JSON.stringify(sc.props || [])].join("§");
+      const base = [sc.id, sc.cols, sc.rows, sc.wl, dm].join("§");
+      const sig = [base, sc.tiles, dm ? sc.seen : "", JSON.stringify(sc.props || [])].join("§");
       if (sig !== st.sig) {
         const was = st.sceneShown;
-        const ok = buildLevel(sc);
+        // the same map with squares revealed or changed: update it in place (a full rebuild froze the game every step)
+        const ok = (st.sig && base === st.sigBase && updateLevel(sc)) || buildLevel(sc);
+        st.sigBase = ok ? base : "";
         st.sig = ok ? sig : "";
         if (!ok && st.inLevel) { toEntrance(); kit.toast(`${sc.name} has no painted map to walk round.`, 4500); }
         if (ok && st.inLevel && was && was !== sc.id) { kit.toast(`On to ${sc.name}.`, 3500); arrive(); }
