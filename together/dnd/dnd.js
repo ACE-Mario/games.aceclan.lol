@@ -618,6 +618,10 @@
     cam.z = Math.max(ZMIN, Math.min(80, Math.min(w / sc.cols, h / sc.rows)));
     cam.x = sc.cols / 2 - (w / 2 + 70) / cam.z;
     cam.y = sc.rows / 2 - (h / 2 + 60) / cam.z;
+    if (!isDm() && cam.z < 22) {                  // a big map on a small screen: the whole thing is too tiny to play on,
+      const t = sc.tokens.find(x => !x.hidden && (x.owner === me || (charById(x.char) || {}).owner === me));
+      if (t) { cam.z = Math.min(26, ZMAX); centreOn(t.x + (t.size || 1) / 2, t.y + (t.size || 1) / 2); return; }   // so start on your own mini
+    }
     redraw();
   }
   function zoomAt(z, sx = viewport.clientWidth / 2, sy = viewport.clientHeight / 2) {
@@ -4608,6 +4612,7 @@
   function renderTurnBanner() {
     if (!FEAT.turns) return;
     const b = $("turnBanner"), init = S.init;
+    document.body.classList.toggle("in-fight", !!init.cur);       // the big roll card sits below the turn banner then
     if (!init.cur) { b.hidden = true; dmTurnSeen = "none"; if (statDock && !$("statBlock").hidden) closeModal("statBlock"); return; }
     const cur = init.list.find(e => e.id === init.cur);
     b.hidden = false;
@@ -4616,6 +4621,7 @@
       (isDm() ? `<button type="button" class="btn small-btn" data-next>Next ▸</button>` : mine ? `<button type="button" class="btn primary small-btn" data-next>End my turn</button>` : "");
     b.classList.toggle("mine", !!mine);
     if (mine && myTurnSeen !== init.cur + ":" + init.round) { FX.sound("ding"); note("It's your turn!"); }
+    else if (!mine && $("note").textContent === "It's your turn!") note("");      // the turn moved on: don't leave it up
     myTurnSeen = init.cur + ":" + init.round;
     if (isDm()) {
       const key = init.cur + ":" + init.round, was = dmTurnSeen;

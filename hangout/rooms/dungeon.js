@@ -1727,7 +1727,7 @@ export default {
         m.g.visible = !stoodIn;
         if (m.turn) m.ring.material.opacity = 0.7 + Math.sin(t * 1.6) * 0.2;
       }
-      if (cam) for (const l of L.labels) l.mesh.quaternion.copy(camQ);
+      if (cam) for (const l of L.labels.values()) l.mesh.quaternion.copy(camQ);   // a Map since #126
       if (partyBase && partyBase.visible) {                // the party's base slides along under them
         const [bx, bz] = partyBase.userData.to, k = Math.min(1, dt * 6);
         let near = null;

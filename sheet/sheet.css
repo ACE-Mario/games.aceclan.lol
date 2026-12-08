@@ -38,6 +38,9 @@
 .sh-sheet { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .sh-tok { font-size: .85rem; color: var(--muted); margin-bottom: 10px; }
 .sh-tok .btn { margin-left: 6px; }
+.sh-tok.fight { position: sticky; top: 0; z-index: 5; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.sh-tok.fight.mine { border-color: var(--gold, #f5c451); box-shadow: 0 0 0 1px var(--gold, #f5c451); }
+.sh-tok .sh-turn { color: var(--gold, #f5c451); }
 .sh-tok .live { display: inline-block; margin-right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #69db7c; box-shadow: 0 0 6px #69db7c; }
 .sh-empty { text-align: center; padding: 8vh 10px; }
 .sh-conn { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #4a1d1d; border: 1px solid #e5484d; color: #ffd0d0; padding: 6px 12px; border-radius: 8px; z-index: 50; }
