@@ -169,3 +169,11 @@ body.wa-page.in-stage .status-main { font-size: 1.35rem; }
   .wa-ans { padding: 14px 6px; font-size: 1.2rem; letter-spacing: 1px; }
   .wa-logo h2 { font-size: 1.7rem; }
 }
+
+/* Quick questions + hints (Dec 8) */
+.wa-quick { display: flex; gap: 6px; width: min(760px, 100%); max-width: 100%; box-sizing: border-box; mask-image: linear-gradient(90deg, #000 92%, transparent); overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.wa-quick .chip { flex: none; padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); cursor: pointer;
+  background: rgba(255,255,255,.06); color: var(--text); font: 600 .8rem/1 inherit; white-space: nowrap; }
+.wa-quick .chip:hover, .wa-quick .chip:focus-visible { background: rgba(242,182,50,.18); border-color: #f2b632; outline: none; }
+.wa-notes li.hint { background: rgba(167,139,250,.12); }
+.wa-notes li.hint b { color: #c4b5fd; }
