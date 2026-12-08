@@ -54,7 +54,7 @@
         props.push({ k, x, y, r: extra.r == null ? T.ri(0, 3) : extra.r, ...extra });
         return true;
       },
-      label(text, x, y, dm = false) { labels.push({ x: Math.max(0.5, Math.min(cols - 0.5, x)), y: Math.max(0.5, Math.min(rows - 0.5, y)), text: text.slice(0, 40), dm }); },
+      label(text, x, y, dm = false) { const half = Math.min(cols / 2, text.length * 0.22 + 0.6); labels.push({ x: Math.max(half, Math.min(cols - half, x)), y: Math.max(0.5, Math.min(rows - 0.5, y)), text: text.slice(0, 40), dm }); },
       n4: (x, y) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]],
       n8: (x, y) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1], [x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]],
       cells(f) { const out = []; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (f(t[y * cols + x], x, y)) out.push([x, y]); return out; },
@@ -78,7 +78,8 @@
   }
 
   // ---- monsters: from the SRD library if it's there, else a few of our own (5e SRD numbers) ----------
-  const RED = "#e5484d", GREEN = "#2f9e44";
+  const RED = "#e5484d";
+  const crText = c => (c === 0.125 ? "1/8" : c === 0.25 ? "1/4" : c === 0.5 ? "1/2" : String(c));
   const st = (speed, abil, cr, actions, traits = "", senses = "", langs = "") => ({ speed, abil, cr, actions, traits, senses, langs, skills: "", saves: "" });
   const BEASTS = {
     "Wolf": [11, 13, 2, 1, 0.25, ["forest", "plains", "hills"], st("40 ft", [12, 15, 12, 3, 12, 6], "1/4", "Bite +4 2d4+2 piercing; a creature hit must make a DC 11 Strength save or be knocked prone.", "Keen Hearing and Smell. Pack Tactics.", "passive Perception 13")],
@@ -109,29 +110,46 @@
     "Troll": [84, 15, 1, 2, 5, ["forest", "hills", "swamp", "cave"], st("30 ft", [18, 13, 20, 7, 9, 7], "5", "Multiattack: Bite and two Claws.\nBite +7 1d6+4 piercing\nClaw +7 2d6+4 slashing", "Keen Smell. Regeneration 10 HP a turn unless hurt by acid or fire.", "darkvision 60 ft, passive Perception 12", "Giant")],
     "Hill giant": [105, 13, -1, 3, 5, ["hills"], st("40 ft", [21, 8, 19, 5, 9, 6], "5", "Multiattack: two Greatclub.\nGreatclub +8 3d8+5 bludgeoning\nRock +8 3d10+5 bludgeoning (60/240)", "", "passive Perception 12", "Giant")],
   };
-  function monster(name) {
-    const [mhp, ac, init, size, , , stats] = BEASTS[name];
-    return { name, mhp, ac, init, size, c: RED, cat: "enemy", stats };
+  const CRX = { 0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800 };
+  const OURS = Object.entries(BEASTS).map(([name, [hp, ac, dex, size, cr, , stats]]) => ({ name, cr, xp: CRX[cr] || 10, hp, ac, dex, size, type: "", speed: parseInt(stats.speed, 10) || 30, stats }));
+  // SRD creatures that fit each kind of place (matched by name in the SRD library when it's loaded)
+  const HABITAT = {
+    forest: ["Wolf", "Dire Wolf", "Brown Bear", "Black Bear", "Boar", "Giant Boar", "Panther", "Giant Spider", "Owlbear", "Goblin", "Hobgoblin", "Bugbear", "Ettercap", "Worg", "Werewolf", "Green Hag", "Troll", "Blink Dog", "Giant Owl", "Dryad"],
+    plains: ["Wolf", "Bandit", "Bandit Captain", "Hyena", "Giant Hyena", "Gnoll", "Worg", "Ogre", "Lion", "Wereboar", "Centaur", "Ankheg", "Jackal", "Giant Eagle"],
+    hills: ["Ogre", "Hill Giant", "Hobgoblin", "Orc", "Bugbear", "Worg", "Griffon", "Manticore", "Ettin", "Kobold", "Giant Goat", "Wyvern", "Gnoll"],
+    swamp: ["Giant Frog", "Giant Toad", "Lizardfolk", "Crocodile", "Ghoul", "Will-o'-Wisp", "Green Hag", "Troll", "Hydra", "Giant Constrictor Snake", "Swarm of Insects", "Giant Poisonous Snake"],
+    road: ["Bandit", "Bandit Captain", "Thug", "Veteran", "Scout", "Gnoll", "Orc", "Hobgoblin", "Worg", "Wolf", "Spy"],
+    water: ["Crocodile", "Giant Frog", "Merrow", "Sahuagin", "Lizardfolk", "Giant Crab"],
+    ruins: ["Ghoul", "Skeleton", "Zombie", "Wight", "Specter", "Gargoyle", "Cultist", "Cult Fanatic", "Ghast", "Shadow"],
+    cave: ["Swarm of Bats", "Giant Bat", "Kobold", "Goblin", "Darkmantle", "Gray Ooze", "Ochre Jelly", "Grick", "Hook Horror", "Troglodyte", "Giant Spider", "Carrion Crawler", "Roper", "Otyugh", "Ogre", "Troll", "Basilisk", "Duergar", "Gelatinous Cube", "Bugbear"],
+    spiders: ["Giant Spider", "Giant Wolf Spider", "Ettercap", "Phase Spider", "Swarm of Insects", "Drider"],
+    lava: ["Magmin", "Magma Mephit", "Azer", "Hell Hound", "Salamander", "Fire Elemental", "Smoke Mephit"],
+    goblins: ["Goblin", "Hobgoblin", "Bugbear", "Worg", "Hobgoblin Captain"],
+    bandits: ["Bandit", "Thug", "Scout", "Bandit Captain", "Veteran"],
+  };
+  // creatures for a place: the SRD library's (through the shared core) plus our own short list
+  function poolFor(G, tags) {
+    const names = [...new Set(tags.flatMap(t => HABITAT[t] || []))];
+    let got = [];
+    if (G && typeof G.monsters === "function") { try { got = G.monsters({ names, min: 0, max: 30 }) || []; } catch (e) { got = []; } }
+    const have = new Set(got.map(m => m.name.toLowerCase()));
+    const lower = names.map(n => n.toLowerCase());
+    return got.concat(OURS.filter(m => !have.has(m.name.toLowerCase()) && (lower.includes(m.name.toLowerCase()) || BEASTS[m.name][5].some(t => tags.includes(t)))));
   }
-  // pick monsters for a place: tags say where (forest, cave, swamp...), lvl is the party's level
-  function foesFor(G, T, tags, lvl, n) {
-    const maxCr = lvl <= 1 ? 0.5 : lvl <= 2 ? 1 : lvl <= 4 ? 2 : lvl <= 6 ? 3 : 5;
-    const minCr = lvl >= 5 ? 0.5 : 0;
-    if (G && typeof G.monsters === "function") {
-      try {
-        const got = G.monsters({ cr: [minCr, maxCr], tags, n });
-        if (Array.isArray(got) && got.length) return got.slice(0, n).map(m => ({ c: RED, ...m }));
-      } catch (e) { /* fall back to ours */ }
+  // a fight worth about the right XP for the party, as [{m, n}]
+  function fightFor(G, T, tags, o, diff) {
+    const lvl = Math.max(1, Math.min(20, +o.level || 1)), party = Math.max(1, Math.min(8, +o.party || 4));
+    const list = poolFor(G, tags);
+    if (G && typeof G.fight === "function" && typeof G.budget === "function") {
+      const grp = G.fight(T.R, list, G.budget(lvl, party, diff || o.diff || "medium"), { max: 8 });
+      if (grp && grp.length) return grp;
     }
-    let pool = Object.keys(BEASTS).filter(k => BEASTS[k][4] <= maxCr && BEASTS[k][4] >= minCr && BEASTS[k][5].some(t => tags.includes(t)));
-    if (!pool.length) pool = Object.keys(BEASTS).filter(k => BEASTS[k][4] <= maxCr && BEASTS[k][5].some(t => tags.includes(t)));
-    if (!pool.length) pool = ["Wolf"];
-    // a group: one kind, the count scaled so weak ones come in packs
-    const kind = T.pick(pool), cr = BEASTS[kind][4];
-    const budget = Math.max(1, lvl) * 0.5 * Math.max(1, n);
-    const count = Math.max(1, Math.min(8, Math.round(budget / Math.max(0.25, cr * 2))));
-    return Array.from({ length: count }, () => monster(kind));
+    const fits = list.filter(m => m.cr <= Math.max(0.25, lvl / 2));
+    const m = T.pick(fits.length ? fits : OURS);
+    return [{ m, n: Math.max(1, Math.min(8, Math.round(party * lvl * 50 / Math.max(25, m.xp)))) }];
   }
+  function byName(G, name) { return poolFor(G, [name.toLowerCase()]).concat(OURS).find(m => m.name.toLowerCase() === name.toLowerCase()) || OURS[0]; }
+  function foesOf(grp) { return grp.flatMap(({ m, n }) => Array.from({ length: n }, () => m)); }
   function placeGroup(m, T, foes, cx, cy, isFree, note) {
     const spots = [];
     for (let r = 0; r < 4 && spots.length < foes.length; r++)
@@ -140,12 +158,16 @@
         const x = cx + dx, y = cy + dy;
         if (m.ok(x, y) && isFree(x, y) && !spots.some(s => s[0] === x && s[1] === y) && !m.tokens.some(t => t.x === x && t.y === y)) spots.push([x, y]);
       }
-    const counts = {};
+    const counts = m.counts || (m.counts = {});
     foes.forEach((f, i) => {
       if (!spots[i]) return;
       counts[f.name] = (counts[f.name] || 0) + 1;
-      const many = foes.filter(q => q.name === f.name).length > 1;
-      m.tokens.push({ ...f, name: many ? `${f.name} ${counts[f.name]}` : f.name, x: spots[i][0], y: spots[i][1], hidden: true, note: note || "" });
+      const many = foes.filter(q => q.name === f.name).length > 1 || counts[f.name] > 1;
+      m.tokens.push({
+        key: `t${m.tokens.length}`, name: many ? `${f.name} ${counts[f.name]}` : f.name, x: spots[i][0], y: spots[i][1], size: f.size || 1,
+        mhp: f.hp, ac: f.ac, init: f.dex || 0, speed: f.speed || 30, stats: f.stats || undefined, model: f.model || undefined,
+        c: f.c || RED, cat: "enemy", hidden: true, note: `CR ${crText(f.cr)}, ${f.xp} XP. ${note || ""}`.trim(),
+      });
     });
     return spots.length;
   }
@@ -268,8 +290,7 @@
       else if (w === 0 && T.R() < clutter * 0.4) m.put("pillar", x, y);
       else if (theme === "spiders" && w >= 2 && T.R() < 0.18) m.put("web", x, y);
     }
-    const lvl = +(o.level || 1);
-    const tags = ["cave", theme === "spiders" ? "spiders" : theme === "volcanic" ? "lava" : theme === "flooded" ? "water" : "cave"];
+    const tags = theme === "spiders" ? ["spiders"] : theme === "volcanic" ? ["lava", "cave"] : theme === "flooded" ? ["water", "cave"] : theme === "goblins" ? ["goblins", "cave"] : ["cave"];
     // pockets: open squares far from the mouth with lots of rock round them make good lairs and stashes
     const nook = m.cells((t, x, y) => "fd".includes(t) && wallsAround(x, y) >= 4 && farFromMouth(x, y) && m.free(x, y));
     const roomy = m.cells((t, x, y) => "fd".includes(t) && wallsAround(x, y) === 0 && dm(x, y) > 8);
@@ -289,9 +310,7 @@
       if (!pool.length) break;
       const [cx, cy] = T.pick(pool);
       spotsUsed.push([cx, cy]);
-      const foes = lairs[k] && theme === "goblins"
-        ? Array.from({ length: Math.max(2, Math.min(6, lvl + 2)) }, (_, i) => monster(i === 0 && lvl >= 3 ? "Bugbear" : lvl >= 4 && i < 2 ? "Hobgoblin" : "Goblin"))
-        : foesFor(G, T, tags, lvl, 1);
+      const foes = foesOf(fightFor(G, T, lairs[k] && theme === "goblins" ? ["goblins"] : tags, o, k === 0 && groups > 1 ? "hard" : o.diff));
       placeGroup(m, T, foes, cx, cy, (x, y) => "fdg".includes(m.get(x, y)) && m.free(x, y), "Hidden until the party sees them. Waiting in the dark.");
     }
     // treasure in the nooks, traps on narrow passages
@@ -402,7 +421,7 @@
       for (let yy = y - 1; yy <= y + h && !bad; yy++) for (let xx = x - 1; xx <= x + w && !bad; xx++)
         if (water.has(idx(xx, yy)) || road.has(idx(xx, yy)) || nearRoad(xx, yy, 1)) bad = true;
       if (bad || ruinBoxes.some(r => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y)) continue;
-      const round = T.R() < 0.3 && w >= 6 && h >= 6;
+      const round = false;
       for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
         const edge = round
           ? Math.abs(Math.hypot((xx + 0.5 - x - w / 2) / (w / 2), (yy + 0.5 - y - h / 2) / (h / 2)) - 0.85) < 0.2
@@ -415,6 +434,11 @@
       }
       ruinBoxes.push({ x, y, w, h });
       const cx = x + (w >> 1), cy = y + (h >> 1);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {      // a way in on every side
+        for (let k2 = 0, ax = cx, ay = cy; k2 < Math.max(w, h); k2++, ax += dx, ay += dy) {
+          if (m.get(ax, ay) === "w") { m.set(ax, ay, "f", true); blocked.delete(idx(ax, ay)); break; }
+        }
+      }
       const inner = m.cells((t, a, b) => t === "f" && a > x && b > y && a < x + w - 1 && b < y + h - 1 && m.free(a, b));
       const feature = T.pick(["statue", "altar", "well", "pillar"]);
       if (m.get(cx, cy) === "f") m.put(feature, cx, cy, { r: 0 });
@@ -426,7 +450,7 @@
     }
     const inRuin = (x, y) => ruinBoxes.some(r => x >= r.x - 1 && y >= r.y - 1 && x <= r.x + r.w && y <= r.y + r.h);
     // hills: rocky high ground with bare earth on the tops
-    const hills = o.hills == null ? (land === "hills" ? 3 : land === "plains" ? 1 : 1) : o.hills | 0;
+    const hills = Math.min(3, (o.hills | 0) + (land === "hills" ? 2 : 0));
     const hv = []; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) hv.push(hill(x, y));
     hv.sort((a, b) => b - a);                          // the highest tenth / fifth / third of the land is hill
     const hillTop = hills ? hv[Math.floor(hv.length * [0, 0.1, 0.2, 0.32][hills])] : 2;
@@ -441,7 +465,7 @@
     }
     for (const [x, y] of hillLabels.slice(0, 3)) m.label(placeName(T, "hill"), x + 0.5, y + 0.5);
     // a camp by the road: a fire, some crates, maybe bandits
-    const camps = [0, 0, 1, 2][o.camps == null ? 2 : o.camps | 0];
+    const camps = o.camps == null ? 1 : o.camps | 0;
     const campSpots = [];
     for (let k = 0, tries = 0; k < camps && tries < 300; tries++) {
       const x = T.ri(3, cols - 4), y = T.ri(3, rows - 4);
@@ -482,7 +506,6 @@
     for (const [x, y] of T.shuffle(offPath.slice()).slice(0, Math.floor(nTraps / 2))) m.put("trap", x, y, { r: 0 });
     for (const [x, y] of T.shuffle(offPath.slice()).slice(0, [0, 1, 1, 3][o.treasure | 0])) m.put("chest", x, y, { r: 0 });
     // encounters: at the camps, by the water, or lurking in the trees
-    const lvl = +(o.level || 1);
     const groups = [0, 1, 2, 3][o.monsters | 0];
     const tags = [land === "road" ? "road" : land, ...(riv !== "none" ? ["water"] : []), ...(ruins ? ["ruins"] : [])];
     const used = [];
@@ -494,9 +517,8 @@
         spot = T.pick(pool);
       }
       used.push(spot);
-      const foes = campSpots[k] ? Array.from({ length: Math.max(2, Math.min(6, lvl + 2)) }, (_, i) => monster(i === 0 && lvl >= 3 ? "Bandit captain" : "Bandit"))
-        : foesFor(G, T, tags, lvl, 1);
-      placeGroup(m, T, foes, spot[0] + (campSpots[k] ? 1 : 0), spot[1], (x, y) => !water.has(idx(x, y)) && m.free(x, y),
+      const foes = foesOf(fightFor(G, T, campSpots[k] ? ["bandits"] : tags, o));
+      placeGroup(m, T, foes, spot[0] + (campSpots[k] ? 1 : 0), spot[1], (x, y) => "gdfo".includes(m.get(x, y)) && !water.has(idx(x, y)) && m.free(x, y),
         campSpots[k] ? "Camped by the road. They might talk first if the party looks tough." : "Hidden in the wild until spotted.");
     }
     // the party arrives at the start of the road (or the west edge)
@@ -513,46 +535,66 @@
   }
 
   function finish(m, { name, wl, spawn, fog }) {
+    const foes = m.tokens.length, chests = m.props.filter(p => p.k === "chest").length, traps = m.props.filter(p => p.k === "trap").length;
     const sc = {
       key: "wild1", name, cols: m.cols, rows: m.rows, tiles: m.t.join(""), wl,
       props: m.props, locked: m.locked, labels: m.labels, tokens: m.tokens, trig: m.trig, spawn, fog,
     };
-    return { scenes: [sc] };
+    // a DM note: what's where, so the DM can run it at a glance
+    const groups = {};
+    for (const t of m.tokens) { const k = t.name.replace(/ \d+$/, ""); (groups[k] = groups[k] || []).push(`${t.x},${t.y}`); }
+    const lines = [`${name} (${m.cols} × ${m.rows} squares).`];
+    for (const lb of m.labels) lines.push(`• ${lb.text}${lb.dm ? " (only you see this label)" : ""}: around square ${Math.floor(lb.x)},${Math.floor(lb.y)}.`);
+    for (const [k, at] of Object.entries(groups)) lines.push(`• ${at.length} × ${k} (hidden until you show them) at ${at.slice(0, 4).join("; ")}${at.length > 4 ? "…" : ""}.`);
+    if (chests) lines.push(`• ${chests} chest${chests === 1 ? "" : "s"} to find. Put loot in them from the Items tab.`);
+    if (traps) lines.push(`• ${traps} trap${traps === 1 ? "" : "s"} (only you see them; a player stepping on one sets it off).`);
+    const notes = [{ title: `${name}: DM notes`, text: lines.join("\n").slice(0, 3000), shared: false }];
+    return { scenes: [sc], notes, summary: `${name}: ${m.cols} × ${m.rows}, ${foes} monster${foes === 1 ? "" : "s"}, ${chests} chest${chests === 1 ? "" : "s"}, ${traps} trap${traps === 1 ? "" : "s"}.` };
   }
 
   const AMOUNT = ["None", "A few", "Some", "Lots"];
+  const rng = (k, name, labels, def) => ({ k, name, type: "range", min: 0, max: labels.length - 1, labels, def });
+  const PARTY = [
+    { k: "level", name: "Party level", type: "number", min: 1, max: 20, def: 1 },
+    { k: "party", name: "Players", type: "number", min: 1, max: 8, def: 4 },
+    { k: "diff", name: "Fights", type: "select", values: ["easy", "medium", "hard", "deadly"], labels: ["Easy", "Medium", "Hard", "Deadly"], def: "medium" },
+  ];
   const caveDef = {
-    id: "cave", name: "Cave", icon: "mountain",
+    id: "cave", name: "Cave", icon: "🕳️",
+    blurb: "Natural caverns all joined up, with a cave mouth to the outside: pools or an underground stream, chasms, stalagmites, a nook with treasure, traps in the narrow bits and SRD monsters balanced for your party. Pick a spider nest, goblin den, flooded grotto or volcanic cave.",
     fields: [
+      { k: "theme", name: "Kind of cave", type: "select", values: ["natural", "spiders", "goblins", "flooded", "volcanic"], labels: ["🪨 Natural caverns", "🕷️ Spider nest", "👺 Goblin den", "💧 Flooded grotto", "🌋 Volcanic"], def: "natural" },
       { k: "size", name: "Size", type: "select", values: ["small", "medium", "large"], labels: ["Small (30 × 20)", "Medium (44 × 30)", "Large (60 × 40)"], def: "medium" },
-      { k: "theme", name: "Kind of cave", type: "select", values: ["natural", "spiders", "goblins", "flooded", "volcanic"], labels: ["Natural caverns", "Spider nest", "Goblin den", "Flooded grotto", "Volcanic"], def: "natural" },
-      { k: "level", name: "Party level", type: "select", values: LEVELS, labels: LEVELS, def: "1" },
-      { k: "open", name: "Openness", type: "range", values: [0, 1, 2, 3], labels: ["Twisty tunnels", "Narrow", "Normal", "Big caverns"], def: 2 },
-      { k: "water", name: "Water (lava if volcanic)", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "monsters", name: "Monsters", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 2 },
-      { k: "treasure", name: "Treasure", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "hazards", name: "Traps and chasms", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "clutter", name: "Rocks and rubble", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 2 },
-      { k: "fog", name: "Fog of war", type: "check", def: true },
+      ...PARTY,
+      rng("open", "Openness", ["Twisty tunnels", "Narrow", "Normal", "Big caverns"], 2),
+      rng("water", "Water (lava if volcanic)", AMOUNT, 1),
+      rng("monsters", "Monster groups", AMOUNT, 2),
+      rng("treasure", "Treasure", AMOUNT, 1),
+      rng("hazards", "Traps and chasms", AMOUNT, 1),
+      rng("clutter", "Rocks and rubble", AMOUNT, 2),
+      { k: "fog", name: "Fog: players only see what they've explored", type: "check", def: true },
+      { k: "name", name: "Name (leave empty to make one up)", type: "text", def: "", placeholder: "e.g. The Gloomhollow" },
     ],
     make: (opts, G) => makeCave(fill(caveDef, opts), G),
   };
   const wildDef = {
-    id: "wild", name: "Outdoors (forest, hills, rivers, roads)", icon: "trees",
+    id: "wild", name: "Outdoors", icon: "🌲",
+    blurb: "Wilderness for travel and fights on the way: forest, open plains, hills, swamp or a long stretch of road. Rivers with bridges or fords, a lake, roads and tracks, rocky hills, old ruins, a camp by the road, and SRD monsters that live there.",
     fields: [
-      { k: "land", name: "Land", type: "select", values: ["forest", "plains", "hills", "swamp", "road"], labels: ["Forest", "Open plains", "Hills", "Swamp", "A long stretch of road (64 × 22)"], def: "forest" },
+      { k: "land", name: "Land", type: "select", values: ["forest", "plains", "hills", "swamp", "road"], labels: ["🌲 Forest", "🌾 Open plains", "⛰️ Hills", "🐸 Swamp", "🛤️ A long stretch of road (64 × 22)"], def: "forest" },
       { k: "size", name: "Size", type: "select", values: ["small", "medium", "large"], labels: ["Small (30 × 20)", "Medium (44 × 30)", "Large (60 × 40)"], def: "medium" },
-      { k: "level", name: "Party level", type: "select", values: LEVELS, labels: LEVELS, def: "1" },
+      ...PARTY,
       { k: "river", name: "Water", type: "select", values: ["none", "stream", "river", "lake"], labels: ["None", "A stream", "A river (with a bridge)", "A lake"], def: "stream" },
       { k: "road", name: "Road", type: "select", values: ["none", "track", "road"], labels: ["None", "A dirt track", "A road"], def: "track" },
-      { k: "trees", name: "Trees", type: "range", values: [0, 1, 2, 3], labels: ["Sparse", "Light", "Normal", "Dense"], def: 2 },
-      { k: "hills", name: "Hills and rocks", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "ruins", name: "Ruins", type: "range", values: [0, 1, 2, 3], labels: ["None", "One", "Two", "Three"], def: 1 },
-      { k: "camps", name: "Camps", type: "range", values: [0, 1, 2, 3], labels: ["None", "None", "One", "Two"], def: 2 },
-      { k: "monsters", name: "Monsters", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "treasure", name: "Treasure", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "hazards", name: "Traps", type: "range", values: [0, 1, 2, 3], labels: AMOUNT, def: 1 },
-      { k: "fog", name: "Fog of war", type: "check", def: false },
+      rng("trees", "Trees", ["Sparse", "Light", "Normal", "Dense"], 2),
+      rng("hills", "Hills and rocks", AMOUNT, 1),
+      rng("ruins", "Ruins", ["None", "One", "Two", "Three"], 1),
+      rng("camps", "Camps by the road", ["None", "One", "Two"], 1),
+      rng("monsters", "Monster groups", AMOUNT, 1),
+      rng("treasure", "Treasure", AMOUNT, 1),
+      rng("hazards", "Traps", AMOUNT, 1),
+      { k: "fog", name: "Fog: players only see what they've explored", type: "check", def: false },
+      { k: "name", name: "Name (leave empty to make one up)", type: "text", def: "", placeholder: "e.g. The Kingsroad" },
     ],
     make: (opts, G) => makeOutdoor(fill(wildDef, opts), G),
   };
@@ -560,7 +602,7 @@
   function fill(def, opts) {
     const o = { ...(opts || {}) };
     for (const f of def.fields) if (o[f.k] === undefined || o[f.k] === "") o[f.k] = f.def;
-    for (const f of def.fields) if (f.type === "range") o[f.k] = +o[f.k];
+    for (const f of def.fields) if (f.type === "range" || f.type === "number") o[f.k] = +o[f.k];
     return o;
   }
 
