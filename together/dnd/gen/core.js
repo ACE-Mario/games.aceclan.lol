@@ -439,7 +439,7 @@
       busy = true;
       const go = $q(".tt-gen-go");
       go.textContent = "Adding…";
-      const send = { scenes: result.scenes.map(x => ({ ...x, name: x.name })), items: result.items || [], notes: result.notes || [], marks: result.marks || [] };
+      const send = { scenes: result.scenes.map(x => ({ ...x, name: x.name })), items: result.items || [], notes: result.notes || [], marks: result.marks || [], shops: result.shops || [] };
       if (mode === "replace") send.replace = sc.id;
       const before = new Set(((host.S && host.S.scenes) || []).map(x => x.id));
       const res = await host.send(send);
@@ -463,9 +463,12 @@
       GENS.sort((a, b) => ((order.indexOf(a.id) + 1) || 99) - ((order.indexOf(b.id) + 1) || 99));
     },
     list: () => GENS.slice(),
+    shops: true,                                     // gen_add passes result.shops on to the server's shops (when it has them)
     open,
     helpers, rngFrom, loadPool, draw, newSeed, ENC, FALLBACK,
     // For tests and other tools: make a result without the window.
     async make(id, opts, seed = newSeed()) { const g = GENS.find(x => x.id === id); return g.make(opts, helpers(`${id}:${seed}`, await loadPool())); },
   };
+  for (const def of window.ACEGenQueue || []) window.ACEGen.add(def);   // generators that loaded before this file
+  window.ACEGenQueue = { push: def => window.ACEGen.add(def) };
 })();
