@@ -162,3 +162,80 @@ TOP   | Lane where Darius and Garen usually go
 BOT   | The lane with the ADC and support
 ADC   | Ranged damage carry in bot lane
 TOWER | League's turret, by its other name
+
+# ---- More words (Dec 9). They're used from puzzle #24 on, so the puzzles before that stay as they were.
+@from 24
+MANA  | Blue bar most League mages spend on spells
+RUNE  | Conqueror or Electrocute, picked before a League game
+BUSH  | Tall grass you can hide in on Summoner's Rift
+CAMP  | A group of jungle monsters, or hang around one lane waiting to gank
+WAVE  | A group of minions marching down a lane
+SKIN  | A new look for a champion or a gun
+QUEUE | Wait in line for a match to be found
+DUO   | Two friends queuing together
+SOLO  | ___ queue: ranked on your own
+ELO   | Chess rating that gamers use to mean skill level
+MMR   | Hidden matchmaking rating, for short
+BLUE  | The side of the Rift that starts bottom-left
+RED   | Colour of the Brambleback's buff
+ROAM  | Leave your lane to help somewhere else
+PUSH  | Take your minion wave up to their tower
+POKE  | Chip away from range before a fight
+DIVE  | Chase someone under their own tower
+BAIT  | Lure the enemy into a bad fight
+TRADE | Swap hits with your lane opponent
+STACK | Everyone goes to one site, or what Nasus does with his Q
+KNIFE | Hold it out in VALORANT to run a little faster
+SPRAY | Hold the trigger down, or a picture you tag on a wall
+TAP   | One shot fired on purpose
+ENTRY | The first player through the door onto a site
+LURK  | Play alone on the far side of the map to catch rotations
+BACK  | Recall to base to shop
+SHOP  | Where you spend gold at the fountain, or creds in the buy phase
+CREDS | VALORANT's buy-phase money, for short
+ARMOR | League stat that cuts physical damage
+CRAB  | Scuttle ___: the river creature
+GROMP | The big toad jungle camp
+KRUGS | Rocky jungle camp that splits into smaller ones
+MURK  | ___ Wolves, a jungle camp
+TRAP  | Teemo's mushrooms and Caitlyn's yordle snaps are these
+STUN  | Crowd control that stops movement and attacks
+ROOT  | Crowd control that pins you in place
+SLOW  | Crowd control that cuts movement speed
+OTP   | Someone who only ever plays one champion, for short
+MAIN  | Your go-to champion or agent
+GGWP  | Good game, well played
+NOOB  | A brand new or clueless player
+TOXIC | Nasty in chat
+MUTE  | Stop hearing a teammate
+PENTA | Five kills in a row in League, for short
+TIER  | Iron, Bronze, Silver and so on
+PLAT  | The rank between Gold and Emerald, for short
+AGENT | A VALORANT character
+SMOKE | Cloud that blocks sight on a VALORANT site
+WALL  | Sage can raise one made of ice
+DASH  | A quick burst of movement, like Jett's Tailwind
+MAP   | Pearl, Lotus or Split, for example
+HALF  | VALORANT teams swap sides at ___ time
+FORCE | ___ buy: spend what you've got even when you're short
+FULL  | ___ buy: rifle, armour and all your abilities
+SAVE  | Keep your gun alive instead of retaking a lost round
+INHIB | The building that stops super minions, for short
+BASE  | Where you respawn and shop on the Rift
+PINK  | ___ ward: what players call the control ward
+DODGE | Leave champ select before the game starts
+PICK  | Choose your champion in champ select
+BAN   | Take a champion out of the draft
+DRAFT | ___ pick: the mode with bans
+URF   | Mode where spells barely have cooldowns
+TFT   | Teamfight Tactics, for short
+LOL   | League of Legends, for short (or a laugh)
+EMOTE | A dance or gesture you show off in game
+FPS   | Frames per second, or the kind of game VALORANT is
+HUD   | The on-screen health and ammo display
+AIM   | What you practise in the Range
+RANGE | VALORANT's practice area
+SCOPE | Zoom in down a sniper's sights
+AMMO  | Bullets left in the magazine
+KILL  | One of the K's in KDA
+DEATH | The D in KDA
