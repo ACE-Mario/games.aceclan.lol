@@ -4,8 +4,9 @@
     python chapter1_bots.py --file ... --url http://localhost:5050 --pace 2 --fresh
 
 It makes (or with --fresh, remakes) a separate campaign "Chapter 1 playtest" so the real campaigns are untouched,
-imports the file, makes three characters, then plays the chapter: the Lamplit Quill, the cellar rats, Candlekeep,
-the old well, the sea tower, the smugglers' cove, the coast road and Beregost. Everything goes through the same
+imports the file, makes three characters, then plays the chapter session by session: the Lamplit Quill, the cellar
+rats, that night, the well, making peace, the lost soldier, the dwarves' bet, the sea tower, the cove and Dessa's deal,
+back at the Quill, Pell, the coast road, Beregost and Maud's favour, Thune, and the ride home. Everything goes through the same
 socket actions the page sends, so anyone with the page open sees it happen live. --pace is seconds between steps
 (slow it down to watch). Anything the server refuses is written to playtest-report.txt next to this script.
 
@@ -193,7 +194,7 @@ class Table:
             if line:
                 h.say(line)
 
-    def walk(self, h, x, y, label=None):
+    def walk(self, h, x, y, label=None, doors=True):
         sid = self.at
         t = tok_of(self.dm, sid, h)
         if not t:
@@ -201,14 +202,17 @@ class Table:
             return
         err = None
         for n, (fx, fy) in enumerate(near_squares(self.dm, sid, x, y, skip=t["id"])[:30]):
+            if doors and n == 3:                  # the nearest squares are refused: open the shut doors on the way first
+                if self.open_doors(h, t, x, y):
+                    return self.walk(h, x, y, label, doors=False)
             r = h.act("tok_move", sc=sid, id=t["id"], x=fx, y=fy, quiet=True)
             err = r.get("error")
             if not err:
                 if n >= 12:
                     problem(f"{h.name}: {label or (x, y)} on {sid} is hard to reach, got to ({fx},{fy}) on try {n + 1}")
                 break
-        if err and self.open_doors(h, t, x, y):
-            return self.walk(h, x, y, label)
+        if err and doors and self.open_doors(h, t, x, y):
+            return self.walk(h, x, y, label, doors=False)
         if err:
             problem(f"{h.name} couldn't walk anywhere near {label or (x, y)} on {sid}: {err}")
         pause(0.5)
@@ -235,8 +239,10 @@ class Table:
         for h in self.heroes:
             self.walk(h, x, y, label)
 
-    def use(self, h, x=None, y=None, tok=None):
+    def use(self, h, x=None, y=None, tok=None, via=()):
         sid = self.at
+        for vx, vy in via:                         # through a doorway first, like a player would
+            self.walk(h, vx, vy, f"the way in ({vx},{vy})")
         if tok:
             t = scene(self.dm, sid)["tokens"].get(tok)
             if t:
@@ -361,6 +367,64 @@ class Table:
         note(f"fight over after {turns} turns")
         pause()
 
+    # ---- looking things up by name, so the script survives the file being rebuilt ----
+    def tid(self, name, sid=None):
+        sid = sid or self.at
+        for k, t in (scene(self.dm, sid).get("tokens") or {}).items():
+            if t.get("name") == name:
+                return k
+        problem(f"no token called {name!r} on {sid}")
+        return None
+
+    def link(self, to):
+        for k, p in (scene(self.dm, self.at).get("props") or {}).items():
+            if p.get("to") == to:
+                return k
+        problem(f"no way from {self.at} to {to}")
+        return None
+
+    def to(self, sid, why=""):
+        k = self.link(sid)
+        if k:
+            self.go(k, why)
+        if self.at != sid:
+            problem(f"party didn't reach {sid} (still on {self.at})")
+
+    def decide(self, part, go=True, roller=None, skill=None, dc=None, expr="1d20+3"):
+        """The DM answers the ask-first trigger(s) with `part` in the name: roll if asked, then set it off or skip it."""
+        hits = [(k, t) for k, t in self.pending() if part in t["name"]]
+        if not hits:
+            problem(f"expected a 'your call' pop-up for {part!r} on {self.at}, there wasn't one")
+            return False
+        for k, tr in hits:
+            ok = go
+            if go and dc:
+                who = roller or self.heroes[0]
+                who.roll(expr, skill or tr["name"])
+                total = last_roll(self.dm, who)
+                ok = total is None or total >= dc
+                self.dm.say(f"{tr['name']}: {'that works' if ok else 'not quite'}.")
+            self.dm.act("trig_go", sc=self.at, id=k, **({} if ok else {"skip": True}))
+            note(f"DM {'set off' if ok else 'skipped'} trigger '{tr['name']}'")
+            pause()
+        return True
+
+    def skip_all(self, why=""):
+        for k, tr in self.pending():
+            self.dm.act("trig_go", sc=self.at, id=k, skip=True)
+            note(f"DM skipped trigger '{tr['name']}' {why}")
+        pause(0.5)
+
+    def has_item(self, name):
+        items = _by_id(camp(self.dm).get("items"))
+        it = next((i for i in items.values() if i.get("name") == name), None)
+        if not it:
+            problem(f"item {name!r} isn't in the file")
+        elif not it.get("given"):
+            problem(f"the party should have {name!r} by now, but it wasn't given")
+        else:
+            note(f"party has: {name}")
+
     def short_rest(self):
         for h in self.heroes:
             cid = self.cids.get(h.pid)
@@ -455,123 +519,176 @@ def play(table):
     dm, (kira, bram, wren) = table.dm, table.heroes
     T = table
 
-    # 1. The Lamplit Quill: the party meets in the common room.
+    # ======== Session 1: the Lamplit Quill, the rats, that night ========
     if T.at != "lamplitquill":
         T.show("lamplitquill")
-    dm.say("Welcome to Candlekeep. You've each paid your way in and ended up at the Lamplit Quill. Rain on the windows, a fire going.")
+    dm.say("Welcome to Candlekeep. Brother Edric wrote down your regrets at the gate. Now: the Lamplit Quill, rain on the windows.")
     T.party_to(8, 3, "the bar")
     T.heroes_say("I'll take a seat near the fire and listen.", "Ale. A big one.", "*eyes the coin purses*")
     T.use(kira, x=8, y=1)                                       # the brass candle
-    T.use(bram, tok="lamplitquit047")                           # talk to Orrin
-    dm.say("Orrin smiles and slides a bowl of stew across to you.")
-    T.use(wren, x=14, y=13)                                     # the traveller's table (gives coin + note)
-    wren.say("Ooh, someone left a note.")
-    T.reveal("lamplitquit062")                                  # Pell turns up
-    dm.say("A thin young man pushes in from the rain. That's Pell, Orrin's nephew.")
-    T.use(kira, tok="lamplitquit062")
-    dm.say("Orrin: 'Something's in my cellar. Rats, big ones. I'll pay you in board and beer.'")
-    T.heroes_say("We'll handle it.", "Rats? Easy.", "")
-    T.go("lamplitquip038", "(down to the cellar)")
-
-    # 2. The cellar: rats.
+    T.use(bram, tok=T.tid("Orrin Vale"))                        # talk to Orrin
+    T.use(wren, x=14, y=13)                                     # the traveller's table (coin + note)
+    T.use(kira, tok=T.tid("Dwarf cartographer (Odo)"))          # the bet isn't on yet
+    T.decide("Settle the dwarves' bet", go=False)
+    T.use(wren, tok=T.tid("Pip"))
+    dm.say("Orrin: 'Something's in my cellar. Free meals for a tenday and ten gold each.'")
+    T.to("quillcellar", "(down to the cellar)")
     T.party_to(3, 4, "the cellar foot")
     T.use(bram, x=5, y=3)                                       # the lantern
     T.use(wren, x=10, y=3)                                      # leaning on the casks (ask)
-    T.dm_calls(wren, "Leaning on the casks")
-    T.use(kira, x=3, y=8)                                       # search the shelves (Investigation 12)
-    T.dm_calls(kira, "Investigation", 12, "1d20+5")
-    T.fight(["quillcellat043", "quillcellat044", "quillcellat045"])
+    T.decide("Leaning on the casks", roller=wren, skill="Dex save", dc=10, expr="1d20+3")
+    T.use(kira, x=3, y=8)                                       # search the shelves
+    T.decide("Search the shelves", roller=kira, skill="Investigation", dc=12, expr="1d20+5")
+    T.fight([T.tid("Giant rat 1"), T.tid("Giant rat 2"), T.tid("Giant rat 3")])
     T.use(wren, x=4, y=11)                                      # the nest
+    T.has_item("A child's carved wooden soldier")
     T.use(bram, x=15, y=8)                                      # listen at the old wall
-    T.dm_calls(bram, "Perception", 10, "1d20+3")
-    T.use(kira, x=15, y=5)                                      # the old wall (Investigation 13)
-    T.dm_calls(kira, "Investigation", 13, "1d20+5")
-    T.fight(["quillcellat046", "quillcellat047"])
+    T.decide("Listen at the old wall", roller=bram, skill="Perception", dc=10)
+    T.use(kira, x=15, y=5)                                      # the old wall
+    T.decide("The old wall", roller=kira, skill="Investigation", dc=13, expr="1d20+5")
+    T.fight([T.tid("Giant rat 4"), T.tid("Giant rat 5")])
     T.use(wren, x=17, y=6)                                      # the dusty niche
     T.use(bram, x=15, y=9)                                      # seal the crack
-    T.dm_calls(bram, "Athletics", 10, "1d20+5")
+    T.decide("Seal the crack", roller=bram, skill="Athletics", dc=10, expr="1d20+5")
     T.short_rest()
-    T.go("quillcellap002", "(back up to the Quill)")
-    dm.say("Orrin is grateful. Next morning, the keep is talking about the old well.")
+    T.to("lamplitquill", "(back up to the Quill)")
+    T.use(kira, x=2, y=1)                                       # the stairs to the guest rooms
+    T.decide("That night")
+    wren.say("There's a little J cut under this soldier's foot.")
 
-    # 3. Candlekeep and the old well.
-    T.go("lamplitquip001", "(out into Candlekeep)")
+    # ======== Session 2: the well, making peace, the lost soldier, the evening ========
+    T.to("candlekeep", "(out into the courtyard)")
     T.party_to(23, 21, "the courtyard")
-    T.dm_calls(None)                                            # morning read-aloud (ask-first)
-    T.use(bram, tok="candlekeept029")                           # the horses
-    T.dm_calls(bram, "Animal Handling", 12, "1d20+1")
-    T.use(wren, tok="candlekeept040")                           # Tam in the hayloft
+    T.decide("Morning read-aloud")
+    T.use(bram, tok=T.tid("Horse"), via=[(32, 16), (33, 16), (35, 15)])
+    T.decide("The horses", roller=bram, skill="Animal Handling", dc=12, expr="1d20+1")
+    T.use(wren, tok=T.tid("Tam"), via=[(34, 16)])
     T.use(kira, x=24, y=19)                                     # the old well
-    dm.say("The Brother of the well asks if someone will go down on a rope.")
-    T.go("candlekeepp043", "(down the well)")
+    T.skip_all("(it's morning: the evening read-aloud waits)")
+    T.to("wellshaft", "(down the well)")
     T.party_to(4, 6, "the rope")
-    T.dm_calls(bram, "Dex save", 12, "1d20+1")
-    T.party_to(8, 7, "the bottom")
-    T.fight(["wellshaftt010", "wellshaftt011", "wellshaftt012"])
-    T.use(wren, tok="wellshaftt009")                            # the goat's collar
-    T.go("wellshaftp003", "(back up)")
+    T.decide("The rope frays", roller=bram, skill="Dex save", dc=12, expr="1d20+1")
+    T.party_to(8, 7, "the side tunnel")
+    T.fight([T.tid("Stirge 1"), T.tid("Stirge 2")])
+    T.use(wren, tok=T.tid("Goat carcass"))
+    T.has_item("Small brass goat bell")
+    T.to("candlekeep", "(back up)")
+    dm.say("Brenna pays up and hands you Biscuit. Merrow and Dunn are glaring at each other across the yard.")
+    T.use(kira, tok=T.tid("Merrow"), via=[(16, 15), (15, 15), (14, 15)])
+    T.decide("Merrow (Insight 12)", roller=kira, skill="Insight", dc=12, expr="1d20+1")
+    T.heroes_say("He's not angry. He misses that goat.", "Dunn. Over here. Now.", "Her name was Parsnip, wasn't it?")
+    T.use(wren, tok=T.tid("Sister Hesk (letters)"))
+    T.use(wren, tok=T.tid("Jory Haddon"), via=[(16, 15), (15, 15), (13, 15)])
+    T.decide("Give Jory back his soldier")
+    T.party_to(24, 20, "the well at dusk")
+    T.decide("Evening in the courtyard")
+    dm.say("Level 2!")
 
-    # 4. The sea tower.
-    T.go("candlekeepp055", "(up to the wall walkway)")
+    # ======== Session 3: the bet, the ask, the sea tower ========
+    T.reveal(T.tid("Brother Callum"))
+    T.use(bram, tok=T.tid("Brother Callum"))
+    T.to("lamplitquill", "(Captain Marr is shouting in the Quill)")
+    T.reveal(T.tid("Captain Ysolde Marr"))
+    T.use(kira, tok=T.tid("Captain Ysolde Marr"))
+    T.decide("Back at the Quill", go=False)                     # not yet: that's after the cove
+    T.use(wren, tok=T.tid("Dwarf cartographer (Odo)"))
+    T.decide("Settle the dwarves' bet", go=False)               # they take the bet; pay-off later
+    T.to("candlekeep", "(back out)")
+    T.to("seatower", "(up to the wall walkway)")
     T.party_to(26, 6, "the walkway")
-    T.go("seatowerp007", "(into the sea tower)")
-    T.go("towerbasep003", "(up to the keeper's room)")
-    T.use(kira, x=11, y=9)                                      # the window over the cove
-    T.dm_calls(kira, "Perception", 12, "1d20+3")
-    T.go("towerkeepep003", "(up to the lamp room)")
-    T.use(bram, tok="towerlampt008")                            # Aldous's cup
+    T.use(kira, tok=T.tid("Sister Oona"))
+    T.party_to(11, 5, "the parapet by the tower")
+    T.decide("Look down the coast", roller=wren, skill="Perception", dc=12, expr="1d20+3")
+    T.to("towerbase", "(into the sea tower)")
+    T.to("towerkeeper", "(up to the keeper's room)")
+    T.to("towerlamp", "(up to the lamp room)")
+    T.use(bram, tok=T.tid("Aldous"))
     T.use(kira, x=7, y=6)                                       # light the lamp
-    T.dm_calls(kira, "Intelligence", 10, "1d20+3")
-    T.go("towerlampp001", "(back down)")
-    T.go("towerkeepep001", "(down to the storeroom)")
-    T.go("towerbasep002", "(down to the smugglers' cove)")
+    T.decide("Light the lamp", roller=kira, skill="Intelligence", dc=10, expr="1d20+3")
+    T.to("towerkeeper", "(back down to keep watch)")
+    T.use(kira, x=11, y=9)                                      # the window over the cove
+    T.decide("The window over the cove")
 
-    # 5. The smugglers' cove.
+    # ======== Session 4: the cove, back at the Quill, Pell, setting out ========
+    T.to("towerbase", "(down to the storeroom)")
+    T.to("smugglerscove", "(down the cliff path)")
     T.party_to(5, 6, "the slick path")
-    T.dm_calls(wren, "Acrobatics", 12, "1d20+5")
+    T.decide("Slick path (Acrobatics", roller=wren, skill="Acrobatics", dc=12, expr="1d20+5")
     T.party_to(8, 12, "the lower path")
-    T.dm_calls(wren, "Acrobatics", 12, "1d20+5")
+    T.decide("Slick path, lower", roller=wren, skill="Acrobatics", dc=12, expr="1d20+5")
     T.party_to(19, 14, "the cave mouth")
-    dm.say("Dessa Rook: 'Turn around, scholars. This isn't your business.'")
-    T.heroes_say("It is now.", "Hammer says otherwise.", "Can we talk about this?")
-    T.fight(["smugglersct026", "smugglersct027", "smugglersct028", "smugglersct029", "smugglersct025"], rounds=5)
+    dm.say("Dessa Rook: 'Friend. You're a long way from the tavern.'")
+    T.fight([T.tid("Smuggler 1"), T.tid("Smuggler 2")], rounds=4)
+    T.use(bram, tok=T.tid("Dessa Rook"))
+    T.decide("Dessa offers a deal")
+    T.has_item("Dessa's slip (Thune's tally)")
+    T.heroes_say("You're coming with us.", "Drop the blade.", "")
     T.use(bram, x=29, y=7)                                      # the crates
     T.short_rest()
-    T.go("smugglerscp001", "(back up into the tower)")
-    T.go("towerbasep001", "(out to the walkway)")
-    T.go("seatowerp009", "(back to Candlekeep)")
-
-    # 6. The coast road.
-    T.go("candlekeepp057", "(out the gate, onto the coast road)")
+    T.to("towerbase", "(back up into the tower)")
+    T.to("seatower", "(out to the walkway)")
+    T.to("candlekeep", "(back to Candlekeep)")
+    T.reveal(T.tid("Brother Anselm"))
+    T.use(kira, tok=T.tid("Brother Anselm"))
+    T.to("lamplitquill", "(the Quill, the night after the cove)")
+    T.use(wren, tok=T.tid("Captain Ysolde Marr"))
+    T.decide("Back at the Quill")
+    T.use(kira, tok=T.tid("Dwarf cartographer (Odo)"))
+    T.decide("Settle the dwarves' bet")
+    T.has_item("Brindle and Odo's road map")
+    T.reveal(T.tid("Pell"))
+    T.use(kira, tok=T.tid("Pell"))
+    T.to("candlekeep", "(to the wall, to look at the camp)")
+    T.reveal(T.tid("Garrick"), T.tid("Thune's tough 1"), T.tid("Thune's tough 2"))
+    dm.say("Garrick: 'A hundred by the end of the tenday. Or his hands.'")
+    T.reveal(T.tid("Sister Ilvra"))
+    T.use(wren, tok=T.tid("Brother Edric (gatekeeper)"), via=[(24, 25), (24, 26), (24, 27)])
+    T.to("coastroad", "(down the cliff road)")
     T.party_to(21, 4, "the road")
+    T.party_to(14, 7, "the waystone")
+    T.decide("Ride home: Thune's men", go=False)                # that's for the way back
     T.party_to(29, 8, "the Two Oxen")
+    T.decide("Ride home: the Two Oxen", go=False)
     T.party_to(22, 11, "the bend")
-    T.dm_calls(None)                                            # road event: broken cart (ask)
-    T.party_to(9, 18, "the woods")
-    T.dm_calls(None)                                            # road event: wolves (ask)
-    T.fight(["coastroadt025", "coastroadt026"])
-    T.go("coastroadp002", "(on to Beregost)")
+    T.decide("broken cart", go=False)
+    T.party_to(9, 18, "the roadside camp")
+    T.decide("wolves")
+    T.fight([T.tid("Wolf 1"), T.tid("Wolf 2")])
 
-    # 7. Beregost: Ilsa, the guild office and Thune.
+    # ======== Session 5: Beregost, Maud's favour, Thune, the ride home ========
+    T.to("beregost", "(on to Beregost)")
     T.party_to(24, 5, "the square")
     T.party_to(16, 26, "Ilsa's door")
-    T.reveal("beregostt045")
-    dm.say("Ilsa opens the door a crack. She's been crying.")
-    T.go("beregostp027", "(the merchants' guild office)")
+    T.use(kira, tok=T.tid("Harl Brask (smith)"), via=[(30, 19), (30, 20), (30, 21)])
+    T.decide("The rush order")                                # (a failed roll still gets it, for 6 gp)
+    T.has_item("Maud's father's anvil")
+    T.reveal(T.tid("Guild clerk (Maud Ferrow)"))
+    T.use(wren, tok=T.tid("Guild clerk (Maud Ferrow)"))
+    T.decide("Maud's favour done")
+    T.has_item("Guild loan record (copy)")
+    T.has_item("Guild office key")
+    T.to("guildoffice", "(a look at the originals)")
     T.party_to(4, 9, "the street door")
-    T.dm_calls(wren, "Stealth", 13, "1d20+7")
-    T.use(wren, x=7, y=3)                                       # pick the lock
-    T.dm_calls(wren)                                            # (lock picked)
-    T.use(kira, x=12, y=2)                                      # search the records
-    T.dm_calls(kira, "Investigation", 13, "1d20+5")
-    T.go("guildofficp002", "(back out)")
-    T.go("beregostp024", "(Thune's counting house)")
+    T.skip_all("(they have a key)")
+    T.to("beregost", "(back out)")
+    T.to("countinghouse", "(Thune's counting house)")
     T.party_to(4, 6, "the front desk")
-    dm.say("Varro Thune looks up from his ledger. 'You must be the scholars. Sit.'")
-    T.heroes_say("We know about the debt.", "And the thugs.", "And the second ledger.")
-    T.use(wren, x=16, y=8)                                      # the strongbox
-    T.dm_calls(wren, "Sleight of Hand", 13, "1d20+7")
-    dm.say("End of Chapter 1. Thanks for playing!")
+    dm.say("Varro Thune looks up from his ledgers and smiles.")
+    T.heroes_say("We have the guild's loan book.", "And your tally from a smuggler's boat.", "Tear it up.")
+    dm.say("Thune folds. He tears up Pell's debt, and he is not smiling now.")
+    T.to("beregost", "(out)")
+    T.to("coastroad", "(the ride home)")
+    T.party_to(15, 8, "the waystone")
+    T.decide("Ride home: Thune's men")
+    T.fight([T.tid("Thune's tough 1"), T.tid("Thune's tough 2")])
+    T.party_to(29, 8, "the Two Oxen")
+    T.decide("Ride home: the Two Oxen")
+    T.to("candlekeep", "(home, after dark)")
+    T.reveal(T.tid("Old Fenn"))
+    T.to("lamplitquill", "(the Quill)")
+    T.reveal(T.tid("Pell (home again)"))
+    T.use(bram, tok=T.tid("Pell (home again)"))
+    dm.say("Level 3. End of Chapter 1. Thanks for playing!")
 
 
 def main():
