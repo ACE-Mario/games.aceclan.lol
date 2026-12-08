@@ -97,7 +97,7 @@ DM_PROPS = ("trap",)                                # players never get these, u
 # The DM's list of ready tokens to drag onto the map, by kind. A campaign starts with a few of each.
 LIB_CATS = ("enemy", "boss", "npc")
 LIB_COLOUR = {"enemy": "#e5484d", "boss": "#8e4ec6", "npc": "#2f9e44"}
-LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img", "voice", "npc", "icon")
+LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img", "voice", "npc", "icon", "model")
 NPC_KEYS = (("race", 20), ("age", 10), ("job", 20), ("look", 200), ("quirk", 200), ("motive", 200), ("secret", 200))  # the NPC generator's words
 MAX_LIB = 200
 STARTER_LIB = (                   # name, kind, HP, AC, initiative bonus, size
@@ -1682,6 +1682,9 @@ class Tabletop:
         if "icon" in d:                                 # a game-icons.net icon when it has no picture: a name, "none", or "" (match its name)
             ic = str(d["icon"] or "")[:60]
             t["icon"] = ic if re.fullmatch(r"[a-z0-9-]*", ic) else ""
+        if "model" in d:                                # which 3D creature the Hangout's Walk-in Dungeon shows ("" = guess from its name)
+            mo = str(d["model"] or "")[:20]
+            t["model"] = mo if re.fullmatch(r"[a-z]*", mo) else ""
         if "ac2" in d:                                  # the aura's colour
             t["ac2"] = colour(d["ac2"], "#ffd43b")
         if dm and "stats" in d:                         # a monster's stat block (only the DM gets it)
@@ -1693,7 +1696,7 @@ class Tabletop:
                 abil = [num(v, 1, 30) for v in abil[:6]]
                 t["stats"] = {"abil": [10 if v is None else v for v in abil] + [10] * (6 - len(abil)),
                               **{k: text(st.get(k), n) for k, n in (("speed", 80), ("skills", 300), ("saves", 200),
-                                 ("senses", 300), ("langs", 200), ("cr", 10), ("traits", 3000), ("actions", 3000))}}
+                                 ("senses", 300), ("langs", 200), ("cr", 10), ("traits", 6000), ("actions", 6000))}}
         if dm:
             if "voice" in d:                            # how an NPC talks: a reminder for the DM, never sent to players
                 t["voice"] = line(d["voice"], 150)
