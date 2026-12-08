@@ -1769,6 +1769,23 @@
     action("map_set", payload);
   }
 
+  // The generators (gen/*.js): they make scenes in the page and the server adds them in one go ("gen_add").
+  function openGenerator() {
+    const ctx = {
+      get S() { return S; }, scene: scene(), note, isDm: isDm(),
+      send: data => new Promise(done => {
+        if (!socket) return done({ error: "Not connected." });
+        socket.timeout(30000).emit("action", { type: "gen_add", ...data }, (err, res) => done(err ? { error: "The server didn't answer. Try again." } : res || {}));
+      }),
+      go: (before, tries = 0) => {                // show the first new scene (its state can arrive just after the reply)
+        const sc = S && S.scenes.find(x => !before.has(x.id));
+        if (sc) { viewSc = sc.id; renderAll(); fitView(); }
+        else if (tries < 30) setTimeout(() => ctx.go(before, tries + 1), 100);
+      },
+    };
+    window.ACEGen.open(ctx);
+  }
+
   function sendTiles(edits, record = true) {
     const sc = scene();
     if (!sc || !edits.length) return;
@@ -3382,6 +3399,11 @@
       gen.append(l);
     }
     box.append(gen, make, p("Only you can see the traps and which doors are locked. Players find out the hard way."));
+    if (window.ACEGen) {                     // gen/core.js: whole dungeons, towns and wilds, with monsters, loot and triggers
+      const g = btn("✨ Generate a dungeon, town or wilderness…", "btn primary small-btn", () => openGenerator());
+      g.style.marginTop = "4px";
+      box.append(g);
+    }
     const r2 = row();
     r2.append(btn("Import a map picture", "btn small-btn", () => importMap(sc)));
     if (sc.img) r2.append(btn("Take the picture off", "btn small-btn", () => action("scene_img", { sc: sc.id, src: "" })));
