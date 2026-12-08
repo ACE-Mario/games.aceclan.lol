@@ -1,0 +1,1143 @@
+// The Card Room: Ace Poker Night and Canasta played on 3D felt tables. Two oval poker tables (up to 9 chairs) and two
+// square canasta tables (4 chairs). Sit in a chair to take a seat (sitting at an empty table opens a game there), and
+// the cards, chips, pots and melds are dealt onto the felt for everyone in the room to see. Your own cards come up in
+// a hand strip at the bottom of the screen, and the HUD on the right has the moves (fold, call, raise; draw, take the
+// pile, meld, discard). Fill with bots works from the HUD; bots and people who play from the page or Discord sit at the
+// table as stand-in characters. G opens the full 2D game (options, the log, the admin panel) over the room.
+//
+// Shared state: server/games/cardroom.py (room "hangout-cards": which game room each table plays). Each table's game
+// is an ordinary poker / canasta room (server/games/poker.py, canasta.py), joined with watch: true (server.py) so
+// walking in doesn't take a seat; if you already have a seat there (from the page or Discord) you get it back.
+// Built the same way as the Town of ACE Square (rooms/townsquare.js).
+
+const W = 22, D = 18, H = 4.6;
+const CARDS = "hangout-cards";
+const TOP = 0.78;                                  // felt height
+const CW = 0.11, CH = 0.155, CT = 0.0022;          // a card (a bit bigger than real, so it reads across the room)
+const STAD = { a: 0.85, r: 0.9 };                  // poker felt: a stadium, straight half-length a, round ends radius r
+const SQ = 0.95;                                   // canasta felt half-size
+const TDEF = [
+  { id: "p1", game: "poker", name: "Poker table 1", x: -5, z: -3, chairs: 9 },
+  { id: "p2", game: "poker", name: "Poker table 2", x: 5, z: -3, chairs: 9 },
+  { id: "c1", game: "canasta", name: "Canasta table 1", x: -5.5, z: 4, chairs: 4 },
+  { id: "c2", game: "canasta", name: "Canasta table 2", x: 5.5, z: 4, chairs: 4 },
+];
+const GAME_NAME = { poker: "Ace Poker Night", canasta: "Canasta" };
+const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
+const RANK_TXT = r => (r === "T" ? "10" : r);
+const WILD = c => /^(JK|2)/.test(c);
+
+// The avatar module main.js already loaded (same URL, so the character models are shared, not loaded twice).
+const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
+  || new URL("../avatar.js?v=20261206a", import.meta.url).href;
+const AV = await import(avatarUrl);
+
+/** The address of a game's page: games live in category folders (shared/paths.js: poker is /cards-and-boards/poker/). */
+function gameUrl(id, params) {
+  let u;
+  try { u = window.AcePaths && window.AcePaths.path ? new URL(window.AcePaths.path(id), location.href) : null; } catch { u = null; }
+  if (!u) u = new URL(`../cards-and-boards/${id}/`, location.href);
+  for (const [k, v] of Object.entries(params || {})) u.searchParams.set(k, v);
+  return u.href;
+}
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => Number(n || 0).toLocaleString("en-AU");
+
+export default {
+  id: "cardroom",
+  name: "Card Room",
+  build(kit) {
+    const { THREE } = kit;
+    const mobile = kit.mobile, low = kit.quality === "low";
+    const me = () => kit.me();
+    let inside = false;
+    const N = { sq: null, st: null, err: "" };
+    const ui = { focus: null, sel: new Set(), target: null, sitting: null, raise: null };
+    const stand = new Map();                        // "table:player id" -> stand-in avatar sitting in a chair
+
+    // ---- The room: dark wood, deep green walls, warm lamps over the felts (matte: nothing glossy) ---------------------
+    kit.sky("#0d0b09", [22, 48]);
+    kit.room({ w: W, d: D, h: H,
+      floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.88 }),
+      wallMaterial: new THREE.MeshStandardMaterial({ color: "#2a3a31", roughness: 0.95 }),
+      ceiling: "#15110d", trim: "#8a7246", shine: 0.04 });
+    kit.music("casino");
+    kit.probe({ x: 0, y: 1.8, z: 0, intensity: 0.32 });
+    const hall = kit.engine.hasArea("hallway");
+    kit.door({ to: hall ? "hallway" : "lounge", id: "cardroom.main", x: 0, z: D / 2, facing: Math.PI, color: "#c9a45a" });
+    kit.spawn({ x: 0, z: D / 2 - 2.2, facing: Math.PI });
+
+    kit.light({ type: "hemi", color: "#ffe9cc", ground: "#2a1c12", intensity: mobile ? 1.7 : 1.35 });
+    kit.light({ type: "sun", color: "#fff0d8", intensity: 0.7, x: 3, y: 12, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 13 });
+    for (const d of TDEF) kit.light({ type: "point", color: "#ffd6a0", intensity: mobile ? 14 : 16, distance: 7, x: d.x, y: 2.35, z: d.z, important: true });
+
+    // wainscot to 1.1 m with a dull brass rail
+    const DOOR_HALF = 1.6, southW = W / 2 - DOOR_HALF;
+    for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [-(DOOR_HALF + southW / 2), D / 2 - 0.06, southW, 0.12], [DOOR_HALF + southW / 2, D / 2 - 0.06, southW, 0.12],
+      [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
+      kit.box({ x, z, w, d, h: 1.1, color: "#2b1c12", shadow: false });
+      kit.box({ x, z, w: w === 0.12 ? 0.15 : w, d: d === 0.12 ? 0.15 : d, y: 1.1, h: 0.04, color: "#8a7246", shadow: false });
+    }
+    for (const z of [-4.5, 0, 4.5]) kit.box({ x: 0, z, y: H - 0.28, w: W, d: 0.26, h: 0.28, color: "#1a140f", shadow: false });
+
+    // the bar along the north wall, with bottles (watchers can lean on it)
+    kit.box({ x: 0, z: -D / 2 + 1.0, w: 6.4, d: 0.7, h: 1.05, color: "#3a2416", solid: true });
+    kit.box({ x: 0, z: -D / 2 + 1.0, y: 1.05, w: 6.6, d: 0.82, h: 0.06, color: "#5a3a22" });
+    kit.box({ x: 0, z: -D / 2 + 0.25, y: 1.4, w: 6, d: 0.3, h: 0.04, color: "#4a3020" });
+    kit.box({ x: 0, z: -D / 2 + 0.25, y: 2.0, w: 6, d: 0.3, h: 0.04, color: "#4a3020" });
+    const bottleCols = ["#3f6b3a", "#7a3b1e", "#2f4a6b", "#8a6a2a", "#5a2a3a", "#c8b48a"];
+    for (let i = 0; i < (low ? 10 : 22); i++) {
+      const row = i % 2, x = -2.8 + (i * 0.53) % 5.6;
+      kit.cyl({ x, z: -D / 2 + 0.25, y: row ? 2.02 : 1.42, r: 0.05, h: 0.26 + (i % 3) * 0.04, sides: 10, color: bottleCols[i % bottleCols.length], shadow: false });
+    }
+    for (const x of [-2.4, -0.8, 0.8, 2.4]) {
+      kit.cyl({ x, z: -D / 2 + 1.75, r: 0.03, h: 0.72, sides: 8, color: "#2a2a2a", solid: false });
+      kit.cyl({ x, z: -D / 2 + 1.75, y: 0.72, r: 0.2, h: 0.06, sides: 16, color: "#5a1d24" });
+      kit.seat({ x, z: -D / 2 + 1.75, h: 0.78, facing: Math.PI, label: "Sit at the bar" });
+    }
+    kit.text({ text: "CARD ROOM", w: 4.2, h: 0.62, size: 110, color: "#d8b46a", x: 0, y: 3.15, z: -D / 2 + 0.1, lit: true });
+    // sofas for watchers along the side walls, plants in the corners
+    for (const [x, z, ry] of [[-W / 2 + 0.7, 0.6, Math.PI / 2], [W / 2 - 0.7, 0.6, -Math.PI / 2]]) {
+      kit.prop("loungeSofa", { x, z, ry, scale: 2.2, colors: { carpet: "#4a1f24", wood: "#2a1a10" }, block: { w: 0.9, d: 2.0, h: 0.45 } });
+      for (const dz of [-0.55, 0.55]) kit.seat({ x: x + Math.sign(-x) * 0.05, z: z + dz, h: 0.42, facing: ry, label: "Sit and watch" });
+    }
+    for (const [x, z] of [[-W / 2 + 0.8, -D / 2 + 0.8], [W / 2 - 0.8, -D / 2 + 0.8], [-W / 2 + 0.8, D / 2 - 0.8], [W / 2 - 0.8, D / 2 - 0.8]]) kit.prop("pottedPlant", { x, z, scale: 2.3 });
+
+    // ---- Shared bits: card faces, chairs, chips ----------------------------------------------------------------------
+    const cardGeo = new THREE.BoxGeometry(CW, CT, CH);
+    const edgeMat = new THREE.MeshStandardMaterial({ color: "#f2ede2", roughness: 0.9 });
+    const backMat = new THREE.MeshStandardMaterial({ map: cardBack(THREE), roughness: 0.85 });
+    const faceMats = new Map();
+    const faceMat = code => {
+      const k = code.startsWith("JK") ? "JK" : code.slice(0, 2);
+      if (!faceMats.has(k)) faceMats.set(k, new THREE.MeshStandardMaterial({ map: cardFace(THREE, k), roughness: 0.85 }));
+      return faceMats.get(k);
+    };
+    const chipGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.009, low ? 10 : 16);
+    const chipMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: "#ffd27a", transparent: true, opacity: 0, depthWrite: false });
+    const wood = new THREE.MeshStandardMaterial({ color: "#3a2416", roughness: 0.8 });
+    const leather = new THREE.MeshStandardMaterial({ color: "#3b1418", roughness: 0.75 });
+    const chairMat = new THREE.MeshStandardMaterial({ color: "#4a1c20", roughness: 0.8 });
+
+    // ---- Tables ---------------------------------------------------------------------------------------------------------
+    const tables = TDEF.map(d => makeTable(d));
+
+    function makeTable(d) {
+      const poker = d.game === "poker";
+      let T = null;                                       // this table (filled in at the end; closures below use it later)
+      const g = new THREE.Group();
+      g.position.set(d.x, 0, d.z);
+      kit.add(g);
+      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+      const felt = new THREE.MeshStandardMaterial({ map: feltTex(THREE, poker), roughness: 1 });
+      if (poker) {
+        const shape = r => { const s = new THREE.Shape(); s.absarc(STAD.a, 0, r, -Math.PI / 2, Math.PI / 2, false); s.absarc(-STAD.a, 0, r, Math.PI / 2, Math.PI * 1.5, false); return s; };
+        const ext = (r, h) => { const geo = new THREE.ExtrudeGeometry(shape(r), { depth: h, bevelEnabled: false, curveSegments: low ? 12 : 24 }); geo.rotateX(-Math.PI / 2); return geo; };
+        const railShape = shape(STAD.r + 0.15);                                       // padded rail: a ring round the felt
+        railShape.holes.push(shape(STAD.r - 0.01));
+        const railGeo = new THREE.ExtrudeGeometry(railShape, { depth: 0.075, bevelEnabled: false, curveSegments: low ? 12 : 24 });
+        railGeo.rotateX(-Math.PI / 2);
+        add(railGeo, leather, 0, TOP - 0.035, 0);
+        const top = add(ext(STAD.r, 0.022), felt, 0, TOP - 0.01, 0);
+        fixFeltUV(top.geometry, (STAD.a + STAD.r) * 2, STAD.r * 2);
+        add(ext(STAD.r - 0.05, 0.12), wood, 0, TOP - 0.18, 0);
+        for (const x of [-STAD.a, STAD.a]) add(new THREE.CylinderGeometry(0.1, 0.16, TOP - 0.18, 12), wood, x, (TOP - 0.18) / 2, 0);
+        kit.block({ x: d.x, z: d.z, w: (STAD.a + STAD.r) * 2 + 0.2, d: STAD.r * 2 + 0.2, h: TOP + 0.04 });
+      } else {
+        add(new THREE.BoxGeometry(SQ * 2 + 0.24, 0.08, SQ * 2 + 0.24), leather, 0, TOP - 0.05, 0);
+        add(new THREE.BoxGeometry(SQ * 2, 0.02, SQ * 2), felt, 0, TOP + 0.0, 0);
+        add(new THREE.BoxGeometry(SQ * 2 - 0.1, 0.1, SQ * 2 - 0.1), wood, 0, TOP - 0.13, 0);
+        add(new THREE.CylinderGeometry(0.1, 0.1, TOP - 0.18, 12), wood, 0, (TOP - 0.18) / 2, 0);
+        add(new THREE.CylinderGeometry(0.4, 0.45, 0.05, 20), wood, 0, 0.025, 0);
+        kit.block({ x: d.x, z: d.z, w: SQ * 2 + 0.3, d: SQ * 2 + 0.3, h: TOP + 0.04 });
+      }
+      // the lamp over the table (a steady warm glow: no flicker)
+      add(new THREE.CylinderGeometry(0.008, 0.008, H - 2.55, 6), kit.mat("#222"), 0, 2.55 + (H - 2.55) / 2, 0);
+      add(new THREE.CylinderGeometry(0.16, poker ? 0.55 : 0.42, 0.28, 24, 1, true), new THREE.MeshStandardMaterial({ color: "#1f3a2c", roughness: 0.8, side: THREE.DoubleSide }), 0, 2.55, 0);
+      const bulb = new THREE.Mesh(new THREE.CircleGeometry(poker ? 0.5 : 0.38, 24), kit.glow("#ffe2b0", 0.7));
+      bulb.rotation.x = Math.PI / 2; bulb.position.set(0, 2.43, 0); bulb.userData.noShadow = true; g.add(bulb);
+
+      // chairs: where they stand (world), their facing and the spots in front of them on the felt (local)
+      const spots = [];
+      for (let i = 0; i < d.chairs; i++) spots.push(poker ? stadSpot((i + 0.5) / d.chairs) : sqSpot(i));
+      const chairs = spots.map((sp, i) => {
+        const cx = d.x + sp.cx + sp.nx * (poker ? STAD.r + 0.62 : SQ + 0.55), cz = d.z + sp.cz + sp.nz * (poker ? STAD.r + 0.62 : SQ + 0.55);
+        const facing = Math.atan2(-sp.nx, -sp.nz);
+        const cg = new THREE.Group();
+        cg.position.set(cx, 0, cz); cg.rotation.y = facing;
+        const ca = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; cg.add(o); return o; };
+        ca(new THREE.BoxGeometry(0.5, 0.08, 0.48), chairMat, 0, 0.45, 0);
+        ca(new THREE.BoxGeometry(0.5, 0.56, 0.07), chairMat, 0, 0.77, -0.23);
+        for (const lx of [-0.21, 0.21]) for (const lz of [-0.2, 0.2]) ca(new THREE.CylinderGeometry(0.022, 0.018, 0.43, 6), wood, lx, 0.215, lz);
+        kit.add(cg);
+        const use = kit.seat({ x: cx, z: cz, h: 0.49, facing, mesh: cg, r: 0.95, label: "Sit down", onUse: () => chairUse(T, i) });
+        return { x: cx, z: cz, facing, use, sp };
+      });
+      // per-seat plates on the felt (name, points or cards, what they did)
+      const plates = spots.map(sp => {
+        const c = document.createElement("canvas"); c.width = 320; c.height = 96;
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.12), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, depthWrite: false }));
+        m.rotation.order = "YXZ"; m.rotation.set(-Math.PI / 2, Math.atan2(sp.nx, sp.nz), 0);
+        const r = poker ? 0.82 : 0.86;
+        m.position.set(sp.cx + sp.nx * r - (poker ? 0 : sp.nz * 0.0), TOP + 0.024, sp.cz + sp.nz * r);
+        m.userData.noShadow = true;
+        g.add(m);
+        return { c, tex, m, sig: "" };
+      });
+      // the sign over the table: turns to face you
+      const board = kit.canvas({ w: 1.7, h: 0.72, px: 680, x: d.x, y: 3.25, z: d.z, lit: false, draw: (c, w, h) => drawBoard(T, c, w, h) });
+      const turnRing = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 40), ringMat.clone());
+      turnRing.rotation.x = -Math.PI / 2; turnRing.position.y = TOP + 0.022; turnRing.userData.noShadow = true; g.add(turnRing);
+      const button = add(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 20), kit.mat("#f4f1ea", { roughness: 0.6 }), 0, TOP + 0.03, 0);
+      button.visible = false;
+      const chips = new THREE.InstancedMesh(chipGeo, chipMat, 420);
+      chips.count = 0; chips.frustumCulled = false; chips.castShadow = true; chips.receiveShadow = true;
+      chips.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(420 * 3), 3);
+      g.add(chips);
+      const cards = new THREE.Group();
+      g.add(cards);
+      kit.text({ text: d.name.toUpperCase(), w: 1.2, h: 0.16, size: 70, color: "#d8b46a", x: d.x, y: 0.28, z: d.z + (poker ? STAD.r + 0.08 : SQ + 0.13), lit: true });
+      T = { ...d, poker, g, chairs, plates, board, turnRing, button, chips, cards, live: new Map(), sock: null, code: null, v: null, err: "", ring: 0 };
+      return T;
+    }
+
+    // ---- Seat spots (local to the table): the centre of the chair's side and the outward normal ------------------------
+    function stadSpot(f) {
+      const { a, r } = STAD, P = 4 * a + 2 * Math.PI * r;
+      let s = ((f % 1) + 1) % 1 * P;
+      if (s < a) return { cx: s, cz: 0, nx: 0, nz: 1 };
+      s -= a;
+      if (s < Math.PI * r) { const th = Math.PI / 2 - s / r; return { cx: a, cz: 0, nx: Math.cos(th), nz: Math.sin(th) }; }
+      s -= Math.PI * r;
+      if (s < 2 * a) return { cx: a - s, cz: 0, nx: 0, nz: -1 };
+      s -= 2 * a;
+      if (s < Math.PI * r) { const th = -Math.PI / 2 - s / r; return { cx: -a, cz: 0, nx: Math.cos(th), nz: Math.sin(th) }; }
+      s -= Math.PI * r;
+      return { cx: -a + s, cz: 0, nx: 0, nz: 1 };
+    }
+    function sqSpot(i) {                                   // seats 0..3: south, west, north, east (partners face each other)
+      const n = [[0, 1], [-1, 0], [0, -1], [1, 0]][i];
+      return { cx: 0, cz: 0, nx: n[0], nz: n[1] };
+    }
+    // a point on the felt: r out from the spine along the seat's normal, plus t along its tangent (to the seat's right)
+    const at = (sp, r, t = 0) => ({ x: sp.cx + sp.nx * r - sp.nz * t, z: sp.cz + sp.nz * r + sp.nx * t });
+
+    // ---- Connections ----------------------------------------------------------------------------------------------------
+    function connectRoom() {
+      if (N.sq) return;
+      const s = N.sq = kit.live.connect();
+      s.on("connect", () => s.emit("join", { playerId: me().id, name: me().name || "Guest", room: CARDS }, r => {
+        if (r && r.error) { N.err = "The Card Room isn't on this games server yet (it needs a pull and a restart)."; refresh(); }
+      }));
+      s.on("state", st => { N.st = st; N.err = ""; onRoom(); });
+      s.on("connect_error", () => { N.err = "The games server is offline, so the tables can't deal right now."; refresh(); });
+    }
+    function sqAct(type, data = {}) {
+      return new Promise(resolve => {
+        if (!N.sq || !N.sq.connected) { kit.toast("The Card Room isn't connected to the games server."); return resolve(false); }
+        N.sq.timeout(6000).emit("action", { type, ...data }, (err, r) => {
+          if (err) { kit.toast("The games server didn't answer."); return resolve(false); }
+          if (r && r.error) { kit.toast(r.error, 4000); return resolve(false); }
+          resolve(true);
+        });
+      });
+    }
+    function onRoom() {
+      for (const T of tables) {
+        const g = N.st.tables[T.id];
+        if (!g) closeTable(T);
+        else if (g.room !== T.code) openTable(T, g);
+      }
+      refresh();
+    }
+    function openTable(T, g) {
+      closeTable(T);
+      T.code = g.room;
+      const s = T.sock = kit.live.connect();
+      s.on("connect", () => s.emit("join", { playerId: me().id, name: me().name || "Guest", room: g.room, watch: true }, r => {
+        if (r && r.error) {
+          if (/no room|doesn't exist|not found/i.test(r.error)) sqAct("gone", { t: T.id, room: g.room });
+          else kit.toast(r.error, 4000);
+        }
+      }));
+      s.on("state", v => onTable(T, v));
+    }
+    function closeTable(T) {
+      if (T.sock) { T.sock.disconnect(); T.sock = null; }
+      T.code = null; T.v = null;
+      for (const [, m] of T.live) m.removeFromParent();
+      T.live.clear();
+    }
+    function act(T, type, data = {}) {
+      return new Promise(resolve => {
+        if (!T.sock || !T.sock.connected) { kit.toast("Not connected to that table yet."); return resolve(false); }
+        T.sock.timeout(6000).emit("action", { type, ...data }, (err, r) => {
+          if (err) { kit.toast("The games server didn't answer."); return resolve(false); }
+          if (r && r.error) { kit.toast(r.error, 3500); return resolve(false); }
+          resolve(true);
+        });
+      });
+    }
+
+    // ---- What a table's state means -------------------------------------------------------------------------------------
+    const youId = T => (T.v && T.v.you) || me().id;
+    function lobbySeats(T) { return T.v ? (T.v.players || []).filter(p => p.role === "player").slice(0, T.chairs.length) : []; }
+    /** Who sits in each chair: [{ id, name, bot, online }] (null for an empty chair). */
+    function occupants(T) {
+      const v = T.v, out = new Array(T.chairs.length).fill(null);
+      if (!v) return out;
+      if (v.started) (v.seats || []).slice(0, T.chairs.length).forEach((p, i) => { out[i] = p; });
+      else lobbySeats(T).forEach((p, i) => { out[i] = p; });
+      return out;
+    }
+    function myChair(T) {
+      const id = youId(T);
+      const i = occupants(T).findIndex(p => p && p.id === id);
+      return i < 0 ? null : i;
+    }
+    const inGame = T => !!(T.v && T.v.started && !T.v.over);
+    const myTurn = T => !!(T.v && T.v.started && !T.v.over && T.v.mySeat != null && T.v.turn === T.v.mySeat && (T.poker ? T.v.phase === "betting" : T.v.phase !== "between"));
+
+    let lastTurnKey = "";
+    function onTable(T, v) {
+      const prev = T.v;
+      T.v = v;
+      // a new game started (seats shuffle): if you were sitting at this table, move to your new chair
+      const chair = myChair(T);
+      if (ui.sitting && ui.sitting.t === T.id && chair != null && chair !== ui.sitting.chair) sitIn(T, chair, true);
+      if (ui.sitting && ui.sitting.t === T.id && chair == null && prev && v.started === prev.started) ui.sitting = null;
+      if (T.poker && prev && prev.handNo !== v.handNo) ui.raise = null;
+      if (!T.poker && prev && (prev.turn !== v.turn || prev.handNo !== v.handNo)) { if (T === focusT()) { ui.sel.clear(); ui.target = null; } }
+      if (prev && !prev.started && v.started && inside && chair != null) kit.toast(`${GAME_NAME[T.game]} is on at ${T.name}. Good luck!`, 3500);
+      const tk = `${T.id}:${v.handNo}:${v.turn}:${v.phase}`;
+      if (myTurn(T) && tk !== lastTurnKey && inside) { lastTurnKey = tk; chime(); }
+      layTable(T);
+      refresh();
+    }
+
+    // ---- Laying the cards and chips on the felt ---------------------------------------------------------------------------
+    function want(list, key, code, x, z, opts = {}) {
+      list.push({ key, code, x, z, y: opts.y || 0, ry: opts.ry || 0, up: opts.up ?? code !== "??", s: opts.s || 1, tilt: opts.tilt || 0 });
+    }
+    function layTable(T) {
+      const v = T.v, list = [];
+      const occ = occupants(T);
+      const chipList = [];                                     // [x, y, z, color]
+      if (v && v.started) {
+        if (T.poker) layPoker(T, v, list, chipList);
+        else layCanasta(T, v, list);
+      }
+      // reconcile: reuse meshes by key, new ones fly in from the middle of the table
+      const keep = new Set();
+      for (const w of list) {
+        keep.add(w.key);
+        let m = T.live.get(w.key);
+        if (!m) {
+          m = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, backMat, backMat, edgeMat, edgeMat]);
+          m.castShadow = true; m.receiveShadow = true;
+          m.rotation.order = "YXZ";
+          m.position.set(0, TOP + 0.25, 0);
+          m.userData.flip = w.up ? 0 : Math.PI;
+          T.cards.add(m);
+          T.live.set(w.key, m);
+        }
+        const mats = m.material;
+        mats[2] = w.code && w.code !== "??" ? faceMat(w.code) : backMat;
+        m.scale.setScalar(w.s);
+        m.userData.to = { x: w.x, y: TOP + 0.013 + CT / 2 * w.s + w.y, z: w.z, ry: w.ry, flip: w.up ? 0 : Math.PI, tilt: w.tilt };
+      }
+      for (const [k, m] of T.live) if (!keep.has(k)) { m.removeFromParent(); T.live.delete(k); }
+      // chips
+      const col = new THREE.Color(), mtx = new THREE.Matrix4();
+      T.chips.count = Math.min(chipList.length, 420);
+      for (let i = 0; i < T.chips.count; i++) {
+        const [x, y, z, c] = chipList[i];
+        mtx.makeTranslation(x, TOP + 0.016 + y, z);
+        T.chips.setMatrixAt(i, mtx);
+        T.chips.setColorAt(i, col.set(c));
+      }
+      T.chips.instanceMatrix.needsUpdate = true;
+      if (T.chips.instanceColor) T.chips.instanceColor.needsUpdate = true;
+      // the dealer button and the turn ring
+      const turn = v && v.started && !v.over && v.turn != null && (T.poker ? v.phase === "betting" : v.phase !== "between") ? v.turn : null;
+      T.ringTo = turn != null ? 1 : 0;
+      if (turn != null && T.chairs.length > turn) { const p = at(T.chairs[turn].sp, T.poker ? 0.62 : 0.74); T.turnRing.position.x = p.x; T.turnRing.position.z = p.z; }
+      if (T.poker && v && v.started && v.dealer != null && T.chairs[v.dealer]) {
+        const p = at(T.chairs[v.dealer].sp, 0.5, -0.24);
+        T.button.position.set(p.x, TOP + 0.03, p.z); T.button.visible = true;
+      } else T.button.visible = false;
+      // plates
+      occ.forEach((p, i) => drawPlate(T, i, p));
+      T.board.redraw();
+    }
+
+    function stack(list, x, z, n, colors, h0 = 0) {
+      for (let k = 0; k < n; k++) list.push([x, h0 + k * 0.0092, z, colors[Math.floor(k / 5) % colors.length]]);
+    }
+    function layPoker(T, v, list, chipList) {
+      const start = Number((v.options || {}).stack) || 1000, big = v.big || 10;
+      const mine = v.mySeat;
+      (v.table || []).forEach((p, i) => {
+        const ch = T.chairs[i];
+        if (!ch) return;
+        const sp = ch.sp, ry = Math.atan2(sp.nx, sp.nz);
+        if (p.cards) p.cards.forEach((c, k) => {
+          const q = at(sp, 0.6, (k - 0.5) * 0.12);
+          want(list, `h${v.handNo}:${i}:${k}`, c, q.x, q.z, { ry: ry + (k - 0.5) * 0.08, y: k * 0.003, up: c !== "??", s: i === mine ? 1.05 : 1 });
+        });
+        // the seat's points: three little columns (red, blue, black)
+        if (p.chips > 0) {
+          const n = Math.max(1, Math.min(30, Math.ceil(p.chips / start * 12)));
+          const per = Math.ceil(n / 3);
+          for (let c = 0; c < 3; c++) {
+            const q = at(sp, 0.64 - (c === 2 ? 0.06 : 0), 0.24 + (c % 2) * 0.06 + (c === 2 ? 0.03 : 0));
+            stack(chipList, q.x, q.z, Math.max(0, Math.min(per, n - c * per)), [["#b3261e", "#1f4f9e", "#1b1b1b"][c]]);
+          }
+        }
+        if (p.bet > 0) {
+          const q = at(sp, 0.38);
+          stack(chipList, q.x, q.z, Math.max(1, Math.min(12, Math.ceil(p.bet / big))), ["#2f7d3b", "#e8e2d0"]);
+        }
+      });
+      (v.board || []).forEach((c, k) => want(list, `b${v.handNo}:${k}`, c, (k - 2) * 0.14, 0.02, {}));
+      const pot = (v.pot || 0) - (v.table || []).reduce((t, p) => t + (p.bet || 0), 0);
+      if (pot > 0) {
+        const n = Math.max(1, Math.min(60, Math.ceil(pot / big / 1.5)));
+        const per = Math.ceil(n / 5);
+        for (let c = 0; c < 5; c++) stack(chipList, -0.14 + c * 0.065, -0.22 + (c % 2) * 0.03, Math.max(0, Math.min(per, n - c * per)), [["#b3261e", "#1f4f9e", "#1b1b1b", "#2f7d3b", "#e8e2d0"][c]]);
+      }
+    }
+    function layCanasta(T, v, list) {
+      const n = (v.seats || []).length;
+      const mine = v.mySeat;
+      const showAll = (v.phase === "between" || v.over) && v.hands;
+      // hands: a fan in front of each seat (yours face up, everyone's face up between hands)
+      (v.counts || []).forEach((cnt, i) => {
+        const ch = T.chairs[i];
+        if (!ch) return;
+        const sp = ch.sp, ry = Math.atan2(sp.nx, sp.nz);
+        const cards = i === mine && v.hand ? v.hand : showAll ? v.hands[i] : new Array(cnt).fill("??");
+        const k = Math.min(cards.length, 22);
+        const gap = Math.min(0.045, 0.75 / Math.max(1, k));
+        for (let j = 0; j < k; j++) {
+          const t = (j - (k - 1) / 2) * gap;
+          const q = at(sp, 0.74 - Math.abs(t) * 0.12, t);
+          want(list, `h${i}:${j}`, cards[j], q.x, q.z, { ry: ry - t * 0.5, y: j * 0.0012, s: 0.78 });
+        }
+      });
+      // melds: per side, in front of the side's first seat, one column per rank
+      (v.melds || []).forEach((melds, sd) => {
+        const seat = (v.sides && v.sides[sd] ? v.sides[sd][0] : sd);
+        const ch = T.chairs[seat];
+        if (!ch) return;
+        const sp = ch.sp, ry = Math.atan2(sp.nx, sp.nz);
+        const m = melds.length;
+        melds.forEach((meld, j) => {
+          const t = (j - (m - 1) / 2) * 0.085;
+          const show = meld.cards.slice(-7);
+          const canasta = meld.cards.length >= 7;
+          show.forEach((c, k) => {
+            const q = at(sp, 0.5 - k * (canasta ? 0.004 : 0.024), t);
+            want(list, `m${sd}:${meld.rank}:${k}`, c, q.x, q.z, { ry, y: k * 0.0016, s: 0.6, tilt: canasta ? 0 : 0 });
+          });
+        });
+        (v.red3 || [])[sd] && v.red3[sd].forEach((c, k) => {
+          const q = at(sp, 0.56, 0.44 + k * 0.03);
+          want(list, `r${sd}:${k}`, c, q.x, q.z, { ry: ry + 0.2, y: k * 0.0016, s: 0.6 });
+        });
+      });
+      // the stock and the discard pile in the middle
+      const stockN = Math.min(Math.ceil((v.stock || 0) / 6), 18);
+      for (let k = 0; k < stockN; k++) want(list, `s${k}`, "??", -0.14, 0, { y: k * 0.0028, s: 0.9 });
+      const pileN = Math.min(Math.max(0, (v.pileSize || 0) - 1), 12);
+      for (let k = 0; k < pileN; k++) want(list, `p${k}`, "??", 0.14, 0, { y: k * 0.0024, ry: (k % 3 - 1) * 0.12, s: 0.9 });
+      if (v.pileTop) want(list, `ptop:${v.pileSize}`, v.pileTop, 0.14, 0, { y: pileN * 0.0024, ry: v.frozen ? Math.PI / 2 : 0.05, s: 0.9 });
+      void n;
+    }
+
+    function drawPlate(T, i, p) {
+      const P = T.plates[i], v = T.v;
+      let line1 = "", line2 = "", hot = false;
+      if (p) {
+        line1 = (p.name || "Someone") + (p.bot ? " (bot)" : "");
+        if (v && v.started) {
+          if (T.poker) {
+            const t = (v.table || [])[i];
+            if (t) line2 = t.out ? "Out" : t.folded ? "Folded" : t.allin ? `All in · ${fmt(t.chips)}` : `${fmt(t.chips)} pts${t.action ? " · " + t.action : ""}`;
+          } else {
+            const sd = v.sides ? v.sides.findIndex(s => s.includes(i)) : i;
+            line2 = `${(v.counts || [])[i] ?? 0} cards · ${fmt((v.scores || [])[sd])} pts`;
+          }
+          hot = !v.over && v.turn === i;
+        } else line2 = "Ready";
+      }
+      const sig = [line1, line2, hot].join("|");
+      if (sig === P.sig) return;
+      P.sig = sig;
+      const g = P.c.getContext("2d");
+      g.clearRect(0, 0, 320, 96);
+      if (!p) return void (P.tex.needsUpdate = true);
+      g.fillStyle = hot ? "rgba(70, 52, 18, .82)" : "rgba(12, 22, 16, .7)";
+      g.beginPath(); g.roundRect(4, 4, 312, 88, 18); g.fill();
+      g.strokeStyle = hot ? "#e8c06a" : "rgba(216, 180, 106, .45)"; g.lineWidth = 3; g.stroke();
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = "#f4ead2"; g.font = "700 34px Rajdhani, system-ui, sans-serif";
+      g.fillText(clip(g, line1, 296), 160, 32);
+      g.fillStyle = hot ? "#ffd98a" : "#c9b98f"; g.font = "600 26px Rajdhani, system-ui, sans-serif";
+      g.fillText(clip(g, line2, 296), 160, 68);
+      P.tex.needsUpdate = true;
+    }
+
+    function drawBoard(T, g, w, h) {
+      if (!T) return;
+      const v = T.v, st = N.st && N.st.tables ? N.st.tables[T.id] : null;
+      g.fillStyle = "#14110d"; g.beginPath(); g.roundRect(0, 0, w, h, 26); g.fill();
+      g.strokeStyle = "#8a7246"; g.lineWidth = 6; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 22); g.stroke();
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = "#d8b46a"; g.font = "700 46px Rajdhani, system-ui, sans-serif";
+      g.fillText(T.name.toUpperCase(), w / 2, 52);
+      g.fillStyle = "#f1e6cc"; g.font = "600 34px Rajdhani, system-ui, sans-serif";
+      let l1 = "", l2 = "";
+      if (N.err) { l1 = "Offline"; l2 = ""; }
+      else if (!st) { l1 = `${GAME_NAME[T.game]} · empty table`; l2 = "Sit down to open a game"; }
+      else if (!v) { l1 = "Joining…"; }
+      else if (!v.started) { l1 = `${GAME_NAME[T.game]} · ${lobbySeats(T).length} seated`; l2 = `Waiting for the leader to deal`; }
+      else if (v.over) { l1 = "Game over"; l2 = v.result || ""; }
+      else if (T.poker) {
+        const who = v.turn != null && v.seats[v.turn] ? v.seats[v.turn].name : "";
+        l1 = `Hand ${v.handNo} · Pot ${fmt(v.pot)} · Blinds ${fmt(v.big / 2)}/${fmt(v.big)}`;
+        l2 = v.phase === "between" ? lastLog(v) : `${who} to act`;
+      } else {
+        const sc = (v.scores || []).map((s, sd) => `${sideName(v, sd)} ${fmt(s)}`).join("  ·  ");
+        l1 = `Hand ${v.handNo} · to ${fmt(v.target)}`;
+        l2 = v.phase === "between" ? lastLog(v) : sc;
+      }
+      g.fillText(clip(g, l1, w - 50), w / 2, 118);
+      g.fillStyle = "#c9b98f"; g.font = "500 30px Rajdhani, system-ui, sans-serif";
+      g.fillText(clip(g, l2, w - 50), w / 2, 168);
+      if (v && v.started && !T.poker && v.phase !== "between" && !v.over) {
+        const who = v.seats[v.turn] ? v.seats[v.turn].name : "";
+        g.fillStyle = "#e8c06a"; g.font = "600 28px Rajdhani, system-ui, sans-serif";
+        g.fillText(clip(g, `${who} to ${v.phase === "draw" ? "draw" : "play"}`, w - 50), w / 2, 218);
+      } else if (v && v.started) {
+        g.fillStyle = "#8f866e"; g.font = "500 24px Rajdhani, system-ui, sans-serif";
+        g.fillText(clip(g, v.phase === "between" ? "" : lastLog(v), w - 50), w / 2, 218);
+      }
+    }
+    const lastLog = v => { const l = (v.log || []).filter(x => x.kind !== "admin"); return l.length ? l[l.length - 1].text : ""; };
+    function sideName(v, sd) {
+      const s = v.sides && v.sides[sd];
+      if (!s) return "";
+      return s.map(i => (v.seats[i] || {}).name || "?").join(" & ");
+    }
+
+    // ---- Sitting down ---------------------------------------------------------------------------------------------------
+    function chairLabel(T, i) {
+      const st = N.st && N.st.tables ? N.st.tables[T.id] : null;
+      const occ = occupants(T)[i], mine = myChair(T);
+      if (N.err || !N.st) return null;
+      if (!st) return `Sit down: open a ${T.poker ? "poker" : "canasta"} game here`;
+      if (!T.v) return null;
+      if (mine === i) return ui.sitting && ui.sitting.t === T.id ? null : "Sit in your seat";
+      if (mine != null) return null;
+      if (occ) return null;
+      if (inGame(T)) return null;
+      if (T.v.over) return "Sit down for the next game";
+      return `Sit down to play ${GAME_NAME[T.game]}`;
+    }
+    async function chairUse(T, i) {
+      if (!N.sq || !N.sq.connected) { kit.toast(N.err || "Not connected to the games server yet."); connectRoom(); return; }
+      const st = N.st && N.st.tables ? N.st.tables[T.id] : null;
+      if (!st) return openGame(T);
+      if (!T.v) { kit.toast("Joining that table…"); return; }
+      const mine = myChair(T);
+      if (mine != null) return sitIn(T, mine);
+      const occ = occupants(T)[i];
+      if (occ) { kit.toast(`${occ.name} has that seat.`); return; }
+      if (inGame(T)) { kit.toast("A game is on at this table. Watch, or ask the leader for a seat (G opens the full game).", 4500); return; }
+      await leaveOtherSeats(T);
+      if (await act(T, "seat", { play: true })) {
+        const c = myChair(T);
+        sitIn(T, c != null ? c : i);
+      }
+    }
+    async function leaveOtherSeats(T) {
+      for (const O of tables) if (O !== T && O.v && !O.v.started && myChair(O) != null) await act(O, "seat", { play: false });
+    }
+    function sitIn(T, chair, moved) {
+      const c = T.chairs[chair];
+      if (!c || !inside) return;
+      const viewing = !!view;
+      if (view) view.release(), view = null;
+      kit.teleport({ x: c.x, z: c.z, facing: c.facing });
+      setTimeout(() => kit.emote("sit"), 40);
+      ui.sitting = { t: T.id, chair };
+      ui.focus = T.id;
+      if (moved) kit.toast(`Your seat is now chair ${chair + 1}.`, 2500);
+      if (!moved || viewing) setTimeout(() => tableView(T, chair), 450);
+    }
+
+    // ---- Table view: the camera leans in over your seat (or the nearest chair) and looks down at the felt -------------------
+    let view = null;
+    function tableView(T, chair) {
+      T = T || focusT();
+      if (!T || !inside) return;
+      if (view) { view.release(); view = null; refresh(); return; }
+      if (chair == null) chair = myChair(T);
+      if (chair == null) {                                    // watching: the chair nearest you
+        const pl = window.hangout && window.hangout.player;
+        let bd = Infinity;
+        T.chairs.forEach((c, i) => { const d = pl ? Math.hypot(pl.x - c.x, pl.z - c.z) : i; if (d < bd) { bd = d; chair = i; } });
+      }
+      const c = T.chairs[chair];
+      const back = T.poker ? 0.35 : 0.25;
+      const nx = (c.x - T.x), nz = (c.z - T.z), l = Math.hypot(nx, nz) || 1;
+      const lookAt = at(c.sp, T.poker ? 0.05 : 0.12);
+      view = kit.focus({ x: c.x + nx / l * back, y: T.poker ? 2.05 : 1.85, z: c.z + nz / l * back, look: [T.x + lookAt.x * 0.5, TOP, T.z + lookAt.z * 0.5], fov: T.poker ? 58 : 54,
+        onExit: () => { view = null; refresh(); } });
+      refresh();
+    }
+    let opening = false;
+    async function openGame(T) {
+      if (opening) return;
+      opening = true;
+      kit.toast(`Opening ${GAME_NAME[T.game]} at ${T.name}…`);
+      try {
+        await leaveOtherSeats(T);
+        const code = await new Promise((resolve, reject) => {
+          const s = kit.live.connect();
+          const tm = setTimeout(() => { s.disconnect(); reject(new Error("The games server didn't answer.")); }, 9000);
+          s.on("connect", () => s.emit("create", { game: T.game, playerId: me().id, name: me().name || "Guest" }, r => {
+            clearTimeout(tm);
+            s.disconnect();
+            if (r && r.room) resolve(r.room); else reject(new Error((r && r.error) || "Couldn't open a game."));
+          }));
+        });
+        if (await sqAct("table", { t: T.id, room: code })) {
+          ui.focus = T.id;
+          const wait = setInterval(() => { const c = myChair(T); if (c != null) { clearInterval(wait); sitIn(T, c); } }, 150);
+          setTimeout(() => clearInterval(wait), 6000);
+          kit.toast("Table open! Others can sit down, or Fill with bots from the panel on the right.", 5000);
+        }
+      } catch (e) {
+        kit.toast(e.message || "Couldn't open a game.", 5000);
+      } finally { opening = false; }
+    }
+
+    // ---- Full screen: the poker / canasta page over the room --------------------------------------------------------------
+    let fullP = null;
+    function openFull(T) {
+      T = T || focusT();
+      if (!T || !T.code) { kit.toast("Sit at a table first (or walk up to one that's playing)."); return; }
+      const src = gameUrl(T.game, { room: T.code, embed: "1" });
+      const p = fullP = kit.panel({ title: GAME_NAME[T.game], wide: true,
+        html: `<iframe src="${src}" title="${esc(GAME_NAME[T.game])}" allow="autoplay; clipboard-write"
+          style="display:block;width:100%;height:100%;border:0;background:#0b0d16"></iframe>
+          <button type="button" class="kr-back">✕ Back to the Card Room</button>`,
+        onClose: () => { if (fullP === p) fullP = null; refresh(); } });
+      const box = p.el.closest(".panel");
+      if (box) {
+        Object.assign(box.style, { width: "100vw", height: "100dvh", maxHeight: "100dvh", borderRadius: "0", overflow: "hidden", border: "0" });
+        const head = box.querySelector("header");
+        if (head) head.style.display = "none";
+      }
+      Object.assign(p.el.style, { padding: "0", flex: "1", overflow: "hidden", position: "relative" });
+      p.el.querySelector(".kr-back").addEventListener("click", () => p.close());
+      refresh();
+    }
+
+    // ---- Which table the HUD is about: the one you sit at, else the nearest one --------------------------------------------
+    function focusT() {
+      const pl = window.hangout && window.hangout.player;
+      const seated = tables.filter(T => myChair(T) != null);
+      if (seated.length === 1) return seated[0];
+      const pool = seated.length ? seated : tables;
+      if (!pl) return pool.find(T => T.id === ui.focus) || null;
+      let best = null, bd = Infinity;
+      for (const T of pool) { const d = Math.hypot(pl.x - T.x, pl.z - T.z); if (d < bd) { bd = d; best = T; } }
+      if (!seated.length && bd > 4.2) return null;
+      return best;
+    }
+
+    // ---- The HUD ---------------------------------------------------------------------------------------------------------
+    injectCss();
+    const hud = document.createElement("aside");
+    hud.className = "kr-hud"; hud.hidden = true;
+    hud.innerHTML = `<div class="kr-top"><b class="kr-title"></b><span class="kr-tag"></span></div><p class="kr-sub"></p><div class="kr-btns"></div>`;
+    const strip = document.createElement("div");
+    strip.className = "kr-hand"; strip.hidden = true;
+    let hudSig = "", stripSig = "";
+    hud.addEventListener("click", e => { const b = e.target.closest("button[data-a]"); if (b) hudAction(b.dataset.a, b); });
+    hud.addEventListener("input", e => {
+      if (e.target.matches(".kr-range")) { ui.raise = Number(e.target.value); const n = hud.querySelector(".kr-num"); if (n) n.value = ui.raise; const r = hud.querySelector("[data-a=raise]"); if (r) r.textContent = `Raise to ${fmt(ui.raise)}`; }
+      if (e.target.matches(".kr-num")) { ui.raise = Number(e.target.value); const r = hud.querySelector("[data-a=raise]"); if (r) r.textContent = `Raise to ${fmt(ui.raise)}`; }
+    });
+    strip.addEventListener("click", e => {
+      const c = e.target.closest("[data-c]");
+      if (c) { const k = c.dataset.c; if (ui.sel.has(k)) ui.sel.delete(k); else ui.sel.add(k); stripSig = ""; renderStrip(); hudSig = ""; renderHud(); return; }
+      const m = e.target.closest("[data-m]");
+      if (m) { ui.target = ui.target === m.dataset.m ? null : m.dataset.m; stripSig = ""; renderStrip(); }
+    });
+
+    function hudAction(a) {
+      const T = focusT();
+      if (!T) return;
+      const v = T.v;
+      if (a === "full") return openFull(T);
+      if (a === "view") return tableView(T);
+      if (a === "open") return openGame(T);
+      if (a === "myseat") { const c = myChair(T); if (c != null) sitIn(T, c); return; }
+      if (a === "sit") return chairUse(T, occupants(T).findIndex(p => !p));
+      if (a === "stand") { ui.sitting = null; return act(T, "seat", { play: false }); }
+      if (a === "fill") return act(T, "fill_bots");
+      if (a === "bot") return act(T, "add_bot");
+      if (a === "start") return act(T, "start");
+      if (a === "clear") return sqAct("end", { t: T.id, over: !!(v && v.over) });
+      if (a === "next") return act(T, "next_hand");
+      if (a === "show") return act(T, "show");
+      if (T.poker) {
+        if (a === "raise") { const to = Math.round(ui.raise || (v.me || {}).minTo || 0); return act(T, "raise", { to }).then(ok => ok && (ui.raise = null)); }
+        if (["fold", "check", "call", "allin"].includes(a)) return act(T, a);
+        if (a === "half" || a === "pot") {
+          const m = v.me || {}, pot = v.pot || 0;
+          const to = Math.max(m.minTo, Math.min(m.maxTo, v.toCall + Math.round(pot * (a === "half" ? 0.5 : 1))));
+          ui.raise = to; hudSig = ""; renderHud();
+          return;
+        }
+      } else {
+        if (a === "draw") return act(T, "draw").then(() => { ui.sel.clear(); });
+        if (a === "take") { const g = groups(T, true); if (g) act(T, "take", { groups: g }).then(ok => ok && clearSel()); return; }
+        if (a === "meld") { const g = groups(T, false); if (g) act(T, "meld", { groups: g }).then(ok => ok && clearSel()); return; }
+        if (a === "discard") {
+          if (ui.sel.size !== 1) { kit.toast("Pick one card in your hand to throw away."); return; }
+          return act(T, "discard", { card: [...ui.sel][0] }).then(ok => ok && clearSel());
+        }
+        if (a === "clearsel") return clearSel();
+      }
+    }
+    function clearSel() { ui.sel.clear(); ui.target = null; stripSig = ""; hudSig = ""; renderStrip(); renderHud(); }
+    /** Turn the picked cards into meld groups for the server: one group per rank, wild cards join the one rank picked
+     *  (or the meld you tapped above your hand). Taking the pile adds its top card. */
+    function groups(T, take) {
+      const v = T.v, picked = [...ui.sel].filter(c => (v.hand || []).includes(c));
+      const cards = take ? [...picked, v.pileTop] : picked;
+      if (!picked.length && !take) { kit.toast("Pick the cards to meld first (tap them in your hand)."); return null; }
+      const rk = c => (c.startsWith("JK") ? "JK" : c[0]);
+      const by = new Map(), wilds = [];
+      for (const c of cards) { if (!c) continue; if (WILD(c)) wilds.push(c); else { const r = rk(c); if (!by.has(r)) by.set(r, []); by.get(r).push(c); } }
+      if (wilds.length) {
+        const into = take ? rk(v.pileTop) : by.size === 1 ? [...by.keys()][0] : by.size === 0 ? ui.target : null;
+        if (!into) { kit.toast(by.size ? "Wild cards can only go with one rank at a time. Meld them separately." : "Tap one of your side's melds above your hand to put the wild cards on it.", 4500); return null; }
+        if (!by.has(into)) by.set(into, []);
+        by.get(into).push(...wilds);
+      }
+      return [...by.entries()].map(([rank, cs]) => ({ rank, cards: cs }));
+    }
+
+    function renderHud() {
+      if (!inside) { hud.hidden = true; strip.hidden = true; return; }
+      const T = focusT();
+      hud.hidden = !!fullP || !T;
+      renderStrip();
+      if (!T) return;
+      const v = T.v, st = N.st && N.st.tables ? N.st.tables[T.id] : null;
+      const chair = myChair(T), leader = !!(v && v.isHost), seated = chair != null;
+      const sittingHere = seated && ui.sitting && ui.sitting.t === T.id;
+      let tag = "", sub = N.err || "", btns = [];
+      const B = (a, label, cls = "") => btns.push(`<button type="button" data-a="${a}" class="${cls}">${label}</button>`);
+      if (!sub) {
+        if (!N.st) sub = "Connecting to the Card Room…";
+        else if (!st) { sub = `Nobody's playing here. Sit in any chair to open a ${GAME_NAME[T.game]} table.`; B("open", "Open a table", "primary"); }
+        else if (!v) sub = "Joining the table…";
+        else if (!v.started || v.over) {
+          const n = lobbySeats(T).length, need = v.minPlayers || 2;
+          tag = v.over ? "Game over" : "Lobby";
+          sub = v.over ? `${v.result || "Game over."} ${leader ? "Deal again, or clear the table." : ""}`
+            : seated ? `You're in. ${n} seated (${need} to ${v.maxPlayers} play). ${leader ? "Fill the empty seats with bots, or deal." : "The leader deals when everyone's ready."}`
+              : `${n} seated. Sit in a free chair to play.`;
+          if (!seated) B("sit", "Take a seat", "primary");
+          else if (!v.over) B("stand", "Leave seat");
+          if (leader && v.botsAllowed && !v.over) { if (n < (v.botFill || need)) B("fill", "Fill with bots"); if (n < v.maxPlayers) B("bot", "Add a bot"); }
+          if (leader && n >= need) B("start", v.over ? "Deal again" : T.poker ? "Deal" : "Start", "primary");
+          if (st && (st.byId === youId(T) || v.over || leader)) B("clear", "Clear table", "ghost");
+        } else if (T.poker) {
+          const me_ = (v.table || [])[v.mySeat] || {};
+          tag = `Hand ${v.handNo}`;
+          if (!seated) sub = v.phase === "between" ? lastLog(v) : `Pot ${fmt(v.pot)}. ${v.seats[v.turn] ? v.seats[v.turn].name : ""} to act. You're watching.`;
+          else if (myTurn(T)) {
+            const m = v.me || {};
+            sub = m.owe ? `${fmt(m.owe)} to call. Pot ${fmt(v.pot)}.` : `Nothing to call. Pot ${fmt(v.pot)}.`;
+            B("fold", "Fold", "bad");
+            if (m.canCheck) B("check", "Check"); else B("call", `Call ${fmt(m.callAmount)}`, "primary");
+            if (m.canRaise) {
+              const val = Math.max(m.minTo, Math.min(m.maxTo, ui.raise || m.minTo));
+              ui.raise = val;
+              const step = Math.max(1, Math.floor((v.big || 10) / 2));
+              btns.push(`<div class="kr-raise"><input class="kr-range" type="range" min="${m.minTo}" max="${m.maxTo}" step="${step}" value="${val}"><input class="kr-num" type="number" min="${m.minTo}" max="${m.maxTo}" step="${step}" value="${val}"></div>`);
+              B("half", "½ pot", "small"); B("pot", "Pot", "small");
+              B("raise", `Raise to ${fmt(val)}`, "primary");
+            }
+            B("allin", "All in", "ghost");
+          } else if (v.phase === "between") {
+            sub = lastLog(v);
+            if (me_.cards && me_.cards[0] !== "??" && !(v.results && v.results.showdown) && !me_.folded) B("show", "Show my cards");
+            if (leader) B("next", "Deal next hand", "primary");
+          } else sub = me_.folded ? "You folded. Wait for the next hand." : me_.out ? "You're out of points. Watch the rest." : `${v.seats[v.turn] ? v.seats[v.turn].name : "Someone"} to act.`;
+          if (seated) tag += ` · ${fmt(me_.chips)} pts`;
+        } else {
+          tag = `Hand ${v.handNo}`;
+          const sd = v.mySide;
+          if (!seated) sub = v.phase === "between" ? lastLog(v) : `${v.seats[v.turn] ? v.seats[v.turn].name : ""} to ${v.phase === "draw" ? "draw" : "play"}. You're watching.`;
+          else if (v.phase === "between") { sub = lastLog(v); B("next", "Deal next hand", "primary"); }
+          else if (myTurn(T)) {
+            const need = sd != null && (v.minMeld || [])[sd] ? ` Your first meld needs ${v.minMeld[sd]} points.` : "";
+            if (v.phase === "draw") {
+              sub = `Your turn: draw from the stock, or pick cards that match the pile's top card and take the pile.${need}`;
+              B("draw", "Draw", "primary"); B("take", ui.sel.size ? `Take the pile with ${ui.sel.size}` : "Take the pile");
+            } else {
+              sub = `Meld what you can, then throw one card away.${need}`;
+              B("meld", ui.sel.size ? `Meld ${ui.sel.size}` : "Meld", "primary"); B("discard", "Discard", ui.sel.size === 1 ? "primary" : "");
+            }
+            if (ui.sel.size) B("clearsel", "Clear picks", "ghost");
+          } else sub = `${v.seats[v.turn] ? v.seats[v.turn].name : "Someone"} to ${v.phase === "draw" ? "draw" : "play"}.`;
+          if (sd != null) tag += ` · ${fmt((v.scores || [])[sd])} pts`;
+        }
+      }
+      if (seated && !sittingHere && v && v.started) B("myseat", "Go to my seat");
+      if (st) B("view", view ? `Step back <kbd>V</kbd>` : `Table view <kbd>V</kbd>`, "ghost");
+      if (T.code) B("full", `Full game <kbd>G</kbd>`, "ghost");
+      const sig = [T.id, tag, sub, btns.join(""), !!fullP].join("|");
+      if (sig === hudSig) return;
+      hudSig = sig;
+      hud.querySelector(".kr-title").textContent = T.name;
+      hud.querySelector(".kr-tag").textContent = tag;
+      hud.querySelector(".kr-sub").textContent = sub;
+      hud.querySelector(".kr-btns").innerHTML = btns.join("");
+    }
+
+    function cardHtml(c, opts = {}) {
+      if (!c || c === "??") return `<span class="kr-card back"></span>`;
+      if (c.startsWith("JK")) return `<span class="kr-card joker${opts.sel ? " sel" : ""}" ${opts.pick ? `data-c="${esc(c)}"` : ""}><b>★</b><i>JOKER</i></span>`;
+      const r = c[0], s = c[1], red = s === "h" || s === "d";
+      return `<span class="kr-card${red ? " red" : ""}${opts.sel ? " sel" : ""}${WILD(c) ? " wild" : ""}" ${opts.pick ? `data-c="${esc(c)}"` : ""}><b>${RANK_TXT(r)}</b><i>${SUIT[s] || ""}</i></span>`;
+    }
+    function renderStrip() {
+      const T = focusT(), v = T && T.v;
+      let html = "";
+      if (inside && !fullP && v && v.started && v.mySeat != null) {
+        if (T.poker) {
+          const p = (v.table || [])[v.mySeat];
+          if (p && p.cards && !p.folded) html = `<div class="kr-cards">${p.cards.map(c => cardHtml(c)).join("")}</div>`;
+        } else if (v.hand) {
+          for (const c of [...ui.sel]) if (!v.hand.includes(c)) ui.sel.delete(c);
+          const mine = v.mySide != null ? (v.melds || [])[v.mySide] || [] : [];
+          const melds = mine.length && myTurn(T) && v.phase === "play" ? `<div class="kr-melds">${mine.map(m => `<button type="button" data-m="${esc(m.rank)}" class="${ui.target === m.rank ? "on" : ""}">${RANK_TXT(m.rank)} ×${m.cards.length}</button>`).join("")}</div>` : "";
+          const pick = myTurn(T);
+          html = `${melds}<div class="kr-cards fan">${v.hand.map(c => cardHtml(c, { pick, sel: ui.sel.has(c) })).join("")}</div>`;
+        }
+      }
+      if (html === stripSig) return;
+      stripSig = html;
+      strip.innerHTML = html;
+      strip.hidden = !html;
+    }
+
+    function refresh() {
+      for (const T of tables) {
+        T.chairs.forEach((c, i) => { const l = chairLabel(T, i); c.use.label = l || ""; c.use.r = l ? 0.95 : 0; });
+        T.board.redraw();
+      }
+      syncStandIns();
+      renderHud();
+    }
+
+    // ---- Stand-ins: bots and people playing from the page or Discord sit in their chairs -----------------------------------
+    function syncStandIns() {
+      const here = new Set([me().id, ...kit.people().map(p => p.id)]);
+      const wantMap = new Map();
+      if (inside) for (const T of tables) {
+        occupants(T).forEach((p, i) => {
+          if (!p || !p.id || here.has(p.id) || p.id === youId(T)) return;
+          wantMap.set(`${T.id}:${p.id}`, { p, c: T.chairs[i] });
+        });
+      }
+      for (const [k, a] of stand) if (!wantMap.has(k)) { a.group.removeFromParent(); a.dispose && a.dispose(); stand.delete(k); }
+      for (const [k, w] of wantMap) {
+        let a = stand.get(k);
+        if (!a) {
+          a = new AV.Avatar(lookFor(w.p.name + w.p.id), w.p.name + (w.p.bot ? " (bot)" : ""));
+          a.play("sit");
+          kit.add(a.group);
+          stand.set(k, a);
+        }
+        a.group.position.set(w.c.x, 0, w.c.z);
+        a.group.rotation.y = w.c.facing;
+      }
+    }
+    function lookFor(seed) {
+      let n = 7;
+      for (const c of String(seed)) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+      const pick = (a, k) => a[(n >>> k) % a.length];
+      const styles = (AV.STYLES || []).map(s => s.id);
+      return AV.cleanLook({ style: styles.length ? pick(styles, 0) : undefined, body: pick(AV.BODY_COLORS, 3), accent: pick(AV.ACCENT_COLORS, 7),
+        skin: pick(AV.SKIN_COLORS.slice(0, 6), 11), hat: (n >>> 15) % 3 ? "none" : pick(AV.HATS, 17), face: "natural" });
+    }
+
+    // ---- A soft two-note chime when it's your turn (made live, quiet) --------------------------------------------------------
+    let actx = null;
+    function chime() {
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        const t0 = actx.currentTime;
+        [[659, 0], [880, 0.12]].forEach(([f, dt]) => {
+          const o = actx.createOscillator(), a = actx.createGain();
+          o.type = "sine"; o.frequency.value = f;
+          a.gain.setValueAtTime(0, t0 + dt); a.gain.linearRampToValueAtTime(0.06, t0 + dt + 0.02); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.7);
+          o.connect(a).connect(actx.destination); o.start(t0 + dt); o.stop(t0 + dt + 0.75);
+        });
+      } catch { /* no sound: fine */ }
+    }
+
+    // ---- Keys: G opens the full game --------------------------------------------------------------------------------------
+    const onKey = e => {
+      const a = document.activeElement;
+      if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable)) return;
+      if (document.querySelector(".panel-wrap") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === "g") { e.preventDefault(); openFull(); }
+      if (e.key.toLowerCase() === "v") { e.preventDefault(); tableView(); }
+    };
+
+    // ---- Coming and going ---------------------------------------------------------------------------------------------------
+    kit.onEnter(() => {
+      inside = true;
+      if (!hud.isConnected) document.body.appendChild(hud);
+      if (!strip.isConnected) document.body.appendChild(strip);
+      addEventListener("keydown", onKey);
+      connectRoom();
+      refresh();
+    });
+    kit.onLeave(() => {
+      inside = false;
+      removeEventListener("keydown", onKey);
+      hud.remove(); strip.remove();
+      if (fullP) fullP.close();
+      if (view) { view.release(); view = null; }
+      for (const T of tables) closeTable(T);
+      if (N.sq) { N.sq.disconnect(); N.sq = null; }
+      N.st = null; ui.sitting = null; hudSig = stripSig = "";
+      for (const [, a] of stand) { a.group.removeFromParent(); a.dispose && a.dispose(); }
+      stand.clear();
+    });
+
+    // ---- Every frame: cards glide to their places, boards face you, the turn ring fades ------------------------------------
+    let hudT = 0, peopleT = 0, peopleSig = "";
+    const camPos = new THREE.Vector3();
+    kit.onFrame((dt, t) => {
+      const k = Math.min(1, dt * 9);
+      for (const T of tables) {
+        for (const [, m] of T.live) {
+          const to = m.userData.to;
+          if (!to) continue;
+          m.position.x += (to.x - m.position.x) * k;
+          m.position.z += (to.z - m.position.z) * k;
+          const lift = Math.min(0.08, Math.hypot(to.x - m.position.x, to.z - m.position.z) * 0.5);
+          m.position.y += (to.y + lift - m.position.y) * k;
+          let dr = to.ry - m.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+          m.rotation.y += dr * k;
+          m.userData.flip += (to.flip - m.userData.flip) * k;
+          m.rotation.x = m.userData.flip;
+        }
+        T.ring += (T.ringTo - T.ring) * Math.min(1, dt * 3);
+        T.turnRing.material.opacity = T.ring * (0.55 + 0.15 * Math.sin(t * 2));
+        T.turnRing.visible = T.ring > 0.01;
+        // the sign turns slowly to face you
+        const cam = window.hangout && window.hangout.camera;
+        if (cam) {
+          cam.getWorldPosition(camPos);
+          const want = Math.atan2(camPos.x - T.x, camPos.z - T.z);
+          let d = want - T.board.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+          T.board.mesh.rotation.y += d * Math.min(1, dt * 4);
+        }
+      }
+      for (const [, a] of stand) a.update(dt, 0, 0, { seatH: 0.49 });
+      hudT += dt;
+      if (hudT > 0.3) { hudT = 0; renderHud(); }
+      peopleT += dt;
+      if (peopleT > 1) {
+        peopleT = 0;
+        const sig = kit.people().map(p => p.id).sort().join(",");
+        if (sig !== peopleSig) { peopleSig = sig; refresh(); }
+        // stood up from your chair? then you're not "sitting" any more (you keep the seat)
+        const pl = window.hangout && window.hangout.player;
+        if (ui.sitting && pl) {
+          const T = tables.find(x => x.id === ui.sitting.t), c = T && T.chairs[ui.sitting.chair];
+          if (!c || Math.hypot(pl.x - c.x, pl.z - c.z) > 0.6) ui.sitting = null;
+        }
+      }
+    });
+  },
+};
+
+// ---- Textures ------------------------------------------------------------------------------------------------------------
+function clip(g, text, max) {
+  text = String(text || "");
+  if (g.measureText(text).width <= max) return text;
+  while (text.length > 1 && g.measureText(text + "…").width > max) text = text.slice(0, -1);
+  return text + "…";
+}
+function canvasTex(THREE, w, h, draw, repeat) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+function planks(THREE) {
+  return canvasTex(THREE, 512, 512, (g, w, h) => {
+    const rows = 8;
+    for (let r = 0; r < rows; r++) {
+      const y = r * h / rows;
+      let x = -((r * 137) % 200);
+      while (x < w) {
+        const len = 180 + ((r * 53 + x) % 140);
+        const l = 22 + ((r * 7 + Math.floor(x)) % 9);
+        g.fillStyle = `hsl(24, 32%, ${l}%)`;
+        g.fillRect(x, y, len, h / rows);
+        g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2; g.strokeRect(x, y, len, h / rows);
+        for (let k = 0; k < 6; k++) { g.strokeStyle = "rgba(0,0,0,.08)"; g.beginPath(); const yy = y + 6 + k * (h / rows - 12) / 5; g.moveTo(x, yy); g.lineTo(x + len, yy + ((k % 2) ? 2 : -2)); g.stroke(); }
+        x += len;
+      }
+    }
+  }, [5, 5]);
+}
+function feltTex(THREE, poker) {
+  return canvasTex(THREE, 1024, poker ? 512 : 1024, (g, w, h) => {
+    g.fillStyle = "#1d5a3a"; g.fillRect(0, 0, w, h);
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(img, 0, 0);
+    const grd = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, Math.max(w, h) * 0.6);
+    grd.addColorStop(0, "rgba(255,240,200,.08)"); grd.addColorStop(1, "rgba(0,0,0,.28)");
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(232, 214, 160, .32)"; g.lineWidth = 5;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (poker) {
+      g.beginPath(); g.roundRect(w * 0.26, h * 0.36, w * 0.48, h * 0.28, 16); g.stroke();
+      g.fillStyle = "rgba(232, 214, 160, .2)"; g.font = "700 46px Georgia, serif";
+      g.fillText("ACE POKER NIGHT", w / 2, h * 0.2);
+    } else {
+      g.beginPath(); g.roundRect(w * 0.36, h * 0.43, w * 0.28, h * 0.14, 16); g.stroke();
+      g.fillStyle = "rgba(232, 214, 160, .18)"; g.font = "700 54px Georgia, serif";
+      g.fillText("CANASTA", w / 2, h * 0.33);
+    }
+  });
+}
+/** ExtrudeGeometry's top face gets UVs in shape units: map them onto the whole texture instead. */
+function fixFeltUV(geo, w, d) {
+  const uv = geo.attributes.uv, pos = geo.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, -pos.getZ(i) / d + 0.5);
+  uv.needsUpdate = true;
+}
+function cardBack(THREE) {
+  return canvasTex(THREE, 160, 224, (g, w, h) => {
+    g.fillStyle = "#f4efe4"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#7a1f2b"; g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 10); g.fill();
+    g.strokeStyle = "rgba(255, 226, 170, .55)"; g.lineWidth = 2;
+    for (let k = -h; k < w + h; k += 14) { g.beginPath(); g.moveTo(k, 9); g.lineTo(k + h, h - 9); g.stroke(); g.beginPath(); g.moveTo(k + h, 9); g.lineTo(k, h - 9); g.stroke(); }
+    g.fillStyle = "#7a1f2b"; g.beginPath(); g.arc(w / 2, h / 2, 30, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#e8c98a"; g.lineWidth = 3; g.stroke();
+    g.fillStyle = "#e8c98a"; g.font = "700 26px Rajdhani, Georgia, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("ACE", w / 2, h / 2 + 1);
+  });
+}
+function cardFace(THREE, k) {
+  return canvasTex(THREE, 160, 224, (g, w, h) => {
+    g.fillStyle = "#fbf8f1"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (k === "JK") {
+      g.fillStyle = "#7a1f2b"; g.font = "700 30px Rajdhani, Georgia, sans-serif";
+      g.fillText("JOKER", w / 2, 34); g.fillText("JOKER", w / 2, h - 34);
+      g.font = "92px Georgia, serif"; g.fillStyle = "#c9a45a"; g.fillText("★", w / 2, h / 2 + 4);
+      return;
+    }
+    const r = k[0], s = k[1], red = s === "h" || s === "d";
+    g.fillStyle = red ? "#c8212f" : "#15151a";
+    const rt = r === "T" ? "10" : r;
+    g.font = `700 ${rt.length > 1 ? 44 : 52}px Rajdhani, Georgia, sans-serif`;
+    g.fillText(rt, 34, 36);
+    g.font = "38px Georgia, serif"; g.fillText({ s: "♠", h: "♥", d: "♦", c: "♣" }[s], 34, 78);
+    g.font = "104px Georgia, serif"; g.fillText({ s: "♠", h: "♥", d: "♦", c: "♣" }[s], w / 2 + 12, h / 2 + 26);
+    g.save(); g.translate(w, h); g.rotate(Math.PI);
+    g.font = `700 ${rt.length > 1 ? 44 : 52}px Rajdhani, Georgia, sans-serif`; g.fillText(rt, 34, 36);
+    g.restore();
+  });
+}
+
+function injectCss() {
+  if (document.getElementById("cardroom-css")) return;
+  const s = document.createElement("style");
+  s.id = "cardroom-css";
+  s.textContent = `
+  .kr-hud { position: fixed; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); z-index: 17; width: 270px;
+    padding: 12px 14px; border-radius: 14px; background: rgba(18, 16, 12, .9); border: 1px solid rgba(216, 180, 106, .4);
+    font-family: Rajdhani, system-ui, sans-serif; color: #f1e6cc; }
+  .kr-hud[hidden], .kr-hand[hidden] { display: none; }
+  .kr-top { display: flex; align-items: baseline; gap: 8px; }
+  .kr-title { font: 700 19px/1.1 Rajdhani, sans-serif; letter-spacing: .03em; text-transform: uppercase; color: #fff; flex: 1; }
+  .kr-tag { font: 700 15px Rajdhani, sans-serif; color: #d8b46a; font-variant-numeric: tabular-nums; }
+  .kr-sub { margin: 6px 0 9px; font-size: 14px; line-height: 1.35; color: #e2d6bb; font-family: system-ui, sans-serif; }
+  .kr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kr-btns button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 9px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #fff; font: 700 15px Rajdhani, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .kr-btns button:hover { background: rgba(216, 180, 106, .28); }
+  .kr-btns button.primary { background: #2f6b46; border-color: #5fa57a; }
+  .kr-btns button.primary:hover { background: #3a7f55; }
+  .kr-btns button.bad { background: rgba(160, 40, 40, .55); border-color: rgba(255,120,120,.4); }
+  .kr-btns button.ghost { background: transparent; }
+  .kr-btns button.small { flex: 0 0 auto; padding: 5px 9px; font-size: 13px; }
+  .kr-btns kbd { min-width: 20px; height: 20px; font-size: 12px; }
+  .kr-raise { display: flex; gap: 6px; width: 100%; align-items: center; }
+  .kr-raise .kr-range { flex: 1; accent-color: #d8b46a; }
+  .kr-raise .kr-num { width: 84px; padding: 5px 6px; border-radius: 7px; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.35); color: #fff; font: 600 15px Rajdhani, sans-serif; }
+  .kr-back { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; padding: 9px 18px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.22); background: rgba(11,10,18,.88); color: #fff; font: 700 15px Rajdhani, system-ui, sans-serif; letter-spacing: .05em;
+    text-transform: uppercase; cursor: pointer; }
+  .kr-back:hover { background: rgba(216, 180, 106, .6); }
+  .kr-hand { position: fixed; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 118px); transform: translateX(-50%); z-index: 16;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(96vw, 1100px); pointer-events: none; }
+  .kr-cards { display: flex; justify-content: center; pointer-events: auto; }
+  .kr-cards.fan .kr-card + .kr-card { margin-left: -18px; }
+  .kr-card { position: relative; width: 58px; height: 82px; border-radius: 7px; background: #fbf8f1; border: 1px solid rgba(0,0,0,.25); color: #15151a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Rajdhani, Georgia, sans-serif; box-shadow: 0 3px 10px rgba(0,0,0,.45);
+    transition: transform .15s ease; user-select: none; }
+  .kr-card b { font: 700 26px/1 Rajdhani, Georgia, sans-serif; }
+  .kr-card i { font-style: normal; font-size: 24px; line-height: 1; }
+  .kr-card.red { color: #c8212f; }
+  .kr-card.joker { color: #7a1f2b; } .kr-card.joker i { font: 700 11px Rajdhani, sans-serif; letter-spacing: .08em; }
+  .kr-card.wild { box-shadow: 0 0 0 2px #d8b46a inset, 0 3px 10px rgba(0,0,0,.45); }
+  .kr-card.back { background: repeating-linear-gradient(45deg, #7a1f2b 0 6px, #8e2a37 6px 12px); }
+  .kr-card[data-c] { cursor: pointer; }
+  .kr-card[data-c]:hover { transform: translateY(-6px); }
+  .kr-card.sel { transform: translateY(-16px); box-shadow: 0 0 0 3px #e8c06a, 0 8px 16px rgba(0,0,0,.5); }
+  .kr-melds { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; justify-content: center; }
+  .kr-melds button { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(216,180,106,.5); background: rgba(18,16,12,.85); color: #f1e6cc;
+    font: 700 14px Rajdhani, sans-serif; cursor: pointer; }
+  .kr-melds button.on { background: #8a7246; color: #fff; }
+  @media (max-width: 760px), (max-height: 500px) {
+    .kr-hud { top: max(60px, env(safe-area-inset-top)); transform: none; width: 200px; padding: 8px 10px; border-radius: 12px; }
+    .kr-title { font-size: 15px; }
+    .kr-sub { font-size: 12px; margin: 4px 0 6px; }
+    .kr-btns { gap: 4px; }
+    .kr-btns button { padding: 6px 8px; font-size: 13px; border-radius: 8px; }
+    .kr-card { width: 40px; height: 58px; } .kr-card b { font-size: 19px; } .kr-card i { font-size: 17px; }
+    .kr-cards.fan .kr-card + .kr-card { margin-left: -14px; }
+    .kr-hand { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 90px); }
+  }
+  body.touch .kr-btns kbd { display: none; }
+  `;
+  document.head.appendChild(s);
+}

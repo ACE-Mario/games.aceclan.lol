@@ -9,6 +9,7 @@ from .bingo import Bingo
 from .board import Board
 from .bomb import Bomb
 from .canasta import Canasta
+from .cardroom import CardRoom
 from .casino_blackjack import Blackjack
 from .casino_craps import Craps
 from .casino_holdem import Holdem
@@ -43,4 +44,4 @@ GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Ske
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), Hangout(), HangoutBuild(),
-                            Studio(), TownSquare(), AceChess())}
+                            Studio(), TownSquare(), AceChess(), CardRoom())}
