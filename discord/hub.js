@@ -41,6 +41,7 @@
       shelf.removeAttribute("aria-labelledby");
       box.appendChild(document.importNode(shelf, true));
     });
+    if (window.AceShelves) AceShelves.tabs(box);
     box.addEventListener("click", e => {
       const a = e.target.closest("a.game");
       if (!a) return;
