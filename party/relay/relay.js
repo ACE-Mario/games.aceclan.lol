@@ -16,7 +16,13 @@
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     clear: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
     check: '<path d="M5 12l5 5L20 7"/>',
+    line: '<path d="M5 19L19 5"/>',
+    rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
+    ellipse: '<ellipse cx="12" cy="12" rx="9" ry="6.5"/>',
+    solid: '<rect x="4" y="6" width="16" height="12" rx="1" fill="currentColor"/>',
   };
+  const SHAPE_TOOLS = ["line", "rect", "ellipse"];
+  let solid = false;
   const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const PENCIL = `<svg class="pencil" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 50l4-14 28-28 10 10-28 28z" fill="#ffc53d"/><path d="M46 8l10 10 4-4a3 3 0 0 0 0-4l-6-6a3 3 0 0 0-4 0z" fill="#ff8fa3"/><path d="M42 12l10 10" stroke="#8d8d8d" stroke-width="4"/><path d="M14 50l4-14 10 10z" fill="#f5d0b5"/><path d="M14 50l1.6-5.6 4 4z" fill="#2a2140"/></svg>`;
 
@@ -49,10 +55,18 @@
     flushTimer = 0;
     if (queue.length) { live({ k: "pts", p: queue }); queue = []; }
   }
+  let shapeFrom = null, shapeBase = null;
+  const shapeStroke = (x, y) => ({ c: colour, w: size, sh: (solid && tool !== "line" ? "f" : "") + tool, p: [shapeFrom[0], shapeFrom[1], x, y] });
   canvas.addEventListener("pointerdown", e => {
     if (!iDraw()) return;
     e.preventDefault();
     const [x, y] = point(e);
+    if (SHAPE_TOOLS.includes(tool)) {                 // drag out a shape; it's saved when you let go
+      shapeFrom = [x, y];
+      shapeBase = pad.ctx.getImageData(0, 0, 1000, 750);
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (tool === "fill") {
       const st = { c: colour, fill: true, p: [x, y] };
       strokes.push(st);
@@ -68,6 +82,12 @@
     live({ k: "start", c: st.c, w: st.w, x, y });
   });
   canvas.addEventListener("pointermove", e => {
+    if (shapeFrom && iDraw()) {
+      const [x, y] = point(e);
+      pad.ctx.putImageData(shapeBase, 0, 0);
+      pad.shape(shapeStroke(x, y));
+      return;
+    }
     if (!down || !iDraw()) return;
     const st = strokes[strokes.length - 1];
     const [x, y] = point(e);
@@ -79,7 +99,20 @@
     if (queue.length >= 300) flush();
     else if (!flushTimer) flushTimer = setTimeout(flush, 60);
   });
-  const lift = () => { if (down) { down = false; flush(); } };
+  const lift = e => {
+    if (shapeFrom) {
+      const [x, y] = e && e.type === "pointerup" ? point(e) : shapeFrom;
+      pad.ctx.putImageData(shapeBase, 0, 0);
+      const st = shapeStroke(x, y);
+      shapeFrom = shapeBase = null;
+      if (Math.abs(st.p[2] - st.p[0]) + Math.abs(st.p[3] - st.p[1]) < 4 || !iDraw()) return;
+      strokes.push(st);
+      pad.shape(st);
+      live({ k: "shape", c: st.c, w: st.w, sh: st.sh, p: st.p });
+      return;
+    }
+    if (down) { down = false; flush(); }
+  };
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
 
@@ -91,9 +124,19 @@
       <div class="sizes">${SIZES.map(w => `<button type="button" class="sz" data-w="${w}" aria-label="Size ${w}"><i style="--w:${Math.max(5, Math.min(26, w * .65))}px"></i></button>`).join("")}</div>
       <span class="tool-sep"></span>
       <div class="tool-btns">
-        <button type="button" class="tb" data-t="pen" title="Pen" aria-label="Pen">${svg(ICON.pen)}</button>
-        <button type="button" class="tb" data-t="eraser" title="Eraser" aria-label="Eraser">${svg(ICON.eraser)}</button>
-        <button type="button" class="tb" data-t="fill" title="Paint bucket" aria-label="Paint bucket">${svg(ICON.fill)}</button>
+        <button type="button" class="tb" data-t="pen" title="Pen (B)" aria-label="Pen">${svg(ICON.pen)}</button>
+        <button type="button" class="tb" data-t="eraser" title="Eraser (E)" aria-label="Eraser">${svg(ICON.eraser)}</button>
+        <button type="button" class="tb" data-t="fill" title="Paint bucket (F)" aria-label="Paint bucket">${svg(ICON.fill)}</button>
+      </div>
+      <span class="tool-sep"></span>
+      <div class="tool-btns">
+        <button type="button" class="tb" data-t="line" title="Straight line (L)" aria-label="Straight line">${svg(ICON.line)}</button>
+        <button type="button" class="tb" data-t="rect" title="Box (R)" aria-label="Box">${svg(ICON.rect)}</button>
+        <button type="button" class="tb" data-t="ellipse" title="Circle (O)" aria-label="Circle">${svg(ICON.ellipse)}</button>
+        <button type="button" class="tb" id="solidBtn" title="Solid boxes and circles" aria-label="Solid boxes and circles" aria-pressed="false">${svg(ICON.solid)}</button>
+      </div>
+      <span class="tool-sep"></span>
+      <div class="tool-btns">
         <button type="button" class="tb" id="undoBtn" title="Undo" aria-label="Undo">${svg(ICON.undo)}</button>
         <button type="button" class="tb" id="clearBtn" title="Clear" aria-label="Clear">${svg(ICON.clear)}</button>
       </div>
@@ -110,6 +153,7 @@
       if (b.dataset.c) { colour = b.dataset.c; if (tool === "eraser") tool = "pen"; }
       else if (b.dataset.w) size = +b.dataset.w;
       else if (b.dataset.t) tool = b.dataset.t;
+      else if (b.id === "solidBtn") { solid = !solid; if (!["rect", "ellipse"].includes(tool)) tool = "rect"; }
       else if (b.id === "undoBtn" && strokes.length) { strokes.pop(); pad.set(strokes); live({ k: "undo" }); }
       else if (b.id === "clearBtn" && strokes.length) { strokes = []; pad.set(strokes); live({ k: "clear" }); }
       paintTools();
@@ -123,15 +167,24 @@
       b.style.setProperty("--dot", tool === "eraser" || colour === "#000000" ? "var(--text)" : colour);
     });
     document.querySelectorAll(".tb[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tool));
+    const sb = $("solidBtn");
+    if (sb) { sb.classList.toggle("on", solid); sb.setAttribute("aria-pressed", String(solid)); }
     canvas.style.cursor = iDraw() ? (tool === "fill" ? "cell" : "crosshair") : "default";
   }
 
-  // Keyboard: Ctrl+Z undoes while drawing.
+  // Keyboard while drawing: Ctrl+Z undo, B pen, E eraser, F bucket, L line, R box, O circle, 1-4 sizes.
   document.addEventListener("keydown", e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && iDraw() && strokes.length && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+    if (!iDraw() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === "z") {
       e.preventDefault();
-      strokes.pop(); pad.set(strokes); live({ k: "undo" });
+      if (strokes.length) { strokes.pop(); pad.set(strokes); live({ k: "undo" }); }
+      return;
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const pick = { b: "pen", p: "pen", e: "eraser", f: "fill", g: "fill", l: "line", r: "rect", o: "ellipse", c: "ellipse" }[k];
+    if (pick) { tool = pick; paintTools(); }
+    else if (k.length === 1 && "1234".includes(k)) { size = SIZES[+k - 1]; paintTools(); }
   });
 
   // ---- Typed answers: saved as drafts as you type -------------------------------------------------------
@@ -295,7 +348,7 @@
   // ---- Play: write, draw or guess -------------------------------------------------------------------
   function play(s) {
     const kind = s.kind, task = s.task;
-    $("rlKicker").textContent = `Step ${s.k + 1} of ${s.n}`;
+    $("rlKicker").textContent = `Step ${s.k + 1} of ${s.len || s.n}`;
     $("rlTitle").textContent = !task ? (kind === "draw" ? "Everyone is drawing" : kind === "guess" ? "Everyone is guessing" : "Everyone is writing")
       : task.done ? "Done! Waiting for the others" : kind === "write" ? "Write a prompt" : kind === "draw" ? "Draw it" : "Guess it";
     $("rlTitle").className = "rl-title " + (task && !task.done ? kind : "");
@@ -685,6 +738,8 @@
       { key: "time", label: "Drawing time", choices: [["80", "80 seconds to draw"], ["60", "60 seconds"], ["100", "100 seconds"], ["120", "120 seconds"], ["150", "150 seconds"]] },
       { key: "prompts", label: "Prompts", choices: [["own", "Everyone writes their own"], ["ideas", "Random ideas (no writing)"]] },
       { key: "pace", label: "Playback", choices: [["auto", "Playback plays itself"], ["click", "Press Next for each step"]] },
+      { key: "length", label: "Chain length", choices: [["0", "Chains go all the way round"], ["5", "Chains of 5 steps at most"],
+        ["7", "Chains of 7 steps at most"], ["9", "Chains of 9 steps at most"]] },
     ],
     myTurn: s => s.phase === "play" && !!s.task && !s.task.done,
     iWon: s => (s.summary && s.summary.winners || []).includes(s.mySeat),
@@ -699,7 +754,7 @@
       <li>Everyone plays at the same time. When the clock runs out, whatever you've got is passed on.</li>
       <li>Then every chain plays back, drawings redrawn stroke by stroke. Heart the best drawings and guesses. Most hearts wins.</li>
     </ol>
-    <p class="muted small">Drawing tools: colours, four sizes, eraser, paint bucket, undo (Ctrl+Z) and clear.</p>`,
+    <p class="muted small">Drawing tools: colours, four sizes, pen, eraser, paint bucket, straight line, box and circle (outline or solid), undo and clear. Keys: B pen, E eraser, F bucket, L line, R box, O circle, 1 to 4 sizes, Ctrl+Z undo.</p>`,
     render(s, a) {
       api = a;
       send = a.send;

@@ -11,13 +11,20 @@
 
   let send = null, socket = null, state = null, api = null;
   let strokes = [], ink = -1, drawingKey = "";
-  let tool = "pen", colour = "#000000", size = 10;
+  let tool = "pen", colour = "#000000", size = 10, solid = false;
+  let galleryFor = "", gallery = [];
+  const MAX_INK = 40000;                                  // the server keeps this many numbers per drawing
   let deadline = 0, timer = 0, lastSecond = null, prevPhase = null, shownScores = {}, chatKey = "";
   let phaseKey = "", phaseTotal = 1, prevMask = "";
   const ICON = {
     pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
     eraser: '<path d="M8 20h12"/><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M9 11l6 6"/>',
     fill: '<path d="M5 11l7-7 7 7-7 7z"/><path d="M19 15c1 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 1-2.1 2-3.6z"/>',
+    line: '<path d="M5 19L19 5"/>',
+    rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
+    ellipse: '<ellipse cx="12" cy="12" rx="9" ry="6.5"/>',
+    solid: '<rect x="4" y="6" width="16" height="12" rx="1" fill="currentColor"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     clear: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
   };
@@ -30,7 +37,8 @@
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
   }
-  function line(st, from) {
+  function line(st, from, c = ctx) {
+    const ctx = c;
     const p = st.p;
     ctx.strokeStyle = st.c;
     ctx.fillStyle = st.c;
@@ -49,7 +57,8 @@
     ctx.stroke();
   }
   // Paint bucket: fill the area of (about) the same colour around the point.
-  function fill(x, y, hex) {
+  function fill(x, y, hex, c2 = ctx) {
+    const ctx = c2;
     const img = ctx.getImageData(0, 0, W, H), d = img.data;
     const at = (Math.min(H - 1, y) * W + Math.min(W - 1, x)) * 4;
     const t = [d[at], d[at + 1], d[at + 2]];
@@ -72,13 +81,33 @@
     }
     ctx.putImageData(img, 0, 0);
   }
-  function drawOne(st) {
-    if (st.fill) fill(st.p[0], st.p[1], st.c);
-    else line(st, 0);
+  // Line, box or oval (outline, or solid for the "f" ones) from one corner to the other.
+  function shape(st, c = ctx) {
+    const [x1, y1, x2, y2] = st.p, solidShape = st.sh[0] === "f", kind = solidShape ? st.sh.slice(1) : st.sh;
+    c.strokeStyle = c.fillStyle = st.c;
+    c.lineWidth = st.w;
+    c.lineCap = c.lineJoin = "round";
+    c.beginPath();
+    if (kind === "line") { c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); return; }
+    if (kind === "rect") c.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    else c.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(1, Math.abs(x2 - x1) / 2), Math.max(1, Math.abs(y2 - y1) / 2), 0, 0, Math.PI * 2);
+    if (solidShape) c.fill(); else c.stroke();
+  }
+  function drawOne(st, c = ctx) {
+    if (st.fill) fill(st.p[0], st.p[1], st.c, c);
+    else if (st.sh) shape(st, c);
+    else line(st, 0, c);
+  }
+  const inkUsed = () => strokes.reduce((n, st) => n + st.p.length, 0);
+  let inkWarned = false;
+  function inkLeft(more) {
+    if (inkUsed() + more <= MAX_INK) return true;
+    if (!inkWarned) { inkWarned = true; api && api.hint("That's as much ink as one drawing can hold. Undo or clear to keep going."); }
+    return false;
   }
   function redraw() {
     paper();
-    strokes.forEach(drawOne);
+    strokes.forEach(st => drawOne(st));
   }
   // A message from the drawer, passed on by the server.
   function apply(m) {
@@ -87,7 +116,8 @@
       const st = strokes[strokes.length - 1], from = st.p.length;
       st.p.push(...m.p);
       line(st, from);
-    } else if (m.k === "fill") { const st = { c: m.c, fill: true, p: [m.x, m.y] }; strokes.push(st); drawOne(st); }
+    } else if (m.k === "shape") { const st = { c: m.c, w: m.w, sh: m.sh, p: m.p }; strokes.push(st); drawOne(st); }
+    else if (m.k === "fill") { const st = { c: m.c, fill: true, p: [m.x, m.y] }; strokes.push(st); drawOne(st); }
     else if (m.k === "undo") { strokes.pop(); redraw(); }
     else if (m.k === "clear") { strokes = []; redraw(); }
   }
@@ -105,10 +135,19 @@
     flushTimer = 0;
     if (queue.length) { live({ k: "pts", p: queue }); queue = []; }
   }
+  let shapeFrom = null, shapeBase = null;
+  const shapeStroke = (x, y) => ({ c: colour, w: size, sh: (solid && tool !== "line" ? "f" : "") + tool, p: [shapeFrom[0], shapeFrom[1], x, y] });
   pad.addEventListener("pointerdown", e => {
     if (!iDraw()) return;
     e.preventDefault();
     const [x, y] = point(e);
+    if (!inkLeft(4)) return;
+    if (["line", "rect", "ellipse"].includes(tool)) {         // drag out a shape; it's sent when you let go
+      shapeFrom = [x, y];
+      shapeBase = ctx.getImageData(0, 0, W, H);
+      pad.setPointerCapture(e.pointerId);
+      return;
+    }
     if (tool === "fill") {
       const st = { c: colour, fill: true, p: [x, y] };
       strokes.push(st);
@@ -124,9 +163,16 @@
     live({ k: "start", c: st.c, w: st.w, x, y });
   });
   pad.addEventListener("pointermove", e => {
+    if (shapeFrom && iDraw()) {
+      const [x, y] = point(e);
+      ctx.putImageData(shapeBase, 0, 0);
+      shape(shapeStroke(x, y));
+      return;
+    }
     if (!down || !iDraw()) return;
     const st = strokes[strokes.length - 1];
     const [x, y] = point(e);
+    if (!inkLeft(queue.length + 2)) return;
     const n = st.p.length;
     if (Math.abs(st.p[n - 2] - x) + Math.abs(st.p[n - 1] - y) < 3) return;
     st.p.push(x, y);
@@ -135,9 +181,33 @@
     if (queue.length >= 300) flush();
     else if (!flushTimer) flushTimer = setTimeout(flush, 40);
   });
-  const lift = () => { if (down) { down = false; flush(); } };
+  const lift = e => {
+    if (shapeFrom) {
+      const [x, y] = e && e.type === "pointerup" ? point(e) : shapeFrom;
+      ctx.putImageData(shapeBase, 0, 0);
+      const st = shapeStroke(x, y);
+      shapeFrom = shapeBase = null;
+      if (Math.abs(st.p[2] - st.p[0]) + Math.abs(st.p[3] - st.p[1]) < 4 || !iDraw()) return;
+      strokes.push(st);
+      shape(st);
+      live({ k: "shape", c: st.c, w: st.w, sh: st.sh, p: st.p });
+      return;
+    }
+    if (down) { down = false; flush(); }
+  };
   pad.addEventListener("pointerup", lift);
   pad.addEventListener("pointercancel", lift);
+
+  // Keys for the drawer: B pen, E eraser, F bucket, L line, R box, O circle, Ctrl+Z undo, 1-4 sizes.
+  document.addEventListener("keydown", e => {
+    if (!iDraw() || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); $("undoBtn").click(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const pick = { b: "pen", p: "pen", e: "eraser", f: "fill", g: "fill", l: "line", r: "rect", o: "ellipse", c: "ellipse" }[k];
+    if (pick) { tool = pick; paintTools(); }
+    else if (k.length === 1 && "1234".includes(k)) { size = SIZES[+k - 1]; paintTools(); }
+  });
 
   function buildTools() {
     const box = $("tools");
@@ -147,10 +217,20 @@
       <div class="sizes">${SIZES.map(w => `<button type="button" class="sz" data-w="${w}" aria-label="Size ${w}"><i style="--w:${Math.max(5, Math.min(26, w * .65))}px"></i></button>`).join("")}</div>
       <span class="tool-sep"></span>
       <div class="tool-btns">
-        <button type="button" class="tb" data-t="pen" title="Pen" aria-label="Pen">${svg(ICON.pen)}</button>
-        <button type="button" class="tb" data-t="eraser" title="Eraser" aria-label="Eraser">${svg(ICON.eraser)}</button>
-        <button type="button" class="tb" data-t="fill" title="Paint bucket" aria-label="Paint bucket">${svg(ICON.fill)}</button>
-        <button type="button" class="tb" id="undoBtn" title="Undo" aria-label="Undo">${svg(ICON.undo)}</button>
+        <button type="button" class="tb" data-t="pen" title="Pen (B)" aria-label="Pen">${svg(ICON.pen)}</button>
+        <button type="button" class="tb" data-t="eraser" title="Eraser (E)" aria-label="Eraser">${svg(ICON.eraser)}</button>
+        <button type="button" class="tb" data-t="fill" title="Paint bucket (F)" aria-label="Paint bucket">${svg(ICON.fill)}</button>
+      </div>
+      <span class="tool-sep"></span>
+      <div class="tool-btns">
+        <button type="button" class="tb" data-t="line" title="Straight line (L)" aria-label="Straight line">${svg(ICON.line)}</button>
+        <button type="button" class="tb" data-t="rect" title="Box (R)" aria-label="Box">${svg(ICON.rect)}</button>
+        <button type="button" class="tb" data-t="ellipse" title="Circle (O)" aria-label="Circle">${svg(ICON.ellipse)}</button>
+        <button type="button" class="tb" id="solidBtn" title="Solid boxes and circles" aria-label="Solid boxes and circles" aria-pressed="false">${svg(ICON.solid)}</button>
+      </div>
+      <span class="tool-sep"></span>
+      <div class="tool-btns">
+        <button type="button" class="tb" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo">${svg(ICON.undo)}</button>
         <button type="button" class="tb" id="clearBtn" title="Clear" aria-label="Clear">${svg(ICON.clear)}</button>
       </div>`;
     box.addEventListener("click", e => {
@@ -159,8 +239,9 @@
       if (b.dataset.c) { colour = b.dataset.c; if (tool === "eraser") tool = "pen"; }
       else if (b.dataset.w) size = +b.dataset.w;
       else if (b.dataset.t) tool = b.dataset.t;
-      else if (b.id === "undoBtn" && strokes.length) { strokes.pop(); redraw(); live({ k: "undo" }); }
-      else if (b.id === "clearBtn" && strokes.length) { strokes = []; redraw(); live({ k: "clear" }); }
+      else if (b.id === "solidBtn") { solid = !solid; if (!["rect", "ellipse"].includes(tool)) tool = "rect"; }
+      else if (b.id === "undoBtn" && strokes.length) { strokes.pop(); redraw(); live({ k: "undo" }); inkWarned = false; }
+      else if (b.id === "clearBtn" && strokes.length) { strokes = []; redraw(); live({ k: "clear" }); inkWarned = false; }
       paintTools();
     });
     paintTools();
@@ -172,8 +253,118 @@
       b.style.setProperty("--dot", tool === "eraser" || colour === "#000000" ? "var(--text)" : colour);
     });
     document.querySelectorAll(".tb[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tool));
+    const sb = $("solidBtn");
+    if (sb) { sb.classList.toggle("on", solid); sb.setAttribute("aria-pressed", String(solid)); }
     pad.style.cursor = iDraw() ? (tool === "fill" ? "cell" : "crosshair") : "default";
   }
+
+  // ---- Likes, your own words, the gallery ----------------------------------------------------------
+  function ask(type, extra = {}) {
+    return new Promise(resolve => {
+      if (!socket) return resolve(null);
+      socket.timeout(8000).emit("action", { type, ...extra }, (err, res) => resolve(err || !res || res.error ? null : res));
+    });
+  }
+  function likeButton(s) {
+    const b = $("likeBtn");
+    const can = s.started && !s.over && api.me.role === "player" && s.drawer !== s.you &&
+      (s.phase === "reveal" || (s.phase === "draw" && s.iGuessed));
+    const mineShown = s.started && !s.over && s.drawer === s.you && s.likes > 0 && ["draw", "reveal"].includes(s.phase);
+    b.hidden = !can && !mineShown;
+    b.disabled = !can || s.iLiked;
+    b.classList.toggle("on", !!s.iLiked);
+    b.querySelector("span").textContent = s.likes ? String(s.likes) : "";
+    b.title = mineShown ? "People liked your drawing" : s.iLiked ? "You liked this drawing" : "Like this drawing (+25 for the artist)";
+  }
+  function customBox(s) {
+    const box = $("skCustom");
+    const show = !s.started && s.custom !== null && s.custom !== undefined;
+    box.hidden = !show;
+    if (!show || document.activeElement === $("customText")) return;
+    const ticked = String((s.options || {}).words || "").split(",").includes("custom");
+    box.innerHTML = `<label for="customText"><b>Your own words</b> <small>One per line or split with commas. Tick "Your own words" in Room → Leader to play with them${ticked ? " (ticked)" : ""}.</small></label>
+      <textarea id="customText" rows="3" placeholder="e.g. Jerry the bot, Baron steal, Mario's cat"></textarea>
+      <button id="customSave" class="btn" type="button">Save words (${s.custom.length})</button>`;
+    $("customText").value = s.custom.join("\n");
+    $("customSave").onclick = () => send("custom", { text: $("customText").value });
+  }
+  // The finished game's drawings, turned into pictures once.
+  function render2img(st) {
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+    st.forEach(x => drawOne(x, g));
+    return c;
+  }
+  async function showGallery(s) {
+    const box = $("gallery");
+    if (!s.over || !s.drawings) { box.hidden = true; galleryFor = ""; return; }
+    box.hidden = false;
+    const key = s.result + "|" + s.drawings;
+    if (galleryFor === key) return;
+    galleryFor = key;
+    box.innerHTML = `<h3>Gallery</h3><p class="small muted">Loading the drawings…</p>`;
+    const res = await ask("gallery");
+    if (galleryFor !== key) return;
+    gallery = (res && res.gallery) || [];
+    const best = s.best ? s.best.index : -1;
+    box.innerHTML = `<h3>Gallery <small>${gallery.length} drawing${gallery.length === 1 ? "" : "s"} · click one to see it big</small></h3><div class="gal-grid"></div>`;
+    const grid = box.querySelector(".gal-grid");
+    gallery.forEach((g, i) => {
+      const fig = document.createElement("button");
+      fig.type = "button";
+      fig.className = "gal-item" + (i === best ? " best" : "");
+      const img = new Image();
+      img.alt = `${g.name} drew ${g.word}`;
+      img.src = render2img(g.strokes).toDataURL("image/jpeg", .8);
+      fig.appendChild(img);
+      const cap = document.createElement("span");
+      cap.className = "cap";
+      cap.innerHTML = `<b></b><small></small>`;
+      cap.querySelector("b").textContent = g.word;
+      cap.querySelector("small").textContent = `${g.name} · ${g.got} got it${g.likes ? ` · ❤ ${g.likes}` : ""}`;
+      fig.appendChild(cap);
+      if (i === best) { const r = document.createElement("i"); r.className = "ribbon"; r.textContent = "Best drawing"; fig.appendChild(r); }
+      fig.addEventListener("click", () => bigPicture(i));
+      grid.appendChild(fig);
+    });
+  }
+  function bigPicture(i) {
+    const g = gallery[i];
+    if (!g) return;
+    let lb = $("galBig");
+    if (!lb) {
+      lb = document.createElement("div");
+      lb.id = "galBig";
+      lb.className = "gal-big";
+      lb.innerHTML = `<div class="gal-card"><img alt=""><div class="gal-row"><span class="t"><b></b><small></small></span>
+        <button class="btn" type="button" data-go="-1" aria-label="Previous">‹</button><button class="btn" type="button" data-go="1" aria-label="Next">›</button>
+        <a class="btn primary" download>Save image</a><button class="btn" type="button" data-close>Close</button></div></div>`;
+      lb.addEventListener("click", e => {
+        if (e.target === lb || e.target.closest("[data-close]")) lb.hidden = true;
+        const go = e.target.closest("[data-go]");
+        if (go) bigPicture((+lb.dataset.i + +go.dataset.go + gallery.length) % gallery.length);
+      });
+      document.addEventListener("keydown", e => {
+        if (lb.hidden) return;
+        if (e.key === "Escape") lb.hidden = true;
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") bigPicture((+lb.dataset.i + (e.key === "ArrowLeft" ? -1 : 1) + gallery.length) % gallery.length);
+      });
+      document.body.appendChild(lb);
+    }
+    lb.dataset.i = i;
+    const url = render2img(g.strokes).toDataURL("image/png");
+    lb.querySelector("img").src = url;
+    lb.querySelector("img").alt = `${g.name} drew ${g.word}`;
+    lb.querySelector(".t b").textContent = g.word;
+    lb.querySelector(".t small").textContent = `by ${g.name} · ${g.got} got it${g.likes ? ` · ❤ ${g.likes}` : ""}`;
+    const a = lb.querySelector("a");
+    a.href = url;
+    a.download = `ACE Sketch - ${g.name} - ${g.word}.png`.replace(/[\\/:*?"<>|]/g, "");
+    lb.hidden = false;
+  }
+  $("likeBtn").addEventListener("click", () => { if (send) { send("like"); AceFX.sound("chime"); } });
 
   // ---- Clock --------------------------------------------------------------------------------
   function tickClock() {
@@ -269,6 +460,9 @@
     chat(s);
     board(s);
     podium(s);
+    likeButton(s);
+    customBox(s);
+    showGallery(s);
     prevPhase = s.phase;
 
     if (!s.started) {
@@ -406,7 +600,9 @@
     canSkip: true,
     options: [
       { key: "words", label: "Words (tick as many as you like)", multi: true,
-        choices: [["everyday", "Everyday things"], ["gaming", "Gaming things"], ["champions", "League champions"], ["agents", "VALORANT agents"]] },
+        choices: [["everyday", "Everyday things"], ["gaming", "Gaming things"], ["actions", "Actions"], ["places", "Places"],
+                  ["league", "League things"], ["champions", "League champions"], ["agents", "VALORANT agents"],
+                  ["hard", "Hard mode"], ["custom", "Your own words"]] },
       { key: "rounds", label: "Rounds", choices: [["2", "2 rounds"], ["1", "1 round"], ["3", "3 rounds"], ["4", "4 rounds"]] },
       { key: "time", label: "Drawing time", choices: [["80", "80 seconds to draw"], ["60", "60 seconds"], ["100", "100 seconds"], ["120", "120 seconds"]] },
     ],
@@ -422,8 +618,11 @@
       <li>The drawer scores for every person who gets it.</li>
       <li>Blanks show how long the word is, and a letter or two appears as time runs down. "Really close!" means you're one letter off.</li>
       <li>Once you've guessed it, your chat only goes to the drawer and others who know the word. No letters or numbers in drawings!</li>
+      <li>Like a drawing with the heart once you've guessed it (or when the word is shown): +25 for the artist. The most liked one is the game's Best drawing.</li>
+      <li>At the end, the Gallery shows every drawing from the game. Click one to see it big and save it.</li>
     </ol>
-    <p class="muted small">Drawing tools: colours, four sizes, eraser, paint bucket, undo and clear.</p>`,
+    <p class="muted small">Drawing tools: colours, four sizes, pen, eraser, paint bucket, straight line, box and circle (outline or solid), undo and clear.
+    Keys: B pen, E eraser, F bucket, L line, R box, O circle, 1 to 4 sizes, Ctrl+Z undo. The leader can add your own words in the lobby.</p>`,
     render(s, a) {
       api = a;
       send = a.send;

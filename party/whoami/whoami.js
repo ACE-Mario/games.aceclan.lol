@@ -48,10 +48,11 @@
   }
 
   // ---- The spotlight in the middle -----------------------------------------------------------
+  const QUICK = ["Am I a person?", "Am I real?", "Am I alive?", "Am I famous?", "Am I from a game?", "Am I from a film or show?", "Am I an animal?", "Am I food?", "Am I bigger than a car?", "Am I a man?", "Am I a woman?", "Can I talk?", "Am I a League champion?", "Am I a hero?", "Am I a villain?", "Do I have a job?", "Can you hold me?", "Am I older than 100 years?", "Am I Australian?", "Am I American?", "Am I a cartoon?", "Can I fly?"];
   function notesList(list) {
     if (!list.length) return `<p class="wa-empty">No questions yet.</p>`;
     return `<ol class="wa-notes">${list.slice().reverse().map(n =>
-      `<li class="${n.a}${n.guess ? " guess" : ""}"><span>${esc(n.q)}</span><b>${n.guess ? "Wrong" : LABEL[n.a]}</b></li>`).join("")}</ol>`;
+      `<li class="${n.a}${n.guess ? " guess" : ""}"><span>${esc(n.q)}</span><b>${n.guess ? "Wrong" : n.a === "hint" ? "Hint" : LABEL[n.a]}</b></li>`).join("")}</ol>`;
   }
 
   function drawDesk(s) {
@@ -129,17 +130,19 @@
     if (!s.started || s.over) { key = "none"; }
     else if (!seated) { key = "watch"; html = `<p class="wa-hint">You're watching. You can see every card.</p>`; }
     else if (mine && s.phase === "ask") {
-      key = "ask" + s.turnN;
+      key = "ask" + s.turnN + ":" + s.hands[s.mySeat].hintsLeft;
       html = `<form id="qForm" class="wa-row" autocomplete="off">
           <input id="qText" maxlength="120" placeholder="Type your question too (optional), e.g. Am I a person?">
           <button class="btn" type="submit">Show</button>
         </form>
+        <div class="wa-quick" aria-label="Quick questions">${QUICK.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join("")}</div>
         <form id="gForm" class="wa-row" autocomplete="off">
           <input id="gText" maxlength="60" placeholder="Think you know? Type who you are">
           <button class="btn primary" type="submit">Guess</button>
         </form>
         <div class="wa-row small-row">
           <button id="nextQ" class="btn" type="button">Use the answers so far</button>
+          <button id="hintBtn" class="btn" type="button" ${s.hands[s.mySeat].hintsLeft ? "" : "disabled"} title="Costs 3 points">Hint (−3) · ${s.hands[s.mySeat].hintsLeft} left</button>
           <button id="giveUp" class="btn ghost" type="button">Give up</button>
         </div>`;
     } else if (!mine && s.phase === "ask") {
@@ -169,6 +172,8 @@
         if (g) api.send("guess", { text: g });
       };
       $("nextQ").onclick = () => api.send("next");
+      $("hintBtn").onclick = () => api.send("hint");
+      dock.querySelectorAll(".wa-quick .chip").forEach(b => b.onclick = () => { api.send("question", { text: b.textContent }); FX.sound("flick"); });
       $("giveUp").onclick = () => { if (confirm("Give up and see your card? You get 0 points for it.")) api.send("giveup"); };
     }
   }
@@ -253,6 +258,7 @@
       <li>Everyone else answers with <b>Yes</b>, <b>No</b> or <b>Maybe</b>. The majority answer counts. With the classic rule you keep asking until you hear No.</li>
       <li>Think you know? <b>Type your guess</b> any time on your turn. Small typos are fine, and if the checker says no but it was close enough, the others can press <b>Count it</b>.</li>
       <li><b>Scoring:</b> 10 points for getting your card, plus 10 minus the questions you needed (never below 0). The first three cards solved get +5, +3 and +1. A wrong guess costs 2 points and ends your turn.</li>
+      <li><b>Stuck?</b> Buy a hint on your turn for 3 points: the shape of the name (words and letters), then the first letters (and the pack, if the leader keeps packs secret). Tap a quick question to put it on screen without typing.</li>
       <li>The leader picks the packs (famous people, characters, gaming, League champions, animals, food, everyday things, jobs, VALORANT agents, the people in the room, or your own list), the turn timer, cards each and game length.</li>
     </ol>`,
     render,

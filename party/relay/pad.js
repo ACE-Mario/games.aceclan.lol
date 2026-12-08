@@ -56,8 +56,21 @@ window.AcePad = (() => {
     }
     ctx.putImageData(img, 0, 0);
   }
+  // Line, box or oval from one corner to the other ("f" in front: solid).
+  function shape(ctx, st) {
+    const [x1, y1, x2, y2] = st.p, solid = st.sh[0] === "f", kind = solid ? st.sh.slice(1) : st.sh;
+    ctx.strokeStyle = ctx.fillStyle = st.c;
+    ctx.lineWidth = st.w;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    if (kind === "line") { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); return; }
+    if (kind === "rect") ctx.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    else ctx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(1, Math.abs(x2 - x1) / 2), Math.max(1, Math.abs(y2 - y1) / 2), 0, 0, Math.PI * 2);
+    if (solid) ctx.fill(); else ctx.stroke();
+  }
   function one(ctx, st) {
-    if (st.fill) fill(ctx, st.p[0], st.p[1], st.c);
+    if (st.sh) shape(ctx, st);
+    else if (st.fill) fill(ctx, st.p[0], st.p[1], st.c);
     else line(ctx, st);
   }
   function all(ctx, strokes) {
@@ -75,6 +88,7 @@ window.AcePad = (() => {
       set(strokes) { stop(); all(ctx, strokes); },
       add(st) { one(ctx, st); },
       extend(st, from) { line(ctx, st, from); },
+      shape(st) { shape(ctx, st); },
       stop,
       get playing() { return !!anim; },
       // Draw the strokes again from nothing over about `ms`, the way they were drawn.
@@ -82,7 +96,7 @@ window.AcePad = (() => {
         stop();
         paper(ctx);
         strokes = strokes || [];
-        const total = strokes.reduce((n, st) => n + (st.fill ? 40 : Math.max(2, st.p.length / 2)), 0);
+        const total = strokes.reduce((n, st) => n + (st.fill || st.sh ? 40 : Math.max(2, st.p.length / 2)), 0);
         if (!total) { if (done) done(); return; }
         let si = 0, pi = 0, budget = 0, last = performance.now();
         const step = now => {
@@ -90,7 +104,7 @@ window.AcePad = (() => {
           last = now;
           while (budget > 0 && si < strokes.length) {
             const st = strokes[si];
-            if (st.fill) { fill(ctx, st.p[0], st.p[1], st.c); budget -= 40; si++; pi = 0; continue; }
+            if (st.fill || st.sh) { one(ctx, st); budget -= 40; si++; pi = 0; continue; }
             const n = st.p.length / 2;
             const take = Math.min(n - pi, Math.max(1, Math.floor(budget)));
             const from = pi * 2;
