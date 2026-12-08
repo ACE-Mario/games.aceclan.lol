@@ -34,6 +34,7 @@ from .studio import Studio
 from .summit import Summit
 from .tabletop import Tabletop
 from .town import Town
+from .townsquare import TownSquare
 from .trivia import Trivia
 from .whoami import WhoAmI
 
@@ -41,4 +42,4 @@ GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Ske
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), Hangout(), HangoutBuild(),
-                            Studio())}
+                            Studio(), TownSquare())}
