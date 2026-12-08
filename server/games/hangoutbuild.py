@@ -11,7 +11,14 @@ data-room builder (hangout/rooms/_data.js). They are listed at /api/hangoutbuild
 
 The Hangout's world layout (where rooms sit on the map, and which door leads to which) is
 server/saved/hangout/world.json. Jerry's Hangout map page writes it; read it at /api/hangoutbuild/lookup/world.
+
+Minecraft builds (the Minecraft Import Room): the page reads a .litematic, Create .nbt or .schem file itself
+(hangout/build/schematic.js) and uploads the block model to /api/hangoutbuild/upload. It's checked here and kept as
+server/saved/hangout/vox/<id>.json (the id is a hash of it, so the same build uploaded twice is one file). Items of
+kind "mcbuild" point at it with props.src; the page loads it from /api/hangoutbuild/asset/vox/<id>.json.
 """
+import base64
+import hashlib
 import json
 import math
 import os
@@ -26,27 +33,34 @@ ROOMS_DIR = os.path.join(SAVE_ROOT, "rooms")
 DRAFTS_DIR = os.path.join(SAVE_ROOT, "drafts")
 OLD_DIR = os.path.join(SAVE_ROOT, "old")          # the version a save replaced, so nothing is ever lost
 WORLD_FILE = os.path.join(SAVE_ROOT, "world.json")
+VOX_DIR = os.path.join(SAVE_ROOT, "vox")
 
 FORMAT = 1
 MAX_ITEMS = 900
 MAX_ROOMS = 400
 MAX_NAME = 40
-MIN_SIZE, MAX_SIZE = 6, 80                        # metres across
+MIN_SIZE, MAX_SIZE = 6, 160                       # metres across (big enough for a Minecraft build)
 MAX_UNDO = 80
 DRAFT_SAVE_AFTER = 4                               # seconds after the last edit
 DRAFT_KEEP_DAYS = 14
 
-TYPES = ("wall", "floor", "furniture", "light", "door", "cabinet", "deco")
+TYPES = ("wall", "floor", "furniture", "light", "door", "cabinet", "deco", "import")
 KIND = re.compile(r"^[a-z0-9_-]{1,24}$")
 ITEM_ID = re.compile(r"^[A-Za-z0-9_-]{4,24}$")
 ROOM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,23}$")         # the Hangout's area ids are at most 24 characters
 DOOR_REF = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}(\.[A-Za-z0-9_-]{1,24})?$")   # a room, or room.door
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
+VOX_ID = re.compile(r"^[a-f0-9]{16}$")
+BLOCK_STATE = re.compile(r"^[a-z0-9_.-]{1,40}:[a-z0-9_./-]{1,80}(\[[a-z0-9_=,.-]{0,300}\])?$")
+VOX_MAX_SIDE = 256
+VOX_MAX_SOLID = 600_000
+VOX_MAX_PALETTE = 4000
+VOX_MAX_BYTES = 12_000_000
 THEMES = ("lounge", "neon", "wood", "stone", "space", "grass", "white")
 
 # Item settings (props) the builder may set, and how each is checked.
 NUM_PROPS = {"w": (0.05, 60), "h": (0.05, 20), "d": (0.05, 60), "intensity": (0, 6), "range": (1, 60),
-             "scale": (0.2, 6)}
+             "scale": (0.2, 6), "vw": (1, 256), "vh": (1, 256), "vd": (1, 256)}
 TEXT_PROPS = {"text": 48, "label": 32, "mat": 20}
 COLOUR_PROPS = ("color", "color2")
 BOOL_PROPS = ("solid", "window", "hidden")
@@ -85,7 +99,7 @@ def clean_item(raw, size):
         return None
     half_w, half_d = size[0] / 2 + 2, size[1] / 2 + 2
     item = {"id": iid, "type": typ, "kind": kind,
-            "x": num(raw.get("x"), -half_w, half_w), "y": num(raw.get("y"), -2, 30),
+            "x": num(raw.get("x"), -half_w, half_w), "y": num(raw.get("y"), -260 if typ == "import" else -2, 30),
             "z": num(raw.get("z"), -half_d, half_d),
             "rot": num(raw.get("rot"), -math.tau * 4, math.tau * 4) % math.tau}
     item["rot"] = round(item["rot"], 4)
@@ -109,6 +123,10 @@ def clean_item(raw, size):
         to = str(props.get("to", "")).strip()
         if to and DOOR_REF.match(to):
             out["to"] = to
+    if typ == "import":
+        src = str(props.get("src", ""))
+        if VOX_ID.match(src):
+            out["src"] = src
     if typ == "cabinet":
         game = str(props.get("game", "")).strip().lower()
         if re.fullmatch(r"[a-z0-9_-]{1,30}", game):
@@ -227,6 +245,71 @@ def prune_drafts():
                 os.remove(p)
     except OSError:
         pass
+
+
+def check_vox(raw):
+    """A block model from the page (see hangout/build/schematic.js), checked and tidied. Returns (model, None) or
+    (None, a reason). Decodes the runs to be sure they fill the build exactly and only use its own palette."""
+    if not isinstance(raw, dict) or raw.get("v") != 1:
+        return None, "That isn't a Minecraft build."
+    size = raw.get("size")
+    if not (isinstance(size, list) and len(size) == 3 and all(isinstance(n, int) and 1 <= n <= VOX_MAX_SIDE for n in size)):
+        return None, f"A Minecraft build can be at most {VOX_MAX_SIDE} blocks along each side."
+    palette = raw.get("palette")
+    if not (isinstance(palette, list) and 2 <= len(palette) <= VOX_MAX_PALETTE and palette[0] == "minecraft:air"
+            and all(isinstance(p, str) and BLOCK_STATE.match(p) for p in palette)):
+        return None, "That build's block list doesn't look right."
+    try:
+        data = base64.b64decode(str(raw.get("rle", "")), validate=True)
+    except (ValueError, TypeError):
+        return None, "That build's blocks don't look right."
+    volume = size[0] * size[1] * size[2]
+    pos, filled, solid, n = 0, 0, 0, len(data)
+
+    def varint():
+        nonlocal pos
+        v = shift = 0
+        while True:
+            if pos >= n or shift > 28:
+                raise ValueError("short")
+            b = data[pos]
+            pos += 1
+            v |= (b & 127) << shift
+            shift += 7
+            if not b & 128:
+                return v
+    try:
+        while pos < n:
+            idx, run = varint(), varint()
+            if idx >= len(palette) or run < 1:
+                raise ValueError("bad run")
+            filled += run
+            if idx:
+                solid += run
+            if filled > volume:
+                raise ValueError("too long")
+    except ValueError:
+        return None, "That build's blocks don't look right."
+    if filled != volume:
+        return None, "That build's blocks don't look right."
+    if not solid:
+        return None, "That build is empty."
+    if solid > VOX_MAX_SOLID:
+        return None, f"That build has {solid:,} blocks. The most is {VOX_MAX_SOLID:,}."
+    name = clean_text(raw.get("name"), MAX_NAME) or "Minecraft build"
+    source = raw.get("from") if raw.get("from") in ("litematic", "create", "sponge") else "litematic"
+    return {"v": 1, "name": name, "from": source, "size": size, "palette": palette, "rle": base64.b64encode(data).decode(),
+            "count": solid}, None
+
+
+def save_vox(model):
+    """Keep a checked model. The id is a hash of its blocks, so the same build twice is one file."""
+    key = json.dumps([model["size"], model["palette"], model["rle"]], separators=(",", ":"))
+    vid = hashlib.sha1(key.encode()).hexdigest()[:16]
+    path = os.path.join(VOX_DIR, vid + ".json")
+    if not os.path.exists(path):
+        _write_json(path, {**model, "id": vid, "created": int(time.time())})
+    return vid
 
 
 ACTIVE = {}          # build session code -> {"name", "base", "builders"}: what /list shows as "building now"
@@ -382,7 +465,7 @@ class HangoutBuild:
             if iid not in s["items"]:
                 return None
             s["holds"][iid] = pid
-            return {"k": "drag", "id": iid, "by": pid, "x": num(data.get("x"), -99, 99), "y": num(data.get("y"), -2, 30),
+            return {"k": "drag", "id": iid, "by": pid, "x": num(data.get("x"), -99, 99), "y": num(data.get("y"), -260, 30),
                     "z": num(data.get("z"), -99, 99), "rot": num(data.get("rot"), -99, 99)}
         if kind == "free":
             iid = str(data.get("id", ""))
@@ -481,6 +564,37 @@ class HangoutBuild:
         return {"draft": self._draft(s), "holds": {k: v for k, v in s["holds"].items() if v in online},
                 "saved": s["saved"], "builders": s["builders"], "log": s["log"][-8:],
                 "canUndo": any(u["by"] == pid for u in s["undo"]), "limits": {"items": MAX_ITEMS, "size": [MIN_SIZE, MAX_SIZE]}}
+
+    # ---- Minecraft builds (server.py's /api/hangoutbuild/upload and /asset) ----------------------
+    upload_limit = VOX_MAX_BYTES
+
+    def upload(self, room, pid, args, body):
+        if args.get("kind") != "vox":
+            return {"error": "Unknown upload."}
+        try:
+            raw = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return {"error": "That isn't a Minecraft build."}
+        model, why = check_vox(raw)
+        if why:
+            return {"error": why}
+        try:
+            vid = save_vox(model)
+        except OSError as e:
+            print(time.strftime("%H:%M:%S"), f"hangout minecraft build not saved: {e!r}", flush=True)
+            return {"error": "The games server couldn't save that build."}
+        name = room.players.get(pid, {}).get("name", "someone")
+        self._log(room.state, f"{name} imported the Minecraft build \"{model['name']}\".")
+        print(time.strftime("%H:%M:%S"), f"hangout minecraft build {vid} from {name}: {model['size']} {model['count']} blocks",
+              flush=True)
+        return {"id": vid, "name": model["name"], "size": model["size"], "count": model["count"], "changed": True}
+
+    def asset(self, key):
+        m = re.fullmatch(r"vox/([a-f0-9]{16})\.json", key or "")
+        if not m:
+            return None
+        path = os.path.join(VOX_DIR, m.group(1) + ".json")
+        return (path, "application/json") if os.path.isfile(path) else None
 
     # ---- Saved rooms for the Hangout and Jerry (server.py's /api/hangoutbuild/list and /lookup) --
     def listing(self, online):

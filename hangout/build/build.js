@@ -7,7 +7,9 @@
 //  - The draft is shown as a Hangout area "build-<code>" drawn by rooms/_data.js, so everyone building walks around in
 //    it together (the Hangout shows people in the same area). Edits change one item at a time, without rebuilding.
 //  - Saved rooms are listed by the server (rooms.json "server") and drawn by the same _data.js.
-import { CATALOG, TYPES, FIELDS, THEMES, propsOf, buildItem, place, removeItem, buildShell } from "../rooms/_data.js?v=20261205q";
+import { CATALOG, TYPES, FIELDS, THEMES, propsOf, buildItem, place, removeItem, buildShell } from "../rooms/_data.js?v=20261208mc";
+import { readSchematic } from "./schematic.js?v=20261208mc";
+import { decode, groundLayers } from "../rooms/_vox.js?v=20261208mc";
 
 const H = window.hangout;
 const Live = window.AceLive;
@@ -60,6 +62,8 @@ async function openStart() {
         <button type="button" class="btn primary" id="bmGo">Start building</button>
         ${editable ? `<button type="button" class="btn ghost" id="bmEdit">Edit this room (${esc(here.name)})</button>` : ""}
         ${draft ? `<button type="button" class="btn ghost" id="bmDraft">Carry on with "${esc(draft.name)}"</button>` : ""}
+        <button type="button" class="btn ghost" id="bmMcStart">⛏ Import a Minecraft build</button>
+        <p class="muted small">A Litematica <b>.litematic</b>, a Create mod <b>.nbt</b> schematic or a WorldEdit <b>.schem</b> becomes a room you can walk around in.</p>
       </section>
       <section class="bm-lists"><h3>Building now</h3><div id="bmLive" class="bm-list"><p class="muted">Looking…</p></div>
         <h3>Saved rooms</h3><div id="bmRooms" class="bm-list"><p class="muted">Looking…</p></div></section>
@@ -71,6 +75,11 @@ async function openStart() {
   el.querySelector("#bmGo").onclick = () => { const name = el.querySelector("#bmName").value.trim() || el.querySelector("#bmName").placeholder; p.close(); start({ name, size, theme }); };
   el.querySelector("#bmEdit")?.addEventListener("click", () => { p.close(); start({ edit: here.id }); });
   el.querySelector("#bmDraft")?.addEventListener("click", () => { p.close(); start({ draft: draft.id }); });
+  el.querySelector("#bmMcStart").onclick = () => pickSchematic(file => {
+    p.close();
+    B.pendingImport = file;
+    start({ name: file.name.replace(/\.[a-z]+$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 40) || "Minecraft build", size: [24, 24], theme: "grass" });
+  });
   try {
     const d = await serverList();
     const live = d.live || [];
@@ -142,6 +151,7 @@ async function onState(v) {
     if (H.area !== B.area) await H.enter(B.area);
     showBar();
     announce(v.players.filter(p => p.online).length <= 1);
+    if (B.pendingImport) { const f = B.pendingImport; B.pendingImport = null; B.cat = "import"; drawBar(); importSchematic(f, true); }
     return;
   }
   // A whole new copy (after an undo, a clear, or someone joining): bring the room in line with it.
@@ -206,7 +216,7 @@ function applyMeta(m) {
   if (!g) return;
   if (shellChanged) {
     removeItem(g.shell, R());
-    g.shell = buildShell(g.kit, { size: m.size, theme: m.theme }, true);
+    g.shell = buildShell(g.kit, { size: m.size, theme: m.theme, items: [...B.items.values()] }, true);
     roofless();
     const sky = R()?.sky;
     if (sky) { H.scene.background = new THREE.Color(sky.color); H.scene.fog = sky.fog ? new THREE.Fog(sky.color, sky.fog[0], sky.fog[1]) : null; }
@@ -351,8 +361,10 @@ function turn(dir, fine) {
   if (B.sel) { const it = B.items.get(B.sel); commit({ ...it, rot: r2((((it.rot + dir * step) % TAU) + TAU) % TAU) }); }
 }
 function raise(dir) {
-  if (B.grab) { B.grab.y = Math.max(0, Math.min(20, B.grab.y + dir * 0.25)); return; }
-  if (B.sel) { const it = B.items.get(B.sel); commit({ ...it, y: Math.max(0, Math.min(20, r2(it.y + dir * 0.25))) }); }
+  const lo = id => (B.items.get(id)?.kind === "mcbuild" ? -250 : 0);      // a Minecraft build can sink into the floor
+  const st = id => (B.items.get(id)?.kind === "mcbuild" ? propsOf(B.items.get(id)).scale || 1 : 0.25);
+  if (B.grab) { B.grab.y = Math.max(lo(B.grab.id), Math.min(20, B.grab.y + dir * st(B.grab.id))); return; }
+  if (B.sel) { const it = B.items.get(B.sel); commit({ ...it, y: Math.max(lo(it.id), Math.min(20, r2(it.y + dir * st(it.id)))) }); }
 }
 function copySel() {
   if (!B.sel) return;
@@ -485,7 +497,7 @@ bar.querySelector("#bmItems").addEventListener("click", e => { const b = e.targe
 
 // A builder's view: no ceiling while building, and the camera can go up high to look down on the room.
 let over = null;
-function roofless() { const room = R(); if (room?.bounds) room.bounds.h = 40; }
+function roofless() { const room = R(); if (room?.bounds) room.bounds.h = 300; }
 function overview(force) {
   const on = force ?? !over;
   if (on && !over) { over = { want: H.cam.want, pitch: H.cam.pitch }; H.cam.want = 11; H.cam.pitch = 1.25; }
@@ -518,7 +530,8 @@ function drawBar() {
   $("bmSnap").classList.toggle("on", B.snap);
   $("bmUndo").disabled = !B.view?.canUndo && !B.items.size;
   $("bmCats").innerHTML = TYPES.map(([t, label]) => `<button type="button" class="bm-cat ${t === B.cat ? "on" : ""}" data-cat="${t}">${label}</button>`).join("");
-  $("bmItems").innerHTML = Object.values(CATALOG).filter(c => c.type === B.cat).map(c =>
+  if (B.cat === "import") drawImport();
+  else $("bmItems").innerHTML = Object.values(CATALOG).filter(c => c.type === B.cat).map(c =>
     `<button type="button" class="bm-item ${B.tool === c.kind ? "on" : ""}" data-kind="${c.kind}" title="${esc(c.name)}">
       ${B.thumbs[c.kind] ? `<img src="${B.thumbs[c.kind]}" alt="">` : `<span class="ic">${c.icon}</span>`}<small>${esc(c.name)}</small></button>`).join("");
   $("bmHint").innerHTML = B.tool ? (mobile ? `Tap the floor to place. <b>↻</b> turns it.` : `<b>Click</b> to place · <b>R</b> turn · <b>Esc</b> stop · walk with WASD`)
@@ -557,8 +570,8 @@ async function drawSide(roomPanel) {
     const [w, d] = B.meta.size;
     side.innerHTML = `<header><h3>Room</h3><button type="button" class="x" id="bsClose">✕</button></header>
       <label class="bm-f"><span>Name</span><input id="bsName" maxlength="40" value="${esc(B.meta.name)}"></label>
-      <label class="bm-f"><span>Width <b id="bsWv">${w} m</b></span><input type="range" id="bsW" min="6" max="80" step="1" value="${w}"></label>
-      <label class="bm-f"><span>Depth <b id="bsDv">${d} m</b></span><input type="range" id="bsD" min="6" max="80" step="1" value="${d}"></label>
+      <label class="bm-f"><span>Width <b id="bsWv">${w} m</b></span><input type="range" id="bsW" min="6" max="${maxSize()}" step="1" value="${w}"></label>
+      <label class="bm-f"><span>Depth <b id="bsDv">${d} m</b></span><input type="range" id="bsD" min="6" max="${maxSize()}" step="1" value="${d}"></label>
       <div class="bm-f"><span>Style</span><div class="bm-themes small">${Object.entries(THEMES).map(([k, t]) =>
         `<button type="button" class="bm-theme ${k === B.meta.theme ? "on" : ""}" data-t="${k}" style="--f:${t.floor};--w:${t.wall};--t:${t.trim}"><i></i>${esc(t.name)}</button>`).join("")}</div></div>
       <button type="button" class="btn ghost" id="bsSpawn">Set the arrival point where I'm standing</button>
@@ -634,6 +647,64 @@ async function drawSide(roomPanel) {
 }
 
 function confirmBox(text) { return window.confirm(text); }
+
+// ---- Minecraft builds (the Minecraft Import Room) ------------------------------------------------------------------------
+// Pick a .litematic (Litematica), .nbt (Create mod schematic) or .schem (WorldEdit) file. It's read here in the browser
+// (schematic.js), the block model goes to the games server, and a "Minecraft build" item is put in the middle of the
+// room, which grows to fit it. Move, turn and resize it like anything else; doors, lights and furniture go around it.
+const maxSize = () => B.view?.limits?.size?.[1] || 80;
+function pickSchematic(then) {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".litematic,.nbt,.schem,.schematic";
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) then(f); };
+  inp.click();
+}
+function drawImport() {
+  const builds = [...B.items.values()].filter(i => i.kind === "mcbuild");
+  $("bmItems").innerHTML = `<div class="bm-import">
+    <button type="button" class="btn primary" id="bmMcPick">⛏ Upload a schematic</button>
+    <p><b>.litematic</b> from Litematica, <b>.nbt</b> from Create's schematic table, or <b>.schem</b> from WorldEdit.
+    It becomes a build you can walk inside, up the stairs and onto the roof.</p>
+    ${B.importing ? `<p class="bm-busy">${esc(B.importing)}</p>` : ""}
+    ${builds.length ? `<p class="muted small">In this room: ${builds.map(i => `<a href="#" data-sel="${esc(i.id)}">${esc(i.props?.label || "Minecraft build")}</a>`).join(", ")}</p>` : ""}
+  </div>`;
+  $("bmMcPick").onclick = () => pickSchematic(f => importSchematic(f, !B.items.size));
+  $("bmItems").querySelectorAll("[data-sel]").forEach(a => a.onclick = e => { e.preventDefault(); select(a.dataset.sel, false); });
+}
+async function importSchematic(file, fresh) {
+  const busy = t => { B.importing = t; if (B.cat === "import") drawBar(); };
+  try {
+    if (file.size > 40e6) throw new Error("That file is over 40 MB.");
+    busy(`Reading ${file.name}…`);
+    const vox = await readSchematic(file);
+    busy(`Uploading ${vox.count.toLocaleString()} blocks…`);
+    const q = new URLSearchParams({ kind: "vox", room: B.code, player: H.me().id });
+    const res = await fetch(`${Live.SERVER}${API}/upload?${q}`, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(vox) });
+    const out = await res.json().catch(() => ({ error: "The games server didn't answer." }));
+    if (!res.ok || out.error) throw new Error(out.error || "The upload didn't work.");
+    const [sx, sy, sz] = vox.size;
+    // One block is a metre (you're about two blocks tall, like in Minecraft), unless it wouldn't fit.
+    const room = maxSize() - 8;
+    const scale = Math.max(0.25, Math.min(1, Math.floor((room / Math.max(sx, sz)) * 20) / 20));
+    const w = Math.min(maxSize(), Math.max(B.meta.size[0], Math.ceil(sx * scale) + 8));
+    const d = Math.min(maxSize(), Math.max(B.meta.size[1], Math.ceil(sz * scale) + 8));
+    const meta = { size: [w, d] };
+    if (fresh) Object.assign(meta, { name: vox.name, theme: B.meta.theme === "lounge" ? "grass" : B.meta.theme, spawn: { x: 0, z: r2(d / 2 - 2), facing: Math.PI } });
+    const sink = groundLayers(decode(vox)) * scale;          // its solid ground goes under the floor
+    const item = { id: newId(), type: "import", kind: "mcbuild", x: 0, y: sink ? r2(0.01 - sink) : 0, z: 0, rot: 0, props: { src: out.id, scale, vw: sx, vh: sy, vd: sz, label: vox.name.slice(0, 32) } };
+    commit(item);
+    // The room grows to fit (and its sky and sun are set for a big build): a fresh shell, even if the size is the same.
+    if (B.meta) B.meta.size = [0, 0];
+    setMeta(meta);
+    busy("");
+    H.toast(`"${vox.name}" is in: ${sx}×${sy}×${sz} blocks${vox.mods ? " (with Create parts)" : ""}${scale < 1 ? `, shrunk to ${scale} m a block to fit` : ""}.`, 6000);
+    window.AceFX?.sound?.("ding");
+    select(item.id);
+  } catch (e) {
+    busy("");
+    H.toast(e.message || "That schematic couldn't be imported.", 6000);
+  }
+}
 
 // ---- Saving ----------------------------------------------------------------------------------------------------------------
 function saveDialog() {

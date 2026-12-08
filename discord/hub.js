@@ -12,7 +12,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const games = {};                     // folder -> { title, art (svg html), style }
-  let me = null, people = [], live = [], known = null, timer = 0, pending = null, playing = null;
+  let me = null, people = [], live = [], elsewhere = [], known = null, timer = 0, pending = null, playing = null;
 
   // ---- Games: the cards from the home page, minus ACEdle (its own activity) and hidden games ----------------
   async function loadGames() {
@@ -41,6 +41,7 @@
       shelf.removeAttribute("aria-labelledby");
       box.appendChild(document.importNode(shelf, true));
     });
+    if (window.AceShelves) AceShelves.tabs(box);
     box.addEventListener("click", e => {
       const a = e.target.closest("a.game");
       if (!a) return;
@@ -57,8 +58,9 @@
   function frameRoom(frame) {           // the room the game in the frame is in now (a new game puts ?room= in its address)
     try { return new URLSearchParams(frame.contentWindow.location.search).get("room") || ""; } catch { return ""; }
   }
-  function open(folder, room) {
-    if (!D) { location.href = AcePaths.path(folder) + (room ? "?room=" + room : ""); return; }
+  function open(folder, room, watch) {
+    const w = watch && room ? "&watch=1" : "";          // Watch: spectate (shared/room.js), no seat and no hidden cards
+    if (!D) { location.href = AcePaths.path(folder) + (room ? "?room=" + room + w : ""); return; }
     const r = room || live.find(x => x.game === folder)?.room;
     window.AceFX?.sound?.("tick");
     clearInterval(timer); pending = null; $("toast").hidden = true;
@@ -71,8 +73,8 @@
       frame.allow = "autoplay; fullscreen; clipboard-write; microphone";   // microphone: ACE Dub Off
       document.body.appendChild(frame);
     }
-    const resume = parked && parked.game === folder && (!room || room === (frameRoom(frame) || parked.room));
-    if (!resume) frame.src = AcePaths.path(folder) + (r ? "?room=" + encodeURIComponent(r) : "");   // another game: leaves the old one
+    const resume = !w && parked && parked.game === folder && (!room || room === (frameRoom(frame) || parked.room));
+    if (!resume) frame.src = AcePaths.path(folder) + (r ? "?room=" + encodeURIComponent(r) + w : "");   // another game: leaves the old one
     parked = null;
     drawResume();
     frame.hidden = false;
@@ -137,10 +139,13 @@
     box.innerHTML = live.length ? live.map(r => {
       const g = games[r.game] || { title: r.game, art: "", style: "" };
       const who = r.players.length ? r.players.slice(0, 4).join(", ") + (r.players.length > 4 ? ` +${r.players.length - 4}` : "") : "Nobody in it right now";
-      return `<button class="live-room" type="button" data-game="${esc(r.game)}" data-room="${esc(r.room)}" style="${esc(g.style)}">
+      const watch = r.inGame && r.canWatch && !(me && r.players.includes(me.name.slice(0, 20)));
+      return `<div class="live-wrap"><button class="live-room" type="button" data-game="${esc(r.game)}" data-room="${esc(r.room)}" style="${esc(g.style)}">
         <span class="mini-art">${g.art.replace(/<div class="art">|<\/div>/g, "")}</span>
-        <span><b><i class="pulse"></i>${esc(g.title)}</b><small>${esc(who)}</small></span><span class="go">Join</span></button>`;
+        <span><b><i class="pulse"></i>${esc(g.title)}</b><small>${esc(who)}${r.watchers ? ` · 👀 ${r.watchers}` : ""}</small></span><span class="go">Join</span></button>` +
+        (watch ? `<button class="watch-btn" type="button" data-watch data-game="${esc(r.game)}" data-room="${esc(r.room)}" title="Watch without taking a seat">👀 Watch</button>` : "") + `</div>`;
     }).join("") : `<p class="muted">Nothing yet. Pick a game below and everyone in the call can jump in.</p>`;
+    drawElsewhere();
     document.querySelectorAll("#shelves a.game").forEach(a => {
       const r = live.find(x => x.game === a.dataset.game);
       a.classList.toggle("has-room", !!r);
@@ -152,9 +157,38 @@
     drawPeople();
   }
   $("live").addEventListener("click", e => {
-    const b = e.target.closest(".live-room");
-    if (b) open(b.dataset.game, b.dataset.room);
+    const b = e.target.closest(".live-room, [data-watch]");
+    if (b) open(b.dataset.game, b.dataset.room, b.hasAttribute("data-watch"));
   });
+
+  // ---- Games on elsewhere (the website, the Hangout, other calls): watch them from here -----------------------
+  function drawElsewhere() {
+    const box = $("elsewhere");
+    if (!box) return;
+    const here = new Set(live.map(r => r.room));
+    const list = elsewhere.filter(r => r.inGame && !here.has(r.room) && games[r.game]);
+    box.hidden = !list.length;
+    $("elsewhereList").innerHTML = list.map(r => {
+      const g = games[r.game];
+      const who = r.players.slice(0, 4).join(", ") + (r.players.length > 4 ? ` +${r.players.length - 4}` : "") + (r.bots ? ` + ${r.bots} bot${r.bots > 1 ? "s" : ""}` : "");
+      return `<button class="live-room" type="button" data-watch data-game="${esc(r.game)}" data-room="${esc(r.room)}" style="${esc(g.style)}">
+        <span class="mini-art">${g.art.replace(/<div class="art">|<\/div>/g, "")}</span>
+        <span><b><i class="pulse"></i>${esc(g.title)}</b><small>${esc(who)}${r.watchers ? ` · 👀 ${r.watchers}` : ""}</small></span><span class="go">Watch</span></button>`;
+    }).join("");
+  }
+  async function loadElsewhere() {
+    try {
+      const r = await fetch(AceLive.SERVER + "/api/live", { cache: "no-store" });
+      elsewhere = r.ok ? ((await r.json()).games || []) : [];
+    } catch { elsewhere = []; }
+    drawElsewhere();
+  }
+  $("elsewhereList")?.addEventListener("click", e => {
+    const b = e.target.closest("[data-watch]");
+    if (b) open(b.dataset.game, b.dataset.room, true);
+  });
+  loadElsewhere();
+  setInterval(() => { if (!document.hidden && !playing) loadElsewhere(); }, 15000);
 
   // Someone in the call opened a game: show it, and take everyone still on the picker there in a few seconds.
   function toast(r, countdown) {

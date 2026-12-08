@@ -9,6 +9,7 @@ Start it with "Games server.bat" in G:\\AceClan, or:
     python server.py --local    # server only, for testing at http://localhost:5050
 """
 import atexit
+import json
 import logging
 import mimetypes
 import os
@@ -109,15 +110,18 @@ class Room:
         self.alias = {}            # player id -> the id they had before (they came back on a new device, see reclaim)
 
     def is_host(self, pid):
-        """The leader (host) runs the room. If they have left, anyone still here can act as leader."""
+        """The leader (host) runs the room. If they have left, anyone still here can act as leader
+        (not bots, and not spectators: people who only came to watch)."""
         host = self.players.get(self.host)
-        if self.players.get(pid, {}).get("bot"):
+        me = self.players.get(pid, {})
+        if me.get("bot") or me.get("spectator"):
             return False
         return pid == self.host or not host or not host["sids"]
 
     def public_players(self):
         return [{"id": pid, "name": p["name"], "team": p.get("team"), "role": p.get("role"),
-                 "online": bool(p["sids"]) or bool(p.get("bot")), "bot": bool(p.get("bot"))}
+                 "online": bool(p["sids"]) or bool(p.get("bot")), "bot": bool(p.get("bot")),
+                 "spectator": bool(p.get("spectator"))}
                 for pid, p in self.players.items()]
 
 
@@ -143,6 +147,27 @@ def holds_place(room, pid):
     if isinstance(s, dict) and pid in (s.get("seats") or []):
         return True
     return bool(p.get("role")) or bool(p.get("team"))
+
+
+def can_spectate(game):
+    """Can people watch this game live without a seat (the Watch buttons)? Games say so with spectate = True
+    (every SeatedGame does unless it turns it off); games hidden on the home page (hidden.json) can't be watched."""
+    return bool(getattr(game, "spectate", False)) and game.id not in hidden_games()
+
+
+_hidden = {"at": 0.0, "ids": set()}
+
+
+def hidden_games():
+    """Folder names in hidden.json (Jerry's Games tab hides them), read at most every 30 seconds."""
+    if time.time() - _hidden["at"] > 30:
+        _hidden["at"] = time.time()
+        try:
+            with open(os.path.join(SITE, "hidden.json"), encoding="utf-8") as f:
+                _hidden["ids"] = set(json.load(f).get("hidden", []))
+        except Exception:
+            pass
+    return _hidden["ids"]
 
 
 def reclaim(room, pid, name):
@@ -177,7 +202,10 @@ def call_summary(call):
             continue
         host = room.players.get(room.host) or {}
         out.append({"game": gid, "room": code, "by": host.get("name", ""),
-                    "players": [p["name"] for p in room.players.values() if p["sids"] and not p.get("bot")],
+                    "players": [p["name"] for p in room.players.values()
+                                if p["sids"] and not p.get("bot") and not p.get("spectator")],
+                    "watchers": sum(1 for p in room.players.values() if p["sids"] and p.get("spectator")),
+                    "inGame": in_progress(room), "canWatch": can_spectate(room.game),
                     "phase": room.state.get("phase", "") if isinstance(room.state, dict) else ""})
     return out
 
@@ -239,34 +267,57 @@ def broadcast(room):
         except Exception as e:                           # a bug in one game's view must not stop the others
             log_error(f"room {room.code} view error", e)
             continue
-        payload = {**shared, **view, "you": pid, "isHost": room.is_host(pid)}
+        if p.get("spectator"):
+            hide = getattr(room.game, "spectator_view", None)     # a game can take out more for spectators
+            if hide:
+                try:
+                    view = hide(room, view)
+                except Exception as e:
+                    log_error(f"room {room.code} spectator view error", e)
+                    continue
+        payload = {**shared, **view, "you": pid, "isHost": room.is_host(pid), "spectating": bool(p.get("spectator"))}
         for sid in list(p["sids"]):
             socketio.emit("state", payload, to=sid)
     send_call(room.call)
 
 
-def seat_player(room, pid, name, sid, watch=False):
+def seat_player(room, pid, name, sid, watch=False, spectate=False):
     """Put a player in the room. Someone already in it (a reload, a dropped connection, Discord reopening the
     activity) keeps everything: the game keeps players by id, so they are simply back in their seat.
-    watch: someone new comes in watching instead of taking a free seat (ACE Hangout's studio audience)."""
+    watch: someone new comes in watching instead of taking a free seat (ACE Hangout's studio audience).
+    spectate: the Watch buttons. A spectator sees what someone without a seat sees (never anyone's cards, the
+    bomb manual, a secret word), can't do anything in the game and never becomes the leader. Someone who
+    already plays in the room just gets their own seat back. Joining again without spectate makes a
+    spectator a normal member of the room (the "Play" button)."""
     pid = room.alias.get(pid, pid)
-    pid = reclaim(room, pid, name)
+    if not spectate:
+        pid = reclaim(room, pid, name)
     p = room.players.get(pid)
     if p is None:
+        if spectate and not can_spectate(room.game):
+            return "This game can't be watched."
         if len(room.players) >= MAX_PLAYERS:
             return "This room is full."
         p = {"name": name, "sids": set()}
-        p.update(room.game.default_seat(room))
-        if watch and "role" in p:
-            p.update({"role": None, "team": None})
+        if spectate:
+            p.update({"role": None, "team": None, "spectator": True})
+        else:
+            p.update(room.game.default_seat(room))
+            if watch and "role" in p:
+                p.update({"role": None, "team": None})
         room.players[pid] = p
     else:
         p["name"] = name
+        if p.get("spectator") and not spectate:          # stopped watching: a normal member now
+            p.pop("spectator", None)
+            p.update(room.game.default_seat(room))
+            if watch and "role" in p:
+                p.update({"role": None, "team": None})
     old = sid_index.get(sid)
     if old and old != (room.code, pid):                  # this connection was in another room (or seat): leave it,
         detach(sid, old)                                 # or that room would think they never went
     p["sids"].add(sid)
-    if room.host is None or room.host not in room.players:
+    if (room.host is None or room.host not in room.players) and not p.get("spectator"):
         room.host = pid
     sid_index[sid] = (room.code, pid)
     join_room(room.code)
@@ -282,11 +333,19 @@ def detach(sid, where):
         p["sids"].discard(sid)
         if not p["sids"]:
             p["left_at"] = time.time()               # timed games wait a little for them (base.present)
+            drop_spectator(room, where[1])
         broadcast(room)
     try:
         leave_room(where[0], sid=sid)
     except Exception:                                # outside a socket event (nothing to leave)
         pass
+
+
+def drop_spectator(room, pid):
+    """A spectator with no connection left is simply gone: nothing of theirs is kept."""
+    p = room.players.get(pid)
+    if p and p.get("spectator") and not p["sids"]:
+        del room.players[pid]
 
 
 def forget_call_room(room):
@@ -468,7 +527,9 @@ def on_join(data):
         room = rooms.get(code) or restore_room(code)
         if not room:
             return {"error": f"There's no room {code}. Check the code, or create a new room."}
-        err = seat_player(room, pid, clean_name(data.get("name")), request.sid, watch=bool(data.get("watch")))
+        spectate = bool(data.get("spectate"))
+        name = clean_name(data.get("name")) if data.get("name") or not spectate else "Spectator"
+        err = seat_player(room, pid, name, request.sid, watch=bool(data.get("watch")), spectate=spectate)
         if err:
             return {"error": err}
         broadcast(room)
@@ -517,8 +578,16 @@ def note_leader(room, text):
         pass
 
 
+SPECTATOR_NOTE = "You're only watching. Press Play to join the room."
+
+
 def room_action(room, pid, data):
     """One move or command from a player. Returns an error message, None, or a dict of data to answer with."""
+    if room.players[pid].get("spectator") and data.get("type") != "rename":
+        return SPECTATOR_NOTE                            # spectators watch: no moves, votes, seats or leader tools
+    target = room.players.get(str(data.get("player", "")))
+    if target and target.get("spectator") and data.get("type") != "rename":
+        return f"{target['name']} is only watching. They can press Play to join in."
     if data.get("type") == "rename":
         room.players[pid]["name"] = clean_name(data.get("name"))
         err = None
@@ -550,7 +619,7 @@ def on_live(data):
         relay = getattr(room.game, "relay", None) if room else None
         if not relay or not isinstance(data, dict):
             return
-        if where[1] not in room.players:
+        if where[1] not in room.players or room.players[where[1]].get("spectator"):
             return
         try:
             out = relay(room, where[1], data)
@@ -577,6 +646,7 @@ def on_disconnect(*_):
             p["sids"].discard(request.sid)
             if not p["sids"]:
                 p["left_at"] = time.time()               # timed games wait a little for them (base.present)
+                drop_spectator(room, where[1])
             broadcast(room)
 
 
@@ -597,6 +667,35 @@ def health():
         players = sum(1 for room in rooms.values() for p in room.players.values() if p["sids"] and not p.get("bot"))
         playing = sum(1 for room in rooms.values() if closes_when_empty(room) and in_progress(room))
     return jsonify(ok=True, games=list(GAMES), rooms=len(rooms), players=players, playing=playing)
+
+
+@app.route("/api/live")
+def api_live():
+    """Games being played right now that anyone can watch (the Watch buttons on the home page, in the Hangout
+    and in Discord). Only what everyone can see: the game, the room code, who is playing, how far in it is."""
+    out = []
+    with lock:
+        for room in rooms.values():
+            if not can_spectate(room.game):
+                continue
+            s = room.state if isinstance(room.state, dict) else {}
+            seats = s.get("seats") or []
+            people = [p for pid, p in room.players.items()      # the players: a seat, a role or a team (not watchers)
+                      if not p.get("spectator") and (pid in seats or p.get("role") or p.get("team"))]
+            playing = [p["name"] for p in people if p["sids"] and not p.get("bot")]
+            if not playing:
+                continue                                 # a room nobody is playing in (yet, or any more) isn't worth watching
+            out.append({
+                "room": room.code, "game": room.game.id, "title": room.game.name,
+                "players": playing, "bots": sum(1 for p in people if p.get("bot")),
+                "watchers": sum(1 for p in room.players.values() if p.get("spectator") and p["sids"]),
+                "inGame": in_progress(room), "phase": str(s.get("phase") or ""),
+                "discord": bool(room.call), "touched": room.touched,
+            })
+    out.sort(key=lambda r: (not r["inGame"], -r["touched"]))
+    for r in out:
+        r.pop("touched")
+    return jsonify(games=out)
 
 
 @app.route("/api/casino/tables")
