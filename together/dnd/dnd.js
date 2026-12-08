@@ -2286,6 +2286,7 @@
       const add = group(`Square ${c.x + 1}, ${c.y + 1}`);
       add("Hide stairs here", () => { addProp({ k: "stairs", x: c.x, y: c.y, r: 0, hidden: true }); note("Hidden stairs added. Right-click them to choose where they lead."); });
       add("Trigger here", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1 }));
+      add("🎲 Roll an NPC here…", () => openNpcGen({ x: c.x + 0.5, y: c.y + 0.5 }));
       add(`🎲 Random encounter here (${encLabel()})`, () => { const g = rollEncounter(); if (g) dropEncounter(g, { x: c.x + 0.5, y: c.y + 0.5 }); });
       add(sc.spawn ? "Move the player spawn here" : "Put the player spawn here", () => {
         const x = Math.max(0, Math.min(sc.cols - 3, c.x - 1)), y = Math.max(0, Math.min(sc.rows - 3, c.y - 1));
@@ -2690,6 +2691,7 @@
       if (!$("askBox").hidden) return $("askBox").querySelector("[data-close]").click();
       if (!$("sheet").hidden) return closeModal("sheet");
       if (!$("tokenForm").hidden) return closeModal("tokenForm");
+      if (!$("npcGen").hidden) return closeModal("npcGen");
       if (!$("handout").hidden) return closeModal("handout");
       if (!$("statBlock").hidden) return closeModal("statBlock");
       if (!$("linkForm").hidden) return closeModal("linkForm");
@@ -2971,6 +2973,42 @@
     redraw();
   }
 
+  // ---- NPC generator (npcgen.js): roll one, save it to the NPCs list, put it on the map -----------
+  function openNpcGen(spot = null, entry = null) {
+    if (!window.AceNpc || !isDm()) return;
+    voiceOn = null;
+    $("voicePop").hidden = true;
+    const ctx = {
+      box: $("npcGen"), esc, isDm, note, spot, assetUrl,
+      lib: () => S.lib || [],
+      send: (type, data) => new Promise(ok => {
+        if (!socket || (S && S.look)) { action(type, data); return ok(null); }
+        socket.timeout(15000).emit("action", { type, ...data }, (err, res) => {
+          if (err) note("The server didn't answer. Check your connection and try again.");
+          else if (res && res.error) note(res.error);
+          ok(err ? null : res);
+        });
+      }),
+      place: (e, p, i) => {
+        const sc = scene();
+        if (!sc || !e) return;
+        if (p) return placeFromLib(e, p);
+        if (i != null) {                          // several at once: a row in the middle of the screen
+          const cx = cam.x + (viewport.clientWidth - panelW()) / 2 / cam.z, cy = cam.y + viewport.clientHeight / 2 / cam.z;
+          return placeFromLib(e, { x: cx + i, y: cy });
+        }
+        libCat = "npc";
+        if (tool !== "lib") setTool("lib");
+        libArm = libFind(e.id) || e;
+        renderToolOpts();
+        redraw();
+        note(`Click the map to put down ${e.name}. Right-click or Esc when you're done.`);
+      },
+    };
+    if (entry) window.AceNpc.edit(ctx, entry);
+    else window.AceNpc.open(ctx);
+  }
+
   // ---- The Tokens tab ---------------------------------------------------------------------------
   function libEntries(cat) {
     if (cat !== "players") return (S.lib || []).filter(e => e.cat === cat).sort((a, b) => a.name.localeCompare(b.name));
@@ -2998,7 +3036,7 @@
     const same = Math.max(sc.tokens.filter(t => t.name.replace(/\s+\d+$/, "") === e.name).length, sent && Date.now() - sent.t < 3000 ? sent.n : 0);
     libSent.set(k, { n: same + 1, t: Date.now() });
     const tok = { name: same ? `${e.name} ${same + 1}` : e.name, c: e.c, size: e.size || 1, x, y, hp: e.mhp ?? null, mhp: e.mhp ?? null, ac: e.ac ?? null, init: e.init ?? null };
-    for (const k of ["sight", "aura", "speed", "elev", "ac2", "img"]) if (e[k] != null) tok[k] = e[k];
+    for (const k of ["sight", "aura", "speed", "elev", "ac2", "img", "voice", "npc", "icon"]) if (e[k] != null && e[k] !== "") tok[k] = e[k];
     tok.stats = e.stats || statsOf(e.name);
     if (!tok.stats) delete tok.stats;
     else if (tok.speed == null) tok.speed = parseInt(tok.stats.speed, 10) || null;
@@ -3108,6 +3146,15 @@
     if (!sc) return;
     const keep = box.scrollTop;
     box.append(seg(LIB_TABS, libCat, v => { libCat = v; libArm = null; }));
+    if (window.AceNpc && libCat !== "players") {
+      const g = document.createElement("button");
+      g.type = "button";
+      g.className = "btn small-btn npc-gen-btn";
+      g.textContent = "🎲 NPC generator";
+      g.title = "Roll up an NPC: name, race, quirk, what they want, a secret and a portrait";
+      g.addEventListener("click", () => openNpcGen());
+      box.append(g);
+    }
     const list = libEntries(libCat);
     const grid = document.createElement("div");
     grid.className = "tt-lib";
@@ -3117,9 +3164,10 @@
       b.draggable = true;
       b.tabIndex = 0;
       b.dataset.id = e.id;
+      if (e.npc) b.title = `${e.name}: ${e.npc.motive || ""}. Right-click to open it in the NPC generator.`;
       const onMap = e.pid && sc.tokens.some(t => t.owner === e.pid || (charById(t.char) || {}).owner === e.pid);
       const pic = e.img ? `background-image:url('${assetUrl(e.img)}');` : "";
-      const sub = e.pid ? (onMap ? "On this map" : "Not on this map") : [e.mhp != null ? `HP ${e.mhp}` : "", e.ac != null ? `AC ${e.ac}` : "", e.size > 1 ? `${e.size}×${e.size}` : ""].filter(Boolean).join(" · ");
+      const sub = e.pid ? (onMap ? "On this map" : "Not on this map") : e.npc && window.AceNpc ? window.AceNpc.summary(e.npc) : [e.mhp != null ? `HP ${e.mhp}` : "", e.ac != null ? `AC ${e.ac}` : "", e.size > 1 ? `${e.size}×${e.size}` : ""].filter(Boolean).join(" · ");
       b.innerHTML = `<span class="face" style="background-color:${esc(e.c || "#6b7280")};${pic}">${e.img ? "" : esc(e.name.slice(0, 1).toUpperCase())}</span>
         <span class="nm">${esc(e.name)}</span><span class="sub">${esc(sub)}</span>
         ${e.pid ? "" : `<button type="button" class="del" title="Take it off the list" aria-label="Take ${esc(e.name)} off the list">✕</button>`}`;
@@ -3175,6 +3223,12 @@
       libArm = libArm && libArm.id === en.id ? null : en;
       renderToolOpts();
       redraw();
+    });
+    box.addEventListener("contextmenu", e => {
+      const card = e.target.closest(".tt-lib .lt"), en = card && libFind(card.dataset.id);
+      if (!en || !en.npc) return;
+      e.preventDefault();
+      openNpcGen(null, en);
     });
     box.addEventListener("keydown", e => {
       const card = e.target.closest && e.target.closest(".tt-lib .lt");
@@ -3524,7 +3578,7 @@
     box.innerHTML = `<div class="row between"><h3>${esc(sc.name)}</h3><button type="button" class="x" data-close aria-label="Close">✕</button></div>
       <p class="muted small" style="margin:0">Click anything to jump to it.</p>
       ${sec("Read aloud", read, tr => `<li data-trig="${tr.id}"><b>${esc(tr.name)}</b> ${status(tr)}<span class="txt">${esc(tr.text)}</span></li>`)}
-      ${sec("NPCs and monsters", npcs, t => `<li data-tok="${t.id}"><b>${esc(t.name)}</b>${t.hidden ? ` <span class="muted">hidden</span>` : ""}${t.hp != null ? ` <span class="muted">${t.hp}/${t.mhp ?? "?"} HP</span>` : ""}${t.ac != null ? ` <span class="muted">AC ${t.ac}</span>` : ""}${t.voice ? `<span class="txt">🗣 ${esc(t.voice)}</span>` : ""}${t.note ? `<span class="txt muted">${esc(t.note)}</span>` : ""}</li>`)}
+      ${sec("NPCs and monsters", npcs, t => `<li data-tok="${t.id}"><b>${esc(t.name)}</b>${t.hidden ? ` <span class="muted">hidden</span>` : ""}${t.hp != null ? ` <span class="muted">${t.hp}/${t.mhp ?? "?"} HP</span>` : ""}${t.ac != null ? ` <span class="muted">AC ${t.ac}</span>` : ""}${t.voice ? `<span class="txt">🗣 ${esc(t.voice)}</span>` : ""}${t.npc ? `<span class="txt muted">${t.npc.motive ? `Wants: ${esc(t.npc.motive)}. ` : ""}${t.npc.secret ? `Secret: ${esc(t.npc.secret)}` : ""}</span>` : ""}${t.note ? `<span class="txt muted">${esc(t.note)}</span>` : ""}</li>`)}
       ${sec("Traps", traps, p => `<li data-prop="${p.id}"><b>Trap</b> ${p.off ? `<span class="muted">disarmed</span>` : `<span class="warn">armed</span>`}${p.hidden ? ` <span class="muted">hidden</span>` : ""} <span class="muted">square ${p.x + 1}, ${p.y + 1}</span></li>`)}
       ${sec("Triggers", other, tr => `<li data-trig="${tr.id}"><b>${esc(tr.name)}</b> ${status(tr)}<span class="txt muted">When they ${WHEN[tr.when] || tr.when}${tr.tok ? ` (${esc(tokName(tr.tok))})` : ""}, it ${DO[tr.do] || tr.do}${tr.ask ? ", asks you first" : ""}${tr.place ? ", shows a world map place" : ""}</span></li>`)}`;
   }
@@ -3596,6 +3650,7 @@
     let h = `<div class="row between card-head">${t.img ? `<img class="tt-face" src="${assetUrl(t.img)}" alt="">` : ""}${can ? `<input class="name" data-k="name" value="${esc(t.name)}" maxlength="40" aria-label="Token name">` : `<h3>${esc(t.name)}</h3>`}
       ${t.ac != null ? `<span class="badge" title="Armour class">AC ${t.ac}</span>` : ""}<button type="button" class="x" data-close aria-label="Close">✕</button></div>`;
     if (dm && t.voice) h += `<p class="tt-voice" title="How they talk (only you see this)">🗣 ${esc(t.voice)}</p>`;
+    if (dm && t.npc && window.AceNpc) h += npcBlock(t.npc);
     if (ch && FEAT.sheets) h += `<button type="button" class="link-btn" data-sheet>Open ${esc(ch.name)}'s sheet</button>`;
     if (can) h += `<div class="row tt-picrow"><span class="small muted">Picture</span><button type="button" class="btn small-btn" data-pic>${t.img ? "Change" : "Upload"}</button>
       <button type="button" class="btn small-btn" data-picfind title="Search free pictures on Wikimedia Commons">Find one online</button>
@@ -3644,6 +3699,12 @@
         <button type="button" class="btn small-btn" data-front>To front</button><button type="button" class="btn danger small-btn" data-del>Delete</button></div>`;
     } else if (t.note) h += `<p class="small">${esc(t.note)}</p>`;
     return h;
+  }
+  function npcBlock(n) {
+    const row = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "";
+    return `<details data-sec="npc" class="tt-npc" open><summary>NPC <span class="muted">${esc(window.AceNpc.summary(n))}</span></summary>
+      <dl>${row("Look", n.look)}${row("Quirk", n.quirk)}${row("Wants", n.motive)}${row("Secret", n.secret)}</dl>
+      <p class="muted small" style="margin:0">Only you see this.</p></details>`;
   }
   function groupCard(list) {
     const mine = list.filter(controls);
