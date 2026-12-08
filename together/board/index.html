@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Board</title>
+<meta name="description" content="A shared live whiteboard for ACE Clan: write, draw and paste pictures together for ideas and studying.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../../shared/room.css?v=20261123">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261123">
+<link rel="stylesheet" href="style.css?v=20261129">
+</head>
+<body>
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="bd-start" hidden>
+  <section class="bd-hero">
+    <div class="bd-hero-text">
+      <p class="bd-kicker"><i></i> Live whiteboard</p>
+      <h1>ACE <span>Board</span></h1>
+      <p class="bd-lede">A shared board for ideas, plans and studying. Type anywhere, draw, stick notes and drop in
+        pictures or PDFs, and everyone in the room sees it live.</p>
+      <form id="onlineForm" class="bd-make" autocomplete="off">
+        <p id="serverStatus" class="server-status">Checking the game server…</p>
+        <div class="bd-make-row">
+          <label class="field" for="playerName">Your name
+            <input id="playerName" maxlength="20" placeholder="Name the others will see">
+          </label>
+          <label class="field grow" for="boardName">Board name
+            <input id="boardName" maxlength="40" placeholder="e.g. Biology revision, Clan event ideas">
+          </label>
+          <button id="createBtn" class="btn primary bd-go" type="submit">Make board
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </div>
+        <p id="startError" class="error" role="alert" hidden></p>
+        <p class="muted small">Boards stay on the ACE server with their own link. Only the person who makes a board can delete it.</p>
+      </form>
+    </div>
+    <div class="bd-hero-art" aria-hidden="true">
+      <div class="paper">
+        <div class="pn n1">Bedwars night<br>Friday 8pm</div>
+        <div class="pn n2">Revise ch. 4<br>before Tues!</div>
+        <div class="pn n3">Who's in?<br>✔ ✔ ✔</div>
+        <svg class="scrib" viewBox="0 0 300 200">
+          <path d="M20 150 C60 90 90 180 130 120 S200 60 240 110" stroke="#e5484d"/>
+          <path d="M180 40 h80 v50 h-80z" stroke="#3e63dd"/>
+          <path d="M150 170 L250 170 M238 160 l12 10 -12 10" stroke="#2f9e44"/>
+          <path d="M30 40 q30 -18 60 0" stroke="#8e4ec6" stroke-width="16" opacity=".35"/>
+        </svg>
+        <p class="ptitle">Game night plan</p>
+        <span class="cur c1"><svg viewBox="0 0 16 20"><path d="M1 1l13 8-6 1.5L5 18z"/></svg><b>Mario</b></span>
+        <span class="cur c2"><svg viewBox="0 0 16 20"><path d="M1 1l13 8-6 1.5L5 18z"/></svg><b>Jerry</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="bd-shelf">
+    <div class="list-head">
+      <h2>Boards <small id="boardCount" class="muted"></small></h2>
+      <label class="sr" for="boardSearch">Search boards</label>
+      <input id="boardSearch" type="search" placeholder="Search boards">
+    </div>
+    <ul id="boardList" class="board-list" aria-live="polite"></ul>
+    <p id="listNote" class="muted small"></p>
+  </section>
+
+  <details class="bd-how">
+    <summary><h2>How it works</h2><span class="muted small">Tools, shortcuts and tips</span></summary>
+    <ul class="how">
+      <li><kbd>T</kbd><div><b>Text</b> Pick the T tool and click anywhere to start typing. Double-click your text to change it.</div></li>
+      <li><kbd>P</kbd><div><b>Pen</b> Draw freehand in any colour and size. <kbd>H</kbd> is the highlighter.</div></li>
+      <li><kbd>N</kbd><div><b>Sticky notes</b> Coloured notes for ideas. <kbd>S</kbd> gives boxes, circles, lines and arrows.</div></li>
+      <li><kbd>Ctrl V</kbd><div><b>Pictures</b> Paste one, drag one onto the board, or use the picture button.</div></li>
+      <li><kbd>PDF</kbd><div><b>Documents</b> Drop a PDF or Word (.docx) file on the board. Its pages appear for everyone to write and draw on.</div></li>
+      <li><kbd>Space</kbd><div><b>Look around</b> Hold Space and drag, middle-click and drag, or use one finger on a phone. The board goes on forever.</div></li>
+      <li><kbd>Wheel</kbd><div><b>Zoom</b> The scroll wheel zooms. The target button takes you back to the middle.</div></li>
+      <li><kbd>Shift</kbd><div><b>Select several</b> Drag a box around your things, or Shift+click. Ctrl+C / Ctrl+V copies, Ctrl+D duplicates.</div></li>
+      <li><kbd>Ctrl Z</kbd><div><b>Undo</b> Undoes your last change. Ctrl+Y puts it back.</div></li>
+      <li><kbd>Del</kbd><div><b>Delete</b> Select your things and press Delete, or rub them out with the eraser (<kbd>E</kbd>). The leader can delete anyone's.</div></li>
+      <li><kbd>Eye</kbd><div><b>Hide someone</b> The eye next to each player hides their writing, just on your screen.</div></li>
+    </ul>
+  </details>
+</main>
+
+<main id="gameView" class="bd-app" hidden>
+  <div id="viewport" class="bd-viewport" tabindex="0" aria-label="Whiteboard. Drag to move around, Ctrl+V pastes pictures.">
+    <div id="world" class="bd-world"></div>
+    <div id="dropHint" class="bd-drop" hidden>Drop the picture or document to add it</div>
+  </div>
+
+  <div class="bd-top bd-left">
+    <a class="bd-chip bd-home" href="./" title="All boards" aria-label="All boards">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div class="bd-title">
+      <b id="roomCode"></b>
+      <span id="playerCount"></span>
+    </div>
+  </div>
+
+  <div class="bd-top bd-right">
+    <div id="faces" class="bd-faces" aria-hidden="true"></div>
+    <button id="shareBtn" class="bd-chip bd-share" type="button" title="Copy the link to this board">
+      <svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Share</span></button>
+    <button id="fullBtn" class="bd-chip" type="button" title="Full screen" aria-label="Full screen">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="panelBtn" class="bd-chip" type="button" aria-expanded="false" aria-controls="panel" title="Players and board options">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Board</span></button>
+  </div>
+
+  <div class="bd-style bd-glass" id="styleBar" role="toolbar" aria-label="Colour and size">
+    <div class="bd-group" id="swatches" aria-label="Colour"></div>
+    <div class="bd-group" id="sizes" aria-label="Options"></div>
+  </div>
+
+  <div class="bd-dock bd-glass" role="toolbar" aria-label="Board tools">
+    <div class="bd-group" id="tools">
+      <button class="tb on" type="button" data-tool="select" data-key="V" title="Select and move (V). Drag a box to select several" aria-label="Select and move">
+        <svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 19z"/></svg></button>
+      <button class="tb" type="button" data-tool="text" data-key="T" title="Text (T)" aria-label="Text">
+        <svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></svg></button>
+      <button class="tb" type="button" data-tool="note" data-key="N" title="Sticky note (N)" aria-label="Sticky note">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4zM14 20v-6h6"/></svg></button>
+      <button class="tb" type="button" data-tool="pen" data-key="P" title="Pen (P)" aria-label="Pen">
+        <svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
+      <button class="tb" type="button" data-tool="hl" data-key="H" title="Highlighter (H)" aria-label="Highlighter">
+        <svg viewBox="0 0 24 24"><path d="M9 15l-4 5h6l2-2M9 15l6-11 5 3-6 11zM9 15l5 3"/></svg></button>
+      <button class="tb" type="button" data-tool="shape" data-key="S" title="Shapes and arrows (S)" aria-label="Shapes and arrows">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="10" height="10" rx="1"/><circle cx="16" cy="16" r="5"/></svg></button>
+      <button class="tb" type="button" data-tool="eraser" data-key="E" title="Eraser: rubs out your own things (E)" aria-label="Eraser">
+        <svg viewBox="0 0 24 24"><path d="M8 20h12M4 15l9-10 7 7-8 8H8z"/></svg></button>
+    </div>
+    <i class="bd-sep" aria-hidden="true"></i>
+    <div class="bd-group">
+      <button id="addImage" class="tb" type="button" title="Add a picture, PDF or Word document (or paste / drop one)" aria-label="Add a picture or document">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button>
+      <input id="imageFile" type="file" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc" hidden>
+      <button id="undoBtn" class="tb" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+        <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button id="redoBtn" class="tb" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+        <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    </div>
+    <div class="bd-group bd-selbtns" id="selBtns" hidden>
+      <i class="bd-sep" aria-hidden="true"></i>
+      <button id="dupBtn" class="tb" type="button" title="Duplicate (Ctrl+D)" aria-label="Duplicate">
+        <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
+      <button id="delBtn" class="tb bad" type="button" title="Delete (Delete key)" aria-label="Delete">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    </div>
+  </div>
+
+  <div class="bd-shade" id="panelShade"></div>
+  <aside id="panel" class="bd-panel" aria-label="Room and players">
+    <button id="panelClose" class="bd-close" type="button" title="Close" aria-label="Close the board panel">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="bd-sec">
+      <p class="bd-eyebrow">ACE Board</p>
+      <h2 id="boardTitle" class="board-title"></h2>
+      <div class="link-row">
+        <label class="sr" for="boardLink">Link to this board</label>
+        <input id="boardLink" readonly>
+        <button id="copyInvite" class="btn primary small-btn" type="button">Copy</button>
+      </div>
+      <span id="inviteNote" class="muted small invite-note" aria-live="polite"></span>
+      <div class="row me-row">
+        <span class="small muted">You're <b id="myName"></b></span>
+        <button id="renameBtn" class="link-btn" type="button">Change name</button>
+      </div>
+      <form id="renameForm" class="row" hidden>
+        <label class="sr" for="renameInput">New name</label>
+        <input id="renameInput" maxlength="20">
+        <button class="btn" type="submit">Save</button>
+      </form>
+    </div>
+    <div class="bd-sec">
+      <h2>Players</h2>
+      <p class="muted small">The eye hides or shows someone's writing, on your screen only.</p>
+      <ul id="players" class="bd-players"></ul>
+      <button id="showAll" class="link-btn" type="button" hidden>Show everyone</button>
+    </div>
+    <div class="bd-sec">
+      <div class="bd-actions">
+        <button id="downloadBtn" class="btn small-btn" type="button">Download picture</button>
+        <button id="clearMine" class="btn small-btn" type="button">Clear my things</button>
+        <button id="clearAll" class="btn danger small-btn" type="button" hidden>Clear board</button>
+        <button id="deleteBoard" class="btn danger small-btn" type="button" hidden>Delete board</button>
+      </div>
+      <p id="boardInfo" class="muted small"></p>
+      <a class="link-btn" href="./">All boards</a>
+      <a class="link-btn" href="../../">Back to ACE Games</a>
+    </div>
+  </aside>
+
+  <div class="bd-zoom bd-glass">
+    <button id="zoomOut" class="tb" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+    <button id="zoomLabel" class="zoom-label" type="button" title="Show everything on the board">100%</button>
+    <button id="zoomIn" class="tb" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+    <button id="homeBtn" class="tb" type="button" title="Back to the middle of the board (Home)" aria-label="Back to the middle of the board">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  </div>
+
+  <div class="bd-notes">
+    <p id="connNote" class="conn-note" hidden></p>
+    <p id="note" class="bd-note" role="status" hidden></p>
+  </div>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Board</footer>
+
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261208p"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261130r"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="board.js?v=20261129"></script>
+</body>
+</html>

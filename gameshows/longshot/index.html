@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Long Shot</title>
+<meta name="description" content="The game show where the most obscure right answer wins. 100 people were asked; lowest score wins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
+<link rel="stylesheet" href="../../shared/showtime.css?v=20261130a">
+<link rel="stylesheet" href="style.css?v=20261130">
+</head>
+<body class="stage-studio show-page stage-fit">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="ACE Long Shot">
+    <div id="lobbyShow" class="show lobby-show" hidden>
+      <div class="screen title-card">
+        <p class="neon ls-neon"><small>ACE Clan presents</small>Long Shot</p>
+        <p class="tagline">We asked 100 people. You want the right answer that hardly any of them gave.
+          The column counts down from 100; the lowest score wins.</p>
+        <div id="lobbyPacks" class="packs"></div>
+      </div>
+    </div>
+
+    <div id="quiz" class="show ls-show" hidden>
+      <div class="show-head">
+        <span id="qNum" class="q-num"></span>
+        <span class="show-logo" aria-hidden="true">Long <b>Shot</b></span>
+        <span id="qClock" class="q-clock"></span>
+      </div>
+      <div class="screen ls-screen">
+        <div id="qHead" class="ls-q">
+          <p id="qPack" class="kicker"></p>
+          <h2 id="qText" class="q-text"></h2>
+          <p id="qPrompt" class="ls-prompt"></p>
+        </div>
+
+        <form id="answerForm" class="ls-form" autocomplete="off" hidden>
+          <label class="sr" for="answerInput">Your answer</label>
+          <input id="answerInput" maxlength="60" placeholder="Your answer…" autocapitalize="words" spellcheck="false" enterkeyhint="send">
+          <button id="lockBtn" class="btn primary" type="submit">Lock in</button>
+        </form>
+        <p id="myLock" class="ls-mine" hidden></p>
+        <p id="qNote" class="q-note" aria-live="polite"></p>
+
+        <div id="reveal" class="ls-reveal" hidden>
+          <div class="ls-tower" id="tower" aria-hidden="true">
+            <div class="ls-readout"><span id="towerNum">100</span></div>
+            <div class="ls-tube"><i id="towerFill"></i><b class="ls-ticks"></b></div>
+            <div class="ls-base">of 100</div>
+          </div>
+          <div class="ls-card-wrap">
+            <div id="answerCard" class="ls-card" aria-live="polite"></div>
+            <ol id="sofar" class="ls-sofar" aria-label="Answers so far"></ol>
+          </div>
+        </div>
+
+        <div id="bestBoard" class="ls-best" hidden>
+          <p class="kicker">Long shots you could have given</p>
+          <div id="bestTiles" class="ls-tiles"></div>
+        </div>
+      </div>
+    </div>
+    <div id="podium" class="podium" hidden></div>
+    <ol id="board" class="desks" aria-label="Scores (lowest is winning)"></ol>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Long Shot</footer>
+
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261208p"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261130r"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261205fit"></script>
+<script src="../../shared/room.js?v=20261208p"></script>
+<script src="../../shared/showtime.js?v=20261206r"></script>
+<script src="longshot.js?v=20261130"></script>
+</body>
+</html>

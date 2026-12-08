@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Spin &amp; Solve</title>
+<meta name="description" content="Spin the wheel, call letters, buy vowels and solve the puzzle. An ACE Clan game show.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
+<link rel="stylesheet" href="style.css?v=20261202">
+</head>
+<body class="ss-page stage-fit">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Show">
+    <div class="ss-show">
+      <div class="ss-top">
+        <div id="roundTag" class="ss-round"></div>
+        <div class="ss-board-frame">
+          <div id="board" class="ss-board" aria-live="polite"></div>
+          <div id="boardOverlay" class="ss-overlay" hidden></div>
+        </div>
+        <div id="catTag" class="ss-cat"></div>
+      </div>
+      <div class="ss-mid">
+        <div class="ss-wheel-wrap">
+          <div id="wheel" class="ss-wheel"></div>
+          <div id="landed" class="ss-landed" hidden></div>
+        </div>
+        <div class="ss-ctrl">
+          <div class="ss-turnrow">
+            <div id="turnTag" class="ss-turn"></div>
+            <div id="clock" class="ss-clock" hidden><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="bg"/><circle id="clockArc" cx="18" cy="18" r="15.5" class="arc"/></svg><b id="clockNum"></b></div>
+          </div>
+          <div id="moves" class="ss-moves"></div>
+          <div id="keys" class="ss-keys" aria-label="Letters"></div>
+          <form id="solveForm" class="ss-solve" autocomplete="off" hidden>
+            <label class="sr" for="solveInput">Your answer</label>
+            <input id="solveInput" maxlength="70" placeholder="Type the whole puzzle" autocapitalize="characters" spellcheck="false">
+            <button class="btn primary" type="submit">Solve</button>
+            <button id="solveCancel" class="btn" type="button">Back</button>
+          </form>
+          <p id="ctrlNote" class="ss-note"></p>
+        </div>
+      </div>
+      <ol id="desks" class="ss-desks" aria-label="Contestants"></ol>
+    </div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Spin &amp; Solve</footer>
+
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261208p"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261130r"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261205fit"></script>
+<script src="../../shared/room.js?v=20261208p"></script>
+<script src="../../shared/showtime.js?v=20261206r"></script>
+<script src="spin.js?v=20261206r"></script>
+</body>
+</html>

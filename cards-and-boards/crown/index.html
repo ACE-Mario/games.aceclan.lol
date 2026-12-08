@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Crown Quest</title>
+<meta name="description" content="Roll, move and answer trivia to win six gems, then claim the Throne. An ACE Clan board game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
+<link rel="stylesheet" href="style.css?v=20261129">
+</head>
+<body class="cq-page stage-fit">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Board">
+    <div class="cq-stage">
+      <div class="cq-board-wrap">
+        <div id="board" class="cq-board"></div>
+        <div id="overlay" class="cq-overlay" hidden></div>
+      </div>
+      <div class="cq-dock">
+        <div id="turnTag" class="cq-turn"></div>
+        <button id="tray" class="cq-tray" type="button" aria-label="Roll the die">
+          <div id="die" class="die" aria-live="polite"></div>
+        </button>
+        <button id="rollBtn" class="btn primary roll-btn" type="button">Roll the die</button>
+        <p id="dockNote" class="dock-note"></p>
+        <ol id="crowns" class="crowns" aria-label="Gems so far"></ol>
+      </div>
+    </div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Crown Quest</footer>
+
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261208p"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261130r"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261205fit"></script>
+<script src="../../shared/room.js?v=20261208p"></script>
+<script src="crown.js?v=20261129"></script>
+</body>
+</html>

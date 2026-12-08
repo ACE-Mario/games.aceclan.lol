@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261208p"></script>
+<title>ACE Tabletop</title>
+<meta name="description" content="ACE Clan's online table for tabletop roleplaying: shared battle maps with tokens and fog of war, dice, initiative, character sheets and DM notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/site.css?v=20261123">
+<link rel="stylesheet" href="../../shared/room.css?v=20261123">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261123">
+<link rel="stylesheet" href="style.css?v=20261204t">
+</head>
+<body>
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav><a href="../../">Games</a></nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start">
+  <section class="start-hero">
+    <h1>ACE Tabletop</h1>
+    <p class="muted">A live battle map for your roleplaying campaign: tokens with health, fog of war, walls and doors,
+      and a ruler, all live for the whole party.</p>
+  </section>
+  <div class="start-grid">
+    <div class="start-col">
+      <form id="startForm" class="box" autocomplete="off">
+        <h2>Start a campaign</h2>
+        <p id="serverStatus" class="server-status">Checking the game server…</p>
+        <label class="field" for="playerName">Your name
+          <input id="playerName" maxlength="20" placeholder="Name the others will see">
+        </label>
+        <label class="field" for="campName">Campaign name
+          <input id="campName" maxlength="40" placeholder="e.g. The Sunken Keep">
+        </label>
+        <button id="createBtn" class="btn primary" type="submit">Start campaign</button>
+        <button id="importNew" class="btn small-btn" type="button" title="Start a new campaign from a file you exported">Start from a campaign file…</button>
+        <p class="muted small">You'll be its DM. Campaigns are kept on the ACE server with their own link to send the party.</p>
+        <p id="startError" class="error" role="alert" hidden></p>
+      </form>
+      <section class="box">
+        <div class="list-head">
+          <h2>Campaigns <small id="campCount" class="muted"></small></h2>
+          <label class="sr" for="campSearch">Search campaigns</label>
+          <input id="campSearch" type="search" placeholder="Search">
+        </div>
+        <ul id="campList" class="camp-list" aria-live="polite"></ul>
+        <p id="listNote" class="muted small"></p>
+      </section>
+    </div>
+    <details class="box rules" open>
+      <summary><h2>What's in it</h2></summary>
+      <ul class="how">
+        <li><b>Maps</b>: the DM adds a map picture (or uses a blank grid), lines the grid up with it and picks which scene the party sees.</li>
+        <li><b>Tokens</b>: drag them square to square. Players move their own; the DM moves everything. Click one for HP, AC and conditions; Shift+click or Shift+drag picks several to move or damage together. The DM has ready-made monsters.</li>
+        <li><b>Fog of war</b>: the DM paints squares in or out, or lets it clear by itself as the party explores. Monsters under the fog aren't sent to players at all.</li>
+        <li><b>Walls and doors</b>: the DM traces the map's walls; sight stops at them. Anyone can open a door (unless the DM locked it).</li>
+        <li><b>Ruler, drawings and pings</b>: measure moves, draw spell areas (circles, cones, squares, lines) and ping a spot so everyone looks.</li>
+        <li class="extra"><b>Dice</b>: rolled on the server, so nobody can fake one. Type <code>2d6+3</code>, <code>1d20+5 adv</code> or <code>4d6kh3</code>, or roll straight from a character sheet. Rolls can go to the DM only.</li>
+        <li class="extra"><b>Turn order</b>: roll initiative for tokens and step through the rounds.</li>
+        <li class="extra"><b>Character sheets</b>: abilities, saves, skills, HP, attacks, spell slots, rests and gear. Click anything to roll it.</li>
+        <li class="extra"><b>Notes</b>: the DM's private notes, handouts with pictures the DM can show on everyone's screen, and your own notes.</li>
+      </ul>
+      <p class="muted small">Moving around: drag empty space or use the middle mouse button, and the scroll wheel zooms. On a phone, drag with one finger and pinch to zoom.</p>
+    </details>
+  </div>
+</main>
+
+<main id="gameView" class="tt-app" hidden>
+  <div id="viewport" class="tt-viewport" tabindex="0" aria-label="Battle map">
+    <canvas id="map"></canvas>
+  </div>
+
+  <div class="tt-top tt-float">
+    <a class="tb" href="./" title="All campaigns" aria-label="All campaigns">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="tt-title">
+      <b id="campTitle"></b>
+      <span id="sceneTitle" class="muted small"></span>
+    </div>
+    <label class="sr" for="scenePick">Scene you're looking at</label>
+    <select id="scenePick" hidden></select>
+    <button id="showScene" class="btn primary small-btn" type="button" hidden>Show players</button>
+    <button id="cheatBtn" class="btn small-btn dm-only" type="button" title="This scene at a glance: read-aloud text, NPCs, traps and triggers"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12h-5"/> <path d="M15 8h-5"/> <path d="M19 17V5a2 2 0 0 0-2-2H4"/> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg><span class="lbl">Cheat sheet</span></button>
+    <button id="worldBtn" class="btn small-btn" type="button" hidden title="The world map: where the party can go"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/> <path d="M15 5.764v15"/> <path d="M9 3.236v15"/></svg><span class="lbl">World map</span></button>
+    <button id="asPlayerBtn" class="btn small-btn real-dm-only" type="button" title="See the map exactly as your players do"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/> <circle cx="12" cy="12" r="3"/></svg><span class="lbl">View as player</span></button>
+    <label class="sr" for="viewAsPick">View as a player</label>
+    <select id="viewAsPick" class="real-dm-only" hidden title="See exactly what one player sees: their fog and sight"></select>
+    <button id="fakeBtn" class="btn small-btn real-dm-only" type="button" title="Make up a player and play as them, to try walls, fog, triggers and hidden stairs on your own"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/> <circle cx="9" cy="7" r="4"/> <line x1="19" x2="19" y1="8" y2="14"/> <line x1="22" x2="16" y1="11" y2="11"/></svg><span class="lbl">Make fake player</span></button>
+  </div>
+
+  <div id="turnBanner" class="tt-turn tt-float extra" hidden></div>
+
+  <nav id="modeBar" class="tt-modebar tt-float dm-only" aria-label="What you're working on"></nav>
+
+  <div class="tt-tools tt-float" role="toolbar" aria-label="Map tools">
+    <button class="tb on" type="button" data-tool="select" data-modes="play map script tokens" title="Select and move (V)" aria-label="Select and move">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></svg></button>
+    <button class="tb" type="button" data-tool="ruler" data-modes="play" title="Ruler (R)" aria-label="Ruler">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/> <path d="m14.5 12.5 2-2"/> <path d="m11.5 9.5 2-2"/> <path d="m8.5 6.5 2-2"/> <path d="m17.5 15.5 2-2"/></svg></button>
+    <button class="tb" type="button" data-tool="draw" data-modes="play" title="Draw and spell areas (D)" aria-label="Draw">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/> <path d="m15 5 4 4"/></svg></button>
+    <button class="tb" type="button" data-tool="erase" data-modes="play" title="Rub out drawings (E)" aria-label="Rub out drawings">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/> <path d="M22 21H7"/> <path d="m5 11 9 9"/></svg></button>
+    <button class="tb" type="button" data-tool="ping" data-modes="play" title="Ping a spot (G, or Alt+click)" aria-label="Ping">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/> <line x1="19" x2="22" y1="12" y2="12"/> <line x1="12" x2="12" y1="2" y2="5"/> <line x1="12" x2="12" y1="19" y2="22"/> <circle cx="12" cy="12" r="7"/></svg></button>
+    <button class="tb dm-only" type="button" data-tool="fog" data-modes="map" title="Fog of war: paint squares in or out (F)" aria-label="Fog of war">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/> <path d="M16 17H7"/> <path d="M17 21H9"/></svg></button>
+    <button class="tb dm-only" type="button" data-tool="walls" data-modes="map" title="Walls and doors (W)" aria-label="Walls and doors">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/> <path d="M12 9v6"/> <path d="M16 15v6"/> <path d="M16 3v6"/> <path d="M3 15h18"/> <path d="M3 9h18"/> <path d="M8 15v6"/> <path d="M8 3v6"/></svg></button>
+    <button class="tb dm-only" type="button" data-tool="build" data-modes="map" title="Map maker: rooms, doors, props and random maps (B)" aria-label="Map maker">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/> <path d="m18 15 4-4"/> <path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/></svg></button>
+    <button class="tb dm-only" type="button" data-tool="lib" data-modes="tokens" title="Ready tokens: drag one onto the map (L)" aria-label="Ready tokens">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/> <circle cx="9" cy="7" r="4"/> <path d="M22 21v-2a4 4 0 0 0-3-3.87"/> <path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+    <button class="tb dm-only" type="button" data-tool="script" data-modes="script" title="Triggers: things that happen when a player steps somewhere or sees something (K)" aria-label="Triggers">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg></button>
+    <button id="addTokenBtn" class="tb" type="button" data-modes="play tokens" title="Add a token" aria-label="Add a token">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/> <path d="M8 12h8"/> <path d="M12 8v8"/></svg></button>
+    <span class="tt-sep"></span>
+    <button id="zoomIn" class="tb" type="button" title="Zoom in" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/> <line x1="21" x2="16.65" y1="21" y2="16.65"/> <line x1="11" x2="11" y1="8" y2="14"/> <line x1="8" x2="14" y1="11" y2="11"/></svg></button>
+    <button id="zoomOut" class="tb" type="button" title="Zoom out" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/> <line x1="21" x2="16.65" y1="21" y2="16.65"/> <line x1="8" x2="14" y1="11" y2="11"/></svg></button>
+    <button id="fitBtn" class="tb" type="button" title="Show the whole map" aria-label="Show the whole map">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/> <path d="M17 3h2a2 2 0 0 1 2 2v2"/> <path d="M21 17v2a2 2 0 0 1-2 2h-2"/> <path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg></button>
+  </div>
+  <div id="toolOpts" class="tt-opts tt-float" hidden></div>
+
+  <div id="tokenCard" class="tt-card tt-float" hidden></div>
+  <aside id="cheat" class="tt-cheat tt-float" hidden aria-label="Scene cheat sheet"></aside>
+  <div id="cutBars" class="tt-cut" hidden><i class="top"></i><i class="bot"></i><p data-cap hidden></p><button type="button" class="btn primary small-btn" data-end hidden>End the cutscene</button></div>
+  <p id="voicePop" class="tt-voicepop" hidden></p>
+
+  <button id="panelBtn" class="tt-panel-btn tt-float" type="button" aria-expanded="true" aria-controls="panel">Panel</button>
+  <aside id="panel" class="tt-panel tt-float" aria-label="Campaign panel">
+    <nav class="tt-tabs" role="tablist">
+      <button type="button" data-tab="chat" class="on extra">Chat</button>
+      <button type="button" data-tab="turns" class="extra">Turns</button>
+      <button type="button" data-tab="party" class="extra">Party</button>
+      <button type="button" data-tab="notes" class="extra">Notes</button>
+      <button type="button" data-tab="scenes" class="dm-only">Scenes</button>
+      <button type="button" data-tab="items">Items</button>
+      <button type="button" data-tab="room">Room</button>
+    </nav>
+
+    <section class="tt-pane" data-pane="chat">
+      <ol id="log" class="tt-log" aria-live="polite"></ol>
+      <div class="tt-dice">
+        <div class="dice-row" id="diceBtns"></div>
+        <div class="dice-row">
+          <div class="seg" id="rollMode">
+            <button type="button" data-mode="" class="on">Normal</button>
+            <button type="button" data-mode="adv">Adv</button>
+            <button type="button" data-mode="dis">Dis</button>
+          </div>
+          <label class="check"><input id="toDm" type="checkbox"> DM only</label>
+        </div>
+        <form id="chatForm" class="row" autocomplete="off">
+          <label class="sr" for="chatInput">Message, or dice like 2d6+3</label>
+          <input id="chatInput" maxlength="1000" placeholder="Message, or /r 2d6+3">
+          <button class="btn primary small-btn" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="tt-pane" data-pane="turns" hidden>
+      <div class="row between"><h3 id="roundLabel">Turn order</h3>
+        <div class="row dm-only"><button id="prevTurn" class="btn small-btn" type="button">Back</button><button id="nextTurn" class="btn primary small-btn" type="button">Next turn</button></div></div>
+      <ol id="initList" class="tt-init"></ol>
+      <p id="initEmpty" class="muted small">Nobody's in the turn order. Select tokens on the map and add them, or the DM can add all of them at once.</p>
+      <div class="row">
+        <button id="initSel" class="btn small-btn" type="button">Add selected token</button>
+        <button id="initAll" class="btn small-btn dm-only" type="button">Add every token</button>
+        <button id="initEnd" class="btn danger small-btn dm-only" type="button">End fight</button>
+      </div>
+      <form id="initForm" class="row dm-only" autocomplete="off">
+        <input id="initName" maxlength="40" placeholder="Name (lair action, trap…)" aria-label="Name">
+        <input id="initVal" type="number" placeholder="Init" aria-label="Initiative" class="num">
+        <button class="btn small-btn" type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="tt-pane" data-pane="party" hidden>
+      <div class="row between"><h3>Characters</h3><button id="newChar" class="btn primary small-btn" type="button">New character</button></div>
+      <ul id="charList" class="tt-chars"></ul>
+      <p id="charEmpty" class="muted small">No characters yet. Make yours with New character.</p>
+    </section>
+
+    <section class="tt-pane" data-pane="notes" hidden>
+      <div class="dm-only">
+        <div class="row between"><h3>DM notes</h3><button id="newNote" class="btn small-btn" type="button">New note</button></div>
+        <p class="muted small">Only DMs see these, until you tick Shared: then the whole party can read it as a handout.</p>
+      </div>
+      <h3 class="player-only">Handouts</h3>
+      <ul id="noteList" class="tt-notes"></ul>
+      <p id="noteEmpty" class="muted small player-only">The DM hasn't shared anything yet.</p>
+      <h3>My notes <small class="muted">(only you)</small></h3>
+      <label class="sr" for="myNotes">My notes</label>
+      <textarea id="myNotes" rows="8" placeholder="Names, clues, loot, plans…"></textarea>
+    </section>
+
+    <section class="tt-pane" data-pane="scenes" hidden>
+      <div class="row between"><h3>Scenes</h3><button id="newScene" class="btn small-btn" type="button">New scene</button></div>
+      <ul id="sceneList" class="tt-scenes"></ul>
+      <div id="sceneEdit" class="tt-scene-edit"></div>
+    </section>
+
+    <section class="tt-pane" data-pane="items" hidden>
+      <div class="row between"><h3>Party items</h3><button id="boardBtn" class="btn primary small-btn" type="button">Handout board</button></div>
+      <ul id="itemList" class="tt-items"></ul>
+      <p id="itemEmpty" class="muted small"></p>
+      <form id="itemForm" class="dm-only tt-dmbox" autocomplete="off">
+        <h3>Add an item</h3>
+        <label class="field small">Name<input id="itemName" maxlength="40" placeholder="Rusty key, Old map…" required></label>
+        <label class="field small">What it is
+          <select id="itemKind"><option value="item">Item</option><option value="key">Key (opens doors you pick)</option><option value="handout">Handout (a letter, map, picture…)</option></select></label>
+        <label class="field small">What players read when they open it<textarea id="itemText" rows="3" maxlength="4000"></textarea></label>
+        <div class="row"><button id="itemPic" class="btn small-btn" type="button">Add a picture</button><span id="itemPicName" class="muted small"></span></div>
+        <div class="row"><button class="btn small-btn" type="submit" data-give="0">Add (not given yet)</button><button class="btn primary small-btn" type="submit" data-give="1">Add and give it now</button></div>
+        <p class="muted small">Players only see things once you give them. A key you've given opens every door you set it on, for everyone. To put things in a chest, right-click the chest.</p>
+      </form>
+    </section>
+
+    <section class="tt-pane" data-pane="room" hidden>
+      <h3>Invite the party</h3>
+      <div class="row">
+        <label class="sr" for="campLink">Link to this campaign</label>
+        <input id="campLink" readonly>
+        <button id="copyLink" class="btn primary small-btn" type="button">Copy</button>
+      </div>
+      <span id="linkNote" class="muted small"></span>
+      <div class="row between"><span class="small">You're <b id="myName"></b> <span id="myRole" class="badge"></span></span>
+        <button id="renameBtn" class="link-btn" type="button">Change name</button></div>
+      <form id="renameForm" class="row" hidden>
+        <input id="renameInput" maxlength="20" aria-label="New name"><button class="btn small-btn" type="submit">Save</button>
+      </form>
+      <h3>People</h3>
+      <ul id="people" class="tt-people"></ul>
+      <button id="fakeBtn2" class="btn small-btn real-dm-only" type="button" title="Make up a player and play as them, to try things out on your own">Make fake player</button>
+      <div class="dm-only tt-dmbox">
+        <p class="small">DM code: <b id="dmCode" class="code"></b> <button id="newCode" class="link-btn" type="button" hidden>New code</button></p>
+        <p class="muted small">Open the campaign on another device or browser and type this code in the Room tab to be DM there too. Don't share it with players.</p>
+        <label class="field small">Each square is
+          <span class="row"><input id="perSq" type="number" min="1" class="num"><input id="unit" maxlength="8" class="num" placeholder="ft"></span>
+        </label>
+        <label class="check small"><input id="splitOk" type="checkbox"> Players can take stairs on their own (this splits the party). When it's off, stairs tell you they want to go and you move everyone.</label>
+        <button id="clearChat" class="btn small-btn" type="button">Clear chat</button>
+        <h3>Campaign file</h3>
+        <p class="muted small">Save everything to one file: every scene and map, hidden traps and walls, triggers, tokens, items, the world map and the board. Load one to bring it all back.</p>
+        <div class="row"><button id="exportCamp" class="btn small-btn" type="button">Export campaign</button><button id="importCamp" class="btn small-btn" type="button">Import a file…</button></div>
+        <input id="campFileIn" type="file" accept=".json,application/json" hidden>
+      </div>
+      <form id="claimForm" class="row player-only" autocomplete="off">
+        <input id="claimCode" maxlength="8" placeholder="DM code" aria-label="DM code">
+        <button class="btn small-btn" type="submit">I'm a DM</button>
+      </form>
+      <button id="deleteCamp" class="btn danger small-btn" type="button" hidden>Delete campaign</button>
+    </section>
+  </aside>
+
+  <div id="sheet" class="tt-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sheetName"></div>
+  <div id="handout" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Handout"></div>
+  <div id="rollPop" class="tt-pop extra" hidden aria-hidden="true"></div>
+  <div id="tokenForm" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Add a token"></div>
+  <div id="statBlock" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Stat block"></div>
+  <div id="linkForm" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Where it leads"></div>
+  <div id="trigForm" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Trigger"></div>
+  <div id="picFind" class="tt-modal tt-big" hidden role="dialog" aria-modal="true" aria-label="Find a picture"></div>
+  <div id="worldMap" class="tt-modal tt-big" hidden role="dialog" aria-modal="true" aria-label="World map"></div>
+  <div id="boardBox" class="tt-modal tt-big" hidden role="dialog" aria-modal="true" aria-label="Handout board"></div>
+  <div id="askBox" class="tt-modal tt-top-modal" hidden role="dialog" aria-modal="true" aria-label="Type it in"></div>
+  <div id="popMsg" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Message"></div>
+
+  <div class="tt-notes-pop">
+    <p id="connNote" class="conn-note" hidden></p>
+    <p id="note" class="tt-note" role="status" hidden></p>
+  </div>
+  <input id="fileIn" type="file" accept="image/*" hidden>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Tabletop</footer>
+
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261130r"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="icons.js?v=20261127"></script>
+<script src="dnd.js?v=20261206r"></script>
+</body>
+</html>

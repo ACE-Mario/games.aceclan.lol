@@ -17,9 +17,10 @@ import threading
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CASES = os.path.join(SITE, "case", "cases.json")
+CASES = os.path.join(game_dir("case"), "cases.json")
 SAVE = os.environ.get("ACE_CASE_SAVE") or os.path.join(SITE, "server", "saved", "case.json")
 PARTS = ("who", "how", "why")
 POINTS = {"who": 50, "how": 25, "why": 25}

@@ -18,9 +18,10 @@ import time
 import unicodedata
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SUBJECT_DIR = os.path.join(SITE, "spotlight", "subjects")
+SUBJECT_DIR = os.path.join(game_dir("spotlight"), "subjects")
 GENERAL = "general"
 
 ROUND_INTRO = 5          # the round's title card

@@ -36,9 +36,10 @@ import re
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CROWN_JS = os.path.join(SITE, "crown", "questions.js")
+CROWN_JS = os.path.join(game_dir("crown"), "questions.js")
 LETTERS = "ABCD"
 
 _cache = {}
