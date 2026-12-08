@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208mc";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208mcx";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
 import { makeAudio } from "./audio.js?v=20261208p";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mc";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261208mc";
+const V = "20261208mcx";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -89,6 +89,7 @@ const engine = {
   areaName: id => S.areas.get(id)?.name || id,
   isHidden: game => S.hidden.has(game),
   launch: (game, title) => launch(game, title),
+  watch: (game, room) => { if (/^[a-z]+$/.test(game) && /^[A-Z]{4}$/.test(room)) goToGame(game, room, false, true); },
   sendCustom(area, k, d) { if (S.connected && area === S.area) S.socket.emit("live", { t: "x", k, d }); },
   me: () => ({ id: me.id, name: me.name, look }),
   peopleIn: area => [...S.people.values()].filter(p => p.online && p.area === area).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.cur.x, z: p.cur.z })),
@@ -914,7 +915,7 @@ async function launch(game, title) {
 
 // Games started at a cabinet open over the Hangout instead of leaving it: you stay standing in the arcade (others still see
 // you, voice keeps going) and "Back to the arcade" closes the game. The person who started it can bring everyone back.
-function goToGame(game, code, host) {
+function goToGame(game, code, host, watch) {
   if (S.playing) closeGame();
   $("launch").hidden = true;
   clearInterval(launchTimer);
@@ -927,7 +928,7 @@ function goToGame(game, code, host) {
     (host ? `<button type="button" class="btn ghost" data-all title="Closes the game for everyone who joined from the Hangout">Everyone back</button>` : "") +
     `</div><iframe title="Game" allow="autoplay; microphone; clipboard-write; fullscreen"></iframe>`;
   const frame = wrap.querySelector("iframe");
-  frame.src = `${window.AcePaths ? AcePaths.path(game) : `../${encodeURIComponent(game)}/`}?room=${encodeURIComponent(code)}&embed=1`;
+  frame.src = `${window.AcePaths ? AcePaths.path(game) : `../${encodeURIComponent(game)}/`}?room=${encodeURIComponent(code)}&embed=1${watch ? "&watch=1" : ""}`;   // watch: spectate
   // The game's own links home (the ACE Games badge) mean "leave the game": close it rather than show the site in here.
   frame.addEventListener("load", () => {
     try {

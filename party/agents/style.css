@@ -429,3 +429,19 @@
 }
 body.stage-fit #boardView .board-col { min-height: 0; padding-top: 0; margin-top: 50px; }
 body.stage-fit #boardView.layout { padding-block: 10px 0; }
+
+/* Spectating: same bar as shared/room.css (keep in sync) */
+.spectate-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(167,139,250,.22), rgba(59,201,219,.14)); border: 1px solid rgba(167,139,250,.55);
+  box-shadow: 0 8px 22px rgba(0,0,0,.28); }
+.spectate-bar[hidden] { display: none; }
+.spectate-bar .eye { font-size: 1.5rem; }
+.spectate-bar .t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.spectate-bar .t b { font-family: Rajdhani, system-ui, sans-serif; font-size: 1.15rem; letter-spacing: .5px; }
+.spectate-bar .t b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff4655;
+  margin-right: 7px; vertical-align: middle; box-shadow: 0 0 8px #ff4655; animation: spec-live 2.4s ease-in-out infinite; }
+.spectate-bar .t small { color: var(--muted, #a1a1aa); font-size: .82rem; }
+@keyframes spec-live { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .spectate-bar .t b::before { animation: none; } }
+.tag.spectator { background: transparent; padding: 0 2px; }
+body.ace-spectating #grid button { pointer-events: none; }

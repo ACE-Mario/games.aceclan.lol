@@ -535,6 +535,9 @@ export function makeKit(engine, area) {
     openExternal: url => engine.openExternal(url),
     /** Start an ACE game for everyone here (like an arcade cabinet does). */
     launch: (game, title) => engine.launch(game, title),
+    /** Watch an ACE game that's on (room code from /api/live) without taking a seat: it opens over the Hangout like a
+     *  cabinet game, as a spectator who never sees anyone's hidden cards. */
+    watch: (game, room) => engine.watch(game, room),
     // ---- Screens you can touch (casino machines etc.) -----------------------------------------------------------
     /** Move the camera to a fixed spot looking at a screen: { x, y, z, look: [x, y, z], fov, onExit }.
      *  Walking and camera turning stop until it's released: Esc, the close button, a joystick push or leaving the

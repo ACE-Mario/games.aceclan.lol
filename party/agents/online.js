@@ -10,6 +10,7 @@ window.startOnlineGame = function (opts, onFail) {
 
   let room = opts.room || null;
   let pendingCreate = opts.create || null;
+  let watching = !!opts.watch;                      // ?watch=1: a spectator sees the board like an operative, never the key
   let state = null;
   let lastAnimated = null, drawnOnce = false, wasOver = null;
   let wasStarted = null;
@@ -41,6 +42,7 @@ window.startOnlineGame = function (opts, onFail) {
   }
 
   function send(type, extra = {}) {
+    if (state && state.spectating && type !== "rename") return showError("You're only watching. Press Play to join the room.");
     socket.timeout(6000).emit("action", { type, ...extra }, (err, res) => {
       if (err) showError("The server didn't answer. Check your connection and try again.");
       else if (res && res.error) showError(res.error);
@@ -63,6 +65,7 @@ window.startOnlineGame = function (opts, onFail) {
         history.replaceState(null, "", "?room=" + room);
       });
     } else {
+      if (watching) { base.spectate = true; if (!base.name) delete base.name; }
       socket.timeout(8000).emit("join", { ...base, room }, (err, res) => {
         if (err) return setConn("Can't reach the game server. Retrying…");
         if (res.error) return fail(res.error);
@@ -81,6 +84,21 @@ window.startOnlineGame = function (opts, onFail) {
     ? "Connection lost. Reconnecting…"
     : "Can't reach the game server. It may be switched off. Retrying…"));
   socket.on("state", s => { state = s; render(); });
+
+  // ---- Spectating: a bar over the board with a Play button ----
+  const specBar = document.createElement("div");
+  specBar.className = "spectate-bar";
+  specBar.hidden = true;
+  specBar.setAttribute("role", "status");
+  specBar.innerHTML = `<span class="eye" aria-hidden="true">👀</span><span class="t"><b>Watching live</b>` +
+    `<small>You see the board like an operative. Never the spymasters' key.</small></span><button class="btn primary" type="button">Play</button>`;
+  document.querySelector("#boardView .board-col").prepend(specBar);
+  specBar.querySelector("button").addEventListener("click", () => {
+    if (!AceLive.name()) { location.href = "?room=" + encodeURIComponent(room); return; }
+    watching = false;
+    history.replaceState(null, "", "?room=" + room);
+    enter();
+  });
 
   // ---- Controls ----
   $("clueForm").addEventListener("submit", e => {
@@ -145,6 +163,8 @@ window.startOnlineGame = function (opts, onFail) {
     const me = s.players.find(p => p.id === s.you) || {};
     const lobby = !s.started;
     const over = !!s.winner;
+    specBar.hidden = !s.spectating;
+    document.body.classList.toggle("ace-spectating", !!s.spectating);
     const myTurn = !lobby && !over && me.team === s.turn;
     const canReveal = myTurn && me.role === "operative" && !!s.clue;
     const spy = team => s.players.find(p => p.team === team && p.role === "spymaster");
@@ -158,7 +178,7 @@ window.startOnlineGame = function (opts, onFail) {
       setTimeout(() => grid.classList.remove("light-up"), 1400);
     }
     wasStarted = !lobby;
-    $("lobbyBar").hidden = !lobby;
+    $("lobbyBar").hidden = !lobby || !!s.spectating;
     $("startGame").hidden = !(lobby && s.isHost);
     if (lobby) {
       const hostName = (s.players.find(p => p.id === s.host) || {}).name || "The leader";
@@ -245,7 +265,7 @@ window.startOnlineGame = function (opts, onFail) {
     $("adminBox").hidden = !s.isHost;
     $("shuffleTeams").disabled = !!s.locked;
     $("lockNote").hidden = !s.locked;
-    document.querySelectorAll("[data-seat]").forEach(b => { b.disabled = !!s.locked; });
+    document.querySelectorAll("[data-seat]").forEach(b => { b.disabled = !!s.locked || !!s.spectating; });
     const adminSel = $("adminPlayer");
     const keep = adminSel.value;
     adminSel.innerHTML = "";
