@@ -84,7 +84,7 @@ export function stepMove(S, p, input, dt, world) {
     if (world.groundAt(nx, p.z, p.y) < p.y - 0.05) { nx = p.x; p.vx = 0; }
     if (world.groundAt(nx, nz, p.y) < p.y - 0.05) { nz = p.z; p.vz = 0; }
   }
-  const stepUp = onGround ? S.step : 0.04;
+  const stepUp = onGround ? Math.max(S.step, world.minStep ? world.minStep() : 0) : 0.04;   // Minecraft builds: slabs and stairs
   const [cx, cz] = world.collide(nx, nz, p.y, stepUp);
   if (dt > 0 && (Math.abs(cx - nx) > 1e-4 || Math.abs(cz - nz) > 1e-4)) {   // hit something: keep only the slide along it
     const before = Math.hypot(p.vx, p.vz);
@@ -105,6 +105,10 @@ export function stepMove(S, p, input, dt, world) {
     p.vy -= S.gravity * (p.vy < 0 ? S.fallMult : 1) * dt;
     if (!input.jumpHeld && p.vy > 0 && S.model !== "quake") p.vy -= S.gravity * 0.9 * dt;   // let go early: a lower jump
     p.y += p.vy * dt;
+    if (p.vy > 0 && world.ceilingAt) {                                // bump your head on a ceiling
+      const c = world.ceilingAt(p.x, p.z, p.y);
+      if (p.y + 1.75 > c) { p.y = Math.max(g, c - 1.75); p.vy = 0; }
+    }
     if (p.y <= g) {
       ev.landed = Math.max(0.01, -p.vy);
       p.y = g; p.vy = 0; p.air = false;

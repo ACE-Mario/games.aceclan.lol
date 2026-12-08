@@ -35,7 +35,7 @@ export function makeKit(engine, area) {
   const mats = new Map();
   const R = {
     root, blocks: [], doors: [], uses: [], seats: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
-    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [], doorways: [],
+    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [], doorways: [], colliders: [],
   };
   const mobile = engine.mobile;
 
@@ -225,6 +225,12 @@ export function makeKit(engine, area) {
       R.blocks.push(b);
       return b;
     },
+    /** Your own collision shape, for things boxes can't describe (a Minecraft build you walk around inside).
+     *  c: { collide(x, z, y, stepUp, radius) -> [x, z], groundAt(x, z, y, margin) -> height or -Infinity,
+     *       ceilingAt(x, z, y, radius) -> height or Infinity (optional), ray(from, dir, far) -> distance (optional, for the camera) } */
+    collider(c) { R.colliders.push(c); return c; },
+    /** The room's size ({ w, d, h }), set by kit.room. Rooms may raise h so the camera can go higher. */
+    bounds() { return R.bounds; },
     /** Block the floor under an object (its bounding box), e.g. a loaded model. */
     solid(o) {
       root.updateMatrixWorld(true);
@@ -260,7 +266,8 @@ export function makeKit(engine, area) {
         l.shadow.bias = -0.0008;
         if (l.isDirectionalLight) {
           const s = p.shadowSize || 16;
-          Object.assign(l.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 60 });
+          Object.assign(l.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: p.shadowFar || 60 });
+          if (p.shadowMap) l.shadow.mapSize.set(p.shadowMap, p.shadowMap);
         }
       }
       root.add(l);

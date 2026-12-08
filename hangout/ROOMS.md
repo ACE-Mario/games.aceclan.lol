@@ -110,6 +110,11 @@ To show another game's room on a screen without taking a seat in it, join it wit
   blocks, doors, uses), `area`, `player`, `me()`, `pause(on)`, `enter(id)`, `reload(id, data)`, `addAreas(list)`,
   `setLinks(links)`, `addButton({ title, svg, onClick })`, `on("area" | "frame" | "state", fn)`, `panel()`, `toast()`,
   `socket`, and `makeKit(engine, area)` to build a room off-screen with your own stand-in `engine`.
+- Minecraft builds (build mode's Minecraft tab): `build/schematic.js` reads `.litematic`, Create `.nbt` and `.schem`
+  files in the browser, the server keeps the block model (`/api/hangoutbuild/upload`, `/asset/vox/<id>.json`), and
+  the `mcbuild` item in `_data.js` draws it with `rooms/_vox.js`. For shapes boxes can't describe, a room can add
+  `kit.collider({ collide, groundAt, ceilingAt, ray })`: the engine asks it on top of the blocks (walking, standing,
+  head bumps, the camera). A room with a collider gets Minecraft-height steps (0.6 m) for slabs and stairs.
 
 ## 6. The Hallway (where new rooms go)
 

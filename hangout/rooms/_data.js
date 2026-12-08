@@ -8,6 +8,8 @@
 // Each item is built at the origin facing +z, then its meshes are put in one group at the item's place. Its collision
 // boxes, doors and "use" spots are moved the same way, so build mode can move, rebuild or delete one item at a time.
 
+import { decode, buildGeometry, makeCollider } from "./_vox.js?v=20261208mc";
+
 export const THEMES = {
   lounge: { name: "Lounge", floor: "#3a3445", wall: "#2a2438", trim: "#a78bfa", ceiling: "#17131f", sky: "#0b0a12", h: 5 },
   neon:   { name: "Neon club", floor: "#14121f", wall: "#1a1030", trim: "#ff4fd8", ceiling: "#0c0816", sky: "#07050d", h: 5.5 },
@@ -392,9 +394,90 @@ def("statue", { type: "deco", name: "Statue", icon: "🗿", size: [0.9, 0.9], pr
     kit.box({ w: 0.8, h: 0.14, d: 0.16, y: 1.55, color: P.color });
   } });
 
+// Minecraft builds ------------------------------------------------------------------------------------------------------
+// A schematic someone imported in build mode (build/schematic.js reads .litematic, Create .nbt and .schem files; the
+// games server keeps the block model as saved/hangout/vox/<src>.json). Drawn and walked on by rooms/_vox.js.
+// props: src (the model's id), scale (metres per block), vh / vw / vd (its height, width and depth in blocks).
+const voxModels = new Map();               // src -> Promise of { M, geos, lights }: each build is read and meshed once
+const voxMats = {};
+export function loadVox(src) {
+  if (!voxModels.has(src)) {
+    const base = window.AceLive?.SERVER || "";
+    const p = fetch(`${base}/api/hangoutbuild/asset/vox/${encodeURIComponent(src)}.json`)
+      .then(r => { if (!r.ok) throw new Error("That Minecraft build isn't on the games server."); return r.json(); })
+      .then(vox => { const M = decode(vox); return { M, vox, ...buildGeometry(window.hangout?.THREE || voxMats.THREE, M) }; });
+    p.catch(() => voxModels.delete(src));
+    voxModels.set(src, p);
+  }
+  return voxModels.get(src);
+}
+function voxMat(THREE, kind) {
+  if (!voxMats[kind]) {
+    voxMats[kind] = kind === "glow" ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+      : kind === "clear" ? new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide })
+      : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    voxMats[kind].userData.shared = true;
+  }
+  return voxMats[kind];
+}
+def("mcbuild", { type: "import", name: "Minecraft build", icon: "⛏", wall: true, size: [4, 4], props: { scale: 1 }, edit: ["scale"],
+  draw(kit, P, it) {
+    const { THREE } = kit;
+    voxMats.THREE = THREE;
+    const holder = new THREE.Group();
+    holder.name = "minecraft-build";
+    kit.add(holder);
+    const s = P.scale || 1;
+    if (!P.src) {                                       // the menu picture: a grass block
+      kit.box({ w: 1, h: 0.85, d: 1, color: "#866043" });
+      kit.box({ w: 1.02, h: 0.15, d: 1.02, y: 0.85, color: "#6e9f3e" });
+      return;
+    }
+    // A stand-in the size of the build until it has loaded (and if it can't).
+    const w = (P.vw || 8) * s, d = (P.vd || 8) * s, h = (P.vh || 4) * s;
+    const box = kit.box({ w, h, d, material: kit.mat("#7c3aed", { transparent: true, opacity: 0.12, depthWrite: false }), shadow: false });
+    // Collision is there from the start (the build part of the room loads a moment later), and follows the item when moved.
+    const col = { impl: null,
+      sync() {
+        const g = holder.parent;
+        const I = col.impl;
+        if (!I || !g || !g.parent) { if (I) I.on = false; return I; }
+        I.on = true; I.x = g.position.x; I.y = g.position.y; I.z = g.position.z; I.rot = g.rotation.y; I.scale = s;
+        return I;
+      },
+      collide: (x, z, y, st, r) => col.sync()?.collide(x, z, y, st, r) ?? [x, z],
+      groundAt: (x, z, y, m) => col.sync()?.groundAt(x, z, y, m) ?? -Infinity,
+      ceilingAt: (x, z, y, r) => col.sync()?.ceilingAt(x, z, y, r) ?? Infinity,
+      ray: (p, dir, far) => col.sync()?.ray(p, dir, far) ?? far,
+    };
+    kit.collider(col);
+    loadVox(P.src).then(({ M, geos, lights }) => {
+      box.parent?.remove(box); box.geometry.dispose();
+      const inner = new THREE.Group();
+      inner.scale.setScalar(s);
+      for (const { geo, kind } of geos) {
+        const mesh = new THREE.Mesh(geo, voxMat(THREE, kind));
+        mesh.castShadow = kind === "solid"; mesh.receiveShadow = kind !== "glow";
+        mesh.userData.itemId = it.id;
+        mesh.userData.sharedGeo = true;
+        inner.add(mesh);
+      }
+      if (!kit.mobile) for (const L of lights.slice(0, 4)) {
+        const pl = new THREE.PointLight(new THREE.Color(L.color), Math.min(12, 3 + L.n * 0.4), Math.max(6, 14 * s), 1.6);
+        pl.position.set(L.x, L.y + 0.6, L.z);
+        inner.add(pl);
+      }
+      holder.add(inner);
+      inner.traverse(o => { o.userData.itemId = it.id; });
+      col.impl = makeCollider(M);
+    }).catch(e => { console.warn("Hangout: Minecraft build", P.src, e); });
+    return box;
+  } });
+
 export const CATALOG = C;
 export const TYPES = [
   ["wall", "Walls"], ["floor", "Floors"], ["furniture", "Furniture"], ["light", "Lights"], ["door", "Doors"], ["cabinet", "Cabinets"], ["deco", "Decor"],
+  ["import", "Minecraft"],
 ];
 /** Settings build mode can change, with how to show them. */
 export const FIELDS = {
@@ -408,6 +491,7 @@ export const FIELDS = {
   label: { label: "Name on the door", text: 30 },
   to: { label: "Leads to", room: true },
   game: { label: "Game", game: true },
+  scale: { label: "Block size", min: 0.25, max: 2, step: 0.05, unit: "m" },
 };
 export const propsOf = item => ({ ...(CATALOG[item.kind]?.props || {}), ...(item.props || {}) });
 
@@ -423,7 +507,9 @@ export function buildItem(kit, item, ctx = {}) {
   if (!def) return rec;
   const before = new Set(kit.root.children);
   // Catch what the item adds, so it can be moved and deleted on its own.
-  const orig = { block: kit.block, use: kit.use, door: kit.door };
+  rec.colliders = [];
+  const orig = { block: kit.block, use: kit.use, door: kit.door, collider: kit.collider };
+  kit.collider = c => { const k = orig.collider.call(kit, c); rec.colliders.push(k); return k; };
   kit.block = p => { const b = orig.block.call(kit, p); rec.blocks.push(b); return b; };
   kit.use = p => { const u = orig.use.call(kit, p); rec.uses.push(u); return u; };
   kit.door = p => { const d = orig.door.call(kit, p); rec.doors.push(d); return d; };
@@ -477,10 +563,12 @@ export function removeItem(rec, R) {
   if (R) {
     const drop = (arr, list) => { for (const v of list) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); } };
     drop(R.blocks, rec.blocks); drop(R.uses, rec.uses); drop(R.doors, rec.doors);
+    if (R.colliders && rec.colliders) drop(R.colliders, rec.colliders);
     const gone = o => { while (o) { if (o === rec.group) return true; o = o.parent; } return false; };
     for (const arr of [R.camBlockers, R.screens]) for (let i = arr.length - 1; i >= 0; i--) if (gone(arr[i].mesh || arr[i])) arr.splice(i, 1);
     R.lights = Math.max(0, R.lights - rec.lights.filter(l => l.isPointLight).length);
   }
+  for (const c of rec.colliders || []) if (c.impl) c.impl.on = false;     // also when R isn't to hand
   rec.group.traverse(o => { if (o.isMesh && o.material?.map && o.material.map.isCanvasTexture) o.material.map.dispose(); });
 }
 
@@ -488,16 +576,22 @@ export function removeItem(rec, R) {
 export function buildShell(kit, data, building) {
   const T = THEMES[data.theme] || THEMES.lounge;
   const [w, d] = data.size || [16, 16];
+  const mc = (data.items || []).filter(i => i.kind === "mcbuild");
+  const tall = Math.max(0, ...mc.map(i => (i.y || 0) + (i.props?.vh || 0) * (i.props?.scale || 1)));
   const before = new Set(kit.root.children);
   const blocks0 = [];
   const orig = kit.block;
   kit.block = p => { const b = orig.call(kit, p); blocks0.push(b); return b; };
   try {
-    kit.sky(T.sky, T.outdoor ? [30, 90] : null);
-    kit.room({ w, d, h: T.h, floor: T.floor, wall: T.wall, trim: T.trim, ceiling: T.ceiling === false || building ? false : T.ceiling });
+    // A Minecraft build is big and outdoors-ish: fog far away, so you can see the whole thing.
+    kit.sky(T.sky, mc.length ? (T.outdoor ? [Math.max(70, w * 1.2), Math.max(200, w * 2.6)] : null) : T.outdoor ? [30, 90] : null);
+    kit.room({ w, d, h: T.h, floor: T.floor, wall: T.wall, trim: T.trim, ceiling: T.ceiling === false || building || mc.length ? false : T.ceiling });
+    if (mc.length && kit.bounds?.()) kit.bounds().h = Math.max(T.h, tall + 12);    // the camera can follow you up onto the roof
     kit.light({ type: "hemi", color: T.bright || T.outdoor ? "#ffffff" : "#d9ccff", ground: T.outdoor ? "#3f5f2a" : "#1a1424", intensity: T.bright || T.outdoor ? 1.6 : 1.25 });
     kit.light({ type: "ambient", color: "#ffffff", intensity: T.bright || T.outdoor ? 0.5 : 0.35 });
-    kit.light({ type: "sun", x: w * 0.3, y: 14, z: d * 0.35, intensity: T.outdoor ? 1.6 : 0.9, shadow: true, shadowSize: Math.max(w, d) * 0.6, color: T.warm ? "#ffe3c2" : "#ffffff" });
+    const sunY = mc.length ? Math.max(14, tall + 25) : 14;
+    kit.light({ type: "sun", x: w * 0.3, y: sunY, z: d * 0.35, intensity: T.outdoor ? 1.6 : 0.9, shadow: true, shadowSize: Math.max(w, d) * 0.6, color: T.warm ? "#ffe3c2" : "#ffffff",
+      ...(mc.length ? { shadowFar: sunY + Math.max(w, d) * 1.2 + 20, shadowMap: 2048 } : {}) });
     if (T.stars) {
       const { THREE } = kit;
       const g = new THREE.BufferGeometry(), pts = [], r = rnd(42);

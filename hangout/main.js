@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208w";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208mcx";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
 import { makeAudio } from "./audio.js?v=20261208p";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261206a";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261208w";
+const V = "20261208mcx";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -458,6 +458,7 @@ function collide(x, z, y = player.y, stepUp = 0.04) {
       }
     }
   }
+  for (const c of R.colliders || []) [x, z] = c.collide(x, z, y, stepUp, RADIUS);   // e.g. a Minecraft build (rooms/_vox.js)
   return [x, z];
 }
 /** How high the seat at this spot is (rooms add seats with kit.seat), or 0 on the floor. */
@@ -475,9 +476,17 @@ function groundAt(x, z, y) {
     if (b.h > y + 0.001 || b.h <= g || b.h > 2.6) continue;
     if (Math.abs(x - b.x) <= b.hw + m && Math.abs(z - b.z) <= b.hd + m) g = b.h;
   }
+  for (const c of R.colliders || []) g = Math.max(g, c.groundAt(x, z, y, m));
   return g;
 }
-const world = { collide, groundAt };
+/** The lowest thing over your head (only rooms with their own colliders have ceilings you can bump). */
+function ceilingAt(x, z, y) {
+  let c = Infinity;
+  for (const k of S.R?.colliders || []) if (k.ceilingAt) c = Math.min(c, k.ceilingAt(x, z, y, RADIUS));
+  return c;
+}
+// In a room with a Minecraft build you walk up half-block steps (slabs, stairs) like in Minecraft.
+const world = { collide, groundAt, ceilingAt, minStep: () => (S.R?.colliders?.length ? 0.6 : 0) };
 
 let stepDist = 0;
 function step(dt) {
@@ -642,6 +651,7 @@ function placeCamera(dt) {
       if (hit) d = Math.min(d, Math.max(0.35, hit.distance - 0.3));
     }
   }
+  for (const c of S.R?.colliders || []) if (c.ray) { const t = c.ray(head, dir, d + 0.3); if (t < d + 0.3) d = Math.min(d, Math.max(0.35, t - 0.3)); }
   if (d < cam.cd) cam.cd += (d - cam.cd) * Math.min(1, dt * 30);       // pull in fast
   else cam.cd += (d - cam.cd) * Math.min(1, dt * 3.5);                  // ease back out
   want.copy(head).addScaledVector(dir, cam.cd);
