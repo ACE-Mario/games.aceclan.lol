@@ -20,9 +20,10 @@ import time
 import unicodedata
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CLUES_TXT = os.path.join(SITE, "bigboard", "clues.txt")
+CLUES_TXT = os.path.join(game_dir("bigboard"), "clues.txt")
 
 COLS = 6
 ROWS = 5

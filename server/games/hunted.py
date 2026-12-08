@@ -20,10 +20,11 @@ import re
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 from .crown import load_crown_packs
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-HUNTED_JS = os.path.join(SITE, "hunted", "questions.js")
+HUNTED_JS = os.path.join(game_dir("hunted"), "questions.js")
 
 HOME = 8                  # board steps 0-7, the Hunter starts on 0, home is past step 7
 START = {"high": 2, "mid": 3, "low": 4}
@@ -99,7 +100,7 @@ def _read_hunted():
 def load_questions():
     """Every question with exactly two wrong answers: the hunted bank, then Crown Quest's."""
     try:
-        key = (os.path.getmtime(HUNTED_JS), os.path.getmtime(os.path.join(SITE, "crown", "questions.js")))
+        key = (os.path.getmtime(HUNTED_JS), os.path.getmtime(os.path.join(game_dir("crown"), "questions.js")))
     except OSError:
         key = None
     if key and _cache["key"] == key:

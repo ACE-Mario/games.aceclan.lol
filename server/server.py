@@ -25,11 +25,13 @@ from flask_socketio import SocketIO, join_room, leave_room
 import cinema
 import cinema_bingo
 import discord_auth
+import error_report
 import local_only
 import songbank
 import wallet
 from games import GAMES
 from games.dub import register_admin as dub_admin
+from games.paths import moved as moved_path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(HERE)                      # the games.aceclan.lol folder
@@ -74,12 +76,14 @@ def log_error(what, e):
     key = (what.split(" ")[-1], where, type(e).__name__)
     n = _seen_errors.get(key, 0) + 1
     _seen_errors[key] = n
+    error_report.server_error(what, e)            # Jerry's Errors tab (grouped and counted there)
     if n == 1:
         log(f"{what}: {e!r} at {where}\n" + "".join(traceback.format_exception(e)).rstrip())
     elif n in (10, 100, 1000) or n % 10000 == 0:
         log(f"{what}: {e!r} at {where} (happened {n} times)")
 
 
+error_report.register(app, log)    # /api/errors: errors from the games pages and the Hangout, passed on to Jerry
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
@@ -582,7 +586,12 @@ def cors(resp):
 
 @app.route("/health")
 def health():
-    return jsonify(ok=True, games=list(GAMES), rooms=len(rooms))
+    """Also says how many people are connected and how many games are mid-play, so the PC's
+    auto deploy (G:\\AceClan\\tools\\auto_deploy.py) waits for a quiet moment before restarting."""
+    with lock:
+        players = sum(1 for room in rooms.values() for p in room.players.values() if p["sids"] and not p.get("bot"))
+        playing = sum(1 for room in rooms.values() if closes_when_empty(room) and in_progress(room))
+    return jsonify(ok=True, games=list(GAMES), rooms=len(rooms), players=players, playing=playing)
 
 
 @app.route("/api/casino/tables")
@@ -731,6 +740,11 @@ def site(path):
     if parts[0] == "server" or any(p.startswith(".") for p in parts):
         abort(404)
     full = os.path.join(SITE, path)
+    if not os.path.exists(full):               # an old link from before the games moved into category folders
+        new = moved_path(path)
+        if new:
+            query = request.query_string.decode("latin-1")
+            return app.redirect("/" + new + ("?" + query if query else ""))
     if os.path.isdir(full):
         if path and not path.endswith("/"):
             return app.redirect("/" + path + "/")
@@ -783,6 +797,24 @@ def start_tunnel():
     close_with_us(proc)
     atexit.register(proc.terminate)
     log("tunnel started: https://play.aceclan.lol")
+
+
+@app.errorhandler(Exception)
+def http_error(e):
+    """A crash in an HTTP route: log it (and send it to Jerry) and answer 500 as Flask would."""
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    log_error(f"http {request.method} {request.path[:60]} error", e)
+    return jsonify(error="Something went wrong on the server."), 500
+
+
+def _thread_crash(args):
+    if args.exc_value is not None and not isinstance(args.exc_value, SystemExit):
+        log_error(f"thread {getattr(args.thread, 'name', '?')} crashed", args.exc_value)
+
+
+threading.excepthook = _thread_crash
 
 
 class QuietHealth(logging.Filter):

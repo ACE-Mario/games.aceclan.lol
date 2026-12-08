@@ -24,9 +24,10 @@ import time
 import unicodedata
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-QUESTIONS_TXT = os.path.join(SITE, "longshot", "questions.txt")
+QUESTIONS_TXT = os.path.join(game_dir("longshot"), "questions.txt")
 READY_SECONDS = 4
 BEST_SECONDS = 9          # the "you could have said" board between questions
 MISS = 100                # score for a wrong answer or no answer
@@ -132,6 +133,8 @@ class LongShot(SeatedGame):
     min_players = 1
     max_players = 30
     late_join = True
+    bots = True
+    bot_fill = 3
     multi = ("pack",)
     lobby_text = "Take a seat to play. The leader picks the categories and starts the show."
 
@@ -194,7 +197,7 @@ class LongShot(SeatedGame):
         if s["index"] >= len(s["quiz"]):
             self._end(room, s)
             return
-        s.update(phase="question", asked=now, until=now + s["limit"], answers={}, groups=[], step=-1)
+        s.update(phase="question", asked=now, until=now + s["limit"], answers={}, groups=[], step=-1, bot_plan={})
 
     @staticmethod
     def step_seconds(g):
@@ -287,6 +290,7 @@ class LongShot(SeatedGame):
             self._ask_next(room, s, now)
             return True
         if ph == "question":
+            changed = self._bots_answer(room, s, now) or changed
             waiting = self._answering(room, s)
             if now >= s["until"] or (waiting and all(p in s["answers"] for p in waiting)):
                 self._reveal(room, s, now)
@@ -304,6 +308,31 @@ class LongShot(SeatedGame):
             self._ask_next(room, s, now)
             return True
         return changed
+
+    def _bots_answer(self, room, s, now):
+        """Bots answer like a person from the survey would: mostly popular answers, sometimes a rare one,
+        now and then a miss."""
+        q = s["quiz"][s["index"]]
+        plan = s.setdefault("bot_plan", {})
+        moved = False
+        for pid in s["seats"]:
+            if not self.is_bot(room, pid) or pid in s["answers"]:
+                continue
+            if pid not in plan:
+                r = random.random()
+                rare = [a for a in q["answers"] if a["score"] <= 5]
+                if r < 0.1:
+                    text = random.choice(["Pass", "No idea", "Um"])
+                elif r < 0.3 and rare:
+                    text = random.choice(rare)["show"]
+                else:
+                    text = random.choices(q["answers"], weights=[a["score"] + 4 for a in q["answers"]])[0]["show"]
+                plan[pid] = [s["asked"] + random.uniform(3, max(4, s["limit"] * 0.7)), text]
+            at, text = plan[pid]
+            if now >= at:
+                s["answers"][pid] = {"text": text, "at": now}
+                moved = True
+        return moved
 
     # ---- Actions --------------------------------------------------------------------------
     def play(self, room, s, pid, action, data):
@@ -392,7 +421,8 @@ class LongShot(SeatedGame):
             pl = room.players.get(p, {})
             board.append({
                 "id": p, "name": pl.get("name", "?"), "total": s["totals"].get(p, 0) - pending.get(p, 0),
-                "online": bool(pl.get("sids")), "playing": pl.get("role") == "player",
+                "online": bool(pl.get("sids")) or bool(pl.get("bot")), "bot": bool(pl.get("bot")),
+                "playing": pl.get("role") == "player",
                 "locked": p in s["answers"], "longshots": s["longshots"].get(p, 0),
                 "round": s.get("round", {}).get(p) if ph in ("best", "done") or (ph == "reveal" and p not in pending) else None,
             })

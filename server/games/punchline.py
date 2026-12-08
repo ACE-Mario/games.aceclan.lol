@@ -16,9 +16,10 @@ import re
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PROMPTS_TXT = os.path.join(SITE, "punchline", "prompts.txt")
+PROMPTS_TXT = os.path.join(game_dir("punchline"), "prompts.txt")
 SAVE_DIR = os.environ.get("ACE_PUNCHLINE_DIR") or os.path.join(SITE, "server", "saved", "punchline")
 OWN_FILE = os.path.join(SAVE_DIR, "ace-custom.json")    # the ACE Custom pack (not in git)
 OWN_KEY = "own"
