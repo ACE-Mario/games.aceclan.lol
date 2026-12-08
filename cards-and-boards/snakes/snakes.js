@@ -14,13 +14,14 @@
     return { x: c * 10 + 5, y: 100 - (row * 10 + 5) };
   }
 
-  let built = false, tokens = [], lastRoll = null, shown = [];
+  let built = "", tokens = [], lastRoll = null, shown = [];
   let queue = Promise.resolve(), pending = 0, latest = [];
 
   // ---- The board ----------------------------------------------------------------------------
   function build(s) {
     const board = $("board");
     board.innerHTML = "";
+    tokens = [];
     const sq = document.createElement("div");
     sq.className = "squares";
     for (let r = 9; r >= 0; r--) {
@@ -29,6 +30,7 @@
         const d = document.createElement("div");
         d.className = "sq" + (n === 100 ? " end" : n === 1 ? " start" : (n % 7 === 0 ? " c" + (n % 4 + 1) : ""));
         d.textContent = n;
+        d.dataset.n = n;
         sq.appendChild(d);
       }
     }
@@ -111,14 +113,14 @@
       }
     });
     board.appendChild(svg);
-    built = true;
   }
+  const boardKey = s => JSON.stringify([s.ladders, s.snakes]);
 
   // ---- The die: a 3D cube that tumbles to the rolled face ----------------------------------
   const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
   const SHOW = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
-  let spins = 0;
-  (function buildDie() {
+  const spins = {};
+  function buildDie(id) {
     const cube = document.createElement("div");
     cube.className = "cube";
     for (let v = 1; v <= 6; v++) {
@@ -131,15 +133,17 @@
       }
       cube.appendChild(f);
     }
-    $("die").appendChild(cube);
-  })();
-  function showDie(v, spin) {
-    const cube = $("die").querySelector(".cube");
+    $(id).appendChild(cube);
+  }
+  buildDie("die");
+  buildDie("die2");
+  function showDie(v, spin, id = "die") {
+    const cube = $(id).querySelector(".cube");
     const [x, y] = SHOW[v] || [0, 0];
-    if (spin) spins += 1;
-    cube.style.transform = `rotateX(${x + spins * 360}deg) rotateY(${y + spins * 720}deg)`;
+    spins[id] = (spins[id] || 0) + (spin ? 1 : 0);
+    cube.style.transform = `rotateX(${x + spins[id] * 360}deg) rotateY(${y + spins[id] * 720}deg)`;
     cube.classList.toggle("rolling", !!spin);
-    $("die").setAttribute("aria-label", v ? `The die shows ${v}` : "");
+    $(id).setAttribute("aria-label", v ? `The die shows ${v}` : "");
   }
 
   // ---- Counters ---------------------------------------------------------------------------
@@ -169,7 +173,11 @@
 
   async function animateRoll(last) {
     const fast = pending > 1;
-    showDie(last.die, true);
+    const pair = last.pair && last.pair[0] !== last.pair[1] ? last.pair : null;
+    if (last.pair && !pair) { showDie(last.die, true); showDie(last.die, true, "die2"); }
+    else if (!pair) showDie(last.die, true);
+    else if (!pickShown) { showDie(pair[0], true); showDie(pair[1], true, "die2"); }
+    pickShown = false;
     AceFX.sound("roll");
     await sleep(fast ? 250 : 650);
     const tok = tokens[last.seat];
@@ -195,8 +203,9 @@
     layout(shown);
   }
 
+  let pickShown = false, pickKey = "";
   function render(s, api) {
-    if (!built) build(s);
+    if (built !== boardKey(s)) { build(s); built = boardKey(s); }
     const board = $("board");
     const n = s.seats.length;
     if (tokens.length !== n || !s.started) {
@@ -228,9 +237,50 @@
     } else if (!pending) {
       shown = pos.slice();
       layout(shown);
-      showDie(last ? last.die : 1, false);
+      if (!(s.phase === "pick" && s.dice)) showDie(last ? last.die : 1, false);
     }
     lastRoll = last ? last.n : 0;
+
+    // Two dice ("Roll two, pick one"): show both, and where each would take the counter.
+    const pickMode = (s.options || {}).dice === "pick";
+    const myTurn = api.inGame && s.mySeat === s.turn;
+    $("tray").classList.toggle("two", pickMode);
+    $("die2").hidden = !pickMode;
+    document.querySelectorAll(".sq.target").forEach(e => e.classList.remove("target", "up", "down"));
+    const picking = api.inGame && s.phase === "pick" && s.dice && s.options_for;
+    if (picking) {
+      const key = s.turn + ":" + s.dice.join(",") + ":" + lastRoll;
+      if (pickKey !== key) {                       // a fresh pair: tumble both dice
+        pickKey = key;
+        showDie(s.dice[0], true);
+        showDie(s.dice[1], true, "die2");
+        AceFX.sound("roll");
+        pickShown = true;
+      }
+      for (const o of s.options_for) {
+        const el = document.querySelector(`.sq[data-n="${o.land}"]`);
+        if (el) el.classList.add("target", o.via === "ladder" ? "up" : o.via === "snake" ? "down" : "x");
+      }
+    }
+    const row = $("pickRow");
+    row.hidden = !picking;
+    row.replaceChildren();
+    if (picking) {
+      s.options_for.forEach((o, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn pick-btn" + (o.via === "ladder" ? " up" : o.via === "snake" ? " down" : "");
+        b.disabled = !myTurn;
+        const where = o.via === "ladder" ? `${o.land} 🪜 up to ${o.to}` : o.via === "snake" ? `${o.land} 🐍 down to ${o.to}`
+          : o.to === s.pos[s.turn] ? "stay put" : `to ${o.to}`;
+        b.innerHTML = `<b>${o.die}</b><span></span>`;
+        b.lastChild.textContent = where;
+        b.addEventListener("click", () => send && send("pick", { die: i }));
+        b.addEventListener("mouseenter", () => document.querySelector(`.sq[data-n="${o.land}"]`)?.classList.add("hot"));
+        b.addEventListener("mouseleave", () => document.querySelectorAll(".sq.hot").forEach(e => e.classList.remove("hot")));
+        row.appendChild(b);
+      });
+    }
 
     // The race: an avatar per player with a progress bar, glowing on their turn.
     const racers = $("racers");
@@ -245,6 +295,14 @@
       b.textContent = x.name + (i === s.mySeat ? " (you)" : "");
       const em = document.createElement("em");
       em.textContent = !s.started ? COLOR_NAMES[i] : pos[i] ? pos[i] : "start";
+      const st = s.started && s.stats && s.stats[i];
+      if (st && (st.climbs || st.bites)) {
+        const tally = document.createElement("small");
+        tally.className = "tally";
+        tally.textContent = `🪜${st.climbs} 🐍${st.bites}`;
+        tally.title = `${st.climbs} ladder${st.climbs === 1 ? "" : "s"} climbed, ${st.bites} snake${st.bites === 1 ? "" : "s"} slid down`;
+        b.appendChild(tally);
+      }
       const bar = document.createElement("span");
       bar.className = "bar";
       bar.innerHTML = "<i></i>";
@@ -253,17 +311,20 @@
       racers.appendChild(li);
     });
 
-    const myTurn = api.inGame && s.mySeat === s.turn;
-    $("rollBtn").hidden = !api.inGame;
+    $("rollBtn").hidden = !api.inGame || !!picking;
     $("rollBtn").disabled = !myTurn;
-    $("tray").disabled = !myTurn;
-    $("rollBtn").textContent = myTurn ? "Roll the die" : `${api.seatName(s.turn)} is rolling`;
+    $("tray").disabled = !myTurn || !!picking;
+    $("rollBtn").textContent = myTurn ? (pickMode ? "Roll two dice" : "Roll the die") : `${api.seatName(s.turn)} is rolling`;
+    renderStats(s, api);
+    $("tray").hidden = !!(s.over && s.started);
+    document.body.classList.toggle("sn-bar", !api.inGame);   // the lobby bar sits above the board: shrink it to fit
     const tag = $("turnTag");
     tag.className = "sn-turn" + (myTurn ? " mine" : "");
     tag.replaceChildren();
     if (api.inGame) {
       tag.appendChild(AceFX.avatar(api.seatName(s.turn), s.turn, "lg"));
-      tag.append(myTurn ? "Your roll!" : `${api.seatName(s.turn)}'s roll`);
+      tag.append(picking ? (myTurn ? "Pick a die!" : `${api.seatName(s.turn)} is picking`)
+        : myTurn ? "Your roll!" : `${api.seatName(s.turn)}'s roll`);
     } else if (s.over && s.winner != null) {
       tag.append(`🏆 ${api.seatName(s.winner)} wins`);
     }
@@ -276,10 +337,53 @@
       api.status(s.winner != null ? `${api.seatName(s.winner)} wins` : "Game over", s.result, "win");
       api.hint(s.isHost ? "Press Play again for a rematch." : "Waiting for the leader to start a rematch.");
     } else {
-      api.status(`${api.seatName(s.turn)}'s turn`, `${COLOR_NAMES[s.turn]} counter`, myTurn ? "go" : "");
+      api.status(`${api.seatName(s.turn)}'s turn`, `${COLOR_NAMES[s.turn]} counter · ${s.boardName || "Classic"} board`, myTurn ? "go" : "");
       api.hint(s.mySeat == null ? "You're watching this game."
-        : myTurn ? "Your turn: roll the die." : `You're ${COLOR_NAMES[s.mySeat]}. Waiting for ${api.seatName(s.turn)}.`,
+        : myTurn && picking ? "Pick which die to move by. The board shows where each one lands."
+        : myTurn ? (pickMode ? "Your turn: roll two dice, then pick one." : "Your turn: roll the die.")
+        : `You're ${COLOR_NAMES[s.mySeat]}. Waiting for ${api.seatName(s.turn)}.`,
       myTurn ? "go" : "");
+    }
+  }
+
+  // ---- After the game: who climbed, who got bitten -------------------------------------------
+  function renderStats(s, api) {
+    const box = $("snStats");
+    const show = s.started && s.over && s.stats && s.stats.length;
+    box.hidden = !show;
+    if (!show) return;
+    const st = s.stats;
+    const most = (k) => { const m = Math.max(...st.map(x => x[k] || 0)); return m ? st.map((x, i) => x[k] === m ? i : -1).filter(i => i >= 0) : []; };
+    const names = idx => idx.map(i => api.seatName(i)).join(" & ");
+    const lines = [];
+    const add = (label, idx, val) => { if (idx.length) lines.push([label, names(idx), val]); };
+    add("Most ladders", most("climbs"), Math.max(...st.map(x => x.climbs)));
+    add("Biggest climb", most("best_climb"), "+" + Math.max(...st.map(x => x.best_climb)));
+    add("Most snakes", most("bites"), Math.max(...st.map(x => x.bites)));
+    add("Worst slide", most("worst_bite"), "-" + Math.max(...st.map(x => x.worst_bite)));
+    add("Most sixes", most("sixes"), Math.max(...st.map(x => x.sixes)));
+    add("Longest in the lead", most("lead"), Math.max(...st.map(x => x.lead)) + " rolls");
+    box.innerHTML = `<h3>How it went</h3><table><thead><tr><th></th><th title="Rolls">🎲</th><th title="Ladders climbed">🪜</th><th title="Snakes slid down">🐍</th><th title="Squares gained on ladders minus squares lost on snakes">+/-</th></tr></thead><tbody></tbody></table><ul></ul>`;
+    const tb = box.querySelector("tbody");
+    s.seats.forEach((x, i) => {
+      const tr = document.createElement("tr");
+      if (i === s.winner) tr.className = "won";
+      const net = (st[i].up || 0) - (st[i].down || 0);
+      [x.name, st[i].rolls, st[i].climbs, st[i].bites, (net > 0 ? "+" : "") + net].forEach((v, k) => {
+        const td = document.createElement(k ? "td" : "th");
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    const ul = box.querySelector("ul");
+    for (const [label, who, val] of lines) {
+      const li = document.createElement("li");
+      li.innerHTML = "<span></span><b></b><em></em>";
+      li.children[0].textContent = label;
+      li.children[1].textContent = who;
+      li.children[2].textContent = val;
+      ul.appendChild(li);
     }
   }
 
@@ -294,6 +398,8 @@
     players: "2 to 6 players.",
     canSkip: true,
     options: [
+      { key: "board", label: "Board", choices: [["classic", "Classic board"], ["random", "A new random board"], ["quick", "Ladder Land (quick)"], ["long", "The Long Way Round (long)"]] },
+      { key: "dice", label: "Dice", choices: [["one", "One die"], ["pick", "Roll two dice, pick one"]] },
       { key: "finish", label: "Finishing", choices: [["bounce", "Exact roll, bounce back"], ["exact", "Exact roll, or stay put"], ["any", "Any roll reaches 100"]] },
       { key: "six", label: "Rolling a 6", choices: [["again", "Roll a 6, roll again"], ["no", "No extra turns"]] },
     ],
@@ -302,7 +408,9 @@
       <li>Everyone starts off the board. On your turn press <b>Roll the die</b> and move your counter that many squares.</li>
       <li>Land at the foot of a ladder and you climb to the top. Land on a snake's head and you slide down to its tail.</li>
       <li>The first player to reach square 100 wins.</li>
-      <li>The leader picks the house rules: whether you need an exact roll to finish, and whether a 6 gives another roll.</li>
+      <li>The leader picks the board: the Classic one, Ladder Land (quick), The Long Way Round (more snakes), or a brand new random board every game.</li>
+      <li><b>Roll two dice, pick one:</b> you roll two dice and choose which one to move by. The board lights up where each would land, so you can grab a ladder or dodge a snake. Doubles just move.</li>
+      <li>The leader also picks whether you need an exact roll to finish, and whether a 6 gives another roll.</li>
     </ol>`,
     render(s, api) {
       send = api.send;

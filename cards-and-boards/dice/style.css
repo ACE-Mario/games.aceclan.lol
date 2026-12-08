@@ -182,6 +182,28 @@ body.ad-page.in-stage .status-main { font-size: 1.35rem; }
 .ad-card.many .pipdie { margin-right: 0; }
 
 /* ---- Phones (portrait): tray on top, score pad underneath ------------------------------------ */
+/* Odds switch and the little numbers under each box */
+.btn.ad-odds-btn { padding: 12px 14px; font-size: .85rem; letter-spacing: 1.5px; opacity: .8; }
+.btn.ad-odds-btn.on { opacity: 1; border-color: var(--brass); color: #fff1b8; box-shadow: 0 0 0 1px var(--brass), 0 0 14px rgba(217,169,74,.35); }
+.ad-odds-btn[hidden] { display: none; }
+.ad-odds { display: block; margin-top: 1px; font: 600 .62rem/1 var(--font, inherit); color: #7a6650; letter-spacing: 0; }
+.ad-odds.hi { color: #2b8a3e; } .ad-odds.lo { color: #b0897a; }
+
+/* Hall of fame */
+.ad-records { width: 100%; max-width: 560px; align-self: center; padding: 12px 16px; border-radius: 14px;
+  background: rgba(0,0,0,.28); border: 1px solid rgba(217,169,74,.3); color: #f3e6d6; }
+.ad-records[hidden] { display: none; }
+.ad-records h3 { margin: 0 0 8px; font: 700 .95rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--brass); text-align: center; }
+.ad-records ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; font-size: .86rem; }
+.ad-records li { display: grid; grid-template-columns: 1.4em 1fr auto auto; gap: 6px; align-items: baseline; }
+.ad-records li i { font-style: normal; opacity: .55; text-align: right; }
+.ad-records li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ad-records li em { font: 700 1rem/1 var(--display); font-style: normal; color: #fff1b8; }
+.ad-records li small { opacity: .5; font-size: .72rem; }
+.ad-records li:first-child b, .ad-records li:first-child em { color: var(--brass); }
+.ad-me { margin: 10px 0 0; text-align: center; font-size: .84rem; opacity: .85; }
+@media (max-width: 700px) { .ad-records ol { grid-template-columns: 1fr; } }
+
 @media (max-width: 900px) and (orientation: portrait) {
   .ad-stage { --d: min(14vw, 58px); flex-direction: column; align-items: center; gap: 8px; }
   .ad-table { width: 100%; max-width: 560px; flex: none; gap: 8px; }

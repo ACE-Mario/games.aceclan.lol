@@ -15,7 +15,9 @@ body.sn-page.in-stage .board-col { justify-content: flex-start; }
   --bs: min(calc(100dvh - 190px), calc(100vw - 400px), 860px);
   display: flex; justify-content: center; align-items: center; gap: 26px; width: 100%;
 }
+@media (min-width: 901px) { body.sn-page.sn-bar .sn-stage { --bs: min(calc(100dvh - 300px), calc(100vw - 400px), 860px); } }
 body:not(.in-stage) .sn-stage { --bs: min(80vw, 600px); }
+.sn-tray[hidden] { display: none; }
 
 .board-wrap {
   position: relative; flex: none; width: var(--bs); padding: calc(var(--bs) * .028); border-radius: 18px;
@@ -160,7 +162,47 @@ body:not(.in-stage) .sn-stage { --bs: min(80vw, 600px); }
   .racers li { flex: 1 1 140px; }
 }
 @media (max-width: 900px) and (max-height: 700px) { .sn-stage { --bs: min(calc(100vw - 32px), 560px); } }
+/* ---- Roll two, pick one ------------------------------------------------------------------ */
+.sn-tray.two { width: 190px; height: 150px; border-radius: 75px; display: flex; justify-content: center; gap: 14px; }
+.sn-tray.two .die { --d: 62px; }
+.sn-tray.two .face { padding: 9px; } .sn-tray.two .face i { width: 10px; height: 10px; } .sn-tray.two .face.f1 i.on { width: 15px; height: 15px; }
+.pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.pick-row[hidden] { display: none; }
+.pick-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; min-height: 64px; }
+.pick-btn b { font: 700 1.6rem/1 var(--display); color: #fff; }
+.pick-btn span { font-size: .78rem; opacity: .85; text-transform: none; letter-spacing: 0; }
+.pick-btn.up { border-color: #40c057; background: color-mix(in srgb, #40c057 18%, transparent); }
+.pick-btn.down { border-color: #fa5252; background: color-mix(in srgb, #fa5252 16%, transparent); }
+.pick-btn:not(:disabled):hover { transform: translateY(-2px); }
+.sq.target::before {
+  content: ""; position: absolute; inset: 8%; border-radius: 50%; z-index: 1;
+  border: 3px dashed var(--gold); animation: target-spin 4s linear infinite; pointer-events: none;
+}
+.sq.target.up::before { border-color: #2b8a3e; }
+.sq.target.down::before { border-color: #e03131; }
+.sq.target.hot::before { border-style: solid; border-width: 4px; }
+@keyframes target-spin { to { rotate: 360deg; } }
+.racers li .tally { margin-left: 6px; font: 600 .72rem/1 var(--font, inherit); opacity: .75; letter-spacing: 0; }
+
+/* ---- How it went (after the game) ----------------------------------------------------------- */
+.sn-stats { width: 100%; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); overflow-y: auto; min-height: 0; }
+.sn-stats[hidden] { display: none; }
+.sn-stats h3 { margin: 0 0 8px; font: 700 .95rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); }
+.sn-stats table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.sn-stats th, .sn-stats td { padding: 3px 4px; text-align: center; }
+.sn-stats tbody th { text-align: left; font-weight: 600; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-stats tr.won th { color: var(--gold); }
+.sn-stats ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: .8rem; }
+.sn-stats li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.sn-stats li span { opacity: .7; } .sn-stats li em { font-style: normal; color: var(--gold); }
+@media (max-width: 900px) {
+  .pick-row { grid-column: 1 / -1; }
+  .sn-stats { grid-column: 1 / -1; }
+  .sn-tray.two { width: 130px; height: 96px; gap: 8px; }
+  .sn-tray.two .die { --d: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .token, .cube, .cube.rolling { transition: none; }
-  .token.turn, .token.hop, .sn-tray { animation: none; }
+  .token.turn, .token.hop, .sn-tray, .sq.target::before { animation: none; }
 }

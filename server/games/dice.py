@@ -16,8 +16,12 @@ scores in full (Full house 25, straights 30 and 40 even though they aren't reall
 are full too, you put a zero in an empty upper box.
 """
 import itertools
+import json
 import math
+import os
 import random
+import threading
+import time
 from collections import Counter
 
 from .base import SeatedGame
@@ -30,6 +34,9 @@ NAMES = {
     "three": "Three of a kind", "four": "Four of a kind", "house": "Full house", "small": "Small straight",
     "large": "Large straight", "ace": "ACE", "chance": "Chance",
 }
+SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RECORDS = os.environ.get("ACE_DICE_RECORDS") or os.path.join(SITE, "server", "saved", "dice_records.json")
+_rec_lock = threading.Lock()
 BONUS_AT, BONUS = 63, 35
 ACE_BONUS = 100
 # What a box is "worth" on average, so a bot doesn't throw a 6 into Chance on turn one.
@@ -93,6 +100,74 @@ def totals(card, aces):
     bonus = BONUS if upper >= BONUS_AT else 0
     return {"upper": upper, "bonus": bonus, "lower": lower, "aces": aces * ACE_BONUS,
             "total": upper + bonus + lower + aces * ACE_BONUS}
+
+
+# ---- Records: the all-time best scores, kept on the PC (server/saved/dice_records.json) ----------
+_rec_cache = {"mtime": None, "data": None}
+
+
+def load_records():
+    try:
+        mtime = os.path.getmtime(RECORDS)
+        if mtime == _rec_cache["mtime"] and _rec_cache["data"] is not None:
+            return json.loads(json.dumps(_rec_cache["data"]))
+        with open(RECORDS, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            data.setdefault("top", [])
+            data.setdefault("players", {})
+            _rec_cache.update(mtime=mtime, data=data)
+            return json.loads(json.dumps(data))
+    except (OSError, ValueError):
+        pass
+    return {"top": [], "players": {}}
+
+
+def save_records(data):
+    try:
+        os.makedirs(os.path.dirname(RECORDS), exist_ok=True)
+        tmp = RECORDS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, RECORDS)
+    except OSError:
+        pass
+
+
+def record_game(rows):
+    """rows: [{"pid", "name", "score", "aces", "bonus", "won", "players"}] for the people (not bots) in a finished
+    game. Returns {pid: "best" | "top"} for anyone who set a personal best or made the all-time top 10."""
+    news = {}
+    with _rec_lock:
+        data = load_records()
+        day = time.strftime("%Y-%m-%d")
+        for r in rows:
+            me = data["players"].setdefault(r["pid"], {"games": 0, "best": 0, "wins": 0, "aces": 0, "bonus": 0, "sum": 0})
+            first = me["games"] == 0
+            me.update(name=r["name"], games=me["games"] + 1, wins=me["wins"] + bool(r["won"]),
+                      aces=me["aces"] + r["aces"], bonus=me["bonus"] + bool(r["bonus"]), sum=me["sum"] + r["score"])
+            if r["score"] > me["best"]:
+                me["best"] = r["score"]
+                if not first:
+                    news[r["pid"]] = "best"
+            data["top"].append({"pid": r["pid"], "name": r["name"], "score": r["score"], "day": day, "players": r["players"]})
+        data["top"].sort(key=lambda x: -x["score"])
+        del data["top"][50:]
+        for i, x in enumerate(data["top"][:10] if len(data["top"]) > 5 else []):      # brag only once there's a table
+            if x["day"] == day and any(x["pid"] == r["pid"] and x["score"] == r["score"] for r in rows):
+                news[x["pid"]] = "top" if i else "first"
+        save_records(data)
+    return news
+
+
+def records_view(pid=None):
+    data = load_records()
+    me = data["players"].get(pid) if pid else None
+    out = {"top": [{k: x[k] for k in ("name", "score", "day")} for x in data["top"][:10]]}
+    if me:
+        out["me"] = {k: me.get(k, 0) for k in ("games", "best", "wins", "aces", "bonus")}
+        out["me"]["avg"] = round(me["sum"] / me["games"]) if me.get("games") else 0
+    return out
 
 
 # ---- Bot brain -----------------------------------------------------------------------------------
@@ -259,6 +334,27 @@ class Dice(SeatedGame):
         top = max(scores)
         win = [i for i, v in enumerate(scores) if v == top]
         s["winners"] = win
+        rows = []
+        for i, pid in enumerate(s["seats"]):
+            if self.is_bot(room, pid):
+                continue
+            t = totals(s["cards"][i], s["aces"][i])
+            rows.append({"pid": pid, "name": self.seat_name(room, s, i), "score": t["total"],
+                         "aces": int(s["cards"][i].get("ace") == 50) + s["aces"][i], "bonus": bool(t["bonus"]),
+                         "won": i in win and len(s["seats"]) > 1, "players": len(s["seats"])})
+        news = record_game(rows) if rows else {}
+        s["news"] = news
+        for pid, what in news.items():
+            seat = s["seats"].index(pid)
+            nm = self.seat_name(room, s, seat)
+            score = totals(s["cards"][seat], s["aces"][seat])["total"]
+            if what == "first":
+                self._log(s, f"New all-time ACE Dice record! {nm} scored {score}.", "win")
+            elif what == "top":
+                self._log(s, f"{nm}'s {score} makes the ACE Dice top 10!", "good")
+            else:
+                self._log(s, f"Personal best for {nm}: {score}!", "good")
+        s["records_at"] = 0
         names = [self.seat_name(room, s, i) for i in win]
         if len(s["seats"]) == 1:
             text = f"{names[0]} finished with {top} points."
@@ -332,11 +428,19 @@ class Dice(SeatedGame):
         return None
 
     # ---- View -----------------------------------------------------------------------------------
+    def view(self, room, pid):
+        out = super().view(room, pid)
+        s = room.state
+        if not s["started"] or s["over"]:                # the record board shows in the lobby and after a game
+            out["records"] = records_view(pid)
+        return out
+
     def game_view(self, room, s, seat):
         out = {"cats": [{"key": k, "name": NAMES[k], "upper": k in UPPER} for k in CATS],
                "bonusAt": BONUS_AT, "bonus": BONUS, "aceBonus": ACE_BONUS}
         if not s["started"]:
             return out
+        out["news"] = s.get("news", {})
         turn = s["turn"]
         opts = choices(s["cards"][turn], s["dice"]) if s["dice"] and self.in_game(s) else {}
         joker = bool(s["dice"]) and len(set(s["dice"])) == 1 and s["cards"][turn].get("ace") is not None

@@ -118,6 +118,7 @@
     held[i] = !held[i];
     AceFX.sound("tick");
     paintHeld(s);
+    if (oddsOn) drawCard(s, apiRef);
     apiRef.send("hold", { held });
   }
   function paintHeld(s) {
@@ -126,6 +127,82 @@
       sl.classList.toggle("held", active && held[i]);
       sl.disabled = !canHold(s);
     });
+  }
+
+  // ---- Odds: what one more roll (keeping the held dice) would bring in each box -----------------
+  const UPPER_KEYS = ["ones", "twos", "threes", "fours", "fives", "sixes"];
+  function rawScore(cat, d) {
+    const c = [0, 0, 0, 0, 0, 0, 0];
+    d.forEach(v => c[v]++);
+    const total = d.reduce((a, b) => a + b, 0), top = Math.max(...c);
+    const f = UPPER_KEYS.indexOf(cat) + 1;
+    if (f) return f * c[f];
+    const has = v => c[v] > 0;
+    switch (cat) {
+      case "three": return top >= 3 ? total : 0;
+      case "four": return top >= 4 ? total : 0;
+      case "house": return c.filter(x => x === 3).length === 1 && c.filter(x => x === 2).length === 1 ? 25 : 0;
+      case "small": return [1, 2, 3].some(a => has(a) && has(a + 1) && has(a + 2) && has(a + 3)) ? 30 : 0;
+      case "large": return (has(2) && has(3) && has(4) && has(5) && (has(1) || has(6)) && top === 1) ? 40 : 0;
+      case "ace": return top === 5 ? 50 : 0;
+      case "chance": return total;
+    }
+    return 0;
+  }
+  let oddsOn = localStorage.getItem("ace-dice-odds") === "1", oddsKey = "", oddsVal = {};
+  function odds(s) {
+    const key = s.dice.join("") + "|" + held.map(Number).join("");
+    if (key === oddsKey) return oddsVal;
+    const free = [0, 1, 2, 3, 4].filter(i => !held[i]);
+    const cats = (s.cats || []).map(c => c.key);
+    const hit = {}, sum = {};
+    cats.forEach(k => { hit[k] = 0; sum[k] = 0; });
+    const n = 6 ** free.length;
+    const d = s.dice.slice();
+    for (let m = 0; m < n; m++) {
+      let x = m;
+      for (const i of free) { d[i] = x % 6 + 1; x = Math.floor(x / 6); }
+      for (const k of cats) { const v = rawScore(k, d); if (v) { hit[k]++; sum[k] += v; } }
+    }
+    oddsVal = {};
+    cats.forEach(k => { oddsVal[k] = { p: hit[k] / n, avg: sum[k] / n }; });
+    oddsKey = key;
+    return oddsVal;
+  }
+
+  // ---- Hall of fame (lobby and after a game) ------------------------------------------------------
+  function drawRecords(s, api) {
+    const box = $("records");
+    const r = s.records;
+    const show = !api.inGame && r && (r.top.length || r.me);
+    box.hidden = !show;
+    if (!show) return;
+    box.replaceChildren();
+    const h = document.createElement("h3");
+    h.textContent = "ACE Dice hall of fame";
+    box.appendChild(h);
+    if (r.top.length) {
+      const ol = document.createElement("ol");
+      r.top.forEach((x, i) => {
+        const li = document.createElement("li");
+        li.innerHTML = "<i></i><b></b><em></em><small></small>";
+        li.children[0].textContent = i + 1;
+        li.children[1].textContent = x.name;
+        li.children[2].textContent = x.score;
+        li.children[3].textContent = x.day ? new Date(x.day + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    }
+    if (r.me) {
+      const p = document.createElement("p");
+      p.className = "ad-me";
+      const m = r.me;
+      p.textContent = `You: best ${m.best} · average ${m.avg} · ${m.games} game${m.games === 1 ? "" : "s"}`
+        + (m.wins ? ` · ${m.wins} win${m.wins === 1 ? "" : "s"}` : "") + (m.aces ? ` · ${m.aces} ACE${m.aces === 1 ? "" : "s"}` : "")
+        + (m.bonus ? ` · bonus ${m.bonus}×` : "");
+      box.appendChild(p);
+    }
   }
 
   // ---- The scorecard ----------------------------------------------------------------------------
@@ -145,6 +222,8 @@
     const myTurn = api.inGame && s.turn === s.mySeat;
     const preview = api.inGame && s.dice && s.dice.length && !settling;
     const choices = preview ? s.can || {} : {};
+    const showOdds = oddsOn && myTurn && preview && s.rollsLeft > 0;
+    const od = showOdds ? odds(s) : null;
 
     const head = document.createElement("thead");
     const hr = document.createElement("tr");
@@ -199,6 +278,15 @@
               b.title = `Score ${pts} in ${c.name}`;
               b.addEventListener("click", () => { b.disabled = true; api.send("score", { cat: c.key }); });
               cell.appendChild(b);
+              if (od && od[c.key] && !s.joker) {
+                const o = od[c.key], sm = document.createElement("small");
+                const chancey = ["three", "four", "house", "small", "large", "ace"].includes(c.key);
+                sm.className = "ad-odds" + (chancey ? (o.p >= .5 ? " hi" : o.p < .1 ? " lo" : "") : "");
+                sm.textContent = chancey ? (o.p >= .995 ? "100%" : o.p < .005 && o.p > 0 ? "<1%" : Math.round(o.p * 100) + "%") : "~" + o.avg.toFixed(o.avg < 10 ? 1 : 0);
+                sm.title = chancey ? `Chance of making ${c.name} on your next roll, keeping the held dice`
+                  : `Average score in ${c.name} after your next roll, keeping the held dice`;
+                cell.appendChild(sm);
+              }
             } else {
               cell.innerHTML = `<span class="ad-ghost${pts ? "" : " nil"}">${pts}</span>`;
             }
@@ -286,6 +374,10 @@
     }
     lastScoreN = s.last ? s.last.n : 0;
     drawCard(s, api);
+    drawRecords(s, api);
+    $("oddsBtn").hidden = !api.inGame || s.mySeat == null;
+    $("oddsBtn").classList.toggle("on", oddsOn);
+    $("oddsBtn").setAttribute("aria-pressed", oddsOn);
 
     // Rolls left and the button
     const left = s.started ? s.rollsLeft : 3;
@@ -324,6 +416,11 @@
     api.hint("");
   }
 
+  $("oddsBtn").addEventListener("click", () => {
+    oddsOn = !oddsOn;
+    localStorage.setItem("ace-dice-odds", oddsOn ? "1" : "0");
+    if (latest && apiRef) render(latest, apiRef, true);
+  });
   $("rollBtn").addEventListener("click", () => {
     if (!apiRef || !latest || settling) return;
     apiRef.send("roll", { held });
@@ -353,6 +450,8 @@
       <li><b>Bottom half:</b> Three and Four of a kind score all five dice. Full house (3 + 2) 25. Small straight (4 in a row) 30. Large straight (5 in a row) 40. <b>ACE</b> (five of a kind) 50. Chance scores all five dice, anything goes.</li>
       <li><b>Extra ACEs:</b> roll five of a kind again after scoring 50 in the ACE box and you get <b>+100</b>. It also works as a joker: it must go in the matching top box if that's empty, otherwise any bottom box scores in full (even the straights), otherwise a 0 in a top box.</li>
       <li>Everyone fills all 13 boxes, one per turn. Highest total wins. Keys on a PC: <b>1</b> to <b>5</b> hold dice, <b>Space</b> rolls.</li>
+      <li><b>Odds</b> (your own switch, nobody else sees it): your scorecard shows the chance of making each bottom box on your next roll with the dice you're holding, and the average you'd get in the others. Change your holds and the numbers change.</li>
+      <li>Every finished game goes on the <b>hall of fame</b> (best scores ever, and your own best and average). Bots don't count.</li>
     </ol>`,
     render: (s, api) => render(s, api, false),
   });

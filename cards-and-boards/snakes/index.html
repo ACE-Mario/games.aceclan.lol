@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../shared/room.css?v=20261208w">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
-<link rel="stylesheet" href="style.css?v=20261129b">
+<link rel="stylesheet" href="style.css?v=20261208s">
 </head>
 <body class="sn-page">
 <header class="sitebar">
@@ -37,9 +37,12 @@
         <div id="turnTag" class="sn-turn"></div>
         <button id="tray" class="sn-tray" type="button" aria-label="Roll the die">
           <div id="die" class="die" aria-live="polite"></div>
+          <div id="die2" class="die" aria-live="polite" hidden></div>
         </button>
         <button id="rollBtn" class="btn primary roll-btn" type="button">Roll the die</button>
+        <div id="pickRow" class="pick-row" hidden></div>
         <ol id="racers" class="racers" aria-label="The race"></ol>
+        <div id="snStats" class="sn-stats" hidden></div>
       </div>
     </div>
   </section>
@@ -55,6 +58,6 @@
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261205fit"></script>
 <script src="../../shared/room.js?v=20261208w"></script>
-<script src="snakes.js?v=20261129b"></script>
+<script src="snakes.js?v=20261208s"></script>
 </body>
 </html>
