@@ -375,6 +375,9 @@ textarea:focus { border-color: var(--accent); outline: none; }
   100% { opacity: 0; transform: translateX(-50%) translateY(-10px); }
 }
 @media (prefers-reduced-motion: reduce) { .tt-pop { animation: none; } }
+body.in-fight .tt-pop { top: 64px; }                       /* in a fight, below the turn banner (it has the Next button) */
+body.in-fight.is-dm .tt-pop { top: 166px; }
+@media (max-width: 860px) { body.in-fight .tt-pop { top: 112px; } body.in-fight.is-dm .tt-pop { top: 178px; } }
 
 /* Spell slots */
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; }
@@ -487,6 +490,11 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 .tb svg.ic { width: 19px; height: 19px; }
 .tt-top .btn svg.ic, .tt-modebar button svg.ic { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
 .tt-modebar button { display: inline-flex; align-items: center; }
+.tt-top .btn { white-space: nowrap; }
+@media (max-width: 1800px) {                       /* the DM's bar has the most buttons: the rarely used ones go icon-only */
+  .tt-top #keysBtn .lbl, .tt-top #asPlayerBtn .lbl, .tt-top #fakeBtn .lbl { display: none; }
+  .tt-top #keysBtn svg.ic, .tt-top #asPlayerBtn svg.ic, .tt-top #fakeBtn svg.ic { margin-right: 0; }
+}
 @media (max-width: 1100px) {
   .tt-top .btn .lbl, .tt-modebar button .lbl { display: none; }
   .tt-top .btn svg.ic, .tt-modebar button svg.ic { margin-right: 0; }

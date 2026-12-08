@@ -145,7 +145,14 @@
     const ch = charById(chId), tok = tokenOf(ch);
     const tn = $("tokNote");
     tn.hidden = false;
-    tn.innerHTML = tok ? `<span class="live"></span> On the map in <b>${esc(tok[0].name)}</b>. Changes here show on the table straight away.`
+    const init = S.init || {}, cur = init.cur && (init.list || []).find(x => x.id === init.cur);
+    const myTurn = !!(cur && tok && cur.tok === tok[1].id);
+    tn.classList.toggle("fight", !!cur);
+    tn.classList.toggle("mine", myTurn);
+    tn.innerHTML = tok && cur                    // in a fight: whose turn it is and your HP, up top where a phone sees it
+      ? `<span class="live"></span> <b class="sh-hp">${ch.hp}/${ch.mhp} HP</b> · AC ${ch.ac} · ${myTurn ? `<b class="sh-turn">Your turn</b>`
+        + (owns(ch) ? ` <button type="button" class="btn small primary" data-go="endturn">End my turn</button>` : "") : `Round ${init.round || 1} · ${esc(cur.name)}'s turn`}`
+      : tok ? `<span class="live"></span> On the map in <b>${esc(tok[0].name)}</b>. Changes here show on the table straight away.`
       : `Not on the map yet.${owns(ch) ? ` <button type="button" class="btn small" data-go="place">Put my token on the map</button>` : ""}`;
     AceSheet.render(box, ch, {
       can: owns(ch), dm: isDm(), names: S.names, conditions: S.conditions || [],
@@ -274,6 +281,7 @@
     if (b.dataset.go === "build") return openMode("build");
     if (b.dataset.go === "ddb") return ddbImport();
     if (b.dataset.go === "place") return placeToken();
+    if (b.dataset.go === "endturn") return action("init_next");
   });
   $("buildBtn").addEventListener("click", () => S && openMode("build"));
   $("ddbBtn").addEventListener("click", () => S && ddbImport());
