@@ -33,6 +33,10 @@
     lookout: ico('<circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M11 15h2M5 11l2-6h3v6M19 11l-2-6h-3v6"/>'),
     stunner: ico('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
     mayor: ico('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
+    vigilante: ico('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>'),
+    bodyguard: ico('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+    tracker: ico('<path d="M6 18c-1.5 0-2.5-1.2-2.5-3S5 11 6.5 11 9 12.5 9 14.5 7.5 18 6 18z"/><path d="M16 13c-1.5 0-2.5-1.2-2.5-3S15 6 16.5 6 19 7.5 19 9.5 17.5 13 16 13z"/><path d="M5 8h.01M7.5 7h.01M15 3h.01M17.5 2.5h.01"/>'),
+    cursed: ico('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 11c-2 0-3 1.5-3 3 0 2 3 4 3 4s3-2 3-4c0-1.5-1-3-3-3z"/>'),
     wolf: ico(WOLF),
     alpha: ico(WOLF + '<path d="M8.5 5.5L10 2l2 2.5L14 2l1.5 3.5"/>'),
     jester: ico('<path d="M4 18c2-6 4.5-10 8-11 3.5 1 6 5 8 11"/><path d="M12 7C10 4 7 3 4 4M12 7c2-3 5-4 8-3"/><circle cx="4" cy="4" r="1.5"/><circle cx="20" cy="4" r="1.5"/><path d="M3 18h18v3H3z"/>'),
@@ -119,7 +123,7 @@
     $("twRoleName").textContent = r.name + (s.alive || s.over ? "" : " (dead)");
     $("twEmblem").innerHTML = EMBLEM[r.id] || EMBLEM.villager;
     $("twTeam").textContent = TEAM_NAMES[r.team];
-    $("twAbout").textContent = r.about;
+    $("twAbout").textContent = r.about + (s.bullets != null ? ` Bullets left: ${s.bullets}.` : "");
     $("twGoal").textContent = "Goal: " + r.goal;
     $("twRoleToggle").textContent = hideRole ? "Show my role" : "Hide my role";
     const pack = (s.pack || []).filter(p => p.seat !== mySeat(s));
@@ -420,6 +424,31 @@
       li.append(b, r);
       list.appendChild(li);
     });
+    // What really happened: the whole game, night by night, now that the roles are out.
+    const box = $("twStory");
+    const hist = s.history || [];
+    box.hidden = !hist.length;
+    if (!hist.length || box.dataset.key === s.result + hist.length) return;
+    box.dataset.key = s.result + hist.length;
+    const days = [];
+    hist.forEach(h => {
+      const night = h.phase === "night";
+      const label = night ? `Night ${h.day}` : `Day ${h.day}`;
+      if (!days.length || days[days.length - 1].label !== label) days.push({ label, night, lines: [] });
+      days[days.length - 1].lines.push(h);
+    });
+    const ol = $("twStoryList");
+    ol.innerHTML = "";
+    days.forEach(d => {
+      const li = document.createElement("li");
+      li.className = d.night ? "night" : "day";
+      const h = document.createElement("h3");
+      h.textContent = d.label;
+      const ul = document.createElement("ul");
+      d.lines.forEach(x => { const l = document.createElement("li"); l.className = "k-" + (x.kind || "plain"); l.textContent = x.text; ul.appendChild(l); });
+      li.append(h, ul);
+      ol.appendChild(li);
+    });
   }
 
   function sounds(s) {
@@ -463,7 +492,8 @@
     canSkip: true,
     options: [
       { key: "extras", label: "Extra roles (tick the ones you want; they're added when there are enough players)", multi: true,
-        choices: [["hunter", "Hunter"], ["jester", "Jester"], ["lookout", "Lookout"], ["stunner", "Stunner"], ["mayor", "Mayor"], ["alpha", "Alpha Wolf"]] },
+        choices: [["hunter", "Hunter"], ["jester", "Jester"], ["lookout", "Lookout"], ["stunner", "Stunner"], ["mayor", "Mayor"], ["alpha", "Alpha Wolf"],
+                  ["vigilante", "Vigilante"], ["bodyguard", "Bodyguard"], ["tracker", "Tracker"], ["cursed", "Cursed"]] },
       { key: "wolves", label: "Wolves", choices: [["auto", "Wolves: about 1 in 4"], ["1", "1 wolf"], ["2", "2 wolves"], ["3", "3 wolves"], ["4", "4 wolves"]] },
       { key: "day", label: "Day length", choices: [["120", "2 minute days"], ["90", "90 second days"], ["180", "3 minute days"], ["300", "5 minute days"], ["60", "1 minute days"]] },
       { key: "night", label: "Night length", choices: [["40", "40 second nights"], ["30", "30 second nights"], ["60", "1 minute nights"]] },
@@ -484,8 +514,8 @@
       <li><b>Trial:</b> the accused gets a defence, then the living vote guilty or innocent. Guilty wins: they're executed. Up to 3 trials a day.</li>
       <li>The town wins when every wolf is dead. The wolves win when they match the rest in number. The Jester wins by getting executed.</li>
     </ol>
-    <p class="small"><b>Roles:</b> Villager (no power) · Seer (check if someone's a wolf) · Healer (protect someone each night) · Hunter (shoots someone when they die) · Lookout (sees who visits a player) · Stunner (blocks someone's night power) · Mayor (reveal by day for a triple vote) · Werewolf · Alpha Wolf (looks innocent to the Seer) · Jester (wants to be executed).</p>
-    <p class="muted small">Write a last will as you go: it's shown to everyone when you die. Dead players chat in the Graveyard.</p>`,
+    <p class="small"><b>Roles:</b> Villager (no power) · Seer (check if someone's a wolf) · Healer (protect someone each night) · Hunter (shoots someone when they die) · Lookout (sees who visits a player) · Stunner (blocks someone's night power) · Mayor (reveal by day for a triple vote) · Vigilante (from night 2, two shots; shoot the town and die of guilt) · Bodyguard (dies fighting off an attack on the one they guard, taking the wolf too) · Tracker (sees where someone went) · Cursed (turns into a wolf if the wolves attack them) · Werewolf · Alpha Wolf (looks innocent to the Seer) · Jester (wants to be executed).</p>
+    <p class="muted small">Write a last will as you go: it's shown to everyone when you die. Dead players chat in the Graveyard. When the game ends, <b>What really happened</b> shows every night's moves.</p>`,
     render(s, a) {
       api = a;
       send = a.send;
