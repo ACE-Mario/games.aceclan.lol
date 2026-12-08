@@ -15,6 +15,28 @@ Start the server with **`Games server.bat`** in `G:\AceClan`. It starts the tunn
 stops both. Rooms live in memory, so restarting the server ends any games in progress (ACE Board saves its boards to disk, so
 those come back).
 
+## Folders
+
+Each game is a folder inside a category folder, the same groups as the shelves on the home page:
+
+| Folder | Games |
+| --- | --- |
+| `daily/` | acedle, squads, mappin, crossword, voices |
+| `party/` | sketch, relay, town, case, bomb, whoami, dub, agents, kaboom |
+| `gameshows/` | summit, spin, bigboard, hunted, trivia, punchline, longshot, spotlight |
+| `cards-and-boards/` | casino, poker, canasta, snakes, crown, dice, cryptic |
+| `together/` | board, bingo, dnd |
+| `hangout/` | the 3D Hangout (its own folder, rooms in `hangout/rooms/`) |
+| `discord/` | the ACE Games Discord Activity picker |
+| `shared/`, `signin/` | code and pages every game uses |
+| `server/` | the live games server that runs on the PC |
+
+A game's **id** is still its own folder name (`sketch`): the games server, `hidden.json`, Jerry and rejoin links all
+use it. `shared/paths.js` is the browser's list of which category each game is in (`AcePaths.path("sketch")` gives
+`/party/sketch/`), and the server finds a game's folder with `game_dir("sketch")` in `server/games/paths.py`.
+Old links from before the move (games.aceclan.lol/sketch/?room=ABCD) still work: `404.html` sends them on to the new
+place, and the games server does the same when it serves the site locally.
+
 ## Files
 
 - `index.html`: landing page listing the games. Add a card here for each new game.
@@ -23,7 +45,7 @@ those come back).
 - `shared/fx.js` and `shared/fx.css`: effects every game uses: sounds made in the browser (with the Sound
   on/off button in the top bar), cards and chips sliding between places, confetti and the end-of-game
   banner, and player avatars. They respect the "reduce motion" setting.
-- `punchline/`: ACE Punchline, a writing party game for 3 to 12 players. Each round everyone answers two prompts;
+- `gameshows/punchline/`: ACE Punchline, a writing party game for 3 to 12 players. Each round everyone answers two prompts;
   each prompt goes to two players and everyone else (watchers too) votes between the two answers without knowing who
   wrote which. Votes share 1,000 points a matchup (times the round number), plus a clean sweep bonus; "Pick for me"
   gives a stock answer for half points; the same answer twice is a jinx. The last round, the Last Laugh, gives one
@@ -33,7 +55,7 @@ those come back).
   - The **ACE Custom** pack is the leader's own prompts, typed in on the site (lobby: add one per line, edit,
     delete). It is saved on the PC in `server/saved/punchline/ace-custom.json` (not in git) and kept for every game;
     tick "ACE Custom" in the Leader box to play with it.
-- `dub/`: ACE Dub Off, a voice dubbing party game for 1 to 12 players with a mic each. Every round everyone dubs
+- `party/dub/`: ACE Dub Off, a voice dubbing party game for 1 to 12 players with a mic each. Every round everyone dubs
   the same scene (every line, every voice) in their own browser, as many retakes as the clock allows. Each take is
   scored for sync (talking while the line is on) and tone (how the line should be said: shout, whisper, a rising
   question, low and evil..., or on a clip how close you are to the original voice). Then the premiere plays every dub
@@ -60,7 +82,7 @@ those come back).
     the games, delete. Jerry calls the games server's PC-only `/api/dub/admin/...` routes.
   - Mic in Discord: the picker's game frame allows the microphone. If Discord still won't give the page the mic,
     "Open in my browser" moves the player's seat to a browser tab (a one-time link) and they stay in the call.
-- `hunted/`: ACE Hunted, a quiz game show (Game shows shelf) for 1 to 4 contestants against the Hunter (the computer
+- `gameshows/hunted/`: ACE Hunted, a quiz game show (Game shows shelf) for 1 to 4 contestants against the Hunter (the computer
   as The Fox, The Wolf or The Viper, or a player who volunteers in the lobby). Each contestant plays a Cash Builder
   (£1,000 a right answer against the clock), picks an offer (start 2, 3 or 4 steps ahead of the Hunter), then races
   the Hunter down an 8-step board, three options a question. Everyone who gets home plays the Final Hunt together
@@ -77,7 +99,7 @@ those come back).
   - Rooms are plug-in modules in `hangout/rooms/` listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
   - In Discord, Voice tries the mic; Discord doesn't give activities the mic, so it says to talk in the Discord call. Showing who's
     talking (speaking events) needs the rpc.voice.read scope, which Discord only gives approved partners.
-- `agents/`: Ace Agents, a two-team word game.
+- `party/agents/`: Ace Agents, a two-team word game.
   - `index.html`: start screen, board, online panels and the one-screen key view.
   - `main.js`: picks the mode from the link (`?room=KQTZ` online, `?code=FALCON-42` one screen).
   - `online.js`: online mode; sends moves to the server and draws what it sends back.
@@ -86,27 +108,27 @@ those come back).
   - `style.css`: styles for this game only.
 - `shared/room.js` and `shared/room.css`: the start screen, lobby and room panel (players, leader, admin panel,
   log) for the seated games below. Each of those games only draws its own board.
-- `snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
-- `kaboom/`: ACE Kaboom, pass-the-bomb word game for 2 to 10 players (type a word with the bomb's letters before its secret fuse runs out). Dictionary in `kaboom/words.txt.gz` (SCOWL).
-- `bigboard/`: ACE Big Board, a buzzer quiz show (board of 6 categories x 5 clues, reply with the question, Double Downs, Double Board, Final Board bets). Clues are in `bigboard/clues.txt`.
-- `casino/`: ACE Casino, play money only: blackjack, roulette, the money wheel, baccarat, craps, hold'em cash tables and slots with a shared jackpot. Everyone gets $100 for every hour the games server is up (counted from when they first walk in). Balances live in `server/saved/casino/wallets.json`; Jerry's `!cash` commands set, add and take money (owner only).
-- `spotlight/`: ACE Spotlight, a one-at-a-time chair quiz show for 1 to 8 contestants: a timed round on your own specialist subject, then general knowledge (lowest score first). Typed answers with a forgiving checker the leader can overrule, passes break ties, "I've started, so I'll finish", live typing for watchers and quiet play-along. Questions: one file per subject in `spotlight/subjects/` (see the README there; `general.txt` is round 2).
-- `crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). All six categories' questions are in `crown/questions.js`.
-- `dice/`: ACE Dice, the classic five-dice scorecard game (Yacht rules: 13 boxes, 63 top-half bonus, five of a kind is an ACE) for 1 to 8 players, with bots.
-- `longshot/`: ACE Long Shot, a game show where the most obscure right answer wins ("we asked 100 people").
+- `cards-and-boards/snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
+- `party/kaboom/`: ACE Kaboom, pass-the-bomb word game for 2 to 10 players (type a word with the bomb's letters before its secret fuse runs out). Dictionary in `kaboom/words.txt.gz` (SCOWL).
+- `gameshows/bigboard/`: ACE Big Board, a buzzer quiz show (board of 6 categories x 5 clues, reply with the question, Double Downs, Double Board, Final Board bets). Clues are in `bigboard/clues.txt`.
+- `cards-and-boards/casino/`: ACE Casino, play money only: blackjack, roulette, the money wheel, baccarat, craps, hold'em cash tables and slots with a shared jackpot. Everyone gets $100 for every hour the games server is up (counted from when they first walk in). Balances live in `server/saved/casino/wallets.json`; Jerry's `!cash` commands set, add and take money (owner only).
+- `gameshows/spotlight/`: ACE Spotlight, a one-at-a-time chair quiz show for 1 to 8 contestants: a timed round on your own specialist subject, then general knowledge (lowest score first). Typed answers with a forgiving checker the leader can overrule, passes break ties, "I've started, so I'll finish", live typing for watchers and quiet play-along. Questions: one file per subject in `spotlight/subjects/` (see the README there; `general.txt` is round 2).
+- `cards-and-boards/crown/`: ACE Crown Quest, a roll-and-move trivia board game for 2 to 6 players (win six category gems, then the Crown question). All six categories' questions are in `crown/questions.js`.
+- `cards-and-boards/dice/`: ACE Dice, the classic five-dice scorecard game (Yacht rules: 13 boxes, 63 top-half bonus, five of a kind is an ACE) for 1 to 8 players, with bots.
+- `gameshows/longshot/`: ACE Long Shot, a game show where the most obscure right answer wins ("we asked 100 people").
   Everyone types one answer; the column drops from 100 to how many of the 100 gave it; wrong or blank scores 100;
   a right answer nobody gave is a Long Shot (0). Lowest total wins. The leader can press Allow it for a right answer
   the list is missing (it scores 0).
   - `questions.txt`: the packs (`[key] Name`, `? Title | Question`, then `Answer / Other spelling 12` per line).
     The scores are our own estimates, not a real survey. The server reads this file too (no restart needed;
     it reloads when the file changes). Check it with `python longshot/tools/check.py`.
-- `trivia/`: Clan Trivia, multiple-choice questions against the clock.
+- `gameshows/trivia/`: Clan Trivia, multiple-choice questions against the clock.
   - `questions.js`: the question packs (General knowledge, Video games, History, and Clan & gaming for your
     own questions). The leader ticks any mix of packs. One question per line, right answer first. The server
     reads this file too; restart it after editing.
-- `poker/`: Ace Poker Night, Texas hold'em for points (never real money), 2 to 9 players.
-- `canasta/`: Canasta, classic rules for 2 to 4 players (4 play as two teams of 2).
-- `case/`: ACE Case Files, a co-op detective game for 1 to 8. Each player is dealt different evidence only they can
+- `cards-and-boards/poker/`: Ace Poker Night, Texas hold'em for points (never real money), 2 to 9 players.
+- `cards-and-boards/canasta/`: Canasta, classic rules for 2 to 4 players (4 play as two teams of 2).
+- `party/case/`: ACE Case Files, a co-op detective game for 1 to 8. Each player is dealt different evidence only they can
   see (statements, camera stills, receipts, texts, logs, reports); they talk it through, pin cards to a shared cork board
   (limited room: Normal, Tight or Open board), point everyone at a card, cross suspects off a shared notebook, and can
   open sealed leads for -10 points each. When every seated player presses Ready, the server reveals who, how and why
@@ -115,7 +137,7 @@ those come back).
     `key` are dealt first so they spread round the table. Check a case with `python case/tools/check_cases.py`.
   - Server: `server/games/casefiles.py`. Other players' cards, key flags, sealed leads and the answer never leave the
     server before the reveal. Best scores (only when the culprit was caught) are saved to `server/saved/case.json`.
-- `board/`: ACE Board, a shared live whiteboard for ideas and studying: text, sticky notes, pen, highlighter, boxes,
+- `together/board/`: ACE Board, a shared live whiteboard for ideas and studying: text, sticky notes, pen, highlighter, boxes,
   circles, lines and arrows, and pasted or dropped pictures. The board has no edges and fills the window (with a
   full-screen button); middle-click drag or Space+drag moves around, the scroll wheel or a pinch zooms, and the target
   button goes back to the middle (0, 0). Drag a box to select several things; Ctrl+C / Ctrl+V and Ctrl+D copy them.
@@ -131,7 +153,7 @@ those come back).
   first), each with Open and Copy link. A board's link is `board/?b=<name-as-slug>` (e.g. `?b=biology-revision`),
   and the open board's panel shows it with a Copy button. Boards are kept for good; only the person who made one
   can delete it.
-- `bingo/`: ACE Bingo, a prediction bingo card everyone makes together, live (made for The Game Awards). Cards are named
+- `together/bingo/`: ACE Bingo, a prediction bingo card everyone makes together, live (made for The Game Awards). Cards are named
   and kept like ACE Board's boards (`bingo/?c=<slug>`, room name `bingo:<slug>`, saved to `server/saved/bingo/<slug>.json`,
   listed at `/api/bingo/list`). Make mode: type in any square (everyone sees each letter; the square shows who's typing),
   keep spare predictions in the ideas list, drag squares and ideas around, shuffle, pick the card at random, paste a list,
@@ -139,7 +161,7 @@ those come back).
   so they show on every card. Anyone can get their own card dealt at random from every prediction, and the server calls
   each new BINGO. The maker can lock the predictions and delete the card. Download picture saves the card as a PNG.
   Server: `server/games/bingo.py`.
-- `dnd/`: ACE Tabletop, an online table for roleplaying campaigns (games.aceclan.lol/dnd). Whoever starts a campaign
+- `together/dnd/`: ACE Tabletop, an online table for roleplaying campaigns (games.aceclan.lol/dnd). Whoever starts a campaign
   is its DM; they can make others DMs, and the DM code (Room tab) makes you DM on another device. Scenes are maps on a
   square grid (a picture, or a blank grid), with tokens, drawings and spell areas, a ruler and pings, and fog of war
   the DM paints in or out, or lets it clear by itself as the party explores (each party token's sight, stopped by the walls
@@ -169,7 +191,7 @@ those come back).
   RIOT API (`riot.aceclan.lol`, the same program as ACEdle's leaderboard), which works the points out again from
   what the page sends. Its rules for each game are in `riot.aceclan.lol/server.py`, under "Daily game leaderboards".
   Sound Check has no board: it's endless and just for fun.
-- `acedle/`: ACEdle, the daily puzzle run (scores go to RIOT API). It is also a **Discord Activity**: played inside
+- `daily/acedle/`: ACEdle, the daily puzzle run (scores go to RIOT API). It is also a **Discord Activity**: played inside
   a voice call, signed in with Discord, with an "In this call" panel showing everyone's progress (stages, guesses,
   points, never answers). See "ACEdle in Discord" below.
   - `activity.js`: the Discord part. Only loaded when Discord opens the page (the link has `frame_id`).
@@ -236,11 +258,12 @@ time's up) never leave the server except to the player allowed to see them.
 
 ## Adding another game
 
-1. Make a folder next to `agents/` with its own `index.html`, linking `../shared/site.css` and `../shared/live.js`.
+1. Make a folder in the right category (for example `party/newgame/`) with its own `index.html`, linking
+   `../../shared/site.css`, `../../shared/paths.js` and `../../shared/live.js`, and add its id to `shared/paths.js`.
 2. For online play, write a rules module in `server/games/` (with `new_state`, `default_seat`, `handle` and
    `view`, like `agents.py`) and add it to `server/games/__init__.py`. A turn-based game with seats can
    subclass `base.SeatedGame` and use `shared/room.js` on the page, like `snakes.py` and `snakes/`.
-   Link `../shared/fx.css` and load `../shared/fx.js` before `room.js`.
+   Link `../../shared/fx.css` and load `../../shared/fx.js` before `room.js`.
    A game with a clock can add a `tick(room, now)` method; the server calls it a few times a second.
 3. Add a card for it in the root `index.html`.
 
@@ -270,7 +293,7 @@ ACEdle runs as a Discord Activity (the rocket button in a voice call). Discord s
 | `/valmedia` | `media.valorant-api.com` |
 | `/dcdn` | `cdn.discordapp.com` |
 
-Discord opens `/`, and the root `index.html` sends it on to `acedle/`. The games server needs the app's id and
+Discord opens `/`, and the root `index.html` sends it on to `daily/acedle/`. The games server needs the app's id and
 secret in `server/discord.env` (never committed):
 
 ```

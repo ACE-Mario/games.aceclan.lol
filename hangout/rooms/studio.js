@@ -547,7 +547,7 @@ export default {
       if (!N.code || !N.game) { kit.toast("No show is on right now."); return; }
       if (answerP) answerP.close();
       const S = showDef();
-      const src = `../${encodeURIComponent(N.game)}/?room=${encodeURIComponent(N.code)}&embed=1`;
+      const src = `${window.AcePaths ? AcePaths.path(N.game) : `../${encodeURIComponent(N.game)}/`}?room=${encodeURIComponent(N.code)}&embed=1`;
       const p = focusP = kit.panel({ title: S ? S.title : "Show", wide: true,
         html: `<iframe src="${src}" title="${(S ? S.title : "Show").replace(/"/g, "")}" allow="autoplay; clipboard-write; microphone"
           style="display:block;width:100%;height:100%;border:0;background:#05060f"></iframe>

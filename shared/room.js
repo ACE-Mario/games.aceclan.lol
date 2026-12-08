@@ -292,7 +292,7 @@ window.AceRoom = (() => {
           if (res.error) return fail(res.error);
           if (res.game && res.game !== cfg.game) {
             socket.disconnect();
-            location.href = `../${res.game}/?room=${res.room}`;     // that code belongs to another game
+            location.href = (window.AcePaths ? AcePaths.path(res.game) : `../${res.game}/`) + `?room=${res.room}`;     // that code belongs to another game
           }
         });
       }

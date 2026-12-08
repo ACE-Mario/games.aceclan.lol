@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../shared/errors.js?v=20261208"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Ace Poker Night</title>
+<meta name="description" content="Texas hold'em for points at ACE Clan game nights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/site.css?v=20261129">
+<link rel="stylesheet" href="../../shared/room.css?v=20261129">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261129">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
+<link rel="stylesheet" href="style.css?v=20261129">
+</head>
+<body class="stage-felt stage-fit">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Table">
+    <div id="table" class="table">
+      <div class="felt felt-tex">
+        <div class="felt-row">
+          <div id="deck" class="deck" aria-hidden="true"></div>
+          <div id="boardCards" class="board-cards"></div>
+        </div>
+        <div class="pot"><span id="potChips" class="pot-chips" aria-hidden="true"></span><div id="potText" class="pot-text"></div></div>
+      </div>
+      <div id="seatsRing"></div>
+    </div>
+    <div id="myHand" class="my-hand" hidden></div>
+    <div id="actionBar" class="action-bar" hidden>
+      <button id="foldBtn" class="btn danger" type="button">Fold</button>
+      <button id="checkBtn" class="btn" type="button">Check</button>
+      <div id="raiseBox" class="raise-box">
+        <input id="raiseRange" type="range" aria-label="Raise amount">
+        <input id="raiseInput" type="number" inputmode="numeric" aria-label="Raise to">
+        <button id="raiseBtn" class="btn primary" type="button">Raise</button>
+      </div>
+      <button id="allinBtn" class="btn" type="button">All in</button>
+    </div>
+    <div id="afterBar" class="actions" hidden>
+      <button id="showBtn" class="btn" type="button">Show my cards</button>
+      <button id="nextBtn" class="btn primary" type="button">Deal next hand</button>
+      <span id="nextNote" class="muted small"></span>
+    </div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · Ace Poker Night · points only, no real money</footer>
+
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261208p"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261130r"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261205fit"></script>
+<script src="../../shared/room.js?v=20261208p"></script>
+<script src="../../shared/cards.js?v=20261129"></script>
+<script src="poker.js?v=20261129"></script>
+</body>
+</html>

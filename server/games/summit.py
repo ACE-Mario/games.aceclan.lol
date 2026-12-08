@@ -26,8 +26,9 @@ import random
 import time
 
 from .showtime import ShowGame, load_bank, SITE, LETTERS
+from .paths import game_dir
 
-QUESTIONS_JS = os.path.join(SITE, "summit", "questions.js")
+QUESTIONS_JS = os.path.join(game_dir("summit"), "questions.js")
 LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000]
 SAFE = (5, 10)                    # rungs (1-based) that are Base Camps
 TIERS = ["t1", "t2", "t3", "t4", "t5"]

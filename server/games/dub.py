@@ -31,9 +31,10 @@ import string
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCENES_JSON = os.path.join(SITE, "dub", "scenes.json")
+SCENES_JSON = os.path.join(game_dir("dub"), "scenes.json")
 SAVE_DIR = os.environ.get("ACE_DUB_DIR") or os.path.join(SITE, "server", "saved", "dub")
 CLIP_DIR = os.path.join(SAVE_DIR, "clips")
 TAKE_DIR = os.path.join(SAVE_DIR, "takes")

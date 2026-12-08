@@ -26,9 +26,10 @@ import time
 from collections import Counter
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WORDS_FILE = os.path.join(SITE, "kaboom", "words.txt.gz")
+WORDS_FILE = os.path.join(game_dir("kaboom"), "words.txt.gz")
 
 BOOM_SECONDS = 3.2          # the pause after a blast before the next bomb is lit
 START_SECONDS = 2.6         # "Get ready" before the very first bomb

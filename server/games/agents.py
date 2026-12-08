@@ -5,11 +5,12 @@ key (which card belongs to which team) to spymasters. Operatives only ever learn
 colour once it is revealed, so nobody can peek at the key from the browser.
 """
 import os
+from .paths import game_dir
 import random
 import re
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WORDS_JS = os.path.join(SITE, "agents", "words.js")
+WORDS_JS = os.path.join(game_dir("agents"), "words.js")
 
 TEAMS = ("red", "purple")
 NAMES = {"red": "Red", "purple": "Purple"}

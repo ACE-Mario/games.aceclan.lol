@@ -24,9 +24,10 @@ import time
 import unicodedata
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-QUESTIONS_TXT = os.path.join(SITE, "longshot", "questions.txt")
+QUESTIONS_TXT = os.path.join(game_dir("longshot"), "questions.txt")
 READY_SECONDS = 4
 BEST_SECONDS = 9          # the "you could have said" board between questions
 MISS = 100                # score for a wrong answer or no answer

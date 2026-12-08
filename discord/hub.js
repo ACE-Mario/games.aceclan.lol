@@ -26,7 +26,7 @@
     box.innerHTML = "";
     doc.querySelectorAll("section.shelf").forEach(shelf => {
       shelf.querySelectorAll("a.game").forEach(a => {
-        const folder = (a.getAttribute("href") || "").replace(/\/+$/, "");
+        const folder = AcePaths.id("/" + (a.getAttribute("href") || ""));     // "party/sketch/" -> "sketch"
         if (!/^[a-z]+$/.test(folder) || skip.has(folder)) { a.remove(); return; }
         games[folder] = { title: a.querySelector("h3")?.textContent || folder, art: a.querySelector(".art")?.innerHTML || "",
           style: a.getAttribute("style") || "" };
@@ -58,7 +58,7 @@
     try { return new URLSearchParams(frame.contentWindow.location.search).get("room") || ""; } catch { return ""; }
   }
   function open(folder, room) {
-    if (!D) { location.href = "/" + folder + "/" + (room ? "?room=" + room : ""); return; }
+    if (!D) { location.href = AcePaths.path(folder) + (room ? "?room=" + room : ""); return; }
     const r = room || live.find(x => x.game === folder)?.room;
     window.AceFX?.sound?.("tick");
     clearInterval(timer); pending = null; $("toast").hidden = true;
@@ -72,7 +72,7 @@
       document.body.appendChild(frame);
     }
     const resume = parked && parked.game === folder && (!room || room === (frameRoom(frame) || parked.room));
-    if (!resume) frame.src = "/" + folder + "/" + (r ? "?room=" + encodeURIComponent(r) : "");   // another game: leaves the old one
+    if (!resume) frame.src = AcePaths.path(folder) + (r ? "?room=" + encodeURIComponent(r) : "");   // another game: leaves the old one
     parked = null;
     drawResume();
     frame.hidden = false;

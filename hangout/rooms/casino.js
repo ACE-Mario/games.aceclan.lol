@@ -168,7 +168,7 @@ export default {
       const esc = e => { if (e.key === "Escape") stand(); };
       const onMsg = e => { if (frame && e.source === frame.contentWindow && e.data && e.data.type === "ace-casino-close") p.close(); };
       const p = kit.panel({ title, wide: true,
-        html: `<iframe src="../casino/?${code ? "t=" + encodeURIComponent(code) + "&" : ""}embed=1" title="${title.replace(/"/g, "")}" allow="autoplay; clipboard-write"
+        html: `<iframe src="../cards-and-boards/casino/?${code ? "t=" + encodeURIComponent(code) + "&" : ""}embed=1" title="${title.replace(/"/g, "")}" allow="autoplay; clipboard-write"
           style="display:block;width:100%;height:100%;border:0;border-radius:18px;background:#08060a"></iframe>`,
         onClose: () => {
           window.removeEventListener("message", onMsg);
@@ -498,7 +498,7 @@ function slotArt() {                                         // the symbols, dra
       };
       if (window.AceSlotArt) return done();
       const s = document.createElement("script");
-      s.src = "../casino/tables/slot-art.js?v=20261204c";
+      s.src = "../cards-and-boards/casino/tables/slot-art.js?v=20261204c";
       s.onload = done;
       s.onerror = () => resolve(null);
       document.head.append(s);

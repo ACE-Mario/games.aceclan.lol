@@ -50,12 +50,12 @@ window.AceDiscord = (() => {
     store: ss,
     // Open a page of the site (e.g. "poker", or "discord" for the picker), keeping Discord's launch details.
     go(folder, extra) {
-      location.href = "/" + folder + "/?" + saved.query + (extra ? "&" + extra : "");
+      location.href = pathOf(folder) + "?" + saved.query + (extra ? "&" + extra : "");
     },
     sdk: null,
   };
   // Kept for the picker's "who's playing what": which game this page is.
-  api.game = (location.pathname.split("/")[1] || "").toLowerCase();
+  api.game = gameOf(location.pathname);
   extras(api);
 
   // The SDK needs frame_id in the address when it starts, so it starts now, before a game tidies the address.
@@ -66,6 +66,10 @@ window.AceDiscord = (() => {
   }
   return api;
 
+  // Game folders sit in category folders (shared/paths.js): "poker" is /cards-and-boards/poker/.
+  function pathOf(folder) { return window.AcePaths ? AcePaths.path(folder) : "/" + folder + "/"; }
+  function gameOf(path) { return window.AcePaths ? AcePaths.id(path) : (path.split("/")[1] || "").toLowerCase(); }
+
   // A game opened from the picker, in its frame: same games server and call, and "Games" just closes the frame.
   function framed(p) {
     document.documentElement.classList.add("in-discord");
@@ -74,9 +78,9 @@ window.AceDiscord = (() => {
       clientId: p.clientId, store: p.store, sdk: null,
       go(folder, extra) {
         if (!folder || folder === "discord") { if (p.closeGame) p.closeGame(); }
-        else location.href = "/" + folder + "/" + (extra ? "?" + extra : "");
+        else location.href = pathOf(folder) + (extra ? "?" + extra : "");
       },
-      game: (location.pathname.split("/")[1] || "").toLowerCase(),
+      game: gameOf(location.pathname),
     };
     extras(a);
     return a;
@@ -116,7 +120,7 @@ window.AceDiscord = (() => {
     if (!a || a.target === "_blank" || e.defaultPrevented) return;
     const u = new URL(a.getAttribute("href"), location.href);
     if (u.origin !== location.origin || u.hash && u.pathname === location.pathname) return;
-    const folder = u.pathname.split("/")[1] || "";
+    const folder = gameOf(u.pathname);
     if (folder && !/^[a-z]+$/.test(folder)) return;
     e.preventDefault();
     api.go(folder || "discord", u.search.slice(1));
