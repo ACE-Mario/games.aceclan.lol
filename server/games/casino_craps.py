@@ -48,7 +48,7 @@ class Craps(CasinoTable):
                 back += mine.pop(key)
             if not mine:
                 s["bets"].pop(pid, None)
-            wallet.refund(pid, back)
+            wallet.refund(pid, back, game=self.id)
             self._maybe_close(s)
             return None if back else "None of your bets can come off right now."
         if action == "roll":
@@ -82,7 +82,7 @@ class Craps(CasinoTable):
             if room_left <= 0:
                 return "You already have 3x odds, the most you can take."
             amount = min(amount, room_left)
-        if not wallet.take(pid, amount):
+        if not wallet.take(pid, amount, game=self.id):
             return f"You haven't got {money(amount)}. You have {money(wallet.balance(pid))}."
         mine = s["bets"].setdefault(pid, {})
         mine[key] = mine.get(key, 0) + amount

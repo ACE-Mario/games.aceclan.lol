@@ -154,9 +154,9 @@ class Holdem(CasinoTable):
             buy = amount_of(data, s["maxBuy"])
             if not buy or buy < s["minBuy"]:
                 return f"Buy in for {money(s['minBuy'])} to {money(s['maxBuy'])}."
-            if not wallet.take(pid, buy):
+            if not wallet.take(pid, buy, game=self.id):
                 return f"You haven't got {money(buy)}. You have {money(wallet.balance(pid))}."
-            s["seats"][want] = {"id": pid, "chips": buy, "out": False, "leaving": False, "timeouts": 0}
+            s["seats"][want] = {"id": pid, "chips": buy, "buyin": buy, "out": False, "leaving": False, "timeouts": 0}
             self._blank_one(s["seats"][want])
             self._log(s, f"{self.name_of(room, pid)} sits down with {money(buy)}.")
             return None
@@ -182,9 +182,10 @@ class Holdem(CasinoTable):
             add = amount_of(data, max(0, s["maxBuy"] - p["chips"]))
             if not add:
                 return f"You can have up to {money(s['maxBuy'])} at this table."
-            if not wallet.take(pid, add):
+            if not wallet.take(pid, add, game=self.id):
                 return f"You haven't got {money(add)}."
             p["chips"] += add
+            p["buyin"] = p.get("buyin", 0) + add
             self._log(s, f"{self.name_of(room, pid)} tops up to {money(p['chips'])}.")
             return None
         if action == "sitout":
@@ -217,7 +218,7 @@ class Holdem(CasinoTable):
             s["seats"][i] = None
             return
         if p["chips"]:
-            wallet.give(p["id"], p["chips"])
+            wallet.give(p["id"], p["chips"], p.get("buyin", p["chips"]), game=self.id)   # profit = what they stand up with less what they brought
         self._log(s, f"{self.name_of(room, p['id'])} stands up with {money(p['chips'])}.")
         s["seats"][i] = None
 

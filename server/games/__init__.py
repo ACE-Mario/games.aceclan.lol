@@ -15,6 +15,7 @@ from .casino_craps import Craps
 from .casino_holdem import Holdem
 from .casino_rounds import Baccarat, MoneyWheel, Roulette
 from .casino_slots import Slots
+from .casino_videopoker import VideoPoker
 from .casefiles import CaseFiles
 from .crown import Crown
 from .dice import Dice
@@ -43,5 +44,5 @@ from .whoami import WhoAmI
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
-                            Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), Hangout(), HangoutBuild(),
+                            Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), VideoPoker(), Hangout(), HangoutBuild(),
                             Studio(), TownSquare(), AceChess(), CardRoom())}

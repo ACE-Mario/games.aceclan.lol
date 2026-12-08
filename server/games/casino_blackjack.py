@@ -86,7 +86,7 @@ class Blackjack(CasinoTable):
                 return None
             if s["hands"][seat] and s["phase"] in ("play", "dealer"):
                 return "Finish this hand first."
-            wallet.refund(pid, s["bets"][seat])
+            wallet.refund(pid, s["bets"][seat], game=self.id)
             s["bets"][seat] = 0
             s["seats"][seat] = None
             self._check_open(s)
@@ -97,7 +97,7 @@ class Blackjack(CasinoTable):
             if s["phase"] not in ("open", "bets", "done"):
                 return "Wait for this hand to finish."
             if action == "clear":
-                wallet.refund(pid, s["bets"][seat])
+                wallet.refund(pid, s["bets"][seat], game=self.id)
                 s["bets"][seat] = 0
                 self._check_open(s)
                 return None
@@ -112,7 +112,7 @@ class Blackjack(CasinoTable):
             amount = s["last"][seat] if action == "rebet" else amount_of(data)
             if not amount:
                 return "You didn't bet last hand." if action == "rebet" else "Pick a chip first."
-            if not wallet.take(pid, amount):
+            if not wallet.take(pid, amount, game=self.id):
                 return f"You haven't got {money(amount)}. You have {money(wallet.balance(pid))}."
             s["bets"][seat] += amount
             if pid in s["ready"]:
@@ -215,7 +215,7 @@ class Blackjack(CasinoTable):
         elif action == "double":
             if len(h["cards"]) != 2 or (h["split"] and h["cards"][0][0] == "A"):
                 return "You can only double on your first two cards."
-            if not wallet.take(pid, h["bet"]):
+            if not wallet.take(pid, h["bet"], game=self.id):
                 return f"You need another {money(h['bet'])} to double."
             h["bet"] *= 2
             h["doubled"] = True
@@ -227,7 +227,7 @@ class Blackjack(CasinoTable):
             c = h["cards"]
             if len(hands) > 1 or len(c) != 2 or not (c[0][0] == c[1][0] or (ten(c[0]) and ten(c[1]))):
                 return "You can split a pair once."
-            if not wallet.take(pid, h["bet"]):
+            if not wallet.take(pid, h["bet"], game=self.id):
                 return f"You need another {money(h['bet'])} to split."
             second = {"cards": [c.pop()], "bet": h["bet"], "done": False, "doubled": False, "split": True,
                       "result": None, "paid": 0}
