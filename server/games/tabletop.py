@@ -1055,6 +1055,9 @@ class Tabletop:
             got = ([f"{n} hidden token{'s' if n != 1 else ''}"] * bool(n) + [f"{m} hidden prop{'s' if m != 1 else ''}"] * bool(m)
                    + ["a hidden wall"] * bool(w))
             did = f" Revealed {' and '.join(got)}." if got else ""
+        if tr["do"] in ("open", "reveal") and (tr.get("text") or "").strip() and to:   # a lever or an ambush can say what happens
+            self._pop(s, tr["name"], tr["text"], to=to)
+            did += f' Showed {"everyone" if everyone else "them"} the message.'
         mk = s["world"]["marks"].get(tr.get("place") or "")
         if mk and not mk.get("shown"):
             mk["shown"] = True
@@ -2204,6 +2207,10 @@ class Tabletop:
                 for key in ("off", "found"):           # a trap disarmed, or found (players see it)
                     if key in data:
                         pr[key] = bool(data.get(key))
+                if pr["k"] == "trap":                  # what the trap is, what the player on it sees, the DM's notes (DCs)
+                    for key, most in (("name", 40), ("text", 1000), ("dm", 1000)):
+                        if key in data:
+                            pr[key] = text(data.get(key), most).strip()
                 if "hidden" in data:
                     self._set_hidden(sc, pr, data.get("hidden"))
                     self._triggers(s, sc)
@@ -2215,7 +2222,7 @@ class Tabletop:
                 on = [t for t in sc["tokens"].values() if self._pc(t) and self._touches(t, [(pr["x"], pr["y"])])]
                 to = {self._owner_of(s, t) for t in on} - {None}
                 to = [q for q in to if not self.is_dm(s, q)] or self._players_on(s, sc)
-                msg = text(data.get("text"), 1000).strip() or "Click! You set off a trap."
+                msg = text(data.get("text"), 1000).strip() or pr.get("text") or "Click! You set off a trap."
                 self._pop(s, "Trap!", msg, to=to)
                 who = ", ".join(t["name"] for t in on) or "nobody on it"
                 self._pop(s, "Trap sprung", f"{who}. {msg}", dm=True, sc=sc["id"], at=[pr["x"] + 0.5, pr["y"] + 0.5])

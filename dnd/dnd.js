@@ -148,7 +148,7 @@
     n.textContent = msg || "";
     n.hidden = !msg;
     clearTimeout(noteTimer);
-    if (msg) noteTimer = setTimeout(() => { n.hidden = true; }, 5000);
+    if (msg) noteTimer = setTimeout(() => { n.hidden = true; }, Math.min(15000, 5000 + msg.length * 40));   // longer notes stay up longer
   }
   const LOOK_OK = ["play_as", "fake_add", "fake_del", "rename"];
   function action(type, extra = {}, failed = null) {
@@ -490,7 +490,7 @@
         const n = Math.max(1, Math.floor(t.size));
         const hit = traps.find(pr => pr.x >= Math.floor(t.x) && pr.x < Math.floor(t.x) + n && pr.y >= Math.floor(t.y) && pr.y < Math.floor(t.y) + n);
         if (hit) {
-          note(`⚠ ${t.name} stepped on a trap${sc.id === viewSc ? "" : ` in ${sc.name}`}!`);
+          note(`⚠ ${t.name} stepped on ${hit.name ? `the ${hit.name}` : "a trap"}${sc.id === viewSc ? "" : ` in ${sc.name}`}!${hit.dm ? ` ${hit.dm}` : ""} Right-click it to set it off or disarm it.`);
           pings.push({ x: hit.x + 0.5, y: hit.y + 0.5, t: Date.now(), c: "#ff6b6b", sc: sc.id });
           FX.sound("buzz");
           redraw();
@@ -2214,11 +2214,17 @@
     }
     for (const pr of on ? propsAt(c) : []) {
       const name = (PROP_INFO.find(x => x[0] === pr.k) || [0, pr.k])[1].replace(" (DM)", ""), to = pr.to && S.scenes.find(x => x.id === pr.to);
-      const add = group(name + (pr.hidden ? " (hidden)" : "") + (pr.k === "trap" ? (pr.off ? " (disarmed)" : " (armed)") : "") + (to ? ` → ${to.name}` : ""));
+      const add = group((pr.k === "trap" && pr.name ? pr.name : name) + (pr.hidden ? " (hidden)" : "") + (pr.k === "trap" ? (pr.off ? " (disarmed)" : " (armed)") : "") + (to ? ` → ${to.name}` : ""));
       if (pr.k === "trap") {
         add("Set it off…", async () => {
-          const text = await askText("Set off the trap", "Click! You set off a trap.", { label: "What happens? The player on it sees this.", multi: true, rows: 4, max: 1000, ok: "Set it off" });
+          const text = await askText(pr.name ? `Set off: ${pr.name}` : "Set off the trap", pr.text || "Click! You set off a trap.", { label: `What happens? The player on it sees this.${pr.dm ? ` (Your notes: ${pr.dm})` : ""}`, multi: true, rows: 4, max: 1000, ok: "Set it off" });
           if (text !== null) action("trap_fire", { sc: sc.id, id: pr.id, text });
+        });
+        add(pr.name || pr.text ? "Change what it does…" : "Write what it does…", async () => {     // kept with the trap, so setting it off later is one click
+          const r = await askFields("The trap", [{ label: "Name (only you see it)", value: pr.name || "", max: 40 },
+            { label: "What the player on it sees when it goes off", value: pr.text || "", multi: true, rows: 3, max: 1000 },
+            { label: "Your notes: DCs, damage, how to find or disarm it", value: pr.dm || "", multi: true, rows: 3, max: 1000 }]);
+          if (r) action("prop_edit", { sc: sc.id, id: pr.id, name: r[0], text: r[1], dm: r[2] });
         });
         add(pr.off ? "Re-arm it" : "Disarm it", () => action("prop_edit", { sc: sc.id, id: pr.id, off: !pr.off }));
         add(pr.found ? "Hide it from players again" : "Show players where it is", () => action("prop_edit", { sc: sc.id, id: pr.id, found: !pr.found }));
@@ -2891,9 +2897,9 @@
         <button type="button" class="btn small-btn" data-tgtpick>${v.tgt ? "Pick another area" : "Pick an area somewhere else"}</button></div>
       <div class="field" data-for="give">Items${items.length ? `<div class="tt-itemchecks">${items.map(i => `<label class="check"><input type="checkbox" name="item" value="${i.id}"${v.items.includes(i.id) ? " checked" : ""}> ${esc(i.name)}${i.given ? " (the party has it)" : ""}</label>`).join("")}</div>`
         : `<span class="muted small">Make the items first, in the Items tab.</span>`}</div>
-      <label class="field" data-for="text give">Message<textarea name="text" rows="4" maxlength="1000" placeholder="The floor gives way beneath you!">${esc(v.text)}</textarea></label>
+      <label class="field" data-for="text give open reveal">Message<textarea name="text" rows="4" maxlength="1000" placeholder="The floor gives way beneath you!">${esc(v.text)}</textarea></label>
       <label class="field" data-for="scene">Scene<select name="to">${others.length ? others.map(x => `<option value="${x.id}"${v.to === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("") : `<option value="">Make another scene first</option>`}</select></label>
-      <label class="field" data-for="text scene">Who<select name="who">
+      <label class="field" data-for="text scene open reveal">Who<select name="who">
         <option value="them"${v.who === "them" ? " selected" : ""}>The player who set it off</option>
         <option value="all"${v.who === "all" ? " selected" : ""}>Everyone on this map</option></select></label>
       ${places.length ? `<label class="field">Also show a world map place<select name="place"><option value="">No</option>${places.map(m => `<option value="${m.id}"${v.place === m.id ? " selected" : ""}>${esc(m.name)}${m.shown ? "" : " (hidden now)"}</option>`).join("")}</select>
