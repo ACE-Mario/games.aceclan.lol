@@ -15,7 +15,8 @@
 // archway into the level). The level is built north of it, far enough away that the hall's walls hide it.
 
 import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208k";
-import { makeDice } from "./dungeon/dice.js?v=20261208k";
+import { makeDice } from "./dungeon/dice.js?v=20261208snd";
+import { makeDungeonSound } from "./dungeon/sound.js?v=20261208snd";
 import { makeBuilder } from "./dungeon/build.js?v=20261208b";
 
 const CELL = 2.0;                 // metres per map square
@@ -43,11 +44,13 @@ export default {
       sig: "", sceneShown: "", inLevel: false, viewing: null,
       ctrl: "",                   // the token the DM is walking as
       pending: false, sentTo: null, sentAt: 0, lastLog: -1, flat: null, followT: 0,
+      popSeen: -1, fight: false, turn: "", ambOut: null,
     };
+    const snd = makeDungeonSound(engine);
 
     // ---- The entrance hall ----------------------------------------------------------------------------------------
     kit.sky("#0b0d12", [30, 120]);
-    kit.music("trophies");
+    kit.music("delve");                                     // slow and dark; "battle" while initiative is running
     const stoneTex = bricks(THREE, "#6d675e", "#4b463f");
     const stone = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.92 });
     const flagTex = flags(THREE);
@@ -153,8 +156,13 @@ export default {
     const level = new THREE.Group();
     level.name = "dungeon-level";
     kit.add(level);
-    const dice = makeDice(THREE, kit.root);
-    const L = { ox: 0, oz: 0, cols: 0, rows: 0, blocks: [], cam: [], doors: new Map(), uses: [], tokens: new Map(), labels: [], torches: [], water: null, lights: [] };
+    const dice = makeDice(THREE, kit.root, (x, z, v) => snd.dieHit(x, z, v));
+    const L = { ox: 0, oz: 0, cols: 0, rows: 0, blocks: [], cam: [], doors: new Map(), uses: [], tokens: new Map(), labels: [], torches: [], water: null, lights: [],
+      fires: [], surf: new Map(), tiles: "" };
+    // A warm glow round you in the level, as if you carried a lantern: it fades in when you walk in and out when you
+    // leave. (Made once so adding it later doesn't make every material rebuild; it's off on Low graphics.)
+    const lantern = low ? null : new THREE.PointLight("#ffb066", 0, 9, 1.6);
+    if (lantern) { lantern.userData.important = true; lantern.position.set(0, 2.2, 0); kit.add(lantern); }
     const cx = x => L.ox + x * CELL, cz = y => L.oz + y * CELL;
     const cellOf = (wx, wz) => [Math.floor((wx - L.ox) / CELL), Math.floor((wz - L.oz) / CELL)];
     const R = () => (engine && engine.room) || null;
@@ -171,7 +179,7 @@ export default {
         const drop = (arr, list) => { for (const v of list) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); } };
         drop(r.blocks, L.blocks); drop(r.camBlockers, L.cam); drop(r.uses, L.uses);
       }
-      L.blocks = []; L.cam = []; L.uses = []; L.labels = []; L.torches = []; L.water = null; L.lights = [];
+      L.blocks = []; L.cam = []; L.uses = []; L.labels = []; L.torches = []; L.water = null; L.lights = []; L.fires = []; L.surf = new Map(); L.tiles = "";
       for (const m of L.tokens.values()) dropFigure(m);
       L.doors.clear(); L.tokens.clear();
       dice.clear();
@@ -221,7 +229,7 @@ export default {
       const { cols, rows } = sc;
       const T = sc.tiles || "";
       if (!cols || !rows || T.length !== cols * rows || !T.replace(/[.?]/g, "")) return false;
-      L.cols = cols; L.rows = rows;
+      L.cols = cols; L.rows = rows; L.tiles = T;
       L.ox = -cols * CELL / 2;
       L.oz = -HALL_D / 2 - GAP - rows * CELL;
       const tile = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? "." : T[y * cols + x]);
@@ -355,11 +363,16 @@ export default {
         level.add(g);
         const solid = SOLID_PROPS[pr.k];
         if (solid && !pr.hidden) block(g.position.x, g.position.z, CELL * solid[0], CELL * solid[0], solid[1]);
+        if (pr.k === "rug" || pr.k === "rubble") L.surf.set(pr.x + "," + pr.y, pr.k === "rug" ? "rug" : "gravel");
         if ((pr.k === "torch" || pr.k === "campfire") && !pr.off) {
           L.torches.push(g.userData.flame);
+          L.fires.push({ x: g.position.x, z: g.position.z, big: pr.k === "campfire" });
           if (lights < maxLights) {
             lights++;
-            const l = new THREE.PointLight("#ffa24d", pr.k === "campfire" ? 14 : 9, pr.k === "campfire" ? 12 : 9, 1.6);
+            // torches light up slowly when the level appears, then breathe gently (no flicker)
+            const l = new THREE.PointLight("#ffa24d", 0, pr.k === "campfire" ? 12 : 9, 1.6);
+            l.userData.base = pr.k === "campfire" ? 14 : 9;
+            l.userData.phase = (pr.x * 1.7 + pr.y * 2.3) % 6.28;
             l.position.set(g.position.x, pr.k === "campfire" ? 1.2 : 2.6, g.position.z);
             level.add(l); L.lights.push(l);
           }
@@ -433,7 +446,9 @@ export default {
         let d = L.doors.get(w.id);
         if (!d) { d = makeDoor(sc, w); L.doors.set(w.id, d); }
         d.w = w;
-        d.want = w.open ? 1 : 0;
+        const want = w.open ? 1 : 0;
+        if (want !== d.want) snd.door(!!want, d.mx, d.mz);   // it starts to swing: a creak
+        d.want = want;
         d.lock.visible = !!w.locked && (dm || !!w.showlock);
         d.leaf.traverse(o => { if (o.isMesh && o.material.userData.door) o.material.opacity = w.secret ? 0.45 : 1; });
         d.u.label = `${w.open ? "Shut" : "Open"} the ${w.secret ? "secret door" : "door"}`;
@@ -802,7 +817,7 @@ export default {
       if (st.socket) { try { st.socket.disconnect(); } catch { /* gone */ } }
       st.socket = null;
       st.S = null;
-      st.ctrl = ""; st.lastLog = -1; st.pending = false; st.sentTo = null;
+      st.ctrl = ""; st.lastLog = -1; st.pending = false; st.sentTo = null; st.popSeen = -1;
       builder.stop();
       drawInit();
       if (st.inLevel && st.here) toEntrance();
@@ -832,6 +847,64 @@ export default {
       }
       refresh();
       drawInit();
+      showPops(s);
+      fightMusic();
+    }
+
+    // ---- Atmosphere: music that turns to a fight when initiative starts, room sound, the lantern glow ---------------------
+    function fightMusic() {
+      const S = st.S, I = S && S.init, list = (I && I.list) || [];
+      const fight = !!(st.here && list.length);
+      if (fight !== st.fight) {
+        st.fight = fight;
+        kit.music(fight ? "battle" : "delve", true);
+        if (fight) snd.fightStart();
+      }
+      // your turn comes round: a soft chime
+      const cur = list.find(e => e.id === (I && I.cur));
+      const wt = walkToken();
+      const mineNow = cur && cur.tok && (myTokenIds().has(cur.tok) || (wt && wt.id === cur.tok)) && !(S && S.dm && !st.ctrl);
+      const key = mineNow ? `${I.round}:${cur.id}` : "";
+      if (key && key !== st.turn) snd.yourTurn();
+      st.turn = key;
+    }
+    // Messages from traps and triggers: in Tabletop they pop up in a box; here they're a toast (with the trap's sound).
+    function showPops(s) {
+      const list = s.pops || [], top = list.length ? list[list.length - 1].n : 0;
+      if (st.popSeen < 0 || top < st.popSeen) { st.popSeen = top; return; }   // not the old ones when you walk in
+      for (const p of list) {
+        if (p.n <= st.popSeen) continue;
+        if (/^trap/i.test(p.title || "")) snd.trap("snap");
+        else if (/^crash/i.test(p.title || "")) snd.trap("crash");
+        if (!st.flat && st.here) kit.toast(`${p.dm ? "⚡ " : ""}${p.title}${p.text ? ": " + p.text : ""}`, 6500);
+      }
+      st.popSeen = top;
+    }
+    /** What you're walking on at world (x, z): stone, wood, grass, dirt, gravel, rug, water or hot. */
+    function surfaceAt(x, z) {
+      if (z > -HALL_D / 2 - 1 || !L.tiles) return "stone";            // the entrance hall's flagstones
+      const [cx0, cy0] = cellOf(x, z);
+      const on = L.surf.get(cx0 + "," + cy0);
+      if (on) return on;
+      const t = cx0 >= 0 && cy0 >= 0 && cx0 < L.cols && cy0 < L.rows ? L.tiles[cy0 * L.cols + cx0] : "f";
+      return { o: "wood", D: "wood", g: "grass", d: "dirt", s: "water", l: "hot" }[t] || "stone";
+    }
+    function stepVoice(vol, pan, soft, x, z) { snd.step(surfaceAt(x, z), vol, pan, soft); }
+    let lanternOn = 0;
+    function atmosphere(dt) {
+      const me = engine && engine.player;
+      const outside = !!(st.inLevel && L.outdoor);
+      // the room's sound starts once the browser allows sound, and changes when you step out onto an open-air map
+      if (st.here && (!snd.ambOn || st.ambOut !== outside) && snd.startAmbience(outside)) st.ambOut = outside;
+      snd.tick(dt, st.inLevel ? L.fires : []);
+      if (lantern && me) {
+        const want = st.inLevel && !L.outdoor ? 1.4 : 0;
+        lanternOn += (want - lanternOn) * Math.min(1, dt * 0.8);       // a slow fade in and out
+        lantern.intensity = lanternOn < 0.01 ? 0 : lanternOn;
+        // held a little to the side and behind you (the way the camera looks from), not right over your head
+        const yaw = engine.cam ? engine.cam.yaw : me.f + Math.PI;
+        lantern.position.set(me.x + Math.sin(yaw) * 1.5 + Math.cos(yaw) * 0.6, 2.1, me.z + Math.cos(yaw) * 1.5 - Math.sin(yaw) * 0.6);
+      }
     }
 
     // ---- Picking the campaign (shared by everyone in the room) and the DM's scene -----------------------------------------
@@ -924,8 +997,7 @@ export default {
         kit.toast(`${e.who || "Someone"}${e.text ? " · " + e.text : ""}: ${e.roll.expr} = ${e.roll.total}`, 4500);
         return;
       }
-      dice.throwRoll(e, at.x, at.z, at.f, colourOf(e.by));
-      window.AceFX?.sound?.("roll");
+      dice.throwRoll(e, at.x, at.z, at.f, colourOf(e.by));          // the dice clack as they land (snd.dieHit)
     }
     function dicePanel(preset) {
       const S = st.S;
@@ -1207,6 +1279,7 @@ export default {
       st.inLevel = false;
       st.autoFlat = store.get("ace-dg-view") === "2d";      // you left in 2D last time: back to 2D
       window.addEventListener("keydown", onKey);
+      engine?.audio?.setStepVoice(stepVoice);
       makeHud();
       paintMini();
       const asked = st.askT = Date.now();
@@ -1226,6 +1299,11 @@ export default {
       st.here = false;
       st.inLevel = false;
       window.removeEventListener("keydown", onKey);
+      engine?.audio?.setStepVoice(null);
+      snd.stopAmbience(); st.ambOut = null;
+      st.fight = false; st.turn = ""; st.popSeen = -1;
+      kit.music("delve");                                 // next time you come in it starts calm
+      if (lantern) { lantern.intensity = 0; lanternOn = 0; }
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
       closeFlat(true);
       builder.destroy();
@@ -1239,8 +1317,9 @@ export default {
       const r = R();                                  // in the hall the camera stays inside it; out in the level it roams
       const me0 = engine && engine.player;
       if (r && me0) r.bounds = me0.z < -HALL_D / 2 - 1 ? null : HALL_BOUNDS;
-      for (const f of flames) f.scale.y = 1 + Math.sin(t * 9 + f.position.x) * 0.12;
+      for (const f of flames) f.scale.y = 1 + Math.sin(t * 0.7 + f.position.x) * 0.06;   // slow, no flicker
       archMat.opacity = 0.86 + Math.sin(t * 1.6) * 0.06;
+      atmosphere(dt);
       if (!st.sig) return;
       const me = engine && engine.player;
       // walking out of the level's end (or into the hall) keeps the bar right
@@ -1248,15 +1327,19 @@ export default {
         const inMap = me.z < -HALL_D / 2 - 1;
         if (inMap !== st.inLevel) { st.inLevel = inMap; updateHud(); }
       }
-      for (const fl of L.torches) if (fl) fl.scale.setScalar(1 + Math.sin(t * 11 + fl.id) * 0.1);
-      for (const l of L.lights) l.intensity += ((l.userData.base ??= l.intensity) * (0.9 + Math.random() * 0.2) - l.intensity) * Math.min(1, dt * 8);
+      // flames sway and torch light breathes slowly (the person's rule: no blinking or flicker, only slow smooth fades)
+      for (const fl of L.torches) if (fl) fl.scale.setScalar(1 + Math.sin(t * 0.8 + fl.id) * 0.05);
+      for (const l of L.lights) {
+        const want = l.userData.base * (0.9 + Math.sin(t * 0.45 + l.userData.phase) * 0.08);
+        l.intensity += (want - l.intensity) * Math.min(1, dt * 0.9);
+      }
       if (L.water) L.water.opacity = 0.7 + Math.sin(t * 1.3) * 0.05;
       for (const d of L.doors.values()) {
         if (d.open !== d.want) {
           d.open += Math.sign(d.want - d.open) * Math.min(Math.abs(d.want - d.open), dt * 2.2);
           d.hinge.rotation.y = d.open * Math.PI * 0.55;
           setDoorBlock(d);
-          if (d.open === d.want) window.AceFX?.sound?.("click");
+          if (d.open === d.want && !d.want) snd.doorShut(d.mx, d.mz);
         }
       }
       const cam = engine && engine.camera;
@@ -1277,7 +1360,7 @@ export default {
         const owner = m.t ? ownerOf(m.t) : "";
         const stoodIn = (wt && wt.id === m.t.id) || (owner && walkers.has(owner) && owner !== kit.live.playerId());
         m.g.visible = !stoodIn;
-        if (m.turn) m.ring.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
+        if (m.turn) m.ring.material.opacity = 0.7 + Math.sin(t * 1.6) * 0.2;
       }
       if (cam) for (const l of L.labels) l.mesh.quaternion.copy(camQ);
       dice.step(dt);
