@@ -229,7 +229,10 @@
     const scenes = [], items = [], notesText = [];
     let iN = 0, nMon = 0, nTraps = 0, nChests = 0, nRooms = 0, xpTotal = 0;
     const addItem = (name, text, kind = "item") => { const key = `it${iN++}`; items.push({ key, name, text, kind }); return key; };
-    const theme = G.monsters({ names: th.mon, types: th.types, min: 0, max: 30 });
+    const avoid = /dragon|dracolich|sphinx|solar|planetar|deva|empyrean|kraken|tarrasque|lich|hag|unicorn|couatl|pegasus|^ice |^air |^water |^earth |frost|rug of|broom/i;
+    const odd = m => avoid.test(m.name) && !th.mon.concat(th.boss).some(n => n.toLowerCase() === m.name.toLowerCase());
+    const theme = G.monsters({ names: th.mon, types: th.types, min: 0, max: 30 }).filter(m => !odd(m));
+    const pool = G.pool.filter(m => !odd(m));
 
     for (let f = 0; f < nFloors; f++) {
       const lvl = Math.min(20, (o.level | 0 || 1) + (o.harder ? f : 0)), tier = tierOf(lvl);
@@ -303,8 +306,8 @@
       const span = (lo, hi) => theme.filter(m => m.cr >= lo && m.cr <= hi);
       const lowCr = lvl <= 2 ? 0.125 : lvl <= 4 ? 0.25 : lvl / 6, hiCr = Math.max(1, lvl <= 4 ? lvl * 0.75 : lvl);
       let normal = span(lowCr, hiCr);
-      if (normal.length < 3) normal = G.pool.filter(m => m.cr >= lowCr && m.cr <= hiCr && th.types.concat(["humanoid", "beast", "monstrosity"]).includes(m.type));
-      if (!normal.length) normal = G.pool.filter(m => m.cr <= hiCr);
+      if (normal.length < 3) normal = pool.filter(m => m.cr >= lowCr && m.cr <= hiCr && th.types.concat(["humanoid", "beast", "monstrosity"]).includes(m.type));
+      if (!normal.length) normal = pool.filter(m => m.cr <= hiCr);
       const place = (r, m, n, extra = {}) => {
         const out = [];
         for (let k = 0; k < n; k++) {
@@ -340,7 +343,8 @@
           const B = budgetOf(last ? "deadly" : "hard");
           let cands = G.monsters({ names: th.boss, min: Math.max(0.5, lvl - 3), max: lvl + 3 }).filter(m => m.xp <= B * 0.75);
           if (!cands.length) cands = theme.filter(m => m.cr >= Math.max(0.5, lvl - 3) && m.cr <= lvl + 3 && m.xp <= B * 0.75);
-          if (!cands.length) cands = G.pool.filter(m => m.cr <= lvl + 2 && m.xp <= B * 0.75 && m.cr >= lvl / 3);
+          if (!cands.length) cands = theme.filter(m => m.xp <= B * 0.75);           // the theme's strongest that fits
+          if (!cands.length) cands = pool.filter(m => m.cr <= lvl + 2 && m.xp <= B * 0.75 && m.cr >= lvl / 3 && th.types.concat(["humanoid", "giant", "monstrosity"]).includes(m.type));
           if (!cands.length) cands = normal;
           cands.sort((a, b) => b.xp - a.xp);
           const lead = G.pick(cands.slice(0, Math.max(1, Math.ceil(cands.length / 3))));
