@@ -14,6 +14,9 @@
 // The room itself is a small stone entrance hall (door back to the Hallway, a model of the map on a plinth, and an
 // archway into the level). The level is built north of it, far enough away that the hall's walls hide it.
 
+import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208k";
+import { makeDice } from "./dungeon/dice.js?v=20261208k";
+
 const CELL = 2.0;                 // metres per map square
 const WALLH = 3.4;                // painted walls
 const ROCKH = 3.0;                // "nothing" squares round a dungeon: rough rock
@@ -22,6 +25,7 @@ const GAP = 24;
 const HALL_BOUNDS = { w: HALL_W + 0.4, d: HALL_D + 0.4, h: HALL_H };                   // from the hall's back wall to the level's south edge
 const TILE_COL = { f: "#b9b3a6", o: "#9a7046", g: "#6f9a4a", d: "#a48a5e", s: "#3f7fae", l: "#e06a1f", p: "#141210", D: "#9a7046", S: "#b9b3a6" };
 const OUTDOOR = "gds";
+const seedOf = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const BLOCKED = ".whHp?";         // squares you can't walk onto (h only reaches the DM; players get floor there)
 
 export default {
@@ -36,6 +40,8 @@ export default {
       here: false, slug: "", camps: [], online: null, socket: null, S: null, error: "", loading: false, askT: 0,
       scene: "",                  // the scene being walked (the DM picks; players get the one they're on)
       sig: "", sceneShown: "", inLevel: false, viewing: null,
+      ctrl: "",                   // the token the DM is walking as
+      pending: false, sentTo: null, sentAt: 0, lastLog: -1, flat: null, followT: 0,
     };
 
     // ---- The entrance hall ----------------------------------------------------------------------------------------
@@ -146,6 +152,7 @@ export default {
     const level = new THREE.Group();
     level.name = "dungeon-level";
     kit.add(level);
+    const dice = makeDice(THREE, kit.root);
     const L = { ox: 0, oz: 0, cols: 0, rows: 0, blocks: [], cam: [], doors: new Map(), uses: [], tokens: new Map(), labels: [], torches: [], water: null, lights: [] };
     const cx = x => L.ox + x * CELL, cz = y => L.oz + y * CELL;
     const cellOf = (wx, wz) => [Math.floor((wx - L.ox) / CELL), Math.floor((wz - L.oz) / CELL)];
@@ -164,7 +171,9 @@ export default {
         drop(r.blocks, L.blocks); drop(r.camBlockers, L.cam); drop(r.uses, L.uses);
       }
       L.blocks = []; L.cam = []; L.uses = []; L.labels = []; L.torches = []; L.water = null; L.lights = [];
+      for (const m of L.tokens.values()) dropFigure(m);
       L.doors.clear(); L.tokens.clear();
+      dice.clear();
       level.traverse(o => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) for (const m of [].concat(o.material)) { if (m.map && m.userData.own) m.map.dispose(); if (m.userData.own) m.dispose(); }
@@ -504,99 +513,166 @@ export default {
       if (!shut && d.b) { dropBlock(d.b); d.b = null; }
     }
 
-    // ---- Tokens: paper minis on round bases --------------------------------------------------------------------------
-    const imgCache = new Map();
-    function tokenPicture(t) {
+    // ---- Tokens: 3D figures (people are Hangout characters, monsters are models) ---------------------------------------
+    // Your own token is you: walking moves it (see walkStep). Anyone else who's walking their token here hides their
+    // figure too, so you see their avatar where their token is. The DM can take any token over ("Walk as this").
+    function tagSprite(text, sub, colour) {
       const c = document.createElement("canvas");
-      c.width = 256; c.height = 320;
+      c.width = 512; c.height = sub ? 150 : 96;
+      const g = c.getContext("2d");
+      g.font = "700 54px Rajdhani, system-ui, sans-serif";
+      const w = Math.min(500, Math.max(140, g.measureText(text).width + 50));
+      g.fillStyle = "rgba(12,10,8,.78)";
+      g.beginPath(); g.roundRect((512 - w) / 2, 4, w, 88, 40); g.fill();
+      g.strokeStyle = colour || "rgba(255,255,255,.2)"; g.lineWidth = 5; g.stroke();
+      g.fillStyle = "#fff4d6"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(text.length > 18 ? text.slice(0, 17) + "…" : text, 256, 50);
+      if (sub) {
+        g.font = "700 40px Rajdhani, system-ui, sans-serif";
+        g.fillStyle = sub.colour; g.fillText(sub.text, 256, 124);
+      }
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      const draw = img => {
-        const g = c.getContext("2d");
-        g.clearRect(0, 0, 256, 320);
-        g.fillStyle = "#f4ead3"; g.beginPath(); g.roundRect(4, 4, 248, 312, 22); g.fill();
-        g.lineWidth = 8; g.strokeStyle = t.c || "#888"; g.stroke();
-        if (img) {
-          g.save(); g.beginPath(); g.roundRect(18, 18, 220, 220, 14); g.clip();
-          const s = Math.max(220 / img.width, 220 / img.height);
-          g.drawImage(img, 128 - img.width * s / 2, 128 - img.height * s / 2, img.width * s, img.height * s);
-          g.restore();
-        } else {
-          g.fillStyle = t.c || "#666"; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.fill();
-          g.fillStyle = "#fff"; g.font = "700 110px Rajdhani, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-          g.fillText((t.name || "?").trim().charAt(0).toUpperCase(), 128, 136);
-        }
-        g.fillStyle = "#2b1a0c"; g.font = "700 34px Rajdhani, Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
-        const nm = (t.name || "").length > 14 ? t.name.slice(0, 13) + "…" : t.name || "";
-        g.fillText(nm, 128, 276);
-        tex.needsUpdate = true;
-      };
-      draw(null);
-      if (t.img && st.slug) {
-        const url = `${kit.live.SERVER}/api/dnd/asset/${st.slug}/${encodeURIComponent(t.img)}`;
-        let p = imgCache.get(url);
-        if (!p) {
-          p = new Promise(res => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-          imgCache.set(url, p);
-        }
-        p.then(im => { if (im) draw(im); });
+      const sp = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })));
+      sp.material.map.userData = {}; sp.material.userData.tex = tex;
+      sp.scale.set(1.5, 1.5 * c.height / 512, 1);
+      sp.renderOrder = 12;
+      return sp;
+    }
+    function hpLine(t, dm, mine) {
+      if ((dm || mine || t.showhp) && t.mhp) {
+        const k = Math.max(0, t.hp ?? t.mhp) / t.mhp;
+        return { text: `${t.hp ?? t.mhp} / ${t.mhp} HP`, colour: k <= 0 ? "#ff6b6b" : k <= 0.5 ? "#ffa94d" : "#8ce99a" };
       }
-      return tex;
+      if (t.look && t.look !== "fine") return { text: t.look, colour: t.look === "down" ? "#ff6b6b" : t.look === "bloodied" ? "#ffa94d" : "#ffd43b" };
+      return null;
+    }
+    function currentTurnTok() {
+      const I = st.S && st.S.init;
+      const e = I && I.list.find(x => x.id === I.cur);
+      return e && e.tok || "";
+    }
+    function dropFigure(m) {
+      level.remove(m.g);
+      m.fig.dispose();
+      if (m.tag) { m.tag.material.userData.tex.dispose(); m.tag.material.dispose(); }
+      const r = R();
+      if (r) { const i = r.clicks.findIndex(c => c.mesh === m.g); if (i >= 0) r.clicks.splice(i, 1); }
     }
     function syncTokens(sc) {
       const dm = !!(st.S && st.S.dm);
       const mine = myTokenIds();
+      const turn = currentTurnTok();
       const seen = new Set();
       for (const t of sc.tokens || []) {
+        const kind = kindOf(t);
+        if (kind === "marker" && !dm) continue;
         seen.add(t.id);
-        const key = [t.name, t.img, t.c, t.size, !!t.hidden, mine.has(t.id)].join("|");
+        const key = [t.name, t.c, t.size, kind].join("|");
         let m = L.tokens.get(t.id);
-        if (m && m.key !== key) { level.remove(m.g); m = null; }
+        if (m && m.key !== key) { dropFigure(m); L.tokens.delete(t.id); m = null; }
         const size = Math.max(0.5, Math.min(6, t.size || 1));
         const wx = cx(t.x + size / 2), wz = cz(t.y + size / 2);
         if (!m) {
           const g = new THREE.Group();
-          const s = size * CELL;
-          const base = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.36, s * 0.4, 0.12, 24), kit.mat(t.c || "#666", { roughness: 0.5 }));
-          base.position.y = 0.06;
-          g.add(base);
-          if (mine.has(t.id)) {
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(s * 0.43, 0.04, 6, 32), kit.glow("#ffd36b", 1.6));
-            ring.rotation.x = Math.PI / 2; ring.position.y = 0.05;
-            g.add(ring);
-          }
-          const tex = tokenPicture(t);
-          const ch = Math.min(3.4, 1.5 + size * 0.75);
-          const cardMat = own(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, side: THREE.DoubleSide, transparent: true, alphaTest: 0.1 }));
-          tex.userData = {}; cardMat.map.userData.own = true;
-          if (t.hidden) cardMat.opacity = 0.45;
-          const card = new THREE.Mesh(new THREE.PlaneGeometry(ch * 0.8, ch), cardMat);
-          card.position.y = 0.12 + ch / 2;
-          card.castShadow = !mobile;
-          g.add(card);
+          const fig = makeCreature(THREE, t, { shadows: !mobile });
+          g.add(fig.group);
+          const ring = new THREE.Mesh(new THREE.RingGeometry(size * 0.62, size * 0.78, 32), own(new THREE.MeshBasicMaterial({ color: "#ffd43b", transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
+          ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; ring.visible = false;
+          g.add(ring);
           g.position.set(wx, 0, wz);
+          fig.group.rotation.y = 0;                         // facing south (towards the hall) until it moves
           level.add(g);
-          m = { g, card, key, x: wx, z: wz };
+          const id = t.id;
+          kit.click(g, () => tokenPanel(id));
+          m = { g, fig, ring, key, tag: null, tagKey: "", x: wx, z: wz, ghost: null, down: false };
           L.tokens.set(t.id, m);
         }
         m.x = wx; m.z = wz; m.t = t;
-        if (dm && t.hidden) m.card.material.opacity = 0.45;
+        const sub = hpLine(t, dm, mine.has(t.id));
+        const tagKey = t.name + "|" + (sub ? sub.text : "") + "|" + mine.has(t.id);
+        if (tagKey !== m.tagKey) {
+          if (m.tag) { m.g.remove(m.tag); m.tag.material.userData.tex.dispose(); m.tag.material.dispose(); }
+          m.tag = tagSprite(t.name || "?", sub, mine.has(t.id) ? "#4dabf7" : null);
+          m.tag.position.y = m.fig.height + 0.55;
+          m.g.add(m.tag);
+          m.tagKey = tagKey;
+        }
+        const ringCol = t.id === turn ? "#ffd43b" : mine.has(t.id) ? "#4dabf7" : dm && t.hidden ? "#b197fc" : "";
+        m.ring.visible = !!ringCol;
+        if (ringCol) m.ring.material.color.set(ringCol);
+        m.turn = t.id === turn;
+        if (!m.fig.avatar && m.ghost !== !!t.hidden) { ghostly(m.fig.group, !!t.hidden); m.ghost = !!t.hidden; }
+        const down = (t.mhp && (t.hp ?? 1) <= 0) || t.look === "down";
+        if (down !== m.down) { m.down = down; m.fig.group.rotation.z = down ? Math.PI / 2 * 0.95 : 0; m.fig.group.position.y = down ? 0.35 : 0; }
       }
-      for (const [id, m] of L.tokens) if (!seen.has(id)) { level.remove(m.g); L.tokens.delete(id); }
+      for (const [id, m] of L.tokens) if (!seen.has(id)) { dropFigure(m); L.tokens.delete(id); }
+    }
+    function ownerOf(t) {
+      if (!t) return "";
+      const ch = t.char && (st.S.chars || []).find(c => c.id === t.char);
+      return (ch && ch.owner) || t.owner || "";
     }
     function myTokenIds() {
       const S = st.S, me = kit.live.playerId(), out = new Set();
       const sc = curScene();
       if (!S || !sc) return out;
-      const chars = new Map((S.chars || []).map(c => [c.id, c]));
-      for (const t of sc.tokens || []) {
-        if (t.owner === me || (t.char && chars.get(t.char) && chars.get(t.char).owner === me)) out.add(t.id);
-      }
+      for (const t of sc.tokens || []) if (ownerOf(t) === me) out.add(t.id);
       return out;
     }
     function myToken() {
       const sc = curScene(), ids = myTokenIds();
       return sc ? (sc.tokens || []).find(t => ids.has(t.id)) || null : null;
+    }
+    /** The token you're walking: the one the DM took over, or your own (players). */
+    function walkToken() {
+      const sc = curScene();
+      if (!sc) return null;
+      if (st.ctrl) return (sc.tokens || []).find(t => t.id === st.ctrl) || null;
+      return st.S && !st.S.dm ? myToken() : null;
+    }
+
+    // ---- Walking is moving your token ----------------------------------------------------------------------------------
+    // Each time you step onto another square the token is moved there, the same as dragging it in Tabletop: the server
+    // walks it square by square, so walls, doors, fog, traps, "ask the DM" triggers and stairs all work as usual. If the
+    // server stops it short (a trap, a trigger, a cutscene), you're put back on your token.
+    function walkStep(now) {
+      if (!st.inLevel || st.viewing || st.flat || !st.socket) return;
+      const t = walkToken(), sc = curScene(), me = engine && engine.player;
+      if (!t || !sc || !me) return;
+      const [x, y] = cellOf(me.x, me.z);
+      if (x < 0 || y < 0 || x >= sc.cols || y >= sc.rows || BLOCKED.includes(sc.tiles[y * sc.cols + x])) return;
+      const size = Math.max(1, Math.round(t.size || 1));
+      const tx = Math.max(0, Math.min(sc.cols - size, x - Math.floor((size - 1) / 2))), ty = Math.max(0, Math.min(sc.rows - size, y - Math.floor((size - 1) / 2)));
+      if (tx === Math.round(t.x) && ty === Math.round(t.y)) return;
+      if (st.pending && now - st.sentAt < 4000) return;
+      if (st.sentTo && st.sentTo[0] === tx && st.sentTo[1] === ty && now - st.sentAt < 1500) return;
+      const to = [tx, ty], id = t.id;
+      st.pending = true; st.sentTo = to; st.sentAt = now;
+      st.socket.timeout(8000).emit("action", { type: "tok_move", sc: sc.id, id, x: tx, y: ty }, (err, res) => {
+        st.pending = false;
+        if (err) return;
+        if (res && res.error) { kit.toast(res.error, 3500); snapToToken(); st.sentTo = null; return; }
+        setTimeout(() => {                                  // stopped short of where we sent it: back onto the token
+          if (st.sentTo !== to || st.pending) return;
+          const tok = walkToken();
+          if (tok && tok.id === id && (Math.round(tok.x) !== to[0] || Math.round(tok.y) !== to[1])) snapToToken();
+        }, 450);
+      });
+    }
+    function snapToToken() {
+      const t = walkToken();
+      if (!t || !st.inLevel) return;
+      const size = t.size || 1;
+      kit.teleport({ x: cx(t.x + size / 2), z: cz(t.y + size / 2), facing: engine ? engine.player.f : Math.PI });
+    }
+    // the DM (or a trigger) moved your token while you stood still: follow it
+    function followToken(now) {
+      if (!st.inLevel || st.pending || now - st.sentAt < 2000 || st.flat) return;
+      const t = walkToken(), me = engine && engine.player;
+      if (!t || !me) return;
+      const size = t.size || 1;
+      if (Math.hypot(cx(t.x + size / 2) - me.x, cz(t.y + size / 2) - me.z) > CELL * 2.2) snapToToken();
     }
 
     // ---- Labels over the places they name ----------------------------------------------------------------------------------
@@ -645,6 +721,8 @@ export default {
       const free = (x, y) => x >= 0 && y >= 0 && x < sc.cols && y < sc.rows && !BLOCKED.includes(T[y * sc.cols + x]);
       // next to your own token, else the party's way in, else any player's token, else the open square nearest the middle
       const pcs = (sc.tokens || []).filter(t => t.owner || t.char);
+      const wt = walkToken();
+      if (wt) return { x: cx(wt.x + (wt.size || 1) / 2), z: cz(wt.y + (wt.size || 1) / 2), facing: Math.PI };
       const t = myToken() || pcs[0];
       let want = t ? [Math.floor(t.x + (t.size || 1) / 2), Math.floor(t.y + (t.size || 1) / 2)]
         : sc.spawn ? [sc.spawn.x + Math.floor(sc.spawn.w / 2), sc.spawn.y + Math.floor(sc.spawn.h / 2)]
@@ -682,14 +760,6 @@ export default {
       kit.teleport({ x: 0, z: -HALL_D / 2 + 2.2, facing: 0 });
       updateHud();
     }
-    function bringToken() {
-      const t = myToken(), me = engine && engine.player, sc = curScene();
-      if (!t || !me || !sc) { kit.toast("You don't have a token on this map. The DM can give you one in Tabletop.", 4500); return; }
-      const [x, y] = cellOf(me.x, me.z);
-      if (x < 0 || y < 0 || x >= sc.cols || y >= sc.rows) { kit.toast("Walk into the map first."); return; }
-      const size = t.size || 1;
-      send("tok_move", { sc: sc.id, id: t.id, x: Math.max(0, Math.min(sc.cols - size, x - Math.floor((size - 1) / 2))), y: Math.max(0, Math.min(sc.rows - size, y - Math.floor((size - 1) / 2))) });
-    }
     function mapView() {
       if (st.viewing) { st.viewing.release(); st.viewing = null; updateHud(); return; }
       if (!st.sig) return;
@@ -725,6 +795,8 @@ export default {
       if (st.socket) { try { st.socket.disconnect(); } catch { /* gone */ } }
       st.socket = null;
       st.S = null;
+      st.ctrl = ""; st.lastLog = -1; st.pending = false; st.sentTo = null;
+      drawInit();
       if (st.inLevel && st.here) toEntrance();
       clearLevel();
     }
@@ -739,9 +811,19 @@ export default {
       st.S = s;
       st.loading = false; st.error = "";
       if (s.deleted) st.error = "This campaign was deleted.";
+      if (st.autoFlat) { st.autoFlat = false; setTimeout(openFlat, 0); }
       if (s.dm && !st.scene) st.scene = store.get("ace-dg-scene:" + st.slug) || "";
       if (s.dm && st.scene && !s.scenes.some(x => x.id === st.scene)) st.scene = "";
+      if (!s.dm) st.ctrl = "";
+      // new dice rolls: thrown in 3D where the roller is
+      const top = Math.max(0, ...(s.log || []).map(e => e.id || 0));
+      if (st.lastLog < 0) st.lastLog = top;
+      else {
+        for (const e of s.log || []) if (e.id > st.lastLog && e.kind === "roll" && e.roll) showRoll(e);
+        st.lastLog = Math.max(st.lastLog, top);
+      }
       refresh();
+      drawInit();
     }
 
     // ---- Picking the campaign (shared by everyone in the room) and the DM's scene -----------------------------------------
@@ -813,15 +895,232 @@ export default {
       if (had && d.by) kit.toast(`${d.by} opened ${campName()}.`, 4000);
     });
 
+    // ---- Dice ----------------------------------------------------------------------------------------------------------------
+    const colourOf = id => `hsl(${seedOf(String(id || "x")) % 360}, 70%, 55%)`;
+    function showRoll(e) {
+      if (!st.here) return;
+      const me = engine && engine.player, myId = kit.live.playerId();
+      let at = null;
+      if (e.by === myId && me && st.inLevel) at = { x: me.x, z: me.z, f: me.f };
+      else {
+        const p = kit.people().find(q => q.id === e.by && q.z < -HALL_D / 2 - 1);
+        if (p) at = { x: p.x, z: p.z, f: Math.random() * Math.PI * 2 };
+      }
+      if (!at) {                                          // the roller's token, or the token the roll is for
+        const sc = curScene();
+        const t = sc && ((sc.tokens || []).find(x => x.name === e.who) || (sc.tokens || []).find(x => ownerOf(x) === e.by));
+        if (t) at = { x: cx(t.x + (t.size || 1) / 2), z: cz(t.y + (t.size || 1) / 2), f: Math.random() * Math.PI * 2 };
+      }
+      if (!at || !st.inLevel) {                           // nobody to throw from (or you're not in the level): just say it
+        kit.toast(`${e.who || "Someone"}${e.text ? " · " + e.text : ""}: ${e.roll.expr} = ${e.roll.total}`, 4500);
+        return;
+      }
+      dice.throwRoll(e, at.x, at.z, at.f, colourOf(e.by));
+      window.AceFX?.sound?.("roll");
+    }
+    function dicePanel(preset) {
+      const S = st.S;
+      if (!S) return;
+      const t = walkToken() || myToken();
+      const last = store.get("ace-dg-dice") || "1d20";
+      const p = kit.panel({ title: "Roll dice", html: `
+        <div class="dg-dice">
+          <div class="dg-dgrid">${[4, 6, 8, 10, 12, 20, 100].map(n => `<button type="button" class="btn ghost" data-die="${n}">d${n === 100 ? "%" : n}</button>`).join("")}</div>
+          <label class="dg-row">What to roll <input data-expr value="${esc(preset || last)}" maxlength="40" spellcheck="false"></label>
+          <label class="dg-row">What for (optional) <input data-label maxlength="60" placeholder="Attack, Perception, Fireball…"></label>
+          <div class="dg-row dg-modes"><label><input type="radio" name="dgmode" value="" checked> Normal</label><label><input type="radio" name="dgmode" value="adv"> Advantage</label><label><input type="radio" name="dgmode" value="dis"> Disadvantage</label></div>
+          ${S.dm ? `<label class="dg-row dg-check"><input type="checkbox" data-secret> Only I see it</label>` : `<label class="dg-row dg-check"><input type="checkbox" data-secret> Only the DM sees it</label>`}
+          <button type="button" class="btn primary" data-roll>Roll${t ? ` for ${esc(t.name)}` : ""}</button>
+        </div>` });
+      const ex = p.el.querySelector("[data-expr]");
+      p.el.addEventListener("click", e => {
+        const d = e.target.closest("[data-die]");
+        if (d) {                                          // tapping a die adds one more of it
+          const n = d.dataset.die, cur = ex.value.trim();
+          const m = new RegExp(`(^|\\+)(\\d*)d${n}(?!\\d)`).exec(cur);
+          ex.value = m ? cur.replace(m[0], `${m[1]}${(Number(m[2]) || 1) + 1}d${n}`) : (cur && !/^1d20$/.test(cur) ? cur + "+" : "") + `1d${n}`;
+          return;
+        }
+        if (!e.target.closest("[data-roll]")) return;
+        const expr = ex.value.trim() || "1d20";
+        store.set("ace-dg-dice", expr);
+        const mode = (p.el.querySelector("[name=dgmode]:checked") || {}).value || "";
+        send("roll", { expr, mode, label: p.el.querySelector("[data-label]").value.trim(), to: p.el.querySelector("[data-secret]").checked ? "dm" : null,
+          as: t ? t.name : undefined });
+        p.close();
+      });
+      ex.addEventListener("keydown", e => { if (e.key === "Enter") p.el.querySelector("[data-roll]").click(); });
+    }
+
+    // ---- Turn order (initiative), along the top --------------------------------------------------------------------------
+    let initEl = null;
+    function drawInit() {
+      const S = st.S, I = S && S.init;
+      const show = st.here && S && st.inLevel && !st.flat;
+      if (!show) { if (initEl) initEl.hidden = true; return; }
+      if (!initEl) {
+        css();
+        initEl = document.createElement("div");
+        initEl.className = "dg-init";
+        document.body.appendChild(initEl);
+        initEl.addEventListener("click", e => {
+          const b = e.target.closest("[data-i]");
+          if (!b) return;
+          const sc = curScene(), k = b.dataset.i;
+          if (k === "start") {
+            const ids = (sc.tokens || []).filter(t => kindOf(t) !== "marker").map(t => t.id);
+            if (!ids.length) { kit.toast("There's nobody on this map to fight."); return; }
+            send("init_add", { sc: sc.id, ids, roll: true });
+            setTimeout(() => send("init_next", {}), 400);
+          }
+          if (k === "join") { const t = walkToken() || myToken(); if (t) send("init_add", { sc: sc.id, ids: [t.id], roll: true }); }
+          if (k === "next") send("init_next", {});
+          if (k === "prev") send("init_prev", {});
+          if (k === "end") { if (b.dataset.sure) send("init_clear", {}); else { b.dataset.sure = "1"; b.textContent = "Sure? End it"; } }
+          if (k === "tok" && b.dataset.tok) tokenPanel(b.dataset.tok);
+        });
+      }
+      initEl.hidden = false;
+      const dm = !!S.dm, list = I.list || [], mine = myTokenIds(), wt = walkToken();
+      const cur = list.find(e => e.id === I.cur);
+      const myTurn = cur && cur.tok && (mine.has(cur.tok) || (wt && wt.id === cur.tok));
+      const inIt = wt && list.some(e => e.tok === wt.id);
+      if (!list.length) {
+        initEl.innerHTML = dm ? `<button type="button" class="dg-ibtn primary" data-i="start">⚔ Start a fight (everyone on this map rolls)</button>` : "";
+        initEl.hidden = !dm;
+        return;
+      }
+      const chips = list.map(e => `<button type="button" class="dg-chip${e.id === I.cur ? " cur" : ""}${e.pc ? " pc" : ""}${e.hidden ? " hid" : ""}" data-i="tok" data-tok="${esc(e.tok || "")}">
+        <b>${e.val ?? "–"}</b><span>${esc(e.hidden && !dm ? "???" : e.name)}</span></button>`).join("");
+      initEl.innerHTML = `<span class="dg-round">Round ${Math.max(1, I.round || 1)}</span><div class="dg-chips">${chips}</div>
+        ${!dm && wt && !inIt ? `<button type="button" class="dg-ibtn primary" data-i="join">Roll initiative</button>` : ""}
+        ${myTurn && !dm ? `<button type="button" class="dg-ibtn primary" data-i="next">End my turn</button>` : ""}
+        ${dm ? `<button type="button" class="dg-ibtn" data-i="prev" title="Back a turn">◀</button><button type="button" class="dg-ibtn primary" data-i="next">Next turn ▶</button><button type="button" class="dg-ibtn" data-i="end">End fight</button>` : ""}`;
+      const c = initEl.querySelector(".cur");
+      if (c) c.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+
+    // ---- Clicking a token: what you can do with it ------------------------------------------------------------------------
+    function tokenPanel(id) {
+      const S = st.S, sc = curScene();
+      const t = sc && (sc.tokens || []).find(x => x.id === id);
+      if (!S || !t) return;
+      const dm = !!S.dm, mine = myTokenIds().has(id), sub = hpLine(t, dm, mine);
+      const inFight = (S.init.list || []).some(e => e.tok === id);
+      const facts = [sub ? sub.text : "", dm && t.ac ? `AC ${t.ac}` : "", dm && t.hidden ? "hidden from players" : "", dm && t.note ? esc(t.note) : ""].filter(Boolean);
+      const can = dm || mine;
+      const p = kit.panel({ title: esc(t.name || "Token"), html: `
+        ${facts.length ? `<p class="muted" style="margin:0 0 10px">${facts.join(" · ")}</p>` : ""}
+        ${can && t.mhp ? `<div class="dg-row dg-hp"><span>Hurt</span>${[1, 5, 10].map(n => `<button type="button" class="btn ghost" data-hp="${-n}">−${n}</button>`).join("")}
+          <span>Heal</span>${[1, 5].map(n => `<button type="button" class="btn ghost" data-hp="${n}">+${n}</button>`).join("")}
+          <input data-n type="number" min="1" max="999" placeholder="#" style="width:64px"><button type="button" class="btn ghost" data-hpn="-1">Hurt</button><button type="button" class="btn ghost" data-hpn="1">Heal</button></div>` : ""}
+        <div class="dg-acts">
+          ${can ? `<button type="button" class="btn ghost" data-do="roll">Roll for it</button>` : ""}
+          ${can && !inFight ? `<button type="button" class="btn ghost" data-do="fight">Add to the fight</button>` : ""}
+          ${dm ? `<button type="button" class="btn ${st.ctrl === id ? "ghost" : "primary"}" data-do="ctrl">${st.ctrl === id ? "Stop walking as it" : "Walk as this"}</button>` : ""}
+          ${dm ? `<button type="button" class="btn ghost" data-do="here">Bring it to me</button>` : ""}
+          ${dm ? `<button type="button" class="btn ghost" data-do="hide">${t.hidden ? "Show it to players" : "Hide it from players"}</button>` : ""}
+        </div>` });
+      p.el.addEventListener("click", e => {
+        const h = e.target.closest("[data-hp]"), hn = e.target.closest("[data-hpn]"), b = e.target.closest("[data-do]");
+        if (h) { send("tok_edit", { sc: sc.id, id, set: { hpd: Number(h.dataset.hp) } }); p.close(); return; }
+        if (hn) {
+          const n = Math.abs(parseInt(p.el.querySelector("[data-n]").value, 10) || 0);
+          if (n) { send("tok_edit", { sc: sc.id, id, set: { hpd: n * Number(hn.dataset.hpn) } }); p.close(); }
+          return;
+        }
+        if (!b) return;
+        const k = b.dataset.do;
+        if (k === "roll") { p.close(); setTimeout(() => dicePanel(), 50); return; }
+        if (k === "fight") send("init_add", { sc: sc.id, ids: [id], roll: true });
+        if (k === "hide") send("tok_edit", { sc: sc.id, id, set: { hidden: !t.hidden } });
+        if (k === "ctrl") {
+          st.ctrl = st.ctrl === id ? "" : id;
+          if (st.ctrl) { kit.toast(`You're walking as ${t.name}. Click it again to stop.`, 4000); snapToToken(); }
+          syncTokens(sc);
+        }
+        if (k === "here") {
+          const me = engine && engine.player, [x, y] = cellOf(me.x, me.z), size = Math.max(1, Math.round(t.size || 1));
+          if (x >= 0 && y >= 0 && x < sc.cols && y < sc.rows) send("tok_move", { sc: sc.id, id, x: Math.min(sc.cols - size, x + 1), y: Math.min(sc.rows - size, y) });
+        }
+        p.close();
+        updateHud();
+      });
+    }
+    function makeMyToken() {
+      const sc = curScene(), me = engine && engine.player;
+      if (!sc || !me) return;
+      const [x, y] = cellOf(me.x, me.z);
+      const name = kit.live.name() || kit.me().name || "Adventurer";
+      send("tok_add", { sc: sc.id, tok: { name, x: Math.max(0, Math.min(sc.cols - 1, x)), y: Math.max(0, Math.min(sc.rows - 1, y)), c: "#3e7bfa" } });
+      kit.toast("Your token is on the map. Walking moves it now.", 4000);
+    }
+    function dmPanel() {
+      const S = st.S, sc = curScene();
+      if (!S || !S.dm || !sc) return;
+      const wt = st.ctrl && walkToken();
+      const p = kit.panel({ title: "DM tools", html: `
+        <div class="dg-acts dg-col">
+          <button type="button" class="btn ghost" data-do="scene">Walk another scene…</button>
+          ${sc.id !== S.active ? `<button type="button" class="btn primary" data-do="party">Move the party to ${esc(sc.name)}</button>` : ""}
+          ${sc.fog ? `<button type="button" class="btn ghost" data-do="fogon">Show the players this whole map</button><button type="button" class="btn ghost" data-do="fogoff">Cover it all with fog again</button>` : ""}
+          ${wt ? `<button type="button" class="btn ghost" data-do="stop">Stop walking as ${esc(wt.name)}</button>` : ""}
+          <p class="muted" style="margin:4px 0 0">Click any token to hurt, heal, hide it or walk as it. Doors open with E. Rolls you make here show in Tabletop's log too.</p>
+        </div>` });
+      p.el.addEventListener("click", e => {
+        const b = e.target.closest("[data-do]");
+        if (!b) return;
+        const k = b.dataset.do;
+        if (k === "scene") { p.close(); setTimeout(pickScene, 50); return; }
+        if (k === "party") { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Yes, move everyone to ${sc.name}`; return; } send("scene_show", { sc: sc.id }); }
+        if (k === "fogon") send("fog_all", { sc: sc.id, show: true });
+        if (k === "fogoff") send("fog_all", { sc: sc.id, show: false });
+        if (k === "stop") { st.ctrl = ""; syncTokens(sc); }
+        p.close();
+        updateHud();
+      });
+    }
+
+    // ---- 2D: the Tabletop page itself, just for you -----------------------------------------------------------------------
+    function openFlat() {
+      if (st.flat || !st.slug) return;
+      if (st.viewing) { st.viewing.release(); st.viewing = null; }
+      css();
+      const w = document.createElement("div");
+      w.className = "dg-flat";
+      w.innerHTML = `<iframe title="ACE Tabletop" allow="autoplay; clipboard-write" src="../together/dnd/?c=${encodeURIComponent(st.slug)}"></iframe>
+        <button type="button" class="dg-btn dg-back3d" title="Back to the 3D dungeon (only for you)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span>Back to 3D</span></button>`;
+      document.body.appendChild(w);
+      w.querySelector(".dg-back3d").addEventListener("click", closeFlat);
+      st.flat = w;
+      store.set("ace-dg-view", "2d");
+      engine?.pause(true);
+      if (hud) hud.hidden = true;
+      drawInit();
+    }
+    function closeFlat(keep) {
+      if (!st.flat) return;
+      st.flat.remove();
+      st.flat = null;
+      if (keep !== true) store.set("ace-dg-view", "3d");
+      engine?.pause(false);
+      if (hud) hud.hidden = false;
+      window.focus();
+      drawInit();
+      updateHud();
+    }
+
     // ---- The bar at the bottom -------------------------------------------------------------------------------------------
     let hud = null;
     const ICON = {
       camp: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/>',
-      scene: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+      dm: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
       enter: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
       leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17-5-5 5-5M11 12h10"/>',
       token: '<circle cx="12" cy="7" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>',
       view: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+      dice: '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
+      flat: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
     };
     const btn = (a, label, key, extra = "") => `<button type="button" class="dg-btn" data-a="${a}" ${extra}><svg viewBox="0 0 24 24">${ICON[a]}</svg><span>${label}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
     function makeHud() {
@@ -830,10 +1129,12 @@ export default {
       hud.className = "dg-hud";
       hud.innerHTML = `
         <button type="button" class="dg-camp" data-a="camp" title="Change the campaign"><small>Campaign</small><b data-name>…</b></button>
-        ${btn("scene", "Scene", "", "data-dm hidden title=\"Walk another scene (only you)\"")}
         ${btn("enter", "Walk in", "", "title=\"Into the map\"")}
-        ${btn("token", "Bring my token here", "B", "title=\"Move your Tabletop token to where you're standing\" hidden")}
-        ${btn("view", "Map view", "V", "title=\"Look down on the whole map\" hidden")}
+        ${btn("token", "Make my token", "", "title=\"Put a token for you on this map: walking moves it\" hidden")}
+        ${btn("dice", "Dice", "R", "title=\"Roll dice (everyone sees them land)\" hidden")}
+        ${btn("dm", "DM", "", "title=\"DM tools: scenes, fog, the party\" hidden")}
+        ${btn("view", "Map", "V", "title=\"Look down on the whole map\" hidden")}
+        ${btn("flat", "2D", "", "title=\"Switch to the flat Tabletop view (only for you)\" hidden")}
         ${btn("leave", "Entrance", "", "title=\"Back to the entrance hall\" hidden")}
         <p class="dg-tip" data-tip></p>`;
       document.body.appendChild(hud);
@@ -842,46 +1143,51 @@ export default {
         if (!a) return;
         const k = a.dataset.a;
         if (k === "camp") pickCampaign();
-        if (k === "scene") pickScene();
+        if (k === "dm") dmPanel();
         if (k === "enter") enterLevel();
         if (k === "leave") { if (st.viewing) { st.viewing.release(); st.viewing = null; } toEntrance(); }
-        if (k === "token") bringToken();
+        if (k === "token") makeMyToken();
+        if (k === "dice") dicePanel();
         if (k === "view") mapView();
+        if (k === "flat") openFlat();
         a.blur();
       });
       updateHud();
     }
     function updateHud() {
+      drawInit();
       if (!hud) return;
-      const S = st.S, dm = !!(S && S.dm), sc = curScene();
+      const S = st.S, dm = !!(S && S.dm), sc = curScene(), wt = walkToken();
       hud.querySelector("[data-name]").textContent = st.slug ? campName() : st.online === false ? "Server off" : "Pick one";
-      hud.querySelector('[data-a="scene"]').hidden = !dm;
-      hud.querySelector('[data-a="scene"] span').textContent = sc ? sc.name : "Scene";
+      hud.querySelector('[data-a="dm"]').hidden = !dm || !st.inLevel;
       hud.querySelector('[data-a="enter"]').hidden = st.inLevel || !st.sig;
       hud.querySelector('[data-a="leave"]').hidden = !st.inLevel;
       hud.querySelector('[data-a="view"]').hidden = !st.inLevel;
+      hud.querySelector('[data-a="dice"]').hidden = !st.inLevel;
+      hud.querySelector('[data-a="flat"]').hidden = !st.slug || !S;
       hud.querySelector('[data-a="view"]').classList.toggle("on", !!st.viewing);
-      hud.querySelector('[data-a="token"]').hidden = !st.inLevel || !myToken() || dm;
+      hud.querySelector('[data-a="token"]').hidden = !st.inLevel || !!myToken() || dm || !S;
       const tip = hud.querySelector("[data-tip]");
       const fogged = sc && sc.tiles && sc.tiles.includes("?");
-      tip.textContent = !st.inLevel ? (sc ? sc.name : status()) : dm ? (sc && sc.fog ? "Shaded squares: the players haven't seen them yet" : "")
-        : fogged ? "Move your token to push back the dark" : "";
+      tip.textContent = !st.inLevel ? (sc ? sc.name : status()) : wt ? (dm ? `Walking as ${wt.name}` : fogged ? "Walk to explore: you are your token" : "You are your token")
+        : dm ? (sc && sc.fog ? "Shaded squares: the players haven't seen them yet" : "Click a token to run it") : "";
       tip.hidden = !tip.textContent;
     }
     function onKey(e) {
-      if (!st.here || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!st.here || st.flat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (document.querySelector(".panel-wrap:not([hidden])")) return;
       const k = e.key.toLowerCase();
       if (k === "v" && st.inLevel) { e.preventDefault(); mapView(); }      // T and M are the Hangout's chat and mute
-      if (k === "b" && st.inLevel) { e.preventDefault(); bringToken(); }
+      if (k === "r" && st.inLevel && st.S) { e.preventDefault(); dicePanel(); }
     }
 
     // ---- Coming and going --------------------------------------------------------------------------------------------------
     kit.onEnter(async () => {
       st.here = true;
       st.inLevel = false;
+      st.autoFlat = store.get("ace-dg-view") === "2d";      // you left in 2D last time: back to 2D
       window.addEventListener("keydown", onKey);
       makeHud();
       paintMini();
@@ -903,8 +1209,10 @@ export default {
       st.inLevel = false;
       window.removeEventListener("keydown", onKey);
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
+      closeFlat(true);
       disconnect();
       if (hud) { hud.remove(); hud = null; }
+      if (initEl) { initEl.remove(); initEl = null; }
     });
 
     const camQ = new THREE.Quaternion();
@@ -932,15 +1240,31 @@ export default {
           if (d.open === d.want) window.AceFX?.sound?.("click");
         }
       }
-      const k = Math.min(1, dt * 6);
       const cam = engine && engine.camera;
       if (cam) cam.getWorldQuaternion(camQ);
+      // tokens walk (not slide) to where they are; anyone walking their token here stands in for its figure
+      const walkers = new Set(kit.people().filter(p => p.z < -HALL_D / 2 - 1).map(p => p.id));
+      const wt = st.inLevel ? walkToken() : null;
       for (const m of L.tokens.values()) {
-        m.g.position.x += (m.x - m.g.position.x) * k;
-        m.g.position.z += (m.z - m.g.position.z) * k;
-        if (cam) { const dx = cam.position.x - m.g.position.x, dz = cam.position.z - m.g.position.z; m.card.rotation.y = Math.atan2(dx, dz); }
+        const dx = m.x - m.g.position.x, dz = m.z - m.g.position.z, dist = Math.hypot(dx, dz);
+        const sp = Math.min(dist, dt * (dist > CELL * 4 ? 14 : 4.6));
+        if (dist > 0.01) {
+          m.g.position.x += dx / dist * sp; m.g.position.z += dz / dist * sp;
+          const want = Math.atan2(dx, dz);
+          let d = want - m.fig.group.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+          if (!m.down) m.fig.group.rotation.y += d * Math.min(1, dt * 10);
+        }
+        m.fig.setMoving(dist > 0.05 ? 1 : 0, dt);
+        const owner = m.t ? ownerOf(m.t) : "";
+        const stoodIn = (wt && wt.id === m.t.id) || (owner && walkers.has(owner) && owner !== kit.live.playerId());
+        m.g.visible = !stoodIn;
+        if (m.turn) m.ring.material.opacity = 0.65 + Math.sin(t * 5) * 0.3;
       }
       if (cam) for (const l of L.labels) l.mesh.quaternion.copy(camQ);
+      dice.step(dt);
+      const now = performance.now();
+      walkStep(now);
+      if (now - st.followT > 500) { st.followT = now; followToken(now); }
     });
     paintMini();
 
@@ -974,7 +1298,34 @@ export default {
 body.touch .dg-hud{bottom:auto;top:58px;flex-wrap:wrap;justify-content:center;gap:5px;padding:5px}
 body.touch .dg-btn kbd,body.touch .dg-btn span,body.touch .dg-tip{display:none}
 body.touch .dg-btn{width:40px;padding:0;justify-content:center}
-@media (max-width:860px){.dg-btn kbd,.dg-tip{display:none}.dg-hud{flex-wrap:wrap;justify-content:center}}`;
+@media (max-width:860px){.dg-btn kbd,.dg-tip{display:none}.dg-hud{flex-wrap:wrap;justify-content:center}}
+.dg-init{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;
+  background:rgba(12,11,10,.86);border:1px solid rgba(200,137,44,.45);color:#f1e2c4;font:600 14px Rajdhani,system-ui,sans-serif;max-width:calc(100vw - 20px);box-sizing:border-box}
+.dg-init[hidden]{display:none}
+.dg-init button{font:inherit;color:inherit;cursor:pointer}
+.dg-round{white-space:nowrap;color:#c8892c;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+.dg-chips{display:flex;gap:5px;overflow-x:auto;max-width:56vw;scrollbar-width:none}
+.dg-chip{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:4px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}
+.dg-chip b{color:#ffd36b}
+.dg-chip.pc span{color:#a5d8ff}
+.dg-chip.hid{opacity:.55}
+.dg-chip.cur{background:rgba(255,212,59,.22);border-color:#ffd43b;box-shadow:0 0 12px rgba(255,212,59,.35)}
+.dg-ibtn{white-space:nowrap;height:32px;padding:0 12px;border-radius:9px;border:1px solid rgba(200,137,44,.4);background:rgba(255,255,255,.05)}
+.dg-ibtn.primary{background:linear-gradient(#d99a43,#a8661f);color:#1d1006;border-color:#f0b463}
+.dg-dice{display:flex;flex-direction:column;gap:10px}
+.dg-dgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dg-row{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.dg-row input[data-expr],.dg-row input[data-label]{font:600 18px Rajdhani,system-ui,sans-serif;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:inherit}
+.dg-modes{flex-direction:row;gap:14px;flex-wrap:wrap}
+.dg-check{flex-direction:row;align-items:center;gap:8px}
+.dg-hp{flex-direction:row;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.dg-acts{display:flex;gap:8px;flex-wrap:wrap}
+.dg-acts.dg-col{flex-direction:column;align-items:stretch}
+.dg-flat{position:fixed;inset:0;z-index:80;background:#0b0a09}
+.dg-flat iframe{width:100%;height:100%;border:0;display:block}
+.dg-back3d{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:81;background:linear-gradient(#d99a43,#a8661f)!important;color:#1d1006!important;border-color:#f0b463!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);font:600 16px Rajdhani,system-ui,sans-serif;cursor:pointer}
+body.touch .dg-init{top:104px}`;
       document.head.appendChild(s);
     }
     void archSign;
