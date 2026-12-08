@@ -84,7 +84,7 @@
   const TRIG = "#f59f00";
   let popSeen = -1;
   // The Tokens tab: ready tokens by kind, to drag (or click, then click the map) onto the map.
-  const LIB_TABS = [["players", "Players"], ["enemy", "Enemies"], ["boss", "Bosses"], ["npc", "NPCs"]];
+  const LIB_TABS = [["players", "Players"], ["enemy", "Enemies"], ["boss", "Bosses"], ["npc", "NPCs"], ["srd", "SRD"]];
   let libCat = "enemy", libArm = null, libHidden = false, libKey = "";
   const libSent = new Map();
   let mode = "play";
@@ -2781,7 +2781,8 @@
     return d;
   }
   function renderToolOpts() {
-    const box = $("toolOpts");
+    const box = $("toolOpts"), typing = document.activeElement && document.activeElement.matches && document.activeElement.matches("[data-srd-q]");
+    if (typing) queueMicrotask(() => { const q = box.querySelector("[data-srd-q]"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } });
     box.innerHTML = "";
     box.hidden = !["draw", "fog", "ruler", "erase", "ping", "walls", "build", "lib", "script"].includes(tool);
     box.classList.toggle("build", tool === "build");
@@ -2970,13 +2971,249 @@
     redraw();
   }
 
+  // ---- SRD 5.1 library (CC BY 4.0, srd/LICENSE.md): monsters to drop on the map, spells, conditions and items to look up
+  const SRD = window.ACE_SRD || null;
+  const SRD_KINDS = ["", "person", "goblin", "orc", "dwarf", "lizard", "hag", "vampire", "ogre", "skeleton", "zombie", "ghost", "demon", "angel",
+    "dragon", "wolf", "cat", "bear", "boar", "horse", "rat", "bat", "bird", "snake", "spider", "beetle", "fish", "ooze", "shroom", "tree",
+    "elemental", "golem", "aberration", "mimic"];
+  const CR_BANDS = [["", "Any challenge"], ["0-0.5", "CR 0 to 1/2"], ["1-2", "CR 1 to 2"], ["3-5", "CR 3 to 5"], ["6-10", "CR 6 to 10"],
+    ["11-16", "CR 11 to 16"], ["17-30", "CR 17 and up"]];
+  let srdQ = "", srdCr = "", srdType = "", srdWaiting = false;
+  let srdRollHp = localStorage.getItem("ace-tt-srd-hp") === "1", encSrd = localStorage.getItem("ace-tt-srd-enc") === "1";
+  const srdData = () => (SRD && SRD.data) || null;
+  function srdNeed(then) {                         // true once the data is here; otherwise starts loading it and calls then()
+    if (!SRD) return false;
+    if (SRD.data) return true;
+    if (!srdWaiting) {
+      srdWaiting = true;
+      SRD.load().then(() => { srdWaiting = false; then(); },
+        () => { srdWaiting = false; note("The SRD library didn't load. Check your connection and try again."); });
+    }
+    return false;
+  }
+  function condRule(c) {                         // the SRD's wording for a condition, as a tooltip ("" until the library has loaded)
+    const d = srdData(), k = c === "exhausted" ? "exhaustion" : c;
+    const x = d && d.conditions.find(y => y.id === k);
+    return x ? x.txt.split("\n").slice(0, 3).join("\n") + "\n\n" : "";
+  }
+  function srdEntry(m) {                           // an SRD monster as a Tokens-tab entry (placeFromLib takes it like a saved one)
+    return m ? { id: "srd:" + m.id, srd: m, name: m.n, c: m.c, size: m.size, mhp: m.hp, ac: m.ac, stats: { ...m.st }, model: m.model, hd: m.hd,
+      speed: parseInt(m.st.speed, 10) || null } : null;
+  }
+  function srdRollHpOf(e) {                        // "2d6" hit dice plus Con for each die
+    const n = parseInt(e.hd, 10), con = mod((e.stats.abil || [])[2] || 10);
+    if (!n) return e.mhp;
+    return Math.max(1, rollExpr(e.hd).total + con * n);
+  }
+  function srdMonsters(q, cr, type) {
+    const d = srdData();
+    if (!d) return [];
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean), [lo, hi] = cr ? cr.split("-").map(Number) : [0, 99];
+    const hits = d.monsters.filter(m => m.crn >= lo && m.crn <= hi && (!type || m.type === type) && words.every(w => (m.n + " " + m.t).toLowerCase().includes(w)));
+    if (words.length) { const w = words.join(" "); hits.sort((a, b) => (b.n.toLowerCase().startsWith(w) - a.n.toLowerCase().startsWith(w)) || a.n.localeCompare(b.n)); }
+    return hits;
+  }
+  const crLabel = m => `CR ${m.cr}`;
+  function renderSrdLib(box, p) {
+    if (!SRD) { box.append(p("The SRD library isn't on this page. Refresh it.")); return; }
+    if (!srdNeed(() => { if (tool === "lib" && libCat === "srd") renderToolOpts(); })) { box.append(p("Opening the SRD library…")); return; }
+    const d = srdData(), types = [...new Set(d.monsters.map(m => m.type))].sort();
+    const f = document.createElement("div");
+    f.className = "srd-find";
+    f.innerHTML = `<input type="search" data-srd-q value="${esc(srdQ)}" placeholder="Search ${d.monsters.length} monsters: goblin, dragon, undead…" aria-label="Search SRD monsters">
+      <div class="row"><select data-srd-cr aria-label="Challenge rating">${CR_BANDS.map(([v, l]) => `<option value="${v}"${v === srdCr ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <select data-srd-type aria-label="Creature type"><option value="">Any type</option>${types.map(t => `<option${t === srdType ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+    const grid = document.createElement("div");
+    grid.className = "tt-lib srd-grid";
+    const more = p("");
+    const fill = () => {
+      const list = srdMonsters(srdQ, srdCr, srdType), shown = list.slice(0, 60);
+      grid.innerHTML = shown.map(m => `<div class="lt${libArm && libArm.id === "srd:" + m.id ? " on" : ""}" draggable="true" tabindex="0" data-id="srd:${m.id}" title="${esc(m.t)}">
+        <span class="face" style="background-color:${esc(m.c)}">${esc(m.n.slice(0, 1))}</span><span class="nm">${esc(m.n)}</span>
+        <span class="sub">${esc(crLabel(m))} · HP ${m.hp} · AC ${m.ac}${m.size > 1 ? ` · ${m.size}×${m.size}` : ""}</span>
+        <button type="button" class="del info" data-srd-info="${m.id}" title="Read its stat block" aria-label="Read the ${esc(m.n)} stat block">i</button></div>`).join("");
+      more.textContent = !list.length ? "Nothing matches. Try fewer words." : list.length > shown.length ? `Showing ${shown.length} of ${list.length}. Search to narrow it down.` : `${list.length} monster${list.length > 1 ? "s" : ""}.`;
+    };
+    f.querySelector("[data-srd-q]").addEventListener("input", ev => { srdQ = ev.target.value; fill(); });
+    f.querySelector("[data-srd-cr]").addEventListener("change", ev => { srdCr = ev.target.value; fill(); });
+    f.querySelector("[data-srd-type]").addEventListener("change", ev => { srdType = ev.target.value; fill(); });
+    fill();
+    box.append(f, grid, more);
+    const opt = (txt, on, set) => {
+      const l = document.createElement("label");
+      l.className = "check small";
+      l.innerHTML = `<input type="checkbox" ${on ? "checked" : ""}> ${txt}`;
+      l.querySelector("input").addEventListener("change", ev => set(ev.target.checked));
+      box.append(l);
+    };
+    opt("Roll each one's hit points (hit dice)", srdRollHp, v => { srdRollHp = v; localStorage.setItem("ace-tt-srd-hp", v ? "1" : "0"); });
+    opt("Put them down hidden from players", libHidden, v => { libHidden = v; });
+    box.append(p(libArm && libArm.srd ? `Click the map to put down ${esc(libArm.name)}. Right-click or Esc when you're done.`
+      : "Click one, then click the map (as many as you like), or drag it on. They come with HP, AC and a stat block. The <b>i</b> opens the full stat block."));
+    const credit = document.createElement("p");
+    credit.className = "muted tiny";
+    credit.innerHTML = `From the <a href="srd/LICENSE.md" target="_blank" rel="noopener">SRD 5.1</a> by Wizards of the Coast, CC BY 4.0.`;
+    box.append(credit);
+  }
+
+  // The SRD book: anyone can look up spells, conditions and items; the DM also gets monsters
+  let srdTab = "spells", srdSel = null, srdF = { q: "", lv: "", cls: "", rar: "" };
+  const SRD_TABS = [["monsters", "Monsters"], ["spells", "Spells"], ["conditions", "Conditions"], ["gear", "Equipment"], ["magic", "Magic items"]];
+  const ORD = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+  const paras = t => String(t || "").split(/\n+/).filter(Boolean).map(x => `<p>${diceChips(esc(x), "")}</p>`).join("");
+  function diceChips(html, label) {                // "2d6 + 3" in already-escaped text -> a roll button (stat block and SRD book)
+    return html.replace(/\b(\d+d\d+(?:\s*[+-]\s*\d+)?)\b/g, x => `<button type="button" class="chip roll" data-dmg="${x.replace(/\s+/g, "")}" data-label="${esc(label || x)}">${x}</button>`);
+  }
+  function openSrd(tabName, id) {
+    srdTab = tabName || srdTab;
+    srdSel = id || null;
+    $("srdBox").hidden = false;
+    renderSrd();
+  }
+  function srdTabs() { return SRD_TABS.filter(([k]) => k !== "monsters" || isDm()); }
+  function srdItems() {
+    const d = srdData(), f = srdF, words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const has = (x, extra) => words.every(w => (x.n + " " + (extra || "")).toLowerCase().includes(w));
+    if (srdTab === "monsters") return srdMonsters(f.q, "", "");
+    if (srdTab === "spells") return d.spells.filter(s => (f.lv === "" || s.lv === Number(f.lv)) && (!f.cls || s.cls.includes(f.cls)) && has(s, s.sch));
+    if (srdTab === "magic") return d.magic.filter(m => (!f.rar || m.rar === f.rar) && has(m, m.cat));
+    if (srdTab === "gear") return d.gear.filter(g => has(g, g.cat));
+    return d.conditions.filter(c => has(c));
+  }
+  function srdSub(x) {
+    if (srdTab === "monsters") return `${crLabel(x)} · ${x.type}`;
+    if (srdTab === "spells") return x.lv ? `${ORD(x.lv)} level` : "Cantrip";
+    if (srdTab === "magic") return x.rar || x.cat;
+    if (srdTab === "gear") return [x.cat, x.cost].filter(Boolean).join(" · ");
+    return "";
+  }
+  function renderSrd() {
+    const box = $("srdBox");
+    if (box.hidden) return;
+    if (!SRD) { box.innerHTML = `<div class="win narrow"><p>The SRD library isn't on this page. Refresh it.</p><button type="button" class="btn" data-close>OK</button></div>`; return; }
+    if (!srdNeed(renderSrd)) { box.innerHTML = `<div class="win narrow"><p>Opening the SRD library…</p></div>`; return; }
+    const d = srdData(), tabs = srdTabs();
+    if (!tabs.some(([k]) => k === srdTab)) srdTab = "spells";
+    let filters = "";
+    if (srdTab === "spells") {
+      const cls = [...new Set(d.spells.flatMap(s => s.cls))].sort();
+      filters = `<select data-f="lv" aria-label="Spell level"><option value="">Any level</option>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option value="${n}"${String(n) === srdF.lv ? " selected" : ""}>${n ? ORD(n) + " level" : "Cantrips"}</option>`).join("")}</select>
+        <select data-f="cls" aria-label="Class"><option value="">Any class</option>${cls.map(c => `<option${c === srdF.cls ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+    } else if (srdTab === "magic") {
+      filters = `<select data-f="rar" aria-label="Rarity"><option value="">Any rarity</option>${["common", "uncommon", "rare", "very rare", "legendary"].map(r => `<option${r === srdF.rar ? " selected" : ""}>${r}</option>`).join("")}</select>`;
+    }
+    box.innerHTML = `<div class="win srd-win">
+      <div class="row between"><h2 style="margin:0">SRD library</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>
+      <div class="seg srd-tabs">${tabs.map(([k, l]) => `<button type="button" data-srd-tab="${k}" class="${k === srdTab ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="row srd-bar"><input type="search" data-f="q" value="${esc(srdF.q)}" placeholder="Search" aria-label="Search">${filters}</div>
+      <div class="srd-cols"><ul class="srd-list" role="listbox"></ul><div class="srd-detail"></div></div>
+      <p class="muted tiny srd-credit">${esc(d.attribution)}</p></div>`;
+    srdFill();
+  }
+  function srdFill() {
+    const box = $("srdBox"), ul = box.querySelector(".srd-list");
+    if (!ul) return;
+    const list = srdItems(), shown = list.slice(0, 400);
+    if (!srdSel || !list.some(x => x.id === srdSel)) srdSel = list.length && innerWidth > 700 ? list[0].id : srdSel;
+    ul.innerHTML = shown.map(x => `<li><button type="button" data-srd-id="${x.id}" class="${x.id === srdSel ? "on" : ""}"><b>${esc(x.n)}</b><span class="muted small">${esc(srdSub(x))}</span></button></li>`).join("")
+      + (list.length ? "" : `<li class="muted small">Nothing matches.</li>`);
+    srdShow();
+  }
+  function srdShow() {
+    const box = $("srdBox"), el = box.querySelector(".srd-detail");
+    if (!el) return;
+    box.querySelectorAll("[data-srd-id]").forEach(b => b.classList.toggle("on", b.dataset.srdId === srdSel));
+    const d = srdData(), x = srdSel && (d[srdTab] || []).find(y => y.id === srdSel);
+    if (!x) { el.innerHTML = `<p class="muted">Pick something on the left.</p>`; return; }
+    const dm = isDm(), give = `<div class="row">${dm ? `<button type="button" class="btn small-btn" data-srd-item>Add to party items</button><button type="button" class="btn primary small-btn" data-srd-item="give">Add and give to the party</button>` : ""}</div>`;
+    if (srdTab === "monsters") {
+      const st = x.st, ab = ["STR", "DEX", "CON", "INT", "WIS", "CHA"];
+      el.innerHTML = `<h3>${esc(x.n)}</h3><p class="muted small">${esc(x.t)}</p>
+        <p class="small"><b>AC</b> ${x.ac} · <b>HP</b> ${x.hp} (${esc(x.hd)}) · <b>Speed</b> ${esc(st.speed)}</p>
+        <div class="stat-abil">${ab.map((a, i) => `<span>${a}<b>${st.abil[i]}</b><span>${sign(mod(st.abil[i]))}</span></span>`).join("")}</div>
+        ${[["Saving throws", st.saves], ["Skills", st.skills], ["Senses", st.senses], ["Languages", st.langs]].filter(r => r[1]).map(([k, v]) => `<p class="small"><b>${k}</b> ${esc(v)}</p>`).join("")}
+        <p class="small"><b>Challenge</b> ${esc(x.cr)} (${x.xp.toLocaleString()} XP)</p>
+        ${st.traits ? `<div class="small srd-lines">${st.traits.split("\n").map(l => { const i = l.indexOf(":"); return `<p>${i > 0 && i < 60 ? `<b>${esc(l.slice(0, i))}.</b>${diceChips(esc(l.slice(i + 1)), l.slice(0, i))}` : diceChips(esc(l), "")}</p>`; }).join("")}</div>` : ""}
+        <h4>Actions</h4><div class="small srd-lines">${st.actions.split("\n").map(l => { const m = l.match(/^(.*?)\s+([+-]\d+)\s+(\d+d\d+(?:[+-]\d+)?)\s+(\w+)\.\s*(.*)$/), c = l.indexOf(":");
+          return m ? `<p><b>${esc(m[1])}.</b> <button type="button" class="chip roll" data-d20="${m[2]}" data-label="${esc(m[1])} attack">${m[2]} to hit</button> ${diceChips(esc(m[5]), m[1] + " damage")}</p>`
+            : `<p>${c > 0 && c < 60 ? `<b>${esc(l.slice(0, c))}.</b>${diceChips(esc(l.slice(c + 1)), l.slice(0, c))}` : esc(l)}</p>`; }).join("")}</div>
+        <div class="row"><button type="button" class="btn primary small-btn" data-srd-place>Put it on the map</button></div>
+        <ul class="stat-rolls srd-rolls"></ul>`;
+    } else if (srdTab === "spells") {
+      const kind = x.lv ? `${ORD(x.lv)}-level ${x.sch.toLowerCase()}` : `${x.sch} cantrip`;
+      el.innerHTML = `<h3>${esc(x.n)}</h3><p class="muted small">${esc(kind)}${x.rit ? " (ritual)" : ""}</p>
+        <p class="small"><b>Casting time</b> ${esc(x.time)}<br><b>Range</b> ${esc(x.range)}<br><b>Components</b> ${esc(x.comp)}<br><b>Duration</b> ${x.conc ? "Concentration, " : ""}${esc(x.dur)}</p>
+        <div class="srd-lines">${paras(x.txt)}</div>${x.hl ? `<p><b>At higher levels.</b></p><div class="srd-lines">${paras(x.hl)}</div>` : ""}
+        <p class="muted small">${esc(x.cls.join(", "))}</p><ul class="stat-rolls srd-rolls"></ul>`;
+    } else if (srdTab === "conditions") {
+      el.innerHTML = `<h3>${esc(x.n)}</h3><ul class="srd-lines">${x.txt.split("\n").map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
+    } else if (srdTab === "gear") {
+      el.innerHTML = `<h3>${esc(x.n)}</h3><p class="muted small">${esc([x.cat, x.cost, x.wt ? x.wt + " lb" : ""].filter(Boolean).join(" · "))}</p>
+        ${x.info ? `<p class="small">${esc(x.info)}</p>` : ""}${paras(x.txt)}${give}<ul class="stat-rolls srd-rolls"></ul>`;
+    } else {
+      el.innerHTML = `<h3>${esc(x.n)}</h3><p class="muted small">${esc([x.cat, x.rar, x.att ? "requires attunement" : ""].filter(Boolean).join(", "))}</p>
+        <div class="srd-lines">${paras(x.txt)}</div>${give}<ul class="stat-rolls srd-rolls"></ul>`;
+    }
+    el.scrollTop = 0;
+  }
+  function srdAddItem(x, giveIt) {
+    const name = x.n.slice(0, 40), text = [srdTab === "magic" ? [x.cat, x.rar, x.att ? "requires attunement" : ""].filter(Boolean).join(", ") : [x.cat, x.cost].filter(Boolean).join(", "),
+      x.info || "", x.txt].filter(Boolean).join("\n\n").slice(0, 4000);
+    const before = new Set(itemList().map(i => i.id));
+    action("item_add", { item: { name, kind: "item", text } }, null);
+    if (giveIt) {
+      const wait = Date.now(), tick = setInterval(() => {
+        const it = itemList().find(i => !before.has(i.id) && i.name === name);
+        if (it) { clearInterval(tick); action("item_edit", { id: it.id, set: { given: true } }); }
+        else if (Date.now() - wait > 8000) clearInterval(tick);
+      }, 150);
+    }
+    note(giveIt ? `${name} given to the party (Items tab).` : `${name} added to the party's items, not given yet.`);
+  }
+  function srdRoll(label, txt) {
+    const ul = $("srdBox").querySelector(".srd-rolls");
+    if (!ul) return;
+    ul.insertAdjacentHTML("afterbegin", `<li class="new"><b>${txt.total}</b> ${esc(label)} <span class="muted small">${esc(txt.detail)}</span></li>`);
+    [...ul.children].slice(5).forEach(li => li.remove());
+    [...ul.children].slice(1).forEach(li => li.classList.remove("new"));
+  }
+  function initSrd() {
+    const box = $("srdBox");
+    $("srdBtn").addEventListener("click", () => openSrd());
+    box.addEventListener("click", e => {
+      if (e.target === box || e.target.closest("[data-close]")) return closeModal("srdBox");
+      const t = e.target.closest("[data-srd-tab]");
+      if (t) { srdTab = t.dataset.srdTab; srdSel = null; srdF = { ...srdF, lv: "", cls: "", rar: "" }; return renderSrd(); }
+      const pick = e.target.closest("[data-srd-id]");
+      if (pick) { srdSel = pick.dataset.srdId; return srdShow(); }
+      const d = srdData(), x = d && srdSel && (d[srdTab] || []).find(y => y.id === srdSel);
+      if (!x) return;
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.srdPlace != null) {
+        closeModal("srdBox");
+        libCat = "srd"; libArm = srdEntry(x);
+        setTool("lib");
+        return;
+      }
+      if (b.dataset.srdItem != null) return srdAddItem(x, b.dataset.srdItem === "give");
+      if (b.dataset.d20 != null) {
+        const r = 1 + Math.floor(Math.random() * 20), n = Number(b.dataset.d20);
+        return srdRoll(b.dataset.label, { total: r + n, detail: `${r} ${sign(n)}` });
+      }
+      if (b.dataset.dmg) { const r = rollExpr(b.dataset.dmg); return srdRoll(b.dataset.label, { total: r.total, detail: `${b.dataset.dmg}: ${r.detail}` }); }
+    });
+    box.addEventListener("input", e => { const k = e.target.dataset.f; if (k) { srdF[k] = e.target.value; srdFill(); } });
+    box.addEventListener("change", e => { const k = e.target.dataset.f; if (k && k !== "q") { srdF[k] = e.target.value; srdFill(); } });
+  }
+
   // ---- The Tokens tab ---------------------------------------------------------------------------
   function libEntries(cat) {
     if (cat !== "players") return (S.lib || []).filter(e => e.cat === cat).sort((a, b) => a.name.localeCompare(b.name));
     return Object.entries(S.names).filter(([q]) => !S.dms.includes(q))
       .map(([q, n]) => ({ id: "p:" + q, pid: q, name: n, c: colourOf(q), size: 1 }));
   }
-  const libFind = id => libEntries(id.startsWith("p:") ? "players" : (S.lib.find(e => e.id === id) || {}).cat || "").find(e => e.id === id);
+  const libFind = id => id.startsWith("srd:") ? srdEntry(SRD && SRD.monster(id.slice(4))) : libEntries(id.startsWith("p:") ? "players" : (S.lib.find(e => e.id === id) || {}).cat || "").find(e => e.id === id);
   function libSpot(sc, e, p) {
     const n = Math.max(1, e.size || 1), half = n > 1 ? (n - 1) / 2 : 0;
     return { x: Math.max(0, Math.min(sc.cols - n, Math.floor(p.x - half))), y: Math.max(0, Math.min(sc.rows - n, Math.floor(p.y - half))) };
@@ -2999,6 +3236,8 @@
     const tok = { name: same ? `${e.name} ${same + 1}` : e.name, c: e.c, size: e.size || 1, x, y, hp: e.mhp ?? null, mhp: e.mhp ?? null, ac: e.ac ?? null, init: e.init ?? null };
     for (const k of ["sight", "aura", "speed", "elev", "ac2", "img"]) if (e[k] != null) tok[k] = e[k];
     tok.stats = e.stats || statsOf(e.name);
+    if (e.model) tok.model = e.model;
+    if (e.srd && srdRollHp) tok.hp = tok.mhp = srdRollHpOf(e);
     if (!tok.stats) delete tok.stats;
     else if (tok.speed == null) tok.speed = parseInt(tok.stats.speed, 10) || null;
     if (libHidden) tok.hidden = true;
@@ -3030,7 +3269,11 @@
   function rollEncounter() {
     const c = encCfg(), n = encParty(), row = ENC_XP[Math.max(0, Math.min(19, c.lvl - 1))], di = Math.max(0, ENC_DIFFS.findIndex(d => d[0] === c.diff));
     const lo = row[di] * n, hi = (di < 3 ? row[di + 1] : row[3] * 1.6) * n;
-    const pool = (S.lib || []).filter(e => (e.cat === "enemy" || e.cat === "boss") && crXp(e) > 10).map(e => ({ e, xp: crXp(e) }));
+    let pool = (S.lib || []).filter(e => (e.cat === "enemy" || e.cat === "boss") && crXp(e) > 10).map(e => ({ e, xp: crXp(e) }));
+    if (encSrd) {                                  // the whole SRD bestiary, leaving out anything too strong on its own
+      if (!srdNeed(() => note("SRD monsters loaded. Roll again."))) { note("Loading the SRD monsters…"); return null; }
+      pool = srdData().monsters.filter(m => m.xp > 10 && m.xp <= hi / 2).map(m => ({ e: srdEntry(m), xp: m.xp }));
+    }
     if (!pool.length) { note("No enemies with a challenge rating in the Tokens tab. Add some with stat blocks first."); return null; }
     const score = g => { const cnt = g.reduce((a, x) => a + x.n, 0); return g.reduce((a, x) => a + x.xp * x.n, 0) * encMult(cnt); };
     const fits = [];
@@ -3039,7 +3282,8 @@
       const a = pool[Math.floor(Math.random() * pool.length)];
       const g = [{ ...a, n: 1 }];
       if (pool.length > 1 && Math.random() < 0.45) {         // sometimes a leader plus their minions
-        const b = pool[Math.floor(Math.random() * pool.length)];
+        const kin = encSrd ? pool.filter(x => x.e.srd.type === a.e.srd.type) : pool;   // SRD groups stick to one creature type
+        const b = kin[Math.floor(Math.random() * kin.length)];
         if (b.e.id !== a.e.id) g.push({ ...b, n: 1 + Math.floor(Math.random() * 4) });
       }
       g[0].n = 1 + Math.floor(Math.random() * (g.length > 1 ? 2 : 8));
@@ -3086,6 +3330,11 @@
     wrap.querySelector("[data-lvl]").addEventListener("change", ev => set({ lvl: ev.target.value }));
     wrap.querySelector("[data-size]").addEventListener("change", ev => set({ size: ev.target.value || 0 }));
     wrap.append(seg(ENC_DIFFS, c.diff, v => { S.enc = { ...c, diff: v }; set({ diff: v }); }));
+    const all = document.createElement("label");
+    all.className = "check small";
+    all.innerHTML = `<input type="checkbox" ${encSrd ? "checked" : ""}> Pick from every SRD monster, not just my list`;
+    all.querySelector("input").addEventListener("change", ev => { encSrd = ev.target.checked; localStorage.setItem("ace-tt-srd-enc", encSrd ? "1" : "0"); renderToolOpts(); });
+    wrap.append(all);
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn primary small-btn";
@@ -3099,7 +3348,7 @@
     });
     wrap.append(b);
     if (libArm && libArm.enc) wrap.append(p(`Rolled: ${esc(libArm.name)}. Click where they should be, or roll again.`));
-    else wrap.append(p("Uses the enemies and bosses on your list that have a challenge rating. You can also right-click an empty square."));
+    else wrap.append(p(encSrd ? "Picks from the SRD monsters (one creature type a fight). You can also right-click an empty square." : "Uses the enemies and bosses on your list that have a challenge rating. You can also right-click an empty square."));
     box.append(wrap);
   }
   function renderLib(box, p) {
@@ -3107,6 +3356,7 @@
     if (!sc) return;
     const keep = box.scrollTop;
     box.append(seg(LIB_TABS, libCat, v => { libCat = v; libArm = null; }));
+    if (libCat === "srd") { renderSrdLib(box, p); box.scrollTop = keep; return; }
     const list = libEntries(libCat);
     const grid = document.createElement("div");
     grid.className = "tt-lib";
@@ -3613,7 +3863,7 @@
       h += `<div class="hpbar"><i style="width:${f * 100}%"></i><b>${t.hp ?? "?"} / ${t.mhp ?? "?"} HP</b></div>`;
     } else if (t.look) h += `<p class="small">Looks <span class="look ${t.look}">${t.look}</span></p>`;
     if (can) h += hpRow();
-    if (t.conds.length) h += `<div class="conds">${t.conds.map(c => `<button type="button" class="chip on" data-cond="${c}"${can ? ` title="Click to remove"` : " disabled"}>${c}</button>`).join("")}</div>`;
+    if (t.conds.length) h += `<div class="conds">${t.conds.map(c => `<button type="button" class="chip on" data-cond="${c}" title="${esc(condRule(c))}${can ? "Click to remove" : ""}"${can ? "" : " disabled"}>${c}</button>`).join("")}</div>`;
     if (can) {
       h += `<details data-sec="conds"><summary>Conditions</summary><div class="conds">${S.conditions.map(c => `<button type="button" class="chip${t.conds.includes(c) ? " on" : ""}" data-cond="${c}">${c}</button>`).join("")}</div></details>
         <details data-sec="stats"><summary>Stats, size and look</summary>
@@ -3634,6 +3884,7 @@
           <div class="row"><label class="check"><input type="checkbox" data-k="hidden"${t.hidden ? " checked" : ""}> Hidden from players</label>
             <label class="check"><input type="checkbox" data-k="showhp"${t.showhp ? " checked" : ""}> Players see its HP</label></div>
           <div class="row"><label class="small muted">Moved by <select data-k="owner"><option value="">DM only</option>${people.map(([q, n]) => `<option value="${q}"${t.owner === q ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+            <label class="small muted" title="Which creature it is in the Hangout's 3D Walk-in Dungeon (Guess = from its name)">3D look <select data-k="model">${SRD_KINDS.map(k => `<option value="${k}"${(t.model || "") === k ? " selected" : ""}>${k ? k[0].toUpperCase() + k.slice(1) : "Guess"}</option>`).join("")}</select></label>
             <label class="small muted extra">Sheet <select data-k="char"><option value="">None</option>${S.chars.map(c => `<option value="${c.id}"${t.char === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label></div>
           ${t.owner || t.char ? "" : `<label class="small muted tt-stack">How they talk (only you see it)<input data-k="voice" maxlength="150" value="${esc(t.voice || "")}" placeholder="Gruff, short sentences, calls everyone 'friend'"></label>`}
           <label class="small muted">Note<textarea data-k="note" rows="2" maxlength="500" placeholder="Only DMs and whoever moves it see this">${esc(t.note || "")}</textarea></label>
@@ -3757,6 +4008,7 @@
     renderStats();
   }
   function openStats(id) {
+    srdNeed(renderStats);
     statTok = id;
     statEdit = !(tokenById(id) || {}).stats;
     statRolls = [];
@@ -3773,7 +4025,7 @@
     if (statEdit || !st) {
       const s0 = st || { speed: t.speed ? t.speed + " " + unit() : "30 ft", abil: [10, 10, 10, 10, 10, 10], skills: "", saves: "", senses: "", langs: "", cr: "", traits: "", actions: "" };
       box.innerHTML = `<form class="win stat" autocomplete="off">${head}
-        <label class="field">Start from a ready-made monster<select name="ready"><option value="">Pick one to fill it in…</option>${MONSTERS.map(m => `<option value="${esc(m[0])}">${esc(m[0])}</option>`).join("")}</select></label>
+        <label class="field">Start from a ready-made monster<select name="ready"><option value="">Pick one to fill it in…</option>${MONSTERS.map(m => `<option value="${esc(m[0])}">${esc(m[0])}</option>`).join("")}${srdData() ? `<optgroup label="SRD monsters">${srdData().monsters.map(m => `<option value="srd:${m.id}">${esc(m.n)} (CR ${esc(m.cr)})</option>`).join("")}</optgroup>` : ""}</select></label>
         <div class="stat-abil">${ABBR.map((a, i) => `<label>${a}<input type="number" name="a${i}" min="1" max="30" value="${s0.abil[i]}"></label>`).join("")}</div>
         <div class="form-grid">
           <label class="field">Speed<input name="speed" value="${esc(s0.speed)}" placeholder="30 ft, fly 60 ft"></label>
@@ -3801,13 +4053,13 @@
     }).join("");
     const actions = (st.actions || "").split("\n").filter(Boolean).map(l => {
       const m = l.match(/^(.*?)\s+([+-]\d+)\s+(\d+d\d+(?:\s*[+-]\s*\d+)?)\s*(.*)$/);
-      if (!m) return `<li>${esc(l)}</li>`;
+      if (!m) { const c = l.indexOf(":"); return `<li>${diceChips(esc(l), c > 0 && c < 60 ? l.slice(0, c) : "")}</li>`; }
       return `<li><b>${esc(m[1])}</b> <button type="button" class="chip roll" data-d20="${m[2]}" data-label="${esc(m[1])} attack">${esc(m[2])} to hit</button>
         <button type="button" class="chip roll" data-dmg="${esc(m[3].replace(/\s+/g, ""))}" data-label="${esc(m[1])} damage">${esc(m[3])}</button> <span class="muted">${esc(m[4])}</span></li>`;
     }).join("");
     const traits = (st.traits || "").split("\n").filter(Boolean).map(l => {
       const i = l.indexOf(":");
-      return `<p>${i > 0 && i < 40 ? `<b>${esc(l.slice(0, i))}.</b>${esc(l.slice(i + 1))}` : esc(l)}</p>`;
+      return `<p>${i > 0 && i < 60 ? `<b>${esc(l.slice(0, i))}.</b>${diceChips(esc(l.slice(i + 1)), l.slice(0, i))}` : diceChips(esc(l), "")}</p>`;
     }).join("");
     box.innerHTML = `<div class="win stat">${head}
       <p class="muted small">${t.ac != null ? `AC ${t.ac} · ` : ""}${t.mhp != null ? `HP ${t.hp ?? "?"} / ${t.mhp} · ` : ""}Speed ${esc(st.speed || "?")}${st.cr ? ` · Challenge ${esc(st.cr)}` : ""}</p>
@@ -3841,7 +4093,8 @@
     });
     box.addEventListener("change", e => {
       if (e.target.name !== "ready" || !e.target.value) return;
-      const st = statsOf(e.target.value), F = e.target.form.elements;
+      const sm = e.target.value.startsWith("srd:") && SRD && SRD.monster(e.target.value.slice(4));
+      const st = sm ? { ...sm.st } : statsOf(e.target.value), F = e.target.form.elements;
       if (!st) return;
       st.abil.forEach((v, i) => { F["a" + i].value = v; });
       for (const k of ["speed", "cr", "skills", "saves", "senses", "langs", "traits", "actions"]) F[k].value = st[k];
@@ -4811,6 +5064,7 @@
   function init() {
     document.body.classList.toggle("extras", EXTRAS);
     initStats();
+    initSrd();
     document.querySelectorAll(".tt-tools [data-tool]").forEach(b => b.addEventListener("click", () => setTool(b.dataset.tool)));
     const MODE_ICON = {"play": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><polyline points=\"14.5 17.5 3 6 3 3 6 3 17.5 14.5\"/> <line x1=\"13\" x2=\"19\" y1=\"19\" y2=\"13\"/> <line x1=\"16\" x2=\"20\" y1=\"16\" y2=\"20\"/> <line x1=\"19\" x2=\"21\" y1=\"21\" y2=\"19\"/> <polyline points=\"14.5 6.5 18 3 21 3 21 6 17.5 9.5\"/> <line x1=\"5\" x2=\"9\" y1=\"14\" y2=\"18\"/> <line x1=\"7\" x2=\"4\" y1=\"17\" y2=\"20\"/> <line x1=\"3\" x2=\"5\" y1=\"19\" y2=\"21\"/></svg>", "map": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/></svg>", "script": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/></svg>", "tokens": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/> <circle cx=\"9\" cy=\"7\" r=\"4\"/> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/> <path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg>"};   // Lucide icons (ISC licence, see dnd/CREDITS.md)
     $("modeBar").innerHTML = MODES.map(([m, label]) => `<button type="button" data-mode="${m}" title="${label}">${MODE_ICON[m]}<span class="lbl">${label}</span></button>`).join("");

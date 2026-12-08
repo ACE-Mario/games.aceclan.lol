@@ -33,3 +33,16 @@ Tokens without a picture show an icon from **game-icons.net** (https://game-icon
 token's name (goblin, wolf, priest...) or chosen on the token card. The icons are by Lorc, Delapouite and the other
 game-icons.net contributors, under **CC BY 3.0** (https://creativecommons.org/licenses/by/3.0/). They are copied
 into `icons.js` (from the @iconify-json/game-icons package) as SVG paths, coloured to fit each token.
+
+## D&D rules library (SRD 5.1)
+
+The SRD monsters in the Tokens tab, the **Rules** book (spells, conditions, equipment, magic items) and their stat blocks
+come from the System Reference Document 5.1. Only SRD 5.1 material is used: nothing from the published books.
+
+This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and
+available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative
+Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+The data was built by `srd/build_srd.py` from the `dnd5-srd` npm package (MIT, a JSON copy of the SRD) and the
+`@opencharacter/5e-srd-5.1` npm package (CC BY 4.0, magic item text). Stat blocks are lightly reformatted for the
+Tabletop (one trait or action a line); the rules text is otherwise as written in the SRD. See `srd/LICENSE.md`.

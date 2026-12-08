@@ -14,7 +14,7 @@
 // The room itself is a small stone entrance hall (door back to the Hallway, a model of the map on a plinth, and an
 // archway into the level). The level is built north of it, far enough away that the hall's walls hide it.
 
-import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208k";
+import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208srd";
 import { makeDice } from "./dungeon/dice.js?v=20261208k";
 
 const CELL = 2.0;                 // metres per map square
@@ -1055,6 +1055,48 @@ export default {
       send("tok_add", { sc: sc.id, tok: { name, x: Math.max(0, Math.min(sc.cols - 1, x)), y: Math.max(0, Math.min(sc.rows - 1, y)), c: "#3e7bfa" } });
       kit.toast("Your token is on the map. Walking moves it now.", 4000);
     }
+    // The SRD 5.1 bestiary (CC BY 4.0, together/dnd/srd): the DM drops a monster next to themselves, with HP, AC, stat
+    // block and 3D look (the same data as the Tabletop's Tokens tab)
+    function srdLib() {
+      if (window.ACE_SRD) return window.ACE_SRD.load();
+      return new Promise((ok, no) => {
+        const s = document.createElement("script");
+        s.src = "../together/dnd/srd/srd.js?v=20261208";
+        s.onload = () => window.ACE_SRD.load().then(ok, no);
+        s.onerror = no;
+        document.head.appendChild(s);
+      });
+    }
+    function srdPick() {
+      const sc = curScene();
+      if (!sc || !st.S || !st.S.dm) return;
+      const p = kit.panel({ title: "SRD monsters", html: `<div class="dg-col"><input type="search" class="dg-srd-q" placeholder="Search: goblin, owlbear, dragon…" aria-label="Search SRD monsters">
+        <div class="dg-srd-list"><p class="muted">Opening the SRD library…</p></div>
+        <label class="muted"><input type="checkbox" class="dg-srd-hide"> Hidden from players</label>
+        <p class="muted" style="margin:2px 0 0;font-size:.75em">From the SRD 5.1 by Wizards of the Coast, CC BY 4.0.</p></div>` });
+      const list = p.el.querySelector(".dg-srd-list"), q = p.el.querySelector(".dg-srd-q");
+      let data = null;
+      const fill = () => {
+        if (!data) return;
+        const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const hits = data.monsters.filter(m => w.every(x => (m.n + " " + m.t).toLowerCase().includes(x)))
+          .sort((a, b) => (b.n.toLowerCase().startsWith(w.join(" ")) - a.n.toLowerCase().startsWith(w.join(" "))) || a.n.localeCompare(b.n)).slice(0, 30);
+        list.innerHTML = hits.map(m => `<button type="button" class="btn ghost dg-srd-m" data-id="${m.id}"><b>${esc(m.n)}</b> <span class="muted">CR ${esc(m.cr)} · HP ${m.hp} · AC ${m.ac}</span></button>`).join("") || `<p class="muted">Nothing matches.</p>`;
+      };
+      srdLib().then(d => { data = d; fill(); q.focus(); }, () => { list.innerHTML = `<p class="muted">The SRD library didn't load.</p>`; });
+      q.addEventListener("input", fill);
+      q.addEventListener("keydown", e => e.stopPropagation());       // typing a name shouldn't walk you around
+      list.addEventListener("click", e => {
+        const b = e.target.closest(".dg-srd-m"), m = b && window.ACE_SRD.monster(b.dataset.id), me = engine && engine.player;
+        if (!m || !me) return;
+        const [x, y] = cellOf(me.x, me.z), size = Math.max(1, Math.round(m.size));
+        const same = (sc.tokens || []).filter(t => t.name.replace(/\s+\d+$/, "") === m.n).length;
+        send("tok_add", { sc: sc.id, tok: { name: same ? `${m.n} ${same + 1}` : m.n, c: m.c, size: m.size, hp: m.hp, mhp: m.hp, ac: m.ac,
+          speed: parseInt(m.st.speed, 10) || null, stats: m.st, model: m.model, hidden: p.el.querySelector(".dg-srd-hide").checked,
+          x: Math.max(0, Math.min(sc.cols - size, x + 1)), y: Math.max(0, Math.min(sc.rows - size, y)) } });
+        kit.toast(`${m.n} is next to you.`, 2500);
+      });
+    }
     function dmPanel() {
       const S = st.S, sc = curScene();
       if (!S || !S.dm || !sc) return;
@@ -1062,6 +1104,7 @@ export default {
       const p = kit.panel({ title: "DM tools", html: `
         <div class="dg-acts dg-col">
           <button type="button" class="btn ghost" data-do="scene">Walk another scene…</button>
+          <button type="button" class="btn ghost" data-do="srd">Put down an SRD monster…</button>
           ${sc.id !== S.active ? `<button type="button" class="btn primary" data-do="party">Move the party to ${esc(sc.name)}</button>` : ""}
           ${sc.fog ? `<button type="button" class="btn ghost" data-do="fogon">Show the players this whole map</button><button type="button" class="btn ghost" data-do="fogoff">Cover it all with fog again</button>` : ""}
           ${wt ? `<button type="button" class="btn ghost" data-do="stop">Stop walking as ${esc(wt.name)}</button>` : ""}
@@ -1072,6 +1115,7 @@ export default {
         if (!b) return;
         const k = b.dataset.do;
         if (k === "scene") { p.close(); setTimeout(pickScene, 50); return; }
+        if (k === "srd") { p.close(); setTimeout(srdPick, 50); return; }
         if (k === "party") { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Yes, move everyone to ${sc.name}`; return; } send("scene_show", { sc: sc.id }); }
         if (k === "fogon") send("fog_all", { sc: sc.id, show: true });
         if (k === "fogoff") send("fog_all", { sc: sc.id, show: false });

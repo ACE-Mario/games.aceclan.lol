@@ -32,7 +32,20 @@ const KINDS = [
   [/\b(orcs?|hobgoblins?|bugbears?|gnolls?)\b/, "orc"],
   [/\b(ogres?|trolls?|ettins?|minotaurs?|(hill|stone|frost|fire|cloud|storm) giants?)\b/, "ogre"],
   [/\b(dwarf|dwarves|dwarfs|duergar)\b/, "dwarf"],
+  [/\b(devils?|demons?|fiends?|imps?|balor|succubus|incubus)\b/, "demon"],
+  [/\b(angels?|devas?|planetar|solar)\b/, "angel"],
+  [/\b(vampires?)\b/, "vampire"],
+  [/\b(hags?|witch|witches)\b/, "hag"],
+  [/\b(lizardfolk|kobold|sahuagin|kuo-toa|yuan-ti)\b/, "lizard"],
+  [/\b(sharks?|fish|eels?|piranhas?|quippers?)\b/, "fish"],
+  [/\b(treants?|trees?|shrubs?|blights?|shambling mound)\b/, "tree"],
+  [/\b(mephits?|azers?|salamanders?|djinni|efreeti)\b/, "elemental"],
+  [/\b(aboleths?|krakens?|octopus|tentacles?|grick|roper|gibbering)\b/, "aberration"],
 ];
+// Every kind a token's "model" field may name (set by the Tabletop's SRD library, or the DM's "3D look" picker)
+export const KIND_NAMES = ["person", "goblin", "orc", "dwarf", "lizard", "hag", "vampire", "ogre", "skeleton", "zombie", "ghost", "demon", "angel",
+  "dragon", "wolf", "cat", "bear", "boar", "horse", "rat", "bat", "bird", "snake", "spider", "beetle", "fish", "ooze", "shroom", "tree",
+  "elemental", "golem", "aberration", "mimic", "marker"];
 const LOOKS = {   // [skin, scale, style, hat]
   goblin: ["#7bb33a", 0.68, "spiky", "none"],
   orc: ["#6b8f4e", 1.12, "buzz", "none"],
@@ -40,6 +53,11 @@ const LOOKS = {   // [skin, scale, style, hat]
   skeleton: ["#e9e4d4", 1.0, "buzz", "none"],
   zombie: ["#8fa38a", 1.0, "curly", "none"],
   dwarf: ["#e0ac69", 0.8, "beard", "none"],
+  lizard: ["#5f8f4a", 1.0, "buzz", "none"],
+  hag: ["#7d9a6a", 0.95, "curly", "none"],
+  vampire: ["#e9e2e4", 1.0, "tied", "none"],
+  demon: ["#a8322a", 1.15, "buzz", "none"],
+  angel: ["#f3d9a4", 1.15, "bob", "none"],
   person: [null, 1.0, null, null],
 };
 const SKINS = ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524", "#5c3a21"];
@@ -48,6 +66,7 @@ const STYLES = ["curly", "beard", "spiky", "specs", "buzz", "buns", "beanie", "b
 export function kindOf(t) {
   const n = String(t.name || "").toLowerCase();
   if (/^dm\b|^dm:/.test(n)) return "marker";
+  if (t.model && KIND_NAMES.includes(t.model)) return t.model;
   for (const [re, k] of KINDS) if (re.test(n)) return k;
   return "person";
 }
@@ -69,10 +88,21 @@ export function makeCreature(THREE, t, { shadows = true } = {}) {
     a.group.scale.setScalar(s);
     a.tag.visible = false;                       // the dungeon draws its own name tags (with HP)
     group.add(a.group);
+    const extra = [];
+    if (kind === "demon" || kind === "angel" || kind === "vampire") {
+      const X = (geo, c, o) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, flatShading: true, ...o }); const me = new THREE.Mesh(geo, m); me.castShadow = shadows; a.group.add(me); extra.push(me); return me; };
+      if (kind === "demon") for (const sd of [-1, 1]) { const h = X(new THREE.ConeGeometry(0.06, 0.32, 6), "#2a1a14"); h.position.set(sd * 0.14, 1.95, 0.02); h.rotation.z = -sd * 0.45; }
+      if (kind === "angel") { const r = X(new THREE.TorusGeometry(0.17, 0.025, 6, 20), "#ffe58a", { emissive: "#ffcf3a", emissiveIntensity: 0.9 }); r.position.set(0, 2.08, 0); r.rotation.x = Math.PI / 2; }
+      if (kind !== "vampire") for (const sd of [-1, 1]) {
+        const w = X(new THREE.ConeGeometry(0.45, 1.1, 3), kind === "angel" ? "#f4f1e8" : "#3a1414");
+        w.position.set(sd * 0.42, 1.35, -0.22); w.rotation.z = sd * 1.15; w.scale.z = 0.1;
+      }
+      if (kind === "vampire") { const c = X(new THREE.ConeGeometry(0.45, 1.3, 10, 1, true), "#1a0d14", { side: THREE.DoubleSide }); c.position.set(0, 0.95, -0.06); }
+    }
     out.avatar = a;
     out.height = 1.9 * s;
     out.setMoving = (m, dt) => a.update(dt, m * 4.6, 0, {});
-    out.dispose = () => a.dispose();
+    out.dispose = () => { a.dispose(); for (const m of extra) { m.geometry.dispose(); m.material.dispose(); } };
     return out;
   }
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, flatShading: true, ...o });
@@ -217,11 +247,57 @@ export function makeCreature(THREE, t, { shadows = true } = {}) {
       for (const s of [-1, 1]) add(S(0.05), eye, s * 0.1, 0.65, 0.18);
       h = 1.5; break;
     }
+    case "fish": {
+      const c = M(/shark/i.test(t.name) ? "#6f7f8c" : "#4a7a8c");
+      add(S(0.4, 1), c, 0, 0.9, 0).scale.set(0.6, 0.7, 1.6);
+      const tail = add(new THREE.ConeGeometry(0.3, 0.5, 3), c, 0, 0.9, -0.75); tail.rotation.x = Math.PI / 2; tail.scale.z = 0.25;
+      add(new THREE.ConeGeometry(0.15, 0.35, 3), c, 0, 1.3, -0.05).scale.z = 0.3;
+      for (const sd of [-1, 1]) { add(S(0.045), eye, sd * 0.18, 1.0, 0.45); legs.push(add(new THREE.ConeGeometry(0.1, 0.3, 3), c, sd * 0.25, 0.8, 0.15)); }
+      legs.push(tail);
+      out.flying = true;
+      h = 1.5; break;
+    }
+    case "tree": {
+      const bark = M("#5a4330"), leaf = M(/blight|shambling/i.test(t.name) ? "#4d5a2c" : "#3f7a35");
+      const g = new THREE.Group(); g.scale.setScalar(Math.max(1, size * 0.8)); group.add(g);
+      add(C(0.28, 1.6, 7, 0.2), bark, 0, 0.8, 0, g);
+      add(S(0.75, 1), leaf, 0, 2.0, 0, g).scale.set(1, 0.85, 1);
+      add(S(0.45, 1), leaf, 0.4, 1.7, 0.2, g);
+      for (const sd of [-1, 1]) { add(S(0.06), eye, sd * 0.1, 1.25, 0.24, g); const arm = add(C(0.08, 0.9, 5, 0.05), bark, sd * 0.45, 1.2, 0, g); arm.rotation.z = sd * 0.9; legs.push(arm); }
+      h = 2.8 * Math.max(1, size * 0.8); break;
+    }
+    case "elemental": {
+      const n = String(t.name || "").toLowerCase();
+      const col = /fire|magma|efreeti|salamander|azer/.test(n) ? "#ff7a1a" : /water|steam|ice/.test(n) ? "#3aa0ff" : /air|dust|djinni|stalker/.test(n) ? "#cfe6f2" : /earth|mud/.test(n) ? "#8a6a46" : "#9a7bff";
+      const glow = M(col, { emissive: col, emissiveIntensity: /earth|mud/.test(n) ? 0.1 : 0.7, transparent: true, opacity: 0.85 });
+      const g = new THREE.Group(); g.scale.setScalar(Math.max(1, size * 0.75)); group.add(g);
+      const bits = [];
+      for (let i = 0; i < 7; i++) bits.push(add(S(0.42 - i * 0.04, 0), glow, 0, 0.35 + i * 0.3, 0, g));
+      for (const sd of [-1, 1]) add(S(0.06), M("#fff", { emissive: "#fff", emissiveIntensity: 1 }), sd * 0.12, 1.95, 0.24, g);
+      out.swirl = bits;
+      h = 2.4 * Math.max(1, size * 0.75); break;
+    }
+    case "aberration": {
+      const skin = M(tint !== "#e5484d" ? tint : "#6d4a8a", { roughness: 0.4 });
+      const g = new THREE.Group(); g.scale.setScalar(Math.max(1, size * 0.75)); group.add(g);
+      add(S(0.6, 1), skin, 0, 1.1, 0, g).scale.set(1, 0.85, 1.1);
+      for (let i = 0; i < 5; i++) add(S(0.06 + (i % 2) * 0.03), eye, Math.sin(i * 1.3) * 0.35, 1.2 + Math.cos(i * 2.1) * 0.25, 0.52, g);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2, tn = add(C(0.08, 1.0, 5, 0.03), skin, Math.cos(a) * 0.4, 0.45, Math.sin(a) * 0.4, g);
+        tn.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); legs.push(tn);
+      }
+      h = 1.9 * Math.max(1, size * 0.75); break;
+    }
     default: {                                    // a DM marker: a glowing pin only the DM is likely to see
       add(new THREE.ConeGeometry(0.25, 0.7, 4), M("#b197fc", { emissive: "#845ef7", emissiveIntensity: 0.8 }), 0, 1.2, 0).rotation.x = Math.PI;
       add(S(0.22, 1), M("#b197fc", { emissive: "#845ef7", emissiveIntensity: 0.8 }), 0, 1.6, 0);
       h = 1.9;
     }
+  }
+  if (size > 1 && ["rat", "wolf", "cat", "boar", "bear", "horse", "bat", "bird", "snake", "beetle", "ghost", "mimic", "shroom", "fish"].includes(kind)) {
+    const k = Math.min(3, 0.55 + size * 0.5);     // big beasts (a giant boar, a roc, a purple worm) come out bigger
+    for (const c of group.children) { c.position.multiplyScalar(k); c.scale.multiplyScalar(k); }
+    h *= k;
   }
   out.height = h;
   let ph = Math.random() * 6;
@@ -233,6 +309,7 @@ export function makeCreature(THREE, t, { shadows = true } = {}) {
     });
     if (out.flying) group.children.forEach(c => { if (c.isMesh) c.position.y += Math.sin(ph * 1.5) * 0.002; });
     if (out.blob) out.blob.scale.set(1 + Math.sin(ph) * 0.05, 0.75 - Math.sin(ph) * 0.05, 1 + Math.sin(ph) * 0.05);
+    if (out.swirl) out.swirl.forEach((b, i) => { b.position.x = Math.sin(ph * 0.8 + i) * 0.12; b.position.z = Math.cos(ph * 0.8 + i) * 0.12; b.rotation.y += dt * (1 + i * 0.3); });
     if (out.lid) out.lid.rotation.x = -0.15 - Math.max(0, Math.sin(ph * 0.7)) * 0.35;
   };
   out.dispose = () => {
