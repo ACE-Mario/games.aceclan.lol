@@ -445,3 +445,32 @@ body.stage-fit #boardView.layout { padding-block: 10px 0; }
 @media (prefers-reduced-motion: reduce) { .spectate-bar .t b::before { animation: none; } }
 .tag.spectator { background: transparent; padding: 0 2px; }
 body.ace-spectating #grid button { pointer-events: none; }
+
+/* Marks, turn clock, clue history (Dec 8) */
+.card .marks { position: absolute; left: 50%; top: 3px; translate: -50% 0; max-width: 60%; padding: 2px 7px; border-radius: 999px; z-index: 3; font: 700 .62rem/1.2 var(--body, inherit); letter-spacing: .3px;
+  color: #2a1d00; background: #ffc53d; box-shadow: 0 2px 6px rgba(0,0,0,.4); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-transform: none; }
+.card.revealed .marks, .card .marks:empty { display: none; }
+#grid .card.marked:not(.revealed) { box-shadow: 0 0 0 3px #ffc53d, 0 8px 18px rgba(0,0,0,.45); }
+#grid .card.my-mark:not(.revealed) { box-shadow: 0 0 0 3px #ffc53d, 0 0 18px rgba(255,197,61,.55); }
+.card .mark-btn { position: absolute; bottom: 3px; right: 5px; z-index: 3; font-size: .8rem; line-height: 1; padding: 3px; border-radius: 6px; opacity: 0;
+  cursor: pointer; transition: opacity .15s, transform .15s; filter: grayscale(.4); }
+.card.markable .mark-btn { opacity: .55; }
+.card.markable:hover .mark-btn, .card.my-mark .mark-btn { opacity: 1; filter: none; }
+.card.markable .mark-btn:hover { transform: scale(1.25); }
+.card.revealed .mark-btn { display: none; }
+.turn-clock { margin-left: 12px; padding: 3px 10px; border-radius: 999px; font: 700 .95rem/1 var(--display); letter-spacing: 1px;
+  background: conic-gradient(rgba(255,255,255,.22) calc(var(--p, 1) * 360deg), rgba(255,255,255,.06) 0); color: var(--text); }
+.turn-clock.low { color: #fff; background: conic-gradient(#e5484d calc(var(--p, 1) * 360deg), rgba(229,72,77,.25) 0); animation: clock-pulse 1s infinite; }
+@keyframes clock-pulse { 50% { transform: scale(1.08); } }
+.clue-history { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.07); }
+.clue-history h3 { margin: 0 0 6px; font: 700 .75rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.clue-history ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow: auto; }
+.clue-history li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 10px; background: rgba(255,255,255,.05); border-left: 3px solid; font-size: .8rem; }
+.clue-history li.red { border-left-color: #e5484d; } .clue-history li.purple { border-left-color: #8e4ec6; }
+.clue-history li b { font: 700 .82rem/1 var(--display); letter-spacing: 1px; margin-right: 2px; }
+.clue-history .pick { padding: 1px 6px; border-radius: 6px; font-size: .72rem; text-transform: uppercase; background: rgba(255,255,255,.08); }
+.clue-history .pick.red { background: rgba(229,72,77,.35); } .clue-history .pick.purple { background: rgba(142,78,198,.4); }
+.clue-history .pick.neutral { background: rgba(200,190,170,.25); } .clue-history .pick.bomb { background: #111; color: #ff8b8f; }
+@media (prefers-reduced-motion: reduce) { .turn-clock.low { animation: none; } }
+#boardView .card.long .word { font-size: .8em; letter-spacing: .5px; } #boardView .card.xlong .word { font-size: .64em; letter-spacing: 0; }
+#boardView .card .word { word-break: keep-all; overflow-wrap: normal; }
