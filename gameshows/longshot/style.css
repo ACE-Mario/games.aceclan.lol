@@ -147,3 +147,31 @@
 @media (prefers-reduced-motion: reduce) {
   .ls-card, .ls-tile, .ls-sofar li, .ls-who .avatar, .ls-tower.zero .ls-readout, .ls-tower.zero .ls-tube, .ls-tower.miss .ls-readout, .ls-card.zero .ls-verdict { animation: none; }
 }
+
+/* ---- The Jackpot --------------------------------------------------------------------------- */
+.packs .jp-tag { background: linear-gradient(180deg, #ffe08a, #f2b632); color: #2b1a00; font-weight: 800; }
+.ls-jp { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 4px 4px; text-align: center; }
+.jp-plate { display: inline-flex; flex-direction: column; align-items: center; padding: 10px 34px 12px; border-radius: 16px;
+  background: radial-gradient(120% 140% at 50% 0%, #4a3410, #1d1405 70%); border: 2px solid var(--ls-gold);
+  box-shadow: 0 0 0 4px rgba(0,0,0,.4), 0 0 40px rgba(255,210,90,.35), inset 0 0 24px rgba(255,210,90,.18); }
+.jp-plate small { font: 700 12px/1 Inter, system-ui, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #ffe3a0; }
+.jp-plate b { font: 800 clamp(40px, 6vw, 64px)/1 Rajdhani, Inter, sans-serif; color: var(--ls-gold); letter-spacing: .02em;
+  text-shadow: 0 0 22px rgba(255,210,90,.6); font-variant-numeric: tabular-nums; }
+.jp-plate.won { animation: ls-pop .7s cubic-bezier(.2,1.6,.4,1); box-shadow: 0 0 0 4px rgba(0,0,0,.4), 0 0 80px rgba(255,210,90,.7); }
+.jp-line { margin: 0; max-width: 620px; color: #e4dcff; font-size: clamp(14px, 1.6vw, 17px); line-height: 1.45; }
+.jp-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.jp-cat { display: flex; flex-direction: column; gap: 6px; padding: 16px 14px; border-radius: 14px; text-align: left; color: #fff;
+  background: linear-gradient(180deg, rgba(64,226,207,.16), rgba(20,16,40,.9)); border: 1px solid rgba(64,226,207,.45); font: inherit; }
+button.jp-cat { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+button.jp-cat:hover, button.jp-cat:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(64,226,207,.3); outline: none; }
+.jp-cat small { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: #6fe9da; font-weight: 700; }
+.jp-cat b { font: 700 20px/1.15 Rajdhani, Inter, sans-serif; }
+.jp-cat span { font-size: 13px; color: #c9c1e8; line-height: 1.35; }
+.jp-form { display: grid; gap: 10px; width: min(560px, 100%); }
+.jp-slot { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 10px; }
+.jp-slot b { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ls-gold); color: #241600; font: 800 18px/1 Rajdhani, Inter, sans-serif; }
+.jp-slot input { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(8,6,18,.7); color: #fff; font-size: 17px; }
+.jp-slot input[readonly] { border-style: dashed; color: #ffe3a0; }
+.jp-form .btn { justify-self: center; margin-top: 4px; }
+.ls-show.jp-mode .ls-screen { background-image: radial-gradient(90% 60% at 50% 0%, rgba(255,210,90,.10), transparent 70%); }
+@media (max-width: 700px) { .jp-cats { grid-template-columns: 1fr; } .jp-cat { padding: 12px; } }

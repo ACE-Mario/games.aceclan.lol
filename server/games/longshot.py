@@ -33,6 +33,12 @@ READY_SECONDS = 4
 BEST_SECONDS = 9          # the "you could have said" board between questions
 MISS = 100                # score for a wrong answer or no answer
 MAX_ANSWER = 60
+JACKPOT_BASE = 2500       # the Jackpot (points, never money) starts here...
+JACKPOT_GROW = 1000       # ...and grows this much every show nobody wins it (kept between games, see showbook)
+JP_INTRO = 6
+JP_PICK = 20
+JP_ANSWER = 45
+JP_END = 9
 
 _cache = {"mtime": None, "packs": {}}
 
@@ -148,6 +154,7 @@ class LongShot(SeatedGame):
             "count": [("8", "8 questions"), ("5", "5 questions"), ("10", "10 questions"), ("12", "12 questions"),
                       ("15", "15 questions")],
             "time": [("30", "30 seconds to answer"), ("20", "20 seconds"), ("45", "45 seconds"), ("60", "60 seconds")],
+            "jackpot": [("on", "Jackpot round for the winner"), ("off", "No Jackpot round")],
         }
 
     def new_state(self, options=None, old=None):
@@ -273,10 +280,80 @@ class LongShot(SeatedGame):
         s["winners"] = winners
         pts = s["totals"].get(winners[0], 0)
         n = max(1, len(s["quiz"]))
+        s["main_result"] = f"{names} {'win' if len(winners) > 1 else 'wins'} with just {pts} points!"
         showbook.save_show("longshot", room, s, {p: round(s["totals"].get(p, 0) / n, 1) for p in s["seats"]},
                            winners, label="average per question", low=True,
                            detail={p: f"{s['totals'].get(p, 0)} over {n} questions" for p in s["seats"]})
-        self.finish(s, winners[0], f"{names} {'win' if len(winners) > 1 else 'wins'} with just {pts} points!")
+        # The best-placed person (never a bot) goes for the Jackpot.
+        chaser = next((p for p in ranked if not self.is_bot(room, p) and self.present(room, p)), None)
+        if s["options"].get("jackpot", "on") == "on" and chaser and self._jp_start(room, s, chaser):
+            return
+        self.finish(s, winners[0], s["main_result"])
+
+    # ---- The Jackpot ----------------------------------------------------------------------
+    def _jp_start(self, room, s, pid):
+        packs = load_packs()
+        pick = [k for k in s["options"]["pack"].split(",") if k in packs] or list(packs)
+        asked = {q["id"] for q in s["quiz"]}
+        pool = [dict(q, pack=packs[k]["name"]) for k in pick for q in packs[k]["questions"] if q["id"] not in asked]
+        if len(pool) < 3:
+            pool = [dict(q, pack=p["name"]) for p in packs.values() for q in p["questions"] if q["id"] not in asked]
+        # Questions with plenty of rare answers make a fair Jackpot.
+        pool = [q for q in pool if sum(1 for a in q["answers"] if a["score"] <= 3) >= 3] or pool
+        cats = showbook.fresh("longshot", pool, key=lambda q: q["title"].lower(), want=3)
+        if len(cats) < 3:
+            return False
+        value = showbook.jackpot("longshot", JACKPOT_BASE)
+        s["jp"] = {"pid": pid, "cats": cats, "pick": None, "answers": None, "value": value, "won": None,
+                   "next": None, "typing": ""}
+        s.update(phase="jp_intro", until=time.time() + JP_INTRO, groups=[], step=-1)
+        name = room.players.get(pid, {}).get("name", "?")
+        self._log(s, f"{s['main_result']} {name} goes for the Jackpot: {value:,} points!", "go")
+        return True
+
+    def _jp_q(self, s):
+        jp = s.get("jp")
+        return jp["cats"][jp["pick"]] if jp and jp["pick"] is not None else None
+
+    def _jp_reveal(self, room, s, now):
+        jp, q = s["jp"], self._jp_q(s)
+        texts = [t for t in (jp["answers"] or []) if norm(t)]
+        groups, seen = [], set()
+        for text in texts:
+            i = match(q, text)
+            key = f"a{i}" if i is not None else "x:" + norm(text)
+            if key in seen:
+                continue
+            seen.add(key)
+            if i is None:
+                groups.append({"kind": "wrong", "show": text, "score": MISS, "pids": [jp["pid"]], "typed": [text]})
+            else:
+                a = q["answers"][i]
+                groups.append({"kind": "right", "show": a["show"], "score": a["score"], "pids": [jp["pid"]], "typed": [text]})
+        if not groups:
+            groups = [{"kind": "blank", "show": "No answer", "score": MISS, "pids": [jp["pid"]], "typed": []}]
+        order = {"blank": 0, "wrong": 1, "right": 2}
+        s["groups"] = sorted(groups, key=lambda g: (order[g["kind"]], -g["score"], g["show"].lower()))
+        s.update(phase="jp_reveal", step=0, step_at=now, until=None)
+
+    def _jp_end(self, room, s, now):
+        jp = s["jp"]
+        name = room.players.get(jp["pid"], {}).get("name", "?")
+        won = any(g["kind"] == "right" and g["score"] == 0 for g in s["groups"])
+        jp["won"] = won
+        if won:
+            jp["next"] = showbook.jackpot_result("longshot", JACKPOT_BASE, JACKPOT_GROW, name, jp["value"])
+            self._log(s, f"{name} found a Long Shot and wins the Jackpot: {jp['value']:,} points!", "win")
+        else:
+            jp["next"] = showbook.jackpot_result("longshot", JACKPOT_BASE, JACKPOT_GROW)
+            self._log(s, f"No Long Shot this time. The Jackpot rolls over to {jp['next']:,}.", "bad")
+        s.update(phase="jp_end", until=now + JP_END)
+
+    def _jp_finish(self, room, s):
+        jp = s["jp"]
+        name = room.players.get(jp["pid"], {}).get("name", "?")
+        extra = f" {name} won the {jp['value']:,} point Jackpot!" if jp["won"] else ""
+        self.finish(s, s["winners"][0] if s.get("winners") else None, s["main_result"] + extra)
 
     def tick(self, room, now):
         s = room.state
@@ -297,15 +374,33 @@ class LongShot(SeatedGame):
             if now >= s["until"] or (waiting and all(p in s["answers"] for p in waiting)):
                 self._reveal(room, s, now)
                 return True
-        if ph == "reveal":
+        if ph in ("reveal", "jp_reveal"):
             g = s["groups"][s["step"]]
             if now >= s["step_at"] + self.step_seconds(g):
                 if s["step"] + 1 < len(s["groups"]):
                     s["step"] += 1
                     s["step_at"] = now
+                elif ph == "jp_reveal":
+                    self._jp_end(room, s, now)
                 else:
                     self._best(room, s, now)
                 return True
+        if ph == "jp_intro" and now >= s["until"]:
+            s.update(phase="jp_pick", until=now + JP_PICK)
+            return True
+        if ph == "jp_pick" and now >= s["until"]:
+            s["jp"]["pick"] = random.randrange(3)
+            s.update(phase="jp_answer", until=now + JP_ANSWER)
+            showbook.mark("longshot", [self._jp_q(s)["title"].lower()])
+            return True
+        if ph == "jp_answer" and now >= s["until"]:
+            if s["jp"]["answers"] is None and s["jp"].get("typing"):
+                s["jp"]["answers"] = [x for x in s["jp"]["typing"] if x][:3]
+            self._jp_reveal(room, s, now)
+            return True
+        if ph == "jp_end" and now >= s["until"]:
+            self._jp_finish(room, s)
+            return True
         if ph == "best" and now >= s["until"]:
             self._ask_next(room, s, now)
             return True
@@ -342,7 +437,40 @@ class LongShot(SeatedGame):
             return self._answer(room, s, pid, data)
         if action == "allow":
             return self._allow(room, s, pid, data)
+        if action in ("jp_pick", "jp_answer", "jp_typing"):
+            return self._jp_action(room, s, pid, action, data)
         return "Unknown action."
+
+    def _jp_action(self, room, s, pid, action, data):
+        jp = s.get("jp")
+        if not jp or pid != jp["pid"]:
+            return "Only the Jackpot player can do that."
+        now = time.time()
+        if action == "jp_pick":
+            if s["phase"] != "jp_pick":
+                return "It's not time to pick."
+            try:
+                i = int(data.get("i"))
+            except (TypeError, ValueError):
+                return "Pick a category."
+            if not 0 <= i < 3:
+                return "Pick a category."
+            jp["pick"] = i
+            s.update(phase="jp_answer", until=now + JP_ANSWER)
+            showbook.mark("longshot", [self._jp_q(s)["title"].lower()])
+            return None
+        if s["phase"] != "jp_answer":
+            return "It's not time to answer."
+        raw = data.get("texts") if isinstance(data.get("texts"), list) else []
+        texts = [re.sub(r"\s+", " ", str(x or "")).strip()[:MAX_ANSWER] for x in raw[:3]]
+        if action == "jp_typing":                     # saved as they type, so time running out keeps them
+            jp["typing"] = texts
+            return None
+        if not any(norm(x) for x in texts):
+            return "Type at least one answer."
+        jp["answers"] = texts
+        self._jp_reveal(room, s, now)
+        return None
 
     def _answer(self, room, s, pid, data):
         if room.players[pid].get("role") != "player":
@@ -364,6 +492,8 @@ class LongShot(SeatedGame):
         Nobody in the survey gave it, so it scores 0: a Long Shot."""
         if not room.is_host(pid):
             return "Only the leader can allow an answer."
+        if s["phase"] in ("jp_reveal", "jp_end"):
+            return self._jp_allow(room, s, pid, data)
         if s["phase"] not in ("reveal", "best"):
             return "You can allow an answer while it's on screen."
         try:
@@ -384,8 +514,42 @@ class LongShot(SeatedGame):
         self._log(s, f"{room.players[pid]['name']} allowed \"{g['show']}\" for {names}: a Long Shot!", "good")
         return None
 
+    def _jp_allow(self, room, s, pid, data):
+        try:
+            gi = int(data.get("group"))
+        except (TypeError, ValueError):
+            return "Pick the answer to allow."
+        if not 0 <= gi < len(s["groups"]) or (s["phase"] == "jp_reveal" and gi > s["step"]):
+            return "Pick the answer to allow."
+        g = s["groups"][gi]
+        if g["kind"] != "wrong":
+            return "Only a wrong answer can be allowed."
+        g.update(kind="right", score=0, allowed=True)
+        self._log(s, f"{room.players[pid]['name']} allowed \"{g['show']}\": a Long Shot!", "good")
+        jp = s["jp"]
+        if s["phase"] == "jp_end" and not jp["won"]:          # already rolled over: put it right
+            name = room.players.get(jp["pid"], {}).get("name", "?")
+            jp["won"] = True
+            jp["next"] = showbook.jackpot_result("longshot", JACKPOT_BASE, 0, name, jp["value"])
+            self._log(s, f"{name} wins the Jackpot after all: {jp['value']:,} points!", "win")
+            s["until"] = time.time() + JP_END
+        return None
+
     def skip(self, room, s):
         now = time.time()
+        if s["phase"] == "jp_intro":
+            s.update(phase="jp_pick", until=now + JP_PICK)
+            return None
+        if s["phase"] in ("jp_pick", "jp_answer"):
+            s["until"] = now
+            return None
+        if s["phase"] == "jp_reveal":
+            s["step"] = len(s["groups"]) - 1
+            self._jp_end(room, s, now)
+            return None
+        if s["phase"] == "jp_end":
+            self._jp_finish(room, s)
+            return None
         if s["phase"] == "question":
             self._reveal(room, s, now)
         elif s["phase"] == "reveal":
@@ -396,17 +560,22 @@ class LongShot(SeatedGame):
         return None
 
     def skip_label(self, room, s):
-        return {"question": "the question", "reveal": "the reveal"}.get(s.get("phase"), "ahead to the next question")
+        return {"question": "the question", "reveal": "the reveal", "jp_reveal": "the Jackpot reveal",
+                "jp_pick": "the Jackpot pick", "jp_answer": "the Jackpot answers", "jp_intro": "the Jackpot intro",
+                "jp_end": "to the end of the show"}.get(s.get("phase"), "ahead to the next question")
 
     # ---- View ------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
         out = {"packs": {k: p["name"] for k, p in load_packs().items()}, **showbook.view("longshot", s)}
         if not s["started"]:
+            out["jackpotNow"] = showbook.jackpot("longshot", JACKPOT_BASE)
             return out
         now = time.time()
         idx, ph = s["index"], s["phase"]
-        q = s["quiz"][idx] if 0 <= idx < len(s["quiz"]) else None
-        shown = s["step"] + 1 if ph == "reveal" else len(s["groups"]) if ph in ("best", "done") else 0
+        jp_on = ph.startswith("jp_") or (ph == "done" and s.get("jp"))
+        q = (self._jp_q(s) if jp_on else s["quiz"][idx] if 0 <= idx < len(s["quiz"]) else None)
+        shown = (s["step"] + 1 if ph in ("reveal", "jp_reveal") else
+                 len(s["groups"]) if ph in ("best", "done", "jp_end") else 0)
         groups = []
         for i, g in enumerate(s["groups"][:shown]):
             groups.append({"i": i, "kind": g["kind"], "show": g["show"], "score": g["score"], "pids": g["pids"],
@@ -417,7 +586,7 @@ class LongShot(SeatedGame):
             for g in s["groups"][shown:]:
                 for p in g["pids"]:
                     pending[p] = g["score"]
-        cur = s["groups"][s["step"]] if ph == "reveal" and s["step"] >= 0 else None
+        cur = s["groups"][s["step"]] if ph in ("reveal", "jp_reveal") and s["step"] >= 0 else None
         board = []
         for p in s["seats"]:
             pl = room.players.get(p, {})
@@ -432,15 +601,27 @@ class LongShot(SeatedGame):
         mine = s["answers"].get(pid)
         out.update({
             "phase": ph, "index": idx, "total": len(s["quiz"]), "limit": s["limit"],
-            "remaining": max(0.0, round(s["until"] - now, 2)) if ph in ("ready", "question", "best") else 0,
+            "remaining": max(0.0, round(s["until"] - now, 2)) if ph in ("ready", "question", "best", "jp_intro", "jp_pick", "jp_answer", "jp_end") else 0,
             "question": {"title": q["title"], "prompt": q["prompt"], "pack": q["pack"], "size": len(q["answers"])} if q and ph != "ready" else None,
             "myAnswer": mine["text"] if mine else None,
             "groups": groups,
-            "step": s["step"] if ph == "reveal" else None,
+            "step": s["step"] if ph in ("reveal", "jp_reveal") else None,
             "stepElapsed": round(now - s["step_at"], 2) if cur else None,
             "stepSeconds": self.step_seconds(cur) if cur else None,
             "best": s.get("best", []) if ph in ("best", "done") else [],
             "board": board, "winners": s.get("winners", []),
             "history": s["history"] if ph == "done" else [],
+            "jackpotNow": showbook.jackpot("longshot", JACKPOT_BASE) if ph == "done" else None,
         })
+        jp = s.get("jp")
+        if jp:
+            mine = jp["pid"] == pid
+            out["jp"] = {
+                "pid": jp["pid"], "name": room.players.get(jp["pid"], {}).get("name", "?"), "value": jp["value"],
+                "cats": [{"title": c["title"], "prompt": c["prompt"], "pack": c["pack"]} for c in jp["cats"]],
+                "pick": jp["pick"], "locked": jp["answers"] is not None, "won": jp["won"], "next": jp["next"],
+                "mine": mine,
+                # Everyone sees what the Jackpot player is typing (it's a show!), once they've picked.
+                "typing": jp.get("typing") if ph == "jp_answer" and jp["answers"] is None else None,
+            }
         return out

@@ -161,11 +161,34 @@ def add_result(game, results, label="points", low=False, when=None):
     return out
 
 
+# ---- A rolling jackpot (Long Shot) ---------------------------------------------------------------
+def jackpot(game, base):
+    """The jackpot a show is playing for now (it grows every time nobody wins it)."""
+    with _lock:
+        book = _load(RECORDS_FILE).get(game) or {}
+        return int(book.get("jackpot", base))
+
+
+def jackpot_result(game, base, grow, name=None, amount=0):
+    """After a jackpot round: `name` won `amount` (reset to base), or nobody did (it grows). Returns the new value."""
+    with _lock:
+        data = _load(RECORDS_FILE)
+        book = data.setdefault(game, {"top": [], "players": {}, "winners": [], "shows": 0})
+        if name:
+            book.setdefault("jackpots", []).append({"name": name, "amount": int(amount), "at": int(time.time())})
+            del book["jackpots"][:-20]
+            book["jackpot"] = int(base)
+        else:
+            book["jackpot"] = int(book.get("jackpot", base)) + int(grow)
+        _save(RECORDS_FILE)
+        return book["jackpot"]
+
+
 def records_view(game):
     """The lobby's Hall of Fame: top 5 scores, most wins, last 5 winners, shows played."""
     with _lock:
         book = _load(RECORDS_FILE).get(game)
-        if not book:
+        if not book or not (book.get("top") or book.get("jackpots")):
             return None
         players = sorted(book.get("players", {}).values(), key=lambda p: (-p.get("wins", 0), -p.get("played", 0)))
         return {
@@ -173,6 +196,8 @@ def records_view(game):
             "top": book.get("top", [])[:5],
             "wins": [{"name": p["name"], "wins": p["wins"], "played": p["played"]} for p in players if p.get("wins")][:5],
             "recent": list(reversed(book.get("winners", [])[-5:])),
+            **({"jackpot": book.get("jackpot"), "jackpots": list(reversed(book.get("jackpots", [])[-5:]))}
+               if "jackpot" in book else {}),
         }
 
 

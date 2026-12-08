@@ -4,7 +4,7 @@ import collections
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "server"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "server"))
 from games.spin import PUZZLES, layout, load_bank  # noqa: E402
 
 bank = load_bank()
