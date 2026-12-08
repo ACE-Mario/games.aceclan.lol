@@ -151,6 +151,7 @@ SKILLS = {"acrobatics": "dex", "animal handling": "wis", "arcana": "int", "athle
           "performance": "cha", "persuasion": "cha", "religion": "int", "sleight of hand": "dex",
           "stealth": "dex", "survival": "wis"}
 SIZES = (0.5, 1, 2, 3, 4, 6)
+MONEY = ("cp", "sp", "ep", "gp", "pp")
 
 ID = re.compile(r"^[A-Za-z0-9]{6,24}$")
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -1733,7 +1734,11 @@ class Tabletop:
                 "abil": {a: 10 for a in ABILITIES}, "saves": [], "skills": [], "expert": [],
                 "hp": 10, "mhp": 10, "thp": 0, "ac": 10, "speed": 30, "initb": 0, "pb": None,
                 "attacks": [], "spells": "", "gear": "", "notes": "", "feats": "", "img": None,
-                "ds": [0, 0], "insp": False, "c": "#3e63dd", "slots": [[0, 0] for _ in range(9)], "hd": ""}
+                "ds": [0, 0], "insp": False, "c": "#3e63dd", "slots": [[0, 0] for _ in range(9)], "hd": "",
+                # the fuller sheet (character builder, games.aceclan.lol/sheet): see _char_fields
+                "cls": [], "race": "", "bg": "", "align": "", "xp": 0, "conds": [], "pp": None, "res": [], "spl": [],
+                "prof": "", "money": {k: 0 for k in MONEY}, "inv": [], "hdu": 0, "sa": "", "pact": [0, 0, 0],
+                "pers": "", "build": {}}
 
     def _char_fields(self, s, ch, d, dm):
         for key, n in (("name", 40), ("kind", 60)):
@@ -1777,10 +1782,73 @@ class Tabletop:
             ch["slots"] = slots
         if "hd" in d:
             ch["hd"] = line(d["hd"], 30)
+        self._char_more(ch, d)
         if "c" in d:
             ch["c"] = colour(d["c"], ch["c"])
         if dm and "owner" in d and str(d["owner"]) in s["names"]:
             ch["owner"] = str(d["owner"])
+
+    def _char_more(self, ch, d):
+        """The fuller sheet's fields (character builder and games.aceclan.lol/sheet). Old characters get them as
+        they're first edited; readers should use ch.get(...) with the defaults in _new_char."""
+        for key, n in (("race", 40), ("bg", 40), ("align", 30)):
+            if key in d:
+                ch[key] = line(d[key], n)
+        for key in ("prof", "pers"):
+            if key in d:
+                ch[key] = text(d[key])
+        if "sa" in d:
+            ch["sa"] = d["sa"] if d["sa"] in ABILITIES else ""
+        for key, lo, hi in (("xp", 0, 999999), ("hdu", 0, 40)):
+            if key in d:
+                v = num(d[key], lo, hi)
+                if v is not None:
+                    ch[key] = v
+        if "pp" in d:
+            ch["pp"] = None if d["pp"] in (None, "") else num(d["pp"], 0, 60)
+        if isinstance(d.get("conds"), list):
+            ch["conds"] = [c for c in CONDITIONS if c in {str(x) for x in d["conds"]}]
+        if isinstance(d.get("cls"), list):
+            out = []
+            for c in d["cls"][:4]:
+                if isinstance(c, dict) and line(c.get("n"), 30):
+                    out.append({"n": line(c.get("n"), 30), "sub": line(c.get("sub"), 40), "lv": num(c.get("lv"), 1, 20) or 1})
+            ch["cls"] = out
+            if out:
+                ch["level"] = min(30, sum(c["lv"] for c in out))
+        if isinstance(d.get("res"), list):
+            out = []
+            for r in d["res"][:20]:
+                if isinstance(r, dict) and line(r.get("n"), 40):
+                    mx = num(r.get("max"), 0, 999) or 0
+                    out.append({"n": line(r.get("n"), 40), "max": mx, "used": min(mx, num(r.get("used"), 0, 999) or 0),
+                                "rest": r.get("rest") if r.get("rest") in ("short", "long", "none") else "long"})
+            ch["res"] = out
+        if isinstance(d.get("spl"), list):
+            out = []
+            for sp in d["spl"][:300]:
+                if isinstance(sp, dict) and line(sp.get("n"), 60):
+                    out.append({"n": line(sp.get("n"), 60), "lv": num(sp.get("lv"), 0, 9) or 0, "prep": bool(sp.get("prep")),
+                                "src": line(sp.get("src"), 30)})
+            ch["spl"] = out
+        if isinstance(d.get("inv"), list):
+            out = []
+            for it in d["inv"][:150]:
+                if isinstance(it, dict) and line(it.get("n"), 60):
+                    out.append({"n": line(it.get("n"), 60), "q": num(it.get("q"), 0, 9999) or 0, "eq": bool(it.get("eq")),
+                                "note": line(it.get("note"), 120)})
+            ch["inv"] = out
+        if isinstance(d.get("money"), dict):
+            ch["money"] = {k: num(d["money"].get(k), 0, 9999999) or 0 for k in MONEY}
+        if isinstance(d.get("pact"), list) and len(d["pact"]) == 3:
+            mx, used, lv = (num(v, 0, 9) or 0 for v in d["pact"])
+            ch["pact"] = [mx, min(mx, used), lv]
+        if isinstance(d.get("build"), dict):
+            try:
+                if len(json.dumps(d["build"])) <= 20000:
+                    ch["build"] = json.loads(json.dumps(d["build"]))
+            except (TypeError, ValueError):
+                pass
 
     # ---- Initiative --------------------------------------------------------------------------
     def _sort_init(self, s):
@@ -1800,6 +1868,9 @@ class Tabletop:
             s["names"][q] = p["name"]
         dm = self.is_dm(s, pid)
         fake = data.get("as")
+        if action == "roll" and fake is not None and not (dm and fake in s["fakes"]):
+            data = {**data, "who": data.get("who") or fake}     # older pages sent the roller's name as "as"
+            fake = None
         if fake is not None and action not in ("fake_add", "fake_del", "play_as"):
             if not dm or not isinstance(fake, str) or fake not in s["fakes"]:   # only a DM can play as a pretend player
                 return "That pretend player isn't there any more."
@@ -2038,7 +2109,7 @@ class Tabletop:
             res, err = roll_dice(data.get("expr"), mode)
             if err:
                 return err
-            self._log(s, {"kind": "roll", "by": pid, "who": line(data.get("as"), 40) or me,
+            self._log(s, {"kind": "roll", "by": pid, "who": line(data.get("who"), 40) or me,
                           "text": line(data.get("label"), 60), "roll": res,
                           "to": "dm" if data.get("to") == "dm" else None})
             return None
@@ -2423,7 +2494,12 @@ class Tabletop:
                     return "Unknown condition."
                 for t in toks:
                     on = bool(data.get("on"))
-                    t["conds"] = [c for c in CONDITIONS if (c == cond and on) or (c != cond and c in t["conds"])]
+                    ch = s["chars"].get(t.get("char"))
+                    have = ch.get("conds", []) if ch else t["conds"]
+                    new = [c for c in CONDITIONS if (c == cond and on) or (c != cond and c in have)]
+                    if ch:
+                        ch["conds"] = new
+                    t["conds"] = new
                 return None
             if op == "del":
                 for t in toks:
@@ -2462,8 +2538,8 @@ class Tabletop:
             if action == "tok_edit":
                 d = data.get("set") if isinstance(data.get("set"), dict) else {}
                 ch = s["chars"].get(t.get("char"))
-                if ch and any(k in d for k in ("hp", "mhp", "ac")):        # a character's token changes its sheet
-                    self._char_fields(s, ch, {k: d[k] for k in ("hp", "mhp", "ac") if k in d}, dm)
+                if ch and any(k in d for k in ("hp", "mhp", "ac", "conds")):   # a character's token changes its sheet
+                    self._char_fields(s, ch, {k: d[k] for k in ("hp", "mhp", "ac", "conds") if k in d}, dm)
                     d = {k: v for k, v in d.items() if k not in ("hp", "mhp", "ac")}
                 if not dm and ("x" in d or "y" in d):
                     x = num(d.get("x", t["x"]), -50, MAX_GRID + 50, 2)
@@ -3040,6 +3116,11 @@ class Tabletop:
             if len(s["chars"]) >= MAX_CHARS:
                 return f"A campaign can have {MAX_CHARS} characters."
             ch = self._new_char(pid, line(data.get("name"), 40))
+            cid = str(data.get("cid", ""))
+            if ID.match(cid) and cid not in s["chars"]:     # the character builder picks the id, to open it straight after
+                ch["id"] = cid
+            if isinstance(data.get("set"), dict):
+                self._char_fields(s, ch, data["set"], dm)
             s["chars"][ch["id"]] = ch
             self._sys(s, f"{me} made a character: {ch['name']}.")
             return None
@@ -3052,8 +3133,23 @@ class Tabletop:
             if data.get("long"):
                 ch.update(hp=ch["mhp"], thp=0, ds=[0, 0])
                 ch["slots"] = [[mx, 0] for mx, _ in ch.get("slots", [[0, 0]] * 9)]
-                self._sys(s, f"{ch['name']} takes a long rest: HP and spell slots are back.")
+                for r in ch.get("res", []):
+                    r["used"] = 0
+                if ch.get("pact"):
+                    ch["pact"][1] = 0
+                ch["hdu"] = max(0, ch.get("hdu", 0) - max(1, ch["level"] // 2))
+                if "exhausted" in ch.get("conds", []):
+                    ch["conds"] = [c for c in ch["conds"] if c != "exhausted"]
+                self._sys(s, f"{ch['name']} takes a long rest: HP, spell slots and abilities are back.")
                 return None
+            for r in ch.get("res", []):                  # short rest: abilities that come back on one
+                if r["rest"] == "short":
+                    r["used"] = 0
+            if ch.get("pact"):
+                ch["pact"][1] = 0
+            n = num(data.get("dice"), 0, 40)
+            if n:
+                ch["hdu"] = min(40, ch.get("hdu", 0) + n)
             expr = line(data.get("expr"), 40)
             if not expr:
                 self._sys(s, f"{ch['name']} takes a short rest.")
@@ -3356,6 +3452,9 @@ class Tabletop:
                 continue
             hp, mhp, ac = self._hp_of(s, t)
             v = {**t, "hp": hp, "mhp": mhp, "ac": ac}
+            ch = s["chars"].get(t.get("char"))
+            if ch:                                     # a character's token shows the sheet's conditions
+                v["conds"] = list(ch.get("conds", []))
             if not dm:
                 v.pop("stats", None)
                 v.pop("voice", None)
