@@ -572,7 +572,7 @@
     renderScenes();
     renderRoom();
     showAsBtn();
-    renderStats();
+    if (!statEdit || !tokenById(statTok)) renderStats();
     renderCard();
     refreshSheet();
     if (tool === "script" && !act) renderToolOpts();
@@ -2212,6 +2212,7 @@
       add(t.hidden ? "Show to players" : "Hide from players", () => action("tok_edit", { sc: sc.id, id: t.id, set: { hidden: !t.hidden } }));
       add("Bring to front", () => action("tok_front", { sc: sc.id, id: t.id }));
       add("Trigger: when a player sees it", () => openTrigForm({ tok: t.id }));
+      if (!t.owner && !t.char) add("Trigger: start a fight in 2D when a player sees it", () => openTrigForm({ tok: t.id, when: "see", do: "fight", name: `${t.name} attacks!` }));
       add("Delete", () => { if (confirm(`Delete ${t.name}?`)) action("tok_del", { sc: sc.id, id: t.id }); }, "danger");
     }
     const door = wallAt(p, true, 0.35);
@@ -2910,7 +2911,7 @@
       : tr.tok ? `A player sees ${t ? t.name : "a token that's gone"}` : tr.when === "see" ? "A player sees it" : "A player steps in";
     const to = S.scenes.find(x => x.id === tr.to);
     const who = tr.who === "all" ? "everyone" : "them";
-    const then = { tell: "tell me", text: `show ${who} a message`, scene: to ? `send ${tr.who === "all" ? "the party" : "them"} to ${to.name}` : "send them… (pick a scene)", reveal: "reveal hidden tokens in it" }[tr.do];
+    const then = { tell: "tell me", text: `show ${who} a message`, scene: to ? `send ${tr.who === "all" ? "the party" : "them"} to ${to.name}` : "send them… (pick a scene)", reveal: "reveal hidden tokens in it", open: "open things", give: "give the party items", fight: "start a fight in 2D" }[tr.do];
     return `${when} → ${then}${tr.once ? ", once" : ""}`;
   }
   function renderTrigs(box, p) {
@@ -2956,14 +2957,15 @@
         <option value="reveal"${v.do === "reveal" ? " selected" : ""}>Reveal the hidden tokens, props and walls ${t ? "in an area" : "in it"}</option>
         <option value="open"${v.do === "open" ? " selected" : ""}>Open doors, secret doors and hidden walls (a lever)</option>
         <option value="give"${v.do === "give" ? " selected" : ""}>Give the party items (a loot chest)</option>
+        <option value="fight"${v.do === "fight" ? " selected" : ""}>Start a fight: everyone rolls and goes to the 2D map</option>
         <option value="tell"${v.do === "tell" ? " selected" : ""}>Just tell me</option></select></label>
-      <div class="field" data-for="reveal open">Where<span class="small">${v.tgt ? `An area ${v.tgt.w} × ${v.tgt.h} at ${v.tgt.x + 1}, ${v.tgt.y + 1} <button type="button" class="link-btn" data-tgtclear>Use its own squares</button>` : t ? "Pick an area for it to work on" : "Its own squares"}</span>
+      <div class="field" data-for="reveal open fight">Where<span class="small">${v.tgt ? `An area ${v.tgt.w} × ${v.tgt.h} at ${v.tgt.x + 1}, ${v.tgt.y + 1} <button type="button" class="link-btn" data-tgtclear>Use its own squares</button>` : t ? "Pick an area for it to work on" : "Its own squares"}</span>
         <button type="button" class="btn small-btn" data-tgtpick>${v.tgt ? "Pick another area" : "Pick an area somewhere else"}</button></div>
       <div class="field" data-for="give">Items${items.length ? `<div class="tt-itemchecks">${items.map(i => `<label class="check"><input type="checkbox" name="item" value="${i.id}"${v.items.includes(i.id) ? " checked" : ""}> ${esc(i.name)}${i.given ? " (the party has it)" : ""}</label>`).join("")}</div>`
         : `<span class="muted small">Make the items first, in the Items tab.</span>`}</div>
-      <label class="field" data-for="text give open reveal">Message<textarea name="text" rows="4" maxlength="1000" placeholder="The floor gives way beneath you!">${esc(v.text)}</textarea></label>
+      <label class="field" data-for="text give open reveal fight">Message<textarea name="text" rows="4" maxlength="1000" placeholder="The floor gives way beneath you!">${esc(v.text)}</textarea></label>
       <label class="field" data-for="scene">Scene<select name="to">${others.length ? others.map(x => `<option value="${x.id}"${v.to === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("") : `<option value="">Make another scene first</option>`}</select></label>
-      <label class="field" data-for="text scene open reveal">Who<select name="who">
+      <label class="field" data-for="text scene open reveal fight">Who<select name="who">
         <option value="them"${v.who === "them" ? " selected" : ""}>The player who set it off</option>
         <option value="all"${v.who === "all" ? " selected" : ""}>Everyone on this map</option></select></label>
       ${places.length ? `<label class="field">Also show a world map place<select name="place"><option value="">No</option>${places.map(m => `<option value="${m.id}"${v.place === m.id ? " selected" : ""}>${esc(m.name)}${m.shown ? "" : " (hidden now)"}</option>`).join("")}</select>
@@ -3905,7 +3907,7 @@
     if (box.hidden) return;
     box.style.right = panelW() + 12 + "px";
     const trig = sc.trig || [], tokName = id => (sc.tokens.find(x => x.id === id) || {}).name || "a token";
-    const DO = { text: "shows a message", scene: "moves them", reveal: "reveals", open: "opens", give: "gives items", tell: "tells you" };
+    const DO = { text: "shows a message", scene: "moves them", reveal: "reveals", open: "opens", give: "gives items", fight: "starts a fight (2D)", tell: "tells you" };
     const WHEN = { enter: "step in", see: "see it", use: "click it" };
     const status = tr => tr.pending ? `<b class="warn">waiting on you</b>` : tr.used ? `<span class="muted">gone off</span>` : `<span class="ok">ready</span>`;
     const read = trig.filter(tr => tr.text && (tr.do === "text" || tr.do === "give"));
@@ -4129,7 +4131,8 @@
   }
 
   // ---- Stat blocks (DM only): click anything to roll it -----------------------------------------
-  let statTok = null, statEdit = false, statMode = "", statRolls = [];
+  let statTok = null, statEdit = false, statMode = "", statRolls = [], statDock = false, statTarget = null, dmTurnSeen = null;
+  let autoStat = localStorage.getItem("tt-auto-stat") !== "0";   // DM: open a monster's stat block when its turn comes up
   const ABBR = ["STR", "DEX", "CON", "INT", "WIS", "CHA"], ABNAME = ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"];
   function rollExpr(expr) {
     let total = 0, parts = [];
@@ -4158,12 +4161,99 @@
     statRolls = statRolls.slice(0, 6);
     renderStats();
   }
-  function openStats(id) {
+  function openStats(id, dock) {
     srdNeed(renderStats);
+    if (statTok !== id) statTarget = null;
     statTok = id;
     statEdit = !(tokenById(id) || {}).stats;
     statRolls = [];
+    statDock = !!dock;
+    $("statBlock").classList.toggle("dock", statDock);
+    $("statBlock").setAttribute("aria-modal", statDock ? "false" : "true");
     $("statBlock").hidden = false;
+    renderStats();
+  }
+
+  // ---- Monster turns (DM): the stat block opens by itself, aimed at the nearest hero ----------------
+  const srdName = n => String(n || "").replace(/\s*(#\s*)?\d+$/, "").replace(/\s*\([^)]*\)$/, "").trim();
+  function srdStatsFor(t) {                         // an SRD stat block for a token with none, by its name or its 3D look
+    if (!SRD || !SRD.data) return null;
+    const m = SRD.monster(srdName(t.name)) || SRD.monster(t.name);
+    return m ? { ...m.st } : null;
+  }
+  function monsterTurn(en) {
+    if (!isDm() || !en || !en.tok || en.pc) return false;
+    if (en.sc && en.sc !== viewSc && S.scenes.some(x => x.id === en.sc)) { viewSc = en.sc; renderAll(); }
+    const t = tokenById(en.tok);
+    if (!t || t.owner || t.char) return false;
+    if (!t.stats) {
+      if (SRD && !SRD.data) {                       // fetch the library once, then try again (if it's still this turn)
+        SRD.load().then(() => { if (S.init.cur === en.id) monsterTurn(en); }, () => {});
+        return false;
+      }
+      const st = srdStatsFor(t);
+      if (!st) return false;                         // a home-made monster with no stat block: leave the DM alone
+      editToken(t, { stats: st });
+    }
+    centreOn(t.x + t.size / 2, t.y + t.size / 2);
+    selectToken(t.id);
+    openStats(t.id, true);
+    return true;
+  }
+  function targetsFor(t) {                          // other tokens on this map, heroes first, nearest first
+    const sc = scene();
+    if (!sc) return [];
+    const cx = t.x + t.size / 2, cy = t.y + t.size / 2;
+    return sc.tokens.filter(x => x.id !== t.id).map(x => ({ x, d: Math.max(Math.abs(x.x + x.size / 2 - cx), Math.abs(x.y + x.size / 2 - cy)) - (x.size + t.size) / 2 }))
+      .sort((a, b) => (!!(b.x.owner || b.x.char) - !!(a.x.owner || a.x.char)) || a.d - b.d).map(o => ({ ...o, d: Math.max(0, Math.round(o.d)) }));
+  }
+  function parseAttack(l) {                         // "Bite +14 2d10+8 piercing. reach 10 ft... plus 7 (2d6) fire damage."
+    const m = l.match(/^(.*?)\s+([+-]\d+)\s+(\d+d\d+(?:\s*[+-]\s*\d+)?)\s*(.*)$/);
+    if (!m) return null;
+    const type = (m[4].match(/^([a-z]+)/i) || [])[1] || "";
+    const extra = [...m[4].matchAll(/plus\s+\d+\s+\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)\s+([a-z]+)\s+damage/gi)].map(x => ({ expr: x[1].replace(/\s+/g, ""), type: x[2] }));
+    return { name: m[1], hit: Number(m[2]), expr: m[3].replace(/\s+/g, ""), type, extra, rest: m[4] };
+  }
+  const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  function multiPlan(st) {                          // "makes three attacks: one with its bite and two with its claws" -> [bite, claw, claw]
+    const lines = (st.actions || "").split("\n"), multi = lines.find(l => /^multiattack\s*:/i.test(l));
+    if (!multi) return [];
+    const txt = multi.replace(/^multiattack\s*:/i, "").split(/\.\s+(?:or|alternatively)\b/i)[0].toLowerCase();
+    const atks = lines.map(parseAttack).filter(Boolean), plan = [];
+    for (const a of atks) {
+      const stem = a.name.toLowerCase().replace(/\s*\(.*\)$/, "").replace(/s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const m = txt.match(new RegExp("\\b(one|two|three|four|five|six)\\b(?:\\s+[\\w-]+){0,4}?\\s+" + stem + "(?:s|es)?\\b"));
+      if (m) for (let i = 0; i < NUMW[m[1]]; i++) plan.push(a);
+    }
+    return plan;
+  }
+  function critExpr(expr) { return expr.replace(/(\d*)d(\d+)/g, (_, n, d) => `${2 * Number(n || 1)}d${d}`); }
+  function attackRoll(a, quiet) {                   // one click: to hit vs the target's AC, then damage (doubled dice on a 20)
+    const t = tokenById(statTok), tg = statTarget && tokenById(statTarget);
+    const x = 1 + Math.floor(Math.random() * 20), y = 1 + Math.floor(Math.random() * 20);
+    const die = statMode === "adv" ? Math.max(x, y) : statMode === "dis" ? Math.min(x, y) : x;
+    const total = die + a.hit, crit = die === 20, fumble = die === 1;
+    const hits = crit || (!fumble && (!tg || tg.ac == null || total >= tg.ac));
+    const parts = [{ expr: a.expr, type: a.type }, ...a.extra].map(p => { const r = rollExpr(crit ? critExpr(p.expr) : p.expr); return { ...p, r }; });
+    const dmg = parts.reduce((n, p) => n + Math.max(0, p.r.total), 0);
+    const verdict = crit ? "Critical hit!" : fumble ? "Miss (rolled a 1)" : !tg || tg.ac == null ? "" : hits ? "Hit" : "Miss";
+    const both = statMode ? ` (${x}, ${y})` : "";
+    statRolls.unshift({
+      label: `${a.name}${tg ? " → " + tg.name : ""}`, total, crit: crit ? "crit" : fumble ? "fail" : "", atk: true,
+      verdict, hits, dmg, tg: tg ? tg.id : null,
+      detail: `${die}${both} ${sign(a.hit)}${tg && tg.ac != null ? ` vs AC ${tg.ac}` : ""}`,
+      dmgText: parts.map(p => `${p.r.total} ${p.type}`.trim()).join(" + "),
+      dmgDetail: parts.map(p => `${crit ? critExpr(p.expr) : p.expr}: ${p.r.detail}`).join(" · "),
+    });
+    statRolls = statRolls.slice(0, 8);
+    if (!quiet) renderStats();
+  }
+  function applyRoll(r, half) {
+    const tg = r && tokenById(r.tg);
+    if (!tg || r.applied) return;
+    const n = half ? Math.floor(r.dmg / 2) : r.dmg;
+    action("tok_edit", { sc: viewSc, id: tg.id, set: { hpd: -n } });
+    r.applied = n;
     renderStats();
   }
   function renderStats() {
@@ -4172,7 +4262,8 @@
     const t = tokenById(statTok);
     if (!t || !isDm()) return closeModal("statBlock");
     const st = t.stats;
-    const head = `<div class="row between"><h2 style="margin:0">${esc(t.name)}</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>`;
+    const turnNow = FEAT.turns && S.init.cur && (S.init.list.find(e => e.id === S.init.cur) || {}).tok === t.id;
+    const head = `<div class="row between"><h2 style="margin:0">${turnNow ? `<span class="stat-turn">Its turn</span> ` : ""}${esc(t.name)}</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>`;
     if (statEdit || !st) {
       const s0 = st || { speed: t.speed ? t.speed + " " + unit() : "30 ft", abil: [10, 10, 10, 10, 10, 10], skills: "", saves: "", senses: "", langs: "", cr: "", traits: "", actions: "" };
       box.innerHTML = `<form class="win stat" autocomplete="off">${head}
@@ -4202,12 +4293,25 @@
       const b = m ? Number(m[1]) : mods[i];
       return `<button type="button" class="chip roll${m ? " on" : ""}" data-d20="${b}" data-label="${ABNAME[i]} save">${a} ${sign(b)}</button>`;
     }).join("");
-    const actions = (st.actions || "").split("\n").filter(Boolean).map(l => {
-      const m = l.match(/^(.*?)\s+([+-]\d+)\s+(\d+d\d+(?:\s*[+-]\s*\d+)?)\s*(.*)$/);
-      if (!m) { const c = l.indexOf(":"); return `<li>${diceChips(esc(l), c > 0 && c < 60 ? l.slice(0, c) : "")}</li>`; }
-      return `<li><b>${esc(m[1])}</b> <button type="button" class="chip roll" data-d20="${m[2]}" data-label="${esc(m[1])} attack">${esc(m[2])} to hit</button>
-        <button type="button" class="chip roll" data-dmg="${esc(m[3].replace(/\s+/g, ""))}" data-label="${esc(m[1])} damage">${esc(m[3])}</button> <span class="muted">${esc(m[4])}</span></li>`;
+    const actions = (st.actions || "").split("\n").filter(Boolean).map((l, li) => {
+      const a = parseAttack(l);
+      if (!a) { const c = l.indexOf(":"); return `<li>${diceChips(esc(l), c > 0 && c < 60 ? l.slice(0, c) : "")}</li>`; }
+      return `<li><button type="button" class="btn primary small-btn stat-atk" data-atk="${li}" title="Roll to hit and damage in one go">⚔ ${esc(a.name)}</button>
+        <button type="button" class="chip roll" data-d20="${a.hit}" data-label="${esc(a.name)} attack">${sign(a.hit)} to hit</button>
+        <button type="button" class="chip roll" data-dmg="${esc(a.expr)}" data-label="${esc(a.name)} damage">${esc(a.expr)}</button> <span class="muted stat-rest">${esc(a.rest)}</span></li>`;
     }).join("");
+    const plan = multiPlan(st);
+    const tgs = targetsFor(t);
+    if (statTarget && !tgs.some(o => o.x.id === statTarget)) statTarget = null;
+    if (!statTarget && tgs.length && (tgs[0].x.owner || tgs[0].x.char)) statTarget = tgs[0].x.id;
+    const tgPick = tgs.length ? `<label class="field stat-target">Target<select data-target>
+        <option value="">Nobody (just roll)</option>${tgs.map(o => `<option value="${o.x.id}"${o.x.id === statTarget ? " selected" : ""}>${esc(o.x.name)}${o.x.ac != null ? ` · AC ${o.x.ac}` : ""}${o.x.mhp != null ? ` · HP ${o.x.hp ?? "?"}/${o.x.mhp}` : ""} · ${o.d ? o.d * per() + " " + unit() + " away" : "next to it"}</option>`).join("")}</select></label>` : "";
+    const rollLi = (r, i) => r.atk
+      ? `<li class="${i ? "" : "new "}${r.crit} atk"><div class="atk-line"><b>${r.total}</b><span>${esc(r.label)}</span><span class="muted small">${esc(r.detail)}</span>
+          ${r.verdict ? `<span class="verdict ${r.hits ? "hit" : "miss"}">${esc(r.verdict)}</span>` : ""}</div>
+          ${r.hits ? `<div class="dmg"><b>${r.dmg}</b> damage <span class="small">(${esc(r.dmgText)})</span> <span class="muted small">${esc(r.dmgDetail)}</span>
+            ${r.tg && tokenById(r.tg) ? (r.applied != null ? `<span class="muted small">Took ${r.applied}</span>` : `<button type="button" class="btn small-btn" data-apply="${i}">Take ${r.dmg} off ${esc(tokenById(r.tg).name)}</button><button type="button" class="btn small-btn ghost" data-apply="${i}" data-half title="Resisted: half damage">Half</button>`) : ""}</div>` : ""}</li>`
+      : `<li class="${i ? "" : "new "}${r.crit}"><b>${r.total}</b> ${esc(r.label)} <span class="muted small">${esc(r.detail)}</span></li>`;
     const traits = (st.traits || "").split("\n").filter(Boolean).map(l => {
       const i = l.indexOf(":");
       return `<p>${i > 0 && i < 60 ? `<b>${esc(l.slice(0, i))}.</b>${diceChips(esc(l.slice(i + 1)), l.slice(0, i))}` : diceChips(esc(l), "")}</p>`;
@@ -4215,15 +4319,18 @@
     box.innerHTML = `<div class="win stat">${head}
       <p class="muted small">${t.ac != null ? `AC ${t.ac} · ` : ""}${t.mhp != null ? `HP ${t.hp ?? "?"} / ${t.mhp} · ` : ""}Speed ${esc(st.speed || "?")}${st.cr ? ` · Challenge ${esc(st.cr)}` : ""}</p>
       <div class="row">${seg([["", "Normal"], ["adv", "Advantage"], ["dis", "Disadvantage"]], statMode, v => { statMode = v; renderStats(); }).outerHTML}</div>
-      ${statRolls.length ? `<ul class="stat-rolls">${statRolls.map((r, i) => `<li class="${i ? "" : "new "}${r.crit}"><b>${r.total}</b> ${esc(r.label)} <span class="muted small">${esc(r.detail)}</span></li>`).join("")}</ul>` : `<p class="muted small">Click any number to roll it. Only you see these rolls.</p>`}
+      ${tgPick}
+      ${plan.length > 1 ? `<div class="row"><button type="button" class="btn primary" data-multi>⚔ Multiattack (${plan.map(a => a.name).join(", ")})</button></div>` : ""}
+      ${actions ? `<h4>Actions</h4><ul class="stat-actions small">${actions}</ul>` : ""}
+      ${statRolls.length ? `<ul class="stat-rolls">${statRolls.map(rollLi).join("")}</ul>` : `<p class="muted small">Press an attack to roll to hit and damage in one go, or click any number to roll it. Only you see these rolls.</p>`}
+      ${traits ? `<div class="stat-traits small">${traits}</div>` : ""}
       <div class="stat-abil">${ABBR.map((a, i) => `<button type="button" class="roll" data-d20="${mods[i]}" data-label="${ABNAME[i]} check">${a}<b>${st.abil[i]}</b><span>${sign(mods[i])}</span></button>`).join("")}</div>
       <h4>Saving throws</h4><div class="conds">${saveTxt}</div>
       ${st.skills ? `<h4>Skills</h4><div class="conds">${listed(st.skills, "check")}</div>` : ""}
       ${st.senses ? `<p class="small"><b>Senses</b> ${esc(st.senses)}</p>` : ""}
       ${st.langs ? `<p class="small"><b>Languages</b> ${esc(st.langs)}</p>` : ""}
-      ${traits ? `<div class="stat-traits small">${traits}</div>` : ""}
-      ${actions ? `<h4>Actions</h4><ul class="stat-actions small">${actions}</ul>` : ""}
-      <div class="row"><button type="button" class="btn small-btn" data-edit>Edit</button><button type="button" class="btn small-btn" data-roll-init>Roll initiative</button></div>
+      <div class="row"><button type="button" class="btn small-btn" data-edit>Edit</button><button type="button" class="btn small-btn" data-roll-init>Roll initiative</button>${turnNow ? `<button type="button" class="btn small-btn primary" data-end-turn>End its turn ▸</button>` : ""}</div>
+      ${FEAT.turns ? `<label class="small muted stat-auto"><input type="checkbox" data-auto${autoStat ? " checked" : ""}> Open stat blocks by themselves on monster turns</label>` : ""}
     </div>`;
     // the seg's buttons were copied as HTML, so wire them up again
     box.querySelectorAll(".seg button").forEach((b, i) => b.addEventListener("click", () => { statMode = ["", "adv", "dis"][i]; renderStats(); }));
@@ -4241,8 +4348,14 @@
       if (b.dataset.rollInit != null && t) return d20("Initiative", t.init ?? mod(t.stats.abil[1]));
       if (b.dataset.d20 != null) return d20(b.dataset.label, Number(b.dataset.d20));
       if (b.dataset.dmg) return dmgRoll(b.dataset.label, b.dataset.dmg);
+      if (b.dataset.atk != null && t && t.stats) { const a = parseAttack(t.stats.actions.split("\n").filter(Boolean)[Number(b.dataset.atk)] || ""); return a && attackRoll(a); }
+      if (b.dataset.multi != null && t && t.stats) { const plan = multiPlan(t.stats); for (const a of plan.slice().reverse()) attackRoll(a, true); statRolls = statRolls.slice(0, Math.max(8, plan.length)); return renderStats(); }
+      if (b.dataset.apply != null) return applyRoll(statRolls[Number(b.dataset.apply)], b.dataset.half != null);
+      if (b.dataset.endTurn != null) return action("init_next");
     });
     box.addEventListener("change", e => {
+      if (e.target.dataset.target != null) { statTarget = e.target.value || null; return renderStats(); }
+      if (e.target.dataset.auto != null) { autoStat = e.target.checked; localStorage.setItem("tt-auto-stat", autoStat ? "1" : "0"); return; }
       if (e.target.name !== "ready" || !e.target.value) return;
       const sm = e.target.value.startsWith("srd:") && SRD && SRD.monster(e.target.value.slice(4));
       const st = sm ? { ...sm.st } : statsOf(e.target.value), F = e.target.form.elements;
@@ -4378,7 +4491,7 @@
     m.hidden = true;
     m.innerHTML = "";
     if (id === "sheet") sheetId = null;
-    if (id === "statBlock") statTok = null;
+    if (id === "statBlock") { statTok = null; statDock = false; m.classList.remove("dock"); }
   }
 
   // ---- Chat and dice -------------------------------------------------------------------------
@@ -4495,7 +4608,7 @@
   function renderTurnBanner() {
     if (!FEAT.turns) return;
     const b = $("turnBanner"), init = S.init;
-    if (!init.cur) { b.hidden = true; return; }
+    if (!init.cur) { b.hidden = true; dmTurnSeen = "none"; if (statDock && !$("statBlock").hidden) closeModal("statBlock"); return; }
     const cur = init.list.find(e => e.id === init.cur);
     b.hidden = false;
     const mine = cur && cur.tok && (() => { for (const sc of S.scenes) { const t = sc.tokens.find(x => x.id === cur.tok); if (t) return t.owner === me || (charById(t.char) || {}).owner === me; } return false; })();
@@ -4504,6 +4617,14 @@
     b.classList.toggle("mine", !!mine);
     if (mine && myTurnSeen !== init.cur + ":" + init.round) { FX.sound("ding"); note("It's your turn!"); }
     myTurnSeen = init.cur + ":" + init.round;
+    if (isDm()) {
+      const key = init.cur + ":" + init.round, was = dmTurnSeen;
+      dmTurnSeen = key;
+      if (was !== null && was !== key) {
+        const opened = autoStat && monsterTurn(cur);
+        if (!opened && statDock && !$("statBlock").hidden) closeModal("statBlock");   // a hero's turn: tuck the docked one away
+      }
+    }
   }
   function renderTurns() {
     const init = S.init, ol = $("initList");
