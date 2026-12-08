@@ -153,7 +153,8 @@ class Table2(Table):
                     break                                  # stopped on the way (a trigger): try again from here
             if not self.open_doors(h, t, x, y) and attempt:
                 break
-        problem(f"{h.name} couldn't get within {need} of {label or (x, y)} on {sid}")
+        t = tok_of(self.dm, sid, h) or {}
+        problem(f"{h.name} couldn't get within {need} of {label or (x, y)} on {sid} (stuck at {t.get('x')},{t.get('y')})")
         return False
 
     def party_to(self, x, y, label=None):
@@ -573,7 +574,7 @@ def play(T, n):
     T.use_named(kira, "Hanna")
     T.heroes_say("We'll find him.", "", "Bram's kite. We'll remember.")
     dm.say("That night, crossing the yard behind the inn...")
-    T.party_to(10, 1, "the inn yard")
+    T.party_to(11, 1, "the inn yard")                   # the first one in stops at the yard's edge (14,2): the DM's call
     if T.pending():
         T.check(face, "", 0, "Thune's men")
     else:
