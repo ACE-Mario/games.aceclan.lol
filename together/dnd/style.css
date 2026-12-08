@@ -494,6 +494,34 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 body.tt-tableview .tt-app > :not(#viewport), body.tt-tableview .tt-modal { display: none !important; }
 body.tt-tableview .tt-viewport { background: #120d09; box-shadow: none !important; pointer-events: none; }
 
+/* Treasure and shops (treasure.js) */
+.tt-purse { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; padding: 6px 8px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); }
+.tt-modal > .win.tr-win { display: flex; flex-direction: column; gap: 10px; text-align: left; align-items: stretch; width: min(860px, 100%); height: auto; max-height: calc(100vh - 32px); }
+.tr-bar { flex-wrap: wrap; gap: 8px; align-items: end; justify-content: flex-start; }
+.tr-bar .field { margin: 0; flex: 0 1 auto; }
+.tr-bar .field input, .tr-bar .field select { height: auto; min-height: 0; }
+.tr-bar input[type=search] { flex: 1; min-width: 160px; }
+.tr-scroll { overflow: auto; min-height: 0; flex: 1; padding-right: 4px; }
+.tr-coins { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.tr-coins label { display: flex; flex-direction: column; gap: 2px; font-weight: 600; text-transform: uppercase; font-size: 12px; }
+.tr-coins input { width: 96px; }
+.tr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tr-list li { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); }
+.tr-list li .ico { font-size: 20px; width: 28px; text-align: center; flex: none; }
+.tr-list li .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.tr-link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.tr-link:hover b, button.tr-link:hover { text-decoration: underline; }
+.tr-rar { font-size: 12px; font-weight: 600; text-transform: capitalize; }
+.tr-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+.tr-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 6px; position: sticky; top: 0; background: var(--card); }
+.tr-table td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.tr-table input { width: 110px; padding: 4px 8px; min-height: 0; height: 30px; }
+.tr-table td .btn { padding: 5px 10px; }
+.tr-act { text-align: right; white-space: nowrap; }
+.tr-act .btn + .btn { margin-left: 4px; }
+.tr-note { margin: 0; padding: 8px 10px; border-left: 3px solid var(--accent, #a78bfa); background: var(--bg2); border-radius: 6px; white-space: pre-wrap; }
+.tr-foot { justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tr-new { margin-top: 14px; }
 /* Encounter builder (encounter.js) */
 .enc-win { gap: 10px; }
 .enc-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 14px; }
