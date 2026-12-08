@@ -299,6 +299,15 @@ class Table:
             self.dm.act("tok_edit", sc=self.at, id=tid, set={"hidden": False})
         pause(0.5)
 
+    def turn_moved(self, was, wait=3.0):
+        """Wait until the DM's copy of the turn order has moved on, so the next turn isn't read from stale state."""
+        end = time.time() + wait
+        while time.time() < end:
+            if (camp(self.dm).get("init") or {}).get("cur") != was:
+                return True
+            time.sleep(0.1)
+        return False
+
     def fight(self, monster_ids, rounds=4):
         sid = self.at
         sc = scene(self.dm, sid)
@@ -341,6 +350,7 @@ class Table:
                 else:
                     self.dm.say("Miss.")
                 hero.act("init_next")
+                self.turn_moved(cur["id"])
             else:
                 mt = scene(self.dm, sid)["tokens"].get(cur.get("tok") or "")
                 if mt and not dead(mt) and not mt.get("hidden"):
@@ -357,6 +367,7 @@ class Table:
                             d = last_roll(self.dm, self.dm) or 3
                             self.dm.act("tok_edit", sc=sid, id=vt["id"], set={"hpd": -d})
                 self.dm.act("init_next")
+                self.turn_moved(cur["id"])
             pause()
         for m in mons:
             t = scene(self.dm, sid).get("tokens", {}).get(m)
