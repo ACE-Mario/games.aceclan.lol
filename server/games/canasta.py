@@ -7,7 +7,9 @@ checks melds, the minimum first meld, the frozen pile and going out.
 Cards are "<rank><suit>:<n>" like "Ks:0" or "Ks:1" (two packs), and jokers are "JK:0" to "JK:3".
 A "side" is a partnership (4 players) or a single player (2 or 3 players).
 """
+import copy
 import random
+import time
 
 from .base import SeatedGame
 
@@ -15,6 +17,7 @@ NATURAL = "456789TJQKA"                 # ranks you can meld (plus black 3s when
 ORDER = "3456789TJQKA2"                 # for sorting a hand
 VALUES = {"JK": 50, "2": 20, "A": 20, "K": 10, "Q": 10, "J": 10, "T": 10, "9": 10, "8": 10,
           "7": 5, "6": 5, "5": 5, "4": 5, "3": 5}
+NEXT_HAND_SECONDS = 25                 # the next hand deals itself after the score table has been up this long
 RANK_NAME = {"A": "Aces", "K": "Kings", "Q": "Queens", "J": "Jacks", "T": "10s", "3": "black 3s"}
 
 
@@ -291,6 +294,12 @@ class Canasta(SeatedGame):
                 return "The hand isn't over yet."
             self._deal(room, s)
             return None
+        if action == "wait":
+            if s["phase"] != "between" or not s.get("next_at"):
+                return None
+            s["next_at"] = 0                      # hold the next deal until someone presses Deal
+            self._log(s, f"{self.seat_name(room, s, seat)} wants a moment before the next hand.")
+            return None
         if s["phase"] == "between":
             return "The hand is over. Deal the next one."
         if seat != s["turn"]:
@@ -367,8 +376,9 @@ class Canasta(SeatedGame):
             err = self._apply_checked(s, seat, plan, used, len(hand) - len(used))
             if err:
                 return err
-            desc = ", ".join(f"{len(cards)} {rank_name(r)}" for r, cards, ex in plan)
-            self._log(s, f"{name} melds {desc}.")
+            desc = ", ".join((f"adds {len(cards)} to {rank_name(r)}" if ex else f"melds {len(cards)} {rank_name(r)}")
+                             for r, cards, ex in plan)
+            self._log(s, f"{name} {desc}.")
             for r, cards, ex in plan:
                 m = next(m for m in s["melds"][sd] if m["rank"] == r)
                 if len(m["cards"]) >= 7 and len(m["cards"]) - len(cards) < 7:
@@ -520,6 +530,43 @@ class Canasta(SeatedGame):
         card = min(hand, key=keep)
         return self.play(room, s, seat, "discard", {"card": card})
 
+    def tick(self, room, now):
+        s = room.state
+        if self.in_game(s) and s.get("phase") == "between" and s.get("next_at") and now >= s["next_at"]:
+            s["next_at"] = 0
+            self._deal(room, s)
+            return True
+        return super().tick(room, now)
+
+    def suggest(self, room, s, seat):
+        """What the bot brain would do for this player right now, tried on a copy of the game:
+        {"take": bool, "groups": [{"cards", "rank"}]} or None. Shown by the Suggest button."""
+        if s.get("phase") not in ("draw", "play") or s.get("turn") != seat:
+            return None
+        trial = copy.deepcopy({k: v for k, v in s.items() if k != "log"})
+        trial["log"] = []
+        sd = self.side(trial, seat)
+        before = {m["rank"]: list(m["cards"]) for m in trial["melds"][sd]}
+        took = False
+        if trial["phase"] == "draw":
+            took = self._bot_take(room, trial, seat)
+            if not took:
+                return None
+        else:
+            self._bot_meld(room, trial, seat)
+        groups = []
+        top = s["pile"][-1] if took and s["pile"] else None
+        for m in trial["melds"][sd]:
+            old = before.get(m["rank"], [])
+            new = [c for c in m["cards"] if c not in old]
+            new = [c for c in new if c in s["hands"][seat] or c == top]
+            if new:
+                g = {"cards": new}
+                if all(wild(c) for c in new):
+                    g["rank"] = m["rank"]
+                groups.append(g)
+        return {"take": took, "groups": groups} if groups else None
+
     def bot_seat(self, room, s):
         return None if s.get("phase") == "between" else super().bot_seat(room, s)
 
@@ -564,6 +611,7 @@ class Canasta(SeatedGame):
             self._log(s, f"{self.side_name(room, s, sd)}: {total:+,} this hand, {s['scores'][sd]:,} in all.")
         s["last"] = rows
         s["phase"] = "between"
+        s["next_at"] = time.time() + NEXT_HAND_SECONDS
         s["went_out"] = out_seat
         target = int(s["options"]["target"])
         best = max(s["scores"])
@@ -592,6 +640,8 @@ class Canasta(SeatedGame):
             "minMeld": [min_meld(v) if not s["melds"][sd] else 0 for sd, v in enumerate(s["scores"])],
             "needCanastas": self.canastas_needed(s), "last": s["last"], "target": int(s["options"]["target"]),
             "wentOut": s["went_out"],
+            "nextIn": max(0, round(s["next_at"] - time.time())) if s["phase"] == "between" and s.get("next_at") and not s["over"] else None,
+            "suggest": self.suggest(room, s, seat) if seat is not None and seat == s["turn"] and not s["over"] else None,
         }
 
 

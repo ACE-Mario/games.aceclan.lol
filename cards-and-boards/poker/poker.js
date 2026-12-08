@@ -8,6 +8,87 @@
   const fmt = n => Number(n || 0).toLocaleString("en-GB");
   let send = null, state = null, nextTimer = 0, prev = null;
 
+  // ---- Hand reading: name your best hand, and (with Odds on) your chance of winning -----------
+  const RANKS = "23456789TJQKA";
+  const RN = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "Jack", "Queen", "King", "Ace"];
+  const PL = r => (r === 4 ? "Sixes" : RN[r] + "s");
+  function rank5(cards) {
+    const v = cards.map(c => RANKS.indexOf(c[0])).sort((a, b) => b - a);
+    const flush = new Set(cards.map(c => c[1])).size === 1;
+    const u = [...new Set(v)];
+    let sh = -1;
+    if (u.length === 5) { if (u[0] - u[4] === 4) sh = u[0]; else if (u.join() === "12,3,2,1,0") sh = 3; }
+    const cnt = u.map(x => [v.filter(y => y === x).length, x]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+    if (sh >= 0 && flush) return [8, sh];
+    if (cnt[0][0] === 4) return [7, cnt[0][1], cnt[1][1]];
+    if (cnt[0][0] === 3 && cnt[1][0] === 2) return [6, cnt[0][1], cnt[1][1]];
+    if (flush) return [5, ...v];
+    if (sh >= 0) return [4, sh];
+    if (cnt[0][0] === 3) return [3, cnt[0][1], ...cnt.slice(1).map(x => x[1])];
+    if (cnt[0][0] === 2 && cnt[1][0] === 2) return [2, cnt[0][1], cnt[1][1], cnt[2][1]];
+    if (cnt[0][0] === 2) return [1, cnt[0][1], ...cnt.slice(1).map(x => x[1])];
+    return [0, ...v];
+  }
+  const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+  const COMBOS = {};
+  function combos(n) {
+    if (COMBOS[n]) return COMBOS[n];
+    const out = [];
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) out.push([a, b, c, d, e]);
+    return (COMBOS[n] = out);
+  }
+  function best(cards) {
+    let top = null;
+    for (const ix of combos(cards.length)) { const r = rank5(ix.map(i => cards[i])); if (!top || cmp(r, top) > 0) top = r; }
+    return top;
+  }
+  function describe(r) {
+    switch (r[0]) {
+      case 8: return r[1] === 12 ? "Royal flush" : `Straight flush, ${RN[r[1]]} high`;
+      case 7: return `Four ${PL(r[1])}`;
+      case 6: return `Full house, ${PL(r[1])} full of ${PL(r[2])}`;
+      case 5: return `Flush, ${RN[r[1]]} high`;
+      case 4: return `Straight, ${RN[r[1]]} high`;
+      case 3: return `Three ${PL(r[1])}`;
+      case 2: return `Two pair, ${PL(r[1])} and ${PL(r[2])}`;
+      case 1: return `Pair of ${PL(r[1])}`;
+    }
+    return `${RN[r[1]]} high`;
+  }
+  function holeName(h) {
+    const a = RANKS.indexOf(h[0][0]), b = RANKS.indexOf(h[1][0]);
+    if (a === b) return `Pocket ${PL(a)}`;
+    const [hi, lo] = a > b ? [a, b] : [b, a];
+    return `${RN[hi]}-${RN[lo]}${h[0][1] === h[1][1] ? " suited" : ""}`;
+  }
+  function handName(hole, board) {
+    return board.length >= 3 ? describe(best(hole.concat(board))) : holeName(hole);
+  }
+  let oddsOn = localStorage.getItem("ace-poker-odds") === "1", eqKey = "", eqVal = null;
+  function equity(hole, board, opps) {
+    const key = hole.join() + "|" + board.join() + "|" + opps;
+    if (key === eqKey) return eqVal;
+    const known = new Set(hole.concat(board));
+    const rest = [];
+    for (const r of RANKS) for (const u of "shdc") if (!known.has(r + u)) rest.push(r + u);
+    const need = 5 - board.length, sims = opps > 4 ? 500 : 900;
+    let win = 0;
+    for (let k = 0; k < sims; k++) {
+      for (let i = 0; i < need + 2 * opps; i++) { const j = i + Math.floor(Math.random() * (rest.length - i)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      const full = board.concat(rest.slice(0, need));
+      const mine = best(hole.concat(full));
+      let res = 1;
+      for (let o = 0; o < opps && res > 0; o++) {
+        const c = cmp(mine, best(rest.slice(need + 2 * o, need + 2 * o + 2).concat(full)));
+        if (c < 0) res = 0; else if (c === 0) res = Math.min(res, .5);
+      }
+      win += res;
+    }
+    eqKey = key;
+    eqVal = win / sims;
+    return eqVal;
+  }
+
   // ---- Betting controls ----
   $("foldBtn").addEventListener("click", () => send("fold"));
   $("checkBtn").addEventListener("click", () => {
@@ -191,8 +272,48 @@
       $("myHand").appendChild(fan);
       const label = document.createElement("span");
       label.className = "my-label";
-      label.textContent = mine.folded ? "Folded" : (s.results && s.results.hands && s.results.hands[String(s.mySeat)]) || "Your cards";
+      const real = mine.cards.every(c => c !== "??");
+      label.textContent = mine.folded ? "Folded" : (s.results && s.results.hands && s.results.hands[String(s.mySeat)])
+        || (real ? handName(mine.cards, s.board || []) : "Your cards");
       $("myHand").appendChild(label);
+      const opps = table.filter((x, i) => i !== s.mySeat && !x.folded && !x.out && x.cards).length;
+      if (oddsOn && real && !mine.folded && s.phase === "betting" && opps) {
+        const eq = equity(mine.cards, s.board || [], opps);
+        const odd = document.createElement("span");
+        odd.className = "my-odds";
+        const me = s.me || {};
+        const pct = Math.round(eq * 100);
+        let txt = `${pct}% to win against ${opps}`;
+        if (me.callAmount && !me.canCheck) {
+          const need = Math.round(me.callAmount / (s.pot + me.callAmount) * 100);
+          txt += ` · calling needs ${need}%`;
+          odd.classList.add(eq * 100 >= need ? "good" : "bad");
+        }
+        odd.textContent = txt;
+        odd.title = "Your chance of winning if everyone still in sees it to the end (dealt out hundreds of times in your browser), and the share of the pot a call costs you";
+        $("myHand").appendChild(odd);
+      }
+    }
+    $("oddsBtn").hidden = !(mine && mine.cards && api.inGame);
+    $("oddsBtn").classList.toggle("on", oddsOn);
+    $("oddsBtn").setAttribute("aria-pressed", oddsOn);
+
+    // After the game: how everyone did
+    const ps = $("pkStats");
+    ps.hidden = !(s.over && s.pstats);
+    if (s.over && s.pstats) {
+      ps.innerHTML = `<h3>How the night went</h3><table><thead><tr><th></th><th>Pots won</th><th>Biggest pot</th><th>Showdowns won</th><th>Knockouts</th><th>Most points</th></tr></thead><tbody></tbody></table>`;
+      const tb = ps.querySelector("tbody");
+      s.seats.map((x, i) => i).sort((a, b) => (b === s.winner) - (a === s.winner) || s.pstats[b].won - s.pstats[a].won).forEach(i => {
+        const st = s.pstats[i], tr = document.createElement("tr");
+        if (i === s.winner) tr.className = "won";
+        [s.seats[i].name, st.won, fmt(st.biggest), st.showdowns, st.ko, fmt(st.peak)].forEach((v, k) => {
+          const c = document.createElement(k ? "td" : "th");
+          c.textContent = v;
+          tr.appendChild(c);
+        });
+        tb.appendChild(tr);
+      });
     }
 
     // Betting bar
@@ -328,6 +449,12 @@
     });
   }
 
+  $("oddsBtn").addEventListener("click", () => {
+    oddsOn = !oddsOn;
+    localStorage.setItem("ace-poker-odds", oddsOn ? "1" : "0");
+    if (state && render.api) render(state, render.api);
+  });
+
   AceRoom.start({
     game: "poker",
     title: "Ace Poker Night",
@@ -347,11 +474,14 @@
       <li>The two players left of the dealer button post the small and big blinds. Then each round of betting goes round the table: <b>fold</b> (give up the hand), <b>check</b> (pass, if nobody has bet), <b>call</b> (match the bet), <b>raise</b> (bet more) or go <b>all in</b>.</li>
       <li>A raise must be at least as big as the last bet or raise. If you go all in for less than you'd need to call, a side pot is made for the others and you can only win the part you matched.</li>
       <li>If everyone else folds, you win the pot. Otherwise the best hand at the showdown wins (ties split it).</li>
-      <li>Hands from best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card.</li>
+      <li>Hands from best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card. Your best hand so far is named under your cards.</li>
+      <li><b>Odds</b> (your own switch): shows your chance of winning against everyone still in, and when you face a bet, the share of the pot the call costs. If your chance is bigger, the call pays in the long run.</li>
+      <li>The bots play by those same odds, each with its own style (careful, loose or pushy), and they do bluff now and then.</li>
     </ol>
     <p class="muted small">Points only, no real money. The leader can skip someone who's away (they check or fold).</p>`,
     render(s, api) {
       send = api.send;
+      render.api = api;
       render(s, api);
     },
   });
