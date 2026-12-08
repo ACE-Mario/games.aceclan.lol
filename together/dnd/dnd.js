@@ -1770,6 +1770,23 @@
     action("map_set", payload);
   }
 
+  // The generators (gen/*.js): they make scenes in the page and the server adds them in one go ("gen_add").
+  function openGenerator() {
+    const ctx = {
+      get S() { return S; }, scene: scene(), note, isDm: isDm(),
+      send: data => new Promise(done => {
+        if (!socket) return done({ error: "Not connected." });
+        socket.timeout(30000).emit("action", { type: "gen_add", ...data }, (err, res) => done(err ? { error: "The server didn't answer. Try again." } : res || {}));
+      }),
+      go: (before, tries = 0) => {                // show the first new scene (its state can arrive just after the reply)
+        const sc = S && S.scenes.find(x => !before.has(x.id));
+        if (sc) { viewSc = sc.id; renderAll(); fitView(); }
+        else if (tries < 30) setTimeout(() => ctx.go(before, tries + 1), 100);
+      },
+    };
+    window.ACEGen.open(ctx);
+  }
+
   function sendTiles(edits, record = true) {
     const sc = scene();
     if (!sc || !edits.length) return;
@@ -2286,6 +2303,7 @@
       const add = group(`Square ${c.x + 1}, ${c.y + 1}`);
       add("Hide stairs here", () => { addProp({ k: "stairs", x: c.x, y: c.y, r: 0, hidden: true }); note("Hidden stairs added. Right-click them to choose where they lead."); });
       add("Trigger here", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1 }));
+      if (window.aceEncounter && window.aceEncounter.ready()) add(`⚔️ Built encounter here (${window.aceEncounter.label()})`, () => window.aceEncounter.dropAt({ x: c.x + 0.5, y: c.y + 0.5 }));
       add("🎲 Roll an NPC here…", () => openNpcGen({ x: c.x + 0.5, y: c.y + 0.5 }));
       add(`🎲 Random encounter here (${encLabel()})`, () => { const g = rollEncounter(); if (g) dropEncounter(g, { x: c.x + 0.5, y: c.y + 0.5 }); });
       add(sc.spawn ? "Move the player spawn here" : "Put the player spawn here", () => {
@@ -2457,7 +2475,7 @@
       return;
     }
     if (tool === "lib" && libArm && isDm() && !spaceDown && !e.altKey) {
-      if (e.button === 0) { if (libArm.enc) { dropEncounter(libArm.enc, p); libArm = null; renderToolOpts(); redraw(); } else placeFromLib(libArm, p); return; }
+      if (e.button === 0) { if (libArm.enc) { dropEncounter(libArm.enc, p, libArm.label); libArm = null; renderToolOpts(); redraw(); } else placeFromLib(libArm, p); return; }
       if (e.button === 2) { libArm = null; renderToolOpts(); redraw(); return; }
     }
     if (e.button === 1 || e.button === 2 || spaceDown) {
@@ -3092,7 +3110,7 @@
     if (!fits.length) note("Nothing on your enemy list fits that exactly, so this is the closest.");
     return g;
   }
-  function dropEncounter(g, p) {
+  function dropEncounter(g, p, label) {
     const sc = scene();
     if (!sc || !g) return;
     const T = tilesOf(rawScene()), drawn = /[^.?]/.test(T), taken = new Set();
@@ -3113,7 +3131,7 @@
       }
       names.push(n > 1 ? `${n} × ${e.name}` : e.name);
     }
-    note(`Encounter (${encLabel()}): ${names.join(", ")}`);
+    note(`Encounter (${label || encLabel()}): ${names.join(", ")}`);
   }
   function renderEncounter(box, p) {
     const c = encCfg(), wrap = document.createElement("div");
@@ -3137,10 +3155,26 @@
       renderToolOpts(); redraw();
     });
     wrap.append(b);
-    if (libArm && libArm.enc) wrap.append(p(`Rolled: ${esc(libArm.name)}. Click where they should be, or roll again.`));
+    if (libArm && libArm.enc) wrap.append(p(`${libArm.built ? "Built" : "Rolled"}: ${esc(libArm.name)}. Click where they should be, or roll again.`));
     else wrap.append(p("Uses the enemies and bosses on your list that have a challenge rating. You can also right-click an empty square."));
     box.append(wrap);
   }
+  // ---- Encounter builder hooks (the builder itself is encounter.js) ---------------------------
+  window.aceTT = {
+    get state() { return S; },
+    action, note, esc, scene, isDm, statsOf, closeModal, assetUrl,
+    MONSTERS, CR_XP, ENC_XP,
+    get hidden() { return libHidden; }, set hidden(v) { libHidden = !!v; },
+    /** Arm a group [{ e, n }] so the next click on the map drops it (e is a Tokens-tab style entry). */
+    arm(g, name, label) {
+      const lead = g[0].e;
+      if (tool !== "lib") setTool("lib");
+      libArm = { id: "enc", enc: g, name, label, built: true, c: lead.c, size: lead.size || 1 };
+      renderToolOpts(); redraw();
+    },
+    drop: (g, p, label) => dropEncounter(g, p, label),
+    viewCentre: () => ({ x: cam.x + (viewport.clientWidth - panelW()) / 2 / cam.z, y: cam.y + viewport.clientHeight / 2 / cam.z }),
+  };
   function renderLib(box, p) {
     const sc = scene();
     if (!sc) return;
@@ -3199,6 +3233,13 @@
       r.append(save, make);
       box.append(r);
       renderEncounter(box, p);
+      const eb = document.createElement("button");
+      eb.type = "button";
+      eb.className = "btn small-btn";
+      eb.textContent = "⚔️ Encounter builder";
+      eb.title = "Pick monsters, see how hard the fight is for your party, then drop it on the map";
+      eb.addEventListener("click", () => window.aceEncounter && window.aceEncounter.open());
+      box.append(eb);
     }
     box.append(p(libArm && !libArm.enc ? `Click the map to put down ${esc(libArm.name)}. Right-click or Esc when you're done.`
       : libCat === "players" ? "Drag a player onto the map. If they already have a token here, it moves there."
@@ -3383,6 +3424,11 @@
       gen.append(l);
     }
     box.append(gen, make, p("Only you can see the traps and which doors are locked. Players find out the hard way."));
+    if (window.ACEGen) {                     // gen/core.js: whole dungeons, towns and wilds, with monsters, loot and triggers
+      const g = btn("✨ Generate a dungeon, town or wilderness…", "btn primary small-btn", () => openGenerator());
+      g.style.marginTop = "4px";
+      box.append(g);
+    }
     const r2 = row();
     r2.append(btn("Import a map picture", "btn small-btn", () => importMap(sc)));
     if (sc.img) r2.append(btn("Take the picture off", "btn small-btn", () => action("scene_img", { sc: sc.id, src: "" })));
