@@ -642,6 +642,30 @@ def game_list(game_id):
         return jsonify(listing(online))
 
 
+@app.route("/api/dnd/admin/delete", methods=["POST"])
+def dnd_admin_delete():
+    """Jerry's admin panel deletes an ACE Tabletop campaign, with its pictures. This PC only. Anyone at the
+    table is sent back to the campaign list."""
+    if not local_only.from_this_pc():
+        abort(403)
+    slug = str(local_only.json_body().get("slug") or "")
+    if not re.fullmatch(r"[a-z0-9-]{1,60}", slug):
+        return jsonify(error="That isn't a campaign name."), 400
+    game = GAMES["dnd"]
+    with lock:
+        room = rooms.get("c:" + slug)
+        if room and room.game is not game:
+            room = None
+        if not game.delete_saved(slug, room):
+            return jsonify(error="There's no campaign called that."), 404
+        if room:
+            broadcast(room)
+            rooms.pop(room.code, None)
+            forget_call_room(room)
+    log(f"campaign {slug} deleted from Jerry ({game.name})")
+    return jsonify(ok=True)
+
+
 @app.route("/api/<game_id>/lookup/<kind>")
 def game_lookup(game_id, kind):
     """A game looks something up on the internet for the page (ACE Tabletop: a D&D Beyond character). Runs
