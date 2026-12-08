@@ -2210,6 +2210,7 @@
       add(t.hidden ? "Show to players" : "Hide from players", () => action("tok_edit", { sc: sc.id, id: t.id, set: { hidden: !t.hidden } }));
       add("Bring to front", () => action("tok_front", { sc: sc.id, id: t.id }));
       add("Trigger: when a player sees it", () => openTrigForm({ tok: t.id }));
+      if (!t.owner && !t.char) add("Trigger: start a fight in 2D when a player sees it", () => openTrigForm({ tok: t.id, when: "see", do: "fight", name: `${t.name} attacks!` }));
       add("Delete", () => { if (confirm(`Delete ${t.name}?`)) action("tok_del", { sc: sc.id, id: t.id }); }, "danger");
     }
     const door = wallAt(p, true, 0.35);
@@ -2870,7 +2871,7 @@
       : tr.tok ? `A player sees ${t ? t.name : "a token that's gone"}` : tr.when === "see" ? "A player sees it" : "A player steps in";
     const to = S.scenes.find(x => x.id === tr.to);
     const who = tr.who === "all" ? "everyone" : "them";
-    const then = { tell: "tell me", text: `show ${who} a message`, scene: to ? `send ${tr.who === "all" ? "the party" : "them"} to ${to.name}` : "send them… (pick a scene)", reveal: "reveal hidden tokens in it" }[tr.do];
+    const then = { tell: "tell me", text: `show ${who} a message`, scene: to ? `send ${tr.who === "all" ? "the party" : "them"} to ${to.name}` : "send them… (pick a scene)", reveal: "reveal hidden tokens in it", open: "open things", give: "give the party items", fight: "start a fight in 2D" }[tr.do];
     return `${when} → ${then}${tr.once ? ", once" : ""}`;
   }
   function renderTrigs(box, p) {
@@ -2916,14 +2917,15 @@
         <option value="reveal"${v.do === "reveal" ? " selected" : ""}>Reveal the hidden tokens, props and walls ${t ? "in an area" : "in it"}</option>
         <option value="open"${v.do === "open" ? " selected" : ""}>Open doors, secret doors and hidden walls (a lever)</option>
         <option value="give"${v.do === "give" ? " selected" : ""}>Give the party items (a loot chest)</option>
+        <option value="fight"${v.do === "fight" ? " selected" : ""}>Start a fight: everyone rolls and goes to the 2D map</option>
         <option value="tell"${v.do === "tell" ? " selected" : ""}>Just tell me</option></select></label>
-      <div class="field" data-for="reveal open">Where<span class="small">${v.tgt ? `An area ${v.tgt.w} × ${v.tgt.h} at ${v.tgt.x + 1}, ${v.tgt.y + 1} <button type="button" class="link-btn" data-tgtclear>Use its own squares</button>` : t ? "Pick an area for it to work on" : "Its own squares"}</span>
+      <div class="field" data-for="reveal open fight">Where<span class="small">${v.tgt ? `An area ${v.tgt.w} × ${v.tgt.h} at ${v.tgt.x + 1}, ${v.tgt.y + 1} <button type="button" class="link-btn" data-tgtclear>Use its own squares</button>` : t ? "Pick an area for it to work on" : "Its own squares"}</span>
         <button type="button" class="btn small-btn" data-tgtpick>${v.tgt ? "Pick another area" : "Pick an area somewhere else"}</button></div>
       <div class="field" data-for="give">Items${items.length ? `<div class="tt-itemchecks">${items.map(i => `<label class="check"><input type="checkbox" name="item" value="${i.id}"${v.items.includes(i.id) ? " checked" : ""}> ${esc(i.name)}${i.given ? " (the party has it)" : ""}</label>`).join("")}</div>`
         : `<span class="muted small">Make the items first, in the Items tab.</span>`}</div>
-      <label class="field" data-for="text give open reveal">Message<textarea name="text" rows="4" maxlength="1000" placeholder="The floor gives way beneath you!">${esc(v.text)}</textarea></label>
+      <label class="field" data-for="text give open reveal fight">Message<textarea name="text" rows="4" maxlength="1000" placeholder="The floor gives way beneath you!">${esc(v.text)}</textarea></label>
       <label class="field" data-for="scene">Scene<select name="to">${others.length ? others.map(x => `<option value="${x.id}"${v.to === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("") : `<option value="">Make another scene first</option>`}</select></label>
-      <label class="field" data-for="text scene open reveal">Who<select name="who">
+      <label class="field" data-for="text scene open reveal fight">Who<select name="who">
         <option value="them"${v.who === "them" ? " selected" : ""}>The player who set it off</option>
         <option value="all"${v.who === "all" ? " selected" : ""}>Everyone on this map</option></select></label>
       ${places.length ? `<label class="field">Also show a world map place<select name="place"><option value="">No</option>${places.map(m => `<option value="${m.id}"${v.place === m.id ? " selected" : ""}>${esc(m.name)}${m.shown ? "" : " (hidden now)"}</option>`).join("")}</select>
@@ -3865,7 +3867,7 @@
     if (box.hidden) return;
     box.style.right = panelW() + 12 + "px";
     const trig = sc.trig || [], tokName = id => (sc.tokens.find(x => x.id === id) || {}).name || "a token";
-    const DO = { text: "shows a message", scene: "moves them", reveal: "reveals", open: "opens", give: "gives items", tell: "tells you" };
+    const DO = { text: "shows a message", scene: "moves them", reveal: "reveals", open: "opens", give: "gives items", fight: "starts a fight (2D)", tell: "tells you" };
     const WHEN = { enter: "step in", see: "see it", use: "click it" };
     const status = tr => tr.pending ? `<b class="warn">waiting on you</b>` : tr.used ? `<span class="muted">gone off</span>` : `<span class="ok">ready</span>`;
     const read = trig.filter(tr => tr.text && (tr.do === "text" || tr.do === "give"));

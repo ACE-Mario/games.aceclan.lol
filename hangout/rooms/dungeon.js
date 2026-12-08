@@ -849,6 +849,34 @@ export default {
       drawInit();
       showPops(s);
       fightMusic();
+      flatFight();
+    }
+
+    // ---- Fights on the flat map: a Tabletop "fight" trigger (or "every fight goes 2D") puts everyone in 2D till it's over ----
+    function flatFight() {
+      const I = st.S && st.S.init, on = !!(st.here && I && I.flat && (I.list || []).length);
+      if (on !== st.flatFight) {
+        const was = st.flatFight;
+        st.flatFight = on;
+        if (on && !st.flat) {
+          openFlat();
+          st.forced = true;                       // we moved you, so we move you back after
+          store.set("ace-dg-view", "3d");         // and next time you come in it's 3D, as you had it
+          kit.toast("⚔ A fight! Everyone's on the 2D map until it's over.", 5000);
+        } else if (!on && was !== undefined) {
+          const back = st.forced && st.flat;
+          st.forced = false;
+          if (back) { closeFlat(); kit.toast("The fight's over: back in 3D.", 4000); }
+        }
+      }
+      lockFlat();
+    }
+    function lockFlat() {
+      if (!st.flat) return;
+      const locked = !!(st.flatFight && !(st.S && st.S.dm));   // players stay on the 2D map while the fight's on; the DM can leave
+      const b = st.flat.querySelector(".dg-back3d"), tag = st.flat.querySelector(".dg-fighttag");
+      b.hidden = locked;
+      tag.hidden = !st.flatFight;
     }
 
     // ---- Atmosphere: music that turns to a fight when initiative starts, room sound, the lantern glow ---------------------
@@ -1182,6 +1210,7 @@ export default {
       const S = st.S, sc = curScene();
       if (!S || !S.dm || !sc) return;
       const wt = st.ctrl && walkToken();
+      const fighting = !!(S.init && (S.init.list || []).length);
       const p = kit.panel({ title: "DM tools", html: `
         <div class="dg-acts dg-col">
           <button type="button" class="btn ghost" data-do="scene">Walk another scene…</button>
@@ -1190,6 +1219,8 @@ export default {
           ${sc.id !== S.active ? `<button type="button" class="btn primary" data-do="party">Move the party to ${esc(sc.name)}</button>` : ""}
           ${sc.fog ? `<button type="button" class="btn ghost" data-do="fogon">Show the players this whole map</button><button type="button" class="btn ghost" data-do="fogoff">Cover it all with fog again</button>` : ""}
           ${wt ? `<button type="button" class="btn ghost" data-do="stop">Stop walking as ${esc(wt.name)}</button>` : ""}
+          ${fighting ? `<button type="button" class="btn ${S.init.flat ? "ghost" : "primary"}" data-do="flat">${S.init.flat ? "Let this fight go back to 3D" : "Move this fight to 2D (everyone)"}</button>` : ""}
+          <label class="dg-check"><input type="checkbox" data-do="fight2d"${S.settings && S.settings.fight2d ? " checked" : ""}> Every fight goes to the 2D map</label>
           <p class="muted" style="margin:4px 0 0">Click any token to hurt, heal, hide it or walk as it. Doors open with E. Rolls you make here show in Tabletop's log too.</p>
         </div>` });
       p.el.addEventListener("click", e => {
@@ -1203,6 +1234,8 @@ export default {
         if (k === "fogon") send("fog_all", { sc: sc.id, show: true });
         if (k === "fogoff") send("fog_all", { sc: sc.id, show: false });
         if (k === "stop") { st.ctrl = ""; syncTokens(sc); }
+        if (k === "flat") send("settings", { flat: !S.init.flat });
+        if (k === "fight2d") { send("settings", { fight2d: b.checked }); return; }
         p.close();
         updateHud();
       });
@@ -1217,10 +1250,12 @@ export default {
       const w = document.createElement("div");
       w.className = "dg-flat";
       w.innerHTML = `<iframe title="ACE Tabletop" allow="autoplay; clipboard-write" src="../together/dnd/?c=${encodeURIComponent(st.slug)}"></iframe>
-        <button type="button" class="dg-btn dg-back3d" title="Back to the 3D dungeon (only for you)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span>Back to 3D</span></button>`;
+        <button type="button" class="dg-btn dg-back3d" title="Back to the 3D dungeon (only for you)"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg><span>Back to 3D</span></button>
+        <p class="dg-fighttag" hidden>⚔ Fight on: 2D till it's over</p>`;
       document.body.appendChild(w);
       w.querySelector(".dg-back3d").addEventListener("click", closeFlat);
       st.flat = w;
+      lockFlat();
       store.set("ace-dg-view", "2d");
       engine?.pause(true);
       if (hud) hud.hidden = true;
@@ -1230,6 +1265,7 @@ export default {
       if (!st.flat) return;
       st.flat.remove();
       st.flat = null;
+      st.forced = false;
       if (keep !== true) store.set("ace-dg-view", "3d");
       engine?.pause(false);
       if (hud) hud.hidden = false;
@@ -1345,7 +1381,7 @@ export default {
       window.removeEventListener("keydown", onKey);
       engine?.audio?.setStepVoice(null);
       snd.stopAmbience(); st.ambOut = null;
-      st.fight = false; st.turn = ""; st.popSeen = -1;
+      st.fight = false; st.turn = ""; st.popSeen = -1; st.flatFight = undefined;
       kit.music("delve");                                 // next time you come in it starts calm
       if (lantern) { lantern.intensity = 0; lanternOn = 0; }
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
@@ -1469,7 +1505,10 @@ body.touch .dg-btn{width:40px;padding:0;justify-content:center}
 .dg-acts{display:flex;gap:8px;flex-wrap:wrap}
 .dg-acts.dg-col{flex-direction:column;align-items:stretch}
 .dg-flat{position:fixed;inset:0;z-index:80;background:#0b0a09}
+.dg-flat [hidden]{display:none!important}
 .dg-flat iframe{width:100%;height:100%;border:0;display:block}
+.dg-fighttag{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));z-index:81;margin:0;padding:6px 14px;border-radius:999px;background:rgba(150,30,25,.92);color:#ffe9d6;font:600 13px/1.3 system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.dg-check{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;margin-top:4px}
 .dg-back3d{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:81;background:linear-gradient(#d99a43,#a8661f)!important;color:#1d1006!important;border-color:#f0b463!important;
   box-shadow:0 8px 24px rgba(0,0,0,.5);font:600 16px Rajdhani,system-ui,sans-serif;cursor:pointer}
 body.touch .dg-init{top:104px}`;
