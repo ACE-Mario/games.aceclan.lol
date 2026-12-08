@@ -660,6 +660,14 @@ class Town(SeatedGame):
                 "hunter": "the Hunter's shot"}.get(s.get("phase"), "ahead")
 
     # ---- View ------------------------------------------------------------------------------
+    def spectator_view(self, room, out):
+        """Spectators (the Watch buttons) don't get the dead players' chat while the game is on: dead players may
+        know roles, and a spectator sitting with the living could pass it on."""
+        if not out.get("over") and isinstance(out.get("chat"), list):
+            out["chat"] = [m for m in out["chat"] if m.get("ch") != "dead"]
+            out["chans"] = [c for c in out.get("chans", []) if c != "dead"]
+        return out
+
     def game_view(self, room, s, seat):
         if not s["started"] or "roles" not in s:
             return {"phase": ""}

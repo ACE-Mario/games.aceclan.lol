@@ -381,7 +381,7 @@ class Dub(SeatedGame):
 
     def _voters(self, room, s):
         """Everyone here can vote (watchers too), as long as there's a dub that isn't theirs."""
-        return [p for p, q in room.players.items() if not q.get("bot") and self.present(room, p)
+        return [p for p, q in room.players.items() if not q.get("bot") and not q.get("spectator") and self.present(room, p)
                 and any(e != p for e in s["entries"])]
 
     def _auto(self, s, pid):

@@ -134,6 +134,7 @@ def is_right(guess, card):
 
 class WhoAmI(SeatedGame):
     id = "whoami"
+    spectate = False      # someone without a seat sees every card, so a spectator could tell people their own
     name = "ACE Who Am I?"
     min_players = 2
     max_players = 12

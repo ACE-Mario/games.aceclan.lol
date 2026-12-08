@@ -104,6 +104,8 @@
   if (params.get("code") || params.get("view") === "key") {
     setMode("local");
     window.startLocalGame();
+  } else if (room && params.get("watch") === "1" && window.io) {
+    goOnline({ room, watch: true });                  // a Watch button: spectate (no name needed)
   } else if (room && AceLive.name() && window.io) {
     goOnline({ room });
   } else {
