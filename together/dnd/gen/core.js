@@ -10,7 +10,7 @@
 //                 labels: [{x,y,text,dm}], tokens: [{key,name,x,y,c,cat,size,mhp,ac,init,speed,hidden,note,stats,model,icon}],
 //                 trig: [{name,when,do,who,once,ask,text,x,y,w,h,tok,to: sceneKey,items: [itemKey],tgt: {x,y,w,h}}] }],
 //                 items: [{key,name,text,kind}], notes: [{title,text,shared}], marks: [{name,text,x,y,shown,sc: sceneKey}],
-//                 summary: "one line for the window" }
+//                 summary: "one line for the window", done: "what to tell the DM once it's added" }
 // Tiles: . rock, f stone, o wood, g grass, d dirt, s water, l lava, p pit, w wall, D door, S secret door, h hidden wall.
 (() => {
   "use strict";
@@ -446,7 +446,7 @@
       busy = false;
       if (!res || res.error) { go.textContent = "Add to the campaign"; return host.note((res && res.error) || "That didn't work."); }
       close();
-      host.note(`${mode === "replace" ? "Made" : "Added"} ${result.scenes.length === 1 ? `"${result.scenes[0].name}"` : `${result.scenes.length} maps`}. Monsters, traps and loot are on it; only you can see the traps, and the room key is in Notes.`);
+      host.note(`${mode === "replace" ? "Made" : "Added"} ${result.scenes.length === 1 ? `"${result.scenes[0].name}"` : `${result.scenes.length} maps`}. ${result.done || "Monsters, traps and loot are on it; only you can see the traps, and the room key is in Notes."}`);
       if (mode !== "replace") host.go(before);
     });
     tabs();
