@@ -1473,8 +1473,13 @@ export default {
     function sheetPanel() {
       if (!st.slug) return;
       css();
-      kit.panel({ title: "Your character", wide: true,
+      const p = kit.panel({ title: "Your character", wide: true,
         html: `<iframe class="dg-sheetframe" title="Character sheet" src="../sheet/?c=${encodeURIComponent(st.slug)}"></iframe>` });
+      const onMsg = e => { if (e.origin === location.origin && e.data && e.data.type === "ace-sheet-close") { p.close(); window.focus(); } };
+      addEventListener("message", onMsg);
+      const frame = p.el.querySelector("iframe");
+      const gone = new MutationObserver(() => { if (!frame.isConnected) { removeEventListener("message", onMsg); gone.disconnect(); } });
+      gone.observe(document.body, { childList: true });
     }
     function onKey(e) {
       if (!st.here || st.flat || e.ctrlKey || e.metaKey || e.altKey) return;
