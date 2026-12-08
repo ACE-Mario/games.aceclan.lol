@@ -956,7 +956,7 @@ export default {
     let initEl = null;
     function drawInit() {
       const S = st.S, I = S && S.init;
-      const show = st.here && S && st.inLevel && !st.flat;
+      const show = st.here && S && st.inLevel && !st.flat && !st.viewing;   // map view has its own button up there
       if (!show) { if (initEl) initEl.hidden = true; return; }
       if (!initEl) {
         css();
