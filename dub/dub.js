@@ -17,7 +17,7 @@
   }).catch(() => {});
 
   // Your normal speaking voice (from the mic check): loudness and pitch the tones are judged against.
-  // Mic settings for this browser: which mic, the boost for quiet mics, the browser's auto level.
+  // Mic settings for this browser: which mic, the boost for quiet mics, the browser's auto level, headphones.
   try { Object.assign(E.Mic.settings, JSON.parse(store.get("ace-dub-mic") || "{}")); } catch { /* defaults */ }
   const saveMic = () => store.set("ace-dub-mic", JSON.stringify(E.Mic.settings));
   let base = null;
@@ -242,7 +242,8 @@
       <label class="field">Boost <span class="mp-row"><input class="mp-gain" type="range" min="1" max="6" step="0.25" value="${st.gain || 1}"><b class="mp-gv"></b></span></label>
       <div class="meter mp-meter"><i></i><span class="mp-mark" title="Aim for here when you talk normally"></span></div>
       <p class="mp-warn small muted">Talk normally: the bar should reach the white line.</p>
-      <label class="mp-tick"><input class="mp-auto" type="checkbox" ${st.auto ? "checked" : ""}> Auto level (the browser evens out how loud you are)</label>`;
+      <label class="mp-tick"><input class="mp-auto" type="checkbox" ${st.auto ? "checked" : ""}> Auto level (the browser evens out how loud you are)</label>
+      <label class="mp-tick"><input class="mp-phones" type="checkbox" ${st.phones ? "checked" : ""}> I'm wearing headphones (a clearer voice: turns off the browser's call filters)</label>`;
     const q = c => el.querySelector(c);
     const gv = () => { q(".mp-gv").textContent = (+st.gain || 1).toFixed(2).replace(/\.?0+$/, "") + "×"; };
     gv();
@@ -266,6 +267,11 @@
     q(".mp-gain").addEventListener("change", () => { ensure(); changed(); });
     q(".mp-auto").addEventListener("change", async e => {
       await E.Mic.reopen({ auto: e.target.checked });
+      if (!E.Mic.stream) await mic();
+      changed();
+    });
+    q(".mp-phones").addEventListener("change", async e => {
+      await E.Mic.reopen({ phones: e.target.checked });
       if (!E.Mic.stream) await mic();
       changed();
     });
@@ -367,16 +373,16 @@
       onEnd: () => liveEnd(),
     });
     playing = "rec";
-    let pcm;
+    let got;
     try {
-      pcm = await E.Mic.capture(start, start + (end - pre));
+      got = await E.Mic.take(start, start + (end - pre));
       await Promise.race([ended, new Promise(r => setTimeout(r, 3000))]);
     } finally { off(); }
     player = null; playing = "";
-    const feat = E.analyze(pcm);
+    const feat = E.analyze(got.pcm);
     const sco = E.scoreLine(feat, pre, line, voice());
     const score = Math.round(0.55 * sco.sync + 0.45 * sco.tone);
-    const take = { buffer: toBuffer(pcm), at: pre, sync: sco.sync, tone: sco.tone, score, said: sco.said };
+    const take = { buffer: toBuffer(got.full, got.rate), at: pre, sync: sco.sync, tone: sco.tone, score, said: sco.said };
     const key = info.key(i);
     const prev = myTakes.get(key);
     myTakes.set(key, take);
@@ -384,15 +390,15 @@
     if (info.upload) {
       take.uploading = true;
       renderLines();
-      const res = await upload(E.wav(pcm), { kind: "take", round: info.round, line: i, at: pre.toFixed(3), sync: sco.sync, tone: sco.tone });
+      const res = await upload(E.wav(got.full, got.rate), { kind: "take", round: info.round, line: i, at: pre.toFixed(3), sync: sco.sync, tone: sco.tone });
       take.uploading = false;
       if (res && res.file) take.file = res.file;
       else { take.failed = true; api.error((res && res.error) || "Your take didn't upload. Record it again."); }
     }
     still(info.def, info.clip, line.t + line.d * 0.5, null);
   }
-  function toBuffer(pcm) {
-    const c = E.audio(), b = c.createBuffer(1, pcm.length, E.RATE);
+  function toBuffer(pcm, rate = E.RATE) {
+    const c = E.audio(), b = c.createBuffer(1, Math.max(1, pcm.length), rate);
     b.copyToChannel(pcm, 0);
     return b;
   }
