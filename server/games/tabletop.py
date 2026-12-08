@@ -55,6 +55,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import treasure
+
 SAVE_DIR = os.environ.get("ACE_DND_DIR") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saved", "dnd")
 SAVE_AFTER = 3
@@ -116,7 +118,12 @@ TRIG_DO = ("tell", "text", "scene", "reveal", "open", "give")   # give: a loot c
 # "ask": the trigger doesn't do anything by itself; the DM is told, has the player roll (off the site), then sets it
 # off or skips it from the right-click menu ("pending" until then).
 MAX_ITEMS = 100
-EXPORT_KEYS = ("name", "scenes", "order", "active", "chars", "notes", "init", "settings", "lib", "items", "enc", "world", "board")
+EXPORT_KEYS = ("name", "scenes", "order", "active", "chars", "notes", "init", "settings", "lib", "items", "enc", "world", "board",
+               "purse", "shops")
+MAX_SHOPS = 30
+MAX_STOCK = 200
+TREASURE_ACTIONS = ("loot_roll", "loot_add", "purse_set", "shop_new", "shop_edit", "shop_del", "shop_restock",
+                    "shop_line", "buy", "sell", "item_info")
 EXPORT_ASSET = re.compile(r"^[A-Za-z0-9]{16}\.(png|jpg|webp|gif)$")
 MAX_IMPORT_CHARS = 180_000_000    # a whole campaign file, pictures and all
 MAX_IMPORT_PART = 600_000         # one piece of it (socket.io takes about 1 MB a message)
@@ -362,7 +369,8 @@ def _campaigns():
 
 
 SAVED_KEYS = ("name", "slug", "owner", "created", "dms", "dmcode", "names", "scenes", "order", "active", "at",
-              "chars", "notes", "mine", "log", "init", "settings", "assets", "logn", "lib", "pops", "popn", "fakes", "items", "enc", "world", "board")
+              "chars", "notes", "mine", "log", "init", "settings", "assets", "logn", "lib", "pops", "popn", "fakes", "items", "enc", "world", "board",
+              "purse", "shops")
 
 
 # ---- D&D Beyond: a public character's share link fills in a token -------------------------------------
@@ -479,6 +487,7 @@ class Tabletop:
              "settings": {"per": 5, "unit": "ft"}, "assets": {}, "lib": self._starter_lib(), "pops": [], "popn": 0,
              "fakes": {}, "playas": {}, "items": {}, "enc": {"lvl": 1, "diff": "medium"},
              "world": {"img": None, "marks": {}, "open": False}, "board": {},
+             "purse": {k: 0 for k in treasure.COINS}, "shops": {},
              "deleted": False, "dirty": True, "changed": 0.0}
         sc = self._scene("The first map", 24, 16)
         s["scenes"][sc["id"]] = sc
@@ -704,6 +713,11 @@ class Tabletop:
         s["world"].setdefault("marks", {})
         if not isinstance(s.get("board"), dict):
             s["board"] = {}
+        if not isinstance(s.get("purse"), dict):
+            s["purse"] = {}
+        s["purse"] = {k: max(0, int(s["purse"].get(k) or 0)) for k in treasure.COINS}
+        if not isinstance(s.get("shops"), dict):
+            s["shops"] = {}
         if not isinstance(s.get("fakes"), dict):
             s["fakes"] = {}
         s["names"].update(s["fakes"])
@@ -944,6 +958,223 @@ class Tabletop:
         sc["seen"] = "".join(seen)
 
     # ---- Triggers ---------------------------------------------------------------------------
+    # ---- Treasure, the party purse and shops (tables and SRD items live in treasure.py) --------------
+    def _pocket_coins(self, s, items, tell=False):
+        """Given items that are pouches of coins: the coins go in the party purse and the pouch goes away."""
+        got = {k: 0 for k in treasure.COINS}
+        for it in items:
+            if it.get("coins") and it["id"] in s["items"]:
+                for k in treasure.COINS:
+                    got[k] += int(it["coins"].get(k) or 0)
+                del s["items"][it["id"]]
+        if not any(got.values()):
+            return
+        for k in treasure.COINS:
+            s["purse"][k] = s["purse"].get(k, 0) + got[k]
+        if tell:
+            self._pop(s, "The party got coins", f"{treasure.coin_text(got)}. It's in the party purse (Items tab).",
+                      to=[q for q in s["names"] if not self.is_dm(s, q)])
+
+    def _clean_coins(self, c):
+        c = c if isinstance(c, dict) else {}
+        return {k: num(c.get(k), 0, 10 ** 9) or 0 for k in treasure.COINS}
+
+    def _loot_items(self, s, loot, given=False, name="Treasure"):
+        """Turn a treasure.roll() result (or the DM's edited copy) into party items. Coins become one pouch
+        item (or go straight into the purse when given). Returns the new item ids, or an error string."""
+        loot = loot if isinstance(loot, dict) else {}
+        coins = self._clean_coins(loot.get("coins"))
+        things = [t for t in (loot.get("things") or []) if isinstance(t, dict)][:40]
+        if len(s["items"]) + len(things) + 1 > MAX_ITEMS:
+            return f"The party can have {MAX_ITEMS} things. Delete some first."
+        ids = []
+        if any(coins.values()):
+            if given:
+                for k in treasure.COINS:
+                    s["purse"][k] += coins[k]
+            else:
+                it = {"id": new_id(), "name": line(treasure.coin_text(coins), 40), "kind": "item", "img": None, "given": False,
+                      "text": treasure.coin_text(coins) + ". When the party gets this, it goes into the party purse.",
+                      "coins": coins, "src": "coins", "value": treasure.coins_cp(coins)}
+                s["items"][it["id"]] = it
+                ids.append(it["id"])
+        for t in things:
+            it = {"id": new_id(), "name": line(t.get("name"), 40) or "Something", "kind": "item", "img": None, "given": bool(given),
+                  "text": text(t.get("text"), 4000), "src": t.get("src") if t.get("src") in ("gem", "art", "magic", "gear", "shop") else "gear",
+                  "value": num(t.get("value"), 0, 10 ** 9) or 0, "qty": num(t.get("qty"), 1, 999) or 1,
+                  "rar": t.get("rar") if t.get("rar") in treasure.RARITIES else "", "att": bool(t.get("att"))}
+            s["items"][it["id"]] = it
+            ids.append(it["id"])
+        return ids
+
+    def _loot_chest(self, s, sc, x, y, loot, name="Chest", text_="You open it and find:"):
+        """Fill the chest on square x, y of scene sc with loot: makes the items and a "use -> give" trigger there.
+        For generators too (the dungeon generator puts a chest prop down, then calls this). Returns the trigger id."""
+        ids = self._loot_items(s, loot, given=False, name=name)
+        if isinstance(ids, str):
+            return ids
+        trigs = sc.setdefault("trig", {})
+        tr = next((t for t in trigs.values() if t["do"] == "give" and not t.get("tok") and t["x"] == x and t["y"] == y), None)
+        if not tr:
+            if len(trigs) >= MAX_TRIGS:
+                return f"A scene can have {MAX_TRIGS} triggers."
+            tr = {"id": new_id(), "name": line(name, 40) or "Chest", "when": "use", "do": "give", "who": "them", "once": True,
+                  "used": False, "text": text_, "to": None, "tok": None, "x": x, "y": y, "w": 1, "h": 1, "items": [],
+                  "seen": False, "inside": [], "pending": None}
+            trigs[tr["id"]] = tr
+        tr["items"] = [k for k in tr.get("items") or [] if k in s["items"]] + ids
+        tr["used"] = False
+        return tr["id"]
+
+    def _add_shop(self, s, kind="general", size="town", name=None, keeper=None, rng=None):
+        """A new shop with random stock (treasure.make_shop). For the town generator too. Returns its id."""
+        if len(s["shops"]) >= MAX_SHOPS:
+            return None
+        sh = treasure.make_shop(kind, size, rng, name=line(name, 40) or None, keeper=line(keeper, 40) or None)
+        sh["id"] = new_id()
+        sh["stock"] = sh["stock"][:MAX_STOCK]
+        s["shops"][sh["id"]] = sh
+        return sh["id"]
+
+    def _shop_view(self, sh, dm):
+        return {k: sh.get(k) for k in ("id", "name", "kind", "size", "keeper", "open", "note", "stock")}
+
+    def _treasure_act(self, s, pid, me, dm, action, data):
+        need_dm = "Only the DM can do that."
+        players = [q for q in s["names"] if not self.is_dm(s, q)]
+        if action == "loot_roll":                      # just a preview: nothing changes until loot_add
+            if not dm:
+                return need_dm
+            lvl = num(data.get("level"), 1, 20) or int(s.get("enc", {}).get("lvl") or 1)
+            return {"loot": treasure.roll(lvl, "pocket" if data.get("kind") == "pocket" else "hoard")}
+        if action == "loot_add":                       # {loot, give, chest: {sc, x, y}, name}
+            if not dm:
+                return need_dm
+            loot, name = data.get("loot"), line(data.get("name"), 30) or "Treasure"
+            ch = data.get("chest") if isinstance(data.get("chest"), dict) else None
+            if ch:
+                sc = s["scenes"].get(str(ch.get("sc", "")))
+                x, y = (num(ch.get("x"), 0, sc["cols"] - 1), num(ch.get("y"), 0, sc["rows"] - 1)) if sc else (None, None)
+                if x is None or y is None:
+                    return "That chest isn't there any more."
+                got = self._loot_chest(s, sc, x, y, loot, name=name)
+                return got if isinstance(got, str) and got not in sc["trig"] else None
+            ids = self._loot_items(s, loot, given=bool(data.get("give")), name=name)
+            if isinstance(ids, str):
+                return ids
+            if data.get("give"):
+                coins = self._clean_coins((loot or {}).get("coins"))
+                names = [s["items"][i]["name"] for i in ids] + ([treasure.coin_text(coins)] if any(coins.values()) else [])
+                if names:
+                    self._pop(s, "The party got treasure", ", ".join(names) + ". It's in the Items tab.", to=players)
+            return None
+        if action == "item_info":                      # the rules text of an SRD item (shops don't send it with every line)
+            x = treasure.BY_NAME.get(line(data.get("n"), 60).lower())
+            return {"text": x["txt"] if x else ""}
+        if action == "purse_set":                      # the DM fixes the purse by hand
+            if not dm:
+                return need_dm
+            s["purse"] = self._clean_coins(data.get("coins"))
+            return None
+        if action == "shop_new":
+            if not dm:
+                return need_dm
+            sid = self._add_shop(s, data.get("kind"), data.get("size"), data.get("name"), data.get("keeper"))
+            return None if sid else f"A campaign can have {MAX_SHOPS} shops. Delete one first."   # (a dict answer wouldn't be sent out)
+        sh = s["shops"].get(str(data.get("id") or data.get("shop") or ""))
+        if not sh:
+            return "That shop isn't there any more."
+        if action in ("shop_edit", "shop_del", "shop_restock", "shop_line") and not dm:
+            return need_dm
+        if action == "shop_del":
+            del s["shops"][sh["id"]]
+            return None
+        if action == "shop_restock":                   # fresh stock and prices, same shop
+            new = treasure.make_shop(sh["kind"], data.get("size") or sh["size"])
+            sh["stock"], sh["size"] = new["stock"][:MAX_STOCK], new["size"]
+            return None
+        if action == "shop_edit":
+            d = data.get("set") if isinstance(data.get("set"), dict) else {}
+            for k in ("name", "keeper"):
+                if k in d:
+                    sh[k] = line(d[k], 40) or sh[k]
+            if "note" in d:
+                sh["note"] = text(d["note"], 600)
+            if "open" in d:
+                sh["open"] = bool(d["open"])
+                if sh["open"]:
+                    self._pop(s, f'{sh["name"]} is open', f'{sh["keeper"]} has opened up shop. Click the shop button at the top to buy and sell.', to=players)
+            return None
+        if action == "shop_line":                      # {id, line, set: {n, cp, qty}} or {del: true}; no line = add one
+            ln = next((x for x in sh["stock"] if x["id"] == str(data.get("line", ""))), None)
+            if data.get("del"):
+                sh["stock"] = [x for x in sh["stock"] if x is not ln]
+                return None
+            if not ln:
+                if len(sh["stock"]) >= MAX_STOCK:
+                    return f"A shop can sell {MAX_STOCK} things."
+                d = data.get("set") if isinstance(data.get("set"), dict) else {}
+                t = treasure.thing(d.get("n")) or {}
+                ln = {"id": new_id(8), "n": line(d.get("n"), 40) or "Something", "cp": t.get("value", 100), "qty": 1,
+                      "rar": t.get("rar", ""), "src": t.get("src", "shop")}
+                sh["stock"].append(ln)
+            d = data.get("set") if isinstance(data.get("set"), dict) else {}
+            if "n" in d:
+                ln["n"] = line(d["n"], 40) or ln["n"]
+            if "cp" in d:
+                ln["cp"] = num(d["cp"], 0, 10 ** 9) or 0
+            if "qty" in d:
+                ln["qty"] = num(d["qty"], -1, 9999)
+                ln["qty"] = -1 if ln["qty"] is None else ln["qty"]
+            return None
+        if not sh.get("open") and not dm:
+            return "That shop is closed."
+        if action == "buy":                            # {shop, line, n}: the party pays from the purse
+            ln = next((x for x in sh["stock"] if x["id"] == str(data.get("line", ""))), None)
+            if not ln:
+                return "They've sold out of that."
+            n = num(data.get("n"), 1, 99) or 1
+            if ln["qty"] >= 0 and ln["qty"] < n:
+                return "They've sold out of that." if not ln["qty"] else f'They only have {ln["qty"]}.'
+            cost = ln["cp"] * n
+            mine = next((i for i in s["items"].values() if i.get("given") and i["name"] == ln["n"] and i.get("value") is not None
+                         and i["kind"] == "item" and not i.get("coins")), None)
+            if not mine and len(s["items"]) >= MAX_ITEMS:
+                return f"The party can carry {MAX_ITEMS} things. Sell or drop something first."
+            if not treasure.pay(s["purse"], cost):
+                return f'That costs {treasure.price_text(cost)}, and the party purse only has {treasure.coin_text(s["purse"])}.'
+            if ln["qty"] > 0:
+                ln["qty"] -= n
+            if mine:
+                mine["qty"] = int(mine.get("qty") or 1) + n
+            else:
+                it = {"id": new_id(), "name": ln["n"], "kind": "item", "img": None, "given": True, "text": treasure.line_text(ln),
+                      "src": ln.get("src") or "shop", "value": ln["cp"], "qty": n, "rar": ln.get("rar", ""),
+                      "att": bool((treasure.BY_NAME.get(str(ln.get("base") or ln["n"]).lower()) or {}).get("att"))}
+                s["items"][it["id"]] = it
+            what = f'{n} × {ln["n"]}' if n > 1 else ln["n"]
+            self._sys(s, f'{me} bought {what} from {sh["name"]} for {treasure.price_text(cost)}.')
+            return None
+        if action == "sell":                           # {shop, item, n}: gems and art at full value, the rest at half
+            it = s["items"].get(str(data.get("item", "")))
+            if not it or not it.get("given") or it["kind"] != "item" or not it.get("value"):
+                return "The shop won't buy that."
+            have = int(it.get("qty") or 1)
+            n = min(have, num(data.get("n"), 1, 999) or 1)
+            each_ = it["value"] if it.get("src") in ("gem", "art") else it["value"] // 2
+            got = each_ * n
+            for k, v in (("gp", 100), ("sp", 10), ("cp", 1)):
+                q, got = divmod(got, v)
+                s["purse"][k] += q
+            if n >= have:
+                del s["items"][it["id"]]
+            else:
+                it["qty"] = have - n
+            what = f'{n} × {it["name"]}' if n > 1 else it["name"]
+            self._sys(s, f'{me} sold {what} to {sh["name"]} for {treasure.price_text(each_ * n)}.')
+            return None
+        return "Unknown action."
+
     def _pop(self, s, title, text_, to=None, dm=False, sc=None, at=None):
         """A message that pops up: for the DM (dm=True) or for the players in `to`."""
         s["popn"] = s.get("popn", 0) + 1
@@ -1026,6 +1257,7 @@ class Tabletop:
             got = [i for i in (s["items"].get(k) for k in tr.get("items") or []) if i and not i["given"]]
             for i in got:
                 i["given"] = True
+            self._pocket_coins(s, got)
             if got:
                 names = ", ".join(i["name"] for i in got)
                 self._pop(s, tr["name"], (tr.get("text") + "\n\n" if tr.get("text") else "") + f"The party got: {names}. It's in the Items tab.",
@@ -2646,6 +2878,10 @@ class Tabletop:
                 return None
             return "Unknown action."
 
+        # -- Treasure, the party purse and shops (treasure.py) --
+        if action in TREASURE_ACTIONS:
+            return self._treasure_act(s, pid, me, dm, action, data)
+
         # -- The party's things: items, keys and handouts --
         if action in ("item_add", "item_edit", "item_img", "item_del"):
             if not dm:
@@ -2697,6 +2933,9 @@ class Tabletop:
                 was, it["given"] = it["given"], bool(d["given"])
                 if it["given"] and not was and "pin" not in it and (it["kind"] == "handout" or it.get("img")):
                     it["pin"] = True                    # handouts and pictures go up on the board
+                if it["given"] and not was and it.get("coins"):   # a pouch of coins goes into the party purse
+                    self._pocket_coins(s, [it], tell=True)
+                    return None
                 if it["given"] and not was:            # everyone is told what the party got
                     who = [q for q in s["names"] if not self.is_dm(s, q)]
                     self._pop(s, "The party got something", f'{it["name"]}. It\'s in the Items tab.', to=who)
@@ -2990,6 +3229,8 @@ class Tabletop:
             "lib": list(s.get("lib", {}).values()) if dm else [],
             "enc": s.get("enc") if dm else None,
             "items": [i for i in s.get("items", {}).values() if dm or i["given"]],
+            "purse": s.get("purse") or {},
+            "shops": [self._shop_view(sh, dm) for sh in s.get("shops", {}).values() if dm or sh.get("open")],
             "world": self._world_view(s, dm),
             "cut": self._cut(s),
             "board": list(s.get("board", {}).values()),
