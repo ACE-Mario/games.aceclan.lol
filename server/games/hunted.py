@@ -512,6 +512,8 @@ class Hunted(SeatedGame):
             won = 0 if hunter_won else f["pot"]
             showbook.save_show("hunted", room, s, {"team": won}, ["team"] if won else [], label="£ prize money",
                                names={"team": label})
+        if s.get("hunter") is None and people:
+            showbook.tally("hunted", s.get("level", "wolf"), "caught" if hunter_won else "beaten")
         if hunter_won:
             f["result"] = "hunter"
             self.say(s, "win")
@@ -785,7 +787,8 @@ class Hunted(SeatedGame):
     # ---- View ----------------------------------------------------------------------------------------------
     def game_view(self, room, s, seat):
         out = {"levels": {k: v[0] for k, v in LEVELS.items()}, "volunteer": s.get("volunteer"),
-               "home": HOME, "start": START, **showbook.view("hunted", s)}
+               "home": HOME, "start": START, **showbook.view("hunted", s),
+               "hunterRecord": showbook.tallies("hunted") if not s["started"] or s["over"] else None}
         if not s["started"]:
             return out
         now = time.time()

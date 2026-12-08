@@ -184,11 +184,66 @@ def jackpot_result(game, base, grow, name=None, amount=0):
         return book["jackpot"]
 
 
+# ---- Tallies (Hunted: how each computer Hunter is doing) --------------------------------------
+def tally(game, key, field, by=1):
+    with _lock:
+        data = _load(RECORDS_FILE)
+        book = data.setdefault(game, {"top": [], "players": {}, "winners": [], "shows": 0})
+        row = book.setdefault("tally", {}).setdefault(str(key), {})
+        row[field] = row.get(field, 0) + by
+        _save(RECORDS_FILE)
+
+
+def tallies(game):
+    with _lock:
+        return dict((_load(RECORDS_FILE).get(game) or {}).get("tally", {}))
+
+
+# ---- Bests by key (Spotlight: the record for each specialist subject) -----------------------------
+def best_of(game, key, name, score, low=False):
+    """Keep the best score for `key`; True if this one is new."""
+    with _lock:
+        data = _load(RECORDS_FILE)
+        book = data.setdefault(game, {"top": [], "players": {}, "winners": [], "shows": 0})
+        cur = book.setdefault("bests", {}).get(str(key))
+        if cur and not (score < cur["score"] if low else score > cur["score"]):
+            return False
+        book["bests"][str(key)] = {"name": name, "score": score, "at": int(time.time())}
+        _save(RECORDS_FILE)
+        return True
+
+
+def bests(game):
+    with _lock:
+        return dict((_load(RECORDS_FILE).get(game) or {}).get("bests", {}))
+
+
+# ---- Best lines (Punchline's Hall of Laughs) -----------------------------------------------------
+def _laugh_key(e):
+    return (e["votes"] / max(1, e["total"]), e["votes"], e["at"])
+
+
+def add_laughs(game, lines, keep_best=25, keep_recent=30):
+    """Save the night's best lines: [{"prompt", "text", "name", "votes", "total"}]."""
+    lines = [dict(x, at=int(time.time())) for x in lines if x.get("text") and x.get("name") and x.get("votes")]
+    if not lines:
+        return
+    with _lock:
+        data = _load(RECORDS_FILE)
+        book = data.setdefault(game, {"top": [], "players": {}, "winners": [], "shows": 0})
+        best = book.setdefault("laughs", []) + lines
+        best.sort(key=_laugh_key, reverse=True)
+        book["laughs"] = best[:keep_best]
+        book.setdefault("laughs_recent", []).extend(lines)
+        del book["laughs_recent"][:-keep_recent]
+        _save(RECORDS_FILE)
+
+
 def records_view(game):
     """The lobby's Hall of Fame: top 5 scores, most wins, last 5 winners, shows played."""
     with _lock:
         book = _load(RECORDS_FILE).get(game)
-        if not book or not (book.get("top") or book.get("jackpots")):
+        if not book or not (book.get("top") or book.get("jackpots") or book.get("laughs") or book.get("tally")):
             return None
         players = sorted(book.get("players", {}).values(), key=lambda p: (-p.get("wins", 0), -p.get("played", 0)))
         return {
@@ -198,6 +253,8 @@ def records_view(game):
             "recent": list(reversed(book.get("winners", [])[-5:])),
             **({"jackpot": book.get("jackpot"), "jackpots": list(reversed(book.get("jackpots", [])[-5:]))}
                if "jackpot" in book else {}),
+            **({"laughs": book["laughs"][:8]} if book.get("laughs") else {}),
+            **({"tally": book["tally"]} if book.get("tally") else {}),
         }
 
 
@@ -213,14 +270,12 @@ def save_show(game, room, s, scores, winners, label="points", low=False, detail=
     if s.get("book_saved"):
         return
     s["book_saved"] = True
-    names = {}
     res = []
     names = names or {}
     for pid in [k for k in scores if k in names] + people(room, [k for k in scores if k not in names]):
         name = names.get(pid) or room.players.get(pid, {}).get("name")
         if not name:
             continue
-        names[name] = pid
         res.append({"name": name, "score": scores[pid], "won": pid in winners,
                     **({"detail": detail[pid]} if detail and detail.get(pid) else {})})
     try:

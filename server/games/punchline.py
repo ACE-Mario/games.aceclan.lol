@@ -344,12 +344,20 @@ class Punchline(SeatedGame):
         if total and votes[a] != votes[b]:
             win = a if votes[a] > votes[b] else b
             s["wins"][win] = s["wins"].get(win, 0) + 1
+            self._keep_line(room, s, m["prompt"], win, m["ans"].get(win), votes[win], total, win in m["safe"])
             sweep = " Clean sweep!" if votes[win] == total and total > 1 else ""
             self._log(s, f"{self._name(room, win)} took it {votes[win]} to {total - votes[win]}.{sweep}", "good")
         elif total:
             self._log(s, f"{self._name(room, a)} and {self._name(room, b)} tied {votes[a]} each.")
         else:
             self._log(s, "Nobody voted on that one.")
+
+    def _keep_line(self, room, s, prompt, pid, text, votes, total, safe):
+        """Remember a winning answer for the Line of the Night and the Hall of Laughs (people only, no Pick for me)."""
+        if safe or not text or self.is_bot(room, pid):
+            return
+        s.setdefault("lines", []).append({"prompt": prompt, "text": text, "name": self._name(room, pid),
+                                          "votes": votes, "total": total, "round": s.get("round", 0)})
 
     def _scores(self, room, s, now):
         s["phase"] = "scores"
@@ -383,6 +391,9 @@ class Punchline(SeatedGame):
             top = max(count.values())
             best = [p for p, c in count.items() if c == top]
             self._log(s, f"Last Laugh: {' and '.join(self._name(room, p) for p in best)} got the most votes ({top}).", "good")
+            if len(best) == 1:
+                self._keep_line(room, s, f["prompt"], best[0], f["ans"].get(best[0]), top, sum(count.values()),
+                                best[0] in f["safe"])
 
     def _end(self, room, s):
         s["phase"] = "done"
@@ -393,6 +404,14 @@ class Punchline(SeatedGame):
         names = " and ".join(self._name(room, p) for p in winners)
         showbook.save_show("punchline", room, s, {p: s["scores"].get(p, 0) for p in s["seats"]},
                            winners if top > 0 else [])
+        # The Line of the Night: the answer that won its vote most convincingly (then by most votes).
+        lines = sorted(s.get("lines", []), key=lambda x: (x["votes"] / max(1, x["total"]), x["votes"], x["round"]),
+                       reverse=True)
+        s["night"] = lines[0] if lines else None
+        try:
+            showbook.add_laughs("punchline", [x for x in lines[:3] if x["total"] >= 2 or len(lines) == 1])
+        except Exception:
+            pass
         self.finish(s, winners[0] if winners else None,
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
 
@@ -581,7 +600,7 @@ class Punchline(SeatedGame):
         out.update({
             "phase": ph, "round": s["round"], "rounds": s["rounds"], "limit": s["limit"],
             "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
-            "board": board, "winners": s.get("winners", []),
+            "board": board, "winners": s.get("winners", []), "night": s.get("night") if s["over"] else None,
             "writing": sum(1 for p in self._writers(room, s) if self._todo(s, p)) if ph in ("write", "final_write") else 0,
         })
         if ph in ("write", "final_write"):

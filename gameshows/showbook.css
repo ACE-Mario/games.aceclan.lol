@@ -42,3 +42,13 @@
 .sb-ribbon ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15px; }
 @keyframes sb-in { from { opacity: 0; transform: translate(-50%, -24px) scale(.9); } }
 @media (prefers-reduced-motion: reduce) { .sb-ribbon { animation: none; } }
+.sb-card h3.sb-wide { margin-top: 22px; }
+.sb-jack { margin: 0; color: #e6defc; }
+.sb-jack b { color: #ffd166; font-size: 18px; }
+.sb-laughs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 600px) { .sb-laughs { grid-template-columns: 1fr; } }
+.sb-laughs li { padding: 10px 12px; border-radius: 12px; background: #fff8e8; color: #2a2140; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.sb-laughs small { display: block; font-size: 12px; color: #6b5d8c; }
+.sb-laughs q { display: block; margin: 4px 0; font-weight: 800; font-size: 16px; quotes: "“" "”"; }
+.sb-laughs span { font-size: 11px; color: #8a7ca6; }
+.sb-tally { grid-template-columns: repeat(3, minmax(0, 1fr)); } @media (max-width: 600px) { .sb-tally { grid-template-columns: 1fr; } }

@@ -410,7 +410,7 @@
   function podium(s) {
     const box = $("podium");
     box.hidden = !s.over || !s.board;
-    if (box.hidden) return;
+    if (box.hidden) { nightLine(s); return; }
     box.innerHTML = "";
     const top = s.board.slice(0, 3);
     [1, 0, 2].forEach(k => {
@@ -429,6 +429,25 @@
       d.append(name, pts, block);
       box.appendChild(d);
     });
+    nightLine(s);
+  }
+
+  // Under the podium: the Line of the Night (the answer that won its vote most convincingly).
+  function nightLine(s) {
+    let n = $("nightLine");
+    if (!n) {
+      n = document.createElement("div");
+      n.id = "nightLine";
+      n.className = "night-line";
+      $("podium").after(n);
+    }
+    n.hidden = !(s.over && s.night);
+    if (!n.hidden) {
+      n.innerHTML = '<p class="kicker">Line of the night</p><small></small><q></q><span></span>';
+      n.querySelector("small").textContent = s.night.prompt;
+      n.querySelector("q").textContent = s.night.text;
+      n.querySelector("span").textContent = `${s.night.name} · ${s.night.votes} of ${s.night.total} vote${s.night.total === 1 ? "" : "s"}`;
+    }
   }
 
   // ---- Page ----------------------------------------------------------------------------------------

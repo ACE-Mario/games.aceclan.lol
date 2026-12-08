@@ -295,6 +295,11 @@ class Spotlight(SeatedGame):
             what = "on " + self.subject_name(s["picks"].get(s["seats"][seat])) if s["round"] == "spec" else "in general knowledge"
             self._log(s, f"{name} scored {pts} {what}, {passes} pass{'es' if passes != 1 else ''}"
                          + (f". {total} in total." if s["round"] == "general" else "."), "good" if pts else "")
+            sid = s["picks"].get(s["seats"][seat]) if s["round"] == "spec" else GENERAL
+            if pts > 0 and sid and not self.is_bot(room, s["seats"][seat]):
+                key = f"{sid}@{self._clock(s)}"
+                if showbook.best_of("spotlight", key, name, pts):
+                    self._log(s, f"That's a new ACE Spotlight record for {self.subject_name(sid)}!", "win")
 
     def _end(self, room, s, quiet=False):
         s["phase"], s["turn"], s["q"] = "done", None, None
@@ -489,6 +494,10 @@ class Spotlight(SeatedGame):
                          for k, v in subjects.items() if k != GENERAL],
             "picks": {pid: sid for pid, sid in s["picks"].items() if sid in subjects},
         }
+        if not s["started"] or s["over"]:
+            secs = s["options"]["spec"]
+            out["subjectRecords"] = {k.split("@")[0]: v for k, v in showbook.bests("spotlight").items()
+                                     if k.endswith("@" + secs)}
         if not s["started"]:
             return out
         now = time.time()

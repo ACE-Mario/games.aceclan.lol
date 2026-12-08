@@ -21,7 +21,7 @@
   // ---- Lobby: who's playing and the subject picker ---------------------------------------------
   let pickerBuilt = "";
   function buildPicker(s) {
-    const key = (s.subjects || []).map(x => x.id).join(",");
+    const key = (s.subjects || []).map(x => x.id).join(",") + "|" + JSON.stringify(s.subjectRecords || {});
     if (pickerBuilt === key) return;
     pickerBuilt = key;
     const groups = {};
@@ -49,14 +49,16 @@
         b.dataset.id = sub.id;
         b.dataset.search = (sub.name + " " + sub.blurb + " " + g).toLowerCase();
         b.title = sub.blurb;
-        b.innerHTML = `<b>${esc(sub.name)}</b><small>${esc(sub.blurb)}</small><i>${sub.count} questions</i>`;
+        const rec = (s.subjectRecords || {})[sub.id];
+        b.innerHTML = `<b>${esc(sub.name)}</b><small>${esc(sub.blurb)}</small><i>${sub.count} questions${rec ? ` · record ${rec.score} (${esc(rec.name)})` : ""}</i>`;
         b.addEventListener("click", () => send("subject", { subject: sub.id }));
         list.appendChild(b);
       });
       box.appendChild(sec);
     }
     box.prepend(random);
-    $("subjectSearch").addEventListener("input", filterSubjects);
+    if (!$("subjectSearch").dataset.on) { $("subjectSearch").dataset.on = "1"; $("subjectSearch").addEventListener("input", filterSubjects); }
+    filterSubjects();
   }
   function filterSubjects() {
     const q = $("subjectSearch").value.trim().toLowerCase();

@@ -219,9 +219,11 @@
           ${seated ? `<button type="button" class="btn ${s.volunteer === s.you ? "" : "primary"}" id="volBtn">${s.volunteer === s.you ? "I don't want to hunt" : "I'll be the Hunter"}</button>` : ""}</div>`;
     } else {
       const lvl = (s.levels || {})[o.level] || "The Wolf";
-      hunterHtml = `<div class="hx-lobby-hunter ai"><p>Tonight's Hunter: <b>${esc(lvl)}</b>, played by the computer.</p></div>`;
+      const rec = (s.hunterRecord || {})[o.level || "wolf"];
+      const recText = rec ? `<p class="hx-hunter-record">${esc(lvl)} has caught <b>${rec.caught || 0}</b> team${rec.caught === 1 ? "" : "s"} and been beaten <b>${rec.beaten || 0}</b> time${rec.beaten === 1 ? "" : "s"}.</p>` : "";
+      hunterHtml = `<div class="hx-lobby-hunter ai"><p>Tonight's Hunter: <b>${esc(lvl)}</b>, played by the computer.</p>${recText}</div>`;
     }
-    const key = "lobby|" + o.hunter + o.level + s.volunteer + seated + s.you;
+    const key = "lobby|" + o.hunter + o.level + s.volunteer + seated + s.you + JSON.stringify(s.hunterRecord || {});
     setScreen(key, `<div class="hx-card hx-welcome">
         <p class="hx-kicker">Tonight on ACE Hunted</p>
         <h2>Outrun the Hunter</h2>

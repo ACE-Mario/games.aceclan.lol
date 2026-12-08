@@ -55,6 +55,9 @@ window.AceShowbook = (() => {
     const top = (r.top || []).map((e, i) => `<li><b class="sb-rank">${i + 1}</b><span class="sb-name">${esc(e.name)}<small>${e.detail ? esc(e.detail) + " · " : ""}${day(e.at)}</small></span><span class="sb-score">${fmt(e.score, label)}</span></li>`).join("");
     const wins = (r.wins || []).map(w => `<li><span class="sb-name">${esc(w.name)}<small>${w.played} show${w.played === 1 ? "" : "s"} played</small></span><span class="sb-score">${w.wins} win${w.wins === 1 ? "" : "s"}</span></li>`).join("");
     const recent = (r.recent || []).map(w => `<li><span class="sb-name">${esc(w.names.join(" & "))}<small>${day(w.at)}</small></span><span class="sb-score">${fmt(w.score, label)}</span></li>`).join("");
+    const jackpot = r.jackpot != null ? `<h3 class="sb-wide">The Jackpot</h3><p class="sb-jack">Now <b>${fmt(r.jackpot)}</b> points.${(r.jackpots || []).length ? " Won by " + r.jackpots.map(j => `${esc(j.name)} (${fmt(j.amount)}, ${day(j.at)})`).join(", ") + "." : " Nobody has won it yet."}</p>` : "";
+    const laughs = (r.laughs || []).length ? `<h3 class="sb-wide">Hall of Laughs</h3><ol class="sb-laughs">${r.laughs.map(l => `<li><small>${esc(l.prompt)}</small><q>${esc(l.text)}</q><span>${esc(l.name)} · ${l.votes} of ${l.total} vote${l.total === 1 ? "" : "s"} · ${day(l.at)}</span></li>`).join("")}</ol>` : "";
+    const tally = r.tally ? `<h3 class="sb-wide">The Hunters</h3><ol class="sb-list sb-tally">${Object.entries(r.tally).map(([k, v]) => `<li><span class="sb-name">The ${esc(k[0].toUpperCase() + k.slice(1))}<small>caught ${v.caught || 0} · beaten ${v.beaten || 0}</small></span><span class="sb-score">${Math.round(100 * (v.caught || 0) / Math.max(1, (v.caught || 0) + (v.beaten || 0)))}%</span></li>`).join("")}</ol>` : "";
     box.innerHTML = `
       <button class="sb-close" type="button" aria-label="Close">×</button>
       <p class="sb-kicker">${esc(title)}</p>
@@ -64,7 +67,7 @@ window.AceShowbook = (() => {
         <div><h3>${r.low ? "Lowest scores" : "Top scores"}</h3><ol class="sb-list">${top || "<li class='sb-none'>Nobody yet</li>"}</ol></div>
         <div><h3>Most wins</h3><ol class="sb-list">${wins || "<li class='sb-none'>Nobody yet</li>"}</ol>
              <h3>Last winners</h3><ol class="sb-list">${recent || "<li class='sb-none'>Nobody yet</li>"}</ol></div>
-      </div>`;
+      </div>${tally}${jackpot}${laughs}`;
   }
 
   function ribbon(list, label) {
