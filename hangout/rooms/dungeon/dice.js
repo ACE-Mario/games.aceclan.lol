@@ -47,7 +47,8 @@ function banner(THREE, title, line, crit) {
   return s;
 }
 
-export function makeDice(THREE, root) {
+/** onHit(x, z, speed): a die hit the floor (for its clack). */
+export function makeDice(THREE, root, onHit) {
   let live = [];
   const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), axis = new THREE.Vector3();
   /** Throw the dice of one roll log entry from (x, z) towards facing f. colour: the roller's colour. */
@@ -98,6 +99,7 @@ export function makeDice(THREE, root) {
         if (ang > 1e-3) { q.setFromAxisAngle(axis.copy(d.w).divideScalar(ang), ang * h); d.mesh.quaternion.premultiply(q); }
         if (d.mesh.position.y < R) {
           d.mesh.position.y = R;
+          if (onHit && d.v.y < -0.9) onHit(d.mesh.position.x, d.mesh.position.z, Math.hypot(d.v.x, d.v.y, d.v.z));
           d.v.y = Math.abs(d.v.y) * 0.4;
           d.v.x *= 0.7; d.v.z *= 0.7; d.w.multiplyScalar(0.7);
         }
