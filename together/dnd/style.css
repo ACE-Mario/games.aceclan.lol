@@ -659,3 +659,24 @@ body:has(#sheet:not([hidden])) #rollPop { position: fixed; z-index: 30; left: 50
   .npc-f .lbl { grid-column: 1 / -1; }
   .npc-s { flex-wrap: wrap; }
 }
+
+/* Monster turns: the stat block docks on the left so the map stays usable */
+.tt-modal.dock { inset: auto; left: 12px; top: 64px; bottom: 12px; background: none; padding: 0; display: block; pointer-events: none; z-index: 15; }
+.tt-modal.dock > .win.stat { pointer-events: auto; width: min(400px, calc(100vw - 24px)); max-height: 100%; box-shadow: 0 8px 30px #000c; }
+.stat-turn { font: 700 .7rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: #1a1205; background: var(--gold); border-radius: 6px; padding: 3px 6px; vertical-align: middle; }
+.stat-atk { padding: 6px 10px; font-size: .82rem; }
+.stat-actions li { margin-bottom: 4px; }
+.stat-target select { width: 100%; }
+.stat-rolls li.atk { opacity: .75; }
+.stat-rolls li.atk.new { opacity: 1; }
+.stat-rolls .verdict { font-weight: 700; margin-left: 6px; }
+.stat-rolls .verdict.hit { color: #69db7c; }
+.stat-rolls .verdict.miss { color: #ff6b6b; }
+.stat-rolls .dmg { margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.stat-rolls .dmg .btn { padding: 4px 9px; font-size: .78rem; }
+.stat-auto { display: flex; gap: 6px; align-items: center; }
+.stat-rolls li.atk { display: block; }
+.stat-rolls .atk-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.stat-rolls .atk-line b { margin-right: 0; }
+.stat-rolls .dmg b { font-size: 1.05rem; color: var(--text); }
+.stat-actions li > .stat-rest { display: block; margin: 2px 0 0; }
