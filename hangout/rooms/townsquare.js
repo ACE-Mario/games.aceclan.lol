@@ -618,7 +618,7 @@ export default {
       for (const [, a] of stand) { a.group.removeFromParent(); a.dispose && a.dispose(); }
       stand.clear();
       const sc = kit.root.parent || (window.hangout && window.hangout.scene);
-      if (sc) sc.environmentIntensity = 0.45;
+      if (sc) sc.environmentIntensity = 0.45 * (window.hangout?.gfx?.envScale ?? 1);
     });
 
     // ---- Every frame: the time of day, the trapdoor, people ---------------------------------------------------------------
@@ -669,7 +669,7 @@ export default {
       if (sc) {
         if (sc.background && sc.background.isColor) sc.background.copy(skyU.hor.value);
         if (sc.fog) { sc.fog.color.copy(skyU.hor.value); sc.fog.near = 30 + 25 * dayK; sc.fog.far = 120 + 60 * dayK; }
-        sc.environmentIntensity = 0.12 + 0.33 * dayK;
+        sc.environmentIntensity = (0.12 + 0.33 * dayK) * (window.hangout?.gfx?.envScale ?? 1);
       }
       const nightK = 1 - dayK;
       lampGlass.emissiveIntensity = 2.4 * nightK;

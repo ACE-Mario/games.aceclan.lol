@@ -18,6 +18,17 @@ export const TIERS = {
 };
 export const ORDER = ["low", "medium", "high"];
 
+// The look on Medium and High should match Low, only nicer (softer shadows, a little glow, light that picks up the
+// room's colours), not brighter or shinier. The person found them too glossy and bright (Dec 8), so:
+// - the glow pass keeps Low's colours (see makeComposer);
+// - glow only on things brighter than plain white (neon tubes, lamps: kit.glow strength > 1), never on signs, screens
+//   or white floors, and only a little of it;
+// - the room's light probe adds a soft fill, scaled well down (rooms' own kit.probe intensity is multiplied by ENV);
+// - the High floor mirror is a faint sheen, not a mirror.
+const BLOOM = { strength: 0.3, radius: 0.35, threshold: 1.0 };
+export const ENV = { scale: 0.4, fallback: 0.45 };
+const MIRROR = { scale: 0.45, gain: 1.4 };
+
 export function makeGfx({ renderer, scene, camera, mobile }) {
   let tier = "high", T = TIERS.high, composer = null, bloom = null, room = null, probe = null, pmrem = null;
   let pr = 1, scale = 1, W = 1, H = 1, msaa = 0;
@@ -52,12 +63,23 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
   }
 
   function makeComposer() {
-    const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: mobile ? 0 : T.msaa });
+    // The picture is tone mapped and turned into screen colours while it's drawn, exactly as on Low (three does that
+    // for the screen and for "XR" targets, so the glow pass's target says it is one). Before Dec 8 the glow pass's last
+    // step tone mapped the whole picture instead, which also hit screens, signs and the Town Square sky that skip tone
+    // mapping on Low, so Medium/High came out paler and brighter than Low. The last step is now a plain copy.
+    const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: mobile ? 0 : T.msaa, colorSpace: THREE.SRGBColorSpace });
     composer = new EffectComposer(renderer, rt);
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.isXRRenderTarget = true; t.texture.colorSpace = THREE.SRGBColorSpace; }
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.55, 0.45, 0.82);
+    bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
     composer.addPass(bloom);
-    composer.addPass(new OutputPass());
+    const out = new OutputPass(), outRender = out.render.bind(out);
+    out.render = (r, w, rd, dt, mask) => {
+      const tm = r.toneMapping, cs = r.outputColorSpace;
+      r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace;
+      try { outRender(r, w, rd, dt, mask); } finally { r.toneMapping = tm; r.outputColorSpace = cs; }
+    };
+    composer.addPass(out);
     applySize();
   }
 
@@ -95,7 +117,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     });
     // floor reflections (High only)
     if (T.reflect && R.floor && !R.mirror) {
-      const { w, d, shine } = R.floor;
+      const { w, d } = R.floor, shine = R.floor.shine * MIRROR.scale;
       if (shine > 0) {
         const m = new Reflector(new THREE.PlaneGeometry(w, d), { textureWidth: 512, textureHeight: Math.round(512 * d / w), clipBias: 0.003, multisample: 0 });
         m.material.transparent = true;
@@ -103,7 +125,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
         m.material.uniforms.uShine = { value: shine };
         m.material.fragmentShader = m.material.fragmentShader
           .replace("uniform vec3 color;", "uniform vec3 color;\nuniform float uShine;")
-          .replace("gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );", "gl_FragColor = vec4( base.rgb, uShine * clamp( max( base.r, max( base.g, base.b ) ) * 2.2, 0.0, 1.0 ) );");
+          .replace("gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );", "gl_FragColor = vec4( base.rgb, uShine * clamp( max( base.r, max( base.g, base.b ) ) * " + MIRROR.gain.toFixed(2) + ", 0.0, 1.0 ) );");
         m.rotation.x = -Math.PI / 2;
         m.position.y = 0.003;
         m.renderOrder = -1;
@@ -147,7 +169,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     R.envRT = pmrem.fromCubemap(probe.renderTarget.texture, R.envRT || null);
     R.envTex = R.envRT.texture;
     scene.environment = R.envTex;
-    scene.environmentIntensity = R.envIntensity ?? 0.45;
+    scene.environmentIntensity = (R.envIntensity ?? ENV.fallback) * ENV.scale;
   }
 
   let holeCheck = 0, holeSeen = false;
@@ -190,5 +212,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
      *  blurry (and on a computer slow 3D is nearly always hardware acceleration being off, which this can't fix). */
     lower() { const min = mobile ? 0.6 : 0.85; if (scale > min + 0.01) { scale = Math.max(min, scale - 0.15); applySize(); return true; } return false; },
     get scale() { return scale; },
+    /** Rooms that set scene.environmentIntensity themselves (Town Square's day and night) multiply by this. */
+    envScale: ENV.scale,
   };
 }
