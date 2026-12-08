@@ -696,7 +696,7 @@ export default {
       const MW = L.cols * CELL, MD = L.rows * CELL;
       const aspect = innerWidth / innerHeight, fov = 55;
       const half = Math.tan(fov * Math.PI / 360);
-      const hgt = Math.max(MD / 2 / half, MW / 2 / half / aspect) * 1.05 + WALLH;
+      const hgt = Math.max(MD / 2 / half, MW / 2 / half / aspect) * 1.18 + WALLH;   // a little room round the edges
       st.viewing = kit.focus({ x: L.ox + MW / 2, y: hgt, z: L.oz + MD / 2 + 0.01, look: [L.ox + MW / 2, 0, L.oz + MD / 2], fov,
         onExit: () => { st.viewing = null; updateHud(); } });
       updateHud();
