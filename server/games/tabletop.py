@@ -2215,6 +2215,10 @@ class Tabletop:
             if "split" in data:                       # may players take stairs off on their own?
                 s["settings"]["split"] = bool(data["split"])
             return None
+
+        # -- The party token (Walk-in Dungeon): the player characters move as one, stacked on one square --
+        if action in ("party_leader", "party", "party_move"):
+            return self._party(s, pid, dm, action, data)
         if action == "clear_chat":
             if not dm:
                 return need_dm
@@ -3517,6 +3521,109 @@ class Tabletop:
                              for w in sc["walls"].values()
                              if w.get("door") and not w.get("secret") and self._door_seen(sc, w)]
         return out
+
+    # ---- The party token -------------------------------------------------------------------------------------------
+    # The player characters on a map travel as one party token: they stand stacked on one square and move together.
+    # The DM can crown a party leader: then only the leader (and the DM) moves it, so two people don't drag it about at
+    # once. Without a leader anyone in the party may. "Split up" spreads them onto their own squares (for a fight, or to
+    # wander off); "Regroup" stacks them back onto one square. Nothing here is a rule: it's a way to move minis.
+    def _party_tokens(self, sc):
+        return [t for t in sc["tokens"].values() if self._pc(t) and not t.get("hidden")]
+
+    def _party_lead(self, s, sc, pid, toks):
+        """The token that walks in front: the leader's own, else the mover's own, else the first."""
+        for who in (s["settings"].get("leader"), pid):
+            for t in toks:
+                if who and self._owner_of(s, t) == who:
+                    return t
+        return toks[0]
+
+    def _party(self, s, pid, dm, action, data):
+        cfg = s["settings"]
+        if action == "party_leader":
+            if not dm:
+                return "Only the DM can crown the party leader."
+            who = str(data.get("pid") or "")
+            cfg["leader"] = who if who in s["names"] else None
+            name = s["names"].get(who) if cfg["leader"] else None
+            self._sys(s, f"{name} leads the party now." if name else "The party has no leader: anyone in it can move it.")
+            return None
+        leader = cfg.get("leader")
+        if leader and not dm and pid != leader:
+            return f"{s['names'].get(leader, 'The party leader')} leads the party. Ask them to move it."
+        if self._cut(s) and not dm:
+            return "Hold on: the DM is showing you something."
+        sc = self._scene_of(s, data, dm, pid)
+        if not sc:
+            return "That scene isn't there any more."
+        toks = self._party_tokens(sc)
+        if not toks:
+            return "There's no party on this map yet."
+        lead = self._party_lead(s, sc, pid, toks)
+        if action == "party":
+            together = bool(data.get("together"))
+            cfg["apart"] = not together
+            if together:                               # everyone walks to the lead's square
+                x, y = int(lead["x"] + 0.001), int(lead["y"] + 0.001)
+                return self._party_walk(s, sc, pid, dm, toks, lead, x, y)
+            taken = set()
+            for t in toks:                             # each onto a free square of their own, round where they stood
+                t.pop("path", None)
+                if t is lead:
+                    taken.add((int(t["x"]), int(t["y"])))
+                    continue
+                keep = (t["x"], t["y"])
+                x, y = self._free_spot(sc, t, (int(t["x"] + 0.001), int(t["y"] + 0.001)))
+                if (x, y) in taken or self._path(sc, {**t, "x": keep[0], "y": keep[1]}, x, y) is None:
+                    x, y = keep
+                t["x"], t["y"] = x, y
+                taken.add((x, y))
+                self._reveal(sc, t["id"])
+            self._sys(s, "The party splits up.")
+            return None
+        if cfg.get("apart"):
+            return "The party has split up: everyone moves their own mini. Regroup to move together."
+        x, y = num(data.get("x"), 0, sc["cols"] - 1), num(data.get("y"), 0, sc["rows"] - 1)
+        if x is None or y is None:
+            return "Pick a square on the map."
+        return self._party_walk(s, sc, pid, dm, toks, lead, int(x), int(y))
+
+    def _party_walk(self, s, sc, pid, dm, toks, lead, x, y):
+        """The lead walks to (x, y) square by square (fog, traps and triggers as usual); the others follow to wherever it
+        stopped. Whoever can't find a way through is set down there anyway: the party travels together."""
+        if self._path(sc, lead, x, y) is None:
+            return "There's a wall in the way."
+        moved = []
+        for t in [lead] + [o for o in toks if o is not lead]:
+            if t["id"] not in sc["tokens"]:
+                continue
+            t.pop("path", None)
+            path = self._path(sc, t, x, y)
+            stopped = False
+            if path:
+                stopped = len(path) > 1 and self._walk(s, sc, t, path[:-1], pid)
+            if not stopped:
+                if t.get("path"):
+                    t["path"] = (t["path"] + [[x, y]])[-120:]
+                elif path:
+                    t["path"] = [[t["x"], t["y"]], [x, y]]
+                t["x"], t["y"] = x, y
+                self._reveal(sc, t["id"])
+            if t["id"] in sc["tokens"]:
+                moved.append(t)
+            if t is lead:
+                if t["id"] not in sc["tokens"]:        # a trigger took the lead off this map: the rest go too
+                    x, y = None, None
+                else:
+                    x, y = int(t["x"] + 0.001), int(t["y"] + 0.001)
+            if x is None:
+                break
+        for t in moved:
+            self._take_stairs(s, sc, t, pid, dm)
+        here = [t for t in moved if t["id"] in sc["tokens"]]
+        if here:
+            self._triggers(s, sc, here, not dm)
+        return None
 
     def _cut(self, s):
         """The cutscene going on, if any (it ends by itself when the party moves to another scene)."""
