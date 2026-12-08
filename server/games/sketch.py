@@ -21,7 +21,11 @@ from .paths import game_dir
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CHOOSE_SECONDS = 15
 REVEAL_SECONDS = 6
-MAX_POINTS = 12000            # points kept per drawing (a long scribble stops adding after this)
+MAX_POINTS = 40000            # numbers kept per drawing (x and y each count; a huge scribble stops adding after this)
+MAX_GALLERY = 48              # drawings kept for the end-of-game gallery
+MAX_CUSTOM = 300              # the leader's own words
+LIKE_POINTS = 25              # a like on your drawing
+SHAPES = ("line", "rect", "ellipse", "frect", "fellipse")
 MAX_STROKES = 600
 COLOURS = re.compile(r"^#[0-9a-f]{6}$")
 
@@ -48,6 +52,33 @@ PACKS = {
         teleport jetpack parachute zombie creeper laser shield-bubble smoke flashbang
         trophy leaderboard crown victory defeat lag rage-quit afk noob
         """),
+    "actions": ("Actions", """
+        sleeping sneezing swimming dancing juggling fishing skiing surfing climbing running jumping
+        crying laughing yawning singing shouting whispering cooking baking painting reading writing
+        texting gaming sweeping hugging waving clapping bowing kneeling falling slipping tripping
+        flying diving digging building fighting boxing kicking throwing catching hiding sneaking
+        driving parking camping hiking snoring brushing-teeth taking-a-selfie walking-the-dog
+        blowing-bubbles skipping-rope rowing meditating lifting-weights shaving knitting ironing
+        """),
+    "places": ("Places", """
+        airport hospital school library museum zoo farm beach desert jungle cave castle prison
+        stadium cinema theatre restaurant kitchen bathroom bedroom garage attic basement office
+        supermarket bakery pharmacy bank church graveyard playground swimming-pool park bus-stop
+        train-station harbour lighthouse space-station moon-base volcano iceberg waterfall
+        campsite fairground circus haunted-house treehouse igloo pyramid windmill skyscraper
+        """),
+    "league": ("League things", """
+        Baron-Nashor Rift-Herald dragon-pit ward control-ward minion super-minion cannon-minion
+        nexus inhibitor turret blue-buff red-buff scuttle-crab jungle-camp river bush recall
+        flash ignite teleport smite shop gold Boots Infinity-Edge Zhonya's-Hourglass health-potion
+        pentakill ace first-blood surrender baron-buff elder-dragon minimap ping ban pick lane
+        """),
+    "hard": ("Hard mode", """
+        jealousy freedom gravity democracy nostalgia evolution friendship time-travel deja-vu
+        procrastination karma luck echo shadow reflection silence balance chaos trust memory
+        inflation photosynthesis hibernation migration erosion electricity wifi password
+        hangover homesick insomnia stage-fright brain-freeze butterflies-in-stomach cold-shoulder
+        """),
 }
 
 
@@ -64,7 +95,9 @@ def read_names(file):
 def word_pool(keys):
     pool = []
     for k in keys:
-        if k in PACKS:
+        if isinstance(k, list):                           # the leader's own words
+            pool += k
+        elif k in PACKS:
             pool += [w.replace("-", " ") for w in PACKS[k][1].split()]
         elif k == "champions":
             pool += read_names("champions.txt")
@@ -97,23 +130,60 @@ class Sketch(SeatedGame):
     multi = ("words",)
     lobby_text = "Take a seat to play. Everyone takes turns to draw; the others guess."
     options = {
-        "words": [("everyday", "Everyday things"), ("gaming", "Gaming things"),
-                  ("champions", "League champions"), ("agents", "VALORANT agents")],
+        "words": [("everyday", "Everyday things"), ("gaming", "Gaming things"), ("actions", "Actions"),
+                  ("places", "Places"), ("league", "League things"), ("champions", "League champions"),
+                  ("agents", "VALORANT agents"), ("hard", "Hard mode"), ("custom", "Your own words")],
         "rounds": [("2", "2 rounds"), ("1", "1 round"), ("3", "3 rounds"), ("4", "4 rounds")],
         "time": [("80", "80 seconds to draw"), ("60", "60 seconds"), ("100", "100 seconds"), ("120", "120 seconds")],
     }
 
+    # ---- State ------------------------------------------------------------------------------
+    def new_state(self, options=None, old=None):
+        s = super().new_state(options, old)
+        s["custom"] = list((old or {}).get("custom") or [])
+        return s
+
+    def handle(self, room, pid, action, data):
+        s = room.state
+        if action == "custom":
+            if not room.is_host(pid):
+                return "Only the leader can change your own words."
+            if self.in_game(s):
+                return "Change the words between games."
+            words, seen = [], set()
+            for bit in re.split(r"[\n,;]+", str(data.get("text", ""))[:12000]):
+                bit = re.sub(r"\s+", " ", bit).strip()[:30]
+                if bit and norm(bit) and norm(bit) not in seen:
+                    seen.add(norm(bit))
+                    words.append(bit)
+            s["custom"] = words[:MAX_CUSTOM]
+            return None
+        if action == "gallery":                         # every drawing from the game (asked for once, not in every update)
+            if not s.get("started") or not s.get("gallery"):
+                return {"gallery": []}
+            if self.in_game(s):
+                return "The gallery opens when the game ends."
+            return {"gallery": [{k: g[k] for k in ("word", "name", "strokes", "got", "likes")}
+                                for g in s["gallery"]]}
+        return super().handle(room, pid, action, data)
+
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
-        pool = word_pool(s["options"]["words"].split(","))
+        keys = s["options"]["words"].split(",")
+        if "custom" in keys:
+            if not s.get("custom"):
+                return "Your own words is ticked but the list is empty. Type some words in the lobby first."
+            keys = [k for k in keys if k != "custom"] + [s["custom"]]
+        pool = word_pool(keys)
         if len(pool) < 3:
-            return "There aren't enough words in those packs."
+            return "There aren't enough words in those packs (you need at least 3)."
         random.shuffle(pool)
         s.update({
             "pool": pool, "used": 0, "round": 1, "rounds": int(s["options"]["rounds"]),
             "limit": int(s["options"]["time"]), "turn": -1, "drawn": [],
             "scores": {pid: 0 for pid in s["seats"]}, "chat": [], "phase": "", "word": "",
             "choices": [], "guessed": {}, "strokes": [], "ink": 0, "until": 0, "shown": [],
+            "gallery": [], "likes": {}, "best": None,
         })
         self._log(s, f"Sketch & Guess: {s['rounds']} round{'s' if s['rounds'] > 1 else ''}, "
                      f"{s['limit']} seconds a drawing. Get your pens ready!", "go")
@@ -158,7 +228,7 @@ class Sketch(SeatedGame):
         s["choices"] = s["pool"][s["used"]:s["used"] + 3]
         s["used"] += 3
         s.update({"phase": "choose", "until": now + CHOOSE_SECONDS, "word": "", "guessed": {},
-                  "strokes": [], "shown": []})
+                  "strokes": [], "shown": [], "liked": []})
         s["ink"] += 1
         self._say(s, f"{room.players[pid]['name']} is choosing a word.")
 
@@ -177,12 +247,25 @@ class Sketch(SeatedGame):
         else:
             s["drawerGain"] = 0
         s.update({"phase": "reveal", "until": now + REVEAL_SECONDS})
+        if s["strokes"] and drawer:                      # keep it for the gallery at the end
+            s["gallery"].append({"word": s["word"], "drawer": drawer,
+                                 "name": room.players.get(drawer, {}).get("name", "?"),
+                                 "strokes": [dict(st, p=list(st["p"])) for st in s["strokes"]],
+                                 "got": n, "likes": len(s["liked"])})
+            del s["gallery"][:-MAX_GALLERY]
         self._say(s, f"The word was {s['word']}." + (f" {n} got it." if n else " Nobody got it."), "word")
         self._log(s, f"{room.players.get(drawer, {}).get('name', '?')} drew \"{s['word']}\": "
                      f"{n} guessed it.", "good" if n else "")
 
     def _end(self, room, s):
         s["phase"] = "done"
+        liked = [g for g in s.get("gallery", []) if g["likes"]]
+        if liked:
+            top = max(liked, key=lambda g: (g["likes"], g["got"]))
+            s["best"] = {"name": top["name"], "word": top["word"], "likes": top["likes"],
+                         "index": s["gallery"].index(top)}
+            self._say(s, f"Best drawing: {top['name']}'s \"{top['word']}\" ({top['likes']} like"
+                         f"{'s' if top['likes'] != 1 else ''}).", "word")
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
         winners = [p for p in ranked if s["scores"].get(p, 0) == top]
@@ -257,6 +340,20 @@ class Sketch(SeatedGame):
             self._choose(room, s, i, now)
             return None
 
+        if action == "like":                             # a heart for the drawing on the board now
+            if pid == drawer:
+                return "You can't like your own drawing."
+            if s["phase"] == "reveal" or (s["phase"] == "draw" and pid in s["guessed"]):
+                if pid in s["liked"]:
+                    return None
+                s["liked"].append(pid)
+                if s["phase"] == "reveal" and s["gallery"] and s["gallery"][-1]["drawer"] == drawer:
+                    s["gallery"][-1]["likes"] = len(s["liked"])
+                if drawer:
+                    s["scores"][drawer] = s["scores"].get(drawer, 0) + LIKE_POINTS
+                return None
+            return "Guess the word first, then you can like the drawing."
+
         if action == "guess":
             text = re.sub(r"\s+", " ", str(data.get("text", ""))).strip()[:80]
             if not text:
@@ -313,6 +410,19 @@ class Sketch(SeatedGame):
                 return None
             strokes[-1]["p"] += pts
             out = {"k": "pts", "p": pts}
+        elif kind == "shape":
+            c, sh = str(data.get("c", "")).lower(), str(data.get("sh", ""))
+            pts = data.get("p")
+            if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
+                    or not isinstance(pts, list) or len(pts) != 4:
+                return None
+            try:
+                w = max(1, min(60, int(data.get("w", 6))))
+                pts = [max(0, min(1000, int(v))) for v in pts]
+            except (TypeError, ValueError):
+                return None
+            strokes.append({"c": c, "w": w, "sh": sh, "p": pts})
+            out = {"k": "shape", "c": c, "w": w, "sh": sh, "p": pts}
         elif kind == "fill":
             c = str(data.get("c", "")).lower()
             if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
@@ -352,8 +462,9 @@ class Sketch(SeatedGame):
 
     # ---- View ------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
+        mine = {"custom": s.get("custom", []) if room.is_host(pid) else None, "customCount": len(s.get("custom", []))}
         if not s["started"]:
-            return {}
+            return mine
         now = time.time()
         drawer = self._drawer(s)
         phase = s["phase"]
@@ -379,4 +490,7 @@ class Sketch(SeatedGame):
             "chat": [{k: m[k] for k in ("name", "text", "kind")} for m in s["chat"]
                      if m["to"] is None or pid in m["to"]][-60:],
             "board": board, "winners": s.get("winners", []), "iGuessed": pid in s["guessed"],
+            "likes": len(s.get("liked", [])), "iLiked": pid in s.get("liked", []),
+            "best": s.get("best"), "drawings": len(s.get("gallery", [])),
+            **mine,
         }

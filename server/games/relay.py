@@ -25,7 +25,8 @@ WRITE_SECONDS = 50
 GUESS_SECONDS = 35
 GRACE = 1.0                   # after time's up, a moment for the last pen strokes to arrive
 MAX_TEXT = 80
-MAX_POINTS = 12000            # points kept per drawing (like Sketch & Guess)
+MAX_POINTS = 40000            # numbers kept per drawing (like Sketch & Guess)
+SHAPES = ("line", "rect", "ellipse", "frect", "fellipse")
 MAX_STROKES = 600
 COLOURS = re.compile(r"^#[0-9a-f]{6}$")
 SHOW = {"write": 5.5, "draw": 9.5, "guess": 6.5, "end": 7.5}    # playback seconds per step (auto pace)
@@ -108,6 +109,53 @@ A mouse chasing a computer mouse
 A sofa eating the remote
 A bath full of jelly
 A ladder to the moon
+A sumo wrestler on a tightrope
+A dog walking its owner
+A fish ordering sushi
+A spider knitting a jumper
+A queue for the toilet at a festival
+A hamster running a marathon
+A shark at the dentist
+A frog in a business suit
+A wizard whose wand is a baguette
+A skeleton at the gym
+A cow abducting an alien
+A bin chicken stealing lunch
+A kangaroo with too much in its pouch
+A koala refusing to get up
+A magpie swooping a cyclist
+A sheep counting people
+A tiny horse in a big race
+A bear on a unicycle
+A mermaid on dry land
+A Christmas tree in summer
+A sausage sizzle in the rain
+A ghost scared of a person
+A clown at a funeral
+Zeus forgetting his password
+A duck in a job interview
+A ninja tripping over
+A goldfish with a big plan
+A supervillain doing taxes
+A superhero stuck in a lift
+Teemo stepping on his own shroom
+Garen spinning into a wall
+A Yasuo player at a support role
+Nautilus anchoring a cruise ship
+Heimerdinger's turrets on strike
+Zac bouncing on a trampoline
+Annie losing Tibbers at the shops
+Rammus going "ok"
+A Brimstone orbital on a barbecue
+Phoenix running it back in a race
+Cypher's camera at a wedding
+Viper making tea
+A defuser left in the oven
+A sniper duel at the zoo
+A pickaxe in a jewellery shop
+An Ender Dragon at a vet
+A villager trading a potato for a diamond
+A llama spitting at a knight
 A bridge made of spaghetti
 A lighthouse at a disco
 A castle made of cheese
@@ -264,20 +312,23 @@ class Relay(SeatedGame):
                  ("150", "150 seconds")],
         "prompts": [("own", "Everyone writes their own"), ("ideas", "Random ideas (no writing)")],
         "pace": [("auto", "Playback plays itself"), ("click", "Press Next for each step")],
+        "length": [("0", "Chains go all the way round"), ("5", "Chains of 5 steps at most"),
+                   ("7", "Chains of 7 steps at most"), ("9", "Chains of 9 steps at most")],
     }
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
         n = len(s["seats"])
-        ideas = [line.strip() for line in IDEAS.strip().splitlines() if line.strip()]
+        ideas = list(dict.fromkeys(line.strip() for line in IDEAS.strip().splitlines() if line.strip()))
         random.shuffle(ideas)
         s.update({
             "n": n, "steps": [[] for _ in range(n)], "k": 0, "phase": "", "until": 0, "limit": 0,
             "done": [False] * n, "drafts": [{"text": "", "strokes": []} for _ in range(n)],
             "ideas": ideas, "used": 0, "show": None, "draw_time": int(s["options"]["time"]),
             "manual": s["options"]["pace"] == "click", "awards": [], "hearts": {},
+            "len": min(n, int(s["options"].get("length") or 0) or n),
         })
-        self._log(s, f"ACE Relay with {n} players: {n} chains, {n} steps each. Pens ready!", "go")
+        self._log(s, f"ACE Relay with {n} players: {n} chains, {s['len']} steps each. Pens ready!", "go")
         if s["options"]["prompts"] == "ideas":
             for seat in range(n):
                 s["steps"][seat].append({"seat": seat, "kind": "write", "text": self._idea(s), "auto": True, "hearts": []})
@@ -304,7 +355,7 @@ class Relay(SeatedGame):
                   "drafts": [{"text": "", "strokes": []} for _ in range(s["n"])]})
         if k:
             what = {"draw": "Draw what you were given!", "guess": "What does the drawing show?"}[kind]
-            self._log(s, f"Step {k + 1} of {s['n']}: {what}", "go")
+            self._log(s, f"Step {k + 1} of {s.get('len', s['n'])}: {what}", "go")
 
     def _here(self, room, s, seat):
         """Connected, or dropped out only a moment ago (a reload): the step waits for them a little."""
@@ -331,7 +382,7 @@ class Relay(SeatedGame):
                 step["text"] = text
             s["steps"][c].append(step)
         s["k"] = k + 1
-        if s["k"] >= s["n"]:
+        if s["k"] >= s.get("len", s["n"]):
             self._start_show(room, s, now)
         else:
             self._start_step(room, s, now)
@@ -533,6 +584,13 @@ class Relay(SeatedGame):
                 if sum(len(st["p"]) for st in strokes) + len(pts) > MAX_POINTS:
                     return None
                 strokes[-1]["p"] += [max(0, min(1000, int(v))) for v in pts]
+            elif kind == "shape":
+                c, sh, pts = str(data.get("c", "")).lower(), str(data.get("sh", "")), data.get("p")
+                if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
+                        or not isinstance(pts, list) or len(pts) != 4:
+                    return None
+                w = max(1, min(60, int(data.get("w", 6))))
+                strokes.append({"c": c, "w": w, "sh": sh, "p": [max(0, min(1000, int(v))) for v in pts]})
             elif kind == "fill":
                 c = str(data.get("c", "")).lower()
                 if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
@@ -583,7 +641,7 @@ class Relay(SeatedGame):
         n = s["n"]
         players = [{"seat": i, "name": self._name(room, s, i), "done": s["done"][i] if s["phase"] == "play" else False,
                     "online": bool(room.players.get(s["seats"][i], {}).get("sids"))} for i in range(n)]
-        out = {"phase": s["phase"], "n": n, "k": s["k"], "people": players,
+        out = {"phase": s["phase"], "n": n, "len": s.get("len", n), "k": s["k"], "people": players,
                "remaining": max(0.0, round(s["until"] - now, 2)) if s["until"] else 0,
                "limit": s["limit"], "manual": s["manual"]}
         if s["phase"] == "play":
