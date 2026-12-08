@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/site.css?v=20261129">
 <link rel="stylesheet" href="shared/room.css?v=20261129">
-<link rel="stylesheet" href="home.css?v=20261130s">
+<link rel="stylesheet" href="home.css?v=20261208">
 <noscript><style>.games.checking { visibility: visible; }</style></noscript>
 </head>
 <body>
@@ -661,6 +661,7 @@
 <footer class="site-foot wrap">ACE Clan · <a href="https://aceclan.lol">aceclan.lol</a></footer>
 
 <script src="shared/cards.js?v=20261129"></script>
+<script src="shared/shelves.js?v=20261208"></script>
 <script>
 // Games hidden from Jerry's dashboard (jerry.aceclan.lol, Games tab) are listed in hidden.json by folder name.
 // A shelf with no games left is hidden too.
@@ -682,7 +683,7 @@
       });
     })
     .catch(function () {})
-    .then(function () { clearTimeout(wait); show(); });
+    .then(function () { clearTimeout(wait); if (window.AceShelves) AceShelves.tabs(games); show(); });
 })();
 
 // Is the live game server (the ACE host's PC) running?

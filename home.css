@@ -156,3 +156,46 @@ body {
 /* ---- Game shows shelf: a lit marquee heading ---- */
 .shelf-show .shelf-head h2 { color: #fff; text-shadow: 0 0 8px rgba(255,79,163,.8), 0 0 22px rgba(255,79,163,.45); }
 .shelf-show .shelf-head h2::before { background: radial-gradient(circle, #fff6dc 30%, #ffd98a 60%); box-shadow: 0 0 10px #ffd98a; border-radius: 50%; rotate: 0deg; }
+
+/* ---- Dec 8 tidy: category tabs and smaller cards, so the page isn't a wall of text ---- */
+.hero { padding-block: 38px 18px; min-height: min(440px, 60vh); }
+.shelf[hidden] { display: none; }
+.shelf-tabs {
+  position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 6px 0 0; padding: 12px 0; background: linear-gradient(180deg, rgba(13,12,21,.97) 70%, rgba(13,12,21,0));
+}
+.shelf-tabs::-webkit-scrollbar { display: none; }
+.shelf-tabs button {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px; cursor: pointer;
+  font: 700 .95rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #c9ccd8;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); transition: background .2s, border-color .2s, color .2s;
+}
+.shelf-tabs button small { font: 700 .72rem/1 var(--display); padding: 3px 6px; border-radius: 999px; background: rgba(255,255,255,.08); color: #9aa0b3; }
+.shelf-tabs button:hover { border-color: var(--accent); color: #fff; }
+.shelf-tabs button[aria-pressed="true"] { color: #fff; background: linear-gradient(180deg, #8b5cf6, #6d28d9); border-color: #8b5cf6; }
+.shelf-tabs button[aria-pressed="true"] small { background: rgba(255,255,255,.2); color: #fff; }
+.games { gap: 30px; }
+.shelf-head { margin-bottom: 12px; }
+.shelf-head h2 { font-size: 1.45rem; }
+.shelf .games { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.game { border-radius: 16px; }
+.game .art { aspect-ratio: 16 / 7; }
+.game .icon, .game .mini { width: 52%; }
+.game .body { gap: 6px; padding: 12px 14px 14px; }
+.game h3 { font-size: 1.22rem; }
+.game p { font-size: .85rem; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.tags { padding-top: 4px; }
+.tags span:nth-child(n+2) { display: none; }           /* just the player count; the rest is in the blurb */
+.game.feature .art { min-height: 170px; }
+.game.feature .body { padding: 20px 22px; }
+.game.feature h3 { font-size: 1.9rem; }
+.game.feature p { -webkit-line-clamp: 3; line-clamp: 3; }
+.shelf[data-n="1"] .games { grid-template-columns: minmax(0, 460px); }
+.shelf[data-n="1"] .games:has(.feature) { grid-template-columns: minmax(0, 760px); }
+@media (max-width: 560px) {
+  .shelf .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .game h3 { font-size: 1.05rem; }
+  .game p { display: none; }
+  .game .body { padding: 10px 11px 12px; }
+}
+@media (min-width: 700px) { .shelf-tabs { flex-wrap: wrap; overflow: visible; } }
