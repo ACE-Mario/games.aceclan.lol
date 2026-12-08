@@ -1497,6 +1497,10 @@ class Tabletop:
                         s["at"][q] = target["id"]
                 for q in to:
                     s["at"][q] = target["id"]
+                if everyone:                           # the whole party went: the DM's map goes with them
+                    s["active"] = target["id"]
+                    self._places_at(s, target["id"])
+                    s["at"] = {}
                 did = f' Sent {"the party" if everyone else "them"} to {target["name"]}.'
         elif tr["do"] == "give":                   # loot: these items go straight to the party
             got = [i for i in (s["items"].get(k) for k in tr.get("items") or []) if i and not i["given"]]
