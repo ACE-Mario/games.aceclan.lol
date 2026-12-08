@@ -6,10 +6,10 @@ import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS,
 import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208mcx";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
-import { makeAudio } from "./audio.js?v=20261208p";
+import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261208mcx";
+const V = "20261208snd";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -540,7 +540,7 @@ function step(dt) {
   if (!player.air && sp > 0.6) {
     stepDist += sp * dt;
     const stride = crouch || slow ? 0.75 : 0.62 + sp * 0.05;
-    if (stepDist > stride) { stepDist = 0; if (!slow) audio.step(clamp(sp / 6, 0.35, 1), 0, 0, crouch); }
+    if (stepDist > stride) { stepDist = 0; if (!slow) audio.step(clamp(sp / 6, 0.35, 1), 0, 0, crouch, player.x, player.z); }
   } else if (!player.air) stepDist = 0.5;
   me.avatar.group.position.set(player.x, 0, player.z);
   me.avatar.group.rotation.y = player.f;
@@ -830,7 +830,7 @@ function updatePeople(dt) {
         o.stepD = 0;
         const ddx = o.cur.x - player.x, ddz = o.cur.z - player.z, dist = Math.hypot(ddx, ddz);
         const pan = dist > 0.1 ? (ddx * Math.cos(cam.yaw) - ddz * Math.sin(cam.yaw)) / dist : 0;
-        audio.step(0.5, Math.max(1, dist), pan, crouch);
+        audio.step(0.5, Math.max(1, dist), pan, crouch, o.cur.x, o.cur.z);
       }
     }
     const lvl = voice?.levelOf(o.id) || (S.dcSpeaking.get(o.id) ? 0.6 : 0);
