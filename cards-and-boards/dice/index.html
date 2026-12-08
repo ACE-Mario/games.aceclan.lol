@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../shared/room.css?v=20261208w">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
-<link rel="stylesheet" href="style.css?v=20261205fit">
+<link rel="stylesheet" href="style.css?v=20261208d">
 </head>
 <body class="ad-page stage-fit">
 <header class="sitebar">
@@ -40,8 +40,10 @@
         <div class="ad-controls">
           <div id="rollsLeft" class="ad-rolls" aria-label="Rolls left"><i></i><i></i><i></i></div>
           <button id="rollBtn" class="btn primary ad-roll" type="button">Roll the dice</button>
+          <button id="oddsBtn" class="btn ad-odds-btn" type="button" aria-pressed="false" title="Show the chance of each box on your next roll (only you see it)" hidden>Odds</button>
         </div>
         <p id="note" class="ad-note"></p>
+        <div id="records" class="ad-records" hidden></div>
       </div>
       <div class="ad-pad">
         <table id="card" class="ad-card" aria-label="Scorecard"></table>
@@ -60,6 +62,6 @@
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261205fit"></script>
 <script src="../../shared/room.js?v=20261208w"></script>
-<script src="dice.js?v=20261130a"></script>
+<script src="dice.js?v=20261208d"></script>
 </body>
 </html>
