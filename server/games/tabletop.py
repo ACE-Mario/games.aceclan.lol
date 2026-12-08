@@ -95,7 +95,8 @@ DM_PROPS = ("trap",)                                # players never get these, u
 # The DM's list of ready tokens to drag onto the map, by kind. A campaign starts with a few of each.
 LIB_CATS = ("enemy", "boss", "npc")
 LIB_COLOUR = {"enemy": "#e5484d", "boss": "#8e4ec6", "npc": "#2f9e44"}
-LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img")
+LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img", "voice", "npc", "icon")
+NPC_KEYS = (("race", 20), ("age", 10), ("job", 20), ("look", 200), ("quirk", 200), ("motive", 200), ("secret", 200))  # the NPC generator's words
 MAX_LIB = 200
 STARTER_LIB = (                   # name, kind, HP, AC, initiative bonus, size
     ("Bandit", "enemy", 11, 12, 1, 1), ("Goblin", "enemy", 7, 15, 2, 1), ("Skeleton", "enemy", 13, 13, 2, 1),
@@ -1285,6 +1286,8 @@ class Tabletop:
         if dm:
             if "voice" in d:                            # how an NPC talks: a reminder for the DM, never sent to players
                 t["voice"] = line(d["voice"], 150)
+            if "npc" in d:                              # the NPC generator's race, job, wants and secret: DM only too
+                t["npc"] = self._npc_fields(d["npc"])
             if "hidden" in d:
                 t["hidden"] = bool(d["hidden"])
             if "showhp" in d:
@@ -1297,6 +1300,15 @@ class Tabletop:
             x, y = num(d.get("x", t.get("x")), -50, MAX_GRID + 50, 2), num(d.get("y", t.get("y")), -50, MAX_GRID + 50, 2)
             if x is not None and y is not None:
                 t["x"], t["y"] = x, y
+
+    @staticmethod
+    def _npc_fields(d):
+        if not isinstance(d, dict):
+            return None
+        out = {k: line(d.get(k), n) for k, n in NPC_KEYS}
+        face = num(d.get("face"), 0, 2 ** 31)
+        out["face"] = int(face) if face is not None else 1
+        return out
 
     def _hp_of(self, s, t):
         """A token linked to a character shows the sheet's HP and AC."""
@@ -1851,6 +1863,31 @@ class Tabletop:
             e.update(id=new_id(), cat=data.get("cat") if data.get("cat") in LIB_CATS else "enemy",
                      name=re.sub(r"\s+\d+$", "", t["name"]) or t["name"], mhp=mhp if mhp is not None else hp, ac=ac)
             lib[e["id"]] = e
+            return None
+        if action == "npc_save":                      # the NPC generator: a new NPC on the list, or changes to one
+            if not dm:
+                return need_dm
+            lib = s.setdefault("lib", {})
+            eid = str(data.get("id", ""))
+            e = lib.get(eid)
+            if e is None:
+                if len(lib) >= MAX_LIB:
+                    return f"The list can hold {MAX_LIB} tokens. Take some off first."
+                if not re.fullmatch(r"[A-Za-z0-9]{8,16}", eid):
+                    eid = new_id()
+                e = {"id": eid, "cat": "npc", "c": LIB_COLOUR["npc"], "size": 1, "mhp": 4, "ac": 10, "init": 0, "img": None}
+            npc = self._npc_fields(data.get("npc"))
+            if not npc:
+                return "Couldn't read that NPC."
+            if data.get("src"):
+                pic, err = self._store_image(s, data["src"])
+                if err:
+                    return err
+                e["img"] = pic
+            e.update(name=line(data.get("name"), 40) or "Stranger", c=colour(data.get("c"), e.get("c") or LIB_COLOUR["npc"]),
+                     voice=line(data.get("voice"), 150), npc=npc)
+            lib[eid] = e
+            self._tidy_assets(s)
             return None
         if action == "enc_set":                       # random encounters: the party's level and how hard a fight
             if not dm:
@@ -2868,6 +2905,7 @@ class Tabletop:
             if not dm:
                 v.pop("stats", None)
                 v.pop("voice", None)
+                v.pop("npc", None)
             if not dm and not self._pc(t) and not t.get("showhp"):
                 # players see how hurt a monster looks, not its numbers
                 v["hp"] = v["mhp"] = v["ac"] = v["init"] = None
