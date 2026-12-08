@@ -97,7 +97,8 @@ DM_PROPS = ("trap",)                                # players never get these, u
 # The DM's list of ready tokens to drag onto the map, by kind. A campaign starts with a few of each.
 LIB_CATS = ("enemy", "boss", "npc")
 LIB_COLOUR = {"enemy": "#e5484d", "boss": "#8e4ec6", "npc": "#2f9e44"}
-LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img")
+LIB_KEEP = ("name", "c", "size", "mhp", "ac", "init", "sight", "aura", "speed", "elev", "ac2", "stats", "img", "voice", "npc", "icon")
+NPC_KEYS = (("race", 20), ("age", 10), ("job", 20), ("look", 200), ("quirk", 200), ("motive", 200), ("secret", 200))  # the NPC generator's words
 MAX_LIB = 200
 STARTER_LIB = (                   # name, kind, HP, AC, initiative bonus, size
     ("Bandit", "enemy", 11, 12, 1, 1), ("Goblin", "enemy", 7, 15, 2, 1), ("Skeleton", "enemy", 13, 13, 2, 1),
@@ -763,6 +764,69 @@ class Tabletop:
                for slug, m in _campaigns().items()]
         out.sort(key=lambda c: (-c["online"], -c["updated"]))
         return {"campaigns": out, "max": MAX_CAMPAIGNS}
+
+    def party(self, s, online=()):
+        """Jerry's DM party screen: the numbers a DM keeps an eye on for each character (HP, AC, passive
+        Perception, spell slots, conditions), plus any player at the table who has no sheet yet. online is the
+        player ids connected right now. Conditions live on tokens, so they come from the character's token on
+        the active scene (or any scene, if it has none there)."""
+        names = s.get("names") or {}
+        scenes = [s["scenes"][s["active"]]] if s.get("active") in s["scenes"] else []
+        scenes += [sc for sid, sc in s["scenes"].items() if sid != s.get("active")]
+
+        def token_for(match):
+            for i, sc in enumerate(scenes):
+                for t in sc["tokens"].values():
+                    if match(t):
+                        return t, i == 0, sc.get("name") or ""
+            return None, False, ""
+
+        def mod(v):
+            return (int(v or 10) - 10) // 2
+
+        out, has_sheet = [], set()
+        for ch in s["chars"].values():
+            abil = ch.get("abil") or {}
+            level = int(ch.get("level") or 1)
+            pb = ch["pb"] if ch.get("pb") is not None else 2 + (level - 1) // 4
+            skills, expert = ch.get("skills") or [], ch.get("expert") or []
+            pp = 10 + mod(abil.get("wis")) + (pb * (2 if "perception" in expert else 1) if "perception" in skills else 0)
+            if isinstance(ch.get("pp"), int):                    # the sheet's own override (character sheets work)
+                pp = ch["pp"]
+            t, here, where = token_for(lambda t, cid=ch["id"]: t.get("char") == cid)
+            owner = ch.get("owner")
+            has_sheet.add(owner)
+            out.append({"id": ch["id"], "name": ch.get("name") or "Character", "kind": ch.get("kind") or "",
+                        "level": level, "c": ch.get("c") or "#3e63dd", "img": ch.get("img"),
+                        "owner": owner, "player": names.get(owner, ""), "online": owner in online,
+                        "dm": bool(owner) and self.is_dm(s, owner),
+                        "hp": ch.get("hp"), "mhp": ch.get("mhp"), "thp": ch.get("thp") or 0, "ac": ch.get("ac"),
+                        "pp": pp, "slots": [list(p) for p in (ch.get("slots") or [])],
+                        "conds": list(ch["conds"]) if isinstance(ch.get("conds"), list)
+                        else list(t.get("conds") or []) if t else [], "ds": ch.get("ds") or [0, 0],
+                        "res": [{"n": r.get("n"), "max": r.get("max"), "used": r.get("used")}
+                                for r in (ch.get("res") or []) if isinstance(r, dict)],
+                        "insp": bool(ch.get("insp")), "token": bool(t), "here": here, "scene": where})
+        for pid, pname in names.items():
+            if pid in has_sheet or self.is_dm(s, pid):
+                continue
+            t, here, where = token_for(lambda t, pid=pid: t.get("owner") == pid and not t.get("char"))
+            if not t and pid not in online:
+                continue
+            out.append({"id": "p:" + pid, "name": t["name"] if t else pname, "kind": "", "level": None,
+                        "c": t["c"] if t else "#6e6e6e", "img": t.get("img") if t else None, "owner": pid,
+                        "player": pname, "online": pid in online, "dm": False, "nosheet": True,
+                        "hp": t.get("hp") if t else None, "mhp": t.get("mhp") if t else None, "thp": 0,
+                        "ac": t.get("ac") if t else None, "pp": None, "slots": [],
+                        "conds": list(t.get("conds") or []) if t else [], "ds": [0, 0], "insp": False,
+                        "token": bool(t), "here": here, "scene": where})
+        out.sort(key=lambda e: (bool(e.get("nosheet")), not e["online"], e["name"].lower()))
+        sc = s["scenes"].get(s.get("active")) or {}
+        ini = s.get("init") if isinstance(s.get("init"), dict) else {}
+        cur = next((e for e in ini.get("list") or [] if e.get("id") == ini.get("cur")), None)
+        return {"name": s.get("name") or s.get("slug"), "slug": s.get("slug"), "scene": sc.get("name") or "",
+                "party": out, "online": sorted(names.get(p, "") for p in online if p in names),
+                "round": ini.get("round") or 0, "turn": cur.get("name") if cur else None}
 
     def asset(self, key):
         """(file path, mime type) for /api/dnd/asset/<slug>/<id>.<ext>, or None."""
@@ -1454,6 +1518,8 @@ class Tabletop:
         if dm:
             if "voice" in d:                            # how an NPC talks: a reminder for the DM, never sent to players
                 t["voice"] = line(d["voice"], 150)
+            if "npc" in d:                              # the NPC generator's race, job, wants and secret: DM only too
+                t["npc"] = self._npc_fields(d["npc"])
             if "hidden" in d:
                 t["hidden"] = bool(d["hidden"])
             if "showhp" in d:
@@ -1466,6 +1532,15 @@ class Tabletop:
             x, y = num(d.get("x", t.get("x")), -50, MAX_GRID + 50, 2), num(d.get("y", t.get("y")), -50, MAX_GRID + 50, 2)
             if x is not None and y is not None:
                 t["x"], t["y"] = x, y
+
+    @staticmethod
+    def _npc_fields(d):
+        if not isinstance(d, dict):
+            return None
+        out = {k: line(d.get(k), n) for k, n in NPC_KEYS}
+        face = num(d.get("face"), 0, 2 ** 31)
+        out["face"] = int(face) if face is not None else 1
+        return out
 
     def _hp_of(self, s, t):
         """A token linked to a character shows the sheet's HP and AC."""
@@ -2020,6 +2095,31 @@ class Tabletop:
             e.update(id=new_id(), cat=data.get("cat") if data.get("cat") in LIB_CATS else "enemy",
                      name=re.sub(r"\s+\d+$", "", t["name"]) or t["name"], mhp=mhp if mhp is not None else hp, ac=ac)
             lib[e["id"]] = e
+            return None
+        if action == "npc_save":                      # the NPC generator: a new NPC on the list, or changes to one
+            if not dm:
+                return need_dm
+            lib = s.setdefault("lib", {})
+            eid = str(data.get("id", ""))
+            e = lib.get(eid)
+            if e is None:
+                if len(lib) >= MAX_LIB:
+                    return f"The list can hold {MAX_LIB} tokens. Take some off first."
+                if not re.fullmatch(r"[A-Za-z0-9]{8,16}", eid):
+                    eid = new_id()
+                e = {"id": eid, "cat": "npc", "c": LIB_COLOUR["npc"], "size": 1, "mhp": 4, "ac": 10, "init": 0, "img": None}
+            npc = self._npc_fields(data.get("npc"))
+            if not npc:
+                return "Couldn't read that NPC."
+            if data.get("src"):
+                pic, err = self._store_image(s, data["src"])
+                if err:
+                    return err
+                e["img"] = pic
+            e.update(name=line(data.get("name"), 40) or "Stranger", c=colour(data.get("c"), e.get("c") or LIB_COLOUR["npc"]),
+                     voice=line(data.get("voice"), 150), npc=npc)
+            lib[eid] = e
+            self._tidy_assets(s)
             return None
         if action == "enc_set":                       # random encounters: the party's level and how hard a fight
             if not dm:
@@ -3044,6 +3144,7 @@ class Tabletop:
             if not dm:
                 v.pop("stats", None)
                 v.pop("voice", None)
+                v.pop("npc", None)
             if not dm and not self._pc(t) and not t.get("showhp"):
                 # players see how hurt a monster looks, not its numbers
                 v["hp"] = v["mhp"] = v["ac"] = v["init"] = None
