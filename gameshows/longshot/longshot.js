@@ -209,6 +209,7 @@
 
   // ---- Render --------------------------------------------------------------------------------
   function render(s, api) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     deadline = Date.now() + (s.remaining || 0) * 1000;
     clearInterval(timer);

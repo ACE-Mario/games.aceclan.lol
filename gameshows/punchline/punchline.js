@@ -433,6 +433,7 @@
 
   // ---- Page ----------------------------------------------------------------------------------------
   function render(s) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     deadline = Date.now() + (s.remaining || 0) * 1000;
     clearInterval(timer);
@@ -479,6 +480,8 @@
   }
 
   function start(packChoices) {
+    // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
+    if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
     AceRoom.start({
       game: "punchline",
       title: "ACE Punchline",

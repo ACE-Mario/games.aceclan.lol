@@ -271,6 +271,7 @@
   }
 
   function render(s, a) {
+    if (window.AceShowbook) AceShowbook.update(s);
     api = a;
     state = s;
     if (!built) {
@@ -336,6 +337,8 @@
     tickClock();
   }
 
+  // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
+  if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
   AceRoom.start({
     game: "summit",
     title: "ACE Summit",

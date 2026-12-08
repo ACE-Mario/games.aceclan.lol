@@ -22,6 +22,7 @@ import time
 from .base import SeatedGame
 from .paths import game_dir
 from .crown import load_crown_packs
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HUNTED_JS = os.path.join(game_dir("hunted"), "questions.js")
@@ -215,9 +216,10 @@ class Hunted(SeatedGame):
         if not fresh:
             s["used"] = []
             fresh = list(range(len(pool)))
-        i = random.choice(fresh)
+        q = showbook.fresh("hunted", [pool[i] for i in fresh], key=lambda q: q["q"].lower(), want=1)[0]
+        i = pool.index(q)
         s["used"].append(i)
-        q = pool[i]
+        showbook.mark("hunted", [q["q"].lower()])
         answers = [q["right"]] + q["wrong"][:2]
         random.shuffle(answers)
         s["qn"] += 1
@@ -504,6 +506,12 @@ class Hunted(SeatedGame):
         s["q"] = None
         s["phase"] = "done"
         team_names = ", ".join(self.seat_name(room, s, x) for x in f["team"])
+        people = [self.seat_name(room, s, x) for x in f["team"] if not self.is_bot(room, s["seats"][x])]
+        if people:
+            label = " & ".join(people) if len(people) < 3 else ", ".join(people[:-1]) + " & " + people[-1]
+            won = 0 if hunter_won else f["pot"]
+            showbook.save_show("hunted", room, s, {"team": won}, ["team"] if won else [], label="£ prize money",
+                               names={"team": label})
         if hunter_won:
             f["result"] = "hunter"
             self.say(s, "win")
@@ -641,7 +649,7 @@ class Hunted(SeatedGame):
                 self._end_cash(room, s)
                 return True
             seat = s["cb"]["seat"]
-            if self.is_bot(room, s["seats"][seat]) and now >= s["cb"]["go"] and now - s["cb"]["at"] > s["cb"].setdefault("think", random.uniform(2.2, 4.5)):
+            if self.is_bot(room, s["seats"][seat]) and now >= s["cb"]["go"] and now - s["cb"]["at"] > s["cb"].setdefault("think", random.uniform(3.4, 6.2)):
                 q = s["cb"]["q"]
                 pick = q["right"] if random.random() < 0.62 else random.choice([i for i in range(3) if i != q["right"]])
                 self._cash_answer(room, s, pick)
@@ -777,7 +785,7 @@ class Hunted(SeatedGame):
     # ---- View ----------------------------------------------------------------------------------------------
     def game_view(self, room, s, seat):
         out = {"levels": {k: v[0] for k, v in LEVELS.items()}, "volunteer": s.get("volunteer"),
-               "home": HOME, "start": START}
+               "home": HOME, "start": START, **showbook.view("hunted", s)}
         if not s["started"]:
             return out
         now = time.time()

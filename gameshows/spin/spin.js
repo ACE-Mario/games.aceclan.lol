@@ -591,6 +591,7 @@
   // ---- Render ---------------------------------------------------------------------------------
   let lastCallSeen = null, prevPhase = "", prevRound = 0;
   function render(s, a) {
+    if (window.AceShowbook) AceShowbook.update(s);
     api = a;
     S = s;
     buildWheel(s.wheel || []);

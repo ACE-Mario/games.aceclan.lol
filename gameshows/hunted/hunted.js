@@ -554,6 +554,7 @@
   };
 
   function render(s, a) {
+    if (window.AceShowbook) AceShowbook.update(s);
     api = a;
     latest = s;
     const phase = s.started ? s.phase : "lobby";

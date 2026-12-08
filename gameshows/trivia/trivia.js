@@ -150,6 +150,7 @@
   }
 
   function render(s, api) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     const phaseChanged = s.phase !== prevPhase || s.index !== prevIndex;
     deadline = Date.now() + (s.remaining || 0) * 1000;
@@ -256,6 +257,8 @@
     tickClock();
   }
 
+  // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
+  if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
   AceRoom.start({
     game: "trivia",
     title: "Clan Trivia",

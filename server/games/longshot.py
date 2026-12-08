@@ -25,6 +25,7 @@ import unicodedata
 
 from .base import SeatedGame
 from .paths import game_dir
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUESTIONS_TXT = os.path.join(game_dir("longshot"), "questions.txt")
@@ -162,12 +163,9 @@ class LongShot(SeatedGame):
         if not pool:
             return "There are no questions in those categories. Add some to longshot/questions.txt."
         count = min(int(s["options"]["count"]), len(pool))
-        fresh = [q for q in pool if q["id"] not in s["used"]]
-        if len(fresh) < count:                      # had them all lately: start the cycle again
-            s["used"] = [u for u in s["used"] if u not in {q["id"] for q in pool}]
-            fresh = pool
-        quiz = random.sample(fresh, count)
-        s["used"] = (s["used"] + [q["id"] for q in quiz])[-300:]
+        # Questions this show hasn't asked lately first (remembered between games and restarts).
+        quiz = showbook.fresh("longshot", pool, key=lambda q: q["title"].lower(), want=count)
+        showbook.mark("longshot", [q["title"].lower() for q in quiz])
         names = {k: packs[k]["name"] for k in pick}
         s.update({
             "quiz": [{**q, "pack": next(names[k] for k in pick if q in packs[k]["questions"])} for q in quiz],
@@ -274,6 +272,10 @@ class LongShot(SeatedGame):
         names = " and ".join(room.players.get(p, {}).get("name", "?") for p in winners)
         s["winners"] = winners
         pts = s["totals"].get(winners[0], 0)
+        n = max(1, len(s["quiz"]))
+        showbook.save_show("longshot", room, s, {p: round(s["totals"].get(p, 0) / n, 1) for p in s["seats"]},
+                           winners, label="average per question", low=True,
+                           detail={p: f"{s['totals'].get(p, 0)} over {n} questions" for p in s["seats"]})
         self.finish(s, winners[0], f"{names} {'win' if len(winners) > 1 else 'wins'} with just {pts} points!")
 
     def tick(self, room, now):
@@ -398,7 +400,7 @@ class LongShot(SeatedGame):
 
     # ---- View ------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
-        out = {"packs": {k: p["name"] for k, p in load_packs().items()}}
+        out = {"packs": {k: p["name"] for k, p in load_packs().items()}, **showbook.view("longshot", s)}
         if not s["started"]:
             return out
         now = time.time()

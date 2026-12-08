@@ -17,6 +17,7 @@ import time
 
 from .base import SeatedGame
 from .paths import game_dir
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROMPTS_TXT = os.path.join(game_dir("punchline"), "prompts.txt")
@@ -194,6 +195,9 @@ class Punchline(SeatedGame):
         packs = load_packs()
         pick = [k for k in s["options"]["pack"].split(",") if k in packs]
         pool = [p for k in pick for p in packs[k]["prompts"]]
+        # Prompts nobody has had lately first (enough for the whole game), so a night of games doesn't repeat.
+        need = len(s["seats"]) * int(s["options"]["rounds"]) + 12
+        pool = showbook.fresh("punchline", pool, key=lambda p: p.lower(), want=need)
         if s["options"]["custom"] == "on":
             pool += [c["text"] for c in s["custom"]]
         if len(pool) < 2:
@@ -232,6 +236,7 @@ class Punchline(SeatedGame):
             s["next"] = 0
         text = s["pool"][s["next"]]
         s["next"] += 1
+        showbook.mark("punchline", [text.lower()])
         names = [q for q in s["seats"] if q not in avoid] or list(s["seats"])
         while "{player}" in text:
             text = text.replace("{player}", self._name(room, random.choice(names)), 1)
@@ -386,6 +391,8 @@ class Punchline(SeatedGame):
         winners = [p for p in ranked if s["scores"].get(p, 0) == top]
         s["winners"] = winners
         names = " and ".join(self._name(room, p) for p in winners)
+        showbook.save_show("punchline", room, s, {p: s["scores"].get(p, 0) for p in s["seats"]},
+                           winners if top > 0 else [])
         self.finish(s, winners[0] if winners else None,
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
 
@@ -557,7 +564,8 @@ class Punchline(SeatedGame):
         out = {"packs": {k: p["name"] for k, p in load_packs().items()},
                "own": own if room.is_host(pid) and not s["started"] else None, "ownCount": len(own),
                "custom": [{"id": c["id"], "text": c["text"], "mine": c["by"] == pid,
-                           "by": self._name(room, c["by"])} for c in s.get("custom", [])]}
+                           "by": self._name(room, c["by"])} for c in s.get("custom", [])],
+               **showbook.view("punchline", s)}
         if not s["started"]:
             return out
         now = time.time()

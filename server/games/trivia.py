@@ -14,6 +14,7 @@ import time
 
 from .base import SeatedGame
 from .paths import game_dir
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUESTIONS_JS = os.path.join(game_dir("trivia"), "questions.js")
@@ -77,7 +78,7 @@ class Trivia(SeatedGame):
             return "There are no questions in those packs. Add some to trivia/questions.js."
         count = min(int(s["options"]["count"]), len(pool))
         quiz = []
-        for q in random.sample(pool, count):
+        for q in showbook.fresh("trivia", pool, key=lambda q: q["q"].lower(), want=count):
             answers = [q["right"]] + q["wrong"]
             random.shuffle(answers)
             quiz.append({"q": q["q"], "answers": answers, "right": answers.index(q["right"])})
@@ -108,6 +109,7 @@ class Trivia(SeatedGame):
             self._end(room, s)
             return
         s["phase"] = "question"
+        showbook.mark("trivia", [s["quiz"][s["index"]]["q"].lower()])
         s["asked"] = now
         s["until"] = now + s["limit"]
         s["answers"] = {}
@@ -145,6 +147,7 @@ class Trivia(SeatedGame):
         winners = [p for p in ranked if s["scores"].get(p, 0) == top]
         names = " and ".join(room.players.get(p, {}).get("name", "?") for p in winners)
         s["winners"] = winners
+        showbook.save_show("trivia", room, s, {p: s["scores"].get(p, 0) for p in s["seats"]}, winners)
         self.finish(s, winners[0] if winners else None,
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Quiz over.")
 
@@ -225,7 +228,7 @@ class Trivia(SeatedGame):
 
     # ---- View ------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
-        out = {"packs": {k: p["name"] for k, p in load_packs().items()}}
+        out = {"packs": {k: p["name"] for k, p in load_packs().items()}, **showbook.view("trivia", s)}
         if not s["started"]:
             return out
         now = time.time()

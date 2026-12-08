@@ -343,6 +343,7 @@
   }
 
   function render(s) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     const now = Date.now();
     if (s.started && !s.over) {
