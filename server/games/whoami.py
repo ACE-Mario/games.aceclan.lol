@@ -20,9 +20,10 @@ import time
 import unicodedata
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PACKS_TXT = os.path.join(SITE, "whoami", "packs.txt")
+PACKS_TXT = os.path.join(game_dir("whoami"), "packs.txt")
 
 RESULT_SECONDS = 2.6       # the majority answer stays on screen this long
 JUDGE_SECONDS = 8          # after a wrong guess, the others have this long to press "Count it"
@@ -53,7 +54,7 @@ def norm(text):
 
 def _acedle(file):
     try:
-        with open(os.path.join(SITE, "acedle", file), encoding="utf-8") as f:
+        with open(os.path.join(game_dir("acedle"), file), encoding="utf-8") as f:
             return [line.split("|")[0].strip() for line in f
                     if line.strip() and not line.lstrip().startswith("#") and line.split("|")[0].strip()]
     except OSError:

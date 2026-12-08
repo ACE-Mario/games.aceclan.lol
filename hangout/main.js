@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261206d";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208p";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261206b";
-import { makeAudio } from "./audio.js?v=20261206d";
+import { makeAudio } from "./audio.js?v=20261208p";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261206a";
 
-const V = "20261206d";
+const V = "20261208p";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -917,12 +917,12 @@ function goToGame(game, code, host) {
     (host ? `<button type="button" class="btn ghost" data-all title="Closes the game for everyone who joined from the Hangout">Everyone back</button>` : "") +
     `</div><iframe title="Game" allow="autoplay; microphone; clipboard-write; fullscreen"></iframe>`;
   const frame = wrap.querySelector("iframe");
-  frame.src = `../${encodeURIComponent(game)}/?room=${encodeURIComponent(code)}&embed=1`;
+  frame.src = `${window.AcePaths ? AcePaths.path(game) : `../${encodeURIComponent(game)}/`}?room=${encodeURIComponent(code)}&embed=1`;
   // The game's own links home (the ACE Games badge) mean "leave the game": close it rather than show the site in here.
   frame.addEventListener("load", () => {
     try {
       const w = frame.contentWindow;
-      if (w.location.pathname.split("/")[1] !== game) { closeGame(); return; }
+      if ((window.AcePaths ? AcePaths.id(w.location.pathname) : w.location.pathname.split("/")[1]) !== game) { closeGame(); return; }
       w.addEventListener("keydown", e => {                // Esc (when you're not typing) also takes you back
         const t = e.target, typingThere = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
         if (e.key === "Escape" && !typingThere && !e.defaultPrevented) closeGame();

@@ -18,9 +18,10 @@ import time
 import unicodedata
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SUBJECT_DIR = os.path.join(SITE, "spotlight", "subjects")
+SUBJECT_DIR = os.path.join(game_dir("spotlight"), "subjects")
 GENERAL = "general"
 
 ROUND_INTRO = 5          # the round's title card
@@ -146,6 +147,8 @@ class Spotlight(SeatedGame):
     name = "ACE Spotlight"
     min_players = 1
     max_players = 8
+    bots = True
+    bot_fill = 3
     lobby_text = "Take a seat and pick your specialist subject. The leader starts the show."
     options = {
         "spec": [("90", "90 seconds"), ("60", "60 seconds"), ("120", "2 minutes")],
@@ -340,6 +343,8 @@ class Spotlight(SeatedGame):
                 self._tally(room, s, now, skipped=True)
                 return True
             return False
+        if ph in ("ask", "finish") and self.is_bot(room, s["seats"][s["turn"]]) and self._bot_turn(room, s, now):
+            return True
         if ph == "ask" and now >= s["clock_end"]:
             # The clock's gone: they may finish the question on screen.
             s["phase"], s["until"] = "finish", now + FINISH
@@ -354,6 +359,23 @@ class Spotlight(SeatedGame):
             self._call_next(room, s, now)
             return True
         return False
+
+    def _bot_turn(self, room, s, now):
+        """A bot in the chair: a few seconds per question, right a bit over half the time, otherwise it passes."""
+        if s.get("bot_qn") != s["qn"]:
+            s["bot_qn"] = s["qn"]
+            knows = random.random() < (0.6 if s["round"] == "spec" else 0.5)
+            s["bot_at"] = now + (random.uniform(4, 7) if knows else random.uniform(6, 9))
+            s["bot_knows"] = knows
+            return False
+        if now < s.get("bot_at", 0):
+            return False
+        seat, q = s["turn"], s["q"]
+        if s.get("bot_knows") and q:
+            self.play(room, s, seat, "answer", {"qn": s["qn"], "text": q["a"][0]})
+        else:
+            self.play(room, s, seat, "pass", {"qn": s["qn"]})
+        return True
 
     # ---- Moves ---------------------------------------------------------------------------
     def play(self, room, s, seat, action, data):
@@ -470,7 +492,8 @@ class Spotlight(SeatedGame):
                           "subject": self.subject_name(s["picks"].get(pid)),
                           "spec": sc["spec"], "general": sc["general"], "total": sc["spec"] + sc["general"],
                           "passes": sc["passes"], "asked": sc["asked"],
-                          "online": bool(room.players.get(pid, {}).get("sids")),
+                          "online": bool(room.players.get(pid, {}).get("sids")) or self.is_bot(room, pid),
+                          "bot": self.is_bot(room, pid),
                           "done": {"spec": s["round"] == "general" or ph == "done" or (i in s["order"][:s["pos"]]),
                                    "general": ph == "done" or (s["round"] == "general" and i in s["order"][:s["pos"]])}})
         turn = s.get("turn")

@@ -27,9 +27,10 @@ import re
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PUZZLES = os.path.join(SITE, "spin", "puzzles.txt")
+PUZZLES = os.path.join(game_dir("spin"), "puzzles.txt")
 SEEN = os.environ.get("ACE_SPIN_SEEN") or os.path.join(SITE, "server", "saved", "spin_seen.json")
 
 VOWELS = set("AEIOU")

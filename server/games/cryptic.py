@@ -22,9 +22,10 @@ import threading
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PUZZLES = os.path.join(SITE, "cryptic", "puzzles.json")
+PUZZLES = os.path.join(game_dir("cryptic"), "puzzles.json")
 SAVE = os.environ.get("ACE_CRYPTIC_SAVE") or os.path.join(SITE, "server", "saved", "cryptic.json")
 SAVE_AFTER = 1
 SETTINGS = os.environ.get("ACE_CRYPTIC_SETTINGS") or os.path.join(SITE, "server", "saved", "cryptic_settings.json")

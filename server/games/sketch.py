@@ -16,6 +16,7 @@ import re
 import time
 
 from .base import SeatedGame
+from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CHOOSE_SECONDS = 15
@@ -53,7 +54,7 @@ PACKS = {
 def read_names(file):
     """First column of an acedle/*.txt list (one name per line, # for notes)."""
     try:
-        with open(os.path.join(SITE, "acedle", file), encoding="utf-8") as f:
+        with open(os.path.join(game_dir("acedle"), file), encoding="utf-8") as f:
             return [line.split("|")[0].strip() for line in f
                     if line.strip() and not line.lstrip().startswith("#") and line.split("|")[0].strip()]
     except OSError:

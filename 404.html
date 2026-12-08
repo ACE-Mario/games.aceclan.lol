@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACE Games</title>
+<meta name="robots" content="noindex">
+<!-- GitHub Pages shows this page for any address it doesn't have. The games moved into category folders on
+     Dec 8 2026 (games.aceclan.lol/sketch/ is now /party/sketch/), so old links, bookmarks and shared rooms are sent
+     on to the new place with their ?room= and #... kept. Absolute paths: this page is shown at any depth. -->
+<script src="/shared/paths.js?v=20261208"></script>
+<script>
+(function () {
+  var to = window.AcePaths && AcePaths.moved(location.pathname);
+  if (to) { document.documentElement.className = "moving"; location.replace(to + location.search + location.hash); }
+})();
+</script>
+<link rel="stylesheet" href="/shared/site.css?v=20261129">
+<style>
+  .moving body { visibility: hidden; }
+  .lost-box { max-width: 520px; margin: 18vh auto; padding: 0 20px; text-align: center; }
+  .lost-box h1 { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+  <main class="lost-box">
+    <h1>Nothing here</h1>
+    <p>That page isn't on ACE Games. It may have moved.</p>
+    <p><a class="btn primary" href="/">All the games</a></p>
+  </main>
+</body>
+</html>
