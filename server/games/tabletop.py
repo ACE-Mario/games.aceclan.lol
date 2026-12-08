@@ -750,6 +750,69 @@ class Tabletop:
         out.sort(key=lambda c: (-c["online"], -c["updated"]))
         return {"campaigns": out, "max": MAX_CAMPAIGNS}
 
+    def party(self, s, online=()):
+        """Jerry's DM party screen: the numbers a DM keeps an eye on for each character (HP, AC, passive
+        Perception, spell slots, conditions), plus any player at the table who has no sheet yet. online is the
+        player ids connected right now. Conditions live on tokens, so they come from the character's token on
+        the active scene (or any scene, if it has none there)."""
+        names = s.get("names") or {}
+        scenes = [s["scenes"][s["active"]]] if s.get("active") in s["scenes"] else []
+        scenes += [sc for sid, sc in s["scenes"].items() if sid != s.get("active")]
+
+        def token_for(match):
+            for i, sc in enumerate(scenes):
+                for t in sc["tokens"].values():
+                    if match(t):
+                        return t, i == 0, sc.get("name") or ""
+            return None, False, ""
+
+        def mod(v):
+            return (int(v or 10) - 10) // 2
+
+        out, has_sheet = [], set()
+        for ch in s["chars"].values():
+            abil = ch.get("abil") or {}
+            level = int(ch.get("level") or 1)
+            pb = ch["pb"] if ch.get("pb") is not None else 2 + (level - 1) // 4
+            skills, expert = ch.get("skills") or [], ch.get("expert") or []
+            pp = 10 + mod(abil.get("wis")) + (pb * (2 if "perception" in expert else 1) if "perception" in skills else 0)
+            if isinstance(ch.get("pp"), int):                    # the sheet's own override (character sheets work)
+                pp = ch["pp"]
+            t, here, where = token_for(lambda t, cid=ch["id"]: t.get("char") == cid)
+            owner = ch.get("owner")
+            has_sheet.add(owner)
+            out.append({"id": ch["id"], "name": ch.get("name") or "Character", "kind": ch.get("kind") or "",
+                        "level": level, "c": ch.get("c") or "#3e63dd", "img": ch.get("img"),
+                        "owner": owner, "player": names.get(owner, ""), "online": owner in online,
+                        "dm": bool(owner) and self.is_dm(s, owner),
+                        "hp": ch.get("hp"), "mhp": ch.get("mhp"), "thp": ch.get("thp") or 0, "ac": ch.get("ac"),
+                        "pp": pp, "slots": [list(p) for p in (ch.get("slots") or [])],
+                        "conds": list(ch["conds"]) if isinstance(ch.get("conds"), list)
+                        else list(t.get("conds") or []) if t else [], "ds": ch.get("ds") or [0, 0],
+                        "res": [{"n": r.get("n"), "max": r.get("max"), "used": r.get("used")}
+                                for r in (ch.get("res") or []) if isinstance(r, dict)],
+                        "insp": bool(ch.get("insp")), "token": bool(t), "here": here, "scene": where})
+        for pid, pname in names.items():
+            if pid in has_sheet or self.is_dm(s, pid):
+                continue
+            t, here, where = token_for(lambda t, pid=pid: t.get("owner") == pid and not t.get("char"))
+            if not t and pid not in online:
+                continue
+            out.append({"id": "p:" + pid, "name": t["name"] if t else pname, "kind": "", "level": None,
+                        "c": t["c"] if t else "#6e6e6e", "img": t.get("img") if t else None, "owner": pid,
+                        "player": pname, "online": pid in online, "dm": False, "nosheet": True,
+                        "hp": t.get("hp") if t else None, "mhp": t.get("mhp") if t else None, "thp": 0,
+                        "ac": t.get("ac") if t else None, "pp": None, "slots": [],
+                        "conds": list(t.get("conds") or []) if t else [], "ds": [0, 0], "insp": False,
+                        "token": bool(t), "here": here, "scene": where})
+        out.sort(key=lambda e: (bool(e.get("nosheet")), not e["online"], e["name"].lower()))
+        sc = s["scenes"].get(s.get("active")) or {}
+        ini = s.get("init") if isinstance(s.get("init"), dict) else {}
+        cur = next((e for e in ini.get("list") or [] if e.get("id") == ini.get("cur")), None)
+        return {"name": s.get("name") or s.get("slug"), "slug": s.get("slug"), "scene": sc.get("name") or "",
+                "party": out, "online": sorted(names.get(p, "") for p in online if p in names),
+                "round": ini.get("round") or 0, "turn": cur.get("name") if cur else None}
+
     def asset(self, key):
         """(file path, mime type) for /api/dnd/asset/<slug>/<id>.<ext>, or None."""
         m = ASSET.match(str(key or ""))

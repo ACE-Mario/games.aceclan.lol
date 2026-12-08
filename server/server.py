@@ -779,6 +779,27 @@ def dnd_admin_delete():
     return jsonify(ok=True)
 
 
+@app.route("/api/dnd/admin/party")
+def dnd_admin_party():
+    """Jerry's DM party screen: every character in one ACE Tabletop campaign (HP, AC, passive Perception, spell
+    slots, conditions). This PC only. A campaign nobody has open is read from disk without opening it."""
+    if not local_only.from_this_pc():
+        abort(403)
+    slug = str(request.args.get("slug") or "")
+    if not re.fullmatch(r"[a-z0-9-]{1,60}", slug):
+        return jsonify(error="That isn't a campaign name."), 400
+    game = GAMES["dnd"]
+    with lock:
+        room = rooms.get("c:" + slug)
+        if room and room.game is game and not room.state.get("deleted"):
+            online = {pid for pid, p in room.players.items() if p["sids"]}
+            return jsonify(open=True, **game.party(room.state, online))
+        state = game.restore("c:" + slug)
+    if not state:
+        return jsonify(error="There's no campaign called that."), 404
+    return jsonify(open=False, **game.party(state, set()))
+
+
 @app.route("/api/<game_id>/lookup/<kind>")
 def game_lookup(game_id, kind):
     """A game looks something up on the internet for the page (ACE Tabletop: a D&D Beyond character). Runs
