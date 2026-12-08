@@ -14,7 +14,8 @@
 <link rel="stylesheet" href="../../shared/site.css?v=20261123">
 <link rel="stylesheet" href="../../shared/room.css?v=20261208w">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261123">
-<link rel="stylesheet" href="style.css?v=20261208nge">
+<link rel="stylesheet" href="style.css?v=20261208ngecs">
+<link rel="stylesheet" href="charsheet.css?v=20261208cs">
 </head>
 <body>
 <header class="sitebar">
@@ -64,9 +65,9 @@
         <li><b>Fog of war</b>: the DM paints squares in or out, or lets it clear by itself as the party explores. Monsters under the fog aren't sent to players at all.</li>
         <li><b>Walls and doors</b>: the DM traces the map's walls; sight stops at them. Anyone can open a door (unless the DM locked it).</li>
         <li><b>Ruler, drawings and pings</b>: measure moves, draw spell areas (circles, cones, squares, lines) and ping a spot so everyone looks.</li>
-        <li class="extra"><b>Dice</b>: rolled on the server, so nobody can fake one. Type <code>2d6+3</code>, <code>1d20+5 adv</code> or <code>4d6kh3</code>, or roll straight from a character sheet. Rolls can go to the DM only.</li>
-        <li class="extra"><b>Turn order</b>: roll initiative for tokens and step through the rounds.</li>
-        <li class="extra"><b>Character sheets</b>: abilities, saves, skills, HP, attacks, spell slots, rests and gear. Click anything to roll it.</li>
+        <li class="feat-dice"><b>Dice</b>: rolled on the server, so nobody can fake one. Type <code>2d6+3</code>, <code>1d20+5 adv</code> or <code>4d6kh3</code>, or roll straight from a character sheet. Rolls can go to the DM only.</li>
+        <li class="feat-turns"><b>Turn order</b>: roll initiative for tokens and step through the rounds.</li>
+        <li class="feat-sheets"><b>Character sheets</b>: a step-by-step builder (free SRD races, classes and spells), a full sheet linked to your token, level up, print or Word copy. Click anything to roll it. Players can also open their sheet on its own page: games.aceclan.lol/sheet.</li>
         <li class="extra"><b>Notes</b>: the DM's private notes, handouts with pictures the DM can show on everyone's screen, and your own notes.</li>
       </ul>
       <p class="muted small">Moving around: drag empty space or use the middle mouse button, and the scroll wheel zooms. On a phone, drag with one finger and pinch to zoom.</p>
@@ -99,7 +100,7 @@
     <button id="fakeBtn" class="btn small-btn real-dm-only" type="button" title="Make up a player and play as them, to try walls, fog, triggers and hidden stairs on your own"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/> <circle cx="9" cy="7" r="4"/> <line x1="19" x2="19" y1="8" y2="14"/> <line x1="22" x2="16" y1="11" y2="11"/></svg><span class="lbl">Make fake player</span></button>
   </div>
 
-  <div id="turnBanner" class="tt-turn tt-float extra" hidden></div>
+  <div id="turnBanner" class="tt-turn tt-float feat-turns" hidden></div>
 
   <nav id="modeBar" class="tt-modebar tt-float dm-only" aria-label="What you're working on"></nav>
 
@@ -142,9 +143,9 @@
   <button id="panelBtn" class="tt-panel-btn tt-float" type="button" aria-expanded="true" aria-controls="panel">Panel</button>
   <aside id="panel" class="tt-panel tt-float" aria-label="Campaign panel">
     <nav class="tt-tabs" role="tablist">
-      <button type="button" data-tab="chat" class="on extra">Chat</button>
-      <button type="button" data-tab="turns" class="extra">Turns</button>
-      <button type="button" data-tab="party" class="extra">Party</button>
+      <button type="button" data-tab="chat" class="on feat-dice"><span class="feat-chat">Chat</span><span class="no-chat">Dice</span></button>
+      <button type="button" data-tab="turns" class="feat-turns">Turns</button>
+      <button type="button" data-tab="party" class="feat-sheets">Party</button>
       <button type="button" data-tab="notes" class="extra">Notes</button>
       <button type="button" data-tab="scenes" class="dm-only">Scenes</button>
       <button type="button" data-tab="items">Items</button>
@@ -165,7 +166,7 @@
         </div>
         <form id="chatForm" class="row" autocomplete="off">
           <label class="sr" for="chatInput">Message, or dice like 2d6+3</label>
-          <input id="chatInput" maxlength="1000" placeholder="Message, or /r 2d6+3">
+          <input id="chatInput" maxlength="1000" placeholder="Dice like 2d6+3, or /r 1d20+5 adv">
           <button class="btn primary small-btn" type="submit">Send</button>
         </form>
       </div>
@@ -189,7 +190,8 @@
     </section>
 
     <section class="tt-pane" data-pane="party" hidden>
-      <div class="row between"><h3>Characters</h3><button id="newChar" class="btn primary small-btn" type="button">New character</button></div>
+      <div class="row between"><h3>Characters</h3><button id="newChar" class="btn primary small-btn" type="button">Build a character</button></div>
+      <p class="muted small">Click one for the full sheet. <a id="sheetSite" href="../../sheet/" target="_blank" rel="noopener">Open your sheet on its own page</a> (a phone or second screen).</p>
       <ul id="charList" class="tt-chars"></ul>
       <p id="charEmpty" class="muted small">No characters yet. Make yours with New character.</p>
     </section>
@@ -271,7 +273,7 @@
   <div id="sheet" class="tt-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sheetName"></div>
   <div id="handout" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Handout"></div>
   <div id="shopBox" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Treasure and shops"></div>
-  <div id="rollPop" class="tt-pop extra" hidden aria-hidden="true"></div>
+  <div id="rollPop" class="tt-pop" hidden aria-hidden="true"></div>
   <div id="tokenForm" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Add a token"></div>
   <div id="npcGen" class="tt-modal tt-big" hidden role="dialog" aria-modal="true" aria-label="NPC generator"></div>
   <div id="statBlock" class="tt-modal" hidden role="dialog" aria-modal="true" aria-label="Stat block"></div>
@@ -298,9 +300,10 @@
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="icons.js?v=20261127"></script>
 <script src="srd/srd.js?v=20261208"></script>
+<script src="charsheet.js?v=20261208cs"></script>
 <script src="npcgen.js?v=20261208n"></script>
 <script src="gen/core.js?v=20261208g"></script>
-<script src="dnd.js?v=20261208srdw"></script>
+<script src="dnd.js?v=20261208srdcs"></script>
 <script src="encounter.js?v=20261208f"></script>
 <script src="treasure.js?v=20261208w"></script>
 </body>

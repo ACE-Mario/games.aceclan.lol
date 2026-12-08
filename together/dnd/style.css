@@ -33,6 +33,9 @@ body:not(.real-dm) .real-dm-only { display: none !important; }
 body.as-player #viewport { box-shadow: inset 0 0 0 3px #f59f00; }
 body:not(.extras) .extra { display: none !important; }
 body:not(.extras) .tt-panel-btn { display: block; }
+body:not(.f-sheets) .feat-sheets, body:not(.f-dice) .feat-dice, body:not(.f-turns) .feat-turns, body:not(.f-chat) .feat-chat { display: none !important; }
+body.f-chat .no-chat { display: none; }
+#sheet > .win.cs-win { width: min(1180px, 100%); max-height: calc(100vh - 24px); overflow-y: auto; padding: 16px 18px; }
 body.is-dm .player-only { display: none !important; }
 
 .tt-float {
@@ -493,6 +496,8 @@ svg.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor
 /* Inside the ACE Hangout's 3D Tabletop room: "table view" is just the map, copied onto the 3D table top. */
 body.tt-tableview .tt-app > :not(#viewport), body.tt-tableview .tt-modal { display: none !important; }
 body.tt-tableview .tt-viewport { background: #120d09; box-shadow: none !important; pointer-events: none; }
+/* a roll from an open character sheet pops up above the sheet */
+body:has(#sheet:not([hidden])) #rollPop { position: fixed; z-index: 30; left: 50%; top: 14px; }
 
 /* SRD 5.1 library: the Tokens tab's monster finder and the Rules book */
 .srd-find { display: flex; flex-direction: column; gap: 5px; }
