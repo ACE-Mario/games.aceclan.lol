@@ -731,6 +731,18 @@ class Tabletop:
             return {"ok": False, "error": "Unknown lookup."}
         return ddb_character(str(args.get("u") or ""))
 
+    def delete_saved(self, slug, room=None):
+        """Jerry's admin panel deletes a campaign (any campaign, whoever made it). room is its open room, if any:
+        marked deleted so the people in it are sent back to the list. False if there's no such campaign."""
+        slug = str(slug or "")
+        if slug not in _campaigns() and not room:
+            return False
+        if room:
+            room.state["deleted"] = True
+        _campaigns().pop(slug, None)
+        _queue_write(slug, None)
+        return True
+
     def listing(self, online):
         out = [{"name": m.get("name") or slug, "slug": slug, "scenes": m.get("scenes", 0), "chars": m.get("chars", 0),
                 "updated": m.get("updated", 0), "online": online.get("c:" + slug, 0)}
