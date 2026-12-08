@@ -209,7 +209,7 @@
               ${P.length > 1 ? `<button type="button" class="x" data-rm-pc="${i}" aria-label="Remove">✕</button>` : ""}</span></label>`).join("")}
             ${P.length < 12 ? `<button type="button" class="btn small-btn" data-add-pc>＋ Player</button>` : ""}
           </div>
-          <div class="row small"><button type="button" class="btn small-btn" data-all-lvl>Set everyone to level…</button>
+          <div class="row small"><label class="small">Everyone to level <select data-all-lvl aria-label="Set everyone to this level"><option value="">…</option>${Array.from({ length: 20 }, (_, i) => `<option>${i + 1}</option>`).join("")}</select></label>
             ${pn.length && pn.length !== P.length ? `<button type="button" class="btn small-btn" data-use-players>Match ${pn.length} player${pn.length > 1 ? "s" : ""} in this campaign</button>` : ""}</div>
 
           <h4>Encounter</h4>
@@ -273,11 +273,6 @@
       else if (d.addPc != null) { const p = party(); return setParty([...p, p[p.length - 1] || 1]); }
       else if (d.rmPc) { const p = party(); p.splice(Number(d.rmPc), 1); return setParty(p); }
       else if (d.usePlayers != null) { const p = party(), n = players().length; return setParty(Array.from({ length: n }, (_, i) => p[i] || p[p.length - 1] || 1)); }
-      else if (d.allLvl != null) {
-        const v = Math.round(Number(prompt("Level for everyone (1 to 20)", String(party()[0] || 1))));
-        if (v >= 1 && v <= 20) return setParty(party().map(() => v));
-        return;
-      }
       else if (d.drop != null) return arm();
       else if (d.save != null) return save();
       else if (d.load || d.quick) {
@@ -304,6 +299,7 @@
       else if (d.lo != null) crLo = e.target.value;
       else if (d.hi != null) crHi = e.target.value;
       else if (d.lvl != null) { const p = party(), v = Math.round(Number(e.target.value)); if (v >= 1 && v <= 20) { p[Number(d.lvl)] = v; return setParty(p); } }
+      else if (d.allLvl != null) { const v = Number(e.target.value); if (v >= 1 && v <= 20) return setParty(party().map(() => v)); return; }
       else if (d.hidden != null) { T().hidden = e.target.checked; return; }
       else return;
       render();
