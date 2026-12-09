@@ -79,6 +79,28 @@ window.AceRoom = (() => {
     el.querySelectorAll("input").forEach(b => { b.checked = on.includes(b.value); });
   }
 
+  // The title screen borrows the game's art and colours from its card on the home page (one source of art).
+  function startArt() {
+    const hero = document.querySelector(".start-hero"), slot = hero && hero.querySelector(".start-art");
+    const css = document.querySelector('link[href*="shared/site.css"]');
+    if (!slot || !css || !window.fetch || !window.DOMParser) return;
+    const root = new URL(css.getAttribute("href").replace(/shared\/site\.css.*$/, ""), location.href);
+    const here = location.pathname.replace(/index\.html$/, "");
+    fetch(new URL("index.html", root)).then(r => (r.ok ? r.text() : "")).then(html => {
+      if (!html) return;
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const card = [...doc.querySelectorAll("a.game")].find(a => new URL(a.getAttribute("href"), root).pathname === here);
+      const art = card && card.querySelector(".art svg, .art img");
+      if (!card || !art) return;
+      ["--g1", "--g2", "--glow"].forEach(k => {
+        const v = card.style.getPropertyValue(k);
+        if (v) hero.parentNode.style.setProperty(k, v.trim());   // on #startView, so a game's own .start-hero values win
+      });
+      if (art.tagName === "IMG") art.setAttribute("src", new URL(art.getAttribute("src"), root).href);
+      slot.appendChild(document.importNode(art, true));
+    }).catch(() => {});
+  }
+
   let startBuilt = false;
   function showStart(cfg, room, error) {
     $("gameView").hidden = true;
@@ -90,8 +112,13 @@ window.AceRoom = (() => {
       const opts = (cfg.options || []).map(o => optField(o.key, o.label, o.choices, o.multi)).join("");
       $("startView").innerHTML = `
         <section class="start-hero">
-          <h1>${esc(cfg.title)}</h1>
-          <p class="muted">${esc(cfg.blurb)}</p>
+          <div class="start-text">
+            <span class="ace-eyebrow">ACE Games</span>
+            <h1>${esc(cfg.title)}</h1>
+            <p>${esc(cfg.blurb)}</p>
+            ${cfg.players ? `<div class="start-chips"><span class="ace-chip">${esc(String(cfg.players).replace(/[;.].*$/, ""))}</span></div>` : ""}
+          </div>
+          <div class="start-art" aria-hidden="true"></div>
         </section>
         <div class="start-grid">
           <form id="onlineForm" class="box mode" autocomplete="off">
@@ -116,6 +143,7 @@ window.AceRoom = (() => {
             ${cfg.rules || ""}
           </details>
         </div>`;
+      startArt();
       const status = $("serverStatus");
       AceLive.isOnline().then(up => {
         status.className = "server-status " + (up ? "up" : "down");
@@ -155,7 +183,7 @@ window.AceRoom = (() => {
     $("roomInput").value = room || "";
     $("playerName").value = AceLive.name();
     startError(error);
-    (room && !AceLive.name() ? $("playerName") : $("createBtn")).focus();
+    (room && !AceLive.name() ? $("playerName") : $("createBtn")).focus({ preventScroll: !room });
   }
 
   function startError(msg) {
