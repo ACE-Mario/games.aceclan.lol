@@ -3,13 +3,14 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208tv";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261209wc";
+import { dressLook } from "./look.js?v=20261209wc";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261208tv";
+const V = "20261209wc";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -198,6 +199,7 @@ async function build(id) {
   await mod.default.build(kit, data);
   R.finish();
   R.root.updateMatrixWorld(true);
+  safe(dressLook, R, id, { userRoom: !!area.data });
   S.built.set(id, R);
   return R;
 }
@@ -223,6 +225,7 @@ async function enterArea(id, from, toDoor) {
   scene.add(R.root);
   scene.background = new THREE.Color(R.sky?.color || "#0b0a12");
   scene.fog = R.sky?.fog ? new THREE.Fog(R.sky.color || "#0b0a12", R.sky.fog[0], R.sky.fog[1]) : null;
+  renderer.toneMappingExposure = R.exposure ?? 1.4;
   const door = (toDoor && R.doors.find(d => d.id === toDoor)) || (from && R.doors.find(d => d.to === from));
   const at = door ? door.arrive : R.spawns[0] || { x: 0, z: 0, facing: 0 };
   player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
