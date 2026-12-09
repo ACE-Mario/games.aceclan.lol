@@ -76,3 +76,41 @@
 .clue-now b { white-space: nowrap; }
 .keypad { position: sticky; bottom: 0; z-index: 5; margin: 0 -12px -12px; padding: 8px 6px max(8px, env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
 @media (pointer: coarse) { .grid { width: min(100%, 360px, 44svh); } }
+
+/* ==== Dec 9 restyle ("matte game night") ==== */
+.mini { max-width: 760px; gap: 16px; }
+.play { gap: 14px; }
+.bar { font-size: .85rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+.bar b { font-size: 1.35rem; color: var(--text); letter-spacing: 1px; padding: 4px 10px; border-radius: var(--r-sm, 8px); background: var(--surface-2, var(--bg2)); }
+.auto { text-transform: none; }
+.clue-row { grid-template-columns: 44px 1fr 44px; gap: 8px; }
+.clue-row .nav { background: var(--surface-2, var(--bg2)); border-color: var(--line); border-radius: var(--r, 10px); color: var(--text-2, var(--text)); transition: background var(--dur-1, .12s); }
+.clue-row .nav:hover { background: var(--surface-3, var(--card2)); border-color: var(--line-strong, var(--line)); }
+.clue-now { padding: 12px 16px; font-size: 1.05rem; font-weight: 600; border: 1px solid var(--line); }
+.clue-now b { color: var(--dg); }
+/* The grid: cream paper squares in a dark frame, like a printed puzzle. */
+.grid { gap: 2px; padding: 2px; width: min(100%, 400px); background: #0a0a0e; border-radius: 10px; box-shadow: 0 0 0 1px var(--line-strong, var(--line)), var(--shadow-1, none); }
+.grid .sq { background: #efe9dc; border-radius: 3px; }
+.grid .sq.block { background: #0a0a0e; }
+.grid .sq small { color: #5a5560; font-family: var(--display); font-size: .78rem; }
+.grid .sq input { color: #16151b; }
+.grid .sq.word { background: #cfdcf0; }
+.grid .sq.here { background: #f2c75c; }
+.grid .sq.given input { color: #3a5fc4; }
+.grid .sq.wrong { background: #f6d2d4; }
+.grid.done .sq { background: #cdebd6; }
+.grid.done .sq.block { background: #0a0a0e; }
+.actions .btn { border-radius: 999px; }
+.clues { gap: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+.clues h3 { font-size: .85rem; letter-spacing: 2px; text-transform: uppercase; }
+.clues li { padding: 7px 10px; border-radius: var(--r-sm, 8px); font-size: .93rem; color: var(--text-2, var(--text)); transition: background var(--dur-1, .12s); }
+.clues li b { color: var(--dg); font-family: var(--display); }
+.clues li:hover { background: var(--surface-2, var(--bg2)); }
+.clues li.on { background: var(--surface-2, var(--bg2)); box-shadow: inset 3px 0 0 var(--dg); color: var(--text); }
+.keypad { background: var(--surface-1, var(--card)); }
+.keypad button { background: var(--surface-3, var(--card2)); border-radius: 7px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.keypad button.wide { background: var(--surface-2, var(--card2)); color: var(--text-2, var(--text)); font-size: .85rem; letter-spacing: 1px; }
+.keypad button:active { background: #eceaf3; color: #15151c; box-shadow: none; translate: 0 1px; }
+.end h2 { color: var(--text); font-size: 3rem; }
+.answers li { background: var(--surface-2, var(--bg2)); }
+.answers b { color: var(--dg); }

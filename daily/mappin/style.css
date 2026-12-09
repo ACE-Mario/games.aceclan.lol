@@ -89,3 +89,33 @@ g.answer .dot { fill: #3fdc8a; stroke: #0d0f14; stroke-width: 3; animation: drop
   .recap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { g.answer .ring, g.answer .dot, .gap, .recap figure { animation: none; } }
+
+/* ==== Dec 9 restyle ("matte game night") ==== */
+.mappin { max-width: 760px; gap: 16px; }
+/* VALORANT / League: one segmented control. */
+.tabs { gap: 4px; padding: 4px; background: var(--surface-1, var(--card)); border: 1px solid var(--line); border-radius: var(--r, 12px); }
+.tabs button { border: 0; border-radius: 9px; background: transparent; color: var(--muted); padding: 10px 8px; font-size: 1.05rem; letter-spacing: 1.5px; text-transform: uppercase; transition: background var(--dur-1, .12s), color var(--dur-1, .12s); }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { background: var(--surface-3, var(--card2)); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 2px 6px rgba(0,0,0,.35); }
+.tabs button small { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+.play { gap: 14px; }
+.round-head { font-size: .85rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+.round-head b { color: var(--text); font-size: 1.25rem; letter-spacing: 1px; }
+.round-head .dots i { width: 10px; height: 10px; background: var(--surface-3, var(--line)); }
+.round-head .dots i.now { box-shadow: 0 0 0 2px var(--dg) inset; }
+.ask { font-size: clamp(1.4rem, 3.8vw, 1.9rem); letter-spacing: .5px; }
+.ask .place { color: var(--gold); }
+.ask .mapname { color: var(--dg); }
+.mapwrap { max-width: 660px; }
+.map { border-radius: var(--r, 12px); background: #101016; box-shadow: 0 0 0 1px var(--line-strong, var(--line)), inset 0 0 60px rgba(0,0,0,.45); }
+.zoom { background: rgba(14,14,19,.86); border-color: var(--line-strong, var(--line)); border-radius: var(--r, 10px); box-shadow: var(--shadow-1, none); }
+.zoom button:hover { background: var(--surface-3, var(--card2)); }
+g.mine .ring { fill: rgba(78,168,255,.22); }
+g.mine .dot { fill: var(--dg); }
+.actions .btn { border-radius: 999px; padding: 12px 20px; }
+.good { color: var(--good, #45c58a); }
+.end h2 { color: var(--text); font-size: 3rem; }
+.end h2 small { font-family: var(--body); }
+.recap figure { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); }
+.recap figure.bull { border-color: var(--good, #45c58a); }
+.results li { background: var(--surface-2, var(--bg2)); }

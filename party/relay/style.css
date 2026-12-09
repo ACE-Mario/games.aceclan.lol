@@ -303,3 +303,50 @@ body.rl-page:not(.rl-live) .rl { --paperH: calc(100dvh - 420px); }
 @media (prefers-reduced-motion: reduce) {
   .index-card, .task-card, .wait-card, .award, .al-step, .show-now > :first-child, .show-before > *, .stamp, .pencil, .rl-clock.low span, .rl-line .tick, .strip .slot.filled { animation: none; }
 }
+
+/* ==== Dec 9 restyle ("matte game night"): same slate art table as Sketch, flat chrome, paper + cards stay the star ==== */
+body.rl-page { --stage-bg:
+  radial-gradient(ellipse 70% 55% at 50% 0%, rgba(255,255,255,.045), transparent 70%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M32 0H0v32' fill='none' stroke='%23ffffff' stroke-opacity='.028'/%3E%3C/svg%3E"),
+  linear-gradient(180deg, #15181d, #0d0f13); }
+.rl-kicker { font-size: .75rem; letter-spacing: 2.5px; }
+.rl-title { font-size: 1.4rem; }
+.rl-title.guess { color: #6fcfbf; }
+.rl-line { background: var(--surface-1, #14141b); border-color: var(--line); box-shadow: var(--shadow-1, none); padding: 7px 14px; }
+.rl-line li.me .avatar { box-shadow: 0 0 0 2px var(--line-strong, rgba(255,255,255,.3)); }
+.rl-line li.on .avatar { box-shadow: 0 0 0 2px var(--gold); }
+.rl-line .tick { background: var(--good, #45c58a); box-shadow: 0 0 0 2px var(--surface-1, #14141b); }
+.rl-clock .ring-bg { fill: var(--surface-1, #14141b); stroke: var(--line-strong, rgba(255,255,255,.1)); }
+.rl-clock.mini .ring { stroke: var(--text-2, #c3c1cf); }
+.sheet { box-shadow: 0 1px 0 #ddd, 0 3px 0 #f0efea, 0 4px 0 #d5d3cc, 0 6px 0 #ebe9e3, 0 30px 60px rgba(0,0,0,.45); }
+.index-card, .task-card, .mini-card, .show-text, .al-text { color: #1d1b24; background-color: #fbf8ef; box-shadow: 0 0 0 1px #e1dccb, 0 14px 30px rgba(0,0,0,.35); }
+.card-kicker, .tc-kicker { color: #5b4bd6; }
+.task-card.guess .tc-kicker { color: #137a6b; }
+.write-row input:focus, .guess-bar input:focus { border-color: #5b4bd6; box-shadow: 0 0 0 3px rgba(91,75,214,.18); }
+.idea-btn { background: #1d1b24; border-color: #1d1b24; }
+/* Tool tray. */
+.tools { background: var(--surface-1, #14141b); border: 1px solid var(--line-strong, rgba(255,255,255,.1)); box-shadow: var(--shadow-2, 0 14px 30px rgba(0,0,0,.5)); }
+.sw { background: var(--c); border: 2px solid rgba(255,255,255,.14); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); }
+.sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--surface-1, #14141b), 0 0 0 4px #fff; }
+.sz, .tb { background: var(--surface-2, rgba(255,255,255,.05)); border-color: var(--line); }
+.sz:hover, .tb:hover { background: var(--surface-3, rgba(255,255,255,.08)); border-color: var(--line-strong, rgba(255,255,255,.35)); }
+.sz.on, .tb.on { background: #eceaf3; border-color: #eceaf3; color: #15151c; }
+.sz.on i { --dot: #15151c; }
+.done-draw { background: var(--good, #2fa565); border-color: var(--good, #2fa565); color: #0c2a1a; }
+.guess-bar .btn { background: #1f8a7a; border-color: #1f8a7a; }
+/* Waiting + results: flat panels. */
+.wait-card, .award, .album { background: var(--surface-1, #14141b); border: 1px solid var(--line); box-shadow: var(--shadow-2, 0 16px 36px rgba(0,0,0,.45)); }
+.wait-card { border-radius: var(--r-lg, 18px); }
+.wait-tick { background: var(--good, #45c58a); box-shadow: none; }
+.award { border-radius: var(--r, 12px); }
+.award.guesser b { color: #6fcfbf; } .award.made b { color: var(--good, #45c58a); }
+.hearts-board { background: var(--surface-1, rgba(255,255,255,.03)); border-color: var(--line); border-radius: var(--r, 12px); }
+.hearts-board li.winner { background: color-mix(in srgb, var(--gold) 12%, transparent); box-shadow: inset 3px 0 0 var(--gold); }
+.album { border-radius: var(--r-lg, 16px); }
+.album-tabs .tab { background: var(--surface-2, rgba(255,255,255,.05)); border-color: var(--line); }
+.album-tabs .tab.on { background: var(--surface-3, rgba(124,58,237,.24)); border-color: var(--line-strong, var(--accent)); }
+.album-tabs .tab.made::after { color: var(--good, #45c58a); }
+.strip .slot.now { box-shadow: 0 0 0 3px var(--gold), 0 6px 14px rgba(0,0,0,.4); }
+.heart-btn.on { background: rgba(255,107,139,.12); }
+.stamp { background: rgba(251,248,239,.95); }
+.how-arrow, .show-arrow { color: rgba(255,255,255,.28); }
