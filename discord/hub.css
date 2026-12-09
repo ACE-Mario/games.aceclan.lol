@@ -1,20 +1,16 @@
 /* ACE Games in Discord: the game picker (discord/index.html). Built on home.css's game cards. */
 body.dc-hub {
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse 80% 60% at 15% -10%, rgba(255,70,85,.18), transparent 60%),
-    radial-gradient(ellipse 80% 70% at 100% 0%, rgba(124,58,237,.28), transparent 60%),
-    radial-gradient(ellipse at 50% 120%, rgba(124,58,237,.18), transparent 60%),
-    var(--bg);
+  background: radial-gradient(ellipse 90% 60% at 50% -20%, rgba(139,123,255,.08), transparent 70%), var(--bg);
 }
 .hub { max-width: 1280px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 18px 40px; }
 .hub-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 16px; }
 .hub-top .brand { display: flex; align-items: baseline; gap: 8px; }
-.hub-top .ace { font: 700 2.2rem/1 var(--display); letter-spacing: 3px; }
+.hub-top .ace { font: 700 2rem/1 var(--display); letter-spacing: 3px; }
 .hub-top .ace span { color: var(--red); }
-.hub-top small { font: 700 1rem var(--display); letter-spacing: 4px; text-transform: uppercase; color: var(--accent); }
-.me { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.05);
-  border: 1px solid rgba(255,255,255,.1); font-size: .9rem; color: var(--muted); max-width: 60%; }
+.hub-top small { font: 700 .85rem var(--display); letter-spacing: 3px; text-transform: uppercase; color: var(--muted); padding-left: 10px; border-left: 1px solid var(--line-strong); }
+.me { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--surface-1);
+  border: 1px solid var(--line); font-size: .88rem; font-weight: 600; color: var(--muted); max-width: 60%; }
 .me img { width: 26px; height: 26px; border-radius: 50%; }
 .me .dot { width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--gold); }
 .me.ok { color: var(--text); }
@@ -22,41 +18,41 @@ body.dc-hub {
 .me.bad .dot { background: var(--red); }
 
 .call-strip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; margin-bottom: 26px; }
-.call-strip > div { background: linear-gradient(160deg, rgba(32,36,47,.85), rgba(19,22,29,.85)); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
-.call-strip h2 { margin: 0 0 10px; font-size: 1rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+.call-strip > div { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 18px; box-shadow: var(--edge); }
+.call-strip h2 { margin: 0 0 12px; font-size: .85rem; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); }
 .faces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .faces li { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 62px; font-size: .75rem; color: #c9ccd6; text-align: center; }
 .faces li span { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.faces img, .faces .initial { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.12); background: var(--card2); }
+.faces img, .faces .initial { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface-3); }
 .faces .initial { display: grid; place-items: center; font: 700 1.2rem var(--display); }
-.faces li.me-face img, .faces li.me-face .initial { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(167,139,250,.25); }
+.faces li.me-face img, .faces li.me-face .initial { border-color: var(--accent); }
 .faces .where { color: var(--accent); font-weight: 600; }
 
 .live-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .live-rooms p { margin: 4px 0; }
 .live-room { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--text);
-  border: 1px solid color-mix(in srgb, var(--glow, var(--accent)) 50%, transparent);
-  background: linear-gradient(140deg, color-mix(in srgb, var(--glow, var(--accent)) 22%, transparent), rgba(0,0,0,.2)); font: inherit;
-  transition: transform .15s ease, box-shadow .15s ease; }
-.live-room:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0,0,0,.35); }
-.live-room .mini-art { width: 54px; flex: none; }
+  border: 1px solid var(--line-strong); background: var(--surface-2); font: inherit;
+  transition: transform var(--dur-1) var(--ease), background var(--dur-1); }
+.live-room:hover { transform: translateY(-2px); background: var(--surface-3); }
+.live-room .mini-art { width: 60px; flex: none; aspect-ratio: 16 / 11; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(160deg, var(--g1, #20242f), var(--g2, #13161d)); }
+.live-room .mini-art svg { width: 72% !important; }
 .live-room .mini-art svg { width: 100%; height: auto; display: block; }
 .live-room b { display: block; font: 700 1.2rem/1.1 var(--display); letter-spacing: 1px; }
-.live-room small { display: block; color: #b8bccb; font-size: .8rem; }
-.live-room .go { margin-left: auto; font: 700 .85rem var(--display); letter-spacing: 2px; text-transform: uppercase; color: #fff;
-  background: var(--purple); padding: 6px 10px; border-radius: 8px; }
-.live-room .pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3fbf7f; box-shadow: 0 0 8px #3fbf7f; margin-right: 6px; translate: 0 -1px; }
+.live-room small { display: block; color: var(--muted); font-size: .8rem; }
+.live-room .go { margin-left: auto; font: 700 .85rem var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #fff;
+  background: var(--accent); padding: 8px 12px; border-radius: var(--r-sm); }
+.live-room .pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 6px; translate: 0 -1px; }
 
 .picker .shelf-head p { display: none; }
 .picker .game { cursor: pointer; }
-.picker .game.has-room { outline: 2px solid #3fbf7f; outline-offset: 2px; }
-.picker .game .room-badge { position: absolute; top: 10px; right: 10px; z-index: 3; padding: 4px 9px; border-radius: 999px; background: #3fbf7f; color: #062312;
+.picker .game.has-room { outline: 2px solid var(--good); outline-offset: 2px; }
+.picker .game .room-badge { position: absolute; top: 10px; right: 10px; z-index: 3; padding: 5px 9px; border-radius: 999px; background: var(--good); color: #062312;
   font: 700 .8rem var(--display); letter-spacing: 1px; text-transform: uppercase; }
 .note { text-align: center; margin-top: 20px; }
 
 .hub-toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 50; display: flex; align-items: center; gap: 12px;
-  width: min(620px, calc(100% - 24px)); padding: 12px 14px; border-radius: 16px; background: rgba(20,17,34,.96); border: 1px solid rgba(167,139,250,.5);
-  box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 4px rgba(124,58,237,.15); animation: hub-up .35s cubic-bezier(.2,.9,.3,1.2); }
+  width: min(620px, calc(100% - 24px)); padding: 12px 14px; border-radius: var(--r-lg); background: rgba(27,27,36,.97); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-2); animation: hub-up .35s var(--ease); }
 .hub-toast img { width: 42px; height: 42px; border-radius: 50%; flex: none; }
 .hub-toast .t-text { flex: 1; min-width: 0; }
 .hub-toast b { display: block; font: 700 1.2rem/1.1 var(--display); letter-spacing: 1px; }
@@ -73,10 +69,10 @@ body.dc-hub {
 
 /* The game you stepped out of with "Games": still running behind the picker */
 .resume-bar { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 40; width: min(680px, calc(100% - 24px));
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; animation: hub-up .35s cubic-bezier(.2,.9,.3,1.2);
-  background: linear-gradient(140deg, rgba(63,191,127,.2), rgba(20,17,34,.97)), rgba(20,17,34,.97); border: 1px solid rgba(63,191,127,.55); box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-lg); animation: hub-up .35s var(--ease);
+  background: rgba(27,27,36,.97); border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); box-shadow: var(--shadow-2); }
 .resume-bar[hidden] { display: none; }
-.resume-bar .pulse { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #3fbf7f; box-shadow: 0 0 10px #3fbf7f; }
+.resume-bar .pulse { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--good); }
 .resume-bar .t-text { flex: 1; min-width: 0; }
 .resume-bar b { display: block; font: 700 1.2rem/1.1 var(--display); letter-spacing: 1px; }
 .resume-bar small { color: var(--muted); }
@@ -90,14 +86,14 @@ body.dc-hub {
 body.playing { overflow: hidden; }
 body.playing .hub { visibility: hidden; }
 /* Dec 8: category tabs (shared/shelves.js) sit on the picker's own background. */
-.dc-hub .shelf-tabs { background: linear-gradient(180deg, rgba(16,13,30,.97) 70%, rgba(16,13,30,0)); }
+.dc-hub .shelf-tabs { top: 8px; }
 
 /* Watch (spectate) buttons: next to a room in this call, and games on elsewhere */
 .live-wrap { display: flex; gap: 6px; align-items: stretch; }
 .live-wrap .live-room { flex: 1; min-width: 0; }
-.watch-btn { flex: none; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(167,139,250,.55); background: rgba(167,139,250,.14);
-  color: #fff; font: 700 .85rem var(--display); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
-.watch-btn:hover { background: rgba(167,139,250,.28); }
+.watch-btn { flex: none; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--surface-2);
+  color: var(--text); font: 700 .85rem var(--display); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.watch-btn:hover { background: var(--surface-3); }
 .elsewhere { margin: 0 0 18px; }
 .elsewhere[hidden] { display: none; }
-.elsewhere h2 { margin: 0 0 10px; font-size: 1rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+.elsewhere h2 { margin: 0 0 12px; font-size: .85rem; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); }
