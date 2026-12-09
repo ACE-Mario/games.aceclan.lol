@@ -8,12 +8,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ACE Games</title>
 <meta name="description" content="Party games for ACE Clan game nights.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shared/site.css?v=20261129">
-<link rel="stylesheet" href="shared/room.css?v=20261208w">
-<link rel="stylesheet" href="home.css?v=20261208w">
+<link rel="stylesheet" href="shared/site.css?v=20261209d">
+<link rel="stylesheet" href="shared/room.css?v=20261209d">
+<link rel="stylesheet" href="home.css?v=20261209d">
 <noscript><style>.games.checking { visibility: visible; }</style></noscript>
 </head>
 <body>
@@ -22,6 +19,9 @@
     <a class="ace" href="./">ACE<span>.</span><small>Games</small></a>
     <nav>
       <a href="./" aria-current="page">Games</a>
+      <a href="hangout/">Hangout</a>
+      <a href="daily/acedle/">ACEdle</a>
+      <p id="serverPill" class="pill">Checking the server…</p>
     </nav>
   </div>
 </header>
@@ -29,27 +29,21 @@
 <main class="wrap">
   <section class="hero">
     <div class="hero-text">
-      <p id="serverPill" class="pill">Checking the game server…</p>
-      <h1>Game <span>night</span></h1>
-      <p class="lede">Party games for the clan. Make a room, drop the invite link in Discord, and everyone plays from their own phone or PC. When the game server is off, games still work on one shared screen.</p>
+      <span class="ace-eyebrow">ACE Clan · game night</span>
+      <h1>Game night<span>.</span></h1>
+      <p class="lede">Party games, game shows, card tables and daily puzzles for the clan. Make a room, drop the invite in Discord, and everyone plays from their own phone or PC. With the game server off, games still work on one shared screen.</p>
       <div class="cta">
         <a id="rejoinBtn" class="btn primary big rejoin" href="#" hidden>Back to your game</a>
         <a class="btn primary big" href="#h-party">Pick a party game</a>
         <a class="btn big ghost" href="hangout/">Enter the Hangout</a>
-        <a class="btn big ghost" href="daily/acedle/">Today's ACEdle</a>
       </div>
+      <ul class="hero-facts" id="heroFacts" hidden>
+        <li><b id="factGames">0</b><small>games to play</small></li>
+        <li><b id="factShelves">0</b><small>kinds of game</small></li>
+        <li><b>1</b><small>new daily puzzle</small></li>
+      </ul>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="glow"></div>
-      <div id="heroCards" class="fan"></div>
-      <svg class="die" viewBox="0 0 60 60"><rect x="3" y="3" width="54" height="54" rx="12" fill="#f4f1ea"/><rect x="3" y="3" width="54" height="54" rx="12" fill="url(#dieShade)"/>
-        <defs><linearGradient id="dieShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
-        <g fill="#7c3aed"><circle cx="17" cy="17" r="5"/><circle cx="43" cy="17" r="5"/><circle cx="30" cy="30" r="5"/><circle cx="17" cy="43" r="5"/><circle cx="43" cy="43" r="5"/></g></svg>
-      <svg class="chip c1" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="#c89b3c"/><circle cx="30" cy="30" r="27" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="9 8.3"/><circle cx="30" cy="30" r="16" fill="#a77d26" stroke="#ffe7a8" stroke-width="2"/><text x="30" y="35" text-anchor="middle" font-family="Rajdhani, sans-serif" font-weight="700" font-size="14" fill="#fff">100</text></svg>
-      <svg class="chip c2" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="#7c3aed"/><circle cx="30" cy="30" r="27" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="9 8.3"/><circle cx="30" cy="30" r="16" fill="#5b21b6" stroke="#d8c8ff" stroke-width="2"/><text x="30" y="35" text-anchor="middle" font-family="Rajdhani, sans-serif" font-weight="700" font-size="14" fill="#fff">25</text></svg>
-      <div class="sticky">GG<br><small>rematch?</small></div>
-      <div class="bubble">who's the wolf 👀</div>
-    </div>
+    <div class="hero-wall" aria-hidden="true"><div id="heroWall" class="wall-grid"></div></div>
   </section>
 
   <section id="liveNow" class="live-now" aria-labelledby="h-live" hidden>
@@ -665,7 +659,6 @@
 
 <footer class="site-foot wrap">ACE Clan · <a href="https://aceclan.lol">aceclan.lol</a></footer>
 
-<script src="shared/cards.js?v=20261129"></script>
 <script src="shared/shelves.js?v=20261208"></script>
 <script>
 // Games hidden from Jerry's dashboard (jerry.aceclan.lol, Games tab) are listed in hidden.json by folder name.
@@ -688,7 +681,7 @@
       });
     })
     .catch(function () {})
-    .then(function () { clearTimeout(wait); if (window.AceShelves) AceShelves.tabs(games); show(); });
+    .then(function () { clearTimeout(wait); if (window.AceShelves) AceShelves.tabs(games); window.aceHero(); show(); });
 })();
 
 // Is the live game server (the ACE host's PC) running?
@@ -703,7 +696,8 @@
     .then(function (up) {
       clearTimeout(t);
       pill.className = "pill " + (up ? "up" : "down");
-      pill.textContent = up ? "Game server is on · rooms are open" : "Game server is off · one-screen games still work";
+      pill.textContent = up ? "Server on · rooms open" : "Server off · one-screen games work";
+      pill.title = up ? "The game server is on: online rooms are open." : "The game server (the ACE host's PC) is off. One-screen games still work.";
       if (up) rejoin(url.replace("/health", "/api/rejoin"));
       if (up) liveNow(url.replace("/health", "/api/live"));
     });
@@ -756,16 +750,26 @@
   }
 })();
 
-// The hand of cards in the hero.
-(function () {
-  var box = document.getElementById("heroCards");
-  if (!box || !window.AceCards) return;
-  ["Kh", "As", "??"].forEach(function (c, i) {
-    var card = AceCards.make(c, { w: 112 });
-    card.style.setProperty("--i", i);
-    box.appendChild(card);
-  });
-})();
+// The hero wall: the real art from the game cards below (after hidden games are removed), plus the counts.
+window.aceHero = function () {
+  var wall = document.getElementById("heroWall");
+  var cards = [].slice.call(document.querySelectorAll(".games a.game"));
+  document.getElementById("factGames").textContent = cards.length;
+  document.getElementById("factShelves").textContent = document.querySelectorAll(".games .shelf").length;
+  document.getElementById("heroFacts").hidden = false;
+  if (!wall) return;
+  var hash = function (str) { for (var h = 7, k = 0; k < str.length; k++) h = (h * 31 + str.charCodeAt(k)) | 0; return h; };
+  var pick = cards.filter(function (a) { return a.querySelector(".art svg, .art img"); })
+    .sort(function (x, y) { return hash(x.getAttribute("href")) - hash(y.getAttribute("href")); });
+  for (var i = 0; i < 16 && i < pick.length; i++) {
+    var a = pick[i], t = document.createElement("div");
+    t.className = "wall-tile";
+    t.setAttribute("style", a.getAttribute("style") || "");
+    t.style.setProperty("--i", i);
+    t.appendChild(a.querySelector(".art svg, .art img").cloneNode(true));
+    wall.appendChild(t);
+  }
+};
 </script>
 </body>
 </html>
