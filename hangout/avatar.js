@@ -23,10 +23,14 @@ const STYLE_IDS = STYLES.map(s => s.id);
 const SIT_DROP = 0.22;          // see sitLift
 export const EMOTES = { wave: 2.4, dance: 6, cheer: 2.4, laugh: 2.2, gg: 2.6, jump: 0.9, point: 2, sit: Infinity };
 
+// People glow very slightly in their own colours (a "character light"), so faces and outfits stay readable in dim,
+// warm rooms and when the main light is behind them. Small on purpose: it lifts shadows, it doesn't brighten.
+const SELF_LIT = 0.2;
+const selfLit = (m, tex) => { m.emissive = new THREE.Color("#ffffff"); m.emissiveMap = tex; m.emissiveIntensity = SELF_LIT; return m; };
 const mats = new Map();
 function mat(color, extra) {
   const key = color + (extra ? JSON.stringify(extra) : "");
-  if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.05, flatShading: true, ...extra }));
+  if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.05, flatShading: true, emissive: color, emissiveIntensity: SELF_LIT, ...extra }));
   return mats.get(key);
 }
 
@@ -339,7 +343,7 @@ function paintAtlas(model, look) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
   tex.anisotropy = 2;
-  const mtl = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.04 });
+  const mtl = selfLit(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.04 }), tex);
   const a = { key, mtl, tex, users: 1 };
   atlases.set(key, a);
   return a;
@@ -371,7 +375,8 @@ function blockPerson(look) {
     return sh;
   });
   const head = new THREE.Group(); head.position.y = 0.66; torso.add(head);
-  const faceMat = new THREE.MeshStandardMaterial({ map: faceTexture(look.skin, look.face === "natural" ? "smile" : look.face), roughness: 0.7 });
+  const faceTex = faceTexture(look.skin, look.face === "natural" ? "smile" : look.face);
+  const faceMat = selfLit(new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 }), faceTex);
   const hm = mesh(new THREE.BoxGeometry(0.54, 0.5, 0.5), [skin, skin, skin, skin, faceMat, skin], 0, 0.25, 0, head);
   hm.userData.ownMat = faceMat;
   const hat = hatMesh(look.hat, look.accent, look.body);
@@ -466,7 +471,8 @@ export class Avatar {
     const head = bones.head;
     if (look.face !== "natural" && info.face) {
       const F = info.face;
-      const fm = new THREE.MeshStandardMaterial({ map: faceTexture(look.skin, look.face), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
+      const ft = faceTexture(look.skin, look.face);
+      const fm = selfLit(new THREE.MeshStandardMaterial({ map: ft, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }), ft);
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(F.w, F.h), fm);
       plane.position.set(F.x, F.y, F.z);
       plane.userData.ownMat = fm;

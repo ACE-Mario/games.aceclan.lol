@@ -5,7 +5,7 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
 import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
-import { makeDecor } from "./decor.js?v=20261209d";
+import { makeDecor } from "./decor.js?v=20261209e";
 
 const loader = new THREE.TextureLoader();
 let gltfLoader = null;
@@ -383,14 +383,24 @@ export function makeKit(engine, area) {
         fb.box(inlay, 0.05, 2.7, 0.04, sx * 1.35, 1.6, 0.31);             // the coloured inlay
       }
       fb.done(g);
-      const portalMat = new THREE.MeshBasicMaterial({ color: open ? new THREE.Color(color).lerp(new THREE.Color("#ffcf8f"), 0.45).multiplyScalar(0.55) : "#1d1712", transparent: true, opacity: open ? 0.92 : 0.97, side: THREE.DoubleSide, toneMapped: false });
+      // the room beyond: warm light in the door's colour, brightest at floor level where it spills out (a gradient, still)
+      const beyond = new THREE.Color(color).lerp(new THREE.Color("#ffcf8f"), 0.45).multiplyScalar(0.55);
+      const portalTex = (() => {
+        const c = document.createElement("canvas"); c.width = 8; c.height = 128;
+        const x = c.getContext("2d"), gr = x.createLinearGradient(0, 0, 0, 128);
+        const css = a => `rgb(${Math.round(beyond.r * 255 * a)},${Math.round(beyond.g * 255 * a)},${Math.round(beyond.b * 255 * a)})`;
+        gr.addColorStop(0, css(0.35)); gr.addColorStop(0.55, css(0.85)); gr.addColorStop(1, css(1.25));
+        x.fillStyle = gr; x.fillRect(0, 0, 8, 128);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+      const portalMat = new THREE.MeshBasicMaterial(open ? { map: portalTex, side: THREE.DoubleSide, toneMapped: false } : { color: "#1d1712", side: THREE.DoubleSide, toneMapped: false });
       const portal = add(new THREE.PlaneGeometry(2.4, 3.0), portalMat, 0, 1.5, 0.03);
       portal.castShadow = false;
       // style: "doors": a pair of real doors in the frame that swing open as you walk up (the light is behind them).
       const leaves = [];
       if (p.style === "doors" && open) {
         const wood = kit.mat(p.wood || "#5a3a26", { roughness: 0.6 }), mould = kit.mat("#3a2619", { roughness: 0.65 });
-        const glass = new THREE.MeshBasicMaterial({ color: portalMat.color, toneMapped: false });
+        const glass = new THREE.MeshBasicMaterial({ color: beyond, toneMapped: false });
         for (const side of [-1, 1]) {
           const hinge = new THREE.Group();
           hinge.position.set(side * 1.18, 0, 0.16);
