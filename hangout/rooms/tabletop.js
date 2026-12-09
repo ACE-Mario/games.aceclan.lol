@@ -67,13 +67,17 @@ export default {
     kit.light({ type: "hemi", color: "#ffd9a8", ground: "#2a160c", intensity: mobile ? 1.5 : 1.05 });
     kit.light({ type: "sun", color: "#ffe1b8", intensity: 0.55, x: 3, y: 14, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 12 });
     kit.light({ type: "point", color: "#ffb860", intensity: 18, distance: 10, x: 0, y: 4.6, z: 0, important: true });
+    kit.light({ type: "point", color: "#ffc27a", intensity: 5, distance: 7, x: -8.4, y: 2.2, z: -3.9 });     // the reading lamp
     const fireLight = kit.light({ type: "point", color: "#ff8a3c", intensity: 9, distance: 9, x: W / 2 - 1.4, y: 1.1, z: 0 });
 
     // ---- Doors and arrival ---------------------------------------------------------------------------------------
     const hall = kit.engine.hasArea("hallway");
     kit.door({ to: hall ? "hallway" : "lounge", id: "tabletop.main", x: 0, z: D / 2, facing: Math.PI, color: GOLD });
     kit.spawn({ x: 0, z: D / 2 - 2.6, facing: Math.PI });
-    kit.neon({ text: "THE TABLETOP", color: "#ffb347", x: 0, y: 5.0, z: -D / 2 + 0.4, w: 6.4, h: 1, size: 140, intensity: 5, distance: 8 });
+    // the room's name carved into a board over the middle post (it was a neon sign floating off the wall)
+    kit.box({ x: 0, z: -D / 2 + 0.3, y: 4.45, w: 5.2, d: 0.12, h: 0.9, color: WOOD_DARK });
+    kit.box({ x: 0, z: -D / 2 + 0.37, y: 4.5, w: 5.0, d: 0.04, h: 0.8, color: "#5c3a1e", shadow: false });
+    kit.text({ text: "THE TABLETOP", w: 4.8, h: 0.7, x: 0, y: 4.9, z: -D / 2 + 0.4, size: 120, px: 1024, color: "#e8c27a", lit: true });
 
     // ---- The table -------------------------------------------------------------------------------------------------
     const wood = new THREE.MeshStandardMaterial({ map: woodGrain(THREE), roughness: 0.6, metalness: 0.04 });
@@ -193,7 +197,17 @@ export default {
     for (const z of [-6, 6]) banner(kit, W / 2 - 0.08, z, z < 0 ? "#7a1f2b" : "#1f3d7a");
     kit.rug({ x: 0, z: 0, w: 8.2, d: 6.8, color: "#4a1d1d" });
     kit.rug({ x: 0, z: 0, w: 7.8, d: 6.4, y: 0.01, color: "#6b2a24" });
-    for (const s of [-1, 1]) barrel(kit, s * 8.8, D / 2 - 1.2);
+    barrel(kit, -9.9, D / 2 - 1.0); barrel(kit, -9.0, D / 2 - 0.7);
+    // Dec 9 rework: the hall was one table in a big empty room. Now it has corners to sit in round the table.
+    windows(kit);                                   // two tall night windows either side of the name board
+    sconces(kit);                                   // iron candle sconces on the wall posts
+    readingNook(kit);                               // armchairs, a lamp and a little table in front of the books
+    hearth(kit);                                    // armchairs by the fire
+    drinks(kit);                                    // a sideboard with tankards and a keg by the door
+    armour(kit);                                    // a suit of armour and a weapon rack in the other corner by the door
+    // the DM's writing desk under the party board: E there picks the campaign on the table
+    dmDesk(kit, -6.6, -D / 2 + 0.75, () => pickCampaign());
+    chest(kit, 6.6, -D / 2 + 0.6);
 
     // ---- State -------------------------------------------------------------------------------------------------
     const minis = new Map();         // token id -> { g, card, key, x, z }
@@ -1069,6 +1083,134 @@ function banner(kit, x, z, colour) {
   m.position.set(x - 0.06, 3.38, z);
   m.rotation.y = -Math.PI / 2;
   kit.add(m);
+}
+// ---- Dec 9 set dressing -------------------------------------------------------------------------------------------
+const IRON = "#1c1510";
+// a cylinder turned on its side: y is its centre (kit.cyl's y is the bottom of an upright one)
+const lay = (kit, p) => kit.cyl({ ...p, y: p.y - (p.h || 1) / 2 });
+function windows(kit) {
+  // tall arched windows in the north bays either side of the middle post: moonlight on a hillside, leaded panes
+  for (const x of [-2.2, 2.2]) {
+    const z = -D / 2 + 0.13, y = 2.75;
+    kit.box({ x, z: -D / 2 + 0.08, y: y - 1.45, w: 1.9, d: 0.16, h: 3.1, color: WOOD_DARK });
+    kit.box({ x, z: z + 0.15, y: y - 1.55, w: 2.1, d: 0.3, h: 0.1, color: "#5c3a1e" });             // sill
+    kit.canvas({ w: 1.6, h: 2.7, x, y, z: z + 0.03, px: 320, draw(c, w, h) {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "#141c33"); g.addColorStop(0.7, "#2a3150"); g.addColorStop(1, "#3a3248");
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = "rgba(255,240,210,.8)";
+      for (let i = 0; i < 26; i++) c.fillRect((i * 97 + x * 40) % w, (i * 53) % (h * 0.55), 2, 2);
+      if (x > 0) { c.fillStyle = "#f1e6c8"; c.beginPath(); c.arc(w * 0.62, h * 0.2, 26, 0, 7); c.fill(); }
+      c.fillStyle = "#121520"; c.beginPath(); c.moveTo(0, h * 0.78);
+      for (let i = 0; i <= 8; i++) c.lineTo(w * i / 8, h * (0.72 + Math.sin(i * 1.3 + x) * 0.05)); c.lineTo(w, h); c.lineTo(0, h); c.fill();
+      c.strokeStyle = "#1a120b"; c.lineWidth = 5;
+      for (let i = 1; i < 3; i++) { c.beginPath(); c.moveTo(w * i / 3, 0); c.lineTo(w * i / 3, h); c.stroke(); }
+      for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(0, h * i / 5); c.lineTo(w, h * i / 5); c.stroke(); }
+      // the arch: the corners above it are wall
+      c.fillStyle = "#2b180c"; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, w / 2); c.arc(w / 2, w / 2, w / 2, Math.PI, 0); c.lineTo(w, 0); c.fill();
+      c.lineWidth = 12; c.strokeStyle = "#2b180c"; c.strokeRect(0, 0, w, h);
+    } });
+  }
+}
+function sconces(kit) {
+  // an iron bracket and a fat candle on each post that's free of other things
+  const at = [];
+  for (const x of [-4.4, 4.4]) at.push([x, -D / 2 + 0.32, 0]);
+  for (const x of [-8.8, -4.4, 4.4, 8.8]) at.push([x, D / 2 - 0.32, Math.PI]);
+  for (const z of [-4.2, 4.2]) at.push([W / 2 - 0.32, z, -Math.PI / 2]);
+  for (const [x, z, ry] of at) {
+    const fx = Math.sin(ry), fz = Math.cos(ry);
+    kit.box({ x: x - fx * 0.06, z: z - fz * 0.06, y: 2.5, w: Math.abs(fz) > 0.5 ? 0.08 : 0.3, d: Math.abs(fz) > 0.5 ? 0.3 : 0.08, h: 0.06, color: IRON, shadow: false });
+    kit.cyl({ x: x + fx * 0.08, z: z + fz * 0.08, y: 2.53, r: 0.09, h: 0.03, color: IRON, shadow: false });
+    candle(kit, x + fx * 0.08, 2.56, z + fz * 0.08, 0.3);
+  }
+}
+function readingNook(kit) {
+  const x = -8.3, z = -3.9;
+  kit.rug({ x, z, w: 3.2, d: 3.6, color: "#3e2a44" });
+  kit.rug({ x, z, w: 2.9, d: 3.3, y: 0.004, color: "#523a58" });
+  for (const [dz, ry] of [[-1.15, Math.PI / 2 - 0.5], [1.15, Math.PI / 2 + 0.5]]) {
+    kit.prop("loungeChairRelax", { x: x + 0.2, z: z + dz, ry, colors: { carpet: "#6b2a24", wood: "#2b180c" }, block: { w: 1.0, d: 1.0, h: 0.9 } });
+    kit.seat({ x: x + 0.25, z: z + dz * 0.95, h: 0.45, facing: ry, label: "Sit in the armchair" });
+  }
+  kit.prop("tableRound", { x: x - 0.6, z, scale: 1.5, colors: { wood: "#3b2213" }, block: { w: 0.6, d: 0.6, h: 0.6 } });
+  for (let i = 0; i < 3; i++) kit.box({ x: x - 0.6, z: z + 0.04 * i, y: 0.62 + i * 0.05, w: 0.28, d: 0.2, h: 0.05, color: ["#7a1f2b", "#1f3d7a", "#8a6a1f"][i], shadow: false, ry: i * 0.3 });
+  kit.prop("lampRoundFloor", { x: x - 1.0, z: z - 1.6, colors: { metal: IRON }, block: { w: 0.5, d: 0.5, h: 2 } });
+}
+function hearth(kit) {
+  const x = 7.6;
+  kit.rug({ x: x + 0.6, z: 0, w: 3.0, d: 3.8, color: "#5a2a1a" });
+  kit.rug({ x: x + 0.6, z: 0, w: 2.7, d: 3.5, y: 0.004, color: "#7a3a22" });
+  for (const s of [-1, 1]) {
+    const ry = Math.PI / 2 + s * 0.6;                // turned in towards the fire
+    kit.prop("loungeChairRelax", { x, z: s * 1.5, ry, colors: { carpet: "#3e4a2a", wood: "#2b180c" }, block: { w: 1.0, d: 1.0, h: 0.9 } });
+    kit.seat({ x: x + 0.05, z: s * 1.45, h: 0.45, facing: ry, label: "Sit by the fire" });
+  }
+  kit.prop("tableCoffee", { x: x + 0.6, z: 0, ry: Math.PI / 2, scale: 1.7, colors: { wood: "#3b2213" }, block: { w: 0.7, d: 1.2, h: 0.4 } });
+  kit.cyl({ x: x + 0.6, z: 0.25, y: 0.42, r: 0.06, h: 0.13, color: "#8a6a3a", shadow: false });                 // a tankard
+  kit.box({ x: W / 2 - 0.9, z: 2.0, y: 0, w: 0.5, d: 0.5, h: 0.42, color: "#3a2010" });                         // the log pile
+  for (let i = 0; i < 6; i++) lay(kit, { x: W / 2 - 0.9, z: 2.0 - 0.15 + (i % 3) * 0.15, y: 0.475 + Math.floor(i / 3) * 0.11, r: 0.055, h: 0.48, sides: 6, color: "#4a2a14", shadow: false, rx: Math.PI / 2 });
+}
+function drinks(kit) {
+  // a sideboard against the south wall between the posts west of the door
+  const x = -6.6, z = D / 2 - 0.45;
+  kit.box({ x, z, w: 2.8, d: 0.7, h: 0.95, color: "#3a2213", solid: true });
+  kit.box({ x, z, y: 0.95, w: 2.95, d: 0.8, h: 0.06, color: WOOD_DARK });
+  for (const dx of [-0.7, 0.7]) kit.box({ x: x + dx, z: z - 0.36, y: 0.15, w: 1.2, d: 0.02, h: 0.65, color: "#4a2c18", shadow: false });   // cupboard doors
+  // a little keg on a cradle, tankards and bottles
+  lay(kit, { x: x - 0.9, z, y: 1.3, r: 0.28, h: 0.5, sides: 12, color: "#6a4020", rz: Math.PI / 2 });
+  for (const dx of [-0.2, 0.2]) lay(kit, { x: x - 0.9 + dx, z, y: 1.3, r: 0.29, h: 0.04, sides: 12, color: IRON, rz: Math.PI / 2, shadow: false });
+  for (let i = 0; i < 4; i++) kit.cyl({ x: x - 0.1 + i * 0.22, z: z + 0.05, y: 1.01, r: 0.065, h: 0.16, color: "#8a6a3a", shadow: false });
+  for (let i = 0; i < 3; i++) {
+    kit.cyl({ x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.01, r: 0.05, h: 0.26, color: ["#2a4a2a", "#5a1a1a", "#3a2a10"][i], shadow: false });
+    kit.cyl({ x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.27, r: 0.018, h: 0.08, color: "#2a2a2a", shadow: false });
+  }
+  kit.text({ text: "THE THIRSTY D20", w: 2.4, h: 0.4, x, y: 2.1, z: D / 2 - 0.14, ry: Math.PI, size: 70, color: "#e8c27a", bg: "#24140a", lit: true });
+  kit.use({ x, z: z - 1.2, r: 1.4, label: "Pour a drink", onUse: () => { kit.emote("cheer"); kit.toast("🍺 Cheers! To rolling well."); } });
+}
+function armour(kit) {
+  // a suit of armour on a stand and a weapon rack, east of the door
+  const x = 5.4, z = D / 2 - 0.7, steel = kit.mat("#6a6460", { metalness: 0.3, roughness: 0.55 }), dark = kit.mat(IRON);
+  kit.box({ x, z, w: 0.7, d: 0.6, h: 0.12, color: WOOD_DARK, solid: true });
+  for (const s of [-1, 1]) kit.box({ x: x + s * 0.12, z, y: 0.12, w: 0.16, d: 0.18, h: 0.8, material: steel });
+  kit.box({ x, z, y: 0.92, w: 0.5, d: 0.3, h: 0.62, material: steel });
+  kit.box({ x, z: z - 0.16, y: 1.0, w: 0.36, d: 0.02, h: 0.45, material: dark, shadow: false });
+  for (const s of [-1, 1]) { kit.ball({ x: x + s * 0.3, z, y: 1.47, r: 0.13, material: steel }); kit.box({ x: x + s * 0.32, z, y: 0.92, w: 0.12, d: 0.14, h: 0.5, material: steel }); }
+  kit.cyl({ x, z, y: 1.56, r: 0.15, h: 0.32, sides: 10, material: steel });
+  kit.box({ x, z: z - 0.15, y: 1.66, w: 0.22, d: 0.02, h: 0.04, material: dark, shadow: false });              // visor slit
+  kit.cyl({ x, z, y: 1.88, r: 0.02, h: 0.18, color: "#7a1f2b", shadow: false });                                 // plume
+  // the rack: two rails on the wall with a sword, an axe and a spear
+  const rx = 7.9, rz = D / 2 - 0.2;
+  for (const y of [1.0, 1.9]) kit.box({ x: rx, z: rz, y, w: 1.6, d: 0.12, h: 0.1, color: WOOD_DARK });
+  kit.box({ x: rx - 0.5, z: rz - 0.1, y: 0.7, w: 0.07, d: 0.03, h: 1.5, material: steel, shadow: false });
+  kit.box({ x: rx - 0.5, z: rz - 0.1, y: 1.0, w: 0.32, d: 0.05, h: 0.06, color: "#c89b3c", shadow: false });
+  kit.box({ x: rx, z: rz - 0.1, y: 0.4, w: 0.05, d: 0.05, h: 1.9, color: "#5a3a1e", shadow: false });
+  kit.box({ x: rx, z: rz - 0.1, y: 2.1, w: 0.04, d: 0.04, h: 0.3, material: steel, shadow: false });
+  kit.box({ x: rx + 0.5, z: rz - 0.1, y: 0.5, w: 0.05, d: 0.05, h: 1.4, color: "#5a3a1e", shadow: false });
+  kit.box({ x: rx + 0.62, z: rz - 0.1, y: 1.6, w: 0.25, d: 0.03, h: 0.3, material: steel, shadow: false });
+  lay(kit, { x: 9.6, z: rz - 0.08, y: 1.1, r: 0.42, h: 0.05, sides: 18, color: "#1f3d7a", rx: Math.PI / 2 });      // a round shield
+  lay(kit, { x: 9.6, z: rz - 0.12, y: 1.1, r: 0.1, h: 0.05, sides: 12, color: "#c89b3c", rx: Math.PI / 2, shadow: false });
+}
+function dmDesk(kit, x, z, onUse) {
+  kit.box({ x, z, w: 2.0, d: 0.9, h: 0.8, color: "#3a2213", solid: true });
+  kit.box({ x, z, y: 0.8, w: 2.1, d: 0.95, h: 0.05, color: WOOD_DARK });
+  kit.box({ x, z: z + 0.1, y: 0.851, w: 0.7, d: 0.5, h: 0.01, color: "#e9d8b4", shadow: false, ry: 0.08 });      // open notes
+  kit.cyl({ x: x + 0.55, z: z - 0.15, y: 0.85, r: 0.05, h: 0.08, color: "#1a1008", shadow: false });             // ink
+  kit.box({ x: x + 0.58, z: z - 0.15, y: 0.9, w: 0.01, d: 0.01, h: 0.28, color: "#efe3c8", shadow: false, rz: 0.3 });   // quill
+  for (let i = 0; i < 3; i++) lay(kit, { x: x - 0.75, z: z - 0.15 + i * 0.12, y: 0.89, r: 0.04, h: 0.5, color: "#e3cfa2", rx: Math.PI / 2, ry: 0.4, shadow: false });   // scrolls
+  for (let i = 0; i < 4; i++) kit.box({ x: x - 0.35, z: z - 0.2, y: 0.85 + i * 0.07, w: 0.34, d: 0.26, h: 0.07, color: ["#7a1f2b", "#2f6b3a", "#1f3d7a", "#4b2a6b"][i], shadow: false, ry: i * 0.15 });
+  candle(kit, x + 0.8, 0.85, z + 0.25, 0.22);
+  // a plain wooden chair pushed in at the desk
+  kit.box({ x, z: z + 0.75, y: 0.44, w: 0.5, d: 0.48, h: 0.05, color: "#4a2c18" });
+  for (const ax of [-1, 1]) for (const az of [-1, 1]) kit.box({ x: x + ax * 0.2, z: z + 0.75 + az * 0.19, w: 0.05, d: 0.05, h: 0.44, color: WOOD_DARK, shadow: false });
+  kit.box({ x, z: z + 0.98, y: 0.49, w: 0.5, d: 0.05, h: 0.55, color: "#4a2c18" });
+  kit.use({ x, z: z + 1.3, r: 1.3, label: "Pick the campaign on the table", onUse });
+}
+function chest(kit, x, z) {
+  kit.box({ x, z, w: 1.2, d: 0.7, h: 0.55, color: "#4a2c18", solid: true });
+  lay(kit, { x, z, y: 0.55, r: 0.35, h: 1.2, sides: 10, color: "#4a2c18", rz: Math.PI / 2 });
+  for (const dx of [-0.42, 0.42]) kit.box({ x: x + dx, z, y: 0, w: 0.08, d: 0.72, h: 0.6, color: IRON, shadow: false });
+  kit.box({ x, z: z + 0.36, y: 0.38, w: 0.14, d: 0.03, h: 0.18, color: "#c89b3c", shadow: false });
 }
 function barrel(kit, x, z) {
   kit.cyl({ x, z, r: 0.42, h: 1.0, sides: 14, color: "#5a361c", solid: true });
