@@ -78,7 +78,7 @@ class CasinoTable:
         """Pay a win into someone's wallet; a big one goes in the casino feed."""
         if returned <= 0:
             return
-        wallet.give(pid, returned, staked)
+        wallet.give(pid, returned, staked, game=self.id)
         profit = returned - staked
         if profit >= BIG_WIN:
             wallet.shout(pid, self.name, what, profit)
@@ -150,7 +150,7 @@ class RoundTable(CasinoTable):
             if s["phase"] not in ("open", "bets"):
                 return "The bets are locked for this round."
             mine = s["bets"].pop(pid, {})
-            wallet.refund(pid, sum(mine.values()))
+            wallet.refund(pid, sum(mine.values()), game=self.id)
             if pid in s["ready"]:
                 s["ready"].remove(pid)
             if not s["bets"]:
@@ -192,7 +192,7 @@ class RoundTable(CasinoTable):
             return "You can't bet on that."
         if not amount:
             return "Pick a chip first."
-        if not wallet.take(pid, amount):
+        if not wallet.take(pid, amount, game=self.id):
             return f"You haven't got {money(amount)}. You have {money(wallet.balance(pid))}."
         mine = s["bets"].setdefault(pid, {})
         mine[key] = mine.get(key, 0) + amount

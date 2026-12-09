@@ -315,10 +315,12 @@
         : o === "right" ? `<p class="cq-note good">Right! ${api.esc(who)} rolls again.</p>`
         : o === "timeout" ? `<p class="cq-note bad">Out of time.${q.final ? " Knocked off the Throne!" : ""}</p>`
         : `<p class="cq-note bad">Wrong.${q.final ? " Knocked off the Throne!" : ""}</p>`;
-      if (!myTurn && guess != null) note += `<p class="cq-note small">${guess === q.right ? "You'd have got it too." : "Your guess was wrong."}</p>`;
+      if (!myTurn && guess != null) note += `<p class="cq-note small">${guess === q.right ? "You got it too: +1 play-along point." : "Your guess was wrong."}</p>`;
+      const also = Object.entries(s.guesses || {}).filter(([g, c]) => c === q.right && +g !== s.mySeat).map(([g]) => api.seatName(+g));
+      if (also.length) note += `<p class="cq-note small">Also right: ${also.map(api.esc).join(", ")}</p>`;
     } else {
       note = myTurn ? `<p class="cq-note">${q.final ? "Get this right to win the game." : "Your question. Right answer, roll again."}</p>`
-        : `<p class="cq-note">${api.esc(who)} is answering. Tap an answer to guess along.</p>`;
+        : `<p class="cq-note">${api.esc(who)} is answering. ${s.mySeat != null ? (guess == null ? "Lock in a guess to play along: right guesses score play-along points." : "Guess locked in.") : "Tap an answer to guess along."}</p>`;
     }
     box.innerHTML = `<div class="cq-card${fresh ? " fresh" : ""}" style="--c:${q.final ? "#e0b64a" : COLORS[q.cat]}">
         <div class="cq-card-head">
@@ -339,7 +341,8 @@
     box.querySelectorAll(".cq-ans").forEach(b => b.addEventListener("click", () => {
       const i = +b.dataset.i;
       if (myTurn) { api.send("answer", { choice: i }); b.classList.add("locking"); box.querySelectorAll(".cq-ans").forEach(x => { x.disabled = true; }); }
-      else { guess = i; drawOverlay(latest, api); }
+      else if (guess == null && s.mySeat != null) { guess = i; api.send("guess", { choice: i }); drawOverlay(latest, api); }
+      else if (s.mySeat == null) { guess = i; drawOverlay(latest, api); }
     }));
     if (!reveal) {
       timerLimit = s.limit || 30;
@@ -372,11 +375,52 @@
       const have = s.started && s.gems ? s.gems[i] : [];
       const em = document.createElement("em");
       em.textContent = s.started ? `${have.length}/${s.need}` : "";
+      if (s.started && s.along && s.alongN && s.alongN[i]) {
+        const al = document.createElement("small");
+        al.className = "along";
+        al.textContent = `★${s.along[i]}`;
+        al.title = `Play-along: ${s.along[i]} of ${s.alongN[i]} right on other people's questions`;
+        b.appendChild(al);
+      }
       const row = document.createElement("span");
       row.className = "sockets";
       row.innerHTML = cats.map(c => `<svg viewBox="-4 -4 8 8" class="${have.includes(c.key) ? "on" : ""}" style="--c:${COLORS[c.key]}" aria-label="${c.gem}${have.includes(c.key) ? "" : " (not yet)"}"><path d="${GEM_PATH}"/></svg>`).join("");
       li.append(b, em, row);
       list.appendChild(li);
+    });
+  }
+
+  // ---- After the game: who knows what --------------------------------------------------------------
+  function drawSummary(s, api) {
+    const box = $("cqSummary");
+    const show = s.started && s.over && s.record;
+    box.hidden = !show;
+    if (!show) return;
+    const pct = (r, n) => n ? Math.round(r / n * 100) + "%" : "–";
+    box.innerHTML = `<h3>Who knows what</h3><table><thead><tr><th></th>${cats.map(c => `<th title="${api.esc(c.name)}"><svg viewBox="-4 -4 8 8" style="--c:${COLORS[c.key]}"><path d="${GEM_PATH}"/></svg></th>`).join("")}<th>All</th><th title="Right guesses on other people's questions">★</th></tr></thead><tbody></tbody></table>`;
+    const tb = box.querySelector("tbody");
+    s.seats.forEach((x, i) => {
+      const rec = s.record[i];
+      const tr = document.createElement("tr");
+      if (i === s.winner) tr.className = "won";
+      const th = document.createElement("th");
+      th.textContent = x.name;
+      tr.appendChild(th);
+      let R = 0, N = 0;
+      cats.forEach(c => {
+        const [r, w] = rec[c.key] || [0, 0];
+        R += r; N += r + w;
+        const td = document.createElement("td");
+        td.textContent = r + w ? `${r}/${r + w}` : "–";
+        if (r + w && r === r + w) td.className = "perfect";
+        tr.appendChild(td);
+      });
+      const all = document.createElement("td");
+      all.textContent = pct(R, N);
+      const al = document.createElement("td");
+      al.textContent = s.alongN && s.alongN[i] ? `${s.along[i]}/${s.alongN[i]}` : "–";
+      tr.append(all, al);
+      tb.appendChild(tr);
     });
   }
 
@@ -422,6 +466,7 @@
     drawOptions(s, api);
     drawOverlay(s, api);
     drawCrowns(s, api);
+    drawSummary(s, api);
 
     const myTurn = api.inGame && s.mySeat === s.turn;
     const canRoll = myTurn && s.phase === "roll";
@@ -479,7 +524,8 @@
       <li>The six big squares are <b>gem vaults</b>. Answer right on one and you win its gem.</li>
       <li><b>↻</b> squares roll again straight away. <b>★</b> Wild squares (and the Throne before you're ready) let you pick the category.</li>
       <li>Got every gem? Get back to the Throne (any roll that reaches it will do) and answer the <b>Crown question</b>, from your weakest category. Right and you win. Wrong and you're knocked off to a random vault.</li>
-      <li>Everyone else can tap an answer to guess along. The leader can pick a quicker game (3 or 4 gems) and the answer time.</li>
+      <li>Everyone else can lock in a guess to <b>play along</b>: each right guess is a ★ on the scoreboard (it doesn't move anyone). The leader can pick a quicker game (3 or 4 gems) and the answer time.</li>
+      <li>Questions you've had in earlier games are kept back until the rest of that category has been asked, so repeats are rare.</li>
     </ol>`,
     render,
   });

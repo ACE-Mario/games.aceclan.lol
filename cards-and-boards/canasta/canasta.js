@@ -21,6 +21,14 @@
 
   // ---- Buttons ----
   $("drawBtn").addEventListener("click", () => send("draw"));
+  // Suggest: lay out what a good player would put down (or take the pile with), ready to check and press.
+  $("suggestBtn").addEventListener("click", () => {
+    const sg = state && state.suggest;
+    if (!sg) return;
+    clearPicks();
+    groups = sg.groups.map(g => ({ ...g, cards: g.cards.slice() }));
+    draw();
+  });
   $("stageBtn").addEventListener("click", () => stage());
   $("clearBtn").addEventListener("click", () => { clearPicks(); draw(); });
   $("meldBtn").addEventListener("click", async () => {
@@ -236,6 +244,8 @@
       $("discardBtn").hidden = drawPhase;
       $("discardBtn").disabled = picked.size !== 1 || groups.length > 0;
       $("stageBtn").disabled = !(picked.size || pilePicked);
+      $("suggestBtn").hidden = !s.suggest;
+      $("suggestBtn").textContent = s.suggest && s.suggest.take ? "Suggest: take the pile" : "Suggest melds";
     }
     let help = "";
     if (myTurn && s.phase === "draw") {
@@ -256,9 +266,18 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "btn primary";
-        b.textContent = "Deal the next hand";
+        b.textContent = s.nextIn != null ? `Deal the next hand (${s.nextIn}s)` : "Deal the next hand";
         b.addEventListener("click", () => send("next_hand"));
         $("scores").appendChild(b);
+        if (s.nextIn != null) {
+          const w = document.createElement("button");
+          w.type = "button";
+          w.className = "btn";
+          w.textContent = "Wait";
+          w.title = "Stop the next hand dealing itself";
+          w.addEventListener("click", () => send("wait"));
+          $("scores").appendChild(w);
+        }
       }
     }
 
@@ -274,7 +293,7 @@
       api.hint(s.isHost ? "Press Play again for a new game." : "Waiting for the leader to start a new game.");
     } else if (s.phase === "between") {
       api.status(`Hand ${s.handNo} over`, s.wentOut != null ? `${api.seatName(s.wentOut)} went out.` : "The stock ran out.", "win");
-      api.hint("Scores are below. Anyone playing can deal the next hand.");
+      api.hint(s.nextIn != null ? `Scores are below. The next hand deals itself in ${s.nextIn}s.` : "Scores are below. Anyone playing can deal the next hand.");
     } else {
       api.status(`${api.seatName(s.turn)}'s turn`, `Hand ${s.handNo} · ${s.phase === "draw" ? "drawing" : "melding and discarding"}`, myTurn ? "go" : "");
       api.hint(s.mySeat == null ? "You're watching. Hands stay hidden." : myTurn ? (s.phase === "draw" ? "Your turn: draw, or take the pile." : "Meld if you can, then discard one card.") : `Waiting for ${api.seatName(s.turn)}.`, myTurn ? "go" : "");
@@ -376,7 +395,8 @@
       <li><b>Black 3s</b> block the pile for the next player. You can only meld them (3 or 4, no wilds) when going out. <b>Red 3s</b> go face up at once for 100 points each (800 for all four), and you draw a replacement.</li>
       <li><b>Card points:</b> jokers 50, 2s and Aces 20, King to 8 10, 7 to 4 and black 3s 5. When someone goes out (100 bonus, 200 if they hadn't melded before that turn), each side scores its melds and bonuses, minus the cards left in its hands.</li>
     </ol>
-    <p class="muted small">If the stock runs out, the hand ends with no going-out bonus.</p>`,
+    <p class="muted small">If the stock runs out, the hand ends with no going-out bonus. After each hand the scores stay up for 25 seconds, then the next hand deals itself (press Wait to hold it).
+    <b>Suggest</b> lays out the melds (or the pile take) a good player would make; check them and press Meld or Take the pile.</p>`,
     render(s, api) {
       send = api.send;
       state = s;

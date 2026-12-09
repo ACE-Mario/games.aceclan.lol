@@ -393,3 +393,14 @@ body.in-stage .status { background: linear-gradient(180deg, rgba(42,29,69,.95), 
   .ans, .prompt-card { transition: none; }
   .ans.pop-in, .ans.win, .ans .pts, .ans .meter i, .ans .voters .avatar, .big-stamp, .vs, .step, .st-clock.beat, .desk-gain { animation: none; }
 }
+
+/* Line of the night: the answer that won its vote most convincingly, under the podium. */
+
+.night-line[hidden] { display: none; }
+.night-line { max-width: 620px; margin: 18px auto 4px; padding: 14px 20px 16px; border-radius: 6px; text-align: center;
+  background: #fff8e8; color: #2a2140; box-shadow: 0 10px 30px rgba(0,0,0,.45); transform: rotate(-1deg);
+  background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(120,150,220,.25) 27px 28px); }
+.night-line .kicker { margin: 0 0 4px; color: #e0337a; font-weight: 800; letter-spacing: .25em; font-size: 11px; text-transform: uppercase; }
+.night-line small { display: block; color: #6b5d8c; font-size: 14px; }
+.night-line q { display: block; margin: 6px 0; font: 800 clamp(20px, 2.6vw, 28px)/1.2 Inter, system-ui, sans-serif; quotes: "“" "”"; }
+.night-line span { color: #8a7ca6; font-size: 13px; }

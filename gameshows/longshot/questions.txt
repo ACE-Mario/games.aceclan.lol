@@ -1191,3 +1191,575 @@ Copper 20
 Nether Quartz / Quartz 17
 Ancient Debris / Netherite 22
 Nether Gold 5
+
+# ---- Added Dec 2026: more questions for every category ----------------------------------------
+
+[geo] Geography
+
+? Australian states and territories | Name any of Australia's six states or its two mainland territories.
+New South Wales / NSW 62
+Victoria 58
+Queensland 57
+Western Australia / WA 44
+South Australia / SA 41
+Tasmania 39
+Northern Territory / NT 30
+Australian Capital Territory / ACT 14
+
+? Australian state capitals | Name the capital city of any Australian state or mainland territory.
+Sydney 63
+Melbourne 55
+Brisbane 47
+Perth 45
+Adelaide 41
+Hobart 22
+Darwin 24
+Canberra 31
+
+? Countries beginning with C | Name any country whose name begins with the letter C.
+China 57
+Canada 55
+Chile 28
+Colombia 22
+Croatia 24
+Cuba 20
+Cyprus 17
+Cote d'Ivoire / Ivory Coast 3
+Cameroon 9
+Costa Rica 12
+Czech Republic / Czechia 14
+Cambodia 10
+Chad 6
+Congo / Republic of the Congo 5
+Central African Republic 3
+Comoros 1
+Cape Verde / Cabo Verde 2
+
+? Countries beginning with P | Name any country whose name begins with the letter P.
+Portugal 54
+Poland 48
+Peru 33
+Pakistan 30
+Philippines 22
+Paraguay 15
+Panama 14
+Papua New Guinea 9
+Palau 2
+
+? Countries bordering France | Name any country that shares a land border with France (French Guiana counts).
+Spain 62
+Germany 55
+Belgium 48
+Italy 47
+Switzerland 41
+Luxembourg 14
+Andorra 7
+Monaco 9
+Brazil 1
+Suriname 0
+
+? Countries in South-East Asia | Name any of the eleven countries of South-East Asia.
+Thailand 58
+Vietnam 52
+Malaysia 41
+Indonesia 37
+Singapore 40
+Philippines 33
+Cambodia 24
+Laos 15
+Myanmar / Burma 18
+Brunei 5
+East Timor / Timor-Leste 2
+
+? Oceans of the world | Name any of the five oceans.
+Pacific 78
+Atlantic 76
+Indian 55
+Arctic 48
+Southern / Antarctic 22
+
+? The Great Lakes | Name any of the five Great Lakes of North America.
+Superior 34
+Michigan 32
+Huron 26
+Erie 25
+Ontario 30
+
+? Countries on the equator | Name any country the equator passes through (land or territorial waters).
+Ecuador 48
+Brazil 31
+Kenya 22
+Indonesia 13
+Colombia 12
+Democratic Republic of the Congo / DR Congo / DRC 9
+Uganda 11
+Somalia 6
+Gabon 4
+Republic of the Congo / Congo 4
+Kiribati 1
+Maldives 2
+Sao Tome and Principe / Sao Tome 0
+
+? Scottish cities | Name any of Scotland's eight cities.
+Edinburgh 66
+Glasgow 64
+Aberdeen 42
+Dundee 35
+Inverness 18
+Perth 12
+Stirling 11
+Dunfermline 2
+
+[ent] Film & TV
+
+? Studio Ghibli films | Name any feature film made by Studio Ghibli.
+Spirited Away 52
+My Neighbor Totoro / My Neighbour Totoro / Totoro 40
+Howl's Moving Castle 38
+Princess Mononoke 30
+Kiki's Delivery Service 22
+Ponyo / Ponyo on the Cliff by the Sea 18
+Grave of the Fireflies 15
+Castle in the Sky / Laputa 10
+The Boy and the Heron 9
+The Wind Rises 6
+Arrietty / The Secret World of Arrietty 6
+Porco Rosso 5
+Whisper of the Heart 3
+The Cat Returns 3
+The Tale of the Princess Kaguya / Princess Kaguya 2
+When Marnie Was There 2
+Nausicaa of the Valley of the Wind / Nausicaa 4
+Tales from Earthsea 1
+From Up on Poppy Hill 1
+Pom Poko 1
+Only Yesterday 0
+Ocean Waves 0
+My Neighbors the Yamadas / My Neighbours the Yamadas 0
+Earwig and the Witch 0
+The Red Turtle 0
+
+? Batman actors | Name any actor who has played Batman in a live-action film or TV series.
+Christian Bale 52
+Michael Keaton 38
+Ben Affleck 40
+Robert Pattinson 36
+George Clooney 30
+Adam West 22
+Val Kilmer 18
+Lewis Wilson 0
+Robert Lowery 0
+
+? Fellowship of the Ring | Name any of the nine members of the Fellowship in The Lord of the Rings.
+Frodo / Frodo Baggins 66
+Gandalf 60
+Aragorn / Strider 50
+Legolas 52
+Gimli 45
+Sam / Samwise / Samwise Gamgee 47
+Boromir 28
+Merry / Meriadoc 22
+Pippin / Peregrin 25
+
+? Disney princesses | Name any member of Disney's official Princess line-up.
+Cinderella 55
+Snow White 50
+Ariel 46
+Belle 44
+Jasmine 40
+Aurora / Sleeping Beauty 30
+Rapunzel 32
+Mulan 30
+Pocahontas 24
+Moana 26
+Tiana 18
+Merida 14
+Raya 6
+
+? Best Picture winners since 2000 | Name any film that won the Oscar for Best Picture, for films released from 2000 to 2024.
+Gladiator 34
+Oppenheimer 30
+The Lord of the Rings: The Return of the King / The Return of the King 22
+Parasite 20
+Slumdog Millionaire 18
+The King's Speech 14
+Chicago 10
+A Beautiful Mind 10
+Everything Everywhere All at Once 12
+The Departed 9
+No Country for Old Men 7
+Argo 7
+12 Years a Slave 8
+Moonlight 6
+The Shape of Water 6
+Green Book 5
+Million Dollar Baby 5
+The Artist 5
+Birdman 4
+Spotlight 3
+The Hurt Locker 4
+Nomadland 3
+CODA 2
+Crash 1
+Anora 2
+
+? Hogwarts houses | Name any of the four houses of Hogwarts.
+Gryffindor 80
+Slytherin 77
+Hufflepuff 60
+Ravenclaw 58
+
+? Simpsons family | Name any member of the Simpson family: Homer's household, his parents and his half-brother.
+Homer 72
+Bart 70
+Marge 66
+Lisa 64
+Maggie 50
+Abe / Grampa / Grandpa / Abraham 16
+Mona 3
+Herb / Herb Powell 1
+
+[music] Music
+
+? Spice Girls | Name any of the five Spice Girls, by nickname or real name.
+Posh / Posh Spice / Victoria Beckham / Victoria Adams 64
+Scary / Scary Spice / Mel B / Melanie Brown 44
+Sporty / Sporty Spice / Mel C / Melanie Chisholm 40
+Baby / Baby Spice / Emma Bunton 42
+Ginger / Ginger Spice / Geri Halliwell / Geri Horner 46
+
+? One Direction | Name any member of One Direction.
+Harry Styles 72
+Niall Horan 52
+Louis Tomlinson 46
+Liam Payne 47
+Zayn Malik 50
+
+? Queen band members | Name any of the four members of Queen's classic line-up.
+Freddie Mercury 82
+Brian May 42
+Roger Taylor 20
+John Deacon 12
+
+? ABBA | Name any of the four members of ABBA.
+Agnetha / Agnetha Faltskog 34
+Bjorn / Bjorn Ulvaeus 30
+Benny / Benny Andersson 30
+Anni-Frid / Frida / Anni-Frid Lyngstad 22
+
+? Sol-fa notes | Name any note in the do-re-mi scale (tonic sol-fa).
+Do / Doh 60
+Re / Ray 58
+Mi / Me 56
+Fa / Fah 52
+So / Sol / Soh 50
+La / Lah 48
+Ti / Te / Si 40
+
+[sport] Sport
+
+? Tennis Grand Slams | Name any of the four tennis Grand Slam tournaments.
+Wimbledon 85
+US Open 60
+Australian Open 64
+French Open / Roland Garros 58
+
+? Golf majors | Name any of the four men's golf majors.
+The Masters / Masters 56
+The Open / Open Championship / British Open 44
+US Open 36
+PGA Championship / PGA 22
+
+? Formula 1 teams 2025 | Name any team on the 2025 Formula 1 grid.
+Ferrari 70
+Mercedes 62
+Red Bull 64
+McLaren 52
+Aston Martin 34
+Williams 24
+Alpine 20
+Haas 15
+Racing Bulls / VCARB / RB 8
+Sauber / Kick Sauber / Stake 6
+
+? AFL clubs | Name any of the 18 clubs in the Australian Football League.
+Collingwood / Magpies 34
+Adelaide / Adelaide Crows / Crows 32
+Port Adelaide / Power 20
+Richmond / Tigers 26
+Carlton / Blues 25
+Essendon / Bombers 24
+Hawthorn / Hawks 22
+Geelong / Cats 23
+Sydney Swans / Swans / Sydney 22
+West Coast / West Coast Eagles / Eagles 18
+Brisbane Lions / Lions / Brisbane 17
+Fremantle / Dockers 14
+Melbourne / Demons 16
+North Melbourne / Kangaroos 12
+St Kilda / Saints 13
+Western Bulldogs / Bulldogs / Footscray 13
+Gold Coast / Suns / Gold Coast Suns 8
+GWS / Greater Western Sydney / Giants 7
+
+? Ways to be out in cricket | Name any way a batter can be given out in cricket.
+Bowled 60
+Caught 58
+LBW / Leg before wicket 52
+Run out 46
+Stumped 30
+Hit wicket 12
+Obstructing the field 3
+Timed out 2
+Handled the ball 2
+Hit the ball twice 1
+Retired out 1
+
+? European Cup winners | Name any club that has won the European Cup or the Champions League.
+Real Madrid 66
+Barcelona 52
+Liverpool 50
+Manchester United / Man United 48
+Bayern Munich / Bayern 44
+AC Milan / Milan 34
+Chelsea 30
+Inter Milan / Inter 22
+Juventus 22
+Manchester City / Man City 24
+Ajax 18
+Porto 12
+Nottingham Forest 8
+Borussia Dortmund / Dortmund 9
+Paris Saint-Germain / PSG 10
+Celtic 7
+Aston Villa 6
+Benfica 6
+Marseille 4
+PSV / PSV Eindhoven 3
+Feyenoord 2
+Hamburg 2
+Red Star Belgrade 1
+Steaua Bucharest / FCSB 1
+
+[science] Science & Nature
+
+? Elements beginning with B | Name any chemical element whose name begins with B.
+Boron 38
+Bromine 30
+Barium 22
+Beryllium 20
+Bismuth 14
+Berkelium 4
+Bohrium 2
+
+? Galilean moons | Name any of the four big moons of Jupiter that Galileo found.
+Europa 34
+Io 26
+Ganymede 30
+Callisto 18
+
+? Months with 31 days | Name any month of the year that has 31 days.
+January 52
+March 40
+May 38
+July 46
+August 44
+October 36
+December 50
+
+? Kinds of triangle | Name any kind of triangle, by its sides or by its angles.
+Equilateral 64
+Isosceles 58
+Scalene 40
+Right-angled / Right / Right angle 36
+Obtuse 14
+Acute 14
+
+? Polygons | Name any regular polygon with 3 to 12 sides (by its proper name).
+Triangle 52
+Square 44
+Pentagon 44
+Hexagon 46
+Octagon 42
+Heptagon / Septagon 16
+Decagon 14
+Nonagon / Enneagon 10
+Dodecagon 6
+Hendecagon / Undecagon 1
+
+[words] Words & Everyday
+
+? Cluedo suspects | Name any suspect from the classic board game Cluedo.
+Colonel Mustard / Mustard 52
+Miss Scarlett / Miss Scarlet / Scarlett 44
+Professor Plum / Plum 40
+Reverend Green / Mr Green / Green 30
+Mrs Peacock / Peacock 32
+Mrs White / White 22
+Dr Orchid / Orchid 1
+
+? Cluedo weapons | Name any of the six weapons in the classic game of Cluedo.
+Candlestick 46
+Dagger / Knife 34
+Rope 36
+Revolver / Gun 30
+Lead Piping / Lead Pipe 30
+Spanner / Wrench 26
+
+? Cluedo rooms | Name any of the nine rooms on the classic Cluedo board.
+Kitchen 44
+Library 38
+Ballroom 34
+Conservatory 32
+Study 28
+Lounge 24
+Dining Room 30
+Billiard Room 24
+Hall 18
+
+? One-point Scrabble letters | Name any letter worth one point in English Scrabble.
+E 38
+A 36
+I 22
+O 20
+S 22
+T 18
+R 16
+N 14
+L 12
+U 10
+
+? Roman numeral letters | Name any letter used in Roman numerals.
+I 60
+V 54
+X 56
+L 30
+C 34
+D 22
+M 32
+
+[gaming] Gaming
+
+? League champions beginning with V | Name any League of Legends champion whose name begins with V.
+Vayne 30
+Vi 28
+Veigar 26
+Viktor 26
+Vladimir 22
+Volibear 20
+Varus 22
+Vel'Koz / Velkoz 12
+Viego 18
+Vex 12
+
+? League champions beginning with T | Name any League of Legends champion whose name begins with T.
+Teemo 44
+Thresh 36
+Tristana 22
+Tryndamere 24
+Twisted Fate / TF 22
+Talon 16
+Twitch 18
+Taric 10
+Tahm Kench 12
+Trundle 10
+Taliyah 8
+
+? League champions beginning with M | Name any League of Legends champion whose name begins with M.
+Master Yi / Yi 38
+Miss Fortune / MF 34
+Malphite 28
+Morgana 26
+Mordekaiser 20
+Maokai 14
+Malzahar 16
+Milio 8
+Mel 6
+
+? League champions beginning with N | Name any League of Legends champion whose name begins with N.
+Nasus 34
+Nami 24
+Nautilus 22
+Nidalee 22
+Nocturne 18
+Neeko 12
+Nunu / Nunu & Willump / Nunu and Willump 18
+Naafiri 5
+Nilah 4
+
+? League dragons | Name any kind of dragon you can fight on Summoner's Rift.
+Infernal / Fire 40
+Ocean / Water 36
+Mountain / Earth 34
+Cloud / Air 30
+Elder 32
+Hextech 14
+Chemtech 10
+
+? Nintendo consoles | Name any games console made by Nintendo (handhelds count).
+Switch 62
+Wii 52
+Nintendo 64 / N64 38
+GameCube 32
+Game Boy 40
+DS / Nintendo DS 34
+3DS / Nintendo 3DS 22
+Wii U 18
+NES / Nintendo Entertainment System 22
+SNES / Super Nintendo 20
+Switch 2 / Nintendo Switch 2 20
+Game Boy Advance / GBA 14
+Game Boy Color 10
+2DS 3
+Virtual Boy 2
+Game & Watch / Game and Watch 2
+DSi 2
+
+? PlayStation consoles | Name any games console in Sony's PlayStation family (handhelds count).
+PlayStation 5 / PS5 60
+PlayStation 4 / PS4 52
+PlayStation 2 / PS2 40
+PlayStation 3 / PS3 38
+PlayStation / PS1 / PSX / PSOne 30
+PSP / PlayStation Portable 20
+PS Vita / PlayStation Vita / Vita 12
+PlayStation Portal / Portal 3
+PocketStation 0
+
+? Minecraft hostile mobs | Name any mob in Minecraft that attacks you on sight.
+Creeper 56
+Zombie 52
+Skeleton 46
+Spider 30
+Enderman 22
+Witch 18
+Blaze 14
+Ghast 14
+Slime 12
+Phantom 10
+Drowned 10
+Wither Skeleton 9
+Pillager 8
+Warden 12
+Husk 5
+Stray 5
+Magma Cube 6
+Guardian 5
+Elder Guardian 3
+Shulker 4
+Vindicator 4
+Evoker 4
+Ravager 4
+Vex 3
+Silverfish 4
+Endermite 2
+Hoglin 3
+Piglin Brute 2
+Zoglin 1
+Breeze 3
+Bogged 1
+Creaking 1
+Cave Spider 4
+Zombie Villager 3
+Ender Dragon 6
+Wither 6

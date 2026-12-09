@@ -29,6 +29,7 @@ RESULT_SECONDS = 2.6       # the majority answer stays on screen this long
 JUDGE_SECONDS = 8          # after a wrong guess, the others have this long to press "Count it"
 SOLVED_SECONDS = 4.5       # the card flips round for everyone
 WRONG_POINTS = 2
+HINT_POINTS = 3            # each hint you buy costs this (never below 0)
 FIRST_BONUS = [5, 3, 1]
 MAX_CUSTOM = 300
 ANSWERS = ("yes", "no", "maybe")
@@ -221,7 +222,7 @@ class WhoAmI(SeatedGame):
             "cards": cards, "idx": [0] * n, "done": [False] * n, "out": [""] * n,
             "score": [0] * n, "solvedCards": [[] for _ in range(n)],
             "qs": [0] * n, "qsTotal": [0] * n, "guesses": [0] * n, "wrong": [0] * n, "turns": [0] * n,
-            "notes": [[] for _ in range(n)],
+            "notes": [[] for _ in range(n)], "hintsUsed": [0] * n, "hintsTotal": [0] * n,
             "turn": random.randrange(n), "phase": "ask", "answers": {}, "question": "", "qn": 0,
             "until": None, "phaseUntil": None, "last": None, "guess": None, "counts": [], "solves": 0,
             "limit": int(s["options"]["time"]), "rule": s["options"]["rule"], "each": each,
@@ -273,7 +274,23 @@ class WhoAmI(SeatedGame):
         s["out"][seat] = why
         s["idx"][seat] = len(s["cards"][seat])
 
+    def _hints(self, s, seat):
+        """The hints there are for this seat's card, easiest last: the pack (if it's kept secret), the shape of
+        the name, then the first letters."""
+        card = self._card(s, seat)
+        words = re.findall(r"[^\s]+", card["name"])
+        out = []
+        if s["options"].get("hint") == "no":
+            out.append(f"Your card is from {card['packName']}.")
+        sizes = ", ".join(str(len(re.sub(r"[^\w]", "", w))) for w in words)
+        out.append(f"{len(words)} word{'s' if len(words) != 1 else ''}: {sizes} letters." if len(words) > 1
+                   else f"One word, {sizes} letters.")
+        firsts = " ".join(w[0].upper() + "_" * max(0, len(re.sub(r"[^\w]", "", w)) - 1) for w in words)
+        out.append(f"It starts like this: {firsts}")
+        return out
+
     def _next_card(self, room, s, seat):
+        s["hintsUsed"][seat] = 0
         s["notes"][seat] = []
         s["qs"][seat] = 0
         s["idx"][seat] += 1
@@ -431,6 +448,21 @@ class WhoAmI(SeatedGame):
                 s["phaseUntil"] = time.time() + JUDGE_SECONDS
             return None
 
+        if action == "hint":
+            if phase != "ask":
+                return "Wait for the answer first."
+            hints = self._hints(s, seat)
+            used = s["hintsUsed"][seat]
+            if used >= len(hints):
+                return "That's every hint for this card."
+            s["hintsUsed"][seat] = used + 1
+            s["hintsTotal"][seat] += 1
+            s["score"][seat] = max(0, s["score"][seat] - HINT_POINTS)
+            s["notes"][seat].append({"q": hints[used], "a": "hint"})
+            del s["notes"][seat][:-30]
+            self._log(s, f"{self.seat_name(room, s, seat)} bought a hint (-{HINT_POINTS}).", "neutral")
+            return None
+
         if action == "giveup":
             if phase not in ("ask",):
                 return "Wait a moment."
@@ -447,6 +479,7 @@ class WhoAmI(SeatedGame):
     def _after_solved(self, room, s):
         seat = s["turn"]
         if s.pop("gaveUp", False):
+            s["hintsUsed"][seat] = 0
             s["notes"][seat] = []
             s["qs"][seat] = 0
             s["idx"][seat] += 1
@@ -532,6 +565,8 @@ class WhoAmI(SeatedGame):
                 "cards": cards, "idx": idx, "done": s["done"][i], "out": s["out"][i], "score": s["score"][i],
                 "qs": s["qs"][i], "qsTotal": s["qsTotal"][i], "guesses": s["guesses"][i], "wrong": s["wrong"][i],
                 "turns": s["turns"][i], "notes": s["notes"][i][-12:],
+                "hints": s.get("hintsUsed", [0] * n)[i], "hintsTotal": s.get("hintsTotal", [0] * n)[i],
+                "hintsLeft": (len(self._hints(s, i)) - s["hintsUsed"][i]) if "hintsUsed" in s and not s["done"][i] else 0,
             })
         guess = dict(s["guess"]) if s.get("guess") else None
         if guess and s["phase"] == "judge" and seat == s["turn"]:
