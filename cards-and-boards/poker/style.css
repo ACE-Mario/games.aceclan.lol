@@ -184,3 +184,40 @@ body.stage-fit.in-stage .hole-fan .pcard { --w: 80px !important; }
 .pk-stats thead th { font-weight: 600; opacity: .7; font-size: .75rem; }
 .pk-stats tbody th { text-align: left; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-stats tr.won th { color: var(--gold); }
+
+/* ==== Dec 9 look: a proper card room. One warm lamp over a thick padded rail; matte plates, no glows. ==== */
+body.game-poker.in-stage {
+  --stage-bg:
+    radial-gradient(ellipse 46% 42% at 50% 46%, rgba(255, 226, 170, .085), transparent 72%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 50%, rgba(0, 0, 0, .6)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #17151a, #0c0b0e);
+}
+body.game-poker .table::before {                 /* thick padded leather rail on a walnut trim */
+  inset: calc(12% - 34px) calc(10% - 34px);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 10%, rgba(255, 255, 255, .07), transparent 60%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, .45), transparent 60%),
+    linear-gradient(180deg, #2a2226, #151014 70%);
+  box-shadow: 0 0 0 4px #3a2414, 0 0 0 6px #120904, 0 30px 70px rgba(0, 0, 0, .7), inset 0 2px 0 rgba(255, 255, 255, .06), inset 0 -8px 18px rgba(0, 0, 0, .5);
+}
+body.game-poker .table::after { inset: calc(12% - 17px) calc(10% - 17px); border: 1px dashed rgba(217, 178, 90, .32); }
+body.game-poker .felt {
+  border: 0;
+  box-shadow: 0 0 0 3px #3a2414, 0 0 0 4px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .04), inset 0 0 90px rgba(0, 0, 0, .55), inset 0 14px 30px rgba(0, 0, 0, .35);
+}
+body.game-poker .felt::after { border: 1.5px solid rgba(244, 232, 205, .16); box-shadow: none; }
+body.game-poker .board-cards .pcard.blank { border: 1.5px solid rgba(244, 232, 205, .16); background: rgba(0, 0, 0, .1); }
+body.game-poker .pot-text { color: #efe3c4; }
+body.game-poker .plate { background: rgba(20, 18, 24, .94); border-color: rgba(255, 255, 255, .09); backdrop-filter: none; box-shadow: 0 8px 18px rgba(0, 0, 0, .5); }
+body.game-poker .pseat.turn .plate { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 8px 18px rgba(0, 0, 0, .5); }
+body.game-poker .pseat.mine .plate { border-color: rgba(217, 178, 90, .5); }
+body.game-poker .pseat.won .plate { background: #2a2416; box-shadow: 0 0 0 2px var(--gold), 0 8px 18px rgba(0, 0, 0, .5); }
+body.game-poker .chip-tag.blind { background: #2b2734; color: #e9e4f5; border: 1.5px solid rgba(255, 255, 255, .25); }
+body.game-poker .bet { background: rgba(10, 9, 12, .8); border-color: rgba(217, 178, 90, .55); }
+body.game-poker .pot-text.result { background: #e2c47a; border-color: #f3e2b4; box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
+body.game-poker.in-stage .action-bar, body.game-poker.in-stage #afterBar {
+  background: rgba(18, 16, 22, .96); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 14px 34px rgba(0, 0, 0, .55);
+}
+body.game-poker .pk-odds-btn.on { box-shadow: none; }
+body.game-poker .pk-stats { background: rgba(18, 16, 22, .9); }

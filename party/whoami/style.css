@@ -177,3 +177,47 @@ body.wa-page.in-stage .status-main { font-size: 1.35rem; }
 .wa-quick .chip:hover, .wa-quick .chip:focus-visible { background: rgba(242,182,50,.18); border-color: #f2b632; outline: none; }
 .wa-notes li.hint { background: rgba(167,139,250,.12); }
 .wa-notes li.hint b { color: #c4b5fd; }
+
+/* ==== Dec 9 restyle ("matte game night"): a warm, low-lit lounge; flat panels; the sticky notes are the colour ==== */
+body.wa-page { --stage-bg:
+  radial-gradient(ellipse 60% 40% at 50% 0%, rgba(242,182,50,.07), transparent 70%),
+  linear-gradient(180deg, #1a1720, #0e0d12); }
+.wa-note { box-shadow: 0 6px 12px rgba(0,0,0,.4); }
+.wa-note.back { background: repeating-linear-gradient(45deg, #23202e 0 8px, #1d1a27 8px 16px); }
+.wa-note.back b { text-shadow: none; color: var(--gold); }
+.wa-note.solved { outline-color: var(--good, #3fbf7f); }
+.wa-face { background: var(--av); border-width: 3px; box-shadow: 0 4px 10px rgba(0,0,0,.45); text-shadow: none; }
+.wa-head.asking { background: color-mix(in srgb, var(--gold) 9%, transparent); }
+.wa-head.asking .wa-face { box-shadow: 0 0 0 4px var(--gold), 0 4px 10px rgba(0,0,0,.45); }
+.wa-head.me .wa-name, .wa-who b, .wa-guess b, .wa-final h3, .wa-final li b, .wa-stats b { color: var(--gold); }
+.wa-tag { background: color-mix(in srgb, var(--good, #45c58a) 16%, transparent); color: var(--good, #7ee0ad); }
+.wa-said.yes { background: #2f9e64; } .wa-said.no { background: #d6454b; } .wa-said.maybe { background: #c9971f; }
+.wa-pips i { background: var(--surface-3, rgba(255,255,255,.15)); }
+.wa-pips i.ok { background: var(--good, #3fbf7f); }
+/* Spotlight desk: one flat panel. */
+.wa-spot { background: var(--surface-1, #14141b); border-color: var(--line); border-radius: var(--r-lg, 18px); box-shadow: var(--shadow-2, 0 18px 40px rgba(0,0,0,.45)); padding: 18px 20px; }
+.wa-q { font-size: 1.6rem; }
+.wa-tally span { background: var(--surface-2, rgba(255,255,255,.08)); border: 1px solid var(--line); }
+.wa-tally .yes { color: #7fd8a8; } .wa-tally .no { color: #ff8d92; } .wa-tally .maybe { color: #eac86a; }
+.wa-stamp.yes { color: var(--good, #3fbf7f); }
+.wa-points { color: var(--good, #3fbf7f); }
+.wa-notes li, .wa-final li { background: var(--surface-2, rgba(255,255,255,.05)); }
+.wa-final li:first-child { background: color-mix(in srgb, var(--gold) 12%, var(--surface-2, #1b1b24)); box-shadow: inset 3px 0 0 var(--gold); }
+.wa-timer { background: var(--surface-3, rgba(255,255,255,.08)); height: 6px; }
+.wa-timer i { background: var(--gold); }
+.wa-timer i.low { background: var(--red); }
+.wa-lobby { background: var(--surface-1, rgba(20,16,30,.85)); border-color: var(--line); border-radius: var(--r-lg, 18px); box-shadow: var(--shadow-2, none); }
+.wa-lobby p { color: var(--text-2, #d7d0e6); }
+.wa-logo h2 { color: var(--gold); }
+.wa-custom textarea, .wa-row input { background: var(--surface-2, #13111b); border-color: var(--line); border-radius: var(--r, 10px); }
+/* Answer buttons: big flat tiles with a pressable bottom edge. */
+.wa-ans { border-radius: var(--r-lg, 16px); box-shadow: 0 5px 0 rgba(0,0,0,.35), 0 10px 18px rgba(0,0,0,.3); }
+.wa-ans.yes { background: #2f9e64; }
+.wa-ans.no { background: #d6454b; }
+.wa-ans.maybe { background: #c9971f; }
+.wa-ans:hover { filter: brightness(1.06); }
+.wa-ans:active, .wa-ans.on { box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 0 0 3px #eceaf3; }
+.wa-hint { color: var(--text-2, #d7d0e6); }
+.wa-quick .chip { background: var(--surface-2, rgba(255,255,255,.06)); border-color: var(--line); }
+.wa-quick .chip:hover, .wa-quick .chip:focus-visible { background: var(--surface-3, rgba(242,182,50,.18)); border-color: var(--line-strong, #f2b632); }
+.wa-notes li.hint { background: color-mix(in srgb, var(--accent) 10%, var(--surface-2, #1b1b24)); }

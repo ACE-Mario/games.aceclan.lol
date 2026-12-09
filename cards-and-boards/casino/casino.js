@@ -411,12 +411,16 @@ window.Casino = (() => {
     el.style.transformOrigin = "";
     const W = st.clientWidth, H = st.clientHeight;
     if (!W || !H) return;
-    const w = Math.max(el.scrollWidth, el.offsetWidth), h = Math.max(el.scrollHeight, el.offsetHeight);
+    // Margins count too: a framed table (look.css) keeps clear of the status banner with its top margin.
+    const cs = getComputedStyle(el), mt = parseFloat(cs.marginTop) || 0, mb = parseFloat(cs.marginBottom) || 0;
+    const w = Math.max(el.scrollWidth, el.offsetWidth), h = Math.max(el.scrollHeight, el.offsetHeight) + mt + mb;
     const k = Math.min(1, W / w, H / h);
     st.classList.toggle("fitted", k < 1);
     if (k < 0.995) {
       el.style.transformOrigin = "50% 0";
-      el.style.transform = `translateY(${Math.max(0, (H - h * k) / 2)}px) scale(${k})`;
+      el.style.transform = `translateY(${Math.max(0, (H - h * k) / 2) + mt * k - mt}px) scale(${k})`;
+    } else if (mt && H > h + 1) {
+      el.style.transform = `translateY(${(H - h) / 2}px)`;   // a framed table sits in the middle of the room
     }
   }
   function queueFit() { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitNow); } }

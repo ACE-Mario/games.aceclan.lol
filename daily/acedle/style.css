@@ -187,3 +187,77 @@
 /* Dec 9: Stats / Past buttons by the title, practice banner. */
 .top h1 .dk-tools { display: inline-flex; vertical-align: middle; margin-left: 8px; position: relative; top: -4px; }
 main.acedle > .dk-practice { margin-top: 14px; }
+
+/* ==== Dec 9 restyle ("matte game night") ==== */
+.acedle { max-width: 940px; padding-top: 0; }
+.acedle .top { padding-top: 54px; margin-bottom: 18px; align-items: flex-end; }
+@media (max-width: 560px) { .acedle .top { padding-top: 42px; } main.acedle .top::before { top: 20px; } }
+.scorebox { padding: 10px 16px; border-radius: var(--r, 12px); background: var(--surface-1, var(--card)); border: 1px solid var(--line); box-shadow: var(--shadow-1, none); }
+.scorebox b { font-size: 2.3rem; font-variant-numeric: tabular-nums; }
+.scorebox > span { font-size: .8rem; text-transform: uppercase; letter-spacing: 1.5px; }
+
+/* Stage strip: quiet chips, the current one lit in gold, results along the bottom edge. */
+.stages { gap: 6px; }
+.stages li {
+  background: var(--surface-1, var(--card)); border: 1px solid var(--line); border-radius: var(--r, 10px); padding: 9px 4px 8px;
+  transition: background var(--dur-1, .12s), border-color var(--dur-1, .12s);
+}
+.stages li .ic { font-size: 1.25rem; margin-bottom: 2px; }
+.stages li.current { border-color: color-mix(in srgb, var(--dg) 70%, transparent); background: color-mix(in srgb, var(--dg) 10%, var(--surface-1, var(--card))); box-shadow: none; color: var(--text); }
+.stages li.won { border-color: var(--line); box-shadow: inset 0 -3px 0 var(--good, #45c58a); }
+.stages li.won .pt { color: var(--good, #45c58a); }
+.stages li.lost { border-color: var(--line); box-shadow: inset 0 -3px 0 var(--red); }
+.stages li.locked { opacity: .45; }
+.stages li[data-key]:hover, .breakdown li[data-key]:hover { filter: none; background: var(--surface-2, var(--card2)); }
+.stages li.viewing { box-shadow: 0 0 0 2px var(--line-strong, var(--text)) inset; }
+.stages li.won.viewing { box-shadow: 0 0 0 2px var(--line-strong, var(--text)) inset, inset 0 -3px 0 var(--good, #45c58a); }
+
+.stage h2, .finish h2 { font-size: 1.8rem; }
+.stage .how { color: var(--muted); }
+.stage .result { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); padding: 14px 16px; }
+.stage .result.won { border-color: color-mix(in srgb, var(--good, #45c58a) 55%, transparent); }
+.stage .result.lost { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+
+/* Word tiles + keyboard. */
+.wrow { grid-template-columns: repeat(5, 58px); }
+.tile { width: 58px; height: 58px; border-radius: 8px; background: var(--surface-2, var(--bg2)); border-color: var(--line-strong, var(--line)); }
+.tile.filled { border-color: rgba(255,255,255,.3); }
+.tile.g, .key.g { background: #3e9d63; border-color: #3e9d63; }
+.tile.y, .key.y { background: #d2a640; border-color: #d2a640; color: #17140c; }
+.tile.x, .key.x { background: #2c2c37; border-color: #2c2c37; color: #a9a7b6; }
+.key { background: var(--surface-3, var(--card2)); border: 0; border-radius: 7px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.key:hover { filter: brightness(1.12); }
+.key:active { translate: 0 1px; box-shadow: none; }
+@media (max-width: 420px) { .wrow { grid-template-columns: repeat(5, 48px); } .tile { width: 48px; height: 48px; } }
+
+/* Pickers, clue tables, pictures. */
+.pick input { padding: 13px 14px; border-radius: var(--r, 10px); background: var(--surface-2, var(--bg2)); }
+.pick input:focus { border-color: var(--dg); }
+.pick ul { background: var(--surface-2, var(--card2)); border-color: var(--line-strong, var(--line)); border-radius: var(--r, 10px); box-shadow: var(--shadow-2, none); }
+.pick li.on, .pick li:hover { background: var(--surface-3, rgba(124,58,237,.35)); }
+.guessed .g { background: var(--surface-2, var(--bg2)); border-color: color-mix(in srgb, var(--red) 50%, transparent); border-radius: 999px; padding-right: 12px; }
+.guessed .g.ok { border-color: color-mix(in srgb, var(--good, #45c58a) 60%, transparent); }
+.guessed img { border-radius: 50%; }
+.clues table { border-spacing: 5px; }
+.clues td { background: #2c2c37; border-radius: 8px; height: 56px; }
+.clues td.g { background: #3e9d63; }
+.clues td.y { background: #d2a640; color: #17140c; }
+.clues td.x { background: #2c2c37; color: #c9c7d4; }
+.clues td.who img { width: 56px; height: 56px; border-radius: 8px; }
+.key-legend i { border-radius: 4px; }
+.picture .frame { width: 168px; height: 168px; border-radius: var(--r-lg, 16px); background: #0b0b10; box-shadow: 0 0 0 1px var(--line-strong, var(--line)), inset 0 0 40px rgba(0,0,0,.5); border: 0; }
+.picture .splash { border-radius: var(--r-lg, 14px); border: 0; box-shadow: 0 0 0 1px var(--line-strong, var(--line)), var(--shadow-2, none); }
+.picture .splash.weapon { background-color: #262633; }
+.hints li { background: var(--surface-2, var(--bg2)); }
+.picture .lore { background: var(--surface-2, var(--bg2)); border-left-color: var(--dg); border-radius: 0 var(--r, 10px) var(--r, 10px) 0; font-size: 1.05rem; }
+.emoji span { background: var(--surface-2, var(--bg2)); border-radius: var(--r-lg, 14px); }
+
+/* Finish + leaderboard. */
+.finish .big { font-size: 3.4rem; font-variant-numeric: tabular-nums; }
+.breakdown li { background: var(--surface-2, var(--bg2)); border-radius: var(--r-sm, 8px); }
+.tabs button { background: transparent; border-color: var(--line-strong, var(--line)); border-radius: 999px; padding: 6px 12px; }
+.tabs button.on { background: var(--surface-3, var(--purple)); border-color: var(--surface-3, var(--purple)); color: var(--text); }
+.lb tr.me td { background: color-mix(in srgb, var(--dg) 10%, transparent); }
+.lb td.p { color: var(--gold); }
+.stage .key-bonus { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); }
+.call { background: var(--surface-1, rgba(255,255,255,.03)); border-color: var(--line); }
