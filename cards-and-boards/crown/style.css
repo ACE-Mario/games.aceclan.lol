@@ -267,3 +267,8 @@ body:not(.in-stage) .cq-stage { --bs: min(80vw, 600px); }
 .cq-summary tbody th { text-align: left; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .cq-summary td.perfect { color: #69db7c; font-weight: 700; }
 .cq-summary tr.won th { color: var(--gold); }
+
+/* ==== Dec 9 look: matte. Question cards sit on a plain shadow (no coloured halo); the tray waits with a still gold ring. ==== */
+.cq-card { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 80%, #000), 0 0 0 6px rgba(255,255,255,.1), 0 30px 60px rgba(0,0,0,.6); }
+.cq-tray:not(:disabled) { animation: none; box-shadow: 0 0 0 8px #6b5418, 0 0 0 10px #241a05, 0 0 0 12px var(--gold), 0 16px 30px rgba(0,0,0,.55), inset 0 8px 20px rgba(0,0,0,.45); }
+.cq-turn.mine { text-shadow: none; }

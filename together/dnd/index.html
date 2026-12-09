@@ -8,16 +8,14 @@
 <script src="../../shared/discord-game.js?v=20261208p"></script>
 <title>ACE Tabletop</title>
 <meta name="description" content="ACE Clan's online table for tabletop roleplaying: shared battle maps with tokens and fog of war, dice, initiative, character sheets and DM notes.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../shared/site.css?v=20261123">
-<link rel="stylesheet" href="../../shared/room.css?v=20261208w">
-<link rel="stylesheet" href="../../shared/fx.css?v=20261123">
+<link rel="stylesheet" href="../../shared/site.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/room.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="style.css?v=20261208pt">
 <link rel="stylesheet" href="charsheet.css?v=20261208cs">
+<link rel="stylesheet" href="look.css?v=20261209">
 </head>
-<body>
+<body class="tt-page">
 <header class="sitebar">
   <div class="wrap sitebar-inner">
     <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
@@ -27,9 +25,36 @@
 
 <main id="startView" class="wrap start">
   <section class="start-hero">
+    <div>
+    <p class="ace-eyebrow">Live battle map</p>
     <h1>ACE Tabletop</h1>
     <p class="muted">A live battle map for your roleplaying campaign: tokens with health, fog of war, walls and doors,
       and a ruler, all live for the whole party.</p>
+    </div>
+    <svg class="start-art tt-hero-art" viewBox="0 0 320 210" aria-hidden="true">
+      <defs>
+        <pattern id="ttg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#6b5232" stroke-opacity=".28" stroke-width="1"/></pattern>
+        <radialGradient id="ttp" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#efe0bd"/><stop offset="1" stop-color="#c9b083"/></radialGradient>
+      </defs>
+      <g transform="rotate(-3 160 105)">
+        <rect x="16" y="14" width="288" height="182" rx="6" fill="url(#ttp)"/>
+        <rect x="16" y="14" width="288" height="182" rx="6" fill="url(#ttg)"/>
+        <path d="M36 34h120v60h-40v44H36zM176 34h108v104h-60v38h-48z" fill="#3a2c1d" fill-opacity=".12" stroke="#2b2015" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M116 112h60" stroke="#2b2015" stroke-width="5"/><rect x="138" y="106" width="16" height="12" fill="#8a5a2b" stroke="#2b2015" stroke-width="2"/>
+        <rect x="36" y="138" width="80" height="38" fill="#141210" fill-opacity=".55"/>
+        <rect x="224" y="138" width="60" height="38" fill="#141210" fill-opacity=".55"/>
+        <circle cx="76" cy="64" r="11" fill="#3f8a55" stroke="#f3ead6" stroke-width="2.5"/>
+        <circle cx="100" cy="84" r="11" fill="#4a69b8" stroke="#f3ead6" stroke-width="2.5"/>
+        <circle cx="236" cy="70" r="11" fill="#a8323a" stroke="#f3ead6" stroke-width="2.5"/>
+        <rect x="229" y="91" width="14" height="5" rx="2" fill="#a8323a"/>
+        <path d="M100 84 L222 72" stroke="#8e6a33" stroke-width="2" stroke-dasharray="4 4"/>
+      </g>
+      <g transform="translate(262 150) rotate(12)">
+        <path d="M0-30 26-15v30L0 30-26 15v-30z" fill="#7a1f26" stroke="#2a0b0e" stroke-width="2"/>
+        <path d="M0-30 0-8 26-15M0-8-26-15M0-8-16 18 16 18z M-26 15-16 18M26 15 16 18M0 30-16 18M0 30 16 18" fill="none" stroke="#e0b354" stroke-opacity=".55" stroke-width="1.2"/>
+        <text x="0" y="10" text-anchor="middle" font-family="EB Garamond, Georgia, serif" font-weight="700" font-size="15" fill="#f3e6c8">20</text>
+      </g>
+    </svg>
   </section>
   <div class="start-grid">
     <div class="start-col">

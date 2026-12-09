@@ -176,3 +176,23 @@ body.stage-fit .help-text { display: none; }
 body.stage-fit.in-stage .status { padding: 6px 22px 8px; }
 body.stage-fit.in-stage .status-main { font-size: 1.4rem; }
 body.stage-fit .hand { padding-top: 16px; min-height: 0; }
+
+/* ==== Dec 9 look: the felt sits on a dark walnut games table under one warm lamp. Matte plates, no glows. ==== */
+body.game-canasta.in-stage {
+  --stage-bg:
+    radial-gradient(ellipse 50% 46% at 50% 44%, rgba(255, 224, 168, .09), transparent 72%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 48%, rgba(0, 0, 0, .62)),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .22) 0 2px, transparent 2px 180px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23w)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #2a1c15, #150e0b);
+}
+body.game-canasta .ctable {
+  box-shadow: 0 0 0 14px #231a1c, 0 0 0 15px rgba(217, 178, 90, .28), 0 0 0 18px #171114, 0 0 0 21px #3a2414, 0 0 0 23px #120904,
+    0 30px 70px rgba(0, 0, 0, .7), inset 0 0 80px rgba(0, 0, 0, .55);
+}
+body.game-canasta .ctable .other { background: rgba(20, 18, 24, .94); border-color: rgba(255, 255, 255, .09); }
+body.game-canasta .ctable .other.partner { background: rgba(36, 30, 20, .94); box-shadow: 0 8px 18px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(217, 178, 90, .4); }
+body.game-canasta .ctable .other.turn, body.game-canasta .other.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 8px 18px rgba(0, 0, 0, .45); }
+body.game-canasta .ctable button.meld:hover { box-shadow: 0 0 0 2px rgba(244, 232, 205, .6); }
+body.game-canasta .hand .pcard.can { box-shadow: 0 0 0 2px var(--gold), -2px 3px 8px rgba(0, 0, 0, .45); }
+body.game-canasta .ctable .side { border-style: solid; border-color: rgba(244, 232, 205, .12); }
