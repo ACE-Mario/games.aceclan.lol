@@ -113,3 +113,45 @@
   .scorebar .nums { gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .eq.on i, .choice.right, .choice.wrong { animation: none; } }
+
+/* ==== Dec 9 restyle ("matte game night") ==== */
+.voices { max-width: 700px; gap: 16px; }
+.play { gap: 18px; }
+.modes { background: var(--surface-2, var(--bg2)); }
+.modes button { letter-spacing: 1.5px; font-size: .82rem; padding: 7px 14px; transition: background var(--dur-1, .12s), color var(--dur-1, .12s); }
+.modes button.on { background: var(--surface-3, var(--card2)); color: var(--text); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.scorebar .nums b { color: var(--text); font-variant-numeric: tabular-nums; }
+.scorebar .nums span:first-child b { color: var(--gold); }
+/* The speaker: a big flat play disc with a quiet ring while it plays. */
+.listen { gap: 20px; padding: 18px; border-radius: var(--r, 12px); background: var(--surface-2, var(--bg2)); border: 1px solid var(--line); }
+.listen b { font-size: 1.6rem; }
+.listen div > span, .listen small { color: var(--muted); }
+.play-btn { width: 84px; height: 84px; background: var(--dg); color: #15151c; box-shadow: 0 6px 18px rgba(0,0,0,.4); transition: transform var(--dur-1, .12s), filter var(--dur-1, .12s); }
+.play-btn:hover { filter: brightness(1.08); transform: scale(1.03); }
+.play-btn.on { animation: vc-ring 1.4s ease-out infinite; }
+.play-btn.small { width: 40px; height: 40px; box-shadow: none; }
+@keyframes vc-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dg) 45%, transparent), 0 6px 18px rgba(0,0,0,.4); } 100% { box-shadow: 0 0 0 16px transparent, 0 6px 18px rgba(0,0,0,.4); } }
+.eq { height: 34px; gap: 4px; }
+.eq i { width: 5px; background: var(--dg); }
+.pick input { padding: 14px 16px; border-radius: var(--r, 10px); background: var(--surface-2, var(--bg2)); font-size: 1.05rem; }
+.pick input:focus { border-color: var(--dg); }
+.pick ul { background: var(--surface-2, var(--card2)); border-color: var(--line-strong, var(--line)); border-radius: var(--r, 10px); box-shadow: var(--shadow-2, none); }
+.pick li.on, .pick li:hover { background: var(--surface-3, var(--bg2)); }
+.tries span { background: var(--surface-2, var(--bg2)); border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--r-sm, 8px); padding: 8px; }
+.tries span.miss { border-style: solid; border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+.hints span { background: var(--surface-2, var(--bg2)); border: 1px solid var(--line); }
+.choice { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 12px); padding: 14px 8px 12px; }
+.choice:hover:not(:disabled) { border-color: var(--line-strong, var(--accent)); background: var(--surface-3, var(--bg2)); }
+.choice img { width: 72px; height: 72px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.choice.right { border-color: var(--good, #45c58a); background: color-mix(in srgb, var(--good, #45c58a) 16%, var(--surface-2, var(--bg2))); }
+.answer { padding: 14px; border-color: var(--line); }
+.answer.won { border-color: color-mix(in srgb, var(--good, #45c58a) 60%, transparent); }
+.answer.lost { border-color: color-mix(in srgb, var(--red) 60%, transparent); }
+.answer img { width: 72px; height: 72px; border-radius: 12px; }
+.kinds { border-top-color: var(--line); }
+.kinds input { accent-color: var(--dg); }
+.history { background: var(--surface-1, var(--card)); border-radius: var(--r-lg, 16px); padding: 16px 18px; }
+.history li { background: var(--surface-2, var(--bg2)); border-left-color: var(--good, #45c58a); }
+.history li.won em { color: var(--good, #45c58a); }
+@media (max-width: 520px) { .listen { padding: 14px; gap: 14px; } .play-btn { width: 70px; height: 70px; } }
+@media (prefers-reduced-motion: reduce) { .play-btn.on { animation: none; } }
