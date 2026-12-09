@@ -7,7 +7,7 @@
 //  - The draft is shown as a Hangout area "build-<code>" drawn by rooms/_data.js, so everyone building walks around in
 //    it together (the Hangout shows people in the same area). Edits change one item at a time, without rebuilding.
 //  - Saved rooms are listed by the server (rooms.json "server") and drawn by the same _data.js.
-import { CATALOG, TYPES, FIELDS, THEMES, propsOf, buildItem, place, removeItem, buildShell } from "../rooms/_data.js?v=20261208mc";
+import { CATALOG, TYPES, FIELDS, THEMES, propsOf, buildItem, place, removeItem, buildShell } from "../rooms/_data.js?v=20261209cl";
 import { readSchematic } from "./schematic.js?v=20261208mc";
 import { decode, groundLayers } from "../rooms/_vox.js?v=20261208mc";
 

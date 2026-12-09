@@ -17,7 +17,7 @@ export const THEMES = {
   stone:  { name: "Castle", floor: "#5b5e66", wall: "#43464d", trim: "#2b2d31", ceiling: "#2b2d31", sky: "#0d0e10", h: 6 },
   white:  { name: "Gallery", floor: "#d9dce1", wall: "#f3f4f6", trim: "#9aa0aa", ceiling: "#e9ebee", sky: "#1a1c20", h: 5, bright: true },
   space:  { name: "Space deck", floor: "#141a33", wall: "#0b0f22", trim: "#3bc9db", ceiling: false, sky: "#03040a", h: 4, stars: true },
-  grass:  { name: "Garden", floor: "#3f7d3a", wall: "#6b4f35", trim: "#4a3324", ceiling: false, sky: "#7fb2e5", h: 1.1, outdoor: true },
+  grass:  { name: "Garden", floor: "#3f7d3a", wall: "#6b4f35", trim: "#4a3324", ceiling: false, sky: "#c4d8e6", h: 1.1, outdoor: true },
 };
 
 const TAU = Math.PI * 2;
@@ -585,7 +585,10 @@ export function buildShell(kit, data, building) {
   try {
     // A Minecraft build is big and outdoors-ish: fog far away, so you can see the whole thing.
     kit.sky(T.sky, mc.length ? (T.outdoor ? [Math.max(70, w * 1.2), Math.max(200, w * 2.6)] : null) : T.outdoor ? [30, 90] : null);
-    kit.room({ w, d, h: T.h, floor: T.floor, wall: T.wall, trim: T.trim, ceiling: T.ceiling === false || building || mc.length ? false : T.ceiling });
+    const outdoorFloor = T.outdoor ? new kit.THREE.MeshStandardMaterial({ map: grassTex(kit, w, d), roughness: 1 }) : null;
+    kit.room({ w, d, h: T.h, floor: T.floor, floorMaterial: outdoorFloor || undefined, wall: T.outdoor ? "#7a7266" : T.wall, trim: T.outdoor ? "#5a544a" : T.trim,
+      ceiling: T.ceiling === false || building || mc.length ? false : T.ceiling, shine: T.outdoor ? 0 : undefined });
+    if (T.outdoor) outdoors(kit, w, d, T);
     if (mc.length && kit.bounds?.()) kit.bounds().h = Math.max(T.h, tall + 12);    // the camera can follow you up onto the roof
     kit.light({ type: "hemi", color: T.bright || T.outdoor ? "#ffffff" : "#d9ccff", ground: T.outdoor ? "#3f5f2a" : "#1a1424", intensity: T.bright || T.outdoor ? 1.6 : 1.25 });
     kit.light({ type: "ambient", color: "#ffffff", intensity: T.bright || T.outdoor ? 0.5 : 0.35 });
@@ -605,6 +608,68 @@ export function buildShell(kit, data, building) {
   for (const o of [...kit.root.children]) if (!before.has(o)) { kit.root.remove(o); group.add(o); }
   kit.root.add(group);
   return { group, blocks: blocks0, uses: [], doors: [], lights: [], local: { blocks: [], uses: [], doors: [] } };
+}
+
+// ---- The garden outdoors (and Minecraft builds): a soft sky all round, far hills, grass with some life in it -------------
+function grassTex(kit, w, d) {
+  const { THREE } = kit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d"), r = rnd(9);
+  g.fillStyle = "#4a7a3a"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1400; i++) {                     // blades and patches in a few greens
+    const x = r() * 256, y = r() * 256, k = r();
+    g.fillStyle = k < 0.33 ? "#3f6e32" : k < 0.66 ? "#558a42" : "#5f9449";
+    g.fillRect(x, y, 2 + r() * 3, 2 + r() * 3);
+  }
+  for (let i = 0; i < 14; i++) { g.fillStyle = "rgba(60,90,40,.25)"; g.beginPath(); g.arc(r() * 256, r() * 256, 10 + r() * 24, 0, TAU); g.fill(); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(w / 4, d / 4);
+  t.anisotropy = 8;
+  return t;
+}
+
+function outdoors(kit, w, d, T) {
+  const { THREE } = kit;
+  // a sky dome that follows the camera (so it's always behind everything), bright at the horizon, deeper overhead
+  const c = document.createElement("canvas");
+  c.width = 4; c.height = 256;
+  const g = c.getContext("2d"), grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, "#4f86c6"); grad.addColorStop(0.45, "#8fbbe6"); grad.addColorStop(0.497, "#d4e2ea"); grad.addColorStop(0.503, "#8fa47e"); grad.addColorStop(0.56, "#6f8a5a"); grad.addColorStop(1, "#5a7a48");
+  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(190, 24, 16), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  dome.renderOrder = -10;
+  dome.raycast = () => {};
+  dome.userData.noShadow = true;
+  kit.add(dome);
+  // far hills: a ring of soft low shapes just inside the dome, coloured like distance (they sit in the haze)
+  const hills = new THREE.Group();
+  const hm = new THREE.MeshBasicMaterial({ color: "#8aa08a", fog: false, depthWrite: false });
+  const hm2 = new THREE.MeshBasicMaterial({ color: "#7a9478", fog: false, depthWrite: false });
+  const r = rnd(5);
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * TAU + r() * 0.2, R = 170 + r() * 10, hh = 10 + r() * 16, ww = 40 + r() * 40;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2), i % 2 ? hm : hm2);
+    m.scale.set(ww, hh, ww * 0.4);
+    m.position.set(Math.cos(a) * R, -2, Math.sin(a) * R);
+    m.rotation.y = -a + Math.PI / 2;
+    m.renderOrder = -9;
+    hills.add(m);
+  }
+  hills.traverse(o => { o.raycast = () => {}; });
+  kit.add(hills);
+  const cam = kit.engine.camera;
+  kit.onFrame(() => { if (cam) { dome.position.set(cam.position.x, 0, cam.position.z); hills.position.copy(dome.position); } });
+  // a dry-stone wall cap and a gravel path round the inside of the walls
+  const cap = kit.mat("#8a8276"), gravel = kit.mat("#8a7f6c", { roughness: 1 });
+  for (const [x, z, ww, dd] of [[0, -d / 2 + 0.2, w, 0.5], [0, d / 2 - 0.2, w, 0.5], [-w / 2 + 0.2, 0, 0.5, d], [w / 2 - 0.2, 0, 0.5, d]]) {
+    kit.box({ x, z, y: (T.h || 1.1), w: ww, d: dd, h: 0.12, material: cap, shadow: false });
+    kit.rug({ x, z: z, w: ww === 0.5 ? 1.6 : ww - 1, d: dd === 0.5 ? 1.6 : dd - 1, material: gravel, y: 0.004 }).position[ww === 0.5 ? "x" : "z"] += (ww === 0.5 ? (x < 0 ? 1 : -1) : (z < 0 ? 1 : -1)) * 0.75;
+  }
 }
 
 // ---- The room module -------------------------------------------------------------------------------------------------
