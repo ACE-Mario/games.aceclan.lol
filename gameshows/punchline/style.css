@@ -372,7 +372,6 @@ body:not(.in-stage) .studio-lights { display: none; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 
 /* Room top sits in the studio */
-body.in-stage .status { background: linear-gradient(180deg, rgba(42,29,69,.95), rgba(20,14,36,.95)); box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 -3px 0 var(--hot), inset 0 1px 0 rgba(255,255,255,.08); }
 
 @media (max-width: 760px) {
   .show { padding: 14px; border-radius: 18px; }
