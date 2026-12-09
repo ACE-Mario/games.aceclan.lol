@@ -12,7 +12,7 @@
   };
   const fmt = n => Number(n || 0).toLocaleString("en-GB");
   const VOWELS = "AEIOU";
-  const COLORS = ["#e5484d", "#f2b632", "#3e7bfa", "#2fc178", "#9b5cf6", "#e8833a", "#ff6fae", "#20c5d4"];
+  const COLORS = ["#c8434f", "#d9a53a", "#3f6fd1", "#2f9e6a", "#7d55c9", "#c9722f", "#c25a8a", "#2a9aa8"];
   const WEDGE = 15;
 
   let api = null, S = null;

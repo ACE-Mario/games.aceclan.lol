@@ -364,7 +364,7 @@ export function makeDecor(kit, R, THREE) {
     fancyRug(p) {
       const w = p.w || 3, d = p.d || 2;
       const c = document.createElement("canvas");
-      c.width = 256; c.height = Math.round(256 * d / w);
+      c.width = 512; c.height = Math.round(512 * d / w);
       const g = c.getContext("2d"), W = c.width, H = c.height;
       g.fillStyle = p.color || "#6b2a30"; g.fillRect(0, 0, W, H);
       const bc = p.border || "#c89b3c";
