@@ -76,7 +76,7 @@ export function makeKit(engine, area) {
     /** Something that glows (neon tubes, screens, lamps). Not affected by lights; blooms a little via tone mapping. */
     glow(color, strength = 1) {
       const key = "glow" + color + strength;
-      if (!mats.has(key)) mats.set(key, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), toneMapped: strength <= 1 }));
+      if (!mats.has(key)) { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), toneMapped: strength <= 1 }); m.userData.glow = true; mats.set(key, m); }
       return mats.get(key);
     },
     /** A picture from a URL as a texture (repeat: [x, y] tiles it). */
@@ -172,6 +172,7 @@ export function makeKit(engine, area) {
         });
         shadows(o, p);
         g.add(o);
+        if (R.dress) R.dress(g); else (R.props ||= []).push(g);       // look.js: palette + a soft shadow underneath
         engine.shadowsChanged?.();
         if (p.solid && !p.block) kit.solid(g);
       }).catch(e => console.warn("Hangout: prop", name, e));
@@ -213,6 +214,7 @@ export function makeKit(engine, area) {
         root.add(ceiling);
       }
       R.bounds = { w, d, h };
+      R.shell = { floor, walls, ceiling };                            // look.js warms these
       const rough = floor.material.roughness ?? 0.85;               // carpets and rough floors barely reflect
       R.floor = { mesh: floor, w, d, shine: p.shine ?? (rough <= 0.6 ? 0.22 : rough <= 0.8 ? 0.1 : 0.04) };
       return { floor, walls, ceiling };
