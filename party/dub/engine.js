@@ -980,7 +980,8 @@ window.DubEngine = (() => {
       const lines = this.scene ? this.scene.lines : this.clip ? this.clip.lines : [];
       if (ov.subtitles !== false && !ov.lane) {
         const i = lines.findIndex(ln => t >= ln.t - 0.1 && t <= ln.t + ln.d + 0.3);
-        if (i >= 0 && lines[i].text) subtitle(g, lines[i].text, this.who(lines[i]), this.scene && this.scene.bg === "news" ? -64 : 0);
+        const said = i >= 0 ? this.lineText(i, lines[i]) : "";
+        if (said) subtitle(g, said, this.who(lines[i]), this.scene && this.scene.bg === "news" ? -64 : 0);
       }
       if (ov.lane) this.lane(g, t, ov.lane);
       if (ov.label) {
@@ -1003,6 +1004,12 @@ window.DubEngine = (() => {
         g.fillStyle = `rgba(255,70,85,${0.6 + 0.4 * Math.sin(t * 8)})`; g.beginPath(); g.arc(W - 46, 46, 14, 0, 7); g.fill();
         g.fillStyle = "#fff"; g.font = "700 26px Rajdhani, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right"; g.fillText("REC", W - 70, 47); g.textAlign = "left";
       }
+    }
+
+    // A gag dub's own words for line i (screen.script = { "0": "...", ... }), else the line as written.
+    lineText(i, ln) {
+      const own = this.script && this.script[String(i)];
+      return own || (ln && ln.text) || "";
     }
 
     who(ln) {
@@ -1039,7 +1046,7 @@ window.DubEngine = (() => {
         // words, lit as the line goes
         g.save(); rr(g, x0, y0 + 16, x1 - x0, h - 32, 14); g.clip();
         g.font = "700 30px Rajdhani, sans-serif"; g.textBaseline = "top";
-        const text = ln.text || (mine ? "(your line)" : "");
+        const text = this.lineText(i, ln) || (mine ? "(your line)" : "");
         const done = clamp01((t - ln.t) / ln.d);
         g.fillStyle = "rgba(255,255,255,.55)"; g.fillText(text, x0 + 16, y0 + 26);
         g.save(); g.beginPath(); g.rect(x0, y0, (x1 - x0) * done, h); g.clip(); g.fillStyle = "#ffd23f"; g.fillText(text, x0 + 16, y0 + 26); g.restore();

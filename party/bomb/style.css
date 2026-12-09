@@ -356,3 +356,28 @@ body.stage-open .bs-overlay { z-index: 38; }
 @media (prefers-reduced-motion: reduce) {
   .scope-run, .antenna-rod::after, .lb-clock, .needy.alarm, .bs-stage.struck, .bs-stage.boom { animation: none; }
 }
+
+/* Fuse Box + Dial Lock (Dec 8) */
+.fuse-row { width: 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px 2px; border-radius: 8px; background: #1c1e22; box-shadow: inset 0 2px 6px rgba(0,0,0,.6); }
+.fuse { display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .2s; }
+.fuse .fuse-cap { width: 70%; height: 6px; border-radius: 2px; background: var(--c); box-shadow: inset 0 -2px 0 rgba(0,0,0,.3); }
+.fuse .fuse-body { display: grid; place-items: center; width: 100%; padding: 6px 0; margin: 1px 0; border-radius: 3px; background: linear-gradient(180deg, #f3efe2, #cfc8b4); color: #222; }
+.fuse .fuse-body b { font: 700 1rem/1 var(--display); } .fuse .fuse-body small { font-size: .55rem; color: #555; }
+.fuse:hover:not(:disabled) { transform: translateY(-2px); }
+.fuse.out { transform: translateY(10px); opacity: .35; filter: grayscale(.7); }
+.fuse.out .fuse-body { background: repeating-linear-gradient(135deg, #8a857a 0 4px, #6e6a61 4px 8px); }
+.fuse-total { text-align: center; font-size: .78rem; color: #9aa0a8; margin: 4px 0; } .fuse-total b { color: #ffc53d; }
+.dial-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dial-code { font: 700 1.3rem/1 var(--display); letter-spacing: 4px; padding: 4px 10px; border-radius: 6px; background: #0f1a12; color: #7ee787; box-shadow: inset 0 0 0 1px #2b4a33; }
+.dial-set { display: flex; gap: 4px; } .dial-set i { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font: 700 .7rem/1 var(--display); font-style: normal; background: #2a2d33; color: #ccc; }
+.dial-set i.on { background: #30a46c; color: #fff; }
+.dial-row { display: flex; align-items: center; gap: 6px; }
+.dial-wrap { position: relative; display: grid; place-items: center; }
+.dial { width: 84px; height: 84px; }
+.dial .dial-face { transform: rotate(var(--r)); transition: transform .18s; }
+.dial .rim { fill: #2b2e34; stroke: #8b9099; stroke-width: 1.2; } .dial .hub { fill: #44484f; } .dial .ticks path { stroke: #d6d9de; stroke-width: .6; }
+.dial .mark { fill: #e5484d; }
+.dial-num { position: absolute; font: 700 1.05rem/1 var(--display); color: #fff; pointer-events: none; }
+.dial-btns { display: flex; flex-direction: column; gap: 6px; } .dial-btns .mbtn { padding: 6px 9px; }
+.dial-table b { min-width: 2ch; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .dial .dial-face, .fuse { transition: none; } }

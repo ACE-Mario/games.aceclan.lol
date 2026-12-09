@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="../../shared/site.css?v=20261129">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261129">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261205fit">
-<link rel="stylesheet" href="style.css?v=20261208w">
+<link rel="stylesheet" href="style.css?v=20261208g">
 </head>
 <body class="stage-desk stage-fit">
 <header class="sitebar">
@@ -63,7 +63,7 @@
 <main id="boardView" class="wrap layout" hidden>
   <section class="board-col" aria-label="Board">
     <div id="status" class="status" aria-live="polite">
-      <div class="status-main"><span id="turnText"></span></div>
+      <div class="status-main"><span id="turnText"></span><span id="turnClock" class="turn-clock" hidden></span></div>
       <div id="clueText" class="status-clue"></div>
     </div>
     <p id="youText" class="you-text only-online" hidden></p>
@@ -73,6 +73,7 @@
       <div class="score purple"><b id="purpleLeft">8</b><span>Purple left</span></div>
     </div>
     <div id="grid" class="grid"></div>
+    <div id="clueHistory" class="clue-history only-online" hidden><h3>Clues so far</h3><ol></ol></div>
     <p id="actionError" class="error" hidden></p>
     <div id="lobbyBar" class="lobby-bar" hidden>
       <p id="lobbyText" class="small"></p>
@@ -173,8 +174,13 @@
         <select id="roomPack"></select>
         <button id="newGame" class="btn" type="button">New game</button>
       </div>
+      <div class="row">
+        <label class="small muted" for="roomTimer">Turn clock</label>
+        <select id="roomTimer"><option value="0">No clock</option><option value="60">1 minute a turn</option>
+          <option value="90">90 seconds a turn</option><option value="120">2 minutes a turn</option><option value="180">3 minutes a turn</option></select>
+      </div>
       <button id="shuffleTeams" class="btn" type="button">Random teams for everyone</button>
-      <p class="muted small">New game deals a fresh board and keeps everyone's teams; press Start game when you're ready. Random teams splits everyone online into two teams and picks spymasters (only before the game starts).</p>
+      <p class="muted small">New game deals a fresh board (with the words and turn clock picked here) and keeps everyone's teams; press Start game when you're ready. Random teams splits everyone online into two teams and picks spymasters (only before the game starts).</p>
     </div>
 
     <div id="adminBox" class="box admin-box only-online" hidden>
@@ -270,9 +276,9 @@
 <script src="../../shared/live.js?v=20261130r"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261205fit"></script>
-<script src="words.js?v=20261130r"></script>
+<script src="words.js?v=20261208g"></script>
 <script src="local.js?v=20261129"></script>
-<script src="online.js?v=20261208w"></script>
+<script src="online.js?v=20261208g"></script>
 <script src="main.js?v=20261208w"></script>
 </body>
 </html>

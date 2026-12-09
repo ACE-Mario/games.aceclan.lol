@@ -4,10 +4,12 @@ The server is the referee: it deals the board, checks whose turn it is, and only
 key (which card belongs to which team) to spymasters. Operatives only ever learn a card's
 colour once it is revealed, so nobody can peek at the key from the browser.
 """
+import copy
 import os
 from .paths import game_dir
 import random
 import re
+import time
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORDS_JS = os.path.join(game_dir("agents"), "words.js")
@@ -16,6 +18,7 @@ TEAMS = ("red", "purple")
 NAMES = {"red": "Red", "purple": "Purple"}
 ROLES = ("spymaster", "operative")
 ROWS = "ABCDE"
+TIMERS = (0, 60, 90, 120, 180)   # seconds a team gets for its turn (0: no clock)
 
 
 def other(team):
@@ -49,6 +52,11 @@ class Agents:
         pack = str((options or {}).get("pack") or "")
         if pack not in packs:
             pack = old["pack"] if old and old.get("pack") in packs else "classic"
+        try:
+            timer = int((options or {}).get("timer", old.get("timer", 0) if old else 0))
+        except (TypeError, ValueError):
+            timer = 0
+        timer = timer if timer in TIMERS else 0
         words = random.sample(packs[pack]["words"], 25)
         first = random.choice(TEAMS)
         roles = [first] * 9 + [other(first)] * 8 + ["neutral"] * 7 + ["bomb"]
@@ -58,6 +66,7 @@ class Agents:
             "revealed": [], "turn": first, "clue": None, "left": None, "started": False,
             "log": [{"text": "New board dealt. Pick your teams, then the leader starts the game.", "kind": ""}],
             "winner": None, "reason": "", "history": [],
+            "timer": timer, "until": None, "marks": {}, "clues": [],
         }
 
     # ---- Seats ---------------------------------------------------------------------------
@@ -91,15 +100,19 @@ class Agents:
         del s["log"][:-80]
 
     def _remember(self, s):
-        snap = {k: (list(v) if isinstance(v, list) else v) for k, v in s.items() if k != "history"}
-        snap["log"] = [dict(e) for e in s["log"]]
+        snap = copy.deepcopy({k: v for k, v in s.items() if k != "history"})
         s["history"].append(snap)
         del s["history"][:-40]
+
+    def _clock(self, s):
+        s["until"] = time.time() + s["timer"] if s.get("timer") and s["started"] and not s["winner"] else None
 
     def _pass_turn(self, s, note=""):
         s["turn"] = other(s["turn"])
         s["clue"] = None
         s["left"] = None
+        s["marks"] = {}
+        self._clock(s)
         self._log(s, f"{note + ' ' if note else ''}{NAMES[s['turn']]}'s turn.", s["turn"])
 
     def _finish(self, s, winner, reason):
@@ -107,7 +120,18 @@ class Agents:
         s["reason"] = reason
         s["clue"] = None
         s["left"] = None
+        s["until"] = None
+        s["marks"] = {}
         self._log(s, f"{NAMES[winner]} wins. {reason}", winner)
+
+    def tick(self, room, now):
+        """The turn clock (if the leader set one): when it runs out, the turn passes."""
+        s = room.state
+        if not s.get("until") or not s.get("started") or s.get("winner") or now < s["until"]:
+            return False
+        self._remember(s)
+        self._pass_turn(s, f"Time's up for {NAMES[s['turn']]}.")
+        return True
 
     # ---- Actions -------------------------------------------------------------------------
     def handle(self, room, pid, action, data):
@@ -185,6 +209,7 @@ class Agents:
             prev = s["history"].pop()
             prev["history"] = s["history"]
             room.state = prev
+            self._clock(prev)
             self._log(room.state, f"{name} undid the last move.")
             return None
 
@@ -200,6 +225,7 @@ class Agents:
                 if not any(p.get("role") == "operative" for p in members):
                     return f"{NAMES[t]} needs at least one operative before you can start."
             s["started"] = True
+            self._clock(s)
             self._log(s, f"Game started. {NAMES[s['first']]} goes first with 9 agents.", s["first"])
             return None
 
@@ -236,6 +262,7 @@ class Agents:
             self._remember(s)
             s["clue"] = {"word": word, "num": shown}
             s["left"] = left
+            s.setdefault("clues", []).append({"team": team, "word": word, "num": shown, "picks": []})
             self._log(s, f"{name} ({NAMES[team]}) clue: {word.upper()} {shown}", team)
             return None
 
@@ -253,6 +280,9 @@ class Agents:
             self._remember(s)
             card = s["roles"][i]
             s["revealed"].append(i)
+            s.get("marks", {}).pop(str(i), None)
+            if s.get("clues"):
+                s["clues"][-1]["picks"].append({"word": s["words"][i], "role": card})
             word = s["words"][i].upper()
             what = {"neutral": "a bystander", "bomb": "the BOMB"}.get(card, f"{NAMES.get(card)}'s card")
             self._log(s, f"{name} ({NAMES[team]}) picked {word} ({coord(i)}): {what}", card)
@@ -268,6 +298,24 @@ class Agents:
                 s["left"] -= 1
                 if s["left"] <= 0:
                     self._pass_turn(s, "Out of guesses.")
+            return None
+
+        if action == "mark":                              # "I'm thinking this one": shows on the card for everyone
+            if team != s["turn"] or role != "operative":
+                return "Only the operatives whose turn it is can mark cards."
+            try:
+                i = int(data.get("index"))
+            except (TypeError, ValueError):
+                return "Pick a card."
+            if not 0 <= i < 25 or i in s["revealed"]:
+                return "That card is already revealed."
+            marks = s.setdefault("marks", {}).setdefault(str(i), [])
+            if pid in marks:
+                marks.remove(pid)
+            else:
+                marks.append(pid)
+            if not marks:
+                s["marks"].pop(str(i), None)
             return None
 
         if action == "end_turn":
@@ -297,4 +345,9 @@ class Agents:
             "log": s["log"][-60:], "canUndo": bool(s["history"]),
             "remaining": {t: self.left_for(s, t) for t in TEAMS},
             "lastRevealed": s["revealed"][-1] if s["revealed"] else None,
+            "timer": s.get("timer", 0),
+            "timeLeft": max(0.0, round(s["until"] - time.time(), 1)) if s.get("until") else None,
+            "marks": {i: [room.players.get(q, {}).get("name", "?") for q in m] for i, m in s.get("marks", {}).items()},
+            "myMarks": [int(i) for i, m in s.get("marks", {}).items() if pid in m],
+            "clues": s.get("clues", [])[-30:],
         }

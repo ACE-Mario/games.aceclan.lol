@@ -46,6 +46,27 @@ window.WORD_PACKS = {
     words: `astra breach brimstone chamber clove cypher deadlock fade gekko harbor iso jett kayo killjoy
       neon omen phoenix raze reyna sage skye sova tejo veto viper vyse waylay yoru`
   },
+  minecraft: {
+    name: "Minecraft",
+    words: `creeper zombie skeleton spider enderman blaze ghast wither slime witch villager pillager golem
+      wolf ocelot axolotl bee llama horse pig cow sheep chicken parrot dolphin turtle squid warden allay
+      diamond emerald redstone netherite obsidian bedrock gravel sand cobblestone glowstone lapis quartz copper
+      pickaxe shovel hoe sword trident bow crossbow shield elytra totem anvil furnace beacon hopper piston
+      lever torch lantern chest barrel bed boat minecart rail portal nether end village stronghold mineshaft
+      temple bastion fortress biome desert jungle swamp taiga badlands ocean river cave cliff mushroom
+      wheat carrot potato melon pumpkin cactus kelp bamboo sapling flower cake bread steak potion enchant
+      map compass clock spawner saddle lead name tag bell crafting smithing`
+  },
+  aussie: {
+    name: "Straya",
+    words: `kangaroo koala wombat emu platypus echidna dingo magpie cockatoo galah kookaburra crocodile
+      quokka possum goanna snake spider shark jellyfish thong ute barbie snag pavlova lamington vegemite
+      timtam meatpie sausage footy cricket netball surf beach reef outback desert bush gumtree eucalyptus
+      boomerang didgeridoo swag billy servo bottlo maccas arvo brekkie sunnies esky stubby schooner
+      pub sheila mate bogan tradie ranger stockman drover shearer farm station paddock cattle sheep
+      opera bridge harbour tram train ferry adelaide sydney melbourne perth brisbane darwin hobart canberra
+      uluru tasmania barossa vineyard wine heatwave bushfire flood drought cyclone fly mozzie sunscreen hat`
+  },
   aceclan: {
     name: "Good Luck",
     words: `lantern pickle glacier trumpet velvet cactus thunder biscuit compass jellyfish marble volcano saddle

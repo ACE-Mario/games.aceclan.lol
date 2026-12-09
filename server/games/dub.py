@@ -10,6 +10,10 @@ on everyone's screen at the same time, anonymous, one after another. Then everyo
 their own), and the results show who made which. Points: the auto score (up to 1000) plus 400 a vote, plus 200 for
 the crowd favourite.
 
+Gag dub (the "Script" option): before recording, everyone gets a writing phase to put their own words on every
+line (same timing, same characters). Each dub then plays with its own subtitles, so the room votes on the jokes as
+much as the voices. Lines left blank keep the original words.
+
 Scenes: ACE originals (dub/scenes.json, drawn live by dub/engine.js; written for ACE, no film or TV clips) and
 clan clips: short videos people in the room upload themselves (their own League clips, say), saved on the PC in
 server/saved/dub/clips/ (not git). The uploader marks the lines; the original voice on each line is what takes
@@ -40,6 +44,8 @@ CLIP_DIR = os.path.join(SAVE_DIR, "clips")
 TAKE_DIR = os.path.join(SAVE_DIR, "takes")
 
 INTRO_SECONDS = 6
+WRITE_PER_LINE = 25                # gag dub writing time: this much a line, between the two limits below
+WRITE_MIN, WRITE_MAX = 40, 120
 VOTE_SECONDS = 30
 RESULTS_SECONDS = 14
 SHOW_GAP = 1.6                     # seconds between dubs in the premiere
@@ -280,6 +286,7 @@ class Dub(SeatedGame):
             "rounds": [("3", "3 rounds"), ("2", "2 rounds"), ("4", "4 rounds"), ("5", "5 rounds"), ("1", "1 round")],
             "length": [("scene", "Whole scene (every line)"), ("line", "Quick fire (one line a round)")],
             "time": [("120", "2 minutes to record"), ("90", "90 seconds"), ("180", "3 minutes"), ("240", "4 minutes")],
+            "script": [("orig", "Say the lines as written"), ("write", "Gag dub: write your own lines first")],
         }
 
     # ---- Rounds ------------------------------------------------------------------------------------------------
@@ -320,7 +327,7 @@ class Dub(SeatedGame):
         s.update({
             "plan": plan, "round": 0, "limit": int(s["options"]["time"]), "scores": {p: 0 for p in s["seats"]},
             "phase": "intro", "until": time.time() + INTRO_SECONDS, "takes": {}, "done": [], "show": None,
-            "entries": [], "votes": {}, "last": [], "history": [],
+            "entries": [], "votes": {}, "last": [], "history": [], "scripts": {}, "wrote": [],
         })
         self._log(s, f"ACE Dub Off: {len(plan)} round{'s' if len(plan) > 1 else ''}. Warm up those voices!", "go")
         self._start_round(room, s, time.time())
@@ -345,11 +352,40 @@ class Dub(SeatedGame):
     def _start_round(self, room, s, now):
         s["round"] += 1
         s["takes"], s["done"], s["votes"], s["entries"], s["show"] = {}, [], {}, [], None
+        s["scripts"], s["wrote"] = {}, []
         s["cast"] = [p for p in s["seats"] if room.players.get(p, {}).get("role") == "player"]
         s["phase"] = "intro"
         s["until"] = now + INTRO_SECONDS
         r = self._cur(s)
         self._log(s, f"Round {s['round']}: {r['title']}.", "go")
+
+    def _gag(self, s):
+        return s["options"].get("script") == "write"
+
+    def _write(self, room, s, now):
+        r = self._cur(s)
+        s["phase"] = "write"
+        s["until"] = now + max(WRITE_MIN, min(WRITE_MAX, WRITE_PER_LINE * len(r["lines"]) + 15))
+
+    def _line_limit(self, s, i):
+        """How many characters fit on line i: about what can be said in its time."""
+        r = self._cur(s)
+        sc = self._scene_def(r)
+        try:
+            d = float(sc["lines"][i]["d"])
+        except (TypeError, KeyError, IndexError, ValueError):
+            d = 2.5
+        return max(18, min(90, int(d * 18)))
+
+    def _scene_def(self, r):
+        if not r:
+            return None
+        if r["kind"] == "clip":
+            return load_clip(r["scene"])
+        return next((x for x in scenes() if x["id"] == r["scene"]), None)
+
+    def _script_of(self, s, pid):
+        return s.get("scripts", {}).get(pid) or None
 
     def _record(self, room, s, now):
         s["phase"] = "record"
@@ -415,6 +451,8 @@ class Dub(SeatedGame):
         s["history"].append({"round": s["round"], "def": r,
                              "entries": [{"id": p, "name": self._name(room, p), "takes": s["takes"].get(p, {})}
                                          for p in s["entries"]]})
+        for h, p in zip(s["history"][-1]["entries"], s["entries"]):
+            h["script"] = self._script_of(s, p)
         s["phase"] = "results"
         s["until"] = now + RESULTS_SECONDS
         if rows and rows[0]["pts"]:
@@ -435,6 +473,11 @@ class Dub(SeatedGame):
     def _advance(self, room, s, now):
         ph = s["phase"]
         if ph == "intro":
+            if self._gag(s):
+                self._write(room, s, now)
+            else:
+                self._record(room, s, now)
+        elif ph == "write":
             self._record(room, s, now)
         elif ph == "record":
             self._premiere(room, s, now)
@@ -453,7 +496,7 @@ class Dub(SeatedGame):
         return None
 
     def skip_label(self, room, s):
-        return {"intro": "the scene card", "record": "the rest of the recording time", "show": "the premiere",
+        return {"intro": "the scene card", "write": "the writing time", "record": "the rest of the recording time", "show": "the premiere",
                 "vote": "the vote", "results": "the results"}.get(s.get("phase"), "ahead")
 
     def tick(self, room, now):
@@ -473,6 +516,9 @@ class Dub(SeatedGame):
         if ph == "record":
             here = [p for p in self._dubbers(room, s) if self.present(room, p)]
             done = bool(here) and all(p in s["done"] for p in here)
+        elif ph == "write":
+            here = [p for p in self._dubbers(room, s) if self.present(room, p)]
+            done = bool(here) and all(p in s.get("wrote", []) for p in here)
         elif ph == "vote":
             voters = self._voters(room, s)
             done = bool(voters) and all(v in s["votes"] for v in voters)
@@ -521,6 +567,38 @@ class Dub(SeatedGame):
         return super().handle(room, pid, action, data)
 
     def play(self, room, s, pid, action, data):
+        if action in ("script", "written", "unwritten"):
+            if s["phase"] not in ("write", "record") or not self._gag(s):
+                return "It isn't time to write."
+            if pid not in s.get("cast", []):
+                return "You're not dubbing this round."
+            if action == "written":
+                if pid not in s["wrote"]:
+                    s["wrote"].append(pid)
+                return None
+            if action == "unwritten":
+                if pid in s["wrote"]:
+                    s["wrote"].remove(pid)
+                return None
+            lines = data.get("lines")
+            if not isinstance(lines, dict):
+                return "Nothing to save."
+            r = self._cur(s)
+            mine = dict(s["scripts"].get(pid) or {})
+            for k, v in list(lines.items())[:20]:
+                try:
+                    i = int(k)
+                except (TypeError, ValueError):
+                    continue
+                if i not in r["lines"]:
+                    continue
+                text = clean(v, self._line_limit(s, i))
+                if text:
+                    mine[str(i)] = text
+                else:
+                    mine.pop(str(i), None)
+            s["scripts"][pid] = mine
+            return {"saved": len(mine)}
         if action == "done":
             if s["phase"] != "record":
                 return "Recording time is over."
@@ -711,11 +789,16 @@ class Dub(SeatedGame):
                     "scores": {p: s["scores"].get(p, 0) for p in s["seats"]},
                     "inCast": pid in s.get("cast", []), "cast": s.get("cast", []), "done": s.get("done", []),
                     "taken": {p: len(t) for p, t in s.get("takes", {}).items()}})
-        if ph in ("intro", "record"):
+        out["gag"] = self._gag(s)
+        if ph in ("intro", "write", "record"):
             out["mine"] = s["takes"].get(pid, {})
+            out["myScript"] = self._script_of(s, pid) or {}
+            out["wrote"] = s.get("wrote", [])
+            if ph == "write" and r:
+                out["limits"] = {str(i): self._line_limit(s, i) for i in r["lines"]}
         if ph in ("show", "vote", "results"):
             reveal = ph == "results"
-            out["entries"] = [{"takes": s["takes"].get(p, {}), "mine": p == pid,
+            out["entries"] = [{"takes": s["takes"].get(p, {}), "mine": p == pid, "script": self._script_of(s, p),
                                "id": p if reveal else None, "name": self._name(room, p) if reveal else None}
                               for p in s["entries"]]
             out["show"] = s["show"] and {"start": s["show"]["start"] * 1000, "each": s["show"]["each"],
