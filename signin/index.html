@@ -6,18 +6,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sign in with Discord · ACE Games</title>
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="../shared/site.css?v=20261209d">
 <style>
-  @font-face { font-family: Rajdhani; font-weight: 700; src: url(../shared/fonts/rajdhani-700.woff2) format("woff2"); }
-  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 0%, #2a1a4a, #0b0912 70%); color: #eee; font: 16px/1.5 system-ui, sans-serif; }
-  main { min-height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-  .card { box-sizing: border-box; width: min(440px, 100%); text-align: center; background: #15121f; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 30px 26px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  h1 { font: 700 2rem/1.1 Rajdhani, sans-serif; margin: 0 0 10px; letter-spacing: .02em; }
-  p { color: #b9b4c7; margin: 0 0 18px; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 12px; border: 0; background: #5865f2; color: #fff; font: 700 1.1rem Rajdhani, sans-serif; letter-spacing: .04em; cursor: pointer; text-decoration: none; }
-  .btn.ghost { background: rgba(255,255,255,.08); }
-  .err { color: #ff8787; }
+  html, body { height: 100%; }
+  main { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+  .card { width: min(440px, 100%); text-align: center; background: var(--surface-1); border: 1px solid var(--line); border-radius: 22px; padding: 34px 30px 30px; box-shadow: var(--shadow-2), var(--edge); }
+  .card::before { content: "ACE."; display: block; margin-bottom: 18px; font: 700 1.3rem/1 var(--display); letter-spacing: 3px; color: var(--muted); }
+  h1 { font-size: 2rem; line-height: 1.1; margin: 0 0 10px; letter-spacing: .5px; }
+  p { color: var(--text-2); margin: 0 0 22px; }
+  .btn { padding: 13px 22px; border-radius: var(--r); font-size: 1.02rem; }
+  .btn:not(.ghost) { background: var(--accent); border-color: transparent; color: #fff; }
+  .btn:not(.ghost):hover { background: #9a8cff; }
+  .err { color: #ff8a94; }
   .who { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 14px; }
-  .who img { width: 56px; height: 56px; border-radius: 50%; }
+  .who img { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--line-strong); }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 </style>
 </head>
