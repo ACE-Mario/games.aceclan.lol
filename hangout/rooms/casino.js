@@ -2,6 +2,12 @@
 // opens in a window over the room (the same tables as games.aceclan.lol/casino, so everyone in the Hangout and on the
 // website plays at the same tables with the same play-money wallet). Signs over the tables show who's playing, the
 // roulette wheel and the money wheel speed up when a round spins, and the slot bank's sign shows the jackpot.
+//
+// Dec 9 rebuild (warm clubhouse look, louder than the calm rooms): a coffered ceiling, velvet wall panels between the
+// gold pillars over a dark wood dado, brass sconces. Table signs are small lit stands at the dealer's end (middle tables)
+// or plaques on the wall (blackjack, hold'em, money wheel), nothing hangs from the ceiling. New: a bar in the north-east
+// corner with bar-top Video Poker machines, a lounge in the north-west with a High Rollers board (leaders and big wins
+// from the wallet), velvet ropes along the red carpet and a proper cashier's cage.
 
 const GOLD = "#d4a64a", FELT = "#0f5a3a", FELT_BLUE = "#173f73", FELT_RED = "#6d1a24", WOOD = "#3b2216", RAIL = "#1c120c";
 
@@ -15,13 +21,15 @@ export default {
     const state = { tables: {}, jackpot: null, wallet: null };   // live from the games server (see poll below)
     kit.sky("#08060a");
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: carpet(THREE), roughness: 0.95 }),
-      wall: "#2a1218", ceiling: "#0d0709", trim: GOLD });
+      wall: "#3a1a20", ceiling: "#3a2420", trim: GOLD, shine: 0.08 });
+    kit.music("casino");
 
-    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#2a0f14", intensity: mobile ? 2 : 1.6 });
+    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#3a1a18", intensity: mobile ? 2.1 : 1.75 });
     kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.75, x: 4, y: 16, z: 6, target: [0, 0, 0], shadow: true, shadowSize: 16 });
     kit.light({ type: "point", color: "#ffcf7a", intensity: 12, distance: 14, x: 0, y: 5, z: -2, important: true });
     kit.light({ type: "point", color: "#ffd9a0", intensity: 9, distance: 11, x: -W / 2 + 4, y: 4.6, z: 0 });
     kit.light({ type: "point", color: "#ffd9a0", intensity: 9, distance: 11, x: W / 2 - 4, y: 4.6, z: 0 });
+    shell(kit, W, D, H);
 
     kit.door({ to: "lounge", id: "casino.main", x: 0, z: D / 2, facing: Math.PI, color: "#40c057" });
     kit.spawn({ x: 0, z: D / 2 - 3, facing: Math.PI });
@@ -36,23 +44,29 @@ export default {
     }
     kit.rug({ x: 0, z: 7.2, w: 3, d: 9.6, color: "#6d1a24" });
     kit.rug({ x: 0, z: 7.2, w: 2.7, d: 9.3, y: 0.008, color: "#8c2330" });
+    velvetRopes(kit, 0, 7.6, 1.9, 7.4);
     const chandeliers = [[-6, -3], [6, -3], [0, 3]].map(([x, z]) => chandelier(kit, x, H, z));
 
     // ---- Signs: one per table, kept up to date from the games server ----
+    // "stand": a small lit sign on a brass post at the dealer's end of a table (lit on both sides).
+    // "wall": a framed plaque on the wall behind the table.
     const signs = {};
-    function sign(table, label, x, z, ry, y = 2.85) {
-      const s = kit.text({ text: label, size: 54, w: 2.6, h: 0.62, color: "#ffe6a8", bg: "rgba(14,8,10,.82)", x, y, z, ry, px: 720 });
-      // A board behind it (so it isn't see-through from behind), hung from the ceiling or held off the wall by two arms.
-      const fx = Math.sin(ry), fz = Math.cos(ry), bx = x - fx * 0.035, bz = z - fz * 0.035;
-      kit.box({ x: bx, z: bz, y: y - 0.33, w: 2.64, h: 0.66, d: 0.05, ry, color: "#1a0f0c", shadow: false });
-      const wallGap = Math.min(W / 2 - Math.abs(x) + (Math.abs(fx) > 0.7 ? 0 : 99), D / 2 - Math.abs(z) + (Math.abs(fz) > 0.7 ? 0 : 99));
-      for (const k of [-1, 1]) {
-        const ax = bx + fz * k * 1.05, az = bz - fx * k * 1.05;                // along the sign
-        if (wallGap < 1) {                                                    // on a wall: an arm back to it
-          const len = wallGap + 0.02;
-          kit.box({ x: ax - fx * len / 2, z: az - fz * len / 2, y: y - 0.04, w: Math.abs(fx) > 0.7 ? len : 0.05, d: Math.abs(fx) > 0.7 ? 0.05 : len, h: 0.08, color: GOLD, shadow: false, matOpts: { metalness: 0.7, roughness: 0.35 } });
-        } else kit.cyl({ x: ax, z: az, y: y + 0.33, r: 0.014, h: H - y - 0.33, sides: 6, color: GOLD, shadow: false, matOpts: { metalness: 0.7, roughness: 0.35 } });
+    function sign(table, label, x, z, ry, mode, pw = 2.3) {
+      const faces = [];
+      const fx = Math.sin(ry), fz = Math.cos(ry);
+      if (mode === "wall") {
+        kit.box({ x, z, ry, y: 2.12, w: pw, d: 0.06, h: 0.76, color: "#1a0f0c", shadow: false });
+        kit.box({ x: x + fx * 0.035, z: z + fz * 0.035, ry, y: 2.08, w: pw + 0.1, d: 0.02, h: 0.84, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: x + fx * 0.07, y: 2.5, z: z + fz * 0.07, ry, px: 720 }));
+      } else {
+        kit.cyl({ x, z, r: 0.025, h: 1.3, sides: 8, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+        kit.cyl({ x, z, r: 0.16, h: 0.03, sides: 16, color: "#1a0f0c", shadow: false });
+        kit.box({ x, z, ry, y: 1.3, w: 1.0, d: 0.05, h: 0.46, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+        for (const k of [1, -1]) faces.push(kit.text({ text: label, size: 54, w: 0.94, h: 0.4, color: "#ffe6a8", bg: "rgba(20,10,10,.97)",
+          x: x + fx * 0.03 * k, y: 1.53, z: z + fz * 0.03 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480 }));
       }
+      const s = { set: text => faces.forEach(f => f.set(text)) };
+      s.set(label + "\nOpen");
       signs[table] = { s, label, key: "" };
       return s;
     }
@@ -60,33 +74,33 @@ export default {
     // ---- The money wheel: upright on the north wall ----
     const wheel = moneyWheel(kit, 0, -D / 2 + 0.55);
     kit.neon({ text: "ACE CASINO", color: "#ffbf3c", x: 0, y: 5.55, z: -D / 2 + 0.2, w: 7, h: 1.1, size: 150, intensity: 8, distance: 11 });
-    sign("casino-wheel-1", "Money Wheel", -3, -D / 2 + 0.3, 0, 2.6);
+    sign("casino-wheel-1", "Money Wheel", -2.9, -D / 2 + 0.06, 0, "wall", 1.7);
     kit.use({ x: 0, z: -D / 2 + 3.2, r: 2, label: "Play the money wheel", onUse: () => openTable("casino-wheel-1", "Money Wheel") });
 
     // ---- Middle of the floor: roulette, craps and baccarat ----
     const roulette = rouletteTable(kit, -5.5, -4.5);
-    sign("casino-roulette-1", "Roulette", -5.5, -5.9, 0);
+    sign("casino-roulette-1", "Roulette", -5.5 + 2.05, -5.75, 0, "stand");
     kit.use({ x: -5.5, z: -2.9, r: 2.3, label: "Play roulette", onUse: () => openTable("casino-roulette-1", "Roulette") });
 
     crapsTable(kit, 5.5, -4.5);
-    sign("casino-craps-1", "Craps", 5.5, -5.9, 0);
+    sign("casino-craps-1", "Craps", 5.5 - 2.15, -5.85, 0, "stand");
     kit.use({ x: 5.5, z: -2.9, r: 2.3, label: "Play craps", onUse: () => openTable("casino-craps-1", "Craps") });
 
     ovalTable(kit, -5.5, 3.2, 2.6, 1.4, FELT_RED, "BACCARAT", 0);
-    sign("casino-baccarat-1", "Baccarat", -5.5, 2.2, 0);
+    sign("casino-baccarat-1", "Baccarat", -5.5 + 1.6, 2.15, 0, "stand");
     kit.use({ x: -5.5, z: 4.9, r: 2.2, label: "Play baccarat", onUse: () => openTable("casino-baccarat-1", "Baccarat") });
 
     // ---- West: blackjack.  East: hold'em ----
     for (const [i, z] of [[1, -4], [2, 3.5]]) {
       const t = "casino-blackjack-" + i, title = i === 1 ? "Blackjack" : "Blackjack (second table)";
       blackjackTable(kit, -W / 2 + 2.2, z);
-      sign(t, title, -W / 2 + 0.6, z, Math.PI / 2, 2.6);
+      sign(t, title, -W / 2 + 0.06, z, Math.PI / 2, "wall");
       kit.use({ x: -W / 2 + 4.2, z, r: 2.2, label: i === 1 ? "Play blackjack" : "Play blackjack (table 2)", onUse: () => openTable(t, title) });
     }
     for (const [i, z] of [[1, -4], [2, 3.5]]) {
       const t = "casino-holdem-" + i, title = i === 1 ? "Hold'em $1/$2" : "High Rollers Hold'em";
       ovalTable(kit, W / 2 - 3.4, z, 2.8, 1.5, i === 1 ? FELT : FELT_BLUE, "HOLD'EM", Math.PI / 2, 6);
-      sign(t, title, W / 2 - 0.6, z, -Math.PI / 2, 2.6);
+      sign(t, title, W / 2 - 0.06, z, -Math.PI / 2, "wall");
       kit.use({ x: W / 2 - 3.4, z, r: 2.6, label: "Play " + title, onUse: () => openTable(t, title) });
     }
 
@@ -116,6 +130,32 @@ export default {
     kit.text({ text: "Everyone gets $100 of play money for every hour\nthe server's up. Walk up to a table and press E.", size: 28, w: 2.5, h: 0.42,
       color: "#e5e7eb", bg: "rgba(14,8,10,.9)", x: 5.5, y: 0.6, z: 3.56, px: 900 });
     kit.use({ x: 5.5, z: 4.6, r: 1.8, label: "Open the casino lobby", onUse: () => openTable("", "ACE Casino") });
+    // the cage round the cashier: a back panel, brass bars on the sides and a CASHIER plaque on top
+    kit.box({ x: 5.5, z: 2.55, w: 2.9, d: 0.1, h: 3.1, color: "#2a1418", solid: true });
+    for (const sx of [-1.4, 1.4]) for (let k = 0; k < 4; k++) kit.cyl({ x: 5.5 + sx, z: 2.75 + k * 0.22, y: 1.1, r: 0.012, h: 1.9, sides: 6, color: GOLD, shadow: false });
+    kit.box({ x: 5.5, z: 3.0, y: 3.0, w: 2.9, d: 1.0, h: 0.12, color: "#2a1418" });
+    kit.text({ text: "CASHIER", size: 90, w: 2.0, h: 0.42, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: 5.5, y: 3.35, z: 3.06, px: 640 });
+    kit.box({ x: 5.5, z: 3.0, y: 3.12, w: 2.2, d: 0.05, h: 0.48, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+
+    // ---- North-east: the bar, with Video Poker machines set into the bar top ----
+    const vp = bar(kit, 10.1, -9.9, mobile ? 2 : 3);
+    vp.forEach(m => kit.use({ x: m.x, z: m.z + 0.9, r: 0.75, label: "Play video poker", onUse: () => openTable("casino-videopoker", "Video Poker") }));
+    kit.light({ type: "point", color: "#ffc98a", intensity: 6, distance: 8, x: 10.1, y: 3.6, z: -10.2 });
+
+    // ---- North-west: a lounge with the High Rollers board ----
+    kit.rug({ x: -10.3, z: -9.5, w: 4.6, d: 3.6, color: "#3a1418" });
+    kit.rug({ x: -10.3, z: -9.5, y: 0.003, w: 4.3, d: 3.3, color: "#6d2a2a" });
+    kit.prop("loungeSofa", { x: -10.3, z: -10.85, ry: 0, scale: 2.3, colors: { carpet: "#6d1a24", wood: "#24140e" }, block: { w: 2.1, d: 0.95, h: 0.45 } });
+    for (const dx of [-0.6, 0.6]) kit.seat({ x: -10.3 + dx, z: -10.8, h: 0.42, facing: 0, label: "Sit down" });
+    kit.prop("loungeChairRelax", { x: -8.3, z: -9.3, ry: -Math.PI / 2, scale: 2.3, colors: { carpet: "#6d1a24", wood: "#24140e" }, block: { w: 1.0, d: 1.0, h: 0.5 } });
+    kit.seat({ x: -8.35, z: -9.3, h: 0.4, facing: -Math.PI / 2, label: "Sit down" });
+    kit.prop("tableCoffee", { x: -10.3, z: -9.4, scale: 1.8, colors: { wood: "#3a2216" }, block: { w: 1.1, d: 0.6, h: 0.4 } });
+    kit.prop("lampRoundFloor", { x: -12.9, z: -10.9, scale: 2.2 });
+    kit.prop("pottedPlant", { x: -12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
+    kit.prop("pottedPlant", { x: 12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
+    kit.box({ x: -10, z: -D / 2 + 0.05, y: 1.5, w: 3.3, d: 0.06, h: 2.0, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.1, lit: true, draw: (ctx, w, h) => drawRollers(ctx, w, h, state.wallet) });
+    kit.use({ x: -10.3, z: -8.0, r: 1.6, label: "Open the casino lobby", onUse: () => openTable("", "ACE Casino") });
 
     // ---- Live state from the games server ----
     let timer = 0;
@@ -139,7 +179,7 @@ export default {
         const r = await fetch(base + "/api/wallet", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ playerId: me.id, name: me.name || "Guest" }) });
         const d = await r.json();
-        if (typeof d.balance === "number") { state.wallet = d; walletScreen.redraw(); }
+        if (typeof d.balance === "number") { state.wallet = d; walletScreen.redraw(); rollers.redraw(); }
       } catch { /* same */ }
     }
     const start = () => { clearInterval(timer); poll(); timer = setInterval(poll, 5000); };
@@ -882,6 +922,148 @@ function drawWallet(ctx, W, H, w) {
     ctx.fillStyle = "#e5e7eb"; ctx.font = "600 30px Rajdhani, sans-serif";
     ctx.fillText(`+${money(w.hourly || 100)} in ${m} min`, W / 2, H * 0.78);
   }
+}
+
+// ---- The room's shell: coffered ceiling, velvet panels, a dark wood dado and brass sconces ---------------------------
+function shell(kit, W, D, H) {
+  const { THREE } = kit;
+  // ceiling coffers: one instanced batch of dark wood beams both ways, with a gold edge strip under each
+  const beams = [];
+  for (let x = -W / 2 + 4; x < W / 2 - 0.1; x += 4) beams.push([x, 0, 0.3, D]);
+  for (let z = -D / 2 + 4; z < D / 2 - 0.1; z += 4) beams.push([0, z, W, 0.3]);
+  const geo = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4();
+  const wood = new THREE.InstancedMesh(geo, kit.mat("#2a1612"), beams.length);
+  const trim = new THREE.InstancedMesh(geo, kit.mat(GOLD, { metalness: 0.5, roughness: 0.45 }), beams.length);
+  beams.forEach(([x, z, w, d], i) => {
+    wood.setMatrixAt(i, M.makeScale(w, 0.36, d).setPosition(x, H - 0.18, z));
+    trim.setMatrixAt(i, M.makeScale(w === W ? w : w + 0.04, 0.03, d === D ? d : d + 0.04).setPosition(x, H - 0.375, z));
+  });
+  for (const im of [wood, trim]) { im.raycast = () => {}; im.userData.noShadow = true; kit.add(im); }
+  // velvet panels between the pillars, over a dado
+  const panel = kit.mat("#5a1c26", { roughness: 0.95 });
+  const along = (side, t) => side === "n" ? { x: t, z: -D / 2 + 0.06, ry: 0 } : side === "s" ? { x: t, z: D / 2 - 0.06, ry: Math.PI }
+    : side === "e" ? { x: W / 2 - 0.06, z: t, ry: -Math.PI / 2 } : { x: -W / 2 + 0.06, z: t, ry: Math.PI / 2 };
+  const segs = [];
+  for (let i = -3; i < 3; i++) segs.push(["n", i * 4 + 2, 3.5], ["s", i * 4 + 2, 3.5]);
+  for (let i = -2; i < 2; i++) segs.push(["e", i * 4.4 + 2.2, 3.9], ["w", i * 4.4 + 2.2, 3.9]);
+  for (const k of [-1, 1]) segs.push(["e", k * 10.45, 2.9], ["w", k * 10.45, 2.9], ["n", k * 13.05, 1.5], ["s", k * 13.05, 1.5]);
+  const sconce = kit.glow("#ffd9a0", 0.95), brass = kit.mat(GOLD, { metalness: 0.5, roughness: 0.45 });
+  for (const [side, t, w] of segs) {
+    const a = along(side, t);
+    const doorGap = side === "s" && Math.abs(t) < 2.5;
+    if (!doorGap) kit.box({ ...a, y: 1.25, w, d: 0.04, h: 3.3, material: panel, shadow: false });
+    kit.box({ ...a, w: doorGap ? w / 2 - 0.9 : w, x: doorGap ? a.x + Math.sign(t) * (w / 4 + 0.45) : a.x, d: 0.12, h: 1.05, color: "#2a1612", shadow: false });
+    kit.box({ ...a, x: doorGap ? a.x + Math.sign(t) * (w / 4 + 0.45) : a.x, w: doorGap ? w / 2 - 0.9 : w, y: 1.05, d: 0.16, h: 0.05, material: brass, shadow: false });
+  }
+  // a sconce on every pillar (glow only: no extra lights)
+  const pill = [];
+  for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) if (!(side < 0 && i === 0)) pill.push([i * 4, side * (D / 2 - 0.25), 0]);
+  for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) pill.push([side * (W / 2 - 0.25), i * 4.4, 1]);
+  for (const [x, z, ew] of pill) {
+    if (Math.abs(x) < 0.1 && z > 0) continue;   // over the door
+    kit.cyl({ x, z, y: 3.1, r: 0.09, rTop: 0.14, h: 0.24, sides: 10, material: sconce, shadow: false });
+    kit.cyl({ x, z, y: 2.98, r: 0.05, h: 0.12, sides: 8, material: brass, shadow: false });
+  }
+}
+
+function velvetRopes(kit, x, z, half, len) {
+  const { THREE } = kit;
+  const n = 4, brass = kit.mat(GOLD, { metalness: 0.5, roughness: 0.45 }), rope = kit.mat("#7a1424", { roughness: 0.9 });
+  for (const side of [-1, 1]) {
+    const px = x + side * half;
+    for (let i = 0; i < n; i++) {
+      const pz = z - len / 2 + (i / (n - 1)) * len;
+      kit.cyl({ x: px, z: pz, r: 0.03, h: 0.95, sides: 8, material: brass, shadow: false });
+      kit.cyl({ x: px, z: pz, r: 0.16, h: 0.03, sides: 12, material: brass, shadow: false });
+      kit.ball({ x: px, z: pz, y: 0.98, r: 0.05, detail: 0, material: brass });
+      if (i < n - 1) {
+        const seg = len / (n - 1);
+        const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(px, 0.9, pz), new THREE.Vector3(px, 0.62, pz + seg / 2), new THREE.Vector3(px, 0.9, pz + seg));
+        const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.025, 6), rope);
+        m.userData.noShadow = true;
+        kit.add(m);
+      }
+    }
+    kit.block({ x: px, z, w: 0.1, d: len, h: 1 });
+  }
+}
+
+/** The bar in the north-east corner. Returns where its Video Poker machines are. */
+function bar(kit, x, z, machines) {
+  const W2 = 5.2;
+  kit.box({ x, z, w: W2, d: 0.75, h: 1.05, color: "#3a1c16", solid: true });
+  kit.box({ x, z, y: 1.05, w: W2 + 0.2, d: 0.9, h: 0.06, color: "#5a3020" });
+  kit.box({ x, z: z + 0.4, y: 0.1, w: W2, d: 0.02, h: 0.04, material: kit.glow("#ffb070", 0.8), shadow: false });
+  kit.box({ x, z: z + 0.39, y: 0.95, w: W2 + 0.2, d: 0.05, h: 0.05, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+  // the back bar against the wall: shelves of bottles, a mirror strip, a BAR plaque
+  const bz = -12 + 0.3;
+  kit.box({ x, z: bz, w: 3.4, d: 0.5, h: 1.0, color: "#2a1612", solid: true });
+  kit.box({ x, z: bz - 0.18, y: 1.0, w: 3.4, d: 0.06, h: 1.6, color: "#6a5a50", matOpts: { roughness: 0.4, metalness: 0.2 } });
+  const cols = ["#3f6b3a", "#7a3b1e", "#2f4a6b", "#8a6a2a", "#5a2a3a", "#c8b48a"];
+  for (const y of [1.0, 1.55, 2.1]) {
+    kit.box({ x, z: bz - 0.05, y: y - 0.04, w: 3.3, d: 0.28, h: 0.04, color: "#4a2a1a", shadow: false });
+    for (let i = 0; i < (kit.mobile ? 6 : 11); i++) kit.cyl({ x: x - 1.5 + i * (3.0 / ((kit.mobile ? 6 : 11) - 1)), z: bz - 0.05, y, r: 0.045, h: 0.24 + (i % 3) * 0.05, sides: 8, color: cols[(i + y * 10) % 6 | 0], shadow: false });
+  }
+  kit.text({ text: "THE ACE BAR", size: 100, w: 2.6, h: 0.42, color: "#ffe6a8", glow: "#ffb070", x, y: 3.05, z: -12 + 0.08, px: 900 });
+  // stools (you can sit on them)
+  for (let i = 0; i < 4; i++) {
+    const sx = x - 1.95 + i * 1.3;
+    kit.cyl({ x: sx, z: z + 0.95, r: 0.04, h: 0.74, sides: 8, color: "#2b2b2b" });
+    kit.cyl({ x: sx, z: z + 0.95, y: 0.74, r: 0.22, h: 0.08, sides: 14, color: "#7a1f2b" });
+    kit.seat({ x: sx, z: z + 0.95, h: 0.82, facing: Math.PI, label: "Sit at the bar" });
+  }
+  // bar-top video poker: a slanted screen in a dark case
+  const out = [];
+  for (let i = 0; i < machines; i++) {
+    const mx = x - 1.3 + i * (2.6 / Math.max(1, machines - 1));
+    kit.box({ x: mx, z: z + 0.05, y: 1.11, w: 0.62, d: 0.5, h: 0.12, color: "#151018" });
+    const scr = kit.canvas({ w: 0.56, h: 0.4, px: 360, x: mx, y: 1.38, z: z + 0.02, draw: drawVideoPoker });
+    scr.mesh.rotation.x = -0.45;
+    kit.box({ x: mx, z: z - 0.12, y: 1.17, w: 0.62, d: 0.1, h: 0.44, color: "#151018" });
+    out.push({ x: mx, z });
+  }
+  return out;
+}
+
+function drawVideoPoker(ctx, W, H) {
+  ctx.fillStyle = "#0a1440"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#ffd43b"; ctx.font = "700 30px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("VIDEO POKER", W / 2, 28);
+  const cards = [["A", "♠", "#111"], ["K", "♥", "#c92a2a"], ["Q", "♦", "#c92a2a"], ["J", "♣", "#111"], ["10", "♠", "#111"]];
+  const cw = 58, gap = 8, x0 = (W - (cw * 5 + gap * 4)) / 2;
+  cards.forEach(([r, s, c], i) => {
+    const x = x0 + i * (cw + gap);
+    ctx.fillStyle = "#f6f1e7"; round(ctx, x, 62, cw, 84, 6); ctx.fill();
+    ctx.fillStyle = c; ctx.font = "700 26px Rajdhani, sans-serif"; ctx.fillText(r, x + cw / 2, 86); ctx.fillText(s, x + cw / 2, 120);
+  });
+  ctx.fillStyle = "#e5e7eb"; ctx.font = "600 22px Rajdhani, sans-serif";
+  ctx.fillText("Jacks or Better · Deuces Wild", W / 2, 176);
+  ctx.fillStyle = "#ffd43b"; ctx.font = "700 24px Rajdhani, sans-serif"; ctx.fillText("Press E to play", W / 2, 210);
+}
+
+function drawRollers(ctx, W, H, w) {
+  ctx.fillStyle = "#160c0c"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 8; ctx.strokeRect(6, 6, W - 12, H - 12);
+  ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  ctx.fillStyle = "#ffe6a8"; ctx.font = "700 58px Rajdhani, sans-serif";
+  ctx.fillText("HIGH ROLLERS", W * 0.27, 62); ctx.fillText("BIG WINS", W * 0.74, 62);
+  ctx.fillStyle = "rgba(212,166,74,.5)"; ctx.fillRect(W * 0.52, 40, 3, H - 80);
+  const leaders = (w && w.leaders) || [], feed = (w && w.feed) || [];
+  ctx.font = "600 34px Rajdhani, sans-serif";
+  if (!w) { ctx.fillStyle = "#c9b48a"; ctx.fillText("The games server is offline", W / 2, H / 2 + 20); return; }
+  leaders.slice(0, 6).forEach((l, i) => {
+    const y = 130 + i * 56;
+    ctx.textAlign = "left"; ctx.fillStyle = i ? "#efe6da" : "#ffd43b";
+    ctx.fillText(`${i + 1}. ${String(l.name).slice(0, 14)}`, 40, y);
+    ctx.textAlign = "right"; ctx.fillText(money(l.balance), W * 0.5 - 20, y);
+  });
+  if (!feed.length) { ctx.textAlign = "center"; ctx.fillStyle = "#c9b48a"; ctx.fillText("No big wins yet tonight", W * 0.74, H / 2 + 20); }
+  feed.slice(0, 6).forEach((f, i) => {
+    const y = 130 + i * 56;
+    ctx.textAlign = "left"; ctx.fillStyle = "#efe6da";
+    ctx.fillText(`${String(f.name).slice(0, 12)} · ${String(f.game || "").slice(0, 12)}`, W * 0.55, y);
+    ctx.textAlign = "right"; ctx.fillStyle = "#ffd43b"; ctx.fillText(money(f.amount), W - 40, y);
+  });
 }
 
 function carpet(THREE) {

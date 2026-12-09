@@ -60,7 +60,7 @@ export default {
     kit.room({ w: W, d: D, h: H,
       floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.88 }),
       wallMaterial: new THREE.MeshStandardMaterial({ color: "#2a3a31", roughness: 0.95 }),
-      ceiling: "#15110d", trim: "#8a7246", shine: 0.04 });
+      ceiling: "#15110d", trim: "#8a7246", shine: 0.04, beams: false });
     kit.music("casino");
     kit.probe({ x: 0, y: 1.8, z: 0, intensity: 0.32 });
     const hall = kit.engine.hasArea("hallway");
@@ -101,7 +101,8 @@ export default {
       kit.prop("loungeSofa", { x, z, ry, scale: 2.2, colors: { carpet: "#4a1f24", wood: "#2a1a10" }, block: { w: 0.9, d: 2.0, h: 0.45 } });
       for (const dz of [-0.55, 0.55]) kit.seat({ x: x + Math.sign(-x) * 0.05, z: z + dz, h: 0.42, facing: ry, label: "Sit and watch" });
     }
-    for (const [x, z] of [[-W / 2 + 0.8, -D / 2 + 0.8], [W / 2 - 0.8, -D / 2 + 0.8], [-W / 2 + 0.8, D / 2 - 0.8], [W / 2 - 0.8, D / 2 - 0.8]]) kit.prop("pottedPlant", { x, z, scale: 2.3 });
+    for (const [x, z] of [[-W / 2 + 0.8, -D / 2 + 0.8], [W / 2 - 0.8, -D / 2 + 0.8]]) kit.prop("pottedPlant", { x, z, scale: 2.3 });
+    dressRoom(kit, low);
 
     // ---- Shared bits: card faces, chairs, chips ----------------------------------------------------------------------
     const cardGeo = new THREE.BoxGeometry(CW, CT, CH);
@@ -186,8 +187,13 @@ export default {
         g.add(m);
         return { c, tex, m, sig: "" };
       });
-      // the sign over the table: turns to face you
-      const board = kit.canvas({ w: 1.7, h: 0.72, px: 680, x: d.x, y: 3.25, z: d.z, lit: false, draw: (c, w, h) => drawBoard(T, c, w, h) });
+      // the table's board: a framed screen on the side wall next to it (who's playing, whose turn)
+      const side = Math.sign(d.x), bx = side * (W / 2 - 0.09), bry = -side * Math.PI / 2;
+      kit.box({ x: side * (W / 2 - 0.04), z: d.z, ry: bry, y: 1.78, w: 1.95, d: 0.06, h: 0.96, color: "#3a2416", shadow: false });
+      kit.box({ x: side * (W / 2 - 0.06), z: d.z, ry: bry, y: 1.74, w: 2.03, d: 0.02, h: 1.04, color: "#8a7246", shadow: false });
+      const board = kit.canvas({ w: 1.8, h: 0.76, px: 680, x: bx, y: 2.26, z: d.z, ry: bry, lit: false, draw: (c, w, h) => drawBoard(T, c, w, h) });
+      kit.rug({ x: d.x, z: d.z, w: poker ? 5.2 : 4.0, d: poker ? 3.9 : 4.0, color: "#2a1612" });
+      kit.rug({ x: d.x, z: d.z, y: 0.003, w: poker ? 4.9 : 3.7, d: poker ? 3.6 : 3.7, color: poker ? "#4a1f22" : "#23382c" });
       const turnRing = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 40), ringMat.clone());
       turnRing.rotation.x = -Math.PI / 2; turnRing.position.y = TOP + 0.022; turnRing.userData.noShadow = true; g.add(turnRing);
       const button = add(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 20), kit.mat("#f4f1ea", { roughness: 0.6 }), 0, TOP + 0.03, 0);
@@ -952,14 +958,6 @@ export default {
         T.ring += (T.ringTo - T.ring) * Math.min(1, dt * 3);
         T.turnRing.material.opacity = T.ring * (0.55 + 0.15 * Math.sin(t * 2));
         T.turnRing.visible = T.ring > 0.01;
-        // the sign turns slowly to face you
-        const cam = window.hangout && window.hangout.camera;
-        if (cam) {
-          cam.getWorldPosition(camPos);
-          const want = Math.atan2(camPos.x - T.x, camPos.z - T.z);
-          let d = want - T.board.mesh.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
-          T.board.mesh.rotation.y += d * Math.min(1, dt * 4);
-        }
       }
       for (const [, a] of stand) a.update(dt, 0, 0, { seatH: 0.49 });
       hudT += dt;
@@ -981,6 +979,108 @@ export default {
 };
 
 // ---- Textures ------------------------------------------------------------------------------------------------------------
+// ---- Dec 9 dressing (warm clubhouse): a fireplace corner with the rule book, bookcases, pictures and sconces ----------
+// Table boards moved from over the tables onto the side walls; nothing hangs from the ceiling but the lamps.
+function dressRoom(kit, low) {
+  const { THREE } = kit;
+  // fireplace on the south wall, west of the door: stone surround, a mantel, a steady ember glow (no flicker)
+  const fx = -7.4, fz = D / 2;
+  kit.box({ x: fx, z: fz - 0.3, w: 2.6, d: 0.6, h: 1.35, color: "#5a5048", solid: true });
+  kit.box({ x: fx, z: fz - 0.62, y: 0.0, w: 1.3, d: 0.06, h: 0.9, color: "#140e0a", shadow: false });
+  kit.box({ x: fx, z: fz - 0.63, y: 0.12, w: 1.1, d: 0.02, h: 0.28, material: kit.glow("#ff8a3a", 0.8), shadow: false });
+  for (let i = 0; i < 3; i++) kit.cyl({ x: fx - 0.35 + i * 0.35, z: fz - 0.5, y: 0.18, r: 0.06, h: 0.7, sides: 7, color: "#3a2416", shadow: false }).rotation.z = Math.PI / 2;
+  kit.box({ x: fx, z: fz - 0.36, y: 1.35, w: 2.9, d: 0.72, h: 0.1, color: "#3a2416" });
+  kit.box({ x: fx, z: fz - 0.2, y: 1.45, w: 2.0, d: 0.3, h: 2.6, color: "#4e463f", shadow: false });
+  for (const [dx, c] of [[-1.1, "#c8b48a"], [-0.95, "#8a6a2a"], [1.0, "#3f6b3a"]]) kit.cyl({ x: fx + dx, z: fz - 0.45, y: 1.45, r: 0.05, h: 0.28, sides: 8, color: c, shadow: false });
+  picture(kit, fx, 2.45, fz - 0.36, Math.PI, 1.3, 0.95, "ace");
+  kit.light({ type: "point", color: "#ff9a4a", intensity: 3.2, distance: 5, x: fx, y: 0.8, z: fz - 1.4 });
+  kit.rug({ x: fx, z: fz - 2.0, w: 3.6, d: 2.4, color: "#5a2a1c" });
+  kit.rug({ x: fx, z: fz - 2.0, y: 0.003, w: 3.3, d: 2.1, color: "#7a3a24" });
+  for (const [x, f] of [[fx - 1.1, Math.PI * 0.85], [fx + 1.1, -Math.PI * 0.85]]) {
+    kit.prop("loungeChairRelax", { x, z: fz - 2.2, ry: f, scale: 2.3, colors: { carpet: "#5a1d24", wood: "#2a1a10" }, block: { w: 1.0, d: 1.0, h: 0.5 } });
+    kit.seat({ x, z: fz - 2.2, h: 0.4, facing: f, label: "Sit by the fire" });
+  }
+  kit.prop("tableRound", { x: fx, z: fz - 2.55, scale: 1.3, colors: { wood: "#3a2416" }, block: { w: 0.6, d: 0.6, h: 0.6 } });
+  // the rule book on the little table
+  const book = kit.box({ x: fx, z: fz - 2.55, y: 0.66, w: 0.34, d: 0.26, h: 0.06, color: "#5a1d24" });
+  kit.box({ x: fx + 0.005, z: fz - 2.55, y: 0.665, w: 0.33, d: 0.245, h: 0.05, color: "#efe6d2", shadow: false });
+  const openRules = () => kit.panel({ title: "House rules", html: RULES });
+  kit.use({ x: fx, z: fz - 3.3, r: 1.2, label: "Read the rule book", onUse: openRules });
+  kit.click(book, openRules);
+  // east of the door: bookcases and a reading lamp
+  for (const x of [5.0, 7.0]) {
+    kit.prop("bookcaseOpen", { x, z: D / 2 - 0.35, ry: Math.PI, scale: 2.4, colors: { wood: "#3a2416" }, block: { w: 1.9, d: 0.6, h: 3 } });
+    kit.prop("books", { x, z: D / 2 - 0.4, y: 1.06, ry: Math.PI, scale: 2.2 });
+  }
+  kit.prop("lampRoundFloor", { x: 8.6, z: D / 2 - 0.6, scale: 2.2 });
+  kit.prop("pottedPlant", { x: W / 2 - 0.8, z: D / 2 - 0.8, scale: 2.3 });
+  kit.prop("pottedPlant", { x: -W / 2 + 0.8, z: D / 2 - 0.8, scale: 2.3 });
+  // pictures on the side walls, between the table boards, and brass sconces along them (glow only)
+  for (const side of [-1, 1]) {
+    picture(kit, side * (W / 2 - 0.05), 2.35, -7.2, -side * Math.PI / 2, 1.0, 0.75, side < 0 ? "spade" : "heart");
+    picture(kit, side * (W / 2 - 0.05), 2.35, 7.3, -side * Math.PI / 2, 1.0, 0.75, side < 0 ? "club" : "diamond");
+    for (const z of [-5.3, -0.7, 2.0, 6.0]) {
+      kit.box({ x: side * (W / 2 - 0.07), z, y: 2.05, w: 0.08, d: 0.06, h: 0.3, ry: 0, color: "#8a7246", shadow: false });
+      kit.cyl({ x: side * (W / 2 - 0.16), z, y: 2.2, r: 0.07, rTop: 0.11, h: 0.18, sides: 10, material: kit.glow("#ffd9a0", 0.9), shadow: false });
+    }
+  }
+  // two more pictures over the bar's back wall
+  picture(kit, -5.6, 2.4, -D / 2 + 0.06, 0, 1.4, 1.0, "chips");
+  picture(kit, 5.6, 2.4, -D / 2 + 0.06, 0, 1.4, 1.0, "cards");
+}
+
+const RULES = `<div style="line-height:1.5">
+  <h3 style="margin:.2em 0">Poker (Texas Hold'em)</h3>
+  <p class="muted">Two cards each, five shared on the table. Best five-card hand wins. From best to worst:</p>
+  <ol style="margin:.3em 0 1em 1.2em;padding:0">
+    <li>Royal flush: A K Q J 10, one suit</li><li>Straight flush: five in a row, one suit</li><li>Four of a kind</li>
+    <li>Full house: three of a kind and a pair</li><li>Flush: five of one suit</li><li>Straight: five in a row</li>
+    <li>Three of a kind</li><li>Two pair</li><li>One pair</li><li>High card</li></ol>
+  <h3 style="margin:.2em 0">Canasta (partners sit opposite)</h3>
+  <ul style="margin:.3em 0 0 1.2em;padding:0">
+    <li>Draw from the stock, or take the whole discard pile if you can meld its top card.</li>
+    <li>Meld three or more of a rank. 2s and jokers are wild (never more wilds than natural cards).</li>
+    <li>Seven of a rank is a canasta: natural (no wilds) 500, mixed 300.</li>
+    <li>Your side needs a canasta before anyone can go out. Discard one card to end your turn.</li>
+    <li>Red 3s go face up for 100 each. Black 3s block the pile.</li></ul>
+  <p class="muted" style="margin-top:1em">Sit in any chair to play. V shows your table view, G opens the full game.</p></div>`;
+
+/** A framed painting on a wall, drawn on a canvas: card suits, chips, a fanned hand or the ACE crest. */
+function picture(kit, x, y, z, ry, w, h, kind) {
+  const fx = Math.sin(ry), fz = Math.cos(ry);
+  kit.box({ x, z, ry, y: y - h / 2 - 0.08, w: w + 0.16, d: 0.05, h: h + 0.16, color: "#8a7246", shadow: false, matOpts: { roughness: 0.55, metalness: 0.3 } });
+  kit.canvas({ x: x + fx * 0.03, z: z + fz * 0.03, ry, y, w, h, px: 400, lit: true, draw(g, W, H) {
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#2b3a30"); bg.addColorStop(1, "#16211b");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    const suit = { spade: ["♠", "#efe6d2"], heart: ["♥", "#b8322e"], club: ["♣", "#efe6d2"], diamond: ["♦", "#b8322e"] }[kind];
+    if (suit) { g.fillStyle = suit[1]; g.font = `${H * 0.7}px serif`; g.fillText(suit[0], W / 2, H * 0.54); return; }
+    if (kind === "ace") {
+      g.fillStyle = "#d8b46a"; g.font = `700 ${H * 0.42}px Rajdhani, serif`; g.fillText("ACE", W / 2, H * 0.45);
+      g.font = `600 ${H * 0.1}px Rajdhani, serif`; g.fillStyle = "#c9b48a"; g.fillText("CARD ROOM · EST. 2026", W / 2, H * 0.75);
+      return;
+    }
+    if (kind === "chips") {
+      const cols = ["#b8322e", "#2f6b8a", "#efe6d2", "#2f8a4a", "#1e1e1e"];
+      for (let s = 0; s < 5; s++) for (let k = 0; k < 4 + (s % 3); k++) {
+        const cx = W * (0.2 + s * 0.15), cy = H * 0.78 - k * H * 0.07;
+        g.fillStyle = cols[s]; g.beginPath(); g.ellipse(cx, cy, W * 0.06, H * 0.035, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 2; g.stroke();
+      }
+      return;
+    }
+    // a fanned hand of cards
+    const cards = [["A", "♠", "#1e1e1e"], ["A", "♥", "#b8322e"], ["A", "♦", "#b8322e"], ["A", "♣", "#1e1e1e"]];
+    cards.forEach(([r, s2, c], i) => {
+      g.save(); g.translate(W / 2, H * 0.9); g.rotate((i - 1.5) * 0.28);
+      g.fillStyle = "#f4efe3"; g.fillRect(-W * 0.11, -H * 0.62, W * 0.22, H * 0.46);
+      g.fillStyle = c; g.font = `700 ${H * 0.12}px serif`; g.fillText(r + s2, 0, -H * 0.5);
+      g.restore();
+    });
+  } });
+}
+
 function clip(g, text, max) {
   text = String(text || "");
   if (g.measureText(text).width <= max) return text;
