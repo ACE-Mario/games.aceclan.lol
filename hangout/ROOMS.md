@@ -166,3 +166,26 @@ palette, wood beams go under the ceiling, lights lean towards lamp light, and fu
 shadow underneath. Screens, signs and anything with a picture are left alone. Add a new room to `PROFILE` as "calm"
 (full look) or "loud" (keeps more colour and glow, like the arcade); leave it out if it needs a look of its own
 (cinema, Town Square, Walk-in Dungeon). Rooms made in build mode are never changed.
+
+## Decor pieces (decor.js): give everything a physical home
+
+Don't hang text or info boards in the air, and don't light rooms with neon tubes. Use these instead. Each one is
+merged into a few meshes, so they're cheap. Wall pieces take the wall's surface as x/z, y as the centre height, and
+ry as the way they face (like doors: the west wall facing into the room is `Math.PI / 2`).
+
+- `kit.sign({ text, sub, x, y, z, ry, w, h, accent, style: "plaque" | "brass" | "chalk" | "paper", hang, depth })`:
+  a name or title on a board with a wooden backing and a brass edge. `hang: true` hangs it on chains from the ceiling
+  (for signs in the middle of a room). Returns `{ group, mesh, set(text, sub) }`.
+- `kit.board({ w, h, px, draw(ctx, W, H), fps, x, y, z, ry, hang })`: your own drawing (rules, scores, menus) in a
+  wooden frame. Returns the kit.canvas screen (`redraw()` etc.) plus `.group`.
+- `kit.frame({ x, y, z, ry, w, h, art: "landscape" | "sunset" | "abstract" | "portrait" | "map" | draw fn, seed, frame: "gold" | "wood" | "black" })`
+- `kit.sconce({ x, y, z, ry, light })`, `kit.pendant({ x, z, kind: "dome" | "drum" | "bulb" | "billiard", drop, size, w, light })`
+- `kit.panelling({ from: [x, z], to: [x, z], ry, h, color })`: oak wainscot along a wall (cut at doors by itself)
+- `kit.bookcase({ x, z, ry, w, h })`, `kit.bench({ x, z, ry, len, color })`, `kit.plant({ x, z, size })`
+- `kit.window({ x, y, z, ry, w, h, view: "night" | "dusk" | "garden" })`, `kit.fancyRug({ x, z, w, d, color, border, pattern })`
+- `kit.merged()`: merge your own boxes, one mesh per material: `const b = kit.merged(); b.box(mat, w, h, d, x, y, z, ry); b.done(group)`
+- `kit.room({ ..., beams: false })` if the room has its own ceiling beams (look.js otherwise adds them).
+- House colours: `kit.HOUSE` (woodDark, wood, brass, cream, fabric, green, ...).
+
+Doors (`kit.door`) now have wooden door cases, panelled doors and a plaque on the wall above, with the room's colour
+on an inlay, the glass and the doormat. Nothing to change in rooms.
