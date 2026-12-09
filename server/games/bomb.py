@@ -29,10 +29,11 @@ LEVELS = {
     "expert":   (9, 420, 2, True, None),
 }
 LEVEL_NAMES = {"training": "Training", "standard": "Standard", "hard": "Hard", "expert": "Expert"}
-MODULES = ["cables", "runes", "word", "switches", "radio", "valve", "stars", "math", "patch"]
+MODULES = ["cables", "runes", "word", "switches", "radio", "valve", "stars", "math", "patch", "fuses", "dial"]
 MODULE_NAMES = {
     "cables": "Cables", "runes": "Runes", "word": "Word Lock", "switches": "Switches", "radio": "Radio",
     "valve": "Valve", "stars": "Star Chart", "math": "Math Lock", "patch": "Patch Panel", "vent": "Pressure Vent",
+    "fuses": "Fuse Box", "dial": "Dial Lock",
 }
 STRIKE_PENALTY = 15          # seconds knocked off the clock by each strike
 BRIEF_SECONDS = 5            # "bomb incoming" countdown before the clock starts
@@ -50,6 +51,10 @@ JACK_COLOURS = ["red", "blue", "green", "yellow", "purple", "orange"]
 JACK_LETTERS = list("ABCDEFGH")
 MATH_SYMBOLS = ["triangle", "circle", "square", "diamond", "club"]
 MATH_SHOW = {"triangle": "▲", "circle": "●", "square": "■", "diamond": "◆", "club": "♣"}
+FUSE_AMPS = [5, 10, 15, 20, 25, 30]
+FUSE_COUNT = 6
+DIAL_SIZE = 40              # the Dial Lock's numbers go 0 to 39
+DIAL_LETTERS = "ABDEFGHKLMNPRSTVWXZ"
 RUNE_COUNT = 24              # the page draws rune pictures 0-23 (bomb/bomb.js RUNES)
 WAVE_SHAPES = ["sine", "square", "saw", "triangle"]
 STAR_SIZE = 6
@@ -212,6 +217,11 @@ def new_manual(seed):
     c1, c2 = edge_cond(rng), None
     c2 = edge_cond(rng, avoid=[c1])
     m["patch"] = {"cols": cols, "rules": [[c1, 2], [c2, 3]]}
+    # Fuse Box: a safe load for each casing colour
+    m["fuses"] = {"loads": {c: rng.randrange(8, 16) * 5 for c in CASINGS}, "flip": edge_cond(rng)}
+    # Dial Lock: a number for each letter, and which rule makes the third number
+    nums = rng.sample(range(1, DIAL_SIZE), len(DIAL_LETTERS))
+    m["dial"] = {"letters": dict(zip(DIAL_LETTERS, nums)), "swap": edge_cond(rng), "third": rng.choice(["sum", "diff", "cells"])}
     # Pressure Vent
     m["vent"] = {"rows": [[col, rng.randrange(30, 75), rng.choice(["above", "below"])] for col in LAMP_COLOURS],
                  "flip": edge_cond(rng)}
@@ -279,6 +289,34 @@ def valve_clicks(kind, pressure, e):
     return v or 10
 
 
+def fuse_load(m, e):
+    return m["fuses"]["loads"][e["casing"]] - (10 if edge_true(m["fuses"]["flip"], e) else 0)
+
+
+def fuse_pulls(amps, load):
+    """Pull the biggest fuse left (leftmost first on a tie) until the rest add up to the load or less."""
+    order = sorted(range(len(amps)), key=lambda i: (-amps[i], i))
+    left, pulled = sum(amps), []
+    for i in order:
+        if left <= load:
+            break
+        pulled.append(i)
+        left -= amps[i]
+    return sorted(pulled)
+
+
+DIAL_THIRD = {"sum": "the first two numbers added together", "diff": "the difference between the first two numbers",
+              "cells": "the second number plus 5 for every power cell"}
+
+
+def dial_combo(m, letters, e):
+    a, b = (m["dial"]["letters"][ch] for ch in letters)
+    if edge_true(m["dial"]["swap"], e):
+        a, b = b, a
+    third = {"sum": a + b, "diff": abs(a - b), "cells": b + 5 * e["cells"]}[m["dial"]["third"]] % DIAL_SIZE
+    return [a, b, third]
+
+
 def manual_pages(m):
     """The manual as the Experts read it: words worked out here, tables and pictures as data."""
     pages = {}
@@ -297,6 +335,9 @@ def manual_pages(m):
     pages["patch"] = {"colours": JACK_COLOURS, "cols": m["patch"]["cols"],
                       "rules": [[edge_text(c), col] for c, col in m["patch"]["rules"]]}
     pages["vent"] = {"rows": m["vent"]["rows"], "flip": edge_text(m["vent"]["flip"])}
+    pages["fuses"] = {"loads": [[c, m["fuses"]["loads"][c]] for c in CASINGS], "flip": edge_text(m["fuses"]["flip"])}
+    pages["dial"] = {"letters": sorted(m["dial"]["letters"].items()), "swap": edge_text(m["dial"]["swap"]),
+                     "third": DIAL_THIRD[m["dial"]["third"]], "size": DIAL_SIZE}
     return pages
 
 
@@ -379,6 +420,19 @@ def build_module(kind, m, e, rng):
         rng.shuffle(right)
         return {"pub": {"left": jacks, "right": right, "links": [None] * 4},
                 "sol": [right.index(t) for t in targets]}
+    if kind == "fuses":
+        load = fuse_load(m, e)
+        while True:
+            amps = [rng.choice(FUSE_AMPS) for _ in range(FUSE_COUNT)]
+            pulled = fuse_pulls(amps, load)
+            if 1 <= len(pulled) <= 4:
+                break
+        caps = [rng.choice(LAMP_COLOURS) for _ in range(FUSE_COUNT)]
+        return {"pub": {"amps": amps, "caps": caps, "pulled": []}, "sol": pulled}
+    if kind == "dial":
+        letters = "".join(rng.sample(DIAL_LETTERS, 2))
+        return {"pub": {"letters": letters, "at": rng.randrange(DIAL_SIZE), "set": [], "size": DIAL_SIZE},
+                "sol": dial_combo(m, letters, e)}
     raise ValueError(kind)
 
 
@@ -700,6 +754,40 @@ class Bomb(SeatedGame):
                     self._strike(room, s, f"{label}: wrong leads.")
                 return None
             return "Plug in the leads, then press Set."
+        if kind == "fuses":
+            if op == "pull":
+                k = num("k", 0, FUSE_COUNT - 1)
+                if k is None:
+                    return "Pick a fuse."
+                if k in pub["pulled"]:
+                    pub["pulled"].remove(k)
+                else:
+                    pub["pulled"].append(k)
+                return None
+            if op == "set":
+                if sorted(pub["pulled"]) == sol:
+                    self._solve(room, s, mod)
+                else:
+                    pub["pulled"] = []
+                    self._strike(room, s, f"{label}: wrong fuses pulled.")
+                return None
+            return "Pull fuses, then press RESET."
+        if kind == "dial":
+            if op == "turn":
+                d = num("d", -5, 5)
+                if not d:
+                    return "Turn the dial."
+                pub["at"] = (pub["at"] + d) % DIAL_SIZE
+                return None
+            if op == "click":
+                pub["set"].append(pub["at"])
+                if pub["set"] != sol[:len(pub["set"])]:
+                    pub["set"] = []
+                    self._strike(room, s, f"{label}: wrong number.")
+                elif len(pub["set"]) == len(sol):
+                    self._solve(room, s, mod)
+                return None
+            return "Turn the dial, then press CLICK."
         return "Unknown module."
 
     def _vent_answer(self, room, s, choice):

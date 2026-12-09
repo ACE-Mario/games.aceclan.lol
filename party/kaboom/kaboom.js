@@ -154,7 +154,7 @@
         d.className = "kb-seat";
         d.dataset.seat = i;
         d.appendChild(AceFX.avatar(p.name, i, "lg kb-av"));
-        d.insertAdjacentHTML("beforeend", `<b class="kb-name"></b><span class="kb-hearts"></span><span class="kb-bubble"></span>`);
+        d.insertAdjacentHTML("beforeend", `<b class="kb-name"></b><span class="kb-hearts"></span><span class="kb-meter" aria-hidden="true"><i></i></span><span class="kb-bubble"></span>`);
         box.appendChild(d);
       });
     }
@@ -165,12 +165,16 @@
       d.style.top = y + "%";
       d.querySelector(".kb-name").textContent = p.name + (i === s.mySeat ? " (you)" : "");
       d.querySelector(".kb-hearts").innerHTML = hearts(s.lives[i], s.maxLives);
+      const meter = d.querySelector(".kb-meter");
+      meter.hidden = !s.alphabet || s.lives[i] <= 0;
+      if (s.alphabet) meter.firstChild.style.width = ((s.letters[i] || "").length / s.alphabet.length * 100) + "%";
       d.classList.toggle("holding", s.phase === "lit" && s.turn === i);
       d.classList.toggle("out", s.lives[i] <= 0);
       d.classList.toggle("away", !p.online);
       d.classList.toggle("me", i === s.mySeat);
       d.classList.toggle("winner", s.over && s.winner === i);
-      d.title = `${p.name}: ${s.words[i]} word${s.words[i] === 1 ? "" : "s"}${s.best[i] ? `, longest ${s.best[i].toUpperCase()}` : ""}`;
+      d.title = `${p.name}: ${s.words[i]} word${s.words[i] === 1 ? "" : "s"}${s.best[i] ? `, longest ${s.best[i].toUpperCase()}` : ""}` +
+        (s.alphabet ? `, alphabet ${(s.letters[i] || "").length} of ${s.alphabet.length}` : "");
       const bub = d.querySelector(".kb-bubble");
       const t = s.phase === "lit" && s.turn === i ? (i === s.mySeat ? mine : typing[i] ?? s.typing) : "";
       bub.textContent = t ? t.toUpperCase() : "";
@@ -225,6 +229,21 @@
     else wh.textContent = `${who} has the bomb`;
     if (!myTurn && !$("entryMsg").dataset.keep) $("entryMsg").textContent = "";
     renderKeys(s, myTurn);
+    renderAbc(s);
+  }
+
+  // My alphabet: which bonus letters I've used so far. The letters in what I'm typing glow.
+  function renderAbc(s) {
+    const box = $("abc");
+    const show = !!(s.started && !s.over && s.alphabet && s.mySeat != null && s.lives[s.mySeat] > 0);
+    box.hidden = !show;
+    if (!show) return;
+    const have = s.letters[s.mySeat] || "";
+    const typingNow = s.phase === "lit" && s.turn === s.mySeat ? mine.toUpperCase() : "";
+    box.innerHTML = `<span class="kb-abc-label">Alphabet ${have.length}/${s.alphabet.length}</span>` +
+      [...s.alphabet].map(ch => `<i class="${have.includes(ch) ? "got" : typingNow.includes(ch) ? "new" : ""}">${ch}</i>`).join("") +
+      `<span class="kb-abc-label">♥</span>`;
+    box.title = "Use all of these letters across your words to win back a heart";
   }
 
   function setMsg(text, cls) {
@@ -333,8 +352,9 @@
       sfx("toss");
       if (ev.kind === "pass") wordPop(ev.seat, ev.word, ev.heal);
       if (ev.heal) { sfx("heal"); heartPop(ev.seat); }
+      if (ev.alpha) flashNote(`${apiRef.seatName(ev.seat)} finished the alphabet!`, "lit");
     } else if (ev.kind === "boom") {
-      blast(ev.seat, ev.out);
+      blast(ev.seat, ev.out, ev.could, ev.prompt);
     }
   }
 
@@ -365,7 +385,7 @@
     d.classList.remove("healed"); void d.offsetWidth; d.classList.add("healed");
   }
 
-  function blast(seat, out) {
+  function blast(seat, out, could, prompt) {
     sfx("boom");
     const b = $("blast");
     const victim = seatEl(seat);
@@ -390,7 +410,8 @@
     }
     b.innerHTML = `<div class="flash"></div><div class="ring"></div><div class="ring r2"></div>${bits}
       <div class="burst"><svg viewBox="0 0 200 140" aria-hidden="true"><polygon points="100,4 116,40 152,14 146,52 196,46 158,74 194,104 144,98 150,136 112,110 96,138 84,108 46,132 54,96 6,102 42,72 4,40 54,48 48,8 84,38"/></svg>
-        <span class="boom-word">KABOOM!</span><span class="boom-who">${esc(out ? `${name} is out!` : `${name} loses a heart`)}</span></div>`;
+        <span class="boom-word">KABOOM!</span><span class="boom-who">${esc(out ? `${name} is out!` : `${name} loses a heart`)}</span>
+        ${could && could.length ? `<span class="boom-could">Could have played: ${could.map(w => marked(w, prompt)).join(" · ")}</span>` : ""}</div>`;
     b.classList.remove("go");
     void b.offsetWidth;
     b.classList.add("go");
@@ -409,6 +430,43 @@
     const list = s.recent || [];
     ol.innerHTML = list.slice(0, 8).map(r => `<li style="--av:${AceFX.color(r.seat)}" title="${esc(apiRef.seatName(r.seat))}">${marked(r.word, r.prompt)}</li>`).join("");
     ol.hidden = !s.started || !list.length;
+  }
+
+  // ---- Results -----------------------------------------------------------------------------
+  function renderResults(s) {
+    const box = $("results");
+    const rows = s.over && s.results;
+    box.hidden = !rows;
+    if (!rows) { box.innerHTML = ""; return; }
+    const key = JSON.stringify(rows);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    const PLACE = ["1st", "2nd", "3rd"];
+    const lvName = ["easy", "warm", "hot", "very hot", "brutal"];
+    const cell = (v, empty = "–") => v == null || v === "" ? `<span class="dim">${empty}</span>` : v;
+    // Little awards across the table, only when someone actually earned them.
+    const by = (f, cmp) => rows.filter(r => f(r) != null).sort((a, b) => cmp(f(a), f(b)))[0];
+    const awards = [];
+    const fast = by(r => r.fast && r.fast.t, (a, b) => a - b);
+    if (fast) awards.push(["Quickest throw", fast.seat, `${fast.fast.word.toUpperCase()} in ${fast.fast.t.toFixed(1)} s`]);
+    const long = by(r => r.best ? r.best.length : null, (a, b) => b - a);
+    if (long) awards.push(["Longest word", long.seat, `${long.best.toUpperCase()} (${long.best.length})`]);
+    const hard = by(r => r.hardest ? r.hardest.lv * 10 + r.hardest.prompt.length : null, (a, b) => b - a);
+    if (hard) awards.push(["Toughest letters", hard.seat, `${hard.hardest.prompt.toUpperCase()} → ${hard.hardest.word.toUpperCase()}`]);
+    const most = by(r => r.words || null, (a, b) => b - a);
+    if (most) awards.push(["Most words", most.seat, `${most.words}`]);
+    box.innerHTML = `<h2>Final standings</h2>
+      <table><thead><tr><th></th><th>Player</th><th>Words</th><th>Longest</th><th>Fastest</th><th>Hardest letters</th>${s.alphabet ? "<th>Alphabets</th>" : ""}</tr></thead><tbody>
+      ${rows.map(r => `<tr class="${r.place === 1 ? "first" : ""}">
+        <td class="pl">${PLACE[r.place - 1] || r.place + "th"}</td>
+        <td class="who"><i style="--av:${AceFX.color(r.seat)}"></i>${esc(apiRef.seatName(r.seat))}</td>
+        <td>${r.words}</td>
+        <td>${cell(r.best && marked(r.best, ""))}</td>
+        <td>${cell(r.fast && `${r.fast.t.toFixed(1)} s`)}</td>
+        <td>${cell(r.hardest && `<mark>${esc(r.hardest.prompt.toUpperCase())}</mark> <small>${lvName[r.hardest.lv] || ""}</small>`)}</td>
+        ${s.alphabet ? `<td>${r.alphas || cell(null)}</td>` : ""}</tr>`).join("")}
+      </tbody></table>
+      ${awards.length ? `<div class="kb-awards">${awards.map(([t, seat, v]) => `<div><small>${t}</small><b>${esc(apiRef.seatName(seat))}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}`;
   }
 
   // ---- Main render -------------------------------------------------------------------------
@@ -435,6 +493,8 @@
       $("entry").innerHTML = "";
       $("entryWho").textContent = "";
       $("keys").hidden = true;
+      $("abc").hidden = true;
+      $("results").hidden = true;
       api.status("ACE Kaboom", "Pass the bomb with words before the fuse runs out.");
       api.hint("");
       return;
@@ -465,6 +525,7 @@
     placeBomb(s, isNew && (ev.kind === "pass" || ev.kind === "skip" || ev.kind === "lit"));
     renderEntry(s);
     renderRecent(s);
+    renderResults(s);
     if (isNew) showEvent(s, ev);
     if (ev) lastEvent = ev.no;
     else if (lastEvent === null) lastEvent = 0;
@@ -489,6 +550,7 @@
       { key: "lives", label: "Hearts each", choices: [["3", "3 hearts"], ["2", "2 hearts (quick)"], ["4", "4 hearts"], ["5", "5 hearts (long game)"]] },
       { key: "fuse", label: "Fuse", choices: [["normal", "Normal fuse"], ["short", "Short fuse (frantic)"], ["long", "Long fuse (relaxed)"]] },
       { key: "start", label: "Letters", choices: [["1", "Start easy, get harder"], ["0", "Start very easy (kids, new players)"], ["2", "Start hard"], ["3", "Brutal from the start"]] },
+      { key: "alphabet", label: "Alphabet bonus", choices: [["on", "Alphabet bonus on"], ["off", "Alphabet bonus off"]] },
       { key: "hold", label: "Time after a pass", choices: [["auto", "Fuse's own (4 s normal, 3 short, 5 long)"], ["2", "At least 2 s after a pass"], ["3", "At least 3 s"], ["4", "At least 4 s"], ["5", "At least 5 s"], ["6", "At least 6 s"], ["8", "At least 8 s"], ["10", "At least 10 s"], ["0", "None (it can blow the moment it lands)"]] },
     ],
     myTurn: s => s.phase === "lit" && s.turn === s.mySeat,
@@ -501,6 +563,8 @@
       <li>When the bomb reaches you, you always get a few seconds before it can blow (the leader picks how long under <b>Time after a pass</b>).</li>
       <li>No word can be used twice in a game. Everyone can see what the holder is typing.</li>
       <li>A word of <b>11 or more letters</b> wins back a heart (up to what you started with).</li>
+      <li><b>Alphabet bonus</b> (if the leader leaves it on): the strip under the word shows 18 common letters. Use every one of them across your words and you win back a heart too, then the strip starts again.</li>
+      <li>When the bomb blows, everyone sees a few words that would have worked. At the end there's a table of who played what.</li>
       <li>It gets hotter as you go: rarer letters, and shorter fuses after every blast. Last one standing wins.</li>
     </ol>`,
     render,

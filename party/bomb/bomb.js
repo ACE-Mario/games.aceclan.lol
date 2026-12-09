@@ -172,6 +172,28 @@
         </div>
         <button type="button" class="mbtn" data-op="set" data-i="${i}">SET</button>`;
       }
+      case "fuses":
+        return `<div class="fuse-row">${m.amps.map((a, k) => {
+          const out = m.pulled.includes(k);
+          return `<button type="button" class="fuse ${out ? "out" : ""}" data-op="pull" data-i="${i}" data-k="${k}" style="--c:${COLOUR[m.caps[k]]}" aria-label="Fuse ${k + 1}, ${a} amps${out ? ", pulled" : ""}">
+            <i class="fuse-cap"></i><span class="fuse-body"><b>${a}</b><small>A</small></span><i class="fuse-cap"></i></button>`;
+        }).join("")}</div>
+        <div class="fuse-total">Load now <b>${m.amps.reduce((n, a, k) => n + (m.pulled.includes(k) ? 0 : a), 0)}</b> A</div>
+        <button type="button" class="mbtn" data-op="set" data-i="${i}">RESET</button>`;
+      case "dial": {
+        const ticks = Array.from({ length: m.size }, (_, n) => `<path d="M0 -17L0 ${n % 5 ? -15.5 : -14}" transform="rotate(${n * 360 / m.size})"/>`).join("");
+        return `<div class="dial-top"><div class="dial-code">${esc(m.letters)}</div>
+            <div class="dial-set">${[0, 1, 2].map(k => `<i class="${k < m.set.length ? "on" : ""}">${k < m.set.length ? m.set[k] : ""}</i>`).join("")}</div></div>
+          <div class="dial-row">
+            <span class="dial-btns"><button type="button" class="mbtn sm" data-op="turn" data-d="-5" data-i="${i}" aria-label="Down 5">«</button>
+            <button type="button" class="mbtn sm" data-op="turn" data-d="-1" data-i="${i}" aria-label="Down 1">‹</button></span>
+            <span class="dial-wrap"><svg class="dial" viewBox="-20 -20 40 40" style="--r:${-m.at * 360 / m.size}deg">
+            <g class="dial-face"><circle r="18" class="rim"/><g class="ticks">${ticks}</g><circle r="6" class="hub"/></g>
+            <path d="M0 -19.5L-1.6 -22L1.6 -22z" class="mark"/></svg><b class="dial-num">${m.at}</b></span>
+            <span class="dial-btns"><button type="button" class="mbtn sm" data-op="turn" data-d="1" data-i="${i}" aria-label="Up 1">›</button>
+            <button type="button" class="mbtn sm" data-op="turn" data-d="5" data-i="${i}" aria-label="Up 5">»</button></span></div>
+          <button type="button" class="mbtn" data-op="click" data-i="${i}">CLICK</button>`;
+      }
     }
     return "";
   }
@@ -227,7 +249,7 @@
 
   // ---- The field manual -------------------------------------------------------------------------------
   const TABS = [["casing", "Casing"], ["cables", "Cables"], ["runes", "Runes"], ["word", "Word Lock"], ["switches", "Switches"],
-    ["radio", "Radio"], ["valve", "Valve"], ["stars", "Star Chart"], ["math", "Math Lock"], ["patch", "Patch Panel"], ["vent", "Pressure Vent"]];
+    ["radio", "Radio"], ["valve", "Valve"], ["stars", "Star Chart"], ["math", "Math Lock"], ["patch", "Patch Panel"], ["fuses", "Fuse Box"], ["dial", "Dial Lock"], ["vent", "Pressure Vent"]];
   const TAB_ICON = {
     casing: '<path d="M3 6h18v12H3zM7 3v3M17 3v3"/>', cables: '<path d="M3 7c6 0 12 4 18 0M3 12c6 4 12-4 18 0M3 17c6 0 12 4 18 0"/>',
     runes: `<path d="${RUNES[7]}" transform="translate(2 2)"/>`, word: '<path d="M4 6h16v12H4zM8 10h8M8 14h5"/>',
@@ -235,6 +257,8 @@
     radio: '<path d="M2 12q2.5-8 5 0t5 0 5 0 5 0"/>', valve: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/>',
     stars: '<path d="M12 3l2.5 6 6.5.5-5 4 1.6 6.5L12 16.5 6.4 20l1.6-6.5-5-4 6.5-.5z"/>', math: '<path d="M5 12h14M12 5v14"/>',
     patch: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6c8 0 2 12 8 12"/>', vent: '<path d="M4 18a8 8 0 1 1 16 0M12 18l4-6"/>',
+    fuses: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 7h8M8 17h8"/>',
+    dial: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/>',
   };
 
   function manualPage(key, p) {
@@ -294,6 +318,17 @@
           <table class="patch-table"><thead><tr><th>Lead</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody>
           ${p.colours.map((c, r) => `<tr><td><i class="plug-dot" style="--c:${COLOUR[c]}"></i> ${esc(cap(c))}</td>${p.cols.map(col => `<td><b>${esc(col[r])}</b></td>`).join("")}</tr>`).join("")}
           </tbody></table>`;
+      case "fuses":
+        return `<h2>Fuse Box</h2>${intro(`Find the <b>safe load</b> for the casing colour below. If ${esc(p.flip)}, the safe load is <b>10 less</b>.<br>
+          Add up the six fuses. While the total is over the safe load, pull the <b>biggest</b> fuse still in (if two are the same size, the one further <b>left</b>). Stop as soon as the total is at or under the safe load, then press RESET. The cap colours don't matter.`)}
+          <table class="valve-table"><thead><tr><th>Casing</th><th>Safe load</th></tr></thead><tbody>
+          ${p.loads.map(([c, n]) => `<tr><td>${esc(cap(c))}</td><td><b>${n} A</b></td></tr>`).join("")}
+          </tbody></table>`;
+      case "dial":
+        return `<h2>Dial Lock</h2>${intro(`The screen shows two letters. Look up each letter's number: that's the first and second number of the code.
+          If ${esc(p.swap)}, <b>swap</b> the first two numbers. The third number is ${esc(p.third)} (if it's ${p.size} or more, take ${p.size} away).<br>
+          The Defuser turns the dial to each number in order and presses CLICK. A wrong number is a strike and starts the code again.`)}
+          <div class="word-table dial-table">${p.letters.map(([l, n]) => `<div><span>${esc(l)}</span><b>${n}</b></div>`).join("")}</div>`;
       case "vent":
         return `<h2>Pressure Vent</h2>${intro(`Only on Hard and Expert. Now and then its alarm goes off and the Defuser has 30 seconds to press VENT or HOLD. No answer is a strike.<br>If ${esc(p.flip)}, do the <b>opposite</b> of the table.`)}
           <table class="valve-table"><thead><tr><th>Lamp</th><th>Press VENT if the reading is</th><th>Otherwise</th></tr></thead><tbody>

@@ -27,6 +27,7 @@ HUNTER_SECONDS = 20
 MAX_TRIALS = 3
 MAYOR_VOTES = 3
 WILL_LEN = 400
+VIGILANTE_BULLETS = 2
 
 ROLES = {
     "villager": {"name": "Villager", "team": "town", "act": None,
@@ -45,6 +46,17 @@ ROLES = {
     "mayor": {"name": "Mayor", "team": "town", "act": None,
               "about": f"By day you can reveal yourself as the Mayor. After that your vote counts {MAYOR_VOTES} times, "
                        "but everyone knows who you are."},
+    "vigilante": {"name": "Vigilante", "team": "town", "act": "shoot",
+                  "about": f"From night 2 you can shoot someone at night ({VIGILANTE_BULLETS} bullets). Shoot one of the town "
+                           "and you die of guilt."},
+    "bodyguard": {"name": "Bodyguard", "team": "town", "act": "guard",
+                  "about": "Each night, guard a player. If the wolves attack them, you fight off the attacker: the wolf "
+                           "dies, and so do you."},
+    "tracker": {"name": "Tracker", "team": "town", "act": "track",
+                "about": "Each night, follow a player. You learn whose house they went to (if anyone's)."},
+    "cursed": {"name": "Cursed", "team": "town", "act": None,
+               "about": "You're on the town's side, but if the wolves attack you, you don't die: you turn into a "
+                        "Werewolf and join the pack. You look like a villager to the Seer until then."},
     "wolf": {"name": "Werewolf", "team": "wolves", "act": "kill",
              "about": "Each night the wolves agree on one player to kill. By day, blend in and steer the votes."},
     "alpha": {"name": "Alpha Wolf", "team": "wolves", "act": "kill",
@@ -52,8 +64,9 @@ ROLES = {
     "jester": {"name": "Jester", "team": "neutral", "act": None,
                "about": "You win if the town votes to execute you. Act suspicious, but not too suspicious."},
 }
-ACT_WORDS = {"check": "Check", "heal": "Protect", "watch": "Watch", "stun": "Stun", "kill": "Kill"}
-EXTRAS = ["hunter", "jester", "lookout", "stunner", "mayor", "alpha"]
+ACT_WORDS = {"check": "Check", "heal": "Protect", "watch": "Watch", "stun": "Stun", "kill": "Kill",
+             "shoot": "Shoot", "guard": "Guard", "track": "Follow"}
+EXTRAS = ["hunter", "jester", "lookout", "stunner", "mayor", "alpha", "vigilante", "bodyguard", "tracker", "cursed"]
 GOALS = {"town": "Find and execute every wolf.",
          "wolves": "Kill until the wolves match the rest of the town in number.",
          "neutral": "Get yourself executed by the town."}
@@ -93,7 +106,8 @@ class Town(SeatedGame):
     lobby_text = "Take a seat. Everyone gets a secret role when the leader starts."
     options = {
         "extras": [("hunter", "Hunter"), ("jester", "Jester"), ("lookout", "Lookout"), ("stunner", "Stunner"),
-                   ("mayor", "Mayor"), ("alpha", "Alpha Wolf")],
+                   ("mayor", "Mayor"), ("alpha", "Alpha Wolf"), ("vigilante", "Vigilante"), ("bodyguard", "Bodyguard"),
+                   ("tracker", "Tracker"), ("cursed", "Cursed")],
         "wolves": [("auto", "Wolves: about 1 in 4"), ("1", "1 wolf"), ("2", "2 wolves"), ("3", "3 wolves"), ("4", "4 wolves")],
         "day": [("120", "2 minute days"), ("90", "90 second days"), ("180", "3 minute days"), ("300", "5 minute days"),
                 ("60", "1 minute days")],
@@ -122,6 +136,14 @@ class Town(SeatedGame):
     def _note(self, s, seat, text, kind=""):
         s["notes"][seat].append({"text": text, "kind": kind, "day": s["day"]})
         del s["notes"][seat][:-40]
+
+    def _hist(self, s, text, kind=""):
+        """The post-game story: what really happened, night by night (shown to everyone when the game ends)."""
+        s.setdefault("history", []).append({"day": s["day"], "phase": s.get("phase", ""), "text": text, "kind": kind})
+        del s["history"][:-300]
+
+    def _who(self, room, s, seat):
+        return f"{self._name(room, s, seat)} ({self._role(s, seat)['name']})"
 
     def _say(self, s, ch, text, kind="sys", seat=None, name=""):
         s["chat"].append({"ch": ch, "text": text, "kind": kind, "seat": seat, "name": name, "day": s["day"]})
@@ -160,6 +182,7 @@ class Town(SeatedGame):
             "trials": 0, "accused": None, "dayLeft": 0, "after": "day", "lastNight": [],
             "phase": "", "until": 0, "started_at": 0, "bots_due": {}, "shorted": False,
             "dayLen": int(s["options"]["day"]), "nightLen": int(s["options"]["night"]),
+            "bullets": {}, "history": [], "guilt": [],
         })
         for seat in range(n):
             role = self._role(s, seat)
@@ -192,6 +215,8 @@ class Town(SeatedGame):
                 continue
             if act == "kill" and s["day"] == 1 and s["options"]["firstkill"] == "no":
                 continue
+            if act == "shoot" and (s["day"] == 1 or s["bullets"].get(i, VIGILANTE_BULLETS) <= 0):
+                continue
             out.append(i)
         return out
 
@@ -211,6 +236,10 @@ class Town(SeatedGame):
                 return "You protected them last night. Pick someone else."
             if target == seat and seat in s["selfHealed"]:
                 return "You've already protected yourself once."
+        elif act == "shoot" and s["day"] == 1:
+            return "You can't shoot on the first night."
+        elif act == "shoot" and s["bullets"].get(seat, VIGILANTE_BULLETS) <= 0:
+            return "You're out of bullets."
         elif target == seat:
             return "Pick someone else."
         return None
@@ -229,6 +258,10 @@ class Town(SeatedGame):
         for seat, t in acts.items():
             if seat not in stunned:
                 visits.setdefault(t, []).append(seat)
+        went = {seat: t for seat, t in acts.items() if seat not in stunned}      # for the Tracker
+        for seat, t in acts.items():
+            if seat in stunned:
+                self._hist(s, f"{self._who(room, s, seat)} was stunned and couldn't use their power.", "bad")
         # The kill: the wolves' most-picked target (a stunned wolf's vote doesn't count).
         tally = {}
         for seat, t in picks.items():
@@ -241,6 +274,12 @@ class Town(SeatedGame):
             victim = random.choice([t for t, c in tally.items() if c == top])
             killer = random.choice([w for w, t in picks.items() if t == victim and w not in stunned])
             visits.setdefault(victim, []).append(killer)
+            went[killer] = victim
+            self._hist(s, f"The wolves went for {self._who(room, s, victim)}; {self._name(room, s, killer)} made the attack.", "wolf")
+        elif picks:
+            self._hist(s, "The wolves couldn't agree on a kill (or were stunned).", "")
+        elif s["day"] > 1 or s["options"]["firstkill"] != "no":
+            self._hist(s, "The wolves didn't pick anyone.", "")
         heals = {}
         for seat, t in acts.items():
             if s["roles"][seat] == "healer" and seat not in stunned:
@@ -251,16 +290,60 @@ class Town(SeatedGame):
         for seat in list(s["healLast"]):
             if seat not in acts or seat in stunned:
                 s["healLast"].pop(seat, None)
+        guards = {}
+        for seat, t in acts.items():
+            if s["roles"][seat] == "bodyguard" and seat not in stunned:
+                guards.setdefault(t, []).append(seat)
         dead = []
+        how = {}
         if victim is not None:
             if victim in heals:
+                self._hist(s, f"{', '.join(self._who(room, s, h) for h in heals[victim])} protected "
+                              f"{self._name(room, s, victim)} and saved them.", "good")
                 self._note(s, victim, "The wolves attacked you last night, but someone nursed you back to health!", "good")
                 for h in heals[victim]:
                     self._note(s, h, f"You saved {self._name(room, s, victim)} from an attack!", "good")
                 for w in self._wolves(s):
                     self._note(s, w, f"Your attack on {self._name(room, s, victim)} failed. Someone protected them.", "bad")
+            elif victim in guards:
+                bg = guards[victim][0]
+                dead += [bg, killer]
+                how[bg] = "killed guarding " + self._name(room, s, victim)
+                how[killer] = f"killed by {self._name(room, s, bg)} the Bodyguard"
+                self._note(s, victim, "The wolves came for you last night, but a Bodyguard fought them off!", "good")
+                self._hist(s, f"{self._who(room, s, bg)} was guarding {self._name(room, s, victim)}: they fought off "
+                              f"{self._name(room, s, killer)} and both died.", "bad")
+            elif s["roles"][victim] == "cursed":
+                s["roles"][victim] = "wolf"
+                self._note(s, victim, "The wolves attacked you, and the curse took hold: you are now a WEREWOLF. "
+                                      "Kill with the pack from tonight.", "wolf")
+                mates = [self._name(room, s, w) for w in self._wolves(s) if w != victim]
+                if mates:
+                    self._note(s, victim, "Your pack: " + ", ".join(mates) + ".", "wolf")
+                for w in self._wolves(s):
+                    if w != victim:
+                        self._note(s, w, f"{self._name(room, s, victim)} was Cursed: they didn't die, they joined the pack!", "wolf")
+                self._hist(s, f"{self._name(room, s, victim)} was Cursed: the attack turned them into a Werewolf.", "wolf")
             else:
                 dead.append(victim)
+                self._hist(s, f"{self._who(room, s, victim)} was killed by the wolves.", "bad")
+        # The Vigilante's shots (a Healer's protection works on these too).
+        for seat, t in acts.items():
+            if s["roles"][seat] != "vigilante" or seat in stunned:
+                continue
+            s["bullets"][seat] = s["bullets"].get(seat, VIGILANTE_BULLETS) - 1
+            if t in heals:
+                self._note(s, seat, f"You shot {self._name(room, s, t)}, but someone patched them up.", "")
+                self._note(s, t, "Someone shot you last night, but you were protected!", "good")
+                self._hist(s, f"{self._who(room, s, seat)} shot {self._who(room, s, t)}, but a Healer saved them.", "")
+                continue
+            if t not in dead:
+                dead.append(t)
+                how[t] = "shot by the Vigilante"
+            self._hist(s, f"{self._who(room, s, seat)} shot {self._who(room, s, t)}.", "bad")
+            if self._team(s, t) == "town":
+                s["guilt"].append(seat)
+                self._note(s, seat, f"{self._name(room, s, t)} was one of the town. The guilt is too much to bear.", "bad")
         for seat, t in acts.items():
             if seat in stunned:
                 continue
@@ -278,15 +361,49 @@ class Town(SeatedGame):
                 self._note(s, seat, f"You protected {tn}. Nobody attacked them.", "")
             elif role == "stunner":
                 self._note(s, seat, f"You stunned {tn}.", "")
+            elif role == "bodyguard" and t != victim:
+                self._note(s, seat, f"You guarded {tn}. It was a quiet night.", "")
+            elif role == "tracker":
+                dest = went.get(t)
+                self._note(s, seat, f"You followed {tn}: they " +
+                           (f"went to {self._name(room, s, dest)}'s house." if dest is not None else "stayed home.") , "")
+                if dest is not None and dest == victim and victim in dead:
+                    s["seen"].setdefault(seat, []).append(t)          # a bot Tracker votes for who it saw kill
+            if role == "lookout" and t == victim and victim in dead:
+                for v in visits.get(t, []):
+                    if v != seat and self._team(s, v) == "wolves":
+                        s["seen"].setdefault(seat, []).append(v)
+            if role == "seer":
+                self._hist(s, f"{self._who(room, s, seat)} checked {self._who(room, s, t)}: "
+                              f"{'a wolf' if bad else 'not a wolf'}.", "")
+                s.setdefault("checked", {}).setdefault(str(seat), []).append(t)
+            elif role == "lookout":
+                who = [self._name(room, s, v) for v in visits.get(t, []) if v != seat]
+                self._hist(s, f"{self._who(room, s, seat)} watched {self._who(room, s, t)}'s house: "
+                              f"{', '.join(who) if who else 'nobody'} came.", "")
+            elif role == "tracker":
+                dest = went.get(t)
+                self._hist(s, f"{self._who(room, s, seat)} followed {self._who(room, s, t)}: " +
+                           (f"went to {self._name(room, s, dest)}." if dest is not None else "stayed home."), "")
+            elif role == "stunner":
+                self._hist(s, f"{self._who(room, s, seat)} stunned {self._who(room, s, t)}.", "")
+        for g in s["guilt"]:
+            if s["alive"][g] and g not in dead:
+                dead.append(g)
+                how[g] = "died of guilt"
+        s["guilt"] = []
         s["lastNight"] = []
         for v in dead:
-            self._kill(room, s, v, "the wolves", now)
+            self._kill(room, s, v, how.get(v, "the wolves"), now)
             s["lastNight"].append(v)
         s["acts"], s["wolfPicks"] = {}, {}
         if dead:
             for v in dead:
-                self._log(s, f"Dawn: {self._name(room, s, v)} was killed in the night{self._reveal_text(s, v)}.", "bad")
-                self._say(s, "town", f"{self._name(room, s, v)} was found dead{self._reveal_text(s, v)}.", "death")
+                why = how.get(v, "")
+                what = "died of guilt" if why == "died of guilt" else "was killed in the night"
+                self._log(s, f"Dawn: {self._name(room, s, v)} {what}{self._reveal_text(s, v)}.", "bad")
+                self._say(s, "town", f"{self._name(room, s, v)} " + ("was found dead, a gun in their hand"
+                          if why == "died of guilt" else "was found dead") + f"{self._reveal_text(s, v)}.", "death")
         else:
             self._log(s, "Dawn: nobody died last night.", "good")
             self._say(s, "town", "Nobody died last night.", "good")
@@ -399,6 +516,8 @@ class Town(SeatedGame):
         s["lastJudge"] = {"seat": t, "guilty": g, "innocent": i, "g": names("guilty"), "i": names("innocent"),
                           "dead": g > i}
         tn = self._name(room, s, t)
+        self._hist(s, f"Day {s['day']}: {self._who(room, s, t)} was put on trial and " +
+                   (f"executed, {g} to {i}." if g > i else f"spared, {i} to {g}."), "bad" if g > i else "good")
         if g > i:
             self._kill(room, s, t, "executed by the town", now)
             self._log(s, f"{tn} was executed, {g} to {i}{self._reveal_text(s, t)}.", "bad")
@@ -444,6 +563,7 @@ class Town(SeatedGame):
         s["shot"].append(h)
         hn, tn = self._name(room, s, h), self._name(room, s, t)
         self._kill(room, s, t, f"shot by {hn}", now)
+        self._hist(s, f"{hn} the Hunter took {self._who(room, s, t)} down with them.", "bad")
         self._log(s, f"{hn} the Hunter shot {tn}{self._reveal_text(s, t)}.", "bad")
         self._say(s, "town", f"{hn} fired their last arrow at {tn}{self._reveal_text(s, t)}!", "death")
         self._after_deaths(room, s, s["after"], now)
@@ -514,6 +634,11 @@ class Town(SeatedGame):
                     s["wolfPicks"][seat] = pick
                 return True
             pool = [i for i in self._living(s) if self._valid_target(s, seat, i) is None]
+            if act == "check":                              # a bot Seer doesn't check the same person twice
+                done = s.get("checked", {}).get(str(seat), [])
+                pool = [i for i in pool if i not in done] or pool
+            if act == "shoot":                              # a bot Vigilante only fires at someone it has reason to
+                pool = [i for i in s["seen"].get(seat, []) if i in pool]
             if pool:
                 s["acts"][seat] = random.choice(pool)
             return True
@@ -746,4 +871,6 @@ class Town(SeatedGame):
             "roleTeams": {k: v["team"] for k, v in ROLES.items()},
             "myTeam": my_team, "mayorSeat": s["mayor"], "nightKill": not (s["day"] == 1 and s["options"]["firstkill"] == "no"),
             "lastNight": s["lastNight"] if ph == "dawn" else [],
+            "bullets": s["bullets"].get(me, VIGILANTE_BULLETS) if my_role == "vigilante" else None,
+            "history": s.get("history", []) if over else [],
         }

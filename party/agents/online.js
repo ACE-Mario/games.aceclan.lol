@@ -23,9 +23,18 @@ window.startOnlineGame = function (opts, onFail) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "card";
-    b.innerHTML = `<span class="coord">${coord(i)}</span><span class="word"></span>`;
+    b.innerHTML = `<span class="coord">${coord(i)}</span><span class="word"></span><span class="marks"></span>` +
+      `<span class="mark-btn" role="button" tabindex="-1" title="Mark it for your team (right-click)" aria-label="Mark">📌</span>`;
     b.style.setProperty("--i", String((i % 5) + Math.floor(i / 5)));   // diagonal light-up order
-    b.addEventListener("click", () => send("reveal", { index: i }));
+    b.addEventListener("click", e => {
+      if (e.target.closest(".mark-btn") || e.shiftKey) { e.preventDefault(); send("mark", { index: i }); return; }
+      send("reveal", { index: i });
+    });
+    b.addEventListener("contextmenu", e => {
+      if (!b.classList.contains("markable")) return;
+      e.preventDefault();
+      send("mark", { index: i });
+    });
     grid.appendChild(b);
     return b;
   });
@@ -110,7 +119,7 @@ window.startOnlineGame = function (opts, onFail) {
   });
   $("endTurn").addEventListener("click", () => send("end_turn"));
   $("undo").addEventListener("click", () => send("undo"));
-  $("newGame").addEventListener("click", () => send("new_game", { pack: $("roomPack").value }));
+  $("newGame").addEventListener("click", () => send("new_game", { pack: $("roomPack").value, timer: $("roomTimer").value }));
   $("shuffleTeams").addEventListener("click", () => send("shuffle"));
   $("startGame").addEventListener("click", () => send("start"));
   $("adminMove").addEventListener("click", () => {
@@ -200,7 +209,8 @@ window.startOnlineGame = function (opts, onFail) {
       const b = cards[i];
       b.querySelector(".word").textContent = c.word;
       const animate = i === s.lastRevealed && s.lastRevealed !== lastAnimated;
-      b.className = "card" + (c.role ? " " + c.role : "") + (c.revealed ? " revealed" : "") + (animate ? " just" : "");
+      b.className = "card" + (c.role ? " " + c.role : "") + (c.revealed ? " revealed" : "") + (animate ? " just" : "") +
+        (c.word.length >= 11 ? " xlong" : c.word.length >= 9 ? " long" : "");
       b.dataset.word = c.word;
       if (animate && drawnOnce) AceFX.sound(c.role === "bomb" ? "buzz" : "flip");
       b.disabled = c.revealed || !canReveal;
@@ -208,6 +218,43 @@ window.startOnlineGame = function (opts, onFail) {
     });
     lastAnimated = s.lastRevealed;
     drawnOnce = true;
+    // Marks: who's thinking which card (operatives on the clock can mark with the pin, right-click or Shift+click).
+    const canMark = myTurn && me.role === "operative" && !!s.clue;
+    s.cards.forEach((c, i) => {
+      const b = cards[i], names = (s.marks || {})[i] || [];
+      b.classList.toggle("markable", canMark && !c.revealed);
+      b.classList.toggle("marked", names.length > 0 && !c.revealed);
+      b.classList.toggle("my-mark", (s.myMarks || []).includes(i));
+      const m = b.querySelector(".marks");
+      const text = names.map(n => n.slice(0, 10)).join(", ");
+      if (m.textContent !== text) m.textContent = text;
+    });
+    // Turn clock
+    clockEnd = s.timeLeft == null ? 0 : performance.now() + s.timeLeft * 1000;
+    clockTotal = s.timer || 0;
+    paintClock();
+    // Clue history: every clue so far and what it turned up.
+    const ch = $("clueHistory");
+    if (ch) {
+      const clues = s.clues || [];
+      ch.hidden = lobby || !clues.length;
+      const key = JSON.stringify(clues);
+      if (ch.dataset.key !== key) {
+        ch.dataset.key = key;
+        const ol = ch.querySelector("ol");
+        ol.innerHTML = "";
+        clues.slice().reverse().forEach(c => {
+          const li = document.createElement("li");
+          li.className = c.team;
+          const head = document.createElement("b");
+          head.textContent = `${c.word.toUpperCase()} ${c.num}`;
+          li.appendChild(head);
+          c.picks.forEach(p => { const sp = document.createElement("span"); sp.className = "pick " + p.role; sp.textContent = p.word; li.appendChild(sp); });
+          if (!c.picks.length) { const sp = document.createElement("span"); sp.className = "muted small"; sp.textContent = "no picks yet"; li.appendChild(sp); }
+          ol.appendChild(li);
+        });
+      }
+    }
     // Confetti for the winning team.
     if (wasOver === false && over) {
       if (me.team === s.winner) { AceFX.confetti(); AceFX.sound("win"); }
@@ -280,6 +327,7 @@ window.startOnlineGame = function (opts, onFail) {
       for (const [id, name] of Object.entries(s.packs)) packSel.add(new Option(name, id));
     }
     if (document.activeElement !== packSel) packSel.value = s.pack;
+    if (document.activeElement !== $("roomTimer")) $("roomTimer").value = String(s.timer || 0);
 
     // Teams
     for (const team of Object.keys(TEAMS)) {
@@ -311,6 +359,21 @@ window.startOnlineGame = function (opts, onFail) {
       li.textContent = e.text;
       log.appendChild(li);
     }
+  }
+
+  let clockEnd = 0, clockTotal = 0, clockTimer = 0, lastBeep = 0;
+  function paintClock() {
+    const el = $("turnClock");
+    if (!el) return;
+    clearTimeout(clockTimer);
+    if (!clockEnd || !clockTotal) { el.hidden = true; return; }
+    const left = Math.max(0, (clockEnd - performance.now()) / 1000), sec = Math.ceil(left);
+    el.hidden = false;
+    el.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    el.classList.toggle("low", left <= 10);
+    el.style.setProperty("--p", String(Math.min(1, left / clockTotal)));
+    if (left <= 5 && left > 0 && sec !== lastBeep) { lastBeep = sec; AceFX.sound("tick"); }
+    if (left > 0) clockTimer = setTimeout(paintClock, 250);
   }
 
   function playerItem(p, s) {

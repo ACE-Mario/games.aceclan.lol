@@ -481,6 +481,207 @@
         {"text": "Nobody else fits: Noor's link was the real donation page and she's three hours away, Otis left at 22:01 and the door never opened again, and Rae has a £20k signing bonus coming.", "cards": ["s13", "s16", "s14"]}
       ],
       "story": "Max Rowe had lost big on leveraged crypto trades, and at 21:00 a margin call gave him until 09:00 to find £14,000. Everyone in the house knew Jade kept her bank details in her stream notebook. At 03:04, with Jade asleep on camera, he reached in and took it, forgetting his grey MaxCuts sleeve was in shot. He signed in from his own PC with her password and backup code #4, sent £15,000 to his CoinVault account, put the notebook back and switched his PC off. At 03:20 his margin call was paid."
+    },
+    {
+      "id": "world",
+      "no": 6,
+      "title": "The World Is Gone",
+      "difficulty": 2,
+      "minutes": 25,
+      "colour": "#5fd068",
+      "tagline": "Two years of builds, deleted in the middle of the night.",
+      "setting": "ACE SMP · Minecraft survival server · the night before the second anniversary",
+      "intro": "The ACE SMP has run for two years on an old PC in Marcus Bell's garage. Saturday was meant to be the anniversary build-off. Instead, at 02:13 on Saturday morning the server crashed, and when Marcus looked, the whole world folder was gone: every base, every farm, Zoe's spawn city. The nightly backup that should have saved it was empty too. Six people had a reason to be on the server that week.",
+      "question": "Who deleted the world, how did they do it, and why?",
+      "suspects": [
+        {"id": "marcus", "name": "Marcus Bell", "role": "Server host", "about": "The PC is in his garage. He pays for the power and the internet."},
+        {"id": "zoe", "name": "Zoe Park", "role": "Head builder", "about": "Built spawn city, about 300 hours of work. Runs the build-off."},
+        {"id": "finn", "name": "Finn Doyle", "role": "Moderator", "about": "Banned a player last week. Has remote desktop access to the PC."},
+        {"id": "ash", "name": "Ash Reid", "role": "Plugin developer", "about": "Writes the server's plugins and set up the nightly backup."},
+        {"id": "nina", "name": "Nina Cole", "role": "Event organiser", "about": "Has just started her own server, NovaCraft."},
+        {"id": "jordan", "name": "Jordan Kay", "role": "Banned player", "about": "Was an admin until Finn banned him for griefing last week."}
+      ],
+      "how": [
+        {"id": "console", "text": "Typed a delete command in the server console over remote desktop"},
+        {"id": "bot", "text": "Used the Discord bot's !restore command with a bad folder"},
+        {"id": "script", "text": "Changed the nightly backup script so it deleted the world"},
+        {"id": "usb", "text": "Went into the garage and deleted it at the PC by hand"},
+        {"id": "plugin", "text": "Installed a plugin with a hidden wipe command"}
+      ],
+      "why": [
+        {"id": "rival", "text": "To push everyone over to a rival server"},
+        {"id": "revenge", "text": "To get back at the admins for a ban"},
+        {"id": "hide", "text": "To destroy the block logs before a cheating check"},
+        {"id": "win", "text": "So their own build would win the build-off"},
+        {"id": "quit", "text": "To get out of running the server any more"}
+      ],
+      "answer": {"who": "ash", "how": "script", "why": "hide"},
+      "cards": [
+        {"id": "w1", "public": true, "type": "log", "title": "Server console log, Saturday", "cols": ["Time", "Source", "Line"], "rows": [["01:12:40", "Login", "jordan_k tried to join: not on the whitelist"], ["01:58:02", "Server", "Saving the world... done"], ["02:00:00", "Scheduler", "Nightly task started: backup.sh"], ["02:13:51", "Server", "ERROR: world/region folder missing. Stopping."], ["02:13:52", "Server", "Crashed"]], "foot": "No commands were typed into the console between 23:55 Friday and the crash."},
+        {"id": "w2", "public": true, "type": "doc", "title": "Who can do what", "heading": "ACE SMP admin rules", "text": "Remote desktop to the server PC: Marcus, Finn.\nUpload or change files on the server (plugins, scripts): Marcus and Ash, through the file uploader.\nDiscord bot commands (!status, !restart, !restore): anyone with the Admin role.\nJordan's Admin role and passwords were removed when he was banned."},
+        {"id": "w3", "key": true, "type": "log", "title": "File uploader history: backup.sh", "cols": ["When", "Account", "Change"], "rows": [["14 months ago", "ash", "Created backup.sh: copy world/ into backups/"], ["Thu 22:41", "ash", "\"tidy backup paths\""], ["Thu 22:41", "ash", "Line 4 now: mv world backups/tmp && rm -rf backups/tmp"]], "foot": "The old line 4 was: cp -r world backups/$(date)"},
+        {"id": "w4", "key": true, "type": "log", "title": "Discord bot command log", "cols": ["Time", "User", "Command"], "rows": [["Fri 19:30", "Zoe", "!status"], ["Fri 21:03", "Nina", "!status"], ["Sat 02:20", "Marcus", "!status"], ["Sat 02:21", "Marcus", "!restore latest"]], "foot": "!restore at 02:21 failed: \"no backup found\"."},
+        {"id": "w5", "key": true, "type": "cctv", "title": "Garage camera", "cam": "GARAGE · MOTION CAM", "time": "01:30 to 02:40", "text": "No motion all night. The server PC's screen lights the room. At 02:13 the screen flashes and goes to a black window full of red text. Nobody comes in until Marcus opens the door at 08:02."},
+        {"id": "w6", "key": true, "type": "photo", "title": "Wedding photo", "caption": "Victor Harbor, Saturday 01:47", "text": "Marcus Bell in a suit on a crowded dance floor at his cousin's wedding, 80 km from home. The timestamp is from the photographer's camera."},
+        {"id": "w7", "key": true, "type": "texts", "title": "Texts: Zoe and Ash", "between": "Zoe Park and Ash Reid", "msgs": [["Zoe", "Thu 20:10", "Before the build-off I'm running the dupe check. Block logs, every diamond block counted."], ["Ash", "Thu 20:14", "do we really need to? it takes ages to read the logs"], ["Zoe", "Thu 20:15", "Yes. Someone has 40 stacks of diamond blocks. That's not mining, that's duping."], ["Ash", "Thu 20:31", "fair. the logs live in the world folder btw so don't move it"]]},
+        {"id": "w8", "key": true, "type": "doc", "title": "Server stats board", "heading": "Top diamond holders, Friday 20:00", "text": "Ash_Builds: 2,560 diamond blocks · diamonds ever mined: 38\nZoePark: 41 diamond blocks · mined: 512\nFinnD: 12 diamond blocks · mined: 140\nNinaC: 9 diamond blocks · mined: 101\n(One diamond block takes nine diamonds.)"},
+        {"id": "w9", "key": true, "type": "log", "title": "Remote desktop sessions", "cols": ["Who", "Connected", "Left"], "rows": [["Finn", "Fri 23:40", "Fri 23:55"], ["Marcus", "Sat 08:05", "Sat 08:40"]], "foot": "Finn's session: added two players to the whitelist, then logged off."},
+        {"id": "w10", "type": "statement", "title": "Statement: Jordan Kay", "who": "Jordan Kay", "role": "Banned player", "text": "Yeah, I tried to get on at one in the morning. I wanted my stuff. It just said I'm not whitelisted. They took my admin and changed every password. I couldn't delete a sign on that server, let alone the world."},
+        {"id": "w11", "type": "texts", "title": "Discord: #announcements", "between": "Nina Cole and the ACE SMP Discord", "msgs": [["Nina", "Fri 18:00", "NovaCraft opens Saturday! Bring your friends, everyone welcome 💜"], ["Finn", "Fri 18:04", "bit cheeky posting that in here"], ["Nina", "Fri 18:05", "it's been planned since August, I'm not poaching anyone"]]},
+        {"id": "w12", "type": "statement", "title": "Statement: Nina Cole", "who": "Nina Cole", "role": "Event organiser", "text": "I was on the overnight bus to Melbourne for NovaCraft's launch party. No laptop, no signal half the way. I'd never wreck ACE, I organised the anniversary."},
+        {"id": "w13", "type": "statement", "title": "Statement: Zoe Park", "who": "Zoe Park", "role": "Head builder", "text": "Spawn city was in that world. Three hundred hours. If I wanted to win the build-off I wouldn't blow up my own entry."},
+        {"id": "w14", "type": "statement", "title": "Statement: Ash Reid", "who": "Ash Reid", "role": "Plugin developer", "text": "I tidied the backup script on Thursday because the paths were a mess. If anything it should have worked better. Must be a disk fault on that old PC."},
+        {"id": "w15", "type": "doc", "title": "Build-off entries", "heading": "Anniversary build-off", "text": "Zoe Park: Spawn City (finished)\nFinn Doyle: Sky Island (about 40% done)\nNina Cole: Lantern Market (finished)\nAsh Reid: no entry"},
+        {"id": "w16", "type": "statement", "title": "Statement: Finn Doyle", "who": "Finn Doyle", "role": "Moderator", "text": "My Sky Island was nowhere near done, I'd already said I'd pull out. I jumped on at 23:40 to whitelist two of Nina's friends for the build-off, then went to bed."},
+        {"id": "w17", "type": "note", "title": "Sticky note on the server PC", "text": "Backups run at 2am. Do NOT turn the PC off at night. Server bills paid till June, cheers everyone!", "sign": "Marcus"}
+      ],
+      "leads": [
+        {"id": "wl1", "title": "Search Ash's laptop", "card": {"id": "wl1c", "type": "report", "title": "Ash's laptop", "by": "Marcus Bell, with Ash's OK", "fields": [["Downloads", "A copy of the ACE SMP world from Thursday 22:30, with the block log database deleted from it"], ["Notes app", "\"restore from my copy on Sunday, say the backup broke\""]]}},
+        {"id": "wl2", "title": "Run file recovery on the server disk", "card": {"id": "wl2c", "type": "report", "title": "Disk recovery", "by": "Recovery tool scan", "fields": [["world/", "Deleted 02:13. Overwritten by the crash dump."], ["backups/tmp/", "Deleted 02:13."], ["Result", "Nothing usable"]]}},
+        {"id": "wl3", "title": "Ask Marcus about the PC", "card": {"id": "wl3c", "type": "statement", "title": "Statement: Marcus Bell", "who": "Marcus Bell", "role": "Server host", "text": "That PC's fine, new drive last year. The 2am backup has run every night for fourteen months without a hiccup. Nobody but Ash ever touches the script."}}
+      ],
+      "steps": [
+        {"text": "Nobody typed a command and nobody used the bot before the crash. The world vanished at 02:13, during the nightly backup job.", "cards": ["w1", "w4"]},
+        {"text": "On Thursday night the backup script was changed from copying the world to moving it and deleting it, by Ash's account.", "cards": ["w3"]},
+        {"text": "Only Ash and Marcus can change files on the server. Marcus was 80 km away at a wedding and nobody went into the garage.", "cards": ["w2", "w6", "w5"]},
+        {"text": "Why: Zoe's dupe check would read the block logs kept inside the world folder. Ash had 2,560 diamond blocks from 38 diamonds mined.", "cards": ["w7", "w8"]},
+        {"text": "The others don't fit: Jordan couldn't even log in, Finn left at 23:55, Nina's server launch was planned for months, and Zoe's own entry was in the world.", "cards": ["w10", "w9", "w11", "w13"]}
+      ],
+      "story": "Ash Reid had been duping diamond blocks for months: 2,560 blocks from just 38 diamonds mined. On Thursday Zoe said she'd count every diamond block in the block logs before the build-off, and the logs live inside the world folder. That night Ash changed one line of the backup script he'd written, so instead of copying the world it moved it aside and deleted it. At 2am the scheduled backup ran, the world was gone, and with it every trace of the duping. He kept his own copy with the logs cut out, planning to 'save the day' on Sunday."
+    },
+    {
+      "id": "vintage",
+      "no": 7,
+      "title": "The Vintage Switch",
+      "difficulty": 3,
+      "minutes": 30,
+      "colour": "#b5374f",
+      "tagline": "A $52,000 bottle of wine turns out to be a $20 shiraz.",
+      "setting": "Hartvale Estate · Barossa Valley · charity auction night",
+      "intro": "The star lot at Hartvale Estate's charity auction was the last known bottle of the 1962 Hartvale Reserve. It sold at 21:30 for $52,000. The next morning the buyer's expert pulled the cork: modern cork, modern glass under an old label, and a cheap young shiraz inside. The estate's own valuer had checked the bottle at 18:05 and swears it was real. Somewhere between then and the sale, someone swapped it.",
+      "question": "Who swapped the bottle, how, and why?",
+      "suspects": [
+        {"id": "helen", "name": "Helen Hart", "role": "Estate owner", "about": "Third-generation winemaker. The estate has had two bad vintages in a row."},
+        {"id": "dean", "name": "Dean Hart", "role": "Helen's son", "about": "Runs the cellar door shop. Helped set up the stage."},
+        {"id": "victor", "name": "Victor Lam", "role": "Auctioneer", "about": "Ran the auction and the phone bidders."},
+        {"id": "ivy", "name": "Ivy Moretti", "role": "Cellar hand", "about": "Was given notice last week. Carried the bottle up from the cellar."},
+        {"id": "george", "name": "George Pike", "role": "Wine collector", "about": "Guest speaker. Bid to $50,000 and lost."},
+        {"id": "rosa", "name": "Rosa Quinn", "role": "Caterer", "about": "Her team ran the dinner and dessert service."}
+      ],
+      "how": [
+        {"id": "cellar", "text": "Swapped it in the cellar before it went on show"},
+        {"id": "stage", "text": "Swapped it on the stage display while the lights were down"},
+        {"id": "crate", "text": "Swapped it in the courier crate after the sale"},
+        {"id": "needle", "text": "Drew the wine out with a needle through the cork and refilled it"},
+        {"id": "lots", "text": "Switched the lot cards so a different bottle was sold"}
+      ],
+      "why": [
+        {"id": "debt", "text": "To pay off a gambling debt"},
+        {"id": "insurance", "text": "To claim the insurance on the real bottle"},
+        {"id": "keep", "text": "To keep the bottle after being outbid"},
+        {"id": "revenge", "text": "To embarrass the estate after a sacking"},
+        {"id": "cover", "text": "To hide that the real bottle had been sold years ago"}
+      ],
+      "answer": {"who": "dean", "how": "stage", "why": "debt"},
+      "cards": [
+        {"id": "v1", "public": true, "type": "doc", "title": "Running sheet", "heading": "Auction night", "text": "18:00 Ivy brings the 1962 up from the cellar.\n18:05 Valuer checks it and photographs the label.\n18:30 Bottle goes on the lit stage display, in its wooden presentation box.\n20:40 Lights down for the history slideshow. George Pike speaks.\n20:48 Lights up.\n21:30 Auction. The bottle goes straight into the courier crate after the hammer."},
+        {"id": "v2", "public": true, "type": "report", "title": "The buyer's expert", "by": "M. Laurent, wine examiner, Sunday 09:00", "fields": [["Cork", "Modern, machine-made, about 2015"], ["Glass", "A 2010s bottle under the old label"], ["Wine", "Young, cheap shiraz"], ["Label", "An old-style label, a very good copy. No tear and no wax."]], "foot": "Not refilled: the whole bottle is a different bottle."},
+        {"id": "v3", "key": true, "type": "photo", "title": "Valuer's photo", "caption": "18:05, cellar office", "text": "Close-up of the real bottle. The label has a small tear at the top left corner and a drip of red wax across the word RESERVE."},
+        {"id": "v4", "key": true, "type": "photo", "title": "Event photographer, 20:31", "caption": "Stage display, 20:31", "text": "The bottle glows on the lit plinth. You can just see the torn top left corner of the label and the wax drip."},
+        {"id": "v5", "key": true, "type": "photo", "title": "Event photographer, 20:55", "caption": "Stage display, 20:55", "text": "Same bottle, same box, same lot card (Lot 12). But the top left corner of the label is clean and square. No tear, no wax."},
+        {"id": "v6", "key": true, "type": "log", "title": "Staff door log", "cols": ["Time", "Key", "Door"], "rows": [["20:39", "D. HART", "Side door by the stage: OUT"], ["20:43", "D. HART", "Side door by the stage: IN"], ["20:46", "D. HART", "Side door by the stage: OUT"], ["20:52", "D. HART", "Function room main door: IN"]], "foot": "The side door opens into the dark corridor right behind the stage plinth."},
+        {"id": "v7", "key": true, "type": "statement", "title": "Statement: Dean Hart", "who": "Dean Hart", "role": "Cellar door manager", "text": "When the lights went down I stepped out to the car park to take a call. I was out there until just before the lights came up. I didn't go near the stage."},
+        {"id": "v8", "key": true, "type": "cctv", "title": "Car park camera", "cam": "CAR PARK · NORTH", "time": "20:38 to 20:55", "text": "Rows of parked cars under floodlights. Nobody walks through the car park the whole time. A fox crosses at 20:47."},
+        {"id": "v9", "key": true, "type": "log", "title": "Cellar door shop sign-out book", "cols": ["Date", "Item", "Taken by", "Note"], "rows": [["Sat 17:00", "Wooden presentation box (1960s style)", "Dean", "for a mate's present"]], "foot": "The estate sells copies of the Reserve's presentation box in the shop."},
+        {"id": "v10", "key": true, "type": "texts", "title": "Texts on Dean's phone", "between": "Dean Hart and \"Mick B\"", "msgs": [["Mick B", "Thu 23:12", "$30k by Monday mate. No more extensions."], ["Dean", "Thu 23:20", "I'll have it. Something big coming Saturday."], ["Mick B", "Thu 23:21", "Better be. Or we come visit the cellar door."]]},
+        {"id": "v11", "type": "report", "title": "Insurance policy", "by": "Barossa Mutual", "fields": [["Insured", "1962 Hartvale Reserve, $45,000"], ["Cover ends", "When the hammer falls: the bottle is then the buyer's"], ["Claims", "None ever made"]], "foot": "Helen Hart, policy holder."},
+        {"id": "v12", "type": "statement", "title": "Statement: George Pike", "who": "George Pike", "role": "Wine collector", "text": "I was at the lectern for the whole slideshow, talking about 1962. Sixty people watched me do it, and the estate filmed it. I was outbid fair and square, and I told Victor I'd buy the next one."},
+        {"id": "v13", "type": "cctv", "title": "Cellar camera", "cam": "CELLAR · BARREL HALL", "time": "20:30 to 21:00", "text": "Ivy Moretti stacks cases and sweeps between the barrels the whole half hour. She never leaves the frame."},
+        {"id": "v14", "type": "statement", "title": "Statement: Ivy Moretti", "who": "Ivy Moretti", "role": "Cellar hand", "text": "I'm leaving, yes, and I'm not happy about it. But I carried that bottle up at six like it was a baby and handed it to the valuer. After that I was downstairs all night."},
+        {"id": "v15", "type": "log", "title": "Phone bidder log", "cols": ["Time", "Victor on the line with"], "rows": [["20:38 to 20:52", "Bidder 4 (Singapore), at the side desk"], ["21:20 to 21:31", "Bidders 4 and 7, during the auction"]], "foot": "The side desk is at the back of the room, by the main door."},
+        {"id": "v16", "type": "doc", "title": "Dessert service sheet", "heading": "Rosa Quinn Catering", "text": "20:40 Desserts out: Rosa plus four staff, tables 1 to 12.\n20:50 Coffee.\nRosa on the floor the whole time (she plated table 1 herself)."},
+        {"id": "v17", "type": "doc", "title": "Estate cellar book", "heading": "1962 Reserve", "text": "Bottles made: 600. Left in the estate cellar: 1 (this one), kept since 1962. Never sold, never lent. Checked every year by the valuer: real every time."},
+        {"id": "v18", "type": "statement", "title": "Statement: Helen Hart", "who": "Helen Hart", "role": "Estate owner", "text": "During the slideshow I was beside the screen with the clicker. That bottle was my grandfather's. Every cent was for the hospital."}
+      ],
+      "leads": [
+        {"id": "vl1", "title": "Search Dean's car", "card": {"id": "vl1c", "type": "report", "title": "Dean's car boot", "by": "Sgt Kaur, Tanunda police", "fields": [["Found", "A bottle in a gym bag wrapped in a towel: 1962 Hartvale Reserve, label torn top left, red wax drip"], ["Also", "The receipt for a $20 shiraz and a tube of label glue"]]}},
+        {"id": "vl2", "title": "Check online wine listings", "card": {"id": "vl2c", "type": "email", "title": "Collectors' forum message", "from": "dhart_88", "to": "George Pike", "subject": "Private sale", "text": "Heard you missed out tonight. I can get you a 1962 Hartvale Reserve, the real one. $40k cash, no questions. Sunday?"}},
+        {"id": "vl3", "title": "Re-check the courier crate", "card": {"id": "vl3c", "type": "report", "title": "Courier crate", "by": "Courier company", "fields": [["Sealed", "21:31, in front of the buyer"], ["Opened", "Sunday 09:00 by the buyer's expert"], ["Seal", "Unbroken until then"]]}}
+      ],
+      "steps": [
+        {"text": "The fake is a whole different bottle with the real label glued on, not a refill. The real label had a tear and a wax drip.", "cards": ["v2", "v3"]},
+        {"text": "At 20:31 the bottle on stage still had the torn label. At 20:55 it didn't: the swap happened during the 20:40 to 20:48 slideshow, on the stage, before the sale.", "cards": ["v4", "v5"]},
+        {"text": "Dean said he was in the car park, but the camera shows nobody. His key opened the side door behind the stage at 20:43 and again at 20:46.", "cards": ["v7", "v8", "v6"]},
+        {"text": "He'd taken a matching presentation box from the shop that afternoon.", "cards": ["v9"]},
+        {"text": "Why: he owed $30,000 by Monday.", "cards": ["v10"]},
+        {"text": "The others: George was on the lectern, Helen at the screen, Victor at the back on the phone, Rosa serving, Ivy in the cellar. The insurance ended at the hammer, and the bottle was never sold before.", "cards": ["v12", "v18", "v15", "v16", "v13", "v11", "v17"]}
+      ],
+      "story": "Dean Hart owed a bookie $30,000 by Monday. He made a fake from a cheap shiraz in an old-style bottle with a copied label, and signed out a matching presentation box from the shop. When the lights went down for the slideshow he went out the side door, came back in behind the stage at 20:43, swapped the real bottle for the fake on the dark plinth, and was gone again three minutes later. He told everyone he'd been on the phone in the car park. He planned to sell the real bottle quietly to the collector who had just lost the auction."
+    },
+    {
+      "id": "radio",
+      "no": 8,
+      "title": "Dead Air",
+      "difficulty": 1,
+      "minutes": 20,
+      "colour": "#ff9f43",
+      "tagline": "The Radiothon raised $6,240. Then the cash box came back empty.",
+      "setting": "Riverbend FM 94.1 · community radio · Sunday morning Radiothon",
+      "intro": "Riverbend FM spent Sunday morning raising money for the footy club's new lights. Locals dropped cash at the studio all morning: $6,240, counted at 10:25 and put back in the cash box in the studio kitchen. At 11:00 the volunteer producer went to add the latest notes and found the box empty. Nobody came in or out of the building in between except the people on the sign-in sheet.",
+      "question": "Who took the cash, how did they get to it, and why?",
+      "suspects": [
+        {"id": "bev", "name": "Bev Nolan", "role": "Station manager", "about": "Counted the cash at 10:25. Holds the only key to the front office."},
+        {"id": "tom", "name": "Tommy Reyes", "role": "Breakfast host", "about": "On air all morning. Took over breakfast from Lily in March."},
+        {"id": "lily", "name": "Lily Cho", "role": "Volunteer producer", "about": "Takes the donation calls. Used to host breakfast."},
+        {"id": "grant", "name": "Grant Fry", "role": "Footy club president", "about": "Came in for an on-air interview about the lights."},
+        {"id": "mick", "name": "Mick Dunn", "role": "Station handyman", "about": "His son was dropped from the club's senior side last month."},
+        {"id": "jade", "name": "Jade Ellis", "role": "Prize winner", "about": "Won the 10 o'clock phone-in and came to collect a hamper."}
+      ],
+      "how": [
+        {"id": "song", "text": "Walked out of the studio while a long song played"},
+        {"id": "window", "text": "Reached in through the kitchen window from the car park"},
+        {"id": "keys", "text": "Used the spare office key from reception"},
+        {"id": "hamper", "text": "Hid it in the prize hamper"},
+        {"id": "swap", "text": "Swapped the cash box for an empty one"}
+      ],
+      "why": [
+        {"id": "debt", "text": "To catch up on car repayments"},
+        {"id": "dropped", "text": "To get back at the club for dropping their son"},
+        {"id": "cover", "text": "To hide money already missing from the club's books"},
+        {"id": "prank", "text": "As a stunt, to 'find' it again on air"},
+        {"id": "revenge", "text": "To get back at the station for losing the breakfast show"}
+      ],
+      "answer": {"who": "tom", "how": "song", "why": "debt"},
+      "cards": [
+        {"id": "r1", "public": true, "type": "log", "title": "Sign-in sheet", "cols": ["Name", "In", "Out"], "rows": [["Bev Nolan", "07:30", ""], ["Tommy Reyes", "05:45", ""], ["Lily Cho", "06:00", ""], ["Mick Dunn", "09:00", ""], ["Grant Fry", "10:05", "10:30"], ["Jade Ellis", "10:50", "10:56"]], "foot": "Front door only. The back door is alarmed and wasn't opened."},
+        {"id": "r2", "public": true, "type": "report", "title": "Cash count", "by": "Bev Nolan, 10:25", "fields": [["Counted", "$6,240 in notes, in rubber-banded bundles with Radiothon tally slips"], ["Box", "Red metal cash box, dented lid, station sticker"], ["Put back", "Studio kitchen, on the bench, 10:27"]]},
+        {"id": "r3", "key": true, "type": "log", "title": "On-air log", "cols": ["Time", "What went to air"], "rows": [["10:20", "Tommy interviews Grant Fry (mic live)"], ["10:30", "Tommy: \"one for the legends\" (mic live)"], ["10:31", "Riverbend Jam, live album version (8:12)"], ["10:39", "Tommy back on the mic"], ["10:40 to 11:00", "Songs of 3 to 4 minutes, Tommy talking between each"]], "foot": "The longest song of the morning by four minutes."},
+        {"id": "r4", "key": true, "type": "cctv", "title": "Hallway camera", "cam": "HALLWAY · STUDIO TO KITCHEN", "time": "10:25 to 11:00", "text": "10:33: someone in a navy station hoodie, hood up, walks from the studio end to the kitchen carrying a flat tote bag. 10:36: they walk back to the studio end. The bag is full and swinging. Nobody else goes into the kitchen until Lily at 11:00."},
+        {"id": "r5", "key": true, "type": "statement", "title": "Statement: Bev Nolan", "who": "Bev Nolan", "role": "Station manager", "text": "After I counted it I went up on the roof with Mick. The antenna was dropping out, so he was up the ladder from about half ten and I was holding it until ten to eleven. Then I came down and gave Jade her hamper at the front desk."},
+        {"id": "r6", "key": true, "type": "log", "title": "Producer phone line", "cols": ["Time", "Call"], "rows": [["10:28 to 10:34", "Donation: $50 (Carol, Henley Street)"], ["10:34 to 10:41", "Donation: $120 (the bowls club)"], ["10:41 to 10:45", "Donation: $25"]], "foot": "The producer booth's only door opens into the studio, not the hallway. Calls are on the producer's headset."},
+        {"id": "r7", "key": true, "type": "doc", "title": "Letter on the studio desk", "heading": "Final notice: Riverbend Car Finance", "text": "Dear Mr Reyes,\nYour account is $2,900 in arrears. If it isn't paid in full by Monday, your vehicle will be collected.\nPlease contact us urgently."},
+        {"id": "r8", "type": "cctv", "title": "Car park camera", "cam": "CAR PARK", "time": "10:25 to 11:00", "text": "10:31: Grant Fry gets into his ute and drives off. 10:50: Jade Ellis parks and walks to the front door; 10:56 she leaves holding a hamper. Nobody goes near the kitchen window."},
+        {"id": "r9", "type": "report", "title": "Kitchen window", "by": "Lily Cho, 11:05", "fields": [["Window", "Painted shut years ago. Paint seal not broken."], ["Cash box", "Same dented red box, station sticker, lid open, empty"]]},
+        {"id": "r10", "type": "statement", "title": "Statement: Lily Cho", "who": "Lily Cho", "role": "Volunteer producer", "text": "I was on the donation line non-stop from before half ten. I won't pretend I'm happy Tommy got breakfast, but I'd never touch money for the club. My brother plays there."},
+        {"id": "r11", "type": "statement", "title": "Statement: Mick Dunn", "who": "Mick Dunn", "role": "Station handyman", "text": "My boy got dropped, sure, and I said some things at the club. But I was up a ladder on the roof the whole time with Bev hanging onto it."},
+        {"id": "r12", "type": "statement", "title": "Statement: Tommy Reyes", "who": "Tommy Reyes", "role": "Breakfast host", "text": "I never left that chair all morning. You can hear me on air the whole show. Check the tape."},
+        {"id": "r13", "type": "doc", "title": "Station rules", "heading": "Studio and office", "text": "Station hoodies (navy) are worn by all staff and volunteers on air days.\nThe front office is locked; Bev has the key. A spare hangs at reception.\nThe kitchen isn't locked."},
+        {"id": "r14", "type": "statement", "title": "Statement: Jade Ellis", "who": "Jade Ellis", "role": "Prize winner", "text": "I came in, Bev gave me the hamper at the front desk, I said thanks on air through the reception phone, and I left. I never went past reception."},
+        {"id": "r15", "type": "texts", "title": "Texts: Grant and the club treasurer", "between": "Grant Fry and Sue (club treasurer)", "msgs": [["Sue", "Sat 18:00", "Grant, the bank statement's a mess again. $800 I can't find."], ["Grant", "Sat 18:10", "It's the canteen float, I'll sort it Monday."]]}
+      ],
+      "leads": [
+        {"id": "rl1", "title": "Search the studio", "card": {"id": "rl1c", "type": "report", "title": "Under the studio desk", "by": "Sgt Pappas", "fields": [["Found", "A tote bag inside Tommy's gym bag"], ["In it", "$6,240 in rubber-banded bundles with Radiothon tally slips"]]}},
+        {"id": "rl2", "title": "Ask the club treasurer", "card": {"id": "rl2c", "type": "statement", "title": "Statement: Sue Hale", "who": "Sue Hale", "role": "Club treasurer", "text": "The $800 turned up Sunday night. It was the canteen float, sitting in the canteen safe like Grant said. The club's books are fine."}},
+        {"id": "rl3", "title": "Check the spare key", "card": {"id": "rl3c", "type": "report", "title": "Reception key hook", "by": "Bev Nolan", "fields": [["Spare office key", "On its hook"], ["Front office", "Still locked. The cash was never in there anyway."]]}}
+      ],
+      "steps": [
+        {"text": "The cash was counted at 10:25. Between 10:33 and 10:36 one person in a station hoodie walked from the studio end to the kitchen and back with a bag that came back full.", "cards": ["r2", "r4"]},
+        {"text": "From 10:31 to 10:39 an eight-minute song was on air and Tommy's mic was off: the only time all morning the host could leave the desk.", "cards": ["r3", "r12"]},
+        {"text": "Everyone else is accounted for: Bev and Mick on the roof, Lily on the phones in a booth that only opens into the studio, Grant gone at 10:31, Jade at reception after 10:50.", "cards": ["r5", "r6", "r8", "r14"]},
+        {"text": "The window is painted shut and the box is the same box, so nobody came from outside or swapped it.", "cards": ["r9"]},
+        {"text": "Why: Tommy's car was being taken on Monday unless he paid $2,900.", "cards": ["r7"]}
+      ],
+      "story": "Tommy Reyes was about to lose his car. At 10:31 he put on the longest song of the morning, pulled up the hood of his station hoodie, walked down the hall to the kitchen with an empty tote bag, emptied the cash box and was back in his chair before the song ended. On air it sounded like he never left."
     }
   ]
 }

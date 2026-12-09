@@ -129,7 +129,7 @@
   function tickClock() {
     const s = state, clock = $("stClock");
     if (!clock.querySelector("svg")) clock.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" cx="22" cy="22" r="19"/></svg><span></span>';
-    const timed = s && s.started && !s.over && ["record", "vote"].includes(s.phase);
+    const timed = s && s.started && !s.over && ["write", "record", "vote"].includes(s.phase);
     clock.classList.toggle("off", !timed);
     if (!timed) return;
     const left = Math.max(0, (s.until - serverNow()) / 1000), sec = Math.ceil(left);
@@ -439,8 +439,9 @@
   }
 
   // Plays your whole dub so far (or the scene with no voices).
-  async function watch(info, takes, label) {
+  async function watch(info, takes, label, script) {
     stopPlayer();
+    if (script !== undefined) screen.script = script || null;
     const sc = await show(info.def, info.clip);
     if (!sc) return;
     needSound();
@@ -497,7 +498,7 @@
       const toneLabel = (!sc.isClip || sc.yt) && ln.tone ? E.tone(ln.tone).label : sc.yt ? "Match the timing" : "Match the original";
       li.innerHTML = `
         <span class="who"><i></i>${esc(ch.name)}</span>
-        <span class="text">${esc(ln.text || "(no words written for this line)")}<small>${esc(toneLabel)} · ${ln.d.toFixed(1)}s</small></span>
+        <span class="text">${esc(screen.lineText(i, ln) || "(no words written for this line)")}<small>${esc(toneLabel)} · ${ln.d.toFixed(1)}s</small></span>
         <span class="take">${tk ? `<b class="sc">${tk.score}</b><small>sync ${tk.sync} · tone ${tk.tone}${tk.uploading ? " · saving…" : tk.failed ? " · not saved" : ""}</small>` : `<small class="muted">not recorded</small>`}</span>
         <span class="btns">
           ${tk ? `<button class="btn icon" type="button" data-hear="${i}" title="Hear your take">▶</button>` : ""}
@@ -549,6 +550,7 @@
     if (built !== "lobby") {
       built = "lobby";
       stopPlayer();
+      if (screen) screen.script = null;
       $("screenOver").innerHTML = "";
       $("dock").innerHTML = `
         <div class="lobby-grid">
@@ -1009,6 +1011,7 @@
     if (built === key) return;
     built = key;
     stopPlayer();
+    screen.script = null;
     const sc = sceneOf(s.def, s.clip);
     still(s.def, s.clip, s.def.from + 0.3);
     const cast = sc && !sc.isClip ? sc.cast.map(c => `<span class="chip" style="--who:${esc(c.color)}"><i></i>${esc(c.name)}</span>`).join("") : "";
@@ -1017,10 +1020,90 @@
       <h2>${esc(s.def.title)}</h2>
       <p>${esc(sc ? sc.blurb || (sc.isClip ? "A clan clip, uploaded by " + (sc.byName || "someone") + "." : "") : "")}</p>
       <div class="chips">${cast}</div>
-      <p class="hint">${s.inCast ? `You'll dub ${s.def.lines.length === 1 ? "one line" : "every line, every voice"}. Get your mic ready!` : "You're watching this round."}</p>
+      <p class="hint">${s.inCast ? (s.gag ? `Gag dub: first you write your own words for ${s.def.lines.length === 1 ? "the line" : "every line"}, then you record them.` : `You'll dub ${s.def.lines.length === 1 ? "one line" : "every line, every voice"}. Get your mic ready!`) : "You're watching this round."}</p>
     </div>`;
     $("dock").innerHTML = `<div class="banner">${s.inCast ? "Recording starts in a moment…" : "You'll be in the next round. Watch and vote!"}</div>`;
     AceFX.sound("chime");
+  }
+
+  // Gag dub: write your own words for each line before recording. Saved as you type (no broadcast).
+  let draft = {}, draftTimer = 0;
+  function write(s) {
+    const key = "write" + s.round + (s.inCast ? "c" : "w") + s.you;
+    const sc = sceneOf(s.def, s.clip);
+    if (built !== key) {
+      built = key;
+      stopPlayer();
+      $("screenOver").innerHTML = "";
+      draft = { ...(s.myScript || {}) };
+      screen.script = s.inCast ? draft : null;
+      still(s.def, s.clip, s.def.from + 0.3, s.inCast ? null : { label: "WATCHING" });
+      if (!s.inCast || !sc) {
+        $("dock").innerHTML = `<div class="banner">The others are writing their own lines. You'll dub from the next round.</div>`;
+        return;
+      }
+      const rows = s.def.lines.map(i => {
+        const ln = sc.lines[i];
+        const ch = sc.isClip ? { name: "Line " + (i + 1), color: "#a78bfa" } : sc.cast.find(c => c.id === ln.who) || {};
+        const lim = (s.limits || {})[i] || 60;
+        const tone = (!sc.isClip || sc.yt) && ln.tone ? E.tone(ln.tone).label : "";
+        return `<li class="write-row" style="--who:${esc(ch.color || "#a78bfa")}">
+          <span class="who"><i></i>${esc(ch.name || "")}</span>
+          <label class="write-field"><input data-line="${i}" maxlength="${lim}" placeholder="${esc(ln.text || "Your words")}" value="${esc(draft[i] || "")}" autocomplete="off" spellcheck="true">
+            <small><span>${esc(ln.d.toFixed(1))} s${tone ? " · " + esc(tone) : ""}</span><span class="count" data-count="${i}"></span></small></label>
+          <button class="btn icon" type="button" data-try="${i}" title="Play this line with your words">▶</button>
+        </li>`;
+      }).join("");
+      $("dock").innerHTML = `<div class="rec-panel write-panel">
+        <div class="rec-head">
+          <div><h3>Write your lines</h3><p class="muted small" id="writeSub">Same timing, your words. Blank lines keep the original. Keep it short enough to say in time.</p></div>
+          <div class="rec-actions">
+            <button id="writeWatch" class="btn" type="button">▶ Play the scene with my words</button>
+            <button id="writeDone" class="btn primary" type="button">Done writing</button>
+          </div>
+        </div>
+        <ol class="line-list">${rows}</ol>
+      </div>`;
+      const save = () => {
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(() => api.send("script", { lines: draft }), 350);
+      };
+      const count = inp => {
+        const c = $("dock").querySelector(`[data-count="${inp.dataset.line}"]`);
+        if (c) c.textContent = `${inp.value.length}/${inp.maxLength}`;
+      };
+      $("dock").querySelectorAll("input[data-line]").forEach(inp => {
+        count(inp);
+        inp.addEventListener("input", () => { draft[inp.dataset.line] = inp.value.trim(); count(inp); save();
+          const ln = sc.lines[+inp.dataset.line];
+          if (!sc.isClip && !player) screen.draw(ln.t + Math.min(ln.d / 2, 1), {});
+        });
+        inp.addEventListener("focus", () => { const ln = sc.lines[+inp.dataset.line]; if (!sc.isClip && !player) screen.draw(ln.t + Math.min(ln.d / 2, 1), {}); });
+        inp.addEventListener("keydown", e => {
+          if (e.key !== "Enter") return;
+          const all = [...$("dock").querySelectorAll("input[data-line]")], k = all.indexOf(inp);
+          if (all[k + 1]) all[k + 1].focus(); else $("writeDone").focus();
+        });
+      });
+      $("dock").querySelectorAll("[data-try]").forEach(b => b.addEventListener("click", () => {
+        const ln = sc.lines[+b.dataset.try];
+        watch({ def: { ...s.def, lines: [], from: Math.max(0, ln.t - 0.8), to: Math.min(sc.dur, ln.t + ln.d + 0.8) }, clip: s.clip }, {}, null, draft);
+      }));
+      $("writeWatch").addEventListener("click", () => watch({ def: s.def, clip: s.clip }, {}, "YOUR SCRIPT", draft));
+      $("writeDone").addEventListener("click", () => {
+        clearTimeout(draftTimer);
+        api.send("script", { lines: draft });
+        api.send(state.wrote.includes(state.you) ? "unwritten" : "written");
+      });
+    }
+    const btn = $("writeDone");
+    if (btn) {
+      const me = (s.wrote || []).includes(s.you);
+      btn.textContent = me ? "Keep writing" : "Done writing";
+      btn.classList.toggle("primary", !me);
+      const sub = $("writeSub");
+      if (sub && me) sub.textContent = `Saved. ${s.wrote.length} of ${s.cast.length} done writing. Recording starts when everyone is.`;
+    }
   }
 
   function record(s) {
@@ -1029,6 +1112,7 @@
       built = key;
       $("screenOver").innerHTML = "";
       stopPlayer();
+      screen.script = s.gag && s.inCast ? (s.myScript || {}) : null;
       if (s.inCast) {
         const info = { def: s.def, clip: s.clip, key: i => `${s.round}:${i}`, upload: true, round: s.round };
         // Takes already on the server (after a reload) come back into the list
@@ -1086,6 +1170,7 @@
       const startMs = s.show.start + k * s.show.each * 1000;
       const start = c.currentTime + (startMs - serverNow()) / 1000;
       screen.over = { label: `DUB ${k + 1} OF ${s.show.count}${entry.mine ? " · YOURS" : ""}` };
+      screen.script = entry.script || null;
       playing = "show";
       player = E.play(screen, { def: s.def, takes, start, onEnd: () => { if (showing === k) { player = null; playing = ""; } } });
       strip(state, false);
@@ -1130,7 +1215,7 @@
     });
     row.querySelectorAll("[data-watch]").forEach(b => b.addEventListener("click", async () => {
       const k = +b.dataset.watch, takes = await loadTakes(s.entries[k].takes);
-      watch({ def: s.def, clip: s.clip }, takes, `DUB ${k + 1}`);
+      watch({ def: s.def, clip: s.clip }, takes, `DUB ${k + 1}`, s.entries[k].script || null);
     }));
     row.querySelectorAll("[data-vote]").forEach(b => b.addEventListener("click", () => { api.send("vote", { entry: +b.dataset.vote }); AceFX.sound("tick"); }));
   }
@@ -1145,7 +1230,7 @@
     $("screenOver").innerHTML = "";
     if (top) {
       const k = s.entries.findIndex(e => e.id === top.id);
-      if (k >= 0) loadTakes(s.entries[k].takes).then(takes => { if (built === key) watch({ def: s.def, clip: s.clip }, takes, `WINNER: ${top.name.toUpperCase()}`); });
+      if (k >= 0) loadTakes(s.entries[k].takes).then(takes => { if (built === key) watch({ def: s.def, clip: s.clip }, takes, `WINNER: ${top.name.toUpperCase()}`, s.entries[k].script || null); });
     }
     $("dock").innerHTML = `<div class="results">
       <h3>Round ${s.round}: ${esc(s.def.title)}</h3>
@@ -1178,7 +1263,7 @@
     $("dock").querySelectorAll("[data-hw]").forEach(b => b.addEventListener("click", async () => {
       const { h, e } = entry(b.dataset.hw);
       $("screenOver").innerHTML = "";
-      watch({ def: h.def, clip: clipFor(h) }, await loadTakes(e.takes), e.name.toUpperCase());
+      watch({ def: h.def, clip: clipFor(h) }, await loadTakes(e.takes), e.name.toUpperCase(), e.script || null);
     }));
     $("dock").querySelectorAll("[data-hs]").forEach(b => b.addEventListener("click", async () => {
       const { h, e } = entry(b.dataset.hs);
@@ -1189,6 +1274,7 @@
         const takes = await loadTakes(e.takes);
         await show(h.def, clipFor(h));
         screen.over = { label: `${e.name.toUpperCase()} · ACE DUB OFF` };
+        screen.script = e.script || null;
         const out = await E.recordVideo(screen, { def: h.def, takes, onPlayer: p => { player = p; playing = "save"; } });
         player = null; playing = "";
         const a = document.createElement("a");
@@ -1213,13 +1299,15 @@
     const ranked = [...s.seats].map((x, i) => ({ ...x, seat: i, pts: (s.scores || {})[x.id] || 0 })).sort((a, b) => b.pts - a.pts);
     ranked.forEach((p, r) => {
       const li = document.createElement("li");
-      const busy = s.phase === "record" && s.cast.includes(p.id) && !s.done.includes(p.id);
-      const done = s.phase === "record" && s.done.includes(p.id);
+      const writing = s.phase === "write" && s.cast.includes(p.id);
+      const wrote = writing && (s.wrote || []).includes(p.id);
+      const busy = (s.phase === "record" && s.cast.includes(p.id) && !s.done.includes(p.id)) || (writing && !wrote);
+      const done = (s.phase === "record" && s.done.includes(p.id)) || wrote;
       li.className = "desk" + (p.id === s.you ? " me" : "") + (p.online ? "" : " away") + (busy ? " busy" : "") + (done ? " done" : "") + (r === 0 && p.pts ? " lead" : "");
       li.appendChild(AceFX.avatar(p.name, p.seat, "md"));
       const lines = (s.taken || {})[p.id] || 0;
       li.insertAdjacentHTML("beforeend", `<div class="desk-front"><span class="desk-name">${esc(p.name)}</span><b class="desk-pts">${p.pts}</b>
-        <small class="desk-sub">${s.phase === "record" && s.cast.includes(p.id) ? (done ? "done ✓" : `${lines}/${s.def.lines.length} lines`) : `#${r + 1}`}</small></div>`);
+        <small class="desk-sub">${writing ? (wrote ? "written ✓" : "writing…") : s.phase === "record" && s.cast.includes(p.id) ? (done ? "done ✓" : `${lines}/${s.def.lines.length} lines`) : `#${r + 1}`}</small></div>`);
       board.appendChild(li);
     });
   }
@@ -1245,11 +1333,12 @@
       closeModalIfUpload();
       const ph = s.phase;
       a.status(
-        { intro: "Next scene", record: "Recording", show: "Premiere", vote: "Vote", results: "Results" }[ph] || "",
-        { intro: s.def.title, record: s.inCast ? "Dub every line, then press I'm done." : "The others are recording.",
+        { intro: "Next scene", write: "Writing", record: "Recording", show: "Premiere", vote: "Vote", results: "Results" }[ph] || "",
+        { intro: s.def.title, write: s.inCast ? "Write your own words for each line." : "The others are writing.", record: s.inCast ? "Dub every line, then press I'm done." : "The others are recording.",
           show: "Watch every dub.", vote: "Pick your favourite.", results: "Here's how everyone did." }[ph] || "");
       a.hint("");
       if (ph === "intro") intro(s);
+      else if (ph === "write") write(s);
       else if (ph === "record") record(s);
       else if (ph === "show") premiere(s);
       else if (ph === "vote") vote(s);
@@ -1274,12 +1363,14 @@
       { key: "rounds", label: "Rounds", choices: [["3", "3 rounds"], ["2", "2 rounds"], ["4", "4 rounds"], ["5", "5 rounds"], ["1", "1 round"]] },
       { key: "length", label: "Length", choices: [["scene", "Whole scene (every line)"], ["line", "Quick fire (one line a round)"]] },
       { key: "time", label: "Recording time", choices: [["120", "2 minutes"], ["90", "90 seconds"], ["180", "3 minutes"], ["240", "4 minutes"]] },
+      { key: "script", label: "Script", choices: [["orig", "Say the lines as written"], ["write", "Gag dub: write your own lines first"]] },
     ],
     rules: `<ol>
       <li>Everyone gets the same scene. Record every line in your own voice: press <b>Record</b>, wait for 3-2-1, and speak when the line hits the red playhead.</li>
       <li>Each take is scored for <b>sync</b> (talking while the line is on) and <b>tone</b> (how it should be said: shout, whisper, a question that rises, low and evil… or, on a clan clip, how close you are to the original voice). Retake as often as the clock allows.</li>
       <li>The <b>premiere</b>: every dub plays for the whole room, one after another, without names.</li>
       <li><b>Vote</b> for your favourite (not your own). Points: your dub score (up to 1000), +400 a vote, +200 for the crowd favourite.</li>
+      <li><b>Gag dub</b> (Script setting): before recording, everyone writes their own words for every line (same timing, same characters). Each dub plays with its own subtitles, so the jokes count as much as the voices. Lines left blank keep the original words.</li>
       <li>Upload your own clips in the lobby (your League plays, anything you filmed) and tick <b>Clan clips</b> to dub them.</li>
     </ol>`,
     myTurn: s => s.phase === "record" && s.inCast && !s.done.includes(s.you),

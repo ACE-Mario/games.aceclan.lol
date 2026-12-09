@@ -12,6 +12,9 @@ with a heart left wins.
 - Every holder gets a few seconds at least, so a bomb never goes off the instant it lands (the
   leader can set that minimum, or switch it off).
 - A long word (11+ letters) wins back a heart, up to what everyone started with.
+- Alphabet bonus (on by default): use every letter in ALPHABET across your words and you win back
+  a heart too, then your letters start again.
+- When a bomb blows, everyone sees a few words that would have worked.
 
 Words: kaboom/words.txt.gz, about 115,000 English words from SCOWL (spelling lists by Kevin
 Atkinson, see kaboom/WORDS-LICENSE.txt), British and American spellings, no names. Words that
@@ -34,6 +37,7 @@ WORDS_FILE = os.path.join(game_dir("kaboom"), "words.txt.gz")
 BOOM_SECONDS = 3.2          # the pause after a blast before the next bomb is lit
 START_SECONDS = 2.6         # "Get ready" before the very first bomb
 HEAL_LENGTH = 11            # a word this long wins back a heart
+ALPHABET = "ABCDEFGHILMNOPRSTU"   # play every one of these (across your words) to win back a heart
 MAX_WORD = 30
 
 # Extra words people will try that aren't in the spelling lists.
@@ -104,6 +108,7 @@ class Kaboom(SeatedGame):
         "fuse": [("normal", "Normal fuse"), ("short", "Short fuse (frantic)"), ("long", "Long fuse (relaxed)")],
         "start": [("1", "Start easy, get harder"), ("0", "Start very easy (kids, new players)"),
                   ("2", "Start hard"), ("3", "Brutal from the start")],
+        "alphabet": [("on", "Alphabet bonus on"), ("off", "Alphabet bonus off")],
         "hold": [("auto", "Fuse's own (4 s normal, 3 short, 5 long)"), ("2", "At least 2 s after a pass"),
                  ("3", "At least 3 s"), ("4", "At least 4 s"), ("5", "At least 5 s"), ("6", "At least 6 s"),
                  ("8", "At least 8 s"), ("10", "At least 10 s"), ("0", "None (it can blow the moment it lands)")],
@@ -121,6 +126,8 @@ class Kaboom(SeatedGame):
             "turn": random.randrange(n), "phase": "ready", "until": time.time() + START_SECONDS,
             "prompt": "", "promptLevel": 0, "blow_at": 0, "lit_at": 0, "held_at": 0,
             "event": None, "eventNo": 0, "typing": "", "bot": None,
+            "letters": [""] * n, "alphas": [0] * n, "fast": [None] * n, "hardest": [None] * n,
+            "outOrder": [], "survived": [0] * n, "ended": None,
         })
         self._log(s, f"The fuse is lit... {self.seat_name(room, s, s['turn'])} gets the bomb first.")
         return None
@@ -207,6 +214,10 @@ class Kaboom(SeatedGame):
         s = room.state
         if not self.in_game(s):
             return False
+        if "letters" not in s:                     # a game saved before the alphabet/results update
+            n = len(s["seats"])
+            s.update({"letters": [""] * n, "alphas": [0] * n, "fast": [None] * n, "hardest": [None] * n,
+                      "outOrder": [i for i in range(n) if s["lives"][i] <= 0], "survived": [0] * n, "ended": None})
         if s["phase"] in ("ready", "boom"):
             if now >= s["until"]:
                 self._light(room, s, now)
@@ -247,7 +258,11 @@ class Kaboom(SeatedGame):
         s["bot"] = None
         out = s["lives"][seat] == 0
         left = self.alive(s)
-        self._event(s, "boom", seat, extra={"out": out, "prompt": s["prompt"]})
+        self._event(s, "boom", seat, extra={"out": out, "prompt": s["prompt"], "could": self._could(s)})
+        for i in left:
+            s["survived"][i] += 1
+        if out:
+            s["outOrder"].append(seat)
         if out:
             self._log(s, f"KABOOM! {name} is out.", "bad")
         else:
@@ -256,11 +271,33 @@ class Kaboom(SeatedGame):
         if len(left) <= 1:
             s["phase"] = "over"
             win = left[0] if left else seat
+            s["ended"] = now
             self.finish(s, win, f"{self.seat_name(room, s, win)} is the last one standing!")
             return
         s["phase"] = "boom"
         s["until"] = now + BOOM_SECONDS
         s["turn"] = seat if not out else self._next_alive(s, seat)
+
+    def _could(self, s, n=3):
+        """A few everyday words that would have saved the holder, shortest-ish first."""
+        _, common, _ = words()
+        found = [w for w in common if s["prompt"] in w and w not in s["used"] and w != s["prompt"] and 3 <= len(w) <= 10]
+        found.sort(key=lambda w: (abs(len(w) - 6), w))
+        pick = found[:12]
+        random.shuffle(pick)
+        return [w for w in pick[:n]]
+
+    def _alphabet(self, room, s, seat, word):
+        """Tick off this word's letters; True if that finished the set."""
+        if s["options"].get("alphabet", "on") != "on":
+            return False
+        have = set(s["letters"][seat]) | (set(word.upper()) & set(ALPHABET))
+        if set(ALPHABET) <= have:
+            s["letters"][seat] = ""
+            s["alphas"][seat] += 1
+            return True
+        s["letters"][seat] = "".join(ch for ch in ALPHABET if ch in have)
+        return False
 
     def _pass(self, room, s, seat, word, now):
         s["used"][word] = seat
@@ -269,12 +306,24 @@ class Kaboom(SeatedGame):
         if len(word) > len(s["best"][seat]):
             s["best"][seat] = word
         s["recent"] = ([{"word": word, "seat": seat, "prompt": s["prompt"]}] + s["recent"])[:10]
-        healed = len(word) >= HEAL_LENGTH and s["lives"][seat] < s["maxLives"]
+        took = round(now - s["held_at"], 1)
+        if s["fast"][seat] is None or took < s["fast"][seat]["t"]:
+            s["fast"][seat] = {"t": took, "word": word}
+        h = s["hardest"][seat]
+        if h is None or s["promptLevel"] > h["lv"] or (s["promptLevel"] == h["lv"] and len(s["prompt"]) > len(h["prompt"])):
+            s["hardest"][seat] = {"lv": s["promptLevel"], "prompt": s["prompt"], "word": word}
+        alpha = self._alphabet(room, s, seat, word)
+        long_word = len(word) >= HEAL_LENGTH
+        healed = (long_word or alpha) and s["lives"][seat] < s["maxLives"]
+        name = self.seat_name(room, s, seat)
         if healed:
             s["lives"][seat] += 1
-            self._log(s, f"{self.seat_name(room, s, seat)} played {word.upper()} ({len(word)} letters) and wins back a heart!", "good")
+            why = f"({len(word)} letters)" if long_word else "and finished the alphabet"
+            self._log(s, f"{name} played {word.upper()} {why} and wins back a heart!", "good")
+        elif alpha:
+            self._log(s, f"{name} finished the alphabet (hearts already full).", "good")
         nxt = self._next_alive(s, seat)
-        self._event(s, "pass", seat, word, {"to": nxt, "prompt": s["prompt"], "heal": healed})
+        self._event(s, "pass", seat, word, {"to": nxt, "prompt": s["prompt"], "heal": healed, "alpha": alpha})
         s["turn"] = nxt
         s["held_at"] = now
         _, hold = self._fuse(s)
@@ -351,4 +400,18 @@ class Kaboom(SeatedGame):
             "wait": round(max(0, s.get("until", 0) - now), 2) if s["phase"] in ("ready", "boom") else 0,
             "level": min(5, int(self._level(s)) + 1),
             "healAt": HEAL_LENGTH,
+            "alphabet": ALPHABET if s["options"].get("alphabet", "on") == "on" else "",
+            "letters": s["letters"], "alphas": s["alphas"],
+            "results": self._results(room, s) if s["phase"] == "over" else None,
         }
+
+    def _results(self, room, s):
+        """Final standings: winner first, then the last out to the first out, with each player's numbers."""
+        order = [i for i in self.alive(s)] + list(reversed(s["outOrder"]))
+        order += [i for i in range(len(s["seats"])) if i not in order]
+        rows = []
+        for place, i in enumerate(order, 1):
+            rows.append({"seat": i, "place": place, "words": s["words"][i], "best": s["best"][i],
+                         "fast": s["fast"][i], "hardest": s["hardest"][i], "alphas": s["alphas"][i],
+                         "survived": s["survived"][i]})
+        return rows

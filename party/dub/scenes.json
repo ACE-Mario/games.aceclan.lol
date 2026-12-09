@@ -162,6 +162,134 @@
       ],
       "beats": [{"t": 6.6, "do": "flash"}, {"t": 6.7, "who": "mags", "do": "frog"}],
       "sfx": [{"t": 6.5, "s": "magic"}, {"t": 7.2, "s": "croak"}]
+    },
+    {
+      "id": "promos", "title": "Promo Game", "bg": "office", "dur": 13.8,
+      "blurb": "Last game of promos. Somebody has a confession.",
+      "cast": [
+        {"id": "kev", "name": "Kev", "color": "#7fc8f8", "shape": "blob", "hat": "headset", "x": 0.3},
+        {"id": "jaz", "name": "Jaz", "color": "#f29e6b", "shape": "tall", "hat": "beanie", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "kev", "t": 0.8, "d": 2.6, "text": "Last game of promos. Nobody breathe.", "tone": "normal", "mood": "calm"},
+        {"who": "jaz", "t": 4.3, "d": 2.2, "text": "I have to tell you something...", "tone": "whisper", "mood": "scared"},
+        {"who": "kev", "t": 7.3, "d": 1.8, "text": "What? WHAT IS IT?", "tone": "shout", "mood": "angry"},
+        {"who": "jaz", "t": 10.1, "d": 2.6, "text": "I locked in my worst champion.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 7.1, "who": "kev", "do": "shake"}, {"t": 10.0, "who": "jaz", "do": "lean"}],
+      "sfx": [{"t": 0.5, "s": "ring"}, {"t": 12.8, "s": "sting"}]
+    },
+    {
+      "id": "hotmic", "title": "Hot Mic", "bg": "space", "dur": 14.2,
+      "blurb": "The Admiral addresses the whole fleet. Mostly by accident.",
+      "cast": [
+        {"id": "zed", "name": "Admiral Zed", "color": "#e0b64a", "shape": "tall", "hat": "headset", "x": 0.28},
+        {"id": "bo", "name": "Ensign Bo", "color": "#9be07a", "shape": "blob", "hat": "helmet", "x": 0.7, "face": -1}
+      ],
+      "lines": [
+        {"who": "zed", "t": 0.8, "d": 2.8, "text": "Fleet, this is your Admiral. Stand by for orders.", "tone": "announce", "mood": "calm"},
+        {"who": "bo", "t": 4.4, "d": 2.0, "text": "Sir... your mic's still on.", "tone": "whisper", "mood": "scared"},
+        {"who": "zed", "t": 7.4, "d": 2.4, "text": "So? I was only singing a little bit.", "tone": "question", "mood": "surprised"},
+        {"who": "bo", "t": 10.8, "d": 2.4, "text": "The whole galaxy heard it, sir.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 7.2, "do": "zoom", "who": "zed"}, {"t": 10.6, "do": "unzoom"}, {"t": 13.3, "who": "bo", "do": "shake"}],
+      "sfx": [{"t": 0.4, "s": "ding"}, {"t": 13.4, "s": "applause"}]
+    },
+    {
+      "id": "treasure", "title": "The Treasure Room", "bg": "castle", "dur": 13.4,
+      "blurb": "After a long quest, a knight finally finds the legendary loot.",
+      "cast": [
+        {"id": "wob", "name": "Sir Wobble", "color": "#c9ced8", "shape": "box", "hat": "knight", "x": 0.3},
+        {"id": "fig", "name": "Fig", "color": "#8fd18a", "shape": "bird", "hat": "none", "x": 0.7, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "wob", "t": 0.9, "d": 2.6, "text": "Behold! The legendary treasure room!", "tone": "announce", "mood": "happy"},
+        {"who": "fig", "t": 4.3, "d": 2.2, "text": "It's empty. There's one sock.", "tone": "normal", "mood": "calm"},
+        {"who": "wob", "t": 7.3, "d": 1.8, "text": "A legendary sock?!", "tone": "excited", "mood": "surprised"},
+        {"who": "fig", "t": 10.0, "d": 1.8, "text": "It's damp, mate.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 0.7, "who": "wob", "do": "jump"}, {"t": 7.2, "who": "wob", "do": "jump"}, {"t": 11.9, "who": "fig", "do": "lean"}],
+      "sfx": [{"t": 0.5, "s": "fanfare"}, {"t": 9.4, "s": "boing"}]
+    },
+    {
+      "id": "cookshow", "title": "Cooking Show", "bg": "kitchen", "dur": 14.0,
+      "blurb": "Live television. One slice of toast. What could go wrong?",
+      "cast": [
+        {"id": "bap", "name": "Chef Bap", "color": "#f2b04a", "shape": "blob", "hat": "chef", "x": 0.3},
+        {"id": "crumb", "name": "Judge Crumb", "color": "#b48df0", "shape": "tall", "hat": "tophat", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "bap", "t": 0.8, "d": 2.6, "text": "Today we make toast. Simple. Elegant.", "tone": "normal", "mood": "happy"},
+        {"who": "crumb", "t": 4.3, "d": 2.2, "text": "Chef. The toast is on fire.", "tone": "normal", "mood": "calm"},
+        {"who": "bap", "t": 7.4, "d": 1.8, "text": "That's called FLAVOUR!", "tone": "shout", "mood": "angry"},
+        {"who": "crumb", "t": 10.2, "d": 2.4, "text": "That's called the fire brigade.", "tone": "evil", "mood": "evil"}
+      ],
+      "beats": [{"t": 7.2, "who": "bap", "do": "shake"}, {"t": 10.1, "who": "crumb", "do": "lean"}],
+      "sfx": [{"t": 6.6, "s": "alarm"}, {"t": 13.0, "s": "ding"}]
+    },
+    {
+      "id": "lost", "title": "Totally Not Lost", "bg": "forest", "dur": 14.0,
+      "blurb": "Two scouts, one map, zero idea.",
+      "cast": [
+        {"id": "rae", "name": "Scout Rae", "color": "#f2d06b", "shape": "blob", "hat": "scout", "x": 0.3},
+        {"id": "hux", "name": "Hux", "color": "#7fd3a0", "shape": "tall", "hat": "beanie", "x": 0.7, "face": -1}
+      ],
+      "lines": [
+        {"who": "rae", "t": 0.8, "d": 2.6, "text": "Good news! I know exactly where we are.", "tone": "excited", "mood": "happy"},
+        {"who": "hux", "t": 4.3, "d": 2.2, "text": "Then why is the map upside down?", "tone": "question", "mood": "surprised"},
+        {"who": "rae", "t": 7.4, "d": 1.9, "text": "...That's the bad news.", "tone": "sad", "mood": "sad"},
+        {"who": "hux", "t": 10.6, "d": 1.8, "text": "Is that a BEAR?!", "tone": "shout", "mood": "scared"}
+      ],
+      "beats": [{"t": 10.4, "who": "hux", "do": "jump"}, {"t": 12.6, "who": "rae", "do": "exit"}],
+      "sfx": [{"t": 10.2, "s": "snap"}, {"t": 12.6, "s": "whoosh"}]
+    },
+    {
+      "id": "biscuits", "title": "Mutiny", "bg": "ship", "dur": 13.6,
+      "blurb": "Somebody ate the last ship biscuit. The captain wants answers.",
+      "cast": [
+        {"id": "gale", "name": "Captain Gale", "color": "#e66a5c", "shape": "blob", "hat": "pirate", "x": 0.3},
+        {"id": "polly", "name": "Polly", "color": "#5ec9a0", "shape": "bird", "hat": "none", "x": 0.7, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "gale", "t": 0.8, "d": 2.4, "text": "WHO ate the last ship biscuit?!", "tone": "shout", "mood": "angry"},
+        {"who": "polly", "t": 4.0, "d": 1.8, "text": "Squawk. Wasn't me.", "tone": "normal", "mood": "calm"},
+        {"who": "gale", "t": 6.8, "d": 2.2, "text": "You've got crumbs on your beak.", "tone": "question", "mood": "surprised"},
+        {"who": "polly", "t": 10.0, "d": 2.4, "text": "I want to speak to my lawyer.", "tone": "whisper", "mood": "scared"}
+      ],
+      "beats": [{"t": 0.6, "who": "gale", "do": "shake"}, {"t": 6.7, "who": "gale", "do": "lean"}, {"t": 12.6, "who": "polly", "do": "jump"}],
+      "sfx": [{"t": 0.3, "s": "waves"}, {"t": 12.7, "s": "ding"}]
+    },
+    {
+      "id": "doors", "title": "Door Number Two", "bg": "stage", "dur": 13.8,
+      "blurb": "The big prize reveal goes about as well as you'd expect.",
+      "cast": [
+        {"id": "spark", "name": "Host Spark", "color": "#f5c542", "shape": "tall", "hat": "tophat", "x": 0.28},
+        {"id": "gus", "name": "Gus", "color": "#9aa6b8", "shape": "bird", "hat": "none", "x": 0.7, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "spark", "t": 0.9, "d": 2.8, "text": "Behind door number one... a brand new car!", "tone": "announce", "mood": "happy"},
+        {"who": "gus", "t": 4.4, "d": 1.8, "text": "I don't have a licence.", "tone": "sad", "mood": "sad"},
+        {"who": "spark", "t": 7.0, "d": 2.2, "text": "Then behind door two... a bicycle!", "tone": "excited", "mood": "happy"},
+        {"who": "gus", "t": 10.3, "d": 1.8, "text": "I'M A PIGEON, SPARK!", "tone": "shout", "mood": "angry"}
+      ],
+      "beats": [{"t": 3.8, "do": "spot", "who": "gus"}, {"t": 10.1, "who": "gus", "do": "jump"}],
+      "sfx": [{"t": 0.3, "s": "drumroll"}, {"t": 9.3, "s": "applause"}]
+    },
+    {
+      "id": "henchman", "title": "The Interview", "bg": "tower", "dur": 14.4,
+      "blurb": "Dark Lord Nib is hiring. The only applicant is keen.",
+      "cast": [
+        {"id": "nib", "name": "Dark Lord Nib", "color": "#6b4fc8", "shape": "tall", "hat": "horns", "x": 0.28},
+        {"id": "clank", "name": "Clank", "color": "#c9ced8", "shape": "box", "hat": "helmet", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "nib", "t": 0.8, "d": 2.8, "text": "So. Why do you want to be my henchman?", "tone": "evil", "mood": "evil"},
+        {"who": "clank", "t": 4.5, "d": 2.2, "text": "The dental plan looked really good.", "tone": "normal", "mood": "happy"},
+        {"who": "nib", "t": 7.6, "d": 1.8, "text": "Any experience with evil?", "tone": "question", "mood": "surprised"},
+        {"who": "clank", "t": 10.4, "d": 2.8, "text": "I once hit reply-all on the whole company.", "tone": "whisper", "mood": "scared"}
+      ],
+      "beats": [{"t": 0.4, "do": "flash"}, {"t": 13.3, "who": "nib", "do": "shake"}],
+      "sfx": [{"t": 0.4, "s": "thunder"}, {"t": 13.4, "s": "sting"}]
     }
   ]
 }

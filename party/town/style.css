@@ -295,6 +295,13 @@ body.tw-page.tw-live .you-text { max-width: 620px; align-self: center; }
 .tw-end-list li.team-neutral { border-left-color: var(--neutral); }
 .tw-end-list li.team-neutral span { color: var(--neutral); }
 .tw-end-list li.dead { opacity: .7; }
+.tw-story { margin-top: 18px; }
+.tw-story ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 420px; overflow: auto; padding-right: 4px; }
+.tw-story ol > li { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border-left: 4px solid #6e56cf; }
+.tw-story ol > li.day { border-left-color: #ffc53d; }
+.tw-story h3 { margin: 0 0 6px; font: 700 .85rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.tw-story ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: .9rem; }
+.tw-story .k-bad { color: #ff9a9e; } .tw-story .k-good { color: #7ee0ad; } .tw-story .k-wolf { color: #ffb38a; }
 @keyframes deal { from { transform: translateY(14px) scale(.9); opacity: 0; } }
 #twSetup { background: rgba(14,12,18,.8); border-radius: 14px; }
 

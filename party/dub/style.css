@@ -242,3 +242,16 @@ body.dub-page.in-stage .room-top .status { display: none; }
 .mp-tick { display: flex; align-items: center; gap: 8px; font-size: .85rem; cursor: pointer; }
 .mp-tick input { width: 16px; height: 16px; accent-color: #a78bfa; margin: 0; }
 .mp-warn.bad { color: var(--onair, #ff4655); }
+
+/* ---- Gag dub: write your own lines ------------------------------------------------------------- */
+.write-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px;
+  background: rgba(255,255,255,.03); box-shadow: inset 3px 0 0 var(--who); }
+.write-row .who { display: flex; align-items: center; gap: 8px; font: 700 1rem/1.1 var(--display); min-width: 0; }
+.write-row .who i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--who); }
+.write-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.write-field input { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.35); color: inherit; font: 600 1rem/1.2 inherit; }
+.write-field input:focus { outline: none; border-color: var(--who); box-shadow: 0 0 0 3px color-mix(in srgb, var(--who) 30%, transparent); }
+.write-field input::placeholder { color: rgba(255,255,255,.35); font-style: italic; }
+.write-field small { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; }
+@media (max-width: 640px) { .write-row { grid-template-columns: 1fr auto; } .write-row .who { grid-column: 1 / -1; } }
