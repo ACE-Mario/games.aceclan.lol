@@ -19,6 +19,7 @@ import unicodedata
 
 from .base import SeatedGame
 from .paths import game_dir
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SUBJECT_DIR = os.path.join(game_dir("spotlight"), "subjects")
@@ -176,7 +177,10 @@ class Spotlight(SeatedGame):
         free = [i for i in range(len(sub["questions"])) if i not in used]
         if not free:
             used, free = set(), list(range(len(sub["questions"])))
-        i = random.choice(free)
+        q = showbook.fresh("spotlight-" + sid, [sub["questions"][j] for j in free],
+                           key=lambda q: q["q"].lower(), want=1)[0]
+        showbook.mark("spotlight-" + sid, [q["q"].lower()])
+        i = sub["questions"].index(q)
         used.add(i)
         s["used"][sid] = sorted(used)
         q = sub["questions"][i]
@@ -291,6 +295,11 @@ class Spotlight(SeatedGame):
             what = "on " + self.subject_name(s["picks"].get(s["seats"][seat])) if s["round"] == "spec" else "in general knowledge"
             self._log(s, f"{name} scored {pts} {what}, {passes} pass{'es' if passes != 1 else ''}"
                          + (f". {total} in total." if s["round"] == "general" else "."), "good" if pts else "")
+            sid = s["picks"].get(s["seats"][seat]) if s["round"] == "spec" else GENERAL
+            if pts > 0 and sid and not self.is_bot(room, s["seats"][seat]):
+                key = f"{sid}@{self._clock(s)}"
+                if showbook.best_of("spotlight", key, name, pts):
+                    self._log(s, f"That's a new ACE Spotlight record for {self.subject_name(sid)}!", "win")
 
     def _end(self, room, s, quiet=False):
         s["phase"], s["turn"], s["q"] = "done", None, None
@@ -314,6 +323,9 @@ class Spotlight(SeatedGame):
             result = f"{names} finished with {pts} point{'s' if pts != 1 else ''}."
         else:
             result = f"{names} is the ACE Spotlight champion with {pts} points{tie}!"
+        showbook.save_show("spotlight", room, s, {s["seats"][i]: self.total(s, i) for i in rank},
+                           s["winners"] if pts > 0 else [],
+                           detail={s["seats"][i]: self.subject_name(s["picks"].get(s["seats"][i])) for i in rank})
         if quiet:
             s["over"], s["winner"], s["result"] = True, best, result
         else:
@@ -477,10 +489,15 @@ class Spotlight(SeatedGame):
     def game_view(self, room, s, seat):
         subjects = load_subjects()
         out = {
+            **showbook.view("spotlight", s),
             "subjects": [{"id": k, "name": v["name"], "group": v["group"], "blurb": v["blurb"], "count": len(v["questions"])}
                          for k, v in subjects.items() if k != GENERAL],
             "picks": {pid: sid for pid, sid in s["picks"].items() if sid in subjects},
         }
+        if not s["started"] or s["over"]:
+            secs = s["options"]["spec"]
+            out["subjectRecords"] = {k.split("@")[0]: v for k, v in showbook.bests("spotlight").items()
+                                     if k.endswith("@" + secs)}
         if not s["started"]:
             return out
         now = time.time()
