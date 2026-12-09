@@ -7,6 +7,8 @@
 // results. Moves are checked there too. Bots think in the browser of whoever put them in the chair (chessroom/engines.js).
 // The rules, the engine and the 3D sets are in chessroom/. Nothing here uses the chess course's chess/ folder.
 
+import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261209cl";
+
 const V = "20261208a";
 const W = 22, D = 20, H = 6.2;
 const ROOM = "hangout-chess";
@@ -43,58 +45,63 @@ export default {
     let analysis = false;
 
 
-    // ---- The hall: marble floor, panelled walls, a coffered ceiling ---------------------------------------------------
+    // ---- The hall: a quiet club library. Walnut parquet, slate-blue paper over oak panelling, beams --------------------
+    const B = batch(kit), Bn = batch(kit, { cast: false });
     kit.sky("#0a0b10", [20, 46]);
-    kit.room({ w: W, d: D, h: H,
-      floorMaterial: new THREE.MeshStandardMaterial({ map: marble(THREE), roughness: 0.3, metalness: 0.05 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ color: "#1c2230", roughness: 0.9 }),
-      ceiling: "#0c0e14", trim: "#c9a45a", shine: 0.35 });
+    kit.room({ w: W, d: D, h: H, beams: false,
+      floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D, "walnut"), roughness: 0.8 }),
+      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#263038", "#2b363e", "#323e46"), roughness: 0.95 }),
+      ceiling: "#2a2018", trim: "#2a1a10", shine: 0.08 });
     kit.music("chill");
     kit.probe({ x: 0, y: 2, z: 0, intensity: 0.42 });
     const hall = kit.engine.hasArea("hallway");
     kit.door({ to: hall ? "hallway" : "lounge", id: "chessroom.main", x: 0, z: D / 2, facing: Math.PI, color: "#c9a45a" });
     kit.spawn({ x: 0, z: D / 2 - 2.4, facing: Math.PI });
-
-    // wainscot: dark wood to 1.2 m with a brass rail
-    const DOOR_HALF = 1.6, southW = W / 2 - DOOR_HALF;
-    for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [-(DOOR_HALF + southW / 2), D / 2 - 0.06, southW, 0.12], [DOOR_HALF + southW / 2, D / 2 - 0.06, southW, 0.12],
-      [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
-      kit.box({ x, z, w, d, h: 1.2, color: "#2a1a10", shadow: false });
-      kit.box({ x, z, w: w === 0.12 ? 0.16 : w, d: d === 0.12 ? 0.16 : d, y: 1.2, h: 0.05, color: "#c9a45a", shadow: false });
-    }
-    // pilasters and ceiling beams
-    for (const x of [-W / 2 + 0.2, W / 2 - 0.2]) for (const z of [-6, 0, 6]) kit.box({ x, z, w: 0.3, d: 0.5, h: H, color: "#151a24" });
-    for (const x of [-W / 2 + 0.36, W / 2 - 0.36]) for (const z of [-6, 0, 6]) {
-      kit.box({ x, z, y: 2.4, w: 0.04, d: 0.22, h: 0.5, material: kit.glow("#ffd9a0", 1.1), shadow: false });
-    }
-    for (const z of [-6, 0, 6]) kit.box({ x: 0, z, y: H - 0.35, w: W, d: 0.3, h: 0.35, color: "#141822", shadow: false });
-    for (const x of [-5.5, 0, 5.5]) kit.box({ x, z: 0, y: H - 0.3, w: 0.3, d: D, h: 0.3, color: "#141822", shadow: false });
+    wainscot(kit, Bn, { W, D, h: 1.2, color: "#3a2416", panel: "#452b1a", rail: "#b08a40", gaps: [{ wall: "s", at: 0, half: 1.55 }] });
+    // oak pilasters and a coffered ceiling of beams
+    for (const x of [-W / 2 + 0.15, W / 2 - 0.15]) for (const z of [-6, 0, 6]) Bn.box({ x, z, w: 0.22, d: 0.44, h: H, color: "#3a2416" });
+    for (const z of [-6, 0, 6]) B.box({ x: 0, z, y: H - 0.35, w: W, d: 0.3, h: 0.35, color: "#3a2416" });
+    for (const x of [-5.5, 0, 5.5]) B.box({ x, z: 0, y: H - 0.3, w: 0.3, d: D, h: 0.3, color: "#3a2416" });
+    for (const x of [-W / 2, W / 2]) for (const z of [-3, 3]) sconce(kit, Bn, { x: x + (x < 0 ? 0.02 : -0.02), y: 2.5, z, facing: x < 0 ? Math.PI / 2 : -Math.PI / 2 });
 
     // ---- Light (steady: no flicker anywhere) -----------------------------------------------------------------------------
-    kit.light({ type: "hemi", color: "#dfe7ff", ground: "#1a140e", intensity: mobile ? 1.5 : 1.1 });
-    kit.light({ type: "sun", color: "#fff1dc", intensity: 0.9, x: 4, y: 14, z: 6, target: [0, 0, -1], shadow: true, shadowSize: 12 });
+    kit.light({ type: "hemi", color: "#ffe6c8", ground: "#1a140e", intensity: mobile ? 1.2 : 0.7 });
+    kit.light({ type: "sun", color: "#fff1dc", intensity: 0.6, x: 4, y: 14, z: 6, target: [0, 0, -1], shadow: true, shadowSize: 12 });
     kit.light({ type: "spot", color: "#ffe2b0", intensity: 42, x: 0, y: H - 0.4, z: -1.6, target: [0, TOP, -1.6], distance: 9, angle: 0.55, penumbra: 0.6, important: true });
-    for (const d of TABLE_DEFS.slice(1)) kit.light({ type: "point", color: "#ffd9a0", intensity: 7, distance: 6, x: d.x, y: 3.2, z: d.z });
+    // a green-shaded lamp low over each side table
+    for (const d of TABLE_DEFS.slice(1)) pendant(kit, Bn, { x: d.x, z: d.z, ceil: H, y: 2.2, r: 0.38, style: "dome", shade: "#2a4a32", intensity: 6, distance: 6 });
 
     // ---- Decor: giant pieces, plants, bookcases, the dais ------------------------------------------------------------------
     const K = pieceKit(THREE, kit.quality);
     for (const [x, z, t, c, ry] of [[-9.2, -8.2, "k", "w", 0.3], [9.2, -8.2, "q", "b", -0.3], [-9.2, 8.2, "n", "w", Math.PI * 0.8], [9.2, 8.2, "r", "b", 0]]) {
-      kit.cyl({ x, z, r: 0.75, h: 0.42, sides: 24, color: "#1a1f2b", solid: true });
-      kit.cyl({ x, z, y: 0.42, r: 0.8, h: 0.05, sides: 24, color: "#c9a45a" });
+      B.cyl({ x, z, r: 0.75, h: 0.42, sides: 24, color: "#2a1c12" });
+      kit.block({ x, z, w: 1.5, d: 1.5, h: 0.42 });
+      Bn.cyl({ x, z, y: 0.42, r: 0.8, h: 0.05, sides: 24, color: "#b08a40", matOpts: { metalness: 0.5, roughness: 0.4 } });
       const g = makePiece(THREE, K, t, c, 1.35);
       g.position.set(x, 0.47, z); g.rotation.y = ry;
       kit.add(g);
     }
-    for (const [x, z] of [[-10, -4], [10, -4], [-10, 9], [10, 9]]) kit.prop("pottedPlant", { x, z, scale: 2.4 });
-    for (const [x, z, ry] of [[-W / 2 + 0.45, 6.5, Math.PI / 2], [W / 2 - 0.45, 6.5, -Math.PI / 2]]) kit.prop("bookcaseClosedWide", { x, z, ry, scale: 2.4, block: { w: 0.6, d: 1.8, h: 2 } });
+    for (const [x, z] of [[-10, -4.6], [10, -4.6]]) plant(kit, { x, z, scale: 3.2 });
+    // bookcases along the south half of the side walls, and a reading corner by each
+    for (const [x, ry] of [[-W / 2 + 0.22, Math.PI / 2], [W / 2 - 0.22, -Math.PI / 2]]) {
+      bookcase(kit, B, { x, z: 4.6, facing: ry, w: 2.0, h: 2.8, seed: x < 0 ? 5 : 8 });
+      bookcase(kit, B, { x, z: 6.7, facing: ry, w: 2.0, h: 2.8, seed: x < 0 ? 12 : 15 });
+    }
+    for (const sx of [-1, 1]) {
+      armchair(kit, B, { x: sx * 3.6, z: 8.2, facing: Math.PI + sx * 0.5, color: "#5a2a24", label: "Sit and watch" });
+      table(kit, B, { x: sx * 4.7, z: 8.6, w: 0.55, round: true, h: 0.55 });
+      Bn.box({ x: sx * 4.7, z: 8.6, y: 0.55, w: 0.22, d: 0.3, h: 0.06, color: "#5a1f1f" });                 // a chess book
+    }
     const dais = TABLE_DEFS[0];
-    kit.cyl({ x: dais.x, z: dais.z, r: 3.3, h: 0.12, sides: 48, color: "#1b2233", shadow: false });
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.035, 8, 96), kit.mat("#c9a45a", { metalness: 0.8, roughness: 0.3 }));
+    B.cyl({ x: dais.x, z: dais.z, r: 3.3, h: 0.12, sides: 48, color: "#2a1c12" });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.035, 8, 96), kit.mat("#b08a40", { metalness: 0.5, roughness: 0.4 }));
     rim.rotation.x = -Math.PI / 2; rim.position.set(dais.x, 0.12, dais.z); kit.add(rim);
-    // an inlaid compass of squares on the dais
-    const inlay = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.75, 64), kit.glow("#c9a45a", 0.35));
-    inlay.rotation.x = -Math.PI / 2; inlay.position.set(dais.x, 0.145, dais.z); kit.add(inlay);
-    kit.neon({ text: "CHESS ROOM", color: "#ffd27a", w: 5, h: 0.9, x: 0, y: 5.25, z: -D / 2 + 0.12 });
+    // an inlaid board of squares on the dais
+    const inlay = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshStandardMaterial({ map: inlayTex(THREE), roughness: 0.85 }));
+    inlay.rotation.x = -Math.PI / 2; inlay.rotation.z = Math.PI / 4; inlay.position.set(dais.x, 0.123, dais.z); inlay.receiveShadow = true; kit.add(inlay);
+    rug(kit, { x: TABLE_DEFS[1].x, z: TABLE_DEFS[1].z, w: 3.4, d: 3.8, field: "#2a3a44", border: "#141c22", accent: "#a08040", inner: "#34464f" });
+    rug(kit, { x: TABLE_DEFS[2].x, z: TABLE_DEFS[2].z, w: 3.4, d: 3.8, field: "#2a3a44", border: "#141c22", accent: "#a08040", inner: "#34464f" });
+    nameBoard(kit, Bn, { x: 0, y: 5.45, z: -D / 2, facing: 0, text: "THE CHESS ROOM", w: 5.2, h: 0.7, size: 120 });
 
     // ---- Tables -------------------------------------------------------------------------------------------------------------
     const wood = new THREE.MeshStandardMaterial({ map: woodTex(THREE), roughness: 0.45 });
@@ -143,14 +150,18 @@ export default {
     });
     // spectator benches round the grand table
     for (const [x, z, ry] of [[dais.x - 3.9, dais.z, Math.PI / 2], [dais.x + 3.9, dais.z, -Math.PI / 2]]) {
-      kit.box({ x, z, w: 0.5, d: 2.4, h: 0.44, color: "#3a2414", solid: true, ry: 0 });
-      kit.box({ x: x + Math.sign(x - dais.x) * 0.24, z, y: 0.44, w: 0.06, d: 2.4, h: 0.5, color: "#2a1a10" });
-      for (const dz of [-0.75, 0, 0.75]) kit.seat({ x, z: z + dz, h: 0.46, facing: ry, label: "Sit and watch" });
+      bench(kit, B, { x, z, facing: ry, len: 2.4, sides: 1, top: "#5a2a24", label: "Sit and watch" });
     }
+    B.done(); Bn.done();
 
     // ---- Wall screens: the broadcast (north), the record board (west), the bot wall (east) --------------------------------
     const bcast = kit.canvas({ w: 7.2, h: 3.6, px: mobile ? 900 : 1600, x: 0, y: 3.0, z: -D / 2 + 0.1, fps: 0, draw: (c, w, h) => drawBroadcast(c, w, h) });
-    kit.box({ x: 0, z: -D / 2 + 0.05, y: 1.1, w: 7.5, d: 0.06, h: 3.85, color: "#0a0c10", shadow: false });
+    Bn.box({ x: 0, z: -D / 2 + 0.04, y: 1.04, w: 7.6, d: 0.08, h: 3.92, color: "#3a2416" });
+    Bn.box({ x: 0, z: -D / 2 + 0.07, y: 1.15, w: 7.3, d: 0.04, h: 3.7, color: "#0a0c10" });
+    for (const z of [-2.5]) for (const sx of [-1, 1]) {           // wooden surrounds for the side screens
+      Bn.box({ x: sx * (W / 2 - 0.04), z, y: 1.3, w: 0.08, d: 4.5, h: 3.2, color: "#3a2416" });
+      Bn.box({ x: sx * (W / 2 - 0.07), z, y: 1.38, w: 0.04, d: 4.3, h: 3.04, color: "#0a0c10" });
+    }
     const records = kit.canvas({ w: 4.2, h: 3.0, px: 900, x: -W / 2 + 0.1, y: 2.9, z: -2.5, ry: Math.PI / 2, fps: 0, draw: (c, w, h) => drawRecords(c, w, h) });
     const botWall = kit.canvas({ w: 4.2, h: 3.0, px: 900, x: W / 2 - 0.1, y: 2.9, z: -2.5, ry: -Math.PI / 2, fps: 0, draw: (c, w, h) => drawBots(c, w, h) });
     kit.use({ x: W / 2 - 1.4, z: -2.5, r: 1.8, label: "Bots: see them all, or import your own", onUse: () => botPanel() });
@@ -879,26 +890,18 @@ export default {
 };
 
 // ---- Textures ---------------------------------------------------------------------------------------------------------------
-function marble(THREE) {
-  const c = document.createElement("canvas"); c.width = c.height = 512;
-  const x = c.getContext("2d"), q = 256;
-  for (let r = 0; r < 2; r++) for (let f = 0; f < 2; f++) {
-    const dark = (r + f) % 2;
-    x.fillStyle = dark ? "#1d222c" : "#d9d4c8"; x.fillRect(f * q, r * q, q, q);
-    for (let k = 0; k < 7; k++) {
-      x.strokeStyle = dark ? `rgba(160,170,190,${0.06 + k * 0.01})` : `rgba(120,110,95,${0.07 + k * 0.01})`;
-      x.lineWidth = 1 + (k % 3);
-      x.beginPath();
-      let px = f * q + ((k * 53 + r * 31) % q), py = r * q;
-      x.moveTo(px, py);
-      for (let s = 1; s <= 8; s++) { px += Math.sin(k * 1.7 + s) * 22; py += q / 8; x.lineTo(px, py); }
-      x.stroke();
-    }
-    x.strokeStyle = "rgba(201,164,90,.35)"; x.lineWidth = 2; x.strokeRect(f * q + 1, r * q + 1, q - 2, q - 2);
+function inlayTex(THREE) {
+  // an 8x8 board of maple and walnut squares with a brass border, set into the dais
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#8a6a3a"; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = "#2a1a10"; g.fillRect(12, 12, 488, 488);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    g.fillStyle = (i + j) % 2 ? "#4a2e1c" : "#a07c50";
+    g.fillRect(24 + i * 58, 24 + j * 58, 58, 58);
   }
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(5.5, 5);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;

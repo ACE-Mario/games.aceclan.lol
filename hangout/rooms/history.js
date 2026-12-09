@@ -10,6 +10,8 @@
 // The plaques focus on change over time, so they don't repeat the Trophy Room's single-game records and leaderboard.
 // Data: /api/hangout/lookup/history (server/history_hall.py), built from the clan stats API on the clan PC.
 
+import { batch, parquet, nameBoard, bench, pendant, sconce } from "./_clubhouse.js?v=20261209cl";
+
 const W = 9;               // corridor width
 const H = 5.4;             // ceiling
 const SLOT = 2.4;          // metres per plaque along a wall
@@ -139,8 +141,9 @@ function hall(kit, data) {
 
   // ---- Shell ----
   kit.sky("#0d0b10", [26, 80]);
-  kit.room({ w: W, d: L, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: floorTex(THREE, L), roughness: 0.4, metalness: 0.05 }),
-    wallMaterial: new THREE.MeshStandardMaterial({ map: wallTex(THREE, L), roughness: 0.92 }), ceiling: "#110d14", trim: "#c89b3c", shine: 0.18 });
+  kit.room({ w: W, d: L, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, L, "walnut"), roughness: 0.8 }),
+    wallMaterial: new THREE.MeshStandardMaterial({ map: wallTex(THREE, L), roughness: 0.95 }), ceiling: "#2a1f17", trim: "#2a1a10", shine: 0.08 });
+  const B = batch(kit), Bn = batch(kit, { cast: false });
   kit.light({ type: "hemi", color: "#ffeacc", ground: "#25190f", intensity: 1.15 });
   kit.light({ type: "ambient", color: "#ffffff", intensity: 0.25 });
   kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.6, x: 2, y: 20, z: zDoor - 6, target: [0, 0, zDoor - 12], shadow: false });
@@ -150,16 +153,17 @@ function hall(kit, data) {
   kit.door({ to: out, id: "history.main", x: 0, z: zDoor, facing: Math.PI, color: "#ffd43b" });
   kit.spawn({ x: 0, z: zDoor - 3, facing: Math.PI });
   // a carpet runner down the middle and gold rails along both walls (under the plaques)
-  kit.rug({ x: 0, z: 0, w: 2.6, d: L - 1, color: "#5b1a24" });
-  kit.rug({ x: 0, z: 0, y: 0.008, w: 2.3, d: L - 1.3, color: "#7a2230" });
+  kit.rug({ x: 0, z: 0, w: 2.6, d: L - 1, color: "#3a1418" });
+  kit.rug({ x: 0, z: 0, y: 0.008, w: 2.2, d: L - 1.3, color: "#5a1f26" });
   for (const s of [-1, 1]) {
-    kit.box({ x: s * (W / 2 - 0.05), z: 0, w: 0.1, d: L, h: 0.75, color: "#1b1418" });
-    kit.box({ x: s * (W / 2 - 0.07), z: 0, y: 0.75, w: 0.14, d: L, h: 0.05, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
-    kit.box({ x: s * (W / 2 - 0.04), z: 0, y: RIB.lo - 0.25, w: 0.08, d: L, h: 0.04, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
+    Bn.box({ x: s * (W / 2 - 0.03), z: 0, w: 0.06, d: L, h: 0.85, color: "#33200f" });                 // dark oak panelling
+    Bn.box({ x: s * (W / 2 - 0.07), z: 0, w: 0.04, d: L, h: 0.16, color: "#24160d" });                 // skirting
+    Bn.box({ x: s * (W / 2 - 0.07), z: 0, y: 0.82, w: 0.1, d: L, h: 0.05, color: "#b08a40", matOpts: { metalness: 0.5, roughness: 0.4 } });
+    Bn.box({ x: s * (W / 2 - 0.04), z: 0, y: RIB.lo - 0.25, w: 0.08, d: L, h: 0.04, color: "#b08a40", matOpts: { metalness: 0.5, roughness: 0.4 } });
   }
 
   // ---- Entrance: title, legend, how it works, jump to a month ----
-  kit.neon({ text: "HISTORY HALL", color: "#ffd43b", x: 0, y: 4.55, z: zDoor - 0.25, ry: Math.PI, w: 6, h: 0.9, size: 140, light: false });
+  nameBoard(kit, Bn, { x: 0, y: 4.75, z: zDoor, facing: Math.PI, text: "HISTORY HALL", w: 5.6, h: 0.85, size: 140 });
   const legendZ = zDoor - 4.2;
   for (const s of [-1, 1]) {
     const ry = s < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -171,7 +175,7 @@ function hall(kit, data) {
   }
   kiosk(kit, -2.6, zDoor - 6.8, "Jump to a month", () => jumpPanel(kit, bays, midOf));
   kit.text({ text: `${MONTHS[months[0].m - 1]} ${months[0].y}  →  ${MONTHS[months[months.length - 1].m - 1]} ${months[months.length - 1].y}`,
-    size: 54, w: 5, h: 0.5, x: 0, y: 3.6, z: zDoor - 0.3, ry: Math.PI, color: "#ffe8c4", px: 900 });
+    size: 54, w: 5, h: 0.4, x: 0, y: 4.1, z: zDoor - 0.12, ry: Math.PI, color: "#e9c88a", px: 900, lit: true });
 
   // ---- Ribbons ----
   const lpPts = data.lp || {};
@@ -241,11 +245,22 @@ function hall(kit, data) {
     if (s.type === "gate") yearGate(kit, lazy, s, wz, data.years && data.years[s.y], name, color, () => jumpPanel(kit, bays, midOf));
     else monthBay(kit, lazy, s, wz, name, color, data);
   }
+  lazy.B.done();
   // the far end: the start of it all
   const zEnd = -L / 2;
-  kit.neon({ text: "THE BEGINNING", color: "#ffd43b", x: 0, y: 4.2, z: zEnd + 0.25, w: 5, h: 0.8, size: 130, intensity: 5, distance: 9 });
-  kit.text({ text: `Every saved game starts here: ${MONTHS[months[months.length - 1].m - 1]} ${months[months.length - 1].y}`, size: 40, w: 6, h: 0.5, x: 0, y: 3.4, z: zEnd + 0.25, color: "#ffe8c4", px: 1000 });
+  nameBoard(kit, Bn, { x: 0, y: 4.2, z: zEnd, facing: 0, text: "THE BEGINNING", w: 5, h: 0.8, size: 130 });
+  kit.text({ text: `Every saved game starts here: ${MONTHS[months[months.length - 1].m - 1]} ${months[months.length - 1].y}`, size: 40, w: 6, h: 0.4, x: 0, y: 3.45, z: zEnd + 0.04, color: "#e9c88a", px: 1000, lit: true });
+  kit.light({ type: "point", color: "#ffcf8f", intensity: 5, distance: 9, x: 0, y: 4, z: zEnd + 2 });
+  for (const x of [-2.9, 2.9]) sconce(kit, Bn, { x, y: 3.6, z: zEnd + 0.02, facing: 0 });
   kiosk(kit, 0, zEnd + 2.2, "Back to now", () => kit.teleport({ x: 0, z: zDoor - 3, facing: Math.PI }), 0);
+
+  // ---- Down the middle: a hanging lantern every few metres, and benches in every other month ----
+  for (let zz = zDoor - 5; zz > zEnd + 3; zz -= 6.5) pendant(kit, Bn, { x: 0, z: zz, ceil: H, y: 3.9, r: 0.26, style: "drum", shade: "#4a3020", light: false });
+  bays.forEach((b, i) => {
+    if (i % 2 || b.to - b.from < 5.5) return;
+    bench(kit, B, { x: i % 4 ? 2.3 : -2.3, z: midOf(b), facing: Math.PI / 2, len: 2.0, label: "Sit for a while" });
+  });
+  B.done(); Bn.done();
 }
 
 // ---- A month: banner overhead, its board, its plaques --------------------------------------------------------------------
@@ -254,15 +269,14 @@ function monthBay(kit, lazy, s, wz, name, color, data) {
   const zNew = wz(s.from), zOld = wz(s.to), mid = (zNew + zOld) / 2;
   const mo = s.mo;
   // a gold line across the floor where the month starts, and the month hanging overhead (readable from both sides)
-  kit.box({ x: 0, z: zNew - 0.02, y: 0.005, w: W - 0.4, d: 0.06, h: 0.012, material: kit.glow("#c89b3c", 0.8), shadow: false });
+  const B = lazy.B;
+  B.box({ x: 0, z: zNew - 0.02, y: 0.003, w: W - 0.4, d: 0.05, h: 0.008, color: "#b08a40", matOpts: { metalness: 0.5, roughness: 0.4 } });
+  // a carved oak beam across the ceiling where the month starts, its name cut into both faces, on brackets at the walls
   const label = `${MONTHS[mo.m - 1].toUpperCase()} ${mo.y}`;
-  const banner = kit.text({ text: label, size: 92, w: 3.6, h: 0.62, x: 0, y: 4.55, z: zNew - 0.6, color: "#ffe8c4", bg: "rgba(40,24,14,.92)", px: 720 });
-  banner.mesh.rotation.y = 0;
-  const back = banner.mesh.clone();
-  back.rotation.y = Math.PI;
-  back.position.z -= 0.01;
-  kit.add(back);
-  for (const x of [-1.5, 1.5]) kit.cyl({ x, z: zNew - 0.6, y: 4.86, r: 0.012, h: H - 4.86, sides: 5, color: "#3a2c18", shadow: false });
+  const bz = zNew - 0.6, by = H - 0.62;
+  B.box({ x: 0, z: bz, y: by, w: W, d: 0.34, h: 0.62, color: "#3a2416" });
+  for (const sx of [-1, 1]) B.box({ x: sx * (W / 2 - 0.12), z: bz, y: by - 0.3, w: 0.24, d: 0.3, h: 0.3, color: "#2a1a10" });
+  for (const ry of [0, Math.PI]) kit.text({ text: label, size: 92, w: 3.6, h: 0.46, x: 0, y: by + 0.31, z: bz + (ry ? -0.175 : 0.175), ry, color: "#e9c46a", px: 720, lit: true });
 
   // wall slots, from the newest end: the month's board first (left), then plaques alternating right, left
   const slots = [];
@@ -286,7 +300,8 @@ function monthBay(kit, lazy, s, wz, name, color, data) {
 
 function plaqueAt(kit, lazy, slot, w, h, draw, label, onUse) {
   const x = slot.x * (W / 2 - 0.06), ry = slot.x < 0 ? Math.PI / 2 : -Math.PI / 2;
-  kit.box({ x: slot.x * (W / 2 - 0.03), z: slot.z, y: PY - h / 2 - 0.05, w: 0.05, d: w + 0.1, h: h + 0.1, color: "#4a3420", shadow: false });
+  lazy.B.box({ x: slot.x * (W / 2 - 0.03), z: slot.z, y: PY - h / 2 - 0.08, w: 0.05, d: w + 0.16, h: h + 0.16, color: "#5a3e1a" });
+  lazy.B.box({ x: slot.x * (W / 2 - 0.055), z: slot.z, y: PY - h / 2 - 0.025, w: 0.01, d: w + 0.05, h: h + 0.05, color: "#1a120c" });
   lazy.add({ w, h, x, y: PY, z: slot.z, ry, px: Math.round(380 * w / 1.8), draw });
   kit.use({ x: slot.x * (W / 2 - 1.1), z: slot.z, r: 1.15, label, onUse });
 }
@@ -300,19 +315,33 @@ function yearGate(kit, lazy, s, wz, yr, name, color, jump) {
   const rows = Object.entries(yr || {}).sort((a, b) => (b[1].games || 0) - (a[1].games || 0));
   lazy.add({ w: 6.4, h: 2.1, x: 0, y: 4.2, z: zNew - 0.4, ry: 0, px: 1100, basic: true,
     draw: (ctx, cw, ch) => yearBoard(ctx, cw, ch, s.y, rows, name, color) });
-  const backSign = kit.text({ text: `${s.y + 1 > new Date().getFullYear() ? "Now" : s.y + 1}  ahead`, size: 80, w: 3, h: 0.5, x: 0, y: 4.5, z: zNew - 0.45, color: "#e9c46a", bg: "rgba(30,20,10,.9)", px: 600 });
+  const backSign = kit.text({ text: `${s.y + 1 > new Date().getFullYear() ? "Now" : s.y + 1}  ahead`, size: 80, w: 3, h: 0.5, x: 0, y: 4.3, z: zNew - 0.48, color: "#e9c46a", px: 600, lit: true });
   backSign.mesh.rotation.y = Math.PI;
-  kit.box({ x: 0, z: zNew - 0.42, y: 3.1, w: 6.6, h: 2.3, d: 0.03, color: "#1a120c", shadow: false });
-  for (const x of [-3.1, 3.1]) kit.cyl({ x, z: zNew - 0.42, y: 5.25, r: 0.014, h: H - 5.25, sides: 5, color: "#3a2c18", shadow: false });
+  const B = lazy.B, gz = zNew - 0.42;
+  B.box({ x: 0, z: gz - 0.01, y: 3.05, w: 6.7, h: 2.3, d: 0.03, color: "#1a120c" });
+  B.box({ x: 0, z: gz, y: 5.35 - 0.05, w: 7.6, h: H - 5.3, d: 0.4, color: "#3a2416" });                       // lintel
+  for (const x of [-3.6, 3.6]) {
+    B.box({ x, z: gz, w: 0.46, d: 0.46, h: 0.3, color: "#2a1a10" });
+    B.box({ x, z: gz, y: 0.3, w: 0.38, d: 0.38, h: 5.0, color: "#3a2416" });
+    B.box({ x, z: gz, y: 5.0, w: 0.46, d: 0.46, h: 0.3, color: "#2a1a10" });
+    kit.block({ x, z: gz, w: 0.46, d: 0.46, h: H });
+  }
   kiosk(kit, 3.1, mid - 0.3, "Jump to a month", jump, Math.PI);
   kit.use({ x: 0, z: zNew - 1.8, r: 1.6, label: `#yearinlol ${s.y}`, onUse: () => yearPanel(kit, s.y, rows, name) });
 }
 
 function kiosk(kit, x, z, label, onUse, facing = Math.PI) {
-  kit.box({ x, z, w: 0.7, d: 0.5, h: 1.05, color: "#1d1611", solid: true });
-  kit.box({ x, z, y: 1.05, w: 0.78, d: 0.58, h: 0.04, color: "#c89b3c", matOpts: { metalness: 0.8, roughness: 0.3 } });
-  const t = kit.text({ text: label, size: 70, w: 0.9, h: 0.3, x, y: 1.32, z, ry: facing + Math.PI, color: "#ffd43b", bg: "rgba(20,14,8,.9)", px: 420 });
-  const back = t.mesh.clone(); back.rotation.y = facing; kit.add(back);
+  // a reading lectern: a column, a sloping top with the label on it, readable from both sides
+  kit.box({ x, z, w: 0.5, d: 0.5, h: 0.06, color: "#2a1a10", solid: true });
+  kit.box({ x, z, y: 0.06, w: 0.3, d: 0.3, h: 0.9, color: "#3a2416" });
+  kit.block({ x, z, w: 0.6, d: 0.6, h: 1.1 });
+  for (const ry of [facing + Math.PI, facing]) {
+    const f = { x: Math.sin(ry), z: Math.cos(ry) };
+    const top = kit.box({ x: x + f.x * 0.14, z: z + f.z * 0.14, y: 0.98, w: 0.7, d: 0.32, h: 0.05, ry, color: "#4a2e1c" });
+    top.rotation.x = 0; top.rotateX(0.5);
+    const t = kit.text({ text: label, size: 70, w: 0.62, h: 0.24, x: x + f.x * 0.154, y: 1.032, z: z + f.z * 0.154, ry, color: "#e9c46a", bg: "rgba(26,18,12,1)", px: 420, lit: true });
+    t.mesh.rotateX(-(Math.PI / 2 - 0.5));
+  }
   kit.use({ x, z: z + 0.9 * Math.cos(facing + Math.PI), r: 1.4, label, onUse });
   kit.use({ x, z: z - 0.9 * Math.cos(facing + Math.PI), r: 1.4, label, onUse });
 }
@@ -340,7 +369,7 @@ function ribbon(kit, pts, x, into, col, smooth) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mat = kit.glow(col, 1.15).clone();
+  const mat = kit.glow(col, 0.95).clone();
   mat.side = THREE.DoubleSide;
   const mesh = new THREE.Mesh(g, mat);
   mesh.frustumCulled = true;
@@ -386,6 +415,7 @@ function lazyCanvases(kit) {
   });
   kit.onLeave(() => { for (const it of list) if (it.tex) { it.mesh.material.dispose(); it.tex.dispose(); it.tex = null; it.mesh.material = blank; } next = 0; });
   return {
+    B: batch(kit, { cast: false }),
     add(o) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.h), blank);
       mesh.position.set(o.x, o.y, o.z);
@@ -581,8 +611,8 @@ function wallTex(THREE, L) {
   const c = document.createElement("canvas");
   c.width = 128; c.height = 256;
   const g = c.getContext("2d");
-  g.fillStyle = "#241b22"; g.fillRect(0, 0, 128, 256);
-  g.fillStyle = "rgba(255,220,160,.035)";
+  g.fillStyle = "#3a2422"; g.fillRect(0, 0, 128, 256);
+  g.fillStyle = "rgba(255,220,160,.05)";
   for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 8, 256);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

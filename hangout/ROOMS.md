@@ -189,3 +189,7 @@ ry as the way they face (like doors: the west wall facing into the room is `Math
 
 Doors (`kit.door`) now have wooden door cases, panelled doors and a plaque on the wall above, with the room's colour
 on an inlay, the glass and the doormat. Nothing to change in rooms.
+
+`rooms/_clubhouse.js` has the furniture the Lounge, Trophy Room, History Hall and Chess Room are built from (a batch that
+merges static shapes per material, chesterfields, armchairs and benches you can sit on, a fireplace, built-in bookcases,
+chandeliers, velvet ropes, carved name boards, patterned rugs, parquet and wallpaper). Use it or the decor kit above.
