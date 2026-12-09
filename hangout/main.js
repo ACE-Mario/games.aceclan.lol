@@ -3,13 +3,13 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261206a";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208mcx";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261208tv";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261208gl2";
+const V = "20261208tv";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -66,7 +66,8 @@ const store = Live.store;
 let look = (() => { try { return cleanLook(JSON.parse(store.get("ace-hangout-look") || "null") || randomLook()); } catch { return cleanLook(randomLook()); } })();
 const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
 const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false };
-const cam = { yaw: 0, pitch: 0.32, dist: mobile ? 6.2 : 5.6, want: 5.6, cd: 5.6, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
+const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
+const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
   areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockN: 0, hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
@@ -267,6 +268,7 @@ addEventListener("keydown", e => {
   if (e.key === "Escape" && S.editing && !$("lookPanel").hidden && S.lookFirst === false) { $("lookDone").click(); return; }
   if (S.settingsOpen && e.key === "Escape") { closeSettings(); return; }
   if (S.panel && e.key === "Escape") { S.panel.close(); return; }
+  if (S.panel?.travel && e.key === "Tab") { e.preventDefault(); S.panel.close(); return; }
   if (S.focus && e.key === "Escape") { endFocus(true); return; }
   if (S.panel || S.editing || S.playing || S.settingsOpen) return;
   const k = e.key.toLowerCase();
@@ -280,6 +282,7 @@ addEventListener("keydown", e => {
   if (k === "e" || k === "f") useNearest();
   if (k === "enter" || k === "/" || k === "t") { e.preventDefault(); openChat(); }
   if (k === "m") toggleMute();
+  if (k === "tab") { e.preventDefault(); openTravel(); }
   if (k === "shift" && !e.repeat && !mobile && settings.move === "roblox") toggleShiftLock();
   if ((k === "f5" || k === "v") && settings.move === "blocky") { e.preventDefault(); cycleView(); }
   if (k === "i" && !fps()) zoom(0.8);
@@ -348,7 +351,7 @@ function applyMove() {
   if (S.shiftLock && settings.move !== "roblox") { S.shiftLock = false; }
   cam.view = 0;
   if (st.view === "first") { cam.want = MIN_ZOOM; cam.cd = 0; }
-  else if (cam.want <= 0.6) { cam.want = 5.6; }
+  else if (cam.want <= 0.6) { cam.want = CAM0; }
   player.sprint = false;
   drawCrosshair();
 }
@@ -1059,11 +1062,13 @@ $("emoteBtn").addEventListener("click", () => $("emotes").classList.toggle("open
 function drawPeople() {
   const list = [...S.people.values()].filter(p => p.online);
   $("peopleCount").textContent = list.length + 1;
-  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}</li>`;
+  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="go-btn" data-goto="${esc(id)}" title="Go to them">Go</button>`}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}</li>`;
   $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.name, p.area, p.voice, false, p.id)).join("");
 }
 $("peopleBtn").addEventListener("click", () => $("peoplePanel").classList.toggle("open"));
 $("peopleList").addEventListener("click", e => {
+  const g = e.target.closest("[data-goto]");
+  if (g) { goTo(g.dataset.goto); return; }
   const b = e.target.closest("[data-hide]");
   if (!b) return;
   const id = b.dataset.hide, i = settings.hidden.indexOf(id);
@@ -1071,6 +1076,56 @@ $("peopleList").addEventListener("click", e => {
   saveSettings();
   drawPeople();
 });
+
+// ---- Quick travel: every room, who's in it, one click to go (Tab or the map button) ----------------------------------------------
+const ROOM_INFO = {
+  lounge: ["Sofas, the jukebox and the big clock", "#a78bfa"], arcade: ["Cabinets that start a game for everyone", "#22b8cf"],
+  trophies: ["Clan records and the leaderboard", "#fcc419"], casino: ["Play-money tables and the wheel", "#ff6b6b"],
+  hallway: ["The corridor with a door to every room", "#748ffc"], cinema: ["Watch something together", "#ff4655"],
+  tabletop: ["ACE Tabletop on a big table", "#e8590c"], studio: ["The six game shows on a stage", "#9775fa"],
+  maproom: ["The campaign's world map", "#c89b3c"], dubbooth: ["Dub Off in a recording booth", "#f06595"],
+  history: ["The clan's League history, month by month", "#ffd43b"], dungeon: ["Walk the Tabletop map in 3D", "#c8892c"],
+  townsquare: ["Town of ACE in a village", "#69db7c"], chessroom: ["Chess tables, clocks and bots", "#dee2e6"],
+  cardroom: ["Poker and canasta felts", "#40c057"],
+};
+function travelRooms() {
+  const counts = new Map(), names = new Map();
+  const add = (area, name) => { counts.set(area, (counts.get(area) || 0) + 1); (names.get(area) || names.set(area, []).get(area)).push(name); };
+  for (const p of S.people.values()) if (p.online) add(p.area, p.name);
+  return S.order.filter(id => S.areas.has(id) && !id.startsWith("build-")).map(id => ({ id, name: engine.areaName(id), n: counts.get(id) || 0, who: names.get(id) || [] }));
+}
+function openTravel() {
+  if (S.panel?.travel) { S.panel.close(); return; }
+  if (S.playing || S.editing || S.entering) return;
+  const card = r => {
+    const [blurb, color] = ROOM_INFO[r.id] || ["A room built in build mode", "#868e96"];
+    const here = r.id === S.area;
+    const who = r.who.length ? `${r.who.slice(0, 3).map(esc).join(", ")}${r.who.length > 3 ? ` +${r.who.length - 3}` : ""}` : "";
+    return `<button type="button" class="tr-room${here ? " here" : ""}${r.n ? " busy" : ""}" data-go="${esc(r.id)}" style="--c:${color}"${here ? " disabled" : ""}>
+      <b>${esc(r.name)}</b><small>${esc(blurb)}</small>
+      <span class="tr-who">${here ? "You're here" : r.n ? `<i>${r.n}</i> ${who}` : "Empty"}</span></button>`;
+  };
+  const rooms = travelRooms();
+  const p = openPanel({ title: "Go to a room", wide: true, html: `<p class="tr-tip">Jump straight to any room. Rooms with people in them glow.<span class="tr-key"> Press Tab to open or close this.</span></p><div class="tr-grid">${rooms.map(card).join("")}</div>` });
+  p.travel = true;
+  p.el.addEventListener("click", e => {
+    const b = e.target.closest("[data-go]");
+    if (!b || b.disabled) return;
+    p.close();
+    enterArea(b.dataset.go);
+  });
+}
+/** Go to the room a friend is in and stand next to them. */
+async function goTo(id) {
+  const o = S.people.get(id);
+  if (!o || !o.online || !S.areas.has(o.area)) return;
+  $("peoplePanel").classList.remove("open");
+  if (o.area !== S.area) await enterArea(o.area);
+  if (S.area !== o.area) return;
+  const a = (o.cur.f || 0) + Math.PI;                       // in front of them, facing them
+  engine.teleport(S.area, { x: o.cur.x + Math.sin(a) * -1.4, z: o.cur.z + Math.cos(a) * -1.4, facing: a });
+}
+$("travelBtn").addEventListener("click", openTravel);
 
 let toastTimer = 0, toastHide = 0;
 function toast(text, ms = 3200) {
