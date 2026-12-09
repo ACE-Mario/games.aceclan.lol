@@ -40,67 +40,62 @@ export default {
     const south = D / 2, north = -D / 2;
     kit.sky("#0b0a12");
 
-    // ---- Shell: floor, walls, wainscot, ceiling coffers ----
-    kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: tiles(THREE, D), roughness: 0.42, metalness: 0.08 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(THREE, D), roughness: 0.9 }), ceiling: "#120e1c" });
-    skirting(kit, W, D, "#c89b3c", false);
-    // The dado and its brass rail stop at each door frame (they used to run straight across the doorways, and showed
-    // through the empty free doors).
-    const doorZ = (i) => south - ENTRY - Math.floor(i / 2) * SEG;
-    for (const [x, left] of [[-W / 2 + 0.06, true], [W / 2 - 0.06, false]]) {
-      const gaps = slots.map((s, i) => i).filter(i => (i % 2 === 0) === left).map(doorZ).sort((a, b) => b - a);
-      let from = south;
-      for (const z of [...gaps, null]) {
-        const to = z === null ? north : z + 1.5;
-        if (from - to > 0.05) {
-          const mid = (from + to) / 2, len = from - to;
-          kit.box({ x, z: mid, w: 0.12, d: len, h: 1.1, color: "#1d1630" });
-          kit.box({ x, z: mid, y: 1.1, w: 0.16, d: len, h: 0.06, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
-        }
-        if (z !== null) from = z - 1.5;
-      }
-    }
+    // ---- Shell (Dec 9 rework: a proper old club corridor): parquet floor, green damask above oak panelling,
+    // a coffered ceiling with drum lamps, framed paintings and wall lamps between the doors ----
+    kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(THREE, D), roughness: 0.6, metalness: 0 }),
+      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(THREE, D), roughness: 0.92 }), ceiling: "#4a3a2c", beams: false, shine: 0.08 });
+    skirting(kit, W, D, "#3a2619", false);
+    for (const [x, ry] of [[-W / 2, Math.PI / 2], [W / 2, -Math.PI / 2]])
+      kit.panelling({ from: [x, south], to: [x, north], ry, h: 1.15, color: "#5a3a24", panelColor: "#62402a" });
     // A long runner down the middle
     kit.rug({ w: 2.6, d: D - 1.2, material: new THREE.MeshStandardMaterial({ map: runner(THREE, D), roughness: 0.95 }) });
-    // Ceiling: beams across and a glowing strip down each side
-    for (let z = south - 3; z > north + 1; z -= SEG / 2) kit.box({ x: 0, z, y: H - 0.32, w: W, d: 0.28, h: 0.32, color: "#1c1628", shadow: false });
-    // (the strips hang just under the beams: they used to run through them)
-    for (const x of [-2.2, 2.2]) kit.box({ x, z: 0, y: H - 0.38, w: 0.16, d: D - 1, h: 0.05, material: kit.glow("#c4b5fd", 1.25), shadow: false });
+    // Coffered ceiling: beams across and two along
+    const beam = kit.mat("#3a2619", { roughness: 0.85 });
+    const cb = kit.merged(), ceilG = new THREE.Group();
+    for (let z = south - SEG / 4; z > north; z -= SEG / 2) cb.box(beam, W, 0.3, 0.26, 0, H - 0.15, z);
+    for (const x of [-W / 2 + 0.3, -1.6, 1.6, W / 2 - 0.3]) cb.box(beam, 0.24, 0.24, D, x, H - 0.12, 0);
+    cb.done(ceilG, { shadow: false });
+    kit.add(ceilG);
 
-    // ---- Light: soft all over, warm lamps by the doors ----
-    kit.light({ type: "hemi", color: "#d4c9ff", ground: "#3a2448", intensity: 1.7 });
-    kit.light({ type: "ambient", color: "#ffffff", intensity: 0.4 });
-    kit.light({ type: "sun", color: "#ffe8cc", intensity: 0.7, x: 3, y: 16, z: south - 2, target: [0, 0, 0], shadow: true, shadowSize: Math.max(12, D * 0.6) });
+    // ---- Light: soft all over, warm drum lamps down the middle ----
+    kit.light({ type: "hemi", color: "#ffe2c0", ground: "#3a2618", intensity: 1.5 });
+    kit.light({ type: "ambient", color: "#ffffff", intensity: 0.3 });
+    kit.light({ type: "sun", color: "#ffe8cc", intensity: 0.6, x: 3, y: 16, z: south - 2, target: [0, 0, 0], shadow: true, shadowSize: Math.max(12, D * 0.6) });
     const lampEvery = Math.max(1, Math.round(pairs / 3));
-    for (let i = 0; i < pairs; i += lampEvery) kit.light({ type: "point", color: "#ffcf8a", intensity: 10, distance: 13, x: 0, y: 3.6, z: south - ENTRY - i * SEG - SEG / 2, important: i === 0 });
+    for (let i = 0; i < pairs; i++) {
+      const z = south - ENTRY - i * SEG - SEG / 2;
+      kit.pendant({ x: 0, z, kind: "drum", drop: 1.3, size: 1.1, light: i % lampEvery === 0, intensity: 9, distance: 13, important: i === 0 });
+    }
 
-    // ---- The way back to the Lounge ----
+    // ---- The way back to the Lounge, and the hall's name above it ----
     kit.door({ to: "lounge", id: "hallway.lounge", x: 0, z: south, facing: Math.PI, color: "#a78bfa", label: "Lounge", style: "doors" });
     kit.spawn({ x: 0, z: south - 3, facing: Math.PI });
-    kit.text({ text: "ACE HALLWAY", color: "#9be7f5", glow: "#3bc9db", x: 0, y: 4.55, z: south - 0.22, ry: Math.PI, w: 5.4, h: 0.8, size: 150, px: 1024, fit: true });
-    kit.light({ type: "point", color: "#3bc9db", intensity: 1.5, distance: 6, x: 0, y: 4.55, z: south - 1 });
+    kit.sign({ text: "THE ACE HALLWAY", style: "brass", x: 0, y: 4.72, z: south, ry: Math.PI, w: 3.2, h: 0.42, depth: 0.04 });
 
-    // ---- Doors down both sides, each with a name plate ----
+    // ---- Doors down both sides, each with a name plate, a painting and a wall lamp ----
+    const ARTS = ["landscape", "portrait", "sunset", "abstract", "map"];
     const plates = [];
     slots.forEach((s, i) => {
       const pair = Math.floor(i / 2), left = i % 2 === 0;
       const z = south - ENTRY - pair * SEG;
       const x = left ? -W / 2 : W / 2;
       const facing = left ? Math.PI / 2 : -Math.PI / 2;
-      const color = s.to ? COLORS[i % COLORS.length] : "#4b4560";
+      const color = s.to ? COLORS[i % COLORS.length] : "#6b6258";
       const d = kit.door({ to: s.to, id: s.id, x, z, facing, color, label: s.to ? s.name : "Free door", style: "doors" });
       const num = String(i + 1).padStart(2, "0");
       const toId = d.to;                                   // the world map may have pointed it elsewhere
-      const inward = left ? 1 : -1;
-      plates.push(namePlate(kit, { x: x + inward * 0.08, z: z + 2.25, ry: facing, num, color, get name() { return d.open ? (d.label || kit.engine.areaName(toId)) : "Free door"; }, id: toId, open: d.open }));
-      // Wall lamps between the doors
-      sconce(kit, x + inward * 0.12, z - 3.2, facing);
+      plates.push(namePlate(kit, { x, z: z + 2.3, ry: facing, num, color, get name() { return d.open ? (d.label || kit.engine.areaName(toId)) : "Free door"; }, id: toId, open: d.open }));
+      kit.sconce({ x, z: z - 1.85, y: 2.45, ry: facing });
+      kit.frame({ x, z: z - 3.0, y: 2.35, ry: facing, w: 0.95, h: 1.2, art: ARTS[i % ARTS.length], seed: i * 11 + 3, frame: i % 3 ? "gold" : "wood" });
     });
-    // Benches and plants in the gaps along the middle
+    // Down the middle: upholstered benches and round tables with flowers, in turn
     for (let p = 0; p < pairs; p++) {
       const z = south - ENTRY - p * SEG - SEG / 2;
-      if (p % 2 === 0) bench(kit, 0, z);
-      else { plant(kit, -2.4, z); plant(kit, 2.4, z); }
+      if (p % 2 === 0) kit.bench({ x: 0, z, ry: Math.PI / 2, len: 2.0 });
+      else {
+        kit.prop("tableRound", { x: 0, z, scale: 2.2, solid: true, block: { w: 1.1, d: 1.1, h: 0.8 }, colors: { wood: "#6b4a2f" } });
+        kit.prop("plantSmall1", { x: 0, z, y: 0.78, scale: 3.6 });
+      }
     }
 
     // ---- The far end: the Cinema's grand door, or a window over the city ----
@@ -108,24 +103,25 @@ export default {
       kit.door({ to: "cinema", id: "hallway.cinema", x: 0, z: north, facing: 0, color: "#ff4655", label: end.name || "Cinema", style: "doors", wood: "#5c1020" });
       cinemaFront(kit, north);
     } else {
-      kit.box({ x: 0, z: north + 0.12, y: 0.9, w: 5.2, h: 3.2, d: 0.2, color: "#14101f" });
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.9), new THREE.MeshBasicMaterial({ map: night(THREE), toneMapped: false }));
-      m.position.set(0, 2.5, north + 0.24); kit.add(m);
+      kit.window({ x: 0, z: north, y: 2.6, ry: 0, w: 4.4, h: 2.8, panes: 3, view: "night" });
     }
 
-    // ---- A directory by the entrance ----
+    // ---- The entrance: a rug, a big lamp, plants, a directory and the "make a room" board ----
+    kit.fancyRug({ x: 0, z: south - 4.6, w: 5.6, d: 6.4, color: "#5a1f2a", border: "#c89b3c" });
+    kit.pendant({ x: 0, z: south - 4.6, kind: "drum", drop: 1.5, size: 1.6, light: true, intensity: 7, distance: 12 });
+    for (const sx of [-1, 1]) kit.plant({ x: sx * (W / 2 - 0.6), z: south - 0.7 });
     const list = [...(end ? [{ name: end.name || "Cinema", num: "END", id: "cinema", color: "#ff4655" }] : []),
       ...slots.filter(s => s.to).map((s, i) => ({ name: s.name, num: String(slots.indexOf(s) + 1).padStart(2, "0"), id: s.to, color: COLORS[slots.indexOf(s) % COLORS.length] }))];
-    directory(kit, -W / 2 + 0.11, south - 4.2, Math.PI / 2, list);
-    // Signs sit above the dado rail on a board, so the rail no longer cuts across their bottom.
-    kit.box({ x: W / 2 - 0.05, z: south - 4.2, y: 1.2, w: 0.1, d: 2.34, h: 2.74, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
-    kit.canvas({ w: 2.2, h: 2.6, x: W / 2 - 0.11, y: 2.57, z: south - 4.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
-      ctx.fillStyle = "#120e1c"; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
-      ctx.fillStyle = "#ffd43b"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("MAKE A ROOM", w / 2, 90);
-      ctx.fillStyle = "#e5e7eb"; ctx.font = "600 28px system-ui, sans-serif";
-      wrap(ctx, "Tap the hammer at the top to build your own room. Save it and it gets a door in this hallway.", w / 2, 160, w - 70, 36);
-      ctx.font = "64px system-ui"; ctx.fillText("🔨", w / 2, h - 70);
+    directory(kit, -W / 2, south - 4.2, Math.PI / 2, list);
+    kit.board({ w: 2.1, h: 2.4, x: W / 2, y: 2.55, z: south - 4.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
+      const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 6; ctx.strokeRect(14, 14, w - 28, h - 28);
+      ctx.fillStyle = "#efe2c4"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("MAKE A ROOM", w / 2, 92);
+      ctx.fillStyle = "#c89b3c"; ctx.fillRect(w / 2 - 60, 112, 120, 4);
+      ctx.fillStyle = "#d9ccb0"; ctx.font = "600 27px system-ui, sans-serif";
+      wrap(ctx, "Tap the hammer at the top to build your own room. Save it and it gets a door in this hallway.", w / 2, 170, w - 80, 36);
+      ctx.font = "64px system-ui"; ctx.fillText("🔨", w / 2, h - 80);
     } });
 
     // Live plates: who's inside each room
@@ -136,18 +132,14 @@ export default {
 
 // ---- Pieces ------------------------------------------------------------------------------------------------------------
 function namePlate(kit, p) {
-  // a brass-edged backing so the plate sits on the wall instead of floating
-  kit.box({ x: p.x - Math.sin(p.ry) * 0.03, z: p.z - Math.cos(p.ry) * 0.03, y: 1.85 - 0.68, w: 1.0, d: 0.05, h: 1.36, ry: p.ry, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
-  const s = kit.canvas({ w: 0.92, h: 1.25, x: p.x + Math.sin(p.ry) * 0.01, y: 1.85, z: p.z + Math.cos(p.ry) * 0.01, ry: p.ry, px: 300, draw(ctx, w, h) {
+  return kit.board({ w: 0.9, h: 1.2, x: p.x, y: 1.95, z: p.z, ry: p.ry, px: 300, draw(ctx, w, h) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#1d1630"); g.addColorStop(1, "#0f0b18");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 18); ctx.fill();
-    ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(5, 5, w - 10, h - 10, 14); ctx.stroke();
+    g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 16;
-    ctx.font = "700 108px Rajdhani, sans-serif"; ctx.fillText(p.num, w / 2, 92);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#fff"; ctx.font = "700 40px Rajdhani, sans-serif";
+    ctx.fillStyle = "#c89b3c"; ctx.font = "700 104px Rajdhani, sans-serif"; ctx.fillText(p.num, w / 2, 92);
+    ctx.fillStyle = p.color; ctx.fillRect(w / 2 - 50, 150, 100, 6);
+    ctx.fillStyle = "#efe2c4"; ctx.font = "700 40px Rajdhani, sans-serif";
     const name = p.name.toUpperCase();
     const words = name.split(" "), lines = [];
     let line = "";
@@ -156,52 +148,35 @@ function namePlate(kit, p) {
     const shown = lines.slice(0, 3);
     const widest = Math.max(...shown.map(l => ctx.measureText(l).width));
     if (widest > w - 30) ctx.font = `700 ${Math.floor(40 * (w - 30) / widest)}px Rajdhani, sans-serif`;   // a long word: smaller, never cut off
-    shown.forEach((l, i) => ctx.fillText(l, w / 2, 190 + i * 42));
+    shown.forEach((l, i) => ctx.fillText(l, w / 2, 200 + i * 42));
     const n = p.open ? kit.engine.peopleIn(p.id).length : 0;
     ctx.font = "600 30px system-ui, sans-serif";
-    ctx.fillStyle = n ? "#69db7c" : "#8b84a3";
+    ctx.fillStyle = n ? "#8fd49a" : "#a8977a";
     ctx.fillText(p.open ? (n ? `● ${n} inside` : "Empty") : "Ready for a room", w / 2, h - 46);
   } });
-  return s;
-}
-
-function sconce(kit, x, z, ry) {
-  const f = { x: Math.sin(ry), z: Math.cos(ry) };
-  kit.box({ x, z, y: 2.6, w: 0.34, d: 0.12, h: 0.5, ry, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
-  kit.box({ x: x + f.x * 0.1, z: z + f.z * 0.1, y: 2.66, w: 0.24, d: 0.12, h: 0.38, ry, material: kit.glow("#ffe8b0", 1.2), shadow: false });
-}
-
-function bench(kit, x, z) {
-  kit.box({ x, z, w: 0.7, d: 2.0, h: 0.42, color: "#3a2340", solid: true });
-  kit.box({ x, z, y: 0.42, w: 0.76, d: 2.06, h: 0.08, color: "#5b3fb5" });
-}
-
-function plant(kit, x, z) {
-  kit.cyl({ x, z, r: 0.3, rTop: 0.36, h: 0.5, sides: 8, color: "#c2410c", solid: true });
-  const greens = ["#2f9e44", "#37b24d", "#2b8a3e"];
-  for (let i = 0; i < 3; i++) kit.cyl({ x, z, y: 0.5 + i * 0.4, r: 0.5 - i * 0.13, rTop: 0, h: 0.8, sides: 6, color: greens[i] });
 }
 
 function directory(kit, x, z, ry, list) {
   const rows = Math.max(6, list.length);
-  const h = Math.min(3.4, 0.9 + rows * 0.24);       // (stays under the ceiling beams)
-  // above the dado rail (it used to hide the bottom of a long list), on a brass-edged board
-  kit.box({ x: x - Math.sin(ry) * 0.06, z, y: 1.2, w: 2.54, d: 0.1, h: h + 0.14, ry, color: "#c89b3c", matOpts: { metalness: 0.7, roughness: 0.3 } });
-  kit.canvas({ w: 2.4, h, x, y: 1.27 + h / 2, z, ry, px: 520, draw(ctx, w, hh) {
-    ctx.fillStyle = "#120e1c"; ctx.fillRect(0, 0, w, hh);
-    ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, hh - 20);
-    ctx.fillStyle = "#c4b5fd"; ctx.font = "700 50px Rajdhani, sans-serif"; ctx.textAlign = "center";
+  const h = Math.min(3.2, 0.9 + rows * 0.24);       // (stays under the ceiling beams)
+  kit.board({ w: 2.3, h, x, y: 1.32 + h / 2, z, ry, px: 520, draw(ctx, w, hh) {
+    const g = ctx.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, hh);
+    ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 6; ctx.strokeRect(14, 14, w - 28, hh - 28);
+    ctx.fillStyle = "#efe2c4"; ctx.font = "700 50px Rajdhani, sans-serif"; ctx.textAlign = "center";
     ctx.fillText("ROOMS", w / 2, 74);
-    const rh = Math.min(54, (hh - 120) / Math.max(1, list.length));
+    ctx.fillStyle = "#c89b3c"; ctx.fillRect(w / 2 - 60, 98, 120, 4);
+    const rh = Math.min(54, (hh - 130) / Math.max(1, list.length));
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    if (!list.length) { ctx.fillStyle = "#8b84a3"; ctx.font = "600 28px system-ui"; ctx.fillText("No rooms yet: build one!", 40, 140); }
+    if (!list.length) { ctx.fillStyle = "#a8977a"; ctx.font = "600 28px system-ui"; ctx.fillText("No rooms yet: build one!", 40, 150); }
     list.forEach((r, i) => {
-      const y = 124 + i * rh;
-      ctx.fillStyle = r.color; ctx.font = `700 ${Math.round(rh * 0.7)}px Rajdhani, sans-serif`; ctx.fillText(r.num, 36, y);
-      ctx.fillStyle = "#fff"; ctx.font = `600 ${Math.round(rh * 0.56)}px system-ui, sans-serif`;
+      const y = 134 + i * rh;
+      ctx.fillStyle = "#c89b3c"; ctx.font = `700 ${Math.round(rh * 0.7)}px Rajdhani, sans-serif`; ctx.fillText(r.num, 40, y);
+      ctx.fillStyle = r.color; ctx.fillRect(122, y - rh * 0.22, 5, rh * 0.44);
+      ctx.fillStyle = "#efe2c4"; ctx.font = `600 ${Math.round(rh * 0.56)}px system-ui, sans-serif`;
       let t = r.name;
-      while (ctx.measureText(t).width > w - 170 && t.length > 3) t = t.slice(0, -2);
-      ctx.fillText(t === r.name ? t : t + "…", 140, y);
+      while (ctx.measureText(t).width > w - 180 && t.length > 3) t = t.slice(0, -2);
+      ctx.fillText(t === r.name ? t : t + "…", 142, y);
     });
   } });
 }
@@ -248,37 +223,48 @@ function wrap(ctx, text, x, y, max, lh) {
   if (line) ctx.fillText(line, x, y);
 }
 
-function tiles(THREE, D) {
+function parquet(THREE, D) {
+  // herringbone oak
   const c = document.createElement("canvas");
   c.width = c.height = 256;
   const g = c.getContext("2d");
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-    g.fillStyle = (x + y) % 2 ? "#2a2238" : "#1f1a2b";
-    g.fillRect(x * 64, y * 64, 64, 64);
-    g.fillStyle = "rgba(255,255,255,.035)"; g.fillRect(x * 64 + 4, y * 64 + 4, 56, 2);
+  g.fillStyle = "#6b4a2f"; g.fillRect(0, 0, 256, 256);
+  const tones = ["#7a5636", "#6a4a2e", "#83603c", "#5f4229", "#74522f"];
+  let k = 0;
+  for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 64) {
+    for (const dir of [1, -1]) {
+      g.save(); g.translate(x + (dir < 0 ? 32 : 0), y); g.rotate(dir * Math.PI / 4);
+      g.fillStyle = tones[(k++ * 7) % tones.length]; g.fillRect(0, 0, 64, 16);
+      g.strokeStyle = "rgba(30,18,10,.55)"; g.lineWidth = 1.5; g.strokeRect(0, 0, 64, 16);
+      g.restore();
+    }
   }
-  g.strokeStyle = "rgba(200,155,60,.35)"; g.lineWidth = 2;
-  for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(W / 2, D / 2);
+  t.repeat.set(W / 2.4, D / 2.4);
   t.anisotropy = 8;
   return t;
 }
 
 function wallpaper(THREE, D) {
+  // deep green damask
   const c = document.createElement("canvas");
   c.width = 128; c.height = 256;
   const g = c.getContext("2d");
-  g.fillStyle = "#2b2142"; g.fillRect(0, 0, 128, 256);
-  g.fillStyle = "#33284f";
-  for (let y = 0; y < 256; y += 64) { g.beginPath(); g.moveTo(64, y + 8); g.lineTo(96, y + 32); g.lineTo(64, y + 56); g.lineTo(32, y + 32); g.closePath(); g.fill(); }
-  g.fillStyle = "rgba(200,155,60,.25)"; g.fillRect(0, 0, 2, 256);
+  g.fillStyle = "#24382c"; g.fillRect(0, 0, 128, 256);
+  g.fillStyle = "#2c4434";
+  for (let y = 0; y < 256; y += 128) for (const x of [0, 64, 128]) {
+    const yy = y + (x === 64 ? 64 : 0);
+    g.beginPath(); g.ellipse(x, yy + 64, 18, 34, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(x, yy + 64, 30, 12, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(x, yy + 22, 6, 0, 7); g.arc(x, yy + 106, 6, 0, 7); g.fill();
+  }
+  g.fillStyle = "rgba(200,155,60,.10)"; g.fillRect(0, 0, 1, 256);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(Math.max(4, D / 1.2), 3);
+  t.repeat.set(Math.max(4, D / 1.1), 3.4);
   return t;
 }
 
