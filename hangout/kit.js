@@ -5,6 +5,7 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
 import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
+import { makeDecor } from "./decor.js?v=20261209d";
 
 const loader = new THREE.TextureLoader();
 let gltfLoader = null;
@@ -214,7 +215,7 @@ export function makeKit(engine, area) {
         root.add(ceiling);
       }
       R.bounds = { w, d, h };
-      R.shell = { floor, walls, ceiling };                            // look.js warms these
+      R.shell = { floor, walls, ceiling, beams: p.beams !== false };  // look.js warms these (beams: false = the room has its own ceiling beams)
       const rough = floor.material.roughness ?? 0.85;               // carpets and rough floors barely reflect
       R.floor = { mesh: floor, w, d, shine: p.shine ?? (rough <= 0.6 ? 0.22 : rough <= 0.8 ? 0.1 : 0.04) };
       return { floor, walls, ceiling };
@@ -365,53 +366,83 @@ export function makeKit(engine, area) {
       const g = new THREE.Group();
       g.position.set(p.x || 0, 0, p.z || 0);
       g.rotation.y = facing;
-      const frame = kit.mat(p.frame || "#1c1828");
-      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+      // A classic wooden door case (warm clubhouse look, Dec 9): moulded casing, a cornice, a painted inlay in the
+      // room's colour instead of neon tubes, and a name plaque fixed to the wall above. The colour still tells rooms
+      // apart: the inlay, the light beyond the door, the doormat and the plaque's bar.
+      const frame = kit.mat(p.frame || "#4a3222", { roughness: 0.7 }), frameDark = kit.mat("#2e1f15", { roughness: 0.75 });
+      const inlay = kit.mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.5 });
+      const brassM = kit.mat("#c89b3c", { metalness: 0.55, roughness: 0.38 });
+      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
       R.camBlockers.push(add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, -1.35, 1.6, 0.05), add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, 1.35, 1.6, 0.05));
-      add(new THREE.BoxGeometry(3, 0.35, 0.5), frame, 0, 3.2, 0.05);
-      add(new THREE.BoxGeometry(0.06, 3, 0.06), kit.glow(color, 1.6), -1.18, 1.5, 0.31);
-      add(new THREE.BoxGeometry(0.06, 3, 0.06), kit.glow(color, 1.6), 1.18, 1.5, 0.31);
-      add(new THREE.BoxGeometry(2.4, 0.06, 0.06), kit.glow(color, 1.6), 0, 3.0, 0.31);
-      const portalMat = new THREE.MeshBasicMaterial({ color: open ? color : "#2a2633", transparent: true, opacity: open ? 0.55 : 0.95, side: THREE.DoubleSide, toneMapped: false });
-      const portal = add(new THREE.PlaneGeometry(2.36, 2.98), portalMat, 0, 1.49, 0.08);
-      // style: "doors": a pair of real doors in the frame that swing open as you walk up (the glow is behind them).
+      const fb = kit.merged();
+      fb.box(frame, 3, 0.35, 0.5, 0, 3.2, 0.05);
+      fb.box(frameDark, 3.3, 0.1, 0.6, 0, 3.42, 0.08);                   // cornice
+      fb.box(frameDark, 3.1, 0.06, 0.55, 0, 3.0, 0.07);
+      for (const sx of [-1, 1]) {
+        fb.box(frameDark, 0.42, 0.24, 0.58, sx * 1.35, 0.12, 0.07);       // plinth blocks
+        fb.box(inlay, 0.05, 2.7, 0.04, sx * 1.35, 1.6, 0.31);             // the coloured inlay
+      }
+      fb.done(g);
+      const portalMat = new THREE.MeshBasicMaterial({ color: open ? new THREE.Color(color).lerp(new THREE.Color("#ffcf8f"), 0.45).multiplyScalar(0.55) : "#1d1712", transparent: true, opacity: open ? 0.92 : 0.97, side: THREE.DoubleSide, toneMapped: false });
+      const portal = add(new THREE.PlaneGeometry(2.4, 3.0), portalMat, 0, 1.5, 0.03);
+      portal.castShadow = false;
+      // style: "doors": a pair of real doors in the frame that swing open as you walk up (the light is behind them).
       const leaves = [];
       if (p.style === "doors" && open) {
-        const wood = kit.mat(p.wood || "#3b2436", { roughness: 0.6 }), brass = kit.mat("#c89b3c", { metalness: 0.8, roughness: 0.3 });
+        const wood = kit.mat(p.wood || "#5a3a26", { roughness: 0.6 }), mould = kit.mat("#3a2619", { roughness: 0.65 });
+        const glass = new THREE.MeshBasicMaterial({ color: portalMat.color, toneMapped: false });
         for (const side of [-1, 1]) {
           const hinge = new THREE.Group();
           hinge.position.set(side * 1.18, 0, 0.16);
           const leaf = new THREE.Group();
           leaf.position.x = -side * 0.59;
-          const lp = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; leaf.add(o); return o; };
-          lp(new THREE.BoxGeometry(1.16, 2.94, 0.08), wood, 0, 1.49, 0);
-          for (const y of [0.75, 2.05]) lp(new THREE.BoxGeometry(0.84, 0.03, 0.02), kit.glow(color, 0.9), 0, y, 0.05);   // panel lines
-          for (const x of [-0.42, 0.42]) lp(new THREE.BoxGeometry(0.03, 1.3, 0.02), kit.glow(color, 0.9), x, 1.4, 0.05);
-          const win = lp(new THREE.CircleGeometry(0.2, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, toneMapped: false }), 0, 2.2, 0.045);
-          void win;
-          lp(new THREE.TorusGeometry(0.2, 0.025, 6, 24), brass, 0, 2.2, 0.05);
-          lp(new THREE.BoxGeometry(0.05, 0.42, 0.05), brass, side * 0.46, 1.25, 0.08);          // handle by the middle
+          const b = kit.merged();                          // one mesh per material: doors are everywhere
+          b.box(wood, 1.16, 2.94, 0.08, 0, 1.49, 0);
+          const y = 0.72, hh = 1.0;                         // a raised panel below
+          b.box(mould, 0.84, 0.04, 0.03, 0, y - hh / 2, 0.05);
+          b.box(mould, 0.84, 0.04, 0.03, 0, y + hh / 2, 0.05);
+          b.box(mould, 0.04, hh, 0.03, -0.42, y, 0.05);
+          b.box(mould, 0.04, hh, 0.03, 0.42, y, 0.05);
+          // a glass light in the top half, lit by the room beyond in its colour
+          b.box(glass, 0.74, 0.9, 0.005, 0, 2.02, 0.043);
+          b.box(mould, 0.84, 0.05, 0.04, 0, 2.5, 0.05);
+          b.box(mould, 0.84, 0.05, 0.04, 0, 1.55, 0.05);
+          b.box(mould, 0.05, 1.0, 0.04, -0.4, 2.02, 0.05);
+          b.box(mould, 0.05, 1.0, 0.04, 0.4, 2.02, 0.05);
+          b.box(mould, 0.03, 0.9, 0.03, 0, 2.02, 0.05);
+          b.box(brassM, 0.05, 0.42, 0.05, side * 0.46, 1.25, 0.08);       // handle by the middle
+          b.box(brassM, 0.08, 0.16, 0.02, side * 0.46, 1.25, 0.045);
+          b.done(leaf);
           hinge.add(leaf);
           g.add(hinge);
           leaves.push({ hinge, side });
         }
-        portalMat.color.set(color);
       }
-      const mat2 = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: open ? 0.35 : 0.08, depthWrite: false, toneMapped: false }));
+      // a doormat in the room's colour: stand on it to go through
+      const matTex = (() => {
+        const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+        const x = c.getContext("2d");
+        x.fillStyle = open ? "#3a2a20" : "#2a221c"; x.fillRect(0, 0, 256, 128);
+        x.fillStyle = open ? color : "#4b4238"; x.globalAlpha = open ? 0.5 : 0.4; x.fillRect(14, 14, 228, 100);
+        x.globalAlpha = 1; x.fillStyle = "rgba(0,0,0,.25)"; for (let i = 20; i < 236; i += 8) x.fillRect(i, 20, 3, 88);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+      const mat2 = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), new THREE.MeshStandardMaterial({ map: matTex, roughness: 1 }));
       mat2.rotation.x = -Math.PI / 2;
       mat2.position.set(0, 0.012, 0.85);
+      mat2.receiveShadow = true;
       g.add(mat2);
       root.add(g);
       const label = (link ? "" : p.label) || engine.areaName(to);
-      const sign = kit.text({ text: open ? label : `${label}\nComing soon`, size: open ? 72 : 56, w: 2.9, h: open ? 0.5 : 0.8, color: "#fff", glow: color, fit: true, px: 640,
-        x: (p.x || 0) + fx * 0.32, y: open ? 3.7 : 3.85, z: (p.z || 0) + fz * 0.32, ry: facing });
+      const sign = kit.sign({ text: label, sub: open ? "" : "Coming soon", accent: open ? color : "#6b6258", w: 2.6, h: open ? 0.5 : 0.62, depth: 0.32,
+        x: (p.x || 0), y: open ? 3.85 : 3.9, z: (p.z || 0), ry: facing, px: 900 });
+      sign.mesh = sign.group;
       const d = { id: p.id || null, to, toDoor: link ? link.door : null, open, label, x: (p.x || 0) + fx * 0.9, z: (p.z || 0) + fz * 0.9, facing,
         arrive: { x: (p.x || 0) + fx * 2.4, z: (p.z || 0) + fz * 2.4, facing } };
       R.doors.push(d);
       R.doorways.push({ x: p.x || 0, z: p.z || 0, facing });
       let swing = 0;
       R.frames.push((dt, t) => {
-        portalMat.opacity = open ? 0.45 + Math.sin(t * 2.4) * 0.12 : 0.95;
         // the camera may back into the doorway (rooms keep it inside their walls, not out of door frames): hide the door
         // while the camera is in it, or the frame's glow bar and the portal fill the screen as a flat band of colour
         const cp = engine.camera ? engine.camera.position : null;
@@ -584,6 +615,7 @@ export function makeKit(engine, area) {
       return mesh;
     },
   };
+  Object.assign(kit, makeDecor(kit, R, THREE));     // kit.sign, kit.board, kit.frame, kit.sconce, kit.pendant, ... (decor.js)
   /** After build(): low strips along a wall (skirting, wainscot, rails) that run straight across a doorway are cut
    *  so the door opening is clear, instead of a panel standing in front of the bottom of the door. */
   R.finish = () => {

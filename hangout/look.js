@@ -101,7 +101,7 @@ function footShadow(R, o) {
 
 function beams(R, p) {
   const B = R.bounds, ceil = R.shell?.ceiling;
-  if (!B || !ceil || !p.beams) return;
+  if (!B || !ceil || !p.beams || R.shell.beams === false) return;
   const long = B.w >= B.d, span = long ? B.d : B.w, run = long ? B.w : B.d;
   const n = Math.max(2, Math.round(run / 3.2));
   const geo = new THREE.BoxGeometry(long ? 0.28 : span, 0.32, long ? span : 0.28);
@@ -116,6 +116,22 @@ function beams(R, p) {
   }
   im.raycast = () => {};
   R.root.add(im);
+}
+
+// A crown moulding where the walls meet the ceiling (two stepped strips, one mesh per strip).
+function crown(R) {
+  const B = R.bounds;
+  if (!B || !R.shell?.ceiling) return;
+  const mat = new THREE.MeshStandardMaterial({ color: "#7a5a40", roughness: 0.8, metalness: 0 });
+  graded.add(mat);
+  for (const [dy, t, hh] of [[0.09, 0.12, 0.18], [0.22, 0.06, 0.08]]) {
+    for (const [x, z, w, d] of [[0, -B.d / 2 + t / 2, B.w, t], [0, B.d / 2 - t / 2, B.w, t], [-B.w / 2 + t / 2, 0, t, B.d], [B.w / 2 - t / 2, 0, t, B.d]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat);
+      m.position.set(x, B.h - dy, z);
+      m.raycast = () => {};
+      R.root.add(m);
+    }
+  }
 }
 
 /** Give a freshly built room the warm clubhouse look. id: the room's id; userRoom: made in build mode. */
@@ -155,6 +171,7 @@ export function dressLook(R, id, { userRoom = false } = {}) {
   }
 
   beams(R, p);
+  if (kind === "calm") crown(R);
   (R.props || []).forEach(o => footShadow(R, o));
   // models arrive after the room is built: grade and shadow them as they come in
   R.dress = o => {
