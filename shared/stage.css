@@ -86,7 +86,9 @@ body.stage-open .stage-shade { opacity: 1; pointer-events: auto; }
   body.in-stage .status-main { font-size: 1.3rem; }
   .stage-sound { gap: 0; padding-inline: 12px; white-space: nowrap; }
   .stage-sound-label { display: none; }
-  .stage-toasts { top: auto; bottom: 14px; max-width: 92vw; }
+  /* phones: one small toast just under the corner buttons, gone sooner, so it never sits on the game's own buttons */
+  .stage-toasts { top: 58px; max-width: 92vw; }
+  .stage-toast { padding: 6px 12px 6px 10px; font-size: .82rem; animation: stage-toast-in .25s cubic-bezier(.2,1.2,.4,1), stage-toast-out .3s ease-in 2s forwards; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stage-toast { animation: none; }
