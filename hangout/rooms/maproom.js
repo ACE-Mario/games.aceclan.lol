@@ -263,6 +263,18 @@ export default {
     kit.prop("pottedPlant", { x: 3.2, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
     kit.rug({ x: 0, z: D / 2 - 1.6, w: 2.6, d: 1.8, color: "#4a1d1d" });
 
+    // Dec 9 rework: the south half of the room was bare floor. Now: flat map chests with framed maps over them either
+    // side of the door, a chart table with brass instruments (south-west), a leather sofa corner (south-east) and
+    // cushioned seats in the window bays.
+    for (const s of [-1, 1]) {
+      mapChest(kit, s * 5.0, D / 2 - 0.5, wood, brass);
+      framedMap(kit, s * 5.0, D / 2 - 0.12, s, wood);
+    }
+    shipModel(kit, -5.0, D / 2 - 0.5, 1.05);
+    chartTable(kit, -6.2, 4.6, wood, brass, iron);
+    sofaCorner(kit, 6.4, 5.2);
+    for (const z of [-3.0, 3.0]) windowSeat(kit, W / 2 - 0.5, z, wood);
+
     // ---- Places --------------------------------------------------------------------------------------------------
     const placeRoot = new THREE.Group();
     kit.add(placeRoot);
@@ -1050,6 +1062,95 @@ function banner(kit, x, z, color) {
   kit.box({ x: x - 0.03, z, y: 4.6, w: 0.05, d: 1.2, h: 0.05, color: "#1b130c", shadow: false });
   kit.box({ x, z, y: 2.4, w: 0.02, d: 1.0, h: 2.2, color, shadow: false });
   kit.box({ x: x - 0.005, z, y: 3.5, w: 0.02, d: 0.42, h: 0.42, color: BRASS, matOpts: { metalness: 0.7, roughness: 0.35 }, shadow: false });
+}
+// ---- Dec 9 set dressing ---------------------------------------------------------------------------------------------------
+// a wide, low chest of shallow drawers for flat maps
+function mapChest(kit, x, z, wood, brass) {
+  kit.box({ x, z, w: 2.6, d: 0.85, h: 1.0, material: wood, solid: true });
+  kit.box({ x, z, y: 1.0, w: 2.7, d: 0.92, h: 0.05, color: WOOD_DARK });
+  for (let r = 0; r < 4; r++) for (const dx of [-0.65, 0.65]) {
+    const y = 0.12 + r * 0.22;
+    kit.box({ x: x + dx, z: z - 0.43, y, w: 1.2, d: 0.02, h: 0.19, color: "#3a2414", shadow: false });
+    kit.box({ x: x + dx, z: z - 0.45, y: y + 0.08, w: 0.22, d: 0.02, h: 0.03, material: brass, shadow: false });
+  }
+}
+// a hand-drawn chart in a frame on the wall (made up coasts, nothing real)
+function framedMap(kit, x, z, seed, wood) {
+  kit.box({ x, z: z + 0.04, y: 1.65, w: 2.0, d: 0.06, h: 1.45, material: wood, shadow: false });
+  kit.canvas({ w: 1.8, h: 1.25, x, y: 2.375, z: z - 0.0, ry: Math.PI, px: 540, lit: true, draw(c, w, h) {
+    c.fillStyle = "#e3cfa2"; c.fillRect(0, 0, w, h);
+    parchment(c, w, h);
+    let r = seed > 0 ? 7 : 3;
+    const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    c.fillStyle = "rgba(120,150,160,.35)"; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#d8c08c"; c.strokeStyle = "#5a3618"; c.lineWidth = 3;
+    for (let k = 0; k < 3; k++) {
+      const cx = w * (0.2 + rnd() * 0.6), cy = h * (0.25 + rnd() * 0.5), R = 60 + rnd() * 90;
+      c.beginPath();
+      for (let a = 0; a <= 24; a++) { const t = a / 24 * Math.PI * 2, rr = R * (0.7 + rnd() * 0.45); c.lineTo(cx + Math.cos(t) * rr * 1.3, cy + Math.sin(t) * rr * 0.8); }
+      c.closePath(); c.fill(); c.stroke();
+    }
+    c.strokeStyle = "rgba(90,54,24,.5)"; c.setLineDash([8, 8]); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(w * 0.1, h * 0.85); c.bezierCurveTo(w * 0.4, h * 0.5, w * 0.6, h * 0.9, w * 0.9, h * 0.2); c.stroke(); c.setLineDash([]);
+    compassRose(c, w * 0.86, h * 0.78, 48, "rgba(90,55,25,.7)");
+    c.strokeStyle = "#5a3618"; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+  } });
+}
+// a model sailing ship on top of a map chest
+function shipModel(kit, x, z, y) {
+  const hull = kit.mat("#5a361c"), sail = kit.mat("#efe3c8", { flat: false }), dark = kit.mat("#1b130c");
+  kit.box({ x, z, y, w: 0.3, d: 0.25, h: 0.04, material: dark });
+  kit.box({ x, z, y: y + 0.04, w: 0.9, d: 0.22, h: 0.16, material: hull });
+  kit.box({ x: x + 0.38, z, y: y + 0.1, w: 0.18, d: 0.18, h: 0.14, material: hull });
+  for (const [dx, hgt] of [[-0.22, 0.62], [0.08, 0.78]]) {
+    kit.box({ x: x + dx, z, y: y + 0.2, w: 0.02, d: 0.02, h: hgt, material: dark, shadow: false });
+    kit.box({ x: x + dx, z: z + 0.012, y: y + 0.32, w: 0.3, d: 0.01, h: hgt * 0.55, material: sail, shadow: false });
+  }
+}
+// a round chart table with a half-plotted route, dividers, a brass compass and two stools
+function chartTable(kit, x, z, wood, brass, iron) {
+  kit.rug({ x, z, w: 3.2, d: 3.2, color: "#2e3a2a" });
+  kit.cyl({ x, z, r: 0.18, rTop: 0.12, h: 0.85, sides: 10, material: wood });
+  kit.cyl({ x, z, r: 0.5, h: 0.06, sides: 12, material: wood, solid: true });
+  kit.cyl({ x, z, y: 0.85, r: 0.85, h: 0.07, sides: 24, material: wood });
+  kit.canvas({ w: 1.3, h: 0.9, x, y: 0.925, z, rx: -Math.PI / 2, rz: 0.3, px: 400, lit: true, draw(c, w, h) {
+    c.fillStyle = "#e3cfa2"; c.fillRect(0, 0, w, h);
+    parchment(c, w, h);
+    c.strokeStyle = "rgba(90,54,24,.7)"; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(20, h * 0.7); c.bezierCurveTo(w * 0.3, h * 0.2, w * 0.6, h * 0.9, w - 30, h * 0.3); c.stroke();
+    c.fillStyle = "#8a1f1f"; c.beginPath(); c.arc(w - 30, h * 0.3, 8, 0, 7); c.fill();
+    compassRose(c, 70, 70, 42, "rgba(90,55,25,.6)");
+  } });
+  kit.cyl({ x: x + 0.45, z: z - 0.3, y: 0.92, r: 0.11, h: 0.04, sides: 16, material: brass, shadow: false });     // compass
+  kit.box({ x: x - 0.3, z: z + 0.35, y: 0.925, w: 0.5, d: 0.04, h: 0.01, material: brass, shadow: false, ry: 0.5 });   // ruler
+  kit.box({ x: x + 0.1, z: z + 0.15, y: 0.93, w: 0.02, d: 0.25, h: 0.01, material: iron, shadow: false, ry: 0.3 });    // dividers
+  kit.box({ x: x + 0.16, z: z + 0.15, y: 0.93, w: 0.02, d: 0.25, h: 0.01, material: iron, shadow: false, ry: -0.2 });
+  for (const [dx, dz] of [[1.15, 0.4], [-0.6, 1.05]]) {
+    kit.cyl({ x: x + dx, z: z + dz, r: 0.2, h: 0.55, sides: 10, material: wood });
+    kit.cyl({ x: x + dx, z: z + dz, y: 0.55, r: 0.22, h: 0.06, sides: 12, color: "#5b2a1a" });
+    kit.seat({ x: x + dx, z: z + dz, h: 0.6, facing: Math.atan2(-dx, -dz), label: "Sit at the chart table" });
+  }
+}
+// a leather sofa and an armchair round a travel trunk, with a floor lamp
+function sofaCorner(kit, x, z) {
+  kit.rug({ x, z, w: 4.0, d: 3.2, color: "#4a2418" });
+  kit.rug({ x, z, w: 3.7, d: 2.9, y: 0.004, color: "#6a3a22" });
+  kit.prop("loungeSofa", { x: x + 1.2, z, ry: -Math.PI / 2, colors: { carpet: "#5a3018", wood: "#26160b" }, block: { w: 1.0, d: 2.4, h: 0.9 } });
+  for (const dz of [-0.55, 0.55]) kit.seat({ x: x + 1.05, z: z + dz, h: 0.47, facing: -Math.PI / 2, label: "Sit on the sofa" });
+  kit.prop("loungeChairRelax", { x: x - 1.2, z: z - 0.6, ry: Math.PI / 2 + 0.4, colors: { carpet: "#5a3018", wood: "#26160b" }, block: { w: 1.0, d: 1.0, h: 0.9 } });
+  kit.seat({ x: x - 1.15, z: z - 0.55, h: 0.45, facing: Math.PI / 2 + 0.4, label: "Sit in the armchair" });
+  // the trunk as a coffee table
+  kit.box({ x, z, w: 1.1, d: 0.7, h: 0.48, color: "#4a2c18", solid: true });
+  for (const dx of [-0.38, 0.38]) kit.box({ x: x + dx, z, w: 0.06, d: 0.72, h: 0.5, color: "#1b130c", shadow: false });
+  kit.box({ x: x - 0.1, z: z + 0.05, y: 0.48, w: 0.3, d: 0.22, h: 0.05, color: "#1f3a5e", shadow: false, ry: 0.3 });
+  kit.prop("lampRoundFloor", { x: x + 1.5, z: z + 1.4, colors: { metal: "#1b130c" }, block: { w: 0.5, d: 0.5, h: 2 } });
+}
+// a cushioned seat in a window bay
+function windowSeat(kit, x, z, wood) {
+  kit.box({ x, z, w: 0.7, d: 1.9, h: 0.42, material: wood, solid: true });
+  kit.box({ x, z, y: 0.42, w: 0.66, d: 1.84, h: 0.1, color: "#3a4a6a" });
+  for (const dz of [-0.6, 0.6]) kit.box({ x: x + 0.22, z: z + dz, y: 0.52, w: 0.16, d: 0.42, h: 0.34, color: "#6b1f2a", ry: dz * 0.2 });
+  kit.seat({ x: x - 0.05, z, h: 0.52, facing: -Math.PI / 2, label: "Sit in the window" });
 }
 function mapBarrel(kit, x, z, wood) {
   const { THREE } = kit;
