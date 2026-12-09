@@ -1,0 +1,101 @@
+/* ACE Tabletop, Dec 9 look: a candle-lit study. Warm ink-dark surfaces like a leather DM screen, brass for
+   what's switched on, book-serif headings, and the map lying on a dark walnut table. Restyle only: the
+   markup, tools and behaviour are unchanged. Loaded after style.css and charsheet.css. */
+@font-face { font-family: "EB Garamond"; font-weight: 600; font-display: swap; src: url("fonts/eb-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 700; font-display: swap; src: url("fonts/eb-garamond-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 500; font-style: italic; font-display: swap; src: url("fonts/eb-garamond-latin-500-italic.woff2") format("woff2"); }
+
+body.tt-page {
+  --bg: #0f0d0b; --bg2: #1a1613; --card: #1c1815; --card2: #28221d;
+  --line: rgba(240, 224, 196, .1); --line2: rgba(240, 224, 196, .18);
+  --text: #ece4d3; --muted: #a59a87;
+  --accent: #d2a45c; --purple: #8e6a33; --gold: #e0b354;
+  --book: "EB Garamond", Georgia, "Times New Roman", serif;
+  background:
+    radial-gradient(ellipse 60% 50% at 30% 0%, rgba(255, 210, 140, .07), transparent 70%),
+    radial-gradient(ellipse at 50% 120%, rgba(0, 0, 0, .6), transparent 60%),
+    #0f0d0b;
+}
+
+/* ---- Start page ---------------------------------------------------------------------------- */
+body.tt-page:not(.on-table) h1 { font-family: var(--book); font-weight: 700; letter-spacing: .5px; }
+body.tt-page .box { background: rgba(28, 24, 21, .9); border-color: var(--line); }
+body.tt-page .box h2 { font-family: var(--book); font-weight: 700; letter-spacing: .5px; text-transform: none; font-size: 1.35rem; color: #f1e3c4; }
+.camp-row { background: rgba(255, 255, 255, .025); border-color: var(--line); }
+.camp-row:hover { border-color: var(--line2); }
+.camp-row.wanted { box-shadow: none; }
+
+/* ---- The table under the map --------------------------------------------------------------- */
+.tt-viewport {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 214, 150, .05), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 55%, rgba(0, 0, 0, .55)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.01 .28' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23w)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #1f1712, #120d0a);
+}
+body.as-player #viewport { box-shadow: inset 0 0 0 3px #c98a2a; }
+
+/* ---- Floating bars: a leather DM screen, brass when something is on -------------------------- */
+.tt-float {
+  background: rgba(24, 20, 17, .95); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: none;
+  box-shadow: 0 1px 0 rgba(255, 240, 210, .04) inset, 0 10px 28px rgba(0, 0, 0, .5);
+}
+.tb { background: rgba(255, 255, 255, .03); border-color: var(--line); color: #e3d8c3; transition: background .15s, border-color .15s; }
+.tb:hover:not(:disabled) { border-color: rgba(210, 164, 92, .55); background: rgba(210, 164, 92, .08); }
+.tb.on { background: #8e6a33; border-color: #b58a4a; color: #fff8ea; }
+.tt-title b { font: 700 1.2rem/1.05 var(--book); letter-spacing: .3px; color: #f3e6c8; }
+.tt-title .muted, #sceneTitle { font-family: var(--book); font-style: italic; font-weight: 500; }
+.tt-top select, .tt-opts select { background: rgba(0, 0, 0, .25); border-color: var(--line); }
+.tt-top .btn, .tt-float .btn:not(.primary) { background: rgba(255, 255, 255, .03); border-color: var(--line); }
+.tt-top .btn:hover:not(:disabled), .tt-float .btn:not(.primary):hover:not(:disabled) { border-color: rgba(210, 164, 92, .55); background: rgba(210, 164, 92, .07); }
+.tt-top .btn.on, .tt-top .btn[aria-pressed="true"] { border-color: #b58a4a; background: rgba(142, 106, 51, .35); }
+.tt-modebar button { color: var(--muted); }
+.tt-modebar button.on { background: #8e6a33; color: #fff8ea; }
+.tt-turn { font: 700 1.1rem/1.2 var(--book); letter-spacing: .3px; border-color: rgba(224, 179, 84, .55); }
+.seg { border-color: var(--line); }
+.seg button { background: rgba(255, 255, 255, .02); }
+.seg button.on, .tt-swatch.on { background: #8e6a33; color: #fff8ea; }
+.tt-swatch.on, .tt-props button.on, .tt-lib .lt.on { border-color: #b58a4a; box-shadow: 0 0 0 1px #b58a4a; }
+.sw.on { outline-color: var(--accent); }
+
+/* ---- Side panel: tabs like book-marks, serif section heads --------------------------------- */
+.tt-panel { border-radius: 14px; }
+.tt-tabs { padding: 6px 6px 0; gap: 0; border-bottom: 1px solid var(--line); }
+.tt-tabs button { border-radius: 8px 8px 0 0; padding: 9px 6px 10px; font-size: .82rem; letter-spacing: 1.5px; }
+.tt-tabs button:hover { color: var(--text); }
+.tt-tabs button.on { background: none; color: #f3e6c8; box-shadow: inset 0 -2px 0 var(--accent); }
+.tt-tabs button.ping::after { background: var(--accent); }
+.tt-pane h3, .tt-cheat h3, .tt-card h3 { font: 700 1.25rem/1.15 var(--book); letter-spacing: .3px; text-transform: none; color: #f3e6c8; }
+.tt-pane { padding: 12px 14px; }
+.badge.dm { color: var(--gold); }
+.tt-dmbox { border-color: rgba(224, 179, 84, .45); background: rgba(224, 179, 84, .03); }
+.roll { background: rgba(255, 255, 255, .025); border-color: var(--line); }
+.roll .total { font-family: var(--book); font-size: 1.7rem; }
+.chip { background: rgba(255, 255, 255, .03); border-color: var(--line); }
+.chip.on { background: rgba(224, 179, 84, .16); border-color: rgba(224, 179, 84, .7); }
+
+/* Cheat sheet + read-alouds: parchment cards to read from */
+.tt-cheat { padding: 14px; }
+.tt-cheat details > div, .tt-cheat .ra, .tt-cheat li > button { border-radius: 8px; }
+.tt-cheat summary { font-family: var(--book); font-size: 1.08rem; color: #f1e3c4; }
+
+/* Pop-ups */
+.tt-modal { background: rgba(8, 6, 4, .72); }
+.tt-modal > .win { background: #1c1815; border-color: var(--line2); border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, .7); }
+.tt-modal > .win h2, .pop-msg h2 { font-family: var(--book); font-weight: 700; letter-spacing: .3px; text-transform: none; }
+.pop-msg p { font-family: var(--book); font-size: 1.2rem; line-height: 1.5; }
+.win-head input.big { font-family: var(--book); letter-spacing: .3px; }
+
+/* HP bars: deep, not candy */
+.hpbar { background: #3a1a1c; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5); }
+.hpbar i { background: #3f8a55; }
+.hpbar i.temp { background: #4a69b8; }
+
+textarea, body.tt-page input:not([type=checkbox]):not([type=range]):not([type=color]), body.tt-page select { background: rgba(0, 0, 0, .25); border-color: var(--line); }
+textarea:focus, body.tt-page input:focus, body.tt-page select:focus { border-color: rgba(210, 164, 92, .7); }
+
+/* Start page title banner: warm study colours and the little battle-map drawing */
+body.tt-page .start-hero { --g1: #2a1f15; --g2: #120e0b; --glow: #d2a45c; }
+body.tt-page .start-hero h1 { font-family: var(--book); font-weight: 700; letter-spacing: 0; }
+.tt-hero-art { width: min(340px, 34vw); height: auto; filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .55)); }
+@media (max-width: 760px) { .tt-hero-art { display: none; } }

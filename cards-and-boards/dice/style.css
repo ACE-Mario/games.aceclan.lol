@@ -254,3 +254,12 @@ body.ad-page.in-stage .status-main { font-size: 1.35rem; }
   .cube, .cube.rolling, .ad-slot, .ad-die { transition: none; }
   .ad-slot.throw .ad-die, .ad-tray.shaking, .ad-burst.go, .ad-card td.pop { animation: none; }
 }
+
+/* ==== Dec 9 look: matte. Held dice lift on a cream ring instead of glowing; the big ACE moment is ink, not neon. ==== */
+.ad-turn.mine { text-shadow: none; }
+.ad-slot.held .ad-die { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 8px 6px rgba(0,0,0,.55)); }
+.ad-burst b { text-shadow: 0 4px 0 #6d4e16, 0 12px 30px rgba(0,0,0,.65); }
+.ad-rolls i.on { box-shadow: none; }
+.btn.ad-roll { background: #b8343c; box-shadow: 0 4px 0 #5c1419, 0 10px 20px rgba(0,0,0,.4); }
+.btn.ad-roll:hover:not(:disabled) { background: #c63e46; filter: none; }
+.btn.ad-odds-btn.on { box-shadow: 0 0 0 1px var(--brass); }

@@ -229,3 +229,31 @@ body.cx-page.in-stage .status { display: none; }
   .cx-clue { font-size: 1.1rem; }
   body.cx-page.in-stage .layout { padding-block: 52px 6px; }
 }
+
+/* ==== Dec 9 look: a real printed puzzle page. Ink-black blocks, a ruled frame, newsprint grain, a quieter desk lamp. ==== */
+body.cx-page {
+  --stage-bg:
+    radial-gradient(ellipse 50% 44% at 34% 30%, rgba(255, 220, 160, .1), transparent 72%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 50%, rgba(0, 0, 0, .55)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .3' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23w)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #241b16, #120e0b);
+  --paper: #f3ecdb; --paper2: #e9dfc7; --hi: #f2cf55; --word: #f7eab0;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.cx-paper {
+  background: var(--grain), var(--paper); padding: 14px; border-radius: 3px; rotate: -.3deg;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 30px 60px rgba(0, 0, 0, .55), 0 4px 10px rgba(0, 0, 0, .3);
+}
+.cx-grid { outline: 2.5px solid #17140f; outline-offset: 0; }
+.cx-sq { background: #fffcf3; outline-color: #2a251d; }
+.cx-sq.block { background: #1b1813; outline: 1px solid #1b1813; }
+.cx-sq.word { background: var(--word); }
+.cx-sq.on { background: var(--hi); }
+.cx-current, .cx-lists { background: var(--grain), linear-gradient(180deg, var(--paper), var(--paper2)); border-radius: 3px; }
+.cx-current { border-top: 3px solid var(--ink); }
+.cx-lists { border-top: 3px solid var(--ink); }
+.cx-lists h3 { border-bottom-width: 1.5px; letter-spacing: 3.5px; }
+.cx-title { color: #e6c47a; }
+.cx-timer { background: rgba(0, 0, 0, .4); border-color: rgba(246, 240, 225, .16); }
+.cx-tool { background: rgba(246, 240, 225, .06); border-color: rgba(246, 240, 225, .16); }
+.cx-tool:hover:not(:disabled) { background: rgba(246, 240, 225, .1); border-color: rgba(230, 196, 122, .55); }

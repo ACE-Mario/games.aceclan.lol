@@ -482,3 +482,16 @@ body.bd-open .bd-shade { opacity: 1; pointer-events: auto; }
   #framesPop { position: fixed; left: 12px; top: 64px; }
   .bd-present, .bd-follow { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 124px); }
 }
+
+/* ==== Dec 9 look: matte. Solid title colours, still "live" dot, solid floating bars (no frosted glass). ==== */
+.bd-hero h1 span, .bd-hero h1 em { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #f1d98a; -webkit-text-fill-color: currentColor; }
+.bd-kicker { color: var(--text-2, #c3c1cf); }
+.bd-kicker i { box-shadow: none; animation: none; }
+.board-row.wanted .board-sheet { box-shadow: 0 0 0 2px var(--accent); }
+.bd-glass, .bd-chip:not(.bd-share), .bd-title {
+  background: #17161d; border-color: rgba(255, 255, 255, .08); backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 10px 26px rgba(20, 16, 10, .24), 0 1px 3px rgba(0, 0, 0, .2);
+}
+.bd-pop-title { color: var(--muted); }
+.bd-viewport { background-color: #f7f5ef; background-image: radial-gradient(circle, #d3cdbf 1.3px, transparent 1.6px); }
+.bd-share { background: var(--accent, #8b7bff); border-color: transparent; box-shadow: 0 8px 18px rgba(0, 0, 0, .25); color: #fff; backdrop-filter: none; }

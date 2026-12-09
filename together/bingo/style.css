@@ -481,3 +481,18 @@ body.bg-recapping .bg-col { width: auto; }
   .bg-recap-cols { grid-template-columns: 1fr; }
   #pickTools { flex-wrap: wrap; justify-content: center; }
 }
+
+/* ==== Dec 9 look: awards night, matte. Solid gold lettering, still spotlights, a cream ring for a winning square. ==== */
+.bg-hero h1 span { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--gold); -webkit-text-fill-color: currentColor; }
+.bg-kicker i { box-shadow: none; animation: none; }
+.bg-app::before { animation: none; opacity: .7; }
+.bg-glass, .bg-chip:not(.bg-share), .bg-titlechip { background: #17141d; border-color: rgba(255, 255, 255, .08); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 10px 26px rgba(0, 0, 0, .35); }
+.bg-letters b { text-shadow: 0 3px 0 #5a400c; }
+.bg-lines.hot { text-shadow: none; }
+.sq.win { animation: none; box-shadow: 0 3px 0 #c9bfa6, 0 0 0 3px var(--gold2); }
+.card-row.wanted .card-tile { box-shadow: 0 0 0 2px var(--gold); }
+.idea.drop-on, .sq.drop-on { box-shadow: 0 0 0 3px var(--gold); }
+.mock { box-shadow: 0 40px 80px rgba(0,0,0,.55), inset 0 0 0 6px #120e1a, inset 0 0 0 7px rgba(227,179,65,.5); }
+.bg-card { box-shadow: 0 30px 70px rgba(0,0,0,.6), inset 0 0 0 6px #120e1a, inset 0 0 0 7px rgba(227,179,65,.45); }
+.bg-title { text-shadow: none; }
+.bg-share { background: var(--gold); border-color: transparent; box-shadow: 0 8px 18px rgba(0, 0, 0, .3); backdrop-filter: none; }
