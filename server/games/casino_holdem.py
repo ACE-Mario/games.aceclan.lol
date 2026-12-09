@@ -90,17 +90,21 @@ class Holdem(CasinoTable):
                     self._cash_out(room, s, i)
 
     def _bot_move(self, room, s, i):
-        """Same thinking as the Poker Night bots: play strong hands hard, call fair prices, fold junk."""
+        """Same thinking as the Poker Night bots: chance of winning (dealt out a few hundred times) against
+        the price of a call, with a style per bot and the odd bluff."""
         p = s["seats"][i]
         owe = max(0, s["to_call"] - p["bet"])
         stack, big = p["chips"], s["big"]
         pot = sum(q["put"] for q in s["seats"] if q)
-        st = _rules._strength(p["cards"], s["board"]) + random.uniform(-0.05, 0.05)
+        style = _rules.STYLES[("tight", "loose", "aggro")[sum(map(ord, p["id"])) % 3]]
+        opps = sum(1 for j, q in enumerate(s["seats"]) if q and j != i and q.get("cards") and not q.get("folded"))
+        eq = _rules._equity(p["cards"], s["board"], opps, sims=max(70, 440 // (opps + 1))) + random.uniform(-0.03, 0.03)
+        fair = 1 / (opps + 1)
         can_raise = stack > owe and not (i in s["no_reraise"] and p["acted"])
         r = random.random()
 
         def raise_by(frac):
-            target = s["to_call"] + max(s["min_raise"], int(pot * frac))
+            target = s["to_call"] + max(s["min_raise"], int(max(pot, big * 2) * frac))
             step = max(1, big // 2)
             target = -(-target // step) * step
             if target >= p["bet"] + stack:
@@ -110,22 +114,23 @@ class Holdem(CasinoTable):
         def passive():
             return self._act(room, s, i, "check" if owe == 0 else "call", {})
 
-        fold = lambda: self._act(room, s, i, "fold", {})
-        if st >= 0.75:
-            return raise_by(0.75) if can_raise and r < 0.8 else passive()
-        if st >= 0.55:
-            if owe == 0:
-                return raise_by(0.5) if can_raise and r < 0.5 else passive()
-            return passive() if owe <= max(pot * 0.75, big * 3) else fold()
-        if st >= 0.35:
-            if owe == 0:
-                return raise_by(0.4) if can_raise and r < 0.15 else passive()
-            return passive() if owe <= max(big, pot * 0.35) else fold()
+        if eq >= max(style["value"], fair * 1.9) and can_raise and r < 0.8:
+            return raise_by(style["size"] + (0.3 if eq > 0.85 else 0))
         if owe == 0:
-            return raise_by(0.5) if can_raise and r < 0.06 else passive()      # the odd bluff
-        if s["street"] == "preflop" and owe <= big // 2:
+            if can_raise and eq >= max(0.5, fair * 1.4) and r < 0.55:
+                return raise_by(style["size"] * 0.75)
+            if can_raise and s["street"] != "preflop" and r < style["bluff"]:
+                return raise_by(0.5)
             return passive()
-        return fold()
+        price = owe / (pot + owe)
+        margin = style["call"] + (0.08 if owe > stack * 0.5 else 0)
+        if eq >= price + margin:
+            if can_raise and eq >= max(0.55, fair * 1.6) and r < 0.35:
+                return raise_by(style["size"])
+            return passive()
+        if s["street"] == "preflop" and owe <= big // 2 and eq > 0.25:
+            return passive()
+        return self._act(room, s, i, "fold", {})
 
     # ---- Seating -----------------------------------------------------------------------------
     def act(self, room, s, pid, action, data):
@@ -149,9 +154,9 @@ class Holdem(CasinoTable):
             buy = amount_of(data, s["maxBuy"])
             if not buy or buy < s["minBuy"]:
                 return f"Buy in for {money(s['minBuy'])} to {money(s['maxBuy'])}."
-            if not wallet.take(pid, buy):
+            if not wallet.take(pid, buy, game=self.id):
                 return f"You haven't got {money(buy)}. You have {money(wallet.balance(pid))}."
-            s["seats"][want] = {"id": pid, "chips": buy, "out": False, "leaving": False, "timeouts": 0}
+            s["seats"][want] = {"id": pid, "chips": buy, "buyin": buy, "out": False, "leaving": False, "timeouts": 0}
             self._blank_one(s["seats"][want])
             self._log(s, f"{self.name_of(room, pid)} sits down with {money(buy)}.")
             return None
@@ -177,9 +182,10 @@ class Holdem(CasinoTable):
             add = amount_of(data, max(0, s["maxBuy"] - p["chips"]))
             if not add:
                 return f"You can have up to {money(s['maxBuy'])} at this table."
-            if not wallet.take(pid, add):
+            if not wallet.take(pid, add, game=self.id):
                 return f"You haven't got {money(add)}."
             p["chips"] += add
+            p["buyin"] = p.get("buyin", 0) + add
             self._log(s, f"{self.name_of(room, pid)} tops up to {money(p['chips'])}.")
             return None
         if action == "sitout":
@@ -212,7 +218,7 @@ class Holdem(CasinoTable):
             s["seats"][i] = None
             return
         if p["chips"]:
-            wallet.give(p["id"], p["chips"])
+            wallet.give(p["id"], p["chips"], p.get("buyin", p["chips"]), game=self.id)   # profit = what they stand up with less what they brought
         self._log(s, f"{self.name_of(room, p['id'])} stands up with {money(p['chips'])}.")
         s["seats"][i] = None
 

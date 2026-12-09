@@ -122,6 +122,23 @@ window.CROWN_PACKS = {
     Which line of latitude runs around the middle of the Earth? | The equator | The Tropic of Cancer | The prime meridian | The Arctic Circle
     Through which English town does the prime meridian run? | Greenwich | Oxford | Cambridge | Dover
     Which country's flag features a cedar tree? | Lebanon | Cyprus | Canada | Israel
+    # Added Dec 2026
+    Which river flows through Baghdad? | Tigris | Euphrates | Jordan | Nile
+    What is the largest island in the Mediterranean Sea? | Sicily | Sardinia | Cyprus | Crete
+    Which country has the most natural lakes? | Canada | Finland | Russia | Sweden
+    What is the capital of Pakistan? | Islamabad | Karachi | Lahore | Peshawar
+    What is the capital of Nigeria? | Abuja | Lagos | Kano | Ibadan
+    What is the capital of Switzerland? | Bern | Zurich | Geneva | Basel
+    Which Australian state is Uluru in? | Northern Territory | South Australia | Western Australia | Queensland
+    Lake Titicaca lies on the border of Peru and which country? | Bolivia | Chile | Ecuador | Brazil
+    Which desert covers much of Mongolia and northern China? | Gobi | Kalahari | Atacama | Thar
+    Which country is home to the city of Timbuktu? | Mali | Niger | Chad | Senegal
+    Which Australian city is on the River Torrens? | Adelaide | Perth | Brisbane | Darwin
+    Which US state has the most people? | California | Texas | Florida | New York
+    The Andes run down the western side of which continent? | South America | North America | Africa | Asia
+    What is the smallest Australian state by area? | Tasmania | Victoria | South Australia | New South Wales
+    Which country owns Greenland? | Denmark | Norway | Iceland | Canada
+    In which country is the Atacama Desert? | Chile | Peru | Argentina | Mexico
   ` },
 
   ent: { name: "Entertainment", questions: `
@@ -228,6 +245,25 @@ window.CROWN_PACKS = {
     In which TV show do contestants try to outwit, outplay and outlast on an island? | Survivor | Big Brother | The Amazing Race | Love Island
     Which Aussie TV show has tradies renovating houses for prize money? | The Block | House Rules | Grand Designs | Better Homes and Gardens
     Which Aussie cooking show was judged for years by Gary Mehigan, George Calombaris and Matt Preston? | MasterChef Australia | My Kitchen Rules | Iron Chef | Hell's Kitchen
+    # Added Dec 2026
+    Which band released the album Abbey Road? | The Beatles | The Rolling Stones | Pink Floyd | Queen
+    Who sang Purple Rain? | Prince | Michael Jackson | David Bowie | Stevie Wonder
+    Which Pixar film features a rat who wants to be a chef? | Ratatouille | Coco | Up | Luca
+    In The Lion King, what is the name of Simba's father? | Mufasa | Scar | Rafiki | Zazu
+    Who played Jack Sparrow in Pirates of the Caribbean? | Johnny Depp | Orlando Bloom | Geoffrey Rush | Brad Pitt
+    Which film features the line "I'll be back"? | The Terminator | Die Hard | Rambo | Predator
+    In which fictional country is Black Panther set? | Wakanda | Genovia | Latveria | Zamunda
+    Who voices Woody in Toy Story? | Tom Hanks | Tim Allen | Billy Crystal | Robin Williams
+    Which TV series is set in the fictional continent of Westeros? | Game of Thrones | The Witcher | The Wheel of Time | Vikings
+    Which Australian soap is set on Ramsay Street? | Neighbours | Home and Away | Packed to the Rafters | Offspring
+    Which Australian soap is set in Summer Bay? | Home and Away | Neighbours | Heartbreak High | Blue Heelers
+    Which Nintendo character is a pink puffball? | Kirby | Jigglypuff | Yoshi | Toad
+    In Minecraft, what green mob explodes when it gets close? | Creeper | Zombie | Enderman | Slime
+    Which game series features Master Chief? | Halo | Gears of War | Destiny | Call of Duty
+    Which band was Freddie Mercury the singer of? | Queen | The Who | Led Zeppelin | Genesis
+    Which film won the first ever Academy Award for Best Animated Feature? | Shrek | Toy Story | Finding Nemo | Monsters, Inc.
+    In Star Wars, who is Luke Skywalker's father? | Darth Vader | Obi-Wan Kenobi | Emperor Palpatine | Han Solo
+    Which streaming show features the Upside Down? | Stranger Things | Dark | The OA | Wednesday
   ` },
 
   history: { name: "History", questions: `
@@ -373,6 +409,24 @@ window.CROWN_PACKS = {
     Which famous civil rights figure refused to give up her bus seat in 1955? | Rosa Parks | Harriet Tubman | Maya Angelou | Coretta Scott King
     In which decade did the internet become widely used at home? | The 1990s | The 1970s | The 1980s | The 2000s
     In which year was the first iPhone released? | 2007 | 2005 | 2009 | 2010
+    # Added Dec 2026
+    Who was the first person to walk on the Moon? | Neil Armstrong | Buzz Aldrin | Yuri Gagarin | Michael Collins
+    In which year did World War I begin? | 1914 | 1912 | 1916 | 1918
+    Which Allied landing began on 6 June 1944? | D-Day | Operation Market Garden | Gallipoli | Dunkirk
+    Which empire was ruled by Genghis Khan? | Mongol Empire | Ottoman Empire | Persian Empire | Mughal Empire
+    Which country gifted the Statue of Liberty to the United States? | France | Britain | Spain | Italy
+    Who was the British prime minister for most of World War II? | Winston Churchill | Neville Chamberlain | Clement Attlee | Anthony Eden
+    Which pharaoh built the Great Pyramid of Giza? | Khufu | Tutankhamun | Ramesses II | Cleopatra
+    Which 1854 rebellion on the Ballarat goldfields was over miners' licences? | Eureka Stockade | Rum Rebellion | Castle Hill | Lambing Flat
+    Which Australian governor was overthrown in the 1808 Rum Rebellion? | William Bligh | Arthur Phillip | Lachlan Macquarie | John Hunter
+    In which year did the Gallipoli landing take place? | 1915 | 1914 | 1916 | 1918
+    Which empire was ruled from Constantinople until 1453? | Byzantine Empire | Holy Roman Empire | Mongol Empire | Persian Empire
+    Which document begins "We the People"? | The US Constitution | The Declaration of Independence | The Magna Carta | The Bill of Rights
+    In which battle was Napoleon finally defeated in 1815? | Waterloo | Trafalgar | Austerlitz | Leipzig
+    Who was the Mexica (Aztec) emperor when Cortés arrived? | Moctezuma II | Cuauhtémoc | Atahualpa | Pachacuti
+    Which treaty officially ended World War I with Germany? | Treaty of Versailles | Treaty of Paris | Treaty of Ghent | Treaty of Rome
+    Which Australian prime minister disappeared while swimming in 1967? | Harold Holt | John Gorton | Robert Menzies | William McMahon
+    Which country was ruled by the Tudors? | England | Scotland | France | Spain
   ` },
 
   arts: { name: "Arts & Literature", questions: `
@@ -486,6 +540,32 @@ window.CROWN_PACKS = {
     Which art movement is Claude Monet linked with? | Impressionism | Surrealism | Cubism | Baroque
     Who wrote The Diary of a Young Girl, written while hiding during World War II? | Anne Frank | Etty Hillesum | Malala Yousafzai | Corrie ten Boom
     In which city is the Rijksmuseum, home to many Rembrandts? | Amsterdam | Brussels | Berlin | Copenhagen
+    # Added Dec 2026
+    Who wrote Pride and Prejudice? | Jane Austen | Charlotte Brontë | Emily Brontë | Mary Shelley
+    Who painted Girl with a Pearl Earring? | Johannes Vermeer | Rembrandt | Jan van Eyck | Frans Hals
+    Who wrote the poem My Country ("I love a sunburnt country")? | Dorothea Mackellar | Banjo Paterson | Henry Lawson | Judith Wright
+    Who wrote The Lion, the Witch and the Wardrobe? | C. S. Lewis | J. R. R. Tolkien | Philip Pullman | Lewis Carroll
+    Which Agatha Christie detective is Belgian? | Hercule Poirot | Miss Marple | Sherlock Holmes | Inspector Morse
+    Who wrote War and Peace? | Leo Tolstoy | Fyodor Dostoevsky | Anton Chekhov | Ivan Turgenev
+    Who wrote Crime and Punishment? | Fyodor Dostoevsky | Leo Tolstoy | Nikolai Gogol | Alexander Pushkin
+    Who wrote The Catcher in the Rye? | J. D. Salinger | Jack Kerouac | John Steinbeck | Harper Lee
+    Who wrote One Hundred Years of Solitude? | Gabriel García Márquez | Jorge Luis Borges | Isabel Allende | Pablo Neruda
+    Who wrote The Divine Comedy? | Dante Alighieri | Giovanni Boccaccio | Petrarch | Virgil
+    Who wrote Wuthering Heights? | Emily Brontë | Charlotte Brontë | Anne Brontë | Jane Austen
+    Who wrote Les Misérables? | Victor Hugo | Alexandre Dumas | Gustave Flaubert | Émile Zola
+    Who wrote Brave New World? | Aldous Huxley | George Orwell | Ray Bradbury | Anthony Burgess
+    Who wrote Fahrenheit 451? | Ray Bradbury | George Orwell | Isaac Asimov | Philip K. Dick
+    Who wrote The Old Man and the Sea? | Ernest Hemingway | John Steinbeck | Herman Melville | Jack London
+    Who wrote Of Mice and Men? | John Steinbeck | Ernest Hemingway | William Faulkner | Mark Twain
+    Who painted The Birth of Venus? | Sandro Botticelli | Titian | Raphael | Leonardo da Vinci
+    Who painted The Night Watch? | Rembrandt | Johannes Vermeer | Peter Paul Rubens | Frans Hals
+    Who painted Guernica? | Pablo Picasso | Salvador Dalí | Joan Miró | Henri Matisse
+    Who painted The Kiss, covered in gold leaf? | Gustav Klimt | Egon Schiele | Edvard Munch | Alphonse Mucha
+    Who painted American Gothic? | Grant Wood | Edward Hopper | Norman Rockwell | Andrew Wyeth
+    Who painted Nighthawks? | Edward Hopper | Grant Wood | Jackson Pollock | Mark Rothko
+    Who painted the Ned Kelly series of 1946 and 1947? | Sidney Nolan | Arthur Boyd | Albert Tucker | Russell Drysdale
+    Who composed the opera Madama Butterfly? | Giacomo Puccini | Giuseppe Verdi | Gioachino Rossini | Georges Bizet
+    Who composed the opera Carmen? | Georges Bizet | Giuseppe Verdi | Jules Massenet | Charles Gounod
   ` },
 
   science: { name: "Science & Nature", questions: `
@@ -615,6 +695,19 @@ window.CROWN_PACKS = {
     How many legs does a crab have? | 10 | 8 | 6 | 12
     What is a baby cat called? | Kitten | Cub | Pup | Kit
     What is a baby frog called? | Tadpole | Kit | Cygnet | Eaglet
+    # Added Dec 2026
+    Which planet has the most moons known so far? | Saturn | Jupiter | Uranus | Neptune
+    What is the fastest land animal? | Cheetah | Lion | Pronghorn | Greyhound
+    Which vitamin does your skin make in sunlight? | Vitamin D | Vitamin C | Vitamin A | Vitamin B12
+    What is the name of the world's largest coral reef system? | Great Barrier Reef | Ningaloo Reef | Belize Barrier Reef | Red Sea Reef
+    What is the chemical symbol for lead? | Pb | Le | Ld | Pl
+    Which noble gas glows red-orange in signs? | Neon | Argon | Xenon | Krypton
+    Which organ makes insulin? | Pancreas | Liver | Kidney | Spleen
+    Which Australian marsupial eats almost only eucalyptus leaves? | Koala | Wombat | Possum | Bilby
+    Which part of the eye controls how much light gets in? | Iris | Retina | Lens | Cornea
+    Which layer of the atmosphere holds the ozone layer? | Stratosphere | Troposphere | Mesosphere | Thermosphere
+    Which Australian invented the black box flight recorder? | David Warren | Howard Florey | Mark Oliphant | Fiona Wood
+    Which Australian shared the 1945 Nobel Prize for developing penicillin as a medicine? | Howard Florey | Frank Macfarlane Burnet | John Eccles | Barry Marshall
   ` },
 
   sport: { name: "Sport & Leisure", questions: `
@@ -721,6 +814,25 @@ window.CROWN_PACKS = {
     Which card game has players racing to get rid of cards by matching colour or number? | UNO | Snap | Go Fish | Rummy
     What is the Japanese puzzle with numbers 1 to 9 in a 9 by 9 grid called? | Sudoku | Kakuro | Nonogram | Kenken
     What do you call a score of three goals by one player in a football match? | A hat-trick | A treble | A brace | A triple
+    # Added Dec 2026
+    How long is a marathon? | 42.195 km | 40 km | 26.2 km | 50 km
+    What does a batter score in cricket for hitting the ball over the boundary on the full? | Six | Four | Eight | Five
+    Which sport uses the terms "birdie" and "eagle"? | Golf | Badminton | Archery | Bowls
+    Which country invented the sport of judo? | Japan | China | Korea | Thailand
+    Which Australian swimmer was nicknamed the Thorpedo? | Ian Thorpe | Grant Hackett | Kieren Perkins | Michael Klim
+    In chess, which piece can only move diagonally? | Bishop | Rook | Knight | Queen
+    Which tennis Grand Slam is played on clay? | French Open | Wimbledon | US Open | Australian Open
+    Which tennis Grand Slam is played on grass? | Wimbledon | French Open | US Open | Australian Open
+    Which country won the first Rugby World Cup in 1987? | New Zealand | Australia | South Africa | England
+    Which country won the first Cricket World Cup in 1975? | West Indies | Australia | England | India
+    What is the name of the trophy for the NHL champions? | Stanley Cup | Grey Cup | Vince Lombardi Trophy | Larry O'Brien Trophy
+    What is the Rugby World Cup trophy called? | Webb Ellis Cup | Bledisloe Cup | Calcutta Cup | Tom Richards Cup
+    Which club did Lionel Messi play for before Paris Saint-Germain? | Barcelona | Real Madrid | Manchester City | Inter Miami
+    Which Australian won the Tour de France in 2011? | Cadel Evans | Robbie McEwen | Richie Porte | Stuart O'Grady
+    In which sport is the Stawell Gift run? | Running | Cycling | Rowing | Swimming
+    How many players are on a baseball team in the field? | 9 | 10 | 11 | 8
+    Which country did the sport of hurling come from? | Ireland | Scotland | Wales | England
+    In which sport do teams compete for the America's Cup? | Sailing | Rowing | Golf | Polo
   ` },
 
 };

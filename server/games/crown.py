@@ -11,9 +11,11 @@ category so far. Right: you win. Wrong: you're knocked off the Throne to a rando
 Questions: all six categories live in crown/questions.js (Geography, Entertainment, History,
 Arts & Literature, Science & Nature, Sport & Leisure).
 """
+import json
 import os
 import random
 import re
+import threading
 import time
 
 from .base import SeatedGame
@@ -22,6 +24,45 @@ from .trivia import load_packs as trivia_packs
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CROWN_JS = os.path.join(game_dir("crown"), "questions.js")
+# Questions already asked in earlier games, so the group doesn't get the same ones game after game.
+# A category starts over once every question in it has been asked.
+SEEN = os.environ.get("ACE_CROWN_SEEN") or os.path.join(SITE, "server", "saved", "crown_seen.json")
+_seen_lock = threading.Lock()
+
+
+def _load_seen():
+    try:
+        with open(SEEN, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def mark_seen(cat, pool, text):
+    """Remember `text` as asked; returns the set of questions in `pool` not asked yet (before this one)."""
+    with _seen_lock:
+        data = _load_seen()
+        seen = set(data.get(cat, []))
+        texts = {q["q"] for q in pool}
+        seen &= texts                                       # forget questions that were edited away
+        if texts <= seen | {text}:
+            seen = set()                                    # the whole category has been asked: start over
+        seen.add(text)
+        data[cat] = sorted(seen)
+        try:
+            os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+            tmp = SEEN + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, SEEN)
+        except OSError:
+            pass
+
+
+def seen_set(cat):
+    with _seen_lock:
+        return set(_load_seen().get(cat, []))
 
 # The six categories, in board order: key, name, gem, where the questions come from.
 CATS = [
@@ -138,7 +179,7 @@ class Crown(SeatedGame):
             "turn": 0, "phase": "roll", "die": None, "moves": [], "move": None, "moveN": 0,
             "q": None, "until": None, "asked": None, "answer": None, "result": None, "final": False,
             "used": {k: [] for k in KEYS}, "need": int(s["options"]["gems"]), "limit": int(s["options"]["time"]),
-            "rolls": 0,
+            "rolls": 0, "guesses": {}, "along": [0] * n, "along_n": [0] * n,
         })
         self._log(s, f"The quest begins! Everyone starts on the Throne. {self.seat_name(room, s, 0)} rolls first.", "go")
         return None
@@ -232,8 +273,10 @@ class Crown(SeatedGame):
         if not fresh:                         # ran out: start the category again
             used.clear()
             fresh = pool
-        q = random.choice(fresh)
+        seen = seen_set(cat)
+        q = random.choice([q for q in fresh if q["q"] not in seen] or fresh)
         used.append(q["q"])
+        mark_seen(cat, pool, q["q"])
         answers = [q["right"]] + q["wrong"]
         random.shuffle(answers)
         now = time.time()
@@ -244,6 +287,7 @@ class Crown(SeatedGame):
         s["until"] = now + s["limit"] + GRACE_SECONDS
         s["answer"] = None
         s["result"] = None
+        s["guesses"] = {}
 
     def _answer(self, room, s, seat, choice):
         q = s["q"]
@@ -253,6 +297,11 @@ class Crown(SeatedGame):
         rec[0 if right else 1] += 1
         s["answer"] = choice
         s["phase"] = "reveal"
+        for g, c in s.get("guesses", {}).items():           # everyone who guessed along
+            g = int(g)
+            if g < len(s["along"]):
+                s["along_n"][g] += 1
+                s["along"][g] += c == q["right"]
         s["until"] = time.time() + REVEAL_SECONDS
         gem = None
         if right and s["final"]:
@@ -312,6 +361,19 @@ class Crown(SeatedGame):
 
     # ---- Actions ------------------------------------------------------------------------------
     def play(self, room, s, seat, action, data):
+        if action == "guess":
+            # Play along on someone else's question: no effect on the board, but it counts on the scoreboard.
+            if seat == s["turn"]:
+                return "It's your question: answer it."
+            if s["phase"] != "question" or not s.get("q"):
+                return None
+            try:
+                choice = int(data.get("choice"))
+            except (TypeError, ValueError):
+                return None
+            if 0 <= choice < len(s["q"]["answers"]) and str(seat) not in s.setdefault("guesses", {}):
+                s["guesses"][str(seat)] = choice
+            return None
         if seat != s["turn"]:
             return f"It's {self.seat_name(room, s, s['turn'])}'s turn."
         phase = s["phase"]
@@ -353,6 +415,13 @@ class Crown(SeatedGame):
         s = room.state
         if not self.in_game(s):
             return False
+        if s["phase"] == "question" and s.get("q") and now - s["asked"] > 3:
+            for i, pid in enumerate(s["seats"]):               # bots play along too, once each
+                if i != s["turn"] and self.is_bot(room, pid) and str(i) not in s["guesses"] and random.random() < 0.4:
+                    q = s["q"]
+                    right = random.random() < BOT_RIGHT
+                    s["guesses"][str(i)] = q["right"] if right else random.choice(
+                        [k for k in range(len(q["answers"])) if k != q["right"]])
         if s["phase"] == "question" and now >= s["until"]:
             self._answer(room, s, s["turn"], None)
             return True
@@ -428,6 +497,8 @@ class Crown(SeatedGame):
             "question": qv, "answer": s["answer"], "outcome": s["result"] if phase == "reveal" else None,
             "limit": s["limit"],
             "remaining": max(0.0, round(s["until"] - now, 2)) if s.get("until") else None,
-            "record": s["record"],
+            "record": s["record"], "along": s.get("along"), "alongN": s.get("along_n"),
+            "guessed": sorted(int(k) for k in s.get("guesses", {})),
+            "guesses": {k: v for k, v in s.get("guesses", {}).items()} if phase == "reveal" else None,
         })
         return out

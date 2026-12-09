@@ -180,8 +180,27 @@ def next_pay_in(pid):
         return max(0, int(acct["start"] + acct["paid"] * 3600 - _data["uptime"]))
 
 
-def take(pid, amount):
-    """Take a bet. False if they haven't got it."""
+def _game_row(acct, game):
+    """Per-game totals for the floor's "Your casino" panel: bet (stakes in), back (paid out, stake included),
+    best (biggest single profit), last (when they last played it)."""
+    rows = acct.setdefault("games", {})
+    row = rows.get(game)
+    if row is None:
+        row = rows[game] = {"bet": 0, "back": 0, "best": 0, "last": 0}
+    return row
+
+
+def game_stats(pid):
+    with _lock:
+        acct = _acct(pid)
+        if not acct:
+            return None
+        return {"wagered": acct.get("wagered", 0), "won": acct.get("won", 0), "biggest": acct.get("biggest", 0),
+                "earned": acct.get("earned", 0), "games": {g: dict(r) for g, r in (acct.get("games") or {}).items()}}
+
+
+def take(pid, amount, game=None):
+    """Take a bet. False if they haven't got it. `game` (the table type) keeps their per-game totals."""
     amount = int(amount)
     if amount <= 0:
         return False
@@ -194,11 +213,15 @@ def take(pid, amount):
             return False
         acct["balance"] -= amount
         acct["wagered"] = acct.get("wagered", 0) + amount
+        if game:
+            row = _game_row(acct, game)
+            row["bet"] += amount
+            row["last"] = int(time.time())
         _changed()
         return True
 
 
-def give(pid, amount, staked=0):
+def give(pid, amount, staked=0, game=None):
     """Pay out `amount` (stake included). `staked` is what they bet, so a big win can go in the casino feed."""
     amount = int(amount)
     if amount <= 0:
@@ -212,10 +235,15 @@ def give(pid, amount, staked=0):
         if profit > 0:
             acct["won"] = acct.get("won", 0) + profit
             acct["biggest"] = max(acct.get("biggest", 0), profit)
+        if game:
+            row = _game_row(acct, game)
+            row["back"] += amount
+            row["best"] = max(row["best"], profit)
+            row["last"] = int(time.time())
         _changed()
 
 
-def refund(pid, amount):
+def refund(pid, amount, game=None):
     """Hand back a bet that never played (taken off the table, or the round was cancelled)."""
     amount = int(amount)
     if amount <= 0:
@@ -225,6 +253,9 @@ def refund(pid, amount):
         if acct:
             acct["balance"] = min(MAX_BALANCE, acct["balance"] + amount)
             acct["wagered"] = max(0, acct.get("wagered", 0) - amount)
+            if game and game in (acct.get("games") or {}):
+                row = acct["games"][game]
+                row["bet"] = max(0, row["bet"] - amount)
             _changed()
 
 
@@ -385,6 +416,12 @@ def link(other, into):
             for k in ("earned", "wagered", "won"):
                 keep[k] = keep.get(k, 0) + gone.get(k, 0)
             keep["biggest"] = max(keep.get("biggest", 0), gone.get("biggest", 0))
+            for g, r in (gone.get("games") or {}).items():
+                row = _game_row(keep, g)
+                row["bet"] += r.get("bet", 0)
+                row["back"] += r.get("back", 0)
+                row["best"] = max(row["best"], r.get("best", 0))
+                row["last"] = max(row["last"], r.get("last", 0))
             keep["start"] = min(keep["start"], gone["start"])       # the earlier arrival keeps counting the hours,
             keep["paid"] = int((_data["uptime"] - keep["start"]) // 3600) + 1   # and both were just paid up to now
         for o, m in list(_data["links"].items()):                   # anything linked to the old wallet follows it
@@ -461,7 +498,8 @@ def register(app, log):
             return jsonify(error="bad player"), 400
         name = re.sub(r"\s+", " ", str(d.get("name") or "")).strip()[:20] or None
         bal = touch(pid, name)
-        return jsonify(balance=bal, hourly=HOURLY, nextPayIn=next_pay_in(pid), leaders=leaders(), feed=feed())
+        return jsonify(balance=bal, hourly=HOURLY, nextPayIn=next_pay_in(pid), leaders=leaders(), feed=feed(),
+                       mine=game_stats(pid))
 
     @app.route("/api/wallet/admin/list")
     def wallet_list():

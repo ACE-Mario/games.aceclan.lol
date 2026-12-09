@@ -57,6 +57,13 @@ window.Casino = (() => {
         <rect x="46" y="36" width="108" height="56" rx="6" fill="#fffaf0"/>${[0, 1, 2].map(i => `<rect x="${50 + i * 35}" y="40" width="30" height="48" rx="4" fill="#fff" stroke="#e2d6bd"/>`).join("")}
         <text x="65" y="72" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="26" fill="#e5484d">7</text><text x="100" y="72" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="26" fill="#e5484d">7</text><text x="135" y="72" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="26" fill="#e5484d">7</text>
         <rect x="70" y="98" width="60" height="10" rx="5" fill="#f0c560"/><path d="M166 44v34" stroke="#c9bfa8" stroke-width="4"/><circle cx="166" cy="40" r="7" fill="#e5484d"/></svg>` },
+    videopoker: { blurb: "Jacks or Better or Deuces Wild on your own machine. Best-hold hints and a trainer built in.", g1: "#17246b", g2: "#050a26", glow: "#3e7bfa",
+      art: `<svg viewBox="0 0 200 120"><rect x="18" y="8" width="164" height="104" rx="12" fill="#0b1240" stroke="#f0c560" stroke-width="3"/><rect x="28" y="16" width="144" height="24" rx="4" fill="#050a26" stroke="#3e7bfa"/>
+        <text x="34" y="27" font-family="Rajdhani" font-weight="700" font-size="8" fill="#ffe27a">ROYAL FLUSH</text><text x="166" y="27" text-anchor="end" font-family="Rajdhani" font-weight="700" font-size="8" fill="#ffe27a">4000</text>
+        <text x="34" y="36" font-family="Rajdhani" font-weight="700" font-size="8" fill="#ffe27a">FOUR OF A KIND</text><text x="166" y="36" text-anchor="end" font-family="Rajdhani" font-weight="700" font-size="8" fill="#ffe27a">125</text>
+        ${["10", "J", "Q", "K", "A"].map((r, i) => `<g transform="translate(${32 + i * 28} 50)"><rect width="24" height="34" rx="3" fill="#fffdf6" stroke="#c9bfa8"/><text x="12" y="20" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="13" fill="#c8102e">${r}</text><text x="12" y="31" text-anchor="middle" font-size="9" fill="#c8102e">♥</text></g>`).join("")}
+        <text x="100" y="48" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="7" fill="#ffe27a" letter-spacing="2">HELD  HELD  HELD  HELD  HELD</text>
+        <rect x="74" y="92" width="52" height="13" rx="6.5" fill="#3e7bfa"/><text x="100" y="102" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="9" fill="#fff" letter-spacing="2">DRAW</text></svg>` },
   };
 
   // ---- Small helpers ---------------------------------------------------------------------------------
@@ -232,6 +239,7 @@ window.Casino = (() => {
       }).join("");
       $("leaders").innerHTML = me.leaders.map((p, i) => `<li class="${p.name === AceLive.name() ? "me" : ""}"><span class="n">${i + 1}</span><span>${esc(p.name)}</span><b>${money(p.balance)}</b></li>`).join("")
         || `<li class="muted">Nobody's been in yet.</li>`;
+      drawMine(me.mine);
       $("feed").innerHTML = me.feed.map(f => `<li>${esc(f.name)} won <b>${money(f.amount)}</b> <small>at ${esc(f.game)} ${esc(f.text)}</small></li>`).join("")
         || `<li class="muted">No big wins yet. Make history.</li>`;
     } catch {
@@ -239,13 +247,36 @@ window.Casino = (() => {
     }
   }
 
+  // Your own record: totals, and how each game has treated you (from the wallet's per-game totals).
+  const GAME_NAME = { blackjack: "Blackjack", roulette: "Roulette", wheel: "Money Wheel", baccarat: "Baccarat", craps: "Craps",
+    holdem: "Hold'em", slots: "Slots", videopoker: "Video Poker" };
+  function drawMine(m) {
+    const box = $("mine");
+    if (!box) return;
+    const rows = Object.entries((m && m.games) || {}).filter(([, r]) => r.bet > 0).sort((a, b) => b[1].last - a[1].last);
+    if (!m || !rows.length) {
+      box.innerHTML = `<p class="muted">Play a table and your record shows up here: what each game has paid you back, and your best win.</p>`;
+      return;
+    }
+    const bet = rows.reduce((n, [, r]) => n + r.bet, 0), back = rows.reduce((n, [, r]) => n + r.back, 0), net = back - bet;
+    const lucky = rows.slice().sort((a, b) => (b[1].back - b[1].bet) - (a[1].back - a[1].bet))[0];
+    box.innerHTML = `<div class="mine-top"><span><small>Net</small><b class="${net >= 0 ? "up" : "down"}">${net >= 0 ? "+" : ""}${money(net)}</b></span>
+        <span><small>Best win</small><b>${m.biggest ? "+" + money(m.biggest) : "–"}</b></span><span><small>Luckiest</small><b>${esc(GAME_NAME[lucky[0]] || lucky[0])}</b></span></div>
+      <table class="mine-games"><tr><th>Game</th><th>Bet</th><th>Back</th><th>Net</th></tr>${rows.map(([g, r]) => {
+        const n = r.back - r.bet;
+        return `<tr><td>${esc(GAME_NAME[g] || g)}</td><td>${money(r.bet)}</td><td>${Math.round(r.back / r.bet * 100)}%</td><td class="${n >= 0 ? "up" : "down"}">${n >= 0 ? "+" : ""}${money(n)}</td></tr>`;
+      }).join("")}</table>`;
+  }
+
   // ---- A table ------------------------------------------------------------------------------------------
   let cur = null;          // { code, socket, view, last }
   function leaveTable() {
     if (!cur) return;
-    try { cur.view && cur.view.leave && cur.view.leave(); } catch { /* leaving anyway */ }
-    cur.socket.disconnect();
-    cur = null;
+    const was = cur;
+    cur = null;                                   // first, so the socket's "disconnect" doesn't say we lost the line
+    try { was.view && was.view.leave && was.view.leave(); } catch { /* leaving anyway */ }
+    was.socket.disconnect();
+    setConn("");
     holdBalance(false);
     $("stage").innerHTML = "";
     $("dock").innerHTML = "";

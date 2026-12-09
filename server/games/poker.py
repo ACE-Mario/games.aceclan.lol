@@ -108,6 +108,7 @@ class Poker(SeatedGame):
             "allin": [False] * n, "acted": [False] * n, "turn": None, "to_call": 0, "min_raise": 0,
             "street": None, "results": None, "shown": [False] * n, "last_action": [None] * n,
             "pots": [],
+            "pstats": [{"won": 0, "biggest": 0, "showdowns": 0, "ko": 0, "peak": stack, "allins": 0} for _ in range(n)],
         })
         s["dealer"] = (s["dealer"] - 1) % n          # _deal moves the button on before each hand
         self._log(s, f"The game is on. Everyone starts with {stack:,} points.", "go")
@@ -177,6 +178,8 @@ class Poker(SeatedGame):
         s["put"][i] += amount
         if s["chips"][i] == 0:
             s["allin"][i] = True
+            if s.get("pstats") and s.get("street"):
+                s["pstats"][i]["allins"] += 1
 
     # ---- Betting flow ----------------------------------------------------------------------
     def _can_act(self, s, i):
@@ -247,6 +250,7 @@ class Poker(SeatedGame):
         total = sum(s["put"])
         s["chips"][winner] += total
         s["results"] = {"pots": [{"amount": total, "winners": [winner], "hand": None}], "showdown": False}
+        self._note_win(s, [winner], total, False)
         self._log(s, f"{self.seat_name(room, s, winner)} wins {total:,} points (everyone else folded).", "win")
         self._end_hand(room, s)
 
@@ -271,6 +275,8 @@ class Poker(SeatedGame):
             for k, i in enumerate(order):
                 s["chips"][i] += share + (1 if k < odd else 0)
             results.append({"amount": pot["amount"], "winners": winners, "hand": describe(best)})
+        for w in {w for r in results for w in r["winners"]}:
+            self._note_win(s, [w], sum(r["amount"] // len(r["winners"]) for r in results if w in r["winners"]), True)
         s["results"] = {"pots": results, "showdown": True,
                         "hands": {str(i): describe(scores[i][0]) for i in live},
                         "best": {str(i): scores[i][1] for i in live}}
@@ -281,14 +287,32 @@ class Poker(SeatedGame):
             self._log(s, f"{names} {verb} {label} ({r['amount']:,}) with {r['hand']}.", "win")
         self._end_hand(room, s)
 
+    def _note_win(self, s, winners, amount, showdown):
+        st = s.get("pstats")
+        if not st:
+            return
+        for w in winners:
+            st[w]["won"] += 1
+            st[w]["biggest"] = max(st[w]["biggest"], amount)
+            st[w]["showdowns"] += bool(showdown)
+
     def _end_hand(self, room, s):
         s["turn"] = None
         s["phase"] = "between"
         s["pots"] = []
+        st = s.get("pstats")
+        main = (s["results"] or {}).get("pots") or []
         for i in self._alive(s):
+            if st:
+                st[i]["peak"] = max(st[i]["peak"], s["chips"][i])
             if s["chips"][i] == 0:
                 s["out"][i] = True
-                self._log(s, f"{self.seat_name(room, s, i)} is out of points.", "bad")
+                by = [w for w in (main[0]["winners"] if main else []) if w != i]
+                if st:
+                    for w in by:
+                        st[w]["ko"] += 1
+                who = " and ".join(self.seat_name(room, s, w) for w in by)
+                self._log(s, f"{self.seat_name(room, s, i)} is out of points" + (f", knocked out by {who}." if who else "."), "bad")
         alive = self._alive(s)
         if len(alive) == 1:
             s["next_at"] = 0
@@ -304,47 +328,54 @@ class Poker(SeatedGame):
         return super().tick(room, now)          # bots' turns
 
     # ---- Bots --------------------------------------------------------------------------------
-    def _strength(self, hole, board):
-        """Roughly how good a hand is, from 0 (hopeless) to 1 (the nuts)."""
-        a, b = sorted((RANKS.index(c[0]) for c in hole), reverse=True)
-        if not board:
-            if a == b:
-                return 0.5 + a / 24                       # 22 = 0.5 ... AA = 1.0
-            st = (a + b) / 24 * 0.6
-            if hole[0][1] == hole[1][1]:
-                st += 0.08
-            if a - b == 1:
-                st += 0.05
-            return st
-        score = best_hand(hole + board)[0]
-        cat = score[0]
-        if len(board) == 5 and best_hand(board)[0][0] >= cat:
-            return 0.25                                   # the board is doing all the work
-        if cat >= 4:
-            return 0.9
-        if cat == 3:
-            return 0.8
-        if cat == 2:
-            return 0.7
-        if cat == 1:
-            pair = score[1]
-            if pair in (a, b):
-                return 0.45 + pair / 12 * 0.2
-            return 0.25
-        return 0.12 + a / 12 * 0.1
+    # Bots play by equity: they deal the rest of the hand out a few hundred times against the
+    # players still in, and compare their chance of winning with the price of calling (pot odds).
+    # Each bot has a style picked from its id (tight, loose or aggressive), and they bluff a little.
+    STYLES = {
+        "tight": {"call": 0.06, "value": 0.68, "bluff": 0.04, "size": 0.6},
+        "loose": {"call": -0.04, "value": 0.72, "bluff": 0.08, "size": 0.55},
+        "aggro": {"call": 0.0, "value": 0.6, "bluff": 0.14, "size": 0.8},
+    }
+
+    def _style(self, s, i):
+        pid = s["seats"][i]
+        return self.STYLES[("tight", "loose", "aggro")[sum(map(ord, pid)) % 3]]
+
+    def _equity(self, hole, board, opponents, sims=220):
+        """Chance these hole cards win (ties count half) against `opponents` random hands."""
+        if opponents <= 0:
+            return 1.0
+        known = set(hole) | set(board)
+        rest = [r + u for r in RANKS for u in SUITS if r + u not in known]
+        need = 5 - len(board)
+        win = 0.0
+        for _ in range(sims):
+            draw = random.sample(rest, need + 2 * opponents)
+            full = board + draw[:need]
+            mine = best_hand(hole + full)[0]
+            best_opp = max(best_hand(draw[need + 2 * k: need + 2 * k + 2] + full)[0] for k in range(opponents))
+            if mine > best_opp:
+                win += 1
+            elif mine == best_opp:
+                win += 0.5
+        return win / sims
 
     def bot_move(self, room, s, i):
         owe = max(0, s["to_call"] - s["bet"][i])
         stack = s["chips"][i]
         pot = sum(s["put"])
         big = s["big"]
-        st = self._strength(s["hands"][i], s["board"]) + random.uniform(-0.05, 0.05)
+        style = self._style(s, i)
+        opps = sum(1 for j in range(len(s["seats"])) if j != i and not s["folded"][j])
+        eq = self._equity(s["hands"][i], s["board"], opps, sims=max(70, 440 // (opps + 1))) + random.uniform(-0.03, 0.03)
+        # What a fair share would be against this many players: 1 / (players in the hand).
+        fair = 1 / (opps + 1)
         blocked = bool(s.get("no_reraise")) and i in s["no_reraise"] and s["acted"][i]
         can_raise = stack > owe and not blocked
         r = random.random()
 
         def raise_by(frac):
-            target = s["to_call"] + max(s["min_raise"], int(pot * frac))
+            target = s["to_call"] + max(s["min_raise"], int(max(pot, big * 2) * frac))
             step = max(1, big // 2)
             target = -(-target // step) * step
             if target >= s["bet"][i] + stack:
@@ -354,26 +385,25 @@ class Poker(SeatedGame):
         def passive():
             return self.play(room, s, i, "check" if owe == 0 else "call", {})
 
-        if st >= 0.75:
-            if can_raise and r < 0.8:
-                return raise_by(0.75)
-            return passive()
-        if st >= 0.55:
-            if owe == 0:
-                return raise_by(0.5) if can_raise and r < 0.5 else passive()
-            if owe <= max(pot * 0.75, big * 3):
-                return passive()
-            return self.play(room, s, i, "fold", {})
-        if st >= 0.35:
-            if owe == 0:
-                return raise_by(0.4) if can_raise and r < 0.15 else passive()
-            if owe <= max(big, pot * 0.35):
-                return passive()
-            return self.play(room, s, i, "fold", {})
+        # Strong: raise for value (mostly), sometimes slow-play.
+        if eq >= max(style["value"], fair * 1.9) and can_raise and r < 0.8:
+            return raise_by(style["size"] + (0.3 if eq > 0.85 else 0))
+        price = owe / (pot + owe) if owe else 0
         if owe == 0:
+            if can_raise and eq >= max(0.5, fair * 1.4) and r < 0.55:
+                return raise_by(style["size"] * 0.75)
+            if can_raise and s["street"] != "preflop" and r < style["bluff"]:
+                return raise_by(0.5)                          # a bluff
             return passive()
-        if s["street"] == "preflop" and owe <= big // 2:
+        # Facing a bet: call when the chance of winning beats the price (with a style margin).
+        # Huge bets relative to the stack want a bit more.
+        margin = style["call"] + (0.08 if owe > stack * 0.5 else 0)
+        if eq >= price + margin:
+            if can_raise and eq >= max(0.55, fair * 1.6) and r < 0.35:
+                return raise_by(style["size"])
             return passive()
+        if s["street"] == "preflop" and owe <= big // 2 and eq > 0.25:
+            return passive()                                  # complete the small blind with anything playable
         return self.play(room, s, i, "fold", {})
 
     # ---- Actions ---------------------------------------------------------------------------
@@ -502,6 +532,7 @@ class Poker(SeatedGame):
             "sb": s.get("sb"), "bb": s.get("bb"), "street": s["street"], "phase": s["phase"],
             "pot": sum(s["put"]), "pots": [p["amount"] for p in live_pots], "toCall": s["to_call"],
             "big": s["big"], "handNo": s["hand"], "results": s["results"], "me": me,
+            "pstats": s.get("pstats") if s["over"] else None,
             "nextIn": max(0, round(s["next_at"] - time.time(), 1)) if s["phase"] == "between" and s["next_at"] else None,
         }
 

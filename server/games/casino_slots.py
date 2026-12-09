@@ -74,7 +74,7 @@ class Slots(CasinoTable):
         last = s["spins"].get(pid)
         if last and time.time() - last["at"] < 1.2:
             return "The reels are still spinning."
-        if not wallet.take(pid, bet):
+        if not wallet.take(pid, bet, game=self.id):
             return f"You haven't got {money(bet)}. You have {money(wallet.balance(pid))}."
         wallet.jackpot_add(bet * JACKPOT_CUT, JACKPOT_SEED)
         grid = spin_grid()
@@ -90,7 +90,7 @@ class Slots(CasinoTable):
                            "jackpot": jackpot, "at": time.time()}
         name = self.name_of(room, pid)
         if total:
-            wallet.give(pid, total, bet)
+            wallet.give(pid, total, bet, game=self.id)
         if jackpot:
             wallet.shout(pid, self.name, "hitting THE JACKPOT", jackpot)
             self._log(s, f"JACKPOT! {name} wins {money(jackpot)}!", "win")

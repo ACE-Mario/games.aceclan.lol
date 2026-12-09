@@ -255,3 +255,15 @@ body:not(.in-stage) .cq-stage { --bs: min(80vw, 600px); }
   .cq-token, .cube, .cube.rolling { transition: none; }
   .cq-token.turn, .cq-token.hop, .cq-tray, .cq-sq.opt .cq-face, .cq-card.fresh { animation: none; }
 }
+
+/* Play-along stars and the end-of-game table */
+.crowns li .along { margin-left: 6px; font: 600 .75rem/1 var(--font, inherit); color: #f2d27a; letter-spacing: 0; }
+.cq-summary { width: 100%; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); overflow: auto; min-height: 0; }
+.cq-summary[hidden] { display: none; }
+.cq-summary h3 { margin: 0 0 6px; font: 700 .9rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); }
+.cq-summary table { width: 100%; border-collapse: collapse; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.cq-summary th, .cq-summary td { padding: 3px 2px; text-align: center; }
+.cq-summary thead svg { width: 14px; height: 14px; fill: var(--c); }
+.cq-summary tbody th { text-align: left; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cq-summary td.perfect { color: #69db7c; font-weight: 700; }
+.cq-summary tr.won th { color: var(--gold); }
