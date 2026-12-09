@@ -38,6 +38,7 @@ export default {
     const engine = () => window.hangout;
 
     // ---- State ---------------------------------------------------------------------------------------------------
+    const dm0 = new THREE.Object3D();
     const N = {
       inside: false, code: null, by: "", sock: null, v: null, err: "",
       frame: null, ready: false, full: false, auto: false, autoKey: "", tainted: false,
@@ -46,15 +47,15 @@ export default {
     };
 
     // ---- The shell ---------------------------------------------------------------------------------------------------
-    kit.sky("#07060b");
+    kit.sky("#140e0b");
     if (kit.music) kit.music("off");                      // the dubs are the sound in here
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.55, metalness: 0.05 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: fabric(THREE, "#1d1726", "#241c31"), roughness: 0.95 }), ceiling: "#0a080e", trim: "#3b2b52", shine: 0.16 });
-    kit.light({ type: "hemi", color: "#d6c8ff", ground: "#1c1222", intensity: mobile ? 2.0 : 1.45 });
+      wallMaterial: new THREE.MeshStandardMaterial({ map: fabric(THREE, "#2a201b", "#322620"), roughness: 0.95 }), ceiling: "#0a080e", trim: "#3a2418", shine: 0.16 });
+    kit.light({ type: "hemi", color: "#ffe2c8", ground: "#24160e", intensity: mobile ? 2.0 : 1.45 });
     kit.light({ type: "sun", color: "#ffe2c4", intensity: 0.45, x: 7, y: 16, z: 12, target: [0, 0, -2], shadow: true, shadowSize: 16 });
     kit.light({ type: "point", color: "#e4ecff", intensity: 11, distance: 13, x: 0, y: BH - 0.5, z: -8.6, important: true });     // inside the booth
     kit.light({ type: "point", color: "#ffb47a", intensity: 16, distance: 20, x: 0, y: H - 1.2, z: 4.5, important: true });        // over the crowd
-    kit.light({ type: "point", color: "#b197fc", intensity: 9, distance: 12, x: 0, y: 6.6, z: GZ + 4.5 });                         // the booth front
+    kit.light({ type: "point", color: "#ffc58a", intensity: 8, distance: 12, x: 0, y: 6.6, z: GZ + 4.5 });                         // the booth front
     const glowL = kit.light({ type: "point", color: "#8899ff", intensity: 5, distance: 10, x: 0, y: SCREEN.y, z: SCREEN.z + 2.4 });
     kit.probe({ x: 0, y: 1.7, z: 2, intensity: 0.4 });
 
@@ -62,26 +63,32 @@ export default {
     kit.door({ to: back, id: "dubbooth.main", x: 0, z: SOUTH, facing: Math.PI, color: RED, label: back === "hallway" ? "Hallway" : "Lounge" });
     kit.spawn({ x: 0, z: SOUTH - 3, facing: Math.PI });
 
-    // Acoustic panels down the left wall of the room (the right wall has the posters)
-    for (const side of [-1]) for (let i = 0; i < 4; i++) {
+    // Wooden slat acoustic panels down the left wall of the room (the right wall has the posters): a dark felt back
+    // with oak slats over it, all the slats one instanced mesh
+    const slats = [];
+    for (let i = 0; i < 4; i++) {
       const z = -1 + i * 3.6;
-      kit.box({ x: side * (W / 2 - 0.1), z, y: 1.1, w: 0.12, d: 2.8, h: 3.6, color: i % 2 ? "#2a1f3a" : "#33264a", shadow: false });
-      kit.box({ x: side * (W / 2 - 0.17), z, y: 1.1, w: 0.02, d: 2.8, h: 0.04, color: "#4b3a66", shadow: false });
+      kit.box({ x: -(W / 2 - 0.08), z, y: 1.1, w: 0.08, d: 2.8, h: 3.6, color: "#1a1412", shadow: false });
+      for (let k = 0; k < 14; k++) slats.push([-(W / 2 - 0.15), 2.9, z - 1.3 + k * 0.2]);
     }
+    const slatMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 3.6, 0.1), kit.mat("#8a5e38", { roughness: 0.8 }), slats.length);
+    slats.forEach(([x, y, z], i) => { dm0.position.set(x, y, z); dm0.updateMatrix(); slatMesh.setMatrixAt(i, dm0.matrix); });
+    slatMesh.computeBoundingSphere();
+    kit.add(slatMesh);
 
     // ---- The booth -------------------------------------------------------------------------------------------------
-    const boothWall = kit.mat("#2a2236", { roughness: 0.9 });
-    const boothTrim = kit.mat("#14101c", { roughness: 0.5, metalness: 0.4 });
+    const boothWall = kit.mat("#3a2c24", { roughness: 0.9 });
+    const boothTrim = kit.mat("#1a120e", { roughness: 0.5, metalness: 0.4 });
     const steel = kit.mat("#2b2b33", { metalness: 0.75, roughness: 0.35 });
     const depth = GZ - NORTH;                              // 8 m deep
     const midZ = (GZ + NORTH) / 2;
     // side walls (0.3 thick), roof slab, floor carpet
     for (const s of [-1, 1]) kit.box({ x: s * (BX + 0.15), z: midZ, w: 0.3, d: depth, h: BH + 0.3, material: boothWall, solid: true, camera: true });
     kit.box({ x: 0, z: midZ + 0.08, y: BH, w: BX * 2 + 0.6, d: depth + 0.16, h: 0.3, material: boothTrim });
-    kit.rug({ x: 0, z: midZ, w: BX * 2 - 0.1, d: depth - 0.1, color: "#191422", matOpts: { roughness: 1 } });
-    kit.rug({ x: 0, z: (MICS[0].z + STAND_Z) / 2 + 0.1, y: 0.004, w: 13.4, d: 2.6, color: "#2c1f3d", matOpts: { roughness: 1 } });
+    kit.rug({ x: 0, z: midZ, w: BX * 2 - 0.1, d: depth - 0.1, color: "#221a16", matOpts: { roughness: 1 } });
+    kit.rug({ x: 0, z: (MICS[0].z + STAND_Z) / 2 + 0.1, y: 0.004, w: 13.4, d: 2.6, color: "#3a2418", matOpts: { roughness: 1 } });
     // ceiling light panels inside (soft, steady)
-    for (const x of [-4, 0, 4]) kit.box({ x, z: -8.4, y: BH - 0.06, w: 2.4, d: 0.9, h: 0.05, material: kit.glow("#c9d3ff", 0.28), shadow: false });
+    for (const x of [-4, 0, 4]) kit.box({ x, z: -8.4, y: BH - 0.06, w: 2.4, d: 0.9, h: 0.05, material: kit.glow("#ffe6c8", 0.3), shadow: false });
 
     // Foam: pyramids on the inside of the side walls and either side of the screen (one instanced mesh)
     const foam = [];
@@ -100,7 +107,7 @@ export default {
       dm.position.set(f.x, f.y, f.z); dm.rotation.set(0, f.ry, 0); dm.updateMatrix();
       foamMesh.setMatrixAt(i, dm.matrix);
       const alt = (Math.round(f.y / T) + Math.round((f.z + f.x) / T)) % 2;
-      foamMesh.setColorAt(i, fc.set(alt ? "#2b2140" : "#231a35"));
+      foamMesh.setColorAt(i, fc.set(alt ? "#302824" : "#28211d"));
     });
     foamMesh.receiveShadow = true;
     kit.add(foamMesh);
@@ -134,7 +141,7 @@ export default {
     // header over the glass
     kit.box({ x: 0, z: GZ + 0.02, y: GLASS_TOP, w: BX * 2 + 0.6, d: 0.42, h: BH + 0.3 - GLASS_TOP, material: boothTrim });
     // LED strip under the header and along the kick plates (steady)
-    const strip = new THREE.MeshBasicMaterial({ color: "#7c5cff", toneMapped: false });
+    const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffb46a").multiplyScalar(0.7), toneMapped: false });
     kit.box({ x: 0, z: GZ + 0.235, y: GLASS_TOP - 0.03, w: BX * 2 + 0.5, d: 0.03, h: 0.03, material: strip, shadow: false });
     // the sliding door, parked behind the right-hand pane
     const doorLeaf = new THREE.Group();
@@ -203,16 +210,16 @@ export default {
     for (const s of [-1, 1]) {
       const x = s * 10.4, z = -4.4;
       kit.box({ x, z, w: 0.9, d: 0.8, h: 0.5, material: boothTrim, solid: true });
-      kit.prop("speaker", { x, z, y: 0.5, ry: s * -0.35, scale: 3.4, colors: { wood: "#1b1622", metalMedium: "#3a3542" }, block: { w: 0.9, d: 0.8, h: 1.9 } });
+      kit.prop("speaker", { x, z, y: 0.5, ry: s * -0.35, scale: 3.4, colors: { wood: "#1e1612", metalMedium: "#3a322c" }, block: { w: 0.9, d: 0.8, h: 1.9 } });
     }
 
     // ---- The crowd: three tiers of seats facing the glass -------------------------------------------------------------
-    const seatMat = kit.mat("#4c2a7a", { roughness: 0.9 }), seatFrame = kit.mat("#1b1424"), riserMat = kit.mat("#221a2e", { roughness: 0.85 });
+    const seatMat = kit.mat("#7a2e24", { roughness: 0.9 }), seatFrame = kit.mat("#1e1410"), riserMat = kit.mat("#2e221c", { roughness: 0.85 });
     const spots = [];
     ROWS.forEach((r, ri) => {
       if (r.h > 0) {
         kit.box({ x: 0, z: r.z + 0.05, w: 12.4, d: 2.3, h: r.h, material: riserMat, solid: true });
-        kit.box({ x: 0, z: r.z - 1.12, y: r.h - 0.04, w: 12.4, d: 0.05, h: 0.05, material: kit.glow("#7c5cff", 0.9), shadow: false });   // step edge light
+        kit.box({ x: 0, z: r.z - 1.12, y: r.h - 0.04, w: 12.4, d: 0.05, h: 0.05, material: kit.glow("#ffb46a", 0.6), shadow: false });   // step edge light
       }
       const n = 10;
       for (let i = 0; i < n; i++) spots.push({ x: -4.5 + i, z: r.z, y: r.h, ri });
@@ -227,18 +234,21 @@ export default {
     kit.block({ x: 0, z: RZ, w: 12.4, d: 0.12, h: 1.8 });
 
     // ---- The green room corner (right) and a records wall (left) ------------------------------------------------------
-    kit.rug({ x: 9.8, z: 4.2, w: 3.6, d: 5.2, color: "#2b1d3d" });
-    kit.prop("loungeSofa", { x: 11.2, z: 4.2, ry: -Math.PI / 2, colors: { carpet: "#5b3fb5", wood: "#2a1f44" }, block: { w: 1.6, d: 3.2, h: 0.9 } });
-    kit.prop("tableCoffee", { x: 9.6, z: 4.2, ry: Math.PI / 2, colors: { wood: "#3a2a52" }, block: { w: 1.0, d: 1.6, h: 0.5 } });
-    kit.prop("pottedPlant", { x: 11.2, z: 1.3, colors: { wood: "#2a1f44", woodDark: "#1b1424" }, block: { w: 0.7, d: 0.7, h: 1.4 } });
+    kit.rug({ x: 9.8, z: 4.2, w: 3.6, d: 5.2, color: "#3a2a1e" });
+    kit.prop("loungeSofa", { x: 11.2, z: 4.2, ry: -Math.PI / 2, colors: { carpet: "#8a5a2a", wood: "#2a1c14" }, block: { w: 1.6, d: 3.2, h: 0.9 } });
+    kit.prop("tableCoffee", { x: 9.6, z: 4.2, ry: Math.PI / 2, colors: { wood: "#3a2a1c" }, block: { w: 1.0, d: 1.6, h: 0.5 } });
+    kit.prop("pottedPlant", { x: 11.2, z: 1.3, colors: { wood: "#2a1c14", woodDark: "#1e1410" }, block: { w: 0.7, d: 0.7, h: 1.4 } });
     kit.prop("lampRoundFloor", { x: 11.3, z: 7.1, colors: { metal: "#2b2b33" }, block: { w: 0.6, d: 0.6, h: 2 } });
-    kit.prop("pottedPlant", { x: -11.2, z: 9.5, colors: { wood: "#2a1f44", woodDark: "#1b1424" }, block: { w: 0.7, d: 0.7, h: 1.4 } });
-    kit.prop("bookcaseOpen", { x: -11.45, z: 4.2, ry: Math.PI / 2, colors: { wood: "#2a1f44" }, block: { w: 0.6, d: 2.0, h: 2.2 } });
-    kit.prop("plantSmall2", { x: 9.6, z: 3.7, y: 0.42, colors: { wood: "#2a1f44" } });
+    kit.prop("pottedPlant", { x: -11.2, z: 9.5, colors: { wood: "#2a1c14", woodDark: "#1e1410" }, block: { w: 0.7, d: 0.7, h: 1.4 } });
+    kit.prop("bookcaseOpen", { x: -11.45, z: 4.2, ry: Math.PI / 2, colors: { wood: "#2a1c14" }, block: { w: 0.6, d: 2.0, h: 2.2 } });
+    kit.prop("plantSmall2", { x: 9.6, z: 3.7, y: 0.42, colors: { wood: "#2a1c14" } });
     // posters of the ACE original scenes on the right wall
     scenePosters(kit, boothTrim);
     // the neon over the room door, on the inside
-    kit.neon({ text: "DUB OFF", color: RED, x: 0, y: 5.1, z: SOUTH - 0.22, ry: Math.PI, w: 3.6, h: 0.8, size: 150, light: false });
+    kit.sign({ text: "DUB OFF", sub: "Quiet please while we record", x: 0, y: 5.3, z: SOUTH, ry: Math.PI, w: 3.6, h: 0.9, accent: RED, style: "plaque" });
+    // Dec 9: a listening bar by the door (stools, headphones, a record player) and gold records on the wall
+    listeningBar(kit, -6.4, SOUTH - 0.5);
+    goldRecords(kit, 6.2, SOUTH - 0.1);
 
     // ---- The HUD ------------------------------------------------------------------------------------------------------
     css();
@@ -914,6 +924,66 @@ function fit(g, text, x, y, maxW, px) {
 
 // A boom mic stand: round base, pole, an arm out to the mic, a pop filter, headphones on a hook, and a name plate hung
 // above it (facing out through the glass) with a tally lamp: steady red while its dubber records, green once done.
+// ---- Dec 9 set dressing -----------------------------------------------------------------------------------------------
+// A counter along the south wall with three stools, headphones on stands, a record player and a shelf of records.
+function listeningBar(kit, x, z) {
+  const { THREE } = kit;
+  const wood = kit.mat("#4a2e1c", { roughness: 0.8 }), dark = kit.mat("#1e1410"), brass = kit.mat("#b88a3e", { metalness: 0.35, roughness: 0.5 });
+  kit.box({ x, z, w: 4.2, d: 0.6, h: 1.05, material: wood, solid: true });
+  kit.box({ x, z: z - 0.05, y: 1.05, w: 4.4, d: 0.75, h: 0.06, material: dark });
+  kit.box({ x, z: z - 0.31, y: 0.12, w: 4.15, d: 0.02, h: 0.04, material: brass, shadow: false });
+  // record player
+  kit.box({ x: x - 1.5, z, y: 1.11, w: 0.55, d: 0.42, h: 0.1, color: "#3a2418" });
+  kit.cyl({ x: x - 1.55, z, y: 1.21, r: 0.16, h: 0.015, sides: 24, color: "#0c0a0a", shadow: false });
+  kit.cyl({ x: x - 1.55, z, y: 1.225, r: 0.05, h: 0.004, sides: 16, color: "#ff3b4f", shadow: false });
+  // headphones on little stands
+  for (const dx of [-0.4, 0.4, 1.2]) {
+    kit.cyl({ x: x + dx, z: z - 0.05, y: 1.11, r: 0.07, h: 0.02, color: "#1e1410", shadow: false });
+    kit.cyl({ x: x + dx, z: z - 0.05, y: 1.13, r: 0.015, h: 0.28, color: "#1e1410", shadow: false });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 6, 16, Math.PI), kit.mat("#2b2b33"));
+    band.position.set(x + dx, 1.42, z - 0.05);
+    kit.add(band);
+    for (const s of [-1, 1]) kit.box({ x: x + dx + s * 0.1, z: z - 0.05, y: 1.28, w: 0.05, d: 0.1, h: 0.12, color: "#3a3230", shadow: false });
+  }
+  // a shelf of records on the wall above
+  kit.box({ x, z: SOUTH - 0.14, y: 1.9, w: 3.6, d: 0.28, h: 0.04, material: dark });
+  const sleeves = [], cols = ["#c0392b", "#e0b04a", "#2f6b8a", "#efe3c8", "#3a6b3a", "#7a2e24"].map(c => new THREE.Color(c));
+  for (let i = 0; i < 40; i++) sleeves.push(i);
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.31, 0.26), kit.mat("#ffffff"), sleeves.length), o = new THREE.Object3D();
+  sleeves.forEach(i => { o.position.set(x - 1.7 + i * 0.085, 2.1, SOUTH - 0.15); o.rotation.z = (i % 7 === 3) ? 0.25 : 0; o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, cols[(i * 5) % cols.length]); });
+  im.computeBoundingSphere();
+  kit.add(im);
+  // stools facing the counter
+  for (const dx of [-1.1, 0, 1.1]) {
+    kit.cyl({ x: x + dx, z: z - 0.95, r: 0.03, h: 0.7, color: "#2b2b33", shadow: false });
+    kit.cyl({ x: x + dx, z: z - 0.95, r: 0.2, h: 0.02, color: "#2b2b33", shadow: false });
+    kit.cyl({ x: x + dx, z: z - 0.95, y: 0.7, r: 0.2, h: 0.08, color: "#7a2e24" });
+    kit.seat({ x: x + dx, z: z - 0.95, h: 0.78, facing: 0, label: "Sit at the listening bar" });
+  }
+  kit.use({ x: x + 0.4, z: z - 1.7, r: 1.0, label: "Put on headphones", onUse: () => { kit.emote("dance"); kit.toast("🎧 Warming up your ears for the premiere."); } });
+}
+// Three framed gold records on the wall, for the clan's best dubs.
+function goldRecords(kit, x, z) {
+  const labels = ["BEST DUB", "MOST LAUGHS", "CROWD FAVOURITE"];
+  labels.forEach((t, i) => {
+    const fx = x - 1.6 + i * 1.6;
+    kit.box({ x: fx, z: z - 0.02, y: 1.7, w: 1.2, d: 0.06, h: 1.5, color: "#1e1410", shadow: false });
+    kit.canvas({ w: 1.06, h: 1.36, x: fx, y: 2.45, z: z - 0.06, ry: Math.PI, px: 280, lit: true, draw(c, w, h) {
+      c.fillStyle = "#2a1c14"; c.fillRect(0, 0, w, h);
+      const cx = w / 2, cy = h * 0.42, r = w * 0.38;
+      const g = c.createRadialGradient(cx - r * 0.3, cy - r * 0.3, 4, cx, cy, r);
+      g.addColorStop(0, "#f6e0a0"); g.addColorStop(0.6, "#c89b3c"); g.addColorStop(1, "#8a6420");
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill();
+      c.strokeStyle = "rgba(90,60,20,.35)"; c.lineWidth = 1;
+      for (let k = 0.45; k < 1; k += 0.06) { c.beginPath(); c.arc(cx, cy, r * k, 0, 7); c.stroke(); }
+      c.fillStyle = "#ff3b4f"; c.beginPath(); c.arc(cx, cy, r * 0.3, 0, 7); c.fill();
+      c.fillStyle = "#1e1410"; c.beginPath(); c.arc(cx, cy, 5, 0, 7); c.fill();
+      c.fillStyle = "#f3d9a4"; c.font = "700 26px Rajdhani, sans-serif"; c.textAlign = "center"; c.fillText(t, cx, h * 0.86);
+      c.font = "600 15px system-ui"; c.fillStyle = "#c9a15a"; c.fillText("ACE DUB OFF", cx, h * 0.94);
+    } });
+  });
+}
+
 function micStand(kit, x, z, i, steel) {
   const { THREE } = kit;
   const g = new THREE.Group();
@@ -942,9 +1012,9 @@ function micStand(kit, x, z, i, steel) {
   // headphones on a hook on the pole
   add(new THREE.BoxGeometry(0.03, 0.02, 0.08), steel, 0, 1.18, 0.04);
   add(new THREE.TorusGeometry(0.09, 0.012, 6, 16, Math.PI), black, 0, 1.12, 0.08, 0, Math.PI / 2, 0);
-  for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), kit.mat("#3b2b52"), 0, 1.06, 0.08 + s * 0.09, Math.PI / 2);
+  for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), kit.mat("#3a2a1c"), 0, 1.06, 0.08 + s * 0.09, Math.PI / 2);
   // a floor mark where the dubber stands
-  const mark = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.33, 32), new THREE.MeshBasicMaterial({ color: "#7c5cff", transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false }));
+  const mark = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.33, 32), new THREE.MeshBasicMaterial({ color: "#ffb46a", transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false }));
   mark.rotation.x = -Math.PI / 2;
   mark.position.set(0, 0.012, STAND_Z - z);
   g.add(mark);
@@ -1004,7 +1074,7 @@ function micStand(kit, x, z, i, steel) {
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.07, 14), lampMat);
   lamp.position.set(0, PH / 2 + 0.06, 0);
   plate.add(lamp);
-  const want = new THREE.Color("#2a2230"), idleMark = new THREE.Color("#7c5cff");
+  const want = new THREE.Color("#2a2230"), idleMark = new THREE.Color("#ffb46a");
   return {
     hit,
     use: null,
@@ -1052,7 +1122,7 @@ function mixingDesk(kit, x, z, ry, steel, drawMeters, drawMonitor) {
   };
   inst(new THREE.BoxGeometry(0.018, 0.01, 0.3), kit.mat("#09080c"), slots);
   inst(new THREE.BoxGeometry(0.06, 0.035, 0.035), kit.mat("#d9d4e6", { roughness: 0.4 }), caps);
-  inst(new THREE.CylinderGeometry(0.018, 0.02, 0.03, 10), kit.mat("#4b3a66", { roughness: 0.4 }), knobs);
+  inst(new THREE.CylinderGeometry(0.018, 0.02, 0.03, 10), kit.mat("#8a6a3a", { roughness: 0.4 }), knobs);
   // meter bridge screen
   const meters = kit.canvas({ w: DW - 0.3, h: 0.3, px: 700, x: 0, y: 0, z: 0, draw: (c, w, h) => drawMeters(c, w, h) });
   meters.mesh.removeFromParent();
@@ -1068,8 +1138,8 @@ function mixingDesk(kit, x, z, ry, steel, drawMeters, drawMonitor) {
   // the producer's chair
   add(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 16), kit.mat("#141218"), 0, 0.03, 1.0);
   add(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), steel, 0, 0.27, 1.0);
-  add(new THREE.BoxGeometry(0.52, 0.1, 0.5), kit.mat("#4c2a7a", { roughness: 0.9 }), 0, 0.52, 1.0);
-  add(new THREE.BoxGeometry(0.5, 0.56, 0.08), kit.mat("#4c2a7a", { roughness: 0.9 }), 0, 0.86, 1.27);
+  add(new THREE.BoxGeometry(0.52, 0.1, 0.5), kit.mat("#7a2e24", { roughness: 0.9 }), 0, 0.52, 1.0);
+  add(new THREE.BoxGeometry(0.5, 0.56, 0.08), kit.mat("#7a2e24", { roughness: 0.9 }), 0, 0.86, 1.27);
   // what you can't walk through: the desk (as a rotated block isn't supported, a box round it)
   const c = Math.cos(ry), s = Math.sin(ry);
   const corners = [[-DW / 2, -0.5], [DW / 2, -0.5], [-DW / 2, 0.5], [DW / 2, 0.5]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
