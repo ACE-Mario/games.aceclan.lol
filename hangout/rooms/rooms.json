@@ -4,9 +4,9 @@
   "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
     { "id": "lounge", "name": "Lounge", "hall": false },
-    { "id": "arcade", "name": "Arcade", "hall": false },
+    { "id": "arcade", "name": "Arcade", "v": "20261209acr", "hall": false },
     { "id": "trophies", "name": "Trophy Room", "hall": false },
-    { "id": "casino", "name": "Casino", "v": "20261208p", "hall": false },
+    { "id": "casino", "name": "Casino", "v": "20261209acr", "hall": false },
     { "id": "hallway", "name": "Hallway", "v": "20261206a", "hall": false },
     { "id": "cinema", "name": "Cinema", "v": "20261207obs" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261208p" },
@@ -17,6 +17,6 @@
     { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261208pt" },
     { "id": "townsquare", "name": "Town of ACE Square", "v": "20261208gl" },
     { "id": "chessroom", "name": "Chess Room", "v": "20261208a" },
-    { "id": "cardroom", "name": "Card Room", "v": "20261208a" }
+    { "id": "cardroom", "name": "Card Room", "v": "20261209acr" }
   ]
 }
