@@ -1,16 +1,20 @@
 // ACE Mini: builds the day's 5x5 crossword from words.txt. Everyone gets the same grid because the
 // word order comes from the day's random numbers. Used by the page and by tests in Node.
 //
-//   AceMini.parse(text)              -> [{ word, clue }]
+//   AceMini.parse(text, day)         -> [{ word, clue }]   (lines after "@from N" only count from puzzle N on)
 //   AceMini.build(words, rng)        -> { size, cells, entries: [{ num, dir, row, col, word, clue }] }
 (function (root) {
   "use strict";
   const SIZE = 5, TRIES = 400;
 
-  function parse(text) {
+  function parse(text, day = Infinity) {
     const out = [], seen = new Set();
+    let from = 0;
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim() || line.trim().startsWith("#")) continue;
+      const at = /^@from\s+(\d+)/.exec(line.trim());
+      if (at) { from = +at[1]; continue; }
+      if (day < from) continue;
       const [w, ...rest] = line.split("|");
       const word = w.trim().toUpperCase(), clue = rest.join("|").trim();
       if (/^[A-Z]{3,5}$/.test(word) && clue && !seen.has(word)) { seen.add(word); out.push({ word, clue }); }

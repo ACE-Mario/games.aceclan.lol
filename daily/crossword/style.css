@@ -46,3 +46,33 @@
 .end .row { display: flex; gap: 8px; justify-content: center; }
 .how { color: var(--muted); }
 .how summary { cursor: pointer; font-family: var(--display); font-weight: 700; letter-spacing: 1px; }
+
+/* Dec 9 upgrade: clue arrows, auto-check, filled clues, phone keyboard. */
+.top h1 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.top h1 .dk-tools { margin-left: auto; align-self: center; }
+.bar { align-items: center; gap: 10px; }
+.auto { display: inline-flex; align-items: center; gap: 6px; font: 600 .85rem/1 var(--body); letter-spacing: 0; color: var(--muted); cursor: pointer; margin-left: auto; }
+.auto input { accent-color: var(--accent); width: 16px; height: 16px; }
+.clue-row { display: grid; grid-template-columns: 40px 1fr 40px; gap: 6px; align-items: stretch; }
+.clue-row .nav { border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); color: var(--text); font: 700 1.5rem/1 var(--display); cursor: pointer; }
+.clue-row .nav:hover { border-color: var(--accent); }
+.clue-now { cursor: pointer; display: flex; align-items: center; }
+.clues li.full span { color: var(--muted); }
+.grid .sq.wrong { background: #ffd9dc; }
+.grid .sq input { transition: transform .1s; }
+.keypad { display: flex; flex-direction: column; gap: 6px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.keypad div { display: flex; gap: 4px; justify-content: center; }
+.keypad button {
+  flex: 1 1 0; max-width: 42px; height: 48px; border: 0; border-radius: 6px; background: var(--card2); color: var(--text);
+  font: 700 1.15rem/1 var(--display); cursor: pointer; padding: 0;
+}
+.keypad button.wide { max-width: 62px; flex-grow: 1.5; background: color-mix(in srgb, var(--accent) 25%, var(--card2)); }
+.keypad button:active { background: var(--accent); color: #12131a; }
+.end .row { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .play { padding: 12px; }
+  .clue-row { grid-template-columns: 34px 1fr 34px; }
+}
+.clue-now b { white-space: nowrap; }
+.keypad { position: sticky; bottom: 0; z-index: 5; margin: 0 -12px -12px; padding: 8px 6px max(8px, env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+@media (pointer: coarse) { .grid { width: min(100%, 360px, 44svh); } }

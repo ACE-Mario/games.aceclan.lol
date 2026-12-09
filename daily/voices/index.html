@@ -11,7 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../shared/site.css?v=20261119">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261119">
-<link rel="stylesheet" href="style.css?v=20261123">
+<link rel="stylesheet" href="../kit/kit.css?v=20261209">
+<link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body>
 <header class="sitebar">
@@ -31,13 +32,18 @@
   </section>
 
   <section id="play" class="play" aria-live="polite"><p class="muted">Loading…</p></section>
+  <section id="history" class="history" hidden></section>
 
   <details class="how">
     <summary>How to play</summary>
     <ul>
       <li>Press play (as often as you like), then type a champion.</li>
       <li>Three guesses a sound, with a hint after each miss. Stuck? <b>Show me</b> gives the answer.</li>
+      <li><b>Choices</b> gives you four champions to pick from instead, with one go. Keys 1 to 4 pick.</li>
+      <li>Every right answer adds to your streak; a miss or Show me ends it. Type it and Choices keep their own streaks. 📊 Stats shows them.</li>
+      <li>Keys: P or Space plays the sound, Enter or N moves on to the next one.</li>
       <li>Untick the kinds of sound you don't want. Headphones help with the quiet ones.</li>
+      <li>Everything you heard this visit is listed under the game, so you can hear it again.</li>
     </ul>
   </details>
 </main>
@@ -46,6 +52,8 @@
 
 <script src="../../shared/paths.js?v=20261208"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
-<script src="voices.js?v=20261123"></script>
+<script src="../../shared/day.js?v=20261119"></script>
+<script src="../kit/kit.js?v=20261209"></script>
+<script src="voices.js?v=20261209"></script>
 </body>
 </html>

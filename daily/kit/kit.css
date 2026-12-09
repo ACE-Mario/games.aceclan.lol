@@ -1,0 +1,85 @@
+/* Shared extras for the daily games: Stats / Past buttons, dialogs, practice banner, today's dailies strip. */
+.dk-tools { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.dk-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  background: var(--card2); border: 1px solid var(--line); color: var(--text);
+  font: 700 .9rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase;
+}
+.dk-btn:hover { border-color: var(--accent); }
+@media (max-width: 420px) { .dk-btn span { display: none; } }
+
+.dk-dialog {
+  width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border-radius: 14px;
+  background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  animation: dk-pop .22s cubic-bezier(.2,1.3,.4,1);
+}
+.dk-dialog::backdrop { background: rgba(5, 6, 10, .7); backdrop-filter: blur(3px); }
+@keyframes dk-pop { from { transform: scale(.92); opacity: 0; } }
+.dk-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 0; margin: 0; }
+.dk-head h2 { margin: 0; font-size: 1.5rem; letter-spacing: 1px; }
+.dk-x { background: none; border: 0; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 6px; }
+.dk-x:hover { color: var(--text); }
+.dk-body { padding: 6px 18px 18px; }
+.dk-body h3 { margin: 16px 0 8px; font-size: 1rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.dk-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 8px; margin-top: 8px; }
+.dk-nums div { background: var(--bg2); border-radius: 10px; padding: 10px 6px; text-align: center; }
+.dk-nums b { display: block; font: 700 1.6rem/1 var(--display); color: var(--gold); }
+.dk-nums span { font-size: .78rem; color: var(--muted); }
+@media (max-width: 420px) { .dk-nums { grid-template-columns: repeat(5, 1fr); gap: 5px; } .dk-nums div { padding: 8px 2px; } .dk-nums b { font-size: 1.3rem; } .dk-nums span { font-size: .68rem; display: block; line-height: 1.2; } }
+.dk-bars { display: flex; flex-direction: column; gap: 4px; }
+.dk-bar { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; font-size: .85rem; }
+.dk-bar span { color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-bar i {
+  width: var(--w); min-width: 22px; padding: 2px 6px; border-radius: 4px; background: var(--card2); font-style: normal;
+  text-align: right; font-weight: 700; transition: width .5s; animation: dk-grow .6s ease-out;
+}
+.dk-bar.me i { background: var(--accent); color: #12131a; }
+@keyframes dk-grow { from { width: 0; } }
+.dk-cal { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+.dk-cal i, .dk-key i { display: block; aspect-ratio: 1; border-radius: 4px; background: var(--bg2); border: 1px solid var(--line); }
+.dk-key { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.dk-key i { display: inline-block; width: 12px; margin-left: 6px; }
+.dk-cal .won, .dk-key .won { background: #3fbf7f; border-color: #3fbf7f; }
+.dk-cal .lost, .dk-key .lost { background: #d1515b; border-color: #d1515b; }
+.dk-cal .practice, .dk-key .practice { background: transparent; border: 2px dashed var(--accent); }
+.dk-cal .today { outline: 2px solid var(--gold); outline-offset: 1px; }
+.dk-past { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; max-height: 50vh; overflow: auto; padding: 2px; }
+.dk-past a {
+  display: block; padding: 9px 4px; text-align: center; border-radius: 8px; text-decoration: none; color: var(--text);
+  background: var(--bg2); border: 1px solid var(--line); font: 700 1rem/1 var(--display); letter-spacing: .5px;
+}
+.dk-past a:hover { border-color: var(--accent); }
+.dk-past a.won { border-color: #3fbf7f; box-shadow: inset 0 -3px 0 #3fbf7f; }
+.dk-past a.lost { border-color: #d1515b; box-shadow: inset 0 -3px 0 #d1515b; }
+.dk-past a.practice { border-style: dashed; }
+.dk-past a.here { background: var(--accent); color: #12131a; }
+
+.dk-practice {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+}
+
+.dk-strip { margin-top: 18px; text-align: left; }
+.dk-strip h3 { margin: 0 0 8px; font-size: .95rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.dk-strip > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.dk-strip a {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  padding: 10px 12px; border-radius: 10px; text-decoration: none; color: var(--text);
+  background: var(--card2); border: 1px solid var(--line); transition: transform .1s, border-color .15s;
+}
+.dk-strip a:hover { transform: translateY(-2px); border-color: var(--accent); }
+.dk-strip .ic { grid-row: span 2; font-size: 1.5rem; }
+.dk-strip b { font-family: var(--display); letter-spacing: 1px; }
+.dk-strip small { color: var(--muted); }
+.dk-strip a.s2 { border-color: color-mix(in srgb, #3fbf7f 50%, var(--line)); }
+.dk-strip a.s2 small { color: #3fbf7f; }
+.dk-strip a.s0 small { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .dk-dialog, .dk-bar i { animation: none; } }
+.stage-stats { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.stage-stats th { text-align: left; color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .5px; padding: 0 6px 4px; }
+.stage-stats td { padding: 5px 6px; border-top: 1px solid var(--line); white-space: nowrap; }
+.stage-stats td:first-child { width: 100%; white-space: normal; }
+.stage-stats .rate { display: inline-block; vertical-align: middle; width: 46px; height: 6px; margin-right: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, #3fbf7f var(--p), var(--card2) var(--p)); }
+.dk-tools .dk-btn span { color: inherit; }

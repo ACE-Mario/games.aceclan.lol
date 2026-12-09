@@ -42,7 +42,11 @@
   // On this PC (localhost) ?day=N shows puzzle N, for testing. The real site always uses today's puzzle.
   const TEST_DAY = LOCAL && +new URLSearchParams(location.search).get("day");
   if (REVEAL) serverAce = REVEAL.ace || null;
-  const DAY = REVEAL ? +REVEAL.day : TEST_DAY || await puzzleDay();
+  const TODAY = REVEAL ? +REVEAL.day : TEST_DAY || await puzzleDay();
+  // ?play=N plays an earlier puzzle as practice (never in Discord, never on the leaderboard). See ../kit/kit.js.
+  const KIT = !REVEAL && !ACT && window.AceDaily ? await window.AceDaily.day(() => TODAY) : null;
+  const PRACTICE = !!KIT?.practice;
+  const DAY = PRACTICE ? KIT.day : TODAY;
 
   const STAGES = [
     { key: "word", name: "Word", icon: "🔤", max: 6, until: 5 },
@@ -235,7 +239,7 @@
     const maps = DAY % 2 === 0 && data.maps.length;
     return { r, maps, answer: pick(maps ? data.maps : data.weapons, r) };
   }
-  const aceAnswer = () => (!TEST_DAY && data.clan.find(m => m.name === serverAce)) || pick(data.clan, rng(8));
+  const aceAnswer = () => (!TEST_DAY && !PRACTICE && data.clan.find(m => m.name === serverAce)) || pick(data.clan, rng(8));
 
   async function revealAll() {
     const out = [];
@@ -780,7 +784,7 @@
       const bar = r.solved ? "🟩".repeat(Math.max(1, Math.round(points(st, r) / 20))) : "🟥";
       return `${st.icon} ${r.solved ? `${r.guesses}/${st.max}` : "X/" + st.max} ${bar}`;
     });
-    return `ACEdle #${DAY}: ${total}/${MAX_POINTS}\n${lines.join("\n")}\nhttps://games.aceclan.lol/daily/acedle/`;
+    return `ACEdle #${DAY}${PRACTICE ? " (practice)" : ""}: ${total}/${MAX_POINTS}\n${lines.join("\n")}\nhttps://games.aceclan.lol/daily/acedle/`;
   }
 
   function finish() {
@@ -789,7 +793,9 @@
     const total = STAGES.reduce((a, st) => a + points(st, save.results[st.key]), 0);
     // Streaks: counted once per day.
     const stats = store.get("acedle-stats", { played: 0, streak: 0, best: 0, last: 0, totalPoints: 0 });
-    if (!save.counted) {
+    window.AceDaily?.record("acedle", DAY, runResult(save));
+    if (PRACTICE && !save.counted) { save.practiced = true; persist(); FX.sound("win"); }
+    if (!save.counted && !PRACTICE) {
       stats.streak = stats.last === DAY - 1 ? stats.streak + 1 : 1;
       stats.best = Math.max(stats.best, stats.streak);
       stats.played++;
@@ -807,8 +813,8 @@
       <ul class="breakdown">${STAGES.map(st => { const r = save.results[st.key];
         return `<li${canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="Look back at it"` : ""}><span>${st.icon} ${esc(st.name)} <span class="muted">${r.skipped ? "skipped" : r.solved ? `${r.guesses} of ${st.max} guesses${r.bonus && KEY_BONUS && st.key === "ability" ? ", key bonus" : ""}` : "missed"}</span></span><b>${points(st, r)}</b></li>`; }).join("")}</ul>
       <div class="streak"><span><b>${stats.streak}</b>day streak</span><span><b>${stats.best}</b>best streak</span><span><b>${stats.played}</b>runs played</span></div>
-      <div class="row"><button class="btn" type="button" id="share">Copy result</button><span class="note" id="shareNote"></span></div>
-      <div class="board">
+      <div class="row"><button class="btn" type="button" id="share">Copy result</button>${window.AceDaily ? `<button class="btn" type="button" id="statsBtn">📊 Your stats</button>` : ""}<span class="note" id="shareNote"></span></div>
+      ${PRACTICE ? `<p class="note">Practice run: past puzzles don't go on the leaderboard or count for streaks.</p>` : `<div class="board">
         <h3>Leaderboard <span class="tabs"><button type="button" data-t="today" class="on">Today</button><button type="button" data-t="all">All time</button></span></h3>
         <div class="row" id="submitRow" ${save.submitted ? "hidden" : ""}>
           <input id="name" maxlength="20" placeholder="Your name" value="${esc(name)}" aria-label="Your name for the leaderboard">
@@ -816,8 +822,11 @@
         </div>
         <p class="note" id="submitNote">${save.submitted ? `Your score is on the board as <b>${esc(save.name)}</b>.` : "Add your score to see where you rank."}</p>
         <div id="board"></div>
-      </div>
+      </div>`}
+      <div id="more"></div>
       <p class="countdown" id="countdown"></p>`;
+    if ($("statsBtn")) $("statsBtn").onclick = () => window.AceDaily.showStats(STATS_UI);
+    window.AceDaily?.strip($("more"), "acedle");
 
     $("share").onclick = async () => {
       const text = shareText(total);
@@ -825,6 +834,7 @@
       catch { $("shareNote").textContent = text; }
     };
 
+    if (PRACTICE) { tick(); return; }
     let tab = "today", board = null;
     const drawBoard = () => {
       if (!board) return;
@@ -882,14 +892,48 @@
     $("name")?.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
     loadBoard();
 
-    const tick = () => {
+    function tick() {
       const s = Math.max(0, Math.round((NEXT - Date.now()) / 1000));
       if (!s) { $("countdown").innerHTML = `A new ACEdle is out! <a href="">Play it</a>`; return; }
       $("countdown").textContent = `Next ACEdle in ${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s`;
       setTimeout(tick, 1000);
-    };
+    }
     tick();
   }
+
+  // ---- Stats (📊): every run kept in this browser, plus how you do on each stage ------------------------
+  function runResult(sv) {
+    const total = STAGES.reduce((a, st) => a + points(st, sv.results[st.key]), 0), pct = total / MAX_POINTS;
+    return { won: true, score: total, label: `${total} points`, bucket: pct >= 0.9 ? "90" : pct >= 0.75 ? "75" : pct >= 0.6 ? "60" : pct >= 0.4 ? "40" : "0" };
+  }
+  const STATS_UI = {
+    game: "acedle", title: "ACEdle", scoreLabel: "points", bucketTitle: "Runs by score", winWord: "played", loseWord: "missed", winLabel: "finished",
+    buckets: [{ key: "90", label: "90% or more" }, { key: "75", label: "75 to 89%" }, { key: "60", label: "60 to 74%" }, { key: "40", label: "40 to 59%" }, { key: "0", label: "under 40%" }],
+    extra: "A streak is days in a row with a finished run.",
+    // Each stage: how often you get it and how many guesses it takes, from every run saved here (practice too).
+    more() {
+      const all = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const m = /^acedle-day-(\d+)$/.exec(localStorage.key(i) || "");
+        if (!m) continue;
+        const sv = store.get(m[0], null);
+        for (const [k, r] of Object.entries(sv?.results || {})) {
+          if (r.skipped) continue;
+          const a = (all[k] ||= { played: 0, solved: 0, guesses: 0 });
+          a.played++;
+          if (r.solved) { a.solved++; a.guesses += r.guesses; }
+        }
+      }
+      const NAMES = { word: ["🔤", "Word"], champion: ["🛡️", "Champion"], lore: ["📜", "Lore"], ability: ["✨", "Ability"], emoji: ["😀", "Emoji"],
+        splash: ["🖼️", "Splash"], item: ["💰", "Item"], valagent: ["🕵️", "Agent"], agent: ["🎯", "Agent ability"], gear: ["🗺️", "Weapon or map"], ace: ["♠️", "Who's the ACE?"] };
+      const rows = Object.entries(all).filter(([k]) => NAMES[k]).map(([k, a]) => ({ k, ...a, rate: a.solved / a.played }))
+        .sort((x, y) => y.rate - x.rate || x.k.localeCompare(y.k));
+      if (!rows.length) return "";
+      return `<h3>Stages</h3><table class="stage-stats"><thead><tr><th></th><th>Got it</th><th>Avg guesses</th></tr></thead><tbody>${rows.map(r =>
+        `<tr><td>${NAMES[r.k][0]} ${esc(NAMES[r.k][1])}</td><td><span class="rate" style="--p:${Math.round(100 * r.rate)}%"></span>${Math.round(100 * r.rate)}%</td>
+          <td>${r.solved ? (r.guesses / r.solved).toFixed(1) : "–"}</td></tr>`).join("")}</tbody></table>`;
+    },
+  };
 
   if (REVEAL) {
     try { REVEAL.done(await revealAll()); } catch (e) { REVEAL.done(null, e); }
@@ -899,6 +943,18 @@
   for (const id of ["stages", "finish"]) { $(id).addEventListener("click", lookBack); $(id).addEventListener("keydown", lookBack); }
   $("dayNo").textContent = "#" + DAY;
   $("maxPts").textContent = MAX_POINTS;
+  if (window.AceDaily && !REVEAL) {
+    // Runs finished before stats existed count too.
+    const h = window.AceDaily.history("acedle");
+    for (let i = 0; i < localStorage.length; i++) {
+      const m = /^acedle-day-(\d+)$/.exec(localStorage.key(i) || "");
+      if (!m || h[m[1]] || +m[1] === DAY) continue;
+      const sv = store.get(m[0], null);
+      if (sv?.counted) window.AceDaily.record("acedle", +m[1], runResult(sv));
+    }
+    window.AceDaily.tools(document.querySelector(".top h1"), STATS_UI);
+    window.AceDaily.banner(document.querySelector("main.acedle"));
+  }
   $("stageCount").textContent = STAGES.length;
   document.querySelector(".top")?.append(FX.soundButton() || "");
   show();

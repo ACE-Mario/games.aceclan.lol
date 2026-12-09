@@ -6,12 +6,14 @@
   const FX = window.AceFX || { sound() {}, confetti() {}, soundButton() {} };
   document.querySelector(".top")?.append(FX.soundButton?.() || "");
 
-  const DAY = await AceDay.today();
+  const D = await AceDaily.day(() => AceDay.today());
+  const DAY = D.day;
   $("dayNo").textContent = "#" + DAY;
+  AceDaily.banner(document.querySelector(".mini"));
   let puzzle;
   try {
     const text = await (await fetch("words.txt", { cache: "no-cache" })).text();
-    puzzle = AceMini.build(AceMini.parse(text), AceDay.rng(DAY, 41));
+    puzzle = AceMini.build(AceMini.parse(text, DAY), AceDay.rng(DAY, 41));
   } catch {
     $("play").innerHTML = `<p class="muted">Couldn't load today's puzzle. Refresh to try again.</p>`;
     return;
@@ -20,7 +22,15 @@
   if (AceDay.LOCAL) window.miniAnswer = puzzle;                   // for testing on this PC
 
   const KEY = `mini-day-${DAY}`;
-  const save = AceDay.store.get(KEY, null) || { letters: answer.map(r => r.map(() => "")), secs: 0, checks: 0, reveals: 0, done: false, revealed: [] };
+  const SIG = answer.map(r => r.map(ch => ch || "#").join("")).join("/");
+  const fresh = () => ({ letters: answer.map(r => r.map(() => "")), secs: 0, checks: 0, reveals: 0, done: false, revealed: [], sig: SIG });
+  let save = AceDay.store.get(KEY, null) || fresh();
+  // A save from a different grid (words.txt changed after it was played): start this one fresh.
+  const fits = s => s.letters?.length === N && s.letters.every((row, r) => row.every((ch, c) => !ch || !!answer[r][c]))
+    && (!s.done || answer.every((row, r) => row.every((ch, c) => !ch || s.letters[r][c] === ch)));
+  if (save.sig ? save.sig !== SIG : !fits(save)) save = fresh();
+  save.sig = SIG;
+  save.auto ??= AceDay.store.get("mini-auto", false);
   const persist = () => AceDay.store.set(KEY, save);
   const isCell = (r, c) => r >= 0 && c >= 0 && r < N && c < N && !!answer[r][c];
   const solved = () => answer.every((row, r) => row.every((ch, c) => !ch || save.letters[r][c] === ch));
@@ -34,6 +44,8 @@
   let wrong = new Set();
 
   // ---- Timer: counts while the page is open and the puzzle isn't finished ------------------------
+  // Phones and tablets get an on-screen keyboard instead of the phone's own, so the grid stays in view.
+  const KEYPAD = matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches;
   let started = 0;
   const elapsed = () => save.secs + (started ? Math.floor((Date.now() - started) / 1000) : 0);
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -49,12 +61,16 @@
   function draw() {
     if (save.done) return finish();
     $("play").innerHTML = `
-      <div class="bar"><span class="muted">${puzzle.entries.length} words</span><b id="time">${clock(elapsed())}</b></div>
-      <div class="clue-now" id="clueNow"></div>
+      <div class="bar"><span class="muted">${puzzle.entries.length} words</span>
+        <label class="auto" title="Wrong letters turn red as you type. Each one counts as a Check."><input type="checkbox" id="auto" ${save.auto ? "checked" : ""}> Auto-check</label>
+        <b id="time">${clock(elapsed())}</b></div>
+      <div class="clue-row"><button type="button" class="nav" id="prevClue" aria-label="Previous clue">‹</button><div class="clue-now" id="clueNow" role="button" tabindex="-1" title="Tap to switch across / down"></div><button type="button" class="nav" id="nextClue" aria-label="Next clue">›</button></div>
       <div class="grid" id="grid" style="--n:${N}">${answer.map((row, r) => row.map((ch, c) => ch
-        ? `<label class="sq" data-r="${r}" data-c="${c}">${nums[`${r},${c}`] ? `<small>${nums[`${r},${c}`]}</small>` : ""}<input autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Row ${r + 1}, column ${c + 1}"></label>`
+        ? `<label class="sq" data-r="${r}" data-c="${c}">${nums[`${r},${c}`] ? `<small>${nums[`${r},${c}`]}</small>` : ""}<input autocomplete="off" autocapitalize="characters" spellcheck="false"${KEYPAD ? ' inputmode="none"' : ""} aria-label="Row ${r + 1}, column ${c + 1}"></label>`
         : `<span class="sq block"></span>`).join("")).join("")}</div>
-      <div class="actions"><button class="btn" type="button" id="check">Check</button><button class="btn" type="button" id="reveal">Reveal square</button></div>
+      <div class="actions"><button class="btn" type="button" id="check">Check</button><button class="btn" type="button" id="reveal">Reveal square</button><button class="btn" type="button" id="revealWord">Reveal word</button></div>
+      ${KEYPAD ? `<div class="keypad" id="keypad">${["QWERTYUIOP", "ASDFGHJKL", "⇄ZXCVBNM⌫"].map(row => `<div>${[...row].map(k =>
+        `<button type="button" data-k="${k}" class="${k === "⇄" || k === "⌫" ? "wide" : ""}" aria-label="${k === "⇄" ? "Switch across and down" : k === "⌫" ? "Delete" : k}">${k}</button>`).join("")}</div>`).join("")}</div>` : ""}
       <div class="clues">${[["a", "Across"], ["d", "Down"]].map(([d, label]) => `<div><h3>${label}</h3><ol>${puzzle.entries.filter(e => e.dir === d)
         .map(e => `<li data-num="${e.num}" data-dir="${e.dir}"><b>${e.num}</b><span></span></li>`).join("")}</ol></div>`).join("")}</div>`;
     // Clue text goes in as text, not HTML (words.txt is edited by hand).
@@ -91,6 +107,42 @@
     });
     $("check").onclick = check;
     $("reveal").onclick = reveal;
+    $("revealWord").onclick = revealWord;
+    $("prevClue").onclick = () => jump(-1);
+    $("nextClue").onclick = () => jump(1);
+    $("clueNow").onclick = () => { toggle(); focus(); };
+    $("auto").onchange = () => { save.auto = $("auto").checked; AceDay.store.set("mini-auto", save.auto); persist(); if (save.auto) autoMark(); focus(); };
+    $("keypad")?.addEventListener("pointerdown", e => {
+      const b = e.target.closest("[data-k]");
+      if (!b) return;
+      e.preventDefault();                                  // keep the square focused
+      const k = b.dataset.k;
+      if (k === "⇄") { toggle(); focus(); }
+      else if (k === "⌫") onKey({ key: "Backspace", preventDefault() {} });
+      else type(k);
+    });
+    paint();
+  }
+
+  // The next / previous clue, in order (all across, then all down), landing on its first empty square.
+  function jump(d) {
+    const e = entryAt(cur.r, cur.c, cur.dir);
+    const list = puzzle.entries;
+    const i = Math.max(0, list.indexOf(e));
+    const n = list[(i + d + list.length) % list.length];
+    const empty = cellsOf(n).find(([r, c]) => !save.letters[r][c]) || [n.row, n.col];
+    cur = { r: empty[0], c: empty[1], dir: n.dir };
+    focus();
+  }
+  // Auto-check: wrong letters show at once. Each wrong letter it catches counts as one Check.
+  function autoMark(k = null) {
+    let caught = 0;
+    answer.forEach((row, r) => row.forEach((ch, c) => {
+      const key = `${r},${c}`;
+      if ((k && key !== k) || !ch || !save.letters[r][c]) return;
+      if (save.letters[r][c] !== ch) { if (!wrong.has(key)) caught++; wrong.add(key); }
+    }));
+    if (caught) { save.checks += caught; persist(); FX.sound("buzz"); }
     paint();
   }
 
@@ -112,7 +164,11 @@
       sq.classList.toggle("wrong", wrong.has(k));
       sq.classList.toggle("given", save.revealed.includes(k));
     });
-    $("play").querySelectorAll(".clues li").forEach(li => li.classList.toggle("on", !!e && +li.dataset.num === e.num && li.dataset.dir === e.dir));
+    $("play").querySelectorAll(".clues li").forEach(li => {
+      li.classList.toggle("on", !!e && +li.dataset.num === e.num && li.dataset.dir === e.dir);
+      const en = puzzle.entries.find(x => x.num === +li.dataset.num && x.dir === li.dataset.dir);
+      li.classList.toggle("full", cellsOf(en).every(([r, c]) => save.letters[r][c]));     // filled in (not necessarily right)
+    });
     if (e) $("clueNow").innerHTML = `<b>${e.num} ${e.dir === "a" ? "Across" : "Down"}</b> <span></span>`, $("clueNow").querySelector("span").textContent = e.clue;
   }
 
@@ -134,6 +190,7 @@
     const inp = inputAt(cur.r, cur.c);
     if (inp) inp.value = ch;
     persist();
+    if (ch && save.auto && ch !== answer[cur.r][cur.c]) autoMark(k);
     if (ch) {
       FX.sound("flick");
       // Move on within the word, skipping squares already filled.
@@ -181,9 +238,30 @@
     startClock();
     const k = `${cur.r},${cur.c}`;
     if (save.letters[cur.r][cur.c] === answer[cur.r][cur.c] && save.revealed.includes(k)) return focus();
-    save.reveals++;
-    save.revealed.push(k);
+    save.reveals = Math.min(25, save.reveals + 1);
+    if (!save.revealed.includes(k)) save.revealed.push(k);
     type(answer[cur.r][cur.c]);
+  }
+
+  function revealWord() {
+    startClock();
+    const e = entryAt(cur.r, cur.c, cur.dir);
+    if (!e) return;
+    for (const [r, c] of cellsOf(e)) {
+      const k = `${r},${c}`;
+      if (save.letters[r][c] === answer[r][c]) continue;
+      save.reveals++;
+      if (!save.revealed.includes(k)) save.revealed.push(k);
+      save.letters[r][c] = answer[r][c];
+      wrong.delete(k);
+      const inp = inputAt(r, c);
+      if (inp) inp.value = answer[r][c];
+    }
+    save.reveals = Math.min(25, save.reveals);
+    persist();
+    FX.sound("flip");
+    if (solved()) return win();
+    jump(1);
   }
 
   function win() {
@@ -197,7 +275,7 @@
 
   function shareText() {
     const extras = [save.checks ? `${save.checks} check${save.checks > 1 ? "s" : ""}` : "", save.reveals ? `${save.reveals} reveal${save.reveals > 1 ? "s" : ""}` : ""].filter(Boolean);
-    return `ACE Mini #${DAY}: solved in ${clock(save.secs)}${extras.length ? ` (${extras.join(", ")})` : " with no help ✨"}\nhttps://games.aceclan.lol/daily/crossword/`;
+    return `ACE Mini #${DAY}${D.practice ? " (practice)" : ""}: solved in ${clock(save.secs)}${extras.length ? ` (${extras.join(", ")})` : " with no help ✨"}\nhttps://games.aceclan.lol/daily/crossword/`;
   }
 
   function finish() {
@@ -207,15 +285,20 @@
         <p class="muted">${save.checks || save.reveals ? `${save.checks} check${save.checks === 1 ? "" : "s"}, ${save.reveals} reveal${save.reveals === 1 ? "" : "s"}` : "Solved with no help ✨"}</p>
         <div class="grid done" style="--n:${N}">${answer.map(row => row.map(ch => ch ? `<span class="sq">${ch}</span>` : `<span class="sq block"></span>`).join("")).join("")}</div>
         <ol class="answers">${puzzle.entries.map(e => `<li><b>${e.num}${e.dir === "a" ? "A" : "D"} ${e.word}</b> <span></span></li>`).join("")}</ol>
-        <div class="row"><button id="share" class="btn primary" type="button">Copy result</button></div>
+        <div class="row"><button id="share" class="btn primary" type="button">Copy result</button><button id="statsBtn" class="btn" type="button">📊 Your stats</button></div>
         <p id="shareNote" class="muted small" aria-live="polite"></p>
         <div id="board"></div>
-        <p class="muted small">Next puzzle in <b>${AceDay.untilNext()}</b>. Try <a href="../acedle/">ACEdle</a> or <a href="../voices/">Sound Check</a> too.</p>
+        <p class="muted small">Next puzzle in <b>${AceDay.untilNext()}</b>.</p>
+        <div id="more"></div>
       </div>`;
+    AceDaily.record("mini", DAY, result(save));
+    AceDaily.strip($("more"), "crossword");
+    $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     $("play").querySelectorAll(".answers span").forEach((s, i) => { s.textContent = puzzle.entries[i].clue; });
     // Clan leaderboard: fastest time today (help adds time), and points added up for All time.
     const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-    window.AceBoard?.mount($("board"), {
+    if (D.practice) $("board").innerHTML = `<p class="muted small">Practice run: past puzzles don't go on the leaderboard.</p>`;
+    else window.AceBoard?.mount($("board"), {
       game: "mini", day: DAY,
       run: { secs: Math.max(1, save.secs), checks: Math.min(999, save.checks), reveals: save.reveals },
       today: [{ head: "Help", cls: "x", cell: r => r.detail.checks || r.detail.reveals
@@ -230,5 +313,26 @@
     });
   }
 
+  // ---- Stats ---------------------------------------------------------------------------------------
+  // Same points as the leaderboard: time + 10s a Check + 30s a reveal; 100 for a minute or less, a point less every 6s.
+  function result(s) {
+    const t = Math.max(1, s.secs) + 10 * s.checks + 30 * s.reveals;
+    return { won: true, score: t <= 60 ? 100 : Math.max(10, 100 - Math.floor((t - 60) / 6)), label: `${clock(s.secs)}${s.checks || s.reveals ? " with help" : ""}`,
+             bucket: t <= 60 ? "1" : t <= 120 ? "2" : t <= 180 ? "3" : t <= 300 ? "5" : "x" };
+  }
+  for (let i = 0; i < localStorage.length; i++) {
+    const m = /^mini-day-(\d+)$/.exec(localStorage.key(i) || "");
+    if (!m || +m[1] === DAY) continue;
+    const s = AceDay.store.get(m[0], null);
+    if (s?.done && !AceDaily.history("mini")[m[1]]) AceDaily.record("mini", +m[1], result(s));
+  }
+  const STATS = {
+    game: "mini", title: "ACE Mini", scoreLabel: "points", bucketTitle: "Leaderboard time (with help added)", winWord: "solved", loseWord: "not finished", winLabel: "solved",
+    buckets: [{ key: "1", label: "1 min or less" }, { key: "2", label: "1 to 2 min" }, { key: "3", label: "2 to 3 min" }, { key: "5", label: "3 to 5 min" }, { key: "x", label: "over 5 min" }],
+    extra: "A streak is days in a row solved.",
+  };
+  AceDaily.tools(document.querySelector(".top h1"), STATS);
+
   draw();
+  if (KEYPAD && !save.done) setTimeout(() => $("play").scrollIntoView({ block: "start" }), 50);    // grid and keyboard in view together
 })();

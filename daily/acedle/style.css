@@ -183,3 +183,7 @@
 }
 .call-people .initial { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
   background: var(--purple, #7c3aed); font-weight: 700; font-size: .9rem; }
+
+/* Dec 9: Stats / Past buttons by the title, practice banner. */
+.top h1 .dk-tools { display: inline-flex; vertical-align: middle; margin-left: 8px; position: relative; top: -4px; }
+main.acedle > .dk-practice { margin-top: 14px; }
