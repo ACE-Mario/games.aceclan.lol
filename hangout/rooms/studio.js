@@ -10,6 +10,7 @@
 
 const V = new URL(import.meta.url).search;
 const { SHOWS, ORDER, drawIdle, drawLobby, hexA } = await import("./studio/screens.js" + V);
+const SET = await import("./studio/set.js" + V);
 
 const W = 32, D = 28, H = 10;
 const STUDIO = "hangout-studio";
@@ -25,7 +26,7 @@ const LAMPS = { turn: "#4dabf7", buzz: "#ffd43b", out: "#495057", locked: "#20c9
 // Lighting moods. Kept slow and soft on purpose: colours fade over a second or two and the moving heads drift, so
 // nothing ever flashes or strobes (people with photosensitive epilepsy play too).
 const MOODS = {
-  idle: { a: "#7048e8", b: "#22b8cf", speed: 0.05, beam: 0.05, led: "#9775fa" },
+  idle: { a: "#d88a4a", b: "#8a6ae0", speed: 0.05, beam: 0.04, led: "#f0a868" },
   tension: { a: "#c92a2a", b: "#5f3dc4", speed: 0.03, beam: 0.045, led: "#e03131" },
   reveal: { a: "#fff3bf", b: "#ffd43b", speed: 0.06, beam: 0.07, led: "#fff3bf" },
   right: { a: "#40c057", b: "#b2f2bb", speed: 0.06, beam: 0.07, led: "#40c057" },
@@ -78,24 +79,21 @@ export default {
 
 
     // ---- The room ----------------------------------------------------------------------------------------------------
-    kit.sky("#04030a");
-    kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ color: "#0b0b16", roughness: 0.32, metalness: 0.35 }),
-      wall: "#0c0a17", ceiling: "#050409", trim: "#7048e8" });
-    const hemi = kit.light({ type: "hemi", color: "#9fb0ff", ground: "#140a1e", intensity: mobile ? 1.8 : 1.15 });
-    kit.light({ type: "sun", color: "#c8d2ff", intensity: 0.45, x: -6, y: 18, z: 10, target: [0, 0, -4], shadow: true, shadowSize: 18 });
-    const wallGlow = kit.light({ type: "point", color: "#7048e8", intensity: 14, distance: 16, x: 0, y: 4, z: -D / 2 + 3, important: true });
-    kit.light({ type: "point", color: "#ffe8cc", intensity: 7, distance: 12, x: DESK.x + 1, y: 4.2, z: DESK.z + 1.5 });
-    kit.light({ type: "point", color: "#ffe8cc", intensity: 12, distance: 14, x: 3.5, y: 4.5, z: -4, important: true });
-    kit.light({ type: "point", color: "#b197fc", intensity: 6, distance: 16, x: 0, y: 6, z: 8 });
+    kit.sky("#1e1612");
+    SET.shell(kit, { W, D, H });
+    const HEMI = mobile ? 1.5 : 1.0;
+    const hemi = kit.light({ type: "hemi", color: "#ffdcb8", ground: "#2a1810", intensity: HEMI });
+    kit.light({ type: "sun", color: "#ffd6a0", intensity: 0.45, x: -6, y: 18, z: 10, target: [0, 0, -4], shadow: true, shadowSize: 18 });
+    const wallGlow = kit.light({ type: "point", color: "#7048e8", intensity: 12, distance: 16, x: 0, y: 4, z: -D / 2 + 3, important: true });
+    kit.light({ type: "point", color: "#ffe2bc", intensity: 7, distance: 12, x: DESK.x + 1, y: 4.2, z: DESK.z + 1.5 });
+    kit.light({ type: "point", color: "#ffe2bc", intensity: 12, distance: 14, x: 3.5, y: 4.5, z: -4, important: true });
+    const houseLamp = kit.light({ type: "point", color: "#ffc78a", intensity: 7, distance: 18, x: 0, y: 7, z: 8.5 });
 
     const hall = kit.engine.hasArea && kit.engine.hasArea("hallway") ? "hallway" : "lounge";
     kit.door({ to: hall, id: "studio.main", x: 0, z: D / 2, facing: Math.PI, color: "#a78bfa" });
     kit.spawn({ x: 0, z: D / 2 - 3, facing: Math.PI });
 
-    // Acoustic panels on the side walls and an ON AIR sign over the door
-    for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
-      kit.box({ x: side * (W / 2 - 0.12), z: -10 + i * 4, y: 1.2, w: 0.12, d: 3.2, h: 5.6, color: i % 2 ? "#15122a" : "#1b1733" });
-    }
+    // An ON AIR sign over the door:
     // lit a steady red while a show is on (no blinking), dark when it's off
     let airOn = false;
     const onAir = kit.canvas({ w: 2.4, h: 0.7, px: 600, transparent: true, x: 0, y: 4.6, z: D / 2 - 0.25, ry: Math.PI, draw: (g, w, h) => {
@@ -118,6 +116,12 @@ export default {
       return m;
     };
     let floorMood = MOODS.idle;
+    // the stage: a dark polished deck with a brass edge, the LED floor drawn over it
+    const deck = new THREE.Mesh(new THREE.CircleGeometry(8.3, 72), new THREE.MeshStandardMaterial({ color: "#2a1912", roughness: 0.5, metalness: 0.05 }));
+    deck.rotation.x = -Math.PI / 2;
+    deck.position.set(CENTRE.x + 1.5, 0.006, CENTRE.z + 0.6);
+    deck.receiveShadow = true;
+    kit.add(deck);
     const stageFloor = kit.canvas({ w: 17, h: 17, px: mobile ? 512 : 1024, x: CENTRE.x + 1.5, y: 0, z: CENTRE.z + 0.6, draw: (g, w, h, t) => drawFloor(g, w, h, t, floorMood) });
     stageFloor.mesh.rotation.set(-Math.PI / 2, 0, 0);
     stageFloor.mesh.position.y = 0.012;
@@ -130,7 +134,8 @@ export default {
     ledMats.push(ring.material);
 
     // ---- The LED wall ------------------------------------------------------------------------------------------------
-    kit.box({ x: 0, z: WALL.z - 0.22, y: WALL.y - WALL.h / 2 - 0.35, w: WALL.w + 0.7, d: 0.3, h: WALL.h + 0.7, color: "#07060d" });
+    kit.box({ x: 0, z: WALL.z - 0.22, y: WALL.y - WALL.h / 2 - 0.35, w: WALL.w + 0.7, d: 0.3, h: WALL.h + 0.7, color: "#141010" });
+    for (const sx of [-1, 1]) kit.box({ x: sx * (WALL.w / 2 + 0.5), z: WALL.z - 0.1, y: 0, w: 0.3, d: 0.5, h: WALL.y + WALL.h / 2 + 0.35, material: kit.mat(SET.C.walnut, { roughness: 0.7 }) });
     led(WALL.w + 0.7, 0.06, 0.06, 0, WALL.y + WALL.h / 2 + 0.35, WALL.z - 0.05);
     led(WALL.w + 0.7, 0.06, 0.06, 0, WALL.y - WALL.h / 2 - 0.35, WALL.z - 0.05);
     const ui = { me: me().id, zones: [], hover: null, since: 0, name: pid => nameOf(pid), hostName: () => hostName(), clockLeft: v => clockLeft(v) };
@@ -145,13 +150,13 @@ export default {
     const sideL = kit.canvas({ w: 5.2, h: 2.9, px: 760, x: -11.6, y: 4.6, z: -10.6, ry: 0.55, draw: (g, w, h) => drawScores(g, w, h) });
     const sideR = kit.canvas({ w: 5.2, h: 2.9, px: 760, x: 11.6, y: 4.6, z: -10.6, ry: -0.55, draw: (g, w, h) => drawHostScreen(g, w, h) });
     for (const s of [sideL, sideR]) {
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 0.2), kit.mat("#07060d"));
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 0.2), kit.mat(SET.C.walnutDark, { roughness: 0.7 }));
       fr.position.copy(s.mesh.position); fr.rotation.y = s.mesh.rotation.y; fr.translateZ(-0.12);
       kit.add(fr);
     }
 
     // ---- Truss, moving heads and beams ---------------------------------------------------------------------------------
-    const truss = kit.mat("#2b2b38", { metalness: 0.7, roughness: 0.4 });
+    const truss = kit.mat("#2a2422", { metalness: 0.5, roughness: 0.5 });
     for (const z of [TRUSS_BACK, TRUSS_FRONT]) kit.box({ x: 0, z, y: TRUSS_Y, w: 26, d: 0.35, h: 0.35, material: truss, shadow: false });
     for (const x of [-12.8, 12.8]) kit.box({ x, z: (TRUSS_BACK + TRUSS_FRONT) / 2, y: TRUSS_Y, w: 0.35, d: TRUSS_FRONT - TRUSS_BACK + 0.35, h: 0.35, material: truss, shadow: false });
     const HEAD_Y = TRUSS_Y - 0.1 - 0.25;                    // the lamp body's centre: it hangs from a clamp under the truss
@@ -162,13 +167,15 @@ export default {
     beamGeo.translate(0, -4, 0);
     const headSpots = [-9, -3, 3, 9].map(x => [x, TRUSS_BACK]).concat([-9, -3, 3, 9].map(x => [x, TRUSS_FRONT]));
     const spotN = mobile ? 2 : 4;
+    const rig = new THREE.Group();                        // the lamp bodies and clamps never move: merged below
+    kit.add(rig);
     headSpots.forEach(([x, z], i) => {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 10), kit.mat("#16161f", { metalness: 0.5 }));
       body.position.set(x, HEAD_Y, z);
-      kit.add(body);
+      rig.add(body);
       const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), truss);
       clamp.position.set(x, HEAD_Y + 0.29, z);
-      kit.add(clamp);
+      rig.add(clamp);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
       lens.rotation.x = Math.PI / 2; lens.position.set(x, LENS_Y, z);
       kit.add(lens);
@@ -178,10 +185,11 @@ export default {
       kit.add(beam);
       const h = { x, z, beam, lens, phase: i * 0.9, aim: new THREE.Vector3(), spot: null, odd: i % 2 };
       if (i % 2 === 0 && heads.filter(q => q.spot).length < spotN) {
-        h.spot = kit.light({ type: "spot", color: "#9775fa", intensity: mobile ? 30 : 45, distance: 21, angle: 0.32, penumbra: 0.6, decay: 1.2, x, y: LENS_Y, z, target: [x, 0, z + 3] });
+        h.spot = kit.light({ type: "spot", color: "#9775fa", intensity: mobile ? 22 : 32, distance: 21, angle: 0.32, penumbra: 0.6, decay: 1.2, x, y: LENS_Y, z, target: [x, 0, z + 3] });
       }
       heads.push(h);
     });
+    SET.mergeStatic(kit, rig);
 
     // ---- The podiums ---------------------------------------------------------------------------------------------------
     const podiums = PODIUMS.map(([x, z], i) => podium(kit, x, z, i, led));
@@ -196,7 +204,10 @@ export default {
     kit.use({ x: desk.stand.x, z: desk.stand.z, r: 1.6, label: "Host desk", onUse: () => openDesk() });
 
     // ---- The centrepiece: the wheel (Spin & Solve) or the ACE hologram ---------------------------------------------------
-    kit.cyl({ x: CENTRE.x, z: CENTRE.z, r: DAIS.r, rTop: DAIS.r - 0.08, h: DAIS.h, sides: 48, color: "#15121f", matOpts: { metalness: 0.4, roughness: 0.4 } });
+    kit.cyl({ x: CENTRE.x, z: CENTRE.z, r: DAIS.r, rTop: DAIS.r - 0.08, h: DAIS.h, sides: 48, color: "#22140d", matOpts: { metalness: 0.05, roughness: 0.6 } });
+    const daisRim = new THREE.Mesh(new THREE.TorusGeometry(DAIS.r - 0.02, 0.05, 6, 64), kit.mat(SET.C.brass, { metalness: 0.5, roughness: 0.4 }));
+    daisRim.rotation.x = -Math.PI / 2; daisRim.position.set(CENTRE.x, DAIS.h - 0.01, CENTRE.z);
+    kit.add(daisRim);
     kit.block({ x: CENTRE.x, z: CENTRE.z, w: DAIS.r * 2, d: DAIS.r * 2, h: 4 });        // the set piece on it isn't for climbing
     const daisRing = new THREE.Mesh(new THREE.TorusGeometry(DAIS.r - 0.05, 0.035, 6, 80), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
     daisRing.rotation.x = -Math.PI / 2; daisRing.position.set(CENTRE.x, DAIS.h + 0.01, CENTRE.z);
@@ -221,7 +232,52 @@ export default {
     }
 
     // ---- The audience ----------------------------------------------------------------------------------------------------
-    const crowd = audience(kit, mobile);
+    const crowd = SET.seating(kit);
+    crowd.seats.forEach((st, i) => {
+      kit.seat({ x: st.x, z: st.z - 0.05, h: st.h, facing: Math.PI, r: st.row === 0 ? 0.75 : 0.5, label: "Take a seat in the audience", onUse: () => sitIn(st) });
+      st.i = i;
+    });
+    for (const im of crowd.meshes) kit.click(im, hit => sitIn(crowd.seats[hit.instanceId]));
+    function sitIn(st) {
+      if (!st) return;
+      const who = kit.people().find(o => Math.hypot(o.x - st.x, o.z - (st.z - 0.05)) < 0.3);
+      if (who) { kit.toast(`${who.name || "Someone"} is sitting there.`); return; }
+      kit.teleport({ x: st.x, z: st.z - 0.05, facing: Math.PI });
+      const pl = window.hangout && window.hangout.player;
+      if (pl) pl.y = st.y;                                 // up on the riser (teleport puts you on the floor)
+      setTimeout(() => kit.emote("sit"), 30);
+    }
+
+    // ---- Around the stage: cameras, the sound desk, the APPLAUSE sign, the Hall of Fame, posters, the green room ------
+    const CAMS = [
+      { label: "CAM 1", name: "Camera 1: the stage", x: 0.9, z: 3.6, aim: [-1, 3.2, -12], view: { x: 0.9, y: 1.85, z: 3.4, look: [-0.8, 3.4, -12], fov: 52 } },
+      { label: "CAM 2", name: "Camera 2: the podiums", x: -1.9, z: 0.4, aim: [5.6, 1.4, -6.2], view: { x: -1.6, y: 1.7, z: 0.1, look: [5.6, 1.35, -6.2], fov: 44 } },
+      { label: "CAM 3", name: "Camera 3: the host", x: -3.4, z: -2.0, aim: [-8.4, 1.4, -5.6], view: { x: -3.7, y: 1.75, z: -2.2, look: [-8.4, 1.35, -5.6], fov: 40 } },
+    ];
+    const tvCams = CAMS.map(c => SET.tvCamera(kit, c));
+    const crane = SET.jib(kit, { x: 11.0, z: 3.4, toward: [0, -6] });
+    CAMS.push({ label: "CRANE", name: "Camera 4: the crane", view: { x: 5.6, y: 6.6, z: 0.2, look: [-1.4, 1.2, -7.5], fov: 56 } });
+    tvCams.forEach((c, i) => kit.click(c.group, () => viewCam(i)));
+    kit.click(crane.group, () => viewCam(3));
+
+    const desk2 = SET.soundDesk(kit, { x: -11.2, z: 2.4, look: [-1, -6], monitors: [wall.mesh.material.map, sideL.mesh.material.map],
+      onPad: id => playCue(id), onHouse: id => setHouse(id) });
+    kit.use({ x: desk2.stand.x, z: desk2.stand.z, r: 1.4, label: "Sound desk", onUse: () => openSoundDesk() });
+    const applause = SET.applauseSign(kit, { x: 0, y: 8.3, z: TRUSS_FRONT + 0.2, hangTo: TRUSS_Y });
+
+    const showList = ORDER.map(k => ({ id: k, title: SHOWS[k].title, color: SHOWS[k].color, blurb: SHOWS[k].blurb }));
+    const cabinet = SET.hallOfFame(kit, { x: -W / 2 + 0.68, z: -2, ry: Math.PI / 2, shows: showList, onPick: id => openHall(id) });
+    kit.use({ x: cabinet.stand.x, z: cabinet.stand.z, r: 1.6, label: "Hall of Fame", onUse: () => openHall() });
+    const POSTERS = [[-1, -6], [-1, 6], [-1, 10], [1, -6], [1, 6], [1, 10]];   // between the wall's pilasters
+    const posterWall = new THREE.Group();
+    kit.add(posterWall);
+    showList.forEach((sh, i) => {
+      const [side, z] = POSTERS[i];
+      const p = SET.poster(kit, { x: side * (W / 2 - 0.12), y: 3.9, z, ry: -side * Math.PI / 2, show: sh, parent: posterWall });
+      kit.click(p.mesh, () => openHall(sh.id));
+    });
+    SET.mergeStatic(kit, posterWall);                    // the six frames and lights: a few meshes, not two dozen
+    SET.greenRoom(kit, { x0: W / 2 - 4.6, x1: W / 2 - 0.15, z0: -7.2, z1: 2.4, onLook: () => document.getElementById("lookBtn")?.click() });
 
     // ---- The studio HUD (a small card on the right while you're in here) ---------------------------------------------------
     const hud = makeHud();
@@ -248,6 +304,13 @@ export default {
     }
     function onStudio() {
       N.err = "";
+      const cue = N.st.cue;
+      if (cue && cue.n !== cueSeen) {
+        if (cueSeen !== null) runCue(cue);                // (walking in doesn't replay the last one)
+        cueSeen = cue.n;
+      } else if (!cue) cueSeen = 0;
+      house.want = HOUSE_LEVEL[N.st.house] ?? 1;
+      if (desk2) desk2.set({ house: N.st.house || "show" });
       const show = N.st.show;
       if (!show) closeShow();
       else if (show.room !== N.code) openShow(show);
@@ -329,6 +392,136 @@ export default {
       if (window.AceShow) window.AceShow.sound(name); else window.AceFX?.sound?.(name);
     }
 
+    // ---- The sound desk and the house lights ---------------------------------------------------------------------------
+    let cueSeen = null;
+    const HOUSE_LEVEL = { up: 1.45, show: 1, down: 0.5 };
+    const house = { now: 1, want: 1 };
+    async function playCue(id) {
+      desk2.set({ pressed: id });
+      if (!await studioAct("sfx", { name: id })) desk2.set({ pressed: null });
+    }
+    async function setHouse(id) {
+      if (await studioAct("house", { mode: id })) sound("lockin");
+    }
+    function runCue(cue) {
+      desk2.set({ pressed: cue.name });
+      if (cue.name === "applause" || cue.name === "fanfare") { applause.lit(true); applauseUntil = performance.now() + 3200; cheer = Math.max(cheer, 1.6); }
+      if (cue.name === "correct") cheer = Math.max(cheer, 0.8);
+      if (cue.name === "reveal" || cue.name === "correct" || cue.name === "wrong") fire({ light: cue.name === "correct" ? "right" : cue.name });
+      if (!inside) return;
+      if (cue.name === "drumroll" || cue.name === "rimshot") deskSound(cue.name);
+      else sound(cue.name);
+    }
+    let applauseUntil = 0;
+    function openSoundDesk() {
+      const p = kit.panel({ title: "Sound desk", html: `
+        <div class="st-desk2">
+          <p>Everyone in the studio hears these, and the audience joins in.</p>
+          <div class="st-pads">${SET.PADS.map(q => `<button type="button" class="btn" data-pad="${q.id}" style="--c:${q.color}">${q.label}</button>`).join("")}</div>
+          <h4>House lights</h4>
+          <div class="st-house">${SET.HOUSE.map(q => `<button type="button" class="btn ${(N.st && N.st.house || "show") === q.id ? "primary" : "ghost"}" data-house="${q.id}">${q.label}</button>`).join("")}</div>
+        </div>` });
+      p.el.querySelectorAll("[data-pad]").forEach(b => b.addEventListener("click", () => playCue(b.dataset.pad)));
+      p.el.querySelectorAll("[data-house]").forEach(b => b.addEventListener("click", async () => {
+        await setHouse(b.dataset.house);
+        p.el.querySelectorAll("[data-house]").forEach(x => { x.classList.toggle("primary", x === b); x.classList.toggle("ghost", x !== b); });
+      }));
+    }
+    // Two cues the shared show kit doesn't have, made here in the browser like the rest
+    let actx = null;
+    function deskSound(name) {
+      if (window.AceFX && window.AceFX.muted) return;
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === "suspended") actx.resume();
+        const t0 = actx.currentTime + 0.02;
+        const noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.3, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const hit = (at, dur, vol, freq, type = "bandpass") => {
+          const src = actx.createBufferSource(); src.buffer = noiseBuf;
+          const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.9;
+          const g = actx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          src.connect(f).connect(g).connect(actx.destination); src.start(at); src.stop(at + dur + 0.02);
+        };
+        const tone = (at, dur, vol, freq) => {
+          const o = actx.createOscillator(); o.frequency.setValueAtTime(freq, at); o.frequency.exponentialRampToValueAtTime(freq * 0.5, at + dur);
+          const g = actx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          o.connect(g).connect(actx.destination); o.start(at); o.stop(at + dur + 0.02);
+        };
+        if (name === "drumroll") {                         // a snare roll that swells, then a crash
+          for (let i = 0; i < 46; i++) { const k = i / 46; hit(t0 + i * 0.045, 0.06, 0.05 + k * 0.12, 1800); }
+          hit(t0 + 2.1, 1.2, 0.22, 5000, "highpass"); tone(t0 + 2.1, 0.35, 0.3, 90);
+        } else {                                          // ba-dum-tss
+          tone(t0, 0.12, 0.35, 180); hit(t0, 0.1, 0.12, 1800);
+          tone(t0 + 0.2, 0.18, 0.4, 110);
+          hit(t0 + 0.42, 0.7, 0.16, 6000, "highpass");
+        }
+      } catch { /* sound is a nice-to-have */ }
+    }
+
+    // ---- Looking through the cameras ---------------------------------------------------------------------------------------
+    let camMode = -1, camHold = null;
+    function viewCam(i) {
+      const c = CAMS[i];
+      if (!c) return;
+      camMode = i;
+      camHold = kit.focus({ ...c.view, onExit: () => { camMode = -1; camHold = null; hud.render(); } });
+      kit.toast(`${c.name}. Keys 1 to 4 switch cameras, Esc steps away.`, 3200);
+      sound("lockin");
+      hud.render();
+    }
+    function leaveCam() { if (camHold) { camHold.release(); camHold = null; } camMode = -1; hud.render(); }
+
+    // ---- The Hall of Fame -------------------------------------------------------------------------------------------------
+    let hallData = null, hallAt = 0;
+    function fetchHall() {
+      return new Promise(resolve => {
+        if (hallData && performance.now() - hallAt < 60000) return resolve(hallData);
+        if (!N.studio || !N.studio.connected) return resolve(null);
+        N.studio.timeout(6000).emit("action", { type: "hall" }, (err, r) => {
+          if (err || !r || r.error || !r.hall) return resolve(null);
+          hallData = r.hall; hallAt = performance.now();
+          resolve(hallData);
+        });
+      });
+    }
+    async function openHall(pick) {
+      const first = pick || N.game || ORDER[0];
+      const p = kit.panel({ title: "Hall of Fame", wide: true, html: `
+        <div class="st-hall">
+          <nav>${ORDER.map(k => `<button type="button" data-g="${k}" style="--c:${SHOWS[k].color}">${esc(SHOWS[k].title.replace(/^ACE /, ""))}</button>`).join("")}</nav>
+          <section class="st-hall-body"><p class="st-hint">Looking up the records…</p></section>
+        </div>` });
+      const body = p.el.querySelector(".st-hall-body");
+      const data = await fetchHall();
+      const draw = g => {
+        p.el.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.g === g));
+        const S = SHOWS[g], rec = data && data[g];
+        const canStart = !(N.st && N.st.show);
+        let html = `<h3 style="color:${S.color}">${esc(S.title)}</h3><p class="st-blurb">${esc(S.blurb)}</p>`;
+        if (!data) html += `<p class="st-hint">The records live on the games server, which needs a restart before the studio can show them.</p>`;
+        else if (!rec) html += `<p class="st-hint">No records yet. Win a show and your name goes up here.</p>`;
+        else {
+          const label = rec.label || "points";
+          const row = (a, b) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`;
+          html += `<div class="st-hall-cols">`;
+          html += `<div><h4>Best ${esc(label)}</h4><ol>${(rec.top || []).map(e => row(e.name, fmt(e.score))).join("") || "<li>None yet</li>"}</ol></div>`;
+          html += `<div><h4>Most wins</h4><ol>${(rec.wins || []).map(e => row(e.name, `${e.wins} of ${e.played}`)).join("") || "<li>None yet</li>"}</ol></div>`;
+          html += `<div><h4>Latest winners</h4><ol>${(rec.recent || []).map(e => row((e.names || []).join(" & "), fmt(e.score))).join("") || "<li>None yet</li>"}</ol></div>`;
+          html += `</div><p class="st-hint">${rec.shows || 0} show${rec.shows === 1 ? "" : "s"} played${rec.low ? " · lowest score wins" : ""}${rec.jackpot ? ` · jackpot now ${fmt(rec.jackpot)}` : ""}</p>`;
+        }
+        if (canStart) html += `<button type="button" class="btn primary st-put">Put ${esc(S.title)} on</button>`;
+        body.innerHTML = html;
+        const put = body.querySelector(".st-put");
+        if (put) put.addEventListener("click", () => { p.close(); if (!N.studio || !N.studio.connected) openDesk(); else startShow(g); });
+      };
+      p.el.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => draw(b.dataset.g)));
+      draw(SHOWS[first] ? first : ORDER[0]);
+    }
+    const fmt = n => typeof n === "number" ? n.toLocaleString() : String(n ?? "");
+    const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
     // ---- Who stands where ---------------------------------------------------------------------------------------------
     function rows() {
       const v = N.v, S = showDef();
@@ -395,7 +588,6 @@ export default {
       if (wheel) wheel.group.visible = N.game === "spin";
       holo.group.visible = !N.code || (N.game !== "spin" && N.game !== "spotlight");
       dress(N.game);
-      hemi.intensity = (mobile ? 1.8 : 1.15) * (N.game === "spotlight" ? 0.6 : 1);
       wall.redraw();
       sideL.redraw();
       sideR.redraw();
@@ -624,10 +816,12 @@ export default {
       el.hidden = true;
       el.innerHTML = `<div class="st-top"><i class="st-dot"></i><b class="st-title"></b></div><p class="st-sub"></p>
         <div class="st-btns"><button type="button" class="st-buzz">Buzz <kbd>B</kbd></button><button type="button" class="st-ans">Answer</button>
-        <button type="button" class="st-full">Full screen <kbd>G</kbd></button><button type="button" class="st-leave">Step down</button></div>`;
+        <button type="button" class="st-full">Full screen <kbd>G</kbd></button><button type="button" class="st-cams">Cameras</button><button type="button" class="st-leave">Step down</button></div>
+        <p class="st-tip">Around the stage: the TV cameras, the sound desk, the Hall of Fame and the posters can all be clicked.</p>`;
       el.querySelector(".st-buzz").addEventListener("click", () => buzz());
       el.querySelector(".st-full").addEventListener("click", () => openFocus());
       el.querySelector(".st-leave").addEventListener("click", () => leavePodium());
+      el.querySelector(".st-cams").addEventListener("click", () => (camMode >= 0 ? leaveCam() : viewCam(0)));
       el.querySelector(".st-ans").addEventListener("click", () => { const S = showDef(); const a = S && N.v ? S.answer(N.v, ui) : null; if (a) { answerKey = ""; openAnswer(a); } });
       return {
         el,
@@ -654,6 +848,7 @@ export default {
           el.querySelector(".st-ans").hidden = !ans || !!answerP;
           el.querySelector(".st-full").hidden = !N.code;
           el.querySelector(".st-leave").hidden = slot < 0 || !!(v && v.started);
+          el.querySelector(".st-cams").textContent = camMode >= 0 ? `${CAMS[camMode].label}: step away` : "Cameras";
         },
       };
     }
@@ -666,11 +861,26 @@ export default {
       const k = e.key.toLowerCase();
       if (k === "b") { e.preventDefault(); buzz(); }
       if (k === "g") { e.preventDefault(); openFocus(); }
+      if (camMode >= 0 && /^[1-4]$/.test(k)) { e.preventDefault(); viewCam(Number(k) - 1); }
     };
 
     // ---- Coming and going ----------------------------------------------------------------------------------------------
+    let boxesMerged = false;
     kit.onEnter(() => {
       inside = true;
+      if (!boxesMerged) {
+        // the room's loose boxes and cylinders (panelling, rails, truss, plinths...) become a few meshes. Done here, not in
+        // build(), because the Hangout cuts doorway gaps in low wall strips after build() returns.
+        boxesMerged = true;
+        const R = window.hangout && window.hangout.room;
+        const skip = new Set([...(R?.camBlockers || []), ...(R?.clicks || []).map(c => c.mesh)]);
+        const loose = kit.root.children.filter(o => o.isMesh && !o.isInstancedMesh && !skip.has(o) && !o.material.map
+          && (o.geometry.type === "BoxGeometry" || o.geometry.type === "CylinderGeometry"));
+        const tmp = new THREE.Group();
+        kit.add(tmp);
+        loose.forEach(o => tmp.add(o));
+        SET.mergeStatic(kit, tmp);
+      }
       if (!hud.el.isConnected) document.body.appendChild(hud.el);
       addEventListener("keydown", onKey);
       connectStudio();
@@ -682,13 +892,14 @@ export default {
       hud.el.remove();
       if (answerP) answerP.close();
       if (focusP) focusP.close();
+      leaveCam();
       closeShow();
       if (N.studio) { N.studio.disconnect(); N.studio = null; }
       N.st = null;
     });
 
     // ---- Every frame -----------------------------------------------------------------------------------------------------
-    let wallT = 0, sideT = 0, floorT = 0, floorSpin = 0;
+    let wallT = 0, sideT = 0, floorT = 0, floorSpin = 0, occT = 0;
     const tmpA = new THREE.Color(), tmpB = new THREE.Color(), tmpL = new THREE.Color();
     kit.onFrame((dt, t) => {
       const now = performance.now();
@@ -719,6 +930,27 @@ export default {
       crowd.tick(t, cheer, mood === "tension");
       podiums.forEach(p => p.tick(dt, t));
       holo.tick(t);
+      crane.tick(t);
+      if (applauseUntil && now > applauseUntil) { applauseUntil = 0; applause.lit(false); }
+      applause.tick(dt);
+      desk2.tick();
+      tvCams.forEach((c, i) => c.tally(camMode === i));
+      crane.tally(camMode === 3);
+      // the house lights fade (slowly) to where the sound desk set them
+      if (Math.abs(house.now - house.want) > 0.002) {
+        house.now += (house.want - house.now) * Math.min(1, dt * 0.8);
+        houseLamp && (houseLamp.intensity = 7 * house.now);
+      }
+      hemi.intensity = HEMI * (N.game === "spotlight" ? 0.6 : 1) * house.now;
+      // real people in the audience take the place of whoever was sitting there
+      occT += dt;
+      if (occT > 0.5) {
+        occT = 0;
+        const list = kit.people().map(o => ({ x: o.x, z: o.z }));
+        const pl = window.hangout && window.hangout.player;
+        if (pl) list.push({ x: pl.x, z: pl.z });
+        crowd.occupy(list);
+      }
       // the wheel
       if (wheel && wheel.group.visible) {
         const a = spinS.anim;
@@ -759,8 +991,8 @@ function drawFloor(g, w, h, t, m) {
   g.clearRect(0, 0, w, h);
   const cx = w / 2, cy = h / 2, R = w * 0.48;
   const grd = g.createRadialGradient(cx, cy, 10, cx, cy, R);
-  grd.addColorStop(0, hexA(m.a, 0.35));
-  grd.addColorStop(0.7, hexA(m.b, 0.12));
+  grd.addColorStop(0, hexA(m.a, 0.24));
+  grd.addColorStop(0.7, hexA(m.b, 0.08));
   grd.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = grd;
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
@@ -768,13 +1000,13 @@ function drawFloor(g, w, h, t, m) {
   g.translate(cx, cy);                                     // (the rays turn with the floor mesh, not here: see onFrame)
   for (let i = 0; i < 24; i++) {
     g.rotate(Math.PI / 12);
-    g.fillStyle = i % 2 ? hexA(m.a, 0.10) : hexA(m.b, 0.06);
+    g.fillStyle = i % 2 ? hexA(m.a, 0.07) : hexA(m.b, 0.04);
     g.beginPath(); g.moveTo(0, 0); g.lineTo(-R * 0.13, -R); g.lineTo(R * 0.13, -R); g.fill();
   }
   g.restore();
   for (let i = 1; i <= 5; i++) {
     const r = ((i / 5 + t * 0.05 * (m.speed || 0.3)) % 1) * R;
-    g.strokeStyle = hexA(m.a, 0.25 * (1 - r / R));
+    g.strokeStyle = hexA(m.a, 0.16 * (1 - r / R));
     g.lineWidth = 6;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
   }
@@ -795,15 +1027,17 @@ function podium(kit, x, z, i, led) {
   g.position.set(x, 0, z);
   g.rotation.y = facing;
   const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; g.add(o); return o; };
-  const body = kit.mat("#171527", { metalness: 0.3, roughness: 0.5 });
+  const body = kit.mat("#3a2418", { metalness: 0.05, roughness: 0.6 });
   add(new THREE.BoxGeometry(1.2, 1.12, 0.8), body, 0, 0.56, 0);
-  add(new THREE.BoxGeometry(1.34, 0.08, 0.94), kit.mat("#2a2740", { metalness: 0.6, roughness: 0.3 }), 0, 1.16, 0);
+  add(new THREE.BoxGeometry(1.34, 0.08, 0.94), kit.mat("#b8893a", { metalness: 0.5, roughness: 0.4 }), 0, 1.16, 0);
+  add(new THREE.BoxGeometry(1.3, 0.1, 0.9), kit.mat("#1e130d"), 0, 0.05, 0);
   const strip = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.07, 0.02), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
   strip.position.set(0, 0.08, 0.41);
   g.add(strip);
   const strip2 = strip.clone(); strip2.material = strip.material; strip2.position.y = 1.08; g.add(strip2);
   const btnMat = new THREE.MeshBasicMaterial({ color: "#c92a2a", toneMapped: false });
   const button = add(new THREE.CylinderGeometry(0.13, 0.15, 0.09, 18), btnMat, 0.36, 1.24, -0.18);
+  button.userData.keep = true;                               // it moves when pressed (the rest of the podium is merged)
   add(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 18), kit.mat("#111"), 0.36, 1.21, -0.18);
   kit.add(g);
   kit.block({ x, z, w: 1.3, d: 0.9 });
@@ -844,6 +1078,7 @@ function podium(kit, x, z, i, led) {
   housing.position.z = -0.03;
   topG.add(housing);
   g.add(topG);
+  SET.mergeStatic(kit, g);
   const back = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
   const P = {
     button, armed: false, press: 0,
@@ -888,7 +1123,7 @@ function hostDesk(kit, x, z) {
     g.add(o);
     return o;
   };
-  const body = kit.mat("#1d1830", { metalness: 0.35, roughness: 0.45 });
+  const body = kit.mat("#3a2418", { metalness: 0.05, roughness: 0.6 });
   const goldM = kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 });
   sector(1.5, 0.95, 1.06, 0, body);
   sector(1.6, 0.88, 0.07, 1.06, goldM);
@@ -923,6 +1158,7 @@ function hostDesk(kit, x, z) {
   mon.add(back);
   g.add(mon);
   kit.add(g);
+  SET.mergeStatic(kit, g);
   kit.block({ x, z, w: 2.6, d: 2.6, h: 4 });
   const f = { x: Math.sin(facing), z: Math.cos(facing) };
   return {
@@ -1174,57 +1410,6 @@ function boxIn(g, kit, w, h, d, x, y, z, m) {
   return o;
 }
 
-function audience(kit, mobile) {
-  const { THREE } = kit;
-  const rows = 4, step = mobile ? 1.1 : 0.78;
-  const people = [];
-  for (const side of [-1, 1]) {
-    for (let r = 0; r < rows; r++) {
-      const z = 6.4 + r * 1.55, y = 0.42 * (r + 1);
-      kit.box({ x: side * 8.4, z, w: 11.8, d: 1.55, h: y, color: r % 2 ? "#1a1630" : "#211c3c", solid: true, camera: false });
-      kit.box({ x: side * 8.4, z: z - 0.72, y: y - 0.04, w: 11.8, d: 0.1, h: 0.05, material: new THREE.MeshBasicMaterial({ color: "#5f3dc4", toneMapped: false }), shadow: false });
-      for (let px = 3.0; px < 14.0; px += step) people.push({ x: side * px + (Math.random() - 0.5) * 0.15, y, z: z + 0.2, seed: Math.random() * 10, side });
-    }
-  }
-  kit.text({ text: "STUDIO AUDIENCE", size: 70, w: 4.2, h: 0.5, color: "#e5dbff", glow: "#7048e8", x: -8.4, y: 3.2, z: 12.9, ry: Math.PI, px: 760 });
-  kit.text({ text: "STUDIO AUDIENCE", size: 70, w: 4.2, h: 0.5, color: "#e5dbff", glow: "#7048e8", x: 8.4, y: 3.2, z: 12.9, ry: Math.PI, px: 760 });
-  const bodyGeo = new THREE.CapsuleGeometry(0.2, 0.42, 3, 8);
-  const headGeo = new THREE.IcosahedronGeometry(0.15, 1);
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), people.length);
-  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.7 }), people.length);
-  const shirts = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5", "#0c8599", "#868e96", "#f783ac", "#fab005", "#495057"];
-  const skins = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
-  const col = new THREE.Color();
-  people.forEach((p, i) => {
-    bodies.setColorAt(i, col.set(shirts[Math.floor(p.seed * 7) % shirts.length]));
-    heads.setColorAt(i, col.set(skins[Math.floor(p.seed * 13) % skins.length]));
-  });
-  bodies.castShadow = false; heads.castShadow = false;
-  kit.add(bodies); kit.add(heads);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
-  const face = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);   // facing the stage (-z)
-  let last = -1;
-  return {
-    tick(t, cheer, tense) {
-      if (mobile && Math.floor(t * 15) === last) return;
-      last = Math.floor(t * 15);
-      people.forEach((p, i) => {
-        const hop = cheer > 0.05 ? Math.max(0, Math.sin(t * 9 + p.seed * 5)) * 0.22 * Math.min(1, cheer) : 0;
-        const sway = Math.sin(t * (tense ? 0.6 : 1.3) + p.seed) * 0.04;
-        pos.set(p.x + sway, p.y + 0.41 + hop, p.z);
-        q.copy(face);
-        m.compose(pos, q, s);
-        bodies.setMatrixAt(i, m);
-        pos.y += 0.5;
-        m.compose(pos, q, s);
-        heads.setMatrixAt(i, m);
-      });
-      bodies.instanceMatrix.needsUpdate = true;
-      heads.instanceMatrix.needsUpdate = true;
-    },
-  };
-}
-
 // ---- Styles for the studio's HUD and windows -------------------------------------------------------------------------------
 function injectCss() {
   if (document.getElementById("studio-css")) return;
@@ -1275,6 +1460,27 @@ function injectCss() {
     border: 1px solid rgba(255,255,255,.22); background: rgba(11,10,18,.88); color: #fff; font: 700 15px Rajdhani, system-ui, sans-serif; letter-spacing: .05em;
     text-transform: uppercase; cursor: pointer; backdrop-filter: blur(6px); }
   .st-back:hover { background: rgba(112, 72, 232, .7); }
+  .st-tip { margin: 8px 0 0; font-size: 12px; line-height: 1.35; color: #c9b8a0; }
+  @media (max-width: 760px), (max-height: 500px) { .st-tip { display: none; } }
+  .st-desk2 p { margin: 0 0 10px; color: #d8cbb8; }
+  .st-desk2 h4 { margin: 14px 0 8px; font: 700 15px Rajdhani, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #e6c27a; }
+  .st-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .st-pads .btn { background: color-mix(in srgb, var(--c) 70%, #1a1210); color: #fff; border: 0; }
+  .st-house { display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 520px) { .st-pads { grid-template-columns: repeat(2, 1fr); } }
+  .st-hall nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .st-hall nav button { padding: 7px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: transparent;
+    color: #eee; font: 700 14px Rajdhani, sans-serif; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+  .st-hall nav button.on { background: color-mix(in srgb, var(--c) 35%, #1a1210); color: #fff; }
+  .st-hall h3 { margin: 0; font: 700 26px Rajdhani, sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+  .st-hall .st-blurb { margin: 4px 0 12px; color: #d8cbb8; }
+  .st-hall .st-hint { color: #b8a890; }
+  .st-hall-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .st-hall-cols h4 { margin: 0 0 6px; font: 700 15px Rajdhani, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #e6c27a; }
+  .st-hall-cols ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+  .st-hall-cols li span { color: #fff; }
+  .st-hall-cols li b { float: right; color: #ffe066; font-weight: 700; }
+  .st-hall .st-put { margin-top: 14px; }
   `;
   document.head.appendChild(s);
 }

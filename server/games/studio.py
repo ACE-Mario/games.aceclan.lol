@@ -6,6 +6,10 @@ Summit, Spin & Solve, Long Shot, Spotlight, Hunted), which the host's browser cr
 
   show    {game, room, title, by, byId, at}: the show on stage now (None: the studio is free)
   spots   {player id: podium number}: who asked for which podium, so their name lights up there
+  cue     {n, name, by}: the last sound someone played from the sound desk (everyone hears it, the crowd reacts)
+  house   "up" / "show" / "down": the house lights, set from the sound desk
+
+The Hall of Fame cabinet asks for every show's records with the "hall" action (an answer, not a state change).
 
 Everyone in the studio also joins the show's room as a watcher (server.py "join" with watch: true), so the studio's
 screens can draw the show, and stepping up to a podium takes a seat in it.
@@ -13,10 +17,15 @@ screens can draw the show, and stepping up to a podium takes a seat in it.
 import re
 import time
 
+from . import showbook
+
 STUDIO = "hangout-studio"
 SHOWS = {"bigboard", "summit", "spin", "longshot", "spotlight", "hunted"}
 ROOM_CODE = re.compile(r"^[A-Za-z0-9_:.-]{4,80}$")
 PODIUMS = 6
+CUES = {"applause", "fanfare", "drumroll", "rimshot", "correct", "wrong", "suspense", "reveal"}
+HOUSE = {"up", "show", "down"}
+CUE_GAP = 1.2                                # seconds between sound desk cues, so nobody can spam the room
 
 
 class Studio:
@@ -24,7 +33,7 @@ class Studio:
     name = "Game Show Studio"
 
     def new_state(self, options=None, old=None):
-        return {"show": None, "spots": {}, "shows": 0}
+        return {"show": None, "spots": {}, "shows": 0, "cue": None, "cues": 0, "cue_at": 0, "house": "show"}
 
     def restore(self, code):
         """The studio's room comes into being the first time anyone walks in (and after a restart)."""
@@ -69,6 +78,31 @@ class Studio:
             if s["show"] and s["show"]["room"] == str(data.get("room", "")):
                 s["show"] = None
             return None
+        if action == "sfx":                      # the sound desk: everyone in the studio hears it
+            name = str(data.get("name", ""))
+            if name not in CUES:
+                return "That sound isn't on the desk."
+            now = time.time()
+            if now - s.get("cue_at", 0) < CUE_GAP:
+                return "One sound at a time."
+            s["cue_at"] = now
+            s["cues"] = s.get("cues", 0) + 1
+            s["cue"] = {"n": s["cues"], "name": name, "by": me["name"]}
+            return None
+        if action == "house":                    # the house lights
+            mode = str(data.get("mode", ""))
+            if mode not in HOUSE:
+                return "The house lights go up, down or to show."
+            s["house"] = mode
+            return None
+        if action == "hall":                     # the Hall of Fame cabinet: every show's records (changes nothing)
+            hall = {}
+            for g in sorted(SHOWS):
+                try:
+                    hall[g] = showbook.records_view(g)
+                except Exception:
+                    hall[g] = None
+            return {"hall": hall}
         if action == "podium":
             i = data.get("i")
             if i is None:
@@ -91,5 +125,5 @@ class Studio:
         show = dict(s["show"]) if s["show"] else None
         if show:
             show["ago"] = round(time.time() - show.pop("at"), 1)
-        return {"show": show, "spots": s["spots"],
+        return {"show": show, "spots": s["spots"], "cue": s.get("cue"), "house": s.get("house", "show"),
                 "people": {q: p["name"] for q, p in room.players.items() if p.get("sids")}}
