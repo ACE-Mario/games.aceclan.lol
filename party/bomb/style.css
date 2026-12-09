@@ -381,3 +381,43 @@ body.stage-open .bs-overlay { z-index: 38; }
 .dial-btns { display: flex; flex-direction: column; gap: 6px; } .dial-btns .mbtn { padding: 6px 9px; }
 .dial-table b { min-width: 2ch; text-align: right; }
 @media (prefers-reduced-motion: reduce) { .dial .dial-face, .fuse { transition: none; } }
+
+/* ==== Dec 9 restyle ("matte game night"): a dim workbench, flat dark chrome; the bomb and manual keep their prop look ==== */
+body.bs-page { --stage-bg:
+  radial-gradient(ellipse 55% 45% at 50% -5%, rgba(255,214,140,.09), transparent 70%),
+  radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.6), transparent 60%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+  linear-gradient(180deg, #19191c, #0e0e10);
+  --hazard: #e8bd3e; --ok: #45c58a; }
+/* HUD: one flat plate with a hazard edge. */
+.bs-hud { background: var(--surface-1, #14141b); border: 1px solid var(--line); border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-2, 0 10px 24px rgba(0,0,0,.45)), inset 0 -3px 0 var(--hazard); padding: 10px 20px; }
+.hud-role b { letter-spacing: 2.5px; }
+.hud-role.role-defuser b { color: #ff7a6b; }
+.hud-clock span { text-shadow: 0 0 6px rgba(255,59,59,.45); box-shadow: inset 0 2px 6px rgba(0,0,0,.8), 0 0 0 2px var(--surface-3, #2a2a2a); }
+.strike { background: var(--surface-2, #1a0d0d); border-color: var(--line); color: var(--muted); }
+.strike.on { background: #d0353a; border-color: #d0353a; color: #fff; box-shadow: none; }
+.hud-alarm { background: #d0353a; }
+/* The casing: less shine, same paint. */
+.bs-bomb { box-shadow: 0 30px 60px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.16), inset 0 -6px 0 rgba(0,0,0,.3), 0 0 0 3px rgba(0,0,0,.45); }
+.mod.solved .led { box-shadow: 0 0 6px var(--ok); }
+.mod.solved .mod-body::after { text-shadow: none; }
+.clock-time { text-shadow: 0 0 8px rgba(255,59,59,.5); }
+/* Field manual: the clipboard tabs are flatter. */
+.bs-manual { border-radius: var(--r-sm, 6px) var(--r-lg, 16px) var(--r-lg, 16px) var(--r-sm, 6px); box-shadow: var(--shadow-2, 0 24px 50px rgba(0,0,0,.6)); }
+.man-tabs { background: #2e2417; }
+.man-tab { box-shadow: none; background: #cdb98c; }
+.man-tab:hover { background: #ddc99c; }
+.man-page { background: repeating-linear-gradient(180deg, transparent 0 27px, rgba(70,110,170,.08) 27px 28px), #f3ead4; }
+/* Overlays + lobby + report. */
+.bs-overlay { background: rgba(8,8,10,.78); }
+.ov-card { background: var(--surface-1, #14141b); border-color: var(--line); border-radius: var(--r-lg, 18px); box-shadow: var(--shadow-2, 0 30px 60px rgba(0,0,0,.7)), inset 0 3px 0 var(--hazard); }
+.ov-count span { box-shadow: 0 0 0 4px var(--surface-3, #2b2b2b); }
+.bs-overlay.result.ok .ov-card { box-shadow: var(--shadow-2, 0 30px 60px rgba(0,0,0,.7)), inset 0 3px 0 var(--ok); }
+.bs-overlay.result.ok h2 { text-shadow: none; }
+.bs-overlay.result.boom { background: rgba(26,10,6,.88); }
+.bs-overlay.result.boom .ov-card { box-shadow: var(--shadow-2, 0 30px 60px rgba(0,0,0,.7)), inset 0 3px 0 #ff6a2a; }
+.bs-overlay.result.boom h2 { text-shadow: none; }
+.lobby-bomb { background: linear-gradient(160deg, #7c828c, #4a5059); box-shadow: 0 30px 50px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.18); }
+.lb-clock { text-shadow: 0 0 8px rgba(255,59,59,.5); }
+.lobby-steps div { background: var(--surface-1, rgba(20,21,18,.85)); border-color: var(--line); border-radius: var(--r, 12px); box-shadow: var(--shadow-1, none); }
+.sum-card { background: #f3ead4; border-radius: var(--r-lg, 18px); box-shadow: var(--shadow-2, 0 30px 60px rgba(0,0,0,.6)); }

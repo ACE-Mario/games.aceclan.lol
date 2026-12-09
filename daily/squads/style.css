@@ -92,3 +92,45 @@
   .tile .nm { font-size: .78rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tile.deal, .tile.hop { animation: none; } .tile.fly { transition: none; } }
+
+/* ==== Dec 9 restyle ("matte game night") ==== */
+.squads { --sq-gold: #dcb75e; --sq-teal: #4fb89c; --sq-purple: #9f8ae3; --sq-red: #e46d76; max-width: 760px; gap: 16px; }
+.sq-board { display: flex; flex-direction: column; gap: 12px; }
+.sq-board #loading { margin: 0; text-align: center; padding: 40px 0; }
+.solved:empty { display: none; }
+.group { border-radius: var(--r, 12px); padding: 12px 14px 13px; color: #121217; background: var(--c); box-shadow: inset 0 -3px 0 rgba(0,0,0,.14); }
+.group.gold { --c: var(--sq-gold); } .group.teal { --c: var(--sq-teal); } .group.purple { --c: var(--sq-purple); } .group.red { --c: var(--sq-red); }
+.group b { font-size: 1.1rem; letter-spacing: 2px; }
+.group .mem { font-weight: 600; font-size: .9rem; }
+.group .mem img { box-shadow: 0 0 0 2px rgba(0,0,0,.18); }
+.grid { gap: 10px; }
+.tile, .tile.pic {
+  min-height: 112px; padding: 10px 6px 9px; gap: 7px; border-radius: var(--r, 12px);
+  background: var(--surface-2, var(--card2)); border: 1px solid var(--line); color: var(--text);
+  font: 700 .98rem/1.1 var(--display); letter-spacing: 1px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 2px 0 rgba(0,0,0,.35);
+  transition: transform var(--dur-1, .12s) var(--ease, ease), background var(--dur-1, .12s), border-color var(--dur-1, .12s);
+}
+.tile img { width: 60px; height: 60px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 4px 10px rgba(0,0,0,.35); }
+.tile.wide img { height: 44px; }
+.tile:hover { background: var(--surface-3, var(--card2)); border-color: var(--line-strong, var(--line)); transform: translateY(-1px); }
+.tile:active { transform: translateY(1px) scale(.98); }
+.tile.on { background: #eceaf3; color: #15151c; border-color: #eceaf3; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.tile.on img { box-shadow: 0 0 0 2px #15151c; }
+.msg { min-height: 1.4em; font-family: var(--display); letter-spacing: 1px; font-size: 1.05rem; }
+.msg.good { color: var(--good, #45c58a); } .msg.bad { color: var(--gold); }
+.controls { gap: 14px; padding-top: 4px; }
+.lives { font-family: var(--display); letter-spacing: 1px; text-transform: uppercase; font-size: .85rem; }
+#lives { gap: 7px; }
+#lives i { width: 13px; height: 13px; background: var(--dg); transition: background var(--dur-2, .2s), transform var(--dur-2, .2s); }
+#lives i.used { background: var(--surface-3, var(--line)); transform: scale(.8); }
+.controls .btn { min-width: 112px; padding: 12px 18px; border-radius: 999px; }
+.end { background: var(--surface-1, var(--card)); border-radius: var(--r-lg, 16px); padding: 26px 22px; box-shadow: var(--shadow-1, none); }
+.end h2 { font-size: 2.2rem; color: var(--text); }
+.guess-log i { border-radius: 5px; width: 22px; height: 22px; }
+@media (max-width: 520px) {
+  .grid { gap: 6px; }
+  .tile, .tile.pic { min-height: 86px; padding: 7px 3px; gap: 5px; }
+  .tile img { width: 42px; height: 42px; border-radius: 8px; }
+  .controls .btn { min-width: 0; flex: 1; }
+}

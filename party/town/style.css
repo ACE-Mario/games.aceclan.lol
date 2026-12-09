@@ -329,3 +329,63 @@ body.tw-page.tw-live .you-text { max-width: 620px; align-self: center; }
   .tw-flip, .tw-card { transition: none; }
 }
 .town.ph-done .tw-head { display: none; }   /* the big Game over plaque above says it */
+
+/* ==== Dec 9 restyle ("matte game night"): a dusky, painterly square; flat plates and panels, no neon glows ==== */
+:root { --townc: #4fc58c; --night: #9aa8e8; }
+body.tw-page { --stage-bg:
+  radial-gradient(ellipse 80% 40% at 50% 105%, rgba(230,130,60,.16), transparent 70%),
+  linear-gradient(180deg, #221c2c 0%, #2a2030 45%, #2c1f24 75%, #141014 100%); }
+body.tw-page.is-night { --stage-bg:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Cg fill='%23fff' opacity='.7'%3E%3Ccircle cx='23' cy='31' r='1'/%3E%3Ccircle cx='87' cy='112' r='.7'/%3E%3Ccircle cx='140' cy='22' r='1.1' opacity='.8'/%3E%3Ccircle cx='199' cy='88' r='.8' opacity='.6'/%3E%3Ccircle cx='260' cy='41' r='1'/%3E%3Ccircle cx='318' cy='130' r='.7' opacity='.7'/%3E%3Ccircle cx='372' cy='19' r='1'/%3E%3Ccircle cx='48' cy='190' r='.8' opacity='.5'/%3E%3Ccircle cx='121' cy='240' r='.9' opacity='.6'/%3E%3Ccircle cx='230' cy='205' r='.7' opacity='.5'/%3E%3Ccircle cx='301' cy='262' r='.9' opacity='.6'/%3E%3Ccircle cx='380' cy='200' r='.8' opacity='.5'/%3E%3Ccircle cx='170' cy='150' r='.6' opacity='.7'/%3E%3C/g%3E%3C/svg%3E"),
+  radial-gradient(ellipse 80% 40% at 50% 110%, rgba(230,120,50,.08), transparent 70%),
+  linear-gradient(180deg, #0a0c18, #0e1226 55%, #0b0c14); }
+body.tw-page.is-trial { --stage-bg:
+  radial-gradient(ellipse 60% 40% at 50% 0%, rgba(200,60,70,.16), transparent 70%),
+  linear-gradient(180deg, #221016, #170c10 60%, #0e080a); }
+.tw-square { box-shadow: inset 0 0 0 6px rgba(0,0,0,.22), inset 0 0 70px rgba(0,0,0,.55), 0 24px 50px rgba(0,0,0,.4); }
+.town.ph-night .tw-square { --glow: .26; }
+.tw-fire { filter: drop-shadow(0 0 18px rgba(255,140,40,.32)); }
+.town:not(.ph-night) .tw-fire { filter: drop-shadow(0 0 10px rgba(255,140,40,.22)); }
+/* Phase plaque + name plates: flat dark plates. */
+.tw-head, .tw-plate { background: rgba(18,17,24,.94); border: 1px solid var(--line-strong, rgba(255,255,255,.1)); }
+.tw-head { border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-2, 0 14px 30px rgba(0,0,0,.5)), inset 0 -3px 0 var(--ph, var(--gold)); }
+.tw-title b { letter-spacing: 2.5px; }
+.tw-clock .ring-bg { fill: rgba(0,0,0,.3); stroke: var(--line-strong, rgba(255,255,255,.1)); }
+.tw-plate { border-radius: var(--r-sm, 8px); box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+.tw-card .avatar.md { box-shadow: 0 0 0 4px rgba(18,17,24,.9), 0 6px 14px rgba(0,0,0,.5); }
+.tw-card.me .avatar.md { box-shadow: 0 0 0 4px var(--gold), 0 6px 14px rgba(0,0,0,.5); }
+.tw-card.accused .avatar.md { box-shadow: 0 0 0 4px var(--red), 0 6px 14px rgba(0,0,0,.5); animation: tw-accused 1.2s ease-in-out infinite; }
+@keyframes tw-accused { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--red) 55%, transparent), 0 6px 14px rgba(0,0,0,.5); } }
+.tw-tomb { background: #8f8a82; }
+.tw-act { background: rgba(18,17,24,.94); }
+.tw-act.on { background: var(--accent); border-color: var(--accent); }
+.tw-actions .btn { background: rgba(18,17,24,.94); }
+.tw-actions .btn.on { background: var(--surface-3, #24242f); border-color: var(--line-strong, var(--accent)); }
+/* Trial: solid oxblood plate, no glow. */
+.tw-trial { background: #2a1217; border-color: color-mix(in srgb, var(--red) 40%, transparent); border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-2, 0 14px 30px rgba(0,0,0,.5)); }
+.tw-accused .avatar.lg { box-shadow: 0 0 0 3px var(--red); }
+.btn.innocent.on { background: #2f8f62; border-color: #2f8f62; }
+/* Role card: matte card with a coloured rim, emblem on a flat disc. */
+.tw-role-body {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 9%, #17161e), #121118 60%);
+  border-color: color-mix(in srgb, var(--tc) 45%, transparent);
+  box-shadow: var(--shadow-2, 0 18px 40px rgba(0,0,0,.55)), inset 0 0 0 5px rgba(0,0,0,.22), inset 0 0 0 6px color-mix(in srgb, var(--tc) 18%, transparent);
+}
+.tw-emblem { background: color-mix(in srgb, var(--tc) 14%, #121118); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 55%, transparent); }
+.tw-role-back { background: repeating-linear-gradient(45deg, rgba(224,179,84,.08) 0 2px, transparent 2px 12px), repeating-linear-gradient(-45deg, rgba(224,179,84,.08) 0 2px, transparent 2px 12px), #1a1622; border-color: rgba(224,179,84,.35); }
+/* Book: chat / notebook / will. */
+.tw-book, .tw-end { background: var(--surface-1, #14141b); border: 1px solid var(--line); border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-2, 0 16px 36px rgba(0,0,0,.45)); }
+.tw-booktabs { border-bottom-color: var(--line); }
+.tw-bt { letter-spacing: 2px; }
+.tw-bt.on { background: transparent; }
+.tw-tab { background: var(--surface-2, rgba(0,0,0,.3)); }
+.tw-tab.on { border-color: var(--line-strong, var(--accent)); background: var(--surface-3, #24242f); }
+.tw-log li { background: var(--surface-2, rgba(255,255,255,.04)); border-radius: var(--r-sm, 8px); }
+.tw-log li b { color: var(--text-2, #d8c9ff); }
+.tw-log li.m-night { background: rgba(154,168,232,.1); }
+.tw-log li.m-day, .tw-log li.m-win { background: color-mix(in srgb, var(--gold) 12%, transparent); color: #edd18a; }
+.tw-log li.m-death, .tw-log li.m-trial { background: color-mix(in srgb, var(--red) 11%, transparent); }
+.tw-log li.m-good { background: color-mix(in srgb, var(--townc) 11%, transparent); }
+.guess-row input { background: var(--surface-2, rgba(0,0,0,.35)); border-color: var(--line); }
+.tw-end-list li, .tw-story ol > li { background: var(--surface-2, rgba(255,255,255,.04)); border-color: var(--line); }
+#twSetup { background: var(--surface-1, rgba(14,12,18,.8)); border: 1px solid var(--line); border-radius: var(--r-lg, 14px); }

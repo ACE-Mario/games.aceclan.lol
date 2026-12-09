@@ -218,3 +218,22 @@ body.kb-shake .kb-stage { animation: kb-quake .6s cubic-bezier(.36,.07,.19,.97);
 .kb-awards small { font: 700 .66rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #ffb36b; }
 .kb-awards b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kb-awards span { font-size: .8rem; color: #d8cfc6; }
+
+/* ==== Dec 9 restyle ("matte game night"): a dark wood table in low light; the bomb and its fuse are the heat ==== */
+body.kb-page { --stage-bg:
+  radial-gradient(ellipse 55% 45% at 50% 42%, rgba(255,120,40,.07), transparent 70%),
+  linear-gradient(180deg, #17130f, #0d0b09); }
+.kb-seat.holding .avatar { box-shadow: 0 0 0 4px var(--ember), 0 6px 14px rgba(0,0,0,.5); }
+.kb-seat.winner .avatar { box-shadow: 0 0 0 4px var(--gold), 0 6px 14px rgba(0,0,0,.5); }
+.kb-spark { filter: drop-shadow(0 0 4px #ffb02e); }
+.kb-prompt span { text-shadow: 0 3px 0 #000; }
+.kb-word { background: var(--surface-1, rgba(10,8,7,.75)); border-color: var(--line-strong, rgba(255,255,255,.08)); border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-1, none); }
+.kb-word.mine { border-color: var(--ember); box-shadow: var(--shadow-1, none); }
+.key { background: #2e2722; box-shadow: 0 3px 0 #120d0a; border-radius: 8px; }
+.key[data-k="enter"] { background: #d9661c; }
+.kb-pop { background: var(--good, #2fbf71); }
+.kb-meter i { background: #f0c24a; }
+.kb-abc i { background: var(--surface-2, rgba(255,255,255,.05)); }
+.kb-abc i.got { background: #f0c24a; }
+.kb-results { background: var(--surface-1, rgba(18,12,9,.94)); box-shadow: 0 0 0 1px var(--line-strong, #4a3424), var(--shadow-2, 0 20px 50px rgba(0,0,0,.6)); border-radius: var(--r-lg, 18px); }
+.kb-awards div { background: var(--surface-2, rgba(255,122,31,.08)); box-shadow: inset 0 0 0 1px var(--line); }

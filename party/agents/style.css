@@ -474,3 +474,27 @@ body.ace-spectating #grid button { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .turn-clock.low { animation: none; } }
 #boardView .card.long .word { font-size: .8em; letter-spacing: .5px; } #boardView .card.xlong .word { font-size: .64em; letter-spacing: 0; }
 #boardView .card .word { word-break: keep-all; overflow-wrap: normal; }
+
+/* ==== Dec 9 restyle ("matte game night"): the spy desk stays, chrome goes flat, no coloured glows ==== */
+#boardView .score, #boardView .status, #boardView .clue-box {
+  background: var(--surface-1, #14141b); border: 1px solid var(--line); box-shadow: var(--shadow-2, 0 10px 24px rgba(0,0,0,.45));
+}
+#boardView .score { border-radius: var(--r-lg, 14px); box-shadow: var(--shadow-2, 0 10px 24px rgba(0,0,0,.45)), inset 0 -3px 0 var(--t); }
+#boardView .score b { text-shadow: none; }
+#boardView .status-main { text-shadow: none; }
+#boardView .clue-box { border-radius: var(--r-lg, 14px); box-shadow: var(--shadow-2, 0 10px 24px rgba(0,0,0,.45)), inset 0 2px 0 var(--accent); }
+#boardView .clue-box h2 { color: var(--text-2, var(--accent)); }
+#boardView .board-actions .btn { background: var(--surface-2, rgba(20,19,24,.85)); border-color: var(--line); box-shadow: var(--shadow-1, 0 6px 16px rgba(0,0,0,.4)); }
+#boardView .board-actions .btn:hover { background: var(--surface-3, #24242f); }
+.start-btn { box-shadow: none; }
+/* Dossier cards: less sheen, a cleaner hover lift. */
+#boardView .card {
+  background: repeating-linear-gradient(0deg, rgba(120,100,60,.035) 0 1px, transparent 1px 3px), #f1e9d6;
+  box-shadow: 0 -2px 0 rgba(0,0,0,.08) inset, 0 2px 2px rgba(0,0,0,.3), 0 10px 20px rgba(0,0,0,.35);
+}
+#boardView .card::before { border-color: rgba(60,50,30,.22); background: none; }
+#boardView .card:hover:not(:disabled) { box-shadow: 0 4px 4px rgba(0,0,0,.28), 0 18px 30px rgba(0,0,0,.45), 0 0 0 2px #eceaf3; }
+#grid .card.my-mark:not(.revealed) { box-shadow: 0 0 0 3px #e9bd4c, 0 8px 18px rgba(0,0,0,.45); }
+#grid .card.marked:not(.revealed) { box-shadow: 0 0 0 3px #e9bd4c, 0 8px 18px rgba(0,0,0,.45); }
+#boardView .grid.unlit .card { background: var(--surface-1, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--line); }
+.server-status.up::before { box-shadow: none; }

@@ -399,3 +399,47 @@ body.cf-page .cf-viewer { z-index: 52; }
   .rv-score p { flex-basis: 100%; }
   .rv-score .closed { margin-top: 0; font-size: 1.05rem; }
 }
+
+/* ==== Dec 9 restyle ("matte game night"): a dim desk at night, matte columns, paper evidence stays the star ==== */
+body.cf-page {
+  --stage-bg:
+    radial-gradient(ellipse 55% 40% at 50% -5%, rgba(255,210,140,.10), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #19191f, #0e0e12);
+  --brass: #dcb35a;
+}
+.cf-col { background: rgba(20,20,27,.88); border-color: var(--line); border-radius: var(--r-lg, 14px); box-shadow: var(--shadow-1, none); padding: 12px; }
+.cf-col-head h2 { font-size: .9rem; letter-spacing: 2.5px; }
+.cf-timer { background: var(--surface-1, rgba(0,0,0,.4)); border-color: var(--line-strong, rgba(224,182,74,.35)); }
+.cf-people li { box-shadow: 0 0 0 2px var(--surface-1, #14141b); }
+.cf-people li.ready::after { background: var(--good, #2fbf71); box-shadow: 0 0 0 2px var(--surface-1, #14141b); }
+.cf-cork { box-shadow: inset 0 0 0 6px #4e3420, inset 0 0 0 8px #34210f, inset 0 0 40px rgba(0,0,0,.4); }
+.cf-leads-btn { background: transparent; border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.cf-leads { background: var(--surface-2, rgba(0,0,0,.4)); border-color: var(--line); }
+.mini { box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.mini:hover { box-shadow: 0 8px 16px rgba(0,0,0,.4), 0 0 0 2px var(--pc); }
+.cf-board-grid .mini::before { background: var(--pc); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25), 0 2px 3px rgba(0,0,0,.4); }
+@keyframes cf-ping {
+  0%, 30%, 60% { box-shadow: 0 0 0 4px var(--ping), 0 6px 12px rgba(0,0,0,.35); transform: scale(1.03); }
+  15%, 45% { box-shadow: 0 0 0 2px var(--ping), 0 6px 12px rgba(0,0,0,.35); transform: scale(1); }
+  100% { box-shadow: 0 4px 10px rgba(0,0,0,.35); transform: scale(1); }
+}
+/* Notebook. */
+.nb-pick { background: var(--surface-2, rgba(255,255,255,.04)); border-color: var(--line); border-radius: var(--r-sm, 8px); }
+.nb-pick:hover:not(:disabled) { border-color: var(--line-strong, rgba(224,182,74,.6)); background: var(--surface-3, rgba(255,255,255,.06)); }
+.nb-item.on .nb-pick { background: color-mix(in srgb, var(--brass) 14%, var(--surface-2, #1b1b24)); border-color: var(--brass); box-shadow: none; }
+.face { background: var(--c); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+.cf-accuse { border-top-color: var(--line-strong, rgba(255,255,255,.14)); }
+.cf-accuse .btn.primary.big:not(:disabled) { box-shadow: none; }
+.cf-accuse .dots i.on { border-color: var(--good, #2fbf71); }
+/* Overlays. */
+.cf-viewer, .cf-brief { background: rgba(8,8,11,.82); }
+.cf-viewer-bar .nav, .rv-close { background: var(--surface-2, rgba(20,20,26,.9)); border-color: var(--line-strong, rgba(255,255,255,.18)); }
+.cf-reveal { background: rgba(10,10,13,.97); }
+.rv h2 { text-shadow: none; }
+.rv-card.right { box-shadow: 0 16px 34px rgba(0,0,0,.5), 0 0 0 3px var(--good, #2fbf71); }
+.rv-score .stars i.on { text-shadow: none; }
+.rv-score .closed { color: var(--good, #2fbf71); }
+@media (max-width: 860px) {
+  .cf-tabs button { background: var(--surface-1, rgba(10,12,17,.75)); border-color: var(--line); border-radius: var(--r, 10px); }
+}

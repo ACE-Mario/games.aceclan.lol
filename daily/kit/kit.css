@@ -83,3 +83,75 @@
 .stage-stats .rate { display: inline-block; vertical-align: middle; width: 46px; height: 6px; margin-right: 6px; border-radius: 3px;
   background: linear-gradient(90deg, #3fbf7f var(--p), var(--card2) var(--p)); }
 .dk-tools .dk-btn span { color: inherit; }
+
+/* ==== Dec 9 restyle ("matte game night"): one calm frame for every daily game ==== */
+main.acedle { --dg: #e0b354; } main.mini { --dg: #f08a6c; } main.mappin { --dg: #4ea8ff; }
+main.squads { --dg: #45c58a; } main.voices { --dg: #a48bff; }
+main.acedle, main.mini, main.mappin, main.squads, main.voices { --dg-soft: color-mix(in srgb, var(--dg) 14%, transparent); }
+
+/* Masthead: eyebrow, big title, puzzle number chip, one line of blurb. */
+main .top { position: relative; padding: 30px 0 18px; margin: 0 0 6px; border-bottom: 1px solid var(--line); }
+main .top::before {
+  display: block; margin-bottom: 8px; color: var(--dg, var(--accent));
+  font: 700 .78rem/1 var(--display); letter-spacing: 3px; text-transform: uppercase;
+}
+main.acedle .top::before { content: "Daily · League + VALORANT"; position: absolute; top: 30px; left: 0; }
+main.mini .top::before { content: "Daily crossword"; }
+main.mappin .top::before { content: "Daily · 10 pins"; }
+main.squads .top::before { content: "Daily · 16 tiles"; }
+main.voices .top::before { content: "Endless · League"; }
+main .top h1 { margin: 0 0 8px; font-size: clamp(2.3rem, 6vw, 3.2rem); line-height: 1; letter-spacing: 1px; font-weight: 700; color: var(--text); }
+main .top h1 > span { color: var(--dg, var(--accent)); }
+main .top h1 small:not(:empty) {
+  display: inline-flex; align-items: center; align-self: center; padding: 4px 10px; border-radius: 999px; position: relative; top: -2px;
+  font: 700 .95rem/1 var(--display); letter-spacing: 1px; color: var(--text-2, var(--text));
+  background: var(--surface-2, var(--card2)); border: 1px solid var(--line);
+}
+main .top p { margin: 0; max-width: 60ch; color: var(--muted); font-size: .95rem; line-height: 1.55; }
+
+/* Stats / Past: quiet ghost pills. */
+.dk-btn {
+  background: transparent; border-color: var(--line-strong, var(--line)); color: var(--text-2, var(--text));
+  font-size: .82rem; letter-spacing: 1.5px; padding: 7px 12px;
+  transition: background var(--dur-1, .12s), border-color var(--dur-1, .12s), color var(--dur-1, .12s);
+}
+.dk-btn:hover { background: var(--surface-3, var(--card2)); border-color: var(--line-strong, var(--line)); color: var(--text); }
+
+/* The board: one matte panel with a thin accent edge. */
+main.mini .play, main.mappin .play, main.voices .play, main.acedle .stage, main.acedle .finish, main.squads .sq-board {
+  background: var(--surface-1, var(--card)); border: 1px solid var(--line); border-radius: var(--r-lg, 16px);
+  box-shadow: var(--shadow-2, 0 12px 32px rgba(0,0,0,.35)), inset 0 2px 0 color-mix(in srgb, var(--dg) 70%, transparent);
+  padding: 22px;
+}
+main .end:not([hidden]) { animation: dk-rise var(--dur-2, .22s) var(--ease, ease-out); }
+@keyframes dk-rise { from { transform: translateY(8px); opacity: 0; } }
+main .end h2 { font-family: var(--display); letter-spacing: 1px; }
+
+/* Panels inside the board. */
+main.mini .clue-now, main.mappin .results li, main.voices .answer, main.voices .results li { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); }
+
+/* "How to play" becomes a tidy fold-out card. */
+main details.how { background: var(--surface-1, var(--card)); border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 0; color: var(--text-2, var(--muted)); }
+main details.how summary {
+  list-style: none; display: flex; align-items: center; gap: 10px; padding: 13px 16px; color: var(--text);
+  font: 700 .9rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase;
+}
+main details.how summary::-webkit-details-marker { display: none; }
+main details.how summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); rotate: 45deg; translate: 0 -2px; transition: rotate var(--dur-2, .2s); }
+main details.how[open] summary::after { rotate: 225deg; translate: 0 2px; }
+main details.how ul { margin: 0; padding: 0 18px 16px 34px; font-size: .92rem; line-height: 1.6; }
+main details.how li + li { margin-top: 4px; }
+
+/* Dialogs + today's strip pick up the same surfaces. */
+.dk-dialog { background: var(--surface-1, var(--card)); border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-2, 0 30px 80px rgba(0,0,0,.6)); }
+.dk-nums div, .dk-past a { background: var(--surface-2, var(--bg2)); border: 1px solid var(--line); }
+.dk-nums b { font-variant-numeric: tabular-nums; }
+.dk-strip a { background: var(--surface-1, var(--card2)); border-radius: var(--r, 10px); }
+.dk-strip a:hover { transform: translateY(-2px); border-color: var(--line-strong, var(--accent)); background: var(--surface-2, var(--card2)); }
+.dk-practice { border-radius: var(--r, 10px); background: color-mix(in srgb, var(--accent) 8%, var(--surface-1, var(--card))); }
+main + .site-foot { padding-top: 34px; }
+@media (max-width: 560px) {
+  main .top { padding-top: 20px; }
+  main.mini .play, main.mappin .play, main.voices .play, main.acedle .stage, main.acedle .finish, main.squads .sq-board { padding: 14px; border-radius: var(--r, 12px); }
+}
+@media (prefers-reduced-motion: reduce) { main .end:not([hidden]) { animation: none; } }

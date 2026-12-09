@@ -255,3 +255,46 @@ body.dub-page.in-stage .room-top .status { display: none; }
 .write-field input::placeholder { color: rgba(255,255,255,.35); font-style: italic; }
 .write-field small { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; }
 @media (max-width: 640px) { .write-row { grid-template-columns: 1fr auto; } .write-row .who { grid-column: 1 / -1; } }
+
+/* ==== Dec 9 restyle ("matte game night"): a dark screening room; flat panels, the scene screen is the light ==== */
+:root { --good: #45c58a; --amber: #f0c24a; --onair: #f0445a; }
+body.dub-page.stage-night { --stage-bg: linear-gradient(180deg, #16141c, #0d0c11); }
+.booth-glow { background: radial-gradient(ellipse 60% 35% at 50% 0%, rgba(240,68,90,.07), transparent 70%); }
+.theatre { background: var(--surface-1, #14141b); border-radius: var(--r-lg, 20px); box-shadow: 0 0 0 1px var(--line-strong, rgba(255,255,255,.12)), var(--shadow-2, 0 26px 60px rgba(0,0,0,.6)); }
+.st-round { color: var(--text-2, #cbbdf0); }
+.onair { box-shadow: none; animation: dub-onair 2.4s ease-in-out infinite; }
+@keyframes dub-onair { 50% { opacity: .7; } }
+.st-clock .ring-bg { fill: rgba(0,0,0,.35); stroke: var(--line-strong, rgba(255,255,255,.08)); }
+.screen-frame { box-shadow: 0 0 0 1px rgba(0,0,0,.8), inset 0 0 40px rgba(0,0,0,.5); }
+.unmute { animation: none; box-shadow: var(--shadow-2, 0 8px 24px rgba(0,0,0,.5)); }
+.title-card, .score-pop { background: rgba(14,14,19,.88); border-color: var(--line-strong, rgba(255,255,255,.12)); border-radius: var(--r-lg, 18px); box-shadow: var(--shadow-2, 0 20px 50px rgba(0,0,0,.6)); }
+.title-card p { color: var(--text-2, #d8d2ea); }
+.chip { background: var(--surface-2, rgba(255,255,255,.08)); border: 1px solid var(--line); }
+.chip i { box-shadow: none; }
+.score-pop .stars { text-shadow: none; }
+.score-pop.s3 { border-color: var(--amber); box-shadow: var(--shadow-2, 0 20px 60px rgba(0,0,0,.6)); }
+.score-pop .parts { color: var(--text-2, #cfc8e2); }
+/* Dock, lobby cards, recording script, results. */
+.dock .banner, .card, .rec-panel, .results, .history { background: var(--surface-1, #14141b); border-color: var(--line); border-radius: var(--r-lg, 16px); box-shadow: var(--shadow-1, none); }
+.meter { background: var(--surface-3, rgba(255,255,255,.08)); }
+.meter i { background: var(--good); }
+.clip-list li, .up-lines li { background: var(--surface-2, rgba(255,255,255,.04)); }
+.line-row { background: var(--surface-2, rgba(255,255,255,.035)); border-radius: var(--r, 10px); }
+.line-row.has { background: color-mix(in srgb, var(--good) 7%, var(--surface-2, #1b1b24)); }
+.btn.rec .dot { box-shadow: none; }
+.results tr.me td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* Film strip + vote frames. */
+.strip-wrap { background-color: #111016; border-color: var(--line); border-radius: var(--r-lg, 14px); }
+.film { background: var(--surface-2, #1b1b24); border-color: var(--line); border-radius: var(--r, 10px); }
+.film.on { border-color: var(--onair); box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+.film.mine { background: color-mix(in srgb, var(--accent) 12%, var(--surface-2, #1b1b24)); }
+/* Podium + desks: flat. */
+.pod { background: var(--surface-3, #24242f); }
+.pod.p1 { background: color-mix(in srgb, var(--gold) 55%, #2a2418); }
+.desk-front { background: var(--surface-2, #1b1b24); border: 1px solid var(--line); }
+.desk.me .desk-front { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2, #1b1b24)); }
+.modal { background: rgba(8,8,11,.78); }
+.modal-box { background: var(--surface-1, #15121f); border-color: var(--line); border-radius: var(--r-lg, 16px); }
+.up-lines select, .mic-set select { background: var(--surface-2, #0e0c16); border-color: var(--line); }
+.write-row { background: var(--surface-2, rgba(255,255,255,.03)); }
+.write-field input { background: var(--surface-1, rgba(0,0,0,.35)); }
