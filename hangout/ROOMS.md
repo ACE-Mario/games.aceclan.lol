@@ -157,3 +157,12 @@ through the door. In the browser console, `hangout.enter("casino")` jumps straig
   `hangout/move.js`. They only change how you move on your own screen.
 - Sounds: footsteps and landings from Kenney Impact Sounds (CC0, `hangout/assets/sfx/`), everything else made live in
   `hangout/audio.js`. Credits: `hangout/assets/CREDITS.md`.
+
+## The house look (look.js)
+
+Since Dec 9 every room listed in `PROFILE` in `hangout/look.js` gets the "warm clubhouse" look after it's built: its
+walls and ceiling are warmed and lifted out of the dark, things in it are made matte and nudged towards one warm
+palette, wood beams go under the ceiling, lights lean towards lamp light, and furniture from `kit.prop` gets a soft
+shadow underneath. Screens, signs and anything with a picture are left alone. Add a new room to `PROFILE` as "calm"
+(full look) or "loud" (keeps more colour and glow, like the arcade); leave it out if it needs a look of its own
+(cinema, Town Square, Walk-in Dungeon). Rooms made in build mode are never changed.
