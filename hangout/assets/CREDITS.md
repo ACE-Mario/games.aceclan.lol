@@ -9,3 +9,5 @@ Everything in this folder is CC0 1.0 (public domain). Credit isn't required, but
 - `sfx/step.ogg`, `sfx/land.ogg` — Kenney "Impact Sounds" (https://kenney.nl/assets/impact-sounds), CC0.
 
 Room music and ambience are made live in the browser (hangout/audio.js), so there are no music files.
+- More of the Furniture Kit (desk, chairDesk, computerScreen, computerKeyboard, table, chairModernCushion,
+  cabinetTelevisionDoors, lampRoundTable, kitchen pieces, bear), same pack and licence, added Dec 9.
