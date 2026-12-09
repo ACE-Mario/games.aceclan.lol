@@ -178,7 +178,6 @@ export default {
     armchair(kit, B, { x: 4.6, z: 8.7, facing: Math.PI, color: "#4a3a5e" });
     armchair(kit, B, { x: -4.6, z: 8.7, facing: Math.PI, color: "#4a3a5e" });
     pendant(kit, Bn, { x: 0, z: 6.5, ceil: H, y: 3.4, r: 0.4, shade: "#5a3a26", light: false });
-    pendant(kit, Bn, { x: 0, z: -8.2, ceil: H, y: 3.4, r: 0.4, shade: "#5a3a26", light: false });
 
     B.done(); Bn.done();
   },
@@ -197,9 +196,10 @@ function gamesNight(kit, B, x, z, top) {
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const open = () => {
     const list = GAMES.filter(([g]) => !kit.engine.isHidden?.(g));
-    const panel = kit.panel({ title: "Start a game for everyone", html: `<p class="muted">Everyone in the Lounge gets asked to join.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">` +
-      list.map(([g, t, d]) => `<button type="button" class="btn ghost" data-game="${esc(g)}" data-title="${esc(t)}" style="text-align:left;padding:10px 12px"><b>${esc(t)}</b><br><small class="muted">${esc(d)}</small></button>`).join("") + `</div>` });
+    const panel = kit.panel({ title: "Start a game for everyone", html: `<p class="muted">Everyone in the Lounge gets asked to join.</p><div>` +
+      list.map(([g, t, d]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.08)">` +
+        `<span style="flex:1;min-width:0"><b>${esc(t)}</b><br><small class="muted">${esc(d)}</small></span>` +
+        `<button type="button" class="btn primary" data-game="${esc(g)}" data-title="${esc(t)}">Start</button></div>`).join("") + `</div>` });
     panel.el.addEventListener("click", e => {
       const b = e.target.closest("button[data-game]");
       if (!b) return;
