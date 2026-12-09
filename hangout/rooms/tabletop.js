@@ -43,7 +43,7 @@ export default {
     kit.room({ w: W, d: D, h: H,
       floorMaterial: new THREE.MeshStandardMaterial({ map: flagstones(THREE), roughness: 0.92 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: plaster(THREE), roughness: 0.95 }),
-      ceiling: "#140c07", trim: WOOD_DARK });
+      ceiling: "#140c07", trim: WOOD_DARK, beams: false });
     // timber frame: posts, a beam round the top and beams across the ceiling
     const DOOR_HALF = 1.55;                    // the door frame on the south wall is 3 m wide
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) {

@@ -39,7 +39,7 @@ export default {
     kit.room({ w: W, d: D, h: H,
       floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.62 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: plaster(THREE), roughness: 0.95 }),
-      ceiling: "#0d0b0a", trim: WOOD_DARK, shine: 0.16 });
+      ceiling: "#0d0b0a", trim: WOOD_DARK, shine: 0.16, beams: false });
     kit.music("trophies");
     kit.probe({ x: 0, y: 2.2, z: 2, intensity: 0.4 });
 

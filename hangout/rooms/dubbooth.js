@@ -245,7 +245,7 @@ export default {
     // posters of the ACE original scenes on the right wall
     scenePosters(kit, boothTrim);
     // the neon over the room door, on the inside
-    kit.neon({ text: "DUB OFF", color: RED, x: 0, y: 5.1, z: SOUTH - 0.22, ry: Math.PI, w: 3.6, h: 0.8, size: 150, light: false });
+    kit.sign({ text: "DUB OFF", sub: "Quiet please while we record", x: 0, y: 5.3, z: SOUTH, ry: Math.PI, w: 3.6, h: 0.9, accent: RED, style: "plaque" });
     // Dec 9: a listening bar by the door (stools, headphones, a record player) and gold records on the wall
     listeningBar(kit, -6.4, SOUTH - 0.5);
     goldRecords(kit, 6.2, SOUTH - 0.1);
