@@ -10,7 +10,7 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261209e";
+const V = "20261209f";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -38,7 +38,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 // ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
 const SETTINGS_KEY = "ace-hangout-settings";
 const settings = (() => {
-  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [] };
+  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false };
   try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
 })();
 if (!MOVES[settings.move]) settings.move = "roblox";
@@ -438,7 +438,8 @@ pad.addEventListener("pointerup", joyEnd);
 pad.addEventListener("pointercancel", joyEnd);
 
 function jump() { if (!frozen()) player.buffer = style().buffer; }
-$("jumpBtn").addEventListener("pointerdown", e => { e.preventDefault(); jump(); player.touchJump = 0.25; });
+$("jumpBtn").addEventListener("pointerdown", e => { e.preventDefault(); jump(); player.touchJump = 0.25; player.touchHold = true; });
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("jumpBtn").addEventListener(ev, () => { player.touchHold = false; });   // held = fly up
 $("useBtn").addEventListener("click", useNearest);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -493,6 +494,35 @@ function ceilingAt(x, z, y) {
 }
 // In a room with a Minecraft build you walk up half-block steps (slabs, stairs) like in Minecraft.
 const world = { collide, groundAt, ceilingAt, minStep: () => (S.R?.colliders?.length ? 0.6 : 0) };
+// Noclip (Settings): walk or fly through walls and furniture. You still stand on things and never go under the floor.
+// It stops a long way past the walls so you can't get lost in the dark.
+function freeMove(x, z) {
+  const B = S.R?.bounds, lim = B ? Math.max(B.w, B.d) / 2 + 40 : 200;
+  return [clamp(x, -lim, lim), clamp(z, -lim, lim)];
+}
+const ghostWorld = { collide: freeMove, groundAt, ceilingAt: () => Infinity, minStep: world.minStep };
+
+// Fly (Settings): no gravity. Space (or the jump button) goes up, C or Ctrl goes down, double-tap W to fly fast.
+// On a phone, letting go of the jump button drifts you back down slowly.
+const FLY = { speed: 7, fast: 15, vert: 5.5, ease: 9 };
+function flyStep(dt, wx, wz, live, up, down) {
+  const top = player.sprint ? FLY.fast : FLY.speed;
+  const k = Math.min(1, dt * FLY.ease);
+  player.vx += (wx * top - player.vx) * k;
+  player.vz += (wz * top - player.vz) * k;
+  const vWant = live ? ((up ? 1 : 0) - (down ? 1 : 0) - (mobile && !up ? 0.35 : 0)) * FLY.vert * (player.sprint ? 1.6 : 1) : 0;
+  player.vy += (vWant - player.vy) * k;
+  const w = settings.noclip ? ghostWorld : world;
+  const [cx, cz] = w.collide(player.x + player.vx * dt, player.z + player.vz * dt, player.y, 0.04);
+  if (dt > 0) { player.vx = (cx - player.x) / dt; player.vz = (cz - player.z) / dt; }
+  player.x = cx; player.z = cz;
+  const floor = groundAt(player.x, player.z, player.y + 0.04);
+  const roof = settings.noclip ? 80 : Math.max(floor, (S.R?.bounds?.h ?? 40) - 1.85);
+  player.y = clamp(player.y + player.vy * dt, floor, roof);
+  if ((player.y <= floor && player.vy < 0) || (player.y >= roof && player.vy > 0)) player.vy = 0;
+  player.air = false; player.ground = floor; player.coyote = 0; player.buffer = 0;
+  return { jumped: false, landed: 0 };
+}
 
 let stepDist = 0;
 function step(dt) {
@@ -526,10 +556,11 @@ function step(dt) {
   player.crouch = crouch;
   player.wheelJump = Math.max(0, (player.wheelJump || 0) - dt);
   player.touchJump = Math.max(0, (player.touchJump || 0) - dt);
-  const ev = stepMove(st, player, {
-    wx, wz, sprint: player.sprint || joyRun, crouch, slow,
-    jumpHeld: live && (keys.has(" ") || player.wheelJump > 0 || player.touchJump > 0), canJump: live,
-  }, dt, world);
+  const upHeld = live && (keys.has(" ") || player.wheelJump > 0 || player.touchJump > 0 || (settings.fly && player.touchHold));
+  const ev = settings.fly
+    ? flyStep(dt, wx, wz, live, upHeld, crouch)
+    : stepMove(st, player, { wx, wz, sprint: player.sprint || joyRun, crouch, slow, jumpHeld: upHeld, canJump: live }, dt, settings.noclip ? ghostWorld : world);
+  if (settings.fly) player.crouch = false;                    // C means "down" while flying, not crouch
   const sp = Math.hypot(player.vx, player.vz);
   // facing: where you're going, turned smoothly (or where you look, in first person and shift lock)
   if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * Math.min(1, dt * 20);
@@ -543,14 +574,14 @@ function step(dt) {
     cam.dip = Math.min(0.22, cam.dip + hard * 0.18);
     player.landed = hard;
   }
-  if (!player.air && sp > 0.6) {
+  if (!player.air && sp > 0.6 && !(settings.fly && player.y > player.ground + 0.05)) {
     stepDist += sp * dt;
     const stride = crouch || slow ? 0.75 : 0.62 + sp * 0.05;
     if (stepDist > stride) { stepDist = 0; if (!slow) audio.step(clamp(sp / 6, 0.35, 1), 0, 0, crouch, player.x, player.z); }
   } else if (!player.air) stepDist = 0.5;
   me.avatar.group.position.set(player.x, 0, player.z);
   me.avatar.group.rotation.y = player.f;
-  me.avatar.update(dt, player.speed * (crouch ? 0.8 : 1), player.y, { air: player.air, vy: player.vy, crouch, landed: player.landed, seatH: me.avatar.sitting ? seatHeight(player.x, player.z) : 0 });
+  me.avatar.update(dt, player.speed * (crouch && !settings.fly ? 0.8 : 1), player.y, { air: player.air, vy: player.vy, crouch: player.crouch, landed: player.landed, seatH: me.avatar.sitting ? seatHeight(player.x, player.z) : 0 });
   player.landed = 0;
 
   // doors
@@ -1316,6 +1347,10 @@ function openSettings() {
       ${slider("sens", "Mouse sensitivity", 0.3, 2.5, 0.05)}
       ${slider("fov", "First-person field of view", 60, 100, 1)}
       <label class="check"><input type="checkbox" data-check="invert" ${settings.invert ? "checked" : ""}> Invert looking up and down</label>
+      <h3>Fly and noclip</h3>
+      <label class="check"><input type="checkbox" data-check="fly" ${settings.fly ? "checked" : ""}> Fly: ${mobile ? "hold jump to go up, let go to drift down" : "Space goes up, C goes down, double-tap W to fly fast"}</label>
+      <label class="check"><input type="checkbox" data-check="noclip" ${settings.noclip ? "checked" : ""}> Noclip: walk and fly through walls and furniture</label>
+      <p class="muted small">Only for you. Everyone else sees you floating where you are.</p>
       <h3>Other players</h3>
       ${seg("players", [["show", "Show everyone"], ["hide", "Hide everyone"]])}
       <p class="muted small">Hidden players keep their name tag so you know where they are. To hide one person, use Hide next to their name in the players list.</p>
@@ -1336,7 +1371,16 @@ function openSettings() {
   };
   P.oninput = e => {
     const r = e.target.closest("[data-range]"), c = e.target.closest("[data-check]");
-    if (c) { settings[c.dataset.check] = c.checked; saveSettings(); return; }
+    if (c) {
+      settings[c.dataset.check] = c.checked; saveSettings();
+      if (c.dataset.check === "fly" && !c.checked) { player.air = player.y > 0.01; player.vy = 0; }   // fly off: fall back down
+      if (c.dataset.check === "noclip" && !c.checked) {               // back inside the room, and out of anything you're inside
+        const B = S.R?.bounds;
+        if (B) { player.x = clamp(player.x, -B.w / 2 + 0.6, B.w / 2 - 0.6); player.z = clamp(player.z, -B.d / 2 + 0.6, B.d / 2 - 0.6); }
+        [player.x, player.z] = collide(player.x, player.z);
+      }
+      return;
+    }
     if (!r) return;
     const key = r.dataset.range, v = Number(r.value);
     settings[key] = v;
