@@ -1,0 +1,88 @@
+# Clan Trivia "closest number" questions (the Show format asks one every 4th question).
+# One per line:   Question? | answer | unit (optional, shown after the answer)
+# Everyone types a number. Up to 1,000 points for being close (the share you're out by comes off),
+# +250 for the closest guess, +500 more for spot on. The server reads this file (no restart needed).
+In what year did the Titanic sink? | 1912
+In what year did the first person walk on the Moon? | 1969
+In what year did the Berlin Wall fall? | 1989
+In what year did World War One begin? | 1914
+In what year did World War Two end? | 1945
+In what year was the Battle of Hastings? | 1066
+In what year did Columbus first reach the Americas? | 1492
+In what year was League of Legends released? | 2009
+In what year was Minecraft first fully released (version 1.0)? | 2011
+In what year was the first iPhone released? | 2007
+In what year was YouTube founded? | 2005
+In what year did the Sydney Opera House open? | 1973
+In what year was the Eiffel Tower completed? | 1889
+In what year did Queen Elizabeth II die? | 2022
+In what year did the first Harry Potter book come out? | 1997
+In what year was the original PlayStation released in Japan? | 1994
+How many bones are in an adult human body? | 206 | bones
+How many keys are on a standard piano? | 88 | keys
+How many squares are on a chessboard? | 64 | squares
+How many cards are in a standard deck, not counting jokers? | 52 | cards
+How many countries are members of the United Nations? | 193 | countries
+How many US states are there? | 50 | states
+How many players are on the field for one team in a rugby union match? | 15 | players
+How many minutes are in a full day? | 1440 | minutes
+How many seconds are in an hour? | 3600 | seconds
+How many days are in a leap year? | 366 | days
+How many elements are on the periodic table (officially named)? | 118 | elements
+How many teeth does an adult human usually have, including wisdom teeth? | 32 | teeth
+How many hearts does an octopus have? | 3 | hearts
+How many legs does a spider have? | 8 | legs
+How many dots are on a standard six-sided die in total? | 21 | dots
+How many players are on each team in a normal Summoner's Rift game? | 5 | players
+How many Summoner's Rift lanes are there? | 3 | lanes
+How many elemental dragons does a team need to take to earn Dragon Soul? | 4 | dragons
+How many inhibitors does each team have on Summoner's Rift? | 3 | inhibitors
+How many turrets does each team have on Summoner's Rift (Nexus turrets included)? | 11 | turrets
+How many blocks tall is a Nether portal's inside space at minimum in Minecraft? | 3 | blocks
+How many obsidian blocks make the smallest Nether portal frame without corners? | 10 | blocks
+How tall is Mount Everest, in metres? | 8849 | metres
+How long is the Great Barrier Reef, roughly, in kilometres? | 2300 | km
+How far is the Moon from the Earth on average, in kilometres? | 384400 | km
+How many kilometres is a marathon? | 42.195 | km
+What is the boiling point of water at sea level in Fahrenheit? | 212 | °F
+How fast is the speed of sound in air at 20°C, in metres per second? | 343 | m/s
+How many litres of blood does an average adult have? | 5 | litres
+How many minutes does sunlight take to reach Earth, roughly? | 8.3 | minutes
+How many moons does Mars have? | 2 | moons
+How many planets in our solar system have rings? | 4 | planets
+What is the population of Australia, in millions (2025, rounded)? | 27 | million
+What is the population of the United Kingdom, in millions (2025, rounded)? | 69 | million
+What is the population of Adelaide, in millions (rounded to one decimal)? | 1.5 | million
+How many stripes are on the flag of the United States? | 13 | stripes
+How many stars are on the flag of Australia? | 6 | stars
+How many sides does a fifty pence coin have? | 7 | sides
+How many hours are there in a week? | 168 | hours
+How many years are in a millennium? | 1000 | years
+How much money does each player start with in classic UK Monopoly, in pounds? | 1500 | £
+How many pieces does each player have at the start of a game of chess? | 16 | pieces
+How many words are in the opening line "To be, or not to be, that is the question"? | 10 | words
+How many Harry Potter films were made from the seven books? | 8 | films
+How many Star Wars films are in the main "Skywalker saga"? | 9 | films
+How many Academy Awards did The Lord of the Rings: The Return of the King win? | 11 | Oscars
+How long is a football (soccer) match in normal time, in minutes? | 90 | minutes
+How long is a tennis court, in metres (to one decimal)? | 23.8 | metres
+How many players are in a basketball team on court at once? | 5 | players
+How many times has Brazil won the men's FIFA World Cup? | 5 | times
+How many gold medals did Australia win at the Paris 2024 Olympics? | 18 | golds
+How many points is a touchdown worth in American football, before the extra point? | 6 | points
+How high is the basketball hoop from the floor, in feet? | 10 | feet
+How many dimples are on a standard golf ball, roughly? | 336 | dimples
+How many calories are in a gram of fat? | 9 | calories
+What percentage of the Earth's surface is covered by water, roughly? | 71 | %
+How many time zones does Russia have? | 11 | time zones
+How many official languages does Switzerland have? | 4 | languages
+How many islands make up Hawaii's main islands? | 8 | islands
+How many sides does a stop sign have? | 8 | sides
+How many strings does a standard violin have? | 4 | strings
+How many strings does a standard guitar have? | 6 | strings
+How many players are on a cricket team? | 11 | players
+In what year did Riot Games release VALORANT? | 2020
+In what year was the Nintendo Switch released? | 2017
+In what year did Fortnite Battle Royale come out? | 2017
+In what year did Discord launch? | 2015
+In what year did Hypixel's Minecraft server open (roughly, the year it started)? | 2013

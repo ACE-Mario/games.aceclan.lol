@@ -18,7 +18,7 @@
     const clock = $("qClock");
     if (!s || !s.started || s.over) { setClock("", null); return; }
     const left = Math.max(0, (deadline - Date.now()) / 1000);
-    if (s.phase === "question") {
+    if (s.phase === "question" || s.phase === "wager") {
       const sec = Math.ceil(left);
       setClock(String(sec), left / s.limit);
       $("timerBar").style.width = (100 * left / s.limit) + "%";
@@ -137,7 +137,9 @@
       else li.querySelector(".desk-rank").remove();
       li.querySelector(".desk-streak").textContent = r.streak >= 3 ? `🔥${r.streak}` : "";
       li.querySelector(".desk-name").textContent = r.name;
-      li.querySelector(".desk-gain").textContent = r.gained ? `+${r.gained}` : "";
+      const g = li.querySelector(".desk-gain");
+      g.textContent = r.gained ? `${r.gained > 0 ? "+" : ""}${r.gained}${r.bonus && s.kind === "choice" ? " 🔥" : ""}` : "";
+      g.classList.toggle("neg", r.gained < 0);
       const pts = li.querySelector(".desk-pts");
       const was = shownScores[r.id] ?? r.score;
       if (was !== r.score) AceFX.countUp(pts, was, r.score);
@@ -149,7 +151,100 @@
     if (!s.started) shownScores = {};
   }
 
+  const fmtNum = v => Number(v).toLocaleString("en-GB", { maximumFractionDigits: 3 });
+
+  // A closest-number question: a number box while it's open, then the answer and everyone's guesses.
+  function numberQuestion(s, seated, phaseChanged) {
+    const box = $("answers");
+    const q = s.question;
+    if (s.phase === "question") {
+      if (s.myGuess != null) {
+        box.innerHTML = `<div class="num-locked">Your guess: <b></b>${q.unit ? ` <small></small>` : ""}</div>`;
+        box.querySelector("b").textContent = fmtNum(s.myGuess);
+        if (q.unit) box.querySelector("small").textContent = q.unit;
+        return;
+      }
+      if (!seated) { box.innerHTML = '<p class="num-watch">Everyone is typing a number. Closest wins.</p>'; return; }
+      if (!phaseChanged && box.querySelector(".num-form")) return;
+      box.innerHTML = `<form class="num-form" autocomplete="off">
+        <label class="sr" for="numInput">Your guess</label>
+        <input id="numInput" type="text" inputmode="decimal" placeholder="Type a number" maxlength="16">
+        ${q.unit ? '<span class="num-unit"></span>' : ""}
+        <button class="btn primary" type="submit">Lock in</button></form>`;
+      if (q.unit) box.querySelector(".num-unit").textContent = q.unit;
+      const form = box.querySelector("form"), inp = form.querySelector("input");
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const v = inp.value.replace(/[,\s]/g, "");
+        if (v === "" || isNaN(Number(v))) { AceFX.pulse(inp, "shake"); return; }
+        AceFX.sound("flip");
+        send("answer", { value: v });
+      });
+      if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => inp.focus(), 60);
+      return;
+    }
+    // Reveal: the answer, then every guess, closest first.
+    const ans = s.answer;
+    const rows = s.board.filter(r => r.guess != null).sort((a, b) => Math.abs(a.guess - ans) - Math.abs(b.guess - ans));
+    box.innerHTML = `<div class="num-answer"><small>The answer</small><b></b>${q.unit ? "<span></span>" : ""}</div><ol class="num-guesses"></ol>`;
+    box.querySelector(".num-answer b").textContent = fmtNum(ans);
+    if (q.unit) box.querySelector(".num-answer span").textContent = q.unit;
+    const ol = box.querySelector(".num-guesses");
+    if (!rows.length) ol.innerHTML = '<li class="muted">Nobody guessed.</li>';
+    rows.forEach((r, k) => {
+      const li = document.createElement("li");
+      li.className = (k === 0 ? "closest" : "") + (r.id === s.you ? " me" : "") + (Math.abs(r.guess - ans) < 1e-9 ? " exact" : "");
+      li.style.setProperty("--d", k * 90 + "ms");
+      li.appendChild(AceFX.avatar(r.name, seatOf(s, r.id)));
+      li.insertAdjacentHTML("beforeend", '<span class="nm"></span><span class="gs"></span><span class="pt"></span>');
+      li.querySelector(".nm").textContent = r.name;
+      li.querySelector(".gs").textContent = fmtNum(r.guess);
+      li.querySelector(".pt").textContent = `+${r.gained || 0}`;
+      ol.appendChild(li);
+    });
+  }
+
+  // Before the Final: everyone bets some or all of their points on a question they haven't seen yet.
+  function wagerScreen(s, seated, phaseChanged) {
+    const box = $("answers");
+    const w = s.wager || {};
+    const qText = $("qText");
+    qText.innerHTML = '<small class="kicker">The Final · category</small><span></span>';
+    qText.querySelector("span").textContent = w.pack;
+    delete qText.dataset.n;
+    if (!seated || !w.have) {
+      box.innerHTML = `<p class="num-watch">${!seated ? "Everyone is placing their bets…" : "You've got no points to bet, so a right answer is worth 500. Nothing to lose!"}</p>`;
+      return;
+    }
+    const key = "w|" + w.have + "|" + w.mine;
+    if (!phaseChanged && box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = `<div class="wager"><p>You have <b>${fmtNum(w.have)}</b> points. How many will you bet?</p>
+      <div class="wager-picks"></div>
+      <form class="wager-form" autocomplete="off"><input type="text" inputmode="numeric" maxlength="9" placeholder="Or type an amount"><button class="btn" type="submit">Bet</button></form>
+      <p class="wager-mine"></p></div>`;
+    const picks = box.querySelector(".wager-picks");
+    [["Nothing", 0], ["A quarter", 0.25], ["Half", 0.5], ["Three quarters", 0.75], ["All in", 1]].forEach(([label, f]) => {
+      const amt = Math.floor(w.have * f);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "wager-btn" + (w.mine === amt ? " on" : "") + (f === 1 ? " all" : "");
+      b.innerHTML = "<b></b><small></small>";
+      b.querySelector("b").textContent = label;
+      b.querySelector("small").textContent = fmtNum(amt);
+      b.addEventListener("click", () => { AceFX.sound("chip"); send("wager", { bet: amt }); });
+      picks.appendChild(b);
+    });
+    box.querySelector(".wager-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const v = parseInt(e.target.querySelector("input").value.replace(/\D/g, ""), 10);
+      if (!isNaN(v)) send("wager", { bet: v });
+    });
+    box.querySelector(".wager-mine").textContent = w.mine != null ? `Bet placed: ${fmtNum(w.mine)}. You can change it until the clock runs out.` : "";
+  }
+
   function render(s, api) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     const phaseChanged = s.phase !== prevPhase || s.index !== prevIndex;
     deadline = Date.now() + (s.remaining || 0) * 1000;
@@ -164,15 +259,22 @@
     const ans = $("answers");
     if (s.started) {
       const q = s.question;
-      $("qNum").textContent = s.phase === "ready" ? `${s.total} questions` : `Question ${s.index + 1} of ${s.total}`;
+      const kind = s.phase === "wager" ? "wager" : s.kind;
+      $("quiz").dataset.kind = kind || "";
+      $("qNum").textContent = s.phase === "ready" ? `${s.total} questions`
+        : kind === "wager" || kind === "final" ? "The Final"
+        : `Question ${s.index + 1} of ${s.total}${kind === "number" ? " · Closest wins" : ""}`;
       const qText = $("qText");
-      if (q || s.phase !== "ready") { qText.textContent = q ? q.q : ""; delete qText.dataset.n; }
-      qText.classList.toggle("ready", !q);
+      if (kind !== "wager" && (q || s.phase !== "ready")) { qText.textContent = q ? q.q : ""; delete qText.dataset.n; }
+      qText.classList.toggle("ready", !q && kind !== "wager");
       if (phaseChanged && s.phase === "question") AceFX.pulse(qText, "fresh");
-      $("timerBar").parentElement.hidden = s.phase !== "question";
-      ans.innerHTML = "";
+      $("timerBar").parentElement.hidden = s.phase !== "question" && s.phase !== "wager";
+      ans.classList.toggle("numeric", kind === "number" || kind === "wager");
+      if (kind === "wager") wagerScreen(s, seated, phaseChanged);
+      else if (kind === "number" && q) numberQuestion(s, seated, phaseChanged);
+      else { ans.innerHTML = ""; delete ans.dataset.key; }
       ans.classList.toggle("locked", s.myChoice != null);
-      if (q) {
+      if (q && kind !== "number" && kind !== "wager") {
         const reveal = s.right != null;
         const total = reveal && s.counts ? s.counts.reduce((a, b) => a + b, 0) : 0;
         q.answers.forEach((a, i) => {
@@ -208,9 +310,21 @@
       const answered = s.board.filter(r => r.answered).length;
       const playing = s.board.filter(r => r.playing && r.online).length;
       let note = "", tone = "";
-      if (s.phase === "question") {
+      if (kind === "wager") {
+        const w = s.wager || {};
+        note = `${w.in || 0} of ${w.of || 0} bets in`;
+      } else if (kind === "number") {
+        if (s.phase === "question") note = `${answered} of ${playing} guessed`;
+        else if (s.myGuess != null) { note = `You were ${fmtNum(Math.abs(s.myGuess - s.answer))} out. +${s.myGained || 0} points`; tone = " good"; }
+        else note = seated ? "You didn't guess that one." : "";
+      } else if (s.phase === "question") {
         note = s.myChoice != null ? `Locked in ${LETTERS[s.myChoice]}. ` : "";
+        if (kind === "final" && s.myWager != null) note += `You bet ${fmtNum(s.myWager)}. `;
         note += `${answered} of ${playing} answered`;
+      } else if (kind === "final" && (s.phase === "reveal" || s.over)) {
+        if (s.myChoice == null) { note = seated ? (s.myGained ? `No answer: ${fmtNum(s.myGained)}` : "You didn't answer the Final.") : ""; tone = s.myGained < 0 ? " bad" : ""; }
+        else if (s.myChoice === s.right) { note = `Right! +${fmtNum(s.myGained || 0)}`; tone = " good"; }
+        else { note = `Wrong. ${fmtNum(s.myGained || 0)}`; tone = " bad"; }
       } else if (s.phase === "reveal" || s.over) {
         if (s.myChoice == null) note = seated ? "You didn't answer that one." : "";
         else if (s.myChoice === s.right) { note = `Right! +${s.myGained} points`; tone = " good"; }
@@ -226,12 +340,15 @@
         for (let k = 0; k < playing; k++) dots.insertAdjacentHTML("beforeend", `<i class="${k < answered ? "on" : ""}"></i>`);
         qNote.appendChild(dots);
       }
-      if (phaseChanged && s.phase === "reveal" && prevPhase === "question") {
+      if (phaseChanged && s.phase === "reveal" && prevPhase === "question" && kind === "number") {
+        AceFX.sound(s.board.some(r => r.id === s.you && r.guess != null) ? "chime" : "flip");
+      } else if (phaseChanged && s.phase === "reveal" && prevPhase === "question") {
         if (s.myChoice === s.right) AceFX.sound("chime");
         else if (s.myChoice != null) AceFX.sound("buzz");
         else AceFX.sound("flip");
       }
       if (phaseChanged && s.phase === "question") AceFX.sound("flip");
+      if (phaseChanged && s.phase === "wager") AceFX.sound("win");
     }
 
     desks(s);
@@ -245,17 +362,25 @@
     } else if (s.over) {
       api.status("Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another round." : "Waiting for the leader to start another round.");
+    } else if (s.phase === "wager") {
+      api.status("The Final", "Bet some or all of your points", "go");
+      api.hint(seated ? "Pick a bet before the clock runs out. Right: you win it. Wrong: you lose it." : "");
+    } else if (s.phase === "question" && s.kind === "number") {
+      api.status(`Question ${s.index + 1}`, "Closest number wins", "go");
+      api.hint(!seated ? "You're watching." : s.myGuess == null ? "Type your best guess. Closer = more points." : "Guess locked in.", s.myGuess == null && seated ? "go" : "");
     } else if (s.phase === "question") {
-      api.status(`Question ${s.index + 1}`, `${s.limit} seconds`, "go");
+      api.status(s.kind === "final" ? "The Final" : `Question ${s.index + 1}`, `${Math.round(s.limit)} seconds`, "go");
       api.hint(!seated ? "You're watching. Take a seat to join in; you'll start on 0 points."
         : s.myChoice == null ? "Pick an answer before time runs out." : "Answer locked in. Waiting for the others…", s.myChoice == null && seated ? "go" : "");
     } else {
-      api.status(s.phase === "ready" ? "Get ready" : `Answer: ${LETTERS[s.right] ?? ""}`, s.phase === "ready" ? "First question coming up." : "");
+      api.status(s.phase === "ready" ? "Get ready" : s.kind === "number" ? `Answer: ${s.answer != null ? fmtNum(s.answer) : ""}` : `Answer: ${LETTERS[s.right] ?? ""}`, s.phase === "ready" ? "First question coming up." : "");
       api.hint(seated ? "" : "You're watching. Take a seat to join in.");
     }
     tickClock();
   }
 
+  // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
+  if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
   AceRoom.start({
     game: "trivia",
     title: "Clan Trivia",
@@ -266,6 +391,7 @@
       { key: "pack", label: "Question categories (tick as many as you like)", choices: packChoices, multi: true },
       { key: "count", label: "How many", choices: [["10", "10 questions"], ["5", "5 questions"], ["15", "15 questions"], ["20", "20 questions"], ["30", "30 questions"]] },
       { key: "time", label: "Time limit", choices: [["20", "20 seconds each"], ["10", "10 seconds each"], ["15", "15 seconds each"], ["30", "30 seconds each"]] },
+      { key: "format", label: "Format", choices: [["show", "Show: streaks, closest-number questions, a Final wager"], ["classic", "Classic: multiple choice only"]] },
     ],
     iWon: s => (s.winners || []).includes(s.you),
     seatTag: (i, s) => {
@@ -280,6 +406,12 @@
       <li>When time runs out, or everyone has answered, the right answer is shown and the next question follows.</li>
       <li>Most points after the last question wins. You can join mid-quiz from the Players panel.</li>
     </ol>
+    <p><b>Show format</b> (the default) adds:</p>
+    <ul>
+      <li><b>Streaks:</b> your 3rd right answer in a row is worth +100 more, the 4th +200, then +300 for every one after.</li>
+      <li><b>Closest number:</b> every 4th question you type a number. Up to 1,000 points for being close (years: 10 points off for every year out), +250 for the closest guess, +500 for spot on.</li>
+      <li><b>The Final:</b> before the last question you see its category and bet some or all of your points. Right: you win the bet. Wrong: you lose it. No points? A right answer is worth 500.</li>
+    </ul>
     <p class="muted small">The leader picks the categories (any mix), the number of questions and the time limit. Add your own clan questions to <code>trivia/questions.js</code>.</p>`,
     render(s, api) {
       send = api.send;

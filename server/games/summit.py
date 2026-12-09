@@ -27,6 +27,7 @@ import time
 
 from .showtime import ShowGame, load_bank, SITE, LETTERS
 from .paths import game_dir
+from . import showbook
 
 QUESTIONS_JS = os.path.join(game_dir("summit"), "questions.js")
 LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000]
@@ -124,7 +125,8 @@ class Summit(ShowGame):
         for k in [t] + [x for x in (t - 1, t + 1, t - 2, t + 2) if 0 <= x < 5]:
             pool = [q for q in bank[TIERS[k]]["questions"] if q["q"] not in s["used_q"] and len(q["wrong"]) >= 3]
             if pool:
-                q = random.choice(pool)
+                q = showbook.fresh("summit", pool, key=lambda q: q["q"].lower(), want=1)[0]
+                showbook.mark("summit", [q["q"].lower()])
                 s["used_q"].append(q["q"])
                 answers = [q["right"]] + q["wrong"][:3]
                 random.shuffle(answers)
@@ -274,6 +276,11 @@ class Summit(ShowGame):
         else:
             line, kind = "Nobody banked a single point. The mountain wins this time!", "bad"
         self.cue(s, sound="fanfare" if total else "wrong", light="win" if total else "dark", host=line)
+        team = [self.name_of(room, p) for p in showbook.people(room, s["seats"])]
+        if team:
+            s["team_name"] = " & ".join(team) if len(team) < 3 else ", ".join(team[:-1]) + " & " + team[-1]
+            showbook.save_show("summit", room, s, {"team": total}, ["team"] if total else [], label="points",
+                               names={"team": s["team_name"]})
         self.finish(s, None, f"The team banked {fmt(total)} points!" if total else "The mountain wins this time.", kind)
 
     # ---- Lifelines ------------------------------------------------------------------------------
@@ -531,7 +538,7 @@ class Summit(ShowGame):
 
     # ---- View ---------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
-        out = {"ladder": LADDER, "safe": list(SAFE)}
+        out = {"ladder": LADDER, "safe": list(SAFE), **showbook.view("summit", s)}
         if not s["started"]:
             return out
         out.update(self.show_view(s))

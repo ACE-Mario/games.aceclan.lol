@@ -418,6 +418,7 @@
   }
 
   function render(s, a) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     api = a;
     send = a.send;

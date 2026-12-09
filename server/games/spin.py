@@ -28,6 +28,7 @@ import time
 
 from .base import SeatedGame
 from .paths import game_dir
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PUZZLES = os.path.join(game_dir("spin"), "puzzles.txt")
@@ -488,6 +489,8 @@ class Spin(SeatedGame):
         s["phase"] = "done"
         s["until"] = None
         names = " and ".join(self.seat_name(room, s, i) for i in top)
+        showbook.save_show("spin", room, s, {p: s["total"][i] for i, p in enumerate(s["seats"])},
+                           [s["seats"][i] for i in top] if best > 0 else [])
         if len(s["seats"]) == 1:
             self.finish(s, top[0], f"Show's over! You finished with {best:,}.")
         elif len(top) > 1:

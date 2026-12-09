@@ -286,3 +286,5 @@ body[data-phase="h2h_end"] .hx-lights i, body[data-phase="pushback"] .hx-lights 
   .hx-big { min-height: 300px; }
   .hx-ans { min-height: 46px; }
 }
+.hx-hunter-record { margin-top: 4px !important; font-size: 13px; color: #c7cdf0; }
+.hx-hunter-record b { color: #ff8a8a; }

@@ -261,3 +261,6 @@ body.stage-fit .sp-review .sp-answers { max-height: 140px; }
   body.sp-mychair .sp-show.finishing .sp-plate span::after { content: " · I've started, so I'll finish"; color: var(--sp-bad); }
 }
 .sp-review h3 small { letter-spacing: 0; }
+
+/* The spotlight beam comes down from above the set: keep the title card and the hint in front of it. */
+.sp-page .status, .sp-page .you-text { position: relative; z-index: 2; }

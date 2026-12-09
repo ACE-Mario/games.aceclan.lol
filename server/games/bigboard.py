@@ -21,6 +21,7 @@ import unicodedata
 
 from .base import SeatedGame
 from .paths import game_dir
+from . import showbook
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLUES_TXT = os.path.join(game_dir("bigboard"), "clues.txt")
@@ -222,8 +223,12 @@ class BigBoard(SeatedGame):
         need = COLS * (2 if s["options"]["length"] == "full" else 1)
         if len(bank["cats"]) < need:
             return f"There aren't enough complete categories in bigboard/clues.txt (need {need})."
-        cats = random.sample(bank["cats"], need)
-        final = random.choice(bank["final"]) if bank["final"] else None
+        cats = showbook.fresh("bigboard", bank["cats"], key=lambda c: c["name"].lower(), want=need)
+        random.shuffle(cats)
+        final = (showbook.fresh("bigboard-final", bank["final"], key=lambda f: f["q"].lower(), want=1) or [None])[0]
+        showbook.mark("bigboard", [c["name"].lower() for c in cats])
+        if final:
+            showbook.mark("bigboard-final", [final["q"].lower()])
         s.update({
             "scores": {pid: 0 for pid in s["seats"]}, "right": {}, "wrong": {},
             "rounds": [cats[i:i + COLS] for i in range(0, need, COLS)],
@@ -491,6 +496,8 @@ class BigBoard(SeatedGame):
         winners = [p for p in players if s["scores"].get(p, 0) == top]
         s["winners"] = winners
         names = " and ".join(self.seat_name_pid(room, p) for p in winners)
+        showbook.save_show("bigboard", room, s, {p: s["scores"].get(p, 0) for p in players},
+                           winners if top > 0 else [])
         if note:
             self._log(s, note)
         self.finish(s, winners[0] if winners else None,
@@ -748,7 +755,7 @@ class BigBoard(SeatedGame):
     def game_view(self, room, s, pid):
         if not s["started"]:
             bank = load_bank()
-            return {"bank": {"cats": len(bank["cats"]), "final": len(bank["final"])}}
+            return {"bank": {"cats": len(bank["cats"]), "final": len(bank["final"])}, **showbook.view("bigboard", s)}
         phase = s["phase"]
         now = time.time()
         board = [{"name": col["name"],
@@ -793,4 +800,5 @@ class BigBoard(SeatedGame):
                 if phase == "done" or f["step"] >= len(f["order"]) - 1:
                     fv["answer"] = f"{fc['lead']} {fc['a']}?"
             out["final"] = fv
+        out.update(showbook.view("bigboard", s))
         return out

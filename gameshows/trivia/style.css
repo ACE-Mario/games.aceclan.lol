@@ -331,3 +331,55 @@ body.in-stage .status { background: linear-gradient(180deg, rgba(42,29,69,.95), 
 .q-clock:not(.ringed) svg { display: none; }
 .q-clock:not(.ringed) span { font-size: .95rem; letter-spacing: 1px; white-space: nowrap; color: #cbbdf0; }
 .packs span.info { color: #cbbdf0; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+
+/* ---- Show format: closest-number questions and the Final wager -------------------------------- */
+.answers.numeric { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.num-form { display: flex; gap: 10px; align-items: center; width: min(520px, 100%); }
+.num-form input { flex: 1; min-width: 0; padding: 16px 18px; border-radius: 14px; border: 2px solid rgba(255,255,255,.2);
+  background: rgba(6,4,16,.75); color: #fff; font: 700 28px/1 Rajdhani, Inter, sans-serif; text-align: center; letter-spacing: .04em; }
+.num-form input:focus { outline: none; border-color: #ff5fa2; box-shadow: 0 0 0 4px rgba(255,95,162,.25); }
+.num-unit { color: #c8bfe8; font-weight: 700; }
+.num-form .btn { padding: 16px 20px; }
+.num-locked, .num-watch { margin: 8px 0; font-size: 20px; color: #e6defc; text-align: center; }
+.num-locked b { font: 800 34px/1 Rajdhani, Inter, sans-serif; color: #ffd166; margin-left: 6px; }
+.num-answer { display: flex; flex-direction: column; align-items: center; padding: 8px 40px 10px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(52,211,153,.22), rgba(16,60,48,.5)); border: 2px solid #34d399;
+  box-shadow: 0 0 40px rgba(52,211,153,.25); animation: tv-num-pop .5s cubic-bezier(.2,1.5,.4,1); }
+.num-answer small { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #a7f3d0; font-weight: 700; }
+.num-answer b { font: 800 clamp(40px, 6vw, 60px)/1.05 Rajdhani, Inter, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.num-answer span { color: #a7f3d0; font-weight: 700; margin-top: -2px; }
+.num-guesses { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: min(560px, 100%); }
+.num-guesses li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 7px 12px;
+  border-radius: 10px; background: rgba(255,255,255,.06); animation: tv-num-in .35s ease-out both; animation-delay: var(--d); }
+.num-guesses li.closest { background: linear-gradient(90deg, rgba(255,209,102,.28), rgba(255,209,102,.06)); border: 1px solid rgba(255,209,102,.5); }
+.num-guesses li.exact .gs::after { content: " spot on!"; color: #34d399; font-size: 13px; }
+.num-guesses li.me .nm::after { content: " (you)"; color: #b9a9ff; font-weight: 500; }
+.num-guesses .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num-guesses .gs { font: 700 20px/1 Rajdhani, Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.num-guesses .pt { color: #34d399; font-weight: 800; min-width: 60px; text-align: right; }
+@keyframes tv-num-pop { from { transform: scale(.7); opacity: 0; } }
+@keyframes tv-num-in { from { transform: translateY(8px); opacity: 0; } }
+.wager { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.wager p { margin: 0; color: #e6defc; font-size: 18px; text-align: center; }
+.wager p b { color: #ffd166; }
+.wager-picks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; width: min(720px, 100%); }
+.wager-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; border-radius: 14px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font: inherit; transition: transform .12s, background .12s; }
+.wager-btn:hover { transform: translateY(-2px); background: rgba(255,255,255,.12); }
+.wager-btn b { font-size: 15px; }
+.wager-btn small { font: 800 20px/1 Rajdhani, Inter, sans-serif; color: #ffd166; }
+.wager-btn.all { border-color: rgba(255,95,162,.6); }
+.wager-btn.on { background: linear-gradient(180deg, #ff5fa2, #b02e6c); border-color: #ff8cc0; box-shadow: 0 0 24px rgba(255,95,162,.45); }
+.wager-btn.on small { color: #fff; }
+.wager-form { display: flex; gap: 8px; }
+.wager-form input { width: 170px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(6,4,16,.7); color: #fff; font-size: 16px; }
+.wager-mine { color: #a7f3d0 !important; font-size: 15px !important; min-height: 1.2em; }
+#quiz[data-kind="wager"] .q-text .kicker, #quiz[data-kind="final"] .q-num { color: #ffd166; }
+#quiz[data-kind="wager"] .screen, #quiz[data-kind="final"] .screen { background-image: radial-gradient(90% 60% at 50% 0%, rgba(255,209,102,.12), transparent 70%); }
+.desk-gain.neg { background: #e5484d !important; color: #fff !important; }
+@media (max-width: 620px) {
+  .wager-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .num-form { flex-wrap: wrap; } .num-form input { font-size: 24px; } .num-form .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .num-answer, .num-guesses li { animation: none; } }
+@media (max-width: 620px) { .num-form input { flex-basis: 100%; } }

@@ -18,6 +18,7 @@
     if (!s || !s.started || s.over) { SHOW.clock($("qClock"), null); return; }
     const left = Math.max(0, (deadline - Date.now()) / 1000);
     if (s.phase === "question") SHOW.clock($("qClock"), left, s.limit);
+    else if (s.phase === "jp_pick" || s.phase === "jp_answer") SHOW.clock($("qClock"), left, s.phase === "jp_pick" ? 20 : 45);
     else if (s.phase === "best") SHOW.clock($("qClock"), left, null, { text: left > 0.3 ? `Next in ${Math.ceil(left)}` : "" });
     else SHOW.clock($("qClock"), null);
     if (s.phase === "ready") {
@@ -167,7 +168,7 @@
     const box = $("lobbyPacks");
     const o = s.options || {};
     const picked = String(o.pack || "").split(",").filter(Boolean);
-    const key = picked.join(",") + "|" + o.count + "|" + o.time;
+    const key = picked.join(",") + "|" + o.count + "|" + o.time + "|" + o.jackpot + "|" + s.jackpotNow;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = "";
@@ -180,6 +181,12 @@
     t.className = "info";
     t.textContent = `${o.count} questions · ${o.time}s to answer`;
     box.appendChild(t);
+    if (o.jackpot !== "off" && s.jackpotNow) {
+      const j = document.createElement("span");
+      j.className = "jp-tag";
+      j.textContent = `Jackpot ${s.jackpotNow.toLocaleString("en-GB")}`;
+      box.appendChild(j);
+    }
   }
 
   function desks(s) {
@@ -207,8 +214,84 @@
     SHOW.podium(box, s.board.map(r => ({ name: r.name, score: r.total, seat: seatOf(s, r.id) })), v => `${v} pts`);
   }
 
+  // ---- The Jackpot ---------------------------------------------------------------------------
+  let jpTypingTimer = 0, jpKey = "";
+  const num = n => Number(n || 0).toLocaleString("en-GB");
+  function jackpot(s) {
+    const box = $("jpPanel"), jp = s.jp, ph = s.phase;
+    const on = !!jp && ph.startsWith("jp_");
+    box.hidden = !on || ph === "jp_reveal";
+    if (!on) { jpKey = ""; return; }
+    const key = ph + "|" + jp.pick + "|" + jp.locked + "|" + jp.won + "|" + jp.mine;
+    const fresh = key !== jpKey;
+    jpKey = key;
+    const plate = `<div class="jp-plate"><small>The Jackpot</small><b>${num(jp.value)}</b></div>`;
+    if (ph === "jp_intro" && fresh) {
+      box.innerHTML = `${plate}<p class="jp-line"><span class="jp-name"></span> for it. Pick one of three categories, give up to three answers.
+        Find one <b>Long Shot</b> (a right answer nobody in the survey gave) and the Jackpot is yours.</p>`;
+      box.querySelector(".jp-name").textContent = jp.mine ? "You go" : jp.name + " goes";
+      SHOW.sound("fanfare"); SHOW.lights("win", 2600);
+    } else if (ph === "jp_pick" && fresh) {
+      box.innerHTML = `${plate}<p class="jp-line">${jp.mine ? "Pick your category." : ""}</p><div class="jp-cats"></div>`;
+      if (!jp.mine) box.querySelector(".jp-line").textContent = `${jp.name} is picking a category…`;
+      jp.cats.forEach((c, i) => {
+        const b = document.createElement(jp.mine ? "button" : "div");
+        b.className = "jp-cat";
+        if (jp.mine) { b.type = "button"; b.addEventListener("click", () => { SHOW.sound("lockin"); send("jp_pick", { i }); }); }
+        b.innerHTML = "<small></small><b></b><span></span>";
+        b.querySelector("small").textContent = c.pack;
+        b.querySelector("b").textContent = c.title;
+        b.querySelector("span").textContent = c.prompt;
+        box.querySelector(".jp-cats").appendChild(b);
+      });
+      SHOW.sound("sting"); SHOW.lights("tension");
+    } else if (ph === "jp_answer") {
+      if (fresh) {
+        box.innerHTML = `${plate}<p class="jp-line"></p><form class="jp-form" autocomplete="off">
+          ${[1, 2, 3].map(n => `<label class="jp-slot"><b>${n}</b><input maxlength="60" placeholder="Answer ${n}…" autocapitalize="words" spellcheck="false" ${jp.mine ? "" : "readonly tabindex=-1"}></label>`).join("")}
+          ${jp.mine ? '<button class="btn primary" type="submit">Lock in my answers</button>' : ""}</form>`;
+        box.querySelector(".jp-line").textContent = jp.mine
+          ? "Three different answers. Only one has to be a Long Shot."
+          : `${jp.name} is writing three answers. Shout your own at the screen!`;
+        const form = box.querySelector("form"), inputs = [...form.querySelectorAll("input")];
+        if (jp.mine) {
+          const texts = () => inputs.map(i => i.value.trim());
+          inputs.forEach((inp, k) => {
+            inp.addEventListener("input", () => {
+              clearTimeout(jpTypingTimer);
+              jpTypingTimer = setTimeout(() => send("jp_typing", { texts: texts() }), 250);
+            });
+            inp.addEventListener("keydown", e => {
+              if (e.key === "Enter" && k < 2) { e.preventDefault(); inputs[k + 1].focus(); }
+            });
+          });
+          form.addEventListener("submit", e => {
+            e.preventDefault();
+            if (!texts().some(Boolean)) return;
+            SHOW.sound("lockin");
+            send("jp_answer", { texts: texts() });
+          });
+          if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => inputs[0].focus(), 60);
+        }
+        SHOW.sound("sting");
+      }
+      if (!jp.mine && jp.typing) {
+        box.querySelectorAll("input").forEach((inp, k) => { inp.value = jp.typing[k] || ""; });
+      }
+    } else if (ph === "jp_end" && fresh) {
+      box.innerHTML = jp.won
+        ? `<div class="jp-plate won"><small>Jackpot won</small><b>${num(jp.value)}</b></div><p class="jp-line"><span class="jp-name"></span> found a Long Shot!</p>`
+        : `<div class="jp-plate"><small>No Long Shot</small><b>${num(jp.next)}</b></div><p class="jp-line">The Jackpot rolls over to <b>${num(jp.next)}</b> for the next show.</p>`;
+      const n = box.querySelector(".jp-name");
+      if (n) n.textContent = jp.mine ? "You" : jp.name;
+      if (jp.won) { SHOW.sound("fanfare"); SHOW.lights("win", 4000); FX.confetti(140); }
+      else { SHOW.sound("wrong"); SHOW.lights("idle"); }
+    }
+  }
+
   // ---- Render --------------------------------------------------------------------------------
   function render(s, api) {
+    if (window.AceShowbook) AceShowbook.update(s);
     state = s;
     deadline = Date.now() + (s.remaining || 0) * 1000;
     clearInterval(timer);
@@ -222,13 +305,17 @@
       const key = `${s.index}|${s.phase}`;
       const fresh = key !== prevKey;
       const q = s.question;
-      $("qNum").textContent = s.phase === "ready" ? `${s.total} questions` : `Question ${s.index + 1} of ${s.total}`;
+      const jpOn = s.phase.startsWith("jp_");
+      $("qNum").textContent = jpOn ? "The Jackpot" : s.phase === "ready" ? `${s.total} questions` : `Question ${s.index + 1} of ${s.total}`;
+      $("quiz").classList.toggle("jp-mode", jpOn);
       $("qPack").textContent = q ? q.pack : "";
       const qText = $("qText");
       if (q) { qText.textContent = q.title; delete qText.dataset.n; }
-      qText.classList.toggle("ready", !q);
+      else if (jpOn) { qText.textContent = ""; }
+      qText.classList.toggle("ready", !q && !jpOn);
       $("qPrompt").textContent = q ? q.prompt : "";
-      $("qHead").classList.toggle("small", s.phase === "reveal" || s.phase === "best");
+      $("qHead").classList.toggle("small", ["reveal", "best", "jp_reveal", "jp_end", "jp_answer"].includes(s.phase));
+      $("qHead").hidden = jpOn && !q;
 
       // Answering
       const asking = s.phase === "question";
@@ -248,11 +335,11 @@
       if (fresh && asking) { SHOW.sound("sting"); SHOW.lights("idle"); FX.pulse(qText, "fresh"); }
 
       // Revealing
-      const revealing = s.phase === "reveal" || s.phase === "best";
+      const revealing = ["reveal", "best", "jp_reveal", "jp_end"].includes(s.phase);
       $("reveal").hidden = !revealing;
-      if (s.phase === "reveal" && s.step != null) {
+      if ((s.phase === "reveal" || s.phase === "jp_reveal") && s.step != null) {
         const g = s.groups[s.step];
-        const k = `${s.index}|${s.step}|${g.kind}`;
+        const k = `${s.phase}|${s.index}|${s.step}|${g.kind}`;
         if (k !== animKey) {
           animKey = k;
           if (shownSteps === -1 || s.step === 0) SHOW.sound("reveal");
@@ -262,7 +349,7 @@
         }
         soFar(s, s.step);
         shownSteps = s.step;
-      } else if (s.phase === "best") {
+      } else if (s.phase === "best" || s.phase === "jp_end") {
         cancelAnimationFrame(anim);
         animKey = "";
         shownSteps = -1;
@@ -272,15 +359,16 @@
         if (top) {
           playGroup(s, top, 99);
           const card = $("answerCard");
-          card.insertAdjacentHTML("afterbegin", '<p class="kicker ls-top">Best answer this round</p>');
+          card.insertAdjacentHTML("afterbegin", `<p class="kicker ls-top">${s.phase === "jp_end" ? "Best Jackpot answer" : "Best answer this round"}</p>`);
         } else {
           setTower(100, "miss");
           $("answerCard").className = "ls-card none";
           $("answerCard").innerHTML = '<p class="kicker ls-top">Best answer this round</p><p class="ls-answer">Nobody found one!</p>';
         }
         soFar(s, groups.length);
-        if (fresh) SHOW.lights("idle");
+        if (fresh && s.phase === "best") SHOW.lights("idle");
       }
+      jackpot(s);
       $("bestBoard").hidden = s.phase !== "best";
       if (s.phase === "best") bestTiles(s);
       prevKey = key;
@@ -304,6 +392,10 @@
     } else if (s.phase === "question") {
       api.status(`Question ${s.index + 1}`, "Lowest score wins", "go");
       api.hint(!seated ? "You're watching. Take a seat to join in." : s.myAnswer == null ? "Type a right answer that hardly anyone would think of." : "Locked in. Waiting for the others…", s.myAnswer == null && seated ? "go" : "");
+    } else if (s.phase.startsWith("jp_")) {
+      const jp = s.jp || {};
+      api.status("The Jackpot", `${jp.mine ? "You play" : (jp.name || "?") + " plays"} for ${num(jp.value)} points`, "go");
+      api.hint(s.phase === "jp_reveal" && s.isHost ? "Spot a right answer we marked wrong? Press Allow it." : "");
     } else if (s.phase === "reveal") {
       api.status("The column", "How many of the 100 said it?");
       api.hint(s.isHost ? "Spot a right answer we marked wrong? Press Allow it." : "");
@@ -348,6 +440,7 @@
         { key: "pack", label: "Categories (tick as many as you like)", choices: packs, multi: true },
         { key: "count", label: "How many", choices: [["8", "8 questions"], ["5", "5 questions"], ["10", "10 questions"], ["12", "12 questions"], ["15", "15 questions"]] },
         { key: "time", label: "Time to answer", choices: [["30", "30 seconds to answer"], ["20", "20 seconds"], ["45", "45 seconds"], ["60", "60 seconds"]] },
+        { key: "jackpot", label: "Jackpot", choices: [["on", "Jackpot round for the winner"], ["off", "No Jackpot round"]] },
       ],
       iWon: s => (s.winners || []).includes(s.you),
       seatTag: (i, s) => {
@@ -361,6 +454,7 @@
         <li>On the reveal, the column starts at 100 and drops to the number of people who gave your answer. That's your score.</li>
         <li>A wrong answer, or no answer, scores the full 100. A right answer nobody gave scores 0: a <b>Long Shot</b>.</li>
         <li>Scores add up over the show. The <b>lowest total wins</b> (most Long Shots breaks a tie).</li>
+        <li><b>The Jackpot:</b> the best-placed player picks one of three new categories and gives up to three answers. One Long Shot wins the Jackpot. Nobody wins it? It grows by 1,000 for the next show.</li>
       </ol>
       <p class="muted small">Spelling slips are forgiven. If we've marked a right answer wrong, the leader can press <b>Allow it</b> and it counts as a Long Shot. Questions live in <code>longshot/questions.txt</code>.</p>`,
       render(s, api) {
@@ -371,6 +465,6 @@
   }
 
   SHOW.studio($("gameView"));
-  fetch("questions.txt?v=20261130").then(r => (r.ok ? r.text() : "")).catch(() => "")
+  fetch("questions.txt?v=20261209").then(r => (r.ok ? r.text() : "")).catch(() => "")
     .then(t => go(packChoices(t || "").length ? packChoices(t) : [["geo", "Geography"]]));
 })();
