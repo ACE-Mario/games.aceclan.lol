@@ -254,9 +254,18 @@
     const { code } = await sdk.commands.authorize({
       client_id: D.clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"],
     });
-    const r = await fetch(D.play + "/api/discord/token", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, app: "games" }),
-    });
+    let r;
+    for (let i = 0; ; i++) {                        // a slow first trip through Discord's proxy: try again before giving up
+      try {
+        r = await fetch(D.play + "/api/discord/token", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, app: "games" }),
+        });
+        break;
+      } catch (e) {
+        if (i >= 2) throw e;
+        await new Promise(res => setTimeout(res, 1500));
+      }
+    }
     const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}. Close ACE Games and open it again.` }));
     if (!r.ok) throw new Error(d.error || "Discord sign-in failed.");
     await sdk.commands.authenticate({ access_token: d.access_token });
