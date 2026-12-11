@@ -7,9 +7,20 @@ author: ACE
 commands:
   acelink:
     description: Set up the link to the ACE Hangout
-    usage: /acelink [status|here|key|url|resend|on|off]
+    usage: /acelink [status|here|show|map build|map tp|key|url|resend|on|off]
     permission: acelink.admin
+  hangout:
+    description: Go to the ACE Hangout map (every Hangout room in blocks), or leave it
+    usage: /hangout [room|leave]
+    permission: acelink.hangout
+  emote:
+    description: Play a Hangout emote (wave, dance, cheer, laugh, gg, sit, jump, point) for the Hangout and Roblox
+    usage: /emote <wave|dance|cheer|laugh|gg|sit|jump|point>
+    permission: acelink.hangout
 permissions:
   acelink.admin:
     description: Set up the ACE Hangout link
     default: op
+  acelink.hangout:
+    description: Visit the ACE Hangout map and play emotes
+    default: true

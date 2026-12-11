@@ -21,3 +21,17 @@ region:
   size-x: 64
   size-y: 40
   size-z: 64
+
+# One chat everywhere: Minecraft chat shows in the Hangout's chat, and the Hangout's (and Roblox's) chat shows here.
+#   everyone: the whole server   near: only near the region   off: not at all
+chat:
+  from-minecraft: everyone
+  to-minecraft: everyone
+
+# The ACE Hangout as a Minecraft map: every Hangout room in blocks, in its own world. An op builds it with
+# /acelink map build (again after the Hangout's rooms change); then anyone types /hangout to go there.
+map:
+  enabled: false
+  world: "ace_hangout"
+  y: 64
+  blocks-per-tick: 40000

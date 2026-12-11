@@ -35,6 +35,7 @@ import discord_auth
 import error_report
 import local_only
 import mclink
+import mcmap
 import rbxlink
 import songbank
 import wallet
@@ -751,6 +752,9 @@ wallet.escrow_from(casino_escrow, lock)
 cinema_bingo.register(app, log, lock, rooms, restore_room, broadcast, GAMES["bingo"])
 # The Minecraft link: the ACE Link plugin on the clan's Minecraft server <-> the Hangout's Minecraft World (/api/mclink/sync)
 mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES["mcworld"])
+# The Hangout's rooms as Minecraft blocks, for ACE Link's Hangout map world: /api/mcmap/plan
+from games.mcworld import link_key as _mc_key  # noqa: E402
+mcmap.register(app, log, _mc_key)
 
 # Players from the ACE Roblox experience and the Minecraft plugin, seated in normal rooms: /api/bridge/poll
 bridge.register(app, sys.modules[__name__])

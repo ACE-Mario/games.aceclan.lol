@@ -17,6 +17,8 @@ final class Session {
     String room, game;
     JsonObject menu;
     String lastSub = "";
+    boolean myTurn;                 // the menu said it's their move (so the ping is once per turn)
+    String station;                 // a station they right-clicked before the lobby came
 
     // what's on their screen
     final Layout.UiState ui = new Layout.UiState();

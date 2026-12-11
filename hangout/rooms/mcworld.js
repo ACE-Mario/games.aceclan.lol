@@ -10,8 +10,9 @@
 // up the block you're pointing at, 1-9 choose a slot, "Blocks" opens the block picker. What you do is sent to the
 // Minecraft server straight away, so people in Minecraft see it, and what they do shows up here.
 //
-// Minecraft players walk around here (blue avatars with a pickaxe on their name), and you show up in Minecraft as an
-// armour stand with your name over it.
+// Minecraft players walk around here (avatars in their real skin's colours, a pickaxe on their name), and you show up
+// in Minecraft as a player-shaped mannequin with your name over it, dressed in your avatar's colours. The sky follows
+// Minecraft's time of day and weather (night, sunset, rain), and Minecraft chat shows in the Hangout's chat.
 //
 // Coordinates: region block (x, y, z) is drawn at Hangout (x - sx/2, y - 1, z - sz/2): the region's bottom layer is
 // the ground, and its top is the Hangout's floor.
@@ -78,6 +79,55 @@ export default {
       clear: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     };
+
+    // ---- The sky follows Minecraft's time of day and weather ---------------------------------------------------------------
+    const sky = { dome: null, lights: [], k: 1, rain: 0, want: { k: 1, rain: 0 } };
+    kit.root.traverse(o => {
+      if (o.isLight) sky.lights.push([o, o.intensity]);
+      else if (o.isMesh && o.geometry?.type === "SphereGeometry" && o.geometry.parameters?.radius >= 150 && o.material?.side === THREE.BackSide) sky.dome = o;
+    });
+    const nightTint = new THREE.Color("#1b2440"), rainTint = new THREE.Color("#8d949c"), white = new THREE.Color("#ffffff"), tint = new THREE.Color();
+    function skyFrom(S) {                           // Minecraft ticks: 0 sunrise, 6000 noon, 12000 sunset, 18000 midnight
+      if (!S) { sky.want = { k: 1, rain: 0 }; return; }
+      const e = Math.sin((S.t || 0) / 24000 * Math.PI * 2);
+      const k = Math.min(1, Math.max(0, (e + 0.12) / 0.4));
+      sky.want = { k: 0.18 + 0.82 * k * k * (3 - 2 * k), rain: S.thunder ? 1 : S.rain ? 0.7 : 0 };
+    }
+    // rain: streaks round you while it rains in Minecraft
+    const RAIN_N = 900;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(RAIN_N * 6);
+    for (let i = 0; i < RAIN_N; i++) { const x = (Math.random() - 0.5) * 40, y = Math.random() * 24, z = (Math.random() - 0.5) * 40; rainPos.set([x, y, z, x, y - 0.6, z], i * 6); }
+    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+    const rainMesh = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: "#a9c4e0", transparent: true, opacity: 0, depthWrite: false }));
+    rainMesh.frustumCulled = false; rainMesh.raycast = () => {}; rainMesh.userData.noShadow = true;
+    kit.add(rainMesh);
+    function skyFrame(dt) {
+      const a = Math.min(1, dt * 0.8);
+      sky.k += (sky.want.k - sky.k) * a; sky.rain += (sky.want.rain - sky.rain) * a;
+      const dim = sky.k * (1 - sky.rain * 0.35);
+      for (const [l, base] of sky.lights) l.intensity = base * (l.isAmbientLight || l.isHemisphereLight ? 0.35 + 0.65 * dim : dim);
+      tint.copy(nightTint).lerp(white, sky.k).lerp(rainTint, sky.rain * 0.6);
+      if (sky.dome) sky.dome.material.color.copy(tint);
+      const H = window.hangout;
+      if (H?.scene && window.hangout.area === "mcworld") {
+        if (H.scene.background?.isColor) H.scene.background.copy(tint).multiply(nightTint.clone().lerp(white, 0.75));
+        if (H.scene.fog) H.scene.fog.color.copy(tint);
+      }
+      rainMesh.visible = sky.rain > 0.02;
+      if (rainMesh.visible) {
+        rainMesh.material.opacity = 0.45 * sky.rain;
+        const pl = H?.player;
+        if (pl) rainMesh.position.set(pl.x, 0, pl.z);
+        const p = rainGeo.attributes.position.array, fall = dt * 22;
+        for (let i = 0; i < RAIN_N; i++) {
+          let y = p[i * 6 + 1] - fall;
+          if (y < 0) y += 24;
+          p[i * 6 + 1] = y; p[i * 6 + 4] = y - 0.6;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+    }
 
     // ---- Walking on it: _vox.js's collider, made again when new kinds of block arrive ------------------------------------
     const col = { impl: null,
@@ -158,11 +208,11 @@ export default {
         const tx = p.x - sx / 2, ty = Math.max(0, p.y + LIFT), tz = p.z - sz / 2, tf = -p.f * Math.PI / 180;
         if (!o) {
           const rbx = p.src === "rbx";
-          const av = new AV.Avatar(rbx ? RBX_LOOK : MC_LOOK, (rbx ? "◆ " : "⛏ ") + p.n);
+          const av = new AV.Avatar(rbx ? RBX_LOOK : { ...MC_LOOK, ...(p.look || {}) }, (rbx ? "◆ " : "⛏ ") + p.n);
           kit.add(av.group);
-          o = { av, cur: { x: tx, y: ty, z: tz, f: tf }, target: {}, seen: now, src: p.src || "mc" };
+          o = { av, cur: { x: tx, y: ty, z: tz, f: tf }, target: {}, seen: now, src: p.src || "mc", skin: !!p.look };
           mcPeople.set(key, o);
-        }
+        } else if (p.look && !o.skin && o.av.setLook) { o.skin = true; o.av.setLook({ ...MC_LOOK, ...p.look }); }   // their skin was fetched
         o.target = { x: tx, y: ty, z: tz, f: tf, s: p.s };
         o.seen = now;
       }
@@ -179,6 +229,7 @@ export default {
       }));
       s.on("state", st => {
         N.st = st; N.link = st.link; N.err = "";
+        skyFrom(st.link?.online ? st.link.sky : null);
         if (st.placeable) picker.list = st.placeable;
         if (!st.link?.online) onPlayers([]);
         if (st.link && st.link.epoch && st.link.epoch !== N.epoch) reloadWorld();
@@ -193,6 +244,7 @@ export default {
         } else if (d.t === "mc") {
           N.mcAt = performance.now();
           if (N.link && !N.link.online) { N.link.online = true; status(); }
+          skyFrom(d.sky);
           onPlayers(d.p);
         } else if (d.t === "reload") reloadWorld(d.epoch);
       });
@@ -401,6 +453,17 @@ export default {
     };
     const onAux = e => { if (B.on && e.button === 1 && e.target === canvasEl()) { e.preventDefault(); pickUp(); } };
 
+    // ---- Minecraft chat: a speech bubble over the one who said it (the line itself is in the Hangout's chat) ---------------
+    let chatSeen = -1;
+    window.hangout?.on?.("state", st => {
+      const lines = st?.chat || [];
+      for (const c of lines) {
+        if (c.n <= chatSeen || chatSeen < 0 || c.src !== "mc") continue;
+        mcPeople.get("mc:" + c.by)?.av.say?.(c.text);
+      }
+      chatSeen = Math.max(chatSeen, 0, ...lines.map(c => c.n));
+    });
+
     // ---- Coming and going -------------------------------------------------------------------------------------------
     kit.onEnter(() => {
       if (!css.isConnected) document.head.appendChild(css);
@@ -421,6 +484,8 @@ export default {
       if (N.sock) { N.sock.emit("live", { t: "gone" }); N.sock.disconnect(); N.sock = null; }
       for (const [, o] of mcPeople) { o.av.group.removeFromParent(); o.av.dispose?.(); }
       mcPeople.clear();
+      const H = window.hangout;                    // the next room sets its own sky; put the lights back as they were
+      for (const [l, base] of sky.lights) l.intensity = base;
     });
 
     // ---- Every frame -----------------------------------------------------------------------------------------------
@@ -430,6 +495,7 @@ export default {
         redraw(6);
       }
       if (B.on) { aim(); showAim(); }
+      skyFrame(dt);
       for (const o of mcPeople.values()) {
         const c = o.cur, g = o.target, k = Math.min(1, dt * 10);
         const dx = g.x - c.x, dz = g.z - c.z;
@@ -445,7 +511,7 @@ export default {
         N.posT = 0.25;
         const pl = window.hangout?.player;
         if (pl) N.sock.emit("live", { t: "pos", x: +(pl.x + sx / 2).toFixed(2), y: +(pl.y - LIFT).toFixed(2), z: +(pl.z + sz / 2).toFixed(2),
-          f: +(-pl.f * 180 / Math.PI).toFixed(1), c: me().look?.body });
+          f: +(-pl.f * 180 / Math.PI).toFixed(1), c: me().look?.body, c2: me().look?.accent });
       }
       statusT -= dt;
       if (statusT <= 0) { statusT = 1; status(); }

@@ -31,6 +31,8 @@ import secrets
 import threading
 import time
 
+from games import mcskin
+
 ROOM = "hangout-mc"
 SAVE_DIR = os.environ.get("ACE_MCLINK_DIR") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saved", "mclink")
@@ -250,6 +252,9 @@ class McWorld:
         self.dirty = False
         self.saved_at = 0.0
         self.was_online = False
+        self.fresh = True                    # just started: ask the plugin for the whole region once, in case blocks
+                                             # changed in Minecraft while this server was off (or since the last save)
+        self.sky = None                      # Minecraft's time and weather: {"t": 0..24000, "rain", "thunder"}
         self._load()
 
     # ---- Saving: the Hangout still shows the last region while the Minecraft server is off ---------------------------
@@ -322,7 +327,8 @@ class McWorld:
         r = self.region
         return {"online": self.online(), "epoch": self.epoch, "size": [r.sx, r.sy, r.sz] if r else None,
                 "server": self.info.get("server") or "", "world": self.info.get("world") or "",
-                "origin": self.info.get("origin"), "version": self.info.get("version") or ""}
+                "origin": self.info.get("origin"), "version": self.info.get("version") or "",
+                "sky": self.sky if self.online() else None}
 
     def view(self, room, pid):
         return {"link": self.status(), "mc": self.outside_players(),
@@ -359,7 +365,8 @@ class McWorld:
                                     "y": round(_num(data.get("y"), -16, MAX_HEIGHT + 16), 2),
                                     "z": round(_num(data.get("z"), -64, MAX_SIDE + 64), 2),
                                     "f": round(_num(data.get("f"), -720, 720), 1),
-                                    "c": look if COLOR.match(str(look or "")) else "#7c3aed", "at": now}
+                                    "c": look if COLOR.match(str(look or "")) else "#7c3aed",
+                                    "c2": data.get("c2") if COLOR.match(str(data.get("c2") or "")) else "#2a2433", "at": now}
             return None
         if t == "gone":
             with self.lock:
@@ -483,11 +490,12 @@ class McWorld:
                 except (ValueError, TypeError) as e:
                     return {"error": f"The region's blocks are broken ({e})."}, [], False
                 self.region = Region([sx, sy, sz], pal, cells)
+                self.fresh = False
                 self.epoch += 1
                 self.log.clear()
                 self.dirty = True
                 events.append({"t": "reload", "epoch": self.epoch})
-            elif self.region is None or self.info.get("size") is None:
+            elif self.region is None or self.info.get("size") is None or self.fresh:
                 return {"need": "snapshot"}, [], False
             r = self.region
             # Blocks that changed in Minecraft
@@ -512,13 +520,20 @@ class McWorld:
             for p in (body.get("players") or [])[:MAX_PLAYERS]:
                 if not isinstance(p, dict):
                     continue
-                players.append({"n": clean_name(p.get("n"), 16), "x": round(_num(p.get("x"), -64, MAX_SIDE + 64), 2),
-                                "y": round(_num(p.get("y"), -64, MAX_HEIGHT + 64), 2), "z": round(_num(p.get("z"), -64, MAX_SIDE + 64), 2),
-                                "f": round(_num(p.get("f"), -720, 720), 1), "s": bool(p.get("s"))})
+                q = {"n": clean_name(p.get("n"), 16), "x": round(_num(p.get("x"), -64, MAX_SIDE + 64), 2),
+                     "y": round(_num(p.get("y"), -64, MAX_HEIGHT + 64), 2), "z": round(_num(p.get("z"), -64, MAX_SIDE + 64), 2),
+                     "f": round(_num(p.get("f"), -720, 720), 1), "s": bool(p.get("s"))}
+                look = mcskin.look_for(p.get("skin"))        # their real skin's colours, once it's been fetched
+                if look:
+                    q["look"] = look
+                players.append(q)
             self.mc_players = players
             self.mc_seen = now
+            sky = body.get("sky")
+            if isinstance(sky, dict):
+                self.sky = {"t": int(_num(sky.get("t"), 0, 24000)), "rain": bool(sky.get("rain")), "thunder": bool(sky.get("thunder"))}
             self.outside["mc"] = {"players": players, "seen": now}
-            events.append({"t": "mc", "p": self.outside_players(), "on": True})
+            events.append({"t": "mc", "p": self.outside_players(), "on": True, "sky": self.sky})
             if hello:
                 ack = self.seq                           # a fresh region already has everything in it
             answer = {"ok": True, "epoch": self.epoch, "edits": self.edits_since(ack, "mc"), "people": self.people("mc"),
