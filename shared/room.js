@@ -145,7 +145,7 @@ window.AceRoom = (() => {
         </div>`;
       startArt();
       const status = $("serverStatus");
-      AceLive.isOnline().then(up => {
+      AceLive.watchOnline(status, up => {
         status.className = "server-status " + (up ? "up" : "down");
         status.textContent = up ? "Game server is online."
           : "Game server is offline right now. Online rooms work while it's running on the ACE host's PC.";

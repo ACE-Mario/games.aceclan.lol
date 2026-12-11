@@ -2,7 +2,7 @@
 // The game picker (discord/hub.js) uses AceDiscord.sdk to sign in; game pages only need the handshake.
 (() => {
   const D = window.AceDiscord;
-  if (!D || !window.DiscordSDKLib) return;
+  if (!D || !window.DiscordSDKLib) { D && D.failReady && D.failReady(new Error("Discord's SDK didn't load.")); return; }
   DiscordSDKLib.patchUrlMappings([{ prefix: "/dcdn", target: "cdn.discordapp.com" }, { prefix: "/play", target: "play.aceclan.lol" }],
     { patchSrcAttributes: true });
   const begin = id => {
@@ -25,4 +25,5 @@
     return begin(a.client_id);
   });
   D.ready.catch(e => console.warn("ACE Games activity:", e));
+  if (D.settleReady) D.settleReady(D.ready);          // anyone already waiting on the placeholder (discord-game.js)
 })();

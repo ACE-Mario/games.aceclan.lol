@@ -10,5 +10,13 @@
     const value = ref === "none" ? "" : ref;
     try { Object.defineProperty(document, "referrer", { get: () => value, configurable: true }); } catch { /* keep going */ }
   }
-  document.write('<script src="vendor/discord-sdk.js?v=2.5.0"><\/script><script src="vendor/socket.io.min.js?v=4.7.5"><\/script><script src="activity.js?v=20261129b"><\/script>');
+  // Discord's page shim blocks document.write ("disabled in embedded apps", Dec 2026): add the scripts as tags that
+  // run in order, and let acedle.js wait for them (window.AceActivityLoading) before it starts.
+  const add = src => new Promise(res => {
+    const el = document.createElement("script");
+    el.src = src; el.async = false;
+    el.onload = el.onerror = res;                  // a failed script still lets the game start (as on the web)
+    document.head.appendChild(el);
+  });
+  window.AceActivityLoading = Promise.all(["vendor/discord-sdk.js?v=2.5.0", "vendor/socket.io.min.js?v=4.7.5", "activity.js?v=20261211a"].map(add));
 })();

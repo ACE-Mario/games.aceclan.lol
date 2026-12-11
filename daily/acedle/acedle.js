@@ -12,6 +12,7 @@
   const FX = window.AceFX || { sound() {}, confetti() {}, soundButton() {} };
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   // Inside Discord (activity.js) every outside address goes through Discord's proxy; elsewhere these do nothing.
+  if (window.AceActivityLoading) await window.AceActivityLoading;   // discord.js is still adding activity.js
   const ACT = window.AceActivity || null;
   const PX = ACT ? ACT.url : u => u;
   const RIOT = LOCAL ? "http://localhost:5080" : PX("https://riot.aceclan.lol");
