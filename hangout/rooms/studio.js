@@ -586,7 +586,7 @@ export default {
       if (airOn !== !!N.code) { airOn = !!N.code; onAir.redraw(); }
       if (S && S.color) wallGlow.color.set(S.color); else wallGlow.color.set("#7048e8");
       if (wheel) wheel.group.visible = N.game === "spin";
-      holo.group.visible = !N.code || (N.game !== "spin" && N.game !== "spotlight");
+      holo.group.visible = !N.code;                          // with a show on, the hologram stood in front of the bottom of the big screen
       dress(N.game);
       wall.redraw();
       sideL.redraw();
