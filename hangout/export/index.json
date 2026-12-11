@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:46:06.818Z",
+ "made": "2026-12-11T07:50:08.547Z",
  "rooms": [
   {
    "id": "lounge",
@@ -74,7 +74,7 @@
   {
    "id": "hallway",
    "name": "Hallway",
-   "shapes": 1307,
+   "shapes": 1267,
    "bounds": {
     "min": [
      -4.6,
