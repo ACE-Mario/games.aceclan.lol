@@ -9,6 +9,11 @@
 // after a session shows you what was found.
 //
 // The campaign on the table is shared by everyone in the room (kit.net "mr-ask"/"mr-camp"), like the Tabletop room.
+//
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs): there's no campaign out there, so the table
+// shows a made-up chart with a few places standing on it, the board shows that chart's key, and the furniture models
+// that would come out as blocks (potted plants, the floor lamp) are built from plain shapes instead.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 
 const W = 20, D = 18, H = 6.4;
 const TW = 6.8, TD = 5.0, TH = 0.95;            // the war table (x by z) and its height
@@ -128,6 +133,7 @@ export default {
     }
     function paintPlaceholder() {
       const c = placeholder.getContext("2d"), w = placeholder.width, h = placeholder.height;
+      if (EXPORT) { drawChart(c, w, h); phTex.needsUpdate = true; return; }
       c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h);
       parchment(c, w, h);
       compassRose(c, w * 0.5, h * 0.36, 120, "rgba(90,55,25,.55)");
@@ -259,8 +265,10 @@ export default {
     // south corners: barrels of rolled maps and a sea chest
     mapBarrel(kit, -W / 2 + 1.0, D / 2 - 1.0, wood);
     mapBarrel(kit, W / 2 - 1.0, D / 2 - 1.0, wood);
-    kit.prop("pottedPlant", { x: -3.2, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
-    kit.prop("pottedPlant", { x: 3.2, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
+    for (const x of [-3.2, 3.2]) {
+      if (EXPORT) plantShapes(kit, x, D / 2 - 0.6);
+      else kit.prop("pottedPlant", { x, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
+    }
     kit.rug({ x: 0, z: D / 2 - 1.6, w: 2.6, d: 1.8, color: "#4a1d1d" });
 
     // Dec 9 rework: the south half of the room was bare floor. Now: flat map chests with framed maps over them either
@@ -629,6 +637,7 @@ export default {
     function drawLegend(c, w, h) {
       c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h);
       parchment(c, w, h);
+      if (EXPORT) { chartKey(c, w, h); return; }
       const S = st.S, dm = !!(S && S.dm);
       c.textAlign = "left"; c.fillStyle = INK;
       c.font = "700 92px Rajdhani, Georgia, serif";
@@ -660,6 +669,7 @@ export default {
 
     // ---- Coming and going ----------------------------------------------------------------------------------------------
     kit.onEnter(async () => {
+      if (EXPORT) return;                          // the export's table keeps its made-up chart (no campaign, no bar)
       st.here = true;
       window.addEventListener("keydown", onKey);
       makeHud();
@@ -734,7 +744,27 @@ export default {
     placeRoot.position.y = TOP;
     paintPlaceholder();
     fitMap(placeholder.width / placeholder.height);
-    kit.use({ x: 0, z: TD / 2 + 0.7, r: 1.4, label: "Look down at the map", onUse: () => tableView() });
+    if (EXPORT) chartPieces();
+    else kit.use({ x: 0, z: TD / 2 + 0.7, r: 1.4, label: "Look down at the map", onUse: () => tableView() });
+
+    // the export's made-up chart: a few places standing on it where the chart draws them (CHART, see drawChart)
+    function chartPieces() {
+      const solidM = landmarkMats(THREE, null);
+      for (const [kind, u, v, seed] of CHART.pieces) {
+        const model = buildLandmark(THREE, kind, solidM, seed);
+        // a rocky crag (a dodecahedron) would come out as a ball: a squat cone instead
+        model.traverse(o => { if (o.isMesh && o.geometry.type === "DodecahedronGeometry") { o.geometry = new THREE.ConeGeometry(0.11, 0.07, 7); } });
+        model.scale.setScalar(PIECE);
+        model.position.y *= PIECE;
+        const g = new THREE.Group();
+        g.add(model);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * PIECE, 0.14 * PIECE, 0.025, 28), solidM.base);
+        base.position.y = 0.0125;
+        g.add(base);
+        g.position.set((u - 0.5) * st.mw, 0, (v - 0.5) * st.md);
+        placeRoot.add(g);
+      }
+    }
 
     // ---- Styles for the bar (once) -----------------------------------------------------------------------------------------
     function css() {
@@ -1144,7 +1174,8 @@ function sofaCorner(kit, x, z) {
   kit.box({ x, z, w: 1.1, d: 0.7, h: 0.48, color: "#4a2c18", solid: true });
   for (const dx of [-0.38, 0.38]) kit.box({ x: x + dx, z, w: 0.06, d: 0.72, h: 0.5, color: "#1b130c", shadow: false });
   kit.box({ x: x - 0.1, z: z + 0.05, y: 0.48, w: 0.3, d: 0.22, h: 0.05, color: "#1f3a5e", shadow: false, ry: 0.3 });
-  kit.prop("lampRoundFloor", { x: x + 1.5, z: z + 1.4, colors: { metal: "#1b130c" }, block: { w: 0.5, d: 0.5, h: 2 } });
+  if (EXPORT) lampShapes(kit, x + 1.5, z + 1.4);
+  else kit.prop("lampRoundFloor", { x: x + 1.5, z: z + 1.4, colors: { metal: "#1b130c" }, block: { w: 0.5, d: 0.5, h: 2 } });
 }
 // a cushioned seat in a window bay
 function windowSeat(kit, x, z, wood) {
@@ -1217,6 +1248,140 @@ function canvasTex(THREE, w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   t.anisotropy = 4;
   return t;
+}
+// ---- The export's made-up chart (Roblox / Minecraft have no campaign to show) -------------------------------------------
+// u, v across the chart (0..1, v = 0 is the north edge). pieces stand on the table; names are only drawn on the chart.
+const CHART = {
+  pieces: [["castle", 0.33, 0.42, 11], ["tower", 0.64, 0.2, 5], ["mountain", 0.75, 0.55, 3], ["mountain", 0.86, 0.43, 8], ["forest", 0.44, 0.73, 21]],
+  names: [["Highcrown", 0.33, 0.53], ["Gull Tower", 0.64, 0.31], ["The Grey Teeth", 0.8, 0.68], ["Thornwood", 0.44, 0.85],
+    ["Saltmere", 0.2, 0.67], ["Ferry Hollow", 0.56, 0.5], ["Sea of Lanterns", 0.1, 0.32]],
+  villages: [[0.2, 0.62], [0.56, 0.45]],
+  camp: [0.24, 0.6],
+};
+function drawChart(c, w, h) {
+  let s = 29;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h);
+  parchment(c, w, h);
+  c.fillStyle = "rgba(96,132,150,.42)"; c.fillRect(0, 0, w, h);          // the sea
+  const coast = (pts, fill, line) => {
+    c.beginPath();
+    pts.forEach(([u, v], i) => (i ? c.lineTo(u * w, v * h) : c.moveTo(u * w, v * h)));
+    c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = 3; c.stroke();
+  };
+  const ragged = (pts, k) => {                                            // a hand-drawn coast between the corners
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
+      for (let j = 0; j < 8; j++) { const t = j / 8; out.push([a[0] + (b[0] - a[0]) * t + (r() - 0.5) * k, a[1] + (b[1] - a[1]) * t + (r() - 0.5) * k]); }
+    }
+    return out;
+  };
+  const land = ragged([[0.3, -0.05], [1.05, -0.05], [1.05, 1.05], [0.14, 1.05], [0.12, 0.78], [0.18, 0.56], [0.27, 0.36], [0.36, 0.28], [0.5, 0.22], [0.55, 0.12], [0.62, 0.13], [0.6, 0.04]], 0.025);
+  coast(land, "#dcc596", "#5a3618");
+  coast(ragged([[0.05, 0.5], [0.1, 0.46], [0.12, 0.54], [0.07, 0.58]], 0.02), "#dcc596", "#5a3618");
+  coast(ragged([[0.07, 0.8], [0.1, 0.77], [0.11, 0.84], [0.06, 0.86]], 0.015), "#dcc596", "#5a3618");
+  // shallows: a soft line round the coast
+  c.save(); c.globalAlpha = 0.35; c.strokeStyle = "#3d6f96"; c.lineWidth = 10;
+  c.beginPath(); land.forEach(([u, v], i) => (i ? c.lineTo(u * w, v * h) : c.moveTo(u * w, v * h))); c.closePath(); c.stroke(); c.restore();
+  // a river from the mountains to the sea at Saltmere
+  c.strokeStyle = "#3d6f96"; c.lineWidth = 5; c.beginPath();
+  c.moveTo(0.78 * w, 0.6 * h); c.bezierCurveTo(0.62 * w, 0.62 * h, 0.5 * w, 0.5 * h, 0.4 * w, 0.6 * h); c.bezierCurveTo(0.32 * w, 0.66 * h, 0.24 * w, 0.62 * h, 0.17 * w, 0.64 * h); c.stroke();
+  // little hills and trees drawn in ink round the standing pieces
+  c.strokeStyle = "rgba(90,54,24,.75)"; c.lineWidth = 3;
+  for (let i = 0; i < 14; i++) {
+    const u = 0.68 + r() * 0.3, v = 0.3 + r() * 0.5, sz = 14 + r() * 12;
+    if (Math.hypot(u - 0.75, v - 0.55) < 0.07 || Math.hypot(u - 0.86, v - 0.43) < 0.07) continue;
+    c.beginPath(); c.moveTo(u * w - sz, v * h); c.lineTo(u * w, v * h - sz * 1.1); c.lineTo(u * w + sz, v * h); c.stroke();
+  }
+  c.fillStyle = "rgba(55,90,45,.7)";
+  for (let i = 0; i < 26; i++) {
+    const u = 0.34 + r() * 0.22, v = 0.66 + r() * 0.24;
+    if (Math.hypot(u - 0.44, v - 0.73) < 0.06) continue;
+    c.beginPath(); c.arc(u * w, v * h, 7 + r() * 5, 0, 7); c.fill();
+  }
+  // the road: Saltmere - Highcrown - Ferry Hollow - Gull Tower
+  c.strokeStyle = "rgba(90,54,24,.8)"; c.lineWidth = 4; c.setLineDash([12, 10]);
+  c.beginPath(); c.moveTo(0.2 * w, 0.62 * h); c.quadraticCurveTo(0.26 * w, 0.46 * h, 0.33 * w, 0.42 * h);
+  c.quadraticCurveTo(0.46 * w, 0.4 * h, 0.56 * w, 0.45 * h); c.quadraticCurveTo(0.66 * w, 0.4 * h, 0.64 * w, 0.2 * h); c.stroke();
+  c.setLineDash([]);
+  // villages
+  for (const [u, v] of CHART.villages) {
+    c.fillStyle = "#7a3a22"; c.strokeStyle = "#2b1a0c"; c.lineWidth = 2;
+    for (const [dx, dy] of [[-10, 2], [8, -4], [2, 10]]) { c.fillRect(u * w + dx - 6, v * h + dy - 6, 12, 12); c.strokeRect(u * w + dx - 6, v * h + dy - 6, 12, 12); }
+  }
+  // the party's camp
+  star(c, CHART.camp[0] * w, CHART.camp[1] * h, 16, "#b8860b");
+  // names
+  c.textAlign = "center"; c.textBaseline = "middle";
+  for (const [name, u, v] of CHART.names) {
+    const sea = /Sea/.test(name);
+    c.font = `${sea ? "italic " : ""}700 ${sea ? 30 : 26}px Georgia, serif`;
+    c.lineWidth = 6; c.strokeStyle = "rgba(236,222,190,.85)";
+    if (!sea) c.strokeText(name, u * w, v * h);
+    c.fillStyle = sea ? "rgba(30,60,85,.85)" : INK; c.fillText(name, u * w, v * h);
+  }
+  // the cartouche and a compass rose out at sea
+  c.fillStyle = "rgba(236,222,190,.92)"; c.strokeStyle = "#5a3618"; c.lineWidth = 4;
+  c.fillRect(36, 34, 360, 92); c.strokeRect(36, 34, 360, 92); c.strokeRect(44, 42, 344, 76);
+  c.fillStyle = INK; c.font = "700 40px Rajdhani, Georgia, serif"; c.fillText("THE KNOWN LANDS", 216, 72);
+  c.font = "italic 600 20px Georgia, serif"; c.fillStyle = "#5a3618"; c.fillText("as far as the party has walked", 216, 102);
+  compassRose(c, 0.09 * w, 0.88 * h, 60, "rgba(90,55,25,.8)");
+  c.strokeStyle = "#5a3618"; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+}
+// the legend board's key for that chart
+function chartKey(c, w, h) {
+  c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = INK;
+  c.font = "700 92px Rajdhani, Georgia, serif";
+  c.fillText("The Known Lands", 60, 112);
+  c.font = "italic 600 42px Georgia, serif"; c.fillStyle = "#6b4423";
+  c.fillText("Key to the chart on the table", 62, 172);
+  c.strokeStyle = "rgba(90,50,20,.45)"; c.lineWidth = 3; c.beginPath(); c.moveTo(60, 200); c.lineTo(w - 60, 200); c.stroke();
+  const ink = "#5c3a1e", colW = (w - 120) / 2;
+  const rows = [
+    ["Castle", (x, y) => { c.fillStyle = ink; c.fillRect(x, y - 30, 36, 26); c.fillRect(x - 4, y - 44, 10, 40); c.fillRect(x + 30, y - 44, 10, 40); }],
+    ["Tower", (x, y) => { c.fillStyle = ink; c.fillRect(x + 10, y - 40, 16, 36); c.beginPath(); c.moveTo(x + 4, y - 40); c.lineTo(x + 18, y - 58); c.lineTo(x + 32, y - 40); c.fill(); }],
+    ["Mountains", (x, y) => { c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 12, y - 40); c.lineTo(x + 26, y - 14); c.lineTo(x + 34, y - 28); c.lineTo(x + 44, y - 4); c.stroke(); }],
+    ["Forest", (x, y) => { c.fillStyle = "rgba(55,90,45,.85)"; for (const [dx, dy] of [[8, -20], [26, -26], [18, -8]]) { c.beginPath(); c.arc(x + dx, y + dy, 13, 0, 7); c.fill(); } }],
+    ["Village", (x, y) => { c.fillStyle = "#7a3a22"; c.strokeStyle = INK; c.lineWidth = 2; for (const [dx, dy] of [[0, -22], [20, -30], [12, -10]]) { c.fillRect(x + dx, y + dy, 16, 16); c.strokeRect(x + dx, y + dy, 16, 16); } }],
+    ["Road", (x, y) => { c.strokeStyle = ink; c.lineWidth = 5; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(x - 4, y - 16); c.lineTo(x + 48, y - 16); c.stroke(); c.setLineDash([]); }],
+    ["River", (x, y) => { c.strokeStyle = "#3d6f96"; c.lineWidth = 6; c.beginPath(); c.moveTo(x - 4, y - 8); c.bezierCurveTo(x + 12, y - 34, x + 28, y + 2, x + 48, y - 24); c.stroke(); }],
+    ["The party's camp", (x, y) => star(c, x + 20, y - 18, 20, "#b8860b")],
+  ];
+  rows.forEach(([name, icon], i) => {
+    const x = 70 + Math.floor(i / 4) * colW, y = 290 + (i % 4) * 92;
+    icon(x, y);
+    c.font = "600 50px Georgia, serif"; c.fillStyle = INK;
+    c.fillText(name, x + 76, y);
+  });
+}
+function star(c, x, y, r, color) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.closePath(); c.fillStyle = color; c.fill(); c.strokeStyle = "#2b1a0c"; c.lineWidth = 2; c.stroke();
+}
+// a potted plant from plain shapes (the furniture-kit model comes out of the export as a stack of blocks)
+function plantShapes(kit, x, z) {
+  const { THREE } = kit;
+  kit.cyl({ x, z, r: 0.2, rTop: 0.25, h: 0.5, sides: 16, color: "#b9876a" });
+  kit.cyl({ x, z, y: 0.5, r: 0.26, h: 0.05, sides: 16, color: "#a3735a" });
+  kit.cyl({ x, z, y: 0.48, r: 0.22, h: 0.04, sides: 16, color: "#3a2616" });
+  const leaf = kit.mat("#2f5a2a"), leaf2 = kit.mat("#3f7a3a");
+  for (let i = 0; i < 14; i++) {                      // long upright leaves, leaning out a little
+    const a = i / 14 * Math.PI * 2 + (i % 2) * 0.25, lean = 0.1 + (i % 3) * 0.08, len = 0.65 + ((i * 7) % 5) * 0.1;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.06, len, 6), i % 2 ? leaf : leaf2);
+    m.position.set(x + Math.cos(a) * (0.06 + lean * len * 0.5), 0.52 + len / 2 * Math.cos(lean), z + Math.sin(a) * (0.06 + lean * len * 0.5));
+    m.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean);
+    kit.add(m);
+  }
+  kit.block({ x, z, w: 0.5, d: 0.5, h: 1.2 });
+}
+// a floor lamp from plain shapes: round foot, thin pole, a cloth shade that glows
+function lampShapes(kit, x, z) {
+  kit.cyl({ x, z, r: 0.2, h: 0.04, sides: 20, color: "#1b130c" });
+  kit.cyl({ x, z, y: 0.04, r: 0.022, h: 1.45, sides: 8, color: "#1b130c" });
+  kit.cyl({ x, z, y: 1.42, r: 0.28, rTop: 0.18, h: 0.36, sides: 20, material: kit.glow("#f3dfb0", 0.95) });
+  kit.block({ x, z, w: 0.5, d: 0.5, h: 2 });
 }
 function softDot(THREE) {
   const c = document.createElement("canvas");
