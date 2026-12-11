@@ -1180,7 +1180,7 @@ function scenePosters(kit, frameMat) {
     const cv = kit.canvas({ w: 1.36, h: 1.96, px: 340, x: W / 2 - 0.11, y: 2.6, z, ry: -Math.PI / 2, lit: true, draw: (g, w, h) => poster(g, w, h, title, k) });
     return { set(t) { title = t; cv.redraw(); } };
   });
-  fetch("../party/dub/scenes.json?v=20261130a").then(r => r.json()).then(d => {
+  fetch("../party/dub/scenes.json?v=20261211a").then(r => r.json()).then(d => {
     const list = (d.scenes || []).slice(0, 3);
     list.forEach((s, k) => posters[k].set(s.title || ""));
   }).catch(() => {});

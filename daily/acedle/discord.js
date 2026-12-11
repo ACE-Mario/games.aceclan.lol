@@ -18,5 +18,5 @@
     el.onload = el.onerror = res;                  // a failed script still lets the game start (as on the web)
     document.head.appendChild(el);
   });
-  window.AceActivityLoading = Promise.all(["vendor/discord-sdk.js?v=2.5.0", "vendor/socket.io.min.js?v=4.7.5", "activity.js?v=20261211a"].map(add));
+  window.AceActivityLoading = Promise.all(["vendor/discord-sdk.js?v=2.5.0", "vendor/socket.io.min.js?v=4.7.5", "activity.js?v=20261211b"].map(add));
 })();
