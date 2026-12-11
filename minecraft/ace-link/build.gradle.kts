@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "lol.aceclan"
-version = "1.1.0"
+version = "1.2.0"
 
 repositories {
     mavenCentral()
@@ -24,6 +24,7 @@ tasks.withType<JavaCompile> {
 }
 
 tasks.processResources {
+    inputs.property("version", project.version)
     filesMatching("plugin.yml") { expand("version" to project.version) }
 }
 
