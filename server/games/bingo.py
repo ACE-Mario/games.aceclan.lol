@@ -171,7 +171,7 @@ def _cards():
 
 
 SAVED_KEYS = ("title", "size", "free", "grid", "ideas", "squares", "marks", "cards", "names", "locked", "made",
-              "goal", "places", "times", "backs")
+              "goal", "places", "times", "backs", "seq")
 
 
 def ordinal(n):
@@ -402,6 +402,7 @@ class Bingo:
                             and all(g == FREE or g in squares for g in c["grid"])},
                      names={str(k): str(v)[:20] for k, v in (body.get("names") or {}).items()},
                      locked=bool(body.get("locked")), made=dict(body.get("made") or {}),
+                     seq=body["seq"] if isinstance(body.get("seq"), int) else 0,
                      goal=body.get("goal") if body.get("goal") in GOALS else "line",
                      places=[p for p in (body.get("places") or []) if isinstance(p, dict) and isinstance(p.get("who"), str)],
                      times={k: int(v) for k, v in (body.get("times") or {}).items() if k in squares and isinstance(v, (int, float))},
@@ -590,6 +591,9 @@ class Bingo:
                 return "The predictions are locked. The card's maker can unlock them in the Card menu."
             if not room.is_host(pid) and pid != s.get("owner"):
                 return "Only the leader can empty the card."
+            kept = [g for g in s["grid"] if g != FREE and self._filled(s, g)]
+            room_left = max(0, MAX_IDEAS - len(s["ideas"]))
+            s["ideas"][:0] = kept[:room_left]             # the predictions go to the ideas list, as the log says
             for i, g in enumerate(s["grid"]):
                 if g != FREE:
                     s["grid"][i] = self._blank(s)
@@ -717,8 +721,10 @@ class Bingo:
             sq["text"] = clean_text(data.get("text"))
             sq["by"] = pid
             s["names"][pid] = room.players[pid]["name"]
-            if not sq["text"].strip():
+            if not sq["text"].strip() and sid in s["marks"]:   # rubbed out: its stamp goes, and any BINGO it made
                 s["marks"].pop(sid, None)
+                s["times"].pop(sid, None)
+                self._check_bingos(s, room)
             self._changed(s)
             return {"k": "text", "id": sid, "text": sq["text"], "by": pid}
         return None
