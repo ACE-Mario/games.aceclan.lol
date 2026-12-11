@@ -462,6 +462,8 @@ class LongShot(SeatedGame):
         if s["phase"] != "jp_answer":
             return "It's not time to answer."
         raw = data.get("texts") if isinstance(data.get("texts"), list) else []
+        if not raw and isinstance(data.get("text"), str):     # Roblox / Minecraft menus: one line, commas between
+            raw = re.split(r"[,;]", data["text"])[:3]
         texts = [re.sub(r"\s+", " ", str(x or "")).strip()[:MAX_ANSWER] for x in raw[:3]]
         if action == "jp_typing":                     # saved as they type, so time running out keeps them
             jp["typing"] = texts
