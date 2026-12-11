@@ -138,6 +138,7 @@ counter = [(x, z) for x in range(WX - 5, WX + 6) for z in range(4, 7)]
 felt = table(counter, "green_wool")
 for i, x in enumerate(range(WX - 4, WX + 5)):
     r.set(x, 2, 5, SEG[i % len(SEG)].replace("wool", "carpet"))
+r.set(WX, 2, 5, "air")                                               # the felt you click stays uncovered
 r.use(WX, 1, 5, table="casino-wheel-1")
 r.screen(21, 7, 1, facing="south", w=3, h=2, kind="screen", game="casino-wheel-1")
 r.screen(35, 7, 1, facing="south", w=3, h=2, kind="screen", game="casino-wheel-1")
@@ -189,7 +190,8 @@ for x in (46, 49, 52):
     r.screen(x, 2, 6, facing="south", w=1, h=1, kind="screen", game="casino-videopoker")
     r.set(x - 1, 2, 5, "polished_blackstone_wall")
     r.set(x + 1, 2, 5, "polished_blackstone_wall")
-for x in range(BX1, BX2 + 1, 2):                                     # bar stools
+    r.set(x, 1, 6, "air")                                            # no carpet in front, so the ledge's face is clear
+for x in range(BX1, BX2 + 1, 3):                                     # bar stools, between the machines
     r.set(x, 1, 7, "dark_oak_fence")
     r.set(x, 2, 7, "red_carpet")
 chandelier(48, 4, low=9)
@@ -220,7 +222,7 @@ for code, z0, felt_block, rim in (("casino-holdem-1", 16, "green_wool", "strippe
     for x in range(cx0 - 1, cx0 + 2):                               # five cards down the middle
         r.set(x, 2, z0 - 2 + (x - cx0 + 1) * 2, "white_carpet")
     r.set(cx0, 2, z0, "white_carpet")
-    r.use(cx0, 1, z0, table=code)
+    r.use(cx0, 1, z0 + 1, table=code)                               # a bare bit of felt between the cards
     for a in range(30, 360, 40):
         if 340 <= a or a <= 20:
             continue
@@ -311,6 +313,10 @@ for x in list(range(14, 24, 2)) + list(range(36, 45, 2)):
     r.set(x, 2, 48, "polished_blackstone_wall")
 r.door("south", at=29, to="lounge", frame="gold_block")
 r.fill(27, 6, D - 1, 31, 6, D - 1, "gold_block")
+# Rooms are pasted with empty space between them, so a bare opening would show the sky. A dark panel fills it (ACE Link
+# moves you on as you step up to the door), and the lintel behind the plugin's gold "Lounge" label is dark so it reads.
+r.fill(28, 1, D - 1, 30, 4, D - 1, "black_concrete")
+r.fill(28, 5, D - 1, 30, 5, D - 1, "polished_blackstone")
 
 # ---- SW: the cashier's cage --------------------------------------------------------------------------------------------
 r.fill(1, 1, 38, 6, 1, 47, "polished_deepslate")
