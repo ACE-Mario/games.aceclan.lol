@@ -994,8 +994,8 @@ function dressRoom(kit, low) {
   for (const [dx, c] of [[-1.1, "#c8b48a"], [-0.95, "#8a6a2a"], [1.0, "#3f6b3a"]]) kit.cyl({ x: fx + dx, z: fz - 0.45, y: 1.45, r: 0.05, h: 0.28, sides: 8, color: c, shadow: false });
   picture(kit, fx, 2.45, fz - 0.36, Math.PI, 1.3, 0.95, "ace");
   kit.light({ type: "point", color: "#ff9a4a", intensity: 3.2, distance: 5, x: fx, y: 0.8, z: fz - 1.4 });
-  kit.rug({ x: fx, z: fz - 2.0, w: 3.6, d: 2.4, color: "#5a2a1c" });
-  kit.rug({ x: fx, z: fz - 2.0, y: 0.003, w: 3.3, d: 2.1, color: "#7a3a24" });
+  kit.rug({ x: fx, z: fz - 2.1, w: 3.6, d: 2.0, color: "#5a2a1c" });               // ends at z 6.1: clear of the canasta table's rug
+  kit.rug({ x: fx, z: fz - 2.1, y: 0.003, w: 3.3, d: 1.7, color: "#7a3a24" });
   for (const [x, f] of [[fx - 1.1, Math.PI * 0.85], [fx + 1.1, -Math.PI * 0.85]]) {
     kit.prop("loungeChairRelax", { x, z: fz - 2.2, ry: f, scale: 2.3, colors: { carpet: "#5a1d24", wood: "#2a1a10" }, block: { w: 1.0, d: 1.0, h: 0.5 } });
     kit.seat({ x, z: fz - 2.2, h: 0.4, facing: f, label: "Sit by the fire" });
