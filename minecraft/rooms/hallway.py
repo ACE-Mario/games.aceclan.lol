@@ -92,16 +92,18 @@ for zp in PILLARS:
             r.set(b, 6, z, "lantern[hanging=true]")
 
 # ---- Doors --------------------------------------------------------------------------------------------------------------
-def casing(wall, zd, post="stripped_dark_oak_log[axis=y]", cap="dark_oak_planks", sill="polished_deepslate"):
-    """A deep door casing: posts standing out from the wall either side, a cap high enough to leave room for the
-    plugin's floating door label (about 5.3 blocks up, just inside the door)."""
+def casing(wall, zd, post="stripped_dark_oak_log[axis=y]", hood="dark_oak_slab[type=top]", sill="polished_deepslate"):
+    """A door casing: posts standing out from the wall either side up to door height, and a hood over the doorway at
+    y = 6. The plugin floats the door's name under the hood (about 5.3 to 5.7 blocks up, just inside the door), so
+    nothing stands out from the wall between y = 5 and the hood: the name reads from down the corridor, not only from
+    right in front of the door."""
     x = 1 if wall == "west" else W - 2
     for z in (zd - 2, zd + 2):
         r.set(x, 1, z, sill)
-        for y in range(2, 7):
+        for y in range(2, 5):
             r.set(x, y, z, post)
     for z in range(zd - 2, zd + 3):
-        r.set(x, 7, z, cap)
+        r.set(x, 6, z, hood)
     for z in range(zd - 1, zd + 2):                    # threshold inside the opening
         r.set(0 if wall == "west" else W - 1, 0, z, "polished_deepslate")
         r.set(0 if wall == "west" else W - 1, 1, z, "black_carpet")
@@ -112,20 +114,24 @@ for zd, west, east in PAIRS:
     r.door("east", at=zd, to=east, frame="dark_oak_planks")
     casing("west", zd)
     if east == "mcworld":                              # the way out to the real Minecraft world: mossy, grassy, green
-        casing("east", zd, post="mossy_stone_bricks", cap="moss_block", sill="mossy_cobblestone")
-        for z in (zd - 2, zd + 2):
-            r.set(W - 2, 7, z, "mossy_cobblestone")
+        casing("east", zd, post="mossy_stone_bricks", hood="mossy_cobblestone_slab[type=top]", sill="mossy_cobblestone")
+        for z in range(zd - 2, zd + 3):                 # moss growing over the hood
+            r.set(W - 2, 7, z, "moss_carpet")
+        for y in range(1, 6):                           # the frame round the opening goes mossy too
+            for z in (zd - 2, zd + 2):
+                r.set(W - 1, y, z, "mossy_stone_bricks")
+        for z in range(zd - 1, zd + 2):
+            r.set(W - 1, 5, z, "mossy_stone_bricks")
         r.set(W - 3, 1, zd - 3, "potted_fern"); r.set(W - 3, 1, zd + 3, "potted_fern")
     else:
         casing("east", zd)
-    # little brass plaques either side of every door pair (labels come from the plugin)
-    # and a chandelier over the runner between each pair
+    # a chandelier over the runner between each pair
     r.set(MID, 9, zd, "iron_chain[axis=y]")
     for x, z in ((MID, zd), (MID - 1, zd), (MID + 1, zd), (MID, zd - 1), (MID, zd + 1)):
         r.set(x, 8, z, "dark_oak_fence")
     for x, z in ((MID - 1, zd), (MID + 1, zd), (MID, zd - 1), (MID, zd + 1)):
         r.set(x, 7, z, "lantern[hanging=true]")
-    r.set(MID, 7, zd, "candle[candles=4,lit=true]")
+    r.set(MID, 7, zd, "lantern[hanging=true]")        # (a candle here would float under the hub)
 
 # ---- Bays between door pairs: a bench on one side, a side table on the other (alternating) -----------------------------
 def bench(x, z1, z2, back):
@@ -188,12 +194,17 @@ for z in (4, 7, 10):
     for x in (MID - 4, MID + 4):
         r.set(x, 1, z, "polished_blackstone_wall")
         r.set(x, 2, z, "light_weighted_pressure_plate")
-# the main board: who's in the Hallway right now and the live tables (west wall), with a dark oak bezel
-r.screen(1, 6, 10, facing="east", w=4, h=2, kind="screen")
+for x in (MID - 4, MID + 4):                           # the rope between the posts
+    for z in (5, 6, 8, 9):
+        r.set(x, 1, z, "iron_chain[axis=z]")
+# the main board: who's in the Hallway right now and the live tables (west wall), with a dark oak bezel. It hangs low
+# enough (y = 4 to 5) to read standing at the rope line instead of craning up at it.
+r.clear(1, 3, 6, 1, 6, 11)
 for z in range(6, 12):
-    r.set(1, 7, z, "dark_oak_planks"); r.set(1, 4, z, "dark_oak_planks")
-for y in range(4, 8):
+    r.set(1, 6, z, "dark_oak_planks"); r.set(1, 3, z, "dark_oak_planks")
+for y in range(3, 7):
     r.set(1, y, 6, "dark_oak_planks"); r.set(1, y, 11, "dark_oak_planks")
+r.screen(1, 5, 10, facing="east", w=4, h=2, kind="screen")
 for z in (6, 11):
     r.set(2, 8, z, "dark_oak_fence"); r.set(2, 7, z, "lantern[hanging=true]")
 # a seating nook opposite: two benches facing each other across a little table with plants
@@ -213,11 +224,20 @@ for x, z in ((MID, 8), (MID - 1, 8), (MID + 1, 8), (MID, 7), (MID, 9)):
 for x, z in ((MID - 1, 8), (MID + 1, 8), (MID, 7), (MID, 9)):
     r.set(x, 7, z, "lantern[hanging=true]")
 
-# ---- Soft fill light (invisible light blocks just under the cornice) -------------------------------------------------
+# ---- Soft fill light (invisible light blocks) ----------------------------------------------------------------------
+# The lanterns hang 6 to 7 blocks up, so on their own the floor only gets light level 5 to 8 (dusk). Light blocks at
+# head height along the runner and over the bays bring the floor up to about 9 to 12, like a lit hotel corridor.
 for z in range(3, D - 3, 4):
     for x in (3, W - 4):
         if r.get(x, 8, z) == "minecraft:air":
             r.set(x, 8, z, "light[level=12]")
+for z in range(4, D - 2, 6):
+    if r.get(MID, 4, z) == "minecraft:air":
+        r.set(MID, 4, z, "light[level=15]")
+    for x in (3, W - 4):
+        zz = z + 3
+        if zz < D - 2 and r.get(x, 3, zz) == "minecraft:air":
+            r.set(x, 3, zz, "light[level=13]")
 
 r.spawn(MID, 1, 79, facing="north")
 r.save()
