@@ -10,7 +10,7 @@
 // The plaques focus on change over time, so they don't repeat the Trophy Room's single-game records and leaderboard.
 // Data: /api/hangout/lookup/history (server/history_hall.py), built from the clan stats API on the clan PC.
 
-import { batch, parquet, nameBoard, bench, pendant, sconce } from "./_clubhouse.js?v=20261209cl";
+import { batch, parquet, nameBoard, bench, pendant, sconce } from "./_clubhouse.js?v=20261211cf";
 
 const W = 9;               // corridor width
 const H = 5.4;             // ceiling
