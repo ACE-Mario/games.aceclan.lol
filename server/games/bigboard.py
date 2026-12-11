@@ -455,6 +455,11 @@ class BigBoard(SeatedGame):
         s["until"] = time.time() + FINAL_WAGER_SECONDS
         self._log(s, f"Final Board! The category is {fc['cat']}. Place your bets.", "go")
 
+    def _final_waiting(self, room, s):
+        """Final Board players the show waits for: still seated (not moved to watching) and here."""
+        seated = self._players(room, s)
+        return [p for p in s["final"]["players"] if p in seated and self.present(room, p)]
+
     def _final_answer_phase(self, room, s):
         f = s["final"]
         for p in f["players"]:
@@ -501,7 +506,7 @@ class BigBoard(SeatedGame):
         if note:
             self._log(s, note)
         self.finish(s, winners[0] if winners else None,
-                    f"{names} {'win' if len(winners) > 1 else 'wins'} the show with {top}!" if winners else "Show over.")
+                    f"{names} {'win' if len(winners) > 1 else 'wins'} the show with {top:,}!" if winners else "Show over.")
 
     # ---- Actions ----------------------------------------------------------------------------------
     def handle(self, room, pid, action, data):
@@ -524,12 +529,16 @@ class BigBoard(SeatedGame):
                 return "There's nothing to overrule for that player."
             f["judged"][tid] = True
             s["scores"][tid] = s["scores"].get(tid, 0) + 2 * f["wagers"].get(tid, 0)
+            if f["step"] >= len(f["order"]) - 1:          # the last reveal: the winner may have changed
+                s["until"] = max(s["until"], time.time() + 2.5)
         elif s["phase"] == "reveal":
             r = next((r for r in s["responses"] if r["pid"] == tid and not r["right"]), None)
             if not r:
                 return "There's nothing to overrule for that player."
             r["right"] = r["fixed"] = True
             s["scores"][tid] = s["scores"].get(tid, 0) - 2 * r["delta"]
+            s["wrong"][tid] = max(0, s["wrong"].get(tid, 0) - 1)
+            s["right"][tid] = s["right"].get(tid, 0) + 1
             r["delta"] = -r["delta"]
             s["control"] = tid
             s["until"] = max(s["until"], time.time() + 2.5)
@@ -588,7 +597,7 @@ class BigBoard(SeatedGame):
                 if not 0 <= amount <= top:
                     return f"Bet between 0 and {top}."
                 f["wagers"][pid] = amount
-                if all(p in f["wagers"] for p in f["players"] if self.present(room, p)):
+                if all(p in f["wagers"] for p in self._final_waiting(room, s)):
                     self._final_answer_phase(room, s)
                 return None
             return "There's nothing to bet on right now."
@@ -598,10 +607,12 @@ class BigBoard(SeatedGame):
             f = s["final"]
             if pid not in f["players"]:
                 return "You're not in the Final Board."
+            if pid in f.get("locked", []):
+                return None                              # locked in: a late typing save can't change it
             f["answers"][pid] = str(data.get("text") or "").strip()[:80]
             if data.get("lock"):
                 f.setdefault("locked", []).append(pid)
-            if all(p in f.get("locked", []) for p in f["players"] if self.present(room, p)):
+            if all(p in f.get("locked", []) for p in self._final_waiting(room, s)):
                 self._final_reveal_phase(room, s)
             return None
         return "Unknown action."
@@ -732,7 +743,7 @@ class BigBoard(SeatedGame):
                 if b in f["players"] and b not in f["wagers"]:
                     f["wagers"][b] = random.randint(0, s["scores"].get(b, 0))
                     changed = True
-            if changed and all(p in f["wagers"] for p in f["players"] if self.present(room, p)):
+            if changed and all(p in f["wagers"] for p in self._final_waiting(room, s)):
                 self._final_answer_phase(room, s)
             return changed
         if phase == "final_answer":
@@ -746,7 +757,7 @@ class BigBoard(SeatedGame):
                     f["answers"][b] = fc["a"] if random.random() < 0.45 else "No idea"
                     f.setdefault("locked", []).append(b)
                     changed = True
-            if changed and all(p in f.get("locked", []) for p in f["players"] if self.present(room, p)):
+            if changed and all(p in f.get("locked", []) for p in self._final_waiting(room, s)):
                 self._final_reveal_phase(room, s)
             return changed
         return False
