@@ -1898,6 +1898,732 @@ TITLES = {"poker": "Ace Poker Night", "trivia": "Clan Trivia", "bigboard": "ACE 
           "town": "Town of ACE"}
 
 
+# ---- Party games: Punchline, Case Files, Bomb Squad, Ace Agents, Kaboom ----------------
+# (the drawing and voice games, Sketch, Relay and Dub Off, don't work as text menus and aren't here)
+def party(builder, over=None, lobby_extra=None):
+    """Like seated(), plus game-specific lobby buttons (lobby_extra) and an end-of-game summary (over)."""
+    run_game = seated(builder)
+
+    def run(p, title):
+        m = run_game(p, title)
+        if not p.get("started") or p.get("over"):
+            extra = []
+            if p.get("over") and p.get("started") and over:
+                extra += over(p) or []
+            if lobby_extra:
+                extra += lobby_extra(p) or []
+            m["sections"][1:1] = extra             # after the result line / seats, before the buttons
+        return m
+    return run
+
+
+def short(t, n=60):
+    t = str(t or "")
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+# ---- ACE Punchline (punchline.py) ------------------------------------------------------------------
+def _pl_board(p, label="Scores"):
+    rs = []
+    for r in p.get("board") or []:
+        right = pts(r.get("score"))
+        if r.get("gained"):
+            right += f" (+{pts(r['gained'])})"
+        if r.get("todo"):
+            right += " · writing"
+        rs.append(row(r.get("name", "?"), right, hl=r.get("id") == p.get("you"), dim=not r.get("online")))
+    return rows(label, rs) if rs else None
+
+
+def _pl_answers(p, block, final=False):
+    secs = []
+    show = any("name" in a for a in block.get("answers") or [])
+    if show:
+        rs = []
+        for a in block["answers"]:
+            who = a.get("name", "?") + (" (Pick for me)" if a.get("safe") else "")
+            votes = a.get("voters") or []
+            rs.append(row(f"\"{a.get('text') or '(nothing)'}\"", f"{who} · {len(votes)} vote{'s' if len(votes) != 1 else ''}"
+                          + (f" · +{pts(a.get('pts'))}" if a.get("pts") else ""), hl=a.get("by") == p.get("you")))
+        secs.append(rows("Who wrote what", rs))
+        return secs
+    mine = block.get("myVote")
+    b = []
+    for i, a in enumerate(block.get("answers") or []):
+        own = a.get("own") or (not final and block.get("iWrote"))
+        b.append(btn(f"{letters(i)}: {a.get('text') or '(nothing)'}", {"type": "vote", "choice": i},
+                     "win" if mine == i else "", off=bool(own) or p.get("spectating")))
+    secs.append(buttons(b, "Vote for the funniest"))
+    secs.append(text(f"{block.get('voted', 0)} of {block.get('voters', 0)} have voted.", "dim"))
+    return secs
+
+
+def _punchline(p, title):
+    ph = p.get("phase")
+    secs, sub = [], ""
+    rnd = f"Round {p.get('round')} of {p.get('rounds')}"
+    if ph == "ready":
+        sub = "Get ready"
+        secs.append(text(f"{rnd}: prompts are on their way.", "go"))
+    elif ph in ("write", "final_write"):
+        mine = p.get("mine") or []
+        todo = [m for m in mine if not m.get("answer")]
+        if ph == "final_write":
+            secs.append(text("The Last Laugh: one prompt for everybody.", "go"))
+        for k, m in enumerate(mine):
+            secs.append(text(m["prompt"], "go"))
+            if m.get("answer"):
+                secs.append(text(f"Your answer: {m['answer']}" + (" (picked for you)" if m.get("safe") else ""), "win"))
+            secs.append(buttons([
+                btn("Change my answer" if m.get("answer") else "Write my answer", {"type": "answer", "prompt": k},
+                    "" if m.get("answer") else "go", ask=ask_text("text", short(m["prompt"], 80), m.get("answer") or "")),
+                btn("Pick for me (half points)", {"type": "pick_for_me", "prompt": k})]))
+        if len(todo) > 1:
+            secs.append(buttons([btn("Pick for me on all of them", {"type": "pick_for_me", "all": True})]))
+        if todo:
+            sub = f"Your turn: write {len(todo)} answer{'s' if len(todo) != 1 else ''}"
+        else:
+            sub = "Writing"
+            secs.append(text(f"Waiting for {p.get('writing', 0)} more to finish writing." if p.get("writing")
+                             else "Everyone's done.", "dim"))
+    elif ph in ("vote", "reveal") and p.get("match"):
+        m = p["match"]
+        secs.append(text(f"Matchup {m['num']} of {m['of']}: {m['prompt']}", "go"))
+        if m.get("note") == "jinx":
+            secs.append(text("JINX! They both wrote the same thing. No points.", "bad"))
+        elif m.get("note") == "walkover":
+            secs.append(text("Only one answer came in, so it wins by default.", "dim"))
+        secs += _pl_answers(p, m)
+        if ph == "vote":
+            sub = "You wrote one of these" if m.get("iWrote") else (
+                "Voted" if m.get("myVote") is not None else "Your turn: vote for the funniest")
+        else:
+            sub = "The votes are in"
+    elif ph == "scores":
+        sub = f"Scores after round {p.get('round')}"
+    elif ph in ("final_vote", "final_reveal") and p.get("final"):
+        f = p["final"]
+        secs.append(text(f"The Last Laugh: {f['prompt']}", "go"))
+        secs += _pl_answers(p, f, final=True)
+        sub = ("Voted" if f.get("myVote") is not None else "Your turn: vote for the funniest") if ph == "final_vote" \
+            else "The Last Laugh results"
+    secs.append(_pl_board(p))
+    return {"title": title, "sub": sub, "timer": p.get("remaining"), "sections": secs}
+
+
+def _punchline_over(p):
+    return [_pl_board(p, "Final scores")]
+
+
+def _punchline_lobby(p):
+    secs = []
+    custom = p.get("custom") or []
+    if (p.get("options") or {}).get("custom", "on") == "on":
+        mine = [c for c in custom if c.get("mine")]
+        secs.append(text(f"{len(custom)} prompt{'s' if len(custom) != 1 else ''} added by players" +
+                         (f" ({len(mine)} yours)." if mine else ". Add your own and they go in the mix."), "dim"))
+        b = [btn("Add a prompt", {"type": "add_prompt"}, ask=ask_text("text", "Your prompt (use {player} for a name)"))]
+        for c in mine[-3:]:
+            b.append(btn(f"Remove: {short(c['text'], 30)}", {"type": "remove_prompt", "id": c["id"]}, "bad"))
+        secs.append(buttons(b))
+    return secs
+
+
+# ---- ACE Case Files (casefiles.py) -----------------------------------------------------------------
+def _case_card(c):
+    """A piece of evidence as plain text: its title, where it's from, then what it says."""
+    head = [c.get("title", "Evidence")]
+    for k in ("by", "cam", "time", "heading", "from", "to", "subject", "shop", "sign"):
+        if c.get(k):
+            head.append(f"{k.capitalize()}: {c[k]}" if k in ("from", "to", "subject") else str(c[k]))
+    body = []
+    for k, v in c.get("fields") or []:
+        body.append(f"{k}: {v}")
+    if c.get("cols") and c.get("rows"):
+        body.append(" | ".join(map(str, c["cols"])))
+    for r in c.get("rows") or []:
+        body.append(" | ".join(map(str, r)))
+    for r in c.get("msgs") or []:
+        body.append(f"{r[0]} ({r[1]}): {r[2]}" if len(r) >= 3 else " ".join(map(str, r)))
+    for r in c.get("lines") or []:
+        body.append(f"{r[0]}: {r[1]}" if len(r) >= 2 else str(r[0]))
+    if c.get("total"):
+        body.append(f"Total: {c['total']}")
+    if c.get("text"):
+        body.append(str(c["text"]))
+    if c.get("caption"):
+        body.append(str(c["caption"]))
+    if c.get("foot"):
+        body.append(str(c["foot"]))
+    return " · ".join(head) + "\n" + "\n".join(body)
+
+
+def _case_choices(case, part):
+    if part == "who":
+        return [(x["id"], x["name"]) for x in case.get("suspects") or []]
+    return [(x["id"], x["text"]) for x in case.get(part) or []]
+
+
+def _case(p, title):
+    case = p.get("case") or {}
+    ph = p.get("phase")
+    me = p.get("mySeat")
+    secs = [text(f"Case No. {case.get('no')}: {case.get('title')}", "go"), text(case.get("setting", ""), "dim")]
+    if ph == "investigating":
+        secs.append(text(case.get("intro", "")))
+        secs.append(text(case.get("question", ""), "go"))
+        if case.get("suspects"):
+            secs.append(rows("Suspects", [row(x["name"], f"{x.get('role', '')}. {x.get('about', '')}") for x in case["suspects"]]))
+        # the shared board
+        secs.append(text(f"The board: {p.get('used', 0)} of {p.get('limit', 0)} pins used.", "dim"))
+        for c in p.get("board") or []:
+            tag = {"case": "On file", "pin": f"Pinned by {c.get('by', '?')}", "lead": f"Lead ({c.get('by', '?')})"}.get(c.get("on"), "")
+            if c.get("on") in ("pin", "lead"):          # "by" is who pinned it here, already in the tag
+                c = {k: v for k, v in c.items() if k != "by"}
+            secs.append(text(f"[{tag}] " + _case_card(c)))
+        # your own evidence
+        hand = p.get("hand") or []
+        if hand:
+            secs.append(text(f"Your evidence ({len(hand)} cards, only you can see these):", "go"))
+            for c in hand:
+                secs.append(text(("[Pinned] " if c.get("pinned") else "") + _case_card(c), "win" if c.get("pinned") else ""))
+            secs.append(buttons([btn(("Unpin: " if c.get("pinned") else "Pin: ") + short(c.get("title"), 34),
+                                     {"type": "unpin" if c.get("pinned") else "pin", "card": c["id"]},
+                                     "" if c.get("pinned") else "go") for c in hand], "Pin to the board"))
+        # sealed leads
+        leads = p.get("leads") or []
+        if leads and me is not None:
+            secs.append(buttons([btn(f"{l['title']} (opened by {l.get('by') or '?'})" if l.get("opened")
+                                     else f"Open: {l['title']} (-{p.get('leadCost', 10)})",
+                                     {"type": "lead", "lead": l["id"]}, "", off=l.get("opened")) for l in leads], "Sealed leads"))
+        # the notebook
+        picks, crossed = p.get("picks") or {}, p.get("crossed") or {}
+        for part, label in (("who", "Who did it?"), ("how", "How?"), ("why", "Why?")):
+            ch = _case_choices(case, part)
+            b = []
+            for cid, lab in ch:
+                x = cid in (crossed.get(part) or [])
+                b.append(btn(("✓ " if picks.get(part) == cid else "✗ " if x else "") + short(lab, 48),
+                             {"type": "pick", "part": part, "value": cid}, "win" if picks.get(part) == cid else "",
+                             off=me is None))
+            if me is not None:
+                b.append(btn("Cross one off / back on", {"type": "cross", "part": part},
+                             ask={"key": "value", "label": f"Cross off ({part})", "kind": "choice",
+                                  "choices": [[cid, short(lab, 48)] for cid, lab in ch]}))
+            by = (p.get("pickBy") or {}).get(part)
+            secs.append(buttons(b, label + (f" (picked by {by})" if by and picks.get(part) else "")))
+        ready = p.get("ready") or []
+        table = p.get("table") or []
+        secs.append(rows("Detectives", [row(t["name"], f"{t['cards']} cards · {t['pinned']} pinned" + (" · READY" if t.get("ready") else ""),
+                                            hl=t["seat"] == me) for t in table]))
+        if me is not None:
+            im = me in ready
+            b = [btn("Not ready yet" if im else "Ready to accuse", {"type": "ready", "on": not im}, "bad" if im else "go",
+                     off=not im and any(picks.get(x) is None for x in ("who", "how", "why")))]
+            if p.get("isHost"):
+                b.append(btn("Accuse now for the team", {"type": "admin_accuse"}))
+            secs.append(buttons(b, "Accuse"))
+        sub = f"{len(ready)} of {len(table)} ready" if ready else "Investigating"
+        return {"title": title, "sub": sub, "sections": secs}
+    # the reveal
+    verdict = p.get("verdict") or {}
+    for part, label in (("who", "Who"), ("how", "How"), ("why", "Why")):
+        v = verdict.get(part)
+        picked = dict(_case_choices(case, part)).get((p.get("picks") or {}).get(part), "?")
+        if v:
+            ans = dict(_case_choices(case, part)).get(v.get("answer"), "?")
+            secs.append(text(f"{label}: you said {picked}. " + ("RIGHT!" if v.get("right") else f"Wrong. It was {ans}."),
+                             "win" if v.get("right") else "bad"))
+        else:
+            secs.append(text(f"{label}: you said {picked}. ...", "dim"))
+    return {"title": title, "sub": "The accusation", "sections": secs}
+
+
+def _case_over(p):
+    secs = []
+    if p.get("score") is not None:
+        secs.append(text(f"Score {p['score']}/100 ({'★' * int(p.get('stars') or 0) or 'no stars'})" +
+                         (f", {p['raw'] - p['score']} lost to leads" if p.get("raw", 0) > p["score"] else "") + ".", "win"))
+    if p.get("story"):
+        secs.append(text(p["story"]))
+    for st in (p.get("steps") or [])[:8]:
+        secs.append(text(st if isinstance(st, str) else st.get("text", ""), "dim"))
+    return secs
+
+
+def _case_lobby(p):
+    shelf = p.get("shelf") or []
+    if not shelf:
+        return []
+    return [rows("The case shelf", [row(f"No. {c['no']}: {c['title']}",
+                                        (f"best {c['best']}/100 {'★' * int(c.get('stars') or 0)}" if c.get("best") is not None
+                                         else "not solved yet") + f" · about {c.get('minutes', 25)} min") for c in shelf])]
+
+
+# ---- ACE Bomb Squad (bomb.py) ----------------------------------------------------------------------
+# Names for the 24 rune pictures (party/bomb/bomb.js RUNES, same order), so the Defuser and the manual match.
+RUNE_NAMES = ["Up arrow", "Zigzag", "Split circle", "Letter A", "Letter E", "Bound X", "Diamond", "Eye diamond",
+              "Play", "Star cross", "Moon", "Moon bar", "Up triangle", "Down triangle", "Wave", "Wave on line",
+              "Letter H", "Letter N", "Asterisk", "Slashed box", "Ankh", "Arch", "Fork", "Double arrow"]
+BOMB_COLOUR = {"red": "red", "blue": "blue", "yellow": "gold", "white": "grey", "black": "black", "green": "green",
+               "purple": "purple", "orange": "gold"}
+STAR_ROWS = "ABCDEF"
+
+
+def _cell(k, size=6):
+    return f"{STAR_ROWS[k // size]}{k % size + 1}"
+
+
+def _rune(i):
+    return RUNE_NAMES[i] if 0 <= i < len(RUNE_NAMES) else f"Rune {i}"
+
+
+def _lamps(n):
+    return " ".join("●" if n >> k & 1 else "○" for k in range(5))
+
+
+def _arrows(n):
+    return " ".join("▲" if n >> k & 1 else "▼" for k in range(5))
+
+
+def _mhz(f):
+    return f"{3 + f / 1000:.3f} MHz"
+
+
+def _bomb_casing(c):
+    st = ", ".join(c.get("stickers") or []) or "none"
+    return (f"Casing: stamp {c.get('stamp')} · {c.get('cells', 0)} power cell{'s' if c.get('cells') != 1 else ''} · "
+            f"stickers: {st} · antenna: {'yes' if c.get('antenna') else 'no'} · {c.get('casing')} casing")
+
+
+def _bomb_module(i, m, live):
+    """One module of the bomb: what the Defuser sees and the controls (when live)."""
+    names = {"cables": "Cables", "runes": "Runes", "word": "Word Lock", "switches": "Switches", "radio": "Radio",
+             "valve": "Valve", "stars": "Star Chart", "math": "Math Lock", "patch": "Patch Panel", "fuses": "Fuse Box",
+             "dial": "Dial Lock"}
+    kind = m.get("type")
+    head = f"Module {i + 1}: {names.get(kind, kind)}"
+    if m.get("solved"):
+        return [text(head + " ✓ done", "win")]
+    secs = []
+    mv = lambda op, **kw: {"type": "mod", "i": i, "op": op, **kw}
+    if kind == "cables":
+        cs = [{"t": f"{k + 1}: " + ("✂ cut" if k in m["cut"] else c), "c": "grey" if k in m["cut"] else BOMB_COLOUR.get(c, "black"),
+               **({"act": mv("cut", k=k)} if live and k not in m["cut"] else {})} for k, c in enumerate(m["cables"])]
+        secs.append(cards(head + " (top to bottom, tap to cut)", cs))
+    elif kind == "runes":
+        cs = []
+        for k, r in enumerate(m["runes"]):
+            at = m["done"].index(k) + 1 if k in m["done"] else 0
+            cs.append({"t": _rune(r) + (f" ({at})" if at else ""), "c": "green" if at else "grey", "on": bool(at),
+                       **({"act": mv("press", k=k)} if live and not at else {})})
+        secs.append(cards(head + " (tap in order)", cs))
+    elif kind in ("word", "math"):
+        shown = m["word"] if kind == "word" else f"{m['sym']} ({m.get('symName', '')}) {m['n']}"
+        spell = f" (spelled {'-'.join(m['word'])})" if kind == "word" else ""
+        secs.append(text(f"{head}. The screen says: {shown}{spell}", "go"))
+        if live:
+            secs.append(buttons([btn("Type the code", mv("enter"), "go", ask=ask_text("code", "Code (numbers)"))]))
+    elif kind == "switches":
+        secs.append(text(f"{head}. Lamps (left to right): {_lamps(m['lamps'])}", "go"))
+        cs = [{"t": f"{k + 1}: {'▲ up' if m['pos'] >> k & 1 else '▼ down'}", "c": "green" if m["pos"] >> k & 1 else "grey",
+               **({"act": mv("flip", k=k)} if live else {})} for k in range(5)]
+        secs.append(cards("Switches (tap to flip)", cs))
+        if live:
+            secs.append(buttons([btn("SET", mv("set"), "go")]))
+    elif kind == "radio":
+        shape = "sawtooth" if m["shape"] == "saw" else m["shape"]
+        secs.append(text(f"{head}. The wave: {shape}, repeats {m['cycles']}× across the screen. Tuned to {_mhz(m['freqs'][m['at']])}.", "go"))
+        if live:
+            secs.append(buttons([btn("◀ Tune down", mv("tune", d=-1), off=m["at"] <= 0),
+                                 btn("Tune up ▶", mv("tune", d=1), off=m["at"] >= len(m["freqs"]) - 1),
+                                 btn("TX", mv("tx"), "go")]))
+    elif kind == "valve":
+        t = m["turn"]
+        turned = "not turned" if t == 0 else f"{abs(t)} click{'s' if abs(t) != 1 else ''} {'left' if t < 0 else 'right'}"
+        secs.append(text(f"{head}. Lamp: {m['lamp']} · pressure {m['pressure']} PSI · wheel {turned}", "go"))
+        if live:
+            secs.append(buttons([btn("⟲ Turn left", mv("turn", d=-1)), btn("Turn right ⟳", mv("turn", d=1)),
+                                 btn("SEAL", mv("seal"), "go")]))
+    elif kind == "stars":
+        size = m.get("size", 6)
+        secs.append(text(f"{head}. Stars at {', '.join(_cell(k, size) for k in sorted(m['stars']))}. "
+                         "Rows A to F go top to bottom, columns 1 to 6 left to right.", "go"))
+        for r in range(size):
+            cs = []
+            for c in range(size):
+                k = r * size + c
+                star, wrong = k in m["stars"], k in m["wrong"]
+                cs.append({"t": ("★ " if star else "✕ " if wrong else "") + _cell(k, size),
+                           "c": "gold" if star else "red" if wrong else "grey",
+                           **({"act": mv("press", k=k)} if live and not star else {})})
+            secs.append(cards("Star chart (tap the cell)" if r == 0 else "", cs))
+    elif kind == "patch":
+        letters_r = m["right"]
+        links = m["links"]
+        secs.append(text(f"{head}. Leads: " + ", ".join(f"{c}" + (f" → {letters_r[links[a]]}" if links[a] is not None else "")
+                                                       for a, c in enumerate(m["left"]))
+                         + f". Sockets: {' '.join(letters_r)}.", "go"))
+        if live:
+            b = [btn(f"Plug the {c} lead", mv("link", a=a), ask={"key": "b", "label": f"Socket for the {c} lead",
+                                                                 "kind": "choice", "choices": [[str(k), l] for k, l in enumerate(letters_r)]})
+                 for a, c in enumerate(m["left"])]
+            b.append(btn("SET", mv("set"), "go", off=None in links))
+            secs.append(buttons(b))
+    elif kind == "fuses":
+        load = sum(a for k, a in enumerate(m["amps"]) if k not in m["pulled"])
+        cs = [{"t": f"{k + 1}: {a} A" + (" (pulled)" if k in m["pulled"] else ""), "c": "grey" if k in m["pulled"] else BOMB_COLOUR.get(m["caps"][k], "black"),
+               "on": k in m["pulled"], **({"act": mv("pull", k=k)} if live else {})} for k, a in enumerate(m["amps"])]
+        secs.append(cards(head + f" (load now {load} A, tap to pull or put back)", cs))
+        if live:
+            secs.append(buttons([btn("RESET", mv("set"), "go")]))
+    elif kind == "dial":
+        got = ", ".join(map(str, m["set"])) or "nothing yet"
+        secs.append(text(f"{head}. Letters: {m['letters']} · dial at {m['at']} (0 to {m.get('size', 40) - 1}) · entered: {got}", "go"))
+        if live:
+            secs.append(buttons([btn("« -5", mv("turn", d=-5)), btn("‹ -1", mv("turn", d=-1)), btn("+1 ›", mv("turn", d=1)),
+                                 btn("+5 »", mv("turn", d=5)), btn("CLICK", mv("click"), "go")]))
+    return secs
+
+
+BOMB_POOLS = {"training": ["cables", "word", "stars", "switches", "runes"]}
+BOMB_ALL = ["cables", "runes", "word", "switches", "radio", "valve", "stars", "math", "patch", "fuses", "dial"]
+
+
+def _bomb_manual(p):
+    """The field manual as text, only the pages this level can have."""
+    pg = p.get("manual") or {}
+    level = (p.get("options") or {}).get("level", "standard")
+    want = BOMB_POOLS.get(level, BOMB_ALL) + (["vent"] if level in ("hard", "expert") else [])
+    secs = [text(f"Field manual, edition No. {p.get('edition')}. Ask the Defuser about the casing first: the stamp (6 characters, "
+                 "last one a digit; vowels are A E I O U), power cells, sticker colours, antenna, casing colour.", "go")]
+    if "cables" in want and pg.get("cables"):
+        for sec in pg["cables"]["sections"]:
+            secs.append(text(f"CABLES, {sec['n']} cables (use the first rule that fits): " +
+                             " ".join(f"{k + 1}) If {r['if']}, {r['then']}." for k, r in enumerate(sec["rules"])) +
+                             f" Otherwise, {sec['else']}."))
+    if "runes" in want and pg.get("runes"):
+        v = pg["runes"]["values"]
+        secs.append(text(f"RUNES: press the four runes lowest value first. If {pg['runes']['flip']}, highest first. "
+                         "A mistake resets it."))
+        for a in range(0, len(v), 8):
+            secs.append(text(" · ".join(f"{_rune(i)} {v[i]}" for i in range(a, min(a + 8, len(v)))), "dim"))
+    if "word" in want and pg.get("word"):
+        codes = pg["word"]["codes"]
+        secs.append(text(f"WORD LOCK: get the Defuser to spell the word, type its code. If {pg['word']['flip']}, type it backwards."))
+        for a in range(0, len(codes), 8):
+            secs.append(text(" · ".join(f"{w} {c}" for w, c in codes[a:a + 8]), "dim"))
+    if "switches" in want and pg.get("switches"):
+        secs.append(text(f"SWITCHES: find the lit lamps (left to right), set the switches (▲ up ▼ down), press SET. "
+                         f"If {pg['switches']['flip']}, flip every switch in the answer. " +
+                         " | ".join(f"{_lamps(l)} → {_arrows(t)}" for l, t in pg["switches"]["rows"])))
+    if "radio" in want and pg.get("radio"):
+        ws = sorted(pg["radio"]["waves"], key=lambda w: w[2])
+        secs.append(text("RADIO: match the wave's shape and how many times it repeats, tune to that, press TX. " +
+                         " · ".join(f"{cy}× {'sawtooth' if sh == 'saw' else sh} {_mhz(f)}" for sh, cy, f in ws)))
+    if "valve" in want and pg.get("valve"):
+        secs.append(text(f"VALVE: turn the wheel that many clicks, then SEAL (a count of 0 means 10). If {pg['valve']['flip']}, "
+                         "turn the other way. " + " · ".join(f"{c} lamp: {'left' if d == 'L' else 'right'}, {t}" for c, t, d in pg["valve"]["rows"])))
+    if "stars" in want and pg.get("stars"):
+        size = pg["stars"].get("size", 6)
+        secs.append(text("STAR CHART: find the chart with the same four stars, press the target cell. Rows A to F top to bottom, "
+                         "columns 1 to 6. " + " · ".join(f"Stars {' '.join(_cell(k, size) for k in sorted(c['stars']))} → press {_cell(c['target'], size)}"
+                                                       for c in pg["stars"]["charts"])))
+    if "math" in want and pg.get("math"):
+        secs.append(text("MATH LOCK: start with the number on screen, do each step for its symbol, drop any minus sign, type it. " +
+                         " · ".join(f"{sym} {name}: {' '.join(steps)}" for sym, name, steps in pg["math"]["rows"])))
+    if "patch" in want and pg.get("patch"):
+        pp = pg["patch"]
+        cols = pp["cols"]
+        secs.append(text(f"PATCH PANEL: plug each lead into the socket with its letter, then SET (one socket is spare). "
+                         f"Use column {pp['rules'][0][1]} if {pp['rules'][0][0]}. Otherwise column {pp['rules'][1][1]} if "
+                         f"{pp['rules'][1][0]}. Otherwise column 1. " +
+                         " · ".join(f"{c}: {' / '.join(col[r] for col in cols)}" for r, c in enumerate(pp["colours"]))))
+    if "fuses" in want and pg.get("fuses"):
+        secs.append(text(f"FUSE BOX: safe load by casing colour (10 less if {pg['fuses']['flip']}): " +
+                         ", ".join(f"{c} {n} A" for c, n in pg["fuses"]["loads"]) +
+                         ". While the six fuses add up to more, pull the biggest one still in (leftmost on a tie). "
+                         "Then RESET. Cap colours don't matter."))
+    if "dial" in want and pg.get("dial"):
+        d = pg["dial"]
+        secs.append(text(f"DIAL LOCK: each letter's number is the first and second number. If {d['swap']}, swap them. "
+                         f"The third is {d['third']} (take {d.get('size', 40)} away if it's that or more). Turn to each and CLICK. " +
+                         " · ".join(f"{l} {n}" for l, n in d["letters"])))
+    if "vent" in want and pg.get("vent"):
+        secs.append(text(f"PRESSURE VENT: when the alarm goes, VENT if the reading is past the lamp's limit, else HOLD. "
+                         f"If {pg['vent']['flip']}, do the opposite. " +
+                         " · ".join(f"{c} lamp: vent if {way} {n}" for c, n, way in pg["vent"]["rows"])))
+    return secs
+
+
+def _bomb(p, title):
+    ph = p.get("phase")
+    role = p.get("role")
+    clock = p.get("clock") or {}
+    b = p.get("bomb")
+    secs = []
+    timer = clock.get("left") if clock.get("running") else p.get("until")
+    name = p.get("defuserName", "Someone")
+    if clock:
+        secs.append(text(f"Bomb {p.get('round', 0) + 1} of {p.get('total')} · strikes {clock.get('strikes', 0)} of "
+                         f"{clock.get('maxStrikes')} · modules done {clock.get('solved', 0)} of {clock.get('mods')}",
+                         "bad" if clock.get("strikes") else ""))
+    sub = ""
+    if ph == "brief":
+        sub = "Your turn: the bomb is coming" if role == "defuser" else f"{name} is on the bomb"
+        secs.append(text("Bomb incoming! You're the Defuser: describe everything to the Experts. You can't see the manual."
+                         if role == "defuser" else f"{name} is the Defuser. Read them the manual and talk them through it.", "go"))
+        if role == "defuser":
+            secs.append(buttons([btn("Start the clock now", {"type": "ready"}, "go")]))
+    elif ph == "live":
+        sub = "Your turn: defuse it!" if role == "defuser" else f"{name} is defusing"
+    elif ph == "result":
+        last = (p.get("history") or [{}])[-1]
+        secs.append(text("DEFUSED!" if last.get("ok") else f"BOOM! {clock.get('cause') or ''}", "win" if last.get("ok") else "bad"))
+        sub = "Defused" if last.get("ok") else "Boom"
+        if p.get("isHost") or role == "defuser":
+            secs.append(buttons([btn("Next bomb", {"type": "next"}, "go")]))
+    if b and ph in ("brief", "live", "result") and (role in ("defuser", "watcher") or ph == "result"):
+        live = ph == "live" and role == "defuser"
+        v = b.get("vent")
+        if v and v.get("on"):
+            secs.append(text(f"PRESSURE VENT ALARM! Lamp {v.get('lamp')}, reading {v.get('reading')}. Answer within "
+                             f"{int(v.get('left') or 0)} s.", "bad"))
+            if live:
+                secs.append(buttons([btn("VENT", {"type": "mod", "vent": "vent"}, "bad"),
+                                     btn("HOLD", {"type": "mod", "vent": "hold"}, "go")]))
+        secs.append(text(_bomb_casing(b.get("casing") or {})))
+        for i, m in enumerate(b.get("mods") or []):
+            secs += _bomb_module(i, m, live)
+    if role == "expert" and p.get("manual") and ph in ("brief", "live"):
+        if clock.get("vent"):
+            secs.append(text("The Pressure Vent alarm is going off! Ask the Defuser for the lamp and the reading.", "bad"))
+        secs += _bomb_manual(p)
+    hist = p.get("history") or []
+    if hist:
+        secs.append(rows("Bombs so far", [row(f"Bomb {h['n']}: {h['who']}", ("defused, " + f"{int(h.get('left') or 0)} s left" if h.get("ok")
+                                                                              else "boom") + f" · {h.get('strikes', 0)} strikes") for h in hist]))
+    return {"title": title, "sub": sub, "timer": timer, "sections": secs}
+
+
+def _bomb_over(p):
+    hist = p.get("history") or []
+    return [rows("Every bomb", [row(f"Bomb {h['n']}: {h['who']}", "defused" if h.get("ok") else f"boom ({h.get('cause') or ''})")
+                                for h in hist])] if hist else []
+
+
+# ---- Ace Agents (agents.py, not a seated game: teams and roles live on the players) -----------------
+AGENT_TEAMS = {"red": "Red", "purple": "Purple"}
+AGENT_COLOUR = {"red": "red", "purple": "purple", "neutral": "grey", "bomb": "black"}
+
+
+def _agents(p, title):
+    me = next((q for q in p.get("players") or [] if q.get("id") == p.get("you")), {})
+    team, role = me.get("team"), me.get("role")
+    started, win = p.get("started"), p.get("winner")
+    turn = p.get("turn")
+    secs = []
+    people = [q for q in p.get("players") or [] if not q.get("spectator")]
+    trs = []
+    for t, tn in AGENT_TEAMS.items():
+        mem = [q for q in people if q.get("team") == t]
+        sm = [q["name"] for q in mem if q.get("role") == "spymaster"]
+        ops = [q["name"] for q in mem if q.get("role") == "operative"]
+        trs.append(row(f"{tn}" + (f" ({p.get('remaining', {}).get(t, '?')} left)" if started else ""),
+                       f"spymaster: {', '.join(sm) or 'nobody'} · operatives: {', '.join(ops) or 'nobody'}",
+                       hl=team == t))
+    secs.append(rows("Teams", trs))
+    if not started or win:
+        if win:
+            secs.append(text(f"{AGENT_TEAMS.get(win, win)} wins! {p.get('reason', '')}", "win"))
+        if not p.get("locked") and not p.get("spectating"):
+            b = []
+            for t, tn in AGENT_TEAMS.items():
+                b.append(btn(f"{tn} operative", {"type": "seat", "team": t, "role": "operative"},
+                             "win" if team == t and role == "operative" else ""))
+                b.append(btn(f"{tn} spymaster", {"type": "seat", "team": t, "role": "spymaster"},
+                             "win" if team == t and role == "spymaster" else ""))
+            b.append(btn("Just watch", {"type": "seat", "team": None}, off=not team))
+            secs.append(buttons(b, "Your seat"))
+        if p.get("isHost"):
+            packs = [[k, v] for k, v in (p.get("packs") or {}).items()]
+            pack_now = (p.get("packs") or {}).get(p.get("pack"), p.get("pack"))
+            timers = [["0", "No turn clock"], ["60", "60 s turns"], ["90", "90 s turns"], ["120", "2 min turns"], ["180", "3 min turns"]]
+            lead = [btn(f"Words: {pack_now}", {"type": "new_game", "timer": p.get("timer", 0)},
+                        ask={"key": "pack", "label": "Word pack", "kind": "choice", "choices": packs, "def": p.get("pack")}),
+                    btn(next((lab for v, lab in timers if v == str(p.get("timer", 0))), "Turn clock"),
+                        {"type": "new_game", "pack": p.get("pack")},
+                        ask={"key": "timer", "label": "Turn clock", "kind": "choice", "choices": timers, "def": str(p.get("timer", 0))}),
+                    btn("Random teams", {"type": "shuffle"})]
+            if win:
+                lead.append(btn("Deal a new board", {"type": "new_game", "pack": p.get("pack"), "timer": p.get("timer", 0)}, "go"))
+            else:
+                lead.append(btn("Start", {"type": "start"}, "go"))
+            secs.append(buttons(lead, "Leader"))
+        elif not win:
+            secs.append(text("Pick a team, then the leader starts. Each team needs a spymaster and an operative.", "dim"))
+        if not win:
+            return {"title": title, "sub": "Lobby", "sections": secs}
+    clue = p.get("clue")
+    my_turn = team == turn and not win
+    if not win:
+        if clue:
+            left = p.get("left")
+            secs.append(text(f"{AGENT_TEAMS[turn]}'s clue: {clue['word'].upper()} {clue['num']}" +
+                             (f" ({left} guess{'es' if left != 1 else ''} left)" if left is not None else " (as many guesses as you like)"),
+                             "go"))
+        else:
+            secs.append(text(f"Waiting for {AGENT_TEAMS[turn]}'s spymaster to give a clue.", "dim"))
+    can_pick = my_turn and role == "operative" and bool(clue)
+    marks = p.get("marks") or {}
+    cards_ = p.get("cards") or []
+    for r in range(5):
+        cs = []
+        for c in range(5):
+            i = r * 5 + c
+            if i >= len(cards_):
+                break
+            cd = cards_[i]
+            word = (cd.get("word") or "").upper()
+            mk = marks.get(str(i)) or marks.get(i) or []
+            t = ("✓ " if cd.get("revealed") else "") + word + (f" ({', '.join(mk)})" if mk else "")
+            col = AGENT_COLOUR.get(cd.get("role"), "blue") if cd.get("role") else "blue"
+            out = {"t": t, "c": col}
+            if cd.get("revealed"):
+                out["on"] = True
+            elif can_pick:
+                out["act"] = {"type": "reveal", "index": i}
+            cs.append(out)
+        secs.append(cards(("The board (tap a word to pick it)" if can_pick else "The board") if r == 0 else "", cs))
+    if p.get("showKey") and not win:
+        secs.append(text("You can see the key: red and purple are agents, grey are bystanders, black is the bomb. "
+                         "Words with ✓ are already found.", "dim"))
+    elif not win:
+        secs.append(text("Blue words haven't been picked yet. Found words show their colour.", "dim"))
+    b = []
+    if my_turn and role == "spymaster" and not clue:
+        for n in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "inf"]:
+            b.append(btn(f"Clue for {'∞' if n == 'inf' else n}", {"type": "clue", "num": n}, "go" if n in "123" else "",
+                         ask=ask_text("word", "Your one-word clue")))
+    if my_turn and role == "operative" and clue:
+        b.append(btn("End our turn", {"type": "end_turn"}, "bad"))
+    if p.get("isHost") and p.get("canUndo") and not win:
+        b.append(btn("Undo (leader)", {"type": "undo"}))
+    if b:
+        secs.append(buttons(b))
+    hist = [c for c in (p.get("clues") or [])][-4:]
+    if hist:
+        secs.append(rows("Clues so far", [row(f"{AGENT_TEAMS.get(c['team'], '?')}: {c['word'].upper()} {c['num']}",
+                                              ", ".join(f"{x['word'].upper()} ({x['role']})" for x in c.get("picks") or []) or "no picks yet")
+                                          for c in hist]))
+    if win:
+        sub = f"{AGENT_TEAMS.get(win, win)} wins"
+    elif my_turn and role == "spymaster" and not clue:
+        sub = "Your turn: give a clue"
+    elif can_pick:
+        sub = "Your turn: pick words"
+    else:
+        sub = f"{AGENT_TEAMS.get(turn, turn)}'s turn"
+    return {"title": title, "sub": sub, "timer": p.get("timeLeft"), "sections": secs}
+
+
+# ---- ACE Kaboom (kaboom.py) ------------------------------------------------------------------------
+def _hearts(n, most):
+    return "♥" * max(0, n) + "♡" * max(0, most - n)
+
+
+def _kaboom(p, title):
+    ph = p.get("phase")
+    me = p.get("mySeat")
+    seats = p.get("seats") or []
+    lives, words_ = p.get("lives") or [], p.get("words") or []
+    turn = p.get("turn")
+    holder = seats[turn]["name"] if isinstance(turn, int) and turn < len(seats) else "?"
+    secs = []
+    sub = ""
+    ev = p.get("event") or {}
+    if ph == "ready":
+        sub = "Get ready"
+        secs.append(text(f"The first bomb goes to {holder}.", "go"))
+    elif ph == "lit":
+        prompt = (p.get("prompt") or "").upper()
+        if turn == me:
+            sub = f"Your turn: a word with {prompt}"
+            secs.append(text(f"YOU HAVE THE BOMB! Type a word with {prompt} in it, quick!", "bad"))
+            secs.append(buttons([btn(f"Type a word with {prompt}", {"type": "word"}, "go", ask=ask_text("word", f"A word with {prompt} in it"))]))
+        else:
+            sub = f"{holder} has the bomb"
+            secs.append(text(f"{holder} has the bomb: a word with {prompt}." +
+                             (f" Typing: {p['typing'].upper()}" if p.get("typing") else ""), "go"))
+        secs.append(text(f"Level {p.get('level')} · {p.get('healAt', 11)}+ letters wins back a heart.", "dim"))
+    elif ph == "boom":
+        sub = "KABOOM!"
+        who = seats[ev["seat"]]["name"] if isinstance(ev.get("seat"), int) and ev["seat"] < len(seats) else "Someone"
+        secs.append(text(f"KABOOM! {who} " + ("is out." if ev.get("out") else "loses a heart."), "bad"))
+        if ev.get("could"):
+            secs.append(text(f"Words with {str(ev.get('prompt', '')).upper()} that would have worked: " +
+                             ", ".join(w.upper() for w in ev["could"]), "dim"))
+    rs = []
+    for i, s in enumerate(seats):
+        bits = [_hearts(lives[i] if i < len(lives) else 0, p.get("maxLives", 3)), f"{words_[i] if i < len(words_) else 0} words"]
+        if i == turn and ph == "lit":
+            bits.append("💣 HAS THE BOMB")
+        rs.append(row(s["name"], " · ".join(bits), hl=i == me, dim=i < len(lives) and lives[i] <= 0))
+    secs.append(rows("Players", rs))
+    alpha = p.get("alphabet")
+    if alpha and me is not None and me < len(p.get("letters") or []):
+        have = p["letters"][me]
+        need = "".join(ch for ch in alpha if ch not in have)
+        secs.append(text(f"Alphabet bonus: still need {' '.join(need)}" if need else "Alphabet bonus: done!", "dim"))
+    rec = p.get("recent") or []
+    if rec:
+        secs.append(rows("Last words", [row(r["word"].upper(), seats[r["seat"]]["name"] if r["seat"] < len(seats) else "") for r in rec[:5]]))
+    timer = p.get("wait") if ph in ("ready", "boom") else None      # never the fuse: that's a secret
+    return {"title": title, "sub": sub, "timer": timer or None, "sections": secs}
+
+
+def _kaboom_over(p):
+    seats = p.get("seats") or []
+    res = p.get("results") or []
+    nm = lambda i: seats[i]["name"] if isinstance(i, int) and i < len(seats) else "?"
+    return [rows("Final standings", [row(f"{r['place']}. {nm(r['seat'])}",
+                                         f"{r.get('words', 0)} words" + (f" · best {r['best'].upper()}" if r.get("best") else "")
+                                         + (f" · fastest {r['fast']['t']} s" if r.get("fast") else ""))
+                                     for r in res])] if res else []
+
+
+BUILDERS.update({
+    "punchline": party(_punchline, _punchline_over, _punchline_lobby),
+    "case": party(_case, _case_over, _case_lobby), "bomb": party(_bomb, _bomb_over), "agents": _agents,
+    "kaboom": party(_kaboom, _kaboom_over),
+})
+TITLES.update({"punchline": "ACE Punchline", "case": "ACE Case Files", "bomb": "ACE Bomb Squad",
+               "agents": "Ace Agents", "kaboom": "ACE Kaboom"})
+BLURB.update({
+    "punchline": "Write the funniest answers, then vote.",
+    "case": "Co-op detective case: share evidence, accuse together.",
+    "bomb": "One Defuser, everyone else reads the manual.",
+    "agents": "Two teams, one-word clues, find your agents.",
+    "kaboom": "Type a word with the letters before the bomb goes off.",
+})
+MENU_GAMES += ["punchline", "case", "bomb", "agents", "kaboom"]
+
+
+# ---- No links in menus (Roblox moderation: never show a web address there) -------------------------
+LINK = re.compile(r"(?i)\b(?:https?://\S+|www\.\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|lol|gg|io|tv|co|au|uk|me|xyz|app"
+                  r"|dev|ly|gl|link|site|online|shop|store|info|biz)\b(?:/\S*)?)")
+
+
+def no_links(v):
+    if isinstance(v, str):
+        return LINK.sub("[link]", v)
+    if isinstance(v, list):
+        return [no_links(x) for x in v]
+    if isinstance(v, dict):
+        return {k: (no_links(x) if k not in ("act",) else x) for k, x in v.items()}
+    return v
+
+
 def build(p):
     gid = p.get("game")
     title = TITLES.get(gid, gid or "Game")
@@ -1912,4 +2638,4 @@ def build(p):
         m["timer"] = round(float(m["timer"]), 1)
     m["at"] = round(time.time(), 2)
     m["turn"] = bool(YOUR_MOVE.match(str(m.get("sub") or "")))
-    return m
+    return no_links(m)
