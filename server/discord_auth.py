@@ -126,7 +126,7 @@ def register(app, log):
                 "client_id": cid, "client_secret": secret,
                 "grant_type": "authorization_code", "code": code})
             me = _call(API + "/users/@me", token=tok["access_token"])
-        except (urllib.error.URLError, KeyError, ValueError) as e:
+        except (OSError, KeyError, ValueError, TypeError) as e:   # URLError, and a timeout while reading
             detail = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else repr(e)
             log(f"discord sign-in failed: {detail}")
             return jsonify(error="Discord didn't accept the sign-in. Close the activity and open it again."), 400   # not 5xx: Cloudflare would swap in its own page
@@ -157,7 +157,7 @@ def register(app, log):
                 "client_id": cid, "client_secret": secret, "grant_type": "authorization_code",
                 "code": code, "redirect_uri": redirect})
             me = _call(API + "/users/@me", token=tok["access_token"])
-        except (urllib.error.URLError, KeyError, ValueError) as e:
+        except (OSError, KeyError, ValueError, TypeError) as e:   # URLError, and a timeout while reading
             detail = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else repr(e)
             log(f"discord web sign-in failed: {detail}")
             return jsonify(error="Discord didn't accept the sign-in. Try again."), 400

@@ -21,6 +21,7 @@ import unicodedata
 
 from .base import SeatedGame
 from .paths import game_dir
+from .filecache import by_mtime
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PACKS_TXT = os.path.join(game_dir("whoami"), "packs.txt")
@@ -62,6 +63,7 @@ def _acedle(file):
         return []
 
 
+@by_mtime(PACKS_TXT, os.path.join(game_dir("acedle"), "champions.txt"), os.path.join(game_dir("acedle"), "agents.txt"))
 def load_packs():
     """{key: {"name", "color", "cards": [{"name", "alts"}]}} for every pack that has cards."""
     packs = {}
