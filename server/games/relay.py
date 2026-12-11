@@ -536,6 +536,8 @@ class Relay(SeatedGame):
             st = s["steps"][c][k]
             if st["seat"] == seat:
                 return "No hearting your own work!"
+            if st.get("auto") or st.get("skipped"):          # a random idea or a blank step isn't anyone's work
+                return "That one was filled in for them, so it can't take hearts."
             if seat in st["hearts"]:
                 st["hearts"].remove(seat)
             else:

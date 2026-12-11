@@ -524,7 +524,7 @@
     // Hearts: for whatever is big on screen now (not your own).
     const target = sh.end ? null : cur;
     const hb = $("heartBtn");
-    hb.hidden = !target || s.mySeat == null || target.seat === s.mySeat;
+    hb.hidden = !target || s.mySeat == null || target.seat === s.mySeat || target.auto || target.skipped;
     if (target) {
       hb.classList.toggle("on", !!target.iHeart);
       hb.querySelector("b").textContent = target.hearts;

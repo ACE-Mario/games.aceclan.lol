@@ -38,7 +38,6 @@ import json
 import os
 import re
 import secrets
-import shutil
 import subprocess
 import threading
 import time
@@ -140,6 +139,8 @@ def scan(force=False):
         out = []
         base = os.path.abspath(FOLDER)
         for dirpath, dirs, files in os.walk(base):
+            if len(out) >= MAX_VIDEOS:
+                break
             rel_dir = os.path.relpath(dirpath, base)
             depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS and depth < MAX_DEPTH)
@@ -154,10 +155,17 @@ def scan(force=False):
                     continue
                 rel = os.path.relpath(full, base).replace("\\", "/")
                 vid = _vid(rel)
+                d = durs.get(vid)
+                if isinstance(d, dict):            # {"d": seconds, "s": file size}: a new file with the same name is re-measured
+                    d = d.get("d") if d.get("s") == st.st_size else 0
+                try:
+                    d = float(d or 0)
+                except (TypeError, ValueError):
+                    d = 0.0
                 out.append({"id": vid, "title": str(titles.get(vid) or _nice(name))[:90],
                             "folder": "" if rel_dir == "." else rel_dir.replace("\\", "/"),
                             "file": rel, "size": st.st_size, "ext": ext[1:], "added": int(st.st_mtime),
-                            "dur": float(durs.get(vid) or 0), "_path": full})
+                            "dur": d, "_path": full})
                 if len(out) >= MAX_VIDEOS:
                     break
         _scan.update(at=time.time(), videos=out, by_id={v["id"]: v for v in out})
@@ -171,17 +179,22 @@ def find(vid):
 
 
 def learn(vid, dur):
-    """A player found out how long a video is: remember it for the picker."""
+    """A player found out how long a video is: remember it for the picker. Kept with the file's size, so a different
+    video saved under the same name gets measured again instead of keeping the old length."""
     v = find(vid)
-    if not v or v.get("dur") or not dur:
+    try:
+        dur = round(float(dur or 0), 2)
+    except (TypeError, ValueError):
+        return
+    if not v or dur <= 0 or abs(float(v.get("dur") or 0) - dur) < 1:
         return
     with _lock:
         try:
             m = _load_meta()
-            m.setdefault("dur", {})[vid] = round(float(dur), 2)
+            m.setdefault("dur", {})[vid] = {"d": dur, "s": v["size"]}
             _save_meta(m)
-            v["dur"] = round(float(dur), 2)
-        except (OSError, ValueError):
+            v["dur"] = dur
+        except OSError:
             pass
 
 
@@ -220,7 +233,13 @@ def remove(vid):
     if os.path.exists(dest):
         stem, ext = os.path.splitext(name)
         dest = os.path.join(dest_dir, f"{stem} ({int(time.time())}){ext}")
-    shutil.move(v["_path"], dest)
+    # A plain rename (_removed is inside the same folder, so it's on the same drive). shutil.move used to fall back to
+    # copying when Windows refused the rename because the video was playing, then failed to delete the original: a
+    # second full-size copy in _removed every time someone pressed Remove.
+    try:
+        os.rename(v["_path"], dest)
+    except PermissionError:
+        return "That video is open right now (someone is watching it). Try again once it's off the screen."
     scan(force=True)
     return None
 
@@ -593,7 +612,10 @@ def register(app, log):
         try:
             up = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "ACE-Cinema"}), timeout=15)
         except urllib.error.HTTPError as e:
-            return Response(e.read() or b"", status=e.code, content_type=e.headers.get("Content-Type", "text/plain"))
+            try:
+                return Response(e.read() or b"", status=e.code, content_type=e.headers.get("Content-Type", "text/plain"))
+            finally:
+                e.close()
         except OSError:
             return jsonify(error="The live stream isn't on."), 404
         def body():

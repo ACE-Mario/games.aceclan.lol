@@ -317,6 +317,8 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
         if spectate and sum(1 for q in room.players.values() if q.get("spectator")) >= MAX_SPECTATORS:
             return "Too many people are watching this room right now."
         if not spectate and members(room) >= MAX_PLAYERS:
+            make_space(room)
+        if not spectate and members(room) >= MAX_PLAYERS:
             return "This room is full."
         p = {"name": name, "sids": set()}
         if spectate:
@@ -347,6 +349,26 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
         join_room(room.code)
     room.touched = time.time()
     return None
+
+
+def make_space(room):
+    """A room that never closes (the Hangout, the casino tables, the Card Room) keeps everyone who ever came in, so
+    after 30 visitors it would say "This room is full." to the next one. Forget the person who left longest ago
+    and has nothing to come back to: no seat, role or team in a game, no money out on a casino table, not the
+    leader and not a bot."""
+    try:
+        money = room.game.on_table(room.state) if getattr(room.game, "casino", False) else {}
+    except Exception:
+        return                                           # can't tell whose money is out: forget nobody
+    gone = [(p.get("left_at", 0), pid) for pid, p in room.players.items()
+            if not p["sids"] and not p.get("bot") and pid != room.host and not holds_place(room, pid)
+            and not money.get(pid)]
+    if gone:
+        _, pid = min(gone)
+        del room.players[pid]
+        for new, old in list(room.alias.items()):
+            if old == pid:
+                room.alias.pop(new, None)
 
 
 def detach(sid, where):
@@ -898,9 +920,16 @@ def game_asset(game_id, key):
 @app.route("/<path:path>")
 def site(path):
     parts = path.split("/")
-    if parts[0] == "server" or any(p.startswith(".") for p in parts):
+    if any(p.startswith(".") for p in parts):
         abort(404)
     full = os.path.join(SITE, path)
+    # Never hand out the server's own files (discord.env, saved wallets, keys). Windows doesn't care about case and
+    # drops dots and spaces at the end of a folder name, so "Server/" or "server./" is the same folder: compare
+    # the real paths, not the text.
+    real = os.path.normcase(os.path.realpath(full))
+    if real == os.path.normcase(HERE) or real.startswith(os.path.normcase(HERE) + os.sep) or \
+            parts[0].rstrip(". ").casefold() == "server":
+        abort(404)
     if not os.path.exists(full):               # an old link from before the games moved into category folders
         new = moved_path(path)
         if new:
@@ -997,6 +1026,10 @@ if __name__ == "__main__":
     socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
     socketio.start_background_task(wallet.uptime_loop, socketio.sleep)
+    # Send each update the moment it's ready. With Nagle's algorithm on, a move's answer waited behind the room
+    # update sent just before it until the other end acknowledged that (about 40 ms on every move, more on Windows).
+    import werkzeug.serving
+    werkzeug.serving.WSGIRequestHandler.disable_nagle_algorithm = True
     log(f"ACE Games server on http://localhost:{PORT}  (games: {', '.join(g.name for g in GAMES.values())})")
     log("Close this window to stop the server" + ("" if local else " and the tunnel") + ".")
     socketio.run(app, host="127.0.0.1", port=PORT, debug=False, use_reloader=False,
