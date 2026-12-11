@@ -627,7 +627,9 @@ window.AceSheet = (() => {
       if (e.target.closest("[data-pdf]")) {
         const w = window.open("", "_blank");
         if (!w) return io.note ? io.note("Your browser blocked the print window. Allow pop-ups for this site.") : null;
-        w.document.write(sheetDoc(ch)); w.document.close();
+        // No document.write: Discord's page shim blocks it inside the ACE Games activity. Put the parsed sheet in instead.
+        const doc = new DOMParser().parseFromString(sheetDoc(ch), "text/html");
+        w.document.replaceChild(w.document.importNode(doc.documentElement, true), w.document.documentElement);
         setTimeout(() => w.print(), 400);
         box.remove();
       }

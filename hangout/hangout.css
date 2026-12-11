@@ -204,6 +204,8 @@ body.touch .chat-log { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 120
 /* Inside Discord the "Games" button goes top-left, out of the joystick's way. */
 html.in-discord .dc-back { top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto !important; }
 html.in-discord .brand { pointer-events: none; }
+/* ...and the first-visit look panel starts below it, so the button doesn't cover "Welcome to the Hangout". */
+@media (min-width: 761px) { html.in-discord .look-panel { top: calc(50% + 34px); max-height: calc(100dvh - 128px); } }
 
 /* Shift lock and first person: a small crosshair in the middle. */
 .crosshair { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 17; pointer-events: none; }
