@@ -215,6 +215,8 @@
     }
     return c;
   }
+  // "ruby" -> "rubies", "topaz" -> "topazes", "tiger eye" -> "tiger eyes"
+  const plural = (w, n) => (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : /(x|z|s|ch|sh)$/.test(w) ? w + "es" : w + "s");
   const coinText = c => ["pp", "gp", "sp"].filter(k => c[k]).map(k => `${c[k]} ${k}`).join(", ");
 
   // ---- The generator ----------------------------------------------------------------------------
@@ -284,10 +286,10 @@
       });
 
       // stairs and the spawn
-      const spawnAt = freeIn(ent, 1, false)[0] || [ent.cx, ent.cy];
-      const sx = Math.max(ent.x, Math.min(spawnAt[0], ent.x + ent.w - 2)), sy = Math.max(ent.y, Math.min(spawnAt[1], ent.y + ent.h - 2));
-      const spawn = { x: sx, y: sy, w: Math.min(2, ent.w), h: Math.min(2, ent.h) };
-      for (let yy = sy; yy < sy + spawn.h; yy++) for (let xx = sx; xx < sx + spawn.w; xx++) tokTaken.add(g.i(xx, yy));
+      // a 2 x 2 spot inside the room (cave rooms are lumpy, so a box in the room's corner can be rock), else one square
+      const big2 = freeIn(ent, 2)[0], one = big2 || freeIn(ent)[0] || (() => { const c = [...ent.cells][0]; return [c % cols, Math.floor(c / cols)]; })();
+      const spawn = { x: one[0], y: one[1], w: big2 ? 2 : 1, h: big2 ? 2 : 1 };
+      for (let yy = spawn.y; yy < spawn.y + spawn.h; yy++) for (let xx = spawn.x; xx < spawn.x + spawn.w; xx++) tokTaken.add(g.i(xx, yy));
       const up = freeIn(ent, 1, true)[0];
       if (up) {
         if (f === 0) { g.put("stairs", up[0], up[1], { name: "The way out" }); labels.push({ x: up[0] + 0.5, y: up[1] - 0.2, text: "Way out", dm: false }); }
@@ -391,7 +393,7 @@
         for (let k = 0; k < nG; k++) {
           const [v, list] = GEMS[Math.min(GEMS.length - 1, tier + G.ri(0, hoard ? 2 : 1))];
           const n = G.ri(1, hoard ? 4 : 2);
-          out.push(addItem(`${n} ${G.pick(list)}${n > 1 ? "s" : ""} (${v} gp each)`, `Gemstones worth ${v} gp each, ${n * v} gp in all.`));
+          out.push(addItem(`${n} ${plural(G.pick(list), n)} (${v} gp${n > 1 ? " each" : ""})`, `Gemstones worth ${v} gp each, ${n * v} gp in all.`));
         }
         const pM = hoard ? 1 : [0, 0.15, 0.25, 0.4][o.loot | 0] + extra;
         let nM = hoard ? G.ri(1, 2) + ((o.loot | 0) >= 3 ? 1 : 0) : G.chance(pM) ? 1 : 0;
@@ -403,12 +405,13 @@
         if (!hoard && G.chance(0.4)) out.push(addItem("Potion of healing", "Drink it to regain 2d4 + 2 hit points."));
         return out;
       };
+      let keyOk = !!keyItem;
       const reach = keyItem ? floodAvoid(g, ent.cx, ent.cy, new Set(bossDoors.map(([x, y]) => g.i(x, y)))) : null;
       if (keyItem) {
         const can = G.shuffle(rooms.filter(r => r !== ent && r !== boss && reach.has(g.i(r.cx, r.cy))));
         const r = can.find(q => q.role === "fight") || can[0] || ent;
         const at = freeIn(r, 1, true)[0] || freeIn(r)[0];
-        if (!chest(r, at, [keyItem, ...((o.loot | 0) ? lootFor(false) : [])], "Chest", "Under a pile of junk, a key.")) for (const k of Object.keys(keys)) delete keys[k];
+        if (!chest(r, at, [keyItem, ...((o.loot | 0) ? lootFor(false) : [])], "Chest", "Under a pile of junk, a key.")) { for (const k of Object.keys(keys)) delete keys[k]; keyOk = false; items.splice(items.findIndex(i => i.key === keyItem), 1); }
         else r.loot = (r.loot || "") + " The key to the boss's room is in the chest here.";
       }
       if ((o.loot | 0) > 0) {
@@ -477,7 +480,7 @@
       room_notes.sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
       const floorName = nFloors > 1 ? `${title}: floor ${f + 1}` : title;
       notesText.push(`${floorName.toUpperCase()} (party level ${lvl})\n` + (locked.length ? `Locked doors (padlock on the map): ${lockNote}.\n` : "") +
-        (keyItem ? `The doors to room ${boss.n} are locked; the key is in a chest on this floor (or ${lockNote}).\n` : "") + "\n" + room_notes.join("\n\n"));
+        (keyOk ? `The doors to room ${boss.n} are locked; the key is in a chest on this floor (or ${lockNote}).\n` : "") + "\n" + room_notes.join("\n\n"));
 
       const out = g.out();
       scenes.push({ key, name: floorName.slice(0, 40), ...out, fog: o.fog !== false, spawn, props: g.props, locked, keys, labels, tokens: tok, trig });
@@ -489,7 +492,9 @@
       `traps are only on your map (right-click one to spring it); chests give their loot when a player uses them.\n\n`;
     return {
       scenes, items,
-      notes: [{ title: `${title} (DM key)`.slice(0, 60), text: head + notesText.join("\n\n\n"), shared: false }],
+      // one note a floor when there are several (a note holds 20,000 characters, and five big floors go over that)
+      notes: nFloors > 1 ? notesText.map((t, i) => ({ title: `${title}: floor ${i + 1} (DM key)`.slice(0, 60), text: (i ? "" : head) + t, shared: false }))
+        : [{ title: `${title} (DM key)`.slice(0, 60), text: head + notesText.join("\n\n\n"), shared: false }],
       summary: `${title}: ${nFloors > 1 ? `${nFloors} floors, ` : ""}${nRooms} rooms, ${nMon} monsters, ${nTraps} traps, ${nChests} chests.`,
     };
   }

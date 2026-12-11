@@ -12,6 +12,8 @@ dnd5-srd (MIT, a JSON copy of the SRD) gives monsters, spells, conditions and eq
 import json, os, re, sys
 
 import yaml
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from srd_fixes import fix
 
 SRC, OCF, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 load = lambda n: json.load(open(os.path.join(SRC, n), encoding="utf-8"))
@@ -168,7 +170,7 @@ def monster(m):
     actions = [action_line(a) for a in m.get("actions") or []]
     abil = [m[k] for k in ("strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma")]
     cr = cr_text(m["challenge_rating"])
-    return {"n": m["name"], "t": f"{m['size']} {typ}, {m.get('alignment', '')}".strip(", "), "type": m["type"].split()[-1] if m["type"].startswith("swarm") else m["type"],
+    return {"n": m["name"], "t": f"{m['size']} {typ}, {m.get('alignment', '')}".strip(", "), "type": m["type"].split()[-1].rstrip("s") if m["type"].startswith("swarm") else m["type"],
             "cr": cr, "ac": m["armor_class"], "hp": m["hit_points"], "hd": m.get("hit_dice", ""),
             "size": SIZES.get(m["size"], 1), "model": model_of(m["name"], m["type"]), "c": colour_of(m["name"], m["type"]),
             "st": {"speed": speed, "abil": abil, "skills": skills, "saves": saves, "senses": senses, "langs": m.get("languages") or "",
@@ -252,6 +254,7 @@ data = {
     "gear": sorted((gear(e) for e in load("equipment.json")), key=lambda x: x["n"]),
     "magic": magic_items(),
 }
+fix(data)
 with open(OUT, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 print({k: len(v) for k, v in data.items() if isinstance(v, list)}, os.path.getsize(OUT) // 1024, "KB")
