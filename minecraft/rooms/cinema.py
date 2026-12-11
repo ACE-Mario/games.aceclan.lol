@@ -1,8 +1,11 @@
 """ACE Hangout Cinema, hand-built for the Minecraft Hangout map. python minecraft/rooms/cinema.py
 
 A dark movie theatre: a huge live screen on the north wall behind a stage with red curtains, a flat front area where
-you come in from the Hallway (west wall), then 13 rows of stadium seating stepping up to the back, a centre and two
-side aisles with stair steps, a projection booth high in the back, and a snack counter by the stage.
+you come in from the Hallway (west wall), then 9 rows of stadium seating stepping up to the back
+(the same rows and rise as the web Cinema), a centre and two
+side aisles with stair steps, a projection booth high in the back, and a snack counter by the stage. The web
+Cinema's film posters hang along the side walls, its ACE CINEMA sign over the screen and its candy bar menu over the
+snack counter; a small live board by the door says who's in.
 """
 from lib import Room
 
@@ -40,7 +43,7 @@ for x in range(1, W - 1):
     r.set(x, 1, 6, "dark_oak_stairs[facing=north,half=bottom]")   # steps up onto the stage
 r.fill(1, 0, 1, W - 2, 0, 6, "dark_oak_planks")
 
-SX, SY, SW, SH = 16, 15, 16, 8                                  # screen: x 16..31, y 8..15, frames at z = 1
+SX, SY, SW, SH = 13, 15, 22, 12                                 # screen: x 13..34, y 4..15 (16:9), frames at z = 1
 r.fill(SX - 1, SY - SH, 0, SX + SW, SY + 1, 0, "black_concrete")
 for x in range(SX - 1, SX + SW + 1):                            # gold-trimmed frame round the screen
     r.set(x, SY + 1, 1, "polished_blackstone_brick_slab[type=bottom]")
@@ -72,7 +75,11 @@ for x in range(SX + 1, SX + SW, 4):
         r.set(x, y, 4, "light[level=13]")
 
 # ---- Stadium seating --------------------------------------------------------------------------------------------------
-ROWS = 13
+# Rows line up with the web Cinema's rows (8 rows + the sofa row at the back, each step 0.28 m up), so people from the
+# web Hangout, who show up here as mannequins at their web height x 2, stand on the steps instead of inside them.
+ROW_Z = [20, 23, 26, 30, 33, 36, 39, 42, 46]                    # where each row's step starts (north edge)
+ROW_H = [round(0.56 * k) for k in range(len(ROW_Z))]            # its floor height: 0 1 1 2 2 3 3 4 4
+SEAT_Z = [z - 1 for z in ROW_Z[1:]] + [50]                      # seats along the back of each step (sofa row at 50)
 AISLES = [(1, 3), (23, 24), (44, 46)]                           # x ranges: west, centre, east aisle
 SEATS = [(4, 22), (25, 43)]
 
@@ -81,43 +88,51 @@ def in_aisle(x):
     return any(a <= x <= b for a, b in AISLES)
 
 
-for k in range(ROWS):
-    z0, z1 = 17 + 3 * k, 19 + 3 * k                             # tier k covers z0..z1, its top is at y = k
-    zz1 = D - 2 if k == ROWS - 1 else z1                        # the last tier runs on to the back wall
-    if k > 0:
-        r.fill(1, 1, z0, W - 2, k, zz1, "polished_blackstone")
+def floor_h(z):
+    """Floor height of the seating at z (0 in the lobby)."""
+    h = 0
+    for z0, hk in zip(ROW_Z, ROW_H):
+        if z >= z0:
+            h = hk
+    return h
+
+
+for k, z0 in enumerate(ROW_Z):
+    hk = ROW_H[k]
+    zz1 = ROW_Z[k + 1] - 1 if k + 1 < len(ROW_Z) else D - 2       # the last step runs on to the back wall
+    z1 = SEAT_Z[k]
+    rises = k > 0 and hk > ROW_H[k - 1]
+    if hk > 0:
+        r.fill(1, 1, z0, W - 2, hk, zz1, "polished_blackstone")
     for x in range(1, W - 1):
-        top = "dark_oak_planks" if not in_aisle(x) else "polished_blackstone_bricks"
-        if k > 0:
-            r.fill(x, k, z0, x, k, zz1, top)
-            r.set(x, k, z0, "polished_blackstone_brick_slab[type=top]" if not in_aisle(x) else top)
-        if in_aisle(x) and k > 0:                               # aisle step: a stair onto this tier
-            r.set(x, k, z0 - 1, "polished_blackstone_brick_stairs[facing=south,half=bottom]")
-    # carpet the legroom, seats against the back of the tier
+        top = "polished_blackstone_bricks" if in_aisle(x) else "dark_oak_planks"
+        r.fill(x, hk, z0, x, hk, zz1, top)
+        if rises:
+            r.set(x, hk, z0, top if in_aisle(x) else "polished_blackstone_brick_slab[type=top]")   # step nosing
+            if in_aisle(x):                                     # aisle step: a stair onto this row
+                r.set(x, hk, z0 - 1, "polished_blackstone_brick_stairs[facing=south,half=bottom]")
+    # carpet the legroom, seats against the back of the step
     for x in range(1, W - 1):
         if not in_aisle(x):
-            r.fill(x, k + 1, z0, x, k + 1, z1 - 1, "red_carpet")
+            r.fill(x, hk + 1, z0, x, hk + 1, z1 - 1, "red_carpet")
     for a, b in SEATS:
         for x in range(a, b + 1):
-            r.set(x, k + 1, z1, "red_nether_brick_stairs[facing=south,half=bottom]")
-        r.set(a, k + 1, z1, "dark_oak_fence")                   # arm-rest posts at row ends
-        r.set(b, k + 1, z1, "dark_oak_fence")
-    # little floor lights at each row end by the aisles
-    if k > 0:
-        for x in (4, 22, 25, 43):
-            r.set(x, k, z0, "ochre_froglight")
+            r.set(x, hk + 1, z1, "red_nether_brick_stairs[facing=south,half=bottom]")
+        r.set(a, hk + 1, z1, "dark_oak_fence")                  # arm-rest posts at row ends
+        r.set(b, hk + 1, z1, "dark_oak_fence")
+    for x in (4, 22, 25, 43):                                   # little floor lights at each row end by the aisles
+        r.set(x, hk, z0, "ochre_froglight")
     for a, b in AISLES:
-        r.set((a + b) // 2, k + 1, z0 + 1, "light[level=7]")
-# fix up tier 0's front: a step from the lobby
-for x in range(1, W - 1):
-    r.set(x, 0, 17, "polished_blackstone_bricks")
+        r.set((a + b) // 2, hk + 1, z0 + 1, "light[level=9]")
+# a brick edge between the lobby and the first row
+r.fill(1, 0, 19, W - 2, 0, 19, "polished_blackstone_bricks")
 
-# Back walkway behind the last row with a rail
-BACK_Y = ROWS - 1                                               # last tier top
-r.fill(1, BACK_Y + 1, 56, W - 2, BACK_Y + 1, 58, "black_carpet")
+# Back walkway behind the sofa row
+BACK_Y = ROW_H[-1]
+r.fill(1, BACK_Y + 1, SEAT_Z[-1] + 1, W - 2, BACK_Y + 1, D - 2, "black_carpet")
 
 # Projection booth high in the back wall, over the walkway
-by = 16
+by = 10
 r.fill(17, by, 55, 30, H - 2, 58, "black_concrete")
 r.fill(18, by + 1, 55, 29, by + 3, 55, "black_stained_glass")
 r.fill(18, by + 1, 56, 29, by + 3, 58, "air")
@@ -154,12 +169,19 @@ for z in (9, 15):
 
 # Wall sconces down both side walls (lantern on a little bracket at each pilaster)
 for z in range(10, D - 1, 6):
-    k = max(0, (z - 17) // 3) if z >= 17 else 0
-    y = k + 6
+    y = floor_h(z) + 6
     r.set(1, y, z, "dark_oak_slab[type=top]")
     r.set(1, y + 1, z, "lantern[hanging=false]")
     r.set(W - 2, y, z, "dark_oak_slab[type=top]")
     r.set(W - 2, y + 1, z, "lantern[hanging=false]")
+
+# Back wall sconces over the walkway (one per pilaster), and soft hidden light where you come in
+for x in range(4, W - 1, 6):
+    r.set(x, BACK_Y + 3, D - 2, "dark_oak_slab[type=top]")
+    r.set(x, BACK_Y + 4, D - 2, "lantern[hanging=false]")
+for x in range(10, 39, 4):
+    for z in (9, 13, 17):
+        r.set(x, 3, z, "light[level=12]")
 
 # Soft hidden light over the seats
 for z in range(20, D - 2, 8):
@@ -168,5 +190,24 @@ for z in range(20, D - 2, 8):
 
 # ---- Door and spawn -------------------------------------------------------------------------------------------------
 r.door("west", at=12, to="hallway", frame="dark_oak_log")
+# Walking up to the doorway takes you to the Hallway. The map world is empty past the wall, so close the opening with a
+# dark backing instead of showing sky: it reads as a dark passage under the gold "Hallway" label.
+r.fill(0, 1, 11, 0, 4, 13, "black_concrete")
+
+# ---- Pictures and screens (the web Cinema's own art, from hangout/export/img) ----------------------------------------
+POSTERS = ["542ca0dee767d0ea6a8c09ca5b4031d50d6d7ac3.png",     # Return of the Baron
+           "52deae2b339590a4f456c47b51f76daa342a6e57.png",     # Five Stack
+           "f33e745df4df93e95b3d788e8f177fb5c01503c4.png",     # Nexus Down
+           "70295dcd2b4e80beb3082727be7acb4b89d9867e.png"]     # The Last Buy Round
+MARQUEE = "9f2d74f9982283cf64d20d6e91986c711a4f2148.png"        # ACE CINEMA
+CANDY = "4fd8c113f7155c12298f52477568d32c2e151fa5.png"          # Candy bar menu
+# film posters (3 x 4, like the 340 x 460 art) between the wall sconces, two on each side wall, 2 blocks above the step
+for i, z in enumerate((23, 35)):
+    top = floor_h(z + 2) + 6
+    r.screen(1, top, z + 2, facing="east", w=3, h=4, kind="picture", img=POSTERS[i])            # west wall: top-left is the south end
+    r.screen(W - 2, top, z, facing="west", w=3, h=4, kind="picture", img=POSTERS[2 + i])  # east wall: top-left is the north end
+r.screen(19, 18, 3, facing="south", w=10, h=1, kind="picture", img=MARQUEE)  # on the valance, over the screen
+r.screen(W - 2, 8, 11, facing="west", w=3, h=1, kind="picture", img=CANDY)    # over the snack shelf
+r.screen(1, 4, 8, facing="east", w=3, h=2, kind="screen")                   # by the door: who's in, what's on
 r.spawn(24, 1, 12, facing="north")
 r.save()
