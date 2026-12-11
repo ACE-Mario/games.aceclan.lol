@@ -71,7 +71,8 @@ window.AceActivity = (() => {
 
   function avatar(p) {
     if (p.avatar) return url(`https://cdn.discordapp.com/avatars/${p.uid}/${p.avatar}.png?size=64`);
-    const n = Number(BigInt(p.uid || "0") >> 22n) % 6;
+    let n = 0;
+    try { n = Number(BigInt(p.uid || "0") >> 22n) % 6; } catch { /* not a Discord id */ }
     return url(`https://cdn.discordapp.com/embed/avatars/${n}.png`);
   }
 
@@ -128,19 +129,36 @@ window.AceActivity = (() => {
   }
 
   async function start() {
-    setState("Connecting to the games server…");
-    const app = await (await fetch(PLAY + "/api/discord/app")).json().catch(() => ({}));
-    if (!app.client_id) throw new Error("Discord sign-in isn't set up on the games server yet.");
-    const sdk = new DiscordSDKLib.DiscordSDK(app.client_id);
+    // Inside Discord the address is <app id>.discordsays.com, so the hello goes out at once. Asking the games server
+    // for the id first made the hello late, and Discord gives up on a late hello on phones ("failed to launch"),
+    // the same fix as ACE Games (shared/discord-hello.js).
+    const host = location.hostname.split(".")[0];
+    let clientId = PROXIED && /^\d{15,22}$/.test(host) ? host : "";
+    if (!clientId) {
+      setState("Connecting to the games server…");
+      const app = await (await fetch(PLAY + "/api/discord/app")).json().catch(() => ({}));
+      if (!app.client_id) throw new Error("Discord sign-in isn't set up on the games server yet.");
+      clientId = app.client_id;
+    }
+    const sdk = new DiscordSDKLib.DiscordSDK(clientId);
     setState("Waiting for Discord…");
     await sdk.ready();
     setState("Asking Discord who you are…");
     const { code } = await sdk.commands.authorize({
-      client_id: app.client_id, response_type: "code", state: "", prompt: "none", scope: ["identify"],
+      client_id: clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"],
     });
-    const r = await fetch(PLAY + "/api/discord/token", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }),
-    });
+    let r;
+    for (let i = 0; ; i++) {                        // a slow first trip through Discord's proxy: try again before giving up
+      try {
+        r = await fetch(PLAY + "/api/discord/token", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }),
+        });
+        break;
+      } catch (e) {
+        if (i >= 2) throw e;
+        await new Promise(res => setTimeout(res, 1500));
+      }
+    }
     const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}. Close ACEdle and open it again.` }));
     if (!r.ok) throw new Error(d.error || "Discord sign-in failed.");
     await sdk.commands.authenticate({ access_token: d.access_token });

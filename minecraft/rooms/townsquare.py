@@ -50,25 +50,37 @@ def wall_block():
     return rnd.choice(["stone_bricks"] * 4 + ["mossy_stone_bricks", "cracked_stone_bricks", "cobblestone"])
 
 
+WALL_TOP = 5                   # solid to y = 5, battlements on top: high enough to hide most of the rooms next door
 for i in range(W):
     for (x, z) in ((i, 0), (i, D - 1), (0, i), (W - 1, i)):
-        for y in (1, 2, 3):
+        for y in range(1, WALL_TOP + 1):
             r.set(x, y, z, wall_block())
-        r.set(x, 4, z, "stone_brick_wall" if i % 2 == 0 else "air")       # battlements
+        r.set(x, WALL_TOP + 1, z, "stone_brick_wall" if i % 2 == 0 else "air")       # battlements
 for (x, z) in ((0, 0), (W - 1, 0), (0, D - 1), (W - 1, D - 1)):          # corner towers
-    r.fill(x - 1, 1, z - 1, x + 1, 5, z + 1, "stone_bricks")
-    r.set(x, 6, z, "lantern")
-for i in range(8, W - 8, 16):                                             # buttress posts with lanterns
+    r.fill(x - 1, 1, z - 1, x + 1, WALL_TOP + 3, z + 1, "stone_bricks")
+    for (dx, dz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        r.set(x + dx, WALL_TOP + 4, z + dz, "stone_brick_wall")
+    r.set(x, WALL_TOP + 4, z, "lantern")
+for i in range(8, W - 8, 16):                                             # buttress steps along the wall
     for (x, z, f) in ((i, 1, "south"), (i, D - 2, "north"), (1, i, "east"), (W - 2, i, "west")):
-        if abs(i - C) > 4:
+        if abs(i - C) > 6:
             r.set(x, 1, z, "stone_brick_stairs[facing=%s,half=bottom]" % OPP[f])
 
-# the gate back to the Hallway
-r.door("south", at=C, to="hallway", frame="spruce_log[axis=y]")
-r.fill(C - 2, 6, D - 1, C + 2, 6, D - 1, "spruce_slab[type=bottom]")
-for x in (C - 2, C + 2):
-    r.set(x, 4, D - 2, "lantern[hanging=true]")
-    r.set(x, 5, D - 2, "spruce_fence")
+# the gate back to the Hallway: a gatehouse with two towers. Walking into the gate takes you to the Hallway. Its doors
+# stay shut, so nobody looks out of the gap into the empty world beyond the town wall.
+r.door("south", at=C, to="hallway")
+for gx in (C - 3, C + 3):                                                 # towers either side, 3 x 3, out into the square
+    r.fill(gx - 1, 1, D - 3, gx + 1, WALL_TOP + 3, D - 1, "stone_bricks")
+    for (dx, dz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        r.set(gx + dx, WALL_TOP + 4, D - 3 + (dz + 1), "stone_brick_wall")
+    r.fill(gx - 1, 1, D - 3, gx + 1, 1, D - 3, "polished_andesite")
+    r.set(gx, WALL_TOP + 1, D - 4, "spruce_fence")                         # a lantern on a bracket over each tower foot
+    r.set(gx, WALL_TOP, D - 4, "lantern[hanging=true]")
+r.fill(C - 1, 5, D - 1, C + 1, WALL_TOP + 2, D - 1, "stone_bricks")        # the wall over the gate (door name sits here)
+r.fill(C - 1, WALL_TOP + 3, D - 1, C + 1, WALL_TOP + 3, D - 1, "stone_brick_wall")
+for y in range(1, 5):                                                     # the gate itself: spruce leaves, iron-banded
+    for x in range(C - 1, C + 2):
+        r.set(x, y, D - 1, "stripped_spruce_log[axis=y]" if x == C else ("dark_oak_planks" if y in (2, 4) else "spruce_planks"))
 
 
 # ---- Houses ---------------------------------------------------------------------------------------------------------
@@ -130,10 +142,11 @@ def house(n, ox, oz, F, pal):
     put(0, 1, 0, door + "[facing=%s,half=lower,hinge=left,open=false]" % OPP[F])
     put(0, 2, 0, door + "[facing=%s,half=upper,hinge=left,open=false]" % OPP[F])
     put(0, 0, -1, "cobblestone_slab[type=top]")
-    put(-1, 3, -1, "%s[facing=%s,half=top,open=false]" % (trap, F))
-    put(1, 3, -1, "%s[facing=%s,half=top,open=false]" % (trap, F))
-    put(0, 3, -1, "lantern[hanging=true]")
-    put(0, 4, -1, "%s[facing=%s,half=top,open=false]" % (trap, F))
+    for a in (-1, 0, 1):                              # a little canopy over the step
+        put(a, 4, -1, "%s[facing=%s,half=top,open=false]" % (trap, F))
+    for a in (-1, 1):                                 # lanterns either side, so the house number stays clear
+        put(a, 3, -1, "lantern[hanging=true]")
+    put(0, 3, 0, "dark_oak_planks")                   # the house number plaque over the door
     # inside: a light, a table and a bed-like bench, seen through the windows
     put(0, 3, 3, "lantern[hanging=true]")
     put(0, 4, 3, roofb)
@@ -176,9 +189,9 @@ def house(n, ox, oz, F, pal):
             r.set(x, 1, z, "hay_block[axis=y]")
     x, z = at(0, -1)
     DOORS.append((x, z, F))
-    # house number over the door
-    tx, tz = at(0, -1)
-    r.text(tx, 4.6, tz, str(n), facing=F, size=0.5, colour="#fff2d8")
+    # house number on the plaque over the door (flat on the wall; cream on dark oak)
+    tx, tz = at(0, 0)
+    r.text(tx, 3.5, tz, str(n), facing=F, size=0.5, colour="#fff2d8")
 
 
 # 16 houses (house n = Town of ACE seat n) in a ring round the square, numbered clockwise from the town hall
@@ -292,8 +305,6 @@ for y in range(1, 21):
                 r.set(x, y, z, b)
 r.set(C, 16, HZ2, "dark_oak_planks"); r.set(C, 15, HZ2, "bell[attachment=ceiling,facing=south]")
 r.set(C, 16, HZ2 - 1, "dark_oak_planks")
-# tower clock face (front)
-r.set(C, 12, TZ2 + 1, "air")
 # tower spire
 for k, y in enumerate(range(18, 22)):
     a = 2 - k if k < 3 else 0
@@ -312,8 +323,10 @@ r.clear(C - 1, 1, TZ2, C + 1, 3, TZ2)                 # an open arch through the
 r.set(C - 1, 3, TZ2, "dark_oak_stairs[facing=east,half=top]"); r.set(C + 1, 3, TZ2, "dark_oak_stairs[facing=west,half=top]")
 for x in (TX1, TX2):
     r.clear(x, 1, HZ2 + 1, x, 3, HZ2 + 1)              # side arches too
-r.set(C, 5, TZ2, "air")
-r.screen(C, 6, TZ2 + 1, facing="south", w=1, h=1, kind="screen")    # small live board over the arch
+# the clock face high on the tower (the web square's own clock picture), and a dark oak name board over the arch
+r.screen(C - 1, 12, TZ2 + 1, facing="south", w=3, h=3, kind="picture", img="299b1c3396871436799ab1d58c90b02dd07fcb2f.png")
+r.fill(C - 1, 5, TZ2, C + 1, 6, TZ2, "dark_oak_planks")
+r.fill(C - 1, 4, TZ2 - 1, C + 1, 4, TZ2 - 1, "dark_oak_planks")   # porch ceiling, so its lantern hangs from something
 r.set(C, 3, TZ2 - 1, "lantern[hanging=true]")
 # front door (3 wide) with a porch
 for x in range(C - 1, C + 2):
@@ -342,7 +355,7 @@ for z in range(HZ1 + 3, HZ2 - 2):
         r.set(x, 1, z, "dark_oak_planks" if x == C else "spruce_stairs[facing=%s,half=bottom]" % ("east" if x < C else "west"))
 for x in (C - 6, C + 6):
     r.set(x, 3, (HZ1 + HZ2) // 2, "lantern[hanging=true]")
-r.text(C, 9.0, TZ2 + 1, "TOWN HALL", facing="south", size=0.7, colour="#f3e2b8")
+r.text(C, 6.0, TZ2, "TOWN HALL", facing="south", size=0.6, colour="#f3e2b8")     # flat on the name board
 
 # the town bell on its own frame in front of the hall (right of the door, like the web square)
 BX, BZ = C + 8, HZ2 + 6
@@ -380,8 +393,8 @@ for y in range(4, 12):
     r.set(C - 3, y, C - 1, "dark_oak_log[axis=y]")
 r.fill(C - 3, 12, C - 1, C + 1, 12, C - 1, "dark_oak_log[axis=x]")
 r.set(C - 2, 11, C - 1, "dark_oak_stairs[facing=west,half=top]")
-for y in (9, 10, 11):
-    r.set(C + 1, y, C - 1, "chain[axis=y]")
+for y in range(6, 12):                                  # the rope hangs to just over head height on the drop
+    r.set(C + 1, y, C - 1, "iron_chain[axis=y]")
 r.fill(C, 3, C - 2, C + 2, 3, C, "spruce_trapdoor[facing=north,half=top,open=false]")   # the drop
 r.clear(C, 1, C - 2, C + 2, 2, C)
 # a lever post for the hangman and a stool
