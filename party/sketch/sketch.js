@@ -395,6 +395,7 @@
     if (!s.started) {
       const ov = $("overlay");
       ov.hidden = false;
+      ov.dataset.key = "";
       if (!ov.querySelector(".lobby-note")) {
         ov.innerHTML = `${PENCIL}<p class="lobby-note">Sketch &amp; Guess</p><p class="small">Waiting for the leader to start</p>`;
         strokes = []; paper(); drawingKey = "";
@@ -428,23 +429,26 @@
       // Overlay: picking a word, or the answer between drawings.
       const ov = $("overlay");
       ov.hidden = s.phase === "draw";
-      if (s.phase === "choose") {
-        if (s.picks.length) {
+      const ovKey = s.phase === "choose" && s.picks.length ? `${s.round}/${s.drawer}/${s.picks.join("|")}` : "";
+      if (s.phase === "choose" && s.picks.length) {
+        // Built once per pick, so a tap isn't lost when an update lands mid-click.
+        if (ov.dataset.key !== ovKey) {
           ov.innerHTML = `<p class="small">Your turn</p><p>Pick a word to draw</p><div class="picks">${s.picks.map((w, i) => `<button type="button" class="pick" data-i="${i}"></button>`).join("")}</div>`;
           ov.querySelectorAll("button").forEach(b => {
             b.textContent = s.picks[+b.dataset.i];
             b.addEventListener("click", () => send("choose", { choice: +b.dataset.i }));
           });
-        } else {
-          ov.innerHTML = `${PENCIL}<p></p><p class="small">Get ready to guess</p>`;
-          ov.querySelector("p").textContent = `${s.drawerName} is picking a word…`;
         }
+      } else if (s.phase === "choose") {
+        ov.innerHTML = `${PENCIL}<p></p><p class="small">Get ready to guess</p>`;
+        ov.querySelector("p").textContent = `${s.drawerName} is picking a word…`;
       } else if (s.phase === "reveal") {
         ov.innerHTML = `<p class="small">The word was</p><p class="answer-word"></p><p class="got"></p>`;
         ov.querySelector(".answer-word").textContent = s.word;
         const got = (s.board || []).filter(r => r.guessed).map(r => r.name);
         ov.querySelector(".got").textContent = got.length ? `Got it: ${got.join(", ")}` : "Nobody got it this time.";
       }
+      ov.dataset.key = ovKey;
       $("tools").hidden = !iDraw();
       $("sketch").classList.toggle("no-tools", !iDraw());
       paintTools();
