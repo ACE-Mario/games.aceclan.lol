@@ -16,7 +16,7 @@ const TOP = 0.78;                                  // felt height
 const CW = 0.11, CH = 0.155, CT = 0.0022;          // a card (a bit bigger than real, so it reads across the room)
 const STAD = { a: 0.85, r: 0.9 };                  // poker felt: a stadium, straight half-length a, round ends radius r
 const SQ = 0.95;                                   // canasta felt half-size
-const TDEF = [
+export const TDEF = [                     // exported for tools/hangout_map_export.mjs (felts in the map export)
   { id: "p1", game: "poker", name: "Poker table 1", x: -5, z: -3, chairs: 9 },
   { id: "p2", game: "poker", name: "Poker table 2", x: 5, z: -3, chairs: 9 },
   { id: "c1", game: "canasta", name: "Canasta table 1", x: -5.5, z: 4, chairs: 4 },
