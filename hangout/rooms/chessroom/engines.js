@@ -145,7 +145,7 @@ function aceDriver(style) {
   let w = null, n = 0;
   const waiting = new Map();
   const start = () => {
-    w = new Worker(new URL("bot-worker.js?v=20261208a", HERE), { type: "module" });
+    w = new Worker(new URL("bot-worker.js?v=20261211a", HERE), { type: "module" });
     w.onmessage = e => { const p = waiting.get(e.data.id); if (p) { waiting.delete(e.data.id); e.data.error ? p.no(new Error(e.data.error)) : p.ok(e.data); } };
     w.onerror = e => { for (const p of waiting.values()) p.no(new Error(e.message || "The bot crashed.")); waiting.clear(); w = null; };
   };
@@ -213,7 +213,7 @@ function uciDriver(spawn, opts = {}) {
 
 /** A bot written with the simple chooseMove(game) API (see TEMPLATE). */
 function simpleDriver(code) {
-  const rules = new URL("rules.js?v=20261208a", HERE).href;
+  const rules = new URL("rules.js?v=20261211a", HERE).href;
   const src = `import { Chess, replay } from ${JSON.stringify(rules)};\n${code}\n;self.onmessage = async e => {
     const { id, fen, moves } = e.data;
     try {

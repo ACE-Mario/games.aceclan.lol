@@ -1,7 +1,7 @@
 // ACE Engine: the Chess Room's own chess bot. Alpha-beta search with a transposition table, quiescence, null moves,
 // killer and history ordering and late-move reductions. One search, many personalities: each bot in bots.js is the
 // same engine with different weights (an attacker loves pieces near your king, a fortress loves its own pawn shield).
-import { Position, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, BLACK, F_CAPTURE, mFrom, mTo, mPromo, mFlags, typeOf } from "./rules.js?v=20261208a";
+import { Position, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, BLACK, F_CAPTURE, mFrom, mTo, mPromo, mFlags, typeOf } from "./rules.js?v=20261211a";
 
 const VAL = [0, 100, 320, 330, 500, 940, 0];
 const MATE = 30000, INF = 32000;

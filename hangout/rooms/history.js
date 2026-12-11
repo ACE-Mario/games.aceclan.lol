@@ -149,7 +149,7 @@ function hall(kit, data) {
   // ---- Shell ----
   kit.sky("#0d0b10", [26, 80]);
   kit.room({ w: W, d: L, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, L, "walnut"), roughness: 0.8 }),
-    wallMaterial: new THREE.MeshStandardMaterial({ map: wallTex(THREE, L), roughness: 0.95 }), ceiling: "#2a1f17", trim: "#2a1a10", shine: 0.08 });
+    wallMaterial: new THREE.MeshStandardMaterial({ map: wallTex(THREE, L), roughness: 0.95 }), ceiling: "#2a1f17", shine: 0.08 });   // no kit trim: the panelling has its own skirting (two in one spot flickered)
   const B = batch(kit), Bn = batch(kit, { cast: false });
   kit.light({ type: "hemi", color: "#ffeacc", ground: "#25190f", intensity: 1.15 });
   kit.light({ type: "ambient", color: "#ffffff", intensity: 0.25 });
@@ -168,6 +168,8 @@ function hall(kit, data) {
     Bn.box({ x: s * (W / 2 - 0.07), z: 0, y: 0.82, w: 0.1, d: L, h: 0.05, color: "#b08a40", matOpts: { metalness: 0.5, roughness: 0.4 } });
     Bn.box({ x: s * (W / 2 - 0.04), z: 0, y: RIB.lo - 0.25, w: 0.08, d: L, h: 0.04, color: "#b08a40", matOpts: { metalness: 0.5, roughness: 0.4 } });
   }
+  // skirting on the two end walls (what kit trim gave them), fitted between the long walls' skirting
+  for (const s of [-1, 1]) Bn.box({ x: 0, z: s * (L / 2 - 0.04), w: W - 0.18, d: 0.08, h: 0.16, color: "#24160d" });
 
   // ---- Entrance: title, legend, how it works, jump to a month ----
   nameBoard(kit, Bn, { x: 0, y: 4.75, z: zDoor, facing: Math.PI, text: "HISTORY HALL", w: 5.6, h: 0.85, size: 140 });
@@ -307,7 +309,7 @@ function monthBay(kit, lazy, s, wz, name, color, data) {
 }
 
 function plaqueAt(kit, lazy, slot, w, h, draw, label, onUse) {
-  const x = slot.x * (W / 2 - 0.06), ry = slot.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+  const x = slot.x * (W / 2 - 0.07), ry = slot.x < 0 ? Math.PI / 2 : -Math.PI / 2;   // 1 cm clear of the mat (its face is 0.06 off the wall)
   lazy.B.box({ x: slot.x * (W / 2 - 0.03), z: slot.z, y: PY - h / 2 - 0.08, w: 0.05, d: w + 0.16, h: h + 0.16, color: "#5a3e1a" });
   lazy.B.box({ x: slot.x * (W / 2 - 0.055), z: slot.z, y: PY - h / 2 - 0.025, w: 0.01, d: w + 0.05, h: h + 0.05, color: "#1a120c" });
   const mesh = lazy.add({ w, h, x, y: PY, z: slot.z, ry, px: Math.round(380 * w / 1.8), draw });
