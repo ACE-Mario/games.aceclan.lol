@@ -18,7 +18,8 @@
 //    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
 //                                                    game = cabinet game id, table = casino room code
 //    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
-// "mesh" is anything that isn't a plain box, cylinder or ball (a lathe, a canvas model): its oriented bounding box.
+// Tori, tubes and lathes (rings, ropes, cups) come out as short cylinders; capsules as cylinders, other solids as balls.
+// "mesh" is anything else (an extruded shape, a loaded model): its oriented bounding box.
 // Merged furniture (kit batches, decor, studio sets) is split back into its boxes and cylinders by watching the
 // geometries as they're merged (see patch() below), so nothing is lost to merging.
 import { createRequire } from "module";
@@ -46,8 +47,10 @@ await page.waitForTimeout(1500);
 await page.evaluate(() => {
   const { THREE } = window.hangout;
   const G = THREE.BufferGeometry.prototype;
+  // Torus, tube and lathe count too, so a batch with a chandelier ring or a velvet rope in it still splits into its parts
+  // (they become short cylinders, see prim() in exportRoom) instead of one box the size of the whole batch.
   const PRIM = new Set(["BoxGeometry", "CylinderGeometry", "ConeGeometry", "IcosahedronGeometry", "SphereGeometry", "PlaneGeometry", "CircleGeometry",
-    "LatheGeometry", "TorusGeometry", "OctahedronGeometry", "DodecahedronGeometry", "TetrahedronGeometry", "TubeGeometry",
+    "DodecahedronGeometry", "OctahedronGeometry", "TetrahedronGeometry", "CapsuleGeometry", "RingGeometry", "TorusGeometry", "TubeGeometry", "LatheGeometry",
     "ExtrudeGeometry", "ShapeGeometry"]);
   const src = g => g.userData.aceSrc || (PRIM.has(g.type) ? { type: g.type, params: { ...g.parameters } } : null);
   const pending = [];
@@ -273,8 +276,11 @@ function exportRoom({ id, name, v }) {
     if (mat.userData && mat.userData.glow || mat.isMeshBasicMaterial) out.e = 1;
     if (mat.emissive && mat.emissiveIntensity > 0.25 && mat.emissive.getHex() !== 0) { out.e = 1; out.c = hex(mat.emissive); }
     if (mat.transparent || mat.opacity < 1) out.o = r3(mat.opacity ?? 1);
-    if ((mat.metalness ?? 0) > 0.35) out.mt = "metal";
-    else if (out.o < 0.6 && (mat.roughness ?? 1) < 0.4) out.mt = "glass";
+    // the material as the room made it: look.js tones every room's shine down afterwards, which would turn brass and
+    // gold into plastic and glass into frosted panels here
+    const made = (mat.userData && mat.userData.ungraded) || mat;
+    if ((made.metalness ?? 0) > 0.35) out.mt = "metal";
+    else if (out.o < 0.6 && (made.roughness ?? 1) < 0.4) out.mt = "glass";
     if (mat.map) {
       out.tex = true;
       const avg = average(mat.map.image);
@@ -315,49 +321,49 @@ function exportRoom({ id, name, v }) {
       grow([v.x, v.y, v.z], 0);
     }
   }
+  // A cylinder between two points of a geometry (radius r0 at a, r1 at b), placed by the geometry's matrix m
+  const UP = new THREE.Vector3(0, 1, 0);
+  function between(m, a, b, r0, r1, mat, extra) {
+    if (r1 > r0) [a, b, r0, r1] = [b, a, r1, r0];      // wide end at the bottom, so rt stays 0..1
+    const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    if (len < 0.004) return;
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().divideScalar(len));
+    const mm = m.clone().multiply(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
+    emit("cyl", mm, { radiusTop: r1, radiusBottom: r0, height: len }, mat, extra);
+  }
   function prim(src, m, mat, extra) {
     const t = src.type, pa = src.params;
     if (t === "BoxGeometry") emit("box", m, pa, mat, extra);
     else if (t === "CylinderGeometry") emit("cyl", m, pa, mat, extra);
     else if (t === "ConeGeometry") emit("cyl", m, { radiusTop: 0, radiusBottom: pa.radius, height: pa.height }, mat, extra);
-    else if (/^(Icosahedron|Sphere|Octahedron|Dodecahedron|Tetrahedron)Geometry$/.test(t)) emit("ball", m, pa, mat, extra);
+    else if (t === "CapsuleGeometry") emit("cyl", m, { radiusTop: pa.radius, radiusBottom: pa.radius, height: (pa.height ?? pa.length ?? 1) + pa.radius * 2 }, mat, extra);
+    else if (/^(Icosahedron|Sphere|Dodecahedron|Octahedron|Tetrahedron)Geometry$/.test(t)) emit("ball", m, { radius: pa.radius ?? 1 }, mat, extra);
     else if (t === "PlaneGeometry") emit("plane", m, pa, mat, extra);
     else if (t === "CircleGeometry") disc(m, pa, mat, extra);
-    else if (t === "TubeGeometry") tube(m, pa, mat, extra);
     else if (t === "ExtrudeGeometry" || t === "ShapeGeometry") outline(m, pa, mat, extra, t === "ExtrudeGeometry");
-    else if (t === "LatheGeometry") lathe(m, pa, mat, extra);
-    else if (t === "TorusGeometry") torus(m, pa, mat, extra);
-  }
-  // A lathe (cups, vases, lamp bases): one cylinder per step of its outline, so it keeps its shape. Only the outside
-  // of the outline is used (up to its highest point); the inside wall would just double it.
-  function lathe(m, pa, mat, extra) {
-    const pts = (pa.points || []).map(v => ({ x: Math.abs(v.x), y: v.y }));
-    if (pts.length < 2) return;
-    let top = 0;
-    for (let i = 1; i < pts.length; i++) if (pts[i].y >= pts[top].y) top = i;
-    for (let i = 0; i < top; i++) {
-      const a = pts[i], b = pts[i + 1];
-      const dy = b.y - a.y;
-      if (dy < 0.004 && Math.abs(b.x - a.x) < 0.004) continue;
-      const lo = dy >= 0 ? a : b, hi = dy >= 0 ? b : a;
-      const h = Math.max(Math.abs(dy), 0.02);
-      const rb = Math.max(lo.x, 0.004), rt = Math.max(hi.x, 0.004);
-      const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, (a.y + b.y) / 2, 0));
-      emit("cyl", mm, { radiusTop: rt, radiusBottom: rb, height: h }, mat, extra);
-    }
-  }
-  // A torus or part of one (cup handles, rings): short cylinders round its arc
-  function torus(m, pa, mat, extra) {
-    const R = pa.radius || 1, r = pa.tube || 0.1, arc = pa.arc ?? Math.PI * 2;
-    const n = Math.max(4, Math.min(16, Math.round(arc / (Math.PI / 6))));
-    for (let i = 0; i < n; i++) {
-      const a0 = arc * i / n, a1 = arc * (i + 1) / n, am = (a0 + a1) / 2;
-      const len = 2 * R * Math.sin((a1 - a0) / 2) + r;
-      // a cylinder lies along y: stand it on the arc's tangent at angle am (the torus lies in its local xy plane)
-      const mm = m.clone()
-        .multiply(new THREE.Matrix4().makeTranslation(Math.cos(am) * R, Math.sin(am) * R, 0))
-        .multiply(new THREE.Matrix4().makeRotationZ(am));
-      emit("cyl", mm, { radiusTop: r, radiusBottom: r, height: len }, mat, extra);
+    else if (t === "RingGeometry") emit("disc", m, { radius: pa.outerRadius }, mat, extra);
+    else if (t === "TorusGeometry") {
+      // a ring of short cylinders round the torus's circle (it lies in its own x-y plane)
+      const arc = pa.arc ?? Math.PI * 2, n = Math.max(3, Math.min(16, Math.round((pa.tubularSegments || 12) * arc / (Math.PI * 2))));
+      const pt = a => new THREE.Vector3(Math.cos(a) * pa.radius, Math.sin(a) * pa.radius, 0);
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * arc, a1 = ((i + 1) / n) * arc, grow = 1 + pa.tube / Math.max(pa.radius, 1e-3) * 0.5;
+        const c = pt((a0 + a1) / 2), h = pt(a1).sub(pt(a0)).multiplyScalar(grow / 2);   // a little longer, so joints close
+        between(m, c.clone().sub(h), c.clone().add(h), pa.tube, pa.tube, mat, extra);
+      }
+    } else if (t === "TubeGeometry") {
+      // short straight cylinders along the curve
+      const path = pa.path, n = Math.max(1, Math.min(8, pa.tubularSegments || 8));
+      if (!path || !path.getPointAt) return;
+      for (let i = 0; i < n; i++) between(m, path.getPointAt(i / n), path.getPointAt((i + 1) / n), pa.radius, pa.radius, mat, extra);
+    } else if (t === "LatheGeometry") {
+      // the outline turned round y: a stack of cones, one per step that goes up (steps going down are the inside)
+      const pts = pa.points || [];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (b.y - a.y < 0.002 || Math.max(a.x, b.x) < 0.002) continue;
+        between(m, new THREE.Vector3(0, a.y, 0), new THREE.Vector3(0, b.y, 0), Math.max(a.x, 0.001), Math.max(b.x, 0.001), mat, extra);
+      }
     }
   }
   // The geometry prim() is working on right now (for its UVs: a shaped felt's picture is cut to the shape)
@@ -504,21 +510,6 @@ function exportRoom({ id, name, v }) {
     for (let i = 0; i <= n; i++) { const a = s0 + len * i / n; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); }
     cutPlate(m, mat, extra, pts, 0.012);
   }
-  // A tube along a curve (velvet ropes, cables, pipes): one cylinder per stretch of the curve
-  function tube(m, pa, mat, extra) {
-    const path = pa.path;
-    if (!path || !path.getPoints) return;
-    const pts = path.getPoints(Math.max(2, Math.min(12, pa.tubularSegments || 8)));
-    const r = pa.radius || 0.05, up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i], b = pts[i + 1];
-      const d = new THREE.Vector3().subVectors(b, a), len = d.length();
-      if (len < 1e-4) continue;
-      const q = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize());
-      const mm = m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
-      emit("cyl", mm, { radiusTop: r, radiusBottom: r, height: len + r }, mat, extra);
-    }
-  }
   // A model (sofas, chairs, plants, lamps from the furniture kit): its own box would be a blob, so it's rebuilt from
   // small blocks where its surface is (each part of the model in its own colour), merged into as few boxes as
   // possible. Big or very detailed models keep their box.
@@ -598,11 +589,6 @@ function exportRoom({ id, name, v }) {
     if (!bb || bb.isEmpty()) return;
     const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
     const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
-    // a model whose box is big in two directions is many things merged (chandeliers, garlands): its box would be a
-    // solid slab across the room, so it's left out
-    { const e = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); mm.decompose(e, q, sc);
-      const d = [sz.x * sc.x, sz.y * sc.y, sz.z * sc.z].sort((a, b) => b - a);
-      if (d[1] > 3) return; }
     emit("box", mm, { width: Math.max(sz.x, 0.01), height: Math.max(sz.y, 0.01), depth: Math.max(sz.z, 0.01) }, mat, { k2: "mesh" });
     shapes[shapes.length - 1].k = "mesh";
   }
@@ -625,9 +611,11 @@ function exportRoom({ id, name, v }) {
     if (mesh.userData.aceLive) texts[texts.length - 1].live = mesh.userData.aceLive;
   }
 
+  const PRIM_TYPES = /^(Box|Cylinder|Cone|Capsule|Icosahedron|Sphere|Dodecahedron|Octahedron|Tetrahedron|Plane|Circle|Ring|Torus|Tube|Lathe|Extrude|Shape)Geometry$/;
   const lights = [];
   root.traverse(o => {
-    if (!(o.isPointLight || o.isSpotLight) || o.visible === false) return;
+    // lights the graphics setting switched off to save the browser work (gfx.js, gfxOff) are still the room's lights
+    if (!(o.isPointLight || o.isSpotLight) || (o.visible === false && !o.userData.gfxOff)) return;
     const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv);
     const l = { p: [r3(v.x), r3(v.y), r3(v.z)], c: hex(o.color), i: r3(o.intensity), d: r3(o.distance || 12) };
     if (o.isSpotLight) {
@@ -665,7 +653,7 @@ function exportRoom({ id, name, v }) {
     }
     const g = o.geometry;
     const s = g.userData.aceSrc || (g.parameters && g.type ? { type: g.type, params: g.parameters } : null);
-    if (s && /^(Box|Cylinder|Cone|Icosahedron|Sphere|Octahedron|Dodecahedron|Tetrahedron|Plane|Circle|Lathe|Torus|Tube|Extrude|Shape)Geometry$/.test(s.type)) {
+    if (s && PRIM_TYPES.test(s.type)) {
       const m = g.userData.aceM ? local.clone().multiply(g.userData.aceM) : local;
       const extra = {};
       if (mat && mat.map) extra.tex = true;
