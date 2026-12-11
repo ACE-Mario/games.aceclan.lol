@@ -152,6 +152,13 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
     String key() { String k = getConfig().getString("key", ""); return k == null ? "" : k.trim(); }
     HttpClient http() { return http; }
 
+    /** Where the Hangout map's Minecraft World door goes: the middle of the linked region, on top. */
+    Location regionSpawn() {
+        if (known == null || world == null) return null;
+        int x = ox + sx / 2, z = oz + sz / 2;
+        return new Location(world, x + 0.5, world.getHighestBlockYAt(x, z) + 1, z + 0.5);
+    }
+
     private void stop() {
         if (syncTask != null) syncTask.cancel();
         if (tickTask != null) tickTask.cancel();
@@ -524,6 +531,7 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
                     if (chatAck >= 0) showChat(ans.getAsJsonArray("chat"));
                     if (ans.has("chatAck")) chatAck = ans.get("chatAck").getAsLong();
                     if (ans.has("everyone") && ans.get("everyone").isJsonArray()) map.showPeople(ans.getAsJsonArray("everyone"));
+                    if (ans.has("tables") && ans.get("tables").isJsonArray()) map.tables(ans.getAsJsonArray("tables"));
                 }));
     }
 

@@ -776,13 +776,16 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
                 if (!text.equals(td.text())) td.text(text);
                 continue;
             }
-            TextDisplay td = w.spawn(new Location(w, x + 0.5, y + 1.6, z + 0.5), TextDisplay.class, d -> {
+            TextDisplay td = w.spawn(new Location(w, x + 0.5, y + 1.9, z + 0.5), TextDisplay.class, d -> {
                 d.addScoreboardTag(TAG);
                 d.text(text);
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setPersistent(false);
                 d.setShadowed(true);
-                d.setViewRange(0.5f);
+                d.setViewRange(0.3f);                // only when you're near it, so a row of machines isn't a wall of text
+                d.setBackgroundColor(org.bukkit.Color.fromARGB(150, 10, 8, 16));
+                d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
+                        new org.joml.Vector3f(1.3f, 1.3f, 1.3f), new org.joml.Quaternionf()));
             });
             labels.put(e.getKey(), td.getUniqueId());
         }
