@@ -4,7 +4,7 @@
   "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
     { "id": "lounge", "name": "Lounge", "v": "20261211cf", "hall": false },
-    { "id": "arcade", "name": "Arcade", "v": "20261209acr", "hall": false },
+    { "id": "arcade", "name": "Arcade", "v": "20261211arc", "hall": false },
     { "id": "trophies", "name": "Trophy Room", "v": "20261211cf", "hall": false },
     { "id": "casino", "name": "Casino", "v": "20261211cf", "hall": false },
     { "id": "hallway", "name": "Hallway", "v": "20261209h", "hall": false },

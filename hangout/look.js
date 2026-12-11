@@ -95,6 +95,7 @@ function footShadow(R, o) {
   m.position.set((box.min.x + box.max.x) / 2, 0.012, (box.min.z + box.max.z) / 2);
   m.renderOrder = -1;
   m.userData.noShadow = true;
+  m.userData.aceSkip = true;                          // the map export (Roblox, Minecraft) leaves soft shadows out
   m.raycast = () => {};
   R.root.add(m);
 }

@@ -14,6 +14,9 @@
 //    img: "<sha1>.png" in hangout/export/img/ (max 512 px), on flat textured shapes (thinnest side < 0.15 m) and
 //    texts: the picture/sign/screen as it looks in the Hangout; face: [nx,ny,nz] room-local normal it shows on;
 //    kind: "sign" (words), "picture" (painting, poster, photo) or "screen" (redraws itself: live boards, cabinet screens)
+//    or "tile" (a repeating pattern: carpet, wallpaper; tile: [repeats along the shape's longer side, along the other],
+//    tileSize: [metres per tile, same order]; put it on as a repeating texture, not stretched)
+//    part: 1 on boxes that together make up a model (sofas, chairs, plants: its shape in blocks, one set per colour)
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
 //    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
 //                                                    game = cabinet game id, table = casino room code
@@ -195,6 +198,9 @@ function exportRoom({ id, name, v }) {
   const H = window.hangout, { THREE } = H, R = H.room;
   const root = R.root;
   root.updateMatrixWorld(true);
+  // Animated screens are saved as one still: draw them all at the same moment, where the slow glows (PRESS START on
+  // the cabinets) are at full brightness, so no picture catches a screen half faded out.
+  for (const sc of R.screens || []) { try { sc.t = Math.PI / 4.4; sc.redraw(); } catch { /* */ } }
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const r3 = x => Math.round(x * 1000) / 1000;
   const r4 = x => Math.round(x * 10000) / 10000;
@@ -230,10 +236,10 @@ function exportRoom({ id, name, v }) {
   // A picture's PNG (max 512 px on the long side), once per image. Tiled textures (repeat > 1) and videos aren't pictures.
   const picKey = window.__acePicKey || (window.__acePicKey = new Map());
   const pics = {};
-  function pic(map) {
+  function pic(map, tiled) {
     const img = map && map.image;
     if (!img || (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement)) return null;
-    if (map.repeat && (map.repeat.x > 1.01 || map.repeat.y > 1.01)) return null;
+    if (!tiled && map.repeat && (map.repeat.x > 1.01 || map.repeat.y > 1.01)) return null;
     if (picKey.has(img)) { const k = picKey.get(img); if (k && !(k in pics) && window.__acePicUrl[k]) pics[k] = window.__acePicUrl[k]; return k; }
     let key = null;
     try {
@@ -304,6 +310,20 @@ function exportRoom({ id, name, v }) {
       const k = pic(mat.map);
       if (k) { o.img = k; o.face = facing(s, plane); o.kind = kindOf(mat.map); }
     }
+    // a repeating pattern (carpets, wallpaper, floorboards) on a flat floor or wall: the tile as a picture, and how many
+    // times it repeats across the shape's two long sides (tile: [along the wider side, along the other])
+    if (o.tex && !o.img && kind === "box" && Math.min(...s) < 0.15 && mat.map && mat.map.repeat &&
+      (mat.map.repeat.x > 1.01 || mat.map.repeat.y > 1.01)) {
+      const k = pic(mat.map, true);
+      if (k) {
+        o.img = k; o.face = facing(s, plane); o.kind = "tile";
+        const long = [...s].sort((a, b) => b - a);
+        // planes map u along their width (first size) and v along their height (second size)
+        const ru = mat.map.repeat.x, rv = mat.map.repeat.y;
+        o.tile = s[0] >= s[1] ? [r3(ru), r3(rv)] : [r3(rv), r3(ru)];
+        o.tileSize = [r3(long[0] / o.tile[0]), r3(long[1] / o.tile[1])];
+      }
+    }
     if (kind === "cyl" && params.radiusBottom !== params.radiusTop) o.rt = r3(params.radiusTop / Math.max(params.radiusBottom, 1e-4));
     if (o.o === 1) delete o.o;
     if (!o.e) delete o.e;
@@ -369,8 +389,95 @@ function exportRoom({ id, name, v }) {
     { const e = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); mm.decompose(e, q, sc);
       const d = [sz.x * sc.x, sz.y * sc.y, sz.z * sc.z].sort((a, b) => b - a);
       if (d[1] > 3) return; }
+    // a real model (sofas, armchairs, plants, lamps, speakers): blocks that follow its shape, not one box round it
+    if (voxels(mesh, m, mat)) return;
     emit("box", mm, { width: Math.max(sz.x, 0.01), height: Math.max(sz.y, 0.01), depth: Math.max(sz.z, 0.01) }, mat, { k2: "mesh" });
     shapes[shapes.length - 1].k = "mesh";
+  }
+  // A model as blocks: its triangles are drawn into a grid (about 14 cells on its longest side, never under 5 cm), the
+  // inside is filled, and the cells are merged into as few boxes as possible. Each part of a model (its fabric, its
+  // wood) is done on its own, so the colours stay where they were. Only the triangles a part really uses count (glTF
+  // parts often share one vertex list, so their bounding boxes are all the whole model). Kind "box", part: 1.
+  function voxels(mesh, m, mat) {
+    const g = mesh.geometry, pos = g.attributes.position;
+    if (!pos || pos.count < 12) return false;
+    m.decompose(P, Q, S);
+    const sc = [Math.abs(S.x), Math.abs(S.y), Math.abs(S.z)];
+    const idx = g.index, start = g.drawRange.start || 0;
+    const end = Math.min(idx ? idx.count : pos.count, g.drawRange.count === Infinity ? Infinity : start + g.drawRange.count);
+    const vi = i => (idx ? idx.getX(i) : i);
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = start; i < end; i++) {
+      const v = vi(i);
+      for (let a = 0; a < 3; a++) { const x = pos.getComponent(v, a); if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; }
+    }
+    if (!(hi[0] >= lo[0])) return false;
+    const key = sc.map(x => x.toFixed(3)).join(",") + "|" + start + "|" + end;
+    const cache = g.userData.aceVox || (g.userData.aceVox = {});
+    let boxes = cache[key];
+    if (!boxes) {
+      const world = [0, 1, 2].map(a => (hi[a] - lo[a]) * sc[a]);
+      let cell = Math.max(0.05, Math.max(...world) / 14);
+      for (let tries = 0; tries < 4 && !boxes; tries++, cell *= 1.35) boxes = carve(cell);
+      cache[key] = boxes || [];
+    }
+    if (!boxes || !boxes.length) return false;
+    for (const b of boxes) {
+      const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(b[0], b[1], b[2]));
+      emit("box", mm, { width: b[3], height: b[4], depth: b[5] }, mat, { part: 1 });
+    }
+    return true;
+
+    function carve(cell) {
+      const n = [0, 1, 2].map(a => Math.max(1, Math.min(40, Math.ceil((hi[a] - lo[a]) * sc[a] / cell - 1e-6))));
+      const cs = [0, 1, 2].map(a => Math.max((hi[a] - lo[a]) / n[a], 1e-6));    // a cell's size in the model's own units
+      const N = n[0] * n[1] * n[2], id = (x, y, z) => x + n[0] * (y + n[1] * z);
+      const full = new Uint8Array(N);
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), X = new THREE.Vector3();
+      const mark = p => {
+        const x = Math.min(n[0] - 1, Math.max(0, Math.floor((p.x - lo[0]) / cs[0])));
+        const y = Math.min(n[1] - 1, Math.max(0, Math.floor((p.y - lo[1]) / cs[1])));
+        const z = Math.min(n[2] - 1, Math.max(0, Math.floor((p.z - lo[2]) / cs[2])));
+        full[id(x, y, z)] = 1;
+      };
+      const span = (u, v) => Math.hypot((u.x - v.x) / cs[0], (u.y - v.y) / cs[1], (u.z - v.z) / cs[2]);
+      for (let i = start; i + 2 < end; i += 3) {
+        A.fromBufferAttribute(pos, vi(i)); B.fromBufferAttribute(pos, vi(i + 1)); C.fromBufferAttribute(pos, vi(i + 2));
+        const k = Math.min(200, Math.ceil(Math.max(span(A, B), span(B, C), span(C, A)) * 2) + 1);
+        for (let u = 0; u <= k; u++) for (let w = 0; w <= k - u; w++) {
+          const a = u / k, b = w / k;
+          X.set(A.x + (B.x - A.x) * a + (C.x - A.x) * b, A.y + (B.y - A.y) * a + (C.y - A.y) * b, A.z + (B.z - A.z) * a + (C.z - A.z) * b);
+          mark(X);
+        }
+      }
+      // fill the inside: every empty cell the outside can't reach
+      const out = new Uint8Array(N), stack = [];
+      const seed = (x, y, z) => { const j = id(x, y, z); if (!full[j] && !out[j]) { out[j] = 1; stack.push(j); } };
+      for (let x = 0; x < n[0]; x++) for (let y = 0; y < n[1]; y++) for (let z = 0; z < n[2]; z++)
+        if (x === 0 || y === 0 || z === 0 || x === n[0] - 1 || y === n[1] - 1 || z === n[2] - 1) seed(x, y, z);
+      while (stack.length) {
+        const j = stack.pop(), x = j % n[0], y = Math.floor(j / n[0]) % n[1], z = Math.floor(j / (n[0] * n[1]));
+        if (x > 0) seed(x - 1, y, z); if (x < n[0] - 1) seed(x + 1, y, z);
+        if (y > 0) seed(x, y - 1, z); if (y < n[1] - 1) seed(x, y + 1, z);
+        if (z > 0) seed(x, y, z - 1); if (z < n[2] - 1) seed(x, y, z + 1);
+      }
+      for (let j = 0; j < N; j++) if (!out[j]) full[j] = 1;
+      // merge: grow each box along x, then y, then z while every cell it takes is full and free
+      const used = new Uint8Array(N), boxes = [];
+      for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++) {
+        if (!full[id(x, y, z)] || used[id(x, y, z)]) continue;
+        let x1 = x; while (x1 + 1 < n[0] && full[id(x1 + 1, y, z)] && !used[id(x1 + 1, y, z)]) x1++;
+        const rowOk = (yy, zz) => { for (let xx = x; xx <= x1; xx++) if (!full[id(xx, yy, zz)] || used[id(xx, yy, zz)]) return false; return true; };
+        let y1 = y; while (y1 + 1 < n[1] && rowOk(y1 + 1, z)) y1++;
+        const layerOk = zz => { for (let yy = y; yy <= y1; yy++) if (!rowOk(yy, zz)) return false; return true; };
+        let z1 = z; while (z1 + 1 < n[2] && layerOk(z1 + 1)) z1++;
+        for (let zz = z; zz <= z1; zz++) for (let yy = y; yy <= y1; yy++) for (let xx = x; xx <= x1; xx++) used[id(xx, yy, zz)] = 1;
+        boxes.push([lo[0] + (x + x1 + 1) / 2 * cs[0], lo[1] + (y + y1 + 1) / 2 * cs[1], lo[2] + (z + z1 + 1) / 2 * cs[2],
+          (x1 - x + 1) * cs[0], (y1 - y + 1) * cs[1], (z1 - z + 1) * cs[2]]);
+        if (boxes.length > 90) return null;                 // too fine for this model: try bigger cells
+      }
+      return boxes;
+    }
   }
   function textsOf(mesh, m, mat) {
     const img = mat && mat.map && mat.map.image;
@@ -405,7 +512,7 @@ function exportRoom({ id, name, v }) {
   const people = new Set();
   root.traverse(o => { if (o.userData && (o.userData.avatar || o.userData.person)) o.traverse(x => people.add(x)); });
   root.traverse(o => {
-    if (!o.isMesh || people.has(o) || o.isSkinnedMesh) return;
+    if (!o.isMesh || people.has(o) || o.isSkinnedMesh || o.userData.aceSkip) return;   // aceSkip: soft floor shadows
     let vis = true;
     for (let p = o; p && p !== root; p = p.parent) if (p.visible === false) { vis = false; break; }
     if (!vis) return;
@@ -416,10 +523,14 @@ function exportRoom({ id, name, v }) {
     if (o.isInstancedMesh) {
       const im = new THREE.Matrix4();
       const s = o.userData.aceSrc || (o.geometry.parameters ? { type: o.geometry.type, params: o.geometry.parameters } : null);
+      const ic = new THREE.Color();
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, im);
         const mm = local.clone().multiply(im);
-        if (s) prim(s, mm, mat); else obb(o, mm, mat);
+        // per-instance colours (dance floor tiles, coloured batches): the tint times the instance's colour
+        let extra;
+        if (o.instanceColor) { o.getColorAt(i, ic); if (mat && mat.color) ic.multiply(mat.color); extra = { c: hex(ic) }; }
+        if (s) prim(s, mm, mat, extra); else obb(o, mm, mat);
       }
       return;
     }
