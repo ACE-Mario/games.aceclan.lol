@@ -77,9 +77,12 @@ class Blackjack(CasinoTable):
                 if self.here(room, holder) or s["bets"][want] or s["hands"][want]:
                     return "Someone's sitting there."
                 s["seats"][want] = None                      # they left: the seat's free
+            last = 0
             if seat is not None:
                 s["seats"][seat] = None
+                last, s["last"][seat] = s["last"][seat], 0
             s["seats"][want] = pid
+            s["last"][want] = last           # Rebet is your own last bet, not the last one made from this seat
             return None
         if action == "leave":
             if seat is None:
@@ -89,6 +92,7 @@ class Blackjack(CasinoTable):
             wallet.refund(pid, s["bets"][seat], game=self.id)
             s["bets"][seat] = 0
             s["seats"][seat] = None
+            s["last"][seat] = 0
             self._check_open(s)
             return None
         if seat is None:
@@ -310,7 +314,7 @@ class Blackjack(CasinoTable):
             s["bets"] = keep
             for i, pid in enumerate(s["seats"]):              # people who walked off lose their seat
                 if pid and not self.here(room, pid) and not s["bets"][i]:
-                    s["seats"][i] = None
+                    s["seats"][i], s["last"][i] = None, 0
             if any(s["bets"]):
                 s["phase"], s["ends"] = "bets", now + BET_SECONDS
             return True
