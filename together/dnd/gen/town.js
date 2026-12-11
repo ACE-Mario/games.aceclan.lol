@@ -420,7 +420,8 @@
           const pv = V - 3;
           for (let u = 0; u < U; u++) wallLocal(u, pv);
           for (let u0 = 0; u0 + 1 < U; u0 += 3) {
-            if (u0 + 2 < U) { wallLocal(u0 + 2, V - 2); wallLocal(u0 + 2, V - 1); }
+            // a divider, unless it would leave a one-square closet with no door at the end: that room gets it instead
+            if (u0 + 2 < U && u0 + 4 < U) { wallLocal(u0 + 2, V - 2); wallLocal(u0 + 2, V - 1); }
             doorLocal(u0, pv);
             pu("bed", u0 + 1, V - 1, (rotFace + 2) % 4);
             pu("chest", u0, V - 1);
