@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:00:40.961Z",
+ "made": "2026-12-11T07:35:14.369Z",
  "rooms": [
   {
    "id": "lounge",
@@ -57,7 +57,7 @@
   {
    "id": "casino",
    "name": "Casino",
-   "shapes": 693,
+   "shapes": 1152,
    "bounds": {
     "min": [
      -14.4,
