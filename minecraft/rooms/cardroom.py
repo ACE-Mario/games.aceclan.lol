@@ -42,19 +42,20 @@ for z in PIL_Z:
         r.fill(x, 1, z, x, 9, z, "stripped_dark_oak_log")
         sconce(x, z, dx, 0)
 
-# ceiling beams joining the pilasters, light blocks between them for even warm light
+# ceiling beams joining the pilasters
 for x in PIL_X:
     r.fill(x, 9, 1, x, 9, D - 2, "stripped_dark_oak_log[axis=z]")
 for z in (6, 17, 28):
     r.fill(1, 9, z, W - 2, 9, z, "stripped_dark_oak_log[axis=x]")
-for x in (4, 13, 23, 33, 42):
-    for z in (4, 11, 22, 31):
-        r.set(x, 8, z, "light[level=11]")
+LIGHTS = [(x, z) for x in range(3, W - 2, 4) for z in range(3, D - 2, 4)]
 
 # ---- Door south to the Hallway, with a red runner up the middle -----------------------------------------------------
 r.fill(MID - 1, 1, 2, MID + 1, 1, D - 2, "red_carpet")
 r.fill(MID - 1, 1, 2, MID - 1, 1, D - 2, "black_carpet"); r.fill(MID + 1, 1, 2, MID + 1, 1, D - 2, "black_carpet")
 r.door("south", at=MID, to="hallway", frame="dark_oak_log")
+# The map leaves a gap of open sky between rooms, so back the doorway with a dark passage: you walk into it and the
+# door takes you to the Hallway (it fires within ~1.4 blocks of the wall), and nobody sees sky through it.
+r.fill(MID - 1, 1, D - 1, MID + 1, 4, D - 1, "black_concrete")
 
 
 def rug(x1, z1, x2, z2, inner, edge="black_carpet"):
@@ -102,11 +103,14 @@ def poker_table(cx, cz, n):
     r.set(cx - 1, 2, cz, "heavy_weighted_pressure_plate"); r.set(cx + 1, 2, cz, "light_weighted_pressure_plate")  # the pot
     r.use(cx, 1, cz, game="poker", label=f"Poker table {n}")
     pendant(cx - 2, cz); pendant(cx + 2, cz)
-    framed_screen(cx - 1, 6, 1, 3, 2, game="poker")
+    # ACE Link matches a screen's game= to the FIRST live table of that game, which is always Poker table 1. So only
+    # table 1's screen follows "poker"; table 2's shows the room's tables (Poker table 2 with its seats is listed there).
+    framed_screen(cx - 1, 6, 1, 3, 2, game="poker" if n == 1 else None)
 
 
 # ---- Canasta tables (south): square felt for four, decoration only ---------------------------------------------------
 def canasta_table(cx, cz, n, wall_x, facing):
+    """wall_x: the wall block the label goes on (words sit flat on its face)."""
     rug(cx - 4, cz - 4, cx + 4, cz + 4, "green_carpet", edge="brown_carpet")
     for x in range(cx - 2, cx + 3):
         for z in range(cz - 2, cz + 3):
@@ -122,8 +126,8 @@ def canasta_table(cx, cz, n, wall_x, facing):
 
 poker_table(13, 11, 1)
 poker_table(W - 1 - 13, 11, 2)
-canasta_table(13, 25, 1, 1, "east")
-canasta_table(W - 1 - 13, 25, 2, W - 2, "west")
+canasta_table(13, 25, 1, 0, "east")
+canasta_table(W - 1 - 13, 25, 2, W - 1, "west")
 
 # ---- Main board: big live screen in the middle of the north wall ---------------------------------------------------
 framed_screen(MID - 2, 8, 1, 5, 3)
@@ -140,7 +144,7 @@ r.fill(3, 0, 14, 3, 0, 20, "polished_blackstone_bricks")      # hearth
 r.fill(3, 3, 14, 3, 3, 20, "dark_oak_slab[type=top]")         # mantel
 r.set(3, 4, 15, "white_candle[candles=3,lit=true]"); r.set(3, 4, 19, "white_candle[candles=3,lit=true]")
 r.set(3, 4, 17, "red_candle[candles=2,lit=true]")
-r.text(3, 6, 17, "♠ ♥ ♣ ♦", facing="east", size=0.8, colour="#efe6d2")
+r.text(2, 6, 17, "♠ ♥ ♣ ♦", facing="east", size=0.8, colour="#efe6d2")
 r.fill(4, 1, 14, 6, 1, 20, "brown_carpet")
 for z in (15, 19):                                            # armchairs facing the fire
     r.set(5, 1, z, "spruce_stairs[facing=east,half=bottom]")
@@ -165,7 +169,7 @@ BOTTLES = ("green_candle", "brown_candle", "lime_candle", "orange_candle", "red_
 for i, z in enumerate(range(13, 22)):
     r.set(W - 2, 3, z, f"{BOTTLES[i % 6]}[candles={1 + i % 3},lit=false]")
     r.set(W - 2, 6, z, f"{BOTTLES[(i + 3) % 6]}[candles={1 + (i + 1) % 3},lit=false]")
-r.text(W - 2, 7, 17, "Bar", facing="west", size=0.8, colour="#d8b46a")
+r.text(W - 1, 7, 17, "Bar", facing="west", size=0.8, colour="#d8b46a")
 for z in (14, 17, 20):
     r.set(BX - 1, 1, z, "dark_oak_fence"); r.set(BX - 1, 2, z, "red_carpet")            # stools
     r.seat(BX - 1, 2, z, "east")
@@ -178,11 +182,16 @@ def bookcase(x1, z1, x2, z2):
 bookcase(2, 1, 6, 1); bookcase(1, 2, 1, 5)
 bookcase(W - 7, 1, W - 3, 1); bookcase(W - 2, 2, W - 2, 5)
 bookcase(8, D - 2, 17, D - 2); bookcase(W - 18, D - 2, W - 9, D - 2)
-r.text(12, 7, D - 2, ["ACE", "Card Room · est. 2026"], facing="north", size=0.9, colour="#d8b46a")
+r.text(12, 7, D - 1, ["ACE", "Card Room · est. 2026"], facing="north", size=0.9, colour="#d8b46a")
 for x in (MID - 3, MID + 3):
     r.set(x, 1, D - 3, "potted_flowering_azalea_bush")
 for x, z in ((2, D - 3), (W - 3, D - 3), (2, 30), (W - 3, 30)):
     r.set(x, 1, z, "potted_fern")
+
+# ---- Even light: invisible light blocks at y = 4, every 4 blocks, wherever there's air (lanterns alone leave dark gaps)
+for x, z in LIGHTS:
+    if r.get(x, 4, z) == "minecraft:air":
+        r.set(x, 4, z, "light[level=14]")
 
 r.spawn(MID - 3, 1, 31, facing="north")              # beside the runner (carpet counts as a block)
 r.save()
