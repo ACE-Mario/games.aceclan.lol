@@ -31,7 +31,7 @@ import time
 MENU_GAMES = ["poker", "trivia", "bigboard", "summit", "crown", "bingo",
               "holdem", "blackjack", "roulette", "wheel", "baccarat", "craps", "slots", "videopoker",
               "canasta", "dice", "snakes", "cryptic",
-              "spin", "hunted", "longshot", "spotlight", "whoami"]
+              "spin", "hunted", "longshot", "spotlight", "whoami", "town"]
 BLURB = {
     "poker": "Texas hold'em for points with your friends.",
     "trivia": "Multiple choice against the clock.",
@@ -48,6 +48,7 @@ BLURB = {
     "longshot": "The rarest right answer scores lowest and wins.",
     "spotlight": "Your own subject, one at a time in the chair.",
     "whoami": "Ask yes or no questions to work out your card.",
+    "town": "Secret roles: find the wolves before they find you.",
 }
 SUITS = {"s": ("♠", "black"), "h": ("♥", "red"), "d": ("♦", "red"), "c": ("♣", "black")}
 CHIPS = [1, 5, 25, 100, 500, 1000]
@@ -1733,6 +1734,150 @@ def _whoami_lobby(p):
                     "Leader")]
 
 
+# ---- Town of ACE (town.py): secret roles, night powers, day votes, trials ---------------------------
+TOWN_PHASE = {"night": "Night", "dawn": "Dawn", "day": "Day", "defence": "Trial: the defence",
+              "judgement": "Trial: guilty or innocent?", "verdict": "The verdict", "hunter": "The Hunter's last shot"}
+TOWN_TONE = {"town": "go", "wolves": "bad", "neutral": "win"}
+
+
+def _town(p, title):
+    people = p.get("people") or []
+    by_seat = {q.get("seat"): q for q in people}
+    nm = lambda i: (by_seat.get(i) or {}).get("name", "Someone")
+    me = p.get("mySeat")
+    ph = p.get("phase") or ""
+    day = p.get("day") or 1
+    role = p.get("role") or {}
+    alive = bool(p.get("alive"))
+    rnames = p.get("roleNames") or {}
+    accused = p.get("accused")
+    living = [q for q in people if q.get("alive")]
+    secs = []
+    sub = f"{TOWN_PHASE.get(ph, ph.capitalize())}" + (f" {day}" if ph in ("night", "day") else "")
+
+    if role:
+        secs.append(text(f"You are the {role.get('name', '?')}. {role.get('goal', '')}", TOWN_TONE.get(role.get("team"), "")))
+        if role.get("about"):
+            secs.append(text(role["about"], "dim"))
+    elif me is None:
+        secs.append(text("You're watching. Roles stay secret until the game ends.", "dim"))
+    if me is not None and not alive:
+        secs.append(text("You're dead. You can still talk with the other dead.", "bad"))
+    notes = [n for n in (p.get("notes") or []) if n.get("kind") != "role" and (n.get("day") or 0) >= day - 1][-3:]
+    for n in notes:
+        secs.append(text(n.get("text", ""), "go" if n.get("kind") == "good" else "bad" if n.get("kind") == "bad" else ""))
+
+    if ph == "night":
+        if p.get("canAct") and role.get("verb"):
+            pick = p.get("myTarget")
+            verb = role["verb"]
+            pack = {w.get("seat"): w.get("pick") for w in p.get("pack") or []}
+            b = []
+            for i in p.get("targets") or []:
+                wanted = [nm(w) for w, t in pack.items() if t == i and w != me]
+                b.append(btn(f"{verb} {nm(i)}" + (f" ({', '.join(wanted)})" if wanted else ""),
+                             {"type": "act", "target": i}, "go" if pick == i else ""))
+            if pick is not None:
+                b.append(btn("Change my mind", {"type": "act", "target": None}, "dim"))
+            secs.append(buttons(b, f"{verb} who tonight?" + (f" Picked: {nm(pick)}" if pick is not None else "")))
+            sub = f"Your turn: {verb.lower()} someone" if pick is None else f"Night {day}: {verb.lower()} {nm(pick)}"
+        elif alive:
+            secs.append(text("The town is asleep. Wait for the morning.", "dim"))
+    elif ph == "dawn":
+        dead = p.get("lastNight") or []
+        secs.append(text("Nobody died in the night." if not dead else
+                         ", ".join(nm(i) for i in dead) + (" was" if len(dead) == 1 else " were") + " found dead this morning.",
+                         "go" if not dead else "bad"))
+    elif ph == "day":
+        need = p.get("need") or 0
+        my_vote = p.get("myVote")
+        secs.append(text(f"Talk it over, then vote someone onto trial ({need} votes needed). "
+                         f"Trials left today: {max(0, (p.get('maxTrials') or 3) - (p.get('trials') or 0))}.", "dim"))
+        if alive:
+            b = [btn(f"{q['name']} ({q.get('votes', 0)}/{need})", {"type": "vote", "target": q["seat"]},
+                     "bad" if my_vote == q["seat"] else "")
+                 for q in living if q.get("seat") != me]
+            b.append(btn(f"Skip the day ({p.get('skipVotes', 0)}/{need})", {"type": "vote", "target": "skip"},
+                         "go" if my_vote == "skip" else ""))
+            if my_vote is not None:
+                b.append(btn("Take my vote back", {"type": "vote", "target": None}, "dim"))
+            secs.append(buttons(b, "Put someone on trial"))
+            if my_vote is None:
+                sub = f"Your turn: vote (day {day})"
+            if role.get("id") == "mayor" and p.get("mayorSeat") != me:
+                secs.append(buttons([btn("Reveal yourself as the Mayor", {"type": "reveal"}, "win")]))
+    elif ph in ("defence", "judgement"):
+        who = "You are" if accused == me else f"{nm(accused)} is"
+        secs.append(text(f"{who} on trial at the gallows.", "bad"))
+        if ph == "judgement" and alive and accused != me:
+            j = p.get("myJudge")
+            secs.append(buttons([btn("Guilty", {"type": "judge", "vote": "guilty"}, "bad" if j == "guilty" else ""),
+                                 btn("Innocent", {"type": "judge", "vote": "innocent"}, "go" if j == "innocent" else ""),
+                                 btn("Abstain", {"type": "judge", "vote": None}, "dim", off=j is None)],
+                                f"Your verdict ({p.get('judged', 0)} voted)"))
+            if j is None:
+                sub = "Your turn: guilty or innocent?"
+        if role.get("id") == "mayor" and alive and p.get("mayorSeat") != me:
+            secs.append(buttons([btn("Reveal yourself as the Mayor", {"type": "reveal"}, "win")]))
+    elif ph == "verdict" and p.get("lastJudge"):
+        lj = p["lastJudge"]
+        secs.append(text(f"{nm(lj.get('seat'))} was " + ("executed" if lj.get("dead") else "spared") +
+                         f", {lj.get('guilty', 0)} guilty to {lj.get('innocent', 0)} innocent.", "bad" if lj.get("dead") else "go"))
+    elif ph == "hunter":
+        if p.get("hunter") == me and me is not None:
+            secs.append(buttons([btn(f"Shoot {q['name']}", {"type": "hunt", "target": q["seat"]}, "bad")
+                                 for q in living if q.get("seat") != me], "Your last shot"))
+            sub = "Your turn: take someone with you"
+        else:
+            secs.append(text(f"{nm(p.get('hunter'))} was the Hunter and gets one last shot.", "bad"))
+
+    def status(q):
+        if not q.get("alive"):
+            r = rnames.get(q.get("role"), "")
+            return "dead" + (f", {r}" if r else "")
+        bits = []
+        if q.get("seat") == accused and ph in ("defence", "judgement"):
+            bits.append("on trial")
+        if q.get("role") and q.get("seat") != me:
+            bits.append(rnames.get(q["role"], q["role"]))
+        if q.get("mayor") and "Mayor" not in bits:
+            bits.append("Mayor")
+        if ph == "day" and q.get("votes"):
+            bits.append(f"{q['votes']} vote{'s' if q['votes'] != 1 else ''}")
+        return ", ".join(bits)
+    secs.append(rows("The town", [row(f"{q.get('seat', 0) + 1}. {q.get('name', 'Someone')}" + (" (you)" if q.get("seat") == me else ""),
+                                      status(q), hl=q.get("seat") == me, dim=not q.get("alive")) for q in people]))
+
+    chans = p.get("chans") or ["town"]
+    if me is not None and not alive:
+        ch = "dead"
+    elif ph == "night" and "wolves" in chans and alive:
+        ch = "wolves"
+    else:
+        ch = "town"
+    lines = [m for m in (p.get("chat") or []) if m.get("ch") == ch][-5:]
+    if lines:
+        secs.append(rows({"town": "Town talk", "wolves": "The pack", "dead": "The dead"}[ch],
+                         [row((m.get("name") + ": " if m.get("name") else "") + str(m.get("text", "")), "",
+                              dim=m.get("kind") == "sys") for m in lines]))
+    if ch != "town" or ph != "night" or me is None:
+        if me is not None:
+            secs.append(buttons([btn("Say something", {"type": "chat", "ch": ch}, ask=ask_text("text", "Say"))]))
+    return {"title": title, "sub": sub, "timer": p.get("remaining"), "sections": secs}
+
+
+
+def _town_end(p):
+    """After a game: who was what (the game's view shows every role once it's over)."""
+    if not p.get("over"):
+        return []
+    names = p.get("roleNames") or {}
+    people = p.get("people") or []
+    if not people:
+        return []
+    return [rows("Who was who", [row(q.get("name", "Someone"), names.get(q.get("role"), "?") + ("" if q.get("alive") else ", dead"),
+                                     hl=q.get("seat") == p.get("mySeat"), dim=not q.get("alive")) for q in people])]
+
 BUILDERS = {
     "poker": seated(_poker), "trivia": seated(_trivia), "bigboard": seated(_bigboard), "summit": seated(_summit),
     "crown": seated(_crown), "bingo": _bingo, "holdem": _holdem, "blackjack": _blackjack, "roulette": _roulette,
@@ -1740,6 +1885,7 @@ BUILDERS = {
     "canasta": seated(_canasta), "dice": seated(_dice), "snakes": seated(_snakes), "cryptic": seated(_cryptic),
     "spin": _show(_spin), "hunted": _show(_hunted, _hunted_lobby), "longshot": _show(_longshot),
     "spotlight": _show(_spotlight, _spotlight_lobby), "whoami": _show(_whoami, _whoami_lobby),
+    "town": _show(_town, _town_end),
 }
 # A status line that means "it's on you now": outside servers use menu["turn"] to call the player back to the game
 # (a sound and a flashing button on Roblox) when they've closed the menu to walk around.
@@ -1748,7 +1894,8 @@ YOUR_MOVE = re.compile(r"^(Your turn|Pick a clue|You buzzed|Buzzers open|Answer 
 TITLES = {"poker": "Ace Poker Night", "trivia": "Clan Trivia", "bigboard": "ACE Big Board", "summit": "ACE Summit",
           "crown": "ACE Crown Quest", "bingo": "ACE Bingo", "canasta": "Canasta", "dice": "ACE Dice",
           "snakes": "Snakes & Ladders", "cryptic": "ACE Cryptic",
-          "spin": "ACE Spin & Solve", "hunted": "ACE Hunted", "longshot": "ACE Long Shot", "spotlight": "ACE Spotlight", "whoami": "ACE Who Am I?"}
+          "spin": "ACE Spin & Solve", "hunted": "ACE Hunted", "longshot": "ACE Long Shot", "spotlight": "ACE Spotlight", "whoami": "ACE Who Am I?",
+          "town": "Town of ACE"}
 
 
 def build(p):

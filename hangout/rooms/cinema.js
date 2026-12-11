@@ -205,8 +205,8 @@ const POSTERS = [
 ];
 
 function poster(kit, p, brass, i) {
-  const x = p.side * (12 - 0.16), ry = -p.side * Math.PI / 2, y = 5.0;
-  kit.box({ x: p.side * (12 - 0.1), z: p.z, y: y - 1.25, w: 0.08, d: 1.9, h: 2.5, material: brass, shadow: false });
+  const x = p.side * (12 - 0.1), ry = -p.side * Math.PI / 2, y = 5.0;          // flat on the wall, not 6 cm off it
+  kit.box({ x: p.side * (12 - 0.04), z: p.z, y: y - 1.25, w: 0.08, d: 1.9, h: 2.5, material: brass, shadow: false });
   kit.canvas({ w: 1.7, h: 2.3, px: 340, x, y, z: p.z, ry, lit: true, draw(ctx, w, h) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, p.a); g.addColorStop(1, "#0c0806");
@@ -228,8 +228,8 @@ function poster(kit, p, brass, i) {
 
 // The Now Showing case by the door: what's on and what's next; E in front of it to choose.
 function nowShowing(kit, screen, brass) {
-  const x = -12 + 0.175, z = -4.9, ry = Math.PI / 2, y = 1.95;
-  kit.box({ x: -12 + 0.1, z, y: y - 1.3, w: 0.12, d: 1.9, h: 2.6, material: brass, shadow: false });
+  const x = -12 + 0.135, z = -4.9, ry = Math.PI / 2, y = 1.95;                  // the case sits on the wall
+  kit.box({ x: -12 + 0.06, z, y: y - 1.3, w: 0.12, d: 1.9, h: 2.6, material: brass, shadow: false });
   kit.canvas({ w: 1.7, h: 2.4, x, y, z, ry, px: 340, fps: 1, draw(ctx, w, h) {
     ctx.fillStyle = "#140c08"; ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = "#c9a15a"; ctx.lineWidth = 5; ctx.strokeRect(10, 10, w - 20, h - 20);
@@ -253,8 +253,8 @@ function nowShowing(kit, screen, brass) {
     if (q.length > 2) { ctx.fillStyle = "#e8c98e"; ctx.fillText(`+${q.length - 2} more in the queue`, w / 2, 390); }
     ctx.fillStyle = "#c9a15a"; ctx.font = "700 20px system-ui"; ctx.fillText("Press E to choose", w / 2, h - 40);
   } });
-  kit.box({ x: -12 + 0.16, z, y: y + 1.28, w: 0.2, d: 1.0, h: 0.06, material: brass, shadow: false });      // the little lamp over it
-  kit.box({ x: -12 + 0.32, z, y: y + 1.22, w: 0.12, d: 0.9, h: 0.04, material: kit.glow("#ffe0a8", 0.8), shadow: false });
+  kit.box({ x: -12 + 0.1, z, y: y + 1.28, w: 0.2, d: 1.0, h: 0.06, material: brass, shadow: false });       // the little lamp over it
+  kit.box({ x: -12 + 0.25, z, y: y + 1.24, w: 0.12, d: 0.9, h: 0.04, material: kit.glow("#ffe0a8", 0.8), shadow: false });
   if (!EXPORT) kit.use({ x: -12 + 1.3, z, r: 1.5, label: "Choose what's on", onUse: () => screen.openPicker() });
 }
 

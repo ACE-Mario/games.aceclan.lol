@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T12:23:36.198Z",
+ "made": "2026-12-11T12:24:58.534Z",
  "rooms": [
   {
    "id": "lounge",
@@ -210,17 +210,17 @@
   {
    "id": "townsquare",
    "name": "Town of ACE Square",
-   "shapes": 1895,
+   "shapes": 2067,
    "bounds": {
     "min": [
-     -210,
-     -190,
-     -210
+     -95,
+     -0.04,
+     -95
     ],
     "max": [
-     210,
-     190,
-     210
+     95,
+     11.2,
+     95
     ]
    }
   },
