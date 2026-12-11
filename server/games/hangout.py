@@ -34,6 +34,12 @@ try:
 except ImportError:                               # pragma: no cover
     pc_player = None
 
+try:
+    from worlds import outside_people as worlds_people   # server/worlds.py: Minecraft / Roblox people in the Hangout
+except ImportError:                               # pragma: no cover
+    def worlds_people(room):
+        return []
+
 AREA = re.compile(r"^[a-z0-9-]{1,24}$")
 GAME = re.compile(r"^[a-z]{2,16}$")
 ROOM_CODE = re.compile(r"^[A-Za-z0-9_:.-]{4,80}$")
@@ -124,7 +130,7 @@ class Hangout:
             if not text:
                 return "Type something first."
             s["chats"] += 1
-            s["chat"].append({"n": s["chats"], "id": pid, "by": me["name"], "text": text, "area": me.get("area"), "at": time.time()})
+            s["chat"].append({"n": s["chats"], "id": pid, "by": me["name"], "text": text, "area": me.get("area"), "src": "web", "at": time.time()})
             del s["chat"][:-30]
             return None
         if action == "launch":
@@ -337,12 +343,17 @@ class Hangout:
             if AREA.match(area):
                 me["area"] = area
             me["pos"] = pos
+            me["m"] = round(_num(data.get("m"), 0, 2.5), 1) if data.get("m") else 0
+            me["y"] = round(_num(data.get("y"), 0, 5), 2)
             # m: 0 still, 1 walking, up to 2.5 running. k: 1 in the air, 2 crouching, 4 going up (for the animations)
             return {"t": "mv", "id": pid, "p": pos, "a": me["area"], "m": round(_num(data.get("m"), 0, 2.5), 1) if data.get("m") else 0,
                     "k": int(_num(data.get("k"), 0, 7)), "y": round(_num(data.get("y"), 0, 5), 2)}
         if t == "emo":
             e = str(data.get("e", ""))
-            return {"t": "emo", "id": pid, "e": e} if e in EMOTES else None
+            if e not in EMOTES:
+                return None
+            me["emo"] = [e, (me.get("emo") or [None, 0])[1] + 1]      # for Minecraft / Roblox (server/worlds.py)
+            return {"t": "emo", "id": pid, "e": e}
         if t == "sig":                                    # WebRTC offer/answer/candidate for one other player
             to = str(data.get("to", ""))
             if to == pid or to not in room.players or _size(data.get("d")) > MAX_SIGNAL:
@@ -365,7 +376,7 @@ class Hangout:
         return {
             "people": [{"id": q, "name": p["name"], "online": bool(p["sids"]), "look": p.get("look") or {},
                         "area": p.get("area") or "lounge", "pos": p.get("pos"), "voice": bool(p.get("voice"))}
-                       for q, p in room.players.items() if not p.get("bot")],
+                       for q, p in room.players.items() if not p.get("bot")] + worlds_people(room),
             "launch": launch,
             "chat": [{k: v for k, v in c.items() if k != "at"} | {"ago": round(now - c["at"], 1)} for c in s["chat"][-20:]],
             "screens": {a: {"queue": sc["queue"], "playing": sc["playing"], "pos": round(sc["pos"], 3), "at": sc["at"],

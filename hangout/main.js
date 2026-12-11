@@ -3,14 +3,14 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261209d";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211cf";
-import { dressLook } from "./look.js?v=20261211cf";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211cg";
+import { dressLook } from "./look.js?v=20261211cg";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211cf";
+const V = "20261211cg";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -71,7 +71,7 @@ const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright se
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
   areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockN: 0, hidden: new Set(), built: new Map(), area: null, R: null,
-  people: new Map(), socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
+  people: new Map(), tables: [], socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
   links: new Map(), paused: false, hooks: { area: [], frame: [], state: [] },
 };
@@ -92,6 +92,11 @@ const engine = {
   isHidden: game => S.hidden.has(game),
   launch: (game, title) => launch(game, title),
   watch: (game, room) => { if (/^[a-z]+$/.test(game) && /^[A-Z]{4}$/.test(room)) goToGame(game, room, false, true); },
+  /** Take a seat in a game that's on (a live table): opens it over the Hangout like a cabinet game. */
+  sit: (game, room) => { if (/^[a-z]+$/.test(game) && /^[A-Z]{4}$/.test(room)) goToGame(game, room, false, false); },
+  /** Games being played right now in any world (Hangout, Minecraft, Roblox) for a game id: [{room, seats, watchers,
+   *  inGame, status}] (server/worlds.py, fetched every few seconds). */
+  liveTables: game => S.tables.filter(t => t.game === game && t.room && t.seats.length),
   sendCustom(area, k, d) { if (S.connected && area === S.area) S.socket.emit("live", { t: "x", k, d }); },
   me: () => ({ id: me.id, name: me.name, look }),
   peopleIn: area => [...S.people.values()].filter(p => p.online && p.area === area).map(p => ({ id: p.id, name: p.name, look: p.look, x: p.cur.x, z: p.cur.z })),
@@ -804,7 +809,8 @@ function onState(s) {
     if (o.online && !p.online) voice?.drop(p.id);
     o.online = p.online;
     o.avatar.setLook(p.look);
-    o.avatar.setName(p.name);
+    o.avatar.setName(p.src ? `${p.name} · ${WORLD_TAG[p.src] || p.src}` : p.name);
+    o.src = p.src || null;
     if (p.pos && !o.placed) { o.placed = true; Object.assign(o.cur, { x: p.pos[0], z: p.pos[1], f: p.pos[2] }); Object.assign(o.target, o.cur); }
   }
   for (const [id, o] of S.people) if (!ids.has(id)) { scene.remove(o.avatar.group); gfx.unhide(o.avatar.group); o.avatar.dispose(); S.people.delete(id); voice?.drop(id); }
@@ -822,6 +828,19 @@ function onState(s) {
   drawPeople();
   S.hooks.state.forEach(fn => safe(fn, s));
 }
+
+// People in the clan's Minecraft server and the ACE Roblox experience show here too (server/worlds.py), with a tag.
+const WORLD_TAG = { mc: "Minecraft", rbx: "Roblox" };
+const WORLD_AREA = { minecraft: "Minecraft", roblox: "Roblox" };
+async function pollTables() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch(Live.SERVER + "/api/worlds/tables", { cache: "no-store" });
+    if (r.ok) S.tables = (await r.json()).tables || [];
+  } catch { /* the games server is offline: keep what we had */ }
+}
+pollTables();
+setInterval(pollTables, 5000);
 
 function onLive(d) {
   if (!d || typeof d !== "object") return;
@@ -1077,8 +1096,9 @@ function showChat(c) {
   if (who && c.area === S.area) who.avatar.say(c.text);
   const log = $("chatLog");
   const line = document.createElement("p");
-  const where = c.area !== S.area ? ` <i>(${esc(engine.areaName(c.area))})</i>` : "";
-  line.innerHTML = `<b>${esc(c.by)}</b>${where} ${esc(c.text)}`;
+  const where = c.area !== S.area ? ` <i>(${esc(WORLD_AREA[c.area] || engine.areaName(c.area))})</i>` : "";
+  const tag = c.src && WORLD_TAG[c.src] ? `<span class="world-tag ${esc(c.src)}">${WORLD_TAG[c.src]}</span> ` : "";
+  line.innerHTML = `${tag}<b>${esc(c.by)}</b>${where} ${esc(c.text)}`;
   log.appendChild(line);
   while (log.children.length > 6) log.firstChild.remove();
   setTimeout(() => line.classList.add("old"), 12000);
@@ -1096,8 +1116,8 @@ $("emoteBtn").addEventListener("click", () => $("emotes").classList.toggle("open
 function drawPeople() {
   const list = [...S.people.values()].filter(p => p.online);
   $("peopleCount").textContent = list.length + 1;
-  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="go-btn" data-goto="${esc(id)}" title="Go to them">Go</button>`}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}</li>`;
-  $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.name, p.area, p.voice, false, p.id)).join("");
+  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(WORLD_AREA[area] ? "In " + WORLD_AREA[area] : engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="go-btn" data-goto="${esc(id)}" title="Go to them">Go</button>`}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}</li>`;
+  $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.src ? `${p.name} (${WORLD_TAG[p.src] || p.src})` : p.name, p.area, p.voice, false, p.id)).join("");
 }
 $("peopleBtn").addEventListener("click", () => $("peoplePanel").classList.toggle("open"));
 $("peopleList").addEventListener("click", e => {
