@@ -156,6 +156,7 @@
 
 /* ---- Inside Discord (activity.js): the "In this call" panel ---------------------------------- */
 .in-discord .sitebar nav { display: none; }
+.in-discord .sitebar .ace { pointer-events: none; }   /* the logo link would leave the activity */
 .call { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--line, #2a2f3a); border-radius: 12px; background: rgba(255,255,255,.03); }
 .call h3 { margin: 0 0 8px; font-size: 1rem; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .call-state { font-weight: 400; font-size: .85rem; color: var(--muted, #9aa3b2); }
