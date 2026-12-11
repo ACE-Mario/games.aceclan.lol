@@ -321,6 +321,8 @@ class Agents:
         if action == "end_turn":
             if team != s["turn"]:
                 return f"It's {NAMES[s['turn']]}'s turn."
+            if not s["clue"]:                             # a turn always gets a clue first (the clock passes it if not)
+                return "Wait for your spymaster's clue."
             self._remember(s)
             self._pass_turn(s, f"{name} ended {NAMES[team]}'s turn.")
             return None

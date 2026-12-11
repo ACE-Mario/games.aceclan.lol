@@ -385,6 +385,7 @@ class CaseFiles(SeatedGame):
             "case": {k: case[k] for k in ("id", "no", "title", "tagline", "setting", "intro", "question", "colour",
                                           "suspects", "how", "why", "difficulty")},
             "hand": hand, "board": board, "table": table, "limit": s["limit"], "used": len(s["pinned"]),
+            "open": s["limit"] >= sum(len(h) for h in s["hands"]),
             "leads": [{"id": l["id"], "title": l["title"], "opened": l["id"] in lead_ids,
                        "by": names.get(lead_ids.get(l["id"]), "") if l["id"] in lead_ids else ""}
                       for l in case.get("leads", [])],
