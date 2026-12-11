@@ -63,8 +63,8 @@ final class ScreenArt {
 
     /** A live screen: a whole picture redrawn now and then, its tiles take their piece. */
     static final class Live {
-        String key, room, game;
-        int w, h;
+        String key, room, game, feed;     // feed: "history-month" / "history-year" (HistoryBoards), slot: which one
+        int w, h, slot;
         BufferedImage image;
         long version;
     }
@@ -176,6 +176,8 @@ final class ScreenArt {
                 l.key = room.id + ":" + lives.size();
                 l.room = room.id;
                 l.game = s.has("game") ? s.get("game").getAsString() : null;
+                l.feed = s.has("feed") ? s.get("feed").getAsString() : null;
+                l.slot = s.has("slot") ? s.get("slot").getAsInt() : 0;
                 l.w = w; l.h = h;
                 lives.add(l);
                 liveKey = l.key;
@@ -279,12 +281,26 @@ final class ScreenArt {
     }
 
     // ---- Live screens ------------------------------------------------------------------------------------------------
+    JsonObject history;                   // /api/hangout/lookup/history, for the History Hall's screens
+
+    void history(JsonObject h) { if (h != null && h.has("months")) history = h; }
+
+    /** Some screen draws the clan's history (so the map asks the games server for it now and then). */
+    boolean wantsHistory() {
+        for (Live l : lives) if (HistoryBoards.handles(l.feed)) return true;
+        return false;
+    }
+
     /** Redraw every live screen from who's where and the live tables (every few seconds). */
     void refresh(Map<String, List<String>> peopleByRoom, JsonArray tables, Map<String, String> roomNames) {
         for (Live l : lives) {
             List<String> lines = new ArrayList<>();
             String title;
-            if (l.game != null) {
+            List<String> board = HistoryBoards.handles(l.feed) ? HistoryBoards.board(history, l.feed, l.slot) : null;
+            if (board != null) {
+                title = board.get(0);
+                lines.addAll(board.subList(1, board.size()));
+            } else if (l.game != null) {
                 JsonObject best = null;
                 for (JsonElement el : tables == null ? new JsonArray() : tables) {
                     JsonObject t = el.getAsJsonObject();
