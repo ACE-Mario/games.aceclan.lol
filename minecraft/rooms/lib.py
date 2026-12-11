@@ -20,6 +20,8 @@ import json
 import os
 import re
 
+from blocks import fix as _fix_block
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 AIR = "minecraft:air"
 FACES = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
@@ -33,6 +35,19 @@ BIG_ROOMS = {"townsquare": 96, "studio": 72, "hallway": 96}       # a few rooms 
 def _b(name):
     name = str(name).strip()
     return name if name.startswith("minecraft:") else "minecraft:" + name
+
+
+_seen = {}
+
+
+def _checked(state):
+    """Check a block state against Minecraft 26.x (blocks.py), fixing renamed blocks like chain -> iron_chain."""
+    if state not in _seen:
+        fixed, note = _fix_block(state)
+        if note:
+            print(f"note: {note} (used {fixed})")
+        _seen[state] = fixed
+    return _seen[state]
 
 
 class Room:
@@ -58,6 +73,7 @@ class Room:
         else:
             if not STATE.match(b):
                 raise ValueError(f"not a block state: {block!r}")
+            b = _checked(b)
             self.cells[(x, y, z)] = b
 
     def get(self, x, y, z):
@@ -181,7 +197,8 @@ class Room:
             for y in (1, 2):
                 if self.get(int(ax), y, int(az)) not in (AIR,) and "carpet" not in self.get(int(ax), y, int(az)):
                     problems.append(f"door to {d['to']}: the spot inside it ({int(ax)} {y} {int(az)}) is blocked")
-        if self._spawn and self.get(int(self._spawn[0]), 1, int(self._spawn[2])) != AIR:
+        if self._spawn and self.get(int(self._spawn[0]), 1, int(self._spawn[2])) != AIR \
+                and "carpet" not in self.get(int(self._spawn[0]), 1, int(self._spawn[2])):
             problems.append("spawn is inside a block")
         return problems
 

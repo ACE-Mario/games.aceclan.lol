@@ -342,6 +342,25 @@ def frames(room, v, scale):
     return out
 
 
+def _rename_block(state):
+    """Fix blocks Minecraft renamed (chain -> iron_chain) in hand-built rooms; the plugin pastes unknown blocks as white
+    concrete. minecraft/rooms/blocks.py holds the list."""
+    global _renames
+    if _renames is None:
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("ace_room_blocks", os.path.join(ROOMS, "blocks.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _renames = mod.rename
+        except Exception:
+            _renames = lambda s: s
+    return _renames(state)
+
+
+_renames = None
+
+
 def hand_plan(built, room):
     """A room built by hand (minecraft/rooms/<id>.json, see SPEC.md) plus how Hangout positions map onto it: the Hangout
     room's floor is stretched over the built room's floor, so people stand in about the same part of the room."""
@@ -354,6 +373,7 @@ def hand_plan(built, room):
     kx, kz = (sx - 2) / hw, (sz - 2) / hd
     plan = {k: built[k] for k in ("id", "name", "size", "palette", "rle", "doors", "uses", "screens", "texts", "seats", "spawn", "lights")
             if k in built}
+    plan["palette"] = [_rename_block(b) for b in plan.get("palette", [])]
     plan["id"] = room["id"]
     plan.setdefault("name", room.get("name") or room["id"])
     plan["m0"] = [b["min"][0] - 1 / kx, -0.5, b["min"][2] - 1 / kz]
