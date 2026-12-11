@@ -15,6 +15,7 @@ import time
 from .base import SeatedGame
 from .paths import game_dir
 from . import showbook
+from .filecache import by_mtime
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUESTIONS_JS = os.path.join(game_dir("trivia"), "questions.js")
@@ -31,6 +32,7 @@ REVEAL_SECONDS = 6
 LETTERS = "ABCD"
 
 
+@by_mtime(QUESTIONS_JS)
 def load_packs():
     """Read the packs from trivia/questions.js (one question per line, right answer first)."""
     try:

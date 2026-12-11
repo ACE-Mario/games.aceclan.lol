@@ -10,6 +10,7 @@ from .paths import game_dir
 import random
 import re
 import time
+from .filecache import by_mtime
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORDS_JS = os.path.join(game_dir("agents"), "words.js")
@@ -29,6 +30,7 @@ def coord(i):
     return f"{ROWS[i // 5]}{i % 5 + 1}"
 
 
+@by_mtime(WORDS_JS)
 def load_packs():
     """Read the word packs from agents/words.js so the website and server share one list."""
     with open(WORDS_JS, encoding="utf-8") as f:

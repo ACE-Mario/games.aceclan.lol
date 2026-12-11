@@ -18,6 +18,7 @@ import time
 from .base import SeatedGame
 from .paths import game_dir
 from . import showbook
+from .filecache import by_mtime
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROMPTS_TXT = os.path.join(game_dir("punchline"), "prompts.txt")
@@ -62,8 +63,10 @@ def save_own(prompts):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"prompts": prompts}, f, ensure_ascii=False, indent=1)
     os.replace(tmp, OWN_FILE)
+    load_packs.forget()
 
 
+@by_mtime(PROMPTS_TXT, OWN_FILE)
 def load_packs():
     """Read punchline/prompts.txt ([key] Name lines start a pack, then one prompt per line), plus the
     saved ACE Custom pack, which is always listed so the leader can tick it."""
