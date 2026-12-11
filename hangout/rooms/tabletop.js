@@ -326,7 +326,7 @@ export default {
         : st.error ? st.error
         : st.slug ? (st.loading ? `Setting up ${campName()}…` : `${campName()}`)
         : st.camps.length ? "Pick a campaign with the button at the bottom."
-        : "No campaigns yet. Make one at games.aceclan.lol/together/dnd";
+        : "No campaigns yet. A DM can start one from the D&D page in Together.";
       wrapText(c, msg, CW / 2, CH * 0.5, CW * 0.78, CW * 0.045);
       c.font = `600 ${CW * 0.024}px system-ui, sans-serif`;
       c.fillStyle = "rgba(241,226,196,.6)";
