@@ -47,7 +47,8 @@ await page.evaluate(() => {
   const { THREE } = window.hangout;
   const G = THREE.BufferGeometry.prototype;
   const PRIM = new Set(["BoxGeometry", "CylinderGeometry", "ConeGeometry", "IcosahedronGeometry", "SphereGeometry", "PlaneGeometry", "CircleGeometry",
-    "LatheGeometry", "TorusGeometry"]);
+    "LatheGeometry", "TorusGeometry", "OctahedronGeometry", "DodecahedronGeometry", "TetrahedronGeometry", "TubeGeometry",
+    "ExtrudeGeometry", "ShapeGeometry"]);
   const src = g => g.userData.aceSrc || (PRIM.has(g.type) ? { type: g.type, params: { ...g.parameters } } : null);
   const pending = [];
   window.__acePending = pending;
@@ -310,9 +311,11 @@ function exportRoom({ id, name, v }) {
     if (t === "BoxGeometry") emit("box", m, pa, mat, extra);
     else if (t === "CylinderGeometry") emit("cyl", m, pa, mat, extra);
     else if (t === "ConeGeometry") emit("cyl", m, { radiusTop: 0, radiusBottom: pa.radius, height: pa.height }, mat, extra);
-    else if (t === "IcosahedronGeometry" || t === "SphereGeometry") emit("ball", m, pa, mat, extra);
+    else if (/^(Icosahedron|Sphere|Octahedron|Dodecahedron|Tetrahedron)Geometry$/.test(t)) emit("ball", m, pa, mat, extra);
     else if (t === "PlaneGeometry") emit("plane", m, pa, mat, extra);
-    else if (t === "CircleGeometry") emit("disc", m, pa, mat, extra);
+    else if (t === "CircleGeometry") disc(m, pa, mat, extra);
+    else if (t === "TubeGeometry") tube(m, pa, mat, extra);
+    else if (t === "ExtrudeGeometry" || t === "ShapeGeometry") outline(m, pa, mat, extra, t === "ExtrudeGeometry");
     else if (t === "LatheGeometry") lathe(m, pa, mat, extra);
     else if (t === "TorusGeometry") torus(m, pa, mat, extra);
   }
@@ -348,6 +351,237 @@ function exportRoom({ id, name, v }) {
       emit("cyl", mm, { radiusTop: r, radiusBottom: r, height: len }, mat, extra);
     }
   }
+  // The geometry prim() is working on right now (for its UVs: a shaped felt's picture is cut to the shape)
+  let curGeo = null;
+  // Texture UVs of points in a geometry's own space, from its uv attribute (UVs that are a flat linear map of x, y,
+  // as shape felts and circles have): fitted from three of its points.
+  function uvMap(g) {
+    const P0 = g && g.attributes.position, U = g && g.attributes.uv;
+    if (!P0 || !U || P0.count < 3) return null;
+    const pt = i => [P0.getX(i), P0.getY(i), U.getX(i), U.getY(i)];
+    const a = pt(0);
+    let b = null, c = null;
+    for (let i = 1; i < P0.count && !c; i++) {
+      const p = pt(i);
+      if (!b) { if (Math.hypot(p[0] - a[0], p[1] - a[1]) > 1e-4) b = p; continue; }
+      if (Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) > 1e-5) c = p;
+    }
+    if (!c) return null;
+    // u = A x + B y + C (and v the same) through a, b, c
+    const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    const solve = j => {
+      const A = ((b[j] - a[j]) * (c[1] - a[1]) - (c[j] - a[j]) * (b[1] - a[1])) / det;
+      const B = ((c[j] - a[j]) * (b[0] - a[0]) - (b[j] - a[j]) * (c[0] - a[0])) / det;
+      return [A, B, a[j] - A * a[0] - B * a[1]];
+    };
+    const su = solve(2), sv = solve(3);
+    return { Au: su[0], Bu: su[1], Cu: su[2], Av: sv[0], Bv: sv[1], Cv: sv[2] };
+  }
+  // A thin picture-only plate over a flat shape (lying in its local xy plane, facing +z): the whole picture (UV 0..1,
+  // where the web Hangout draws it), upright (top = the plate's +y), with everything outside the outline see-through.
+  // It carries cut: 1, meaning "show only the picture, not the part under it".
+  function cutPlate(m, mat, extra, pts, lift) {
+    const f = uvMap(curGeo), img = mat && mat.map && mat.map.image;
+    if (!f || !img || Math.abs(f.Au) < 1e-6 || Math.abs(f.Bv) < 1e-6) return;
+    if (Math.abs(f.Bu) > 1e-4 * Math.abs(f.Au) || Math.abs(f.Av) > 1e-4 * Math.abs(f.Bv)) return;   // turned pictures: not handled
+    const xa = (0 - f.Cu) / f.Au, xb = (1 - f.Cu) / f.Au, ya = (0 - f.Cv) / f.Bv, yb = (1 - f.Cv) / f.Bv;
+    const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb);
+    const w = x1 - x0, h = y1 - y0;
+    m.decompose(P, Q, S);
+    if (!(w * S.x > 0.05 && h * S.y > 0.05 && w * S.x < 12 && h * S.y < 12)) return;
+    const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
+    if (!(IW >= 8 && IH >= 8)) return;
+    const k0 = 512 / Math.max(w, h);
+    const CW = Math.max(8, Math.round(w * k0)), CH = Math.max(8, Math.round(h * k0));
+    const key = (pic(mat.map) || "?") + "|" + [x0, x1, y0, y1].map(v => v.toFixed(3)).join(",") + "|" + pts.length + "|" + pts.slice(0, 4).map(p => p.x.toFixed(2) + "," + p.y.toFixed(2)).join(";");
+    window.__aceCut ||= new Map();
+    let k = window.__aceCut.get(key);
+    if (k === undefined) {
+      k = null;
+      try {
+        const c = document.createElement("canvas");
+        c.width = CW; c.height = CH;
+        const g = c.getContext("2d");
+        const px = x => (x - x0) / w * CW, py = y => (y1 - y) / h * CH;
+        g.beginPath();
+        pts.forEach((p, i) => (i ? g.lineTo(px(p.x), py(p.y)) : g.moveTo(px(p.x), py(p.y))));
+        g.closePath();
+        g.clip();
+        // source pixel (sx, sy) -> UV -> shape x, y -> canvas pixel
+        const ax = CW / (IW * f.Au * w), cx = (-f.Cu / f.Au - x0) / w * CW;
+        const up = mat.map.flipY !== false;      // flipY: v = 1 is the top row of the image
+        const dy = (up ? 1 : -1) * CH / (IH * f.Bv * h);
+        const fy = up ? (y1 - (1 - f.Cv) / f.Bv) / h * CH : (y1 + f.Cv / f.Bv) / h * CH;
+        g.setTransform(ax, 0, 0, dy, cx, fy);
+        g.drawImage(img, 0, 0, IW, IH);
+        k = "@c" + (window.__aceCut.size + 1);
+        window.__acePicUrl ||= {};
+        window.__acePicUrl[k] = c.toDataURL("image/png");
+      } catch { k = null; }
+      window.__aceCut.set(key, k);
+    }
+    if (!k) return;
+    pics[k] = window.__acePicUrl[k];
+    const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, lift));
+    const n = shapes.length;
+    emit("plane", mm, { width: w, height: h }, mat, extra);
+    if (shapes.length > n) {
+      const o = shapes[shapes.length - 1];
+      o.img = k; o.cut = 1; o.kind = "picture";
+      o.face = facing([w, h, 0.02], true);
+    }
+  }
+  // A flat outline (ShapeGeometry) or an extruded one (rounded table rails, half-moon tables): strips across the shape,
+  // so a round end stays round instead of becoming one rectangle. A shape with a picture (a felt) also gets the
+  // picture on a thin plate cut to the outline (cut: 1).
+  function outline(m, pa, mat, extra, extruded) {
+    const list = Array.isArray(pa.shapes) ? pa.shapes : [pa.shapes];
+    const opt = pa.options || {};
+    const segs = opt.curveSegments || pa.curveSegments || 12;
+    const bevel = extruded && opt.bevelEnabled !== false ? (opt.bevelSize ?? 0.1) : 0;
+    const bt = extruded && opt.bevelEnabled !== false ? (opt.bevelThickness ?? 0.1) : 0;
+    const depth = extruded ? (opt.depth ?? 1) : 0;
+    const thick = extruded ? depth + 2 * bt : 0.01;
+    const zc = extruded ? depth / 2 : 0;
+    const look0 = mat ? look(mat) : null;
+    const plain = mat && mat.map && look0 && look0.tc ? { ...extra, tex: undefined } : extra;
+    for (const sh of list) {
+      if (!sh || !sh.extractPoints) continue;
+      const pts = sh.extractPoints(segs).shape;
+      if (pts.length < 3) continue;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+      // strips run along the shape's longer side
+      const alongX = x1 - x0 >= y1 - y0;
+      const L0 = alongX ? x0 : y0, L1 = alongX ? x1 : y1;
+      const n = Math.max(3, Math.min(14, Math.round((L1 - L0) / 0.14)));
+      const span = t => {             // where a line across the shape at t enters and leaves it
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          const ta = alongX ? a.x : a.y, tb = alongX ? b.x : b.y;
+          if ((ta - t) * (tb - t) > 0 || ta === tb) continue;
+          const k = (t - ta) / (tb - ta);
+          const c = alongX ? a.y + (b.y - a.y) * k : a.x + (b.x - a.x) * k;
+          lo = Math.min(lo, c); hi = Math.max(hi, c);
+        }
+        return hi > lo ? [lo, hi] : null;
+      };
+      for (let i = 0; i < n; i++) {
+        const a = L0 + (L1 - L0) * i / n, b = L0 + (L1 - L0) * (i + 1) / n;
+        const sp = span((a + b) / 2);
+        if (!sp) continue;
+        const w = b - a + (i === 0 || i === n - 1 ? bevel : 0);
+        const mid = (a + b) / 2 + (i === 0 ? -bevel / 2 : i === n - 1 ? bevel / 2 : 0);
+        const lo = sp[0] - bevel, hi = sp[1] + bevel;
+        const cx = alongX ? mid : (lo + hi) / 2, cy = alongX ? (lo + hi) / 2 : mid;
+        const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(cx, cy, zc));
+        emit("box", mm, { width: alongX ? w : hi - lo, height: alongX ? hi - lo : w, depth: thick }, mat, plain);
+        const o = shapes[shapes.length - 1];
+        if (o && plain !== extra) { delete o.img; delete o.face; delete o.kind; o.tex = undefined; delete o.tex; o.c = o.tc || o.c; delete o.tc; }
+      }
+      if (!extruded && mat && mat.map) cutPlate(m, mat, extra, pts, 0.004);
+    }
+  }
+  // A circle; with a picture on it (the money wheel, dartboards, clocks) the picture goes on a plate cut round
+  function disc(m, pa, mat, extra) {
+    emit("disc", m, pa, mat, extra);
+    if (!(mat && mat.map)) return;
+    const o = shapes[shapes.length - 1];
+    if (o && o.tc) { o.c = o.tc; delete o.tc; delete o.tex; }
+    const r = pa.radius || 1, n = 48, s0 = pa.thetaStart || 0, len = pa.thetaLength ?? Math.PI * 2;
+    const pts = [];
+    if (len < Math.PI * 2 - 1e-3) pts.push({ x: 0, y: 0 });
+    for (let i = 0; i <= n; i++) { const a = s0 + len * i / n; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); }
+    cutPlate(m, mat, extra, pts, 0.012);
+  }
+  // A tube along a curve (velvet ropes, cables, pipes): one cylinder per stretch of the curve
+  function tube(m, pa, mat, extra) {
+    const path = pa.path;
+    if (!path || !path.getPoints) return;
+    const pts = path.getPoints(Math.max(2, Math.min(12, pa.tubularSegments || 8)));
+    const r = pa.radius || 0.05, up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+      if (len < 1e-4) continue;
+      const q = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize());
+      const mm = m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
+      emit("cyl", mm, { radiusTop: r, radiusBottom: r, height: len + r }, mat, extra);
+    }
+  }
+  // A model (sofas, chairs, plants, lamps from the furniture kit): its own box would be a blob, so it's rebuilt from
+  // small blocks where its surface is (each part of the model in its own colour), merged into as few boxes as
+  // possible. Big or very detailed models keep their box.
+  function voxels(mesh, m, mat) {
+    const g = mesh.geometry, P0 = g.attributes.position;
+    if (!P0 || P0.count > 60000) return false;
+    const V = new THREE.Vector3();
+    const pts = new Float32Array(P0.count * 3);
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P0.count; i++) {
+      V.fromBufferAttribute(P0, i).applyMatrix4(m);
+      pts[i * 3] = V.x; pts[i * 3 + 1] = V.y; pts[i * 3 + 2] = V.z;
+      lo[0] = Math.min(lo[0], V.x); lo[1] = Math.min(lo[1], V.y); lo[2] = Math.min(lo[2], V.z);
+      hi[0] = Math.max(hi[0], V.x); hi[1] = Math.max(hi[1], V.y); hi[2] = Math.max(hi[2], V.z);
+    }
+    const dims = [0, 1, 2].map(i => hi[i] - lo[i]);
+    const big = Math.max(...dims);
+    if (!(big > 0.25 && big <= 4)) return false;
+    const idx = g.index ? g.index.array : null;
+    const tris = idx ? idx.length / 3 : P0.count / 3;
+    let cs = Math.max(0.05, Math.min(0.2, big / 14));
+    for (let attempt = 0; attempt < 3; attempt++, cs *= 1.5) {
+      const nx = Math.max(1, Math.ceil(dims[0] / cs)), ny = Math.max(1, Math.ceil(dims[1] / cs)), nz = Math.max(1, Math.ceil(dims[2] / cs));
+      const sx = dims[0] / nx || cs, sy = dims[1] / ny || cs, sz = dims[2] / nz || cs;
+      const grid = new Uint8Array(nx * ny * nz);
+      const at = (x, y, z) => x + nx * (y + ny * z);
+      const mark = (x, y, z) => {
+        const i = Math.min(nx - 1, Math.max(0, Math.floor((x - lo[0]) / sx)));
+        const j = Math.min(ny - 1, Math.max(0, Math.floor((y - lo[1]) / sy)));
+        const k = Math.min(nz - 1, Math.max(0, Math.floor((z - lo[2]) / sz)));
+        grid[at(i, j, k)] = 1;
+      };
+      const step = Math.min(sx, sy, sz) * 0.5;
+      for (let t = 0; t < tris; t++) {
+        const ia = idx ? idx[t * 3] : t * 3, ib = idx ? idx[t * 3 + 1] : t * 3 + 1, ic = idx ? idx[t * 3 + 2] : t * 3 + 2;
+        const ax = pts[ia * 3], ay = pts[ia * 3 + 1], az = pts[ia * 3 + 2];
+        const bx = pts[ib * 3] - ax, by = pts[ib * 3 + 1] - ay, bz = pts[ib * 3 + 2] - az;
+        const cx = pts[ic * 3] - ax, cy = pts[ic * 3 + 1] - ay, cz = pts[ic * 3 + 2] - az;
+        const e = Math.max(Math.hypot(bx, by, bz), Math.hypot(cx, cy, cz), Math.hypot(cx - bx, cy - by, cz - bz));
+        const n = Math.min(40, Math.max(1, Math.ceil(e / step)));
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+          const u = i / n, v = j / n;
+          mark(ax + bx * u + cx * v, ay + by * u + cy * v, az + bz * u + cz * v);
+        }
+      }
+      // greedy merge: along x, then z, then y
+      const used = new Uint8Array(grid.length), boxes = [];
+      const free = (x, y, z) => grid[at(x, y, z)] && !used[at(x, y, z)];
+      for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+        if (!free(x, y, z)) continue;
+        let x2 = x; while (x2 + 1 < nx && free(x2 + 1, y, z)) x2++;
+        let z2 = z;
+        const rowFree = (zz, yy) => { for (let xx = x; xx <= x2; xx++) if (!free(xx, yy, zz)) return false; return true; };
+        while (z2 + 1 < nz && rowFree(z2 + 1, y)) z2++;
+        let y2 = y;
+        const layerFree = yy => { for (let zz = z; zz <= z2; zz++) if (!rowFree(zz, yy)) return false; return true; };
+        while (y2 + 1 < ny && layerFree(y2 + 1)) y2++;
+        for (let yy = y; yy <= y2; yy++) for (let zz = z; zz <= z2; zz++) for (let xx = x; xx <= x2; xx++) used[at(xx, yy, zz)] = 1;
+        boxes.push([x, y, z, x2, y2, z2]);
+      }
+      if (boxes.length > 48) continue;
+      for (const [xa, ya, za, xb, yb, zb] of boxes) {
+        const w = (xb - xa + 1) * sx, h = (yb - ya + 1) * sy, d = (zb - za + 1) * sz;
+        const mm = new THREE.Matrix4().makeTranslation(lo[0] + (xa * sx) + w / 2, lo[1] + (ya * sy) + h / 2, lo[2] + (za * sz) + d / 2);
+        emit("box", mm, { width: w, height: h, depth: d }, mat);
+        const o = shapes[shapes.length - 1];
+        if (o && o.tc) { o.c = o.tc; delete o.tc; delete o.tex; delete o.img; delete o.face; delete o.kind; }
+      }
+      return true;
+    }
+    return false;
+  }
   function obb(mesh, m, mat) {
     const g = mesh.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
@@ -379,6 +613,7 @@ function exportRoom({ id, name, v }) {
       text: lines.slice(0, 8), c: first ? first.colour : "#ffffff", bg: hex(mat.color || new THREE.Color("#222")) });
     const k = pic(mat.map);
     if (k) { const t = texts[texts.length - 1]; t.img = k; t.face = facing([1, 1, 0], true); t.kind = kindOf(mat.map); }
+    if (mesh.userData.aceLive) texts[texts.length - 1].live = mesh.userData.aceLive;
   }
 
   const lights = [];
@@ -397,6 +632,7 @@ function exportRoom({ id, name, v }) {
   root.traverse(o => { if (o.userData && (o.userData.avatar || o.userData.person)) o.traverse(x => people.add(x)); });
   root.traverse(o => {
     if (!o.isMesh || people.has(o) || o.isSkinnedMesh) return;
+    if (o.userData.footShadow === true && o.geometry && o.geometry.type === "PlaneGeometry") return;   // soft floor shadows
     let vis = true;
     for (let p = o; p && p !== root; p = p.parent) if (p.visible === false) { vis = false; break; }
     if (!vis) return;
@@ -420,11 +656,16 @@ function exportRoom({ id, name, v }) {
     }
     const g = o.geometry;
     const s = g.userData.aceSrc || (g.parameters && g.type ? { type: g.type, params: g.parameters } : null);
-    if (s && /^(Box|Cylinder|Cone|Icosahedron|Sphere|Plane|Circle|Lathe|Torus)Geometry$/.test(s.type)) {
+    if (s && /^(Box|Cylinder|Cone|Icosahedron|Sphere|Octahedron|Dodecahedron|Tetrahedron|Plane|Circle|Lathe|Torus|Tube|Extrude|Shape)Geometry$/.test(s.type)) {
       const m = g.userData.aceM ? local.clone().multiply(g.userData.aceM) : local;
-      prim(s, m, mat, mat && mat.map ? { tex: true } : undefined);
+      const extra = {};
+      if (mat && mat.map) extra.tex = true;
+      if (o.userData.aceLive) extra.live = o.userData.aceLive;
+      curGeo = g;
+      prim(s, m, mat, Object.keys(extra).length ? extra : undefined);
+      curGeo = null;
       if (s.type === "PlaneGeometry") textsOf(o, m, mat);
-    } else obb(o, local, mat);
+    } else if (!voxels(o, local, mat)) obb(o, local, mat);
   });
 
   // Doors, seats, spawns, cabinets and tables
