@@ -334,7 +334,7 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
     @EventHandler(ignoreCancelled = true)
     public void on(PlayerInteractEntityEvent e) { if (e.getRightClicked().getScoreboardTags().contains(TAG)) e.setCancelled(true); }
     @EventHandler
-    public void on(PlayerQuitEvent e) { skins.remove(e.getPlayer().getUniqueId()); outline.remove(e.getPlayer().getUniqueId()); }
+    public void on(PlayerQuitEvent e) { skins.remove(e.getPlayer().getUniqueId()); outline.remove(e.getPlayer().getUniqueId()); map.forget(e.getPlayer()); }
 
     // ---- Chat both ways -----------------------------------------------------------------------------------------------
     /** Minecraft chat near the region goes to the Hangout (runs on a chat thread: only reads a few fields). */
@@ -358,7 +358,7 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
         if (lines == null) return;
         String mode = getConfig().getString("chat.to-minecraft", "everyone");
         if ("off".equalsIgnoreCase(mode)) return;
-        for (JsonElement el : lines) {
+        for (JsonElement el : lines) try {
             JsonObject c = el.getAsJsonObject();
             String src = c.has("src") ? c.get("src").getAsString() : "hangout";
             boolean rbx = src.equals("rbx");
@@ -369,7 +369,7 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
                 if ("everyone".equalsIgnoreCase(mode) || (pl.getWorld() == world && near(pl.getLocation()))) pl.sendMessage(line);
             }
             getLogger().info((rbx ? "[Roblox] " : "[Hangout] ") + c.get("by").getAsString() + ": " + c.get("text").getAsString());
-        }
+        } catch (RuntimeException bad) { getLogger().fine("Skipped an odd chat line: " + el); }
     }
 
     private String skinOf(Player p) {
@@ -504,14 +504,14 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
         busy.set(true);
         lastTry = System.currentTimeMillis();
         http.sendAsync(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).whenComplete((res, err) ->
-                Bukkit.getScheduler().runTask(this, () -> {
+                onMain(() -> {
                     busy.set(false);
                     if (known == null) return;
                     if (err != null || res == null) { chatOut.addAll(said); failed("The games server didn't answer (" + (err == null ? "?" : err.getClass().getSimpleName()) + ").", sending); return; }
                     JsonObject ans;
                     try { ans = JsonParser.parseString(res.body()).getAsJsonObject(); }
                     catch (RuntimeException ex) { chatOut.addAll(said); failed("The games server sent something odd (HTTP " + res.statusCode() + ").", sending); return; }
-                    if (ans.has("error")) { failed(ans.get("error").getAsString(), sending); return; }
+                    if (ans.has("error")) { chatOut.addAll(said); failed(ans.get("error").getAsString(), sending); return; }
                     if (ans.has("need")) {
                         // the games server has just started (or lost the region): send it all again, so nothing that
                         // changed here while it was off is missed
@@ -546,13 +546,14 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
         if (failures >= 3) {
             for (Stand s : stands.values()) if (s.entity != null) s.entity.remove();
             stands.clear();
+            map.clearPeople();                                              // the map's Hangout people too, or they'd freeze
         }
     }
 
     /** Blocks placed or broken in the Hangout. */
     private void applyEdits(JsonArray edits) {
         if (edits == null) return;
-        for (JsonElement el : edits) {
+        for (JsonElement el : edits) try {
             JsonArray e = el.getAsJsonArray();
             long seq = e.get(0).getAsLong();
             if (seq <= ack) continue;
@@ -580,13 +581,13 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
             int real = idOf(b.getBlockData());
             known[c] = real;
             if (!ok || !palette.get(real).equals(state)) outgoing.put(c, palette.get(real));
-        }
+        } catch (RuntimeException bad) { getLogger().fine("Skipped an odd Hangout edit: " + el); }
     }
 
     /** Hangout (and Roblox) people in the Minecraft World room, as player-shaped mannequins with their name. */
     private void showPeople(JsonArray people) {
         long now = System.currentTimeMillis();
-        if (people != null) for (JsonElement el : people) {
+        if (people != null) for (JsonElement el : people) try {
             JsonObject p = el.getAsJsonObject();
             String name = p.get("n").getAsString();
             String src = p.has("src") ? p.get("src").getAsString() : "hangout";
@@ -606,7 +607,7 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
                 say(Component.text((rbx ? "[Roblox] " : "[Hangout] ") + name + " walked into the Minecraft World.", rbx ? NamedTextColor.RED : NamedTextColor.LIGHT_PURPLE));
             }
             s.tx = x; s.ty = y; s.tz = z; s.tyaw = yaw; s.seen = now;
-        }
+        } catch (RuntimeException bad) { getLogger().fine("Skipped an odd Hangout person: " + el); }
         Iterator<Map.Entry<String, Stand>> it = stands.entrySet().iterator();
         while (it.hasNext()) {
             Stand s = it.next().getValue();
@@ -617,6 +618,11 @@ public final class AceLink extends JavaPlugin implements Listener, org.bukkit.co
                 say(Component.text((rbx ? "[Roblox] " : "[Hangout] ") + s.name + " left the Minecraft World.", NamedTextColor.GRAY));
             }
         }
+    }
+
+    /** Run on the server thread, unless the plugin has been turned off since (a reply arriving during a shutdown). */
+    void onMain(Runnable r) {
+        if (isEnabled()) Bukkit.getScheduler().runTask(this, r);
     }
 
     /** Tell the players near the region. */
