@@ -5,7 +5,7 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
 import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
-import { makeDecor } from "./decor.js?v=20261209e";
+import { makeDecor } from "./decor.js?v=20261211cg";
 
 const loader = new THREE.TextureLoader();
 let gltfLoader = null;
@@ -119,9 +119,17 @@ export function makeKit(engine, area) {
       root.add(m);
       return m;
     },
-    /** A flat rectangle lying on the floor (rugs, markings). {w, d, color | material, x, z, y} */
+    /** A flat rectangle lying on the floor (rugs, markings). {w, d, color | material, x, z, y}
+     *  Rugs stack in the order they're added: each one gets a slightly bigger depth offset than the one before, so a
+     *  rug laid over another rug (or a runner that meets a doormat) never flickers through it, even at the same height. */
     rug(p) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.d || 1), p.material || kit.mat(p.color || "#444", p.matOpts));
+      const base = p.material || kit.mat(p.color || "#444", p.matOpts);
+      const layer = Math.min(12, R.rugs = (R.rugs || 0) + 1);
+      // kit.mat is shared by colour (and a caller may pass one material to several rugs): those get their own copy so
+      // the offset stays on this rug; a material made just for this rug is used as it is.
+      const mat = !p.material || base.polygonOffset ? base.clone() : base;
+      Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -1 - layer * 0.15, polygonOffsetUnits: -2 - layer * 2 });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.d || 1), mat);
       m.rotation.x = -Math.PI / 2;
       m.position.set(p.x || 0, (p.y || 0) + 0.006, p.z || 0);
       if (p.ry) m.rotation.z = p.ry;
@@ -298,9 +306,12 @@ export function makeKit(engine, area) {
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
+      // Screens nearly always sit a few mm in front of a board or frame: a small depth offset keeps them drawn on top
+      // instead of flickering through it from far away or at an angle.
+      const decal = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
       const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w || 1, p.h || 1), sharpen(
-        p.lit ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, transparent: !!p.transparent })
-          : new THREE.MeshBasicMaterial({ map: tex, transparent: !!p.transparent, toneMapped: false })));
+        p.lit ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, transparent: !!p.transparent, ...decal })
+          : new THREE.MeshBasicMaterial({ map: tex, transparent: !!p.transparent, toneMapped: false, ...decal })));
       place(m, p);
       root.add(m);
       const s = { mesh: m, canvas: c, ctx, W, H, t: 0, fps: p.fps || 0, next: 0,
@@ -373,7 +384,8 @@ export function makeKit(engine, area) {
       const inlay = kit.mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.5 });
       const brassM = kit.mat("#c89b3c", { metalness: 0.55, roughness: 0.38 });
       const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-      R.camBlockers.push(add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, -1.35, 1.6, 0.05), add(new THREE.BoxGeometry(0.3, 3.2, 0.5), frame, 1.35, 1.6, 0.05));
+      // the posts stop under the lintel (they used to run into it and the shared faces flickered)
+      R.camBlockers.push(add(new THREE.BoxGeometry(0.3, 3.025, 0.5), frame, -1.35, 1.5125, 0.05), add(new THREE.BoxGeometry(0.3, 3.025, 0.5), frame, 1.35, 1.5125, 0.05));
       const fb = kit.merged();
       fb.box(frame, 3, 0.35, 0.5, 0, 3.2, 0.05);
       fb.box(frameDark, 3.3, 0.1, 0.6, 0, 3.42, 0.08);                   // cornice

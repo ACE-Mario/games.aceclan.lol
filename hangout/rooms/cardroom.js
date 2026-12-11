@@ -190,7 +190,7 @@ export default {
       // the table's board: a framed screen on the side wall next to it (who's playing, whose turn)
       const side = Math.sign(d.x), bx = side * (W / 2 - 0.09), bry = -side * Math.PI / 2;
       kit.box({ x: side * (W / 2 - 0.04), z: d.z, ry: bry, y: 1.78, w: 1.95, d: 0.06, h: 0.96, color: "#3a2416", shadow: false });
-      kit.box({ x: side * (W / 2 - 0.06), z: d.z, ry: bry, y: 1.74, w: 2.03, d: 0.02, h: 1.04, color: "#8a7246", shadow: false });
+      kit.box({ x: side * (W / 2 - 0.045), z: d.z, ry: bry, y: 1.74, w: 2.03, d: 0.02, h: 1.04, color: "#8a7246", shadow: false });
       const board = kit.canvas({ w: 1.8, h: 0.76, px: 680, x: bx, y: 2.26, z: d.z, ry: bry, lit: false, draw: (c, w, h) => drawBoard(T, c, w, h) });
       kit.rug({ x: d.x, z: d.z, w: poker ? 5.2 : 4.0, d: poker ? 3.9 : 4.0, color: "#2a1612" });
       kit.rug({ x: d.x, z: d.z, y: 0.003, w: poker ? 4.9 : 3.7, d: poker ? 3.6 : 3.7, color: poker ? "#4a1f22" : "#23382c" });

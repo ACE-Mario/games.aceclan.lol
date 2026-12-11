@@ -955,8 +955,9 @@ function scrollRack(kit, x, z, ry, wood) {
   const w = 2.4, h = 2.6, d = 0.55;
   const side = (sx) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, d), wood); m.position.set(sx * (w / 2 - 0.04), h / 2, 0); g.add(m); };
   side(-1); side(1);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), wood); top.position.y = h - 0.04; g.add(top);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), kit.mat("#1e1209")); back.position.set(0, h / 2, -d / 2 + 0.02); g.add(back);
+  // top and back sit between the sides (full width they shared faces with the sides and flickered)
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.08, d), wood); top.position.y = h - 0.04; g.add(top);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, h - 0.08, 0.04), kit.mat("#1e1209")); back.position.set(0, (h - 0.08) / 2, -d / 2 + 0.02); g.add(back);
   // pigeonholes full of rolled maps: one instanced mesh for all of them
   const rows = 6, cols = 7, cw = (w - 0.16) / cols, ch = (h - 0.2) / rows;
   for (let i = 1; i < rows; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.025, d - 0.04), wood); s.position.set(0, 0.06 + i * ch, 0.01); g.add(s); }

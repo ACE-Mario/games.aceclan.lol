@@ -3,7 +3,7 @@
 // hanging round the big ACE trophy, and leaderboard screens that cycle through the clan's headline stats.
 // Walk up to a plaque and press E for the full story of that game.
 
-import { batch, parquet, wallpaper, wainscot, chandelier, frame, bench, ropes, rug, plant, nameBoard } from "./_clubhouse.js?v=20261209cl";
+import { batch, parquet, wallpaper, wainscot, chandelier, frame, bench, ropes, rug, plant, nameBoard } from "./_clubhouse.js?v=20261211cf";
 
 const PCT = new Set(["winRate", "damageShare", "killParticipation", "firstBlood", "throwRate", "comebackRate", "dragon", "timeDeadShare"]);
 const TIER_COLORS = { IRON: "#6b5e57", BRONZE: "#a0623a", SILVER: "#9aa7b5", GOLD: "#e0b64a", PLATINUM: "#3fb6a8", EMERALD: "#2fbf71",
@@ -20,7 +20,7 @@ export default {
     // A club trophy room: walnut parquet, green paper over dark panelling, gilt frames, chandeliers
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D, "walnut"), roughness: 0.8 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#26362c", "#2c3d32", "#344638"), roughness: 0.95 }),
-      ceiling: "#2a1f17", trim: "#2a1a10", shine: 0.08 });
+      ceiling: "#2a1f17", shine: 0.08 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
     wainscot(kit, Bn, { W, D, h: 1.3, color: "#33200f", panel: "#3e2814", rail: "#b08a40", gaps: [{ wall: "e", at: 0, half: 1.55 }] });
     kit.light({ type: "hemi", color: "#ffe9c4", ground: "#2a1a0e", intensity: 0.5 });
     kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.6, x: 3, y: 16, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 15 });
