@@ -31,6 +31,7 @@ SCALE = 2                              # blocks a metre: a 2.5 m door is 5 block
 GAP = 12                               # blocks between rooms in the row
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXPORT = os.environ.get("ACE_HANGOUT_EXPORT") or os.path.join(HERE, "hangout", "export")
+ROOMS = os.path.join(HERE, "minecraft", "rooms")    # rooms built by hand for Minecraft (one file per room)
 MAX_CELLS = 3_000_000                  # per room
 LIMIT = 44                             # metres from the middle of a room that are built (the Town Square is huge)
 HEIGHT = 24                            # metres up
@@ -62,12 +63,11 @@ BLOCKS = {
         ("copper_block", 0xc06c50), ("oxidized_copper", 0x52a284), ("netherite_block", 0x433d40), ("lapis_block", 0x1f438c),
         ("emerald_block", 0x2acb57), ("diamond_block", 0x62ede4), ("redstone_block", 0xaf1805), ("amethyst_block", 0x8562be),
         ("packed_ice", 0x8db4fa), ("snow_block", 0xf9fefe), ("moss_block", 0x596d2d), ("hay_block", 0xa68b0c),
-        ("bookshelf", 0x75613f), ("black_glazed_terracotta", 0x431e20), ("obsidian", 0x0f0b19), ("crying_obsidian", 0x200a3c),
+        ("bookshelf", 0x75613f), ("black_glazed_terracotta", 0x431e20),
     ],
     "glow": [
         ("sea_lantern", 0xacc7be), ("glowstone", 0xab8354), ("ochre_froglight", 0xf6e9a5), ("verdant_froglight", 0xe5f4e4),
         ("pearlescent_froglight", 0xf5f0ef), ("shroomlight", 0xf19347), ("redstone_lamp[lit=true]", 0xc6844c),
-        ("magma_block", 0x8e3f1f), ("jack_o_lantern", 0xd88e1c), ("crying_obsidian", 0x200a3c), ("sea_lantern", 0xacc7be),
     ],
     "glass": [
         ("glass", 0xd9eff1), ("white_stained_glass", 0xffffff), ("light_gray_stained_glass", 0x999999), ("gray_stained_glass", 0x4c4c4c),
@@ -137,8 +137,9 @@ def _rot(q):
 
 def _block_for(s):
     colour = s.get("tc") or s.get("c") or "#c8c8c8"
-    if s.get("e") or s.get("mt") == "neon":
-        return pick_block(colour, "glow")
+    r, g, b = _rgb(colour)
+    if (s.get("e") or s.get("mt") == "neon") and 0.3 * r + 0.59 * g + 0.11 * b > 90:
+        return pick_block(colour, "glow")            # a dark glowing thing (a screen that's off) is just dark
     if s.get("o", 1) < 0.85 or s.get("mt") == "glass":
         return pick_block(colour, "glass")
     return pick_block(colour, "solid", s.get("mt"))
@@ -264,15 +265,20 @@ def room_plan(room, scale=SCALE):
         doors.append(dict(zip("xyz", at(d["p"])), w=round((d.get("w") or 1.6) * scale, 2), h=round((d.get("h") or 2.4) * scale, 2),
                           yaw=_yaw_deg(d.get("yaw")), to=d.get("to"), id=d.get("id"), label=d.get("label") or "",
                           open=d.get("open", True), arrive=at(a["p"]) + [_yaw_deg(a.get("yaw"))] if a.get("p") else None))
+    screens = frames(room, v, scale)
+    pictured = {id(sc["_src"]) for sc in screens}
+    for sc in screens:
+        del sc["_src"]
     texts = []
     for t in room.get("texts", []):
         lines = t.get("text") or []
-        if not lines or not any(str(x).strip() for x in lines):
-            continue
+        if not lines or not any(str(x).strip() for x in lines) or id(t) in pictured:
+            continue                                 # words that come as a picture are drawn on the wall instead
         q = t.get("q") or (0, 0, 0, 1)
         R = _rot(q)
         yaw = math.atan2(R[0][2], R[2][2])          # where the face's +z points
-        texts.append(dict(zip("xyz", at(t["p"])), yaw=_yaw_deg(yaw), w=round((t.get("w") or 1) * scale, 2),
+        texts.append(dict(zip("xyz", at(t["p"])), yaw=_yaw_deg(yaw), nx=round(R[0][2], 3), ny=round(R[1][2], 3), nz=round(R[2][2], 3),
+                          w=round((t.get("w") or 1) * scale, 2),
                           h=round((t.get("h") or 0.5) * scale, 2), text=[str(x)[:60] for x in lines[:4]], c=t.get("c") or "#ffffff"))
     uses = [dict(zip("xyz", at(u["p"])), label=u.get("label") or "", **{k: u[k] for k in ("game", "table") if u.get(k)})
             for u in room.get("uses", []) if u.get("game") or u.get("table")]
@@ -281,7 +287,99 @@ def room_plan(room, scale=SCALE):
     return {"id": room["id"], "name": room.get("name") or room["id"], "size": v["size"], "m0": v["m0"], "scale": scale,
             "palette": v["palette"], "rle": rle(v["cells"]), "doors": doors, "texts": texts, "uses": uses, "seats": seats,
             "spawn": at(sp["p"]) + [_yaw_deg(sp.get("yaw"))],
-            "lights": [dict(zip("xyz", at(l["p"]))) for l in room.get("lights", [])[:40]]}
+            "lights": [dict(zip("xyz", at(l["p"]))) for l in room.get("lights", [])[:40]], "screens": screens}
+
+
+CARDINAL = {(0, 1): "SOUTH", (0, -1): "NORTH", (1, 0): "EAST", (-1, 0): "WEST"}
+
+
+def frames(room, v, scale):
+    """Signs, pictures and screens with a picture in the export -> a grid of item frames on the wall in front of them
+    (each frame holds one 128 x 128 map of the picture). Only ones on walls (facing sideways), at least a block big.
+    Each: {x, y, z (top-left frame's block), rx, rz (one frame to the right), facing, w, h (frames), img, kind, game?}"""
+    x0, y0, z0 = v["m0"]
+    out = []
+    uses = [u for u in room.get("uses", []) if u.get("game") or u.get("table")]
+    seen = set()
+    for src in list(room.get("texts", [])) + list(room.get("shapes", [])):
+        img, n = src.get("img"), src.get("face")
+        key = (img, round(src["p"][0], 1), round(src["p"][1], 1), round(src["p"][2], 1))
+        if not img or key in seen:
+            continue                                 # a sign's words and its board share one picture: hang it once
+        seen.add(key)
+        if not img or not isinstance(n, list) or len(n) != 3 or abs(n[1]) > 0.6:
+            continue
+        nx, nz = (round(n[0]), 0) if abs(n[0]) >= abs(n[2]) else (0, round(n[2]))
+        if (nx, nz) not in CARDINAL:
+            continue
+        if "s" in src:                                # a shape: its size on the wall
+            hx, hy, hz = (d / 2 for d in src["s"])
+            R = _rot(src.get("q") or (0, 0, 0, 1))
+            ex = abs(R[0][0]) * hx + abs(R[0][1]) * hy + abs(R[0][2]) * hz
+            ey = abs(R[1][0]) * hx + abs(R[1][1]) * hy + abs(R[1][2]) * hz
+            ez = abs(R[2][0]) * hx + abs(R[2][1]) * hy + abs(R[2][2]) * hz
+            wm, hm = (2 * ez if nx else 2 * ex), 2 * ey
+        else:
+            wm, hm = src.get("w") or 1, src.get("h") or 0.5
+        tw, th = round(wm * scale), round(hm * scale)
+        if tw < 1 or th < 1 or tw * th > 120:
+            continue                                 # too small to see as a picture (stays as words / blocks), or a whole wall
+        # the picture's middle, in blocks, half a block out from its face: the layer of air the frames hang in
+        cx = (src["p"][0] - x0) * scale + nx * 0.75
+        cy = (src["p"][1] - y0) * scale
+        cz = (src["p"][2] - z0) * scale + nz * 0.75
+        rx, rz = nz, -nx                             # to the right, for someone looking at it (Minecraft is x east, z south)
+        left = (cx - rx * tw / 2 + rx * 0.5, cz - rz * tw / 2 + rz * 0.5)
+        top = cy + th / 2 - 0.5
+        sc = {"x": math.floor(left[0]), "y": math.floor(top), "z": math.floor(left[1]), "rx": rx, "rz": rz,
+              "facing": CARDINAL[(nx, nz)], "w": tw, "h": th, "img": img, "kind": src.get("kind") or ("sign" if "text" in src else "picture"),
+              "_src": src}
+        if sc["kind"] == "screen" and uses:          # a cabinet's screen: that game's live table
+            u = min(uses, key=lambda u: (u["p"][0] - src["p"][0]) ** 2 + (u["p"][2] - src["p"][2]) ** 2)
+            if (u["p"][0] - src["p"][0]) ** 2 + (u["p"][2] - src["p"][2]) ** 2 < 2.5 ** 2:
+                sc["game"] = u.get("table") or u.get("game")
+        out.append(sc)
+    return out
+
+
+def _rename_block(state):
+    """Fix blocks Minecraft renamed (chain -> iron_chain) in hand-built rooms; the plugin pastes unknown blocks as white
+    concrete. minecraft/rooms/blocks.py holds the list."""
+    global _renames
+    if _renames is None:
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("ace_room_blocks", os.path.join(ROOMS, "blocks.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _renames = mod.rename
+        except Exception:
+            _renames = lambda s: s
+    return _renames(state)
+
+
+_renames = None
+
+
+def hand_plan(built, room):
+    """A room built by hand (minecraft/rooms/<id>.json, see SPEC.md) plus how Hangout positions map onto it: the Hangout
+    room's floor is stretched over the built room's floor, so people stand in about the same part of the room."""
+    b = room["bounds"]
+    sx, sy, sz = built["size"]
+    hw, hd = max(1.0, b["max"][0] - b["min"][0]), max(1.0, b["max"][2] - b["min"][2])
+    if room["id"] == "townsquare":                   # its bounds are the sky; the square itself is about 90 m across
+        hw = hd = 90.0
+        b = {"min": [-45.0, 0, -45.0]}
+    kx, kz = (sx - 2) / hw, (sz - 2) / hd
+    plan = {k: built[k] for k in ("id", "name", "size", "palette", "rle", "doors", "uses", "screens", "texts", "seats", "spawn", "lights")
+            if k in built}
+    plan["palette"] = [_rename_block(b) for b in plan.get("palette", [])]
+    plan["id"] = room["id"]
+    plan.setdefault("name", room.get("name") or room["id"])
+    plan["m0"] = [b["min"][0] - 1 / kx, -0.5, b["min"][2] - 1 / kz]
+    plan["k"] = [round(kx, 4), 2, round(kz, 4)]
+    plan["hand"] = True
+    return plan
 
 
 def build_plan(export_dir=EXPORT, scale=SCALE):
@@ -295,7 +393,13 @@ def build_plan(export_dir=EXPORT, scale=SCALE):
             continue
         with open(path, encoding="utf-8") as f:
             room = json.load(f)
-        plan = room_plan(room, scale)
+        hand = os.path.join(ROOMS, f"{rid}.json")
+        if os.path.isfile(hand):                    # built by hand for Minecraft (minecraft/rooms/): use that instead
+            with open(hand, encoding="utf-8") as f:
+                plan = hand_plan(json.load(f), room)
+        else:
+            plan = room_plan(room, scale)
+            plan["k"] = [scale, scale, scale]
         plan["origin"] = [cursor, 0, 0]
         cursor += plan["size"][0] + GAP
         rooms.append(plan)
@@ -309,9 +413,14 @@ _lock = threading.Lock()
 
 def _export_stamp():
     try:
-        return max(os.path.getmtime(os.path.join(EXPORT, f)) for f in os.listdir(EXPORT) if f.endswith(".json"))
+        stamp = max(os.path.getmtime(os.path.join(EXPORT, f)) for f in os.listdir(EXPORT) if f.endswith(".json"))
     except (OSError, ValueError):
         return None
+    try:
+        hand = [os.path.getmtime(os.path.join(ROOMS, f)) for f in os.listdir(ROOMS) if f.endswith(".json")]
+        return (stamp, max(hand, default=0), len(hand))
+    except OSError:
+        return stamp
 
 
 def register(app, log, link_key):

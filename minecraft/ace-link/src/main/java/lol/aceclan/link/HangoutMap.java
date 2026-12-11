@@ -36,6 +36,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.*;
 
 /**
@@ -62,6 +63,8 @@ final class HangoutMap {
 
     // building
     private BukkitBuild build;
+    final ScreenArt art;
+    private JsonArray lastPeople, lastTables;
 
     // people
     private final Map<String, Npc> npcs = new HashMap<>();
@@ -74,6 +77,7 @@ final class HangoutMap {
         String id, name;
         int ox, oy, oz, sx, sy, sz;
         double m0x, m0y, m0z;
+        double kx = 2, ky = 2, kz = 2;              // blocks per Hangout metre (hand-built rooms are stretched to fit)
         double spawnX, spawnY, spawnZ;
         float spawnYaw;
         final List<Door> doors = new ArrayList<>();
@@ -98,6 +102,7 @@ final class HangoutMap {
 
     HangoutMap(AceLink plugin) {
         this.plugin = plugin;
+        this.art = new ScreenArt(plugin);
     }
 
     private File planFile() { return new File(plugin.getDataFolder(), "hangout-map.json"); }
@@ -109,6 +114,7 @@ final class HangoutMap {
             JsonObject p = JsonParser.parseString(Files.readString(planFile().toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
             openWorld();
             use(p);
+            art.load();
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().info("No Hangout map built yet (/acelink map build).");
         }
@@ -170,6 +176,9 @@ final class HangoutMap {
             room.ox = o.get(0).getAsInt(); room.oy = baseY + o.get(1).getAsInt(); room.oz = o.get(2).getAsInt();
             room.sx = s.get(0).getAsInt(); room.sy = s.get(1).getAsInt(); room.sz = s.get(2).getAsInt();
             room.m0x = m0.get(0).getAsDouble(); room.m0y = m0.get(1).getAsDouble(); room.m0z = m0.get(2).getAsDouble();
+            JsonArray k = r.has("k") ? r.getAsJsonArray("k") : null;
+            if (k != null) { room.kx = k.get(0).getAsDouble(); room.ky = k.get(1).getAsDouble(); room.kz = k.get(2).getAsDouble(); }
+            else room.kx = room.ky = room.kz = scale;
             room.spawnX = room.ox + sp.get(0).getAsDouble(); room.spawnY = room.oy + sp.get(1).getAsDouble();
             room.spawnZ = room.oz + sp.get(2).getAsDouble(); room.spawnYaw = sp.get(3).getAsFloat();
             for (JsonElement de : r.getAsJsonArray("doors")) {
@@ -225,8 +234,20 @@ final class HangoutMap {
                     openWorld();
                     stop();
                     use(p);
-                    build = new BukkitBuild(p, who);
-                    build.task = Bukkit.getScheduler().runTaskTimer(plugin, build, 1L, 1L);
+                    art.clear(world);
+                    BukkitBuild b = new BukkitBuild(p, who);
+                    build = b;
+                    // the pictures for the walls first (from the games server), then the blocks
+                    CompletableFuture<?> pics;
+                    try { pics = art.fetch(p); }
+                    catch (RuntimeException e) {                                // a bad plan must never leave the build stuck
+                        plugin.getLogger().warning("Couldn't read the Hangout pictures, building without them: " + e);
+                        pics = CompletableFuture.completedFuture(null);
+                    }
+                    pics.whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (b.cancelled) return;
+                        b.task = Bukkit.getScheduler().runTaskTimer(plugin, b, 1L, 1L);
+                    }));
                 }));
     }
 
@@ -267,7 +288,10 @@ final class HangoutMap {
                     pal = new BlockData[pa.size()];
                     for (int i = 0; i < pal.length; i++) {
                         try { pal[i] = Bukkit.createBlockData(pa.get(i).getAsString()); }
-                        catch (IllegalArgumentException e) { pal[i] = Material.WHITE_CONCRETE.createBlockData(); }
+                        catch (IllegalArgumentException e) {
+                            pal[i] = Material.WHITE_CONCRETE.createBlockData();
+                            plugin.getLogger().warning("Unknown block in room " + room.id + ": " + pa.get(i).getAsString() + " (used white concrete)");
+                        }
                     }
                     cell = 0;
                 }
@@ -294,6 +318,7 @@ final class HangoutMap {
             if (ri >= todo.size()) {
                 task.cancel();
                 build = null;
+                art.done();
                 writeStations();
                 who.sendMessage(Component.text("The Hangout map is built: " + rooms.size() + " rooms in the world " + world.getName()
                         + ". /hangout takes you there.", NamedTextColor.GREEN));
@@ -320,21 +345,33 @@ final class HangoutMap {
 
     /** The words on the Hangout's signs (as floating text), invisible light so rooms aren't dark, door names. */
     private void finishRoom(JsonObject r, Room room) {
-        for (JsonElement el : r.getAsJsonArray("texts")) {
+        // words: flat on the wall they're on (not floating), sized to fit the sign, a little out from it
+        if (r.has("texts")) for (JsonElement el : r.getAsJsonArray("texts")) {
             JsonObject t = el.getAsJsonObject();
             List<String> lines = new ArrayList<>();
             for (JsonElement l : t.getAsJsonArray("text")) lines.add(l.getAsString());
-            double h = t.get("h").getAsDouble();
-            float size = (float) Math.max(0.35, Math.min(3, h / Math.max(1, lines.size()) / 0.3));
-            label(new Location(world, room.ox + t.get("x").getAsDouble(), room.oy + t.get("y").getAsDouble() - h / 2, room.oz + t.get("z").getAsDouble()),
-                    Component.text(String.join("\n", lines), TextColor.fromHexString(hexOr(t, "c", "#ffffff"))), size);
+            double h = t.get("h").getAsDouble(), w = t.get("w").getAsDouble();
+            if (h < 0.45) continue;                                         // too small to read in Minecraft
+            int longest = 1;
+            for (String l : lines) longest = Math.max(longest, l.length());
+            float size = (float) Math.max(0.3, Math.min(4, Math.min(h / lines.size() / 0.27, w / (longest * 0.13))));
+            double nx = t.has("nx") ? t.get("nx").getAsDouble() : 0, nz = t.has("nz") ? t.get("nz").getAsDouble() : 1;
+            if (Math.abs(t.has("ny") ? t.get("ny").getAsDouble() : 0) > 0.7) continue;     // on a floor or a ceiling
+            float yaw = (float) Math.toDegrees(Math.atan2(-nx, nz));
+            Location at = new Location(world, room.ox + t.get("x").getAsDouble() + nx * 0.55,
+                    room.oy + t.get("y").getAsDouble() - lines.size() * 0.135 * size, room.oz + t.get("z").getAsDouble() + nz * 0.55, yaw, 0);
+            label(at, Component.text(String.join("\n", lines), TextColor.fromHexString(hexOr(t, "c", "#ffffff"))), size, false);
         }
         for (Door d : room.doors) {
             Room to = room(d.to);
-            String name = to != null ? to.name : d.label;
+            String name = to != null ? to.name : d.to.equals("mcworld") ? "Minecraft World" : d.label;
             if (name == null || name.isBlank()) continue;
-            label(new Location(world, d.x, room.oy + 1 + 2.6 * scale / 2 + 0.6, d.z), Component.text("→ " + name, NamedTextColor.GOLD), 1.2f);
+            double rad = Math.toRadians(d.yaw), fx = -Math.sin(rad), fz = Math.cos(rad);
+            // over the doorway, on the inside, facing into the room (a door's yaw looks into its room)
+            label(new Location(world, d.x + fx * 0.6, room.oy + 1 + 4.3, d.z + fz * 0.6, d.yaw, 0),
+                    Component.text(name, NamedTextColor.GOLD), 1.1f, false);
         }
+        art.hang(world, room, r);
         // light: the Hangout's lights, and a grid of invisible light blocks a little above head height
         BlockData light = Bukkit.createBlockData("minecraft:light[level=15]");
         for (JsonElement el : r.getAsJsonArray("lights")) {
@@ -356,14 +393,17 @@ final class HangoutMap {
         return v.matches("^#[0-9a-fA-F]{6}$") ? v : def;
     }
 
-    private void label(Location at, Component text, float size) {
+    private void label(Location at, Component text, float size, boolean billboard) {
         world.spawn(at, TextDisplay.class, d -> {
             d.addScoreboardTag(TAG);
             d.text(text);
-            d.setBillboard(Display.Billboard.VERTICAL);
+            d.setBillboard(billboard ? Display.Billboard.VERTICAL : Display.Billboard.FIXED);
+            d.setRotation(at.getYaw(), 0);
             d.setShadowed(true);
             d.setPersistent(true);
-            d.setBackgroundColor(Color.fromARGB(90, 0, 0, 0));
+            d.setLineWidth(600);
+            d.setViewRange(0.4f);
+            d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(size, size, size), new Quaternionf()));
         });
     }
@@ -431,6 +471,7 @@ final class HangoutMap {
     void tick() {
         if (!ready()) return;
         long now = System.currentTimeMillis();
+        if (Bukkit.getCurrentTick() % 60 == 0 && art.hasLive()) refreshScreens();
         if (Bukkit.getCurrentTick() % 4 == 0) for (Player p : world.getPlayers()) {
             Long cool = doorCool.get(p.getUniqueId());
             if (cool != null && cool > now) continue;
@@ -469,6 +510,16 @@ final class HangoutMap {
     }
 
     private void through(Player p, Room from, Door d) {
+        if ("mcworld".equals(d.to)) {                     // the Hangout's Minecraft World room is the real linked region
+            Location at = plugin.regionSpawn();
+            if (at != null) {
+                cameFrom.put(p.getUniqueId(), new Location(world, d.x, from.oy + 1, d.z));
+                doorCool.put(p.getUniqueId(), System.currentTimeMillis() + 1500);
+                p.teleport(at);
+                p.sendActionBar(Component.text("Minecraft World (/hangout to go back)", NamedTextColor.GOLD));
+            }
+            return;
+        }
         Room to = room(d.to);
         if (to == null) return;
         Door back = null;
@@ -509,12 +560,12 @@ final class HangoutMap {
                 Location l = p.getLocation();
                 o.addProperty("area", r.id);
                 JsonArray pos = new JsonArray();
-                pos.add(round((l.getX() - r.ox) / scale + r.m0x));
-                pos.add(round((l.getZ() - r.oz) / scale + r.m0z));
+                pos.add(round((l.getX() - r.ox) / r.kx + r.m0x));
+                pos.add(round((l.getZ() - r.oz) / r.kz + r.m0z));
                 pos.add(Math.round(-Math.toRadians(l.getYaw()) * 1000) / 1000.0);
                 o.add("pos", pos);
-                o.addProperty("y", round(Math.max(0, (l.getY() - r.oy - 1) / scale)));
-                double v = Math.hypot(p.getVelocity().getX(), p.getVelocity().getZ()) * 20 / scale;
+                o.addProperty("y", round(Math.max(0, (l.getY() - r.oy - 1) / r.ky)));
+                double v = Math.hypot(p.getVelocity().getX(), p.getVelocity().getZ()) * 20 / r.kx;
                 o.addProperty("m", Math.min(2.5, Math.round(v / 2 * 10) / 10.0));
             } else o.addProperty("area", "minecraft");
             String[] e = emote.get(p.getUniqueId());
@@ -526,8 +577,27 @@ final class HangoutMap {
 
     private static double round(double v) { return Math.round(v * 100) / 100.0; }
 
+    void tables(JsonArray t) { lastTables = t; }
+
+    /** Live screens: who's in each room (from every world, Minecraft too) and the live tables. */
+    private void refreshScreens() {
+        Map<String, List<String>> byRoom = new HashMap<>();
+        if (lastPeople != null) for (JsonElement el : lastPeople) {
+            JsonObject p = el.getAsJsonObject();
+            byRoom.computeIfAbsent(str(p, "a"), k -> new ArrayList<>()).add(str(p, "n"));
+        }
+        for (Player p : world.getPlayers()) {
+            Room r = roomAt(p.getLocation());
+            if (r != null) byRoom.computeIfAbsent(r.id, k -> new ArrayList<>()).add(p.getName());
+        }
+        Map<String, String> names = new HashMap<>();
+        for (Room r : rooms) names.put(r.id, r.name);
+        art.refresh(byRoom, lastTables, names);
+    }
+
     /** The Hangout's (and Roblox's) people, in their rooms here. */
     void showPeople(JsonArray people) {
+        lastPeople = people;
         if (!ready()) return;
         long now = System.currentTimeMillis();
         if (people != null) for (JsonElement el : people) {
@@ -538,8 +608,10 @@ final class HangoutMap {
             JsonArray pos = p.getAsJsonArray("pos");
             String src = str(p, "src"), name = str(p, "n");
             String key = src + ":" + str(p, "id");
-            double x = r.ox + (pos.get(0).getAsDouble() - r.m0x) * scale, z = r.oz + (pos.get(1).getAsDouble() - r.m0z) * scale;
-            double y = r.oy + 1 + (p.has("y") && !p.get("y").isJsonNull() ? p.get("y").getAsDouble() : 0) * scale;
+            double x = r.ox + (pos.get(0).getAsDouble() - r.m0x) * r.kx, z = r.oz + (pos.get(1).getAsDouble() - r.m0z) * r.kz;
+            x = Math.max(r.ox + 1, Math.min(r.ox + r.sx - 1, x));
+            z = Math.max(r.oz + 1, Math.min(r.oz + r.sz - 1, z));
+            double y = r.oy + 1 + (p.has("y") && !p.get("y").isJsonNull() ? p.get("y").getAsDouble() : 0) * r.ky;
             float yaw = (float) -Math.toDegrees(pos.get(2).getAsDouble());
             Npc n = npcs.get(key);
             if (n == null || n.entity == null || !n.entity.isValid()) {
