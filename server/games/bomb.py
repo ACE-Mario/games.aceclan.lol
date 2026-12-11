@@ -17,6 +17,7 @@ the needy Pressure Vent on Hard and Expert, which wakes up now and then and must
 import random
 import string
 import time
+from collections import Counter
 
 from .base import SeatedGame
 
@@ -254,7 +255,7 @@ def math_answer(steps, n, e):
         elif k == "antenna_add":
             v += st[1] if e["antenna"] else 0
         elif k == "half":
-            v //= 2
+            v = int(v / 2)          # as people halve it: 7 -> 3, and -7 -> -3 (not -4)
     return abs(v)
 
 
@@ -481,18 +482,25 @@ class Bomb(SeatedGame):
         return None
 
     def _pick_defuser(self, room, s):
+        """Whoever has had the bomb the fewest times so far, going round the table from the last Defuser.
+        Late joiners and people skipped over (the leader's Skip) still get their go."""
         order = s["seats"]
-        start = s["round"] % len(order)
-        for i in range(len(order)):
-            pid = order[(start + i) % len(order)]
-            if room.players.get(pid, {}).get("role") == "player" and self.present(room, pid):
-                return pid
-        return order[start]
+        done = Counter(h["pid"] for h in s["history"])
+        prev = s.get("defuser")
+        start = order.index(prev) + 1 if prev in order else 0
+        ring = [order[(start + i) % len(order)] for i in range(len(order))]
+        here = [pid for pid in ring if room.players.get(pid, {}).get("role") == "player" and self.present(room, pid)]
+        return min(here or ring, key=lambda pid: done[pid])
+
+    def _add_seat(self, room, s, pid):
+        """Someone sat down mid-game: they join the rota, and "everyone defuses once/twice" counts them too."""
+        s["seats"].append(pid)
+        s["total"] += int(s["options"]["rounds"])
 
     def _new_bomb(self, room, s):
         for pid, p in room.players.items():           # anyone who took a seat since the last bomb joins the rota
             if p.get("role") == "player" and pid not in s["seats"]:
-                s["seats"].append(pid)
+                self._add_seat(room, s, pid)
         lvl = LEVELS[s["options"]["level"]]
         count, seconds, strikes, vent, pool = lvl
         rng = random.Random()
@@ -862,7 +870,7 @@ class Bomb(SeatedGame):
 
     def joined(self, room, s, pid):
         if self.in_game(s) and pid not in s["seats"]:
-            s["seats"].append(pid)
+            self._add_seat(room, s, pid)
             self._log(s, f"{self.seat_name_pid(room, pid)} joins the squad as an Expert.")
 
     # ---- What each player sees ----------------------------------------------------------------------
