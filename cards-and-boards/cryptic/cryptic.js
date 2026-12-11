@@ -491,7 +491,8 @@
     draw();
     drawDone(s);
     if (s.over) a.status(`Cryptic No. ${s.no}`, s.result, "win");
-    else a.status(`Cryptic No. ${s.no}`, `${solvedCount()} of ${entries.length} answers`, "");
+    else if (s.ticks) a.status(`Cryptic No. ${s.no}`, `${solvedCount()} of ${entries.length} answers`, "");
+    else a.status(`Cryptic No. ${s.no}`, `${entries.filter(e => cellsOf(e).every(k => letter(k))).length} of ${entries.length} filled in`, "");   // no ticks: don't say which are right
     a.hint("");
   }
 

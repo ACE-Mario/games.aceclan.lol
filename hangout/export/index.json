@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:52:32.401Z",
+ "made": "2026-12-11T12:32:35.925Z",
  "rooms": [
   {
    "id": "lounge",
@@ -91,7 +91,7 @@
   {
    "id": "cinema",
    "name": "Cinema",
-   "shapes": 1202,
+   "shapes": 1191,
    "bounds": {
     "min": [
      -12.4,
@@ -125,16 +125,16 @@
   {
    "id": "studio",
    "name": "Game Show Studio",
-   "shapes": 1460,
+   "shapes": 1500,
    "bounds": {
     "min": [
      -16.4,
      -0.044,
-     -15.129
+     -14.4
     ],
     "max": [
      16.4,
-     10.05,
+     10.01,
      14.4
     ]
    }
@@ -210,24 +210,24 @@
   {
    "id": "townsquare",
    "name": "Town of ACE Square",
-   "shapes": 1895,
+   "shapes": 2067,
    "bounds": {
     "min": [
-     -210,
-     -190,
-     -210
+     -95,
+     -0.04,
+     -95
     ],
     "max": [
-     210,
-     190,
-     210
+     95,
+     11.2,
+     95
     ]
    }
   },
   {
    "id": "chessroom",
    "name": "Chess Room",
-   "shapes": 2221,
+   "shapes": 2349,
    "bounds": {
     "min": [
      -11.4,
