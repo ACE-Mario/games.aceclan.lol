@@ -199,7 +199,7 @@ export default {
     fireplace(kit, W / 2, 0);
     const fire = fireMesh(kit, W / 2 - 0.47, 0);     // in the fireplace's opening
     bookshelves(kit, -W / 2 + 0.35, [-5.5, -2.6, 2.6, 5.5]);
-    for (const z of [-6, 6]) banner(kit, W / 2 - 0.08, z, z < 0 ? "#7a1f2b" : "#1f3d7a");
+    for (const z of [-6, 6]) banner(kit, W / 2 - 0.05, z, z < 0 ? "#7a1f2b" : "#1f3d7a");
     kit.rug({ x: 0, z: 0, w: 8.2, d: 6.8, color: "#4a1d1d" });
     kit.rug({ x: 0, z: 0, w: 7.8, d: 6.4, y: 0.01, color: "#6b2a24" });
     barrel(kit, -9.9, D / 2 - 1.0); barrel(kit, -9.0, D / 2 - 0.7);
@@ -1204,7 +1204,7 @@ function banner(kit, x, z, colour) {
   tex.colorSpace = THREE.SRGBColorSpace;
   const shape = new THREE.PlaneGeometry(1.2, 2.4, 1, 6);
   const m = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 }));
-  m.position.set(x - 0.06, 3.38, z);
+  m.position.set(x - 0.02, 3.42, z);                // hangs from the rod (it floated just under it)
   m.rotation.y = -Math.PI / 2;
   kit.add(m);
 }
@@ -1271,7 +1271,7 @@ function hearth(kit) {
     kit.seat({ x: x + 0.05, z: s * 1.45, h: 0.45, facing: ry, label: "Sit by the fire" });
   }
   kit.prop("tableCoffee", { x: x + 0.6, z: 0, ry: Math.PI / 2, scale: 1.7, colors: { wood: "#3b2213" }, block: { w: 0.7, d: 1.2, h: 0.4 } });
-  kit.cyl({ x: x + 0.6, z: 0.25, y: 0.42, r: 0.06, h: 0.13, color: "#8a6a3a", shadow: false });                 // a tankard
+  kit.cyl({ x: x + 0.6, z: 0.25, y: 0.39, r: 0.06, h: 0.13, color: "#8a6a3a", shadow: false });                 // a tankard
   kit.box({ x: W / 2 - 0.9, z: 2.0, y: 0, w: 0.5, d: 0.5, h: 0.42, color: "#3a2010" });                         // the log pile
   for (let i = 0; i < 6; i++) lay(kit, { x: W / 2 - 0.9, z: 2.0 - 0.15 + (i % 3) * 0.15, y: 0.475 + Math.floor(i / 3) * 0.11, r: 0.055, h: 0.48, sides: 6, color: "#4a2a14", shadow: false, rx: Math.PI / 2 });
 }
@@ -1289,7 +1289,7 @@ function drinks(kit) {
     kit.cyl({ x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.01, r: 0.05, h: 0.26, color: ["#2a4a2a", "#5a1a1a", "#3a2a10"][i], shadow: false });
     kit.cyl({ x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.27, r: 0.018, h: 0.08, color: "#2a2a2a", shadow: false });
   }
-  kit.text({ text: "THE THIRSTY D20", w: 2.4, h: 0.4, x, y: 2.1, z: D / 2 - 0.14, ry: Math.PI, size: 70, color: "#e8c27a", bg: "#24140a", lit: true });
+  kit.text({ text: "THE THIRSTY D20", w: 2.4, h: 0.4, x, y: 2.1, z: D / 2 - 0.03, ry: Math.PI, size: 70, color: "#e8c27a", bg: "#24140a", lit: true });
   kit.use({ x, z: z - 1.2, r: 1.4, label: "Pour a drink", onUse: () => { kit.emote("cheer"); kit.toast("🍺 Cheers! To rolling well."); } });
 }
 function armour(kit) {
