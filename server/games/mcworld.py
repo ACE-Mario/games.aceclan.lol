@@ -87,6 +87,11 @@ UNBREAKABLE = re.compile(r"^minecraft:(bedrock|barrier|end_portal_frame|end_port
                          r"decorated_pot|crafter|beacon|conduit|respawn_anchor|.*bed|jukebox|.*sign|.*banner|player_head|player_wall_head)(\[.*)?$")
 
 
+def _list(v):
+    """A list from a request body, or an empty one if it sent anything else."""
+    return v if isinstance(v, list) else []
+
+
 def _num(v, lo, hi, default=0.0):
     try:
         f = float(v)
@@ -419,7 +424,7 @@ class McWorld:
             if r is None:
                 return applied, refused
             online = self.online()
-            for ch in (changes or [])[:500]:
+            for ch in _list(changes)[:500]:
                 if not (isinstance(ch, list) and len(ch) == 4):
                     continue
                 x, y, z = (_int(v, 0, 4096) for v in ch[:3])
@@ -500,7 +505,7 @@ class McWorld:
             r = self.region
             # Blocks that changed in Minecraft
             applied = []
-            for ch in (body.get("changes") or [])[:MAX_CHANGES]:
+            for ch in _list(body.get("changes"))[:MAX_CHANGES]:
                 if not (isinstance(ch, list) and len(ch) == 4):
                     continue
                 x, y, z = (_int(v, 0, 4096) for v in ch[:3])
@@ -517,7 +522,7 @@ class McWorld:
             ack = _int(body.get("ack"), 0, 2 ** 62) or 0
             # Minecraft players
             players = []
-            for p in (body.get("players") or [])[:MAX_PLAYERS]:
+            for p in _list(body.get("players"))[:MAX_PLAYERS]:
                 if not isinstance(p, dict):
                     continue
                 q = {"n": clean_name(p.get("n"), 16), "x": round(_num(p.get("x"), -64, MAX_SIDE + 64), 2),

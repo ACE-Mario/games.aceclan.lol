@@ -95,6 +95,8 @@ final class ScreenArt {
                 Live live = new Live();
                 live.key = l.get("key").getAsString(); live.room = l.get("room").getAsString();
                 live.game = l.has("game") ? l.get("game").getAsString() : null;
+                live.feed = l.has("feed") ? l.get("feed").getAsString() : null;
+                live.slot = l.has("slot") ? l.get("slot").getAsInt() : 0;
                 live.w = l.get("w").getAsInt(); live.h = l.get("h").getAsInt();
                 lives.add(live);
             }
@@ -117,6 +119,7 @@ final class ScreenArt {
             JsonObject j = new JsonObject();
             j.addProperty("key", l.key); j.addProperty("room", l.room);
             if (l.game != null) j.addProperty("game", l.game);
+            if (l.feed != null) { j.addProperty("feed", l.feed); j.addProperty("slot", l.slot); }
             j.addProperty("w", l.w); j.addProperty("h", l.h);
             ls.add(j);
         }
@@ -177,17 +180,18 @@ final class ScreenArt {
                 l.room = room.id;
                 l.game = s.has("game") ? s.get("game").getAsString() : null;
                 l.feed = s.has("feed") ? s.get("feed").getAsString() : null;
-                l.slot = s.has("slot") ? s.get("slot").getAsInt() : 0;
+                l.slot = s.has("slot") ? s.get("slot").getAsInt() : s.has("page") ? s.get("page").getAsInt() : 0;   // clan boards say "page"
                 l.w = w; l.h = h;
                 lives.add(l);
                 liveKey = l.key;
             }
+            int skipped = 0;
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < w; i++) {
                     Block cell = world.getBlockAt(room.ox + s.get("x").getAsInt() + rx * i, room.oy + s.get("y").getAsInt() - j,
                             room.oz + s.get("z").getAsInt() + rz * i);
                     Block behind = cell.getRelative(face.getOppositeFace());
-                    if (!cell.getType().isAir() && cell.getType() != Material.LIGHT) continue;      // something's in the way
+                    if (!cell.getType().isAir() && cell.getType() != Material.LIGHT) { skipped++; continue; }   // something's in the way
                     if (!behind.getType().isSolid()) behind.setType(Material.BLACK_CONCRETE, false); // frames need a wall
                     if (cell.getType() == Material.LIGHT) cell.setType(Material.AIR, false);
                     Tile t = new Tile();
@@ -213,6 +217,10 @@ final class ScreenArt {
                         n++;
                     } catch (IllegalArgumentException ignored) { }       // no room for a frame here
                 }
+            if (skipped > 0)
+                plugin.getLogger().warning("Room " + room.id + ": " + kind + " at " + s.get("x").getAsInt() + " " + s.get("y").getAsInt() + " "
+                        + s.get("z").getAsInt() + " (" + w + "x" + h + ", facing " + face + ") has blocks in " + skipped + " of its "
+                        + (w * h) + " cells; those parts aren't shown.");
         }
         return n;
     }
@@ -291,12 +299,25 @@ final class ScreenArt {
         return false;
     }
 
+    JsonObject clan;                      // /api/hangout/lookup/clan, for the Trophy Room's boards
+    private boolean clanFailed;
+
+    void clan(JsonObject c) { clanFailed = c == null; clan = c; }
+
+    /** Some screen draws the clan's records or leaderboards. */
+    boolean wantsClan() {
+        for (Live l : lives) if (ClanBoards.handles(l.feed)) return true;
+        return false;
+    }
+
     /** Redraw every live screen from who's where and the live tables (every few seconds). */
     void refresh(Map<String, List<String>> peopleByRoom, JsonArray tables, Map<String, String> roomNames) {
+        long now = System.currentTimeMillis();
         for (Live l : lives) {
             List<String> lines = new ArrayList<>();
             String title;
-            List<String> board = HistoryBoards.handles(l.feed) ? HistoryBoards.board(history, l.feed, l.slot) : null;
+            List<String> board = HistoryBoards.handles(l.feed) ? HistoryBoards.board(history, l.feed, l.slot)
+                    : ClanBoards.handles(l.feed) ? ClanBoards.board(clan, clanFailed, l.feed, l.slot, now) : null;
             if (board != null) {
                 title = board.get(0);
                 lines.addAll(board.subList(1, board.size()));
@@ -336,34 +357,7 @@ final class ScreenArt {
     }
 
     private static BufferedImage draw(int w, int h, String title, List<String> lines) {
-        BufferedImage img = new BufferedImage(w * 128, h * 128, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-        g.setColor(new java.awt.Color(0x16121e));
-        g.fillRect(0, 0, img.getWidth(), img.getHeight());
-        g.setColor(new java.awt.Color(0xc89b3c));
-        g.fillRect(0, 0, img.getWidth(), 6);
-        int size = Math.max(14, Math.min(40, img.getHeight() / 5));
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
-        g.setColor(new java.awt.Color(0xffd43b));
-        int y = 10 + size;
-        g.drawString(fit(g, title, img.getWidth() - 16), 8, y);
-        int small = Math.max(11, size * 2 / 3);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, small));
-        g.setColor(new java.awt.Color(0xf4f1ea));
-        for (String line : lines) {
-            y += small + 6;
-            if (y > img.getHeight() - 4) break;
-            g.drawString(fit(g, line, img.getWidth() - 16), 8, y);
-        }
-        g.dispose();
-        return img;
-    }
-
-    private static String fit(Graphics2D g, String s, int width) {
-        if (g.getFontMetrics().stringWidth(s) <= width) return s;
-        while (s.length() > 1 && g.getFontMetrics().stringWidth(s + "…") > width) s = s.substring(0, s.length() - 1);
-        return s + "…";
+        return ScreenDraw.draw(w, h, title, lines);
     }
 
     private static String str(JsonObject o, String k) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : ""; }

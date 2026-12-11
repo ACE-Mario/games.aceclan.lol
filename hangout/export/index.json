@@ -1,12 +1,12 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:48:05.486Z",
+ "made": "2026-12-11T07:50:57.961Z",
  "rooms": [
   {
    "id": "lounge",
    "name": "Lounge",
-   "shapes": 929,
+   "shapes": 1691,
    "bounds": {
     "min": [
      -13.4,
@@ -23,7 +23,7 @@
   {
    "id": "arcade",
    "name": "Arcade",
-   "shapes": 629,
+   "shapes": 1309,
    "bounds": {
     "min": [
      -11.4,
@@ -40,7 +40,7 @@
   {
    "id": "trophies",
    "name": "Trophy Room",
-   "shapes": 1082,
+   "shapes": 1498,
    "bounds": {
     "min": [
      -11.4,
@@ -57,7 +57,7 @@
   {
    "id": "casino",
    "name": "Casino",
-   "shapes": 693,
+   "shapes": 1258,
    "bounds": {
     "min": [
      -14.4,
@@ -74,7 +74,7 @@
   {
    "id": "hallway",
    "name": "Hallway",
-   "shapes": 1032,
+   "shapes": 1307,
    "bounds": {
     "min": [
      -4.6,
@@ -91,7 +91,7 @@
   {
    "id": "cinema",
    "name": "Cinema",
-   "shapes": 967,
+   "shapes": 1202,
    "bounds": {
     "min": [
      -12.4,
@@ -108,11 +108,11 @@
   {
    "id": "tabletop",
    "name": "Tabletop",
-   "shapes": 915,
+   "shapes": 934,
    "bounds": {
     "min": [
      -11.4,
-     -0.132,
+     -0.101,
      -9.4
     ],
     "max": [
@@ -125,16 +125,16 @@
   {
    "id": "studio",
    "name": "Game Show Studio",
-   "shapes": 873,
+   "shapes": 1460,
    "bounds": {
     "min": [
      -16.4,
      -0.044,
-     -15.171
+     -15.129
     ],
     "max": [
      16.4,
-     10.047,
+     10.05,
      14.4
     ]
    }
@@ -142,7 +142,7 @@
   {
    "id": "maproom",
    "name": "Campaign Map Room",
-   "shapes": 754,
+   "shapes": 930,
    "bounds": {
     "min": [
      -10.4,
@@ -159,7 +159,7 @@
   {
    "id": "dubbooth",
    "name": "Dub Off Booth",
-   "shapes": 1054,
+   "shapes": 1510,
    "bounds": {
     "min": [
      -12.4,
@@ -193,7 +193,7 @@
   {
    "id": "dungeon",
    "name": "Walk-in Dungeon",
-   "shapes": 50,
+   "shapes": 49,
    "bounds": {
     "min": [
      -8.6,
@@ -210,7 +210,7 @@
   {
    "id": "townsquare",
    "name": "Town of ACE Square",
-   "shapes": 558,
+   "shapes": 1895,
    "bounds": {
     "min": [
      -210,
@@ -227,7 +227,7 @@
   {
    "id": "chessroom",
    "name": "Chess Room",
-   "shapes": 1416,
+   "shapes": 2221,
    "bounds": {
     "min": [
      -11.4,
@@ -244,11 +244,11 @@
   {
    "id": "cardroom",
    "name": "Card Room",
-   "shapes": 402,
+   "shapes": 915,
    "bounds": {
     "min": [
      -11.4,
-     -0.01,
+     -0.305,
      -9.4
     ],
     "max": [
