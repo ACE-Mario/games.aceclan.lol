@@ -9,7 +9,7 @@
 // what's on), film posters on the walls and up-lights on wooden pillars that fade down when the film starts.
 // On the right-hand wall: the bingo board (cinema-bingo.js), an ACE Bingo card Jerry switches on.
 import { SharedScreen } from "../screen.js?v=20261211rc";
-import { bingoBoard } from "./cinema-bingo.js?v=20261205bg";
+import { bingoBoard } from "./cinema-bingo.js?v=20261211cin";
 
 // ?export=1 is the Roblox/Minecraft map export: nothing plays there, so the case by the door shows the clan's made-up
 // films instead of the queue, with no "Press E to choose", and the candy bar menu has no brand names.
