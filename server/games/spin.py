@@ -245,10 +245,16 @@ class Spin(SeatedGame):
     def _spin(self, room, s, seat, power):
         if not self._can_spin(s):
             return "There are no more consonants. Buy a vowel or solve."
+        try:                                             # a menu or an odd page can send anything here
+            power = float(power or 0.6)
+        except (TypeError, ValueError):
+            power = 0.6
+        if power != power:                               # NaN
+            power = 0.6
         idx = random.randrange(len(WHEEL))
         s["spinN"] += 1
         s["spin"] = {"n": s["spinN"], "wedge": idx, "offset": round(random.uniform(0.12, 0.88), 3),
-                     "power": max(0.2, min(1.0, float(power or 0.6))), "seat": seat,
+                     "power": max(0.2, min(1.0, power)), "seat": seat,
                      "at": time.time()}
         s["phase"] = "spinning"
         s["until"] = time.time() + SPIN_SECONDS
@@ -600,6 +606,12 @@ class Spin(SeatedGame):
             t = s["toss"]
             if t["buzz"] is not None:
                 self._toss_wrong(room, s, t["buzz"], None)
+            elif not t.get("done"):                      # nobody has buzzed: end the toss-up unsolved
+                t["open"] = list(t["order"])
+                t["winner"] = -1
+                t["done"] = True
+                t["next"] = time.time() + 3.5
+                self._log(s, f"Nobody got the toss-up: {t['puzzle']['phrase']}.", "bad")
             return None
         if s["phase"] in ("turn", "call", "solving", "spinning"):
             self._next_turn(room, s)
@@ -607,6 +619,15 @@ class Spin(SeatedGame):
             return None
         s["until"] = time.time()
         return None
+
+    def skip_label(self, room, s):
+        if s.get("phase") == "toss":
+            t = s.get("toss") or {}
+            return f"{self.seat_name(room, s, t['buzz'])}'s toss-up answer" if t.get("buzz") is not None else "the toss-up"
+        if s.get("phase") in ("roundend", "bonuspick", "bonussolve", "bonusend"):
+            return {"roundend": "to the next round", "bonuspick": "the bonus letter pick",
+                    "bonussolve": "the bonus clock", "bonusend": "to the end of the show"}[s["phase"]]
+        return super().skip_label(room, s)
 
     # ---- Bots ---------------------------------------------------------------------------------
     def bot_seat(self, room, s):

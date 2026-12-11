@@ -611,7 +611,7 @@
       $("ctrlNote").textContent = "";
       return;
     }
-    if (s.phase !== "turn") buyMode = false;
+    if (s.phase !== "turn" || s.turn !== s.mySeat) buyMode = false;      // a turn that ran out in buy mode
     if (s.phase !== "bonuspick") bonusPick = [];
 
     // Board
@@ -696,7 +696,7 @@
       <li>On your turn, <b>spin</b> the wheel (hold Spin to wind it up), then call a consonant. You bank the wedge for every time it's on the board.</li>
       <li><b>Bankrupt</b> wipes your bank for this round. <b>Lose a turn</b> does what it says. A letter that isn't there, or one already called, ends your turn.</li>
       <li><b>Buy a vowel</b> for 250 from your bank, or <b>solve</b> when you know it. Solve it and your bank (at least 1,000) goes into your total.</li>
-      <li>After the last round the leader plays the <b>bonus round</b>: R S T L N E go up, they pick 3 more consonants and a vowel, then solve it against the clock for the golden envelope.</li>
+      <li>After the last round whoever has the biggest total plays the <b>bonus round</b>: R S T L N E go up, they pick 3 more consonants and a vowel, then solve it against the clock for the golden envelope.</li>
       <li>Biggest total wins. Points only, never real money.</li>
     </ol>`,
     canSkip: true,

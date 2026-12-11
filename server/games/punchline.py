@@ -256,7 +256,7 @@ class Punchline(SeatedGame):
             self._log(s, "The Last Laugh! One prompt for everyone.", "go")
             return
         # Each player answers two prompts, each against a different player (a ring: 1v2, 2v3 ... nv1).
-        n = len(writers)
+        n = len(writers) if len(writers) >= 2 else 0     # one writer can't be matched against themselves
         s["matches"] = []
         for i in range(n):
             pair = [writers[i], writers[(i + 1) % n]]
