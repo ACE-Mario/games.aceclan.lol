@@ -511,6 +511,12 @@ export function makeTable(ctx) {
     get on() { return T.on; }, start, stop, frame, changed, destroy, overview, party, selection, layout,
     /** A token or door was clicked on this press: don't also walk there. */
     noteClick() { T.clickAt++; },
+    /** The square in the middle of the view (where the camera looks; it can be just off the map's edge). */
+    lookCell() {
+      if (!L.cols) return null;
+      const x = Math.floor((T.tx - L.ox) / CELL), y = Math.floor((T.tz - L.oz) / CELL);
+      return [x, y];
+    },
     redraw() { T.dirty = true; },
   };
 }

@@ -10,7 +10,7 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211he2";
+const V = "20261211he3";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -270,7 +270,10 @@ const fps = () => style().view === "first" && !(settings.move === "blocky" && ca
 // use Shift to walk quietly. E uses things, / or Enter chats. Phones keep the joystick and drag-to-look.
 let lastTap = { k: "", t: 0 };
 addEventListener("keydown", e => {
-  if (S.playing) return;                                    // the game over the Hangout has the keyboard
+  if (S.playing) {                                          // the game over the Hangout has the keyboard,
+    if (e.key === "Escape" && !typing()) closeGame();       // but Esc still works when the bar (not the game) has focus
+    return;
+  }
   if (typing()) {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
@@ -637,11 +640,21 @@ const CAM_RAYS = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector3();
 function placeCamera(dt) {
   if (S.editing) {                               // looking at your own avatar while you change it
-    const f = player.f, wide = innerWidth > 760, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
+    const pr = $("lookPanel").getBoundingClientRect();
+    const wide = pr.width ? pr.right < innerWidth * 0.62 : innerWidth > 760;       // panel down the side (not a bottom sheet)
+    const f = player.f, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
     const cx = player.x + Math.sin(f) * dist + Math.cos(f) * sd, cz = player.z + Math.cos(f) * dist - Math.sin(f) * sd;
     camera.position.lerp(want.set(cx, player.y + (wide ? 1.55 : 1.3), cz), Math.min(1, dt * 6));
-    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + (wide ? 1.15 : 0.05), player.z - Math.sin(f) * sd * 0.9);
     setFov(innerWidth < innerHeight ? 74 : 62, dt);
+    // Phones: the look panel covers the bottom of the screen, so aim the camera low enough that your whole avatar
+    // stands in the space between the top bar and the panel (looking at your feet left only the head showing).
+    let ly = 1.15;
+    if (!wide) {
+      const bottom = pr.top > 140 ? pr.top : innerHeight;
+      const off = (innerHeight / 2 - (90 + bottom) / 2) / innerHeight;            // how far above the middle, 0..0.5
+      ly = 0.8 - off * 2 * dist * Math.tan(camera.fov * Math.PI / 360);
+    }
+    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + ly, player.z - Math.sin(f) * sd * 0.9);
     me.avatar.group.visible = true;
     return;
   }
