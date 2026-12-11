@@ -8,10 +8,12 @@
 //   {id, name, v, bounds: {min, max}, spawn: {p, yaw},
 //    shapes: [{k: "box"|"cyl"|"ball"|"mesh", p: [x,y,z] centre, q: [qx,qy,qz,qw], s: [sx,sy,sz] full size,
 //              rt (cyl: top radius / bottom radius, 1 = straight), c: "#rrggbb", o: opacity, e: 1 when it glows,
-//              mt: "metal"|"glass"|"wood"|"fabric"|"stone"|"plastic", tex: true when it shows a picture}],
+//              mt: "metal"|"glass"|"wood"|"fabric"|"stone"|"plastic", tex: true when it shows a picture,
+//              tc: "#rrggbb" the picture's average colour times the tint (use it instead of c when it's there)}],
 //    texts: [{p, q, w, h, text: ["line", ...], c, bg}],          words drawn on signs (the face looks along local +z)
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
-//    uses: [{p, r, label, game?, table?}],                       cabinets (game) and casino tables (table = room code)
+//    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
+//                                                    game = cabinet game id, table = casino room code
 //    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
 // "mesh" is anything that isn't a plain box, cylinder or ball (a lathe, a canvas model): its oriented bounding box.
 // Merged furniture (kit batches, decor, studio sets) is split back into its boxes and cylinders by watching the
@@ -130,6 +132,11 @@ for (const r of list) {
       last = n;
     }
     const data = await page.evaluate(exportRoom, { id, name: r.name, v: r.v });
+    if (id === "cardroom") {
+      // the Card Room's felts: live poker and canasta games sit on these (server/worlds.py tables(), "table": felt id)
+      const felts = await page.evaluate(async () => (await import("/hangout/rooms/cardroom.js?export")).TDEF);
+      for (const f of felts || []) data.uses.push({ p: [f.x, 0, f.z], r: 2.4, label: `${f.name}`, felt: f.id, game: f.game });
+    }
     fs.writeFileSync(path.join(OUT, id + ".json"), JSON.stringify(data));
     index.push({ id, name: r.name, v: r.v, shapes: data.shapes.length, bounds: data.bounds });
     console.log(`${data.lights.length} lights, ${data.shapes.length} shapes, ${data.texts.length} texts, ${data.doors.length} doors, ${data.seats.length} seats, ${data.uses.length} uses`);
@@ -161,6 +168,29 @@ function exportRoom({ id, name, v }) {
   const grow = (p, s) => { for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i] - s / 2); max[i] = Math.max(max[i], p[i] + s / 2); } };
 
   const hex = c => "#" + c.getHexString();
+  // The average colour of a texture (a canvas or a loaded picture), sampled once per image
+  const avgCache = window.__aceAvg || (window.__aceAvg = new Map());
+  function average(img) {
+    if (!img) return null;
+    if (avgCache.has(img)) return avgCache.get(img);
+    let out = null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 8;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3] / 255;
+        if (a < 0.1) continue;
+        r += d[i] * a; gg += d[i + 1] * a; b += d[i + 2] * a; n += a;
+      }
+      if (n > 0) out = new THREE.Color(r / n / 255, gg / n / 255, b / n / 255);   // sRGB values
+    } catch { out = null; }
+    avgCache.set(img, out);
+    return out;
+  }
   function look(mat) {
     const out = { c: "#888888", o: 1, e: 0, mt: "plastic" };
     if (!mat) return out;
@@ -170,7 +200,17 @@ function exportRoom({ id, name, v }) {
     if (mat.transparent || mat.opacity < 1) out.o = r3(mat.opacity ?? 1);
     if ((mat.metalness ?? 0) > 0.35) out.mt = "metal";
     else if (out.o < 0.6 && (mat.roughness ?? 1) < 0.4) out.mt = "glass";
-    if (mat.map) out.tex = true;
+    if (mat.map) {
+      out.tex = true;
+      const avg = average(mat.map.image);
+      if (avg) {
+        // texture colour (sRGB) times the tint (sRGB of the material colour)
+        const t = {};
+        new THREE.Color(out.c).getRGB(t, THREE.SRGBColorSpace);
+        const to = x => Math.max(0, Math.min(255, Math.round(x * 255))).toString(16).padStart(2, "0");
+        out.tc = "#" + to(avg.r * t.r) + to(avg.g * t.g) + to(avg.b * t.b);
+      }
+    }
     return out;
   }
   function emit(kind, m, params, mat, extra) {

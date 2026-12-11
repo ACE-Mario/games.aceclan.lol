@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T06:12:25.542Z",
+ "made": "2026-12-11T06:19:03.443Z",
  "rooms": [
   {
    "id": "lounge",
@@ -108,11 +108,11 @@
   {
    "id": "tabletop",
    "name": "Tabletop",
-   "shapes": 811,
+   "shapes": 808,
    "bounds": {
     "min": [
      -11.4,
-     -0.077,
+     -0.147,
      -9.4
     ],
     "max": [
@@ -130,7 +130,7 @@
     "min": [
      -16.4,
      -0.044,
-     -15.171
+     -15.181
     ],
     "max": [
      16.4,
@@ -244,7 +244,7 @@
   {
    "id": "cardroom",
    "name": "Card Room",
-   "shapes": 402,
+   "shapes": 414,
    "bounds": {
     "min": [
      -11.4,
