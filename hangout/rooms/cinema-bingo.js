@@ -199,6 +199,7 @@ export function bingoBoard(kit, place) {
   };
   const stepBack = () => { if (focused) { focused.release(); focused = null; hover = -1; use.r = on ? 2.4 : 0; board.redraw(); } };
   const use = kit.use({ x: wallX - 2.2, z: midZ, r: 0, label: "Bingo card", onUse: stepUp });
+  use.r = 0;                                        // off until the board is switched on (kit.use treats r: 0 as "default")
 
   kit.click(board.mesh, hit => {
     if (!on || !card) return;
