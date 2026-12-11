@@ -20,8 +20,9 @@
 //    live: what a live screen shows (e.g. {casino: "jackpot"}, from kit.canvas live), on texts and shapes
 //    part: 1 (with k2 "mesh") on boxes that together make up a model (sofas, chairs, plants, rails), one set per colour
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
-//    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
-//                                                    game = cabinet game id, table = casino room code
+//    uses: [{p, r, label, game?, games?, table?, felt?}], felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
+//                                                    game = cabinet game id, table = casino room code,
+//                                                    games = a list to pick from (the studio's host desk and podiums)
 //    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
 // Tori, tubes and lathes (rings, ropes, cups) come out as short cylinders; capsules as cylinders, other solids as balls.
 // Anything else (an extruded shape, a loaded furniture model) is cut into boxes
@@ -376,6 +377,7 @@ function exportRoom({ id, name, v }) {
   function prim(src, m, mat, extra) {
     const t = src.type, pa = src.params;
     if (t === "BoxGeometry") emit("box", m, pa, mat, extra);
+    else if (t === "CylinderGeometry" && pa.openEnded && (pa.thetaLength ?? Math.PI * 2) < Math.PI * 2 - 0.01) arc(m, pa, mat, extra);
     else if (t === "CylinderGeometry") emit("cyl", m, pa, mat, extra);
     else if (t === "ConeGeometry") emit("cyl", m, { radiusTop: 0, radiusBottom: pa.radius, height: pa.height }, mat, extra);
     else if (t === "CapsuleGeometry") emit("cyl", m, { radiusTop: pa.radius, radiusBottom: pa.radius, height: (pa.height ?? pa.length ?? 1) + pa.radius * 2 }, mat, extra);
@@ -385,7 +387,9 @@ function exportRoom({ id, name, v }) {
     else if (t === "ExtrudeGeometry" || t === "ShapeGeometry") {
       // rebuilt from its parameters (it may come from a merged batch) and cut into boxes; a flat shape with a picture
       // also gets the picture on a plate cut to its outline
-      const geo = curGeo && curGeo.type === t ? curGeo
+      // (the mesh's own geometry only when nothing was baked into it: a geometry that was rotated or moved in place,
+      // e.g. geo.rotateX(), already has that in its points, and m has it too, so it would be turned twice)
+      const geo = curGeo && curGeo.type === t && !curGeo.userData.aceM ? curGeo
         : t === "ExtrudeGeometry" ? new THREE.ExtrudeGeometry(pa.shapes, pa.options) : new THREE.ShapeGeometry(pa.shapes, pa.curveSegments);
       boxesOf({ geometry: geo, material: mat }, m, mat, extra);
       if (t === "ShapeGeometry" && mat && mat.map && !clear(mat.map)) {
@@ -397,7 +401,9 @@ function exportRoom({ id, name, v }) {
     else if (t === "RingGeometry") emit("disc", m, { radius: pa.outerRadius }, mat, extra);
     else if (t === "TorusGeometry") {
       // a ring of short cylinders round the torus's circle (it lies in its own x-y plane)
-      const arc = pa.arc ?? Math.PI * 2, n = Math.max(3, Math.min(16, Math.round((pa.tubularSegments || 12) * arc / (Math.PI * 2))));
+      // (a big ring, like a stage edge, gets more pieces so it stays round: about one every half metre, up to 64)
+      const arc = pa.arc ?? Math.PI * 2, segs = Math.round((pa.tubularSegments || 12) * arc / (Math.PI * 2));
+      const n = Math.max(3, Math.min(segs, Math.max(16, Math.min(64, Math.ceil(pa.radius * arc / 0.5)))));
       const pt = a => new THREE.Vector3(Math.cos(a) * pa.radius, Math.sin(a) * pa.radius, 0);
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * arc, a1 = ((i + 1) / n) * arc, grow = 1 + pa.tube / Math.max(pa.radius, 1e-3) * 0.5;
@@ -510,6 +516,26 @@ function exportRoom({ id, name, v }) {
     if (len < Math.PI * 2 - 1e-3) pts.push({ x: 0, y: 0 });
     for (let i = 0; i <= n; i++) { const a = s0 + len * i / n; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); }
     cutPlate(m, mat, extra, pts, 0.012);
+  }
+  // Part of an open tube (a curved screen round a desk, a bent panel): flat plates along the curve, each about 20
+  // degrees wide, carrying its slice of the picture, instead of one solid cylinder all the way round
+  function arc(m, pa, mat, extra) {
+    const len = pa.thetaLength, s0 = pa.thetaStart || 0, r = Math.max(pa.radiusTop, pa.radiusBottom);
+    const n = Math.max(1, Math.ceil(len / 0.35)), step = len / n, w = 2 * r * Math.sin(step / 2) * 1.02, d = r + 0.015;   // (just proud of the curve: the part behind it is solid)
+    for (let i = 0; i < n; i++) {
+      const a = s0 + step * (i + 0.5);
+      // CylinderGeometry puts angle a at (r sin a, y, r cos a), facing out; a plane faces +z, so turn it by a round y
+      const mm = m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d),
+        new THREE.Quaternion().setFromAxisAngle(UP, a), new THREE.Vector3(1, 1, 1)));
+      const k = shapes.length;
+      emit("plane", mm, { width: w, height: pa.height }, mat, extra);
+      const o = shapes[k];
+      if (!o || !(mat && mat.map)) continue;
+      // u runs round the tube from thetaStart, v from the bottom (picCrop keeps it upright)
+      const key = picCrop(mat.map, i / n, (i + 1) / n, 0, 1);
+      if (key) { o.img = key; o.kind = kindOf(mat.map); o.face = facing(o.s, true); }
+      else { delete o.img; delete o.face; delete o.kind; }
+    }
   }
   // A picture that's (almost) fully see-through right now: nothing to show
   const clearCache = window.__aceClear || (window.__aceClear = new Map());
@@ -774,7 +800,9 @@ function exportRoom({ id, name, v }) {
   const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));
   const uses = [];
   for (const u of R.uses || []) {
+    if (u.r === 0) continue;                  // switched off right now (the studio's BUZZ IN! until you're at a podium)
     const out = { p: [r3(u.x), 0, r3(u.z)], r: r3(u.r || 1.6), label: u.label || "Use" };
+    if (u.games) out.games = [...u.games];    // a chooser: it puts one of these games on (the studio's host desk)
     if (u.facing != null) out.yaw = yawQ(u.facing);
     // run it with launching and panels caught, to learn what game or casino table it opens
     window.__aceLaunch = null;
