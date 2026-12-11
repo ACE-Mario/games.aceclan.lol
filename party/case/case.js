@@ -157,7 +157,7 @@
       box.dataset.sig = html;
       box.innerHTML = html;
     }
-    $("slots").innerHTML = S.limit >= 99 ? "" : `<b>${S.used}</b>/${S.limit} pinned`;
+    $("slots").innerHTML = S.open ? "" : `<b>${S.used}</b>/${S.limit} pinned`;
     $("slots").classList.toggle("full", S.used >= S.limit);
     $("tabBoard").textContent = S.board.length;
     if (lastBoard >= 0 && S.board.length > lastBoard) FX.sound("flip");
@@ -357,7 +357,7 @@
         <h3>How it works</h3>
         <ol class="how">
           <li>${S.mySeat != null ? `You hold <b>${mine} piece${mine === 1 ? "" : "s"} of evidence</b> nobody else can see.` : "Each detective holds evidence nobody else can see."} So does everyone else. Talk it through on the call.</li>
-          <li>Pin the cards that matter to the board so everyone can read them. It only has room for <b>${S.limit >= 99 ? "every card" : S.limit}</b>, so choose.</li>
+          <li>Pin the cards that matter to the board so everyone can read them. ${S.open ? "Every card fits." : `It only has room for <b>${S.limit}</b>, so choose.`}</li>
           <li>Stuck? Open a sealed lead, at ${S.leadCost} points each.</li>
           <li>Agree on <b>who, how and why</b>. When everyone presses Ready, the accusation is made. 50 points for who, 25 each for how and why.</li>
         </ol>

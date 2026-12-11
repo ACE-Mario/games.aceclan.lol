@@ -328,6 +328,7 @@ class Town(SeatedGame):
                 dead.append(victim)
                 self._hist(s, f"{self._who(room, s, victim)} was killed by the wolves.", "bad")
         # The Vigilante's shots (a Healer's protection works on these too).
+        saved = set(h for h in heals.get(victim, [])) if victim is not None else set()
         for seat, t in acts.items():
             if s["roles"][seat] != "vigilante" or seat in stunned:
                 continue
@@ -335,6 +336,9 @@ class Town(SeatedGame):
             if t in heals:
                 self._note(s, seat, f"You shot {self._name(room, s, t)}, but someone patched them up.", "")
                 self._note(s, t, "Someone shot you last night, but you were protected!", "good")
+                for h in heals[t]:
+                    saved.add(h)
+                    self._note(s, h, f"You saved {self._name(room, s, t)} from an attack!", "good")
                 self._hist(s, f"{self._who(room, s, seat)} shot {self._who(room, s, t)}, but a Healer saved them.", "")
                 continue
             if t not in dead:
@@ -357,12 +361,14 @@ class Town(SeatedGame):
             elif role == "lookout":
                 who = [self._name(room, s, v) for v in visits.get(t, []) if v != seat]
                 self._note(s, seat, f"Visitors to {tn}: " + (", ".join(who) if who else "nobody") + ".", "")
-            elif role == "healer" and t not in [victim]:
+            elif role == "healer" and seat not in saved:
                 self._note(s, seat, f"You protected {tn}. Nobody attacked them.", "")
             elif role == "stunner":
                 self._note(s, seat, f"You stunned {tn}.", "")
             elif role == "bodyguard" and t != victim:
                 self._note(s, seat, f"You guarded {tn}. It was a quiet night.", "")
+            elif role == "bodyguard" and victim in heals:
+                self._note(s, seat, f"The wolves came for {tn}, but someone else protected them before you had to fight.", "good")
             elif role == "tracker":
                 dest = went.get(t)
                 self._note(s, seat, f"You followed {tn}: they " +
@@ -399,7 +405,7 @@ class Town(SeatedGame):
         s["acts"], s["wolfPicks"] = {}, {}
         if dead:
             for v in dead:
-                why = how.get(v, "")
+                why = how.get(v, "") if s["options"]["reveal"] == "yes" else ""     # "guilt" would give the Vigilante away
                 what = "died of guilt" if why == "died of guilt" else "was killed in the night"
                 self._log(s, f"Dawn: {self._name(room, s, v)} {what}{self._reveal_text(s, v)}.", "bad")
                 self._say(s, "town", f"{self._name(room, s, v)} " + ("was found dead, a gun in their hand"
@@ -411,6 +417,13 @@ class Town(SeatedGame):
 
     def _reveal_text(self, s, seat):
         return f". They were the {self._role(s, seat)['name']}" if s["options"]["reveal"] == "yes" else ""
+
+    def _public_how(self, s, death):
+        """How someone died, as the living see it. With roles hidden, a night death is just a night death: "killed by
+        X the Bodyguard" or "died of guilt" would tell everyone who the Bodyguard, the wolf or the Vigilante was."""
+        if s["over"] or s["options"]["reveal"] == "yes" or death["phase"] != "night":
+            return death["how"]
+        return "killed in the night"
 
     def _kill(self, room, s, seat, how, now):
         if not s["alive"][seat]:
@@ -616,9 +629,13 @@ class Town(SeatedGame):
         wolf = self._team(s, seat) == "wolves"
         others = [i for i in self._living(s) if i != seat]
         if ph == "hunter" and s["hunters"] and s["hunters"][0] == seat:
-            pool = [i for i in others if not (self._team(s, i) == "wolves") == wolf] or others
-            if pool:
-                self._shoot(room, s, seat, random.choice(pool), now)
+            # A bot Hunter only knows what its role found out (it's on the town's side): someone it saw as a wolf,
+            # else whoever the town was most against today, else a guess.
+            known = [i for i in s["seen"].get(seat, []) if i in others]
+            led = sorted(((c, t) for t, c in self._tally(s).items() if t in others), reverse=True)
+            pick = known[0] if known else led[0][1] if led else random.choice(others) if others else None
+            if pick is not None:
+                self._shoot(room, s, seat, pick, now)
                 return True
         if not alive:
             return False
@@ -691,8 +708,10 @@ class Town(SeatedGame):
             return None
 
         if action == "will":
+            if not alive:                                   # a late save (the page waits a moment) can't rewrite a read will
+                return "Your will has already been read."
             s["will"][seat] = str(data.get("text", ""))[:WILL_LEN]
-            return None if alive else "Your will has already been read."
+            return None
 
         if action == "hunt":
             if ph != "hunter" or not s["hunters"] or s["hunters"][0] != seat:
@@ -829,7 +848,7 @@ class Town(SeatedGame):
                 "online": bool(p.get("sids")) or bool(p.get("bot")), "bot": bool(p.get("bot")),
                 "alive": s["alive"][i], "role": role_of(i), "mayor": s["mayor"] == i,
                 "votes": tally.get(i, 0), "voteFor": s["votes"].get(i) if ph == "day" else None,
-                "death": death and {"day": death["day"], "how": death["how"]},
+                "death": death and {"day": death["day"], "how": self._public_how(s, death)},
                 "will": s["will"][i] if (not s["alive"][i] or over) else "",
             })
         act = ROLES[my_role]["act"] if my_role else None
