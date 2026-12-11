@@ -300,8 +300,13 @@ def frames(room, v, scale):
     x0, y0, z0 = v["m0"]
     out = []
     uses = [u for u in room.get("uses", []) if u.get("game") or u.get("table")]
+    seen = set()
     for src in list(room.get("texts", [])) + list(room.get("shapes", [])):
         img, n = src.get("img"), src.get("face")
+        key = (img, round(src["p"][0], 1), round(src["p"][1], 1), round(src["p"][2], 1))
+        if not img or key in seen:
+            continue                                 # a sign's words and its board share one picture: hang it once
+        seen.add(key)
         if not img or not isinstance(n, list) or len(n) != 3 or abs(n[1]) > 0.6:
             continue
         nx, nz = (round(n[0]), 0) if abs(n[0]) >= abs(n[2]) else (0, round(n[2]))
