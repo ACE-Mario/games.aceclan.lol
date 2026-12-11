@@ -188,7 +188,7 @@ for (const r of list) {
     await page.waitForTimeout(2500);
     const live = new Set(await page.evaluate(() => Object.entries(window.__acePicTex || {})
       .filter(([, x]) => x.map.version !== x.v).map(([k]) => k)));
-    for (const x of [...data.shapes, ...data.texts]) if (x.img && live.has(x.img)) x.kind = "screen";
+    for (const x of [...data.shapes, ...data.texts]) if (x.img && (live.has(x.img) || x.live)) x.kind = "screen";   // (live: always a screen, however few frames ran)
     savePics(data);
     if (id === "cardroom") {
       // the Card Room's felts: live poker and canasta games sit on these (server/worlds.py tables(), "table": felt id)
