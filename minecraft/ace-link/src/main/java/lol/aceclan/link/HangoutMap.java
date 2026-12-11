@@ -145,6 +145,37 @@ final class HangoutMap {
         world.setSpawnLocation(0, baseY + 1, 0);
     }
 
+    /**
+     * A rebuild starts from an empty world: everyone in it goes to the main world's spawn, the map world is unloaded
+     * without saving, its folder deleted and the world made again. Old blocks, labels and frames from earlier builds are
+     * gone everywhere, not only in the chunks that happen to be loaded. (Map ids live in the main world, so ScreenArt
+     * still reuses them.)
+     */
+    private void freshWorld() {
+        String name = plugin.getConfig().getString("map.world", "ace_hangout");
+        World old = Bukkit.getWorld(name);
+        if (old != null) {
+            World main = Bukkit.getWorlds().get(0);
+            if (old.equals(main)) { plugin.getLogger().warning("map.world is the main world; not deleting it, building over it."); openWorld(); return; }
+            for (Player pl : new ArrayList<>(old.getPlayers())) {
+                pl.teleport(main.getSpawnLocation());
+                pl.sendMessage(Component.text("The Hangout map is being rebuilt: you're back at spawn. /hangout when it's done.", NamedTextColor.YELLOW));
+            }
+            File folder = old.getWorldFolder();
+            world = null;
+            if (!Bukkit.unloadWorld(old, false)) {
+                plugin.getLogger().warning("Couldn't unload " + name + " for a clean rebuild; building over the old one.");
+                openWorld();
+                return;
+            }
+            try (var walk = Files.walk(folder.toPath())) {
+                walk.sorted(Comparator.reverseOrder()).forEach(f -> { try { Files.deleteIfExists(f); } catch (IOException ignored) { } });
+            } catch (IOException ignored) { }
+            if (folder.exists()) plugin.getLogger().warning("Couldn't delete all of " + folder + "; some old blocks may be left.");
+        }
+        openWorld();
+    }
+
     @SuppressWarnings({"unchecked", "deprecation"})
     private void setRule(String name, boolean value) {
         try {
@@ -231,8 +262,8 @@ final class HangoutMap {
                     } catch (IOException e) { plugin.getLogger().warning("Couldn't save hangout-map.json: " + e.getMessage()); }
                     plugin.getConfig().set("map.enabled", true);
                     plugin.saveConfig();
-                    openWorld();
                     stop();
+                    freshWorld();
                     use(p);
                     art.clear(world);
                     BukkitBuild b = new BukkitBuild(p, who);
@@ -367,8 +398,14 @@ final class HangoutMap {
             String name = to != null ? to.name : d.to.equals("mcworld") ? "Minecraft World" : d.label;
             if (name == null || name.isBlank()) continue;
             double rad = Math.toRadians(d.yaw), fx = -Math.sin(rad), fz = Math.cos(rad);
-            // over the doorway, on the inside, facing into the room (a door's yaw looks into its room)
-            label(new Location(world, d.x + fx * 0.6, room.oy + 1 + 4.3, d.z + fz * 0.6, d.yaw, 0),
+            // over the doorway, on the inside, facing into the room (a door's yaw looks into its room). Walls can be
+            // thicker than a block, so walk in from the door cell until the wall ends and hang it just in front of that.
+            double ly = room.oy + 1 + 4.3, in = 0.6;
+            for (double t = 0; t <= 6; t += 0.05) {
+                double x = d.x + fx * t, z = d.z + fz * t;
+                if (air(x, room.oy + 1, z) && air(x, ly, z) && air(x, ly + 0.35, z)) { in = Math.max(0.6, t + 0.05); break; }
+            }
+            label(new Location(world, d.x + fx * in, ly, d.z + fz * in, d.yaw, 0),
                     Component.text(name, NamedTextColor.GOLD), 1.1f, false);
         }
         // rooms sit side by side in the void, so close each doorway off behind the wall with a dark backing: you see a
@@ -398,6 +435,11 @@ final class HangoutMap {
                 Block b = world.getBlockAt(x, Math.min(ly, room.oy + room.sy - 2), z);
                 if (b.getType().isAir()) b.setBlockData(light, false);
             }
+    }
+
+    private boolean air(double x, double y, double z) {
+        Material m = world.getBlockAt((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)).getType();
+        return m.isAir() || m == Material.LIGHT;
     }
 
     private static String hexOr(JsonObject o, String k, String def) {
@@ -432,7 +474,8 @@ final class HangoutMap {
                 JsonObject u = ue.getAsJsonObject();
                 String target = u.has("table") ? u.get("table").getAsString() : str(u, "game");
                 if (target.isEmpty()) continue;
-                Block b = stationBlock(room.ox + u.get("x").getAsDouble(), room.oy + 1, room.oz + u.get("z").getAsDouble());
+                int uy = u.has("y") ? (int) Math.round(u.get("y").getAsDouble()) : 1;     // raised stages and tables
+                Block b = stationBlock(room.ox + u.get("x").getAsDouble(), room.oy + uy, room.oz + u.get("z").getAsDouble());
                 y.append("  \"").append(world.getName()).append(',').append(b.getX()).append(',').append(b.getY()).append(',').append(b.getZ())
                         .append("\": \"").append(target.replace("\"", "")).append("\"\n");
                 n++;
@@ -485,6 +528,7 @@ final class HangoutMap {
         long now = System.currentTimeMillis();
         if (Bukkit.getCurrentTick() % 60 == 0 && art.hasLive()) refreshScreens();
         if (now - historyAsked > (art.history == null ? 60_000 : 15 * 60_000) && art.wantsHistory()) askHistory(now);
+        if (now - clanAsked > (art.clan == null ? 60_000 : 5 * 60_000) && art.wantsClan()) askClan(now);
         if (Bukkit.getCurrentTick() % 4 == 0) for (Player p : world.getPlayers()) {
             Long cool = doorCool.get(p.getUniqueId());
             if (cool != null && cool > now) continue;
@@ -605,6 +649,26 @@ final class HangoutMap {
                 JsonObject h = JsonParser.parseString(res.body()).getAsJsonObject();
                 Bukkit.getScheduler().runTask(plugin, () -> art.history(h));   // {"building": true} is ignored: asked again in a minute
             } catch (RuntimeException ignored) { }
+        });
+    }
+
+    private long clanAsked = 0;
+
+    /** The clan's records and leaderboards for the Trophy Room's boards (the same data the web Trophy Room draws). */
+    private void askClan(long now) {
+        clanAsked = now;
+        HttpRequest req = HttpRequest.newBuilder(URI.create(plugin.url() + "/api/hangout/lookup/clan")).timeout(Duration.ofSeconds(20))
+                .header("User-Agent", "ACE-Link").GET().build();
+        plugin.http().sendAsync(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).whenComplete((res, err) -> {
+            JsonObject c = null;
+            if (err == null && res != null && res.statusCode() == 200) {
+                try {
+                    JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
+                    if (!o.has("error")) c = o;
+                } catch (RuntimeException ignored) { }
+            }
+            JsonObject got = c;
+            Bukkit.getScheduler().runTask(plugin, () -> art.clan(got));       // null: "Clan stats are offline"
         });
     }
 
