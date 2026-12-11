@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:00:40.961Z",
+ "made": "2026-12-11T07:29:13.680Z",
  "rooms": [
   {
    "id": "lounge",
@@ -23,7 +23,7 @@
   {
    "id": "arcade",
    "name": "Arcade",
-   "shapes": 629,
+   "shapes": 1278,
    "bounds": {
     "min": [
      -11.4,
