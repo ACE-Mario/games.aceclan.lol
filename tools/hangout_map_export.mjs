@@ -46,7 +46,8 @@ await page.waitForTimeout(1500);
 await page.evaluate(() => {
   const { THREE } = window.hangout;
   const G = THREE.BufferGeometry.prototype;
-  const PRIM = new Set(["BoxGeometry", "CylinderGeometry", "ConeGeometry", "IcosahedronGeometry", "SphereGeometry", "PlaneGeometry", "CircleGeometry"]);
+  const PRIM = new Set(["BoxGeometry", "CylinderGeometry", "ConeGeometry", "IcosahedronGeometry", "SphereGeometry", "PlaneGeometry", "CircleGeometry",
+    "LatheGeometry", "TorusGeometry"]);
   const src = g => g.userData.aceSrc || (PRIM.has(g.type) ? { type: g.type, params: { ...g.parameters } } : null);
   const pending = [];
   window.__acePending = pending;
@@ -312,6 +313,40 @@ function exportRoom({ id, name, v }) {
     else if (t === "IcosahedronGeometry" || t === "SphereGeometry") emit("ball", m, pa, mat, extra);
     else if (t === "PlaneGeometry") emit("plane", m, pa, mat, extra);
     else if (t === "CircleGeometry") emit("disc", m, pa, mat, extra);
+    else if (t === "LatheGeometry") lathe(m, pa, mat, extra);
+    else if (t === "TorusGeometry") torus(m, pa, mat, extra);
+  }
+  // A lathe (cups, vases, lamp bases): one cylinder per step of its outline, so it keeps its shape. Only the outside
+  // of the outline is used (up to its highest point); the inside wall would just double it.
+  function lathe(m, pa, mat, extra) {
+    const pts = (pa.points || []).map(v => ({ x: Math.abs(v.x), y: v.y }));
+    if (pts.length < 2) return;
+    let top = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i].y >= pts[top].y) top = i;
+    for (let i = 0; i < top; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const dy = b.y - a.y;
+      if (dy < 0.004 && Math.abs(b.x - a.x) < 0.004) continue;
+      const lo = dy >= 0 ? a : b, hi = dy >= 0 ? b : a;
+      const h = Math.max(Math.abs(dy), 0.02);
+      const rb = Math.max(lo.x, 0.004), rt = Math.max(hi.x, 0.004);
+      const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, (a.y + b.y) / 2, 0));
+      emit("cyl", mm, { radiusTop: rt, radiusBottom: rb, height: h }, mat, extra);
+    }
+  }
+  // A torus or part of one (cup handles, rings): short cylinders round its arc
+  function torus(m, pa, mat, extra) {
+    const R = pa.radius || 1, r = pa.tube || 0.1, arc = pa.arc ?? Math.PI * 2;
+    const n = Math.max(4, Math.min(16, Math.round(arc / (Math.PI / 6))));
+    for (let i = 0; i < n; i++) {
+      const a0 = arc * i / n, a1 = arc * (i + 1) / n, am = (a0 + a1) / 2;
+      const len = 2 * R * Math.sin((a1 - a0) / 2) + r;
+      // a cylinder lies along y: stand it on the arc's tangent at angle am (the torus lies in its local xy plane)
+      const mm = m.clone()
+        .multiply(new THREE.Matrix4().makeTranslation(Math.cos(am) * R, Math.sin(am) * R, 0))
+        .multiply(new THREE.Matrix4().makeRotationZ(am));
+      emit("cyl", mm, { radiusTop: r, radiusBottom: r, height: len }, mat, extra);
+    }
   }
   function obb(mesh, m, mat) {
     const g = mesh.geometry;
@@ -320,6 +355,11 @@ function exportRoom({ id, name, v }) {
     if (!bb || bb.isEmpty()) return;
     const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
     const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
+    // a model whose box is big in two directions is many things merged (chandeliers, garlands): its box would be a
+    // solid slab across the room, so it's left out
+    { const e = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); mm.decompose(e, q, sc);
+      const d = [sz.x * sc.x, sz.y * sc.y, sz.z * sc.z].sort((a, b) => b - a);
+      if (d[1] > 3) return; }
     emit("box", mm, { width: Math.max(sz.x, 0.01), height: Math.max(sz.y, 0.01), depth: Math.max(sz.z, 0.01) }, mat, { k2: "mesh" });
     shapes[shapes.length - 1].k = "mesh";
   }
@@ -380,7 +420,7 @@ function exportRoom({ id, name, v }) {
     }
     const g = o.geometry;
     const s = g.userData.aceSrc || (g.parameters && g.type ? { type: g.type, params: g.parameters } : null);
-    if (s && /^(Box|Cylinder|Cone|Icosahedron|Sphere|Plane|Circle)Geometry$/.test(s.type)) {
+    if (s && /^(Box|Cylinder|Cone|Icosahedron|Sphere|Plane|Circle|Lathe|Torus)Geometry$/.test(s.type)) {
       const m = g.userData.aceM ? local.clone().multiply(g.userData.aceM) : local;
       prim(s, m, mat, mat && mat.map ? { tex: true } : undefined);
       if (s.type === "PlaneGeometry") textsOf(o, m, mat);
