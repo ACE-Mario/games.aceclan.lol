@@ -1474,7 +1474,7 @@ export default {
       if (window.ACE_SRD) return window.ACE_SRD.load();
       return new Promise((ok, no) => {
         const s = document.createElement("script");
-        s.src = "../together/dnd/srd/srd.js?v=20261208";
+        s.src = "../together/dnd/srd/srd.js?v=20261211b";
         s.onload = () => window.ACE_SRD.load().then(ok, no);
         s.onerror = no;
         document.head.appendChild(s);
@@ -1715,7 +1715,7 @@ export default {
     function onKey(e) {
       if (!st.here || st.flat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = document.activeElement;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (document.querySelector(".panel-wrap:not([hidden])")) return;
       if (e.key === "?") { e.preventDefault(); keyCard(); return; }
       const k = e.key.toLowerCase();

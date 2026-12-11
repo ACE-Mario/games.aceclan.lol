@@ -66,9 +66,12 @@ def _sender():
                     r["times"] = 0
                 for k in [k for k, r in _pending.items() if not r["times"] and time.time() - _last_sent.get(k, 0) > 600]:
                     _pending.pop(k, None)
-            if batch:
+                now = time.time()
                 for r in batch:
-                    _last_sent[r["_key"]] = time.time()
+                    _last_sent[r["_key"]] = now
+                for k in [k for k, at in _last_sent.items() if now - at > 3600 and k not in _pending]:
+                    _last_sent.pop(k, None)              # bugs not seen for an hour: forget them (no slow growth)
+            if batch:
                 _post([{k: v for k, v in r.items() if k != "_key"} for r in batch][:20])
 
 
