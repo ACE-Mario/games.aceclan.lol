@@ -190,25 +190,27 @@ class Canasta(SeatedGame):
             return None, "A meld can't have more wild cards than natural ones."
         return r, None
 
-    def _plan(self, s, seat, groups, extra=None):
+    def _plan(self, s, seat, groups, extra=None, incoming=0):
         """Check a set of meld groups from this player's hand (plus `extra`, the pile's top card).
+        `incoming`: cards that join the hand afterwards (the rest of a taken pile), so it isn't going out.
         Returns (plan, used cards, error). plan = [(rank, cards, existing meld or None)]."""
         hand = list(s["hands"][seat])
         sd = self.side(s, seat)
         if not isinstance(groups, list) or not groups:
             return None, None, "Pick some cards to meld."
-        used, plan = [], []
+        used, plan, extra_used = [], [], False
         for g in groups:
             if not isinstance(g, dict) or not isinstance(g.get("cards"), list) or not g["cards"]:
                 return None, None, "Pick some cards to meld."
             for c in g["cards"]:
                 c = str(c)
-                if c == extra:
+                if c == extra and not extra_used:            # the pile's top card can be used once
+                    extra_used = True
                     continue
                 if c not in hand or c in used:
                     return None, None, "You don't have one of those cards."
                 used.append(c)
-        hand_after = len(hand) - len(used)
+        hand_after = len(hand) - len(used) + incoming
         going_out = hand_after <= 1
         ranks_this_turn = {}
         for g in groups:
@@ -318,9 +320,14 @@ class Canasta(SeatedGame):
             for _ in range(n):
                 if s["stock"]:
                     hand.append(s["stock"].pop())
+            reds = len(s["red3"][sd])
             self._lay_red_threes(room, s, seat)
             s["phase"] = "play"
             self._log(s, f"{name} draws from the stock.")
+            if not s["stock"] and len(s["red3"][sd]) > reds and len(hand) < 2:
+                # The last card of the stock was a red 3 with nothing left to replace it: the hand ends
+                # (without this they could be left holding one card they're not allowed to discard).
+                self._end_hand(room, s, None, "The stock ran out on a red 3.")
             return None
 
         if action == "take":
@@ -334,9 +341,10 @@ class Canasta(SeatedGame):
             if rank(top) == "3":
                 return "You can't take the pile when a 3 is on top."
             groups = data.get("groups")
-            if not isinstance(groups, list) or not any(isinstance(g, dict) and top in [str(c) for c in g.get("cards", [])] for g in groups):
+            if not isinstance(groups, list) or not any(isinstance(g, dict) and isinstance(g.get("cards"), list)
+                                                       and top in [str(c) for c in g["cards"]] for g in groups):
                 return "To take the pile, meld its top card: select it with cards from your hand."
-            plan, used, err = self._plan(s, seat, groups, extra=top)
+            plan, used, err = self._plan(s, seat, groups, extra=top, incoming=len(s["pile"]) - 1)
             if err:
                 return err
             frozen = self.frozen(s) or not s["melds"][sd]

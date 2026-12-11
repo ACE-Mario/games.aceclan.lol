@@ -160,7 +160,11 @@ class Poker(SeatedGame):
         self._post(s, bb, s["big"])
         s["last_action"][sb] = f"Small blind {s['bet'][sb]:,}"
         s["last_action"][bb] = f"Big blind {s['bet'][bb]:,}"
-        s["to_call"] = max(s["bet"])
+        # Everyone still has to put in the full big blind, even when the big blind was short and all in
+        # (unless nobody is left to bet against: then the short blind is all there is to match).
+        s["to_call"] = max(max(s["bet"]), s["big"])
+        if self._nobody_to_bet_against(s):
+            s["to_call"] = max(s["bet"])
         s["min_raise"] = s["big"]
         s["no_reraise"] = []
         s["street"] = "preflop"
@@ -185,11 +189,21 @@ class Poker(SeatedGame):
     def _can_act(self, s, i):
         return not s["folded"][i] and not s["allin"][i] and not s["out"][i]
 
+    def _nobody_to_bet_against(self, s):
+        """At most one player can still bet and they've already matched everyone else (who are all in)."""
+        n = len(s["seats"])
+        can = [i for i in range(n) if self._can_act(s, i)]
+        others = [s["bet"][j] for j in range(n) if not s["folded"][j] and j not in can]
+        return len(can) <= 1 and all(s["bet"][i] >= max(others, default=0) for i in can)
+
     def _set_turn(self, room, s, start):
         """Give the turn to the first player from `start` who still needs to act, or move on."""
         live = [i for i in range(len(s["seats"])) if not s["folded"][i]]
         if len(live) == 1:
             self._award_uncontested(room, s, live[0])
+            return
+        if self._nobody_to_bet_against(s):                  # everyone else is all in: deal it out
+            self._next_street(room, s)
             return
         n = len(s["seats"])
         for k in range(n):
