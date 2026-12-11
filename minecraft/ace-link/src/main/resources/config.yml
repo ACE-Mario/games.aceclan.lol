@@ -1,0 +1,23 @@
+# ACE Link: a box of this world (the "region") is shown live in the ACE Hangout's Minecraft World room.
+# Blocks placed or broken in either one change for everyone.
+#
+# Easiest set-up, in game as an op:
+#   /acelink key <the key from G:\AceClan\games.aceclan.lol\server\saved\mclink\key.txt>
+#   /acelink here 64 40 64      (stand where the middle should be; the block under your feet is the ground)
+
+enabled: true
+# The ACE games server (the clan PC). Don't change this unless the games server moves.
+url: "https://play.aceclan.lol"
+key: ""
+# Shown in the Hangout.
+server-name: "ACE Minecraft"
+region:
+  world: "world"
+  # The region's lowest, north-west corner. Its bottom layer is the ground in the Hangout.
+  x: -32
+  y: 63
+  z: -32
+  # Width (x), height (y) and depth (z) in blocks. At most 256 x 192 x 256 and 4 million blocks in all.
+  size-x: 64
+  size-y: 40
+  size-z: 64

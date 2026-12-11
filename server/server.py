@@ -33,6 +33,7 @@ import cinema_bingo
 import discord_auth
 import error_report
 import local_only
+import mclink
 import songbank
 import wallet
 from games import GAMES
@@ -741,6 +742,8 @@ wallet.escrow_from(casino_escrow, lock)
 
 # The cinema's bingo board (an ACE Bingo card on the wall, switched on from Jerry): /api/cinema/bingo...
 cinema_bingo.register(app, log, lock, rooms, restore_room, broadcast, GAMES["bingo"])
+# The Minecraft link: the ACE Link plugin on the clan's Minecraft server <-> the Hangout's Minecraft World (/api/mclink/sync)
+mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES["mcworld"])
 
 
 @app.route("/api/<game_id>/list")

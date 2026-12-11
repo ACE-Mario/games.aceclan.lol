@@ -1,0 +1,15 @@
+name: ACELink
+version: '${version}'
+main: lol.aceclan.link.AceLink
+api-version: '1.21'
+description: Links a piece of this world to the ACE Hangout (games.aceclan.lol/hangout), both ways.
+author: ACE
+commands:
+  acelink:
+    description: Set up the link to the ACE Hangout
+    usage: /acelink [status|here|key|url|resend|on|off]
+    permission: acelink.admin
+permissions:
+  acelink.admin:
+    description: Set up the ACE Hangout link
+    default: op
