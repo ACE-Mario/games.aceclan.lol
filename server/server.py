@@ -28,12 +28,14 @@ mimetypes.add_type("application/wasm", ".wasm")     # Windows may not know it (t
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
+import bridge
 import cinema
 import cinema_bingo
 import discord_auth
 import error_report
 import local_only
 import mclink
+import rbxlink
 import songbank
 import wallet
 from games import GAMES
@@ -278,7 +280,10 @@ def broadcast(room):
                     continue
         payload = {**shared, **view, "you": pid, "isHost": room.is_host(pid), "spectating": bool(p.get("spectator"))}
         for sid in list(p["sids"]):
-            socketio.emit("state", payload, to=sid)
+            if bridge.is_ext(sid):                       # a Roblox / Minecraft player: their server polls for it
+                bridge.deliver(sid, payload)
+            else:
+                socketio.emit("state", payload, to=sid)
     send_call(room.call)
 
 
@@ -321,7 +326,8 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     if (room.host is None or room.host not in room.players) and not p.get("spectator"):
         room.host = pid
     sid_index[sid] = (room.code, pid)
-    join_room(room.code)
+    if not bridge.is_ext(sid):                           # outside players (bridge.py) have no socket to put in the room
+        join_room(room.code)
     room.touched = time.time()
     return None
 
@@ -744,6 +750,11 @@ wallet.escrow_from(casino_escrow, lock)
 cinema_bingo.register(app, log, lock, rooms, restore_room, broadcast, GAMES["bingo"])
 # The Minecraft link: the ACE Link plugin on the clan's Minecraft server <-> the Hangout's Minecraft World (/api/mclink/sync)
 mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES["mcworld"])
+
+# Players from the ACE Roblox experience and the Minecraft plugin, seated in normal rooms: /api/bridge/poll
+bridge.register(app, sys.modules[__name__])
+# The ACE Roblox experience in the same shared build room (/api/rbxlink/sync)
+rbxlink.register(app, log, lock, rooms, broadcast, socketio, GAMES)
 
 
 @app.route("/api/<game_id>/list")
