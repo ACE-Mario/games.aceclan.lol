@@ -155,6 +155,9 @@ def _action(pid, sid, data):
         return {"error": "You're not in a room."}
     if not isinstance(data, dict):
         return {"error": "That isn't a move."}
+    data, err = bridge_menus.translate(room.game.id, data)     # picked cards, typed answers -> the game's own move
+    if err:
+        return {"error": err}
     try:
         err = srv.room_action(room, where[1], data)
     except Exception as e:

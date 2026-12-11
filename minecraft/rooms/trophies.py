@@ -152,7 +152,11 @@ for z in range(CZ - 4, CZ + 5):
 for y in range(5, 11):
     r.set(sx, y, CZ - 4, GILT); r.set(sx, y, CZ + 4, GILT)
 r.screen(sx, 9, CZ + 3, facing="east", w=7, h=4, kind="screen")
-r.text(sx, 11, CZ, "HALL OF FAME", facing="east", size=0.8, colour="#e9c46a")
+r.screens[-1]["feed"] = "clan-records"                                  # the clan's records (see the PR notes)
+for z in range(CZ - 3, CZ + 4):                                          # a dark name plate on top of the frame
+    r.set(sx, 11, z, PANEL_DARK)
+r.set(sx, 11, CZ - 4, GILT); r.set(sx, 11, CZ + 4, GILT)
+r.text(sx, 11.55, CZ, "HALL OF FAME", facing="east", size=0.8, colour="#e9c46a")   # on the plate's face
 for z in (CZ - 7, CZ + 7):
     put("west", z, 11, -1, f"{BANNERS[ban_i % len(BANNERS)]}_wall_banner[facing=east]")
     put("west", z, 8, -1, f"{BANNERS[ban_i % len(BANNERS)]}_wall_banner[facing=east]")
@@ -165,22 +169,30 @@ for a in (CZ - 19, CZ - 13, CZ + 13, CZ + 19):
     niche("east", a, 3, CUPS[cup_i % len(CUPS)], BANNERS[ban_i % len(BANNERS)])
     cup_i += 1; ban_i += 1
 r.door("east", at=CZ, to="lounge")
-r.clear(X1 + 1, 1, CZ - 1, W - 2, 4, CZ + 1)                             # the thick wall's doorway
+# The wall is 3 thick, and the plugin hangs the door's name 0.6 in from its outer face at head height + 4.3, so the
+# passage through the wall is 6 high: the "Lounge" name sits on the dark panel over the real doorway, in plain view.
+r.clear(X1 + 1, 1, CZ - 1, W - 2, 6, CZ + 1)
 for x in range(X1 + 1, W):
     r.set(x, 0, CZ - 1, PANEL); r.set(x, 0, CZ, PANEL); r.set(x, 0, CZ + 1, PANEL)
-for y in range(1, 6):                                                    # a gilt architrave round it
+for z in range(CZ - 1, CZ + 2):
+    r.set(W - 1, 5, z, PANEL_DARK); r.set(W - 1, 6, z, PANEL_DARK)     # behind the door's name
+    r.set(W - 2, 7, z, PANEL); r.set(W - 3, 7, z, PANEL)               # passage ceiling
+r.set(W - 3, 6, CZ - 1, "light[level=13]")
+for y in range(1, 8):                                                    # a gilt architrave round it
     for z in (CZ - 2, CZ + 2):
         r.set(X1, y, z, PILLAR); r.set(X1 + 1, y, z, PILLAR)
 for z in range(CZ - 2, CZ + 3):
-    r.set(X1, 5, z, GILT)
-    r.set(X1, 6, z, "dark_oak_slab[type=bottom]")
-r.set(X1, 6, CZ, "gold_block")
+    r.set(X1, 7, z, GILT)
+    r.set(X1, 8, z, "dark_oak_slab[type=bottom]")
+r.set(X1, 8, CZ, "gold_block")
 for zc in (CZ - 6, CZ + 6):                                              # leaderboards, 5 x 3
     for z in range(zc - 3, zc + 4):
         r.set(X1, 9, z, GILT); r.set(X1, 5, z, GILT)
     for y in range(5, 10):
         r.set(X1, y, zc - 3, GILT); r.set(X1, y, zc + 3, GILT)
     r.screen(X1, 8, zc - 2, facing="west", w=5, h=3, kind="screen")
+    r.screens[-1]["feed"] = "clan-leaderboard"                            # a leaderboard each, taking turns
+    r.screens[-1]["page"] = 0 if zc < CZ else 1
     # a bench facing the board
     bx = X1 - 6
     r.set(bx, 1, zc - 2, "dark_oak_trapdoor[facing=north,half=bottom,open=true]")
@@ -224,7 +236,8 @@ for s in (-1, 1):                                                        # handl
     for (ox, y) in ((2, 6), (3, 6), (4, 6), (4, 7), (4, 8), (3, 8)):
         r.set(CX + s * ox, y, CZ, G)
 r.set(CX, 7, CZ, "glowstone")                                            # warm glow in the bowl
-r.text(CX + 5, 2, CZ, "ACE CLAN", facing="east", size=0.5, colour="#e9c46a")
+r.text(CX + 1, 3.75, CZ, "ACE CLAN", facing="east", size=0.5, colour="#e9c46a")   # on the plinth's top block
+r.text(CX - 1, 3.75, CZ, "ACE CLAN", facing="west", size=0.5, colour="#e9c46a")
 
 # a fence ring round it with lanterns on the corners
 RAD = 7
@@ -307,11 +320,11 @@ def chandelier(x, z):
 chandelier(CX, CZ - 13)
 chandelier(CX, CZ + 13)
 
-# soft fill light up near the ceiling so the corners aren't dark
-for x in range(X0 + 3, X1, 7):
-    for z in range(Z0 + 3, Z1, 7):
-        if r.get(x, 11, z) == "minecraft:air":
-            r.set(x, 11, z, "light[level=11]")
+# fill light: invisible light blocks a little above head height, so the parquet is bright and the corners aren't dark
+for x in range(X0 + 1, X1 + 1, 5):
+    for z in range(Z0 + 1, Z1, 5):
+        if r.get(x, 3, z) == "minecraft:air":
+            r.set(x, 3, z, "light[level=15]")
 
 r.spawn(X1 - 3, 1, CZ - 3, facing="west")
 r.save()
