@@ -271,9 +271,21 @@
     return b;
   }
 
+  // While voting, other people's votes only move the vote dots: the buttons stay put, so a tap that
+  // lands as an update arrives still counts.
+  let voteSig = "";
+  function sameVote(sig, voted, voters) {
+    const dots = $("stBody").querySelector(".vote-note .vote-dots");
+    if (sig !== voteSig || !dots) { voteSig = sig; return false; }
+    dots.replaceWith(voteDots(voted, voters));
+    return true;
+  }
+
   function match(s) {
     const m = s.match, show = s.phase === "reveal";
     const key = `m/${s.round}/${m.num}/${s.phase}`;
+    if (s.phase === "vote" && built === key && sameVote(`${key}/${m.myVote}/${s.over}`, m.voted, m.voters)) return;
+    if (s.phase === "vote") voteSig = `${key}/${m.myVote}/${s.over}`;
     const fresh = key !== prevKey;
     const body = $("stBody");
     built = key;
@@ -313,6 +325,8 @@
   function final(s) {
     const f = s.final, show = s.phase !== "final_vote";
     const key = `f/${s.phase}`;
+    if (s.phase === "final_vote" && built === key && sameVote(`${key}/${f.myVote}/${s.over}`, f.voted, f.voters)) return;
+    if (s.phase === "final_vote") voteSig = `${key}/${f.myVote}/${s.over}`;
     const fresh = key !== prevKey;
     const body = $("stBody");
     built = key;
