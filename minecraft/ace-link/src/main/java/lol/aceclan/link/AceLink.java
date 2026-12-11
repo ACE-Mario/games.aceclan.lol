@@ -72,7 +72,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * something happened (block events mark them), and every chunk in turn a few times a minute for anything else
  * (WorldEdit, redstone, water).
  */
-public final class AceLink extends JavaPlugin implements Listener {
+public final class AceLink extends JavaPlugin implements Listener, org.bukkit.command.TabCompleter {
     private static final String AIR = "minecraft:air";
     private static final String TAG = "acelink";
     private static final int MAX_CELLS = 4_000_000;
@@ -123,20 +123,34 @@ public final class AceLink extends JavaPlugin implements Listener {
     // /acelink show: who sees the region's outline, until when
     private final Map<UUID, Long> outline = new HashMap<>();
 
+    // The Hangout as a Minecraft map (its own world)
+    private HangoutMap map;
+
     // ---- Start and stop ------------------------------------------------------------------------------------------------
     @Override
     public void onEnable() {
         saveDefaultConfig();
         getServer().getPluginManager().registerEvents(this, this);
         Objects.requireNonNull(getCommand("acelink")).setExecutor(this);
+        Objects.requireNonNull(getCommand("hangout")).setExecutor(this);
+        Objects.requireNonNull(getCommand("emote")).setExecutor(this);
+        for (String c : List.of("acelink", "hangout", "emote")) Objects.requireNonNull(getCommand(c)).setTabCompleter(this);
+        map = new HangoutMap(this);
         // the world may not be loaded yet when plugins start
-        Bukkit.getScheduler().runTaskLater(this, this::start, 20L);
+        Bukkit.getScheduler().runTaskLater(this, () -> { start(); map.load(); }, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> map.tick(), 40L, 1L);
     }
 
     @Override
     public void onDisable() {
         stop();
+        if (map != null) map.stop();
     }
+
+    // for the Hangout map
+    String url() { return getConfig().getString("url", "https://play.aceclan.lol").replaceAll("/+$", ""); }
+    String key() { String k = getConfig().getString("key", ""); return k == null ? "" : k.trim(); }
+    HttpClient http() { return http; }
 
     private void stop() {
         if (syncTask != null) syncTask.cancel();
@@ -470,6 +484,8 @@ public final class AceLink extends JavaPlugin implements Listener {
         }
         body.add("chat", chat);
         body.addProperty("chatAck", chatAck);
+        // everyone on the server, and where they are in the Hangout map: the games server answers with the others
+        body.add("everyone", map.everyone(this::skinOf));
 
         String json = gson.toJson(body);
         HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/api/mclink/sync"))
@@ -507,6 +523,7 @@ public final class AceLink extends JavaPlugin implements Listener {
                     showPeople(ans.getAsJsonArray("people"));
                     if (chatAck >= 0) showChat(ans.getAsJsonArray("chat"));
                     if (ans.has("chatAck")) chatAck = ans.get("chatAck").getAsLong();
+                    if (ans.has("everyone") && ans.get("everyone").isJsonArray()) map.showPeople(ans.getAsJsonArray("everyone"));
                 }));
     }
 
@@ -601,7 +618,7 @@ public final class AceLink extends JavaPlugin implements Listener {
 
     /** A Hangout or Roblox person: a mannequin (looks like a player: name above, "Hangout" / "Roblox" under it,
      *  clothes in their avatar's colours). Servers older than mannequins (before 1.21.9) get an armour stand. */
-    private LivingEntity spawnNpc(Location at, String name, boolean rbx, Color body, Color legs) {
+    LivingEntity spawnNpc(Location at, String name, boolean rbx, Color body, Color legs) {
         Component tag = Component.text(name, NamedTextColor.WHITE);
         Component under = Component.text(rbx ? "Roblox" : "Hangout", rbx ? NamedTextColor.RED : NamedTextColor.LIGHT_PURPLE);
         if (!noMannequins) {
@@ -660,7 +677,7 @@ public final class AceLink extends JavaPlugin implements Listener {
         return it;
     }
 
-    private static Color parseColor(String hex) {
+    static Color parseColor(String hex) {
         try { return Color.fromRGB(Integer.parseInt(hex.replace("#", ""), 16) & 0xffffff); }
         catch (NumberFormatException e) { return Color.fromRGB(0x7c3aed); }
     }
@@ -694,6 +711,17 @@ public final class AceLink extends JavaPlugin implements Listener {
     // ---- /acelink -----------------------------------------------------------------------------------------------------
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equals("hangout")) {
+            if (!(sender instanceof Player p)) { sender.sendMessage("Only players can go to the Hangout."); return true; }
+            if (args.length > 0 && args[0].equalsIgnoreCase("leave")) map.leave(p);
+            else map.enter(p, args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : null);
+            return true;
+        }
+        if (command.getName().equals("emote")) {
+            if (!(sender instanceof Player p)) return true;
+            map.emote(p, args.length > 0 ? args[0] : "");
+            return true;
+        }
         String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "status";
         switch (sub) {
             case "key" -> {
@@ -730,6 +758,14 @@ public final class AceLink extends JavaPlugin implements Listener {
                 sender.sendMessage(Component.text("The Hangout now shows " + w + "x" + h + "x" + d + " blocks round you. The block under your feet is its ground.", NamedTextColor.GREEN));
             }
             case "resend" -> { needHello = true; sender.sendMessage("Sending the whole region again."); }
+            case "map" -> {
+                String what = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
+                switch (what) {
+                    case "build" -> map.build(sender);
+                    case "tp" -> { if (sender instanceof Player p) map.enter(p, args.length > 2 ? args[2] : null); }
+                    default -> sender.sendMessage(Component.text("Hangout map: " + map.status() + ".  /acelink map build | tp [room]", NamedTextColor.GOLD));
+                }
+            }
             case "show" -> {
                 if (!(sender instanceof Player p)) { sender.sendMessage("Stand in the world in game to use this."); return true; }
                 if (known == null) { sender.sendMessage(Component.text("The link is off, so there's no region to show.", NamedTextColor.RED)); return true; }
@@ -750,7 +786,8 @@ public final class AceLink extends JavaPlugin implements Listener {
                 sender.sendMessage("Hangout people here: " + stands.size() + (lastError.isEmpty() ? "" : "   Last problem: " + lastError));
                 sender.sendMessage("Chat: Minecraft -> Hangout " + getConfig().getString("chat.from-minecraft", "everyone")
                         + ", Hangout -> Minecraft " + getConfig().getString("chat.to-minecraft", "everyone"));
-                sender.sendMessage("/acelink here [w h d] | show | key <key> | url <url> | resend | on | off");
+                sender.sendMessage("Hangout map: " + map.status());
+                sender.sendMessage("/acelink here [w h d] | show | map build|tp | key <key> | url <url> | resend | on | off");
             }
         }
         return true;
@@ -758,5 +795,18 @@ public final class AceLink extends JavaPlugin implements Listener {
 
     private static int parse(String s, int def) {
         try { return Integer.parseInt(s); } catch (NumberFormatException e) { return def; }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        if (command.getName().equals("hangout") && args.length == 1) { out.addAll(map.roomIds()); out.add("leave"); }
+        else if (command.getName().equals("emote") && args.length == 1) out.addAll(HangoutMap.emotes());
+        else if (command.getName().equals("acelink") && args.length == 1) out.addAll(List.of("here", "show", "map", "key", "url", "resend", "on", "off"));
+        else if (command.getName().equals("acelink") && args.length == 2 && args[0].equalsIgnoreCase("map")) out.addAll(List.of("build", "tp", "status"));
+        else if (command.getName().equals("acelink") && args.length == 3 && args[1].equalsIgnoreCase("tp")) out.addAll(map.roomIds());
+        String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(x -> !x.startsWith(last));
+        return out;
     }
 }

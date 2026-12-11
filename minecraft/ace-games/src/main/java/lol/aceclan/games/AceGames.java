@@ -65,6 +65,8 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
     // Game stations: block ("world;x;y;z") -> game id or casino table code; the text floating over each
     private final Map<String, String> stations = new LinkedHashMap<>();
     private final Map<String, UUID> labels = new HashMap<>();
+    private final Set<String> fromMap = new HashSet<>();          // stations ACE Link's Hangout map made (not saved here)
+    private long mapStamp = -1;
     private static final String TAG = "acegames-station";
 
     // ---- Start and stop ------------------------------------------------------------------------------------------
@@ -620,13 +622,38 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
             String v = sec.getString(k, "");
             if (v != null && !v.isBlank()) stations.put(k.replace(",", ";"), v);
         }
+        loadMapStations();
         // floating labels left over from a crash or a reload
         for (World w : Bukkit.getWorlds()) for (Entity e : w.getEntitiesByClass(TextDisplay.class)) if (e.getScoreboardTags().contains(TAG)) e.remove();
     }
 
+    /** Cabinets and casino tables in ACE Link's Hangout map world (plugins/ACELink/map-stations.yml). */
+    private void loadMapStations() {
+        File f = new File(getDataFolder().getParentFile(), "ACELink" + File.separator + "map-stations.yml");
+        long stamp = f.isFile() ? f.lastModified() : 0;
+        if (stamp == mapStamp) return;
+        mapStamp = stamp;
+        for (String k : fromMap) { if (stations.remove(k) != null) removeLabel(k); }
+        fromMap.clear();
+        if (stamp == 0) return;
+        ConfigurationSection sec = YamlConfiguration.loadConfiguration(f).getConfigurationSection("stations");
+        if (sec == null) return;
+        for (String k : sec.getKeys(false)) {
+            String v = sec.getString(k, "");
+            String key = k.replace(",", ";");
+            if (v == null || v.isBlank() || stations.containsKey(key)) continue;
+            stations.put(key, v);
+            fromMap.add(key);
+        }
+        getLogger().info("Game stations from the Hangout map: " + fromMap.size());
+    }
+
     private void saveStations() {
         getConfig().set("stations", null);
-        for (Map.Entry<String, String> e : stations.entrySet()) getConfig().set("stations." + e.getKey().replace(";", ","), e.getValue());
+        for (Map.Entry<String, String> e : stations.entrySet()) {
+            if (fromMap.contains(e.getKey())) continue;
+            getConfig().set("stations." + e.getKey().replace(";", ","), e.getValue());
+        }
         saveConfig();
     }
 
@@ -733,6 +760,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
 
     /** The two lines over every station in a loaded chunk (made when the chunk is there, kept up to date). */
     private void drawLabels() {
+        loadMapStations();                          // ACE Link may have just built (or rebuilt) the Hangout map
         for (Map.Entry<String, String> e : stations.entrySet()) {
             String[] k = e.getKey().split(";");
             World w = k.length == 4 ? Bukkit.getWorld(k[0]) : null;

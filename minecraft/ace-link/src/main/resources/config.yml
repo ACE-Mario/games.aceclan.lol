@@ -27,3 +27,11 @@ region:
 chat:
   from-minecraft: everyone
   to-minecraft: everyone
+
+# The ACE Hangout as a Minecraft map: every Hangout room in blocks, in its own world. An op builds it with
+# /acelink map build (again after the Hangout's rooms change); then anyone types /hangout to go there.
+map:
+  enabled: false
+  world: "ace_hangout"
+  y: 64
+  blocks-per-tick: 40000
