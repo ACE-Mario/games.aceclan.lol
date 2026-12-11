@@ -149,6 +149,7 @@
             let k = 1;
             while (k < maxN - 1 && (lead.xp + f.xp * k) * mult(k + 1) <= budget * 1.05) k++;
             if ((lead.xp + f.xp * (k - 1)) * mult(k) <= budget * 1.05 && k > 1) out.push({ m: f, n: k - 1 });
+            else out[0].n = n;                       // no room for followers after all: keep the group as it was
           }
         }
         return out;
@@ -171,15 +172,15 @@
     ["Goblin", 0.25, 7, 15, 2, 1, "humanoid", 30, "Scimitar +4 1d6+2 slashing\nShortbow +4 1d6+2 piercing"],
     ["Skeleton", 0.25, 13, 13, 2, 1, "undead", 30, "Shortsword +4 1d6+2 piercing\nShortbow +4 1d6+2 piercing"],
     ["Zombie", 0.25, 22, 8, -2, 1, "undead", 20, "Slam +3 1d6+1 bludgeoning"], ["Giant bat", 0.25, 22, 13, 3, 2, "beast", 60, "Bite +4 1d6+2 piercing"],
-    ["Giant centipede", 0.25, 4, 13, 2, 0.5, "beast", 30, "Bite +4 1d4+2 piercing, Con DC 11 or poisoned"],
+    ["Giant centipede", 0.25, 4, 13, 2, 1, "beast", 30, "Bite +4 1d4+2 piercing, Con DC 11 or poisoned"],
     ["Swarm of rats", 0.25, 24, 10, 0, 1, "beast", 30, "Bites +2 2d6 piercing"], ["Swarm of bats", 0.25, 22, 12, 2, 1, "beast", 30, "Bites +4 2d4 piercing"],
     ["Wolf", 0.25, 11, 13, 2, 1, "beast", 40, "Bite +4 2d4+2 piercing, Str DC 11 or prone"],
-    ["Magma mephit", 0.5, 22, 11, 1, 0.5, "elemental", 30, "Claws +3 1d4+1 slashing + 1d4 fire\nFire breath DC 11 2d6 fire"],
-    ["Steam mephit", 0.25, 21, 10, 0, 0.5, "elemental", 30, "Claws +2 1d4 slashing + 1d4 fire"],
+    ["Magma mephit", 0.5, 22, 11, 1, 1, "elemental", 30, "Claws +3 1d4+1 slashing + 1d4 fire\nFire breath DC 11 2d6 fire"],
+    ["Steam mephit", 0.25, 21, 10, 0, 1, "elemental", 30, "Claws +2 1d4 slashing + 1d4 fire"],
     ["Hobgoblin", 0.5, 11, 18, 1, 1, "humanoid", 30, "Longsword +3 1d8+1 slashing"], ["Orc", 0.5, 15, 13, 1, 1, "humanoid", 30, "Greataxe +5 1d12+3 slashing"],
     ["Shadow", 0.5, 16, 12, 2, 1, "undead", 40, "Strength drain +4 2d6+2 necrotic, Str -1d4"], ["Thug", 0.5, 32, 11, 0, 1, "humanoid", 30, "Mace +4 1d6+2 bludgeoning (x2)"],
-    ["Gray ooze", 0.5, 22, 8, -2, 1, "ooze", 10, "Pseudopod +3 1d6+1 bludgeoning + 2d6 acid"], ["Darkmantle", 0.5, 22, 11, 1, 0.5, "monstrosity", 10, "Crush +5 1d6+3 bludgeoning, attaches"],
-    ["Magmin", 0.5, 9, 14, 2, 0.5, "elemental", 30, "Touch +4 2d6 fire\nDeath burst 2d6 fire DC 11"], ["Worg", 0.5, 26, 13, 1, 2, "monstrosity", 50, "Bite +5 2d6+3 piercing"],
+    ["Gray ooze", 0.5, 22, 8, -2, 1, "ooze", 10, "Pseudopod +3 1d6+1 bludgeoning + 2d6 acid"], ["Darkmantle", 0.5, 22, 11, 1, 1, "monstrosity", 10, "Crush +5 1d6+3 bludgeoning, attaches"],
+    ["Magmin", 0.5, 9, 14, 2, 1, "elemental", 30, "Touch +4 2d6 fire\nDeath burst 2d6 fire DC 11"], ["Worg", 0.5, 26, 13, 1, 2, "monstrosity", 50, "Bite +5 2d6+3 piercing"],
     ["Bugbear", 1, 27, 16, 2, 1, "humanoid", 30, "Morningstar +4 2d8+2 piercing"], ["Ghoul", 1, 22, 12, 2, 1, "undead", 30, "Claws +4 2d4+2 slashing, Con DC 10 or paralysed"],
     ["Giant spider", 1, 26, 14, 3, 2, "beast", 30, "Bite +5 1d8+3 piercing + 2d8 poison\nWeb DC 12 restrained"],
     ["Animated armor", 1, 33, 18, 0, 1, "construct", 25, "Slam +4 1d6+2 bludgeoning (x2)"], ["Wererat", 2, 33, 12, 2, 1, "humanoid", 30, "Bite +4 1d4+2 piercing\nShortsword +4 1d6+2 piercing"],
@@ -189,18 +190,18 @@
     ["Grick", 2, 27, 14, 2, 1, "monstrosity", 30, "Tentacles +4 2d6+2 slashing\nBeak +4 1d6+2 piercing"], ["Crocodile", 0.5, 19, 12, 0, 2, "beast", 20, "Bite +4 1d10+2 piercing, grappled"],
     ["Wight", 3, 45, 14, 2, 1, "undead", 30, "Longsword +4 1d8+2 (x2)\nLife drain +4 1d6+2 necrotic"], ["Mummy", 3, 58, 11, -1, 1, "undead", 20, "Rotting fist +5 2d6+3 + 3d6 necrotic, mummy rot"],
     ["Hook horror", 3, 75, 15, 0, 2, "monstrosity", 30, "Hook +6 2d6+4 piercing (x2)"], ["Hell hound", 3, 45, 15, 1, 2, "fiend", 50, "Bite +5 1d8+3 + 2d6 fire\nFire breath DC 12 6d6 fire"],
-    ["Veteran", 3, 58, 17, 1, 1, "humanoid", 30, "Longsword +5 1d8+3 (x2)"], ["Basilisk", 3, 52, 15, -1, 2, "monstrosity", 20, "Bite +5 2d6+3 + 2d6 poison\nPetrifying gaze DC 12"],
-    ["Ghost", 4, 45, 11, 1, 1, "undead", 40, "Withering touch +5 4d6+3 necrotic\nHorrifying visage DC 13"], ["Gelatinous cube", 2, 84, 6, -4, 3, "ooze", 15, "Pseudopod +4 3d6 acid\nEngulf DC 12 3d6 acid"],
+    ["Veteran", 3, 58, 17, 1, 1, "humanoid", 30, "Longsword +5 1d8+3 (x2)"], ["Basilisk", 3, 52, 15, -1, 1, "monstrosity", 20, "Bite +5 2d6+3 + 2d6 poison\nPetrifying gaze DC 12"],
+    ["Ghost", 4, 45, 11, 1, 1, "undead", 40, "Withering touch +5 4d6+3 necrotic\nHorrifying visage DC 13"], ["Gelatinous cube", 2, 84, 6, -4, 2, "ooze", 15, "Pseudopod +4 3d6 acid\nEngulf DC 12 3d6 acid"],
     ["Wraith", 5, 67, 13, 3, 1, "undead", 60, "Life drain +6 4d8+3 necrotic"], ["Otyugh", 5, 114, 14, 0, 2, "aberration", 30, "Bite +6 2d8+3 + disease\nTentacles +6 1d8+3 (x2)"],
     ["Fire elemental", 5, 102, 13, 3, 2, "elemental", 50, "Touch +6 2d6+3 fire (x2), sets on fire"], ["Troll", 5, 84, 15, 1, 2, "giant", 30, "Bite +7 1d6+4\nClaws +7 2d6+4 (x2)\nRegenerates 10"],
-    ["Vampire spawn", 5, 82, 15, 3, 1, "undead", 30, "Claws +6 2d4+3\nBite +6 1d6+3 + 2d6 necrotic"], ["Salamander", 5, 90, 15, 2, 2, "elemental", 30, "Spear +7 2d6+4 + 1d6 fire\nTail +7 2d6+4 + 2d6 fire"],
-    ["Black pudding", 4, 85, 7, -3, 2, "ooze", 20, "Pseudopod +5 1d6+3 + 4d8 acid"], ["Flesh golem", 5, 93, 9, -1, 2, "construct", 30, "Slam +7 2d8+4 (x2)"],
+    ["Vampire spawn", 5, 82, 15, 3, 1, "undead", 30, "Claws +6 2d4+3\nBite +6 1d6+3 + 2d6 necrotic"], ["Salamander", 5, 90, 15, 2, 2, "elemental", 30, "Spear +7 2d6+4 + 3d6 fire\nTail +7 2d6+4 + 2d6 fire"],
+    ["Black pudding", 4, 85, 7, -3, 2, "ooze", 20, "Pseudopod +5 1d6+3 + 4d8 acid"], ["Flesh golem", 5, 93, 9, -1, 1, "construct", 30, "Slam +7 2d8+4 (x2)"],
     ["Chuul", 4, 93, 16, 0, 2, "aberration", 30, "Pincer +6 2d6+4 (x2), grappled"], ["Mage", 6, 40, 12, 2, 1, "humanoid", 30, "Spells: fireball, cone of cold, misty step, shield"],
     ["Hydra", 8, 172, 15, 1, 3, "monstrosity", 30, "Bite +8 1d10+5 (one per head, 5 heads)"], ["Stone golem", 10, 178, 17, -1, 2, "construct", 30, "Slam +10 3d8+6 (x2)\nSlow (recharge 5-6)"],
     ["Roper", 5, 93, 20, -1, 2, "monstrosity", 10, "Tendrils (x4) grapple + Str drain\nBite +7 4d8+4"], ["Clay golem", 9, 133, 14, -1, 2, "construct", 20, "Slam +8 2d10+5 (x2)"],
     ["Mummy lord", 15, 97, 17, 0, 1, "undead", 20, "Rotting fist +9 3d6+4 + 6d6 necrotic\nLegendary actions, spells"],
     ["Iron golem", 16, 210, 20, -1, 2, "construct", 30, "Slam +13 3d8+7 (x2)\nPoison breath DC 19 10d8"], ["Vampire", 13, 144, 16, 4, 1, "undead", 30, "Unarmed +9 1d8+4\nBite +9 1d6+4 + 3d6 necrotic\nCharm DC 17"],
-    ["Aboleth", 10, 135, 17, -1, 3, "aberration", 10, "Tentacle +9 2d6+5 (x3)\nEnslave DC 14"], ["Lich", 21, 135, 17, 3, 1, "undead", 30, "Paralysing touch +12 3d6 cold\nSpells up to 9th level"],
+    ["Aboleth", 10, 135, 17, -1, 2, "aberration", 10, "Tentacle +9 2d6+5 (x3)\nEnslave DC 14"], ["Lich", 21, 135, 17, 3, 1, "undead", 30, "Paralysing touch +12 3d6 cold\nSpells up to 9th level"],
     ["Young red dragon", 10, 178, 18, 0, 2, "dragon", 40, "Bite +10 2d10+6 + 1d6 fire\nFire breath DC 17 16d6"],
     ["Fire giant", 9, 162, 18, -1, 3, "giant", 30, "Greatsword +11 6d6+7 (x2)"], ["Archmage", 12, 99, 12, 2, 1, "humanoid", 30, "Spells: time stop, cone of cold, lightning bolt"],
     ["Priest", 2, 27, 13, 0, 1, "humanoid", 25, "Mace +2 1d6\nSpells: spirit guardians, guiding bolt"], ["Imp", 1, 10, 13, 3, 0.5, "fiend", 20, "Sting +5 1d4+3 + 3d6 poison"],
