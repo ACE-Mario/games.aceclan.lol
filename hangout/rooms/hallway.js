@@ -12,6 +12,10 @@ const SEG = 6.4;          // metres between door pairs (a door, its name plate a
 const ENTRY = 9;          // the entrance area before the first doors (the room list and the "Make a room" sign)
 const W = 8.4;            // corridor width
 const H = 5.2;
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs). Those worlds can't make rooms, so an
+// unwired free door would just be a dark doorway saying "Coming soon": the export leaves free doors as plain wall with a
+// painting, and the "Make a room" board (the hammer is a web button) becomes a how-to-get-around board.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const COLORS = ["#a78bfa", "#3bc9db", "#ffd43b", "#ff6b6b", "#69db7c", "#f783ac", "#ffa94d", "#748ffc"];
 
 export function hallRooms(engine) {
@@ -81,6 +85,13 @@ export default {
       const x = left ? -W / 2 : W / 2;
       const facing = left ? Math.PI / 2 : -Math.PI / 2;
       const color = s.to ? COLORS[i % COLORS.length] : "#6b6258";
+      if (EXPORT && !kit.engine.hasArea(kit.engine.linkOf?.(s.id)?.to || s.to)) {
+        // (export) no room behind it: wall, with a big painting where the door would be
+        kit.frame({ x, z, y: 2.3, ry: facing, w: 1.7, h: 1.3, art: ARTS[(i + 2) % ARTS.length], seed: i * 7 + 5, frame: "gold" });
+        kit.sconce({ x, z: z - 1.85, y: 2.45, ry: facing });
+        kit.frame({ x, z: z - 3.0, y: 2.35, ry: facing, w: 0.95, h: 1.2, art: ARTS[i % ARTS.length], seed: i * 11 + 3, frame: i % 3 ? "gold" : "wood" });
+        return;
+      }
       const d = kit.door({ to: s.to, id: s.id, x, z, facing, color, label: s.to ? s.name : "Free door", style: "doors" });
       const num = String(i + 1).padStart(2, "0");
       const toId = d.to;                                   // the world map may have pointed it elsewhere
@@ -117,9 +128,14 @@ export default {
       const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 6; ctx.strokeRect(14, 14, w - 28, h - 28);
-      ctx.fillStyle = "#efe2c4"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText("MAKE A ROOM", w / 2, 92);
+      ctx.fillStyle = "#efe2c4"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center"; ctx.fillText(EXPORT ? "GETTING AROUND" : "MAKE A ROOM", w / 2, 92);
       ctx.fillStyle = "#c89b3c"; ctx.fillRect(w / 2 - 60, 112, 120, 4);
       ctx.fillStyle = "#d9ccb0"; ctx.font = "600 27px system-ui, sans-serif";
+      if (EXPORT) {
+        wrap(ctx, "Walk through any door to go to that room. The number board beside each door shows who's inside.", w / 2, 170, w - 80, 36);
+        if (end) wrap(ctx, `The ${end.name || "Cinema"} is the big door at the far end.`, w / 2, h - 150, w - 80, 36);
+        return;
+      }
       wrap(ctx, "Tap the hammer at the top to build your own room. Save it and it gets a door in this hallway.", w / 2, 170, w - 80, 36);
       ctx.font = "64px system-ui"; ctx.fillText("🔨", w / 2, h - 80);
     } });
@@ -132,7 +148,8 @@ export default {
 
 // ---- Pieces ------------------------------------------------------------------------------------------------------------
 function namePlate(kit, p) {
-  return kit.board({ w: 0.9, h: 1.2, x: p.x, y: 1.95, z: p.z, ry: p.ry, px: 300, draw(ctx, w, h) {
+  // live: tells Roblox/Minecraft this plate is a door's "who's inside" count, so they can redraw it with their own people
+  return kit.board({ w: 0.9, h: 1.2, x: p.x, y: 1.95, z: p.z, ry: p.ry, px: 300, live: p.open ? { hallway: "door", room: p.id, num: p.num } : undefined, draw(ctx, w, h) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
