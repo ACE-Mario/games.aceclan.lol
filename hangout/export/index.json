@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:53:02.842Z",
+ "made": "2026-12-11T07:52:32.401Z",
  "rooms": [
   {
    "id": "lounge",
@@ -142,7 +142,7 @@
   {
    "id": "maproom",
    "name": "Campaign Map Room",
-   "shapes": 930,
+   "shapes": 899,
    "bounds": {
     "min": [
      -10.4,
