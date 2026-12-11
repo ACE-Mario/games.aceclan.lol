@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:52:32.401Z",
+ "made": "2026-12-11T12:31:42.809Z",
  "rooms": [
   {
    "id": "lounge",
@@ -227,7 +227,7 @@
   {
    "id": "chessroom",
    "name": "Chess Room",
-   "shapes": 2221,
+   "shapes": 2325,
    "bounds": {
     "min": [
      -11.4,
