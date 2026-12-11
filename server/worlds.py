@@ -24,7 +24,7 @@ Outside worlds use it in one of two ways (both need the shared link key, header 
                      "area": "lounge", "pos": [x, z, f], "y": 0, "m": 1, "e": "wave", "en": 3}]}
         -> {"chat": [{"n", "src", "id", "by", "text", "area"}], "chatAck": 14,
             "people": [{"src", "id", "n", "a", "pos", "y", "m", "look", "e", "en"}],
-            "tables": [...as tables() below...], "now": <server time>}
+            "tables": [...as tables() below...], "casino": {...as casino() below...}, "now": <server time>}
     "people" replaces that world's whole list each time (someone missing has left). A world that stops calling
     loses its people after GONE_SECONDS.
 
@@ -357,7 +357,27 @@ def sync(body):
             chat_in(src, body["chat"])
         lines, ack = chat_since(src, body.get("chatAck"))
         return {"ok": True, "chat": lines, "chatAck": ack, "people": people(src), "tables": tables_cached(),
-                "now": round(time.time(), 2)}, 200
+                "casino": casino(src), "now": round(time.time(), 2)}, 200
+
+
+def casino(src):
+    """What the casino's live screens show: the slots jackpot, the High Rollers board, the big wins, and the wallet
+    of everyone from this world who is in the casino right now (their own "YOUR WALLET" screen), keyed by their id.
+    Wallet ids are the bridge's (source + id padded to 8), the same wallet they play with at the tables."""
+    import wallet
+    room = _hangout()
+    mine = (room.state.get("outside", {}).get(src, {}) if room else {})
+    wallets = {}
+    for ext, q in mine.items():
+        if q.get("area") != "casino" or not ext.isalnum():
+            continue
+        pid = src + ext.zfill(8)
+        bal = wallet.touch(pid, q.get("name"))
+        wallets[ext] = {"balance": int(bal), "nextPayIn": int(wallet.next_pay_in(pid)), "hourly": wallet.HOURLY}
+    return {"jackpot": wallet.jackpot(2500),
+            "leaders": [{"name": x["name"], "balance": int(x["balance"])} for x in wallet.leaders(6)],
+            "feed": [{"name": f["name"], "game": f.get("game") or "", "amount": int(f["amount"])} for f in wallet.feed(6)],
+            "wallets": wallets}
 
 
 def loop():
