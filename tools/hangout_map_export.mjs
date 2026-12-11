@@ -431,13 +431,24 @@ function exportRoom({ id, name, v }) {
       if (!path || !path.getPointAt) return;
       for (let i = 0; i < n; i++) between(m, path.getPointAt(i / n), path.getPointAt((i + 1) / n), pa.radius, pa.radius, mat, extra);
     } else if (t === "LatheGeometry") {
-      // the outline turned round y: a stack of cones, one per step that goes up (steps going down are the inside)
+      // the outline turned round y: a stack of cones, one per step that goes up (steps going down are the inside).
+      // Steps too short to keep (under ~6 mm once scaled: a chess pawn's round head) are joined with the next ones,
+      // so a finely turned piece keeps its top instead of losing every slice to the size limit in emit().
       const pts = pa.points || [];
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const a = pts[i], b = pts[i + 1];
-        if (b.y - a.y < 0.002 || Math.max(a.x, b.x) < 0.002) continue;
-        between(m, new THREE.Vector3(0, a.y, 0), new THREE.Vector3(0, b.y, 0), Math.max(a.x, 0.001), Math.max(b.x, 0.001), mat, extra);
+      const sy = new THREE.Vector3().setFromMatrixColumn(m, 1).length() || 1, minStep = 0.006 / sy;
+      const cone = (a, b) => { if (Math.max(a.x, b.x) >= 0.002) between(m, new THREE.Vector3(0, a.y, 0), new THREE.Vector3(0, b.y, 0), Math.max(a.x, 0.001), Math.max(b.x, 0.001), mat, extra); };
+      let a = pts[0], prev = pts[0];
+      for (let i = 1; i < pts.length; i++) {
+        const b = pts[i];
+        if (b.y - prev.y < 0.002) {                     // flat or going down: finish the cone so far, start again here
+          if (prev !== a) cone(a, prev);
+          a = prev = b;
+          continue;
+        }
+        prev = b;
+        if (b.y - a.y >= minStep) { cone(a, b); a = b; }
       }
+      if (a && prev !== a) cone(a, prev);
     }
   }
   // The geometry prim() is working on right now (for its UVs: a shaped felt's picture is cut to the shape)
@@ -621,7 +632,8 @@ function exportRoom({ id, name, v }) {
       const lsz = [0, 1, 2].map(i => Math.max(hi[i] - lo[i], 1e-4));
       const tex = mat.map && mat.map.image && !clear(mat.map) ? mat.map : null;
       const flat = tex && Math.min(...lsz.map((x, i) => x * sc[i])) < 0.15;
-      let cell = 0.06, boxes = null, n = null, grid = null;
+      // ~6 cm cells, finer for small models (a 12 cm chess knight came out as one slab): at least ~12 cells across
+      let cell = Math.min(0.06, Math.max(0.008, Math.max(...lsz.map((x, i) => x * sc[i])) / 12)), boxes = null, n = null, grid = null;
       for (let tries = 0; tries < 4; tries++, cell *= 1.6) {
         n = [0, 1, 2].map(i => Math.max(1, Math.min(48, Math.round(lsz[i] * sc[i] / cell))));
         grid = new Uint8Array(n[0] * n[1] * n[2]);
