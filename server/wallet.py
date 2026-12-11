@@ -51,6 +51,8 @@ def _load():
             if back:
                 print(f"casino: handed back ${back:,} that was on the tables when the server stopped", flush=True)
                 _changed()
+                with _lock:
+                    _write({})                  # straight away, so a second restart can't hand it back again
     except FileNotFoundError:
         pass
     except Exception as e:                  # a broken file must not stop the server: keep a copy and start fresh
@@ -424,6 +426,13 @@ def link(other, into):
                 row["last"] = max(row["last"], r.get("last", 0))
             keep["start"] = min(keep["start"], gone["start"])       # the earlier arrival keeps counting the hours,
             keep["paid"] = int((_data["uptime"] - keep["start"]) // 3600) + 1   # and both were just paid up to now
+            # One person only earns the hourly money once: the hours both wallets were paid for come back off
+            # (a brand-new Discord wallet's first $100, or a fresh website id made just to merge it in).
+            twice = keep.get("earned", 0) - HOURLY * keep["paid"]
+            if twice > 0:
+                back = min(twice, keep["balance"])
+                keep["balance"] -= back
+                keep["earned"] -= twice
         for o, m in list(_data["links"].items()):                   # anything linked to the old wallet follows it
             if m == a:
                 _data["links"][o] = b
@@ -438,6 +447,21 @@ def link(other, into):
             except Exception:
                 pass
     return row, None
+
+
+def merge_web(web, into):
+    """Discord sign-in on the website: the browser's own website wallet joins its Discord wallet. Only a plain
+    website wallet that isn't linked to anything yet can move (never a name, a Discord id, or another person's
+    linked wallet). Returns the website wallet's money that moved across (0 when nothing did)."""
+    with _lock:
+        if (not PLAYER_ID.match(web or "") or web.startswith("d") or web == into or web in _data["links"]
+                or web not in _data["players"] or into not in _data["players"]):
+            return 0
+        acct = _data["players"][web]
+        _settle(acct)
+        moving = acct["balance"]
+    row, err = link(web, into)
+    return min(moving, row["balance"]) if row else 0
 
 
 def unlink(other):

@@ -169,11 +169,7 @@ def register(app, log):
         try:
             import wallet                                   # one wallet per person: the website one joins the Discord one
             wallet.touch(pid, user["name"])
-            if old and old != pid and not old.startswith("d"):
-                before = wallet.balance(old)
-                row, err = wallet.link(old, pid)
-                if row:
-                    merged = before
+            merged = wallet.merge_web(old, pid)             # only this browser's own plain website wallet
         except Exception as e:                              # the sign-in still works without the casino
             log(f"discord web sign-in: wallet merge failed: {e!r}")
         log(f"discord web sign-in: {user['name']}" + (f" (merged ${merged:,} from the website wallet)" if merged else ""))
