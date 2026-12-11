@@ -57,7 +57,7 @@ def shelf_run_x(x1, x2, z, inward):
 
 def shelf_run_z(z1, z2, x, inward):
     r.fill(x, 1, z1, x, 5, z2, "bookshelf")
-    r.fill(x, 6, z1, x, 6, z2, "spruce_slab[type=bottom]")
+    r.fill(x, 6, z1, x, 6, z2, "spruce_slab[type=top]")             # top slab: candles sit on it, not above it
     for z in range(z1, z2 + 1, 3):
         r.set(x, 7, z, "candle[candles=3,lit=true]")
 
@@ -79,7 +79,7 @@ r.fill(18, 5, 0, 25, 8, 0, "black_concrete")
 r.screen(19, 8, 1, facing="south", w=6, h=3, kind="screen")
 r.clear(18, 5, 1, 18, 8, 1); r.clear(25, 5, 1, 25, 8, 1)
 r.set(17, 10, 1, "lantern[hanging=false]"); r.set(26, 10, 1, "lantern[hanging=false]")
-r.fill(16, 1, 1, 27, 1, 1, "spruce_slab[type=bottom]")              # a low ledge under the board
+r.fill(16, 1, 1, 27, 1, 1, "spruce_slab[type=top]")                 # a low ledge under the board
 for x in (16, 19, 22, 25):
     r.set(x, 2, 1, "candle[candles=4,lit=true]")
 r.set(16, 1, 1, "spruce_planks"); r.set(27, 1, 1, "spruce_planks")
@@ -205,20 +205,31 @@ r.set(6, 1, 7, "spruce_fence"); r.set(6, 2, 7, "spruce_slab[type=bottom]")
 r.set(4, 1, 7, "spruce_fence"); r.set(4, 2, 7, "spruce_fence"); r.set(4, 3, 7, "lantern[hanging=false]")  # floor lamp
 r.set(2, 1, 3, "potted_fern")
 
-# ---- South-west: the Thirsty D20 ----------------------------------------------------------------------------------
-r.fill(2, 1, 33, 12, 1, 33, "spruce_planks")                          # sideboard against the south wall
-r.fill(2, 2, 33, 12, 2, 33, "spruce_slab[type=bottom]")
+# ---- South-west: the Thirsty D20, a little bar -------------------------------------------------------------------
+# back bar against the south wall: bottles (unlit candles) and two lanterns on it, a shelf above
+r.fill(2, 1, 34, 12, 1, 34, "spruce_planks")
+BOTTLES = ["green_candle[candles=3,lit=false]", "brown_candle[candles=2,lit=false]", "red_candle[candles=4,lit=false]",
+           "lime_candle[candles=1,lit=false]", "purple_candle[candles=3,lit=false]", "orange_candle[candles=2,lit=false]"]
+for i, x in enumerate((3, 5, 6, 8, 9, 11)):
+    r.set(x, 2, 34, BOTTLES[i])
+r.set(4, 2, 34, "lantern[hanging=false]"); r.set(10, 2, 34, "lantern[hanging=false]")
+r.set(7, 2, 34, "potted_brown_mushroom")
 for x in range(2, 13):
     r.set(x, 4, 34, "spruce_trapdoor[facing=north,open=false,half=top]")   # a little shelf on the wall
 for x in (3, 6, 9, 12):
     r.set(x, 5, 34, "candle[candles=3,lit=true]")
 r.set(4, 5, 34, "potted_red_tulip"); r.set(10, 5, 34, "potted_oxeye_daisy")
-r.set(4, 3, 33, "lantern[hanging=false]"); r.set(11, 3, 33, "lantern[hanging=false]")
-r.set(7, 3, 33, "brown_mushroom")
-r.set(2, 1, 32, "spruce_fence"); r.set(12, 1, 32, "spruce_fence")
+# the counter, with a gap at the east end for whoever's pouring
+r.fill(3, 1, 31, 10, 1, 31, "dark_oak_planks")
+r.fill(3, 2, 31, 10, 2, 31, "spruce_slab[type=bottom]")
+r.fill(3, 1, 30, 10, 1, 30, "spruce_trapdoor[facing=north,open=true,half=bottom]")   # panelled front
+r.fill(2, 1, 31, 2, 2, 31, "stripped_dark_oak_log")
+r.set(2, 3, 31, "lantern[hanging=false]")
 for x in (4, 7, 10):                                                     # stools
-    r.set(x, 1, 30, "spruce_slab[type=bottom]")
-r.text(7, 7, 34, "The Thirsty D20", facing="north", size=0.7, colour="#ffd79a")
+    r.set(x, 1, 29, "spruce_slab[type=bottom]"); r.seat(x, 1, 29, "south")
+r.fill(4, 6, D - 1, 10, 7, D - 1, "dark_oak_planks")                    # a dark sign board for the name
+r.fill(4, 8, D - 1, 10, 8, D - 1, "stripped_dark_oak_log[axis=x]")
+r.text(7, 7, D - 1, "The Thirsty D20", facing="north", size=0.7, colour="#ffd79a")
 
 # ---- South-east: the map-maker's desk -------------------------------------------------------------------------------
 r.fill(32, 1, 32, 39, 1, 33, "dark_oak_planks")
@@ -227,7 +238,7 @@ r.set(34, 2, 33, "cartography_table"); r.set(37, 2, 33, "fletching_table")
 r.set(35, 2, 32, "white_carpet"); r.set(36, 2, 32, "white_carpet")
 r.set(33, 2, 32, "candle[candles=3,lit=true]"); r.set(38, 2, 32, "candle[candles=3,lit=true]")
 r.set(35, 1, 30, "dark_oak_stairs[facing=north,half=bottom]"); r.seat(35, 1, 30, "south")
-r.fill(40, 1, 30, 42, 5, 30, "bookshelf"); r.fill(40, 6, 30, 42, 6, 30, "spruce_slab[type=bottom]")
+r.fill(40, 1, 30, 42, 5, 30, "bookshelf"); r.fill(40, 6, 30, 42, 6, 30, "spruce_slab[type=top]")
 r.set(41, 7, 30, "lantern[hanging=false]")
 
 # ---- More shelves: east wall either side of the fireplace, two free-standing stacks in the north-east ---------------
@@ -236,10 +247,32 @@ shelf_run_z(23, 28, W - 2, "west")
 r.fill(W - 2, 1, 7, W - 2, 6, 7, "stripped_dark_oak_log")
 for z in (4, 7):
     r.fill(30, 1, z, 38, 3, z, "bookshelf")
-    r.fill(30, 4, z, 38, 4, z, "spruce_slab[type=bottom]")
+    r.fill(30, 4, z, 38, 4, z, "spruce_slab[type=top]")
     r.fill(29, 1, z, 29, 4, z, "stripped_dark_oak_log"); r.fill(39, 1, z, 39, 4, z, "stripped_dark_oak_log")
     r.set(32, 5, z, "candle[candles=3,lit=true]"); r.set(36, 5, z, "candle[candles=2,lit=true]")
     r.set(34, 5, z, "lantern[hanging=false]")
+
+# ---- South-east: a painting table for the minis ---------------------------------------------------------------------
+r.fill(30, 1, 24, 37, 1, 28, "brown_carpet")
+r.fill(31, 1, 25, 35, 1, 26, "dark_oak_planks")
+for (x, z, c) in ((31, 25, "white"), (32, 26, "red"), (33, 25, "blue"), (34, 26, "green"), (35, 25, "yellow")):
+    r.set(x, 2, z, f"{c}_candle[candles=1,lit=false]")
+r.set(32, 2, 25, "small_amethyst_bud[facing=up]"); r.set(34, 2, 25, "white_carpet")
+r.set(33, 2, 26, "candle[candles=2,lit=true]"); r.set(35, 2, 26, "lantern[hanging=false]")
+r.set(31, 2, 26, "flower_pot")
+for x in (32, 34):
+    r.set(x, 1, 27, "spruce_stairs[facing=south,half=bottom]"); r.seat(x, 1, 27, "north")
+
+# ---- West wall: a writing desk for character sheets ----------------------------------------------------------------
+r.fill(2, 1, 26, 2, 1, 29, "dark_oak_stairs[facing=east,half=top]")
+r.set(2, 2, 26, "candle[candles=3,lit=true]"); r.set(2, 2, 27, "white_carpet"); r.set(2, 2, 28, "white_carpet")
+r.set(2, 2, 29, "lantern[hanging=false]")
+r.set(4, 1, 27, "spruce_stairs[facing=east,half=bottom]"); r.seat(4, 1, 27, "west")
+r.set(1, 4, 27, "red_wall_banner[facing=east]"); r.set(1, 4, 29, "red_wall_banner[facing=east]")
+
+# ---- A runner from the door to the table ---------------------------------------------------------------------------
+r.fill(CX - 1, 1, 24, CX + 1, 1, D - 2, "brown_carpet")
+r.fill(CX, 1, 24, CX, 1, D - 2, "red_carpet")
 
 # ---- Plants and banners by the door --------------------------------------------------------------------------------
 for x in (17, 27):
@@ -249,13 +282,21 @@ for (x, z) in ((2, 12), (W - 3, 12), (W - 3, 22), (2, 25)):
     r.set(x, 1, z, "potted_fern")
 
 # ---- Extra soft light so the corners aren't black -------------------------------------------------------------------
-for (x, z) in ((8, 8), (8, 28), (35, 8), (35, 28), (CX, 27), (CX, 5), (6, 18), (32, 22)):
-    r.set(x, 8, z, "light[level=11]")
+for x in range(7, W - 3, 7):                     # invisible light between the map's own light grid
+    for z in range(7, D - 3, 7):
+        if r.get(x, 6, z) == "minecraft:air":
+            r.set(x, 6, z, "light[level=14]")
 for (x, z) in ((6, 28), (CX, 26), (38, 8)):
     r.fill(x, TOP - 1, z, x, 9, z, "iron_chain[axis=y]")
     r.set(x, 8, z, "lantern[hanging=true]")
 
 # ---- Door and spawn -------------------------------------------------------------------------------------------------
 r.door("south", at=CX, to="hallway", frame="stripped_dark_oak_log")
+# The rooms sit apart in the map world, so an open doorway shows sky. Close it with a heavy wooden double door that
+# can't be swung open (plain blocks, not door blocks): walking up to it still takes you to the Hallway.
+r.fill(CX - 1, 1, D - 1, CX + 1, 3, D - 1, "dark_oak_planks")
+r.fill(CX, 1, D - 1, CX, 3, D - 1, "stripped_dark_oak_log")                 # the seam between the two leaves
+r.fill(CX - 1, 4, D - 1, CX + 1, 4, D - 1, "stripped_dark_oak_log[axis=x]")  # lintel
+r.set(CX - 1, 2, D - 2, "tripwire_hook[facing=north]"); r.set(CX + 1, 2, D - 2, "tripwire_hook[facing=north]")  # handles
 r.spawn(CX, 1, 29, facing="north")
 r.save()

@@ -49,6 +49,13 @@ r.door("north", at=CX, to="casino", frame=FRAME)
 r.door("south", at=CX, to="hallway", frame=FRAME)
 r.door("east", at=CZ, to="arcade", frame=FRAME)
 r.door("west", at=CZ, to="trophies", frame=FRAME)
+# The rooms sit apart in a void world, so an open doorway looks out onto sky. Close the outer layer of each opening
+# with a dark backdrop: walking up to it still takes you through (the plugin's door trigger reaches 1.4 blocks in).
+for d in r.doors:
+    wx, wz = int(d["x"]), int(d["z"])
+    for k in (-1, 0, 1):
+        x, z = (wx, wz + k) if d["wall"] in ("east", "west") else (wx + k, wz)
+        r.fill(x, 1, z, x, 4, z, "black_concrete")
 
 
 # ---- Pillars with lantern sconces along the walls (kept clear of doors, the screen and the fireplace) --------------
@@ -222,7 +229,7 @@ for i, x in enumerate(range(BX1, BX2 + 1)):
 r.fill(BX1, 8, D - 2, BX2, 8, D - 2, "dark_oak_slab[type=bottom]")
 for x in (BX1 - 1, BX2 + 1):
     r.fill(x, 1, D - 2, x, 8, D - 2, log("y"))
-r.text((BX1 + BX2) // 2, 9.2, D - 2, "THE BAR", facing="north", size=0.9, colour="#e0b65a")
+r.text((BX1 + BX2) // 2, 9.2, D - 1, "THE BAR", facing="north", size=0.9, colour="#e0b65a")
 # the counter, with a footrail and stools
 CZB = D - 7
 r.fill(BX1, 1, CZB, BX2, 1, CZB, "stripped_dark_oak_wood")
@@ -234,7 +241,7 @@ for x in range(BX1 + 1, BX2 + 1, 2):
     r.set(x, 1, CZB - 2, "dark_oak_trapdoor[facing=north,half=top,open=false]")
     r.seat(x, 1, CZB - 2, "south")
 for x in range(BX1 + 2, BX2, 4):                    # pendant lights over the counter
-    r.fill(x, 8, CZB, x, 10, CZB, "iron_chain[axis=y]")
+    r.fill(x, 8, CZB, x, 11 if r.get(x, 11, CZB) == "minecraft:air" else 10, CZB, "iron_chain[axis=y]")
     r.set(x, 7, CZB, "lantern[hanging=true]")
 # two little round tables in front of the bar
 for (tx, tz) in ((8, 28), (15, 28)):
@@ -259,7 +266,7 @@ for (x, z) in ((PX1, PZ1), (PX2, PZ1), (PX1, PZ2), (PX2, PZ2), (PX1, (PZ1 + PZ2)
     r.set(x, 1, z, "black_concrete")                 # pockets
     r.set(x, 2, z, "air")
 for z in (30, 33, 35):                               # billiard lights
-    r.fill(40, 8, z, 40, 10, z, "iron_chain[axis=y]")
+    r.fill(40, 8, z, 40, 11 if r.get(40, 11, z) == "minecraft:air" else 10, z, "iron_chain[axis=y]")
     r.set(40, 7, z, "lantern[hanging=true]")
 rug(35, 26, 45, 39, "gray_carpet", "black_carpet")
 r.fill(PX1, 1, PZ1, PX2, 1, PZ2, "stripped_dark_oak_wood")
@@ -290,11 +297,19 @@ for (x, z) in ((3, 2), (48, 2), (3, 41), (48, 41)):
 for (x, z) in ((22, 17), (30, 17), (22, 27), (30, 27)):  # rug corners: tall lamps marking the crossing
     lamp(x, z)
 
-# hidden light blocks over the whole floor (the map world has no daylight inside rooms)
+# a hanging lantern in the middle of each ceiling coffer (skipping the chandelier and anything already hung there)
 for x in range(6, W - 1, 8):
-    for z in range(4, D - 1, 8):
-        if r.get(x, 8, z) == "minecraft:air":
-            r.set(x, 8, z, "light[level=15]")
+    for z in range(10, D - 1, 8):
+        if all(r.get(x, y, z) == "minecraft:air" for y in range(7, 12)) and abs(x - CX) + abs(z - CZ) > 4:
+            r.set(x, 11, z, "iron_chain[axis=y]")
+            r.set(x, 10, z, "lantern[hanging=true]")
+# hidden light blocks just above head height over the whole floor (the map world has no daylight inside rooms)
+for x in range(3, W - 2, 5):
+    for z in range(3, D - 2, 5):
+        for y in (3, 4, 5):
+            if r.get(x, y, z) == "minecraft:air":
+                r.set(x, y, z, "light[level=15]")
+                break
 
 r.spawn(CX, 1, 33, facing="north")
 r.save()

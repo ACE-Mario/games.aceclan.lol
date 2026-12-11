@@ -142,7 +142,7 @@ export default {
       const S = st.S;
       if (st.online === false) return "The game server is off right now.";
       if (st.error) return st.error;
-      if (!st.slug) return st.camps.length ? "Pick a campaign with the button at the bottom." : "No campaigns yet. Make one at games.aceclan.lol/together/dnd";
+      if (!st.slug) return st.camps.length ? "Pick a campaign with the button at the bottom." : "No campaigns yet. A DM can start one from the D&D page in Together.";
       if (!S) return "Unrolling the map…";
       if (!S.world) return "The DM hasn't opened the world map yet. Once they do, the places you've found stand up here.";
       if (!S.world.img) return S.dm ? "This campaign has no world map yet. In Tabletop, open the World map and add a picture of your world." : "The DM hasn't drawn the world map yet.";
