@@ -1,0 +1,19 @@
+name: ACEGames
+version: '${version}'
+main: lol.aceclan.games.AceGames
+api-version: '1.21'
+description: Play ACE games (poker, the casino, trivia shows, Bingo, Crown Quest) in chest menus, in the same rooms as games.aceclan.lol.
+author: ACE
+commands:
+  games:
+    description: Open the ACE Games menu
+    usage: /games [join <code>|leave|status|key <key>|url <url>]
+    aliases: [acegames]
+    permission: acegames.use
+permissions:
+  acegames.use:
+    description: Play ACE games from the chest menu
+    default: true
+  acegames.admin:
+    description: Set the games server address and link key
+    default: op
