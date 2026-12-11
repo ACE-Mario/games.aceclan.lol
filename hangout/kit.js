@@ -544,9 +544,22 @@ export function makeKit(engine, area) {
         ctx.fillStyle = "#fff"; ctx.shadowColor = color; ctx.shadowBlur = 14;
         ctx.fillText(title.toUpperCase(), W / 2, H * 0.34);
         ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-        ctx.globalAlpha = 0.55 + 0.45 * (Math.sin(t * 2.2) + 1) / 2;       // a slow glow, never a hard blink
-        ctx.font = "700 22px Rajdhani, sans-serif"; ctx.fillStyle = "#ffe066"; ctx.fillText("PRESS START", W / 2, H * 0.86);
-        ctx.globalAlpha = 1;
+        const live = engine.liveTables ? engine.liveTables(p.game) : [];
+        if (live.length) {                                 // a game of this is on somewhere (here, Minecraft or Roblox)
+          const L = live[0];
+          ctx.fillStyle = "rgba(8,6,14,.82)"; ctx.fillRect(0, H * 0.5, W, H * 0.5);
+          ctx.fillStyle = "#ff4655"; ctx.beginPath(); ctx.arc(W * 0.12, H * 0.6, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.textAlign = "left"; ctx.font = "700 20px Rajdhani, sans-serif"; ctx.fillStyle = "#fff";
+          ctx.fillText(live.length > 1 ? `LIVE · ${live.length} GAMES` : "LIVE NOW", W * 0.17, H * 0.6);
+          ctx.textAlign = "center"; ctx.font = "600 17px Rajdhani, sans-serif"; ctx.fillStyle = "#e9e3ff";
+          const who = L.seats.join(", ");
+          ctx.fillText(who.length > 30 ? who.slice(0, 29) + "…" : who, W / 2, H * 0.74);
+          ctx.fillStyle = "#ffe066"; ctx.fillText((L.status || "").slice(0, 32), W / 2, H * 0.88);
+        } else {
+          ctx.globalAlpha = 0.55 + 0.45 * (Math.sin(t * 2.2) + 1) / 2;       // a slow glow, never a hard blink
+          ctx.font = "700 22px Rajdhani, sans-serif"; ctx.fillStyle = "#ffe066"; ctx.fillText("PRESS START", W / 2, H * 0.86);
+          ctx.globalAlpha = 1;
+        }
         ctx.fillStyle = "rgba(0,0,0,.18)";
         for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
       } });
@@ -554,7 +567,25 @@ export function makeKit(engine, area) {
       if (p.light) kit.light({ type: "point", color, intensity: 2.2, distance: 3.2, ...at(0.9, 1.7) });
       kit.block({ x: p.x, z: p.z, w: 1.1, d: 0.9, ry: p.facing });
       return kit.use({ ...at(1.0, 0), r: 1.25, label: `Play ${title}`, facing: p.facing,
-        onUse: () => engine.launch(p.game, title) });
+        onUse: () => {
+          const live = engine.liveTables ? engine.liveTables(p.game) : [];
+          if (!live.length) { engine.launch(p.game, title); return; }
+          // Games of this are on (maybe started in Minecraft or Roblox): watch one, take a seat, or start your own.
+          const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+          const panel = engine.panel({ title: `${title} is on`, html: `<div class="cab-live">` + live.map(L =>
+            `<div class="row"><div><b>${esc(L.seats.join(", "))}</b><small>${esc(L.status || "")}${L.watchers ? ` · ${L.watchers} watching` : ""} · room ${esc(L.room)}</small></div>` +
+            `<div class="btns"><button type="button" class="btn ghost" data-watch="${esc(L.room)}">Watch</button>` +
+            `<button type="button" class="btn primary" data-sit="${esc(L.room)}">${L.inGame ? "Join" : "Take a seat"}</button></div></div>`).join("") +
+            `<button type="button" class="btn" data-new>Start a new game instead</button></div>` });
+          panel.el.addEventListener("click", e => {
+            const b = e.target.closest("button");
+            if (!b) return;
+            panel.close();
+            if (b.dataset.watch) engine.watch(p.game, b.dataset.watch);
+            else if (b.dataset.sit) engine.sit(p.game, b.dataset.sit);
+            else if (b.dataset.new !== undefined) engine.launch(p.game, title);
+          });
+        } });
     },
 
     // ---- Every frame, and coming and going ----------------------------------------------------------------------

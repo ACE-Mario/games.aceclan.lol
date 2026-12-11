@@ -38,6 +38,7 @@ import mclink
 import rbxlink
 import songbank
 import wallet
+import worlds
 from games import GAMES
 from games.dub import register_admin as dub_admin
 from games.paths import moved as moved_path
@@ -755,6 +756,8 @@ mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES[
 bridge.register(app, sys.modules[__name__])
 # The ACE Roblox experience in the same shared build room (/api/rbxlink/sync)
 rbxlink.register(app, log, lock, rooms, broadcast, socketio, GAMES)
+# One chat, everyone's people (emotes, doors) and the live tables across the Hangout, Minecraft and Roblox (/api/worlds/sync)
+worlds.register(app, sys.modules[__name__])
 
 
 @app.route("/api/<game_id>/list")
