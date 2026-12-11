@@ -371,6 +371,18 @@ final class HangoutMap {
             label(new Location(world, d.x + fx * 0.6, room.oy + 1 + 4.3, d.z + fz * 0.6, d.yaw, 0),
                     Component.text(name, NamedTextColor.GOLD), 1.1f, false);
         }
+        // rooms sit side by side in the void, so close each doorway off behind the wall with a dark backing: you see a
+        // dark passage (walking into it takes you through), not the sky or the back of the next room
+        BlockData dark = Material.BLACK_CONCRETE.createBlockData();
+        for (Door d : room.doors) {
+            double rad = Math.toRadians(d.yaw), fx = -Math.sin(rad), fz = Math.cos(rad);
+            int half = (int) Math.ceil(d.w / 2) + 1;
+            for (int i = -half; i <= half; i++)
+                for (int y = 0; y <= 6; y++) {
+                    Block b = world.getBlockAt((int) Math.floor(d.x - fx + fz * i), room.oy + y, (int) Math.floor(d.z - fz - fx * i));
+                    if (b.getType().isAir()) b.setBlockData(dark, false);
+                }
+        }
         art.hang(world, room, r);
         // light: the Hangout's lights, and a grid of invisible light blocks a little above head height
         BlockData light = Bukkit.createBlockData("minecraft:light[level=15]");
