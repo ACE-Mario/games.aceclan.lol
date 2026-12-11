@@ -20,9 +20,12 @@
 //    live: what a live screen shows (e.g. {casino: "jackpot"}, from kit.canvas live), on texts and shapes
 //    part: 1 (with k2 "mesh") on boxes that together make up a model (sofas, chairs, plants, rails), one set per colour
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
-//    uses: [{p, r, label, game?, games?, table?, felt?}], felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
+//    uses: [{p, r, label, game?, games?, table?, felt?, teleport?, jump?, img?}],
+//                                                    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
+//                                                    teleport = {p, yaw} where the use takes you; jump = [{label, p, yaw}]
+//                                                    a list of places to pick from; img = a picture to show up close
 //                                                    game = cabinet game id, table = casino room code,
-//                                                    games = a list to pick from (the studio's host desk and podiums)
+//                                                    games = a list of games to pick one from (the studio's host desk)
 //    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
 // Tori, tubes and lathes (rings, ropes, cups) come out as short cylinders; capsules as cylinders, other solids as balls.
 // Anything else (an extruded shape, a loaded furniture model) is cut into boxes
@@ -161,7 +164,7 @@ function savePics(data) {
     picFile.set(key, name);
   }
   delete data.pics;
-  for (const x of [...data.shapes, ...data.texts]) if (x.img) { const f = picFile.get(x.img); if (f) x.img = f; else { delete x.img; delete x.face; } }
+  for (const x of [...data.shapes, ...data.texts, ...(data.uses || [])]) if (x.img) { const f = picFile.get(x.img); if (f) x.img = f; else { delete x.img; delete x.face; } }
 }
 
 for (const r of list) {
@@ -171,10 +174,21 @@ for (const r of list) {
   try {
     await page.evaluate(async id => {
       window.__acePending.length = 0;
+      delete window.__aceRoomWaiting;
       await window.hangout.reload(id);                 // throw away anything built before the hooks
       if (window.hangout.area !== id) await window.hangout.enter(id);
     }, id);
     await page.waitForFunction(id => window.hangout.area === id && window.hangout.room, id, { timeout: 60000 });
+    // rooms that need live data first (the History Hall gathers the clan's history from the RIOT API) show a
+    // "Gathering…" stand-in and set __aceRoomWaiting; they rebuild themselves once the data is in. Never export the stand-in.
+    const waiting = () => page.evaluate(id => (window.__aceRoomWaiting && window.__aceRoomWaiting.room === id ? window.__aceRoomWaiting.why : null), id);
+    if (await waiting()) {
+      process.stdout.write("waiting for its data ... ");
+      for (let i = 0; i < 90 && await waiting(); i++) await page.waitForTimeout(2000);
+      const why = await waiting();
+      if (why) { console.log(`SKIPPED, kept the old file (${why}; is the RIOT API running on this PC?)`); continue; }
+      await page.waitForFunction(id => window.hangout.area === id && window.hangout.room, id, { timeout: 60000 });
+    }
     // rooms that fill in after loading (pictures, data boards): wait until the mesh count stops changing
     let last = -1;
     for (let i = 0; i < 20; i++) {
@@ -336,7 +350,8 @@ function exportRoom({ id, name, v }) {
       delete o.tc; delete o.tex;
     }
     if (!plain && o.tex && clear(mat.map)) return;                // a see-through picture (an empty name plate)
-    if (!plain && o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 && Math.max(...s) < 12) {
+    if (!plain && o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 &&
+      (Math.max(...s) < 12 || (Math.max(...s) < 20 && !(mat.map.repeat && (mat.map.repeat.x > 1.01 || mat.map.repeat.y > 1.01))))) {   // big screens too (the cinema's is 13 m), not big repeating walls
       const k = pic(mat.map);
       if (k) { o.img = k; o.face = facing(s, plane); o.kind = kindOf(mat.map); }
     }
@@ -736,6 +751,32 @@ function exportRoom({ id, name, v }) {
     if (mesh.userData.aceLive) texts[texts.length - 1].live = mesh.userData.aceLive;
   }
 
+  // A ribbon (a glowing band along a wall, History Hall): straight bars, one per stretch that keeps its direction
+  // (within ~3 degrees), so a long ribbon is a few dozen parts instead of grid-cut slabs
+  function ribbonOf(rb, m, mat) {
+    const pts = rb.pts;
+    if (!pts || pts.length < 2) return;
+    const runs = [0];
+    let a0 = null;
+    for (let i = 1; i < pts.length; i++) {
+      const a = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
+      const from = pts[runs[runs.length - 1]];
+      if (a0 !== null && (Math.abs(a - a0) > 0.05 || Math.hypot(pts[i][0] - from[0], pts[i][1] - from[1]) > 6)) { runs.push(i - 1); a0 = a; }
+      else if (a0 === null) a0 = a;
+    }
+    runs.push(pts.length - 1);
+    const cx = rb.x + rb.into * rb.depth / 2;
+    for (let k = 0; k + 1 < runs.length; k++) {
+      const [z0, y0] = pts[runs[k]], [z1, y1] = pts[runs[k + 1]];
+      const len = Math.hypot(z1 - z0, y1 - y0);
+      if (len < 0.01) continue;
+      // a bar along the stretch (its length on local z), as deep off the wall as the band, as tall as the band;
+      // a touch longer so the joints between bars close
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan((y1 - y0) / ((z1 - z0) || 1e-6)));
+      const mm = m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(cx, (y0 + y1) / 2, (z0 + z1) / 2), q, new THREE.Vector3(1, 1, 1)));
+      emit("box", mm, { width: rb.depth, height: rb.hw * 2, depth: len + rb.hw }, mat);
+    }
+  }
   const PRIM_TYPES = /^(Box|Cylinder|Cone|Capsule|Icosahedron|Sphere|Dodecahedron|Octahedron|Tetrahedron|Plane|Circle|Ring|Torus|Tube|Lathe|Extrude|Shape)Geometry$/;
   const lights = [];
   root.traverse(o => {
@@ -765,9 +806,12 @@ function exportRoom({ id, name, v }) {
       const im = new THREE.Matrix4();
       const s = o.userData.aceSrc || (o.geometry.parameters ? { type: o.geometry.type, params: o.geometry.parameters } : null);
       const ic = new THREE.Color();
+      // a shape turned before it was instanced (geometry.rotateZ: the cinema seats' rounded backs lie on their side)
+      const gm = s && o.geometry.userData.aceM;
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, im);
         const mm = local.clone().multiply(im);
+        if (gm) mm.multiply(gm);
         // per-instance colours (dance floor tiles, coloured batches): the tint times the instance's colour
         let extra;
         if (o.instanceColor) { o.getColorAt(i, ic); if (mat && mat.color) ic.multiply(mat.color); extra = { c: hex(ic) }; }
@@ -780,6 +824,7 @@ function exportRoom({ id, name, v }) {
       return;
     }
     const g = o.geometry;
+    if (g.userData.aceRibbon) { ribbonOf(g.userData.aceRibbon, local, mat); return; }
     const s = g.userData.aceSrc || (g.parameters && g.type ? { type: g.type, params: g.parameters } : null);
     const extra = {};
     if (mat && mat.map) extra.tex = true;
@@ -800,10 +845,15 @@ function exportRoom({ id, name, v }) {
   const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));
   const uses = [];
   for (const u of R.uses || []) {
-    if (u.r === 0) continue;                  // switched off right now (the studio's BUZZ IN! until you're at a podium)
+    if (u.r === 0) continue;                         // switched off (the cinema's bingo board while it's hidden, the studio's BUZZ IN!)
     const out = { p: [r3(u.x), 0, r3(u.z)], r: r3(u.r || 1.6), label: u.label || "Use" };
     if (u.games) out.games = [...u.games];    // a chooser: it puts one of these games on (the studio's host desk)
     if (u.facing != null) out.yaw = yawQ(u.facing);
+    // what a use does beyond opening a web panel: go somewhere (teleport: {p, yaw}), pick a place to go (jump:
+    // [{label, p, yaw}]), or show a picture in the room up close (img: the picture's file, e.g. a History Hall plaque)
+    if (u.teleport) out.teleport = { p: u.teleport.p.map(r3), yaw: yawQ(u.teleport.yaw) };
+    if (u.jump) out.jump = u.jump.map(j => ({ label: j.label, p: j.p.map(r3), yaw: yawQ(j.yaw) }));
+    if (u.picture && u.picture.material && u.picture.material.map) { const k = pic(u.picture.material.map); if (k) out.img = k; }
     // run it with launching and panels caught, to learn what game or casino table it opens
     window.__aceLaunch = null;
     const before = new Set(document.querySelectorAll("iframe"));
