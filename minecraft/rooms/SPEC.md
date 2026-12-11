@@ -42,6 +42,9 @@ Until a room has a `.json`, the map uses the automatic block copy of the web roo
 - **Blocks:** any Paper 26.2 block state, e.g. `"dark_oak_stairs[facing=north,half=bottom]"`,
   `"lantern[hanging=true]"`, `"oak_slab[type=top]"`. Light it properly with lanterns, glowstone, sea lanterns,
   froglights, candles or light blocks (`light[level=12]`); the world has no daylight inside rooms.
+  `r.set()` checks every block against the 26.x block list (blocks.py + blocks.json) and stops on a name or property
+  Minecraft doesn't have, because the plugin pastes unknown blocks as white concrete. Renamed blocks are fixed for you
+  (`chain` is `iron_chain` now). `python check_all.py` checks every saved room.
 - **Don't use:** chests or anything else with an inventory, redstone that needs power, fire, lava, water, TNT,
   command blocks, beds, or anything with gravity left floating (sand, gravel, concrete powder, anvils). No entities,
   armour stands or item frames except through `screen()`. No obsidian or magma standing in for screens.

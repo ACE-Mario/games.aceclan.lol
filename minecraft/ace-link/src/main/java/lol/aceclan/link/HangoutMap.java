@@ -281,7 +281,10 @@ final class HangoutMap {
                     pal = new BlockData[pa.size()];
                     for (int i = 0; i < pal.length; i++) {
                         try { pal[i] = Bukkit.createBlockData(pa.get(i).getAsString()); }
-                        catch (IllegalArgumentException e) { pal[i] = Material.WHITE_CONCRETE.createBlockData(); }
+                        catch (IllegalArgumentException e) {
+                            pal[i] = Material.WHITE_CONCRETE.createBlockData();
+                            plugin.getLogger().warning("Unknown block in room " + room.id + ": " + pa.get(i).getAsString() + " (used white concrete)");
+                        }
                     }
                     cell = 0;
                 }
