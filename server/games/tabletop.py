@@ -1698,13 +1698,25 @@ class Tabletop:
             soak = min(ch["thp"], -delta)
             ch["thp"] -= soak
             delta += soak
-        hp += delta
+        if delta > 0:                                   # healing starts from 0, however far below it the HP went
+            if ch and hp <= 0:
+                ch["ds"] = [0, 0]
+            hp = max(0, hp) + delta
+        elif delta < 0:                                 # HP stops at 0
+            if ch and ch.get("mhp"):
+                ds = list(ch.get("ds") or [0, 0])
+                if hp <= 0:                             # hurt at 0 HP: a failed death save (massive damage: dead)
+                    ds[1] = min(3, ds[1] + (3 if -delta >= ch["mhp"] else 1))
+                elif -delta - hp >= ch["mhp"]:          # what's left after 0 is at least their max HP: dead
+                    ds = [0, 3]
+                ch["ds"] = ds
+            hp = max(0, hp + delta)
         if mhp and hp > mhp:
             hp = mhp
         if ch:
-            ch["hp"] = max(-999, hp)
+            ch["hp"] = hp
         else:
-            t["hp"] = max(-999, hp)
+            t["hp"] = hp
 
     # ---- Tokens ------------------------------------------------------------------------------
     def _token_fields(self, s, t, d, dm):
@@ -3199,6 +3211,8 @@ class Tabletop:
             if ch["owner"] != pid and not dm:
                 return "That's someone else's character."
             if data.get("long"):
+                if ch["hp"] <= 0 and ch["mhp"]:
+                    return f"{ch['name']} is at 0 hit points: a long rest needs at least 1 HP at the start. Heal them first."
                 ch.update(hp=ch["mhp"], thp=0, ds=[0, 0])
                 ch["slots"] = [[mx, 0] for mx, _ in ch.get("slots", [[0, 0]] * 9)]
                 for r in ch.get("res", []):

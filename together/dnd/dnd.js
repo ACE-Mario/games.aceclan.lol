@@ -4220,14 +4220,27 @@
   }
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
   function multiPlan(st) {                          // "makes three attacks: one with its bite and two with its claws" -> [bite, claw, claw]
-    const lines = (st.actions || "").split("\n"), multi = lines.find(l => /^multiattack\s*:/i.test(l));
+    const lines = (st.actions || "").split("\n"), multi = lines.find(l => /^multiattack\b[^:]*:/i.test(l));
     if (!multi) return [];
-    const txt = multi.replace(/^multiattack\s*:/i, "").split(/\.\s+(?:or|alternatively)\b/i)[0].toLowerCase();
+    // the sentence that says what it makes ("It then makes five attacks: ..."), and only its first choice
+    // ("... two with its claws or three with its tail spikes" -> the bite and the claws)
+    const said = multi.replace(/^multiattack\b[^:]*:/i, "").split(/(?<=\.)\s+/);
+    const txt = (said.find(x => /\bmakes?\b[^.]*\battacks?\b/i.test(x)) || said[0] || "").toLowerCase().split(/\s+or\s+|,\s*either\b/)[0];
+    const NUM = "one|two|three|four|five|six";
     const atks = lines.map(parseAttack).filter(Boolean), plan = [];
     for (const a of atks) {
-      const stem = a.name.toLowerCase().replace(/\s*\(.*\)$/, "").replace(/s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const m = txt.match(new RegExp("\\b(one|two|three|four|five|six)\\b(?:\\s+[\\w-]+){0,4}?\\s+" + stem + "(?:s|es)?\\b"));
-      if (m) for (let i = 0; i < NUMW[m[1]]; i++) plan.push(a);
+      const name = a.name.toLowerCase().replace(/\s*\(.*$/, "").replace(/[.:]+$/, "").trim();
+      const stems = [...new Set([name, name.split(/\s+/).pop()])].map(n => n.replace(/s$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      for (const stem of stems) {                   // the number word nearest the attack's name counts ("three claw attacks and one bite")
+        const m = txt.match(new RegExp(`\\b(${NUM})\\b(?:\\s+(?!(?:${NUM})\\b)[\\w-]+){0,4}?\\s+${stem}(?:s|es)?\\b`));
+        if (m) { for (let i = 0; i < NUMW[m[1]]; i++) plan.push(a); break; }
+      }
+    }
+    if (!plan.length) {                             // "makes two melee attacks" with only one melee attack to make
+      const n = NUMW[(txt.match(new RegExp(`\\bmakes?\\s+(${NUM})\\b`)) || [])[1]];
+      const kind = /\bmelee\b/.test(txt) ? /\breach\b/ : /\branged\b/.test(txt) ? /\brange\b/ : null;
+      const can = kind ? atks.filter(a => kind.test(a.rest)) : atks;
+      if (n && can.length === 1) for (let i = 0; i < n; i++) plan.push(can[0]);
     }
     return plan;
   }
