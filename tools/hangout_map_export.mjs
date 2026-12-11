@@ -322,6 +322,92 @@ function exportRoom({ id, name, v }) {
     else if (t === "PlaneGeometry") emit("plane", m, pa, mat, extra);
     else if (t === "CircleGeometry") emit("disc", m, pa, mat, extra);
   }
+  // A model (furniture kit props: plants, pots, lamps) cut into slices along its height: each slice becomes a cylinder
+  // (round slices, tapered from its bottom outline to its top one) or a box, so a plant is a pot with leaves on top
+  // instead of one blobby box or ball. Things too big or too small for that keep their bounding box.
+  function sliced(mesh, m, mat) {
+    const g = mesh.geometry, pos = g.attributes && g.attributes.position;
+    if (!pos || pos.count < 12 || g.parameters || g.morphAttributes && Object.keys(g.morphAttributes).length) return false;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox;
+    if (!bb || bb.isEmpty()) return false;
+    const T = new THREE.Vector3(), TQ = new THREE.Quaternion(), TS = new THREE.Vector3();
+    m.decompose(T, TQ, TS);
+    const sz = bb.getSize(new THREE.Vector3()).toArray(), lo = bb.min.toArray();
+    const ws = [sz[0] * Math.abs(TS.x), sz[1] * Math.abs(TS.y), sz[2] * Math.abs(TS.z)];
+    const big = Math.max(...ws), mid = [...ws].sort((a, b) => b - a)[1];
+    if (big < 0.25 || big > 4 || mid > 3) return false;
+    const a = ws[1] >= 0.6 * big ? 1 : ws.indexOf(big);          // slice along the height unless it's lying down
+    const [u, w] = [0, 1, 2].filter(i => i !== a);
+    if (sz[a] < 1e-4) return false;
+    const n = Math.max(2, Math.min(10, Math.round(ws[a] / 0.18)));
+    const step = sz[a] / n;
+    const box = () => ({ u0: Infinity, u1: -Infinity, w0: Infinity, w1: -Infinity, pts: [] });
+    const sl = Array.from({ length: n }, box), edge = Array.from({ length: n + 1 }, box);
+    const put = (b, pu, pw) => { b.u0 = Math.min(b.u0, pu); b.u1 = Math.max(b.u1, pu); b.w0 = Math.min(b.w0, pw); b.w1 = Math.max(b.w1, pw); b.pts.push(pu, pw); };
+    const V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const at = v => [v.x, v.y, v.z];
+    const slot = y => Math.min(n - 1, Math.max(0, Math.floor((y - lo[a]) / step)));
+    const idx = g.index ? g.index.array : null, tri = (idx ? idx.length : pos.count) / 3;
+    for (let t = 0; t < tri; t++) {
+      const P3 = [0, 1, 2].map(k => at(V[k].fromBufferAttribute(pos, idx ? idx[t * 3 + k] : t * 3 + k)));
+      for (const p of P3) {
+        put(sl[slot(p[a])], p[u], p[w]);
+        const e = (p[a] - lo[a]) / step;
+        if (Math.abs(e - Math.round(e)) < 1e-4) put(edge[Math.round(e)], p[u], p[w]);
+      }
+      for (const [p, q] of [[P3[0], P3[1]], [P3[1], P3[2]], [P3[2], P3[0]]]) {
+        const ya = Math.min(p[a], q[a]), yb = Math.max(p[a], q[a]);
+        for (let k = Math.ceil((ya - lo[a]) / step); k <= n && lo[a] + k * step <= yb; k++) {
+          const y = lo[a] + k * step;
+          if (y <= ya || y >= yb) continue;
+          const f = (y - p[a]) / (q[a] - p[a]), pu = p[u] + (q[u] - p[u]) * f, pw = p[w] + (q[w] - p[w]) * f;
+          put(edge[k], pu, pw);
+          if (k > 0) put(sl[k - 1], pu, pw);
+          if (k < n) put(sl[k], pu, pw);
+        }
+      }
+    }
+    // join neighbouring slices that are the same size, then emit
+    const parts = [];
+    for (let k = 0; k < n; k++) {
+      const s = sl[k];
+      if (!(s.u1 > s.u0) || !(s.w1 > s.w0)) continue;
+      const cu = (s.u0 + s.u1) / 2, cw = (s.w0 + s.w1) / 2, hu = (s.u1 - s.u0) / 2, hw = (s.w1 - s.w0) / 2;
+      let far = 0;
+      for (let i = 0; i < s.pts.length; i += 2) far = Math.max(far, Math.hypot((s.pts[i] - cu) / hu, (s.pts[i + 1] - cw) / hw));
+      const ext = b => b.u1 > b.u0 ? ((b.u1 - b.u0) / (s.u1 - s.u0) + (b.w1 - b.w0) / (s.w1 - s.w0)) / 2 : 0;
+      const part = { k0: k, k1: k + 1, cu, cw, du: s.u1 - s.u0, dw: s.w1 - s.w0, round: far < 1.2,
+        rb: Math.min(1, ext(edge[k])), rt: Math.min(1, ext(edge[k + 1])) };
+      const prev = parts[parts.length - 1];
+      const same = (x, y) => Math.abs(x - y) <= 0.06 * Math.max(x, y);
+      if (prev && prev.k1 === k && prev.round === part.round && same(prev.du, part.du) && same(prev.dw, part.dw) &&
+          same(prev.cu, part.cu) && same(prev.cw, part.cw) && prev.rt > 0.9 && part.rb > 0.9 && part.rt > 0.9) { prev.k1 = k + 1; prev.rt = part.rt; continue; }
+      parts.push(part);
+    }
+    if (!parts.length) return false;
+    // local frame: slice axis a becomes the shape's y
+    const rot = a === 1 ? new THREE.Matrix4() : a === 0 ? new THREE.Matrix4().makeRotationZ(-Math.PI / 2) : new THREE.Matrix4().makeRotationX(Math.PI / 2);
+    for (const p of parts) {
+      const c = [0, 0, 0];
+      c[a] = lo[a] + (p.k0 + p.k1) / 2 * step; c[u] = p.cu; c[w] = p.cw;
+      const h = (p.k1 - p.k0) * step;
+      // after rot, local x is axis u (or w) and local z the other: pick sizes to match
+      const xu = new THREE.Vector3(1, 0, 0).applyMatrix4(rot), sx = Math.abs(xu.getComponent(u)) > 0.5 ? p.du : p.dw, sz2 = sx === p.du ? p.dw : p.du;
+      const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(c[0], c[1], c[2])).multiply(rot)
+        .multiply(new THREE.Matrix4().makeScale(Math.max(sx, 0.004), Math.max(h, 0.004), Math.max(sz2, 0.004)));
+      if (p.round) {
+        let rb = Math.max(p.rb, 0.05), rt = Math.max(p.rt, 0.05);
+        if (Math.max(rb, rt) < 0.85) rb = rt = 1;               // bulges in the middle: a straight cylinder covers it
+        const k = Math.max(rb, rt);
+        mm.multiply(new THREE.Matrix4().makeScale(k, 1, k));
+        // wider at the top: turn it upside down, so the top is never wider than the bottom (rt stays 1 or less)
+        if (rt > rb * 1.02) { mm.multiply(new THREE.Matrix4().makeRotationX(Math.PI)); [rb, rt] = [rt, rb]; }
+        emit("cyl", mm, { radiusTop: rt / k / 2, radiusBottom: rb / k / 2, height: 1 }, mat);
+      } else emit("box", mm, { width: 1, height: 1, depth: 1 }, mat);
+    }
+    return true;
+  }
   function obb(mesh, m, mat) {
     const g = mesh.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
@@ -372,6 +458,8 @@ function exportRoom({ id, name, v }) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     const mat = mats[0];
     if (mat && (mat.visible === false || mat.opacity === 0 || mat.colorWrite === false)) return;
+    // the soft round shadows look.js lays under furniture: a see-through gradient, which would come out as a black square
+    if (mat && R.look && mat === R.look.blobMat) return;
     const local = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     if (o.isInstancedMesh) {
       const im = new THREE.Matrix4();
@@ -393,11 +481,11 @@ function exportRoom({ id, name, v }) {
       const m = g.userData.aceM ? local.clone().multiply(g.userData.aceM) : local;
       prim(s, m, mat, mat && mat.map ? { tex: true } : undefined);
       if (s.type === "PlaneGeometry") textsOf(o, m, mat);
-    } else obb(o, local, mat);
+    } else if (!sliced(o, local, mat)) obb(o, local, mat);
   });
 
   // Doors, seats, spawns, cabinets and tables
-  const yawQ = f => r3(f || 0);
+  const yawQ = f => { let y = (f || 0) % (2 * Math.PI); if (y > Math.PI) y -= 2 * Math.PI; if (y <= -Math.PI) y += 2 * Math.PI; return r3(y); };   // -pi..pi
   const doors = (R.doors || []).map(d => ({ to: d.to, id: d.id, label: d.label || d.to, open: d.open !== false,
     p: [r3(d.x), 0, r3(d.z)], yaw: yawQ(d.facing), arrive: d.arrive ? { p: [r3(d.arrive.x), 0, r3(d.arrive.z)], yaw: yawQ(d.arrive.facing) } : null }));
   const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));
