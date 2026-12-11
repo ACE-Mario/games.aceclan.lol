@@ -119,7 +119,7 @@ export default {
 
     // ---- The entrance: a rug, a big lamp, plants, a directory and the "make a room" board ----
     kit.fancyRug({ x: 0, z: south - 4.6, w: 5.6, d: 6.4, color: "#5a1f2a", border: "#c89b3c" });
-    kit.pendant({ x: 0, z: south - 4.6, kind: "drum", drop: 1.5, size: 1.6, light: true, intensity: 7, distance: 12 });
+    kit.pendant({ x: 0, z: south - 4.6, kind: "drum", drop: 1.5, size: 1.6, light: true, intensity: 7, distance: 12, important: true });   // where you arrive: kept on Low too, so Low and Medium look the same here
     for (const sx of [-1, 1]) kit.plant({ x: sx * (W / 2 - 0.6), z: south - 0.7 });
     const list = [...(end ? [{ name: end.name || "Cinema", num: "END", id: "cinema", color: "#ff4655" }] : []),
       ...slots.filter(s => s.to).map((s, i) => ({ name: s.name, num: String(slots.indexOf(s) + 1).padStart(2, "0"), id: s.to, color: COLORS[slots.indexOf(s) % COLORS.length] }))];

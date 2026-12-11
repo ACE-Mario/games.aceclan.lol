@@ -63,7 +63,7 @@ export default {
       floorMaterial: new THREE.MeshStandardMaterial({ map: grass(THREE, 14), roughness: 1 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: stone(THREE, 10, 1), roughness: 0.95 }) });
     kit.music("chill");
-    kit.probe({ x: 0, y: 3, z: 4, intensity: 0.35 });
+    kit.probe({ x: 0, y: 3, z: 4, intensity: 0.12 });   // outdoors the sky makes the probe bright: kept low so Medium/High match Low
     // wall caps
     for (const [x, z, w, d] of [[0, -D / 2 - 0.2, W + 1, 0.7], [0, D / 2 + 0.2, W + 1, 0.7], [-W / 2 - 0.2, 0, 0.7, D + 1], [W / 2 + 0.2, 0, 0.7, D + 1]]) {
       kit.box({ x, z, y: WALL_H, w, d, h: 0.22, color: "#8c8577", shadow: false });
@@ -669,7 +669,7 @@ export default {
       if (sc) {
         if (sc.background && sc.background.isColor) sc.background.copy(skyU.hor.value);
         if (sc.fog) { sc.fog.color.copy(skyU.hor.value); sc.fog.near = 30 + 25 * dayK; sc.fog.far = 120 + 60 * dayK; }
-        sc.environmentIntensity = (0.12 + 0.33 * dayK) * (window.hangout?.gfx?.envScale ?? 1);
+        sc.environmentIntensity = (0.04 + 0.11 * dayK) * (window.hangout?.gfx?.envScale ?? 1);
       }
       const nightK = 1 - dayK;
       lampGlass.emissiveIntensity = 2.4 * nightK;
