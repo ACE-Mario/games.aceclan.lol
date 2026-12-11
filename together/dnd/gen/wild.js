@@ -87,7 +87,7 @@
     "Bandit": [11, 12, 1, 1, 0.125, ["forest", "plains", "hills", "road", "ruins"], st("30 ft", [11, 12, 12, 10, 10, 10], "1/8", "Scimitar +3 1d6+1 slashing\nLight crossbow +3 1d8+1 piercing (80/320)", "", "passive Perception 10", "Common")],
     "Bandit captain": [65, 15, 3, 1, 2, ["road", "ruins", "hills"], st("30 ft", [15, 16, 14, 14, 11, 14], "2", "Multiattack: two Scimitar and one Dagger.\nScimitar +5 1d6+3 slashing\nDagger +5 1d4+3 piercing", "Parry (reaction): +2 AC against one melee hit.", "passive Perception 10", "Common")],
     "Goblin": [7, 15, 2, 1, 0.25, ["forest", "hills", "cave", "ruins"], st("30 ft", [8, 14, 10, 10, 8, 8], "1/4", "Scimitar +4 1d6+2 slashing\nShortbow +4 1d6+2 piercing (80/320)", "Nimble Escape: Disengage or Hide as a bonus action.", "darkvision 60 ft, passive Perception 9", "Common, Goblin")],
-    "Kobold": [5, 12, 2, 0.5, 0.125, ["cave", "hills"], st("30 ft", [7, 15, 9, 8, 7, 8], "1/8", "Dagger +4 1d4+2 piercing\nSling +4 1d4+2 bludgeoning", "Sunlight Sensitivity. Pack Tactics.", "darkvision 60 ft, passive Perception 8", "Common, Draconic")],
+    "Kobold": [5, 12, 2, 1, 0.125, ["cave", "hills"], st("30 ft", [7, 15, 9, 8, 7, 8], "1/8", "Dagger +4 1d4+2 piercing\nSling +4 1d4+2 bludgeoning", "Sunlight Sensitivity. Pack Tactics.", "darkvision 60 ft, passive Perception 8", "Common, Draconic")],
     "Giant spider": [26, 14, 3, 2, 1, ["forest", "cave", "spiders"], st("30 ft, climb 30 ft", [14, 16, 12, 2, 11, 4], "1", "Bite +5 1d8+3 piercing plus 2d8 poison (DC 11 Con save for half).\nWeb (recharge 5-6) +5 range 30/60: restrained, DC 12 Str to break.", "Spider Climb. Web Sense. Web Walker.", "blindsight 10 ft, darkvision 60 ft, passive Perception 10")],
     "Giant wolf spider": [11, 13, 3, 1, 0.25, ["forest", "cave", "spiders"], st("40 ft, climb 40 ft", [12, 16, 13, 3, 12, 4], "1/4", "Bite +3 1d6+1 piercing plus 2d6 poison (DC 11 Con save for half).", "Spider Climb. Web Sense. Web Walker.", "blindsight 10 ft, darkvision 60 ft, passive Perception 13")],
     "Swarm of bats": [22, 12, 2, 1, 0.25, ["cave"], st("0 ft, fly 30 ft", [5, 15, 10, 2, 12, 4], "1/4", "Bites +4 2d4 piercing (1d4 if at half HP or less).", "Echolocation. Keen Hearing. Swarm.", "blindsight 60 ft, passive Perception 11")],
@@ -98,11 +98,11 @@
     "Bugbear": [27, 16, 2, 1, 1, ["forest", "cave", "hills"], st("30 ft", [15, 14, 13, 8, 11, 9], "1", "Morningstar +4 2d8+2 piercing\nJavelin +4 2d6+2 piercing", "Brute. Surprise Attack: +2d6 on a surprised creature in the first round.", "darkvision 60 ft, passive Perception 10", "Common, Goblin")],
     "Giant frog": [18, 11, 1, 1, 0.25, ["swamp", "water"], st("30 ft, swim 30 ft", [12, 13, 11, 2, 10, 3], "1/4", "Bite +3 1d6+1 piercing, and grappled (escape DC 11); it can swallow a Small target.", "Amphibious. Standing Leap.", "darkvision 30 ft, passive Perception 12")],
     "Lizardfolk": [22, 15, 1, 1, 0.5, ["swamp", "water"], st("30 ft, swim 30 ft", [15, 10, 13, 7, 12, 7], "1/2", "Multiattack: two melee attacks.\nBite +4 1d6+2 piercing\nHeavy club +4 1d6+2 bludgeoning", "Hold Breath (15 minutes).", "passive Perception 13", "Draconic")],
-    "Crocodile": [19, 12, 0, 1.5, 0.5, ["swamp", "water"], st("20 ft, swim 30 ft", [15, 10, 13, 2, 10, 5], "1/2", "Bite +4 1d10+2 piercing, and grappled (escape DC 12).", "Hold Breath (15 minutes).", "passive Perception 10")],
+    "Crocodile": [19, 12, 0, 2, 0.5, ["swamp", "water"], st("20 ft, swim 30 ft", [15, 10, 13, 2, 10, 5], "1/2", "Bite +4 1d10+2 piercing, and grappled (escape DC 12).", "Hold Breath (15 minutes).", "passive Perception 10")],
     "Ghoul": [22, 12, 2, 1, 1, ["ruins", "cave"], st("30 ft", [13, 15, 10, 7, 10, 6], "1", "Bite +2 2d6+2 piercing\nClaws +4 2d4+2 slashing; DC 10 Con save or paralysed for 1 minute.", "Undead.", "darkvision 60 ft, passive Perception 10", "Common")],
     "Gray ooze": [22, 8, -2, 1, 0.5, ["cave"], st("10 ft, climb 10 ft", [12, 6, 16, 1, 6, 2], "1/2", "Pseudopod +3 1d6+1 bludgeoning plus 2d6 acid; nonmagical metal armour corrodes.", "Amorphous. Corrode Metal. False Appearance.", "blindsight 60 ft, passive Perception 8")],
-    "Darkmantle": [22, 11, 1, 0.5, 0.5, ["cave"], st("10 ft, fly 30 ft", [16, 12, 13, 2, 10, 5], "1/2", "Crush +5 1d6+3 bludgeoning; it attaches to the target's head and blinds it.\nDarkness Aura (1/day): 15 ft magical darkness.", "Echolocation. False Appearance.", "blindsight 60 ft, passive Perception 10")],
-    "Magmin": [9, 14, 2, 0.5, 0.5, ["lava"], st("30 ft", [7, 15, 12, 8, 11, 10], "1/2", "Touch +4 2d6 fire; the target catches fire (1d6 fire each turn until put out).", "Death Burst: 10 ft, DC 11 Dex save or 2d6 fire. Ignited Illumination.", "darkvision 60 ft, passive Perception 10", "Ignan")],
+    "Darkmantle": [22, 11, 1, 1, 0.5, ["cave"], st("10 ft, fly 30 ft", [16, 12, 13, 2, 10, 5], "1/2", "Crush +5 1d6+3 bludgeoning; it attaches to the target's head and blinds it.\nDarkness Aura (1/day): 15 ft magical darkness.", "Echolocation. False Appearance.", "blindsight 60 ft, passive Perception 10")],
+    "Magmin": [9, 14, 2, 1, 0.5, ["lava"], st("30 ft", [7, 15, 12, 8, 11, 10], "1/2", "Touch +4 2d6 fire; the target catches fire (1d6 fire each turn until put out).", "Death Burst: 10 ft, DC 11 Dex save or 2d6 fire. Ignited Illumination.", "darkvision 60 ft, passive Perception 10", "Ignan")],
     "Ochre jelly": [45, 8, -2, 2, 2, ["cave"], st("10 ft, climb 10 ft", [15, 6, 14, 2, 6, 1], "2", "Pseudopod +4 2d6+2 bludgeoning plus 1d6 acid.", "Amorphous. Spider Climb. Split when hit by lightning or slashing.", "blindsight 60 ft, passive Perception 8")],
     "Owlbear": [59, 13, 1, 2, 3, ["forest"], st("40 ft", [20, 12, 17, 3, 12, 7], "3", "Multiattack: Beak and Claws.\nBeak +7 1d10+5 piercing\nClaws +7 2d8+5 slashing", "Keen Sight and Smell.", "darkvision 60 ft, passive Perception 13")],
     "Ogre": [59, 11, -1, 2, 2, ["hills", "cave", "forest"], st("40 ft", [19, 8, 16, 5, 7, 7], "2", "Greatclub +6 2d8+4 bludgeoning\nJavelin +6 2d6+4 piercing", "", "darkvision 60 ft, passive Perception 8", "Common, Giant")],
@@ -151,25 +151,33 @@
   function byName(G, name) { return poolFor(G, [name.toLowerCase()]).concat(OURS).find(m => m.name.toLowerCase() === name.toLowerCase()) || OURS[0]; }
   function foesOf(grp) { return grp.flatMap(({ m, n }) => Array.from({ length: n }, () => m)); }
   function placeGroup(m, T, foes, cx, cy, isFree, note) {
-    const spots = [];
-    for (let r = 0; r < 4 && spots.length < foes.length; r++)
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (spots.length >= foes.length || Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const x = cx + dx, y = cy + dy;
-        if (m.ok(x, y) && isFree(x, y) && !spots.some(s => s[0] === x && s[1] === y) && !m.tokens.some(t => t.x === x && t.y === y)) spots.push([x, y]);
-      }
+    // every square a token covers (big ones cover 2 x 2 or more) must be free and not under another token
+    const occ = m.occ || (m.occ = new Set());
+    const fits = (x, y, sz) => {
+      for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++)
+        if (!m.ok(x + dx, y + dy) || !isFree(x + dx, y + dy) || occ.has((y + dy) * m.cols + x + dx)) return false;
+      return true;
+    };
     const counts = m.counts || (m.counts = {});
-    foes.forEach((f, i) => {
-      if (!spots[i]) return;
+    let placed = 0;
+    for (const f of foes) {
+      const sz = Math.max(1, Math.round(f.size || 1));
+      let spot = null;
+      for (let r = 0; r < 6 && !spot; r++)
+        for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++)
+          if (Math.max(Math.abs(dx), Math.abs(dy)) === r && fits(cx + dx, cy + dy, sz)) spot = [cx + dx, cy + dy];
+      if (!spot) continue;
+      for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) occ.add((spot[1] + dy) * m.cols + spot[0] + dx);
       counts[f.name] = (counts[f.name] || 0) + 1;
       const many = foes.filter(q => q.name === f.name).length > 1 || counts[f.name] > 1;
       m.tokens.push({
-        key: `t${m.tokens.length}`, name: many ? `${f.name} ${counts[f.name]}` : f.name, x: spots[i][0], y: spots[i][1], size: f.size || 1,
+        key: `t${m.tokens.length}`, name: many ? `${f.name} ${counts[f.name]}` : f.name, x: spot[0], y: spot[1], size: f.size || 1,
         mhp: f.hp, ac: f.ac, init: f.dex || 0, speed: f.speed || 30, stats: f.stats || undefined, model: f.model || undefined,
         c: f.c || RED, cat: "enemy", hidden: true, note: `CR ${crText(f.cr)}, ${f.xp} XP. ${note || ""}`.trim(),
       });
-    });
-    return spots.length;
+      placed++;
+    }
+    return placed;
   }
 
   // ---- names for places --------------------------------------------------------------------------
@@ -333,8 +341,9 @@
     for (const [x, y] of m.cells((t, x, y) => "gfd".includes(t)).sort((a, b) => dm(...a) - dm(...b)))
       if (openSq(x, y) && openSq(x + 1, y) && openSq(x, y + 1) && openSq(x + 1, y + 1)) { spawn = { x, y, w: 2, h: 2 }; break; }
     if (!spawn) spawn = { x: inside[0], y: inside[1], w: 1, h: 1 };
-    // walls go round the stone and dirt; the grass at the mouth is open to the sky
-    const wl = m.t.map((t, i) => (t === "g" ? "0" : "1")).join("");
+    // walls go round every open square where it meets rock, the grass at the cave mouth too (without them a
+    // token could walk off the grass into solid rock); the map's edge is open
+    const wl = m.t.map(() => "1").join("");
     return finish(m, { name: name, wl, spawn, fog: o.fog !== false });
   }
 
@@ -473,7 +482,7 @@
       if (nearRoad(x, y, 1) || water.has(idx(x, y)) || inRuin(x, y) || !m.free(x, y) || campSpots.some(([a, b]) => Math.hypot(a - x, b - y) < 12)) continue;
       m.put("campfire", x, y, { r: 0 });
       for (const [a, b] of T.shuffle([[x - 2, y], [x + 2, y], [x, y - 2], [x, y + 2], [x - 1, y + 2], [x + 2, y - 1]]).slice(0, 3))
-        if (m.ok(a, b) && !water.has(idx(a, b)) && !road.has(idx(a, b))) m.put(T.pick(["crate", "barrel", "chest"]), a, b);
+        if (m.ok(a, b) && !water.has(idx(a, b)) && !road.has(idx(a, b)) && !inRuin(a, b)) m.put(T.pick(["crate", "barrel", "chest"]), a, b);
       campSpots.push([x, y]);
       k++;
     }
@@ -522,7 +531,10 @@
         campSpots[k] ? "Camped by the road. They might talk first if the party looks tough." : "Hidden in the wild until spotted.");
     }
     // the party arrives at the start of the road (or the west edge)
-    const s = roadLine && roadLine.length ? roadLine[0] : [0, rows >> 1];
+    // (no road: the middle of the west edge, or the nearest spot along it that's clear of ruin walls)
+    const westOk = y => [0, 1].every(dx => [0, 1].every(dy => m.get(dx, y + dy) !== "w"));
+    const wy = [...Array(rows - 1).keys()].sort((a, b) => Math.abs(a - (rows >> 1)) - Math.abs(b - (rows >> 1))).find(westOk);
+    const s = roadLine && roadLine.length ? roadLine[0] : [0, wy ?? rows >> 1];
     const spawn = { x: Math.max(0, Math.min(cols - 2, s[0])), y: Math.max(0, Math.min(rows - 2, s[1])), w: 2, h: 2 };
     for (let y = spawn.y; y < spawn.y + 2; y++) for (let x = spawn.x; x < spawn.x + 2; x++) {   // clear the arrival spot
       const k = m.props.findIndex(p => p.x === x && p.y === y && p.k !== "trap"); if (k >= 0) { m.props.splice(k, 1); m.taken.delete(idx(x, y)); }
@@ -535,6 +547,10 @@
   }
 
   function finish(m, { name, wl, spawn, fog }) {
+    // a map holds 1,500 props: keep chests, traps, camps and ruins first, so only a few trees go on a very dense one
+    const SCENERY = ["tree", "bush", "rock"];
+    const kept = m.props.filter(p => !SCENERY.includes(p.k)).concat(m.props.filter(p => SCENERY.includes(p.k))).slice(0, 1500);
+    m.props.splice(0, m.props.length, ...kept);
     const foes = m.tokens.length, chests = m.props.filter(p => p.k === "chest").length, traps = m.props.filter(p => p.k === "trap").length;
     const sc = {
       key: "wild1", name, cols: m.cols, rows: m.rows, tiles: m.t.join(""), wl,
