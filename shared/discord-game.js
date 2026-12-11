@@ -62,7 +62,18 @@ window.AceDiscord = (() => {
   // The picker signs in (it knows the app id from the games server); game pages only say hello.
   if (inDiscord) {
     if (!/[?&]frame_id=/.test(location.search)) history.replaceState(history.state, "", location.pathname + "?" + saved.query + (q.get("room") ? "&room=" + encodeURIComponent(q.get("room")) : ""));
-    document.write('<script src="/shared/vendor/discord-sdk.js?v=2.5.0"><\/script><script src="/shared/discord-hello.js?v=20261205a"><\/script>');
+    // Discord's page shim blocks document.write ("disabled in embedded apps", Dec 2026), so the SDK and the hello
+    // are added as script tags that run in order. D.ready exists at once; discord-hello.js settles it.
+    api.ready = new Promise((res, rej) => { api.settleReady = res; api.failReady = rej; });
+    api.ready.catch(() => {});
+    const add = src => new Promise((res, rej) => {
+      const el = document.createElement("script");
+      el.src = src; el.async = false;
+      el.onload = res; el.onerror = () => rej(new Error("Couldn't load " + src.split("?")[0]));
+      document.head.appendChild(el);
+    });
+    Promise.all([add("/shared/vendor/discord-sdk.js?v=2.5.0"), add("/shared/discord-hello.js?v=20261211a")])
+      .catch(e => { console.warn("ACE Games activity:", e); api.failReady(e); });
   }
   return api;
 
