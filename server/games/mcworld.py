@@ -85,6 +85,8 @@ UNBREAKABLE = re.compile(r"^minecraft:(bedrock|barrier|end_portal_frame|end_port
                          r"repeating_command_block|structure_block|jigsaw|spawner|trial_spawner|vault|.*chest|barrel|.*shulker_box|"
                          r"furnace|blast_furnace|smoker|hopper|dispenser|dropper|brewing_stand|lectern|chiseled_bookshelf|"
                          r"decorated_pot|crafter|beacon|conduit|respawn_anchor|.*bed|jukebox|.*sign|.*banner|player_head|player_wall_head)(\[.*)?$")
+# What a placed block may replace: air, and the things Minecraft lets you build straight into (water, grass, snow ...).
+REPLACEABLE = re.compile(r"^minecraft:(air|cave_air|void_air|water|short_grass|grass|tall_grass|fern|large_fern|snow|dead_bush|seagrass|tall_seagrass)(\[.*)?$")
 
 
 def _list(v):
@@ -319,14 +321,16 @@ class McWorld:
         if self.dirty and now - self.saved_at > 20:
             threading.Thread(target=self.save, daemon=True).start()
             self.saved_at = now
-        for pid in [p for p, v in self.people_map.items() if now - v["at"] > 60]:
-            self.people_map.pop(pid, None)
+        with self.lock:                      # the sync route reads people_map from its own thread
+            for pid in [p for p, v in self.people_map.items() if now - v["at"] > 60]:
+                self.people_map.pop(pid, None)
         return changed
 
     def outside_players(self):
         """Everyone on an outside server, for the Hangout room: [{n, x, y, z, f, s, src}]."""
         now = time.time()
-        return [dict(p, src=src) for src, o in self.outside.items() if now - o["seen"] < OFFLINE_AFTER for p in o["players"]]
+        with self.lock:
+            return [dict(p, src=src) for src, o in self.outside.items() if now - o["seen"] < OFFLINE_AFTER for p in o["players"]]
 
     def status(self):
         r = self.region
@@ -400,7 +404,7 @@ class McWorld:
                 if state not in PLACE_SET:
                     return dict(back, err="That block can't be placed from the Hangout.")
                 state = PLACE_FIX.get(state, state)
-                if cur != AIR and not re.match(r"^minecraft:(water|short_grass|grass|tall_grass|fern|snow|cave_air|void_air|dead_bush|seagrass)(\[.*)?$", cur):
+                if not REPLACEABLE.match(cur):
                     return dict(back, err="There's already a block there.")
             if not r.set(x, y, z, state):
                 return None
@@ -433,9 +437,11 @@ class McWorld:
                     continue
                 cur = r.get(x, y, z)
                 if state != AIR:
-                    state = PLACE_FIX.get(state, state)
+                    # only the plain block (any [states] sent are dropped: logs stand up, leaves never decay)
+                    base = state.split("[")[0]
+                    state = PLACE_FIX.get(base, base)
                 ok = online and ((state == AIR and cur != AIR and not UNBREAKABLE.match(cur))
-                                 or (state != AIR and state.split("[")[0] in PLACE_SET and cur == AIR))
+                                 or (state != AIR and state.split("[")[0] in PLACE_SET and REPLACEABLE.match(cur)))
                 if ok and r.set(x, y, z, state):
                     self.dirty = True
                     self._logged(x, y, z, state, clean_name(by, 20), source)
