@@ -4,20 +4,20 @@
   "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
     { "id": "lounge", "name": "Lounge", "v": "20261211cf", "hall": false },
-    { "id": "arcade", "name": "Arcade", "v": "20261211arc", "hall": false },
+    { "id": "arcade", "name": "Arcade", "v": "20261211hq2", "hall": false },
     { "id": "trophies", "name": "Trophy Room", "v": "20261211tr", "hall": false },
-    { "id": "casino", "name": "Casino", "v": "20261211rc", "hall": false },
+    { "id": "casino", "name": "Casino", "v": "20261211hq2", "hall": false },
     { "id": "hallway", "name": "Hallway", "v": "20261209h", "hall": false },
     { "id": "cinema", "name": "Cinema", "v": "20261211cf" },
-    { "id": "tabletop", "name": "Tabletop", "v": "20261211ex" },
+    { "id": "tabletop", "name": "Tabletop", "v": "20261211tt" },
     { "id": "studio", "name": "Game Show Studio", "v": "20261211cf" },
-    { "id": "maproom", "name": "Campaign Map Room", "v": "20261211ex" },
+    { "id": "maproom", "name": "Campaign Map Room", "v": "20261211mrx" },
     { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261211cf" },
     { "id": "history", "name": "History Hall", "v": "20261211hx" },
-    { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261208pt" },
+    { "id": "dungeon", "name": "Walk-in Dungeon", "v": "20261211rx" },
     { "id": "townsquare", "name": "Town of ACE Square", "v": "20261208gl" },
     { "id": "chessroom", "name": "Chess Room", "v": "20261211cf" },
-    { "id": "cardroom", "name": "Card Room", "v": "20261211cf" },
+    { "id": "cardroom", "name": "Card Room", "v": "20261211hq2" },
     { "id": "mcworld", "name": "Minecraft World", "v": "20261211mc" }
   ]
 }

@@ -107,9 +107,22 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
         return k == null ? "" : k.trim();
     }
 
+    private YamlConfiguration linkCfg;
+    private long linkCfgStamp = -1, linkCfgChecked = 0;
+
+    /** ACE Link's config (its key and url), read again only when the file changes, checked at most every 5 s:
+     *  key() and url() run on every poll, and reading YAML from disk each time is main-thread lag. */
     private YamlConfiguration linkConfig() {
+        long now = System.currentTimeMillis();
+        if (linkCfg != null && now - linkCfgChecked < 5000) return linkCfg;
+        linkCfgChecked = now;
         File f = new File(getDataFolder().getParentFile(), "ACELink" + File.separator + "config.yml");
-        return f.isFile() ? YamlConfiguration.loadConfiguration(f) : new YamlConfiguration();
+        long stamp = f.isFile() ? f.lastModified() : 0;
+        if (linkCfg == null || stamp != linkCfgStamp) {
+            linkCfgStamp = stamp;
+            linkCfg = stamp == 0 ? new YamlConfiguration() : YamlConfiguration.loadConfiguration(f);
+        }
+        return linkCfg;
     }
 
     // ---- Talking to the games server -----------------------------------------------------------------------------
@@ -147,6 +160,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
         JsonArray sent = new JsonArray();
         List<JsonObject> mine = new ArrayList<>(ops);
         ops.clear();
+        for (JsonObject o : mine) { Session w = byExt(Layout.str(o, "p", "")); if (w != null) w.waiting = true; }
         for (JsonObject o : mine) sent.add(o);
         body.add("ops", sent);
         if (wantLobby || !stations.isEmpty()) body.addProperty("lobby", true);
@@ -162,6 +176,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
             }
             JsonObject r = res;
             String e2 = err;
+            if (!isEnabled()) return;                      // the server is stopping (or /reload): nothing to answer
             Bukkit.getScheduler().runTask(this, () -> {
                 busy.set(false);
                 if (r != null) answered(r, mine);
@@ -172,6 +187,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
 
     private void failed(String err, List<JsonObject> lost) {
         failures++;
+        for (Session s : sessions.values()) s.waiting = false;
         lastError = err == null ? "No answer." : err;
         if (failures == 1 || failures % 10 == 0) getLogger().warning("Games server: " + lastError);
         for (JsonObject o : lost) {
@@ -186,6 +202,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
 
     private void answered(JsonObject res, List<JsonObject> sentOps) {
         failures = 0;
+        for (Session s : sessions.values()) s.waiting = false;
         lastOk = System.currentTimeMillis();
         lastError = "";
         if (res.has("error")) {
@@ -223,7 +240,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
                 JsonObject st = Layout.obj(e.getValue());
                 if (s == null || st == null) continue;
                 boolean wasIn = s.inRoom();
-                s.v = st.has("v") ? st.get("v").getAsLong() : 0;
+                s.v = st.has("v") && st.get("v").isJsonPrimitive() ? st.get("v").getAsLong() : 0;
                 s.room = Layout.str(st, "room", null);
                 s.game = Layout.str(st, "game", null);
                 s.menu = Layout.obj(st.get("menu"));
@@ -348,11 +365,20 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
         Session s = sessions.get(p.getUniqueId());
         int slot = e.getRawSlot();
         if (s == null || s.screen == null || slot < 0 || slot >= s.screen.slots.length) return;
+        // a double click arrives as LEFT then DOUBLE_CLICK: only plain left/right (and shift) clicks count, so one
+        // double click can't bet twice or open two rooms. Number keys, drop, middle click etc. do nothing.
+        ClickType type = e.getClick();
+        if (type != ClickType.LEFT && type != ClickType.RIGHT && type != ClickType.SHIFT_LEFT && type != ClickType.SHIFT_RIGHT) return;
         Screen.Slot item = s.screen.slots[slot];
         if (item == null) return;
-        Click c = (e.getClick() == ClickType.RIGHT || e.getClick() == ClickType.SHIFT_RIGHT) && item.rightClick != null
+        Click c = (type == ClickType.RIGHT || type == ClickType.SHIFT_RIGHT) && item.rightClick != null
                 ? item.rightClick : item.click;
-        if (c != null) click(p, s, c);
+        if (c == null) return;
+        // Bukkit: never open or close an inventory inside InventoryClickEvent (items can ghost or the client desyncs),
+        // so the click runs on the next tick (the click carries everything it needs, even if the menu redraws first)
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (sessions.get(p.getUniqueId()) == s && p.isOnline()) click(p, s, c);
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -374,9 +400,9 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
                 s.told = true;
                 tell(s, "You're still in the room. /games opens it again, /games leave leaves it.", NamedTextColor.GRAY);
             }
-        } else {
+        } else if (hasNoPendingOps(s) && !s.waiting) {
             sessions.remove(s.uuid);                // stop listing them: the games server forgets them
-        }
+        }                                           // else answered() tidies them up once the join/create is done
     }
 
     @EventHandler
@@ -710,6 +736,9 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
         if (!p.hasPermission("acegames.use")) return;
         Session s = sessions.computeIfAbsent(p.getUniqueId(), u -> new Session(u, p.getName()));
         s.name = p.getName();
+        long now = System.currentTimeMillis();
+        if (now - s.stationAt < 1500) return;      // a held / double right click: one room, not two
+        s.stationAt = now;
         s.typing = Session.Typing.NONE;
         s.ask = null;
         s.askAct = null;
