@@ -38,7 +38,7 @@ export default {
 
     // ---- The big trophy in the middle, on a stepped plinth inside a velvet rope ----
     const cup = trophyMesh(THREE, 2.2);
-    cup.position.set(0, 1.32, 0);
+    cup.position.set(0, 1.32 + 2.2 * 0.08, 0);         // its base stands on the plinth's brass top (y 1.32)
     kit.add(cup);
     B.cyl({ x: 0, z: 0, r: 1.45, h: 0.18, sides: 8, color: "#2a1c12" });
     B.cyl({ x: 0, z: 0, y: 0.18, r: 1.2, h: 0.5, sides: 8, color: "#3a2616" });
@@ -59,7 +59,8 @@ export default {
     for (let i = 0; i < 8; i++) slots.push({ x: -7.7 + i * 2.2, z: -D / 2 + 0.9, facing: 0 });
     for (let i = 0; i < 8; i++) slots.push({ x: 7.7 - i * 2.2, z: D / 2 - 0.9, facing: Math.PI });
     for (let i = 0; i < 6; i++) slots.push({ x: -W / 2 + 0.9, z: -7.5 + i * 3, facing: Math.PI / 2 });
-    const glass = new THREE.MeshBasicMaterial({ color: "#fff4e0", transparent: true, opacity: 0.07, depthWrite: false });
+    // real glass (smooth, a touch of reflection), so the map export calls it glass and not a glowing panel
+    const glass = new THREE.MeshStandardMaterial({ color: "#fff4e0", transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0, depthWrite: false });
     const brass = { color: "#b08a40", matOpts: { metalness: 0.6, roughness: 0.4 } };
     const shown = slots.map((s, i) => {
       const f = { x: Math.sin(s.facing), z: Math.cos(s.facing) };
@@ -68,10 +69,10 @@ export default {
       Bn.box({ x: s.x, z: s.z, y: 1.0, w: 0.74, d: 0.74, h: 0.82, ry: s.facing, material: glass });
       Bn.box({ x: s.x, z: s.z, y: 1.82, w: 0.8, d: 0.8, h: 0.04, ry: s.facing, ...brass });
       kit.block({ x: s.x, z: s.z, w: 0.86, d: 0.86, ry: s.facing, h: 1.86 });
-      const c = trophyMesh(THREE, 0.62);
-      c.position.set(s.x, 1.1, s.z);
+      // every case holds a cup, record or not (an empty case looked broken, in Roblox and Minecraft too)
+      const c = trophyMesh(THREE, 0.85);
+      c.position.set(s.x, 1.0 + 0.85 * 0.08, s.z);   // its base stands on the case's brass floor (y 1.0)
       c.rotation.y = s.facing;
-      c.visible = false;
       kit.add(c);
       const wall = { x: s.x - f.x * 0.9, z: s.z - f.z * 0.9 };
       const board = { rec: null, i };
@@ -108,7 +109,7 @@ export default {
     kit.clan().then(data => {
       const names = Object.fromEntries((data.members || []).map(m => [m.id, (m.name || m.id).replace(/^ACE\s+/i, "")]));
       (data.records || []).slice(0, shown.length).forEach((rec, i) => {
-        shown[i].rec = rec; shown[i].names = names; shown[i].cup.visible = true; shown[i].sign.redraw();
+        shown[i].rec = rec; shown[i].names = names; shown[i].sign.redraw();
       });
       const lb = (data.leaderboard || []).filter(b => b.rows && b.rows.some(r => r.value != null));
       boards.forEach((b, i) => { b.data = lb; b.names = names; b.n = i; b.status = lb.length ? "" : "No leaderboards yet"; b.sign.redraw(); });

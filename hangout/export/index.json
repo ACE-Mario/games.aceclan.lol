@@ -1,12 +1,12 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:30:17.340Z",
+ "made": "2026-12-11T07:37:20.158Z",
  "rooms": [
   {
    "id": "lounge",
    "name": "Lounge",
-   "shapes": 999,
+   "shapes": 1026,
    "bounds": {
     "min": [
      -13.4,
@@ -40,7 +40,7 @@
   {
    "id": "trophies",
    "name": "Trophy Room",
-   "shapes": 443,
+   "shapes": 1082,
    "bounds": {
     "min": [
      -11.4,
