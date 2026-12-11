@@ -1,7 +1,7 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T07:00:40.961Z",
+ "made": "2026-12-11T07:30:45.733Z",
  "rooms": [
   {
    "id": "lounge",
@@ -40,7 +40,7 @@
   {
    "id": "trophies",
    "name": "Trophy Room",
-   "shapes": 443,
+   "shapes": 1082,
    "bounds": {
     "min": [
      -11.4,
