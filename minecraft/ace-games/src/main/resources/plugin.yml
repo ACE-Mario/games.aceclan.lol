@@ -7,7 +7,7 @@ author: ACE
 commands:
   games:
     description: Open the ACE Games menu
-    usage: /games [join <code>|leave|status|key <key>|url <url>]
+    usage: /games [join <code>|leave|status|station <game>|key <key>|url <url>]
     aliases: [acegames]
     permission: acegames.use
 permissions:
