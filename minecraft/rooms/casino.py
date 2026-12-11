@@ -96,21 +96,29 @@ def board(x1, x2, z, y, h, game):
         r.set(x1 - 1, yy, z, "polished_blackstone")
         r.set(x2 + 1, yy, z, "polished_blackstone")
     for x in (x1, x2):
-        r.fill(x, y + 2, z, x, CEIL - 1, z, "chain[axis=y]")
+        hang(x, y + 2, z)
+
+
+def hang(x, y0, z):
+    """A chain from y0 up to the ceiling, stopping under a beam rather than cutting through it."""
+    for y in range(y0, CEIL):
+        if r.get(x, y, z) != "minecraft:air":
+            break
+        r.set(x, y, z, "iron_chain[axis=y]")
 
 
 def chandelier(x, z, low=8):
-    r.fill(x, low + 1, z, x, CEIL - 1, z, "chain[axis=y]")
+    hang(x, low + 1, z)
     r.set(x, low, z, "gold_block")
     for dx, dz, ax in ((1, 0, "x"), (-1, 0, "x"), (0, 1, "z"), (0, -1, "z")):
-        r.set(x + dx, low, z + dz, f"chain[axis={ax}]")
-        r.set(x + 2 * dx, low, z + 2 * dz, "chain[axis=y]")
+        r.set(x + dx, low, z + dz, f"iron_chain[axis={ax}]")
+        r.set(x + 2 * dx, low, z + 2 * dz, "iron_chain[axis=y]")
         r.set(x + 2 * dx, low - 1, z + 2 * dz, "lantern[hanging=true]")
     r.set(x, low - 1, z, "lantern[hanging=true]")
 
 
 # ---- North: the money wheel ------------------------------------------------------------------------------------------
-WX, WY = 29, 6
+WX, WY = 29, 6                                                       # rim y 2..10, pointer at y 11 under the ceiling
 SEG = ["yellow_wool", "red_wool", "blue_wool", "lime_wool", "white_wool", "purple_wool"]
 for x in range(WX - 5, WX + 6):
     for y in range(WY - 5, WY + 6):
@@ -118,18 +126,19 @@ for x in range(WX - 5, WX + 6):
         d = math.hypot(dx, dy)
         if d <= 1.0:
             r.set(x, y, 1, "gold_block")
-        elif d <= 4.0:
+        elif d <= 3.6:
             seg = int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * 12) % 12
             r.set(x, y, 1, SEG[seg % len(SEG)])
-        elif d <= 5.0:
+        elif d <= 4.6:
             r.set(x, y, 1, "gold_block" if (x + y) % 2 else "glowstone")
-r.set(WX, WY + 6, 1, "lightning_rod[facing=down]")      # the pointer
+r.set(WX, WY + 5, 1, "lightning_rod[facing=down]")      # the pointer, just under the ceiling
 r.fill(WX - 3, 1, 1, WX + 3, 1, 1, "polished_blackstone_bricks")   # the wheel's plinth
 # betting counter in front of the wheel, with the wheel's colours laid out on the felt
 counter = [(x, z) for x in range(WX - 5, WX + 6) for z in range(4, 7)]
 felt = table(counter, "green_wool")
 for i, x in enumerate(range(WX - 4, WX + 5)):
     r.set(x, 2, 5, SEG[i % len(SEG)].replace("wool", "carpet"))
+r.set(WX, 2, 5, "air")                                               # the felt you click stays uncovered
 r.use(WX, 1, 5, table="casino-wheel-1")
 r.screen(21, 7, 1, facing="south", w=3, h=2, kind="screen", game="casino-wheel-1")
 r.screen(35, 7, 1, facing="south", w=3, h=2, kind="screen", game="casino-wheel-1")
@@ -143,7 +152,7 @@ for x in range(3, 14):
 r.screen(5, 8, 1, facing="south", w=6, h=3, kind="screen")          # High Rollers: who's here and what's live
 r.fill(4, 9, 0, 11, 9, 0, "gold_block")
 r.fill(4, 5, 0, 11, 5, 0, "gold_block")
-r.text(7, 9.6, 1, "High Rollers", facing="south", size=0.8, colour="#f6d03d")
+r.text(7.5, 9.5, 0, "High Rollers", facing="south", size=1.0, colour="#f6d03d")     # on the gold strip over the board
 for x in range(5, 11):                                               # sofa facing the board
     chair(x, 9, "south", "crimson_stairs")
 r.set(4, 1, 9, "crimson_stairs[facing=east,half=bottom]")
@@ -173,11 +182,16 @@ r.fill(BX1 - 1, 1, 3, BX1 - 1, 1, 5, "dark_oak_planks")
 for x in range(BX1, BX2 + 1):
     r.set(x, 2, 5, "polished_deepslate_slab[type=bottom]")
 for x in (46, 49, 52):
-    r.set(x, 2, 5, "polished_blackstone")                            # video poker machine on the bar top
-    r.set(x, 3, 5, "ochre_froglight")
-    r.use(x, 2, 5, table="casino-videopoker")
+    # a video poker cabinet built into the bar: the screen on its face, the ledge below it is what you click
+    # (ACE Games puts the station on the block at standing height and floats its label just above the cabinet)
+    r.set(x, 1, 5, "polished_blackstone_stairs[facing=north,half=top]")
+    r.set(x, 2, 5, "ochre_froglight")
+    r.use(x, 1, 5, table="casino-videopoker")
     r.screen(x, 2, 6, facing="south", w=1, h=1, kind="screen", game="casino-videopoker")
-for x in range(BX1, BX2 + 1, 2):                                     # bar stools
+    r.set(x - 1, 2, 5, "polished_blackstone_wall")
+    r.set(x + 1, 2, 5, "polished_blackstone_wall")
+    r.set(x, 1, 6, "air")                                            # no carpet in front, so the ledge's face is clear
+for x in range(BX1, BX2 + 1, 3):                                     # bar stools, between the machines
     r.set(x, 1, 7, "dark_oak_fence")
     r.set(x, 2, 7, "red_carpet")
 chandelier(48, 4, low=9)
@@ -208,7 +222,7 @@ for code, z0, felt_block, rim in (("casino-holdem-1", 16, "green_wool", "strippe
     for x in range(cx0 - 1, cx0 + 2):                               # five cards down the middle
         r.set(x, 2, z0 - 2 + (x - cx0 + 1) * 2, "white_carpet")
     r.set(cx0, 2, z0, "white_carpet")
-    r.use(cx0, 1, z0, table=code)
+    r.use(cx0, 1, z0 + 1, table=code)                               # a bare bit of felt between the cards
     for a in range(30, 360, 40):
         if 340 <= a or a <= 20:
             continue
@@ -218,7 +232,7 @@ for code, z0, felt_block, rim in (("casino-holdem-1", 16, "green_wool", "strippe
         chair(cx, cz, AWAY(cx - cx0, cz - z0), "dark_oak_stairs" if code.endswith("1") else "crimson_stairs")
     r.fill(55, 1, z0 - 2, 56 - 1, 1, z0 + 2, "polished_deepslate")  # dealer's spot by the wall
     r.screen(56, 6, z0 - 1, facing="west", w=3, h=2, kind="screen", game=code)
-r.text(54, 8.6, 32, "High Rollers", facing="west", size=0.6, colour="#f6d03d")
+r.text(57, 7.6, 32, "High Rollers", facing="west", size=0.8, colour="#f6d03d")      # on the wall over its screen
 
 # ---- Middle: roulette, craps, baccarat, the jackpot tower ----------------------------------------------------------
 # roulette: a long table, the wheel at the west end and the numbers laid out in red and black
@@ -278,7 +292,8 @@ r.screen(38, 6, 31, facing="south", w=2, h=2, kind="screen", game="casino-slots"
 r.screen(39, 6, 26, facing="north", w=2, h=2, kind="screen", game="casino-slots")
 r.screen(41, 6, 29, facing="east", w=2, h=2, kind="screen", game="casino-slots")
 r.screen(36, 6, 28, facing="west", w=2, h=2, kind="screen", game="casino-slots")
-r.text(38, 7.6, 31, "Jackpot", facing="south", size=0.6, colour="#f6d03d")
+for tx, tz, face in ((38.5, 30, "south"), (39.5, 27, "north"), (40, 28.5, "east"), (37, 29.5, "west")):
+    r.text(tx, 7.5, tz, "Jackpot", facing=face, size=0.6, colour="#f6d03d")         # over the screen on each side
 
 # ---- South: slot machines either side of the door ----------------------------------------------------------------
 for x in list(range(13, 24, 2)) + list(range(35, 46, 2)):
@@ -298,6 +313,10 @@ for x in list(range(14, 24, 2)) + list(range(36, 45, 2)):
     r.set(x, 2, 48, "polished_blackstone_wall")
 r.door("south", at=29, to="lounge", frame="gold_block")
 r.fill(27, 6, D - 1, 31, 6, D - 1, "gold_block")
+# Rooms are pasted with empty space between them, so a bare opening would show the sky. A dark panel fills it (ACE Link
+# moves you on as you step up to the door), and the lintel behind the plugin's gold "Lounge" label is dark so it reads.
+r.fill(28, 1, D - 1, 30, 4, D - 1, "black_concrete")
+r.fill(28, 5, D - 1, 30, 5, D - 1, "polished_blackstone")
 
 # ---- SW: the cashier's cage --------------------------------------------------------------------------------------------
 r.fill(1, 1, 38, 6, 1, 47, "polished_deepslate")
@@ -318,9 +337,9 @@ r.fill(2, 1, 39, 3, 2, 40, "gold_block")                                   # the
 r.fill(2, 1, 45, 3, 1, 46, "emerald_block")
 r.set(2, 2, 45, "emerald_block")
 r.set(4, 4, 42, "lantern[hanging=true]")
-r.fill(4, 5, 42, 4, 5, 42, "chain[axis=y]")
+r.fill(4, 5, 42, 4, 5, 42, "iron_chain[axis=y]")
 r.fill(1, 6, 38, 7, 6, 47, "dark_oak_planks")                              # the cage's roof
-r.text(8, 5.3, 42, "Cashier", facing="east", size=0.6, colour="#f6d03d")
+r.text(7, 5.5, 42.5, "Cashier", facing="east", size=0.6, colour="#f6d03d")        # on the beam over the windows
 
 # ---- SE: sitting corner with the room's live board -------------------------------------------------------------------
 r.fill(46, 1, 39, 55, 1, 47, "black_carpet")
@@ -356,6 +375,12 @@ for x in range(3, W - 2, 6):
     for z in range(3, D - 2, 6):
         if r.get(x, 10, z) == "minecraft:air":
             r.set(x, 10, z, "light[level=13]")
+
+keep_clear = {(29, 47), (29, 43)}                                    # where people arrive
+for x in range(2, W - 1, 4):
+    for z in range(2, D - 1, 4):
+        if (x, z) not in keep_clear and r.get(x, 3, z) == "minecraft:air":
+            r.set(x, 3, z, "light[level=15]")
 
 r.spawn(29, 1, 43, facing="north")
 r.save()
