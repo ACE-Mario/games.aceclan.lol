@@ -112,7 +112,7 @@ export default {
     // ---- North-west: two claw machines.  South-west: the prize counter ----
     claw(kit, -9.9, -10.3);
     claw(kit, -8.3, -10.3);
-    prizeCounter(kit, -8.4, 10.1, low);
+    prizeCounter(kit, -8.9, 10.1, low);   // shelf ends at x -7.3: clear of the Spotlight cabinet and the bay panel
 
     // ---- The dance floor (one instanced batch of tiles) and the DJ booth ----
     const N = 6, S = 1.1, FX = 0.4, FZ = 0;
@@ -133,7 +133,7 @@ export default {
       [FX - half, FZ - half / 2 - 0.6, 0.06, half - 1.2], [FX - half, FZ + half / 2 + 0.6, 0.06, half - 1.2]]) {
       kit.box({ x, z, y: 0.9, w, d, h: 0.05, color: BRASS, shadow: false, matOpts: { metalness: 0.4, roughness: 0.5 } });
     }
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, -0.42], [-1, 0.42]]) kit.cyl({ x: FX + x * half, z: FZ + z * half, r: 0.035, h: 0.9, sides: 8, color: BRASS, shadow: false });
+    for (const [x, z] of [[-1, -half], [1, -half], [-1, half], [1, half], [-1, -1.2], [-1, 1.2]]) kit.cyl({ x: FX + x * half, z: FZ + z, r: 0.035, h: 0.9, sides: 8, color: BRASS, shadow: false });
     // a light trough over the floor instead of a hanging ball
     for (const [x, z, w, d] of [[FX, FZ - half, half * 2, 0.12], [FX, FZ + half, half * 2, 0.12], [FX - half, FZ, 0.12, half * 2], [FX + half, FZ, 0.12, half * 2]]) {
       kit.box({ x, z, y: H - 0.3, w, d, h: 0.3, color: "#1a1220", shadow: false });
@@ -277,11 +277,11 @@ function prizeCounter(kit, x, z, low) {
   kit.box({ x, z, w: 3.6, d: 0.8, h: 0.95, color: "#3a2418", solid: true });
   kit.box({ x, z, y: 0.95, w: 3.7, d: 0.9, h: 0.04, color: BRASS, matOpts: { metalness: 0.4, roughness: 0.5 } });
   kit.box({ x, z: z - 0.41, y: 0.25, w: 3.4, d: 0.02, h: 0.6, material: kit.glow("#ffe6c0", 0.45), shadow: false });
-  kit.box({ x, z: D / 2 - 0.3, w: 3.6, d: 0.5, h: 2.3, color: "#2a1a12", solid: true });
-  for (const y of [0.8, 1.45, 2.1]) kit.box({ x, z: D / 2 - 0.58, y, w: 3.5, d: 0.06, h: 0.04, color: "#4a3020" });
+  kit.box({ x, z: D / 2 - 0.3, w: 3.2, d: 0.5, h: 2.3, color: "#2a1a12", solid: true });
+  for (const y of [0.8, 1.45, 2.1]) kit.box({ x, z: D / 2 - 0.58, y, w: 3.1, d: 0.06, h: 0.04, color: "#4a3020" });
   const cols = ["#ff7ab8", "#4fd0e0", "#ffcc4a", "#52c97a", "#b69cff", "#ff7a6b"];
   for (const [k, y] of [[0, 0.84], [1, 1.49], [2, 2.14]]) for (let i = 0; i < (low ? 4 : 7); i++) {
-    const px = x - 1.5 + i * (3.0 / ((low ? 4 : 7) - 1));
+    const px = x - 1.35 + i * (2.7 / ((low ? 4 : 7) - 1));
     kit.ball({ x: px, y: y + 0.17, z: D / 2 - 0.62, r: 0.16, detail: 0, color: cols[(i + k * 2) % 6] });
     kit.ball({ x: px, y: y + 0.38, z: D / 2 - 0.64, r: 0.11, detail: 0, color: cols[(i + k * 2) % 6] });
   }
@@ -306,7 +306,7 @@ function liveScreen(kit, x, z) {
     const list = games.filter(g => g.inGame).slice(0, 4);
     if (!list.length) {
       ctx.font = "600 46px Rajdhani, sans-serif"; ctx.fillStyle = "#c9c6d9";
-      ctx.fillText(status || "No games on right now. Start one at a cabinet!", 40, H / 2 + 20);
+      ctx.fillText(status || "No games on right now. Start one at a cabinet!", 40, H / 2 + 20, W - 80);
       return;
     }
     list.forEach((g, i) => {

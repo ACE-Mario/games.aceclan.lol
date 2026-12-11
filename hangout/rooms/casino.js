@@ -36,7 +36,7 @@ export default {
 
     // Gold pillars along the walls, a red carpet path from the door and chandeliers.
     for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) {
-      if (side < 0 && i === 0) continue;   // the money wheel stands there
+      if (i === 0) continue;   // north: the money wheel stands there; south: the door
       kit.box({ x: i * 4, z: side * (D / 2 - 0.1), w: 0.4, d: 0.2, h: H, color: "#7a5a22", matOpts: { metalness: 0.6, roughness: 0.35 } });
     }
     for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) {
@@ -94,13 +94,13 @@ export default {
     for (const [i, z] of [[1, -4], [2, 3.5]]) {
       const t = "casino-blackjack-" + i, title = i === 1 ? "Blackjack" : "Blackjack (second table)";
       blackjackTable(kit, -W / 2 + 2.2, z);
-      sign(t, title, -W / 2 + 0.06, z, Math.PI / 2, "wall");
+      sign(t, title, -W / 2 + 0.06, z < 0 ? -3.05 : 3.05, Math.PI / 2, "wall", 2.0);   // between the wall pillars (z 0 and ±4.4)
       kit.use({ x: -W / 2 + 4.2, z, r: 2.2, label: i === 1 ? "Play blackjack" : "Play blackjack (table 2)", onUse: () => openTable(t, title) });
     }
     for (const [i, z] of [[1, -4], [2, 3.5]]) {
       const t = "casino-holdem-" + i, title = i === 1 ? "Hold'em $1/$2" : "High Rollers Hold'em";
-      ovalTable(kit, W / 2 - 3.4, z, 2.8, 1.5, i === 1 ? FELT : FELT_BLUE, "HOLD'EM", Math.PI / 2, 6);
-      sign(t, title, W / 2 - 0.06, z, -Math.PI / 2, "wall");
+      ovalTable(kit, W / 2 - 3.4, z, 2.8, 1.5, i === 1 ? FELT : FELT_BLUE, "HOLD'EM", -Math.PI / 2, 6);   // the word reads from the room side
+      sign(t, title, W / 2 - 0.06, z < 0 ? -3.05 : 3.05, -Math.PI / 2, "wall", 2.0);
       kit.use({ x: W / 2 - 3.4, z, r: 2.6, label: "Play " + title, onUse: () => openTable(t, title) });
     }
 
