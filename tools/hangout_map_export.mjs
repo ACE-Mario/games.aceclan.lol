@@ -112,6 +112,16 @@ await page.evaluate(() => {
     if (LINK.test(String(text))) return;
     return stroke.call(this, text, ...rest);
   };
+  // A canvas painted over or cleared edge to edge is being redrawn (e.g. a "Record pending" plaque that then gets its
+  // record): forget the words drawn before, so the text matches the picture
+  for (const fn of ["fillRect", "clearRect"]) {
+    const orig = CanvasRenderingContext2D.prototype[fn];
+    CanvasRenderingContext2D.prototype[fn] = function (x, y, w, h) {
+      const c = this.canvas;
+      if (c && c.__aceTexts && x <= 0 && y <= 0 && x + w >= c.width && y + h >= c.height) c.__aceTexts.length = 0;
+      return orig.call(this, x, y, w, h);
+    };
+  }
   // What a cabinet or table opens, when its "use" runs
   window.__aceLaunch = null;
   window.hangout.engine.launch = (game, title) => { window.__aceLaunch = { game, title }; };
