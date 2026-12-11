@@ -25,6 +25,11 @@ from flask import jsonify, request
 MAX_BODY = 400_000
 NAME = re.compile(r"[^A-Za-z0-9_ .()-]")
 
+def _list(v):
+    """A list from a request body, or an empty one if it sent anything else."""
+    return v if isinstance(v, list) else []
+
+
 
 def _num(v, lo, hi):
     try:
@@ -54,7 +59,7 @@ def register(app, log, lock, rooms, broadcast, socketio, games):
             return jsonify(error="That isn't JSON."), 400
 
         players = []
-        for p in (body.get("players") or [])[:60]:
+        for p in _list(body.get("players"))[:60]:
             if isinstance(p, dict):
                 players.append({"n": NAME.sub("", str(p.get("n") or ""))[:20] or "Roblox player",
                                 "x": round(_num(p.get("x"), -64, 320), 2), "y": round(_num(p.get("y"), -64, 256), 2),
@@ -62,7 +67,7 @@ def register(app, log, lock, rooms, broadcast, socketio, games):
         game.set_outside_players("rbx", players)
 
         applied, refused = [], []
-        changes = [c for c in (body.get("changes") or [])[:200] if isinstance(c, list) and len(c) == 5]
+        changes = [c for c in _list(body.get("changes"))[:200] if isinstance(c, list) and len(c) == 5]
         by_who = {}
         for c in changes:                               # [x, y, z, state, who]
             by_who.setdefault(str(c[4])[:20], []).append(c[:4])
@@ -83,6 +88,8 @@ def register(app, log, lock, rooms, broadcast, socketio, games):
         if want_world:
             w = game.lookup("world", {})
             out["world"] = None if w.get("error") else {k: w[k] for k in ("size", "palette", "rle")}
+        import worlds
+        out = worlds.for_roblox(out)                    # no links in the names Roblox shows
 
         with lock:                                      # tell the Hangout room
             room = rooms.get(ROOM)

@@ -29,6 +29,8 @@ Outside worlds use it in one of two ways (both need the shared link key, header 
     loses its people after GONE_SECONDS.
 
 Text from outside is cut to 140 characters here; Roblox filters it with TextService on its side (Roblox rules).
+Everything sent to Roblox (chat, names, table signs, bridge menus) also has links taken out here first (for_roblox):
+Roblox moderation counts a web address or an invite as an off-platform link, whoever typed it.
 """
 import hmac
 import json
@@ -52,6 +54,38 @@ _srv = None
 _seen = {}                           # source -> last time it sent its people
 _tables_cache = (0.0, None)
 _tables_lock = threading.Lock()
+
+def _list(v):
+    """A list from a request body, or an empty one if it sent anything else."""
+    return v if isinstance(v, list) else []
+
+
+
+# Web addresses, invites and handles that must never reach Roblox: "https://...", "www...", "discord.gg/...",
+# "games.aceclan.lol", "bit.ly/x". A name.tld with a common top-level domain counts; "e.g." or "3.5" don't.
+TLDS = ("com|net|org|lol|gg|io|co|me|tv|xyz|app|dev|ly|be|uk|au|us|ca|de|gl|site|online|link|live|fun|info|biz|club|"
+        "shop|store|gay|to|cc|ru|fm|nz|edu|gov|ai|so|sh|tk|ml|ga|cf|gq|top|page|zip|mov|games|game|chat|social|stream")
+LINK = re.compile(r"(?i)(?:\b(?:https?|ftp)\s*:\s*/\s*/\S*|\bwww\s*\.\s*\S+|\bdiscord(?:app)?\s*\.\s*(?:gg|com|me|io)\S*"
+                  r"|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:" + TLDS + r")\b(?:/\S*)?)")
+ROBLOX_KEEP = {"act", "id", "room", "game", "table", "area", "src", "key", "prefix", "look", "e", "c", "tone", "kind",
+               "world", "edits", "refused", "placeable", "pick"}       # codes and data, not text people read
+
+
+def no_links(text):
+    return LINK.sub("[link removed]", text) if isinstance(text, str) else text
+
+
+def for_roblox(obj, key=None):
+    """A copy of an answer for Roblox with every link taken out of the text in it (ids and codes left alone)."""
+    if key in ROBLOX_KEEP:
+        return obj
+    if isinstance(obj, str):
+        return no_links(obj)
+    if isinstance(obj, dict):
+        return {k: for_roblox(v, k) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [for_roblox(v, key) for v in obj]
+    return obj
 
 
 def _num(v, lo, hi, default=0.0):
@@ -88,7 +122,7 @@ def chat_in(src, lines):
         return 0
     s = room.state
     added = 0
-    for line in (lines or [])[:20]:
+    for line in _list(lines)[:20]:
         if not isinstance(line, dict):
             continue
         text = clean_text(line.get("text"))
@@ -103,6 +137,7 @@ def chat_in(src, lines):
         added += 1
     if added:
         del s["chat"][:-30]
+        room.touched = time.time()               # only Minecraft / Roblox chatting still counts as the room in use
         _srv.broadcast(room)
     return added
 
@@ -143,11 +178,13 @@ def set_outside(src, people):
     if room is None:
         return
     _seen[src] = time.time()
+    if people:
+        room.touched = _seen[src]                # people in Minecraft / Roblox keep the Hangout room from closing as idle
     s = room.state
     old = s.setdefault("outside", {}).get(src, {})
     new = {}
     changed = False
-    for p in (people or [])[:80]:
+    for p in _list(people)[:80]:
         if not isinstance(p, dict):
             continue
         ext = str(p.get("id") or "")[:40]
@@ -319,8 +356,10 @@ def tables():
             e["room"] = code                        # casino tables are always open, with or without a room yet
             out.append(e)
             done.add(code)
+    out += _chess_tables()
     for code, room in srv.rooms.items():
-        if code in done or room.game.id in ("hangout", "cardroom", "mcworld", "townsquare", "studio", "hangoutbuild"):
+        if code in done or room.game.id in ("hangout", "cardroom", "mcworld", "townsquare", "studio", "hangoutbuild",
+                                            "acechess"):
             continue
         if not srv.can_spectate(room.game):
             continue
@@ -328,6 +367,41 @@ def tables():
         if not any(not n.endswith("(bot)") for n in e["seats"]):
             continue                                # nobody is playing (yet, or any more)
         out.append(e)
+    return out
+
+
+CHESS_NAMES = ("The Grand Table", "West Table", "East Table")    # hangout/rooms/chessroom.js TABLE_DEFS
+
+
+def _chess_tables():
+    """The Chess Room's three tables (server/games/acechess.py, one room "hangout-chess" holds all three)."""
+    try:
+        from games.acechess import ROOM, TABLES
+    except Exception:
+        return []
+    room = _srv.rooms.get(ROOM)
+    s = room.state if room is not None and room.game.id == "acechess" and isinstance(room.state, dict) else {}
+    boards = s.get("tables") if isinstance(s.get("tables"), list) else []
+    out = []
+    for i in range(TABLES):
+        t = boards[i] if i < len(boards) and isinstance(boards[i], dict) else {}
+        seats = []
+        for key, side in (("white", "White"), ("black", "Black")):
+            seat = t.get(key)
+            if isinstance(seat, dict):
+                seats.append(f"{side}: {seat.get('name') or '?'}{' (bot)' if seat.get('kind') == 'bot' else ''}")
+        status = t.get("status")
+        moves = t.get("moves") if isinstance(t.get("moves"), list) else []
+        black_first = str(t.get("fen0") or "").split(" ")[1:2] == ["b"]        # a set-up position, black to start
+        if status == "playing":
+            text = f"Move {(len(moves) + black_first) // 2 + 1} · {'White' if (len(moves) + black_first) % 2 == 0 else 'Black'} to move"
+        elif status == "over" and t.get("result"):
+            text = f"Finished {t['result']}" + (f" ({t['reason']})" if t.get("reason") else "")
+        else:
+            text = "Setting up" if seats else "Free table"
+        out.append({"table": f"chess-{i + 1}", "area": "chessroom", "room": ROOM, "game": "acechess",
+                    "name": "Chess", "label": CHESS_NAMES[i] if i < len(CHESS_NAMES) else f"Chess table {i + 1}",
+                    "seats": seats, "watchers": 0, "inGame": status == "playing", "status": text})
     return out
 
 
@@ -356,8 +430,9 @@ def sync(body):
         if isinstance(body.get("chat"), list):
             chat_in(src, body["chat"])
         lines, ack = chat_since(src, body.get("chatAck"))
-        return {"ok": True, "chat": lines, "chatAck": ack, "people": people(src), "tables": tables_cached(),
-                "casino": casino(src), "now": round(time.time(), 2)}, 200
+        out = {"ok": True, "chat": lines, "chatAck": ack, "people": people(src), "tables": tables_cached(),
+               "casino": casino(src), "now": round(time.time(), 2)}
+        return (for_roblox(out) if src == "rbx" else out), 200
 
 
 def casino(src):

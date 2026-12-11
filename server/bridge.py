@@ -40,6 +40,11 @@ _seen = {}                   # connection id -> (server id, last poll time)
 _lock = threading.Lock()     # guards _out (deliver runs inside the server's lock, poll reads outside it)
 _srv = None                  # the server module (rooms, seat_player, broadcast ...), set by register()
 
+def _list(v):
+    """A list from a request body, or an empty one if it sent anything else."""
+    return v if isinstance(v, list) else []
+
+
 
 def is_ext(sid):
     return isinstance(sid, str) and sid.startswith("ext:")
@@ -214,7 +219,7 @@ def poll(body):
     server_id = str(body.get("server") or "")[:80] or "default"
     now = time.time()
     players = {}
-    for p in (body.get("players") or [])[:100]:
+    for p in _list(body.get("players"))[:100]:
         if not isinstance(p, dict) or not EXT_ID.match(str(p.get("id", ""))):
             continue
         pid = pid_of(source, p["id"])
@@ -231,7 +236,7 @@ def poll(body):
         for sid in mine - listed:                       # closed their menu, or left the Roblox server
             _seen.pop(sid, None)
             _leave(sid)
-        for op in (body.get("ops") or [])[:50]:
+        for op in _list(body.get("ops"))[:50]:
             op = op if isinstance(op, dict) else {}
             who = players.get(str(op.get("p", "")))
             if not who:
@@ -268,6 +273,9 @@ def poll(body):
         out = {"results": results, "states": states, "now": round(now, 2)}
         if body.get("lobby"):
             out["lobby"] = lobby()
+    if source == "rbx":                                 # no links in anything Roblox shows (worlds.for_roblox)
+        import worlds
+        out = worlds.for_roblox(out)
     return out, 200
 
 
@@ -293,7 +301,8 @@ def register(app, srv):
 
     @app.route("/api/bridge/poll", methods=["POST"])
     def bridge_poll():
-        if not hmac.compare_digest(request.headers.get("X-ACE-Key", ""), link_key()):
+        given = request.headers.get("X-ACE-Key", "")
+        if not given or not hmac.compare_digest(given.encode(), link_key().encode()):   # bytes: odd characters can't crash it
             return jsonify(error="Wrong link key."), 403
         body = request.get_json(force=True, silent=True)
         out, code = poll(body if isinstance(body, dict) else {})
