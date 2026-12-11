@@ -23,6 +23,11 @@ const SEATS = [
   { x: -2.85, z: 0, f: Math.PI / 2 }, { x: 2.85, z: 0, f: -Math.PI / 2 },
 ];
 const DICE = [4, 6, 8, 10, 12, 20, 100];
+// The map export (tools/hangout_map_export.mjs, ?export=1) copies this room into Roblox and Minecraft, where nothing
+// keeps the table, the boards or the place cards up to date and the web controls (P, V, Esc) don't exist. So when
+// exporting, the room shows things that stay true there: a hand-drawn map on the table, a notice instead of the
+// live party board, and help that only talks about sitting down.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 
 export default {
   id: "tabletop",
@@ -157,7 +162,7 @@ export default {
       const chairMesh = chair(kit, s, wood);
       const fx = Math.sin(s.f), fz = Math.cos(s.f);
       // a name card with the name on both sides: a little tent on the rim, or (the DM's) a plate along the top of the screen
-      cards[i] = placeCard(s.dm ? "Dungeon Master" : "Free seat", s.dm,
+      cards[i] = placeCard(s.dm ? "Dungeon Master" : EXPORT ? "Adventurer" : "Free seat", s.dm,
         s.dm ? { x: 0, y: RIM + 0.32, z: -TD / 2 + 0.15, ry: 0 } : { x: s.x + fx * 0.66, y: RIM, z: s.z + fz * 0.66, ry: s.f });
       const seatOpts = { x: s.x - fx * 0.15, z: s.z - fz * 0.15, r: 0.95, label: s.dm ? "Sit in the DM's chair" : "Sit at the table", onUse: () => useSeat(i) };
       seatUses[i] = kit.seat ? kit.seat({ ...seatOpts, x: s.x, z: s.z, h: 0.475, facing: s.f, useX: seatOpts.x, useZ: seatOpts.z, mesh: chairMesh }) : kit.use(seatOpts);
@@ -312,6 +317,7 @@ export default {
 
     // ---- Copying the map onto the table -------------------------------------------------------------------------
     function paintPlaceholder() {
+      if (EXPORT) { paintExportMap(mctx, CW, CH); mapTex.needsUpdate = true; return; }
       const c = mctx;
       const g = c.createRadialGradient(CW / 2, CH / 2, 40, CW / 2, CH / 2, CW * 0.7);
       g.addColorStop(0, "#3a2a18"); g.addColorStop(1, "#120d09");
@@ -735,6 +741,7 @@ export default {
 
     // ---- Coming and going --------------------------------------------------------------------------------------
     kit.onEnter(async () => {
+      if (EXPORT) { paintPlaceholder(); return; }   // no campaign, frame or HUD: just the room as it looks
       st.here = true;
       window.addEventListener("message", onMessage);
       window.addEventListener("keydown", onKey);
@@ -770,7 +777,7 @@ export default {
       const now = performance.now();
       copyMap(now);
       slow += dt;
-      if (slow > 0.1) {
+      if (slow > 0.1 && !EXPORT) {
         slow = 0;
         updateMinis();
         updateSeats();
@@ -807,6 +814,7 @@ export default {
     function drawBoard(c, w, h) {
       c.fillStyle = "#e9d8b4"; c.fillRect(0, 0, w, h);
       parchment(c, w, h);
+      if (EXPORT) return drawNotice(c, w, h);
       c.fillStyle = "#3a1f0e"; c.textAlign = "left";
       c.font = "700 64px Rajdhani, Georgia, serif";
       const s = st.api && st.ready ? st.api.state : null;
@@ -841,9 +849,10 @@ export default {
       parchment(c, w, h);
       c.fillStyle = "#3a1f0e"; c.textAlign = "left";
       c.font = "700 54px Rajdhani, Georgia, serif";
-      c.fillText("How to play", 40, 70);
+      c.fillText(EXPORT ? "At the table" : "How to play", 40, 70);
       c.font = "600 28px Georgia, serif"; c.fillStyle = "#4a2c18";
-      const lines = ["Sit down: walk to a chair, press E.", "The DM takes the big chair.", "Play on the full table: P,", "   or click the table.", "Look down at the table: V.",
+      const lines = EXPORT ? ["Pull up a chair and sit down.", "The Dungeon Master takes the", "   big chair at the head.", "Seven seats for the party.",
+        "Warm your feet by the fire.", "A drink at the Thirsty D20.", "Mind the suit of armour."] : ["Sit down: walk to a chair, press E.", "The DM takes the big chair.", "Play on the full table: P,", "   or click the table.", "Look down at the table: V.",
         "Roll: the dice at the bottom.", "Esc or Back returns you here."];
       lines.forEach((l, i) => c.fillText(l, 44, 132 + i * 48));
     }
@@ -901,6 +910,120 @@ function colourFor(id) {
   for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return `hsl(${h % 360}, 62%, 52%)`;
 }
+function seeded(n) {
+  let x = (n >>> 0) || 1;
+  return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 100000) / 100000; };
+}
+
+// The party board when exporting: a notice that stays true when nobody updates it
+function drawNotice(c, w, h) {
+  c.fillStyle = "#3a1f0e"; c.textAlign = "left";
+  c.font = "700 64px Rajdhani, Georgia, serif";
+  c.fillText("The Tabletop", 48, 84);
+  c.font = "italic 600 34px Georgia, serif"; c.fillStyle = "#6b4423";
+  c.fillText("Tales are told at this table", 50, 132);
+  c.strokeStyle = "rgba(90,50,20,.4)"; c.lineWidth = 3; c.beginPath(); c.moveTo(48, 156); c.lineTo(w - 48, 156); c.stroke();
+  c.font = "700 36px Rajdhani, sans-serif"; c.fillStyle = "#3a1f0e";
+  c.fillText("ADVENTURERS WANTED", 50, 210);
+  c.font = "600 32px Georgia, serif"; c.fillStyle = "#4a2c18";
+  ["Seven seats round the table,", "one big chair for the DM.", "Bring a hero, roll some dice", "and see where the story goes."]
+    .forEach((l, i) => c.fillText(l, 50, 262 + i * 46));
+  c.font = "700 36px Rajdhani, sans-serif"; c.fillStyle = "#3a1f0e";
+  c.fillText("HOUSE RULES", 50, h - 96);
+  c.font = "600 30px Georgia, serif"; c.fillStyle = "#6b4423";
+  c.fillText("Be kind, be brave, and share the snacks.", 50, h - 52);
+  // a wax seal in the corner
+  c.fillStyle = "#8a1c1c"; c.beginPath(); c.arc(w - 120, h - 110, 54, 0, 7); c.fill();
+  c.strokeStyle = "rgba(255,210,160,.45)"; c.lineWidth = 4; c.beginPath(); c.arc(w - 120, h - 110, 38, 0, 7); c.stroke();
+  c.fillStyle = "rgba(255,220,170,.8)"; c.font = "700 40px Georgia, serif"; c.textAlign = "center"; c.fillText("D20", w - 120, h - 96);
+  c.textAlign = "left";
+}
+
+// The table when exporting: a hand-drawn adventure map (made up, the same every time) under a title
+function paintExportMap(c, w, h) {
+  const rnd = seeded(20261211);
+  c.fillStyle = "#e4cfa1"; c.fillRect(0, 0, w, h);
+  parchment(c, w, h);
+  const k = w / 1280;
+  // the sea along the west and south, with a wobbly coast
+  const coast = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    // from the top edge down the west side, round the south-west and along the bottom
+    const x = t < 0.5 ? w * (0.16 + Math.sin(t * 9) * 0.04 + t * 0.12) : w * (0.22 + (t - 0.5) * 1.7);
+    const y = t < 0.5 ? h * t * 1.6 : h * (0.8 + Math.sin(t * 11) * 0.04 - (t - 0.5) * 0.12);
+    coast.push([x + (rnd() - 0.5) * 18 * k, y + (rnd() - 0.5) * 18 * k]);
+  }
+  c.beginPath(); c.moveTo(0, 0);
+  for (const [x, y] of coast) c.lineTo(x, y);
+  c.lineTo(w, h); c.lineTo(0, h); c.closePath();
+  c.fillStyle = "rgba(70,110,130,.55)"; c.fill();
+  c.lineWidth = 4 * k; c.strokeStyle = "rgba(60,40,20,.7)";
+  c.beginPath(); coast.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+  for (let r = 1; r <= 3; r++) {                     // ripple lines off the coast
+    c.strokeStyle = `rgba(40,70,90,${0.35 - r * 0.08})`; c.lineWidth = 2 * k;
+    c.beginPath(); coast.forEach(([x, y], i) => { const xx = x - r * 14 * k, yy = y + r * 12 * k; i ? c.lineTo(xx, yy) : c.moveTo(xx, yy); }); c.stroke();
+  }
+  // two islands
+  for (const [x, y, s] of [[0.07, 0.55, 40], [0.12, 0.9, 28]]) {
+    c.beginPath();
+    for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI * 2, rr = s * k * (0.8 + rnd() * 0.4); c.lineTo(w * x + Math.cos(a) * rr * 1.4, h * y + Math.sin(a) * rr); }
+    c.fillStyle = "#dcc493"; c.fill(); c.strokeStyle = "rgba(60,40,20,.7)"; c.lineWidth = 3 * k; c.stroke();
+  }
+  // mountains in the north-east
+  const mount = (x, y, s) => {
+    c.beginPath(); c.moveTo(x - s, y); c.lineTo(x, y - s * 1.2); c.lineTo(x + s, y); c.closePath();
+    c.fillStyle = "#cdb27c"; c.fill(); c.strokeStyle = "rgba(60,40,20,.85)"; c.lineWidth = 3 * k; c.stroke();
+    c.beginPath(); c.moveTo(x, y - s * 1.2); c.lineTo(x + s * 0.35, y - s * 0.3); c.lineTo(x + s, y); c.fillStyle = "rgba(90,60,30,.25)"; c.fill();
+  };
+  for (let i = 0; i < 16; i++) mount(w * (0.58 + rnd() * 0.36), h * (0.16 + rnd() * 0.24), (26 + rnd() * 20) * k);
+  // a forest in the middle
+  for (let i = 0; i < 46; i++) {
+    const x = w * (0.36 + rnd() * 0.22), y = h * (0.42 + rnd() * 0.22), s = (10 + rnd() * 8) * k;
+    c.fillStyle = "#6e7d43"; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill();
+    c.strokeStyle = "rgba(50,40,20,.7)"; c.lineWidth = 2 * k; c.stroke();
+    c.fillStyle = "#4b3420"; c.fillRect(x - 1.5 * k, y + s - 2 * k, 3 * k, 6 * k);
+  }
+  // a river from the mountains to the sea
+  c.strokeStyle = "rgba(60,100,125,.85)"; c.lineWidth = 5 * k; c.beginPath();
+  c.moveTo(w * 0.7, h * 0.36);
+  c.bezierCurveTo(w * 0.62, h * 0.55, w * 0.75, h * 0.62, w * 0.6, h * 0.78);
+  c.stroke();
+  // towns, joined by a dotted road
+  const towns = [[0.3, 0.28], [0.5, 0.33], [0.78, 0.6], [0.45, 0.74], [0.88, 0.82]];
+  c.setLineDash([10 * k, 9 * k]); c.strokeStyle = "rgba(90,50,20,.8)"; c.lineWidth = 3 * k;
+  c.beginPath(); towns.forEach(([x, y], i) => i ? c.lineTo(w * x, h * y) : c.moveTo(w * x, h * y)); c.stroke();
+  c.setLineDash([]);
+  for (const [x, y] of towns) {
+    const X = w * x, Y = h * y, s = 12 * k;
+    c.fillStyle = "#8a1c1c"; c.fillRect(X - s, Y - s * 0.6, s * 2, s * 1.4);
+    c.beginPath(); c.moveTo(X - s * 1.25, Y - s * 0.6); c.lineTo(X, Y - s * 1.7); c.lineTo(X + s * 1.25, Y - s * 0.6); c.fillStyle = "#4a2c18"; c.fill();
+  }
+  // an X marks the spot
+  const xs = [w * 0.86, h * 0.47], xl = 16 * k;
+  c.strokeStyle = "#a01d1d"; c.lineWidth = 7 * k; c.beginPath();
+  c.moveTo(xs[0] - xl, xs[1] - xl); c.lineTo(xs[0] + xl, xs[1] + xl); c.moveTo(xs[0] + xl, xs[1] - xl); c.lineTo(xs[0] - xl, xs[1] + xl); c.stroke();
+  // a compass rose in the sea
+  const cx = w * 0.12, cy = h * 0.22, cr = 62 * k;
+  c.strokeStyle = "rgba(60,40,20,.85)"; c.lineWidth = 3 * k; c.beginPath(); c.arc(cx, cy, cr * 0.8, 0, 7); c.stroke();
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 - Math.PI / 2, b = a + Math.PI / 4;
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * cr, cy + Math.sin(a) * cr);
+    c.lineTo(cx + Math.cos(b) * cr * 0.22, cy + Math.sin(b) * cr * 0.22);
+    c.lineTo(cx, cy); c.closePath(); c.fillStyle = i === 0 ? "#8a1c1c" : "#4a2c18"; c.fill();
+  }
+  c.fillStyle = "#3a1f0e"; c.font = `700 ${26 * k}px Georgia, serif`; c.textAlign = "center";
+  c.fillText("N", cx, cy - cr - 10 * k);
+  // the title on a scroll at the top
+  const tw = 520 * k, th = 86 * k, tx = w / 2, ty = 70 * k;
+  c.fillStyle = "#efdcb0"; c.strokeStyle = "rgba(90,50,20,.8)"; c.lineWidth = 4 * k;
+  c.fillRect(tx - tw / 2, ty - th / 2, tw, th); c.strokeRect(tx - tw / 2, ty - th / 2, tw, th);
+  for (const sx of [-1, 1]) { c.beginPath(); c.arc(tx + sx * tw / 2, ty, th / 2, 0, 7); c.fillStyle = "#e0c896"; c.fill(); c.stroke(); }
+  c.fillStyle = "#3a1f0e"; c.font = `700 ${54 * k}px Rajdhani, Georgia, serif`;
+  c.fillText("ACE TABLETOP", tx, ty + 18 * k);
+  c.textAlign = "left";
+}
+
 function wrapText(c, text, x, y, maxW, lh) {
   const words = String(text).split(" ");
   let line = "", n = 0;
@@ -912,10 +1035,11 @@ function wrapText(c, text, x, y, maxW, lh) {
   c.fillText(line, x, y + n * lh);
 }
 function parchment(c, w, h) {
+  const rnd = EXPORT ? seeded(w * 7 + h) : Math.random;     // the same picture every export (one upload in Roblox)
   const g = c.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.7);
   g.addColorStop(0, "rgba(255,248,225,.5)"); g.addColorStop(1, "rgba(120,80,30,.45)");
   c.fillStyle = g; c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(110,70,30,${Math.random() * 0.05})`; c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 30, 1 + Math.random() * 3); }
+  for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(110,70,30,${rnd() * 0.05})`; c.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 30, 1 + rnd() * 3); }
   c.strokeStyle = "rgba(90,50,20,.55)"; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28);
 }
 
