@@ -149,7 +149,10 @@ class Cryptic(SeatedGame):
             if puzzle is None:
                 return "That crossword isn't on the shelf."
             if save_key(puzzle) in saved["done"]:
-                return f"You've already finished No. {puzzle['no']}. Finished crosswords can't be played again."
+                # Finished crosswords are never played again. Play again after a finish (or a
+                # stale shelf) still names it, so carry on with the next one nobody has finished.
+                started = [p for p in todo if saved["progress"].get(save_key(p), {}).get("fill")]
+                puzzle = (started or todo)[0]
         no, key = str(puzzle["no"]), save_key(puzzle)
         prog = saved["progress"].get(key, {})
         size = puzzle["size"]
@@ -174,8 +177,12 @@ class Cryptic(SeatedGame):
             s["names"][pid] = room.players.get(pid, {}).get("name", "Someone")
         self._tick_solved(room, s, None)
         if prog.get("fill"):
-            self._log(s, f"Back to Cryptic No. {no}, where you left off ({len(s['solved'])} of "
-                         f"{len(s['entries'])} answers in). Good luck!", "go")
+            if help_settings()["ticks"]:
+                done = f"{len(s['solved'])} of {len(s['entries'])} answers in"
+            else:                                         # no ticks: count what's filled in, not what's right
+                full = sum(1 for e in s["entries"] if all(k in s["fill"] for k in self.cells_of(e)))
+                done = f"{full} of {len(s['entries'])} filled in"
+            self._log(s, f"Back to Cryptic No. {no}, where you left off ({done}). Good luck!", "go")
         else:
             self._log(s, f"Cryptic No. {no}: {len(s['entries'])} clues. Good luck!", "go")
         self._save(s, now=True)
@@ -432,6 +439,7 @@ class Cryptic(SeatedGame):
             s["final_secs"] = self._elapsed(s)
             s["secs"] = s["final_secs"]
             s["phase"] = "done"
+            s["dirty"] = 0                            # a pending save would write it back as half done
             self.finish(s, None, f"Cryptic No. {s['no']}: the leader revealed the answers after "
                                  f"{clock(s['final_secs'])}.", "")
             data_ = load_save()                       # seen the answers: it's finished, never to be played again
@@ -456,13 +464,17 @@ class Cryptic(SeatedGame):
         shelf = None
         if not self.in_game(s):
             saved = load_save()
+            ticks = help_settings()["ticks"]
             shelf = []
             for p in puzzles():
                 key = save_key(p)
                 d, g = saved["done"].get(key), saved["progress"].get(key)
+                half = None
+                if g and g.get("fill") and not d:         # without ticks, count what's filled in, not what's right
+                    half = len(g.get("solved", {})) if ticks else sum(
+                        1 for e in p["entries"] if all(k in g["fill"] for k in self.cells_of(e)))
                 shelf.append({"no": p["no"], "clues": len(p["entries"]),
-                              "done": round(d["secs"]) if d else None,
-                              "half": len(g.get("solved", {})) if (g and g.get("fill") and not d) else None})
+                              "done": round(d["secs"]) if d else None, "half": half})
         saved_now = load_save()
         left = sum(1 for p in puzzles() if save_key(p) not in saved_now["done"])
         if not s.get("no"):
