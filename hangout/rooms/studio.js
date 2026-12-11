@@ -12,6 +12,11 @@ const V = new URL(import.meta.url).search;
 const { SHOWS, ORDER, drawIdle, drawLobby, hexA } = await import("./studio/screens.js" + V);
 const SET = await import("./studio/set.js" + V);
 
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs): the LED wall holds still on one show's
+// title card, the LED floor's light rays (a see-through glow, not a floor) are left out, and the host desk and podiums
+// say which shows they put on (uses with games), since those worlds pick a show from a menu instead of this desk's panel.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
+
 const W = 32, D = 28, H = 10;
 const STUDIO = "hangout-studio";
 const PODIUMS = [[3.4, -0.6], [4.6, -2.7], [5.7, -4.8], [6.6, -6.9], [7.3, -9.0], [7.8, -11.1]];
@@ -127,6 +132,7 @@ export default {
     stageFloor.mesh.position.y = 0.012;
     stageFloor.mesh.material.transparent = true;
     stageFloor.mesh.material.depthWrite = false;
+    if (EXPORT) stageFloor.mesh.userData.aceSkip = true;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.05, 6, 96), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(CENTRE.x + 1.5, 0.03, CENTRE.z + 0.6);
@@ -143,6 +149,7 @@ export default {
     const PX = mobile ? 960 : 1440;
     const wall = kit.canvas({ w: WALL.w, h: WALL.h, px: PX, x: 0, y: WALL.y, z: WALL.z, draw: (g, w, h, t) => drawWall(g, w, h, t) });
     wall.mesh.material.toneMapped = true;                    // bright tiles stay readable instead of blooming out
+    if (EXPORT) { wall.t = 2; wall.redraw(); }
     // over the wall, in front of its frame (the frame's top is at 9.23 m, the ceiling at 10 m)
     kit.neon({ text: "ACE STUDIO", color: "#b197fc", x: 0, y: 9.6, z: WALL.z + 0.08, w: 4.2, h: 0.62, size: 150, intensity: 4, distance: 8 });
 
@@ -195,13 +202,15 @@ export default {
     const podiums = PODIUMS.map(([x, z], i) => podium(kit, x, z, i, led));
     podiums.forEach((p, i) => {
       p.take = kit.use({ x: p.stand.x, z: p.stand.z, r: 1.25, label: `Step up to podium ${i + 1}`, onUse: () => takePodium(i) });
+      if (EXPORT) p.take.games = ORDER.slice();
       p.buzzUse = kit.use({ x: p.stand.x, z: p.stand.z, r: 0, label: "BUZZ IN!", onUse: () => buzz() });
       kit.click(p.button, () => { if (mySlot() === i) buzz(); else takePodium(i); });
     });
 
     // ---- The host desk -------------------------------------------------------------------------------------------------
     const desk = hostDesk(kit, DESK.x, DESK.z);
-    kit.use({ x: desk.stand.x, z: desk.stand.z, r: 1.6, label: "Host desk", onUse: () => openDesk() });
+    const deskUse = kit.use({ x: desk.stand.x, z: desk.stand.z, r: 1.6, label: "Host desk", onUse: () => openDesk() });
+    if (EXPORT) deskUse.games = ORDER.slice();
 
     // ---- The centrepiece: the wheel (Spin & Solve) or the ACE hologram ---------------------------------------------------
     kit.cyl({ x: CENTRE.x, z: CENTRE.z, r: DAIS.r, rTop: DAIS.r - 0.08, h: DAIS.h, sides: 48, color: "#22140d", matOpts: { metalness: 0.05, roughness: 0.6 } });
@@ -966,7 +975,8 @@ export default {
       // screens
       const live_ = !!N.v;
       wallT += dt; sideT += dt; floorT += dt;
-      if (wallT > (mobile ? 1 / 6 : live_ ? 1 / 12 : 1 / 10)) { wallT = 0; if (kit.inView(wall.mesh, 40)) { wall.t = t; wall.redraw(); } }
+      // (the export keeps the idle loop on its first title card, fully faded in: t = 2 s into ACE Big Board)
+      if (wallT > (mobile ? 1 / 6 : live_ ? 1 / 12 : 1 / 10)) { wallT = 0; if (kit.inView(wall.mesh, 40)) { wall.t = EXPORT && !live_ ? 2 : t; wall.redraw(); } }
       if (sideT > 1.5) { sideT = 0; sideL.redraw(); sideR.redraw(); }
       // The rays turn by turning the floor itself (cheap); the canvas is only redrawn for the slow rings and colour fades.
       floorSpin += dt * 0.24 * mix.speed;
@@ -1110,6 +1120,20 @@ function hostDesk(kit, x, z) {
   const A = Math.PI * 0.36, CZ = -0.6;                     // the desk is an arc round (0, CZ), bulging towards the stage
   // A closed curved slab: outer radius R, inner radius r, h tall, from y. Every face is solid, so it looks right from all sides.
   const sector = (R, r, h, y, m) => {
+    if (EXPORT) {
+      // for the Roblox/Minecraft map export: the same curve as 16 boxes round the arc, which those worlds build as
+      // clean blocks (an extruded curve would be cut up into a ridged staircase)
+      const N = 16, step = (2 * A) / N, part = new THREE.Group();
+      for (let i = 0; i < N; i++) {
+        const a = -A + step * (i + 0.5);
+        const o = new THREE.Mesh(new THREE.BoxGeometry(2 * R * Math.sin(step / 2) * 1.04, h, R - r), m);
+        o.position.set(Math.sin(a) * (R + r) / 2, y + h / 2, CZ + Math.cos(a) * (R + r) / 2);
+        o.rotation.y = a;
+        part.add(o);
+      }
+      g.add(part);
+      return part;
+    }
     const sh = new THREE.Shape();
     const N = 24;
     for (let i = 0; i <= N; i++) { const a = -A + (2 * A * i) / N; const px = Math.sin(a) * R, py = -Math.cos(a) * R; i ? sh.lineTo(px, py) : sh.moveTo(px, py); }
@@ -1127,8 +1151,8 @@ function hostDesk(kit, x, z) {
   const goldM = kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 });
   sector(1.5, 0.95, 1.06, 0, body);
   sector(1.6, 0.88, 0.07, 1.06, goldM);
-  sector(1.52, 1.48, 0.05, 0.12, new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
-  const stripMat = g.children[g.children.length - 1].material;
+  const stripMat = new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false });
+  sector(1.52, 1.48, 0.05, 0.12, stripMat);
   let info = null;
   const drawInfo = (ctx, W, H) => {
     ctx.fillStyle = "#070814"; ctx.fillRect(0, 0, W, H);
