@@ -31,6 +31,44 @@ const OUTDOOR = "gds";
 const seedOf = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const BLOCKED = ".whHp?";         // squares you can't walk onto (h only reaches the DM; players get floor there)
 
+// ---- The map export (tools/hangout_map_export.mjs opens the Hangout with ?export=1 for Roblox and Minecraft) ----------------
+// Out there nobody can choose a campaign or open the Tabletop, and a real campaign would hand its secrets (and its fog) to
+// anyone walking in. So the export gets a small sample dungeon instead, built right behind the archway so you simply walk
+// in: no campaign, no tokens, no fog, doors standing open, nothing to press. It's only something to look at.
+const EXPORT = typeof location !== "undefined" && /[?&]export\b/.test(location.search);
+const SAMPLE_SCENE = {
+  id: "sample", name: "The Sunken Shrine", cols: 14, rows: 12, fog: false,
+  tiles: [
+    "wwwwwwwwwwwwww",
+    "wffffwffwoooow",
+    "wsfffwffwoooow",
+    "wsfffwffwoooow",
+    "wwwfwwffwwowww",
+    "wffffffffffffw",
+    "wffffffffffffw",
+    "wffffffffffffw",
+    "wwwwwwffwwwwww",
+    ".....wffw.....",
+    ".....wffw.....",
+    ".....wffw.....",
+  ].join(""),
+  walls: [
+    { id: "sd1", p: [3, 5, 4, 5], door: true, open: true },
+    { id: "sd2", p: [10, 5, 11, 5], door: true, open: true },
+  ],
+  props: [
+    { k: "altar", x: 3, y: 1 }, { k: "statue", x: 2, y: 1 }, { k: "torch", x: 4, y: 3 },
+    { k: "well", x: 6, y: 1 }, { k: "torch", x: 7, y: 2 },
+    { k: "shelf", x: 10, y: 1 }, { k: "barrel", x: 9, y: 1 }, { k: "barrel", x: 9, y: 2 }, { k: "crate", x: 12, y: 1 },
+    { k: "crate", x: 12, y: 3 }, { k: "chest", x: 11, y: 3 }, { k: "torch", x: 12, y: 2 },
+    { k: "pillar", x: 3, y: 5 }, { k: "pillar", x: 3, y: 7 }, { k: "pillar", x: 10, y: 5 }, { k: "pillar", x: 10, y: 7 },
+    { k: "rug", x: 6, y: 6 }, { k: "rug", x: 7, y: 6 }, { k: "rug", x: 6, y: 7 }, { k: "rug", x: 7, y: 7 },
+    { k: "torch", x: 1, y: 5 }, { k: "torch", x: 12, y: 5 }, { k: "torch", x: 1, y: 7 }, { k: "torch", x: 12, y: 7 },
+    { k: "rubble", x: 11, y: 6 },
+  ],
+  tokens: [], labels: [],
+};
+
 export default {
   id: "dungeon",
   name: "Walk-in Dungeon",
@@ -64,7 +102,7 @@ export default {
     wallBox(-(ARCH + (HALL_W / 2 - ARCH) / 2), -HALL_D / 2 - 0.3, HALL_W / 2 - ARCH, 0.6);
     wallBox(ARCH + (HALL_W / 2 - ARCH) / 2, -HALL_D / 2 - 0.3, HALL_W / 2 - ARCH, 0.6);
     wallBox(0, -HALL_D / 2 - 0.3, ARCH * 2, 0.6, HALL_H - 4.2, 4.2);
-    kit.block({ x: 0, z: -HALL_D / 2 - 0.3, w: ARCH * 2, d: 0.6, h: 9 });    // the archway is a picture you use, not a way through
+    if (!EXPORT) kit.block({ x: 0, z: -HALL_D / 2 - 0.3, w: ARCH * 2, d: 0.6, h: 9 });    // the archway is a picture you use, not a way through
     for (const s of [-1, 1]) wallBox(s * (HALL_W / 2 + 0.3), 0, 0.6, HALL_D + 1.2);
     wallBox(-(HALL_W / 4 + 0.8), HALL_D / 2 + 0.3, HALL_W / 2 - 1.6, 0.6);
     wallBox(HALL_W / 4 + 0.8, HALL_D / 2 + 0.3, HALL_W / 2 - 1.6, 0.6);
@@ -80,7 +118,11 @@ export default {
     const archMat = new THREE.MeshBasicMaterial({ color: "#1d2a3a", transparent: true, opacity: 0.92, toneMapped: false });
     const archMesh = new THREE.Mesh(new THREE.PlaneGeometry(ARCH * 2, 4.2), archMat);
     archMesh.position.set(0, 2.1, -HALL_D / 2 + 0.02);
-    kit.add(archMesh);
+    if (!EXPORT) kit.add(archMesh);                          // exported, the archway is open: the sample dungeon is right behind it
+    else {
+      kit.box({ x: 0, z: -HALL_D / 2 - 0.3, y: 0, w: ARCH * 2, d: 0.6, h: 0.02, material: stone });   // the floor under the arch
+      kit.box({ x: 0, z: -HALL_D / 2 - 0.3, y: WALLH, w: ARCH * 2, d: 0.6, h: 4.2 - WALLH, material: stone });   // down to the level's roof
+    }
     for (const s of [-1, 1]) kit.box({ x: s * (ARCH + 0.15), z: -HALL_D / 2 + 0.1, w: 0.4, d: 0.5, h: 4.4, color: "#2b261f" });
     kit.box({ x: 0, z: -HALL_D / 2 + 0.1, y: 4.2, w: ARCH * 2 + 0.7, d: 0.5, h: 0.5, color: "#2b261f" });
     const archSign = kit.text({ text: "THE WALK-IN DUNGEON", w: 6, h: 0.7, x: 0, y: 5.2, z: -HALL_D / 2 + 0.36, size: 70, color: "#f3d9a4", glow: "#c8892c", px: 1024 });
@@ -116,8 +158,10 @@ export default {
     miniMesh.position.set(PL.x, PL.h + 0.01, PL.z);
     kit.add(miniMesh);
     kit.click(miniMesh, () => pickCampaign());
-    kit.use({ x: PL.x, z: PL.z + PL.d / 2 + 0.8, r: 1.5, label: "Choose the campaign", onUse: () => pickCampaign() });
-    kit.use({ x: 0, z: -HALL_D / 2 + 1.3, r: 2.2, label: "Walk into the dungeon", onUse: () => enterLevel() });
+    if (!EXPORT) {                                           // exported there's no campaign to choose and you just walk in
+      kit.use({ x: PL.x, z: PL.z + PL.d / 2 + 0.8, r: 1.5, label: "Choose the campaign", onUse: () => pickCampaign() });
+      kit.use({ x: 0, z: -HALL_D / 2 + 1.3, r: 2.2, label: "Walk into the dungeon", onUse: () => enterLevel() });
+    }
     kit.click(archMesh, () => enterLevel());
     function paintMini() {
       const c = miniCanvas.getContext("2d"), W = miniCanvas.width, H = miniCanvas.height;
@@ -162,7 +206,7 @@ export default {
       fires: [], surf: new Map(), tiles: "", props: new Map(), tblocks: [], tcam: [], terrain: null, floor: null, mats: null };
     // A warm glow round you in the level, as if you carried a lantern: it fades in when you walk in and out when you
     // leave. (Made once so adding it later doesn't make every material rebuild; it's off on Low graphics.)
-    const lantern = low ? null : new THREE.PointLight("#ffb066", 0, 9, 1.6);
+    const lantern = low || EXPORT ? null : new THREE.PointLight("#ffb066", 0, 9, 1.6);
     if (lantern) { lantern.userData.important = true; lantern.position.set(0, 2.2, 0); kit.add(lantern); }
     const cx = x => L.ox + x * CELL, cz = y => L.oz + y * CELL;
     const cellOf = (wx, wz) => [Math.floor((wx - L.ox) / CELL), Math.floor((wz - L.oz) / CELL)];
@@ -241,7 +285,7 @@ export default {
     // is cheap to make again; the floor picture repaints only the squares that changed; PROPS come and go one by one;
     // tokens, doors and labels are left alone. Torch lights come from a fixed set, so the number of lights in the scene
     // never changes as torches come into view (a change makes three.js recompile every material: a long freeze).
-    const maxLights = low ? 0 : mobile ? 2 : 8;
+    const maxLights = EXPORT ? 12 : low ? 0 : mobile ? 2 : 8;
     const pool = [];
     for (let i = 0; i < maxLights; i++) {
       const l = new THREE.PointLight("#ffa24d", 0, 9, 1.6);
@@ -262,7 +306,7 @@ export default {
       const T = sc.tiles;
       L.cols = cols; L.rows = rows;
       L.ox = -cols * CELL / 2;
-      L.oz = -HALL_D / 2 - GAP - rows * CELL;
+      L.oz = -HALL_D / 2 - (EXPORT ? 0.6 : GAP) - rows * CELL;   // exported: right behind the archway's wall
       const outdoor = isOutdoor(T);
       const dm = !!(st.S && st.S.dm);
       const unseen = dm && sc.fog && sc.seen && sc.seen.length === T.length ? sc.seen : "";
@@ -280,13 +324,26 @@ export default {
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(L.ox + cols * CELL / 2, 0.01, L.oz + rows * CELL / 2);
       floor.receiveShadow = true;
-      level.add(floor);
+      if (!EXPORT) level.add(floor);
+      else {
+        // a picture this big doesn't go out with the export (only a flat colour would), so the floor goes out as
+        // patches of each kind of ground instead: stone, planks, water and so on keep their own colours
+        for (const t of new Set(T)) {
+          if (".?wHh".includes(t)) continue;
+          const mat = own(new THREE.MeshStandardMaterial({ color: TILE_COL[t] || "#9a9a9a", roughness: 0.9 }));
+          for (const q of rects(cols, rows, (x, y) => T[y * cols + x] === t)) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(q.w * CELL, 0.04, q.h * CELL), mat);
+            m.position.set(cx(q.x) + q.w * CELL / 2, -0.01, cz(q.y) + q.h * CELL / 2);
+            level.add(m);
+          }
+        }
+      }
       L.floor = { c: fc, tex: ftex, ppc, unseen };
       // a wide dark ground round the map, so it doesn't float in space
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(cols * CELL + 400, rows * CELL + 400), own(new THREE.MeshStandardMaterial({ color: outdoor ? "#2c3a24" : "#0d0b09", roughness: 1 })));
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(floor.position.x, -0.02, floor.position.z);
-      level.add(ground);
+      if (!EXPORT) level.add(ground);                      // (exported it would be a 400 m slab under every other room)
 
       // materials the terrain keeps between rebuilds (a new material would have to be set up again on the GPU)
       L.mats = {
@@ -309,6 +366,14 @@ export default {
 
       for (const l of pool) l.visible = true;
       syncProps(sc);
+      if (EXPORT) {
+        // every torch's light at its full glow now (not fading in), the spare lights left out, and a stone roof on the
+        // walls: out there the sky is daylight, and a dungeon open to the sky doesn't feel like one
+        for (const l of pool) { if (l.userData.pid) l.intensity = l.userData.base; else l.visible = false; }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(MW, 0.4, MD), own(new THREE.MeshStandardMaterial({ color: "#16130f", roughness: 1 })));
+        roof.position.set(L.ox + MW / 2, WALLH + 0.2, L.oz + MD / 2);     // thick enough to cover the pillars' tops
+        level.add(roof);
+      }
 
       // the sun and its shadows cover the whole map; dungeons are dark, with only torches and a dim glow
       const span = Math.max(MW, MD) / 2 + 4;
@@ -654,7 +719,8 @@ export default {
       });
       const d = { g, hinge, leaf, lock, w, open: w.open ? 1 : 0, want: w.open ? 1 : 0, b: null, len, mx, mz,
         across: Math.abs(bx - ax) > Math.abs(bz - az), camMeshes };
-      d.u = use({ x: mx, z: mz, r: 2.4, label: "Open the door", onUse: () => send("door", { sc: sc.id, id: w.id }) });
+      d.u = EXPORT ? { label: "" }                     // the sample dungeon's doors just stand open
+        : use({ x: mx, z: mz, r: 2.4, label: "Open the door", onUse: () => send("door", { sc: sc.id, id: w.id }) });
       hinge.rotation.y = d.open * Math.PI * 0.55;
       setDoorBlock(d);
       return d;
@@ -1638,6 +1704,11 @@ export default {
     kit.onEnter(async () => {
       st.here = true;
       st.inLevel = false;
+      if (EXPORT) {                                   // the sample dungeon, seen as a player; no campaign, no server
+        st.S = { dm: false, scenes: [SAMPLE_SCENE], active: SAMPLE_SCENE.id, log: [] };
+        refresh();
+        return;
+      }
       st.autoFlat = store.get("ace-dg-view") === "2d";      // you left in 2D last time: back to 2D
       window.addEventListener("keydown", onKey);
       engine?.audio?.setStepVoice(stepVoice);
