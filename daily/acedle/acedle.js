@@ -453,7 +453,7 @@
     };
     $("keys").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); }, { signal });
     document.addEventListener("keydown", e => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, dialog") || document.querySelector("dialog[open]")) return;
       const k = e.key === "Enter" || e.key === "Backspace" ? e.key : e.key.length === 1 ? e.key.toUpperCase() : "";
       if (k) { press(k); if (k === "Enter" || k === "Backspace") e.preventDefault(); }
     }, { signal });
@@ -788,7 +788,9 @@
     return `ACEdle #${DAY}${PRACTICE ? " (practice)" : ""}: ${total}/${MAX_POINTS}\n${lines.join("\n")}\nhttps://games.aceclan.lol/daily/acedle/`;
   }
 
+  let tickTimer = 0;
   function finish() {
+    clearTimeout(tickTimer);
     const el = $("finish");
     el.hidden = false;
     const total = STAGES.reduce((a, st) => a + points(st, save.results[st.key]), 0);
@@ -900,7 +902,7 @@
         return;
       }
       $("countdown").textContent = `Next ACEdle in ${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s`;
-      setTimeout(tick, 1000);
+      tickTimer = setTimeout(tick, 1000);
     }
     tick();
   }

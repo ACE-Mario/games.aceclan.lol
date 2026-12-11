@@ -105,11 +105,11 @@
   const persist = k => AceDay.store.set(`mappin-${k}-day-${DAY}`, saves[k]);
   let track = AceDay.store.get("mappin-track", "valorant");
   if (!TRACKS[track]) track = "valorant";
-  const rounds = {};
+  const rounds = {}, loading = {};
   let pin = null;                       // where you've tapped this round, before locking in
 
   const total = k => saves[k].pins.reduce((a, p) => a + p.points, 0);
-  const done = k => rounds[k] && saves[k].pins.length >= rounds[k].length;
+  const done = k => saves[k].pins.length >= ROUNDS;           // every run has ROUNDS rounds, loaded or not
 
   function tabs() {
     $("tabs").innerHTML = Object.entries(TRACKS).map(([k, t]) =>
@@ -205,8 +205,12 @@
     tabs();
     if (!rounds[track]) {
       $("play").innerHTML = `<p class="muted">Loading the maps…</p>`;
-      try { rounds[track] = await TRACKS[track].load(); }
-      catch { $("play").innerHTML = `<p class="muted">Couldn't load the maps. Try again in a minute.</p>`; return; }
+      const want = track;
+      let list;
+      try { list = await (loading[want] ||= TRACKS[want].load().finally(() => { delete loading[want]; })); }
+      catch { if (track === want) $("play").innerHTML = `<p class="muted">Couldn't load the maps. Try again in a minute.</p>`; return; }
+      rounds[want] = list;
+      if (track !== want) return;                                  // switched tabs while it loaded: that tab is drawn already
       if (AceDay.LOCAL) window.mappinAnswer = rounds;             // for testing on this PC
       tabs();
     }

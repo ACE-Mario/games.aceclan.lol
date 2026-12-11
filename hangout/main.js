@@ -3,14 +3,14 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261209d";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211cg";
-import { dressLook } from "./look.js?v=20261211cg";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211sq";
+import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211cg";
+const V = "20261211he3";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -66,11 +66,11 @@ setTier(settings.gfx);
 const store = Live.store;
 let look = (() => { try { return cleanLook(JSON.parse(store.get("ace-hangout-look") || "null") || randomLook()); } catch { return cleanLook(randomLook()); } })();
 const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
-const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false };
+const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false, seat: null };
 const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
-  areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockN: 0, hidden: new Set(), built: new Map(), area: null, R: null,
+  areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockSamples: [], hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), tables: [], socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
   links: new Map(), paused: false, hooks: { area: [], frame: [], state: [] },
@@ -123,7 +123,11 @@ const engine = {
   /** Put yourself somewhere in the room you're in (a cinema seat), facing a way, and maybe play an emote ("sit"). */
   teleport(area, p) {
     if (area !== S.area) return;
-    player.x = p.x; player.z = p.z; player.y = 0; player.vy = 0;
+    player.x = p.x; player.z = p.z; player.vy = 0;
+    // A seat (kit.seat passes its height): stand on whatever the seat stands on (a cinema step), and stay put in it even
+    // when it's inside a block (a sofa), until you walk off. Anything else lands on the floor as before.
+    player.y = p.seat ? groundAt(p.x, p.z, Math.max(0, p.seat - 0.25)) : 0;
+    player.seat = p.seat ? { x: p.x, z: p.z } : null;
     if (p.facing !== undefined) { player.f = p.facing; cam.yaw = p.facing + Math.PI; }
     sendMove(true);
   },
@@ -266,7 +270,10 @@ const fps = () => style().view === "first" && !(settings.move === "blocky" && ca
 // use Shift to walk quietly. E uses things, / or Enter chats. Phones keep the joystick and drag-to-look.
 let lastTap = { k: "", t: 0 };
 addEventListener("keydown", e => {
-  if (S.playing) return;                                    // the game over the Hangout has the keyboard
+  if (S.playing) {                                          // the game over the Hangout has the keyboard,
+    if (e.key === "Escape" && !typing()) closeGame();       // but Esc still works when the bar (not the game) has focus
+    return;
+  }
   if (typing()) {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
@@ -456,6 +463,10 @@ const angleTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 function collide(x, z, y = player.y, stepUp = 0.04) {
   const R = S.R;
   if (!R) return [x, z];
+  if (player.seat) {                                      // sitting (see engine.teleport): seats can be inside a block
+    if (Math.hypot(x - player.seat.x, z - player.seat.z) < 0.02) return [x, z];
+    player.seat = null;                                   // walked off: bump into things again
+  }
   for (let pass = 0; pass < 3; pass++) {
     for (const b of R.blocks) {
       if (y + stepUp >= b.h) continue;                    // on top of it, or it's a step
@@ -629,11 +640,21 @@ const CAM_RAYS = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector3();
 function placeCamera(dt) {
   if (S.editing) {                               // looking at your own avatar while you change it
-    const f = player.f, wide = innerWidth > 760, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
+    const pr = $("lookPanel").getBoundingClientRect();
+    const wide = pr.width ? pr.right < innerWidth * 0.62 : innerWidth > 760;       // panel down the side (not a bottom sheet)
+    const f = player.f, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
     const cx = player.x + Math.sin(f) * dist + Math.cos(f) * sd, cz = player.z + Math.cos(f) * dist - Math.sin(f) * sd;
     camera.position.lerp(want.set(cx, player.y + (wide ? 1.55 : 1.3), cz), Math.min(1, dt * 6));
-    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + (wide ? 1.15 : 0.05), player.z - Math.sin(f) * sd * 0.9);
     setFov(innerWidth < innerHeight ? 74 : 62, dt);
+    // Phones: the look panel covers the bottom of the screen, so aim the camera low enough that your whole avatar
+    // stands in the space between the top bar and the panel (looking at your feet left only the head showing).
+    let ly = 1.15;
+    if (!wide) {
+      const bottom = pr.top > 140 ? pr.top : innerHeight;
+      const off = (innerHeight / 2 - (90 + bottom) / 2) / innerHeight;            // how far above the middle, 0..0.5
+      ly = 0.8 - off * 2 * dist * Math.tan(camera.fov * Math.PI / 360);
+    }
+    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + ly, player.z - Math.sin(f) * sd * 0.9);
     me.avatar.group.visible = true;
     return;
   }
@@ -796,8 +817,13 @@ function person(p) {
 function onState(s) {
   S.lastState = s;
   if (typeof s.now === "number") {                 // the server's clock, smoothed (a film's position is worked out from it)
+    // An update that waited (the page was busy building a room when it came in) reads the server's clock as behind,
+    // which put a late joiner's film seconds behind everyone else's. A late reading can only be too low, so keep the
+    // highest of the last few readings.
     const off = s.now - Date.now() / 1000;
-    S.clockOffset = S.clockN++ ? S.clockOffset + (off - S.clockOffset) * (Math.abs(off - S.clockOffset) > 2 ? 1 : 0.25) : off;
+    S.clockSamples.push(off);
+    if (S.clockSamples.length > 8) S.clockSamples.shift();
+    S.clockOffset = Math.max(...S.clockSamples);
   }
   if (S.R) S.R.states.forEach(fn => safe(fn, s));
   const ids = new Set();
@@ -1438,7 +1464,7 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 // ---- Frame loop -------------------------------------------------------------------------------------------------------------------
 const clock = new THREE.Timer();
 const frustum = new THREE.Frustum(), viewBox = new THREE.Matrix4(), sphere = new THREE.Sphere();
-let slow = 0, frames = 0, tAcc = 0;
+let slow = 0, frames = 0, tAcc = 0, lastF = 0;
 /** How far away a mesh is (metres to its nearest edge), or Infinity when it's hidden or off screen. */
 function viewDist(m) {
   if (!m || !m.visible) return Infinity;
@@ -1483,19 +1509,30 @@ function frame() {
   gfx.render();
   // Keeping it smooth: after about 4 seconds under 45 frames a second, drop the graphics a step (High, Medium, Low,
   // then fewer pixels). Not saved, so it's back to your setting next time; picking a setting yourself stops it.
-  frames++; tAcc += dt;
-  if (tAcc > 2) {
-    const rate = frames / tAcc;
-    frames = 0; tAcc = 0;
-    const settling = performance.now() - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
-    if (rate < 45 && !settling && !S.gfxPicked) {
+  // Measured on the real clock: dt is capped at 0.05 s, which made a slow device look faster than it was.
+  // A screen or battery saver that holds the page at 30 frames a second (iPhone Low Power Mode, many Android battery
+  // savers) never gets faster with fewer pixels, so once a lower resolution brings no gain it stops there instead of
+  // blurring the picture down to the floor.
+  const now = performance.now();
+  if (now - lastF > 500) { frames = 0; tAcc = now; }   // a pause (a game was open, the tab was hidden) isn't slowness
+  lastF = now;
+  frames++;
+  if (now - tAcc > 2000) {
+    const rate = frames * 1000 / (now - tAcc);
+    frames = 0; tAcc = now;
+    const settling = now - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
+    if (S.lowered && !settling) {                       // did the last step down help?
+      if (rate < S.lowered * 1.1) S.gfxCapped = true;
+      S.lowered = 0;
+    }
+    if (rate < 45 && !settling && !S.gfxPicked && !S.gfxCapped) {
       if (++slow >= 2) {
         slow = 0;
         const i = TIER_ORDER.indexOf(gfx.tier);
         if (i > 0) {
           setTier(TIER_ORDER[i - 1]);
           toast(`Graphics lowered to ${TIERS[gfx.tier].name} to keep things smooth. You can change it with the gear.`, 4500);
-        } else gfx.lower();
+        } else if (gfx.lower()) S.lowered = rate;
       }
     } else slow = 0;
   }

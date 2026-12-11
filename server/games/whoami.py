@@ -505,6 +505,14 @@ class WhoAmI(SeatedGame):
             self._after_solved(room, s)
             return True
         if phase == "ask":
+            asker = s["seats"][s["turn"]]
+            if not self.present(room, asker) and any(self.present(room, q) and not s["done"][i]
+                                                    for i, q in enumerate(s["seats"]) if q != asker):
+                # The asker has gone (closed the page): pass the turn on rather than wait, which with
+                # "No turn timer" would be for ever.
+                self._log(s, f"{self.seat_name(room, s, s['turn'])} isn't here, so their turn is skipped.", "neutral")
+                self._next(room, s)
+                return True
             if s["until"] and now >= s["until"]:
                 if s["answers"]:                          # count the question that was being answered
                     self._resolve(room, s)

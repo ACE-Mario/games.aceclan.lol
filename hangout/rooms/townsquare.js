@@ -11,6 +11,14 @@
 // you already have a seat in it (you joined from the page or Discord) you get it back, role and all.
 // Plugs in the same way as the Game Show Studio (rooms/studio.js).
 
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs). Those worlds rebuild the village from
+// plain shapes and play Town of ACE from a menu, so the export leaves out what only makes sense in a browser: the
+// 380 m sky dome (it became a solid grey ball round the whole room), the hills (half-buried giant balls) and most of
+// the 420 m outside lawn; the bell opens the Town of ACE menu; houses get no "Use" prompt and their name plates show a
+// family name instead of "Empty house / Walk up to move in", and the notice board explains the game, not the web HUD.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
+const FAMILIES = ["The Millers", "The Thatchers", "The Coopers", "The Bakers", "The Weavers", "The Fletchers", "The Smiths", "The Tanners",
+  "The Chandlers", "The Potters", "The Masons", "The Carters", "The Shepherds", "The Brewers", "The Fishers", "The Wrights"];
 const W = 56, D = 56, WALL_H = 2.4;
 const SQUARE = "hangout-town";
 const RING = 19;                                   // houses stand round the square this far from the middle
@@ -63,16 +71,17 @@ export default {
       floorMaterial: new THREE.MeshStandardMaterial({ map: grass(THREE, 14), roughness: 1 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: stone(THREE, 10, 1), roughness: 0.95 }) });
     kit.music("chill");
-    kit.probe({ x: 0, y: 3, z: 4, intensity: 0.35 });
+    kit.probe({ x: 0, y: 3, z: 4, intensity: 0.12 });   // outdoors the sky makes the probe bright: kept low so Medium/High match Low
     // wall caps
     for (const [x, z, w, d] of [[0, -D / 2 - 0.2, W + 1, 0.7], [0, D / 2 + 0.2, W + 1, 0.7], [-W / 2 - 0.2, 0, 0.7, D + 1], [W / 2 + 0.2, 0, 0.7, D + 1]]) {
       kit.box({ x, z, y: WALL_H, w, d, h: 0.22, color: "#8c8577", shadow: false });
     }
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshStandardMaterial({ map: grass(THREE, 80), roughness: 1 }));
+    const LAWN = EXPORT ? 190 : 420;              // (export) just past the forest, so the room doesn't spill into its neighbours
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(LAWN, LAWN), new THREE.MeshStandardMaterial({ map: grass(THREE, 80), roughness: 1 }));
     outside.rotation.x = -Math.PI / 2; outside.position.y = -0.03; outside.receiveShadow = true;
     kit.add(outside);
     forest(kit, low ? 60 : mobile ? 90 : 150);
-    hills(kit);
+    if (!EXPORT) hills(kit);
 
     // ---- Paths and the cobbled square ---------------------------------------------------------------------------------
     const cob = new THREE.Mesh(new THREE.CircleGeometry(12.5, 56), new THREE.MeshStandardMaterial({ map: cobbles(THREE, 5), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
@@ -112,14 +121,14 @@ export default {
     }));
     dome.renderOrder = -10;
     dome.userData.noShadow = true;
-    kit.add(dome);
+    if (!EXPORT) kit.add(dome);
     const stars = starField(THREE, low ? 300 : 900);
-    kit.add(stars);
+    if (!EXPORT) kit.add(stars);
     const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex(THREE, "#fff6d8", "#ffcf6b"), transparent: true, depthWrite: false, fog: false }));
     sunSprite.scale.setScalar(26);
     const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex(THREE), transparent: true, depthWrite: false, fog: false }));
     moonSprite.scale.setScalar(16);
-    kit.add(sunSprite); kit.add(moonSprite);
+    if (!EXPORT) { kit.add(sunSprite); kit.add(moonSprite); }
 
     // ---- Light -------------------------------------------------------------------------------------------------------
     const hemi = kit.light({ type: "hemi", color: "#cfe6ff", ground: "#5a4a2e", intensity: 1 });
@@ -151,7 +160,8 @@ export default {
     townHall(kit);
     const board = kit.canvas({ w: 6.2, h: 3.4, px: 1024, x: HALL.x, y: 2.75, z: HALL.z + HALL.d / 2 + 0.06, draw: (g, w, h) => drawBoard(g, w, h) });
     const bellRig = bellPost(kit);
-    kit.use({ x: BELL.x, z: BELL.z + 1.1, r: 2.2, label: "Ring the town bell", onUse: () => bellUse() });
+    if (EXPORT) kit.use({ x: BELL.x, z: BELL.z + 1.1, r: 2.2, label: "Play Town of ACE", onUse: () => kit.launch("town", "Town of ACE") });
+    else kit.use({ x: BELL.x, z: BELL.z + 1.1, r: 2.2, label: "Ring the town bell", onUse: () => bellUse() });
 
     // ---- Houses round the square: house i belongs to seat i -------------------------------------------------------------
     const houses = [];
@@ -540,9 +550,19 @@ export default {
       g.fillText("TOWN OF ACE", w / 2, 78);
       g.font = "700 40px Rajdhani, Georgia, serif";
       g.fillStyle = "#7a2a1a";
-      g.fillText(v && v.started ? `${title}${v.day ? ` · Day ${v.day}` : ""}` : N.st && N.st.game ? "Moving in" : "No game yet", w / 2, 132);
+      g.fillText(EXPORT ? "How to play" : v && v.started ? `${title}${v.day ? ` · Day ${v.day}` : ""}` : N.st && N.st.game ? "Moving in" : "No game yet", w / 2, 132);
       g.textAlign = "left"; g.fillStyle = "#2b1a0c"; g.font = "600 30px Rajdhani, Georgia, serif";
       const line = (t, y, c) => { g.fillStyle = c || "#2b1a0c"; g.fillText(t, 70, y); };
+      if (EXPORT) {
+        // (export) nothing redraws this in Roblox/Minecraft: how the game goes, and that the bell opens it
+        line("Ring the bell in front of the town hall to open the game.", 205);
+        line("Everyone gets a secret role. A few of you are wolves.", 252);
+        line("Night: the wolves pick someone to kill, and the town's", 310);
+        line("special roles use their powers.", 348);
+        line("Day: talk it over, vote someone onto trial at the gallows,", 406);
+        line("then judge them guilty or innocent. Find the wolves!", 444);
+        return;
+      }
       if (!N.st || !N.st.game || !v) {
         line("Ring the bell in front of the town hall to start a game.", 210);
         line("Everyone who wants to play moves into a house round the square.", 252);
@@ -669,7 +689,7 @@ export default {
       if (sc) {
         if (sc.background && sc.background.isColor) sc.background.copy(skyU.hor.value);
         if (sc.fog) { sc.fog.color.copy(skyU.hor.value); sc.fog.near = 30 + 25 * dayK; sc.fog.far = 120 + 60 * dayK; }
-        sc.environmentIntensity = (0.12 + 0.33 * dayK) * (window.hangout?.gfx?.envScale ?? 1);
+        sc.environmentIntensity = (0.04 + 0.11 * dayK) * (window.hangout?.gfx?.envScale ?? 1);
       }
       const nightK = 1 - dayK;
       lampGlass.emissiveIntensity = 2.4 * nightK;
@@ -806,7 +826,7 @@ function house(kit, i, th) {
     kit.block({ x: b.x, z: b.z, w: 1.05, d: 1.05, h: 6 });
   }
   const step = at(d / 2 + 1.6);
-  const u = kit.use({ x: step.x, z: step.z, r: 0, label: "" });
+  const u = EXPORT ? { label: "" } : kit.use({ x: step.x, z: step.z, r: 0, label: "" });    // (export) no prompt: the bell's menu plays the game
   let glow = 0, sigKey = "";
   const H = {
     i, x, z, facing, step: { x: step.x, z: step.z }, use: u, act: null,
@@ -860,12 +880,13 @@ function drawPlate(c, W, H, i, s) {
   c.textAlign = "center"; c.textBaseline = "middle";
   c.fillStyle = dead ? "#9a948c" : "#fff2d8";
   c.font = "700 54px Rajdhani, Georgia, serif";
-  const name = s.r ? s.r.name : "Empty house";
+  const name = s.r ? s.r.name : EXPORT ? FAMILIES[i % FAMILIES.length] : "Empty house";
   c.fillText(trimTo(c, `${i + 1}. ${name}${s.mine ? " (you)" : ""}`, W - 40), W / 2, H * 0.4);
   c.font = "600 30px Rajdhani, Georgia, serif";
   c.fillStyle = dead ? "#8a847c" : "#e8c98a";
   let sub = "";
-  if (!s.r) sub = s.ph ? "Nobody lives here" : "Walk up to move in";
+  if (EXPORT) sub = "Town of ACE";
+  else if (!s.r) sub = s.ph ? "Nobody lives here" : "Walk up to move in";
   else if (dead) sub = `Dead${s.role ? `, the ${s.role}` : ""}${s.r.death ? ` · day ${s.r.death.day}` : ""}`;
   else if (s.accused) sub = "ON TRIAL";
   else if (s.mayor) sub = "The Mayor";

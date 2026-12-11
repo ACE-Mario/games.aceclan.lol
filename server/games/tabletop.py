@@ -1071,6 +1071,12 @@ class Tabletop:
                 wl[y * cols + x] = oldw[y * sc["cols"] + x]
         sc["cols"], sc["rows"], sc["seen"], sc["tiles"], sc["wl"] = cols, rows, "".join(seen), "".join(tiles), "".join(wl)
         sc["props"] = {k: v for k, v in sc.get("props", {}).items() if v["x"] < cols and v["y"] < rows}
+        for t in sc.get("tokens", {}).values():         # tokens past the new edge come back onto the map
+            n = max(1, int(t.get("size") or 1))
+            t["x"], t["y"] = float(max(0, min(t["x"], cols - n))), float(max(0, min(t["y"], rows - n)))
+            t.pop("path", None)
+        sc["hp"] = {k: v for k, v in sc.get("hp", {}).items()
+                    if int(k.split(",")[0]) < cols and int(k.split(",")[1]) < rows}
         sp = sc.get("spawn")
         if sp:                                          # keep the spawn on the map
             sc["spawn"] = None if sp["x"] >= cols or sp["y"] >= rows else {
@@ -1434,8 +1440,10 @@ class Tabletop:
             if not t or t.get("hidden"):
                 return None
             n = max(1, int(t["size"]))
-            return [(x, y) for y in range(int(t["y"]), int(t["y"]) + n) for x in range(int(t["x"]), int(t["x"]) + n)]
-        return [(x, y) for y in range(tr["y"], tr["y"] + tr["h"]) for x in range(tr["x"], tr["x"] + tr["w"])]
+            return [(x, y) for y in range(int(t["y"]), int(t["y"]) + n) for x in range(int(t["x"]), int(t["x"]) + n)
+                    if 0 <= x < sc["cols"] and 0 <= y < sc["rows"]] or None
+        return [(x, y) for y in range(tr["y"], min(sc["rows"], tr["y"] + tr["h"]))
+                for x in range(tr["x"], min(sc["cols"], tr["x"] + tr["w"]))] or None
 
     def _touches(self, t, cells):
         n = max(1, int(t["size"]))
@@ -1656,14 +1664,14 @@ class Tabletop:
                 inside = set(tr.get("inside") or [])
                 now = {t["id"] for t in pcs if cells and self._touches(t, cells)}
                 for t in pcs:                          # only a player moving their own token sets it off
-                    if t["id"] in now and t["id"] not in inside and by_player and any(m["id"] == t["id"] for m in moved):
+                    if t["id"] in sc["tokens"] and t["id"] in now and t["id"] not in inside and by_player and any(m["id"] == t["id"] for m in moved):
                         self._fire(s, sc, tr, t, "enter")
                         break
                 tr["inside"] = sorted(now)
             elif tr["when"] == "see":
                 if walls is None:
                     walls = [w["p"] for w in sc["walls"].values() if not (w.get("door") and w.get("open"))]
-                seer = next((t for t in pcs if cells and self._sees(sc, t, cells, walls)), None)
+                seer = next((t for t in pcs if cells and t["id"] in sc["tokens"] and self._sees(sc, t, cells, walls)), None)
                 if seer and not tr.get("seen"):
                     self._fire(s, sc, tr, seer, "see")
                 tr["seen"] = bool(seer)
@@ -1911,6 +1919,8 @@ class Tabletop:
             s["names"][q] = p["name"]
         dm = self.is_dm(s, pid)
         fake = data.get("as")
+        if fake is not None and not isinstance(fake, str):
+            return "That pretend player isn't there any more."
         if action == "roll" and fake is not None and not (dm and fake in s["fakes"]):
             data = {**data, "who": data.get("who") or fake}     # older pages sent the roller's name as "as"
             fake = None
@@ -2357,7 +2367,7 @@ class Tabletop:
                     if tr.get("tok") and tr["tok"] not in new_tok:
                         continue
                     n = new_id()
-                    trigs[n] = {**tr, "id": n, "tok": new_tok.get(tr.get("tok")), "used": False, "seen": False,
+                    trigs[n] = {**tr, "id": n, "tok": new_tok.get(tr.get("tok")), "used": False, "seen": False, "pending": None,
                                 "inside": [new_tok[i] for i in tr.get("inside") or [] if i in new_tok]}
                 copy["trig"] = trigs
                 s["scenes"][copy["id"]] = copy
@@ -2508,6 +2518,13 @@ class Tabletop:
             if not sc:
                 return "That scene isn't there any more."
             op = data.get("op")
+            if op == "move" and not dm:               # a player's tokens each walk their way (fog, traps, triggers, cutscenes)
+                moves = [m for m in (data.get("moves") if isinstance(data.get("moves"), list) else [])[:MAX_TOKENS]
+                         if isinstance(m, dict)]
+                errs = [self._act(room, s, pid, me, dm, "tok_move", {"sc": sc["id"], "id": m.get("id"), "x": m.get("x"),
+                                                                         "y": m.get("y")}) for m in moves]
+                errs = [e for e in errs if isinstance(e, str)]
+                return errs[0] if errs and len(errs) == len(moves) else None
             if op == "move":
                 moved, stopped = [], 0
                 moves = data.get("moves") if isinstance(data.get("moves"), list) else []
@@ -2566,7 +2583,7 @@ class Tabletop:
                 return "That token isn't there any more."
             if not self._controls(s, pid, t):
                 return "That isn't your token. Ask the DM."
-            if self._cut(s) and not dm and (action == "tok_move" or (action == "tok_edit" and isinstance(data.get("set"), dict)
+            if self._cut_on(s, sc) and not dm and (action == "tok_move" or (action == "tok_edit" and isinstance(data.get("set"), dict)
                                                                        and ("x" in data["set"] or "y" in data["set"]))):
                 return "Hold on: the DM is showing you something."
             if action == "tok_move":
@@ -2978,8 +2995,8 @@ class Tabletop:
                     return f"A scene can have {MAX_TRIGS} triggers."
                 tr = {"id": new_id(), "name": "Trigger", "when": "enter", "do": "tell", "who": "them", "once": True,
                       "used": False, "text": "", "to": None, "tok": None, "x": 0, "y": 0, "w": 1, "h": 1}
-                if d.get("tok") in sc["tokens"]:
-                    tr["tok"], tr["when"] = d["tok"], "see"
+                if str(d.get("tok") or "") in sc["tokens"]:
+                    tr["tok"], tr["when"] = str(d["tok"]), "see"
                 else:
                     x, y = num(d.get("x"), 0, sc["cols"] - 1), num(d.get("y"), 0, sc["rows"] - 1)
                     if x is None or y is None:
@@ -3003,7 +3020,7 @@ class Tabletop:
             if "text" in d:
                 tr["text"] = text(d["text"], 1000)
             if "to" in d:
-                tr["to"] = str(d["to"]) if d["to"] in s["scenes"] else None
+                tr["to"] = str(d["to"]) if str(d["to"] or "") in s["scenes"] else None
             if "ask" in d:
                 tr["ask"] = bool(d["ask"])
             if "place" in d:                         # a world map place it shows the players (a quest giver's directions)
@@ -3287,9 +3304,16 @@ class Tabletop:
                 if not dm and e["by"] != pid:
                     return need_dm
                 if action == "init_del":
+                    i = init["list"].index(e)
                     init["list"].remove(e)
-                    if init["cur"] == e["id"]:
-                        init["cur"] = None
+                    if init["cur"] == e["id"]:         # it was their turn: it passes to whoever's next
+                        if not init["list"]:
+                            init["cur"] = None
+                        elif i < len(init["list"]):
+                            init["cur"] = init["list"][i]["id"]
+                        else:
+                            init["cur"], init["round"] = init["list"][0]["id"], init["round"] + 1
+                            self._sys(s, f"Round {init['round']}.")
                     return None
                 if action == "init_roll":
                     t = None
@@ -3494,7 +3518,7 @@ class Tabletop:
         return None
 
     # ---- View --------------------------------------------------------------------------------
-    def _scene_view(self, s, sc, dm):
+    def _scene_view(self, s, sc, dm, pid=None):
         out = {k: sc[k] for k in ("id", "name", "img", "cols", "rows", "ox", "oy", "grid", "gc", "fog")}
         out["seen"] = sc["seen"] if sc["fog"] else ""
         if dm:                                         # breakable squares' HP: never sent to players
@@ -3508,6 +3532,8 @@ class Tabletop:
             ch = s["chars"].get(t.get("char"))
             if ch:                                     # a character's token shows the sheet's conditions
                 v["conds"] = list(ch.get("conds", []))
+            if not dm and not self._controls(s, pid, t):   # a token's note is for the DM and whoever moves it
+                v["note"] = ""
             if not dm:
                 v.pop("stats", None)
                 v.pop("voice", None)
@@ -3544,7 +3570,10 @@ class Tabletop:
         if not dm and sc["fog"] and tiles.strip("."):
             tiles = "".join(t if seen[i] == "1" else "?" for i, t in enumerate(tiles))
         out["tiles"] = tiles
-        out["wl"] = sc.get("wl") or "1" * len(tiles)
+        wl = sc.get("wl") or "1" * len(tiles)
+        if "?" in tiles:                               # nothing about squares still under the fog
+            wl = "".join("1" if t == "?" else w for t, w in zip(tiles, wl))
+        out["wl"] = wl
         if dm:
             out["props"] = list(sc.get("props", {}).values())
         else:                                          # players don't get traps, or where stairs go unless they may use them
@@ -3597,11 +3626,11 @@ class Tabletop:
         leader = cfg.get("leader")
         if leader and not dm and pid != leader:
             return f"{s['names'].get(leader, 'The party leader')} leads the party. Ask them to move it."
-        if self._cut(s) and not dm:
-            return "Hold on: the DM is showing you something."
         sc = self._scene_of(s, data, dm, pid)
         if not sc:
             return "That scene isn't there any more."
+        if self._cut_on(s, sc) and not dm:
+            return "Hold on: the DM is showing you something."
         toks = self._party_tokens(sc)
         if not toks:
             return "There's no party on this map yet."
@@ -3676,6 +3705,11 @@ class Tabletop:
         c = s.get("cut")
         return c if c and c.get("sc") == s["active"] else None
 
+    def _cut_on(self, s, sc):
+        """The cutscene, if it's on this scene (players who went off elsewhere aren't held by it)."""
+        c = self._cut(s)
+        return c if c and c["sc"] == sc["id"] else None
+
     def _new_place(self, s, m):
         """A world map place the players couldn't see before is shown: they're told, if they can open the map."""
         if s["world"].get("open"):
@@ -3688,13 +3722,13 @@ class Tabletop:
                 m["shown"] = True
                 self._new_place(s, m)
 
-    def _world_view(self, s, dm):
+    def _world_view(self, s, dm, here=None):
         w = s.get("world") or {}
         if dm:
             return {"img": w.get("img"), "open": bool(w.get("open")), "marks": list(w.get("marks", {}).values())}
         if not w.get("open"):
             return None
-        here = s["active"]
+        here = here or s["active"]
         return {"img": w.get("img"), "open": True,
                 "marks": [{"id": m["id"], "x": m["x"], "y": m["y"], "name": m["name"], "here": m.get("sc") == here}
                           for m in w.get("marks", {}).values() if m.get("shown")]}
@@ -3768,7 +3802,7 @@ class Tabletop:
         if dm:
             scenes = [self._scene_view(s, s["scenes"][i], True) for i in s["order"]]
         else:
-            scenes = [self._scene_view(s, s["scenes"][self._where(s, pid)], False)]
+            scenes = [self._scene_view(s, s["scenes"][self._where(s, pid)], False, pid)]
         log = [e for e in s["log"] if not e.get("to") or dm or e.get("by") == pid][-150:]
         init = s["init"]
 
@@ -3802,8 +3836,8 @@ class Tabletop:
             "items": [i for i in s.get("items", {}).values() if dm or i["given"]],
             "purse": s.get("purse") or {},
             "shops": [self._shop_view(sh, dm) for sh in s.get("shops", {}).values() if dm or sh.get("open")],
-            "world": self._world_view(s, dm),
-            "cut": self._cut(s),
+            "world": self._world_view(s, dm, self._where(s, pid)),
+            "cut": self._cut(s) if dm else self._cut_on(s, s["scenes"][self._where(s, pid)]),
             "board": list(s.get("board", {}).values()),
             "pops": [p for p in s.get("pops", []) if (p["dm"] if dm else pid in p["to"])][-10:],
             "conditions": list(CONDITIONS), "skills": SKILLS,
