@@ -26,16 +26,35 @@ window.AceLive = (() => {
     return id;
   }
 
-  // Is the server running? Resolves to true or false within about 4 seconds.
+  // Is the server running? Asks twice before saying no: inside Discord the first request goes through Discord's
+  // proxy and the tunnel to the PC, and can take several seconds when nothing has warmed them up yet (a single
+  // 4 second try used to say "offline" while the server was fine). Resolves to true or false within ~20 seconds.
   async function isOnline() {
     if (!window.io) return false;
-    try {
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 4000);
-      const r = await fetch(SERVER + "/health", { signal: ctl.signal, cache: "no-store" });
-      clearTimeout(t);
-      return r.ok;
-    } catch { return false; }
+    const waits = DC ? [9000, 10000] : [6000, 8000];
+    for (const [i, ms] of waits.entries()) {
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), ms);
+        const r = await fetch(SERVER + "/health", { signal: ctl.signal, cache: "no-store" });
+        clearTimeout(t);
+        if (r.ok) return true;
+      } catch { /* timed out or no answer: try again */ }
+      if (i < waits.length - 1) await new Promise(res => setTimeout(res, 1000));
+    }
+    return false;
+  }
+
+  // Keeps showing whether the server is up on a start screen: checks now, and while it's down, again every
+  // 5 seconds for as long as the element is on the page, so a server that comes up (or a slow first answer)
+  // fixes the message by itself. show(up) is called with each result.
+  function watchOnline(el, show) {
+    const check = () => isOnline().then(up => {
+      if (!el.isConnected) return;
+      show(up);
+      if (!up) setTimeout(check, 5000);
+    });
+    check();
   }
 
   // Games on right now where this browser (or Discord account) has a seat: after the page was closed or Discord
@@ -64,7 +83,7 @@ window.AceLive = (() => {
   }
 
   return {
-    SERVER, store, playerId, isOnline, connect, mine,
+    SERVER, store, playerId, isOnline, watchOnline, connect, mine,
     name: () => (store.get("ace-name") || "").slice(0, 20),
     setName: n => store.set("ace-name", n.trim().slice(0, 20)),
   };
