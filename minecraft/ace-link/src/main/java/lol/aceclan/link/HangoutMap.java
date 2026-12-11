@@ -36,6 +36,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.*;
 
 /**
@@ -237,7 +238,13 @@ final class HangoutMap {
                     BukkitBuild b = new BukkitBuild(p, who);
                     build = b;
                     // the pictures for the walls first (from the games server), then the blocks
-                    art.fetch(p).whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    CompletableFuture<?> pics;
+                    try { pics = art.fetch(p); }
+                    catch (RuntimeException e) {                                // a bad plan must never leave the build stuck
+                        plugin.getLogger().warning("Couldn't read the Hangout pictures, building without them: " + e);
+                        pics = CompletableFuture.completedFuture(null);
+                    }
+                    pics.whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
                         if (b.cancelled) return;
                         b.task = Bukkit.getScheduler().runTaskTimer(plugin, b, 1L, 1L);
                     }));

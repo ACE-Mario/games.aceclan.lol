@@ -141,6 +141,7 @@ final class ScreenArt {
             JsonObject r = el.getAsJsonObject();
             if (!r.has("screens")) continue;
             for (JsonElement s : r.getAsJsonArray("screens")) {
+                if (!s.getAsJsonObject().has("img")) continue;                 // live screens have no picture
                 String img = s.getAsJsonObject().get("img").getAsString();
                 if (img.matches("^[A-Za-z0-9_.-]{1,80}\\.png$") && !new File(dir, img).isFile()) want.add(img);
             }
@@ -167,7 +168,8 @@ final class ScreenArt {
             BlockFace face;
             try { face = BlockFace.valueOf(s.get("facing").getAsString()); } catch (IllegalArgumentException e) { continue; }
             int w = s.get("w").getAsInt(), h = s.get("h").getAsInt(), rx = s.get("rx").getAsInt(), rz = s.get("rz").getAsInt();
-            String img = s.get("img").getAsString(), kind = s.has("kind") ? s.get("kind").getAsString() : "picture";
+            String img = s.has("img") ? s.get("img").getAsString() : null, kind = s.has("kind") ? s.get("kind").getAsString() : "picture";
+            if (img == null && !kind.equals("screen")) continue;              // a picture with no picture
             String liveKey = null;
             if (kind.equals("screen")) {
                 Live l = new Live();
