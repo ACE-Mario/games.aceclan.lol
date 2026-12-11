@@ -297,7 +297,7 @@ export function makeKit(engine, area) {
 
     // ---- Text, signs and screens ----------------------------------------------------------------------------
     /** A flat canvas you draw on: {w, h (metres), px (canvas width, default 512), draw(ctx, W, H, t), fps, glow, x, y, z, ry,
-     *  transparent}. y is the CENTRE. fps > 0 redraws it that often while you're in the room; call .redraw() any time. */
+     *  transparent, live (what a live screen shows, e.g. {casino: "jackpot"}: copied into the map export)}. y is the CENTRE. fps > 0 redraws it that often while you're in the room; call .redraw() any time. */
     canvas(p) {
       const W = p.px || 512, H = Math.round(W * (p.h || 1) / (p.w || 1));
       const c = document.createElement("canvas");
@@ -313,6 +313,7 @@ export function makeKit(engine, area) {
         p.lit ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, transparent: !!p.transparent, ...decal })
           : new THREE.MeshBasicMaterial({ map: tex, transparent: !!p.transparent, toneMapped: false, ...decal })));
       place(m, p);
+      if (p.live) m.userData.aceLive = p.live;     // what this screen shows, for the Roblox/Minecraft map export
       root.add(m);
       const s = { mesh: m, canvas: c, ctx, W, H, t: 0, fps: p.fps || 0, next: 0,
         redraw() { ctx.clearRect(0, 0, W, H); p.draw(ctx, W, H, s.t); tex.needsUpdate = true; } };

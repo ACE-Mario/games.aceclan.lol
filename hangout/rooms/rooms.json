@@ -6,7 +6,7 @@
     { "id": "lounge", "name": "Lounge", "v": "20261211cf", "hall": false },
     { "id": "arcade", "name": "Arcade", "v": "20261209acr", "hall": false },
     { "id": "trophies", "name": "Trophy Room", "v": "20261211cf", "hall": false },
-    { "id": "casino", "name": "Casino", "v": "20261211cf", "hall": false },
+    { "id": "casino", "name": "Casino", "v": "20261211rc", "hall": false },
     { "id": "hallway", "name": "Hallway", "v": "20261209h", "hall": false },
     { "id": "cinema", "name": "Cinema", "v": "20261211cf" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261211cf" },
