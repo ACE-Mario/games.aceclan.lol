@@ -120,7 +120,7 @@ for zd, west, east in PAIRS:
         casing("east", zd)
     # little brass plaques either side of every door pair (labels come from the plugin)
     # and a chandelier over the runner between each pair
-    r.set(MID, 9, zd, "chain[axis=y]")
+    r.set(MID, 9, zd, "iron_chain[axis=y]")
     for x, z in ((MID, zd), (MID - 1, zd), (MID + 1, zd), (MID, zd - 1), (MID, zd + 1)):
         r.set(x, 8, z, "dark_oak_fence")
     for x, z in ((MID - 1, zd), (MID + 1, zd), (MID, zd - 1), (MID, zd + 1)):
@@ -207,7 +207,7 @@ for x in (2, W - 3):
     for y in range(1, 8):
         r.set(x, y, 15, "polished_deepslate" if y == 1 else "stripped_dark_oak_log[axis=y]")
 r.set(3, 8, 15, "dark_oak_stairs[facing=east,half=top]"); r.set(W - 4, 8, 15, "dark_oak_stairs[facing=west,half=top]")
-r.set(MID, 9, 8, "chain[axis=y]")
+r.set(MID, 9, 8, "iron_chain[axis=y]")
 for x, z in ((MID, 8), (MID - 1, 8), (MID + 1, 8), (MID, 7), (MID, 9)):
     r.set(x, 8, z, "dark_oak_fence")
 for x, z in ((MID - 1, 8), (MID + 1, 8), (MID, 7), (MID, 9)):
