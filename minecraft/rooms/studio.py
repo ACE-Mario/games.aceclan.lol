@@ -44,7 +44,7 @@ for x in range(1, W - 1):
 for z in range(STAGE_Z + 4, D - 2, 6):                                     # panels between side pilasters
     for x in (0, W - 1):
         r.fill(x, 7, z, x, 13, z + 4, "gray_wool")
-        r.fill(x, 8, z + 1, x, 12, z + 3, "black_wool")
+        r.fill(x, 8, z + 1, x, 12, z + 3, "purple_terracotta")
 for z in range(STAGE_Z + 3, D - 1, 6):                                     # sconces set into the pilasters
     r.set(0, 6, z, "ochre_froglight"); r.set(W - 1, 6, z, "ochre_froglight")
     r.set(1, 6, z, "dark_oak_trapdoor[facing=east,half=top,open=true]")
@@ -113,49 +113,67 @@ for z in (STAGE_Z + 1,):
 for z in (5, 15):
     r.fill(1, H - 4, z, W - 2, H - 4, z, "iron_bars")
     for x in range(2, W - 2, 4):
-        r.set(x, H - 3, z, "chain[axis=y]")
+        r.set(x, H - 3, z, "iron_chain[axis=y]")
         r.set(x, H - 5, z, "lantern[hanging=true]")
-    for x in range(2, W - 2, 4):
-        r.set(x, H - 3, z, "chain[axis=y]")
 
 
-def frame_screen(x1, y1, x2, y2, z=1, block="waxed_cut_copper", lamp="ochre_froglight"):
-    """A border round a north-wall screen area x1..x2, y2..y1 (top..bottom), built on the wall face at z."""
+def frame_screen(x1, x2, top, bottom, z=1, block="waxed_cut_copper", lamp="ochre_froglight"):
+    """A border round a north-wall screen that covers x1..x2 and rows top..bottom. The border goes AROUND the frames
+    (one row above, one below, one column each side), never over them, so every map frame has air to hang in."""
     for x in range(x1 - 1, x2 + 2):
-        r.set(x, y1 + 1, z, block); r.set(x, y2 - 1, z, block)
-    for y in range(y2 - 1, y1 + 2):
+        r.set(x, top + 1, z, block); r.set(x, bottom - 1, z, block)
+    for y in range(bottom, top + 1):
         r.set(x1 - 1, y, z, block); r.set(x2 + 1, y, z, block)
-    for x, y in ((x1 - 1, y1 + 1), (x2 + 1, y1 + 1), (x1 - 1, y2 - 1), (x2 + 1, y2 - 1)):
+    for x, y in ((x1 - 1, top + 1), (x2 + 1, top + 1), (x1 - 1, bottom - 1), (x2 + 1, bottom - 1)):
         r.set(x, y, z, lamp)
 
 
-def podium(x, z, colour, top="smooth_quartz_slab[type=bottom]"):
-    """A contestant podium on the stage: coloured front, quartz top, glowing name strip."""
-    r.set(x, 2, z, colour)
-    r.set(x, 3, z, "sea_lantern")
-    r.set(x, 4, z, top)
-    r.set(x - 1, 2, z, "polished_blackstone_wall"); r.set(x + 1, 2, z, "polished_blackstone_wall")
+def hole(x, z):
+    """Hollow out the stage under a station block. ACE Link turns a use() into the block nearest (x, 1, z), and on a
+    raised stage that would be the hidden stage block under it; with the stage block gone it's the one you can see."""
+    r.set(x, 1, z, "air")
 
 
-# ---- Centre: main board, host desk (Trivia) ---------------------------------------------------------------------------
-# main board: live screen of the whole room (who's here, live tables), 8 x 4
-r.screen(CX - 4, 14, 1, facing="south", w=8, h=4, kind="screen")
-frame_screen(CX - 4, 11, CX + 3, 14)
-# trivia board under it
-r.screen(CX - 2, 8, 1, facing="south", w=4, h=2, kind="screen", game="trivia")
-frame_screen(CX - 2, 7, CX + 1, 8, block="purple_concrete", lamp="pearlescent_froglight")
-r.text(CX, 16, 1, "ACE STUDIO", facing="south", size=1.2, colour="#ffd27a")
-# host desk: a long walnut desk with a purple glowing front, curved ends
+def podium(x, z, glass, plate, lamp="pearlescent_froglight"):
+    """A contestant podium, three wide, facing the audience (south): a glowing coloured panel (stained glass with a
+    froglight behind it) between walnut posts, a coloured name plate across the top with copper corners, a red buzzer,
+    and a step + riser behind it so the contestant stands a block up, waist-high to the podium top."""
+    r.set(x - 1, 2, z, "stripped_dark_oak_log[axis=y]"); r.set(x + 1, 2, z, "stripped_dark_oak_log[axis=y]")
+    r.set(x, 2, z, glass)
+    r.set(x - 1, 3, z, "waxed_cut_copper"); r.set(x + 1, 3, z, "waxed_cut_copper")
+    r.set(x, 3, z, plate)
+    r.set(x, 4, z, "crimson_button[face=floor,facing=south]")
+    r.set(x - 1, 2, z - 1, "dark_oak_planks"); r.set(x, 2, z - 1, lamp); r.set(x + 1, 2, z - 1, "dark_oak_planks")   # riser
+    for dx in (-1, 0, 1):
+        r.set(x + dx, 2, z - 2, "dark_oak_stairs[facing=south,half=bottom]")                                  # step up
+    r.set(x - 2, 2, z, "dark_oak_slab[type=bottom]"); r.set(x + 2, 2, z, "dark_oak_slab[type=bottom]")       # plinth ends
+
+
+# ---- Centre: ACE STUDIO sign, main board, Trivia board, host desk (Trivia) ------------------------------------------
+# main board: live screen of the whole room (who's here, live tables), 8 x 4, rows 15..12
+r.screen(CX - 4, 15, 1, facing="south", w=8, h=4, kind="screen")
+frame_screen(CX - 4, CX + 3, 15, 12)
+# ACE STUDIO: a dark sign panel above the board with gold words flat on it
+r.fill(CX - 5, 17, 1, CX + 4, 18, 1, "polished_blackstone")
+for x in (CX - 6, CX + 5):
+    r.fill(x, 17, 1, x, 18, 1, "waxed_cut_copper")
+r.text(CX, 18.0, 1, "ACE STUDIO", facing="south", size=1.2, colour="#ffd27a")
+# the Trivia board under it, 4 x 2, rows 9..8
+r.screen(CX - 2, 9, 1, facing="south", w=4, h=2, kind="screen", game="trivia")
+frame_screen(CX - 2, CX + 1, 9, 8, block="purple_concrete", lamp="pearlescent_froglight")
+# host desk: a long walnut desk with a purple glowing front, curved ends; the host stands behind it (north)
 r.fill(CX - 5, 2, 9, CX + 5, 2, 9, "purple_concrete")
 r.fill(CX - 5, 3, 9, CX + 5, 3, 9, "dark_oak_slab[type=bottom]")
 for x in range(CX - 5, CX + 6, 2):
-    r.set(x, 2, 9, "pearlescent_froglight")
+    if x != CX:
+        r.set(x, 2, 9, "pearlescent_froglight")
 for x in (CX - 6, CX + 6):
     r.set(x, 2, 8, "purple_concrete"); r.set(x, 3, 8, "dark_oak_slab[type=bottom]")
 r.fill(CX - 5, 2, 8, CX + 5, 2, 8, "dark_oak_planks")                      # desk body (back side)
-r.set(CX, 3, 9, "smooth_quartz_slab[type=bottom]")
-r.set(CX, 3, 8, "dark_oak_slab[type=bottom]")
-r.use(CX, 3, 9, game="trivia", label="ACE Trivia")
+r.set(CX, 3, 9, "polished_blackstone_slab[type=bottom]")
+r.set(CX, 4, 9, "crimson_button[face=floor,facing=south]")                # the host's buzzer
+hole(CX, 9)
+r.use(CX, 2, 9, game="trivia", label="ACE Trivia")
 for x in (CX - 3, CX + 3):                                                # host chairs behind the desk
     r.set(x, 2, 6, "dark_oak_stairs[facing=north,half=bottom]")
     r.seat(x, 2, 6, "south")
@@ -163,36 +181,35 @@ for x in (CX - 3, CX + 3):                                                # host
 # ---- Left: Big Board set ----------------------------------------------------------------------------------------------
 BB = 12                                                                    # set centre x
 r.screen(BB - 3, 11, 1, facing="south", w=6, h=3, kind="screen", game="bigboard")
-frame_screen(BB - 3, 9, BB + 2, 11, block="blue_concrete", lamp="sea_lantern")
-r.text(BB, 13, 1, "BIG BOARD", facing="south", size=0.9, colour="#7fb8ff")
+frame_screen(BB - 3, BB + 2, 11, 9, block="blue_concrete", lamp="sea_lantern")
 # a blue-and-gold category grid flanking the screen
 for x in (BB - 6, BB - 5, BB + 4, BB + 5):
-    for y in range(3, 12):
+    for y in range(3, 13):
         r.set(x, y, 1, "blue_concrete" if (x + y) % 2 else "yellow_concrete")
-for i, x in enumerate((BB - 5, BB, BB + 5)):
-    podium(x, 14, "blue_concrete")
+for x in (BB - 5, BB, BB + 5):
+    podium(x, 14, "blue_stained_glass", "yellow_concrete", lamp="sea_lantern")
+hole(BB, 14)
 r.use(BB, 2, 14, game="bigboard", label="ACE Big Board")
 
 # ---- Right: Summit set with its money ladder ---------------------------------------------------------------------------
 SM = W - 13                                                                # 52
 r.screen(SM - 3, 11, 1, facing="south", w=6, h=3, kind="screen", game="summit")
-frame_screen(SM - 3, 9, SM + 2, 11, block="cyan_terracotta", lamp="sea_lantern")
-r.text(SM, 13, 1, "SUMMIT", facing="south", size=0.9, colour="#9be7ff")
-# the money ladder: 15 glowing rungs up the wall, safe havens in gold, the summit at the top
+frame_screen(SM - 3, SM + 2, 11, 9, block="cyan_terracotta", lamp="sea_lantern")
+# the money ladder: 15 rungs up the wall beside the screen, safe havens in gold, the summit at the top
 lx = SM + 5
 for i in range(15):
     y = 2 + i
     rung = "gold_block" if i in (4, 9, 14) else ("light_blue_stained_glass" if i % 2 else "white_stained_glass")
     r.set(lx, y, 1, rung); r.set(lx + 1, y, 1, rung)
-    r.set(lx, y, 2, "air")
 r.set(lx, H - 3, 1, "sea_lantern"); r.set(lx + 1, H - 3, 1, "sea_lantern")
-# a snowy mountain backdrop on the left of the Summit screen
-for i, h in enumerate((3, 5, 8, 10, 8, 6)):
-    x = SM - 9 + i
-    for y in range(2, 2 + h):
-        r.set(x, y, 1, "snow_block" if y >= 2 + h - 2 else "calcite" if y > 4 else "stone")
-for i, x in enumerate((SM - 5, SM, SM + 5)):
-    podium(x, 14, "cyan_terracotta")
+# a snowy mountain range along the wall under the Summit screen (below its frame)
+for i, hgt in enumerate((2, 3, 5, 4, 6, 5, 3, 4, 2)):
+    x = SM - 4 + i
+    for y in range(2, 2 + hgt):
+        r.set(x, y, 1, "snow_block" if y >= 2 + hgt - 1 else "calcite" if y >= 2 + hgt - 2 else "stone" if y > 3 else "deepslate")
+for x in (SM - 5, SM, SM + 5):
+    podium(x, 14, "light_blue_stained_glass", "cyan_terracotta", lamp="sea_lantern")
+hole(SM, 14)
 r.use(SM, 2, 14, game="summit", label="ACE Summit")
 
 # ---- Studio floor: cameras, sound desk, Hall of Fame ------------------------------------------------------------------
@@ -230,7 +247,7 @@ for z in range(24, 30):
 r.fill(1, 3, 25, 1, 3, 28, "black_concrete")
 r.set(2, 3, 25, "tinted_glass"); r.set(2, 3, 28, "tinted_glass")
 r.set(5, 1, 26, "dark_oak_stairs[facing=east,half=bottom]"); r.seat(5, 1, 26, "west")
-r.text(1, 5, 26, "SOUND", facing="east", size=0.6, colour="#ffd27a")
+r.text(0, 5.5, 26, "SOUND", facing="east", size=0.6, colour="#ffd27a")          # flat on the wall
 
 # Hall of Fame cabinet against the east wall: gold trophies behind glass
 HX = W - 2
@@ -243,7 +260,7 @@ for z in range(23, 30):
     r.set(HX, 4, z, "air")
 for z in (23, 29):
     r.fill(HX - 1, 2, z, HX - 1, 4, z, "stripped_dark_oak_log[axis=y]")
-r.text(HX - 1, 6, 26, "HALL OF FAME", facing="west", size=0.6, colour="#ffd27a")
+r.text(W - 1, 6.5, 26, "HALL OF FAME", facing="west", size=0.6, colour="#ffd27a")  # flat on the wall
 
 # ---- Audience: six tiers each side of the aisle, red velvet seats ------------------------------------------------------
 TIERS = 6
@@ -274,6 +291,15 @@ for (x1, x2) in blocks:
     # face of the back stand (people walking in from the door see this): panelling + sconces
     for x in range(x1, x2 + 1):
         r.set(x, 1, TOP + 1, "stripped_dark_oak_log[axis=x]")
+    for x in range(x1 + 3, x2 - 1, 6):                                    # warm wall lights on it
+        r.set(x, 4, TOP + 1, "ochre_froglight")
+        r.set(x, 4, TOP + 2, "dark_oak_trapdoor[facing=south,half=top,open=true]")
+# aisle step lights: a glowing block low in the side of each tier, like a theatre aisle
+for t in range(1, TIERS + 1):
+    z = SEATS_Z + 3 * t + 1 if t < TIERS else TOP
+    for x in (AISLE[0] - 1, AISLE[1] + 1):
+        if r.get(x, 1, z) != "minecraft:air":
+            r.set(x, 1, z, "ochre_froglight")
 # the aisle: red runner, lamps at the ends of each tier
 for z in range(STAGE_Z + 2, D - 1):
     for x in range(AISLE[0], AISLE[1] + 1):
@@ -281,18 +307,31 @@ for z in range(STAGE_Z + 2, D - 1):
 
 # ---- Entrance (south) -----------------------------------------------------------------------------------------------
 r.door("south", at=CX, to="hallway", frame="stripped_dark_oak_log[axis=y]")
+# The rooms sit in a row in an empty world, so an open doorway would look out at the sky. Close the opening itself with
+# a dark backdrop: it reads as an unlit passage, and you still go through, because ACE Link sends you to the Hallway as
+# soon as you're within 1.4 blocks of the door's middle (the backdrop stops you 0.8 blocks from it).
+r.fill(CX - 1, 1, D - 1, CX + 1, 4, D - 1, "black_concrete")
 for x in (CX - 3, CX + 3):
     r.set(x, 5, D - 2, "lantern[hanging=false]")
 # ON AIR light over the door, inside
 r.fill(CX - 2, 7, D - 2, CX + 2, 7, D - 2, "red_concrete")
-r.text(CX, 7, D - 2, "ON AIR", facing="north", size=0.7, colour="#ffffff")
+r.text(CX, 7.5, D - 2, "ON AIR", facing="north", size=0.7, colour="#ffffff")
 
-# even fill light everywhere people walk (invisible light blocks)
-for x in range(4, W - 3, 8):
-    for z in range(4, D - 3, 8):
-        for y in (6, 10):
-            if r.get(x, y, z) == "minecraft:air":
-                r.set(x, y, z, "light[level=12]")
+# even fill light everywhere people walk: invisible light blocks 2 above the floor they light, every 4 blocks
+def floor_top(x, z):
+    """The y people stand at in this column (the first air above the highest solid block below y = 8)."""
+    y = 1
+    for yy in range(1, 8):
+        if r.get(x, yy, z) not in ("minecraft:air",) and "carpet" not in r.get(x, yy, z) and "light" != r.get(x, yy, z)[10:15]:
+            y = yy + 1
+    return y
+
+
+for x in range(3, W - 2, 4):
+    for z in range(2, D - 2, 4):
+        y = floor_top(x, z) + 2
+        if r.get(x, y, z) == "minecraft:air":
+            r.set(x, y, z, "light[level=14]")
 
 r.spawn(CX, 1, D - 7, facing="north")
 r.save()
