@@ -335,7 +335,8 @@ function exportRoom({ id, name, v }) {
       delete o.tc; delete o.tex;
     }
     if (!plain && o.tex && clear(mat.map)) return;                // a see-through picture (an empty name plate)
-    if (!plain && o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 && Math.max(...s) < 12) {
+    if (!plain && o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 &&
+      (Math.max(...s) < 12 || (Math.max(...s) < 20 && !(mat.map.repeat && (mat.map.repeat.x > 1.01 || mat.map.repeat.y > 1.01))))) {   // big screens too (the cinema's is 13 m), not big repeating walls
       const k = pic(mat.map);
       if (k) { o.img = k; o.face = facing(s, plane); o.kind = kindOf(mat.map); }
     }
@@ -739,9 +740,12 @@ function exportRoom({ id, name, v }) {
       const im = new THREE.Matrix4();
       const s = o.userData.aceSrc || (o.geometry.parameters ? { type: o.geometry.type, params: o.geometry.parameters } : null);
       const ic = new THREE.Color();
+      // a shape turned before it was instanced (geometry.rotateZ: the cinema seats' rounded backs lie on their side)
+      const gm = s && o.geometry.userData.aceM;
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, im);
         const mm = local.clone().multiply(im);
+        if (gm) mm.multiply(gm);
         // per-instance colours (dance floor tiles, coloured batches): the tint times the instance's colour
         let extra;
         if (o.instanceColor) { o.getColorAt(i, ic); if (mat && mat.color) ic.multiply(mat.color); extra = { c: hex(ic) }; }

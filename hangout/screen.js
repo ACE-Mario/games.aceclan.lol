@@ -40,6 +40,9 @@ const ytId = url => {
   } catch { /* not a link */ }
   return null;
 };
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs). Nothing can play in those worlds, so the
+// screen gets a still title card there: no "click the screen", no queue, no live-stream line.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const isStream = item => item && (item.kind === "live" || item.kind === "ytpc");   // HLS from the clan PC, not seekable here
 const ytStart = url => { try { const t = new URL(url).searchParams.get("t"); return t ? parseInt(t, 10) || 0 : 0; } catch { return 0; } };
 
@@ -123,7 +126,7 @@ export class SharedScreen {
     this.holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false, fog: false });
     this.mesh.material = this.poster.mat;
 
-    kit.click(this.mesh, () => { if (!this.cur) this.openPicker(); });
+    if (!EXPORT) kit.click(this.mesh, () => { if (!this.cur) this.openPicker(); });
     kit.onState(s => this.onState(s));
     kit.onEnter(() => this.enter());
     kit.onLeave(() => this.leave());
@@ -472,6 +475,14 @@ export class SharedScreen {
       grd.addColorStop(0, "#2a1440"); grd.addColorStop(1, "#08060d");
       g.fillStyle = grd; g.fillRect(0, 0, W, H);
       g.textAlign = "center"; g.textBaseline = "middle";
+      if (EXPORT) {
+        g.fillStyle = "#fff"; g.shadowColor = "#ff4655"; g.shadowBlur = 30;
+        g.font = "700 150px Rajdhani, sans-serif"; g.fillText("ACE CINEMA", W / 2, H * 0.42);
+        g.shadowBlur = 0;
+        g.fillStyle = "#ffd43b"; g.font = "700 46px Rajdhani, sans-serif"; g.fillText("MOVIE NIGHT WITH THE CLAN", W / 2, H * 0.6);
+        g.fillStyle = "#e5e7eb"; g.font = "600 36px system-ui, sans-serif"; g.fillText("Grab a seat and some popcorn", W / 2, H * 0.72);
+        return;
+      }
       const c0 = this.cur;
       if (c0 && this.problem) {
         g.fillStyle = "#ff8787"; g.font = "700 54px Rajdhani, sans-serif"; g.fillText(c0.title.slice(0, 50), W / 2, H * 0.34);
