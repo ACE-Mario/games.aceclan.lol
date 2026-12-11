@@ -1094,7 +1094,7 @@ function windows(kit) {
     const z = -D / 2 + 0.13, y = 2.75;
     kit.box({ x, z: -D / 2 + 0.08, y: y - 1.45, w: 1.9, d: 0.16, h: 3.1, color: WOOD_DARK });
     kit.box({ x, z: z + 0.15, y: y - 1.55, w: 2.1, d: 0.3, h: 0.1, color: "#5c3a1e" });             // sill
-    kit.canvas({ w: 1.6, h: 2.7, x, y, z: z + 0.03, px: 320, draw(c, w, h) {
+    kit.canvas({ w: 1.6, h: 2.7, x, y, z: z + 0.045, px: 320, draw(c, w, h) {   // in front of the backing board (its face is at z + 0.03)
       const g = c.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, "#141c33"); g.addColorStop(0.7, "#2a3150"); g.addColorStop(1, "#3a3248");
       c.fillStyle = g; c.fillRect(0, 0, w, h);

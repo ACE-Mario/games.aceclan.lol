@@ -111,7 +111,7 @@ function beams(R, p) {
   const M = new THREE.Matrix4();
   for (let i = 0; i < n; i++) {
     const t = -run / 2 + (run / n) * (i + 0.5);
-    M.makeTranslation(long ? t : 0, B.h - 0.16, long ? 0 : t);
+    M.makeTranslation(long ? t : 0, B.h - 0.165, long ? 0 : t);         // just under the ceiling, not touching it (no shared face)
     im.setMatrixAt(i, M);
   }
   im.raycast = () => {};

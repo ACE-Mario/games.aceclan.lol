@@ -153,8 +153,8 @@ export default {
     kit.prop("lampRoundFloor", { x: -12.9, z: -10.9, scale: 2.2 });
     kit.prop("pottedPlant", { x: -12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
     kit.prop("pottedPlant", { x: 12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
-    kit.box({ x: -10, z: -D / 2 + 0.05, y: 1.5, w: 3.3, d: 0.06, h: 2.0, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.1, lit: true, draw: (ctx, w, h) => drawRollers(ctx, w, h, state.wallet) });
+    kit.box({ x: -10, z: -D / 2 + 0.065, y: 1.5, w: 3.3, d: 0.06, h: 2.0, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.11, lit: true, draw: (ctx, w, h) => drawRollers(ctx, w, h, state.wallet) });
     kit.use({ x: -10.3, z: -8.0, r: 1.6, label: "Open the casino lobby", onUse: () => openTable("", "ACE Casino") });
 
     // ---- Live state from the games server ----
@@ -333,7 +333,7 @@ function rouletteTable(kit, x, z) {
   const cx = x - w * 0.33, top = 0.9;
   kit.cyl({ x: cx, z, y: top - 0.02, r: 0.58, h: 0.1, color: WOOD, sides: 24 });
   const wheel = new THREE.Group();
-  wheel.position.set(cx, top + 0.08, z);
+  wheel.position.set(cx, top + 0.085, z);                  // 5 mm above the wooden bowl's top (flush, the two flickered)
   const cv = document.createElement("canvas");
   cv.width = cv.height = 256;
   const g = cv.getContext("2d");
@@ -1001,10 +1001,10 @@ function bar(kit, x, z, machines) {
   kit.box({ x, z: bz - 0.18, y: 1.0, w: 3.4, d: 0.06, h: 1.6, color: "#6a5a50", matOpts: { roughness: 0.4, metalness: 0.2 } });
   const cols = ["#3f6b3a", "#7a3b1e", "#2f4a6b", "#8a6a2a", "#5a2a3a", "#c8b48a"];
   for (const y of [1.0, 1.55, 2.1]) {
-    kit.box({ x, z: bz - 0.05, y: y - 0.04, w: 3.3, d: 0.28, h: 0.04, color: "#4a2a1a", shadow: false });
+    if (y > 1.0) kit.box({ x, z: bz - 0.05, y: y - 0.04, w: 3.3, d: 0.28, h: 0.04, color: "#4a2a1a", shadow: false });   // the lowest row stands on the counter itself
     for (let i = 0; i < (kit.mobile ? 6 : 11); i++) kit.cyl({ x: x - 1.5 + i * (3.0 / ((kit.mobile ? 6 : 11) - 1)), z: bz - 0.05, y, r: 0.045, h: 0.24 + (i % 3) * 0.05, sides: 8, color: cols[(i + y * 10) % 6 | 0], shadow: false });
   }
-  kit.text({ text: "THE ACE BAR", size: 100, w: 2.6, h: 0.42, color: "#ffe6a8", glow: "#ffb070", x, y: 3.05, z: -12 + 0.08, px: 900 });
+  kit.text({ text: "THE ACE BAR", size: 100, w: 2.6, h: 0.42, color: "#ffe6a8", glow: "#ffb070", x, y: 3.05, z: -12 + 0.1, px: 900 });
   // stools (you can sit on them)
   for (let i = 0; i < 4; i++) {
     const sx = x - 1.95 + i * 1.3;
