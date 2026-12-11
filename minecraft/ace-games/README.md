@@ -12,6 +12,15 @@ chest with:
 Minecraft players sit in the **same rooms** as people on games.aceclan.lol, the Hangout and Roblox. The casino uses a
 wallet per Minecraft account (player id `mc<uuid>`), with the same $100 an hour as everyone else.
 
+## Game stations
+
+An op can turn any block into a station for one game or casino table: look at it and type
+`/games station poker` (a game id) or `/games station <table code>` (tab completes both). Right clicking it then sits
+you at that table, or joins a room of that game that hasn't started (or opens a new one), and the chest opens. Two
+lines float over every station: its name and who's there right now ("Waiting: Bob, Al", "Here: ..."). Ops sneak-click to
+use the block itself. `/games station remove` (looking at it) or breaking the block removes a station;
+`/games station list` lists them. They're kept in `plugins/ACEGames/config.yml` under `stations`.
+
 ## How it works
 
 The plugin knows nothing about any one game. About once a second (straight away after a click) it calls the games
@@ -45,6 +54,7 @@ held cards + picked value -> the move), `AceGames.java` (polling, clicks, chat, 
 | `/games status` | everyone | games server address, key set or not, last answer |
 | `/games key <key>` | ops | the link key (only if ACE Link isn't installed: its key is used otherwise) |
 | `/games url <url>` | ops | the games server address (default https://play.aceclan.lol) |
+| `/games station <game or table>` | ops | the block you look at opens that game / table (`remove`, `list`) |
 
 The key is the same one as ACE Link's: `G:\AceClan\games.aceclan.lol\server\saved\mclink\key.txt`.
 
@@ -57,5 +67,5 @@ cd minecraft\ace-games
 gradlew.bat build
 ```
 
-The jar is `build\libs\ACEGames-<version>.jar`. Upload it to the Apex server's `plugins\` folder and restart the
+The jar is `build\libs\ACEGames-<version>.jar (1.1.0)`. Upload it to the Apex server's `plugins\` folder and restart the
 Minecraft server. Needs the games server running the bridge (server/bridge.py).

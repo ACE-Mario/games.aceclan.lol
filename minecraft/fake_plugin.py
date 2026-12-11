@@ -4,7 +4,8 @@
 
 It sends a small made-up region (grass, a path, a little house), then every 250 ms: a player called "TestSteve" walking
 round the house, a block added to a tower now and then, and it does whatever the Hangout asks (placing and breaking
-blocks), printing each one. The key defaults to server/saved/mclink/key.txt (or ACE_MCLINK_DIR/key.txt).
+blocks), printing each one. It also runs a fast Minecraft day (--day-seconds, with rain now and then), says a chat line
+every 15 seconds and prints the Hangout's chat. The key defaults to server/saved/mclink/key.txt (or ACE_MCLINK_DIR/key.txt).
 """
 import argparse
 import base64
@@ -93,13 +94,15 @@ def main():
     ap.add_argument("--key")
     ap.add_argument("--seconds", type=float, default=60)
     ap.add_argument("--no-tower", action="store_true")
+    ap.add_argument("--day-seconds", type=float, default=120, help="how long a whole Minecraft day takes here")
+    ap.add_argument("--skin", default="", help="a textures.minecraft.net skin id for TestSteve (needs internet on the games server)")
     a = ap.parse_args()
     key = a.key
     if not key:
         d = os.environ.get("ACE_MCLINK_DIR") or os.path.join(os.path.dirname(__file__), "..", "server", "saved", "mclink")
         key = open(os.path.join(d, "key.txt")).read().strip()
     w = World()
-    ack, hello, changes, t0, n = 0, True, [], time.time(), 0
+    ack, hello, changes, t0, n, chat_ack, said = 0, True, [], time.time(), 0, -1, []
     while time.time() - t0 < a.seconds:
         n += 1
         body = {"ack": ack, "changes": changes, "players": []}
@@ -110,12 +113,23 @@ def main():
             body["snapshot"] = {"palette": w.palette, "rle": rle(w.cells)}
         t = time.time() - t0
         body["players"] = [{"n": "TestSteve", "x": 32 + math.cos(t * 0.6) * 9, "y": 1, "z": 14 + math.sin(t * 0.6) * 9,
-                            "f": (-math.degrees(t * 0.6) + 180) % 360, "s": False}]
+                            "f": (-math.degrees(t * 0.6) + 180) % 360, "s": False, **({"skin": a.skin} if a.skin else {})}]
+        day = (t / a.day_seconds) % 1
+        body["sky"] = {"t": int(day * 24000), "rain": 0.55 < day < 0.7, "thunder": False}
+        if n % 60 == 0:
+            said = [{"n": "TestSteve", "text": f"hello from Minecraft #{n // 60}"}]
+        body["chat"], body["chatAck"] = said, chat_ack
         if not a.no_tower and n % 8 == 0 and w.tower < SY - 1:          # a tower grows by the path every 2 seconds
             w.set(20, w.tower, 30, "minecraft:stone_bricks")
             body["changes"].append([20, w.tower, 30, "minecraft:stone_bricks"])
             w.tower += 1
-        ans = post(a.url, key, body)
+        try:
+            ans = post(a.url, key, body)
+        except OSError as e:                     # the games server is restarting: try again, like the plugin does
+            print("games server not answering:", e, file=sys.stderr, flush=True)
+            changes = body["changes"] + changes
+            time.sleep(1)
+            continue
         if ans.get("need"):
             hello = True
             continue
@@ -124,6 +138,10 @@ def main():
             time.sleep(1)
             continue
         hello = False
+        said = []
+        for c in ans.get("chat") or []:
+            print(f"chat from {c.get('src')}: {c.get('by')}: {c.get('text')}", flush=True)
+        chat_ack = ans.get("chatAck", chat_ack)
         for seq, x, y, z, s, by in ans.get("edits", []):
             if seq <= ack:
                 continue

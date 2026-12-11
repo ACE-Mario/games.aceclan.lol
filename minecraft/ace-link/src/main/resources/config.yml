@@ -21,3 +21,9 @@ region:
   size-x: 64
   size-y: 40
   size-z: 64
+
+# One chat everywhere: Minecraft chat shows in the Hangout's chat, and the Hangout's (and Roblox's) chat shows here.
+#   everyone: the whole server   near: only near the region   off: not at all
+chat:
+  from-minecraft: everyone
+  to-minecraft: everyone

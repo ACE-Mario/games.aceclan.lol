@@ -7,7 +7,7 @@ author: ACE
 commands:
   acelink:
     description: Set up the link to the ACE Hangout
-    usage: /acelink [status|here|key|url|resend|on|off]
+    usage: /acelink [status|here|show|key|url|resend|on|off]
     permission: acelink.admin
 permissions:
   acelink.admin:

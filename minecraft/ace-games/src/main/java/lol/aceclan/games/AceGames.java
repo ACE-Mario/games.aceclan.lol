@@ -12,6 +12,17 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
@@ -51,6 +62,11 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
     private String lastError = "";
     private int failures = 0;
 
+    // Game stations: block ("world;x;y;z") -> game id or casino table code; the text floating over each
+    private final Map<String, String> stations = new LinkedHashMap<>();
+    private final Map<String, UUID> labels = new HashMap<>();
+    private static final String TAG = "acegames-station";
+
     // ---- Start and stop ------------------------------------------------------------------------------------------
     @Override
     public void onEnable() {
@@ -61,6 +77,8 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
         cmd.setTabCompleter(this);
         Bukkit.getScheduler().runTaskTimer(this, this::pollTick, 20L, 2L);
         Bukkit.getScheduler().runTaskTimer(this, this::clockTick, 20L, 10L);
+        loadStations();
+        Bukkit.getScheduler().runTaskTimer(this, this::drawLabels, 40L, 40L);
         if (key().isEmpty()) getLogger().warning("No link key yet: an op can set it with /games key <key> (or install ACE Link with its key).");
     }
 
@@ -71,6 +89,8 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
             if (p != null && s.open) p.closeInventory();
         }
         sessions.clear();
+        for (UUID id : labels.values()) { Entity e = Bukkit.getEntity(id); if (e != null) e.remove(); }
+        labels.clear();
     }
 
     private String url() {
@@ -92,8 +112,10 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
 
     // ---- Talking to the games server -----------------------------------------------------------------------------
     private void pollTick() {
-        if (sessions.isEmpty() && ops.isEmpty()) return;
         long now = System.currentTimeMillis();
+        // stations show who's at each table: ask for the lobby every few seconds while anyone's online
+        boolean forStations = !stations.isEmpty() && !Bukkit.getOnlinePlayers().isEmpty() && now - lastPoll >= 5000;
+        if (sessions.isEmpty() && ops.isEmpty() && !forStations) return;
         long every = Math.max(10, getConfig().getInt("poll-ticks", 20)) * 50L;
         if (failures > 0) every = Math.min(15000, every * (1L << Math.min(4, failures)));
         if (!(urgent || now - lastPoll >= every) || busy.get()) return;
@@ -125,7 +147,7 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
         ops.clear();
         for (JsonObject o : mine) sent.add(o);
         body.add("ops", sent);
-        if (wantLobby) body.addProperty("lobby", true);
+        if (wantLobby || !stations.isEmpty()) body.addProperty("lobby", true);
         String url = url();
         busy.set(true);
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
@@ -184,6 +206,13 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
             lobbyChanged = lobby == null || !lobby.equals(l);
             lobby = l;
         }
+        if (lobbyChanged) drawLabels();
+        for (Session s : sessions.values()) {
+            if (s.station == null || lobby == null) continue;
+            String t = s.station;
+            s.station = null;
+            useStation(s, t);
+        }
         JsonObject states = Layout.obj(res.get("states"));
         Set<Session> changed = new HashSet<>();
         if (states != null) {
@@ -241,7 +270,10 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
     /** The menu changed while it's closed: say so in the action bar, and ping them when it's their turn. */
     private void nudge(Session s) {
         String sub = s.menu == null ? "" : Layout.str(s.menu, "sub", "");
-        boolean turn = sub.startsWith("Your turn") && !s.lastSub.startsWith("Your turn");
+        // "turn" is set by the games server when it's this player's move (any game); older servers: the status line
+        boolean mine = s.menu != null && (Layout.bool(s.menu, "turn") || sub.startsWith("Your turn"));
+        boolean turn = mine && !s.myTurn;
+        s.myTurn = mine;
         s.lastSub = sub;
         if (s.open || !s.inRoom() || !getConfig().getBoolean("nudges", true)) return;
         Player p = Bukkit.getPlayer(s.uuid);
@@ -528,6 +560,10 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
             sender.sendMessage(Component.text("Saved the " + (sub.equals("key") ? "link key" : "games server address") + ".", NamedTextColor.GREEN));
             return true;
         }
+        if (sub.equals("station")) {
+            station(sender, args);
+            return true;
+        }
         if (sub.equals("status")) {
             long ago = lastOk == 0 ? -1 : (System.currentTimeMillis() - lastOk) / 1000;
             sender.sendMessage(Component.text("ACE Games: " + url() + ", key " + (key().isEmpty() ? "NOT set" : "set")
@@ -561,10 +597,172 @@ public final class AceGames extends JavaPlugin implements Listener, TabCompleter
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 2 && args[0].equalsIgnoreCase("station") && sender.hasPermission("acegames.admin")) {
+            List<String> out = new ArrayList<>(List.of("remove", "list"));
+            out.addAll(Stations.targets(lobby));
+            out.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT)));
+            return out;
+        }
         if (args.length != 1) return List.of();
         List<String> out = new ArrayList<>(List.of("join", "leave", "status"));
-        if (sender.hasPermission("acegames.admin")) out.addAll(List.of("key", "url"));
+        if (sender.hasPermission("acegames.admin")) out.addAll(List.of("key", "url", "station"));
         out.removeIf(x -> !x.startsWith(args[0].toLowerCase(Locale.ROOT)));
         return out;
+    }
+
+    // ---- Game stations -------------------------------------------------------------------------------------------
+    private static String keyOf(Block b) { return b.getWorld().getName() + ";" + b.getX() + ";" + b.getY() + ";" + b.getZ(); }
+
+    private void loadStations() {
+        stations.clear();
+        ConfigurationSection sec = getConfig().getConfigurationSection("stations");
+        if (sec != null) for (String k : sec.getKeys(false)) {
+            String v = sec.getString(k, "");
+            if (v != null && !v.isBlank()) stations.put(k.replace(",", ";"), v);
+        }
+        // floating labels left over from a crash or a reload
+        for (World w : Bukkit.getWorlds()) for (Entity e : w.getEntitiesByClass(TextDisplay.class)) if (e.getScoreboardTags().contains(TAG)) e.remove();
+    }
+
+    private void saveStations() {
+        getConfig().set("stations", null);
+        for (Map.Entry<String, String> e : stations.entrySet()) getConfig().set("stations." + e.getKey().replace(";", ","), e.getValue());
+        saveConfig();
+    }
+
+    private void station(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("acegames.admin")) {
+            sender.sendMessage(Component.text("Only ops can set up game stations.", NamedTextColor.RED));
+            return;
+        }
+        String what = args.length > 1 ? args[1] : "";
+        if (what.equalsIgnoreCase("list") || what.isEmpty()) {
+            if (stations.isEmpty()) sender.sendMessage(Component.text("No game stations yet. Look at a block and type /games station <game or table>.", NamedTextColor.YELLOW));
+            stations.forEach((k, v) -> sender.sendMessage(Component.text(k.replace(";", " ") + "  ->  " + v, NamedTextColor.GOLD)));
+            if (what.isEmpty()) sender.sendMessage(Component.text("/games station <game or table> | remove | list   (games: " + String.join(", ", Stations.targets(lobby)) + ")", NamedTextColor.GRAY));
+            return;
+        }
+        if (!(sender instanceof Player p)) {
+            sender.sendMessage(Component.text("Look at a block in game to use this.", NamedTextColor.RED));
+            return;
+        }
+        Block b = p.getTargetBlockExact(6);
+        if (b == null || b.getType().isAir()) {
+            sender.sendMessage(Component.text("Look at the block that should be the station (a table, a sign, a lectern...).", NamedTextColor.RED));
+            return;
+        }
+        String k = keyOf(b);
+        if (what.equalsIgnoreCase("remove")) {
+            if (stations.remove(k) == null) sender.sendMessage(Component.text("That block isn't a game station.", NamedTextColor.RED));
+            else {
+                removeLabel(k);
+                saveStations();
+                sender.sendMessage(Component.text("Game station removed.", NamedTextColor.GREEN));
+            }
+            return;
+        }
+        if (lobby != null && Stations.resolve(lobby, what) == null)
+            sender.sendMessage(Component.text("The games server doesn't know \"" + what + "\" right now; saved anyway. Games: "
+                    + String.join(", ", Stations.targets(lobby)), NamedTextColor.YELLOW));
+        stations.put(k, what);
+        saveStations();
+        removeLabel(k);
+        urgent = true;
+        drawLabels();
+        sender.sendMessage(Component.text("That block now opens " + what + " when someone right clicks it.", NamedTextColor.GREEN));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null || stations.isEmpty()) return;
+        String target = stations.get(keyOf(e.getClickedBlock()));
+        if (target == null) return;
+        Player p = e.getPlayer();
+        if (p.isSneaking() && p.hasPermission("acegames.admin")) return;    // ops sneak-click to use the block itself
+        e.setCancelled(true);
+        if (!p.hasPermission("acegames.use")) return;
+        Session s = sessions.computeIfAbsent(p.getUniqueId(), u -> new Session(u, p.getName()));
+        s.name = p.getName();
+        s.typing = Session.Typing.NONE;
+        s.ask = null;
+        s.askAct = null;
+        if (lobby == null) {
+            s.station = target;                      // once the lobby comes (straight away)
+            urgent = true;
+            render(s);
+            return;
+        }
+        useStation(s, target);
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onBreak(BlockBreakEvent e) {
+        String k = keyOf(e.getBlock());
+        if (stations.remove(k) != null) {
+            removeLabel(k);
+            saveStations();
+            e.getPlayer().sendMessage(Component.text("[ACE Games] That was a game station; it's gone now.", NamedTextColor.GRAY));
+        }
+    }
+
+    private void useStation(Session s, String target) {
+        JsonObject what = Stations.resolve(lobby, target);
+        Player p = Bukkit.getPlayer(s.uuid);
+        if (what == null) {
+            tell(s, "This station's game (" + target + ") isn't on the games server right now.", NamedTextColor.RED);
+            return;
+        }
+        if (s.inRoom() && "join".equals(Layout.str(what, "op", "")) && Layout.str(what, "room", "").equalsIgnoreCase(s.room)) {
+            render(s);                              // already at this table: just open it
+            return;
+        }
+        if ("join".equals(Layout.str(what, "op", ""))) join(s, Layout.str(what, "room", ""), false);
+        else if (what.has("ask") && p != null) {
+            s.createEntry = what;
+            startTyping(p, s, Session.Typing.CREATE, Layout.str(what.getAsJsonObject("ask"), "label", "a name"));
+            return;
+        } else {
+            JsonObject o = new JsonObject();
+            o.addProperty("game", Layout.str(what, "game", ""));
+            o.add("options", new JsonObject());
+            op(s, "create", o);
+        }
+        if (p != null) p.playSound(Sound.sound(Key.key("minecraft:block.note_block.chime"), Sound.Source.MASTER, 0.6f, 1.2f));
+        render(s);
+    }
+
+    /** The two lines over every station in a loaded chunk (made when the chunk is there, kept up to date). */
+    private void drawLabels() {
+        for (Map.Entry<String, String> e : stations.entrySet()) {
+            String[] k = e.getKey().split(";");
+            World w = k.length == 4 ? Bukkit.getWorld(k[0]) : null;
+            if (w == null) continue;
+            int x, y, z;
+            try { x = Integer.parseInt(k[1]); y = Integer.parseInt(k[2]); z = Integer.parseInt(k[3]); } catch (NumberFormatException ex) { continue; }
+            if (!w.isChunkLoaded(x >> 4, z >> 4)) { removeLabel(e.getKey()); continue; }
+            String[] lines = Stations.label(lobby, e.getValue());
+            Component text = Component.text(lines[0], NamedTextColor.GOLD).append(Component.newline()).append(Component.text(lines[1], NamedTextColor.WHITE));
+            UUID id = labels.get(e.getKey());
+            Entity old = id == null ? null : Bukkit.getEntity(id);
+            if (old instanceof TextDisplay td && td.isValid()) {
+                if (!text.equals(td.text())) td.text(text);
+                continue;
+            }
+            TextDisplay td = w.spawn(new Location(w, x + 0.5, y + 1.6, z + 0.5), TextDisplay.class, d -> {
+                d.addScoreboardTag(TAG);
+                d.text(text);
+                d.setBillboard(Display.Billboard.CENTER);
+                d.setPersistent(false);
+                d.setShadowed(true);
+                d.setViewRange(0.5f);
+            });
+            labels.put(e.getKey(), td.getUniqueId());
+        }
+    }
+
+    private void removeLabel(String key) {
+        UUID id = labels.remove(key);
+        Entity e = id == null ? null : Bukkit.getEntity(id);
+        if (e != null) e.remove();
     }
 }
