@@ -120,15 +120,6 @@ await page.evaluate(() => {
     }
     return fill.call(this, text, x, y, ...rest);
   };
-  // a canvas that's wiped and redrawn (live boards) only keeps the words of its latest drawing ("Joining…" goes)
-  for (const fn of ["clearRect", "fillRect"]) {
-    const orig = CanvasRenderingContext2D.prototype[fn];
-    CanvasRenderingContext2D.prototype[fn] = function (x, y, w, h) {
-      const c = this.canvas;
-      if (c && c.__aceTexts && x <= 0 && y <= 0 && x + w >= c.width && y + h >= c.height) c.__aceTexts = [];
-      return orig.call(this, x, y, w, h);
-    };
-  }
   const stroke = CanvasRenderingContext2D.prototype.strokeText;
   CanvasRenderingContext2D.prototype.strokeText = function (text, ...rest) {
     if (LINK.test(String(text))) return;
