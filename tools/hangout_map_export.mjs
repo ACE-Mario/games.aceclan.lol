@@ -778,6 +778,7 @@ function exportRoom({ id, name, v }) {
   const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));
   const uses = [];
   for (const u of R.uses || []) {
+    if (u.r === 0) continue;                         // switched off (the cinema's bingo board while it's hidden)
     const out = { p: [r3(u.x), 0, r3(u.z)], r: r3(u.r || 1.6), label: u.label || "Use" };
     if (u.facing != null) out.yaw = yawQ(u.facing);
     // run it with launching and panels caught, to learn what game or casino table it opens
