@@ -137,7 +137,7 @@ def house(n, ox, oz, F, pal):
     # inside: a light, a table and a bed-like bench, seen through the windows
     put(0, 3, 3, "lantern[hanging=true]")
     put(0, 4, 3, roofb)
-    put(-2, 1, 5, "%s[facing=%s,half=bottom]" % (stairs.replace("brick", "spruce") if "brick" in stairs else "spruce_stairs", F))
+    put(-2, 1, 5, "%s[facing=%s,half=bottom]" % ("spruce_stairs", F))
     put(2, 1, 5, "crafting_table")
     put(2, 1, 4, "spruce_fence")
     put(2, 2, 4, "spruce_pressure_plate")
