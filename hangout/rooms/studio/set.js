@@ -134,7 +134,7 @@ function drape(kit, { x0, x1, z, top, bottom, folds = 9, amp = 0.12, gather = 0,
 export function shell(kit, { W, D, H }) {
   const { THREE } = kit;
   const floorMat = new THREE.MeshStandardMaterial({ map: planks(THREE, W / 5, D / 5), roughness: 0.62, metalness: 0 });
-  const r = kit.room({ w: W, d: D, h: H, floorMaterial: floorMat, wall: C.fabric, ceiling: C.ceiling, trim: C.brass, shine: 0.08 });
+  const r = kit.room({ w: W, d: D, h: H, floorMaterial: floorMat, wall: C.fabric, ceiling: C.ceiling, shine: 0.08 });
   const wood = kit.mat(C.walnut, { roughness: 0.7 }), woodDark = kit.mat(C.walnutDark, { roughness: 0.75 });
   const brass = kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 });
   const fabric = kit.mat("#5a2a3a", { roughness: 0.95, flat: false });
