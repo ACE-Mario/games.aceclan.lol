@@ -17,6 +17,11 @@ from flask import jsonify, request
 MAX_BODY = 8_000_000
 
 
+def _list(v):
+    """A list from a request body, or an empty one if it sent anything else."""
+    return v if isinstance(v, list) else []
+
+
 def register(app, log, lock, rooms, restore_room, broadcast, socketio, game):
     from games.mcworld import ROOM, link_key
     from games import mcskin
@@ -80,7 +85,7 @@ def register(app, log, lock, rooms, restore_room, broadcast, socketio, game):
         """Minecraft's players for the other worlds (where they are in the Hangout map world, if they're in it), and
         everyone else for Minecraft to draw in its copy of the Hangout, plus the live game tables."""
         ppl = []
-        for p in (body.get("everyone") or [])[:80]:
+        for p in _list(body.get("everyone"))[:80]:
             if not isinstance(p, dict):
                 continue
             q = {k: p[k] for k in ("id", "name", "area", "pos", "y", "m", "e", "en") if k in p}
