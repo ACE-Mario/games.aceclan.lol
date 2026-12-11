@@ -10,7 +10,7 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211hm";
+const V = "20261211he3";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -1464,7 +1464,7 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 // ---- Frame loop -------------------------------------------------------------------------------------------------------------------
 const clock = new THREE.Timer();
 const frustum = new THREE.Frustum(), viewBox = new THREE.Matrix4(), sphere = new THREE.Sphere();
-let slow = 0, frames = 0, tAcc = 0;
+let slow = 0, frames = 0, tAcc = 0, lastF = 0;
 /** How far away a mesh is (metres to its nearest edge), or Infinity when it's hidden or off screen. */
 function viewDist(m) {
   if (!m || !m.visible) return Infinity;
@@ -1509,19 +1509,30 @@ function frame() {
   gfx.render();
   // Keeping it smooth: after about 4 seconds under 45 frames a second, drop the graphics a step (High, Medium, Low,
   // then fewer pixels). Not saved, so it's back to your setting next time; picking a setting yourself stops it.
-  frames++; tAcc += dt;
-  if (tAcc > 2) {
-    const rate = frames / tAcc;
-    frames = 0; tAcc = 0;
-    const settling = performance.now() - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
-    if (rate < 45 && !settling && !S.gfxPicked) {
+  // Measured on the real clock: dt is capped at 0.05 s, which made a slow device look faster than it was.
+  // A screen or battery saver that holds the page at 30 frames a second (iPhone Low Power Mode, many Android battery
+  // savers) never gets faster with fewer pixels, so once a lower resolution brings no gain it stops there instead of
+  // blurring the picture down to the floor.
+  const now = performance.now();
+  if (now - lastF > 500) { frames = 0; tAcc = now; }   // a pause (a game was open, the tab was hidden) isn't slowness
+  lastF = now;
+  frames++;
+  if (now - tAcc > 2000) {
+    const rate = frames * 1000 / (now - tAcc);
+    frames = 0; tAcc = now;
+    const settling = now - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
+    if (S.lowered && !settling) {                       // did the last step down help?
+      if (rate < S.lowered * 1.1) S.gfxCapped = true;
+      S.lowered = 0;
+    }
+    if (rate < 45 && !settling && !S.gfxPicked && !S.gfxCapped) {
       if (++slow >= 2) {
         slow = 0;
         const i = TIER_ORDER.indexOf(gfx.tier);
         if (i > 0) {
           setTier(TIER_ORDER[i - 1]);
           toast(`Graphics lowered to ${TIERS[gfx.tier].name} to keep things smooth. You can change it with the gear.`, 4500);
-        } else gfx.lower();
+        } else if (gfx.lower()) S.lowered = rate;
       }
     } else slow = 0;
   }

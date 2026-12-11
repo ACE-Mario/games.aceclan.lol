@@ -60,6 +60,7 @@ export default {
     const M = vox && vox.rle ? decode(vox) : null;
     const sx = M ? M.sx : 48, sy = M ? M.sy : 16, sz = M ? M.sz : 48;
     const W = sx + 16, D = sz + 16;
+    kit.probe({ intensity: 0.15 });   // outdoors the bright sky makes the light probe strong: kept low so Medium/High match Low
 
     // ---- The shell: the garden's sky, light and fence round a patch of grass bigger than the region ---------------------
     buildShell(kit, { theme: "grass", size: [W, D], items: [{ kind: "mcbuild", y: 0, props: { vh: sy, scale: 1 } }] }, false);
