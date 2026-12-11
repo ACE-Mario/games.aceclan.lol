@@ -55,6 +55,7 @@ function gradeMaterial(m, p, shell) {
     return;
   }
   if (!m.isMeshStandardMaterial) return;
+  m.userData.ungraded = { roughness: m.roughness, metalness: m.metalness };   // what it was made as (the map export reads it)
   if (m.map) {
     // pictures: only the room's own floor and walls (planks, carpet, tiles) get warmed; signs and screens don't
     if (shell.has(m)) { m.color.lerp(tmp.set("#ffe6cc"), p.warm * 1.4); m.roughness = Math.max(m.roughness, 0.6); m.metalness = Math.min(m.metalness, 0.05); }
