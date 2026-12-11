@@ -9,7 +9,7 @@
 
 import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
 
-const V = "20261208a";
+const V = "20261211a";
 // The map export for Roblox/Minecraft (?export=1, tools/hangout_map_export.mjs): empty tables (no seats from the live
 // server), potted plants from plain shapes, and no web-only prompts (importing a bot, downloading PGN).
 const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
