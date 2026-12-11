@@ -1,0 +1,362 @@
+package lol.aceclan.link;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Rotation;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.GlowItemFrame;
+import org.bukkit.entity.ItemFrame;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.MapMeta;
+import org.bukkit.map.MapCanvas;
+import org.bukkit.map.MapRenderer;
+import org.bukkit.map.MapView;
+
+import javax.imageio.ImageIO;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Real pictures on the Hangout map's walls: every sign, painting and screen the Hangout export has a picture of is a
+ * grid of invisible glowing item frames, each holding a map with its 128 x 128 piece of the picture.
+ *
+ * Screens ("kind": "screen") are live: a game cabinet's screen shows that game's live table (who's playing or waiting),
+ * and a room's other screens show who's in the room (from every world) and the room's live tables, redrawn every few
+ * seconds. Pictures are kept in plugins/ACELink/art/, and which map shows what in art.json, so they come back after a
+ * restart and a rebuild reuses the same maps.
+ */
+final class ScreenArt {
+    static final String TAG = "acelink-art";
+    private final AceLink plugin;
+    private final File dir, index;
+    private final Map<Integer, Tile> tiles = new HashMap<>();          // map id -> what it shows
+    private final Deque<Integer> spare = new ArrayDeque<>();           // map ids from the last build, to use again
+    private final List<Live> lives = new ArrayList<>();
+
+    static final class Tile {
+        String img, live;                 // a picture file, or a live screen's key
+        int i, j, w, h;
+        BufferedImage piece;              // 128 x 128, made on first draw
+        long drawn = -1;
+    }
+
+    /** A live screen: a whole picture redrawn now and then, its tiles take their piece. */
+    static final class Live {
+        String key, room, game;
+        int w, h;
+        BufferedImage image;
+        long version;
+    }
+
+    ScreenArt(AceLink plugin) {
+        this.plugin = plugin;
+        dir = new File(plugin.getDataFolder(), "art");
+        index = new File(plugin.getDataFolder(), "art.json");
+    }
+
+    // ---- After a restart: give the maps their pictures back ---------------------------------------------------------
+    void load() {
+        try {
+            JsonObject o = JsonParser.parseString(Files.readString(index.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
+            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("tiles").entrySet()) {
+                JsonObject t = e.getValue().getAsJsonObject();
+                Tile tile = new Tile();
+                tile.img = t.has("img") ? t.get("img").getAsString() : null;
+                tile.live = t.has("live") ? t.get("live").getAsString() : null;
+                tile.i = t.get("i").getAsInt(); tile.j = t.get("j").getAsInt(); tile.w = t.get("w").getAsInt(); tile.h = t.get("h").getAsInt();
+                int id = Integer.parseInt(e.getKey());
+                tiles.put(id, tile);
+                MapView v = Bukkit.getMap(id);
+                if (v != null) attach(v, tile);
+            }
+            if (o.has("lives")) for (JsonElement el : o.getAsJsonArray("lives")) {
+                JsonObject l = el.getAsJsonObject();
+                Live live = new Live();
+                live.key = l.get("key").getAsString(); live.room = l.get("room").getAsString();
+                live.game = l.has("game") ? l.get("game").getAsString() : null;
+                live.w = l.get("w").getAsInt(); live.h = l.get("h").getAsInt();
+                lives.add(live);
+            }
+        } catch (IOException | RuntimeException ignored) { }
+    }
+
+    private void save() {
+        JsonObject o = new JsonObject(), ts = new JsonObject();
+        for (Map.Entry<Integer, Tile> e : tiles.entrySet()) {
+            Tile t = e.getValue();
+            JsonObject j = new JsonObject();
+            if (t.img != null) j.addProperty("img", t.img);
+            if (t.live != null) j.addProperty("live", t.live);
+            j.addProperty("i", t.i); j.addProperty("j", t.j); j.addProperty("w", t.w); j.addProperty("h", t.h);
+            ts.add(String.valueOf(e.getKey()), j);
+        }
+        o.add("tiles", ts);
+        JsonArray ls = new JsonArray();
+        for (Live l : lives) {
+            JsonObject j = new JsonObject();
+            j.addProperty("key", l.key); j.addProperty("room", l.room);
+            if (l.game != null) j.addProperty("game", l.game);
+            j.addProperty("w", l.w); j.addProperty("h", l.h);
+            ls.add(j);
+        }
+        o.add("lives", ls);
+        try { Files.writeString(index.toPath(), o.toString(), StandardCharsets.UTF_8); } catch (IOException ignored) { }
+    }
+
+    // ---- Building ----------------------------------------------------------------------------------------------------
+    /** Before a rebuild: the old frames go, their maps are kept to be used again. */
+    void clear(World world) {
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG)) e.remove();
+        spare.addAll(tiles.keySet());
+        tiles.clear();
+        lives.clear();
+    }
+
+    /** Fetch every picture the plan uses that isn't in art/ yet. Completes on any thread. */
+    CompletableFuture<Void> fetch(JsonObject plan) {
+        dir.mkdirs();
+        Set<String> want = new HashSet<>();
+        for (JsonElement el : plan.getAsJsonArray("rooms")) {
+            JsonObject r = el.getAsJsonObject();
+            if (!r.has("screens")) continue;
+            for (JsonElement s : r.getAsJsonArray("screens")) {
+                String img = s.getAsJsonObject().get("img").getAsString();
+                if (img.matches("^[A-Za-z0-9_.-]{1,80}\\.png$") && !new File(dir, img).isFile()) want.add(img);
+            }
+        }
+        List<CompletableFuture<?>> all = new ArrayList<>();
+        for (String img : want) {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(plugin.url() + "/hangout/export/img/" + img))
+                    .timeout(Duration.ofSeconds(30)).header("User-Agent", "ACE-Link").GET().build();
+            all.add(plugin.http().sendAsync(req, HttpResponse.BodyHandlers.ofByteArray()).thenAccept(res -> {
+                if (res.statusCode() == 200 && res.body().length < 3_000_000) {
+                    try { Files.write(new File(dir, img).toPath(), res.body()); } catch (IOException ignored) { }
+                }
+            }).exceptionally(e -> null));
+        }
+        return CompletableFuture.allOf(all.toArray(new CompletableFuture[0]));
+    }
+
+    /** Hang one room's screens (main thread, after its blocks are down). */
+    int hang(World world, HangoutMap.Room room, JsonObject r) {
+        if (!r.has("screens")) return 0;
+        int n = 0;
+        for (JsonElement el : r.getAsJsonArray("screens")) {
+            JsonObject s = el.getAsJsonObject();
+            BlockFace face;
+            try { face = BlockFace.valueOf(s.get("facing").getAsString()); } catch (IllegalArgumentException e) { continue; }
+            int w = s.get("w").getAsInt(), h = s.get("h").getAsInt(), rx = s.get("rx").getAsInt(), rz = s.get("rz").getAsInt();
+            String img = s.get("img").getAsString(), kind = s.has("kind") ? s.get("kind").getAsString() : "picture";
+            String liveKey = null;
+            if (kind.equals("screen")) {
+                Live l = new Live();
+                l.key = room.id + ":" + lives.size();
+                l.room = room.id;
+                l.game = s.has("game") ? s.get("game").getAsString() : null;
+                l.w = w; l.h = h;
+                lives.add(l);
+                liveKey = l.key;
+            }
+            for (int j = 0; j < h; j++)
+                for (int i = 0; i < w; i++) {
+                    Block cell = world.getBlockAt(room.ox + s.get("x").getAsInt() + rx * i, room.oy + s.get("y").getAsInt() - j,
+                            room.oz + s.get("z").getAsInt() + rz * i);
+                    Block behind = cell.getRelative(face.getOppositeFace());
+                    if (!cell.getType().isAir() && cell.getType() != Material.LIGHT) continue;      // something's in the way
+                    if (!behind.getType().isSolid()) behind.setType(Material.BLACK_CONCRETE, false); // frames need a wall
+                    if (cell.getType() == Material.LIGHT) cell.setType(Material.AIR, false);
+                    Tile t = new Tile();
+                    t.img = liveKey == null ? img : null;
+                    t.live = liveKey;
+                    t.i = i; t.j = j; t.w = w; t.h = h;
+                    MapView v = map(world);
+                    attach(v, t);
+                    tiles.put(v.getId(), t);
+                    ItemStack item = new ItemStack(Material.FILLED_MAP);
+                    if (item.getItemMeta() instanceof MapMeta mm) { mm.setMapView(v); item.setItemMeta(mm); }
+                    try {
+                        world.spawn(cell.getLocation(), GlowItemFrame.class, f -> {
+                            f.setFacingDirection(face, true);
+                            f.addScoreboardTag(TAG);
+                            f.setItem(item, false);
+                            f.setRotation(Rotation.NONE);
+                            f.setVisible(false);
+                            f.setFixed(true);
+                            f.setInvulnerable(true);
+                            f.setPersistent(true);
+                        });
+                        n++;
+                    } catch (IllegalArgumentException ignored) { }       // no room for a frame here
+                }
+        }
+        return n;
+    }
+
+    void done() { save(); spare.clear(); }
+
+    private MapView map(World world) {
+        Integer id = spare.poll();
+        MapView v = id != null ? Bukkit.getMap(id) : null;
+        if (v == null) v = Bukkit.createMap(world);
+        return v;
+    }
+
+    private void attach(MapView v, Tile t) {
+        for (MapRenderer r : new ArrayList<>(v.getRenderers())) v.removeRenderer(r);
+        v.setTrackingPosition(false);
+        v.setUnlimitedTracking(false);
+        v.setScale(MapView.Scale.CLOSEST);
+        v.addRenderer(new MapRenderer(false) {
+            @Override
+            public void render(MapView view, MapCanvas canvas, Player player) {
+                long version = 0;
+                BufferedImage whole = null;
+                if (t.live != null) {
+                    Live l = live(t.live);
+                    if (l == null || l.image == null) return;
+                    whole = l.image;
+                    version = l.version;
+                }
+                if (t.drawn == version && t.drawn >= 0) return;
+                if (whole == null) whole = picture(t.img, t.w, t.h);
+                if (whole == null) return;
+                t.piece = whole.getSubimage(t.i * 128, t.j * 128, 128, 128);
+                canvas.drawImage(0, 0, t.piece);
+                t.drawn = version;
+            }
+        });
+    }
+
+    private Live live(String key) {
+        for (Live l : lives) if (l.key.equals(key)) return l;
+        return null;
+    }
+
+    private final Map<String, BufferedImage> scaled = new HashMap<>();
+
+    /** The picture, stretched to the frames it covers (w x h maps of 128 px). */
+    private BufferedImage picture(String img, int w, int h) {
+        String k = img + "@" + w + "x" + h;
+        BufferedImage out = scaled.get(k);
+        if (out != null) return out;
+        try {
+            BufferedImage src = ImageIO.read(new File(dir, img));
+            if (src == null) return null;
+            out = new BufferedImage(w * 128, h * 128, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.drawImage(src, 0, 0, w * 128, h * 128, null);
+            g.dispose();
+            if (scaled.size() > 400) scaled.clear();
+            scaled.put(k, out);
+            return out;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    // ---- Live screens ------------------------------------------------------------------------------------------------
+    /** Redraw every live screen from who's where and the live tables (every few seconds). */
+    void refresh(Map<String, List<String>> peopleByRoom, JsonArray tables, Map<String, String> roomNames) {
+        for (Live l : lives) {
+            List<String> lines = new ArrayList<>();
+            String title;
+            if (l.game != null) {
+                JsonObject best = null;
+                for (JsonElement el : tables == null ? new JsonArray() : tables) {
+                    JsonObject t = el.getAsJsonObject();
+                    if (l.game.equalsIgnoreCase(str(t, "room")) || l.game.equalsIgnoreCase(str(t, "game"))) { best = t; break; }
+                }
+                title = best != null ? first(str(best, "label"), str(best, "name"), l.game) : pretty(l.game);
+                if (best == null) lines.add("Nobody's playing. Right click to start!");
+                else {
+                    List<String> seats = strings(best.get("seats"));
+                    lines.add(best.has("inGame") && best.get("inGame").getAsBoolean() ? "PLAYING NOW" : "WAITING FOR PLAYERS");
+                    if (!str(best, "status").isEmpty()) lines.add(str(best, "status"));
+                    lines.add(seats.isEmpty() ? "Free seats" : String.join(", ", seats));
+                    int watch = best.has("watchers") ? best.get("watchers").getAsInt() : 0;
+                    if (watch > 0) lines.add(watch + " watching");
+                }
+            } else {
+                title = roomNames.getOrDefault(l.room, l.room);
+                List<String> here = peopleByRoom.getOrDefault(l.room, List.of());
+                lines.add(here.isEmpty() ? "Nobody here right now" : "Here: " + String.join(", ", here));
+                for (JsonElement el : tables == null ? new JsonArray() : tables) {
+                    JsonObject t = el.getAsJsonObject();
+                    if (!l.room.equals(str(t, "area"))) continue;
+                    List<String> seats = strings(t.get("seats"));
+                    lines.add(first(str(t, "label"), str(t, "name"), "Table") + ": " + (seats.isEmpty() ? "free" : String.join(", ", seats)));
+                    if (lines.size() > 8) break;
+                }
+            }
+            String sig = title + "|" + String.join("|", lines);
+            if (l.image != null && sig.hashCode() == (int) (l.version >>> 32)) continue;
+            l.image = draw(l.w, l.h, title, lines);
+            l.version = ((long) sig.hashCode() << 32) | ((l.version + 1) & 0xffffffffL);
+        }
+    }
+
+    private static BufferedImage draw(int w, int h, String title, List<String> lines) {
+        BufferedImage img = new BufferedImage(w * 128, h * 128, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        g.setColor(new java.awt.Color(0x16121e));
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        g.setColor(new java.awt.Color(0xc89b3c));
+        g.fillRect(0, 0, img.getWidth(), 6);
+        int size = Math.max(14, Math.min(40, img.getHeight() / 5));
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+        g.setColor(new java.awt.Color(0xffd43b));
+        int y = 10 + size;
+        g.drawString(fit(g, title, img.getWidth() - 16), 8, y);
+        int small = Math.max(11, size * 2 / 3);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, small));
+        g.setColor(new java.awt.Color(0xf4f1ea));
+        for (String line : lines) {
+            y += small + 6;
+            if (y > img.getHeight() - 4) break;
+            g.drawString(fit(g, line, img.getWidth() - 16), 8, y);
+        }
+        g.dispose();
+        return img;
+    }
+
+    private static String fit(Graphics2D g, String s, int width) {
+        if (g.getFontMetrics().stringWidth(s) <= width) return s;
+        while (s.length() > 1 && g.getFontMetrics().stringWidth(s + "…") > width) s = s.substring(0, s.length() - 1);
+        return s + "…";
+    }
+
+    private static String str(JsonObject o, String k) { return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : ""; }
+    private static String first(String... v) { for (String s : v) if (s != null && !s.isEmpty()) return s; return ""; }
+    private static String pretty(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1).replace('-', ' '); }
+
+    private static List<String> strings(JsonElement e) {
+        List<String> out = new ArrayList<>();
+        if (e != null && e.isJsonArray()) for (JsonElement x : e.getAsJsonArray()) out.add(x.isJsonPrimitive() ? x.getAsString() : x.toString());
+        return out;
+    }
+
+    boolean hasLive() { return !lives.isEmpty(); }
+}
