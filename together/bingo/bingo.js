@@ -293,7 +293,7 @@
       else if (state.squares[m.id]) {
         state.squares[m.id].text = m.text;
         state.squares[m.id].by = m.by;
-        if (!m.text.trim()) delete state.marks[m.id];
+        if (!m.text.trim()) { delete state.marks[m.id]; if (state.times) delete state.times[m.id]; }
       }
     }
     render();
