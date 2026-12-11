@@ -1,12 +1,12 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T06:19:03.443Z",
+ "made": "2026-12-11T06:40:38.500Z",
  "rooms": [
   {
    "id": "lounge",
    "name": "Lounge",
-   "shapes": 937,
+   "shapes": 929,
    "bounds": {
     "min": [
      -13.4,
@@ -40,7 +40,7 @@
   {
    "id": "trophies",
    "name": "Trophy Room",
-   "shapes": 448,
+   "shapes": 443,
    "bounds": {
     "min": [
      -11.4,
@@ -57,7 +57,7 @@
   {
    "id": "casino",
    "name": "Casino",
-   "shapes": 694,
+   "shapes": 693,
    "bounds": {
     "min": [
      -14.4,
@@ -108,11 +108,11 @@
   {
    "id": "tabletop",
    "name": "Tabletop",
-   "shapes": 808,
+   "shapes": 813,
    "bounds": {
     "min": [
      -11.4,
-     -0.147,
+     -0.08,
      -9.4
     ],
     "max": [
@@ -130,11 +130,11 @@
     "min": [
      -16.4,
      -0.044,
-     -15.181
+     -15.162
     ],
     "max": [
      16.4,
-     10.01,
+     10.046,
      14.4
     ]
    }
@@ -227,7 +227,7 @@
   {
    "id": "chessroom",
    "name": "Chess Room",
-   "shapes": 1421,
+   "shapes": 1416,
    "bounds": {
     "min": [
      -11.4,
@@ -244,7 +244,7 @@
   {
    "id": "cardroom",
    "name": "Card Room",
-   "shapes": 414,
+   "shapes": 402,
    "bounds": {
     "min": [
      -11.4,

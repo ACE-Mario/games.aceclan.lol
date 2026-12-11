@@ -10,7 +10,10 @@
 //              rt (cyl: top radius / bottom radius, 1 = straight), c: "#rrggbb", o: opacity, e: 1 when it glows,
 //              mt: "metal"|"glass"|"wood"|"fabric"|"stone"|"plastic", tex: true when it shows a picture,
 //              tc: "#rrggbb" the picture's average colour times the tint (use it instead of c when it's there)}],
-//    texts: [{p, q, w, h, text: ["line", ...], c, bg}],          words drawn on signs (the face looks along local +z)
+//    texts: [{p, q, w, h, text: ["line", ...], c, bg, img?, face?}],  words drawn on signs (the face looks along local +z)
+//    img: "<sha1>.png" in hangout/export/img/ (max 512 px), on flat textured shapes (thinnest side < 0.15 m) and
+//    texts: the picture/sign/screen as it looks in the Hangout; face: [nx,ny,nz] room-local normal it shows on;
+//    kind: "sign" (words), "picture" (painting, poster, photo) or "screen" (redraws itself: live boards, cabinet screens)
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
 //    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
 //                                                    game = cabinet game id, table = casino room code
@@ -21,6 +24,7 @@
 import { createRequire } from "module";
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { fileURLToPath } from "url";
 
 const require = createRequire(import.meta.url);
@@ -111,6 +115,22 @@ const want = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
 const index = [];
 
+// Pictures (paintings, posters, signs, screens): the page hands back PNG data URLs keyed "@n"; each is saved once as
+// hangout/export/img/<sha1>.png and the "@n" on shapes and texts becomes that file name.
+const IMG = path.join(OUT, "img");
+fs.mkdirSync(IMG, { recursive: true });
+const picFile = new Map();
+function savePics(data) {
+  for (const [key, url] of Object.entries(data.pics || {})) {
+    const buf = Buffer.from(url.split(",")[1], "base64");
+    const name = crypto.createHash("sha1").update(buf).digest("hex") + ".png";
+    if (!fs.existsSync(path.join(IMG, name))) fs.writeFileSync(path.join(IMG, name), buf);
+    picFile.set(key, name);
+  }
+  delete data.pics;
+  for (const x of [...data.shapes, ...data.texts]) if (x.img) { const f = picFile.get(x.img); if (f) x.img = f; else { delete x.img; delete x.face; } }
+}
+
 for (const r of list) {
   const id = r.id;
   if (SKIP.has(id) || (want.length && !want.includes(id))) continue;
@@ -132,6 +152,12 @@ for (const r of list) {
       last = n;
     }
     const data = await page.evaluate(exportRoom, { id, name: r.name, v: r.v });
+    // canvases that get redrawn on their own are live screens (kit.canvas fps, data boards, cabinet screens)
+    await page.waitForTimeout(2500);
+    const live = new Set(await page.evaluate(() => Object.entries(window.__acePicTex || {})
+      .filter(([, x]) => x.map.version !== x.v).map(([k]) => k)));
+    for (const x of [...data.shapes, ...data.texts]) if (x.img && live.has(x.img)) x.kind = "screen";
+    savePics(data);
     if (id === "cardroom") {
       // the Card Room's felts: live poker and canasta games sit on these (server/worlds.py tables(), "table": felt id)
       const felts = await page.evaluate(async () => (await import("/hangout/rooms/cardroom.js?export")).TDEF);
@@ -191,6 +217,44 @@ function exportRoom({ id, name, v }) {
     avgCache.set(img, out);
     return out;
   }
+  // A picture's PNG (max 512 px on the long side), once per image. Tiled textures (repeat > 1) and videos aren't pictures.
+  const picKey = window.__acePicKey || (window.__acePicKey = new Map());
+  const pics = {};
+  function pic(map) {
+    const img = map && map.image;
+    if (!img || (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement)) return null;
+    if (map.repeat && (map.repeat.x > 1.01 || map.repeat.y > 1.01)) return null;
+    if (picKey.has(img)) { const k = picKey.get(img); if (k && !(k in pics) && window.__acePicUrl[k]) pics[k] = window.__acePicUrl[k]; return k; }
+    let key = null;
+    try {
+      const w0 = img.naturalWidth || img.videoWidth || img.width, h0 = img.naturalHeight || img.videoHeight || img.height;
+      if (w0 >= 8 && h0 >= 8) {
+        const k = Math.min(1, 512 / Math.max(w0, h0));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+        const g = c.getContext("2d");
+        if (map.flipY === false) { g.translate(0, c.height); g.scale(1, -1); }   // keep every picture upright
+        g.drawImage(img, 0, 0, c.width, c.height);
+        window.__acePicUrl ||= {};
+        key = "@" + (picKey.size + 1);
+        window.__acePicUrl[key] = c.toDataURL("image/png");
+        pics[key] = window.__acePicUrl[key];
+        (window.__acePicTex ||= {})[key] = { map, v: map.version };
+      }
+    } catch { key = null; }
+    picKey.set(img, key);
+    return key;
+  }
+  // sign (words on it), picture (painting, poster, photo) or screen (a canvas that redraws itself)
+  const screenImgs = new Set((R.screens || []).map(x => x.canvas));
+  const kindOf = map => screenImgs.has(map.image) ? "screen" : map.image && map.image.__aceTexts ? "sign" : "picture";
+  // which way a flat picture faces: its thin axis, turned towards the middle of the room for boxes (planes face +z)
+  function facing(s, plane) {
+    const i = plane ? 2 : s.indexOf(Math.min(...s));
+    const n = new THREE.Vector3(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0).applyQuaternion(Q);
+    if (!plane && n.dot(new THREE.Vector3(-P.x, 0, -P.z)) < 0) n.negate();
+    return [r3(n.x), r3(n.y), r3(n.z)];
+  }
   function look(mat) {
     const out = { c: "#888888", o: 1, e: 0, mt: "plastic" };
     if (!mat) return out;
@@ -217,6 +281,7 @@ function exportRoom({ id, name, v }) {
     // m: room-local matrix of a unit-placed primitive
     m.decompose(P, Q, S);
     let s;
+    const plane = kind === "plane";
     if (kind === "box") s = [params.width * S.x, params.height * S.y, params.depth * S.z];
     else if (kind === "plane") { kind = "box"; s = [params.width * S.x, params.height * S.y, 0.02]; }
     else if (kind === "cyl") s = [Math.max(params.radiusTop, params.radiusBottom) * 2 * S.x, params.height * S.y, Math.max(params.radiusTop, params.radiusBottom) * 2 * S.z];
@@ -225,6 +290,10 @@ function exportRoom({ id, name, v }) {
     if (!(s[0] > 0.004 && s[1] > 0.004 && s[2] > 0.004) && !(kind === "box")) return;
     if (s.some(x => !isFinite(x))) return;
     const o = { k: kind, p: [r3(P.x), r3(P.y), r3(P.z)], q: [r4(Q.x), r4(Q.y), r4(Q.z), r4(Q.w)], s: s.map(r3), ...look(mat), ...extra };
+    if (o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 && Math.max(...s) < 12) {
+      const k = pic(mat.map);
+      if (k) { o.img = k; o.face = facing(s, plane); o.kind = kindOf(mat.map); }
+    }
     if (kind === "cyl" && params.radiusBottom !== params.radiusTop) o.rt = r3(params.radiusTop / Math.max(params.radiusBottom, 1e-4));
     if (o.o === 1) delete o.o;
     if (!o.e) delete o.e;
@@ -268,6 +337,8 @@ function exportRoom({ id, name, v }) {
     const first = img.__aceTexts.find(t => t.colour && /^#|^rgb/.test(t.colour));
     texts.push({ p: [r3(P.x), r3(P.y), r3(P.z)], q: [r4(Q.x), r4(Q.y), r4(Q.z), r4(Q.w)], w: r3(w * S.x), h: r3(h * S.y),
       text: lines.slice(0, 8), c: first ? first.colour : "#ffffff", bg: hex(mat.color || new THREE.Color("#222")) });
+    const k = pic(mat.map);
+    if (k) { const t = texts[texts.length - 1]; t.img = k; t.face = facing([1, 1, 0], true); t.kind = kindOf(mat.map); }
   }
 
   const lights = [];
@@ -346,6 +417,6 @@ function exportRoom({ id, name, v }) {
     id, name, v, units: "metres",
     bounds: { min: min.map(r3), max: max.map(r3) }, size: b ? { w: b.w, d: b.d, h: b.h } : null,
     spawn: { p: [r3(sp.x), 0, r3(sp.z)], yaw: yawQ(sp.facing) },
-    shapes, texts, doors, seats, uses, lights,
+    shapes, texts, doors, seats, uses, lights, pics,
   };
 }
