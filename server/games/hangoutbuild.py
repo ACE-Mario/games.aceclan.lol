@@ -226,6 +226,8 @@ def code_rooms():
 
 def free_room_id(name):
     base = (slug_of(name) or "room")[:18].strip("-") or "room"
+    if len(base) < 2:                              # room ids are at least 2 characters ("A" would save but never load)
+        base = "room-" + base
     if base.startswith("build") or base.startswith("_"):
         base = "my-" + base
     taken = code_rooms()
