@@ -10,11 +10,11 @@
 
   let api = null, state = null, screen = null, built = "", player = null, playing = "";
   let clockOff = 0;                         // server clock minus ours (ms)
-  let scenes = {}, sceneList = [];
-  const scenesReady = fetch("scenes.json?v=20261130a").then(r => r.json()).then(d => {
+  let scenes = {}, sceneList = [], scenesLoaded = false;
+  const scenesReady = fetch("scenes.json?v=20261211a").then(r => r.json()).then(d => {
     sceneList = d.scenes || [];
     sceneList.forEach(s => { scenes[s.id] = s; });
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => { scenesLoaded = true; });
 
   // Your normal speaking voice (from the mic check): loudness and pitch the tones are judged against.
   // Mic settings for this browser: which mic, the boost for quiet mics, the browser's auto level, headphones.
@@ -43,7 +43,7 @@
     const out = {};
     await Promise.all(Object.entries(takes || {}).map(async ([k, tk]) => {
       const local = myTakes.get(state.round + ":" + k);
-      if (local && local.file === tk.file) { out[k] = local; return; }
+      if (local && local.file === tk.file && local.buffer) { out[k] = local; return; }   // (no buffer: still loading after a reload)
       try { out[k] = { buffer: await buffer(takeUrl(tk.file)), at: tk.at }; } catch { /* lost: play without it */ }
     }));
     return out;
@@ -212,13 +212,17 @@
   // Mic check: talk normally for 3 seconds; that's "your normal voice" for judging loud, quiet, high and low.
   async function micCheck(out) {
     if (!(await mic())) return;
+    if (!(await soundOn())) return;
     const c = E.audio();
     out.innerHTML = `<p class="mc-say">Say this out loud, normally:<br><b>"This is ACE Dub Off, and I am ready."</b></p><div class="meter"><i></i></div>`;
     const bar = out.querySelector(".meter i");
     const off = E.Mic.listen(l => { bar.style.width = Math.round(Math.max(0, Math.min(1, (l + 60) / 50)) * 100) + "%"; });
     const from = c.currentTime + 0.1;
-    const pcm = await E.Mic.capture(from, from + 3.5);
-    off();
+    let pcm;
+    try { pcm = await E.Mic.capture(from, from + 3.5); } catch {
+      out.innerHTML = `<p class="bad">Your browser paused the sound, so the mic check stopped. Click Mic check again.</p>`;
+      return;
+    } finally { off(); }
     const feat = E.analyze(pcm);
     const mask = E.voiceMask(feat);
     const dbs = [], sts = [];
@@ -373,12 +377,13 @@
       onEnd: () => liveEnd(),
     });
     playing = "rec";
+    const mine = player;
     let got;
     try {
       got = await E.Mic.take(start, start + (end - pre));
       await Promise.race([ended, new Promise(r => setTimeout(r, 3000))]);
     } finally { off(); }
-    player = null; playing = "";
+    if (player === mine) { player = null; playing = ""; }      // (the premiere may have started meanwhile)
     const feat = E.analyze(got.pcm);
     const sco = E.scoreLine(feat, pre, line, voice());
     const score = Math.round(0.55 * sco.sync + 0.45 * sco.tone);
@@ -395,7 +400,7 @@
       if (res && res.file) take.file = res.file;
       else { take.failed = true; api.error((res && res.error) || "Your take didn't upload. Record it again."); }
     }
-    still(info.def, info.clip, line.t + line.d * 0.5, null);
+    if (!info.upload || (state && state.phase === "record")) still(info.def, info.clip, line.t + line.d * 0.5, null);
   }
   function toBuffer(pcm, rate = E.RATE) {
     const c = E.audio(), b = c.createBuffer(1, Math.max(1, pcm.length), rate);
@@ -523,6 +528,8 @@
       const avg = got ? Math.round(info.def.lines.reduce((s, j) => s + (myTakes.get(info.key(j)) || { score: 0 }).score, 0) / info.def.lines.length) : 0;
       sub.textContent = `${got} of ${info.def.lines.length} lines recorded · dub score ${avg}` + (info.upload ? ` · ${state.done.length} of ${state.cast.length} players done` : "");
     }
+    const ms = $("micSetBtn");
+    if (ms) ms.disabled = rec.busy;                // changing the mic mid-take would wipe the take
     const done = $("doneBtn");
     if (done && state) {
       const me = state.done.includes(state.you);
@@ -845,11 +852,12 @@
       const stopped = new Promise(r => { rec.onstop = r; });
       rec.start(500);
       await srcV.play().catch(() => {});
+      const deadline = performance.now() + (l + 15) * 1000;     // a video that stops playing can't hang the cut
       await new Promise(r => {
         const tick = () => {
           const k = (srcV.currentTime - a) / l;
           note(`Cutting… ${Math.min(100, Math.max(0, Math.round(k * 100)))}% (it plays through once)`);
-          if (srcV.currentTime >= a + l || srcV.ended) return r();
+          if (srcV.currentTime >= a + l || srcV.ended || performance.now() > deadline) return r();
           setTimeout(tick, 100);
         };
         tick();
@@ -1132,6 +1140,7 @@
         $("prevBtn").addEventListener("click", () => watch({ def: s.def, clip: s.clip }, {}, "PREVIEW"));
       }
     }
+    if (s.gag && s.inCast) screen.script = s.myScript || {};   // words saved just as writing time ran out
     renderLines();
   }
 
@@ -1318,6 +1327,10 @@
     if (s.now) clockOff = s.now - Date.now();
     if (!screen) screen = new E.Screen($("screen"));
     doClaim();
+    if (!scenesLoaded && s.started && !s.over) {   // a round needs the scenes (a reload mid-game): draw it once they're here
+      scenesReady.then(() => { if (state) render(state, api); });
+      return;
+    }
     $("stRound").textContent = s.started && !s.over ? `Round ${s.round} of ${s.rounds}` : s.over ? "Final cut" : "Lobby";
     const inGame = s.started && !s.over;
     if (!inGame && !s.over) {
