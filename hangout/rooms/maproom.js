@@ -148,6 +148,7 @@ export default {
       const S = st.S;
       if (st.online === false) return "The game server is off right now.";
       if (st.error) return st.error;
+      if (st.imgErr) return st.imgErr;
       if (!st.slug) return st.camps.length ? "Pick a campaign with the button at the bottom." : "No campaigns yet. A DM can start one from the D&D page in Together.";
       if (!S) return "Unrolling the map…";
       if (!S.world) return "The DM hasn't opened the world map yet. Once they do, the places you've found stand up here.";
@@ -157,6 +158,7 @@ export default {
     function showPicture(name) {
       if (name === st.img) return;
       st.img = name;
+      st.imgErr = "";
       if (!name) { useTexture(null); return; }
       const url = `${kit.live.SERVER}/api/dnd/asset/${st.slug}/${encodeURIComponent(name)}`;
       const loader = new THREE.TextureLoader();
@@ -168,7 +170,7 @@ export default {
         useTexture(t);
       }, undefined, () => {
         if (st.img !== name) return;
-        st.error = "The world map's picture didn't load.";
+        st.imgErr = "The world map's picture didn't load.";       // (st.error is cleared by every update; this stays till the picture changes)
         useTexture(null);
       });
     }
@@ -490,7 +492,7 @@ export default {
       if (st.socket) { try { st.socket.disconnect(); } catch { /* gone */ } }
       st.socket = null;
       st.S = null;
-      st.img = "";
+      st.img = ""; st.imgErr = "";
       clearPlaces();
       partyFlag.visible = false;
       useTexture(null);
