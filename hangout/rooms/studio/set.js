@@ -543,7 +543,7 @@ export function hallOfFame(kit, { x, z, ry, shows, onPick }) {
   const W = 4.2, Hh = 2.9, Dd = 0.62;
   const add = (geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.receiveShadow = true; g.add(o); return o; };
   add(new THREE.BoxGeometry(W + 0.2, 0.3, Dd + 0.1), dark, 0, 0.15, 0);                    // plinth
-  add(new THREE.BoxGeometry(W, Hh, 0.06), kit.mat(C.velvet, { roughness: 0.95, flat: false }), 0, 0.3 + Hh / 2, -Dd / 2 + 0.03);
+  add(new THREE.BoxGeometry(W - 0.2, Hh, 0.06), kit.mat(C.velvet, { roughness: 0.95, flat: false }), 0, 0.3 + Hh / 2, -Dd / 2 + 0.03);
   for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.1, Hh, Dd), wood, sx * (W / 2 - 0.05), 0.3 + Hh / 2, 0);
   add(new THREE.BoxGeometry(W + 0.2, 0.22, Dd + 0.1), wood, 0, 0.3 + Hh + 0.11, 0);          // crown
   const SHELF = 1.3;                                       // the top row of trophies stands on a shelf, the other on the floor of it

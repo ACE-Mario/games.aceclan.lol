@@ -7,7 +7,7 @@
 // results. Moves are checked there too. Bots think in the browser of whoever put them in the chair (chessroom/engines.js).
 // The rules, the engine and the 3D sets are in chessroom/. Nothing here uses the chess course's chess/ folder.
 
-import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261209cl";
+import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
 
 const V = "20261208a";
 const W = 22, D = 20, H = 6.2;
@@ -51,7 +51,7 @@ export default {
     kit.room({ w: W, d: D, h: H, beams: false,
       floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D, "walnut"), roughness: 0.8 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#263038", "#2b363e", "#323e46"), roughness: 0.95 }),
-      ceiling: "#2a2018", trim: "#2a1a10", shine: 0.08 });
+      ceiling: "#2a2018", shine: 0.08 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
     kit.music("chill");
     kit.probe({ x: 0, y: 2, z: 0, intensity: 0.42 });
     const hall = kit.engine.hasArea("hallway");

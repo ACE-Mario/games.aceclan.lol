@@ -158,7 +158,7 @@ export function makeDecor(kit, R, THREE) {
       const px = p.px || Math.min(1400, Math.max(400, Math.round(w * 340)));
       const face = kit.canvas({ w, h, px, x: 0, y: 0, z: 0, draw(ctx, W, H) { drawSign(ctx, W, H, st, text, sub, p.accent, p.align); } });
       kit.root.remove(face.mesh);
-      face.mesh.position.set(0, 0, (p.depth ?? 0.06) + 0.003);
+      face.mesh.position.set(0, 0, (p.depth ?? 0.06) + 0.008);
       grp.add(face.mesh);
       place(grp, p, p.y ?? 2.4);
       return { group: grp, mesh: face.mesh, set(t, s) { text = t ?? text; if (s !== undefined) sub = s; face.redraw(); } };
@@ -173,7 +173,7 @@ export function makeDecor(kit, R, THREE) {
       grp.add(mount(p, w, h, p.depth ?? 0.06));
       const s = kit.canvas({ ...p, x: 0, y: 0, z: 0, ry: 0 });
       kit.root.remove(s.mesh);
-      s.mesh.position.set(0, 0, (p.depth ?? 0.06) + 0.003);
+      s.mesh.position.set(0, 0, (p.depth ?? 0.06) + 0.008);
       grp.add(s.mesh);
       place(grp, p, p.y ?? 2.2);
       s.group = grp;

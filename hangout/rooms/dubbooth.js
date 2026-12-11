@@ -1037,7 +1037,7 @@ function micStand(kit, x, z, i, steel) {
   plate.add(back);
   for (const s of [-1, 1]) {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pm);
-    f.position.z = s * 0.021;
+    f.position.z = s * 0.026;                   // clear of the backing (its faces are at 0.02)
     if (s < 0) f.rotation.y = Math.PI;
     plate.add(f);
   }

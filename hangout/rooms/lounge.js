@@ -2,7 +2,7 @@
 // table (pick a game for everyone there), a stone fireplace with reading chairs and bookcases, a proper bar, a pool
 // table under its own lamp, the jukebox, and big windows on the city. Doors to the Arcade (east), the Trophy Room
 // (west), the Casino (north) and the Hallway (south), where every other room has its own door.
-import { batch, at, parquet, wallpaper, wainscot, pendant, sconce, frame, armchair, sofa, table, bookcase, fireplace, plant, nameBoard, rug } from "./_clubhouse.js?v=20261209cl";
+import { batch, at, parquet, wallpaper, wainscot, pendant, sconce, frame, armchair, sofa, table, bookcase, fireplace, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
 
 const GAMES = [
   ["sketch", "Sketch & Guess", "Draw it, everyone guesses"], ["punchline", "Punchline", "Write the funniest answer"],
@@ -25,7 +25,7 @@ export default {
     // ---- Shell: oak parquet, panelled walls with a quiet plum paper above, a plaster cornice ----
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D), roughness: 0.8 }),
       wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#46302e", "#4c3432", "#55393a"), roughness: 0.95 }),
-      ceiling: "#2a1f1a", trim: "#2a1a10", shine: 0.08 });
+      ceiling: "#2a1f1a", shine: 0.08 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
     wainscot(kit, Bn, { W, D, h: 1.25, color: "#3a2416", panel: "#452b1a", rail: "#b08a40",
       gaps: [{ wall: "n", at: 0, half: 1.55 }, { wall: "s", at: 0, half: 1.55 }, { wall: "e", at: 0, half: 1.55 }, { wall: "w", at: 0, half: 1.55 }] });
 

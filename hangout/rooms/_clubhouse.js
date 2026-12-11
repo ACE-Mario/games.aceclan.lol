@@ -173,12 +173,9 @@ export function rugTex(kit, { field = "#6b2430", border = "#3a1a20", accent = "#
 /** A flat rug with a pattern lying on the floor. */
 export function rug(kit, { x = 0, z = 0, w, d, ry = 0, y = 0.01, ...style }) {
   const { THREE } = kit;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: rugTex(kit, style), roughness: 1 }));
-  m.rotation.set(-Math.PI / 2, 0, ry);
-  m.position.set(x, y, z);
-  m.receiveShadow = true;
+  // through kit.rug so it stacks with the room's other rugs (depth offset) instead of flickering where they meet
+  const m = kit.rug({ x, z, w, d, ry, y: y - 0.006, material: new THREE.MeshStandardMaterial({ map: rugTex(kit, style), roughness: 1 }) });
   m.raycast = () => {};
-  kit.add(m);
   return m;
 }
 
@@ -261,7 +258,7 @@ export function frame(kit, B, { x, y, z, facing, w, h, px = 512, draw, fps, wood
   B.box({ x: fx, z: fz, y: y - h / 2 - 0.08, w: w + 0.16, d: 0.06, h: h + 0.16, ry: facing, color: wood });
   const [mx, mz] = at(x, z, facing, 0, 0.065);
   B.box({ x: mx, z: mz, y: y - h / 2 - 0.02, w: w + 0.04, d: 0.01, h: h + 0.04, ry: facing, color: mat });
-  const [cx, cz] = at(x, z, facing, 0, 0.073);
+  const [cx, cz] = at(x, z, facing, 0, 0.08);                    // 1 cm clear of the mat (at 0.07) so it never flickers
   const c = kit.canvas({ w, h, px, x: cx, y, z: cz, ry: facing, lit, fps, draw });
   if (light) pictureLight(kit, B, { x, y: y + h / 2 + 0.16, z, facing, w: Math.min(1.2, w * 0.7) });
   return c;
@@ -335,9 +332,10 @@ export function bookcase(kit, B, { x, z, facing, w = 1.8, h = 2.6, d = 0.4, wood
   const r = rnd(seed);
   const L = (lx, lz) => at(x, z, facing, lx, lz);
   const box = (lx, lz, bw, bh, bd, y, c) => { const [px, pz] = L(lx, lz); B.box({ x: px, z: pz, y, w: bw, h: bh, d: bd, ry: facing, color: c }); };
-  box(0, -d / 2 + 0.02, w, h, 0.04, 0, "#24160d");                       // back
+  // back, top and plinth fit between the sides: full width, their ends shared faces with the sides and flickered
+  box(0, -d / 2 + 0.02, w - 0.12, h, 0.04, 0, "#24160d");                // back
   box(-w / 2 + 0.03, 0, 0.06, h, d, 0, wood); box(w / 2 - 0.03, 0, 0.06, h, d, 0, wood);
-  box(0, 0, w, 0.06, d, h - 0.06, wood); box(0, 0.02, w, 0.12, d, 0, wood);
+  box(0, 0, w - 0.12, 0.06, d, h - 0.06, wood); box(0, 0.02, w - 0.12, 0.12, d - 0.04, 0, wood);
   const shelves = Math.max(3, Math.round((h - 0.2) / 0.42));
   const sh = (h - 0.18) / shelves;
   for (let s = 0; s < shelves; s++) {

@@ -126,7 +126,7 @@ export default {
     for (let r = 1; r <= ROWS; r++) {
       const front = r === ROWS ? SOFA_Z - 1.1 : rowZ(r) - ROWGAP / 2;
       kit.box({ x: 0, z: (front + south) / 2, w: W, d: south - front, h: rowH(r), material: stepCarpet, solid: true, shadow: false });
-      edges.push([0, rowH(r) - 0.015, front + 0.02]);
+      edges.push([0, rowH(r) - 0.011, front + 0.02]);                     // the strip sits 4 mm proud of the step (flush, its top flickered with the carpet)
     }
     instanced(kit, new THREE.BoxGeometry(W - 0.3, 0.03, 0.05), stepMat, edges, { shadow: false });     // step-edge lights
 
@@ -224,7 +224,7 @@ function poster(kit, p, brass, i) {
 
 // The Now Showing case by the door: what's on and what's next; E in front of it to choose.
 function nowShowing(kit, screen, brass) {
-  const x = -12 + 0.16, z = -4.9, ry = Math.PI / 2, y = 1.95;
+  const x = -12 + 0.175, z = -4.9, ry = Math.PI / 2, y = 1.95;
   kit.box({ x: -12 + 0.1, z, y: y - 1.3, w: 0.12, d: 1.9, h: 2.6, material: brass, shadow: false });
   kit.canvas({ w: 1.7, h: 2.4, x, y, z, ry, px: 340, fps: 1, draw(ctx, w, h) {
     ctx.fillStyle = "#140c08"; ctx.fillRect(0, 0, w, h);
