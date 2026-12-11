@@ -146,8 +146,10 @@
   function renderSeats(s) {
     const box = $("seats");
     const n = s.seats.length;
-    if (box.dataset.n !== String(n) || box.dataset.me !== String(s.mySeat)) {
-      box.dataset.n = n; box.dataset.me = s.mySeat;
+    // Rebuilt when who sits where changes too (the leader gave a seat to someone else or a bot), so the faces match the names.
+    const who = s.seats.map(p => p.id + ":" + p.name).join("|");
+    if (box.dataset.n !== String(n) || box.dataset.me !== String(s.mySeat) || box.dataset.who !== who) {
+      box.dataset.n = n; box.dataset.me = s.mySeat; box.dataset.who = who;
       box.innerHTML = "";
       s.seats.forEach((p, i) => {
         const d = document.createElement("div");
