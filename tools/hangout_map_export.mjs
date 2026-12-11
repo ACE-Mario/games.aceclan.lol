@@ -1,0 +1,351 @@
+// Export every ACE Hangout room as plain shapes, for the Roblox experience and the Minecraft plugin to rebuild.
+//
+//   python server/server.py --local          (in another window: the games server, http://localhost:5050)
+//   node tools/hangout_map_export.mjs [room ...]
+//
+// Writes hangout/export/index.json and hangout/export/<room>.json. Positions are Hangout metres, room-local (y up, the
+// floor is y = 0, facing 0 looks towards +z, same handedness as Roblox). Format (shared with the Minecraft thread):
+//   {id, name, v, bounds: {min, max}, spawn: {p, yaw},
+//    shapes: [{k: "box"|"cyl"|"ball"|"mesh", p: [x,y,z] centre, q: [qx,qy,qz,qw], s: [sx,sy,sz] full size,
+//              rt (cyl: top radius / bottom radius, 1 = straight), c: "#rrggbb", o: opacity, e: 1 when it glows,
+//              mt: "metal"|"glass"|"wood"|"fabric"|"stone"|"plastic", tex: true when it shows a picture,
+//              tc: "#rrggbb" the picture's average colour times the tint (use it instead of c when it's there)}],
+//    texts: [{p, q, w, h, text: ["line", ...], c, bg}],          words drawn on signs (the face looks along local +z)
+//    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
+//    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
+//                                                    game = cabinet game id, table = casino room code
+//    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
+// "mesh" is anything that isn't a plain box, cylinder or ball (a lathe, a canvas model): its oriented bounding box.
+// Merged furniture (kit batches, decor, studio sets) is split back into its boxes and cylinders by watching the
+// geometries as they're merged (see patch() below), so nothing is lost to merging.
+import { createRequire } from "module";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.join(HERE, "..", "hangout", "export");
+const BASE = process.env.ACE_GAMES || "http://localhost:5050";
+const SKIP = new Set(["mcworld"]);           // the shared build world comes from the Minecraft link itself
+
+const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+const page = await browser.newPage({ viewport: { width: 1100, height: 760 } });
+page.on("pageerror", e => console.log("page error:", String(e).slice(0, 300)));
+page.on("console", m => { if (process.env.DBG && (m.type() === "error" || m.type() === "warning")) console.log("console:", m.text().slice(0, 300)); });
+await page.goto(BASE + "/hangout/?export=1");
+await page.waitForFunction(() => window.hangout && window.hangout.room, null, { timeout: 60000 });
+await page.waitForTimeout(1500);
+
+// ---- In the page: watch geometry, then read rooms ----------------------------------------------------------------
+await page.evaluate(() => {
+  const { THREE } = window.hangout;
+  const G = THREE.BufferGeometry.prototype;
+  const PRIM = new Set(["BoxGeometry", "CylinderGeometry", "ConeGeometry", "IcosahedronGeometry", "SphereGeometry", "PlaneGeometry", "CircleGeometry"]);
+  const src = g => g.userData.aceSrc || (PRIM.has(g.type) ? { type: g.type, params: { ...g.parameters } } : null);
+  const pending = [];
+  window.__acePending = pending;
+  const apply = G.applyMatrix4;
+  G.applyMatrix4 = function (m) {
+    const s = src(this);
+    if (s) {
+      this.userData.aceSrc = s;
+      this.userData.aceM = (this.userData.aceM ? m.clone().multiply(this.userData.aceM) : m.clone());
+    }
+    return apply.call(this, m);
+  };
+  const copyTo = (from, to) => {
+    const s = src(from);
+    if (s && to !== from) {
+      to.userData.aceSrc = s;
+      if (from.userData.aceM) to.userData.aceM = from.userData.aceM.clone();
+    }
+    return to;
+  };
+  const toNI = G.toNonIndexed;
+  G.toNonIndexed = function () { return copyTo(this, toNI.call(this)); };
+  const clone = G.clone;
+  G.clone = function () { return copyTo(this, clone.call(this)); };
+  const dispose = G.dispose;
+  G.dispose = function () {
+    if (this.userData.aceM && this.userData.aceSrc && !this.userData.aceDone) {
+      this.userData.aceDone = true;
+      pending.push({ src: this.userData.aceSrc, m: this.userData.aceM.clone(), n: this.attributes.position ? this.attributes.position.count : 0 });
+    }
+    return dispose.call(this);
+  };
+  const add = THREE.Object3D.prototype.add;
+  THREE.Object3D.prototype.add = function (...objs) {
+    for (const o of objs) {
+      if (o && o.isMesh && !src(o.geometry) && pending.length) {
+        const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : -1;
+        let sum = 0, k = pending.length;
+        // take the pending parts from the end until their vertices add up to this mesh's
+        while (k > 0 && sum < n) { k--; sum += pending[k].n; }
+        if (sum === n) o.userData.aceParts = pending.splice(k);
+        pending.length = 0;
+      }
+    }
+    return add.apply(this, objs);
+  };
+  // Words drawn on canvases (signs, plaques, screens)
+  const fill = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+    const c = this.canvas;
+    if (c) {
+      const t = String(text).trim();
+      if (t) (c.__aceTexts ||= []).push({ t, y, size: parseFloat(this.font) || 12, colour: typeof this.fillStyle === "string" ? this.fillStyle : null });
+    }
+    return fill.call(this, text, x, y, ...rest);
+  };
+  // What a cabinet or table opens, when its "use" runs
+  window.__aceLaunch = null;
+  window.hangout.engine.launch = (game, title) => { window.__aceLaunch = { game, title }; };
+});
+
+const rooms = await page.evaluate(() => [...document.querySelectorAll("*")].length && window.hangout.engine.areas
+  ? window.hangout.engine.areas() : null);
+const list = rooms || JSON.parse(fs.readFileSync(path.join(HERE, "..", "hangout", "rooms", "rooms.json"), "utf8")).rooms;
+const want = process.argv.slice(2);
+fs.mkdirSync(OUT, { recursive: true });
+const index = [];
+
+for (const r of list) {
+  const id = r.id;
+  if (SKIP.has(id) || (want.length && !want.includes(id))) continue;
+  process.stdout.write(`${id} ... `);
+  try {
+    await page.evaluate(async id => {
+      window.__acePending.length = 0;
+      await window.hangout.reload(id);                 // throw away anything built before the hooks
+      if (window.hangout.area !== id) await window.hangout.enter(id);
+    }, id);
+    await page.waitForFunction(id => window.hangout.area === id && window.hangout.room, id, { timeout: 60000 });
+    // rooms that fill in after loading (pictures, data boards): wait until the mesh count stops changing
+    let last = -1;
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(1000);
+      const n = await page.evaluate(() => { let n = 0; window.hangout.room.root.traverse(o => { if (o.isMesh) n++; }); return n; });
+      if (process.env.DBG) console.log(" meshes", n);
+      if (n === last && i >= 7) break;
+      last = n;
+    }
+    const data = await page.evaluate(exportRoom, { id, name: r.name, v: r.v });
+    if (id === "cardroom") {
+      // the Card Room's felts: live poker and canasta games sit on these (server/worlds.py tables(), "table": felt id)
+      const felts = await page.evaluate(async () => (await import("/hangout/rooms/cardroom.js?export")).TDEF);
+      for (const f of felts || []) data.uses.push({ p: [f.x, 0, f.z], r: 2.4, label: `${f.name}`, felt: f.id, game: f.game });
+    }
+    fs.writeFileSync(path.join(OUT, id + ".json"), JSON.stringify(data));
+    index.push({ id, name: r.name, v: r.v, shapes: data.shapes.length, bounds: data.bounds });
+    console.log(`${data.lights.length} lights, ${data.shapes.length} shapes, ${data.texts.length} texts, ${data.doors.length} doors, ${data.seats.length} seats, ${data.uses.length} uses`);
+  } catch (e) {
+    console.log("FAILED", String(e).slice(0, 300));
+  }
+}
+const old = fs.existsSync(path.join(OUT, "index.json")) ? JSON.parse(fs.readFileSync(path.join(OUT, "index.json"), "utf8")) : { rooms: [] };
+const merged = new Map(old.rooms.map(x => [x.id, x]));
+for (const x of index) merged.set(x.id, x);
+const order = list.map(x => x.id);
+fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify({
+  start: "lounge", units: "metres", made: new Date().toISOString(),
+  rooms: [...merged.values()].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)),
+}, null, 1));
+await browser.close();
+
+// ---- Runs in the page: one room -> plain data -------------------------------------------------------------------
+function exportRoom({ id, name, v }) {
+  const H = window.hangout, { THREE } = H, R = H.room;
+  const root = R.root;
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const r3 = x => Math.round(x * 1000) / 1000;
+  const r4 = x => Math.round(x * 10000) / 10000;
+  const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+  const shapes = [], texts = [];
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  const grow = (p, s) => { for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], p[i] - s / 2); max[i] = Math.max(max[i], p[i] + s / 2); } };
+
+  const hex = c => "#" + c.getHexString();
+  // The average colour of a texture (a canvas or a loaded picture), sampled once per image
+  const avgCache = window.__aceAvg || (window.__aceAvg = new Map());
+  function average(img) {
+    if (!img) return null;
+    if (avgCache.has(img)) return avgCache.get(img);
+    let out = null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 8;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3] / 255;
+        if (a < 0.1) continue;
+        r += d[i] * a; gg += d[i + 1] * a; b += d[i + 2] * a; n += a;
+      }
+      if (n > 0) out = new THREE.Color(r / n / 255, gg / n / 255, b / n / 255);   // sRGB values
+    } catch { out = null; }
+    avgCache.set(img, out);
+    return out;
+  }
+  function look(mat) {
+    const out = { c: "#888888", o: 1, e: 0, mt: "plastic" };
+    if (!mat) return out;
+    if (mat.color) out.c = hex(mat.color);
+    if (mat.userData && mat.userData.glow || mat.isMeshBasicMaterial) out.e = 1;
+    if (mat.emissive && mat.emissiveIntensity > 0.25 && mat.emissive.getHex() !== 0) { out.e = 1; out.c = hex(mat.emissive); }
+    if (mat.transparent || mat.opacity < 1) out.o = r3(mat.opacity ?? 1);
+    if ((mat.metalness ?? 0) > 0.35) out.mt = "metal";
+    else if (out.o < 0.6 && (mat.roughness ?? 1) < 0.4) out.mt = "glass";
+    if (mat.map) {
+      out.tex = true;
+      const avg = average(mat.map.image);
+      if (avg) {
+        // texture colour (sRGB) times the tint (sRGB of the material colour)
+        const t = {};
+        new THREE.Color(out.c).getRGB(t, THREE.SRGBColorSpace);
+        const to = x => Math.max(0, Math.min(255, Math.round(x * 255))).toString(16).padStart(2, "0");
+        out.tc = "#" + to(avg.r * t.r) + to(avg.g * t.g) + to(avg.b * t.b);
+      }
+    }
+    return out;
+  }
+  function emit(kind, m, params, mat, extra) {
+    // m: room-local matrix of a unit-placed primitive
+    m.decompose(P, Q, S);
+    let s;
+    if (kind === "box") s = [params.width * S.x, params.height * S.y, params.depth * S.z];
+    else if (kind === "plane") { kind = "box"; s = [params.width * S.x, params.height * S.y, 0.02]; }
+    else if (kind === "cyl") s = [Math.max(params.radiusTop, params.radiusBottom) * 2 * S.x, params.height * S.y, Math.max(params.radiusTop, params.radiusBottom) * 2 * S.z];
+    else if (kind === "disc") { kind = "cyl"; s = [params.radius * 2 * S.x, 0.02, params.radius * 2 * S.y]; Q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)); }
+    else s = [params.radius * 2 * S.x, params.radius * 2 * S.y, params.radius * 2 * S.z];
+    if (!(s[0] > 0.004 && s[1] > 0.004 && s[2] > 0.004) && !(kind === "box")) return;
+    if (s.some(x => !isFinite(x))) return;
+    const o = { k: kind, p: [r3(P.x), r3(P.y), r3(P.z)], q: [r4(Q.x), r4(Q.y), r4(Q.z), r4(Q.w)], s: s.map(r3), ...look(mat), ...extra };
+    if (kind === "cyl" && params.radiusBottom !== params.radiusTop) o.rt = r3(params.radiusTop / Math.max(params.radiusBottom, 1e-4));
+    if (o.o === 1) delete o.o;
+    if (!o.e) delete o.e;
+    if (o.mt === "plastic") delete o.mt;
+    shapes.push(o);
+    for (const cx of [-0.5, 0.5]) for (const cy of [-0.5, 0.5]) for (const cz of [-0.5, 0.5]) {
+      const v = new THREE.Vector3(cx * s[0], cy * s[1], cz * s[2]).applyQuaternion(Q).add(P);
+      grow([v.x, v.y, v.z], 0);
+    }
+  }
+  function prim(src, m, mat, extra) {
+    const t = src.type, pa = src.params;
+    if (t === "BoxGeometry") emit("box", m, pa, mat, extra);
+    else if (t === "CylinderGeometry") emit("cyl", m, pa, mat, extra);
+    else if (t === "ConeGeometry") emit("cyl", m, { radiusTop: 0, radiusBottom: pa.radius, height: pa.height }, mat, extra);
+    else if (t === "IcosahedronGeometry" || t === "SphereGeometry") emit("ball", m, pa, mat, extra);
+    else if (t === "PlaneGeometry") emit("plane", m, pa, mat, extra);
+    else if (t === "CircleGeometry") emit("disc", m, pa, mat, extra);
+  }
+  function obb(mesh, m, mat) {
+    const g = mesh.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox;
+    if (!bb || bb.isEmpty()) return;
+    const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+    const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
+    emit("box", mm, { width: Math.max(sz.x, 0.01), height: Math.max(sz.y, 0.01), depth: Math.max(sz.z, 0.01) }, mat, { k2: "mesh" });
+    shapes[shapes.length - 1].k = "mesh";
+  }
+  function textsOf(mesh, m, mat) {
+    const img = mat && mat.map && mat.map.image;
+    if (!img || !img.__aceTexts || !mesh.geometry.parameters) return;
+    const pa = mesh.geometry.parameters;
+    const w = pa.width, h = pa.height;
+    if (!w || !h) return;
+    m.decompose(P, Q, S);
+    // the words, top to bottom, biggest first if they overlap; front face looks along local +z
+    const seen = new Set(), lines = [];
+    for (const t of [...img.__aceTexts].sort((a, b) => a.y - b.y)) if (!seen.has(t.t)) { seen.add(t.t); lines.push(t.t); }
+    if (!lines.length) return;
+    const first = img.__aceTexts.find(t => t.colour && /^#|^rgb/.test(t.colour));
+    texts.push({ p: [r3(P.x), r3(P.y), r3(P.z)], q: [r4(Q.x), r4(Q.y), r4(Q.z), r4(Q.w)], w: r3(w * S.x), h: r3(h * S.y),
+      text: lines.slice(0, 8), c: first ? first.colour : "#ffffff", bg: hex(mat.color || new THREE.Color("#222")) });
+  }
+
+  const lights = [];
+  root.traverse(o => {
+    if (!(o.isPointLight || o.isSpotLight) || o.visible === false) return;
+    const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv);
+    const l = { p: [r3(v.x), r3(v.y), r3(v.z)], c: hex(o.color), i: r3(o.intensity), d: r3(o.distance || 12) };
+    if (o.isSpotLight) {
+      const t = new THREE.Vector3().setFromMatrixPosition(o.target.matrixWorld).applyMatrix4(inv);
+      l.spot = [r3(t.x), r3(t.y), r3(t.z)];
+      l.a = r3(o.angle);
+    }
+    lights.push(l);
+  });
+  const people = new Set();
+  root.traverse(o => { if (o.userData && (o.userData.avatar || o.userData.person)) o.traverse(x => people.add(x)); });
+  root.traverse(o => {
+    if (!o.isMesh || people.has(o) || o.isSkinnedMesh) return;
+    let vis = true;
+    for (let p = o; p && p !== root; p = p.parent) if (p.visible === false) { vis = false; break; }
+    if (!vis) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const mat = mats[0];
+    if (mat && (mat.visible === false || mat.opacity === 0 || mat.colorWrite === false)) return;
+    const local = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    if (o.isInstancedMesh) {
+      const im = new THREE.Matrix4();
+      const s = o.userData.aceSrc || (o.geometry.parameters ? { type: o.geometry.type, params: o.geometry.parameters } : null);
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, im);
+        const mm = local.clone().multiply(im);
+        if (s) prim(s, mm, mat); else obb(o, mm, mat);
+      }
+      return;
+    }
+    if (o.userData.aceParts) {
+      for (const part of o.userData.aceParts) prim(part.src, local.clone().multiply(part.m), mat);
+      return;
+    }
+    const g = o.geometry;
+    const s = g.userData.aceSrc || (g.parameters && g.type ? { type: g.type, params: g.parameters } : null);
+    if (s && /^(Box|Cylinder|Cone|Icosahedron|Sphere|Plane|Circle)Geometry$/.test(s.type)) {
+      const m = g.userData.aceM ? local.clone().multiply(g.userData.aceM) : local;
+      prim(s, m, mat, mat && mat.map ? { tex: true } : undefined);
+      if (s.type === "PlaneGeometry") textsOf(o, m, mat);
+    } else obb(o, local, mat);
+  });
+
+  // Doors, seats, spawns, cabinets and tables
+  const yawQ = f => r3(f || 0);
+  const doors = (R.doors || []).map(d => ({ to: d.to, id: d.id, label: d.label || d.to, open: d.open !== false,
+    p: [r3(d.x), 0, r3(d.z)], yaw: yawQ(d.facing), arrive: d.arrive ? { p: [r3(d.arrive.x), 0, r3(d.arrive.z)], yaw: yawQ(d.arrive.facing) } : null }));
+  const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));
+  const uses = [];
+  for (const u of R.uses || []) {
+    const out = { p: [r3(u.x), 0, r3(u.z)], r: r3(u.r || 1.6), label: u.label || "Use" };
+    if (u.facing != null) out.yaw = yawQ(u.facing);
+    // run it with launching and panels caught, to learn what game or casino table it opens
+    window.__aceLaunch = null;
+    const before = new Set(document.querySelectorAll("iframe"));
+    try { if (u.onUse && /Play|Sit|table|machine/i.test(out.label)) u.onUse(); } catch { /* a use that needs more than a click */ }
+    if (window.__aceLaunch) out.game = window.__aceLaunch.game;
+    if (/slots/i.test(out.label) && !out.table) out.table = "casino-slots";
+    for (const f of document.querySelectorAll("iframe")) {
+      if (before.has(f)) continue;
+      const m = /[?&]t=([a-z0-9-]+)/.exec(f.getAttribute("src") || "");
+      if (m) out.table = m[1];
+    }
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    document.querySelectorAll(".panel .close, [data-close]").forEach(b => { try { b.click(); } catch { /* */ } });
+    uses.push(out);
+  }
+  const sp = (R.spawns || [])[0] || { x: 0, z: 0, facing: 0 };
+  const b = R.bounds;
+  return {
+    id, name, v, units: "metres",
+    bounds: { min: min.map(r3), max: max.map(r3) }, size: b ? { w: b.w, d: b.d, h: b.h } : null,
+    spawn: { p: [r3(sp.x), 0, r3(sp.z)], yaw: yawQ(sp.facing) },
+    shapes, texts, doors, seats, uses, lights,
+  };
+}
