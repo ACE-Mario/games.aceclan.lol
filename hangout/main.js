@@ -3,14 +3,14 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261209d";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211cg";
-import { dressLook } from "./look.js?v=20261211cg";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211sq";
+import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211he";
+const V = "20261211he2";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -66,11 +66,11 @@ setTier(settings.gfx);
 const store = Live.store;
 let look = (() => { try { return cleanLook(JSON.parse(store.get("ace-hangout-look") || "null") || randomLook()); } catch { return cleanLook(randomLook()); } })();
 const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
-const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false };
+const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false, seat: null };
 const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
-  areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockN: 0, hidden: new Set(), built: new Map(), area: null, R: null,
+  areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockSamples: [], hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), tables: [], socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
   links: new Map(), paused: false, hooks: { area: [], frame: [], state: [] },
@@ -123,7 +123,11 @@ const engine = {
   /** Put yourself somewhere in the room you're in (a cinema seat), facing a way, and maybe play an emote ("sit"). */
   teleport(area, p) {
     if (area !== S.area) return;
-    player.x = p.x; player.z = p.z; player.y = 0; player.vy = 0;
+    player.x = p.x; player.z = p.z; player.vy = 0;
+    // A seat (kit.seat passes its height): stand on whatever the seat stands on (a cinema step), and stay put in it even
+    // when it's inside a block (a sofa), until you walk off. Anything else lands on the floor as before.
+    player.y = p.seat ? groundAt(p.x, p.z, Math.max(0, p.seat - 0.25)) : 0;
+    player.seat = p.seat ? { x: p.x, z: p.z } : null;
     if (p.facing !== undefined) { player.f = p.facing; cam.yaw = p.facing + Math.PI; }
     sendMove(true);
   },
@@ -456,6 +460,10 @@ const angleTo = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 function collide(x, z, y = player.y, stepUp = 0.04) {
   const R = S.R;
   if (!R) return [x, z];
+  if (player.seat) {                                      // sitting (see engine.teleport): seats can be inside a block
+    if (Math.hypot(x - player.seat.x, z - player.seat.z) < 0.02) return [x, z];
+    player.seat = null;                                   // walked off: bump into things again
+  }
   for (let pass = 0; pass < 3; pass++) {
     for (const b of R.blocks) {
       if (y + stepUp >= b.h) continue;                    // on top of it, or it's a step
@@ -796,8 +804,13 @@ function person(p) {
 function onState(s) {
   S.lastState = s;
   if (typeof s.now === "number") {                 // the server's clock, smoothed (a film's position is worked out from it)
+    // An update that waited (the page was busy building a room when it came in) reads the server's clock as behind,
+    // which put a late joiner's film seconds behind everyone else's. A late reading can only be too low, so keep the
+    // highest of the last few readings.
     const off = s.now - Date.now() / 1000;
-    S.clockOffset = S.clockN++ ? S.clockOffset + (off - S.clockOffset) * (Math.abs(off - S.clockOffset) > 2 ? 1 : 0.25) : off;
+    S.clockSamples.push(off);
+    if (S.clockSamples.length > 8) S.clockSamples.shift();
+    S.clockOffset = Math.max(...S.clockSamples);
   }
   if (S.R) S.R.states.forEach(fn => safe(fn, s));
   const ids = new Set();
