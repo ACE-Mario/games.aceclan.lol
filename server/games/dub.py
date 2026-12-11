@@ -556,6 +556,8 @@ class Dub(SeatedGame):
         if action == "clip_save_yt":
             return self._clip_save_yt(room, pid, data)
         if action == "clip_delete":
+            if self.in_game(s):
+                return "Delete clips in the lobby, between games."
             meta = load_clip(data.get("id"))
             if not meta:
                 return "That clip has gone already."
