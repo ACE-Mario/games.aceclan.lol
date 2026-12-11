@@ -53,6 +53,18 @@ r.fill(9, 0, 6, 13, 0, D - 4, "polished_deepslate")
 r.fill(10, 1, 6, 12, 1, D - 8, "red_carpet")
 
 # ---- Plaque niches (one per month) -----------------------------------------------------------------------------------
+# Slot 0 is this month (the west niche nearest the door), then east, then the next pair north: twelve months back.
+SLOT = {}
+for i, c in enumerate(sorted(BAYS, reverse=True)):
+    SLOT[(c, "east")], SLOT[(c, "west")] = 2 * i, 2 * i + 1
+
+
+def history_screen(feed, slot):
+    """Mark the screen just hung as a History Hall screen. ACE Link draws that month (or year) from the games server's
+    /api/hangout/lookup/history; an older plugin shows the room's live board on it instead."""
+    r.screens[-1].update(feed=feed, slot=slot)
+
+
 for c in BAYS:
     for x, out, face in ((WEST_IN, WEST_IN - 1, "east"), (EAST_IN, EAST_IN + 1, "west")):
         # carve the niche one block into the panelling
@@ -72,6 +84,7 @@ for c in BAYS:
             r.screen(x, 5, c + 1, facing="east", w=3, h=2, kind="screen")
         else:                          # frames run south from the top-left
             r.screen(x, 5, c - 1, facing="west", w=3, h=2, kind="screen")
+        history_screen("history-month", SLOT[(c, face)])
 
 # ---- Pillars and ceiling beams ---------------------------------------------------------------------------------------
 for z in PILLARS:
@@ -85,23 +98,23 @@ for x in (2, W - 3):
     r.fill(x, BEAM, 1, x, BEAM, D - 2, "stripped_dark_oak_log[axis=z]")
 
 # Coffers: a glowing panel and a hanging lantern in each bay of the ceiling.
+# The lanterns hang lower on chains so the light reaches the floor.
 for c in BAYS:
     for x in (6, 11, 16):
         r.set(x, CEIL, c, "pearlescent_froglight" if x == 11 else "ochre_froglight")
-        r.set(x, BEAM, c, "lantern[hanging=true]")
+        r.fill(x, BEAM - 1, c, x, BEAM, c, "iron_chain[axis=y]")
+        r.set(x, BEAM - 2, c, "lantern[hanging=true]")
 for z in (4, D - 6):
     for x in (6, 11, 16):
         r.set(x, CEIL, z, "ochre_froglight")
         r.set(x, BEAM, z, "lantern[hanging=true]")
 
 # ---- Chart ribbons -------------------------------------------------------------------------------------------------
-# A stepped line along each wall's dark band, like the web room's month-by-month ribbons (shapes only, made up).
-WIN = [7, 7, 8, 8, 7, 8, 8, 8, 7, 7, 8, 7, 8, 8]
-GAMES = [7, 8, 8, 7, 7, 7, 8, 8, 8, 7, 8, 8, 7, 7]
+# The web room's two ribbon colours as a straight inlay along each wall's dark band (green west = win rate, blue
+# east = games). The real numbers are on the plaques, so the ribbon doesn't pretend to be a chart.
 for z in range(2, D - 2):
-    seg = (z - 2) // 4
-    r.set(WEST_IN, WIN[seg % len(WIN)], z, "lime_concrete")
-    r.set(EAST_IN, GAMES[seg % len(GAMES)], z, "light_blue_concrete")
+    r.set(WEST_IN, 8, z, "lime_concrete")
+    r.set(EAST_IN, 8, z, "light_blue_concrete")
 
 # ---- Year gate ------------------------------------------------------------------------------------------------------
 for x1, x2 in ((1, 3), (W - 4, W - 2)):
@@ -115,18 +128,19 @@ for z in (GATE - 1, GATE, GATE + 1):
     r.set(W - 5, 8, z, "polished_blackstone_brick_stairs[facing=east,half=top]")
     r.set(5, 8, z, "polished_blackstone_brick_slab[type=top]")
     r.set(W - 6, 8, z, "polished_blackstone_brick_slab[type=top]")
-# gold keystones and trim
+# gold trim
 for z in (GATE - 1, GATE + 1):
-    r.set(DOOR_AT, 9, z, "gold_block")
     for x in (3, W - 4):
         r.set(x, 4, z, "gilded_blackstone")
 # banners on both faces (the #yearinlol banners)
 for z, f in ((GATE + 2, "south"), (GATE - 2, "north")):
     for x, colour in ((6, "red"), (W - 7, "red")):
         r.set(x, 9, z, f"{colour}_wall_banner[facing={f}]")
-# a live screen on each face of the gate
-r.screen(DOOR_AT - 1, BEAM, GATE + 2, facing="south", w=3, h=1, kind="screen")
-r.screen(DOOR_AT + 1, BEAM, GATE - 2, facing="north", w=3, h=1, kind="screen")
+# a year board on each face of the gate: this year coming from the door, last year coming back from the dais
+r.screen(DOOR_AT - 2, BEAM, GATE + 2, facing="south", w=5, h=2, kind="screen")
+history_screen("history-year", 0)
+r.screen(DOOR_AT + 2, BEAM, GATE - 2, facing="north", w=5, h=2, kind="screen")
+history_screen("history-year", 1)
 # lanterns standing on the gate's bases
 for z in (GATE - 2, GATE + 2):
     for x in (2, W - 3):
@@ -178,12 +192,29 @@ for x in (5, W - 6):
     r.set(x, 2, D - 5, "polished_deepslate_wall")
     r.set(x, 3, D - 5, "lantern[hanging=false]")
 
+# ---- Fill light ------------------------------------------------------------------------------------------------------
+# Invisible light blocks a little over head height, so the gallery is evenly lit like the web room (no dark aisles).
+for z in range(3, D - 2, 3):
+    for x in (4, 8, 11, 14, 18):
+        if r.get(x, 3, z) == "minecraft:air":
+            r.set(x, 3, z, "light[level=15]")
+
 r.door("south", at=DOOR_AT, to="hallway", frame="polished_blackstone_bricks")
-# the door goes through the panelling too, framed on the inside
-r.clear(DOOR_AT - 1, 1, D - 2, DOOR_AT + 1, 4, D - 2)
-r.fill(DOOR_AT - 2, 1, D - 2, DOOR_AT - 2, 5, D - 2, "polished_blackstone_bricks")
-r.fill(DOOR_AT + 2, 1, D - 2, DOOR_AT + 2, 5, D - 2, "polished_blackstone_bricks")
-r.fill(DOOR_AT - 1, 5, D - 2, DOOR_AT + 1, 5, D - 2, "polished_blackstone_bricks")
-r.set(DOOR_AT, 6, D - 2, "gold_block")
+# The doorway is a recess through the panelling with tall closed doors at the back, so it never opens onto the sky
+# outside the room. Stepping into the recess takes you to the Hallway. The recess runs up to y 6 so the plugin's
+# "Hallway" label (about 5.3 up, just inside the door) sits on the dark door frame instead of inside the panelling.
+r.clear(DOOR_AT - 1, 1, D - 2, DOOR_AT + 1, 6, D - 2)
+r.fill(DOOR_AT - 2, 1, D - 2, DOOR_AT - 2, 6, D - 2, "polished_blackstone_bricks")
+r.fill(DOOR_AT + 2, 1, D - 2, DOOR_AT + 2, 6, D - 2, "polished_blackstone_bricks")
+r.fill(DOOR_AT - 2, 7, D - 2, DOOR_AT + 2, 7, D - 2, "polished_blackstone_bricks")
+r.set(DOOR_AT, 7, D - 2, "gold_block")
+for x, hinge in ((DOOR_AT - 1, "left"), (DOOR_AT + 1, "right")):
+    r.set(x, 1, D - 1, f"iron_door[facing=north,half=lower,hinge={hinge},open=false]")
+    r.set(x, 2, D - 1, f"iron_door[facing=north,half=upper,hinge={hinge},open=false]")
+r.fill(DOOR_AT, 1, D - 1, DOOR_AT, 2, D - 1, "polished_blackstone_bricks")
+r.fill(DOOR_AT - 1, 3, D - 1, DOOR_AT + 1, 4, D - 1, "polished_blackstone_bricks")
+r.set(DOOR_AT, 3, D - 1, "gold_block")
+for x in (DOOR_AT - 1, DOOR_AT + 1):
+    r.set(x, 6, D - 2, "lantern[hanging=true]")      # hanging from the lintel, either side of the door label
 r.spawn(DOOR_AT, 1, D - 5, facing="north")
 r.save()
