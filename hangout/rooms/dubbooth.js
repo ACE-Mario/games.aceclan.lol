@@ -150,7 +150,7 @@ export default {
     dl.renderOrder = 2;
     doorLeaf.add(dl);
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, 0.06), steel);
-    handle.position.set(-(DOOR.x1 - DOOR.x0) / 2 + 0.12, 1.1, 0.05);
+    handle.position.set(-(DOOR.x1 - DOOR.x0) / 2 + 0.12, 1.1, 0.03);           // on the glass
     doorLeaf.add(handle);
     for (const yy of [0.05, GLASS_TOP - 0.05]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(DOOR.x1 - DOOR.x0 + 0.1, 0.06, 0.06), steel);
@@ -941,9 +941,9 @@ function listeningBar(kit, x, z) {
     kit.cyl({ x: x + dx, z: z - 0.05, y: 1.11, r: 0.07, h: 0.02, color: "#1e1410", shadow: false });
     kit.cyl({ x: x + dx, z: z - 0.05, y: 1.13, r: 0.015, h: 0.28, color: "#1e1410", shadow: false });
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 6, 16, Math.PI), kit.mat("#2b2b33"));
-    band.position.set(x + dx, 1.42, z - 0.05);
+    band.position.set(x + dx, 1.33, z - 0.05);                    // resting on the stand's post (it floated above it)
     kit.add(band);
-    for (const s of [-1, 1]) kit.box({ x: x + dx + s * 0.1, z: z - 0.05, y: 1.28, w: 0.05, d: 0.1, h: 0.12, color: "#3a3230", shadow: false });
+    for (const s of [-1, 1]) kit.box({ x: x + dx + s * 0.1, z: z - 0.05, y: 1.2, w: 0.05, d: 0.1, h: 0.12, color: "#3a3230", shadow: false });
   }
   // a shelf of records on the wall above
   kit.box({ x, z: SOUTH - 0.14, y: 1.9, w: 3.6, d: 0.28, h: 0.04, material: dark });
@@ -999,7 +999,7 @@ function micStand(kit, x, z, i, steel) {
   // the boom: from the clutch out towards the dubber (+z) and up a little
   const boom = add(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 8), steel, 0, 1.56, 0.26, Math.PI / 2 - 0.42);
   void boom;
-  add(new THREE.SphereGeometry(0.035, 10, 8), black, 0, 1.43, -0.12);                         // counterweight
+  add(new THREE.SphereGeometry(0.035, 10, 8), black, 0, 1.43, -0.04);                         // counterweight, on the boom's back end
   // the mic, hanging in a shock mount, grille towards the dubber
   const mount = add(new THREE.TorusGeometry(0.065, 0.008, 6, 20), steel, 0, 1.68, 0.48, Math.PI / 2);
   void mount;
