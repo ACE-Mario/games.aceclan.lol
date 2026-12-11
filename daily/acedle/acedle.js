@@ -895,7 +895,10 @@
 
     function tick() {
       const s = Math.max(0, Math.round((NEXT - Date.now()) / 1000));
-      if (!s) { $("countdown").innerHTML = `A new ACEdle is out! <a href="">Play it</a>`; return; }
+      if (!s) {                                      // in Discord a reload loses the call (Discord takes one hello per launch)
+        $("countdown").innerHTML = ACT ? "A new ACEdle is out! Close ACEdle and open it again to play it." : `A new ACEdle is out! <a href="">Play it</a>`;
+        return;
+      }
       $("countdown").textContent = `Next ACEdle in ${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s`;
       setTimeout(tick, 1000);
     }
