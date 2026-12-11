@@ -25,6 +25,7 @@ that a Roblox ScreenGui or a Minecraft chest can draw without knowing anything a
 Card colours: red, black, back (face down), gold, blue, green, purple, grey. Everything is plain text so it works
 in a chest's item names too. A game missing from BUILDERS still gets a menu with its log (read-only).
 """
+import re
 import time
 
 MENU_GAMES = ["poker", "trivia", "bigboard", "summit", "crown", "bingo",
@@ -805,6 +806,10 @@ BUILDERS = {
     "crown": seated(_crown), "bingo": _bingo, "holdem": _holdem, "blackjack": _blackjack, "roulette": _roulette,
     "wheel": _wheel, "baccarat": _baccarat, "craps": _craps, "slots": _slots, "videopoker": _videopoker,
 }
+# A status line that means "it's on you now": outside servers use menu["turn"] to call the player back to the game
+# (a sound and a flashing button on Roblox) when they've closed the menu to walk around.
+YOUR_MOVE = re.compile(r"^(Your turn|Pick a clue|You buzzed|Buzzers open|Answer now|Place your bets|You're the shooter"
+                       r"|Final wager|Final answer|Double Down! Make)", re.I)
 TITLES = {"poker": "Ace Poker Night", "trivia": "Clan Trivia", "bigboard": "ACE Big Board", "summit": "ACE Summit",
           "crown": "ACE Crown Quest", "bingo": "ACE Bingo"}
 
@@ -822,4 +827,5 @@ def build(p):
     if m.get("timer") is not None:
         m["timer"] = round(float(m["timer"]), 1)
     m["at"] = round(time.time(), 2)
+    m["turn"] = bool(YOUR_MOVE.match(str(m.get("sub") or "")))
     return m
