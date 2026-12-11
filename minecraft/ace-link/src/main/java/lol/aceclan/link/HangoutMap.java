@@ -484,6 +484,7 @@ final class HangoutMap {
         if (!ready()) return;
         long now = System.currentTimeMillis();
         if (Bukkit.getCurrentTick() % 60 == 0 && art.hasLive()) refreshScreens();
+        if (now - historyAsked > (art.history == null ? 60_000 : 15 * 60_000) && art.wantsHistory()) askHistory(now);
         if (Bukkit.getCurrentTick() % 4 == 0) for (Player p : world.getPlayers()) {
             Long cool = doorCool.get(p.getUniqueId());
             if (cool != null && cool > now) continue;
@@ -590,6 +591,22 @@ final class HangoutMap {
     private static double round(double v) { return Math.round(v * 100) / 100.0; }
 
     void tables(JsonArray t) { lastTables = t; }
+
+    private long historyAsked = 0;
+
+    /** The clan's League history for the History Hall's plaques (the games server keeps it for an hour). */
+    private void askHistory(long now) {
+        historyAsked = now;
+        HttpRequest req = HttpRequest.newBuilder(URI.create(plugin.url() + "/api/hangout/lookup/history")).timeout(Duration.ofSeconds(20))
+                .header("User-Agent", "ACE-Link").GET().build();
+        plugin.http().sendAsync(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).whenComplete((res, err) -> {
+            if (err != null || res == null || res.statusCode() != 200) return;
+            try {
+                JsonObject h = JsonParser.parseString(res.body()).getAsJsonObject();
+                Bukkit.getScheduler().runTask(plugin, () -> art.history(h));   // {"building": true} is ignored: asked again in a minute
+            } catch (RuntimeException ignored) { }
+        });
+    }
 
     /** Live screens: who's in each room (from every world, Minecraft too) and the live tables. */
     private void refreshScreens() {
