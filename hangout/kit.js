@@ -5,7 +5,7 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
 import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
-import { makeDecor } from "./decor.js?v=20261211cg";
+import { makeDecor } from "./decor.js?v=20261211sq";
 
 const loader = new THREE.TextureLoader();
 let gltfLoader = null;
@@ -503,7 +503,7 @@ export function makeKit(engine, area) {
       const sit = () => {
         const who = kit.people().find(o => Math.hypot(o.x - st.x, o.z - st.z) < 0.3);
         if (who) { kit.toast(`${who.name || "Someone"} is sitting there.`); return; }
-        kit.teleport({ x: st.x, z: st.z, facing: st.facing });
+        kit.teleport({ x: st.x, z: st.z, facing: st.facing, seat: st.h });
         setTimeout(() => kit.emote("sit"), 30);
       };
       const go = () => (p.onUse ? p.onUse(kit) : sit());
