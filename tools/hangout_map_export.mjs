@@ -95,13 +95,22 @@ await page.evaluate(() => {
   };
   // Words drawn on canvases (signs, plaques, screens)
   const fill = CanvasRenderingContext2D.prototype.fillText;
+  // Roblox (and Minecraft servers) don't allow off-site links anywhere, pictures included: words that are or name a
+  // website, app or social site are left off every exported picture (the web Hangout itself is unchanged).
+  const LINK = /(https?:|www\.|\.(com|lol|gg|net|org|io|tv|co|app|me)\b|aceclan|discord|youtube|youtu\.be|twitch|twitter|facebook|guilded|tiktok|instagram|reddit|steam)/i;
   CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
     const c = this.canvas;
+    if (LINK.test(String(text))) { (c.__aceLinks ||= []).push(String(text)); return; }
     if (c) {
       const t = String(text).trim();
       if (t) (c.__aceTexts ||= []).push({ t, y, size: parseFloat(this.font) || 12, colour: typeof this.fillStyle === "string" ? this.fillStyle : null });
     }
     return fill.call(this, text, x, y, ...rest);
+  };
+  const stroke = CanvasRenderingContext2D.prototype.strokeText;
+  CanvasRenderingContext2D.prototype.strokeText = function (text, ...rest) {
+    if (LINK.test(String(text))) return;
+    return stroke.call(this, text, ...rest);
   };
   // What a cabinet or table opens, when its "use" runs
   window.__aceLaunch = null;
