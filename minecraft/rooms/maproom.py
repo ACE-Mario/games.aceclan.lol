@@ -38,8 +38,12 @@ for x in (1, W - 2):
     r.fill(x, H - 2, 1, x, H - 2, D - 2, "stripped_dark_oak_log[axis=z]")
 for z in (1, D - 2):
     r.fill(1, H - 2, z, W - 2, H - 2, z, "stripped_dark_oak_log[axis=x]")
+for (x, z) in ((1, 1), (W - 2, 1), (1, D - 2), (W - 2, D - 2)):  # corner posts (closes the 1-block nooks there)
+    r.fill(x, 1, z, x, H - 3, z, "stripped_dark_oak_log[axis=y]")
 for x in PX:
     for z in (1, D - 2):
+        if z == D - 2 and x in (14, 26):                  # the map drawers stand here on the south wall
+            continue
         r.fill(x, 1, z, x, H - 3, z, "stripped_dark_oak_log[axis=y]")
 
 
@@ -63,7 +67,7 @@ r.fill(16, 4, 1, 16, 7, 1, "stripped_dark_oak_log[axis=y]")
 r.fill(23, 4, 1, 23, 7, 1, "stripped_dark_oak_log[axis=y]")
 r.clear(17, 4, 1, 22, 7, 1)                                # the screen hangs on the wall itself
 r.screen(17, 7, 1, facing="south", w=6, h=4, kind="screen")
-r.text(MID, 9, 2, "THE MAP ROOM", facing="south", size=0.7, colour="#e9c46a")
+r.text(MID, 9, 1, "THE MAP ROOM", facing="south", size=0.7, colour="#e9c46a")
 r.fill(15, 1, 2, 25, 1, 2, "dark_oak_stairs[facing=north,half=top]")
 for x in (16, 19, 21, 24):
     r.set(x, 2, 2, "candle[candles=3,lit=true]")
@@ -81,7 +85,7 @@ for z0, z1 in ((2, 5), (7, 11), (13, 17), (19, 23), (25, 29), (31, 34)):
 for z in PZ:
     sconce(2, z, "west")
     sconce(W - 3, z, "east")
-for x in PX:
+for x in (8, 32):                                          # 14 and 26 have tall lanterns by the board
     sconce(x, 2, "north")
 r.fill(2, 2, 9, 2, 6, 9, "ladder[facing=east]")
 
@@ -152,6 +156,12 @@ r.set(W - 2, 7, 32, "blue_wall_banner[facing=west]")
 # ---- South wall: the door, map drawers either side ------------------------------------------------------------------
 r.door("south", at=MID, to="hallway", frame="stripped_dark_oak_log[axis=y]")
 r.fill(MID - 1, 5, D - 1, MID + 1, 5, D - 1, "stripped_dark_oak_log[axis=x]")
+# The doorway is the room's outer edge, so an open hole would look straight out at the empty sky. Hang a heavy dark drape
+# in it instead, with red curtains drawn back either side: walking into it still takes you to the Hallway (the plugin
+# goes by how close you are to the doorway), and the 2 blocks inside stay clear.
+r.fill(MID - 1, 1, D - 1, MID + 1, 4, D - 1, "black_wool")
+for x in (MID - 1, MID + 1):
+    r.set(x, 4, D - 2, "red_wall_banner[facing=north]")
 for x0, x1 in ((13, 17), (23, 27)):
     r.fill(x0, 1, D - 2, x1, 3, D - 2, "stripped_spruce_wood")
     r.fill(x0, 1, D - 3, x1, 3, D - 3, "spruce_trapdoor[facing=north,open=true]")
@@ -254,7 +264,7 @@ for (dx, y, dz), b in GLOBE.items():
 
 
 def chandelier(x, z):
-    r.fill(x, 8, z, x, H - 3, z, "iron_chain[axis=y]")
+    r.fill(x, 8, z, x, H - 2, z, "iron_chain[axis=y]")
     r.set(x, 7, z, "dark_oak_fence[north=true,south=true,east=true,west=true]")
     for dx, dz, sides in ((1, 0, "west=true"), (-1, 0, "east=true"), (0, 1, "north=true"), (0, -1, "south=true")):
         r.set(x + dx * 2, 7, z + dz * 2, "dark_oak_fence[" + sides + "]")
@@ -270,11 +280,13 @@ chandelier(MID + 4, (TZ0 + TZ1) // 2)
 chandelier(6, 27)
 chandelier(34, 29)
 
-# soft fill light (invisible light blocks up in the rafters)
-for x in range(5, W - 4, 8):
-    for z in range(4, D - 3, 8):
-        if r.get(x, 9, z).endswith("air"):
-            r.set(x, 9, z, "light[level=11]")
+# soft fill light: invisible light blocks just over head height, so no corner of the floor is darker than 8 (candle-lit,
+# not gloomy). Skipped where something's already there.
+for x in range(3, W - 2, 5):
+    for z in range(3, D - 2, 5):
+        y = 3 if r.get(x, 3, z).endswith("air") else 6
+        if r.get(x, y, z).endswith("air"):
+            r.set(x, y, z, "light[level=14]")
 
 r.spawn(MID, 1, D - 6, facing="north")
 r.save()
