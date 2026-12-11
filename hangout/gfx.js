@@ -141,7 +141,7 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     const lights = [];
     R.root.traverse(o => { if ((o.isPointLight || o.isSpotLight) && !o.userData.gfxSkip) lights.push(o); });
     lights.sort((a, b) => (b.userData.important ? 1 : 0) - (a.userData.important ? 1 : 0) || b.intensity * (b.distance || 20) - a.intensity * (a.distance || 20));
-    lights.forEach((l, i) => { l.visible = i < T.lights; });
+    lights.forEach((l, i) => { l.visible = i < T.lights; l.userData.gfxOff = !l.visible; });   // gfxOff: the map export keeps them
     if (T.probe) capture(R);
     else { scene.environment = null; }
     shadowDirty = 3;
