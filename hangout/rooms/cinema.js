@@ -8,7 +8,7 @@
 // the very back, a candy bar with popcorn and choc tops on the right, a lit Now Showing case by the door (E to choose
 // what's on), film posters on the walls and up-lights on wooden pillars that fade down when the film starts.
 // On the right-hand wall: the bingo board (cinema-bingo.js), an ACE Bingo card Jerry switches on.
-import { SharedScreen } from "../screen.js?v=20261211rc";
+import { SharedScreen } from "../screen.js?v=20261211cvp";
 import { bingoBoard } from "./cinema-bingo.js?v=20261211cin";
 
 // ?export=1 is the Roblox/Minecraft map export: nothing plays there, so the case by the door shows the clan's made-up

@@ -258,10 +258,13 @@ class Hangout:
                 return None
             if data.get("title") and item["kind"] in ("yt", "ytpc") and item["title"] in ("", "YouTube video"):
                 item["title"] = re.sub(r"\s+", " ", str(data["title"])).strip()[:90]
-            if not item["dur"]:
-                item["dur"] = round(_num(data.get("dur"), 0, 24 * 3600), 2)
-                if item["kind"] == "file" and cinema_lib and item["dur"]:
-                    cinema_lib.learn(item["src"], item["dur"])
+            dur = round(_num(data.get("dur"), 0, 24 * 3600), 2)
+            # A file's real length (from the browser) also corrects a stale one: a different video saved under the same
+            # name kept the old length, so "ended" was refused and the screen sat on the last frame for good.
+            if dur and (not item["dur"] or (item["kind"] == "file" and abs(dur - item["dur"]) > 2)):
+                item["dur"] = dur
+                if item["kind"] == "file" and cinema_lib:
+                    cinema_lib.learn(item["src"], dur)
         elif op == "clear":
             sc["queue"] = []
             start(0, False)

@@ -289,8 +289,10 @@ export class ChessSet {
   }
 
   tick(dt) {
+    const finished = [];
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const A = this.anims[i];
+      if (!A) continue;
       A.t += dt;
       const k = Math.min(1, A.t / A.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       if (A.kind === "move") {
@@ -302,9 +304,11 @@ export class ChessSet {
       if (k >= 1) {
         this.anims.splice(i, 1);
         if (A.kind === "fall") { A.g.scale.setScalar(this.s); this.pieceRoot.remove(A.g); }
-        if (A.done) A.done();
+        if (A.done) finished.push(A.done);
       }
     }
+    // after the loop: a done() can reset the board (setPosition empties anims), which broke the loop mid-way
+    finished.forEach(fn => fn());
     return this.anims.length > 0;
   }
 

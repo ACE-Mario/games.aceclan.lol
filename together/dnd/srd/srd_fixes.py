@@ -15,6 +15,12 @@ SPELL_CLASSES = {
     "Hunter's Mark": ["Ranger"],
     "Poison Spray": ["Druid", "Sorcerer", "Warlock", "Wizard"],
 }
+# Typos in the open data's action text that stop a monster's attack (or its Multiattack) from being read
+ACTION_TEXT = {
+    "Pit Fiend": [("Tail: Melee Weapon Attack: +14 to hit, reach 10ft., one target. Hit: 24 (3d1O + 8) bludgeoning damage.",
+                   "Tail +14 3d10+8 bludgeoning. reach 10 ft., one target. Hit: 24 (3d10 + 8) bludgeoning damage.")],
+    "Tarrasque": [("one with its tai l.", "one with its tail.")],
+}
 MAGIC_RARITY = {"Staff of Swarming Insects": "very rare"}
 # The gear pack prices ammunition by the piece but gave each piece the weight of a whole bundle.
 AMMO = {
@@ -34,6 +40,8 @@ def fix(data):
                 m["st"].update(v)
             else:
                 m[k] = v
+        for old, new in ACTION_TEXT.get(m["n"], []):
+            m["st"]["actions"] = m["st"]["actions"].replace(old, new)
     for s in data["spells"]:
         if s["n"] in SPELL_CLASSES:
             s["cls"] = SPELL_CLASSES[s["n"]]
