@@ -14,12 +14,20 @@
 //    img: "<sha1>.png" in hangout/export/img/ (max 512 px), on flat textured shapes (thinnest side < 0.15 m) and
 //    texts: the picture/sign/screen as it looks in the Hangout; face: [nx,ny,nz] room-local normal it shows on;
 //    kind: "sign" (words), "picture" (painting, poster, photo) or "screen" (redraws itself: live boards, cabinet screens)
+//    or "tile" (a repeating pattern: carpet, wallpaper; tile: [repeats along the shape's longer side, along the other],
+//    tileSize: [metres per tile, same order]; put it on as a repeating texture, not stretched)
+//    cut: 1 on a picture plate cut to a round or shaped outline (outside see-through): show only the picture, not the part
+//    live: what a live screen shows (e.g. {casino: "jackpot"}, from kit.canvas live), on texts and shapes
+//    part: 1 (with k2 "mesh") on boxes that together make up a model (sofas, chairs, plants, rails), one set per colour
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
 //    uses: [{p, r, label, game?, table?, felt?}],    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
 //                                                    game = cabinet game id, table = casino room code
 //    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
 // Tori, tubes and lathes (rings, ropes, cups) come out as short cylinders; capsules as cylinders, other solids as balls.
-// "mesh" is anything else (an extruded shape, a loaded model): its oriented bounding box.
+// Anything else (an extruded shape, a loaded furniture model) is cut into boxes
+// on a small grid (about 6 cm, see boxesOf()) so it keeps its outline instead of becoming one solid block; those
+// boxes are k "box" with k2 "mesh". A flat picture on such a shape (a stadium felt) keeps the biggest rectangle that
+// fits inside it, cropped from the picture, lying just on top. Soft floor shadows and see-through pictures are left out.
 // Merged furniture (kit batches, decor, studio sets) is split back into its boxes and cylinders by watching the
 // geometries as they're merged (see patch() below), so nothing is lost to merging.
 import { createRequire } from "module";
@@ -50,7 +58,8 @@ await page.evaluate(() => {
   // Torus, tube and lathe count too, so a batch with a chandelier ring or a velvet rope in it still splits into its parts
   // (they become short cylinders, see prim() in exportRoom) instead of one box the size of the whole batch.
   const PRIM = new Set(["BoxGeometry", "CylinderGeometry", "ConeGeometry", "IcosahedronGeometry", "SphereGeometry", "PlaneGeometry", "CircleGeometry",
-    "DodecahedronGeometry", "OctahedronGeometry", "TetrahedronGeometry", "CapsuleGeometry", "RingGeometry", "TorusGeometry", "TubeGeometry", "LatheGeometry"]);
+    "DodecahedronGeometry", "OctahedronGeometry", "TetrahedronGeometry", "CapsuleGeometry", "RingGeometry", "TorusGeometry", "TubeGeometry", "LatheGeometry",
+    "ExtrudeGeometry", "ShapeGeometry"]);
   const src = g => g.userData.aceSrc || (PRIM.has(g.type) ? { type: g.type, params: { ...g.parameters } } : null);
   const pending = [];
   window.__acePending = pending;
@@ -208,6 +217,9 @@ function exportRoom({ id, name, v }) {
   const H = window.hangout, { THREE } = H, R = H.room;
   const root = R.root;
   root.updateMatrixWorld(true);
+  // Animated screens are saved as one still: draw them all at the same moment, where the slow glows (PRESS START on
+  // the cabinets) are at full brightness, so no picture catches a screen half faded out.
+  for (const sc of R.screens || []) { try { sc.t = Math.PI / 4.4; sc.redraw(); } catch { /* */ } }
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const r3 = x => Math.round(x * 1000) / 1000;
   const r4 = x => Math.round(x * 10000) / 10000;
@@ -243,10 +255,10 @@ function exportRoom({ id, name, v }) {
   // A picture's PNG (max 512 px on the long side), once per image. Tiled textures (repeat > 1) and videos aren't pictures.
   const picKey = window.__acePicKey || (window.__acePicKey = new Map());
   const pics = {};
-  function pic(map) {
+  function pic(map, tiled) {
     const img = map && map.image;
     if (!img || (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement)) return null;
-    if (map.repeat && (map.repeat.x > 1.01 || map.repeat.y > 1.01)) return null;
+    if (!tiled && map.repeat && (map.repeat.x > 1.01 || map.repeat.y > 1.01)) return null;
     if (picKey.has(img)) { const k = picKey.get(img); if (k && !(k in pics) && window.__acePicUrl[k]) pics[k] = window.__acePicUrl[k]; return k; }
     let key = null;
     try {
@@ -316,9 +328,30 @@ function exportRoom({ id, name, v }) {
     if (!(s[0] > 0.004 && s[1] > 0.004 && s[2] > 0.004) && !(kind === "box")) return;
     if (s.some(x => !isFinite(x))) return;
     const o = { k: kind, p: [r3(P.x), r3(P.y), r3(P.z)], q: [r4(Q.x), r4(Q.y), r4(Q.z), r4(Q.w)], s: s.map(r3), ...look(mat), ...extra };
-    if (o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 && Math.max(...s) < 12) {
+    const plain = o.plain;
+    delete o.plain;
+    if (plain) {                     // a piece of a cut-up shape: its picture's colour, no picture
+      if (o.tc) o.c = o.tc;
+      delete o.tc; delete o.tex;
+    }
+    if (!plain && o.tex && clear(mat.map)) return;                // a see-through picture (an empty name plate)
+    if (!plain && o.tex && (kind === "box") && Math.min(...s) < 0.15 && Math.max(...s) >= 0.12 && Math.max(...s) < 12) {
       const k = pic(mat.map);
       if (k) { o.img = k; o.face = facing(s, plane); o.kind = kindOf(mat.map); }
+    }
+    // a repeating pattern (carpets, wallpaper, floorboards) on a flat floor or wall: the tile as a picture, and how many
+    // times it repeats across the shape's two long sides (tile: [along the wider side, along the other])
+    if (!plain && o.tex && !o.img && kind === "box" && Math.min(...s) < 0.15 && mat.map && mat.map.repeat &&
+      (mat.map.repeat.x > 1.01 || mat.map.repeat.y > 1.01)) {
+      const k = pic(mat.map, true);
+      if (k) {
+        o.img = k; o.face = facing(s, plane); o.kind = "tile";
+        const long = [...s].sort((a, b) => b - a);
+        // planes map u along their width (first size) and v along their height (second size)
+        const ru = mat.map.repeat.x, rv = mat.map.repeat.y;
+        o.tile = s[0] >= s[1] ? [r3(ru), r3(rv)] : [r3(rv), r3(ru)];
+        o.tileSize = [r3(long[0] / o.tile[0]), r3(long[1] / o.tile[1])];
+      }
     }
     if (kind === "cyl" && params.radiusBottom !== params.radiusTop) o.rt = r3(params.radiusTop / Math.max(params.radiusBottom, 1e-4));
     if (o.o === 1) delete o.o;
@@ -348,7 +381,19 @@ function exportRoom({ id, name, v }) {
     else if (t === "CapsuleGeometry") emit("cyl", m, { radiusTop: pa.radius, radiusBottom: pa.radius, height: (pa.height ?? pa.length ?? 1) + pa.radius * 2 }, mat, extra);
     else if (/^(Icosahedron|Sphere|Dodecahedron|Octahedron|Tetrahedron)Geometry$/.test(t)) emit("ball", m, { radius: pa.radius ?? 1 }, mat, extra);
     else if (t === "PlaneGeometry") emit("plane", m, pa, mat, extra);
-    else if (t === "CircleGeometry") emit("disc", m, pa, mat, extra);
+    else if (t === "CircleGeometry") disc(m, pa, mat, extra);
+    else if (t === "ExtrudeGeometry" || t === "ShapeGeometry") {
+      // rebuilt from its parameters (it may come from a merged batch) and cut into boxes; a flat shape with a picture
+      // also gets the picture on a plate cut to its outline
+      const geo = curGeo && curGeo.type === t ? curGeo
+        : t === "ExtrudeGeometry" ? new THREE.ExtrudeGeometry(pa.shapes, pa.options) : new THREE.ShapeGeometry(pa.shapes, pa.curveSegments);
+      boxesOf({ geometry: geo, material: mat }, m, mat, extra);
+      if (t === "ShapeGeometry" && mat && mat.map && !clear(mat.map)) {
+        const list = Array.isArray(pa.shapes) ? pa.shapes : [pa.shapes];
+        curGeo = geo;
+        for (const sh of list) if (sh && sh.extractPoints) cutPlate(m, mat, extra, sh.extractPoints(pa.curveSegments || 12).shape, 0.004);
+      }
+    }
     else if (t === "RingGeometry") emit("disc", m, { radius: pa.outerRadius }, mat, extra);
     else if (t === "TorusGeometry") {
       // a ring of short cylinders round the torus's circle (it lies in its own x-y plane)
@@ -374,15 +419,277 @@ function exportRoom({ id, name, v }) {
       }
     }
   }
-  function obb(mesh, m, mat) {
-    const g = mesh.geometry;
-    if (!g.boundingBox) g.computeBoundingBox();
-    const bb = g.boundingBox;
-    if (!bb || bb.isEmpty()) return;
-    const c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
-    const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
-    emit("box", mm, { width: Math.max(sz.x, 0.01), height: Math.max(sz.y, 0.01), depth: Math.max(sz.z, 0.01) }, mat, { k2: "mesh" });
-    shapes[shapes.length - 1].k = "mesh";
+  // The geometry prim() is working on right now (for its UVs: a shaped felt's picture is cut to the shape)
+  let curGeo = null;
+  // Texture UVs of points in a geometry's own space, from its uv attribute (UVs that are a flat linear map of x, y,
+  // as shape felts and circles have): fitted from three of its points.
+  function uvMap(g) {
+    const P0 = g && g.attributes.position, U = g && g.attributes.uv;
+    if (!P0 || !U || P0.count < 3) return null;
+    const pt = i => [P0.getX(i), P0.getY(i), U.getX(i), U.getY(i)];
+    const a = pt(0);
+    let b = null, c = null;
+    for (let i = 1; i < P0.count && !c; i++) {
+      const p = pt(i);
+      if (!b) { if (Math.hypot(p[0] - a[0], p[1] - a[1]) > 1e-4) b = p; continue; }
+      if (Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) > 1e-5) c = p;
+    }
+    if (!c) return null;
+    // u = A x + B y + C (and v the same) through a, b, c
+    const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    const solve = j => {
+      const A = ((b[j] - a[j]) * (c[1] - a[1]) - (c[j] - a[j]) * (b[1] - a[1])) / det;
+      const B = ((c[j] - a[j]) * (b[0] - a[0]) - (b[j] - a[j]) * (c[0] - a[0])) / det;
+      return [A, B, a[j] - A * a[0] - B * a[1]];
+    };
+    const su = solve(2), sv = solve(3);
+    return { Au: su[0], Bu: su[1], Cu: su[2], Av: sv[0], Bv: sv[1], Cv: sv[2] };
+  }
+  // A thin picture-only plate over a flat shape (lying in its local xy plane, facing +z): the whole picture (UV 0..1,
+  // where the web Hangout draws it), upright (top = the plate's +y), with everything outside the outline see-through.
+  // It carries cut: 1, meaning "show only the picture, not the part under it".
+  function cutPlate(m, mat, extra, pts, lift) {
+    const f = uvMap(curGeo), img = mat && mat.map && mat.map.image;
+    if (!f || !img || Math.abs(f.Au) < 1e-6 || Math.abs(f.Bv) < 1e-6) return;
+    if (Math.abs(f.Bu) > 1e-4 * Math.abs(f.Au) || Math.abs(f.Av) > 1e-4 * Math.abs(f.Bv)) return;   // turned pictures: not handled
+    const xa = (0 - f.Cu) / f.Au, xb = (1 - f.Cu) / f.Au, ya = (0 - f.Cv) / f.Bv, yb = (1 - f.Cv) / f.Bv;
+    const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb);
+    const w = x1 - x0, h = y1 - y0;
+    m.decompose(P, Q, S);
+    if (!(w * S.x > 0.05 && h * S.y > 0.05 && w * S.x < 12 && h * S.y < 12)) return;
+    const IW = img.naturalWidth || img.width, IH = img.naturalHeight || img.height;
+    if (!(IW >= 8 && IH >= 8)) return;
+    const k0 = 512 / Math.max(w, h);
+    const CW = Math.max(8, Math.round(w * k0)), CH = Math.max(8, Math.round(h * k0));
+    const key = (pic(mat.map) || "?") + "|" + [x0, x1, y0, y1].map(v => v.toFixed(3)).join(",") + "|" + pts.length + "|" + pts.slice(0, 4).map(p => p.x.toFixed(2) + "," + p.y.toFixed(2)).join(";");
+    window.__aceCut ||= new Map();
+    let k = window.__aceCut.get(key);
+    if (k === undefined) {
+      k = null;
+      try {
+        const c = document.createElement("canvas");
+        c.width = CW; c.height = CH;
+        const g = c.getContext("2d");
+        const px = x => (x - x0) / w * CW, py = y => (y1 - y) / h * CH;
+        g.beginPath();
+        pts.forEach((p, i) => (i ? g.lineTo(px(p.x), py(p.y)) : g.moveTo(px(p.x), py(p.y))));
+        g.closePath();
+        g.clip();
+        // source pixel (sx, sy) -> UV -> shape x, y -> canvas pixel
+        const ax = CW / (IW * f.Au * w), cx = (-f.Cu / f.Au - x0) / w * CW;
+        const up = mat.map.flipY !== false;      // flipY: v = 1 is the top row of the image
+        const dy = (up ? 1 : -1) * CH / (IH * f.Bv * h);
+        const fy = up ? (y1 - (1 - f.Cv) / f.Bv) / h * CH : (y1 + f.Cv / f.Bv) / h * CH;
+        g.setTransform(ax, 0, 0, dy, cx, fy);
+        g.drawImage(img, 0, 0, IW, IH);
+        k = "@c" + (window.__aceCut.size + 1);
+        window.__acePicUrl ||= {};
+        window.__acePicUrl[k] = c.toDataURL("image/png");
+      } catch { k = null; }
+      window.__aceCut.set(key, k);
+    }
+    if (!k) return;
+    pics[k] = window.__acePicUrl[k];
+    const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, lift));
+    const n = shapes.length;
+    emit("plane", mm, { width: w, height: h }, mat, extra);
+    if (shapes.length > n) {
+      const o = shapes[shapes.length - 1];
+      o.img = k; o.cut = 1; o.kind = "picture";
+      o.face = facing([w, h, 0.02], true);
+    }
+  }
+  // A circle; with a picture on it (the money wheel, dartboards, clocks) the picture goes on a plate cut round
+  function disc(m, pa, mat, extra) {
+    emit("disc", m, pa, mat, extra);
+    if (!(mat && mat.map)) return;
+    const o = shapes[shapes.length - 1];
+    if (o && o.tc) { o.c = o.tc; delete o.tc; delete o.tex; }
+    const r = pa.radius || 1, n = 48, s0 = pa.thetaStart || 0, len = pa.thetaLength ?? Math.PI * 2;
+    const pts = [];
+    if (len < Math.PI * 2 - 1e-3) pts.push({ x: 0, y: 0 });
+    for (let i = 0; i <= n; i++) { const a = s0 + len * i / n; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); }
+    cutPlate(m, mat, extra, pts, 0.012);
+  }
+  // A picture that's (almost) fully see-through right now: nothing to show
+  const clearCache = window.__aceClear || (window.__aceClear = new Map());
+  function clear(map) {
+    const img = map && map.image;
+    if (!img || (typeof HTMLVideoElement !== "undefined" && img instanceof HTMLVideoElement)) return false;
+    if (clearCache.has(img) && !(img instanceof HTMLCanvasElement)) return clearCache.get(img);
+    let out = false;
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 32;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 32, 32);
+      const d = g.getImageData(0, 0, 32, 32).data;
+      let mx = 0;
+      for (let i = 3; i < d.length; i += 4) mx = Math.max(mx, d[i]);
+      out = mx < 12;
+    } catch { out = false; }
+    clearCache.set(img, out);
+    return out;
+  }
+  // A picture cut down to part of itself (u0..u1, v0..v1 of its texture), as its own PNG
+  function picCrop(map, u0, u1, v0, v1) {
+    const img = map && map.image;
+    if (!img) return null;
+    try {
+      const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+      // texture v runs bottom-up when flipY (the default), and pic() keeps pictures upright
+      const top = map.flipY === false ? v0 : 1 - v1, bot = map.flipY === false ? v1 : 1 - v0;
+      const sx = Math.max(0, u0 * w0), sy = Math.max(0, top * h0), sw = Math.min(w0, (u1 - u0) * w0), sh = Math.min(h0, (bot - top) * h0);
+      if (sw < 4 || sh < 4) return null;
+      const k = Math.min(1, 512 / Math.max(sw, sh));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+      const g = c.getContext("2d");
+      if (map.flipY === false) { g.translate(0, c.height); g.scale(1, -1); }
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      window.__acePicUrl ||= {};
+      const key = "@c" + Object.keys(window.__acePicUrl).length;
+      window.__acePicUrl[key] = c.toDataURL("image/png");
+      pics[key] = window.__acePicUrl[key];
+      return key;
+    } catch { return null; }
+  }
+  // Anything that isn't a box, cylinder or ball: cut it into boxes on a grid of about `cell` metres (inside filled in,
+  // open sides like a bookcase's shelves stay open), so a sofa looks like a sofa and a ring stays a ring.
+  function boxesOf(mesh, m, matIn, extraIn) {
+    const g = mesh.geometry, pos = g.attributes.position;
+    if (!pos) return;
+    const mats = Array.isArray(matIn) ? matIn : [matIn];
+    const idx = g.index;
+    const total = idx ? idx.count : pos.count;
+    const start0 = g.drawRange.start, end0 = Math.min(total, g.drawRange.start + g.drawRange.count);
+    const groups = g.groups && g.groups.length && Array.isArray(matIn)
+      ? g.groups.map(x => ({ s: Math.max(start0, x.start), e: Math.min(end0, x.start + x.count), mat: mats[x.materialIndex ?? 0] }))
+      : [{ s: start0, e: end0, mat: mats[0] }];
+    m.decompose(P, Q, S);
+    const sc = [Math.abs(S.x), Math.abs(S.y), Math.abs(S.z)];
+    const V = i => [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    for (const grp of groups) {
+      const mat = grp.mat;
+      if (!mat || mat.visible === false || mat.opacity === 0) continue;
+      const tris = [];
+      for (let t = grp.s; t + 2 < grp.e; t += 3) tris.push([0, 1, 2].map(k => V(idx ? idx.getX(t + k) : t + k)));
+      if (!tris.length) continue;
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const tri of tris) for (const v of tri) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], v[i]); hi[i] = Math.max(hi[i], v[i]); }
+      const lsz = [0, 1, 2].map(i => Math.max(hi[i] - lo[i], 1e-4));
+      const tex = mat.map && mat.map.image && !clear(mat.map) ? mat.map : null;
+      const flat = tex && Math.min(...lsz.map((x, i) => x * sc[i])) < 0.15;
+      let cell = 0.06, boxes = null, n = null, grid = null;
+      for (let tries = 0; tries < 4; tries++, cell *= 1.6) {
+        n = [0, 1, 2].map(i => Math.max(1, Math.min(48, Math.round(lsz[i] * sc[i] / cell))));
+        grid = new Uint8Array(n[0] * n[1] * n[2]);
+        const at = (x, y, z) => (y * n[2] + z) * n[0] + x;
+        const gc = v => [0, 1, 2].map(i => (v[i] - lo[i]) / lsz[i] * n[i]);
+        const cl = (x, i) => Math.max(0, Math.min(n[i] - 1, Math.floor(x)));
+        for (const tri of tris) {
+          const [a, b, c] = tri.map(gc);
+          const len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+          const k = Math.max(1, Math.ceil(Math.max(len(a, b), len(b, c), len(a, c)) * 2));
+          for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
+            const u = i / k, w = j / k;
+            grid[at(cl(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w, 0), cl(a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w, 1), cl(a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w, 2))] = 1;
+          }
+        }
+        // fill the inside: everything the outside can't reach
+        const out = new Uint8Array(grid.length), stack = [];
+        for (let x = 0; x < n[0]; x++) for (let y = 0; y < n[1]; y++) for (let z = 0; z < n[2]; z++) {
+          if (x && y && z && x < n[0] - 1 && y < n[1] - 1 && z < n[2] - 1) continue;
+          const i = at(x, y, z);
+          if (!grid[i] && !out[i]) { out[i] = 1; stack.push([x, y, z]); }
+        }
+        while (stack.length) {
+          const [x, y, z] = stack.pop();
+          for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+            const X = x + dx, Y = y + dy, Z = z + dz;
+            if (X < 0 || Y < 0 || Z < 0 || X >= n[0] || Y >= n[1] || Z >= n[2]) continue;
+            const i = at(X, Y, Z);
+            if (!grid[i] && !out[i]) { out[i] = 1; stack.push([X, Y, Z]); }
+          }
+        }
+        for (let i = 0; i < grid.length; i++) if (!out[i]) grid[i] = 1;
+        // greedy merge into boxes: along x, then z, then y
+        const used = new Uint8Array(grid.length);
+        const free = (x, y, z) => grid[at(x, y, z)] && !used[at(x, y, z)];
+        boxes = [];
+        for (let y = 0; y < n[1]; y++) for (let z = 0; z < n[2]; z++) for (let x = 0; x < n[0]; x++) {
+          if (!free(x, y, z)) continue;
+          let w = 1; while (x + w < n[0] && free(x + w, y, z)) w++;
+          let d = 1; while (z + d < n[2] && [...Array(w).keys()].every(k => free(x + k, y, z + d))) d++;
+          let h = 1; while (y + h < n[1] && [...Array(w).keys()].every(k => [...Array(d).keys()].every(j => free(x + k, y + h, z + j)))) h++;
+          for (let yy = y; yy < y + h; yy++) for (let zz = z; zz < z + d; zz++) for (let xx = x; xx < x + w; xx++) used[at(xx, yy, zz)] = 1;
+          boxes.push([x, y, z, w, h, d]);
+        }
+        if (boxes.length <= 70) break;
+      }
+      const cs = [0, 1, 2].map(i => lsz[i] / n[i]);
+      const put = (c, size, extra) => {
+        const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(c[0], c[1], c[2]));
+        emit("box", mm, { width: Math.max(size[0], 1e-3), height: Math.max(size[1], 1e-3), depth: Math.max(size[2], 1e-3) }, mat, extra);
+      };
+      for (const [x, y, z, w, h, d] of boxes)
+        put([lo[0] + (x + w / 2) * cs[0], lo[1] + (y + h / 2) * cs[1], lo[2] + (z + d / 2) * cs[2]], [w * cs[0], h * cs[1], d * cs[2]], { ...extraIn, tex: undefined, k2: "mesh", part: 1, plain: true });
+      if (!flat) continue;
+      // a flat picture on a curved outline (a stadium felt): the biggest centred rectangle that's all inside it,
+      // its piece of the picture on top, if the texture lies straight on the shape
+      const thin = lsz.map((x, i) => x * sc[i]).indexOf(Math.min(...lsz.map((x, i) => x * sc[i])));
+      const [A, B] = [0, 1, 2].filter(i => i !== thin);
+      const uvA = g.attributes.uv;
+      if (!uvA) continue;
+      const fit = (getT) => {                    // t = k * coord + c along the best axis, if it fits within 1%
+        let best = null;
+        for (const ax of [A, B]) {
+          let sx = 0, st = 0, sxx = 0, sxt = 0, cnt = 0;
+          const pts = [];
+          for (let t = grp.s; t < grp.e; t++) { const i = idx ? idx.getX(t) : t; const x = V(i)[ax], tt = getT(i); pts.push([x, tt]); sx += x; st += tt; sxx += x * x; sxt += x * tt; cnt++; }
+          const den = cnt * sxx - sx * sx;
+          if (!cnt || Math.abs(den) < 1e-12) continue;
+          const k = (cnt * sxt - sx * st) / den, c0 = (st - k * sx) / cnt;
+          const err = Math.max(...pts.map(([x, tt]) => Math.abs(k * x + c0 - tt)));
+          if (err < 0.01 && Math.abs(k) > 1e-6 && (!best || err < best.err)) best = { ax, k, c0, err };
+        }
+        return best;
+      };
+      const fu = fit(i => uvA.getX(i)), fv = fit(i => uvA.getY(i));
+      if (!fu || !fv || fu.ax === fv.ax) continue;
+      // centred rectangle: grow both ways from the middle while every cell under it is filled (any layer)
+      const filled2 = (a, b) => { for (let t = 0; t < n[thin]; t++) { const c = [0, 0, 0]; c[A] = a; c[B] = b; c[thin] = t; if (grid[(c[1] * n[2] + c[2]) * n[0] + c[0]]) return true; } return false; };
+      const ca = (n[A] - 1) / 2, cb = (n[B] - 1) / 2;
+      let ra = 0, rb = 0, grew = true;
+      const okRect = (ra2, rb2) => {
+        for (let a = Math.ceil(ca - ra2); a <= Math.floor(ca + ra2); a++) for (let b = Math.ceil(cb - rb2); b <= Math.floor(cb + rb2); b++)
+          if (a < 0 || b < 0 || a >= n[A] || b >= n[B] || !filled2(a, b)) return false;
+        return true;
+      };
+      while (grew) {
+        grew = false;
+        if (okRect(ra + 1, rb)) { ra++; grew = true; }
+        if (okRect(ra, rb + 1)) { rb++; grew = true; }
+      }
+      const halfA = (ra + 0.5) * cs[A], halfB = (rb + 0.5) * cs[B];
+      const mid = [0, 1, 2].map(i => lo[i] + lsz[i] / 2);
+      const coordToT = (f, x) => f.k * x + f.c0;
+      const uLo = coordToT(fu, mid[fu.ax] - (fu.ax === A ? halfA : halfB)), uHi = coordToT(fu, mid[fu.ax] + (fu.ax === A ? halfA : halfB));
+      const vLo = coordToT(fv, mid[fv.ax] - (fv.ax === A ? halfA : halfB)), vHi = coordToT(fv, mid[fv.ax] + (fv.ax === A ? halfA : halfB));
+      const key = picCrop(tex, Math.min(uLo, uHi), Math.max(uLo, uHi), Math.min(vLo, vHi), Math.max(vLo, vHi));
+      if (!key) continue;
+      // which way is "out" along the thin axis: the side the picture's normals point to
+      let nrm = 0;
+      const na = g.attributes.normal;
+      if (na) for (let t = grp.s; t < grp.e; t++) { const i = idx ? idx.getX(t) : t; nrm += [na.getX(i), na.getY(i), na.getZ(i)][thin]; }
+      const sgn = nrm < 0 ? -1 : 1;
+      const c = mid.slice(), size = [0, 0, 0];
+      size[A] = halfA * 2; size[B] = halfB * 2; size[thin] = 0.01 / sc[thin];
+      c[thin] = (sgn > 0 ? hi[thin] : lo[thin]) + sgn * (0.006 / sc[thin]);
+      put(c, size, { ...extraIn, k2: "mesh" });
+      const o = shapes[shapes.length - 1];
+      if (o && o.tex) { o.img = key; o.kind = kindOf(tex); o.face = facing(o.s, false); }
+    }
   }
   function textsOf(mesh, m, mat) {
     const img = mat && mat.map && mat.map.image;
@@ -400,9 +707,10 @@ function exportRoom({ id, name, v }) {
       text: lines.slice(0, 8), c: first ? first.colour : "#ffffff", bg: hex(mat.color || new THREE.Color("#222")) });
     const k = pic(mat.map);
     if (k) { const t = texts[texts.length - 1]; t.img = k; t.face = facing([1, 1, 0], true); t.kind = kindOf(mat.map); }
+    if (mesh.userData.aceLive) texts[texts.length - 1].live = mesh.userData.aceLive;
   }
 
-  const PRIM_TYPES = /^(Box|Cylinder|Cone|Capsule|Icosahedron|Sphere|Dodecahedron|Octahedron|Tetrahedron|Plane|Circle|Ring|Torus|Tube|Lathe)Geometry$/;
+  const PRIM_TYPES = /^(Box|Cylinder|Cone|Capsule|Icosahedron|Sphere|Dodecahedron|Octahedron|Tetrahedron|Plane|Circle|Ring|Torus|Tube|Lathe|Extrude|Shape)Geometry$/;
   const lights = [];
   root.traverse(o => {
     // lights the graphics setting switched off to save the browser work (gfx.js, gfxOff) are still the room's lights
@@ -419,7 +727,7 @@ function exportRoom({ id, name, v }) {
   const people = new Set();
   root.traverse(o => { if (o.userData && (o.userData.avatar || o.userData.person)) o.traverse(x => people.add(x)); });
   root.traverse(o => {
-    if (!o.isMesh || people.has(o) || o.isSkinnedMesh) return;
+    if (!o.isMesh || people.has(o) || o.isSkinnedMesh || o.userData.aceSkip) return;   // aceSkip: soft floor shadows (look.js)
     let vis = true;
     for (let p = o; p && p !== root; p = p.parent) if (p.visible === false) { vis = false; break; }
     if (!vis) return;
@@ -430,10 +738,14 @@ function exportRoom({ id, name, v }) {
     if (o.isInstancedMesh) {
       const im = new THREE.Matrix4();
       const s = o.userData.aceSrc || (o.geometry.parameters ? { type: o.geometry.type, params: o.geometry.parameters } : null);
+      const ic = new THREE.Color();
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, im);
         const mm = local.clone().multiply(im);
-        if (s) prim(s, mm, mat); else obb(o, mm, mat);
+        // per-instance colours (dance floor tiles, coloured batches): the tint times the instance's colour
+        let extra;
+        if (o.instanceColor) { o.getColorAt(i, ic); if (mat && mat.color) ic.multiply(mat.color); extra = { c: hex(ic) }; }
+        if (s) prim(s, mm, mat, extra); else boxesOf(o, mm, o.material, extra);
       }
       return;
     }
@@ -443,15 +755,20 @@ function exportRoom({ id, name, v }) {
     }
     const g = o.geometry;
     const s = g.userData.aceSrc || (g.parameters && g.type ? { type: g.type, params: g.parameters } : null);
+    const extra = {};
+    if (mat && mat.map) extra.tex = true;
+    if (o.userData.aceLive) extra.live = o.userData.aceLive;
     if (s && PRIM_TYPES.test(s.type)) {
       const m = g.userData.aceM ? local.clone().multiply(g.userData.aceM) : local;
-      prim(s, m, mat, mat && mat.map ? { tex: true } : undefined);
+      curGeo = g;
+      prim(s, m, mat, Object.keys(extra).length ? extra : undefined);
+      curGeo = null;
       if (s.type === "PlaneGeometry") textsOf(o, m, mat);
-    } else obb(o, local, mat);
+    } else boxesOf(o, local, o.material, extra.live ? { live: extra.live } : undefined);
   });
 
   // Doors, seats, spawns, cabinets and tables
-  const yawQ = f => r3(f || 0);
+  const yawQ = f => { let y = (f || 0) % (2 * Math.PI); if (y > Math.PI) y -= 2 * Math.PI; if (y <= -Math.PI) y += 2 * Math.PI; return r3(y); };   // -pi..pi
   const doors = (R.doors || []).map(d => ({ to: d.to, id: d.id, label: d.label || d.to, open: d.open !== false,
     p: [r3(d.x), 0, r3(d.z)], yaw: yawQ(d.facing), arrive: d.arrive ? { p: [r3(d.arrive.x), 0, r3(d.arrive.z)], yaw: yawQ(d.arrive.facing) } : null }));
   const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));

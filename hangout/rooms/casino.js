@@ -9,6 +9,9 @@
 // corner with bar-top Video Poker machines, a lounge in the north-west with a High Rollers board (leaders and big wins
 // from the wallet), velvet ropes along the red carpet and a proper cashier's cage.
 
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs): it doesn't open a wallet of its own, and
+// the per-player screens are drawn without anyone's numbers (those worlds draw them live).
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const GOLD = "#d4a64a", FELT = "#0f5a3a", FELT_BLUE = "#173f73", FELT_RED = "#6d1a24", WOOD = "#3b2216", RAIL = "#1c120c";
 
 export default {
@@ -57,13 +60,14 @@ export default {
       if (mode === "wall") {
         kit.box({ x, z, ry, y: 2.12, w: pw, d: 0.06, h: 0.76, color: "#1a0f0c", shadow: false });
         kit.box({ x: x + fx * 0.035, z: z + fz * 0.035, ry, y: 2.08, w: pw + 0.1, d: 0.02, h: 0.84, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: x + fx * 0.07, y: 2.5, z: z + fz * 0.07, ry, px: 720 }));
+        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: x + fx * 0.07, y: 2.5, z: z + fz * 0.07, ry, px: 720,
+          live: { casino: "sign", table, label } }));
       } else {
         kit.cyl({ x, z, r: 0.025, h: 1.3, sides: 8, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
         kit.cyl({ x, z, r: 0.16, h: 0.03, sides: 16, color: "#1a0f0c", shadow: false });
         kit.box({ x, z, ry, y: 1.3, w: 1.0, d: 0.05, h: 0.46, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
         for (const k of [1, -1]) faces.push(kit.text({ text: label, size: 54, w: 0.94, h: 0.4, color: "#ffe6a8", bg: "rgba(20,10,10,.97)",
-          x: x + fx * 0.03 * k, y: 1.53, z: z + fz * 0.03 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480 }));
+          x: x + fx * 0.03 * k, y: 1.53, z: z + fz * 0.03 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480, live: { casino: "sign", table, label } }));
       }
       const s = { set: text => faces.forEach(f => f.set(text)) };
       s.set(label + "\nOpen");
@@ -118,14 +122,14 @@ export default {
     }
     kit.onLeave(() => { reels.forEach(m => m.leave()); slots.close(); });
     const jackpot = [-1, 1].map(side => kit.canvas({ w: 4.6, h: 0.9, px: 900, x: side * (3.4 + (per - 1) * 0.65), y: 3.5, z: D / 2 - 0.12, ry: Math.PI,
-      draw: (ctx, w, h) => drawJackpot(ctx, w, h, state.jackpot) }));
+      live: { casino: "jackpot" }, draw: (ctx, w, h) => drawJackpot(ctx, w, h, state.jackpot) }));
 
     // ---- The cashier: your wallet, and the lobby (every table, the leaderboard and the big wins) ----
     kit.box({ x: 5.5, z: 3.2, w: 2.6, d: 0.7, h: 1.05, color: "#24140e", solid: true });
     kit.box({ x: 5.5, z: 3.2, y: 1.05, w: 2.75, d: 0.85, h: 0.06, color: GOLD, matOpts: { metalness: 0.7, roughness: 0.35 } });
     for (const sx of [-1.2, 1.2]) kit.box({ x: 5.5 + sx, z: 3.0, y: 1.1, w: 0.08, d: 0.08, h: 1.9, color: GOLD, matOpts: { metalness: 0.7, roughness: 0.35 } });
     kit.box({ x: 5.5, z: 3.0, y: 1.66, w: 2.34, h: 1.28, d: 0.06, color: "#140a08", shadow: false });   // the screen's back, between the posts
-    const walletScreen = kit.canvas({ w: 2.2, h: 1.2, px: 600, x: 5.5, y: 2.3, z: 3.05,
+    const walletScreen = kit.canvas({ w: 2.2, h: 1.2, px: 600, x: 5.5, y: 2.3, z: 3.05, live: { casino: "wallet" },
       draw: (ctx, w, h) => drawWallet(ctx, w, h, state.wallet) });
     kit.text({ text: "Everyone gets $100 of play money for every hour\nthe server's up. Walk up to a table and press E.", size: 28, w: 2.5, h: 0.42,
       color: "#e5e7eb", bg: "rgba(14,8,10,.9)", x: 5.5, y: 0.6, z: 3.56, px: 900 });
@@ -154,7 +158,8 @@ export default {
     kit.prop("pottedPlant", { x: -12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
     kit.prop("pottedPlant", { x: 12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
     kit.box({ x: -10, z: -D / 2 + 0.065, y: 1.5, w: 3.3, d: 0.06, h: 2.0, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.11, lit: true, draw: (ctx, w, h) => drawRollers(ctx, w, h, state.wallet) });
+    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.11, lit: true, live: { casino: "rollers" },
+      draw: (ctx, w, h) => drawRollers(ctx, w, h, state.wallet) });
     kit.use({ x: -10.3, z: -8.0, r: 1.6, label: "Open the casino lobby", onUse: () => openTable("", "ACE Casino") });
 
     // ---- Live state from the games server ----
@@ -174,6 +179,7 @@ export default {
         }
         jackpot.forEach(j => j.redraw());
       } catch { /* the games server is off: keep the signs as they are */ }
+      if (EXPORT) return;
       try {
         const me = kit.me();
         const r = await fetch(base + "/api/wallet", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -436,7 +442,7 @@ function blackjackTable(kit, x, z) {
   g.add(rail);
   const felt = new THREE.Mesh(new THREE.ShapeGeometry(shape, 18), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
   const uv = felt.geometry.attributes.uv, pos = felt.geometry.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (2 * R) + 0.5, 1 - pos.getY(i) / R);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (2 * R) + 0.5, 1 + pos.getY(i) / R);   // the shape runs y = 0 (dealer) to -R (players)
   felt.scale.set(0.93, 0.93, 1);
   felt.rotation.x = -Math.PI / 2;
   felt.position.y = 0.925;
@@ -905,7 +911,7 @@ function drawJackpot(ctx, W, H, amount) {
   ctx.fillText("SLOTS JACKPOT", W * 0.3, H / 2);
   ctx.fillStyle = "#ffd43b"; ctx.shadowColor = "#ffbf3c"; ctx.shadowBlur = 16;
   ctx.font = "700 84px Rajdhani, sans-serif";
-  ctx.fillText(amount == null ? "…" : money(amount), W * 0.72, H / 2 + 2);
+  ctx.fillText(amount == null ? (EXPORT ? money(2500) : "…") : money(amount), W * 0.72, H / 2 + 2);
   ctx.shadowBlur = 0;
 }
 
@@ -914,6 +920,14 @@ function drawWallet(ctx, W, H, w) {
   ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.strokeRect(3, 3, W - 6, H - 6);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillStyle = "#c9b48a"; ctx.font = "700 34px Rajdhani, sans-serif";
+  if (EXPORT && !w) {
+    ctx.fillText("PLAY MONEY", W / 2, H * 0.18);
+    ctx.fillStyle = "#ffd43b"; ctx.font = "700 96px Rajdhani, sans-serif";
+    ctx.fillText("+" + money(100), W / 2, H * 0.47);
+    ctx.fillStyle = "#e5e7eb"; ctx.font = "600 30px Rajdhani, sans-serif";
+    ctx.fillText("every hour you're here", W / 2, H * 0.78);
+    return;
+  }
   ctx.fillText("YOUR WALLET", W / 2, H * 0.18);
   ctx.fillStyle = "#ffd43b"; ctx.font = "700 96px Rajdhani, sans-serif";
   ctx.fillText(w ? money(w.balance) : "…", W / 2, H * 0.47);
@@ -1050,6 +1064,11 @@ function drawRollers(ctx, W, H, w) {
   ctx.fillStyle = "rgba(212,166,74,.5)"; ctx.fillRect(W * 0.52, 40, 3, H - 80);
   const leaders = (w && w.leaders) || [], feed = (w && w.feed) || [];
   ctx.font = "600 34px Rajdhani, sans-serif";
+  if (!w && EXPORT) {
+    ctx.fillStyle = "#c9b48a";
+    ctx.fillText("The richest players", W * 0.27, H / 2 + 20); ctx.fillText("The latest big wins", W * 0.74, H / 2 + 20);
+    return;
+  }
   if (!w) { ctx.fillStyle = "#c9b48a"; ctx.fillText("The games server is offline", W / 2, H / 2 + 20); return; }
   leaders.slice(0, 6).forEach((l, i) => {
     const y = 130 + i * 56;
