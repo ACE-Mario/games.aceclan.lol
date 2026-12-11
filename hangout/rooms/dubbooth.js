@@ -26,6 +26,10 @@ const STAND_Z = -7.35;              // where a dubber stands, facing the screen
 const ROWS = [{ z: 1.2, h: 0 }, { z: 3.5, h: 0.4 }, { z: 5.8, h: 0.8 }];
 const CONSOLE = { x: -9.2, z: -1.6, ry: -0.42 };
 const RED = "#ff3b4f", GREEN = "#40c057", GOLD = "#ffc94d", PURPLE = "#a78bfa";
+// The Roblox / Minecraft map export (?export=1): those worlds can't record a dub (no browser mic), so the booth is
+// scenery there. No dead "Step up" / "Producer desk" / headphones prompts, and the screens and plates don't ask anyone
+// to step up to a mic; they say what the room is for instead.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const PHASE = { intro: "Next scene", record: "Recording", show: "Premiere", vote: "Vote", results: "Results" };
 
 export default {
@@ -183,6 +187,7 @@ export default {
     // ---- The mics ----------------------------------------------------------------------------------------------------
     const mics = MICS.map((m, i) => micStand(kit, m.x, m.z, i, steel));
     mics.forEach((m, i) => {
+      if (EXPORT) { m.use = { x: MICS[i].x, z: STAND_Z, r: 0.95, label: "" }; return; }   // nothing to press in the export
       m.use = kit.use({ x: MICS[i].x, z: STAND_Z, r: 0.95, label: `Step up to mic ${i + 1}`, onUse: () => stepUp(i) });
       kit.click(m.hit, () => stepUp(i));
     });
@@ -203,7 +208,7 @@ export default {
 
     // ---- The producer's desk (mixing console) -------------------------------------------------------------------------
     const desk = mixingDesk(kit, CONSOLE.x, CONSOLE.z, CONSOLE.ry, steel, (g, w, h) => drawMeters(g, w, h), (g, w, h) => drawMonitor(g, w, h));
-    kit.use({ x: desk.stand.x, z: desk.stand.z, r: 1.5, label: "Producer desk", onUse: () => openDesk() });
+    if (!EXPORT) kit.use({ x: desk.stand.x, z: desk.stand.z, r: 1.5, label: "Producer desk", onUse: () => openDesk() });
     kit.click(desk.hit, () => openDesk());
 
     // ---- Speakers either side of the glass ----------------------------------------------------------------------------
@@ -586,6 +591,7 @@ export default {
         : yt ? "This round is a YouTube clip. Press G to watch it full screen."
         : N.tainted ? "This clip can't be shown on the booth's screen. Press G to watch it."
         : N.code ? (N.v ? "Getting the scene ready…" : "Joining the Dub Off…")
+        : EXPORT ? "Everyone dubs the same scene. The crowd picks the best one."
         : "Step up to a mic to start a Dub Off.";
       wrap(g, msg, w / 2, h * 0.6, w * 0.8, w * 0.04);
       // a slow wave under it (moves smoothly, never flashes)
@@ -640,9 +646,10 @@ export default {
       g.textAlign = "left";
       if (!N.code || !s) {
         g.fillStyle = "#e9e3ff"; g.font = `700 ${h * 0.2}px Rajdhani, sans-serif`;
-        g.fillText(N.code ? "Joining the Dub Off…" : "Nobody's dubbing yet", x0, h * 0.38);
+        g.fillText(N.code ? "Joining the Dub Off…" : EXPORT ? "The Dub Off Booth" : "Nobody's dubbing yet", x0, h * 0.38);
         g.fillStyle = "#a99bd1"; g.font = `600 ${h * 0.13}px Rajdhani, sans-serif`;
-        fit(g, "Step up to a mic in the booth to start one. The crowd watches from out here.", x0, h * 0.64, w - x0 - 30, h * 0.13);
+        fit(g, EXPORT ? "Six mics, one scene, and the crowd watching the premiere from out here."
+          : "Step up to a mic in the booth to start one. The crowd watches from out here.", x0, h * 0.64, w - x0 - 30, h * 0.13);
         return;
       }
       // the clock on the right
@@ -960,7 +967,7 @@ function listeningBar(kit, x, z) {
     kit.cyl({ x: x + dx, z: z - 0.95, y: 0.7, r: 0.2, h: 0.08, color: "#7a2e24" });
     kit.seat({ x: x + dx, z: z - 0.95, h: 0.78, facing: 0, label: "Sit at the listening bar" });
   }
-  kit.use({ x: x + 0.4, z: z - 1.7, r: 1.0, label: "Put on headphones", onUse: () => { kit.emote("dance"); kit.toast("🎧 Warming up your ears for the premiere."); } });
+  if (!EXPORT) kit.use({ x: x + 0.4, z: z - 1.7, r: 1.0, label: "Put on headphones", onUse: () => { kit.emote("dance"); kit.toast("🎧 Warming up your ears for the premiere."); } });
 }
 // Three framed gold records on the wall, for the clan's best dubs.
 function goldRecords(kit, x, z) {
@@ -1052,6 +1059,12 @@ function micStand(kit, x, z, i, steel) {
     ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(0, 0, W, 6);
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    if (EXPORT && !p) {                         // the map export: just the mic's number, nothing asking you to step up
+      ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.font = "700 72px Rajdhani, sans-serif";
+      ctx.fillText(`MIC ${i + 1}`, W / 2, H / 2 + 4);
+      tex.needsUpdate = true;
+      return;
+    }
     ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = "700 30px Rajdhani, sans-serif";
     ctx.fillText(`MIC ${i + 1}`, 16, 30);
     ctx.textAlign = "right";
