@@ -94,7 +94,7 @@ export default {
     };
     bay("n", PARTY, 1.75, "PARTY GAMES", "#ff5fc8", "#5a2c52");
     bay("s", SHOWS, 1.75, "GAME SHOWS", "#4fd0e0", "#24505c");
-    bay("e", TABLE, 2.1, "CARDS & BOARD", "#ffcc4a", "#5c4822");
+    bay("e", TABLE, 2.1, "CARDS & BOARDS", "#ffcc4a", "#5c4822");
 
     // ---- West wall: the ARCADE name, the "how it works" poster and the Live now nook ----
     marquee(kit, "w", 6.3, "ACE ARCADE", "#b69cff", 4.05, 4.4);
@@ -279,24 +279,49 @@ function prizeCounter(kit, x, z, low) {
   kit.box({ x, z: z - 0.41, y: 0.25, w: 3.4, d: 0.02, h: 0.6, material: kit.glow("#ffe6c0", 0.45), shadow: false });
   kit.box({ x, z: D / 2 - 0.3, w: 3.2, d: 0.5, h: 2.3, color: "#2a1a12", solid: true });
   for (const y of [0.8, 1.45, 2.1]) kit.box({ x, z: D / 2 - 0.58, y, w: 3.1, d: 0.06, h: 0.04, color: "#4a3020" });
+  // plush teddies sitting on the shelves, facing the room: one merged mesh per colour
   const cols = ["#ff7ab8", "#4fd0e0", "#ffcc4a", "#52c97a", "#b69cff", "#ff7a6b"];
-  for (const [k, y] of [[0, 0.84], [1, 1.49], [2, 2.14]]) for (let i = 0; i < (low ? 4 : 7); i++) {
-    const px = x - 1.35 + i * (2.7 / ((low ? 4 : 7) - 1));
-    kit.ball({ x: px, y: y + 0.17, z: D / 2 - 0.62, r: 0.16, detail: 0, color: cols[(i + k * 2) % 6] });
-    kit.ball({ x: px, y: y + 0.38, z: D / 2 - 0.64, r: 0.11, detail: 0, color: cols[(i + k * 2) % 6] });
+  const fur = cols.map(c => kit.mat(c, { roughness: 0.95 }));
+  const pale = cols.map(c => kit.mat("#" + new kit.THREE.Color(c).lerp(new kit.THREE.Color("#fff4e6"), 0.6).getHexString(), { roughness: 0.95 }));
+  const button = kit.mat("#1a1214", { roughness: 0.4 });
+  const b = kit.merged(), group = new kit.THREE.Group();
+  for (const [k, y] of [[0, 0.82], [1, 1.47], [2, 2.12]]) for (let i = 0; i < (low ? 4 : 7); i++) {
+    const px = x - 1.35 + i * (2.7 / ((low ? 4 : 7) - 1)), pz = D / 2 - 0.62, f = -1;   // f: towards the room (-z)
+    const c = (i + k * 2) % 6, m = fur[c], lt = pale[c];
+    teddy(b, m, lt, button, px, y, pz, f);
   }
+  b.done(group);
+  kit.add(group);
   kit.text({ text: "PRIZES", size: 120, w: 2.0, h: 0.5, color: "#fff4ea", glow: "#ffcc4a", x, y: 2.75, z: D / 2 - 0.1, ry: Math.PI });
   kit.use({ x, z: z - 1.1, r: 1.4, label: "Look at the prizes", onUse: () => kit.toast("🎟️ Win a game, pick a plushie. They're imaginary, but so is the money in the casino.") });
+}
+
+/** A plush teddy sitting down, about 0.45 m tall, its face towards f (+1: +z, -1: -z), made of round parts. */
+function teddy(b, m, light, dark, x, y, z, f) {
+  b.ball(m, 0.13, x, y + 0.14, z);                                   // body
+  b.ball(light, 0.085, x, y + 0.13, z + f * 0.065);                  // tummy
+  b.ball(m, 0.1, x, y + 0.32, z + f * 0.01);                         // head
+  for (const s of [-1, 1]) {
+    b.ball(m, 0.04, x + s * 0.075, y + 0.405, z);                    // ears
+    b.ball(light, 0.022, x + s * 0.075, y + 0.405, z + f * 0.025);
+    b.ball(m, 0.045, x + s * 0.125, y + 0.17, z + f * 0.04);         // arms
+    b.ball(m, 0.05, x + s * 0.07, y + 0.045, z + f * 0.1);           // feet
+    b.ball(light, 0.03, x + s * 0.07, y + 0.045, z + f * 0.14);      // paws
+    b.ball(dark, 0.014, x + s * 0.036, y + 0.345, z + f * 0.093);    // eyes
+  }
+  b.ball(light, 0.042, x, y + 0.3, z + f * 0.09);                    // muzzle
+  b.ball(dark, 0.016, x, y + 0.315, z + f * 0.13);                   // nose
 }
 
 // ---- Live now: watch any ACE game without taking a seat (server.py /api/live, spectators see no hidden cards) ----------
 function liveScreen(kit, x, z) {
   const Live = window.AceLive;
-  let games = [], status = "Looking for games…", timer = 0;
+  let games = [], status = "", timer = 0;
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const who = g => g.players.slice(0, 3).join(", ") + (g.players.length > 3 ? ` +${g.players.length - 3}` : "") + (g.bots ? ` + ${g.bots} bot${g.bots > 1 ? "s" : ""}` : "");
   kit.box({ x: x + 0.04, z, y: 1.1, w: 0.08, d: 3.5, h: 2.1, color: "#0b0a12" });
-  const scr = kit.canvas({ w: 3.3, h: 1.9, px: 900, x: x + 0.09, y: 2.15, z, ry: Math.PI / 2, draw(ctx, W, H) {
+  // fps 0.2: it's a live board (the map export marks it as a screen); the list itself changes when load() redraws it
+  const scr = kit.canvas({ w: 3.3, h: 1.9, px: 900, fps: 0.2, x: x + 0.09, y: 2.15, z, ry: Math.PI / 2, draw(ctx, W, H) {
     ctx.fillStyle = "#0d0b18"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#ff4655"; ctx.beginPath(); ctx.arc(54, 62, 16, 0, Math.PI * 2); ctx.fill();
     ctx.font = "700 84px Rajdhani, sans-serif"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
@@ -305,8 +330,10 @@ function liveScreen(kit, x, z) {
     ctx.fillText("Press E here to watch", W - 30, 66); ctx.textAlign = "left";
     const list = games.filter(g => g.inGame).slice(0, 4);
     if (!list.length) {
-      ctx.font = "600 46px Rajdhani, sans-serif"; ctx.fillStyle = "#c9c6d9";
-      ctx.fillText(status || "No games on right now. Start one at a cabinet!", 40, H / 2 + 20, W - 80);
+      ctx.font = "600 46px Rajdhani, sans-serif"; ctx.fillStyle = "#c9c6d9"; ctx.textAlign = "center";
+      const say = status ? [status] : ["No games on right now.", "Start one at a cabinet!"];
+      say.forEach((l, i) => ctx.fillText(l, W / 2, H / 2 + 10 + (i - (say.length - 1) / 2) * 60, W - 80));
+      ctx.textAlign = "left";
       return;
     }
     list.forEach((g, i) => {

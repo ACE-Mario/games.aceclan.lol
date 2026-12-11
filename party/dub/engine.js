@@ -1241,10 +1241,10 @@ window.DubEngine = (() => {
       const src = c.createBufferSource();
       src.buffer = tk.buffer;
       src.connect(analysers[who].gn);
+      // A take can begin before `from` (recorded with a lead-in): never play it before the scene starts.
       const when = start + (tk.at - from);
-      const off = Math.max(0, -(tk.at - from) - Math.max(0, c.currentTime - start));
-      const at = Math.max(c.currentTime, when);
-      const skip = Math.max(off, at - when);
+      const at = Math.max(c.currentTime, start, when);
+      const skip = at - when;
       if (skip < tk.buffer.duration) { src.start(at, skip); nodes.push(src); }
     }
     // Sound effects (ACE originals)

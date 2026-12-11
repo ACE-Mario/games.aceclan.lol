@@ -29,7 +29,9 @@ import re
 import time
 
 MENU_GAMES = ["poker", "trivia", "bigboard", "summit", "crown", "bingo",
-              "holdem", "blackjack", "roulette", "wheel", "baccarat", "craps", "slots", "videopoker"]
+              "holdem", "blackjack", "roulette", "wheel", "baccarat", "craps", "slots", "videopoker",
+              "canasta", "dice", "snakes", "cryptic",
+              "spin", "hunted", "longshot", "spotlight", "whoami"]
 BLURB = {
     "poker": "Texas hold'em for points with your friends.",
     "trivia": "Multiple choice against the clock.",
@@ -37,6 +39,15 @@ BLURB = {
     "summit": "Climb the money ladder as a team.",
     "crown": "Roll, move and answer to win every gem.",
     "bingo": "Shared prediction bingo cards.",
+    "canasta": "Two packs, melds and canastas, 2 to 4 players.",
+    "dice": "Five dice, three rolls, thirteen boxes to fill.",
+    "snakes": "Race to 100: climb the ladders, dodge the snakes.",
+    "cryptic": "Solve a cryptic crossword together.",
+    "spin": "Spin the wheel, call letters and solve the puzzle.",
+    "hunted": "Build cash, then outrun the Hunter down the board.",
+    "longshot": "The rarest right answer scores lowest and wins.",
+    "spotlight": "Your own subject, one at a time in the chair.",
+    "whoami": "Ask yes or no questions to work out your card.",
 }
 SUITS = {"s": ("♠", "black"), "h": ("♥", "red"), "d": ("♦", "red"), "c": ("♣", "black")}
 CHIPS = [1, 5, 25, 100, 500, 1000]
@@ -163,7 +174,11 @@ def lobby(p, title):
     if p.get("isHost"):
         opts = p.get("options") or {}
         lead = []
+        multi = set(p.get("multi") or [])
         for key, choices in (p.get("choices") or {}).items():
+            if key in multi:                         # tick-box options (packs): each pick turns one on or off
+                lead.append(_multi_btn(key, choices, opts))
+                continue
             cur = str(opts.get(key, "")).split(",")[0]
             label = next((lab for v, lab in choices if v == cur), cur)
             lead.append(btn(label, {"type": "new_game", "options": dict(opts)},
@@ -177,6 +192,21 @@ def lobby(p, title):
     else:
         secs.append(text("Waiting for the leader to start.", "dim"))
     return {"title": title, "sub": "Game over" if p.get("over") else "Lobby", "sections": secs}
+
+
+def _multi_btn(key, choices, opts):
+    """A tick-box option as one choice list: each choice's value is the whole new list with that one turned on or
+    off (the last one ticked stays on), so outside menus need no tick-box support."""
+    on = [v for v in str(opts.get(key, "")).split(",") if v]
+    names = [lab for v, lab in choices if v in on]
+    label = (names[0] if names else key.capitalize()) + (f" +{len(names) - 1}" if len(names) > 1 else "")
+    picks = []
+    for v, lab in choices:
+        new = ([x for x in on if x != v] or on) if v in on else on + [v]
+        picks.append([",".join(new), ("✓ " if v in on else "") + lab])
+    return btn(label, {"type": "new_game", "options": dict(opts)},
+               ask={"key": "options." + key, "label": key.capitalize() + " (tap to tick or untick)", "kind": "choice",
+                    "choices": picks, "def": ",".join(on)})
 
 
 def seated(builder):
@@ -801,17 +831,924 @@ def _bingo(p, title):
             "sections": secs}
 
 
+# ---- Canasta (canasta.py) -----------------------------------------------------------------------
+# Melding needs cards picked from the hand. The menu sends the hand it showed plus the picks ("held"), and
+# translate() below turns that into the groups canasta.py expects, so outside players play by the same rules.
+CN_RANK = {"A": "Aces", "K": "Kings", "Q": "Queens", "J": "Jacks", "T": "10s", "3": "Black 3s"}
+
+
+def _cn_rank(r):
+    return CN_RANK.get(r, r + "s")
+
+
+def _cn_card(c, on=False):
+    c = str(c or "")
+    if c.startswith("JK"):
+        out = {"t": "JOKER", "c": "purple"}
+    else:
+        out = card(c[:2])
+    if on:
+        out["on"] = True
+    return out
+
+
+def _cn_wild(c):
+    return str(c).startswith(("JK", "2"))
+
+
+def _cn_meld_rows(melds, prefix=""):
+    out = []
+    for m in melds or []:
+        cs = m.get("cards") or []
+        wl = sum(1 for c in cs if _cn_wild(c))
+        tag = (" · CANASTA" + (" (natural)" if not wl else "")) if len(cs) >= 7 else ""
+        out.append(row(prefix + _cn_rank(m.get("rank", "?")), f"{len(cs)} cards" + (f", {wl} wild" if wl else "") + tag,
+                       hl=len(cs) >= 7))
+    return out
+
+
+def _canasta(p, title):
+    seats = p.get("seats") or []
+    mine = p.get("mySeat")
+    turn = p.get("turn")
+    ph = p.get("phase")
+    sides = p.get("sides") or []
+    my_side = p.get("mySide")
+    hand = list(p.get("hand") or [])
+    nm = lambda i: seats[i]["name"] if isinstance(i, int) and 0 <= i < len(seats) else "?"
+    side_nm = lambda sd: " & ".join(nm(i) for i in sides[sd]) if sd < len(sides) else "?"
+    my_turn = mine is not None and mine == turn and ph in ("draw", "play")
+    secs = []
+
+    top = p.get("pileTop")
+    pile = f"Pile: {p.get('pileSize', 0)} cards" + (" (frozen)" if p.get("frozen") else "")
+    secs.append(cards(pile + " · top card", [_cn_card(top)]) if top else text("The discard pile is empty.", "dim"))
+    secs.append(text(f"Hand {p.get('handNo', 1)} · {p.get('stock', 0)} cards in the stock · first to "
+                     f"{pts(p.get('target'))} wins · going out needs "
+                     + ("a canasta" if p.get("needCanastas", 1) == 1 else f"{p.get('needCanastas')} canastas"), "dim"))
+
+    scores, can, red3 = p.get("scores") or [], p.get("canastas") or [], p.get("red3") or []
+    rs = []
+    for sd in range(len(sides)):
+        extra = []
+        if sd < len(can) and can[sd]:
+            extra.append(f"{can[sd]} canasta{'s' if can[sd] != 1 else ''}")
+        if sd < len(red3) and red3[sd]:
+            extra.append(f"{len(red3[sd])} red 3{'s' if len(red3[sd]) != 1 else ''}")
+        rs.append(row(("▶ " if isinstance(turn, int) and turn in sides[sd] and ph != "between" else "") + side_nm(sd),
+                      pts(scores[sd] if sd < len(scores) else 0) + ("  " + ", ".join(extra) if extra else ""),
+                      hl=sd == my_side))
+    secs.append(rows("Scores", rs))
+    counts = p.get("counts") or []
+    if counts:
+        secs.append(rows("Cards in hand", [row(nm(i), str(n), hl=i == mine) for i, n in enumerate(counts)]))
+
+    melds = p.get("melds") or []
+    if my_side is not None and my_side < len(melds):
+        secs.append(rows("Your side's melds", _cn_meld_rows(melds[my_side]) or [row("No melds yet.", dim=True)]))
+        mm = (p.get("minMeld") or [0] * len(sides))[my_side] if my_side < len(p.get("minMeld") or []) else 0
+        if mm:
+            secs.append(text(f"Your side's first meld must be worth {mm} points or more.", "dim"))
+    for sd, ms in enumerate(melds):
+        if sd != my_side and ms:
+            secs.append(rows(f"{side_nm(sd)}'s melds", _cn_meld_rows(ms)))
+
+    sub = ""
+    if ph == "between":
+        sub = "Hand over"
+        last = p.get("last") or []
+        if last:
+            secs.append(rows("This hand", [row(r.get("name", "?"), f"{int(r.get('total', 0)):+,} (now {pts(r.get('score'))})")
+                                           for r in last]))
+        if mine is not None:
+            b = [btn("Deal the next hand", {"type": "next_hand"}, "go")]
+            if p.get("nextIn"):
+                b.append(btn("Wait, not yet", {"type": "wait"}))
+            secs.append(buttons(b))
+        return {"title": title, "sub": sub, "timer": p.get("nextIn"), "sections": secs}
+
+    if hand:
+        secs.append(cards("Your hand: tap cards to pick them" if my_turn else "Your hand",
+                          [_cn_card(c) for c in hand], pick="held" if my_turn else None))
+    if my_turn:
+        sug = p.get("suggest") or None
+        b = []
+        if ph == "draw":
+            sub = "Your turn: draw, or take the pile"
+            blocked = not top or _cn_wild(top) or str(top).startswith("3")
+            b.append(btn("Draw from the stock", {"type": "draw"}, "go"))
+            b.append(btn("Take the pile with the picked cards", {"type": "take", "hand": hand, "top": top},
+                         off=blocked, pick="held"))
+            if sug and sug.get("take") and sug.get("groups"):
+                b.append(btn("Take the pile (suggested meld)", {"type": "take", "groups": sug["groups"]}))
+            secs.append(buttons(b, "Your turn"))
+            if blocked and top:
+                secs.append(text("The pile can't be taken with a wild card or a 3 on top.", "dim"))
+        else:
+            sub = "Your turn: meld, then discard"
+            b.append(btn("Meld the picked cards", {"type": "meld", "hand": hand}, "go", pick="held"))
+            ranks = [m.get("rank") for m in (melds[my_side] if my_side is not None and my_side < len(melds) else [])]
+            if ranks and any(_cn_wild(c) for c in hand):
+                b.append(btn("Put the picked wild cards on a meld", {"type": "meld", "hand": hand}, pick="held",
+                             ask={"key": "rank", "label": "Which meld?", "kind": "choice",
+                                  "choices": [[r, _cn_rank(r)] for r in ranks]}))
+            if sug and sug.get("groups"):
+                b.append(btn("Play the suggested meld", {"type": "meld", "groups": sug["groups"]}))
+            b.append(btn("Discard the picked card", {"type": "discard", "hand": hand}, "bad", pick="held"))
+            secs.append(buttons(b, "Your turn"))
+    elif isinstance(turn, int):
+        sub = f"{nm(turn)}'s turn"
+    return {"title": title, "sub": sub, "sections": secs}
+
+
+def _canasta_move(data):
+    """Picked cards from the menu -> canasta.py's move. Returns (data, error)."""
+    hand, held = data.get("hand"), data.get("held")
+    if data.get("groups") is not None or not isinstance(hand, list):
+        return {k: v for k, v in data.items() if k not in ("hand", "held", "top")}, None
+    held = held if isinstance(held, list) else []
+    picked = [str(c) for c, on in zip(hand, held) if on]
+    kind = data.get("type")
+    if kind == "discard":
+        if len(picked) != 1:
+            return None, "Pick exactly one card to discard."
+        return {"type": "discard", "card": picked[0]}, None
+    top = str(data.get("top") or "")
+    if not picked:
+        return None, "Pick the cards from your hand first." if kind == "meld" else \
+            "Pick the cards from your hand that meld with the top card."
+    groups, wilds = {}, []
+    for c in picked:
+        if _cn_wild(c):
+            wilds.append(c)
+        else:
+            groups.setdefault(c[0], []).append(c)
+    if kind == "take" and top:
+        groups.setdefault(top[0], []).append(top)
+    if wilds:
+        want = str(data.get("rank") or "")
+        if want:
+            groups.setdefault(want, []).extend(wilds)
+        elif len(groups) == 1:
+            next(iter(groups.values())).extend(wilds)
+        else:
+            return None, ("Wild cards on their own: use 'Put the picked wild cards on a meld'." if not groups else
+                          "Pick wild cards with one rank at a time, so it's clear where they go.")
+    out = []
+    for r, cs in groups.items():
+        g = {"cards": cs}
+        if all(_cn_wild(c) for c in cs):
+            g["rank"] = r
+        out.append(g)
+    return {"type": kind, "groups": out}, None
+
+
+# ---- ACE Dice (dice.py) -------------------------------------------------------------------------
+DICE_FACE = {1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6"}
+
+
+def _dice(p, title):
+    seats = p.get("seats") or []
+    mine = p.get("mySeat")
+    turn = p.get("turn")
+    ph = p.get("phase")
+    names = {c["key"]: c["name"] for c in p.get("cats") or []}
+    order = [c["key"] for c in p.get("cats") or []]
+    my_turn = mine is not None and mine == turn
+    who = seats[turn]["name"] if isinstance(turn, int) and turn < len(seats) else "?"
+    dice = p.get("dice") or []
+    held = p.get("held") or []
+    left = p.get("rollsLeft", 0)
+    secs = [text(f"Round {p.get('round', 1)} of 13", "dim")]
+    if dice:
+        hold_now = my_turn and ph == "hold"
+        held = held if left > 0 else []                       # after the last roll holds don't mean anything
+        secs.append(cards("Tap dice to hold them" if hold_now else ("Your dice" if my_turn else f"{who}'s dice"),
+                          [{"t": DICE_FACE.get(d, str(d)), "c": "gold" if (i < len(held) and held[i]) else "grey",
+                            **({"on": True} if i < len(held) and held[i] else {})} for i, d in enumerate(dice)],
+                          pick="held" if hold_now else None))
+    sub = "Your turn" if my_turn else f"{who}'s turn"
+    if my_turn:
+        b = []
+        if not dice:
+            b.append(btn("Roll the dice", {"type": "roll"}, "go"))
+            sub = "Your turn: roll the dice"
+        elif left > 0:
+            b.append(btn(f"Roll the rest ({left} roll{'s' if left != 1 else ''} left)", {"type": "roll"}, "go", pick="held"))
+            sub = f"Your turn: hold and roll, or score ({left} left)"
+        else:
+            sub = "Your turn: pick a box to score"
+        if b:
+            secs.append(buttons(b))
+        can = p.get("can") or {}
+        if dice and can:
+            best = max(can.values())
+            secs.append(buttons([btn(f"{names.get(k, k)}: {v}", {"type": "score", "cat": k},
+                                     "win" if v == best and v else ("" if v else "dim"))
+                                 for k, v in sorted(can.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99)],
+                                "Score in" + (" (five of a kind: joker rule)" if p.get("joker") else "")))
+    cards_ = p.get("cards") or []
+    totals = p.get("totals") or []
+    if mine is not None and mine < len(cards_):
+        card_ = cards_[mine]
+        t = totals[mine] if mine < len(totals) else {}
+        rs = [row(names.get(k, k), "-" if card_.get(k) is None else str(card_[k]), dim=card_.get(k) is None) for k in order]
+        rs.append(row(f"Top half bonus (needs {p.get('bonusAt', 63)})", f"{t.get('upper', 0)} / +{t.get('bonus', 0)}"))
+        if t.get("aces"):
+            rs.append(row("Extra ACEs", f"+{t['aces']}"))
+        secs.append(rows("Your scorecard", rs))
+    secs.append(rows("Totals", [row(("▶ " if i == turn else "") + s["name"],
+                                    str((totals[i] if i < len(totals) else {}).get("total", 0)), hl=i == mine)
+                                for i, s in enumerate(seats)]))
+    return {"title": title, "sub": sub, "sections": secs}
+
+
+# ---- Snakes & Ladders (snakes.py) ---------------------------------------------------------------
+def _sl_map(m):
+    out = {}
+    for k, v in (m or {}).items():
+        try:
+            out[int(k)] = int(v)
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def _snakes(p, title):
+    seats = p.get("seats") or []
+    mine = p.get("mySeat")
+    turn = p.get("turn")
+    pos = p.get("pos") or []
+    ladders, snakes = _sl_map(p.get("ladders")), _sl_map(p.get("snakes"))
+    my_turn = mine is not None and mine == turn
+    who = seats[turn]["name"] if isinstance(turn, int) and turn < len(seats) else "?"
+    secs = [text(f"{p.get('boardName', 'Classic')} board · first to square 100 wins", "dim")]
+    last = p.get("last")
+    if last:
+        via = {"ladder": f", up a ladder to {last.get('to')}", "snake": f", down a snake to {last.get('to')}"}.get(last.get("via"), "")
+        secs.append(text(f"{nm_seat(seats, last.get('seat'))} rolled a {last.get('die')}: square {last.get('land')}{via}",
+                         {"ladder": "win", "snake": "bad"}.get(last.get("via"), "")))
+    secs.append(rows("Race", [row(("▶ " if i == turn else "") + s["name"],
+                                  "start" if not (pos[i] if i < len(pos) else 0) else f"square {pos[i]}", hl=i == mine)
+                              for i, s in enumerate(seats)]))
+    if mine is not None and mine < len(pos):
+        here = pos[mine]
+        ahead = []
+        for n in range(here + 1, min(100, here + 6) + 1):
+            if n in ladders:
+                ahead.append({"t": f"{n}↑{ladders[n]}", "c": "green"})
+            elif n in snakes:
+                ahead.append({"t": f"{n}↓{snakes[n]}", "c": "red"})
+            else:
+                ahead.append({"t": str(n), "c": "gold" if n == 100 else "grey"})
+        if ahead:
+            secs.append(cards("The next six squares", ahead))
+    sub = "Your turn" if my_turn else f"{who}'s turn"
+    if my_turn:
+        if p.get("phase") == "pick" and p.get("options_for"):
+            b = []
+            for i, o in enumerate(p["options_for"]):
+                via = {"ladder": f", ladder up to {o.get('to')}", "snake": f", snake down to {o.get('to')}"}.get(o.get("via"), "")
+                b.append(btn(f"Use the {o.get('die')}: square {o.get('land')}{via}", {"type": "pick", "die": i},
+                             {"ladder": "win", "snake": "bad"}.get(o.get("via"), "go")))
+            secs.append(buttons(b, "Pick a die"))
+            sub = "Your turn: pick a die"
+        else:
+            secs.append(buttons([btn("Roll", {"type": "roll"}, "go")]))
+            sub = "Your turn: roll"
+    return {"title": title, "sub": sub, "sections": secs}
+
+
+def nm_seat(seats, i):
+    return seats[i]["name"] if isinstance(i, int) and 0 <= i < len(seats) else "Someone"
+
+
+# ---- ACE Cryptic (cryptic.py) -------------------------------------------------------------------
+# One button per clue: type the answer and translate() writes its letters into the clue's squares.
+def _cr_cells(e):
+    r, c = e.get("row", 0), e.get("col", 0)
+    return [f"{r},{c + i}" if e.get("dir") == "a" else f"{r + i},{c}" for i in range(e.get("len", 0))]
+
+
+def _cryptic(p, title):
+    if p.get("phase") not in ("solving", "done"):
+        return {"title": title, "sub": "", "sections": [text("Waiting for the puzzle.", "dim")]}
+    fill = p.get("fill") or {}
+    wrong = set(p.get("wrong") or [])
+    entries = p.get("entries") or []
+    solving = p.get("phase") == "solving"
+    done = sum(1 for e in entries if all(fill.get(k) for k in _cr_cells(e)))
+    secs = [text(f"Cryptic No. {p.get('no')} · {done} of {len(entries)} answers in"
+                 + (f" · {int(p.get('elapsed', 0)) // 60} min" if p.get("elapsed") else ""), "dim")]
+    if solving:
+        secs.append(text("Everyone fills the same grid. Pick a clue to type its answer.", "dim"))
+    for d, label in (("a", "Across"), ("d", "Down")):
+        b = []
+        for i, e in enumerate(entries):
+            if e.get("dir") != d:
+                continue
+            cells = _cr_cells(e)
+            pattern = "".join(fill.get(k) or "_" for k in cells)
+            bad = any(k in wrong for k in cells)
+            words = f"{e.get('num')}. {e.get('clue', '')} ({e.get('enum', len(cells))})"
+            right = f"  {e['answer']}" if e.get("answer") else f"  {pattern}"
+            tone = "win" if e.get("solved") else ("bad" if bad else ("go" if "_" not in pattern else ""))
+            b.append(btn(words + right, {"type": "fill", "entry": i, "cells": cells}, tone,
+                         off=not solving or bool(e.get("solved") and p.get("ticks")),
+                         ask=ask_text("word", f"{e.get('num')} {label.lower()} ({e.get('enum', len(cells))})",
+                                      pattern.replace("_", "") if "_" not in pattern else "")))
+        if b:
+            secs.append(buttons(b, label))
+    allow = p.get("allow") or {}
+    if solving and any(allow.values()):
+        pick = [[str(i), f"{e.get('num')} {'across' if e.get('dir') == 'a' else 'down'}"] for i, e in enumerate(entries)]
+        choose = lambda lab: {"key": "entry", "label": lab, "kind": "choice", "choices": pick}
+        h = []
+        if allow.get("check"):
+            h.append(btn("Check a clue", {"type": "check"}, ask=choose("Check which clue?")))
+            h.append(btn("Check the whole grid", {"type": "check", "all": True}))
+        if allow.get("reveal"):
+            h.append(btn("Reveal a word", {"type": "reveal"}, "bad", ask=choose("Reveal which clue?")))
+        if allow.get("hint"):
+            h.append(btn("Hint (underline the definition)", {"type": "hint"}, ask=choose("Hint for which clue?")))
+        secs.append(buttons(h, "Help"))
+    hinted = [e for e in entries if e.get("defs") and not e.get("solved")]
+    if hinted:
+        secs.append(rows("Definitions", [row(f"{e.get('num')} {'across' if e.get('dir') == 'a' else 'down'}",
+                                             " / ".join(e["defs"])) for e in hinted]))
+    if not solving and p.get("finalSecs") is not None:
+        secs.append(text(f"Solved in {int(p['finalSecs']) // 60} min {int(p['finalSecs']) % 60} s!", "win"))
+    return {"title": f"{title} No. {p.get('no')}", "sub": "Solving together" if solving else "Finished",
+            "sections": secs}
+
+
+def _cryptic_move(data):
+    if data.get("type") != "fill" or "cells" not in data:
+        return data, None
+    cells = data.get("cells") if isinstance(data.get("cells"), list) else []
+    word = re.sub(r"[^A-Za-z]", "", str(data.get("word") or "")).upper()
+    if len(word) > len(cells):
+        return None, f"That's {len(word)} letters. This answer has {len(cells)}."
+    if not cells:
+        return None, "Pick a clue."
+    # a short answer fills from the start and clears the rest, an empty one clears the clue
+    return {"type": "fill", "cells": [[str(k), word[i] if i < len(word) else ""] for i, k in enumerate(cells[:15])]}, None
+
+
+# Menu moves that need turning into the game's own move (cards picked in a hand, a typed answer).
+MOVES = {"canasta": _canasta_move, "cryptic": _cryptic_move}
+
+
+def translate(game_id, data):
+    """bridge.py calls this before a menu move reaches the game. Returns (move, error)."""
+    fn = MOVES.get(game_id)
+    if not fn or not isinstance(data, dict):
+        return data, None
+    return fn(data)
+
+
+# ---- Game shows: Spin & Solve, Hunted, Long Shot, Spotlight, Who Am I? -----------------------
+def _seat_names(p):
+    return [q.get("name", "Someone") for q in p.get("seats") or []]
+
+
+def _show(builder, extra=None):
+    """seated() plus show-specific lobby buttons (a Spotlight subject, Who Am I?'s custom list)."""
+    inner = seated(builder)
+
+    def run(p, title):
+        m = inner(p, title)
+        if extra and (not p.get("started") or p.get("over")):
+            m["sections"][1:1] = [s for s in extra(p) if s]
+        return m
+    return run
+
+
+def _spin_board(mask):
+    """The puzzle board as text lines: letters spaced out so blanks are easy to count."""
+    from games.spin import layout
+    lines = layout(mask) or [mask]
+    return [text("  ".join(" ".join(w) for w in line.split(" ")), "go") for line in lines]
+
+
+SPIN_VOWELS = "AEIOU"
+SPIN_CONSONANTS = "BCDFGHJKLMNPQRSTVWXYZ"
+
+
+def _spin_letters(label, letters, called, act_of):
+    return cards(label, [{"t": c, "c": "grey"} if c in called else {"t": c, "c": "blue", "act": act_of(c)}
+                         for c in letters])
+
+
+def _spin(p, title):
+    names = _seat_names(p)
+    me = p.get("mySeat")
+    ph = p.get("phase")
+    turn = p.get("turn")
+    who = names[turn] if isinstance(turn, int) and turn < len(names) else "?"
+    mine = me is not None and me == turn
+    called = set(p.get("called") or [])
+    secs = [text(f"Round {p.get('round')} of {p.get('rounds')}" + (" · Toss-up" if ph == "toss" else "")
+                 + (" · BONUS ROUND" if str(ph or "").startswith("bonus") else ""))]
+    if p.get("cat"):
+        secs.append(text(f"Category: {p['cat']}"))
+    if p.get("board"):
+        secs.extend(_spin_board(p["board"]))
+    sub = f"{who}'s turn"
+    timer = p.get("remaining")
+    solve = lambda label="Solve it", tone="go": btn(label, {"type": "solve"}, tone, ask=ask_text("guess", "The answer"))
+    if ph == "toss":
+        t = p.get("toss") or {}
+        timer = t.get("remaining")
+        if t.get("done"):
+            sub = "Toss-up over"
+        elif t.get("buzz") is not None:
+            if t["buzz"] == me:
+                sub = "You buzzed! Type the answer"
+                secs.append(buttons([solve()]))
+            else:
+                sub = f"{names[t['buzz']] if t['buzz'] < len(names) else '?'} buzzed in"
+        else:
+            sub = "Buzzers open! Solve the toss-up"
+            if me is None:
+                pass
+            elif me in (t.get("out") or []):
+                secs.append(text("You've had your go at this toss-up.", "dim"))
+            else:
+                secs.append(buttons([btn("BUZZ", {"type": "buzz"}, "go")]))
+    elif ph == "turn":
+        if mine:
+            sub = "Your turn: spin, buy a vowel or solve"
+            bank = (p.get("bank") or [0] * 8)[me]
+            secs.append(buttons([btn("Spin the wheel", {"type": "spin", "power": 0.7}, "go", off=not p.get("canSpin")),
+                                 solve()]))
+            cost = p.get("vowelCost", 250)
+            if bank >= cost:
+                secs.append(_spin_letters(f"Buy a vowel ({pts(cost)})", SPIN_VOWELS, called,
+                                          lambda c: {"type": "buy", "letter": c}))
+            else:
+                secs.append(text(f"A vowel costs {pts(cost)}. Spin to win some first.", "dim"))
+    elif ph == "spinning":
+        sub = f"{'You' if mine else who} spun the wheel..."
+        secs.append(text("The wheel is spinning...", "dim"))
+    elif ph == "call":
+        sub = f"Your turn: call a consonant for {pts(p.get('wedge'))}" if mine else f"{who} is calling a letter"
+        secs.append(text(f"Landed on {pts(p.get('wedge'))}.", "go"))
+        if mine:
+            secs.append(_spin_letters("Call a consonant", SPIN_CONSONANTS, called, lambda c: {"type": "call", "letter": c}))
+    elif ph == "solving":
+        if mine:
+            sub = "Your turn: solve it"
+            secs.append(buttons([solve(), btn("Not yet", {"type": "solve_cancel"})]))
+        else:
+            sub = f"{who} is solving..."
+    elif ph == "roundend" and p.get("roundWin"):
+        rw = p["roundWin"]
+        sub = "Solved!"
+        secs.append(text(f"{names[rw['seat']] if rw['seat'] < len(names) else '?'} solved it for {pts(rw['won'])}!", "win"))
+    elif str(ph or "").startswith("bonus"):
+        b = p.get("bonus") or {}
+        bw = names[b.get("seat")] if isinstance(b.get("seat"), int) and b["seat"] < len(names) else "?"
+        mine = me is not None and me == b.get("seat")
+        secs.append(text(f"R S T L N E are free. {'You play' if mine else bw + ' plays'} for the golden envelope.", "dim"))
+        if ph == "bonuspick":
+            sub = "Your turn: pick 3 consonants and a vowel" if mine else f"{bw} is picking letters"
+            if mine:
+                secs.append(buttons([btn("Pick my letters", {"type": "bonus_letters"}, "go",
+                                         ask=ask_text("letters", "3 consonants + 1 vowel, like DGMO"))]))
+        elif ph == "bonussolve":
+            sub = "Your turn: solve the bonus puzzle" if mine else f"{bw} is solving"
+            if b.get("picked"):
+                secs.append(text("Picked: " + " ".join(b["picked"])))
+            if mine:
+                secs.append(buttons([solve()]))
+            for g in (b.get("guesses") or [])[-3:]:
+                secs.append(text(f"Not {g}", "bad"))
+        elif ph == "bonusend":
+            sub = "Bonus round over"
+            secs.append(text(f"The envelope held {pts(b.get('prize'))}." + (" Solved!" if b.get("won") else ""),
+                             "win" if b.get("won") else "bad"))
+    if p.get("lastCall") and ph not in ("toss",):
+        lc = p["lastCall"]
+        if not lc.get("bonus"):
+            secs.append(text(f"Last letter: {lc['letter']} ({lc.get('count', 0)} on the board)", "dim"))
+    if called and ph != "toss":
+        secs.append(text("Called: " + " ".join(sorted(called)), "dim"))
+    total, bank = p.get("total") or [], p.get("bank") or []
+    secs.append(rows("Scores (total · this round)",
+                     [row(("▶ " if i == turn and ph != "toss" else "") + n,
+                          f"{pts(total[i] if i < len(total) else 0)} · {pts(bank[i] if i < len(bank) else 0)}", hl=i == me)
+                      for i, n in enumerate(names)]))
+    return {"title": title, "sub": sub, "timer": timer, "sections": secs}
+
+
+def _gbp(n):
+    n = int(n or 0)
+    return ("-£" if n < 0 else "£") + f"{abs(n):,}"
+
+
+def _hunted_q(q, act, on=True, right=None, picked=None, skip=None, extra=None):
+    b = []
+    for i, a in enumerate(q.get("answers") or []):
+        if i == skip:
+            continue
+        tone = "win" if right == i else "go" if picked == i else ""
+        b.append(btn(f"{letters(i)}: {a}", {**act, "choice": i, "qid": q.get("id")}, tone, off=not on))
+    if extra:
+        b.append(extra)
+    return buttons(b)
+
+
+def _hunted(p, title):
+    names = _seat_names(p)
+    me = p.get("mySeat")
+    ph = p.get("phase")
+    hunter = p.get("hunter")
+    hname = p.get("hunterName") or "The Hunter"
+    con = p.get("contestant")
+    cname = names[con] if isinstance(con, int) and con < len(names) else "?"
+    secs = [text(f"Tonight's Hunter: {hname}" + (" (you)" if hunter is not None and hunter == me else ""), "dim")]
+    sub = ph or ""
+    timer = p.get("remaining")
+    q = p.get("q")
+    if p.get("line"):
+        ln = p["line"]
+        secs.append(text(f"{hname}: \"{ln.get('text', ln) if isinstance(ln, dict) else ln}\"", "dim"))
+    if ph in ("cash", "cash_end"):
+        cb = p.get("cb") or {}
+        mine = cb.get("seat") == me
+        secs.append(text(f"{cname}'s Cash Builder: {cb.get('right', 0)} right = {_gbp(cb.get('right', 0) * 1000)}", "go"))
+        if ph == "cash" and cb.get("q"):
+            secs.append(text(cb["q"]["q"]))
+            if mine:
+                sub = "Answer now: Cash Builder"
+                go = (cb.get("go") or 0) <= 0
+                secs.append(_hunted_q(cb["q"], {"type": "answer"}, go,
+                                      extra=btn("Pass", {"type": "pass", "qid": cb["q"].get("id")}, off=not go)))
+            else:
+                sub = f"{cname}'s Cash Builder"
+        else:
+            sub = "Cash Builder over"
+        if cb.get("last"):
+            secs.append(text(("Right: " if cb["last"].get("right") else "It was: ") + str(cb["last"].get("answer")),
+                             "win" if cb["last"].get("right") else "bad"))
+    elif ph in ("hunter_offer", "offer"):
+        o = p.get("offers") or {}
+        if ph == "hunter_offer":
+            if hunter == me:
+                sub = "Your turn: make the big offer"
+                secs.append(buttons([btn(f"Offer {_gbp(a)}", {"type": "offer", "amount": a}, "go")
+                                     for a in o.get("choices") or []], f"Tempt {cname} to step closer"))
+            else:
+                sub = f"{hname} is making an offer"
+        else:
+            mine = con == me
+            sub = "Your turn: take an offer" if mine else f"{cname} is picking an offer"
+            secs.append(buttons([
+                btn(f"Step closer: {_gbp(o.get('high'))} (2 steps from the Hunter)", {"type": "offer", "which": "high"}, "bad", off=not mine),
+                btn(f"Play for {_gbp(o.get('mid'))} (3 steps)", {"type": "offer", "which": "mid"}, "go", off=not mine),
+                btn(f"Step back: {_gbp(o.get('low'))} (4 steps)", {"type": "offer", "which": "low"}, off=not mine)],
+                "The offers"))
+    elif ph in ("h2h", "h2h_reveal", "h2h_move", "h2h_end"):
+        b = p.get("board") or {}
+        c, h = b.get("c", 0), b.get("h", 0)
+        home = p.get("home", 8)
+        secs.append(text(f"{cname} plays for {_gbp(b.get('prize'))}", "go"))
+        tiles = []
+        for i in range(home):
+            tile = {"t": str(i + 1), "c": "grey"}
+            if i == c and i == h:
+                tile = {"t": "CAUGHT", "c": "red"}
+            elif i == h:
+                tile = {"t": "HUNTER", "c": "red"}
+            elif i == c:
+                tile = {"t": cname[:10], "c": "blue"}
+            tiles.append(tile)
+        tiles.append({"t": "HOME", "c": "green" if c >= home else "gold"})
+        secs.append(cards("The board", tiles))
+        picks = p.get("picks") or {}
+        playing = me is not None and (me == b.get("seat") or (hunter is not None and me == hunter))
+        if q:
+            secs.append(text(q["q"]))
+            if ph == "h2h":
+                answered = picks.get("mine") is not None
+                sub = ("Answer now" if playing and not answered else
+                       "Locked in" if playing else f"{cname} vs {hname}")
+                secs.append(_hunted_q(q, {"type": "answer"}, playing and not answered, picked=picks.get("mine")))
+                secs.append(text(f"{cname}: {'locked in' if picks.get('c') else 'thinking'} · "
+                                 f"{hname}: {'locked in' if picks.get('h') else 'thinking'}", "dim"))
+            else:
+                sub = "The answer"
+                secs.append(_hunted_q(q, {"type": "answer"}, False, right=q.get("right")))
+                ans = q.get("answers") or []
+                say = lambda k: ans[picks[k]] if isinstance(picks.get(k), int) and picks[k] < len(ans) else "nothing"
+                secs.append(text(f"{cname} said {say('c')} · {hname} said {say('h')}", "dim"))
+        if ph == "h2h_end":
+            out = ((p.get("res") or {}).get(str(b.get("seat"))) or {}).get("out")
+            sub = "Home!" if out == "home" else "Caught!" if out == "caught" else ""
+            secs.append(text(f"{cname} got home with {_gbp(b.get('prize'))}!" if out == "home"
+                             else f"{hname} caught {cname}.", "win" if out == "home" else "bad"))
+    elif ph in ("final_intro", "final", "final_break", "final_hunt", "pushback", "done"):
+        f = p.get("final") or {}
+        team = f.get("team") or []
+        in_team = me in team
+        timer = f.get("clock") if ph in ("final", "final_hunt") else timer
+        secs.append(text(f"The Final Hunt for {_gbp(f.get('pot'))}. Team: "
+                         + (", ".join(names[i] for i in team if i < len(names)) or "nobody"), "go"))
+        secs.append(text(f"Team target: {f.get('steps', 0)} steps · {hname}: {f.get('hsteps', 0)}"))
+        if ph == "final" and q:
+            sub = "Answer now: the Final Hunt" if in_team else "The team is answering"
+            secs.append(text(q["q"]))
+            if in_team:
+                secs.append(_hunted_q(q, {"type": "answer"}, extra=btn("Pass", {"type": "pass", "qid": q.get("id")})))
+        elif ph == "final_hunt" and q:
+            mine = hunter is not None and hunter == me
+            sub = "Your turn: catch the team" if mine else f"{hname} is hunting"
+            secs.append(text(q["q"]))
+            if mine:
+                secs.append(_hunted_q(q, {"type": "answer"}, extra=btn("Pass", {"type": "pass", "qid": q.get("id")})))
+        elif ph == "pushback" and q:
+            sub = "Answer now: push the Hunter back" if in_team else "The team can push the Hunter back"
+            secs.append(text(f"{hname} got it wrong. {q['q']}"))
+            if in_team:
+                secs.append(_hunted_q(q, {"type": "answer"}, skip=p.get("pushWrong")))
+        elif ph == "final_intro":
+            sub = "The Final Hunt"
+        elif ph == "final_break":
+            sub = f"{hname}'s turn next"
+        if f.get("last"):
+            la = f["last"]
+            secs.append(text(("Right! " if la.get("right") else "Wrong. " if not la.get("pass") else "Pass. ")
+                             + (f"It was {la['answer']}." if la.get("answer") else ""), "win" if la.get("right") else "bad"))
+        if f.get("result"):
+            secs.append(text("The team beat the Hunter!" if f["result"] == "team" else f"{hname} caught the team.",
+                             "win" if f["result"] == "team" else "bad"))
+    res = p.get("res") or {}
+    rs = []
+    for i in p.get("order") or []:
+        r = res.get(str(i)) or {}
+        state = {"home": "home", "caught": "caught"}.get(r.get("out"), "playing" if i == con else "waiting")
+        rs.append(row(names[i] if i < len(names) else "?", (f"{_gbp(r['prize'])} · " if r.get("prize") else "") + state,
+                      hl=i == me, dim=r.get("out") == "caught"))
+    if rs:
+        secs.append(rows("Contestants", rs))
+    return {"title": title, "sub": sub, "timer": timer, "sections": secs}
+
+
+def _hunted_lobby(p):
+    opts = p.get("options") or {}
+    me = next((q for q in p.get("players") or [] if q.get("id") == p.get("you")), {})
+    if opts.get("hunter") != "player" or me.get("role") != "player":
+        return []
+    vol = p.get("volunteer") == p.get("you")
+    return [buttons([btn("I don't want to hunt" if vol else "I want to be the Hunter", {"type": "volunteer"},
+                         "" if vol else "go")])]
+
+
+def _longshot(p, title):
+    me = p.get("you")
+    ph = p.get("phase")
+    q = p.get("question")
+    board = p.get("board") or []
+    playing = next((r.get("playing") for r in board if r["id"] == me), False)
+    secs = []
+    sub = {"ready": "Get ready", "question": "Waiting for answers", "reveal": "The big column", "best": "You could have said",
+           "done": "Finished"}.get(ph, "")
+    jp = p.get("jp")
+    if ph and ph.startswith("jp_") and jp:
+        secs.append(text(f"JACKPOT: {jp.get('name')} plays for {pts(jp.get('value'))} points. Score 0 to win it.", "go"))
+        mine = bool(jp.get("mine"))
+        if ph == "jp_pick":
+            sub = "Your turn: pick a Jackpot category" if mine else f"{jp.get('name')} is picking"
+            secs.append(buttons([btn(f"{c['title']}", {"type": "jp_pick", "i": i}, "go", off=not mine)
+                                 for i, c in enumerate(jp.get("cats") or [])], "Categories"))
+        elif ph == "jp_answer":
+            sub = "Answer now: up to 3 Long Shots" if mine else f"{jp.get('name')} is answering"
+            if q:
+                secs.append(text(f"{q['title']}: {q['prompt']}"))
+            if mine:
+                secs.append(buttons([btn("Type up to 3 answers", {"type": "jp_answer"}, "go",
+                                         ask=ask_text("text", "Answers, commas between"))]))
+            elif jp.get("typing"):
+                secs.append(text("Typing: " + ", ".join(t for t in jp["typing"] if t), "dim"))
+        elif ph == "jp_intro":
+            sub = "The Jackpot"
+        elif ph in ("jp_reveal", "jp_end"):
+            sub = "The Jackpot answers"
+            if jp.get("won") is not None and ph == "jp_end":
+                secs.append(text("JACKPOT WON!" if jp["won"] else "No Jackpot this time. It rolls over.",
+                                 "win" if jp["won"] else "bad"))
+    elif q:
+        secs.append(text(f"Question {p.get('index', 0) + 1} of {p.get('total')}: {q['title']}", "go"))
+        secs.append(text(q["prompt"]))
+        if ph == "question":
+            if p.get("myAnswer"):
+                secs.append(text(f"You said: {p['myAnswer']}", "dim"))
+            elif playing:
+                sub = "Answer now: the rarest right answer wins"
+                secs.append(buttons([btn("Type your answer", {"type": "answer"}, "go", ask=ask_text("text", "Your answer"))]))
+    groups = p.get("groups") or []
+    if groups:
+        names = {r["id"]: r["name"] for r in board}
+        gr = []
+        for g in groups:
+            who = ", ".join(names.get(x, "?") for x in g.get("pids") or [])
+            score = "Long Shot! 0" if g["kind"] == "right" and g["score"] == 0 else str(g["score"])
+            label = g["show"] + (" (wrong)" if g["kind"] == "wrong" else "") + (f" · {who}" if who else "")
+            gr.append(row(label, score, hl=me in (g.get("pids") or []), dim=g["kind"] == "wrong"))
+        secs.append(rows("Answers", gr))
+        if p.get("isHost") and ph in ("reveal", "best", "jp_reveal", "jp_end"):
+            allow = [btn(f"Allow \"{g['show']}\"", {"type": "allow", "group": g["i"]})
+                     for g in groups if g["kind"] == "wrong" and g.get("pids") is not None][:8]
+            if allow:
+                secs.append(buttons(allow, "Leader: count a right answer the list missed"))
+    if p.get("best"):
+        secs.append(rows("You could have said", [row(b["show"], b["score"]) for b in p["best"]]))
+    secs.append(rows("Scores (lowest wins)",
+                     [row(r["name"] + (" (bot)" if r.get("bot") else ""),
+                          pts(r["total"]) + (" ✓" if r.get("locked") and ph == "question" else ""),
+                          hl=r["id"] == me, dim=not r.get("online")) for r in board[:12]]))
+    return {"title": title, "sub": sub, "timer": p.get("remaining") or None, "sections": secs}
+
+
+def _spotlight(p, title):
+    names = _seat_names(p)
+    me = p.get("mySeat")
+    ph = p.get("phase")
+    turn = p.get("turn")
+    who = names[turn] if isinstance(turn, int) and turn < len(names) else "?"
+    mine = me is not None and me == turn
+    board = p.get("board") or []
+    rnd = "Round 1: specialist subjects" if p.get("round") == "spec" else "Round 2: general knowledge"
+    secs = [text(rnd, "go")]
+    subject = next((b["subject"] for b in board if b.get("seat") == turn), "") if p.get("round") == "spec" else "General knowledge"
+    sub = ph or ""
+    timer = p.get("remaining")
+    if ph == "intro":
+        sub = rnd
+    elif ph == "walk":
+        sub = "You're in the chair next" if mine else f"{who} takes the chair"
+        secs.append(text(f"{who}. Specialist subject: {subject}." if p.get("round") == "spec" else f"{who} takes the chair."))
+    elif ph in ("ask", "finish"):
+        timer = p.get("clockLeft") if ph == "ask" else timer
+        secs.append(text(f"{who} · {subject}" + (" · clock's out, finish this one" if ph == "finish" else ""), "dim"))
+        if p.get("question"):
+            secs.append(text(p["question"]))
+        qn = p.get("qn")
+        if mine:
+            sub = "Your turn: answer now"
+            secs.append(buttons([btn("Type your answer", {"type": "answer", "qn": qn}, "go", ask=ask_text("text", "Your answer")),
+                                 btn("Pass", {"type": "pass", "qn": qn})]))
+        else:
+            sub = f"{who} is in the chair"
+            along = p.get("along") or {}
+            if p.get("you") and not p.get("spectating"):
+                done = along.get("qn") == qn
+                secs.append(buttons([btn("Play along quietly", {"type": "along", "qn": qn}, off=done,
+                                         ask=ask_text("text", "Your answer"))]))
+            if along.get("tried"):
+                secs.append(text(f"Your play-along: {along['right']} of {along['tried']} right", "dim"))
+    elif ph == "tally":
+        sub = f"{who}'s score"
+        sc = next((b for b in board if b.get("seat") == turn), {})
+        secs.append(text(f"{who} scored {sc.get(p.get('round'), 0)} with {sc.get('passes', 0)} passes.", "win"))
+    last = p.get("last")
+    if last and ph in ("ask", "finish", "tally"):
+        if last.get("pass"):
+            secs.append(text(f"Pass. It was {last.get('a')}.", "dim"))
+        else:
+            secs.append(text(f"\"{last.get('given')}\": " + (f"right! ({last.get('a')})" if last.get("ok") else f"no, it was {last.get('a')}"),
+                             "win" if last.get("ok") else "bad"))
+        if p.get("isHost") and not last.get("pass"):
+            secs.append(buttons([btn("Take that one back" if last.get("ok") else "Allow that answer",
+                                     {"type": "overrule", "n": last.get("n")})], "Leader"))
+    secs.append(rows("Scores", [row(f"{b['name']} · {b['subject']}", f"{b['total']} ({b['passes']} passes)",
+                                    hl=b.get("seat") == me, dim=not b.get("online")) for b in board]))
+    return {"title": title, "sub": sub, "timer": timer, "sections": secs}
+
+
+def _spotlight_lobby(p):
+    me = next((q for q in p.get("players") or [] if q.get("id") == p.get("you")), {})
+    subs = p.get("subjects") or []
+    if me.get("role") != "player" or not subs:
+        return []
+    pick = p.get("myPick")
+    cur = next((s["name"] for s in subs if s["id"] == pick), None)
+    picks = p.get("picks") or {}
+    seated_ids = {q.get("id"): q.get("name") for q in p.get("players") or [] if q.get("role") == "player"}
+    out = [buttons([btn(f"Subject: {cur}" if cur else "Pick your specialist subject", {"type": "subject"},
+                        "" if cur else "go", ask={"key": "subject", "label": "Specialist subject", "kind": "choice",
+                                                  "choices": [[s["id"], s["name"]] for s in subs], "def": pick or ""})])]
+    names = {s["id"]: s["name"] for s in subs}
+    chosen = [row(n, names.get(picks.get(pid), "not picked yet"), hl=pid == p.get("you")) for pid, n in seated_ids.items()]
+    if chosen:
+        out.append(rows("Subjects", chosen))
+    return out
+
+
+WHOAMI_ANS = (("yes", "Yes", "win"), ("no", "No", "bad"), ("maybe", "Maybe", ""))
+
+
+def _whoami(p, title):
+    names = _seat_names(p)
+    seats = p.get("seats") or []
+    me = p.get("mySeat")
+    you = p.get("you")
+    ph = p.get("phase")
+    turn = p.get("turn")
+    who = names[turn] if isinstance(turn, int) and turn < len(names) else "?"
+    mine = me is not None and me == turn
+    hands = p.get("hands") or []
+    secs = []
+    sub = f"{who}'s turn"
+    if p.get("question") and ph in ("ask", "result"):
+        secs.append(text(f"{'You' if mine else who} asked: {p['question']}"))
+    if ph == "ask":
+        answers = p.get("answers") or {}
+        if mine:
+            sub = "Your turn: ask a yes or no question"
+            h = hands[me] if me < len(hands) else {}
+            tally = {a: sum(1 for v in answers.values() if v == a) for a, _, _ in WHOAMI_ANS}
+            if answers:
+                secs.append(text(f"So far: {tally['yes']} yes, {tally['no']} no, {tally['maybe']} maybe", "dim"))
+            secs.append(buttons([
+                btn("Type your question", {"type": "question"}, "go", ask=ask_text("text", "Yes or no question")),
+                btn("Go with the answers", {"type": "next"}, off=not answers),
+                btn("Guess who I am", {"type": "guess"}, "go", ask=ask_text("text", "I am...")),
+                btn(f"Buy a hint (-3)", {"type": "hint"}, off=not h.get("hintsLeft")),
+                btn("Give up on this card", {"type": "giveup"}, "bad")]))
+        elif me is not None:
+            waiting = you in (p.get("waiting") or [])
+            sub = f"Answer now: {who}'s question" if waiting else f"{who}'s turn"
+            card = next((c for c in (hands[turn]["cards"] if turn < len(hands) else []) if c.get("current")), None)
+            if card and card.get("name"):
+                secs.append(text(f"{who} is {card['name']}" + (f" ({card['pack']})" if card.get("pack") else ""), "go"))
+            mine_a = answers.get(you)
+            secs.append(buttons([btn(lab, {"type": "answer", "a": a}, tone if mine_a == a else "", ) for a, lab, tone in WHOAMI_ANS],
+                                "Your answer" + (" (tap again to take it back)" if mine_a else "")))
+    elif ph == "result" and p.get("last"):
+        la = p["last"]
+        sub = "The answer"
+        t = la.get("tally") or {}
+        secs.append(text(f"{la['a'].upper()} ({t.get('yes', 0)} yes, {t.get('no', 0)} no, {t.get('maybe', 0)} maybe)",
+                         "win" if la["a"] == "yes" else "bad" if la["a"] == "no" else ""))
+    elif ph == "judge" and p.get("guess"):
+        g = p["guess"]
+        sub = "Does that guess count?" if not mine else "The table is judging your guess"
+        secs.append(text(f"{who} guessed {g.get('text')}." + (f" They're {g['card']}." if g.get("card") else ""), "bad"))
+        if not mine and me is not None:
+            secs.append(buttons([btn(f"Count it ({p.get('counts', 0)}/{p.get('countNeed', 1)})", {"type": "count"}, "go",
+                                     off=bool(p.get("iCounted")))]))
+    elif ph == "solved" and p.get("guess"):
+        g = p["guess"]
+        sub = "Gave up" if g.get("gaveUp") else "Got it!"
+        secs.append(text(f"{who} was {g.get('card') or g.get('text')}.", "bad" if g.get("gaveUp") else "win"))
+    if me is not None and me < len(hands) and hands[me].get("notes"):
+        secs.append(rows("What you know", [row(n.get("q", ""), "hint" if n.get("a") == "hint" else str(n.get("a", "")).capitalize())
+                                           for n in hands[me]["notes"][-8:]]))
+    rs = []
+    for i, h in enumerate(hands):
+        cur = next((c for c in h.get("cards") or [] if c.get("current")), None)
+        if h.get("done"):
+            card = h.get("out") or "done"
+        elif cur:
+            card = cur.get("name") or ("??? (" + cur["pack"] + ")" if cur.get("pack") else "???")
+        else:
+            card = ""
+        rs.append(row(("▶ " if i == turn else "") + (names[i] if i < len(names) else "?"), f"{card} · {h.get('score', 0)} pts",
+                      hl=i == me, dim=not (seats[i].get("online") if i < len(seats) else True)))
+    secs.append(rows("Cards", rs))
+    timer = p.get("remaining") if ph == "ask" else p.get("phaseLeft")
+    return {"title": title, "sub": sub, "timer": timer, "sections": secs}
+
+
+def _whoami_lobby(p):
+    if not p.get("isHost") or p.get("custom") is None:
+        return []
+    packs = (p.get("options") or {}).get("packs", "")
+    if "custom" not in str(packs).split(","):
+        return []
+    return [buttons([btn(f"Custom list ({p.get('customCount', 0)} names)", {"type": "custom"},
+                         ask=ask_text("text", "Names, commas between", ", ".join(p.get("custom") or [])[:200]))],
+                    "Leader")]
+
+
 BUILDERS = {
     "poker": seated(_poker), "trivia": seated(_trivia), "bigboard": seated(_bigboard), "summit": seated(_summit),
     "crown": seated(_crown), "bingo": _bingo, "holdem": _holdem, "blackjack": _blackjack, "roulette": _roulette,
     "wheel": _wheel, "baccarat": _baccarat, "craps": _craps, "slots": _slots, "videopoker": _videopoker,
+    "canasta": seated(_canasta), "dice": seated(_dice), "snakes": seated(_snakes), "cryptic": seated(_cryptic),
+    "spin": _show(_spin), "hunted": _show(_hunted, _hunted_lobby), "longshot": _show(_longshot),
+    "spotlight": _show(_spotlight, _spotlight_lobby), "whoami": _show(_whoami, _whoami_lobby),
 }
 # A status line that means "it's on you now": outside servers use menu["turn"] to call the player back to the game
 # (a sound and a flashing button on Roblox) when they've closed the menu to walk around.
 YOUR_MOVE = re.compile(r"^(Your turn|Pick a clue|You buzzed|Buzzers open|Answer now|Place your bets|You're the shooter"
                        r"|Final wager|Final answer|Double Down! Make)", re.I)
 TITLES = {"poker": "Ace Poker Night", "trivia": "Clan Trivia", "bigboard": "ACE Big Board", "summit": "ACE Summit",
-          "crown": "ACE Crown Quest", "bingo": "ACE Bingo"}
+          "crown": "ACE Crown Quest", "bingo": "ACE Bingo", "canasta": "Canasta", "dice": "ACE Dice",
+          "snakes": "Snakes & Ladders", "cryptic": "ACE Cryptic",
+          "spin": "ACE Spin & Solve", "hunted": "ACE Hunted", "longshot": "ACE Long Shot", "spotlight": "ACE Spotlight", "whoami": "ACE Who Am I?"}
 
 
 def build(p):

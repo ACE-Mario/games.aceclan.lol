@@ -105,6 +105,10 @@ for x in (4, MID, W - 5):
         if r.get(x, 7, z) == "minecraft:air":
             r.set(x, 7, z, "light[level=9]")
 
+# the far corners sit between buttresses, out of the torchlight: a low glow so they aren't pitch black
+for (x, z) in ((2, 2), (W - 3, 2), (2, D - 3), (W - 3, D - 3)):
+    r.set(x, 3, z, "light[level=8]")
+
 # ---- North end: the door to nowhere --------------------------------------------------------------------------------
 # a raised dais, steps up, a big arch cut into the wall, and an iron-bound double door set in solid rock
 r.fill(MID - 6, 1, 1, MID + 6, 1, 3, "polished_deepslate")
@@ -121,16 +125,14 @@ r.set(MID, 10, 1, "chiseled_polished_blackstone")
 r.set(MID - 3, 10, 1, "gilded_blackstone"); r.set(MID + 3, 10, 1, "gilded_blackstone")
 # behind the doors is just rock: a door to nowhere
 r.fill(MID - 2, 3, 0, MID + 2, 7, 0, "deepslate")
-# the doors, closed, framed with iron bars like a portcullis half raised
-for x, hinge in ((MID - 1, "left"), (MID, "right")):
+# the doors, closed: a three-leaf iron-bound gate filling the middle of the arch, a half-raised portcullis above
+for x, hinge in ((MID - 1, "left"), (MID, "left"), (MID + 1, "right")):
     r.set(x, 3, 1, f"dark_oak_door[facing=south,half=lower,hinge={hinge},open=false]")
     r.set(x, 4, 1, f"dark_oak_door[facing=south,half=upper,hinge={hinge},open=false]")
-r.set(MID + 1, 3, 1, "polished_blackstone_bricks"); r.set(MID + 1, 4, 1, "polished_blackstone_bricks")
-r.set(MID - 2, 3, 1, "polished_blackstone_bricks"); r.set(MID - 2, 4, 1, "polished_blackstone_bricks")
-r.fill(MID - 2, 5, 1, MID + 1, 5, 1, "polished_blackstone_bricks")
+for x in (MID - 2, MID + 2):
+    r.fill(x, 3, 1, x, 4, 1, "polished_blackstone_bricks")
+r.fill(MID - 2, 5, 1, MID + 2, 5, 1, "polished_blackstone_bricks")
 r.fill(MID - 2, 6, 1, MID + 2, 7, 1, "iron_bars[east=true,west=true]")
-r.set(MID + 2, 3, 1, "iron_bars[east=false,west=false]")
-r.fill(MID + 2, 3, 1, MID + 2, 5, 1, "polished_blackstone_bricks")
 for x in (MID - 5, MID + 5):                    # braziers each side of the arch
     r.set(x, 2, 2, "polished_blackstone_wall")
     r.set(x, 3, 2, "soul_lantern[hanging=false]")
@@ -177,8 +179,8 @@ for z in range(13, 21):
     r.fill(5, 2, z, 5, 5, z, "iron_bars[north=true,south=true]")
 r.fill(1, 2, 13, 5, 5, 13, "iron_bars[east=true,west=true]")
 r.fill(1, 2, 20, 5, 5, 20, "iron_bars[east=true,west=true]")
-r.fill(5, 2, 13, 5, 5, 13, "iron_bars[north=true,west=true]")
-r.fill(5, 2, 20, 5, 5, 20, "iron_bars[south=true,west=true]")
+r.fill(5, 2, 13, 5, 5, 13, "iron_bars[south=true,west=true]")    # corners: the front bars run south from here
+r.fill(5, 2, 20, 5, 5, 20, "iron_bars[north=true,west=true]")
 r.fill(1, 6, 13, 5, 6, 20, "polished_deepslate")
 r.set(5, 2, 16, "iron_door[facing=west,half=lower,hinge=left,open=false]")
 r.set(5, 3, 16, "iron_door[facing=west,half=upper,hinge=left,open=false]")
@@ -225,10 +227,20 @@ for z in (2, 9, 16, 23):
 
 # ---- South end: the way back to the Hallway, and a live board over it ---------------------------------------------
 r.door("south", at=MID, to="hallway", frame="polished_blackstone_bricks")
+# The opening is the room's outer wall, so it would look straight out at the sky. Give it a deep stone porch instead
+# (jambs and an arch one block in), with a dark passage at the back. You're taken to the Hallway as you step into the
+# porch, before you reach the back.
+r.fill(MID - 1, 1, D - 1, MID + 1, 4, D - 1, "black_concrete")
+for x in (MID - 2, MID + 2):
+    r.fill(x, 1, D - 2, x, 5, D - 2, "polished_blackstone_bricks")
+    r.set(x, 1, D - 2, "chiseled_polished_blackstone")
+r.fill(MID - 2, 6, D - 2, MID + 2, 6, D - 2, "polished_blackstone_bricks")    # keep y 5 open: the door's name label floats there
+r.set(MID, 6, D - 2, "chiseled_polished_blackstone")
 for x in (MID - 3, MID + 3):
     r.set(x, 4, D - 2, "wall_torch[facing=north]")
 r.screen(MID + 2, 10, D - 2, facing="north", w=5, h=2, kind="screen")
-r.text(MID, 7.3, D - 2, "Walk-in Dungeon", facing="north", size=0.6, colour="#f3d9a4")
+# the room's name, flat on the wall between the arch and the board (z = the wall block, so it sits on its face)
+r.text(MID, 7.6, D - 1, "Walk-in Dungeon", facing="north", size=0.6, colour="#f3d9a4")
 
 r.spawn(MID, 1, D - 6, facing="north")
 r.save()
