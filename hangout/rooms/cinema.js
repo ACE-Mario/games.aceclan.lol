@@ -8,8 +8,12 @@
 // the very back, a candy bar with popcorn and choc tops on the right, a lit Now Showing case by the door (E to choose
 // what's on), film posters on the walls and up-lights on wooden pillars that fade down when the film starts.
 // On the right-hand wall: the bingo board (cinema-bingo.js), an ACE Bingo card Jerry switches on.
-import { SharedScreen } from "../screen.js?v=20261207obs";
-import { bingoBoard } from "./cinema-bingo.js?v=20261205bg";
+import { SharedScreen } from "../screen.js?v=20261211rc";
+import { bingoBoard } from "./cinema-bingo.js?v=20261211cin";
+
+// ?export=1 is the Roblox/Minecraft map export: nothing plays there, so the case by the door shows the clan's made-up
+// films instead of the queue, with no "Press E to choose", and the candy bar menu has no brand names.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 
 const W = 24, D = 30, H = 10;
 const north = -D / 2, south = D / 2;
@@ -232,6 +236,15 @@ function nowShowing(kit, screen, brass) {
     ctx.textAlign = "center";
     ctx.fillStyle = "#f3d9a4"; ctx.font = "700 44px Rajdhani, sans-serif"; ctx.fillText("NOW SHOWING", w / 2, 70);
     ctx.fillStyle = "#c9a15a"; ctx.fillRect(w * 0.2, 90, w * 0.6, 2);
+    if (EXPORT) {                                       // a still bill of the films on the posters
+      ctx.fillStyle = "#e8c98e"; ctx.font = "600 19px system-ui"; ctx.fillText("TONIGHT", w / 2, 128);
+      POSTERS.forEach((p, k) => {
+        ctx.fillStyle = "#fff"; ctx.font = "700 27px Rajdhani, sans-serif"; ctx.fillText(p.title.replace("\n", " "), w / 2, 175 + k * 62);
+        ctx.fillStyle = "#c9a15a"; ctx.font = "600 17px system-ui"; ctx.fillText(["7:00", "8:30", "9:15", "10:45"][k], w / 2, 198 + k * 62);
+      });
+      ctx.fillStyle = "#c9a15a"; ctx.font = "italic 600 18px Georgia, serif"; ctx.fillText("Popcorn's on the house", w / 2, h - 40);
+      return;
+    }
     const sc = (kit.state()?.screens || {}).cinema, q = sc?.queue || [];
     ctx.fillStyle = "#fff"; ctx.font = "600 24px system-ui";
     wrap(ctx, q[0] ? q[0].title : "Nothing yet", w / 2, 150, w - 50, 30, 3);
@@ -242,7 +255,7 @@ function nowShowing(kit, screen, brass) {
   } });
   kit.box({ x: -12 + 0.1, z, y: y + 1.28, w: 0.2, d: 1.0, h: 0.06, material: brass, shadow: false });       // the little lamp over it
   kit.box({ x: -12 + 0.25, z, y: y + 1.24, w: 0.12, d: 0.9, h: 0.04, material: kit.glow("#ffe0a8", 0.8), shadow: false });
-  kit.use({ x: -12 + 1.3, z, r: 1.5, label: "Choose what's on", onUse: () => screen.openPicker() });
+  if (!EXPORT) kit.use({ x: -12 + 1.3, z, r: 1.5, label: "Choose what's on", onUse: () => screen.openPicker() });
 }
 
 // The candy bar on the right wall by the stage: counter, popcorn machine, choc tops, a menu board on the wall.
@@ -258,9 +271,11 @@ function candyBar(kit, wood, woodDark, brass) {
   kit.box({ x: px, z: pz, y: 1.11, w: 0.7, d: 0.8, h: 0.08, color: "#7a1c26" });
   kit.box({ x: px, z: pz, y: 1.19, w: 0.66, d: 0.76, h: 0.8, material: new THREE.MeshStandardMaterial({ color: "#fff3dc", transparent: true, opacity: 0.22, roughness: 0.3, depthWrite: false }) });
   kit.box({ x: px, z: pz, y: 1.99, w: 0.72, d: 0.82, h: 0.12, color: "#7a1c26" });
+  const cornMat = kit.mat("#ffe39a");
+  kit.box({ x: px, z: pz, y: 1.19, w: 0.62, d: 0.72, h: 0.14, material: cornMat, shadow: false });                    // the heap
   const corn = [];
-  for (let i = 0; i < 36; i++) corn.push([px - 0.25 + (i % 6) * 0.1, 1.24 + Math.floor(i / 18) * 0.08, pz - 0.3 + (Math.floor(i / 6) % 3) * 0.25 + (i % 2) * 0.05]);
-  instanced(kit, new THREE.IcosahedronGeometry(0.05, 0), kit.mat("#ffe39a"), corn, { shadow: false });
+  for (let i = 0; i < 24; i++) corn.push([px - 0.25 + (i % 6) * 0.1 + (Math.floor(i / 6) % 2) * 0.05, 1.35, pz - 0.27 + Math.floor(i / 6) * 0.18]);
+  instanced(kit, new THREE.IcosahedronGeometry(0.045, 0), cornMat, corn, { shadow: false });
   // choc tops in a little freezer, and paper cups stacked up
   kit.box({ x: px, z: z + 0.6, y: 1.11, w: 0.6, d: 0.9, h: 0.35, color: "#d8d2c8" });
   kit.box({ x: px - 0.31, z: z + 0.6, y: 1.2, w: 0.01, d: 0.8, h: 0.2, color: "#20344a", shadow: false });
@@ -276,7 +291,7 @@ function candyBar(kit, wood, woodDark, brass) {
     ctx.strokeStyle = "#c9a15a"; ctx.lineWidth = 5; ctx.strokeRect(8, 8, w - 16, h - 16);
     ctx.fillStyle = "#f3d9a4"; ctx.textAlign = "center"; ctx.font = "700 54px Rajdhani, sans-serif"; ctx.fillText("CANDY BAR", w / 2, 62);
     ctx.font = "600 22px system-ui"; ctx.fillStyle = "#fff";
-    ["Popcorn", "Choc tops", "Frozen Coke", "Jaffas"].forEach((t, k) => {
+    (EXPORT ? ["Popcorn", "Choc tops", "Slushies", "Lollies"] : ["Popcorn", "Choc tops", "Frozen Coke", "Jaffas"]).forEach((t, k) => {
       const cx = w * (0.14 + k * 0.24);
       ctx.fillText(t, cx, 140);
       ctx.fillStyle = "#c9a15a"; ctx.fillText("free", cx, 176); ctx.fillStyle = "#fff";
