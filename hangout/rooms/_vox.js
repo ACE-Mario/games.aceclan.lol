@@ -448,8 +448,11 @@ class Buf {
 
 /** Build the meshes (in block units, centred on x/z, bottom at 0). Returns { geos: [{ geo, kind }], lights: [{x, y, z, color}] }.
  *  kind: "solid" (lit), "clear" (see-through), "glow" (shines). Split into 32×32 columns so off-screen parts are skipped. */
-export function buildGeometry(THREE, M) {
+export function buildGeometry(THREE, M, range) {
   const { sx, sy, sz, cells, looks } = M;
+  // range (optional): only the blocks in columns x0 <= x < x1, z0 <= z < z1 (the Minecraft World redraws one chunk at a time)
+  const X0 = range ? Math.max(0, range.x0) : 0, X1 = range ? Math.min(sx, range.x1) : sx;
+  const Z0 = range ? Math.max(0, range.z0) : 0, Z1 = range ? Math.min(sz, range.z1) : sz;
   // A touch darker than the block's colour for lit blocks: the Hangout's lights are bright, and pale blocks (snow,
   // white concrete, quartz) would glare under the bloom on High graphics.
   const linear = looks.map(L => L.col.map(h => { const c = new THREE.Color(h), k = L.glow ? 1 : 0.8; return [c.r * k, c.g * k, c.b * k]; }));
@@ -468,7 +471,7 @@ export function buildGeometry(THREE, M) {
   const jit = (x, y, z) => { let h = (x * 73856093) ^ (y * 19349663) ^ (z * 83492791); h = (h ^ (h >>> 13)) >>> 0; return 0.88 + (h % 1000) / 1000 * 0.17; };
   const shadeC = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
-  for (let y = 0; y < sy; y++) for (let z = 0; z < sz; z++) for (let x = 0; x < sx; x++) {
+  for (let y = 0; y < sy; y++) for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) {
     const id = cells[(y * sz + z) * sx + x];
     if (!id) continue;
     const L = looks[id], C = linear[id];

@@ -10,7 +10,7 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261209f";
+const V = "20261211mc";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -1120,7 +1120,7 @@ const ROOM_INFO = {
   maproom: ["The campaign's world map", "#c89b3c"], dubbooth: ["Dub Off in a recording booth", "#f06595"],
   history: ["The clan's League history, month by month", "#ffd43b"], dungeon: ["Walk the Tabletop map in 3D", "#c8892c"],
   townsquare: ["Town of ACE in a village", "#69db7c"], chessroom: ["Chess tables, clocks and bots", "#dee2e6"],
-  cardroom: ["Poker and canasta felts", "#40c057"],
+  cardroom: ["Poker and canasta felts", "#40c057"], mcworld: ["The clan Minecraft server, live", "#6e9f3e"],
 };
 function travelRooms() {
   const counts = new Map(), names = new Map();

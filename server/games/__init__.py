@@ -26,6 +26,7 @@ from .hangoutbuild import HangoutBuild
 from .hunted import Hunted
 from .kaboom import Kaboom
 from .longshot import LongShot
+from .mcworld import McWorld
 from .poker import Poker
 from .punchline import Punchline
 from .relay import Relay
@@ -45,4 +46,4 @@ GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Ske
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), VideoPoker(), Hangout(), HangoutBuild(),
-                            Studio(), TownSquare(), AceChess(), CardRoom())}
+                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld())}
