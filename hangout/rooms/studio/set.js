@@ -134,7 +134,7 @@ function drape(kit, { x0, x1, z, top, bottom, folds = 9, amp = 0.12, gather = 0,
 export function shell(kit, { W, D, H }) {
   const { THREE } = kit;
   const floorMat = new THREE.MeshStandardMaterial({ map: planks(THREE, W / 5, D / 5), roughness: 0.62, metalness: 0 });
-  const r = kit.room({ w: W, d: D, h: H, floorMaterial: floorMat, wall: C.fabric, ceiling: C.ceiling, trim: C.brass, shine: 0.08 });
+  const r = kit.room({ w: W, d: D, h: H, floorMaterial: floorMat, wall: C.fabric, ceiling: C.ceiling, shine: 0.08 });
   const wood = kit.mat(C.walnut, { roughness: 0.7 }), woodDark = kit.mat(C.walnutDark, { roughness: 0.75 });
   const brass = kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 });
   const fabric = kit.mat("#5a2a3a", { roughness: 0.95, flat: false });
@@ -669,7 +669,8 @@ export function poster(kit, { x, y, z, ry, show, parent }) {
     for (const wd of words) { const t = cur ? cur + " " + wd : wd; if (c.measureText(t).width > W - 70 && cur) { lines.push(cur); cur = wd; } else cur = t; }
     if (cur) lines.push(cur);
     lines.slice(0, 3).forEach((l, i) => c.fillText(l, W / 2, H * 0.84 + i * 28));
-    c.fillStyle = "#9a8a78"; c.font = "600 20px Rajdhani, sans-serif"; c.fillText("CLICK FOR THE HALL OF FAME", W / 2, H - 34);
+    // (not in the Roblox/Minecraft map export, ?export=1: posters there can't be clicked)
+    if (!/[?&]export=1\b/.test(location.search)) { c.fillStyle = "#9a8a78"; c.font = "600 20px Rajdhani, sans-serif"; c.fillText("CLICK FOR THE HALL OF FAME", W / 2, H - 34); }
   } });
   kit.root.remove(art.mesh);
   art.mesh.material.color.setScalar(0.82);                 // printed paper under a picture light, not a glowing screen

@@ -126,7 +126,7 @@ def register(app, log):
                 "client_id": cid, "client_secret": secret,
                 "grant_type": "authorization_code", "code": code})
             me = _call(API + "/users/@me", token=tok["access_token"])
-        except (urllib.error.URLError, KeyError, ValueError) as e:
+        except (OSError, KeyError, ValueError, TypeError) as e:   # URLError, and a timeout while reading
             detail = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else repr(e)
             log(f"discord sign-in failed: {detail}")
             return jsonify(error="Discord didn't accept the sign-in. Close the activity and open it again."), 400   # not 5xx: Cloudflare would swap in its own page
@@ -157,7 +157,7 @@ def register(app, log):
                 "client_id": cid, "client_secret": secret, "grant_type": "authorization_code",
                 "code": code, "redirect_uri": redirect})
             me = _call(API + "/users/@me", token=tok["access_token"])
-        except (urllib.error.URLError, KeyError, ValueError) as e:
+        except (OSError, KeyError, ValueError, TypeError) as e:   # URLError, and a timeout while reading
             detail = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else repr(e)
             log(f"discord web sign-in failed: {detail}")
             return jsonify(error="Discord didn't accept the sign-in. Try again."), 400
@@ -169,11 +169,7 @@ def register(app, log):
         try:
             import wallet                                   # one wallet per person: the website one joins the Discord one
             wallet.touch(pid, user["name"])
-            if old and old != pid and not old.startswith("d"):
-                before = wallet.balance(old)
-                row, err = wallet.link(old, pid)
-                if row:
-                    merged = before
+            merged = wallet.merge_web(old, pid)             # only this browser's own plain website wallet
         except Exception as e:                              # the sign-in still works without the casino
             log(f"discord web sign-in: wallet merge failed: {e!r}")
         log(f"discord web sign-in: {user['name']}" + (f" (merged ${merged:,} from the website wallet)" if merged else ""))

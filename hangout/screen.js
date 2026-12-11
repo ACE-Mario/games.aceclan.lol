@@ -40,6 +40,9 @@ const ytId = url => {
   } catch { /* not a link */ }
   return null;
 };
+// ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs). Nothing can play in those worlds, so the
+// screen gets a still title card there: no "click the screen", no queue, no live-stream line.
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const isStream = item => item && (item.kind === "live" || item.kind === "ytpc");   // HLS from the clan PC, not seekable here
 const ytStart = url => { try { const t = new URL(url).searchParams.get("t"); return t ? parseInt(t, 10) || 0 : 0; } catch { return 0; } };
 
@@ -53,7 +56,8 @@ function loadYT() {
     s.src = "https://www.youtube.com/iframe_api";
     s.onerror = () => { ytApi = null; reject(new Error("YouTube's player didn't load (an ad blocker or network filter?).")); };
     document.head.appendChild(s);
-    setTimeout(() => reject(new Error("YouTube's player took too long to load.")), 15000);
+    // Give up for now, but let the next video try again (a rejected promise kept here failed every YouTube video until a reload).
+    setTimeout(() => { if (!(window.YT && window.YT.Player)) { ytApi = null; reject(new Error("YouTube's player took too long to load.")); } }, 15000);
   });
   return ytApi;
 }
@@ -123,7 +127,7 @@ export class SharedScreen {
     this.holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false, fog: false });
     this.mesh.material = this.poster.mat;
 
-    kit.click(this.mesh, () => { if (!this.cur) this.openPicker(); });
+    if (!EXPORT) kit.click(this.mesh, () => { if (!this.cur) this.openPicker(); });
     kit.onState(s => this.onState(s));
     kit.onEnter(() => this.enter());
     kit.onLeave(() => this.leave());
@@ -171,7 +175,9 @@ export class SharedScreen {
     this.sc = sc;
     if (!this.here) return;
     const item = sc && sc.queue && sc.queue[0] || null;
-    if ((item && item.n) !== (this.cur && this.cur.n)) this.load(item);
+    // The number alone isn't enough: after a games server restart the numbers start again from 1.
+    const key = it => it ? it.n + "|" + it.kind + "|" + it.src : "";
+    if (key(item) !== key(this.cur)) this.load(item);
     if (sc && sc.v !== this.lastV) {
       if (this.lastV >= 0 && sc.last && !sc.last.startsWith((this.kit.me().name || "\u0000") + " ")) this.kit.toast("🎬 " + sc.last, 2600);
       this.lastV = sc.v;
@@ -208,7 +214,7 @@ export class SharedScreen {
     if (!item) return;
     this.cur = item;
     this.ready = false;
-    this.endedSent = false;
+    this.endedSent = 0;
     if (item.kind === "yt") this.loadYT(item);
     else this.loadVideo(item);
   }
@@ -223,12 +229,20 @@ export class SharedScreen {
     v.addEventListener("ended", () => this.ended());
     v.addEventListener("loadedmetadata", () => {
       this.ready = true;
-      if (this.cur && this.cur.kind === "file" && !this.cur.dur && Number.isFinite(v.duration)) this.act("meta", { n: this.cur.n, dur: v.duration });
+      // Tell the server the real length when it doesn't know it, or knows a wrong one (a different file under the same name).
+      if (this.cur && this.cur.kind === "file" && Number.isFinite(v.duration) && v.duration > 0
+          && (!this.cur.dur || Math.abs(v.duration - this.cur.dur) > 2)) this.act("meta", { n: this.cur.n, dur: v.duration });
       this.sync(true);
     });
     v.addEventListener("error", () => {
       if (!this.cur) return;
       const c = this.cur;
+      // A dropped connection to the clan PC (the tunnel hiccups) isn't a broken video: try again a few times.
+      if (c.kind === "file" && v.error && v.error.code === 2 && (c.retries || 0) < 3) {
+        c.retries = (c.retries || 0) + 1;
+        setTimeout(() => { if (this.cur === c && this.here) this.load(c); }, 3000);   // sync() puts it back at the right moment
+        return;
+      }
       this.problem = c.kind === "live" ? "The live stream isn't on right now." : c.kind === "ytpc" ? "" :
         "This video won't play in the browser. MP4 (H.264 + AAC) works best.";
       this.mesh.material = this.poster.mat;
@@ -312,12 +326,15 @@ export class SharedScreen {
       if (this.cur !== item) return;
       this.yt.setVolume(Math.round(this.vol * 100));
       if (this.vol === 0) this.yt.mute(); else this.yt.unMute();
-      this.yt.cueVideoById({ videoId: item.src, startSeconds: this.target() });
+      this.ytCuedAt = this.target();
+      this.yt.cueVideoById({ videoId: item.src, startSeconds: this.ytCuedAt });
       this.ytBox.hidden = false;
       this.mesh.material = this.holeMat;
       this.ready = true;
       this.sync(true);
     } catch (e) {
+      // A player that never got ready is useless next time too: throw it away so the next video makes a new one.
+      if (this.ytBox && !(this.yt && this.yt.cueVideoById)) { this.ytBox.remove(); this.ytBox = null; this.yt = null; }
       this.problem = e.message || "YouTube didn't load.";
       this.poster.dirty = true;
     }
@@ -333,8 +350,13 @@ export class SharedScreen {
     }
   }
   ended() {
-    if (!this.cur || this.endedSent || isStream(this.cur)) return;
-    this.endedSent = true;
+    // The server ignores "ended" from a browser that got there early (it checks its own clock). Ask again every few
+    // seconds while we're still past the end, instead of only once: if every browser asked once too early, the screen
+    // sat on the last frame until someone pressed skip.
+    if (!this.cur || isStream(this.cur)) return;
+    const now = performance.now();
+    if (this.endedSent && now - this.endedSent < 4000) return;
+    this.endedSent = now;
     this.act("ended", { n: this.cur.n });
   }
 
@@ -354,7 +376,11 @@ export class SharedScreen {
         if (st === 1 && p.isMuted && p.isMuted() && this.vol > 0 && !this.soundBlocked) { /* muted by the browser */ }
       } else {
         if (st === 1 || st === 3) p.pauseVideo();
-        if (Math.abs(at - want) > 0.5) p.seekTo(want, true);
+        // seekTo on a video that's only cued (a late joiner while it's paused) starts it playing, so it played with
+        // sound for a moment before the next check paused it. Cue it at the right spot instead.
+        if (st === 5 || st === -1) {
+          if (Math.abs((this.ytCuedAt ?? -9) - want) > 0.5) { this.ytCuedAt = want; p.cueVideoById({ videoId: c.src, startSeconds: want }); }
+        } else if (Math.abs(at - want) > 0.5) p.seekTo(want, true);
       }
       return;
     }
@@ -472,6 +498,14 @@ export class SharedScreen {
       grd.addColorStop(0, "#2a1440"); grd.addColorStop(1, "#08060d");
       g.fillStyle = grd; g.fillRect(0, 0, W, H);
       g.textAlign = "center"; g.textBaseline = "middle";
+      if (EXPORT) {
+        g.fillStyle = "#fff"; g.shadowColor = "#ff4655"; g.shadowBlur = 30;
+        g.font = "700 150px Rajdhani, sans-serif"; g.fillText("ACE CINEMA", W / 2, H * 0.42);
+        g.shadowBlur = 0;
+        g.fillStyle = "#ffd43b"; g.font = "700 46px Rajdhani, sans-serif"; g.fillText("MOVIE NIGHT WITH THE CLAN", W / 2, H * 0.6);
+        g.fillStyle = "#e5e7eb"; g.font = "600 36px system-ui, sans-serif"; g.fillText("Grab a seat and some popcorn", W / 2, H * 0.72);
+        return;
+      }
       const c0 = this.cur;
       if (c0 && this.problem) {
         g.fillStyle = "#ff8787"; g.font = "700 54px Rajdhani, sans-serif"; g.fillText(c0.title.slice(0, 50), W / 2, H * 0.34);

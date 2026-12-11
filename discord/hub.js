@@ -55,8 +55,20 @@
   // once per launch) stays alive. The game's "Games" button calls D.closeGame(), which only hides the frame: the game
   // keeps running behind the picker (still connected, still in your seat) until you go back to it or open another one.
   let parked = null;                    // { game, room } of the game hidden behind the picker
+  // Board, Bingo and Tabletop rooms are named ("b:<slug>"), and their pages take their own link (?b=<slug>, ?c=<slug>),
+  // not ?room=: without this, a friend taken to someone's board from the picker landed on the start screen.
+  const OWN = { board: ["b:", "b"], bingo: ["bingo:", "c"], dnd: ["c:", "c"] };
+  function roomLink(folder, room) {
+    const o = OWN[folder];
+    if (o && room.startsWith(o[0])) return o[1] + "=" + encodeURIComponent(room.slice(o[0].length));
+    return "room=" + encodeURIComponent(room);
+  }
   function frameRoom(frame) {           // the room the game in the frame is in now (a new game puts ?room= in its address)
-    try { return new URLSearchParams(frame.contentWindow.location.search).get("room") || ""; } catch { return ""; }
+    try {
+      const q = new URLSearchParams(frame.contentWindow.location.search), o = OWN[playing || parked?.game];
+      if (o && q.get(o[1])) return o[0] + q.get(o[1]);
+      return q.get("room") || "";
+    } catch { return ""; }
   }
   function open(folder, room, watch) {
     const w = watch && room ? "&watch=1" : "";          // Watch: spectate (shared/room.js), no seat and no hidden cards
@@ -74,7 +86,7 @@
       document.body.appendChild(frame);
     }
     const resume = !w && parked && parked.game === folder && (!room || room === (frameRoom(frame) || parked.room));
-    if (!resume) frame.src = AcePaths.path(folder) + (r ? "?room=" + encodeURIComponent(r) + w : "");   // another game: leaves the old one
+    if (!resume) frame.src = AcePaths.path(folder) + (r ? "?" + roomLink(folder, r) + w : "");   // another game: leaves the old one
     parked = null;
     drawResume();
     frame.hidden = false;

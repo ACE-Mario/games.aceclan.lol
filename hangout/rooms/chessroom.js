@@ -9,7 +9,10 @@
 
 import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
 
-const V = "20261208a";
+const V = "20261211a";
+// The map export for Roblox/Minecraft (?export=1, tools/hangout_map_export.mjs): empty tables (no seats from the live
+// server), potted plants from plain shapes, and no web-only prompts (importing a bot, downloading PGN).
+const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const W = 22, D = 20, H = 6.2;
 const ROOM = "hangout-chess";
 const TABLE_DEFS = [
@@ -62,7 +65,7 @@ export default {
     for (const x of [-W / 2 + 0.15, W / 2 - 0.15]) for (const z of [-6, 0, 6]) Bn.box({ x, z, w: 0.22, d: 0.44, h: H, color: "#3a2416" });
     for (const z of [-6, 0, 6]) B.box({ x: 0, z, y: H - 0.35, w: W, d: 0.3, h: 0.35, color: "#3a2416" });
     for (const x of [-5.5, 0, 5.5]) B.box({ x, z: 0, y: H - 0.3, w: 0.3, d: D, h: 0.3, color: "#3a2416" });
-    for (const x of [-W / 2, W / 2]) for (const z of [-3, 3]) sconce(kit, Bn, { x: x + (x < 0 ? 0.02 : -0.02), y: 2.5, z, facing: x < 0 ? Math.PI / 2 : -Math.PI / 2 });
+    for (const x of [-W / 2, W / 2]) for (const z of [-7.6, 3]) sconce(kit, Bn, { x: x + (x < 0 ? 0.02 : -0.02), y: 2.5, z, facing: x < 0 ? Math.PI / 2 : -Math.PI / 2 });
 
     // ---- Light (steady: no flicker anywhere) -----------------------------------------------------------------------------
     kit.light({ type: "hemi", color: "#ffe6c8", ground: "#1a140e", intensity: mobile ? 1.2 : 0.7 });
@@ -81,7 +84,10 @@ export default {
       g.position.set(x, 0.47, z); g.rotation.y = ry;
       kit.add(g);
     }
-    for (const [x, z] of [[-10, -4.6], [10, -4.6]]) plant(kit, { x, z, scale: 3.2 });
+    for (const [x, z] of [[-10, -4.6], [10, -4.6]]) {
+      if (EXPORT) plantShapes(kit, x, z, 1.75);
+      else plant(kit, { x, z, scale: 3.2 });
+    }
     // bookcases along the south half of the side walls, and a reading corner by each
     for (const [x, ry] of [[-W / 2 + 0.22, Math.PI / 2], [W / 2 - 0.22, -Math.PI / 2]]) {
       bookcase(kit, B, { x, z: 4.6, facing: ry, w: 2.0, h: 2.8, seed: x < 0 ? 5 : 8 });
@@ -139,6 +145,7 @@ export default {
       for (const side of ["w", "b"]) {
         const sz = side === "w" ? 1 : -1;
         plates[side] = kit.text({ text: "", w: Math.min(1, d.s * 8), h: 0.12, size: 64, color: "#f6e7c1", bg: "rgba(20,14,8,.0)", px: 512,
+          live: { chess: "plate", table: `chess-${i + 1}`, side: side === "w" ? "white" : "black" },
           x: d.x, y: base + TOP - 0.11, z: d.z + sz * (td / 2 + 0.003), ry: side === "w" ? 0 : Math.PI });
       }
       kit.text({ text: d.name.toUpperCase(), w: 2.2, h: 0.22, size: 70, color: "#c9a45a", px: 640, x: d.x, y: base + 0.16, z: d.z + td / 2 + 0.003, fit: true });
@@ -146,6 +153,9 @@ export default {
       kit.click(set.board, clickBoard);
       kit.click(set.pieceRoot, hit => { let o = hit.object; while (o && !o.userData.sq) o = o.parent; onSquare(i, o ? o.userData.sq : set.squareAt(hit.point)); });
       kit.hover(set.board, hit => { const sq = hit ? set.squareAt(hit.point) : null; if (L[i].hover !== sq) { L[i].hover = sq; if (canPlay(i)) paintHighlights(i); } });
+      // live screens for the map export: Roblox/Minecraft redraw these from server/worlds.py tables() ("chess-1".."chess-3")
+      set.board.userData.aceLive = { chess: "board", table: `chess-${i + 1}` };
+      for (const o of set.clockGroup.children) if (o.material && o.material.map === set.clockTex) o.userData.aceLive = { chess: "clock", table: `chess-${i + 1}` };
       return { ...d, set, chairs, plates, base };
     });
     // spectator benches round the grand table
@@ -155,17 +165,19 @@ export default {
     B.done(); Bn.done();
 
     // ---- Wall screens: the broadcast (north), the record board (west), the bot wall (east) --------------------------------
-    const bcast = kit.canvas({ w: 7.2, h: 3.6, px: mobile ? 900 : 1600, x: 0, y: 3.0, z: -D / 2 + 0.1, fps: 0, draw: (c, w, h) => drawBroadcast(c, w, h) });
+    const bcast = kit.canvas({ w: 7.2, h: 3.6, px: mobile ? 900 : 1600, x: 0, y: 3.0, z: -D / 2 + 0.1, fps: 0, live: { chess: "broadcast" }, draw: (c, w, h) => drawBroadcast(c, w, h) });
     Bn.box({ x: 0, z: -D / 2 + 0.04, y: 1.04, w: 7.6, d: 0.08, h: 3.92, color: "#3a2416" });
     Bn.box({ x: 0, z: -D / 2 + 0.07, y: 1.15, w: 7.3, d: 0.04, h: 3.7, color: "#0a0c10" });
     for (const z of [-2.5]) for (const sx of [-1, 1]) {           // wooden surrounds for the side screens
       Bn.box({ x: sx * (W / 2 - 0.04), z, y: 1.3, w: 0.08, d: 4.5, h: 3.2, color: "#3a2416" });
       Bn.box({ x: sx * (W / 2 - 0.07), z, y: 1.38, w: 0.04, d: 4.3, h: 3.04, color: "#0a0c10" });
     }
-    const records = kit.canvas({ w: 4.2, h: 3.0, px: 900, x: -W / 2 + 0.1, y: 2.9, z: -2.5, ry: Math.PI / 2, fps: 0, draw: (c, w, h) => drawRecords(c, w, h) });
+    const records = kit.canvas({ w: 4.2, h: 3.0, px: 900, x: -W / 2 + 0.1, y: 2.9, z: -2.5, ry: Math.PI / 2, fps: 0, live: { chess: "records" }, draw: (c, w, h) => drawRecords(c, w, h) });
     const botWall = kit.canvas({ w: 4.2, h: 3.0, px: 900, x: W / 2 - 0.1, y: 2.9, z: -2.5, ry: -Math.PI / 2, fps: 0, draw: (c, w, h) => drawBots(c, w, h) });
-    kit.use({ x: W / 2 - 1.4, z: -2.5, r: 1.8, label: "Bots: see them all, or import your own", onUse: () => botPanel() });
-    kit.use({ x: -W / 2 + 1.4, z: -2.5, r: 1.8, label: "Download the last games (PGN)", onUse: () => pgnPanel() });
+    if (!EXPORT) {
+      kit.use({ x: W / 2 - 1.4, z: -2.5, r: 1.8, label: "Bots: see them all, or import your own", onUse: () => botPanel() });
+      kit.use({ x: -W / 2 + 1.4, z: -2.5, r: 1.8, label: "Download the last games (PGN)", onUse: () => pgnPanel() });
+    }
     kit.click(botWall.mesh, () => botPanel());
 
     function connect() {
@@ -243,7 +255,7 @@ export default {
         ch.use.label = t.mine === side ? "Back to the board view" : t.status === "playing" ? `Watch ${T.name}` : `Play ${side === "w" ? "White" : "Black"} at ${T.name}`;
         void seat0;
         const seat = t[side === "w" ? "white" : "black"];
-        T.plates[side].set(seat ? `${seat.kind === "bot" ? "⚙ " : ""}${seat.name}` : "");
+        T.plates[side].set(seat ? `${seat.kind === "bot" ? "⚙ " : ""}${seat.name}` : EXPORT ? "Empty chair" : "");
       }
       paintHighlights(i);
     }
@@ -781,7 +793,7 @@ export default {
       };
       row("b", h * 0.25); row("w", h * 0.41);
       c.fillStyle = "#dfe6f2"; c.font = `600 ${54 * u}px Rajdhani, sans-serif`;
-      c.fillText(statusLine(i), px, h * 0.54);
+      c.fillText(statusLine(i), px, h * 0.54, pw);
       // last moves
       c.font = `500 ${48 * u}px Rajdhani, sans-serif`; c.fillStyle = "#9aa6b6";
       const sans = game.sans, startN = Math.max(0, sans.length - 10 - (sans.length % 2));
@@ -792,7 +804,7 @@ export default {
         if (k % 2 === 1 || k === sans.length - 1) { if (k >= sans.length - 10) { c.fillText(line, px, y); y += 58 * u; } line = ""; }
         if (y > h * 0.95) break;
       }
-      if (!sans.length) c.fillText(t.status === "idle" ? "Sit down at a table to play. Bots are waiting." : "", px, y);
+      if (!sans.length && t.status === "idle") { c.fillText("Sit down at a table to play.", px, y, pw); c.fillText("Bots are waiting.", px, y + 58 * u, pw); }
     }
     function drawRecords(c, w, h) {
       c.fillStyle = "#0b0e15"; c.fillRect(0, 0, w, h);
@@ -835,7 +847,7 @@ export default {
         c.textAlign = "right"; c.fillStyle = "#c3ccd8"; c.fillText(b.elo ? `~${b.elo}` : "", w - 40, y);
       });
       c.textAlign = "center"; c.fillStyle = "#8b95a3"; c.font = "500 34px Rajdhani, sans-serif";
-      c.fillText("Walk up and press E (or click) to import your own bot", w / 2, h - 50);
+      c.fillText(EXPORT ? "Sit at a table and put one in the other chair" : "Walk up and press E (or click) to import your own bot", w / 2, h - 50);
     }
 
     // ---- Keys: V switches player / top view while you sit ------------------------------------------------------------------
@@ -851,7 +863,9 @@ export default {
       N.here = true;
       if (!hud.el.isConnected) document.body.appendChild(hud.el);
       addEventListener("keydown", onKey);
-      connect();
+      if (!EXPORT) connect();
+      else if (!N.st) onState({ now: Date.now() / 1000, top: [], me: null, recent: [], people: {},     // three empty tables, set up
+        tables: TABLE_DEFS.map(() => ({ n: 0, white: null, black: null, status: "idle", fen0: START, moves: [], tc: null, left: [0, 0], since: null, result: null, reason: null, mine: null })) });
       E.botList().then(list => { N.bots = list; botWall.redraw(); });
       hud.render();
     });
@@ -890,6 +904,22 @@ export default {
 };
 
 // ---- Textures ---------------------------------------------------------------------------------------------------------------
+// a potted plant from plain shapes, for the map export (the furniture-kit model comes out as a stack of blocks)
+function plantShapes(kit, x, z, k) {
+  const { THREE } = kit;
+  kit.cyl({ x, z, r: 0.2 * k, rTop: 0.25 * k, h: 0.5 * k, sides: 16, color: "#5a3a26" });
+  kit.cyl({ x, z, y: 0.5 * k, r: 0.26 * k, h: 0.05 * k, sides: 16, color: "#3a2618" });
+  kit.cyl({ x, z, y: 0.48 * k, r: 0.22 * k, h: 0.04 * k, sides: 16, color: "#2a1c12" });
+  const leaf = kit.mat("#3f8a68"), leaf2 = kit.mat("#5aa884");
+  for (let i = 0; i < 14; i++) {                      // long upright leaves, leaning out a little
+    const a = i / 14 * Math.PI * 2 + (i % 2) * 0.25, lean = 0.1 + (i % 3) * 0.08, len = (0.65 + ((i * 7) % 5) * 0.1) * k;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.06 * k, len, 6), i % 2 ? leaf : leaf2);
+    m.position.set(x + Math.cos(a) * (0.06 * k + lean * len * 0.5), 0.52 * k + len / 2 * Math.cos(lean), z + Math.sin(a) * (0.06 * k + lean * len * 0.5));
+    m.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean);
+    kit.add(m);
+  }
+  kit.block({ x, z, w: 0.7, d: 0.7, h: 2 });
+}
 function inlayTex(THREE) {
   // an 8x8 board of maple and walnut squares with a brass border, set into the dais
   const c = document.createElement("canvas");

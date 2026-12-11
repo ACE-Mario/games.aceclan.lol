@@ -176,7 +176,7 @@
       const rows = (f.shown || []).map(r => `<li class="${r.right ? "right" : "wrong"}">
           <span class="who">${esc(nameOf(r.pid))}</span><q>${esc(r.text || "(nothing)")}</q>
           <span class="bet">${r.right ? "+" : "−"}${fmt(r.wager)}</span>
-          ${fixBtn(s, r.pid, !r.right)}</li>`).join("");
+          ${phase === "final_reveal" ? fixBtn(s, r.pid, !r.right) : ""}</li>`).join("");
       html = `<div class="bb-card-head"><span>Final Board</span><b>${esc(f.cat)}</b></div>
         <h2 class="bb-q small">${esc(f.q || "")}</h2>
         <ol class="bb-finals">${rows || "<li class='muted'>Opening the answers…</li>"}</ol>

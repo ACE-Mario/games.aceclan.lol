@@ -293,6 +293,9 @@ class AceChess:
             bots = t["white"]["kind"] == "bot" and t["black"]["kind"] == "bot"
             if not mine and not bots:
                 return "Only the players at this table can start the game."
+            busy = self._busy_elsewhere(room, i, t)
+            if busy:
+                return busy
             fen = str(data.get("fen") or START)
             if fen != START:
                 try:
@@ -312,6 +315,9 @@ class AceChess:
                 return "Both chairs need a player or a bot."
             if not mine and not (t["white"]["kind"] == "bot" and t["black"]["kind"] == "bot"):
                 return "Only the players at this table can start a rematch."
+            busy = self._busy_elsewhere(room, i, t)
+            if busy:
+                return busy
             t["white"], t["black"] = t["black"], t["white"]
             t["fen0"] = START
             self._start(t, now)
@@ -331,7 +337,7 @@ class AceChess:
             c = self._turn(t)
             if not self._can_move_for(room, t, c, pid):
                 return "It's not your move."
-            if str(data.get("n", t["n"])) != str(t["n"]) or int(data.get("ply", len(t["moves"]))) != len(t["moves"]):
+            if str(data.get("n", t["n"])) != str(t["n"]) or str(data.get("ply", len(t["moves"]))) != str(len(t["moves"])):
                 return "That move was for an older position."
             bd = self.board(i, t)
             if not bd.push(uci):
@@ -401,8 +407,8 @@ class AceChess:
                 t["undo"] = None
                 t["since"] = now
                 return None
-            if not t["moves"]:
-                return "There's nothing to take back."
+            if len(t["moves"]) < (1 if self._turn(t) != mine else 2):
+                return "There's nothing to take back."       # you haven't moved yet: nothing of yours to take back
             t["undo"] = mine
             return None
         if action == "noundo":
@@ -410,6 +416,17 @@ class AceChess:
                 t["undo"] = None
             return None
         return "Unknown action."
+
+    def _busy_elsewhere(self, room, i, t):
+        """An error if someone in this table's chairs is already playing at another table (one game at a time)."""
+        for key in ("white", "black"):
+            seat = t[key]
+            if not seat or seat["kind"] != "human":
+                continue
+            for j, other in enumerate(room.state["tables"]):
+                if j != i and other["status"] == "playing" and self._seat_of(other, seat["id"]):
+                    return f"{seat['name']} is playing at another table."
+        return None
 
     def _flag(self, room, i, t, c):
         """Side c ran out of time: they lose, unless the other side couldn't possibly mate (then it's a draw)."""

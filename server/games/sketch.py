@@ -110,6 +110,22 @@ def norm(text):
     return re.sub(r"[^a-z0-9]", "", str(text).lower())
 
 
+def same_word(guess, word):
+    """Is this guess the word? Also takes "a cat", "the cat" and "cats" for "cat"."""
+    g, w = norm(guess), norm(word)
+    if not g or not w:
+        return False
+    bare = norm(re.sub(r"^\s*(a|an|the)\s+", "", str(guess).lower()))
+    return w in (g, bare) or (len(w) > 2 and w + "s" in (g, bare)) or (len(w) > 2 and w + "es" in (g, bare))
+
+
+def has_word(text, word):
+    """Is the word in this message as a whole word or words ("is it a cat?" but not "catapult")?"""
+    spaced = lambda x: " " + " ".join(re.findall(r"[a-z0-9]+", str(x).lower())) + " "
+    w = spaced(word).strip()
+    return bool(w) and len(w.replace(" ", "")) >= 3 and re.search(r" " + re.escape(w) + r"(s|es)? ", spaced(text)) is not None
+
+
 def one_off(a, b):
     """True if a and b differ by one letter (changed, added or missing): 'so close'."""
     if abs(len(a) - len(b)) > 1 or a == b:
@@ -366,12 +382,17 @@ class Sketch(SeatedGame):
                     return "No giving the word away!"
                 self._say(s, text, "chat", name, to=insiders if secret else None)
                 return None
-            if norm(text) == norm(s["word"]):
+            if same_word(text, s["word"]):
                 left = max(0.0, s["until"] - now)
                 pts = 100 + round(400 * left / s["limit"]) + (50 if not s["guessed"] else 0)
                 s["guessed"][pid] = pts
                 s["scores"][pid] = s["scores"].get(pid, 0) + pts
                 self._say(s, f"{name} guessed the word!", "right")
+                return None
+            if has_word(text, s["word"]):
+                # The word is in there ("is it a cat?"), so don't show it to everyone: only the guesser sees it.
+                self._say(s, text, "chat", name, to=[pid])
+                self._say(s, f"\"{text}\" has the word in it. Type just the word!", "close", to=[pid])
                 return None
             self._say(s, text, "chat", name)
             if len(norm(s["word"])) > 3 and one_off(norm(text), norm(s["word"])):

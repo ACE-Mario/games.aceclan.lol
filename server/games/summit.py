@@ -485,7 +485,10 @@ class Summit(ShowGame):
             s["agree_at"] = None
             return None
         if action == "unvote":
+            if ph != "question":
+                return None                              # the answer is already locked in
             s["votes"].pop(pid, None)
+            s["agree_at"] = None
             return None
         if action == "lifeline":
             if ph != "question":
