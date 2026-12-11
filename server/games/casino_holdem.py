@@ -84,7 +84,7 @@ class Holdem(CasinoTable):
     def _remove_bots(self, room, s):
         for i, p in enumerate(s["seats"]):
             if p and self._is_bot(p["id"]):
-                if p["inhand"] and not p["folded"] and s["phase"] == "betting":
+                if p["inhand"] and s["phase"] == "betting":         # their chips in the pot stay till the hand ends
                     p["leaving"] = True
                 else:
                     self._cash_out(room, s, i)
@@ -164,8 +164,14 @@ class Holdem(CasinoTable):
             return "Take a seat first."
         p = s["seats"][i]
         if action == "leave":
-            if p["inhand"] and not p["folded"] and s["phase"] == "betting":
+            if p["inhand"] and s["phase"] == "betting":
+                # Stay in the seat till the hand's over: what they've put in is in the pot (a folded hand's chips
+                # still belong to whoever wins it), and an all-in hand still plays out. Cashed out at _end.
+                if not p["leaving"]:
+                    self._log(s, f"{self.name_of(room, pid)} stands up after this hand.")
                 p["leaving"] = True
+                if p["folded"] or p["allin"]:
+                    return None
                 if s["turn"] == i:
                     self._act(room, s, i, "fold", {})
                 else:

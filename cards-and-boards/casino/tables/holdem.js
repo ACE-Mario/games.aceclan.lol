@@ -175,6 +175,8 @@ Casino.register("holdem", {
       const hint = root.dock.querySelector(".hint");
       const seated = s.seats.filter(Boolean).length;
       hint.textContent = me == null ? `Pick a seat to buy in (${ctx.money(s.minBuy)} to ${ctx.money(s.maxBuy)}). Blinds ${ctx.money(s.big / 2)} / ${ctx.money(s.big)}.`
+        : s.phase !== "betting" && !s.seats[me].chips ? "You're out of chips. Top up to play the next hand, or stand up."
+        : s.phase !== "betting" && s.seats[me].out ? "You're sitting out. Press I'm back to play the next hand."
         : s.phase === "waiting" ? (seated < 2 ? "Waiting for someone else to sit down… or press Add bot to play a house bot." : "Next hand in a moment…")
         : !myTurn && s.phase === "betting" && s.turn != null ? `${s.seats[s.turn].name} to act…` : "";
       t.set(s.phase === "betting" ? s.left : null, s.duration);
