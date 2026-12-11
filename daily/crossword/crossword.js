@@ -237,7 +237,7 @@
   function reveal() {
     startClock();
     const k = `${cur.r},${cur.c}`;
-    if (save.letters[cur.r][cur.c] === answer[cur.r][cur.c] && save.revealed.includes(k)) return focus();
+    if (save.letters[cur.r][cur.c] === answer[cur.r][cur.c]) return focus();      // already right: no reveal used
     save.reveals = Math.min(25, save.reveals + 1);
     if (!save.revealed.includes(k)) save.revealed.push(k);
     type(answer[cur.r][cur.c]);

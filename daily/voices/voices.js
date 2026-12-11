@@ -159,7 +159,7 @@
   }
 
   function pickChoice(i) {
-    if (round.over) return;
+    if (round.over || round.guesses.length) return;             // one pick per round (a quick second key press is ignored)
     const c = round.choices[i];
     round.guesses.push(c.name);
     const right = c.id === round.champ.id;
