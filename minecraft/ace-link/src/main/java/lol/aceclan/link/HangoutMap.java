@@ -251,7 +251,7 @@ final class HangoutMap {
         HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/api/mcmap/plan")).timeout(Duration.ofSeconds(60))
                 .header("X-ACE-Key", key).header("User-Agent", "ACE-Link").GET().build();
         plugin.http().sendAsync(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).whenComplete((res, err) ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
+                plugin.onMain(() -> {
                     if (err != null || res == null) { who.sendMessage(Component.text("The games server didn't answer.", NamedTextColor.RED)); return; }
                     JsonObject p;
                     try { p = JsonParser.parseString(res.body()).getAsJsonObject(); }
@@ -275,7 +275,7 @@ final class HangoutMap {
                         plugin.getLogger().warning("Couldn't read the Hangout pictures, building without them: " + e);
                         pics = CompletableFuture.completedFuture(null);
                     }
-                    pics.whenComplete((v, e) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                    pics.whenComplete((v, e) -> plugin.onMain(() -> {
                         if (b.cancelled) return;
                         b.task = Bukkit.getScheduler().runTaskTimer(plugin, b, 1L, 1L);
                     }));
@@ -328,6 +328,7 @@ final class HangoutMap {
                 }
                 int n = Math.min(budget, cells.length - cell);
                 for (int k = 0; k < n; k++, cell++) {
+                    if ((k & 1023) == 1023 && System.nanoTime() - t0 > 25_000_000L) { n = k; break; }   // keep the tick short
                     int x = cell % room.sx, z = (cell / room.sx) % room.sz, y = cell / (room.sx * room.sz);
                     Block b = world.getBlockAt(room.ox + x, room.oy + y, room.oz + z);
                     BlockData want = pal[cells[cell]];
@@ -516,8 +517,27 @@ final class HangoutMap {
 
     void leave(Player p) {
         Location back = cameFrom.remove(p.getUniqueId());
-        if (back == null) back = Bukkit.getWorlds().get(0).getSpawnLocation();
+        if (back == null) {
+            if (world == null || p.getWorld() != world) {                 // typed by mistake somewhere else: stay put
+                p.sendMessage(Component.text("You're not in the Hangout map.", NamedTextColor.GRAY));
+                return;
+            }
+            back = Bukkit.getWorlds().get(0).getSpawnLocation();
+        }
         p.teleport(back);
+    }
+
+    /** A player left the server: drop what's kept per player (their way back stays, for /hangout leave next time). */
+    void forget(Player p) {
+        emote.remove(p.getUniqueId());
+        doorCool.remove(p.getUniqueId());
+    }
+
+    /** The games server has gone quiet: take the Hangout people away rather than leave them frozen. */
+    void clearPeople() {
+        for (Npc n : npcs.values()) if (n.entity != null) n.entity.remove();
+        npcs.clear();
+        lastPeople = null;
     }
 
     List<String> roomIds() { List<String> o = new ArrayList<>(); for (Room r : rooms) o.add(r.id); return o; }
@@ -647,7 +667,7 @@ final class HangoutMap {
             if (err != null || res == null || res.statusCode() != 200) return;
             try {
                 JsonObject h = JsonParser.parseString(res.body()).getAsJsonObject();
-                Bukkit.getScheduler().runTask(plugin, () -> art.history(h));   // {"building": true} is ignored: asked again in a minute
+                plugin.onMain(() -> art.history(h));   // {"building": true} is ignored: asked again in a minute
             } catch (RuntimeException ignored) { }
         });
     }
@@ -668,7 +688,7 @@ final class HangoutMap {
                 } catch (RuntimeException ignored) { }
             }
             JsonObject got = c;
-            Bukkit.getScheduler().runTask(plugin, () -> art.clan(got));       // null: "Clan stats are offline"
+            plugin.onMain(() -> art.clan(got));       // null: "Clan stats are offline"
         });
     }
 
@@ -693,7 +713,7 @@ final class HangoutMap {
         lastPeople = people;
         if (!ready()) return;
         long now = System.currentTimeMillis();
-        if (people != null) for (JsonElement el : people) {
+        if (people != null) for (JsonElement el : people) try {
             JsonObject p = el.getAsJsonObject();
             String area = str(p, "a");
             Room r = room(area);
@@ -725,7 +745,7 @@ final class HangoutMap {
             String e = str(p, "e");
             if (n.en >= 0 && en != n.en && !e.isEmpty()) play(n, e);
             n.en = en;
-        }
+        } catch (RuntimeException bad) { plugin.getLogger().fine("Skipped an odd Hangout person: " + el); }
         Iterator<Npc> it = npcs.values().iterator();
         while (it.hasNext()) {
             Npc n = it.next();

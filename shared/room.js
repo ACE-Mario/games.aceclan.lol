@@ -484,7 +484,11 @@ window.AceRoom = (() => {
         list.appendChild(wrap);
       } else {
         const ul = el("ol", "players seats");
-        const rows = inGame || s.over && s.seats.length ? s.seats.map((x, i) => ({ ...(s.players.find(p => p.id === x.id) || { id: x.id, name: x.name }), seat: i, team: x.team }))
+        // During a game (and on its end screen) the seats are the game's; after a game, anyone who has
+        // sat down since (a new player, an added bot) is listed under them so the count matches.
+        const rows = inGame || s.over && s.seats.length
+          ? s.seats.map((x, i) => ({ ...(s.players.find(p => p.id === x.id) || { id: x.id, name: x.name }), seat: i, team: x.team }))
+            .concat(inGame ? [] : seated.filter(p => !s.seats.some(x => x.id === p.id)))
           : seated;
         if (!rows.length) ul.appendChild(el("li", "muted", "Nobody has a seat yet"));
         rows.forEach(p => ul.appendChild(playerItem(p, s, p.seat)));

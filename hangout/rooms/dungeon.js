@@ -18,7 +18,7 @@ import { makeCreature, kindOf, ghostly } from "./dungeon/creatures.js?v=20261208
 import { makeDice } from "./dungeon/dice.js?v=20261208snd";
 import { makeDungeonSound } from "./dungeon/sound.js?v=20261208snd";
 import { makeBuilder } from "./dungeon/build.js?v=20261208b";
-import { makeTable } from "./dungeon/table.js?v=20261208tb";
+import { makeTable } from "./dungeon/table.js?v=20261211fx";
 
 const CELL = 2.0;                 // metres per map square
 const WALLH = 3.4;                // painted walls
@@ -644,9 +644,10 @@ export default {
         const want = w.open ? 1 : 0;
         if (want !== d.want) snd.door(!!want, d.mx, d.mz);   // it starts to swing: a creak
         d.want = want;
-        d.lock.visible = !!w.locked && (dm || !!w.showlock);
+        // the server only tells players a door is locked when the DM shows them the padlock (it never sends them showlock)
+        d.lock.visible = !!w.locked;
         d.leaf.traverse(o => { if (o.isMesh && o.material.userData.door) o.material.opacity = w.secret ? 0.45 : 1; });
-        d.u.label = `${w.open ? "Shut" : "Open"} the ${w.secret ? "secret door" : "door"}`;
+        relabel(d, `${w.open ? "Shut" : "Open"} the ${w.secret ? "secret door" : "door"}`);
       }
       for (const [id, d] of L.doors) if (!seen.has(id)) {
         level.remove(d.g);
@@ -657,6 +658,14 @@ export default {
         for (const m of d.camMeshes) for (const arr of [L.cam, r && r.camBlockers].filter(Boolean)) { const i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); }
         L.doors.delete(id);
       }
+    }
+    /** The Hangout only redraws the "E" prompt when the nearest thing to use changes, so a door that opened while you
+     *  stood by it kept saying "Open the door": a new label is a new use in the same place. */
+    function relabel(d, label) {
+      if (d.u.label === label || !d.u.onUse) { d.u.label = label; return; }
+      const u = { ...d.u, label }, r = R();
+      for (const arr of [L.uses, r && r.uses].filter(Boolean)) { const i = arr.indexOf(d.u); if (i >= 0) arr[i] = u; }
+      d.u = u;
     }
     function dropBlock(b) {
       const r = R();
@@ -891,13 +900,17 @@ export default {
       if (!t || !sc || !me) return;
       const [x, y] = cellOf(me.x, me.z);
       if (x < 0 || y < 0 || x >= sc.cols || y >= sc.rows || BLOCKED.includes(sc.tiles[y * sc.cols + x])) return;
+      // Only a step onto another square moves the token. Standing still must not: when the DM (or a trigger) moves your
+      // token, you'd send it straight back to where you stand before followToken could take you to it.
+      const here = `${sc.id}:${x},${y}`;
+      if (here === st.walkCell) return;
       const size = Math.max(1, Math.round(t.size || 1));
       const tx = Math.max(0, Math.min(sc.cols - size, x - Math.floor((size - 1) / 2))), ty = Math.max(0, Math.min(sc.rows - size, y - Math.floor((size - 1) / 2)));
-      if (tx === Math.round(t.x) && ty === Math.round(t.y)) return;
+      if (tx === Math.round(t.x) && ty === Math.round(t.y)) { st.walkCell = here; return; }
       if (st.pending && now - st.sentAt < 4000) return;
       if (st.sentTo && st.sentTo[0] === tx && st.sentTo[1] === ty && now - st.sentAt < 1500) return;
       const to = [tx, ty], id = t.id;
-      st.pending = true; st.sentTo = to; st.sentAt = now;
+      st.pending = true; st.sentTo = to; st.sentAt = now; st.walkCell = here;
       const msg = movesParty(t) ? { type: "party_move", sc: sc.id, x: tx, y: ty } : { type: "tok_move", sc: sc.id, id, x: tx, y: ty };
       st.socket.timeout(8000).emit("action", msg, (err, res) => {
         st.pending = false;
@@ -979,14 +992,20 @@ export default {
     function spotFor() {
       const sc = curScene();
       if (!sc || !st.sig) return null;
-      const T = sc.tiles;
-      const free = (x, y) => x >= 0 && y >= 0 && x < sc.cols && y < sc.rows && !BLOCKED.includes(T[y * sc.cols + x]);
-      // next to your own token, else the party's way in, else any player's token, else the open square nearest the middle
-      const pcs = (sc.tokens || []).filter(t => t.owner || t.char);
       const wt = walkToken();
       if (wt) return { x: cx(wt.x + (wt.size || 1) / 2), z: cz(wt.y + (wt.size || 1) / 2), facing: Math.PI };
-      const t = myToken() || pcs[0];
-      let want = t ? [Math.floor(t.x + (t.size || 1) / 2), Math.floor(t.y + (t.size || 1) / 2)]
+      const best = freeCell(sc);
+      if (!best) return null;
+      return { x: cx(best[0]) + CELL / 2, z: cz(best[1]) + CELL / 2, facing: Math.PI };
+    }
+    /** An open square: next to your own token, else the party, else the party's way in, else nearest the middle.
+     *  With `near` ([x, y]) the open square nearest that one instead. */
+    function freeCell(sc, near) {
+      const T = sc.tiles;
+      const free = (x, y) => x >= 0 && y >= 0 && x < sc.cols && y < sc.rows && !BLOCKED.includes(T[y * sc.cols + x]);
+      const pcs = (sc.tokens || []).filter(t => t.owner || t.char);
+      const t = near ? null : myToken() || pcs[0];
+      const want = near ? near : t ? [Math.floor(t.x + (t.size || 1) / 2), Math.floor(t.y + (t.size || 1) / 2)]
         : sc.spawn ? [sc.spawn.x + Math.floor(sc.spawn.w / 2), sc.spawn.y + Math.floor(sc.spawn.h / 2)]
           : [Math.floor(sc.cols / 2), Math.floor(sc.rows / 2)];
       let best = null, bd = 1e9;
@@ -995,8 +1014,19 @@ export default {
         const d = (x - want[0]) ** 2 + (y - want[1]) ** 2 + (t && x === want[0] && y === want[1] ? 2.5 : 0);   // beside the token, not in it
         if (d < bd) { bd = d; best = [x, y]; }
       }
-      if (!best) return null;
-      return { x: cx(best[0]) + CELL / 2, z: cz(best[1]) + CELL / 2, facing: Math.PI };
+      return best;
+    }
+    /** "Here" on the map: the square you stand on when walking, or the middle of the view in the tabletop view (where
+     *  your avatar waits in the entrance hall, off the map). Always an open square, or null. */
+    function hereCell() {
+      const sc = curScene(), me = engine && engine.player;
+      if (!sc || !st.sig) return null;
+      const at = st.table ? table.lookCell() : me ? cellOf(me.x, me.z) : null;
+      if (!at) return freeCell(sc);
+      const [x, y] = at;
+      const inside = x >= 0 && y >= 0 && x < sc.cols && y < sc.rows;
+      return inside && !BLOCKED.includes(sc.tiles[y * sc.cols + x]) ? [x, y]
+        : freeCell(sc, [Math.max(0, Math.min(sc.cols - 1, x)), Math.max(0, Math.min(sc.rows - 1, y))]);
     }
     function standingInRock() {
       const sc = curScene(), me = engine && engine.player;
@@ -1282,7 +1312,7 @@ export default {
       if (!st.here) return;
       const me = engine && engine.player, myId = kit.live.playerId();
       let at = null;
-      if (e.by === myId && me && st.inLevel) at = { x: me.x, z: me.z, f: me.f };
+      if (e.by === myId && me && st.inLevel && !st.table) at = { x: me.x, z: me.z, f: me.f };   // (in 2.5D you wait in the hall)
       else {
         const p = kit.people().find(q => q.id === e.by && q.z < -HALL_D / 2 - 1);
         if (p) at = { x: p.x, z: p.z, f: Math.random() * Math.PI * 2 };
@@ -1422,20 +1452,21 @@ export default {
           syncTokens(sc);
         }
         if (k === "here") {
-          const me = engine && engine.player, [x, y] = cellOf(me.x, me.z), size = Math.max(1, Math.round(t.size || 1));
-          if (x >= 0 && y >= 0 && x < sc.cols && y < sc.rows) send("tok_move", { sc: sc.id, id, x: Math.min(sc.cols - size, x + 1), y: Math.min(sc.rows - size, y) });
+          const at = hereCell(), size = Math.max(1, Math.round(t.size || 1)), dx = st.table ? 0 : 1;   // beside you when walking
+          if (at) send("tok_move", { sc: sc.id, id, x: Math.min(sc.cols - size, at[0] + dx), y: Math.min(sc.rows - size, at[1]) });
         }
         p.close();
         updateHud();
       });
     }
     function makeMyToken() {
-      const sc = curScene(), me = engine && engine.player;
-      if (!sc || !me) return;
-      const [x, y] = cellOf(me.x, me.z);
+      const sc = curScene();
+      if (!sc) return;
+      // (in the tabletop view your avatar waits in the entrance hall, so "where you stand" was off the map's bottom edge)
+      const [x, y] = hereCell() || [Math.floor(sc.cols / 2), Math.floor(sc.rows / 2)];
       const name = kit.live.name() || kit.me().name || "Adventurer";
       send("tok_add", { sc: sc.id, tok: { name, x: Math.max(0, Math.min(sc.cols - 1, x)), y: Math.max(0, Math.min(sc.rows - 1, y)), c: "#3e7bfa" } });
-      kit.toast("Your token is on the map. Walking moves it now.", 4000);
+      kit.toast(st.table ? "Your mini is on the map. Click a square and it walks there." : "Your token is on the map. Walking moves it now.", 4000);
     }
     // The SRD 5.1 bestiary (CC BY 4.0, together/dnd/srd): the DM drops a monster next to themselves, with HP, AC, stat
     // block and 3D look (the same data as the Tabletop's Tokens tab)
@@ -1443,7 +1474,7 @@ export default {
       if (window.ACE_SRD) return window.ACE_SRD.load();
       return new Promise((ok, no) => {
         const s = document.createElement("script");
-        s.src = "../together/dnd/srd/srd.js?v=20261208";
+        s.src = "../together/dnd/srd/srd.js?v=20261211b";
         s.onload = () => window.ACE_SRD.load().then(ok, no);
         s.onerror = no;
         document.head.appendChild(s);
@@ -1469,14 +1500,14 @@ export default {
       q.addEventListener("input", fill);
       q.addEventListener("keydown", e => e.stopPropagation());       // typing a name shouldn't walk you around
       list.addEventListener("click", e => {
-        const b = e.target.closest(".dg-srd-m"), m = b && window.ACE_SRD.monster(b.dataset.id), me = engine && engine.player;
-        if (!m || !me) return;
-        const [x, y] = cellOf(me.x, me.z), size = Math.max(1, Math.round(m.size));
+        const b = e.target.closest(".dg-srd-m"), m = b && window.ACE_SRD.monster(b.dataset.id), at = hereCell();
+        if (!m || !at) return;
+        const dx = st.table ? 0 : 1, [x, y] = [at[0] + dx - 1, at[1]], size = Math.max(1, Math.round(m.size));
         const same = (sc.tokens || []).filter(t => t.name.replace(/\s+\d+$/, "") === m.n).length;
         send("tok_add", { sc: sc.id, tok: { name: same ? `${m.n} ${same + 1}` : m.n, c: m.c, size: m.size, hp: m.hp, mhp: m.hp, ac: m.ac,
           speed: parseInt(m.st.speed, 10) || null, stats: m.st, model: m.model, hidden: p.el.querySelector(".dg-srd-hide").checked,
           x: Math.max(0, Math.min(sc.cols - size, x + 1)), y: Math.max(0, Math.min(sc.rows - size, y)) } });
-        kit.toast(`${m.n} is next to you.`, 2500);
+        kit.toast(st.table ? `${m.n} is in the middle of your view.` : `${m.n} is next to you.`, 2500);
       });
     }
     function dmPanel() {
@@ -1684,7 +1715,7 @@ export default {
     function onKey(e) {
       if (!st.here || st.flat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = document.activeElement;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (document.querySelector(".panel-wrap:not([hidden])")) return;
       if (e.key === "?") { e.preventDefault(); keyCard(); return; }
       const k = e.key.toLowerCase();

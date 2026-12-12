@@ -1,6 +1,6 @@
 // Runs ACE Engine bots off the main thread, so the Hangout keeps drawing while a bot thinks.
 // In: { id, fen, moves: [uci], style }  Out: { id, uci, score, depth, nodes, pv }
-import { Search } from "./ai.js?v=20261208a";
+import { Search } from "./ai.js?v=20261211a";
 
 let search = null, key = "";
 self.onmessage = e => {

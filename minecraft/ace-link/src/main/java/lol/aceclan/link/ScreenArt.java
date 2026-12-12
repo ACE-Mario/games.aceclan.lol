@@ -268,13 +268,18 @@ final class ScreenArt {
     private final Map<String, BufferedImage> scaled = new HashMap<>();
 
     /** The picture, stretched to the frames it covers (w x h maps of 128 px). */
+    private final Map<String, Long> missing = new HashMap<>();     // pictures that weren't there: tried again once a minute
+
     private BufferedImage picture(String img, int w, int h) {
         String k = img + "@" + w + "x" + h;
         BufferedImage out = scaled.get(k);
         if (out != null) return out;
+        Long miss = missing.get(img);
+        if (miss != null && System.currentTimeMillis() - miss < 60_000) return null;
         try {
             BufferedImage src = ImageIO.read(new File(dir, img));
-            if (src == null) return null;
+            if (src == null) { missing.put(img, System.currentTimeMillis()); return null; }
+            missing.remove(img);
             out = new BufferedImage(w * 128, h * 128, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = out.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
@@ -284,6 +289,7 @@ final class ScreenArt {
             scaled.put(k, out);
             return out;
         } catch (IOException e) {
+            missing.put(img, System.currentTimeMillis());
             return null;
         }
     }

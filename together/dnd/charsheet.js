@@ -36,6 +36,7 @@ window.AceSheet = (() => {
     "Sacred Flame": ["1d8", "dex", "radiant"], "Vicious Mockery": ["1d4", "wis", "psychic"], "Poison Spray": ["1d12", "con", "poison"],
     "Acid Splash": ["1d6", "dex", "acid"], "Thorn Whip": ["1d6", "atk", "piercing"],
   };
+  const RACE_SRC = ["Tiefling", "High Elf"];       // racial spells: cast without a slot (Hellish Rebuke, Darkness once per long rest)
   const COLOURS = ["#e5484d", "#f76b15", "#d6a100", "#2f9e44", "#12a594", "#3e63dd", "#8e4ec6", "#d6409f"];
 
   // ---- Data --------------------------------------------------------------------------------------------------------
@@ -66,7 +67,7 @@ window.AceSheet = (() => {
     if (window.ACE_SRD) return go();
     return new Promise(ok => {
       const s = document.createElement("script");
-      s.src = BASE + "srd/srd.js?v=20261208";
+      s.src = BASE + "srd/srd.js?v=20261211b";
       s.onload = () => go().then(ok, ok);
       s.onerror = () => ok();
       document.head.append(s);
@@ -88,7 +89,7 @@ window.AceSheet = (() => {
   }
   const passive = (ch, sk) => 10 + skillB(ch, sk);
   const ppOf = ch => ch.pp != null && ch.pp !== "" ? Number(ch.pp) : passive(ch, "perception");
-  const initOf = ch => mod(ch.abil.dex) + (Number(ch.initb) || 0);
+  const initOf = ch => mod(ch.abil.dex) + (joat(ch) ? Math.floor(pbOf(ch) / 2) : 0) + (Number(ch.initb) || 0);   // a Dexterity check: Jack of All Trades counts
   function castAb(ch) {
     if (ch.sa) return ch.sa;
     for (const c of classes(ch)) if (D.cls[c.n].sa) return D.cls[c.n].sa;
@@ -163,8 +164,11 @@ window.AceSheet = (() => {
   function profText(ch) { return String(ch.prof || "").toLowerCase(); }
   function wepProf(ch, w) {
     const p = profText(ch) + " " + classes(ch).map(c => D.cls[c.n].prof.join(", ").toLowerCase()).join(", ");
-    const simple = /simple/i.test(w.cat), name = w.n.toLowerCase().replace(/,.*/, "");
-    return (simple && p.includes("simple weapons")) || (!simple && p.includes("martial weapons")) || p.includes(name) || p.includes(name + "s");
+    const simple = /simple/i.test(w.cat), n = w.n.toLowerCase(), [base, kind] = n.split(/,\s*/);
+    // "Crossbow, hand" is written "hand crossbows" or "crossbows, hand": it is not every crossbow
+    const names = kind ? [`${kind} ${base}`, `${base}s, ${kind}`, n] : [n];
+    return (simple && p.includes("simple weapons")) || (!simple && p.includes("martial weapons"))
+      || names.some(x => new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?($|[^a-z])`).test(p));
   }
   /** Attacks worked out from the weapons the character carries, plus attack cantrips. */
   function autoAttacks(ch) {
@@ -331,7 +335,7 @@ window.AceSheet = (() => {
       const inf = spellInfo.get(s.n.toLowerCase());
       return `<li><details><summary>${lv !== "0" && prepCls ? `<input type="checkbox" data-prep="${i}"${s.prep || s.src ? " checked" : ""}${s.src ? " disabled" : dis} title="Prepared">` : ""}<b>${esc(s.n)}</b>
         <small>${inf ? esc([inf.time, inf.range, inf.conc ? "concentration" : "", inf.rit ? "ritual" : ""].filter(Boolean).join(" · ")) : ""}${s.src ? ` · ${esc(s.src)}` : ""}</small>
-        ${can && Number(lv) > 0 ? `<button type="button" class="cs-btn sm" data-cast="${i}">Cast</button>` : ""}</summary>
+        ${can && Number(lv) > 0 && !RACE_SRC.includes(s.src) ? `<button type="button" class="cs-btn sm" data-cast="${i}">Cast</button>` : ""}</summary>
         ${inf ? `<div class="cs-spelltxt"><p><i>${esc([inf.sch, inf.comp, inf.dur].filter(Boolean).join(" · "))}</i></p>${esc(inf.txt || "").replace(/\n/g, "<br>")}${inf.hl ? `<p><b>At higher levels.</b> ${esc(inf.hl)}</p>` : ""}</div>` : `<div class="cs-spelltxt muted">The full spell text shows here once the SRD library is on the site.</div>`}
         ${can && !s.src ? `<button type="button" class="cs-btn sm danger" data-spdel="${i}">Remove from sheet</button>` : ""}</details></li>`;
     }).join("")}</ul>`).join("");
@@ -444,10 +448,16 @@ window.AceSheet = (() => {
         const n = Math.abs(Number(el.querySelector("[data-hpn]").value) || 0);
         if (!n) return el.querySelector("[data-hpn]").focus();
         let hp = ch.hp, thp = ch.thp || 0;
-        if (a === "heal") hp = Math.min(ch.mhp || Infinity, Math.max(0, hp) + n);
-        else { const soak = Math.min(thp, n); thp -= soak; hp -= n - soak; }
-        const s = { hp: Math.max(-999, hp), thp };
-        if (a === "heal" && ch.hp <= 0) s.ds = [0, 0];
+        const s = {};
+        if (a === "heal") { hp = Math.min(ch.mhp || Infinity, Math.max(0, hp) + n); if (ch.hp <= 0) s.ds = [0, 0]; }
+        else {                                    // HP stops at 0. Hurt at 0 HP: a failed death save. Left over >= max HP: dead.
+          const soak = Math.min(thp, n), left = n - soak;
+          thp -= soak;
+          if (left && ch.hp <= 0 && ch.mhp) s.ds = [ch.ds[0], Math.min(3, ch.ds[1] + (left >= ch.mhp ? 3 : 1))];
+          else if (left > hp && ch.mhp && left - Math.max(0, hp) >= ch.mhp) s.ds = [0, 3];
+          hp = Math.max(0, hp - left);
+        }
+        Object.assign(s, { hp, thp });
         set(el, s);
         return render(el, ch, io);
       }
@@ -617,7 +627,9 @@ window.AceSheet = (() => {
       if (e.target.closest("[data-pdf]")) {
         const w = window.open("", "_blank");
         if (!w) return io.note ? io.note("Your browser blocked the print window. Allow pop-ups for this site.") : null;
-        w.document.write(sheetDoc(ch)); w.document.close();
+        // No document.write: Discord's page shim blocks it inside the ACE Games activity. Put the parsed sheet in instead.
+        const doc = new DOMParser().parseFromString(sheetDoc(ch), "text/html");
+        w.document.replaceChild(w.document.importNode(doc.documentElement, true), w.document.documentElement);
         setTimeout(() => w.print(), 400);
         box.remove();
       }
@@ -665,6 +677,7 @@ window.AceSheet = (() => {
       if (d.step) { const to = Number(d.step); for (let i = 0; i < to; i++) { const p = problem(b, STEPS[i][0]); if (p) { step = i; draw(); return flash(el, p); } } step = to; return draw(); }
       if (d.bx === "done") {
         for (const [k] of STEPS) { const p = problem(b, k); if (p) { step = STEPS.findIndex(s => s[0] === k); draw(); return flash(el, p); } }
+        if (opts.from && lvlOf(opts.from) > 1 && !confirm(`Rebuilding makes ${opts.from.name} level 1 again, with fresh hit points, spells and starting gear. Use Level up afterwards to get back to level ${lvlOf(opts.from)}. Rebuild?`)) return;
         return opts.done(makeSheet(b, opts.from));
       }
       if (d.race) { b.race = d.race; b.sub = (D.race[d.race].subs[0] || {}).id || ""; b.abPick = []; b.rskills = []; b.dragon = ""; return draw(); }
@@ -866,7 +879,8 @@ window.AceSheet = (() => {
     const add = (n, lv, src, prep) => { if (n && !spl.some(x => x.n === n)) spl.push({ n, lv, prep: !!prep, src: src || "" }); };
     for (const n of freeSpells(b)) { const sp = D.sp[n.toLowerCase()]; if (sp) add(sp.n, sp.lv, "Domain"); }
     for (const n of b.cantrips) add(n, 0);
-    for (const n of b.spells) add(n, 1, "", !!(k && k.prep));
+    const prepN = k && k.prep ? (k.id === "wizard" ? Math.max(1, 1 + mod(abil.int)) : Infinity) : 0;
+    b.spells.forEach((n, i) => add(n, 1, "", i < prepN));          // a wizard prepares only some of the spellbook
     if (b.hecantrip) add(b.hecantrip, 0, "High Elf");
     if (r && r.spells) for (const x of r.spells) add(x.n, x.lv, r.n);
     const profBits = [];
@@ -899,6 +913,12 @@ window.AceSheet = (() => {
     await data();
     const cur = (ch.cls || []).filter(c => D.cls[c.n]);
     const u = { cls: cur.length ? cur[0].n : "", hp: "avg", rolled: "", asi: "two", a1: "", a2: "", feat: "", spells: [], cantrips: [], expert: [], sub: "", land: "" };
+    if (lvlOf(ch) >= 20 && cur.length) {
+      el.innerHTML = `<div class="cs cs-build"><div class="cs-head"><div class="cs-title"><h2>Level up</h2></div><button type="button" class="cs-x" data-lx="cancel">✕</button></div>
+        <p>${esc(ch.name)} is level 20, the highest level there is. Epic boons from your DM go in Features.</p></div>`;
+      el.onclick = e => { if (e.target.closest("[data-lx]")) opts.cancel(); };
+      return;
+    }
     if (!cur.length) {
       el.innerHTML = `<div class="cs cs-build"><div class="cs-head"><div class="cs-title"><h2>Level up</h2></div><button type="button" class="cs-x" data-lx="cancel">✕</button></div>
         <p>${esc(ch.name)} wasn't made with the builder, so this doesn't know their class. Use <b>Rebuild in the builder</b> on the Edit tab, or change the level and numbers by hand there.</p></div>`;
@@ -1015,6 +1035,10 @@ window.AceSheet = (() => {
     const sub = k.subs.find(s => s.n === c.sub);
     if (sub && (sub.id === "life" || sub.id === "devotion" || sub.id === "land")) for (const x of sub.spells) {
       if (x.lv <= lv && (!x.land || x.land === b.land)) { const sp = D.spId[x.s]; if (sp) add(sp.n, sub.id === "life" ? "Domain" : sub.id === "land" ? "Circle" : "Oath"); }
+    }
+    if (b.race === "tiefling") {                 // Infernal Legacy: Hellish Rebuke at 3rd level, Darkness at 5th
+      if (total >= 3) add("Hellish Rebuke", "Tiefling");
+      if (total >= 5) add("Darkness", "Tiefling");
     }
     let prof = ch.prof || "";
     if (!had && cls.length > 1) prof += `\nMulticlass ${u.cls}: ${({ barbarian: "shields, simple and martial weapons", bard: "light armour, one skill, one instrument", cleric: "light and medium armour, shields", druid: "light and medium armour, shields (nonmetal)", fighter: "light and medium armour, shields, simple and martial weapons", monk: "simple weapons, shortswords", paladin: "light and medium armour, shields, simple and martial weapons", ranger: "light and medium armour, shields, simple and martial weapons, one skill", rogue: "light armour, one skill, thieves' tools", sorcerer: "none", warlock: "light armour, simple weapons", wizard: "none" })[k.id]}`;

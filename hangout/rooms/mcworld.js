@@ -24,6 +24,8 @@ const ROOM = "hangout-mc";
 const CH = 16;                         // chunk size (columns) for redrawing
 const REACH = 12;                      // metres from you to a block you can change
 const AIR = "minecraft:air";
+// what a placed block may go into (the same list as server/games/mcworld.py): cave air underground, water, grass, snow
+const REPLACEABLE = /^minecraft:(air|cave_air|void_air|water|short_grass|grass|tall_grass|fern|large_fern|snow|dead_bush|seagrass|tall_seagrass)(\[.*)?$/;
 const MC_LOOK = { body: "#3e7bfa", accent: "#212529", skin: "#c68642", hat: "none", face: "smile", style: "buzz" };   // Minecraft players
 const RBX_LOOK = { body: "#e5484d", accent: "#212529", skin: "#ffd43b", hat: "none", face: "smile", style: "spiky" };   // Roblox players (rbxlink)
 const HOTBAR0 = ["oak_planks", "cobblestone", "stone_bricks", "glass", "oak_log", "white_wool", "bricks", "grass_block", "glowstone"];
@@ -60,6 +62,7 @@ export default {
     const M = vox && vox.rle ? decode(vox) : null;
     const sx = M ? M.sx : 48, sy = M ? M.sy : 16, sz = M ? M.sz : 48;
     const W = sx + 16, D = sz + 16;
+    kit.probe({ intensity: 0.15 });   // outdoors the bright sky makes the light probe strong: kept low so Medium/High match Low
 
     // ---- The shell: the garden's sky, light and fence round a patch of grass bigger than the region ---------------------
     buildShell(kit, { theme: "grass", size: [W, D], items: [{ kind: "mcbuild", y: 0, props: { vh: sy, scale: 1 } }] }, false);
@@ -239,7 +242,7 @@ export default {
         if (!d) return;
         if (d.t === "blocks") {
           for (const [x, y, z, st] of d.c || []) setBlock(x, y, z, st);
-          if (palLen !== N.M?.palette.length) { col.impl = makeCollider(N.M); palLen = N.M.palette.length; }
+          if (N.M && palLen !== N.M.palette.length) { col.impl = makeCollider(N.M); palLen = N.M.palette.length; }
           if (d.err) kit.toast(d.err, 3500);
         } else if (d.t === "mc") {
           N.mcAt = performance.now();
@@ -250,12 +253,14 @@ export default {
       });
       s.on("connect_error", () => { N.err = "The games server is offline."; status(); });
     }
-    let reloading = false;
+    let reloading = false, again = false;
     async function reloadWorld(epoch) {
-      if (reloading || (epoch && epoch === N.epoch)) return;
+      if (epoch && epoch === N.epoch) return;
+      if (reloading) { again = true; return; }
       reloading = true;
       const v = await fetchWorld();
       reloading = false;
+      if (again) { again = false; setTimeout(() => reloadWorld(), 0); }
       if (!v || !v.rle) return;
       N.epoch = v.epoch; N.link = v.link || N.link;
       const m = decode(v);
@@ -410,11 +415,11 @@ export default {
     function useTool(breakIt) {
       aim();
       if (!target.brk) return;
-      if (breakIt || B.slot === 0) { const [x, y, z] = target.brk; if (stateAt(x, y, z) !== AIR) send(x, y, z, AIR); return; }
+      if (breakIt || B.slot === 0) { const [x, y, z] = target.brk; if (!lookOf(stateAt(x, y, z)).air) send(x, y, z, AIR); return; }
       const b = target.put;
       const cur = stateAt(...b);
       if (cur == null) { kit.toast("That's outside the part of the world that's linked."); return; }
-      if (cur !== AIR && !/water|short_grass|tall_grass|fern|^minecraft:snow$|snow\[/.test(cur)) return;
+      if (!REPLACEABLE.test(cur)) return;
       if (inMe(b)) return;
       send(b[0], b[1], b[2], B.hotbar[B.slot - 1]);
     }

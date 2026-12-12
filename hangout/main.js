@@ -10,7 +10,7 @@ import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211sq";
+const V = "20261211he3";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -270,7 +270,10 @@ const fps = () => style().view === "first" && !(settings.move === "blocky" && ca
 // use Shift to walk quietly. E uses things, / or Enter chats. Phones keep the joystick and drag-to-look.
 let lastTap = { k: "", t: 0 };
 addEventListener("keydown", e => {
-  if (S.playing) return;                                    // the game over the Hangout has the keyboard
+  if (S.playing) {                                          // the game over the Hangout has the keyboard,
+    if (e.key === "Escape" && !typing()) closeGame();       // but Esc still works when the bar (not the game) has focus
+    return;
+  }
   if (typing()) {
     if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
     return;
@@ -637,11 +640,21 @@ const CAM_RAYS = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const head = new THREE.Vector3(), want = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector3();
 function placeCamera(dt) {
   if (S.editing) {                               // looking at your own avatar while you change it
-    const f = player.f, wide = innerWidth > 760, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
+    const pr = $("lookPanel").getBoundingClientRect();
+    const wide = pr.width ? pr.right < innerWidth * 0.62 : innerWidth > 760;       // panel down the side (not a bottom sheet)
+    const f = player.f, sd = wide ? -0.9 : 0, dist = wide ? 3.6 : 4.8;
     const cx = player.x + Math.sin(f) * dist + Math.cos(f) * sd, cz = player.z + Math.cos(f) * dist - Math.sin(f) * sd;
     camera.position.lerp(want.set(cx, player.y + (wide ? 1.55 : 1.3), cz), Math.min(1, dt * 6));
-    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + (wide ? 1.15 : 0.05), player.z - Math.sin(f) * sd * 0.9);
     setFov(innerWidth < innerHeight ? 74 : 62, dt);
+    // Phones: the look panel covers the bottom of the screen, so aim the camera low enough that your whole avatar
+    // stands in the space between the top bar and the panel (looking at your feet left only the head showing).
+    let ly = 1.15;
+    if (!wide) {
+      const bottom = pr.top > 140 ? pr.top : innerHeight;
+      const off = (innerHeight / 2 - (90 + bottom) / 2) / innerHeight;            // how far above the middle, 0..0.5
+      ly = 0.8 - off * 2 * dist * Math.tan(camera.fov * Math.PI / 360);
+    }
+    camera.lookAt(player.x + Math.cos(f) * sd * 0.9, player.y + ly, player.z - Math.sin(f) * sd * 0.9);
     me.avatar.group.visible = true;
     return;
   }
@@ -1451,7 +1464,7 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 // ---- Frame loop -------------------------------------------------------------------------------------------------------------------
 const clock = new THREE.Timer();
 const frustum = new THREE.Frustum(), viewBox = new THREE.Matrix4(), sphere = new THREE.Sphere();
-let slow = 0, frames = 0, tAcc = 0;
+let slow = 0, frames = 0, tAcc = 0, lastF = 0;
 /** How far away a mesh is (metres to its nearest edge), or Infinity when it's hidden or off screen. */
 function viewDist(m) {
   if (!m || !m.visible) return Infinity;
@@ -1496,19 +1509,30 @@ function frame() {
   gfx.render();
   // Keeping it smooth: after about 4 seconds under 45 frames a second, drop the graphics a step (High, Medium, Low,
   // then fewer pixels). Not saved, so it's back to your setting next time; picking a setting yourself stops it.
-  frames++; tAcc += dt;
-  if (tAcc > 2) {
-    const rate = frames / tAcc;
-    frames = 0; tAcc = 0;
-    const settling = performance.now() - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
-    if (rate < 45 && !settling && !S.gfxPicked) {
+  // Measured on the real clock: dt is capped at 0.05 s, which made a slow device look faster than it was.
+  // A screen or battery saver that holds the page at 30 frames a second (iPhone Low Power Mode, many Android battery
+  // savers) never gets faster with fewer pixels, so once a lower resolution brings no gain it stops there instead of
+  // blurring the picture down to the floor.
+  const now = performance.now();
+  if (now - lastF > 500) { frames = 0; tAcc = now; }   // a pause (a game was open, the tab was hidden) isn't slowness
+  lastF = now;
+  frames++;
+  if (now - tAcc > 2000) {
+    const rate = frames * 1000 / (now - tAcc);
+    frames = 0; tAcc = now;
+    const settling = now - (S.enteredAt || 0) < 3000 || document.hidden || S.playing || S.entering;
+    if (S.lowered && !settling) {                       // did the last step down help?
+      if (rate < S.lowered * 1.1) S.gfxCapped = true;
+      S.lowered = 0;
+    }
+    if (rate < 45 && !settling && !S.gfxPicked && !S.gfxCapped) {
       if (++slow >= 2) {
         slow = 0;
         const i = TIER_ORDER.indexOf(gfx.tier);
         if (i > 0) {
           setTier(TIER_ORDER[i - 1]);
           toast(`Graphics lowered to ${TIERS[gfx.tier].name} to keep things smooth. You can change it with the gear.`, 4500);
-        } else gfx.lower();
+        } else if (gfx.lower()) S.lowered = rate;
       }
     } else slow = 0;
   }

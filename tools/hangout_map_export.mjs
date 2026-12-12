@@ -20,11 +20,12 @@
 //    live: what a live screen shows (e.g. {casino: "jackpot"}, from kit.canvas live), on texts and shapes
 //    part: 1 (with k2 "mesh") on boxes that together make up a model (sofas, chairs, plants, rails), one set per colour
 //    doors: [{to, id, label, p, yaw, w, h, arrive: {p, yaw}}], seats: [{p, yaw}],
-//    uses: [{p, r, label, game?, table?, felt?, teleport?, jump?, img?}],
+//    uses: [{p, r, label, game?, games?, table?, felt?, teleport?, jump?, img?}],
 //                                                    felt = a Card Room felt id (p1 p2 c1 c2) that live games sit on;
 //                                                    teleport = {p, yaw} where the use takes you; jump = [{label, p, yaw}]
 //                                                    a list of places to pick from; img = a picture to show up close
-//                                                    game = cabinet game id, table = casino room code
+//                                                    game = cabinet game id, table = casino room code,
+//                                                    games = a list of games to pick one from (the studio's host desk)
 //    lights: [{p, c, i (three.js intensity), d (reach, metres), spot?: [x,y,z] aimed at, a?: cone angle}]}
 // Tori, tubes and lathes (rings, ropes, cups) come out as short cylinders; capsules as cylinders, other solids as balls.
 // Anything else (an extruded shape, a loaded furniture model) is cut into boxes
@@ -391,6 +392,7 @@ function exportRoom({ id, name, v }) {
   function prim(src, m, mat, extra) {
     const t = src.type, pa = src.params;
     if (t === "BoxGeometry") emit("box", m, pa, mat, extra);
+    else if (t === "CylinderGeometry" && pa.openEnded && (pa.thetaLength ?? Math.PI * 2) < Math.PI * 2 - 0.01) arc(m, pa, mat, extra);
     else if (t === "CylinderGeometry") emit("cyl", m, pa, mat, extra);
     else if (t === "ConeGeometry") emit("cyl", m, { radiusTop: 0, radiusBottom: pa.radius, height: pa.height }, mat, extra);
     else if (t === "CapsuleGeometry") emit("cyl", m, { radiusTop: pa.radius, radiusBottom: pa.radius, height: (pa.height ?? pa.length ?? 1) + pa.radius * 2 }, mat, extra);
@@ -400,7 +402,9 @@ function exportRoom({ id, name, v }) {
     else if (t === "ExtrudeGeometry" || t === "ShapeGeometry") {
       // rebuilt from its parameters (it may come from a merged batch) and cut into boxes; a flat shape with a picture
       // also gets the picture on a plate cut to its outline
-      const geo = curGeo && curGeo.type === t ? curGeo
+      // (the mesh's own geometry only when nothing was baked into it: a geometry that was rotated or moved in place,
+      // e.g. geo.rotateX(), already has that in its points, and m has it too, so it would be turned twice)
+      const geo = curGeo && curGeo.type === t && !curGeo.userData.aceM ? curGeo
         : t === "ExtrudeGeometry" ? new THREE.ExtrudeGeometry(pa.shapes, pa.options) : new THREE.ShapeGeometry(pa.shapes, pa.curveSegments);
       boxesOf({ geometry: geo, material: mat }, m, mat, extra);
       if (t === "ShapeGeometry" && mat && mat.map && !clear(mat.map)) {
@@ -412,7 +416,9 @@ function exportRoom({ id, name, v }) {
     else if (t === "RingGeometry") emit("disc", m, { radius: pa.outerRadius }, mat, extra);
     else if (t === "TorusGeometry") {
       // a ring of short cylinders round the torus's circle (it lies in its own x-y plane)
-      const arc = pa.arc ?? Math.PI * 2, n = Math.max(3, Math.min(16, Math.round((pa.tubularSegments || 12) * arc / (Math.PI * 2))));
+      // (a big ring, like a stage edge, gets more pieces so it stays round: about one every half metre, up to 64)
+      const arc = pa.arc ?? Math.PI * 2, segs = Math.round((pa.tubularSegments || 12) * arc / (Math.PI * 2));
+      const n = Math.max(3, Math.min(segs, Math.max(16, Math.min(64, Math.ceil(pa.radius * arc / 0.5)))));
       const pt = a => new THREE.Vector3(Math.cos(a) * pa.radius, Math.sin(a) * pa.radius, 0);
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * arc, a1 = ((i + 1) / n) * arc, grow = 1 + pa.tube / Math.max(pa.radius, 1e-3) * 0.5;
@@ -425,13 +431,24 @@ function exportRoom({ id, name, v }) {
       if (!path || !path.getPointAt) return;
       for (let i = 0; i < n; i++) between(m, path.getPointAt(i / n), path.getPointAt((i + 1) / n), pa.radius, pa.radius, mat, extra);
     } else if (t === "LatheGeometry") {
-      // the outline turned round y: a stack of cones, one per step that goes up (steps going down are the inside)
+      // the outline turned round y: a stack of cones, one per step that goes up (steps going down are the inside).
+      // Steps too short to keep (under ~6 mm once scaled: a chess pawn's round head) are joined with the next ones,
+      // so a finely turned piece keeps its top instead of losing every slice to the size limit in emit().
       const pts = pa.points || [];
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const a = pts[i], b = pts[i + 1];
-        if (b.y - a.y < 0.002 || Math.max(a.x, b.x) < 0.002) continue;
-        between(m, new THREE.Vector3(0, a.y, 0), new THREE.Vector3(0, b.y, 0), Math.max(a.x, 0.001), Math.max(b.x, 0.001), mat, extra);
+      const sy = new THREE.Vector3().setFromMatrixColumn(m, 1).length() || 1, minStep = 0.006 / sy;
+      const cone = (a, b) => { if (Math.max(a.x, b.x) >= 0.002) between(m, new THREE.Vector3(0, a.y, 0), new THREE.Vector3(0, b.y, 0), Math.max(a.x, 0.001), Math.max(b.x, 0.001), mat, extra); };
+      let a = pts[0], prev = pts[0];
+      for (let i = 1; i < pts.length; i++) {
+        const b = pts[i];
+        if (b.y - prev.y < 0.002) {                     // flat or going down: finish the cone so far, start again here
+          if (prev !== a) cone(a, prev);
+          a = prev = b;
+          continue;
+        }
+        prev = b;
+        if (b.y - a.y >= minStep) { cone(a, b); a = b; }
       }
+      if (a && prev !== a) cone(a, prev);
     }
   }
   // The geometry prim() is working on right now (for its UVs: a shaped felt's picture is cut to the shape)
@@ -526,6 +543,26 @@ function exportRoom({ id, name, v }) {
     for (let i = 0; i <= n; i++) { const a = s0 + len * i / n; pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r }); }
     cutPlate(m, mat, extra, pts, 0.012);
   }
+  // Part of an open tube (a curved screen round a desk, a bent panel): flat plates along the curve, each about 20
+  // degrees wide, carrying its slice of the picture, instead of one solid cylinder all the way round
+  function arc(m, pa, mat, extra) {
+    const len = pa.thetaLength, s0 = pa.thetaStart || 0, r = Math.max(pa.radiusTop, pa.radiusBottom);
+    const n = Math.max(1, Math.ceil(len / 0.35)), step = len / n, w = 2 * r * Math.sin(step / 2) * 1.02, d = r + 0.015;   // (just proud of the curve: the part behind it is solid)
+    for (let i = 0; i < n; i++) {
+      const a = s0 + step * (i + 0.5);
+      // CylinderGeometry puts angle a at (r sin a, y, r cos a), facing out; a plane faces +z, so turn it by a round y
+      const mm = m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(Math.sin(a) * d, 0, Math.cos(a) * d),
+        new THREE.Quaternion().setFromAxisAngle(UP, a), new THREE.Vector3(1, 1, 1)));
+      const k = shapes.length;
+      emit("plane", mm, { width: w, height: pa.height }, mat, extra);
+      const o = shapes[k];
+      if (!o || !(mat && mat.map)) continue;
+      // u runs round the tube from thetaStart, v from the bottom (picCrop keeps it upright)
+      const key = picCrop(mat.map, i / n, (i + 1) / n, 0, 1);
+      if (key) { o.img = key; o.kind = kindOf(mat.map); o.face = facing(o.s, true); }
+      else { delete o.img; delete o.face; delete o.kind; }
+    }
+  }
   // A picture that's (almost) fully see-through right now: nothing to show
   const clearCache = window.__aceClear || (window.__aceClear = new Map());
   function clear(map) {
@@ -595,7 +632,8 @@ function exportRoom({ id, name, v }) {
       const lsz = [0, 1, 2].map(i => Math.max(hi[i] - lo[i], 1e-4));
       const tex = mat.map && mat.map.image && !clear(mat.map) ? mat.map : null;
       const flat = tex && Math.min(...lsz.map((x, i) => x * sc[i])) < 0.15;
-      let cell = 0.06, boxes = null, n = null, grid = null;
+      // ~6 cm cells, finer for small models (a 12 cm chess knight came out as one slab): at least ~12 cells across
+      let cell = Math.min(0.06, Math.max(0.008, Math.max(...lsz.map((x, i) => x * sc[i])) / 12)), boxes = null, n = null, grid = null;
       for (let tries = 0; tries < 4; tries++, cell *= 1.6) {
         n = [0, 1, 2].map(i => Math.max(1, Math.min(48, Math.round(lsz[i] * sc[i] / cell))));
         grid = new Uint8Array(n[0] * n[1] * n[2]);
@@ -819,8 +857,9 @@ function exportRoom({ id, name, v }) {
   const seats = (R.seats || []).map(s => ({ p: [r3(s.x), r3(s.h ?? 0.47), r3(s.z)], yaw: yawQ(s.facing) }));
   const uses = [];
   for (const u of R.uses || []) {
-    if (u.r === 0) continue;                         // switched off (the cinema's bingo board while it's hidden)
+    if (u.r === 0) continue;                         // switched off (the cinema's bingo board while it's hidden, the studio's BUZZ IN!)
     const out = { p: [r3(u.x), 0, r3(u.z)], r: r3(u.r || 1.6), label: u.label || "Use" };
+    if (u.games) out.games = [...u.games];    // a chooser: it puts one of these games on (the studio's host desk)
     if (u.facing != null) out.yaw = yawQ(u.facing);
     // what a use does beyond opening a web panel: go somewhere (teleport: {p, yaw}), pick a place to go (jump:
     // [{label, p, yaw}]), or show a picture in the room up close (img: the picture's file, e.g. a History Hall plaque)
