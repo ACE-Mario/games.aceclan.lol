@@ -36,9 +36,23 @@ window.AceShelves = {
       const b = e.target.closest("button[data-shelf]");
       if (b) pick(b.dataset.shelf, true);
     });
+    // A link to a shelf that's on another tab ("Pick a party game" while Daily is picked) switches tab first, so it lands.
+    const open = hash => {
+      let t = null;
+      try { t = hash.length > 1 && document.getElementById(decodeURIComponent(hash.slice(1))); } catch { /* bad hash */ }
+      const s = t && t.closest(".shelf");
+      if (!s || !s.hidden || !shelves.includes(s)) return null;
+      pick(kind(s), false);
+      return t;
+    };
+    document.addEventListener("click", e => {
+      const a = e.target.closest?.('a[href^="#"]');
+      if (a) open(a.hash);
+    });
     box.before(nav);
     let saved = "all";
     try { saved = localStorage.getItem(key) || "all"; } catch { /* blocked storage */ }
     pick(saved, false);
+    open(location.hash)?.scrollIntoView();   // opened as games.aceclan.lol/#h-party
   },
 };

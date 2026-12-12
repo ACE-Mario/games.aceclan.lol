@@ -6,6 +6,9 @@
 .sitebar .pill { margin-left: 6px; }
 
 /* ---- Hero ---- */
+/* The tilted art wall reaches past its box on purpose (the mask fades it). Clip it at the screen edge so phones and
+   tablets can't scroll sideways. clip (not hidden) on body keeps the sticky site bar and category tabs working. */
+html, body { overflow-x: clip; }
 .hero {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px; align-items: center;
   padding-block: 56px 40px;
@@ -37,6 +40,14 @@
   position: relative; height: 440px; perspective: 1400px;
   -webkit-mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%);
   mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%);
+}
+/* The mask stops at the wall's own edge, so the oval alone left the right-hand tiles sliced off. Fade that side too. */
+@media (min-width: 961px) {
+  .hero-wall {
+    -webkit-mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%), linear-gradient(to left, transparent, #000 16%);
+    -webkit-mask-composite: source-in;
+    mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%) intersect, linear-gradient(to left, transparent, #000 16%);
+  }
 }
 .wall-grid {
   position: absolute; inset: -20px -40px -20px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: center;
@@ -94,6 +105,7 @@
 .games { display: flex; flex-direction: column; gap: 44px; padding-block: 18px 20px; }
 .games.checking { visibility: hidden; }
 .shelf[hidden] { display: none; }
+.shelf-head h2 { scroll-margin-top: 140px; }   /* "Pick a party game" lands below the sticky site bar + category tabs */
 .shelf-head { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .shelf-head h2 { margin: 0; font-size: 1.6rem; letter-spacing: 1.5px; text-transform: uppercase; }
 .shelf-head p { margin: 0; color: var(--muted); font-size: .92rem; }
@@ -163,15 +175,17 @@
   .hero-wall { order: -1; height: 230px; margin-inline: -20px; }
   .wall-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); inset: -10px -60px; transform: rotateX(18deg) rotateZ(-4deg); }
   .hero-facts { margin-top: 26px; gap: 22px; }
-  .shelf-tabs { top: 0; }
+}
+/* Keep the site bar on one line (60px) so the sticky category tabs sit just under it, not behind it. */
+@media (max-width: 720px) {
+  .sitebar .pill { display: none; }
+  .sitebar-inner { flex-wrap: nowrap; }
 }
 @media (max-width: 640px) {
   .game.feature { grid-column: 1 / -1; flex-direction: column; }
   .game.feature .art { min-height: 0; aspect-ratio: 16 / 8; border-right: 0; border-bottom: 1px solid rgba(0,0,0,.35); }
   .game.feature .body { padding: 14px 16px 16px; }
   .game.feature h3 { font-size: 1.6rem; }
-  .sitebar .pill { display: none; }
-  .sitebar-inner { flex-wrap: nowrap; }
   .sitebar nav a { padding: 8px 8px; font-size: .85rem; letter-spacing: 1px; }
   .sitebar nav a[href^="daily"] { display: none; }
   .ace small { display: none; }
