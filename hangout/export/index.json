@@ -40,7 +40,7 @@
   {
    "id": "trophies",
    "name": "Trophy Room",
-   "shapes": 1498,
+   "shapes": 1534,
    "bounds": {
     "min": [
      -11.4,
@@ -176,17 +176,17 @@
   {
    "id": "history",
    "name": "History Hall",
-   "shapes": 44,
+   "shapes": 1181,
    "bounds": {
     "min": [
      -4.9,
      -0.01,
-     -9.4
+     -110.083
     ],
     "max": [
      4.9,
      5.41,
-     9.4
+     110.083
     ]
    }
   },
