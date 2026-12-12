@@ -59,6 +59,7 @@ for _app_id in DISCORD_APPS:                       # pages inside Discord come f
     ALLOWED_ORIGINS.append(f"https://{_app_id}.discordsays.com")
 MAX_ROOMS = 60
 MAX_PLAYERS = 30
+MAX_SPECTATORS = 50                               # watchers have their own limit, so they never take a player's place
 ROOM_IDLE_SECONDS = 6 * 60 * 60                   # rooms nobody has touched for 6 hours are removed
 ROOM_EMPTY_SECONDS = int(os.environ.get("ACE_ROOM_EMPTY_SECONDS", "60"))  # a game room with nobody in it (bots don't count) closes after a minute
 ROOM_EMPTY_INGAME_SECONDS = int(os.environ.get("ACE_ROOM_EMPTY_INGAME_SECONDS", "900"))  # ...or 15 minutes while a game is on, so people can get back in
@@ -154,6 +155,11 @@ def holds_place(room, pid):
     return bool(p.get("role")) or bool(p.get("team"))
 
 
+def members(room):
+    """Everyone in the room who counts towards its size: players and bots, not people who are only watching."""
+    return sum(1 for p in room.players.values() if not p.get("spectator"))
+
+
 def can_spectate(game):
     """Can people watch this game live without a seat (the Watch buttons)? Games say so with spectate = True
     (every SeatedGame does unless it turns it off); games hidden on the home page (hidden.json) can't be watched."""
@@ -179,12 +185,16 @@ def reclaim(room, pid, name):
     """Someone new to the room with the same name as a player who dropped out mid-game is taken to be that
     player on another device (or after their browser forgot them): they get that seat back instead of watching.
     Two different Discord accounts ("d" ids) are never mixed up."""
-    if pid in room.players or not in_progress(room) or name == "Agent":     # "Agent": no name given
+    if not in_progress(room) or name == "Agent":     # "Agent": no name given
         return pid
+    if pid in room.players and not room.players[pid].get("spectator"):
+        return pid                                   # already a player here (a spectator pressing Play can still be them)
     want = name.casefold()
     for old, p in room.players.items():
         if (p["name"].casefold() == want and not p["sids"] and holds_place(room, old)
                 and not (old.startswith("d") and pid.startswith("d"))):
+            if room.players.get(pid, {}).get("spectator"):
+                del room.players[pid]                # they watched first on the new device: that was them
             room.alias[pid] = old
             log(f"room {room.code}: {name} came back on a new device and has their seat again")
             return old
@@ -304,9 +314,11 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     if p is None:
         if spectate and not can_spectate(room.game):
             return "This game can't be watched."
-        if len(room.players) >= MAX_PLAYERS:
+        if spectate and sum(1 for q in room.players.values() if q.get("spectator")) >= MAX_SPECTATORS:
+            return "Too many people are watching this room right now."
+        if not spectate and members(room) >= MAX_PLAYERS:
             make_space(room)
-        if len(room.players) >= MAX_PLAYERS:
+        if not spectate and members(room) >= MAX_PLAYERS:
             return "This room is full."
         p = {"name": name, "sids": set()}
         if spectate:
@@ -317,13 +329,16 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
                 p.update({"role": None, "team": None})
         room.players[pid] = p
     else:
-        p["name"] = name
+        if name != "Spectator" or p.get("spectator"):   # a player opening Watch with no name keeps theirs
+            p["name"] = name
         if p.get("spectator") and not spectate:          # stopped watching: a normal member now
             p.pop("spectator", None)
             p.update(room.game.default_seat(room))
             if watch and "role" in p:
                 p.update({"role": None, "team": None})
     old = sid_index.get(sid)
+    if old and old[0] == room.code and old[1] not in room.players:
+        old = None                                       # their spectator entry was just swapped for their seat (reclaim)
     if old and old != (room.code, pid):                  # this connection was in another room (or seat): leave it,
         detach(sid, old)                                 # or that room would think they never went
     p["sids"].add(sid)
@@ -432,7 +447,7 @@ def close_empty_rooms(now):
     for code, room in list(rooms.items()):
         if not closes_when_empty(room):
             continue
-        if any(p["sids"] and not p.get("bot") for p in room.players.values()):
+        if any(p["sids"] and not p.get("bot") and not p.get("spectator") for p in room.players.values()):
             room.empty_since = None
         elif room.empty_since is None:
             room.empty_since = now
