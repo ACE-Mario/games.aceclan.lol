@@ -643,7 +643,7 @@ class Bingo:
             return None
         elif action == "goal":
             goal = data.get("goal")
-            if goal not in GOALS:
+            if not isinstance(goal, str) or goal not in GOALS:
                 return None
             if pid != s.get("owner") and not room.is_host(pid):
                 return "Only the card's maker (or the leader) can change what wins."

@@ -266,6 +266,22 @@ time's up) never leave the server except to the player allowed to see them.
    Link `../../shared/fx.css` and load `../../shared/fx.js` before `room.js`.
    A game with a clock can add a `tick(room, now)` method; the server calls it a few times a second.
 3. Add a card for it in the root `index.html`.
+4. Run the bot test (below). It finds the new game in `GAMES` by itself; give it `bots = True` and a
+   `bot_move` and the bots play a full game of it too.
+
+## Bot test before restarts
+
+```
+python server/playtest/preflight.py              # the committed code (HEAD)
+python server/playtest/preflight.py --worktree   # your files as they are, uncommitted edits too
+```
+
+Bots play a quick round of every game through the real server code: people join and watch, press random
+buttons with odd data, and in games with bots the bots play a whole game (default settings, then other
+settings). A crash, a stuck game or a server that won't start fails it. It runs on a temporary copy with its
+own empty `server/saved/`, a fake clock and no network, so it never touches the live server; under a minute.
+The PC's auto deploy runs it before restarting the games server: a failure holds the restart and goes to
+Jerry's Errors tab (`--baseline <running commit>` lets a game that was already broken before not hold it).
 
 ## Running it locally
 
