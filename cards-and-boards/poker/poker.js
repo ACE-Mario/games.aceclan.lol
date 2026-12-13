@@ -316,6 +316,8 @@
       });
     }
 
+    renderReplayList(s);
+
     // Betting bar
     const me = s.me || {};
     const myTurn = api.inGame && s.phase === "betting" && s.turn === s.mySeat && s.mySeat != null;
@@ -370,6 +372,214 @@
     if (playing) motion(prev, s, before);
     prev = s;
   }
+
+  // ---- Hand replays: watchers only ------------------------------------------------------------
+  // People watching (the Watch buttons) get a list of the finished hands at this table. Opening one
+  // asks the server for every hole card, every move and everyone's chance of winning at each
+  // moment (server/games/poker.py spectator_ask). Players at the table never get this: the server
+  // only answers watchers, and live hole cards stay hidden from everyone until a showdown.
+  const STREET_AT = { 0: "pre-flop", 3: "flop", 4: "turn", 5: "river" };
+  const rv = { data: null, k: 0, timer: 0, asking: false };
+  function renderReplayList(s) {
+    const box = $("pkReplays");
+    const list = s.spectating ? (s.replays || []) : [];
+    box.hidden = !s.spectating;
+    if (!s.spectating) { if (rv.data) closeReplay(); return; }
+    const key = list.map(h => h.no).join();
+    if (box.dataset.key === key && box.childElementCount) return;
+    box.dataset.key = key;
+    box.innerHTML = `<h3>Hand replays</h3><p class="muted small">Only people watching see these. Every hand's cards, move by move, with each player's chance of winning.</p>`;
+    if (!list.length) {
+      box.insertAdjacentHTML("beforeend", `<p class="muted small pk-rl-empty">Finished hands show up here.</p>`);
+      return;
+    }
+    const ul = document.createElement("div");
+    ul.className = "pk-rl";
+    list.forEach(h => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pk-rl-item";
+      b.dataset.spectateOk = "";                     // room.css dims other buttons for watchers
+      b.innerHTML = `<b></b><span></span><small></small>`;
+      b.querySelector("b").textContent = `Hand ${h.no}`;
+      b.querySelector("span").textContent = `${h.winners.join(" & ")} won ${fmt(h.pot)}`;
+      b.querySelector("small").textContent = h.showdown ? (h.hand || "Showdown") : "Everyone else folded";
+      b.addEventListener("click", () => openReplay(h.no));
+      ul.appendChild(b);
+    });
+    box.appendChild(ul);
+  }
+  function openReplay(no) {
+    const api = render.api;
+    if (!api || rv.asking) return;
+    rv.asking = true;
+    api.socket.timeout(15000).emit("action", { type: "watch_ask", what: "replay", hand: no }, (err, res) => {
+      rv.asking = false;
+      if (err) return api.error("The server didn't answer. Try again.");
+      if (!res || res.error) return api.error((res && res.error) || "Couldn't open that hand.");
+      rv.data = res.replay;
+      rv.k = 0;
+      $("replayView").hidden = false;
+      drawReplay();
+      $("replayView").querySelector(".pk-rv-next").focus();
+    });
+  }
+  function closeReplay() {
+    clearInterval(rv.timer);
+    rv.timer = 0;
+    rv.data = null;
+    $("replayView").hidden = true;
+    $("replayView").innerHTML = "";
+  }
+  function goTo(k) {
+    if (!rv.data) return;
+    rv.k = Math.max(0, Math.min(rv.data.frames.length - 1, k));
+    if (rv.k === rv.data.frames.length - 1) { clearInterval(rv.timer); rv.timer = 0; }
+    drawReplay();
+  }
+  function togglePlay() {
+    if (rv.timer) { clearInterval(rv.timer); rv.timer = 0; drawReplay(); return; }
+    if (rv.k >= rv.data.frames.length - 1) rv.k = 0;
+    rv.timer = setInterval(() => goTo(rv.k + 1), 1300);
+    drawReplay();
+  }
+  // Who was lucky and who was good: how far behind each winner ever was, and who lost as a big favourite.
+  function luckLines(d) {
+    const res = d.results || {}, pots = res.pots || [];
+    const winners = [...new Set(pots.flatMap(p => p.winners))];
+    const contested = d.frames.filter(f => f.live.length > 1);
+    if (!res.showdown) return [`Everyone else folded, so nobody had to show. These are the cards they held.`];
+    const out = [];
+    winners.forEach(w => {
+      let low = null;
+      contested.forEach(f => { const e = f.eq[String(w)]; if (e != null && (low == null || e < low.e)) low = { e, at: STREET_AT[f.board.length] }; });
+      if (!low) return;
+      if (low.e <= 30) out.push(`${d.names[w]} was only ${Math.round(low.e)}% to win on the ${low.at} and still got there. Lucky.`);
+      else if (low.e >= 50) out.push(`${d.names[w]} was ahead the whole way.`);
+      else out.push(`${d.names[w]} was ${Math.round(low.e)}% at worst (${low.at}).`);
+    });
+    Object.keys(d.hole).map(Number).filter(i => !winners.includes(i)).forEach(i => {
+      let high = null;
+      contested.forEach(f => { const e = f.eq[String(i)]; if (e != null && (high == null || e > high.e)) high = { e, at: STREET_AT[f.board.length] }; });
+      const lastLive = contested.length && contested[contested.length - 1].live.includes(i);
+      if (high && high.e >= 70 && lastLive) out.push(`${d.names[i]} was ${Math.round(high.e)}% to win on the ${high.at} and lost. Unlucky.`);
+    });
+    return out;
+  }
+  function drawReplay() {
+    const d = rv.data, view = $("replayView");
+    if (!d) return;
+    const f = d.frames[rv.k], last = rv.k === d.frames.length - 1;
+    const seats = Object.keys(d.hole).map(Number).sort((a, b) => a - b);
+    // What each player has put in and said so far, up to this moment.
+    const put = {}, said = {};
+    seats.forEach(i => { put[i] = (d.blinds || {})[String(i)] || 0; });
+    seats.forEach(i => { if (i === d.sb && d.sb !== d.bb) said[i] = "Small blind"; if (i === d.bb) said[i] = "Big blind"; });
+    for (let k = 1; k <= rv.k; k++) {
+      const st = d.frames[k].step;
+      if (st && st.t === "act") { put[st.seat] = st.put; said[st.seat] = st.text; }
+    }
+    const st = f.step;
+    let caption;
+    const suit = { s: "♠", h: "♥", d: "♦", c: "♣" };
+    if (!st) caption = `Cards are dealt. Blinds ${fmt(d.big / 2)} / ${fmt(d.big)}.`;
+    else if (st.t === "street") caption = `The ${st.street}: ${st.cards.map(c => c[0].replace("T", "10") + suit[c[1]]).join(" ")}`;
+    else caption = `${d.names[st.seat]}: ${st.text}`;
+    if (last && rv.k > 0) caption = d.results && d.results.showdown ? `Last move: ${caption}. Showdown!` : `Last move: ${caption}.`;
+    const had = view.contains(document.activeElement) ? [...document.activeElement.classList].find(c => c.startsWith("pk-rv-")) : null;
+    view.innerHTML = `
+      <div class="pk-rv-box">
+        <div class="pk-rv-head"><h3>Hand ${d.no} replay</h3><button type="button" class="btn pk-rv-close" aria-label="Close replay">Close</button></div>
+        <div class="pk-rv-felt felt-tex"><div class="pk-rv-board"></div><div class="pk-rv-pot"></div></div>
+        <p class="pk-rv-cap" aria-live="polite"></p>
+        <div class="pk-rv-seats"></div>
+        <div class="pk-rv-end"></div>
+        <div class="pk-rv-streets"></div>
+        <div class="pk-rv-ctrl">
+          <button type="button" class="btn pk-rv-first" aria-label="Back to the deal">⏮</button>
+          <button type="button" class="btn pk-rv-prev" aria-label="Back one move">◀ Back</button>
+          <button type="button" class="btn primary pk-rv-play"></button>
+          <button type="button" class="btn pk-rv-next" aria-label="Next move">Next ▶</button>
+          <button type="button" class="btn pk-rv-last" aria-label="Jump to the end">⏭</button>
+          <span class="muted small pk-rv-count"></span>
+        </div>
+      </div>`;
+    const q = sel => view.querySelector(sel);
+    const winSet = new Set(last && d.results ? d.results.pots.flatMap(p => p.winners) : []);
+    const finalBest = new Set();
+    if (last && d.results && d.results.best && d.results.pots[0]) d.results.pots[0].winners.forEach(w => (d.results.best[String(w)] || []).forEach(c => finalBest.add(c)));
+    for (let k = 0; k < 5; k++) {
+      const c = f.board[k];
+      const el = c ? AceCards.make(c, { w: 46 }) : Object.assign(document.createElement("div"), { className: "pcard blank" });
+      if (c && finalBest.size) el.classList.add(finalBest.has(c) ? "win" : "lose");
+      q(".pk-rv-board").appendChild(el);
+    }
+    q(".pk-rv-pot").textContent = `Pot ${fmt(f.pot)}`;
+    q(".pk-rv-cap").textContent = caption;
+    seats.forEach(i => {
+      const live = f.live.includes(i), eq = f.eq[String(i)];
+      const row = document.createElement("div");
+      row.className = "pk-rv-seat" + (live ? "" : " folded") + (!last && st && st.seat === i ? " acting" : "") + (winSet.has(i) ? " won" : "");
+      row.innerHTML = `<div class="pk-rv-who"><b></b><small></small></div><div class="pk-rv-cards"></div><div class="pk-rv-eq"><div class="pk-rv-bar"><i></i></div><span></span></div><small class="pk-rv-said"></small>`;
+      const tags = [i === d.dealer ? "D" : "", i === d.sb && d.sb !== d.bb && seats.length > 2 ? "SB" : "", i === d.bb ? "BB" : ""].filter(Boolean).join(" ");
+      row.querySelector("b").textContent = d.names[i] + (tags ? ` (${tags})` : "");
+      row.querySelector(".pk-rv-who small").textContent = last ? `${fmt(d.end[i])} points` : `${fmt(d.start[i] - put[i])} points`;
+      d.hole[String(i)].forEach(c => {
+        const el = AceCards.make(c, { w: 34 });
+        if (finalBest.size && winSet.has(i)) el.classList.add(finalBest.has(c) ? "win" : "lose");
+        row.querySelector(".pk-rv-cards").appendChild(el);
+      });
+      const pct = live && eq != null ? eq : 0;
+      row.querySelector(".pk-rv-bar i").style.width = pct + "%";
+      row.querySelector(".pk-rv-eq span").textContent = live ? `${pct >= 99.95 || pct < 0.05 ? pct.toFixed(0) : pct.toFixed(1)}%` : "Folded";
+      const hn = last && d.results && d.results.hands && d.results.hands[String(i)];
+      row.querySelector(".pk-rv-said").textContent = hn || said[i] || "";
+      q(".pk-rv-seats").appendChild(row);
+    });
+    if (last && d.results) {
+      const end = q(".pk-rv-end");
+      d.results.pots.forEach((pt, k) => {
+        const p = document.createElement("p");
+        p.className = "pk-rv-result";
+        const label = d.results.pots.length === 1 ? "the pot" : (k === 0 ? "the main pot" : `side pot ${k}`);
+        p.textContent = `${pt.winners.map(w => d.names[w]).join(" & ")} ${pt.winners.length > 1 ? "split" : "won"} ${label} (${fmt(pt.amount)})${pt.hand ? " with " + pt.hand : ""}.`;
+        end.appendChild(p);
+      });
+      luckLines(d).forEach(line => { const p = document.createElement("p"); p.className = "pk-rv-luck"; p.textContent = line; end.appendChild(p); });
+    }
+    // Jump to a street
+    const jumps = [["Deal", 0]];
+    d.frames.forEach((fr, k) => { if (fr.step && fr.step.t === "street") jumps.push([fr.step.street[0].toUpperCase() + fr.step.street.slice(1), k]); });
+    jumps.push(["Result", d.frames.length - 1]);
+    jumps.forEach(([label, k]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn small" + (rv.k >= k && !jumps.some(([, k2]) => k2 > k && rv.k >= k2) ? " on" : "");
+      b.textContent = label;
+      b.addEventListener("click", () => goTo(k));
+      q(".pk-rv-streets").appendChild(b);
+    });
+    q(".pk-rv-play").textContent = rv.timer ? "Pause" : "Play";
+    q(".pk-rv-count").textContent = `${rv.k + 1} / ${d.frames.length}`;
+    q(".pk-rv-first").disabled = q(".pk-rv-prev").disabled = rv.k === 0;
+    q(".pk-rv-next").disabled = q(".pk-rv-last").disabled = last;
+    q(".pk-rv-close").addEventListener("click", closeReplay);
+    q(".pk-rv-first").addEventListener("click", () => goTo(0));
+    q(".pk-rv-prev").addEventListener("click", () => goTo(rv.k - 1));
+    q(".pk-rv-next").addEventListener("click", () => goTo(rv.k + 1));
+    q(".pk-rv-last").addEventListener("click", () => goTo(d.frames.length - 1));
+    q(".pk-rv-play").addEventListener("click", togglePlay);
+    const back = had && q("." + had);
+    if (back) (back.disabled ? q(".pk-rv-play") : back).focus();
+  }
+  $("replayView").addEventListener("click", e => { if (e.target === $("replayView")) closeReplay(); });
+  document.addEventListener("keydown", e => {
+    if (!rv.data) return;
+    if (e.key === "Escape") closeReplay();
+    else if (e.key === "ArrowRight") goTo(rv.k + 1);
+    else if (e.key === "ArrowLeft") goTo(rv.k - 1);
+    else if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); togglePlay(); }
+  });
 
   // ---- Movement: dealing, bets going in, the pot going to the winner ----------------------
   function motion(p, s, before) {
@@ -476,6 +686,7 @@
       <li>If everyone else folds, you win the pot. Otherwise the best hand at the showdown wins (ties split it).</li>
       <li>Hands from best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card. Your best hand so far is named under your cards.</li>
       <li><b>Odds</b> (your own switch): shows your chance of winning against everyone still in, and when you face a bet, the share of the pot the call costs. If your chance is bigger, the call pays in the long run.</li>
+      <li><b>Hand replays</b> are only for people watching (the Watch button): every finished hand, move by move, with everyone's cards and chance of winning. Players at the table never see them, and nobody sees hole cards while a hand is being played.</li>
       <li>The bots play by those same odds, each with its own style (careful, loose or pushy), and they do bluff now and then.</li>
     </ol>
     <p class="muted small">Points only, no real money. The leader can skip someone who's away (they check or fold).</p>`,

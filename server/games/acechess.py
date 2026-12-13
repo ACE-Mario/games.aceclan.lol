@@ -16,6 +16,10 @@ browser ("local") waits for them to come back. The server checks every move (che
 
 Tables survive a restart (saved/chess/tables.json), and finished games go into a small record book
 (saved/chess/records.json) for the room's scoreboard.
+
+Game reviews: after a game, one browser in the room runs Stockfish over every position and sends the scores ("review",
+chessreview.py turns them into accuracy, blunders and best moves). The review is kept with the game, and each human
+player gets a line in their history (records players[id]["hist"]) so the room can show how they improve.
 """
 import json
 import os
@@ -24,6 +28,7 @@ import threading
 import time
 
 from .chessrules import START, Board
+from .chessreview import clean_evals, review
 
 ROOM = "hangout-chess"
 TABLES = 3
@@ -34,6 +39,7 @@ SAVE_DIR = os.environ.get("ACE_CHESS_DIR") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "saved", "chess")
 TABLES_FILE = os.path.join(SAVE_DIR, "tables.json")
 RECORDS_FILE = os.path.join(SAVE_DIR, "records.json")
+HISTORY = 200                          # games kept in each player's review history
 REASONS = {"checkmate", "stalemate", "repetition", "fifty", "material", "resigned", "time", "agreed", "left", "aborted"}
 
 
@@ -82,7 +88,22 @@ class AceChess:
         self._write(TABLES_FILE, {"tables": s["tables"]})
 
     def new_state(self, options=None, old=None):
-        return {"tables": [new_table() for _ in range(TABLES)], "records": self._read(RECORDS_FILE, {"players": {}, "games": []})}
+        return {"tables": [new_table() for _ in range(TABLES)], "records": self._norm(self._read(RECORDS_FILE, {"players": {}, "games": []}))}
+
+    @staticmethod
+    def _norm(recs):
+        """Give every saved game an id (games from before reviews have none), so any of them can be reviewed."""
+        if not isinstance(recs, dict):
+            recs = {}
+        recs.setdefault("players", {})
+        games = recs.setdefault("games", [])
+        nxt = recs.get("next") if isinstance(recs.get("next"), int) else 1
+        for g in games:
+            if isinstance(g, dict) and not isinstance(g.get("gid"), int):
+                g["gid"] = nxt
+                nxt += 1
+        recs["next"] = max([nxt] + [g["gid"] + 1 for g in games if isinstance(g, dict) and isinstance(g.get("gid"), int)])
+        return recs
 
     def restore(self, code):
         """The Chess Room's room comes into being the first time anyone walks in, with the tables as they were left."""
@@ -186,7 +207,11 @@ class AceChess:
                 b = rec["bots"].setdefault(opp["bot"], {"name": opp["name"], "w": 0, "l": 0, "d": 0})
                 b[k] += 1
         games = recs.setdefault("games", [])
-        games.append({"white": names["w"], "black": names["b"], "result": t["result"], "reason": t["reason"],
+        gid = recs.get("next", 1)
+        recs["next"] = gid + 1
+        t["gid"] = gid
+        games.append({"gid": gid, "white": names["w"], "black": names["b"], "result": t["result"], "reason": t["reason"],
+                      "wid": humans["w"]["id"] if "w" in humans else None, "bid": humans["b"]["id"] if "b" in humans else None,
                       "moves": t["moves"][:600], "fen0": t["fen0"], "tc": t["tc"], "at": int(time.time()),
                       "wb": t["white"]["kind"] == "bot" if t["white"] else False,
                       "bb": t["black"]["kind"] == "bot" if t["black"] else False})
@@ -199,6 +224,7 @@ class AceChess:
         t["moves"] = []
         t["result"] = t["reason"] = t["draw"] = t["undo"] = None
         t["started"], t["ended"] = now, None
+        t["gid"] = None
         if t["tc"]:
             t["left"] = [t["tc"][0] * 60000, t["tc"][0] * 60000]
         t["since"] = now
@@ -207,6 +233,8 @@ class AceChess:
     def handle(self, room, pid, action, data):
         s = room.state
         me = room.players[pid]
+        if action == "review":
+            return self._review(room, me, data)
         try:
             i = int(data.get("t", 0))
         except (TypeError, ValueError):
@@ -417,6 +445,60 @@ class AceChess:
             return None
         return "Unknown action."
 
+    # ---- Reviews -------------------------------------------------------------------------------------------------------
+    def _game(self, s, gid):
+        for g in s["records"].get("games", []):
+            if isinstance(g, dict) and g.get("gid") == gid:
+                return g
+        return None
+
+    def _review(self, room, me, data):
+        """A browser finished Stockfish's pass over a game: keep the review and add it to each player's history."""
+        s = room.state
+        try:
+            gid = int(data.get("gid"))
+        except (TypeError, ValueError):
+            return "There's no game like that."
+        g = self._game(s, gid)
+        if not g:
+            return "That game is too old: the record book only keeps the last 40."
+        if g.get("rv"):
+            return None                                # someone else's browser got there first: fine
+        moves = g.get("moves") or []
+        if not moves:
+            return "There are no moves to review."
+        evals = clean_evals(data.get("evals"), len(moves))
+        if evals is None:
+            return "Those scores don't fit the game."
+        rv = review(moves, g.get("fen0"), evals)
+        rv["first"] = evals[0][:2]
+        rv["by"], rv["at"] = me.get("name", "?"), int(time.time())
+        g["rv"] = rv
+        players = s["records"].setdefault("players", {})
+        for c, key in (("w", "wid"), ("b", "bid")):
+            pid = g.get(key)
+            rec = players.get(pid) if pid else None
+            if rec is None:
+                continue
+            res = "d" if g["result"] == "1/2-1/2" else "w" if (g["result"] == "1-0") == (c == "w") else "l"
+            hist = rec.setdefault("hist", [])
+            hist.append({"gid": gid, "at": g.get("at"), "c": c, "res": res, "opp": g["black" if c == "w" else "white"],
+                         "bot": bool(g["bb" if c == "w" else "wb"]), "acc": rv[c]["acc"], "n": rv[c]["n"],
+                         "i": rv[c]["i"], "m": rv[c]["m"], "x": rv[c]["x"], "best": rv[c]["best"]})
+            hist.sort(key=lambda h: h.get("at") or 0)
+            del hist[:-HISTORY]
+        self._write(RECORDS_FILE, s["records"])
+        return None
+
+    @staticmethod
+    def _short(g):
+        """A game for the lists: who, result, and the accuracies once it's reviewed."""
+        out = {k: g.get(k) for k in ("gid", "white", "black", "result", "reason", "at", "tc")}
+        rv = g.get("rv")
+        out["acc"] = [rv["w"]["acc"], rv["b"]["acc"]] if rv else None
+        out["n"] = len(g.get("moves") or [])
+        return out
+
     def _busy_elsewhere(self, room, i, t):
         """An error if someone in this table's chairs is already playing at another table (one game at a time)."""
         for key in ("white", "black"):
@@ -467,6 +549,9 @@ class AceChess:
         for t in s["tables"]:
             v = dict(t)
             v["mine"] = self._seat_of(t, pid)
+            v["gid"] = t.get("gid")
+            g = self._game(s, t["gid"]) if t["status"] == "over" and t.get("gid") else None
+            v["review"] = g.get("rv") if g else None
             if t["status"] == "playing" and t["tc"] and t["since"]:
                 v["think"] = round((now - t["since"]) * 1000)     # how long the side to move has been thinking
             for key in ("white", "black"):
@@ -481,12 +566,23 @@ class AceChess:
         top = sorted(({"id": q, "name": r["name"], "w": r["w"], "l": r["l"], "d": r["d"]}
                       for q, r in recs.get("players", {}).items()), key=lambda r: (-(r["w"] + r["d"] / 2), r["l"]))[:10]
         mine = recs.get("players", {}).get(pid)
+        if mine:
+            mine = {**mine, "hist": (mine.get("hist") or [])[-60:]}
         return {"tables": tables, "now": now, "top": top, "me": mine,
-                "recent": [{k: g[k] for k in ("white", "black", "result", "reason", "at", "tc")} for g in recs.get("games", [])[-8:]][::-1],
+                "recent": [self._short(g) for g in recs.get("games", [])[-8:]][::-1],
                 "people": {q: p["name"] for q, p in room.players.items() if p.get("sids")}}
 
     def lookup(self, kind, args=None):
-        """/api/acechess/lookup/games: the last finished games with their moves (for the PGN download)."""
+        """/api/acechess/lookup/games: the last finished games with their moves and reviews (PGN download, review panel).
+        /api/acechess/lookup/player?id=...: one player's record and review history (the progress panel)."""
+        recs = self._norm(self._read(RECORDS_FILE, {}))
         if kind == "games":
-            return {"games": self._read(RECORDS_FILE, {}).get("games", [])}
+            return {"games": [{k: v for k, v in g.items() if k not in ("wid", "bid")} for g in recs.get("games", []) if isinstance(g, dict)]}
+        if kind == "player":
+            pid = str((args or {}).get("id", ""))
+            rec = recs.get("players", {}).get(pid)
+            if not rec:
+                return {"player": None}
+            return {"player": {"id": pid, "name": rec.get("name"), "w": rec.get("w", 0), "l": rec.get("l", 0), "d": rec.get("d", 0),
+                               "hist": rec.get("hist") or []}}
         return None

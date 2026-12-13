@@ -145,7 +145,7 @@ function aceDriver(style) {
   let w = null, n = 0;
   const waiting = new Map();
   const start = () => {
-    w = new Worker(new URL("bot-worker.js?v=20261211a", HERE), { type: "module" });
+    w = new Worker(new URL("bot-worker.js?v=20261213a", HERE), { type: "module" });
     w.onmessage = e => { const p = waiting.get(e.data.id); if (p) { waiting.delete(e.data.id); e.data.error ? p.no(new Error(e.data.error)) : p.ok(e.data); } };
     w.onerror = e => { for (const p of waiting.values()) p.no(new Error(e.message || "The bot crashed.")); waiting.clear(); w = null; };
   };
@@ -213,7 +213,7 @@ function uciDriver(spawn, opts = {}) {
 
 /** A bot written with the simple chooseMove(game) API (see TEMPLATE). */
 function simpleDriver(code) {
-  const rules = new URL("rules.js?v=20261211a", HERE).href;
+  const rules = new URL("rules.js?v=20261213a", HERE).href;
   const src = `import { Chess, replay } from ${JSON.stringify(rules)};\n${code}\n;self.onmessage = async e => {
     const { id, fen, moves } = e.data;
     try {
@@ -268,4 +268,49 @@ export function analyse(fen, moves, onInfo, depth = 16) {
   a.w.postMessage(`position fen ${fen}${moves.length ? " moves " + moves.join(" ") : ""}`);
   a.w.postMessage(`go depth ${depth}`);
   return () => { if (gen === aGen) { aGen++; a.w.postMessage("stop"); } };
+}
+
+// ---- Game reviews (after a game: every position scored, sent to the server, which works out accuracy and blunders) -------
+/** Score every position of a game with Stockfish. Returns [[White's cp (mate: +-10000 less the moves to mate), best uci]],
+ *  one per position (moves + 1). onProgress(done, total) as it goes. stop() on the returned promise's .stop cancels it. */
+export function reviewGame(fen0, moves, { depth = 14, movetime = 400, onProgress } = {}) {
+  let w = null, cancelled = false;
+  const run = (async () => {
+    const { replay } = await import(new URL("rules.js?v=20261213a", HERE).href);
+    const g = replay(fen0, []);
+    if (!g) throw new Error("That game doesn't start from a real position.");
+    w = new Worker(SF_URL);
+    let waiter = null;
+    w.onmessage = e => { const l = String(e.data); if (waiter) waiter(l); };
+    w.onerror = e => { if (waiter) waiter("__error__ " + (e.message || "")); };
+    const ask = (cmd, test, ms = 30000) => new Promise((ok, no) => {
+      const t = setTimeout(() => { waiter = null; no(new Error("Stockfish stopped answering.")); }, ms);
+      waiter = l => { if (l.startsWith("__error__")) { clearTimeout(t); waiter = null; no(new Error("Stockfish couldn't start.")); } else if (test(l)) { clearTimeout(t); waiter = null; ok(l); } };
+      for (const c of [].concat(cmd)) w.postMessage(c);
+    });
+    await ask("uci", l => l === "uciok");
+    await ask(["setoption name Hash value 32", "ucinewgame", "isready"], l => l === "readyok");
+    const out = [];
+    for (let k = 0; k <= moves.length; k++) {
+      if (cancelled) throw new Error("cancelled");
+      if (k > 0 && !g.move(moves[k - 1])) throw new Error("That game has a move that isn't legal.");
+      const white = g.turn() === "w", st = g.status();
+      if (st.over) {
+        out.push([st.reason === "checkmate" ? (white ? -10000 : 10000) : 0, ""]);
+      } else {
+        let score = null;
+        const line = await ask([`position fen ${fen0} moves ${moves.slice(0, k).join(" ")}`.replace(/ moves $/, ""), `go depth ${depth} movetime ${movetime}`], l => {
+          const m = l.match(/^info .*\bscore (cp|mate) (-?\d+)/);
+          if (m && !/\bupperbound|\blowerbound/.test(l)) score = m[1] === "mate" ? (+m[2] > 0 ? 10000 - +m[2] : -10000 - +m[2]) : +m[2];
+          return l.startsWith("bestmove");
+        }, movetime + 20000);
+        const best = line.split(/\s+/)[1];
+        out.push([score == null ? null : white ? score : -score, best && best !== "(none)" ? best : ""]);
+      }
+      if (onProgress) onProgress(k + 1, moves.length + 1);
+    }
+    return out;
+  })().finally(() => { if (w) w.terminate(); w = null; });
+  run.stop = () => { cancelled = true; if (w) w.postMessage("stop"); };
+  return run;
 }

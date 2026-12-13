@@ -589,7 +589,8 @@
     const now = Date.now();
     if (m.k === "ping") { pings.push({ x: m.x, y: m.y, t: now, c: colourOf(m.by), sc: m.sc }); FX.sound("tick"); }
     else if (m.k === "ruler") { if (m.off) rulers.delete(m.by); else rulers.set(m.by, { p: m.p, t: now, sc: m.sc }); }
-    else if (m.k === "drag") drags.set(m.id, { x: m.x, y: m.y, t: now, sc: m.sc });
+    // "off": a monster was dragged into the fog. Players aren't told where, so it leaves the map until the drop.
+    else if (m.k === "drag") drags.set(m.id, m.off ? { x: -1e4, y: -1e4, t: now, sc: m.sc, off: true } : { x: m.x, y: m.y, t: now, sc: m.sc });
     redraw();
   }
 
@@ -678,7 +679,7 @@
       if (g) return { x: g.ox + act.x - act.ox, y: g.oy + act.y - act.oy };
     }
     const d = drags.get(t.id);
-    if (d && Date.now() - d.t < 3000) return d;
+    if (d && (d.off || Date.now() - d.t < 3000)) return d;
     return slideAt(t) || t;
   }
   function paint() {
@@ -5335,7 +5336,7 @@
         if (!sc) return null;
         return {
           cols: sc.cols, rows: sc.rows, cam: { ...cam }, dpr, W: canvas.width, H: canvas.height, sc: sc.id,
-          tokens: sc.tokens.map(t => { const p = tokenPos(t); return { id: t.id, name: t.name, c: t.c, size: t.size, x: p.x, y: p.y,
+          tokens: sc.tokens.filter(t => !drags.get(t.id)?.off).map(t => { const p = tokenPos(t); return { id: t.id, name: t.name, c: t.c, size: t.size, x: p.x, y: p.y,
             hidden: !!t.hidden, hp: t.hp, mhp: t.mhp, owner: t.owner || "", img: picture(t.img) || null, icon: iconPath(t) || null }; }),
         };
       },

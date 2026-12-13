@@ -9,7 +9,7 @@
 
 import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
 
-const V = "20261211a";
+const V = "20261213a";
 // The map export for Roblox/Minecraft (?export=1, tools/hangout_map_export.mjs): empty tables (no seats from the live
 // server), potted plants from plain shapes, and no web-only prompts (importing a bot, downloading PGN).
 const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
@@ -212,6 +212,7 @@ export default {
       else if (seated) { seated = null; endView(); }
       records.redraw(); bcast.redraw();
       runBots();
+      runReviews();
       hud.render();
     }
 
@@ -496,7 +497,7 @@ export default {
         if (!N.st) { el.innerHTML = `<div class="cr-card"><b>Chess Room</b><p>Connecting...</p></div>`; return; }
         if (i == null) {
           if (!el.querySelector(".cr-mini")) el.innerHTML = `<div class="cr-card cr-mini"><b>Chess Room</b><p>Walk up to a table to play or watch. Sit in a chair (E) to play, and put a bot in the other one if nobody's around.</p>
-            <div class="cr-row"><button data-a="bots">Bots</button><button data-a="pgn">Game records</button></div></div>`;
+            <div class="cr-row"><button data-a="bots">Bots</button><button data-a="pgn">Game records</button><button data-a="progress">My progress</button></div></div>`;
           lastKey = "null";
           return;
         }
@@ -557,6 +558,7 @@ export default {
             <div class="cr-moves">${list || `<em>No moves yet</em>`}</div></div>`],
           ["bottom", seatRow(bottom)],
           ["promo", promo],
+          ["review", reviewPart(t)],
           ["actions", `<div class="cr-row cr-actions">${actions}</div>`],
           ["small", `<div class="cr-row cr-small">${viewBtns}
             ${seated ? `<button data-a="stand">Stand up</button>` : ""}
@@ -608,7 +610,9 @@ export default {
         const a = b.dataset.a, i = nearTable(), s = b.dataset.s;
         if (a === "bots") return botPanel();
         if (a === "pgn") return pgnPanel();
+        if (a === "progress") return progressPanel();
         if (i == null) return;
+        if (a === "review") { const g = tableGame(i); if (g.rv) reviewPanel(g); return; }
         const t = N.st.tables[i];
         if (a === "sit") return sitDown(i, s);
         if (a === "addbot") return botPanel({ t: i, side: s });
@@ -717,10 +721,11 @@ export default {
     }
     async function pgnPanel() {
       let games = [];
-      try { games = (await (await fetch(`${kit.live.SERVER}/api/acechess/lookup/games`)).json()).games || []; } catch { /* offline */ }
+      games = (await fetchGames()) || [];
+      const acc = g => g.rv ? `<span class="cr-accs" title="Accuracy (White / Black)">${[g.rv.w.acc, g.rv.b.acc].map(a => a == null ? "-" : Math.round(a) + "%").join(" / ")}</span>` : "";
       const p = kit.panel({ title: "The last games in the Chess Room", wide: true, html: games.length ? `<div class="cr-games">${games.slice().reverse().map((g, k) => `
-        <div class="cr-game"><span>${esc(g.white)} vs ${esc(g.black)}</span><b>${g.result}</b><span class="cr-when">${new Date(g.at * 1000).toLocaleString()}</span>
-        <button data-k="${games.length - 1 - k}">PGN</button></div>`).join("")}</div>
+        <div class="cr-game"><span>${esc(g.white)} vs ${esc(g.black)}</span><b>${g.result}</b>${acc(g)}<span class="cr-when">${new Date(g.at * 1000).toLocaleString()}</span>
+        ${(g.moves || []).length >= 2 && g.gid ? `<button data-rv="${g.gid}">${g.rv ? "Review" : "Review it"}</button>` : ""}<button data-k="${games.length - 1 - k}">PGN</button></div>`).join("")}</div>
         <div class="cr-row"><button data-all>Download all as one PGN file</button></div>` : "<p>No finished games yet.</p>" });
       const pgn = g => {
         const game = replay(g.fen0, g.moves) || new Chess();
@@ -729,6 +734,7 @@ export default {
       p.el.addEventListener("click", e => {
         const b = e.target.closest("button");
         if (!b) return;
+        if (b.dataset.rv) { openReview(+b.dataset.rv); return; }
         if (b.dataset.all != null) download("ace-chess-room.pgn", games.map(pgn).join("\n"), "application/x-chess-pgn");
         else if (b.dataset.k) download(`ace-chess-${b.dataset.k}.pgn`, pgn(games[+b.dataset.k]), "application/x-chess-pgn");
       });
@@ -739,6 +745,299 @@ export default {
       a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+
+    // ---- Game reviews: Stockfish goes over every finished game (one browser does it), and the server keeps the result ----
+    const reviewing = new Map();          // gid -> { done, total, stop } for reviews running in this browser
+    const CLS = { x: ["??", "Blunder", "#ff5d6c"], m: ["?", "Mistake", "#ff9f43"], i: ["?!", "Inaccuracy", "#ffd166"], b: ["★", "Stockfish's move", "#7dd3a8"] };
+    function reviewer(t) {
+      // a player still at the table runs it (White first), otherwise whoever runs the bots
+      for (const key of ["white", "black"]) { const s = t[key]; if (s && s.kind === "human" && s.online) return s.id === me().id; }
+      return elected();
+    }
+    function runReviews() {
+      if (!N.st || !N.here || EXPORT) return;
+      N.st.tables.forEach(t => {
+        if (t.status !== "over" || !t.gid || t.review || t.reason === "aborted" || (t.moves || []).length < 2) return;
+        if (reviewing.has(t.gid) || !reviewer(t)) return;
+        startReview(t.gid, t.fen0, t.moves);
+      });
+    }
+    /** Review a game in this browser and send the scores. Resolves true when the server has the review. */
+    function startReview(gid, fen0, moves) {
+      if (reviewing.has(gid)) return reviewing.get(gid).p;
+      const job = { done: 0, total: moves.length + 1 };
+      const run = E.reviewGame(fen0 || START, moves, { depth: mobile ? 11 : 14, movetime: mobile ? 250 : 400,
+        onProgress: (d, n) => { job.done = d; job.total = n; hud.render(); if (job.onProgress) job.onProgress(d, n); } });
+      job.stop = run.stop;
+      reviewing.set(gid, job);
+      job.p = run.then(evals => act("review", { gid, evals }))
+        .catch(err => { if (err.message !== "cancelled") kit.toast(`The game review didn't finish: ${err.message}`, 5000); return false; })
+        .then(ok => { if (!ok) setTimeout(() => reviewing.delete(gid), 30000); else reviewing.delete(gid); hud.render(); return ok; });
+      return job.p;
+    }
+    function stopReviews() { for (const j of reviewing.values()) if (j.stop) j.stop(); reviewing.clear(); }
+    function countsText(s) {
+      const bits = [[s.x, "blunder"], [s.m, "mistake"], [s.i, "inaccuracy"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}${n > 1 ? (w === "inaccuracy" ? "" : "s") : ""}`.replace("inaccuracy", n > 1 ? "inaccuracies" : "inaccuracy"));
+      return bits.length ? bits.join(" · ") : "No mistakes";
+    }
+    function reviewPart(t) {
+      if (t.status !== "over" || t.reason === "aborted" || (t.moves || []).length < 2) return "";
+      if (!t.review) {
+        const job = reviewing.get(t.gid);
+        const pct = job ? Math.round(job.done / job.total * 100) : null;
+        return `<div class="cr-review"><div class="cr-rv-wait"><span class="cr-spin"></span>Stockfish is reviewing the game${pct != null ? `: ${pct}%` : "..."}</div></div>`;
+      }
+      const rv = t.review;
+      const row = c => {
+        const seat = t[c === "w" ? "white" : "black"], s = rv[c];
+        return `<div class="cr-rv-row"><span class="cr-dot ${c}"></span><span class="cr-name">${esc(seat ? seat.name : c === "w" ? "White" : "Black")}</span>
+          <span class="cr-acc" style="--a:${s.acc ?? 0}">${s.acc != null ? Math.round(s.acc) + "%" : "-"}</span><span class="cr-cnt">${esc(countsText(s))}</span></div>`;
+      };
+      return `<div class="cr-review"><div class="cr-rv-title">Game review <span>accuracy</span></div>${row("w")}${row("b")}
+        <div class="cr-row"><button class="go" data-a="review">Step through it</button><button data-a="progress">My progress</button></div></div>`;
+    }
+    function tableGame(i) {
+      const t = N.st.tables[i];
+      return { gid: t.gid, white: t.white ? t.white.name : "White", black: t.black ? t.black.name : "Black", result: t.result, reason: t.reason,
+        fen0: t.fen0, moves: t.moves, rv: t.review, mine: t.mine };
+    }
+    async function fetchGames() {
+      try { return (await (await fetch(`${kit.live.SERVER}/api/acechess/lookup/games`, { cache: "no-store" })).json()).games || []; }
+      catch { return null; }
+    }
+    /** Open a game's review by its id (from the record book or someone's history), reviewing it first if nobody has. */
+    async function openReview(gid) {
+      const games = await fetchGames();
+      if (!games) { kit.toast("The games server is offline."); return; }
+      const g = games.find(x => x.gid === gid);
+      if (!g) { kit.toast("That game is too old: the record book keeps the last 40."); return; }
+      if (g.rv) return reviewPanel(g);
+      const p = kit.panel({ title: `Reviewing ${g.white} vs ${g.black}`, html: `<p>Stockfish is going over every move. This takes about a second for every two moves.</p><div class="cr-bar"><i></i></div><p class="cr-note cr-pct">0%</p>` });
+      const bar = p.el.querySelector(".cr-bar i"), pct = p.el.querySelector(".cr-pct");
+      const pr = startReview(g.gid, g.fen0, g.moves);
+      const job = reviewing.get(g.gid);
+      if (job) job.onProgress = (d, n) => { bar.style.width = (d / n * 100) + "%"; pct.textContent = Math.round(d / n * 100) + "%"; };
+      const ok = await pr;
+      if (!p.el.isConnected) return;
+      p.close();
+      if (ok) { const again = (await fetchGames()) || []; const done = again.find(x => x.gid === gid); if (done && done.rv) reviewPanel(done); }
+    }
+
+    function reviewPanel(g) {
+      const rv = g.rv;
+      const game = new Chess(g.fen0 || START);
+      const boards = [game.board()], sans = [], bestSan = [""], fromTo = [null];
+      for (let k = 0; k < g.moves.length; k++) {
+        const legal = game.moves(), best = rv.plies[k] && rv.plies[k][1];
+        const b = best && legal.find(m => m.uci === best);
+        bestSan[k] = b ? b.san : "";
+        const san = game.move(g.moves[k]);
+        if (!san) break;
+        sans.push(san); boards.push(game.board()); fromTo.push([g.moves[k].slice(0, 2), g.moves[k].slice(2, 4)]);
+      }
+      const n = sans.length;
+      const evalAt = p => p === 0 ? (rv.first ? rv.first[0] : 0) : rv.plies[p - 1][0];
+      const wc = cp => cp == null ? 50 : 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp)))) - 1);
+      const blackFirst = (g.fen0 || START).split(" ")[1] === "b";
+      const startNo = +((g.fen0 || START).split(" ")[5]) || 1;
+      const moverOf = k => ((k % 2 === 1) !== blackFirst) ? "b" : "w";
+      const moveNo = k => `${startNo + Math.floor((k + (blackFirst ? 1 : 0)) / 2)}${moverOf(k) === "w" ? "." : "..."}`;
+      const flip = g.mine === "b";
+      const scoreText = cp => cp == null ? "?" : Math.abs(cp) >= 9000 ? (cp > 0 ? `White mates in ${10000 - cp}` : `Black mates in ${10000 + cp}`).replace(/ in 0$/, "") : `${cp > 0 ? "+" : ""}${(cp / 100).toFixed(1)}`;
+      const card = c => {
+        const s = rv[c];
+        return `<div class="cr-rv-card"><div class="cr-rv-who"><span class="cr-dot ${c}"></span>${esc(c === "w" ? g.white : g.black)}</div>
+          <div class="cr-rv-big">${s.acc != null ? Math.round(s.acc) : "-"}<small>% accuracy</small></div>
+          <div class="cr-rv-tags">${["x", "m", "i", "b"].map(k => `<span style="--c:${CLS[k][2]}" title="${CLS[k][1]}"><b>${CLS[k][0]}</b> ${k === "b" ? s.best : s[k]} ${k === "b" ? (s.best === 1 ? "best move" : "best moves") : CLS[k][1].toLowerCase() + (s[k] !== 1 ? "s" : "")}</span>`).join("").replace(/inaccuracys/, "inaccuracies")}</div></div>`;
+      };
+      let list = "";
+      for (let k = 0; k < n; k++) {
+        if (moverOf(k) === "w" || k === 0) list += `<span class="n">${moveNo(k).replace("...", "...")}</span>`;
+        if (k === 0 && blackFirst) list += `<span></span>`;
+        const c = rv.plies[k][2];
+        list += `<button data-p="${k + 1}" class="cr-mv ${c ? "c-" + c : ""}">${esc(sans[k])}${c && c !== "b" ? `<b>${CLS[c][0]}</b>` : ""}</button>`;
+      }
+      const p = kit.panel({ title: `Game review: ${g.white} vs ${g.black}`, wide: true, onClose: () => removeEventListener("keydown", onKeyRv, true), html: `
+        <div class="cr-rv">
+          <div class="cr-rv-cards">${card("w")}${card("b")}</div>
+          <div class="cr-rv-graph"><canvas height="110"></canvas><div class="cr-rv-tip" hidden></div></div>
+          <div class="cr-rv-main">
+            <div class="cr-rv-boardbox"><canvas class="cr-rv-board" width="560" height="560"></canvas>
+              <div class="cr-row cr-rv-nav"><button data-nav="first" title="Start">⏮</button><button data-nav="prev" title="Back (←)">◀</button>
+              <button data-nav="next" title="Forward (→)">▶</button><button data-nav="last" title="End">⏭</button><button data-nav="bad">Next mistake</button></div></div>
+            <div class="cr-rv-side"><div class="cr-rv-say"></div><div class="cr-rv-moves">${list}</div></div>
+          </div>
+          <p class="cr-note">Scored by Stockfish 19. Accuracy and win chance use Lichess's formulas. A move is an inaccuracy, mistake or blunder when it throws away 10, 20 or 30% of your chance to win. Reviewed in ${esc(rv.by || "someone")}'s browser.</p>
+        </div>` });
+      const root = p.el, graph = root.querySelector(".cr-rv-graph canvas"), tip = root.querySelector(".cr-rv-tip");
+      const boardC = root.querySelector(".cr-rv-board"), say = root.querySelector(".cr-rv-say"), movesEl = root.querySelector(".cr-rv-moves");
+      let cur = n;
+      // the win-chance graph: White's chance after each move, dots on the mistakes
+      const drawGraph = () => {
+        const dpr = Math.min(2, devicePixelRatio || 1), w = graph.clientWidth || 600, h = 110;
+        graph.width = w * dpr; graph.height = h * dpr;
+        const c = graph.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.fillStyle = "#1b1715"; c.fillRect(0, 0, w, h);
+        const X = p0 => n ? 4 + (w - 8) * p0 / n : w / 2, Y = v => h - 4 - (h - 8) * v / 100;
+        c.beginPath(); c.moveTo(X(0), h);
+        for (let q = 0; q <= n; q++) c.lineTo(X(q), Y(wc(evalAt(q))));
+        c.lineTo(X(n), h); c.closePath(); c.fillStyle = "#e9dcc0"; c.fill();
+        c.strokeStyle = "rgba(201,164,90,.55)"; c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(0, Y(50)); c.lineTo(w, Y(50)); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = "#c9a45a"; c.lineWidth = 2; c.beginPath(); c.moveTo(X(cur), 0); c.lineTo(X(cur), h); c.stroke();
+        for (let k = 0; k < n; k++) {
+          const cl = rv.plies[k][2];
+          if (!cl || cl === "b") continue;
+          c.beginPath(); c.arc(X(k + 1), Y(wc(evalAt(k + 1))), 5, 0, Math.PI * 2);
+          c.fillStyle = CLS[cl][2]; c.fill(); c.lineWidth = 2; c.strokeStyle = "#1b1715"; c.stroke();
+        }
+        return { X, w };
+      };
+      const plyAtX = x => { const w = graph.clientWidth || 600; return Math.max(0, Math.min(n, Math.round((x - 4) / (w - 8) * n))); };
+      graph.addEventListener("pointermove", e => {
+        const q = plyAtX(e.offsetX);
+        tip.hidden = false;
+        tip.style.left = Math.min(e.offsetX + 12, (graph.clientWidth || 600) - 170) + "px";
+        tip.textContent = q === 0 ? `Start: ${scoreText(evalAt(0))}` : `${moveNo(q - 1)} ${sans[q - 1]}${rv.plies[q - 1][2] && rv.plies[q - 1][2] !== "b" ? CLS[rv.plies[q - 1][2]][0] : ""}  ${scoreText(evalAt(q))} · White ${Math.round(wc(evalAt(q)))}%`;
+      });
+      graph.addEventListener("pointerleave", () => { tip.hidden = true; });
+      graph.addEventListener("click", e => go(plyAtX(e.offsetX)));
+      const drawBoard = () => {
+        const c = boardC.getContext("2d"), S = boardC.width, q = S / 8;
+        const at = sq => { const f = sq.charCodeAt(0) - 97, r = 7 - (sq.charCodeAt(1) - 49); return flip ? [7 - f, 7 - r] : [f, r]; };
+        for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { c.fillStyle = (r + f) % 2 ? "#8b5a36" : "#ecd9b2"; c.fillRect(f * q, r * q, q, q); }
+        const ft = fromTo[cur], cls = cur ? rv.plies[cur - 1][2] : "";
+        if (ft) for (const sq of ft) { const [f, r] = at(sq); c.fillStyle = cls && cls !== "b" ? CLS[cls][2] + "88" : "rgba(255,214,102,.45)"; c.fillRect(f * q, r * q, q, q); }
+        c.textAlign = "center"; c.textBaseline = "middle"; c.font = `${q * 0.82}px "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif`;
+        boards[cur].forEach(row => row.forEach(pc => {
+          if (!pc) return;
+          const [f, r] = at(pc.square), x = f * q + q / 2, y = r * q + q * 0.54;
+          c.lineWidth = q * 0.06; c.strokeStyle = pc.color === "w" ? "#2a1a10" : "#f6ead0"; c.fillStyle = pc.color === "w" ? "#fffaf0" : "#16120f";
+          c.strokeText(PIECE_GLYPH[pc.type], x, y); c.fillText(PIECE_GLYPH[pc.type], x, y);
+        }));
+        // the move Stockfish wanted instead (green arrow), for anything worse than an inaccuracy-free move
+        const best = cur ? rv.plies[cur - 1][1] : "";
+        if (best && cls && cls !== "b") {
+          const [f1, r1] = at(best.slice(0, 2)), [f2, r2] = at(best.slice(2, 4));
+          const x1 = f1 * q + q / 2, y1 = r1 * q + q / 2, x2 = f2 * q + q / 2, y2 = r2 * q + q / 2, a = Math.atan2(y2 - y1, x2 - x1);
+          c.strokeStyle = c.fillStyle = "rgba(60,200,120,.85)"; c.lineWidth = q * 0.16; c.lineCap = "round";
+          c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - Math.cos(a) * q * 0.3, y2 - Math.sin(a) * q * 0.3); c.stroke();
+          c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - Math.cos(a - 0.5) * q * 0.45, y2 - Math.sin(a - 0.5) * q * 0.45); c.lineTo(x2 - Math.cos(a + 0.5) * q * 0.45, y2 - Math.sin(a + 0.5) * q * 0.45); c.closePath(); c.fill();
+        }
+      };
+      const sayText = () => {
+        if (cur === 0) return `<b>Start.</b> Stockfish: ${scoreText(evalAt(0))}. Use ◀ ▶ (or the arrow keys), click a move, or click the graph.`;
+        const k = cur - 1, cl = rv.plies[k][2], who = moverOf(k) === "w" ? g.white : g.black;
+        const head = `<b>${moveNo(k)} ${esc(sans[k])}</b> by ${esc(who)}`;
+        const swing = `${scoreText(evalAt(k))} → ${scoreText(evalAt(cur))}`;
+        if (cl === "b") return `${head}: <span style="color:${CLS.b[2]}">Stockfish's own choice.</span> ${swing}`;
+        if (!cl) return `${head}. ${swing}${bestSan[k] ? `. Stockfish liked ${esc(bestSan[k])}` : ""}`;
+        return `${head}: <span style="color:${CLS[cl][2]}">${CLS[cl][1].toLowerCase()} ${CLS[cl][0]}</span>. ${swing}.${bestSan[k] ? ` Best was <b style="color:${CLS.b[2]}">${esc(bestSan[k])}</b> (green arrow).` : ""}`;
+      };
+      const go = q => {
+        cur = Math.max(0, Math.min(n, q));
+        drawGraph(); drawBoard();
+        say.innerHTML = sayText();
+        movesEl.querySelectorAll(".cr-mv.on").forEach(b => b.classList.remove("on"));
+        const b = movesEl.querySelector(`[data-p="${cur}"]`);
+        if (b) { b.classList.add("on"); b.scrollIntoView({ block: "nearest" }); }
+      };
+      const nextBad = () => { for (let k = cur; k < n; k++) if (["x", "m"].includes(rv.plies[k][2])) return go(k + 1); for (let k = 0; k < n; k++) if (["x", "m"].includes(rv.plies[k][2])) return go(k + 1); kit.toast("No mistakes or blunders in this game."); };
+      root.addEventListener("click", e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.p) go(+b.dataset.p);
+        const nav = b.dataset.nav;
+        if (nav === "first") go(0); else if (nav === "prev") go(cur - 1); else if (nav === "next") go(cur + 1); else if (nav === "last") go(n); else if (nav === "bad") nextBad();
+      });
+      function onKeyRv(e) {
+        if (!root.isConnected) { removeEventListener("keydown", onKeyRv, true); return; }
+        if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); go(cur - 1); }
+        if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); go(cur + 1); }
+      }
+      addEventListener("keydown", onKeyRv, true);
+      // start on the first blunder or mistake, if there is one
+      const firstBad = rv.plies.findIndex(x => x[2] === "x" || x[2] === "m");
+      requestAnimationFrame(() => go(firstBad >= 0 ? firstBad + 1 : n));
+    }
+
+    // ---- Progress: each player's accuracy over time, from their reviewed games --------------------------------------------
+    async function progressPanel(id) {
+      id = id || me().id;
+      let player = null;
+      try { player = (await (await fetch(`${kit.live.SERVER}/api/acechess/lookup/player?id=${encodeURIComponent(id)}`, { cache: "no-store" })).json()).player; }
+      catch { kit.toast("The games server is offline."); return; }
+      const people = new Map(((N.st && N.st.top) || []).map(r => [r.id, r.name]));
+      if (player) people.set(player.id, player.name);
+      if (!people.has(me().id) && N.st && N.st.me) people.set(me().id, N.st.me.name);
+      const pick = people.size > 1 ? `<select class="cr-who">${[...people].map(([q, nm]) => `<option value="${esc(q)}" ${q === id ? "selected" : ""}>${esc(nm)}${q === me().id ? " (you)" : ""}</option>`).join("")}</select>` : "";
+      const hist = ((player && player.hist) || []).filter(h => h.acc != null);
+      const title = player ? `${player.name}'s chess progress` : "Chess progress";
+      if (!hist.length) {
+        kit.panel({ title, html: `${pick ? `<div class="cr-row">${pick}</div>` : ""}<p>${player ? "No reviewed games yet." : "You haven't finished a game in the Chess Room yet."} Finish a game at any table and Stockfish reviews it straight after. Your accuracy, blunders and best games build up here.</p>` });
+        bindPick();
+        return;
+      }
+      const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+      const last10 = hist.slice(-10), prev10 = hist.slice(-20, -10);
+      const accNow = avg(last10.map(h => h.acc)), accBefore = avg(prev10.map(h => h.acc));
+      const blNow = avg(last10.map(h => h.x)), blBefore = avg(prev10.map(h => h.x));
+      const bestGame = hist.reduce((b, h) => (!b || h.acc > b.acc ? h : b), null);
+      const split = f => { const a = hist.filter(f).map(h => h.acc); return a.length ? `${Math.round(avg(a))}% <small>(${a.length})</small>` : "-"; };
+      const delta = (now, before, good, unit) => before == null ? `<small>Shows the change once you've played ${hist.length < 19 ? `${20 - hist.length} more games` : "1 more game"}</small>`
+        : `<small class="${(now - before) * good > 0.05 ? "up" : (now - before) * good < -0.05 ? "down" : ""}">${now - before > 0 ? "▲" : now - before < 0 ? "▼" : "="} ${Math.abs(now - before).toFixed(1)}${unit} on the 10 before</small>`;
+      const resText = { w: "Won", l: "Lost", d: "Draw" };
+      const p = kit.panel({ title, wide: true, html: `
+        ${pick ? `<div class="cr-row">${pick}</div>` : ""}
+        <div class="cr-pg-tiles">
+          <div><span>Accuracy, last 10 games</span><b>${Math.round(accNow)}%</b>${delta(accNow, accBefore, 1, " pts")}</div>
+          <div><span>Blunders a game, last 10</span><b>${blNow.toFixed(1)}</b>${delta(blNow, blBefore, -1, "")}</div>
+          <div><span>Best game</span><b>${Math.round(bestGame.acc)}%</b><small>vs ${esc(bestGame.opp)}, ${new Date(bestGame.at * 1000).toLocaleDateString()}</small></div>
+          <div><span>Reviewed games</span><b>${hist.length}</b><small>${player.w}W ${player.d}D ${player.l}L in all</small></div>
+        </div>
+        <div class="cr-pg-chart"><canvas height="170"></canvas><div class="cr-rv-tip" hidden></div></div>
+        <p class="cr-note">Each dot is one game's accuracy (<span style="color:#7dd3a8">●</span> won, <span style="color:#ff8a96">●</span> lost, <span style="color:#c3ccd8">●</span> drawn). The gold line is the average of the last 5 games. Hover a dot for the game; click it to open its review.</p>
+        <div class="cr-pg-split"><span>As White <b>${split(h => h.c === "w")}</b></span><span>As Black <b>${split(h => h.c === "b")}</b></span>
+          <span>Against people <b>${split(h => !h.bot)}</b></span><span>Against bots <b>${split(h => h.bot)}</b></span></div>
+        <h4>Recent games</h4>
+        <div class="cr-games">${hist.slice(-12).reverse().map(h => `<div class="cr-game"><span>${resText[h.res] || ""} vs ${esc(h.opp)}${h.bot ? " ⚙" : ""}</span><b>${Math.round(h.acc)}%</b>
+          <span class="cr-when">${esc(countsText(h))}</span><button data-gid="${h.gid}">Review</button></div>`).join("")}</div>` });
+      bindPick();
+      const cv = p.el.querySelector(".cr-pg-chart canvas"), tip = p.el.querySelector(".cr-pg-chart .cr-rv-tip");
+      const pts = hist.slice(-60);
+      const geo = () => { const w = cv.clientWidth || 600, h = 170, L0 = 34, R0 = 10, T0 = 10, B0 = 22; return { w, h, X: k => L0 + (w - L0 - R0) * (pts.length > 1 ? k / (pts.length - 1) : 0.5), Y: v => T0 + (h - T0 - B0) * (1 - v / 100) }; };
+      const draw = hover => {
+        const dpr = Math.min(2, devicePixelRatio || 1), { w, h, X, Y } = geo();
+        cv.width = w * dpr; cv.height = h * dpr;
+        const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, w, h);
+        c.font = "12px Rajdhani, sans-serif"; c.fillStyle = "#8b95a3"; c.textAlign = "right"; c.textBaseline = "middle";
+        for (const v of [0, 25, 50, 75, 100]) { c.strokeStyle = "rgba(255,255,255,.07)"; c.lineWidth = 1; c.beginPath(); c.moveTo(34, Y(v)); c.lineTo(w - 10, Y(v)); c.stroke(); c.fillText(v + "%", 28, Y(v)); }
+        c.textAlign = "left"; c.fillText(new Date(pts[0].at * 1000).toLocaleDateString(), 34, h - 8);
+        c.textAlign = "right"; c.fillText(new Date(pts[pts.length - 1].at * 1000).toLocaleDateString(), w - 10, h - 8);
+        c.strokeStyle = "#c9a45a"; c.lineWidth = 2; c.beginPath();
+        pts.forEach((_, k) => { const a = avg(pts.slice(Math.max(0, k - 4), k + 1).map(x => x.acc)); k ? c.lineTo(X(k), Y(a)) : c.moveTo(X(k), Y(a)); });
+        c.stroke();
+        pts.forEach((x, k) => {
+          c.beginPath(); c.arc(X(k), Y(x.acc), k === hover ? 6 : 4, 0, Math.PI * 2);
+          c.fillStyle = x.res === "w" ? "#7dd3a8" : x.res === "l" ? "#ff8a96" : "#c3ccd8"; c.fill(); c.lineWidth = 2; c.strokeStyle = "#0a0d14"; c.stroke();
+        });
+      };
+      const nearest = e => { const { X } = geo(); let b = 0, bd = 1e9; pts.forEach((_, k) => { const d = Math.abs(X(k) - e.offsetX); if (d < bd) { bd = d; b = k; } }); return bd < 24 ? b : -1; };
+      cv.addEventListener("pointermove", e => {
+        const k = nearest(e); draw(k);
+        if (k < 0) { tip.hidden = true; return; }
+        const x = pts[k]; tip.hidden = false; tip.style.left = Math.min(e.offsetX + 12, (cv.clientWidth || 600) - 190) + "px";
+        tip.textContent = `${resText[x.res]} vs ${x.opp} · ${Math.round(x.acc)}% · ${countsText(x)} · ${new Date(x.at * 1000).toLocaleDateString()}`;
+      });
+      cv.addEventListener("pointerleave", () => { tip.hidden = true; draw(-1); });
+      cv.addEventListener("click", e => { const k = nearest(e); if (k >= 0) openReview(pts[k].gid); });
+      p.el.addEventListener("click", e => { const b = e.target.closest("[data-gid]"); if (b) openReview(+b.dataset.gid); });
+      requestAnimationFrame(() => draw(-1));
+      function bindPick() {
+        const s = document.querySelector(".panel-wrap .cr-who");
+        if (s) s.addEventListener("change", () => progressPanel(s.value));
+      }
     }
 
     // ---- Wall screens ----------------------------------------------------------------------------------------------------
@@ -822,12 +1121,13 @@ export default {
         c.textAlign = "right"; c.fillText(`${r.w}   ${r.d}   ${r.l}`, w - 50, y); c.textAlign = "left";
       });
       const recent = (N.st && N.st.recent) || [];
-      c.fillStyle = "#8b95a3"; c.font = "600 40px Rajdhani, sans-serif"; c.fillText("LATEST RESULTS", 50, 480);
+      c.fillStyle = "#8b95a3"; c.font = "600 40px Rajdhani, sans-serif"; c.fillText("LATEST RESULTS", 50, 480); c.textAlign = "right"; c.fillText("ACCURACY", w - 50, 480); c.textAlign = "left";
       c.font = "500 36px Rajdhani, sans-serif";
       if (!recent.length) { c.fillStyle = "#6f7a88"; c.fillText("Finished games show up here.", 50, 530); }
       recent.slice(0, 4).forEach((g, k) => {
         c.fillStyle = "#c3ccd8";
-        c.fillText(`${g.white}  ${g.result === "1-0" ? "1-0" : g.result === "0-1" ? "0-1" : "\u00BD-\u00BD"}  ${g.black}`, 50, 530 + k * 46);
+        c.fillText(`${g.white}  ${g.result === "1-0" ? "1-0" : g.result === "0-1" ? "0-1" : "\u00BD-\u00BD"}  ${g.black}`, 50, 530 + k * 46, w - 300);
+        if (g.acc) { c.textAlign = "right"; c.fillStyle = "#8b95a3"; c.fillText(g.acc.map(a => a == null ? "-" : Math.round(a) + "%").join(" / "), w - 50, 530 + k * 46); c.textAlign = "left"; }
       });
     }
     function drawBots(c, w, h) {
@@ -875,6 +1175,7 @@ export default {
       hud.el.remove();
       endView();
       stopAllEval();
+      stopReviews();
       E.closeBots();
       thinking.clear();
       if (N.socket) { N.socket.disconnect(); N.socket = null; }
@@ -977,7 +1278,7 @@ function css() {
 .cr-moves{flex:1;max-height:118px;overflow:auto;display:grid;grid-template-columns:30px 1fr 1fr;gap:1px 6px;font-size:14px;padding:4px 6px;background:rgba(255,255,255,.03);border-radius:8px}
 .cr-moves .n{color:#6f7a88}.cr-moves .last{color:#ffd27a;font-weight:700}.cr-moves em{grid-column:1/-1;color:#6f7a88}
 .cr-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
-.cr-hud button,.cr-hud select,.panel .cr-row button,.cr-file{font:600 13px Rajdhani,system-ui,sans-serif;color:#e8edf5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 9px;cursor:pointer}
+.cr-hud button,.cr-hud select,.panel .cr-row button,.panel .cr-game button,.cr-file{font:600 13px Rajdhani,system-ui,sans-serif;color:#e8edf5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 9px;cursor:pointer}
 .cr-hud button:hover,.cr-file:hover{background:rgba(255,255,255,.16)}
 .cr-hud button.go,.panel button.go{background:#c9a45a;color:#1b1307;border-color:#c9a45a}
 .cr-hud button.on{background:rgba(98,182,255,.25);border-color:#62b6ff}
@@ -1003,6 +1304,43 @@ function css() {
 .cr-mid{display:none}.cr-seat{padding:3px 7px;margin:3px 0}.cr-row{margin-top:5px;gap:4px}
 .cr-hud button,.cr-hud select{padding:3px 7px;font-size:12px}.cr-evaltext{margin-top:3px}
 .cr-game{grid-template-columns:1fr 50px auto}.cr-when{display:none}}
+/* game reviews and progress (Dec 13) */
+.cr-game{display:flex;flex-wrap:wrap}.cr-game>span:first-child{flex:1;min-width:140px}.cr-game>b{min-width:44px}.cr-accs{color:#c9a45a;font-weight:700;font-size:13px;min-width:80px}
+.cr-review{margin-top:8px;padding:7px 8px;border-radius:10px;background:rgba(201,164,90,.08);border:1px solid rgba(201,164,90,.25)}
+.cr-rv-title{color:#ffd27a;font-weight:700;display:flex;justify-content:space-between}.cr-rv-title span{color:#8b95a3;font-weight:500;font-size:12px}
+.cr-rv-row{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:13px}.cr-rv-row .cr-name{flex:0 1 auto;max-width:110px}
+.cr-acc{font:700 15px Rajdhani,sans-serif;color:#1b1307;background:#c9a45a;border-radius:6px;padding:0 6px;min-width:38px;text-align:center}
+.cr-cnt{color:#9aa6b6;font-size:12px;flex:1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-rv-wait{display:flex;align-items:center;gap:8px;color:#c3ccd8;font-size:13px}
+.cr-spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(201,164,90,.3);border-top-color:#c9a45a;animation:crspin 1s linear infinite}
+@keyframes crspin{to{transform:rotate(360deg)}}
+.cr-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.cr-bar i{display:block;height:100%;width:0;background:#c9a45a;transition:width .3s}
+.cr-rv{font:500 14px/1.4 Rajdhani,system-ui,sans-serif;color:#e8edf5}
+.cr-rv-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cr-rv-card{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.cr-rv-who{display:flex;align-items:center;gap:7px;font-weight:700;font-size:16px}
+.cr-rv-big{font:700 38px/1.1 Rajdhani,sans-serif;color:#ffd27a;margin:4px 0}.cr-rv-big small{font-size:14px;color:#9aa6b6;font-weight:500;margin-left:4px}
+.cr-rv-tags{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:#c3ccd8}.cr-rv-tags b{color:var(--c);font-weight:800}
+.cr-rv-graph,.cr-pg-chart{position:relative;margin:10px 0 4px}.cr-rv-graph canvas,.cr-pg-chart canvas{width:100%;display:block;border-radius:8px;cursor:pointer}
+.cr-rv-tip{position:absolute;top:6px;pointer-events:none;background:rgba(10,13,20,.95);border:1px solid rgba(201,164,90,.5);border-radius:6px;padding:3px 7px;font-size:12px;white-space:nowrap;color:#e8edf5}
+.cr-rv-main{display:flex;gap:12px;margin-top:8px}
+.cr-rv-boardbox{width:min(46%,340px);flex:none}.cr-rv-board{width:100%;aspect-ratio:1;border-radius:6px;display:block}
+.cr-rv-nav{justify-content:center}
+.cr-rv-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.cr-rv-say{min-height:58px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+.cr-rv-moves{display:grid;grid-template-columns:34px 1fr 1fr;gap:2px 6px;max-height:300px;overflow:auto;align-content:start}
+.cr-rv-moves .n{color:#6f7a88;align-self:center}
+.cr-mv{text-align:left;font:600 14px Rajdhani,sans-serif;color:#e8edf5;background:none;border:0;border-radius:5px;padding:2px 6px;cursor:pointer}
+.cr-mv:hover{background:rgba(255,255,255,.08)}.cr-mv.on{background:rgba(201,164,90,.3)}.cr-mv b{margin-left:3px}
+.cr-mv.c-x b{color:#ff5d6c}.cr-mv.c-m b{color:#ff9f43}.cr-mv.c-i b{color:#ffd166}
+.cr-pg-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.cr-pg-tiles>div{display:flex;flex-direction:column;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.04)}
+.cr-pg-tiles span{color:#9aa6b6;font-size:12px}.cr-pg-tiles b{font:700 30px/1.15 Rajdhani,sans-serif;color:#ffd27a}.cr-pg-tiles small{color:#9aa6b6;font-size:12px}
+.cr-pg-tiles small.up{color:#7dd3a8}.cr-pg-tiles small.down{color:#ff8a96}
+.cr-pg-split{display:flex;flex-wrap:wrap;gap:6px 16px;color:#9aa6b6;font-size:13px}.cr-pg-split b{color:#e8edf5}
+.cr-who{font:600 14px Rajdhani,sans-serif;color:#e8edf5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 8px}
+.panel h4{color:#ffd27a;font:700 16px Rajdhani,system-ui,sans-serif;margin:12px 0 6px}
+@media (max-width:640px){.cr-rv-main{flex-direction:column}.cr-rv-boardbox{width:100%}.cr-rv-cards{gap:6px}.cr-rv-big{font-size:30px}.cr-pg-tiles{grid-template-columns:1fr 1fr}.cr-rv-moves{max-height:180px}}
 `;
   document.head.appendChild(s);
 }

@@ -1,0 +1,180 @@
+# games.aceclan.lol: overview for Claude
+
+Read this first. It says what every folder, game and server file does, so you can answer "what does X do" or find
+the code to change without reading the whole repo. `README.md` has the long version (rules of each game, set-up
+steps); open it or the code only when this file isn't enough.
+
+**Keep it current:** any PR that adds, moves, renames or removes a game, page, room, server module or shared file, or
+changes how parts connect, updates this file in the same PR. One line per thing is enough.
+
+## What the site is
+
+ACE Clan's party games, Hangout and Tabletop. Two halves:
+
+- **Static site** (everything except `server/`, `minecraft/`, `tools/`): plain HTML/CSS/JS, no build step, GitHub
+  Pages at https://games.aceclan.lol. Always up. Each game is a folder with its own `index.html`.
+- **Live games server** (`server/`): Python + Socket.IO, runs on the clan PC (`G:\AceClan\games.aceclan.lol`),
+  reached at https://play.aceclan.lol through a Cloudflare Tunnel (`server/cloudflared.yml`). Online rooms,
+  saves (`server/saved/`, not in git), uploads and the PC-only admin routes Jerry uses. Local test:
+  `python server/server.py --local` then http://localhost:5050.
+- The PC's auto deploy pulls `main` every minute and restarts the games server when nobody's playing, so merged
+  static changes go live by themselves and server changes go live at the next quiet restart.
+
+Other sites it talks to: `riot.aceclan.lol` (RIOT API on the PC: daily-game leaderboards, ACEdle scores, clan stats
+for the Hangout's Trophy Room/History Hall), `jerry.aceclan.lol` (Jerry, the Discord bot: hides games, admin tabs,
+error inbox). Those programs are on the PC, not in this repo.
+
+## Shared pieces (used by many games)
+
+| File | What it does |
+| --- | --- |
+| `index.html`, `home.css` | Home page: shelves of game cards with category tabs. New game = add a card here |
+| `hidden.json` | Game ids hidden from the home page (Jerry's Games tab edits it); hidden games can't be spectated |
+| `404.html` | Sends pre-Dec-8 links (`/sketch/?room=X`) to the new category folders |
+| `shared/paths.js` | Which category folder each game id is in (`AcePaths.path(id)`). New game = add its id here |
+| `shared/live.js` | Connects a page to the games server (player id, name, server online check) |
+| `shared/room.js`, `room.css` | Start screen, lobby, seats, leader admin panel and log for the seated games |
+| `shared/stage.js`, `stage.css` | Full-screen "stage" while a game is on; side panel becomes a Room drawer |
+| `shared/site.css` | The shared "matte game night" look: tokens, fonts, `.ace-*` helpers, top bar, buttons |
+| `shared/fx.js`, `fx.css` | Browser-made sounds + sound toggle, card/chip motion, confetti, end banner, avatars |
+| `shared/showtime.js`, `.css` | Game-show kit: studio sounds, lighting cues, host lines, clock (Game shows shelf) |
+| `gameshows/showbook.js`, `.css`, `look.css` | Game shows' Hall of Fame / records view and shared show styling |
+| `shared/cards.js` | Draws playing cards (poker, canasta, casino) |
+| `shared/board.js`, `board.css`, `day.js` | Daily-game clan leaderboard (scores kept by the RIOT API) and the shared daily puzzle number |
+| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, daily frame CSS |
+| `shared/shelves.js` | Category tabs on the home page and Discord picker |
+| `shared/errors.js` | Sends page crashes to Jerry's Errors tab (server side: `server/error_report.py`) |
+| `shared/discord-start.js`, `discord-game.js`, `discord-hello.js` | Discord Activity plumbing: routes ACEdle vs ACE Games, proxy paths, Games button |
+| `shared/vendor/` | Bundled libs (three.js build, Socket.IO, Discord SDK, hls.js); pages in Discord can't load other sites |
+| `signin/` | Discord sign-in on the web (casino wallet, remembered, optional) |
+| `discord/` | ACE Games Discord Activity: the game picker (`hub.js`), one room per game per call |
+| `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page. `gamessheet/` just redirects there |
+
+## Games (folder: what it is; client file; server rules)
+
+Game id = its folder name. Client logic is usually `<game>.js` in the folder; server rules are
+`server/games/<file>.py`. One-screen games with no server file work offline.
+
+**daily/** (scores go to the RIOT API)
+- `acedle/`: ACEdle daily puzzle run; also its own Discord Activity (`activity.js`, `vendor/`). Server: `acedle.py` (call rooms)
+- `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
+- `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
+- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt`)
+- `voices/`: Sound Check, guess the champion from a voice line (endless, no board)
+- crossword, mappin, squads, voices are currently in `hidden.json`
+
+**party/**
+- `sketch/`: Sketch & Guess. `sketch.py`
+- `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
+- `town/`: Town of ACE, Werewolf-style social deduction. `town.py`
+- `case/`: ACE Case Files, co-op detective (`cases.json`, `tools/check_cases.py`). `casefiles.py`
+- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb.py`
+- `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
+- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json`,
+  `library/` = Jerry's /dub_clips page; clips/YouTube links). `dub.py`
+- `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). `agents.py`
+- `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`). `kaboom.py`
+
+**gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records)
+- `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
+- `spin/`: ACE Spin & Solve, wheel phrase puzzle (`puzzles.txt`). `spin.py`
+- `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
+- `hunted/`: ACE Hunted, cash builder then outrun the Hunter (`questions.js` + Crown's bank). `hunted.py`
+- `trivia/`: Clan Trivia, multiple choice (`questions.js`, `numbers.txt`). `trivia.py`
+- `punchline/`: ACE Punchline, write funny answers and vote (`prompts.txt`; ACE Custom pack saved on PC). `punchline.py`
+- `longshot/`: ACE Long Shot, most obscure right answer wins (`questions.txt`, `tools/check.py`). `longshot.py`
+- `spotlight/`: ACE Spotlight, specialist subject chair quiz (`subjects/*.txt`). `spotlight.py`
+
+**cards-and-boards/**
+- `casino/`: ACE Casino, play money only: blackjack, roulette, money wheel, baccarat, craps, hold'em, slots, video
+  poker (`tables/`). Server: `casino_*.py` (fixed room names like `casino-roulette-1`), wallets in `server/wallet.py`
+  ($100/hr, Jerry `!cash` + admin routes)
+- `poker/`: Ace Poker Night, hold'em for points. `poker.py`
+- `canasta/`: Canasta, 2-4 players. `canasta.py`
+- `snakes/`: Snakes & Ladders. `snakes.py`
+- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`). `crown.py`
+- `dice/`: ACE Dice, Yacht-style scorecard. `dice.py`
+- `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
+
+**together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
+- `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`
+- `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`
+- `dnd/`: ACE Tabletop, online D&D table. `dnd.js` (main, 5k lines), `charsheet.js` (sheets + SRD builder),
+  `encounter.js`, `npcgen.js`, `treasure.js`, `gen/` (dungeon/town/wild map generators on `gen/core.js`),
+  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `icons.js`
+  (game-icons.net, see `CREDITS.md`), `look.css`. Server: `tabletop.py` (players only get what they may see;
+  campaigns in `server/saved/dnd/`), `treasure.py`, `srd_items.json`. Bot playtests: `server/playtest/*_bots.py`
+  (Forgotten Realms chapters, run on the PC). It's a visual aid for D&D, not a video game: no rule enforcement.
+
+Most room games (everything with seats: poker, trivia, the game shows, party games...) build on `server/games/base.py`
+(`SeatedGame`: lobby, seats, admin panel, bots via `bot_move`) and `shared/room.js` on the page.
+
+## Hangout (`hangout/`): shared 3D lobby
+
+three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`.
+
+- Engine: `main.js` (renderer, walking, chat, rooms, doors), `kit.js` (what a room module gets to build with),
+  `avatar.js` (rigged Kenney characters), `move.js` (movement styles), `gfx.js` (Low/Med/High), `look.js` +
+  `decor.js` (warm clubhouse art direction), `audio.js`, `voice.js` (WebRTC proximity voice, browser only),
+  `screen.js` (shared synced screen), `assets/` (Kenney CC0 chars/props/sfx).
+- Rooms: one module each in `rooms/`, listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
+  `_clubhouse.js` shared furniture, `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
+
+| Room | File | Server side |
+| --- | --- | --- |
+| Lounge (arrival) | `lounge.js` | |
+| Hallway (door per room) | `hallway.js` | |
+| Arcade (cabinet per party game) | `arcade.js` | |
+| Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |
+| History Hall (month by month) | `history.js` | `server/history_hall.py` |
+| Casino (3D tables) | `casino.js` | casino tables |
+| Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
+| Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py` |
+| Cinema (synced videos, YouTube, OBS live) | `cinema.js`, `cinema-bingo.js`; `CINEMA.md` | `server/cinema.py`, `cinema_chrome.py`, `cinema_bingo.py` |
+| Game Show Studio | `studio.js`, `studio/` | `games/studio.py` |
+| Tabletop room (Tabletop on a 3D table) | `tabletop.js` | `tabletop.py` |
+| Campaign Map Room (world map war table) | `maproom.js` | `tabletop.py` |
+| Walk-in Dungeon (Tabletop scene as 3D level) | `dungeon.js`, `dungeon/` | `tabletop.py` |
+| Dub Off Booth | `dubbooth.js` | `dub.py` |
+| Town of ACE Square (3D village) | `townsquare.js` | `games/townsquare.py`, `town.py` |
+| Minecraft World (live MC region) | `mcworld.js` | `games/mcworld.py`, `mcskin.py`, `server/mclink.py` |
+| Minecraft Import Room / garden | via `_vox.js` + `build/schematic.js` | |
+
+- Build mode: `build/build.js` (hammer button), `build/schematic.js` (.litematic/.nbt/.schem). Server: `games/hangoutbuild.py`.
+- `map/`: bird's-eye map of all rooms; Jerry serves it at /hangout_map (room editor).
+- `export/*.json`: every room as plain shapes for Roblox and Minecraft, made by `tools/hangout_map_export.mjs`
+  (`tools/hangout_export_preview.mjs` draws one to check it).
+
+## Minecraft and Roblox links
+
+- `minecraft/ace-link/`: ACE Link Paper plugin (Java, Gradle): live MC region <-> Hangout Minecraft World, one chat,
+  builds the Hangout map in world `ace_hangout`. Set-up in `minecraft/README.md`. Server: `server/mclink.py`, `mcmap.py`.
+- `minecraft/ace-games/`: ACE Games plugin: `/games` chest menus for games on the bridge.
+- `minecraft/rooms/`: hand-built MC version of each Hangout room (`<room>.py` -> `<room>.json`, `lib.py`, `SPEC.md`,
+  `check_all.py`, `preview.py`, `blocks.json`). `minecraft/fake_plugin.py`: stand-in plugin for testing.
+- Roblox: the "ACE Hangout" place is built in Roblox Studio on the PC (not in this repo). Server: `server/rbxlink.py`.
+  Never put URLs or domains in anything shown in Roblox (moderation rejects it).
+- Shared by both: `server/bridge.py` (outside players in normal rooms), `server/bridge_menus.py` (simple menus per
+  game; `no_links()` on every menu), `server/worlds.py` (one chat, people, emotes, doors and live tables across
+  Hangout + MC + Roblox, `/api/worlds/sync`).
+
+## Server files (`server/`)
+
+- `server.py`: rooms, players, Socket.IO, static file serving, `/api/live` (spectate list), `/api/rejoin`, uploads
+  (`/api/<game>/upload|asset|list|lookup`), Discord call rooms, `restore_room` for saved rooms, `/health`.
+- `games/__init__.py`: list of games the server hosts. New online game = rules module (`new_state`,
+  `default_seat`, `handle`, `view`, optional `tick`) + add it here. `games/paths.py`: `game_dir(id)`.
+  `games/filecache.py`: reloads question/word files when they change.
+- `discord_auth.py`: Discord sign-in (`/api/discord/token`, web sign-in); secrets in `server/discord.env` (not git).
+- `wallet.py`: casino play money. `local_only.py`: admin routes only from the PC (Jerry). `error_report.py`: Jerry Errors tab.
+- `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
+- `requirements.txt`: Python deps.
+
+## Rules to keep
+
+- Game ids never change (server types, `hidden.json`, Jerry, rejoin links depend on them). Moving a folder means
+  updating `shared/paths.js` (server finds it by itself).
+- Pages in a category folder link `../../shared/...`.
+- Spectating (Watch buttons): a game opts in with `spectate = True`; hidden games can't be watched.
+- Never send Discord messages (DMs, posts, test pings) from Jerry or bots without asking.
+- ACE is a friends' joke clan: no competitive/recruiting features here.
