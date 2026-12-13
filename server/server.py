@@ -629,6 +629,13 @@ SPECTATOR_NOTE = "You're only watching. Press Play to join the room."
 
 def room_action(room, pid, data):
     """One move or command from a player. Returns an error message, None, or a dict of data to answer with."""
+    if data.get("type") == "watch_ask":                  # a question only watchers may ask (Poker Night's hand replays)
+        ask = getattr(room.game, "spectator_ask", None)
+        if not room.players[pid].get("spectator"):
+            return "Only people watching can see this. Players at the table don't get it."
+        if not ask:
+            return "This game has nothing extra for watchers."
+        return ask(room, pid, data)                      # a dict answers with data, a string is an error
     if room.players[pid].get("spectator") and data.get("type") != "rename":
         return SPECTATOR_NOTE                            # spectators watch: no moves, votes, seats or leader tools
     target = room.players.get(str(data.get("player", "")))

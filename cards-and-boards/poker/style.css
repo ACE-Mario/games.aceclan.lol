@@ -221,3 +221,48 @@ body.game-poker.in-stage .action-bar, body.game-poker.in-stage #afterBar {
 }
 body.game-poker .pk-odds-btn.on { box-shadow: none; }
 body.game-poker .pk-stats { background: rgba(18, 16, 22, .9); }
+
+/* ---- Hand replays: only for people watching (Dec 13) ---- */
+.pk-replays .pk-rl { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; }
+.pk-replays > p { margin: 0 0 8px; text-align: center; }
+.pk-rl-item { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: var(--r-sm); background: rgba(255,255,255,.04); border: 1px solid var(--line-strong); color: var(--text); cursor: pointer; font: inherit; }
+.pk-rl-item:hover, .pk-rl-item:focus-visible { border-color: var(--gold); background: rgba(224,179,84,.08); }
+.pk-rl-item b { font: 700 .85rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); }
+.pk-rl-item span { font-size: .85rem; }
+.pk-rl-item small { font-size: .72rem; color: var(--muted); }
+.pk-rv { position: fixed; inset: 0; z-index: 65; display: grid; place-items: center; padding: 16px; background: rgba(5,5,9,.72); }
+.pk-rv[hidden] { display: none; }
+.pk-rv-box { width: min(720px, 100%); max-height: 100%; overflow-y: auto; padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface-1, #15151c); border: 1px solid var(--line-strong); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.pk-rv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.pk-rv-head h3 { margin: 0; font: 700 1.1rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--gold); }
+.pk-rv-felt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px; border-radius: 80px; background-color: #1f5e3f; box-shadow: inset 0 0 0 6px #4a2f1a, inset 0 0 30px rgba(0,0,0,.45); }
+.pk-rv-board { display: flex; gap: 6px; min-height: 66px; align-items: center; }
+.pk-rv-board .pcard.blank { --w: 46px; }
+.pk-rv-pot { font: 700 .95rem/1 var(--display); letter-spacing: 1px; color: #f2e3b3; }
+.pk-rv-cap { margin: 10px 0; min-height: 1.3em; text-align: center; font: 600 1rem/1.3 var(--display); letter-spacing: .5px; }
+.pk-rv-seats { display: grid; gap: 6px; }
+.pk-rv-seat { display: grid; grid-template-columns: minmax(110px, 1.2fr) auto minmax(120px, 1.4fr) minmax(80px, 1fr); align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: rgba(255,255,255,.03); border: 1px solid var(--line); transition: border-color .2s, background .2s; }
+.pk-rv-seat.acting { border-color: var(--accent); background: var(--accent-soft); }
+.pk-rv-seat.won { border-color: var(--gold); background: rgba(224,179,84,.1); }
+.pk-rv-seat.folded { opacity: .5; }
+.pk-rv-who { display: grid; }
+.pk-rv-who b { font-size: .9rem; }
+.pk-rv-who small, .pk-rv-said { font-size: .74rem; color: var(--muted); }
+.pk-rv-cards { display: flex; gap: 4px; }
+.pk-rv-eq { display: flex; align-items: center; gap: 8px; font: 700 .9rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.pk-rv-eq span { min-width: 4.2em; text-align: right; }
+.pk-rv-bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.pk-rv-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--gold)); transition: width .45s var(--ease); }
+.pk-rv-end { margin-top: 8px; }
+.pk-rv-end p { margin: 4px 0; text-align: center; font-size: .9rem; }
+.pk-rv-result { color: var(--gold); font-weight: 700; }
+.pk-rv-luck { color: var(--muted); }
+.pk-rv-streets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+.pk-rv-streets .btn { padding: 5px 10px; font-size: .78rem; }
+.pk-rv-streets .btn.on { border-color: var(--gold); color: var(--gold); }
+.pk-rv-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
+@media (max-width: 560px) {
+  .pk-rv-seat { grid-template-columns: 1fr auto; }
+  .pk-rv-eq { grid-column: 1 / -1; }
+  .pk-rv-said { grid-column: 1 / -1; }
+}

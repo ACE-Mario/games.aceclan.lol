@@ -20,6 +20,8 @@ HAND_NAMES = ["High card", "Pair", "Two pair", "Three of a kind", "Straight", "F
               "Four of a kind", "Straight flush"]
 NEXT_HAND_SECONDS = 8
 STREETS = ["preflop", "flop", "turn", "river"]
+REPLAYS_KEPT = 30          # finished hands kept per table for watchers to replay
+PREFLOP_SIMS = 700         # random boards dealt for a pre-flop win chance (flop and later are exact)
 
 
 # ---- Hand ranking ---------------------------------------------------------------------------
@@ -57,6 +59,78 @@ def rank5(cards):
 def best_hand(cards):
     """Best five of up to seven cards -> (score, the five cards)."""
     return max(((rank5(combo), list(combo)) for combo in itertools.combinations(cards, 5)), key=lambda x: x[0])
+
+
+def _straight(vals):
+    """Highest straight in a set of rank indexes (A-2-3-4-5 counts, with 5 high), or None."""
+    for hi in range(12, 3, -1):
+        if all(v in vals for v in range(hi - 4, hi + 1)):
+            return hi
+    if {12, 0, 1, 2, 3} <= vals:
+        return 3
+    return None
+
+
+def rank7(cards):
+    """The same score as best_hand(cards)[0], worked out directly (about six times faster), for
+    win chances, where hands get scored many thousands of times."""
+    vals = [RANKS.index(c[0]) for c in cards]
+    by_suit = {}
+    for c, v in zip(cards, vals):
+        by_suit.setdefault(c[1], []).append(v)
+    flush = next((sorted(vs, reverse=True) for vs in by_suit.values() if len(vs) >= 5), None)
+    if flush:
+        sf = _straight(set(flush))
+        if sf is not None:
+            return (8, sf)
+    cnt = {}
+    for v in vals:
+        cnt[v] = cnt.get(v, 0) + 1
+    quads = [v for v, c in cnt.items() if c == 4]
+    if quads:
+        return (7, quads[0], max(v for v in cnt if v != quads[0]))
+    trips = sorted((v for v, c in cnt.items() if c == 3), reverse=True)
+    pairs = sorted((v for v, c in cnt.items() if c == 2), reverse=True)
+    if trips and (len(trips) > 1 or pairs):
+        return (6, trips[0], max(trips[1:] + pairs))
+    if flush:
+        return (5, *flush[:5])
+    st = _straight(set(vals))
+    if st is not None:
+        return (4, st)
+    single = sorted((v for v, c in cnt.items() if c == 1), reverse=True)
+    if trips:
+        return (3, trips[0], *single[:2])
+    if len(pairs) >= 2:
+        return (2, pairs[0], pairs[1], max(pairs[2:] + single))
+    if pairs:
+        return (1, pairs[0], *single[:3])
+    return (0, *single[:5])
+
+
+def win_chances(hands, board, sims=PREFLOP_SIMS):
+    """Each player's chance of winning (ties count as a share) when everyone's cards are known:
+    {seat: 0..1}. Every possible turn and river is dealt out from the flop on; before the flop it
+    deals `sims` random boards."""
+    seats = list(hands)
+    if len(seats) == 1:
+        return {seats[0]: 1.0}
+    known = set(board).union(*map(set, hands.values()))
+    rest = [r + u for r in RANKS for u in SUITS if r + u not in known]
+    need = 5 - len(board)
+    boards = (itertools.combinations(rest, need) if need <= 2
+              else (random.sample(rest, need) for _ in range(sims)))
+    won = dict.fromkeys(seats, 0.0)
+    total = 0
+    for extra in boards:
+        full = board + list(extra)
+        scores = {i: rank7(hands[i] + full) for i in seats}
+        top = max(scores.values())
+        best = [i for i in seats if scores[i] == top]
+        for i in best:
+            won[i] += 1 / len(best)
+        total += 1
+    return {i: won[i] / total for i in seats}
 
 
 def describe(score):
@@ -107,7 +181,7 @@ class Poker(SeatedGame):
             "board": [], "deck": [], "bet": [0] * n, "put": [0] * n, "folded": [False] * n,
             "allin": [False] * n, "acted": [False] * n, "turn": None, "to_call": 0, "min_raise": 0,
             "street": None, "results": None, "shown": [False] * n, "last_action": [None] * n,
-            "pots": [],
+            "pots": [], "replays": [], "rec": None,
             "pstats": [{"won": 0, "biggest": 0, "showdowns": 0, "ko": 0, "peak": stack, "allins": 0} for _ in range(n)],
         })
         s["dealer"] = (s["dealer"] - 1) % n          # _deal moves the button on before each hand
@@ -170,6 +244,13 @@ class Poker(SeatedGame):
         s["street"] = "preflop"
         s["phase"] = "betting"
         s["sb"], s["bb"] = sb, bb
+        # The replay of this hand, for watchers only (spectator_ask): never part of a player's view.
+        s["rec"] = {"no": s["hand"], "names": [self.seat_name(room, s, i) for i in range(n)],
+                    "dealer": s["dealer"], "sb": sb, "bb": bb, "big": s["big"],
+                    "start": [s["chips"][i] + s["put"][i] for i in range(n)],
+                    "hole": {str(i): list(s["hands"][i]) for i in alive},
+                    "blinds": {str(sb): s["put"][sb], str(bb): s["put"][bb]},
+                    "steps": [], "results": None}
         self._log(s, f"Hand {s['hand']}: {self.seat_name(room, s, s['dealer'])} has the button. "
                      f"Blinds {s['big'] // 2:,} / {s['big']:,}.")
         s["turn"] = None
@@ -230,6 +311,7 @@ class Poker(SeatedGame):
         s["deck"].pop()                                       # burn a card
         new = [s["deck"].pop() for _ in range(3 if s["street"] == "flop" else 1)]
         s["board"].extend(new)
+        self._rec(s, {"t": "street", "street": s["street"], "cards": new})
         self._log(s, f"{s['street'].capitalize()}: {' '.join(pretty(c) for c in s['board'])}")
         can = [i for i in range(n) if self._can_act(s, i)]
         if len(can) <= 1:                                     # everyone's all-in: deal it out
@@ -311,6 +393,7 @@ class Poker(SeatedGame):
             st[w]["showdowns"] += bool(showdown)
 
     def _end_hand(self, room, s):
+        self._keep_replay(s)
         s["turn"] = None
         s["phase"] = "between"
         s["pots"] = []
@@ -366,8 +449,8 @@ class Poker(SeatedGame):
         for _ in range(sims):
             draw = random.sample(rest, need + 2 * opponents)
             full = board + draw[:need]
-            mine = best_hand(hole + full)[0]
-            best_opp = max(best_hand(draw[need + 2 * k: need + 2 * k + 2] + full)[0] for k in range(opponents))
+            mine = rank7(hole + full)
+            best_opp = max(rank7(draw[need + 2 * k: need + 2 * k + 2] + full) for k in range(opponents))
             if mine > best_opp:
                 win += 1
             elif mine == best_opp:
@@ -500,8 +583,83 @@ class Poker(SeatedGame):
                 s["no_reraise"] = [j for j in range(len(s["seats"])) if s["acted"][j] and j != i]
             s["to_call"] = target
         s["acted"][i] = True
+        self._rec(s, {"t": "act", "seat": i, "text": s["last_action"][i], "fold": action == "fold",
+                      "put": s["put"][i]})
         self._set_turn(room, s, (i + 1) % len(s["seats"]))
         return None
+
+    # ---- Hand replays (watchers only) ----------------------------------------------------
+    def _rec(self, s, step):
+        rec = s.get("rec")
+        if rec is not None:
+            step["pot"] = sum(s["put"])
+            rec["steps"].append(step)
+
+    def _keep_replay(self, s):
+        rec = s.pop("rec", None)
+        if rec is None:
+            return
+        rec["board"] = list(s["board"])
+        rec["results"] = s["results"]
+        rec["end"] = list(s["chips"])
+        rec["pot"] = sum(s["put"])
+        s.setdefault("replays", []).append(rec)
+        del s["replays"][:-REPLAYS_KEPT]
+
+    def _frames(self, rec):
+        """The hand as a list of moments (the deal, each move, each new card), each with the board
+        so far, who's still in, the pot and everyone's chance of winning from there."""
+        hole = {int(k): v for k, v in rec["hole"].items()}
+        live, board = set(hole), []
+        cache = {}
+
+        def moment(step):
+            key = (tuple(sorted(live)), len(board))
+            if key not in cache:
+                cache[key] = win_chances({i: hole[i] for i in key[0]}, list(board))
+            eq = cache[key]
+            return {"step": step, "board": list(board), "live": sorted(live),
+                    "eq": {str(i): round(eq[i] * 100, 1) for i in eq}}
+
+        frames = [dict(moment(None), pot=sum(rec["blinds"].values()))]
+        for st in rec["steps"]:
+            if st["t"] == "act" and st.get("fold"):
+                live.discard(st["seat"])
+            elif st["t"] == "street":
+                board.extend(st["cards"])
+            frames.append(dict(moment(st), pot=st["pot"]))
+        return frames
+
+    def spectator_view(self, room, view):
+        """Watchers get the list of finished hands at this table (players never do)."""
+        out = []
+        for rec in reversed(room.state.get("replays") or []):
+            res = rec.get("results") or {}
+            pots = res.get("pots") or []
+            winners = sorted({w for p in pots for w in p["winners"]})
+            out.append({"no": rec["no"], "pot": rec.get("pot", 0), "showdown": bool(res.get("showdown")),
+                        "winners": [rec["names"][w] for w in winners],
+                        "hand": pots[0]["hand"] if pots and pots[0].get("hand") else None,
+                        "players": len(rec["hole"])})
+        view["replays"] = out
+        return view
+
+    def spectator_ask(self, room, pid, data):
+        """A watcher opens one finished hand: every hole card, every move, and everyone's chance of
+        winning at each moment. Win chances are worked out the first time and kept."""
+        if data.get("what") != "replay":
+            return "Unknown question."
+        try:
+            no = int(data.get("hand"))
+        except (TypeError, ValueError):
+            return "Pick a hand to replay."
+        rec = next((r for r in room.state.get("replays") or [] if r["no"] == no), None)
+        if rec is None:
+            return "That hand isn't kept any more."
+        if "frames" not in rec:
+            rec["frames"] = self._frames(rec)
+        return {"replay": {k: rec[k] for k in ("no", "names", "dealer", "sb", "bb", "big", "start", "end", "hole",
+                                               "board", "results", "pot", "blinds", "frames")}}
 
     def skip(self, room, s):
         if s["phase"] == "between":
