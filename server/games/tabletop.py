@@ -3523,13 +3523,23 @@ class Tabletop:
             return {"k": "ruler", "sc": sc["id"], "by": pid, "p": pts, "shape": data.get("shape") if data.get("shape") in ("circle", "cone", "square") else None}
         if k == "drag":
             t = sc["tokens"].get(str(data.get("id", "")))
-            if not t or not self._controls(s, pid, t) or not self._seen_by_players(sc, t):
+            # a hidden token's drag never leaves the DM's screen: not its spot, not even that it moved
+            if not t or not self._controls(s, pid, t) or t.get("hidden"):
                 return None
             x, y = num(data.get("x"), -50, MAX_GRID + 50, 2), num(data.get("y"), -50, MAX_GRID + 50, 2)
             if x is None or y is None:
                 return None
-            return {"k": "drag", "sc": sc["id"], "id": t["id"], "x": x, "y": y, "by": pid}
+            to = self._watchers(room, sc)
+            # a monster dragged into (or about inside) the fog: players are only told it went out of sight, never where
+            if not self._pc(t) and self._covered(sc, {"x": x, "y": y, "size": t["size"]}):
+                return {"k": "drag", "sc": sc["id"], "id": t["id"], "off": True, "by": pid, "_to": to}
+            return {"k": "drag", "sc": sc["id"], "id": t["id"], "x": x, "y": y, "by": pid, "_to": to}
         return None
+
+    def _watchers(self, room, sc):
+        """Who gets a live drag on scene sc: the DM, and players standing on that scene (not the rest of the room)."""
+        s = room.state
+        return [q for q in room.players if self.is_dm(s, q) or self._where(s, q) == sc["id"]]
 
     # ---- View --------------------------------------------------------------------------------
     def _scene_view(self, s, sc, dm, pid=None):
