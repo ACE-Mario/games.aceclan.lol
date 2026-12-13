@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../shared/room.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261209d">
-<link rel="stylesheet" href="style.css?v=20261209">
+<link rel="stylesheet" href="style.css?v=20261213">
 </head>
 <body class="stage-felt stage-fit game-poker">
 <header class="sitebar">
@@ -39,6 +39,7 @@
     <div id="myHand" class="my-hand" hidden></div>
     <button id="oddsBtn" class="btn pk-odds-btn" type="button" aria-pressed="false" title="Show your chance of winning (only you see it)" hidden>Odds</button>
     <div id="pkStats" class="pk-stats" hidden></div>
+    <div id="pkReplays" class="pk-stats pk-replays" hidden></div>
     <div id="actionBar" class="action-bar" hidden>
       <button id="foldBtn" class="btn danger" type="button">Fold</button>
       <button id="checkBtn" class="btn" type="button">Check</button>
@@ -58,6 +59,8 @@
   <aside id="panel" class="panel"></aside>
 </main>
 
+<div id="replayView" class="pk-rv" role="dialog" aria-modal="true" aria-label="Hand replay" hidden></div>
+
 <footer class="site-foot wrap">ACE Clan · Ace Poker Night · points only, no real money</footer>
 
 <script src="../../shared/paths.js?v=20261208"></script>
@@ -68,6 +71,6 @@
 <script src="../../shared/stage.js?v=20261205fit"></script>
 <script src="../../shared/room.js?v=20261211a"></script>
 <script src="../../shared/cards.js?v=20261129"></script>
-<script src="poker.js?v=20261208p"></script>
+<script src="poker.js?v=20261213"></script>
 </body>
 </html>
