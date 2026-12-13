@@ -660,7 +660,12 @@ def on_live(data):
         if out is not None:
             room.touched = time.time()
             to = out.pop("_to", None) if isinstance(out, dict) else None
-            if to:                                       # for one player only (ACE Hangout's voice set-up)
+            if isinstance(to, (list, tuple)):            # for some players only (Tabletop drags: that scene's players)
+                for q in to:
+                    for sid in list(room.players.get(q, {}).get("sids", ())):
+                        if sid != request.sid:
+                            socketio.emit("live", out, to=sid)
+            elif to:                                     # for one player only (ACE Hangout's voice set-up)
                 for sid in list(room.players.get(to, {}).get("sids", ())):
                     socketio.emit("live", out, to=sid)
             else:
