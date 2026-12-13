@@ -218,6 +218,7 @@ class Spotlight(SeatedGame):
                 s["picks"][pid] = random.choice(spec)
                 self._log(s, f"{room.players[pid]['name']} didn't pick a subject, so got "
                              f"{self.subject_name(s['picks'][pid])} at random.")
+        s["seat_subject"] = [s["picks"][pid] for pid in s["seats"]]   # stays with the seat if someone takes it over
         s.update({
             "round": "spec", "order": list(range(len(s["seats"]))), "pos": 0,
             "phase": "intro", "until": time.time() + ROUND_INTRO,
@@ -255,9 +256,18 @@ class Spotlight(SeatedGame):
         s["until"] = s["clock_end"]
         self._next_question(s, now)
 
+    def seat_subject(self, s, seat):
+        """The subject of the player in this seat. Someone given the seat mid-game (Give seat, a bot taking over)
+        never picked one, so they carry on with the subject the seat started with."""
+        pid = s["seats"][seat]
+        sid = s["picks"].get(pid)
+        if sid not in load_subjects():
+            start = s.get("seat_subject") or []
+            sid = start[seat] if seat < len(start) else None
+        return sid if sid in load_subjects() else GENERAL
+
     def _next_question(self, s, now):
-        pid = s["seats"][s["turn"]]
-        sid = s["picks"].get(pid) if s["round"] == "spec" else GENERAL
+        sid = self.seat_subject(s, s["turn"]) if s["round"] == "spec" else GENERAL
         s["q"] = self._draw(s, sid)
         s["qn"] += 1
         s["q_at"] = now
@@ -292,10 +302,10 @@ class Spotlight(SeatedGame):
             self._log(s, f"{name} wasn't here, so their turn was skipped.", "bad")
         else:
             total = sc["spec"] + sc["general"]
-            what = "on " + self.subject_name(s["picks"].get(s["seats"][seat])) if s["round"] == "spec" else "in general knowledge"
+            what = "on " + self.subject_name(self.seat_subject(s, seat)) if s["round"] == "spec" else "in general knowledge"
             self._log(s, f"{name} scored {pts} {what}, {passes} pass{'es' if passes != 1 else ''}"
                          + (f". {total} in total." if s["round"] == "general" else "."), "good" if pts else "")
-            sid = s["picks"].get(s["seats"][seat]) if s["round"] == "spec" else GENERAL
+            sid = self.seat_subject(s, seat) if s["round"] == "spec" else GENERAL
             if pts > 0 and sid and not self.is_bot(room, s["seats"][seat]):
                 key = f"{sid}@{self._clock(s)}"
                 if showbook.best_of("spotlight", key, name, pts):
@@ -325,7 +335,7 @@ class Spotlight(SeatedGame):
             result = f"{names} is the ACE Spotlight champion with {pts} points{tie}!"
         showbook.save_show("spotlight", room, s, {s["seats"][i]: self.total(s, i) for i in rank},
                            s["winners"] if pts > 0 else [],
-                           detail={s["seats"][i]: self.subject_name(s["picks"].get(s["seats"][i])) for i in rank})
+                           detail={s["seats"][i]: self.subject_name(self.seat_subject(s, i)) for i in rank})
         if quiet:
             s["over"], s["winner"], s["result"] = True, best, result
         else:
@@ -506,7 +516,7 @@ class Spotlight(SeatedGame):
         for i, pid in enumerate(s["seats"]):
             sc = s["scores"][i]
             board.append({"seat": i, "id": pid, "name": room.players.get(pid, {}).get("name", "?"),
-                          "subject": self.subject_name(s["picks"].get(pid)),
+                          "subject": self.subject_name(self.seat_subject(s, i)),
                           "spec": sc["spec"], "general": sc["general"], "total": sc["spec"] + sc["general"],
                           "passes": sc["passes"], "asked": sc["asked"],
                           "online": bool(room.players.get(pid, {}).get("sids")) or self.is_bot(room, pid),

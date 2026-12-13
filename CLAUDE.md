@@ -169,6 +169,9 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `wallet.py`: casino play money. `local_only.py`: admin routes only from the PC (Jerry). `error_report.py`: Jerry Errors tab.
 - `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
 - `requirements.txt`: Python deps.
+- `playtest/preflight.py` + `playtest/round_bots.py`: bot test of every game in `GAMES` (join/watch, random moves,
+  full bot games) on a temp copy of a commit. The PC's auto deploy runs it before restarting the games server; a
+  failure holds the restart and goes to Jerry's Errors tab. Run it after changing any server game.
 
 ## Rules to keep
 
