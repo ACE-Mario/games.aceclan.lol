@@ -129,7 +129,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | History Hall (month by month) | `history.js` | `server/history_hall.py` |
 | Casino (3D tables) | `casino.js` | casino tables |
 | Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
-| Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py` |
+| Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py`, `chessreview.py` (game reviews from browser Stockfish evals) |
 | Cinema (synced videos, YouTube, OBS live) | `cinema.js`, `cinema-bingo.js`; `CINEMA.md` | `server/cinema.py`, `cinema_chrome.py`, `cinema_bingo.py` |
 | Game Show Studio | `studio.js`, `studio/` | `games/studio.py` |
 | Tabletop room (Tabletop on a 3D table) | `tabletop.js` | `tabletop.py` |
