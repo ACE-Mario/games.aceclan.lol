@@ -298,7 +298,7 @@ class SeatedGame:
             return "The seats are already full enough. Use Add bot for one more."
         added = []
         for _ in range(want):
-            if len(room.players) >= 30 or len(self.playing(room)) >= self.max_players:
+            if self._room_full(room) or len(self.playing(room)) >= self.max_players:
                 break
             pid, bot = self._new_bot(room)
             bot["role"] = "player"
@@ -309,6 +309,11 @@ class SeatedGame:
             return "There's no room for more bots."
         self._log(s, f"{leader_name} filled the empty seats with {len(added)} bot{'s' if len(added) > 1 else ''}.")
         return None
+
+    @staticmethod
+    def _room_full(room):
+        """30 players and bots at most (people only watching don't count, see server.py members)."""
+        return sum(1 for p in room.players.values() if not p.get("spectator")) >= 30
 
     def _new_bot(self, room):
         taken = {p["name"] for p in room.players.values()}
@@ -324,7 +329,7 @@ class SeatedGame:
         take one more bot mid-game with no seat picked."""
         if not self.bots:
             return f"{self.name} doesn't have bots."
-        if len(room.players) >= 30:
+        if self._room_full(room):
             return "This room is full."
         pid, bot = self._new_bot(room)
         if self.in_game(s) and self.late_join and data.get("seat") in (None, ""):
