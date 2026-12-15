@@ -1,0 +1,138 @@
+# ACE Out of Context: the innocent prompts. The server (server/games/context.py) reads this file.
+# A [section] line starts the prompts for one kind of round, then one prompt per line:
+#   [question]  short answers. The twister writes the question they were "really" asked.
+#   [occasion]  things you'd say out loud. The twister writes where and when it was said.
+#   [note]      little written messages. The twister writes where the note was left, or who for.
+# {player} becomes the name of someone else in the game. Keep prompts innocent: the twist does the damage.
+
+[question]
+What's your go-to comfort food?
+What did you have for dinner last night?
+What's the last thing you bought online?
+Name something you're weirdly good at.
+What would you grab first if the house was on fire?
+What's your favourite thing about {player}?
+What do you do when you can't sleep?
+What's the best present you've ever been given?
+What's something you do every single morning?
+Name a smell you love.
+What was your favourite toy as a kid?
+What's your hidden talent?
+What do you always take on holiday?
+What's the best thing about weekends?
+What would you do with a surprise day off?
+What's your favourite thing to do with your nan?
+What's a skill you'd like to learn this year?
+How many hours of sleep did you get last night?
+What's in your pockets right now?
+What's your favourite animal, and why?
+What's the most you've ever spent on a game?
+What do you usually say when you win a ranked game?
+What's the first thing you do when you get home?
+What's your proudest achievement?
+What do you and {player} have in common?
+What do you like on your toast?
+What's the nicest thing you've done this week?
+What's your favourite thing to do in the rain?
+What would you name a pet goldfish?
+What's the best advice you've ever been given?
+What's something you could eat every day?
+What do you bring to a barbecue?
+How do you relax after a long day?
+What's something you've been meaning to clean?
+What's your favourite thing about the Discord call?
+How long does it take you to get ready?
+What's your favourite number, and why?
+What's something you collect, or used to?
+What do you do while the game is loading?
+What was your favourite subject at school?
+What would you teach {player} if you had an afternoon?
+What's your signature dance move called?
+
+[occasion]
+Describe your weekend in five words.
+Give a pep talk to someone about to play their first ranked game.
+What do you say when your food arrives at a restaurant?
+Say something encouraging to a nervous friend.
+How would you compliment a chef?
+Describe {player} in one sentence, nicely.
+What do you shout when you finally beat a hard boss?
+Give your honest review of the last film you watched.
+What do you say when you open a great present?
+Describe your perfect sandwich.
+Explain how to pat a dog properly.
+What would you say to your team after a big win?
+Describe the feeling of taking your shoes off after a long day.
+Tell everyone about your favourite hobby in one sentence.
+What do you say when someone shows you their baby photos?
+Describe how you play your favourite champion or character.
+What do you say to yourself in the mirror before a big day?
+Give a weather report for today.
+Describe your driving in a few words.
+What do you say when the pizza turns up?
+Sum up your last holiday in one sentence.
+What's your catchphrase when you're winning?
+Describe the last thing you cooked.
+Give one piece of gardening advice.
+What do you say when you find money in an old jacket?
+Describe your morning routine in one sentence.
+How would you welcome a new member to the clan?
+What do you say when the Wi-Fi comes back?
+Describe a rollercoaster to someone who's never been on one.
+Explain why you were late, honestly.
+Tell {player} why you'd pick them for your team.
+What do you say when you finish a big meal?
+Describe your bedroom in five words.
+What would you say after scoring the winning goal?
+Announce that dinner is ready.
+Describe what it's like sharing a call with {player}.
+How do you celebrate finishing a long day of work?
+Describe the best nap you've ever had.
+Say what you really think of pineapple on pizza.
+Give a one-sentence tutorial for your favourite game.
+What do you say when you see a really good dog?
+Describe your cooking to someone who's never tried it.
+
+[note]
+Write a short thank-you note to a friend.
+Write a message for {player}'s birthday card.
+Leave a nice note for whoever does your washing.
+Write a note to go in a kid's lunchbox.
+Write a text to say you're running late.
+Write a five-star review of your own bed.
+Write a note to your future self.
+Write a short good-luck message for a mate.
+Write a postcard home from a beach holiday.
+Write a friendly reminder for your housemates.
+Write the label you'd put on your leftovers.
+Write an apology for eating the last biscuit.
+Write a message to go with a bunch of flowers.
+Write a sticky note for your own monitor.
+Write a welcome sign for your front door.
+Write a thank-you to {player} for carrying you last game.
+Write a note to leave with a tip.
+Write a "get well soon" message.
+Write a caption for a photo of your lunch.
+Write a text to your mum to say you got home safe.
+Write a congratulations message for someone's new job.
+Write a note for the tooth fairy.
+Write an invitation to your games night.
+Write a short message for a leaving card.
+Write a review of the last snack you ate.
+Write a note asking your neighbour to feed the cat.
+Write what you'd engrave on a trophy for yourself.
+Write a reminder you'd set on your phone.
+Write the first line of your diary for today.
+Write a message in a bottle.
+Write a note to stick on the fridge.
+Write a thank-you to the bus driver.
+Write a wish for a wishing well.
+Write a nice comment for {player}'s school report.
+Write a text to the group chat about tonight.
+Write a quick note to Santa.
+Write a "sorry we missed you" card.
+Write a short toast for a wedding.
+Write a motto for the clan.
+Write a note to say the dishwasher is clean.
+Write a compliment to slip into {player}'s bag.
+Write the sign for your lemonade stand.

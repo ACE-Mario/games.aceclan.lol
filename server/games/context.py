@@ -1,0 +1,527 @@
+"""ACE Out of Context rules for live rooms.
+
+Everyone answers an innocent prompt. Each answer is then handed to another player, who sees only the
+answer (never the prompt) and writes the context that makes it sound as bad or as daft as possible.
+The kind of context changes each round:
+
+    question   "They were asked a question and said this. What was the question?"
+    occasion   "They said this out loud. Where, or at what moment?"
+    note       "This was written on a note. Where was it left, or who was it for?"
+
+The pairings are shown one by one, everyone votes for the most ridiculous one, and the twister scores
+for every vote (the player whose words were twisted gets a smaller share for being a good sport).
+Rounds are worth more as they go. The game ends with the Pile On: the quote that got off lightest
+comes back and everyone twists that same quote, any way they like.
+
+The server keeps the prompt and who twisted what to itself until the results. Players who aren't
+seated (watchers) can vote too. Prompts come from party/context/prompts.txt.
+"""
+import os
+import random
+import re
+import time
+
+from .base import SeatedGame
+from .paths import game_dir
+from .filecache import by_mtime
+
+PROMPTS_TXT = os.path.join(game_dir("context"), "prompts.txt")
+READY_SECONDS = 5
+SHOW_SECONDS = 7              # each pairing on screen before the vote
+VOTE_SECONDS = 30
+RESULTS_SECONDS = 9           # plus a little for each pairing
+MAX_ANSWER = 90
+MAX_TWIST = 110
+TWIST_POINTS = 100            # the twister, per vote, times the round number
+VICTIM_POINTS = 50            # whoever's words were twisted, per vote, times the round number
+TOP_BONUS = 100               # the twister with the most votes outright, times the round number
+PILE_POINTS = 300             # Pile On: the twister, per vote
+PILE_TOP = 300                # Pile On: most votes outright
+PILE_VICTIM = 100             # Pile On: the quote's owner, for every vote cast
+
+# The three kinds of round, in order. "lead" is how a pairing is shown: lead + the twist, then the quote.
+FRAMES = {
+    "question": {"name": "The Question", "lead": "They were asked",
+                 "ask": "They were asked a question, and this is what they said. What was the question?",
+                 "eg": "e.g. What did you say to the police officer?"},
+    "occasion": {"name": "The Occasion", "lead": "Said out loud",
+                 "ask": "They said this out loud, in front of people. Where, or at what moment?",
+                 "eg": "e.g. at Nan's 80th, right as the cake came out"},
+    "note": {"name": "The Note", "lead": "A note left",
+             "ask": "This was found written on a note. Where was it left, or who was it for?",
+             "eg": "e.g. on the windscreen of a police car"},
+}
+ORDER = ["question", "occasion", "note"]
+
+# "Pick for me" (and the bots, and anyone who runs out of time) use these.
+SAFE_ANSWERS = {
+    "question": ["Toast, mostly", "My mum", "About six", "A really big spoon", "Nothing, honestly", "The dog",
+                 "Twice a day", "Cheese", "I'd rather not say", "Just vibes", "Whatever's in the fridge",
+                 "A lie down"],
+    "occasion": ["It was lovely, thanks for asking.", "Honestly, ten out of ten.", "You've all done so well.",
+                 "I'm just happy to be here.", "Slow and steady, nice and gentle.", "Best day of my life.",
+                 "Could do with a bit more salt.", "I knew you could do it!", "Warm, soft and a little bit crunchy.",
+                 "Let's go again!"],
+    "note": ["Thanks heaps, you're the best!", "Sorry, I'll replace it tomorrow.", "Don't forget to smile today.",
+             "Wish you were here.", "Good luck, you'll smash it!", "Please don't touch. It's mine.",
+             "Back in five minutes.", "Thinking of you. Enjoy!", "You earned this.", "See you tonight. Bring snacks."],
+}
+SAFE_TWISTS = {
+    "question": ["What did you tell the police officer?", "What's your excuse this time?",
+                 "Why are you banned from Bunnings?", "What were your last words to the goldfish?",
+                 "How did the job interview go?", "What did you whisper to the bride?",
+                 "Why is the kitchen on fire?", "What happened to the neighbour's fence?",
+                 "What do you want on your headstone?", "How are you going to pay for the damage?",
+                 "What did you say to the dentist mid-filling?", "Why were you in the bin?"],
+    "occasion": ["at Nan's 80th, right as the cake came out", "during a minute's silence",
+                 "over the supermarket loudspeaker", "to the judge, just before sentencing",
+                 "in a lift full of strangers", "on a first date, before the menus arrived",
+                 "at school assembly", "while being handed a parking fine",
+                 "halfway through someone else's wedding vows", "live on the local news",
+                 "in the dentist's waiting room", "to the pilot, while boarding"],
+    "note": ["on the windscreen of a police car", "taped to the office fridge", "inside a stranger's lunchbox",
+             "for the new neighbours, with a casserole", "slipped under the principal's door",
+             "in the suggestion box at the zoo", "pinned to a lost cat poster",
+             "for the plumber, next to a very blocked sink", "tied to a wreath",
+             "in a Valentine's card for the boss", "on a hospital bed", "stuck to the clan trophy"],
+}
+
+
+@by_mtime(PROMPTS_TXT)
+def load_prompts():
+    """Read prompts.txt: a [question] / [occasion] / [note] line, then one prompt per line."""
+    out = {k: [] for k in ORDER}
+    try:
+        with open(PROMPTS_TXT, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return out
+    cur = None
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^\[(\w+)\]", line)
+        if m:
+            cur = out.get(m.group(1))
+            continue
+        if cur is not None:
+            cur.append(line[:200])
+    return out
+
+
+def clean(text, limit):
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+class OutOfContext(SeatedGame):
+    id = "context"
+    name = "ACE Out of Context"
+    min_players = 3
+    max_players = 10
+    late_join = True              # sit down mid-game: you're dealt in from the next round
+    bots = True
+    lobby_text = "Take a seat to play. Answer an innocent prompt, then twist someone else's answer."
+    options = {
+        "rounds": [("2", "2 rounds + the Pile On"), ("3", "3 rounds + the Pile On"), ("1", "1 round + the Pile On")],
+        "time": [("75", "75 seconds to write"), ("50", "50 seconds"), ("100", "100 seconds"), ("130", "130 seconds")],
+    }
+
+    # ---- Game flow -------------------------------------------------------------------------
+    def begin(self, room, s):
+        bank = load_prompts()
+        pools = {}
+        for k in ORDER:
+            pools[k] = list(bank.get(k) or [])
+            if not pools[k]:
+                return "The prompts file is missing (party/context/prompts.txt)."
+            random.shuffle(pools[k])
+        s.update({
+            "pools": pools, "next": {k: 0 for k in ORDER}, "round": 0, "rounds": int(s["options"]["rounds"]),
+            "limit": int(s["options"]["time"]), "scores": {pid: 0 for pid in s["seats"]},
+            "phase": "ready", "until": time.time() + READY_SECONDS, "frame": ORDER[0], "pile": False,
+            "entries": {}, "pairs": [], "si": 0, "hist": [], "gained": {}, "tops": {}, "bot_due": {},
+            "best": None,
+        })
+        self._log(s, f"ACE Out of Context: {s['rounds']} round{'s' if s['rounds'] > 1 else ''} and the Pile On. "
+                     f"Keep your answers innocent!", "go")
+        return None
+
+    def joined(self, room, s, pid):
+        if self.in_game(s) and pid not in s["seats"]:
+            s["seats"].append(pid)
+            s["scores"].setdefault(pid, 0)
+            self._log(s, f"{room.players[pid]['name']} joined. They're dealt in from the next round.")
+
+    def _name(self, room, pid):
+        return room.players.get(pid, {}).get("name", "Someone")
+
+    def _writers(self, room, s):
+        """Seated players who are still playing."""
+        return [pid for pid in s["seats"] if room.players.get(pid, {}).get("role") == "player"]
+
+    def _prompt(self, room, s, frame, pid):
+        """The next prompt for this kind of round. {player} becomes someone else in the game."""
+        pool = s["pools"][frame]
+        if s["next"][frame] >= len(pool):
+            random.shuffle(pool)
+            s["next"][frame] = 0
+        text = pool[s["next"][frame]]
+        s["next"][frame] += 1
+        names = [q for q in self._writers(room, s) if q != pid] or list(s["seats"])
+        while "{player}" in text:
+            text = text.replace("{player}", self._name(room, random.choice(names)), 1)
+        return text
+
+    def _start_round(self, room, s, now):
+        writers = self._writers(room, s)
+        if len(writers) < 2:
+            self._log(s, "Not enough players left to carry on.")
+            self._end(room, s)
+            return
+        s["round"] += 1
+        s["gained"] = {}
+        s["pairs"] = []
+        s["si"] = 0
+        if s["round"] > s["rounds"]:
+            self._start_pile(room, s, now, writers)
+            return
+        frame = ORDER[(s["round"] - 1) % len(ORDER)]
+        s["frame"] = frame
+        s["entries"] = {pid: {"prompt": self._prompt(room, s, frame, pid), "text": "", "safe": False}
+                        for pid in writers}
+        s["phase"] = "answer"
+        s["until"] = now + s["limit"]
+        self._log(s, f"Round {s['round']}: {FRAMES[frame]['name']}. Answer your prompt, nice and innocent.", "go")
+
+    def _to_twist(self, room, s, now):
+        """Pens down: every answer goes to the next player round a shuffled ring, who never sees the prompt."""
+        frame = s["frame"]
+        order = [pid for pid in s["entries"]]
+        random.shuffle(order)
+        for pid in order:
+            e = s["entries"][pid]
+            if not e["text"]:                         # ran out of time: a stock answer, and nothing for being twisted
+                e["text"] = random.choice(SAFE_ANSWERS[frame])
+                e["safe"] = True
+        n = len(order)
+        s["pairs"] = [{"victim": order[i], "twister": order[(i + 1) % n], "answer": s["entries"][order[i]]["text"],
+                       "prompt": s["entries"][order[i]]["prompt"], "asafe": s["entries"][order[i]]["safe"],
+                       "frame": frame, "twist": "", "tsafe": False, "votes": {}, "tpts": 0, "vpts": 0, "top": False}
+                      for i in range(n)]
+        s["phase"] = "twist"
+        s["until"] = now + s["limit"]
+        self._log(s, "Answers are in. Now twist the one you've been handed.", "go")
+
+    def _start_pile(self, room, s, now, writers):
+        """The Pile On: the quote that got the fewest votes all game comes back, and everyone else twists it."""
+        pool = [h for h in s["hist"] if h["victim"] in writers]
+        real = [h for h in pool if not h["asafe"] and not self.is_bot(room, h["victim"])] or \
+               [h for h in pool if not h["asafe"]] or pool
+        if not real or len(writers) < 3:
+            self._end(room, s)
+            return
+        low = min(h["votes"] for h in real)
+        pick = random.choice([h for h in real if h["votes"] == low])
+        twisters = [pid for pid in writers if pid != pick["victim"]]
+        random.shuffle(twisters)
+        s["pile"] = True
+        s["frame"] = "question"
+        s["entries"] = {}
+        s["pairs"] = [{"victim": pick["victim"], "twister": t, "answer": pick["answer"], "prompt": pick["prompt"],
+                       "asafe": pick["asafe"], "frame": "question", "twist": "", "tsafe": False, "votes": {},
+                       "tpts": 0, "vpts": 0, "top": False} for t in twisters]
+        s["phase"] = "twist"
+        s["until"] = now + s["limit"]
+        self._log(s, f"The Pile On! {self._name(room, pick['victim'])} got off lightly earlier. Everyone twists "
+                     f"the same quote.", "go")
+
+    def _to_show(self, room, s, now):
+        for p in s["pairs"]:
+            if not p["twist"]:                        # ran out of time: a stock twist for half points
+                p["twist"] = random.choice(SAFE_TWISTS[p["frame"]])
+                p["tsafe"] = True
+        random.shuffle(s["pairs"])
+        s["si"] = 0
+        s["phase"] = "show"
+        s["until"] = now + SHOW_SECONDS
+        self._log(s, "Pens down! Here's what they supposedly said.")
+
+    def _options(self, s, pid):
+        """Pairings this person may vote for: any but the one they twisted."""
+        return [i for i, p in enumerate(s["pairs"]) if p["twister"] != pid]
+
+    def _voters(self, room, s):
+        """Online people (seated or watching) who may vote."""
+        return [pid for pid, p in room.players.items()
+                if self.present(room, pid) and not p.get("spectator")
+                and (p.get("role") == "player" or not p.get("bot")) and self._options(s, pid)]
+
+    def _add(self, s, pid, pts):
+        if pts:
+            s["scores"][pid] = s["scores"].get(pid, 0) + pts
+            s["gained"][pid] = s["gained"].get(pid, 0) + pts
+
+    def _results(self, room, s, now):
+        pairs = s["pairs"]
+        r = s["round"]
+        counts = [len(p["votes"]) for p in pairs]
+        total = sum(counts)
+        top = max(counts) if counts else 0
+        for p, c in zip(pairs, counts):
+            p["top"] = bool(top) and c == top and counts.count(top) == 1
+            if s["pile"]:
+                pts = PILE_POINTS * c + (PILE_TOP if p["top"] else 0)
+            else:
+                pts = TWIST_POINTS * r * c + (TOP_BONUS * r if p["top"] else 0)
+                p["vpts"] = 0 if p["asafe"] else VICTIM_POINTS * r * c
+                self._add(s, p["victim"], p["vpts"])
+                s["hist"].append({"victim": p["victim"], "answer": p["answer"], "prompt": p["prompt"],
+                                  "asafe": p["asafe"], "votes": c})
+            p["tpts"] = pts // 2 if p["tsafe"] else pts
+            self._add(s, p["twister"], p["tpts"])
+            if p["top"]:
+                s["tops"][p["twister"]] = s["tops"].get(p["twister"], 0) + 1
+                self._log(s, f"{self._name(room, p['twister'])} did the most damage to "
+                             f"{self._name(room, p['victim'])} ({c} of {total} votes).", "good")
+                self._keep_best(room, s, p, c, total)
+        if s["pile"] and pairs:
+            v = pairs[0]["victim"]
+            pts = 0 if pairs[0]["asafe"] else PILE_VICTIM * total
+            for p in pairs:
+                p["vpts"] = pts
+            self._add(s, v, pts)
+        if not total:
+            self._log(s, "Nobody voted on that lot.")
+        s["phase"] = "results"
+        s["until"] = now + RESULTS_SECONDS + 1.5 * len(pairs) + (3 if s["pile"] else 0)
+
+    def _keep_best(self, room, s, p, votes, total):
+        """Remember the most convincing winner for the end screen (people's own words only)."""
+        if p["tsafe"] or p["asafe"] or total < 2:
+            return
+        best = s.get("best")
+        share = votes / total
+        if not best or (share, votes) > (best["votes"] / best["total"], best["votes"]):
+            s["best"] = {"frame": p["frame"], "twist": p["twist"], "answer": p["answer"], "prompt": p["prompt"],
+                         "victim": self._name(room, p["victim"]), "twister": self._name(room, p["twister"]),
+                         "votes": votes, "total": total}
+
+    def _end(self, room, s):
+        s["phase"] = "done"
+        ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
+        top = s["scores"].get(ranked[0], 0) if ranked else 0
+        winners = [p for p in ranked if s["scores"].get(p, 0) == top]
+        s["winners"] = winners
+        names = " and ".join(self._name(room, p) for p in winners)
+        self.finish(s, winners[0] if winners else None,
+                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
+
+    def _advance(self, room, s, now):
+        """Move on from the current phase (time's up, everyone's done, or the leader skipped)."""
+        ph = s["phase"]
+        if ph == "ready":
+            self._start_round(room, s, now)
+        elif ph == "answer":
+            self._to_twist(room, s, now)
+        elif ph == "twist":
+            self._to_show(room, s, now)
+        elif ph == "show":
+            s["si"] += 1
+            if s["si"] >= len(s["pairs"]):
+                s["si"] = max(0, len(s["pairs"]) - 1)
+                if self._voters(room, s):
+                    s["phase"] = "vote"
+                    s["until"] = now + VOTE_SECONDS
+                else:
+                    self._results(room, s, now)
+            else:
+                s["until"] = now + SHOW_SECONDS
+        elif ph == "vote":
+            self._results(room, s, now)
+        elif ph == "results":
+            if s["pile"]:
+                self._end(room, s)
+            else:
+                self._start_round(room, s, now)
+
+    def _todo(self, s, pid):
+        """Has this player still got something to write?"""
+        if s["phase"] == "answer":
+            e = s["entries"].get(pid)
+            return int(bool(e) and not e["text"])
+        if s["phase"] == "twist":
+            return int(any(p["twister"] == pid and not p["twist"] for p in s["pairs"]))
+        return 0
+
+    def tick(self, room, now):
+        s = room.state
+        if not self.in_game(s):
+            return False
+        changed = False
+        for pid, p in room.players.items():          # people who sat down since the last tick
+            if p.get("role") == "player" and pid not in s["seats"]:
+                self.joined(room, s, pid)
+                changed = True
+        changed |= self._bots(room, s, now)
+        ph = s["phase"]
+        done = False
+        if ph in ("answer", "twist"):
+            busy = [pid for pid in s["seats"] if self._todo(s, pid)]
+            done = not any(self.present(room, pid) for pid in busy)
+        elif ph == "vote":
+            voters = self._voters(room, s)
+            voted = {v for p in s["pairs"] for v in p["votes"]}
+            done = bool(voters) and all(v in voted for v in voters)
+        if now >= s["until"] or done:
+            self._advance(room, s, now)
+            return True
+        return changed
+
+    # ---- Bots ------------------------------------------------------------------------------
+    def _bots(self, room, s, now):
+        """Bots write a stock line a few seconds in, and vote at random."""
+        changed = False
+        due = s["bot_due"]
+        key = f"{s['phase']}/{s['round']}"
+        for pid, p in room.players.items():
+            if not p.get("bot") or p.get("role") != "player":
+                continue
+            when = due.get(pid)
+            if not when or when[0] != key:
+                due[pid] = [key, now + random.uniform(2, 6)]
+                continue
+            if now < when[1]:
+                continue
+            due[pid] = [key, float("inf")]
+            if s["phase"] in ("answer", "twist"):
+                if self._todo(s, pid) and self.play(room, s, pid, "pick_for_me", {}) is None:
+                    changed = True
+            elif s["phase"] == "vote":
+                opts = self._options(s, pid)
+                if opts and self.play(room, s, pid, "vote", {"choice": random.choice(opts)}) is None:
+                    changed = True
+        return changed
+
+    # ---- Actions ---------------------------------------------------------------------------
+    def _my_pair(self, s, pid):
+        return next((p for p in s["pairs"] if p["twister"] == pid), None)
+
+    def play(self, room, s, pid, action, data):
+        data = data if isinstance(data, dict) else {}
+        ph = s["phase"]
+        if action in ("answer", "twist", "pick_for_me"):
+            if ph == "answer" and action != "twist":
+                e = s["entries"].get(pid)
+                if not e:
+                    return "You're dealt in from the next round."
+                if action == "answer":
+                    text = clean(data.get("text"), MAX_ANSWER)
+                    if not text:
+                        return "Write an answer first (or press Pick for me)."
+                    e["text"], e["safe"] = text, False
+                else:
+                    e["text"], e["safe"] = random.choice(SAFE_ANSWERS[s["frame"]]), True
+                return None
+            if ph == "twist" and action != "answer":
+                p = self._my_pair(s, pid)
+                if not p:
+                    return "It's your words being twisted this time. Sit tight." if s["pile"] \
+                        else "You're dealt in from the next round."
+                if s["pile"]:                         # in the Pile On the twister picks the kind of context
+                    frame = str(data.get("frame") or p["frame"])
+                    p["frame"] = frame if frame in FRAMES else p["frame"]
+                if action == "twist":
+                    text = clean(data.get("text"), MAX_TWIST)
+                    if not text:
+                        return "Write the context first (or press Pick for me)."
+                    p["twist"], p["tsafe"] = text, False
+                else:
+                    taken = {q["twist"] for q in s["pairs"]}
+                    p["twist"] = random.choice([t for t in SAFE_TWISTS[p["frame"]] if t not in taken]
+                                               or SAFE_TWISTS[p["frame"]])
+                    p["tsafe"] = True
+                return None
+            return "Writing time is over." if ph not in ("answer", "twist") else "Not that, not right now."
+        if action == "vote":
+            if ph != "vote":
+                return "There's nothing to vote on right now."
+            try:
+                choice = int(data.get("choice"))
+            except (TypeError, ValueError):
+                return "Pick one."
+            if not 0 <= choice < len(s["pairs"]):
+                return "Pick one."
+            if s["pairs"][choice]["twister"] == pid:
+                return "That one's your own work. Pick another."
+            for p in s["pairs"]:
+                p["votes"].pop(pid, None)
+            s["pairs"][choice]["votes"][pid] = 1
+            return None
+        return "Unknown action."
+
+    def skip(self, room, s):
+        self._advance(room, s, time.time())
+        return None
+
+    def skip_label(self, room, s):
+        return {"answer": "the rest of the writing time", "twist": "the rest of the writing time",
+                "vote": "the vote"}.get(s.get("phase"), "ahead")
+
+    # ---- View ------------------------------------------------------------------------------
+    def _pair_view(self, room, s, i, pid, full):
+        """One pairing as the page may see it: who twisted it, the votes and the real prompt only at the results."""
+        p = s["pairs"][i]
+        row = {"i": i, "frame": p["frame"], "lead": FRAMES[p["frame"]]["lead"], "twist": p["twist"],
+               "answer": p["answer"], "victim": p["victim"], "victimName": self._name(room, p["victim"]),
+               "mine": p["twister"] == pid, "myVote": pid in p["votes"]}
+        if full:
+            row.update({"twister": p["twister"], "twisterName": self._name(room, p["twister"]),
+                        "prompt": p["prompt"], "tsafe": p["tsafe"], "asafe": p["asafe"], "tpts": p["tpts"],
+                        "vpts": p["vpts"], "top": p["top"],
+                        "voters": [self._name(room, v) for v in p["votes"]]})
+        return row
+
+    def game_view(self, room, s, pid):
+        out = {"frames": {k: {"name": f["name"], "lead": f["lead"], "ask": f["ask"], "eg": f["eg"]}
+                          for k, f in FRAMES.items()}, "order": ORDER}
+        if not s["started"]:
+            return out
+        now = time.time()
+        ph = s["phase"]
+        board = [{
+            "id": p, "name": self._name(room, p), "score": s["scores"].get(p, 0),
+            "online": bool(room.players.get(p, {}).get("sids")) or self.is_bot(room, p),
+            "playing": room.players.get(p, {}).get("role") == "player",
+            "todo": self._todo(s, p), "gained": s["gained"].get(p) if ph in ("results", "done") else None,
+            "tops": s["tops"].get(p, 0),
+        } for p in s["seats"]]
+        board.sort(key=lambda r: -r["score"])
+        out.update({
+            "phase": ph, "round": s["round"], "rounds": s["rounds"], "limit": s["limit"], "pile": s["pile"],
+            "frame": s["frame"], "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
+            "board": board, "winners": s.get("winners", []), "best": s.get("best") if s["over"] else None,
+            "writing": sum(1 for p in s["seats"] if self._todo(s, p)),
+        })
+        if ph == "answer":
+            e = s["entries"].get(pid)
+            out["mine"] = {"prompt": e["prompt"], "text": e["text"], "safe": e["safe"]} if e else None
+        elif ph == "twist":
+            p = self._my_pair(s, pid)
+            out["mine"] = {"quote": p["answer"], "by": self._name(room, p["victim"]), "frame": p["frame"],
+                           "text": p["twist"], "safe": p["tsafe"]} if p else None
+            if s["pile"] and s["pairs"]:
+                v = s["pairs"][0]
+                out["pileQuote"] = {"quote": v["answer"], "by": self._name(room, v["victim"]),
+                                    "me": v["victim"] == pid}
+        elif ph == "show":
+            out["pairs"] = [self._pair_view(room, s, i, pid, False) for i in range(min(s["si"] + 1, len(s["pairs"])))]
+            out["si"] = s["si"]
+            out["of"] = len(s["pairs"])
+        elif ph == "vote":
+            out["pairs"] = [self._pair_view(room, s, i, pid, False) for i in range(len(s["pairs"]))]
+            out["voted"] = len({v for p in s["pairs"] for v in p["votes"]})
+            out["voters"] = len(self._voters(room, s))
+        elif ph in ("results", "done"):
+            out["pairs"] = [self._pair_view(room, s, i, pid, True) for i in range(len(s["pairs"]))]
+        return out
