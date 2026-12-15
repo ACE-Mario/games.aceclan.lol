@@ -13,6 +13,7 @@
 
   const seatOf = (s, id) => (s.seats || []).findIndex(x => x.id === id);
   const avatar = (s, id, name, extra) => AceFX.avatar(name, Math.max(0, seatOf(s, id)), extra || "sm").outerHTML;
+  const photo = pic => `<img class="oc-photo" src="pictures/${encodeURIComponent(pic.file)}" alt="${esc(pic.alt)}" draggable="false">`;
   const frameOf = (s, key) => (s.frames || {})[key] || { name: "", lead: "", ask: "", eg: "" };
 
   // ---- Clock: seconds in the corner and a bar that empties -------------------------------------
@@ -53,13 +54,16 @@
           <span class="oc-pts${p.tpts ? "" : " zero"}">+${p.tpts}</span>
         </div>
         <div class="oc-votes" title="${esc(p.voters.join(", "))}">${n ? `<b>${n}</b> vote${n === 1 ? "" : "s"} <span>${esc(p.voters.join(", "))}</span>` : "No votes"}</div>
-        ${opts.pile ? "" : `<p class="oc-truth"><small>What ${esc(p.victimName)} was really asked</small>${esc(p.prompt)}${p.vpts ? ` <b>+${p.vpts} for taking it well</b>` : ""}</p>`}`;
+        ${opts.pile ? "" : `<p class="oc-truth"><small>What ${esc(p.victimName)} was really ${p.pic ? "doing" : "asked"}</small>${esc(p.prompt)}${p.vpts ? ` <b>+${p.vpts} for taking it well</b>` : ""}${p.pic && p.pic.by ? `<a class="oc-photoby" href="pictures/credits.html" target="_blank" rel="noopener">Photo: ${esc(p.pic.by)}, CC BY 2.0</a>` : ""}</p>`}`;
     }
     const ribbon = opts.full && p.top ? "Most damage" : p.myVote && !opts.full ? "Your vote" : p.mine && !opts.full && opts.tag === "button" ? "Your twist" : "";
     return `<${tag} class="${cls.join(" ")}"${tag === "button" ? ` type="button" data-i="${p.i}"${opts.can && !p.mine ? "" : " disabled"}` : ""} style="--d:${(opts.delay || 0)}ms">
         ${ribbon ? `<span class="oc-ribbon">${ribbon}</span>` : ""}
-        <span class="oc-ctx"><small>${esc(p.lead)}</small><span>${esc(p.twist)}</span></span>
-        <span class="oc-quote"><q>${esc(p.answer)}</q><span class="oc-said">${avatar(s, p.victim, p.victimName)}<b>${esc(p.victimName)}</b></span></span>
+        ${p.pic ? `<span class="oc-shot">${photo(p.pic)}</span>
+        <span class="oc-ctx"><small>${esc(p.victimName)} posted this with the caption</small><span>${esc(p.twist)}</span></span>
+        <span class="oc-quote"><span class="oc-said">${avatar(s, p.victim, p.victimName)}<b>${esc(p.victimName)}</b></span></span>`
+        : `<span class="oc-ctx"><small>${esc(p.lead)}</small><span>${esc(p.twist)}</span></span>
+        <span class="oc-quote"><q>${esc(p.answer)}</q><span class="oc-said">${avatar(s, p.victim, p.victimName)}<b>${esc(p.victimName)}</b></span></span>`}
         ${extra}
       </${tag}>`;
   }
@@ -92,7 +96,7 @@
     $("ocBody").innerHTML = `<div class="oc-title">
         <p class="oc-kicker">Get ready</p>
         <h2>Out of <b>Context</b></h2>
-        <p class="oc-tagline">${s.rounds} round${s.rounds > 1 ? "s" : ""}, then the Pile On. First up: ${esc(first.name)}.</p>
+        <p class="oc-tagline">${s.rounds} round${s.rounds > 1 ? "s" : ""}${s.picture ? " (the last one with photos)" : ""}, then the Pile On. First up: ${esc(first.name)}.</p>
         <p class="oc-note">Answer honestly and innocently. You won't see what happens to it until it's too late.</p>
       </div>`;
   }
@@ -118,6 +122,17 @@
               : `<p class="oc-big">${twist ? "Everyone's twisting…" : "Everyone's answering…"}</p>`}
             <div id="ocWriters"></div><p class="oc-note" id="ocWaitNote"></p>
           </div>`;
+      } else if (!twist && m.choices) {
+        body.innerHTML = `<div class="oc-write oc-pickwrap">
+            <p class="oc-kicker">Round ${s.round} · The Picture</p>
+            <p class="oc-prompt">${esc(m.prompt)}</p>
+            <div class="oc-picks">${m.choices.map((c, i) => `<button type="button" class="oc-pickbtn" data-i="${i}">${photo(c)}</button>`).join("")}</div>
+            <div class="oc-foot"><span class="oc-sent"></span>
+              <button class="link-btn oc-pick" type="button" title="A random one. You score nothing if it gets twisted.">Pick for me</button></div>
+            <div id="ocWriters"></div>
+          </div>`;
+        body.querySelectorAll(".oc-pickbtn").forEach(b => b.addEventListener("click", () => { send("answer", { pick: +b.dataset.i }); AceFX.sound("chip"); }));
+        body.querySelector(".oc-pick").addEventListener("click", () => send("pick_for_me", {}));
       } else if (!twist) {
         body.innerHTML = `<form class="oc-write" autocomplete="off">
             <p class="oc-kicker">Round ${s.round} · Answer honestly</p>
@@ -136,7 +151,8 @@
           `<button type="button" data-f="${k}">${esc(frameOf(s, k).name)}</button>`).join("")}</div>` : "";
         body.innerHTML = `<form class="oc-write" autocomplete="off">
             <p class="oc-kicker">${s.pile ? "The Pile On · everyone twists the same quote" : `Round ${s.round} · ${esc(frameOf(s, m.frame).name)}`}</p>
-            <div class="oc-handed"><q>${esc(m.quote)}</q><span><b>${esc(m.by)}</b> said this. You don't know why.</span></div>
+            ${m.pic ? `<div class="oc-handed pic">${photo(m.pic)}<span><b>${esc(m.by)}</b> posted this. You don't know why.</span></div>`
+              : `<div class="oc-handed"><q>${esc(m.quote)}</q><span><b>${esc(m.by)}</b> said this. You don't know why.</span></div>`}
             ${picker}
             <p class="oc-ask" id="ocAsk"></p>
             <div class="oc-row">
@@ -182,9 +198,13 @@
       }
     }
     const sent = body.querySelector(".oc-sent");
-    if (sent && m) {
+    if (sent && m && m.choices) {
+      body.querySelectorAll(".oc-pickbtn").forEach((b, i) => b.classList.toggle("on", m.pick === i));
+      sent.textContent = m.text ? "Picked. You can still change it until time's up." : "";
+    } else if (sent && m) {
       sent.innerHTML = m.text ? `Sent: <b>${esc(m.text)}</b>${m.safe ? ` <em>${twist ? "picked for you, half points" : "picked for you"}</em>` : ""}` : "";
-      body.querySelector("form").classList.toggle("done", !!m.text);
+      const form = body.querySelector("form");
+      if (form) form.classList.toggle("done", !!m.text);
     }
     const w = $("ocWriters");
     if (w) w.innerHTML = writers(s);
@@ -240,7 +260,7 @@
       top = `<div class="oc-final">
           <p class="oc-kicker">Final scores</p>
           <h2>${esc(win.map(r => r.name).join(" & ") || "Nobody")} <b>${win.length > 1 ? "win" : "wins"}</b></h2>
-          ${b ? `<p class="oc-kicker">Out of context of the night</p>${pairCard(s, { frame: b.frame, lead: frameOf(s, b.frame).lead, twist: b.twist, answer: b.answer, victim: "", victimName: b.victim, i: 0 })}
+          ${b ? `<p class="oc-kicker">Out of context of the night</p>${pairCard(s, { frame: b.frame, lead: frameOf(s, b.frame).lead, twist: b.twist, answer: b.answer, pic: b.pic, victim: "", victimName: b.victim, i: 0 })}
             <p class="oc-note">Twisted by ${esc(b.twister)} · ${b.votes} of ${b.total} votes · really asked: ${esc(b.prompt)}</p>` : ""}
         </div>`;
     }
@@ -248,7 +268,7 @@
         <p class="oc-kicker">${s.pile ? "The Pile On" : `Round ${s.round}`} · who did what</p>
         <div class="oc-grid n${rows.length} full">${rows.map((p, k) => pairCard(s, p, { full: true, pile: s.pile, pop: true, delay: k * 90 })).join("")}</div>
         ${s.pile && rows[0] ? `<p class="oc-truth solo"><small>What ${esc(rows[0].victimName)} was really asked</small>${esc(rows[0].prompt)}${rows[0].vpts ? ` <b>+${rows[0].vpts} for taking it well</b>` : ""}</p>` : ""}
-        ${s.over ? "" : `<p class="oc-note">${s.pile ? "" : s.round >= s.rounds ? "Next: the Pile On. One quote, everybody twists it." : `Next: round ${s.round + 1}, worth ${s.round + 1}x.`}</p>`}
+        ${s.over ? "" : `<p class="oc-note">${s.pile ? "" : s.round >= s.rounds ? "Next: the Pile On. One quote, everybody twists it." : `Next: round ${s.round + 1}${s.picture && s.round + 1 === s.rounds ? ", the picture round" : ""}, worth ${s.round + 1}x.`}</p>`}
       </div>`;
     AceFX.sound("chime");
     if (rows[0] && rows[0].top && rows[0].twister === s.you) AceFX.confetti(70);
@@ -306,9 +326,9 @@
       api.status("Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another game." : "Waiting for the leader to start another game.");
     } else if (ph === "answer") {
-      api.status(`Round ${s.round}: answer`, "Keep it innocent", "go");
+      api.status(`Round ${s.round}: ${s.frame === "picture" ? "pick a photo" : "answer"}`, "Keep it innocent", "go");
       api.hint(!s.mine ? (seated ? "You're dealt in from the next round." : "You're watching. You can still vote.")
-        : s.mine.text ? "Sent. You can still change it until time's up." : "Answer your prompt before time runs out.", s.mine && !s.mine.text ? "go" : "");
+        : s.mine.text ? "Sent. You can still change it until time's up." : s.mine.choices ? "Pick a photo before time runs out." : "Answer your prompt before time runs out.", s.mine && !s.mine.text ? "go" : "");
     } else if (ph === "twist") {
       api.status(s.pile ? "The Pile On" : `Round ${s.round}: twist`, s.pile ? "One quote, everybody twists it" : fname, "go");
       api.hint(!s.mine ? (s.pileQuote && s.pileQuote.me ? "It's your quote. Nothing you can do now." : seated ? "You're dealt in from the next round." : "You're watching. You can still vote.")
@@ -335,6 +355,7 @@
     options: [
       { key: "rounds", label: "Length", choices: [["2", "2 rounds + the Pile On"], ["3", "3 rounds + the Pile On"], ["1", "1 round + the Pile On"]] },
       { key: "time", label: "Writing time", choices: [["75", "75 seconds to write"], ["50", "50 seconds"], ["100", "100 seconds"], ["130", "130 seconds"]] },
+      { key: "picture", label: "Picture round", choices: [["on", "Picture round before the Pile On"], ["off", "No picture round"]] },
     ],
     myTurn: s => !!(s.mine && !s.mine.text) || (s.phase === "vote" && !s.spectating && !(s.pairs || []).some(p => p.myVote)),
     iWon: s => (s.winners || []).includes(s.you),
@@ -346,12 +367,13 @@
       <li><b>Answer.</b> Everyone gets a different innocent prompt and writes a short, honest answer.</li>
       <li><b>Twist.</b> Your answer goes to another player. They see only what you said, never what you were asked, and write the context that makes it sound as bad or as daft as possible.</li>
       <li>The kind of context changes each round: <b>The Question</b> (what were they really asked?), <b>The Occasion</b> (where did they say this out loud?) and <b>The Note</b> (where was this note left?).</li>
+      <li><b>The Picture</b> (if it's switched on) is one more round: you pick one of four stock photos for an innocent reason, and the next player, who only sees the photo, writes the caption you "posted" it with.</li>
       <li><b>Vote.</b> Every pairing is shown, then everyone votes for the most ridiculous one (not the one you twisted). People watching can vote too.</li>
-      <li><b>Scoring.</b> The twister gets 100 a vote, and 100 more for the most votes outright. Whoever's words were twisted gets 50 a vote for being a good sport. Round 2 is worth double, round 3 triple.</li>
+      <li><b>Scoring.</b> The twister gets 100 a vote, and 100 more for the most votes outright. Whoever's words were twisted gets 50 a vote for being a good sport. Each round is worth more than the last: double in round 2, triple in round 3, and so on.</li>
       <li>Stuck? <b>Pick for me</b> fills in a stock line: a stock twist scores half, and a stock answer earns nothing when it's twisted.</li>
       <li><b>The Pile On.</b> The quote that got off lightest comes back. Everyone else twists that same quote, any of the three ways. 300 a vote, 300 more for the most votes, and the quote's owner gets 100 for every vote cast.</li>
     </ol>
-    <p class="muted small">Prompts live in <code>party/context/prompts.txt</code>; <code>{player}</code> in a prompt becomes someone's name.</p>`,
+    <p class="muted small">Prompts live in <code>party/context/prompts.txt</code>; <code>{player}</code> in a prompt becomes someone's name. <a href="pictures/credits.html" target="_blank" rel="noopener">Photo credits</a>.</p>`,
     render(s, a) {
       api = a;
       send = a.send;
