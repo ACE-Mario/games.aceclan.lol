@@ -70,6 +70,25 @@ button.oc-pair.mine { opacity: .6; }
 .oc-credit + .oc-votes:last-child { padding-bottom: 12px; }
 .oc-truth b { display: block; margin-top: 3px; font-size: .78rem; color: #1f7a45; }
 
+/* ---- Photos (the picture round) --------------------------------------------------------------------- */
+.oc-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #d8d2c4; }
+.oc-shot { display: block; padding: 10px 10px 0; }
+.oc-shot .oc-photo { border-radius: 4px; }
+.oc-pair.f-picture { --f: var(--paper); }
+.oc-pair.f-picture .oc-ctx { border-radius: 0; background: none; padding: 10px 14px 0; }
+.oc-pair.f-picture .oc-ctx small { color: #7b7263; opacity: 1; }
+.oc-pair.f-picture .oc-ctx > span { font: 600 1.15rem/1.3 var(--body); }
+.oc-pair.f-picture .oc-quote { padding-top: 8px; }
+.oc-pair.f-picture .oc-said { display: none; }
+.oc-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 560px; }
+.oc-pickbtn { padding: 6px; border: 0; border-radius: 8px; background: var(--paper); cursor: pointer; outline: 3px solid transparent; outline-offset: 2px; box-shadow: 0 8px 18px rgba(0,0,0,.4); transition: translate .12s, outline-color .12s; }
+.oc-pickbtn:hover { translate: 0 -2px; }
+.oc-pickbtn.on { outline-color: var(--oc); }
+.oc-pickbtn .oc-photo { border-radius: 4px; }
+.oc-handed.pic { max-width: 380px; padding: 10px 10px 12px; }
+.oc-handed.pic .oc-photo { border-radius: 4px; }
+.oc-show .oc-pair.f-picture { max-width: 460px; }
+
 /* ---- Writing ---------------------------------------------------------------------------------------- */
 .oc-write, .oc-wait, .oc-show, .oc-voting, .oc-final { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .oc-write { max-width: 640px; }
@@ -126,3 +145,6 @@ button.oc-pair.mine { opacity: .6; }
   .oc-row .btn { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .oc-pair.pop { animation: none; } button.oc-pair { transition: none; } }
+.oc-grid .oc-pair.f-picture { max-width: 310px; }
+.oc-grid .oc-pair.f-picture .oc-ctx > span { font-size: 1.02rem; }
+.oc-photoby { display: block; margin-top: 4px; font-size: .7rem; color: #7b7263; }

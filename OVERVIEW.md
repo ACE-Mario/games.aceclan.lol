@@ -75,7 +75,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). `agents.py`
 - `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`). `kaboom.py`
 - `context/`: ACE Out of Context, answer an innocent prompt, another player sees only the answer and writes the context
-  that ruins it, everyone votes; rounds Question / Occasion / Note then the Pile On (`prompts.txt`). `context.py`
+  that ruins it, everyone votes; rounds Question / Occasion / Note, an optional picture round (pick a stock photo, the
+  next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
+  `pictures/credits.html`), then the Pile On (`prompts.txt`). `context.py`
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records)
 - `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
