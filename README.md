@@ -22,7 +22,7 @@ Each game is a folder inside a category folder, the same groups as the shelves o
 | Folder | Games |
 | --- | --- |
 | `daily/` | acedle, squads, mappin, crossword, voices |
-| `party/` | sketch, relay, town, case, bomb, whoami, dub, agents, kaboom |
+| `party/` | sketch, relay, town, case, bomb, whoami, dub, agents, kaboom, context |
 | `gameshows/` | summit, spin, bigboard, hunted, trivia, punchline, longshot, spotlight |
 | `cards-and-boards/` | casino, poker, canasta, snakes, crown, dice, cryptic |
 | `together/` | board, bingo, dnd |
@@ -110,6 +110,7 @@ place, and the games server does the same when it serves the site locally.
   log) for the seated games below. Each of those games only draws its own board.
 - `cards-and-boards/snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
 - `party/kaboom/`: ACE Kaboom, pass-the-bomb word game for 2 to 10 players (type a word with the bomb's letters before its secret fuse runs out). Dictionary in `kaboom/words.txt.gz` (SCOWL).
+- `party/context/`: ACE Out of Context, writing and voting game for 3 to 10 players (answer an innocent prompt, another player who only sees the answer writes the context that makes it sound terrible, everyone votes; rounds The Question / The Occasion / The Note, then the Pile On). Prompts in `context/prompts.txt`.
 - `gameshows/bigboard/`: ACE Big Board, a buzzer quiz show (board of 6 categories x 5 clues, reply with the question, Double Downs, Double Board, Final Board bets). Clues are in `bigboard/clues.txt`.
 - `cards-and-boards/casino/`: ACE Casino, play money only: blackjack, roulette, the money wheel, baccarat, craps, hold'em cash tables and slots with a shared jackpot. Everyone gets $100 for every hour the games server is up (counted from when they first walk in). Balances live in `server/saved/casino/wallets.json`; Jerry's `!cash` commands set, add and take money (owner only).
 - `gameshows/spotlight/`: ACE Spotlight, a one-at-a-time chair quiz show for 1 to 8 contestants: a timed round on your own specialist subject, then general knowledge (lowest score first). Typed answers with a forgiving checker the leader can overrule, passes break ties, "I've started, so I'll finish", live typing for watchers and quiet play-along. Questions: one file per subject in `spotlight/subjects/` (see the README there; `general.txt` is round 2).
@@ -203,6 +204,7 @@ place, and the games server does the same when it serves the site locally.
   - `games/base.py`: lobby, seats and admin panel shared by the seated games.
   - `games/snakes.py`: Snakes & Ladders rules. The server rolls the die.
   - `games/kaboom.py`: ACE Kaboom rules: secret fuses, letter prompts, hearts, bots.
+  - `games/context.py`: ACE Out of Context rules: answer, twist, show, vote, results, the Pile On, bots.
   - `games/bigboard.py`: ACE Big Board rules: the board, buzzers, lenient answer judge, bets, bots.
   - `games/casino_*.py`: the casino tables (each a room with a fixed name, e.g. `casino-roulette-1`). `wallet.py`: everyone's play money, the hourly pay and Jerry's admin routes (`/api/wallet/admin/...`, this PC only).
   - `games/spotlight.py`: ACE Spotlight rules: chair turns, the clock, the answer checker, overrule, play-along.
