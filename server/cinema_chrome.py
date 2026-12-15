@@ -11,7 +11,10 @@ downloaded: it is YouTube's own page playing, captured as it plays.
   and not out of this PC's speakers. Chrome captures the tab's sound inside itself, before Windows, so the stream
   keeps it. (The tab is also shared with suppressLocalAudioPlayback, but Chrome doesn't always honour that for its
   own tab, and the video plays for a moment before sharing starts, which is how people on the PC heard it twice.)
-  Leave Chrome's own "Mute site" off: that mutes the stream too.
+  Leave Chrome's own "Mute site" off: that mutes the stream too (so does starting Chrome with --mute-audio).
+  Windows saves that mute for every chrome.exe, so it has to be undone or the person's own Chrome stays silent. The
+  file saved/cinema/chrome-muted is there while it may still be saved; if this Chrome crashed or the server was
+  killed, the mute is cleared as soon as nothing is playing, or when the server starts (clear_saved_mute).
 - Kept drawing on a desktop you're not looking at: Chrome is told not to slow down hidden or covered windows, and a
   tab that's being shared counts as visible.
 - Play, pause and skipping in the cinema drive this Chrome. The hangout server (games/hangout.py, tick) tells it
@@ -29,8 +32,10 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -40,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE = os.path.join(HERE, "saved", "cinema")
 PROFILE = os.environ.get("ACE_YT_PROFILE") or os.path.join(SAVE, "cinema-chrome")
 INFO = PROFILE.rstrip("\\/") + ".json"         # what we last found out about that profile: signed in or not
+MUTED = os.path.join(SAVE, "chrome-muted")      # there while Windows may have our mute saved for chrome.exe
 CDP_PORT = int(os.environ.get("ACE_YT_CDP_PORT", "9224"))
 WIDTH = int(os.environ.get("ACE_YT_WIDTH", "1920"))
 HEIGHT = int(os.environ.get("ACE_YT_HEIGHT", "1080"))
@@ -420,14 +426,15 @@ def _process_tree(root, chromes=None):
     return tree
 
 
-def mute_local_audio(root_pid, mute=True, freed=None):
+def mute_local_audio(root_pid, mute=True, freed=None, seen=None):
     """Mute this Chrome in Windows' volume mixer, on every output device. Only what reaches the speakers is muted:
     Chrome's tab capture takes the sound inside Chrome, so the stream still has it. Returns how many were muted.
 
     Windows remembers a mute for chrome.exe as a whole, so the person's own Chrome can start muted while (or after)
     the cinema's Chrome is muted. With freed (a set), any other Chrome's sound that comes up muted is unmuted once
     (its process id goes in freed, so a mute the person sets themselves afterwards stays). mute=False unmutes the
-    cinema's Chrome, done just before it closes so Windows remembers Chrome as unmuted."""
+    cinema's Chrome, done just before it closes so Windows remembers Chrome as unmuted. With seen (a set), the
+    process ids of this Chrome's mixer entries go in it, changed or not."""
     if os.name != "nt" or not root_pid:
         return 0
     import ctypes
@@ -496,6 +503,8 @@ def mute_local_audio(root_pid, mute=True, freed=None):
                 other = (not ours and freed is not None and pid.value in chromes and pid.value not in freed)
                 if not ours and not other:
                     continue
+                if ours and seen is not None:
+                    seen.add(pid.value)
                 call(ctl, 0, ctypes.byref(iid_vol), ctypes.byref(vol), types=(vp, vp))
                 if not vol.value:
                     continue
@@ -516,6 +525,45 @@ def mute_local_audio(root_pid, mute=True, freed=None):
                 except OSError:
                     pass
     return muted
+
+
+def clear_saved_mute(chrome_exe, keep_with_us=None, wait=10):
+    """Make Windows forget the mute it saved for chrome.exe, when the cinema's Chrome is gone without undoing it.
+    A saved mute can only be changed through a mixer entry, so this opens a hidden Chrome (blank temporary profile)
+    that plays silence, unmutes its entry and closes it. Returns True once that's done. Windows saves the mute per
+    output device: this clears it for the one in use now."""
+    page = ("data:text/html,<script>const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();"
+            "g.gain.value=0.00001;o.connect(g).connect(c.destination);o.start();c.resume()</script>")
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    profile = tempfile.mkdtemp(prefix="ace-unmute-")
+    proc = None
+    try:
+        proc = subprocess.Popen([chrome_exe, "--headless=new", f"--user-data-dir={profile}", "--no-first-run",
+                                 "--no-default-browser-check", "--disable-sync",
+                                 "--autoplay-policy=no-user-gesture-required", page],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=no_window)
+        if keep_with_us:
+            try:
+                keep_with_us(proc)
+            except Exception:
+                pass
+        end, seen, freed = time.time() + wait, set(), set()
+        while time.time() < end and proc.poll() is None:
+            time.sleep(0.5)
+            mute_local_audio(proc.pid, mute=False, freed=freed, seen=seen)   # freed: the person's own Chrome too
+            if seen:
+                time.sleep(1)                         # let Windows save it
+                return True
+        return False
+    finally:
+        if proc and proc.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, creationflags=no_window)
+        for _ in range(10):                           # Chrome lets go of its files a moment after it ends
+            shutil.rmtree(profile, ignore_errors=True)
+            if not os.path.exists(profile):
+                break
+            time.sleep(0.5)
 
 
 # ---- The player -----------------------------------------------------------------------------------------------------
@@ -544,6 +592,7 @@ class Player:
         self.last_t = (None, 0.0, 0.0)      # (n, time, length) the last time it was on our video
         self.muted_at, self.mute_logged = 0.0, False
         self.freed = set()
+        self.clear_after = 0.0              # when to try clearing a leftover mute (again)
         info = _load_info()
         self.signed_in = info.get("signed_in")
 
@@ -553,6 +602,8 @@ class Player:
         if log:
             self.log = log
         self.keep_with_us = keep_with_us
+        if os.path.exists(MUTED):           # the server was killed while its Chrome was muted: _idle clears it
+            self._ensure_thread()
 
     def want(self, owner, n, vid, playing, pos, cmd):
         """What should be on now: queue item n (YouTube id vid), playing or not, at pos seconds (now)."""
@@ -630,6 +681,9 @@ class Player:
             return
         self.muted_at = time.time()
         try:
+            if not os.path.exists(MUTED):           # before muting, so a crash can't leave a mute we don't know of
+                with open(MUTED, "w", encoding="utf-8") as f:
+                    f.write("The cinema muted its Chrome in Windows. Deleted when that is undone.\n")
             if mute_local_audio(self.proc.pid, freed=self.freed) and not self.mute_logged:
                 self.mute_logged = True
                 self.log("cinema youtube: muted its Chrome on this PC's speakers (the stream still has the sound)")
@@ -638,7 +692,21 @@ class Player:
                 self.mute_logged = True
                 self.log(f"cinema youtube: couldn't mute its Chrome on this PC ({e})")
 
+    def _clear_leftover_mute(self):
+        """Our Chrome is gone but its mute may still be saved for the person's own Chrome: clear it."""
+        if time.time() < self.clear_after or not os.path.exists(MUTED) or not self.chrome_exe:
+            return
+        self.clear_after = time.time() + 600         # if it doesn't work, not again straight away
+        if clear_saved_mute(self.chrome_exe, self.keep_with_us):
+            os.remove(MUTED)
+            self.clear_after = 0.0
+            self.log("cinema youtube: cleared the mute its Chrome left in Windows")
+        else:
+            self.log("cinema youtube: couldn't clear the mute its Chrome left in Windows, trying again in 10 minutes")
+
     def _idle(self):
+        if not self.proc or self.proc.poll() is not None:
+            self._clear_leftover_mute()
         if not self.cdp:
             return
         idle = time.time() - self.idle_since
@@ -789,7 +857,8 @@ class Player:
     def _stop_chrome(self):
         if self.proc and self.proc.poll() is None:
             try:                                      # leave Windows remembering Chrome as unmuted
-                mute_local_audio(self.proc.pid, mute=False)
+                if mute_local_audio(self.proc.pid, mute=False) and os.path.exists(MUTED):
+                    os.remove(MUTED)                  # nothing unmuted: the file stays and _idle clears it
             except Exception:
                 pass
         if self.cdp:
