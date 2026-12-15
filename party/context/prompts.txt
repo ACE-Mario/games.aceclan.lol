@@ -3,6 +3,7 @@
 #   [question]  short answers. The twister writes the question they were "really" asked.
 #   [occasion]  things you'd say out loud. The twister writes where and when it was said.
 #   [note]      little written messages. The twister writes where the note was left, or who for.
+#   [picture]   the picture round: an innocent reason to pick one of four photos. The twister writes the caption.
 # {player} becomes the name of someone else in the game. Keep prompts innocent: the twist does the damage.
 
 [question]
@@ -136,3 +137,29 @@ Write a motto for the clan.
 Write a note to say the dishwasher is clean.
 Write a compliment to slip into {player}'s bag.
 Write the sign for your lemonade stand.
+
+[picture]
+Pick a photo for your nan's birthday card.
+Pick your new profile picture.
+Pick a photo for the front of the clan Christmas card.
+Pick the photo that best sums up your weekend.
+Pick a photo to hang in your lounge room.
+Pick a photo for your holiday postcard.
+Pick a photo to send your mum to say you're fine.
+Pick the photo for {player}'s birthday invitation.
+Pick a photo for the cover of your autobiography.
+Pick a photo to put on a "thank you" card.
+Pick the photo for your dating profile.
+Pick a photo for the school newsletter.
+Pick the photo that reminds you most of {player}.
+Pick a photo for your phone's lock screen.
+Pick a photo for the cover of your first album.
+Pick a photo to frame and give to your boss.
+Pick a photo for the clan's welcome page.
+Pick a photo to go on a motivational poster.
+Pick a photo for your work ID badge.
+Pick a photo for the family calendar.
+Pick the photo you'd show a doctor.
+Pick a photo for a "wish you were here" text.
+Pick a photo for the side of your business van.
+Pick a photo to announce some good news.

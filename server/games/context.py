@@ -8,14 +8,20 @@ The kind of context changes each round:
     occasion   "They said this out loud. Where, or at what moment?"
     note       "This was written on a note. Where was it left, or who was it for?"
 
+With the picture round on, one more round follows: everyone picks one of four stock photos for an innocent
+reason ("pick a photo for your nan's birthday card"), and the next player, who sees only the photo, writes
+the caption it was "posted" with.
+
 The pairings are shown one by one, everyone votes for the most ridiculous one, and the twister scores
 for every vote (the player whose words were twisted gets a smaller share for being a good sport).
 Rounds are worth more as they go. The game ends with the Pile On: the quote that got off lightest
 comes back and everyone twists that same quote, any way they like.
 
 The server keeps the prompt and who twisted what to itself until the results. Players who aren't
-seated (watchers) can vote too. Prompts come from party/context/prompts.txt.
+seated (watchers) can vote too. Prompts come from party/context/prompts.txt, photos from
+party/context/pictures.json (files in party/context/pictures/).
 """
+import json
 import os
 import random
 import re
@@ -26,6 +32,8 @@ from .paths import game_dir
 from .filecache import by_mtime
 
 PROMPTS_TXT = os.path.join(game_dir("context"), "prompts.txt")
+PICTURES_JSON = os.path.join(game_dir("context"), "pictures.json")
+PICK_FROM = 4                 # photos each player chooses between in the picture round
 READY_SECONDS = 5
 SHOW_SECONDS = 7              # each pairing on screen before the vote
 VOTE_SECONDS = 30
@@ -50,8 +58,11 @@ FRAMES = {
     "note": {"name": "The Note", "lead": "A note left",
              "ask": "This was found written on a note. Where was it left, or who was it for?",
              "eg": "e.g. on the windscreen of a police car"},
+    "picture": {"name": "The Picture", "lead": "Posted with the caption",
+                "ask": "They posted this photo. You don't know why. What did they write underneath it?",
+                "eg": "e.g. Day 3. Still nobody has noticed."},
 }
-ORDER = ["question", "occasion", "note"]
+ORDER = ["question", "occasion", "note"]      # the writing rounds; "picture" is the optional extra round
 
 # "Pick for me" (and the bots, and anyone who runs out of time) use these.
 SAFE_ANSWERS = {
@@ -67,6 +78,10 @@ SAFE_ANSWERS = {
              "Back in five minutes.", "Thinking of you. Enjoy!", "You earned this.", "See you tonight. Bring snacks."],
 }
 SAFE_TWISTS = {
+    "picture": ["Day 3. Still nobody has noticed.", "My lawyer says I can't talk about it.", "For sale. No questions.",
+                "This is why we can't go back there.", "Meet the new manager.", "Found the problem.",
+                "Nan's going to be so proud.", "Not what I ordered.", "He knows what he did.",
+                "Honeymoon is going great.", "My first day as a surgeon.", "Evidence."],
     "question": ["What did you tell the police officer?", "What's your excuse this time?",
                  "Why are you banned from Bunnings?", "What were your last words to the goldfish?",
                  "How did the job interview go?", "What did you whisper to the bride?",
@@ -90,7 +105,7 @@ SAFE_TWISTS = {
 @by_mtime(PROMPTS_TXT)
 def load_prompts():
     """Read prompts.txt: a [question] / [occasion] / [note] line, then one prompt per line."""
-    out = {k: [] for k in ORDER}
+    out = {k: [] for k in FRAMES}
     try:
         with open(PROMPTS_TXT, encoding="utf-8") as f:
             lines = f.read().splitlines()
@@ -110,6 +125,20 @@ def load_prompts():
     return out
 
 
+@by_mtime(PICTURES_JSON)
+def load_pictures():
+    """pictures.json: [{"id", "file", "alt", "by"}, ...] for the picture round ("by" = the photographer, shown
+    with the results; full credits in pictures/credits.html). {id: picture}."""
+    try:
+        with open(PICTURES_JSON, encoding="utf-8") as f:
+            data = json.load(f)
+        return {str(p["id"]): {"id": str(p["id"]), "file": str(p["file"]), "alt": str(p.get("alt") or ""),
+                                 "by": str(p.get("by") or "")}
+                for p in data if re.fullmatch(r"[\w.-]+", str(p.get("file") or ""))}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
 def clean(text, limit):
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
@@ -125,25 +154,30 @@ class OutOfContext(SeatedGame):
     options = {
         "rounds": [("2", "2 rounds + the Pile On"), ("3", "3 rounds + the Pile On"), ("1", "1 round + the Pile On")],
         "time": [("75", "75 seconds to write"), ("50", "50 seconds"), ("100", "100 seconds"), ("130", "130 seconds")],
+        "picture": [("on", "Picture round before the Pile On"), ("off", "No picture round")],
     }
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
         bank = load_prompts()
         pools = {}
-        for k in ORDER:
+        for k in FRAMES:
             pools[k] = list(bank.get(k) or [])
-            if not pools[k]:
+            if not pools[k] and k in ORDER:
                 return "The prompts file is missing (party/context/prompts.txt)."
             random.shuffle(pools[k])
+        writing = int(s["options"]["rounds"])
+        picture = s["options"]["picture"] == "on" and bool(pools["picture"]) and len(load_pictures()) >= PICK_FROM
         s.update({
-            "pools": pools, "next": {k: 0 for k in ORDER}, "round": 0, "rounds": int(s["options"]["rounds"]),
+            "pools": pools, "next": {k: 0 for k in FRAMES}, "round": 0, "rounds": writing + int(picture),
+            "writing": writing, "picture": picture,
             "limit": int(s["options"]["time"]), "scores": {pid: 0 for pid in s["seats"]},
             "phase": "ready", "until": time.time() + READY_SECONDS, "frame": ORDER[0], "pile": False,
             "entries": {}, "pairs": [], "si": 0, "hist": [], "gained": {}, "tops": {}, "bot_due": {},
             "best": None,
         })
-        self._log(s, f"ACE Out of Context: {s['rounds']} round{'s' if s['rounds'] > 1 else ''} and the Pile On. "
+        self._log(s, f"ACE Out of Context: {writing} round{'s' if writing > 1 else ''}"
+                     f"{', the picture round' if picture else ''} and the Pile On. "
                      f"Keep your answers innocent!", "go")
         return None
 
@@ -186,12 +220,19 @@ class OutOfContext(SeatedGame):
         if s["round"] > s["rounds"]:
             self._start_pile(room, s, now, writers)
             return
-        frame = ORDER[(s["round"] - 1) % len(ORDER)]
+        frame = "picture" if s["round"] > s["writing"] else ORDER[(s["round"] - 1) % len(ORDER)]
         s["frame"] = frame
         s["entries"] = {pid: {"prompt": self._prompt(room, s, frame, pid), "text": "", "safe": False}
                         for pid in writers}
         s["phase"] = "answer"
         s["until"] = now + s["limit"]
+        if frame == "picture":                        # everyone picks from their own four photos
+            ids = list(load_pictures())
+            random.shuffle(ids)
+            for k, e in enumerate(s["entries"].values()):
+                e["choices"] = [ids[(k * PICK_FROM + j) % len(ids)] for j in range(PICK_FROM)]
+            self._log(s, f"Round {s['round']}: The Picture. Pick a photo, for perfectly innocent reasons.", "go")
+            return
         self._log(s, f"Round {s['round']}: {FRAMES[frame]['name']}. Answer your prompt, nice and innocent.", "go")
 
     def _to_twist(self, room, s, now):
@@ -202,7 +243,7 @@ class OutOfContext(SeatedGame):
         for pid in order:
             e = s["entries"][pid]
             if not e["text"]:                         # ran out of time: a stock answer, and nothing for being twisted
-                e["text"] = random.choice(SAFE_ANSWERS[frame])
+                e["text"] = random.choice(e["choices"] if frame == "picture" else SAFE_ANSWERS[frame])
                 e["safe"] = True
         n = len(order)
         s["pairs"] = [{"victim": order[i], "twister": order[(i + 1) % n], "answer": s["entries"][order[i]]["text"],
@@ -211,7 +252,8 @@ class OutOfContext(SeatedGame):
                       for i in range(n)]
         s["phase"] = "twist"
         s["until"] = now + s["limit"]
-        self._log(s, "Answers are in. Now twist the one you've been handed.", "go")
+        self._log(s, "Photos are in. Now caption the one you've been handed." if frame == "picture"
+                  else "Answers are in. Now twist the one you've been handed.", "go")
 
     def _start_pile(self, room, s, now, writers):
         """The Pile On: the quote that got the fewest votes all game comes back, and everyone else twists it."""
@@ -276,8 +318,9 @@ class OutOfContext(SeatedGame):
                 pts = TWIST_POINTS * r * c + (TOP_BONUS * r if p["top"] else 0)
                 p["vpts"] = 0 if p["asafe"] else VICTIM_POINTS * r * c
                 self._add(s, p["victim"], p["vpts"])
-                s["hist"].append({"victim": p["victim"], "answer": p["answer"], "prompt": p["prompt"],
-                                  "asafe": p["asafe"], "votes": c})
+                if p["frame"] != "picture":            # the Pile On brings back a quote, never a photo
+                    s["hist"].append({"victim": p["victim"], "answer": p["answer"], "prompt": p["prompt"],
+                                      "asafe": p["asafe"], "votes": c})
             p["tpts"] = pts // 2 if p["tsafe"] else pts
             self._add(s, p["twister"], p["tpts"])
             if p["top"]:
@@ -304,6 +347,7 @@ class OutOfContext(SeatedGame):
         share = votes / total
         if not best or (share, votes) > (best["votes"] / best["total"], best["votes"]):
             s["best"] = {"frame": p["frame"], "twist": p["twist"], "answer": p["answer"], "prompt": p["prompt"],
+                         "pic": self._pic(p["answer"]) if p["frame"] == "picture" else None,
                          "victim": self._name(room, p["victim"]), "twister": self._name(room, p["twister"]),
                          "votes": votes, "total": total}
 
@@ -415,6 +459,18 @@ class OutOfContext(SeatedGame):
                 e = s["entries"].get(pid)
                 if not e:
                     return "You're dealt in from the next round."
+                if s["frame"] == "picture":
+                    if action == "answer":
+                        try:
+                            pick = int(data.get("pick"))
+                        except (TypeError, ValueError):
+                            return "Pick a photo."
+                        if not 0 <= pick < len(e["choices"]):
+                            return "Pick a photo."
+                        e["text"], e["safe"] = e["choices"][pick], False
+                    else:
+                        e["text"], e["safe"] = random.choice(e["choices"]), True
+                    return None
                 if action == "answer":
                     text = clean(data.get("text"), MAX_ANSWER)
                     if not text:
@@ -430,7 +486,7 @@ class OutOfContext(SeatedGame):
                         else "You're dealt in from the next round."
                 if s["pile"]:                         # in the Pile On the twister picks the kind of context
                     frame = str(data.get("frame") or p["frame"])
-                    p["frame"] = frame if frame in FRAMES else p["frame"]
+                    p["frame"] = frame if frame in ORDER else p["frame"]
                 if action == "twist":
                     text = clean(data.get("text"), MAX_TWIST)
                     if not text:
@@ -469,11 +525,17 @@ class OutOfContext(SeatedGame):
                 "vote": "the vote"}.get(s.get("phase"), "ahead")
 
     # ---- View ------------------------------------------------------------------------------
+    @staticmethod
+    def _pic(pic_id):
+        """A photo as the page needs it (file name and a description for screen readers)."""
+        p = load_pictures().get(pic_id)
+        return {"file": p["file"], "alt": p["alt"], "by": p["by"]} if p else {"file": "", "alt": "A photo", "by": ""}
+
     def _pair_view(self, room, s, i, pid, full):
         """One pairing as the page may see it: who twisted it, the votes and the real prompt only at the results."""
         p = s["pairs"][i]
         row = {"i": i, "frame": p["frame"], "lead": FRAMES[p["frame"]]["lead"], "twist": p["twist"],
-               "answer": p["answer"], "victim": p["victim"], "victimName": self._name(room, p["victim"]),
+               "answer": p["answer"], "pic": self._pic(p["answer"]) if p["frame"] == "picture" else None, "victim": p["victim"], "victimName": self._name(room, p["victim"]),
                "mine": p["twister"] == pid, "myVote": pid in p["votes"]}
         if full:
             row.update({"twister": p["twister"], "twisterName": self._name(room, p["twister"]),
@@ -499,16 +561,21 @@ class OutOfContext(SeatedGame):
         board.sort(key=lambda r: -r["score"])
         out.update({
             "phase": ph, "round": s["round"], "rounds": s["rounds"], "limit": s["limit"], "pile": s["pile"],
+            "picture": s["picture"],
             "frame": s["frame"], "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
             "board": board, "winners": s.get("winners", []), "best": s.get("best") if s["over"] else None,
             "writing": sum(1 for p in s["seats"] if self._todo(s, p)),
         })
         if ph == "answer":
             e = s["entries"].get(pid)
-            out["mine"] = {"prompt": e["prompt"], "text": e["text"], "safe": e["safe"]} if e else None
+            out["mine"] = {"prompt": e["prompt"], "text": e["text"], "safe": e["safe"],
+                           "choices": [self._pic(c) for c in e["choices"]] if "choices" in e else None,
+                           "pick": e["choices"].index(e["text"]) if e.get("choices") and e["text"] in e["choices"]
+                           else None} if e else None
         elif ph == "twist":
             p = self._my_pair(s, pid)
-            out["mine"] = {"quote": p["answer"], "by": self._name(room, p["victim"]), "frame": p["frame"],
+            out["mine"] = {"quote": p["answer"], "pic": self._pic(p["answer"]) if p["frame"] == "picture" else None,
+                           "by": self._name(room, p["victim"]), "frame": p["frame"],
                            "text": p["twist"], "safe": p["tsafe"]} if p else None
             if s["pile"] and s["pairs"]:
                 v = s["pairs"][0]
