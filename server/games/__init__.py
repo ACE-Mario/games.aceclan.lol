@@ -41,10 +41,11 @@ from .tabletop import Tabletop
 from .town import Town
 from .townsquare import TownSquare
 from .trivia import Trivia
+from .landlord import Landlord
 from .whoami import WhoAmI
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), VideoPoker(), Hangout(), HangoutBuild(),
-                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld(), OutOfContext())}
+                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld(), OutOfContext(), Landlord())}

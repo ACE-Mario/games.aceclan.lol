@@ -7,7 +7,7 @@
     "daily": ["acedle", "squads", "mappin", "crossword", "voices"],
     "party": ["sketch", "relay", "town", "case", "bomb", "whoami", "dub", "agents", "kaboom", "context"],
     "gameshows": ["summit", "spin", "bigboard", "hunted", "trivia", "punchline", "longshot", "spotlight"],
-    "cards-and-boards": ["casino", "poker", "canasta", "snakes", "crown", "dice", "cryptic"],
+    "cards-and-boards": ["casino", "poker", "canasta", "snakes", "crown", "dice", "cryptic", "landlord"],
     "together": ["board", "bingo", "dnd"],
   };
   var home = {};
