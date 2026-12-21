@@ -103,6 +103,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`). `crown.py`
 - `dice/`: ACE Dice, Yacht-style scorecard. `dice.py`
 - `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
+- `landlord/`: ACE Landlord, Monopoly-style property trading on ACE's own 40-space board (own names, prices, rents,
+  Loot Box / Patch Notes cards): houses + hotels (bank supply 32/12), Jail, auctions, trades any time, mortgages,
+  bots that buy/build/trade. Never use Monopoly's name, board or card text. `landlord.py`
 
 **together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
 - `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`
