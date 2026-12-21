@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../shared/errors.js?v=20261208"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Landlord</title>
+<meta name="description" content="ACE's own Monopoly-style property trading game: buy the clan's hangouts, charge rent, trade, build houses and hotels.">
+<link rel="stylesheet" href="../../shared/site.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/room.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261209d">
+<link rel="stylesheet" href="style.css?v=20261221b">
+</head>
+<body class="ty-page">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Board">
+    <div class="ty-stage">
+      <div class="ty-board-wrap">
+        <div id="board" class="ty-board">
+          <div id="centre" class="ty-centre">
+            <div class="ty-brand"><b>ACE</b> Landlord<small id="roundTag"></small></div>
+            <div class="ty-pot" id="pot" hidden></div>
+            <div class="ty-dice" id="dice"><div class="ty-die"></div><div class="ty-die"></div></div>
+            <div id="card" class="ty-card" hidden></div>
+            <div id="action" class="ty-action"></div>
+          </div>
+        </div>
+        <div id="deed" class="ty-deed-pop" hidden></div>
+        <div id="trader" class="ty-trader" hidden></div>
+      </div>
+      <div class="ty-dock">
+        <div id="turnTag" class="ty-turn"></div>
+        <div id="tradeBox" class="ty-tradebox" hidden></div>
+        <ol id="players" class="ty-players" aria-label="Players"></ol>
+        <button id="tradeBtn" class="btn ty-trade-btn" type="button" hidden>Offer a trade</button>
+        <div id="mine" class="ty-mine" hidden></div>
+        <div id="tyStats" class="ty-stats" hidden></div>
+      </div>
+    </div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Landlord</footer>
+
+<script src="../../shared/paths.js?v=20261221"></script>
+<script src="../../shared/discord-game.js?v=20261211a"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261211a"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261205fit"></script>
+<script src="../../shared/room.js?v=20261211a"></script>
+<script src="landlord.js?v=20261221b"></script>
+</body>
+</html>

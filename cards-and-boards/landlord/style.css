@@ -1,0 +1,230 @@
+/* ACE Landlord: a matte charcoal board on a dark games table. Set colour lives on each tile's strip (on the outer
+   edge) and on the deeds; owners show as a coloured edge on the inner side of their tiles. The dock on the right holds players, trades and stats. */
+body.ty-page { --stage-bg:
+  radial-gradient(ellipse 60% 45% at 50% 0%, rgba(255, 214, 150, .10), transparent 70%),
+  radial-gradient(ellipse at 50% 120%, rgba(0,0,0,.6), transparent 60%),
+  linear-gradient(180deg, #15141b, #0b0a0f); }
+body.ty-page.in-stage .you-text { display: none; }
+body.ty-page.in-stage .layout { max-width: 1440px; }
+body.ty-page.in-stage .board-col { justify-content: flex-start; }
+
+.ty-stage {
+  --bs: min(calc(100dvh - 170px), calc(100vw - 430px), 980px);
+  display: flex; justify-content: center; align-items: flex-start; gap: 22px; width: 100%;
+}
+@media (min-width: 901px) { body.ty-page.ty-bar .ty-stage { --bs: min(calc(100dvh - 290px), calc(100vw - 430px), 980px); } }
+body:not(.in-stage) .ty-stage { --bs: min(92vw, 640px); }
+
+.ty-board-wrap {
+  position: relative; flex: none; width: var(--bs); padding: calc(var(--bs) * .018); border-radius: 18px;
+  background: linear-gradient(180deg, #2a2733, #1c1a23); border: 1px solid var(--line-strong);
+  box-shadow: 0 26px 54px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.ty-board {
+  --u: calc(var(--bs) / 12.2);
+  position: relative; aspect-ratio: 1; display: grid; gap: 2px;
+  grid-template-columns: 1.5fr repeat(9, 1fr) 1.5fr; grid-template-rows: 1.5fr repeat(9, 1fr) 1.5fr;
+  background: #0f0e14; border-radius: 8px; overflow: visible;
+}
+
+/* ---- Tiles --------------------------------------------------------------------------------- */
+.ty-tile {
+  --own: transparent;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1px;
+  padding: calc(var(--u) * .07) 2px calc(var(--u) * .06); min-width: 0; min-height: 0; overflow: hidden;
+  background: #22202b; color: var(--text); border: 0; border-radius: 4px; cursor: pointer; text-align: center;
+  font: 600 calc(var(--u) * .15)/1.1 var(--body);
+  transition: background var(--dur-1, .15s);
+}
+.ty-tile:hover { background: #2c2937; }
+.ty-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ty-tile.corner { background: #2a2633; font-size: calc(var(--u) * .17); justify-content: center; gap: 4px; }
+.ty-tile.k-loot { background: #1f2a2a; } .ty-tile.k-patch { background: #2a2421; } .ty-tile.k-tax { background: #2b1f24; }
+.ty-strip { align-self: stretch; height: calc(var(--u) * .24); border-radius: 3px; display: grid; place-items: center; flex: none; }
+.ty-pips { font: 700 calc(var(--u) * .16)/1 var(--body); color: #1f7a3a; letter-spacing: 1px; text-shadow: 0 0 2px rgba(255,255,255,.6); }
+.ty-pips.hotel { color: #fff; background: #c2253a; padding: 1px 4px; border-radius: 3px; font: 700 calc(var(--u) * .13)/1 var(--display); letter-spacing: 1px; text-shadow: none; }
+.ty-icon { font-size: calc(var(--u) * .3); line-height: 1; flex: none; }
+.corner .ty-icon { font-size: calc(var(--u) * .45); }
+.ty-name { flex: 1; display: flex; align-items: center; overflow: hidden; overflow-wrap: anywhere; }
+.ty-foot { color: var(--muted); font: 700 calc(var(--u) * .135)/1 var(--display); letter-spacing: .5px; white-space: nowrap; }
+.corner .ty-name { flex: none; font: 700 calc(var(--u) * .19)/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; }
+
+/* Side tiles are wide and short: strip down the outer edge, words beside it. */
+.ty-tile.left, .ty-tile.right { flex-direction: row; padding: 2px calc(var(--u) * .07); gap: calc(var(--u) * .06); }
+.ty-tile.right { flex-direction: row-reverse; }
+.ty-tile.left .ty-strip, .ty-tile.right .ty-strip { width: calc(var(--u) * .2); height: auto; align-self: stretch; }
+.ty-tile.left .ty-pips, .ty-tile.right .ty-pips { writing-mode: vertical-rl; }
+.ty-tile.left .ty-name, .ty-tile.right .ty-name { flex: 1; justify-content: center; }
+.ty-tile.left .ty-foot, .ty-tile.right .ty-foot { writing-mode: vertical-rl; transform: rotate(180deg); }
+.ty-tile.bottom { flex-direction: column-reverse; }
+
+/* Owner: a coloured edge on the outside of the tile. Mortgaged: faded. */
+.ty-own { position: absolute; pointer-events: none; background: var(--own); }
+.ty-tile.top .ty-own { left: 0; right: 0; bottom: 0; height: 4px; }
+.ty-tile.bottom .ty-own { left: 0; right: 0; top: 0; height: 4px; }
+.ty-tile.left .ty-own { top: 0; bottom: 0; right: 0; width: 4px; }
+.ty-tile.right .ty-own { top: 0; bottom: 0; left: 0; width: 4px; }
+.ty-tile.owned { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--own) 45%, transparent); }
+.ty-tile.owned .ty-foot { color: color-mix(in srgb, var(--own) 70%, #fff); }
+.ty-tile.mort > :not(.ty-own) { opacity: .4; }
+.ty-tile.mort .ty-foot { opacity: 1; color: var(--muted); }
+.ty-tile.landed { background: #343042; }
+.ty-tile.auction { animation: ty-auction 1.2s ease-in-out infinite; }
+@keyframes ty-auction { 50% { background: #3d3550; } }
+
+/* ---- Centre ---------------------------------------------------------------------------------- */
+.ty-centre {
+  grid-row: 2 / 11; grid-column: 2 / 11; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: calc(var(--u) * .14); padding: calc(var(--u) * .3); border-radius: 6px; text-align: center; min-height: 0; overflow: auto;
+  background: radial-gradient(ellipse at 50% 35%, #1f1d27, #16151c 70%);
+}
+.ty-brand { font: 700 calc(var(--u) * .5)/1 var(--display); letter-spacing: 4px; text-transform: uppercase; color: var(--text-2); }
+.ty-brand b { color: var(--gold); }
+.ty-brand small { font-size: .4em; letter-spacing: 1px; color: var(--muted); }
+.ty-pot { font: 700 1rem/1 var(--display); letter-spacing: 1px; color: var(--gold); padding: 6px 14px; border-radius: 999px; background: rgba(224,182,74,.1); border: 1px solid rgba(224,182,74,.3); }
+
+.ty-dice { display: flex; gap: 14px; }
+.ty-die {
+  width: calc(var(--u) * .62); height: calc(var(--u) * .62); max-width: 58px; max-height: 58px; min-width: 34px; min-height: 34px;
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; padding: 14%;
+  background: #efe9dc; border-radius: 22%; box-shadow: 0 6px 0 #b9b09b, 0 10px 14px rgba(0,0,0,.45);
+}
+.ty-die i { width: 70%; aspect-ratio: 1; border-radius: 50%; }
+.ty-die i.on { background: #1d1b24; }
+.ty-die.spin { animation: ty-roll .6s cubic-bezier(.2,.7,.3,1); }
+.ty-dice.double .ty-die { box-shadow: 0 6px 0 #b9b09b, 0 0 0 3px var(--gold), 0 10px 14px rgba(0,0,0,.45); }
+@keyframes ty-roll { 0% { transform: translateY(-30px) rotate(-200deg) scale(.8); } 70% { transform: translateY(4px) rotate(10deg); } 100% { transform: none; } }
+
+.ty-card { max-width: 340px; padding: 12px 16px; border-radius: 12px; background: #24222e; border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); }
+.ty-card small { display: block; font: 700 .72rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+.ty-card.loot small { color: #6fd3c1; } .ty-card.patch small { color: #f0a46a; }
+.ty-card p { margin: 0; font-size: .92rem; line-height: 1.35; }
+.ty-card.pop { animation: ty-pop .35s ease-out; }
+@keyframes ty-pop { 0% { transform: scale(.85) rotate(-3deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+.ty-action { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; width: 100%; }
+.ty-say { margin: 0; color: var(--text-2); font-size: .95rem; line-height: 1.35; }
+.ty-say.big { font: 700 1.35rem/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--text); }
+.ty-note { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.3; }
+.ty-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ty-action .btn.big { padding: 12px 26px; font-size: 1.05rem; }
+.ty-clock { font: 700 2rem/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.ty-clock.late { color: var(--red); }
+.ty-bidform { display: flex; gap: 6px; }
+.ty-bidform input { width: 110px; }
+
+/* Deeds: the centre's card for a place, and the pop-up when you click a tile. */
+.ty-deed { width: 220px; border-radius: 10px; overflow: hidden; background: #f3efe6; color: #1d1b24; box-shadow: 0 10px 24px rgba(0,0,0,.45); text-align: left; }
+.ty-deed-head { padding: 9px 12px 10px; color: #14121a; text-align: center; }
+.ty-deed-head.plain { background: #d9d3c4; }
+.ty-deed-head small { display: block; font: 700 .66rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; opacity: .75; }
+.ty-deed-head b { display: block; font: 700 1.15rem/1.1 var(--display); letter-spacing: .5px; margin-top: 3px; }
+.ty-deed-body { padding: 8px 12px; display: grid; gap: 2px; font-size: .8rem; }
+.ty-row { display: flex; justify-content: space-between; gap: 8px; padding: 1px 4px; border-radius: 4px; }
+.ty-row.now { background: rgba(139,123,255,.22); font-weight: 700; }
+.ty-row.sep { margin-top: 5px; border-top: 1px solid rgba(0,0,0,.12); padding-top: 5px; border-radius: 0; }
+.ty-deed .ty-note { color: #5a5566; padding: 4px 0; }
+.ty-deed-foot { --own: #8a8496; padding: 7px 12px; font-size: .78rem; font-weight: 700; border-top: 3px solid var(--own); background: #e6e0d3; }
+.ty-deed-pop {
+  position: absolute; z-index: 20; width: 240px; padding: 10px; border-radius: 14px; background: rgba(24,22,31,.97);
+  border: 1px solid var(--line-strong); box-shadow: 0 18px 40px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.ty-deed-pop .ty-deed { width: 100%; }
+.ty-manage { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.ty-manage .btn { width: 100%; }
+.ty-x { position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong); background: #2a2733; color: var(--text); font-size: 1.1rem; line-height: 1; cursor: pointer; z-index: 2; }
+
+/* ---- Counters ---------------------------------------------------------------------------------- */
+.ty-token {
+  --av: #ff4655;
+  position: absolute; z-index: 6; width: calc(var(--u) * .4); height: calc(var(--u) * .4); min-width: 18px; min-height: 18px;
+  border-radius: 50%; translate: -50% -50%; display: grid; place-items: center; pointer-events: none;
+  color: #fff; font: 700 calc(var(--u) * .18)/1 var(--display); letter-spacing: -.5px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--av) 55%, #fff), var(--av) 55%, color-mix(in srgb, var(--av) 65%, #000));
+  border: 2px solid #fff; box-shadow: 0 3px 0 color-mix(in srgb, var(--av) 50%, #000), 0 5px 8px rgba(0,0,0,.5);
+  transition: left .13s ease-out, top .13s ease-out;
+}
+.ty-token.mine { box-shadow: 0 0 0 3px var(--gold), 0 3px 0 color-mix(in srgb, var(--av) 50%, #000), 0 5px 8px rgba(0,0,0,.5); }
+.ty-token.turn:not(.moving):not(.warp) { animation: ty-bob 1s ease-in-out infinite; }
+.ty-token.hop { animation: ty-hop .14s ease-out; }
+.ty-token.warp { transition: left .6s ease-in-out, top .6s ease-in-out; }
+.ty-token.jailed { outline: 2px dashed rgba(255,255,255,.7); outline-offset: 2px; }
+@keyframes ty-bob { 50% { translate: -50% -70%; } }
+@keyframes ty-hop { 40% { translate: -50% -95%; scale: 1.15; } }
+
+/* ---- Trade builder (over the board) -------------------------------------------------------------- */
+.ty-trader {
+  position: absolute; z-index: 25; inset: 8%; padding: 18px; border-radius: 16px; overflow: auto;
+  background: rgba(22,21,29,.98); border: 1px solid var(--line-strong); box-shadow: 0 24px 50px rgba(0,0,0,.6);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.ty-trader .ty-x { top: 10px; right: 10px; }
+.ty-trader h3 { margin: 0; font: 700 1.3rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; }
+.ty-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.ty-who .btn { border-left: 4px solid var(--av); }
+.ty-who .btn.on { background: var(--surface-3); border-color: var(--line-strong); border-left-color: var(--av); }
+.ty-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ty-col { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; background: var(--surface-1); border: 1px solid var(--line); }
+.ty-col > b { font: 700 .85rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-2); margin-bottom: 4px; }
+.ty-tick { display: flex; align-items: center; gap: 7px; font-size: .86rem; cursor: pointer; }
+.ty-tick i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.ty-cashin { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .86rem; }
+.ty-cashin input { width: 100px; }
+.ty-trader > .btn.primary { align-self: flex-end; }
+
+/* ---- Dock --------------------------------------------------------------------------------------- */
+.ty-dock {
+  flex: none; width: 330px; max-height: calc(var(--bs) + 10px); overflow: auto; display: flex; flex-direction: column; gap: 12px;
+  padding: 14px; border-radius: 18px; background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--shadow-1);
+}
+.ty-turn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; font: 700 1.1rem/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; }
+.ty-turn.mine { color: var(--gold); }
+.ty-turn:empty { display: none; }
+.ty-players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ty-players li { display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid transparent; border-left: 4px solid var(--av); }
+.ty-players li.turn { border-color: var(--line-strong); border-left-color: var(--av); background: var(--surface-3); }
+.ty-players li.out { opacity: .45; }
+.ty-pl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.ty-pl b { font-size: .92rem; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.ty-pl .tag { font-size: .68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--surface-1); color: var(--text-2); }
+.ty-cash { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+.ty-cash b { font: 700 1.05rem/1 var(--display); color: var(--good); font-variant-numeric: tabular-nums; }
+.ty-cash small { color: var(--muted); font-size: .7rem; white-space: nowrap; }
+.ty-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.ty-chip { --c: #888; width: 16px; height: 16px; border-radius: 3px; border: 0; padding: 0; background: var(--c); color: rgba(0,0,0,.7); font: 700 .6rem/16px var(--body); cursor: pointer; }
+.ty-chip.mort { opacity: .35; }
+.ty-chip.full { box-shadow: 0 0 0 1.5px #fff; }
+.ty-trade-btn { width: 100%; }
+
+.ty-tradebox { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.ty-tradebox > small { font: 700 .7rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
+.ty-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ty-side b { font-size: .78rem; color: var(--text-2); }
+.ty-side ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: .82rem; }
+.ty-side li { --c: transparent; padding-left: 8px; border-left: 3px solid var(--c); }
+.ty-side li.cash { color: var(--good); font-weight: 700; } .ty-side li.none { color: var(--muted); }
+
+.ty-stats h3 { margin: 4px 0 8px; font: 700 1rem/1 var(--display); letter-spacing: 2px; text-transform: uppercase; }
+.ty-stats table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.ty-stats th, .ty-stats td { padding: 4px 5px; text-align: right; border-bottom: 1px solid var(--line); }
+.ty-stats th:first-child { text-align: left; }
+.ty-stats tr.won th { color: var(--gold); }
+.ty-stats ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: .82rem; }
+.ty-stats li { display: flex; gap: 6px; } .ty-stats li span { flex: 1; color: var(--muted); } .ty-stats li em { font-style: normal; color: var(--text-2); }
+
+/* ---- Small screens: board on top, dock below; tiles show colour and price only. ---------------------- */
+@media (max-width: 900px) {
+  .ty-stage { flex-direction: column; align-items: center; --bs: min(calc(100vw - 20px), 720px); }
+  body.ty-page.ty-bar .ty-stage { --bs: min(calc(100vw - 20px), 720px); }
+  .ty-dock { width: min(100%, 720px); max-height: none; }
+  .ty-cols { grid-template-columns: 1fr; }
+  .ty-trader { inset: 2%; }
+}
+@media (max-width: 600px) {
+  .ty-name { display: none; }
+  .corner .ty-name { display: block; font-size: calc(var(--u) * .15); }
+  .ty-brand { font-size: 1.1rem; }
+  .ty-centre { padding: 6px; gap: 6px; }
+  .ty-deed { width: 190px; }
+  .ty-action .ty-deed { display: none; }
+}

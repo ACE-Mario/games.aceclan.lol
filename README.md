@@ -24,7 +24,7 @@ Each game is a folder inside a category folder, the same groups as the shelves o
 | `daily/` | acedle, squads, mappin, crossword, voices |
 | `party/` | sketch, relay, town, case, bomb, whoami, dub, agents, kaboom, context |
 | `gameshows/` | summit, spin, bigboard, hunted, trivia, punchline, longshot, spotlight |
-| `cards-and-boards/` | casino, poker, canasta, snakes, crown, dice, cryptic |
+| `cards-and-boards/` | casino, poker, canasta, snakes, crown, dice, cryptic, landlord |
 | `together/` | board, bingo, dnd |
 | `hangout/` | the 3D Hangout (its own folder, rooms in `hangout/rooms/`) |
 | `discord/` | the ACE Games Discord Activity picker |
