@@ -1,0 +1,119 @@
+/* US Citizenship Test: start screen, question card, verdict, results, study list. Tokens from shared/site.css. */
+.civics { max-width: 760px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 36px; }
+.top h1 { margin: 6px 0 4px; font-size: 2.3rem; letter-spacing: 1px; }
+.top h1 span { color: var(--accent); }
+.top p { margin: 0; }
+.app { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.small { font-size: .88rem; }
+kbd { font: inherit; font-size: .72rem; opacity: .7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink, #10131f); border-color: transparent; }
+.btn.good { background: #2f9e44; color: #fff; border-color: transparent; }
+.btn.bad { background: var(--red); color: #fff; border-color: transparent; }
+
+/* start screen */
+.modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.mode {
+  text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; cursor: pointer;
+  background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  font: inherit; transition: border-color var(--dur-1, .15s), transform var(--dur-1, .15s);
+}
+.mode b { font-family: var(--display); font-size: 1.25rem; letter-spacing: .5px; }
+.mode span { color: var(--muted); font-size: .92rem; }
+.mode:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.mode:disabled { opacity: .55; cursor: default; }
+.mode.big { grid-column: 1 / -1; background: linear-gradient(135deg, #1b2a6b, #0e1438); border-color: #3b4fb0; padding: 20px; }
+.mode.big b { font-size: 1.7rem; }
+.mode.big b::after { content: "  ★ 128 questions"; font-size: .9rem; color: var(--gold); letter-spacing: 1px; }
+.resume { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.resume > div:first-child { display: flex; flex-direction: column; }
+.resume.warn { border-color: var(--red); }
+.settings { display: flex; flex-direction: column; gap: 10px; }
+.settings label { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { background: none; border: 0; color: var(--muted); padding: 6px 14px; cursor: pointer; font: inherit; }
+.seg button.on { background: var(--accent); color: var(--accent-ink, #10131f); }
+select, .studybar input[type=search] {
+  background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
+}
+.hist h3, .misses h3 { margin: 6px 0; font-family: var(--display); letter-spacing: .5px; }
+.hist div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.hist .pass b { color: #3ecf63; }
+.hist .fail b { color: var(--red); }
+
+/* question */
+.qhead { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); letter-spacing: .5px; flex-wrap: wrap; gap: 6px; }
+.qhead b { color: var(--gold); font-size: 1.2rem; }
+.score { display: flex; gap: 12px; font-style: normal; }
+.score i { font-style: normal; }
+.r { color: #3ecf63; font-style: normal; }
+.w { color: var(--red); font-style: normal; }
+.bar { position: relative; height: 6px; background: var(--line); border-radius: 3px; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 3px; transition: width .3s; }
+.bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--gold); }
+.card { display: flex; flex-direction: column; gap: 12px; }
+.where { font-size: .85rem; }
+.star { color: var(--gold); }
+.q { margin: 0; font-size: 1.45rem; line-height: 1.35; font-weight: 600; }
+.icon { background: none; border: 0; cursor: pointer; font-size: 1.1rem; padding: 2px 4px; vertical-align: middle; opacity: .75; }
+.icon:hover { opacity: 1; }
+.icon.on { animation: civpulse 1s infinite; }
+@keyframes civpulse { 50% { transform: scale(1.25); } }
+.need { margin: -4px 0 0; color: var(--gold); font-weight: 600; }
+.type { position: relative; }
+.type textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; padding: 12px 44px 12px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg2); color: var(--text); font: inherit; font-size: 1.05rem;
+}
+.type textarea:focus { outline: none; border-color: var(--accent); }
+.type .mic { position: absolute; right: 8px; top: 8px; }
+.choices { display: grid; gap: 8px; }
+.choice {
+  text-align: left; display: flex; gap: 10px; align-items: baseline; padding: 12px 14px; border-radius: 8px; cursor: pointer;
+  background: var(--bg2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 1.02rem;
+}
+.choice kbd { margin: 0; }
+.choice:hover:not(:disabled) { border-color: var(--accent); }
+.choice.right { border-color: #2f9e44; background: rgba(47, 158, 68, .18); }
+.choice.wrong { border-color: var(--red); background: rgba(229, 72, 77, .16); }
+.verdict { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.verdict p { margin: 0; }
+.verdict .big { font-family: var(--display); font-size: 1.6rem; letter-spacing: .5px; }
+.verdict.ok .big { color: #3ecf63; }
+.verdict.no .big { color: var(--red); }
+.official { margin: 4px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; }
+.official li.hit { color: #3ecf63; font-weight: 600; }
+.official li.hit::after { content: " ✓"; }
+.foot { justify-content: flex-end; }
+
+/* results */
+.result { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.result h2 { margin: 0; font-family: var(--display); font-size: 2.2rem; }
+.result.pass h2 { color: #3ecf63; }
+.result.fail h2 { color: var(--red); }
+.result .big { font-size: 1.3rem; margin: 0; }
+.result p { margin: 0; }
+.result .row { justify-content: center; margin-top: 8px; }
+.misses { display: flex; flex-direction: column; gap: 8px; }
+.miss p { margin: 4px 0; }
+.miss .you { color: var(--muted); font-style: italic; }
+
+/* study */
+.studybar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0; }
+.studybar input[type=search] { flex: 1 1 220px; }
+.studylist h3 { margin: 18px 0 6px; font-family: var(--display); letter-spacing: .5px; color: var(--gold); font-size: 1.05rem; }
+.sq { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; }
+.sq[data-miss] { border-color: rgba(229, 72, 77, .6); }
+.sq summary { cursor: pointer; font-weight: 600; }
+.sq .n { display: inline-block; min-width: 2.2em; color: var(--muted); font-weight: 400; }
+.sq .rec { float: right; font-weight: 400; font-size: .85rem; }
+.studylist.hide .sq:not([open]) .official { display: none; }
+
+.how { color: var(--muted); }
+.how summary { cursor: pointer; }
+.site-foot a { color: inherit; }
+
+@media (max-width: 600px) {
+  .modes { grid-template-columns: 1fr; }
+  .q { font-size: 1.2rem; }
+}

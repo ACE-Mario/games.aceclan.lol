@@ -79,7 +79,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
   `pictures/credits.html`), then the Pile On (`prompts.txt`). `context.py`
 
-**gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records)
+**gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/`)
 - `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
 - `spin/`: ACE Spin & Solve, wheel phrase puzzle (`puzzles.txt`). `spin.py`
 - `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
@@ -88,6 +88,10 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `punchline/`: ACE Punchline, write funny answers and vote (`prompts.txt`; ACE Custom pack saved on PC). `punchline.py`
 - `longshot/`: ACE Long Shot, most obscure right answer wins (`questions.txt`, `tools/check.py`). `longshot.py`
 - `spotlight/`: ACE Spotlight, specialist subject chair quiz (`subjects/*.txt`). `spotlight.py`
+- `civics/`: US Citizenship Test, solo practice of the 2025 naturalization civics test, no server (works offline): full test
+  of all 128 (pass 77), Interview (20, stops at 12 right / 9 wrong), 65/20, practise misses, study list. Typed answers
+  checked loosely (`civics.js` `check`) or four choices. Questions in `questions.js` (from USCIS M-1778); update the
+  "now" answers (President, VP, Speaker, Chief Justice) from uscis.gov/citizenship/testupdates when they change
 
 **cards-and-boards/**
 - `casino/`: ACE Casino, play money only: blackjack, roulette, money wheel, baccarat, craps, hold'em, slots, video
