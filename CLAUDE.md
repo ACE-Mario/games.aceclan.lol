@@ -79,7 +79,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
   `pictures/credits.html`), then the Pile On (`prompts.txt`). `context.py`
 
-**gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/`)
+**gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
 - `spin/`: ACE Spin & Solve, wheel phrase puzzle (`puzzles.txt`). `spin.py`
 - `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
@@ -92,6 +92,11 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   of all 128 (pass 77), Interview (20, stops at 12 right / 9 wrong), 65/20, practise misses, study list. Typed answers
   checked loosely (`civics.js` `check`) or four choices. Questions in `questions.js` (from USCIS M-1778); update the
   "now" answers (President, VP, Speaker, Chief Justice) from uscis.gov/citizenship/testupdates when they change
+- `aussie/`: Australian Citizenship Test, solo practice, no server (works offline; layout borrows `../civics/style.css`):
+  timed test like the real one (20 questions incl. 5 Australian values, 45 min, pass = all 5 values right + 75%),
+  every question, one booklet part, practise misses, study list. `questions.js` = 277 multiple-choice questions written
+  from the testable section of the booklet "Our Common Bond" (CC BY 4.0; no official question bank exists), each with
+  the booklet line (`ref`) that proves the answer. Every answer must be stated in the booklet
 
 **cards-and-boards/**
 - `casino/`: ACE Casino, play money only: blackjack, roulette, money wheel, baccarat, craps, hold'em, slots, video
