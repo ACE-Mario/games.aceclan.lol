@@ -66,7 +66,9 @@
     return [...rows.values()].map((r) => ({ ...r, net: r.made - r.used })).sort((a, b) => Math.max(b.made, b.used) - Math.max(a.made, a.used));
   }
 
-  let data = null, live = false, hist = [];
+  let data = null, live = false, hist = [], apiUsed = null;
+  const SAMPLE = q.has("sample");                  // ?sample: made-up test factory (3d/sample.js), no server needed
+  let sampleMod = null, sampleWorld = null;
   try { const c = JSON.parse(localStorage.getItem(KEEP) || "null"); if (c && c.at) { data = c; hist = c.history || []; } } catch (e) {}
 
   async function fetchOne(url) {
@@ -75,11 +77,16 @@
     finally { clearTimeout(t); }
   }
   async function load() {
+    if (SAMPLE) {
+      sampleMod = sampleMod || await import((ASSETS || "./") + "3d/sample.js");
+      sampleWorld = sampleWorld || sampleMod.sampleWorld();
+      data = shape(sampleMod.sampleLive(sampleWorld)); data.production = production(data.buildings, data.extractors); hist = data.history; live = true; render(); return;
+    }
     for (const url of APIS) {
       try {
         const raw = await fetchOne(url);
         if (!raw || !raw.at) continue;                 // relay answered but hasn't reached the game yet
-        data = shape(raw);
+        data = shape(raw); apiUsed = url;
         if (data.history && data.history.length) hist = data.history;
         else { hist.push([data.at, sum(data.power, "produced"), sum(data.power, "consumed"), data.players.filter((p) => p.online).length]); hist = hist.slice(-360); }
         data.history = hist;
@@ -218,7 +225,7 @@
   map.on("zoomend", () => LAYERS.forEach(([k]) => group[k].eachLayer && group[k].eachLayer((l) => l.setRadius && l.setRadius(radius()))));
 
   // ---------------- side panel ----------------
-  let tab = (location.hash.slice(1) || "overview");
+  let tab = (location.hash.slice(1) || "overview"); if (tab === "3d") tab = "overview";
   $("tabs").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     tab = b.dataset.tab; window.history.replaceState(null, "", "#" + tab); renderPanel();
@@ -228,6 +235,7 @@
 
   function render() {
     const d = data;
+    if (d) document.dispatchEvent(new CustomEvent("acesat", { detail: d }));
     const st = $("status");
     if (!d) { st.className = "status off"; st.querySelector("span").textContent = "Server offline · no data yet"; }
     else if (live) { st.className = "status ok"; st.querySelector("span").textContent = `Online · ${(d.players || []).filter((p) => p.online).length} playing · updated ${new Date(d.at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; }
@@ -362,7 +370,25 @@
     x.fillStyle = "#8f8da0"; x.font = `${10 * dpr}px Manrope`; x.fillText(`${num(max / 1.15, 0)} MW`, 4 * dpr, 12 * dpr);
   }
 
+  // ---------------- 3D: walk around the factory (3d/view3d.js, loaded only when opened) ----------------
+  let v3 = null;
+  async function open3d() {
+    if (v3) return;
+    const host = $("v3d"); host.hidden = false; document.body.classList.add("in3d");
+    const c = map.getCenter();
+    try {
+      const m = await import((ASSETS || "./") + "3d/view3d.js");
+      v3 = m.open3d({ host, assets: ASSETS, api: apiUsed || (LOCAL ? "/api/satisfactory" : APIS[0]), getLive: () => data, start: { x: c.lng * 100, y: -c.lat * 100 },
+        sample: SAMPLE && sampleWorld ? { world: sampleWorld } : null,
+        onClose: (p) => { v3 = null; host.hidden = true; document.body.classList.remove("in3d"); if (location.hash === "#3d") history.replaceState(null, "", "#" + tab); map.invalidateSize(); if (p) map.setView(LL(p), Math.max(map.getZoom(), 0.5)); } });
+      window.AceSat3D = v3; history.replaceState(null, "", "#3d");
+    } catch (e) { host.hidden = true; document.body.classList.remove("in3d"); console.error(e); alert("The 3D view couldn't start in this browser."); }
+  }
+  $("go3d").onclick = open3d;
+  map.on("dblclick", (e) => { map.setView(e.latlng, map.getZoom(), { animate: false }); open3d(); });
+  map.doubleClickZoom.disable();
+
   render();
-  load();
+  load().then(() => { if (location.hash === "#3d") open3d(); });
   setInterval(load, POLL);
 })();
