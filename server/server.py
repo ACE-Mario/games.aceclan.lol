@@ -37,6 +37,7 @@ import local_only
 import mclink
 import mcmap
 import rbxlink
+import satisfactory
 import songbank
 import wallet
 import worlds
@@ -52,6 +53,7 @@ TUNNEL_CONFIG = os.path.join(HERE, "cloudflared.yml")
 
 ALLOWED_ORIGINS = [
     "https://games.aceclan.lol", "http://games.aceclan.lol", "https://play.aceclan.lol",
+    "https://satisfactory.aceclan.lol",
     f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}",
 ]
 DISCORD_APPS = discord_auth.load(HERE)             # ACEdle and ACE Games as Discord Activities (server/discord.env)
@@ -805,6 +807,9 @@ mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES[
 from games.mcworld import link_key as _mc_key  # noqa: E402
 mcmap.register(app, log, _mc_key)
 
+# Live stats from ACE's Satisfactory server (ACE Stats mod), the admin token stays on this PC: /api/satisfactory
+satisfactory.register(app, log)
+
 # Players from the ACE Roblox experience and the Minecraft plugin, seated in normal rooms: /api/bridge/poll
 bridge.register(app, sys.modules[__name__])
 # The ACE Roblox experience in the same shared build room (/api/rbxlink/sync)
@@ -931,6 +936,8 @@ def game_asset(game_id, key):
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def site(path):
+    if request.host.split(":")[0] == "satisfactory.aceclan.lol" and not path.startswith(("shared/", "satisfactory/")):
+        path = "satisfactory/" + path              # that address is only the Satisfactory dashboard
     parts = path.split("/")
     if any(p.startswith(".") for p in parts):
         abort(404)

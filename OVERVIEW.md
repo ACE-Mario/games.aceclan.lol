@@ -48,6 +48,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/vendor/` | Bundled libs (three.js build, Socket.IO, Discord SDK, hls.js); pages in Discord can't load other sites |
 | `signin/` | Discord sign-in on the web (casino wallet, remembered, optional) |
 | `discord/` | ACE Games Discord Activity: the game picker (`hub.js`), one room per game per call |
+| `satisfactory/` | Loser Inc dashboard (Satisfactory server): power, production per minute, machines, miners, plain coordinate map. Not a game, not on the home page. Data: `server/satisfactory.py` |
 | `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page. `gamessheet/` just redirects there |
 
 ## Games (folder: what it is; client file; server rules)
@@ -178,6 +179,11 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
   `games/filecache.py`: reloads question/word files when they change.
 - `discord_auth.py`: Discord sign-in (`/api/discord/token`, web sign-in); secrets in `server/discord.env` (not git).
 - `wallet.py`: casino play money. `local_only.py`: admin routes only from the PC (Jerry). `error_report.py`: Jerry Errors tab.
+- `satisfactory.py`: `/api/satisfactory`, live stats from ACE's Satisfactory server (Apex, "Loser Inc") for the
+  `satisfactory/` dashboard. Asks the game's own HTTPS API (port 25600) for the ACE Stats mod's functions with the admin
+  token from `D:\SatisfactoryModding\acestats_token.txt` (never sent to browsers); polls only while the page is open.
+  satisfactory.aceclan.lol (tunnel host in `cloudflared.yml`) serves only `satisfactory/`. Mod source is on the PC
+  (`D:\SatisfactoryModding\SatisfactoryModLoader\Mods\AceStats`), not in this repo.
 - `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
 - `requirements.txt`: Python deps.
 - `playtest/preflight.py` + `playtest/round_bots.py`: bot test of every game in `GAMES` (join/watch, random moves,
