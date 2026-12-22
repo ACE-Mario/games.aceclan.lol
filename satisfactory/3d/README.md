@@ -49,5 +49,5 @@ and ideally gain `z`.
 ## Blueprint ghost format
 
 Same as the world shape (`buildings`, `belts`, `lifts`, `pipes`), with positions relative to the blueprint's origin.
-"Try a blueprint" loads a JSON file; `?ghost=<https url>#3d` drops one in from another page. R turns it (Shift+R
+"Try a blueprint" loads a JSON file; `?ghost=<https url>#3d` drops one in from another page, and `?ghostbp=<name>#3d` loads one from the server's blueprint library (`/api/blueprints/file`) through the blueprint site's parser (`blueprints/analyze.js` `toGhost`). R turns it (Shift+R
 by 15°), click pins it, Esc removes it, and it turns red where it would hit a building.

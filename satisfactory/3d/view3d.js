@@ -257,6 +257,21 @@ export function open3d({ host, assets, api, getLive, start, onClose, sample }) {
   $("v3file").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { startGhost(JSON.parse(await f.text())); } catch (err) { note("That file isn't a blueprint the 3D view can read."); } e.target.value = ""; };
   const q = new URLSearchParams(location.search);
   if (/^https:\/\//.test(q.get("ghost") || "")) fetch(q.get("ghost")).then((r) => r.json()).then(startGhost).catch(() => note("Couldn't load that blueprint."));
+  // ?ghostbp=<name>#3d: a blueprint straight from the server's library (/api/blueprints), read with the blueprint site's parser
+  if (q.get("ghostbp")) (async () => {
+    const name = q.get("ghostbp"), base = (api || "").replace(/\/api\/satisfactory.*$/, "");
+    const add = (src) => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.body.appendChild(s); });
+    const root = assets || "./";
+    try {
+      if (!window.AceSFP) await add(root + "../shared/vendor/satisfactory-file-parser.min.js");
+      if (!window.AceBlueprint) await add(root + "blueprints/analyze.js");
+      const get = async (ext) => { const r = await fetch(`${base}/api/blueprints/file?name=${encodeURIComponent(name)}&ext=${ext}`); if (!r.ok) throw new Error(ext); return r.arrayBuffer(); };
+      const [sbp, cfg] = await Promise.all([get("sbp"), get("sbpcfg").catch(() => null)]);
+      let game = null; try { game = await (await fetch(root + "blueprints/game.json")).json(); } catch (e) {}
+      const B = window.AceBlueprint;
+      startGhost(B.toGhost(B.analyze(window.AceSFP.parseBlueprint(name, sbp, cfg), game)));
+    } catch (e) { note(`Couldn't load the blueprint "${name}" from the server.`); }
+  })();
   function note(t) { $("v3note").hidden = false; $("v3note").textContent = t; }
 
   // ---------------- HUD ----------------
