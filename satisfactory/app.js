@@ -1,9 +1,9 @@
 // Loser Inc dashboard: live stats from ACE's Satisfactory server.
 // The PC's games server asks the Satisfactory server (with the admin token, which never comes here) and serves
-// the numbers at /api/satisfactory. On satisfactory.aceclan.lol and localhost that's this same address;
+// the numbers at /api/satisfactory. On map.aceclan.lol and localhost that's this same address;
 // on games.aceclan.lol it's play.aceclan.lol.
 (() => {
-  const SAME = ["satisfactory.aceclan.lol", "play.aceclan.lol", "localhost", "127.0.0.1"].includes(location.hostname);
+  const SAME = ["map.aceclan.lol", "satisfactory.aceclan.lol", "play.aceclan.lol", "localhost", "127.0.0.1"].includes(location.hostname);
   const API = (SAME ? "" : "https://play.aceclan.lol") + "/api/satisfactory";
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
