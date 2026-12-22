@@ -160,7 +160,20 @@
     };
   }
 
-  const api = { analyze, cls, size, KIND };
+  // The 3D factory view's blueprint ghost shape (satisfactory/3d/README.md): cm relative to the blueprint origin,
+  // base-centre positions, w/l/h along the actor's own X/Y/Z in cm.
+  function toGhost(a) {
+    return {
+      name: a.name,
+      buildings: a.blocks.map((b) => ({ cls: "Build_" + b.cls + "_C", x: b.x, y: b.y, z: b.centre ? b.z - b.s[2] * 50 : b.z, yaw: b.yaw,
+        w: b.s[0] * 100, l: b.s[1] * 100, h: b.s[2] * 100 })),
+      belts: a.belts.filter((l) => !/Lift/.test(l.cls)).map((l) => ({ tier: l.mk, pts: l.pts })),
+      lifts: a.belts.filter((l) => /Lift/.test(l.cls)).map((l) => ({ tier: l.mk, x: l.pts[0][0], y: l.pts[0][1], z: l.pts[0][2], h: l.pts[1][2] - l.pts[0][2], yaw: 0 })),
+      pipes: a.pipes.map((l) => ({ mk: l.mk, pts: l.pts })),
+    };
+  }
+
+  const api = { analyze, toGhost, cls, size, KIND };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.AceBlueprint = api;
 })(typeof window !== "undefined" ? window : globalThis);

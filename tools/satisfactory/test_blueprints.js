@@ -33,3 +33,8 @@ assert.strictEqual(a.blocks[0].kind, "structure");
 assert.deepStrictEqual(a.cost.map((c) => c.name).sort(), ["Concrete", "Iron Plate"]);
 assert.strictEqual(a.machines.length, 0);
 console.log("blueprint tests passed");
+const g = require(path.join(ROOT, "satisfactory/blueprints/analyze.js")).toGhost(load("Screw block"));
+assert.strictEqual(g.buildings.filter((b) => b.cls === "Build_ConstructorMk1_C").length, 6);
+assert(g.buildings.every((b) => b.w > 0 && b.l > 0 && b.h > 0));
+assert.strictEqual(g.belts.length, 1);
+console.log("ghost tests passed");
