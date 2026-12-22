@@ -48,7 +48,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/vendor/` | Bundled libs (three.js build, Socket.IO, Discord SDK, hls.js); pages in Discord can't load other sites |
 | `signin/` | Discord sign-in on the web (casino wallet, remembered, optional) |
 | `discord/` | ACE Games Discord Activity: the game picker (`hub.js`), one room per game per call |
-| `satisfactory/` | Loser Inc dashboard (Satisfactory server): power, production per minute, machines, miners, plain coordinate map. Not a game, not on the home page. Data: `server/satisfactory.py` |
+| `satisfactory/` | Loser Inc live map (Satisfactory server), squaremap style: full-screen Leaflet map (`shared/vendor/leaflet.*`; art = person's 8192 px in-game map as `map.jpg` + `tiles/`, © Coffee Stain) with players, trains, drones, machines, belts/rails, and a side panel with tabs (power, production, factory, storage finder, trains). `shell.html` = same page with absolute games.aceclan.lol links, embedded in the ACE Stats mod, which serves it + `/api/satisfactory` itself on Apex port 6065 (map.aceclan.lol via Cloudflare). Fallback data: `server/satisfactory.py`. Not a game, not on the home page |
 | `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page. `gamessheet/` just redirects there |
 
 ## Games (folder: what it is; client file; server rules)
@@ -182,7 +182,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `satisfactory.py`: `/api/satisfactory`, live stats from ACE's Satisfactory server (Apex, "Loser Inc") for the
   `satisfactory/` dashboard. Asks the game's own HTTPS API (port 25600) for the ACE Stats mod's functions with the admin
   token from `D:\SatisfactoryModding\acestats_token.txt` (never sent to browsers); polls only while the page is open.
-  map.aceclan.lol (tunnel host in `cloudflared.yml`) serves only `satisfactory/`. Mod source is on the PC
+  Fallback only now: map.aceclan.lol points at Apex (the mod's own web server on 6065), not this tunnel host. Mod source is on the PC
   (`D:\SatisfactoryModding\SatisfactoryModLoader\Mods\AceStats`), not in this repo.
 - `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
 - `requirements.txt`: Python deps.

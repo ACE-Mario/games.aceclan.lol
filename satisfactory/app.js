@@ -1,415 +1,368 @@
-// Loser Inc dashboard: live stats from ACE's Satisfactory server.
-// The PC's games server asks the Satisfactory server (with the admin token, which never comes here) and serves
-// the numbers at /api/satisfactory. On map.aceclan.lol and localhost that's this same address;
-// on games.aceclan.lol it's play.aceclan.lol.
+// Loser Inc: live map of ACE's Satisfactory server, squaremap style.
+// The ACE Stats mod (on the server) serves a snapshot at /api/satisfactory on map.aceclan.lol (Apex port 6065).
+// On games.aceclan.lol we read that address; the PC relay (play.aceclan.lol/api/satisfactory) is the fallback.
+// The last snapshot is kept in localStorage, so the page still shows the factory while the server is off.
 (() => {
-  const SAME = ["map.aceclan.lol", "satisfactory.aceclan.lol", "play.aceclan.lol", "localhost", "127.0.0.1"].includes(location.hostname);
-  const API = (SAME ? "" : "https://play.aceclan.lol") + "/api/satisfactory";
+  "use strict";
+  const HOST = location.hostname;
+  const LOCAL = ["localhost", "127.0.0.1"].includes(HOST);
+  const ASSETS = HOST === "games.aceclan.lol" || LOCAL ? "" : "https://games.aceclan.lol/satisfactory/";
+  const q = new URLSearchParams(location.search);
+  const APIS = q.get("api") ? [q.get("api")]
+    : LOCAL ? ["/api/satisfactory"]
+    : HOST === "games.aceclan.lol" ? ["https://map.aceclan.lol/api/satisfactory", "https://play.aceclan.lol/api/satisfactory"]
+    : ["/api/satisfactory", "https://play.aceclan.lol/api/satisfactory"];
+  const POLL = 10000;
+  const KEEP = "ace-satisfactory-last";
+
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const num = (n, d = 1) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d }));
   const mw = (n) => num(n, 1) + " MW";
-  let data = null;
-  let tab = location.hash.slice(1) || "overview";
+  const sum = (l, k) => (l || []).reduce((a, x) => a + (+x[k] || 0), 0);
+  const empty = (t) => `<div class="empty">${t}</div>`;
+  const cargo = (c) => (c || []).map((i) => `${num(i.count, 0)} ${esc(i.item)}`).join(", ");
+  const ago = (s) => { s = Math.max(0, Date.now() / 1000 - s); return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 172800 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+  const hours = (s) => { if (s == null) return "–"; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; };
 
-  // ---- tabs ----
-  function show(name) {
-    tab = document.querySelector(`[data-panel="${name}"]`) ? name : "overview";
-    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-    document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
-    if (data) draw();
+  // ---------------- data: accept the mod's raw snapshot or the PC relay's shaped one ----------------
+  const g = (o, k) => (o ? o[k] ?? o[k[0].toUpperCase() + k.slice(1)] : undefined);
+  const arr = (v, k) => { if (v && !Array.isArray(v) && typeof v === "object") v = g(v, k); return Array.isArray(v) ? v : []; };
+  function shape(r) {
+    if (Array.isArray(r.buildings)) return r;                       // already shaped by the PC relay
+    const st = g(r.state, "serverGameState") || r.state || {};
+    const veh = r.vehicles || {};
+    const sinkRaw = g(r.sink, "sink") || r.sink || {};
+    const storeRaw = r.storage && (g(r.storage, "items") || r.storage);
+    const buildings = arr(r.factory, "buildings").map((b) => ({ ...b, inputs: b.inputs || [], outputs: b.outputs || [] }));
+    const extractors = arr(r.extractors, "extractors");
+    const d = {
+      at: r.at, history: r.history || [],
+      server: { name: st.activeSessionName, players: st.numConnectedPlayers, techTier: st.techTier, tickRate: st.averageTickRate,
+        playedSeconds: st.totalGameDuration, running: st.isGameRunning, paused: st.isGamePaused, phase: st.gamePhase, schematic: st.activeSchematic },
+      power: arr(r.power, "circuits").map((c) => ({ id: g(c, "id"), produced: g(c, "powerProduced"), consumed: g(c, "powerConsumed"),
+        capacity: g(c, "powerProductionCapacity"), maxUse: g(c, "maximumPowerConsumption"), battery: g(c, "batteryPowerInput") })),
+      storage: storeRaw && typeof storeRaw === "object" && !Array.isArray(storeRaw) ? storeRaw : {},
+      sink: { coupons: g(sinkRaw, "coupons"), pointsToNextCoupon: g(sinkRaw, "pointsToNextCoupon") },
+      players: arr(r.players, "players").map((p) => ({ name: g(p, "name"), online: !!(p.bOnline ?? p.online), x: g(p, "x"), y: g(p, "y") })),
+      trains: arr(r.trains, "trains"),
+      buildings, extractors,
+      generators: arr(r.generators, "generators"),
+      containers: r.containers == null ? null : arr(r.containers, "containers"),
+      vehicles: arr(veh, "vehicles"), drones: arr(veh, "drones"), stations: arr(veh, "stations"),
+      logistics: r.logistics || null,
+    };
+    d.production = production(buildings, extractors);
+    return d;
   }
-  $("tabs").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (b) { history.replaceState(null, "", "#" + b.dataset.tab); show(b.dataset.tab); }
-  });
-  $("prod-q").addEventListener("input", () => data && drawProduction());
-  $("b-filter").addEventListener("change", () => data && drawBuildings());
+  function production(buildings, extractors) {
+    const rows = new Map();
+    const row = (i) => { if (!rows.has(i)) rows.set(i, { item: i, made: 0, used: 0 }); return rows.get(i); };
+    buildings.filter((b) => b.producing).forEach((b) => {
+      b.outputs.forEach((o) => (row(o.item).made += +o.perMin || 0));
+      b.inputs.forEach((o) => (row(o.item).used += +o.perMin || 0));
+    });
+    extractors.filter((e) => e.producing && e.resource).forEach((e) => (row(e.resource).made += +e.perMin || 0));
+    return [...rows.values()].map((r) => ({ ...r, net: r.made - r.used })).sort((a, b) => Math.max(b.made, b.used) - Math.max(a.made, a.used));
+  }
 
-  // ---- loading ----
+  let data = null, live = false, hist = [];
+  try { const c = JSON.parse(localStorage.getItem(KEEP) || "null"); if (c && c.at) { data = c; hist = c.history || []; } } catch (e) {}
+
+  async function fetchOne(url) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+    try { const r = await fetch(url, { cache: "no-store", signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    finally { clearTimeout(t); }
+  }
   async function load() {
-    try {
-      const r = await fetch(API, { cache: "no-store" });
-      data = await r.json();
-    } catch (e) {
-      data = data || null;
-      setStatus(false, "Can't reach the stats right now (the ACE PC may be off).");
-      return;
+    for (const url of APIS) {
+      try {
+        const raw = await fetchOne(url);
+        if (!raw || !raw.at) continue;                 // relay answered but hasn't reached the game yet
+        data = shape(raw);
+        if (data.history && data.history.length) hist = data.history;
+        else { hist.push([data.at, sum(data.power, "produced"), sum(data.power, "consumed"), data.players.filter((p) => p.online).length]); hist = hist.slice(-360); }
+        data.history = hist;
+        live = Date.now() / 1000 - data.at < 90;
+        try { localStorage.setItem(KEEP, JSON.stringify(data)); } catch (e) {}
+        render();
+        return;
+      } catch (e) { /* try the next address */ }
     }
-    draw();
+    live = false;
+    render();
   }
 
-  function setStatus(ok, text) {
-    $("status").innerHTML = `<span class="dot ${ok ? "ok" : "bad"}"></span> ${esc(text)}`;
-  }
+  // ---------------- map ----------------
+  // Unreal units are cm; the map works in metres with north up (lat = -y).
+  const LL = (p) => L.latLng(-p.y / 100, p.x / 100);
+  const WORLD = L.latLngBounds([[-3750, -3246.98832], [3750, 4253.01832]]);
+  const map = L.map("map", { crs: L.CRS.Simple, minZoom: -3.5, maxZoom: 3, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 90,
+    zoomControl: false, attributionControl: false, preferCanvas: true, maxBounds: WORLD.pad(0.25), maxBoundsViscosity: 0.8 });
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  const PAD = () => (innerWidth > 720 && !$("side").classList.contains("folded") ? { paddingTopLeft: [400, 10], paddingBottomRight: [190, 10] } : { paddingBottomRight: [0, innerHeight * 0.45] });
+  map.fitBounds(WORLD, PAD());
+  // map art: one 4096 px picture for the whole world, plus 16 sharper 2048 px tiles (8192 px in all) once zoomed in
+  const art = L.layerGroup().addTo(map);
+  L.imageOverlay(ASSETS + "map.jpg", WORLD, { interactive: false }).addTo(art);
+  const sharp = L.layerGroup();
+  const sw = WORLD.getSouthWest(), ne = WORLD.getNorthEast(), tw = (ne.lng - sw.lng) / 4, th = (ne.lat - sw.lat) / 4;
+  for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++)
+    L.imageOverlay(ASSETS + `tiles/${tx}_${ty}.jpg`, [[ne.lat - (ty + 1) * th, sw.lng + tx * tw], [ne.lat - ty * th, sw.lng + (tx + 1) * tw]], { interactive: false }).addTo(sharp);
+  const sharpen = () => { const want = map.getZoom() > -1.25; if (want && !art.hasLayer(sharp)) art.addLayer(sharp); else if (!want && art.hasLayer(sharp)) art.removeLayer(sharp); };
+  map.on("zoomend", sharpen);
 
-  function hours(s) {
-    if (s == null) return "–";
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-    return h ? `${h}h ${m}m` : `${m}m`;
+  const C = { belts: "#ffb347", pipes: "#4dabf7", rails: "#dcdce6", buildings: "#9b8cff", generators: "#ffc94d", extractors: "#51cf66",
+    containers: "#e8a46a", stations: "#f783ac", vehicles: "#a9e34b", drones: "#38d9a9", trains: "#4ea8ff", players: "#ff4f5e" };
+  const LAYERS = [
+    ["art", "Map art"], ["players", "Pioneers"], ["trains", "Trains"], ["drones", "Drones"], ["vehicles", "Vehicles"],
+    ["buildings", "Machines"], ["generators", "Power"], ["extractors", "Miners"], ["containers", "Storage"], ["stations", "Stations"],
+    ["belts", "Belts"], ["pipes", "Pipes"], ["rails", "Rails"],
+  ];
+  const group = {}; LAYERS.forEach(([k]) => (group[k] = k === "art" ? art : L.layerGroup().addTo(map)));
+  const hl = L.layerGroup().addTo(map);
+  const off = JSON.parse(localStorage.getItem("ace-satisfactory-layers") || '["pipes"]');
+  off.forEach((k) => group[k] && map.removeLayer(group[k]));
+  function drawLayerPanel() {
+    const count = { players: (data?.players || []).filter((p) => p.online).length, trains: data?.trains?.length, drones: data?.drones?.length,
+      vehicles: data?.vehicles?.length, buildings: data?.buildings?.length, generators: data?.generators?.length, extractors: data?.extractors?.length,
+      containers: data?.containers?.length, stations: data?.stations?.length, belts: data?.logistics?.belts?.length, pipes: data?.logistics?.pipes?.length,
+      rails: data?.logistics?.rails?.length };
+    $("layers").innerHTML = `<button class="ttl" id="ltoggle">Layers <span>${$("layers").classList.contains("shut") ? "▸" : "▾"}</span></button>` + LAYERS.map(([k, n]) =>
+      `<label><input type="checkbox" data-l="${k}" ${map.hasLayer(group[k]) ? "checked" : ""}><span class="sw" style="background:${C[k] || "linear-gradient(135deg,#6b8f5a,#a08a5a)"}"></span>${n}<span class="n">${count[k] ? num(count[k], 0) : ""}</span></label>`).join("");
   }
+  if (innerWidth <= 720) $("layers").classList.add("shut");
+  $("layers").addEventListener("click", (e) => { if (e.target.closest("#ltoggle")) { $("layers").classList.toggle("shut"); drawLayerPanel(); } });
+  $("layers").addEventListener("change", (e) => {
+    const k = e.target.dataset.l; if (!k) return;
+    e.target.checked ? map.addLayer(group[k]) : map.removeLayer(group[k]);
+    localStorage.setItem("ace-satisfactory-layers", JSON.stringify(LAYERS.map(([k]) => k).filter((k) => !map.hasLayer(group[k]))));
+  });
+  map.on("mousemove", (e) => { $("coords").textContent = `X ${num(e.latlng.lng, 0)} m · Y ${num(-e.latlng.lat, 0)} m`; });
+  map.on("mouseout", () => ($("coords").textContent = "Scroll to zoom · drag to move"));
+  $("coords").textContent = "Scroll to zoom · drag to move";
 
-  function draw() {
-    const d = data;
-    if (!d) return;
-    const s = d.server || {};
-    if (!d.at) {
-      setStatus(false, d.error ? "Waiting for the server: " + d.error : "Asking the server…");
+  const pop = (html) => ({ html, opts: { closeButton: true, autoPan: true, maxWidth: 280 } });
+  const radius = () => Math.max(2.5, Math.min(7, 3 + map.getZoom() * 1.3));
+  function dots(layer, list, info) {
+    group[layer].clearLayers();
+    (list || []).forEach((p) => {
+      if (p.x == null) return;
+      const m = L.circleMarker(LL(p), { radius: radius(), color: "#0b0b10", weight: 1, fillColor: C[layer], fillOpacity: .95 });
+      const pp = pop(info(p)); m.bindPopup(pp.html, pp.opts); m.addTo(group[layer]);
+    });
+  }
+  function lines(layer, list, w) {
+    group[layer].clearLayers();
+    const all = (list || []).map((l) => {
+      const f = l.pts ? l.pts.flat() : [l.x0, l.y0, l.x1, l.y1]; const out = [];
+      for (let i = 0; i + 1 < f.length; i += 2) out.push(LL({ x: f[i], y: f[i + 1] }));
+      return out;
+    }).filter((l) => l.length > 1);
+    if (all.length) L.polyline(all, { color: C[layer], weight: w, opacity: .85, interactive: false, lineCap: "round" }).addTo(group[layer]);
+  }
+  // movers (players, trains, drones, vehicles) glide between snapshots
+  const movers = new Map();
+  function mover(layer, key, p, icon, html) {
+    let m = movers.get(layer + key);
+    const to = LL(p);
+    if (!m) {
+      m = { mk: L.marker(to, { icon, keyboard: false, riseOnHover: true }), from: to, to, t: performance.now() };
+      m.mk.bindPopup(html, { maxWidth: 280 }); movers.set(layer + key, m);
     } else {
-      const old = Date.now() / 1000 - d.at > 60;
-      const on = (d.players || []).filter((p) => p.online).length;
-      setStatus(!old && s.running !== false,
-        old ? "Last seen " + new Date(d.at * 1000).toLocaleTimeString() : `Online · ${on} playing`);
+      m.from = m.mk.getLatLng(); m.to = to; m.t = performance.now(); m.mk.setIcon(icon); m.mk.setPopupContent(html);
     }
-    if (s.name) { $("name").textContent = s.name; document.title = s.name + " · ACE Satisfactory"; }
-    $("facts").innerHTML = [
-      ["Tier", s.techTier ?? "–"],
-      ["Played", hours(s.playedSeconds)],
-      ["Tick rate", s.tickRate ? num(s.tickRate, 1) + "/s" : "–"],
-      ["Machines", (d.buildings || []).length],
-      ["Power use", mw(total(d.power, "consumed"))],
-    ].map(([k, v]) => `<div class="fact"><b>${esc(v)}</b><span>${k}</span></div>`).join("");
-    $("age").textContent = d.at ? "Updated " + new Date(d.at * 1000).toLocaleTimeString() + "." : "";
-    if (tab === "overview") drawOverview();
-    if (tab === "production") drawProduction();
-    if (tab === "power") drawPower();
-    if (tab === "buildings") drawBuildings();
-    if (tab === "resources") drawResources();
-    if (tab === "storage") drawStorage();
-    if (tab === "trains") drawTrains();
-    if (tab === "map") drawMap();
+    m.seen = true; m.layer = layer;
+    if (!group[layer].hasLayer(m.mk)) m.mk.addTo(group[layer]);
   }
+  function sweep() { movers.forEach((m, k) => { if (!m.seen) { group[m.layer].removeLayer(m.mk); movers.delete(k); } m.seen = false; }); }
+  (function glide() {
+    const now = performance.now();
+    movers.forEach((m) => { const k = Math.min(1, (now - m.t) / POLL); if (k < 1 || !m.mk.getLatLng().equals(m.to)) m.mk.setLatLng(L.latLng(m.from.lat + (m.to.lat - m.from.lat) * k, m.from.lng + (m.to.lng - m.from.lng) * k)); });
+    requestAnimationFrame(glide);
+  })();
+  const stopsHtml = (t) => `<div class="stops">${(t.stops || []).map((s, i) => `<span class="${i === t.currentStop ? "now" : ""}">${esc(s.station || s)}</span>`).join("")}</div>`;
 
-  const total = (list, k) => (list || []).reduce((a, c) => a + (c[k] || 0), 0);
-  const empty = (t) => `<p class="empty">${t}</p>`;
+  let fitted = false;
+  function drawMap() {
+    if (!data) return;
+    const lg = data.logistics || {};
+    lines("rails", lg.rails, 4); lines("pipes", lg.pipes, 3); lines("belts", lg.belts, 3);
+    dots("buildings", data.buildings, (b) => `<b>${esc(b.name)}</b><div class="sub">${esc(b.recipe || "No recipe set")}</div>${b.producing ? '<span class="tag ok">working</span>' : '<span class="tag bad">idle</span>'} ${num((b.potential || 0) * 100, 0)}% clock` +
+      (b.outputs.length ? `<div>Makes ${b.outputs.map((o) => `${num(o.perMin)} ${esc(o.item)}/min`).join(", ")}</div>` : ""));
+    dots("generators", data.generators, (x) => `<b>${esc(x.name)}</b><div class="sub">${esc(x.fuel || "")}</div>${mw(x.powerMW)} of ${mw(x.maxMW)}`);
+    dots("extractors", data.extractors, (x) => `<b>${esc(x.name)}</b><div class="sub">${esc(x.resource || "")} · ${esc(x.purity || "?")} node</div>${num(x.perMin)}/min ${x.producing ? '<span class="tag ok">running</span>' : '<span class="tag bad">stopped</span>'}`);
+    dots("containers", data.containers, (x) => `<b>${esc(x.name)}</b><div class="sub">${x.used ?? "–"}/${x.slots ?? "–"} slots</div>${cargo(x.items) || "Empty"}`);
+    dots("stations", data.stations, (x) => `<b>${esc(x.name)}</b><div class="sub">${esc(x.kind)} station</div>${cargo(x.cargo)}`);
+    (data.players || []).forEach((p) => p.x != null && mover("players", p.name, p,
+      L.divIcon({ className: "", html: `<div class="pin ${p.online ? "" : "off"}"><div class="dot"></div><div class="lbl">${esc(p.name)}</div></div>`, iconSize: [12, 12], iconAnchor: [6, 6] }),
+      `<b>${esc(p.name)}</b><div class="sub">${p.online ? "Online now" : "Offline · last spot"}</div>`));
+    (data.trains || []).forEach((t, i) => t.x != null && mover("trains", t.name || i, t,
+      L.divIcon({ className: "", html: `<div class="mover"><div class="body">T</div><div class="lbl">${esc(t.name || "")}</div></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+      `<b>${esc(t.name || "Train")}</b><div class="sub">${num(Math.abs(t.speed || 0), 0)} km/h · ${esc(t.status || "")}</div>${stopsHtml(t)}${cargo(t.cargo) || "Empty"}`));
+    (data.drones || []).forEach((d, i) => d.x != null && mover("drones", i, d,
+      L.divIcon({ className: "", html: `<div class="mover drone"><div class="body">D</div></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+      `<b>Drone</b><div class="sub">${esc(d.home || "?")} → ${esc(d.destination || "–")}</div>${cargo(d.cargo) || "Empty"}`));
+    (data.vehicles || []).forEach((v, i) => v.x != null && mover("vehicles", (v.name || "") + i, v,
+      L.divIcon({ className: "", html: `<div class="mover vehicle"><div class="body">V</div></div>`, iconSize: [18, 18], iconAnchor: [9, 9] }),
+      `<b>${esc(v.name || "Vehicle")}</b><div class="sub">${num(v.speed, 0)} km/h${v.selfDriving ? " · self-driving" : ""}</div>`));
+    sweep();
+    drawHighlights();
+    drawLayerPanel();
+    if (!fitted) {
+      fitted = true;
+      const pts = [...(data.buildings || []), ...(data.extractors || []), ...(data.players || [])].filter((p) => p.x != null).map(LL);
+      if (pts.length) map.flyToBounds(L.latLngBounds(pts).pad(0.6), { ...PAD(), maxZoom: -0.75, duration: 1.2 });
+    }
+  }
+  map.on("zoomend", () => LAYERS.forEach(([k]) => group[k].eachLayer && group[k].eachLayer((l) => l.setRadius && l.setRadius(radius()))));
 
+  // ---------------- side panel ----------------
+  let tab = (location.hash.slice(1) || "overview");
+  $("tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    tab = b.dataset.tab; window.history.replaceState(null, "", "#" + tab); renderPanel();
+  });
+  $("fold").onclick = () => { $("side").classList.add("folded"); $("unfold").hidden = false; };
+  $("unfold").onclick = () => { $("side").classList.remove("folded"); $("unfold").hidden = true; };
+
+  function render() {
+    const d = data;
+    const st = $("status");
+    if (!d) { st.className = "status off"; st.querySelector("span").textContent = "Server offline · no data yet"; }
+    else if (live) { st.className = "status ok"; st.querySelector("span").textContent = `Online · ${(d.players || []).filter((p) => p.online).length} playing · updated ${new Date(d.at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; }
+    else { st.className = "status off"; st.querySelector("span").textContent = `Offline · showing the factory from ${ago(d.at)}`; }
+    if (d?.server?.name) { $("name").textContent = d.server.name; document.title = d.server.name + " · ACE Satisfactory map"; }
+    const s = d?.server || {};
+    const use = sum(d?.power, "consumed"), cap = sum(d?.power, "capacity");
+    $("kpis").innerHTML = [
+      [d?.power?.length ? `${num(use, 0)} / ${num(cap, 0)} MW` : "No grid", "Power used", d?.power?.length ? meter(use, cap) : ""],
+      [`${(d?.players || []).filter((p) => p.online).length}`, "Pioneers online", ""],
+      [num((d?.buildings || []).length, 0), "Machines", ""],
+      [s.techTier != null ? `Tier ${s.techTier}` : "–", s.playedSeconds != null ? hours(s.playedSeconds) + " played" : "Progress", ""],
+    ].map(([v, k, x]) => `<div class="kpi"><b>${v}</b><span>${k}</span>${x}</div>`).join("");
+    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    renderPanel();
+    drawMap();
+    drawLayerPanel();
+  }
   function meter(used, cap) {
     const p = cap ? Math.min(100, (used / cap) * 100) : 0;
     return `<div class="meter"><i class="${p > 95 ? "bad" : p > 80 ? "warn" : ""}" style="width:${p}%"></i></div>`;
   }
+  const focus = (p) => p && p.x != null && map.flyTo(LL(p), Math.max(map.getZoom(), 1), { duration: .8 });
 
-  // ---- overview ----
-  function drawOverview() {
-    const d = data;
-    const prod = total(d.power, "produced"), use = total(d.power, "consumed"), cap = total(d.power, "capacity");
-    $("ov-power").innerHTML = d.power && d.power.length
-      ? `<div class="big">${mw(use)} <small>used of ${mw(cap)}</small></div>${meter(use, cap)}<div class="note">Making ${mw(prod)} across ${d.power.length} grid${d.power.length > 1 ? "s" : ""}</div>`
-      : empty("No power grid yet.");
-    chart($("ov-chart"), d.history || []);
-    $("ov-players").innerHTML = (d.players || []).length
-      ? d.players.slice().sort((a, b) => b.online - a.online).map((p) =>
-        `<div class="row"><span>${esc(p.name)}</span><span class="tag ${p.online ? "ok" : ""}">${p.online ? "online" : "offline"}</span></div>`).join("")
-      : empty("Nobody has joined yet.");
-    const top = (d.production || []).slice(0, 6);
-    $("ov-prod").innerHTML = top.length
-      ? top.map((r) => `<div class="row"><span>${esc(r.item)}</span><span>${num(r.made)}/min</span></div>`).join("")
-      : empty(d.buildings ? "No machines running." : "Needs ACE Stats 1.1 on the server.");
+  function renderPanel() {
+    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+    const d = data, P = $("panel");
+    if (!d) { P.innerHTML = empty("Nothing from the server yet. The map is ready; the factory appears here once the server answers."); return; }
+    ({ overview, production: prod, power, factory, storage, trains }[tab] || overview)(d, P);
+  }
+  function overview(d, P) {
+    const on = (d.players || []).filter((p) => p.online), offl = (d.players || []).filter((p) => !p.online);
     const sk = d.sink || {};
-    $("ov-sink").innerHTML = `<div class="big">${num(sk.coupons, 0)} <small>coupons to spend</small></div><div class="note">${num(sk.pointsToNextCoupon, 0)} points to the next one</div>`;
-    const items = Object.entries(d.storage || {});
-    $("ov-storage").innerHTML = items.length
-      ? items.slice(0, 8).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span>${num(v, 0)}</span></div>`).join("")
-      : empty("Nothing uploaded yet.");
-    $("ov-trains").innerHTML = (d.trains || []).length
-      ? d.trains.map((t) => `<div class="row"><span>${esc(t.name || "Train")}</span><span>${t.speed != null ? num(Math.abs(t.speed), 0) + " km/h" : ""}</span></div>`).join("")
-      : empty("No trains yet.");
+    P.innerHTML = `<h3>Pioneers</h3>` + ((d.players || []).length ? [...on, ...offl].map((p, i) =>
+        `<div class="row click" data-p="${i}"><span>${esc(p.name)}</span><span class="tag ${p.online ? "ok" : ""}">${p.online ? "online" : "offline"}</span></div>`).join("") : empty("Nobody has joined yet."))
+      + `<h3>Power, last hour</h3>` + (hist.length > 1 ? `<canvas class="chart" id="ch"></canvas><div class="legend2"><span><i style="background:#ffc94d"></i>Made</span><span><i style="background:#51cf66"></i>Used</span></div>` : empty(d.power.length ? "The chart fills in as the page stays open." : "No power grid yet."))
+      + `<h3>Top production</h3>` + (d.production.length ? d.production.slice(0, 6).map((r) => `<div class="row"><span>${esc(r.item)}</span><span class="r">${num(r.made)}/min</span></div>`).join("") : empty("No machines running yet."))
+      + `<h3>AWESOME Sink</h3><div class="row"><span>Coupons to spend</span><span class="r">${num(sk.coupons, 0)}</span></div><div class="row"><span>Points to the next</span><span class="r">${num(sk.pointsToNextCoupon, 0)}</span></div>`
+      + `<h3>Everything built</h3>` + builtList(d, 8);
+    const list = [...on, ...offl];
+    P.querySelectorAll("[data-p]").forEach((r) => (r.onclick = () => focus(list[+r.dataset.p])));
+    chart($("ch"));
   }
-
-  // ---- production ----
-  function drawProduction() {
-    const q = $("prod-q").value.trim().toLowerCase();
-    const rows = (data.production || []).filter((r) => !q || r.item.toLowerCase().includes(q));
-    $("prod").innerHTML = !data.buildings ? `<tr><td>${empty("Needs ACE Stats 1.1 on the server.")}</td></tr>` : rows.length
-      ? `<tr><th>Item</th><th class="n">Made</th><th class="n">Used</th><th class="n">Spare</th></tr>` +
-        rows.map((r) => `<tr><td>${esc(r.item)}</td><td class="n">${num(r.made)}</td><td class="n">${num(r.used)}</td>` +
-          `<td class="n ${r.net < -0.01 ? "neg" : r.net > 0.01 ? "pos" : ""}">${r.net > 0 ? "+" : ""}${num(r.net)}</td></tr>`).join("")
-      : `<tr><td>${empty("Nothing being made right now.")}</td></tr>`;
+  function builtList(d, n) {
+    const c = Object.entries(d.logistics?.counts || {}).sort((a, b) => b[1] - a[1]);
+    return c.length ? c.slice(0, n).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span class="r">${num(v, 0)}</span></div>`).join("") : empty("Nothing built yet.");
   }
-
-  // ---- power ----
-  function drawPower() {
-    chart($("pw-chart"), data.history || []);
-    const c = data.power || [];
-    $("circuits").innerHTML = c.length
-      ? `<tr><th>Grid</th><th class="n">Making</th><th class="n">Using</th><th class="n">Capacity</th><th class="n">Max use</th><th class="n">Battery in</th></tr>` +
-        c.map((g) => `<tr><td>#${esc(g.id)}</td><td class="n">${mw(g.produced)}</td><td class="n">${mw(g.consumed)}</td><td class="n">${mw(g.capacity)}</td>` +
-          `<td class="n ${g.maxUse > g.capacity ? "neg" : ""}">${mw(g.maxUse)}</td><td class="n">${mw(g.battery)}</td></tr>`).join("")
-      : `<tr><td>${empty("No power grid yet.")}</td></tr>`;
-    const gens = group(data.generators || [], (g) => g.name + "|" + (g.fuel || ""));
-    $("gens").innerHTML = gens.length
-      ? `<tr><th>Generator</th><th>Fuel</th><th class="n">Count</th><th class="n">Running</th><th class="n">Making</th><th class="n">Max</th></tr>` +
-        gens.map(([, l]) => `<tr><td>${esc(l[0].name)}</td><td>${esc(l[0].fuel || "–")}</td><td class="n">${l.length}</td>` +
-          `<td class="n">${l.filter((g) => g.producing).length}</td><td class="n">${mw(total(l, "powerMW"))}</td><td class="n">${mw(total(l, "maxMW"))}</td></tr>`).join("")
-      : `<tr><td>${empty(data.generators ? "No generators yet." : "Needs ACE Stats 1.1 on the server.")}</td></tr>`;
-  }
-
-  function group(list, key) {
-    const m = new Map();
-    list.forEach((x) => { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
-    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
-  }
-
-  // ---- buildings ----
-  function drawBuildings() {
-    const all = data.buildings || [];
-    const f = $("b-filter").value;
-    const list = all.filter((b) => !f || (f === "idle" ? !b.producing || b.paused : b.producing && !b.paused));
-    const g = group(list, (b) => b.name);
-    $("bsum").innerHTML = g.length
-      ? `<tr><th>Machine</th><th class="n">Count</th><th class="n">Working</th><th class="n">Idle</th><th class="n">Avg. efficiency</th></tr>` +
-        g.map(([n, l]) => {
-          const w = l.filter((b) => b.producing && !b.paused).length;
-          const eff = l.reduce((a, b) => a + (b.productivity || 0), 0) / l.length;
-          return `<tr><td>${esc(n)}</td><td class="n">${l.length}</td><td class="n">${w}</td><td class="n ${l.length - w ? "neg" : ""}">${l.length - w}</td><td class="n">${num(eff * 100, 0)}%</td></tr>`;
-        }).join("")
-      : `<tr><td>${empty(data.buildings ? "No machines here." : "Needs ACE Stats 1.1 on the server.")}</td></tr>`;
-    const counts = Object.entries((data.logistics || {}).counts || {}).sort((a, b) => b[1] - a[1]);
-    if (counts.length) $("bsum").innerHTML += `<tr><th colspan="5">Everything built</th></tr>` + counts.map(([n, c]) => `<tr><td>${esc(n)}</td><td class="n">${num(c, 0)}</td><td colspan="3"></td></tr>`).join("");
-    $("blist").innerHTML = list.length
-      ? `<tr><th>Machine</th><th>Recipe</th><th>State</th><th class="n">Clock</th><th>Makes</th></tr>` +
-        list.slice(0, 500).map((b) => `<tr><td>${esc(b.name)}</td><td>${esc(b.recipe || "–")}</td>` +
-          `<td><span class="tag ${b.paused ? "bad" : b.producing ? "ok" : "bad"}">${b.paused ? "paused" : b.producing ? "working" : b.recipe ? "idle" : "no recipe"}</span></td>` +
-          `<td class="n">${num((b.potential || 0) * 100, 0)}%</td><td>${b.outputs.map((o) => `${num(o.perMin)} ${esc(o.item)}`).join(", ")}</td></tr>`).join("")
-      : "";
-  }
-
-  // ---- resources ----
-  function drawResources() {
-    const ex = data.extractors || [];
-    const g = group(ex, (e) => e.resource || "?");
-    $("res").innerHTML = g.length
-      ? `<tr><th>Resource</th><th class="n">Per minute</th><th class="n">Miners</th><th class="n">Pure</th><th class="n">Normal</th><th class="n">Impure</th></tr>` +
-        g.map(([r, l]) => `<tr><td>${esc(r)}</td><td class="n">${num(total(l.filter((e) => e.producing), "perMin"))}</td><td class="n">${l.length}</td>` +
-          ["Pure", "Normal", "Impure"].map((p) => `<td class="n">${l.filter((e) => e.purity === p).length || ""}</td>`).join("") + `</tr>`).join("")
-      : `<tr><td>${empty(data.extractors ? "No miners yet." : "Needs ACE Stats 1.1 on the server.")}</td></tr>`;
-    $("miners").innerHTML = ex.length
-      ? `<tr><th>Building</th><th>Resource</th><th>Node</th><th class="n">Per minute</th><th>State</th></tr>` +
-        ex.map((e) => `<tr><td>${esc(e.name)}</td><td>${esc(e.resource)}</td><td>${esc(e.purity || "–")}</td><td class="n">${num(e.perMin)}</td>` +
-          `<td><span class="tag ${e.producing ? "ok" : "bad"}">${e.producing ? "running" : "stopped"}</span></td></tr>`).join("")
-      : "";
-  }
-
-  // ---- chart: power over the last hour ----
-  function chart(cv, h) {
-    const W = (cv.width = cv.clientWidth * devicePixelRatio), H = (cv.height = (+cv.getAttribute("height")) * devicePixelRatio);
-    const x = cv.getContext("2d");
-    x.clearRect(0, 0, W, H);
-    if (h.length < 2) return;
-    const max = Math.max(1, ...h.map((r) => Math.max(r[1], r[2]))) * 1.1;
-    const t0 = h[0][0], t1 = h[h.length - 1][0] || t0 + 1;
-    const line = (i, col) => {
-      x.beginPath();
-      h.forEach((r, j) => {
-        const px = ((r[0] - t0) / (t1 - t0 || 1)) * W, py = H - (r[i] / max) * (H - 6) - 3;
-        j ? x.lineTo(px, py) : x.moveTo(px, py);
-      });
-      x.strokeStyle = col; x.lineWidth = 2 * devicePixelRatio; x.stroke();
+  function prod(d, P) {
+    P.innerHTML = `<input class="q" id="pq" placeholder="Find an item">
+      <p class="note">Items per minute from every running machine and miner. Red means more is used than made.</p><div id="pt"></div>`;
+    const draw = () => {
+      const f = $("pq").value.trim().toLowerCase(), rows = d.production.filter((r) => !f || r.item.toLowerCase().includes(f));
+      $("pt").innerHTML = rows.length ? `<table class="t"><tr><th>Item</th><th class="n">Made</th><th class="n">Used</th><th class="n">Spare</th></tr>` +
+        rows.map((r) => `<tr><td>${esc(r.item)}</td><td class="n">${num(r.made)}</td><td class="n">${num(r.used)}</td><td class="n ${r.net < -0.01 ? "neg" : r.net > 0.01 ? "pos" : ""}">${r.net > 0 ? "+" : ""}${num(r.net)}</td></tr>`).join("") + `</table>`
+        : empty(d.buildings.length ? "Nothing matches." : "Nothing is being made yet. Set a recipe on a machine and it shows up here.");
     };
-    line(1, "#e0b354");
-    line(2, "#45c58a");
-    x.fillStyle = "#8f8da0"; x.font = `${11 * devicePixelRatio}px Manrope`;
-    x.fillText(`${num(max / 1.1, 0)} MW`, 4, 12 * devicePixelRatio);
+    $("pq").oninput = draw; draw();
   }
-
-  // ---- storage ----
-  const cargoText = (c) => (c || []).map((i) => `${num(i.count, 0)} ${esc(i.item)}`).join(", ");
-  function holders(q) {
-    q = q.toLowerCase();
-    const out = [];
-    (data.containers || []).forEach((c) => (c.items || []).forEach((i) => { if (i.item.toLowerCase().includes(q)) out.push({ where: c.name, kind: "box", x: c.x, y: c.y, item: i.item, count: i.count }); }));
-    (data.stations || []).forEach((c) => (c.cargo || []).forEach((i) => { if (i.item.toLowerCase().includes(q)) out.push({ where: c.name, kind: c.kind + " station", x: c.x, y: c.y, item: i.item, count: i.count }); }));
-    Object.entries(data.storage || {}).forEach(([k, v]) => { if (k.toLowerCase().includes(q)) out.push({ where: "Dimensional Depot", kind: "depot", item: k, count: v }); });
+  function power(d, P) {
+    const gens = new Map(); (d.generators || []).forEach((x) => { const k = x.name + "|" + (x.fuel || ""); if (!gens.has(k)) gens.set(k, []); gens.get(k).push(x); });
+    P.innerHTML = `<h3>Last hour</h3>` + (hist.length > 1 ? `<canvas class="chart" id="ch"></canvas><div class="legend2"><span><i style="background:#ffc94d"></i>Made</span><span><i style="background:#51cf66"></i>Used</span></div>` : empty("The chart fills in as the page stays open."))
+      + `<h3>Grids</h3>` + (d.power.length ? d.power.map((c) => `<div class="card"><b>Grid ${esc(c.id)}</b><div class="row"><span>Using</span><span class="r">${mw(c.consumed)} of ${mw(c.capacity)}</span></div>${meter(c.consumed, c.capacity)}<div class="row"><span>Making</span><span class="r">${mw(c.produced)}</span></div><div class="row"><span>Max use</span><span class="r ${c.maxUse > c.capacity ? "neg" : ""}">${mw(c.maxUse)}</span></div></div>`).join("") : empty("No power grid yet."))
+      + `<h3>Generators</h3>` + (gens.size ? `<table class="t"><tr><th>Generator</th><th class="n">On</th><th class="n">Making</th></tr>` + [...gens.values()].map((l) => `<tr><td>${esc(l[0].name)}<div class="note" style="margin:0">${esc(l[0].fuel || "")}</div></td><td class="n">${l.filter((x) => x.producing).length}/${l.length}</td><td class="n">${mw(sum(l, "powerMW"))}</td></tr>`).join("") + `</table>` : empty("No generators yet."));
+    chart($("ch"));
+  }
+  function factory(d, P) {
+    const by = new Map(); (d.buildings || []).forEach((b) => { if (!by.has(b.name)) by.set(b.name, []); by.get(b.name).push(b); });
+    const ex = new Map(); (d.extractors || []).forEach((e) => { const k = e.resource || "?"; if (!ex.has(k)) ex.set(k, []); ex.get(k).push(e); });
+    P.innerHTML = `<h3>Machines</h3>` + (by.size ? `<table class="t"><tr><th>Machine</th><th class="n">Working</th><th class="n">Idle</th></tr>` +
+        [...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([n, l]) => { const w = l.filter((b) => b.producing && !b.paused).length; return `<tr class="click" data-m="${esc(n)}"><td>${esc(n)}</td><td class="n">${w}</td><td class="n ${l.length - w ? "neg" : ""}">${l.length - w}</td></tr>`; }).join("") + `</table>` : empty("No machines yet."))
+      + `<h3>Mined per minute</h3>` + (ex.size ? `<table class="t"><tr><th>Resource</th><th class="n">Per min</th><th class="n">Miners</th></tr>` +
+        [...ex.entries()].map(([r, l]) => `<tr><td>${esc(r)}</td><td class="n">${num(sum(l.filter((e) => e.producing), "perMin"))}</td><td class="n">${l.length}</td></tr>`).join("") + `</table>` : empty("No miners yet."))
+      + `<h3>Everything built</h3>` + builtList(d, 100);
+    P.querySelectorAll("[data-m]").forEach((r) => (r.onclick = () => { const l = by.get(r.dataset.m); if (l?.length) map.flyToBounds(L.latLngBounds(l.map(LL)).pad(0.5), { maxZoom: 1.5 }); }));
+  }
+  let findQ = "";
+  function holders(f) {
+    f = f.toLowerCase(); const out = [];
+    (data.containers || []).forEach((c) => (c.items || []).forEach((i) => i.item.toLowerCase().includes(f) && out.push({ ...c, item: i.item, count: i.count, where: c.name })));
+    (data.stations || []).forEach((c) => (c.cargo || []).forEach((i) => i.item.toLowerCase().includes(f) && out.push({ ...c, item: i.item, count: i.count, where: c.name })));
+    Object.entries(data.storage || {}).forEach(([k, v]) => k.toLowerCase().includes(f) && out.push({ where: "Dimensional Depot", item: k, count: v }));
     return out.sort((a, b) => b.count - a.count);
   }
-  function drawStorage() {
-    const q = $("find-q").value.trim();
-    if (data.containers == null) {
-      $("find").innerHTML = $("boxes").innerHTML = `<tr><td>${empty("Needs ACE Stats 1.1 on the server.")}</td></tr>`;
-      return;
-    }
-    const h = q ? holders(q) : [];
-    $("find").innerHTML = !q ? "" : h.length
-      ? `<tr><th>Where</th><th>Item</th><th class="n">Count</th></tr>` + h.map((r) => `<tr><td>${esc(r.where)} <span class="tag">${esc(r.kind)}</span></td><td>${esc(r.item)}</td><td class="n">${num(r.count, 0)}</td></tr>`).join("")
-      : `<tr><td>${empty("Not in any storage.")}</td></tr>`;
-    const boxes = data.containers.filter((c) => (c.items || []).length);
-    $("boxes").innerHTML = boxes.length
-      ? `<tr><th>Box</th><th class="n">Slots used</th><th>Holds</th></tr>` + boxes.map((c) => `<tr><td>${esc(c.name)}</td><td class="n">${c.used ?? "–"}/${c.slots ?? "–"}</td><td>${cargoText(c.items)}</td></tr>`).join("")
-      : `<tr><td>${empty("All boxes are empty.")}</td></tr>`;
+  function drawHighlights() {
+    hl.clearLayers();
+    if (!findQ || !data) return;
+    holders(findQ).filter((h) => h.x != null).forEach((h) => L.marker(LL(h), { icon: L.divIcon({ className: "", html: '<div class="hl"></div>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false }).addTo(hl));
   }
-  $("find-q").addEventListener("input", () => { if (data) { drawStorage(); if (tab === "map") drawMap(); } });
-
-  // ---- trains & drones ----
-  function stopsHtml(t) {
-    return `<div class="stops">${(t.stops || []).map((s, i) => `<span class="${i === t.currentStop ? "now" : ""}">${esc(s.station || s.name || s)}</span>`).join("")}</div>`;
+  function storage(d, P) {
+    const depot = Object.entries(d.storage || {});
+    P.innerHTML = `<input class="q" id="fq" placeholder="Find an item, e.g. Screws" value="${esc(findQ)}"><div id="ft"></div>
+      <h3>Dimensional Depot</h3>` + (depot.length ? depot.slice(0, 40).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span class="r">${num(v, 0)}</span></div>`).join("") : empty("Nothing uploaded yet."))
+      + `<h3>Boxes</h3>` + (d.containers == null ? empty("Needs ACE Stats 1.1 on the server.") : d.containers.filter((c) => (c.items || []).length).length
+        ? d.containers.filter((c) => (c.items || []).length).map((c, i) => `<div class="card click" data-c="${i}"><b>${esc(c.name)}</b> <span class="tag">${c.used ?? "–"}/${c.slots ?? "–"}</span><div class="note" style="margin:4px 0 0">${cargo(c.items)}</div></div>`).join("")
+        : empty("No storage with anything in it yet."));
+    const boxes = (d.containers || []).filter((c) => (c.items || []).length);
+    P.querySelectorAll("[data-c]").forEach((r) => (r.onclick = () => focus(boxes[+r.dataset.c])));
+    const draw = () => {
+      findQ = $("fq").value.trim();
+      const h = findQ ? holders(findQ) : [];
+      $("ft").innerHTML = !findQ ? `<p class="note">Lights up every box and station holding it on the map.</p>` : h.length
+        ? h.map((x, i) => `<div class="row click" data-h="${i}"><span>${esc(x.where)}<div class="note" style="margin:0">${esc(x.item)}</div></span><span class="r">${num(x.count, 0)}</span></div>`).join("")
+        : empty("Not in any storage.");
+      $("ft").querySelectorAll("[data-h]").forEach((r) => (r.onclick = () => focus(h[+r.dataset.h])));
+      drawHighlights();
+    };
+    $("fq").oninput = draw; draw();
   }
-  function drawTrains() {
-    const tr = data.trains || [];
-    $("trainlist").innerHTML = tr.length ? tr.map((t) =>
-      `<div class="row" style="display:block"><b>${esc(t.name || "Train")}</b> <span class="tag ${t.status && /derail|power/i.test(t.status) ? "bad" : "ok"}">${esc(t.status || (t.speed ? "moving" : "stopped"))}</span>
-       <span class="note">${t.speed != null ? num(Math.abs(t.speed), 0) + " km/h" : ""}${t.selfDriving === false ? " · manual" : ""}</span>
-       ${stopsHtml(t)}<div class="note">${cargoText(t.cargo) || "Empty"}</div></div>`).join("") : empty("No trains yet.");
-    const dr = data.drones || [];
-    $("dronelist").innerHTML = dr.length
-      ? `<tr><th>From</th><th>To</th><th>State</th><th>Carrying</th></tr>` + dr.map((d) => `<tr><td>${esc(d.home || "–")}</td><td>${esc(d.destination || "–")}</td><td>${esc(d.state || "–")}</td><td>${cargoText(d.cargo) || "–"}</td></tr>`).join("")
-      : `<tr><td>${empty("No drones yet.")}</td></tr>`;
-    const st = data.stations || [];
-    $("stationlist").innerHTML = st.length
-      ? `<tr><th>Station</th><th>Kind</th><th>Holds</th></tr>` + st.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.kind)}</td><td>${cargoText(c.cargo) || "–"}</td></tr>`).join("")
-      : `<tr><td>${empty("No stations yet.")}</td></tr>`;
+  function trains(d, P) {
+    P.innerHTML = `<h3>Trains</h3>` + ((d.trains || []).length ? d.trains.map((t, i) => `<div class="card click" data-t="${i}"><b>${esc(t.name || "Train")}</b> <span class="tag ${/derail|power/i.test(t.status || "") ? "bad" : "ok"}">${esc(t.status || (t.speed ? "moving" : "stopped"))}</span>
+        <div class="note" style="margin:2px 0">${num(Math.abs(t.speed || 0), 0)} km/h${t.selfDriving === false ? " · manual" : ""}</div>${stopsHtml(t)}<div class="note" style="margin:0">${cargo(t.cargo) || "Empty"}</div></div>`).join("") : empty("No trains yet."))
+      + `<h3>Drones</h3>` + ((d.drones || []).length ? d.drones.map((x, i) => `<div class="row click" data-d="${i}"><span>${esc(x.home || "?")} → ${esc(x.destination || "–")}<div class="note" style="margin:0">${cargo(x.cargo) || "Empty"}</div></span><span class="tag">${esc(x.state || "")}</span></div>`).join("") : empty("No drones yet."))
+      + `<h3>Stations</h3>` + ((d.stations || []).length ? d.stations.map((x, i) => `<div class="row click" data-s="${i}"><span>${esc(x.name)}</span><span class="tag">${esc(x.kind)}</span></div>`).join("") : empty("No stations yet."))
+      + `<h3>Vehicles</h3>` + ((d.vehicles || []).length ? d.vehicles.map((x, i) => `<div class="row click" data-v="${i}"><span>${esc(x.name)}</span><span class="r">${num(x.speed, 0)} km/h</span></div>`).join("") : empty("No vehicles yet."));
+    [["t", d.trains], ["d", d.drones], ["s", d.stations], ["v", d.vehicles]].forEach(([k, l]) => P.querySelectorAll(`[data-${k}]`).forEach((r) => (r.onclick = () => focus(l[+r.dataset[k]]))));
   }
 
-  // ---- map: everything at its game coordinates (Unreal cm) ----
-  // The playable world is about 7.5 km across. map.json (optional, next to this page) gives the map picture's
-  // bounds: {"image":"map.jpg","x0":..,"y0":..,"x1":..,"y1":..,"credit":"..."}.
-  const WORLD = { x0: -324600, x1: 425300, y0: -375000, y1: 375000 };
-  const view = { cx: (WORLD.x0 + WORLD.x1) / 2, cy: 0, span: WORLD.x1 - WORLD.x0, fitted: false };
-  const art = { img: null, b: null };
-  fetch("map.json").then((r) => (r.ok ? r.json() : null)).then((m) => {
-    if (!m) return;
-    const img = new Image();
-    img.onload = () => { art.img = img; art.b = m; $("mapcredit").textContent = m.credit || ""; if (tab === "map") drawMap(); };
-    img.src = m.image;
-  }).catch(() => {});
-  const LAYERS = [
-    ["art", "Map art", "#777"], ["belts", "Belts", "#9a8f70"], ["pipes", "Pipes", "#3f8fb0"], ["rails", "Rails", "#c9c9d2"],
-    ["buildings", "Machines", "#8b7bff"], ["generators", "Power", "#e0b354"], ["extractors", "Miners", "#45c58a"],
-    ["containers", "Storage", "#c98a55"], ["stations", "Stations", "#f783ac"], ["vehicles", "Vehicles", "#a9e34b"],
-    ["drones", "Drones", "#63e6be"], ["trains", "Trains", "#4ea8ff"], ["players", "Pioneers", "#ff4f5e"],
-  ];
-  const on = Object.fromEntries(LAYERS.map(([k]) => [k, !["pipes"].includes(k)]));
-  $("layers").innerHTML = LAYERS.map(([k, n, c]) => `<label><input type="checkbox" data-l="${k}" ${on[k] ? "checked" : ""}><i style="background:${c}"></i>${n}</label>`).join(" ");
-  $("layers").addEventListener("change", (e) => { on[e.target.dataset.l] = e.target.checked; drawMap(); });
-
-  // movers glide between polls instead of jumping every 10 s
-  const glide = new Map();     // key -> {fx,fy,tx,ty,t}
-  function moverPos(key, p) {
-    const now = performance.now();
-    let g = glide.get(key);
-    if (!g) { g = { fx: p.x, fy: p.y, tx: p.x, ty: p.y, t: now }; glide.set(key, g); }
-    if (g.tx !== p.x || g.ty !== p.y) {
-      const k = Math.min(1, (now - g.t) / 10000);
-      g.fx = g.fx + (g.tx - g.fx) * k; g.fy = g.fy + (g.ty - g.fy) * k; g.tx = p.x; g.ty = p.y; g.t = now;
-    }
-    const k = Math.min(1, (now - g.t) / 10000);
-    return { x: g.fx + (g.tx - g.fx) * k, y: g.fy + (g.ty - g.fy) * k };
-  }
-
-  function fit() {
-    const pts = [...(data.buildings || []), ...(data.generators || []), ...(data.extractors || []), ...(data.players || [])]
-      .filter((p) => p.x != null);
-    if (!pts.length) return;
-    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 40000) * 1.3;
-    Object.assign(view, { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, span, fitted: true });
-  }
-  let hits = [];
-  function drawMap() {
-    if (!data) return;
-    if (!view.fitted) fit();
-    const cv = $("map"), S = cv.clientWidth * devicePixelRatio;
-    if (cv.width !== S) cv.width = cv.height = S;
-    const x = cv.getContext("2d"), dpr = devicePixelRatio;
-    x.clearRect(0, 0, S, S);
-    const k = S / view.span;
-    const P = (p) => [(p.x - view.cx) * k + S / 2, (p.y - view.cy) * k + S / 2];
-    if (on.art && art.img) {
-      const [a0, b0] = P({ x: art.b.x0, y: art.b.y0 }), [a1, b1] = P({ x: art.b.x1, y: art.b.y1 });
-      x.globalAlpha = .85; x.drawImage(art.img, a0, b0, a1 - a0, b1 - b0); x.globalAlpha = 1;
-    }
+  function chart(cv) {
+    if (!cv) return;
+    const h = hist, dpr = devicePixelRatio || 1;
+    const W = (cv.width = cv.clientWidth * dpr), H = (cv.height = cv.clientHeight * dpr), x = cv.getContext("2d");
+    const max = Math.max(1, ...h.map((r) => Math.max(r[1], r[2]))) * 1.15, t0 = h[0][0], t1 = h[h.length - 1][0] || t0 + 1;
     x.strokeStyle = "rgba(255,255,255,.06)"; x.lineWidth = 1;
-    const step = [10000, 25000, 50000, 100000, 250000, 500000, 1000000].find((s) => view.span / s <= 12) || 1000000;
-    if (!(on.art && art.img)) {
-      for (let g = Math.floor((view.cx - view.span) / step) * step; g < view.cx + view.span; g += step) {
-        const [a] = P({ x: g, y: 0 }); x.beginPath(); x.moveTo(a, 0); x.lineTo(a, S); x.stroke();
-      }
-      for (let g = Math.floor((view.cy - view.span) / step) * step; g < view.cy + view.span; g += step) {
-        const [, b] = P({ x: 0, y: g }); x.beginPath(); x.moveTo(0, b); x.lineTo(S, b); x.stroke();
-      }
-    }
-    const lines = (list, col, w) => {
-      if (!list) return;
-      x.strokeStyle = col; x.lineWidth = Math.max(1, w * Math.min(4, k * 400)) * dpr; x.lineCap = "round";
+    for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(0, (H * i) / 4); x.lineTo(W, (H * i) / 4); x.stroke(); }
+    const line = (i, col, fill) => {
       x.beginPath();
-      list.forEach((l) => {
-        // pts: flat [x0,y0,x1,y1,...] from the mod (or [[x,y],...]); older shape x0..y1
-        const f = l.pts ? l.pts.flat() : [l.x0, l.y0, l.x1, l.y1];
-        const pts = [];
-        for (let i = 0; i + 1 < f.length; i += 2) pts.push({ x: f[i], y: f[i + 1] });
-        pts.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); });
-      });
-      x.stroke();
+      h.forEach((r, j) => { const px = ((r[0] - t0) / (t1 - t0 || 1)) * W, py = H - (r[i] / max) * H; j ? x.lineTo(px, py) : x.moveTo(px, py); });
+      x.strokeStyle = col; x.lineWidth = 2 * dpr; x.stroke();
+      if (fill) { x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fillStyle = fill; x.fill(); }
     };
-    const lg = data.logistics || {};
-    if (on.rails) lines(lg.rails, "rgba(201,201,210,.8)", 1.6);
-    if (on.pipes) lines(lg.pipes, "rgba(63,143,176,.8)", 1.2);
-    if (on.belts) lines(lg.belts, "rgba(154,143,112,.8)", 1);
-    hits = [];
-    const col = Object.fromEntries(LAYERS.map(([k, , c]) => [k, c]));
-    const dot = (layer, list, r, info, moving) => {
-      if (!on[layer]) return;
-      x.fillStyle = col[layer];
-      (list || []).forEach((p, i) => {
-        if (p.x == null) return;
-        const q = moving ? moverPos(layer + i + (p.name || ""), p) : p;
-        const [a, b] = P(q);
-        if (a < -20 || b < -20 || a > S + 20 || b > S + 20) return;
-        x.beginPath(); x.arc(a, b, r * dpr, 0, 7); x.fill();
-        if (info) hits.push({ a, b, r: Math.max(r, 6) * dpr, html: info(p) });
-      });
-    };
-    dot("buildings", data.buildings, 2.5, (b) => `<b>${esc(b.name)}</b>${esc(b.recipe || "No recipe")}<br>${b.producing ? "Working" : "Idle"} · ${num((b.potential || 0) * 100, 0)}%`);
-    dot("generators", data.generators, 3.5, (g) => `<b>${esc(g.name)}</b>${mw(g.powerMW)} of ${mw(g.maxMW)}${g.fuel ? "<br>" + esc(g.fuel) : ""}`);
-    dot("extractors", data.extractors, 3.5, (e) => `<b>${esc(e.name)}</b>${esc(e.resource)} (${esc(e.purity || "?")})<br>${num(e.perMin)}/min`);
-    dot("containers", data.containers, 3, (c) => `<b>${esc(c.name)}</b>${cargoText(c.items) || "Empty"}`);
-    dot("stations", data.stations, 4.5, (c) => `<b>${esc(c.name)}</b>${esc(c.kind)} station${c.cargo && c.cargo.length ? "<br>" + cargoText(c.cargo) : ""}`);
-    dot("vehicles", data.vehicles, 4, (v) => `<b>${esc(v.name)}</b>${num(v.speed, 0)} km/h${v.selfDriving ? " · self-driving" : ""}`, true);
-    dot("drones", data.drones, 4, (d) => `<b>Drone</b>${esc(d.home || "?")} → ${esc(d.destination || "–")}<br>${cargoText(d.cargo) || "Empty"}`, true);
-    dot("trains", data.trains, 6, (t) => `<b>${esc(t.name || "Train")}</b>${num(Math.abs(t.speed || 0), 0)} km/h${stopsHtml(t)}${cargoText(t.cargo) || "Empty"}`, true);
-    dot("players", (data.players || []).filter((p) => p.online), 5, (p) => `<b>${esc(p.name)}</b>Online`, true);
-    // item finder highlights
-    const q = $("find-q").value.trim();
-    if (q) {
-      x.strokeStyle = "#ffe066"; x.lineWidth = 2.5 * dpr;
-      holders(q).filter((h) => h.x != null).forEach((h) => { const [a, b] = P(h); x.beginPath(); x.arc(a, b, 10 * dpr, 0, 7); x.stroke(); });
-    }
-    x.fillStyle = "#eceaf3"; x.font = `${12 * dpr}px Manrope`;
-    if (on.players) (data.players || []).filter((p) => p.online && p.x != null).forEach((p, i) => { const [a, b] = P(moverPos("players" + i + p.name, p)); x.fillText(p.name, a + 8 * dpr, b + 4 * dpr); });
-    if (on.trains) (data.trains || []).forEach((t, i) => { if (t.x == null) return; const [a, b] = P(moverPos("trains" + i + (t.name || ""), t)); x.fillText(t.name || "", a + 9 * dpr, b + 4 * dpr); });
-    x.fillStyle = "#8f8da0";
-    x.fillText(`grid squares: ${step >= 100000 ? step / 100000 + " km" : step / 100 + " m"}`, 8 * dpr, S - 8 * dpr);
+    line(1, "#ffc94d", "rgba(255,201,77,.08)"); line(2, "#51cf66");
+    x.fillStyle = "#8f8da0"; x.font = `${10 * dpr}px Manrope`; x.fillText(`${num(max / 1.15, 0)} MW`, 4 * dpr, 12 * dpr);
   }
-  // keep movers gliding while the map is open
-  (function tick() { if (tab === "map" && data && !drag) drawMap(); setTimeout(() => requestAnimationFrame(tick), 100); })();
-  let drag = null, moved = false;
-  (() => {
-    const cv = $("map");
-    cv.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      const r = cv.getBoundingClientRect(), f = e.deltaY > 0 ? 1.2 : 1 / 1.2;
-      const mx = (e.clientX - r.left) / r.width - .5, my = (e.clientY - r.top) / r.height - .5;
-      view.cx += mx * view.span * (1 - f); view.cy += my * view.span * (1 - f); view.span *= f; view.fitted = true; drawMap();
-    }, { passive: false });
-    cv.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; moved = false; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener("pointermove", (e) => {
-      if (!drag) return;
-      if (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]) > 2) moved = true;
-      const k = view.span / cv.clientWidth;
-      view.cx -= (e.clientX - drag[0]) * k; view.cy -= (e.clientY - drag[1]) * k; drag = [e.clientX, e.clientY]; view.fitted = true; drawMap();
-    });
-    cv.addEventListener("pointerup", (e) => {
-      drag = null;
-      if (moved) return;
-      const r = cv.getBoundingClientRect(), a = (e.clientX - r.left) * devicePixelRatio, b = (e.clientY - r.top) * devicePixelRatio;
-      const hit = hits.slice().reverse().find((h) => Math.hypot(h.a - a, h.b - b) <= h.r);
-      const pop = $("pop");
-      if (!hit) { pop.hidden = true; return; }
-      pop.innerHTML = hit.html; pop.hidden = false;
-      pop.style.left = Math.min(e.clientX - r.left + 12, r.width - 290) + "px"; pop.style.top = (e.clientY - r.top + 12) + "px";
-    });
-  })();
 
-  show(tab);
+  render();
   load();
-  setInterval(load, 10000);
-  addEventListener("resize", () => data && draw());
+  setInterval(load, POLL);
 })();
