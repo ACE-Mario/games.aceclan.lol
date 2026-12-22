@@ -182,7 +182,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `satisfactory.py`: `/api/satisfactory`, live stats from ACE's Satisfactory server (Apex, "Loser Inc") for the
   `satisfactory/` dashboard. Asks the game's own HTTPS API (port 25600) for the ACE Stats mod's functions with the admin
   token from `D:\SatisfactoryModding\acestats_token.txt` (never sent to browsers); polls only while the page is open.
-  satisfactory.aceclan.lol (tunnel host in `cloudflared.yml`) serves only `satisfactory/`. Mod source is on the PC
+  map.aceclan.lol (tunnel host in `cloudflared.yml`) serves only `satisfactory/`. Mod source is on the PC
   (`D:\SatisfactoryModding\SatisfactoryModLoader\Mods\AceStats`), not in this repo.
 - `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
 - `requirements.txt`: Python deps.
