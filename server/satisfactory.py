@@ -34,8 +34,12 @@ FUNCS = {
     "factory": "AceStats_GetFactory",        # 1.1.0 and up: missing on an older mod, the rest still works
     "generators": "AceStats_GetGenerators",
     "extractors": "AceStats_GetExtractors",
+    "containers": "AceStats_GetStorage2",
+    "logistics": "AceStats_GetLogistics",
+    "vehicles": "AceStats_GetVehicles",
 }
-OPTIONAL = {"factory", "generators", "extractors"}
+OPTIONAL = {"factory", "generators", "extractors", "containers", "logistics", "vehicles"}
+SLOW = {"logistics"}                 # belts, pipes, rails and building counts barely change: ask once a minute
 
 _ctx = ssl.create_default_context()
 _ctx.check_hostname = False          # the dedicated server makes its own self-signed certificate
@@ -90,7 +94,14 @@ def shape(raw):
     for p in _list(raw.get("players"), "players"):
         players.append({"name": p.get("name", p.get("Name", "")), "online": bool(p.get("bOnline", p.get("online"))),
                         "x": p.get("x", p.get("X")), "y": p.get("y", p.get("Y")), "z": p.get("z", p.get("Z"))})
-    trains = [{"name": _g(t, "name"), "x": _g(t, "x"), "y": _g(t, "y")} for t in _list(raw.get("trains"), "trains")]
+    trains = [{"name": _g(t, "name"), "x": _g(t, "x"), "y": _g(t, "y"), "speed": _g(t, "speed"),
+               "selfDriving": _g(t, "selfDriving"), "status": _g(t, "status"), "yaw": _g(t, "yaw"),
+               "stops": _g(t, "stops") or [], "currentStop": _g(t, "currentStop"), "cargo": _g(t, "cargo") or []}
+              for t in _list(raw.get("trains"), "trains")]
+    veh = raw.get("vehicles") if isinstance(raw.get("vehicles"), dict) else {}
+    containers = [{k: c.get(k) for k in ("name", "x", "y", "slots", "used", "items")}
+                  for c in _list(raw.get("containers"), "containers")]
+    log = raw.get("logistics") if isinstance(raw.get("logistics"), dict) else None
     buildings = [{
         "type": b.get("type", ""), "name": b.get("name", ""), "recipe": b.get("recipe", ""),
         "x": b.get("x"), "y": b.get("y"), "producing": bool(b.get("producing")), "paused": bool(b.get("paused")),
@@ -103,6 +114,11 @@ def shape(raw):
                   for e in _list(raw.get("extractors"), "extractors")]
     return {
         "production": production(buildings, extractors),
+        "containers": containers if raw.get("containers") is not None else None,
+        "vehicles": [{k: v.get(k) for k in ("name", "x", "y", "speed", "selfDriving", "fuel")} for v in veh.get("vehicles", [])],
+        "drones": [{k: d.get(k) for k in ("x", "y", "state", "home", "destination", "cargo")} for d in veh.get("drones", [])],
+        "stations": [{k: st_.get(k) for k in ("kind", "name", "x", "y", "cargo")} for st_ in veh.get("stations", [])],
+        "logistics": log,
         "buildings": buildings,
         "generators": generators,
         "extractors": extractors,
@@ -181,6 +197,7 @@ class Satisfactory:
             time.sleep(POLL_SECONDS)
 
     def poll(self):
+        self._n = getattr(self, "_n", 0) + 1
         token = _token()
         if not token:
             with self._lock:
@@ -188,6 +205,9 @@ class Satisfactory:
             return
         raw, errors = {}, []
         for key, func in FUNCS.items():
+            if key in SLOW and self._n % 6 != 1 and self._data and self._data.get(key) is not None:
+                raw[key] = self._data[key]              # reuse last minute's copy
+                continue
             try:
                 raw[key] = call(func, token)
             except Exception as e:                 # server restarting, or the mod missing: keep the rest

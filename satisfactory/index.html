@@ -22,6 +22,8 @@
   <button data-tab="power">Power</button>
   <button data-tab="buildings">Buildings</button>
   <button data-tab="resources">Resources</button>
+  <button data-tab="storage">Storage</button>
+  <button data-tab="trains">Trains & drones</button>
   <button data-tab="map">Map</button>
 </nav>
 
@@ -62,12 +64,27 @@
     <div class="card"><h2>Miners and pumps</h2><table class="t" id="miners"></table></div>
   </section>
 
+  <section data-panel="storage" hidden>
+    <div class="card">
+      <div class="bar"><h2>Item finder</h2><input id="find-q" placeholder="e.g. Screws"></div>
+      <p class="note">Every box, buffer and station holding it. They light up on the Map too.</p>
+      <table class="t" id="find"></table>
+    </div>
+    <div class="card"><h2>All storage</h2><table class="t" id="boxes"></table></div>
+  </section>
+
+  <section data-panel="trains" hidden>
+    <div class="card"><h2>Trains</h2><div id="trainlist"></div></div>
+    <div class="card"><h2>Drones</h2><table class="t" id="dronelist"></table></div>
+    <div class="card"><h2>Stations</h2><table class="t" id="stationlist"></table></div>
+  </section>
+
   <section data-panel="map" hidden>
     <div class="card">
       <div class="bar"><h2>Factory map</h2>
-        <span class="legend"><i class="k-m"></i>Machines <i class="k-g"></i>Power <i class="k-e"></i>Miners <i class="k-t"></i>Trains <i class="k-p"></i>Pioneers</span></div>
-      <canvas id="map" width="900" height="900"></canvas>
-      <p class="note">Where everything is, from the game's own coordinates (north up). Scroll to zoom, drag to move.</p>
+        <span class="legend" id="layers"></span></div>
+      <div class="mapwrap"><canvas id="map" width="900" height="900"></canvas><div id="pop" hidden></div></div>
+      <p class="note">Scroll to zoom, drag to move, click a train, drone, station or box for details. <span id="mapcredit"></span></p>
     </div>
   </section>
 </main>
