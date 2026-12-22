@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loser Inc · ACE Satisfactory</title>
+<link rel="stylesheet" href="/shared/site.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 id="name">Loser Inc</h1>
+    <p class="sub" id="status"><span class="dot"></span> Connecting…</p>
+  </div>
+  <div class="facts" id="facts"></div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="on">Overview</button>
+  <button data-tab="production">Production</button>
+  <button data-tab="power">Power</button>
+  <button data-tab="buildings">Buildings</button>
+  <button data-tab="resources">Resources</button>
+  <button data-tab="map">Map</button>
+</nav>
+
+<main>
+  <section data-panel="overview" class="grid">
+    <div class="card"><h2>Power</h2><div id="ov-power"></div><canvas id="ov-chart" height="90"></canvas></div>
+    <div class="card"><h2>Pioneers</h2><div id="ov-players"></div></div>
+    <div class="card"><h2>Top production</h2><div id="ov-prod"></div></div>
+    <div class="card"><h2>AWESOME Sink</h2><div id="ov-sink"></div></div>
+    <div class="card"><h2>Dimensional Depot</h2><div id="ov-storage"></div></div>
+    <div class="card"><h2>Trains</h2><div id="ov-trains"></div></div>
+  </section>
+
+  <section data-panel="production" hidden>
+    <div class="card">
+      <div class="bar"><h2>Items per minute</h2><input id="prod-q" placeholder="Find an item"></div>
+      <p class="note">Made and used by every running machine and miner right now. Red means more is used than made.</p>
+      <table class="t" id="prod"></table>
+    </div>
+  </section>
+
+  <section data-panel="power" hidden>
+    <div class="card"><h2>Last hour</h2><canvas id="pw-chart" height="180"></canvas></div>
+    <div class="card"><h2>Grids</h2><table class="t" id="circuits"></table></div>
+    <div class="card"><h2>Generators</h2><table class="t" id="gens"></table></div>
+  </section>
+
+  <section data-panel="buildings" hidden>
+    <div class="card">
+      <div class="bar"><h2>Machines</h2><select id="b-filter"><option value="">All</option><option value="idle">Idle or paused</option><option value="working">Working</option></select></div>
+      <table class="t" id="bsum"></table>
+    </div>
+    <div class="card"><h2>Every machine</h2><table class="t" id="blist"></table></div>
+  </section>
+
+  <section data-panel="resources" hidden>
+    <div class="card"><h2>Mined per minute</h2><table class="t" id="res"></table></div>
+    <div class="card"><h2>Miners and pumps</h2><table class="t" id="miners"></table></div>
+  </section>
+
+  <section data-panel="map" hidden>
+    <div class="card">
+      <div class="bar"><h2>Factory map</h2>
+        <span class="legend"><i class="k-m"></i>Machines <i class="k-g"></i>Power <i class="k-e"></i>Miners <i class="k-t"></i>Trains <i class="k-p"></i>Pioneers</span></div>
+      <canvas id="map" width="900" height="900"></canvas>
+      <p class="note">Where everything is, from the game's own coordinates (north up). Scroll to zoom, drag to move.</p>
+    </div>
+  </section>
+</main>
+
+<footer>Live from the server through ACE Stats, every 10 seconds. <span id="age"></span></footer>
+<script src="app.js"></script>
+</body>
+</html>
