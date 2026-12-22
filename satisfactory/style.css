@@ -110,7 +110,11 @@ canvas.chart { width: 100%; height: 110px; display: block; }
 .hl { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #ffe066; box-shadow: 0 0 14px rgba(255, 224, 102, .7); box-sizing: border-box; }
 
 @media (max-width: 720px) {
-  #side { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 46vh; }
+  #side { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 50vh; overflow-y: auto; display: block; }
+  #side .panel { overflow: visible; }
+  .kpis { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .kpis > * { padding: 8px 9px; }
+  .kpis b, .kpis strong { font-size: 15px; }
   #side.folded { transform: translateY(calc(100% + 20px)); }
   .layers { top: 8px; right: 8px; width: 150px; max-height: 44vh; overflow: auto; }
   .coords { display: none; }
