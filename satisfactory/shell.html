@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loser Inc · ACE Satisfactory map</title>
+<meta name="description" content="Live map and factory stats for ACE's Satisfactory server, Loser Inc.">
+<link rel="stylesheet" href="https://games.aceclan.lol/shared/site.css">
+<link rel="stylesheet" href="https://games.aceclan.lol/shared/vendor/leaflet.css">
+<link rel="stylesheet" href="https://games.aceclan.lol/satisfactory/style.css">
+</head>
+<body>
+<div id="map" aria-label="Map of the Satisfactory world"></div>
+
+<aside id="side">
+  <header class="brand">
+    <div>
+      <div class="eyebrow">ACE · Satisfactory</div>
+      <h1 id="name">Loser Inc</h1>
+    </div>
+    <button id="fold" class="iconbtn" title="Hide panel" aria-label="Hide panel">‹</button>
+  </header>
+  <div id="status" class="status"><i></i><span>Connecting…</span></div>
+  <div class="kpis" id="kpis"></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="production">Production</button>
+    <button data-tab="power">Power</button>
+    <button data-tab="factory">Factory</button>
+    <button data-tab="storage">Storage</button>
+    <button data-tab="trains">Trains</button>
+  </nav>
+  <div id="panel" class="panel"></div>
+  <footer class="credit">Map art and Satisfactory © Coffee Stain Studios. Unofficial page for our own server.</footer>
+</aside>
+<button id="unfold" class="iconbtn floating" title="Show panel" aria-label="Show panel" hidden>›</button>
+
+<div id="layers" class="glass layers"></div>
+<div id="coords" class="glass coords"></div>
+
+<script src="https://games.aceclan.lol/shared/vendor/leaflet.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/app.js"></script>
+</body>
+</html>
