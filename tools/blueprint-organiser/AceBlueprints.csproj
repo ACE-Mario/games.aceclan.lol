@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>disable</Nullable>
+    <AssemblyName>ACE Blueprint Organiser</AssemblyName>
+    <RootNamespace>AceBlueprints</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>ACE Blueprint Organiser</Product>
+    <Company>ACE Clan</Company>
+    <Description>Sort Satisfactory blueprints and their in-game menu</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <NoWarn>CA1416;WFAC010</NoWarn>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <Compile Remove="test/**" />
+    <None Remove="test/**" />
+  </ItemGroup>
+</Project>

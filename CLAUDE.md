@@ -49,6 +49,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `signin/` | Discord sign-in on the web (casino wallet, remembered, optional) |
 | `discord/` | ACE Games Discord Activity: the game picker (`hub.js`), one room per game per call |
 | `satisfactory/` | Loser Inc live map (Satisfactory server), squaremap style: full-screen Leaflet map (`shared/vendor/leaflet.*`; art = person's 8192 px in-game map as `map.jpg` + `tiles/`, © Coffee Stain) with players, trains, drones, machines, belts/rails, and a side panel with tabs (power, production, factory, storage finder, trains). `shell.html` = same page with absolute games.aceclan.lol links, embedded in the ACE Stats mod, which serves it + `/api/satisfactory` itself on Apex port 6065 (map.aceclan.lol via Cloudflare). Fallback data: `server/satisfactory.py`. Not a game, not on the home page |
+| `tools/blueprint-organiser/` | ACE Blueprint Organiser: Windows .exe (C# WinForms) that sorts Satisfactory blueprints and edits the in-game blueprint menu inside the save (backs up first), previews, auto-sort, duplicates, backups, Share/sync to map.aceclan.lol/blueprints. Not served by the site; `README.md` there |
 | `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page. `gamessheet/` just redirects there |
 
 ## Games (folder: what it is; client file; server rules)
