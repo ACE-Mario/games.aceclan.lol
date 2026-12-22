@@ -331,7 +331,10 @@
       x.strokeStyle = col; x.lineWidth = Math.max(1, w * Math.min(4, k * 400)) * dpr; x.lineCap = "round";
       x.beginPath();
       list.forEach((l) => {
-        const pts = l.pts ? l.pts.map(([a, b]) => ({ x: a, y: b })) : [{ x: l.x0, y: l.y0 }, { x: l.x1, y: l.y1 }];
+        // pts: flat [x0,y0,x1,y1,...] from the mod (or [[x,y],...]); older shape x0..y1
+        const f = l.pts ? l.pts.flat() : [l.x0, l.y0, l.x1, l.y1];
+        const pts = [];
+        for (let i = 0; i + 1 < f.length; i += 2) pts.push({ x: f[i], y: f[i + 1] });
         pts.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); });
       });
       x.stroke();
