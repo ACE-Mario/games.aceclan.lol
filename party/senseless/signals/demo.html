@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ACE Senseless: hand signals test room</title>
+<link rel="stylesheet" href="signals.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #111019; color: #f4f1ea; font: 15px Rajdhani, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  .room { display: grid; grid-template-columns: repeat(3, 1fr); height: 100%; gap: 4px; }
+  .room iframe { width: 100%; height: 100%; border: 0; background: #000; }
+  .view { position: fixed; inset: 0; }
+  .view canvas { display: block; width: 100%; height: 100%; }
+  .tag { position: fixed; left: 10px; top: 8px; z-index: 50; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.6); font-weight: 700; }
+  .black { position: fixed; inset: 0; background: #000; z-index: 5; display: grid; place-content: center; color: #555; font-size: 14px; text-align: center; }
+  .rip { position: fixed; z-index: 6; width: 20px; height: 20px; margin: -10px; border-radius: 50%; border: 3px solid #9ad0ff; animation: rip 1.2s ease-out forwards; pointer-events: none; }
+  @keyframes rip { to { width: 140px; height: 140px; margin: -70px; opacity: 0; } }
+  .cap { position: fixed; left: 50%; top: 10px; translate: -50% 0; z-index: 50; padding: 3px 12px; border-radius: 8px; background: rgba(0,0,0,.6); font-size: 13px; }
+</style>
+</head>
+<body>
+<script type="module">
+// A stand-in for the game, so the signals can be tried and tested without the engine or the games server.
+//  demo.html          = three players side by side (blind, deaf, mute), each in their own frame, with this page as
+//                       the "server": it strips what each role can't perceive exactly as SPEC.md section 3 says.
+//  demo.html?role=X   = one player's view. Click it, WASD to move, Q/F/G/1-9 to signal.
+const q = new URLSearchParams(location.search);
+const role = q.get("role");
+const ROLES = ["blind", "deaf", "mute"];
+const START = { blind: [6, 0, 6.6], deaf: [8.2, 0, 7.6], mute: [7.2, 0, 4.6] };
+
+if (!role) {
+  // ---------- the room: three frames + the relay ----------
+  const room = document.createElement("div"); room.className = "room"; document.body.appendChild(room);
+  const frames = {};
+  for (const r of ROLES) { const f = document.createElement("iframe"); f.src = `demo.html?role=${r}`; f.title = r; room.appendChild(f); frames[r] = f; }
+  const pos = { blind: START.blind, deaf: START.deaf, mute: START.mute };
+  window.relayed = [];
+  /** What the server sends each role for one sig message (SPEC.md section 3). */
+  window.filterFor = (msg, to, fromRole) => {
+    if (to === fromRole) return null;
+    const out = { t: "sig", kind: msg.kind, g: msg.g, at: msg.at, from: fromRole, role: fromRole };
+    if (msg.see && to !== "blind") out.see = msg.see;
+    if (msg.hear) { if (to === "deaf") out.hear = { ripple: msg.at }; else out.hear = msg.hear; }
+    if (msg.feel && msg.feel.to === to) {
+      const a = pos[fromRole], b = pos[to];
+      if (Math.hypot(a[0] - b[0], a[2] - b[2]) <= 2.5) out.feel = msg.feel;
+    }
+    return ["see", "hear", "feel"].some(k => out[k]) ? out : null;
+  };
+  addEventListener("message", (e) => {
+    const d = e.data || {}, from = d.role;
+    if (d.type === "pos") { pos[from] = d.pos; for (const r of ROLES) if (r !== from) frames[r].contentWindow.postMessage({ type: "pos", role: from, pos: d.pos, yaw: d.yaw }, "*"); }
+    if (d.type === "sig") {
+      for (const r of ROLES) {
+        const m = filterFor(d.msg, r, from);
+        relayed.push({ from, to: r, msg: m });
+        if (m) frames[r].contentWindow.postMessage({ type: "sig", msg: m }, "*");
+      }
+    }
+  });
+} else {
+  // ---------- one player's view ----------
+  const THREE = await import("../../../shared/vendor/three-ace.min.js");
+  const { Avatar } = await import("../../../hangout/avatar.js");
+  const { Signals } = await import("./signals.js");
+  const { EXTRA_SOUNDS } = await import("./sfx.js");
+  window.THREE = THREE;
+  const view = document.createElement("div"); view.className = "view"; document.body.appendChild(view);
+  const tag = document.createElement("div"); tag.className = "tag"; tag.textContent = `You are ${role}`; document.body.appendChild(tag);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  view.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color("#2a2a36"); scene.fog = new THREE.Fog("#2a2a36", 14, 34);
+  scene.add(new THREE.HemisphereLight("#fff4e0", "#3a3550", 1.5));
+  const sun = new THREE.DirectionalLight("#ffe2b8", 1.6); sun.position.set(4, 8, 6); scene.add(sun);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: "#5b5447", roughness: 0.9 }));
+  floor.rotation.x = -Math.PI / 2; floor.name = "floor"; scene.add(floor);
+  const walls = [];
+  for (const [x, z, w, d] of [[7, -0.5, 16, 1], [-0.5, 7, 1, 16], [14.5, 7, 1, 16], [11, 10, 3, 1]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), new THREE.MeshStandardMaterial({ color: "#8a7f6c", roughness: 0.85 }));
+    m.position.set(x, 1.5, z); scene.add(m); walls.push(m);
+  }
+  const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.1), new THREE.MeshStandardMaterial({ color: "#e8b931", emissive: "#5a4000" }));
+  keypad.position.set(4, 1.5, 0.05); keypad.userData.thing = "keypad1"; scene.add(keypad);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 80);
+  const people = {};
+  const looks = { blind: { style: "beard", body: "#7c3aed", skin: "#c68642" }, deaf: { style: "bob", body: "#12a594", skin: "#f1c27d" }, mute: { style: "spiky", body: "#f59f00", skin: "#e0ac69" } };
+  for (const r of ROLES) {
+    const a = new Avatar(looks[r], r[0].toUpperCase() + r.slice(1));
+    a.group.position.set(...START[r]);
+    a.group.rotation.y = r === "deaf" ? -2.4 : r === "mute" ? 0.4 : 2.6;
+    scene.add(a.group);
+    people[r] = { a, x: START[r][0], y: 0, z: START[r][2], yaw: a.group.rotation.y, moving: 0 };
+  }
+  const meP = people[role];
+  let camYaw = meP.yaw + Math.PI, camPitch = -0.12, thirdPerson = q.get("cam") !== "first";
+  const held = new Set();
+  addEventListener("keydown", e => { held.add(e.code); if (e.code === "KeyC") thirdPerson = !thirdPerson; });
+  addEventListener("keyup", e => held.delete(e.code));
+  renderer.domElement.addEventListener("click", () => { if (!Signals.blocking()) renderer.domElement.requestPointerLock?.(); });
+  addEventListener("mousemove", e => { if (document.pointerLockElement && !Signals.blocking()) { camYaw -= e.movementX * 0.003; camPitch = Math.max(-1.2, Math.min(0.9, camPitch - e.movementY * 0.003)); } });
+  addEventListener("message", (e) => {
+    const d = e.data || {};
+    if (d.type === "pos") { const p = people[d.role]; p.tx = d.pos[0]; p.tz = d.pos[2]; p.yaw = d.yaw; }
+    if (d.type === "sig") Signals.receive(d.msg);
+  });
+  // tiny stand-in for the engine's sounds.js
+  let ac = null;
+  const SOUNDS = {
+    ...EXTRA_SOUNDS,
+    tap(ctx, out) { const t = ctx.currentTime, o = new OscillatorNode(ctx, { frequency: 180 }); const g = new GainNode(ctx, { gain: 0 }); g.gain.linearRampToValueAtTime(0.8, t + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.frequency.exponentialRampToValueAtTime(90, t + 0.08); o.connect(g).connect(out); o.start(t); o.stop(t + 0.12); },
+    knock(ctx, out) { const t = ctx.currentTime, o = new OscillatorNode(ctx, { type: "triangle", frequency: 240 }); const g = new GainNode(ctx, { gain: 0 }); g.gain.linearRampToValueAtTime(1, t + 0.003); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); o.frequency.exponentialRampToValueAtTime(120, t + 0.1); o.connect(g).connect(out); o.start(t); o.stop(t + 0.15); },
+    clap(ctx, out) { EXTRA_SOUNDS.snap(ctx, out); },
+  };
+  window.soundLog = [];
+  const sound = (name, at) => {
+    window.soundLog.push({ name, at });
+    if (role === "deaf") { ripple(at, ""); return; }
+    try {
+      ac = ac || new AudioContext();
+      const f = SOUNDS[name]; if (!f) return;
+      let out = ac.destination;
+      if (at) { const p = new PannerNode(ac, { panningModel: "HRTF", positionX: at[0], positionY: at[1], positionZ: at[2], refDistance: 2 }); p.connect(ac.destination); out = p; }
+      f(ac, out, {});
+    } catch (e) { /* no audio here */ }
+  };
+  window.rippleLog = [];
+  function ripple(at, label) {
+    window.rippleLog.push({ at, label });
+    if (!at) return;
+    const v = new THREE.Vector3(...at).project(camera);
+    if (v.z > 1) return;
+    const d = document.createElement("div"); d.className = "rip";
+    d.style.left = ((v.x + 1) / 2 * innerWidth) + "px"; d.style.top = ((1 - v.y) / 2 * innerHeight) + "px";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1300);
+  }
+  if (role === "blind") { const b = document.createElement("div"); b.className = "black"; b.innerHTML = "Your screen is black.<br>Listen for knocks and taps."; document.body.appendChild(b); }
+  const hud = document.createElement("div"); hud.style.cssText = "position:fixed;inset:0;z-index:20;pointer-events:none"; document.body.appendChild(hud);
+  const ray = new THREE.Raycaster();
+  window.sentLog = [];
+  Signals.init({
+    THREE, scene, camera, canvas: renderer.domElement, hud, myId: role, myRole: role,
+    send: (msg) => { window.sentLog.push(msg); if (parent !== window) parent.postMessage({ type: "sig", role, msg }, "*"); },
+    players: () => ROLES.map(r => ({ id: r, name: r[0].toUpperCase() + r.slice(1), role: r, x: people[r].x, y: 0, z: people[r].z, yaw: people[r].yaw, me: r === role })),
+    rig: (id) => { const a = people[id]?.a; return a && a.bones ? { group: a.group, bones: a.bones, rest: a.rest, look: a.look } : null; },
+    raycast: (x, y) => { ray.setFromCamera(new THREE.Vector2(x, y), camera); const h = ray.intersectObjects([floor, keypad, ...walls], false)[0]; return h ? { point: h.point, thing: h.object.userData.thing || null } : null; },
+    sound, ripple, keys: { held },
+  });
+  window.Signals = Signals; window.people = people; window.camera = camera; window.scene = scene;
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    step(dt);
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  window.step = step;
+  window.render = () => renderer.render(scene, camera);
+  let sendT = 0;
+  function step(dt) {
+    // me: walk on WASD relative to the camera
+    let mx = 0, mz = 0;
+    if (!Signals.blocking()) {
+      if (held.has("KeyW")) mz += 1; if (held.has("KeyS")) mz -= 1; if (held.has("KeyA")) mx -= 1; if (held.has("KeyD")) mx += 1;
+    }
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    if (mx || mz) {
+      const L = Math.hypot(mx, mz), vx = (fx * mz - fz * mx) / L, vz = (fz * mz + fx * mx) / L;
+      meP.x += vx * dt * 3; meP.z += vz * dt * 3; meP.yaw = Math.atan2(vx, vz); meP.moving = 1;
+    } else meP.moving = 0;
+    sendT -= dt;
+    if (sendT <= 0 && parent !== window) { sendT = 1 / 15; parent.postMessage({ type: "pos", role, pos: [meP.x, 0, meP.z], yaw: meP.yaw }, "*"); }
+    for (const r of ROLES) {
+      const p = people[r];
+      if (r !== role && p.tx != null) { const dx = p.tx - p.x, dz = p.tz - p.z; p.moving = Math.hypot(dx, dz) > 0.02 ? 1 : 0; p.x += dx * Math.min(1, dt * 10); p.z += dz * Math.min(1, dt * 10); }
+      p.a.group.position.set(p.x, 0, p.z);
+      p.a.group.rotation.y = p.yaw;
+      p.a.update(dt, p.moving);
+    }
+    const eye = new THREE.Vector3(meP.x, 1.55, meP.z);
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight, false);
+    const watch = q.get("watch") && people[q.get("watch")];
+    if (watch) {
+      const wf = [Math.sin(watch.yaw), Math.cos(watch.yaw)];
+      camera.position.set(watch.x + wf[0] * 2.6, 1.9, watch.z + wf[1] * 2.6);
+      camera.lookAt(watch.x, 1.15, watch.z);
+      meP.a.group.visible = true;
+    } else if (thirdPerson) {
+      camera.position.set(meP.x - fx * 3.4 * Math.cos(camPitch), 2.3 - Math.sin(camPitch) * 3, meP.z - fz * 3.4 * Math.cos(camPitch));
+      camera.lookAt(eye.x + fx * 2, 1.2 + Math.sin(camPitch) * 2, eye.z + fz * 2);
+      meP.a.group.visible = true;
+    } else {
+      camera.position.copy(eye);
+      camera.rotation.set(camPitch, camYaw, 0, "YXZ");
+      meP.a.group.visible = false;
+    }
+    Signals.update(dt);
+  }
+  window.demoReady = () => ROLES.every(r => people[r].a.bones);
+  if (q.get("manual") !== "1") requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
