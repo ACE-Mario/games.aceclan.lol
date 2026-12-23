@@ -80,6 +80,16 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   that ruins it, everyone votes; rounds Question / Occasion / Note, an optional picture round (pick a stock photo, the
   next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
   `pictures/credits.html`), then the Pile On (`prompts.txt`). `context.py`
+- `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
+  echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
+  hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
+  camera, HUD, keypad/dial panels, role rules on the page), `world.js` level -> three.js meshes + the blind's echo
+  shader, `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
+  muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
+  the Kenney characters, pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
+  `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
+  `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
+  (three real browsers play the run)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
