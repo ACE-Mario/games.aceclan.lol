@@ -1,0 +1,25 @@
+/* Australian Citizenship Test: loads after ../civics/style.css (same layout) and only adds what differs. */
+.aussie .mode.big { background: linear-gradient(135deg, #0f2a5e, #071233); border-color: #2a5bb8; }
+.aussie .mode.big b::after { content: "  ★ 20 questions · 45 min"; }
+.aussie .mode.parts { cursor: default; }
+.aussie .mode.parts:hover { transform: none; border-color: var(--line); }
+.partbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.partbtns small { opacity: .6; margin-left: 4px; }
+.val { color: var(--gold); font-weight: 600; }
+.clock { font-variant-numeric: tabular-nums; color: var(--text); }
+.clock.low { color: var(--red); }
+.dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.dot {
+  width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg2); color: var(--muted);
+  font: inherit; font-size: .8rem; cursor: pointer; padding: 0;
+}
+.dot.done { background: rgba(255, 255, 255, .1); color: var(--text); }
+.dot.now { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent) inset; }
+.dot.flash { animation: civpulse .6s 3; border-color: var(--red); }
+.choice.picked { border-color: var(--accent); background: rgba(255, 255, 255, .08); }
+.ref { color: var(--muted); font-size: .92rem; font-style: italic; margin: 0; }
+.sq .ans { margin: 6px 0 2px; font-weight: 600; color: #3ecf63; }
+.sq .rec.r { color: #3ecf63; }
+.sq .rec.w { color: var(--red); }
+.studybar label { display: inline-flex; gap: 6px; align-items: center; }
+.studylist.hide .sq .ans { display: none; }
