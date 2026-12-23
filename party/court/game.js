@@ -5,7 +5,8 @@
 // Rules are on the server (server/games/court.py); this page only shows what the server says and sends actions.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
-import { buildCourt, SPOTS, JURY_SEATS, WITNESS_SEATS, GALLERY_SEATS, DAIS } from "./room.js?v=20261223a";
+import { buildCourt, SPOTS, JURY_SEATS, WITNESS_SEATS, GALLERY_SEATS, DAIS } from "./room.js?v=20261223b";
+import { guardMaterials } from "./bake.js?v=20261223b";
 import { CourtPerson, SEAT_COLOURS, SKINS, PANTS } from "./people.js?v=20261223a";
 import { cardHtml, drawBoard, iconSvg } from "./cards.js?v=20261223a";
 import { makeSounds } from "./sounds.js?v=20261223a";
@@ -96,6 +97,7 @@ export function mount({ root, api }) {
 
   const court = buildCourt(window.COURT_ICONS);
   scene.add(court.group);
+  guardMaterials(court.group);
   let boardKey = "", board2Key = "";
   function boards() {
     const s = st, ex = (s.exhibits || [])[(s.exhibits || []).length - 1];
@@ -130,10 +132,11 @@ export function mount({ root, api }) {
       av.tag.scale.multiplyScalar(0.7);
       av.tag.material.color.setScalar(0.85);
       scene.add(av.group);
+      guardMaterials(av.group);
       o = { av, look: lk, spot: null, path: [], pos: null, rot: 0, seen: 0, name };
       people.set(keyId, o);
     }
-    if (o.look !== lk) { o.look = lk; o.av.dress(look); }
+    if (o.look !== lk) { o.look = lk; o.av.dress(look); guardMaterials(o.av.group); }
     if (o.name !== name) { o.name = name; o.av.setName(name); }
     o.seen = genN;
     return o;
@@ -203,8 +206,8 @@ export function mount({ root, api }) {
       o.av.update(dt, moving);
       // name tags and speech bubbles are for the wide shots: in a close-up they'd fill the screen
       const near = distToCam(o.pos);
-      o.av.tag.visible = !!o.name && near > 3.6 && (cam.mode === "free" || TAG_SHOTS.has(cam.kind));
-      if (o.av.bubble) o.av.bubble.visible = near > 2.8;
+      o.av.tag.visible = !!o.name && near > 5 && (cam.mode === "free" || TAG_SHOTS.has(cam.kind));
+      if (o.av.bubble) o.av.bubble.visible = near > 4.2;
     }
   }
   const TAG_SHOTS = new Set(["wide", "wideLow", "gallery", "lecternWide"]);
@@ -379,6 +382,14 @@ export function mount({ root, api }) {
         const [k, w] = baseShot();
         if (!cam.shot || cam.kind !== k || cam.who !== w) cut(k, w, 6, false);
         else cam.until = now + 6000;
+      } else if (now > (cam.checkAt || 0)) {
+        // people walk about: if someone has stepped right in front of the lens, find a new shot
+        cam.checkAt = now + 300;
+        if (cam.kind !== "wide" && !clearView(cam.shot.pos, cam.shot.look, cam.who, 0.4)) {
+          const [k, w] = baseShot();
+          cut(k, w, 5, true);
+          if (!clearView(cam.shot.pos, cam.shot.look, cam.who, 0.4)) cut("wide", null, 5, true);
+        }
       }
       cam.t += dt;
       const s = cam.shot;
@@ -717,6 +728,8 @@ export function mount({ root, api }) {
   // ---- Big moments ------------------------------------------------------------------------------------------------------------
   let fxN = null;
   function moment(html, cls, ms = 2600) {
+    // one big moment at a time: a new one (the next case's title, say) sends the last one off
+    for (const old of hud.moment.querySelectorAll(".kc-m:not(.out)")) { old.classList.add("out"); setTimeout(() => old.remove(), 600); }
     const el = document.createElement("div");
     el.className = "kc-m " + cls;
     el.innerHTML = html;
@@ -935,7 +948,7 @@ export function mount({ root, api }) {
   }
   requestAnimationFrame(frame);
   try {
-    if (localStorage.getItem("ace-court-debug")) window.__court = { get st() { return st; }, people, cam, camera, cut, shotAt, clearView, court, SPOTS, setCam, renderer, scene, go, render: () => (composer ? composer.render() : renderer.render(scene, camera)), stepPeople, stepCamera };
+    if (localStorage.getItem("ace-court-debug")) window.__court = { THREE, get st() { return st; }, people, cam, camera, cut, shotAt, clearView, court, SPOTS, setCam, renderer, scene, go, render: () => (composer ? composer.render() : renderer.render(scene, camera)), stepPeople, stepCamera };
   } catch { /* no storage */ }
 
   return {

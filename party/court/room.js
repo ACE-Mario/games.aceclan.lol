@@ -6,7 +6,7 @@
 // Axes: x to the right as seen from the gallery, z towards the gallery (the judge sits at -z), y up, metres.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { propKit } from "../senseless/propkit.js?v=20261224p";
-import { makeBaker, withBake } from "./bake.js?v=20261223a";
+import { makeBaker, withBake, fixNormals } from "./bake.js?v=20261223b";
 import * as TX from "./textures.js?v=20261223a";
 
 const K = propKit(THREE);
@@ -261,7 +261,7 @@ export function buildCourt(icons) {
     paper: std({ color: "#f1ece0", roughness: 0.9 }),
     folderR: std({ color: "#8f2a2a", roughness: 0.7 }),
     folderB: std({ color: "#2a4f8f", roughness: 0.7 }),
-    glass: std({ color: "#cfe3ea", roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.45 }),
+    glass: std({ color: "#cfe3ea", roughness: 0.3, metalness: 0, transparent: true, opacity: 0.45 }),
     lampGreen: std({ color: "#1f6b45", roughness: 0.25, metalness: 0.2, emissive: "#0d3a24", emissiveIntensity: 0.2 }),
     rug: std({ map: TX.rug().map, bumpMap: TX.rug().bump, bumpScale: 0.6, roughness: 0.95 }),
     carpet: std({ map: tex(TX.carpet("#6e1d26").map, 1.4, 5.6), roughness: 0.95 }),
@@ -276,6 +276,7 @@ export function buildCourt(icons) {
   lights.push({ p: [0, 4.2, -9.2], color: "#ffcf8a", k: 1.4, range: 6, r0: 1.6, down: 0 });       // a lamp on the crest
   const baker = makeBaker({ lights, boxes, room: { min: [x0, 0, z0], max: [x1, h, z1] } });
   for (const [key, mesh] of Object.entries(meshes)) {
+    fixNormals(mesh);
     baker.bakeMesh(mesh, { aoK: key === "plaster" ? 0.7 : 1 });
     mesh.castShadow = false; mesh.receiveShadow = false;
     group.add(mesh);
@@ -327,6 +328,7 @@ export function buildCourt(icons) {
     minH.rotation.z = -(d.getMinutes() / 60) * Math.PI * 2;
     hourH.rotation.z = -((d.getHours() % 12) / 12 + d.getMinutes() / 720) * Math.PI * 2;
   }
+  fixNormals(group);
   return { group, screen: scr, screen2: scr2, screenAt: screenGroup.position, screen2At: screen2.position, lights, update, baker, boxes };
 }
 

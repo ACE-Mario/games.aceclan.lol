@@ -153,3 +153,40 @@ export function withBake(m) {
   m.customProgramCacheKey = () => "court-bake";
   return m;
 }
+
+/** Lathed shapes that close at the axis (the drinking glasses, the jug) get zero-length normals there, and a single
+ *  NaN pixel from one of them spreads through the bloom blur into a black screen. Point any broken normal up. */
+export function fixNormals(root) {
+  root.traverse(o => {
+    const n = o.geometry && o.geometry.attributes && o.geometry.attributes.normal;
+    if (!n) return;
+    let bad = 0;
+    for (let i = 0; i < n.count; i++) {
+      const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z);
+      if (!(l > 1e-4)) { n.setXYZ(i, 0, 1, 0); bad++; } else if (Math.abs(l - 1) > 1e-3) n.setXYZ(i, x / l, y / l, z / l);
+    }
+    if (bad) n.needsUpdate = true;
+  });
+}
+
+/** A safety net under the bloom: every court material clamps its output and turns a NaN into black for that one pixel,
+ *  so one bad pixel (a tiny glossy highlight overflowing, a broken normal) can't spread through the blur and black
+ *  out the whole screen. Chains onto any onBeforeCompile the material already has; each material is done once. */
+const guarded = new WeakSet();
+export function guardMaterials(root) {
+  root.traverse(o => {
+    const list = !o.material ? [] : Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list) {
+      if (guarded.has(m) || !m.isMaterial) continue;
+      guarded.add(m);
+      const before = m.onBeforeCompile, key = m.customProgramCacheKey;
+      m.onBeforeCompile = (sh, r) => {
+        if (before) before.call(m, sh, r);
+        sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>",
+          "#include <dithering_fragment>\n if (any(isnan(gl_FragColor)) || any(isinf(gl_FragColor))) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(48.0));");
+      };
+      m.customProgramCacheKey = () => (key ? key.call(m) : "") + "|court-safe";
+      m.needsUpdate = true;
+    }
+  });
+}

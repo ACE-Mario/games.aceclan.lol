@@ -17,6 +17,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
 const fail = m => { problems.push(m); console.log("  PROBLEM:", m); };
+// a Playwright error's first line plus whatever it says got in the way
+const why = e => { const l = String(e.message || e).split("\n"); return [l[0], ...l.filter(x => /intercepts|waiting for locator|not visible|not enabled|detached/.test(x)).slice(-2)].join(" / "); };
 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required",
@@ -57,7 +59,11 @@ const fail = m => { problems.push(m); console.log("  PROBLEM:", m); };
   const st = p => p.evaluate(() => { const c = window.__court; return c ? JSON.parse(JSON.stringify(c.st)) : null; });
   const shot = async (p, name) => {
     await p.screenshot({ path: `${SHOTS}/${name}.png` });
-    const c = await p.evaluate(() => { const C = window.__court; return C ? `${C.cam.kind} ${C.camera.position.toArray().map(v => v.toFixed(1))}` : ""; }).catch(() => "");
+    const c = await p.evaluate(() => {
+      const C = window.__court; if (!C) return "";
+      const cv = document.querySelector(".kc-canvas"), top = document.elementFromPoint(innerWidth * 0.6, innerHeight * 0.4);
+      return `${C.cam.kind} ${C.camera.position.toArray().map(v => v.toFixed(1))} | canvas ${cv.width}x${cv.height} css ${cv.clientWidth}x${cv.clientHeight} | centre ${top ? top.className || top.tagName : "-"}`;
+    }).catch(() => "");
     console.log("  shot", name, "| camera", c);
   };
   const seen = new Set();
@@ -104,22 +110,32 @@ const fail = m => { problems.push(m); console.log("  PROBLEM:", m); };
           if (!(await p.$(".kc-object:not([disabled])"))) return;
           const where = await p.evaluate(() => { const b = document.querySelector(".kc-object:not([disabled])"); if (!b) return "gone"; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === b || b.contains(e) ? "ok" : (e ? e.className || e.tagName : "nothing"); });
           if (where !== "ok") console.log(`  ${p.name}: OBJECTION! button covered by: ${where}`);
-          await p.click(".kc-object:not([disabled])", { timeout: 3000, force: true }).catch(e => console.log("  click failed", e.message.split("\n")[0]));
+          await p.click(".kc-object:not([disabled])", { timeout: 3000, force: true }).catch(() => {});
           await sleep(400);
-          if (!(await p.$(".kc-reasons button"))) return fail(`${p.name}: OBJECTION! didn't open the reasons`);
+          if (!(await p.$(".kc-reasons button"))) {
+            // fine if the moment passed (the other lawyer rested, a bot objected first); not fine if the button is still there
+            if (await p.$(".kc-object:not([disabled])")) fail(`${p.name}: OBJECTION! didn't open the reasons`);
+            return;
+          }
           await p.click(".kc-reasons button"); await sleep(900); await shot(p, `c${m.ci + 1}-objection-${p.name}`);
         });
       }
-      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]").catch(() => {}); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
+      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]", { timeout: 5000 }).catch(e => fail(`${p.name}: sustain: ${why(e)}`)); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
       if (r === "judge" && ["opening", "turn"].includes(m.phase) && m.floor != null && !m.nodded) await once("nod", async () => { await sleep(2500); await p.click("[data-act=nod]").catch(() => {}); });
       if (r === "judge" && (m.phase === "verdict" || (m.phase === "deliberate" && m.jury && m.jury.guilty + m.jury.not >= m.jury.of))) await once("verdict", async () => {
         try {
           const o = { timeout: 5000 };
+          // the panel can take a moment on a slow machine; if the timer ran out first the court moves on (that's fine)
+          if (!(await p.waitForSelector("[data-v=guilty]", { timeout: 15000 }).catch(() => null))) {
+            const ph = (await st(p)).phase;
+            if (ph === "verdict" || ph === "deliberate") fail(`${p.name}: the judge's verdict panel never showed (phase ${ph})`);
+            return;
+          }
           await p.click("[data-v=guilty]", o); await sleep(200); await p.click("[data-sent]", o); await sleep(200);
           await p.selectOption(".kc-star select", { index: 1 }, o); await sleep(200);
           await shot(p, `c${m.ci + 1}-verdictpanel-${p.name}`);
           await p.click("[data-act=deliver]", o); await sleep(3200); await shot(p, `c${m.ci + 1}-verdict-${p.name}`);
-        } catch (e) { fail(`${p.name}: verdict panel: ${e.message.split("\n")[0]} (phase ${(await st(p)).phase})`); }
+        } catch (e) { fail(`${p.name}: verdict panel: ${why(e)} (phase ${(await st(p)).phase})`); }
       });
       if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && !m.myVote) await once("vote", async () => { await p.click("[data-vote=not]").catch(() => {}); });
     }

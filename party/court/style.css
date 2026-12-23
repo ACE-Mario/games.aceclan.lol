@@ -8,7 +8,7 @@ body.kc-page.kc-playing { overflow: hidden; }
 .kc-lobby { display: flex; flex-direction: column; gap: 18px; padding: 6px 0 28px; }
 .kc-kicker, .kc-wk { font: 700 .76rem/1 var(--display); letter-spacing: .22em; text-transform: uppercase; color: var(--kc-gold); margin: 0 0 6px; }
 .kc-hero { position: relative; border-radius: 18px; overflow: hidden; min-height: 260px; display: flex; align-items: flex-end; background: radial-gradient(120% 90% at 50% 0%, #3a2414, #120c08); border: 1px solid rgba(217,180,90,.25); box-shadow: var(--shadow-2); }
-.kc-heroimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.kc-heroimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
 .kc-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,6,4,0) 30%, rgba(10,6,4,.92)); }
 .kc-herotext { position: relative; z-index: 1; padding: 22px 24px; max-width: 640px; }
 .kc-herotext h2 { font: 700 clamp(2.2rem, 5vw, 3.6rem)/1 var(--display); margin: 0 0 8px; letter-spacing: .02em; color: #fff3d8; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
