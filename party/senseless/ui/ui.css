@@ -215,3 +215,8 @@ body.sl-contrast .sl-top { padding: 6px 12px; border-radius: 10px; background: #
 /* cinematic intro: the HUD steps back while the title is up */
 .sl-hud .sl-top, .sl-hud .sl-team, .sl-hud .sl-role, .sl-hud .sl-help, .sl-hud .sl-voice { transition: opacity .6s; }
 .sl-hud.cine .sl-top, .sl-hud.cine .sl-team, .sl-hud.cine .sl-role, .sl-hud.cine .sl-help, .sl-hud.cine .sl-voice { opacity: 0; }
+
+/* The signals module's own key hint: the controls bar already lists those keys, so it only shows while the wheel is
+   open, centred above the controls bar instead of underneath it. */
+.sl-hud .sig-hint { left: 50% !important; right: auto !important; bottom: 46px !important; transform: translateX(-50%); max-width: min(760px, 92vw); text-align: center; }
+.sl-hud .sig-wheel:not(.on) ~ .sig-hint { opacity: 0 !important; }
