@@ -15,7 +15,7 @@
     hunter: ["Last shot", "A Hunter has fallen and raises their bow."],
     done: ["Game over", ""],
   };
-  const ING = { Check: "Checking", Protect: "Protecting", Watch: "Watching", Stun: "Stunning", Kill: "Killing" };
+  const ING = { Check: "Checking", Protect: "Protecting", Watch: "Watching", Stun: "Stunning", Kill: "Killing", Shoot: "Shooting", Guard: "Guarding", Follow: "Following" };
   const MOON = `<svg viewBox="0 0 40 40"><path d="M27 6a15 15 0 1 0 7 22A13 13 0 0 1 27 6z" fill="#c9d4ff"/><circle cx="31" cy="9" r="1.4" fill="#fff"/><circle cx="36" cy="17" r="1" fill="#fff"/></svg>`;
   const SUN = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#ffc53d"/><g stroke="#ffc53d" stroke-width="3" stroke-linecap="round"><path d="M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3.5 3.5M28.5 28.5L32 32M8 32l3.5-3.5M28.5 11.5L32 8"/></g></svg>`;
   const SCALES = `<svg viewBox="0 0 40 40"><g fill="none" stroke="#ff4655" stroke-width="2.6" stroke-linecap="round"><path d="M20 5v29M10 34h20M7 11h26"/><path d="M7 11l-5 11h10zM33 11l-5 11h10z"/></g></svg>`;
@@ -515,6 +515,7 @@
       <li>The town wins when every wolf is dead. The wolves win when they match the rest in number. The Jester wins by getting executed.</li>
     </ol>
     <p class="small"><b>Roles:</b> Villager (no power) · Seer (check if someone's a wolf) · Healer (protect someone each night) · Hunter (shoots someone when they die) · Lookout (sees who visits a player) · Stunner (blocks someone's night power) · Mayor (reveal by day for a triple vote) · Vigilante (from night 2, two shots; shoot the town and die of guilt) · Bodyguard (dies fighting off an attack on the one they guard, taking the wolf too) · Tracker (sees where someone went) · Cursed (turns into a wolf if the wolves attack them) · Werewolf · Alpha Wolf (looks innocent to the Seer) · Jester (wants to be executed).</p>
+    <p class="muted small"><b>Bots</b> only go on what they could know. A bot Seer, Lookout or Tracker tells the town what it found (a wolf bot may lie about being the Seer), and bots take note when you name someone in the town chat ("Bot 2 is sus", "Ann is cleared", "I'm the Seer, Bo is a wolf").</p>
     <p class="muted small">Write a last will as you go: it's shown to everyone when you die. Dead players chat in the Graveyard. When the game ends, <b>What really happened</b> shows every night's moves.</p>`,
     render(s, a) {
       api = a;
