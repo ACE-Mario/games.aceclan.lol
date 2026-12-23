@@ -10,10 +10,11 @@
 //   mute:  full picture and sound; the microphone is never opened.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
-import { buildWorld, echo, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261223a";
-import { makeSounds } from "./sounds.js?v=20261223a";
-import { Voice } from "./voice.js?v=20261223a";
-import { settings, set as setSetting, onChange as onSettings, keyOf, ACTION } from "./ui/settings.js?v=20261223m";
+import { buildWorld, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
+import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
+import { makeSounds } from "./sounds.js?v=20261224a";
+import { Voice } from "./voice.js?v=20261224a";
+import { settings, set as setSetting, onChange as onSettingsChange, keyOf, ACTION } from "./ui/settings.js?v=20261223m";
 import { makeInput } from "./ui/input.js?v=20261223m";
 import { makeMenu } from "./ui/menu.js?v=20261223m";
 import { startGate, levelIntro, levelOutro, noteCard, loadingHtml, levelNames } from "./ui/screens.js?v=20261223m";
@@ -41,6 +42,7 @@ export function mount({ root, api }) {
   // ---- DOM ------------------------------------------------------------------------------------------------------
   root.innerHTML = `
     <canvas class="sl-canvas"></canvas>
+    <div class="sl-vignette"></div>
     <div class="sl-hud">
       <div class="sl-top"><div class="sl-level"><small></small><b></b></div><div class="sl-clock"></div></div>
       <div class="sl-team"></div>
@@ -92,15 +94,69 @@ export function mount({ root, api }) {
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.toneMappingExposure = 1.15;
+  // Graphics: "auto" adapts the resolution to keep the frame rate up; "low" draws at 0.75x with no bloom; "high"
+  // up to 1.5x with bloom. The menus' settings store fires "senseless-settings" with { graphics }.
+  const gfx = { mode: "auto", scale: 1, bloom: !mobile, frames: 0, slow: 0, fast: 0, t: 0 };
+  const dprMax = () => Math.min(gfx.mode === "high" ? 1.5 : 1.25, devicePixelRatio || 1);
+  function applyGfx() {
+    const want = gfx.mode === "low" ? 0.75 : gfx.mode === "high" ? dprMax() : Math.min(dprMax(), gfx.scale);
+    gfx.bloom = gfx.mode === "high" || (gfx.mode === "auto" && !mobile && gfx.scale >= 0.9);
+    renderer.setPixelRatio(want);
+    resize();
+  }
+  function onSettings(e) {
+    const g = (e && e.detail && e.detail.graphics) || (window.__slSettings && window.__slSettings.graphics);
+    if (g && g !== gfx.mode) { gfx.mode = g; gfx.scale = 1; applyGfx(); }
+  }
+  addEventListener("senseless-settings", onSettings);
+  renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1));
+  // a lost graphics context (driver reset, too many tabs) shows a message instead of a frozen page
+  let glLost = false;
+  canvas.addEventListener("webglcontextlost", e => {
+    e.preventDefault(); glLost = true;
+    const m = document.createElement("div");
+    m.className = "sl-nogl";
+    m.innerHTML = "<h2>Graphics stopped</h2><p>Your browser reset its 3D graphics (this happens with many 3D tabs open or a busy graphics card). Close other 3D tabs, then reload. Your place in the run is kept.</p><button class=\"btn\" type=\"button\">Reload</button>";
+    m.querySelector("button").addEventListener("click", () => location.reload());
+    root.appendChild(m);
+  });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.08, 120);
   const hemi = new THREE.HemisphereLight("#ffe0b8", "#2a1d12", 0.55);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight("#ffffff", 0.25);
+  const sun = new THREE.DirectionalLight("#ffffff", 0);
   sun.position.set(10, 20, 6);
   scene.add(sun);
+  // a few live lights that sit on the lamps nearest the camera: highlights on walls, light on people and moving parts
+  const POOL = 6;
+  const pool = Array.from({ length: POOL }, () => { const L = new THREE.PointLight("#ffffff", 0, 11, 2); L.userData.k = 0; scene.add(L); return L; });
+  let poolT = 0;
+  function lightPool(dt) {
+    if (!world || role === "blind") { pool.forEach(L => { L.intensity = 0; }); return; }
+    poolT -= dt;
+    if (poolT <= 0) {
+      poolT = 0.3;
+      const cx = camera.position.x, cz = camera.position.z;
+      const lit = world.lamps.filter(L => !L.group || world.darkK[L.group - 1] > 0.5)
+        .map(L => [L, (L.x - cx) ** 2 + (L.z - cz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, POOL).map(a => a[0]);
+      // keep lights on lamps that are still wanted, move the rest
+      const keep = new Set();
+      pool.forEach(L => { if (L.userData.lamp && lit.includes(L.userData.lamp)) keep.add(L.userData.lamp); else L.userData.lamp = null; });
+      const free = lit.filter(l => !keep.has(l));
+      pool.forEach(L => { if (!L.userData.lamp && free.length) { L.userData.lamp = free.shift(); L.userData.k = 0; L.position.set(L.userData.lamp.x, 2.7, L.userData.lamp.z); L.color.set(world.palette.lamp); } });
+    }
+    pool.forEach(L => { const want = L.userData.lamp ? 1 : 0; L.userData.k += (want - L.userData.k) * Math.min(1, dt * 4); L.intensity = 5 * L.userData.k; });
+  }
+  // the finish: gentle bloom on lamps and lights only (high threshold), then tone mapping
+  let composer = null, bloom = null;
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, null));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.92);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  } catch (e) { console.warn("Senseless: no bloom", e); composer = null; }
   scene.fog = new THREE.Fog("#000000", 6, 34);
   const fx = new THREE.Group();          // ripples, pings
   scene.add(fx);
@@ -108,6 +164,7 @@ export function mount({ root, api }) {
   function resize() {
     const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
   }
@@ -198,7 +255,7 @@ export function mount({ root, api }) {
 
   // ---- Settings ------------------------------------------------------------------------------------------------------
   // (ui/settings.js: one store, saved, shared with the renderer and the sounds through "senseless-settings")
-  const offSettings = onSettings(k => {
+  const offSettings = onSettingsChange(k => {
     if (sounds) { sounds.setVolume(settings.volume); if (sounds.setMix) sounds.setMix({ sfx: settings.sfx, ambience: settings.ambience, music: settings.music, ui: settings.ui }); }
     if (voice && voice.setVolume) voice.setVolume(settings.voice);
     if (/help|binds/.test(k)) drawHelp();
@@ -390,9 +447,9 @@ export function mount({ root, api }) {
       hemi.intensity = 0; sun.intensity = 0;
     } else {
       scene.background = new THREE.Color(pal.sky);
-      scene.fog = new THREE.Fog(pal.fog, 7, 30);
-      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.9;
-      sun.intensity = 0.25;
+      scene.fog = new THREE.Fog(pal.fog, 6, 34);
+      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.45;
+      sun.intensity = 0;
     }
     speakerNext.clear();
     if (started) startLoops();
@@ -514,12 +571,7 @@ export function mount({ root, api }) {
     echoT -= dt;
     if (echoT > 0) return;
     echoT = 0.5;
-    const em = echoAvatars.mat || (echoAvatars.mat = (() => {
-      const w = buildWorld({ id: "x", map: ["BDM"], w: 3, h: 1, things: [], palette: "works" }, { blind: true });
-      let m = null;
-      w.root.traverse(o => { if (!m && o.isMesh) m = o.material; });
-      return m;
-    })());
+    const em = echoAvatars.mat || (echoAvatars.mat = echoMaterial(false, 1.2));
     const fix = av => av && av.group.traverse(o => {
       if (o.isMesh && !o.userData.echoed && o !== av.blob && o !== av.ring) { o.userData.echoed = true; o.material = em; }
       if (o === av.blob || o === av.ring || o.isSprite) o.visible = false;
@@ -934,7 +986,7 @@ export function mount({ root, api }) {
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
-    if (!world || !st.level) { renderer.render(scene, camera); return; }
+    if (!world || !st.level) { if (!glLost) draw(); return; }
     if (seat != null) stepMe(dt);
     else spectate(dt);
     for (const [, o] of people) {
@@ -989,9 +1041,28 @@ export function mount({ root, api }) {
     drawPrompt();
     drawAim();
     drawClock();
-    if (fpsCap && now - lastDraw < 1000 / fpsCap) return;
+    lightPool(dt);
+    if (world.tick) world.tick(dt, now / 1000);
+    if (glLost) return;
+    const cap = fpsCap || 62;                    // never faster than ~60 a second: high refresh screens draw no more
+    if (now - lastDraw < 1000 / cap - 1) return;
+    adapt(now - lastDraw);
     lastDraw = now;
-    renderer.render(scene, camera);
+    draw();
+  }
+
+  function draw() {
+    if (composer && gfx.bloom && role !== "blind") { composer.passes[0].camera = camera; composer.render(); }
+    else renderer.render(scene, camera);
+    if (Signals && Signals.post) try { Signals.post(); } catch (e) { console.warn("Signals.post", e); }
+  }
+  // auto graphics: if frames take too long for a few seconds, draw at a lower resolution (and back up when it's easy)
+  function adapt(ms) {
+    if (gfx.mode !== "auto" || fpsCap || document.hidden) return;
+    if (ms > 26) gfx.slow++; else gfx.slow = Math.max(0, gfx.slow - 0.5);
+    if (ms < 17.5) gfx.fast++; else gfx.fast = 0;
+    if (gfx.slow > 90 && gfx.scale > 0.6) { gfx.scale = Math.max(0.6, gfx.scale - 0.15); gfx.slow = 0; applyGfx(); }
+    else if (gfx.fast > 600 && gfx.scale < 1) { gfx.scale = Math.min(1, gfx.scale + 0.1); gfx.fast = 0; applyGfx(); }
   }
 
   function drawClock() {
@@ -1129,15 +1200,21 @@ export function mount({ root, api }) {
       tmpV.copy(head).addScaledVector(dir, d);
       const [c, r] = cellOf(tmpV.x, tmpV.z);
       const ch = charAt(c, r);
-      if (ch === "#" || doorClosed(c, r) || tmpV.y < 0.15 || tmpV.y > 2.95 && ch !== " ") { dist = Math.max(0.25, d - 0.25); break; }
+      if (ch === "#" || doorClosed(c, r) || tmpV.y < 0.15 || tmpV.y > 2.7 && ch !== " ") { dist = Math.max(0.25, d - 0.25); break; }
     }
     // pull in at once when a wall cuts in, ease back out when it clears (no popping)
     camDistNow = dist < camDistNow ? dist : camDistNow + (dist - camDistNow) * Math.min(1, dt * 3);
     const want = tmpV.copy(head).addScaledVector(dir, camDistNow);
     want.x += Math.cos(P.yaw) * bobX; want.z -= Math.sin(P.yaw) * bobX;
+    // over the shoulder: a little to the right, pulled in when a wall is that side
+    const sx = Math.cos(P.yaw) * 0.45, sz = -Math.sin(P.yaw) * 0.45;
+    const [sc, sr] = cellOf(want.x + sx * 1.6, want.z + sz * 1.6);
+    const shoulder = charAt(sc, sr) !== "#" && !doorClosed(sc, sr) ? Math.min(1, camDistNow / 2) : 0;
+    want.x += sx * shoulder; want.z += sz * shoulder;
+    want.y = Math.min(want.y, 2.7);
     camera.position.lerp(want, Math.min(1, dt * 14));
     camera.position.y = Math.max(0.3, camera.position.y);
-    camera.lookAt(head.x - Math.sin(P.yaw) * 0.6, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6);
+    camera.lookAt(head.x - Math.sin(P.yaw) * 0.6 + sx * shoulder, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6 + sz * shoulder);
     // a slight lean into turns
     let dy = P.yaw - lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); lastYaw = P.yaw;
     const lean = calm || dt <= 0 ? 0 : Math.max(-0.035, Math.min(0.035, (dy / dt) * 0.006));
@@ -1154,17 +1231,18 @@ export function mount({ root, api }) {
     if (role === "blind") return;
     const darkCells = new Set();
     for (const rec of world.things.values()) if (rec.t.type === "dark" && !rec.on) rec.cells.forEach(k => darkCells.add(k));
-    for (const L of world.lights) {
-      const off = darkCells.has(L.userData.cell);
-      L.intensity += ((off ? 0 : L.userData.base) - L.intensity) * Math.min(1, dt * 6);
-      L.userData.fixture.material.emissiveIntensity = off ? 0.02 : 1.4;
-    }
+    world.darkIds.forEach((id, i) => {
+      const rec = world.things.get(id);
+      const want = rec && !rec.on ? 0 : 1;
+      const k = world.darkK[i] + (want - world.darkK[i]) * Math.min(1, dt * 5);
+      world.setDark(i, Math.abs(k - want) < 0.01 ? want : k);
+    });
     const [c, r] = cellOf(P.x, P.z);
     const inDark = darkCells.has(c + "," + r);
     const want = inDark ? 2.2 : 30;
     fogFar += (want - fogFar) * Math.min(1, dt * 3);
     if (scene.fog) { scene.fog.far = fogFar; scene.fog.near = Math.min(7, fogFar * 0.2); }
-    hemi.intensity = inDark ? 0.08 : 0.9;
+    hemi.intensity = inDark ? 0.05 : 0.45;
   }
 
   // Speakers: tunes and loops for those who can hear (the deaf get none of it, the server never sent the tune).
@@ -1213,7 +1291,7 @@ export function mount({ root, api }) {
     document.head.appendChild(link);
     const ray = new THREE.Raycaster();
     S.init({
-      THREE, scene, camera, canvas, hud: hud.signals, myId: me, myRole: role,
+      THREE, scene, camera, canvas, renderer, hud: hud.signals, myId: me, myRole: role,
       send: msg => socket.emit("live", msg),
       players: () => {
         const out = [];
@@ -1288,7 +1366,10 @@ export function mount({ root, api }) {
       if (mine) mine.dispose();
       try { speechSynthesis.cancel(); } catch { /* none */ }
       document.exitPointerLock?.();
+      removeEventListener("senseless-settings", onSettings);
+      if (composer) composer.dispose();
       renderer.dispose();
+      try { renderer.forceContextLoss(); } catch { /* gone */ }
       root.innerHTML = "";
       document.body.classList.remove("sl-blind", "sl-deaf", "sl-mute");
     },

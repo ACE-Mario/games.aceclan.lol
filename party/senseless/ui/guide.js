@@ -54,21 +54,23 @@ export const LINKS = [
 
 /** The three roles in a triangle with arrows for who can reach whom. me = highlight that role. */
 export function commsMap(me) {
-  const pos = { blind: [150, 34], deaf: [44, 214], mute: [256, 214] };
+  const pos = { blind: [180, 40], deaf: [48, 262], mute: [312, 262] };
   const arrow = (a, b, label, i) => {
     const [x1, y1] = pos[a], [x2, y2] = pos[b];
-    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, off = 9;
-    const sx = x1 + dx / L * 34 + nx * off, sy = y1 + dy / L * 34 + ny * off, ex = x2 - dx / L * 36 + nx * off, ey = y2 - dy / L * 36 + ny * off;
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, off = 7;
+    const sx = x1 + dx / L * 36 + nx * off, sy = y1 + dy / L * 36 + ny * off, ex = x2 - dx / L * 38 + nx * off, ey = y2 - dy / L * 38 + ny * off;
     const none = label === "nothing direct";
     const hot = me && (a === me || b === me);
-    const mx = (sx + ex) / 2 + nx * 15, my = (sy + ey) / 2 + ny * 15;
+    const mx = (sx + ex) / 2 + nx * 13, my = (sy + ey) / 2 + ny * 13;
+    let ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
     return `<g class="sl-link${none ? " none" : ""}${hot ? " hot" : ""}" style="--lc:${ROLES[a].color}">
-      <line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" marker-end="url(#slArrow${none ? "X" : ""}${i})"/>
-      <text x="${mx.toFixed(1)}" y="${my.toFixed(1)}">${esc(label)}</text>
-      <defs><marker id="slArrow${none ? "X" : ""}${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${none ? "#5b5f68" : ROLES[a].color}"/></marker></defs></g>`;
+      <line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" marker-end="url(#slArrow${i})"/>
+      <text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})">${esc(label)}</text>
+      <defs><marker id="slArrow${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${none ? "#5b5f68" : ROLES[a].color}"/></marker></defs></g>`;
   };
-  const node = r => `<foreignObject x="${pos[r][0] - 30}" y="${pos[r][1] - 30}" width="60" height="80"><div class="sl-cnode${me === r ? " me" : ""}">${roleBadge(r, 56)}<b style="color:${ROLES[r].color}">${ROLES[r].name}</b></div></foreignObject>`;
-  return `<svg class="sl-comms" viewBox="0 0 300 268" role="img" aria-label="Who can reach whom">
+  const node = r => `<foreignObject x="${pos[r][0] - 34}" y="${pos[r][1] - 30}" width="68" height="78"><div class="sl-cnode${me === r ? " me" : ""}">${roleBadge(r, 46)}<b style="color:${ROLES[r].color}">${ROLES[r].name}</b></div></foreignObject>`;
+  return `<svg class="sl-comms" viewBox="0 0 360 312" role="img" aria-label="Who can reach whom">
     ${LINKS.map((l, i) => arrow(l[0], l[1], l[2], i)).join("")}${Object.keys(pos).map(node).join("")}</svg>`;
 }
 

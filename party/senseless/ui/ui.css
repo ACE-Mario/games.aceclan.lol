@@ -6,7 +6,7 @@ body.sl-page, .sl-hud { --sl-panel: #15161b; --sl-panel-2: #1c1e25; --sl-hair: r
 .sl-hud > :not(.sl-signals):not(.sl-edges):not(.sl-flash):not(.sl-vignette) { zoom: var(--sl-ui, 1); }
 
 /* ---- shared bits ------------------------------------------------------------------------------------------------ */
-.sl-badge { --bs: 40px; position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: 50%; display: inline-grid; place-items: center;
+.sl-badge { --bs: 40px; --sl-cut: color-mix(in srgb, var(--rc) 14%, #0e0f13); position: relative; flex: none; width: var(--bs); height: var(--bs); border-radius: 50%; display: inline-grid; place-items: center;
   color: var(--rc); background: color-mix(in srgb, var(--rc) 14%, #0e0f13); border: 1.5px solid color-mix(in srgb, var(--rc) 70%, transparent); }
 .sl-ico { display: block; }
 .sl-kicker { font: 700 .76rem/1 var(--display); letter-spacing: .24em; text-transform: uppercase; color: var(--sl-ink-3, var(--muted)); margin: 0 0 8px; }
@@ -26,9 +26,9 @@ body.sl-page, .sl-hud { --sl-panel: #15161b; --sl-panel-2: #1c1e25; --sl-hair: r
 @media (max-width: 640px) { .sl-hows { grid-template-columns: 1fr; } }
 
 /* who can reach whom */
-.sl-comms { width: 100%; max-width: 330px; height: auto; display: block; margin: 0 auto; overflow: visible; }
+.sl-comms { width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto; overflow: visible; }
 .sl-link line { stroke: color-mix(in srgb, var(--lc) 55%, #555); stroke-width: 2; }
-.sl-link text { fill: rgba(242, 239, 233, .6); font: 600 9.5px var(--body); text-anchor: middle; dominant-baseline: middle; }
+.sl-link text { fill: rgba(242, 239, 233, .62); font: 600 10.5px var(--body); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--sl-panel, #15161b); stroke-width: 4px; stroke-linejoin: round; }
 .sl-link.hot line { stroke: var(--lc); stroke-width: 2.4; }
 .sl-link.hot text { fill: #f2efe9; }
 .sl-link.none line { stroke: #4a4d55; stroke-dasharray: 4 5; }

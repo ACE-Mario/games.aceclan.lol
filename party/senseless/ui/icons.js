@@ -7,12 +7,16 @@ export const ROLES = {
 };
 
 const PATH = {
-  blind: `<path d="M3 12c2.6-4.4 5.6-6.6 9-6.6s6.4 2.2 9 6.6c-2.6 4.4-5.6 6.6-9 6.6S5.6 16.4 3 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.1" fill="currentColor"/>`,
-  deaf: `<path d="M8 9.2a4.6 4.6 0 0 1 9.2 0c0 2.6-1.6 3.6-2.7 4.6-1 .9-1.2 1.6-1.4 2.8-.3 1.7-1.5 2.9-3.2 2.9a3 3 0 0 1-2.9-2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10.6 9.4a2 2 0 0 1 4 0c0 1-.6 1.5-1.2 1.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`,
-  mute: `<path d="M4 11.5c2.2-2 4.8-3 8-3s5.8 1 8 3c-1.8 3.4-4.6 5-8 5s-6.2-1.6-8-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 11.6h14" stroke="currentColor" stroke-width="1.5"/>`,
-  watch: `<path d="M3 12c2.6-4.4 5.6-6.6 9-6.6s6.4 2.2 9 6.6c-2.6 4.4-5.6 6.6-9 6.6S5.6 16.4 3 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>`,
+  // an open eye
+  blind: `<path d="M2.5 12C5 7.6 8.2 5.5 12 5.5s7 2.1 9.5 6.5C19 16.4 15.8 18.5 12 18.5S5 16.4 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>`,
+  // an ear, outer curl and inner fold
+  deaf: `<path d="M7 9.5a5 5 0 0 1 10 0c0 2.4-1.2 3.6-2.4 4.6-1.1.9-1.4 1.5-1.6 2.9-.3 1.8-1.6 3-3.3 3-1.4 0-2.5-.8-2.9-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.7 9.7a2.3 2.3 0 0 1 4.6 0c0 1.1-.6 1.7-1.3 2.2-.6.4-.9.9-.9 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`,
+  // lips
+  mute: `<path d="M3 11.6c1.6-2.4 3.3-3.7 5-3.7 1.4 0 2.3.8 4 .8s2.6-.8 4-.8c1.7 0 3.4 1.3 5 3.7-2.2 3.4-5.2 5.2-9 5.2s-6.8-1.8-9-5.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3.6 11.7c2.6.9 5.4 1.3 8.4 1.3s5.8-.4 8.4-1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
+  watch: `<path d="M2.5 12C5 7.6 8.2 5.5 12 5.5s7 2.1 9.5 6.5C19 16.4 15.8 18.5 12 18.5S5 16.4 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>`,
 };
-const STRIKE = `<path d="M4.5 19.5 19.5 4.5" stroke="#0d0d10" stroke-width="5" stroke-linecap="round"/><path d="M4.5 19.5 19.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
+// the strike: a thin bar with a cut-out gap either side, so the icon under it still reads
+const STRIKE = `<path d="M4 20 20 4" style="stroke:var(--sl-cut,#0e0f13)" stroke-width="4.6" stroke-linecap="round"/><path d="M4 20 20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`;
 
 /** The role's icon as an SVG string. */
 export function roleIcon(role, size = 24) {
