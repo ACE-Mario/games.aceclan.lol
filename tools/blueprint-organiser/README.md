@@ -5,8 +5,16 @@ C# / WinForms, .NET 8, one self-contained `.exe` (no console window). No third-p
 
 ## What it does
 
-- Shows every blueprint in a world's folder (`%LOCALAPPDATA%\FactoryGame\Saved\SaveGames\blueprints\<world>\`) with a
-  top-down (or side) picture, size, building count, cost, machines and what it makes. Search covers all of that.
+- Shows every blueprint in a world's folder (`%LOCALAPPDATA%\FactoryGame\Saved\SaveGames\blueprints\<world>\`) as a
+  list or picture tiles (3D block thumbnails, belts/pipes/rails along their real splines from `mSplineData`), with
+  size, parts, cost, machines, items per minute in/out, power, and "also in <other world>" copies. Search covers it.
+  Nothing selected = an overview of the world (sorted progress, biggest, changed lately).
+- **3D view** (`App/Viewer3D.cs` + `viewer/viewer.html`): a WebView2 page running the same renderer, ACE's own models
+  and blueprint reader as map.aceclan.lol (`satisfactory/3d/factory3d.js`, `models.js`, `belts.js`,
+  `satisfactory/blueprints/view3d.js`, `analyze.js`, `game.json`, `shared/vendor/three-ace.min.js`,
+  `satisfactory-file-parser.min.js`). Those files are built into the exe from this repo (see the csproj) and unpacked
+  to `%LOCALAPPDATA%\ACE Blueprint Organiser\viewer`. Drag to turn, right-drag to move, wheel to zoom, Top, Spin,
+  Picture (saves a .jpg), big window. Without WebView2 it falls back to the flat painted preview (`App/Preview.cs`).
 - Edits the **in-game menu**: categories, sub-categories and the order of blueprints. That menu is NOT in the blueprint
   files; it's the `mBlueprintCategoryRecords` property of the save's `BlueprintSubsystem` actor
   (class `BP_BlueprintSusbystem_C`, the game's own typo). Each category: `CategoryName`, `IconID`, `MenuPriority` (float,
@@ -29,8 +37,10 @@ writes a temp copy, reads it back and checks the menu matches. Refuses to write 
 ## Build (works on Linux too)
 
     dotnet publish -c Release -o pub        # -> pub/ACE Blueprint Organiser.exe (win-x64, self-contained)
+                                            # needs the repo's shared/vendor + satisfactory/3d + satisfactory/blueprints
     cd test && dotnet run -c Release -- <saves...>     # round-trip test of the menu writer on .sav files
     cd test && dotnet run -c Release -- <x.sbp ...>    # blueprint details
+    cd test && dotnet run -c Release -- splines <saves>  # belt/pipe spline reader check
     cd test && dotnet run -c Release -- lib            # file jobs + library client (needs the mock API on :5077)
 
 Sample saves/blueprints for testing: `src/test/` of github.com/etothepii4/satisfactory-file-parser (MIT). Version

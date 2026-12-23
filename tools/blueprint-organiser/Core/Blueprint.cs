@@ -14,6 +14,7 @@ namespace AceBlueprints.Core
         public string Class;         // e.g. Build_ConstructorMk1_C
         public float X, Y, Z;        // translation
         public float Yaw;            // degrees, from the rotation quaternion
+        public float[] Spline;       // belts, pipes, tubes, rails: points in the part's own space, 9 floats each (pos, arrive tangent, leave tangent), cm
     }
 
     /// <summary>A blueprint on disk: the .sbp (header + buildings) and its .sbpcfg (description, icon, colour).</summary>
@@ -99,6 +100,7 @@ namespace AceBlueprints.Core
                 }
                 else b.Str();
             }
+            try { ReadSplines(body, b.Pos); } catch { }
             // recipes chosen on machines are stored as object references in the building data
             var seen = new HashSet<string>();
             foreach (Match m in RecipeRx.Matches(Encoding.Latin1.GetString(body, b.Pos, body.Length - b.Pos)))
@@ -109,6 +111,88 @@ namespace AceBlueprints.Core
             var built = new HashSet<string>(BuildRecipes.Select(ShortClass));
             MadeRecipes.RemoveAll(x => built.Contains(x));
         }
+        /// <summary>A part that is drawn along a spline (and stores mSplineData).</summary>
+        public static bool IsSplinePart(string cls)
+        {
+            string c = cls ?? "";
+            bool Has(string k) => c.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (Has("ConveyorBelt")) return true;
+            if (Has("Pipeline") && !Has("Junction") && !Has("Pump") && !Has("Support") && !Has("Valve") && !Has("Attachment") && !Has("Wall") && !Has("Floor") && !Has("Hole")) return true;
+            if (Has("Hypertube") && !Has("Support") && !Has("Entrance") && !Has("Junction") && !Has("Wall") && !Has("Floor") && !Has("Tjunction")) return true;
+            if (Has("RailroadTrack") && !Has("Integrated")) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Belts, pipes, tubes and rails keep their shape in mSplineData. Objects come in the same order as the
+        /// building list, so the n-th spline found belongs to the n-th spline part. If the counts don't match we
+        /// leave the shapes out rather than guess.
+        /// </summary>
+        void ReadSplines(byte[] body, int from)
+        {
+            var found = ScanSplines(body, from);
+            var idx = new List<int>();
+            for (int k = 0; k < Parts.Count; k++) if (IsSplinePart(Parts[k].Class)) idx.Add(k);
+            SplinesFound = found.Count; SplineParts = idx.Count;
+            if (found.Count != idx.Count) return;
+            for (int k = 0; k < idx.Count; k++) { var part = Parts[idx[k]]; part.Spline = found[k]; Parts[idx[k]] = part; }
+        }
+
+        /// <summary>Every mSplineData property in the data, in order (null where it couldn't be read).</summary>
+        public static List<float[]> ScanSplines(byte[] body, int from)
+        {
+            var key = new byte[] { 12, 0, 0, 0, (byte)'m', (byte)'S', (byte)'p', (byte)'l', (byte)'i', (byte)'n', (byte)'e', (byte)'D', (byte)'a', (byte)'t', (byte)'a', 0 };
+            var found = new List<float[]>();
+            int pos = from;
+            var span = new ReadOnlySpan<byte>(body);
+            while (true)
+            {
+                int i = span.Slice(pos).IndexOf(key);
+                if (i < 0) break;
+                int at = pos + i;
+                pos = at + key.Length;
+                float[] pts = null;
+                foreach (var ctx in new[] { new PropContext { CompleteTags = true, ObjectVersion = 60 }, new PropContext { CompleteTags = false, ObjectVersion = 46 } })
+                {
+                    try
+                    {
+                        var r = new BinReader(body) { Pos = at };
+                        var p = PropList.ReadOne(r, ctx);
+                        if (p?.Value is List<object> l && l.Count > 0) { pts = Points(l); if (pts != null) break; }
+                    }
+                    catch { }
+                }
+                if (pts != null) found.Add(pts);   // the name also turns up where it isn't the property itself
+            }
+            return found;
+        }
+        public int SplinesFound, SplineParts;
+
+        static float[] Points(List<object> l)
+        {
+            var o = new List<float>();
+            foreach (var e in l)
+            {
+                if (!(e is PropList pl)) return null;
+                float[] V(string n)
+                {
+                    var p = pl.Items.FirstOrDefault(x => x.Name == n);
+                    if (p?.Value is byte[] b)
+                    {
+                        if (b.Length == 24) return new[] { (float)BitConverter.ToDouble(b, 0), (float)BitConverter.ToDouble(b, 8), (float)BitConverter.ToDouble(b, 16) };
+                        if (b.Length == 12) return new[] { BitConverter.ToSingle(b, 0), BitConverter.ToSingle(b, 4), BitConverter.ToSingle(b, 8) };
+                    }
+                    return null;
+                }
+                var loc = V("Location");
+                if (loc == null || loc.Any(f => float.IsNaN(f) || Math.Abs(f) > 2_000_000)) return null;
+                var a = V("ArriveTangent") ?? new float[3];
+                var lv = V("LeaveTangent") ?? new float[3];
+                o.AddRange(loc); o.AddRange(a); o.AddRange(lv);
+            }
+            return o.Count >= 18 ? o.ToArray() : null;
+        }
+
         static readonly Regex RecipeRx = new Regex(@"/Recipes?/[^\x00]*?\.(Recipe_[A-Za-z0-9_]+_C)", RegexOptions.Compiled);
 
         void ReadCfg(byte[] file)

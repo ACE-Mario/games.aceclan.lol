@@ -39,10 +39,10 @@ namespace AceBlueprints.App
         readonly ListBox worlds = new ListBox { Dock = DockStyle.Fill, AllowDrop = true, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 40, BorderStyle = BorderStyle.None };
         readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, AllowDrop = true, HideSelection = false, MultiSelect = true, OwnerDraw = true, HeaderStyle = ColumnHeaderStyle.None, BorderStyle = BorderStyle.None };
         readonly ListHeader header = new ListHeader();
-        readonly SearchField searchField = new SearchField("Search names, machines, items, what it makes…   Ctrl+F") { Dock = DockStyle.Fill };
+        readonly SearchField searchField = new SearchField("Search blueprints, machines, items…") { Dock = DockStyle.Fill };
         TextBox search => searchField.Box;
         readonly Picker filter = new Picker("Show", 200);
-        readonly ImageList thumbs = new ImageList { ImageSize = new Size(112, 112), ColorDepth = ColorDepth.Depth32Bit };
+        readonly ImageList thumbs = new ImageList { ImageSize = new Size(160, 160), ColorDepth = ColorDepth.Depth32Bit };
         readonly ImageList rowHeight = new ImageList { ImageSize = new Size(1, 36) };
         readonly PreviewBox preview = new PreviewBox { Dock = DockStyle.Fill };
         readonly DetailsView details = new DetailsView { Dock = DockStyle.Fill };
@@ -52,6 +52,13 @@ namespace AceBlueprints.App
         readonly Card menuCard = new Card("In-game menu");
         readonly Card listCard = new Card("Blueprints");
         FlatButton viewBtn;
+        readonly TileGrid grid = new TileGrid { Dock = DockStyle.Fill, Visible = false };
+        readonly Viewer3D viewer3d = new Viewer3D { Dock = DockStyle.Fill };
+        readonly Panel previewHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card };
+        readonly Dictionary<string, BpStats> stats = new Dictionary<string, BpStats>(StringComparer.OrdinalIgnoreCase);
+        List<BlueprintInfo> shownItems = new List<BlueprintInfo>();
+        Dictionary<string, List<(string World, bool Same)>> elsewhere = new Dictionary<string, List<(string, bool)>>(StringComparer.OrdinalIgnoreCase);
+        bool syncing;
         int hotRow = -1, dropWorld = -1;
 
         public MainForm()
@@ -130,24 +137,26 @@ namespace AceBlueprints.App
             viewBtn = new FlatButton("Pictures", Glyph.Grid, BtnStyle.Icon, null, "Switch between list and pictures") { Margin = new Padding(0, 2, 0, 0) };
             viewBtn.Click += (s, e) =>
             {
-                list.View = list.View == View.Details ? View.LargeIcon : View.Details;
-                header.Visible = list.View == View.Details;
-                viewBtn.IconGlyph = list.View == View.Details ? Glyph.Grid : Glyph.List;
+                grid.Visible = !grid.Visible;
+                list.Visible = header.Visible = !grid.Visible;
+                viewBtn.IconGlyph = grid.Visible ? Glyph.List : Glyph.Grid;
+                settings.PictureView = grid.Visible;
+                if (grid.Visible) { grid.Invalidate(); var f = SelectedBlueprints().FirstOrDefault(); if (f != null) grid.ScrollTo(f); }
                 FitColumns();
             };
             searchRow.Controls.Add(viewBtn, 2, 0);
             filter.Items.AddRange(new object[] { "All blueprints", "Not sorted yet", "Shared to library", "Production", "Power", "Logistics", "Building" });
             filter.SelectedIndex = 0;
             list.Columns.Add("Name", 230);
-            list.Columns.Add("In menu", 180);
-            list.Columns.Add("Buildings", 86, HorizontalAlignment.Right);
-            list.Columns.Add("Size", 64);
-            list.Columns.Add("Changed", 104);
+            list.Columns.Add("In menu", 150);
+            list.Columns.Add("Parts", 64, HorizontalAlignment.Right);
+            list.Columns.Add("Size", 62);
+            list.Columns.Add("Changed", 96);
             foreach (ColumnHeader c in list.Columns) header.Columns.Add((c.Text, c.Width, c.TextAlign == HorizontalAlignment.Right));
             header.WidthOf = i => list.Columns[i].Width;
-            list.LargeImageList = thumbs;
             list.SmallImageList = rowHeight;
             list.BackColor = Theme.Card;
+            listCard.Controls.Add(grid);
             listCard.Controls.Add(list);
             listCard.Controls.Add(header);
             listCard.Controls.Add(searchRow);
@@ -156,12 +165,16 @@ namespace AceBlueprints.App
             var detailCard = new Card(null) { Padding = new Padding(12) };
             var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, BackColor = Theme.Card, SplitterWidth = 10, FixedPanel = FixedPanel.Panel1 };
             rightSplit.Panel1.BackColor = rightSplit.Panel2.BackColor = Theme.Card;
-            rightSplit.Panel1.Controls.Add(preview);
+            previewHost.Controls.Add(viewer3d);
+            previewHost.Controls.Add(preview);
+            preview.Visible = false;
+            rightSplit.Panel1.Controls.Add(previewHost);
             var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, WrapContents = false, BackColor = Theme.Card, Padding = new Padding(0, 10, 0, 0) };
             actions.Controls.Add(new FlatButton("Share", Glyph.Share, BtnStyle.Primary, async (s, e) => await ShareSelected(), "Put it on map.aceclan.lol/blueprints") { Margin = new Padding(0, 0, 6, 0) });
             actions.Controls.Add(new FlatButton("Copy to world…", Glyph.Move, BtnStyle.Ghost, (s, e) => CopySelectedTo(null)) { Margin = new Padding(0, 2, 6, 0) });
             actions.Controls.Add(new FlatButton("Rename", Glyph.Rename, BtnStyle.Ghost, (s, e) => RenameBlueprint()) { Margin = new Padding(0, 2, 6, 0) });
             actions.Controls.Add(new FlatButton("Delete", Glyph.Delete, BtnStyle.Danger, (s, e) => DeleteBlueprints()) { Margin = new Padding(0, 2, 0, 0) });
+            actions.Controls.Add(new FlatButton("Big 3D view", Glyph.Open, BtnStyle.Icon, (s, e) => BigView()) { Margin = new Padding(6, 2, 0, 0) });
             rightSplit.Panel2.Controls.Add(details);
             rightSplit.Panel2.Controls.Add(actions);
             detailCard.Controls.Add(rightSplit);
@@ -194,11 +207,12 @@ namespace AceBlueprints.App
             {
                 try
                 {
-                    split1.SplitterDistance = Math.Min(400, split1.Width / 3);
-                    split2.SplitterDistance = Math.Max(380, split2.Width - 470);
-                    rightSplit.SplitterDistance = Math.Max(220, Math.Min(360, rightSplit.Height * 45 / 100));
+                    split1.SplitterDistance = Math.Max(300, Math.Min(380, split1.Width * 26 / 100));
+                    split2.SplitterDistance = Math.Max(420, split2.Width - Math.Max(400, Math.Min(560, split2.Width * 42 / 100)));
+                    rightSplit.SplitterDistance = Math.Max(240, Math.Min(460, rightSplit.Height * 48 / 100));
                 }
                 catch { }
+                if (settings.PictureView) viewBtn.PerformClickSafe();
                 LoadSessions();
             };
             FormClosing += (s, e) =>
@@ -212,12 +226,35 @@ namespace AceBlueprints.App
             saveBox.SelectedIndexChanged += (s, e) => { if (saveBox.SelectedItem is SaveItem sv) OpenSave(sv.Path); };
             search.TextChanged += (s, e) => FillList();
             filter.SelectedIndexChanged += (s, e) => FillList();
-            list.SelectedIndexChanged += (s, e) => ShowDetails();
+            list.SelectedIndexChanged += (s, e) => { ShowDetails(); grid.Invalidate(); };
             list.ItemDrag += (s, e) => DoDragDrop(new DragNames(SelectedNames()), DragDropEffects.Move | DragDropEffects.Copy);
             list.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
             list.DragDrop += (s, e) => DropFiles(e);
             list.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right && list.SelectedItems.Count > 0) ListMenu().Show(list, e.Location); };
-            list.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) DeleteBlueprints(); if (e.KeyCode == Keys.F2) RenameBlueprint(); };
+            list.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Delete) DeleteBlueprints();
+                if (e.KeyCode == Keys.F2) RenameBlueprint();
+                if (e.KeyCode == Keys.A && e.Control) { list.BeginUpdate(); foreach (ListViewItem it in list.Items) it.Selected = true; list.EndUpdate(); e.Handled = true; }
+            };
+            // picture view
+            grid.Items = () => shownItems;
+            grid.IsSelected = b => list.Items.Cast<ListViewItem>().Any(i => i.Selected && i.Tag == b);
+            grid.Thumb = n => thumbs.Images.ContainsKey(n) ? thumbs.Images[n] : null;
+            grid.Where = WhereOf;
+            grid.Shared = b => SyncedSet().ContainsKey(b.Name);
+            grid.Clicked += (b, keys) => SelectInList(b, keys);
+            grid.DragStart += b => DoDragDrop(new DragNames(SelectedNames()), DragDropEffects.Move | DragDropEffects.Copy);
+            grid.RightClicked += (b, p) => ListMenu().Show(grid, p);
+            grid.Opened += b => BigView();
+            grid.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) DeleteBlueprints(); if (e.KeyCode == Keys.F2) RenameBlueprint(); };
+            grid.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            grid.DragDrop += (s, e) => DropFiles(e);
+            // 3D view
+            viewer3d.Failed += msg => { viewer3d.Visible = false; preview.Visible = true; preview.Blueprint = shown; status.Text = msg; };
+            viewer3d.Stats += st => { stats[st.Name] = st; if (shown != null && shown.Name.Equals(st.Name, StringComparison.OrdinalIgnoreCase)) RenderDetails(shown); };
+            viewer3d.Picture += SavePicture;
+            viewer3d.BigWanted += BigView;
             header.ColumnClick += c => { sortColumn = c == sortColumn ? -c - 1 : c; FillList(); };
             list.DrawColumnHeader += (s, e) => e.DrawDefault = false;
             list.DrawItem += DrawListItem;
@@ -241,7 +278,24 @@ namespace AceBlueprints.App
             tree.DragDrop += TreeDragDrop;
             tree.AfterSelect += (s, e) =>
             {
-                if (tree.SelectedNode?.Tag is NodeTag t && t.Kind == NodeKind.Blueprint && byName.TryGetValue(t.Bp, out var bp)) ShowBlueprint(bp);
+                if (syncing) return;
+                if (tree.SelectedNode?.Tag is NodeTag t && t.Kind == NodeKind.Blueprint && byName.TryGetValue(t.Bp, out var bp))
+                {
+                    // one selection: the list follows the menu
+                    syncing = true;
+                    try
+                    {
+                        list.BeginUpdate();
+                        foreach (ListViewItem it in list.Items) it.Selected = it.Tag == bp;
+                        list.EndUpdate();
+                        var row = list.Items.Cast<ListViewItem>().FirstOrDefault(i => i.Tag == bp);
+                        row?.EnsureVisible();
+                        if (grid.Visible) grid.ScrollTo(bp);
+                    }
+                    finally { syncing = false; }
+                    ShowBlueprint(bp);
+                    grid.Invalidate();
+                }
             };
             tree.NodeMouseClick += (s, e) =>
             {
@@ -273,16 +327,46 @@ namespace AceBlueprints.App
             worlds.DoubleClick += (s, e) => { if (worlds.SelectedItem is SessionItem si) SelectSession(si.Path); };
         }
 
+        /// <summary>Blueprints with the same name in the user's other worlds (same file or another version).</summary>
+        Dictionary<string, List<(string World, bool Same)>> FindElsewhere(string dir)
+        {
+            var o = new Dictionary<string, List<(string, bool)>>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var si in sessionBox.Items.Cast<SessionItem>())
+                {
+                    if (si.Path == dir || !Directory.Exists(si.Path)) continue;
+                    foreach (var f in Directory.GetFiles(si.Path, "*.sbp"))
+                    {
+                        string n = Path.GetFileNameWithoutExtension(f);
+                        if (!byName.TryGetValue(n, out var mine)) continue;
+                        bool same;
+                        try { var fi = new FileInfo(f); same = fi.Length == mine.Bytes && File.ReadAllBytes(f).AsSpan().SequenceEqual(File.ReadAllBytes(mine.SbpPath)); }
+                        catch { same = false; }
+                        if (!o.TryGetValue(n, out var l)) o[n] = l = new List<(string, bool)>();
+                        l.Add((Path.GetFileName(si.Path), same));
+                    }
+                }
+            }
+            catch { }
+            return o;
+        }
+
         static int SafeCount(string dir) { try { return Directory.GetFiles(dir, "*.sbp").Length; } catch { return 0; } }
 
         /// <summary>Name column takes what's left so there's never a sideways scroll bar or a gap.</summary>
         void FitColumns()
         {
-            if (list.View != View.Details || list.Columns.Count < 5) return;
-            int fixedW = 0;
-            for (int i = 1; i < list.Columns.Count; i++) fixedW += list.Columns[i].Width;
-            int w = list.ClientSize.Width - fixedW - 2;
-            list.Columns[0].Width = Math.Max(140, w);
+            if (list.Columns.Count < 5) return;
+            // drop the least useful columns first when it's narrow, so names always get room
+            int avail = list.ClientSize.Width - 2;
+            int[] want = { 0, 150, 64, 62, 96 };
+            int[] order = { 3, 4 };      // Size, then Changed
+            var w = (int[])want.Clone();
+            foreach (int c in order) if (avail - w.Skip(1).Sum() < 190) w[c] = 0;
+            if (avail - w.Skip(1).Sum() < 170) w[1] = 120;
+            w[0] = Math.Max(120, avail - w.Skip(1).Sum());
+            for (int i = 0; i < 5; i++) if (list.Columns[i].Width != w[i]) list.Columns[i].Width = w[i];
             header.Invalidate();
         }
 
@@ -302,7 +386,7 @@ namespace AceBlueprints.App
                 var img = thumbs.Images[b.Name];
                 if (img != null) g.DrawImage(img, tile.X + (tile.Width - img.Width) / 2, tile.Y + 6);
                 var tr = new Rectangle(tile.X + 4, tile.Y + 6 + thumbs.ImageSize.Height + 2, tile.Width - 8, tile.Bottom - (tile.Y + thumbs.ImageSize.Height + 8));
-                TextRenderer.DrawText(g, b.Name, Theme.Small, tr, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, b.Name, Theme.Small, tr, Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 return;
             }
             var row = e.Bounds;
@@ -312,7 +396,7 @@ namespace AceBlueprints.App
             else if (hot) Draw.Fill(g, inset, 7, Theme.Raised);
 
             int x = row.X;
-            var flagsL = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+            var flagsL = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             // name, with a dot for what kind of blueprint it is
             int w0 = list.Columns[0].Width;
             using (var dot = new SolidBrush(b.Error != null ? Theme.Bad : PreviewPainter.KindColor(MainKind(b))))
@@ -320,7 +404,7 @@ namespace AceBlueprints.App
             int nameRight = x + w0 - 10;
             if (synced)
             {
-                TextRenderer.DrawText(g, Glyph.Sync, Glyph.Get(8.5f), new Rectangle(nameRight - 16, row.Y, 16, row.Height), Theme.Good, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, Glyph.Sync, Glyph.Get(8.5f), new Rectangle(nameRight - 16, row.Y, 16, row.Height), Theme.Good, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 nameRight -= 22;
             }
             TextRenderer.DrawText(g, b.Name, sel ? Theme.Bold : Theme.Body, new Rectangle(x + 30, row.Y, nameRight - x - 30, row.Height), b.Error != null ? Theme.BadText : Theme.Text, flagsL);
@@ -331,7 +415,7 @@ namespace AceBlueprints.App
             {
                 bool undef = where == "Undefined";
                 var pr = new Rectangle(x + 8, row.Y + (row.Height - 22) / 2, list.Columns[1].Width - 16, 22);
-                var sz = TextRenderer.MeasureText(g, where, Theme.Small, Size.Empty, TextFormatFlags.NoPadding);
+                var sz = TextRenderer.MeasureText(g, where, Theme.Small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 pr.Width = Math.Min(pr.Width, sz.Width + 16);
                 Draw.Fill(g, pr, 11, undef ? Theme.Raised : Color.FromArgb(52, 42, 30));
                 TextRenderer.DrawText(g, where, Theme.Small, new Rectangle(pr.X + 8, pr.Y, pr.Width - 14, pr.Height), undef ? Theme.Soft : Theme.AccentHi, flagsL);
@@ -361,13 +445,13 @@ namespace AceBlueprints.App
             var r = new Rectangle(e.Bounds.X, e.Bounds.Y + 3, e.Bounds.Width - 2, e.Bounds.Height - 6);
             Draw.Fill(g, r, 8, drop ? Theme.Sel : Theme.Raised);
             Draw.Stroke(g, r, 8, drop ? Theme.Accent : Theme.CardEdge, drop ? 1.5f : 1);
-            TextRenderer.DrawText(g, Glyph.Globe, Glyph.Get(10f), new Rectangle(r.X + 8, r.Y, 22, r.Height), drop ? Theme.Accent : Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Glyph.Globe, Glyph.Get(10f), new Rectangle(r.X + 8, r.Y, 22, r.Height), drop ? Theme.Accent : Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             string name = si != null ? Path.GetFileName(si.Path) : worlds.Items[e.Index].ToString();
             int n = si?.Count ?? 0;
             string right = drop ? "Drop to copy here" : $"{n} blueprint{(n == 1 ? "" : "s")}";
-            var rw = TextRenderer.MeasureText(g, right, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width;
-            TextRenderer.DrawText(g, name, Theme.Bold, new Rectangle(r.X + 36, r.Y, r.Width - 50 - rw, r.Height), Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-            TextRenderer.DrawText(g, right, Theme.Small, new Rectangle(r.Right - rw - 12, r.Y, rw + 4, r.Height), drop ? Theme.Accent : Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            var rw = TextRenderer.MeasureText(g, right, Theme.Small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+            TextRenderer.DrawText(g, name, Theme.Bold, new Rectangle(r.X + 36, r.Y, r.Width - 50 - rw, r.Height), Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+            TextRenderer.DrawText(g, right, Theme.Small, new Rectangle(r.Right - rw - 12, r.Y, rw + 4, r.Height), drop ? Theme.Accent : Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
         int sortColumn;
         bool reselecting, busy;
@@ -440,8 +524,9 @@ namespace AceBlueprints.App
                 blueprints = Library.LoadFolder(dir);
                 byName = blueprints.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
                 thumbs.Images.Clear();
-                foreach (var b in blueprints) thumbs.Images.Add(b.Name, PreviewPainter.Thumb(b, 112));
-                shown = null; preview.Blueprint = null; details.Show(null);
+                foreach (var b in blueprints) thumbs.Images.Add(b.Name, PreviewPainter.Thumb(b, 160));
+                shown = null;
+                elsewhere = FindElsewhere(dir);
 
                 worlds.Items.Clear();
                 foreach (SessionItem s in sessionBox.Items) if (s.Path != dir) worlds.Items.Add(s);
@@ -567,7 +652,18 @@ namespace AceBlueprints.App
             foreach (var cat in Ordered(menu))
             {
                 var cn = new TreeNode(cat.Name) { Tag = new NodeTag { Kind = NodeKind.Category, Cat = cat } };
-                foreach (var sub in OrderedSubs(cat))
+                bool flat = cat.IsUndefined && cat.Subs.Count == 1;   // "Undefined > Undefined": show its blueprints straight under it
+                if (flat)
+                {
+                    var sub = cat.Subs[0];
+                    foreach (var bpn in sub.Blueprints.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
+                    {
+                        var bn = new TreeNode(bpn) { Tag = new NodeTag { Kind = NodeKind.Blueprint, Cat = cat, Sub = sub, Bp = bpn } };
+                        cn.Nodes.Add(bn);
+                        if (selTag != null && selTag.Kind == NodeKind.Blueprint && selTag.Bp == bpn) toSelect = bn;
+                    }
+                }
+                foreach (var sub in flat ? Enumerable.Empty<BpSubCategory>() : OrderedSubs(cat))
                 {
                     var sn = new TreeNode(sub.Name) { Tag = new NodeTag { Kind = NodeKind.Sub, Cat = cat, Sub = sub } };
                     foreach (var b in sub.Blueprints)
@@ -581,7 +677,7 @@ namespace AceBlueprints.App
                     if (selTag != null && selTag.Kind == NodeKind.Sub && selTag.Sub == sub) toSelect ??= sn;
                 }
                 tree.Nodes.Add(cn);
-                if (expanded.Contains("c:" + cat.Name) || first) cn.Expand();
+                if (expanded.Contains("c:" + cat.Name) || (first && !cat.IsUndefined)) cn.Expand();
                 if (selTag != null && selTag.Kind == NodeKind.Category && selTag.Cat == cat) toSelect ??= cn;
             }
             tree.EndUpdate();
@@ -606,7 +702,7 @@ namespace AceBlueprints.App
             if (sel) { Draw.Fill(g, inset, 7, Theme.Sel); Draw.Fill(g, new Rectangle(inset.X, inset.Y + 7, 3, inset.Height - 14), 1.5f, Theme.Accent); }
 
             int x = 10 + e.Node.Level * 18;
-            var mid = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+            var mid = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             if (e.Node.Nodes.Count > 0)
                 TextRenderer.DrawText(g, e.Node.IsExpanded ? Glyph.Down : Glyph.Right, Glyph.Get(7.5f), new Rectangle(x, row.Y, 16, row.Height), Theme.Soft, mid | TextFormatFlags.HorizontalCenter);
             x += 20;
@@ -645,7 +741,7 @@ namespace AceBlueprints.App
             int right = row.Right - 10;
             if (badge != null)
             {
-                var bw = TextRenderer.MeasureText(g, badge, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + 14;
+                var bw = TextRenderer.MeasureText(g, badge, Theme.Small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 14;
                 Draw.Pill(g, badge, Theme.Small, new Point(right - bw, row.Y + (row.Height - 20) / 2), badgeFg, badgeBg);
                 right -= bw + 8;
             }
@@ -994,15 +1090,16 @@ namespace AceBlueprints.App
             header.SortColumn = col; header.Descending = sortColumn < 0; header.Invalidate();
 
             var selected = new HashSet<string>(SelectedNames());
+            shownItems = items.ToList();
             list.BeginUpdate();
             list.Items.Clear();
-            foreach (var b in items)
+            foreach (var b in shownItems)
             {
                 var it = new ListViewItem(b.Name, b.Name) { Tag = b };
                 it.SubItems.Add(WhereIs(b.Name));
                 it.SubItems.Add(b.Error != null && b.Parts.Count == 0 ? "?" : b.Parts.Count.ToString());
                 it.SubItems.Add($"{b.SizeX}×{b.SizeY}");
-                it.SubItems.Add(b.Modified.ToString("d MMM yy HH:mm"));
+                it.SubItems.Add(b.Modified.ToString("d MMM yy"));
                 if (synced.ContainsKey(b.Name)) it.ForeColor = Theme.Good;
                 if (b.Error != null) it.ForeColor = Theme.Bad;
                 it.Selected = selected.Contains(b.Name);
@@ -1010,7 +1107,9 @@ namespace AceBlueprints.App
             }
             list.EndUpdate();
             FitColumns();
+            grid.Invalidate();
             UpdateStatus();
+            if (list.SelectedItems.Count == 0 && shown == null) ShowOverview();
         }
 
         List<string> SelectedNames() => list.SelectedItems.Cast<ListViewItem>().Select(i => ((BlueprintInfo)i.Tag).Name).ToList();
@@ -1023,34 +1122,181 @@ namespace AceBlueprints.App
 
         void ShowDetails()
         {
-            var sel = SelectedBlueprints();
-            if (sel.Count == 1) ShowBlueprint(sel[0]);
+            if (syncing) return;
+            var sel = list.SelectedItems.Cast<ListViewItem>().Select(i => (BlueprintInfo)i.Tag).ToList();
+            if (sel.Count == 1)
+            {
+                // one selection: the menu follows the list
+                syncing = true;
+                try
+                {
+                    if (!(Sel?.Kind == NodeKind.Blueprint && Sel.Bp.Equals(sel[0].Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var node = FindNode(tree.Nodes, t => t.Kind == NodeKind.Blueprint && t.Bp.Equals(sel[0].Name, StringComparison.OrdinalIgnoreCase));
+                        if (node != null) { tree.SelectedNode = node; node.EnsureVisible(); }
+                        else tree.SelectedNode = null;
+                    }
+                }
+                finally { syncing = false; }
+                ShowBlueprint(sel[0]);
+            }
+            else if (sel.Count > 1) ShowMany(sel);
+        }
+
+        static TreeNode FindNode(TreeNodeCollection nodes, Func<NodeTag, bool> match)
+        {
+            foreach (TreeNode n in nodes)
+            {
+                if (n.Tag is NodeTag t && match(t)) return n;
+                var f = FindNode(n.Nodes, match);
+                if (f != null) return f;
+            }
+            return null;
+        }
+
+        void SelectInList(BlueprintInfo b, Keys keys)
+        {
+            list.BeginUpdate();
+            var items = list.Items.Cast<ListViewItem>().ToList();
+            var me = items.FirstOrDefault(i => i.Tag == b);
+            if (me == null) { list.EndUpdate(); return; }
+            if ((keys & Keys.Control) != 0) me.Selected = !me.Selected;
+            else if ((keys & Keys.Shift) != 0 && list.FocusedItem != null)
+            {
+                int a = list.FocusedItem.Index, z = me.Index;
+                for (int i = Math.Min(a, z); i <= Math.Max(a, z); i++) items[i].Selected = true;
+            }
+            else foreach (var i in items) i.Selected = i == me;
+            me.Focused = true;
+            list.EndUpdate();
+            grid.Invalidate();
+        }
+
+        string WhereOf(BlueprintInfo b) => WhereIs(b.Name);
+
+        void ShowMany(List<BlueprintInfo> sel)
+        {
+            shown = null;
+            viewer3d.Show(sel[0]); preview.Blueprint = sel[0];
+            var d = new DetailsView.Doc { Kicker = "SELECTED", Title = $"{sel.Count} blueprints" };
+            d.Stats.Add((sel.Sum(b => b.Parts.Count).ToString("N0"), "parts in all"));
+            d.Stats.Add((sel.Count(b => WhereIs(b.Name) == "Undefined").ToString(), "not sorted yet"));
+            var cost = sel.SelectMany(b => b.Cost).GroupBy(c => c.Item).Select(gr => (Item: gr.Key, Count: gr.Sum(x => x.Count))).OrderByDescending(c => c.Count).ToList();
+            if (cost.Count > 0) d.Sections.Add(("COST TO BUILD ALL OF THEM", string.Join(",  ", cost.Select(c => $"{c.Count:N0} {Names.Pretty(c.Item)}")), Theme.Text));
+            d.Sections.Add(("WHAT YOU CAN DO", "Drag them onto a category on the left to file them all at once, drop them on another world to copy them, or right-click for Move, Share and Delete.", Theme.Soft));
+            d.Footer = string.Join(",  ", sel.Select(b => b.Name).Take(40)) + (sel.Count > 40 ? "…" : "");
+            details.Show(d);
+        }
+
+        void ShowOverview()
+        {
+            shown = null;
+            viewer3d.Show(null); preview.Blueprint = null;
+            if (sessionDir == null || blueprints.Count == 0)
+            {
+                details.Show(new DetailsView.Doc { Empty = true, Title = "Pick a blueprint", Footer = "Click one in the list to see it in 3D, what it makes and what it costs. Drag it onto a category on the left to sort it." });
+                return;
+            }
+            int unsorted = blueprints.Count(b => WhereIs(b.Name) == "Undefined");
+            var d = new DetailsView.Doc { Kicker = "THIS WORLD", Title = Path.GetFileName(sessionDir) };
+            d.Stats.Add((blueprints.Count.ToString(), Plural(blueprints.Count, "blueprint")));
+            d.Stats.Add((unsorted.ToString(), "not sorted yet"));
+            int cats = menu.Count(c => !c.IsUndefined);
+            d.Stats.Add((cats.ToString(), Plural(cats, "category", "categories")));
+            d.Stats.Add((SyncedSet().Count.ToString(), "shared to the library"));
+            if (save?.HasCategories == true && blueprints.Count > 0)
+            {
+                d.Progress = (blueprints.Count - unsorted) / (float)blueprints.Count;
+                d.ProgressLabel = unsorted == 0 ? "Everything is sorted." : $"{blueprints.Count - unsorted} of {blueprints.Count} sorted. Try Auto-sort to file the rest in one go.";
+            }
+            var big = blueprints.OrderByDescending(b => b.Parts.Count).Take(5).ToList();
+            int max = Math.Max(1, big.FirstOrDefault()?.Parts.Count ?? 1);
+            d.Tables.Add(("BIGGEST", big.Select(b => (b.Name, b.Parts.Count.ToString("N0"), PreviewPainter.KindColor(MainKind(b)), b.Parts.Count / (float)max)).ToList()));
+            var recent = blueprints.OrderByDescending(b => b.Modified).Take(5).ToList();
+            d.Tables.Add(("CHANGED LATELY", recent.Select(b => (b.Name, b.Modified.ToString("d MMM"), Theme.Soft, 0f)).ToList()));
+            int copies = blueprints.Count(b => elsewhere.ContainsKey(b.Name));
+            if (copies > 0) d.Sections.Add(("IN YOUR OTHER WORLDS TOO", $"{copies} of these are also in another world. Pick one to see where.", Theme.Soft));
+            d.Footer = "Click a blueprint to see it in 3D. Drag to turn it, right-drag to move, wheel to zoom.";
+            details.Show(d);
+        }
+
+        static string Plural(int n, string one, string many = null) => n == 1 ? one : (many ?? one + "s");
+
+        void BigView()
+        {
+            var b = shown ?? SelectedBlueprints().FirstOrDefault();
+            if (b == null) { Ask.Info(this, "Pick a blueprint first."); return; }
+            var f = new BigViewer(b);
+            f.View.Picture += SavePicture;
+            f.Show(this);
+        }
+
+        void SavePicture(string name, string dataUrl)
+        {
+            try
+            {
+                int comma = dataUrl.IndexOf(',');
+                var bytes = Convert.FromBase64String(dataUrl.Substring(comma + 1));
+                using var d = new SaveFileDialog { Filter = "Picture (*.jpg)|*.jpg", FileName = Library.CleanName(name) + ".jpg", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures) };
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                File.WriteAllBytes(d.FileName, bytes);
+                status.Text = "Saved the picture to " + d.FileName;
+            }
+            catch (Exception ex) { Ask.Error(this, "Couldn't save the picture: " + ex.Message); }
         }
 
         BlueprintInfo shown;
         void ShowBlueprint(BlueprintInfo b)
         {
+            bool same = shown == b;
             shown = b;
             preview.Blueprint = b;
-            var d = new DetailsView.Doc { Title = b.Name };
+            if (!same) viewer3d.Show(b);
+            RenderDetails(b);
+        }
+
+        void RenderDetails(BlueprintInfo b)
+        {
+            stats.TryGetValue(b.Name, out var st);
+            if (st?.Error != null) st = null;
+            var sug = Names.Suggest(b);
+            var d = new DetailsView.Doc { Title = b.Name, Kicker = sug.Category.ToUpperInvariant() + "  ·  " + sug.Sub.ToUpperInvariant() };
             string where = WhereIs(b.Name);
-            if (where.Length > 0) d.Chips.Add((where, where == "Undefined" ? Theme.Soft : Theme.AccentHi, where == "Undefined" ? Theme.Raised : Color.FromArgb(52, 42, 30)));
+            if (where.Length > 0) d.Chips.Add((where == "Undefined" ? "Not sorted yet" : where, where == "Undefined" ? Theme.Soft : Theme.AccentHi, where == "Undefined" ? Theme.Raised : Color.FromArgb(52, 42, 30)));
             if (SyncedSet().ContainsKey(b.Name)) d.Chips.Add(("Shared · in sync", Theme.Good, Color.FromArgb(30, 52, 40)));
+            if (elsewhere.TryGetValue(b.Name, out var other))
+                foreach (var o in other) d.Chips.Add(((o.Same ? "Same in " : "Other version in ") + o.World, Theme.Text, Color.FromArgb(40, 48, 62)));
             if (b.Error != null) d.Chips.Add(("Couldn't read all of it", Theme.BadText, Color.FromArgb(60, 32, 30)));
-            int machinesN = b.Parts.Count(p => Names.Kind(p.Class) != PartKind.Structure);
-            d.Stats.Add((b.Parts.Count.ToString("N0"), "buildings"));
-            d.Stats.Add((machinesN.ToString("N0"), "machines & logistics"));
+            int machinesN = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Production || Names.Kind(p.Class) == PartKind.Extraction || (Names.Kind(p.Class) == PartKind.Power && p.Class.Contains("Generator")));
+            d.Stats.Add((b.Parts.Count.ToString("N0"), "parts"));
+            d.Stats.Add((machinesN.ToString("N0"), Plural(machinesN, "machine")));
             d.Stats.Add(($"{b.SizeX * 8}×{b.SizeY * 8} m", $"designer {b.SizeX}×{b.SizeY}×{b.SizeZ}"));
+            if (st != null && (st.Power > 0 || st.Generates > 0))
+                d.Stats.Add((st.Generates > st.Power ? $"+{st.Generates - st.Power:N0} MW" : $"{st.Power:N0} MW", st.Generates > st.Power ? "power made" : "power used"));
             if (b.Error != null) d.Sections.Add(("PROBLEM", b.Error, Theme.BadText));
             if (!string.IsNullOrWhiteSpace(b.Description)) d.Sections.Add(("DESCRIPTION", b.Description.Trim(), Theme.Text));
-            if (b.MadeRecipes.Count > 0) d.Sections.Add(("MAKES", string.Join(", ", b.MadeRecipes.Select(Names.Pretty)), Theme.Text));
+            string Rate(double v, bool liquid) => (v >= 100 ? v.ToString("N0") : v.ToString("0.#")) + (liquid ? " m³/min" : " /min");
+            if (st != null && st.Outs.Count > 0)
+            {
+                double top = st.Outs.Max(x => x.PerMin);
+                d.Tables.Add(("MAKES", st.Outs.Select(x => (x.Name, Rate(x.PerMin, x.Liquid), Theme.Good, (float)(x.PerMin / top))).ToList()));
+            }
+            if (st != null && st.Ins.Count > 0)
+            {
+                double top = st.Ins.Max(x => x.PerMin);
+                d.Tables.Add(("NEEDS FED IN", st.Ins.Select(x => (x.Name, Rate(x.PerMin, x.Liquid), Theme.Accent, (float)(x.PerMin / top))).ToList()));
+            }
+            if (st == null && b.MadeRecipes.Count > 0) d.Sections.Add(("MAKES", string.Join(", ", b.MadeRecipes.Select(Names.Pretty)), Theme.Text));
             var machines = b.MachineCounts.Where(kv => Names.Kind(kv.Key) != PartKind.Structure).OrderByDescending(kv => kv.Value).ToList();
-            if (machines.Count > 0) d.Sections.Add(("MACHINES AND LOGISTICS", string.Join(",  ", machines.Select(kv => $"{kv.Value}× {Names.Pretty(kv.Key)}")), Theme.Text));
+            if (machines.Count > 0)
+            {
+                int top = machines[0].Value;
+                d.Tables.Add(("MACHINES AND LOGISTICS", machines.Take(10).Select(kv => (Names.Pretty(kv.Key), "× " + kv.Value, PreviewPainter.KindColor(Names.Kind(kv.Key)), kv.Value / (float)top)).ToList()));
+            }
             int structure = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Structure);
             if (structure > 0) d.Sections.Add(("BUILDING PIECES", $"{structure:N0} foundations, walls and other pieces", Theme.Soft));
             if (b.Cost.Count > 0) d.Sections.Add(("COST TO BUILD", string.Join(",  ", b.Cost.OrderByDescending(c => c.Count).Select(c => $"{c.Count:N0} {Names.Pretty(c.Item)}")), Theme.Text));
-            var sug = Names.Suggest(b);
-            d.Footer = $"Auto-sort would put it in {sug.Category} › {sug.Sub}\nFile changed {b.Modified:d MMM yyyy HH:mm}  ·  {b.Bytes / 1024.0:N0} KB";
+            d.Footer = $"Auto-sort would file it under {sug.Category} › {sug.Sub}\nFile changed {b.Modified:d MMM yyyy HH:mm}  ·  {b.Bytes / 1024.0:N0} KB";
             details.Show(d);
         }
 
@@ -1153,7 +1399,7 @@ namespace AceBlueprints.App
             blueprints = Library.LoadFolder(sessionDir);
             byName = blueprints.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             thumbs.Images.Clear();
-            foreach (var b in blueprints) thumbs.Images.Add(b.Name, PreviewPainter.Thumb(b, 112));
+            foreach (var b in blueprints) thumbs.Images.Add(b.Name, PreviewPainter.Thumb(b, 160));
             if (keepSave?.HasCategories == true) AddLooseBlueprints();
             BuildTree();
             FillList();
@@ -1312,11 +1558,12 @@ namespace AceBlueprints.App
             if (sessionDir == null) return;
             int unsorted = blueprints.Count(b => WhereIs(b.Name) == "Undefined");
             string world = Path.GetFileName(sessionDir);
-            status.Text = $"{world}  ·  {blueprints.Count} blueprints" +
-                (save?.HasCategories == true ? $"  ·  {menu.Count(c => !c.IsUndefined)} categories  ·  {unsorted} not sorted yet" : "") +
+            int cats = menu.Count(c => !c.IsUndefined);
+            status.Text = $"{world}  ·  {blueprints.Count} {Plural(blueprints.Count, "blueprint")}" +
+                (save?.HasCategories == true ? $"  ·  {cats} {Plural(cats, "category", "categories")}  ·  {unsorted} not sorted yet" : "") +
                 (save != null ? $"  ·  menu from {Path.GetFileName(save.Path)}" : "");
             listCard.SetSubtitle(list.Items.Count == blueprints.Count ? $"{blueprints.Count} in {world}  ·  drag onto the menu to sort" : $"{list.Items.Count} of {blueprints.Count} shown");
-            menuCard.SetSubtitle(save?.HasCategories == true ? $"{menu.Count(c => !c.IsUndefined)} categories" : "");
+            menuCard.SetSubtitle(save?.HasCategories == true ? $"{cats} {Plural(cats, "category", "categories")}, plus Undefined" : "");
             saveMenuBtn.Dot = dirty; dirtyNote.Text = dirty ? "● Menu changed, not saved to the game yet" : "";
         }
 

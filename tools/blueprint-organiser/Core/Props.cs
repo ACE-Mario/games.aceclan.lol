@@ -137,6 +137,9 @@ namespace AceBlueprints.Core
             return list;
         }
 
+        /// <summary>Read one property tag + value (null at "None").</summary>
+        public static Prop ReadOne(BinReader r, PropContext ctx) => ReadTag(r, ctx);
+
         // Returns null for the "None" terminator. Reads the value too.
         static Prop ReadTag(BinReader r, PropContext ctx)
         {

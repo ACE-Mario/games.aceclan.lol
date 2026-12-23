@@ -67,6 +67,7 @@ namespace AceBlueprints.App
                     b.UseVisualStyleBackColor = false;
                     b.Cursor = Cursors.Hand;
                     break;
+                case TextBox t when t.Parent is SearchField: break;
                 case TextBox t: t.BackColor = Panel2; t.ForeColor = Text; t.BorderStyle = BorderStyle.FixedSingle; t.Font = Body; break;
                 case ComboBox cb: cb.BackColor = Panel2; cb.ForeColor = Text; cb.FlatStyle = FlatStyle.Flat; cb.Font = Body; break;
                 case TreeView tv: Native.DarkScroll(tv); tv.BackColor = Panel; tv.ForeColor = Text; tv.BorderStyle = BorderStyle.None; tv.LineColor = Line; tv.Font = Body; break;

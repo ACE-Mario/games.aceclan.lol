@@ -104,10 +104,10 @@ namespace AceBlueprints.App
         /// <summary>A small rounded label ("Undefined", "Power › Coal").</summary>
         public static int Pill(Graphics g, string text, Font f, Point at, Color fg, Color bg, int height = 20)
         {
-            var sz = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
+            var sz = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             var r = new Rectangle(at.X, at.Y, sz.Width + 14, height);
             Fill(g, r, height / 2f, bg);
-            TextRenderer.DrawText(g, text, f, r, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+            TextRenderer.DrawText(g, text, f, r, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
             return r.Width;
         }
     }
@@ -144,6 +144,7 @@ namespace AceBlueprints.App
         protected override void ScaleControl(SizeF factor, BoundsSpecified specified) { base.ScaleControl(factor, specified & ~BoundsSpecified.Size); Size = GetPreferredSize(Size.Empty); }
         protected override void OnDpiChangedAfterParent(EventArgs e) { base.OnDpiChangedAfterParent(e); Size = GetPreferredSize(Size.Empty); }
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+        public void PerformClickSafe() => OnClick(EventArgs.Empty);
 
         public override Size GetPreferredSize(Size proposed)
         {
@@ -187,14 +188,14 @@ namespace AceBlueprints.App
             int pad = (int)(10 * DeviceDpi / 96f);
             if (Style == BtnStyle.Icon)
             {
-                TextRenderer.DrawText(g, glyph ?? "", Glyph.Get(10.5f), ClientRectangle, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, glyph ?? "", Glyph.Get(10.5f), ClientRectangle, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 return;
             }
             int x = pad;
             if (!string.IsNullOrEmpty(glyph))
             {
                 var gr = new Rectangle(x, 0, (int)(18 * DeviceDpi / 96f), Height);
-                TextRenderer.DrawText(g, glyph, Glyph.Get(10.5f), gr, Style == BtnStyle.Primary || !Enabled ? fg : (hover ? Theme.Accent : Theme.Soft), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, glyph, Glyph.Get(10.5f), gr, Style == BtnStyle.Primary || !Enabled ? fg : (hover ? Theme.Accent : Theme.Soft), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 x += gr.Width + (int)(4 * DeviceDpi / 96f);
             }
             var tr = new Rectangle(x, 0, Width - x - pad, Height);
@@ -231,12 +232,12 @@ namespace AceBlueprints.App
             Draw.Stroke(g, r, 12, Theme.CardEdge);
             if (!string.IsNullOrEmpty(Title))
             {
-                TextRenderer.DrawText(g, Title, Theme.H2, new Point(14, 13), Theme.Text, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, Title, Theme.H2, new Point(14, 13), Theme.Text, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 if (!string.IsNullOrEmpty(Subtitle))
                 {
-                    int w = TextRenderer.MeasureText(g, Title, Theme.H2, Size.Empty, TextFormatFlags.NoPadding).Width;
+                    int w = TextRenderer.MeasureText(g, Title, Theme.H2, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
                     var sr = new Rectangle(14 + w + 10, 13, Width - w - 40, 22);
-                    TextRenderer.DrawText(g, Subtitle, Theme.Small, sr, Theme.Soft, TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+                    TextRenderer.DrawText(g, Subtitle, Theme.Small, sr, Theme.Soft, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
                 }
             }
         }
@@ -290,11 +291,11 @@ namespace AceBlueprints.App
             int x = 12;
             if (!string.IsNullOrEmpty(Caption))
             {
-                TextRenderer.DrawText(g, Caption, Theme.Small, new Rectangle(x, 0, 200, Height), Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                x += TextRenderer.MeasureText(g, Caption, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + 8;
+                TextRenderer.DrawText(g, Caption, Theme.Small, new Rectangle(x, 0, 200, Height), Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                x += TextRenderer.MeasureText(g, Caption, Theme.Small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 8;
             }
-            TextRenderer.DrawText(g, selected?.ToString() ?? "—", Theme.Bold, new Rectangle(x, 0, Width - x - 30, Height), Enabled ? Theme.Text : Theme.Faint, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-            TextRenderer.DrawText(g, Glyph.Chevron, Glyph.Get(8f), new Rectangle(Width - 28, 0, 20, Height), Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, selected?.ToString() ?? "—", Theme.Bold, new Rectangle(x, 0, Width - x - 30, Height), Enabled ? Theme.Text : Theme.Faint, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+            TextRenderer.DrawText(g, Glyph.Chevron, Glyph.Get(8f), new Rectangle(Width - 28, 0, 20, Height), Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -323,7 +324,7 @@ namespace AceBlueprints.App
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Draw.Fill(g, r, 8, Theme.Raised);
             Draw.Stroke(g, r, 8, Box.Focused ? Theme.Accent : Theme.Edge, Box.Focused ? 1.5f : 1);
-            TextRenderer.DrawText(g, Glyph.Search, Glyph.Get(10f), new Rectangle(8, 0, 24, Height), Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Glyph.Search, Glyph.Get(10f), new Rectangle(8, 0, 24, Height), Theme.Soft, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -353,11 +354,12 @@ namespace AceBlueprints.App
             for (int i = 0; i < Columns.Count; i++)
             {
                 int w = WidthOf(i);
+                if (w <= 0) continue;
                 var c = Columns[i];
                 string t = c.Name.ToUpperInvariant();
                 bool on = i == SortColumn;
                 var r = new Rectangle(x + 10, 0, w - 20, Height);
-                var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | (c.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
+                var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | (c.Right ? TextFormatFlags.Right : TextFormatFlags.Left);
                 TextRenderer.DrawText(g, t + (on ? (Descending ? "  ↓" : "  ↑") : ""), Theme.Caps, r, on ? Theme.Text : Theme.Soft, flags);
                 x += w;
             }
@@ -410,8 +412,8 @@ namespace AceBlueprints.App
             }
             else Draw.Fill(g, new RectangleF(0, y, s, s), 9, Theme.Accent);
             int x = s + 12;
-            TextRenderer.DrawText(g, "ACE CLAN  ·  SATISFACTORY", Theme.Caps, new Point(x, y + 1), Theme.Accent, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, "Blueprint Organiser", Theme.Big, new Point(x - 1, y + 14), Theme.Text, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "ACE CLAN  ·  SATISFACTORY", Theme.Caps, new Point(x, y + 1), Theme.Accent, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, "Blueprint Organiser", Theme.Big, new Point(x - 1, y + 14), Theme.Text, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -439,122 +441,149 @@ namespace AceBlueprints.App
         {
             var g = e.Graphics;
             using (var b = new SolidBrush(BackColor)) g.FillRectangle(b, ClientRectangle);
-            TextRenderer.DrawText(g, Text, Theme.Caps, new Point(0, 4), Theme.Soft, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Text, Theme.Caps, new Point(0, 4), Theme.Soft, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             if (!string.IsNullOrEmpty(hint))
             {
-                int w = TextRenderer.MeasureText(g, Text, Theme.Caps, Size.Empty, TextFormatFlags.NoPadding).Width;
-                TextRenderer.DrawText(g, "·  " + hint, Theme.Small, new Point(w + 8, 2), Theme.Faint, TextFormatFlags.NoPadding);
+                int w = TextRenderer.MeasureText(g, Text, Theme.Caps, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+                TextRenderer.DrawText(g, "·  " + hint, Theme.Small, new Point(w + 8, 2), Theme.Faint, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
         }
     }
 
-    /// <summary>The blueprint details, painted (not a text box, so nothing turns blue when clicked).</summary>
-    class DetailsView : Panel
+    /// <summary>The blueprint details (or the world overview), painted, with its own slim scroll bar.</summary>
+    class DetailsView : Control
     {
         public sealed class Doc
         {
-            public string Title;
+            public string Title, Kicker;
             public List<(string Text, Color Fg, Color Bg)> Chips = new List<(string, Color, Color)>();
             public List<(string Value, string Label)> Stats = new List<(string, string)>();
             public List<(string Head, string Body, Color Color)> Sections = new List<(string, string, Color)>();
+            public List<(string Head, List<(string Name, string Value, Color Bar, float Frac)> Rows)> Tables = new List<(string, List<(string, string, Color, float)>)>();
+            public float? Progress; public string ProgressLabel;
             public string Footer;
+            public bool Empty;   // the "pick a blueprint" hint
         }
 
-        readonly Canvas canvas;
+        Doc doc; int scroll, contentH; bool drag; int grab;
+        const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
+        const TextFormatFlags One = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
+
         public DetailsView()
         {
-            AutoScroll = true; BackColor = Theme.Card;
-            canvas = new Canvas { Location = Point.Empty, BackColor = Theme.Card };
-            Controls.Add(canvas);
-            Native.DarkScroll(this);
-            Resize += (s, e) => canvas.Relayout(ClientSize.Width, ClientSize.Height);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            BackColor = Theme.Card;
         }
-        public void Show(Doc d) { canvas.Doc = d; AutoScrollPosition = Point.Empty; canvas.Relayout(ClientSize.Width, ClientSize.Height); }
-
-        sealed class Canvas : Control
+        public void Show(Doc d) { doc = d; scroll = 0; Invalidate(); }
+        int Max => Math.Max(0, contentH - Height + 8);
+        protected override void OnMouseWheel(MouseEventArgs e) { scroll = Math.Max(0, Math.Min(Max, scroll - e.Delta / 2)); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { Focus(); base.OnMouseEnter(e); }
+        Rectangle Thumb()
         {
-            public Doc Doc;
-            int viewH;
-            public Canvas() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); }
-            public void Relayout(int w, int h)
-            {
-                viewH = h;
-                using var g = CreateGraphics();
-                int need = Lay(g, Math.Max(100, w), false);
-                Size = new Size(Math.Max(100, need > h ? w - SystemInformation.VerticalScrollBarWidth : w), Math.Max(h, need));
-                if (need > h) Lay(g, Width, false);
-                Invalidate();
-            }
-            protected override void OnPaint(PaintEventArgs e)
-            {
-                using (var b = new SolidBrush(Theme.Card)) e.Graphics.FillRectangle(b, ClientRectangle);
-                Lay(e.Graphics, Width, true);
-            }
+            if (contentH <= Height) return Rectangle.Empty;
+            int h = Math.Max(30, Height * Height / contentH);
+            return new Rectangle(Width - 6, (int)((Height - h) * (scroll / (float)Math.Max(1, Max))), 5, h);
+        }
+        protected override void OnMouseDown(MouseEventArgs e) { var t = Thumb(); if (!t.IsEmpty && e.X > Width - 12) { drag = true; grab = e.Y - t.Y; } }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (!drag) return;
+            var t = Thumb(); scroll = (int)Math.Max(0, Math.Min(Max, (e.Y - grab) / (float)Math.Max(1, Height - t.Height) * Max)); Invalidate();
+        }
+        protected override void OnMouseUp(MouseEventArgs e) { drag = false; }
 
-            int Lay(Graphics g, int w, bool paint)
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var b = new SolidBrush(Theme.Card)) g.FillRectangle(b, ClientRectangle);
+            if (doc == null) return;
+            int w = Width - 12;
+            if (doc.Empty)
             {
-                const TextFormatFlags wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.TextBoxControl;
-                if (Doc == null)
-                {
-                    if (!paint) return 0;
-                    int cy = Math.Max(20, Math.Min(Height, viewH) / 2 - 70);
-                    TextRenderer.DrawText(g, Glyph.Open, Glyph.Get(22f), new Rectangle(0, cy, w, 44), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
-                    TextRenderer.DrawText(g, "Pick a blueprint", Theme.H2, new Rectangle(0, cy + 52, w, 26), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
-                    TextRenderer.DrawText(g, "Click one in the list to see its layout, machines and what it costs. Drag it onto a category on the left to sort it.",
-                        Theme.Body, new Rectangle(30, cy + 84, w - 60, 80), Theme.Soft, wrap | TextFormatFlags.HorizontalCenter);
-                    return 0;
-                }
-                int y = 2;
-                int tw = w - 4;
-                var th = TextRenderer.MeasureText(g, Doc.Title, Theme.Title, new Size(tw, 0), wrap).Height;
-                if (paint) TextRenderer.DrawText(g, Doc.Title, Theme.Title, new Rectangle(0, y, tw, th), Theme.Text, wrap);
-                y += th + 8;
-                if (Doc.Chips.Count > 0)
-                {
-                    int x = 0;
-                    foreach (var c in Doc.Chips)
-                    {
-                        int cw = TextRenderer.MeasureText(g, c.Text, Theme.Small, Size.Empty, TextFormatFlags.NoPadding).Width + 14;
-                        if (x > 0 && x + cw > w) { x = 0; y += 26; }
-                        if (paint) Draw.Pill(g, c.Text, Theme.Small, new Point(x, y), c.Fg, c.Bg, 22);
-                        x += cw + 6;
-                    }
-                    y += 34;
-                }
-                if (Doc.Stats.Count > 0)
-                {
-                    int n = Doc.Stats.Count, gap = 8;
-                    int sw = (w - gap * (n - 1) - 2) / n;
-                    for (int i = 0; i < n; i++)
-                    {
-                        var r = new Rectangle(i * (sw + gap), y, sw, 58);
-                        if (paint)
-                        {
-                            Draw.Fill(g, r, 9, Theme.Raised);
-                            TextRenderer.DrawText(g, Doc.Stats[i].Value, Theme.Big, new Rectangle(r.X + 12, r.Y + 8, r.Width - 16, 24), Theme.Text, TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-                            TextRenderer.DrawText(g, Doc.Stats[i].Label, Theme.Small, new Rectangle(r.X + 12, r.Y + 34, r.Width - 16, 18), Theme.Soft, TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-                        }
-                    }
-                    y += 58 + 16;
-                }
-                foreach (var sct in Doc.Sections)
-                {
-                    if (paint) TextRenderer.DrawText(g, sct.Head, Theme.Caps, new Point(0, y), Theme.Accent, TextFormatFlags.NoPadding);
-                    y += 18;
-                    var bh = TextRenderer.MeasureText(g, sct.Body, Theme.Body, new Size(tw, 0), wrap).Height;
-                    if (paint) TextRenderer.DrawText(g, sct.Body, Theme.Body, new Rectangle(0, y, tw, bh), sct.Color, wrap);
-                    y += bh + 14;
-                }
-                if (!string.IsNullOrEmpty(Doc.Footer))
-                {
-                    if (paint) using (var p = new Pen(Theme.CardEdge)) g.DrawLine(p, 0, y, w, y);
-                    y += 10;
-                    var fh = TextRenderer.MeasureText(g, Doc.Footer, Theme.Small, new Size(tw, 0), wrap).Height;
-                    if (paint) TextRenderer.DrawText(g, Doc.Footer, Theme.Small, new Rectangle(0, y, tw, fh), Theme.Faint, wrap);
-                    y += fh + 6;
-                }
-                return y;
+                int cy = Math.Max(10, Height / 2 - 60);
+                TextRenderer.DrawText(g, Glyph.Open, Glyph.Get(20f), new Rectangle(0, cy, w, 40), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, doc.Title, Theme.H2, new Rectangle(0, cy + 46, w, 26), Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, doc.Footer ?? "", Theme.Body, new Rectangle(20, cy + 76, w - 40, 90), Theme.Soft, Wrap | TextFormatFlags.HorizontalCenter);
+                contentH = 0; return;
             }
+            g.TranslateTransform(0, -scroll);
+            int y = 2;
+            if (!string.IsNullOrEmpty(doc.Kicker)) { TextRenderer.DrawText(g, doc.Kicker, Theme.Caps, new Point(0, y), Theme.Accent, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix); y += 18; }
+            var th = TextRenderer.MeasureText(g, doc.Title, Theme.Title, new Size(w, 0), Wrap).Height;
+            TextRenderer.DrawText(g, doc.Title, Theme.Title, new Rectangle(0, y, w, th), Theme.Text, Wrap);
+            y += th + 8;
+            if (doc.Chips.Count > 0)
+            {
+                int x = 0;
+                foreach (var c in doc.Chips)
+                {
+                    int cw = TextRenderer.MeasureText(g, c.Text, Theme.Small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 14;
+                    if (x > 0 && x + cw > w) { x = 0; y += 26; }
+                    Draw.Pill(g, c.Text, Theme.Small, new Point(x, y), c.Fg, c.Bg, 22);
+                    x += cw + 6;
+                }
+                y += 34;
+            }
+            if (doc.Stats.Count > 0)
+            {
+                int perRow = w < 300 ? 2 : Math.Min(doc.Stats.Count, w < 420 ? 3 : 4);
+                int gap = 8, sw = (w - gap * (perRow - 1)) / perRow;
+                for (int i = 0; i < doc.Stats.Count; i++)
+                {
+                    int col = i % perRow, row = i / perRow;
+                    var r = new Rectangle(col * (sw + gap), y + row * 66, sw, 58);
+                    Draw.Fill(g, r, 9, Theme.Raised);
+                    TextRenderer.DrawText(g, doc.Stats[i].Value, Theme.Big, new Rectangle(r.X + 12, r.Y + 8, r.Width - 16, 24), Theme.Text, One);
+                    TextRenderer.DrawText(g, doc.Stats[i].Label, Theme.Small, new Rectangle(r.X + 12, r.Y + 34, r.Width - 16, 18), Theme.Soft, One);
+                }
+                y += (doc.Stats.Count + perRow - 1) / perRow * 66 + 10;
+            }
+            if (doc.Progress.HasValue)
+            {
+                TextRenderer.DrawText(g, doc.ProgressLabel ?? "", Theme.Small, new Rectangle(0, y, w, 18), Theme.Soft, One);
+                y += 20;
+                Draw.Fill(g, new RectangleF(0, y, w, 8), 4, Theme.Raised);
+                Draw.Fill(g, new RectangleF(0, y, Math.Max(8, w * Math.Min(1, doc.Progress.Value)), 8), 4, Theme.Accent);
+                y += 22;
+            }
+            foreach (var t in doc.Tables)
+            {
+                TextRenderer.DrawText(g, t.Head, Theme.Caps, new Point(0, y), Theme.Accent, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                y += 20;
+                foreach (var row in t.Rows)
+                {
+                    var vw = TextRenderer.MeasureText(g, row.Value, Theme.Bold, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
+                    if (row.Frac > 0) Draw.Fill(g, new RectangleF(0, y + 1, Math.Max(4, (w) * Math.Min(1, row.Frac)), 22), 5, Color.FromArgb(40, row.Bar));
+                    using (var b = new SolidBrush(row.Bar)) g.FillRectangle(b, 0, y + 5, 3, 14);
+                    TextRenderer.DrawText(g, row.Name, Theme.Body, new Rectangle(10, y, w - vw - 24, 24), Theme.Text, One | TextFormatFlags.VerticalCenter);
+                    TextRenderer.DrawText(g, row.Value, Theme.Bold, new Rectangle(w - vw - 8, y, vw + 4, 24), Theme.Text, One | TextFormatFlags.VerticalCenter);
+                    y += 26;
+                }
+                y += 12;
+            }
+            foreach (var sct in doc.Sections)
+            {
+                TextRenderer.DrawText(g, sct.Head, Theme.Caps, new Point(0, y), Theme.Accent, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                y += 18;
+                var bh = TextRenderer.MeasureText(g, sct.Body, Theme.Body, new Size(w, 0), Wrap).Height;
+                TextRenderer.DrawText(g, sct.Body, Theme.Body, new Rectangle(0, y, w, bh), sct.Color, Wrap);
+                y += bh + 14;
+            }
+            if (!string.IsNullOrEmpty(doc.Footer))
+            {
+                using (var p = new Pen(Theme.CardEdge)) g.DrawLine(p, 0, y, w, y);
+                y += 10;
+                var fh = TextRenderer.MeasureText(g, doc.Footer, Theme.Small, new Size(w, 0), Wrap).Height;
+                TextRenderer.DrawText(g, doc.Footer, Theme.Small, new Rectangle(0, y, w, fh), Theme.Faint, Wrap);
+                y += fh + 6;
+            }
+            g.ResetTransform();
+            int old = contentH; contentH = y;
+            if (scroll > Max) { scroll = Max; Invalidate(); }
+            else if (old != contentH) Invalidate(new Rectangle(Width - 8, 0, 8, Height));
+            var tb = Thumb();
+            if (!tb.IsEmpty) Draw.Fill(g, tb, 2.5f, Color.FromArgb(80, 255, 255, 255));
         }
     }
 }

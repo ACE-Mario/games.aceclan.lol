@@ -27,6 +27,8 @@ namespace AceBlueprints.Core
                 return d;
             }
         }
+        /// <summary>Cache files (3D view page, WebView2 data): LocalAppData, not Documents.</summary>
+        public static string LocalDir { get { var d = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ACE Blueprint Organiser"); Directory.CreateDirectory(d); return d; } }
         public static string BackupsDir { get { var d = System.IO.Path.Combine(AppDir, "Backups"); Directory.CreateDirectory(d); return d; } }
 
         /// <summary>Blueprint folders, one per world (the folder name is the session name).</summary>
@@ -303,6 +305,7 @@ namespace AceBlueprints.Core
         public string BlueprintsRoot { get; set; } = "";
         /// <summary>world folder open when the app was last closed</summary>
         public string LastSession { get; set; } = "";
+        public bool PictureView { get; set; }
         public Dictionary<string, string> SaveForSession { get; set; } = new Dictionary<string, string>();
         /// <summary>session folder -> blueprint name -> content hash last uploaded</summary>
         public Dictionary<string, Dictionary<string, string>> Synced { get; set; } = new Dictionary<string, Dictionary<string, string>>();

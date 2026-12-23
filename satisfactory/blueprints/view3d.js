@@ -9,7 +9,7 @@ export function createViewer(host, { onPick } = {}) {
   const el = fv.renderer.domElement;
   const view = { target: new THREE.Vector3(), dist: 80, yaw: -0.8, pitch: 0.75, top: false };
   const touches = new Map();
-  let drag = null, moved = 0, pinch = 0, current = null;
+  let drag = null, moved = 0, pinch = 0, current = null, spinning = 0;
 
   function place() {
     const p = view.top ? Math.PI / 2 - 0.001 : view.pitch;
@@ -27,6 +27,7 @@ export function createViewer(host, { onPick } = {}) {
   el.addEventListener("contextmenu", (e) => e.preventDefault());
   el.addEventListener("pointerdown", (e) => {
     el.setPointerCapture(e.pointerId);
+    if (spinning) { cancelAnimationFrame(spinning); spinning = 0; el.dispatchEvent(new Event("spinstop")); }
     touches.set(e.pointerId, [e.clientX, e.clientY]);
     drag = { pan: e.button === 2 || e.shiftKey || touches.size === 2 };
     moved = 0;
@@ -102,6 +103,15 @@ export function createViewer(host, { onPick } = {}) {
   return {
     show(a) { current = a; fv.setWorld(world(a)); fv.fit(); fit(a); },
     setTop(on) { view.top = !!on; place(); },
+    // slow turn on its own (the Blueprint Organiser app's Spin button); any drag stops it
+    spin(on) {
+      cancelAnimationFrame(spinning); spinning = 0;
+      if (!on) return;
+      let last = performance.now();
+      const step = (t) => { view.yaw += (t - last) * 0.00025; last = t; place(); spinning = requestAnimationFrame(step); };
+      spinning = requestAnimationFrame(step);
+    },
+    get spinning() { return !!spinning; },
     reset(a) { view.yaw = -0.8; view.pitch = 0.75; fit(a || current); },
     snapshot() { fv.renderOnce(); return el.toDataURL("image/jpeg", 0.85); },
     dispose() { ro.disconnect(); fv.dispose(); },
