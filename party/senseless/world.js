@@ -215,6 +215,28 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector
 const place = (x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => M4.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S1.set(sx, sy, sz)).clone();
 const SIDES = { n: [0, -1, 0], s: [0, 1, Math.PI], e: [1, 0, -Math.PI / 2], w: [-1, 0, Math.PI / 2] };
 
+// ---- Reflections ------------------------------------------------------------------------------------------------------
+// A tiny made-up room (dark walls, a row of lamp strips overhead) turned into a reflection map, so metal, glass and
+// water have something to reflect. Made once per palette.
+const envCache = new Map();
+export function makeEnv(renderer, pal) {
+  const key = pal.lamp + pal.wall;
+  if (envCache.has(key)) return envCache.get(key);
+  const sc = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(20, 6, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(pal.wall).multiplyScalar(0.25), side: THREE.BackSide }));
+  room.position.y = 2; sc.add(room);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(pal.floor).multiplyScalar(0.3) }));
+  floor.position.y = -0.9; sc.add(floor);
+  const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(pal.lamp).multiplyScalar(6) });
+  for (let i = -2; i <= 2; i++) for (const z of [-4, 4]) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.4), lampM); l.position.set(i * 4, 4.9, z); sc.add(l); }
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(sc, 0.03);
+  pm.dispose();
+  sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  envCache.set(key, rt.texture);
+  return rt.texture;
+}
+
 // ---- The level --------------------------------------------------------------------------------------------------
 export function cellCentre(c, r) { return [c * CELL + CELL / 2, r * CELL + CELL / 2]; }
 
@@ -502,7 +524,20 @@ export function buildWorld(level, { blind = false } = {}) {
     darkK,
     tick(dt, t) { if (water && tex.water) { tex.water.normalMap.offset.set(t * 0.02, t * 0.013); } },
     dispose() {
-      root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      // geometries, materials and every texture made for this level (canvas signs, keypad faces...), but not the
+      // shared surface textures
+      const mats = new Set(disposables.filter(d => d && d.isMaterial));
+      root.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
+      });
+      for (const m of mats) {
+        for (const k of ["map", "emissiveMap", "alphaMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "bumpMap"]) {
+          const t = m[k];
+          if (t && t.isTexture && !(t.userData && t.userData.keep)) t.dispose();
+        }
+        m.dispose();
+      }
       disposables.forEach(d => d.dispose && d.dispose());
     },
   };

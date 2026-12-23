@@ -10,9 +10,9 @@
 //   mute:  full picture and sound; the microphone is never opened.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
-import { buildWorld, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
+import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
-import { makeSounds } from "./sounds.js?v=20261224a";
+import { makeSounds, SOUNDS } from "./sounds.js?v=20261224a";
 import { Voice } from "./voice.js?v=20261224a";
 
 const V = "20261223a";
@@ -426,10 +426,12 @@ export function mount({ root, api }) {
     if (role === "blind") {
       scene.background = new THREE.Color("#000000");
       scene.fog = null;
+      scene.environment = null;
       hemi.intensity = 0; sun.intensity = 0;
     } else {
       scene.background = new THREE.Color(pal.sky);
       scene.fog = new THREE.Fog(pal.fog, 6, 34);
+      try { scene.environment = makeEnv(renderer, pal); scene.environmentIntensity = 0.35; } catch { scene.environment = null; }
       hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.45;
       sun.intensity = 0;
     }
@@ -1170,7 +1172,7 @@ export function mount({ root, api }) {
     document.head.appendChild(link);
     const ray = new THREE.Raycaster();
     S.init({
-      THREE, scene, camera, canvas, renderer, hud: hud.signals, myId: me, myRole: role,
+      THREE, scene, camera, canvas, renderer, SOUNDS, hud: hud.signals, myId: me, myRole: role,
       send: msg => socket.emit("live", msg),
       players: () => {
         const out = [];
@@ -1208,7 +1210,7 @@ export function mount({ root, api }) {
   // For the browser playtest (server/playtest/senseless_browsers.mjs): only when this browser asks for it.
   try {
     if (localStorage.getItem("ace-senseless-debug")) {
-      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
+      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), renderer, gfx, people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
         get panel() { return panel; }, use, openPanel, pressPad, turnDial, closePanel, nearest, clap, echo, sendMove };
     }
   } catch { /* storage blocked */ }

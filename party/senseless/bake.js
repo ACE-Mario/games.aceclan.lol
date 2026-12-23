@@ -18,7 +18,7 @@ export function makeBaker(level, pal, lamps, darkGroups) {
   const solid = (c, r) => ch(c, r) === "#";
   const groupOfCell = (c, r) => { for (let i = 0; i < darkGroups.length; i++) if (darkGroups[i].has(c + "," + r)) return i + 1; return 0; };
   const lampCol = new THREE.Color(pal.lamp);
-  const amb = { sky: new THREE.Color(pal.hemi[0]).multiplyScalar(0.05), ground: new THREE.Color(pal.hemi[1]).multiplyScalar(0.1) };
+  const amb = { sky: new THREE.Color(pal.hemi[0]).multiplyScalar(0.075), ground: new THREE.Color(pal.hemi[1]).multiplyScalar(0.14) };
 
   // line of sight on the grid (walls block, glass and doors don't: doors are open whenever it matters)
   function sight(x0, z0, x1, z1) {
@@ -124,7 +124,7 @@ export function makeBaker(level, pal, lamps, darkGroups) {
       const g = groupOfCell(qc, qr);
       const h = ny * 0.5 + 0.5;
       // ambient + bounce: in a dark zone they belong to that zone's channel, so the blackout takes them too
-      const ar = (ground.r + (sky.r - ground.r) * h) + f.c.r * 0.16, ag = (ground.g + (sky.g - ground.g) * h) + f.c.g * 0.16, ab = (ground.b + (sky.b - ground.b) * h) + f.c.b * 0.16;
+      const ar = (ground.r + (sky.r - ground.r) * h) + f.c.r * 0.28, ag = (ground.g + (sky.g - ground.g) * h) + f.c.g * 0.28, ab = (ground.b + (sky.b - ground.b) * h) + f.c.b * 0.28;
       let r = o.c.r * lightK, gg = o.c.g * lightK, b = o.c.b * lightK;
       const gs = [o.g[0] * lightK + f.g[0] * 0.16, o.g[1] * lightK + f.g[1] * 0.16];
       if (g) gs[g - 1] += (ar + ag + ab) / 3 / Math.max(0.2, (lampCol.r + lampCol.g + lampCol.b) / 3);
