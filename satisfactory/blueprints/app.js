@@ -46,7 +46,7 @@ async function loadStock() {
     if (depot && typeof depot === "object" && !Array.isArray(depot)) Object.entries(depot).forEach(([k, v]) => add(k, v));
     const boxes = Array.isArray(r.containers) ? r.containers : (r.containers && r.containers.containers) || [];
     boxes.forEach((c) => (c.items || []).forEach((i) => add(i.item, i.count)));
-    stock = s.size ? s : null;
+    stock = r && r.at ? s : null;            // server answered: an empty store counts as "we have 0"
   } catch (e) { stock = null; }
 }
 const fileUrl = (name, ext, ver) => `${API}/api/blueprints/file?name=${encodeURIComponent(name)}&ext=${ext}${ver ? "&version=" + ver : ""}`;
@@ -162,7 +162,8 @@ function drawThumb(cv, a) {
 
 // ---------------- one blueprint ----------------
 async function openDetail(key) {
-  const e = entries().find((x) => x.key === key);
+  let e = entries().find((x) => x.key === key);
+  if (!e && key.startsWith("server:")) { await loadServer(); e = entries().find((x) => x.key === key); }   // added since the page loaded
   $("list").hidden = true; $("detail").hidden = false;
   document.title = (e ? e.name : "Blueprint") + " · ACE blueprints";
   $("info").innerHTML = `<div class="empty">Reading the blueprint…</div>`;
