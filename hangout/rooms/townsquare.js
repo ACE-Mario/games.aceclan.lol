@@ -152,6 +152,7 @@ export default {
     const sun = kit.light({ type: "sun", color: "#fff4e0", intensity: 2, x: 20, y: 30, z: 10, target: [0, 0, 0], shadow: true, shadowSize: 30 });
     const lampGlass = kit.mat("#ffe6bd", { flat: false, emissive: "#ffb347", emissiveIntensity: 0, roughness: 0.6 });
     for (const [x, z] of LAMPS) lampPost(kit, x, z, lampGlass);
+    if (EXPORT) for (const [x, z] of LAMPS) kit.light({ type: "point", color: "#ffbd6b", intensity: 9, distance: 13, x, y: 3.6, z });   // Roblox/Minecraft light the lanterns themselves
     const nightLight = kit.light({ type: "point", color: "#ffbd6b", intensity: 0, distance: 26, decay: 1.1, x: 0, y: 7, z: 3, live: true, important: true });
     // the spotlight on the gallows during a trial
     const trialSpot = kit.light({ type: "spot", color: "#ffe3b0", intensity: 0, distance: 22, angle: 0.32, penumbra: 0.6, x: 0, y: 11, z: 7, target: [TRAP.x, GALLOWS.h, TRAP.z], live: true, important: true });
@@ -1082,7 +1083,9 @@ function bellPost(kit) {
 function forest(kit, n) {
   const { THREE } = kit;
   const pine = (r, h, y) => { const g = kit.pk.lathe([[0, 0], [r * 0.92, 0], [r, 0.08 * h], [r * 0.2, h * 0.92], [0, h]], 9); g.translate(0, y, 0); return g; };
-  const pineGeo = kit.pk.merge([[pine(1.7, 2.4, 1.2), new THREE.Matrix4()], [pine(1.35, 2.1, 2.5), new THREE.Matrix4()], [pine(0.95, 1.8, 3.7), new THREE.Matrix4()]]);
+  // (export: one plain cone per pine, which Roblox and Minecraft rebuild as a cone instead of thousands of little boxes)
+  const pineGeo = EXPORT ? new THREE.ConeGeometry(1.6, 4.2, 9).translate(0, 3.5, 0)
+    : kit.pk.merge([[pine(1.7, 2.4, 1.2), new THREE.Matrix4()], [pine(1.35, 2.1, 2.5), new THREE.Matrix4()], [pine(0.95, 1.8, 3.7), new THREE.Matrix4()]]);
   const roundGeo = new THREE.IcosahedronGeometry(1.7, 1); roundGeo.translate(0, 3.0, 0);
   const trunkGeo = new THREE.CylinderGeometry(0.26, 0.34, 1.6, 8); trunkGeo.translate(0, 0.8, 0);
   const nP = Math.round(n * 0.65), nR = n - nP;
