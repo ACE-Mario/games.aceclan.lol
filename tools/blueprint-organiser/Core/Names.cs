@@ -145,6 +145,8 @@ namespace AceBlueprints.Core
                             return (fam.Family, MainProduct(products, fam.Keys));
                 return ("Production", products[0]);
             }
+            // machines with no recipe set yet: sort by the machine (e.g. Production > Refinery), not by its belts and pipes
+            if (kinds.GetValueOrDefault(PartKind.Production) > 0) return ("Production", MostCommon(bp, PartKind.Production));
             if (kinds.GetValueOrDefault(PartKind.Power) > 0 && bp.Parts.Any(p => p.Class.Contains("Generator") || p.Class.Contains("PowerStorage"))) return ("Power", MostCommon(bp, PartKind.Power));
             if (kinds.GetValueOrDefault(PartKind.Extraction) > 0) return ("Mining", MostCommon(bp, PartKind.Extraction));
             if (kinds.GetValueOrDefault(PartKind.Storage) > 0) return ("Storage", MostCommon(bp, PartKind.Storage));

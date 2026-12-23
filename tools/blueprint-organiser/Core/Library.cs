@@ -301,6 +301,8 @@ namespace AceBlueprints.Core
         public string UploaderName { get; set; } = "";
         public string LibraryUrl { get; set; } = "https://map.aceclan.lol";
         public string BlueprintsRoot { get; set; } = "";
+        /// <summary>world folder open when the app was last closed</summary>
+        public string LastSession { get; set; } = "";
         public Dictionary<string, string> SaveForSession { get; set; } = new Dictionary<string, string>();
         /// <summary>session folder -> blueprint name -> content hash last uploaded</summary>
         public Dictionary<string, Dictionary<string, string>> Synced { get; set; } = new Dictionary<string, Dictionary<string, string>>();

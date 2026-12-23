@@ -12,6 +12,7 @@ namespace AceBlueprints.App
         {
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
+            Native.AppDark();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException += (s, e) => Crash(e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception);
