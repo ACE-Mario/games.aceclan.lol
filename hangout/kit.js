@@ -595,18 +595,22 @@ export function makeKit(engine, area) {
       g.rotation.y = p.facing || 0;
       // Chunky rounded parts (the Senseless look, STYLE.md): a dark body, side panels in the game's colour.
       const body = kit.mat(p.body || "#2a2436", { flat: false, roughness: 0.7 }), side = kit.mat(color, { flat: false, roughness: 0.65 });
-      const dark = kit.mat("#16131d", { flat: false, roughness: 0.8 });
-      const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-      R.camBlockers.push(add(roundBox(0.98, 1.0, 0.8, 0.05), body, 0, 0.5, 0));                // base
-      add(roundBox(0.98, 0.16, 0.6, 0.04), body, 0, 1.03, 0.13, 0.35);                         // control panel
-      R.camBlockers.push(add(roundBox(0.98, 1.0, 0.55, 0.05), body, 0, 1.6, -0.1));           // screen box
-      add(roundBox(1.04, 0.4, 0.7, 0.06), body, 0, 2.2, -0.02);                               // top
-      for (const sx of [-0.54, 0.54]) add(roundBox(0.08, 2.42, 0.9, 0.035), side, sx, 1.21, -0.02);   // a little over the top: no shared face to flicker
-      add(roundBox(1.0, 0.08, 0.82, 0.03), dark, 0, 0.04, 0.0);                                // kick plate
-      add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), kit.mat("#2a2430", { flat: false }), -0.22, 1.18, 0.2);
-      add(new THREE.SphereGeometry(0.055, 14, 10), kit.mat("#d8434d", { flat: false, roughness: 0.6 }), -0.22, 1.26, 0.2);
-      [[0.08, "#e8b23e"], [0.22, "#3fb3c4"], [0.36, "#d8434d"]].forEach(([x, c]) =>
-        add(PK.cyl(0.042, 0.035, 16, 0.01), kit.mat(c, { flat: false, roughness: 0.6 }), x, 1.13, 0.17, 0.35));
+      const dark = kit.mat("#16131d", { flat: false, roughness: 0.8 }), red = kit.mat("#d8434d", { flat: false, roughness: 0.6 });
+      // parts merged into one mesh per material (4 draw calls a cabinet, the Arcade has 23 of them)
+      const T = (geo, x, y, z, rx = 0) => [geo, PK.T(x, y, z, rx)];
+      const mesh = (parts, m) => { const o = new THREE.Mesh(PK.merge(parts), m); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+      R.camBlockers.push(mesh([
+        T(roundBox(0.98, 1.0, 0.8, 0.05), 0, 0.5, 0),                                  // base
+        T(roundBox(0.98, 0.16, 0.6, 0.04), 0, 1.03, 0.13, 0.35),                       // control panel
+        T(roundBox(0.98, 1.0, 0.55, 0.05), 0, 1.6, -0.1),                              // screen box
+        T(roundBox(1.04, 0.4, 0.7, 0.06), 0, 2.2, -0.02),                              // top
+      ], body));
+      mesh([
+        ...[-0.54, 0.54].map(sx => T(roundBox(0.08, 2.42, 0.9, 0.035), sx, 1.21, -0.02)),   // a little over the top: no shared face to flicker
+        ...[0.08, 0.22, 0.36].map(x => T(PK.cyl(0.042, 0.035, 16, 0.01), x, 1.13, 0.17, 0.35)),
+      ], side);
+      mesh([T(roundBox(1.0, 0.08, 0.82, 0.03), 0, 0.04, 0), T(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), -0.22, 1.18, 0.2)], dark);
+      mesh([T(new THREE.SphereGeometry(0.055, 14, 10), -0.22, 1.26, 0.2)], red);
       root.add(g);
       // marquee and screen
       const f = new THREE.Vector3(Math.sin(p.facing || 0), 0, Math.cos(p.facing || 0));

@@ -146,7 +146,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
   `decor.js` (warm clubhouse art direction), `audio.js`, `voice.js` (WebRTC proximity voice, browser only),
   `screen.js` (shared synced screen), `assets/` (Kenney CC0 chars/props/sfx).
 - Rooms: one module each in `rooms/`, listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
-  `_clubhouse.js` shared furniture, `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
+  `_clubhouse.js` shared furniture, `_gameroom.js` chunky Senseless-look furniture for the Arcade/Casino/Card Room (kit.model + baked kit.lamp), `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
 
 | Room | File | Server side |
 | --- | --- | --- |

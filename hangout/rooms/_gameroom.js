@@ -82,8 +82,8 @@ export function floorLamp(kit, { x, z, shade = C.shade, metal = C.brass, intensi
 export function pendant(kit, { x, z, ceil, y = 2.6, r = 0.32, shade = "#2f4a3a", color = "#ffd6a0", intensity = 6, distance = 7, light = true }) {
   kit.model({ x, z, y, parts: [
     { shape: "cyl", r: 0.012, h: ceil - y, y: 0.2, sides: 6, color: C.iron },
-    { shape: "lathe", points: [[0.05, 0.26], [0.09, 0.24], [r * 0.6, 0.16], [r * 0.92, 0.04], [r, 0], [r - 0.02, 0.0], [r * 0.9, 0.035], [r * 0.55, 0.14], [0.06, 0.22]], sides: 24, color: shade },
-    { shape: "cyl", r: r * 0.78, h: 0.01, y: 0.02, sides: 24, color: C.bulb, glow: 0.9 },
+    { shape: "lathe", points: [[0, 0.01], [r - 0.02, 0.01], [r, 0.025], [r * 0.92, 0.07], [r * 0.6, 0.18], [0.09, 0.26], [0, 0.26]], sides: 24, color: shade },
+    { shape: "cyl", r: r * 0.78, h: 0.01, y: -0.002, sides: 24, color: C.bulb, glow: 0.9 },
   ] });
   return light ? kit.lamp({ x, y: y - 0.1, z, color, intensity, distance }) : null;
 }
