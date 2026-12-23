@@ -592,22 +592,25 @@ export function makeKit(engine, area) {
       const g = new THREE.Group();
       g.position.set(p.x || 0, 0, p.z || 0);
       g.rotation.y = p.facing || 0;
-      const body = kit.mat(p.body || "#1d1a2b"), side = kit.mat(color, { roughness: 0.5 });
+      // Chunky rounded parts (the Senseless look, STYLE.md): a dark body, side panels in the game's colour.
+      const body = kit.mat(p.body || "#2a2436", { flat: false, roughness: 0.7 }), side = kit.mat(color, { flat: false, roughness: 0.65 });
+      const dark = kit.mat("#16131d", { flat: false, roughness: 0.8 });
       const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-      R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.8), body, 0, 0.5, 0));   // base
-      add(new THREE.BoxGeometry(1.0, 0.18, 0.62), body, 0, 1.02, 0.12, 0.35);    // control panel
-      R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.55), body, 0, 1.6, -0.1));   // screen box
-      add(new THREE.BoxGeometry(1.06, 0.36, 0.7), body, 0, 2.2, -0.02);            // top
-      for (const sx of [-0.53, 0.53]) add(new THREE.BoxGeometry(0.05, 2.42, 0.9), side, sx, 1.21, -0.02);   // a little over the top: no shared face to flicker
-      add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), kit.mat("#222"), -0.22, 1.18, 0.2);
-      add(new THREE.IcosahedronGeometry(0.05, 0), kit.mat("#ff4655"), -0.22, 1.26, 0.2);
-      [[0.08, "#ffd43b"], [0.22, "#3bc9db"], [0.36, "#ff4655"]].forEach(([x, c]) =>
-        add(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 8), kit.glow(c, 1.2), x, 1.13, 0.17, 0.35));
+      R.camBlockers.push(add(roundBox(0.98, 1.0, 0.8, 0.05), body, 0, 0.5, 0));                // base
+      add(roundBox(0.98, 0.16, 0.6, 0.04), body, 0, 1.03, 0.13, 0.35);                         // control panel
+      R.camBlockers.push(add(roundBox(0.98, 1.0, 0.55, 0.05), body, 0, 1.6, -0.1));           // screen box
+      add(roundBox(1.04, 0.4, 0.7, 0.06), body, 0, 2.2, -0.02);                               // top
+      for (const sx of [-0.54, 0.54]) add(roundBox(0.08, 2.42, 0.9, 0.035), side, sx, 1.21, -0.02);   // a little over the top: no shared face to flicker
+      add(roundBox(1.0, 0.08, 0.82, 0.03), dark, 0, 0.04, 0.0);                                // kick plate
+      add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), kit.mat("#2a2430", { flat: false }), -0.22, 1.18, 0.2);
+      add(new THREE.SphereGeometry(0.055, 14, 10), kit.mat("#d8434d", { flat: false, roughness: 0.6 }), -0.22, 1.26, 0.2);
+      [[0.08, "#e8b23e"], [0.22, "#3fb3c4"], [0.36, "#d8434d"]].forEach(([x, c]) =>
+        add(PK.cyl(0.042, 0.035, 16, 0.01), kit.mat(c, { flat: false, roughness: 0.6 }), x, 1.13, 0.17, 0.35));
       root.add(g);
       // marquee and screen
       const f = new THREE.Vector3(Math.sin(p.facing || 0), 0, Math.cos(p.facing || 0));
       const at = (dz, y) => ({ x: (p.x || 0) + f.x * dz, y, z: (p.z || 0) + f.z * dz, ry: p.facing || 0 });
-      kit.text({ text: p.title || p.game, size: 92, w: 0.98, h: 0.3, bg: color, color: "#fff", glow: "#fff", radius: 4, px: 640, ...at(0.335, 2.2) });
+      kit.text({ text: p.title || p.game, size: 92, w: 0.92, h: 0.28, bg: color, color: "#fff", radius: 10, px: 640, ...at(0.34, 2.2) });
       const title = p.title || p.game;
       const seed = [...title].reduce((a, c) => a + c.charCodeAt(0), 0);
       const scr = kit.canvas({ w: 0.86, h: 0.72, px: 320, fps: 8, ...at(0.18, 1.62), draw(ctx, W, H, t) {

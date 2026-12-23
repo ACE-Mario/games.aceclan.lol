@@ -11,6 +11,8 @@
 
 // ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs): it doesn't open a wallet of its own, and
 // the per-player screens are drawn without anyone's numbers (those worlds draw them live).
+import { C, moving, sofa, armchair, lowTable, floorLamp, sconce, plant, stool as chunkyStool, board, shadeOf } from "./_gameroom.js?v=20261223a";
+
 const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
 const GOLD = "#d4a64a", FELT = "#0f5a3a", FELT_BLUE = "#173f73", FELT_RED = "#6d1a24", WOOD = "#3b2216", RAIL = "#1c120c";
 
@@ -27,29 +29,31 @@ export default {
       wall: "#3a1a20", ceiling: "#3a2420", trim: GOLD, shine: 0.08 });
     kit.music("casino");
 
-    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#3a1a18", intensity: mobile ? 2.1 : 1.75 });
-    kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.75, x: 4, y: 16, z: 6, target: [0, 0, 0], shadow: true, shadowSize: 16 });
-    kit.light({ type: "point", color: "#ffcf7a", intensity: 12, distance: 14, x: 0, y: 5, z: -2, important: true });
-    kit.light({ type: "point", color: "#ffd9a0", intensity: 9, distance: 11, x: -W / 2 + 4, y: 4.6, z: 0 });
-    kit.light({ type: "point", color: "#ffd9a0", intensity: 9, distance: 11, x: W / 2 - 4, y: 4.6, z: 0 });
+    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#3a1a18", intensity: mobile ? 1.9 : 1.6 });
+    kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.7, x: 4, y: 16, z: 6, target: [0, 0, 0], shadow: true, shadowSize: 16 });
     shell(kit, W, D, H);
 
     kit.door({ to: "lounge", id: "casino.main", x: 0, z: D / 2, facing: Math.PI, color: "#40c057" });
     kit.spawn({ x: 0, z: D / 2 - 3, facing: Math.PI });
 
-    // Gold pillars along the walls, a red carpet path from the door and chandeliers.
-    for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) {
-      if (i === 0) continue;   // north: the money wheel stands there; south: the door
-      kit.box({ x: i * 4, z: side * (D / 2 - 0.1), w: 0.4, d: 0.2, h: H, color: "#7a5a22", matOpts: { metalness: 0.6, roughness: 0.35 } });
-    }
-    for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) {
-      kit.box({ x: side * (W / 2 - 0.1), z: i * 4.4, w: 0.2, d: 0.4, h: H, color: "#7a5a22", matOpts: { metalness: 0.6, roughness: 0.35 } });
+    // Pillars along the walls (warm wood with brass caps), a red carpet path from the door and chandeliers.
+    {
+      const parts = [];
+      const pillar = (x, z, ns) => {
+        const w = ns ? 0.5 : 0.3, d = ns ? 0.3 : 0.5;
+        parts.push({ x, z, w: w + 0.08, d: d + 0.08, h: 0.3, r: 0.04, color: "#2a1612" });
+        parts.push({ x, z, y: 0.3, w, d, h: H - 0.8, r: 0.05, color: "#5a2a22" });
+        parts.push({ x, z, y: H - 0.5, w: w + 0.12, d: d + 0.12, h: 0.18, r: 0.05, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } });
+        parts.push({ x, z, y: H - 0.32, w: w + 0.04, d: d + 0.04, h: 0.32, r: 0.03, color: "#2a1612" });
+      };
+      for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) if (i !== 0) pillar(i * 4, side * (D / 2 - 0.15), true);   // north: the money wheel; south: the door
+      for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) pillar(side * (W / 2 - 0.15), i * 4.4, false);
+      kit.model({ x: 0, z: 0, parts });
     }
     kit.rug({ x: 0, z: 7.2, w: 3, d: 9.6, color: "#6d1a24" });
     kit.rug({ x: 0, z: 7.2, w: 2.7, d: 9.3, y: 0.008, color: "#8c2330" });
     velvetRopes(kit, 0, 7.6, 1.9, 7.4);
-    const chandeliers = [[-6, -3], [6, -3], [0, 3]].map(([x, z]) => chandelier(kit, x, H, z));
-
+    for (const [x, z] of [[-6, -3], [6, -3], [0, 3]]) chandelier(kit, x, H, z);
     // ---- Signs: one per table, kept up to date from the games server ----
     // "stand": a small lit sign on a brass post at the dealer's end of a table (lit on both sides).
     // "wall": a framed plaque on the wall behind the table.
@@ -58,16 +62,21 @@ export default {
       const faces = [];
       const fx = Math.sin(ry), fz = Math.cos(ry);
       if (mode === "wall") {
-        kit.box({ x, z, ry, y: 2.12, w: pw, d: 0.06, h: 0.76, color: "#1a0f0c", shadow: false });
-        kit.box({ x: x + fx * 0.035, z: z + fz * 0.035, ry, y: 2.08, w: pw + 0.1, d: 0.02, h: 0.84, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: x + fx * 0.07, y: 2.5, z: z + fz * 0.07, ry, px: 720,
+        kit.model({ x, z, ry, y: 2.07, parts: [
+          { w: pw + 0.12, h: 0.86, d: 0.08, r: 0.035, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+          { w: pw - 0.02, h: 0.72, d: 0.04, y: 0.07, z: 0.04, r: 0.015, color: "#1c0f0d" },
+        ] });
+        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", x: x + fx * 0.09, y: 2.5, z: z + fz * 0.09, ry, px: 720,
           live: { casino: "sign", table, label } }));
       } else {
-        kit.cyl({ x, z, r: 0.025, h: 1.3, sides: 8, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        kit.cyl({ x, z, r: 0.16, h: 0.03, sides: 16, color: "#1a0f0c", shadow: false });
-        kit.box({ x, z, ry, y: 1.3, w: 1.0, d: 0.05, h: 0.46, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        for (const k of [1, -1]) faces.push(kit.text({ text: label, size: 54, w: 0.94, h: 0.4, color: "#ffe6a8", bg: "rgba(20,10,10,.97)",
-          x: x + fx * 0.03 * k, y: 1.53, z: z + fz * 0.03 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480, live: { casino: "sign", table, label } }));
+        kit.model({ x, z, ry, parts: [
+          { shape: "cyl", r: 0.17, h: 0.04, sides: 18, color: "#1c0f0d" },
+          { shape: "cyl", r: 0.03, h: 1.3, y: 0.04, sides: 10, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+          { w: 1.06, h: 0.52, d: 0.08, y: 1.28, r: 0.035, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+          { w: 0.96, h: 0.42, d: 0.1, y: 1.33, r: 0.02, color: "#1c0f0d" },
+        ] });
+        for (const k of [1, -1]) faces.push(kit.text({ text: label, size: 54, w: 0.94, h: 0.4, color: "#ffe6a8",
+          x: x + fx * 0.052 * k, y: 1.54, z: z + fz * 0.052 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480, live: { casino: "sign", table, label } }));
       }
       const s = { set: text => faces.forEach(f => f.set(text)) };
       s.set(label + "\nOpen");
@@ -77,7 +86,7 @@ export default {
 
     // ---- The money wheel: upright on the north wall ----
     const wheel = moneyWheel(kit, 0, -D / 2 + 0.55);
-    kit.neon({ text: "ACE CASINO", color: "#ffbf3c", x: 0, y: 5.55, z: -D / 2 + 0.2, w: 7, h: 1.1, size: 150, intensity: 8, distance: 11 });
+    board(kit, { text: "ACE CASINO", x: 0, y: 5.35, z: -D / 2 + 0.05, w: 6.4, h: 1.0, frame: GOLD, inset: "#2a0f12", color: "#ffd98a", size: 150 });
     sign("casino-wheel-1", "Money Wheel", -2.9, -D / 2 + 0.06, 0, "wall", 1.7);
     kit.use({ x: 0, z: -D / 2 + 3.2, r: 2, label: "Play the money wheel", onUse: () => openTable("casino-wheel-1", "Money Wheel") });
 
@@ -202,7 +211,6 @@ export default {
       wheel.rotation.z -= wheelSpeed * dt;
       roulette.wheel.rotation.y += rouletteSpeed * dt;
       roulette.ball.position.set(Math.cos(-t * rouletteSpeed * 1.7) * 0.36, roulette.ball.position.y, Math.sin(-t * rouletteSpeed * 1.7) * 0.36);
-      for (const c of chandeliers) c.rotation.y = t * 0.15;
       for (const r of reels) r.tick(dt, t, !mobile);
     });
 
