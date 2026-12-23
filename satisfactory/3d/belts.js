@@ -76,8 +76,9 @@ const BELT_FRAME = [
   [[0.55, 0], [0.55, 0.13], [-1, 0], 0, 0.1], [[0.55, 0.13], [0.7, 0.13], [0, 1], 0, 0.1], [[0.7, 0.13], [0.7, -0.28], [1, 0], 0, 0.4],
   [[0.7, -0.28], [-0.7, -0.28], [0, -1], 0, 1],
 ];
+// edges run clockwise in (side, up) so the faces point outwards (counter-clockwise ones face in and get culled)
 const ring = (r, n) => Array.from({ length: n }, (_, i) => { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-  return [[Math.cos(a0) * r, Math.sin(a0) * r], [Math.cos(a1) * r, Math.sin(a1) * r], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2)], i / n, (i + 1) / n]; });
+  return [[Math.cos(a1) * r, Math.sin(a1) * r], [Math.cos(a0) * r, Math.sin(a0) * r], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2)], (i + 1) / n, i / n]; });
 const RAIL = [[-0.78, -0.66], [0.66, 0.78]].flatMap(([a, b]) => [[[a, 0.2], [b, 0.2], [0, 1], 0, 1], [[a, 0], [a, 0.2], [-1, 0], 0, 1], [[b, 0.2], [b, 0], [1, 0], 0, 1]]);
 const BALLAST = [[[-1.7, -0.05], [-1.3, 0.06], [-0.3, 1], 0, 0.1], [[-1.3, 0.06], [1.3, 0.06], [0, 1], 0.1, 0.9], [[1.3, 0.06], [1.7, -0.05], [0.3, 1], 0.9, 1]];
 
@@ -168,8 +169,11 @@ export function buildLogistics(world, mats, groundAt) {
   }
 
   // ---- meshes ----
-  const beltMat = mats.dark.clone();
-  beltMat.map = mats.beltTex; beltMat.color.set(0xffffff); beltMat.roughness = 0.85; beltMat.metalness = 0.05; beltMat.onBeforeCompile = (sh) => {
+  // belts/frames/legs have no vertex colours: mats.dark wants them (it would draw black), so use plain copies
+  const plain = (c) => { const m = mats.dark.clone(); m.vertexColors = false; m.color.set(c); return m; };
+  const frameMat = plain(0xa7adb5), legMat = plain(0x8d939b);
+  const beltMat = plain(0xffffff);
+  beltMat.map = mats.beltTex; beltMat.roughness = 0.85; beltMat.metalness = 0.05; beltMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSpeed; uniform float uTime;")
       .replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y -= uTime * aSpeed;\n#endif");
@@ -182,17 +186,17 @@ export function buildLogistics(world, mats, groundAt) {
   for (const c of chunks.values()) {
     const add = (o, mat, extra, size, kind) => { if (!o.pos.length) return; const m = new THREE.Mesh(geo(o, extra, size), mat); m.castShadow = kind !== "ballast"; m.receiveShadow = true; m.userData.kind = kind; group.add(m); meshes.push(m); return m; };
     c.topMesh = add(c.top, beltMat, "aSpeed", 1, "belt");
-    add(c.frame, mats.dark, null, 0, "frame");
+    add(c.frame, frameMat, null, 0, "frame");
     c.pipeMesh = add(c.pipe, pipeMat, "color", 3, "pipe");
     add(c.rail, railMat, null, 0, "rail");
     add(c.ballast, ballastMat, null, 0, "ballast");
   }
-  if (liftFrames.pos.length) { const m = new THREE.Mesh(geo(liftFrames), mats.dark); m.castShadow = m.receiveShadow = true; group.add(m); }
+  if (liftFrames.pos.length) { const m = new THREE.Mesh(geo(liftFrames), frameMat); m.castShadow = m.receiveShadow = true; group.add(m); }
   // support legs and sleepers as instances
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
   if (legs.length) {
     const g = new THREE.CylinderGeometry(0.16, 0.22, 1, 8); g.translate(0, 0.5, 0);
-    const im = new THREE.InstancedMesh(g, mats.dark, legs.length);
+    const im = new THREE.InstancedMesh(g, legMat, legs.length);
     legs.forEach(([x, y, z, h], i) => im.setMatrixAt(i, m4.compose(p.set(x, y, z), q.identity(), s.set(1, h, 1))));
     im.castShadow = true; group.add(im);
   }

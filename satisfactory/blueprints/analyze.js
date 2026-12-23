@@ -31,6 +31,8 @@
     ConveyorAttachmentSplitterProgrammable: [4, 4, 2], ConveyorAttachmentMergerPriority: [4, 4, 2],
     PipelineJunction_Cross: [2, 2, 2], PipelinePump: [2, 2, 2], PipelinePumpMk2: [2, 2, 2.5], Valve: [2, 2, 2],
     PowerPoleMk1: [0.6, 0.6, 8], PowerPoleMk2: [0.6, 0.6, 8], PowerPoleMk3: [0.6, 0.6, 8], PowerStorageMk1: [6, 6, 10],
+    ConveyorPole: [1.2, 1.2, 1.2], ConveyorPoleStackable: [1.2, 1.2, 2], ConveyorCeilingAttachment: [1.2, 1.2, 1.2], ConveyorPoleWall: [1.2, 1.2, 1.2],
+    PipelineSupport: [1.2, 1.2, 1.2], PipeSupportStackable: [1.2, 1.2, 2], PipelineSupportWall: [1.2, 1.2, 1.2], PipeHyperSupport: [2, 1, 1.5],
     PowerSwitch: [2, 2, 3], PriorityPowerSwitch: [2, 2, 3],
     GeneratorBiomass: [8, 8, 7], GeneratorBiomass_Automated: [8, 8, 7], GeneratorCoal: [10, 26, 36], GeneratorFuel: [20, 20, 27],
     GeneratorNuclear: [36, 43, 49], GeneratorGeoThermal: [20, 20, 30],
