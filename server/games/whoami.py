@@ -42,7 +42,8 @@ EXTRA = {
     "room": ("ACE Clan (people in this room)", "#a78bfa"),
     "custom": ("Your own list", "#ec4899"),
 }
-ORDER = ["famous", "characters", "gaming", "league", "animals", "food", "things", "jobs", "valorant", "room", "custom"]
+ORDER = ["famous", "characters", "gaming", "league", "animals", "food", "things", "jobs", "places", "sport", "minecraft", "valorant", "room",
+         "custom"]
 
 
 def norm(text):
@@ -146,7 +147,8 @@ class WhoAmI(SeatedGame):
         "packs": [(k, EXTRA[k][0] if k in EXTRA else name) for k, name in [
             ("famous", "Famous people"), ("characters", "Film, TV & book characters"), ("gaming", "Video game characters"),
             ("league", ""), ("animals", "Animals"), ("food", "Food & drink"), ("things", "Everyday things"),
-            ("jobs", "Jobs"), ("valorant", ""), ("room", ""), ("custom", "")]],
+            ("jobs", "Jobs"), ("places", "Places & landmarks"), ("sport", "Sports & games"), ("minecraft", "Minecraft"),
+            ("valorant", ""), ("room", ""), ("custom", "")]],
         "rule": [("classic", "Keep asking until you hear No"), ("3", "3 questions a turn"), ("1", "1 question a turn")],
         "time": [("90", "90 seconds a turn"), ("60", "60 seconds"), ("120", "2 minutes"), ("0", "No turn timer")],
         "cards": [("1", "1 card each"), ("2", "2 cards each"), ("3", "3 cards each")],
