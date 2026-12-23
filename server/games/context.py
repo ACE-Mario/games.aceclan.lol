@@ -174,7 +174,7 @@ class OutOfContext(SeatedGame):
             "limit": int(s["options"]["time"]), "scores": {pid: 0 for pid in s["seats"]},
             "phase": "ready", "until": time.time() + READY_SECONDS, "frame": ORDER[0], "pile": False,
             "entries": {}, "pairs": [], "si": 0, "hist": [], "gained": {}, "tops": {}, "bot_due": {},
-            "best": None,
+            "best": None, "reel": [],
         })
         self._log(s, f"ACE Out of Context: {writing} round{'s' if writing > 1 else ''}"
                      f"{', the picture round' if picture else ''} and the Pile On. "
@@ -336,10 +336,25 @@ class OutOfContext(SeatedGame):
             for p in pairs:
                 p["vpts"] = pts
             self._add(s, v, pts)
+        self._add_to_reel(room, s, pairs, counts, total)
         if not total:
             self._log(s, "Nobody voted on that lot.")
         s["phase"] = "results"
         s["until"] = now + RESULTS_SECONDS + 1.5 * len(pairs) + (3 if s["pile"] else 0)
+
+    def _add_to_reel(self, room, s, pairs, counts, total):
+        """The night's highlights: each round's most-voted pairing (people's own words first), shown at the end."""
+        if not total:
+            return
+        ranked = sorted(zip(pairs, counts), key=lambda pc: (-pc[1], pc[0]["tsafe"] or pc[0]["asafe"]))
+        p, c = ranked[0]
+        if not c:
+            return
+        s.setdefault("reel", []).append({
+            "round": s["round"], "pile": s["pile"], "frame": p["frame"], "twist": p["twist"], "answer": p["answer"],
+            "prompt": p["prompt"], "pic": self._pic(p["answer"]) if p["frame"] == "picture" else None,
+            "victim": self._name(room, p["victim"]), "twister": self._name(room, p["twister"]),
+            "votes": c, "total": total, "joint": counts.count(c) > 1, "stock": bool(p["tsafe"] or p["asafe"])})
 
     def _keep_best(self, room, s, p, votes, total):
         """Remember the most convincing winner for the end screen (people's own words only)."""
@@ -567,6 +582,7 @@ class OutOfContext(SeatedGame):
             "picture": s["picture"],
             "frame": s["frame"], "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
             "board": board, "winners": s.get("winners", []), "best": s.get("best") if s["over"] else None,
+            "reel": s.get("reel", []) if s["over"] else None,
             "writing": sum(1 for p in s["seats"] if self._todo(s, p)),
         })
         if ph == "answer":
