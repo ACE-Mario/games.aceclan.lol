@@ -197,7 +197,7 @@ export function createFactoryView(el, opts = {}) {
     }
     // explicit links from the mod win when present (belt.from / belt.to = building ids)
     const byId = new Map(list.map((it) => [it.b.id, it]));
-    for (const e of ends) { const b = e.p.data; if (b.from != null && byId.has(b.from)) up(e.p, byId.get(b.from)); if (b.to != null && byId.has(b.to)) up(byId.get(b.to), e.p); }
+    for (const e of ends) { const b = e.p.data; if (b.from != null && b.from !== -1 && byId.has(b.from)) up(e.p, byId.get(b.from)); if (b.to != null && b.to !== -1 && byId.has(b.to)) up(byId.get(b.to), e.p); }
     links = feeds;
   }
   function upstream(start) {
@@ -235,7 +235,7 @@ export function createFactoryView(el, opts = {}) {
     terrain = w.terrain && w.terrain.z && w.terrain.z.length === w.terrain.nx * w.terrain.ny ? w.terrain : null;
     // base height: lowest foundation bottom, else the median building height, else 0
     const zs = (w.buildings || []).map((b) => b.z ?? 0).sort((a, b) => a - b);
-    planeY = terrain ? Math.min(...terrain.z) / 100 - 1 : zs.length ? zs[Math.floor(zs.length * 0.1)] / 100 : 0;
+    planeY = terrain ? terrain.z.reduce((a, b) => (b < a ? b : a), Infinity) / 100 - 1 : zs.length ? zs[Math.floor(zs.length * 0.1)] / 100 : 0;
     const B = buildBuildings(w.buildings || [], w.colors);
     list = B.items; instMeshes = B.meshes; root.add(B.group);
     for (const it of list) { if (it.kind === "foundation" || it.kind === "roof") hashBox(fHash, it); else if (it.kind !== "pole") hashBox(bHash, it); }
@@ -249,14 +249,19 @@ export function createFactoryView(el, opts = {}) {
   // live status: machine lights + movers
   const STATUS = { on: new THREE.Color(0x45d483), idle: new THREE.Color(0xffb020), off: new THREE.Color(0xff4f5e), none: new THREE.Color(0x6b7280) };
   let live = null;
+  // 1.3 sends the clearance box's bottom centre, the snapshot the actor's origin: they can be a few metres apart on
+  // big machines, so match by id when both have one, otherwise the nearest snapshot entry inside the footprint
   function liveFor(it) {
     if (!live) return null;
     const lists = [live.buildings, live.generators, live.extractors, live.containers, live.stations];
-    let best = null, bd = 9;                                                  // within 3 m
+    const id = it.b.id;
+    let best = null, bd = Infinity;
     for (const l of lists) for (const x of l || []) {
+      if (id != null && x.id != null) { if (x.id === id) return x; continue; }
       if (x.x == null) continue;
-      const dx = (x.x - it.b.x) / 100, dy = (x.y - it.b.y) / 100, d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = x; }
+      const [lx, lz] = local(it, x.x / 100, x.y / 100);
+      if (Math.abs(lx) > it.w / 2 + 2 || Math.abs(lz) > it.l / 2 + 2) continue;
+      const d = lx * lx + lz * lz; if (d < bd) { bd = d; best = x; }
     }
     return best;
   }
