@@ -530,7 +530,7 @@ export function makeSounds({ deaf = false, occlusion = null, onRipple = null } =
 
   function setVolume(x) { volume = x; if (master) master.gain.setTargetAtTime(x, ctx.currentTime, 0.05); }
   function setMix(m = {}) {
-    mix = { ...mix, ...m };
+    for (const [k, x] of Object.entries(m)) if (k in MIX_DEFAULTS && Number.isFinite(+x) && x !== null && x !== "") mix[k] = Math.max(0, Math.min(1.5, +x));
     try { localStorage.setItem(MIX_KEY, JSON.stringify(mix)); } catch { /* private mode */ }
     if (ctx) for (const k of Object.keys(bus)) if (mix[k] !== undefined) bus[k].gain.setTargetAtTime(mix[k], ctx.currentTime, 0.05);
   }
