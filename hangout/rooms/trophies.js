@@ -3,7 +3,7 @@
 // hanging round the big ACE trophy, and leaderboard screens that cycle through the clan's headline stats.
 // Walk up to a plaque and press E for the full story of that game.
 
-import { batch, parquet, wallpaper, wainscot, chandelier, frame, bench, ropes, rug, plant, nameBoard } from "./_clubhouse.js?v=20261211cf";
+import { batch, BRASS, parquet, wallpaper, wainscot, chandelier, frame, bench, ropes, rug, plant, nameBoard } from "./_clubhouse.js?v=20261223r";
 
 const PCT = new Set(["winRate", "damageShare", "killParticipation", "firstBlood", "throwRate", "comebackRate", "dragon", "timeDeadShare"]);
 const TIER_COLORS = { IRON: "#6b5e57", BRONZE: "#a0623a", SILVER: "#9aa7b5", GOLD: "#e0b64a", PLATINUM: "#3fb6a8", EMERALD: "#2fbf71",
@@ -19,8 +19,8 @@ export default {
     kit.sky("#0d0a08");
     // A club trophy room: walnut parquet, green paper over dark panelling, gilt frames, chandeliers
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D, "walnut"), roughness: 0.8 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#26362c", "#2c3d32", "#344638"), roughness: 0.95 }),
-      ceiling: "#2a1f17", shine: 0.08 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
+      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#2f4536"), roughness: 0.95 }),
+      ceiling: "#2a1f17", shine: 0 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
     wainscot(kit, Bn, { W, D, h: 1.3, color: "#33200f", panel: "#3e2814", rail: "#b08a40", gaps: [{ wall: "e", at: 0, half: 1.55 }] });
     kit.light({ type: "hemi", color: "#ffe9c4", ground: "#2a1a0e", intensity: 0.5 });
     kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.6, x: 3, y: 16, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 15 });
@@ -37,13 +37,13 @@ export default {
     chandelier(kit, Bn, { x: 0, z: 6.5, ceil: H, y: 4.6, r: 0.8, n: 10 });
 
     // ---- The big trophy in the middle, on a stepped plinth inside a velvet rope ----
-    const cup = trophyMesh(THREE, 2.2);
+    const cup = kit.moving(trophyMesh(kit, 2.2));     // it turns slowly: not baked
     cup.position.set(0, 1.32 + 2.2 * 0.08, 0);         // its base stands on the plinth's brass top (y 1.32)
     kit.add(cup);
     B.cyl({ x: 0, z: 0, r: 1.45, h: 0.18, sides: 8, color: "#2a1c12" });
     B.cyl({ x: 0, z: 0, y: 0.18, r: 1.2, h: 0.5, sides: 8, color: "#3a2616" });
     B.cyl({ x: 0, z: 0, y: 0.68, r: 1.0, rTop: 0.85, h: 0.6, sides: 8, color: "#2a1c12" });
-    Bn.cyl({ x: 0, z: 0, y: 1.27, r: 0.88, h: 0.05, sides: 8, color: "#b08a40", matOpts: { metalness: 0.6, roughness: 0.4 } });
+    Bn.cyl({ x: 0, z: 0, y: 1.25, r: 0.9, h: 0.07, sides: 8, ...BRASS });
     kit.block({ x: 0, z: 0, w: 2.9, d: 2.9, h: 0.7 });
     const plate = kit.text({ text: "ACE CLAN", size: 96, w: 1.3, h: 0.28, color: "#e9c46a", x: 0, y: 0.98, z: 0.93, px: 640, lit: true });
     plate.mesh.rotation.x = -0.25;
@@ -60,8 +60,8 @@ export default {
     for (let i = 0; i < 8; i++) slots.push({ x: 7.7 - i * 2.2, z: D / 2 - 0.9, facing: Math.PI });
     for (let i = 0; i < 6; i++) slots.push({ x: -W / 2 + 0.9, z: -7.5 + i * 3, facing: Math.PI / 2 });
     // real glass (smooth, a touch of reflection), so the map export calls it glass and not a glowing panel
-    const glass = new THREE.MeshStandardMaterial({ color: "#fff4e0", transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0, depthWrite: false });
-    const brass = { color: "#b08a40", matOpts: { metalness: 0.6, roughness: 0.4 } };
+    const glass = new THREE.MeshStandardMaterial({ color: "#fff4e0", transparent: true, opacity: 0.1, roughness: 0.3, metalness: 0, depthWrite: false });
+    const brass = BRASS;
     const shown = slots.map((s, i) => {
       const f = { x: Math.sin(s.facing), z: Math.cos(s.facing) };
       B.box({ x: s.x, z: s.z, w: 0.8, d: 0.8, h: 0.95, ry: s.facing, color: "#2a1c12" });
@@ -70,7 +70,7 @@ export default {
       Bn.box({ x: s.x, z: s.z, y: 1.82, w: 0.8, d: 0.8, h: 0.04, ry: s.facing, ...brass });
       kit.block({ x: s.x, z: s.z, w: 0.86, d: 0.86, ry: s.facing, h: 1.86 });
       // every case holds a cup, record or not (an empty case looked broken, in Roblox and Minecraft too)
-      const c = trophyMesh(THREE, 0.85);
+      const c = trophyMesh(kit, 0.85);
       c.position.set(s.x, 1.0 + 0.85 * 0.08, s.z);   // its base stands on the case's brass floor (y 1.0)
       c.rotation.y = s.facing;
       kit.add(c);
@@ -123,22 +123,26 @@ export default {
 };
 
 // ---- Pieces ----------------------------------------------------------------------------------------------------------------
-function trophyMesh(THREE, size) {
+function trophyMesh(kit, size) {
+  // a chunky, smooth cup in satin gold (not mirror-shiny) on a rounded dark base
+  const { THREE } = kit;
   const g = new THREE.Group();
-  const gold = new THREE.MeshStandardMaterial({ color: "#e8b931", metalness: 0.9, roughness: 0.22, flatShading: true });
-  const pts = [[0.0, 0], [0.42, 0], [0.42, 0.06], [0.22, 0.12], [0.1, 0.2], [0.08, 0.42], [0.14, 0.5], [0.42, 0.62], [0.5, 0.9], [0.52, 1.1], [0.47, 1.1], [0.44, 0.92], [0.36, 0.7], [0.0, 0.64]]
+  const gold = kit.mat("#e2b23a", { flat: false, metalness: 0.45, roughness: 0.45 });
+  const pts = [[0.0, 0], [0.44, 0], [0.44, 0.08], [0.24, 0.14], [0.13, 0.22], [0.11, 0.42], [0.18, 0.5], [0.44, 0.6], [0.53, 0.86], [0.55, 1.1], [0.47, 1.12], [0.44, 0.92], [0.36, 0.72], [0.0, 0.66]]
     .map(([x, y]) => new THREE.Vector2(x * size * 0.5, y * size * 0.5));
-  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 10), gold);
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), gold);
   body.castShadow = true;
   g.add(body);
   for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(new THREE.TorusGeometry(size * 0.11, size * 0.022, 6, 10, Math.PI * 1.2), gold);
+    const h = new THREE.Mesh(new THREE.TorusGeometry(size * 0.11, size * 0.032, 10, 16, Math.PI * 1.2), gold);
     h.position.set(s * size * 0.26, size * 0.42, 0);
     h.rotation.z = s > 0 ? -Math.PI * 0.6 : Math.PI * 0.6 + Math.PI * 0.6;
     if (s < 0) h.rotation.y = Math.PI;
     g.add(h);
   }
-  const base = new THREE.Mesh(new THREE.BoxGeometry(size * 0.46, size * 0.08, size * 0.46), new THREE.MeshStandardMaterial({ color: "#1d1611", roughness: 0.5 }));
+  const bg = kit.pk.rbox(size * 0.46, size * 0.08, size * 0.46, size * 0.015);
+  bg.userData.aceSrc = { type: "BoxGeometry", params: { width: size * 0.46, height: size * 0.08, depth: size * 0.46 } };
+  const base = new THREE.Mesh(bg, kit.mat("#2a1d14", { flat: false, roughness: 0.7 }));
   base.position.y = -size * 0.04;
   g.add(base);
   return g;
@@ -210,7 +214,7 @@ function leaderboard(ctx, w, h, b) {
 function banners(kit, members, W, D) {
   const { THREE } = kit;
   const list = members.filter(m => m && m.name).slice(0, 16);
-  const rod = kit.mat("#b08a40", { metalness: 0.6, roughness: 0.4 });
+  const rod = kit.mat("#b8913f", { flat: false, metalness: 0.45, roughness: 0.55 });
   list.forEach((m, i) => {
     // alternate walls: north, south, north... each hangs over a record bay, flat against the wall above the frames
     const north = i % 2 === 0, k = Math.floor(i / 2);
@@ -239,12 +243,12 @@ function banners(kit, members, W, D) {
     b.position.set(x, 4.85, z + (north ? 0.04 : -0.04));
     b.rotation.y = ry;
     kit.add(b);
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), rod);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.2, 12), rod);
     r.rotation.z = Math.PI / 2;
     r.position.set(x, 5.88, z + (north ? 0.06 : -0.06));
     kit.add(r);
     for (const s of [-1, 1]) {
-      const k2 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), rod);
+      const k2 = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), rod);
       k2.position.set(x + s * 0.62, 5.88, z + (north ? 0.06 : -0.06));
       kit.add(k2);
     }
