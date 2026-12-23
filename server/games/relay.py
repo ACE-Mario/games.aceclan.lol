@@ -110,7 +110,6 @@ A sofa eating the remote
 A bath full of jelly
 A ladder to the moon
 A sumo wrestler on a tightrope
-A dog walking its owner
 A fish ordering sushi
 A spider knitting a jumper
 A queue for the toilet at a festival
@@ -155,7 +154,6 @@ A sniper duel at the zoo
 A pickaxe in a jewellery shop
 An Ender Dragon at a vet
 A villager trading a potato for a diamond
-A llama spitting at a knight
 A bridge made of spaghetti
 A lighthouse at a disco
 A castle made of cheese
@@ -183,7 +181,6 @@ A lion at the hairdresser
 A turtle winning a race
 A frog prince on a lily pad
 A snail with a turbo engine
-A spider knitting a jumper
 A bee with a tiny suitcase
 A butterfly that is too big
 An owl doing a night shift
@@ -193,7 +190,6 @@ A chicken crossing the road
 A pig in a mud bath
 A cow jumping over the moon
 A horse at the gym
-A sheep counting people
 A rabbit pulling a magician out of a hat
 A mouse lifting weights
 Fireworks in the rain
@@ -258,6 +254,109 @@ A bow shooting a sausage
 A health bar on a sandwich
 A checkpoint in a supermarket
 A boss fight with a bin
+A snail delivering the mail
+A walrus at a job interview
+A haunted bouncy castle
+A wombat building a sandcastle
+A platypus filing its taxes
+An emu stuck in a revolving door
+A koala DJ at a party
+A possum stealing the TV remote
+A crocodile at the dentist
+A cockatoo yelling at the sunrise
+A seagull stealing someone's chips
+A drop bear on a zip line
+A pigeon wearing a tiny hat
+A cat judging a dog show
+A dog who thinks it's a cat
+A fish riding a bicycle
+A hamster driving a monster truck
+A giraffe playing limbo
+A sloth winning a sprint
+A goat on a trampoline
+A cow playing the bagpipes
+A snowman in a sauna
+A grandpa on a skateboard
+A baby running a business meeting
+A detective looking for a lost sock
+A plumber fixing a waterfall
+A barber cutting a lion's mane
+A chef cooking a giant egg
+A lifeguard saving a rubber duck
+A magician losing the rabbit
+An astronaut ordering pizza on the moon
+A robot learning to dance
+A vampire at the beach
+A werewolf at the hairdresser
+A mummy unravelling at a party
+A witch on a vacuum cleaner
+A ghost trying to use a phone
+A dragon toasting marshmallows
+A troll under a very small bridge
+A giant stepping on Lego
+A mermaid stuck in traffic
+A pirate at the supermarket
+A cowboy herding cats
+A knight in a car wash
+A queen at a drive-through
+A wizard at the barber
+Ezreal at a job interview
+Poppy carrying a giant hammer up the stairs
+Gragas at a fancy dinner
+Amumu looking for a friend
+Singed driving a garbage truck
+Kled riding a very nervous lizard
+Ivern hugging a tree
+Bard collecting chimes at the park
+Ornn opening a forge in a mall
+Kennen in a lightning storm
+Skye's dog fetching a stick
+Gekko's pet on a lead
+Chamber at a tailor
+Harbor bringing the ocean indoors
+Deadlock at a locksmith
+A spike rush at a garden centre
+A creeper hugging a snowman
+A Minecraft cow in real life
+Building a dirt house in the rain
+Falling into lava on purpose
+A pig flying with a saddle
+A sheep that won't stop changing colour
+Steve's first day at a desk job
+A bed in the Nether
+An ace in the hole
+The clan trophy on fire
+Jerry the bot taking a holiday
+A Discord call at a wedding
+Someone streaming their breakfast
+A gamer touching grass for the first time
+A keyboard covered in Vegemite
+A controller with too many buttons
+A headset on a dog
+A monitor showing the outside
+A sausage dog in a hot dog bun
+A bin night disaster
+A ute full of balloons
+Thongs on the wrong feet
+A barbecue in a blizzard
+A kangaroo at the post office
+Cricket in a living room
+A magpie wearing a helmet
+A hat with corks on a shark
+A toaster wearing swimming goggles
+A surprise party for a cactus
+A wedding cake falling over
+A birthday candle that won't go out
+A clown car full of lawyers
+A picnic invaded by ants
+A shopping trolley with a mind of its own
+A lighthouse for lost socks
+A fridge full of jelly
+A sneeze that blows down a house
+A stampede of rubber ducks
+A cloud stuck on a mountain
+A tree house on a rocket
+The sun taking a sick day
 """
 
 

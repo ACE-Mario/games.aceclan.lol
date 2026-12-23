@@ -49,6 +49,32 @@ What do you do while the game is loading?
 What was your favourite subject at school?
 What would you teach {player} if you had an afternoon?
 What's your signature dance move called?
+What's your favourite way to spend a Sunday?
+What's the last thing you laughed at?
+What's something you always forget to pack?
+What would you order at a fancy restaurant?
+What's the most useful thing in your kitchen?
+What do you sing in the shower?
+What's the best thing you've ever found on the ground?
+What's your favourite thing to do at the beach?
+What snack do you always have in the house?
+What do you call your car (or your bike)?
+What's the first app you open in the morning?
+What's your go-to karaoke song?
+What do you do when the power goes out?
+How do you take your coffee or tea?
+What's your favourite board game?
+What's the last thing you fixed yourself?
+What's your favourite smell from a bakery?
+What would you put in a time capsule?
+What did you want to be when you grew up?
+What's the best thing about {player}'s voice?
+What's your favourite emoji?
+How do you get rid of the hiccups?
+What's the last thing you watched on YouTube?
+What's in your fridge right now?
+What would your superpower be?
+What do you do on a long car trip?
 
 [occasion]
 Describe your weekend in five words.
@@ -93,6 +119,30 @@ Say what you really think of pineapple on pizza.
 Give a one-sentence tutorial for your favourite game.
 What do you say when you see a really good dog?
 Describe your cooking to someone who's never tried it.
+Describe your favourite blanket.
+What do you say when you stub your toe? (Keep it clean.)
+Give a short speech at {player}'s surprise party.
+Describe your ideal pizza topping, with feeling.
+What do you say when you finally find your keys?
+Explain the rules of your favourite game in one breath.
+What do you say to a cat that's knocked something off the table?
+Describe the view from your window.
+Give a quick review of your local supermarket.
+What do you say when your parcel finally arrives?
+Tell the group what you got up to last night.
+Describe a really good hug.
+Thank the bus driver as you get off.
+What do you say when your team gets the first kill?
+Describe the best smell in the world.
+Give a gentle wake-up call to someone sleeping in.
+What do you say when you see a spider in the bath?
+Describe how you make a cup of tea, step by step.
+What do you shout when the barbecue is ready?
+Encourage someone who's learning to ride a bike.
+Describe your favourite season in one sentence.
+Say something nice about {player}'s cooking.
+What do you say when the ice cream van comes past?
+Describe your dream holiday in one sentence.
 
 [note]
 Write a short thank-you note to a friend.
@@ -137,6 +187,30 @@ Write a motto for the clan.
 Write a note to say the dishwasher is clean.
 Write a compliment to slip into {player}'s bag.
 Write the sign for your lemonade stand.
+Write a note for the person who sits next to you at work.
+Write a short review of your favourite park bench.
+Write a reminder to water the plants.
+Write a nice message for the delivery driver.
+Write a sign for your bedroom door.
+Write a note to go with some homemade cookies.
+Write a text to {player} to see if they're on tonight.
+Write a thank-you note to your dentist.
+Write the instructions for looking after your goldfish.
+Write a note to say you borrowed the ladder.
+Write a short poem about breakfast.
+Write a message for a "new baby" card.
+Write a note to the neighbours about your party on Saturday.
+Write a review of your favourite pair of socks.
+Write a label for a jar of homemade jam.
+Write a message for the school fete raffle.
+Write a note for the babysitter.
+Write a sign for the spare room.
+Write a quick text to say you've left the oven on.
+Write a farewell note to your old car.
+Write an encouraging note for a friend's exam day.
+Write a message to go with a casserole for a sick friend.
+Write a note to remind {player} about game night.
+Write a note to stick on your lunch in the work fridge.
 
 [picture]
 Pick a photo for your nan's birthday card.
@@ -163,3 +237,13 @@ Pick the photo you'd show a doctor.
 Pick a photo for a "wish you were here" text.
 Pick a photo for the side of your business van.
 Pick a photo to announce some good news.
+Pick a photo for the cover of a cookbook.
+Pick a photo for your street's community newsletter.
+Pick the photo you'd put on a jigsaw puzzle for your nan.
+Pick a photo for the clan's group chat icon.
+Pick a photo to use as your video call background.
+Pick a photo for a "we're moving house" card.
+Pick a photo for the front of a get well soon card.
+Pick the photo you'd use to teach kids about nature.
+Pick a photo for a "happy retirement" card.
+Pick a photo that sums up {player}'s gaming style.

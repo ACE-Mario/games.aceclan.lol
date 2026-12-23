@@ -330,6 +330,53 @@
       grid.appendChild(fig);
     });
   }
+  // "Watch it drawn": the drawing again, stroke by stroke, over a few seconds (longer for busy drawings).
+  let replayRaf = 0;
+  function stopReplay() {
+    cancelAnimationFrame(replayRaf);
+    replayRaf = 0;
+    const lb = $("galBig");
+    if (!lb) return;
+    lb.querySelector(".gal-replay").hidden = true;
+    lb.querySelector("img").hidden = false;
+    lb.querySelector("[data-replay]").textContent = "▶ Watch it drawn";
+  }
+  function replay(g) {
+    const lb = $("galBig");
+    if (!g || !lb) return;
+    if (replayRaf) { stopReplay(); return; }
+    const cv = lb.querySelector(".gal-replay"), c = cv.getContext("2d", { willReadFrequently: true });
+    c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, H);
+    cv.hidden = false;
+    lb.querySelector("img").hidden = true;
+    lb.querySelector("[data-replay]").textContent = "■ Stop";
+    // Every stroke costs its points (pairs); a shape or a fill counts as 12 so it lands with a little pause.
+    const cost = st => (st.fill || st.sh) ? 12 : Math.max(1, st.p.length / 2);
+    const total = g.strokes.reduce((n, st) => n + cost(st), 0);
+    const ms = Math.max(2500, Math.min(9000, total * 6));
+    let si = 0, done = 0, start = 0;          // si: stroke being drawn, done: points of it already on the canvas
+    const step = now => {
+      if (!start) start = now;
+      let budget = total * Math.min(1, (now - start) / ms);
+      let spent = 0;
+      for (let k = 0; k < si; k++) spent += cost(g.strokes[k]);
+      while (si < g.strokes.length) {
+        const st = g.strokes[si], need = cost(st);
+        if (st.fill || st.sh) {
+          if (spent + need > budget) break;
+          drawOne(st, c);
+        } else {
+          const upto = Math.min(st.p.length / 2, Math.floor(budget - spent));
+          if (upto > done) { line({ ...st, p: st.p.slice(0, upto * 2) }, done * 2, c); done = upto; }
+          if (upto < st.p.length / 2) break;
+        }
+        spent += need; si++; done = 0;
+      }
+      if (si >= g.strokes.length) { replayRaf = 0; setTimeout(() => { if (!replayRaf) lb.querySelector("[data-replay]").textContent = "▶ Watch again"; }, 0); return; }
+      replayRaf = requestAnimationFrame(step);
+    };
+    replayRaf = requestAnimationFrame(step);
+  }
   function bigPicture(i) {
     const g = gallery[i];
     if (!g) return;
@@ -338,22 +385,25 @@
       lb = document.createElement("div");
       lb.id = "galBig";
       lb.className = "gal-big";
-      lb.innerHTML = `<div class="gal-card"><img alt=""><div class="gal-row"><span class="t"><b></b><small></small></span>
+      lb.innerHTML = `<div class="gal-card"><div class="gal-pic"><img alt=""><canvas class="gal-replay" width="${W}" height="${H}" hidden aria-hidden="true"></canvas></div><div class="gal-row"><span class="t"><b></b><small></small></span>
+        <button class="btn" type="button" data-replay title="Watch the drawing being drawn again">▶ Watch it drawn</button>
         <button class="btn" type="button" data-go="-1" aria-label="Previous">‹</button><button class="btn" type="button" data-go="1" aria-label="Next">›</button>
         <a class="btn primary" download>Save image</a><button class="btn" type="button" data-close>Close</button></div></div>`;
       lb.addEventListener("click", e => {
-        if (e.target === lb || e.target.closest("[data-close]")) lb.hidden = true;
+        if (e.target === lb || e.target.closest("[data-close]")) { lb.hidden = true; stopReplay(); }
+        if (e.target.closest("[data-replay]")) replay(gallery[+lb.dataset.i]);
         const go = e.target.closest("[data-go]");
         if (go) bigPicture((+lb.dataset.i + +go.dataset.go + gallery.length) % gallery.length);
       });
       document.addEventListener("keydown", e => {
         if (lb.hidden) return;
-        if (e.key === "Escape") lb.hidden = true;
+        if (e.key === "Escape") { lb.hidden = true; stopReplay(); }
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") bigPicture((+lb.dataset.i + (e.key === "ArrowLeft" ? -1 : 1) + gallery.length) % gallery.length);
       });
       document.body.appendChild(lb);
     }
     lb.dataset.i = i;
+    stopReplay();
     const url = render2img(g.strokes).toDataURL("image/png");
     lb.querySelector("img").src = url;
     lb.querySelector("img").alt = `${g.name} drew ${g.word}`;
@@ -605,6 +655,7 @@
     options: [
       { key: "words", label: "Words (tick as many as you like)", multi: true,
         choices: [["everyday", "Everyday things"], ["gaming", "Gaming things"], ["actions", "Actions"], ["places", "Places"],
+                  ["food", "Food and drink"], ["animals", "Animals"], ["minecraft", "Minecraft things"], ["aussie", "Aussie things"],
                   ["league", "League things"], ["champions", "League champions"], ["agents", "VALORANT agents"],
                   ["hard", "Hard mode"], ["custom", "Your own words"]] },
       { key: "rounds", label: "Rounds", choices: [["2", "2 rounds"], ["1", "1 round"], ["3", "3 rounds"], ["4", "4 rounds"]] },

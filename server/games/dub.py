@@ -466,6 +466,9 @@ class Dub(SeatedGame):
             self.finish(s, None, "Game over.")
             return
         best = s["scores"].get(ranked[0], 0)
+        if best <= 0:                                   # nobody recorded anything: no winners at 0 points
+            self.finish(s, None, "That's a wrap. Nobody scored this time.", "go")
+            return
         winners = [p for p in ranked if s["scores"].get(p, 0) == best]
         names = " and ".join(self._name(room, p) for p in winners)
         self.finish(s, winners, f"{names} {'win' if len(winners) > 1 else 'wins'} ACE Dub Off with {best} points!")
