@@ -144,6 +144,10 @@ export default {
       ctx.font = "64px system-ui"; ctx.fillText("🔨", w / 2, h - 80);
     } });
 
+    // everything here stands still once built (doors, signs and the live plates are left alone), so the engine merges
+    // it into one mesh per material: ~550 draw calls down to ~150
+    kit.batchStatic();
+
     // Live plates: who's inside each room
     let tick = 0;
     // (only the plates whose count or name changed: redrawing all 14 canvases every 1.5 s re-sent every texture to the GPU)
@@ -225,6 +229,7 @@ function cinemaFront(kit, north) {
   for (let i = 0; i < 22; i++) {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshBasicMaterial({ color: "#ffe066", toneMapped: false }));
     b.position.set(-2.7 + (i / 21) * 5.4, 3.58, north + 0.72);
+    b.userData.noBatch = true;                       // each bulb glows on its own
     kit.add(b); bulbs.push(b);
   }
   // A soft wave of light rolls along the bulbs (smooth, never an on/off chase).
