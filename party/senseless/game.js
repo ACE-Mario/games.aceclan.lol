@@ -10,7 +10,7 @@
 //   mute:  full picture and sound; the microphone is never opened.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
-import { buildWorld, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
+import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
 import { makeSounds } from "./sounds.js?v=20261224a";
 import { Voice } from "./voice.js?v=20261224a";
@@ -426,10 +426,12 @@ export function mount({ root, api }) {
     if (role === "blind") {
       scene.background = new THREE.Color("#000000");
       scene.fog = null;
+      scene.environment = null;
       hemi.intensity = 0; sun.intensity = 0;
     } else {
       scene.background = new THREE.Color(pal.sky);
       scene.fog = new THREE.Fog(pal.fog, 6, 34);
+      try { scene.environment = makeEnv(renderer, pal); scene.environmentIntensity = 0.35; } catch { scene.environment = null; }
       hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.45;
       sun.intensity = 0;
     }
