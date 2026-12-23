@@ -161,10 +161,13 @@
   };
 
   // Seats sit round an oval, with you at the bottom.
+  // On a narrow table (phones) the side seats come in so their name plates stay on the screen.
   function seatPos(i, n, mine) {
     const k = ((i - (mine ?? 0)) % n + n) % n;
     const a = Math.PI / 2 + (k / n) * Math.PI * 2;
-    return { x: 50 + Math.cos(a) * 43, y: 50 + Math.sin(a) * 40 };
+    const w = $("seatsRing").offsetWidth || 800;
+    const rx = Math.max(30, Math.min(43, 50 - 56 / w * 100));
+    return { x: 50 + Math.cos(a) * rx, y: 50 + Math.sin(a) * 40 };
   }
 
   function render(s, api) {
