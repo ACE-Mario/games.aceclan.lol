@@ -117,8 +117,8 @@ namespace AceBlueprints.Core
             string c = cls ?? "";
             bool Has(string k) => c.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0;
             if (Has("ConveyorBelt")) return true;
-            if (Has("Pipeline") && !Has("Junction") && !Has("Pump") && !Has("Support") && !Has("Valve") && !Has("Attachment") && !Has("Wall") && !Has("Floor") && !Has("Hole")) return true;
-            if (Has("Hypertube") && !Has("Support") && !Has("Entrance") && !Has("Junction") && !Has("Wall") && !Has("Floor") && !Has("Tjunction")) return true;
+            if (Has("Pipeline") && !Has("Junction") && !Has("Pump") && !Has("Support") && !Has("Valve") && !Has("Attachment") && !Has("Wall") && !Has("Floor") && !Has("Hole") && !Has("FlowIndicator") && !Has("Passthrough")) return true;
+            if ((Has("Hypertube") || Has("PipeHyper")) && !Has("Support") && !Has("Entrance") && !Has("Start") && !Has("Junction") && !Has("Wall") && !Has("Floor") && !Has("Hole") && !Has("Passthrough")) return true;
             if (Has("RailroadTrack") && !Has("Integrated")) return true;
             return false;
         }

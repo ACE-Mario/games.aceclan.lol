@@ -36,14 +36,14 @@ namespace AceBlueprints.App
 
         static Color SplineColor(string cls)
         {
+            if (cls.Contains("Hypertube") || cls.Contains("PipeHyper")) return Color.FromArgb(150, 205, 235);
             if (cls.Contains("Pipe")) return Color.FromArgb(92, 160, 232);
-            if (cls.Contains("Hypertube")) return Color.FromArgb(150, 205, 235);
             if (cls.Contains("Railroad")) return Color.FromArgb(178, 140, 104);
             return Color.FromArgb(128, 134, 148);   // belts
         }
         static float SplineWidth(string cls)
         {
-            if (cls.Contains("Hypertube")) return 2.2f;
+            if (cls.Contains("Hypertube") || cls.Contains("PipeHyper")) return 2.2f;
             if (cls.Contains("Railroad")) return 3.2f;
             if (cls.Contains("Pipe")) return cls.Contains("MK2") || cls.Contains("Mk2") ? 1.3f : 1.0f;
             return 1.4f;
