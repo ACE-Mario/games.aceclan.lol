@@ -42,7 +42,7 @@ const ING = { Check: "Check", Protect: "Protect", Watch: "Watch", Stun: "Stun", 
 
 // The avatar module main.js already loaded (same URL, so the character models are shared, not loaded twice).
 const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
-  || new URL("../avatar.js?v=20261206a", import.meta.url).href;
+  || new URL("../avatar.js?v=20261223ss2", import.meta.url).href;
 const AV = await import(avatarUrl);
 
 /** The address of a game's page: games live in category folders (shared/paths.js: town is /party/town/). */

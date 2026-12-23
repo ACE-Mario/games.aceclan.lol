@@ -2,13 +2,13 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261209d";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
 import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss1";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss1";
 import { makeAudio } from "./audio.js?v=20261208snd";
-import { makeBaker, makeLightPool } from "./bake.js?v=20261223a";
+import { makeBaker, makeLightPool } from "./bake.js?v=20261223b";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
 const V = "20261223ss1";

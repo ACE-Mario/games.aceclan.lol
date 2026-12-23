@@ -31,7 +31,7 @@ const RBX_LOOK = { body: "#e5484d", accent: "#212529", skin: "#ffd43b", hat: "no
 const HOTBAR0 = ["oak_planks", "cobblestone", "stone_bricks", "glass", "oak_log", "white_wool", "bricks", "grass_block", "glowstone"];
 
 const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
-  || new URL("../avatar.js?v=20261206a", import.meta.url).href;
+  || new URL("../avatar.js?v=20261223ss2", import.meta.url).href;
 const AV = await import(avatarUrl);
 
 const store = {
