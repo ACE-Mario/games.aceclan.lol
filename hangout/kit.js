@@ -5,7 +5,7 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
 import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
-import { makeDecor } from "./decor.js?v=20261211sq";
+import { makeDecor } from "./decor.js?v=20261223ss1";
 import { propKit } from "./propkit.js?v=20261223a";
 
 const PK = propKit(THREE);

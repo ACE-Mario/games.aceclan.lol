@@ -11,6 +11,19 @@
 // floor for standing ones. ry is the way the piece faces, the same as doors: a piece on the west wall facing into the
 // room has ry = Math.PI / 2. Wall pieces are placed with their back on (x, z), so give the wall's surface.
 
+import * as THREE_NS from "../shared/vendor/three-ace.min.js";
+import { propKit } from "./propkit.js?v=20261223a";
+const PK = propKit(THREE_NS);
+// Dec 23 (STYLE.md, the Senseless look): every box these pieces are made of has softly rounded edges, lamps are chunky
+// with baked light, and plants are made in code.
+function soft(w, h, d) {
+  const m = Math.min(w, h, d);
+  if (m < 0.02) return new THREE_NS.BoxGeometry(w, h, d);
+  const g = PK.rbox(w, h, d, Math.min(0.035, m * 0.18), 2, 1.2);
+  g.userData.aceSrc = { type: "BoxGeometry", params: { width: w, height: h, depth: d } };
+  return g;
+}
+
 export const HOUSE = {
   woodDark: "#3a2619", wood: "#6b4a2f", woodLight: "#9a7048",
   brass: "#c89b3c", iron: "#2b2622",
@@ -44,9 +57,10 @@ export function makeDecor(kit, R, THREE) {
       if (g !== geo) geo.dispose();
     };
     return {
-      box(material, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { push(material, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); },
-      cyl(material, r, rTop, h, sides, x, y, z, rx = 0, rz = 0) { push(material, new THREE.CylinderGeometry(rTop, r, h, sides), x, y, z, rx, 0, rz); },
-      ball(material, r, x, y, z) { push(material, new THREE.IcosahedronGeometry(r, 1), x, y, z); },
+      box(material, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { push(material, soft(w, h, d), x, y, z, rx, ry, rz); },
+      sharp(material, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { push(material, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); },
+      cyl(material, r, rTop, h, sides, x, y, z, rx = 0, rz = 0) { push(material, new THREE.CylinderGeometry(rTop, r, h, Math.max(sides, 16)), x, y, z, rx, 0, rz); },
+      ball(material, r, x, y, z) { push(material, new THREE.SphereGeometry(r, 14, 10), x, y, z); },
       done(group, { shadow = true } = {}) {
         for (const [material, list] of byMat) {
           const mesh = new THREE.Mesh(merge(list), material);
@@ -206,16 +220,18 @@ export function makeDecor(kit, R, THREE) {
      *  real point light: costs, use a few), color, intensity} */
     sconce(p) {
       const b = builder(), grp = new THREE.Group();
-      b.box(M.brass(), 0.14, 0.26, 0.03, 0, 0, 0.015);
-      b.cyl(M.brass(), 0.015, 0.015, 0.2, 6, 0, 0, 0.12, Math.PI / 2);
-      b.cyl(M.brass(), 0.03, 0.03, 0.08, 8, 0, 0.06, 0.22);
-      b.cyl(M.shade(), 0.13, 0.085, 0.2, 14, 0, 0.17, 0.22);
+      b.box(M.brass(), 0.16, 0.28, 0.05, 0, 0, 0.025);
+      b.box(M.brass(), 0.05, 0.05, 0.2, 0, 0, 0.14);
+      b.cyl(M.brass(), 0.04, 0.04, 0.08, 12, 0, 0.06, 0.24);
+      b.cyl(M.shade(), 0.15, 0.11, 0.22, 20, 0, 0.19, 0.24);
+      b.cyl(M.brass(), 0.155, 0.155, 0.025, 20, 0, 0.08, 0.24);
       b.done(grp, { shadow: false });
       noPick(grp);
       place(grp, p, p.y ?? 2.4);
-      if (p.light) {
+      // the light is baked (free), so wall lamps light by default now; light: false for a dark one
+      if (p.light !== false) {
         const f = { x: Math.sin(p.ry || 0), z: Math.cos(p.ry || 0) };
-        kit.light({ type: "point", color: p.color || "#ffcf8f", intensity: p.intensity ?? 4, distance: p.distance ?? 7, x: (p.x || 0) + f.x * 0.45, y: (p.y ?? 2.4) + 0.1, z: (p.z || 0) + f.z * 0.45 });
+        kit.lamp({ color: p.color || "#ffcf8f", intensity: p.intensity ?? 3, distance: p.distance ?? 6, x: (p.x || 0) + f.x * 0.45, y: (p.y ?? 2.4) + 0.12, z: (p.z || 0) + f.z * 0.45 });
       }
       return grp;
     },
@@ -236,8 +252,9 @@ export function makeDecor(kit, R, THREE) {
         b.box(M.shade(1.1), L - 0.06, 0.02, 0.32 * s, 0, y - 0.13, 0);
         b.box(M.brass(), L + 0.02, 0.025, 0.4 * s, 0, y + 0.045, 0);
       } else if (p.kind === "drum") {
-        b.cyl(M.shade(), 0.32 * s, 0.32 * s, 0.3 * s, 18, 0, y - 0.15 * s, 0);
-        b.cyl(M.brass(), 0.33 * s, 0.33 * s, 0.02, 18, 0, y - 0.3 * s, 0);
+        b.cyl(M.shade(), 0.32 * s, 0.32 * s, 0.3 * s, 24, 0, y - 0.15 * s, 0);
+        b.cyl(M.brass(), 0.34 * s, 0.34 * s, 0.04, 24, 0, y - 0.3 * s, 0);
+        b.cyl(M.brass(), 0.34 * s, 0.34 * s, 0.04, 24, 0, y, 0);
       } else if (p.kind === "bulb") {
         b.cyl(M.brass(), 0.03, 0.03, 0.08, 8, 0, y, 0);
         b.ball(M.shade(1.25), 0.08 * s, 0, y - 0.1, 0);
@@ -248,7 +265,7 @@ export function makeDecor(kit, R, THREE) {
       b.done(grp, { shadow: false });
       noPick(grp);
       place(grp, p, 0);
-      if (p.light) kit.light({ type: "point", color: p.color || "#ffcf8f", intensity: p.intensity ?? 6, distance: p.distance ?? 9, x: p.x || 0, y: y - 0.35, z: p.z || 0, important: p.important });
+      if (p.light) kit.lamp({ color: p.color || "#ffcf8f", intensity: p.intensity ?? 6, distance: p.distance ?? 9, x: p.x || 0, y: y - 0.35, z: p.z || 0 });   // baked
       return grp;
     },
 
@@ -322,21 +339,36 @@ export function makeDecor(kit, R, THREE) {
 
     /** A potted plant from the model library: {x, z, size ("small" | "big", default big), ry} */
     plant(p) {
-      const big = p.size !== "small";
-      return kit.prop(big ? "pottedPlant" : (p.kind || "plantSmall1"), { x: p.x, z: p.z, ry: p.ry, scale: p.scale ?? (big ? 2.6 : 2.2), solid: big, block: big ? { w: 0.6, d: 0.6, h: 1.4 } : undefined });
+      const big = p.size !== "small", k = (p.scale ?? (big ? 2.6 : 2.2)) / (big ? 2.6 : 2.2) * (big ? 1 : 0.55);
+      const seed = Math.abs(Math.round((p.x || 0) * 13 + (p.z || 0) * 7)) + 3;
+      let r = seed;
+      const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+      const parts = [
+        { shape: "lathe", points: [[0, 0], [0.2, 0], [0.26, 0.46], [0.29, 0.5], [0.29, 0.56], [0, 0.56]].map(([a, y]) => [a * k, y * k]), color: p.pot || "#a0522d", matOpts: { roughness: 0.8 } },
+        { shape: "cyl", r: 0.25 * k, h: 0.03, y: 0.53 * k, color: "#3a2a1e" },
+      ];
+      // chunky leaves: rounded blades fanning out and up
+      const n = big ? 11 : 6;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + rnd() * 0.5, tilt = big ? 0.2 + rnd() * 0.5 : 0.45 + rnd() * 0.55, len = (big ? 0.8 + rnd() * 0.5 : 0.5 + rnd() * 0.4) * k;
+        // each blade leans out from the soil (its middle sits half a blade along the lean)
+        const dx = Math.sin(a) * Math.sin(tilt), dy = Math.cos(tilt), dz = Math.cos(a) * Math.sin(tilt);
+        parts.push({ shape: "rbox", w: 0.15 * k, h: len, d: 0.045 * k, r: 0.02, x: dx * len / 2, y: 0.52 * k + dy * len / 2 - len / 2, z: dz * len / 2,
+          rx: Math.cos(a) * tilt, rz: -Math.sin(a) * tilt, color: i % 3 ? "#3f7a45" : "#4f8f52", matOpts: { roughness: 0.7 } });
+      }
+      return kit.model({ x: p.x, y: p.y, z: p.z, ry: p.ry, parts, block: big ? { w: 0.6, d: 0.6, h: 1.4 } : undefined });
     },
 
     /** An upholstered bench on wooden legs: {x, z, ry, len (default 1.8), color (the cushion), solid (default true)} */
     bench(p) {
       const L = p.len || 1.8, b = builder(), grp = new THREE.Group();
-      const cush = mat(p.color || HOUSE.fabric, { roughness: 0.95 });
-      b.box(M.wood(), L, 0.08, 0.55, 0, 0.36, 0);
-      b.box(cush, L - 0.04, 0.1, 0.5, 0, 0.45, 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(M.woodDark(), 0.06, 0.34, 0.06, sx * (L / 2 - 0.08), 0.17, sz * 0.2);
-      for (let i = 1; i < Math.round(L / 0.45); i++) b.box(mat("#5a2228"), 0.012, 0.012, 0.48, -L / 2 + i * L / Math.round(L / 0.45), 0.505, 0);   // tufting lines
+      const cush = mat(p.color || HOUSE.fabric, { roughness: 0.9 });
+      b.box(M.wood(), L, 0.12, 0.56, 0, 0.32, 0);
+      b.box(cush, L - 0.06, 0.14, 0.5, 0, 0.45, 0);
+      for (const sx of [-1, 1]) b.box(M.woodDark(), 0.12, 0.32, 0.5, sx * (L / 2 - 0.12), 0.16, 0);
       b.done(grp);
       place(grp, p, 0);
-      if (p.solid !== false) kit.block({ x: p.x, z: p.z, w: L, d: 0.55, ry: p.ry, h: 0.5 });
+      if (p.solid !== false) kit.block({ x: p.x, z: p.z, w: L, d: 0.56, ry: p.ry, h: 0.52 });
       return grp;
     },
 
