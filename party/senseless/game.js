@@ -387,7 +387,7 @@ export function mount({ root, api }) {
   }
   function voiceUi(mode) {
     const msg = { mic: "Mic on", listen: "No mic found: listening only", nomic: "Mic off (you're mute)", watch: "Watching" }[mode] || "";
-    hud.voice.innerHTML = `<span class="sl-mic ${mode}"></span><span>${esc(msg)}</span>${mode === "mic" ? '<kbd>V</kbd>' : ""}
+    hud.voice.innerHTML = `<span class="sl-mic ${mode}"></span><span>${esc(msg)}</span>${mode === "mic" ? `<kbd>${esc(keyName(keyOf("mic")))}</kbd>` : ""}
       <button type="button" class="sl-gear" title="Menu (Esc)" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
     hud.voice.querySelector(".sl-gear").addEventListener("click", () => menu.open());
   }
