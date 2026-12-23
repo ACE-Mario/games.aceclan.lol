@@ -1,0 +1,145 @@
+/* ACE Senseless hand signals: wheel, toasts, edge arrows, flashes. Uses the shared "matte game night" tokens when the
+   page has them (shared/site.css), with fallbacks so it also looks right on its own. */
+.sig-layer {
+  --sig-ink: var(--ace-ink, #f4f1ea);
+  --sig-bg: rgba(16, 14, 26, .9);
+  --sig-line: rgba(255, 255, 255, .12);
+  --sig-gold: var(--ace-gold, #e8b931);
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  font-family: var(--ace-font, Rajdhani, "Segoe UI", system-ui, sans-serif); color: var(--sig-ink);
+  z-index: 30;
+}
+
+/* ---- the wheel ---------------------------------------------------------------------------------------------------- */
+.sig-wheel {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  opacity: 0; transform: scale(.86); transition: opacity .12s ease, transform .16s cubic-bezier(.2, .9, .3, 1.3);
+  pointer-events: none;
+}
+.sig-wheel.on { opacity: 1; transform: scale(1); pointer-events: auto; }
+.sig-wheel-disc {
+  position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(10, 9, 18, .78) 0 22%, rgba(10, 9, 18, .55) 23% 34%, rgba(10, 9, 18, .32) 35% 100%);
+  box-shadow: 0 0 0 1px var(--sig-line) inset, 0 20px 60px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(3px);
+}
+.sig-wheel-aim { position: absolute; left: -260px; top: -260px; width: 520px; height: 520px; overflow: visible; pointer-events: none; }
+.sig-wheel-aim line { stroke: var(--sig-gold); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+.sig-wheel-hub {
+  position: absolute; left: -70px; top: -42px; width: 140px; height: 84px; display: grid; place-content: center; text-align: center;
+  pointer-events: none;
+}
+.sig-hub-label { font-size: 22px; font-weight: 700; letter-spacing: .02em; line-height: 1.05; }
+.sig-hub-who { display: block; margin-top: 3px; font-size: 12.5px; opacity: .75; line-height: 1.15; }
+.sig-hub-who.warn { color: #ffb4a8; opacity: 1; }
+.sig-cat, .sig-item {
+  position: absolute; left: 0; top: 0; border: 0; cursor: pointer; font: inherit; color: inherit;
+  transition: background .1s, box-shadow .1s, scale .12s;
+}
+.sig-cat {
+  padding: 6px 12px; border-radius: 999px; font-size: 15px; font-weight: 700; letter-spacing: .03em;
+  background: rgba(255, 255, 255, .07); box-shadow: 0 0 0 1px var(--sig-line) inset;
+}
+.sig-cat.on { background: var(--sig-gold); color: #17140c; box-shadow: none; }
+.sig-item {
+  display: grid; justify-items: center; gap: 2px; width: 78px; padding: 7px 4px 6px; border-radius: 14px;
+  background: var(--sig-bg); box-shadow: 0 0 0 1px var(--sig-line) inset, 0 6px 18px rgba(0, 0, 0, .3);
+  animation: sig-pop .18s var(--d, 0ms) both cubic-bezier(.2, .9, .3, 1.4);
+}
+.sig-item span { font-size: 13px; font-weight: 700; line-height: 1.05; white-space: nowrap; }
+.sig-item.on { background: #2b2540; box-shadow: 0 0 0 2px var(--sig-gold) inset, 0 8px 24px rgba(0, 0, 0, .4); scale: 1.12; }
+.sig-item.partial::after {          /* someone on the team can't get this one */
+  content: ""; position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ff8a7a;
+  box-shadow: 0 0 0 2px var(--sig-bg);
+}
+@keyframes sig-pop { from { opacity: 0; scale: .6; } }
+
+/* ---- toast, log, hint --------------------------------------------------------------------------------------------- */
+.sig-toast {
+  position: absolute; left: 50%; top: 58px; translate: -50% -12px; max-width: min(92vw, 720px);
+  padding: 9px 18px; border-radius: 999px; background: var(--sig-bg); box-shadow: 0 0 0 1px var(--sig-line) inset;
+  font-size: 17px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .18s, translate .2s;
+}
+.sig-toast.on { opacity: 1; translate: -50% 0; }
+.sig-toast.big { font-size: 21px; padding: 11px 22px; box-shadow: 0 0 0 2px var(--sig-gold) inset; }
+.sig-toast.warn { box-shadow: 0 0 0 1px rgba(255, 138, 122, .6) inset; }
+.sig-log { position: absolute; right: 16px; top: 74px; display: grid; gap: 6px; justify-items: end; }
+.sig-log-row {
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 999px;
+  background: var(--sig-bg); box-shadow: 0 0 0 2px var(--c) inset; font-size: 15px; font-weight: 700;
+  animation: sig-slide .25s both cubic-bezier(.2, .9, .3, 1.2); transition: opacity 1.2s;
+}
+.sig-log-row.old { opacity: .35; }
+@keyframes sig-slide { from { opacity: 0; translate: 30px 0; } }
+.sig-hint {
+  position: absolute; left: 16px; bottom: 16px; padding: 7px 12px; border-radius: 10px; background: var(--sig-bg);
+  font-size: 13.5px; opacity: .92; transition: opacity 1.5s; max-width: 46vw; line-height: 1.5;
+}
+.sig-hint b { display: inline-block; min-width: 18px; padding: 0 5px; margin: 0 3px 0 8px; border-radius: 5px; background: rgba(255, 255, 255, .14); text-align: center; }
+.sig-hint b:first-child { margin-left: 0; }
+.sig-hint.gone { opacity: 0; }
+.sig-wheel.on ~ .sig-hint { opacity: .92; }
+
+/* ---- edge arrows (off-screen pings and attention signs) --------------------------------------------------------- */
+.sig-edges { position: absolute; inset: 0; }
+.sig-edge { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.sig-edge canvas {
+  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--sig-bg); box-shadow: 0 0 0 3px var(--c), 0 4px 14px rgba(0, 0, 0, .4);
+}
+.sig-edge i {
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; rotate: var(--a);
+  translate: calc(cos(var(--a)) * 34px) calc(sin(var(--a)) * 34px);
+}
+.sig-edge i::before { content: ""; position: absolute; inset: 0; background: var(--c); clip-path: polygon(0 0, 100% 50%, 0 100%, 25% 50%); }
+.sig-edge.urgent canvas { animation: sig-throb .6s infinite alternate ease-in-out; }
+@keyframes sig-throb { to { scale: 1.18; box-shadow: 0 0 0 3px var(--c), 0 0 22px var(--c); } }
+
+/* ---- flashes: soft glows from the screen edges (no strobing; "calm" turns them down to one gentle pulse) ---------- */
+.sig-flash { position: absolute; inset: 0; --p: .8; --n: 1; }
+.sig-flash i { position: absolute; opacity: 0; }
+.sig-flash-left { left: 0; top: 0; bottom: 0; width: 22vw; background: linear-gradient(90deg, var(--c), transparent); }
+.sig-flash-right { right: 0; top: 0; bottom: 0; width: 22vw; background: linear-gradient(270deg, var(--c), transparent); }
+.sig-flash-top { left: 0; right: 0; top: 0; height: 22vh; background: linear-gradient(180deg, var(--c), transparent); }
+.sig-flash-bottom { left: 0; right: 0; bottom: 0; height: 22vh; background: linear-gradient(0deg, var(--c), transparent); }
+.sig-flash.go i.lit { animation: sig-glow .55s ease-out var(--n) both; }
+@keyframes sig-glow { 0% { opacity: 0; } 18% { opacity: calc(var(--p) * .85); } 100% { opacity: 0; } }
+
+/* a nudge: a big soft arrow in the direction you're being pushed */
+.sig-nudge {
+  position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; opacity: 0; rotate: var(--a, 0rad);
+}
+.sig-nudge::before {
+  content: ""; position: absolute; inset: 0; background: rgba(255, 255, 255, .85);
+  clip-path: polygon(10% 38%, 62% 38%, 62% 16%, 98% 50%, 62% 84%, 62% 62%, 10% 62%);
+  filter: drop-shadow(0 0 10px rgba(0, 0, 0, .6));
+}
+.sig-nudge.go { animation: sig-push .9s ease-out both; }
+@keyframes sig-push { 0% { opacity: 0; translate: 0 0; } 20% { opacity: .9; } 100% { opacity: 0; translate: calc(cos(var(--a)) * 120px) calc(sin(var(--a)) * 120px); } }
+
+/* felt touch: the view jolts a little */
+.sig-shake { animation: sig-shake .28s ease-out; }
+@keyframes sig-shake {
+  20% { translate: calc(var(--shake, 3px) * -1) 0; } 45% { translate: var(--shake, 3px) calc(var(--shake, 3px) * .4); }
+  70% { translate: calc(var(--shake, 3px) * -.5) 0; } 100% { translate: 0 0; }
+}
+
+/* ---- phones ------------------------------------------------------------------------------------------------------ */
+.sig-touch { position: absolute; right: 14px; bottom: 120px; display: grid; gap: 10px; pointer-events: auto; }
+.sig-touch button {
+  width: 58px; height: 58px; border: 0; border-radius: 50%; font-size: 26px; background: var(--sig-bg); color: #fff;
+  box-shadow: 0 0 0 1px var(--sig-line) inset, 0 6px 16px rgba(0, 0, 0, .35); touch-action: none;
+}
+.sig-touch button:active { scale: .92; background: #2b2540; }
+@media (max-width: 640px) {
+  .sig-wheel { scale: .72; }
+  .sig-hint { display: none; }
+}
+
+/* the blind player's screen is black: only the wheel (read out loud as you move over it) is shown */
+.sig-blind .sig-toast, .sig-blind .sig-log, .sig-blind .sig-edges, .sig-blind .sig-flash, .sig-blind .sig-nudge { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sig-item, .sig-log-row { animation: none; }
+  .sig-flash.go i.lit { animation-iteration-count: 1; }
+  .sig-shake { animation: none; }
+}
