@@ -11,8 +11,10 @@
 
 // ?export=1 is the Roblox/Minecraft map export (tools/hangout_map_export.mjs): it doesn't open a wallet of its own, and
 // the per-player screens are drawn without anyone's numbers (those worlds draw them live).
+import { C, moving, sofa, armchair, lowTable, floorLamp, sconce, plant, stool as chunkyStool, board, shadeOf } from "./_gameroom.js?v=20261223a";
+
 const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
-const GOLD = "#d4a64a", FELT = "#0f5a3a", FELT_BLUE = "#173f73", FELT_RED = "#6d1a24", WOOD = "#3b2216", RAIL = "#1c120c";
+const GOLD = "#d4a64a", FELT = "#0f5a3a", FELT_BLUE = "#173f73", FELT_RED = "#6d1a24", WOOD = "#3b2216", RAIL = "#3a1c16";
 
 export default {
   id: "casino",
@@ -27,29 +29,31 @@ export default {
       wall: "#3a1a20", ceiling: "#3a2420", trim: GOLD, shine: 0.08 });
     kit.music("casino");
 
-    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#3a1a18", intensity: mobile ? 2.1 : 1.75 });
-    kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.75, x: 4, y: 16, z: 6, target: [0, 0, 0], shadow: true, shadowSize: 16 });
-    kit.light({ type: "point", color: "#ffcf7a", intensity: 12, distance: 14, x: 0, y: 5, z: -2, important: true });
-    kit.light({ type: "point", color: "#ffd9a0", intensity: 9, distance: 11, x: -W / 2 + 4, y: 4.6, z: 0 });
-    kit.light({ type: "point", color: "#ffd9a0", intensity: 9, distance: 11, x: W / 2 - 4, y: 4.6, z: 0 });
+    kit.light({ type: "hemi", color: "#ffe6c4", ground: "#3a1a18", intensity: mobile ? 1.9 : 1.6 });
+    kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.7, x: 4, y: 16, z: 6, target: [0, 0, 0], shadow: true, shadowSize: 16 });
     shell(kit, W, D, H);
 
     kit.door({ to: "lounge", id: "casino.main", x: 0, z: D / 2, facing: Math.PI, color: "#40c057" });
     kit.spawn({ x: 0, z: D / 2 - 3, facing: Math.PI });
 
-    // Gold pillars along the walls, a red carpet path from the door and chandeliers.
-    for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) {
-      if (i === 0) continue;   // north: the money wheel stands there; south: the door
-      kit.box({ x: i * 4, z: side * (D / 2 - 0.1), w: 0.4, d: 0.2, h: H, color: "#7a5a22", matOpts: { metalness: 0.6, roughness: 0.35 } });
-    }
-    for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) {
-      kit.box({ x: side * (W / 2 - 0.1), z: i * 4.4, w: 0.2, d: 0.4, h: H, color: "#7a5a22", matOpts: { metalness: 0.6, roughness: 0.35 } });
+    // Pillars along the walls (warm wood with brass caps), a red carpet path from the door and chandeliers.
+    {
+      const parts = [];
+      const pillar = (x, z, ns) => {
+        const w = ns ? 0.5 : 0.3, d = ns ? 0.3 : 0.5;
+        parts.push({ x, z, w: w + 0.08, d: d + 0.08, h: 0.3, r: 0.04, color: "#2a1612" });
+        parts.push({ x, z, y: 0.3, w, d, h: H - 0.8, r: 0.05, color: "#5a2a22" });
+        parts.push({ x, z, y: H - 0.5, w: w + 0.12, d: d + 0.12, h: 0.18, r: 0.05, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } });
+        parts.push({ x, z, y: H - 0.32, w: w + 0.04, d: d + 0.04, h: 0.32, r: 0.03, color: "#2a1612" });
+      };
+      for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) if (i !== 0) pillar(i * 4, side * (D / 2 - 0.15), true);   // north: the money wheel; south: the door
+      for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) pillar(side * (W / 2 - 0.15), i * 4.4, false);
+      kit.model({ x: 0, z: 0, parts });
     }
     kit.rug({ x: 0, z: 7.2, w: 3, d: 9.6, color: "#6d1a24" });
     kit.rug({ x: 0, z: 7.2, w: 2.7, d: 9.3, y: 0.008, color: "#8c2330" });
     velvetRopes(kit, 0, 7.6, 1.9, 7.4);
-    const chandeliers = [[-6, -3], [6, -3], [0, 3]].map(([x, z]) => chandelier(kit, x, H, z));
-
+    for (const [x, z] of [[-6, -3], [6, -3], [0, 3]]) chandelier(kit, x, H, z);
     // ---- Signs: one per table, kept up to date from the games server ----
     // "stand": a small lit sign on a brass post at the dealer's end of a table (lit on both sides).
     // "wall": a framed plaque on the wall behind the table.
@@ -58,16 +62,21 @@ export default {
       const faces = [];
       const fx = Math.sin(ry), fz = Math.cos(ry);
       if (mode === "wall") {
-        kit.box({ x, z, ry, y: 2.12, w: pw, d: 0.06, h: 0.76, color: "#1a0f0c", shadow: false });
-        kit.box({ x: x + fx * 0.035, z: z + fz * 0.035, ry, y: 2.08, w: pw + 0.1, d: 0.02, h: 0.84, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: x + fx * 0.07, y: 2.5, z: z + fz * 0.07, ry, px: 720,
+        kit.model({ x, z, ry, y: 2.07, parts: [
+          { w: pw + 0.12, h: 0.86, d: 0.08, r: 0.035, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+          { w: pw - 0.02, h: 0.72, d: 0.04, y: 0.07, z: 0.04, r: 0.015, color: "#1c0f0d" },
+        ] });
+        faces.push(kit.text({ text: label, size: 54, w: pw - 0.14, h: 0.62, color: "#ffe6a8", x: x + fx * 0.09, y: 2.5, z: z + fz * 0.09, ry, px: 720,
           live: { casino: "sign", table, label } }));
       } else {
-        kit.cyl({ x, z, r: 0.025, h: 1.3, sides: 8, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        kit.cyl({ x, z, r: 0.16, h: 0.03, sides: 16, color: "#1a0f0c", shadow: false });
-        kit.box({ x, z, ry, y: 1.3, w: 1.0, d: 0.05, h: 0.46, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-        for (const k of [1, -1]) faces.push(kit.text({ text: label, size: 54, w: 0.94, h: 0.4, color: "#ffe6a8", bg: "rgba(20,10,10,.97)",
-          x: x + fx * 0.03 * k, y: 1.53, z: z + fz * 0.03 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480, live: { casino: "sign", table, label } }));
+        kit.model({ x, z, ry, parts: [
+          { shape: "cyl", r: 0.17, h: 0.04, sides: 18, color: "#1c0f0d" },
+          { shape: "cyl", r: 0.03, h: 1.3, y: 0.04, sides: 10, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+          { w: 1.06, h: 0.52, d: 0.08, y: 1.28, r: 0.035, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+          { w: 0.96, h: 0.42, d: 0.1, y: 1.33, r: 0.02, color: "#1c0f0d" },
+        ] });
+        for (const k of [1, -1]) faces.push(kit.text({ text: label, size: 54, w: 0.94, h: 0.4, color: "#ffe6a8",
+          x: x + fx * 0.052 * k, y: 1.54, z: z + fz * 0.052 * k, ry: k > 0 ? ry : ry + Math.PI, px: 480, live: { casino: "sign", table, label } }));
       }
       const s = { set: text => faces.forEach(f => f.set(text)) };
       s.set(label + "\nOpen");
@@ -77,7 +86,7 @@ export default {
 
     // ---- The money wheel: upright on the north wall ----
     const wheel = moneyWheel(kit, 0, -D / 2 + 0.55);
-    kit.neon({ text: "ACE CASINO", color: "#ffbf3c", x: 0, y: 5.55, z: -D / 2 + 0.2, w: 7, h: 1.1, size: 150, intensity: 8, distance: 11 });
+    board(kit, { text: "ACE CASINO", x: 0, y: 5.35, z: -D / 2 + 0.05, w: 6.4, h: 1.0, frame: GOLD, inset: "#2a0f12", color: "#ffd98a", size: 150 });
     sign("casino-wheel-1", "Money Wheel", -2.9, -D / 2 + 0.06, 0, "wall", 1.7);
     kit.use({ x: 0, z: -D / 2 + 3.2, r: 2, label: "Play the money wheel", onUse: () => openTable("casino-wheel-1", "Money Wheel") });
 
@@ -125,40 +134,49 @@ export default {
       live: { casino: "jackpot" }, draw: (ctx, w, h) => drawJackpot(ctx, w, h, state.jackpot) }));
 
     // ---- The cashier: your wallet, and the lobby (every table, the leaderboard and the big wins) ----
-    kit.box({ x: 5.5, z: 3.2, w: 2.6, d: 0.7, h: 1.05, color: "#24140e", solid: true });
-    kit.box({ x: 5.5, z: 3.2, y: 1.05, w: 2.75, d: 0.85, h: 0.06, color: GOLD, matOpts: { metalness: 0.7, roughness: 0.35 } });
-    for (const sx of [-1.2, 1.2]) kit.box({ x: 5.5 + sx, z: 3.0, y: 1.1, w: 0.08, d: 0.08, h: 1.9, color: GOLD, matOpts: { metalness: 0.7, roughness: 0.35 } });
-    kit.box({ x: 5.5, z: 3.0, y: 1.66, w: 2.34, h: 1.28, d: 0.06, color: "#140a08", shadow: false });   // the screen's back, between the posts
+    const BR = { metalness: 0.45, roughness: 0.5 };
+    kit.model({ x: 5.5, z: 3.0, parts: [
+      { w: 2.6, h: 0.12, d: 0.66, z: 0.2, r: 0.03, color: "#1c0f0d" },
+      { w: 2.6, h: 0.95, d: 0.7, y: 0.1, z: 0.2, r: 0.05, color: "#4a2218" },
+      { w: 2.8, h: 0.08, d: 0.88, y: 1.03, z: 0.2, r: 0.035, color: GOLD, matOpts: BR },
+      ...[-1.2, 1.2].map(sx => ({ shape: "cyl", r: 0.05, h: 1.9, x: sx, y: 1.1, sides: 12, color: GOLD, matOpts: BR })),
+      { w: 2.36, h: 1.3, d: 0.08, y: 1.65, z: -0.02, r: 0.03, color: "#1c0f0d" },
+    ], block: { w: 2.6, d: 0.7, h: 1.1 } });
+    kit.block({ x: 5.5, z: 3.2, w: 2.6, d: 0.7, h: 1.1 });
     const walletScreen = kit.canvas({ w: 2.2, h: 1.2, px: 600, x: 5.5, y: 2.3, z: 3.05, live: { casino: "wallet" },
       draw: (ctx, w, h) => drawWallet(ctx, w, h, state.wallet) });
     kit.text({ text: "Everyone gets $100 of play money for every hour\nthe server's up. Walk up to a table and press E.", size: 28, w: 2.5, h: 0.42,
       color: "#e5e7eb", bg: "rgba(14,8,10,.9)", x: 5.5, y: 0.6, z: 3.56, px: 900 });
     kit.use({ x: 5.5, z: 4.6, r: 1.8, label: "Open the casino lobby", onUse: () => openTable("", "ACE Casino") });
     // the cage round the cashier: a back panel, brass bars on the sides and a CASHIER plaque on top
-    kit.box({ x: 5.5, z: 2.55, w: 2.9, d: 0.1, h: 3.1, color: "#2a1418", solid: true });
-    for (const sx of [-1.4, 1.4]) for (let k = 0; k < 4; k++) kit.cyl({ x: 5.5 + sx, z: 2.75 + k * 0.22, y: 1.1, r: 0.012, h: 1.9, sides: 6, color: GOLD, shadow: false });
-    kit.box({ x: 5.5, z: 3.0, y: 3.0, w: 2.9, d: 1.0, h: 0.12, color: "#2a1418" });
-    kit.text({ text: "CASHIER", size: 90, w: 2.0, h: 0.42, color: "#ffe6a8", bg: "rgba(20,10,10,.96)", x: 5.5, y: 3.35, z: 3.06, px: 640 });
-    kit.box({ x: 5.5, z: 3.0, y: 3.12, w: 2.2, d: 0.05, h: 0.48, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
+    {
+      const parts = [
+        { w: 2.9, h: 3.1, d: 0.14, z: -0.45, r: 0.05, color: "#4a1a20" },
+        { w: 3.0, h: 0.16, d: 1.04, y: 3.0, r: 0.05, color: "#2a1418" },
+        { w: 2.3, h: 0.54, d: 0.08, y: 3.1, z: 0.04, r: 0.03, color: GOLD, matOpts: BR },
+      ];
+      for (const sx of [-1.4, 1.4]) for (let k = 0; k < 4; k++) parts.push({ shape: "cyl", x: sx, z: -0.25 + k * 0.22, y: 1.1, r: 0.018, h: 1.9, sides: 8, color: GOLD, matOpts: BR });
+      kit.model({ x: 5.5, z: 3.0, parts });
+      kit.block({ x: 5.5, z: 2.55, w: 2.9, d: 0.14, h: 3.1 });
+    }
+    kit.text({ text: "CASHIER", size: 90, w: 2.0, h: 0.42, color: "#ffe6a8", bg: "#1c0f0d", radius: 8, x: 5.5, y: 3.37, z: 3.1, px: 640 });
+    kit.lamp({ x: 5.5, y: 2.9, z: 3.9, color: "#ffd6a0", intensity: 3, distance: 4.5 });
 
     // ---- North-east: the bar, with Video Poker machines set into the bar top ----
     const vp = bar(kit, 10.1, -9.9, mobile ? 2 : 3);
     vp.forEach(m => kit.use({ x: m.x, z: m.z + 0.9, r: 0.75, label: "Play video poker", onUse: () => openTable("casino-videopoker", "Video Poker") }));
-    kit.light({ type: "point", color: "#ffc98a", intensity: 6, distance: 8, x: 10.1, y: 3.6, z: -10.2 });
 
     // ---- North-west: a lounge with the High Rollers board ----
     kit.rug({ x: -10.3, z: -9.5, w: 4.6, d: 3.6, color: "#3a1418" });
     kit.rug({ x: -10.3, z: -9.5, y: 0.003, w: 4.3, d: 3.3, color: "#6d2a2a" });
-    kit.prop("loungeSofa", { x: -10.3, z: -10.85, ry: 0, scale: 2.3, colors: { carpet: "#6d1a24", wood: "#24140e" }, block: { w: 2.1, d: 0.95, h: 0.45 } });
-    for (const dx of [-0.6, 0.6]) kit.seat({ x: -10.3 + dx, z: -10.8, h: 0.42, facing: 0, label: "Sit down" });
-    kit.prop("loungeChairRelax", { x: -8.3, z: -9.3, ry: -Math.PI / 2, scale: 2.3, colors: { carpet: "#6d1a24", wood: "#24140e" }, block: { w: 1.0, d: 1.0, h: 0.5 } });
-    kit.seat({ x: -8.35, z: -9.3, h: 0.4, facing: -Math.PI / 2, label: "Sit down" });
-    kit.prop("tableCoffee", { x: -10.3, z: -9.4, scale: 1.8, colors: { wood: "#3a2216" }, block: { w: 1.1, d: 0.6, h: 0.4 } });
-    kit.prop("lampRoundFloor", { x: -12.9, z: -10.9, scale: 2.2 });
-    kit.prop("pottedPlant", { x: -12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
-    kit.prop("pottedPlant", { x: 12.9, z: -7.9, scale: 3, block: { w: 0.7, d: 0.7, h: 2 } });
-    kit.box({ x: -10, z: -D / 2 + 0.065, y: 1.5, w: 3.3, d: 0.06, h: 2.0, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.11, lit: true, live: { casino: "rollers" },
+    sofa(kit, { x: -10.3, z: -10.85, ry: 0, len: 2.2, color: "#7a2230", cushions: 2 });
+    armchair(kit, { x: -8.3, z: -9.3, ry: -Math.PI / 2, color: "#7a2230" });
+    lowTable(kit, { x: -10.3, z: -9.4, w: 1.1, d: 0.6, h: 0.4 });
+    floorLamp(kit, { x: -12.9, z: -10.9 });
+    plant(kit, { x: -12.9, z: -7.9, size: 1.2 });
+    plant(kit, { x: 12.9, z: -7.9, size: 1.2 });
+    kit.rbox({ x: -10, z: -D / 2 + 0.06, y: 1.5, w: 3.36, d: 0.1, h: 2.0, r: 0.04, color: GOLD, shadow: false, matOpts: BR });
+    const rollers = kit.canvas({ w: 3.15, h: 1.86, px: 900, x: -10, y: 2.5, z: -D / 2 + 0.12, lit: true, live: { casino: "rollers" },
       draw: (ctx, w, h) => drawRollers(ctx, w, h, state.wallet) });
     kit.use({ x: -10.3, z: -8.0, r: 1.6, label: "Open the casino lobby", onUse: () => openTable("", "ACE Casino") });
 
@@ -202,7 +220,6 @@ export default {
       wheel.rotation.z -= wheelSpeed * dt;
       roulette.wheel.rotation.y += rouletteSpeed * dt;
       roulette.ball.position.set(Math.cos(-t * rouletteSpeed * 1.7) * 0.36, roulette.ball.position.y, Math.sin(-t * rouletteSpeed * 1.7) * 0.36);
-      for (const c of chandeliers) c.rotation.y = t * 0.15;
       for (const r of reels) r.tick(dt, t, !mobile);
     });
 
@@ -269,9 +286,7 @@ function feltTexture(THREE, w, h, color, draw) {
 }
 
 function stool(kit, x, z) {
-  kit.cyl({ x, z, r: 0.05, h: 0.62, color: "#2b2b2b", sides: 6 });
-  kit.cyl({ x, z, y: 0.62, r: 0.24, h: 0.1, color: "#7a1f2b", sides: 12 });
-  kit.cyl({ x, z, r: 0.22, h: 0.03, color: "#2b2b2b", sides: 10 });
+  chunkyStool(kit, { x, z, h: 0.72, color: "#8a2232" });
 }
 
 // A rounded-rectangle table top (felt) with a padded rail. Returns the group, lying flat at height top.
@@ -288,7 +303,7 @@ function slab(kit, x, z, w, d, ry, texture, top = 0.86) {
   shape.lineTo(-w / 2 + r, d / 2); shape.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r);
   shape.lineTo(-w / 2, -d / 2 + r); shape.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
   const rail = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 10 }),
-    kit.mat(RAIL, { roughness: 0.5 }));
+    kit.mat(RAIL, { roughness: 0.7, flat: false }));
   rail.rotation.x = -Math.PI / 2;
   rail.position.y = top - 0.12;
   rail.castShadow = !kit.mobile;
@@ -302,9 +317,12 @@ function slab(kit, x, z, w, d, ry, texture, top = 0.86) {
   const uv = felt.geometry.attributes.uv, pos = felt.geometry.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / d + 0.5);
   g.add(felt);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, top - 0.15, d * 0.45), kit.mat(WOOD));
+  const base = new THREE.Mesh(kit.pk.rbox(w * 0.6, top - 0.15, d * 0.45, 0.05), kit.mat(WOOD, { flat: false }));
   base.position.y = (top - 0.15) / 2;
   g.add(base);
+  const foot = new THREE.Mesh(kit.pk.rbox(w * 0.68, 0.08, d * 0.55, 0.03), kit.mat("#1c0f0d", { flat: false }));
+  foot.position.y = 0.04;
+  g.add(foot);
   kit.add(g);
   kit.block({ x, z, w: ry && Math.abs(Math.sin(ry)) > 0.5 ? d + 0.1 : w + 0.1, d: ry && Math.abs(Math.sin(ry)) > 0.5 ? w + 0.1 : d + 0.1, h: top });
   return g;
@@ -337,7 +355,7 @@ function rouletteTable(kit, x, z) {
   slab(kit, x, z, w, d, 0, tex);
   // the wheel, set into the left end
   const cx = x - w * 0.33, top = 0.9;
-  kit.cyl({ x: cx, z, y: top - 0.02, r: 0.58, h: 0.1, color: WOOD, sides: 24 });
+  kit.model({ x: cx, z, y: top - 0.03, parts: [{ shape: "lathe", points: [[0, 0], [0.56, 0], [0.6, 0.04], [0.6, 0.09], [0.55, 0.115], [0.5, 0.1], [0, 0.1]], sides: 32, color: WOOD }] });
   const wheel = new THREE.Group();
   wheel.position.set(cx, top + 0.085, z);                  // 5 mm above the wooden bowl's top (flush, the two flickered)
   const cv = document.createElement("canvas");
@@ -359,13 +377,13 @@ function rouletteTable(kit, x, z) {
   const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.14, 8), kit.mat(GOLD, { metalness: 0.8, roughness: 0.3 }));
   spindle.position.y = 0.07;
   wheel.add(spindle);
-  kit.add(wheel);
+  kit.add(moving(wheel));
   const bowl = new THREE.Group();
   bowl.position.set(cx, top + 0.1, z);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), kit.mat("#f8f8f8", { flat: false, roughness: 0.2 }));
   ball.position.set(0.36, 0.02, 0);
   bowl.add(ball);
-  kit.add(bowl);
+  kit.add(moving(bowl));
   for (const sx of [-1.1, -0.3, 0.5, 1.3]) stool(kit, x + sx, z + 1.35);
   return { wheel, ball };
 }
@@ -391,7 +409,7 @@ function crapsTable(kit, x, z) {
   });
   slab(kit, x, z, w, d, 0, tex);
   // a pair of dice resting on the felt
-  for (const [dx, dz, ry] of [[0.3, -0.1, 0.4], [0.46, 0.05, 1.1]]) kit.box({ x: x + dx, z: z + dz, y: 0.9, w: 0.08, d: 0.08, h: 0.08, ry, color: "#e8e8e8" });
+  for (const [dx, dz, ry] of [[0.3, -0.1, 0.4], [0.46, 0.05, 1.1]]) kit.rbox({ x: x + dx, z: z + dz, y: 0.93, w: 0.09, d: 0.09, h: 0.09, r: 0.018, ry, color: "#efe9df" });
   for (const sx of [-1.2, -0.4, 0.4, 1.2]) stool(kit, x + sx, z + 1.45);
 }
 
@@ -436,7 +454,7 @@ function blackjackTable(kit, x, z) {
     }
   });
   const rail = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 18 }),
-    kit.mat(RAIL, { roughness: 0.5 }));
+    kit.mat(RAIL, { roughness: 0.7, flat: false }));
   rail.rotation.x = -Math.PI / 2;
   rail.position.y = 0.74;
   g.add(rail);
@@ -447,15 +465,15 @@ function blackjackTable(kit, x, z) {
   felt.rotation.x = -Math.PI / 2;
   felt.position.y = 0.925;
   g.add(felt);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.72, 0.7), kit.mat(WOOD));
+  const base = new THREE.Mesh(kit.pk.rbox(1.6, 0.72, 0.7, 0.05), kit.mat(WOOD, { flat: false }));
   base.position.set(0, 0.36, 0.5);
   g.add(base);
   // chip tray on the dealer's side
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.22), kit.mat("#111"));
+  const tray = new THREE.Mesh(kit.pk.rbox(0.8, 0.06, 0.22, 0.02), kit.mat("#1c1416", { flat: false }));
   tray.position.set(0, 0.92, -0.05 + 0.16);
   g.add(tray);
-  ["#e5484d", "#2b8a3e", "#1c7ed6", "#111", "#ae3ec9"].forEach((col, i) => {
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12), kit.mat(col, { flat: false }));
+  ["#c8434a", "#3a8a50", "#3a6fb0", "#26222a", "#8a4ab0"].forEach((col, i) => {
+    const st = new THREE.Mesh(kit.pk.cyl(0.05, 0.08, 16, 0.008), kit.mat(col, { flat: false }));
     st.position.set(-0.3 + i * 0.15, 0.97, 0.11);
     g.add(st);
   });
@@ -470,11 +488,16 @@ function blackjackTable(kit, x, z) {
 function moneyWheel(kit, x, z) {
   const { THREE } = kit;
   const r = 1.7, cy = 2.6;
-  kit.box({ x, z: z - 0.15, w: 0.5, d: 0.3, h: cy, color: "#24140e" });
-  kit.box({ x, z: z - 0.15, w: 1.6, d: 0.6, h: 0.2, color: "#24140e" });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.06, 0.09, 8, 48), kit.mat(GOLD, { metalness: 0.8, roughness: 0.3, flat: false }));
+  kit.model({ x, z: z - 0.15, parts: [
+    { w: 1.7, h: 0.22, d: 0.7, r: 0.06, color: "#2a1612" },
+    { w: 0.56, h: cy, d: 0.34, y: 0.2, r: 0.06, color: "#4a2218" },
+  ] });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.07, 0.1, 12, 64), kit.mat(GOLD, { metalness: 0.45, roughness: 0.5, flat: false }));
   ring.position.set(x, cy, z + 0.06);
   kit.add(ring);
+  const hub = new THREE.Mesh(kit.pk.cyl(0.2, 0.12, 24, 0.03), kit.mat(GOLD, { metalness: 0.45, roughness: 0.5, flat: false }));
+  hub.rotation.x = Math.PI / 2; hub.position.set(x, cy, z + 0.1);
+  kit.add(hub);
   const vals = ["1", "2", "1", "5", "1", "2", "1", "10", "1", "2", "1", "5", "1", "2", "20", "1", "2", "1", "5", "1", "2", "1", "10", "1", "2", "1", "ACE",
     "1", "2", "1", "5", "1", "2", "1", "10", "1", "2", "1", "5", "1", "2", "1", "20", "1", "2", "1", "5", "1", "2", "1", "10", "1", "2", "CROWN"];
   const cols = { 1: "#f2c232", 2: "#1c7ed6", 5: "#e64980", 10: "#2f9e44", 20: "#7048e8", ACE: "#111", CROWN: "#c92a2a" };
@@ -504,8 +527,8 @@ function moneyWheel(kit, x, z) {
   tex.anisotropy = 4;
   const wheel = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   wheel.position.set(x, cy, z + 0.05);
-  kit.add(wheel);
-  const flap = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 4), kit.mat("#f4e4c1"));
+  kit.add(moving(wheel));
+  const flap = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 12), kit.mat("#f4e4c1", { flat: false }));
   flap.rotation.z = Math.PI;
   flap.position.set(x, cy + r + 0.2, z + 0.14);
   kit.add(flap);
@@ -583,15 +606,17 @@ function slotMachine(kit, x, z, seed, link, onFallback) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = Math.PI;                                    // the front faces into the room (-z)
-  const body = kit.mat("#1d1222"), trim = kit.mat(GOLD, { metalness: 0.7, roughness: 0.35 });
+  const body = kit.mat("#3a2030", { flat: false }), trim = kit.mat(GOLD, { metalness: 0.45, roughness: 0.5, flat: false }), dark = kit.mat("#1c1218", { flat: false });
+  const rb = kit.pk.rbox;
   const add = (geo, m, px, py, pz, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.x = rx; o.castShadow = !kit.mobile; g.add(o); return o; };
-  add(new THREE.BoxGeometry(1, 0.95, 0.75), body, 0, 0.475, 0);
-  add(new THREE.BoxGeometry(1, 0.1, 0.46), trim, 0, 0.99, 0.15, 0.3);
-  add(new THREE.BoxGeometry(1, 1.3, 0.5), body, 0, 1.68, -0.1);
-  add(new THREE.BoxGeometry(1.06, 0.3, 0.6), trim, 0, 2.46, -0.08);
-  for (const sx of [-0.51, 0.51]) add(new THREE.BoxGeometry(0.04, 1.3, 0.54), trim, sx, 1.68, -0.1);
-  add(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), kit.mat("#bbb", { metalness: 0.8 }), 0.58, 1.5, 0.0);
-  add(new THREE.SphereGeometry(0.07, 10, 8), kit.mat("#e5484d", { flat: false }), 0.58, 1.78, 0.0);
+  add(rb(1.04, 0.1, 0.78, 0.03), dark, 0, 0.05, 0);
+  add(rb(1, 0.9, 0.75, 0.05), body, 0, 0.53, 0);
+  add(rb(1, 0.12, 0.46, 0.04), trim, 0, 1.0, 0.15, 0.3);
+  add(rb(1, 1.3, 0.5, 0.05), body, 0, 1.68, -0.1);
+  add(rb(1.08, 0.34, 0.6, 0.06), trim, 0, 2.46, -0.08);
+  for (const sx of [-0.52, 0.52]) add(rb(0.06, 1.34, 0.54, 0.025), trim, sx, 1.68, -0.1);
+  add(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 10), kit.mat("#b8b0a4", { metalness: 0.45, roughness: 0.45, flat: false }), 0.58, 1.5, 0.0);
+  add(new THREE.SphereGeometry(0.075, 16, 12), kit.mat("#c8434a", { flat: false, roughness: 0.6 }), 0.58, 1.78, 0.0);
 
   const SCREEN_Y = 1.68, SCREEN_FRONT = 0.155;
   const M = {                                                // this machine's own state
@@ -872,28 +897,19 @@ function drawPays(ctx, M, st) {
 function round(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
 function chandelier(kit, x, H, z) {
-  const { THREE } = kit;
-  const g = new THREE.Group();
-  g.position.set(x, H - 1.3, z);
-  const gold = kit.mat(GOLD, { metalness: 0.8, roughness: 0.3 });
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), gold);
-  rod.position.y = 0.65;
-  g.add(rod);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.04, 6, 24), gold);
-  ring.rotation.x = Math.PI / 2;
-  g.add(ring);
-  const bulb = kit.glow("#ffe2a0", 1.5);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), bulb);
-    b.position.set(Math.cos(a) * 0.7, 0.1, Math.sin(a) * 0.7);
-    g.add(b);
-    const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), kit.mat("#e7f5ff", { metalness: 0.2, roughness: 0.05 }));
-    drop.position.set(Math.cos(a + 0.4) * 0.5, -0.25, Math.sin(a + 0.4) * 0.5);
-    g.add(drop);
+  // a static brass ring with shaded candle bulbs, hung on a rod; its light is baked onto the room
+  const y = H - 1.3, n = 8, parts = [
+    { shape: "cyl", r: 0.02, h: 1.3, y: 0.05, sides: 8, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+    { shape: "lathe", points: [[0, -0.2], [0.12, -0.16], [0.16, -0.05], [0.1, 0.06], [0, 0.08]], sides: 18, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } },
+  ];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, cx = Math.cos(a) * 0.7, cz = Math.sin(a) * 0.7;
+    parts.push({ w: 0.62, h: 0.04, d: 0.04, x: cx / 2, z: cz / 2, ry: -a, r: 0.015, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } });
+    parts.push({ shape: "cyl", r: 0.05, h: 0.05, x: cx, z: cz, sides: 10, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } });
+    parts.push({ shape: "cyl", r: 0.09, rTop: 0.06, h: 0.16, x: cx, z: cz, y: 0.05, sides: 12, color: C.shade, glow: 0.9 });
   }
-  kit.add(g);
-  return g;
+  kit.model({ x, z, y, parts });
+  kit.lamp({ x, y: y - 0.1, z, color: "#ffd9a0", intensity: kit.mobile ? 9 : 8, distance: 13 });
 }
 
 // ---- Screens --------------------------------------------------------------------------------------------------------
@@ -941,99 +957,106 @@ function drawWallet(ctx, W, H, w) {
 // ---- The room's shell: coffered ceiling, velvet panels, a dark wood dado and brass sconces ---------------------------
 function shell(kit, W, D, H) {
   const { THREE } = kit;
-  // ceiling coffers: one instanced batch of dark wood beams both ways, with a gold edge strip under each
-  const beams = [];
-  for (let x = -W / 2 + 4; x < W / 2 - 0.1; x += 4) beams.push([x, 0, 0.3, D]);
-  for (let z = -D / 2 + 4; z < D / 2 - 0.1; z += 4) beams.push([0, z, W, 0.3]);
-  const geo = new THREE.BoxGeometry(1, 1, 1), M = new THREE.Matrix4();
-  const wood = new THREE.InstancedMesh(geo, kit.mat("#2a1612"), beams.length);
-  const trim = new THREE.InstancedMesh(geo, kit.mat(GOLD, { metalness: 0.5, roughness: 0.45 }), beams.length);
-  beams.forEach(([x, z, w, d], i) => {
-    wood.setMatrixAt(i, M.makeScale(w, 0.36, d).setPosition(x, H - 0.18, z));
-    trim.setMatrixAt(i, M.makeScale(w === W ? w : w + 0.04, 0.03, d === D ? d : d + 0.04).setPosition(x, H - 0.375, z));
-  });
-  for (const im of [wood, trim]) { im.raycast = () => {}; im.userData.noShadow = true; kit.add(im); }
-  // velvet panels between the pillars, over a dado
-  const panel = kit.mat("#5a1c26", { roughness: 0.95 });
+  // ceiling coffers: rounded dark wood beams both ways with a brass edge, merged into two meshes
+  const parts = [];
+  for (let x = -W / 2 + 4; x < W / 2 - 0.1; x += 4) parts.push({ x, z: 0, y: H - 0.4, w: 0.34, d: D, h: 0.4, r: 0.05, color: "#3a1c16" });
+  for (let z = -D / 2 + 4; z < D / 2 - 0.1; z += 4) parts.push({ x: 0, z, y: H - 0.4, w: W, d: 0.34, h: 0.4, r: 0.05, color: "#3a1c16" });
+  kit.model({ x: 0, z: 0, parts });
+  // velvet panels between the pillars, over a rounded dado with a brass cap rail
   const along = (side, t) => side === "n" ? { x: t, z: -D / 2 + 0.06, ry: 0 } : side === "s" ? { x: t, z: D / 2 - 0.06, ry: Math.PI }
     : side === "e" ? { x: W / 2 - 0.06, z: t, ry: -Math.PI / 2 } : { x: -W / 2 + 0.06, z: t, ry: Math.PI / 2 };
   const segs = [];
   for (let i = -3; i < 3; i++) segs.push(["n", i * 4 + 2, 3.5], ["s", i * 4 + 2, 3.5]);
   for (let i = -2; i < 2; i++) segs.push(["e", i * 4.4 + 2.2, 3.9], ["w", i * 4.4 + 2.2, 3.9]);
   for (const k of [-1, 1]) segs.push(["e", k * 10.45, 2.9], ["w", k * 10.45, 2.9], ["n", k * 13.05, 1.5], ["s", k * 13.05, 1.5]);
-  const sconce = kit.glow("#ffd9a0", 0.95), brass = kit.mat(GOLD, { metalness: 0.5, roughness: 0.45 });
+  const wall = [];
   for (const [side, t, w] of segs) {
     const a = along(side, t);
     const doorGap = side === "s" && Math.abs(t) < 2.5;
-    if (!doorGap) kit.box({ ...a, y: 1.25, w, d: 0.04, h: 3.3, material: panel, shadow: false });
-    kit.box({ ...a, w: doorGap ? w / 2 - 0.9 : w, x: doorGap ? a.x + Math.sign(t) * (w / 4 + 0.45) : a.x, d: 0.12, h: 1.05, color: "#2a1612", shadow: false });
-    kit.box({ ...a, x: doorGap ? a.x + Math.sign(t) * (w / 4 + 0.45) : a.x, w: doorGap ? w / 2 - 0.9 : w, y: 1.05, d: 0.16, h: 0.05, material: brass, shadow: false });
+    const dw = doorGap ? w / 2 - 0.9 : w, dx = doorGap ? Math.sign(t) * (w / 4 + 0.45) : 0;
+    const c = Math.cos(a.ry), sn = Math.sin(a.ry);
+    const P = (lx, lz) => ({ x: a.x + lx * c + lz * sn, z: a.z - lx * sn + lz * c });
+    if (!doorGap) wall.push({ ...P(0, 0.02), ry: a.ry, y: 1.25, w: w - 0.1, d: 0.06, h: 3.2, r: 0.03, color: "#6a2230" });
+    wall.push({ ...P(dx, 0.05), ry: a.ry, w: dw, d: 0.14, h: 1.05, r: 0.03, color: "#3a1c16" });
+    wall.push({ ...P(dx, 0.07), ry: a.ry, y: 1.02, w: dw, d: 0.2, h: 0.07, r: 0.03, color: GOLD, matOpts: { metalness: 0.45, roughness: 0.5 } });
   }
-  // a sconce on every pillar (glow only: no extra lights)
+  kit.model({ x: 0, z: 0, parts: wall });
+  // a sconce on the pillars; every other one throws light (baked), the rest only glow
   const pill = [];
-  for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) if (!(side < 0 && i === 0)) pill.push([i * 4, side * (D / 2 - 0.25), 0]);
-  for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) pill.push([side * (W / 2 - 0.25), i * 4.4, 1]);
-  for (const [x, z, ew] of pill) {
-    if (Math.abs(x) < 0.1 && z > 0) continue;   // over the door
-    kit.cyl({ x, z, y: 3.1, r: 0.09, rTop: 0.14, h: 0.24, sides: 10, material: sconce, shadow: false });
-    kit.cyl({ x, z, y: 2.98, r: 0.05, h: 0.12, sides: 8, material: brass, shadow: false });
-  }
+  for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) if (i !== 0) pill.push([i * 4, side * (D / 2 - 0.3), side < 0 ? 0 : Math.PI, i]);
+  for (let i = -2; i <= 2; i++) for (const side of [-1, 1]) pill.push([side * (W / 2 - 0.3), i * 4.4, side < 0 ? Math.PI / 2 : -Math.PI / 2, i]);
+  for (const [x, z, ry, i] of pill) sconce(kit, { x, z, y: 3.1, ry, light: (i & 1) === 0, intensity: 1.8, distance: 5 });
 }
 
 function velvetRopes(kit, x, z, half, len) {
   const { THREE } = kit;
-  const n = 4, brass = kit.mat(GOLD, { metalness: 0.5, roughness: 0.45 }), rope = kit.mat("#7a1424", { roughness: 0.9 });
+  const n = 4, rope = kit.mat("#7a1424", { roughness: 0.9, flat: false }), posts = [];
+  const BR = { metalness: 0.45, roughness: 0.5 };
   for (const side of [-1, 1]) {
     const px = x + side * half;
     for (let i = 0; i < n; i++) {
       const pz = z - len / 2 + (i / (n - 1)) * len;
-      kit.cyl({ x: px, z: pz, r: 0.03, h: 0.95, sides: 8, material: brass, shadow: false });
-      kit.cyl({ x: px, z: pz, r: 0.16, h: 0.03, sides: 12, material: brass, shadow: false });
-      kit.ball({ x: px, z: pz, y: 0.98, r: 0.05, detail: 0, material: brass });
+      posts.push({ shape: "lathe", x: px, z: pz, points: [[0, 0], [0.16, 0], [0.17, 0.02], [0.12, 0.05], [0.04, 0.08], [0.035, 0.9], [0.05, 0.93], [0.06, 0.98], [0.04, 1.03], [0, 1.04]], sides: 18, color: GOLD, matOpts: BR });
       if (i < n - 1) {
         const seg = len / (n - 1);
         const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(px, 0.9, pz), new THREE.Vector3(px, 0.62, pz + seg / 2), new THREE.Vector3(px, 0.9, pz + seg));
-        const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.025, 6), rope);
+        const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.03, 8), rope);
         m.userData.noShadow = true;
         kit.add(m);
       }
     }
     kit.block({ x: px, z, w: 0.1, d: len, h: 1 });
   }
+  kit.model({ x: 0, z: 0, parts: posts });
 }
 
 /** The bar in the north-east corner. Returns where its Video Poker machines are. */
 function bar(kit, x, z, machines) {
-  const W2 = 5.2;
-  kit.box({ x, z, w: W2, d: 0.75, h: 1.05, color: "#3a1c16", solid: true });
-  kit.box({ x, z, y: 1.05, w: W2 + 0.2, d: 0.9, h: 0.06, color: "#5a3020" });
-  kit.box({ x, z: z + 0.4, y: 0.1, w: W2, d: 0.02, h: 0.04, material: kit.glow("#ffb070", 0.8), shadow: false });
-  kit.box({ x, z: z + 0.39, y: 0.95, w: W2 + 0.2, d: 0.05, h: 0.05, color: GOLD, shadow: false, matOpts: { metalness: 0.5, roughness: 0.45 } });
-  // the back bar against the wall: shelves of bottles, a mirror strip, a BAR plaque
-  const bz = -12 + 0.3;
-  kit.box({ x, z: bz, w: 3.4, d: 0.5, h: 1.0, color: "#2a1612", solid: true });
-  kit.box({ x, z: bz - 0.18, y: 1.0, w: 3.4, d: 0.06, h: 1.6, color: "#6a5a50", matOpts: { roughness: 0.4, metalness: 0.2 } });
+  const W2 = 5.2, BR = { metalness: 0.45, roughness: 0.5 };
+  kit.model({ x, z, parts: [
+    { w: W2, h: 0.12, d: 0.7, r: 0.03, color: "#1c0f0d" },
+    { w: W2, h: 0.95, d: 0.75, y: 0.1, r: 0.06, color: "#5a2a1e" },
+    ...[-2, -1, 0, 1, 2].map(i => ({ w: 0.9, h: 0.6, d: 0.04, x: i * 1.0, y: 0.28, z: 0.38, r: 0.02, color: "#6e3626" })),
+    { w: W2 + 0.2, h: 0.08, d: 0.9, y: 1.02, r: 0.035, color: "#7a4a30" },
+    { w: W2 + 0.2, h: 0.06, d: 0.06, y: 0.92, z: 0.42, r: 0.025, color: GOLD, matOpts: BR },
+  ], block: { w: W2, d: 0.75, h: 1.1 } });
+  // the back bar against the wall: a cabinet, shelves of bottles and a THE ACE BAR board
+  const bz = -12 + 0.3, n = kit.mobile ? 6 : 11;
+  const back = [
+    { w: 3.4, h: 1.0, d: 0.5, r: 0.05, color: "#3a1c16" },
+    { w: 3.4, h: 1.6, d: 0.08, y: 1.0, z: -0.2, r: 0.03, color: "#4a2a20" },
+  ];
   const cols = ["#3f6b3a", "#7a3b1e", "#2f4a6b", "#8a6a2a", "#5a2a3a", "#c8b48a"];
   for (const y of [1.0, 1.55, 2.1]) {
-    if (y > 1.0) kit.box({ x, z: bz - 0.05, y: y - 0.04, w: 3.3, d: 0.28, h: 0.04, color: "#4a2a1a", shadow: false });   // the lowest row stands on the counter itself
-    for (let i = 0; i < (kit.mobile ? 6 : 11); i++) kit.cyl({ x: x - 1.5 + i * (3.0 / ((kit.mobile ? 6 : 11) - 1)), z: bz - 0.05, y, r: 0.045, h: 0.24 + (i % 3) * 0.05, sides: 8, color: cols[(i + y * 10) % 6 | 0], shadow: false });
+    if (y > 1.0) back.push({ w: 3.3, h: 0.05, d: 0.3, y: y - 0.05, z: -0.05, r: 0.015, color: "#5a3020" });   // the lowest row stands on the counter itself
+    for (let i = 0; i < n; i++) {
+      const bh = 0.24 + (i % 3) * 0.05, br = 0.05;
+      back.push({ shape: "lathe", x: -1.5 + i * (3.0 / (n - 1)), y, z: -0.05, points: [[0, 0], [br, 0], [br, bh * 0.6], [br * 0.4, bh * 0.8], [br * 0.35, bh], [0, bh]], sides: 10, color: cols[(i + y * 10) % 6 | 0] });
+    }
   }
-  kit.text({ text: "THE ACE BAR", size: 100, w: 2.6, h: 0.42, color: "#ffe6a8", glow: "#ffb070", x, y: 3.05, z: -12 + 0.1, px: 900 });
+  kit.model({ x, z: bz, parts: back, block: { w: 3.4, d: 0.5, h: 1.0 } });
+  board(kit, { text: "THE ACE BAR", x, y: 3.05, z: -12 + 0.02, w: 2.6, h: 0.5, frame: GOLD, inset: "#1c0f0d", color: "#ffe6a8", size: 100, px: 900 });
+  // a long pendant over the bar top
+  kit.model({ x, z: z + 0.1, y: 2.75, parts: [
+    ...[-1.8, 1.8].map(dx => ({ shape: "cyl", r: 0.01, h: 3.6, x: dx, y: 0.2, sides: 6, color: C.iron })),
+    { w: 4.4, h: 0.2, d: 0.34, r: 0.06, color: "#3a1c16" },
+    { w: 4.2, h: 0.02, d: 0.26, y: -0.005, r: 0.008, color: C.bulb, glow: 0.9 },
+  ] });
+  for (const dx of [-1.5, 1.5]) kit.lamp({ x: x + dx, y: 2.55, z: z + 0.2, color: "#ffc98a", intensity: 4, distance: 6 });
   // stools (you can sit on them)
   for (let i = 0; i < 4; i++) {
     const sx = x - 1.95 + i * 1.3;
-    kit.cyl({ x: sx, z: z + 0.95, r: 0.04, h: 0.74, sides: 8, color: "#2b2b2b" });
-    kit.cyl({ x: sx, z: z + 0.95, y: 0.74, r: 0.22, h: 0.08, sides: 14, color: "#7a1f2b" });
+    chunkyStool(kit, { x: sx, z: z + 0.95, h: 0.82, color: "#8a2232" });
     kit.seat({ x: sx, z: z + 0.95, h: 0.82, facing: Math.PI, label: "Sit at the bar" });
   }
   // bar-top video poker: a slanted screen in a dark case
   const out = [];
   for (let i = 0; i < machines; i++) {
     const mx = x - 1.3 + i * (2.6 / Math.max(1, machines - 1));
-    kit.box({ x: mx, z: z + 0.05, y: 1.11, w: 0.62, d: 0.5, h: 0.12, color: "#151018" });
+    kit.rbox({ x: mx, z: z + 0.05, y: 1.1, w: 0.62, d: 0.5, h: 0.12, r: 0.03, color: "#241a20" });
     const scr = kit.canvas({ w: 0.56, h: 0.4, px: 360, x: mx, y: 1.38, z: z + 0.02, draw: drawVideoPoker });
     scr.mesh.rotation.x = -0.45;
-    kit.box({ x: mx, z: z - 0.12, y: 1.17, w: 0.62, d: 0.1, h: 0.44, color: "#151018" });
+    kit.rbox({ x: mx, z: z - 0.14, y: 1.17, w: 0.62, d: 0.12, h: 0.46, r: 0.03, color: "#241a20" });
     out.push({ x: mx, z });
   }
   return out;
@@ -1090,11 +1113,11 @@ function carpet(THREE) {
   c.width = c.height = 256;
   const g = c.getContext("2d");
   g.fillStyle = "#3a0e16"; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(212,166,74,.35)"; g.lineWidth = 3;
+  g.strokeStyle = "rgba(212,166,74,.18)"; g.lineWidth = 4;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
     const cx = i * 64 + 32, cy = j * 64 + 32;
     g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx + 22, cy); g.lineTo(cx, cy + 22); g.lineTo(cx - 22, cy); g.closePath(); g.stroke();
-    g.fillStyle = "rgba(20,60,50,.6)"; g.beginPath(); g.arc(cx, cy, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(212,166,74,.16)"; g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

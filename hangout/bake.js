@@ -241,7 +241,7 @@ export function makeBaker(R, { quality = "medium" } = {}) {
       // no baked lamps (an outdoor room whose light all changes, like the Town Square): nothing to bake, and corner
       // shading alone isn't worth cutting up every big surface
       const verts = lamps.length ? bakeObject(R.root) : 0;
-      R.bakeStats = { lamps: lamps.length, verts, meshes: R.bakeMeshes || 0, ms: Math.round(performance.now() - t0) };
+      R.bakeStats = { lamps: lamps.length, verts, ms: Math.round(performance.now() - t0) };
       return R.bakeStats;
     },
     bakeObject(o) { if (!lamps.length) collectLamps(); return lamps.length ? bakeObject(o) : 0; },
