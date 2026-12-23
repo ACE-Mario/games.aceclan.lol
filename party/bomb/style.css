@@ -421,3 +421,41 @@ body.bs-page { --stage-bg:
 .lb-clock { text-shadow: 0 0 8px rgba(255,59,59,.5); }
 .lobby-steps div { background: var(--surface-1, rgba(20,21,18,.85)); border-color: var(--line); border-radius: var(--r, 12px); box-shadow: var(--shadow-1, none); }
 .sum-card { background: #f3ead4; border-radius: var(--r-lg, 18px); box-shadow: var(--shadow-2, 0 30px 60px rgba(0,0,0,.6)); }
+
+/* Phones: two columns of modules, scroll down the bomb */
+.bs-bomb.narrow .bs-edge { flex-wrap: wrap; max-width: 456px; margin: 0 auto; }
+.bs-bomb.narrow { padding: 12px 12px 16px; }
+
+/* ---- The 3D bomb (bomb3d.js, switched on with the 3D bomb button in the HUD) ---------------------- */
+.hud-view {
+  justify-self: end; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, rgba(255,255,255,.14));
+  background: var(--surface-2, #1d1d24); color: var(--text, #eee); font: 700 .78rem/1 var(--display); letter-spacing: 1.2px;
+  text-transform: uppercase; cursor: pointer; white-space: nowrap;
+}
+.hud-view:hover { background: var(--surface-3, #2a2a33); }
+.bs-hud:has(.hud-view) { grid-template-columns: 1fr auto auto 1fr auto; }
+.bs-3d { position: relative; width: 100%; min-height: 300px; border-radius: var(--r-lg, 16px); overflow: hidden; background: #15110d; }
+.bs-3d[hidden] { display: none; }
+.b3-view { position: absolute; inset: 0; }
+.b3-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.b3-bar { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; align-items: center; gap: 8px; }
+.b3-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line, rgba(255,255,255,.14)); background: rgba(18,15,12,.88); color: var(--text, #eee);
+  font: 700 .8rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+}
+.b3-btn:hover { background: rgba(40,34,28,.95); }
+.b3-btn[hidden] { display: none; }
+.b3-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.b3-where { font: 700 .85rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; color: #e6b422; min-width: 0; }
+.b3-where:empty { display: none; }
+.b3-hint { position: absolute; left: 50%; top: 12px; translate: -50% 0; padding: 6px 14px; border-radius: 8px; background: rgba(18,15,12,.9);
+  font-size: .9rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.b3-hint.on { opacity: 1; }
+.b3-lost { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; padding: 20px; background: rgba(14,10,8,.92); }
+.b3-lost b { font: 700 1.2rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; }
+@media (max-width: 760px) {
+  .b3-btn span { display: none; }
+  .b3-btn { padding: 8px 11px; }
+}
+@media (max-width: 760px) { .bs-hud:has(.hud-view) { grid-template-columns: 1fr auto; } }

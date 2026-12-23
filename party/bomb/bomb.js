@@ -68,6 +68,11 @@
   const plug = {};           // "bomb:i" -> plug picked on a patch panel
   let manualKey = "", tab = "casing", bombKey = "";
   const modHtml = [];
+  // The optional 3D bomb (bomb3d.js) for whoever sees the bomb: off by default, the 3D button in the HUD turns it on.
+  let view3d = null, view3dLoading = null;
+  const KEY3D = "ace-bomb-3d";
+  const want3d = () => { try { return localStorage.getItem(KEY3D) === "1"; } catch { return false; } };
+  const canGL = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } })();
 
   // ---- The bomb ------------------------------------------------------------------------------------
   function casingStrip(c) {
@@ -219,14 +224,16 @@
   function drawBomb(s, iDefuse) {
     const b = s.bomb, c = s.clock;
     const wrap = $("bombWrap");
-    const key = String(c.id) + ":" + s.round;
+    // phones get two columns and scroll down the bomb; wider screens fit the whole casing in the window
+    const narrow = window.innerWidth < 640;
+    const key = String(c.id) + ":" + s.round + (narrow ? ":n" : "");
     if (bombKey !== key || !wrap.firstChild) {
       bombKey = key;
       modHtml.length = 0;
       const slots = b.mods.length + 1 + (b.vent ? 1 : 0);
       const rows = slots <= 3 ? 1 : slots <= 10 ? 2 : 3;
-      const cols = Math.ceil(slots / rows);
-      wrap.innerHTML = `<div class="bs-bomb casing-${esc(b.casing.casing)} ${b.casing.antenna ? "has-antenna" : ""}" style="--cols:${cols}">
+      const cols = narrow ? Math.min(2, slots) : Math.ceil(slots / rows);
+      wrap.innerHTML = `<div class="bs-bomb casing-${esc(b.casing.casing)} ${b.casing.antenna ? "has-antenna" : ""} ${narrow ? "narrow" : ""}" style="--cols:${cols}">
           ${b.casing.antenna ? '<div class="antenna-rod" aria-hidden="true"></div>' : ""}
           ${casingStrip(b.casing)}
           <div class="bs-grid" id="bsGrid"></div>
@@ -374,7 +381,8 @@
     $("hud").innerHTML = `<div class="hud-role role-${s.role}"><b>${roleText}</b><small>${roleSub}</small></div>
       <div class="hud-clock ${c && c.left < 30 && c.running ? "low" : ""}"><span data-clock>${c ? fmt(c.left) : "--"}</span></div>
       <div class="hud-strikes">${c ? Array.from({ length: c.maxStrikes }, (_, k) => `<i class="strike ${k < c.strikes ? "on" : ""}">✕</i>`).join("") : ""}</div>
-      <div class="hud-done">${c ? `<b>${c.solved}</b>/${c.mods} done` : ""}${c && c.vent ? '<span class="hud-alarm">VENT ALARM</span>' : ""}</div>`;
+      <div class="hud-done">${c ? `<b>${c.solved}</b>/${c.mods} done` : ""}${c && c.vent ? '<span class="hud-alarm">VENT ALARM</span>' : ""}</div>
+      ${canGL && s.bomb && s.role !== "expert" ? `<button type="button" class="hud-view" data-view3d aria-pressed="${want3d()}" title="${want3d() ? "Back to the flat bomb" : "See the bomb as a 3D object you can turn over"}">${want3d() ? "2D bomb" : "3D bomb"}</button>` : ""}`;
   }
 
   function drawOverlay(s) {
@@ -430,6 +438,41 @@
       </div></div>`;
   }
 
+  // ---- The 3D bomb ----------------------------------------------------------------------------------
+  function sync3d(s, on) {
+    let box = $("bomb3d");
+    if (!on) {
+      if (view3d) { view3d.unmount(); view3d = null; }
+      if (box) box.hidden = true;
+      return;
+    }
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bomb3d"; box.className = "bs-3d";
+      $("bombWrap").after(box);
+    }
+    box.hidden = false;
+    if (view3d) { view3d.update(s); fitSoon(); return; }
+    if (view3dLoading) return;
+    view3dLoading = import("./bomb3d.js?v=20261224d").then(m => {
+      if (!want3d() || !last || !last.bomb) return;
+      view3d = m.mount({
+        root: box, sound, pics: { RUNES, COLOUR, wavePath },
+        send: msg => send(msg),
+        clock: () => {
+          const c = last && last.clock;
+          const left = !c ? 0 : running ? Math.max(0, (deadline - performance.now()) / 1000) : c.left;
+          return { text: fmt(left), low: running && left < 30 };
+        },
+        ventLeft: () => Math.max(0, (ventDeadline - performance.now()) / 1000),
+      });
+      if (!view3d) { try { localStorage.setItem(KEY3D, "0"); } catch { /* ignore */ } render(last, api); return; }
+      try { if (localStorage.getItem("ace-bomb-debug")) window.__b3 = view3d; } catch { /* no storage */ }
+      render(last, api);
+    }).catch(e => { console.error(e); try { localStorage.setItem(KEY3D, "0"); } catch { /* ignore */ } if (last) render(last, api); })
+      .finally(() => { view3dLoading = null; });
+  }
+
   // ---- Fit the bomb to the window --------------------------------------------------------------------
   let fitFrame = 0;
   function fitSoon() { if (!fitFrame) fitFrame = requestAnimationFrame(fit); }
@@ -441,13 +484,16 @@
       const top = wrap.getBoundingClientRect().top;
       const availH = window.innerHeight - Math.max(0, top) - 12;
       const availW = wrap.clientWidth - 4;
-      const z = Math.max(0.35, Math.min(1.35, availH / bomb.offsetHeight, availW / bomb.offsetWidth));
+      const z = bomb.classList.contains("narrow") ? Math.max(0.5, Math.min(1.2, availW / bomb.offsetWidth))
+        : Math.max(0.35, Math.min(1.35, availH / bomb.offsetHeight, availW / bomb.offsetWidth));
       bomb.style.zoom = z.toFixed(3);
     }
+    const b3 = $("bomb3d");
+    if (b3 && !b3.hidden) b3.style.height = Math.max(300, window.innerHeight - (b3.getBoundingClientRect().top + window.scrollY) - 12) + "px";
     const man = $("manual");
     if (man && !man.hidden) man.style.height = Math.max(260, window.innerHeight - man.getBoundingClientRect().top - 12) + "px";
   }
-  window.addEventListener("resize", fitSoon);
+  window.addEventListener("resize", () => { if (last && last.bomb && !$("bombWrap").hidden && (window.innerWidth < 640) !== !!document.querySelector(".bs-bomb.narrow")) render(last, api); fitSoon(); });
 
   // ---- Clock --------------------------------------------------------------------------------------------
   function clockLoop() {
@@ -480,6 +526,11 @@
 
   document.addEventListener("click", e => {
     const t = e.target;
+    if (t.closest("[data-view3d]")) {
+      try { localStorage.setItem(KEY3D, want3d() ? "0" : "1"); } catch { /* private mode */ }
+      if (last) render(last, api);
+      return;
+    }
     const tabBtn = t.closest(".man-tab");
     if (tabBtn) { showTab(tabBtn.dataset.tab); return; }
     const act = t.closest("[data-act]");
@@ -576,6 +627,7 @@
       $("lobbyArt").hidden = false;
       ["hud", "bombWrap", "manual", "summary"].forEach(id => { $(id).hidden = true; });
       $("overlay").hidden = true;
+      sync3d(s, false);
       drawLobby();
       return;
     }
@@ -588,6 +640,7 @@
     if (c && c.vent && !prevVent && s.phase === "live") sound("buzz");
 
     if (s.over) {
+      sync3d(s, false);
       a.status("MISSION OVER", `${s.history.filter(h => h.ok).length} of ${s.history.length} bombs defused`, s.teamWin ? "win" : "bad");
       ["hud", "bombWrap", "manual"].forEach(id => { $(id).hidden = true; });
       $("overlay").hidden = true;
@@ -603,9 +656,11 @@
     drawHud(s);
     const showBomb = !!s.bomb && (s.role !== "expert" || s.phase === "result");
     const showManual = !!s.manual && s.role === "expert" && s.phase !== "result";
-    $("bombWrap").hidden = !showBomb;
+    const use3d = showBomb && canGL && want3d();
+    $("bombWrap").hidden = !showBomb || use3d;
     $("manual").hidden = !showManual;
-    if (showBomb) drawBomb(s, s.role === "defuser" && s.phase === "live");
+    if (showBomb && !use3d) drawBomb(s, s.role === "defuser" && s.phase === "live");
+    sync3d(s, use3d);
     if (showManual) drawManual(s);
     document.body.classList.toggle("bs-defuser", s.role === "defuser");
     drawOverlay(s);
