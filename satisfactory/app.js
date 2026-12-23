@@ -384,9 +384,8 @@
       window.AceSat3D = v3; history.replaceState(null, "", "#3d");
     } catch (e) { host.hidden = true; document.body.classList.remove("in3d"); console.error(e); alert("The 3D view couldn't start in this browser."); }
   }
-  $("go3d").onclick = open3d;
-  map.on("dblclick", (e) => { map.setView(e.latlng, map.getZoom(), { animate: false }); open3d(); });
-  map.doubleClickZoom.disable();
+  // 3D view switched off (person, Dec 23: "too gimmicky"); open3d() and satisfactory/3d/ stay in the repo
+  if ($("go3d")) $("go3d").onclick = open3d;
 
   render();
   // ---------------- blueprints: link to the library, and "Will it fit?" (?fit=<name>) ----------------
@@ -402,6 +401,6 @@
     add("../shared/vendor/satisfactory-file-parser.min.js").then(() => add("blueprints/analyze.js")).then(() => add("blueprints/fit.js")).catch(() => {});
   }
 
-  load().then(() => { if (location.hash === "#3d") open3d(); });
+  load();
   setInterval(load, POLL);
 })();
