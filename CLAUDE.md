@@ -87,7 +87,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   graphics-lost message), `world.js` level -> merged three.js geometry + the blind's echo shader, `bake.js` lamp light
   baked into vertices (soft shadows, corner shading; only 6 live lights near the camera, dark zones switch a bake
   channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` the model of every level
-  thing (doors, panels, signs, lamps...), `decor.js` pipes/trays/boxes on the walls, `propkit.js` their modelling
+  thing (doors, panels, signs, lamps...), `decor.js` pipes/trays/boxes on the walls, `character.js` the blocky player characters (Roblox-style, own design: Hangout `Avatar` subclass, same bone names so hand signals fit; shades/muffs/neckerchief per role), `propkit.js` their modelling
   helpers (bevelled boxes, lathe, merge per material), `view.html` free-camera level viewer for building
   (`?level=&role=&at=c,r&yaw=`), `ui/` the interface (`settings.js` one settings store + "senseless-settings" event,
   `input.js` key rebinding translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start

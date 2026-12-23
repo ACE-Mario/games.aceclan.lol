@@ -9,7 +9,8 @@
 //          people talking get a ring.
 //   mute:  full picture and sound; the microphone is never opened.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
-import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
+import { STYLES } from "../../hangout/avatar.js?v=20261209d";
+import { Avatar } from "./character.js?v=20261224r";
 import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
 import { makeSounds, SOUNDS } from "./sounds.js?v=20261224a";
@@ -548,7 +549,8 @@ export function mount({ root, api }) {
   function lookFor(id, r) {
     const h = hash(id);
     return { style: STYLES[h % STYLES.length].id, body: (ROLE[r] || {}).color || "#888888", accent: "#f4f1ea",
-      skin: ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524"][(h >> 5) % 5], hat: "none", face: "natural" };
+      skin: ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524"][(h >> 5) % 5], hat: "none", face: "natural",
+      role: r, pants: ["#3c5a8c", "#4a4f5c", "#5b4a3a", "#2f6b5a"][(h >> 9) % 4] };
   }
   let mine = null;
   function syncAvatars() {
@@ -577,7 +579,7 @@ export function mount({ root, api }) {
     const em = echoAvatars.mat || (echoAvatars.mat = echoMaterial(false, 1.2));
     const fix = av => av && av.group.traverse(o => {
       if (o.isMesh && !o.userData.echoed && o !== av.blob && o !== av.ring) { o.userData.echoed = true; o.material = em; }
-      if (o === av.blob || o === av.ring || o.isSprite) o.visible = false;
+      if (o === av.blob || o === av.ring || o.isSprite || o.userData.face) o.visible = false;
     });
     fix(mine);
     for (const o of people.values()) fix(o.av);
