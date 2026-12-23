@@ -40,7 +40,8 @@ Casino.register("roulette", {
         </div>
         <div class="rl-board-wrap">
           <div class="rl-board"></div>
-          <div class="hist rl-hist"></div>
+          <div class="rl-track" aria-label="Racetrack: called bets"></div>
+          <div class="rl-foot"><div class="hist rl-hist"></div><div class="rl-stats"></div></div>
         </div>
       </div>`;
     const spin = root.stage.querySelector(".rl-spin");
@@ -61,6 +62,38 @@ Casino.register("roulette", {
       .forEach(([k, t], i) => { html += `<div class="cell out" data-k="${k}" style="grid-row:5;grid-column:${2 + i * 2}/span 2">${t}</div>`; });
     board.innerHTML = html + `<div class="layer"></div>`;
     const layer = board.querySelector(".layer");
+
+    // ---- Racetrack: the wheel's order laid out as an oval. A number = it and two pockets either side
+    // (five chips); the bands = the called bets (Tiers 6 chips, Orphelins 5, Voisins 9, Jeu zéro 4).
+    const TOP = [10, 23, 8, 30, 11, 36, 13, 27, 6, 34, 17, 25, 2, 21, 4, 19, 15, 32], BOTTOM = [24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+    const CALLED = {
+      tiers: { name: "Tiers", chips: 6, nums: [27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33] },
+      orphelins: { name: "Orphelins", chips: 5, nums: [1, 20, 14, 31, 9, 17, 34, 6] },
+      voisins: { name: "Voisins", chips: 9, nums: [22, 18, 29, 7, 28, 12, 35, 3, 26, 0, 32, 15, 19, 4, 21, 2, 25] },
+      zero: { name: "Zéro", chips: 4, nums: [12, 35, 3, 26, 0, 32, 15] },
+    };
+    const track = root.stage.querySelector(".rl-track");
+    const tn = n => `<button type="button" class="tn ${colour(n)}" data-nb="${n}">${n}</button>`;
+    track.innerHTML = `<div class="cap l">${tn(5)}</div><div class="row top">${TOP.map(tn).join("")}</div>
+      <div class="band">${["tiers", "orphelins", "voisins", "zero"].map(k => `<button type="button" class="call ${k}" data-call="${k}">${CALLED[k].name}<small>${CALLED[k].chips} chips</small></button>`).join("")}</div>
+      <div class="row bottom">${BOTTOM.map(tn).join("")}</div><div class="cap r">${tn(0)}</div>`;
+    const nbOf = n => { const i = WHEEL.indexOf(n); return [-2, -1, 0, 1, 2].map(d => WHEEL[(i + d + N) % N]); };
+    const lightTrack = nums => {
+      clearHot();
+      nums.forEach(n => { board.querySelector(`[data-n="${n}"]`)?.classList.add("hot"); track.querySelector(`[data-nb="${n}"]`)?.classList.add("hot"); });
+    };
+    const clearHot = () => root.stage.querySelectorAll(".hot").forEach(c => c.classList.remove("hot"));
+    track.addEventListener("mouseover", e => {
+      const b = e.target.closest("[data-nb], [data-call]");
+      if (b) lightTrack(b.dataset.call ? CALLED[b.dataset.call].nums : nbOf(Number(b.dataset.nb)));
+    });
+    track.addEventListener("mouseleave", clearHot);
+    track.addEventListener("click", e => {
+      const b = e.target.closest("[data-nb], [data-call]");
+      if (!b) return;
+      ctx.toss(b);
+      ctx.send("announce", { bet: b.dataset.call || "nb:" + b.dataset.nb, amount: ctx.chip });
+    });
 
     const key = nums => "n:" + [...nums].sort((a, b) => a - b).join("-");
     function betAt(cell, e) {
@@ -177,7 +210,28 @@ Casino.register("roulette", {
       } else lastBox.hidden = true;
       root.stage.querySelector(".rl-hist").innerHTML = `<small class="muted">Last spins</small>` +
         s.history.map(h => `<span class="h ${h.colour}">${h.n}</span>`).join("");
+      drawStats(s.spins || []);
       Casino.drawBets(layer, s, ctx, place);
+    }
+    // The marquee board: how the last spins (up to 200) have fallen, and the hot and cold numbers.
+    let statsKey = "";
+    function drawStats(spins) {
+      const key = spins.length + ":" + spins[spins.length - 1];
+      if (key === statsKey) return;
+      statsKey = key;
+      const box = root.stage.querySelector(".rl-stats");
+      const n = spins.length;
+      if (!n) { box.innerHTML = ""; return; }
+      const pc = f => Math.round(spins.filter(f).length / n * 100);
+      const red = pc(x => REDS.has(x)), zero = pc(x => x === 0), black = 100 - red - zero;
+      const counts = Array(37).fill(0);
+      spins.forEach(x => counts[x]++);
+      const byCount = [...counts.keys()].sort((a, b) => counts[b] - counts[a] || a - b);
+      const ball = x => `<span class="h ${colour(x)}" title="${counts[x]} of the last ${n}">${x}</span>`;
+      box.innerHTML = `<div class="split" title="Red / zero / black, last ${n} spins"><i class="red" style="flex:${red}">${red}%</i><i class="green" style="flex:${Math.max(zero, 4)}">${zero}%</i><i class="black" style="flex:${black}">${black}%</i></div>
+        <div class="pairs"><span>Odd ${pc(x => x && x % 2)}%</span><span>Even ${pc(x => x && !(x % 2))}%</span><span>1-18 ${pc(x => x && x <= 18)}%</span><span>19-36 ${pc(x => x >= 19)}%</span></div>
+        ${n >= 20 ? `<div class="hc"><small>Hot</small>${byCount.slice(0, 4).map(ball).join("")}<small>Cold</small>${byCount.slice(-4).reverse().map(ball).join("")}</div>` : ""}
+        <small class="muted">last ${n} spins</small>`;
     }
     return { render, leave: () => { window.removeEventListener("resize", onResize); } };
   },
