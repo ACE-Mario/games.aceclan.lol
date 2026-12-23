@@ -12,7 +12,9 @@ Casino.register("blackjack", {
           <svg class="bj-arc" viewBox="0 0 1000 400" aria-hidden="true"><path id="bjArc" d="M230 64 Q500 250 770 64" fill="none"/>
             <text><textPath href="#bjArc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
             <path id="bjArc2" d="M300 116 Q500 258 700 116" fill="none"/>
-            <text class="small"><textPath href="#bjArc2" startOffset="50%" text-anchor="middle">DEALER STANDS ON ALL 17s</textPath></text></svg>
+            <text class="small"><textPath href="#bjArc2" startOffset="50%" text-anchor="middle">DEALER STANDS ON ALL 17s</textPath></text>
+            <path id="bjArc3" d="M350 156 Q500 262 650 156" fill="none"/>
+            <text class="small"><textPath href="#bjArc3" startOffset="50%" text-anchor="middle">INSURANCE PAYS 2 TO 1</textPath></text></svg>
           <div class="bj-seats"></div>
         </div>
       </div>`;
@@ -42,7 +44,11 @@ Casino.register("blackjack", {
         <button class="btn green big" data-a="hit" type="button">Hit</button>
         <button class="btn red big" data-a="stand" type="button">Stand</button>
         <button class="btn blue" data-a="double" type="button">Double</button>
-        <button class="btn blue" data-a="split" type="button">Split</button></div>
+        <button class="btn blue" data-a="split" type="button">Split</button>
+        <button class="btn ghost" data-a="surrender" type="button" title="Give up this hand and get half your bet back">Surrender</button></div>
+      <div class="group ins-ui">
+        <button class="btn green big" data-a="insure" type="button">Insurance</button>
+        <button class="btn ghost" data-a="noinsure" type="button">No thanks</button></div>
       <p class="hint"></p>
       <div class="group"><button class="btn ghost" data-a="leave" type="button">Stand up</button></div>`;
     const t = ctx.timer(root.dock.querySelector(".tmr"));
@@ -88,7 +94,8 @@ Casino.register("blackjack", {
         el.classList.toggle("turn", !!(s.turn && s.turn[0] === i && s.phase === "play"));
         el.classList.toggle("away", !!p.away);
         const plate = el.querySelector(".plate");
-        plate.innerHTML = p.id ? `<b>${ctx.esc(p.name)}</b>${p.ready && betting ? '<small class="ok">Ready</small>' : ""}`
+        const ins = p.ins && p.ins.amount ? `<small class="ins ${p.ins.result || ""}">Insured ${ctx.money(p.ins.amount)}${p.ins.result === "won" ? " · paid" : p.ins.result === "lost" ? " · lost" : ""}</small>` : "";
+        plate.innerHTML = p.id ? `<b>${ctx.esc(p.name)}</b>${p.ready && betting ? '<small class="ok">Ready</small>' : ""}${ins}`
           : (me == null ? `<button class="sit btn ghost" type="button">Sit here</button>` : "");
         const spot = el.querySelector(".spot");
         spot.innerHTML = "";
@@ -105,9 +112,9 @@ Casino.register("blackjack", {
           drawCards(hEl.querySelector(".cards"), h.cards, pp && pp.hands[k] && pp.hands[k].cards, 58);
           hEl.querySelector(".tot").textContent = (h.soft && h.total < 21 ? "soft " : "") + h.total;
           hEl.classList.toggle("active", !!(s.turn && s.turn[0] === i && s.turn[1] === k && s.phase === "play"));
-          const res = { win: "Win", blackjack: "Blackjack!", push: "Push", lose: "Lose", bust: "Bust" }[h.result] || "";
+          const res = { win: "Win", blackjack: "Blackjack!", push: "Push", lose: "Lose", bust: "Bust", surrender: "Surrendered" }[h.result] || "";
           const rEl = hEl.querySelector(".res");
-          rEl.textContent = h.result === "blackjack" || h.result === "bust" || s.phase === "done" ? res : "";
+          rEl.textContent = h.result === "blackjack" || h.result === "bust" || h.result === "surrender" || s.phase === "done" ? res : "";
           rEl.className = "res " + (h.result || "");
           hEl.classList.toggle("doubled", h.doubled);
         });
@@ -115,6 +122,13 @@ Casino.register("blackjack", {
       // Dock
       root.dock.querySelector(".bet-ui").hidden = me == null || !betting;
       root.dock.querySelector(".play-ui").hidden = !myTurn;
+      const offer = s.insure && !s.insure.decided;
+      root.dock.querySelector(".ins-ui").hidden = !offer;
+      if (offer) {
+        $d("insure").textContent = s.insure.evenMoney ? `Even money` : `Insurance ${ctx.money(s.insure.cost)}`;
+        $d("insure").disabled = !s.insure.cost || s.insure.cost > s.balance;
+        $d("insure").title = s.insure.evenMoney ? "Take a sure 1 to 1 on your blackjack now" : "Pays 2 to 1 if the dealer has blackjack";
+      }
       $d("leave").hidden = me == null;
       rack.draw(s.balance);
       if (me != null) {
@@ -126,25 +140,35 @@ Casino.register("blackjack", {
         $d("deal").textContent = mine.ready ? "Waiting…" : "Deal";
         $d("double").hidden = !s.can.double;
         $d("split").hidden = !s.can.split;
+        $d("surrender").hidden = !s.can.surrender;
       }
       const turnName = s.turn ? s.seats[s.turn[0]].name : "";
       const hint = root.dock.querySelector(".hint");
       hint.textContent = me == null ? "Pick an empty seat to play. Everyone else can watch."
+        : offer ? (s.insure.evenMoney ? "You have blackjack. Take even money (1 to 1, guaranteed) or play on for 3 to 2?"
+          : `The dealer shows an ace. Insurance costs half your bet and pays 2 to 1 if they have blackjack.`)
+        : s.phase === "insure" ? "Waiting for the table to decide on insurance…"
         : betting && !s.seats[me].bet ? "Click your circle (or a chip, then your circle) to bet." : !myTurn && s.phase === "play" ? `${turnName} is playing…` : "";
-      t.set(s.phase === "bets" || s.phase === "play" ? s.left : null, s.duration);
-      status.textContent = { open: "Place your bets", bets: "Place your bets", play: myTurn ? "Your move" : `${turnName}'s turn`,
+      t.set(s.phase === "bets" || s.phase === "play" || s.phase === "insure" ? s.left : null, s.duration);
+      status.textContent = { open: "Place your bets", bets: "Place your bets", insure: "Insurance?", play: myTurn ? "Your move" : `${turnName}'s turn`,
         dealer: "Dealer's turn", done: "Next hand coming up" }[s.phase] || "";
       ctx.holdBalance(s.phase === "dealer");
       if (s.phase === "done" && poppedFor !== s.round && me != null && s.seats[me].hands.length) {
         poppedFor = s.round;
         const hs = s.seats[me].hands;
-        const net = hs.reduce((a, h) => a + h.paid - h.bet, 0);
-        if (hs.some(h => h.result === "blackjack")) ctx.pop("Blackjack!", "+" + ctx.money(net), "big");
+        let net = hs.reduce((a, h) => a + h.paid - h.bet, 0);
+        const ins = s.seats[me].ins;
+        const insNet = ins && ins.amount ? (ins.result === "won" ? ins.amount * 2 : -ins.amount) : 0;
+        net += insNet;
+        if (hs.some(h => h.result === "blackjack")) ctx.pop("Blackjack!", (net >= 0 ? "+" : "") + ctx.money(net), "big");
+        else if (insNet > 0) ctx.pop(net >= 0 ? "Insurance pays" : ctx.money(net), net >= 0 ? "Saved by insurance" : "Insurance paid", net >= 0);
+        else if (hs.every(h => h.result === "surrender")) ctx.pop(ctx.money(net), "Surrendered", false);
         else if (net > 0) ctx.pop("+" + ctx.money(net), "You win", true);
         else if (net < 0) ctx.pop(ctx.money(net), hs.every(h => h.result === "bust") ? "Bust" : "Dealer wins", false);
         else ctx.pop("Push", "Money back", true);
       }
       if (myTurn && !(prev && prev.turn && prev.phase === "play" && prev.turn[0] === me)) ctx.FX.sound("ding");
+      if (offer && !(prev && prev.insure && !prev.insure.decided)) ctx.FX.sound("ding");
     }
     return { render, leave: () => last && last.mySeat != null && ctx.send("leave") };
   },

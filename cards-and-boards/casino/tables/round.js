@@ -58,7 +58,16 @@ window.Casino.roundUI = (root, ctx, opts) => {
   return { render, status };
 };
 
+// Where `el` sits inside `ref`, in ref's own (unscaled) px: the stage is scaled down to fit small windows
+// (casino.js fitNow), and getBoundingClientRect measures after that scale while the chips layer is drawn before it.
+window.Casino.rect = (el, ref) => {
+  const br = ref.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const k = br.width ? ref.offsetWidth / br.width : 1;
+  return { l: (r.left - br.left) * k, t: (r.top - br.top) * k, w: r.width * k, h: r.height * k };
+};
+
 // Draw the chips everyone has on the table: yours on top, everyone else's a little dimmer and offset.
+// place(key) -> [x, y] (css lengths) or [x, y, extra class] (e.g. "sm" for small chips), or null for nowhere.
 window.Casino.drawBets = (layer, s, ctx, place) => {
   "use strict";
   layer.innerHTML = "";
@@ -70,11 +79,11 @@ window.Casino.drawBets = (layer, s, ctx, place) => {
   const wins = new Set(s.phase === "result" && s.myResult ? s.myResult.wins : []);
   for (const [k, v] of Object.entries(others)) {
     const at = place(k);
-    if (at) ctx.stack(layer, v, `calc(${at[0]} + 10px)`, `calc(${at[1]} - 8px)`, "others");
+    if (at) ctx.stack(layer, v, `calc(${at[0]} + 10px)`, `calc(${at[1]} - 8px)`, "others " + (at[2] || ""));
   }
   const mine = s.phase === "result" ? {} : (s.mine || {});
   for (const [k, v] of Object.entries(mine)) {
     const at = place(k);
-    if (at) ctx.stack(layer, v, at[0], at[1], wins.has(k) ? "win" : "");
+    if (at) ctx.stack(layer, v, at[0], at[1], (wins.has(k) ? "win " : "") + (at[2] || ""));
   }
 };
