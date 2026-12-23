@@ -89,10 +89,14 @@ export default {
     const HEMI = mobile ? 1.5 : 1.0;
     const hemi = kit.light({ type: "hemi", color: "#ffdcb8", ground: "#2a1810", intensity: HEMI });
     kit.light({ type: "sun", color: "#ffd6a0", intensity: 0.45, x: -6, y: 18, z: 10, target: [0, 0, -4], shadow: true, shadowSize: 18 });
-    const wallGlow = kit.light({ type: "point", color: "#7048e8", intensity: 12, distance: 16, x: 0, y: 4, z: -D / 2 + 3, important: true });
-    kit.light({ type: "point", color: "#ffe2bc", intensity: 7, distance: 12, x: DESK.x + 1, y: 4.2, z: DESK.z + 1.5 });
-    kit.light({ type: "point", color: "#ffe2bc", intensity: 12, distance: 14, x: 3.5, y: 4.5, z: -4, important: true });
-    const houseLamp = kit.light({ type: "point", color: "#ffc78a", intensity: 7, distance: 18, x: 0, y: 7, z: 8.5 });
+    // The room's two live lights (STYLE.md): the LED wall's spill, which takes each show's colour, and the stage wash,
+    // which slowly takes the lighting mood's colour. Everything else is a baked lamp with a fitting you can see.
+    const wallGlow = kit.light({ type: "point", color: "#7048e8", intensity: 12, distance: 16, x: 0, y: 4, z: -D / 2 + 3, important: true, live: true });
+    const wash = kit.light({ type: "point", color: "#9775fa", intensity: mobile ? 8 : 11, distance: 15, decay: 1.4, x: CENTRE.x + 1.5, y: 6.5, z: CENTRE.z + 1, important: true, live: true });
+    // Warm key lights: two fresnels on the rig's front bar (drawn with the rig below), one on the host desk, one on the
+    // podiums
+    const KEYS = [{ x: -6.4, aim: [DESK.x, 1, DESK.z] }, { x: 6.4, aim: [5.6, 1, -5.6] }];
+    for (const k of KEYS) kit.lamp({ x: k.x, y: TRUSS_Y - 0.7, z: TRUSS_FRONT, color: "#ffe2bc", intensity: 46, distance: 16, decay: 1.2, cone: { target: k.aim, angle: 0.42, penumbra: 0.7 } });
 
     const hall = kit.engine.hasArea && kit.engine.hasArea("hallway") ? "hallway" : "lounge";
     kit.door({ to: hall, id: "studio.main", x: 0, z: D / 2, facing: Math.PI, color: "#a78bfa" });
@@ -101,12 +105,12 @@ export default {
     // An ON AIR sign over the door:
     // lit a steady red while a show is on (no blinking), dark when it's off
     let airOn = false;
+    kit.rbox({ x: 0, y: 4.6 - 0.45, z: D / 2 - 0.13, w: 2.7, h: 0.9, d: 0.22, r: 0.07, color: "#2a1e18", shadow: false });   // the lightbox it sits in
     const onAir = kit.canvas({ w: 2.4, h: 0.7, px: 600, transparent: true, x: 0, y: 4.6, z: D / 2 - 0.25, ry: Math.PI, draw: (g, w, h) => {
       g.fillStyle = airOn ? "#b3121f" : "#1a0d10";
       g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 30); g.fill();
-      g.lineWidth = 6; g.strokeStyle = airOn ? "#ff8787" : "#3a1b20"; g.stroke();
+      g.lineWidth = 6; g.strokeStyle = airOn ? "#e8666a" : "#3a1b20"; g.stroke();
       g.font = "700 120px Rajdhani, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      if (airOn) { g.shadowColor = "#ffc9c9"; g.shadowBlur = 16; }
       g.fillStyle = airOn ? "#fff5f5" : "#4a2a30";
       g.fillText(airOn ? "ON AIR" : "OFF AIR", w / 2, h / 2 + 4);
     } });
@@ -121,10 +125,9 @@ export default {
       return m;
     };
     let floorMood = MOODS.idle;
-    // the stage: a dark polished deck with a brass edge, the LED floor drawn over it
-    const deck = new THREE.Mesh(new THREE.CircleGeometry(8.3, 72), new THREE.MeshStandardMaterial({ color: "#2a1912", roughness: 0.5, metalness: 0.05 }));
-    deck.rotation.x = -Math.PI / 2;
-    deck.position.set(CENTRE.x + 1.5, 0.006, CENTRE.z + 0.6);
+    // the stage: a low matte deck with a soft rounded edge, the LED floor drawn over it
+    const deck = new THREE.Mesh(kit.pk.lathe([[0, 0], [8.24, 0], [8.3, 0.012], [8.26, 0.024], [0, 0.024]], 72), SET.matte(kit, "#3a2418", { roughness: 0.82 }));
+    deck.position.set(CENTRE.x + 1.5, -0.016, CENTRE.z + 0.6);
     deck.receiveShadow = true;
     kit.add(deck);
     const stageFloor = kit.canvas({ w: 17, h: 17, px: mobile ? 512 : 1024, x: CENTRE.x + 1.5, y: 0, z: CENTRE.z + 0.6, draw: (g, w, h, t) => drawFloor(g, w, h, t, floorMood) });
@@ -133,15 +136,19 @@ export default {
     stageFloor.mesh.material.transparent = true;
     stageFloor.mesh.material.depthWrite = false;
     if (EXPORT) stageFloor.mesh.userData.aceSkip = true;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.05, 6, 96), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.05, 8, 96), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(CENTRE.x + 1.5, 0.03, CENTRE.z + 0.6);
     kit.add(ring);
     ledMats.push(ring.material);
 
     // ---- The LED wall ------------------------------------------------------------------------------------------------
-    kit.box({ x: 0, z: WALL.z - 0.22, y: WALL.y - WALL.h / 2 - 0.35, w: WALL.w + 0.7, d: 0.3, h: WALL.h + 0.7, color: "#141010" });
-    for (const sx of [-1, 1]) kit.box({ x: sx * (WALL.w / 2 + 0.5), z: WALL.z - 0.1, y: 0, w: 0.3, d: 0.5, h: WALL.y + WALL.h / 2 + 0.35, material: kit.mat(SET.C.walnut, { roughness: 0.7 }) });
+    // the LED wall in a chunky rounded bezel, on two thick walnut legs with feet
+    kit.rbox({ x: 0, z: WALL.z - 0.24, y: WALL.y - WALL.h / 2 - 0.38, w: WALL.w + 0.8, d: 0.34, h: WALL.h + 0.76, r: 0.1, color: "#1e1814" });
+    kit.model({ x: 0, z: WALL.z - 0.1, parts: [-1, 1].flatMap(sx => [
+      { x: sx * (WALL.w / 2 + 0.55), y: 0, z: 0, w: 0.4, h: WALL.y + WALL.h / 2 + 0.4, d: 0.56, r: 0.08, color: SET.C.walnut },
+      { x: sx * (WALL.w / 2 + 0.55), y: 0, z: 0.05, w: 0.62, h: 0.3, d: 0.8, r: 0.08, color: SET.C.walnutDark },
+    ]) });
     led(WALL.w + 0.7, 0.06, 0.06, 0, WALL.y + WALL.h / 2 + 0.35, WALL.z - 0.05);
     led(WALL.w + 0.7, 0.06, 0.06, 0, WALL.y - WALL.h / 2 - 0.35, WALL.z - 0.05);
     const ui = { me: me().id, zones: [], hover: null, since: 0, name: pid => nameOf(pid), hostName: () => hostName(), clockLeft: v => clockLeft(v) };
@@ -150,22 +157,26 @@ export default {
     const wall = kit.canvas({ w: WALL.w, h: WALL.h, px: PX, x: 0, y: WALL.y, z: WALL.z, draw: (g, w, h, t) => drawWall(g, w, h, t) });
     wall.mesh.material.toneMapped = true;                    // bright tiles stay readable instead of blooming out
     if (EXPORT) { wall.t = 2; wall.redraw(); }
-    // over the wall, in front of its frame (the frame's top is at 9.23 m, the ceiling at 10 m)
-    kit.neon({ text: "ACE STUDIO", color: "#b197fc", x: 0, y: 9.6, z: WALL.z + 0.08, w: 4.2, h: 0.62, size: 150, intensity: 4, distance: 8 });
+    // over the wall, in front of its frame (the frame's top is at 9.23 m, the ceiling at 10 m): a lit sign box, not a neon
+    // tube (no glow halo), its light baked onto the valance round it
+    kit.rbox({ x: 0, y: 9.6 - 0.38, z: WALL.z + 0.02, w: 4.5, h: 0.76, d: 0.18, r: 0.07, color: "#2a1e18", shadow: false });
+    kit.text({ text: "ACE STUDIO", x: 0, y: 9.6, z: WALL.z + 0.115, w: 4.2, h: 0.62, size: 150, color: "#d6ccff", lit: true });
+    kit.lamp({ x: 0, y: 9.4, z: WALL.z + 0.7, color: "#b197fc", intensity: 3, distance: 5, decay: 1.6 });
 
     // The side screens: everyone's scores on the left, the host's line on the right
     const sideL = kit.canvas({ w: 5.2, h: 2.9, px: 760, x: -11.6, y: 4.6, z: -10.6, ry: 0.55, draw: (g, w, h) => drawScores(g, w, h) });
     const sideR = kit.canvas({ w: 5.2, h: 2.9, px: 760, x: 11.6, y: 4.6, z: -10.6, ry: -0.55, draw: (g, w, h) => drawHostScreen(g, w, h) });
     for (const s of [sideL, sideR]) {
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 0.2), kit.mat(SET.C.walnutDark, { roughness: 0.7 }));
+      const fr = new THREE.Mesh(SET.rbox(kit, 5.6, 3.3, 0.22, 0.08), SET.matte(kit, SET.C.walnutDark));
       fr.position.copy(s.mesh.position); fr.rotation.y = s.mesh.rotation.y; fr.translateZ(-0.12);
       kit.add(fr);
     }
 
+
     // ---- Truss, moving heads and beams ---------------------------------------------------------------------------------
-    const truss = kit.mat("#2a2422", { metalness: 0.5, roughness: 0.5 });
-    for (const z of [TRUSS_BACK, TRUSS_FRONT]) kit.box({ x: 0, z, y: TRUSS_Y, w: 26, d: 0.35, h: 0.35, material: truss, shadow: false });
-    for (const x of [-12.8, 12.8]) kit.box({ x, z: (TRUSS_BACK + TRUSS_FRONT) / 2, y: TRUSS_Y, w: 0.35, d: TRUSS_FRONT - TRUSS_BACK + 0.35, h: 0.35, material: truss, shadow: false });
+    // The rig: a chunky box truss (rounded chords, cross pieces), with moving heads hanging under it. The heads' bodies
+    // and the truss never move, so they're one baked model; only the lenses and the soft beams take the mood's colours.
+    // (The moving heads used to carry real spot lights; now the stage wash and the beams do that job: STYLE.md.)
     const HEAD_Y = TRUSS_Y - 0.1 - 0.25;                    // the lamp body's centre: it hangs from a clamp under the truss
     const LENS_Y = HEAD_Y - 0.26;
     const heads = [];
@@ -173,30 +184,41 @@ export default {
     const beamGeo = new THREE.ConeGeometry(1.1, 8, 24, 1, true);
     beamGeo.translate(0, -4, 0);
     const headSpots = [-9, -3, 3, 9].map(x => [x, TRUSS_BACK]).concat([-9, -3, 3, 9].map(x => [x, TRUSS_FRONT]));
-    const spotN = mobile ? 2 : 4;
-    const rig = new THREE.Group();                        // the lamp bodies and clamps never move: merged below
-    kit.add(rig);
+    const T = "#3a3432", TH = "#5a524c", HEAD = "#26232a";
+    const rigParts = [];
+    for (const z of [TRUSS_BACK, TRUSS_FRONT]) {
+      for (const dy of [0, 0.3]) for (const dz of [-0.14, 0.14]) rigParts.push({ x: 0, y: TRUSS_Y + dy, z: z + dz, w: 26.3, h: 0.1, d: 0.1, r: 0.03, color: TH });
+      for (let x = -12.5; x <= 12.5; x += 1) rigParts.push({ x, y: TRUSS_Y, z, w: 0.08, h: 0.4, d: 0.36, r: 0.02, color: T });
+    }
+    for (const x of [-12.8, 12.8]) {
+      for (const dy of [0, 0.3]) for (const dx of [-0.14, 0.14]) rigParts.push({ x: x + dx, y: TRUSS_Y + dy, z: (TRUSS_BACK + TRUSS_FRONT) / 2, w: 0.1, h: 0.1, d: TRUSS_FRONT - TRUSS_BACK + 0.4, r: 0.03, color: TH });
+      for (let z = TRUSS_BACK + 1; z < TRUSS_FRONT; z += 1) rigParts.push({ x, y: TRUSS_Y, z, w: 0.36, h: 0.4, d: 0.08, r: 0.02, color: T });
+      rigParts.push({ shape: "cyl", r: 0.03, h: H - TRUSS_Y - 0.4, sides: 8, x, y: TRUSS_Y + 0.4, z: (TRUSS_BACK + TRUSS_FRONT) / 2, color: T });   // hung from the ceiling
+    }
+    headSpots.forEach(([x, z]) => {
+      rigParts.push({ shape: "cyl", r: 0.08, h: 0.14, sides: 12, x, y: HEAD_Y + 0.22, z, color: T });                           // clamp
+      rigParts.push({ x, y: HEAD_Y + 0.12, z, w: 0.7, h: 0.1, d: 0.3, r: 0.04, color: HEAD });                                  // yoke top
+      for (const s of [-1, 1]) rigParts.push({ x: x + s * 0.32, y: HEAD_Y - 0.22, z, w: 0.08, h: 0.38, d: 0.24, r: 0.03, color: HEAD });   // yoke arms
+      rigParts.push({ shape: "lathe", points: [[0.18, -0.24], [0.25, -0.2], [0.27, 0.06], [0.2, 0.12], [0, 0.12]], sides: 18, x, y: HEAD_Y, z, color: HEAD });
+    });
+    // the two warm key-light fresnels (lit above with kit.lamp), tilted at what they light
+    for (const k of KEYS) {
+      rigParts.push({ shape: "cyl", r: 0.08, h: 0.14, sides: 12, x: k.x, y: TRUSS_Y - 0.12, z: TRUSS_FRONT, color: T });
+      rigParts.push({ x: k.x, y: TRUSS_Y - 0.72, z: TRUSS_FRONT, w: 0.36, h: 0.5, d: 0.46, r: 0.06, color: "#2e2a2a", rx: 0.5 });
+    }
+    kit.model({ shadow: false, parts: rigParts });
+    for (const k of KEYS) kit.ball({ x: k.x, y: TRUSS_Y - 0.62, z: TRUSS_FRONT - 0.24, r: 0.13, detail: 2, material: kit.glow("#ffe2bc", 1) });
     headSpots.forEach(([x, z], i) => {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 10), kit.mat("#16161f", { metalness: 0.5 }));
-      body.position.set(x, HEAD_Y, z);
-      rig.add(body);
-      const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), truss);
-      clamp.position.set(x, HEAD_Y + 0.29, z);
-      rig.add(clamp);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
-      lens.rotation.x = Math.PI / 2; lens.position.set(x, LENS_Y, z);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.185, 18), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
+      lens.rotation.x = Math.PI / 2; lens.position.set(x, HEAD_Y - 0.242, z);
       kit.add(lens);
-      const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: "#9775fa", transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending,
+      const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: "#9775fa", transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending,
         depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       beam.position.set(x, LENS_Y, z);
       kit.add(beam);
-      const h = { x, z, beam, lens, phase: i * 0.9, aim: new THREE.Vector3(), spot: null, odd: i % 2 };
-      if (i % 2 === 0 && heads.filter(q => q.spot).length < spotN) {
-        h.spot = kit.light({ type: "spot", color: "#9775fa", intensity: mobile ? 22 : 32, distance: 21, angle: 0.32, penumbra: 0.6, decay: 1.2, x, y: LENS_Y, z, target: [x, 0, z + 3] });
-      }
-      heads.push(h);
+      heads.push({ x, z, beam, lens, phase: i * 0.9, aim: new THREE.Vector3(), odd: i % 2 });
     });
-    SET.mergeStatic(kit, rig);
+
 
     // ---- The podiums ---------------------------------------------------------------------------------------------------
     const podiums = PODIUMS.map(([x, z], i) => podium(kit, x, z, i, led));
@@ -213,8 +235,10 @@ export default {
     if (EXPORT) deskUse.games = ORDER.slice();
 
     // ---- The centrepiece: the wheel (Spin & Solve) or the ACE hologram ---------------------------------------------------
-    kit.cyl({ x: CENTRE.x, z: CENTRE.z, r: DAIS.r, rTop: DAIS.r - 0.08, h: DAIS.h, sides: 48, color: "#22140d", matOpts: { metalness: 0.05, roughness: 0.6 } });
-    const daisRim = new THREE.Mesh(new THREE.TorusGeometry(DAIS.r - 0.02, 0.05, 6, 64), kit.mat(SET.C.brass, { metalness: 0.5, roughness: 0.4 }));
+    kit.model({ x: CENTRE.x, z: CENTRE.z, parts: [{ shape: "lathe", sides: 64, color: "#3a2418", matOpts: { roughness: 0.8 },
+      points: [[0, 0], [DAIS.r, 0], [DAIS.r, DAIS.h - 0.06], [DAIS.r - 0.04, DAIS.h - 0.01], [DAIS.r - 0.1, DAIS.h], [0, DAIS.h]] }] });
+    const daisRim = new THREE.Mesh(new THREE.TorusGeometry(DAIS.r - 0.03, 0.05, 8, 64), SET.matte(kit, SET.C.brass, SET.METAL));
+
     daisRim.rotation.x = -Math.PI / 2; daisRim.position.set(CENTRE.x, DAIS.h - 0.01, CENTRE.z);
     kit.add(daisRim);
     kit.block({ x: CENTRE.x, z: CENTRE.z, w: DAIS.r * 2, d: DAIS.r * 2, h: 4 });        // the set piece on it isn't for climbing
@@ -231,7 +255,15 @@ export default {
         g.userData.blocks = [];
         const solid = (x, z, w, d) => g.userData.blocks.push(kit.block({ x, z, w, d, h: 4 }));
         DRESS[game](kit, g, solid);
-        kit.add(g);
+        // matte like the rest of the set (STYLE.md: no gloss): metal at most a little metallic, nothing shiny
+        g.traverse(o => {
+          const m = o.isMesh && o.material;
+          if (m && m.isMeshStandardMaterial && !m.transparent && !m.map && (m.metalness > 0.35 || m.roughness < 0.55)) {
+            o.material = SET.matte(kit, "#" + m.color.getHexString(), { metalness: Math.min(0.35, m.metalness), roughness: Math.max(0.55, m.roughness) });
+          }
+        });
+        kit.add(SET.moving(g));                                // it comes and goes with its show: never baked
+
         sets[game] = g;
       }
       for (const [k, g] of Object.entries(sets)) {
@@ -932,8 +964,8 @@ export default {
         h.beam.material.color.copy(h.odd ? mix.b : mix.a);
         h.beam.material.opacity = mix.beam;
         h.lens.material.color.copy(h.odd ? mix.b : mix.a);
-        if (h.spot) { h.spot.color.copy(h.odd ? mix.b : mix.a); h.spot.target.position.set(tx, 0, tz); }
       });
+      wash.color.copy(mix.a).lerp(mix.b, 0.4);
       // the crowd and the podiums
       cheer = Math.max(0, cheer - dt * 0.35);
       crowd.tick(t, cheer, mood === "tension");
@@ -948,8 +980,8 @@ export default {
       // the house lights fade (slowly) to where the sound desk set them
       if (Math.abs(house.now - house.want) > 0.002) {
         house.now += (house.want - house.now) * Math.min(1, dt * 0.8);
-        houseLamp && (houseLamp.intensity = 7 * house.now);
       }
+
       hemi.intensity = HEMI * (N.game === "spotlight" ? 0.6 : 1) * house.now;
       // real people in the audience take the place of whoever was sitting there
       occT += dt;
@@ -1001,7 +1033,7 @@ function drawFloor(g, w, h, t, m) {
   g.clearRect(0, 0, w, h);
   const cx = w / 2, cy = h / 2, R = w * 0.48;
   const grd = g.createRadialGradient(cx, cy, 10, cx, cy, R);
-  grd.addColorStop(0, hexA(m.a, 0.24));
+  grd.addColorStop(0, hexA(m.a, 0.14));
   grd.addColorStop(0.7, hexA(m.b, 0.08));
   grd.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = grd;
@@ -1037,18 +1069,20 @@ function podium(kit, x, z, i, led) {
   g.position.set(x, 0, z);
   g.rotation.y = facing;
   const add = (geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; g.add(o); return o; };
-  const body = kit.mat("#3a2418", { metalness: 0.05, roughness: 0.6 });
-  add(new THREE.BoxGeometry(1.2, 1.12, 0.8), body, 0, 0.56, 0);
-  add(new THREE.BoxGeometry(1.34, 0.08, 0.94), kit.mat("#b8893a", { metalness: 0.5, roughness: 0.4 }), 0, 1.16, 0);
-  add(new THREE.BoxGeometry(1.3, 0.1, 0.9), kit.mat("#1e130d"), 0, 0.05, 0);
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.07, 0.02), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
-  strip.position.set(0, 0.08, 0.41);
+  // a chunky rounded podium: plinth, body, a soft brass-coloured top, LED strips in the show's colour
+  const body = SET.matte(kit, "#5a3424", { roughness: 0.75 });
+  add(SET.rbox(kit, 1.22, 1.08, 0.82, 0.08), body, 0, 0.6, 0);
+  add(SET.rbox(kit, 1.4, 0.1, 0.98, 0.045), SET.matte(kit, "#c89a4a", SET.METAL), 0, 1.17, 0);
+  add(SET.rbox(kit, 1.34, 0.12, 0.94, 0.04), SET.matte(kit, "#2a1a12"), 0, 0.06, 0);
+  const strip = new THREE.Mesh(SET.rbox(kit, 1.2, 0.07, 0.03, 0.012), new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false }));
+  strip.position.set(0, 0.16, 0.415);
   g.add(strip);
-  const strip2 = strip.clone(); strip2.material = strip.material; strip2.position.y = 1.08; g.add(strip2);
+  const strip2 = strip.clone(); strip2.material = strip.material; strip2.position.y = 1.07; g.add(strip2);
   const btnMat = new THREE.MeshBasicMaterial({ color: "#c92a2a", toneMapped: false });
-  const button = add(new THREE.CylinderGeometry(0.13, 0.15, 0.09, 18), btnMat, 0.36, 1.24, -0.18);
+  const button = add(kit.pk.lathe([[0, 0], [0.15, 0], [0.15, 0.05], [0.12, 0.09], [0, 0.1]], 20), btnMat, 0.36, 1.2, -0.18);
   button.userData.keep = true;                               // it moves when pressed (the rest of the podium is merged)
-  add(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 18), kit.mat("#111"), 0.36, 1.21, -0.18);
+  SET.moving(button);
+  add(kit.pk.cyl(0.19, 0.05, 20, 0.015), SET.matte(kit, "#1e1714"), 0.36, 1.235, -0.18);
   kit.add(g);
   kit.block({ x, z, w: 1.3, d: 0.9 });
   // The name screen on the front, and the little screen on top that faces whoever's standing there
@@ -1069,7 +1103,7 @@ function podium(kit, x, z, i, led) {
     fitText(ctx, row.score || "", W / 2, H * 0.74, W - 30, 52);
   } });
   kit.root.remove(front.mesh);
-  front.mesh.position.set(0, 0.62, 0.405);
+  front.mesh.position.set(0, 0.62, 0.418);
   g.add(front.mesh);
   const top = kit.canvas({ w: 0.62, h: 0.36, px: 300, draw: (ctx, W, H) => {
     ctx.fillStyle = "#070814"; ctx.fillRect(0, 0, W, H);
@@ -1084,8 +1118,8 @@ function podium(kit, x, z, i, led) {
   topG.position.set(-0.2, 1.36, -0.16);
   topG.rotation.set(-0.5, Math.PI, 0);
   topG.add(top.mesh);
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.05), body);
-  housing.position.z = -0.03;
+  const housing = new THREE.Mesh(SET.rbox(kit, 0.7, 0.44, 0.07, 0.025), body);
+  housing.position.z = -0.04;
   topG.add(housing);
   g.add(topG);
   SET.mergeStatic(kit, g);
@@ -1103,7 +1137,7 @@ function podium(kit, x, z, i, led) {
     },
     tick(dt, t) {
       P.press = Math.max(0, P.press - dt * 4);
-      button.position.y = 1.24 - P.press * 0.04;
+      button.position.y = 1.2 - P.press * 0.04;
       const lit = P.armed ? 0.8 + Math.sin(t * 2.5) * 0.2 : row && row.lamp === "buzz" ? 1 : 0.35;
       btnMat.color.setRGB(0.95 * lit + 0.05, 0.12 * lit, 0.12 * lit);
     },
@@ -1139,7 +1173,10 @@ function hostDesk(kit, x, z) {
     for (let i = 0; i <= N; i++) { const a = -A + (2 * A * i) / N; const px = Math.sin(a) * R, py = -Math.cos(a) * R; i ? sh.lineTo(px, py) : sh.moveTo(px, py); }
     for (let i = N; i >= 0; i--) { const a = -A + (2 * A * i) / N; sh.lineTo(Math.sin(a) * r, -Math.cos(a) * r); }
     sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 1 });
+    // a small rounded bevel on every edge, so the curved desk catches the light like the rest of the set
+    const bv = Math.min(0.03, h * 0.3, (R - r) * 0.2);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, h - 2 * bv), bevelEnabled: bv > 0.004, bevelThickness: bv, bevelSize: bv * 0.8, bevelOffset: -bv * 0.8, bevelSegments: 2, curveSegments: 1 });
+    geo.translate(0, 0, bv);
     geo.rotateX(-Math.PI / 2);
     const o = new THREE.Mesh(geo, m);
     o.position.set(0, y, CZ);
@@ -1147,10 +1184,11 @@ function hostDesk(kit, x, z) {
     g.add(o);
     return o;
   };
-  const body = kit.mat("#3a2418", { metalness: 0.05, roughness: 0.6 });
-  const goldM = kit.mat("#d4a64a", { metalness: 0.7, roughness: 0.3 });
+  const body = SET.matte(kit, "#5a3424", { roughness: 0.75 });
+  const goldM = SET.matte(kit, "#c89a4a", SET.METAL);
+  sector(1.56, 0.9, 0.12, 0, SET.matte(kit, "#2a1a12"));   // plinth
   sector(1.5, 0.95, 1.06, 0, body);
-  sector(1.6, 0.88, 0.07, 1.06, goldM);
+  sector(1.62, 0.86, 0.09, 1.04, goldM);
   const stripMat = new THREE.MeshBasicMaterial({ color: "#9775fa", toneMapped: false });
   sector(1.52, 1.48, 0.05, 0.12, stripMat);
   let info = null;
@@ -1177,8 +1215,8 @@ function hostDesk(kit, x, z) {
   const screen = kit.canvas({ w: 0.7, h: 0.24, px: 400, draw: drawInfo });
   kit.root.remove(screen.mesh);
   mon.add(screen.mesh);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.3, 0.04), body);
-  back.position.z = -0.025;
+  const back = new THREE.Mesh(SET.rbox(kit, 0.78, 0.32, 0.06, 0.02), body);
+  back.position.z = -0.035;
   mon.add(back);
   g.add(mon);
   kit.add(g);
@@ -1202,7 +1240,7 @@ function hologram(kit, x, z) {
   const sign = kit.canvas({ w: 1.9, h: 0.95, px: 512, transparent: true, draw: (g, W, H) => {
     g.clearRect(0, 0, W, H);
     g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "700 210px Rajdhani, sans-serif"; g.shadowColor = "#b197fc"; g.shadowBlur = 30;
+    g.font = "700 210px Rajdhani, sans-serif";
     g.fillStyle = "#e5dbff"; g.fillText("ACE", W / 2, H * 0.46);
     g.font = "700 54px Rajdhani, sans-serif"; g.fillStyle = "#ffd43b"; g.fillText("GAME SHOWS", W / 2, H * 0.86);
   } });
@@ -1258,15 +1296,15 @@ function makeWheel(kit, x, z, wedges) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
 
-  const gold = new THREE.MeshStandardMaterial({ color: "#d4a64a", metalness: 0.75, roughness: 0.28 });
-  const dark = kit.mat("#16121f", { metalness: 0.4, roughness: 0.4 });
+  const gold = SET.matte(kit, "#d4a64a", { metalness: 0.4, roughness: 0.48 });
+  const dark = SET.matte(kit, "#2a2230", { roughness: 0.7 });
   const group = new THREE.Group();
   group.position.set(x, DAIS.h, z);
   group.rotation.y = Math.PI;                              // the pointer (the top of the drawing) faces the audience
   const add = (parent, geo, m, px, py, pz) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; parent.add(o); return o; };
   // the base and hub it turns on
-  add(group, new THREE.CylinderGeometry(1.25, 1.45, 0.28, 40), dark, 0, 0.14, 0);
-  add(group, new THREE.CylinderGeometry(0.95, 1.18, 0.44, 40), dark, 0, 0.28 + 0.22, 0);      // a solid drum under the wheel
+  add(group, kit.pk.lathe([[0, 0], [1.45, 0], [1.45, 0.2], [1.25, 0.28], [0, 0.28]], 40), dark, 0, 0, 0);
+  add(group, kit.pk.lathe([[0, 0], [1.18, 0], [1.12, 0.36], [0.95, 0.44], [0, 0.44]], 40), dark, 0, 0.28, 0);      // a solid drum under the wheel
   add(group, new THREE.TorusGeometry(0.96, 0.03, 6, 48), gold, 0, 0.72, 0).rotation.x = Math.PI / 2;
   add(group, new THREE.CylinderGeometry(0.42, 0.55, 0.62, 24), gold, 0, 0.58, 0);
   // the wheel itself: a thick disc at waist height, tipped a little towards the audience so you can read it
@@ -1277,14 +1315,14 @@ function makeWheel(kit, x, z, wedges) {
   const spinner = new THREE.Group();
   tilt.add(spinner);
   add(spinner, new THREE.CylinderGeometry(R, R, 0.2, 96), gold, 0, 0, 0);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(R - 0.04, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.05 }));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(R - 0.04, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0 }));
   face.rotation.x = -Math.PI / 2;                          // canvas top -> -z (the pointer)
   face.position.y = 0.102;
   face.receiveShadow = true;
   spinner.add(face);
   add(spinner, new THREE.TorusGeometry(R, 0.06, 8, 96), gold, 0, 0.1, 0).rotation.x = Math.PI / 2;
-  const pegMat = kit.mat("#f1f3f5", { metalness: 0.85, roughness: 0.2 });
-  const pegGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.16, 8);
+  const pegMat = SET.matte(kit, "#e8e2d6", { metalness: 0.3, roughness: 0.5 });
+  const pegGeo = new THREE.CylinderGeometry(0.034, 0.034, 0.16, 10);
   for (let i = 0; i < n; i++) {
     const a = (i + 0.5) * WEDGE;
     add(spinner, pegGeo, pegMat, Math.sin(a) * (R - 0.1), 0.18, -Math.cos(a) * (R - 0.1));
@@ -1298,15 +1336,15 @@ function makeWheel(kit, x, z, wedges) {
   }
   // the pointer: a post standing on the dais at the audience side, with a flapper reaching over the rim (high enough
   // to clear the pegs as they go past)
-  const flap = add(tilt, new THREE.ConeGeometry(0.12, 0.5, 3), kit.mat("#ff4655", { metalness: 0.2, roughness: 0.4 }), 0, 0.4, -(R - 0.05));
+  const flap = add(tilt, new THREE.ConeGeometry(0.12, 0.5, 3), SET.matte(kit, "#e8434f", { roughness: 0.6 }), 0, 0.4, -(R - 0.05));
   flap.rotation.x = Math.PI / 2;                           // points in towards the hub
   tilt.updateMatrix();
   const tip = new THREE.Vector3(0, 0.4, -(R + 0.2)).applyMatrix4(tilt.matrix);   // the flapper's outer end, in the base's space
   const postH = tip.y + 0.06;
   add(group, new THREE.CylinderGeometry(0.06, 0.06, postH, 10), gold, 0, postH / 2, tip.z - 0.02);
   add(group, new THREE.CylinderGeometry(0.16, 0.18, 0.05, 16), dark, 0, 0.025, tip.z - 0.02);
-  add(tilt, new THREE.BoxGeometry(0.08, 0.08, 0.3), gold, 0, 0.4, -(R + 0.12));     // the arm from the post to the flapper
-  kit.add(group);
+  add(tilt, SET.rbox(kit, 0.1, 0.1, 0.32, 0.03), gold, 0, 0.4, -(R + 0.12));     // the arm from the post to the flapper
+  kit.add(SET.moving(group));                               // it turns, and it comes and goes with Spin & Solve: never baked
   return { group, spinner, disc: face, flap };
 }
 
@@ -1408,16 +1446,16 @@ const DRESS = {
   // Spotlight: one black chair on the dais under a single soft pool of light
   spotlight(kit, g) {
     const { THREE } = kit;
-    const leather = kit.mat("#141418", { roughness: 0.35, metalness: 0.1, flat: false });
+    const leather = SET.matte(kit, "#22222a", { roughness: 0.7 });
     const chair = new THREE.Group();
     chair.position.set(CENTRE.x, DAIS.h, CENTRE.z);
     chair.rotation.y = 0.35;
     const add = (geo, px, py, pz) => { const m = new THREE.Mesh(geo, leather); m.position.set(px, py, pz); m.castShadow = !kit.mobile; chair.add(m); return m; };
-    add(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 10), 0, 0.22, 0);
-    add(new THREE.CylinderGeometry(0.45, 0.5, 0.06, 20), 0, 0.03, 0);
-    add(new THREE.BoxGeometry(0.9, 0.22, 0.85), 0, 0.55, 0);
-    add(new THREE.BoxGeometry(0.9, 1.15, 0.2), 0, 1.15, -0.38);
-    for (const sx of [-0.5, 0.5]) add(new THREE.BoxGeometry(0.12, 0.25, 0.8), sx, 0.78, 0);
+    add(kit.pk.cyl(0.08, 0.45, 12), 0, 0.22, 0);
+    add(kit.pk.lathe([[0, 0], [0.5, 0], [0.48, 0.05], [0.4, 0.07], [0, 0.07]], 24), 0, 0, 0);
+    add(SET.rbox(kit, 0.92, 0.24, 0.86, 0.07), 0, 0.55, 0);
+    add(SET.rbox(kit, 0.92, 1.15, 0.24, 0.08), 0, 1.15, -0.38);
+    for (const sx of [-0.5, 0.5]) add(SET.rbox(kit, 0.14, 0.27, 0.82, 0.05), sx, 0.78, 0);
     g.add(chair);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48), new THREE.MeshBasicMaterial({ color: "#ffe8b0", transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(CENTRE.x, DAIS.h + 0.015, CENTRE.z);
@@ -1427,7 +1465,8 @@ const DRESS = {
   },
 };
 function boxIn(g, kit, w, h, d, x, y, z, m) {
-  const o = new kit.THREE.Mesh(new kit.THREE.BoxGeometry(w, h, d), m);
+  const o = new kit.THREE.Mesh(SET.rbox(kit, w, h, d), m);
+
   o.position.set(x, y + h / 2, z);
   o.castShadow = !kit.mobile; o.receiveShadow = true;
   g.add(o);
