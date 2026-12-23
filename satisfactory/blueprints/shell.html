@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blueprints · ACE Satisfactory</title>
+<meta name="description" content="Satisfactory blueprints on ACE's server, Loser Inc: 3D previews, costs, items per minute, download and share.">
+<link rel="stylesheet" href="https://games.aceclan.lol/shared/site.css">
+<link rel="stylesheet" href="https://games.aceclan.lol/satisfactory/blueprints/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" data-map>
+    <span class="eyebrow">ACE · Satisfactory</span>
+    <span class="title">Blueprints</span>
+  </a>
+  <nav class="topnav"><a href="/" data-map>Live map</a><a class="on" href="/blueprints">Blueprints</a></nav>
+</header>
+
+<main id="list">
+  <div id="serverstate" class="serverstate"><i></i><span>Asking the server…</span></div>
+  <div class="bar">
+    <input id="q" class="q" type="search" placeholder="Search blueprints, makers, tags" aria-label="Search">
+    <select id="mk" aria-label="Designer size"><option value="0">Any size</option><option value="1">Mk.1</option><option value="2">Mk.2</option><option value="3">Mk.3</option></select>
+    <select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="name">Name</option></select>
+    <button id="chain" class="btn">Plan a chain</button>
+    <button id="add" class="btn primary">Add blueprint</button>
+    <input id="file" type="file" accept=".sbp,.sbpcfg" multiple hidden>
+  </div>
+  <div id="tags" class="chips"></div>
+  <div id="grid" class="grid"></div>
+  <p class="note foot">Blueprints are two files in <code>%LOCALAPPDATA%\FactoryGame\Saved\SaveGames\blueprints\&lt;your world&gt;</code>: <code>Name.sbp</code> and <code>Name.sbpcfg</code>. Drop both on this page.</p>
+</main>
+
+<main id="detail" hidden>
+  <section class="viewwrap">
+    <div id="stage" class="stage"></div>
+    <div class="viewbar glass">
+      <a href="#" id="back" class="btn ghost">‹ Library</a>
+      <span class="sp"></span>
+      <button id="v3d" class="seg on">3D</button><button id="vtop" class="seg">Top</button><button id="vreset" class="seg" title="Reset camera">⟲</button>
+    </div>
+    <div id="pick" class="pick glass" hidden></div>
+    <div class="hint">Drag to turn · right-drag to move · scroll to zoom · click a building</div>
+  </section>
+  <aside id="info" class="info"></aside>
+</main>
+
+<div id="drop" class="drop" hidden><div>Drop the .sbp and .sbpcfg files</div></div>
+<dialog id="dlg" class="dlg"></dialog>
+<div id="toast" class="toast" role="status"></div>
+<footer class="credit">Satisfactory © Coffee Stain Studios. Unofficial page for our own server.</footer>
+
+<script src="https://games.aceclan.lol/shared/vendor/satisfactory-file-parser.min.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/blueprints/analyze.js"></script>
+<script type="module" src="https://games.aceclan.lol/satisfactory/blueprints/app.js"></script>
+</body>
+</html>

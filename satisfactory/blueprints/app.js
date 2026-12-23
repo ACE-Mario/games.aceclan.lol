@@ -1,0 +1,520 @@
+// ACE blueprint library (blueprint.aceclan.lol): Satisfactory blueprints from ACE's server, Loser Inc.
+// The ACE Stats mod on the server keeps the files and serves /api/blueprints (see API.md). Files dropped on the page
+// are read in the browser first, so the page also works as a plain .sbp viewer when the server is off.
+import { createViewer } from "./view3d.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const num = (n, d = 1) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d }));
+const ago = (s) => { s = Math.max(0, Date.now() / 1000 - s); return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 172800 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+const q = new URLSearchParams(location.search);
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const API = (q.get("api") ?? (LOCAL ? "" : "https://map.aceclan.lol")).replace(/\/$/, "");
+const NAME_KEY = "ace-blueprints-name";
+const MAP_URL = location.hostname === "map.aceclan.lol" ? "/" : new URL("../", import.meta.url).href;   // the live map page
+let pendingVersion = null;                                       // server blueprint the next picked files replace
+const BAD_NAME = /[\\/:*?"<>|\x00-\x1f]/;
+
+let game = { items: {}, recipes: {}, buildings: {} };
+let server = { ok: false, reason: "", session: "", list: [] };   // blueprints on the server
+const local = new Map();                                         // name -> { sbp, cfg, added } dropped on this page, not uploaded
+const parsed = new Map();                                        // key -> analysis (or { error })
+let stock = null;                                                // item name -> count in the server's storage
+let filter = { text: "", tag: "", mk: 0, sort: "new" };
+let viewer = null;
+
+// ---------------- data ----------------
+async function getJSON(url, opts) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 9000);
+  try { const r = await fetch(url, { cache: "no-store", ...opts, signal: ctl.signal }); if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status }); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function loadServer() {
+  try {
+    const r = await getJSON(API + "/api/blueprints");
+    server = { ok: true, reason: "", session: r.session || "", restartNeeded: r.restartNeeded !== false, list: Array.isArray(r.blueprints) ? r.blueprints : [] };
+  } catch (e) {
+    server = { ok: false, reason: e.status === 404 ? "old-mod" : "offline", session: "", list: [] };
+  }
+}
+async function loadStock() {
+  try {
+    const r = await getJSON(API + "/api/satisfactory");
+    const s = new Map();
+    const add = (k, v) => s.set(k, (s.get(k) || 0) + (+v || 0));
+    const depot = r.storage && (r.storage.items || r.storage.Items || r.storage);
+    if (depot && typeof depot === "object" && !Array.isArray(depot)) Object.entries(depot).forEach(([k, v]) => add(k, v));
+    const boxes = Array.isArray(r.containers) ? r.containers : (r.containers && r.containers.containers) || [];
+    boxes.forEach((c) => (c.items || []).forEach((i) => add(i.item, i.count)));
+    stock = s.size ? s : null;
+  } catch (e) { stock = null; }
+}
+const fileUrl = (name, ext, ver) => `${API}/api/blueprints/file?name=${encodeURIComponent(name)}&ext=${ext}${ver ? "&version=" + ver : ""}`;
+// keys: "local:<name>", "server:<name>", "version:<at>:<name>" (an older upload of a server blueprint)
+async function files(key) {
+  if (key.startsWith("local:")) return local.get(key.slice(6));
+  const v = /^version:(\d+):(.*)$/.exec(key);
+  const name = v ? v[2] : key.slice(7), ver = v ? v[1] : "";
+  const [sbp, cfg] = await Promise.all(["sbp", "sbpcfg"].map(async (ext) => {
+    const r = await fetch(fileUrl(name, ext, ver)); if (!r.ok) throw new Error("Couldn't download " + ext); return r.arrayBuffer();
+  }));
+  return { sbp, cfg };
+}
+async function analysis(key) {
+  if (parsed.has(key)) return parsed.get(key);
+  let a;
+  try {
+    const f = await files(key);
+    const bp = window.AceSFP.parseBlueprint(key.replace(/^(version:\d+:|\w+:)/, ""), f.sbp.slice(0), f.cfg.slice(0));
+    a = window.AceBlueprint.analyze(bp, game);
+  } catch (e) { a = { error: e.message || String(e) }; }
+  parsed.set(key, a);
+  return a;
+}
+function entries() {
+  const out = [];
+  local.forEach((v, name) => out.push({ key: "local:" + name, name, local: true, added: v.added, tags: v.tags || [], note: v.note || "", by: v.by || "" }));
+  server.list.forEach((b) => out.push({ key: "server:" + b.name, name: b.name, local: false, added: b.added || b.modified || 0, modified: b.modified, tags: b.tags || [], note: b.note || "", by: b.by || "", size: (b.sbp || 0) + (b.cfg || 0), versions: b.versions || 0 }));
+  return out;
+}
+
+// ---------------- list ----------------
+const io = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); fillCard(e.target); } }), { rootMargin: "300px" });
+
+function renderList() {
+  const all = entries();
+  const tags = [...new Set(all.flatMap((e) => e.tags))].sort();
+  $("tags").innerHTML = tags.length ? [`<button class="chip ${filter.tag ? "" : "on"}" data-tag="">All</button>`].concat(tags.map((t) => `<button class="chip ${filter.tag === t ? "on" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`)).join("") : "";
+  const f = filter.text.toLowerCase();
+  let shown = all.filter((e) => (!filter.tag || e.tags.includes(filter.tag))
+    && (!f || [e.name, e.note, e.by, ...e.tags].join(" ").toLowerCase().includes(f) || (parsed.get(e.key)?.description || "").toLowerCase().includes(f))
+    && (!filter.mk || parsed.get(e.key)?.designer?.mk === filter.mk || !parsed.has(e.key)));
+  shown.sort(filter.sort === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => (b.local - a.local) || (b.added || 0) - (a.added || 0));
+
+  const st = $("serverstate");
+  st.className = "serverstate " + (server.ok ? "ok" : "off");
+  st.innerHTML = server.ok
+    ? `<i></i><span>${num(server.list.length, 0)} blueprint${server.list.length === 1 ? "" : "s"} on ${esc(server.session || "the server")}</span>`
+    : `<i></i><span>${server.reason === "old-mod" ? "The server's ACE Stats mod doesn't share blueprints yet (needs 1.3.0)." : "Can't reach the server right now."} You can still open blueprint files on this page.</span>`;
+
+  const grid = $("grid");
+  if (!shown.length) {
+    grid.innerHTML = `<div class="empty">${all.length ? "Nothing matches." : server.ok ? "No blueprints on the server yet. Drop your .sbp and .sbpcfg files here to add the first one." : "Drop a blueprint's .sbp and .sbpcfg files here to look at it."}</div>`;
+    return;
+  }
+  grid.innerHTML = shown.map((e) => `
+    <a class="card" href="#bp=${encodeURIComponent(e.key)}" data-key="${esc(e.key)}">
+      <canvas class="thumb" width="320" height="200"></canvas>
+      <div class="cbody">
+        <div class="ctitle"><span class="swatch"></span><b>${esc(e.name)}</b></div>
+        <div class="cmeta">${e.local ? `<span class="tag warn">Only on this computer</span>` : ""}<span class="mk"></span>${e.by ? `<span>by ${esc(e.by)}</span>` : ""}${e.added ? `<span>${ago(e.added)}</span>` : ""}</div>
+        <div class="ccost">Reading…</div>
+        ${e.tags.length ? `<div class="ctags">${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+    </a>`).join("");
+  grid.querySelectorAll(".card").forEach((c) => io.observe(c));
+}
+
+async function fillCard(card) {
+  const a = await analysis(card.dataset.key);
+  if (!card.isConnected) return;
+  if (a.error) { card.querySelector(".ccost").textContent = "Couldn't read this file: " + a.error; card.classList.add("bad"); return; }
+  card.querySelector(".mk").textContent = `Mk.${a.designer.mk}`;
+  card.querySelector(".mk").className = "tag";
+  if (a.color) card.querySelector(".swatch").style.background = rgb(a.color);
+  const machines = a.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0);
+  card.querySelector(".ccost").innerHTML = [
+    machines ? `${machines} machine${machines === 1 ? "" : "s"}` : `${num(a.objectCount, 0)} parts`,
+    a.outs.length ? `makes ${a.outs.slice(0, 2).map((o) => `${num(o.net)} ${esc(o.name)}`).join(", ")}/min` : "",
+  ].filter(Boolean).join(" · ");
+  drawThumb(card.querySelector("canvas"), a);
+}
+
+function rgb(c) { const f = (v) => Math.round(Math.max(0, Math.min(1, v)) ** (1 / 2.2) * 255); return `rgb(${f(c.r)},${f(c.g)},${f(c.b)})`; }
+
+// Top-down sketch for the card, drawn on a 2D canvas (no WebGL per card).
+const KIND_FILL = { machine: "#e0b354", extractor: "#d98a4a", power: "#8b7bff", pole: "#8b7bff", storage: "#4ea8ff", logistics: "#45c58a", structure: "#3a3b48", other: "#9a98aa" };
+const BELT_FILL = ["", "#c9c7d6", "#8fd16a", "#5aa9ff", "#b48cff", "#ff8a5c", "#ff5c8a"];
+function drawThumb(cv, a) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.fillStyle = "#101119"; g.fillRect(0, 0, W, H);
+  const half = (a.designer.metres || 32) * 50;   // cm
+  const s = Math.min(W, H) / (half * 2) * 0.92;
+  const X = (x) => W / 2 + x * s, Y = (y) => H / 2 + y * s;
+  g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1;
+  for (let i = -half; i <= half; i += 800) { g.beginPath(); g.moveTo(X(i), Y(-half)); g.lineTo(X(i), Y(half)); g.stroke(); g.beginPath(); g.moveTo(X(-half), Y(i)); g.lineTo(X(half), Y(i)); g.stroke(); }
+  const order = ["structure", "other", "pole", "storage", "logistics", "power", "extractor", "machine"];
+  [...a.blocks].sort((p, q2) => order.indexOf(p.kind) - order.indexOf(q2.kind) || p.z - q2.z).forEach((b) => {
+    g.save(); g.translate(X(b.x), Y(b.y)); g.rotate(b.yaw * Math.PI / 180);
+    g.fillStyle = KIND_FILL[b.kind] || KIND_FILL.other;
+    const w = b.s[0] * 100 * s, h = b.s[1] * 100 * s;
+    g.fillRect(-w / 2, -h / 2, w, h);
+    if (b.kind !== "structure") { g.strokeStyle = "rgba(0,0,0,.45)"; g.strokeRect(-w / 2, -h / 2, w, h); }
+    g.restore();
+  });
+  g.lineCap = "round"; g.lineJoin = "round";
+  a.belts.concat(a.pipes).forEach((l) => {
+    g.strokeStyle = /Pipe/.test(l.cls) ? "#ff9b3d" : BELT_FILL[l.mk] || BELT_FILL[1];
+    g.lineWidth = Math.max(1.5, 90 * s);
+    g.beginPath(); l.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.stroke();
+  });
+}
+
+// ---------------- one blueprint ----------------
+async function openDetail(key) {
+  const e = entries().find((x) => x.key === key);
+  $("list").hidden = true; $("detail").hidden = false;
+  document.title = (e ? e.name : "Blueprint") + " · ACE blueprints";
+  $("info").innerHTML = `<div class="empty">Reading the blueprint…</div>`;
+  if (!viewer) viewer = createViewer($("stage"), { onPick: showPick });
+  if (!e) { $("info").innerHTML = `<div class="empty">That blueprint isn't here any more. <a href="#">Back to the library</a></div>`; return; }
+  const a = await analysis(key);
+  if (location.hash !== "#bp=" + encodeURIComponent(key)) return;
+  if (a.error) { $("info").innerHTML = `<div class="empty">Couldn't read this blueprint: ${esc(a.error)}</div>`; return; }
+  viewer.show(a);
+  $("pick").hidden = true;
+  renderInfo(e, a);
+}
+
+function renderInfo(e, a) {
+  const have = (name) => (stock ? stock.get(name) || 0 : null);
+  const costRows = a.cost.map((c) => {
+    const h = have(c.name);
+    const okc = h == null ? "" : h >= c.count ? "good" : "short";
+    return `<tr><td>${esc(c.name)}</td><td class="n">${num(c.count, 0)}</td>${stock ? `<td class="n ${okc}">${num(h, 0)}</td>` : ""}</tr>`;
+  }).join("");
+  const enough = stock ? a.cost.every((c) => (have(c.name) || 0) >= c.count) : null;
+  const flowRows = (l, sign) => l.map((x) => `<div class="row"><span>${esc(x.name)}</span><span class="r ${sign}">${sign === "neg" ? "" : "+"}${num(x.net)} ${x.liquid ? "m³" : ""}/min</span></div>`).join("");
+  const mach = a.machines.map((m, i) => `<div class="row click" data-m="${i}"><span>${esc(m.name)}<div class="note" style="margin:0">${m.recipe ? esc(m.recipe) : "No recipe set"}</div></span><span class="r">${num(m.clock * 100, 1)}%${m.boost > 1 ? " ✦" : ""}</span></div>`).join("");
+  $("info").innerHTML = `
+    <div class="dhead">
+      <span class="swatch big" style="${a.color ? "background:" + rgb(a.color) : ""}"></span>
+      <div><h2>${esc(e.name)}</h2>
+      <div class="cmeta"><span class="tag">Mk.${a.designer.mk} designer · ${a.designer.metres} m</span>${e.local ? `<span class="tag warn">Only on this computer</span>` : ""}${e.by ? `<span>by ${esc(e.by)}</span>` : a.by.length ? `<span>last edited by ${esc(a.by.join(", "))}</span>` : ""}${e.added ? `<span>${ago(e.added)}</span>` : ""}</div></div>
+    </div>
+    ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ""}
+    ${e.note ? `<p class="desc note2">${esc(e.note)}</p>` : ""}
+    ${e.tags.length ? `<div class="ctags">${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+    <div class="actions">
+      <button class="btn primary" id="dl">Download</button>
+      ${e.local ? `<button class="btn" id="up" ${server.ok ? "" : "disabled title=\"The server isn't sharing blueprints right now\""}>Put on the server</button><button class="btn ghost" id="forget">Remove from this page</button>`
+        : `<button class="btn" id="fit">Will it fit?</button><button class="btn" id="edit">Edit tags and note</button><button class="btn ghost" id="newver">Upload new version</button><button class="btn ghost danger" id="del">Delete</button>`}
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>${num(a.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0), 0)}</b><span>Machines</span></div>
+      <div class="kpi"><b>${a.power ? num(a.power) + " MW" : a.generates ? "+" + num(a.generates) + " MW" : "–"}</b><span>${a.generates && !a.power ? "Makes power" : "Power at these clocks"}</span></div>
+    </div>
+    <h3>Costs to place</h3>
+    ${a.cost.length ? `<table class="t"><tr><th>Item</th><th class="n">Needs</th>${stock ? `<th class="n">We have</th>` : ""}</tr>${costRows}</table>
+      ${stock ? `<p class="note">${enough ? "The server's storage has enough to place this." : "Not enough in the server's storage yet (Dimensional Depot + boxes)."}</p>` : ""}` : `<div class="empty">No cost saved in the file.</div>`}
+    <h3>Feed it</h3>${a.ins.length ? flowRows(a.ins, "neg") : `<div class="empty">Nothing goes in${a.machines.length ? "" : " (no machines)"}.</div>`}
+    <h3>Get out</h3>${a.outs.length ? flowRows(a.outs, "pos") : `<div class="empty">Nothing comes out.</div>`}
+    ${a.inside.length ? `<p class="note">Made and used up inside: ${a.inside.map((x) => `${num(x.made)} ${esc(x.name)}`).join(", ")} per minute.</p>` : ""}
+    <p class="note">Per minute at each machine's clock speed, assuming every belt keeps up.</p>
+    ${a.machines.length ? `<h3>Machines</h3>${mach}` : ""}
+    <h3>Everything in it</h3>${a.buildings.map((b) => `<div class="row"><span>${esc(b.name)}</span><span class="r">${num(b.count, 0)}</span></div>`).join("")}
+    ${e.versions ? `<h3>Older versions</h3><div id="vers"><div class="note">Loading…</div></div>` : ""}
+    ${e.local ? "" : `<p class="note">${server.restartNeeded ? "New blueprints show in the game's build menu after the server restarts, under Undefined until someone files them in a category." : ""}</p>`}`;
+  $("dl").onclick = () => download(e);
+  if ($("up")) $("up").onclick = () => openUpload(e.name);
+  if ($("forget")) $("forget").onclick = () => { local.delete(e.name); parsed.delete(e.key); location.hash = ""; };
+  if ($("edit")) $("edit").onclick = () => openMeta(e);
+  if ($("del")) $("del").onclick = () => removeServer(e);
+  if ($("fit")) $("fit").onclick = () => { location.href = MAP_URL + "?fit=" + encodeURIComponent(e.name); };
+  if ($("newver")) $("newver").onclick = () => { pendingVersion = e; $("file").click(); };
+  if (e.versions) loadVersions(e, a);
+  $("info").querySelectorAll("[data-m]").forEach((r) => (r.onclick = () => showPick({ ...a.machines[+r.dataset.m], kind: "machine", machine: a.machines[+r.dataset.m] })));
+}
+
+function showPick(d) {
+  const p = $("pick");
+  if (!d) { p.hidden = true; return; }
+  const a = parsed.get(decodeURIComponent(location.hash.slice(4)));
+  const m = d.machine || (a && a.machines.find((x) => Math.abs(x.x - d.x) < 1 && Math.abs(x.y - d.y) < 1 && Math.abs(x.z - d.z) < 1));
+  const name = m ? m.name : d.pts ? (/Pipe/.test(d.cls) ? "Pipeline" : `Belt Mk.${d.mk}`) : (game.buildings[d.cls] || [d.cls])[0];
+  p.hidden = false;
+  p.innerHTML = `<b>${esc(name)}</b>` + (m && m.recipe ? `<div>${esc(m.recipe)} at ${num(m.clock * 100, 1)}%</div>
+      <div class="note" style="margin:4px 0 0">In: ${m.ins.map((x) => `${num(x.perMin)} ${esc(x.item)}`).join(", ") || "–"}<br>Out: ${m.outs.map((x) => `${num(x.perMin)} ${esc(x.item)}`).join(", ")}</div>`
+    : d.rate ? `<div>${d.rate} items/min</div>` : "");
+}
+
+// ---------------- chains: how many of each blueprint for a target rate ----------------
+// Each blueprint is a vector of net items/min. Start with "need <rate> of <item>", then keep covering the biggest
+// shortfall with the blueprint that makes most of it, until only things no blueprint makes are left (you feed those).
+function planChain(targetName, rate, list) {
+  const bal = new Map([[targetName, -rate]]), copies = new Map();
+  const vec = (a) => a.outs.map((o) => [o.name, o.net]).concat(a.ins.map((o) => [o.name, o.net]));
+  const makers = (item) => list.filter((x) => x.a.outs.some((o) => o.name === item)).sort((p, q2) => q2.a.outs.find((o) => o.name === item).net - p.a.outs.find((o) => o.name === item).net);
+  for (let i = 0; i < 200; i++) {
+    const short = [...bal.entries()].filter(([it, v]) => v < -1e-6 && makers(it).length).sort((p, q2) => p[1] - q2[1])[0];
+    if (!short) break;
+    const [item, v] = short, m = makers(item)[0], out = m.a.outs.find((o) => o.name === item).net;
+    const k = -v / out;
+    copies.set(m.name, (copies.get(m.name) || 0) + k);
+    vec(m.a).forEach(([it, n]) => bal.set(it, (bal.get(it) || 0) + n * k));
+  }
+  const feed = [...bal.entries()].filter(([, v]) => v < -1e-6).map(([n, v]) => ({ name: n, perMin: -v })).sort((p, q2) => q2.perMin - p.perMin);
+  const extra = [...bal.entries()].filter(([n, v]) => v > 1e-6 && n !== targetName).map(([n, v]) => ({ name: n, perMin: v })).sort((p, q2) => q2.perMin - p.perMin);
+  return { copies: [...copies.entries()].map(([name, k]) => ({ name, k })), feed, extra, ok: (bal.get(targetName) || 0) > -1e-6 };
+}
+async function openChain() {
+  const d = $("dlg");
+  d.innerHTML = `<form method="dialog" class="form wide"><h2>Plan a chain</h2><div class="note">Reading every blueprint…</div></form>`;
+  d.showModal();
+  const list = [];
+  for (const e of entries()) { const a = await analysis(e.key); if (!a.error && (a.outs.length || a.ins.length)) list.push({ name: e.name, a }); }
+  const items = [...new Set(list.flatMap((x) => x.a.outs.map((o) => o.name)))].sort();
+  if (!items.length) { d.querySelector(".note").textContent = "None of the blueprints make anything yet (no machines with recipes)."; return; }
+  const pickSet = new Set(list.map((x) => x.name));
+  d.innerHTML = `<form method="dialog" class="form wide">
+    <h2>Plan a chain</h2>
+    <p class="note">Pick what you want and how fast. It links blueprints that feed each other and says how many of each to place.</p>
+    <div class="bar"><select id="c-item">${items.map((i) => `<option>${esc(i)}</option>`).join("")}</select>
+      <input id="c-rate" class="q" type="number" min="1" step="1" value="60" style="flex:0 0 110px"> <span class="note">per minute</span></div>
+    <details><summary class="note">Blueprints to use (${list.length})</summary><div class="chips">${list.map((x) => `<label class="chip on"><input type="checkbox" data-c="${esc(x.name)}" checked hidden>${esc(x.name)}</label>`).join("")}</div></details>
+    <div id="c-out"></div>
+    <div class="actions"><button class="btn ghost" value="close">Close</button></div>
+  </form>`;
+  const run = () => {
+    const use = list.filter((x) => pickSet.has(x.name));
+    const r = planChain($("c-item").value, Math.max(0, +$("c-rate").value || 0), use);
+    $("c-out").innerHTML = `<h3>Place</h3>` + (r.copies.length ? `<table class="t"><tr><th>Blueprint</th><th class="n">Exactly</th><th class="n">Place</th></tr>${r.copies.map((c) => `<tr><td>${esc(c.name)}</td><td class="n">${num(c.k, 2)}</td><td class="n"><b>${Math.ceil(c.k - 1e-6)}</b></td></tr>`).join("")}</table>
+      <p class="note">"Exactly" is the copies at full speed; underclock the last one to match.</p>` : `<div class="note">No blueprint makes that.</div>`)
+      + `<h3>You feed in</h3>` + (r.feed.length ? r.feed.map((x) => `<div class="row"><span>${esc(x.name)}</span><span class="r neg">${num(x.perMin)}/min</span></div>`).join("") : `<div class="note">Nothing.</div>`)
+      + (r.extra.length ? `<h3>Left over</h3>` + r.extra.map((x) => `<div class="row"><span>${esc(x.name)}</span><span class="r pos">+${num(x.perMin)}/min</span></div>`).join("") : "");
+  };
+  $("c-item").onchange = run; $("c-rate").oninput = run;
+  d.querySelectorAll("[data-c]").forEach((c) => (c.onchange = () => { c.parentElement.classList.toggle("on", c.checked); c.checked ? pickSet.add(c.dataset.c) : pickSet.delete(c.dataset.c); run(); }));
+  run();
+}
+
+// ---------------- download (both files in one zip) ----------------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zip(files) {               // stored (no compression): .sbp is already compressed
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  files.forEach(({ name, data }) => {
+    const n = enc.encode(name), d = new Uint8Array(data), crc = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true);
+    h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true);
+    parts.push(h, n, d);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true);
+    c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+    central.push(c, n);
+    off += 30 + n.length + d.length;
+  });
+  const size = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end], { type: "application/zip" });
+}
+async function download(e) {
+  try {
+    const f = await files(e.key);
+    const blob = zip([{ name: e.name + ".sbp", data: f.sbp }, { name: e.name + ".sbpcfg", data: f.cfg }]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = e.name + ".zip";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("Unzip both files into %LOCALAPPDATA%\\FactoryGame\\Saved\\SaveGames\\blueprints\\<your world>, then load the world.");
+  } catch (err) { toast("Download failed: " + err.message, true); }
+}
+
+// ---------------- adding files ----------------
+async function addFiles(list) {
+  const byBase = new Map();
+  [...list].forEach((f) => {
+    const m = /^(.*)\.(sbp|sbpcfg)$/i.exec(f.name);
+    if (!m) return;
+    const k = m[1]; if (!byBase.has(k)) byBase.set(k, {});
+    byBase.get(k)[m[2].toLowerCase()] = f;
+  });
+  if (!byBase.size) { toast("Pick a blueprint's .sbp and .sbpcfg files.", true); pendingVersion = null; return; }
+  if (pendingVersion) {
+    const target = pendingVersion; pendingVersion = null;
+    const p = [...byBase.values()][0];
+    if (byBase.size !== 1 || !p.sbp || !p.sbpcfg) { toast("Pick one blueprint: its .sbp and .sbpcfg together.", true); return; }
+    const [sbp, cfg] = await Promise.all([p.sbp.arrayBuffer(), p.sbpcfg.arrayBuffer()]);
+    try { window.AceSFP.parseBlueprint(target.name, sbp.slice(0), cfg.slice(0)); } catch (err) { toast("That isn't a blueprint the page can read.", true); return; }
+    try {
+      await sendUpload({ name: target.name, by: target.by, tags: target.tags.join(","), note: target.note, sbp, cfg, overwrite: true });
+      parsed.delete(target.key); await loadServer(); route();
+      toast("New version uploaded. The old one is kept under Older versions.");
+    } catch (err) { toast("Upload failed: " + err.message, true); }
+    return;
+  }
+  const added = [];
+  for (const [name, p] of byBase) {
+    if (!p.sbp || !p.sbpcfg) { toast(`${name}: needs both ${name}.sbp and ${name}.sbpcfg (they sit side by side in the blueprints folder).`, true); continue; }
+    if (p.sbp.size > 4 * 1024 * 1024 || p.sbpcfg.size > 65536) { toast(`${name} is too big to share (4 MB max).`, true); continue; }
+    const [sbp, cfg] = await Promise.all([p.sbp.arrayBuffer(), p.sbpcfg.arrayBuffer()]);
+    local.set(name, { sbp, cfg, added: Date.now() / 1000 });
+    parsed.delete("local:" + name);
+    const a = await analysis("local:" + name);
+    if (a.error) { local.delete(name); parsed.delete("local:" + name); toast(`${name} isn't a blueprint the page can read (${a.error}).`, true); continue; }
+    added.push(name);
+  }
+  if (added.length === 1) location.hash = "#bp=" + encodeURIComponent("local:" + added[0]);
+  else { location.hash = ""; route(); }
+  if (added.length) toast(added.length === 1 ? `Opened ${added[0]}. Press "Put on the server" to share it.` : `Opened ${added.length} blueprints.`);
+}
+
+function tagList(s) { return [...new Set(String(s || "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 8).map((t) => t.slice(0, 24)); }
+
+function openUpload(name) {
+  const f = local.get(name);
+  const d = $("dlg");
+  d.innerHTML = `<form method="dialog" class="form">
+    <h2>Put on the server</h2>
+    <p class="note">Everyone on ${esc(server.session || "the server")} can place it once the server restarts. It lands under Undefined in the build menu.</p>
+    <label>Name<input id="f-name" maxlength="64" value="${esc(name)}" required></label>
+    <label>Your name<input id="f-by" maxlength="32" value="${esc(localStorage.getItem(NAME_KEY) || "")}" placeholder="So people know who made it"></label>
+    <label>Tags<input id="f-tags" maxlength="200" placeholder="screws, starter, tier 2"></label>
+    <label>Note<textarea id="f-note" maxlength="500" rows="3" placeholder="What it needs, how to hook it up"></textarea></label>
+    <div class="err" id="f-err"></div>
+    <div class="actions"><button class="btn primary" id="f-go" value="go">Upload</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+  </form>`;
+  d.showModal();
+  $("f-go").onclick = async (ev) => {
+    ev.preventDefault();
+    const nn = $("f-name").value.trim();
+    if (!nn || BAD_NAME.test(nn)) { $("f-err").textContent = "Names can't be empty or use \\ / : * ? \" < > |"; return; }
+    localStorage.setItem(NAME_KEY, $("f-by").value.trim());
+    $("f-go").disabled = true; $("f-err").textContent = "";
+    try {
+      const j = await sendUpload({ name: nn, by: $("f-by").value.trim(), tags: tagList($("f-tags").value).join(","), note: $("f-note").value.trim(),
+        sbp: f.sbp, cfg: f.cfg, overwrite: $("f-over") && $("f-over").checked });
+      local.delete(name); parsed.delete("local:" + name); parsed.delete("server:" + (j.name || nn));
+      d.close();
+      await loadServer();
+      location.hash = "#bp=" + encodeURIComponent("server:" + (j.name || nn));
+      toast("Uploaded. It shows in game after the next server restart.");
+    } catch (err) {
+      $("f-err").innerHTML = esc(err.message) + (err.status === 409 ? `<label class="inline"><input type="checkbox" id="f-over"> Replace it (the old one is kept as an older version)</label>` : "");
+      $("f-go").disabled = false;
+    }
+  };
+}
+
+async function sendUpload({ name, by, tags, note, sbp, cfg, overwrite }) {
+  const fd = new FormData();
+  fd.append("name", name); fd.append("by", by || ""); fd.append("tags", tags || ""); fd.append("note", note || "");
+  if (overwrite) fd.append("overwrite", "1");
+  fd.append("sbp", new Blob([sbp]), name + ".sbp"); fd.append("sbpcfg", new Blob([cfg]), name + ".sbpcfg");
+  const r = await fetch(API + "/api/blueprints/upload", { method: "POST", body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw Object.assign(new Error(j.error || (r.status === 429 ? "Too many uploads, try again in a bit." : r.status === 409 ? "A blueprint with that name is already on the server." : "HTTP " + r.status)), { status: r.status });
+  return j;
+}
+
+// ---------------- versions ----------------
+async function loadVersions(e, now) {
+  let list = [];
+  try { list = (await getJSON(`${API}/api/blueprints/versions?name=${encodeURIComponent(e.name)}`)).versions || []; } catch (err) { /* old mod */ }
+  const box = $("vers"); if (!box) return;
+  box.innerHTML = list.length ? list.map((v, i) => `<div class="row click" data-v="${v.at}"><span>Version from ${new Date(v.at * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}${v.by ? ` <span class="note">by ${esc(v.by)}</span>` : ""}</span><span class="r">What changed ›</span></div>`).join("")
+    : `<div class="note">No older versions kept.</div>`;
+  box.querySelectorAll("[data-v]").forEach((r) => (r.onclick = async () => {
+    const old = await analysis(`version:${r.dataset.v}:${e.name}`);
+    if (old.error) { toast("Couldn't read that version: " + old.error, true); return; }
+    showDiff(e, old, now, +r.dataset.v);
+  }));
+}
+function diffRows(a, b, key, label) {           // a = old list, b = new list of {name, [key]}
+  const m = new Map();
+  a.forEach((x) => m.set(x.name, [x[key], 0]));
+  b.forEach((x) => m.set(x.name, [(m.get(x.name) || [0])[0], x[key]]));
+  const rows = [...m.entries()].filter(([, [o, n]]) => Math.abs((n || 0) - (o || 0)) > 1e-6)
+    .map(([name, [o, n]]) => `<tr><td>${esc(name)}</td><td class="n">${num(o || 0)}</td><td class="n">${num(n || 0)}</td><td class="n ${(n || 0) > (o || 0) ? "good" : "short"}">${(n || 0) > (o || 0) ? "+" : ""}${num((n || 0) - (o || 0))}</td></tr>`);
+  return `<h3>${label}</h3>` + (rows.length ? `<table class="t"><tr><th></th><th class="n">Then</th><th class="n">Now</th><th class="n">Change</th></tr>${rows.join("")}</table>` : `<div class="note">No change.</div>`);
+}
+function showDiff(e, old, now, at) {
+  const d = $("dlg");
+  const flows = (x) => x.outs.map((o) => ({ name: o.name, net: o.net })).concat(x.ins.map((o) => ({ name: o.name + " (in)", net: -o.net })));
+  d.innerHTML = `<form method="dialog" class="form wide">
+    <h2>${esc(e.name)}: what changed</h2>
+    <p class="note">From the version of ${new Date(at * 1000).toLocaleString()} to the one on the server now.</p>
+    ${diffRows(old.buildings, now.buildings, "count", "Buildings")}
+    ${diffRows(flows(old), flows(now), "net", "Per minute")}
+    ${diffRows(old.cost, now.cost, "count", "Cost")}
+    <div class="actions"><a class="btn" href="${fileUrl(e.name, "sbp", at)}" download="${esc(e.name)}.sbp">Old .sbp</a><a class="btn" href="${fileUrl(e.name, "sbpcfg", at)}" download="${esc(e.name)}.sbpcfg">Old .sbpcfg</a><button class="btn ghost" value="close">Close</button></div>
+  </form>`;
+  d.showModal();
+}
+
+function openMeta(e) {
+  const d = $("dlg");
+  d.innerHTML = `<form method="dialog" class="form">
+    <h2>${esc(e.name)}</h2>
+    <label>Made by<input id="m-by" maxlength="32" value="${esc(e.by)}"></label>
+    <label>Tags<input id="m-tags" maxlength="200" value="${esc(e.tags.join(", "))}"></label>
+    <label>Note<textarea id="m-note" maxlength="500" rows="3">${esc(e.note)}</textarea></label>
+    <div class="err" id="m-err"></div>
+    <div class="actions"><button class="btn primary" id="m-go" value="go">Save</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+  </form>`;
+  d.showModal();
+  $("m-go").onclick = async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await fetch(API + "/api/blueprints/meta", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: e.name, by: $("m-by").value.trim(), tags: tagList($("m-tags").value), note: $("m-note").value.trim() }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+      d.close(); await loadServer(); route();
+    } catch (err) { $("m-err").textContent = err.message; }
+  };
+}
+
+async function removeServer(e) {
+  if (!confirm(`Delete ${e.name} from the server? It's kept in a deleted folder on the server, so it can be brought back.`)) return;
+  try {
+    const r = await fetch(API + "/api/blueprints/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: e.name }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+    parsed.delete(e.key); await loadServer(); location.hash = "";
+    toast("Deleted.");
+  } catch (err) { toast("Couldn't delete: " + err.message, true); }
+}
+
+let toastT = 0;
+function toast(msg, bad) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toastT); toastT = setTimeout(() => (t.className = "toast"), bad ? 7000 : 5000);
+}
+
+// ---------------- routing + events ----------------
+function route() {
+  const h = location.hash;
+  if (h.startsWith("#bp=")) { openDetail(decodeURIComponent(h.slice(4))); return; }
+  $("detail").hidden = true; $("list").hidden = false;
+  document.title = "Blueprints · ACE Satisfactory";
+  renderList();
+}
+addEventListener("hashchange", route);
+$("q").oninput = () => { filter.text = $("q").value.trim(); renderList(); };
+$("sort").onchange = () => { filter.sort = $("sort").value; renderList(); };
+$("mk").onchange = () => { filter.mk = +$("mk").value; renderList(); };
+$("tags").onclick = (e) => { const b = e.target.closest("[data-tag]"); if (b) { filter.tag = b.dataset.tag; renderList(); } };
+$("add").onclick = () => { pendingVersion = null; $("file").click(); };
+$("chain").onclick = () => openChain();
+$("file").onchange = () => { addFiles($("file").files); $("file").value = ""; };
+$("back").onclick = (e) => { e.preventDefault(); location.hash = ""; };
+$("v3d").onclick = () => { viewer && viewer.setTop(false); $("v3d").classList.add("on"); $("vtop").classList.remove("on"); };
+$("vtop").onclick = () => { viewer && viewer.setTop(true); $("vtop").classList.add("on"); $("v3d").classList.remove("on"); };
+$("vreset").onclick = () => { const a = parsed.get(decodeURIComponent(location.hash.slice(4))); viewer && a && viewer.reset(a); };
+let dragDepth = 0;
+addEventListener("dragenter", (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { dragDepth++; $("drop").hidden = false; } });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("drop").hidden = true; } });
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("drop").hidden = true; if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
+
+(async () => {
+  try { game = await getJSON(new URL("game.json", import.meta.url).href); } catch (e) { /* names fall back to class names */ }
+  await loadServer();
+  route();
+  loadStock().then(() => { if (stock && location.hash.startsWith("#bp=")) route(); });
+})();
