@@ -2,7 +2,7 @@
 // table (pick a game for everyone there), a stone fireplace with reading chairs and bookcases, a proper bar, a pool
 // table under its own lamp, the jukebox, and big windows on the city. Doors to the Arcade (east), the Trophy Room
 // (west), the Casino (north) and the Hallway (south), where every other room has its own door.
-import { batch, at, parquet, wallpaper, wainscot, pendant, sconce, frame, armchair, sofa, table, bookcase, fireplace, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
+import { batch, at, parquet, wallpaper, wainscot, pendant, sconce, frame, armchair, sofa, table, bookcase, fireplace, plant, nameBoard, rug } from "./_clubhouse.js?v=20261223r";
 
 const GAMES = [
   ["sketch", "Sketch & Guess", "Draw it, everyone guesses"], ["punchline", "Punchline", "Write the funniest answer"],
@@ -24,8 +24,8 @@ export default {
 
     // ---- Shell: oak parquet, panelled walls with a quiet plum paper above, a plaster cornice ----
     kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D), roughness: 0.8 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#46302e", "#4c3432", "#55393a"), roughness: 0.95 }),
-      ceiling: "#2a1f1a", shine: 0.08 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
+      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#583b35"), roughness: 0.95 }),
+      ceiling: "#2a1f1a", shine: 0 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
     wainscot(kit, Bn, { W, D, h: 1.25, color: "#3a2416", panel: "#452b1a", rail: "#b08a40",
       gaps: [{ wall: "n", at: 0, half: 1.55 }, { wall: "s", at: 0, half: 1.55 }, { wall: "e", at: 0, half: 1.55 }, { wall: "w", at: 0, half: 1.55 }] });
 
@@ -120,16 +120,19 @@ export default {
     }
     const backZ = D / 2 - 0.25;
     B.box({ x: bx, z: backZ, w: 5.8, d: 0.5, h: 0.95, color: "#3a2214" });
-    Bn.box({ x: bx, z: D / 2 - 0.04, y: 1.3, w: 5.4, d: 0.04, h: 1.6, material: new THREE.MeshStandardMaterial({ color: "#5a5048", roughness: 0.25, metalness: 0.6 }) });   // the mirror
+    Bn.box({ x: bx, z: D / 2 - 0.04, y: 1.3, w: 5.4, d: 0.04, h: 1.6, material: new THREE.MeshStandardMaterial({ color: "#4a4440", roughness: 0.55, metalness: 0.3 }) });   // the mirror (smoky, not shiny)
     for (const y of [1.35, 1.9, 2.45]) Bn.box({ x: bx, z: D / 2 - 0.17, y, w: 5.6, d: 0.28, h: 0.04, color: "#5a3a22" });
     const glass = ["#4a6a3a", "#6a3a2a", "#8a6a3a", "#3a4a5a", "#7a2a2a", "#c8b48a"];
     let k = 0;
-    for (const y of [1.39, 1.94]) for (let i = 0; i < 12; i++) {
+    const few = kit.mobile || kit.quality === "low";
+    for (const y of [1.39, 1.94]) for (let i = 0; i < (few ? 6 : 12); i++) {
       const c = glass[(k++ * 7) % glass.length], hh = 0.26 + ((i * 13) % 5) * 0.03;
-      Bn.cyl({ x: bx - 2.5 + i * 0.45, z: D / 2 - 0.17, y, r: 0.045, h: hh, sides: 8, color: c, matOpts: { roughness: 0.35 } });
-      Bn.cyl({ x: bx - 2.5 + i * 0.45, z: D / 2 - 0.17, y: y + hh, r: 0.018, h: 0.09, sides: 6, color: c, matOpts: { roughness: 0.35 } });
+      const gx = bx - 2.5 + i * (few ? 0.9 : 0.45);
+      Bn.cyl({ x: gx, z: D / 2 - 0.17, y, r: 0.06, h: hh, sides: 12, color: c });
+      Bn.cyl({ x: gx, z: D / 2 - 0.17, y: y + hh, r: 0.06, rTop: 0.025, h: 0.06, sides: 12, color: c });
+      Bn.cyl({ x: gx, z: D / 2 - 0.17, y: y + hh + 0.06, r: 0.025, h: 0.07, sides: 8, color: c });
     }
-    for (let i = 0; i < 8; i++) Bn.cyl({ x: bx - 2.4 + i * 0.68, z: D / 2 - 0.17, y: 2.49, r: 0.06, rTop: 0.07, h: 0.13, sides: 10, color: "#d8d0c0", matOpts: { roughness: 0.4 } });   // glasses
+    for (let i = 0; i < 6; i++) Bn.cyl({ x: bx - 2.2 + i * 0.88, z: D / 2 - 0.17, y: 2.49, r: 0.07, rTop: 0.085, h: 0.15, sides: 14, color: "#d8d0c0" });   // glasses
     nameBoard(kit, Bn, { x: bx, y: 3.35, z: D / 2, facing: Math.PI, text: "THE BAR", w: 2.6, h: 0.6, size: 100 });
     for (const px of [bx - 1.8, bx, bx + 1.8]) pendant(kit, Bn, { x: px, z: 6.6, ceil: H, y: 2.55, r: 0.2, shade: "#4a3020", light: px === bx, intensity: 4, distance: 7 });
 
@@ -141,11 +144,11 @@ export default {
     Bn.box({ x: px, z: pz, y: 0.78, w: 2.3, d: 1.2, h: 0.04, color: "#2a5a3a", matOpts: { roughness: 1 } });
     for (const [x, z, w, d] of [[0, -0.68, 2.6, 0.14], [0, 0.68, 2.6, 0.14], [-1.23, 0, 0.14, 1.5], [1.23, 0, 0.14, 1.5]]) B.box({ x: px + x, z: pz + z, y: 0.78, w, d, h: 0.1, color: "#5c3a21" });
     const ballCols = ["#e0b84a", "#3e6bb0", "#b5403a", "#6a3a8a", "#d8862a", "#2f7a44", "#6a2020", "#151515", "#f2ead8"];
-    ballCols.forEach((c, i) => Bn.geo(new THREE.IcosahedronGeometry(0.05, 1), { x: px - 0.5 + (i % 4) * 0.13 + (i > 7 ? 0.9 : 0), z: pz - 0.2 + Math.floor(i / 4) * 0.13, y: 0.87, color: c, matOpts: { roughness: 0.35 } }));
+    ballCols.forEach((c, i) => Bn.geo(new THREE.SphereGeometry(0.05, 12, 8), { x: px - 0.5 + (i % 4) * 0.13 + (i > 7 ? 0.9 : 0), z: pz - 0.2 + Math.floor(i / 4) * 0.13, y: 0.87, color: c }));
     Bn.box({ x: px, z: pz, y: 3.05, w: 1.9, d: 0.5, h: 0.22, color: "#2a4a32" });
     Bn.box({ x: px, z: pz, y: 3.03, w: 1.7, d: 0.36, h: 0.02, material: kit.glow("#fff1c8", 1.0) });
     for (const sx of [-0.7, 0.7]) Bn.cyl({ x: px + sx, z: pz, y: 3.27, r: 0.012, h: H - 3.27, sides: 6, color: "#2a2018" });
-    kit.light({ type: "point", color: "#fff1c8", intensity: 5, distance: 6, x: px, y: 2.8, z: pz });
+    kit.lamp({ color: "#fff1c8", intensity: 5, distance: 6, x: px, y: 2.8, z: pz });
     // cue rack on the east wall
     Bn.box({ x: W / 2 - 0.06, z: 6.2, y: 0.5, w: 0.08, d: 1.1, h: 1.9, color: "#3a2214" });
     for (let i = 0; i < 5; i++) Bn.cyl({ x: W / 2 - 0.14, z: 5.8 + i * 0.2, y: 0.55, r: 0.014, rTop: 0.008, h: 1.75, sides: 6, color: "#8a6a40" });
@@ -300,20 +303,20 @@ function skyline(THREE) {
 
 
 function jukebox(kit, x, z) {
-  const g = new kit.THREE.Group();
-  const body = kit.mat("#4a2a1e");
-  const add = (geo, m, px, py, pz) => { const o = new kit.THREE.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = !kit.mobile; g.add(o); return o; };
-  add(new kit.THREE.BoxGeometry(1.3, 1.5, 0.7), body, 0, 0.75, 0);
-  const arch = add(new kit.THREE.CylinderGeometry(0.65, 0.65, 0.7, 16, 1, false, 0, Math.PI), body, 0, 1.5, 0);
-  arch.rotation.set(Math.PI / 2, Math.PI / 2, 0);
-  const tubes = ["#d9708a", "#e0b050", "#5aa8a8"];
-  tubes.forEach((c, i) => { const t = add(new kit.THREE.TorusGeometry(0.55 - i * 0.1, 0.03, 6, 20, Math.PI), kit.glow(c, 1.5), 0, 1.5, 0.36); t.rotation.z = 0; });
-  add(new kit.THREE.BoxGeometry(0.9, 0.5, 0.04), kit.glow("#ffe8b0", 0.9), 0, 1.0, 0.36);
-  g.position.set(x, 0, z);
-  g.rotation.y = -Math.PI / 2;
-  kit.add(g);
-  kit.block({ x, z, w: 0.7, d: 1.3 });
-  kit.light({ type: "point", color: "#ffb070", intensity: 2.5, distance: 5, x: x - 0.8, y: 1.4, z });
+  // a chunky jukebox: rounded cabinet, an arched top, a warm-lit window and three soft colour bands (no neon tubes)
+  const body = "#5a2e22", trim = "#b8913f";
+  kit.model({ x, z, ry: -Math.PI / 2, block: { w: 1.3, d: 0.75, h: 2 }, parts: [
+    { w: 1.3, h: 1.45, d: 0.72, r: 0.08, color: body },
+    { shape: "cyl", r: 0.65, h: 0.72, rx: Math.PI / 2, y: 1.45 - 0.36, z: 0, sides: 28, color: body },
+    { w: 1.36, h: 0.12, d: 0.78, r: 0.04, y: 1.38, color: trim, matOpts: { metalness: 0.4, roughness: 0.55 } },
+    { w: 1.1, h: 0.14, d: 0.76, r: 0.04, color: "#2a1610" },
+    { w: 0.9, h: 0.5, d: 0.04, r: 0.015, y: 0.78, z: 0.36, color: "#ffe8b0", glow: 0.9 },
+    { w: 1.0, h: 0.08, d: 0.04, r: 0.02, y: 0.52, z: 0.37, color: trim, matOpts: { metalness: 0.4, roughness: 0.55 } },
+    { w: 0.9, h: 0.06, d: 0.04, r: 0.02, y: 1.48, z: 0.37, color: "#d9708a", glow: 0.9 },
+    { w: 0.66, h: 0.06, d: 0.04, r: 0.02, y: 1.62, z: 0.37, color: "#e0b050", glow: 0.9 },
+    { w: 0.4, h: 0.06, d: 0.04, r: 0.02, y: 1.76, z: 0.37, color: "#5aa8a8", glow: 0.9 },
+  ] });
+  kit.lamp({ color: "#ffb070", intensity: 2.5, distance: 5, x: x - 0.8, y: 1.4, z });
   // Each song is one of the music moods in audio.js; the jukebox really switches the music (just for you).
   const songs = [["Lo-fi Beats to Lose LP To", "lounge"], ["ACE Anthem (Pentakill Remix)", "anthem"], ["Baron Steal (Extended)", "baron"],
     ["Queue Pop Funk", "funk"], ["Victory Screen Waltz", "waltz"]];
