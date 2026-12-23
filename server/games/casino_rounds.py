@@ -213,6 +213,7 @@ class Baccarat(RoundTable):
     name = "Baccarat"
     tables = {"casino-baccarat-1": "Baccarat"}
     spin_seconds = 8
+    history_len = 90           # the scoreboards (bead plate, big road) show the shoe so far, like a real table
 
     def valid(self, key):
         return key in BACCARAT_PAYS
@@ -265,4 +266,4 @@ class Baccarat(RoundTable):
         return f"{head}: Player {o['pt']}, Banker {o['bt']}."
 
     def history_item(self, o):
-        return {"w": o["winner"][0], "pt": o["pt"], "bt": o["bt"]}
+        return {"w": o["winner"][0], "pt": o["pt"], "bt": o["bt"], "pp": o["ppair"], "bp": o["bpair"]}

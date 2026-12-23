@@ -95,10 +95,22 @@
 .bc-spot.p b { color: #9cbcff; } .bc-spot.b b { color: #ff9a9e; } .bc-spot.tie b { color: #8af0b6; }
 .bc-spot.pair b { font-size: 1rem; }
 .bc-spot.won { box-shadow: 0 0 0 3px #fff, 0 0 26px 6px rgba(240, 197, 96, .8); }
-.bc-road { display: flex; gap: 8px; align-items: center; }
-.bead { width: 34px; height: 34px; border-radius: 50% !important; color: #fff; position: relative; }
-.bead sub { font-size: .6rem; position: absolute; bottom: 1px; right: 3px; }
-.bead.p { background: #3e7bfa; } .bead.b { background: #e5484d; } .bead.t { background: #2fc178; }
+.bc-road { display: grid; gap: 6px; }
+.bc-count { display: flex; gap: 14px; flex-wrap: wrap; font: 700 .85rem var(--display); letter-spacing: .04em; }
+.bc-count .p b { color: #9cbcff; } .bc-count .b b { color: #ff9a9e; } .bc-count .t b { color: #8fd9b4; } .bc-count .muted { font-weight: 500; }
+.bc-boards { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.bc-boards .bead, .bc-boards .big { display: grid; grid-template-rows: repeat(6, 20px); grid-auto-columns: 20px; grid-auto-flow: column; gap: 2px;
+  padding: 4px; border-radius: 8px; background: rgba(244, 232, 205, .92); min-height: 140px; overflow: hidden; }
+.bc-boards .bead { grid-template-columns: repeat(14, 20px); }
+.bc-boards .bead span { border-radius: 50%; color: #fff; font: 700 .7rem/20px var(--display); text-align: center; position: relative; }
+.bc-boards .bead .p { background: #3e6ad8; } .bc-boards .bead .b { background: #c8313a; } .bc-boards .bead .t { background: #1f8a58; }
+.bc-boards i.pp, .bc-boards i.bp { position: absolute; width: 6px; height: 6px; border-radius: 50%; border: 1px solid #fff; }
+.bc-boards i.bp { top: -1px; left: -1px; background: #c8313a; } .bc-boards i.pp { bottom: -1px; right: -1px; background: #3e6ad8; }
+.bc-boards .big span { border-radius: 50%; border: 3px solid; position: relative; }
+.bc-boards .big .p { border-color: #3e6ad8; } .bc-boards .big .b { border-color: #c8313a; }
+.bc-boards .big i.tie { position: absolute; inset: -2px; display: grid; place-items: center; font: 700 .6rem var(--display); color: #1f8a58;
+  background: linear-gradient(135deg, transparent 44%, #1f8a58 44%, #1f8a58 56%, transparent 56%); }
+@media (max-width: 760px) { .bc-boards { grid-template-columns: 1fr; } .bc-boards .bead, .bc-boards .big { grid-template-rows: repeat(6, 17px); grid-auto-columns: 17px; min-height: 0; } .bc-boards .bead { grid-template-columns: repeat(14, 17px); } .bc-boards .bead span { font-size: .6rem; line-height: 17px; } }
 @media (max-width: 760px) { .bc-bets { grid-template-columns: 1fr 1fr; } .bc-spot.tie { grid-column: 1 / -1; order: 3; min-height: 70px; } .bc-spot.pair { order: 4; min-height: 80px; } .bc-hand { min-width: 0; flex: 1; } .bc-shoe { display: none; } }
 
 /* ---- Craps --------------------------------------------------------------------------------------- */

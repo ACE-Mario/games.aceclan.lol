@@ -19,7 +19,11 @@ Casino.register("baccarat", {
           <button class="bc-spot pair b" data-k="bpair" type="button"><b>Banker pair</b><small>11 to 1</small></button>
           <div class="layer"></div>
         </div>
-        <div class="bc-road"><small class="muted">Last deals</small><div class="hist"></div></div>
+        <div class="bc-road">
+          <div class="bc-count"></div>
+          <div class="bc-boards"><div class="bead" title="Bead plate: every deal, oldest first, down then across"></div>
+            <div class="big" title="Big road: a column per streak; a green line marks a tie"></div></div>
+        </div>
       </div>`;
     const bets = root.stage.querySelector(".bc-bets");
     const layer = bets.querySelector(".layer");
@@ -64,6 +68,35 @@ Casino.register("baccarat", {
       });
     }
 
+    // The scoreboards every baccarat table has: a count, the bead plate (each deal in order, six to a column)
+    // and the big road (a column per streak of Player or Banker, ties marked on the deal before).
+    let roadKey = "";
+    function drawRoads(hist) {
+      const key = JSON.stringify(hist[0] || null) + hist.length;
+      if (key === roadKey) return;
+      roadKey = key;
+      const all = hist.slice().reverse();
+      const n = { p: 0, b: 0, t: 0 }, pairs = { p: 0, b: 0 };
+      all.forEach(h => { n[h.w]++; if (h.pp) pairs.p++; if (h.bp) pairs.b++; });
+      const box = root.stage.querySelector(".bc-road");
+      box.querySelector(".bc-count").innerHTML = all.length ? `<span class="p">Player <b>${n.p}</b></span><span class="b">Banker <b>${n.b}</b></span><span class="t">Tie <b>${n.t}</b></span>
+        <span class="muted">Pairs ${pairs.p} / ${pairs.b}</span><span class="muted">${all.length} deals</span>` : `<span class="muted">Scoreboards fill in as the shoe is dealt.</span>`;
+      const ROWS = 6;
+      const bead = all.slice(-ROWS * 14);
+      box.querySelector(".bead").innerHTML = bead.map((h, i) => `<span class="${h.w}" style="grid-row:${i % ROWS + 1};grid-column:${Math.floor(i / ROWS) + 1}">${h.w === "b" ? h.bt : h.pt}${h.pp ? '<i class="pp"></i>' : ""}${h.bp ? '<i class="bp"></i>' : ""}</span>`).join("");
+      const cells = [];          // {c, r, w, ties}
+      let col = -1, row = 0, prev = null;
+      for (const h of all) {
+        if (h.w === "t") { if (cells.length) cells[cells.length - 1].ties++; continue; }
+        if (h.w !== prev) { col = cells.length ? Math.max(...cells.filter(x => x.start).map(x => x.c)) + 1 : 0; row = 0; prev = h.w; cells.push({ c: col, r: 0, w: h.w, ties: 0, start: true }); continue; }
+        const last = cells[cells.length - 1];
+        const down = last.r + 1 < ROWS && !cells.some(x => x.c === last.c && x.r === last.r + 1);
+        cells.push(down ? { c: last.c, r: last.r + 1, w: h.w, ties: 0 } : { c: last.c + 1, r: last.r, w: h.w, ties: 0 });   // the dragon's tail runs right
+      }
+      const from = Math.max(0, Math.max(0, ...cells.map(x => x.c)) - 19);
+      box.querySelector(".big").innerHTML = cells.filter(x => x.c >= from).map(x => `<span class="${x.w}" style="grid-row:${x.r + 1};grid-column:${x.c - from + 1}">${x.ties ? `<i class="tie">${x.ties > 1 ? x.ties : ""}</i>` : ""}</span>`).join("");
+    }
+
     let last = null;
     const onResize = () => last && Casino.drawBets(layer, last, ctx, place);
     window.addEventListener("resize", onResize);
@@ -82,7 +115,7 @@ Casino.register("baccarat", {
       }
       bets.querySelectorAll(".bc-spot").forEach(b => b.classList.toggle("won", s.phase === "result" && !!o &&
         (o.winner === b.dataset.k || (b.dataset.k === "ppair" && o.ppair) || (b.dataset.k === "bpair" && o.bpair))));
-      root.stage.querySelector(".bc-road .hist").innerHTML = s.history.map(h => `<span class="h bead ${h.w}">${h.w === "t" ? "T" : h.w === "p" ? "P" : "B"}<sub>${h.w === "b" ? h.bt : h.pt}</sub></span>`).join("");
+      drawRoads(s.history);
       Casino.drawBets(layer, s, ctx, place);
     }
     return { render, leave: () => { timers.forEach(clearTimeout); window.removeEventListener("resize", onResize); } };
