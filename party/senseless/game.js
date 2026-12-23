@@ -384,7 +384,7 @@ export function mount({ root, api }) {
       voiceUi(mode);
     } else voiceUi("watch");
     startLoops();
-    if (!mobile) canvas.requestPointerLock?.();
+    if (!mobile) lockPointer();
     if (st.level) introCard();
   }
   function voiceUi(mode) {
@@ -832,7 +832,7 @@ export function mount({ root, api }) {
     panel = null;
     hud.panel.hidden = true;
     hud.panel.innerHTML = "";
-    if (started && !mobile) canvas.requestPointerLock?.();
+    if (started && !mobile) lockPointer();
   }
   function symCanvas(sym, size) {
     const c = document.createElement("canvas");
