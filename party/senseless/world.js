@@ -267,6 +267,19 @@ export function buildWorld(level, { blind = false, renderer = null } = {}) {
     im.receiveShadow = true;
     root.add(im);
   }
+  // a low dark ceiling over every open cell, so rooms feel shut in (the blind's echo draws its tile lines too)
+  {
+    const open = [];
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (ch(c, r) !== "#") open.push([c, r]);
+    if (open.length) {
+      const g = new THREE.PlaneGeometry(CELL, CELL).rotateX(Math.PI / 2);
+      const m = mat({ color: pal.trim, roughness: 1, map: tex.floor }, true, 0.5);
+      const im = new THREE.InstancedMesh(g, m, open.length);
+      open.forEach(([c, r], i) => { tmp.position.set(c * CELL + 1, WALL_H, r * CELL + 1); tmp.updateMatrix(); im.setMatrixAt(i, tmp.matrix); });
+      root.add(im);
+      disposables.push(g);
+    }
+  }
   // pits: a black floor far below, and dark shaft walls so the hole has depth
   {
     const pitCells = [];
@@ -338,20 +351,23 @@ export function buildWorld(level, { blind = false, renderer = null } = {}) {
       if (picks.every(([a, b]) => Math.hypot(a - c, b - r) >= spacing)) picks.push([c, r]);
     }
     const n = Math.min(10, picks.length);
-    const fixtureGeo = new THREE.BoxGeometry(0.9, 0.08, 0.3);
-    const fixtureMat = new THREE.MeshStandardMaterial({ color: pal.lamp, emissive: pal.lamp, emissiveIntensity: 2.2 });
+    const fixtureGeo = new THREE.BoxGeometry(0.7, 0.05, 0.18);
+    const fixtureMat = new THREE.MeshStandardMaterial({ color: pal.lamp, emissive: pal.lamp, emissiveIntensity: 1.4 });
     disposables.push(fixtureGeo, fixtureMat);
     for (let i = 0; i < n; i++) {
       const [c, r] = picks[Math.floor(i * picks.length / n)];
-      const L = new THREE.PointLight(pal.lamp, 14, 11, 1.6);
+      const L = new THREE.PointLight(pal.lamp, 26, 13, 1.5);
       L.position.set(c * CELL + 1, 2.75, r * CELL + 1);
       L.userData.cell = c + "," + r;
-      L.userData.base = 14;
+      L.userData.base = 26;
       root.add(L);
       lights.push(L);
       const f = new THREE.Mesh(fixtureGeo, fixtureMat.clone());
       L.userData.fixture = f;
-      f.position.set(c * CELL + 1, 2.96, r * CELL + 1);
+      f.position.set(c * CELL + 1, 2.97, r * CELL + 1);
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.26), new THREE.MeshStandardMaterial({ color: "#1c1c1c", roughness: 0.7 }));
+      housing.position.set(c * CELL + 1, 3.02, r * CELL + 1);
+      root.add(housing);
       root.add(f);
     }
   }

@@ -649,6 +649,19 @@ class Senseless(SeatedGame):
             return True
         return False
 
+    def skip(self, room, s):
+        """The leader's Skip turn: skip this level (the last one ends the run)."""
+        if s.get("phase") != "play":
+            return "The next level is already on its way."
+        nxt = s["level_i"] + 1
+        if nxt >= len(level_order()):
+            self.finish(s, None, "The leader ended the run on the last level.", "bad")
+            return None
+        return self.load(s, nxt)
+
+    def skip_label(self, room, s):
+        return "this level"
+
     # ---- Moves ----------------------------------------------------------------------------------------------------
     def play(self, room, s, seat, action, data):
         k = str(seat)
@@ -898,8 +911,10 @@ class Senseless(SeatedGame):
                 out.pop("play", None)
                 out["silent"] = True
             elif out.get("play"):
+                out["playRef"] = t["play"]                # which keypad/dial it belongs to (not the code itself)
                 out["play"] = self.code_ref(s, t["play"])
             if out.get("show"):
+                out["showRef"] = t["show"]
                 out["show"] = self.code_ref(s, t["show"]) if sees else None
             if not sees:
                 out.pop("text", None)

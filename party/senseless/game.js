@@ -70,10 +70,10 @@ export function mount({ root, api }) {
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.35;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(66, 1, 0.08, 120);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.08, 120);
   const hemi = new THREE.HemisphereLight("#ffe0b8", "#2a1d12", 0.55);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight("#ffffff", 0.25);
@@ -94,7 +94,7 @@ export function mount({ root, api }) {
   resize();
 
   // ---- Me ---------------------------------------------------------------------------------------------------------
-  const P = { x: 0, z: 0, yaw: 0, pitch: -0.18, y: 0, tpN: null, falling: 0, moving: 0, quiet: false, stepT: 0, bumpT: 0, pushT: 0, pushHeld: 0 };
+  const P = { x: 0, z: 0, yaw: 0, pitch: -0.32, y: 0, tpN: null, falling: 0, moving: 0, quiet: false, stepT: 0, bumpT: 0, pushT: 0, pushHeld: 0 };
   const people = new Map();              // id -> { av, x, z, yaw, tx, tz, tyaw, m, q, stepT, name, role }
   let sounds = null, voice = null, Signals = null;
   let lastEv = null;
@@ -132,6 +132,17 @@ export function mount({ root, api }) {
       if (cells.some(([a, b]) => a === c && b === r)) return true;
     }
     return Object.values(st.crates || {}).some(([a, b]) => a === c && b === r);
+  }
+  // The way with the longest run of floor from a spot (where to face when you arrive)
+  function openYaw(x, z) {
+    const [c, r] = cellOf(x, z);
+    let best = 0, yaw = 0;
+    for (const [dc, dr, y] of [[0, -1, 0], [-1, 0, Math.PI / 2], [0, 1, Math.PI], [1, 0, -Math.PI / 2]]) {
+      let n = 0;
+      while (n < 30 && !solid(c + dc * (n + 1), r + dr * (n + 1)) && charAt(c + dc * (n + 1), r + dr * (n + 1)) !== "#") n++;
+      if (n > best) { best = n; yaw = y; }
+    }
+    return yaw;
   }
   const isPit = (c, r) => " x".includes(charAt(c, r)) && !bridged(c, r);
   function thingPos(t) {
@@ -362,7 +373,7 @@ export function mount({ root, api }) {
     } else {
       scene.background = new THREE.Color(pal.sky);
       scene.fog = new THREE.Fog(pal.fog, 7, 30);
-      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.55;
+      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.9;
       sun.intensity = 0.25;
     }
     speakerNext.clear();
@@ -413,10 +424,7 @@ export function mount({ root, api }) {
       const first = P.tpN == null;
       P.tpN = s.tp.n;
       P.x = s.tp.at[0]; P.z = s.tp.at[1]; P.y = 0; P.falling = 0;
-      if (first || fresh) {
-        const ex = exitCentre();          // face roughly into the level
-        if (ex) P.yaw = Math.atan2(-(ex[0] - P.x), -(ex[1] - P.z));
-      }
+      if (first || fresh) P.yaw = openYaw(P.x, P.z);
       sendMove(true);
     }
     // people
@@ -585,7 +593,7 @@ export function mount({ root, api }) {
   function onKey(e, down) {
     if (!alive) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (!document.body.contains(root) || root.offsetParent === null) return;
+    if (!root.isConnected || root.hidden) return;
     const k = e.code;
     if (down) keys.held.add(k); else keys.held.delete(k);
     if (!down) return;
@@ -601,6 +609,15 @@ export function mount({ root, api }) {
     else if (k === "KeyH") { settings.help = !settings.help; saveSettings(); drawHelp(); }
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
   }
+  // A nudge from a teammate (signals/): slide a short step that way, walls still in the way.
+  let nudge = null;
+  const onNudge = e => {
+    const d = e.detail && e.detail.dir;
+    if (!Array.isArray(d) || seat == null) return;
+    const len = Math.hypot(d[0], d[1]) || 1;
+    nudge = { x: d[0] / len, z: d[1] / len, t: 0.3 };
+  };
+  addEventListener("senseless-nudge", onNudge);
   const kd = e => onKey(e, true), ku = e => onKey(e, false);
   addEventListener("keydown", kd);
   addEventListener("keyup", ku);
@@ -692,6 +709,7 @@ export function mount({ root, api }) {
   }
   function openPanel(t) {
     panel = { id: t.id, kind: t.type };
+    hud.card.hidden = true;
     hud.panel.hidden = false;
     document.exitPointerLock?.();
     drawPanel();
@@ -818,7 +836,8 @@ export function mount({ root, api }) {
   }
 
   // ---- Frame ----------------------------------------------------------------------------------------------------------------------
-  let lastT = performance.now(), nearAnnounced = null;
+  let lastT = performance.now(), nearAnnounced = null, lastDraw = 0;
+  const fpsCap = (() => { try { return +localStorage.getItem("ace-senseless-fps") || 0; } catch { return 0; } })();   // the browser playtest draws less
   const tmpV = new THREE.Vector3();
   function frame() {
     if (!alive) return;
@@ -888,6 +907,8 @@ export function mount({ root, api }) {
       if (n && role === "blind" && nearAnnounced !== id) { nearAnnounced = id; play("near", thingPos(n.t), { range: 6, echo: 1.6 }); say(labelOf(n.t)); }
     }
     drawClock();
+    if (fpsCap && now - lastDraw < 1000 / fpsCap) return;
+    lastDraw = now;
     renderer.render(scene, camera);
   }
 
@@ -919,6 +940,11 @@ export function mount({ root, api }) {
       P.moving = false;
       sendMove();
       return;
+    }
+    if (nudge && nudge.t > 0) {
+      const k = Math.min(dt, nudge.t);
+      nudge.t -= k;
+      tryMove(nudge.x * 2.2 * k, 0); tryMove(0, nudge.z * 2.2 * k);
     }
     const len = Math.hypot(f, s);
     P.moving = len > 0.05 && st.phase === "play";
@@ -983,7 +1009,7 @@ export function mount({ root, api }) {
   // Third-person camera, pulled in when a wall is behind you.
   function camFollow(dt) {
     const head = new THREE.Vector3(P.x, 1.55 + Math.max(-3, P.y), P.z);
-    const back = 3.3;
+    const back = 3.8;
     const dir = new THREE.Vector3(Math.sin(P.yaw) * Math.cos(P.pitch), -Math.sin(P.pitch), Math.cos(P.yaw) * Math.cos(P.pitch));
     let dist = back;
     for (let d = 0.2; d <= back; d += 0.1) {
@@ -996,7 +1022,7 @@ export function mount({ root, api }) {
     camera.position.lerp(want, Math.min(1, dt * 14));
     camera.position.y = Math.max(0.3, camera.position.y);
     camera.lookAt(head.x - Math.sin(P.yaw) * 0.6, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6);
-    if (mine) mine.group.visible = seat != null && dist > 0.7;
+    if (mine) mine.group.visible = seat != null && dist > 1.2;
   }
 
   // Dark zones: their lamps go out, and a sighted player standing in one sees about 1.5 m.
@@ -1008,14 +1034,14 @@ export function mount({ root, api }) {
     for (const L of world.lights) {
       const off = darkCells.has(L.userData.cell);
       L.intensity += ((off ? 0 : L.userData.base) - L.intensity) * Math.min(1, dt * 6);
-      L.userData.fixture.material.emissiveIntensity = off ? 0.02 : 2.2;
+      L.userData.fixture.material.emissiveIntensity = off ? 0.02 : 1.4;
     }
     const [c, r] = cellOf(P.x, P.z);
     const inDark = darkCells.has(c + "," + r);
     const want = inDark ? 2.2 : 30;
     fogFar += (want - fogFar) * Math.min(1, dt * 3);
     if (scene.fog) { scene.fog.far = fogFar; scene.fog.near = Math.min(7, fogFar * 0.2); }
-    hemi.intensity = inDark ? 0.08 : 0.55;
+    hemi.intensity = inDark ? 0.08 : 0.9;
   }
 
   // Speakers: tunes and loops for those who can hear (the deaf get none of it, the server never sent the tune).
@@ -1079,7 +1105,7 @@ export function mount({ root, api }) {
       rig: id => {
         const o = id === me ? { av: mine } : people.get(id);
         const av = o && o.av;
-        return av ? { group: av.group, bones: av.bones || {}, rest: av.rest || {} } : null;
+        return av ? { group: av.group, bones: av.bones || {}, rest: av.rest || {}, look: av.look } : null;
       },
       raycast: (nx, ny) => {
         ray.setFromCamera({ x: nx, y: ny }, camera);
@@ -1099,6 +1125,14 @@ export function mount({ root, api }) {
     Signals = S;
   }).catch(() => { /* no signals yet: the game runs without them */ });
 
+  // For the browser playtest (server/playtest/senseless_browsers.mjs): only when this browser asks for it.
+  try {
+    if (localStorage.getItem("ace-senseless-debug")) {
+      window.__senseless = { P, st, people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
+        get panel() { return panel; }, use, openPanel, pressPad, turnDial, closePanel, nearest, clap, echo, sendMove };
+    }
+  } catch { /* storage blocked */ }
+
   // ---- Start -----------------------------------------------------------------------------------------------------------------------
   drawHelp();
   requestAnimationFrame(frame);
@@ -1113,7 +1147,7 @@ export function mount({ root, api }) {
     unmount() {
       alive = false;
       socket.off("live", onLive);
-      removeEventListener("keydown", kd); removeEventListener("keyup", ku); removeEventListener("mousemove", mm); removeEventListener("blur", blur);
+      removeEventListener("keydown", kd); removeEventListener("keyup", ku); removeEventListener("mousemove", mm); removeEventListener("blur", blur); removeEventListener("senseless-nudge", onNudge);
       ro.disconnect();
       stopLoops();
       for (const f of beamLoops.values()) f();
