@@ -407,8 +407,8 @@ export function mount({ root, seatEl, burn: burnOf }) {
   const look = new THREE.Vector3(0, TABLE_H, 0), lookWant = new THREE.Vector3();
   function placeCamera(snap) {
     const portrait = camera.aspect < 1.2;
-    const dist = (chairR + 2.0) * (portrait ? 1.3 : 1);
-    const want = new THREE.Vector3(0, 3.0 + chairR * 0.95 + (portrait ? 1.2 : 0), dist);
+    const dist = (chairR + 2.5) * (portrait ? 1.25 : 1);
+    const want = new THREE.Vector3(0, 3.3 + chairR * 1.0 + (portrait ? 1.2 : 0), dist);
     if (snap) camera.position.copy(want);
     else camera.position.lerp(want, 0.05);
   }
