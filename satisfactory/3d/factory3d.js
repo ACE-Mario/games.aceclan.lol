@@ -13,7 +13,7 @@ const hex = (c, d) => new THREE.Color(c || d);
 export function createFactoryView(el, opts = {}) {
   const assets = opts.assets || "";
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: !!opts.keepFrame });
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -33,12 +33,12 @@ export function createFactoryView(el, opts = {}) {
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.02).texture; pm.dispose();
   }
   scene.add(sky);
-  scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x6b5a48, 0.9));
-  const sun = new THREE.DirectionalLight(0xfff0dc, 2.4);
+  scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x6b5a48, 0.7));
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.9);
   sun.castShadow = true; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
   scene.add(sun, sun.target);
 
-  const tex = makeTextures(), mats = makeMaterials(tex); mats.beltTex = tex.belt;
+  const tex = makeTextures(), mats = makeMaterials(tex); mats.beltTex = tex.belt; mats.treadTex = tex.tread;
   const kit = makeKit();
   const root = new THREE.Group(); scene.add(root);
   const ghosts = new THREE.Group(); scene.add(ghosts);
@@ -490,11 +490,15 @@ export function worldFromSnapshot(d) {
   const B = [];
   const add = (l, fallback) => (l || []).forEach((x, i) => { if (x.x == null) return; B.push({ id: fallback + i, cls: x.cls || x.className || x.name || fallback, name: x.name, x: x.x, y: x.y, z: x.z ?? 0, yaw: x.yaw ?? x.rotation ?? 0 }); });
   add(d.buildings, "Machine"); add(d.generators, "Generator"); add(d.extractors, "Miner"); add(d.containers, "Storage"); add(d.stations, "Station");
-  const lines = (l) => (l || []).map((x) => ({ pts: (x.pts || [[x.x0, x.y0], [x.x1, x.y1]]).map((p) => (p.length > 2 ? p : [p[0], p[1], null])) }));
+  // pts may come as [[x,y],...] pairs or one flat [x0,y0,x1,y1,...] list
+  const pairs = (x) => { const f = x.pts ? x.pts.flat() : [x.x0, x.y0, x.x1, x.y1]; const out = []; for (let i = 0; i + 1 < f.length; i += 2) if (f[i] != null) out.push([f[i], f[i + 1]]); return out; };
   const zs = B.map((b) => b.z).sort((a, b) => a - b), base = zs.length ? zs[Math.floor(zs.length / 2)] : 0;
-  const fix = (l, dz) => l.map((x) => ({ ...x, pts: x.pts.map((p) => [p[0], p[1], p[2] ?? base + dz]) }));
+  // without heights, put each point at the height of the nearest machine (machines do have a real z)
+  const zAt = (x, y) => { let best = base, bd = Infinity; for (const b of B) { const d = (b.x - x) ** 2 + (b.y - y) ** 2; if (d < bd) { bd = d; best = b.z; } } return best; };
+  const lift = (l, dz) => (l || []).map(pairs).filter((p) => p.length > 1).map((p) => ({ pts: p.map(([x, y]) => [x, y, zAt(x, y) + dz]) }));
   const lg = d.logistics || {};
-  return { v: "snapshot-" + (lg.belts || []).length + "-" + B.length, approx: true, colors: null, buildings: B,
-    belts: fix(lines(lg.belts), 40).map((b) => ({ ...b, tier: 2 })), pipes: fix(lines(lg.pipes), 150), rails: fix(lines(lg.rails), 20), lifts: [] };
+  const pads = B.filter((b) => !/Foundation/i.test(b.cls)).map((b, i) => ({ id: "pad" + i, cls: "Build_Foundation_8x1_01_C", x: b.x, y: b.y, z: b.z - 100, yaw: 0, w: 1400, l: 1600, h: 100, sw: 0 }));
+  return { v: "snapshot-" + (lg.belts || []).length + "-" + B.length, approx: true, colors: null, buildings: [...pads, ...B],
+    belts: lift(lg.belts, 60).map((b) => ({ ...b, tier: 2 })), pipes: [], rails: lift(lg.rails, 20), lifts: [] };
 }
 export { sampleSpline };
