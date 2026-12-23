@@ -684,7 +684,13 @@ def on_live(data):
         if out is not None:
             room.touched = time.time()
             to = out.pop("_to", None) if isinstance(out, dict) else None
-            if isinstance(to, (list, tuple)):            # for some players only (Tabletop drags: that scene's players)
+            each = out.pop("_each", None) if isinstance(out, dict) else None
+            if isinstance(each, dict):                   # each player their own copy (ACE Senseless: only what they can sense)
+                for q, msg in each.items():
+                    for sid in list(room.players.get(q, {}).get("sids", ())):
+                        if sid != request.sid:
+                            socketio.emit("live", msg, to=sid)
+            elif isinstance(to, (list, tuple)):            # for some players only (Tabletop drags: that scene's players)
                 for q in to:
                     for sid in list(room.players.get(q, {}).get("sids", ())):
                         if sid != request.sid:
