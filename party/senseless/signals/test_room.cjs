@@ -66,6 +66,18 @@ await p.mouse.move(cx+20,cy-100);await p.waitForTimeout(150);await p.mouse.move(
 const hov=await fr('mute').evaluate(()=>document.querySelector('.sig-item.on')?.dataset.g);
 await key('keyup','KeyQ');await p.waitForTimeout(300);
 ok(!!hov && (await st('deaf')).active.some(a=>a.id==='mute'&&a.g===hov),'wheel pick '+hov+' reaches deaf');
+// 6b sign cam: the deaf gets a close-up of the mute signing; the mute sees their own; the blind gets none
+ok(((await st('deaf')).cam||{}).id==='mute','deaf sign cam shows the mute');
+ok(((await st('mute')).cam||{}).id==='mute','mute sign cam shows their own sign');
+ok(!(await st('blind')).cam,'blind has no sign cam');
+// 6c quick picks: hold Q + 3 = Stop; tap Q (wheel stays open) then 5 = Yes
+await key('keydown','KeyQ');await p.waitForTimeout(80);await key('keydown','Digit3');await p.waitForTimeout(40);await key('keyup','Digit3');await key('keyup','KeyQ');await p.waitForTimeout(400);
+ok((await st('deaf')).active.some(a=>a.id==='mute'&&a.g==='stop'),'Q+3 signs Stop');
+await key('keydown','KeyQ');await p.waitForTimeout(60);await key('keyup','KeyQ');await p.waitForTimeout(300);
+ok((await st('mute')).wheel,'tapping Q keeps the wheel open');
+await key('keydown','Digit5');await key('keyup','Digit5');await p.waitForTimeout(400);
+ok(!(await st('mute')).wheel && (await st('deaf')).active.some(a=>a.id==='mute'&&a.g==='yes'),'then 5 signs Yes and closes it');
+await p.waitForTimeout(1100);
 // 7 rate limit
 await fr('mute').evaluate(()=>{for(let i=0;i<20;i++)Signals.sign('yes');});
 ok((await fr('mute').evaluate(()=>sentLog.length))<60,'rate limited');

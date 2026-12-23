@@ -9,10 +9,17 @@
 //          people talking get a ring.
 //   mute:  full picture and sound; the microphone is never opened.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
-import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
-import { buildWorld, echo, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261223a";
-import { makeSounds } from "./sounds.js?v=20261223a";
-import { Voice } from "./voice.js?v=20261223a";
+import { STYLES } from "../../hangout/avatar.js?v=20261209d";
+import { Avatar } from "./character.js?v=20261224r";
+import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
+import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
+import { makeSounds, SOUNDS } from "./sounds.js?v=20261223s";
+import { Voice } from "./voice.js?v=20261224a";
+import { settings, set as setSetting, onChange as onSettingsChange, keyOf, ACTION } from "./ui/settings.js?v=20261223m";
+import { makeInput } from "./ui/input.js?v=20261223m";
+import { makeMenu } from "./ui/menu.js?v=20261223m";
+import { startGate, levelIntro, levelOutro, noteCard, loadingHtml, levelNames } from "./ui/screens.js?v=20261223m";
+import { roleBadge, keyName, padGlyph } from "./ui/icons.js?v=20261223m";
 
 const V = "20261223a";
 const ROLE = {
@@ -21,6 +28,8 @@ const ROLE = {
   mute: { name: "Mute", color: "#8b7bff", icon: "👄", rule: "You can't talk. Use hand signals (Q), pings and claps. You can see and hear." },
 };
 const WALK = 3.9, QUIET = 1.9, RADIUS = 0.32, REACH = 2.3;
+const ACCEL = 11, STOP = 15;               // how quickly you get up to speed and stop (1/s)
+const HEAD = 1.55, HEAD_LOW = 1.12;        // eye height standing / crouched
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const mobile = matchMedia("(pointer: coarse)").matches;
 
@@ -34,6 +43,7 @@ export function mount({ root, api }) {
   // ---- DOM ------------------------------------------------------------------------------------------------------
   root.innerHTML = `
     <canvas class="sl-canvas"></canvas>
+    <div class="sl-vignette"></div>
     <div class="sl-hud">
       <div class="sl-top"><div class="sl-level"><small></small><b></b></div><div class="sl-clock"></div></div>
       <div class="sl-team"></div>
@@ -51,14 +61,29 @@ export function mount({ root, api }) {
         <div class="sl-stick"><span></span></div>
         <button type="button" class="sl-tbtn sl-tuse">Use</button>
         <button type="button" class="sl-tbtn sl-tclap">Clap</button>
+        <button type="button" class="sl-tbtn sl-tmenu" aria-label="Menu">☰</button>
       </div>
+      <div class="sl-dot" hidden></div>
+      <div class="sl-intro-layer" hidden></div>
+      <div class="sl-notes"></div>
+      <div class="sl-lockhint" hidden>Click to look around</div>
       <div class="sl-start" hidden></div>
+      <div class="sl-menu-layer" hidden></div>
+      <div class="sl-load-layer" hidden></div>
     </div>`;
   const q = sel => root.querySelector(sel);
   const canvas = q(".sl-canvas");
   const hud = { level: q(".sl-level"), clock: q(".sl-clock"), team: q(".sl-team"), role: q(".sl-role"), prompt: q(".sl-prompt"),
     caps: q(".sl-caps"), edges: q(".sl-edges"), card: q(".sl-card"), flash: q(".sl-flash"), panel: q(".sl-panel"),
-    voice: q(".sl-voice"), help: q(".sl-help"), signals: q(".sl-signals"), touch: q(".sl-touch"), start: q(".sl-start") };
+    voice: q(".sl-voice"), help: q(".sl-help"), signals: q(".sl-signals"), touch: q(".sl-touch"), start: q(".sl-start"),
+    dot: q(".sl-dot"), intro: q(".sl-intro-layer"), notes: q(".sl-notes"), lockhint: q(".sl-lockhint"), menu: q(".sl-menu-layer"), load: q(".sl-load-layer") };
+  // keys go through the rebinding translator; controllers press the same keys (ui/input.js)
+  const input = makeInput({
+    ui: () => (menu && menu.isOpen ? hud.menu : panel ? hud.panel : !hud.start.hidden ? hud.start : null),
+    onPause: inMenu => { if (inMenu) { if (menu.isOpen) menu.close(); } else if (started) menu.open(); },
+    onAny: kind => { if (kind !== usingPad) { usingPad = kind; drawHelp(); nearId = undefined; } },
+  });
+  let usingPad = "key";
 
   // ---- Renderer ---------------------------------------------------------------------------------------------------
   let renderer;
@@ -70,15 +95,69 @@ export function mount({ root, api }) {
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.toneMappingExposure = 1.15;
+  // Graphics: "auto" adapts the resolution to keep the frame rate up; "low" draws at 0.75x with no bloom; "high"
+  // up to 1.5x with bloom. The menus' settings store fires "senseless-settings" with { graphics }.
+  const gfx = { mode: "auto", scale: 1, bloom: !mobile, frames: 0, slow: 0, fast: 0, t: 0 };
+  const dprMax = () => Math.min(gfx.mode === "high" ? 1.5 : 1.25, devicePixelRatio || 1);
+  function applyGfx() {
+    const want = gfx.mode === "low" ? 0.75 : gfx.mode === "high" ? dprMax() : Math.min(dprMax(), gfx.scale);
+    gfx.bloom = gfx.mode === "high" || (gfx.mode === "auto" && !mobile && gfx.scale >= 0.9);
+    renderer.setPixelRatio(want);
+    resize();
+  }
+  function onSettings(e) {
+    const g = (e && e.detail && e.detail.graphics) || (window.__slSettings && window.__slSettings.graphics);
+    if (g && g !== gfx.mode) { gfx.mode = g; gfx.scale = 1; applyGfx(); }
+  }
+  addEventListener("senseless-settings", onSettings);
+  renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1));
+  // a lost graphics context (driver reset, too many tabs) shows a message instead of a frozen page
+  let glLost = false;
+  canvas.addEventListener("webglcontextlost", e => {
+    e.preventDefault(); glLost = true;
+    const m = document.createElement("div");
+    m.className = "sl-nogl";
+    m.innerHTML = "<h2>Graphics stopped</h2><p>Your browser reset its 3D graphics (this happens with many 3D tabs open or a busy graphics card). Close other 3D tabs, then reload. Your place in the run is kept.</p><button class=\"btn\" type=\"button\">Reload</button>";
+    m.querySelector("button").addEventListener("click", () => location.reload());
+    root.appendChild(m);
+  });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.08, 120);
   const hemi = new THREE.HemisphereLight("#ffe0b8", "#2a1d12", 0.55);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight("#ffffff", 0.25);
+  const sun = new THREE.DirectionalLight("#ffffff", 0);
   sun.position.set(10, 20, 6);
   scene.add(sun);
+  // a few live lights that sit on the lamps nearest the camera: highlights on walls, light on people and moving parts
+  const POOL = 6;
+  const pool = Array.from({ length: POOL }, () => { const L = new THREE.PointLight("#ffffff", 0, 11, 2); L.userData.k = 0; scene.add(L); return L; });
+  let poolT = 0;
+  function lightPool(dt) {
+    if (!world || role === "blind") { pool.forEach(L => { L.intensity = 0; }); return; }
+    poolT -= dt;
+    if (poolT <= 0) {
+      poolT = 0.3;
+      const cx = camera.position.x, cz = camera.position.z;
+      const lit = world.lamps.filter(L => !L.group || world.darkK[L.group - 1] > 0.5)
+        .map(L => [L, (L.x - cx) ** 2 + (L.z - cz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, POOL).map(a => a[0]);
+      // keep lights on lamps that are still wanted, move the rest
+      const keep = new Set();
+      pool.forEach(L => { if (L.userData.lamp && lit.includes(L.userData.lamp)) keep.add(L.userData.lamp); else L.userData.lamp = null; });
+      const free = lit.filter(l => !keep.has(l));
+      pool.forEach(L => { if (!L.userData.lamp && free.length) { L.userData.lamp = free.shift(); L.userData.k = 0; L.position.set(L.userData.lamp.x, 2.7, L.userData.lamp.z); L.color.set(world.palette.lamp); } });
+    }
+    pool.forEach(L => { const want = L.userData.lamp ? 1 : 0; L.userData.k += (want - L.userData.k) * Math.min(1, dt * 4); L.intensity = 5 * L.userData.k; });
+  }
+  // the finish: gentle bloom on lamps and lights only (high threshold), then tone mapping
+  let composer = null, bloom = null;
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, null));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.92);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  } catch (e) { console.warn("Senseless: no bloom", e); composer = null; }
   scene.fog = new THREE.Fog("#000000", 6, 34);
   const fx = new THREE.Group();          // ripples, pings
   scene.add(fx);
@@ -86,6 +165,7 @@ export function mount({ root, api }) {
   function resize() {
     const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
   }
@@ -94,7 +174,8 @@ export function mount({ root, api }) {
   resize();
 
   // ---- Me ---------------------------------------------------------------------------------------------------------
-  const P = { x: 0, z: 0, yaw: 0, pitch: -0.32, y: 0, tpN: null, falling: 0, moving: 0, quiet: false, stepT: 0, bumpT: 0, pushT: 0, pushHeld: 0 };
+  const P = { x: 0, z: 0, yaw: 0, pitch: -0.32, y: 0, tpN: null, falling: 0, moving: 0, quiet: false, stepT: 0, bumpT: 0, pushT: 0, pushHeld: 0,
+    vx: 0, vz: 0, crouchOn: false, head: HEAD, bobT: 0, bobK: 0 };
   const people = new Map();              // id -> { av, x, z, yaw, tx, tz, tyaw, m, q, stepT, name, role }
   let sounds = null, voice = null, Signals = null;
   let lastEv = null;
@@ -174,9 +255,12 @@ export function mount({ root, api }) {
   }
 
   // ---- Settings ------------------------------------------------------------------------------------------------------
-  const SKEY = "ace-senseless-settings";
-  const settings = Object.assign({ sens: 1, volume: 0.9, voice: 1, invert: false, help: true }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { return {}; } })());
-  const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch { /* private mode */ } };
+  // (ui/settings.js: one store, saved, shared with the renderer and the sounds through "senseless-settings")
+  const offSettings = onSettingsChange(k => {
+    if (sounds) { sounds.setVolume(settings.volume); if (sounds.setMix) sounds.setMix({ sfx: settings.sfx, ambience: settings.ambience, music: settings.music, ui: settings.ui }); }
+    if (voice && voice.setVolume) voice.setVolume(settings.voice);
+    if (/help|binds/.test(k)) drawHelp();
+  });
 
   // ---- Speech (narration for the blind, and spoken notes) ---------------------------------------------------------
   function say(text, urgent = false) {
@@ -184,7 +268,8 @@ export function mount({ root, api }) {
     try {
       if (urgent) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(String(text));
-      u.rate = 1.05; u.pitch = 0.95; u.volume = Math.min(1, settings.volume + 0.1);
+      u.rate = settings.narrationRate || 1.05; u.pitch = 0.95; u.volume = Math.min(1, (settings.narration ?? 1) * Math.min(1, settings.volume + 0.1));
+      if (sounds && sounds.duckMusic) { u.onstart = () => sounds.duckMusic(true); u.onend = u.onerror = () => sounds.duckMusic(false); }
       speechSynthesis.speak(u);
     } catch { /* no voices */ }
   }
@@ -198,6 +283,7 @@ export function mount({ root, api }) {
     if (ms) card = setTimeout(() => { hud.card.classList.remove("show"); setTimeout(() => { if (!hud.card.classList.contains("show")) hud.card.hidden = true; }, 400); }, ms);
   }
   function flash(kind) {
+    if (kind !== "tap") input.rumble(kind === "zap" ? 0.8 : 0.55, kind === "zap" ? 320 : 240);
     hud.flash.className = "sl-flash " + kind;
     void hud.flash.offsetWidth;
     hud.flash.classList.add("go");
@@ -275,31 +361,21 @@ export function mount({ root, api }) {
   }
 
   // ---- Start gate: a click so audio and the mic can start ---------------------------------------------------------------
+  let gate = null;
   function showStartGate() {
-    const R = ROLE[role] || { name: "Watching", color: "#888", icon: "👀", rule: "You're watching. You see and hear like the mute player." };
-    hud.start.hidden = false;
-    hud.start.innerHTML = `<div class="sl-gate" style="--rc:${R.color}">
-      <div class="sl-gate-icon">${R.icon}<i></i></div>
-      <small>You are</small>
-      <h2>${esc(R.name)}</h2>
-      <p>${esc(R.rule)}</p>
-      <ul class="sl-gate-list">
-        ${role === "blind" ? "<li>Your screen stays dark. Put headphones on: sound tells you where everything is.</li><li><b>Space</b> clap · <b>WASD</b> move · <b>←→</b> turn · <b>E</b> use</li>" : ""}
-        ${role === "deaf" ? "<li>Game sound and voices are switched off for you. Your mic stays on.</li><li>Ripples, captions and arrows show you where sounds came from.</li>" : ""}
-        ${role === "mute" ? "<li>Your microphone stays off. Signals: <b>Q</b> wheel, <b>F</b> ping, <b>G</b> tap someone, <b>Space</b> clap.</li>" : ""}
-        <li>Leave any Discord call while you play: the game has its own proximity voice that keeps the rules.</li>
-      </ul>
-      <button type="button" class="btn primary sl-go">${role === "mute" ? "Start (sound on)" : role === "deaf" ? "Start (mic on)" : role ? "Start (mic + sound)" : "Start watching"}</button>
-    </div>`;
-    hud.start.querySelector(".sl-go").addEventListener("click", go);
+    const team = (st.seats || []).map(x => ({ name: (st.names || {})[x.id] || x.name, role: (st.roleOf || {})[x.id], me: x.id === me }));
+    const L = st.level;
+    gate = startGate(hud.start, { role, team, levelName: L ? `Level ${(st.levelI ?? 0) + 1} of ${st.levels || 1} · ${L.name}` : "", onGo: go });
   }
   async function go() {
     if (started) return;
     started = true;
+    gate = null;
     hud.start.hidden = true;
     sounds = makeSounds({ deaf: role === "deaf", occlusion: (x, z) => occlusion(P.x, P.z, x, z), onRipple: (at, label) => ripple(at, label, 0.5) });
     await sounds.start();
     sounds.setVolume(settings.volume);
+    if (sounds.setMix) sounds.setMix({ sfx: settings.sfx, ambience: settings.ambience, music: settings.music, ui: settings.ui });
     if (role) {
       voice = new Voice({ myId: me, role, roleOf: id => (st.roleOf || {})[id], signal: (to, d) => socket.emit("live", { t: "rtc", to, d }),
         occlusion: (a, b, c, d) => occlusion(a, b, c, d, true) });
@@ -308,37 +384,39 @@ export function mount({ root, api }) {
       voiceUi(mode);
     } else voiceUi("watch");
     startLoops();
-    if (!mobile) canvas.requestPointerLock?.();
+    if (!mobile) lockPointer();
     if (st.level) introCard();
   }
   function voiceUi(mode) {
     const msg = { mic: "Mic on", listen: "No mic found: listening only", nomic: "Mic off (you're mute)", watch: "Watching" }[mode] || "";
-    hud.voice.innerHTML = `<span class="sl-mic ${mode}"></span><span>${esc(msg)}</span>${mode === "mic" ? '<kbd>V</kbd>' : ""}
-      <button type="button" class="sl-gear" title="Settings">⚙</button>`;
-    hud.voice.querySelector(".sl-gear").addEventListener("click", openSettings);
+    hud.voice.innerHTML = `<span class="sl-mic ${mode}"></span><span>${esc(msg)}</span>${mode === "mic" ? `<kbd>${esc(keyName(keyOf("mic")))}</kbd>` : ""}
+      <button type="button" class="sl-gear" title="Menu (Esc)" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+    hud.voice.querySelector(".sl-gear").addEventListener("click", () => menu.open());
   }
-  function openSettings() {
-    if (panel) closePanel();
-    panel = { kind: "settings" };
-    hud.panel.hidden = false;
-    hud.panel.innerHTML = `<div class="sl-pbox"><h3>Settings</h3>
-      <label>Look speed <input type="range" min="0.3" max="2.5" step="0.05" data-k="sens" value="${settings.sens}"></label>
-      ${role === "deaf" ? "" : `<label>Game sound <input type="range" min="0" max="1.5" step="0.05" data-k="volume" value="${settings.volume}"></label>
-      <label>Voices <input type="range" min="0" max="2" step="0.05" data-k="voice" value="${settings.voice}"></label>`}
-      <label class="tick"><input type="checkbox" data-k="invert" ${settings.invert ? "checked" : ""}> Invert look up/down</label>
-      <label class="tick"><input type="checkbox" data-k="help" ${settings.help ? "checked" : ""}> Show controls</label>
-      <button type="button" class="btn sl-close">Done</button></div>`;
-    hud.panel.querySelectorAll("[data-k]").forEach(inp => inp.addEventListener("input", () => {
-      const k = inp.dataset.k;
-      settings[k] = inp.type === "checkbox" ? inp.checked : +inp.value;
-      saveSettings();
-      if (k === "volume" && sounds) sounds.setVolume(settings.volume);
-      if (k === "voice" && voice) voice.setVolume(settings.voice);
-      if (k === "help") drawHelp();
-    }));
-    hud.panel.querySelector(".sl-close").addEventListener("click", closePanel);
-    document.exitPointerLock?.();
+  function openSettings() { menu.open("settings"); }
+
+  // ---- Menu (Esc / controller Menu / the button by the mic) -------------------------------------------------------------
+  const notesSeen = [];                    // notes found this run, for the menu's Notes page
+  const menu = makeMenu({
+    el: hud.menu, input, getRole: () => role, getNotes: () => notesSeen,
+    hasMix: () => !!(sounds && sounds.setMix),
+    sfx: name => { try { if (sounds && sounds.ui) sounds.ui(name); } catch { /* no menu sound */ } },
+    onResume: () => { if (started && !mobile && !panel) lockPointer(); },
+    onCheckpoint: () => restart(),
+    onLeave: () => { location.href = "../../"; },
+  });
+  // Pointer lock: Esc in the browser drops it without a key event, so losing it mid-game opens the menu.
+  let wantUnlock = 0;
+  function lockPointer() {
+    if (mobile || !started) return;
+    try { const r = canvas.requestPointerLock?.({ unadjustedMovement: false }); if (r && r.catch) r.catch(() => {}); } catch { /* not now */ }
   }
+  function unlockPointer() { wantUnlock = performance.now(); document.exitPointerLock?.(); }
+  const onLockChange = () => {
+    const locked = document.pointerLockElement === canvas;
+    if (!locked && alive && started && !menu.isOpen && !panel && !(Signals && Signals.blocking && Signals.blocking()) && performance.now() - wantUnlock > 400) menu.open();
+  };
+  document.addEventListener("pointerlockchange", onLockChange);
 
   // ---- Level (re)build -------------------------------------------------------------------------------------------------------
   const loops = [];
@@ -346,7 +424,7 @@ export function mount({ root, api }) {
   function startLoops() {
     stopLoops();
     if (!sounds || !st.level || role === "deaf") return;
-    loops.push(sounds.loop("ambience", null, { palette: st.level.palette, volume: 0.8 }));
+    loops.push(sounds.loop("ambience", null, { palette: st.level.palette, level: st.level }));
     const ex = exitCentre();
     if (ex) loops.push(sounds.loop("exit_hum", [ex[0], 1, ex[1]], { range: 12 }));
     beamLoops.clear();
@@ -369,24 +447,37 @@ export function mount({ root, api }) {
     if (role === "blind") {
       scene.background = new THREE.Color("#000000");
       scene.fog = null;
+      scene.environment = null;
       hemi.intensity = 0; sun.intensity = 0;
     } else {
       scene.background = new THREE.Color(pal.sky);
-      scene.fog = new THREE.Fog(pal.fog, 7, 30);
-      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.9;
-      sun.intensity = 0.25;
+      scene.fog = new THREE.Fog(pal.fog, 6, 34);
+      try { scene.environment = makeEnv(renderer, pal); scene.environmentIntensity = 0.35; } catch { scene.environment = null; }
+      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.45;
+      sun.intensity = 0;
     }
     speakerNext.clear();
     if (started) startLoops();
     applyThings();
   }
 
+  let intro = null, levelFalls = 0;
   function introCard() {
     const L = st.level;
     if (!L) return;
-    const chapter = L.chapter != null ? `Level ${(st.levelI ?? 0) + 1} of ${st.levels}` : "";
-    if (role === "blind") say(`${chapter}. ${L.name}. ${L.intro || ""}`, true);
-    showCard(`<small>${esc(chapter)}</small><h2>${esc(L.name)}</h2><p>${esc(L.intro || "")}</p>`, 7000, "intro");
+    const n = (st.levelI ?? 0) + 1;
+    levelFalls = Object.values(st.falls || {}).reduce((a, b) => a + b, 0);
+    if (role === "blind") say(`Level ${n} of ${st.levels}. ${L.name}. ${L.intro || ""}`, true);
+    if (intro) intro.dismiss();
+    intro = settings.introCards || role === "blind" ? levelIntro(hud.intro, { n, of: st.levels || 1, name: L.name, intro: L.intro, role }) : null;
+  }
+  // a short loading cover while a level builds (textures, models), so you never see it pop in
+  function loading(on, title) {
+    if (on) { hud.load.innerHTML = loadingHtml(title || "The Quiet Works", "Building the level"); hud.load.hidden = false; hud.load.firstElementChild.classList.add("show"); return; }
+    const box = hud.load.firstElementChild;
+    if (!box) return;
+    box.classList.remove("show");
+    setTimeout(() => { if (hud.load.firstElementChild === box) { hud.load.hidden = true; hud.load.innerHTML = ""; } }, 450);
   }
 
   // ---- Applying room updates ------------------------------------------------------------------------------------------------
@@ -415,7 +506,9 @@ export function mount({ root, api }) {
     const fresh = key !== levelKey;
     if (fresh) {
       levelKey = key;
+      loading(true, s.level.name);
       buildLevel();
+      requestAnimationFrame(() => requestAnimationFrame(() => loading(false)));
       if (started) introCard();
     }
     applyThings();
@@ -425,7 +518,7 @@ export function mount({ root, api }) {
       P.tpN = s.tp.n;
       const was = first && (s.pos || {})[me];          // a reload mid-level: carry on where the server last saw you
       if (was && !s.tp.why) { P.x = was[0]; P.z = was[1]; } else { P.x = s.tp.at[0]; P.z = s.tp.at[1]; }
-      P.y = 0; P.falling = 0;
+      P.y = 0; P.falling = 0; P.vx = P.vz = 0;
       if (first || fresh) P.yaw = openYaw(P.x, P.z);
       sendMove(true);
     }
@@ -457,7 +550,8 @@ export function mount({ root, api }) {
   function lookFor(id, r) {
     const h = hash(id);
     return { style: STYLES[h % STYLES.length].id, body: (ROLE[r] || {}).color || "#888888", accent: "#f4f1ea",
-      skin: ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524"][(h >> 5) % 5], hat: "none", face: "natural" };
+      skin: ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524"][(h >> 5) % 5], hat: "none", face: "natural",
+      role: r, pants: ["#3c5a8c", "#4a4f5c", "#5b4a3a", "#2f6b5a"][(h >> 9) % 4] };
   }
   let mine = null;
   function syncAvatars() {
@@ -483,15 +577,10 @@ export function mount({ root, api }) {
     echoT -= dt;
     if (echoT > 0) return;
     echoT = 0.5;
-    const em = echoAvatars.mat || (echoAvatars.mat = (() => {
-      const w = buildWorld({ id: "x", map: ["BDM"], w: 3, h: 1, things: [], palette: "works" }, { blind: true });
-      let m = null;
-      w.root.traverse(o => { if (!m && o.isMesh) m = o.material; });
-      return m;
-    })());
+    const em = echoAvatars.mat || (echoAvatars.mat = echoMaterial(false, 1.2));
     const fix = av => av && av.group.traverse(o => {
       if (o.isMesh && !o.userData.echoed && o !== av.blob && o !== av.ring) { o.userData.echoed = true; o.material = em; }
-      if (o === av.blob || o === av.ring || o.isSprite) o.visible = false;
+      if (o === av.blob || o === av.ring || o.isSprite || o.userData.face) o.visible = false;
     });
     fix(mine);
     for (const o of people.values()) fix(o.av);
@@ -508,8 +597,15 @@ export function mount({ root, api }) {
       play("level_done", null);
       const last = (st.splits || [])[st.splits.length - 1];
       const more = (st.levelI ?? 0) + 1 < (st.levels || 0);
-      showCard(`<small>Level clear</small><h2>${esc(st.level ? st.level.name : "")}</h2><p>${last ? fmt(last.secs) : ""}${more ? " · next level in a moment" : ""}</p>`, 6000, "done");
-      if (role === "blind") say(`Level clear. ${more ? "Next level coming up." : ""}`, true);
+      const fallsNow = Object.values(st.falls || {}).reduce((a, b) => a + b, 0);
+      if (intro) intro.dismiss();
+      levelNames().then(nm => {
+        if (!alive) return;
+        const ids = Object.keys(nm), next = more ? nm[ids[(st.levelI ?? 0) + 1]] || "the next level" : null;
+        const o = levelOutro(hud.intro, { name: st.level ? st.level.name : "", levelId: last ? last.level : (st.level || {}).id, secs: last ? last.secs : 0,
+          falls: Math.max(0, fallsNow - levelFalls), next, wait: 6 });
+        if (role === "blind") say(`Level clear in ${last ? Math.floor(last.secs / 60) + " minutes " + (last.secs % 60) + " seconds" : ""}. ${o.isNew && o.best !== "First clear" ? "New best time. " : ""}${more ? "Next level coming up." : ""}`, true);
+      });
       if (window.AceFX && AceFX.confetti && role !== "blind") AceFX.confetti();
       return;
     }
@@ -517,7 +613,10 @@ export function mount({ root, api }) {
     if (s === "note") {
       const text = e.text || "";
       const sense = e.sense || "both";
-      if (role !== "blind" && sense !== "hear") showCard(`<small>Note</small><p>${esc(text)}</p>`, Math.min(12000, 3500 + text.length * 60), "note");
+      if (role !== "blind" && sense !== "hear") {
+        noteCard(hud.notes, { text, from: e.role ? `Note for the ${e.role}` : "Note" });
+        notesSeen.push({ text, level: st.level ? st.level.name : "" });
+      }
       if (role !== "deaf" && (sense === "hear" || (sense === "both" && role === "blind"))) say(text);
       return;
     }
@@ -591,7 +690,7 @@ export function mount({ root, api }) {
   }
 
   // ---- Input ------------------------------------------------------------------------------------------------------------------------
-  const busy = () => !!panel || (Signals && Signals.blocking && Signals.blocking()) || !started;
+  const busy = () => !!panel || menu.isOpen || (Signals && Signals.blocking && Signals.blocking()) || !started;
   function onKey(e, down) {
     if (!alive) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -603,12 +702,15 @@ export function mount({ root, api }) {
       if (panelKey(e)) { e.preventDefault(); return; }
     }
     if (k === "Escape" && panel) { closePanel(); return; }
+    if (k === "Escape" && started && !menu.isOpen && !(Signals && Signals.blocking && Signals.blocking())) { if (!e.repeat) menu.open(); return; }
     if (busy()) return;
+    if (k === "ShiftLeft" && !e.repeat && settings.toggleSneak) P.crouchOn = !P.crouchOn;
+    if (intro && intro.open && /Key[WASD]|Arrow/.test(k)) intro.dismiss();
     if (k === "Space") { e.preventDefault(); clap(); }
     else if (k === "KeyE") use();
     else if (k === "KeyR") restart();
     else if (k === "KeyV" && voice) { voice.setMuted(!voice.muted); voiceUi(voice.muted ? "muted" : "mic"); if (voice.muted) hud.voice.querySelector("span:nth-child(2)").textContent = "Mic muted (V)"; }
-    else if (k === "KeyH") { settings.help = !settings.help; saveSettings(); drawHelp(); }
+    else if (k === "KeyH") setSetting("help", !settings.help);
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
   }
   // A nudge from a teammate (signals/): slide a short step that way, walls still in the way.
@@ -625,16 +727,25 @@ export function mount({ root, api }) {
   addEventListener("keyup", ku);
   const blur = () => keys.held.clear();
   addEventListener("blur", blur);
-  canvas.addEventListener("click", () => { if (started && !panel && !mobile) canvas.requestPointerLock?.(); });
+  canvas.addEventListener("click", () => { if (started && !panel && !menu.isOpen && !mobile) lockPointer(); });
   const mm = e => {
     if (document.pointerLockElement !== canvas) return;
     look(e.movementX, e.movementY);
   };
   addEventListener("mousemove", mm);
-  function look(dx, dy) {
-    P.yaw -= dx * 0.0024 * settings.sens;
-    P.pitch -= dy * 0.0022 * settings.sens * (settings.invert ? -1 : 1);
+  function look(dx, dy, pad = false) {
+    const k = pad ? settings.padSens : settings.sens, inv = (pad ? settings.padInvert : settings.invert) ? -1 : 1;
+    P.yaw -= dx * 0.0024 * k;
+    P.pitch -= dy * 0.0022 * k * inv;
     P.pitch = Math.max(-0.95, Math.min(0.5, P.pitch));
+  }
+  // right stick: a curve so small pushes aim finely and a full push turns quickly
+  function padLook(dt) {
+    const [x, y] = input.pad.look;
+    if (!x && !y) return;
+    if (Signals && Signals.blocking && Signals.blocking()) return;      // the stick aims the signals wheel
+    const c = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6);
+    look(c(x) * dt * 1250, c(y) * dt * 850, true);
   }
 
   // touch: left half = stick, right half = look
@@ -664,6 +775,7 @@ export function mount({ root, api }) {
     canvas.addEventListener("touchend", end); canvas.addEventListener("touchcancel", end);
     hud.touch.querySelector(".sl-tuse").addEventListener("click", () => use());
     hud.touch.querySelector(".sl-tclap").addEventListener("click", () => clap());
+    hud.touch.querySelector(".sl-tmenu").addEventListener("click", () => menu.open());
   }
 
   let clapT = 0;
@@ -682,7 +794,6 @@ export function mount({ root, api }) {
 
   // ---- Using things ----------------------------------------------------------------------------------------------------------------------
   const USABLE = { button: "Press", lever: "Pull", keypad: "Use the keypad", dial: "Turn the dial" };
-  let nearId = null;
   function nearest() {
     if (!world || seat == null) return null;
     let best = null, bestD = REACH;
@@ -721,7 +832,7 @@ export function mount({ root, api }) {
     panel = null;
     hud.panel.hidden = true;
     hud.panel.innerHTML = "";
-    if (started && !mobile) canvas.requestPointerLock?.();
+    if (started && !mobile) lockPointer();
   }
   function symCanvas(sym, size) {
     const c = document.createElement("canvas");
@@ -811,30 +922,64 @@ export function mount({ root, api }) {
   function turnDial(d) { if (panel) api.send("use", { id: panel.id, dir: d }); }
 
   // ---- HUD drawing ------------------------------------------------------------------------------------------------------------------------
+  // The key (or controller button) for an action, as the player has it set up
+  const btn = id => (usingPad === "pad" && ACTION[id].pad != null ? padGlyph(ACTION[id].pad) : `<kbd>${esc(keyName(keyOf(id)))}</kbd>`);
+  let topKey = "";
   function drawTop() {
     const L = st.level;
     if (!L) return;
-    hud.level.querySelector("small").textContent = `Level ${(st.levelI ?? 0) + 1}/${st.levels || 1}${st.cp ? " · checkpoint " + st.cp : ""}`;
+    hud.level.querySelector("small").textContent = `Level ${(st.levelI ?? 0) + 1} of ${st.levels || 1}${st.cp ? " · checkpoint " + st.cp : ""}`;
     hud.level.querySelector("b").textContent = L.name || "";
     const R = ROLE[role];
-    hud.role.innerHTML = R ? `<span class="sl-ricon" style="--rc:${R.color}">${R.icon}<i></i></span><div><b>You're ${esc(R.name.toLowerCase())}</b><small>${esc(R.rule)}</small></div>`
-      : `<span class="sl-ricon">👀</span><div><b>Watching</b><small>You see and hear like the mute.</small></div>`;
+    const k = role + "|" + usingPad;
+    if (k === topKey) return;
+    topKey = k;
+    hud.role.innerHTML = R ? `${roleBadge(role, 40)}<div><b>You're ${esc(R.name.toLowerCase())}</b><small>${esc(R.rule)}</small></div>`
+      : `${roleBadge("watch", 40)}<div><b>Watching</b><small>You see and hear like the mute.</small></div>`;
   }
   function drawTeam() {
     const rows = (st.seats || []).map(x => {
       const r = (st.roleOf || {})[x.id];
-      const R = ROLE[r] || { name: "?", color: "#888", icon: "?" };
+      const R = ROLE[r] || { name: "?", color: "#888" };
       return `<div class="sl-mate${x.id === me ? " me" : ""}${x.online ? "" : " away"}" data-id="${esc(x.id)}" style="--rc:${R.color}">
-        <span class="sl-ricon">${R.icon}<i></i></span><span class="sl-mname">${esc((st.names || {})[x.id] || x.name)}</span><small>${esc(R.name)}${x.id === me ? " · you" : ""}</small><span class="sl-talk"></span></div>`;
+        ${roleBadge(r, 30)}<span class="sl-mname">${esc((st.names || {})[x.id] || x.name)}</span><small>${esc(R.name)}${x.id === me ? " · you" : x.online ? "" : " · away"}</small><span class="sl-talk" title="Talking"></span></div>`;
     }).join("");
     if (hud.team.dataset.k !== rows) { hud.team.dataset.k = rows; hud.team.innerHTML = rows; }
   }
+  // The controls bar: only what this role uses, in the keys / buttons this player has
   function drawHelp() {
     hud.help.hidden = !settings.help || mobile;
     if (hud.help.hidden) return;
-    const common = "<b>WASD</b> move · <b>←→</b> turn · <b>Shift</b> sneak · <b>E</b> use · <b>Space</b> clap · <b>R</b> back to checkpoint";
-    const extra = role === "mute" ? " · <b>Q</b> signals · <b>F</b> ping · <b>G</b> tap" : role ? " · <b>V</b> mute mic · <b>Q</b> signals · <b>F</b> ping" : "";
-    hud.help.innerHTML = common + extra + " · <b>H</b> hide";
+    const pad = usingPad === "pad";
+    const move = pad ? `${padGlyph(10)}<span>move</span>` : `${btn("forward")}${btn("left")}${btn("back")}${btn("right")}<span>move</span>`;
+    const parts = [move, `${btn("use")}<span>use</span>`, `${btn("clap")}<span>clap</span>`, `${btn("sneak")}<span>crouch</span>`];
+    if (role) parts.push(`${btn("signals")}<span>signals</span>`, `${btn("ping")}<span>ping</span>`);
+    if (role === "mute") parts.push(`${btn("tap")}<span>tap</span>`);
+    if (role && role !== "mute") parts.push(`${btn("mic")}<span>mic</span>`);
+    parts.push(`${btn("checkpoint")}<span>checkpoint</span>`, `${pad ? padGlyph(9) : "<kbd>Esc</kbd>"}<span>menu</span>`);
+    const html = parts.map(x => `<i>${x}</i>`).join("");
+    if (hud.help.dataset.k !== html) { hud.help.dataset.k = html; hud.help.innerHTML = html; }
+  }
+  // "E Use the keypad" over the thing in reach; the blind hear a chime and its name instead
+  let nearId = null;
+  function drawPrompt() {
+    const n = seat != null && !panel && !menu.isOpen ? nearest() : null;
+    const id = n ? n.t.id : null;
+    if (id === nearId) return;
+    nearId = id;
+    hud.prompt.hidden = !n;
+    if (n) {
+      const what = esc(USABLE[n.t.type]) + (n.t.type === "button" || n.t.type === "lever" ? " " + esc(labelOf(n.t).toLowerCase()) : "");
+      hud.prompt.innerHTML = `${mobile ? "<kbd>Use</kbd>" : btn("use")}<span>${what}</span>`;
+    }
+    if (n && role === "blind" && nearAnnounced !== id) { nearAnnounced = id; play("near", thingPos(n.t), { range: 6, echo: 1.6 }); say(labelOf(n.t)); }
+  }
+  // The little dot in the middle (aim for pings) and "Click to look around" when the mouse isn't captured
+  function drawAim() {
+    const locked = document.pointerLockElement === canvas;
+    const free = started && !panel && !menu.isOpen && !(Signals && Signals.blocking && Signals.blocking());
+    hud.dot.hidden = !free || role === "blind";
+    hud.lockhint.hidden = !free || mobile || locked || usingPad === "pad" || !hud.start.hidden;
   }
 
   // ---- Frame ----------------------------------------------------------------------------------------------------------------------
@@ -847,7 +992,7 @@ export function mount({ root, api }) {
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
-    if (!world || !st.level) { renderer.render(scene, camera); return; }
+    if (!world || !st.level) { if (!glLost) draw(); return; }
     if (seat != null) stepMe(dt);
     else spectate(dt);
     for (const [, o] of people) {
@@ -860,7 +1005,7 @@ export function mount({ root, api }) {
         o.av.group.position.set(o.x, 0, o.z);
         o.av.group.rotation.y = o.yaw + Math.PI;
         o.av.speaking = voice ? voice.levelOf(Object.keys(st.pos || {}).find(id => people.get(id) === o)) : 0;
-        o.av.update(dt, moving ? (o.q ? 0.5 : 1) : 0);
+        o.av.update(dt, moving ? (o.q ? 0.5 : 1) : 0, 0, { crouch: !!o.q });
       }
       if (moving) {
         o.stepT -= dt;
@@ -880,7 +1025,7 @@ export function mount({ root, api }) {
       mine.group.position.set(P.x, P.y, P.z);
       mine.group.rotation.y = P.yaw + Math.PI;
       mine.speaking = voice ? voice.level : 0;
-      mine.update(dt, P.moving ? (P.quiet ? 0.5 : 1) : 0);
+      mine.update(dt, P.moving ? (P.quiet ? 0.5 : 1) : 0, 0, { crouch: P.quiet });
     }
     // talking dots in the team list (the deaf see who's talking, never hear it)
     if (voice) hud.team.querySelectorAll(".sl-mate").forEach(el => {
@@ -899,19 +1044,31 @@ export function mount({ root, api }) {
     if (voice) voice.update({ x: P.x, z: P.z, yaw: P.yaw }, id => { const o = people.get(id); return o ? { x: o.x, z: o.z } : null; }, dt);
     echo.uniforms.uNow.value = clock();
     echo.uniforms.uMe.value.set(P.x, 0, P.z);
-    // prompt for the nearest usable thing
-    const n = seat != null && !panel ? nearest() : null;
-    const id = n ? n.t.id : null;
-    if (id !== nearId) {
-      nearId = id;
-      hud.prompt.hidden = !n;
-      if (n) hud.prompt.innerHTML = `<kbd>${mobile ? "Use" : "E"}</kbd> ${esc(USABLE[n.t.type])}${n.t.type === "button" || n.t.type === "lever" ? " " + esc(labelOf(n.t).toLowerCase()) : ""}`;
-      if (n && role === "blind" && nearAnnounced !== id) { nearAnnounced = id; play("near", thingPos(n.t), { range: 6, echo: 1.6 }); say(labelOf(n.t)); }
-    }
+    drawPrompt();
+    drawAim();
     drawClock();
-    if (fpsCap && now - lastDraw < 1000 / fpsCap) return;
+    lightPool(dt);
+    if (world.tick) world.tick(dt, now / 1000);
+    if (glLost) return;
+    const cap = fpsCap || 62;                    // never faster than ~60 a second: high refresh screens draw no more
+    if (now - lastDraw < 1000 / cap - 1) return;
+    adapt(now - lastDraw);
     lastDraw = now;
-    renderer.render(scene, camera);
+    draw();
+  }
+
+  function draw() {
+    if (composer && gfx.bloom && role !== "blind") { composer.passes[0].camera = camera; composer.render(); }
+    else renderer.render(scene, camera);
+    if (Signals && Signals.post) try { Signals.post(); } catch (e) { console.warn("Signals.post", e); }
+  }
+  // auto graphics: if frames take too long for a few seconds, draw at a lower resolution (and back up when it's easy)
+  function adapt(ms) {
+    if (gfx.mode !== "auto" || fpsCap || document.hidden) return;
+    if (ms > 26) gfx.slow++; else gfx.slow = Math.max(0, gfx.slow - 0.5);
+    if (ms < 17.5) gfx.fast++; else gfx.fast = 0;
+    if (gfx.slow > 90 && gfx.scale > 0.6) { gfx.scale = Math.max(0.6, gfx.scale - 0.15); gfx.slow = 0; applyGfx(); }
+    else if (gfx.fast > 600 && gfx.scale < 1) { gfx.scale = Math.min(1, gfx.scale + 0.1); gfx.fast = 0; applyGfx(); }
   }
 
   function drawClock() {
@@ -922,24 +1079,33 @@ export function mount({ root, api }) {
   }
 
   function stepMe(dt) {
-    let f = 0, s = 0, turn = 0;
+    let f = 0, sd = 0, turn = 0;
     if (!busy()) {
       const h = keys.held;
       if (h.has("KeyW") || h.has("ArrowUp")) f += 1;
       if (h.has("KeyS") || h.has("ArrowDown")) f -= 1;
-      if (h.has("KeyA")) s -= 1;
-      if (h.has("KeyD")) s += 1;
+      if (h.has("KeyA")) sd -= 1;
+      if (h.has("KeyD")) sd += 1;
       if (h.has("ArrowLeft")) turn += 1;
       if (h.has("ArrowRight")) turn -= 1;
-      if (mobile) { f -= touch.y; s += touch.x; }
+      if (mobile) { f -= touch.y; sd += touch.x; }
+      const [px, py] = input.pad.move;
+      f -= py; sd += px;
+      padLook(dt);
     }
-    P.yaw += turn * dt * 2.4;
-    P.quiet = keys.held.has("ShiftLeft") || keys.held.has("ShiftRight");
+    // turning with the arrow keys eases in, so a tap nudges and a hold turns smoothly
+    P.turnV = (P.turnV || 0) + (turn * 2.4 - (P.turnV || 0)) * Math.min(1, dt * 10);
+    P.yaw += P.turnV * dt;
+    const held = keys.held.has("ShiftLeft") || keys.held.has("ShiftRight");
+    if (!settings.toggleSneak) P.crouchOn = false;
+    P.quiet = settings.toggleSneak ? P.crouchOn : held;
+    P.head += ((P.quiet ? HEAD_LOW : HEAD) - P.head) * Math.min(1, dt * 9);
     const [c0, r0] = cellOf(P.x, P.z);
     if (P.falling || (isPit(c0, r0) && st.phase === "play")) {
       P.falling += dt;
       P.y = -P.falling * P.falling * 9;
       P.moving = false;
+      P.vx = P.vz = 0;
       sendMove();
       return;
     }
@@ -948,18 +1114,33 @@ export function mount({ root, api }) {
       nudge.t -= k;
       tryMove(nudge.x * 2.2 * k, 0); tryMove(0, nudge.z * 2.2 * k);
     }
-    const len = Math.hypot(f, s);
-    P.moving = len > 0.05 && st.phase === "play";
-    if (P.moving) {
-      const sp = (P.quiet ? QUIET : WALK) * Math.min(1, len);
+    // velocity eases toward where the keys / stick point: quick to start, quicker to stop, never floaty
+    const len = Math.min(1, Math.hypot(f, sd));
+    const go = len > 0.05 && st.phase === "play";
+    let tx = 0, tz = 0;
+    if (go) {
+      const sp = (P.quiet ? QUIET : WALK) * len;
+      const n = Math.hypot(f, sd);
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-      const vx = (fx * f + rx * s) / len * sp, vz = (fz * f + rz * s) / len * sp;
-      const bx = tryMove(vx * dt, 0), bz = tryMove(0, vz * dt);
-      if (bx || bz) bumped(bx || bz, vx, vz, dt); else P.pushHeld = 0;
-      P.stepT -= dt;
-      if (P.stepT <= 0) {
-        P.stepT = P.quiet ? 0.62 : 0.42;
+      tx = (fx * f + rx * sd) / n * sp; tz = (fz * f + rz * sd) / n * sp;
+    }
+    const k = Math.min(1, dt * (go ? ACCEL : STOP));
+    P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
+    const speed = Math.hypot(P.vx, P.vz);
+    if (speed < 0.05) { P.vx = P.vz = 0; }
+    P.moving = speed > 0.35;
+    if (speed > 0) {
+      const bx = tryMove(P.vx * dt, 0); if (bx) P.vx *= 0.2;
+      const bz = tryMove(0, P.vz * dt); if (bz) P.vz *= 0.2;
+      if ((bx || bz) && go) bumped(bx || bz, tx, tz, dt); else P.pushHeld = 0;
+    }
+    // head bob follows the distance walked; footsteps land on the bob's low points
+    P.bobK += ((P.moving ? Math.min(1, speed / WALK) : 0) - P.bobK) * Math.min(1, dt * 8);
+    if (P.moving) {
+      const before = Math.floor(P.bobT / Math.PI);
+      P.bobT += dt * speed * (P.quiet ? 2.6 : 2.2);
+      if (Math.floor(P.bobT / Math.PI) !== before) {
         const [c, r] = cellOf(P.x, P.z);
         const ch = charAt(c, r);
         play(ch === "~" ? "step_water" : ch === "=" ? "step_grate" : "step", [P.x, 0.05, P.z], { volume: P.quiet ? 0.25 : 0.55, range: 8, echo: P.quiet ? 1.2 : 2.2, noRipple: true });
@@ -980,8 +1161,8 @@ export function mount({ root, api }) {
   function bumped([c, r], vx, vz, dt) {
     const crate = crateAt(c, r);
     if (crate) {
-      P.pushHeld += dt;
-      if (P.pushHeld > 0.25 && clock() - P.pushT > 0.55) {
+      if (!P.pushHeld) P.pushHeld = clock();      // when this push started, in real time (a slow frame rate mustn't make crates stubborn)
+      if (clock() - P.pushHeld > 0.25 && clock() - P.pushT > 0.55) {
         P.pushT = clock();
         const dir = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? "e" : "w") : (vz > 0 ? "s" : "n");
         api.send("push", { id: crate, dir });
@@ -1008,23 +1189,46 @@ export function mount({ root, api }) {
     if (mine) mine.group.visible = false;
   }
 
-  // Third-person camera, pulled in when a wall is behind you.
+  // Third-person camera, pulled in when a wall is behind you. Distance, field of view and head bob come from the
+  // settings; crouching lowers it; turning leans it a touch (not with Reduce motion).
+  const headV = new THREE.Vector3(), dirV = new THREE.Vector3();
+  let camRoll = 0, camDistNow = settings.camDist, lastYaw = 0;
   function camFollow(dt) {
-    const head = new THREE.Vector3(P.x, 1.55 + Math.max(-3, P.y), P.z);
-    const back = 3.8;
-    const dir = new THREE.Vector3(Math.sin(P.yaw) * Math.cos(P.pitch), -Math.sin(P.pitch), Math.cos(P.yaw) * Math.cos(P.pitch));
+    const calm = settings.reduceMotion;
+    const bobOn = settings.headBob && !calm && role !== "blind";
+    const amt = bobOn ? settings.bob * P.bobK : 0;
+    const bobY = Math.abs(Math.sin(P.bobT)) * 0.055 * amt, bobX = Math.sin(P.bobT) * 0.035 * amt;
+    const head = headV.set(P.x, P.head + Math.max(-3, P.y) + bobY, P.z);
+    const back = settings.camDist;
+    const dir = dirV.set(Math.sin(P.yaw) * Math.cos(P.pitch), -Math.sin(P.pitch), Math.cos(P.yaw) * Math.cos(P.pitch));
     let dist = back;
     for (let d = 0.2; d <= back; d += 0.1) {
       tmpV.copy(head).addScaledVector(dir, d);
       const [c, r] = cellOf(tmpV.x, tmpV.z);
       const ch = charAt(c, r);
-      if (ch === "#" || doorClosed(c, r) || tmpV.y < 0.15 || tmpV.y > 2.95 && ch !== " ") { dist = Math.max(0.25, d - 0.25); break; }
+      if (ch === "#" || doorClosed(c, r) || tmpV.y < 0.15 || tmpV.y > 2.7 && ch !== " ") { dist = Math.max(0.25, d - 0.25); break; }
     }
-    const want = tmpV.copy(head).addScaledVector(dir, dist);
+    // pull in at once when a wall cuts in, ease back out when it clears (no popping)
+    camDistNow = dist < camDistNow ? dist : camDistNow + (dist - camDistNow) * Math.min(1, dt * 3);
+    const want = tmpV.copy(head).addScaledVector(dir, camDistNow);
+    want.x += Math.cos(P.yaw) * bobX; want.z -= Math.sin(P.yaw) * bobX;
+    // over the shoulder: a little to the right, pulled in when a wall is that side
+    const sx = Math.cos(P.yaw) * 0.45, sz = -Math.sin(P.yaw) * 0.45;
+    const [sc, sr] = cellOf(want.x + sx * 1.6, want.z + sz * 1.6);
+    const shoulder = charAt(sc, sr) !== "#" && !doorClosed(sc, sr) ? Math.min(1, camDistNow / 2) : 0;
+    want.x += sx * shoulder; want.z += sz * shoulder;
+    want.y = Math.min(want.y, 2.7);
     camera.position.lerp(want, Math.min(1, dt * 14));
     camera.position.y = Math.max(0.3, camera.position.y);
-    camera.lookAt(head.x - Math.sin(P.yaw) * 0.6, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6);
-    if (mine) mine.group.visible = seat != null && dist > 1.2;
+    camera.lookAt(head.x - Math.sin(P.yaw) * 0.6 + sx * shoulder, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6 + sz * shoulder);
+    // a slight lean into turns
+    let dy = P.yaw - lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); lastYaw = P.yaw;
+    const lean = calm || dt <= 0 ? 0 : Math.max(-0.035, Math.min(0.035, (dy / dt) * 0.006));
+    camRoll += (lean - camRoll) * Math.min(1, dt * 6);
+    if (camRoll) camera.rotateZ(camRoll);
+    const fov = settings.fov + (P.moving && !calm ? 1.5 * P.bobK : 0);
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+    if (mine) mine.group.visible = seat != null && camDistNow > 1.2;
   }
 
   // Dark zones: their lamps go out, and a sighted player standing in one sees about 1.5 m.
@@ -1033,17 +1237,18 @@ export function mount({ root, api }) {
     if (role === "blind") return;
     const darkCells = new Set();
     for (const rec of world.things.values()) if (rec.t.type === "dark" && !rec.on) rec.cells.forEach(k => darkCells.add(k));
-    for (const L of world.lights) {
-      const off = darkCells.has(L.userData.cell);
-      L.intensity += ((off ? 0 : L.userData.base) - L.intensity) * Math.min(1, dt * 6);
-      L.userData.fixture.material.emissiveIntensity = off ? 0.02 : 1.4;
-    }
+    world.darkIds.forEach((id, i) => {
+      const rec = world.things.get(id);
+      const want = rec && !rec.on ? 0 : 1;
+      const k = world.darkK[i] + (want - world.darkK[i]) * Math.min(1, dt * 5);
+      world.setDark(i, Math.abs(k - want) < 0.01 ? want : k);
+    });
     const [c, r] = cellOf(P.x, P.z);
     const inDark = darkCells.has(c + "," + r);
     const want = inDark ? 2.2 : 30;
     fogFar += (want - fogFar) * Math.min(1, dt * 3);
     if (scene.fog) { scene.fog.far = fogFar; scene.fog.near = Math.min(7, fogFar * 0.2); }
-    hemi.intensity = inDark ? 0.08 : 0.9;
+    hemi.intensity = inDark ? 0.05 : 0.45;
   }
 
   // Speakers: tunes and loops for those who can hear (the deaf get none of it, the server never sent the tune).
@@ -1092,7 +1297,7 @@ export function mount({ root, api }) {
     document.head.appendChild(link);
     const ray = new THREE.Raycaster();
     S.init({
-      THREE, scene, camera, canvas, hud: hud.signals, myId: me, myRole: role,
+      THREE, scene, camera, canvas, renderer, SOUNDS, hud: hud.signals, myId: me, myRole: role,
       send: msg => socket.emit("live", msg),
       players: () => {
         const out = [];
@@ -1121,16 +1326,17 @@ export function mount({ root, api }) {
       sound: (name, at, opts = {}) => play(name, at, opts),
       ripple: (at, label) => ripple(at, label, 0.6),
       keys,
-      busy: () => !!panel || !started,
+      busy: () => !!panel || menu.isOpen || !started,
       say,
     });
     Signals = S;
+    window.__slSignals = S;               // ui/input.js aims the wheel with the right stick
   }).catch(() => { /* no signals yet: the game runs without them */ });
 
   // For the browser playtest (server/playtest/senseless_browsers.mjs): only when this browser asks for it.
   try {
     if (localStorage.getItem("ace-senseless-debug")) {
-      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
+      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), renderer, gfx, people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
         get panel() { return panel; }, use, openPanel, pressPad, turnDial, closePanel, nearest, clap, echo, sendMove };
     }
   } catch { /* storage blocked */ }
@@ -1150,6 +1356,10 @@ export function mount({ root, api }) {
       alive = false;
       socket.off("live", onLive);
       removeEventListener("keydown", kd); removeEventListener("keyup", ku); removeEventListener("mousemove", mm); removeEventListener("blur", blur); removeEventListener("senseless-nudge", onNudge);
+      document.removeEventListener("pointerlockchange", onLockChange);
+      input.destroy(); menu.destroy(); offSettings();
+      if (gate) gate.destroy();
+      delete window.__slSignals;
       ro.disconnect();
       stopLoops();
       for (const f of beamLoops.values()) f();
@@ -1162,7 +1372,10 @@ export function mount({ root, api }) {
       if (mine) mine.dispose();
       try { speechSynthesis.cancel(); } catch { /* none */ }
       document.exitPointerLock?.();
+      removeEventListener("senseless-settings", onSettings);
+      if (composer) composer.dispose();
       renderer.dispose();
+      try { renderer.forceContextLoss(); } catch { /* gone */ }
       root.innerHTML = "";
       document.body.classList.remove("sl-blind", "sl-deaf", "sl-mute");
     },

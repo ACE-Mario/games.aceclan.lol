@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACE Senseless level viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px/1.4 system-ui, sans-serif; color: #ddd; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #info { position: fixed; left: 10px; top: 8px; background: rgba(0,0,0,.55); padding: 6px 10px; border-radius: 8px; }
+  .sl-vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+</style>
+</head>
+<body>
+<!-- A tool for building and checking levels and props (not linked from the game): a free camera in any level, no
+     server. ?level=l2-chimes&role=deaf|blind&at=12,8&yaw=90&pitch=-10&h=1.6  WASD fly, drag to look, Q/E down/up,
+     C clap (blind). window.__view.go(c, r, yawDeg, pitchDeg, h) for scripted shots. -->
+<canvas id="c"></canvas>
+<div class="sl-vignette"></div>
+<div id="info"></div>
+<script type="module">
+import * as THREE from "../../shared/vendor/three-ace.min.js";
+import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
+import { buildWorld, makeEnv, echo, CELL } from "./world.js?v=20261224a";
+
+const q = new URLSearchParams(location.search);
+const levelId = q.get("level") || "l0-wakeup", blind = q.get("role") === "blind";
+const level = await (await fetch(`levels/${levelId}.json`)).json();
+level.w = level.w || level.map[0].length; level.h = level.h || level.map.length;
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.setPixelRatio(Math.min(1.25, devicePixelRatio || 1));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.08, 120);
+const t0 = performance.now();
+const world = buildWorld(level, { blind });
+const buildMs = performance.now() - t0;
+scene.add(world.root);
+const pal = world.palette;
+const hemi = new THREE.HemisphereLight(pal.hemi[0], pal.hemi[1], blind ? 0 : 0.45);
+scene.add(hemi);
+scene.background = new THREE.Color(blind ? "#000" : pal.sky);
+if (!blind) { scene.fog = new THREE.Fog(pal.fog, 6, 34); scene.environment = makeEnv(renderer, pal); scene.environmentIntensity = +(q.get("env") || 0.35); }
+// every thing in its "on" state when ?on=1 (doors open, lights lit), else off
+for (const rec of world.things.values()) rec.set(q.get("on") === "1", rec.t.type === "keypad" ? { entry: [] } : rec.t.type === "dial" ? { pos: 0 } : null);
+const pool = Array.from({ length: 6 }, () => { const L = new THREE.PointLight(pal.lamp, 0, 11, 2); scene.add(L); return L; });
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.5, 0.92));
+composer.addPass(new OutputPass());
+function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+const P = { x: 0, y: 1.6, z: 0, yaw: 0, pitch: -0.1 };
+function go(c, r, yaw = 0, pitch = -8, h = 1.6) { P.x = c * CELL + 1; P.z = r * CELL + 1; P.yaw = yaw * Math.PI / 180; P.pitch = pitch * Math.PI / 180; P.y = h; }
+const sp = level.map.findIndex(row => row.includes("D"));
+if (q.get("at")) { const [c, r] = q.get("at").split(",").map(Number); go(c, r, +(q.get("yaw") || 0), +(q.get("pitch") || -8), +(q.get("h") || 1.6)); }
+else if (sp >= 0) go(level.map[sp].indexOf("D"), sp, 0);
+const keys = new Set();
+addEventListener("keydown", e => { keys.add(e.code); if (e.code === "KeyC") echo.pulse(P.x, P.z, 16, performance.now() / 1000); });
+addEventListener("keyup", e => keys.delete(e.code));
+let drag = null;
+canvas.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; });
+addEventListener("pointerup", () => { drag = null; });
+addEventListener("pointermove", e => { if (!drag) return; P.yaw -= (e.clientX - drag[0]) * 0.005; P.pitch = Math.max(-1.4, Math.min(1.4, P.pitch - (e.clientY - drag[1]) * 0.005)); drag = [e.clientX, e.clientY]; });
+let last = performance.now(), frames = 0, fpsT = 0, fps = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const sp2 = (keys.has("ShiftLeft") ? 12 : 4) * dt;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  if (keys.has("KeyW")) { P.x += fx * sp2; P.z += fz * sp2; }
+  if (keys.has("KeyS")) { P.x -= fx * sp2; P.z -= fz * sp2; }
+  if (keys.has("KeyA")) { P.x += fz * sp2; P.z -= fx * sp2; }
+  if (keys.has("KeyD")) { P.x -= fz * sp2; P.z += fx * sp2; }
+  if (keys.has("KeyE")) P.y += sp2; if (keys.has("KeyQ")) P.y -= sp2;
+  camera.position.set(P.x, P.y, P.z);
+  camera.rotation.set(P.pitch, P.yaw, 0, "YXZ");
+  const near = world.lamps.map(L => [L, (L.x - P.x) ** 2 + (L.z - P.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 6);
+  pool.forEach((L, i) => { const l = near[i] && near[i][0]; L.intensity = l && !blind ? 5 : 0; if (l) L.position.set(l.x, 2.7, l.z); });
+  for (const rec of world.things.values()) rec.tick(dt);
+  if (world.tick) world.tick(dt, now / 1000);
+  echo.uniforms.uNow.value = now / 1000; echo.uniforms.uMe.value.set(P.x, 0, P.z);
+  if (blind) renderer.render(scene, camera); else composer.render();
+  frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
+  document.getElementById("info").textContent = `${level.name} · ${levelId} · cell ${Math.floor(P.x / 2)},${Math.floor(P.z / 2)} · built in ${buildMs.toFixed(0)} ms · ${fps.toFixed(0)} fps · ${renderer.info.render.calls} draws · ${renderer.info.render.triangles} tris · lamps ${world.lamps.length}`;
+}
+frame();
+window.__view = { go, world, renderer, scene, camera, P, buildMs, pulse: (r = 16) => echo.pulse(P.x, P.z, r, performance.now() / 1000) };
+</script>
+</body>
+</html>
