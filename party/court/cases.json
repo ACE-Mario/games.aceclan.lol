@@ -350,6 +350,529 @@
         ]
       },
       "sentences": [ "Walk every volunteer's dog, daily, for a year, with no camera" ]
+    },
+    {
+      "id": "servo-pie",
+      "title": "The Servo Pie Warmer Siege",
+      "charge": "Hogging the servo pie warmer for three hours to keep the last chilli pie for himself",
+      "defendant": { "name": "Brendan Kowalczyk", "blurb": "29, drives a hatchback with one working speaker, calls everyone 'champion'.",
+        "look": { "body": "#e67e22", "pants": "#34495e", "skin": "#e0ac69", "hat": "cap" } },
+      "facts": [
+        "The servo has one pie warmer and it holds nine pies.",
+        "Brendan stood in front of it from 1 am to 4 am.",
+        "The last chilli pie was gone by 4:05 am.",
+        "Brendan says he was 'just reading the ingredients'."
+      ],
+      "witnesses": [
+        { "name": "Priya Nand", "who": "Night-shift servo attendant", "saw": "You watched Brendan on CCTV doing slow laps of the warmer, like a shark." },
+        { "name": "Trev", "who": "Truckie, wanted a pie at 2 am", "saw": "Brendan told you the warmer was 'broken' and pointed you to the Chiko Rolls." },
+        { "name": "Officer Ng", "who": "Police officer who stopped for coffee", "saw": "You asked if he was okay. He said 'never better' and didn't blink." },
+        { "name": "Leanne Kowalczyk", "who": "Brendan's mum", "saw": "Brendan rang at 3 am to ask if pastry goes stale under heat lamps." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "CCTV still of Brendan hugging the warmer", "note": "Timestamped 2:47 am. Eyes closed.", "icon": "cctv" },
+          { "title": "A pie wrapper in Brendan's glovebox", "note": "Chilli flavour. Still warm, somehow.", "icon": "car" }
+        ],
+        "defence": [
+          { "title": "Brendan's pie ingredients notes", "note": "Four pages. He really was reading them.", "icon": "notebook-pen" },
+          { "title": "Receipt for one bottle of water", "note": "He did buy something. Eventually.", "icon": "receipt" }
+        ]
+      },
+      "sentences": [ "Work one night shift at the servo, in charge of the pie warmer" ]
+    },
+    {
+      "id": "bin-night",
+      "title": "The Bin Night Conspiracy",
+      "charge": "Putting her rubbish in every bin on the street except her own, for two years",
+      "defendant": { "name": "Dorothy Albrecht", "blurb": "73, runs the street's Facebook group, owns binoculars 'for birds'.",
+        "look": { "body": "#8e44ad", "pants": "#5d4e37", "skin": "#f5d5b8", "hat": "bucket" } },
+      "facts": [
+        "Dorothy's own bin has been empty since 2024.",
+        "Twelve neighbours have found mystery bags in their bins.",
+        "Every mystery bag was tied with a perfect double bow.",
+        "Dorothy runs a knot-tying class on Tuesdays."
+      ],
+      "witnesses": [
+        { "name": "Hamish Lee", "who": "Neighbour at number 14", "saw": "You caught a figure in a dressing gown lifting your bin lid at 5 am." },
+        { "name": "Sharon from the council", "who": "Waste services officer", "saw": "Dorothy rings every week to report 'other people's overfull bins'." },
+        { "name": "Biscuit", "who": "Dorothy's cat, via an interpreter", "saw": "You have seen many things. You will only meow about it." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A mystery bag tied in a perfect double bow", "note": "Dorothy's knot class handout shows that exact bow.", "icon": "package" },
+          { "title": "Dorothy's empty bin, still with the sticker on", "note": "Bought in 2024. Never opened.", "icon": "trash-2" }
+        ],
+        "defence": [
+          { "title": "Dorothy's knot class sign-up sheet", "note": "Forty people know that bow now.", "icon": "clipboard" },
+          { "title": "A note on Dorothy's own bin", "note": "'Someone keeps stealing my rubbish.' Signed Dorothy.", "icon": "sticky-note" }
+        ]
+      },
+      "sentences": [ "Take out every bin on the street, every bin night, for a year" ]
+    },
+    {
+      "id": "trolley-jousting",
+      "title": "The Car Park Joust",
+      "charge": "Holding an unlicensed shopping trolley jousting tournament in the Woolies car park",
+      "defendant": { "name": "Kayden Moss", "blurb": "19, has a mullet, describes himself as an 'events guy'.",
+        "look": { "body": "#27ae60", "pants": "#2c3e50", "skin": "#c68642", "hat": "none" } },
+      "facts": [
+        "Forty-two trolleys were found in a ring, decorated with tinsel.",
+        "A banner read 'TROLLEY CUP 2026, ENTRY $5'.",
+        "Kayden has a trophy made from a mop bucket.",
+        "The store manager found it at 7 am."
+      ],
+      "witnesses": [
+        { "name": "Robyn Teague", "who": "Woolies store manager", "saw": "You arrived to cheering and a man in a cardboard helmet yelling 'CHARGE'." },
+        { "name": "Josh", "who": "Trolley collector", "saw": "Kayden told you it was 'team building' and gave you a free entry." },
+        { "name": "Mrs Papadopoulos", "who": "Shopper, wanted milk", "saw": "You were handed a flag and told you were the queen. You enjoyed it." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The mop bucket trophy", "note": "Engraved 'KAYDEN, CHAMPION, ALSO ORGANISER'.", "icon": "trophy" },
+          { "title": "A cardboard helmet with Kayden's name on", "note": "Name written in Kayden's handwriting. Spelt wrong.", "icon": "shield" }
+        ],
+        "defence": [
+          { "title": "Kayden's Instagram post", "note": "'Not my event, just a fan' with 300 likes.", "icon": "smartphone" },
+          { "title": "A sign-up sheet with 40 names", "note": "Kayden's name isn't on it. Mostly.", "icon": "clipboard" }
+        ]
+      },
+      "sentences": [ "Collect every trolley in the car park for a month, no jousting" ]
+    },
+    {
+      "id": "cricket-umpire",
+      "title": "The Backyard Cricket Cover-Up",
+      "charge": "Being umpire, batter and bowler at the same time to win the Christmas backyard cricket",
+      "defendant": { "name": "Uncle Ray Fennimore", "blurb": "58, wears the same zinc every Christmas, still talks about a catch from 1994.",
+        "look": { "body": "#f1c40f", "pants": "#7f8c8d", "skin": "#e8b98a", "hat": "bucket" } },
+      "facts": [
+        "Uncle Ray batted for 3 hours and 40 minutes.",
+        "He gave himself not out 11 times.",
+        "The wicket was a wheelie bin, which Ray moved twice.",
+        "Everyone else missed Christmas lunch."
+      ],
+      "witnesses": [
+        { "name": "Aunty Jan", "who": "Ray's sister, was fielding", "saw": "You caught him out at deep fridge. He said 'one hand one bounce doesn't count today'." },
+        { "name": "Little Max", "who": "Ray's 8-year-old nephew", "saw": "You bowled him. He said the wind did it. There was no wind." },
+        { "name": "Grandpa Len", "who": "Sat in the shade the whole time", "saw": "You slept through most of it, but you woke up to Ray shouting 'NOT OUT' a lot." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Video of the wheelie bin moving", "note": "Ray's foot is clearly in frame.", "icon": "video" },
+          { "title": "Ray's scorecard, in his own hand", "note": "He gave himself 400 runs and a hat-trick.", "icon": "clipboard" }
+        ],
+        "defence": [
+          { "title": "The family backyard cricket rule book", "note": "Rule 1: 'Uncle Ray is umpire.' Written 1994.", "icon": "book-open" },
+          { "title": "A photo of Ray carving the turkey", "note": "Proof he did let lunch happen. At 6 pm.", "icon": "image" }
+        ]
+      },
+      "sentences": [ "Field at deep fridge for every Christmas game, forever" ]
+    },
+    {
+      "id": "thermostat",
+      "title": "The Office Thermostat Wars",
+      "charge": "Secretly setting the office air con to 16 degrees every day since summer started",
+      "defendant": { "name": "Nigel Brasch", "blurb": "47, wears a full suit in January, always 'just a bit warm'.",
+        "look": { "body": "#2c3e50", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "none" } },
+      "facts": [
+        "The thermostat is set to 16 every morning by 8:01.",
+        "Nigel arrives at 8:00.",
+        "Eleven staff now wear beanies at their desks.",
+        "Someone put a lock box on the thermostat. It was opened."
+      ],
+      "witnesses": [
+        { "name": "Carmen Ruiz", "who": "Receptionist, sits under the vent", "saw": "You have frost on your keyboard. You saw Nigel's tie near the thermostat." },
+        { "name": "Deb from IT", "who": "Set up the lock box", "saw": "Only two people have the lock box code. You and whoever you told. You told everyone." },
+        { "name": "Graham", "who": "Nigel's boss", "saw": "Nigel told you 16 is 'the temperature of productivity'." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Nigel's search history", "note": "'how to open a thermostat lock box quickly'.", "icon": "laptop" },
+          { "title": "A beanie Nigel gave everyone for Christmas", "note": "He knew. He planned ahead.", "icon": "gift" }
+        ],
+        "defence": [
+          { "title": "The building's air con logbook", "note": "The unit has been broken since 2019. It only does 16.", "icon": "file-text" },
+          { "title": "Nigel's doctor's note", "note": "'Runs hot.' That's the whole note.", "icon": "hospital" }
+        ]
+      },
+      "sentences": [ "Work a full summer week with the air con at 30 degrees" ]
+    },
+    {
+      "id": "pub-trivia",
+      "title": "The Pub Trivia Phone Scandal",
+      "charge": "Hiding a phone in a meat pie to win pub trivia at the Kensington Arms",
+      "defendant": { "name": "Tamsin Okafor", "blurb": "34, captain of trivia team 'Quiz Khalifa', has never lost a sport round.",
+        "look": { "body": "#16a085", "pants": "#34495e", "skin": "#8d5524", "hat": "beanie" } },
+      "facts": [
+        "Quiz Khalifa won 11 weeks straight.",
+        "Tamsin orders a meat pie every week and never eats it.",
+        "Last week the pie rang during the music round.",
+        "Tamsin says it was 'a very loud bubble of gravy'."
+      ],
+      "witnesses": [
+        { "name": "Phil the quizmaster", "who": "Runs trivia every Wednesday", "saw": "You heard a Nokia ringtone from inside the pie. You know that ringtone." },
+        { "name": "Bec", "who": "Captain of rival team 'Agatha Quiztie'", "saw": "You saw Tamsin whisper into her pie. More than once." },
+        { "name": "Mick", "who": "Pub chef", "saw": "Tamsin asks for her pie 'with a hollow middle'. Every week." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A pie with a phone-shaped hole", "note": "The phone was still in it. On 4% battery.", "icon": "smartphone" },
+          { "title": "Mick's order slip", "note": "'Tamsin: hollow pie, extra hollow.'", "icon": "receipt" }
+        ],
+        "defence": [
+          { "title": "Tamsin's library card", "note": "She's borrowed 900 books this year.", "icon": "book-open" },
+          { "title": "A photo of the pie gravy bubbling", "note": "It does look a bit like a ringtone.", "icon": "camera" }
+        ]
+      },
+      "sentences": [ "Write and host next week's trivia night, with a sport round about her" ]
+    },
+    {
+      "id": "emu-taxi",
+      "title": "The Emu Taxi Service",
+      "charge": "Running a taxi business with an emu named Barry and no licence",
+      "defendant": { "name": "Shane Wilcox", "blurb": "38, lives near Port Augusta, insists Barry is 'basically a horse'.",
+        "look": { "body": "#d35400", "pants": "#5d4e37", "skin": "#e0ac69", "hat": "cowboy" } },
+      "facts": [
+        "Shane charged $20 a ride, $35 after midnight.",
+        "Barry has no seat, no seatbelt and no licence.",
+        "Seven customers left five-star reviews.",
+        "One customer is still somewhere in the Flinders Ranges."
+      ],
+      "witnesses": [
+        { "name": "Ranger Kate Doyle", "who": "National parks ranger", "saw": "You saw Barry running at 50 km/h with a man holding a briefcase on his back." },
+        { "name": "Ahmed Saleh", "who": "Customer", "saw": "It was the best ride of your life. You missed your meeting. You'd do it again." },
+        { "name": "Sergeant Doherty", "who": "Highway patrol", "saw": "You pulled Barry over. Barry did not stop." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A business card: 'SHANE'S EMU RIDES'", "note": "Has a phone number and an emu footprint.", "icon": "badge-check" },
+          { "title": "Barry's speeding fine", "note": "50 in a 40 zone. Addressed to 'The Emu'.", "icon": "receipt" }
+        ],
+        "defence": [
+          { "title": "Seven five-star reviews", "note": "'Barry is a professional.' 'Smells fine.'", "icon": "thumbs-up" },
+          { "title": "A vet certificate for Barry", "note": "'Fit, healthy, and very keen on running.'", "icon": "paw-print" }
+        ]
+      },
+      "sentences": [ "Walk everywhere for a month, while Barry rides in the ute" ]
+    },
+    {
+      "id": "sourdough",
+      "title": "The Sourdough Starter Kidnapping",
+      "charge": "Kidnapping the neighbour's 14-year-old sourdough starter, Doughlores",
+      "defendant": { "name": "Felicity Hart", "blurb": "31, makes her own kombucha, owns a lot of linen.",
+        "look": { "body": "#bdc3c7", "pants": "#95a5a6", "skin": "#f5d5b8", "hat": "chef" } },
+      "facts": [
+        "Doughlores went missing from a kitchen windowsill on Sunday.",
+        "Felicity's bread got 'suddenly amazing' on Monday.",
+        "A ransom note asked for 'one jar of good honey'.",
+        "Felicity has entered the Royal Show bread contest."
+      ],
+      "witnesses": [
+        { "name": "Ingrid Svensson", "who": "Doughlores' owner", "saw": "You've fed Doughlores every day since 2012. You know her smell. Felicity's kitchen smells like her." },
+        { "name": "Paulo", "who": "Felicity's flatmate", "saw": "A new jar appeared in the fridge labelled 'NOT DOUGHLORES'." },
+        { "name": "Judge Margo", "who": "Royal Show bread judge", "saw": "Felicity's entry had 'notes of windowsill and betrayal'." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A jar labelled 'NOT DOUGHLORES'", "note": "It's Doughlores. She's bubbling guiltily.", "icon": "milk" },
+          { "title": "The ransom note", "note": "Written in flour on a baking tray.", "icon": "mail" }
+        ],
+        "defence": [
+          { "title": "Felicity's own starter, named Breadley", "note": "Exists. Looks a lot like Doughlores, though.", "icon": "wheat" },
+          { "title": "Felicity's honey receipt", "note": "She bought her own honey. Why ask for more?", "icon": "receipt" }
+        ]
+      },
+      "sentences": [ "Feed Doughlores at 6 am every day for a year, and say good morning" ]
+    },
+    {
+      "id": "bunnings-bed",
+      "title": "The Bunnings Show Home Sleeper",
+      "charge": "Living in a Bunnings display shed for six weeks and calling it 'a gap year'",
+      "defendant": { "name": "Lachlan Pryce", "blurb": "22, uni dropout, says 'it's the vibe' about everything.",
+        "look": { "body": "#c0392b", "pants": "#2d3a4f", "skin": "#f1c27d", "hat": "beanie" } },
+      "facts": [
+        "Lachlan had a mattress, a kettle and fairy lights in the display shed.",
+        "Staff thought he was a very committed demo.",
+        "He ate a sausage sizzle every Saturday and nothing else.",
+        "He put up a 'Do Not Disturb' sign in the doorway."
+      ],
+      "witnesses": [
+        { "name": "Wendy Chau", "who": "Bunnings garden section staff", "saw": "You said good morning to him for six weeks. He always waved back." },
+        { "name": "Trent", "who": "Sausage sizzle volunteer", "saw": "He paid in coins. Always 32 of them." },
+        { "name": "Lachlan's landlord", "who": "Owns Lachlan's actual flat", "saw": "His rent was paid on time. You didn't know he wasn't living there." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Fairy lights plugged into the paint mixer", "note": "The paint mixer ran all night.", "icon": "lightbulb" },
+          { "title": "Lachlan's 'Do Not Disturb' sign", "note": "Made from a Bunnings price tag.", "icon": "sticky-note" }
+        ],
+        "defence": [
+          { "title": "Lachlan's flat lease", "note": "He does have a home. He just liked the shed more.", "icon": "house" },
+          { "title": "A receipt for a $4 hose fitting", "note": "He bought something every week. Like a customer.", "icon": "receipt" }
+        ]
+      },
+      "sentences": [ "Work every Bunnings sausage sizzle for a year, and stop sleeping there" ]
+    },
+    {
+      "id": "magpie-swooping",
+      "title": "The Magpie Mercenary",
+      "charge": "Training a magpie to swoop only one particular neighbour",
+      "defendant": { "name": "Gwen Tasker", "blurb": "66, retired PE teacher, feeds the birds 'for scientific reasons'.",
+        "look": { "body": "#2c3e50", "pants": "#ecf0f1", "skin": "#e8b98a", "hat": "bucket" } },
+      "facts": [
+        "The magpie swoops Colin Blythe and nobody else, all year.",
+        "Gwen and Colin have argued about a hedge since 2009.",
+        "Gwen feeds the magpie mince every morning.",
+        "Colin now wears a salad bowl on his head."
+      ],
+      "witnesses": [
+        { "name": "Colin Blythe", "who": "The swooped neighbour", "saw": "You get swooped at the letterbox, the bus stop and once in Coles." },
+        { "name": "Dr Fiona Nash", "who": "Bird expert from the uni", "saw": "Magpies remember faces. They can also be shown photos, in theory." },
+        { "name": "Postie Sam", "who": "Delivers the street's mail", "saw": "The magpie lands on your bike and lets you pat it. You've never been swooped." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A photo of Colin, pinned to a bird feeder", "note": "Next to the mince. Very suspicious.", "icon": "image" },
+          { "title": "Gwen's whistle", "note": "Colin says a whistle blows before each swoop.", "icon": "megaphone" }
+        ],
+        "defence": [
+          { "title": "A note from the magpie expert", "note": "'Magpies decide for themselves, mostly.'", "icon": "file-text" },
+          { "title": "Colin's hedge, 4 metres tall", "note": "Maybe the magpie just hates the hedge.", "icon": "trees" }
+        ]
+      },
+      "sentences": [ "Trim Colin's hedge every month for a year, under magpie watch" ]
+    },
+    {
+      "id": "parking-cones",
+      "title": "The Traffic Cone Reservation",
+      "charge": "Putting traffic cones outside her house to save a 'permanent' street park",
+      "defendant": { "name": "Sienna Moretti", "blurb": "36, real estate agent, says 'I'll be two minutes' and means an hour.",
+        "look": { "body": "#e91e63", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "none" } },
+      "facts": [
+        "There are six orange cones outside Sienna's house.",
+        "The cones say 'PROPERTY OF SA ROADS' on them.",
+        "Sienna doesn't own a car. She owns a scooter.",
+        "She charges visitors $10 to move the cones."
+      ],
+      "witnesses": [
+        { "name": "Darren Hughes", "who": "Roadworks crew boss", "saw": "Six cones went missing from your site in March. You'd know them anywhere." },
+        { "name": "Nell", "who": "Visitor next door", "saw": "You paid Sienna $10 and got a receipt with a smiley face." },
+        { "name": "Officer Bain", "who": "Parking inspector", "saw": "You tried to fine the cones. You weren't sure who to give it to." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A cone with 'SIENNA' written over 'SA ROADS'", "note": "The SA ROADS is still very visible.", "icon": "flag" },
+          { "title": "Sienna's receipt book", "note": "$10 per cone move. 90 receipts.", "icon": "receipt" }
+        ],
+        "defence": [
+          { "title": "Photo of the street before the cones", "note": "No parks for anyone. She was 'helping'.", "icon": "image" },
+          { "title": "A receipt for six cones from a garage sale", "note": "From 'Dazza'. Dazza can't be found.", "icon": "shopping-bag" }
+        ]
+      },
+      "sentences": [ "Direct traffic at the next roadworks site, in a hi-vis vest, all week" ]
+    },
+    {
+      "id": "wifi-name",
+      "title": "The Wi-Fi Name Feud",
+      "charge": "Renaming his Wi-Fi to insult the neighbours every morning for a year",
+      "defendant": { "name": "Owen Lindqvist", "blurb": "27, works from home, has 14 routers 'for reasons'.",
+        "look": { "body": "#3498db", "pants": "#2c3e50", "skin": "#ffdbac", "hat": "beanie" } },
+      "facts": [
+        "The block's Wi-Fi lists showed a new insult every morning at 6 am.",
+        "Names included 'NUMBER 4 MOWS AT DAWN' and 'GREG CAN'T PARK'.",
+        "Owen says his Wi-Fi is called 'OwenNet' and always has been.",
+        "Greg cannot, in fact, park."
+      ],
+      "witnesses": [
+        { "name": "Greg Fairweather", "who": "Neighbour, can't park", "saw": "You saw 'GREG CAN'T PARK' while trying to park. It took you nine goes." },
+        { "name": "Mei Tan", "who": "Neighbour at number 4", "saw": "You do mow at dawn. You saw the insult, then mowed harder." },
+        { "name": "A tech from Telstra", "who": "Came to fix Owen's internet", "saw": "Owen's router password was 'GregCantPark123'." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Owen's router password", "note": "'GregCantPark123'. Case closed?", "icon": "lock" },
+          { "title": "A list on Owen's fridge", "note": "365 insults, one ticked off each day.", "icon": "clipboard" }
+        ],
+        "defence": [
+          { "title": "A router screen showing 'OwenNet'", "note": "It really is called that. Today.", "icon": "monitor" },
+          { "title": "A video of Greg parking", "note": "Nine goes. It wasn't an insult, it was journalism.", "icon": "video" }
+        ]
+      },
+      "sentences": [ "Name his Wi-Fi 'I LOVE MY NEIGHBOURS' for a whole year" ]
+    },
+    {
+      "id": "crab-race",
+      "title": "The Hermit Crab Grand Prix",
+      "charge": "Fixing the hermit crab races at the Henley Beach community fair",
+      "defendant": { "name": "Cormac 'Fast Hands' Doyle", "blurb": "45, has a pencil behind each ear, calls every crab 'mate'.",
+        "look": { "body": "#1abc9c", "pants": "#7f8c8d", "skin": "#f1c27d", "hat": "top" } },
+      "facts": [
+        "Crab number 7, 'Pinchy McGee', won all eight races.",
+        "Cormac bet $50 on Pinchy every race.",
+        "Pinchy was later found to be a small remote-control car.",
+        "Cormac says he 'just believes in Pinchy'."
+      ],
+      "witnesses": [
+        { "name": "Fair organiser Ruth Akana", "who": "Ran the crab races", "saw": "Pinchy went in a straight line. Crabs don't go in straight lines." },
+        { "name": "Tobias, aged 9", "who": "Owned crab number 3", "saw": "Your crab was winning, then Pinchy beeped and zoomed past." },
+        { "name": "A local marine biologist", "who": "Was there for the sausages", "saw": "You watched Pinchy go up a ramp. That's not natural." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Pinchy McGee's shell, opened", "note": "Inside: two AA batteries and a tiny motor.", "icon": "battery" },
+          { "title": "A remote control in Cormac's pocket", "note": "It says 'PINCHY' on it in Texta.", "icon": "gamepad-2" }
+        ],
+        "defence": [
+          { "title": "Cormac's other crab, Slowpoke", "note": "A real crab. Has never won anything.", "icon": "shell" },
+          { "title": "A note from Cormac's nan", "note": "'Cormac has always loved crabs.'", "icon": "heart" }
+        ]
+      },
+      "sentences": [ "Run the crab races next year, with only real, slow crabs" ]
+    },
+    {
+      "id": "christmas-lights",
+      "title": "The Christmas Lights Arms Race",
+      "charge": "Putting up so many Christmas lights that the whole suburb's power went out",
+      "defendant": { "name": "Bev and Bruce Kettering", "blurb": "Married 40 years. Have won 'Best Lights' 12 years in a row and plan to make it 13.",
+        "look": { "body": "#c0392b", "pants": "#27ae60", "skin": "#f5d5b8", "hat": "top" } },
+      "facts": [
+        "The Kettering house had 400,000 lights and a 6-metre inflatable koala.",
+        "At 8:04 pm the suburb went dark.",
+        "The house across the road also has a lot of lights.",
+        "Bruce says the koala 'uses hardly anything'."
+      ],
+      "witnesses": [
+        { "name": "SA Power Networks worker Jo", "who": "Fixed the outage", "saw": "Every cable on the street led to one house. The koala's house." },
+        { "name": "Lorraine across the road", "who": "The Hollises' rival", "saw": "You had 380,000 lights. Fair and square. You heard Bruce say 'more power'." },
+        { "name": "A bus of tourists", "who": "Came to see the lights", "saw": "You saw the koala light up, then everything went black. Best tour ever." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The Kettering power bill", "note": "$4,800 for December. Just December.", "icon": "zap" },
+          { "title": "A photo of Bruce with 40 power boards", "note": "Daisy-chained. All of them.", "icon": "plug" }
+        ],
+        "defence": [
+          { "title": "Lorraine's own power bill", "note": "$4,600. She's not innocent either.", "icon": "receipt" },
+          { "title": "A certificate: 'Best Lights 2025'", "note": "Just shows they're good at this.", "icon": "award" }
+        ]
+      },
+      "sentences": [ "Light their house with one candle next Christmas", "Untangle every light in the suburb" ]
+    },
+    {
+      "id": "footy-tipping",
+      "title": "The Footy Tipping Time Machine",
+      "charge": "Changing his footy tips after the games were played, for a whole season",
+      "defendant": { "name": "Darryl Simkins", "blurb": "50, runs the office footy tipping, has 'Commissioner' on his mug.",
+        "look": { "body": "#2980b9", "pants": "#ecf0f1", "skin": "#e0ac69", "hat": "cap" } },
+      "facts": [
+        "Darryl tipped 207 out of 207 games correctly.",
+        "Darryl is the only one with admin access to the tipping sheet.",
+        "The prize is $600 and a meat tray.",
+        "Darryl says he 'just knows footy'."
+      ],
+      "witnesses": [
+        { "name": "Natalie Brooks", "who": "Came second in the tipping", "saw": "You saw Darryl editing the sheet on Monday morning with his screen turned away." },
+        { "name": "Kev from accounts", "who": "Came last", "saw": "Darryl tipped a draw. There was a draw. Nobody tips a draw." },
+        { "name": "The office printer", "who": "Played by a witness player", "saw": "You printed the tips on Friday. They don't match Monday's sheet." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The sheet's edit history", "note": "'Darryl edited this, Monday 7:12 am.' Every week.", "icon": "file-text" },
+          { "title": "Friday's printed tips", "note": "Darryl got 4 right that week. Not 9.", "icon": "clipboard" }
+        ],
+        "defence": [
+          { "title": "Darryl's footy knowledge quiz", "note": "He did get 100%. He really does know footy.", "icon": "medal" },
+          { "title": "A note on the sheet: 'fixing typos'", "note": "There were a lot of typos.", "icon": "pencil" }
+        ]
+      },
+      "sentences": [ "Give the $600 and the meat tray to Kev, who came last" ]
+    },
+    {
+      "id": "library-book",
+      "title": "The 31-Year Overdue Library Book",
+      "charge": "Keeping a library copy of 'Fishing in South Australia' for 31 years",
+      "defendant": { "name": "Maureen Pocock", "blurb": "80, president of the bowls club, says she 'meant to bring it back on Tuesday'.",
+        "look": { "body": "#9b59b6", "pants": "#bdc3c7", "skin": "#f5d5b8", "hat": "bucket" } },
+      "facts": [
+        "The book was due back on 3 March 1995.",
+        "The fine is now $4,103.20.",
+        "The book is covered in fish scales and margin notes.",
+        "Maureen doesn't fish."
+      ],
+      "witnesses": [
+        { "name": "Glenys Ward", "who": "Head librarian", "saw": "You've sent 1,612 overdue letters. All were returned 'opened, read, ignored'." },
+        { "name": "Maureen's grandson Kai", "who": "Found the book", "saw": "It was propping up the TV cabinet. The TV is from 1995 too." },
+        { "name": "Old Ron", "who": "Maureen's late husband's fishing mate", "saw": "Maureen used to read it out loud to Ron, to annoy him." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "1,612 overdue letters", "note": "All opened. Some have tea rings.", "icon": "mail" },
+          { "title": "The book, with fish scales on it", "note": "Maureen says she 'doesn't fish'.", "icon": "fish" }
+        ],
+        "defence": [
+          { "title": "A receipt from 1995: 'book return box'", "note": "The box was broken that week. Maybe?", "icon": "receipt" },
+          { "title": "Margin notes in Maureen's writing", "note": "'Ron is wrong about the bait.' A lot of them.", "icon": "notebook-pen" }
+        ]
+      },
+      "sentences": [ "Read 'Fishing in South Australia' out loud at the library, cover to cover" ]
+    },
+    {
+      "id": "ute-sticker",
+      "title": "The Sticker Graffiti Spree",
+      "charge": "Covering every ute at the footy club car park in 'I LOVE MY MUM' stickers",
+      "defendant": { "name": "Jaxon Briggs", "blurb": "17, says he was 'just doing a nice thing for mums'.",
+        "look": { "body": "#f39c12", "pants": "#2c3e50", "skin": "#c68642", "hat": "cap" } },
+      "facts": [
+        "Thirty-one utes were stickered during the Saturday game.",
+        "Jaxon bought 2,000 stickers online a week before.",
+        "Every sticker was put on dead straight.",
+        "Jaxon's mum says she is 'very touched, actually'."
+      ],
+      "witnesses": [
+        { "name": "Coach Barry Teo", "who": "Under-18s coach", "saw": "Jaxon was meant to be on the bench. The bench was empty for a whole quarter." },
+        { "name": "Dale", "who": "Owner of a stickered ute", "saw": "You love your mum. But not on your ute. Not 40 times." },
+        { "name": "Mrs Briggs", "who": "Jaxon's mum", "saw": "Jaxon came home with sticky fingers and gave you a hug for no reason." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "An online order for 2,000 stickers", "note": "Delivered to Jaxon. Paid with his mum's card.", "icon": "credit-card" },
+          { "title": "A sticker on the coach's whistle", "note": "Even the whistle loves his mum.", "icon": "megaphone" }
+        ],
+        "defence": [
+          { "title": "A heartfelt card from Mrs Briggs", "note": "'Best son in the world.' Underlined twice.", "icon": "heart" },
+          { "title": "A photo of the stickers, all dead straight", "note": "Say what you like, the work is neat.", "icon": "camera" }
+        ]
+      },
+      "sentences": [ "Peel every sticker off every ute, with only his fingernails" ]
+    },
+    {
+      "id": "hills-hoist",
+      "title": "The Hills Hoist Launch",
+      "charge": "Using a Hills Hoist as a carnival ride and charging the street's kids $2 a spin",
+      "defendant": { "name": "Wayne Pilkington", "blurb": "52, bought a go-kart for his 50th, calls his backyard 'the venue'.",
+        "look": { "body": "#e74c3c", "pants": "#34495e", "skin": "#e8b98a", "hat": "hardhat" } },
+      "facts": [
+        "Wayne fitted a lawn mower engine to his Hills Hoist.",
+        "Kids paid $2 to hang off it and spin.",
+        "The hoist reached an estimated 60 km/h.",
+        "A pair of undies landed three streets away."
+      ],
+      "witnesses": [
+        { "name": "Narelle Fox", "who": "Mum of two riders", "saw": "Your kids came home dizzy, delighted and $4 poorer. They want to go again." },
+        { "name": "Mr Abernethy", "who": "Lives three streets away", "saw": "A pair of undies landed in your pool. They had 'WAYNE' written in them." },
+        { "name": "Council inspector Rhys", "who": "Came about a noise complaint", "saw": "Wayne told you it was 'a drying cycle'. It was loud for a drying cycle." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A hand-painted sign: 'THE SPINNER, $2'", "note": "With 'NO REFUNDS' in smaller letters.", "icon": "flag" },
+          { "title": "A lawn mower engine bolted to the pole", "note": "Still warm. Still smells of two-stroke.", "icon": "wrench" }
+        ],
+        "defence": [
+          { "title": "A permission slip for every rider", "note": "Signed by every parent. Wayne is thorough.", "icon": "clipboard" },
+          { "title": "A helmet for every kid", "note": "Wayne bought 20. Safety first, apparently.", "icon": "hard-hat" }
+        ]
+      },
+      "sentences": [ "Hang out the whole street's washing, by hand, with the engine off" ]
     }
   ],
 
@@ -445,7 +968,68 @@
     { "title": "A sticky note: 'remember to act normal'", "note": "In the defendant's handwriting.", "icon": "sticky-note" },
     { "title": "A very upset garden snail", "note": "Moved 2 metres in one night. Fleeing something.", "icon": "snail" },
     { "title": "A pair of binoculars", "note": "Pointed at the scene. And a nice bird.", "icon": "glasses" },
-    { "title": "An enormous wedge of cheese", "note": "The court is asked to just look at it.", "icon": "utensils" }
+    { "title": "An enormous wedge of cheese", "note": "The court is asked to just look at it.", "icon": "utensils" },
+    { "title": "A rubber glove with one finger missing", "note": "Which finger? That's the question.", "icon": "hand" },
+    { "title": "A parking ticket from the moon", "note": "Somehow paid on time.", "icon": "moon" },
+    { "title": "An unwashed coffee mug, 9 days old", "note": "Something is living in it.", "icon": "coffee" },
+    { "title": "A note: 'I was never here'", "note": "In the defendant's handwriting. Probably.", "icon": "sticky-note" },
+    { "title": "A suspiciously shiny trophy", "note": "Bought online. Engraved 'Winner of Everything'.", "icon": "trophy" },
+    { "title": "A floppy disk labelled 'EVIDENCE'", "note": "Nobody has a computer that can read it.", "icon": "disc-3" },
+    { "title": "A dog-eared copy of 'How to Get Away With It'", "note": "The library wants it back.", "icon": "book-open" },
+    { "title": "A wedding photo with an unknown guest", "note": "Nobody invited them. They're in every photo.", "icon": "image" },
+    { "title": "A fortune cookie that says 'Guilty'", "note": "The other half says 'Not Guilty'.", "icon": "cookie" },
+    { "title": "A chewed pencil", "note": "Bite marks match someone in this room.", "icon": "pencil" },
+    { "title": "A security guard's crossword", "note": "Finished. On the night of the crime.", "icon": "newspaper" },
+    { "title": "A one-way bus ticket to Mildura", "note": "Never used. Why Mildura?", "icon": "ticket" },
+    { "title": "A cat hair on the defendant's jacket", "note": "The defendant doesn't own a cat.", "icon": "cat" },
+    { "title": "A tub of ice cream, fully melted", "note": "Bought at 2 pm. Found at 2:10.", "icon": "ice-cream-cone" },
+    { "title": "A blurry photo of a man in a hat", "note": "Could be anyone. Wearing a hat.", "icon": "camera" },
+    { "title": "A tide chart from the day", "note": "Low tide at the exact moment. Coincidence?", "icon": "droplet" },
+    { "title": "A Year 12 formal photo", "note": "The defendant's haircut was a crime too.", "icon": "graduation-cap" },
+    { "title": "A bag of mixed lollies, all the good ones gone", "note": "Only the black jelly beans left.", "icon": "candy" },
+    { "title": "A hammer that's never hit anything", "note": "Price tag still on.", "icon": "hammer" },
+    { "title": "A selfie stick, fully extended", "note": "Two metres of guilt.", "icon": "smartphone" },
+    { "title": "A diagram drawn in tomato sauce", "note": "On a pie. It's a map, maybe.", "icon": "map" },
+    { "title": "An anonymous tip-off by fax", "note": "Who still has a fax machine?", "icon": "file-text" },
+    { "title": "A video of a goanna at the scene", "note": "The goanna looks shifty.", "icon": "video" },
+    { "title": "A pair of sunnies left at the scene", "note": "Prescription. The defendant wears glasses.", "icon": "glasses" },
+    { "title": "A packet of Tim Tams, one missing", "note": "Who takes just one? A monster.", "icon": "cookie" },
+    { "title": "A hi-vis vest", "note": "You can go anywhere in a hi-vis vest.", "icon": "shirt" },
+    { "title": "A hand-knitted beanie", "note": "Knitted by the victim's nan. Why does the defendant have it?", "icon": "graduation-cap" },
+    { "title": "A wheelie bin with a secret door", "note": "Built in. Neatly.", "icon": "trash-2" },
+    { "title": "A broken umbrella", "note": "Broken in a very particular way.", "icon": "umbrella" },
+    { "title": "A step ladder, still warm", "note": "Ladders don't get warm on their own.", "icon": "ruler" },
+    { "title": "A sausage roll with a bite in it", "note": "Dental records are being checked.", "icon": "croissant" },
+    { "title": "An expert witness's business card", "note": "'Expert in Everything. Cheap.'", "icon": "badge-check" },
+    { "title": "A WhatsApp message: 'ok go now'", "note": "Sent at the exact time. To who?", "icon": "message-square" },
+    { "title": "A thongs tan line in the photo", "note": "Only one person here has that tan.", "icon": "footprints" },
+    { "title": "A paper plane with a confession on it", "note": "Thrown from the back of the court.", "icon": "plane" },
+    { "title": "A rented tuxedo, never returned", "note": "Still has the tag. Still has crumbs.", "icon": "shirt" },
+    { "title": "A kangaroo that was in the area", "note": "Refuses to give a statement.", "icon": "paw-print" },
+    { "title": "A milk crate used as a step", "note": "Stood on by someone exactly 1.6 m tall.", "icon": "box" },
+    { "title": "A screenshot of a deleted tweet", "note": "'tonight's the night lol'.", "icon": "smartphone" },
+    { "title": "A bowl of cold two-minute noodles", "note": "Made at 1 am. Eaten at none am.", "icon": "soup" },
+    { "title": "A photo of the defendant at the beach", "note": "Taken on the day. Or another day. Hard to say.", "icon": "sun" },
+    { "title": "A smoke detector with no battery", "note": "Removed on purpose, perhaps.", "icon": "battery" },
+    { "title": "A trail of glitter to the front door", "note": "Glitter never leaves. Ever.", "icon": "party-popper" },
+    { "title": "A sworn statement from a budgie", "note": "Says 'pretty bird' and nothing else.", "icon": "bird" },
+    { "title": "A toolbox with one tool missing", "note": "Exactly the tool you'd need.", "icon": "wrench" },
+    { "title": "A frozen pizza, still frozen", "note": "Was meant to be dinner. Something stopped them.", "icon": "pizza" },
+    { "title": "A dented letterbox", "note": "Dented to the shape of a ute bumper.", "icon": "mail" },
+    { "title": "An oven mitt with a fingerprint", "note": "Inside the oven mitt. How?", "icon": "fingerprint" },
+    { "title": "A shopping receipt from 3:14 am", "note": "Item: 'one rope, one cake'.", "icon": "receipt" },
+    { "title": "A school excursion permission slip", "note": "Signed by 'Mum'. In the defendant's writing.", "icon": "school" },
+    { "title": "A packet of seeds, all planted", "note": "In someone else's garden.", "icon": "sprout" },
+    { "title": "A walkie-talkie set to channel 9", "note": "Only crackles. Sinister crackles.", "icon": "radio" },
+    { "title": "A boarding pass to Perth", "note": "Flight left during the crime. Did they board?", "icon": "plane" },
+    { "title": "An empty esky", "note": "It was full of something on Friday.", "icon": "box" },
+    { "title": "A goldfish who saw everything", "note": "Forgot it within three seconds.", "icon": "fish" },
+    { "title": "A mystery key on a koala keyring", "note": "Opens nothing anyone can find.", "icon": "key" },
+    { "title": "A bucket hat with a name in it", "note": "Name has been crossed out. Badly.", "icon": "graduation-cap" },
+    { "title": "A dash cam clip of a running figure", "note": "Running like they're very late for something.", "icon": "car" },
+    { "title": "A family-sized bag of chips, empty", "note": "Shared with nobody.", "icon": "shopping-bag" },
+    { "title": "A tarot card: The Fool", "note": "Drawn by the defendant this morning.", "icon": "dice-5" },
+    { "title": "A newspaper ad: 'Alibis for hire'", "note": "One phone number, circled.", "icon": "newspaper" }
   ],
 
   "sentences": [
@@ -482,7 +1066,22 @@
     "Must host the next family Christmas, including the in-laws",
     "Must pay the jury in lamingtons",
     "Must name their next pet after the prosecutor",
-    "Community service: untangling every Christmas light in Adelaide"
+    "Community service: untangling every Christmas light in Adelaide",
+    "Must wear thongs to every formal event for a year",
+    "Banned from saying 'no worries' until they mean it",
+    "Must sit through every ad before every YouTube video, no skipping",
+    "Must sing the national anthem, both verses, at every barbecue",
+    "Has to drive a 1987 Corolla with no air con through an Adelaide summer",
+    "Must live without Wi-Fi for one whole weekend",
+    "Must hand-deliver an apology scone to every witness",
+    "Banned from the self-serve checkout for six months",
+    "Must wear a sign saying 'Ask me about my crimes' at the Royal Show",
+    "Must attend every school assembly at their old primary school",
+    "Must give the court a 40-minute slideshow of their holiday photos",
+    "Has to carry the jury's shopping bags for a week",
+    "Must use Internet Explorer for all their internet needs",
+    "Must mow the judge's lawn in a tuxedo",
+    "Must learn the bagpipes and practise them at home with the windows open"
   ],
 
   "agendas": [
@@ -503,7 +1102,17 @@
     { "text": "You can't remember anything, but you're VERY confident.", "side": "" },
     { "text": "You think the defendant is a celebrity and keep asking for a selfie.", "side": "not" },
     { "text": "You want them found GUILTY because they never returned your Tupperware.", "side": "guilty" },
-    { "text": "You are the defendant's mum, in disguise. Nobody can know.", "side": "not" }
+    { "text": "You are the defendant's mum, in disguise. Nobody can know.", "side": "not" },
+    { "text": "You want a GUILTY verdict because the defendant once beat you at Uno. You haven't moved on.", "side": "guilty" },
+    { "text": "You want NOT GUILTY so the defendant can finally return your lawn mower.", "side": "not" },
+    { "text": "You keep trying to sell the jury your homemade jam.", "side": "" },
+    { "text": "You think you're on a reality TV show and keep looking for the cameras.", "side": "" },
+    { "text": "You are the defendant's ex and want them GUILTY. Say nice things through gritted teeth.", "side": "guilty" },
+    { "text": "You did the crime yourself. Steer everyone away from you, but not too obviously.", "side": "not" },
+    { "text": "You want NOT GUILTY because the defendant makes the best pavlova in the street.", "side": "not" },
+    { "text": "You answer every question with a question.", "side": "" },
+    { "text": "You want GUILTY so you finally win the street's Best Garden award without them.", "side": "guilty" },
+    { "text": "You are a very serious crime podcaster. Narrate your own testimony.", "side": "" }
   ],
 
   "objections": [
@@ -526,25 +1135,36 @@
       "Your Honour, by the end of today you will be in no doubt: {defendant} is guilty of {charge}.",
       "Ladies and gentlemen of the jury, this is an open and shut case. Mostly shut.",
       "The facts are simple. {defendant} was there, {defendant} had motive, and {defendant} looks guilty.",
-      "I will show this court one thing: the truth. And also some exhibits."
+      "I will show this court one thing: the truth. And also some exhibits.",
+      "Your Honour, the evidence will show that {defendant} did it, knew they did it, and enjoyed it.",
+      "Strap in, jury. By lunch you'll be sure {defendant} is guilty of {charge}.",
+      "We have exhibits, we have witnesses, and we have a very guilty-looking defendant."
     ],
     "opening_defence": [
       "Your Honour, my client is a pillar of the community. A wobbly pillar, but a pillar.",
       "The prosecution has no case. They have a hunch and a fancy folder.",
       "{defendant} is innocent, and I'm going to prove it. Probably.",
-      "Members of the jury, look at my client. Does that look like someone guilty of {charge}? Don't answer that."
+      "Members of the jury, look at my client. Does that look like someone guilty of {charge}? Don't answer that.",
+      "My client stands accused of {charge}. My client stands, full stop. That's more than most can say.",
+      "The prosecution wants a villain. All they found was {defendant}, having a normal day.",
+      "Reasonable doubt is coming, Your Honour. It's on its way. It's stuck in traffic."
     ],
     "present": [
       "Your Honour, I direct the court's attention to {card}. {note}",
       "I present {card}. I think it speaks for itself. {note}",
       "Exhibit time. {card}. {note} Make of that what you will.",
       "Members of the jury, I give you {card}. {note}",
-      "Behold: {card}. I rest my eyebrows."
+      "Behold: {card}. I rest my eyebrows.",
+      "Exhibit A, or B, I've lost count: {card}. {note}",
+      "Your Honour, please hold this. Carefully. {card}. {note}",
+      "If the jury would turn their eyes to {card}. {note} Yeah."
     ],
     "call": [
       "I call {witness} to the stand.",
       "The court calls {witness}. Come on up, don't be shy.",
-      "{witness}, to the stand please. Tell them what you saw."
+      "{witness}, to the stand please. Tell them what you saw.",
+      "We call {witness}. Mind the step.",
+      "I'd like {witness} on the stand, please. And someone get them a water."
     ],
     "testify": [
       "I know what I saw. I think. It was dark. And I wasn't wearing my glasses.",
@@ -553,19 +1173,31 @@
       "Honestly? Everyone in this room looks a bit guilty to me.",
       "I was there for the biscuits, but I saw enough.",
       "Can I phone a friend?",
-      "It was them. Or someone who looked exactly like them. From behind."
+      "It was them. Or someone who looked exactly like them. From behind.",
+      "I'll tell you what I told the police. Which was nothing. But louder now.",
+      "Look, I saw what I saw, and what I saw was a lot.",
+      "I'm not saying they did it. I'm just saying it with my eyebrows.",
+      "Can you repeat the question? Slower? With hand signals?",
+      "I remember it like it was yesterday. Was it yesterday?",
+      "Honestly, I came for the free parking."
     ],
     "closing_prosecution": [
       "The evidence is overwhelming, Your Honour. Find {defendant} guilty.",
       "You've seen the exhibits. You've heard the witnesses. You know what to do.",
-      "Justice is hungry today. Feed it a guilty verdict."
+      "Justice is hungry today. Feed it a guilty verdict.",
+      "Don't let {defendant} walk out of here and do it again. Guilty.",
+      "Every exhibit points one way, Your Honour. Straight at {defendant}.",
+      "The jury knows. I know. Even {defendant} knows. Guilty."
     ],
     "closing_defence": [
       "Reasonable doubt, Your Honour. Mountains of it. I rest my case.",
       "If the evidence doesn't fit, you must acquit. Some of it really doesn't fit.",
-      "My client is innocent. Look at that face. I rest my case."
+      "My client is innocent. Look at that face. I rest my case.",
+      "You can't convict someone on vibes, Your Honour. Well, you can. But please don't.",
+      "Ask yourselves: would you want to be found guilty on this evidence? I rest my case.",
+      "My client is many things. Guilty of {charge} is not one of them."
     ],
-    "judge_sustain": [ "Sustained. Strike that from the record.", "Sustained. Let's keep it real, counsel.", "Sustained. Nice try." ],
-    "judge_overrule": [ "Overruled. Carry on.", "Overruled. I want to hear where this goes.", "Overruled. Sit down, counsel." ]
+    "judge_sustain": [ "Sustained. Strike that from the record.", "Sustained. Let's keep it real, counsel.", "Sustained. Nice try.", "Sustained. The jury will forget that. Try to.", "Sustained. Counsel, behave.", "Sustained, and I'm writing that down." ],
+    "judge_overrule": [ "Overruled. Carry on.", "Overruled. I want to hear where this goes.", "Overruled. Sit down, counsel.", "Overruled. This is getting good.", "Overruled. Sit, counsel.", "Overruled. Witness, keep going." ]
   }
 }
