@@ -80,7 +80,7 @@
       $("play").hidden = false;
       if (game) { game.update(s); return; }
       if (!loading) {
-        loading = import("./game.js?v=20261223a").then(m => {
+        loading = import("./game.js?v=20261224a").then(m => {
           game = m.mount({ root: $("play"), api });
           game.update(api.state || s);
         }).catch(e => {
