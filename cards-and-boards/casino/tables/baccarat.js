@@ -33,8 +33,8 @@ Casino.register("baccarat", {
     const place = k => {
       const el = bets.querySelector(`[data-k="${k}"]`);
       if (!el) return null;
-      const br = bets.getBoundingClientRect(), r = el.getBoundingClientRect();
-      return [r.left - br.left + r.width / 2 + "px", r.top - br.top + r.height * 0.72 + "px"];
+      const r = Casino.rect(el, bets);
+      return [r.l + r.w / 2 + "px", r.t + r.h * 0.72 + "px"];
     };
     const ui = Casino.roundUI(root, ctx, { goLabel: "Deal now", spinWord: "Cards are out",
       resultText: o => !o.winner ? "" : o.winner === "tie" ? `Tie ${o.pt} to ${o.bt}` : `${o.winner === "player" ? "Player" : "Banker"} wins ${Math.max(o.pt, o.bt)} to ${Math.min(o.pt, o.bt)}` });

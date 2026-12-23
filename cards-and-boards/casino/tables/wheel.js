@@ -53,8 +53,8 @@ Casino.register("wheel", {
     const place = k => {
       const b = betsBox.querySelector(`[data-k="${k}"] .slot`);
       if (!b) return null;
-      const br = betsBox.getBoundingClientRect(), r = b.getBoundingClientRect();
-      return [r.left - br.left + r.width / 2 + "px", r.top - br.top + r.height / 2 + "px"];
+      const r = Casino.rect(b, betsBox);
+      return [r.l + r.w / 2 + "px", r.t + r.h / 2 + "px"];
     };
     const layer = document.createElement("div");
     layer.className = "layer";

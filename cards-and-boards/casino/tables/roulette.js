@@ -111,8 +111,7 @@ Casino.register("roulette", {
     }
     // Where a bet's chips sit, as [x, y] in px inside the board.
     function place(k) {
-      const br = board.getBoundingClientRect();
-      const box = el => { const r = el.getBoundingClientRect(); return { l: r.left - br.left, t: r.top - br.top, w: r.width, h: r.height }; };
+      const box = el => Casino.rect(el, board);
       if (!k.startsWith("n:")) {
         const el = board.querySelector(`[data-k="${k}"]`);
         if (!el) return null;
