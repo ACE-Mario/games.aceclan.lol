@@ -1,0 +1,153 @@
+// ACE Kangaroo Court browser playtest: two real browsers (headless Chromium, fake microphone) and three bots play a
+// short session through the real page and the real games server. The people present cards, object, rule, vote and
+// give verdicts with the page's own buttons whenever it's their turn; the test checks the 3D court and HUD at each
+// phase, and saves screenshots.
+//
+//   python server/server.py --local            # in another terminal
+//   node server/playtest/court_browsers.js [--shots /tmp/court-shots] [--base http://localhost:5050] [--cases 2]
+const { chromium } = require("playwright");
+const fs = require("fs");
+
+const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
+const BASE = arg("base", "http://localhost:5050") + "/party/court/";
+const SHOTS = arg("shots", "/tmp/court-shots");
+const CASES = arg("cases", "2");
+const W = +arg("w", 1280), H = +arg("h", 720);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+fs.mkdirSync(SHOTS, { recursive: true });
+const problems = [];
+const fail = m => { problems.push(m); console.log("  PROBLEM:", m); };
+// a Playwright error's first line plus whatever it says got in the way
+const why = e => { const l = String(e.message || e).split("\n"); return [l[0], ...l.filter(x => /intercepts|waiting for locator|not visible|not enabled|detached/.test(x)).slice(-2)].join(" / "); };
+
+(async () => {
+  const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required",
+    "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  const errors = [];
+  const pages = [];
+  for (const n of ["Ann", "Bo"]) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(nm => { localStorage.setItem("ace-name", nm); localStorage.setItem("ace-court-debug", "1"); localStorage.setItem("ace-court-fps", "3"); }, n);
+    const p = await ctx.newPage();
+    p.on("pageerror", e => errors.push(`${n}: ${e.message}`));
+    p.on("console", m => { if (m.type() === "error" && !/404|favicon/.test(m.text())) errors.push(`${n} console: ${m.text().slice(0, 240)}`); });
+    p.name = n;
+    pages.push(p);
+  }
+  const [A, B] = pages;
+  await A.goto(BASE);
+  await A.waitForSelector("#createBtn");
+  await A.fill("#playerName", "Ann");
+  await A.evaluate(c => { for (const [k, v] of Object.entries(c)) { const s = document.querySelector(`#startView [data-opt="${k}"]`); if (s) { s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); } } }, { cases: CASES, exchanges: "1", pace: "quick" });
+  await A.click("#createBtn");
+  await A.waitForFunction(() => (document.getElementById("roomCode") || {}).textContent?.length === 4);
+  const code = await A.textContent("#roomCode");
+  console.log("room", code);
+  await B.goto(BASE + "?room=" + code);
+  await B.waitForSelector("#roomCode");
+  await sleep(800);
+  await A.click("#fillBots");
+  await sleep(600);
+  await A.screenshot({ path: `${SHOTS}/00-lobby.png` });
+  await A.click("#startGame");
+  for (const p of pages) await p.waitForSelector(".kc-gate .btn", { timeout: 30000 });
+  await sleep(1500);
+  await A.screenshot({ path: `${SHOTS}/01-gate.png` });
+  for (const p of pages) await p.click(".kc-gate .btn");
+  await sleep(1500);
+
+  const st = p => p.evaluate(() => { const c = window.__court; return c ? JSON.parse(JSON.stringify(c.st)) : null; });
+  const shot = async (p, name) => {
+    await p.screenshot({ path: `${SHOTS}/${name}.png` });
+    const c = await p.evaluate(() => {
+      const C = window.__court; if (!C) return "";
+      const cv = document.querySelector(".kc-canvas"), top = document.elementFromPoint(innerWidth * 0.6, innerHeight * 0.4);
+      return `${C.cam.kind} ${C.camera.position.toArray().map(v => v.toFixed(1))} | canvas ${cv.width}x${cv.height} css ${cv.clientWidth}x${cv.clientHeight} | centre ${top ? top.className || top.tagName : "-"}`;
+    }).catch(() => "");
+    console.log("  shot", name, "| camera", c);
+  };
+  const seen = new Set();
+  let lastKey = "";
+  const t0 = Date.now();
+  const did = new Set();
+  while (Date.now() - t0 < 14 * 60 * 1000) {
+    if (await A.evaluate(() => /Court is adjourned/.test(document.body.innerText) && !document.querySelector(".kc-canvas"))) break;
+    const s = await st(A);
+    if (!s) { await sleep(500); continue; }
+    const key = `${s.ci}/${s.phase}/${s.step}`;
+    if (key !== lastKey) {
+      lastKey = key;
+      console.log(`case ${s.ci + 1} ${s.phase} step ${s.step} floor ${s.floor}`);
+      // checks: everyone in the court has a character, the HUD shows the phase
+      for (const p of pages) {
+        const c = await p.evaluate(() => ({ people: window.__court.people.size, phase: document.querySelector(".kc-ph-main b")?.textContent || "", seats: window.__court.st.seats.length }));
+        if (c.people < c.seats + 3) fail(`${p.name}: only ${c.people} characters for ${c.seats} seats`);
+        if (!c.phase) fail(`${p.name}: no phase shown in ${key}`);
+      }
+      const tag = `${s.ci}-${s.phase}`;
+      if (!seen.has(tag)) { seen.add(tag); await sleep(s.phase === "intro" ? 2500 : 1600); for (const p of pages) await shot(p, `c${s.ci + 1}-${String(s.step + 1).padStart(2, "0")}-${s.phase}-${p.name}`); }
+    }
+    // each person acts with the page's buttons when it's their turn
+    for (const p of pages) {
+      const m = await st(p);
+      if (!m || !m.case) continue;
+      const k = `${m.ci}/${m.phase}/${m.step}`;
+      const r = m.myRole, mine = m.mySeat;
+      const once = async (what, fn) => { const id = p.name + k + what; if (did.has(id)) return; did.add(id); await fn(); };
+      if ((r === "prosecution" || r === "defence") && m.floor === mine) {
+        if (m.phase === "turn" && m.presented == null && (m.hand || []).length) await once("present", async () => {
+          await p.click(".kc-hand button[data-card]"); await sleep(400);
+          await shot(p, `c${m.ci + 1}-card-${p.name}`);
+          await p.click("[data-present]"); await sleep(1300); await shot(p, `c${m.ci + 1}-exhibit-${p.name}`);
+          await p.fill(".kc-say input", "Your Honour, this proves everything. Look at it."); await p.press(".kc-say input", "Enter");
+        });
+        if (m.phase === "opening") await once("say", async () => { await p.fill(".kc-say input", "Ladies and gentlemen, the truth will come out today."); await p.press(".kc-say input", "Enter"); await sleep(1800); await once("rest", async () => p.click("[data-act=rest]").catch(() => {})); });
+        if (m.phase === "closing") await once("rest", async () => { await sleep(1500); await p.click("[data-act=rest]").catch(() => {}); });
+      }
+      if ((r === "prosecution" || r === "defence") && m.phase === "turn" && m.floor !== mine && m.presented != null && (m.objectionsLeft || {})[mine] > 0) {
+        await once("object", async () => {
+          await sleep(3200);
+          if (!(await p.$(".kc-object:not([disabled])"))) return;
+          const where = await p.evaluate(() => { const b = document.querySelector(".kc-object:not([disabled])"); if (!b) return "gone"; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === b || b.contains(e) ? "ok" : (e ? e.className || e.tagName : "nothing"); });
+          if (where !== "ok") console.log(`  ${p.name}: OBJECTION! button covered by: ${where}`);
+          await p.click(".kc-object:not([disabled])", { timeout: 3000, force: true }).catch(() => {});
+          await sleep(400);
+          if (!(await p.$(".kc-reasons button"))) {
+            // fine if the moment passed (the other lawyer rested, a bot objected first); not fine if the button is still there
+            if (await p.$(".kc-object:not([disabled])")) fail(`${p.name}: OBJECTION! didn't open the reasons`);
+            return;
+          }
+          await p.click(".kc-reasons button"); await sleep(900); await shot(p, `c${m.ci + 1}-objection-${p.name}`);
+        });
+      }
+      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]", { timeout: 5000 }).catch(e => fail(`${p.name}: sustain: ${why(e)}`)); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
+      if (r === "judge" && ["opening", "turn"].includes(m.phase) && m.floor != null && !m.nodded) await once("nod", async () => { await sleep(2500); await p.click("[data-act=nod]").catch(() => {}); });
+      if (r === "judge" && (m.phase === "verdict" || (m.phase === "deliberate" && m.jury && m.jury.guilty + m.jury.not >= m.jury.of))) await once("verdict", async () => {
+        try {
+          const o = { timeout: 5000 };
+          // the panel can take a moment on a slow machine; if the timer ran out first the court moves on (that's fine)
+          if (!(await p.waitForSelector("[data-v=guilty]", { timeout: 15000 }).catch(() => null))) {
+            const ph = (await st(p)).phase;
+            if (ph === "verdict" || ph === "deliberate") fail(`${p.name}: the judge's verdict panel never showed (phase ${ph})`);
+            return;
+          }
+          await p.click("[data-v=guilty]", o); await sleep(200); await p.click("[data-sent]", o); await sleep(200);
+          await p.selectOption(".kc-star select", { index: 1 }, o); await sleep(200);
+          await shot(p, `c${m.ci + 1}-verdictpanel-${p.name}`);
+          await p.click("[data-act=deliver]", o); await sleep(3200); await shot(p, `c${m.ci + 1}-verdict-${p.name}`);
+        } catch (e) { fail(`${p.name}: verdict panel: ${why(e)} (phase ${(await st(p)).phase})`); }
+      });
+      if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && !m.myVote) await once("vote", async () => { await p.click("[data-vote=not]").catch(() => {}); });
+    }
+    await sleep(350);
+  }
+  await sleep(1500);
+  await A.screenshot({ path: `${SHOTS}/99-final.png` });
+  const end = await A.evaluate(() => (document.body.innerText.match(/Court is adjourned[^\n]*/) || [""])[0]);
+  console.log("result:", end);
+  if (!end) fail("the session didn't finish");
+  for (const e of errors) fail(e);
+  console.log(problems.length ? `${problems.length} problem(s)` : "OK");
+  await browser.close();
+  process.exit(problems.length ? 1 : 0);
+})();

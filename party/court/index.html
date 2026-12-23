@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../shared/errors.js?v=20261208"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Kangaroo Court</title>
+<meta name="description" content="A courtroom party game: judge, prosecution, defence and witnesses argue ridiculous cases with absurd evidence, shout Objection!, and the judge decides. An ACE Clan party game in 3D.">
+<link rel="stylesheet" href="../../shared/site.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/room.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261209d">
+<link rel="stylesheet" href="style.css?v=20261223a">
+</head>
+<body class="kc-page">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="ACE Kangaroo Court">
+    <div id="lobbyArt" class="kc-lobby"></div>
+    <div id="play" class="kc-play" hidden></div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Kangaroo Court</footer>
+
+<script src="../../shared/paths.js?v=20261223b"></script>
+<script src="../../shared/discord-game.js?v=20261211a"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261211a"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261205fit"></script>
+<script src="../../shared/room.js?v=20261211a"></script>
+<script src="icons.js?v=20261223a"></script>
+<script type="module" src="court.js?v=20261223a"></script>
+</body>
+</html>

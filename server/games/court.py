@@ -1,0 +1,827 @@
+"""ACE Kangaroo Court rules for live rooms.
+
+A party courtroom for 3 to 10 people. Each case hands out roles, which turn round the table from case to case:
+
+    judge        runs the trial: rules on objections, nods at good points, bangs the gavel, gives the verdict
+    prosecution  wants the defendant (a made-up character from the case) found guilty
+    defence      wants them found not guilty
+    witness      everyone else gets a witness card from the case (who they are, what they saw) and a secret agenda;
+                 they improvise when a lawyer calls them to the stand
+    jury         anyone left over, plus everyone watching: votes before the judge decides
+
+Both lawyers hold a hand of evidence cards (mostly absurd, a few from the case) and one blank card they can write
+themselves. A trial runs: opening statements, then turns where each lawyer presents a card (it goes up on the court
+screen as an exhibit) and argues for it, calling witnesses if they like; the other lawyer can shout Objection! (two
+tokens each; a sustained objection strikes the exhibit and ends the turn); then closing statements, the jury vote
+and the judge's verdict and sentence.
+
+Talking is by voice (the page has optional court voice) or typed lines that pop up over a character's head.
+
+Points: winning side's lawyer 3, each judge's nod 1, a sustained objection 1, a witness whose secret side wins 2,
+each juror who called it right 1, the judge's Star of the trial 2, and the judge 2 when the verdict matches the jury.
+
+Cases, evidence, sentences, witness agendas and the bots' lines come from party/court/cases.json (format: CASES.md).
+"""
+import json
+import os
+import random
+import re
+import time
+
+from .base import SeatedGame
+from .paths import game_dir
+from .filecache import by_mtime
+
+CASES_JSON = os.path.join(game_dir("court"), "cases.json")
+
+HAND = 6                      # evidence cards a lawyer is dealt (case cards first, then generic ones)
+BLANKS = 1                    # blank cards a lawyer can write
+OBJECTIONS = 2                # objection tokens per lawyer per case
+NODS_MAX = 3                  # judge's "good point" nods a lawyer can collect per case
+MAX_SAY = 140
+BOT_SAY = 220   # bot lines fill in the charge, so they may run a little longer than a typed line
+MAX_TITLE = 60
+MAX_NOTE = 90
+SAY_GAP = 1.2                 # seconds between typed lines from one person
+GAVEL_GAP = 1.5
+SENTENCE_CHOICES = 3
+
+PACES = {                     # seconds for each part
+    "normal": {"intro": 14, "prep": 40, "opening": 40, "turn": 60, "closing": 35, "objection": 20, "deliberate": 25,
+               "verdict": 45, "ruling": 13},
+    "quick": {"intro": 11, "prep": 25, "opening": 25, "turn": 40, "closing": 25, "objection": 15, "deliberate": 18,
+              "verdict": 30, "ruling": 11},
+    "long": {"intro": 16, "prep": 60, "opening": 60, "turn": 90, "closing": 50, "objection": 25, "deliberate": 30,
+             "verdict": 60, "ruling": 14},
+}
+WIN_POINTS = 3
+NOD_POINTS = 1
+SUSTAIN_POINTS = 1
+WITNESS_POINTS = 2
+JUROR_POINTS = 1
+STAR_POINTS = 2
+JUDGE_POINTS = 2
+
+SIDES = ("prosecution", "defence")
+HATS = ("none", "cap", "beanie", "bucket", "top", "crown", "hardhat", "chef", "cowboy")
+FALLBACK = {
+    "cases": [{
+        "id": "missing-file", "title": "The Case of the Missing Case File", "charge": "Losing every case file",
+        "defendant": {"name": "The Clerk", "blurb": "Has one job.", "look": {"body": "#6b5b95"}},
+        "facts": ["The cases file couldn't be read.", "Nobody admits to touching it."], "witnesses": [],
+        "evidence": {"prosecution": [], "defence": []}, "sentences": [],
+    }],
+    "evidence": [{"title": "An empty folder", "note": "Very empty.", "icon": "file-text"}] * 12,
+    "sentences": ["Write the cases file again, by hand"], "agendas": [{"text": "Tell the truth.", "side": ""}],
+    "objections": ["Objection!"], "bot": {},
+}
+
+
+def clean(text, limit):
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+def _card(c, origin):
+    if not isinstance(c, dict) or not clean(c.get("title"), MAX_TITLE):
+        return None
+    return {"title": clean(c.get("title"), MAX_TITLE), "note": clean(c.get("note"), MAX_NOTE),
+            "icon": clean(c.get("icon"), 30) or "search", "from": origin}
+
+
+@by_mtime(CASES_JSON)
+def load_cases():
+    """cases.json, checked and trimmed so a bad edit can't break a trial. Read-only (shared)."""
+    try:
+        with open(CASES_JSON, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return FALLBACK
+    out = {"cases": [], "evidence": [], "sentences": [], "agendas": [], "objections": [], "bot": {}}
+    for c in raw.get("cases") or []:
+        try:
+            d = c.get("defendant") or {}
+            look = d.get("look") or {}
+            case = {
+                "id": clean(c["id"], 40), "title": clean(c["title"], 70), "charge": clean(c["charge"], 120),
+                "defendant": {"name": clean(d.get("name"), 40) or "The Defendant", "blurb": clean(d.get("blurb"), 140),
+                              "look": {k: clean(look.get(k), 12) for k in ("body", "pants", "skin", "hat") if look.get(k)}},
+                "facts": [clean(x, 140) for x in (c.get("facts") or []) if clean(x, 140)][:5],
+                "witnesses": [{"name": clean(w.get("name"), 40), "who": clean(w.get("who"), 80), "saw": clean(w.get("saw"), 160)}
+                              for w in (c.get("witnesses") or []) if isinstance(w, dict) and clean(w.get("name"), 40)][:6],
+                "evidence": {side: [x for x in (_card(e, "case") for e in ((c.get("evidence") or {}).get(side) or [])) if x][:4]
+                             for side in SIDES},
+                "sentences": [clean(x, 100) for x in (c.get("sentences") or []) if clean(x, 100)][:3],
+            }
+            if case["defendant"]["look"].get("hat") not in HATS:
+                case["defendant"]["look"]["hat"] = "none"
+            if case["id"] and case["title"] and case["charge"]:
+                out["cases"].append(case)
+        except (KeyError, TypeError, AttributeError):
+            continue
+    out["evidence"] = [x for x in (_card(e, "deck") for e in raw.get("evidence") or []) if x]
+    out["sentences"] = [clean(x, 100) for x in raw.get("sentences") or [] if clean(x, 100)]
+    for a in raw.get("agendas") or []:
+        if isinstance(a, str):
+            a = {"text": a}
+        if isinstance(a, dict) and clean(a.get("text"), 160):
+            side = str(a.get("side") or "")
+            out["agendas"].append({"text": clean(a["text"], 160), "side": side if side in ("guilty", "not") else ""})
+    out["objections"] = [clean(x, 40) for x in raw.get("objections") or [] if clean(x, 40)]
+    bot = raw.get("bot") or {}
+    out["bot"] = {k: [clean(x, MAX_SAY) for x in v if clean(x, MAX_SAY)] for k, v in bot.items() if isinstance(v, list)}
+    for k in ("cases", "evidence", "sentences", "agendas", "objections"):
+        if not out[k]:
+            out[k] = FALLBACK[k]
+    return out
+
+
+class Court(SeatedGame):
+    id = "court"
+    name = "ACE Kangaroo Court"
+    min_players = 3
+    max_players = 10
+    bots = True
+    bot_fill = 5
+    lobby_text = "Take a seat. Roles (judge, prosecution, defence, witnesses) turn round the table each case."
+    options = {
+        "cases": [("all", "One case each (everyone judges once)"), ("1", "1 case"), ("2", "2 cases"), ("3", "3 cases")],
+        "exchanges": [("2", "2 evidence turns each"), ("3", "3 evidence turns each"), ("1", "1 evidence turn each")],
+        "pace": [("normal", "Normal pace"), ("quick", "Quick"), ("long", "Long (lots of talking)")],
+    }
+
+    # ---- Small helpers ---------------------------------------------------------------------------
+    def _name(self, room, s, seat):
+        return self.seat_name(room, s, seat)
+
+    def _role(self, s, seat):
+        return s["roles"][seat] if seat is not None and 0 <= seat < len(s["roles"]) else None
+
+    def _seat_with(self, s, role):
+        return next((i for i, r in enumerate(s["roles"]) if r == role), None)
+
+    def _t(self, s, part):
+        return PACES.get(s["options"].get("pace"), PACES["normal"])[part]
+
+    def _fx(self, s, kind, seat=None, **extra):
+        """Something the 3D court plays once (a gavel bang, an Objection! shout, a card slammed down)."""
+        s["fxn"] += 1
+        s["fx"] = {"n": s["fxn"], "kind": kind, "seat": seat, **extra}
+
+    def _say(self, room, s, seat, text, kind="say"):
+        s["sayn"] += 1
+        s["says"].append({"n": s["sayn"], "seat": seat, "text": text, "kind": kind, "t": round(time.time(), 2)})
+        del s["says"][:-40]
+
+    def _add(self, s, seat, pts, why):
+        if seat is None or not pts:
+            return
+        s["scores"][seat] = s["scores"].get(seat, 0) + pts
+        s["gained"].setdefault(seat, []).append([why, pts])
+
+    def _bot_line(self, s, key, **fill):
+        lines = load_cases()["bot"].get(key) or []
+        if not lines:
+            return ""
+        recent = {x["text"] for x in s["says"][-16:]}
+        options = []
+        for text in lines:
+            for k, v in fill.items():
+                text = text.replace("{" + k + "}", str(v))
+            text = re.sub(r"\{\w+\}", "", text).strip()
+            if len(text) > BOT_SAY:  # cut long ones at a word, never mid-word
+                text = text[:BOT_SAY - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+            options.append(text)
+        fresh = [t for t in options if t not in recent]
+        return random.choice(fresh or options)
+
+    # ---- Setting up --------------------------------------------------------------------------------
+    def begin(self, room, s):
+        data = load_cases()
+        n = len(s["seats"])
+        want = s["options"]["cases"]
+        count = n if want == "all" else int(want)
+        pool = list(data["cases"])
+        random.shuffle(pool)
+        recent = s.get("recent") or []
+        pool.sort(key=lambda c: c["id"] in recent)     # cases played lately go to the back
+        s.update({
+            "queue": [c["id"] for c in pool[:max(1, count)]], "ci": -1, "count": max(1, count),
+            "scores": {}, "gained": {}, "history": [], "phase": "intro", "until": 0, "turns": [], "step": 0,
+            "fx": None, "fxn": 0, "says": [], "sayn": 0, "said": {}, "gavel_at": 0, "bot_due": {},
+            "recent": (recent + [c["id"] for c in pool[:max(1, count)]])[-30:],
+        })
+        start = random.randrange(n)
+        s["rot"] = start
+        self._next_case(room, s, time.time())
+        return None
+
+    def _next_case(self, room, s, now):
+        s["ci"] += 1
+        data = load_cases()
+        if s["ci"] >= len(s["queue"]):
+            self._end(room, s)
+            return
+        case = next((c for c in data["cases"] if c["id"] == s["queue"][s["ci"]]), data["cases"][0])
+        n = len(s["seats"])
+        k = (s["rot"] + s["ci"]) % n
+        roles = ["jury"] * n
+        roles[k] = "judge"
+        roles[(k + 1) % n] = "prosecution"
+        roles[(k + 2) % n] = "defence"
+        wits = list(case["witnesses"])
+        random.shuffle(wits)
+        agendas = list(data["agendas"])
+        random.shuffle(agendas)
+        witness = {}
+        for j in range(3, n):
+            seat = (k + j) % n
+            if not wits:
+                break
+            w = wits.pop()
+            a = agendas[len(witness) % len(agendas)]
+            witness[seat] = {"name": w["name"], "who": w["who"], "saw": w["saw"], "agenda": a["text"], "side": a["side"]}
+            roles[seat] = "witness"
+        deck = list(data["evidence"])
+        random.shuffle(deck)
+        hands = {}
+        for side in SIDES:
+            seat = roles.index(side)
+            mine = [dict(c) for c in case["evidence"][side]]
+            while len(mine) < HAND and deck:
+                mine.append(dict(deck.pop()))
+            random.shuffle(mine)
+            for i, c in enumerate(mine):
+                c["id"] = f"{side[0]}{s['ci']}-{i}"
+            hands[seat] = mine
+        sent = list(case["sentences"])
+        extra = [x for x in data["sentences"] if x not in sent]
+        random.shuffle(extra)
+        sent = (sent[:1] + extra)[:SENTENCE_CHOICES] if sent else extra[:SENTENCE_CHOICES]
+        random.shuffle(sent)
+        exch = int(s["options"]["exchanges"])
+        turns = [("opening", "prosecution"), ("opening", "defence")]
+        for _ in range(exch):
+            turns += [("turn", "prosecution"), ("turn", "defence")]
+        turns += [("closing", "prosecution"), ("closing", "defence")]
+        s.update({
+            "case": case, "roles": roles, "witness": witness, "hands": hands, "blanks": {roles.index(x): BLANKS for x in SIDES},
+            "exhibits": [], "stand": None, "objections": {roles.index(x): OBJECTIONS for x in SIDES},
+            "nods": {roles.index(x): 0 for x in SIDES}, "nodded": False, "objection": None, "paused": 0,
+            "turns": turns, "step": -1, "presented": None, "votes": {}, "verdict": None, "sentences": sent,
+            "gained": {}, "phase": "intro", "until": now + self._t(s, "intro"), "turn_t": now, "bot_due": {},
+        })
+        names = ", ".join(f"{self._name(room, s, i)} ({r})" for i, r in enumerate(roles) if r in ("judge",) + SIDES)
+        self._log(s, f"Case {s['ci'] + 1} of {len(s['queue'])}: {case['title']}. {case['defendant']['name']} is charged "
+                     f"with {case['charge'][0].lower() + case['charge'][1:]}.", "go")
+        self._log(s, f"In court: {names}.")
+        self._fx(s, "case")
+
+    # ---- Moving through the trial -----------------------------------------------------------------
+    def _floor(self, s):
+        """The seat that has the floor (a lawyer giving a statement or a turn), or None."""
+        if s["phase"] not in ("opening", "turn", "closing", "objection"):
+            return None
+        if not 0 <= s["step"] < len(s["turns"]):
+            return None
+        return self._seat_with(s, s["turns"][s["step"]][1])
+
+    def _next_step(self, room, s, now):
+        # a turn that ends without a card on the screen plays one for them, so every turn leaves an exhibit
+        if s["phase"] == "turn" and s["presented"] is None:
+            seat = self._floor(s)
+            hand = s["hands"].get(seat) or []
+            if hand:
+                self._present(room, s, seat, random.choice(hand)["id"], auto=True)
+        s["objection"] = None
+        s["step"] += 1
+        s["presented"] = None
+        s["nodded"] = False
+        if s["step"] >= len(s["turns"]):
+            self._to_deliberate(room, s, now)
+            return
+        part, side = s["turns"][s["step"]]
+        s["phase"] = part
+        s["until"] = now + self._t(s, part)
+        s["turn_t"] = now
+        seat = self._seat_with(s, side)
+        label = {"opening": "opening statement", "turn": "evidence turn", "closing": "closing statement"}[part]
+        if part == "closing" and s["stand"] is not None:
+            s["stand"] = None
+        self._log(s, f"{self._name(room, s, seat)} ({side}) has the floor: {label}.")
+        self._fx(s, "floor", seat, part=part)
+
+    def _to_deliberate(self, room, s, now):
+        s["stand"] = None
+        s["phase"] = "deliberate"
+        s["until"] = now + self._t(s, "deliberate")
+        self._log(s, "The jury is out. Jurors, witnesses and everyone watching: guilty or not guilty?", "go")
+        self._fx(s, "deliberate")
+
+    def _to_verdict(self, room, s, now):
+        s["phase"] = "verdict"
+        s["until"] = now + self._t(s, "verdict")
+        g, ng = self._tally(s)
+        self._log(s, f"The jury says {g} guilty, {ng} not guilty. Over to the judge." if g + ng else
+                  "No jury votes. It's all down to the judge.")
+
+    def _tally(self, s):
+        g = sum(1 for v in s["votes"].values() if v == "guilty")
+        return g, len(s["votes"]) - g
+
+    def _rule(self, room, s, guilty, sentence, star, now, auto=False):
+        """The judge's verdict: points, the log, and on to the ruling."""
+        case = s["case"]
+        judge = self._seat_with(s, "judge")
+        win = self._seat_with(s, "prosecution" if guilty else "defence")
+        self._add(s, win, WIN_POINTS, "Won the case")
+        for seat, w in s["witness"].items():
+            if w["side"] and (w["side"] == "guilty") == guilty:
+                self._add(s, seat, WITNESS_POINTS, "Got the verdict you secretly wanted")
+        right = 0
+        for pid, v in s["votes"].items():
+            ok = (v == "guilty") == guilty
+            right += ok
+            seat = self.seat_of(s, pid)
+            if ok and seat is not None:
+                self._add(s, seat, JUROR_POINTS, "Called the verdict")
+        g, ng = self._tally(s)
+        if g != ng and (g > ng) == guilty:
+            self._add(s, judge, JUDGE_POINTS, "Agreed with the jury")
+        if star is not None and star != judge:
+            self._add(s, star, STAR_POINTS, "Star of the trial")
+        name = case["defendant"]["name"]
+        s["verdict"] = {"guilty": guilty, "sentence": sentence if guilty else "", "star": star, "auto": auto,
+                        "jury": [g, ng]}
+        s["history"].append({"title": case["title"], "defendant": name, "guilty": guilty,
+                             "sentence": sentence if guilty else "", "judge": self._name(room, s, judge),
+                             "winner": self._name(room, s, win), "star": self._name(room, s, star) if star is not None else ""})
+        if guilty:
+            self._log(s, f"GUILTY! {name} is sentenced to: {sentence}.", "bad")
+        else:
+            self._log(s, f"NOT GUILTY! {name} walks free.", "good")
+        if star is not None:
+            self._log(s, f"Star of the trial: {self._name(room, s, star)}.", "good")
+        self._fx(s, "verdict", judge, guilty=guilty)
+        s["phase"] = "ruling"
+        s["until"] = now + self._t(s, "ruling")
+
+    def _auto_verdict(self, room, s, now):
+        """The judge ran out of time (or is a bot): weigh nods, sustained objections, struck exhibits and the jury."""
+        p, d = self._seat_with(s, "prosecution"), self._seat_with(s, "defence")
+        score = (s["nods"].get(p, 0) - s["nods"].get(d, 0)) * 1.0
+        for e in s["exhibits"]:
+            if e["struck"]:
+                score += -0.8 if e["seat"] == p else 0.8
+        g, ng = self._tally(s)
+        score += (g - ng) * 0.7 + random.uniform(-1.2, 1.2)
+        guilty = score > 0 if score else random.random() < 0.5
+        others = [i for i, r in enumerate(s["roles"]) if r != "judge"]
+        talked = [i for i in others if any(x["seat"] == i for x in s["says"])] or others
+        star = random.choice(talked) if talked else None
+        self._rule(room, s, guilty, random.choice(s["sentences"]) if s["sentences"] else "Community service", star, now, auto=True)
+
+    def _end(self, room, s):
+        s["phase"] = "done"
+        ranked = sorted(range(len(s["seats"])), key=lambda i: -s["scores"].get(i, 0))
+        top = s["scores"].get(ranked[0], 0) if ranked else 0
+        winners = [i for i in ranked if s["scores"].get(i, 0) == top]
+        s["winners"] = winners
+        names = " and ".join(self._name(room, s, i) for i in winners)
+        self.finish(s, winners[0] if winners else None,
+                    f"Court is adjourned. {names} {'win' if len(winners) > 1 else 'wins'} with {top} points!")
+        self._fx(s, "adjourn")
+
+    def _advance(self, room, s, now):
+        ph = s["phase"]
+        if ph == "intro":
+            s["phase"] = "prep"
+            s["until"] = now + self._t(s, "prep")
+            self._log(s, "Prep time. Lawyers: read your evidence and write your blank card. Witnesses: read your card.")
+        elif ph in ("prep", "opening", "turn", "closing"):
+            self._next_step(room, s, now)
+        elif ph == "objection":
+            judge = self._seat_with(s, "judge")
+            self._ruling_on_objection(room, s, judge, random.random() < 0.4, now, auto=True)
+        elif ph == "deliberate":
+            self._to_verdict(room, s, now)
+        elif ph == "verdict":
+            self._auto_verdict(room, s, now)
+        elif ph == "ruling":
+            self._next_case(room, s, now)
+
+    def _jurors(self, room, s):
+        """Who may vote: seated witnesses and jurors, and anyone watching (online)."""
+        out = []
+        for pid, p in room.players.items():
+            seat = self.seat_of(s, pid)
+            if seat is not None:
+                if self._role(s, seat) in ("witness", "jury") and self.present(room, pid):
+                    out.append(pid)
+            elif not p.get("bot") and p.get("sids"):
+                out.append(pid)
+        return out
+
+    def tick(self, room, now):
+        s = room.state
+        if not self.in_game(s):
+            return False
+        changed = self._bots(room, s, now)
+        ph = s["phase"]
+        done = False
+        if ph == "deliberate":
+            jurors = self._jurors(room, s)
+            done = not jurors or all(j in s["votes"] for j in jurors)
+        elif ph in ("opening", "turn", "closing", "objection", "verdict"):
+            # the person who has to act has gone: don't make everyone wait out the clock
+            seat = self._seat_with(s, "judge") if ph in ("objection", "verdict") else self._floor(s)
+            pid = s["seats"][seat] if seat is not None else None
+            done = pid is not None and not self.present(room, pid) and now - s.get("turn_t", now) > 4
+        if now >= s["until"] or done:
+            self._advance(room, s, now)
+            return True
+        return changed
+
+    # ---- Actions ---------------------------------------------------------------------------------------
+    def handle(self, room, pid, action, data):
+        s = room.state
+        # people watching are the gallery: they can vote with the jury (the base class would turn them away)
+        if action == "vote" and self.in_game(s) and self.seat_of(s, pid) is None:
+            return self._vote(room, s, pid, data if isinstance(data, dict) else {})
+        return super().handle(room, pid, action, data)
+
+    def _vote(self, room, s, pid, data):
+        if s["phase"] not in ("deliberate", "verdict"):
+            return "The jury votes once the closing statements are done."
+        if s["phase"] == "verdict" and pid in s["votes"]:
+            return "Your vote is in. The judge is deciding."
+        seat = self.seat_of(s, pid)
+        if seat is not None and self._role(s, seat) not in ("witness", "jury"):
+            return "The judge and the lawyers don't vote."
+        v = str(data.get("verdict") or "")
+        if v not in ("guilty", "not"):
+            return "Guilty or not guilty?"
+        s["votes"][pid] = v
+        return None
+
+    def _present(self, room, s, seat, card_id, auto=False):
+        hand = s["hands"].get(seat) or []
+        card = next((c for c in hand if c["id"] == card_id), None)
+        if not card:
+            return "That card isn't in your hand."
+        hand.remove(card)
+        letter = chr(ord("A") + len(s["exhibits"])) if len(s["exhibits"]) < 26 else str(len(s["exhibits"]) + 1)
+        side = self._role(s, seat)
+        ex = {"letter": letter, "seat": seat, "side": side, "title": card["title"], "note": card["note"],
+              "icon": card["icon"], "custom": card.get("from") == "custom", "struck": False}
+        s["exhibits"].append(ex)
+        s["presented"] = len(s["exhibits"]) - 1
+        self._log(s, f"{self._name(room, s, seat)} presents Exhibit {letter}: {card['title']}"
+                     f"{' (played for them)' if auto else ''}.")
+        self._fx(s, "exhibit", seat, letter=letter)
+        return None
+
+    def _ruling_on_objection(self, room, s, judge, sustain, now, auto=False):
+        o = s["objection"]
+        if not o:
+            return "There's no objection to rule on."
+        s["objection"] = None
+        by = o["by"]
+        if sustain:
+            self._add(s, by, SUSTAIN_POINTS, "Objection sustained")
+            s["objections"][by] = s["objections"].get(by, 0) + 1         # a sustained objection gives the token back
+            struck = ""
+            if s["presented"] is not None:
+                ex = s["exhibits"][s["presented"]]
+                ex["struck"] = True
+                struck = f" Exhibit {ex['letter']} is struck from the record."
+            self._log(s, f"Sustained!{struck}" + (" (the judge took too long, so it's a coin toss)" if auto else ""), "good")
+            self._fx(s, "sustained", judge)
+            s["phase"] = o["part"]
+            if o["part"] == "turn":
+                s["presented"] = s["presented"] if s["presented"] is not None else -1    # no auto card for a cut-off turn
+                self._next_step(room, s, now)
+            else:
+                s["until"] = now + 8              # a statement gets a few seconds to wrap up
+        else:
+            self._log(s, "Overruled!" + (" (the judge took too long, so it's a coin toss)" if auto else ""), "bad")
+            self._fx(s, "overruled", judge)
+            s["phase"] = o["part"]
+            s["until"] = now + max(8, s["paused"]) + 3
+        return None
+
+    def play(self, room, s, seat, action, data):
+        data = data if isinstance(data, dict) else {}
+        now = time.time()
+        ph = s["phase"]
+        role = self._role(s, seat)
+        floor = self._floor(s)
+
+        if action == "say":
+            text = clean(data.get("text"), MAX_SAY)
+            if not text:
+                return "Say something first."
+            if now - s["said"].get(str(seat), 0) < SAY_GAP:
+                return "Slow down a little."
+            s["said"][str(seat)] = now
+            self._say(room, s, seat, text)
+            return None
+
+        if action == "gavel":
+            if role != "judge":
+                return "Only the judge has a gavel."
+            if now - s["gavel_at"] < GAVEL_GAP:
+                return None
+            s["gavel_at"] = now
+            self._fx(s, "gavel", seat, order=bool(data.get("order")))
+            if data.get("order"):
+                self._say(room, s, seat, "Order! Order in the court!", "order")
+            return None
+
+        if action == "write":
+            if role not in SIDES:
+                return "Only the lawyers have blank cards."
+            if ph in ("ruling", "deliberate", "verdict"):
+                return "Too late for new evidence."
+            if s["blanks"].get(seat, 0) <= 0:
+                return "You've used your blank card."
+            title = clean(data.get("title"), MAX_TITLE)
+            if not title:
+                return "Write what the evidence is."
+            s["blanks"][seat] -= 1
+            card = {"title": title, "note": clean(data.get("note"), MAX_NOTE), "icon": clean(data.get("icon"), 30) or "sticky-note",
+                    "from": "custom", "id": f"w{s['ci']}-{seat}-{s['blanks'][seat]}"}
+            s["hands"].setdefault(seat, []).append(card)
+            return None
+
+        if action == "vote":
+            return self._vote(room, s, s["seats"][seat], data)
+
+        if action in ("present", "call", "dismiss", "rest"):
+            if seat != floor or ph == "objection":
+                return "Wait for the floor." if ph != "objection" else "Wait for the judge to rule."
+            if action == "rest":
+                self._log(s, f"{self._name(room, s, seat)}: \"I rest my case.\"" if ph == "closing" else
+                          f"{self._name(room, s, seat)} is done.")
+                self._next_step(room, s, now)
+                return None
+            if ph != "turn":
+                return "Evidence and witnesses wait for the evidence turns." if ph == "opening" else "Closing statements are talk only."
+            if action == "present":
+                if s["presented"] is not None:
+                    return "One exhibit a turn. Make it count."
+                return self._present(room, s, seat, str(data.get("card") or ""))
+            if action == "call":
+                try:
+                    w = int(data.get("witness"))
+                except (TypeError, ValueError):
+                    return "Pick a witness."
+                if w not in s["witness"]:
+                    return "Pick a witness."
+                s["stand"] = w
+                wit = s["witness"][w]
+                self._log(s, f"{self._name(room, s, seat)} calls {wit['name']} ({self._name(room, s, w)}) to the stand.")
+                self._fx(s, "call", w)
+                return None
+            if action == "dismiss":
+                if s["stand"] is None:
+                    return "Nobody's on the stand."
+                s["stand"] = None
+                self._fx(s, "dismiss", seat)
+                return None
+
+        if action == "object":
+            if role not in SIDES:
+                return "Only the lawyers can object."
+            if ph not in ("opening", "turn", "closing") or floor is None or floor == seat:
+                return "You can object while the other side has the floor."
+            if s["objections"].get(seat, 0) <= 0:
+                return "You're out of objections."
+            if now - s["turn_t"] < 3:
+                return "Let them get a word out first."
+            reasons = load_cases()["objections"]
+            reason = clean(data.get("reason"), 40)
+            if reason not in reasons:
+                reason = random.choice(reasons)
+            s["objections"][seat] -= 1
+            s["objection"] = {"by": seat, "against": floor, "reason": reason, "part": ph}
+            s["paused"] = max(0, s["until"] - now)
+            s["phase"] = "objection"
+            s["until"] = now + self._t(s, "objection")
+            s["turn_t"] = now
+            self._say(room, s, seat, f"OBJECTION! {reason}", "objection")
+            self._log(s, f"{self._name(room, s, seat)}: \"Objection! {reason}\"", "bad")
+            self._fx(s, "objection", seat, reason=reason)
+            return None
+
+        if action == "rule":
+            if role != "judge":
+                return "Only the judge rules on objections."
+            if ph != "objection":
+                return "There's no objection to rule on."
+            return self._ruling_on_objection(room, s, seat, bool(data.get("sustain")), now)
+
+        if action == "nod":
+            if role != "judge":
+                return "Only the judge can do that."
+            if floor is None or ph == "objection":
+                return "Nobody has the floor."
+            if s["nodded"]:
+                return "You've already nodded at this one."
+            if s["nods"].get(floor, 0) >= NODS_MAX:
+                return f"{self._name(room, s, floor)} already has {NODS_MAX} nods this case."
+            s["nodded"] = True
+            s["nods"][floor] = s["nods"].get(floor, 0) + 1
+            self._add(s, floor, NOD_POINTS, "Judge liked that")
+            self._log(s, f"The judge nods at {self._name(room, s, floor)}. Good point. (+{NOD_POINTS})", "good")
+            self._fx(s, "nod", floor)
+            return None
+
+        if action == "verdict":
+            if role != "judge":
+                return "Only the judge gives the verdict."
+            if ph not in ("deliberate", "verdict"):
+                return "The verdict comes after the closing statements."
+            guilty = bool(data.get("guilty"))
+            sentence = clean(data.get("sentence"), 100)
+            try:
+                pick = int(data.get("pick"))
+            except (TypeError, ValueError):
+                pick = None
+            if guilty and not sentence:
+                if pick is None or not 0 <= pick < len(s["sentences"]):
+                    return "Pick a sentence (or write your own)."
+                sentence = s["sentences"][pick]
+            try:
+                star = int(data.get("star"))
+            except (TypeError, ValueError):
+                star = None
+            if star is not None and (not 0 <= star < len(s["seats"]) or self._role(s, star) == "judge"):
+                star = None
+            self._rule(room, s, guilty, sentence, star, now)
+            return None
+
+        if action == "skip_intro":
+            return "The leader can skip ahead from the admin panel."
+        return "Unknown action."
+
+    def skip(self, room, s):
+        self._advance(room, s, time.time())
+        return None
+
+    def skip_label(self, room, s):
+        return {"intro": "the case intro", "prep": "prep time", "opening": "the opening statement",
+                "turn": "the evidence turn", "closing": "the closing statement", "objection": "the objection",
+                "deliberate": "the jury", "verdict": "the judge's verdict", "ruling": "to the next case"}.get(s.get("phase"), "ahead")
+
+    # ---- Bots -------------------------------------------------------------------------------------------
+    def _plan(self, s, key, now, lo, hi):
+        """True once a bot's step `key` is due (each key fires once)."""
+        due = s["bot_due"]
+        if key not in due:
+            due[key] = now + random.uniform(lo, hi)
+            return False
+        if due[key] is None or now < due[key]:
+            return False
+        due[key] = None
+        return True
+
+    def _bots(self, room, s, now):
+        changed = False
+        if s["phase"] in ("done",):
+            return False
+        case = s["case"]
+        fill = {"defendant": case["defendant"]["name"], "charge": case["charge"][0].lower() + case["charge"][1:]}
+        stepk = f"{s['ci']}/{s['step']}/{s['phase']}"
+        floor = self._floor(s)
+        for seat, pid in enumerate(s["seats"]):
+            if not self.is_bot(room, pid):
+                continue
+            role = self._role(s, seat)
+            ph = s["phase"]
+            tag = f"{stepk}/{seat}"
+            if ph in ("opening", "closing", "turn") and seat == floor:
+                side = role
+                if ph in ("opening", "closing") and self._plan(s, tag + "/talk", now, 2, 4):
+                    self._say(room, s, seat, self._bot_line(s, f"{ph}_{side}", **fill) or "Your Honour, the facts speak for themselves.")
+                    changed = True
+                if ph in ("opening", "closing") and self._plan(s, tag + "/rest", now, 9, 13):
+                    self.play(room, s, seat, "rest", {})
+                    return True
+                if ph == "turn":
+                    if s["presented"] is None and self._plan(s, tag + "/present", now, 2.5, 4.5):
+                        hand = s["hands"].get(seat) or []
+                        if hand:
+                            c = random.choice(hand)
+                            self.play(room, s, seat, "present", {"card": c["id"]})
+                            self._say(room, s, seat, self._bot_line(s, "present", card=c["title"], note=c["note"], **fill)
+                                      or f"I present {c['title']}.")
+                            changed = True
+                    if s["witness"] and s["stand"] is None and self._plan(s, tag + "/call", now, 6, 9):
+                        if random.random() < 0.6:
+                            w = random.choice(list(s["witness"]))
+                            self.play(room, s, seat, "call", {"witness": w})
+                            self._say(room, s, seat, self._bot_line(s, "call", witness=s["witness"][w]["name"], **fill)
+                                      or f"I call {s['witness'][w]['name']} to the stand.")
+                            changed = True
+                    if self._plan(s, tag + "/rest", now, 15, 20):
+                        self.play(room, s, seat, "rest", {})
+                        return True
+            elif ph in ("opening", "turn", "closing") and role in SIDES and floor is not None and seat != floor:
+                # the other side's bot lawyer objects now and then, mostly to evidence
+                if s["objections"].get(seat, 0) > 0 and self._plan(s, tag + "/object", now, 4, 9):
+                    if random.random() < (0.3 if ph == "turn" and s["presented"] is not None else 0.08):
+                        reason = random.choice(load_cases()["objections"])
+                        if self.play(room, s, seat, "object", {"reason": reason}) is None:
+                            return True
+            elif ph == "objection" and role == "judge":
+                if self._plan(s, tag + "/rule", now, 3, 6):
+                    sustain = random.random() < 0.45
+                    self._say(room, s, seat, self._bot_line(s, "judge_sustain" if sustain else "judge_overrule", **fill)
+                              or ("Sustained." if sustain else "Overruled."))
+                    self.play(room, s, seat, "rule", {"sustain": sustain})
+                    return True
+            if role == "judge" and ph in ("opening", "turn", "closing") and floor is not None:
+                if not s["nodded"] and self._plan(s, tag + "/nod", now, 6, 14):
+                    if random.random() < 0.35:
+                        self.play(room, s, seat, "nod", {})
+                        changed = True
+            if role == "witness" and s["stand"] == seat and ph in ("turn", "opening", "closing"):
+                for k in range(2):
+                    if self._plan(s, f"{tag}/testify{k}/{s['stand']}", now, 3 + 5 * k, 5 + 6 * k):
+                        self._say(room, s, seat, self._bot_line(s, "testify", **fill) or "I know what I saw.")
+                        changed = True
+            if ph == "deliberate" and role in ("witness", "jury") and pid not in s["votes"]:
+                if self._plan(s, tag + "/vote", now, 2, 7):
+                    p, d = self._seat_with(s, "prosecution"), self._seat_with(s, "defence")
+                    lean = s["nods"].get(p, 0) - s["nods"].get(d, 0) + random.uniform(-1.5, 1.5)
+                    w = s["witness"].get(seat)
+                    if w and w["side"]:
+                        lean += 1.5 if w["side"] == "guilty" else -1.5
+                    s["votes"][pid] = "guilty" if lean > 0 else "not"
+                    changed = True
+            if ph == "verdict" and role == "judge" and self._plan(s, tag + "/verdict", now, 4, 7):
+                self._auto_verdict(room, s, now)
+                s["verdict"]["auto"] = False
+                return True
+        return changed
+
+    # ---- Court voice: WebRTC straight between browsers; the server only passes the set-up messages along ---------------
+    def relay(self, room, pid, data):
+        if data.get("t") != "rtc":
+            return None
+        to = str(data.get("to", ""))
+        try:
+            size = len(json.dumps(data.get("d")))
+        except (TypeError, ValueError):
+            return None
+        if to == pid or to not in room.players or size > 12000:
+            return None
+        return {"t": "rtc", "from": pid, "d": data.get("d"), "_to": to}
+
+    # ---- View ----------------------------------------------------------------------------------------------
+    def game_view(self, room, s, seat):
+        out = {"objectionReasons": load_cases()["objections"]}
+        if not s["started"] or "case" not in s:
+            return out
+        now = time.time()
+        ph = s["phase"]
+        case = s["case"]
+        role = self._role(s, seat)
+        me_pid = s["seats"][seat] if seat is not None else None
+        out.update({
+            "phase": ph, "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
+            "paused": round(s["paused"], 1) if ph == "objection" else 0,
+            "ci": s["ci"], "caseCount": len(s["queue"]),
+            "case": {k: case[k] for k in ("id", "title", "charge", "defendant", "facts")},
+            "roles": s["roles"], "myRole": role, "floor": self._floor(s),
+            "turn": list(s["turns"][s["step"]]) if 0 <= s["step"] < len(s["turns"]) else None,
+            "step": s["step"], "steps": len(s["turns"]),
+            "witnesses": {str(k): {"name": w["name"], "who": w["who"]} for k, w in s["witness"].items()},
+            "stand": s["stand"], "exhibits": s["exhibits"], "presented": s["presented"],
+            "objection": s["objection"], "objectionsLeft": {str(k): v for k, v in s["objections"].items()},
+            "nods": {str(k): v for k, v in s["nods"].items()}, "nodded": s["nodded"], "nodsMax": NODS_MAX,
+            "handCounts": {str(k): len(v) for k, v in s["hands"].items()},
+            "says": s["says"][-24:], "fx": s["fx"],
+            "scores": [s["scores"].get(i, 0) for i in range(len(s["seats"]))],
+            "gained": {str(k): v for k, v in s["gained"].items()} if ph in ("ruling", "done") else {},
+            "verdict": s["verdict"], "history": s["history"], "winners": s.get("winners", []),
+        })
+        g, ng = self._tally(s)
+        out["jury"] = {"guilty": g, "not": ng, "of": len(self._jurors(room, s))} if ph in ("deliberate", "verdict", "ruling") else None
+        me_key = me_pid or None
+        out["myVote"] = s["votes"].get(me_key) if me_key else None
+        if role in SIDES:
+            out["hand"] = s["hands"].get(seat, [])
+            out["blanks"] = s["blanks"].get(seat, 0)
+        if role == "witness":
+            out["myWitness"] = s["witness"].get(seat)
+        if role == "judge":
+            out["sentences"] = s["sentences"]
+        return out
+
+    def view(self, room, pid):
+        out = super().view(room, pid)
+        s = room.state
+        if s["started"] and "case" in s and self.seat_of(s, pid) is None:
+            out["myVote"] = s["votes"].get(pid)          # watchers vote with the jury
+        return out
