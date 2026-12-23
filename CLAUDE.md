@@ -89,7 +89,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` each thing's model,
   `decor.js` pipes/vents/fittings, `view.html` free-camera level viewer for building (`?level=&role=&at=c,r&yaw=`), `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
   muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
-  the Kenney characters, pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
+  the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
   (three real browsers play the run)
