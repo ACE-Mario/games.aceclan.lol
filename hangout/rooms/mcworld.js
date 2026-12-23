@@ -17,8 +17,8 @@
 // Coordinates: region block (x, y, z) is drawn at Hangout (x - sx/2, y - 1, z - sz/2): the region's bottom layer is
 // the ground, and its top is the Hangout's floor.
 
-import { decode, buildGeometry, makeCollider, lookOf } from "./_vox.js?v=20261211mc";
-import { buildShell } from "./_data.js?v=20261209cl";
+import { decode, buildGeometry, makeCollider, lookOf } from "./_vox.js?v=20261223dt";
+import { buildShell } from "./_data.js?v=20261223dt";
 
 const ROOM = "hangout-mc";
 const CH = 16;                         // chunk size (columns) for redrawing
@@ -74,6 +74,7 @@ export default {
 
     const holder = new THREE.Group();
     holder.name = "minecraft-world";
+    holder.userData.live = true;
     const LIFT = -0.985;                          // a touch above the garden's floor, so the two grasses don't flicker
     holder.position.y = LIFT;
     kit.add(holder);
@@ -168,6 +169,7 @@ export default {
         const { geos } = buildGeometry(THREE, N.M, { x0: cx * CH, x1: cx * CH + CH, z0: cz * CH, z1: cz * CH + CH });
         const meshes = geos.map(({ geo, kind }) => {
           const ms = new THREE.Mesh(geo, mats[kind]);
+          ms.userData.live = true;                  // chunks redraw as blocks change, and carry their own colours: never baked
           ms.castShadow = kind === "solid"; ms.receiveShadow = kind !== "glow";
           holder.add(ms);
           return ms;

@@ -400,6 +400,7 @@ def("statue", { type: "deco", name: "Statue", icon: "🗿", size: [0.9, 0.9], pr
 // props: src (the model's id), scale (metres per block), vh / vw / vd (its height, width and depth in blocks).
 const voxModels = new Map();               // src -> Promise of { M, geos, lights }: each build is read and meshed once
 const voxMats = {};
+const liveLamps = new WeakMap();           // kit -> how many live lights its Minecraft builds have added
 export function loadVox(src) {
   if (!voxModels.has(src)) {
     const base = window.AceLive?.SERVER || "";
@@ -460,12 +461,17 @@ def("mcbuild", { type: "import", name: "Minecraft build", icon: "⛏", wall: tru
         mesh.castShadow = kind === "solid"; mesh.receiveShadow = kind !== "glow";
         mesh.userData.itemId = it.id;
         mesh.userData.sharedGeo = true;
+        mesh.userData.live = true;                      // its colours are on its vertices already: never baked (STYLE.md)
         inner.add(mesh);
       }
-      if (!kit.mobile) for (const L of lights.slice(0, 4)) {
+      // The build's brightest lamps (glowstone, lanterns...): live lights, at most 2 per room however many builds it has.
+      const used = liveLamps.get(kit) || 0;
+      if (!kit.mobile) for (const L of lights.slice(0, Math.max(0, 2 - used))) {
         const pl = new THREE.PointLight(new THREE.Color(L.color), Math.min(12, 3 + L.n * 0.4), Math.max(6, 14 * s), 1.6);
         pl.position.set(L.x, L.y + 0.6, L.z);
+        pl.userData.live = true;
         inner.add(pl);
+        liveLamps.set(kit, (liveLamps.get(kit) || 0) + 1);
       }
       holder.add(inner);
       inner.traverse(o => { o.userData.itemId = it.id; });
@@ -590,8 +596,8 @@ export function buildShell(kit, data, building) {
       ceiling: T.ceiling === false || building || mc.length ? false : T.ceiling, shine: T.outdoor ? 0 : undefined });
     if (T.outdoor) outdoors(kit, w, d, T);
     if (mc.length && kit.bounds?.()) kit.bounds().h = Math.max(T.h, tall + 12);    // the camera can follow you up onto the roof
-    kit.light({ type: "hemi", color: T.bright || T.outdoor ? "#ffffff" : "#d9ccff", ground: T.outdoor ? "#3f5f2a" : "#1a1424", intensity: T.bright || T.outdoor ? 1.6 : 1.25 });
-    kit.light({ type: "ambient", color: "#ffffff", intensity: T.bright || T.outdoor ? 0.5 : 0.35 });
+    // one sky light (STYLE.md: one hemi, one sun); it carries what the old extra ambient light gave
+    kit.light({ type: "hemi", color: T.bright || T.outdoor ? "#ffffff" : "#d9ccff", ground: T.outdoor ? "#55703c" : "#2a2236", intensity: T.bright || T.outdoor ? 2.1 : 1.6 });
     const sunY = mc.length ? Math.max(14, tall + 25) : 14;
     kit.light({ type: "sun", x: w * 0.3, y: sunY, z: d * 0.35, intensity: T.outdoor ? 1.6 : 0.9, shadow: true, shadowSize: Math.max(w, d) * 0.6, color: T.warm ? "#ffe3c2" : "#ffffff",
       ...(mc.length ? { shadowFar: sunY + Math.max(w, d) * 1.2 + 20, shadowMap: 2048 } : {}) });
@@ -616,13 +622,12 @@ function grassTex(kit, w, d) {
   const c = document.createElement("canvas");
   c.width = c.height = 256;
   const g = c.getContext("2d"), r = rnd(9);
-  g.fillStyle = "#4a7a3a"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1400; i++) {                     // blades and patches in a few greens
-    const x = r() * 256, y = r() * 256, k = r();
-    g.fillStyle = k < 0.33 ? "#3f6e32" : k < 0.66 ? "#558a42" : "#5f9449";
-    g.fillRect(x, y, 2 + r() * 3, 2 + r() * 3);
+  g.fillStyle = "#5e9340"; g.fillRect(0, 0, 256, 256);          // one clean green with a light speckle (STYLE.md)
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(${r() < 0.5 ? "0,0,0" : "255,255,255"},${0.025 + r() * 0.04})`;
+    const k = 1 + r() * 3;
+    g.fillRect(r() * 256, r() * 256, k, k);
   }
-  for (let i = 0; i < 14; i++) { g.fillStyle = "rgba(60,90,40,.25)"; g.beginPath(); g.arc(r() * 256, r() * 256, 10 + r() * 24, 0, TAU); g.fill(); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -665,9 +670,9 @@ function outdoors(kit, w, d, T) {
   const cam = kit.engine.camera;
   kit.onFrame(() => { if (cam) { dome.position.set(cam.position.x, 0, cam.position.z); hills.position.copy(dome.position); } });
   // a dry-stone wall cap and a gravel path round the inside of the walls
-  const cap = kit.mat("#8a8276"), gravel = kit.mat("#8a7f6c", { roughness: 1 });
+  const cap = kit.mat("#9a9284", { flat: false }), gravel = kit.mat("#9a8f7a", { roughness: 1 });
   for (const [x, z, ww, dd] of [[0, -d / 2 + 0.2, w, 0.5], [0, d / 2 - 0.2, w, 0.5], [-w / 2 + 0.2, 0, 0.5, d], [w / 2 - 0.2, 0, 0.5, d]]) {
-    kit.box({ x, z, y: (T.h || 1.1), w: ww, d: dd, h: 0.12, material: cap, shadow: false });
+    (kit.rbox || kit.box)({ x, z, y: (T.h || 1.1) - 0.04, w: ww + 0.12, d: dd + 0.12, h: 0.2, r: 0.06, material: cap, shadow: false });   // a chunky rounded cap
     kit.rug({ x, z: z, w: ww === 0.5 ? 1.6 : ww - 1, d: dd === 0.5 ? 1.6 : dd - 1, material: gravel, y: 0.004 }).position[ww === 0.5 ? "x" : "z"] += (ww === 0.5 ? (x < 0 ? 1 : -1) : (z < 0 ? 1 : -1)) * 0.75;
   }
 }
