@@ -1208,7 +1208,7 @@ export function mount({ root, api }) {
   // For the browser playtest (server/playtest/senseless_browsers.mjs): only when this browser asks for it.
   try {
     if (localStorage.getItem("ace-senseless-debug")) {
-      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
+      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), renderer, gfx, people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
         get panel() { return panel; }, use, openPanel, pressPad, turnDial, closePanel, nearest, clap, echo, sendMove };
     }
   } catch { /* storage blocked */ }

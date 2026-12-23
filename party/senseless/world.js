@@ -502,7 +502,20 @@ export function buildWorld(level, { blind = false } = {}) {
     darkK,
     tick(dt, t) { if (water && tex.water) { tex.water.normalMap.offset.set(t * 0.02, t * 0.013); } },
     dispose() {
-      root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      // geometries, materials and every texture made for this level (canvas signs, keypad faces...), but not the
+      // shared surface textures
+      const mats = new Set(disposables.filter(d => d && d.isMaterial));
+      root.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
+      });
+      for (const m of mats) {
+        for (const k of ["map", "emissiveMap", "alphaMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "bumpMap"]) {
+          const t = m[k];
+          if (t && t.isTexture && !(t.userData && t.userData.keep)) t.dispose();
+        }
+        m.dispose();
+      }
       disposables.forEach(d => d.dispose && d.dispose());
     },
   };

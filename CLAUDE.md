@@ -83,8 +83,11 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
   echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
   hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
-  camera, HUD, keypad/dial panels, role rules on the page), `world.js` level -> three.js meshes + the blind's echo
-  shader, `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
+  camera, HUD, keypad/dial panels, role rules on the page; renderer with bloom, 60 fps cap, auto resolution,
+  graphics-lost message), `world.js` level -> merged three.js geometry + the blind's echo shader, `bake.js` lamp light
+  baked into vertices (soft shadows, corner shading; only 6 live lights near the camera, dark zones switch a bake
+  channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` each thing's model,
+  `decor.js` pipes/vents/fittings, `view.html` free-camera level viewer for building (`?level=&role=&at=c,r&yaw=`), `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
   muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
   the Kenney characters, pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
