@@ -22,7 +22,7 @@
 <script type="module">
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
-import { buildWorld, echo, CELL } from "./world.js?v=20261224a";
+import { buildWorld, makeEnv, echo, CELL } from "./world.js?v=20261224a";
 
 const q = new URLSearchParams(location.search);
 const levelId = q.get("level") || "l0-wakeup", blind = q.get("role") === "blind";
@@ -44,7 +44,7 @@ const pal = world.palette;
 const hemi = new THREE.HemisphereLight(pal.hemi[0], pal.hemi[1], blind ? 0 : 0.45);
 scene.add(hemi);
 scene.background = new THREE.Color(blind ? "#000" : pal.sky);
-if (!blind) scene.fog = new THREE.Fog(pal.fog, 6, 34);
+if (!blind) { scene.fog = new THREE.Fog(pal.fog, 6, 34); scene.environment = makeEnv(renderer, pal); scene.environmentIntensity = +(q.get("env") || 0.35); }
 // every thing in its "on" state when ?on=1 (doors open, lights lit), else off
 for (const rec of world.things.values()) rec.set(q.get("on") === "1", rec.t.type === "keypad" ? { entry: [] } : rec.t.type === "dial" ? { pos: 0 } : null);
 const pool = Array.from({ length: 6 }, () => { const L = new THREE.PointLight(pal.lamp, 0, 11, 2); scene.add(L); return L; });

@@ -59,6 +59,7 @@ function finish(t, { bump = 3, wrap = true } = {}) {
     if (srgb) x.colorSpace = THREE.SRGBColorSpace;
     x.wrapS = x.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
     x.anisotropy = 8;
+    x.userData.keep = true;           // shared across levels: world.dispose() leaves it
     x.generateMipmaps = true;
     x.minFilter = THREE.LinearMipmapLinearFilter;
     return x;
