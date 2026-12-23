@@ -6,7 +6,7 @@ import { guideHtml } from "./guide.js?v=20261223m";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-export function makeMenu({ el, input, getRole, getNotes = () => [], hasMix = () => false, onResume, onCheckpoint, onLeave }) {
+export function makeMenu({ el, input, getRole, getNotes = () => [], hasMix = () => false, sfx = () => {}, onResume, onCheckpoint, onLeave }) {
   let page = null, tab = "controls", lastFocus = null;
 
   const slider = (k, label, min, max, step, fmtv = v => Math.round(v * 100) + "%") =>
@@ -119,6 +119,15 @@ export function makeMenu({ el, input, getRole, getNotes = () => [], hasMix = () 
   }
   function wire() {
     const q = s => el.querySelector(s);
+    // menu sounds (sounds.ui from sounds.js; silent for the deaf and before the start click)
+    el.querySelectorAll("button").forEach(b => {
+      b.addEventListener("mouseenter", () => sfx("hover"));
+      b.addEventListener("focus", () => { if (b.matches(":focus-visible")) sfx("hover"); });
+      b.addEventListener("click", () => sfx(b.matches(".sl-back, .sl-back-set") ? "back" : b.matches("[data-tab], .sl-seg button") ? "select" : "click"));
+    });
+    let tickT = 0;
+    el.querySelectorAll("input[type=range]").forEach(r => r.addEventListener("input", () => { const n = performance.now(); if (n - tickT > 70) { tickT = n; sfx("tick"); } }));
+    el.querySelectorAll("input[type=checkbox]").forEach(c => c.addEventListener("change", () => sfx("toggle")));
     q(".sl-resume")?.addEventListener("click", close);
     el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
     q(".sl-cp")?.addEventListener("click", () => { onCheckpoint(); close(); });
@@ -145,7 +154,7 @@ export function makeMenu({ el, input, getRole, getNotes = () => [], hasMix = () 
     el.querySelectorAll(".sl-key[data-a]").forEach(b => b.addEventListener("click", () => {
       b.classList.add("wait"); b.textContent = "Press a key…";
       input.captureNext(code => {
-        if (code !== null) bind(b.dataset.a, +b.dataset.s, code);
+        if (code !== null) { bind(b.dataset.a, +b.dataset.s, code); sfx("confirm"); } else sfx("back");
         draw(`.sl-key[data-a=${b.dataset.a}][data-s="${b.dataset.s}"]`);
       });
     }));
@@ -157,6 +166,7 @@ export function makeMenu({ el, input, getRole, getNotes = () => [], hasMix = () 
     if (!page) lastFocus = document.activeElement;
     input.releaseAll();
     document.exitPointerLock?.();
+    if (!el.innerHTML) sfx("open");
     page = p;
     draw();
   }
@@ -164,6 +174,7 @@ export function makeMenu({ el, input, getRole, getNotes = () => [], hasMix = () 
     if (!page) return;
     if (input.capturing) input.cancelCapture();
     page = null;
+    sfx("close");
     el.hidden = true;
     el.innerHTML = "";
     if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch { /* gone */ }

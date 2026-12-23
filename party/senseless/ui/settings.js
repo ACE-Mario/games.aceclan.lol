@@ -33,7 +33,7 @@ export const DEFAULTS = {
   // video
   graphics: "auto",
   // audio (volume = master)
-  volume: 0.9, voice: 1, sfx: 1, ambience: 0.8, music: 0.7, ui: 0.8, narration: 1, narrationRate: 1.05,
+  volume: 0.9, voice: 1, sfx: 1, ambience: 0.8, music: 0.45, ui: 0.7, narration: 1, narrationRate: 1.05,
   // accessibility
   uiScale: 1, textSize: 1, reduceMotion: false, reduceFlash: false, contrast: false, help: true, introCards: true,
   // key bindings: action id -> [code, code]; only the ones the player changed are stored

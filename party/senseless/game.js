@@ -398,6 +398,7 @@ export function mount({ root, api }) {
   const menu = makeMenu({
     el: hud.menu, input, getRole: () => role, getNotes: () => notesSeen,
     hasMix: () => !!(sounds && sounds.setMix),
+    sfx: name => { try { if (sounds && sounds.ui) sounds.ui(name); } catch { /* no menu sound */ } },
     onResume: () => { if (started && !mobile && !panel) lockPointer(); },
     onCheckpoint: () => restart(),
     onLeave: () => { location.href = "../../"; },
