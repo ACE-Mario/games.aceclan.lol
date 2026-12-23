@@ -473,7 +473,7 @@ def _blackjack(p, title):
         others.append(row(s["name"], hands, dim=s.get("away")))
     if others:
         secs.append(rows("Table", others))
-    sub = {"open": "Place your bets", "bets": "Betting closes soon", "play": "Playing", "dealer": "Dealer's turn",
+    sub = {"open": "Place your bets", "bets": "Betting closes soon", "insure": "Insurance?", "play": "Playing", "dealer": "Dealer's turn",
            "done": "Hand over"}.get(phase, "")
     if mine is None:
         free = next((i for i, s in enumerate(seats) if not s.get("id") or s.get("away")), None)
@@ -487,8 +487,15 @@ def _blackjack(p, title):
         can = p.get("can") or {}
         secs.append(buttons([btn("Hit", {"type": "hit"}, "go"), btn("Stand", {"type": "stand"}),
                              btn("Double", {"type": "double"}, off=not can.get("double")),
-                             btn("Split", {"type": "split"}, off=not can.get("split"))], "Your turn"))
+                             btn("Split", {"type": "split"}, off=not can.get("split")),
+                             btn("Surrender", {"type": "surrender"}, "bad", off=not can.get("surrender"))], "Your turn"))
         sub = "Your turn"
+    elif phase == "insure" and (p.get("insure") or {}).get("decided") is False:
+        ins = p["insure"]
+        secs.append(buttons([btn("Even money" if ins.get("evenMoney") else f"Insurance ({money(ins.get('cost'))})",
+                                 {"type": "insure"}, "go", off=not ins.get("cost")),
+                             btn("No thanks", {"type": "noinsure"})], "The dealer shows an ace"))
+        sub = "Insurance?"
     elif phase in ("open", "bets", "done"):
         if me.get("bet"):
             secs.append(text(f"Your bet: {money(me['bet'])}" + (" (ready)" if me.get("ready") else "")))

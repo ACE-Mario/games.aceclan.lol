@@ -137,6 +137,8 @@
 .bj-seat .spot .stack .chip { --s: 40px; } .bj-seat .spot .stack .chip + .chip { margin-top: -35px; }
 .bj-seat .plate { text-align: center; min-height: 26px; } .bj-seat .plate b { font: 700 1rem var(--display); background: rgba(0, 0, 0, .55); padding: 2px 10px; border-radius: 999px; }
 .bj-seat .plate small.ok { display: block; color: #8af0b6; font-size: .72rem; }
+.bj-seat .plate small.ins { display: block; color: var(--gold); font-size: .72rem; } .bj-seat .plate small.ins.lost { opacity: .55; }
+.res.surrender { color: #c9bfa8; }
 .bj-seat.turn .plate b { background: var(--gold); color: #2a1503; }
 .bj-seat.away { opacity: .6; }
 .bj-seat .sit { padding: 6px 12px; font-size: .85rem; }
