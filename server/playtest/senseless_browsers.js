@@ -3,7 +3,7 @@
 // walkthrough (party/senseless/SPEC.md). Checks the senses rules in each browser as it goes and saves screenshots.
 //
 //   python server/server.py --local            # in another terminal
-//   node server/playtest/senseless_browsers.js [--levels 2] [--shots /tmp/senseless] [--base http://localhost:5050]
+//   node server/playtest/senseless_browsers.js [--from 2] [--levels 2] [--shots /tmp/senseless] [--base http://localhost:5050]
 //
 // Needs Playwright (`npm i playwright`, or the copy already installed in the cloud sessions). The browsers move by
 // setting their own position along the shortest path (the same "mv" messages the page sends when you walk) and use
@@ -16,6 +16,7 @@ const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ?
 const BASE = arg("base", "http://localhost:5050") + "/party/senseless/";
 const SHOTS = arg("shots", "/tmp/senseless-shots");
 const MAX_LEVELS = +arg("levels", 99);
+const FROM = +arg("from", 1) - 1;          // --from 3 starts at the third level (leader jumps there)
 const LEVELS = path.join(__dirname, "..", "..", "party", "senseless", "levels");
 const ROLES = ["blind", "deaf", "mute"];
 const STEP_MS = 70;
@@ -58,7 +59,7 @@ const fail = msg => { problems.push(msg); console.log("  PROBLEM:", msg); };
   await sleep(2500);
 
   const S = (r, fn, a) => pages[r].evaluate(fn, a);
-  const st = r => S(r, () => { const g = window.__senseless; return g && JSON.parse(JSON.stringify({ st: g.st, P: { x: g.P.x, z: g.P.z, yaw: g.P.yaw } })); });
+  const st = r => S(r, () => { const g = window.__senseless; return g && JSON.parse(JSON.stringify({ st: g.st, me: g.me, P: { x: g.P.x, z: g.P.z, yaw: g.P.yaw, tpN: g.P.tpN } })); });
 
   // ---- senses checks, per browser ----
   async function checkSenses(tag) {
@@ -251,10 +252,16 @@ const fail = msg => { problems.push(msg); console.log("  PROBLEM:", msg); };
   }
 
   const order = JSON.parse(fs.readFileSync(path.join(LEVELS, "index.json"), "utf8")).levels;
-  for (let i = 0; i < Math.min(order.length, MAX_LEVELS); i++) {
+  if (FROM > 0) { await S("blind", n => window.__senseless.send("goto_level", { level: n }), FROM); await sleep(1500); }
+  for (let i = FROM; i < Math.min(order.length, FROM + MAX_LEVELS); i++) {
     const lvFile = JSON.parse(fs.readFileSync(path.join(LEVELS, order[i] + ".json"), "utf8"));
-    const x = await st("mute");
-    if (x.st.level.id !== order[i]) { await sleep(2000); }
+    // every page must have the new level and its spawn teleport before anyone moves
+    for (let w = 0; w < 150; w++) {
+      const xs = await Promise.all(ROLES.map(r => st(r)));
+      if (xs.every(x => x.st.phase === "play" && x.st.level.id === order[i] && x.st.tp && x.st.tp[x.me] && x.P.tpN === x.st.tp[x.me].n)) break;
+      await sleep(200);
+    }
+    await sleep(400);
     console.log(`level ${i + 1}: ${order[i]} (${lvFile.name})`);
     const t0 = Date.now();
     for (const [r] of Object.entries(pages)) await pages[r].screenshot({ path: `${SHOTS}/L${i}-start-${r}.png` });

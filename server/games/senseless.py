@@ -339,6 +339,8 @@ class Senseless(SeatedGame):
             if i not in roles:
                 roles[i] = free.pop()
         s["roles"] = {str(i): r for i, r in roles.items()}
+        # names are fixed for the run: a rename mid-game can't smuggle words to the others
+        s["names"] = {q: room.players.get(q, {}).get("name", "Player") for q in seats}
         order = level_order()
         start = min(self.furthest, len(order) - 1) if self.option(s, "start") == "pick" else 0
         s["t_total"] = 0.0
@@ -394,12 +396,14 @@ class Senseless(SeatedGame):
             if t["type"] == "dial":
                 s["codes"][tid] = [self._dial_target(s, t)]
         s["pos"] = {}
+        old_tp = s.get("tp") or {}
         s["tp"] = {}
         for k, role in s["roles"].items():
             c, r = lv["spawns"][role]
             x, z = centre(c, r)
             s["pos"][k] = [x, 0, z, 0]
-            s["tp"][k] = {"n": (s["tp"].get(k) or {}).get("n", 0) + 1, "at": [x, z]}
+            # the count carries over from the last level, so pages always see a new number and move
+            s["tp"][k] = {"n": (old_tp.get(k) or {}).get("n", 0) + 1, "at": [x, z]}
         s["cp"] = 0
         s["phase"] = "play"
         s["t_level"] = time.time()
@@ -946,6 +950,7 @@ class Senseless(SeatedGame):
             if i < len(s["seats"]):
                 roles_public[s["seats"][i]] = r
         out = {"picks": {q: r for q, r in s["picks"].items() if q in room.players}, "roleOf": roles_public,
+               "names": dict(s.get("names") or {}),
                "myRole": role, "phase": s.get("phase"), "levelI": s.get("level_i", 0), "levels": len(level_order()),
                "furthest": self.furthest}
         if "_lv" not in s:

@@ -420,10 +420,12 @@ export function mount({ root, api }) {
     }
     applyThings();
     // teleports (spawn, falls, beams, restart)
-    if (s.tp && s.tp.n !== P.tpN) {
+    if (s.tp && (s.tp.n !== P.tpN || fresh)) {
       const first = P.tpN == null;
       P.tpN = s.tp.n;
-      P.x = s.tp.at[0]; P.z = s.tp.at[1]; P.y = 0; P.falling = 0;
+      const was = first && (s.pos || {})[me];          // a reload mid-level: carry on where the server last saw you
+      if (was && !s.tp.why) { P.x = was[0]; P.z = was[1]; } else { P.x = s.tp.at[0]; P.z = s.tp.at[1]; }
+      P.y = 0; P.falling = 0;
       if (first || fresh) P.yaw = openYaw(P.x, P.z);
       sendMove(true);
     }
@@ -463,7 +465,7 @@ export function mount({ root, api }) {
     for (const [id, o] of people) all.push([id, o]);
     for (const [id, o] of all) {
       const r = (st.roleOf || {})[id];
-      const name = (st.players.find(x => x.id === id) || {}).name || "";
+      const name = (st.names || {})[id] || (st.players.find(x => x.id === id) || {}).name || "";
       if (!o.av) {
         o.av = new Avatar(lookFor(id, r), name);
         scene.add(o.av.group);
@@ -823,7 +825,7 @@ export function mount({ root, api }) {
       const r = (st.roleOf || {})[x.id];
       const R = ROLE[r] || { name: "?", color: "#888", icon: "?" };
       return `<div class="sl-mate${x.id === me ? " me" : ""}${x.online ? "" : " away"}" data-id="${esc(x.id)}" style="--rc:${R.color}">
-        <span class="sl-ricon">${R.icon}<i></i></span><span class="sl-mname">${esc(x.name)}</span><small>${esc(R.name)}${x.id === me ? " · you" : ""}</small><span class="sl-talk"></span></div>`;
+        <span class="sl-ricon">${R.icon}<i></i></span><span class="sl-mname">${esc((st.names || {})[x.id] || x.name)}</span><small>${esc(R.name)}${x.id === me ? " · you" : ""}</small><span class="sl-talk"></span></div>`;
     }).join("");
     if (hud.team.dataset.k !== rows) { hud.team.dataset.k = rows; hud.team.innerHTML = rows; }
   }
@@ -1128,7 +1130,7 @@ export function mount({ root, api }) {
   // For the browser playtest (server/playtest/senseless_browsers.mjs): only when this browser asks for it.
   try {
     if (localStorage.getItem("ace-senseless-debug")) {
-      window.__senseless = { P, st, people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
+      window.__senseless = { P, get st() { return st; }, get me() { return me; }, send: (a, d) => api.send(a, d), people, keys, get world() { return world; }, get voice() { return voice; }, get sounds() { return sounds; },
         get panel() { return panel; }, use, openPanel, pressPad, turnDial, closePanel, nearest, clap, echo, sendMove };
     }
   } catch { /* storage blocked */ }

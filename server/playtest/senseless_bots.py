@@ -83,9 +83,14 @@ class Run:
             S.level_order = lambda: order
             idx = len(order) - 1
         if self.s["level_i"] != idx:
+            before = {k: v["n"] for k, v in self.s["tp"].items()}
             err = g.load(self.s, idx)
             if err:
                 raise Fail(err)
+            # a page only moves when the teleport number changes, so a new level must never reuse one
+            for k, n in before.items():
+                if self.s["tp"][k]["n"] <= n:
+                    raise Fail(f"teleport number didn't go up on level change ({n} -> {self.s['tp'][k]['n']})")
 
     def seat(self, role):
         return self.s["roles"] and next(int(k) for k, r in self.s["roles"].items() if r == role)
