@@ -150,6 +150,7 @@ export function create(T) {
   const markers = [0, 1].map(() => {
     const m = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 8, 32).rotateX(Math.PI / 2), mat("#e0b64a", { emissive: "#e0b64a", emissiveIntensity: 0.35 }));
     m.visible = false;
+    m.add(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 12), new THREE.MeshBasicMaterial({ visible: false })));  // tap area (the ring has a hole)
     scene.add(m);
     T.pickables.push(m);
     return m;
@@ -189,7 +190,7 @@ export function create(T) {
     dice[1].group.visible = !!pair || ((s.options || {}).dice === "pick");
     vals.forEach((v, k) => {
       const to = V(TRAY.x + (k ? 0.45 : -0.35) + (Math.random() - 0.5) * 0.3, TRAY.y, TRAY.z + (k ? 0.35 : -0.3) + (Math.random() - 0.5) * 0.3);
-      dice[k].roll(v, V(TRAY.x + 2.8, TRAY.y + 0.2, TRAY.z + 0.6), to, { delay: k * 0.06, height: 1.4 });
+      dice[k].roll(v, V(TRAY.x - 0.9 + k * 0.3, TRAY.y + 1.3, TRAY.z + 0.6), to, { delay: k * 0.06, height: 1.0 });
     });
   }
 
@@ -257,7 +258,7 @@ export function create(T) {
         pickKey = k;
         pickShown = s.turn + ":" + s.dice.join(",");
         dice[1].group.visible = true;
-        s.dice.forEach((v, j) => dice[j].roll(v, V(TRAY.x + 2.8, TRAY.y + 0.2, TRAY.z + 0.6), V(TRAY.x + (j ? 0.45 : -0.35), TRAY.y, TRAY.z + (j ? 0.35 : -0.3)), { delay: j * 0.06, height: 1.4 }));
+        s.dice.forEach((v, j) => dice[j].roll(v, V(TRAY.x - 0.9 + j * 0.3, TRAY.y + 1.3, TRAY.z + 0.6), V(TRAY.x + (j ? 0.45 : -0.35), TRAY.y, TRAY.z + (j ? 0.35 : -0.3)), { delay: j * 0.06, height: 1.4 }));
       }
     }
     markers.forEach((m, j) => {
@@ -278,7 +279,7 @@ export function create(T) {
     tokens.forEach((t, i) => { t.setName(s.seats[i].name); t.tag.visible = api.inGame && i === s.turn || (!api.inGame && i === s.mySeat && !!s.started); });
     if (mover < 0) {
       const t = tokens[s.turn];
-      T.cam.follow(api.inGame && t ? t.group.position : null, 0.12, 0.97);
+      T.cam.follow(api.inGame && t ? t.group.position : null, 0.08, 1);
     }
     if (s.over && s.winner != null && cheered !== s.winner && tokens[s.winner]) {
       cheered = s.winner;

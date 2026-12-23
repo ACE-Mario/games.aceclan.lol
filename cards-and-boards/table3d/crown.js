@@ -218,7 +218,7 @@ export function create(T) {
     busyN++;
     queue = queue.then(fn).catch(e => console.error(e)).then(() => {
       busyN--;
-      if (!busyN && S) { mover = -1; shown = (S.pos || []).slice(); layout(true); }
+      if (!busyN && S) { mover = -1; shown = (S.pos || []).slice(); layout(true); update(S, API); }
     });
   }
 
@@ -279,7 +279,7 @@ export function create(T) {
     });
 
     tokens.forEach((t, i) => { t.setName(s.seats[i].name); t.tag.visible = !!api.inGame && i === s.turn; });
-    if (mover < 0) T.cam.follow(api.inGame && tokens[s.turn] ? tokens[s.turn].group.position : null, 0.08, 0.98);
+    if (mover < 0) T.cam.follow(api.inGame && tokens[s.turn] ? tokens[s.turn].group.position : null, 0.06, 1);
     if (s.over && s.winner != null && cheered !== s.winner && tokens[s.winner]) {
       cheered = s.winner;
       setTimeout(() => tokens[s.winner] && tokens[s.winner].av.play("cheer"), busyN ? 2500 : 300);

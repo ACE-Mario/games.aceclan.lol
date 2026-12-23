@@ -295,7 +295,7 @@ export function create(T) {
     lastN = last ? last.n : 0;
     if (!s.started) lastN = null;
     tokens.forEach((t, i) => { t.setName(s.seats[i].name); t.tag.visible = !!api.inGame && i === s.turn; });
-    if (mover < 0) T.cam.follow(api.inGame && tokens[s.turn] ? tokens[s.turn].group.position : null, 0.07, 0.98);
+    if (mover < 0) T.cam.follow(api.inGame && tokens[s.turn] ? tokens[s.turn].group.position : null, 0.06, 1);
     if (s.over && s.winner != null && cheered !== s.winner && tokens[s.winner]) {
       cheered = s.winner;
       setTimeout(() => tokens[s.winner] && tokens[s.winner].av.play("cheer"), pending ? 2500 : 300);

@@ -149,7 +149,11 @@ export function create(T) {
     update,
     tick(dt) {
       let busy = false;
-      for (const d of dice) if (d.update(dt)) busy = true;
+      dice.forEach((d, i) => {
+        const was = d.busy;
+        if (d.update(dt)) busy = true;
+        if (was && !d.busy) place(i, true);        // a hold that came in mid-throw: move it once it lands
+      });
       for (const t of people) if (t.update(dt)) busy = true;
       // holds change on tap before the server answers: follow the page's own buttons
       if (dicePresent) {
