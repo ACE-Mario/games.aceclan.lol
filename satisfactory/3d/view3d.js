@@ -55,15 +55,16 @@ export function open3d({ host, assets, api, getLive, start, onClose, sample }) {
   async function loadWorld() {
     let w = null;
     if (sample) w = sample.world;
-    else if (worldUrl) { try { const r = await fetch(worldUrl, { cache: "no-store" }); if (r.ok) { const j = await r.json(); if (j && (j.buildings || j.belts)) w = j; } } catch (e) {} }
+    else if (worldUrl) { try { const r = await fetch(worldUrl, { cache: "no-store" }); if (r.ok) { const j = await r.json(); if (j && (j.buildings || j.belts || j.colors)) w = j; } } catch (e) {} }
     if (!w) { const d = getLive(); if (d) w = worldFromSnapshot(d); }
     if (!w || closed) return;
-    const v = w.v ?? JSON.stringify([w.buildings?.length, w.belts?.length]);
+    const v = (w.v ?? JSON.stringify([w.buildings?.length, w.belts?.length])) + (w.terrain ? ":t" : "");   // terrain can arrive later than the first build counter
     if (v === worldV) return;
     const first = worldV == null; worldV = v;
     view.setWorld(w); if (getLive()) view.setLive(getLive());
-    $("v3note").hidden = !w.approx;
-    $("v3note").textContent = "Rough view: the server's mod doesn't send shapes, heights or turns yet (that comes with ACE Stats 1.3), so machines are placed by position only.";
+    const empty = !(w.buildings || []).length && !(w.belts || []).length && !(w.lifts || []).length && !(w.pipes || []).length && !(w.rails || []).length;
+    $("v3note").hidden = !w.approx && !empty;
+    $("v3note").textContent = empty ? "Nothing is built in the server's world yet. The view fills in by itself within a minute of the first build." : "Rough view: the server's mod doesn't send shapes, heights or turns yet (that comes with ACE Stats 1.3), so machines are placed by position only.";
     if (first) placeStart();
   }
   const onLive = (e) => { if (!closed && worldV != null) view.setLive(e.detail); };
@@ -83,7 +84,18 @@ export function open3d({ host, assets, api, getLive, start, onClose, sample }) {
       if (bd > 400 * 400) { x = best.p.x; z = best.p.z; }
       // stand a little back from the nearest machine, facing it
       const nb = its.reduce((a, it) => ((it.p.x - x) ** 2 + (it.p.z - z) ** 2 < (a.p.x - x) ** 2 + (a.p.z - z) ** 2 ? it : a), best);
-      x = nb.p.x - 14; z = nb.p.z + 14; yaw = Math.atan2(-(nb.p.x - x), -(nb.p.z - z));
+      // try spots round it and keep one on the same floor as the machine with nothing built on it
+      const free = (px, pz) => !its.some((it) => { const dx = px - it.p.x, dz = pz - it.p.z, lx = dx * it.c + dz * it.s, lz = -dx * it.s + dz * it.c; return Math.abs(lx) < it.w / 2 + 1 && Math.abs(lz) < it.l / 2 + 1; });
+      const r0 = Math.max(nb.w, nb.l) / 2 + 6;
+      let pick = null, pd = Infinity;
+      for (const r of [r0, r0 + 6, r0 + 14]) for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + 0.75 * Math.PI, px = nb.p.x + Math.sin(a) * r, pz = nb.p.z + Math.cos(a) * r;
+        if (!free(px, pz)) continue;
+        const d = Math.abs(view.groundAt(px, pz, nb.p.y + 0.5) - nb.p.y) + r * 0.02;
+        if (d < pd) { pd = d; pick = [px, pz]; }
+      }
+      [x, z] = pick || [nb.p.x - 14, nb.p.z + 14];
+      yaw = Math.atan2(-(nb.p.x - x), -(nb.p.z - z));
     }
     pos.set(x, view.groundAt(x, z) + 0.01, z); vel.set(0, 0, 0);
   }

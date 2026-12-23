@@ -26,24 +26,27 @@ changes.
   v: 123,                      // build counter
   colors: [["#rrggbb", "#rrggbb"], ...],   // primary + secondary per colour slot (the server's swatch slots)
   buildings: [{ id, cls, x, y, z, yaw, w, l, h, sw }],
-    // cls = class name (Build_SmelterMk1_C); x,y,z = actor location (base centre);
+    // id = int: actors positive, lightweight foundations/walls negative; cls = class name (Build_SmelterMk1_C);
+    // x,y,z = bottom centre of the clearance box (1.3.0 sends this, not the actor origin);
     // w, l, h = clearance box size along the actor's own X, Y, Z (cm); sw = colour slot of its swatch
   belts: [{ id, tier, item, perMin, from, to, pts: [[x,y,z, ax,ay,az, lx,ly,lz], ...] }],
     // pts = the spline points in WORLD space: location, arrive tangent, leave tangent (FSplinePointData);
-    // tier 1-6; item + perMin = what's on it now (optional); from/to = building ids at each end (optional)
+    // tier 1-6; item + perMin = what's on it now (optional, not sent by 1.3.0, so no items ride yet);
+    // from/to = building ids at each end, -1 when not connected
   lifts: [{ id, tier, item, perMin, x, y, z, h, yaw }],   // bottom location, height
   pipes: [{ id, mk, fluid, pts }], rails: [{ id, pts }],  // same spline points as belts
-  terrain: { x0, y0, step, nx, ny, z: [...] },            // ground heights (cm), row-major, nx along +x
-  water: [{ x, y, z, r }]                                 // optional
+  terrain: { x0, y0, step, nx, ny, z: [...] },            // ground heights (cm), row-major, nx along +x; optional
+  water: [{ x, y, z, r }]                                 // optional (not sent by 1.3.0)
 }
 ```
 
-Terrain: line traces straight down on a grid (world-wide every 50 m, plus every 2 to 4 m round the factory),
-done once and cached in a file, since the landscape never changes. Belts, pipes and rails carry their tangents so
+Terrain: 1.3.0 sends one grid round the factory (4 m step, coarser if the factory is big), and only once over half
+of it has been traced; the page picks it up on its next once-a-minute check even if `v` hasn't changed. An empty
+world (`colors` only, no buildings) shows a "nothing built yet" note and fills in by itself after the first build. Belts, pipes and rails carry their tangents so
 curves come out exactly as built. Without `/world` the page falls back to a rough view from the 10 s snapshot.
 
 Live status (working / idle lights, info card) still comes from the normal 10 s snapshot, matched to buildings by
-position (within 3 m), so `buildings`, `generators`, `extractors`, `containers`, `stations` there should keep `x, y`
+`id` when both sides have one, otherwise by position (the snapshot point inside the building's footprint), so `buildings`, `generators`, `extractors`, `containers`, `stations` there should keep `x, y`
 and ideally gain `z`.
 
 ## Blueprint ghost format
