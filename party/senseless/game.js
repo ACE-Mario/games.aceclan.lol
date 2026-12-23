@@ -1161,8 +1161,8 @@ export function mount({ root, api }) {
   function bumped([c, r], vx, vz, dt) {
     const crate = crateAt(c, r);
     if (crate) {
-      P.pushHeld += dt;
-      if (P.pushHeld > 0.25 && clock() - P.pushT > 0.55) {
+      if (!P.pushHeld) P.pushHeld = clock();      // when this push started, in real time (a slow frame rate mustn't make crates stubborn)
+      if (clock() - P.pushHeld > 0.25 && clock() - P.pushT > 0.55) {
         P.pushT = clock();
         const dir = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? "e" : "w") : (vz > 0 ? "s" : "n");
         api.send("push", { id: crate, dir });
