@@ -95,8 +95,14 @@
     const me = state.me || {};
     send(me.canCheck ? "check" : "call");
   });
+  // Two presses, no browser dialog (confirm() is blocked or stalls inside the Discord Activity).
+  let allinArmed = 0;
   $("allinBtn").addEventListener("click", () => {
-    if (confirm("Go all in?")) send("allin");
+    if (Date.now() - allinArmed < 4000) { allinArmed = 0; send("allin"); return; }
+    allinArmed = Date.now();
+    $("allinBtn").textContent = "Sure? Press again";
+    $("allinBtn").classList.add("armed");
+    setTimeout(() => { if (allinArmed && Date.now() - allinArmed >= 3900 && state) { allinArmed = 0; $("allinBtn").classList.remove("armed"); $("allinBtn").textContent = `All in (${fmt((state.table[state.mySeat] || {}).chips)})`; } }, 4000);
   });
   $("raiseRange").addEventListener("input", () => { $("raiseInput").value = $("raiseRange").value; syncRaise(); });
   $("raiseInput").addEventListener("input", syncRaise);
@@ -155,10 +161,13 @@
   };
 
   // Seats sit round an oval, with you at the bottom.
+  // On a narrow table (phones) the side seats come in so their name plates stay on the screen.
   function seatPos(i, n, mine) {
     const k = ((i - (mine ?? 0)) % n + n) % n;
     const a = Math.PI / 2 + (k / n) * Math.PI * 2;
-    return { x: 50 + Math.cos(a) * 43, y: 50 + Math.sin(a) * 40 };
+    const w = $("seatsRing").offsetWidth || 800;
+    const rx = Math.max(30, Math.min(43, 50 - 56 / w * 100));
+    return { x: 50 + Math.cos(a) * rx, y: 50 + Math.sin(a) * 40 };
   }
 
   function render(s, api) {
@@ -322,11 +331,13 @@
     const me = s.me || {};
     const myTurn = api.inGame && s.phase === "betting" && s.turn === s.mySeat && s.mySeat != null;
     $("actionBar").hidden = !myTurn;
+    if (!myTurn) allinArmed = 0;
     if (myTurn) {
       $("checkBtn").textContent = me.canCheck ? "Check" : `Call ${fmt(me.callAmount)}`;
       $("raiseBox").hidden = !me.canRaise || me.minTo >= me.maxTo;
-      $("allinBtn").hidden = !me.canRaise && me.canCheck;
-      $("allinBtn").textContent = `All in (${fmt(mine.chips)})`;
+      // No all-in when you may only call or check (a short all-in raise before you): the Call button covers it.
+      $("allinBtn").hidden = !me.canRaise && (me.canCheck || mine.chips > me.callAmount);
+      if (!allinArmed) { $("allinBtn").textContent = `All in (${fmt(mine.chips)})`; $("allinBtn").classList.remove("armed"); }
       const r = $("raiseRange");
       r.min = me.minTo; r.max = me.maxTo; r.step = Math.max(1, Math.floor(s.big / 2));
       if (!(Number($("raiseInput").value) >= me.minTo && Number($("raiseInput").value) <= me.maxTo) || $("raiseInput").dataset.hand !== String(s.handNo) + s.street) {
