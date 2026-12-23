@@ -5,7 +5,16 @@
 import * as THREE from "../shared/vendor/three-ace.min.js";
 
 import { MeshoptDecoder } from "../shared/vendor/three-extras.min.js";
-import { makeDecor } from "./decor.js?v=20261211sq";
+import { makeDecor } from "./decor.js?v=20261223ss2";
+import { propKit } from "./propkit.js?v=20261223a";
+
+const PK = propKit(THREE);
+// A rounded box that the map export (tools/hangout_map_export.mjs) still sees as a plain box.
+function roundBox(w, h, d, r) {
+  const g = PK.rbox(w, h, d, r ?? Math.min(0.06, Math.min(w, h, d) * 0.04));
+  g.userData.aceSrc = { type: "BoxGeometry", params: { width: w, height: h, depth: d } };
+  return g;
+}
 
 const loader = new THREE.TextureLoader();
 let gltfLoader = null;
@@ -36,7 +45,7 @@ export function makeKit(engine, area) {
   const mats = new Map();
   const R = {
     root, blocks: [], doors: [], uses: [], seats: [], spawns: [], frames: [], enters: [], leaves: [], camBlockers: [],
-    listeners: new Map(), screens: [], lights: 0, bounds: null, clicks: [], hovers: [], states: [], doorways: [], colliders: [],
+    listeners: new Map(), screens: [], lights: 0, lamps: [], liveLights: 0, bounds: null, clicks: [], hovers: [], states: [], doorways: [], colliders: [],
   };
   const mobile = engine.mobile;
 
@@ -145,6 +154,7 @@ export function makeKit(engine, area) {
       place(o, p);
       shadows(o, p);
       root.add(o);
+      R.bakeLater?.(o);
       if (p.solid) kit.solid(o);
       return o;
     },
@@ -183,6 +193,7 @@ export function makeKit(engine, area) {
         g.add(o);
         if (R.dress) R.dress(g); else (R.props ||= []).push(g);       // look.js: palette + a soft shadow underneath
         engine.shadowsChanged?.();
+        R.bakeLater?.(g);
         if (p.solid && !p.block) kit.solid(g);
       }).catch(e => console.warn("Hangout: prop", name, e));
       return g;
@@ -194,6 +205,7 @@ export function makeKit(engine, area) {
      *  shine (0..1, how much the floor reflects on High graphics; default 0.22 for smooth floors, less for rough ones, 0 for none)} */
     room(p) {
       const w = p.w || 20, d = p.d || 20, h = p.h || 5, t = 0.4;
+      R.height = h;
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), p.floorMaterial || kit.mat(p.floor || "#3a3445", { flat: false, roughness: 0.85 }));
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
@@ -249,6 +261,64 @@ export function makeKit(engine, area) {
       return kit.block({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, w: box.max.x - box.min.x, d: box.max.z - box.min.z, h: box.max.y });
     },
 
+    // ---- Chunky rounded shapes (the Senseless look, STYLE.md) -------------------------------------------------
+    /** The raw modelling helpers (propkit.js): rbox, lathe, cyl, T, merge, boxUV, canvasTex. */
+    pk: PK,
+    /** A box with rounded edges and corners. {w, h, d, r (bevel, default 4% of the smallest side, max 6 cm), color |
+     *  material, matOpts, x, y, z, rx, ry, rz, solid, camera}. y is the bottom. */
+    rbox(p) {
+      const w = p.w || 1, h = p.h || 1, d = p.d || 1;
+      const m = new THREE.Mesh(roundBox(w, h, d, p.r), p.material || kit.mat(p.color || "#888", { flat: false, ...p.matOpts }));
+      place(m, p);
+      m.position.y = (p.y || 0) + h / 2;
+      shadows(m, p);
+      root.add(m);
+      if (p.solid) kit.block({ x: p.x, z: p.z, w, d, ry: p.ry, h: (p.y || 0) + h });
+      if (p.camera) R.camBlockers.push(m);
+      return m;
+    },
+    /** One piece of furniture from parts, merged into one mesh per colour (few draw calls). {x, y, z, ry, scale, solid,
+     *  block: {w, d, h}, parts: [{shape: "rbox" | "box" | "cyl" | "ball" | "lathe", w, h, d, r, rTop, sides, points,
+     *  x, y, z, rx, ry, rz, color, matOpts, glow}]}: parts in the model's own space, y the bottom of each part (ball:
+     *  the centre). Returns the group. */
+    model(p) {
+      const g = new THREE.Group();
+      place(g, p);
+      const bins = new Map();
+      for (const q of p.parts || []) {
+        let geo, cy = 0;
+        const sh = q.shape || "rbox";
+        if (sh === "box") { geo = new THREE.BoxGeometry(q.w || 1, q.h || 1, q.d || 1); cy = (q.h || 1) / 2; }
+        else if (sh === "cyl") { const r = q.r ?? 0.5; geo = new THREE.CylinderGeometry(q.rTop ?? r, r, q.h || 1, q.sides || 20); cy = (q.h || 1) / 2; }
+        else if (sh === "ball") geo = new THREE.SphereGeometry(q.r ?? 0.5, q.sides || 16, Math.max(8, (q.sides || 16) >> 1));
+        else if (sh === "lathe") geo = PK.lathe(q.points || [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], q.sides || 24);
+        else { geo = roundBox(q.w || 1, q.h || 1, q.d || 1, q.r); cy = (q.h || 1) / 2; }
+        const key = q.glow ? "glow" + q.color + q.glow : (q.color || "#888") + JSON.stringify(q.matOpts || {});
+        if (!bins.has(key)) bins.set(key, { parts: [], mat: q.glow ? kit.glow(q.color || "#fff", q.glow) : kit.mat(q.color || "#888", { flat: false, ...q.matOpts }) });
+        bins.get(key).parts.push([geo, PK.T(q.x || 0, (q.y || 0) + cy, q.z || 0, q.rx || 0, q.ry || 0, q.rz || 0)]);
+      }
+      for (const { parts, mat } of bins.values()) g.add(new THREE.Mesh(PK.merge(parts), mat));
+      shadows(g, p);
+      root.add(g);
+      if (p.block) kit.block({ x: p.x, z: p.z, ry: p.ry, ...p.block });
+      else if (p.solid) kit.solid(g);
+      return g;
+    },
+    /** A baked light: never a live light, so a room can have many. {x, y, z, color, intensity, distance, decay,
+     *  cone: {target: [x, y, z], angle, penumbra} for a spot}. Same units as kit.light. */
+    lamp(p) {
+      const l = kit.light({ ...p, type: p.cone ? "spot" : "point", important: true, live: false,
+        target: p.cone?.target, angle: p.cone?.angle, penumbra: p.cone?.penumbra });
+      if (l) R.lamps.push(l);
+      return l;
+    },
+    /** Don't bake this object (it moves or changes colour). Returns it. */
+    moving(o) { if (o) o.userData.live = true; return o; },
+    /** Bake the room's light again (after adding still meshes yourself once build() is over). */
+    rebake() { R.rebake?.(); },
+    // Dim (or brighten) every baked lamp in the room at once, 0..1+ (1 = as baked). Cheap: one shader number.
+    bakeScale(k) { R.bakeK = k; R.setBakeScale?.(k); },
+
     // ---- Light -----------------------------------------------------------------------------------------------
     /** {type: "ambient" | "hemi" | "sun" | "point" | "spot", color, ground, intensity, x, y, z, distance, target: [x, y, z], shadow}
      *  Phones get fewer point lights: lights after the 4th are skipped on phones unless important: true. */
@@ -260,11 +330,17 @@ export function makeKit(engine, area) {
       else if (p.type === "sun") l = new THREE.DirectionalLight(c, p.intensity ?? 1.2);
       else if (p.type === "spot") l = new THREE.SpotLight(c, p.intensity ?? 20, p.distance ?? 18, p.angle ?? 0.6, p.penumbra ?? 0.5, p.decay ?? 1.6);
       else {
-        if (mobile && R.lights >= 4 && !p.important) return null;
+        if (mobile && p.live && R.lights >= 4 && !p.important) return null;   // baked lights cost phones nothing
         R.lights++;
         l = new THREE.PointLight(c, p.intensity ?? 8, p.distance ?? 12, p.decay ?? 1.6);
       }
       if (p.important) l.userData.important = true;
+      // Point and spot lights are baked into the room (bake.js) and switched off, unless they're live (they move,
+      // blink or change). A few live lights per room at most.
+      if (l.isPointLight || l.isSpotLight) {
+        if (p.live) { l.userData.live = true; R.liveLights++; if (R.liveLights > 2) console.warn(`Hangout ${area.id}: more than 2 live lights (STYLE.md)`); }
+        else l.userData.bake = true;
+      }
       l.position.set(p.x || 0, p.y ?? 3, p.z || 0);
       if (l.target) {
         const [tx, ty, tz] = p.target || [p.x || 0, 0, p.z || 0];
@@ -519,22 +595,29 @@ export function makeKit(engine, area) {
       const g = new THREE.Group();
       g.position.set(p.x || 0, 0, p.z || 0);
       g.rotation.y = p.facing || 0;
-      const body = kit.mat(p.body || "#1d1a2b"), side = kit.mat(color, { roughness: 0.5 });
-      const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-      R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.8), body, 0, 0.5, 0));   // base
-      add(new THREE.BoxGeometry(1.0, 0.18, 0.62), body, 0, 1.02, 0.12, 0.35);    // control panel
-      R.camBlockers.push(add(new THREE.BoxGeometry(1.0, 1.0, 0.55), body, 0, 1.6, -0.1));   // screen box
-      add(new THREE.BoxGeometry(1.06, 0.36, 0.7), body, 0, 2.2, -0.02);            // top
-      for (const sx of [-0.53, 0.53]) add(new THREE.BoxGeometry(0.05, 2.42, 0.9), side, sx, 1.21, -0.02);   // a little over the top: no shared face to flicker
-      add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), kit.mat("#222"), -0.22, 1.18, 0.2);
-      add(new THREE.IcosahedronGeometry(0.05, 0), kit.mat("#ff4655"), -0.22, 1.26, 0.2);
-      [[0.08, "#ffd43b"], [0.22, "#3bc9db"], [0.36, "#ff4655"]].forEach(([x, c]) =>
-        add(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 8), kit.glow(c, 1.2), x, 1.13, 0.17, 0.35));
+      // Chunky rounded parts (the Senseless look, STYLE.md): a dark body, side panels in the game's colour.
+      const body = kit.mat(p.body || "#2a2436", { flat: false, roughness: 0.7 }), side = kit.mat(color, { flat: false, roughness: 0.65 });
+      const dark = kit.mat("#16131d", { flat: false, roughness: 0.8 }), red = kit.mat("#d8434d", { flat: false, roughness: 0.6 });
+      // parts merged into one mesh per material (4 draw calls a cabinet, the Arcade has 23 of them)
+      const T = (geo, x, y, z, rx = 0) => [geo, PK.T(x, y, z, rx)];
+      const mesh = (parts, m) => { const o = new THREE.Mesh(PK.merge(parts), m); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+      R.camBlockers.push(mesh([
+        T(roundBox(0.98, 1.0, 0.8, 0.05), 0, 0.5, 0),                                  // base
+        T(roundBox(0.98, 0.16, 0.6, 0.04), 0, 1.03, 0.13, 0.35),                       // control panel
+        T(roundBox(0.98, 1.0, 0.55, 0.05), 0, 1.6, -0.1),                              // screen box
+        T(roundBox(1.04, 0.4, 0.7, 0.06), 0, 2.2, -0.02),                              // top
+      ], body));
+      mesh([
+        ...[-0.54, 0.54].map(sx => T(roundBox(0.08, 2.42, 0.9, 0.035), sx, 1.21, -0.02)),   // a little over the top: no shared face to flicker
+        ...[0.08, 0.22, 0.36].map(x => T(PK.cyl(0.042, 0.035, 16, 0.01), x, 1.13, 0.17, 0.35)),
+      ], side);
+      mesh([T(roundBox(1.0, 0.08, 0.82, 0.03), 0, 0.04, 0), T(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), -0.22, 1.18, 0.2)], dark);
+      mesh([T(new THREE.SphereGeometry(0.055, 14, 10), -0.22, 1.26, 0.2)], red);
       root.add(g);
       // marquee and screen
       const f = new THREE.Vector3(Math.sin(p.facing || 0), 0, Math.cos(p.facing || 0));
       const at = (dz, y) => ({ x: (p.x || 0) + f.x * dz, y, z: (p.z || 0) + f.z * dz, ry: p.facing || 0 });
-      kit.text({ text: p.title || p.game, size: 92, w: 0.98, h: 0.3, bg: color, color: "#fff", glow: "#fff", radius: 4, px: 640, ...at(0.335, 2.2) });
+      kit.text({ text: p.title || p.game, size: 92, w: 0.92, h: 0.28, bg: color, color: "#fff", radius: 10, px: 640, ...at(0.34, 2.2) });
       const title = p.title || p.game;
       const seed = [...title].reduce((a, c) => a + c.charCodeAt(0), 0);
       const scr = kit.canvas({ w: 0.86, h: 0.72, px: 320, fps: 8, ...at(0.18, 1.62), draw(ctx, W, H, t) {

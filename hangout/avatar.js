@@ -1,81 +1,36 @@
-// ACE Hangout avatars: rigged, animated characters (Kenney Mini Characters, CC0, in assets/chars/) recoloured with
-// the player's look ({ style, body, accent, skin, hat, face }), with a hat on the head bone, an optional drawn face,
-// a name tag, a talking ring and chat bubbles. Animations blend (idle, walk, sprint, jump, fall, sit, crouch) and the
-// emotes and the lean, squash and stretch are layered on top in code. If a model can't load, the old block person
-// made from shapes stands in, so nobody is ever invisible.
+// ACE Hangout avatars: chunky block people in the ACE Senseless style (party/senseless/character.js, Dec 23): six
+// rounded plastic parts (head, torso, two arms, two legs) on joints with the same names as the old rigged characters'
+// bones, a drawn face, the player's look ({ style, body, accent, skin, hat, face }): shirt = body, trousers = accent,
+// style = hair and face pieces, a hat on top. Everything is made in code (no model files), animated in code (a stiff
+// swing walk, hands-up jump, idle breathing, sitting and every emote), with a name tag, a talking ring and chat bubbles.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { MeshoptDecoder, cloneSkinned } from "../shared/vendor/three-extras.min.js";
+import { propKit } from "./propkit.js?v=20261223a";
+
+const K = propKit(THREE);
 
 export const HATS = ["none", "cap", "beanie", "crown", "tophat", "headset", "party", "horns", "halo"];
 export const FACES = ["natural", "smile", "grin", "cool", "wink", "sleepy", "angry"];
 export const BODY_COLORS = ["#7c3aed", "#e5484d", "#2f9e44", "#3e7bfa", "#f59f00", "#12a594", "#e64980", "#495057", "#f4f1ea", "#1a1b26"];
 export const ACCENT_COLORS = ["#f4f1ea", "#c89b3c", "#a78bfa", "#ff4655", "#3bc9db", "#ffd43b", "#212529"];
 export const SKIN_COLORS = ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524", "#5c3a21", "#9ad0ff", "#a3e635"];
-/** Character models: id -> file in assets/chars/ and a friendly name for the look panel. */
+/** Character styles (hair and face pieces): id (the games server knows these ids, keep them) and a name for the look
+ *  panel. */
 export const STYLES = [
-  { id: "curly", file: "male_a", name: "Curls" }, { id: "beard", file: "male_b", name: "Beard" },
-  { id: "spiky", file: "male_d", name: "Spiky" }, { id: "specs", file: "male_e", name: "Specs" },
-  { id: "buzz", file: "male_f", name: "Buzz" }, { id: "buns", file: "female_b", name: "Buns" },
-  { id: "beanie", file: "female_c", name: "Beanie" }, { id: "bob", file: "female_d", name: "Bob" },
-  { id: "tied", file: "female_e", name: "Tied back" }, { id: "bunches", file: "female_f", name: "Bunches" },
+  { id: "curly", name: "Curls" }, { id: "beard", name: "Beard" }, { id: "spiky", name: "Spiky" }, { id: "specs", name: "Specs" },
+  { id: "buzz", name: "Buzz" }, { id: "buns", name: "Buns" }, { id: "beanie", name: "Beanie" }, { id: "bob", name: "Bob" },
+  { id: "tied", name: "Tied back" }, { id: "bunches", name: "Bunches" },
 ];
 const STYLE_IDS = STYLES.map(s => s.id);
-const SIT_DROP = 0.22;          // see sitLift
 export const EMOTES = { wave: 2.4, dance: 6, cheer: 2.4, laugh: 2.2, gg: 2.6, jump: 0.9, point: 2, sit: Infinity };
 
 // People glow very slightly in their own colours (a "character light"), so faces and outfits stay readable in dim,
 // warm rooms and when the main light is behind them. Small on purpose: it lifts shadows, it doesn't brighten.
 const SELF_LIT = 0.2;
-const selfLit = (m, tex) => { m.emissive = new THREE.Color("#ffffff"); m.emissiveMap = tex; m.emissiveIntensity = SELF_LIT; return m; };
 const mats = new Map();
 function mat(color, extra) {
   const key = color + (extra ? JSON.stringify(extra) : "");
   if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.05, flatShading: true, emissive: color, emissiveIntensity: SELF_LIT, ...extra }));
   return mats.get(key);
-}
-
-function faceTexture(skin, face) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d");
-  g.fillStyle = skin;
-  g.fillRect(0, 0, 128, 128);
-  g.fillStyle = "#1b1b24";
-  g.strokeStyle = "#1b1b24";
-  g.lineCap = "round";
-  g.lineWidth = 7;
-  const eye = (x, y, kind) => {
-    g.beginPath();
-    if (kind === "closed") { g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.stroke(); return; }
-    if (kind === "wink") { g.moveTo(x - 9, y + 2); g.quadraticCurveTo(x, y - 8, x + 9, y + 2); g.stroke(); return; }
-    g.ellipse(x, y, 7, 10, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#fff";
-    g.beginPath(); g.arc(x + 2.5, y - 4, 2.6, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#1b1b24";
-  };
-  if (face === "cool") {
-    g.fillStyle = "#11121a";
-    g.beginPath(); g.roundRect(18, 40, 40, 22, 8); g.roundRect(70, 40, 40, 22, 8); g.fill();
-    g.fillRect(52, 44, 24, 6);
-    g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(24, 44, 12, 4); g.fillRect(76, 44, 12, 4);
-  } else if (face === "sleepy") { eye(42, 54, "closed"); eye(86, 54, "closed"); }
-  else if (face === "wink") { eye(42, 52); eye(86, 54, "wink"); }
-  else { eye(42, 52); eye(86, 52); }
-  if (face === "angry") {
-    g.beginPath(); g.moveTo(28, 32); g.lineTo(54, 40); g.moveTo(100, 32); g.lineTo(74, 40); g.stroke();
-  }
-  g.fillStyle = "rgba(255,120,120,.35)";
-  g.beginPath(); g.ellipse(26, 76, 10, 6, 0, 0, Math.PI * 2); g.ellipse(102, 76, 10, 6, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#1b1b24";
-  g.beginPath();
-  if (face === "grin") { g.moveTo(40, 80); g.quadraticCurveTo(64, 112, 88, 80); g.closePath(); g.fill(); g.fillStyle = "#fff"; g.fillRect(48, 81, 32, 6); }
-  else if (face === "angry") { g.moveTo(46, 96); g.quadraticCurveTo(64, 82, 82, 96); g.stroke(); }
-  else if (face === "sleepy") { g.ellipse(64, 92, 7, 9, 0, 0, Math.PI * 2); g.fill(); }
-  else { g.moveTo(44, 84); g.quadraticCurveTo(64, 102, 84, 84); g.stroke(); }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 function hatMesh(hat, accent, body) {
@@ -229,165 +184,147 @@ export function randomLook() {
     hat: Math.random() < 0.5 ? "none" : pick(HATS), face: "natural" };
 }
 
+// ---- The block person ---------------------------------------------------------------------------------------------------
+// Joints (torso space: +x the character's LEFT, +y up, +z forward), same names and frames as Senseless (its hand signals
+// put poses on them): root > torso (at the hips) > head, arm-left, arm-right;  root > leg-left, leg-right.
+// A right arm runs along its joint's -X; the left arm is the same part mirrored.
+const U = 0.142;                       // one block unit
+const HEIGHT = 1.72;                   // metres, feet to the top of the head
+const SCALE = HEIGHT / (5.25 * U);     // legs 2 + torso 2 + head 1.25
+const HAIR = "#3b2a20";
+export function preloadStyle() { return Promise.resolve(null); }   // nothing to load any more (kept for callers)
 
-// ---- Character models ---------------------------------------------------------------------------------------------------
-const HEIGHT = 1.8;                        // metres, from the feet to the top of the hair
-const BASE = new URL("assets/chars/", import.meta.url).href;
-let loader = null;
-const models = new Map();                  // file -> Promise<{ scene, clips, info, atlas }>
-
-/** Load a character file once: the model, its animation clips, and what each colour square of its palette is for. */
-function loadModel(file) {
-  if (models.has(file)) return models.get(file);
-  if (!loader) { loader = new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
-  const p = loader.loadAsync(BASE + file + ".glb").then(g => {
-    const scene = g.scene;
-    scene.updateMatrixWorld(true);
-    const clips = new Map(g.animations.map(a => [a.name, a]));
-    return { scene, clips, info: study(scene), atlas: findAtlas(scene) };
-  });
-  p.catch(() => models.delete(file));
-  models.set(file, p);
-  return p;
+const plastics = new Map();
+function plastic(color, k = 0.16) {
+  color = color || "#888888";
+  const key = color + "|" + k;
+  if (!plastics.has(key)) plastics.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0, emissive: color, emissiveIntensity: k }));
+  return plastics.get(key);
 }
-export function preloadStyle(style) { const s = STYLES.find(x => x.id === style) || STYLES[0]; return loadModel(s.file).catch(() => null); }
+const shade = (hex, f) => "#" + new THREE.Color(hex).multiplyScalar(f).getHexString();
 
-function findAtlas(scene) {
-  let img = null;
-  scene.traverse(o => { if (o.isMesh && o.material?.map?.image && !img) img = o.material.map.image; });
-  return img;
-}
-
-// The models are coloured from one 512 px palette: 16 columns x 4 rows of colour squares. Work out which squares are
-// the skin, the shirt (on the arms, so sleeves count) and the trousers, so they can be painted in the player's colours,
-// and where the front of the face and the top of the head are (for drawn faces and hats).
-function study(scene) {
-  const head = scene.getObjectByName("head");
-  const use = { head: new Map(), arm: new Map(), torso: new Map(), leg: new Map() };
-  const sq = (u, v) => Math.min(3, Math.floor(v * 4)) * 16 + Math.min(15, Math.floor(u * 16));
-  const bump = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
-  const headPts = [];
-  const v = new THREE.Vector3(), nrm = new THREE.Vector3();
-  const toHead = new THREE.Matrix4().copy(head.matrixWorld).invert();
-  scene.traverse(o => {
-    if (!o.isSkinnedMesh) return;
-    const g = o.geometry, uv = g.attributes.uv, J = g.attributes.skinIndex, W = g.attributes.skinWeight, P = g.attributes.position, N = g.attributes.normal;
-    const bones = o.skeleton.bones;
-    for (let i = 0; i < uv.count; i++) {
-      let bi = 0, bw = -1;
-      for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (w > bw) { bw = w; bi = J.getComponent(i, k); } }
-      const name = bones[bi]?.name || "";
-      const s = sq(uv.getX(i), uv.getY(i));
-      const part = name.startsWith("arm") ? "arm" : name.startsWith("leg") ? "leg" : name === "head" ? "head" : "torso";
-      bump(use[part], s);
-      if (part === "head") {
-        o.applyBoneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(o.matrixWorld).applyMatrix4(toHead);
-        nrm.fromBufferAttribute(N, i);
-        headPts.push({ x: v.x, y: v.y, z: v.z, nz: nrm.z, s });
-      }
-    }
-  });
-  const top = m => [...m.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
-  const SKINS = [32, 33, 58, 59, 60, 61, 62, 63];        // the palette's skin tones (row 2 cream, row 3 tans and browns)
-  const skin = top(use.head).find(s => SKINS.includes(s) && use.arm.has(s)) ?? top(use.head).find(s => SKINS.includes(s)) ?? top(use.head)[0];
-  const body = top(use.arm).find(s => s !== skin) ?? top(use.torso).find(s => s !== skin);
-  const accent = top(use.leg).find(s => s !== skin && s !== body);
-  // head size and the front of the face (the skin squares facing forward)
-  const b = new THREE.Box3();
-  headPts.forEach(p => b.expandByPoint(v.set(p.x, p.y, p.z)));
-  const front = headPts.filter(p => p.s === skin && p.nz > 0.7);
-  const fz = front.length ? Math.max(...front.map(p => p.z)) : b.max.z;
-  const face = front.filter(p => p.z > fz - 0.004);
-  const fb = new THREE.Box3();
-  face.forEach(p => fb.expandByPoint(v.set(p.x, p.y, p.z)));
-  const fw = fb.max.x - fb.min.x, fh = fb.max.y - fb.min.y;
-  const inFace = headPts.filter(p => p.nz > 0.5 && p.x > fb.min.x && p.x < fb.max.x && p.y > fb.min.y && p.y < fb.max.y);
-  const decalZ = Math.max(fz, ...inFace.map(p => p.z)) + 0.002;
-  const size = Math.min(fw, fh) * 0.98;
-  return {
-    skin, body, accent, height: new THREE.Box3().setFromObject(scene).max.y,
-    headTop: b.max.y, headW: b.max.x - b.min.x, headCx: (b.min.x + b.max.x) / 2, headCz: (b.min.z + b.max.z) / 2,
-    face: face.length ? { x: (fb.min.x + fb.max.x) / 2, y: (fb.min.y + fb.max.y) / 2, z: decalZ, w: Math.max(size, fw * 0.9), h: size } : null,
+let G = null;
+function geos() {
+  if (G) return G;
+  const r = 0.16 * U;
+  const blk = (w, h, d, rr = r) => K.rbox(w * U, h * U, d * U, rr, 2, 10);
+  const ball = (rad, x, y, z, sx = 1, sy = 1, sz = 1) => [new THREE.SphereGeometry(rad * U, 12, 8), K.T(x * U, y * U, z * U, 0, 0, 0, sx, sy, sz)];
+  G = {
+    leg: blk(1, 1.72, 1).translate(0, -0.86 * U, 0),
+    shoe: blk(1.02, 0.34, 1.12, 0.12 * U).translate(0, -1.83 * U, 0.05 * U),
+    torso: blk(2, 2, 1).translate(0, 1 * U, 0),
+    belt: blk(2.04, 0.22, 1.04, 0.06 * U).translate(0, 0.14 * U, 0),
+    collar: blk(1.0, 0.16, 1.04, 0.06 * U).translate(0, 1.95 * U, 0),
+    sleeve: blk(0.8, 1.04, 1.04).translate(-0.42 * U, 0, 0),
+    arm: blk(1.3, 0.96, 0.96).translate(-1.3 * U, 0, 0),
+    head: blk(1.25, 1.2, 1.2, 0.3 * U).translate(0, 0.62 * U, 0),
+    face: new THREE.PlaneGeometry(1.1 * U, 1.0 * U).translate(0, 0.58 * U, 0.601 * U + 0.002),
+    // hair and face pieces, one per style (head space: the head block is 1.25 wide, 1.2 tall and deep, from y 0.02)
+    hair: {
+      curly: K.merge([[-0.42, 0.24], [0, 0.32], [0.42, 0.24], [-0.24, -0.2], [0.24, -0.2], [-0.5, -0.2], [0.5, -0.2]].map(([x, z]) => ball(0.3, x, 1.22, z))
+        .concat([[blk(1.32, 0.5, 1.0, 0.18 * U), K.T(0, 0.95 * U, -0.16 * U)]])),
+      beard: K.merge([[blk(1.3, 0.22, 1.26, 0.1 * U), K.T(0, 1.13 * U, 0)], [blk(1.1, 0.5, 0.2, 0.08 * U), K.T(0, 0.12 * U, 0.6 * U)],
+        [blk(0.18, 0.5, 0.9, 0.06 * U), K.T(0.6 * U, 0.3 * U, 0.15 * U)], [blk(0.18, 0.5, 0.9, 0.06 * U), K.T(-0.6 * U, 0.3 * U, 0.15 * U)]]),
+      spiky: K.merge([[blk(1.3, 0.2, 1.26, 0.08 * U), K.T(0, 1.14 * U, 0)]].concat([-0.4, 0, 0.4].flatMap(x => [0.3, -0.25].map(z =>
+        [new THREE.ConeGeometry(0.22 * U, 0.55 * U, 4), K.T(x * U, 1.48 * U, z * U, z > 0 ? 0.35 : -0.25, 0.78, x * -0.5)])))),
+      specs: K.merge([[blk(1.3, 0.2, 1.26, 0.08 * U), K.T(0, 1.13 * U, -0.02 * U)]]),
+      buzz: K.merge([[blk(1.29, 0.12, 1.25, 0.05 * U), K.T(0, 1.12 * U, 0)]]),
+      buns: K.merge([[blk(1.32, 0.24, 1.28, 0.1 * U), K.T(0, 1.12 * U, 0)], ball(0.3, -0.42, 1.45, -0.1), ball(0.3, 0.42, 1.45, -0.1)]),
+      beanie: K.merge([[blk(1.36, 0.42, 1.34, 0.16 * U), K.T(0, 1.06 * U, 0)], ball(0.16, 0, 1.56, 0)]),
+      bob: K.merge([[blk(1.34, 0.3, 1.3, 0.1 * U), K.T(0, 1.1 * U, 0)], [blk(0.2, 0.95, 1.2, 0.08 * U), K.T(0.66 * U, 0.55 * U, -0.05 * U)],
+        [blk(0.2, 0.95, 1.2, 0.08 * U), K.T(-0.66 * U, 0.55 * U, -0.05 * U)], [blk(1.3, 1.0, 0.22, 0.08 * U), K.T(0, 0.55 * U, -0.62 * U)]]),
+      tied: K.merge([[blk(1.3, 0.24, 1.26, 0.1 * U), K.T(0, 1.12 * U, 0)], [blk(1.3, 0.6, 0.18, 0.08 * U), K.T(0, 0.75 * U, -0.62 * U)],
+        [blk(0.34, 0.9, 0.34, 0.14 * U), K.T(0, 0.55 * U, -0.86 * U, -0.35, 0, 0)]]),
+      bunches: K.merge([[blk(1.3, 0.24, 1.26, 0.1 * U), K.T(0, 1.12 * U, 0)], ball(0.26, 0.82, 0.75, -0.1, 1, 1.4, 1), ball(0.26, -0.82, 0.75, -0.1, 1, 1.4, 1)]),
+    },
+    glasses: K.merge([[blk(0.44, 0.3, 0.08, 0.06 * U), K.T(-0.27 * U, 0.72 * U, 0.63 * U)], [blk(0.44, 0.3, 0.08, 0.06 * U), K.T(0.27 * U, 0.72 * U, 0.63 * U)],
+      [blk(0.16, 0.06, 0.06, 0.02 * U), K.T(0, 0.75 * U, 0.63 * U)]]),
   };
+  return G;
 }
 
-// The palette repainted in the player's colours (shaded like the original square), one per model and look.
-const atlases = new Map();
-function paintAtlas(model, look) {
-  const key = model.file + look.body + look.accent + look.skin;
-  if (atlases.has(key)) { const a = atlases.get(key); a.users++; return a; }
-  const N = 256, c = document.createElement("canvas");
-  c.width = c.height = N;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  g.drawImage(model.atlas, 0, 0, N, N);
-  const cw = N / 16, ch = N / 4;
-  const paint = (s, hex) => {
-    if (s == null) return;
-    const x = (s % 16) * cw, y = Math.floor(s / 16) * ch;
-    const d = g.getImageData(x, y, cw, ch), px = d.data;
-    let sum = 0;
-    for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
-    const mean = Math.max(1, sum / (px.length / 4));
-    const col = new THREE.Color(hex);
-    const r = col.r * 255, gg = col.g * 255, b = col.b * 255;
-    for (let i = 0; i < px.length; i += 4) {
-      const k = 0.55 + 0.45 * ((px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / mean);   // keep the shading, softly
-      px[i] = Math.min(255, r * k); px[i + 1] = Math.min(255, gg * k); px[i + 2] = Math.min(255, b * k);
-    }
-    g.putImageData(d, x, y);
+// faces: drawn on a see-through square stuck to the front of the head (eyes, mouth, brows, blush), shared per kind
+const faceMats = new Map();
+function faceMat(face, style) {
+  const kind = face + (style === "beard" ? "|b" : "");
+  if (faceMats.has(kind)) return faceMats.get(kind);
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#1c1c24"; g.strokeStyle = "#1c1c24"; g.lineCap = "round"; g.lineWidth = 7;
+  const eye = (x, y, k) => {
+    g.beginPath();
+    if (k === "closed") { g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.stroke(); return; }
+    if (k === "wink") { g.moveTo(x - 9, y + 2); g.quadraticCurveTo(x, y - 8, x + 9, y + 2); g.stroke(); return; }
+    g.ellipse(x, y, 7, 11, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x + 2, y - 4, 2.6, 0, 7); g.fill(); g.fillStyle = "#1c1c24";
   };
-  paint(model.info.skin, look.skin);
-  paint(model.info.body, look.body);
-  paint(model.info.accent, look.accent);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.flipY = false;
-  tex.anisotropy = 2;
-  const mtl = selfLit(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.04 }), tex);
-  const a = { key, mtl, tex, users: 1 };
-  atlases.set(key, a);
-  return a;
-}
-function dropAtlas(a) {
-  if (!a || --a.users > 0) return;
-  atlases.delete(a.key); a.tex.dispose(); a.mtl.dispose();
+  if (face === "cool") {
+    g.fillStyle = "#11121a"; g.beginPath(); g.roundRect(20, 36, 38, 24, 8); g.roundRect(70, 36, 38, 24, 8); g.fill(); g.fillRect(52, 40, 24, 6);
+    g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(26, 40, 12, 4); g.fillRect(76, 40, 12, 4); g.fillStyle = "#1c1c24";
+  } else if (face === "sleepy") { eye(41, 50, "closed"); eye(87, 50, "closed"); }
+  else if (face === "wink") { eye(41, 48); eye(87, 50, "wink"); }
+  else { eye(41, 48); eye(87, 48); }
+  if (face === "angry") { g.beginPath(); g.moveTo(26, 26); g.lineTo(52, 34); g.moveTo(102, 26); g.lineTo(76, 34); g.stroke(); }
+  if (style !== "beard") {
+    g.fillStyle = "rgba(255,110,110,.28)"; g.beginPath(); g.ellipse(22, 72, 10, 6, 0, 0, 7); g.ellipse(106, 72, 10, 6, 0, 0, 7); g.fill(); g.fillStyle = "#1c1c24";
+  }
+  const my = style === "beard" ? -10 : 0;
+  g.beginPath();
+  if (face === "grin") { g.moveTo(38, 76 + my); g.quadraticCurveTo(64, 108 + my, 90, 76 + my); g.closePath(); g.fill(); g.fillStyle = "#fff"; g.fillRect(46, 77 + my, 36, 6); }
+  else if (face === "angry") { g.moveTo(44, 94 + my); g.quadraticCurveTo(64, 80 + my, 84, 94 + my); g.stroke(); }
+  else if (face === "sleepy") { g.ellipse(64, 88 + my, 7, 9, 0, 0, Math.PI * 2); g.fill(); }
+  else { g.moveTo(42, 78 + my); g.quadraticCurveTo(64, 98 + my, 86, 78 + my); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  faceMats.set(kind, m);
+  return m;
 }
 
-// ---- The old block person (stands in if the model can't load) -------------------------------------------------------------
 function blockPerson(look) {
-  const b = new THREE.Group();
-  const body = mat(look.body), accent = mat(look.accent), skin = mat(look.skin), dark = mat("#2b2b38");
-  const mesh = (geo, m, x, y, z, parent = b) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-  const limb = (len, r) => new THREE.CapsuleGeometry(r, len, 2, 6).translate(0, -len / 2 - r * 0.2, 0);
-  const legs = [-0.14, 0.14].map(x => {
-    const hip = new THREE.Group(); hip.position.set(x, 0.78, 0); b.add(hip);
-    mesh(limb(0.5, 0.11), dark, 0, 0, 0, hip);
-    mesh(new THREE.BoxGeometry(0.22, 0.12, 0.3), mat("#f4f1ea"), 0, -0.71, 0.04, hip);
-    return hip;
-  });
-  const torso = new THREE.Group(); torso.position.y = 0.78; b.add(torso);
-  mesh(new THREE.CylinderGeometry(0.34, 0.27, 0.62, 7), body, 0, 0.31, 0, torso);
-  mesh(new THREE.BoxGeometry(0.2, 0.2, 0.04), accent, 0, 0.36, 0.3, torso).rotation.x = -0.12;
-  const arms = [-1, 1].map(side => {
-    const sh = new THREE.Group(); sh.position.set(side * 0.42, 0.54, 0); torso.add(sh);
-    mesh(limb(0.42, 0.095), body, 0, 0, 0, sh);
-    mesh(new THREE.IcosahedronGeometry(0.1, 0), skin, 0, -0.62, 0, sh);
-    return sh;
-  });
-  const head = new THREE.Group(); head.position.y = 0.66; torso.add(head);
-  const faceTex = faceTexture(look.skin, look.face === "natural" ? "smile" : look.face);
-  const faceMat = selfLit(new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 }), faceTex);
-  const hm = mesh(new THREE.BoxGeometry(0.54, 0.5, 0.5), [skin, skin, skin, skin, faceMat, skin], 0, 0.25, 0, head);
-  hm.userData.ownMat = faceMat;
-  const hat = hatMesh(look.hat, look.accent, look.body);
-  hat.position.y = 0.5;
-  head.add(hat);
-  return { root: b, legs, arms, torso, head };
+  const g = geos();
+  const shirt = plastic(look.body), skin = plastic(look.skin), pants = plastic(look.accent, 0.12), dark = plastic("#23262e", 0.1);
+  const trim = plastic(shade(look.body, 0.62), 0.12);
+  const mesh = (geo, m, parent) => { const o = new THREE.Mesh(geo, m); o.castShadow = Avatar.shadows; o.userData.shared = true; parent.add(o); return o; };
+  const root = new THREE.Group(); root.name = "root";
+  const body = new THREE.Group(); body.scale.setScalar(SCALE); root.add(body);
+  const legs = {};
+  for (const [name, x] of [["leg-left", 0.5], ["leg-right", -0.5]]) {
+    const j = new THREE.Group(); j.name = name; j.position.set(x * U, 2 * U, 0); body.add(j);
+    mesh(g.leg, pants, j); mesh(g.shoe, dark, j);
+    legs[name] = j;
+  }
+  const torso = new THREE.Group(); torso.name = "torso"; torso.position.set(0, 2 * U, 0); body.add(torso);
+  mesh(g.torso, shirt, torso); mesh(g.belt, dark, torso); mesh(g.collar, trim, torso);
+  const arms = {};
+  for (const [name, x, sgn] of [["arm-left", 1, -1], ["arm-right", -1, 1]]) {
+    const j = new THREE.Group(); j.name = name; j.position.set(x * 1.5 * U, 1.72 * U, 0); torso.add(j);
+    const holder = new THREE.Group(); holder.scale.x = sgn; j.add(holder);
+    mesh(g.sleeve, shirt, holder); mesh(g.arm, skin, holder);
+    j.rotation.z = sgn * Math.PI / 2;          // hang down
+    arms[name] = j;
+  }
+  const head = new THREE.Group(); head.name = "head"; head.position.set(0, 2 * U, 0); torso.add(head);
+  mesh(g.head, skin, head);
+  const face = new THREE.Mesh(g.face, faceMat(look.face === "natural" ? "smile" : look.face, look.style));
+  face.userData.shared = true; face.userData.noShadow = true; head.add(face);
+  const hairCol = look.style === "beanie" ? look.accent : HAIR;
+  if (g.hair[look.style]) mesh(g.hair[look.style], plastic(hairCol, 0.1), head);
+  if (look.style === "specs") mesh(g.glasses, dark, head);
+  // the hat sits on the top of the head (hats were made for a head about 0.54 m wide; this one is ~0.41)
+  if (look.hat && look.hat !== "none") {
+    const hat = hatMesh(look.hat, look.accent, look.body);
+    const top = look.style === "beanie" ? 1.5 : look.style === "curly" || look.style === "buns" ? 1.42 : 1.25;
+    hat.position.y = top * U;
+    hat.scale.setScalar(0.85 / SCALE);
+    head.add(hat);
+  }
+  const bones = { root, torso, head, "arm-left": arms["arm-left"], "arm-right": arms["arm-right"], "leg-left": legs["leg-left"], "leg-right": legs["leg-right"] };
+  return { root, bones };
 }
 
 // ---- Avatar -------------------------------------------------------------------------------------------------------------------
-const CLIPS = ["idle", "walk", "sprint", "jump", "fall", "sit", "crouch", "emote-yes", "interact-right"];
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const ease = (a, b, k) => a + (b - a) * k;
 
 export class Avatar {
   /** Whether people cast real shadows (the graphics setting turns this off where shadows aren't redrawn often). */
@@ -420,17 +357,7 @@ export class Avatar {
     if (key === this.lookKey) return;
     this.lookKey = key;
     this.look = look;
-    const token = this.loading = {};
-    const style = STYLES.find(s => s.id === look.style) || STYLES[0];
-    loadModel(style.file).then(m => {
-      if (this.loading !== token || this.disposed) return;
-      this.useModel({ ...m, file: style.file }, look);
-    }).catch(e => {
-      if (this.loading !== token || this.disposed) return;
-      console.warn("Hangout: character model", style.file, e);
-      this.useBlocks(look);
-    });
-    if (!this.body) this.useBlocks(look);           // something to see straight away; the model replaces it
+    this.useBlocks(look);
   }
 
   clearBody() {
@@ -440,67 +367,22 @@ export class Avatar {
       if (o.userData.ownMat) { o.userData.ownMat.map?.dispose(); o.userData.ownMat.dispose(); }
       if (o.isMesh && !o.isSkinnedMesh && o.geometry && !o.userData.shared) o.geometry.dispose();
     });
-    dropAtlas(this.atlas); this.atlas = null;
     if (this.mixer) { this.mixer.stopAllAction(); this.mixer = null; }
     this.body = null; this.blocks = null; this.bones = null; this.actions = null;
   }
 
   useBlocks(look) {
     this.clearBody();
-    this.blocks = blockPerson(look);
-    this.body = this.blocks.root;
-    this.rig.add(this.body);
-    this.headY = 2.0;
-  }
-
-  useModel(m, look) {
-    this.clearBody();
-    const o = cloneSkinned(m.scene);
-    const info = m.info;
-    const scale = HEIGHT / Math.max(0.2, info.height);
-    o.scale.setScalar(scale);
-    this.atlas = paintAtlas(m, look);
-    o.traverse(x => {
-      if (x.isMesh) { x.material = this.atlas.mtl; x.castShadow = Avatar.shadows; x.receiveShadow = false; x.frustumCulled = false; }
-    });
-    const bones = this.bones = {};
-    for (const n of ["root", "torso", "head", "arm-left", "arm-right", "leg-left", "leg-right"]) bones[n] = o.getObjectByName(n);
+    const p = blockPerson(look);
+    this.body = p.root;
+    this.blocks = p;                 // update() animates "blocks" bodies through animateBlocks()
+    this.bones = p.bones;
     this.rest = {};
-    for (const [n, b] of Object.entries(bones)) if (b) this.rest[n] = b.quaternion.clone();
-    // a drawn face (unless the character keeps its own)
-    const head = bones.head;
-    if (look.face !== "natural" && info.face) {
-      const F = info.face;
-      const ft = faceTexture(look.skin, look.face);
-      const fm = selfLit(new THREE.MeshStandardMaterial({ map: ft, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }), ft);
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(F.w, F.h), fm);
-      plane.position.set(F.x, F.y, F.z);
-      plane.userData.ownMat = fm;
-      head.add(plane);
-    }
-    // a hat on top (hair included)
-    if (look.hat !== "none") {
-      const hat = hatMesh(look.hat, look.accent, look.body);
-      const k = info.headW / 0.6;
-      hat.scale.setScalar(k);
-      hat.position.set(info.headCx, info.headTop - 0.02 * k, info.headCz);
-      hat.traverse(x => { if (x.isMesh) x.castShadow = Avatar.shadows; });
-      head.add(hat);
-    }
-    this.mixer = new THREE.AnimationMixer(o);
-    this.actions = {};
-    for (const n of CLIPS) {
-      const clip = m.clips.get(n);
-      if (!clip) continue;
-      const a = this.mixer.clipAction(clip);
-      a.enabled = true; a.setEffectiveWeight(n === "idle" ? 1 : 0); a.play();
-      if (n === "jump" || n === "fall" || n === "sit" || n === "crouch") a.setLoop(THREE.LoopRepeat);
-      this.actions[n] = { a, w: n === "idle" ? 1 : 0 };
-    }
-    this.body = o;
-    this.rig.add(o);
+    for (const [n, b] of Object.entries(p.bones)) this.rest[n] = b.quaternion.clone();
+    this.rig.add(p.root);
     this.headY = HEIGHT;
-    this.tag.position.y = HEIGHT + 0.55;
+    this.tag.position.y = HEIGHT + 0.42;
+    this.pose = { air: 0, crouch: 0, breathe: Math.random() * 6 };
   }
 
   setName(name) {
@@ -543,9 +425,9 @@ export class Avatar {
   /** How far to raise the body while sitting: the models' sit pose drops the hips about 0.22 m below the feet, so lift
    *  them onto the floor, or onto a seat seatH high. Follows the sit clip as it blends in. */
   sitLift(seatH) {
-    if (this.mixer) { const w = this.actions?.sit?.w || 0; return w > 0.001 ? (SIT_DROP + seatH) * w : 0; }
-    if (this.blocks && this.emote === "sit") return Math.max(0, seatH - 0.36);
-    return 0;
+    // the legs swing forward at the hips (0.65 m up), so the seat of the trousers is 0.49 m off the floor: lower it onto
+    // the floor, or onto a seat seatH high
+    return this.emote === "sit" ? seatH - 0.49 : 0;
   }
 
   /** moving: how fast (0 still, 1 walking, about 1.6 sprinting). hop: height off the ground.
@@ -567,8 +449,8 @@ export class Avatar {
     }
     this.lastF = f;
     if (this.emote) { this.emoteT += dt; if (this.emoteT > EMOTES[this.emote]) this.emote = null; }
-    if (this.mixer) this.animateModel(dt, m, air, st);
-    else if (this.blocks) this.animateBlocks(dt, m);
+    this.st = st; this.hop = hop;
+    if (this.blocks) this.animateBlocks(dt, m);
     const sq = this.squash, sy = 1 - sq * 0.16 + (air && (st.vy ?? 0) > 1 ? 0.05 : 0), sxz = 1 + sq * 0.12;
     this.rig.scale.set(sxz, sy, sxz);
     this.rig.position.y = hop + this.sitLift(st.seatH || 0);
@@ -585,57 +467,64 @@ export class Avatar {
     }
   }
 
-  animateModel(dt, m, air, st) {
-    const e = this.emote;
-    let want = "idle", speed = 1;
-    if (e === "sit") want = "sit";
-    else if (air || e === "jump") want = (st.vy ?? 1) > 0.5 || e === "jump" ? "jump" : "fall";
-    else if (st.crouch) { want = m > 0.08 ? "walk" : "crouch"; speed = 0.7; }
-    else if (m > 1.25) { want = "sprint"; speed = 0.8 + m * 0.2; }
-    else if (m > 0.08) { want = "walk"; speed = 0.6 + m * 0.55; }
-    else if (e === "laugh" || e === "gg") want = "emote-yes";
-    else if (e === "point") want = "interact-right";
-    const A = this.actions;
-    if (!A[want]) want = "idle";
-    const k = Math.min(1, dt * (air ? 16 : 10));
-    for (const [n, x] of Object.entries(A)) {
-      x.w += ((n === want ? 1 : 0) - x.w) * k;
-      x.a.setEffectiveWeight(x.w);
-      x.a.timeScale = n === want ? speed : 1;
-    }
-    this.mixer.update(dt);
-    // layered on top of the clips
-    const B = this.bones, t = performance.now() / 1000, k2 = this.emoteT;
-    const turn = (bone, x, y, z) => { if (!bone) return; _q.setFromEuler(_e.set(x, y, z)); bone.quaternion.multiply(_q); };
-    if (e === "wave") turn(B["arm-right"], 0, 0, -2.5 + Math.sin(k2 * 14) * 0.35);
-    else if (e === "cheer") { turn(B["arm-right"], 0, 0, -2.6); turn(B["arm-left"], 0, 0, 2.6); this.rig.position.y += Math.abs(Math.sin(k2 * 9)) * 0.2; }
-    else if (e === "gg") { turn(B["arm-right"], -2.6, 0, 0); turn(B["arm-left"], -2.6, 0, 0); }
-    else if (e === "point") turn(B["arm-right"], -1.45, 0, 0);
-    else if (e === "laugh") { turn(B.torso, -0.2 + Math.sin(k2 * 26) * 0.06, 0, 0); turn(B.head, -0.25, 0, 0); }
-    else if (e === "dance") {
-      const s = Math.sin(k2 * 8);
-      turn(B.torso, 0, Math.sin(k2 * 4) * 0.5, s * 0.12);
-      turn(B["arm-right"], 0, 0, -1.4 + s * 0.9); turn(B["arm-left"], 0, 0, 1.4 + s * 0.9);
-      turn(B["leg-left"], Math.max(0, s) * -0.6, 0, 0); turn(B["leg-right"], Math.max(0, -s) * -0.6, 0, 0);
-    }
-    if (this.speaking > 0.1 && !e) turn(B.head, Math.sin(t * 9) * 0.05 * this.speaking, 0, 0);
-    if (e === "cheer" || e === "dance") this.rig.position.y += Math.abs(Math.sin(k2 * 8)) * 0.08;
-  }
-
   animateBlocks(dt, m) {
-    const { legs: [LL, RL], arms: [L, R], torso, head } = this.blocks;
-    this.phase += dt * (5 + m * 4) * Math.min(1, m * 1.5 + 0.0001);
-    const swing = Math.sin(this.phase) * 0.75 * Math.min(1, m);
-    L.rotation.set(swing, 0, -0.08); R.rotation.set(-swing, 0, 0.08);
-    LL.rotation.set(-swing, 0, 0); RL.rotation.set(swing, 0, 0);
-    head.rotation.set(0, 0, 0);
-    torso.rotation.set(m * 0.08, 0, 0);
-    this.blocks.root.position.y = Math.abs(Math.sin(this.phase)) * 0.06 * Math.min(1, m);
-    const e = this.emote, k = this.emoteT;
-    if (e === "wave") R.rotation.set(0, 0, 2.6 + Math.sin(k * 14) * 0.35);
-    else if (e === "cheer" || e === "gg") { L.rotation.set(0, 0, -2.7); R.rotation.set(0, 0, 2.7); }
-    else if (e === "point") R.rotation.set(-1.55, 0, 0);
-    else if (e === "sit") { LL.rotation.set(-1.45, 0, 0.08); RL.rotation.set(-1.45, 0, -0.08); this.blocks.root.position.y = -0.42; }
+    const B = this.bones, R = this.rest, st = this.st || {}, P = this.pose;
+    if (!B || !R) return;
+    for (const [n, q] of Object.entries(R)) B[n].quaternion.copy(q);
+    B.root.position.y = 0;
+    const air = st.air ?? (this.hop || 0) > 0.04;
+    const k = Math.min(1, dt * 12);
+    P.air = ease(P.air, air || this.emote === "jump" ? 1 : 0, k);
+    P.crouch = ease(P.crouch, st.crouch ? 1 : 0, k);
+    // a stiff, even swing: legs and arms pivot at hip and shoulder, opposite each other (faster and wider sprinting)
+    this.phase += dt * (6 + m * 3.5) * (m > 0.02 ? 1 : 0);
+    const amp = Math.min(1.25, m) * (0.85 - P.crouch * 0.35) * (1 - P.air);
+    const s = Math.sin(this.phase) * amp;
+    P.breathe += dt;
+    const turn = (bone, x, y, z) => { if (!bone || (!x && !y && !z)) return; _q.setFromEuler(_e.set(x, y, z)); bone.quaternion.premultiply(_q); };
+    turn(B["leg-left"], s, 0, 0);
+    turn(B["leg-right"], -s, 0, 0);
+    turn(B["arm-left"], -s * 0.9, 0, 0);
+    turn(B["arm-right"], s * 0.9, 0, 0);
+    if (m > 1.2) turn(B.torso, 0.12 * Math.min(1, m - 1.2) * 2, 0, 0);       // sprinting: lean in
+    // jumping/falling: both arms up over the head, legs apart a little
+    if (P.air > 0.01) {
+      turn(B["arm-left"], -2.9 * P.air, 0, 0);
+      turn(B["arm-right"], -2.9 * P.air, 0, 0);
+      turn(B["leg-left"], -0.25 * P.air, 0, 0);
+      turn(B["leg-right"], 0.15 * P.air, 0, 0);
+    }
+    // crouching: lean in, knees forward, arms held out a touch
+    if (P.crouch > 0.01) {
+      turn(B.torso, 0.22 * P.crouch, 0, 0);
+      turn(B["arm-left"], -0.35 * P.crouch, 0, 0.12 * P.crouch);
+      turn(B["arm-right"], -0.35 * P.crouch, 0, -0.12 * P.crouch);
+      B.root.position.y -= 0.08 * P.crouch;
+    }
+    // idle breathing and a slight bob in the walk
+    const idle = Math.max(0, 1 - m * 3);
+    turn(B["arm-left"], 0, 0, 0.04 * idle * (1 + Math.sin(P.breathe * 2) * 0.5));
+    turn(B["arm-right"], 0, 0, -0.04 * idle * (1 + Math.sin(P.breathe * 2) * 0.5));
+    turn(B.head, Math.sin(P.breathe * 1.3) * 0.03 * idle, 0, 0);
+    B.root.position.y += Math.abs(Math.sin(this.phase)) * 0.05 * Math.min(1, amp);
+    if (this.speaking > 0.1 && !this.emote) turn(B.head, Math.sin(performance.now() / 110) * 0.06 * this.speaking, 0, 0);
+    // emotes
+    const e = this.emote, t = this.emoteT;
+    if (e === "wave") turn(B["arm-right"], 0, 0, -2.6 - Math.sin(t * 14) * 0.35);
+    else if (e === "cheer") { turn(B["arm-right"], 0, 0, -2.7); turn(B["arm-left"], 0, 0, 2.7); B.root.position.y += Math.abs(Math.sin(t * 9)) * 0.18; }
+    else if (e === "gg") { turn(B["arm-right"], -2.7, 0, 0); turn(B["arm-left"], -2.7, 0, 0); }
+    else if (e === "point") turn(B["arm-right"], -1.5, 0, 0);
+    else if (e === "laugh") { turn(B.torso, -0.18 + Math.sin(t * 26) * 0.06, 0, 0); turn(B.head, -0.25, 0, 0); }
+    else if (e === "dance") {
+      const d = Math.sin(t * 8);
+      turn(B.torso, 0, Math.sin(t * 4) * 0.4, d * 0.1);
+      turn(B["arm-right"], 0, 0, -1.3 - d * 0.8); turn(B["arm-left"], 0, 0, 1.3 - d * 0.8);
+      turn(B["leg-left"], Math.max(0, d) * -0.6, 0, 0); turn(B["leg-right"], Math.max(0, -d) * -0.6, 0, 0);
+      B.root.position.y += Math.abs(d) * 0.06;
+    } else if (e === "sit") {
+      turn(B["leg-left"], -1.5, 0, 0); turn(B["leg-right"], -1.5, 0, 0);
+      turn(B["arm-left"], -0.5, 0, 0); turn(B["arm-right"], -0.5, 0, 0);     // hands on the knees
+    }
   }
 
   dispose() {

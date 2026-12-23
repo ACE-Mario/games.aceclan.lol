@@ -5,7 +5,7 @@
 // makeCreature(THREE, token) returns { group, avatar (or null), kind, height, setMoving(m, dt), dispose() }.
 // Everything stands on y = 0 and faces +z. A square is 2 m across; size 2 tokens are twice as big.
 
-import { Avatar } from "../../avatar.js?v=20261206a";
+import { Avatar } from "../../avatar.js?v=20261223ss2";
 
 // name -> kind (first match wins). Kinds with "look" are Hangout characters; the rest are built below.
 const KINDS = [

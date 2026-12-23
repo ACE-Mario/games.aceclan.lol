@@ -10,7 +10,7 @@
 // The plaques focus on change over time, so they don't repeat the Trophy Room's single-game records and leaderboard.
 // Data: /api/hangout/lookup/history (server/history_hall.py), built from the clan stats API on the clan PC.
 
-import { batch, parquet, nameBoard, bench, pendant, sconce } from "./_clubhouse.js?v=20261211cf";
+import { batch, BRASS, parquet, nameBoard, bench, pendant, sconce } from "./_clubhouse.js?v=20261223r";
 
 const W = 9;               // corridor width
 const H = 5.4;             // ceiling
@@ -75,7 +75,7 @@ function stub(kit, data) {
   const msg = data.building ? "Gathering the clan's history…\nThe hall opens by itself in a moment"
     : data.error ? `${data.error}\nThe History Hall needs the clan stats server on the clan PC`
       : "No League history saved yet";
-  kit.neon({ text: "HISTORY HALL", color: "#ffd43b", x: 0, y: 4.1, z: -D / 2 + 0.25, w: 7, h: 1.1, size: 140 });
+  kit.text({ text: "HISTORY HALL", color: "#e9c46a", x: 0, y: 4.1, z: -D / 2 + 0.06, w: 7, h: 1.1, size: 140, px: 1024, lit: true });
   kit.text({ text: msg, size: 46, w: 7.5, h: 1.3, x: 0, y: 2.4, z: -D / 2 + 0.25, color: "#ffe8c4", bg: "rgba(20,14,8,.85)", px: 1100 });
   // the exporter waits while this is set, so a "Gathering…" stub never ends up in Roblox or Minecraft
   if (EXPORT) window.__aceRoomWaiting = { room: "history", why: data.building ? "building" : data.error ? data.error : "empty" };
@@ -149,12 +149,12 @@ function hall(kit, data) {
   // ---- Shell ----
   kit.sky("#0d0b10", [26, 80]);
   kit.room({ w: W, d: L, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, L, "walnut"), roughness: 0.8 }),
-    wallMaterial: new THREE.MeshStandardMaterial({ map: wallTex(THREE, L), roughness: 0.95 }), ceiling: "#2a1f17", shine: 0.08 });   // no kit trim: the panelling has its own skirting (two in one spot flickered)
+    wallMaterial: new THREE.MeshStandardMaterial({ map: wallTex(THREE, L), roughness: 0.95 }), ceiling: "#2a1f17", shine: 0 });   // no kit trim: the panelling has its own skirting (two in one spot flickered)
   const B = batch(kit), Bn = batch(kit, { cast: false });
-  kit.light({ type: "hemi", color: "#ffeacc", ground: "#25190f", intensity: 1.15 });
-  kit.light({ type: "ambient", color: "#ffffff", intensity: 0.25 });
+  kit.light({ type: "hemi", color: "#ffeacc", ground: "#25190f", intensity: 0.95 });
+  kit.light({ type: "ambient", color: "#ffffff", intensity: 0.15 });
   kit.light({ type: "sun", color: "#ffe2b0", intensity: 0.6, x: 2, y: 20, z: zDoor - 6, target: [0, 0, zDoor - 12], shadow: false });
-  kit.light({ type: "point", color: "#ffd27a", intensity: 10, distance: 14, x: 0, y: 4.6, z: zDoor - 4, important: true });
+  kit.lamp({ color: "#ffd27a", intensity: 10, distance: 14, x: 0, y: 4.6, z: zDoor - 4 });
   kit.music("trophies");
   const out = kit.engine.hasArea("hallway") ? "hallway" : "lounge";
   kit.door({ to: out, id: "history.main", x: 0, z: zDoor, facing: Math.PI, color: "#ffd43b" });
@@ -238,7 +238,7 @@ function hall(kit, data) {
       kit.text({ text: t[0] + t.slice(1).toLowerCase(), size: 44, w: 1.2, h: 0.22, x: W / 2 - 0.05, y: y + 0.13, z: lpEdge + 0.8, ry: -Math.PI / 2, color: "#e9c46a", px: 300 });
     }
     // the moment LP tracking starts: a gold post on the right wall
-    kit.box({ x: W / 2 - 0.08, z: lpEdge, y: RIB.lo - 0.35, w: 0.12, d: 0.12, h: RIB.hi - RIB.lo + 0.7, material: kit.glow("#ffd43b", 1.4), shadow: false });
+    kit.rbox({ x: W / 2 - 0.1, z: lpEdge, y: RIB.lo - 0.35, w: 0.16, d: 0.16, h: RIB.hi - RIB.lo + 0.7, r: 0.05, ...BRASS, shadow: false });
     kit.text({ text: `← LP from ${fmtDate(lpStart)}`, size: 44, w: 2.4, h: 0.3, x: W / 2 - 0.06, y: RIB.hi + 0.42, z: lpEdge + 1.3, ry: -Math.PI / 2, color: "#ffd43b", px: 512 });
   }
   // wall headings at the start and after each gate
@@ -260,12 +260,12 @@ function hall(kit, data) {
   const zEnd = -L / 2;
   nameBoard(kit, Bn, { x: 0, y: 4.2, z: zEnd, facing: 0, text: "THE BEGINNING", w: 5, h: 0.8, size: 130 });
   kit.text({ text: `Every saved game starts here: ${MONTHS[months[months.length - 1].m - 1]} ${months[months.length - 1].y}`, size: 40, w: 6, h: 0.4, x: 0, y: 3.45, z: zEnd + 0.04, color: "#e9c88a", px: 1000, lit: true });
-  kit.light({ type: "point", color: "#ffcf8f", intensity: 5, distance: 9, x: 0, y: 4, z: zEnd + 2 });
+  kit.lamp({ color: "#ffcf8f", intensity: 5, distance: 9, x: 0, y: 4, z: zEnd + 2 });
   for (const x of [-2.9, 2.9]) sconce(kit, Bn, { x, y: 3.6, z: zEnd + 0.02, facing: 0 });
   kiosk(kit, 0, zEnd + 2.2, "Back to now", () => kit.teleport({ x: 0, z: zDoor - 3, facing: Math.PI }), 0, { teleport: { p: [0, 0, +(zDoor - 3).toFixed(3)], yaw: Math.PI } });
 
   // ---- Down the middle: a hanging lantern every few metres, and benches in every other month ----
-  for (let zz = zDoor - 5; zz > zEnd + 3; zz -= 6.5) pendant(kit, Bn, { x: 0, z: zz, ceil: H, y: 3.9, r: 0.26, style: "drum", shade: "#4a3020", light: false });
+  for (let zz = zDoor - 5; zz > zEnd + 3; zz -= 6.5) pendant(kit, Bn, { x: 0, z: zz, ceil: H, y: 3.9, r: 0.3, style: "drum", shade: "#4a3020", intensity: 3, distance: 8 });   // baked: free
   bays.forEach((b, i) => {
     if (i % 2 || b.to - b.from < 5.5) return;
     bench(kit, B, { x: i % 4 ? 2.3 : -2.3, z: midOf(b), facing: Math.PI / 2, len: 2.0, label: "Sit for a while" });
@@ -343,12 +343,12 @@ function yearGate(kit, lazy, s, wz, yr, name, color, jump, jumps) {
 // more: what the use does, for the Roblox/Minecraft export (jump: a list of months to go to, teleport: one place)
 function kiosk(kit, x, z, label, onUse, facing = Math.PI, more = {}) {
   // a reading lectern: a column, a sloping top with the label on it, readable from both sides
-  kit.box({ x, z, w: 0.5, d: 0.5, h: 0.06, color: "#2a1a10", solid: true });
-  kit.box({ x, z, y: 0.06, w: 0.3, d: 0.3, h: 0.9, color: "#3a2416" });
+  kit.rbox({ x, z, w: 0.6, d: 0.6, h: 0.1, r: 0.03, color: "#2a1a10", solid: true });
+  kit.rbox({ x, z, y: 0.08, w: 0.36, d: 0.36, h: 0.9, r: 0.05, color: "#3a2416" });
   kit.block({ x, z, w: 0.6, d: 0.6, h: 1.1 });
   for (const ry of [facing + Math.PI, facing]) {
     const f = { x: Math.sin(ry), z: Math.cos(ry) };
-    const top = kit.box({ x: x + f.x * 0.14, z: z + f.z * 0.14, y: 0.98, w: 0.7, d: 0.32, h: 0.05, ry, color: "#4a2e1c" });
+    const top = kit.rbox({ x: x + f.x * 0.14, z: z + f.z * 0.14, y: 0.98, w: 0.7, d: 0.32, h: 0.05, r: 0.015, ry, color: "#4a2e1c" });
     top.rotation.x = 0; top.rotateX(0.5);
     const t = kit.text({ text: label, size: 70, w: 0.62, h: 0.24, x: x + f.x * 0.154, y: 1.032, z: z + f.z * 0.154, ry, color: "#e9c46a", bg: "rgba(26,18,12,1)", px: 420, lit: true });
     t.mesh.rotateX(-(Math.PI / 2 - 0.5));
@@ -631,9 +631,7 @@ function wallTex(THREE, L) {
   const c = document.createElement("canvas");
   c.width = 128; c.height = 256;
   const g = c.getContext("2d");
-  g.fillStyle = "#3a2422"; g.fillRect(0, 0, 128, 256);
-  g.fillStyle = "rgba(255,220,160,.05)";
-  for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 8, 256);
+  g.fillStyle = "#4a2e2a"; g.fillRect(0, 0, 128, 256);      // plain warm paint (no stripes: calm, like Senseless)
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

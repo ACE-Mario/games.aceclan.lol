@@ -13,11 +13,34 @@
 //   greenRoom(kit, ...)       sofa, mirror with bulbs, clothes rail (the mirror and rail open "Your look")
 //
 // Nothing here blinks or flashes (the person asked for that everywhere): lights only ever fade slowly.
+//
+// The look (hangout/STYLE.md, the ACE Senseless style): chunky parts with soft rounded edges (rbox), matte paint and
+// wood, one colour per part, lamps you can see with their light baked onto the room (kit.lamp), and only the things
+// that move or change colour kept out of the bake (kit.live).
 
 export const C = {
-  walnut: "#4a2c1c", walnutDark: "#2e1b12", oak: "#7a4a2c", brass: "#b8893a", velvet: "#6e1820", seat: "#7a1f2a",
-  fabric: "#43263a", ceiling: "#5a4030", bulb: "#ffd59a", plaster: "#3a2a24",
+  walnut: "#5a3622", walnutDark: "#34201a", oak: "#8a5a36", brass: "#b8893a", velvet: "#7a1e26", seat: "#8a2a30",
+  fabric: "#4a2a3c", ceiling: "#3a2a24", bulb: "#ffd59a", plaster: "#3a2a24", cream: "#e8d8bc", ink: "#1e1714",
 };
+/** Brass and other real metal: a little metal, never shiny (STYLE.md: no gloss). */
+export const METAL = { metalness: 0.35, roughness: 0.5 };
+
+/** A rounded box geometry (soft edges that catch the light) that the map export still sees as a plain box. */
+export function rbox(kit, w, h, d, r) {
+  const g = kit.pk.rbox(w, h, d, r ?? Math.min(0.06, Math.min(w, h, d) * 0.12));
+  g.userData.aceSrc = { type: "BoxGeometry", params: { width: w, height: h, depth: d } };
+  return g;
+}
+/** Keep something out of the light bake because it moves or changes colour (STYLE.md's kit.live: the kit's own
+ *  "live" name is the games server connection, AceLive, so this sets the flag the bake reads directly). */
+export const moving = o => { if (o) o.userData.live = true; return o; };
+/** A matte, smooth-shaded material (shared per colour). */
+export const matte = (kit, color, o = {}) => kit.mat(color, { flat: false, roughness: 0.78, metalness: 0, ...o });
+
+/** Many still blocks of one colour as ONE rounded, baked mesh: list of [x, y (bottom), z, w, h, d, ry]. */
+export function slabs(kit, list, color, matOpts = {}, { r, shadow = false } = {}) {
+  return kit.model({ shadow, parts: list.map(([x, y, z, w, h, d, ry = 0]) => ({ x, y, z, w, h, d, ry, r, color, matOpts: { roughness: 0.78, metalness: 0, ...matOpts } })) });
+}
 
 /** Fewer draw calls: every plain mesh under root that shares a material becomes one mesh (pictures, screens and
  *  anything marked userData.keep stay as they are). Only for things that never move relative to root. */
@@ -56,27 +79,28 @@ export function mergeStatic(kit, root) {
 }
 
 // ---- The room --------------------------------------------------------------------------------------------------------
-/** A canvas picture of floor planks (no image files needed), tiled across the floor. */
+/** A canvas picture of wide floor boards (no image files needed), tiled across the floor: big calm colour fields,
+ *  two close tones and soft seams, no grain noise (STYLE.md). */
 function planks(THREE, rx, ry) {
   const c = document.createElement("canvas");
   c.width = c.height = 512;
   const g = c.getContext("2d");
-  const rows = 8, rh = 512 / rows;
+  const rows = 4, rh = 512 / rows;
   for (let r = 0; r < rows; r++) {
-    let x = -((r * 173) % 400);
+    let x = -((r * 211) % 380);
+    let k = r;
     while (x < 512) {
-      const len = 220 + ((r * 97 + x) % 180);
-      const l = 26 + ((r * 31 + x * 7) % 9);
-      g.fillStyle = `hsl(24, 42%, ${l}%)`;
+      const len = 300 + ((r * 97 + k * 61) % 160);
+      g.fillStyle = k % 2 ? "#6a4128" : "#734730";
       g.fillRect(x, r * rh, len, rh);
-      g.fillStyle = "rgba(0,0,0,.05)";                      // a little grain
-      for (let k = 0; k < 6; k++) g.fillRect(x, r * rh + 6 + k * 10 + ((x + k) % 5), len, 2);
-      g.fillStyle = "rgba(20,8,2,.55)";
-      g.fillRect(x, r * rh, 3, rh);                          // plank ends
-      x += len;
+      g.fillStyle = "rgba(255,230,200,.05)";                 // a soft sheen along each board's top edge
+      g.fillRect(x, r * rh + 4, len, 6);
+      g.fillStyle = "rgba(30,14,6,.5)";
+      g.fillRect(x, r * rh, 3, rh);                          // board ends
+      x += len; k++;
     }
-    g.fillStyle = "rgba(20,8,2,.6)";
-    g.fillRect(0, r * rh, 512, 3);                           // seams
+    g.fillStyle = "rgba(30,14,6,.55)";
+    g.fillRect(0, r * rh, 512, 4);                           // seams
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -133,43 +157,67 @@ function drape(kit, { x0, x1, z, top, bottom, folds = 9, amp = 0.12, gather = 0,
 
 export function shell(kit, { W, D, H }) {
   const { THREE } = kit;
-  const floorMat = new THREE.MeshStandardMaterial({ map: planks(THREE, W / 5, D / 5), roughness: 0.62, metalness: 0 });
-  const r = kit.room({ w: W, d: D, h: H, floorMaterial: floorMat, wall: C.fabric, ceiling: C.ceiling, shine: 0.08 });
-  const wood = kit.mat(C.walnut, { roughness: 0.7 }), woodDark = kit.mat(C.walnutDark, { roughness: 0.75 });
-  const brass = kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 });
-  const fabric = kit.mat("#5a2a3a", { roughness: 0.95, flat: false });
+  const floorMat = new THREE.MeshStandardMaterial({ map: planks(THREE, W / 6, D / 6), roughness: 0.8, metalness: 0 });
+  const r = kit.room({ w: W, d: D, h: H, floorMaterial: floorMat, wall: C.fabric, ceiling: C.ceiling, shine: 0 });
+  const brass = matte(kit, C.brass, METAL);
   const X = W / 2, Z = D / 2;
 
-  // Wood panelling to waist height with a brass rail, all the way round (the door cuts its own gap: kit R.finish)
-  for (const [x, z, w, d] of [[0, -Z + 0.07, W, 0.14], [0, Z - 0.07, W, 0.14], [-X + 0.07, 0, 0.14, D], [X - 0.07, 0, 0.14, D]]) {
-    kit.box({ x, z, w, d, h: 1.15, material: wood, shadow: false });
-    kit.box({ x, z, y: 1.15, w: w === W ? W : 0.2, d: d === D ? D : 0.2, h: 0.06, material: brass, shadow: false });
+  // Wood panelling to waist height with a chunky brass-capped rail, all the way round (the door cuts its own gap:
+  // kit R.finish), as rounded blocks merged into one mesh per colour
+  const dado = [], rail = [];
+  for (const [x, z, w, d] of [[0, -Z + 0.09, W, 0.18], [0, Z - 0.09, W, 0.18], [-X + 0.09, 0, 0.18, D], [X - 0.09, 0, 0.18, D]]) {
+    dado.push([x, 0, z, w, 1.15, d]);
+    rail.push([x, 1.15, z, w === W ? W : 0.26, 0.09, d === D ? D : 0.26]);
   }
+  slabs(kit, dado, C.walnut);
+  slabs(kit, rail, C.brass, METAL);
   // Pilasters between tall fabric panels on the side walls and either side of the stage; a cornice under the ceiling
-  const pil = [], panels = [];
+  const pil = [], caps = [], panels = [];
   for (const side of [-1, 1]) {
-    for (let z = -12; z <= 12; z += 4) pil.push([side * (X - 0.16), 0, z, 0.32, H, 0.6]);
-    for (let z = -10; z <= 10; z += 4) panels.push([side * (X - 0.1), 1.6, z, 0.08, 6.6, 3.0]);
-    for (const x of [8.2, 12.2]) pil.push([side * x, 0, -Z + 0.16, 0.6, H, 0.32]);
-    for (const x of [4, 8, 12]) pil.push([side * x, 0, Z - 0.16, 0.6, H, 0.32]);
+    for (let z = -12; z <= 12; z += 4) { pil.push([side * (X - 0.18), 0, z, 0.36, H, 0.62]); caps.push([side * (X - 0.2), 0, z, 0.46, 0.34, 0.74]); }
+    for (let z = -10; z <= 10; z += 4) panels.push([side * (X - 0.1), 1.6, z, 0.1, 6.6, 3.0]);
+    for (const x of [8.2, 12.2]) { pil.push([side * x, 0, -Z + 0.18, 0.62, H, 0.36]); caps.push([side * x, 0, -Z + 0.2, 0.74, 0.34, 0.46]); }
+    for (const x of [4, 8, 12]) { pil.push([side * x, 0, Z - 0.18, 0.62, H, 0.36]); caps.push([side * x, 0, Z - 0.2, 0.74, 0.34, 0.46]); }
   }
-  boxes(kit, pil, wood);
-  boxes(kit, panels, fabric);
-  boxes(kit, [[0, H - 0.35, -Z + 0.12, W, 0.35, 0.24], [0, H - 0.35, Z - 0.12, W, 0.35, 0.24],
-    [-X + 0.12, H - 0.35, 0, 0.24, 0.35, D], [X - 0.12, H - 0.35, 0, 0.24, 0.35, D]], woodDark);
-  // Acoustic baffles over the audience (the rig is over the stage)
-  boxes(kit, [1.5, 3.5, 5.5, 7.5, 9.5, 11.5].map(z => [0, H - 0.55, z, W - 1, 0.5, 0.1]), woodDark);
+  slabs(kit, pil, C.walnut);
+  slabs(kit, caps, C.walnutDark);                          // a chunky plinth at the foot of each pilaster
+  slabs(kit, panels, "#5c2e40", { roughness: 0.95 });
+  slabs(kit, [[0, H - 0.4, -Z + 0.15, W, 0.4, 0.3], [0, H - 0.4, Z - 0.15, W, 0.4, 0.3],
+    [-X + 0.15, H - 0.4, 0, 0.3, 0.4, D], [X - 0.15, H - 0.4, 0, 0.3, 0.4, D]], C.walnutDark);
+  // Acoustic baffles over the audience (the rig is over the stage): soft rounded fabric pillows
+  slabs(kit, [1.5, 3.5, 5.5, 7.5, 9.5, 11.5].map(z => [0, H - 0.62, z, W - 1, 0.5, 0.22]), "#4a2a3c", { roughness: 0.95 }, { r: 0.08 });
+
+  // House lights: chunky drum pendants hanging from the baffles over the audience, and brass sconces on the side walls
+  // between the pilasters. Their light is baked (kit.lamp); only the shades glow.
+  const pend = [], pendCord = [], pendGlow = [];
+  for (const z of [4.5, 8.5]) for (const x of [-9, -3.6, 3.6, 9]) {
+    pendCord.push({ shape: "cyl", r: 0.02, h: 1.7, x, y: H - 1.7, z });
+    pend.push({ shape: "lathe", points: [[0.05, 0], [0.42, 0], [0.42, 0.04], [0.36, 0.34], [0.1, 0.4], [0.05, 0.4]], sides: 20, x, y: H - 2.1, z });
+    pendGlow.push({ shape: "cyl", r: 0.33, h: 0.04, x, y: H - 2.12, z });
+    kit.lamp({ x, y: H - 2.3, z, color: "#ffcf96", intensity: 5, distance: 9, decay: 1.6 });
+  }
+  kit.model({ shadow: false, parts: [...pend.map(p => ({ ...p, color: C.walnutDark, matOpts: { roughness: 0.7 } })),
+    ...pendCord.map(p => ({ ...p, color: C.ink })), ...pendGlow.map(p => ({ ...p, color: "#e8b070", glow: 0.75 }))] });
+  const sconce = [];
+  for (const side of [-1, 1]) for (const z of [-6, 6, 10]) {
+    const x = side * (X - 0.12);
+    sconce.push({ x, y: 5.6, z, w: 0.12, h: 0.36, d: 0.3, color: C.brass, matOpts: METAL });
+    sconce.push({ shape: "lathe", points: [[0.06, 0], [0.18, 0], [0.13, 0.3], [0.05, 0.3]], sides: 16, x: x - side * 0.2, y: 5.62, z, color: C.cream, glow: 0.9 });
+    kit.lamp({ x: x - side * 0.4, y: 5.9, z, color: "#ffc98a", intensity: 2.6, distance: 6, decay: 1.6 });
+  }
+  kit.model({ shadow: false, parts: sconce });
 
   // Red velvet: tall drapes gathered back in the two back corners, and a valance across the top of the back wall
-  const velvet = new THREE.MeshStandardMaterial({ color: C.velvet, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+  const velvet = new THREE.MeshStandardMaterial({ color: C.velvet, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   drape(kit, { x0: -X + 3.6, x1: -X + 0.1, z: -Z + 0.35, top: H - 0.4, bottom: 0, folds: 7, amp: 0.14, gather: 0.55, tieY: 2.8, mat: velvet });
   drape(kit, { x0: X - 3.6, x1: X - 0.1, z: -Z + 0.35, top: H - 0.4, bottom: 0, folds: 7, amp: 0.14, gather: 0.55, tieY: 2.8, mat: velvet });
   // (behind the LED wall's frame and the ACE STUDIO sign, so it frames them instead of covering them)
   drape(kit, { x0: -X + 0.2, x1: X - 0.2, z: -Z + 0.2, top: H - 0.36, bottom: H - 1.05, folds: 40, amp: 0.06, mat: velvet });
   // tie-backs: brass hooks with a gold rope
   for (const side of [-1, 1]) {
-    kit.box({ x: side * (X - 0.6), z: -Z + 0.5, y: 2.72, w: 0.9, h: 0.1, d: 0.14, material: brass, shadow: false });
+    kit.rbox({ x: side * (X - 0.6), z: -Z + 0.5, y: 2.7, w: 0.9, h: 0.14, d: 0.18, material: brass, shadow: false });
   }
+
   // Marquee bulbs along the bottom of the valance (steady, never chasing)
   const bulbGeo = new THREE.SphereGeometry(0.06, 10, 8);
   const bulbs = [];
@@ -196,7 +244,6 @@ export function seating(kit, { rows = 4, z0 = 6.3, dz = 1.5, rise = 0.42, xIn = 
     }
   }
   // Risers: a wood step per row (the front row is on the floor), a brass nosing, and soft aisle lights
-  const wood = kit.mat(C.walnut, { roughness: 0.72 }), brass = kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 });
   const risers = [], nose = [];
   const xMid = (xIn + xOut) / 2, xW = xOut - xIn + 1.2;
   for (const side of [-1, 1]) {
@@ -211,18 +258,20 @@ export function seating(kit, { rows = 4, z0 = 6.3, dz = 1.5, rise = 0.42, xIn = 
     // the rail at the very back
     nose.push([side * xMid, (rows - 1) * rise, z0 + (rows - 1) * dz + 1.6, xW, 0.95, 0.06]);
   }
-  boxes(kit, risers, wood, { shadow: false });
-  boxes(kit, nose, brass);
+  slabs(kit, risers, C.walnut, {}, { r: 0.04 });
+  slabs(kit, nose, C.brass, METAL);
   const aisle = [];
   for (const side of [-1, 1]) for (let r = 1; r < rows; r++) aisle.push([side * (xIn - 0.55), r * rise - 0.12, z0 + r * dz - dz / 2 + 0.03, 0.18, 0.05, 0.02]);
   boxes(kit, aisle, kit.glow("#ffc98a", 0.9));
 
-  // Seats: a velvet cushion and back on a dark stand, one draw call each part
+  // Seats: a plump velvet cushion and back between two chunky arms on a dark stand, one draw call each part
+  // (instanced, so never baked: the hemisphere light and the live pool light them)
   const n = seats.length;
+  const velvet = matte(kit, C.seat, { roughness: 0.92 }), stand = matte(kit, "#2a1c16");
   const parts = [
-    [new THREE.BoxGeometry(0.58, 0.12, 0.5), kit.mat(C.seat, { roughness: 0.9, flat: false }), (s, p) => p.set(s.x, s.y + 0.4, s.z - 0.06)],
-    [new THREE.BoxGeometry(0.58, 0.62, 0.1), kit.mat(C.seat, { roughness: 0.9, flat: false }), (s, p) => p.set(s.x, s.y + 0.72, s.z + 0.22)],
-    [new THREE.BoxGeometry(0.66, 0.36, 0.42), kit.mat("#1e1410", { roughness: 0.8 }), (s, p) => p.set(s.x, s.y + 0.17, s.z)],
+    [rbox(kit, 0.56, 0.16, 0.5, 0.06), velvet, (s, p) => p.set(s.x, s.y + 0.39, s.z - 0.06)],
+    [rbox(kit, 0.56, 0.6, 0.14, 0.06), velvet, (s, p) => p.set(s.x, s.y + 0.74, s.z + 0.21)],
+    [rbox(kit, 0.68, 0.34, 0.44, 0.04), stand, (s, p) => p.set(s.x, s.y + 0.17, s.z)],
   ];
   const meshes = parts.map(([geo, mat, at]) => {
     const im = new THREE.InstancedMesh(geo, mat, n);
@@ -240,19 +289,29 @@ export function seating(kit, { rows = 4, z0 = 6.3, dz = 1.5, rise = 0.42, xIn = 
     const seed = (Math.sin(i * 12.9898) * 43758.5453) % 1;
     if (!free && Math.abs(seed) < 0.82) people.push({ seat: i, x: s.x, y: s.y + 0.47, z: s.z - 0.02, seed: Math.abs(seed) * 10 });
   });
-  const bodyGeo = new THREE.CapsuleGeometry(0.19, 0.34, 3, 8);
-  const headGeo = new THREE.IcosahedronGeometry(0.14, 1);
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ roughness: 0.85 }), people.length);
-  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.75 }), people.length);
-  const shirts = ["#a8322d", "#2d5f8a", "#3f7a4a", "#c27a2c", "#6a3f7a", "#2f7a7a", "#7a7064", "#b5607a", "#c9a03a", "#4a4440", "#e6d8c0"];
+  // The audience are blocky plastic people like everyone else in the Hangout: a rounded torso with the arms resting
+  // on it, a rounded head and a cap of hair, in one draw call per part.
+  const bodyGeo = rbox(kit, 0.46, 0.5, 0.28, 0.07);
+  const headGeo = rbox(kit, 0.3, 0.3, 0.3, 0.07);
+  const hairGeo = rbox(kit, 0.32, 0.1, 0.32, 0.04);
+  const plastic = () => new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
+  const bodies = new THREE.InstancedMesh(bodyGeo, plastic(), people.length);
+  const heads = new THREE.InstancedMesh(headGeo, plastic(), people.length);
+  const hairs = new THREE.InstancedMesh(hairGeo, plastic(), people.length);
+  // two dark eyes on the front of each head (they face the stage), one draw call for all of them
+  const eyeGeo = kit.pk.merge([-1, 1].map(s => [new THREE.BoxGeometry(0.045, 0.06, 0.02), kit.pk.T(s * 0.065, 0.02, 0.15)]));
+  const eyes = new THREE.InstancedMesh(eyeGeo, new THREE.MeshBasicMaterial({ color: "#1a1412" }), people.length);
+  const shirts = ["#c0433a", "#3a6ea0", "#4a8a54", "#d08a3a", "#7a4a8a", "#3a8a8a", "#8a8070", "#c06a84", "#d8b048", "#5a524c", "#ece0c8"];
   const skins = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac"];
+  const hairCols = ["#2a1a10", "#4a2c18", "#1a1a1a", "#a8742a", "#6a3a1a", "#d8c090"];
   const col = new THREE.Color();
   people.forEach((p, i) => {
     bodies.setColorAt(i, col.set(shirts[Math.floor(p.seed * 7.3) % shirts.length]));
     heads.setColorAt(i, col.set(skins[Math.floor(p.seed * 13) % skins.length]));
+    hairs.setColorAt(i, col.set(hairCols[Math.floor(p.seed * 17) % hairCols.length]));
   });
-  bodies.castShadow = heads.castShadow = false;
-  kit.add(bodies); kit.add(heads);
+  bodies.castShadow = heads.castShadow = hairs.castShadow = eyes.castShadow = false;
+  kit.add(bodies); kit.add(heads); kit.add(hairs); kit.add(eyes);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), pos = new THREE.Vector3();
   const face = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   const hidden = new Set();                                // seats a real person is sitting in
@@ -273,19 +332,26 @@ export function seating(kit, { rows = 4, z0 = 6.3, dz = 1.5, rise = 0.42, xIn = 
       people.forEach((p, i) => {
         if (hidden.has(p.seat)) {
           m.compose(zero, q, zero);
-          bodies.setMatrixAt(i, m); heads.setMatrixAt(i, m);
+          bodies.setMatrixAt(i, m); heads.setMatrixAt(i, m); hairs.setMatrixAt(i, m); eyes.setMatrixAt(i, m);
           return;
         }
         const hop = cheer > 0.05 ? Math.max(0, Math.sin(t * 7 + p.seed * 5)) * 0.14 * Math.min(1, cheer) : 0;
         const sway = Math.sin(t * (tense ? 0.5 : 1.1) + p.seed) * 0.03;
         q.copy(face);
-        pos.set(p.x + sway, p.y + 0.36 + hop, p.z);
+        pos.set(p.x + sway, p.y + 0.27 + hop, p.z);
         bodies.setMatrixAt(i, m.compose(pos, q, one));
-        pos.y += 0.47;
+        pos.y += 0.42;
         heads.setMatrixAt(i, m.compose(pos, q, one));
+        eyes.setMatrixAt(i, m);
+        pos.y += 0.17;
+        hairs.setMatrixAt(i, m.compose(pos, q, one));
       });
       bodies.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
+      hairs.instanceMatrix.needsUpdate = true;
+      eyes.instanceMatrix.needsUpdate = true;
+
+
     },
   };
 }
@@ -297,36 +363,36 @@ export function tvCamera(kit, { x, z, aim, label }) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = Math.atan2(aim[0] - x, aim[2] - z);        // local +z points at what it films
-  const dark = kit.mat("#1d1a1a", { roughness: 0.6, metalness: 0.3 }), grey = kit.mat("#5b5550", { roughness: 0.6, metalness: 0.3 });
+  const dark = matte(kit, "#2a2624", { roughness: 0.7 }), grey = matte(kit, "#6b645c", { roughness: 0.65 }), body = matte(kit, "#d8cdb8", { roughness: 0.7 });
   const add = (geo, mat, px, py, pz, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.rotation.x = rx; o.castShadow = !kit.mobile; g.add(o); return o; };
-  // the pedestal: a three-wheeled base, a column and a steering ring
-  add(new THREE.CylinderGeometry(0.42, 0.46, 0.14, 3), dark, 0, 0.17, 0);
+  // the pedestal: a chunky three-wheeled base, a fat column and a steering ring
+  add(kit.pk.lathe([[0, 0], [0.48, 0], [0.5, 0.04], [0.5, 0.12], [0.44, 0.18], [0, 0.18]], 3), dark, 0, 0.08, 0);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 3;
-    add(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 10), grey, Math.sin(a) * 0.36, 0.07, Math.cos(a) * 0.36, 0).rotation.z = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 14), grey, Math.sin(a) * 0.38, 0.08, Math.cos(a) * 0.38, 0).rotation.z = Math.PI / 2;
   }
-  add(new THREE.CylinderGeometry(0.1, 0.12, 1.05, 12), grey, 0, 0.77, 0);
-  add(new THREE.TorusGeometry(0.34, 0.025, 6, 24), dark, 0, 1.02, 0, Math.PI / 2);
+  add(kit.pk.cyl(0.13, 1.05, 16, 0.02), grey, 0, 0.78, 0);
+  add(new THREE.TorusGeometry(0.34, 0.035, 8, 28), dark, 0, 1.02, 0, Math.PI / 2);
   // the head: body, lens, hood, viewfinder, pan bars
   const head = new THREE.Group();
   head.position.set(0, 1.4, 0);
   head.rotation.x = -Math.atan2(aim[1] - 1.45, Math.hypot(aim[0] - x, aim[2] - z)) * 0.8;
   g.add(head);
   const hadd = (geo, mat, px, py, pz, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.rotation.x = rx; o.castShadow = !kit.mobile; head.add(o); return o; };
-  hadd(new THREE.BoxGeometry(0.16, 0.12, 0.16), dark, 0, -0.14, 0);
-  hadd(new THREE.BoxGeometry(0.3, 0.34, 0.56), kit.mat("#2b2624", { roughness: 0.55, metalness: 0.2 }), 0, 0.04, 0);
-  hadd(new THREE.CylinderGeometry(0.11, 0.12, 0.38, 16), dark, 0, 0.02, 0.45, Math.PI / 2);
-  hadd(new THREE.CylinderGeometry(0.105, 0.105, 0.01, 16), kit.glow("#3a4a6a", 0.6), 0, 0.02, 0.645, Math.PI / 2);
-  hadd(new THREE.BoxGeometry(0.3, 0.26, 0.04), dark, 0, 0.04, 0.68);     // matte box
-  hadd(new THREE.BoxGeometry(0.22, 0.17, 0.16), dark, 0, 0.3, -0.18);    // viewfinder
-  const vf = hadd(new THREE.PlaneGeometry(0.18, 0.13), kit.glow("#7a8aa8", 0.7), 0, 0.3, -0.265);
+  hadd(rbox(kit, 0.2, 0.14, 0.2), dark, 0, -0.14, 0);
+  hadd(rbox(kit, 0.34, 0.38, 0.6, 0.06), body, 0, 0.05, 0);                   // a chunky cream camera body
+  hadd(kit.pk.cyl(0.12, 0.38, 18, 0.02), dark, 0, 0.02, 0.45, Math.PI / 2);
+  hadd(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 18), kit.glow("#3a4a6a", 0.6), 0, 0.02, 0.645, Math.PI / 2);
+  hadd(rbox(kit, 0.34, 0.3, 0.06, 0.02), dark, 0, 0.04, 0.68);              // matte box
+  hadd(rbox(kit, 0.24, 0.19, 0.18, 0.04), dark, 0, 0.32, -0.18);            // viewfinder
+  const vf = hadd(new THREE.PlaneGeometry(0.18, 0.13), kit.glow("#7a8aa8", 0.7), 0, 0.32, -0.275);
   vf.rotation.y = Math.PI;
   for (const sx of [-0.28, 0.28]) {
-    const bar = hadd(new THREE.CylinderGeometry(0.018, 0.018, 0.75, 8), grey, sx, -0.1, -0.5, Math.PI / 2 - 0.35);
+    const bar = hadd(kit.pk.cyl(0.026, 0.75, 10), grey, sx, -0.1, -0.5, Math.PI / 2 - 0.35);
     void bar;
   }
   const tallyMat = new THREE.MeshBasicMaterial({ color: "#3a1010", toneMapped: false });
-  hadd(new THREE.BoxGeometry(0.08, 0.05, 0.05), tallyMat, 0, 0.24, 0.14).userData.keep = true;
+  hadd(rbox(kit, 0.09, 0.06, 0.06, 0.015), tallyMat, 0, 0.27, 0.14).userData.keep = true;
   // the number on the back, for whoever stands behind it
   const tag = kit.canvas({ w: 0.26, h: 0.12, px: 160, draw: (c, W, H) => {
     c.fillStyle = "#14110f"; c.fillRect(0, 0, W, H);
@@ -334,7 +400,7 @@ export function tvCamera(kit, { x, z, aim, label }) {
     c.fillText(label, W / 2, H / 2 + 3);
   } });
   kit.root.remove(tag.mesh);
-  tag.mesh.position.set(0, 0.04, -0.281); tag.mesh.rotation.y = Math.PI;
+  tag.mesh.position.set(0, 0.04, -0.302); tag.mesh.rotation.y = Math.PI;
   head.add(tag.mesh);
   kit.add(g);
   mergeStatic(kit, g);
@@ -346,32 +412,32 @@ export function tvCamera(kit, { x, z, aim, label }) {
 /** A camera crane on a tripod: the arm drifts slowly from side to side over the stage. Returns { group, tick(t), tally(on) }. */
 export function jib(kit, { x, z, toward, len = 6.5 }) {
   const { THREE } = kit;
-  const dark = kit.mat("#1d1a1a", { roughness: 0.6, metalness: 0.3 }), grey = kit.mat("#5b5550", { roughness: 0.6, metalness: 0.3 });
+  const dark = matte(kit, "#2a2624", { roughness: 0.7 }), grey = matte(kit, "#6b645c", { roughness: 0.65 });
   const base = new THREE.Group();
   base.position.set(x, 0, z);
   const add = (p, geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.castShadow = !kit.mobile; p.add(o); return o; };
   for (let i = 0; i < 3; i++) {                          // tripod legs
     const a = (i / 3) * Math.PI * 2;
-    const leg = add(base, new THREE.CylinderGeometry(0.04, 0.05, 2.3, 8), grey, Math.sin(a) * 0.45, 1.05, Math.cos(a) * 0.45);
+    const leg = add(base, new THREE.CylinderGeometry(0.05, 0.065, 2.3, 10), grey, Math.sin(a) * 0.45, 1.05, Math.cos(a) * 0.45);
     leg.rotation.set(Math.cos(a) * 0.38, 0, -Math.sin(a) * 0.38);
   }
-  add(base, new THREE.CylinderGeometry(0.12, 0.14, 0.3, 12), dark, 0, 2.15, 0);
-  const yaw = new THREE.Group();
+  add(base, kit.pk.cyl(0.15, 0.3, 16, 0.03), dark, 0, 2.15, 0);
+  const yaw = moving(new THREE.Group());                 // the arm drifts: never baked
   yaw.position.y = 2.35;
   base.add(yaw);
   const arm = new THREE.Group();
   arm.rotation.x = -0.28;                                // the camera end is up in the air
   yaw.add(arm);
-  add(arm, new THREE.BoxGeometry(0.16, 0.16, len + 1.6), grey, 0, 0, len / 2 - 0.8);
-  add(arm, new THREE.BoxGeometry(0.5, 0.5, 0.5), dark, 0, -0.1, -1.4);   // counterweights
-  add(arm, new THREE.BoxGeometry(0.42, 0.42, 0.3), dark, 0, -0.1, -1.0);
+  add(arm, rbox(kit, 0.2, 0.2, len + 1.6, 0.05), grey, 0, 0, len / 2 - 0.8);
+  add(arm, rbox(kit, 0.52, 0.52, 0.52, 0.08), dark, 0, -0.1, -1.4);   // counterweights
+  add(arm, rbox(kit, 0.44, 0.44, 0.3, 0.07), dark, 0, -0.1, -1.0);
   const cam = new THREE.Group();
   cam.position.set(0, -0.15, len);
   arm.add(cam);
-  add(cam, new THREE.BoxGeometry(0.26, 0.28, 0.46), kit.mat("#2b2624"), 0, -0.15, 0).rotation.x = 0.5;
-  add(cam, new THREE.CylinderGeometry(0.09, 0.1, 0.3, 14), dark, 0, -0.3, 0.2).rotation.x = Math.PI / 2 + 0.5;
+  add(cam, rbox(kit, 0.3, 0.32, 0.5, 0.06), matte(kit, "#d8cdb8", { roughness: 0.7 }), 0, -0.15, 0).rotation.x = 0.5;
+  add(cam, kit.pk.cyl(0.1, 0.3, 16, 0.02), dark, 0, -0.3, 0.2).rotation.x = Math.PI / 2 + 0.5;
   const tallyMat = new THREE.MeshBasicMaterial({ color: "#3a1010", toneMapped: false });
-  add(cam, new THREE.BoxGeometry(0.06, 0.04, 0.04), tallyMat, 0, 0.02, 0.1);
+  add(cam, rbox(kit, 0.07, 0.05, 0.05, 0.012), tallyMat, 0, 0.04, 0.1);
   kit.add(base);
   for (const part of [cam, arm]) mergeStatic(kit, part);
   kit.block({ x, z, w: 1.2, d: 1.2, h: 2.4 });
@@ -405,10 +471,11 @@ export function soundDesk(kit, { x, z, look, monitors, onPad, onHouse }) {
   g.position.set(x, 0, z);
   const theta = Math.atan2(-(look[0] - x), -(look[1] - z));   // local -z faces the stage, the operator stands at +z
   g.rotation.y = theta;
-  const wood = kit.mat(C.walnut, { roughness: 0.7 }), dark = kit.mat("#1a1412", { roughness: 0.6 }), brass = kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 });
+  const wood = matte(kit, C.walnut), dark = matte(kit, "#221a16", { roughness: 0.7 }), brass = matte(kit, C.brass, METAL);
   const add = (geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.castShadow = !kit.mobile; o.receiveShadow = true; g.add(o); return o; };
-  add(new THREE.BoxGeometry(3.0, 0.86, 1.0), wood, 0, 0.43, 0);
-  add(new THREE.BoxGeometry(3.06, 0.04, 1.06), brass, 0, 0.88, 0);
+  add(rbox(kit, 3.0, 0.82, 1.0, 0.06), wood, 0, 0.41, 0);
+  add(rbox(kit, 3.1, 0.08, 1.1, 0.03), brass, 0, 0.86, 0);
+  for (const sx of [-1.25, 1.25]) add(rbox(kit, 0.22, 0.06, 1.04, 0.02), dark, sx, 0.05, 0);   // a dark kick at each end
   // the sloped work surface (the canvas), tipped up towards the operator
   let state = { house: "show", pressed: null, hover: null };
   const zones = [];
@@ -462,20 +529,22 @@ export function soundDesk(kit, { x, z, look, monitors, onPad, onHouse }) {
     if (k !== state.hover) { state.hover = k; top.redraw(); }
   });
   // a bridge at the back with two monitors facing the operator: the LED wall and the scoreboard
-  add(new THREE.BoxGeometry(2.9, 0.08, 0.3), dark, 0, 1.0, -0.38);
+  add(rbox(kit, 2.9, 0.1, 0.32, 0.03), dark, 0, 1.0, -0.38);
   [-0.72, 0.72].forEach((mx, i) => {
-    add(new THREE.BoxGeometry(1.16, 0.7, 0.06), dark, mx, 1.45, -0.42);
-    add(new THREE.BoxGeometry(0.08, 0.4, 0.08), dark, mx, 1.15, -0.42);
+    add(rbox(kit, 1.2, 0.74, 0.08, 0.03), dark, mx, 1.45, -0.43);
+    add(rbox(kit, 0.1, 0.4, 0.1, 0.02), dark, mx, 1.15, -0.42);
     const tex = monitors[i];
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.6), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     scr.position.set(mx, 1.45, -0.385);
     g.add(scr);
   });
   // a gooseneck desk lamp
-  add(new THREE.CylinderGeometry(0.08, 0.1, 0.03, 12), dark, 1.3, 0.95, 0.3);
-  const neck = add(new THREE.CylinderGeometry(0.012, 0.012, 0.45, 6), dark, 1.3, 1.15, 0.25);
+  add(kit.pk.cyl(0.1, 0.04, 16, 0.01), dark, 1.3, 0.92, 0.3);
+  const neck = add(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 8), dark, 1.3, 1.15, 0.25);
   neck.rotation.x = -0.3;
-  add(new THREE.SphereGeometry(0.05, 10, 8), kit.glow("#ffd59a", 1.1), 1.3, 1.36, 0.17);
+  const shade = add(kit.pk.lathe([[0.03, 0], [0.11, 0.1], [0.1, 0.12], [0.03, 0.04]], 16), brass, 1.3, 1.3, 0.16);
+  shade.rotation.x = Math.PI;
+  add(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 14), kit.glow("#ffd59a", 1), 1.3, 1.2, 0.16);
   kit.add(g);
   mergeStatic(kit, g);
   kit.block({ x, z, w: 3.0, d: 3.0, h: 1.0 });
@@ -501,7 +570,7 @@ export function applauseSign(kit, { x, y, z, hangTo }) {
   const { THREE } = kit;
   const g = new THREE.Group();
   g.position.set(x, y, z);
-  const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.8, 0.26), kit.mat("#1a1412", { roughness: 0.6 }));
+  const box = new THREE.Mesh(rbox(kit, 3.3, 0.9, 0.3, 0.08), matte(kit, "#2a1e18", { roughness: 0.7 }));
   g.add(box);
   const face = kit.canvas({ w: 3.0, h: 0.64, px: 900, draw: (c, W, H) => {
     c.fillStyle = "#3a0c0c"; c.fillRect(0, 0, W, H);
@@ -509,10 +578,11 @@ export function applauseSign(kit, { x, y, z, hangTo }) {
     c.fillStyle = "#ffe8d0"; c.fillText("APPLAUSE", W / 2, H / 2 + 6);
   } });
   kit.root.remove(face.mesh);
-  face.mesh.position.z = 0.135;
+  face.mesh.position.z = 0.155;
   g.add(face.mesh);
   for (const sx of [-1.2, 1.2]) {
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, hangTo - y - 0.4, 6), kit.mat("#3a3230"));
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, hangTo - y - 0.4, 8), matte(kit, "#3a3230"));
+
     rod.position.set(sx, (hangTo - y) / 2 + 0.2, 0);
     g.add(rod);
   }
@@ -539,16 +609,16 @@ export function hallOfFame(kit, { x, z, ry, shows, onPick }) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = ry;
-  const wood = kit.mat(C.walnut, { roughness: 0.7 }), dark = kit.mat(C.walnutDark), brass = kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 });
+  const wood = matte(kit, C.walnut), dark = matte(kit, C.walnutDark);
   const W = 4.2, Hh = 2.9, Dd = 0.62;
   const add = (geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.receiveShadow = true; g.add(o); return o; };
-  add(new THREE.BoxGeometry(W + 0.2, 0.3, Dd + 0.1), dark, 0, 0.15, 0);                    // plinth
-  add(new THREE.BoxGeometry(W - 0.2, Hh, 0.06), kit.mat(C.velvet, { roughness: 0.95, flat: false }), 0, 0.3 + Hh / 2, -Dd / 2 + 0.03);
-  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.1, Hh, Dd), wood, sx * (W / 2 - 0.05), 0.3 + Hh / 2, 0);
-  add(new THREE.BoxGeometry(W + 0.2, 0.22, Dd + 0.1), wood, 0, 0.3 + Hh + 0.11, 0);          // crown
+  add(rbox(kit, W + 0.24, 0.3, Dd + 0.12, 0.05), dark, 0, 0.15, 0);                    // plinth
+  add(rbox(kit, W - 0.2, Hh, 0.06, 0.02), matte(kit, C.velvet, { roughness: 0.95 }), 0, 0.3 + Hh / 2, -Dd / 2 + 0.03);
+  for (const sx of [-1, 1]) add(rbox(kit, 0.14, Hh, Dd, 0.04), wood, sx * (W / 2 - 0.07), 0.3 + Hh / 2, 0);
+  add(rbox(kit, W + 0.24, 0.26, Dd + 0.12, 0.06), wood, 0, 0.3 + Hh + 0.13, 0);          // crown
   const SHELF = 1.3;                                       // the top row of trophies stands on a shelf, the other on the floor of it
-  add(new THREE.BoxGeometry(W - 0.1, 0.05, Dd - 0.05), wood, 0, 0.3 + SHELF - 0.025, 0);
-  add(new THREE.BoxGeometry(W - 0.2, 0.03, 0.03), kit.glow("#ffd59a", 1.1), 0, 0.3 + Hh - 0.06, Dd / 2 - 0.08);   // the light inside
+  add(rbox(kit, W - 0.14, 0.06, Dd - 0.05, 0.02), wood, 0, 0.3 + SHELF - 0.03, 0);
+  add(rbox(kit, W - 0.3, 0.04, 0.05, 0.015), kit.glow("#ffd59a", 1), 0, 0.3 + Hh - 0.06, Dd / 2 - 0.08);   // the light inside
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, Hh), new THREE.MeshStandardMaterial({ color: "#c8d8e0", transparent: true, opacity: 0.1, roughness: 0.1, metalness: 0, depthWrite: false }));
   glass.position.set(0, 0.3 + Hh / 2, Dd / 2);
   glass.raycast = () => {};
@@ -562,17 +632,17 @@ export function hallOfFame(kit, { x, z, ry, shows, onPick }) {
   kit.root.remove(head.mesh);
   head.mesh.position.set(0, 0.3 + Hh + 0.42, 0.05);
   g.add(head.mesh);
-  add(new THREE.BoxGeometry(3.2, 0.42, 0.04), dark, 0, 0.3 + Hh + 0.42, 0.02);
+  add(rbox(kit, 3.2, 0.42, 0.06, 0.02), dark, 0, 0.3 + Hh + 0.42, 0.01);
   // a trophy per show: a gold cup on a base in the show's colour, its name on a brass plate
   const pts = [[0, 0], [0.13, 0], [0.13, 0.03], [0.05, 0.06], [0.035, 0.2], [0.05, 0.24], [0.17, 0.32], [0.2, 0.5], [0.19, 0.52], [0.16, 0.36], [0.04, 0.26]].map(([a, b]) => new THREE.Vector2(a, b));
   const cupGeo = new THREE.LatheGeometry(pts, 24);
-  const gold = kit.mat("#d9a84a", { metalness: 0.6, roughness: 0.35, flat: false });
-  const handleGeo = new THREE.TorusGeometry(0.08, 0.016, 6, 16, Math.PI);
+  const gold = matte(kit, "#d9a84a", { metalness: 0.4, roughness: 0.45 });
+  const handleGeo = new THREE.TorusGeometry(0.08, 0.022, 8, 16, Math.PI);
   shows.forEach((s, i) => {
     const col = i % 3, row = Math.floor(i / 3);
     const t = new THREE.Group();
     t.position.set((col - 1) * 1.3, 0.3 + (row === 0 ? SHELF : 0.02), 0.02);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.34), kit.mat(s.color, { roughness: 0.6 }));
+    const base = new THREE.Mesh(rbox(kit, 0.36, 0.18, 0.36, 0.04), matte(kit, s.color, { roughness: 0.7 }));
     base.position.y = 0.08; t.add(base);
     const cup = new THREE.Mesh(cupGeo, gold); cup.position.y = 0.16; cup.scale.setScalar(1.25); t.add(cup);
     for (const sx of [-1, 1]) { const h = new THREE.Mesh(handleGeo, gold); h.position.set(sx * 0.24, 0.74, 0); h.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2; t.add(h); }
@@ -649,7 +719,7 @@ export function poster(kit, { x, y, z, ry, show, parent }) {
   g.position.set(x, y, z);
   g.rotation.y = ry;
   const pw = 1.5, ph = 2.1;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.16, ph + 0.16, 0.06), kit.mat(C.walnutDark, { roughness: 0.6 }));
+  const frame = new THREE.Mesh(rbox(kit, pw + 0.22, ph + 0.22, 0.08, 0.035), matte(kit, C.walnutDark));
   g.add(frame);
   const art = kit.canvas({ w: pw, h: ph, px: 420, draw: (c, W, H) => {
     const gr = c.createLinearGradient(0, 0, 0, H);
@@ -674,13 +744,15 @@ export function poster(kit, { x, y, z, ry, show, parent }) {
   } });
   kit.root.remove(art.mesh);
   art.mesh.material.color.setScalar(0.82);                 // printed paper under a picture light, not a glowing screen
-  art.mesh.position.z = 0.035;
+  art.mesh.position.z = 0.045;
   g.add(art.mesh);
-  // the picture light: a brass arm and a warm strip just above the frame
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.1), kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 }));
-  arm.position.set(0, ph / 2 + 0.16, 0.16); g.add(arm);
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.015, 0.03), kit.glow("#ffd59a", 1.1));
-  glow.position.set(0, ph / 2 + 0.125, 0.18); g.add(glow);
+  // the picture light: a chunky brass hood on a short arm, a warm strip under it
+  const arm = new THREE.Mesh(rbox(kit, 0.9, 0.09, 0.16, 0.035), matte(kit, C.brass, METAL));
+  arm.position.set(0, ph / 2 + 0.2, 0.16); g.add(arm);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.015, 0.08), kit.glow("#ffd59a", 1));
+  glow.position.set(0, ph / 2 + 0.152, 0.17); g.add(glow);
+  kit.lamp({ x: x + Math.sin(ry) * 0.55, y: y + ph / 2 - 0.1, z: z + Math.cos(ry) * 0.55, color: "#ffd59a", intensity: 1.6, distance: 3.2, decay: 1.6 });
+
   if (parent) parent.add(g); else kit.add(g);
   return { group: g, mesh: art.mesh };
 }
@@ -697,19 +769,48 @@ export function greenRoom(kit, { x0, x1, z0, z1, onLook }) {
   // sofa against the wall, facing the stage side; a chair opposite; a coffee table between
   // (the side wall has pilasters every 4 m, at z = ..., -4, 0, 4, ...: things against the wall sit between them)
   const sz = -2;
-  kit.prop("loungeSofa", { x: wallX - 0.7, z: sz, ry: -Math.PI / 2, scale: 2.2, colors: { carpet: "#7a3a2a", wood: "#2a1a10" }, block: { w: 0.9, d: 2.0, h: 0.45 } });
+  // Chunky sofa (base, two plump cushions, back, arms) and an armchair the same way: local +z is the way they face
+  const sofaParts = (w, c, cDark) => [
+    { x: 0, y: 0, z: 0, w: w - 0.1, h: 0.08, d: 0.8, color: C.ink, r: 0.02 },                    // plinth
+    { x: 0, y: 0.06, z: 0, w, h: 0.24, d: 0.92, color: cDark, r: 0.06 },                          // base
+    ...(w > 1.4 ? [-1, 1].map(s => ({ x: s * (w - 0.5) / 4, y: 0.28, z: 0.06, w: (w - 0.5) / 2 - 0.02, h: 0.14, d: 0.72, color: c, r: 0.06 }))
+      : [{ x: 0, y: 0.28, z: 0.06, w: w - 0.5, h: 0.14, d: 0.72, color: c, r: 0.06 }]),
+    { x: 0, y: 0.28, z: -0.34, w, h: 0.52, d: 0.24, color: cDark, r: 0.08 },                       // back
+    ...[-1, 1].map(s => ({ x: s * (w / 2 - 0.12), y: 0.06, z: 0.02, w: 0.24, h: 0.5, d: 0.9, color: cDark, r: 0.08 })),   // arms
+  ];
+  kit.model({ x: wallX - 0.65, z: sz, ry: -Math.PI / 2, parts: sofaParts(2.1, "#a04a34", "#7a3426"), block: { w: 2.1, d: 0.92, h: 0.45 } });
   for (const dz of [-0.55, 0.55]) kit.seat({ x: wallX - 0.75, z: sz + dz, h: 0.42, facing: -Math.PI / 2, label: "Sit in the green room" });
-  kit.prop("loungeChairRelax", { x: x0 + 1.2, z: sz - 0.2, ry: Math.PI / 2, scale: 2.3, colors: { carpet: "#c8893a", wood: "#2a1a10" }, block: { w: 1.0, d: 1.0, h: 0.45 } });
+  kit.model({ x: x0 + 1.2, z: sz - 0.2, ry: Math.PI / 2, parts: sofaParts(1.0, "#d8a050", "#b07a34"), block: { w: 1.0, d: 0.92, h: 0.45 } });
   kit.seat({ x: x0 + 1.2, z: sz - 0.2, h: 0.42, facing: Math.PI / 2, label: "Sit in the green room" });
-  kit.prop("tableCoffee", { x: (x0 + wallX) / 2 + 0.2, z: sz, ry: Math.PI / 2, scale: 2.0, block: { w: 0.7, d: 1.3, h: 0.4 } });
-  kit.prop("lampRoundFloor", { x: wallX - 0.55, z: sz - 1.45, scale: 2.2 });
-  kit.prop("pottedPlant", { x: wallX - 0.6, z: z0 + 0.6, scale: 2.3, block: { w: 0.6, d: 0.6, h: 1.2 } });
+  // a round-cornered coffee table with a mug and a stack of scripts
+  const tx = (x0 + wallX) / 2 + 0.2;
+  kit.model({ x: tx, z: sz, ry: Math.PI / 2, block: { w: 1.3, d: 0.7, h: 0.4 }, parts: [
+    { x: 0, y: 0.32, z: 0, w: 1.3, h: 0.08, d: 0.7, color: C.walnut, r: 0.03 },
+    ...[[-0.55, -0.26], [0.55, -0.26], [-0.55, 0.26], [0.55, 0.26]].map(([lx, lz]) => ({ x: lx, y: 0, z: lz, w: 0.08, h: 0.32, d: 0.08, color: C.walnutDark, r: 0.02 })),
+    { x: -0.25, y: 0.4, z: 0.05, w: 0.32, h: 0.06, d: 0.42, color: C.cream, r: 0.01 },
+    { shape: "cyl", r: 0.05, h: 0.1, sides: 14, x: 0.3, y: 0.4, z: -0.1, color: "#c0433a" },
+  ] });
+  // a floor lamp by the sofa (its light baked onto the corner) and a potted plant
+  const lx = wallX - 0.55, lz = sz - 1.45;
+  kit.model({ x: lx, z: lz, parts: [
+    { shape: "cyl", r: 0.2, h: 0.05, sides: 20, x: 0, y: 0, z: 0, color: C.ink },
+    { shape: "cyl", r: 0.025, h: 1.4, sides: 10, x: 0, y: 0.05, z: 0, color: C.brass, matOpts: METAL },
+    { shape: "lathe", points: [[0.06, 0], [0.24, 0], [0.18, 0.34], [0.05, 0.34]], sides: 20, x: 0, y: 1.3, z: 0, color: C.cream, glow: 0.85 },
+  ] });
+  kit.lamp({ x: lx, y: 1.45, z: lz, color: "#ffcf96", intensity: 3, distance: 5, decay: 1.6 });
+  const px = wallX - 0.6, pz = z0 + 0.6;
+  kit.model({ x: px, z: pz, block: { w: 0.6, d: 0.6, h: 1.2 }, parts: [
+    { shape: "lathe", points: [[0, 0], [0.2, 0], [0.26, 0.42], [0.28, 0.46], [0, 0.46]], sides: 18, x: 0, y: 0, z: 0, color: "#b0603a" },
+    { shape: "ball", r: 0.34, sides: 12, x: 0, y: 0.82, z: 0, color: "#3f7a4a" },
+    { shape: "ball", r: 0.24, sides: 10, x: 0.14, y: 1.12, z: 0.06, color: "#4a8a54" },
+    { shape: "ball", r: 0.22, sides: 10, x: -0.16, y: 1.06, z: -0.08, color: "#356a40" },
+  ] });
 
   // dressing table with a bulb-ringed mirror on the wall
   const mz = 2;
-  const wood = kit.mat(C.walnut, { roughness: 0.7 });
-  kit.box({ x: wallX - 0.32, z: mz, w: 0.6, d: 1.7, h: 0.78, material: wood, solid: true });
-  kit.box({ x: wallX - 0.32, z: mz, y: 0.78, w: 0.64, d: 1.74, h: 0.04, material: kit.mat(C.brass, { metalness: 0.5, roughness: 0.4 }) });
+  const wood = matte(kit, C.walnut);
+  kit.rbox({ x: wallX - 0.32, z: mz, w: 0.6, d: 1.7, h: 0.78, r: 0.04, material: wood, solid: true });
+  kit.rbox({ x: wallX - 0.32, z: mz, y: 0.76, w: 0.66, d: 1.76, h: 0.06, r: 0.025, material: matte(kit, C.brass, METAL) });
   const mirror = kit.canvas({ w: 1.3, h: 0.95, px: 360, lit: true, x: wallX - 0.1, y: 1.65, z: mz, ry: -Math.PI / 2, draw: (c, W, H) => {
     const gr = c.createLinearGradient(0, 0, W, H);
     gr.addColorStop(0, "#8a9aa6"); gr.addColorStop(0.5, "#c8d2da"); gr.addColorStop(1, "#6a7a86");
@@ -717,7 +818,7 @@ export function greenRoom(kit, { x0, x1, z0, z1, onLook }) {
     c.fillStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.moveTo(W * 0.1, 0); c.lineTo(W * 0.3, 0); c.lineTo(W * 0.05, H); c.lineTo(0, H); c.fill();
     c.fillStyle = "#2a1a10"; c.font = "700 34px Rajdhani, sans-serif"; c.textAlign = "center"; c.fillText("Change your look", W / 2, H - 26);
   } });
-  kit.box({ x: wallX - 0.04, z: mz, y: 1.1, w: 0.05, d: 1.55, h: 1.15, material: kit.mat(C.walnutDark) });
+  kit.rbox({ x: wallX - 0.05, z: mz, y: 1.08, w: 0.07, d: 1.6, h: 1.2, r: 0.03, material: matte(kit, C.walnutDark) });
   const bulbGeo = new THREE.SphereGeometry(0.045, 10, 8);
   const ring = [];
   for (let i = 0; i < 6; i++) { ring.push([1.15 + i * 0.19, -0.72]); ring.push([1.15 + i * 0.19, 0.72]); }
@@ -726,21 +827,24 @@ export function greenRoom(kit, { x0, x1, z0, z1, onLook }) {
   const M = new THREE.Matrix4();
   ring.forEach(([y, dz], i) => bim.setMatrixAt(i, M.makeTranslation(wallX - 0.12, y, mz + dz)));
   kit.add(bim);
-  kit.light({ type: "point", color: "#ffd8a8", intensity: 3.5, distance: 6, x: wallX - 1.2, y: 2.2, z: mz });
-  // a stool
-  kit.cyl({ x: wallX - 1.0, z: mz, r: 0.22, h: 0.5, sides: 14, color: "#2a1a10" });
-  kit.cyl({ x: wallX - 1.0, z: mz, y: 0.5, r: 0.25, h: 0.08, sides: 16, color: "#7a3a2a" });
+  kit.lamp({ color: "#ffd8a8", intensity: 3.5, distance: 6, x: wallX - 1.2, y: 2.2, z: mz });
+  // a stool: a fat cushion on a chunky drum
+  kit.model({ x: wallX - 1.0, z: mz, parts: [
+    { shape: "lathe", points: [[0, 0], [0.22, 0], [0.24, 0.03], [0.2, 0.46], [0, 0.46]], sides: 18, x: 0, y: 0, z: 0, color: C.walnutDark },
+    { shape: "lathe", points: [[0, 0], [0.24, 0], [0.27, 0.04], [0.26, 0.1], [0.2, 0.13], [0, 0.13]], sides: 20, x: 0, y: 0.45, z: 0, color: "#a04a34" },
+  ] });
   kit.seat({ x: wallX - 1.0, z: mz, h: 0.58, facing: Math.PI / 2, label: "Sit at the mirror" });
 
   // the clothes rail: two posts, a bar, and a few things hanging on it
   const rx = x0 + 0.9, rz = z0 + 1.1;
-  const metal = kit.mat("#8a7a66", { metalness: 0.5, roughness: 0.4 });
+  const metal = matte(kit, "#8a7a66", METAL);
   const rail = new THREE.Group();
   const radd = (geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.castShadow = !kit.mobile; rail.add(o); return o; };
-  for (const dz of [-0.9, 0.9]) { radd(new THREE.CylinderGeometry(0.025, 0.025, 1.75, 8), metal, 0, 0.875, dz); radd(new THREE.BoxGeometry(0.5, 0.04, 0.06), metal, 0, 0.02, dz); }
-  radd(new THREE.CylinderGeometry(0.02, 0.02, 1.86, 8), metal, 0, 1.74, 0).rotation.x = Math.PI / 2;
-  const cloth = ["#a8322d", "#e6d8c0", "#2d5f8a", "#c9a03a", "#1a1a1a", "#6a3f7a", "#3f7a4a"];
-  const clothes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.9, 0.05), new THREE.MeshStandardMaterial({ roughness: 0.9 }), cloth.length);
+  for (const dz of [-0.9, 0.9]) { radd(kit.pk.cyl(0.035, 1.75, 10), metal, 0, 0.875, dz); radd(rbox(kit, 0.54, 0.06, 0.1, 0.025), metal, 0, 0.03, dz); }
+  radd(kit.pk.cyl(0.03, 1.86, 10), metal, 0, 1.74, 0).rotation.x = Math.PI / 2;
+  const cloth = ["#c0433a", "#ece0c8", "#3a6ea0", "#d8b048", "#2a2624", "#7a4a8a", "#4a8a54"];
+  const clothes = new THREE.InstancedMesh(rbox(kit, 0.46, 0.9, 0.08, 0.03), new THREE.MeshStandardMaterial({ roughness: 0.9 }), cloth.length);
+
   const cm = new THREE.Matrix4(), cq = new THREE.Quaternion(), cp = new THREE.Vector3(), cs = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), cc = new THREE.Color();
   cloth.forEach((c, i) => {
     const dz = -0.72 + i * 0.24;

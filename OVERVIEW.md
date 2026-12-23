@@ -141,12 +141,14 @@ Most room games (everything with seats: poker, trivia, the game shows, party gam
 
 three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`.
 
-- Engine: `main.js` (renderer, walking, chat, rooms, doors), `kit.js` (what a room module gets to build with),
-  `avatar.js` (rigged Kenney characters), `move.js` (movement styles), `gfx.js` (Low/Med/High), `look.js` +
-  `decor.js` (warm clubhouse art direction), `audio.js`, `voice.js` (WebRTC proximity voice, browser only),
-  `screen.js` (shared synced screen), `assets/` (Kenney CC0 chars/props/sfx).
+- Engine: `main.js` (renderer, walking, chat, rooms, doors, 60 fps cap), `kit.js` (what a room module gets to build
+  with), `avatar.js` (blocky Senseless-style people made in code), `move.js` (movement styles), `gfx.js` (Low/Med/High,
+  adaptive resolution), `bake.js` (room point/spot lights baked onto vertices + a small live light pool), `propkit.js`
+  (rounded-box/lathe/merge helpers, copy of Senseless's), `look.js` + `decor.js` (warm clubhouse art direction),
+  `audio.js`, `voice.js` (WebRTC proximity voice, browser only), `screen.js` (shared synced screen), `assets/` (Kenney
+  CC0 props/sfx). **Look rules for rooms: `hangout/STYLE.md`** (Dec 23 Senseless restyle).
 - Rooms: one module each in `rooms/`, listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
-  `_clubhouse.js` shared furniture, `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
+  `_clubhouse.js` shared furniture, `_gameroom.js` chunky Senseless-look furniture for the Arcade/Casino/Card Room (kit.model + baked kit.lamp), `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
 
 | Room | File | Server side |
 | --- | --- | --- |

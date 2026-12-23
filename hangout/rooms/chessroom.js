@@ -7,7 +7,7 @@
 // results. Moves are checked there too. Bots think in the browser of whoever put them in the chair (chessroom/engines.js).
 // The rules, the engine and the 3D sets are in chessroom/. Nothing here uses the chess course's chess/ folder.
 
-import { batch, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261211cf";
+import { batch, BRASS, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261223r";
 
 const V = "20261213a";
 // The map export for Roblox/Minecraft (?export=1, tools/hangout_map_export.mjs): empty tables (no seats from the live
@@ -35,7 +35,7 @@ export default {
   async build(kit) {
     const { THREE } = kit;
     const [{ Chess, replay, START }, { ChessSet, pieceKit, makePiece }, E] = await Promise.all([
-      import(`./chessroom/rules.js?v=${V}`), import(`./chessroom/set3d.js?v=${V}`), import(`./chessroom/engines.js?v=${V}`),
+      import(`./chessroom/rules.js?v=${V}`), import(`./chessroom/set3d.js?v=${V}r`), import(`./chessroom/engines.js?v=${V}`),
     ]);
     const mobile = kit.mobile, low = kit.quality === "low";
     const me = () => kit.me();
@@ -53,8 +53,8 @@ export default {
     kit.sky("#0a0b10", [20, 46]);
     kit.room({ w: W, d: D, h: H, beams: false,
       floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(kit, W, D, "walnut"), roughness: 0.8 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#263038", "#2b363e", "#323e46"), roughness: 0.95 }),
-      ceiling: "#2a2018", shine: 0.08 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
+      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(kit, "#2f3c46"), roughness: 0.95 }),
+      ceiling: "#2a2018", shine: 0 });   // no kit trim: the wainscot has its own skirting (two in one spot flickered)
     kit.music("chill");
     kit.probe({ x: 0, y: 2, z: 0, intensity: 0.42 });
     const hall = kit.engine.hasArea("hallway");
@@ -100,7 +100,7 @@ export default {
     }
     const dais = TABLE_DEFS[0];
     B.cyl({ x: dais.x, z: dais.z, r: 3.3, h: 0.12, sides: 48, color: "#2a1c12" });
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.035, 8, 96), kit.mat("#b08a40", { metalness: 0.5, roughness: 0.4 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.06, 10, 96), kit.mat(BRASS.color, { flat: false, ...BRASS.matOpts }));
     rim.rotation.x = -Math.PI / 2; rim.position.set(dais.x, 0.12, dais.z); kit.add(rim);
     // an inlaid board of squares on the dais
     const inlay = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshStandardMaterial({ map: inlayTex(THREE), roughness: 0.85 }));
@@ -110,16 +110,16 @@ export default {
     nameBoard(kit, Bn, { x: 0, y: 5.45, z: -D / 2, facing: 0, text: "THE CHESS ROOM", w: 5.2, h: 0.7, size: 120 });
 
     // ---- Tables -------------------------------------------------------------------------------------------------------------
-    const wood = new THREE.MeshStandardMaterial({ map: woodTex(THREE), roughness: 0.45 });
-    const leather = kit.mat("#5a1d24", { roughness: 0.55 });
+    const wood = new THREE.MeshStandardMaterial({ map: woodTex(THREE), roughness: 0.65 });
+    const leather = kit.mat("#5a1d24", { flat: false, roughness: 0.7 });
     const tables = TABLE_DEFS.map((d, i) => {
       const big = i === 0;
       const tw = d.s * 8 + 0.75, td = d.s * 8 + 0.55;
       const base = big ? 0.12 : 0;
       // top, apron and a turned pedestal
-      kit.box({ x: d.x, z: d.z, y: base + TOP - 0.06, w: tw, d: td, h: 0.06, material: wood });
-      kit.box({ x: d.x, z: d.z, y: base + TOP - 0.16, w: tw - 0.12, d: td - 0.12, h: 0.1, color: "#22140b" });
-      kit.cyl({ x: d.x, z: d.z, y: base, r: 0.12, rTop: 0.09, h: TOP - 0.16, sides: 16, color: "#22140b" });
+      kit.rbox({ x: d.x, z: d.z, y: base + TOP - 0.07, w: tw, d: td, h: 0.07, r: 0.03, material: wood });
+      kit.rbox({ x: d.x, z: d.z, y: base + TOP - 0.17, w: tw - 0.12, d: td - 0.12, h: 0.11, r: 0.03, color: "#22140b" });
+      kit.cyl({ x: d.x, z: d.z, y: base, r: 0.16, rTop: 0.12, h: TOP - 0.16, sides: 20, color: "#22140b" });
       kit.cyl({ x: d.x, z: d.z, y: base, r: 0.42, rTop: 0.2, h: 0.08, sides: 20, color: "#22140b" });
       kit.block({ x: d.x, z: d.z, w: tw, d: td, h: base + TOP });
       const set = new ChessSet(kit, K, { x: d.x, z: d.z, s: d.s, y: base + TOP + 0.016, quality: kit.quality });
@@ -131,10 +131,13 @@ export default {
         g.position.set(d.x, base, cz);
         g.rotation.y = side === "w" ? Math.PI : 0;
         const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-        add(new THREE.BoxGeometry(0.52, 0.08, 0.5), leather, 0, 0.45, 0);
-        add(new THREE.BoxGeometry(0.52, 0.62, 0.07), leather, 0, 0.8, -0.24);
-        for (const lx of [-0.22, 0.22]) for (const lz of [-0.21, 0.21]) add(new THREE.CylinderGeometry(0.025, 0.02, 0.43, 8), kit.mat("#22140b"), lx, 0.215, lz);
-        add(new THREE.BoxGeometry(0.56, 0.04, 0.04), kit.mat("#c9a45a", { metalness: 0.8, roughness: 0.3 }), 0, 1.12, -0.24);
+        // a chunky club chair: rounded leather seat and back on a dark wooden frame, a brass rail on top
+        const rb = (w, h, dd, r) => { const geo = kit.pk.rbox(w, h, dd, r); geo.userData.aceSrc = { type: "BoxGeometry", params: { width: w, height: h, depth: dd } }; return geo; };
+        add(rb(0.56, 0.12, 0.54, 0.04), leather, 0, 0.45, 0);
+        add(rb(0.56, 0.62, 0.12, 0.04), leather, 0, 0.8, -0.24);
+        add(rb(0.5, 0.06, 0.48, 0.02), kit.mat("#22140b", { flat: false }), 0, 0.37, 0);
+        for (const lx of [-0.22, 0.22]) for (const lz of [-0.2, 0.2]) add(new THREE.CylinderGeometry(0.045, 0.035, 0.37, 12), kit.mat("#22140b", { flat: false }), lx, 0.185, lz);
+        add(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 12).rotateZ(Math.PI / 2), kit.mat("#c9a45a", { flat: false, metalness: 0.45, roughness: 0.55 }), 0, 1.13, -0.24);
         kit.add(g);
         const use = kit.seat({ x: d.x, z: cz, h: base + 0.49, facing: side === "w" ? Math.PI : 0, mesh: g,
           label: `Play ${side === "w" ? "White" : "Black"} at ${d.name}`, r: 0.9, onUse: () => sitDown(i, side) });
