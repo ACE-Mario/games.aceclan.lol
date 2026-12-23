@@ -10,8 +10,8 @@
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { surfaces } from "./textures.js?v=20261224a";
 import { makeBaker, withBake, bakeUniforms, LAMP_Y } from "./bake.js?v=20261224a";
-import { buildThing } from "./props.js?v=20261224a";
-import { decorate } from "./decor.js?v=20261224a";
+import { buildThing } from "./props.js?v=20261224p";
+import { decorate } from "./decor.js?v=20261224p";
 
 export const CELL = 2, WALL_H = 3;
 export const PALETTES = {
@@ -409,7 +409,7 @@ export function buildWorld(level, { blind = false } = {}) {
   const ctx = {
     THREE, pal, blind, tex, mat, glow, sideMount, canvasPlane, along, root, addLight, mergeGeometries,
     metal: mat({ ...tex.steel, metalness: 0.7, roughness: 1 }), dark: mat({ ...tex.dark, metalness: 0.4, roughness: 1 }),
-    CELL, WALL_H, SYMBOLS, drawSymbol, cellCentre, faces, cells, lamps, level, ch,
+    CELL, WALL_H, SYMBOLS, drawSymbol, cellCentre, faces, cells, lamps, level, ch, disposables,
   };
   const things = new Map();
   for (const t of level.things) {
@@ -462,7 +462,7 @@ export function buildWorld(level, { blind = false } = {}) {
     for (const rec of things.values()) rec.grp.traverse(o => {
       if (!o.isMesh || o.userData.live || o.isInstancedMesh) return;
       if (!o.material || !o.material.isMeshStandardMaterial) return;
-      if (o.material.emissiveIntensity > 0.5 && !o.material.emissiveMap) return;     // glowing bits light themselves
+      if (o.material.emissive && o.material.emissive.getHex() && o.material.emissiveIntensity > 0.5 && !o.material.emissiveMap) return;     // glowing bits light themselves (emissiveIntensity defaults to 1, so check the colour too)
       const g = baker.bakeMesh(o);
       disposables.push(g);
       let bm = bakedMat.get(o.material);

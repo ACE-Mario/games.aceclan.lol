@@ -86,8 +86,10 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   camera, HUD, keypad/dial panels, role rules on the page; renderer with bloom, 60 fps cap, auto resolution,
   graphics-lost message), `world.js` level -> merged three.js geometry + the blind's echo shader, `bake.js` lamp light
   baked into vertices (soft shadows, corner shading; only 6 live lights near the camera, dark zones switch a bake
-  channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` each thing's model,
-  `decor.js` pipes/vents/fittings, `view.html` free-camera level viewer for building (`?level=&role=&at=c,r&yaw=`), `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
+  channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` the model of every level
+  thing (doors, panels, signs, lamps...), `decor.js` pipes/trays/boxes on the walls, `propkit.js` their modelling
+  helpers (bevelled boxes, lathe, merge per material), `view.html` free-camera level viewer for building
+  (`?level=&role=&at=c,r&yaw=`), `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
   muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
   the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
