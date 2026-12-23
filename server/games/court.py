@@ -39,6 +39,7 @@ BLANKS = 1                    # blank cards a lawyer can write
 OBJECTIONS = 2                # objection tokens per lawyer per case
 NODS_MAX = 3                  # judge's "good point" nods a lawyer can collect per case
 MAX_SAY = 140
+BOT_SAY = 220   # bot lines fill in the charge, so they may run a little longer than a typed line
 MAX_TITLE = 60
 MAX_NOTE = 90
 SAY_GAP = 1.2                 # seconds between typed lines from one person
@@ -181,10 +182,17 @@ class Court(SeatedGame):
         lines = load_cases()["bot"].get(key) or []
         if not lines:
             return ""
-        text = random.choice(lines)
-        for k, v in fill.items():
-            text = text.replace("{" + k + "}", str(v))
-        return re.sub(r"\{\w+\}", "", text).strip()[:MAX_SAY]
+        recent = {x["text"] for x in s["says"][-16:]}
+        options = []
+        for text in lines:
+            for k, v in fill.items():
+                text = text.replace("{" + k + "}", str(v))
+            text = re.sub(r"\{\w+\}", "", text).strip()
+            if len(text) > BOT_SAY:  # cut long ones at a word, never mid-word
+                text = text[:BOT_SAY - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+            options.append(text)
+        fresh = [t for t in options if t not in recent]
+        return random.choice(fresh or options)
 
     # ---- Setting up --------------------------------------------------------------------------------
     def begin(self, room, s):
@@ -756,6 +764,19 @@ class Court(SeatedGame):
                 s["verdict"]["auto"] = False
                 return True
         return changed
+
+    # ---- Court voice: WebRTC straight between browsers; the server only passes the set-up messages along ---------------
+    def relay(self, room, pid, data):
+        if data.get("t") != "rtc":
+            return None
+        to = str(data.get("to", ""))
+        try:
+            size = len(json.dumps(data.get("d")))
+        except (TypeError, ValueError):
+            return None
+        if to == pid or to not in room.players or size > 12000:
+            return None
+        return {"t": "rtc", "from": pid, "d": data.get("d"), "_to": to}
 
     # ---- View ----------------------------------------------------------------------------------------------
     def game_view(self, room, s, seat):
