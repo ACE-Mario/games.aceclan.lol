@@ -16,6 +16,8 @@ import * as THREE from "../shared/vendor/three-ace.min.js";
 const POOL_K = 0.25;
 const patched = new WeakSet();
 const poolK = { value: POOL_K };
+const bakeK = { value: 1 };   // whole-room bake strength (kit.bakeScale): a cinema dims its baked lamps for a film
+export function setBakeScale(k) { bakeK.value = Math.max(0, +k || 0); }
 
 /** Make a standard material use the bake (in place, so rooms that change its colour at runtime still can). Meshes
  *  without the bake attribute get the default (0, 0, 0, 1) = "not baked" and look exactly as before. */
@@ -26,17 +28,17 @@ function patchMaterial(m) {
   m.defaultAttributeValues = { ...(m.defaultAttributeValues || {}), aceBake: [0, 0, 0, 1] };
   m.onBeforeCompile = function (sh, r) {
     if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, sh, r);
-    sh.uniforms.uPoolK = poolK;
+    sh.uniforms.uPoolK = poolK; sh.uniforms.uBakeK = bakeK;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 aceBake; varying vec3 vBake; varying float vAo; varying float vBaked;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBaked = step(aceBake.w, 0.0); vBake = aceBake.rgb; vAo = mix(1.0, -aceBake.w, vBaked);");
     const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
       "#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )",
-      "reflectedLight.directDiffuse *= mix(1.0, uPoolK, vBaked);\n#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )");
+      "reflectedLight.directDiffuse *= mix(1.0, uPoolK * uBakeK, vBaked);\n#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vBake; varying float vAo; varying float vBaked; uniform float uPoolK;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vBake; varying float vAo; varying float vBaked; uniform float uPoolK; uniform float uBakeK;")
       .replace("#include <lights_fragment_begin>", begin)
-      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nirradiance = irradiance * vAo + vBake;");
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nirradiance = irradiance * vAo + vBake * uBakeK;");
   };
   m.customProgramCacheKey = function () { return (prevKey && prevKey !== THREE.Material.prototype.customProgramCacheKey ? prevKey.call(this) : "") + "|acebake"; };
   m.needsUpdate = true;

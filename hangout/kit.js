@@ -316,6 +316,8 @@ export function makeKit(engine, area) {
     moving(o) { if (o) o.userData.live = true; return o; },
     /** Bake the room's light again (after adding still meshes yourself once build() is over). */
     rebake() { R.rebake?.(); },
+    // Dim (or brighten) every baked lamp in the room at once, 0..1+ (1 = as baked). Cheap: one shader number.
+    bakeScale(k) { R.bakeK = k; R.setBakeScale?.(k); },
 
     // ---- Light -----------------------------------------------------------------------------------------------
     /** {type: "ambient" | "hemi" | "sun" | "point" | "spot", color, ground, intensity, x, y, z, distance, target: [x, y, z], shadow}

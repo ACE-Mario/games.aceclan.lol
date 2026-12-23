@@ -69,6 +69,7 @@ All take `x, y, z, ry` like the other shapes; `y` is the bottom.
 | `kit.light({ ..., live: true })` | Keep this light live (moves, blinks, changes). Max 2 per room. Without `live`, point and spot lights are baked. |
 | `kit.moving(object)` | Don't bake this object or its children (it moves or changes colour). Returns it. |
 | `kit.rebake()` | Bake again (after adding static meshes yourself after `build()`). |
+| `kit.bakeScale(k)` | Dim every baked lamp in the room at once (0..1, 1 = as baked), e.g. Cinema house lights down. Resets per room. |
 
 `kit.prop(...)` (the Kenney furniture models) still works but looks out of place now: replace props with `kit.model`
 furniture in the restyle.

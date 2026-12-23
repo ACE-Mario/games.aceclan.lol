@@ -150,6 +150,7 @@ export default {
 
     const lights = (dim, col) => {
       bingo.dim(dim);
+      kit.bakeScale(1 - dim * 0.8);   // the baked sconces and pendants dim with the house lights
       if (hemi) hemi.intensity = 1.35 - dim * 0.95;
       if (amb) amb.intensity = 0.22 - dim * 0.14;
       if (house) house.intensity = 10 * (1 - dim);

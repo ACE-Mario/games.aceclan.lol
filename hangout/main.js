@@ -3,15 +3,15 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss2";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss3";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeAudio } from "./audio.js?v=20261208snd";
-import { makeBaker, makeLightPool } from "./bake.js?v=20261223d";
+import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261223ss2";
+const V = "20261223ss3";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -222,6 +222,7 @@ async function build(id) {
     R.bakeLamps = baker.lamps;
     R.rebake = () => { safe(() => baker.bakeAll()); if (S.R === R) lightPool.setLamps(R.bakeLamps); };
     let later = new Set(), timer = 0;
+    R.setBakeScale = k => { R.bakeK = k; if (S.R === R) setBakeScale(k); };
     R.bakeLater = o => { later.add(o); clearTimeout(timer); timer = setTimeout(() => { const l = later; later = new Set(); l.forEach(x => safe(() => baker.bakeObject(x))); }, 120); };
   }
   S.built.set(id, R);
@@ -256,6 +257,7 @@ async function enterArea(id, from, toDoor) {
   cam.yaw = at.facing + Math.PI; cam.placed = false;
   gfx.enterRoom(R);
   lightPool.setLamps(R.bakeLamps || []);
+  setBakeScale(R.bakeK ?? 1);
   S.enteredAt = performance.now();
   audio.setMood(R.music || (["lounge", "arcade", "trophies", "casino"].includes(id) ? id : "chill"));
   S.doorCool = 0.8; S.onDoor = door || null;
