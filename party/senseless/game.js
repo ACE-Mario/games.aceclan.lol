@@ -12,7 +12,7 @@ import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
 import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
-import { makeSounds } from "./sounds.js?v=20261224a";
+import { makeSounds, SOUNDS } from "./sounds.js?v=20261224a";
 import { Voice } from "./voice.js?v=20261224a";
 
 const V = "20261223a";
@@ -1172,7 +1172,7 @@ export function mount({ root, api }) {
     document.head.appendChild(link);
     const ray = new THREE.Raycaster();
     S.init({
-      THREE, scene, camera, canvas, renderer, hud: hud.signals, myId: me, myRole: role,
+      THREE, scene, camera, canvas, renderer, SOUNDS, hud: hud.signals, myId: me, myRole: role,
       send: msg => socket.emit("live", msg),
       players: () => {
         const out = [];
