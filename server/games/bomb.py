@@ -829,6 +829,13 @@ class Bomb(SeatedGame):
         if phase == "result" and now >= s["until"]:
             self._next_round(room, s)
             return True
+        if phase in ("brief", "live") and not self.present(room, s["defuser"]):
+            # the Defuser dropped out (closed the page, lost their connection): hand the bomb on rather than
+            # leave everyone staring at a clock nobody can touch. Nothing happens if nobody else is here.
+            gone = self.seat_name_pid(room, s["defuser"])
+            if self.skip(room, s) is None:
+                self._log(s, f"{gone} dropped out, so the bomb moved on.", "admin")
+                return True
         if phase != "live":
             return False
         b = s["bomb"]
