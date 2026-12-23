@@ -100,7 +100,7 @@ function tessellate(geo, scale, maxLen) {
 // ---- The baker for one room ------------------------------------------------------------------------------------------
 /** R: a built room (kit.js). opts: {quality, shadows}. Returns {bakeAll(), bakeObject(o), lamps}. */
 export function makeBaker(R, { quality = "medium" } = {}) {
-  const maxLen = quality === "low" ? 1.1 : 0.65;
+  const maxLen = quality === "low" ? 1.2 : 0.8;
   const shadows = quality !== "low";
   const lamps = [];
   const _v = new THREE.Vector3(), _t = new THREE.Vector3();

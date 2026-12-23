@@ -44,10 +44,11 @@ export default {
     const south = D / 2, north = -D / 2;
     kit.sky("#0b0a12");
 
-    // ---- Shell (Dec 9 rework: a proper old club corridor): parquet floor, green damask above oak panelling,
-    // a coffered ceiling with drum lamps, framed paintings and wall lamps between the doors ----
-    kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: parquet(THREE, D), roughness: 0.6, metalness: 0 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: wallpaper(THREE, D), roughness: 0.92 }), ceiling: "#4a3a2c", beams: false, shine: 0.08 });
+    // ---- Shell (Dec 23 restyle, the Senseless look: chunky, clean, baked lamp light): wide oak boards, painted
+    // green walls above chunky rounded panelling, a coffered ceiling of rounded beams with a drum lamp over every
+    // pair of doors, framed paintings and a wall lamp by each door ----
+    kit.room({ w: W, d: D, h: H, floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE, D), roughness: 0.78, metalness: 0 }),
+      wallMaterial: new THREE.MeshStandardMaterial({ color: "#2c4335", roughness: 0.95 }), ceiling: "#4a3a2c", beams: false, shine: 0.04 });
     skirting(kit, W, D, "#3a2619", false);
     for (const [x, ry] of [[-W / 2, Math.PI / 2], [W / 2, -Math.PI / 2]])
       kit.panelling({ from: [x, south], to: [x, north], ry, h: 1.15, color: "#5a3a24", panelColor: "#62402a" });
@@ -56,8 +57,8 @@ export default {
     // Coffered ceiling: beams across and two along
     const beam = kit.mat("#3a2619", { roughness: 0.85 });
     const cb = kit.merged(), ceilG = new THREE.Group();
-    for (let z = south - SEG / 4; z > north; z -= SEG / 2) cb.box(beam, W, 0.3, 0.26, 0, H - 0.15, z);
-    for (const x of [-W / 2 + 0.3, -1.6, 1.6, W / 2 - 0.3]) cb.box(beam, 0.24, 0.24, D, x, H - 0.12, 0);
+    for (let z = south - SEG / 4; z > north; z -= SEG / 2) cb.box(beam, W, 0.34, 0.32, 0, H - 0.17, z);
+    for (const x of [-W / 2 + 0.3, -1.6, 1.6, W / 2 - 0.3]) cb.box(beam, 0.3, 0.3, D, x, H - 0.15, 0);
     cb.done(ceilG, { shadow: false });
     kit.add(ceilG);
 
@@ -65,10 +66,10 @@ export default {
     kit.light({ type: "hemi", color: "#ffe2c0", ground: "#3a2618", intensity: 1.5 });
     kit.light({ type: "ambient", color: "#ffffff", intensity: 0.3 });
     kit.light({ type: "sun", color: "#ffe8cc", intensity: 0.6, x: 3, y: 16, z: south - 2, target: [0, 0, 0], shadow: true, shadowSize: Math.max(12, D * 0.6) });
-    const lampEvery = Math.max(1, Math.round(pairs / 3));
+    // every lamp is baked (bake.js), so each one can really light its stretch of the corridor
     for (let i = 0; i < pairs; i++) {
       const z = south - ENTRY - i * SEG - SEG / 2;
-      kit.pendant({ x: 0, z, kind: "drum", drop: 1.3, size: 1.1, light: i % lampEvery === 0, intensity: 9, distance: 13, important: i === 0 });
+      kit.pendant({ x: 0, z, kind: "drum", drop: 1.3, size: 1.1, light: true, intensity: 7, distance: 11 });
     }
 
     // ---- The way back to the Lounge, and the hall's name above it ----
@@ -104,8 +105,11 @@ export default {
       const z = south - ENTRY - p * SEG - SEG / 2;
       if (p % 2 === 0) kit.bench({ x: 0, z, ry: Math.PI / 2, len: 2.0 });
       else {
-        kit.prop("tableRound", { x: 0, z, scale: 2.2, solid: true, block: { w: 1.1, d: 1.1, h: 0.8 }, colors: { wood: "#6b4a2f" } });
-        kit.prop("plantSmall1", { x: 0, z, y: 0.78, scale: 3.6 });
+        kit.model({ x: 0, z, block: { w: 1.1, d: 1.1, h: 0.8 }, parts: [
+          { shape: "lathe", points: [[0, 0], [0.34, 0], [0.34, 0.06], [0.1, 0.12], [0.08, 0.66], [0, 0.66]], color: "#3a2619" },
+          { shape: "lathe", points: [[0, 0.66], [0.5, 0.66], [0.54, 0.7], [0.54, 0.74], [0.5, 0.78], [0, 0.78]], sides: 32, color: "#6b4a2f" },
+        ] });
+        kit.plant({ x: 0, z, y: 0.78, size: "small", scale: 3.2 });
       }
     }
 
@@ -119,7 +123,7 @@ export default {
 
     // ---- The entrance: a rug, a big lamp, plants, a directory and the "make a room" board ----
     kit.fancyRug({ x: 0, z: south - 4.6, w: 5.6, d: 6.4, color: "#5a1f2a", border: "#c89b3c" });
-    kit.pendant({ x: 0, z: south - 4.6, kind: "drum", drop: 1.5, size: 1.6, light: true, intensity: 7, distance: 12, important: true });   // where you arrive: kept on Low too, so Low and Medium look the same here
+    kit.pendant({ x: 0, z: south - 4.6, kind: "drum", drop: 1.5, size: 1.6, light: true, intensity: 7, distance: 12 });
     for (const sx of [-1, 1]) kit.plant({ x: sx * (W / 2 - 0.6), z: south - 0.7 });
     const list = [...(end ? [{ name: end.name || "Cinema", num: "END", id: "cinema", color: "#ff4655" }] : []),
       ...slots.filter(s => s.to).map((s, i) => ({ name: s.name, num: String(slots.indexOf(s) + 1).padStart(2, "0"), id: s.to, color: COLORS[slots.indexOf(s) % COLORS.length] }))];
@@ -201,12 +205,12 @@ function directory(kit, x, z, ry, list) {
 function cinemaFront(kit, north) {
   // A marquee over the cinema door, with chasing bulbs
   const { THREE } = kit;
-  kit.box({ x: 0, z: north + 0.35, y: 3.55, w: 5.6, d: 0.7, h: 1.2, color: "#1a0d12" });
+  kit.rbox({ x: 0, z: north + 0.35, y: 3.55, w: 5.6, d: 0.7, h: 1.2, r: 0.08, color: "#2a1218" });
   const sign = kit.text({ text: "CINEMA", w: 4.6, h: 0.8, x: 0, y: 4.15, z: north + 0.72, size: 140, color: "#fff", glow: "#ff4655", px: 1024 });
   void sign;
   const bulbs = [];
   for (let i = 0; i < 22; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffe066", toneMapped: false }));
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshBasicMaterial({ color: "#ffe066", toneMapped: false }));
     b.position.set(-2.7 + (i / 21) * 5.4, 3.58, north + 0.72);
     kit.add(b); bulbs.push(b);
   }
@@ -218,7 +222,7 @@ function cinemaFront(kit, north) {
   const posters = [["ACE NIGHT", "#7c3aed", "#ff4fd8"], ["BARON STEAL", "#0f766e", "#ffd43b"], ["THE THROW", "#9f1239", "#fda4af"], ["PENTAKILL", "#1d4ed8", "#93c5fd"]];
   [[-3.2, 0], [3.2, 1]].forEach(([x, k]) => {
     const [title, a, b] = posters[k];
-    kit.box({ x, z: north + 0.1, y: 0.9, w: 1.5, d: 0.12, h: 2.2, color: "#c89b3c", matOpts: { metalness: 0.6, roughness: 0.35 } });
+    kit.rbox({ x, z: north + 0.1, y: 0.9, w: 1.5, d: 0.14, h: 2.2, r: 0.04, color: "#c89b3c", matOpts: { metalness: 0.45, roughness: 0.45 } });
     kit.canvas({ w: 1.3, h: 2.0, x, y: 2.0, z: north + 0.18, px: 260, draw(ctx, w, h) {
       const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, "#0b0a12");
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
@@ -240,48 +244,23 @@ function wrap(ctx, text, x, y, max, lh) {
   if (line) ctx.fillText(line, x, y);
 }
 
-function parquet(THREE, D) {
-  // herringbone oak
+function planks(THREE, D) {
+  // wide oak boards, a few calm tones (clean, not busy)
   const c = document.createElement("canvas");
-  c.width = c.height = 256;
+  c.width = 256; c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = "#6b4a2f"; g.fillRect(0, 0, 256, 256);
-  const tones = ["#7a5636", "#6a4a2e", "#83603c", "#5f4229", "#74522f"];
-  let k = 0;
-  for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 64) {
-    for (const dir of [1, -1]) {
-      g.save(); g.translate(x + (dir < 0 ? 32 : 0), y); g.rotate(dir * Math.PI / 4);
-      g.fillStyle = tones[(k++ * 7) % tones.length]; g.fillRect(0, 0, 64, 16);
-      g.strokeStyle = "rgba(30,18,10,.55)"; g.lineWidth = 1.5; g.strokeRect(0, 0, 64, 16);
-      g.restore();
-    }
+  const tones = ["#74512f", "#6b4a2c", "#7b5733", "#6f4d2d"];
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = tones[i]; g.fillRect(i * 64, 0, 64, 512);
+    const cut = (i * 173) % 512;
+    g.fillStyle = "rgba(30,18,10,.45)"; g.fillRect(i * 64, cut, 64, 2);
+    g.fillRect(i * 64, 0, 2, 512);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(W / 2.4, D / 2.4);
+  t.repeat.set(W / 2.4, D / 4.8);
   t.anisotropy = 8;
-  return t;
-}
-
-function wallpaper(THREE, D) {
-  // deep green damask
-  const c = document.createElement("canvas");
-  c.width = 128; c.height = 256;
-  const g = c.getContext("2d");
-  g.fillStyle = "#24382c"; g.fillRect(0, 0, 128, 256);
-  g.fillStyle = "#2c4434";
-  for (let y = 0; y < 256; y += 128) for (const x of [0, 64, 128]) {
-    const yy = y + (x === 64 ? 64 : 0);
-    g.beginPath(); g.ellipse(x, yy + 64, 18, 34, 0, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(x, yy + 64, 30, 12, 0, 0, 7); g.fill();
-    g.beginPath(); g.arc(x, yy + 22, 6, 0, 7); g.arc(x, yy + 106, 6, 0, 7); g.fill();
-  }
-  g.fillStyle = "rgba(200,155,60,.10)"; g.fillRect(0, 0, 1, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(Math.max(4, D / 1.1), 3.4);
   return t;
 }
 
@@ -291,8 +270,6 @@ function runner(THREE, D) {
   const g = c.getContext("2d");
   g.fillStyle = "#5b1a2e"; g.fillRect(0, 0, 128, 256);
   g.fillStyle = "#c89b3c"; g.fillRect(8, 0, 6, 256); g.fillRect(114, 0, 6, 256);
-  g.fillStyle = "#7a2440";
-  for (let y = 0; y < 256; y += 64) { g.beginPath(); g.moveTo(64, y + 10); g.lineTo(90, y + 32); g.lineTo(64, y + 54); g.lineTo(38, y + 32); g.closePath(); g.fill(); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
