@@ -5,9 +5,11 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using AceBlueprints.Core;
+using AceBlueprints.Models;
 
 namespace AceBlueprints.App
 {
@@ -106,6 +108,9 @@ namespace AceBlueprints.App
             toolFlow.Controls.Add(new Divider());
             toolFlow.Controls.Add(new FlatButton("Open folder", Glyph.Folder, BtnStyle.Subtle, (s, e) => { if (sessionDir != null) Process.Start("explorer.exe", sessionDir); }, "Open this world's blueprint folder in Explorer"));
             toolFlow.Controls.Add(new FlatButton("Other folder…", Glyph.Open, BtnStyle.Subtle, (s, e) => PickFolder(), "Open a folder of blueprints from anywhere"));
+            toolFlow.Controls.Add(new Divider());
+            modelsBtn = new FlatButton(ModelsLabel, Glyph.Cube, BtnStyle.Subtle, (s, e) => ToggleRealModels(), "Show buildings with the real models from your installed Satisfactory (read on this PC, never shared)");
+            toolFlow.Controls.Add(modelsBtn);
             var helpHost = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, BackColor = Theme.Bar, Padding = new Padding(0, 7, 0, 0) };
             helpHost.Controls.Add(new FlatButton("Help", Glyph.Help, BtnStyle.Subtle, (s, e) => Help()));
             tools.Controls.Add(toolFlow);
@@ -206,8 +211,12 @@ namespace AceBlueprints.App
             tree.BackColor = list.BackColor = worlds.BackColor = Theme.Card;
             tree.Font = Theme.Body;
 
-            Load += (s, e) =>
+            // panel sizes: set once the window has its real size (not while it starts minimised)
+            bool laidOut = false;
+            void LayOut()
             {
+                if (laidOut || WindowState == FormWindowState.Minimized || split1.Width < 600) return;
+                laidOut = true;
                 try
                 {
                     split1.SplitterDistance = Math.Max(300, Math.Min(380, split1.Width * 26 / 100));
@@ -215,9 +224,15 @@ namespace AceBlueprints.App
                     rightSplit.SplitterDistance = Math.Max(220, Math.Min(420, rightSplit.Height * 40 / 100));
                 }
                 catch { }
+            }
+            Resize += (s, e) => LayOut();
+            Load += (s, e) =>
+            {
+                LayOut();
                 if (settings.PictureView) viewBtn.PerformClickSafe();
                 LoadSessions();
             };
+            FormClosed += (s, e) => { try { modelsCts?.Cancel(); } catch { } };
             FormClosing += (s, e) =>
             {
                 if (dirty && !Ask.YesNo(this, "You've changed the menu but haven't saved it to the game. Close anyway?")) { e.Cancel = true; return; }
@@ -596,6 +611,59 @@ namespace AceBlueprints.App
             FillList();
             UpdateStatus();
             _ = SyncShared(false);
+            StartRealModels();
+        }
+
+        // ================= real game models =================
+
+        FlatButton modelsBtn;
+        CancellationTokenSource modelsCts;
+        string ModelsLabel => settings.RealModels ? "Game models: on" : "Game models: off";
+
+        /// <summary>
+        /// Reads the real models of every building in this world's blueprints from the installed game (Models/GameModels.cs),
+        /// in the background, then hands them to every 3D view and remakes the tile pictures. No game: ACE's own models, no message.
+        /// </summary>
+        async void StartRealModels()
+        {
+            try { modelsCts?.Cancel(); } catch { }
+            if (!settings.RealModels) return;
+            var cts = modelsCts = new CancellationTokenSource();
+            var classes = blueprints.SelectMany(b => b.Parts).Select(p => p.Class).Where(c => c != null && c.StartsWith("Build_")).Distinct().ToList();
+            if (classes.Count == 0) return;
+            var progress = new Progress<string>(msg => { if (!cts.IsCancellationRequested && !IsDisposed) status.Text = msg; });
+            string dir = null;
+            try { dir = await GameModels.EnsureAsync(classes, progress, cts.Token); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) { GameModels.Log("app: " + ex.GetType().Name + " " + ex.Message); }
+            if (cts.IsCancellationRequested || IsDisposed || !settings.RealModels) return;
+            UpdateStatus();
+            if (dir == null) return;
+            string manifest;
+            try { manifest = File.ReadAllText(Path.Combine(dir, "manifest.json")); } catch { return; }
+            if (manifest == lastManifest) return;
+            lastManifest = manifest;
+            Viewer3D.UseModels(dir, manifest);
+            MakeThumbs();
+            grid.Invalidate();
+        }
+        string lastManifest;
+
+        void ToggleRealModels()
+        {
+            settings.RealModels = !settings.RealModels;
+            settings.Save();
+            modelsBtn.Text = ModelsLabel;
+            if (settings.RealModels) StartRealModels();
+            else
+            {
+                try { modelsCts?.Cancel(); } catch { }
+                lastManifest = null;
+                Viewer3D.UseModels(null, null);
+                MakeThumbs();
+                grid.Invalidate();
+                UpdateStatus();
+            }
         }
 
         async void OpenSave(string path)

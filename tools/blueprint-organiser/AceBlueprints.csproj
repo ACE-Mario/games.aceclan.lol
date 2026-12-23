@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Nullable>disable</Nullable>
@@ -12,7 +12,7 @@
     <Company>ACE Clan</Company>
     <Description>Sort Satisfactory blueprints and their in-game menu</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <NoWarn>CA1416;WFAC010</NoWarn>
+    <NoWarn>CA1416;WFAC010;WFO1000</NoWarn>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -25,6 +25,10 @@
     <Compile Remove="test/**" />
     <None Remove="test/**" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <!-- Real game models (Models/): read from the player's own Satisfactory install at run time, cached on their PC.
+         CUE4Parse (MIT) needs .NET 10; the game's files are Unreal 5.6 IoStore, Oodle-compressed. -->
+    <PackageReference Include="CUE4Parse" Version="1.2.2.202612" />
+    <PackageReference Include="CUE4Parse-Conversion" Version="1.2.2.202612" />
   </ItemGroup>
   <!-- The 3D view: the same renderer, models and blueprint reader as map.aceclan.lol (taken from this repo at build time). -->
   <ItemGroup>

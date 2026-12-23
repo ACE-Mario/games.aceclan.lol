@@ -60,7 +60,7 @@ namespace AceBlueprints.App
             Up = "\uE70E", Down = "\uE70D", Right = "\uE76C", Search = "\uE721", Sync = "\uE895", Folder = "\uE8B7",
             FolderOpen = "\uE838", Help = "\uE897", Save = "\uE74E", Library = "\uE8F1", Copy = "\uE8C8", Share = "\uE72D",
             Bolt = "\uE945", History = "\uE81C", Grid = "\uE80A", List = "\uE8FD", Move = "\uE8DE", Globe = "\uE774",
-            Chevron = "\uE70D", Check = "\uE73E", Warning = "\uE7BA", Edit = "\uE70F", Open = "\uE8E5";
+            Chevron = "\uE70D", Check = "\uE73E", Warning = "\uE7BA", Edit = "\uE70F", Open = "\uE8E5", Cube = "\uF158";
 
         static Font cache; static float cacheSize;
         public static Font Font(float size)

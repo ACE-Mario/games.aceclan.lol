@@ -6,6 +6,7 @@ using AceBlueprints.Core;
 static class T {
   static int Main(string[] a) {
     if (a.Length > 0 && a[0].EndsWith(".sbp")) { T2.Run(a); return 0; }
+    if (a.Length > 0 && a[0] == "models") return T4.Run(a);
     if (a.Length > 0 && a[0] == "lib") return T3.Run().GetAwaiter().GetResult();
     if (a.Length > 0 && a[0] == "splines") { foreach (var f in a.Skip(1)) { var s = SaveFile.Open(f); var l = BlueprintInfo.ScanSplines(s.Body, 0); Console.WriteLine($"{Path.GetFileName(f)}: {l.Count} splines, {l.Count(x => x != null)} read" + (l.FirstOrDefault(x => x != null) is float[] p ? $", first {p.Length / 9} pts: ({p[0]:0},{p[1]:0},{p[2]:0}) .. ({p[p.Length-9]:0},{p[p.Length-8]:0},{p[p.Length-7]:0}) tan ({p[6]:0},{p[7]:0},{p[8]:0})" : "")); } return 0; }
     int fails = 0;

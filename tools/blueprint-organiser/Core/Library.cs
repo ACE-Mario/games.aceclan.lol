@@ -306,6 +306,8 @@ namespace AceBlueprints.Core
         /// <summary>world folder open when the app was last closed</summary>
         public string LastSession { get; set; } = "";
         public bool PictureView { get; set; }
+        /// <summary>use the real models read from the player's own installed game (cached on this PC)</summary>
+        public bool RealModels { get; set; } = true;
         public Dictionary<string, string> SaveForSession { get; set; } = new Dictionary<string, string>();
         /// <summary>session folder -> blueprint name -> content hash last uploaded</summary>
         public Dictionary<string, Dictionary<string, string>> Synced { get; set; } = new Dictionary<string, Dictionary<string, string>>();

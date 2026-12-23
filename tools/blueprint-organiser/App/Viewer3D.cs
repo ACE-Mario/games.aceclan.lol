@@ -47,8 +47,11 @@ namespace AceBlueprints.App
         // Real game models (read from the person's own install into a local cache by Models/GameModels.cs).
         // Every live view gets them; null folder = ACE's own models.
         static string modelsFolder, modelsManifest;
+        string mappedModelsRoot;
         static readonly List<Viewer3D> live = new List<Viewer3D>();
-        public static string ModelsTag => modelsFolder == null ? "" : "-real-" + Path.GetFileName(modelsFolder.TrimEnd('\\', '/'));
+        // picture cache names: which build, and which set of models (new models = new pictures)
+        public static string ModelsTag => modelsFolder == null ? "" : "-real-" + Path.GetFileName(modelsFolder.TrimEnd('\\', '/')) + "-" +
+            Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(modelsManifest ?? ""))).Substring(0, 8).ToLowerInvariant();
         public static event Action ModelsChanged;
         public static void UseModels(string cacheFolder, string manifestJson)
         {
@@ -65,8 +68,15 @@ namespace AceBlueprints.App
                 if (modelsFolder == null || modelsManifest == null) { core.PostWebMessageAsJson("{\"type\":\"models\"}"); }
                 else
                 {
-                    core.SetVirtualHostNameToFolderMapping("models.ace", modelsFolder, CoreWebView2HostResourceAccessKind.Allow);
-                    core.PostWebMessageAsJson("{\"type\":\"models\",\"base\":\"https://models.ace/\",\"manifest\":" + modelsManifest + "}");
+                    // models.ace is mapped to the cache root before the page loads (a mapping added later isn't
+                    // seen by a page that's already open), so the build's folder is a path under it
+                    string base_ = "https://models.ace/";
+                    string root = mappedModelsRoot != null ? Path.GetFullPath(mappedModelsRoot).TrimEnd('\\') + "\\" : null;
+                    string full = Path.GetFullPath(modelsFolder).TrimEnd('\\') + "\\";
+                    if (root != null && full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                        base_ += string.Join("/", full.Substring(root.Length).TrimEnd('\\').Split('\\').Select(Uri.EscapeDataString)) + "/";
+                    else core.SetVirtualHostNameToFolderMapping("models.ace", modelsFolder, CoreWebView2HostResourceAccessKind.Allow);
+                    core.PostWebMessageAsJson("{\"type\":\"models\",\"base\":" + JsonSerializer.Serialize(base_) + ",\"manifest\":" + modelsManifest + "}");
                 }
                 if (reshow && pending != null && !ThumbMode) Show(pending);
             }
@@ -118,6 +128,14 @@ namespace AceBlueprints.App
                 core.Settings.IsZoomControlEnabled = false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 core.SetVirtualHostNameToFolderMapping("viewer.ace", dir, CoreWebView2HostResourceAccessKind.Allow);
+                try
+                {
+                    string mr = AceBlueprints.Models.GameModels.CacheRoot;
+                    Directory.CreateDirectory(mr);
+                    core.SetVirtualHostNameToFolderMapping("models.ace", mr, CoreWebView2HostResourceAccessKind.Allow);
+                    mappedModelsRoot = mr;
+                }
+                catch { mappedModelsRoot = null; }
                 core.NewWindowRequested += (s, e) => e.Handled = true;
                 core.WebMessageReceived += OnMessage;
                 core.ProcessFailed += (s, e) => { ready = false; Ok = false; Failed?.Invoke("The 3D view stopped (" + e.ProcessFailedKind + ")."); };

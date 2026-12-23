@@ -1,7 +1,8 @@
 # ACE Blueprint Organiser
 
 Windows app for sorting Satisfactory blueprints, because the in-game blueprint menu is painful.
-C# / WinForms, .NET 8, one self-contained `.exe` (no console window). No third-party code.
+C# / WinForms, .NET 10, one self-contained `.exe` (no console window). Third-party code: WebView2, and CUE4Parse +
+CUE4Parse-Conversion (MIT) for the real game models.
 
 ## What it does
 
@@ -42,6 +43,22 @@ writes a temp copy, reads it back and checks the menu matches. Refuses to write 
     cd test && dotnet run -c Release -- <x.sbp ...>    # blueprint details
     cd test && dotnet run -c Release -- splines <saves>  # belt/pipe spline reader check
     cd test && dotnet run -c Release -- lib            # file jobs + library client (needs the mock API on :5077)
+    cd test && dotnet run -c Release -- models Build_ConstructorMk1_C ...   # export real models to the cache
+    cd test && dotnet run -c Release -- models --all-from <blueprints folder> [--fresh]
+    cd test && dotnet run -c Release -- models --parts <x.sbp>   # part classes + transforms as JSON
+
+## Real game models (`Models/`)
+
+`GameModels` finds the player's own Satisfactory install (Steam `libraryfolders.vdf` / Epic manifests), opens its
+IoStore files with CUE4Parse (Unreal 5.6 files, Oodle-compressed: `oo2core_9_win64.dll` is taken from an Unreal Engine
+or Alpakit install already on the PC, never downloaded) and writes one `.glb` per building class to
+`D:\ACE Blueprint Organiser\models\<game build>\` (else G:, else LocalAppData) with `manifest.json`. Nothing read from
+the game is ever committed, bundled, uploaded or shared. Meshes come from the construction script components, the
+1.0 abstract instances (`mInstanceDataCDO`), `mSupportMeshInstanceData` and the first `mPoleVariations` entry; belts,
+lifts, pipes, tubes, rails and wires stretch per placement, so the viewer keeps drawing those. GLB: metres, Y up,
+origin = actor pivot, Unreal (x, y, z) cm -> (x, z, y) / 100, so a part goes at (X/100, Z/100, Y/100) with
+rotation.y = -yaw. Base colour textures only (512 px); the game's paint colours aren't applied, so machines are white.
+Log: `models.log` in the cache root. Toolbar "Game models: on/off" = settings `RealModels`.
 
 Sample saves/blueprints for testing: `src/test/` of github.com/etothepii4/satisfactory-file-parser (MIT). Version
 numbers used (`SaveCustomVersion`): UE5 = 37, world partition 38, object flags 49, per-level TOC version 51,
