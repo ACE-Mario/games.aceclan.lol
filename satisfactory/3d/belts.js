@@ -168,8 +168,9 @@ export function buildLogistics(world, mats, groundAt) {
   }
 
   // ---- meshes ----
-  const beltMat = mats.dark.clone();
-  beltMat.map = mats.beltTex; beltMat.color.set(0xffffff); beltMat.roughness = 0.85; beltMat.metalness = 0.05; beltMat.onBeforeCompile = (sh) => {
+  const beltMat = new THREE.MeshStandardMaterial({ map: mats.beltTex, color: 0xffffff, roughness: 0.85, metalness: 0.05 });
+  const frameMat = new THREE.MeshStandardMaterial({ map: mats.treadTex, color: 0xb8bdc6, roughness: 0.55, metalness: 0.6 });
+  beltMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSpeed; uniform float uTime;")
       .replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y -= uTime * aSpeed;\n#endif");
@@ -182,17 +183,17 @@ export function buildLogistics(world, mats, groundAt) {
   for (const c of chunks.values()) {
     const add = (o, mat, extra, size, kind) => { if (!o.pos.length) return; const m = new THREE.Mesh(geo(o, extra, size), mat); m.castShadow = kind !== "ballast"; m.receiveShadow = true; m.userData.kind = kind; group.add(m); meshes.push(m); return m; };
     c.topMesh = add(c.top, beltMat, "aSpeed", 1, "belt");
-    add(c.frame, mats.dark, null, 0, "frame");
+    add(c.frame, frameMat, null, 0, "frame");
     c.pipeMesh = add(c.pipe, pipeMat, "color", 3, "pipe");
     add(c.rail, railMat, null, 0, "rail");
     add(c.ballast, ballastMat, null, 0, "ballast");
   }
-  if (liftFrames.pos.length) { const m = new THREE.Mesh(geo(liftFrames), mats.dark); m.castShadow = m.receiveShadow = true; group.add(m); }
+  if (liftFrames.pos.length) { const m = new THREE.Mesh(geo(liftFrames), frameMat); m.castShadow = m.receiveShadow = true; group.add(m); }
   // support legs and sleepers as instances
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
   if (legs.length) {
     const g = new THREE.CylinderGeometry(0.16, 0.22, 1, 8); g.translate(0, 0.5, 0);
-    const im = new THREE.InstancedMesh(g, mats.dark, legs.length);
+    const im = new THREE.InstancedMesh(g, frameMat, legs.length);
     legs.forEach(([x, y, z, h], i) => im.setMatrixAt(i, m4.compose(p.set(x, y, z), q.identity(), s.set(1, h, 1))));
     im.castShadow = true; group.add(im);
   }
