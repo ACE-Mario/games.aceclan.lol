@@ -44,11 +44,41 @@ namespace AceBlueprints.App
         static Task<CoreWebView2Environment> env;
         static string folder;
 
+        // Real game models (read from the person's own install into a local cache by Models/GameModels.cs).
+        // Every live view gets them; null folder = ACE's own models.
+        static string modelsFolder, modelsManifest;
+        static readonly List<Viewer3D> live = new List<Viewer3D>();
+        public static string ModelsTag => modelsFolder == null ? "" : "-real-" + Path.GetFileName(modelsFolder.TrimEnd('\\', '/'));
+        public static event Action ModelsChanged;
+        public static void UseModels(string cacheFolder, string manifestJson)
+        {
+            modelsFolder = cacheFolder; modelsManifest = manifestJson;
+            foreach (var v in live.ToList()) v.SendModels(true);
+            ModelsChanged?.Invoke();
+        }
+        void SendModels(bool reshow)
+        {
+            var core = web.CoreWebView2;
+            if (core == null || !ready) return;
+            try
+            {
+                if (modelsFolder == null || modelsManifest == null) { core.PostWebMessageAsJson("{\"type\":\"models\"}"); }
+                else
+                {
+                    core.SetVirtualHostNameToFolderMapping("models.ace", modelsFolder, CoreWebView2HostResourceAccessKind.Allow);
+                    core.PostWebMessageAsJson("{\"type\":\"models\",\"base\":\"https://models.ace/\",\"manifest\":" + modelsManifest + "}");
+                }
+                if (reshow && pending != null && !ThumbMode) Show(pending);
+            }
+            catch { }
+        }
+
         public Viewer3D()
         {
             BackColor = Color.FromArgb(20, 22, 27);
             Controls.Add(web);
-            HandleCreated += async (s, e) => await Init();
+            HandleCreated += async (s, e) => { live.Add(this); await Init(); };
+            HandleDestroyed += (s, e) => live.Remove(this);
         }
 
         static string Unpack()
@@ -114,6 +144,7 @@ namespace AceBlueprints.App
                     case "ready":
                         ready = true; Ok = m.TryGetProperty("ok", out var ok) && ok.GetBoolean();
                         if (!Ok) { Failed?.Invoke("This PC's graphics can't draw the 3D view. Showing the flat picture instead."); return; }
+                        SendModels(false);
                         if (pending != null) Show(pending);
                         ReadyNow?.Invoke();
                         break;
@@ -181,7 +212,7 @@ namespace AceBlueprints.App
         BlueprintInfo busy;
         public event Action<BlueprintInfo, Image> Made;
         public static string CacheDir { get { var d = Path.Combine(Library.LocalDir, "thumbs"); Directory.CreateDirectory(d); return d; } }
-        public static string CachePath(BlueprintInfo b) => b.ContentHash == null ? null : Path.Combine(CacheDir, b.ContentHash + ".jpg");
+        public static string CachePath(BlueprintInfo b) => b.ContentHash == null ? null : Path.Combine(CacheDir, b.ContentHash + Viewer3D.ModelsTag + ".jpg");
 
         public ThumbMaker()
         {

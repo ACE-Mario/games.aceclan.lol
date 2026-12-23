@@ -3,8 +3,10 @@
 // move, wheel / pinch = zoom, click = what's that. Unreal cm -> three metres as (x, z, y), rotation.y = -yaw.
 import { createFactoryView } from "../3d/factory3d.js";
 
-export function createViewer(host, { onPick } = {}) {
-  const fv = createFactoryView(host, { ground: "plain", assets: new URL("../", import.meta.url).href });
+// models (optional): { get(cls) -> [{ geo, mat }] | null }, real per-class meshes (the Blueprint Organiser app reads them
+// from the person's own game install on their PC; the website never passes any)
+export function createViewer(host, { onPick, models } = {}) {
+  const fv = createFactoryView(host, { ground: "plain", assets: new URL("../", import.meta.url).href, models });
   const { THREE, camera } = fv;
   const el = fv.renderer.domElement;
   const view = { target: new THREE.Vector3(), dist: 80, yaw: -0.8, pitch: 0.75, top: false };
@@ -79,7 +81,7 @@ export function createViewer(host, { onPick } = {}) {
     return {
       v: a.name,
       buildings: a.blocks.map((b) => {
-        const o = { cls: "Build_" + b.cls + "_C", x: b.x, y: b.y, z: b.centre ? b.z - b.s[2] * 50 : b.z, yaw: b.yaw, block: b };
+        const o = { cls: "Build_" + b.cls + "_C", x: b.x, y: b.y, z: b.centre ? b.z - b.s[2] * 50 : b.z, pz: b.z, yaw: b.yaw, block: b };
         // sizes for parts whose size is in their name (foundations, walls, ramps); machines use the renderer's own
         if (b.kind === "structure") Object.assign(o, { w: b.s[0] * 100, l: b.s[1] * 100, h: b.s[2] * 100 });
         return o;

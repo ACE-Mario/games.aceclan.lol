@@ -29,6 +29,7 @@
   <!-- The 3D view: the same renderer, models and blueprint reader as map.aceclan.lol (taken from this repo at build time). -->
   <ItemGroup>
     <EmbeddedResource Include="viewer/viewer.html" LogicalName="viewer/viewer.html" />
+    <EmbeddedResource Include="viewer/real.js" LogicalName="viewer/real.js" />
     <EmbeddedResource Include="../../shared/vendor/three-ace.min.js" LogicalName="viewer/shared/vendor/three-ace.min.js" />
     <EmbeddedResource Include="../../shared/vendor/satisfactory-file-parser.min.js" LogicalName="viewer/shared/vendor/satisfactory-file-parser.min.js" />
     <EmbeddedResource Include="../../satisfactory/3d/factory3d.js" LogicalName="viewer/satisfactory/3d/factory3d.js" />

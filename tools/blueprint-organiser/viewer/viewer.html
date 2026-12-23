@@ -39,6 +39,7 @@
 <script src="satisfactory/blueprints/analyze.js"></script>
 <script type="module">
 import { createViewer } from "./satisfactory/blueprints/view3d.js";
+import * as Real from "./real.js";
 const $ = (id) => document.getElementById(id);
 const thumbMode = location.search.includes("thumb");
 if (thumbMode) document.body.classList.add("thumb");
@@ -47,7 +48,7 @@ let game = { items: {}, recipes: {}, buildings: {} };
 try { game = await (await fetch("satisfactory/blueprints/game.json")).json(); } catch (e) {}
 let viewer = null, current = null, top = false, spin = null;
 try {
-  viewer = createViewer($("stage"), { onPick: pick });
+  viewer = createViewer($("stage"), { onPick: pick, models: Real.models });
 } catch (e) { post({ type: "error", message: "3D isn't available: " + e.message }); }
 
 function b64(s) { if (!s) return new ArrayBuffer(0); const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
@@ -65,12 +66,17 @@ function pick(b) {
   card.style.display = "block";
 }
 
-function show(msg) {
+const classesOf = (a) => a.blocks.map((b) => "Build_" + b.cls + "_C");
+let showing = 0;
+async function show(msg) {
+  const me = ++showing;
   $("busy").classList.remove("off");
   $("card").style.display = "none";
   try {
     const bp = window.AceSFP.parseBlueprint(msg.name, b64(msg.sbp), b64(msg.cfg));
     const a = window.AceBlueprint.analyze(bp, game);
+    await Real.need(classesOf(a));
+    if (me !== showing) return;                 // a newer pick came in while models were loading
     current = a;
     if (viewer) { viewer.show(a); if (top) viewer.setTop(true); }
     post({ type: "stats", name: msg.name, power: a.power, generates: a.generates,
@@ -83,11 +89,12 @@ function show(msg) {
 }
 
 // picture-tile thumbnail: draw it, take a picture, send it back
-function thumb(m) {
+async function thumb(m) {
   let data = null;
   try {
     const bp = window.AceSFP.parseBlueprint(m.name, b64(m.sbp), b64(m.cfg));
     const a = window.AceBlueprint.analyze(bp, game);
+    await Real.need(classesOf(a));
     viewer.show(a);
     data = viewer.snapshot();
   } catch (e) {}
@@ -113,6 +120,7 @@ if (window.chrome && chrome.webview) {
     else if (m.type === "clear") { current = null; $("busy").classList.remove("off"); $("busy").textContent = "Pick a blueprint"; }
     else if (m.type === "mode") setMode(!!m.top);
     else if (m.type === "thumb") thumb(m);
+    else if (m.type === "models") { Real.setModels(m.base ? { base: m.base, manifest: m.manifest } : null); if (current && m.reshow) post({ type: "reshow" }); }
   });
 }
 $("busy").textContent = "Pick a blueprint";
