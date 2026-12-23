@@ -122,3 +122,40 @@ canvas.chart { width: 100%; height: 110px; display: block; }
 }
 .bplink { display: inline-block; margin-top: 8px; font: 700 12.5px Manrope, sans-serif; color: var(--gold); text-decoration: none; border: 1px solid rgba(224, 179, 84, .4); border-radius: 999px; padding: 4px 11px; }
 .bplink:hover { background: rgba(224, 179, 84, .12); }
+
+/* ---- 3D view (3d/view3d.js) ---- */
+.go3d { position: fixed; z-index: 900; right: 14px; bottom: 96px; width: 44px; height: 44px; color: var(--text); font: 800 15px Rajdhani, sans-serif;
+  letter-spacing: .06em; cursor: pointer; border-radius: 12px; }
+.go3d:hover { color: var(--gold); border-color: var(--gold); }
+.v3d { position: fixed; inset: 0; z-index: 1500; background: #0b0c10; }
+.v3d[hidden] { display: none; }
+body.in3d #side, body.in3d #unfold, body.in3d #layers, body.in3d #coords, body.in3d .go3d { display: none; }
+.v3-stage { position: absolute; inset: 0; }
+.v3-stage canvas { display: block; touch-action: none; }
+.v3-cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; }
+.v3-cross::before, .v3-cross::after { content: ""; position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 3px rgba(0,0,0,.8); }
+.v3-cross::before { left: 6px; top: 0; width: 2px; height: 14px; } .v3-cross::after { top: 6px; left: 0; height: 2px; width: 14px; }
+.v3-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 10px; width: fit-content; max-width: calc(100% - 24px); box-sizing: border-box; }
+.v3-btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; padding: 7px 12px; font: 700 13px Manrope, sans-serif; cursor: pointer; }
+.v3-btn:hover { border-color: var(--gold); color: var(--gold); }
+.v3-sel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.v3-sel select { background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 5px 6px; font: 600 12.5px Manrope, sans-serif; }
+.v3-note { position: absolute; top: 70px; left: 12px; max-width: 420px; padding: 10px 12px; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+.v3-hud { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 14px; padding: 8px 12px; font: 600 12.5px Manrope, sans-serif; color: var(--text-2); font-variant-numeric: tabular-nums; flex-wrap: wrap; max-width: calc(100% - 24px); }
+.v3-hud .ok { color: #7fd8ff; } .v3-hud .bad { color: var(--red); }
+.v3-card { position: absolute; right: 12px; top: 12px; width: 300px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 12px 34px 12px 14px; font-size: 13px; line-height: 1.5; }
+.v3-card[hidden] { display: none; }
+.v3-card b { font-size: 15px; } .v3-card .sub { color: var(--muted); font-size: 12.5px; }
+.v3-card .tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--surface-3); }
+.v3-x { position: absolute; top: 8px; right: 8px; background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; }
+.v3-help { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); padding: 10px 14px; text-align: center; font-size: 12.5px; color: var(--text-2); display: grid; gap: 3px; max-width: 560px; transition: opacity .3s; }
+.v3-help b { color: var(--text); font-size: 14px; }
+.v3-help.dim { opacity: 0; pointer-events: none; }
+.v3-touch { display: none; }
+.v3d.touch .v3-touch, .touch .v3-touch { display: block; }
+.touch .v3-help { display: none; }
+.v3-stick { position: absolute; left: 22px; bottom: 70px; width: 110px; height: 110px; border-radius: 50%; background: rgba(16,17,24,.5); border: 1px solid var(--line-strong); touch-action: none; }
+.v3-stick i { position: absolute; left: 35px; top: 35px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.35); }
+.v3-touch button { position: absolute; right: 22px; bottom: 80px; width: 72px; height: 72px; border-radius: 50%; background: rgba(16,17,24,.6); color: var(--text); border: 1px solid var(--line-strong); font: 700 13px Manrope, sans-serif; touch-action: none; }
+.v3-touch #v3fly { bottom: 166px; width: 56px; height: 56px; right: 30px; }
+@media (max-width: 720px) { .v3-card { top: auto; bottom: 60px; } .v3-hud { bottom: 12px; } }
