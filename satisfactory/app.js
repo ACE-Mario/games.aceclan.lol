@@ -66,7 +66,7 @@
     return [...rows.values()].map((r) => ({ ...r, net: r.made - r.used })).sort((a, b) => Math.max(b.made, b.used) - Math.max(a.made, a.used));
   }
 
-  let data = null, live = false, hist = [];
+  let data = null, live = false, hist = [], apiUsed = APIS[0];
   try { const c = JSON.parse(localStorage.getItem(KEEP) || "null"); if (c && c.at) { data = c; hist = c.history || []; } } catch (e) {}
 
   async function fetchOne(url) {
@@ -79,7 +79,7 @@
       try {
         const raw = await fetchOne(url);
         if (!raw || !raw.at) continue;                 // relay answered but hasn't reached the game yet
-        data = shape(raw);
+        data = shape(raw); apiUsed = url;
         if (data.history && data.history.length) hist = data.history;
         else { hist.push([data.at, sum(data.power, "produced"), sum(data.power, "consumed"), data.players.filter((p) => p.online).length]); hist = hist.slice(-360); }
         data.history = hist;
@@ -363,6 +363,19 @@
   }
 
   render();
+  // ---------------- blueprints: link to the library, and "Will it fit?" (?fit=<name>) ----------------
+  const BP = location.hostname === "map.aceclan.lol" ? "https://games.aceclan.lol/satisfactory/blueprints/" : ASSETS + "blueprints/";
+  const bpLink = document.createElement("a");
+  bpLink.className = "bplink"; bpLink.href = BP; bpLink.textContent = "Blueprints";
+  document.querySelector(".brand > div").appendChild(bpLink);
+  // once the server's mod serves the library itself (ACE Stats 1.3.0), keep people on map.aceclan.lol/blueprints
+  if (location.hostname === "map.aceclan.lol") fetch("/api/blueprints", { method: "GET", cache: "no-store" }).then((r) => { if (r.ok) bpLink.href = "/blueprints"; }).catch(() => {});
+  window.AceMap = { map, L, assets: ASSETS, get api() { return apiUsed; }, get data() { return data; } };
+  if (q.get("fit")) {
+    const add = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = ASSETS + src; s.onload = ok; s.onerror = no; document.body.appendChild(s); });
+    add("../shared/vendor/satisfactory-file-parser.min.js").then(() => add("blueprints/analyze.js")).then(() => add("blueprints/fit.js")).catch(() => {});
+  }
+
   load();
   setInterval(load, POLL);
 })();
