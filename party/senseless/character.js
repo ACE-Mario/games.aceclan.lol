@@ -22,6 +22,7 @@ const ROLE_LOOK = {                   // a small, friendly kit per role, so role
 // ---- materials: four per character (shirt, skin, trousers, dark trim) + the face, shared by colour; smooth plastic -----------------------------------------------------
 const mats = new Map();
 function plastic(color, k = 0.22) {
+  color = color || "#888888";             // a look can arrive with body/skin undefined (spread keeps undefined over defaults)
   const key = color + "|" + k;
   if (!mats.has(key)) mats.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0, emissive: color, emissiveIntensity: k }));
   return mats.get(key);
