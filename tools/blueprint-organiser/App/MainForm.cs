@@ -59,6 +59,9 @@ namespace AceBlueprints.App
         List<BlueprintInfo> shownItems = new List<BlueprintInfo>();
         Dictionary<string, List<(string World, bool Same)>> elsewhere = new Dictionary<string, List<(string, bool)>>(StringComparer.OrdinalIgnoreCase);
         bool syncing;
+        SplitContainer rightSplit;
+        FlowLayoutPanel actions;
+        ThumbMaker thumbMaker;
         int hotRow = -1, dropWorld = -1;
 
         public MainForm()
@@ -163,13 +166,13 @@ namespace AceBlueprints.App
 
             // ---- right card: preview + details ----
             var detailCard = new Card(null) { Padding = new Padding(12) };
-            var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, BackColor = Theme.Card, SplitterWidth = 10, FixedPanel = FixedPanel.Panel1 };
+            rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, BackColor = Theme.Card, SplitterWidth = 10, FixedPanel = FixedPanel.Panel1 };
             rightSplit.Panel1.BackColor = rightSplit.Panel2.BackColor = Theme.Card;
             previewHost.Controls.Add(viewer3d);
             previewHost.Controls.Add(preview);
             preview.Visible = false;
             rightSplit.Panel1.Controls.Add(previewHost);
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, WrapContents = false, BackColor = Theme.Card, Padding = new Padding(0, 10, 0, 0) };
+            actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, WrapContents = false, BackColor = Theme.Card, Padding = new Padding(0, 10, 0, 0) };
             actions.Controls.Add(new FlatButton("Share", Glyph.Share, BtnStyle.Primary, async (s, e) => await ShareSelected(), "Put it on map.aceclan.lol/blueprints") { Margin = new Padding(0, 0, 6, 0) });
             actions.Controls.Add(new FlatButton("Copy to world…", Glyph.Move, BtnStyle.Ghost, (s, e) => CopySelectedTo(null)) { Margin = new Padding(0, 2, 6, 0) });
             actions.Controls.Add(new FlatButton("Rename (F2)", Glyph.Rename, BtnStyle.Icon, (s, e) => RenameBlueprint()) { Margin = new Padding(0, 2, 2, 0) });
@@ -209,7 +212,7 @@ namespace AceBlueprints.App
                 {
                     split1.SplitterDistance = Math.Max(300, Math.Min(380, split1.Width * 26 / 100));
                     split2.SplitterDistance = Math.Max(420, split2.Width - Math.Max(400, Math.Min(560, split2.Width * 42 / 100)));
-                    rightSplit.SplitterDistance = Math.Max(240, Math.Min(460, rightSplit.Height * 48 / 100));
+                    rightSplit.SplitterDistance = Math.Max(220, Math.Min(420, rightSplit.Height * 40 / 100));
                 }
                 catch { }
                 if (settings.PictureView) viewBtn.PerformClickSafe();
@@ -350,6 +353,44 @@ namespace AceBlueprints.App
             }
             catch { }
             return o;
+        }
+
+        /// <summary>Tile pictures: the flat drawing at once, then the real 3D models (cached) as they're made.</summary>
+        void MakeThumbs()
+        {
+            var todo = new List<BlueprintInfo>();
+            foreach (var b in blueprints)
+            {
+                Image img = null;
+                var cached = ThumbMaker.CachePath(b);
+                if (cached != null && File.Exists(cached))
+                    try { using var fs = File.OpenRead(cached); img = ThumbMaker.Square(Image.FromStream(fs)); } catch { img = null; }
+                if (img == null) { img = PreviewPainter.Thumb(b, 160); if (cached != null && b.Parts.Count > 0) todo.Add(b); }
+                if (thumbs.Images.ContainsKey(b.Name)) thumbs.Images.RemoveByKey(b.Name);
+                thumbs.Images.Add(b.Name, img);
+            }
+            if (todo.Count == 0) return;
+            if (thumbMaker == null || thumbMaker.IsDisposed)
+            {
+                thumbMaker = new ThumbMaker();
+                thumbMaker.Made += (b, img) =>
+                {
+                    if (!byName.TryGetValue(b.Name, out var cur) || cur != b) return;
+                    if (thumbs.Images.ContainsKey(b.Name)) thumbs.Images.RemoveByKey(b.Name);
+                    thumbs.Images.Add(b.Name, img);
+                    grid.Invalidate();
+                };
+                FormClosed += (s2, e2) => { try { thumbMaker.Close(); } catch { } };
+            }
+            thumbMaker.Make(todo);
+        }
+
+        /// <summary>Nothing picked: the 3D area folds away and the overview gets the room.</summary>
+        void SetPicked(bool picked)
+        {
+            if (rightSplit.Panel1Collapsed == !picked) return;
+            rightSplit.Panel1Collapsed = !picked;
+            foreach (Control c in actions.Controls) c.Enabled = picked;
         }
 
         static int SafeCount(string dir) { try { return Directory.GetFiles(dir, "*.sbp").Length; } catch { return 0; } }
@@ -524,7 +565,7 @@ namespace AceBlueprints.App
                 blueprints = Library.LoadFolder(dir);
                 byName = blueprints.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
                 thumbs.Images.Clear();
-                foreach (var b in blueprints) thumbs.Images.Add(b.Name, PreviewPainter.Thumb(b, 160));
+                MakeThumbs();
                 shown = null;
                 elsewhere = FindElsewhere(dir);
 
@@ -1177,6 +1218,7 @@ namespace AceBlueprints.App
         void ShowMany(List<BlueprintInfo> sel)
         {
             shown = null;
+            SetPicked(true);
             viewer3d.Show(sel[0]); preview.Blueprint = sel[0];
             var d = new DetailsView.Doc { Kicker = "SELECTED", Title = $"{sel.Count} blueprints" };
             d.Stats.Add((sel.Sum(b => b.Parts.Count).ToString("N0"), "parts in all"));
@@ -1192,6 +1234,7 @@ namespace AceBlueprints.App
         {
             shown = null;
             viewer3d.Show(null); preview.Blueprint = null;
+            SetPicked(false);
             if (sessionDir == null || blueprints.Count == 0)
             {
                 details.Show(new DetailsView.Doc { Empty = true, Title = "Pick a blueprint", Footer = "Click one in the list to see it in 3D, what it makes and what it costs. Drag it onto a category on the left to sort it." });
@@ -1250,6 +1293,7 @@ namespace AceBlueprints.App
         {
             bool same = shown == b;
             shown = b;
+            SetPicked(true);
             preview.Blueprint = b;
             if (!same) viewer3d.Show(b);
             RenderDetails(b);
@@ -1269,7 +1313,9 @@ namespace AceBlueprints.App
             if (b.Error != null) d.Chips.Add(("Couldn't read all of it", Theme.BadText, Color.FromArgb(60, 32, 30)));
             int machinesN = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Production || Names.Kind(p.Class) == PartKind.Extraction || (Names.Kind(p.Class) == PartKind.Power && p.Class.Contains("Generator")));
             d.Stats.Add((b.Parts.Count.ToString("N0"), "parts"));
-            d.Stats.Add((machinesN.ToString("N0"), Plural(machinesN, "machine")));
+            int logiN = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Logistics);
+            if (machinesN > 0 || logiN == 0) d.Stats.Add((machinesN.ToString("N0"), Plural(machinesN, "machine")));
+            else d.Stats.Add((logiN.ToString("N0"), "belts, pipes & rails"));
             d.Stats.Add(($"{b.SizeX * 8}×{b.SizeY * 8} m", $"designer {b.SizeX}×{b.SizeY}×{b.SizeZ}"));
             if (st != null && (st.Power > 0 || st.Generates > 0))
                 d.Stats.Add((st.Generates > st.Power ? $"+{st.Generates - st.Power:N0} MW" : $"{st.Power:N0} MW", st.Generates > st.Power ? "power made" : "power used"));
@@ -1285,6 +1331,15 @@ namespace AceBlueprints.App
             {
                 double top = st.Ins.Max(x => x.PerMin);
                 d.Tables.Add(("NEEDS FED IN", st.Ins.Select(x => (x.Name, Rate(x.PerMin, x.Liquid), Theme.Accent, (float)(x.PerMin / top))).ToList()));
+            }
+            // generators: blueprints don't say which fuel is loaded, so show what they burn at full speed
+            int coalGen = b.Parts.Count(p => p.Class.Contains("GeneratorCoal")), fuelGen = b.Parts.Count(p => p.Class.Contains("GeneratorFuel"));
+            if ((coalGen > 0 || fuelGen > 0) && (st == null || st.Ins.Count == 0))
+            {
+                var rows = new List<(string, string, Color, float)>();
+                if (coalGen > 0) { rows.Add(("Coal (or Compacted Coal / Petroleum Coke)", $"{coalGen * 15} /min", Theme.Accent, 1f)); rows.Add(("Water", $"{coalGen * 45} m³/min", Theme.Accent, 1f)); }
+                if (fuelGen > 0) rows.Add(("Fuel (or Turbofuel / Rocket Fuel, less of it)", $"{fuelGen * 20} m³/min", Theme.Accent, 1f));
+                d.Tables.Add(("NEEDS FED IN (GENERATORS AT 100%)", rows));
             }
             if (st == null && b.MadeRecipes.Count > 0) d.Sections.Add(("MAKES", string.Join(", ", b.MadeRecipes.Select(Names.Pretty)), Theme.Text));
             var machines = b.MachineCounts.Where(kv => Names.Kind(kv.Key) != PartKind.Structure).OrderByDescending(kv => kv.Value).ToList();
@@ -1399,7 +1454,7 @@ namespace AceBlueprints.App
             blueprints = Library.LoadFolder(sessionDir);
             byName = blueprints.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             thumbs.Images.Clear();
-            foreach (var b in blueprints) thumbs.Images.Add(b.Name, PreviewPainter.Thumb(b, 160));
+            MakeThumbs();
             if (keepSave?.HasCategories == true) AddLooseBlueprints();
             BuildTree();
             FillList();

@@ -93,13 +93,21 @@ export function createViewer(host, { onPick } = {}) {
     };
   }
 
+  // frame the whole build: a sphere round every block (with its real size) and every belt/pipe point
   function fit(a) {
-    const b = a && a.bounds;
-    if (b) {
-      view.target.set((b.min[0] + b.max[0]) / 200, Math.max(0, (b.min[2] + b.max[2]) / 200), (b.min[1] + b.max[1]) / 200);
-      const span = Math.max((b.max[0] - b.min[0]) / 100, (b.max[1] - b.min[1]) / 100, (b.max[2] - b.min[2]) / 100, 16);
-      view.dist = clamp(span * 1.6 + 12, 20, 600);
-    } else { view.target.set(0, 0, 0); view.dist = ((a && a.designer && a.designer.metres) || 32) * 1.6; }
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    const grow = (x, y, z) => { lo[0] = Math.min(lo[0], x); lo[1] = Math.min(lo[1], y); lo[2] = Math.min(lo[2], z); hi[0] = Math.max(hi[0], x); hi[1] = Math.max(hi[1], y); hi[2] = Math.max(hi[2], z); };
+    ((a && a.blocks) || []).forEach((b) => {
+      const r = Math.max(b.s[0], b.s[1]) * 50, z0 = b.centre ? b.z - b.s[2] * 50 : b.z;
+      grow(b.x - r, b.y - r, z0); grow(b.x + r, b.y + r, z0 + b.s[2] * 100);
+    });
+    ((a && a.belts) || []).concat((a && a.pipes) || []).forEach((l) => l.pts.forEach((p) => grow(p[0], p[1], p[2])));
+    if (!isFinite(lo[0])) { view.target.set(0, 0, 0); view.dist = ((a && a.designer && a.designer.metres) || 32) * 1.6; place(); return; }
+    view.target.set((lo[0] + hi[0]) / 200, Math.max(0, (lo[2] + hi[2]) / 200), (lo[1] + hi[1]) / 200);
+    const radius = Math.max(4, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 200);
+    const half = ((camera.fov || 60) * Math.PI) / 360;
+    const aspect = camera.aspect || 1.5, hHalf = Math.atan(Math.tan(half) * aspect);
+    view.dist = clamp((radius / Math.sin(Math.min(half, hHalf))) * 1.08, 8, 900);
     place();
   }
 

@@ -19,6 +19,7 @@
   .card span { color: #9ea3ae; font-size: 12px; }
   .busy { position: absolute; inset: 0; display: grid; place-items: center; color: #9ea3ae; background: #14161b; transition: opacity .25s; pointer-events: none; }
   .busy.off { opacity: 0; }
+  body.thumb .bar, body.thumb .hint, body.thumb .card { display: none !important; }
 </style>
 </head>
 <body>
@@ -39,6 +40,8 @@
 <script type="module">
 import { createViewer } from "./satisfactory/blueprints/view3d.js";
 const $ = (id) => document.getElementById(id);
+const thumbMode = location.search.includes("thumb");
+if (thumbMode) document.body.classList.add("thumb");
 const post = (m) => window.chrome && chrome.webview && chrome.webview.postMessage(m);
 let game = { items: {}, recipes: {}, buildings: {} };
 try { game = await (await fetch("satisfactory/blueprints/game.json")).json(); } catch (e) {}
@@ -79,6 +82,19 @@ function show(msg) {
   setTimeout(() => $("busy").classList.add("off"), 60);
 }
 
+// picture-tile thumbnail: draw it, take a picture, send it back
+function thumb(m) {
+  let data = null;
+  try {
+    const bp = window.AceSFP.parseBlueprint(m.name, b64(m.sbp), b64(m.cfg));
+    const a = window.AceBlueprint.analyze(bp, game);
+    viewer.show(a);
+    data = viewer.snapshot();
+  } catch (e) {}
+  $("busy").classList.add("off");
+  post({ type: "thumb", key: m.key, data });
+}
+
 function setMode(t) { top = t; $("b3d").classList.toggle("on", !t); $("btop").classList.toggle("on", t); if (viewer) viewer.setTop(t); }
 $("b3d").onclick = () => setMode(false);
 $("btop").onclick = () => setMode(true);
@@ -96,6 +112,7 @@ if (window.chrome && chrome.webview) {
     if (m.type === "show") show(m);
     else if (m.type === "clear") { current = null; $("busy").classList.remove("off"); $("busy").textContent = "Pick a blueprint"; }
     else if (m.type === "mode") setMode(!!m.top);
+    else if (m.type === "thumb") thumb(m);
   });
 }
 $("busy").textContent = "Pick a blueprint";

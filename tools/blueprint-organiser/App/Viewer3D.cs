@@ -38,6 +38,8 @@ namespace AceBlueprints.App
         public event Action<BpStats> Stats;
         public event Action<string, string> Picture;    // name, data: URL
         public event Action BigWanted;
+        public event Action<string, string> ThumbDone;  // key, data: URL (null if it failed)
+        public bool ThumbMode;
 
         static Task<CoreWebView2Environment> env;
         static string folder;
@@ -89,7 +91,7 @@ namespace AceBlueprints.App
                 core.NewWindowRequested += (s, e) => e.Handled = true;
                 core.WebMessageReceived += OnMessage;
                 core.ProcessFailed += (s, e) => { ready = false; Ok = false; Failed?.Invoke("The 3D view stopped (" + e.ProcessFailedKind + ")."); };
-                core.Navigate("https://viewer.ace/viewer.html");
+                core.Navigate("https://viewer.ace/viewer.html" + (ThumbMode ? "?thumb" : ""));
             }
             catch (Exception ex)
             {
@@ -113,11 +115,15 @@ namespace AceBlueprints.App
                         ready = true; Ok = m.TryGetProperty("ok", out var ok) && ok.GetBoolean();
                         if (!Ok) { Failed?.Invoke("This PC's graphics can't draw the 3D view. Showing the flat picture instead."); return; }
                         if (pending != null) Show(pending);
+                        ReadyNow?.Invoke();
                         break;
                     case "error": Failed?.Invoke(m.GetProperty("message").GetString()); break;
                     case "stats": Stats?.Invoke(ReadStats(m)); break;
                     case "picture": Picture?.Invoke(m.GetProperty("name").GetString(), m.GetProperty("data").GetString()); break;
                     case "big": BigWanted?.Invoke(); break;
+                    case "thumb":
+                        ThumbDone?.Invoke(m.GetProperty("key").GetString(), m.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null);
+                        break;
                 }
             }
             catch { }
@@ -140,6 +146,15 @@ namespace AceBlueprints.App
             return s;
         }
 
+        public bool Ready => ready && Ok && web.CoreWebView2 != null;
+        public void Thumb(string key, BlueprintInfo bp)
+        {
+            string sbp = Convert.ToBase64String(File.ReadAllBytes(bp.SbpPath));
+            string cfg = File.Exists(bp.CfgPath) ? Convert.ToBase64String(File.ReadAllBytes(bp.CfgPath)) : "";
+            web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "thumb", key, name = bp.Name, sbp, cfg }));
+        }
+        public event Action ReadyNow;
+
         public void Show(BlueprintInfo bp)
         {
             pending = bp;
@@ -152,6 +167,81 @@ namespace AceBlueprints.App
                 web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "show", name = bp.Name, sbp, cfg }));
             }
             catch (Exception ex) { Stats?.Invoke(new BpStats { Name = bp.Name, Error = ex.Message }); }
+        }
+    }
+
+    /// <summary>
+    /// Makes the picture-tile thumbnails with the real 3D models: a small window kept off screen (never in the
+    /// taskbar, never takes focus), one blueprint at a time, cached by the blueprint's content hash.
+    /// </summary>
+    sealed class ThumbMaker : Form
+    {
+        readonly Viewer3D view = new Viewer3D { Dock = DockStyle.Fill, ThumbMode = true };
+        readonly Queue<BlueprintInfo> queue = new Queue<BlueprintInfo>();
+        BlueprintInfo busy;
+        public event Action<BlueprintInfo, Image> Made;
+        public static string CacheDir { get { var d = Path.Combine(Library.LocalDir, "thumbs"); Directory.CreateDirectory(d); return d; } }
+        public static string CachePath(BlueprintInfo b) => b.ContentHash == null ? null : Path.Combine(CacheDir, b.ContentHash + ".jpg");
+
+        public ThumbMaker()
+        {
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+            Location = new Point(-6000, -6000); ClientSize = new Size(360, 360);
+            Controls.Add(view);
+            view.ReadyNow += Next;
+            view.Failed += msg => { queue.Clear(); busy = null; };
+            view.ThumbDone += (key, data) =>
+            {
+                var b = busy; busy = null;
+                if (b != null && data != null)
+                {
+                    try
+                    {
+                        var bytes = Convert.FromBase64String(data.Substring(data.IndexOf(',') + 1));
+                        var path = CachePath(b);
+                        if (path != null) File.WriteAllBytes(path, bytes);
+                        using var ms = new MemoryStream(bytes);
+                        Made?.Invoke(b, Square(Image.FromStream(ms)));
+                    }
+                    catch { }
+                }
+                Next();
+            };
+        }
+        protected override bool ShowWithoutActivation => true;
+        protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x08000000 | 0x80; return cp; } }   // no-activate, tool window
+
+        public static Image Square(Image src)
+        {
+            int s = Math.Min(src.Width, src.Height);
+            var bmp = new Bitmap(160, 160);
+            using var g = Graphics.FromImage(bmp);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var clip = Draw.Round(new RectangleF(0, 0, 160, 160), 10);
+            g.SetClip(clip);
+            g.DrawImage(src, new Rectangle(0, 0, 160, 160), new Rectangle((src.Width - s) / 2, (src.Height - s) / 2, s, s), GraphicsUnit.Pixel);
+            src.Dispose();
+            return bmp;
+        }
+
+        public void Make(IEnumerable<BlueprintInfo> list)
+        {
+            queue.Clear();
+            foreach (var b in list) queue.Enqueue(b);
+            if (!Visible) Show();
+            Next();
+        }
+        void Next()
+        {
+            if (busy != null || !view.Ready) return;
+            while (queue.Count > 0)
+            {
+                var b = queue.Dequeue();
+                if (!File.Exists(b.SbpPath)) continue;
+                busy = b;
+                try { view.Thumb(b.Name, b); return; } catch { busy = null; }
+            }
         }
     }
 
