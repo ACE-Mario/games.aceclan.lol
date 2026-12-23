@@ -10,3 +10,150 @@
 # From Shurima | Azir, Nasus, Renekton, Sivir
 # Rifles | Vandal, Phantom, Bulldog, Guardian
 # Agents who can heal | Sage, Skye, Phoenix, Reyna
+
+# ---- Hand-made puzzles (Dec 24). Red herrings are on purpose: some tiles look like they fit two squads,
+# but only one way of splitting all 16 works. Tile names match the game data, so they get their pictures.
+
+@41
+VALORANT Controllers | Brimstone, Astra, Clove, Harbor
+Freljord champions | Ashe, Sejuani, Braum, Tryndamere
+VALORANT guns named after jobs | Judge, Sheriff, Marshal, Operator
+Champions whose names are everyday words | Karma, Talon, Poppy, Jinx
+
+@42
+VALORANT sidearms | Classic, Shorty, Frenzy, Ghost
+League summoner spells | Flash, Ignite, Teleport, Exhaust
+Phoenix's abilities | Blaze, Curveball, Hot Hands, Run It Back
+Has a brother or sister who's also a champion | Lux, Draven, Cassiopeia, Renekton
+
+@43
+VALORANT maps | Ascent, Bind, Haven, Split
+League boots | Berserker's Greaves, Plated Steelcaps, Mercury's Treads, Sorcerer's Shoes
+League ranks | Iron, Bronze, Master, Challenger
+Gemstones | Pearl, Emerald, Diamond, Ruby Crystal
+
+@44
+VALORANT rifles | Vandal, Phantom, Bulldog, Guardian
+League keystone runes | Conqueror, Electrocute, Phase Rush, Dark Harvest
+Breach's abilities | Aftershock, Flashpoint, Fault Line, Rolling Thunder
+A bird is hiding in it | Draven, Crowstorm, Owl Drone, Boots of Swiftness
+
+@45
+VALORANT Duelists | Jett, Reyna, Raze, Yoru
+K/DA singers | Ahri, Evelynn, Kai'Sa, Akali
+True Damage singers | Ekko, Qiyana, Senna, Yasuo
+Pentakill band members | Karthus, Mordekaiser, Olaf, Sona
+
+@46
+VALORANT Initiators | Sova, Skye, Fade, Gekko
+Void champions | Cho'Gath, Kog'Maw, Vel'Koz, Malzahar
+Ultimates with "Death" in the name | Death Lotus, Death Mark, Death from Below, Super Mega Death Rocket!
+An animal is hiding in it | Rammus, Pantheon, Caitlyn, Bucky
+
+@47
+VALORANT Sentinels | Killjoy, Cypher, Sage, Chamber
+Champions in Arcane | Jinx, Vi, Jayce, Viktor
+Ultimates named after music and theatre words | Curtain Call, Crescendo, Requiem, Showstopper
+Champions' sidekicks | Tibbers, Valor, Daisy, Skaarl
+
+@48
+VALORANT shotguns and SMGs | Bucky, Judge, Stinger, Spectre
+Shurima champions | Azir, Nasus, Sivir, Xerath
+Jett's abilities | Updraft, Tailwind, Cloudburst, Blade Storm
+Ghostly names | Phantom, Ghost, Banshee's Veil, Haunt
+
+@49
+League jungle camps | Gromp, Krugs, Raptors, Murk Wolves
+Heartsteel band members | Ezreal, Kayn, Yone, Sett
+VALORANT agents from Europe | Phoenix, Killjoy, Breach, Chamber
+A body part is hiding in it | Heartsteel, Warmog's Armor, Shear, Eclipse
+
+@50
+Bilgewater champions | Gangplank, Miss Fortune, Graves, Twisted Fate
+VALORANT ultimates | Lockdown, Resurrection, Empress, Blade Storm
+Sova's abilities | Owl Drone, Shock Bolt, Recon Bolt, Hunter's Fury
+Champions with a double letter | Annie, Ziggs, Rammus, Yuumi
+
+@51
+VALORANT maps | Breeze, Icebox, Fracture, Sunset
+Demacia champions | Garen, Jarvan IV, Fiora, Quinn
+Viper's abilities | Snake Bite, Poison Cloud, Toxic Screen, Viper's Pit
+Stormy weather in the name | Hail of Blades, Stormbringer, Cloudburst, Rolling Thunder
+
+@52
+League epic monsters | Baron Nashor, Rift Herald, Void Grubs, Atakhan
+Ionia champions | Irelia, Shen, Zed, Master Yi
+Dragons | Shyvana, Aurelion Sol, Smolder, Elder Dragon
+VALORANT agents with one-syllable names | Jett, Sage, Fade, Skye
+
+@53
+VALORANT heavies and snipers | Ares, Odin, Marshal, Outlaw
+Zaun champions | Singed, Twitch, Warwick, Dr. Mundo
+Cypher's gadgets | Trapwire, Cyber Cage, Spycam, Neural Theft
+Mythical beasts | Phoenix, Titanic Hydra, Kraken Slayer, Elder Dragon
+
+@54
+League roles | Top, Jungle, Mid, Support
+Omen's abilities | Shrouded Step, Paranoia, Dark Cover, From the Shadows
+VALORANT agents from Asia | Jett, Yoru, Neon, Harbor
+Abilities that play with time | Chronobreak, Chronoshift, Bullet Time, Time Warp
+
+@55
+Rift drakes | Infernal Drake, Ocean Drake, Mountain Drake, Cloud Drake
+Piltover champions | Caitlyn, Jayce, Heimerdinger, Camille
+Killjoy's gadgets | Alarmbot, Turret, Nanoswarm, Lockdown
+A flower in the name | Poppy, Lotus, Arc Rose, Daisy
+
+@56
+VALORANT Controllers | Omen, Viper, Brimstone, Astra
+Targon champions | Leona, Diana, Pantheon, Taric
+Sage's abilities | Barrier Orb, Slow Orb, Healing Orb, Resurrection
+League items named after someone | Zhonya's Hourglass, Rabadon's Deathcap, Sterak's Gage, Rylai's Crystal Scepter
+
+@57
+VALORANT rifles | Vandal, Phantom, Bulldog, Guardian
+Yordles | Corki, Rumble, Kennen, Veigar
+Raze's abilities | Boom Bot, Blast Pack, Paint Shells, Showstopper
+Champion couples | Xayah, Rakan, Lucian, Senna
+
+@58
+VALORANT Duelists | Phoenix, Neon, Iso, Waylay
+Noxus champions | Darius, Katarina, Swain, Talon
+Chamber's abilities | Trademark, Headhunter, Rendezvous, Tour De Force
+Champions whose names are everyday words | Bard, Fizz, Brand, Vex
+
+@59
+League jungle camps | Gromp, Krugs, Raptors, Scuttle Crab
+Shadow Isles champions | Thresh, Hecarim, Kalista, Yorick
+Skye's abilities | Regrowth, Trailblazer, Guiding Light, Seekers
+Luck and fate | Ace in the Hole, Twisted Fate, Miss Fortune, Destiny
+
+@60
+Ranks in both games | Iron, Silver, Gold, Platinum
+League-only ranks | Emerald, Master, Grandmaster, Challenger
+Gekko's abilities | Mosh Pit, Wingman, Dizzy, Thrash
+Yoru's abilities | Fakeout, Blindside, Gatecrash, Dimensional Drift
+
+@61
+Brimstone's abilities | Incendiary, Stim Beacon, Sky Smoke, Orbital Strike
+Champions who ride a mount | Kled, Sejuani, Rell, Nunu & Willump
+VALORANT agents from the Americas | Reyna, Raze, Viper, Gekko
+Ixtal champions | Qiyana, Neeko, Malphite, Milio
+
+@62
+League boots | Mercury's Treads, Ionian Boots of Lucidity, Boots of Swiftness, Berserker's Greaves
+Neon's abilities | Fast Lane, Relay Bolt, High Gear, Overdrive
+Fade's abilities | Prowler, Seize, Haunt, Nightfall
+Keystone runes that are all about speed | Fleet Footwork, Phase Rush, Lethal Tempo, Hail of Blades
+
+@63
+VALORANT maps | Pearl, Lotus, Sunset, Abyss
+Demacia champions | Galio, Lux, Sona, Xin Zhao
+KAY/O's abilities | FRAG/ment, FLASH/drive, ZERO/point, NULL/cmd
+Champions who wear a mask | Jhin, Yone, Zed, Kindred
+
+@64
+VALORANT Sentinels | Deadlock, Vyse, Sage, Cypher
+Void champions | Kai'Sa, Kha'Zix, Rek'Sai, Bel'Veth
+Vyse's abilities | Razorvine, Shear, Arc Rose, Steel Garden
+Champions whose names are anagrams of words | Shen, Nami, Talon, Sett

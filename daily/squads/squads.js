@@ -87,8 +87,10 @@
         add("VALORANT maps", 1, "map", maps.filter(m => m.tacticalDescription).map(m => m.displayName));
       })(),
     ];
-    await Promise.allSettled(jobs);
-    return out.sort((a, b) => a.name.localeCompare(b.name));     // the data loads in any order; everyone must start the same
+    const done = await Promise.allSettled(jobs);
+    out.sort((a, b) => a.name.localeCompare(b.name));            // the data loads in any order; everyone must start the same
+    out.partial = done.some(d => d.status === "rejected");      // a puzzle built from half the data isn't everyone else's
+    return out;
   }
 
   // Four groups whose chosen tiles each fit only their own group.
@@ -115,7 +117,15 @@
     return null;
   }
 
-  async function puzzle() {
+  // A run keeps the puzzle it started with, so a game patch (or an edit to puzzles.txt) during the day
+  // can't swap the tiles under someone halfway through.
+  const SAVE_KEY = "squads-day-" + DAY;
+  const kept = (s => Array.isArray(s?.puzzle) && s.puzzle.length === 4 && s.puzzle.every(g => g && g.name && Array.isArray(g.tiles) && g.tiles.length === 4)
+    && new Set(s.puzzle.flatMap(g => g.tiles)).size === 16 ? s.puzzle : null)(AceDay.store.get(SAVE_KEY, null));
+  const quick = p => Promise.race([p, new Promise(r => setTimeout(r, 4000))]);   // pictures if they come quickly
+
+  async function puzzle(anyway = false) {
+    if (kept) { await quick(dataGroups()); return kept.map((g, i) => ({ name: g.name, tier: g.tier, tiles: g.tiles, colour: COLOURS[i] })); }
     // A hand-made one for today?
     const lines = (await text("puzzles.txt")).split(/\r?\n/);
     let on = false;
@@ -132,21 +142,31 @@
     }
     const data = dataGroups();
     if (own.length === 4 && new Set(own.flatMap(g => g.tiles)).size === 16) {
-      await Promise.race([data, new Promise(r => setTimeout(r, 4000))]);     // pictures if they come quickly
+      await quick(data);
       return own.map((g, i) => ({ ...g, colour: COLOURS[i] }));
     }
-    return build(await data);
+    const groups = await data;
+    if (groups.partial && !anyway) return "partial";
+    return build(groups);
   }
 
-  const groups = await puzzle();
+  let groups = await puzzle();
+  if (groups === "partial") {
+    // Part of the game data didn't load. Built from the rest, the puzzle wouldn't be the one everyone else has.
+    $("loading").innerHTML = `Part of the game data didn't load, so today's puzzle can't be built yet.
+      <span class="row" style="margin-top:10px"><button class="btn primary" type="button" id="retry">Try again</button><button class="btn" type="button" id="anyway">Play one from what loaded</button></span>`;
+    groups = await new Promise(resolve => {
+      $("retry").onclick = () => location.reload();
+      $("anyway").onclick = () => { $("loading").textContent = "Building a puzzle…"; resolve(puzzle(true)); };
+    });
+  }
   if (AceDay.LOCAL) window.squadsAnswer = groups;                // for testing on this PC
   if (!groups) {
-    $("game").innerHTML = `<p class="muted">Couldn't build today's puzzle (the game data didn't load). Try again in a minute.</p>`;
+    $("loading").textContent = "Couldn't build today's puzzle (the game data didn't load). Try again in a minute.";
     return;
   }
 
   // ---- Playing ----------------------------------------------------------------------------
-  const SAVE_KEY = "squads-day-" + DAY;
   const save = AceDay.store.get(SAVE_KEY, { solved: [], guesses: [], mistakes: 0, order: null });
   const persist = () => AceDay.store.set(SAVE_KEY, save);
   const groupOf = t => groups.find(g => g.tiles.includes(t));
@@ -154,6 +174,7 @@
   if (!save.order || save.order.length !== 16 || !save.order.every(t => tiles.includes(t))) {
     Object.assign(save, { solved: [], guesses: [], mistakes: 0, order: AceDay.shuffle(tiles, Math.random) });   // saved from a different puzzle
   }
+  if (!save.puzzle) { save.puzzle = groups.map(g => ({ name: g.name, tier: g.tier, tiles: g.tiles })); persist(); }
   let picked = new Set(), busy = false;
   const over = () => save.solved.length === 4 || save.mistakes >= MISTAKES;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

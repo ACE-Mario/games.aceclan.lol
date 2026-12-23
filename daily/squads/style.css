@@ -134,3 +134,12 @@
   .tile img { width: 42px; height: 42px; border-radius: 8px; }
   .controls .btn { min-width: 0; flex: 1; }
 }
+
+/* ==== Dec 24: long names (hand-made puzzles have tiles like "Ionian Boots of Lucidity") ==== */
+.tile:not(.pic) .nm { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; hyphens: auto; }
+.tile:not(.pic) { font-size: .92rem; line-height: 1.15; }
+@media (max-width: 520px) {
+  .tile, .tile.pic { letter-spacing: .3px; padding-inline: 2px; }
+  .tile .nm { font-size: .8rem; }
+  .tile:not(.pic) .nm { font-size: .78rem; overflow-wrap: anywhere; }
+}
