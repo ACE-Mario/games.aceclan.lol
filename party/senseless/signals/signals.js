@@ -12,11 +12,12 @@
 //    Danger) light the screen edge toward whoever made them.
 // The rule: a player only gets what their senses allow. The server strips what a role can't get (SPEC.md section 3);
 // this module checks again on the way in, so nothing slips through.
-import { setThree, ensureHands, applyPose, aimDir, tipWorld, HANDS } from "./pose.js";
-import { GESTURES, BY_ID, weight } from "./gestures.js";
-import { Wheel } from "./wheel.js";
-import { EXTRA_SOUNDS, uiTick, say, feel, tapBeats } from "./sfx.js";
-import { drawIcon } from "./icons.js";
+import { setThree, ensureHands, applyPose, aimDir, tipWorld, HANDS } from "./pose.js?v=20261223s";
+import { GESTURES, BY_ID, weight } from "./gestures.js?v=20261223s";
+import { Wheel } from "./wheel.js?v=20261223s";
+import { EXTRA_SOUNDS, uiTick, say, feel, tapBeats } from "./sfx.js?v=20261223s";
+import { drawIcon } from "./icons.js?v=20261223s";
+import { SignCam } from "./signcam.js?v=20261223s";
 
 export const ROLE_COLOR = { blind: "#f5a524", deaf: "#2bb3a3", mute: "#8b7bff" };   // same as the game's role colours
 const ROLE_NAME = { blind: "Blind", deaf: "Deaf", mute: "Mute" };
@@ -58,10 +59,23 @@ export const Signals = {
     O = opts; T = opts.THREE; setThree(T);
     try { Object.assign(S.prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch (e) { /* defaults */ }
     // our extra sounds go into the engine's table (so they're positional, and ripples for the deaf)
-    import("../sounds.js").then(m => { for (const [k, f] of Object.entries(EXTRA_SOUNDS)) if (m.SOUNDS && !m.SOUNDS[k]) m.SOUNDS[k] = f; }).catch(() => {});
+    // (the game should hand us its SOUNDS table: importing sounds.js here could load a second copy under another ?v=)
+    const addSounds = (tbl) => { if (tbl) for (const [k, f] of Object.entries(EXTRA_SOUNDS)) if (!tbl[k]) tbl[k] = f; };
+    if (opts.SOUNDS) addSounds(opts.SOUNDS);
+    else import("../sounds.js").then(m => addSounds(m.SOUNDS)).catch(() => {});
     buildHud();
     bindInput();
     if (!isBlind()) buildWorldBits();
+    // the sign cam needs the game's renderer (and its post() call); the blind gets no pictures at all
+    if (!isBlind() && O.renderer && S.prefs.cam !== false) {
+      S.cam = new SignCam({ THREE: T, renderer: O.renderer, scene: O.scene, hud: S.camWrap, rig: (id) => O.rig && O.rig(id),
+        hideDuring: () => {
+          // badges, marks and name tags are drawn on top of everything: in a close-up they'd cover the hands
+          const out = [...S.badges.values(), ...S.marks.map(m => m.group), S.viewmodel && S.viewmodel.root];
+          for (const p of players()) { const r = O.rig && O.rig(p.id); if (r && r.group) r.group.traverse(o => { if (o.isSprite && o.name !== "sig-glow") out.push(o); }); }
+          return out;
+        } });
+    }
     return Signals;
   },
 
@@ -77,6 +91,8 @@ export const Signals = {
       if (hear && hear.s) playBeats(hear.s, hear.beats || [0], from ? [from.x, (from.y || 0) + 1.2, from.z] : msg.at);
       if (msg.hear && msg.hear.ripple && isDeaf() && O.ripple) O.ripple(msg.hear.ripple, "");
       if (see && g && g.attention) attention(msg.from, g);
+      // a sign from someone you can't see right now: a soft glow on the edge toward them (the sign cam shows what it was)
+      else if (see && g && !g.internal && from) { const at = [from.x, 1.2, from.z]; if (!onScreen(screenDir(at))) flashToward(at, roleColor(msg.from), 1); }
       if (see && g && !g.internal) logLine(from, g);
     } else if (msg.kind === "ping" || msg.kind === "mark") {
       if (see && msg.at) {
@@ -103,9 +119,13 @@ export const Signals = {
       updateTrail(dt);
       updateEdges();
       updateViewmodel(dt);
+      if (S.cam) S.cam.update(dt);
     }
     ledTick(dt);
   },
+
+  /** The game calls this right after its frame is on screen: the sign cam draws its corner then. */
+  post() { if (S.cam) S.cam.render(); },
 
   blocking() { return !!(S.wheel && S.wheel.open); },
 
@@ -121,6 +141,7 @@ export const Signals = {
       const rig = O.rig && O.rig(p.id);
       for (const b of ["arm-right", "arm-left"]) { const bone = rig?.bones?.[b]; const h = bone?.children.find(c => c.name === "sig-hand"); if (h) bone.remove(h); }
     }
+    if (S.cam) { S.cam.destroy(); S.cam = null; }
     if (S.layer) S.layer.remove();
     S.active.clear(); S.trailPts = []; S.edge = []; S.leading = S.ledBy = null; S.taps = 0;
     O = null;
@@ -135,7 +156,7 @@ export const Signals = {
   /** Test hook: what's going on right now (no DOM or three.js objects). */
   state() {
     return { active: [...S.active].map(([id, a]) => ({ id, g: a.g.id, t: +a.t.toFixed(2) })), marks: S.marks.map(m => ({ from: m.from, kind: m.kind, type: m.type })),
-      leading: S.leading, ledBy: S.ledBy, wheel: !!S.wheel?.open, sent: S.sent.slice(-20) };
+      leading: S.leading, ledBy: S.ledBy, wheel: !!S.wheel?.open, sent: S.sent.slice(-20), cam: S.cam ? S.cam.showing : null };
   },
 };
 export default Signals;
@@ -261,6 +282,7 @@ function stopLead(why) {
 function feedback(g) {
   if (isBlind()) { uiTick("sent"); return; }
   const miss = S.wheel ? S.wheel.missing(g) : [];
+  if (S.cam && !g.internal && BY_ID[g.id]) { if (miss.length) toast(miss.map(x => x.text).join(", "), "warn"); return; }   // the sign cam shows the sign itself
   toast(`You signed: ${g.label}` + (miss.length ? `  ·  ${miss.map(x => x.text).join(", ")}` : ""), miss.length ? "warn" : "");
 }
 
@@ -273,7 +295,12 @@ function bindInput() {
   on("keydown", (e) => {
     if (typing(e) || (O.busy && O.busy() && !S.wheel.open)) return;
     if (e.repeat) { if (e.code === "KeyQ" && S.wheel?.open) e.preventDefault(); return; }
-    if (e.code === "KeyQ") { e.preventDefault(); S.wheel.show(); }
+    if (e.code === "KeyQ") {
+      e.preventDefault();
+      if (S.wheel.open && S.wheel.sticky) { S.wheel.sticky = false; S.wheel.hide(false); S.qDown = 0; return; }
+      S.qDown = now(); S.wheel.sticky = false; S.wheel.show();
+    }
+    else if (S.wheel.open && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); S.wheel.pickIndex(+e.code.slice(5)); S.wheel.sticky = false; }
     else if (e.code === "Escape" && S.wheel.open) { e.preventDefault(); S.wheel.hide(false); }
     else if (e.code === "KeyF") { S.fDown = now(); }
     else if (e.code === "KeyG") { S.gDown = now(); S.gHoldDone = false; }
@@ -281,7 +308,13 @@ function bindInput() {
   });
   on("keyup", (e) => {
     if (typing(e)) return;
-    if (e.code === "KeyQ") { e.preventDefault(); S.wheel.hide(true); }
+    if (e.code === "KeyQ") {
+      e.preventDefault();
+      if (!S.wheel.open || !S.qDown) return;
+      // a quick tap with nothing picked keeps the wheel open: then click, press a number, or Q again to close
+      if (now() - S.qDown < 0.25 && !S.wheel.item) { S.wheel.sticky = true; S.qDown = 0; return; }
+      S.qDown = 0; S.wheel.hide(true);
+    }
     else if (e.code === "KeyF" && S.fDown) {
       const held = now() - S.fDown; S.fDown = 0;
       if (held >= HOLD) sendMark();
@@ -307,11 +340,16 @@ function bindInput() {
     else S.wheel.pointerAt(e.clientX, e.clientY);
   });
   on("mousedown", (e) => {
-    if (S.wheel?.open) return;
+    if (S.wheel?.open) {
+      if (e.button === 0 && S.wheel.item) { e.preventDefault(); S.wheel.sticky = false; S.qDown = 0; S.wheel.hide(true); }
+      else if (e.button === 2) { e.preventDefault(); S.wheel.sticky = false; S.qDown = 0; S.wheel.hide(false); }
+      return;
+    }
     if (e.button === 1) { e.preventDefault(); sendPing("look"); }
     else if (e.button === 3) { e.preventDefault(); sendGesture(BY_ID.yes); }
     else if (e.button === 4) { e.preventDefault(); sendGesture(BY_ID.no); }
   });
+  on("wheel", (e) => { if (S.wheel?.open) { e.preventDefault(); S.wheel.cycle(e.deltaY > 0 ? 1 : -1); } }, { passive: false });
   on("mouseup", (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); });
   on("blur", () => { if (S.wheel?.open) S.wheel.hide(false); S.fDown = S.gDown = 0; });
 }
@@ -439,7 +477,8 @@ function startGesture(id, g, at) {
   // the same continuous sign (leading) just keeps going instead of restarting
   if (prev && prev.g === g && g.internal && prev.t < g.dur) { prev.t = Math.min(prev.t, 0.3); prev.at = at || prev.at; return; }
   S.active.set(id, { g, t: 0, at: at || null });
-  if (!g.internal && S.prefs.labels && !isBlind() && id !== O.myId) showBadge(id, g);   // your own sign: the toast says it
+  if (!g.internal && S.prefs.labels && !isBlind() && id !== O.myId) showBadge(id, g);   // your own sign: the sign cam says it
+  if (!g.internal && S.cam) { const p = player(id); S.cam.show(id, g, { name: nameOf(p), color: roleColor(id), mine: id === O.myId, at }); }
 }
 
 function animateBodies(dt) {
@@ -533,7 +572,7 @@ function setGlow(hands, color, w) {
   }
   if (!h.userData.glow) {
     const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-    s.position.set(-0.11, 0, 0); s.scale.setScalar(0.5);
+    s.name = "sig-glow"; s.position.set(-0.11, 0, 0); s.scale.setScalar(0.5);
     h.add(s); h.userData.glow = s;
   }
   const s = h.userData.glow;
@@ -713,11 +752,12 @@ function buildHud() {
   S.flashEl = el("div", "sig-flash", L);
   for (const s of ["left", "right", "top", "bottom"]) el("i", "sig-flash-" + s, S.flashEl);
   S.toastEl = el("div", "sig-toast", L);
-  S.logEl = el("div", "sig-log", L);
+  S.camWrap = el("div", "sig-side", L);         // left column: the sign cam, then the last few signs
+  S.logEl = el("div", "sig-log", S.camWrap);
   S.edgeWrap = el("div", "sig-edges", L);
   S.arrowEl = el("div", "sig-nudge", L);
   S.hintEl = el("div", "sig-hint", L);
-  S.hintEl.innerHTML = `<b>Q</b> signals <b>1-9</b> count <b>F</b> point (hold: mark, double: danger) <b>G</b> tap (tap-tap, hold: take hand, + move key: nudge)`;
+  S.hintEl.innerHTML = `<b>Q</b> signals (Q+1-8 quick, scroll: more) <b>1-9</b> count <b>F</b> point (hold: mark, double: danger) <b>G</b> tap (tap-tap, hold: take hand, + move key: nudge)`;
   setTimeout(() => S.hintEl.classList.add("gone"), 14000);
   // phones: three thumb buttons
   if (matchMedia && matchMedia("(pointer: coarse)").matches) {

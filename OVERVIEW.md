@@ -83,10 +83,18 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
   echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
   hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
-  camera, HUD, keypad/dial panels, role rules on the page), `world.js` level -> three.js meshes + the blind's echo
-  shader, `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
+  camera, HUD, keypad/dial panels, role rules on the page; renderer with bloom, 60 fps cap, auto resolution,
+  graphics-lost message), `world.js` level -> merged three.js geometry + the blind's echo shader, `bake.js` lamp light
+  baked into vertices (soft shadows, corner shading; only 6 live lights near the camera, dark zones switch a bake
+  channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` the model of every level
+  thing (doors, panels, signs, lamps...), `decor.js` pipes/trays/boxes on the walls, `character.js` the blocky player characters (Roblox-style, own design: Hangout `Avatar` subclass, same bone names so hand signals fit; shades/muffs/neckerchief per role), `propkit.js` their modelling
+  helpers (bevelled boxes, lathe, merge per material), `view.html` free-camera level viewer for building
+  (`?level=&role=&at=c,r&yaw=`), `ui/` the interface (`settings.js` one settings store + "senseless-settings" event,
+  `input.js` key rebinding translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start
+  gate onboarding, loading, level intro and clear, results; `guide.js` role guides + who-can-reach-whom map,
+  `icons.js` role icons, `ui.css`), `sounds.js` sound engine (3D, walls, reverb, mix volumes) + `audio/` (CC0 Kenney recordings sheet, ambience, generated music, `demo.html` sound board; `audio/README.md`), `voice.js` proximity WebRTC voice with the role cuts (walls
   muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
-  the Kenney characters, pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
+  the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
   (three real browsers play the run)

@@ -1,8 +1,8 @@
 // Checks every hand signal's pose maths without a browser: node party/senseless/signals/test_signals.mjs
 // (The 3-player role test runs in a browser: test_room.cjs.)
 import * as THREE from "../../../shared/vendor/three-ace.min.js";
-import { setThree, armQuat, resolve, HANDS } from "./pose.js";
-import { GESTURES, BY_ID, CATS, weight, senses } from "./gestures.js";
+import { setThree, armQuat, resolve, HANDS } from "./pose.js?v=20261223s";
+import { GESTURES, BY_ID, CATS, weight, senses } from "./gestures.js?v=20261223s";
 
 setThree(THREE);
 let fails = 0;

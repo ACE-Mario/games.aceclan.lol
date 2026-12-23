@@ -89,7 +89,7 @@ const matCache = new Map();
 function skinMat(hex) {
   if (!matCache.has(hex)) {
     const c = new T.Color(hex);
-    matCache.set(hex, new T.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.03, flatShading: true, emissive: c, emissiveIntensity: 0.2 }));
+    matCache.set(hex, new T.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.03, flatShading: true, emissive: c, emissiveIntensity: 0.1 }));
   }
   return matCache.get(hex);
 }
@@ -192,6 +192,14 @@ export function ensureHands(rig, skin) {
       if (side === "L") h.scale.x = -HAND_SCALE;
       bone.add(h);
       setFingers(h, HANDS.relaxed, 0);
+      h.userData.skin = skin || "#f1c27d";
+      h.userData.show = 0; h.visible = false;
+    }
+    // the character's look can arrive (or change) after the hands were made: keep them the same skin as the face
+    if (skin && h.userData.skin !== skin) {
+      const m = skinMat(skin);
+      h.traverse(o => { if (o.isMesh && !o.userData.outline && o.material !== m) o.material = m; });
+      h.userData.skin = skin;
     }
     out[side] = h;
   }
@@ -220,6 +228,13 @@ export function applyPose(rig, hands, pose, w) {
     ud.curl = lerpArr(ud.curl, want, 0.35);
     ud.spread += (((P && P.s) || 0) * w - ud.spread) * 0.35;
     setFingers(hand, ud.curl, ud.spread);
+    // hands only come out to sign (between signs the character's own arm ends are left alone): pop in, shrink away
+    const on = P && P.d && w > 0.001 ? 1 : 0;
+    ud.show = (ud.show || 0) + (on - (ud.show || 0)) * (on ? 0.45 : 0.18);
+    if (ud.show < 0.02) ud.show = 0;
+    hand.visible = ud.show > 0;
+    const k = HAND_SCALE * (0.35 + 0.65 * ud.show);
+    hand.scale.set(side === "L" ? -k : k, k, k);
     const wrist = ud.wrist;
     if (!P || w <= 0.001 || !P.d) { wrist.quaternion.slerp(_q(), 0.3); continue; }
     const d = resolve(side, P.d), p = resolve(side, P.p) || [0, -1, 0];
