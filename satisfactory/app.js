@@ -159,12 +159,29 @@
       const pp = pop(info(p)); m.bindPopup(pp.html, pp.opts); m.addTo(group[layer]);
     });
   }
+  // A belt or pipe ends at the machine's port (2-3 m from a smelter's middle, ~8 m from a miner's), but a machine is
+  // drawn as one dot at its middle, so the line stopped short of it. Join each loose end to the machine it plugs into.
+  const PORT_REACH = 1000; // cm: furthest a port sits from its machine's middle (Miner Mk.1 output is 8 m out)
+  function plugs() {
+    return ["buildings", "generators", "extractors", "containers", "stations"].flatMap((k) => (data?.[k] || []).filter((p) => p.x != null));
+  }
+  function joinEnd(x, y, near) {
+    let best = null, bd = PORT_REACH * PORT_REACH;
+    for (const p of near) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
   function lines(layer, list, w) {
     group[layer].clearLayers();
+    const near = layer === "rails" ? [] : plugs();
     const all = (list || []).map((l) => {
-      const f = l.pts ? l.pts.flat() : [l.x0, l.y0, l.x1, l.y1]; const out = [];
-      for (let i = 0; i + 1 < f.length; i += 2) out.push(LL({ x: f[i], y: f[i + 1] }));
-      return out;
+      const f = l.pts ? l.pts.flat() : [l.x0, l.y0, l.x1, l.y1]; const xy = [];
+      for (let i = 0; i + 1 < f.length; i += 2) xy.push({ x: f[i], y: f[i + 1] });
+      if (xy.length > 1 && near.length) {
+        const a = joinEnd(xy[0].x, xy[0].y, near), b = joinEnd(xy[xy.length - 1].x, xy[xy.length - 1].y, near);
+        if (a) xy.unshift(a);
+        if (b && b !== a) xy.push(b);
+      }
+      return xy.map(LL);
     }).filter((l) => l.length > 1);
     if (all.length) L.polyline(all, { color: C[layer], weight: w, opacity: .85, interactive: false, lineCap: "round" }).addTo(group[layer]);
   }
