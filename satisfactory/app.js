@@ -76,6 +76,22 @@
     try { const r = await fetch(url, { cache: "no-store", signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); }
     finally { clearTimeout(t); }
   }
+  // ACE Stats 1.3+ also serves /world: every building's real footprint (foundations and walls too) and belt splines.
+  // It only changes when something is built or removed (v), so ask once a minute and redraw only when v moves.
+  const KEEP_WORLD = "ace-satisfactory-world";
+  let world = null, worldAsked = 0;
+  try { world = JSON.parse(localStorage.getItem(KEEP_WORLD) || "null"); } catch (e) {}
+  async function loadWorld(url) {
+    if (Date.now() - worldAsked < 60000) return;
+    worldAsked = Date.now();
+    try {
+      const w = await fetchOne(url.replace(/\/+$/, "") + "/world");
+      if (!w || !Array.isArray(w.buildings) || (world && world.v === w.v && world.at === w.at)) return;
+      world = { v: w.v, at: w.at, colors: w.colors || [], buildings: w.buildings, belts: w.belts || [], pipes: w.pipes || [], rails: w.rails || [] };
+      try { localStorage.setItem(KEEP_WORLD, JSON.stringify(world)); } catch (e) {}
+      drawMap();
+    } catch (e) { /* older mod or the PC relay: no /world, keep the dots */ }
+  }
   async function load() {
     if (SAMPLE) {
       sampleMod = sampleMod || await import((ASSETS || "./") + "3d/sample.js");
@@ -93,6 +109,7 @@
         live = Date.now() / 1000 - data.at < 90;
         try { localStorage.setItem(KEEP, JSON.stringify(data)); } catch (e) {}
         render();
+        loadWorld(url);
         return;
       } catch (e) { /* try the next address */ }
     }
@@ -119,13 +136,16 @@
   const sharpen = () => { const want = map.getZoom() > -1.25; if (want && !art.hasLayer(sharp)) art.addLayer(sharp); else if (!want && art.hasLayer(sharp)) art.removeLayer(sharp); };
   map.on("zoomend", sharpen);
 
-  const C = { belts: "#ffb347", pipes: "#4dabf7", rails: "#dcdce6", buildings: "#9b8cff", generators: "#ffc94d", extractors: "#51cf66",
+  const C = { builds: "#8d8f96", belts: "#ffb347", pipes: "#4dabf7", rails: "#dcdce6", buildings: "#9b8cff", generators: "#ffc94d", extractors: "#51cf66",
     containers: "#e8a46a", stations: "#f783ac", vehicles: "#a9e34b", drones: "#38d9a9", trains: "#4ea8ff", players: "#ff4f5e" };
   const LAYERS = [
     ["art", "Map art"], ["players", "Pioneers"], ["trains", "Trains"], ["drones", "Drones"], ["vehicles", "Vehicles"],
     ["buildings", "Machines"], ["generators", "Power"], ["extractors", "Miners"], ["containers", "Storage"], ["stations", "Stations"],
-    ["belts", "Belts"], ["pipes", "Pipes"], ["rails", "Rails"],
+    ["belts", "Belts"], ["pipes", "Pipes"], ["rails", "Rails"], ["builds", "Foundations & footprints"],
   ];
+  // footprints sit under belts and dots, in their own pane and canvas
+  map.createPane("foot").style.zIndex = 390;
+  const footCanvas = L.canvas({ pane: "foot", padding: 0.3 });
   const group = {}; LAYERS.forEach(([k]) => (group[k] = k === "art" ? art : L.layerGroup().addTo(map)));
   const hl = L.layerGroup().addTo(map);
   const off = JSON.parse(localStorage.getItem("ace-satisfactory-layers") || '["pipes"]');
@@ -134,7 +154,7 @@
     const count = { players: (data?.players || []).filter((p) => p.online).length, trains: data?.trains?.length, drones: data?.drones?.length,
       vehicles: data?.vehicles?.length, buildings: data?.buildings?.length, generators: data?.generators?.length, extractors: data?.extractors?.length,
       containers: data?.containers?.length, stations: data?.stations?.length, belts: data?.logistics?.belts?.length, pipes: data?.logistics?.pipes?.length,
-      rails: data?.logistics?.rails?.length };
+      rails: data?.logistics?.rails?.length, builds: world?.buildings?.length };
     $("layers").innerHTML = `<button class="ttl" id="ltoggle">Layers <span>${$("layers").classList.contains("shut") ? "▸" : "▾"}</span></button>` + LAYERS.map(([k, n]) =>
       `<label><input type="checkbox" data-l="${k}" ${map.hasLayer(group[k]) ? "checked" : ""}><span class="sw" style="background:${C[k] || "linear-gradient(135deg,#6b8f5a,#a08a5a)"}"></span>${n}<span class="n">${count[k] ? num(count[k], 0) : ""}</span></label>`).join("");
   }
@@ -170,6 +190,50 @@
     for (const p of near) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }
     return best;
   }
+  // ---------------- footprints from /world ----------------
+  // x,y = middle of the building's clearance box (cm), w along its own X, l along its own Y, yaw turns X towards Y
+  const STRUCT = /Foundation|Ramp|Floor|Quarter|Corner|Catwalk|Walkway|Stair|Frame|Ladder|Pillar|Beam|Support|Wall|Fence|Railing|Barrier|Window|Gate|Door|Roof/i;
+  const KIND = [["extractors", /Miner|OilPump|Fracking|WaterPump|ResourceWell/i], ["generators", /Generator|Reactor/i],
+    ["stations", /Station|Docking|DroneTerminal|TruckStation/i], ["containers", /Storage|Container|Locker|Silo|Depot|FluidBuffer|PipeStorage/i],
+    ["buildings", /Smelter|Foundry|Constructor|Assembler|Manufacturer|Refinery|Blender|Packager|Particle|Hadron|Quantum|Encoder|Converter/i]];
+  const kindOf = (cls) => (STRUCT.test(cls) ? "struct" : (KIND.find(([, re]) => re.test(cls)) || ["other"])[0]);
+  const pretty = (cls) => String(cls || "Building").replace(/^(Build|BUILD|BP)_/, "").replace(/_C$/, "").replace(/_01$/, "")
+    .replace(/Mk(\d)/gi, " Mk.$1").replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim();
+  function corners(b) {
+    const a = ((b.yaw || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), hw = (b.w || 100) / 2, hl = (b.l || 100) / 2;
+    return [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(([dx, dy]) => LL({ x: b.x + dx * c - dy * s, y: b.y + dx * s + dy * c }));
+  }
+  function footprints() {
+    group.builds.clearLayers();
+    if (!world) return;
+    const list = world.buildings.filter((b) => b.x != null && b.w && b.l).sort((a, b) => (a.z || 0) - (b.z || 0));   // higher floors on top
+    for (const b of list) {
+      const k = kindOf(b.cls), sw = world.colors[b.sw] || [];
+      const st = k === "struct"
+        ? { color: "#2a2b30", weight: 1, opacity: .7, fillColor: sw[0] && sw[0] !== "#000000" ? sw[0] : C.builds, fillOpacity: .8 }
+        : { color: C[k] || "#c9c4b8", weight: 1.2, opacity: .9, fillColor: C[k] || "#c9c4b8", fillOpacity: .28 };
+      const pg = L.polygon(corners(b), { ...st, renderer: footCanvas, interactive: k === "struct" || k === "other" });
+      if (k === "struct" || k === "other") { const pp = pop(`<b>${esc(pretty(b.cls))}</b><div class="sub">${num(b.w / 100)} × ${num(b.l / 100)} m · ${num(b.h / 100)} m tall</div>`); pg.bindPopup(pp.html, pp.opts); }
+      pg.addTo(group.builds);
+    }
+  }
+  // a spline from /world: points are [x,y,z, arrive tangent xyz, leave tangent xyz]; curve it like the game (Hermite)
+  function splineXY(pts) {
+    const out = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const A = pts[i], B = pts[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+      const t0 = A.length >= 9 ? [A[6], A[7]] : [dx, dy], t1 = B.length >= 9 ? [B[3], B[4]] : [dx, dy];
+      const bent = len > 1 && [t0, t1].some((t) => { const m = Math.hypot(t[0], t[1]); return m > 1e-3 && (t[0] * dx + t[1] * dy) / (m * len) < 0.9995; });
+      const n = bent ? Math.max(6, Math.min(40, Math.ceil(len / 100))) : 1;
+      for (let k = i ? 1 : 0; k <= n; k++) {
+        const u = k / n, u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+        out.push([h00 * A[0] + h10 * t0[0] + h01 * B[0] + h11 * t1[0], h00 * A[1] + h10 * t0[1] + h01 * B[1] + h11 * t1[1]]);
+      }
+    }
+    return out;
+  }
+  const worldLines = (k) => (world && Array.isArray(world[k]) && world[k].some((l) => l.pts?.length > 1) ? world[k].map((l) => ({ pts: splineXY(l.pts) })) : null);
+
   function lines(layer, list, w) {
     group[layer].clearLayers();
     const near = layer === "rails" ? [] : plugs();
@@ -211,7 +275,8 @@
   function drawMap() {
     if (!data) return;
     const lg = data.logistics || {};
-    lines("rails", lg.rails, 4); lines("pipes", lg.pipes, 3); lines("belts", lg.belts, 3);
+    footprints();
+    lines("rails", worldLines("rails") || lg.rails, 4); lines("pipes", worldLines("pipes") || lg.pipes, 3); lines("belts", worldLines("belts") || lg.belts, 3);
     dots("buildings", data.buildings, (b) => `<b>${esc(b.name)}</b><div class="sub">${esc(b.recipe || "No recipe set")}</div>${b.producing ? '<span class="tag ok">working</span>' : '<span class="tag bad">idle</span>'} ${num((b.potential || 0) * 100, 0)}% clock` +
       (b.outputs.length ? `<div>Makes ${b.outputs.map((o) => `${num(o.perMin)} ${esc(o.item)}/min`).join(", ")}</div>` : ""));
     dots("generators", data.generators, (x) => `<b>${esc(x.name)}</b><div class="sub">${esc(x.fuel || "")}</div>${mw(x.powerMW)} of ${mw(x.maxMW)}`);
