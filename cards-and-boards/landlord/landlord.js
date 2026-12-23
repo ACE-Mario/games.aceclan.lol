@@ -214,12 +214,13 @@
   function manageButtons(sq, s) {
     const out = [];
     const sp = s.spaces[sq];
-    if (!S.started || S.over || s.owner[sq] !== s.mySeat || s.mySeat == null) return out;
-    const myTurn = s.turn === s.mySeat && ["roll", "done", "debt", "buy"].includes(s.phase);
+    if (!S.started || S.over || s.owner[sq] !== s.mySeat || s.mySeat == null || s.out[s.mySeat]) return out;
+    const owing = !!s.debt && s.turn === s.mySeat;
+    const spare = s.cash[s.mySeat] - (s.auction && s.auction.by === s.mySeat ? s.auction.bid : 0);
     const add = (label, action, ok) => {
       const b = el("button", "btn sm", label);
       b.type = "button";
-      b.disabled = !ok || !myTurn;
+      b.disabled = !ok;
       b.addEventListener("click", () => send(action, { sq }));
       out.push(b);
     };
@@ -231,7 +232,7 @@
       const even = lv <= Math.min(...g.map(q => s.level[q]));
       const sup = s.supply || [32, 12];
       const stock = lv === 4 ? sup[1] > 0 : sup[0] > 0;
-      add(lv === 4 ? `Build a hotel (${money(cost)})` : `Build a house (${money(cost)})`, "level_up", all && !anyMort && lv < 5 && even && stock && s.cash[s.mySeat] >= cost && !s.debt);
+      add(lv === 4 ? `Build a hotel (${money(cost)})` : `Build a house (${money(cost)})`, "level_up", all && !anyMort && lv < 5 && even && stock && spare >= cost && !owing);
       if (lv > 0) add(lv === 5 ? `Sell the hotel (+${money(cost / 2)})` : `Sell a house (+${money(cost / 2)})`, "level_down", lv >= Math.max(...g.map(q => s.level[q])));
       if (all && !stock && lv < 5) out.push(el("p", "ty-note", lv === 4 ? "The bank is out of hotels." : "The bank is out of houses."));
     }
@@ -240,7 +241,7 @@
       add(`Mortgage (+${money(sp.price / 2)})`, "mortgage", sp.kind !== "prop" || !g.some(q => s.level[q]));
     } else {
       const c = Math.ceil(sp.price / 2 * 1.1);
-      add(`Unmortgage (${money(c)})`, "unmortgage", s.cash[s.mySeat] >= c && !s.debt);
+      add(`Unmortgage (${money(c)})`, "unmortgage", spare >= c && !owing);
     }
     return out;
   }
@@ -264,7 +265,7 @@
       const row = el("div", "ty-manage");
       btns.forEach(b => row.appendChild(b));
       box.appendChild(row);
-      if (!(S.turn === S.mySeat)) box.appendChild(el("p", "ty-note", "You can build and mortgage on your turn."));
+      if (S.debt && S.turn === S.mySeat) box.appendChild(el("p", "ty-note", "Pay what you owe before you build or unmortgage."));
     }
     // Anchor it next to the tile.
     const t = tiles[deedSq];
@@ -283,6 +284,20 @@
     b.disabled = disabled;
     b.addEventListener("click", onClick);
     return b;
+  }
+
+  // One line about a place, for phones (where the centre has no room for its deed): set, price, rent.
+  function placeLine(sq, s) {
+    const sp = s.spaces[sq];
+    const p = el("p", "ty-place");
+    const dot = el("i");
+    dot.style.background = sp.kind === "prop" ? districtColor(sp.group) : "#9aa3b2";
+    const g = s.groups[groupOf(sp)] || [];
+    const have = s.mySeat != null ? g.filter(q => s.owner[q] === s.mySeat).length : 0;
+    const rent = sp.kind === "prop" ? `rent ${money(sp.rent[0])}` : sp.kind === "server" ? "rent $25-$200" : "rent 4× / 10× dice";
+    p.append(dot, `${sp.name} · ${districtName(groupOf(sp))} · ${money(sp.price)} · ${rent}` + (have ? ` · you own ${have} of ${g.length}` : ""));
+    p.addEventListener("click", () => openDeed(sq));
+    return p;
   }
 
   function paintCentre(s) {
@@ -314,6 +329,7 @@
       if (key !== auctionKey) { auctionKey = key; auctionAt = Date.now(); auctionLeft = a.left; }
       const left = Math.max(0, Math.ceil(auctionLeft - (Date.now() - auctionAt) / 1000));
       box.appendChild(el("p", "ty-say big", `Auction: ${s.spaces[a.sq].name}`));
+      box.appendChild(placeLine(a.sq, s));
       box.appendChild(el("p", "ty-say", a.by != null ? `Top bid ${money(a.bid)} by ${API.seatName(a.by)}` : `No bids yet (worth ${money(s.spaces[a.sq].price)})`));
       const clock = el("div", "ty-clock" + (left <= 3 ? " late" : ""), left + "s");
       box.appendChild(clock);
@@ -362,6 +378,7 @@
     }
     if (s.phase === "buy") {
       box.appendChild(deedCard(sq, s));
+      box.appendChild(placeLine(sq, s));
       const row = el("div", "ty-btns");
       row.appendChild(btn(`Buy for ${money(sp.price)}`, () => send("buy"), "primary", s.cash[me] < sp.price));
       row.appendChild(btn((s.options || {}).auction === "on" ? "Auction it" : "Pass", () => send("decline")));
@@ -463,9 +480,14 @@
     const row = el("div", "ty-sides");
     row.append(side(API.seatName(t.from), t.give), side(API.seatName(t.to), t.get));
     box.appendChild(row);
+    for (const [who, part] of [[t.to, t.give], [t.from, t.get]]) {
+      const due = part.sq.filter(q => s.mort[q]).reduce((a, q) => a + interestOf(q, s), 0);
+      if (due) box.appendChild(el("p", "ty-note", `${API.seatName(who)} pays the bank ${money(due)} interest (10%) for taking over mortgaged places.`));
+    }
     const btns = el("div", "ty-btns");
     if (s.mySeat === t.to) {
       btns.appendChild(btn("Accept", () => send("accept"), "primary"));
+      btns.appendChild(btn("Counter", () => counter(t)));
       btns.appendChild(btn("Decline", () => send("reject")));
     } else if (s.mySeat === t.from) {
       btns.appendChild(btn("Take it back", () => send("reject")));
@@ -473,6 +495,20 @@
       btns.appendChild(el("p", "ty-note", `Waiting for ${API.seatName(t.to)}…`));
     }
     box.appendChild(btns);
+  }
+
+  const interestOf = (q, s) => Math.ceil(Math.floor(s.spaces[q].price / 2) * 0.1);
+
+  // Counter an offer: decline it and open the trade builder with the same deal the other way round, to change.
+  function counter(t) {
+    const own = q => S.owner[q];
+    trader = {
+      to: t.from,
+      give: new Set(t.get.sq.filter(q => own(q) === S.mySeat)), get: new Set(t.give.sq.filter(q => own(q) === t.from)),
+      giveCash: t.get.cash || 0, getCash: t.give.cash || 0, giveTok: t.get.tokens ? 1 : 0, getTok: t.give.tokens ? 1 : 0,
+    };
+    send("reject");
+    paintTrader();
   }
 
   // The trade builder: pick a player, tick what changes hands, add cash.
@@ -575,6 +611,7 @@
       table.appendChild(tr);
     });
     box.appendChild(table);
+    if (s.history && s.history.length > 1) box.appendChild(worthChart(s));
     const best = (k) => s.stats.reduce((b, st, i) => (st[k] > (b ? s.stats[b[0]][k] : 0) ? [i] : b), null);
     const ul = el("ul");
     const line = (label, k, fmt) => {
@@ -589,6 +626,47 @@
     line("Jackpot winnings", "jackpots", money);
     line("Paydays", "paydays", v => v + "×");
     box.appendChild(ul);
+  }
+
+  // Everyone's net worth round by round: who led when, and when someone went broke.
+  function worthChart(s) {
+    const NS = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+    const H = s.history, W = 300, Ht = 120, L = 34, B = 16;
+    const top = Math.max(100, ...H.flat());
+    const x = k => L + (W - L - 4) * k / (H.length - 1), y = v => 4 + (Ht - B - 4) * (1 - v / top);
+    const wrap = el("div", "ty-chart");
+    wrap.appendChild(el("b", "", "Net worth by round"));
+    const svg = mk("svg", { viewBox: `0 0 ${W} ${Ht}`, role: "img", "aria-label": "Net worth of each player by round" });
+    for (const f of [0, 0.5, 1]) {
+      svg.appendChild(mk("line", { x1: L, x2: W - 4, y1: y(top * f), y2: y(top * f), class: "grid" }));
+      const t = mk("text", { x: L - 4, y: y(top * f) + 3, "text-anchor": "end" });
+      t.textContent = top * f >= 1000 ? "$" + (top * f / 1000).toFixed(top * f % 1000 ? 1 : 0) + "k" : "$" + Math.round(top * f);
+      svg.appendChild(t);
+    }
+    const last = mk("text", { x: W - 4, y: Ht - 3, "text-anchor": "end" });
+    last.textContent = `Round ${H.length - 1}`;
+    const first = mk("text", { x: L, y: Ht - 3 });
+    first.textContent = "Start";
+    svg.append(first, last);
+    s.seats.forEach((p, i) => {
+      // stop the line where a player went bankrupt
+      let pts = [];
+      for (let k = 0; k < H.length; k++) {
+        pts.push(`${x(k).toFixed(1)},${y(H[k][i] || 0).toFixed(1)}`);
+        if (!H[k][i] && k) break;
+      }
+      const line = mk("polyline", { points: pts.join(" "), fill: "none", stroke: color(i), "stroke-width": i === s.winner ? 2.6 : 1.6, "stroke-linejoin": "round" });
+      const title = mk("title", {});
+      title.textContent = p.name;
+      line.appendChild(title);
+      svg.appendChild(line);
+    });
+    wrap.appendChild(svg);
+    const key = el("div", "ty-key");
+    s.seats.forEach((p, i) => { const k = el("span", "", p.name); k.style.setProperty("--c", color(i)); key.appendChild(k); });
+    wrap.appendChild(key);
+    return wrap;
   }
 
   // ---- Render ---------------------------------------------------------------------------------------
@@ -700,7 +778,7 @@
       <li><b>Servers</b> charge $25, $50, $100 or $200 depending on how many the owner has. <b>Utilities</b> charge 4× the dice roll (10× if the owner has both).</li>
       <li><b>Loot Box</b> and <b>Patch Notes</b> spaces draw a card. Taxes are paid to the bank (or, with the house rule on, into a Jackpot you win by landing on Chill Zone).</li>
       <li>Land on <b>Reported!</b>, draw the card that says so, or roll three doubles in a row and you go to <b>Jail</b>. Get out by rolling doubles, paying $50, or using a Respawn Token. After three misses you pay and move.</li>
-      <li>Doubles roll again. On your turn you can build, sell houses (half price back) and mortgage (half the price; 10% extra to pay it off). Anyone can <b>offer a trade</b> at any time: properties, cash and Respawn Tokens.</li>
+      <li>Doubles roll again. Any time, on your turn or someone else's, you can build, sell houses (half price back) and mortgage (half the price; 10% extra to pay it off), so you can raise money for an auction or a deal. Anyone can <b>offer a trade</b> at any time: properties, cash and Respawn Tokens. Whoever takes over a mortgaged place pays the bank 10% interest on it.</li>
       <li>Can't pay? Sell houses, mortgage or trade. If you still can't, you're bankrupt and whoever you owed gets everything. Last landlord standing wins (a very long game ends at round 150, richest wins).</li>
     </ol>`,
     render,
