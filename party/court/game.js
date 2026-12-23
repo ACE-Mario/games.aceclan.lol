@@ -1,6 +1,6 @@
 // ACE Kangaroo Court, the 3D trial: the courtroom (room.js) with everyone in it as a block character (people.js), a
 // TV-style camera director that cuts to whoever has the floor, and the screen on top: the case, the clock, your role
-// and its controls (evidence hand, Objection!, the judge's gavel, rulings and verdict, the jury vote), typed lines as
+// and its controls (evidence hand, Objection!, the judge's gavel, rulings and verdict, the jury vote), bot lines as
 // speech bubbles, the court record, and the big moments (Exhibit A, OBJECTION!, SUSTAINED, GUILTY).
 // Rules are on the server (server/games/court.py); this page only shows what the server says and sends actions.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
@@ -38,7 +38,6 @@ export function mount({ root, api }) {
       <div class="kc-feed" aria-live="polite"></div>
       <div class="kc-side"></div>
       <div class="kc-bottom"></div>
-      <form class="kc-say" autocomplete="off"><input maxlength="140" placeholder="Say something… (Enter)" aria-label="Say something"><button type="submit" class="kc-chip">Say</button></form>
       <div class="kc-moment"></div>
       <div class="kc-modal" hidden></div>
       <div class="kc-drawer" hidden></div>
@@ -47,7 +46,7 @@ export function mount({ root, api }) {
   const q = s => root.querySelector(s);
   const canvas = q(".kc-canvas");
   const hud = { top: q(".kc-top"), main: q(".kc-ph-main"), sub: q(".kc-ph-sub"), bar: q(".kc-ph-bar b"), feed: q(".kc-feed"), side: q(".kc-side"),
-    bottom: q(".kc-bottom"), say: q(".kc-say"), sayIn: q(".kc-say input"), moment: q(".kc-moment"), modal: q(".kc-modal"), drawer: q(".kc-drawer"),
+    bottom: q(".kc-bottom"), moment: q(".kc-moment"), modal: q(".kc-modal"), drawer: q(".kc-drawer"),
     gate: q(".kc-gate"), voice: q(".kc-voicebtn"), cam: q(".kc-cambtn"), casebtn: q(".kc-casebtn") };
 
   // ---- Renderer ------------------------------------------------------------------------------------------------------
@@ -533,7 +532,7 @@ export function mount({ root, api }) {
         ${s.blanks > 0 && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="kc-card sm blank" data-write="1"><span class="kc-card-pic">${iconSvg("pencil", 32)}</span><b class="kc-card-title">Write your own evidence</b><span class="kc-card-note">One blank card</span></button>` : ""}
       </div>
       <div class="kc-acts">
-        ${myF ? `${ph === "turn" ? `<span class="kc-note">${s.presented == null ? "Pick a card to present it." : "Exhibit in. Argue for it!"}</span>` : `<span class="kc-note">${ph === "opening" ? "Tell the court your story. Out loud or typed." : "Wrap it up. Why should they decide your way?"}</span>`}
+        ${myF ? `${ph === "turn" ? `<span class="kc-note">${s.presented == null ? "Pick a card to present it." : "Exhibit in. Argue for it!"}</span>` : `<span class="kc-note">${ph === "opening" ? "Tell the court your story. Out loud!" : "Wrap it up. Why should they decide your way?"}</span>`}
           ${ph === "turn" && wits.length ? `<div class="kc-callwrap"><button type="button" class="btn" data-act="callmenu">${iconSvg("users", 16)} Call a witness</button>
             <div class="kc-callmenu" hidden>${wits.map(([k, w]) => `<button type="button" data-call="${k}"${+k === s.stand ? " disabled" : ""}><b>${esc(w.name)}</b><small>${esc(w.who)} · ${esc(name(+k))}</small></button>`).join("")}</div></div>` : ""}
           ${ph === "turn" && s.stand != null ? `<button type="button" class="btn" data-act="dismiss">Send the witness back</button>` : ""}
@@ -815,16 +814,6 @@ export function mount({ root, api }) {
     }, 2300);
   }
 
-  // ---- Say box ---------------------------------------------------------------------------------------------------------------
-  hud.say.addEventListener("submit", e => {
-    e.preventDefault();
-    const t = hud.sayIn.value.trim();
-    if (!t) { hud.sayIn.blur(); return; }
-    api.send("say", { text: t });
-    hud.sayIn.value = "";
-  });
-  function drawSayBox() { hud.say.hidden = mySeat() == null; }
-
   // ---- Keys --------------------------------------------------------------------------------------------------------------------
   function onKey(e) {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) {
@@ -833,7 +822,6 @@ export function mount({ root, api }) {
     }
     if (!hud.modal.hidden) { if (e.key === "Escape") closeModal(); return; }
     const k = e.key.toLowerCase(), r = role();
-    if (e.key === "Enter" && !hud.say.hidden) { hud.sayIn.focus(); e.preventDefault(); return; }
     if (e.key === "Escape") { hud.drawer.hidden = true; return; }
     if (k === "f") openCaseFile();
     else if (k === "c") setCam(cam.mode === "auto" ? "free" : "auto");
@@ -859,7 +847,7 @@ export function mount({ root, api }) {
       <h2>Kangaroo Court</h2>
       <p>${r ? `You'll start as <b>${ROLE_NAME[r]}</b>. Roles change every case.` : "You're in the gallery. You'll vote with the jury."}</p>
       <label class="kc-gvoice"><input type="checkbox"${mySeat() != null ? " checked" : ""}> Court voice: talk to the court with your microphone${mySeat() == null ? " (listen only)" : ""}</label>
-      <p class="muted small">Already together on Discord? Leave this off and talk there. Typed lines work for everyone.</p>
+      <p class="muted small">Already together in a Discord call? Leave this off and talk there.</p>
       <button type="button" class="btn primary">Enter the courtroom</button>
     </div>`;
     hud.gate.querySelector(".btn").addEventListener("click", go);
@@ -904,7 +892,7 @@ export function mount({ root, api }) {
     deadline = Date.now() + (s.remaining || 0) * 1000;
     cast();
     boards();
-    drawPhase(); drawSide(); drawBottom(); drawSayBox();
+    drawPhase(); drawSide(); drawBottom();
     drawSays(firstUpdate);
     if (s.fx && fxN !== null && s.fx.n !== fxN) onFx(s.fx);
     if (firstUpdate && s.phase === "intro") showIntro();

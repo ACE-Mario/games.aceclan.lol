@@ -41,7 +41,7 @@ function lobby(s, api) {
       <li><b>Closings, then the verdict.</b> The jury votes, the judge decides and picks a sentence.</li>
     </ol>
     <div class="kc-roles">${ROLES.map(([id, n, t]) => `<article class="r-${id}"><h3>${n}</h3><p>${t}</p></article>`).join("")}</div>
-    <p class="kc-musts">Talk with <b>court voice</b> (your mic, in the game) or on Discord, or just type: lines pop up over your character. Bots fill empty seats.</p>`;
+    <p class="kc-musts">Talk in your <b>Discord call</b> (or turn on court voice in the game). Bots fill empty seats; their lines pop up over them.</p>`;
 }
 
 function render(s, api) {
@@ -53,7 +53,7 @@ function render(s, api) {
     if (game) { game.update(s); return; }
     if (!loading) {
       $("play").innerHTML = `<div class="kc-loading"><b>Kangaroo Court</b><span>Setting up the courtroom…</span></div>`;
-      loading = import("./game.js?v=20261223a").then(m => {
+      loading = import("./game.js?v=20261223c").then(m => {
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);
       }).catch(e => {
@@ -87,12 +87,12 @@ AceRoom.start({
   },
   rules: `<ol>
     <li><b>Roles</b> turn round the table each case: a <b>judge</b>, the <b>prosecution</b> (wants guilty), the <b>defence</b> (wants not guilty). Everyone else is a <b>witness</b> with a card (who they are, what they saw, a secret agenda) or on the <b>jury</b>.</li>
-    <li><b>Openings:</b> each lawyer has the floor in turn. Talk with court voice, Discord, or type lines.</li>
+    <li><b>Openings:</b> each lawyer has the floor in turn. Talk it out on the call.</li>
     <li><b>Evidence turns:</b> present one card from your hand as an exhibit and argue for it. You can call a witness to the stand. Each lawyer also has one blank card to write their own evidence.</li>
     <li><b>Objection!</b> While the other side has the floor you can object (2 per case). The judge rules: <b>sustained</b> strikes the exhibit and ends their turn (+1 and the objection back), <b>overruled</b> lets them carry on.</li>
     <li><b>Closings</b>, then the <b>jury</b> (witnesses, jurors and everyone watching) votes. The judge gives the verdict, picks a sentence and a Star of the trial.</li>
     <li><b>Points:</b> winning lawyer 3, each judge's nod 1, sustained objection 1, a witness whose secret side wins 2, jurors who call it 1, Star of the trial 2, the judge 2 for agreeing with the jury.</li>
-    <li>Keys: <b>Enter</b> say something, <b>F</b> case file, <b>O</b> objection (lawyers) or Order! (judge), <b>B</b> gavel, <b>N</b> good point, <b>1</b>/<b>2</b> sustain/overrule, <b>C</b> free camera, <b>V</b> mute mic.</li>
+    <li>Keys: <b>F</b> case file, <b>O</b> objection (lawyers) or Order! (judge), <b>B</b> gavel, <b>N</b> good point, <b>1</b>/<b>2</b> sustain/overrule, <b>C</b> free camera, <b>V</b> mute mic.</li>
   </ol>
   <p class="muted small">Cases and cards live in <code>party/court/cases.json</code>. Evidence pictures: <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (ISC).</p>`,
   canSkip: true,
