@@ -1,0 +1,1134 @@
+// ACE Senseless: the 3D game while a level is on. senseless.js (the room page) mounts it once the game starts and
+// hands it every room update. Plays the level from SPEC.md: world.js draws it, sounds.js makes every noise,
+// voice.js is the proximity voice, and signals/signals.js (the hand signals) plugs in if it's there.
+//
+// What each role gets on this page (the server has already left out what they can't perceive):
+//   blind: black screen, the echo view only (claps, footsteps and sounds light up edges for a moment), spoken
+//          narration, a chime when something usable is in reach. Full 3D sound and voice.
+//   deaf:  full picture; no sound or voice at all. Sounds become ripples in the world, captions and edge markers;
+//          people talking get a ring.
+//   mute:  full picture and sound; the microphone is never opened.
+import * as THREE from "../../shared/vendor/three-ace.min.js";
+import { Avatar, STYLES } from "../../hangout/avatar.js?v=20261209d";
+import { buildWorld, echo, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261223a";
+import { makeSounds } from "./sounds.js?v=20261223a";
+import { Voice } from "./voice.js?v=20261223a";
+
+const V = "20261223a";
+const ROLE = {
+  blind: { name: "Blind", color: "#f5a524", icon: "👁", rule: "You can't see. Space claps: the echo shows the room for a moment. Talk, and listen." },
+  deaf: { name: "Deaf", color: "#2bb3a3", icon: "👂", rule: "You can't hear anything. Sounds show up as ripples and captions. You can talk." },
+  mute: { name: "Mute", color: "#8b7bff", icon: "👄", rule: "You can't talk. Use hand signals (Q), pings and claps. You can see and hear." },
+};
+const WALK = 3.9, QUIET = 1.9, RADIUS = 0.32, REACH = 2.3;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const mobile = matchMedia("(pointer: coarse)").matches;
+
+export function mount({ root, api }) {
+  const socket = api.socket;
+  const st = {};                     // latest room update
+  let me = "", role = null, seat = null;
+  let world = null, levelKey = "";
+  let alive = true;
+
+  // ---- DOM ------------------------------------------------------------------------------------------------------
+  root.innerHTML = `
+    <canvas class="sl-canvas"></canvas>
+    <div class="sl-hud">
+      <div class="sl-top"><div class="sl-level"><small></small><b></b></div><div class="sl-clock"></div></div>
+      <div class="sl-team"></div>
+      <div class="sl-role"></div>
+      <div class="sl-prompt" hidden></div>
+      <div class="sl-caps" aria-live="polite"></div>
+      <div class="sl-edges"></div>
+      <div class="sl-card" hidden></div>
+      <div class="sl-flash"></div>
+      <div class="sl-panel" hidden></div>
+      <div class="sl-voice"></div>
+      <div class="sl-help" hidden></div>
+      <div class="sl-signals"></div>
+      <div class="sl-touch" hidden>
+        <div class="sl-stick"><span></span></div>
+        <button type="button" class="sl-tbtn sl-tuse">Use</button>
+        <button type="button" class="sl-tbtn sl-tclap">Clap</button>
+      </div>
+      <div class="sl-start" hidden></div>
+    </div>`;
+  const q = sel => root.querySelector(sel);
+  const canvas = q(".sl-canvas");
+  const hud = { level: q(".sl-level"), clock: q(".sl-clock"), team: q(".sl-team"), role: q(".sl-role"), prompt: q(".sl-prompt"),
+    caps: q(".sl-caps"), edges: q(".sl-edges"), card: q(".sl-card"), flash: q(".sl-flash"), panel: q(".sl-panel"),
+    voice: q(".sl-voice"), help: q(".sl-help"), signals: q(".sl-signals"), touch: q(".sl-touch"), start: q(".sl-start") };
+
+  // ---- Renderer ---------------------------------------------------------------------------------------------------
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: "high-performance" });
+  } catch (e) {
+    root.innerHTML = `<div class="sl-nogl"><h2>ACE Senseless needs 3D graphics</h2><p>Your browser couldn't start WebGL. Try another browser, or turn on hardware acceleration.</p></div>`;
+    return { update() {}, unmount() {} };
+  }
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(66, 1, 0.08, 120);
+  const hemi = new THREE.HemisphereLight("#ffe0b8", "#2a1d12", 0.55);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight("#ffffff", 0.25);
+  sun.position.set(10, 20, 6);
+  scene.add(sun);
+  scene.fog = new THREE.Fog("#000000", 6, 34);
+  const fx = new THREE.Group();          // ripples, pings
+  scene.add(fx);
+
+  function resize() {
+    const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(root);
+  resize();
+
+  // ---- Me ---------------------------------------------------------------------------------------------------------
+  const P = { x: 0, z: 0, yaw: 0, pitch: -0.18, y: 0, tpN: null, falling: 0, moving: 0, quiet: false, stepT: 0, bumpT: 0, pushT: 0, pushHeld: 0 };
+  const people = new Map();              // id -> { av, x, z, yaw, tx, tz, tyaw, m, q, stepT, name, role }
+  let sounds = null, voice = null, Signals = null;
+  let lastEv = null;
+  let started = false;                   // the "click to start" gate (audio + mic need a click)
+  const keys = { held: new Set() };
+  let panel = null;                      // { id, kind }
+  let card = null;
+
+  // ---- Helpers on the level ----------------------------------------------------------------------------------------
+  const lv = () => st.level;
+  function charAt(c, r) {
+    const L = lv();
+    if (!L || r < 0 || r >= L.h || c < 0 || c >= L.w) return "#";
+    return L.map[r][c];
+  }
+  const cellOf = (x, z) => [Math.floor(x / CELL), Math.floor(z / CELL)];
+  function doorClosed(c, r) {
+    if (!world) return false;
+    for (const rec of world.things.values()) if (rec.t.type === "door" && rec.t.at[0] === c && rec.t.at[1] === r) return rec.solid ? rec.solid() : !rec.on;
+    return false;
+  }
+  function crateAt(c, r) {
+    for (const [id, cell] of Object.entries(st.crates || {})) if (cell[0] === c && cell[1] === r) return id;
+    return null;
+  }
+  function solid(c, r) {
+    const ch = charAt(c, r);
+    return ch === "#" || ch === "w" || ch === "_" || doorClosed(c, r) || !!crateAt(c, r);
+  }
+  function bridged(c, r) {
+    if (!world) return false;
+    for (const rec of world.things.values()) {
+      if (rec.t.type !== "bridge" || !rec.on) continue;
+      const cells = rec.t.cells && rec.t.cells.length ? rec.t.cells : [[rec.t.at[0], rec.t.at[1]]];
+      if (cells.some(([a, b]) => a === c && b === r)) return true;
+    }
+    return Object.values(st.crates || {}).some(([a, b]) => a === c && b === r);
+  }
+  const isPit = (c, r) => " x".includes(charAt(c, r)) && !bridged(c, r);
+  function thingPos(t) {
+    const [cx, cz] = cellCentre(t.at[0], t.at[1]);
+    const off = { n: [0, -0.9], s: [0, 0.9], e: [0.9, 0], w: [-0.9, 0] }[t.at[2]] || [0, 0];
+    return [cx + off[0], t.at[2] ? (t.y ?? 1.35) : 0.6, cz + off[1]];
+  }
+  // How much a sound / voice from (x2, z2) is muffled on its way to (x1, z1): walls and closed doors muffle,
+  // glass blocks voice and halves sounds, railings do nothing.
+  function occlusion(x1, z1, x2, z2, isVoice = false) {
+    const d = Math.hypot(x2 - x1, z2 - z1);
+    const n = Math.max(1, Math.ceil(d / 0.4));
+    let walls = 0, glass = 0, last = "";
+    for (let i = 1; i < n; i++) {
+      const x = x1 + (x2 - x1) * i / n, z = z1 + (z2 - z1) * i / n;
+      const [c, r] = cellOf(x, z);
+      const key = c + "," + r;
+      if (key === last) continue;
+      last = key;
+      const ch = charAt(c, r);
+      if (ch === "#" || doorClosed(c, r)) walls++;
+      else if (ch === "w") glass++;
+    }
+    if (isVoice && glass) return { gain: 0, cutoff: 400 };
+    let gain = 1, cutoff = 18000;
+    if (walls) { gain = walls === 1 ? 0.28 : 0.12; cutoff = walls === 1 ? 750 : 420; }
+    if (glass) { gain *= 0.5; cutoff = Math.min(cutoff, 2400); }
+    return { gain, cutoff };
+  }
+
+  // ---- Settings ------------------------------------------------------------------------------------------------------
+  const SKEY = "ace-senseless-settings";
+  const settings = Object.assign({ sens: 1, volume: 0.9, voice: 1, invert: false, help: true }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch { return {}; } })());
+  const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch { /* private mode */ } };
+
+  // ---- Speech (narration for the blind, and spoken notes) ---------------------------------------------------------
+  function say(text, urgent = false) {
+    if (!window.speechSynthesis || role === "deaf" || !text) return;
+    try {
+      if (urgent) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text));
+      u.rate = 1.05; u.pitch = 0.95; u.volume = Math.min(1, settings.volume + 0.1);
+      speechSynthesis.speak(u);
+    } catch { /* no voices */ }
+  }
+
+  // ---- Cards, captions, flashes -----------------------------------------------------------------------------------
+  function showCard(html, ms = 4200, cls = "") {
+    hud.card.innerHTML = html;
+    hud.card.className = "sl-card show " + cls;
+    hud.card.hidden = false;
+    clearTimeout(card);
+    if (ms) card = setTimeout(() => { hud.card.classList.remove("show"); setTimeout(() => { if (!hud.card.classList.contains("show")) hud.card.hidden = true; }, 400); }, ms);
+  }
+  function flash(kind) {
+    hud.flash.className = "sl-flash " + kind;
+    void hud.flash.offsetWidth;
+    hud.flash.classList.add("go");
+  }
+  function direction(x, z) {
+    const dx = x - P.x, dz = z - P.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1.2) return { word: "right here", ang: 0, dist };
+    let a = Math.atan2(-dx, -dz) - P.yaw;        // 0 = straight ahead
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    const deg = a * 180 / Math.PI;
+    const word = Math.abs(deg) < 35 ? "ahead" : Math.abs(deg) > 140 ? "behind" : deg > 0 ? "left" : "right";
+    return { word, ang: a, dist };
+  }
+  function caption(text, at) {
+    if (role !== "deaf" || !text) return;
+    const d = at ? direction(at[0], at[2]) : null;
+    const el = document.createElement("div");
+    el.className = "sl-cap";
+    const arrow = d ? `<i style="transform:rotate(${-d.ang}rad)">↑</i>` : "<i>•</i>";
+    el.innerHTML = `${arrow}<span>${esc(text)}</span>${d ? `<small>${esc(d.word)}${d.dist >= 1.2 ? " · " + Math.round(d.dist) + " m" : ""}</small>` : ""}`;
+    hud.caps.prepend(el);
+    while (hud.caps.children.length > 5) hud.caps.lastChild.remove();
+    setTimeout(() => el.classList.add("old"), 3500);
+    setTimeout(() => el.remove(), 5200);
+  }
+  // A ripple in the world where a sound was (what the deaf see), and an arrow at the screen edge if it's off screen.
+  const rippleGeo = new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2);
+  function ripple(at, label, strong = 1) {
+    if (!at) return;
+    for (let i = 0; i < (strong > 0.6 ? 2 : 1); i++) {
+      const m = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: "#bfe9ff", transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+      m.position.set(at[0], Math.max(0.05, Math.min(1.5, (at[1] ?? 0.1) * 0.3)), at[2]);
+      m.userData = { t: -i * 0.25, life: 1.4, grow: 1.6 + strong * 2.4 };
+      fx.add(m);
+    }
+    const v = new THREE.Vector3(at[0], at[1] ?? 1, at[2]).project(camera);
+    const off = v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95;
+    if (off && role === "deaf") {
+      const d = direction(at[0], at[2]);
+      const e = document.createElement("div");
+      e.className = "sl-edge";
+      const a = d.ang;
+      const x = 50 - Math.sin(a) * 44, y = 50 - Math.cos(a) * 40;
+      e.style.left = x + "%"; e.style.top = y + "%";
+      e.style.transform = `translate(-50%,-50%) rotate(${-a}rad)`;
+      hud.edges.appendChild(e);
+      setTimeout(() => e.remove(), 1400);
+    }
+    if (label) caption(label, at);
+  }
+  function tickFx(dt) {
+    for (const m of [...fx.children]) {
+      const u = m.userData;
+      u.t += dt;
+      if (u.t < 0) { m.visible = false; continue; }
+      m.visible = true;
+      const k = u.t / u.life;
+      if (k >= 1) { fx.remove(m); m.material.dispose(); continue; }
+      const s = 0.3 + k * u.grow;
+      m.scale.set(s, s, s);
+      m.material.opacity = (1 - k) * 0.85;
+    }
+  }
+
+  // ---- Echo (blind) ---------------------------------------------------------------------------------------------------
+  const clock = () => performance.now() / 1000;
+  function pulse(x, z, reach) { if (role === "blind") echo.pulse(x, z, reach, clock()); }
+
+  // ---- Sound play with role rules -------------------------------------------------------------------------------------
+  function play(name, at, o = {}) {
+    if (role === "blind" && at) pulse(at[0], at[2], o.echo ?? 6);
+    if (!sounds) return;
+    sounds.play(name, at, o);
+  }
+
+  // ---- Start gate: a click so audio and the mic can start ---------------------------------------------------------------
+  function showStartGate() {
+    const R = ROLE[role] || { name: "Watching", color: "#888", icon: "👀", rule: "You're watching. You see and hear like the mute player." };
+    hud.start.hidden = false;
+    hud.start.innerHTML = `<div class="sl-gate" style="--rc:${R.color}">
+      <div class="sl-gate-icon">${R.icon}<i></i></div>
+      <small>You are</small>
+      <h2>${esc(R.name)}</h2>
+      <p>${esc(R.rule)}</p>
+      <ul class="sl-gate-list">
+        ${role === "blind" ? "<li>Your screen stays dark. Put headphones on: sound tells you where everything is.</li><li><b>Space</b> clap · <b>WASD</b> move · <b>←→</b> turn · <b>E</b> use</li>" : ""}
+        ${role === "deaf" ? "<li>Game sound and voices are switched off for you. Your mic stays on.</li><li>Ripples, captions and arrows show you where sounds came from.</li>" : ""}
+        ${role === "mute" ? "<li>Your microphone stays off. Signals: <b>Q</b> wheel, <b>F</b> ping, <b>G</b> tap someone, <b>Space</b> clap.</li>" : ""}
+        <li>Leave any Discord call while you play: the game has its own proximity voice that keeps the rules.</li>
+      </ul>
+      <button type="button" class="btn primary sl-go">${role === "mute" ? "Start (sound on)" : role === "deaf" ? "Start (mic on)" : role ? "Start (mic + sound)" : "Start watching"}</button>
+    </div>`;
+    hud.start.querySelector(".sl-go").addEventListener("click", go);
+  }
+  async function go() {
+    if (started) return;
+    started = true;
+    hud.start.hidden = true;
+    sounds = makeSounds({ deaf: role === "deaf", occlusion: (x, z) => occlusion(P.x, P.z, x, z), onRipple: (at, label) => ripple(at, label, 0.5) });
+    await sounds.start();
+    sounds.setVolume(settings.volume);
+    if (role) {
+      voice = new Voice({ myId: me, role, roleOf: id => (st.roleOf || {})[id], signal: (to, d) => socket.emit("live", { t: "rtc", to, d }),
+        occlusion: (a, b, c, d) => occlusion(a, b, c, d, true) });
+      voice.volume = settings.voice;
+      const mode = await voice.start();
+      voiceUi(mode);
+    } else voiceUi("watch");
+    startLoops();
+    if (!mobile) canvas.requestPointerLock?.();
+    if (st.level) introCard();
+  }
+  function voiceUi(mode) {
+    const msg = { mic: "Mic on", listen: "No mic found: listening only", nomic: "Mic off (you're mute)", watch: "Watching" }[mode] || "";
+    hud.voice.innerHTML = `<span class="sl-mic ${mode}"></span><span>${esc(msg)}</span>${mode === "mic" ? '<kbd>V</kbd>' : ""}
+      <button type="button" class="sl-gear" title="Settings">⚙</button>`;
+    hud.voice.querySelector(".sl-gear").addEventListener("click", openSettings);
+  }
+  function openSettings() {
+    if (panel) closePanel();
+    panel = { kind: "settings" };
+    hud.panel.hidden = false;
+    hud.panel.innerHTML = `<div class="sl-pbox"><h3>Settings</h3>
+      <label>Look speed <input type="range" min="0.3" max="2.5" step="0.05" data-k="sens" value="${settings.sens}"></label>
+      ${role === "deaf" ? "" : `<label>Game sound <input type="range" min="0" max="1.5" step="0.05" data-k="volume" value="${settings.volume}"></label>
+      <label>Voices <input type="range" min="0" max="2" step="0.05" data-k="voice" value="${settings.voice}"></label>`}
+      <label class="tick"><input type="checkbox" data-k="invert" ${settings.invert ? "checked" : ""}> Invert look up/down</label>
+      <label class="tick"><input type="checkbox" data-k="help" ${settings.help ? "checked" : ""}> Show controls</label>
+      <button type="button" class="btn sl-close">Done</button></div>`;
+    hud.panel.querySelectorAll("[data-k]").forEach(inp => inp.addEventListener("input", () => {
+      const k = inp.dataset.k;
+      settings[k] = inp.type === "checkbox" ? inp.checked : +inp.value;
+      saveSettings();
+      if (k === "volume" && sounds) sounds.setVolume(settings.volume);
+      if (k === "voice" && voice) voice.setVolume(settings.voice);
+      if (k === "help") drawHelp();
+    }));
+    hud.panel.querySelector(".sl-close").addEventListener("click", closePanel);
+    document.exitPointerLock?.();
+  }
+
+  // ---- Level (re)build -------------------------------------------------------------------------------------------------------
+  const loops = [];
+  function stopLoops() { while (loops.length) loops.pop()(); }
+  function startLoops() {
+    stopLoops();
+    if (!sounds || !st.level || role === "deaf") return;
+    loops.push(sounds.loop("ambience", null, { palette: st.level.palette, volume: 0.8 }));
+    const ex = exitCentre();
+    if (ex) loops.push(sounds.loop("exit_hum", [ex[0], 1, ex[1]], { range: 12 }));
+    beamLoops.clear();
+    loopSpeakers.clear();
+  }
+  function exitCentre() {
+    const L = st.level;
+    if (!L) return null;
+    let sx = 0, sz = 0, n = 0;
+    L.map.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === "E") { sx += c; sz += r; n++; } }));
+    return n ? [(sx / n) * CELL + 1, (sz / n) * CELL + 1] : null;
+  }
+  const beamLoops = new Map(), loopSpeakers = new Map(), speakerNext = new Map();
+
+  function buildLevel() {
+    if (world) { scene.remove(world.root); world.dispose(); }
+    world = buildWorld(st.level, { blind: role === "blind" });
+    scene.add(world.root);
+    const pal = world.palette;
+    if (role === "blind") {
+      scene.background = new THREE.Color("#000000");
+      scene.fog = null;
+      hemi.intensity = 0; sun.intensity = 0;
+    } else {
+      scene.background = new THREE.Color(pal.sky);
+      scene.fog = new THREE.Fog(pal.fog, 7, 30);
+      hemi.color.set(pal.hemi[0]); hemi.groundColor.set(pal.hemi[1]); hemi.intensity = 0.55;
+      sun.intensity = 0.25;
+    }
+    speakerNext.clear();
+    if (started) startLoops();
+    applyThings();
+  }
+
+  function introCard() {
+    const L = st.level;
+    if (!L) return;
+    const chapter = L.chapter != null ? `Level ${(st.levelI ?? 0) + 1} of ${st.levels}` : "";
+    if (role === "blind") say(`${chapter}. ${L.name}. ${L.intro || ""}`, true);
+    showCard(`<small>${esc(chapter)}</small><h2>${esc(L.name)}</h2><p>${esc(L.intro || "")}</p>`, 7000, "intro");
+  }
+
+  // ---- Applying room updates ------------------------------------------------------------------------------------------------
+  function applyThings() {
+    if (!world) return;
+    for (const [id, rec] of world.things) {
+      const on = !!(st.things || {})[id];
+      const extra = rec.t.type === "keypad" ? { entry: (st.entry || {})[id] } : rec.t.type === "dial" ? { pos: (st.dial || {})[id] } : null;
+      if (rec.on !== on || extra) rec.set(on, extra);
+      if (rec.setCell && st.crates && st.crates[id]) rec.setCell(...st.crates[id]);
+    }
+  }
+
+  function update(s) {
+    Object.assign(st, s);
+    me = s.you;
+    seat = s.mySeat;
+    const newRole = s.myRole || null;
+    if (role !== newRole && world) { levelKey = ""; }
+    role = newRole;
+    document.body.classList.toggle("sl-blind", role === "blind");
+    document.body.classList.toggle("sl-deaf", role === "deaf");
+    document.body.classList.toggle("sl-mute", role === "mute");
+    if (!s.level) return;
+    const key = JSON.stringify([s.levelI, s.level.id, s.level.things.map(t => [t.show, t.play])]);
+    const fresh = key !== levelKey;
+    if (fresh) {
+      levelKey = key;
+      buildLevel();
+      if (started) introCard();
+    }
+    applyThings();
+    // teleports (spawn, falls, beams, restart)
+    if (s.tp && s.tp.n !== P.tpN) {
+      const first = P.tpN == null;
+      P.tpN = s.tp.n;
+      P.x = s.tp.at[0]; P.z = s.tp.at[1]; P.y = 0; P.falling = 0;
+      if (first || fresh) {
+        const ex = exitCentre();          // face roughly into the level
+        if (ex) P.yaw = Math.atan2(-(ex[0] - P.x), -(ex[1] - P.z));
+      }
+      sendMove(true);
+    }
+    // people
+    for (const [id, p] of Object.entries(s.pos || {})) {
+      if (id === me) continue;
+      let o = people.get(id);
+      if (!o) {
+        const name = (s.players.find(x => x.id === id) || {}).name || "Player";
+        o = { x: p[0], z: p[1], yaw: p[2], tx: p[0], tz: p[1], tyaw: p[2], m: 0, q: 0, stepT: 0, name };
+        people.set(id, o);
+      }
+      if (fresh) { o.x = o.tx = p[0]; o.z = o.tz = p[1]; }
+    }
+    for (const id of [...people.keys()]) if (!(s.pos || {})[id]) { const o = people.get(id); if (o.av) { scene.remove(o.av.group); o.av.dispose(); } people.delete(id); }
+    syncAvatars();
+    if (voice) voice.sync(Object.keys(s.pos || {}).filter(id => id !== me && (s.players.find(x => x.id === id) || {}).online));
+    // events
+    const evs = s.ev || [];
+    if (lastEv == null) lastEv = evs.length ? evs[evs.length - 1].n : 0;
+    for (const e of evs) if (e.n > lastEv) { lastEv = e.n; onEvent(e); }
+    drawTeam();
+    drawTop();
+    if (panel && panel.kind !== "settings") drawPanel();
+  }
+
+  // ---- Avatars ------------------------------------------------------------------------------------------------------------
+  function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function lookFor(id, r) {
+    const h = hash(id);
+    return { style: STYLES[h % STYLES.length].id, body: (ROLE[r] || {}).color || "#888888", accent: "#f4f1ea",
+      skin: ["#f1c27d", "#ffdbac", "#e0ac69", "#c68642", "#8d5524"][(h >> 5) % 5], hat: "none", face: "natural" };
+  }
+  let mine = null;
+  function syncAvatars() {
+    const all = [[me, P]];
+    for (const [id, o] of people) all.push([id, o]);
+    for (const [id, o] of all) {
+      const r = (st.roleOf || {})[id];
+      const name = (st.players.find(x => x.id === id) || {}).name || "";
+      if (!o.av) {
+        o.av = new Avatar(lookFor(id, r), name);
+        scene.add(o.av.group);
+        if (id === me) mine = o.av;
+      }
+      if (o.role !== r) { o.role = r; o.av.setLook(lookFor(id, r)); }
+      const tag = name + (ROLE[r] ? " · " + ROLE[r].name : "");
+      if (o.tagText !== tag) { o.tagText = tag; o.av.setName(tag); }
+      o.av.tag.visible = role !== "blind" && id !== me;
+    }
+  }
+  let echoT = 0;
+  function echoAvatars(dt) {             // the blind see people only as echo outlines
+    if (role !== "blind") return;
+    echoT -= dt;
+    if (echoT > 0) return;
+    echoT = 0.5;
+    const em = echoAvatars.mat || (echoAvatars.mat = (() => {
+      const w = buildWorld({ id: "x", map: ["BDM"], w: 3, h: 1, things: [], palette: "works" }, { blind: true });
+      let m = null;
+      w.root.traverse(o => { if (!m && o.isMesh) m = o.material; });
+      return m;
+    })());
+    const fix = av => av && av.group.traverse(o => {
+      if (o.isMesh && !o.userData.echoed && o !== av.blob && o !== av.ring) { o.userData.echoed = true; o.material = em; }
+      if (o === av.blob || o === av.ring || o.isSprite) o.visible = false;
+    });
+    fix(mine);
+    for (const o of people.values()) fix(o.av);
+  }
+
+  // ---- Events from the room ---------------------------------------------------------------------------------------------------
+  function onEvent(e) {
+    if (e.ripple !== undefined) { ripple(e.ripple, e.cap || "a sound", 0.7); return; }
+    if (!e.s) return;
+    const at = e.at;
+    const s = e.s;
+    if (s === "level_start") { play("level_start", null); return; }
+    if (s === "level_done") {
+      play("level_done", null);
+      const last = (st.splits || [])[st.splits.length - 1];
+      const more = (st.levelI ?? 0) + 1 < (st.levels || 0);
+      showCard(`<small>Level clear</small><h2>${esc(st.level ? st.level.name : "")}</h2><p>${last ? fmt(last.secs) : ""}${more ? " · next level in a moment" : ""}</p>`, 6000, "done");
+      if (role === "blind") say(`Level clear. ${more ? "Next level coming up." : ""}`, true);
+      if (window.AceFX && AceFX.confetti && role !== "blind") AceFX.confetti();
+      return;
+    }
+    if (s === "checkpoint") { play("checkpoint", null); toast("Checkpoint"); if (role === "blind") say("Checkpoint."); return; }
+    if (s === "note") {
+      const text = e.text || "";
+      const sense = e.sense || "both";
+      if (role !== "blind" && sense !== "hear") showCard(`<small>Note</small><p>${esc(text)}</p>`, Math.min(12000, 3500 + text.length * 60), "note");
+      if (role !== "deaf" && (sense === "hear" || (sense === "both" && role === "blind"))) say(text);
+      return;
+    }
+    if (s === "fall" || s === "zap") {
+      const who = e.who;
+      const mineEv = who === seat;
+      const rn = ROLE[e.role] ? ROLE[e.role].name : "Someone";
+      if (mineEv) { flash(s === "zap" ? "zap" : "fall"); if (role === "blind") say(s === "zap" ? "Laser. Back to the checkpoint." : "You fell. Back to the checkpoint.", true); }
+      play(s, mineEv ? null : at);
+      if (!mineEv && role !== "blind") toast(`${rn} ${s === "zap" ? "hit a laser" : e.why === "restart" ? "went back to the checkpoint" : "fell"}`);
+      return;
+    }
+    if (s.startsWith("tone:") && e.pad && world) {
+      const rec = world.things.get(e.pad);
+      if (rec && rec.flash && e.sym) rec.flash(e.sym);
+    }
+    if (s === "dial_tick" && world && e.dial) {
+      const rec = world.things.get(e.dial);
+      if (rec) {
+        rec.set(rec.on, { pos: e.pos });
+        const syms = SYMBOLS[rec.t.symbols || "digits"] || SYMBOLS.digits;
+        const n = rec.t.positions || syms.length;
+        const sym = n <= syms.length ? syms[e.pos] : String(e.pos);
+        setTimeout(() => play("tone:" + sym, at, { range: 12, echo: 2 }), 320);
+      }
+    }
+    if (s === "lights_off" || s === "lights_on") toast(s === "lights_off" ? "The lights went out" : "Lights back on");
+    play(s, at, { range: 18, label: e.cap });
+    if (role === "deaf" && at) ripple(at, e.cap, 0.7);
+  }
+  function toast(text) {
+    const el = document.createElement("div");
+    el.className = "sl-toast";
+    el.textContent = text;
+    hud.root ||= root.querySelector(".sl-hud");
+    hud.root.appendChild(el);
+    setTimeout(() => el.classList.add("old"), 2400);
+    setTimeout(() => el.remove(), 3000);
+  }
+  const fmt = secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}`;
+
+  // ---- Live messages ----------------------------------------------------------------------------------------------------------
+  function onLive(m) {
+    if (!alive || !m) return;
+    if (m.t === "mv") {
+      const o = people.get(m.id);
+      if (!o) return;
+      o.tx = m.p[0]; o.tz = m.p[1]; o.tyaw = m.p[2]; o.m = m.m; o.q = m.q;
+      o.seen = performance.now();
+    } else if (m.t === "rtc") {
+      if (voice) voice.onSignal(m.from, m.d);
+    } else if (m.t === "clap") {
+      play("clap", m.at, { range: 22, echo: 11 });
+    } else if (m.t === "ripple") {
+      ripple(m.at, m.cap === "clap" ? `${roleName(m.from)} clapped` : m.cap, 1);
+    } else if (m.t === "sig") {
+      if (Signals) try { Signals.receive(m); } catch (e) { console.warn("Signals.receive", e); }
+    }
+  }
+  const roleName = id => (ROLE[(st.roleOf || {})[id]] || {}).name || "Someone";
+  socket.on("live", onLive);
+
+  let lastSent = 0, lastSentKey = "";
+  function sendMove(force) {
+    const now = performance.now();
+    const key = [P.x.toFixed(2), P.z.toFixed(2), P.yaw.toFixed(2)].join();
+    if (!force && (now - lastSent < 66 || (key === lastSentKey && now - lastSent < 600))) return;
+    if (seat == null || P.tpN == null) return;
+    lastSent = now; lastSentKey = key;
+    socket.emit("live", { t: "mv", p: [+P.x.toFixed(2), +P.z.toFixed(2), +P.yaw.toFixed(2)], n: P.tpN, m: P.moving ? (P.quiet ? 0.5 : 1) : 0, q: P.quiet ? 1 : 0 });
+  }
+
+  // ---- Input ------------------------------------------------------------------------------------------------------------------------
+  const busy = () => !!panel || (Signals && Signals.blocking && Signals.blocking()) || !started;
+  function onKey(e, down) {
+    if (!alive) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (!document.body.contains(root) || root.offsetParent === null) return;
+    const k = e.code;
+    if (down) keys.held.add(k); else keys.held.delete(k);
+    if (!down) return;
+    if (panel && panel.kind !== "settings") {
+      if (panelKey(e)) { e.preventDefault(); return; }
+    }
+    if (k === "Escape" && panel) { closePanel(); return; }
+    if (busy()) return;
+    if (k === "Space") { e.preventDefault(); clap(); }
+    else if (k === "KeyE") use();
+    else if (k === "KeyR") restart();
+    else if (k === "KeyV" && voice) { voice.setMuted(!voice.muted); voiceUi(voice.muted ? "muted" : "mic"); if (voice.muted) hud.voice.querySelector("span:nth-child(2)").textContent = "Mic muted (V)"; }
+    else if (k === "KeyH") { settings.help = !settings.help; saveSettings(); drawHelp(); }
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(k)) e.preventDefault();
+  }
+  const kd = e => onKey(e, true), ku = e => onKey(e, false);
+  addEventListener("keydown", kd);
+  addEventListener("keyup", ku);
+  const blur = () => keys.held.clear();
+  addEventListener("blur", blur);
+  canvas.addEventListener("click", () => { if (started && !panel && !mobile) canvas.requestPointerLock?.(); });
+  const mm = e => {
+    if (document.pointerLockElement !== canvas) return;
+    look(e.movementX, e.movementY);
+  };
+  addEventListener("mousemove", mm);
+  function look(dx, dy) {
+    P.yaw -= dx * 0.0024 * settings.sens;
+    P.pitch -= dy * 0.0022 * settings.sens * (settings.invert ? -1 : 1);
+    P.pitch = Math.max(-0.95, Math.min(0.5, P.pitch));
+  }
+
+  // touch: left half = stick, right half = look
+  const touch = { id: null, sx: 0, sy: 0, x: 0, y: 0, lid: null, lx: 0, ly: 0 };
+  if (mobile) {
+    hud.touch.hidden = false;
+    canvas.addEventListener("touchstart", e => {
+      for (const t of e.changedTouches) {
+        if (t.clientX < innerWidth * 0.45 && touch.id == null) { touch.id = t.identifier; touch.sx = t.clientX; touch.sy = t.clientY; touch.x = 0; touch.y = 0; }
+        else if (touch.lid == null) { touch.lid = t.identifier; touch.lx = t.clientX; touch.ly = t.clientY; }
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === touch.id) { touch.x = Math.max(-1, Math.min(1, (t.clientX - touch.sx) / 60)); touch.y = Math.max(-1, Math.min(1, (t.clientY - touch.sy) / 60)); }
+        if (t.identifier === touch.lid) { look((t.clientX - touch.lx) * 2.2, (t.clientY - touch.ly) * 2.2); touch.lx = t.clientX; touch.ly = t.clientY; }
+      }
+      const knob = hud.touch.querySelector(".sl-stick span");
+      knob.style.transform = `translate(${touch.x * 26}px, ${touch.y * 26}px)`;
+    }, { passive: true });
+    const end = e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === touch.id) { touch.id = null; touch.x = touch.y = 0; hud.touch.querySelector(".sl-stick span").style.transform = ""; }
+        if (t.identifier === touch.lid) touch.lid = null;
+      }
+    };
+    canvas.addEventListener("touchend", end); canvas.addEventListener("touchcancel", end);
+    hud.touch.querySelector(".sl-tuse").addEventListener("click", () => use());
+    hud.touch.querySelector(".sl-tclap").addEventListener("click", () => clap());
+  }
+
+  let clapT = 0;
+  function clap() {
+    if (seat == null || clock() - clapT < 0.65) return;
+    clapT = clock();
+    play("clap", [P.x, 1.3, P.z], { range: 22, echo: 14 });
+    if (role === "deaf") ripple([P.x, 0.2, P.z], "", 1);
+    socket.emit("live", { t: "clap" });
+    if (mine) mine.play("cheer");
+  }
+  function restart() {
+    if (seat == null) return;
+    api.send("restart");
+  }
+
+  // ---- Using things ----------------------------------------------------------------------------------------------------------------------
+  const USABLE = { button: "Press", lever: "Pull", keypad: "Use the keypad", dial: "Turn the dial" };
+  let nearId = null;
+  function nearest() {
+    if (!world || seat == null) return null;
+    let best = null, bestD = REACH;
+    for (const rec of world.things.values()) {
+      if (!USABLE[rec.t.type]) continue;
+      const p = thingPos(rec.t);
+      const d = Math.hypot(p[0] - P.x, p[2] - P.z);
+      if (d > bestD) continue;
+      if (role !== "blind") {
+        let a = Math.atan2(-(p[0] - P.x), -(p[2] - P.z)) - P.yaw;
+        a = Math.atan2(Math.sin(a), Math.cos(a));
+        if (Math.abs(a) > 1.9 && d > 1.1) continue;
+      }
+      best = rec; bestD = d;
+    }
+    return best;
+  }
+  function labelOf(t) { return t.label || { button: "Button", lever: "Lever", keypad: "Keypad", dial: "Dial" }[t.type] || t.type; }
+  function use() {
+    const rec = nearest();
+    if (!rec) { if (role === "blind") play("bump", [P.x, 1, P.z], { volume: 0.4, echo: 1.5 }); return; }
+    const t = rec.t;
+    if (t.type === "keypad" || t.type === "dial") { openPanel(t); return; }
+    api.send("use", { id: t.id });
+    if (mine) mine.play("point");
+  }
+  function openPanel(t) {
+    panel = { id: t.id, kind: t.type };
+    hud.panel.hidden = false;
+    document.exitPointerLock?.();
+    drawPanel();
+    if (role === "blind") say(t.type === "keypad" ? `Keypad. Pads 1 to ${(SYMBOLS[t.symbols || "shapes"] || []).length}. Escape to step back.` : "Dial. Left and right to turn. Escape to step back.", true);
+  }
+  function closePanel() {
+    panel = null;
+    hud.panel.hidden = true;
+    hud.panel.innerHTML = "";
+    if (started && !mobile) canvas.requestPointerLock?.();
+  }
+  function symCanvas(sym, size) {
+    const c = document.createElement("canvas");
+    c.width = c.height = size * 2;
+    const g = c.getContext("2d");
+    drawSymbol(g, sym, size, size, size * 1.4, "#e9eef5");
+    c.style.width = c.style.height = size + "px";
+    return c;
+  }
+  function drawPanel() {
+    if (!panel || !world) return;
+    const rec = world.things.get(panel.id);
+    if (!rec) { closePanel(); return; }
+    const t = rec.t;
+    const p = thingPos(t);
+    if (Math.hypot(p[0] - P.x, p[2] - P.z) > REACH + 0.6) { closePanel(); return; }
+    const sees = role !== "blind";
+    if (t.type === "keypad") {
+      const set = SYMBOLS[t.symbols || "shapes"];
+      const entry = (st.entry || {})[t.id];
+      const n = (st.codeLen || {})[t.id] || 0;
+      const done = !!(st.things || {})[t.id];
+      const got = Array.isArray(entry) ? entry.length : (entry || 0);
+      const box = document.createElement("div");
+      box.className = "sl-pbox sl-keypad" + (done ? " done" : "");
+      box.innerHTML = `<h3>${esc(labelOf(t))}</h3><div class="sl-entry"></div><div class="sl-pads" style="--cols:${set.length > 6 ? 3 : 3}"></div>
+        <p class="sl-phint">${done ? "Open." : sees ? "Keys 1–" + set.length + " or click a pad · Esc to step back" : "Keys 1–" + set.length + " press pads, left to right · Esc"}</p>`;
+      const ent = box.querySelector(".sl-entry");
+      for (let i = 0; i < n; i++) {
+        const slot = document.createElement("span");
+        if (i < got) {
+          if (sees && Array.isArray(entry)) slot.appendChild(symCanvas(entry[i], 26)); else slot.textContent = "●";
+          slot.className = "on";
+        }
+        ent.appendChild(slot);
+      }
+      const pads = box.querySelector(".sl-pads");
+      set.forEach((sym, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sl-pad";
+        if (sees) b.appendChild(symCanvas(sym, 40));
+        const num = document.createElement("small");
+        num.textContent = i + 1;
+        b.appendChild(num);
+        if (sees) b.title = SYMBOL_NAME[sym] || sym;
+        b.addEventListener("click", () => pressPad(i));
+        pads.appendChild(b);
+      });
+      hud.panel.replaceChildren(box);
+    } else if (t.type === "dial") {
+      const set = SYMBOLS[t.symbols || "digits"];
+      const pos = (st.dial || {})[t.id] || 0;
+      const n = t.positions || set.length;
+      const box = document.createElement("div");
+      box.className = "sl-pbox sl-dialbox" + ((st.things || {})[t.id] ? " done" : "");
+      box.innerHTML = `<h3>${esc(labelOf(t))}</h3><div class="sl-dialrow"><button type="button" class="btn sl-dl">◀</button><div class="sl-dialnow"></div><button type="button" class="btn sl-dr">▶</button></div>
+        <p class="sl-phint">${sees ? "← → or A / D to turn" : "Left and right turn it. Each step ticks, then plays where it is."} · Esc to step back</p>`;
+      const now = box.querySelector(".sl-dialnow");
+      if (sees) now.appendChild(symCanvas(n <= set.length ? set[pos] : String(pos), 56)); else now.textContent = "?";
+      box.querySelector(".sl-dl").addEventListener("click", () => turnDial(-1));
+      box.querySelector(".sl-dr").addEventListener("click", () => turnDial(1));
+      hud.panel.replaceChildren(box);
+    }
+  }
+  function panelKey(e) {
+    if (!panel) return false;
+    const rec = world && world.things.get(panel.id);
+    if (!rec) return false;
+    if (e.code === "Escape" || e.code === "KeyE") { closePanel(); return true; }
+    if (rec.t.type === "keypad") {
+      const m = /^(Digit|Numpad)(\d)$/.exec(e.code);
+      if (m) { pressPad(+m[2] - 1); return true; }
+    } else if (rec.t.type === "dial") {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") { turnDial(-1); return true; }
+      if (e.code === "ArrowRight" || e.code === "KeyD") { turnDial(1); return true; }
+    }
+    return ["KeyW", "KeyS", "KeyA", "KeyD", "Space", "KeyQ", "KeyF", "KeyG"].includes(e.code);
+  }
+  function pressPad(i) {
+    if (!panel) return;
+    const rec = world.things.get(panel.id);
+    const set = SYMBOLS[rec.t.symbols || "shapes"];
+    if (i < 0 || i >= set.length || (st.things || {})[panel.id]) return;
+    api.send("use", { id: panel.id, sym: i });
+  }
+  function turnDial(d) { if (panel) api.send("use", { id: panel.id, dir: d }); }
+
+  // ---- HUD drawing ------------------------------------------------------------------------------------------------------------------------
+  function drawTop() {
+    const L = st.level;
+    if (!L) return;
+    hud.level.querySelector("small").textContent = `Level ${(st.levelI ?? 0) + 1}/${st.levels || 1}${st.cp ? " · checkpoint " + st.cp : ""}`;
+    hud.level.querySelector("b").textContent = L.name || "";
+    const R = ROLE[role];
+    hud.role.innerHTML = R ? `<span class="sl-ricon" style="--rc:${R.color}">${R.icon}<i></i></span><div><b>You're ${esc(R.name.toLowerCase())}</b><small>${esc(R.rule)}</small></div>`
+      : `<span class="sl-ricon">👀</span><div><b>Watching</b><small>You see and hear like the mute.</small></div>`;
+  }
+  function drawTeam() {
+    const rows = (st.seats || []).map(x => {
+      const r = (st.roleOf || {})[x.id];
+      const R = ROLE[r] || { name: "?", color: "#888", icon: "?" };
+      return `<div class="sl-mate${x.id === me ? " me" : ""}${x.online ? "" : " away"}" data-id="${esc(x.id)}" style="--rc:${R.color}">
+        <span class="sl-ricon">${R.icon}<i></i></span><span class="sl-mname">${esc(x.name)}</span><small>${esc(R.name)}${x.id === me ? " · you" : ""}</small><span class="sl-talk"></span></div>`;
+    }).join("");
+    if (hud.team.dataset.k !== rows) { hud.team.dataset.k = rows; hud.team.innerHTML = rows; }
+  }
+  function drawHelp() {
+    hud.help.hidden = !settings.help || mobile;
+    if (hud.help.hidden) return;
+    const common = "<b>WASD</b> move · <b>←→</b> turn · <b>Shift</b> sneak · <b>E</b> use · <b>Space</b> clap · <b>R</b> back to checkpoint";
+    const extra = role === "mute" ? " · <b>Q</b> signals · <b>F</b> ping · <b>G</b> tap" : role ? " · <b>V</b> mute mic · <b>Q</b> signals · <b>F</b> ping" : "";
+    hud.help.innerHTML = common + extra + " · <b>H</b> hide";
+  }
+
+  // ---- Frame ----------------------------------------------------------------------------------------------------------------------
+  let lastT = performance.now(), nearAnnounced = null;
+  const tmpV = new THREE.Vector3();
+  function frame() {
+    if (!alive) return;
+    requestAnimationFrame(frame);
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (!world || !st.level) { renderer.render(scene, camera); return; }
+    if (seat != null) stepMe(dt);
+    else spectate(dt);
+    for (const [, o] of people) {
+      o.x += (o.tx - o.x) * Math.min(1, dt * 12);
+      o.z += (o.tz - o.z) * Math.min(1, dt * 12);
+      let dy = o.tyaw - o.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      o.yaw += dy * Math.min(1, dt * 10);
+      const moving = Math.hypot(o.tx - o.x, o.tz - o.z) > 0.03 || (o.m && performance.now() - (o.seen || 0) < 250);
+      if (o.av) {
+        o.av.group.position.set(o.x, 0, o.z);
+        o.av.group.rotation.y = o.yaw + Math.PI;
+        o.av.speaking = voice ? voice.levelOf(Object.keys(st.pos || {}).find(id => people.get(id) === o)) : 0;
+        o.av.update(dt, moving ? (o.q ? 0.5 : 1) : 0);
+      }
+      if (moving) {
+        o.stepT -= dt;
+        if (o.stepT <= 0) {
+          o.stepT = o.q ? 0.62 : 0.42;
+          const [c, r] = cellOf(o.x, o.z);
+          const ch = charAt(c, r);
+          const nm = ch === "~" ? "step_water" : ch === "=" ? "step_grate" : "step";
+          if (!o.q || ch === "~" || ch === "=") {
+            play(nm, [o.x, 0.1, o.z], { range: o.q ? 6 : 14, volume: o.q ? 0.35 : 0.9, echo: o.q ? 1.4 : 3.2, noRipple: true });
+            if (role === "deaf" && (ch === "~" || ch === "=")) ripple([o.x, 0.05, o.z], "", 0.15);
+          }
+        }
+      }
+    }
+    if (mine) {
+      mine.group.position.set(P.x, P.y, P.z);
+      mine.group.rotation.y = P.yaw + Math.PI;
+      mine.speaking = voice ? voice.level : 0;
+      mine.update(dt, P.moving ? (P.quiet ? 0.5 : 1) : 0);
+    }
+    // talking dots in the team list (the deaf see who's talking, never hear it)
+    if (voice) hud.team.querySelectorAll(".sl-mate").forEach(el => {
+      const id = el.dataset.id;
+      const lvl = id === me ? voice.level : voice.levelOf(id);
+      el.style.setProperty("--talk", Math.min(1, lvl * 1.6).toFixed(2));
+    });
+    echoAvatars(dt);
+    for (const rec of world.things.values()) rec.tick(dt);
+    darkness(dt);
+    speakers(dt);
+    if (Signals && Signals.update) try { Signals.update(dt); } catch (e) { console.warn("Signals.update", e); Signals = null; }
+    tickFx(dt);
+    camFollow(dt);
+    if (sounds) sounds.listener(P.x, P.z, P.yaw);
+    if (voice) voice.update({ x: P.x, z: P.z, yaw: P.yaw }, id => { const o = people.get(id); return o ? { x: o.x, z: o.z } : null; }, dt);
+    echo.uniforms.uNow.value = clock();
+    echo.uniforms.uMe.value.set(P.x, 0, P.z);
+    // prompt for the nearest usable thing
+    const n = seat != null && !panel ? nearest() : null;
+    const id = n ? n.t.id : null;
+    if (id !== nearId) {
+      nearId = id;
+      hud.prompt.hidden = !n;
+      if (n) hud.prompt.innerHTML = `<kbd>${mobile ? "Use" : "E"}</kbd> ${esc(USABLE[n.t.type])}${n.t.type === "button" || n.t.type === "lever" ? " " + esc(labelOf(n.t).toLowerCase()) : ""}`;
+      if (n && role === "blind" && nearAnnounced !== id) { nearAnnounced = id; play("near", thingPos(n.t), { range: 6, echo: 1.6 }); say(labelOf(n.t)); }
+    }
+    drawClock();
+    renderer.render(scene, camera);
+  }
+
+  function drawClock() {
+    if (!st.tLevel || !st.now) return;
+    const secs = Math.max(0, Date.now() / 1000 - st.tLevel - (Date.now() / 1000 - st.now) * 0) ;
+    const shown = fmt(st.phase === "play" ? secs : (st.splits && st.splits.length ? st.splits[st.splits.length - 1].secs : secs));
+    if (hud.clock.textContent !== shown) hud.clock.textContent = shown;
+  }
+
+  function stepMe(dt) {
+    let f = 0, s = 0, turn = 0;
+    if (!busy()) {
+      const h = keys.held;
+      if (h.has("KeyW") || h.has("ArrowUp")) f += 1;
+      if (h.has("KeyS") || h.has("ArrowDown")) f -= 1;
+      if (h.has("KeyA")) s -= 1;
+      if (h.has("KeyD")) s += 1;
+      if (h.has("ArrowLeft")) turn += 1;
+      if (h.has("ArrowRight")) turn -= 1;
+      if (mobile) { f -= touch.y; s += touch.x; }
+    }
+    P.yaw += turn * dt * 2.4;
+    P.quiet = keys.held.has("ShiftLeft") || keys.held.has("ShiftRight");
+    const [c0, r0] = cellOf(P.x, P.z);
+    if (P.falling || (isPit(c0, r0) && st.phase === "play")) {
+      P.falling += dt;
+      P.y = -P.falling * P.falling * 9;
+      P.moving = false;
+      sendMove();
+      return;
+    }
+    const len = Math.hypot(f, s);
+    P.moving = len > 0.05 && st.phase === "play";
+    if (P.moving) {
+      const sp = (P.quiet ? QUIET : WALK) * Math.min(1, len);
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+      const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+      const vx = (fx * f + rx * s) / len * sp, vz = (fz * f + rz * s) / len * sp;
+      const bx = tryMove(vx * dt, 0), bz = tryMove(0, vz * dt);
+      if (bx || bz) bumped(bx || bz, vx, vz, dt); else P.pushHeld = 0;
+      P.stepT -= dt;
+      if (P.stepT <= 0) {
+        P.stepT = P.quiet ? 0.62 : 0.42;
+        const [c, r] = cellOf(P.x, P.z);
+        const ch = charAt(c, r);
+        play(ch === "~" ? "step_water" : ch === "=" ? "step_grate" : "step", [P.x, 0.05, P.z], { volume: P.quiet ? 0.25 : 0.55, range: 8, echo: P.quiet ? 1.2 : 2.2, noRipple: true });
+      }
+    }
+    sendMove();
+  }
+  // Move by (dx, dz) unless a solid cell is in the way. Returns the blocking cell or null.
+  function tryMove(dx, dz) {
+    const nx = P.x + dx, nz = P.z + dz;
+    for (const [ox, oz] of [[-RADIUS, -RADIUS], [RADIUS, -RADIUS], [-RADIUS, RADIUS], [RADIUS, RADIUS]]) {
+      const [c, r] = cellOf(nx + ox, nz + oz);
+      if (solid(c, r)) return [c, r];
+    }
+    P.x = nx; P.z = nz;
+    return null;
+  }
+  function bumped([c, r], vx, vz, dt) {
+    const crate = crateAt(c, r);
+    if (crate) {
+      P.pushHeld += dt;
+      if (P.pushHeld > 0.25 && clock() - P.pushT > 0.55) {
+        P.pushT = clock();
+        const dir = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? "e" : "w") : (vz > 0 ? "s" : "n");
+        api.send("push", { id: crate, dir });
+      }
+      return;
+    }
+    if (clock() - P.bumpT > 0.45) {
+      P.bumpT = clock();
+      const [cx, cz] = cellCentre(c, r);
+      const at = [P.x + (cx - P.x) * 0.3, 1, P.z + (cz - P.z) * 0.3];
+      if (role === "blind") play("bump", at, { volume: 0.6, range: 5, echo: 1.8 });
+    }
+  }
+
+  let specIdx = 0;
+  function spectate(dt) {
+    const ids = Object.keys(st.pos || {});
+    if (!ids.length) return;
+    const o = people.get(ids[specIdx % ids.length]);
+    if (!o) return;
+    P.x += (o.x - P.x) * Math.min(1, dt * 6);
+    P.z += (o.z - P.z) * Math.min(1, dt * 6);
+    if (keys.held.has("Tab")) { keys.held.delete("Tab"); specIdx++; }
+    if (mine) mine.group.visible = false;
+  }
+
+  // Third-person camera, pulled in when a wall is behind you.
+  function camFollow(dt) {
+    const head = new THREE.Vector3(P.x, 1.55 + Math.max(-3, P.y), P.z);
+    const back = 3.3;
+    const dir = new THREE.Vector3(Math.sin(P.yaw) * Math.cos(P.pitch), -Math.sin(P.pitch), Math.cos(P.yaw) * Math.cos(P.pitch));
+    let dist = back;
+    for (let d = 0.2; d <= back; d += 0.1) {
+      tmpV.copy(head).addScaledVector(dir, d);
+      const [c, r] = cellOf(tmpV.x, tmpV.z);
+      const ch = charAt(c, r);
+      if (ch === "#" || doorClosed(c, r) || tmpV.y < 0.15 || tmpV.y > 2.95 && ch !== " ") { dist = Math.max(0.25, d - 0.25); break; }
+    }
+    const want = tmpV.copy(head).addScaledVector(dir, dist);
+    camera.position.lerp(want, Math.min(1, dt * 14));
+    camera.position.y = Math.max(0.3, camera.position.y);
+    camera.lookAt(head.x - Math.sin(P.yaw) * 0.6, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6);
+    if (mine) mine.group.visible = seat != null && dist > 0.7;
+  }
+
+  // Dark zones: their lamps go out, and a sighted player standing in one sees about 1.5 m.
+  let fogFar = 30;
+  function darkness(dt) {
+    if (role === "blind") return;
+    const darkCells = new Set();
+    for (const rec of world.things.values()) if (rec.t.type === "dark" && !rec.on) rec.cells.forEach(k => darkCells.add(k));
+    for (const L of world.lights) {
+      const off = darkCells.has(L.userData.cell);
+      L.intensity += ((off ? 0 : L.userData.base) - L.intensity) * Math.min(1, dt * 6);
+      L.userData.fixture.material.emissiveIntensity = off ? 0.02 : 2.2;
+    }
+    const [c, r] = cellOf(P.x, P.z);
+    const inDark = darkCells.has(c + "," + r);
+    const want = inDark ? 2.2 : 30;
+    fogFar += (want - fogFar) * Math.min(1, dt * 3);
+    if (scene.fog) { scene.fog.far = fogFar; scene.fog.near = Math.min(7, fogFar * 0.2); }
+    hemi.intensity = inDark ? 0.08 : 0.55;
+  }
+
+  // Speakers: tunes and loops for those who can hear (the deaf get none of it, the server never sent the tune).
+  function speakers(dt) {
+    if (!sounds || role === "deaf") return;
+    const t = clock();
+    for (const rec of world.things.values()) {
+      const sp = rec.t;
+      if (sp.type === "beam") {
+        const on = rec.on, has = beamLoops.has(sp.id);
+        if (on && !has) { const [x, z] = cellCentre(sp.at[0], sp.at[1]); beamLoops.set(sp.id, sounds.loop("beam_hum", [x, 1, z], { range: 7 })); }
+        if (!on && has) { beamLoops.get(sp.id)(); beamLoops.delete(sp.id); }
+        continue;
+      }
+      if (sp.type !== "speaker") continue;
+      const on = sp.when === undefined ? (rec.on !== false) : rec.on;
+      const live = (st.things || {})[sp.id] !== false;
+      const at = thingPos(sp);
+      if (sp.sound) {
+        const has = loopSpeakers.has(sp.id);
+        if (live && !has) loopSpeakers.set(sp.id, sounds.loop(sp.sound, at, { range: sp.range || 10, volume: sp.volume ?? 1 }));
+        if (!live && has) { loopSpeakers.get(sp.id)(); loopSpeakers.delete(sp.id); }
+      }
+      if (Array.isArray(sp.play) && live && on !== false) {
+        let next = speakerNext.get(sp.id);
+        if (next == null) { next = t + 1.5 + (hash(sp.id) % 30) / 10; speakerNext.set(sp.id, next); }
+        if (t >= next) {
+          speakerNext.set(sp.id, t + (sp.every || 6) + sp.play.length * 0.55);
+          sp.play.forEach((sym, i) => setTimeout(() => {
+            if (!alive) return;
+            play("tone:" + sym, at, { range: sp.range || 10, volume: sp.volume ?? 1, echo: 2.5 });
+            rec.kick = 1;
+          }, i * (/^\d$/.test(sym) ? 1300 : 550)));
+        }
+      }
+    }
+  }
+
+  // ---- Hand signals (signals/ folder, built by its own thread) -----------------------------------------------------------------
+  import("./signals/signals.js?v=" + V).then(mod => {
+    if (!alive) return;
+    const S = mod.Signals || mod.default;
+    if (!S || !S.init) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet"; link.href = new URL("./signals/signals.css?v=" + V, import.meta.url).href;
+    document.head.appendChild(link);
+    const ray = new THREE.Raycaster();
+    S.init({
+      THREE, scene, camera, canvas, hud: hud.signals, myId: me, myRole: role,
+      send: msg => socket.emit("live", msg),
+      players: () => {
+        const out = [];
+        const ids = Object.keys(st.pos || {});
+        for (const id of ids) {
+          const o = id === me ? P : people.get(id);
+          if (!o) continue;
+          out.push({ id, name: (st.players.find(x => x.id === id) || {}).name || "", role: (st.roleOf || {})[id], x: o.x, y: 0, z: o.z, yaw: o.yaw, me: id === me });
+        }
+        return out;
+      },
+      rig: id => {
+        const o = id === me ? { av: mine } : people.get(id);
+        const av = o && o.av;
+        return av ? { group: av.group, bones: av.bones || {}, rest: av.rest || {} } : null;
+      },
+      raycast: (nx, ny) => {
+        ray.setFromCamera({ x: nx, y: ny }, camera);
+        const hits = ray.intersectObject(world ? world.root : scene, true);
+        const h = hits.find(x => x.object.visible);
+        if (!h) return null;
+        let o = h.object, thing = null;
+        while (o) { if (o.userData && o.userData.thing) { thing = o.userData.thing; break; } o = o.parent; }
+        return { point: { x: h.point.x, y: h.point.y, z: h.point.z }, thing };
+      },
+      sound: (name, at, opts = {}) => play(name, at, opts),
+      ripple: (at, label) => ripple(at, label, 0.6),
+      keys,
+      busy: () => !!panel || !started,
+      say,
+    });
+    Signals = S;
+  }).catch(() => { /* no signals yet: the game runs without them */ });
+
+  // ---- Start -----------------------------------------------------------------------------------------------------------------------
+  drawHelp();
+  requestAnimationFrame(frame);
+
+  return {
+    update(s) {
+      update(s);
+      if (!started && hud.start.hidden) showStartGate();
+      drawHelp();
+    },
+    get role() { return role; },
+    unmount() {
+      alive = false;
+      socket.off("live", onLive);
+      removeEventListener("keydown", kd); removeEventListener("keyup", ku); removeEventListener("mousemove", mm); removeEventListener("blur", blur);
+      ro.disconnect();
+      stopLoops();
+      for (const f of beamLoops.values()) f();
+      for (const f of loopSpeakers.values()) f();
+      if (sounds) sounds.stopAll();
+      if (voice) voice.stop();
+      if (Signals && Signals.destroy) try { Signals.destroy(); } catch { /* fine */ }
+      if (world) world.dispose();
+      for (const o of people.values()) if (o.av) o.av.dispose();
+      if (mine) mine.dispose();
+      try { speechSynthesis.cancel(); } catch { /* none */ }
+      document.exitPointerLock?.();
+      renderer.dispose();
+      root.innerHTML = "";
+      document.body.classList.remove("sl-blind", "sl-deaf", "sl-mute");
+    },
+  };
+}

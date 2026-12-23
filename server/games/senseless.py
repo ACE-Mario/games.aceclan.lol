@@ -34,7 +34,7 @@ FLOORISH = set(".BDME~=")                 # plus any legend letter
 SOLID = set("#_w")
 PIT = set(" x")
 INPUT_TYPES = {"plate", "button", "lever", "keypad", "dial", "zone"}
-WHEN_TYPES = {"door", "bridge", "light", "speaker", "beam"}
+WHEN_TYPES = {"door", "bridge", "light", "speaker", "beam", "dark"}
 SEE_ONLY = {"sign", "light"}
 HEAR_ONLY = {"speaker"}
 USE_REACH = 2.4                           # metres from a thing's spot you can press it
@@ -510,7 +510,7 @@ class Senseless(SeatedGame):
             changed = False
             for tid, t in lv["_things"].items():
                 if t["type"] in WHEN_TYPES:
-                    v = eval_when(t["_when"], s["things"]) if "_when" in t else (t["type"] != "door")
+                    v = eval_when(t["_when"], s["things"]) if "_when" in t else (t["type"] not in ("door", "dark"))
                     if t["type"] == "door" and t.get("stay") and before.get(tid):
                         v = True
                     if s["things"].get(tid) != v:
@@ -535,6 +535,8 @@ class Senseless(SeatedGame):
                 self.event(s, "plate_off", at, cap=f"{label} pops back")
             elif typ == "dial" and now_on:
                 self.event(s, "keypad_ok", at, cap=f"{label} clunks into place")
+            elif typ == "dark":
+                self.event(s, "lights_on" if now_on else "lights_off", at, sense="both", cap=f"lights {'on' if now_on else 'off'}")
             elif typ == "beam":
                 self.event(s, "beam_off" if not now_on else "beam_on", at, cap=f"laser {'off' if not now_on else 'on'}")
             s["dirty"] = True
