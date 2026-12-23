@@ -98,6 +98,15 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
   (three real browsers play the run)
+- `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
+  borrowed names/art): judge, prosecution, defence, witnesses (secret agendas) and jury; lawyers argue over voice/chat
+  with dealt nonsense evidence cards (+1 blank to write), call witnesses, shout OBJECTION! (judge sustains = exhibit
+  struck), jury votes, judge gives verdict + sentence + star; roles rotate each case. `cases.json` (30 cases, format
+  `CASES.md`, check `tools/check_cases.py`), `court.js` lobby + mounts `game.js` (renderer, cast, camera director, HUD,
+  moments, court voice via Senseless `voice.js`), `room.js` the courtroom + `SPOTS`, `people.js` (Senseless characters
+  dressed: wig/robe/suits/hats, faces, gavel/object/slam actions), `bake.js`, `textures.js`, `cards.js`, `sounds.js`
+  (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server: `court.py` (bots for every role, watchers vote as jury).
+  Browser test: `node server/playtest/court_browsers.js` (2 browsers + 3 bots, local server on 5050)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
