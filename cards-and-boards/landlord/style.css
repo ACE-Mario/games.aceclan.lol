@@ -233,7 +233,9 @@ body:not(.in-stage) .ty-stage { --bs: min(92vw, 640px); }
 @media (max-width: 600px) {
   .ty-place { display: block; }
   /* the centre is small: drop the logo and the last card while you have something to decide */
-  .ty-centre:has(.ty-action .btn) .ty-brand, .ty-centre:has(.ty-clock) .ty-card { display: none; }
+  .ty-centre:has(.ty-action .btn) .ty-brand, .ty-centre:has(.ty-clock) .ty-card, .ty-centre:has(.ty-clock) .ty-dice { display: none; }
+  .ty-clock { font-size: 1.5rem; }
+  .ty-action { gap: 7px; }
   .ty-say.big { font-size: 1.05rem; }
   .ty-trader { position: fixed; inset: 10px; z-index: 60; padding: 14px; }
 }

@@ -551,7 +551,7 @@
       const c = el("div", "ty-col");
       c.appendChild(el("b", "", title));
       const list = tradable(s, seat);
-      if (!list.length) c.appendChild(el("p", "ty-note", "Nothing to trade (sell houses first)."));
+      if (!list.length) c.appendChild(el("p", "ty-note", s.owner.some(o => o === seat) ? "Nothing to trade (sell houses first)." : "No places yet."));
       list.forEach(q => {
         const lab = el("label", "ty-tick");
         const cb = el("input");
