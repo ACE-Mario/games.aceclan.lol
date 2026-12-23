@@ -184,8 +184,8 @@
     if (!sh) return;
     if (e.target.closest("[data-back]")) return show({ k: "shops" });
     if (e.target.closest("[data-toggle]")) return T.action("shop_edit", { id: sh.id, set: { open: !sh.open } });
-    if (e.target.closest("[data-restock]")) { if (confirm(`Give ${sh.name} all new stock and prices? Your price changes go.`)) T.action("shop_restock", { id: sh.id }); return; }
-    if (e.target.closest("[data-delshop]")) { if (confirm(`Delete ${sh.name}?`)) { T.action("shop_del", { id: sh.id }); show({ k: "shops" }); } return; }
+    if (e.target.closest("[data-restock]")) { aceAsk.yes(`Give ${sh.name} all new stock and prices? Your price changes go.`, { ok: "Restock" }).then(y => { if (y) T.action("shop_restock", { id: sh.id }); }); return; }
+    if (e.target.closest("[data-delshop]")) { aceAsk.yes(`Delete ${sh.name}?`, { ok: "Delete", danger: true }).then(y => { if (y) { T.action("shop_del", { id: sh.id }); show({ k: "shops" }); } }); return; }
     if (e.target.closest("[data-rename]")) {
       const r = await T.askFields(`Edit ${sh.name}`, [{ label: "Name", value: sh.name, max: 40 }, { label: "Shopkeeper", value: sh.keeper, max: 40 },
         { label: "A note players see at the top (a sale, a rumour, what the keeper is like)", value: sh.note || "", multi: true, rows: 3, max: 600 }]);
@@ -219,7 +219,7 @@
     const li = e.target.closest("li[data-item]");
     if (li && e.target.closest("[data-sell]")) {
       const it = (S().items || []).find(x => x.id === li.dataset.item);
-      if (it && confirm(`Sell ${it.name} to ${sh.keeper} for ${money(sellPrice(it))}?`)) T.action("sell", { shop: sh.id, item: it.id, n: 1 });
+      if (it) aceAsk.yes(`Sell ${it.name} to ${sh.keeper} for ${money(sellPrice(it))}?`, { ok: "Sell" }).then(y => { if (y) T.action("sell", { shop: sh.id, item: it.id, n: 1 }); });
     }
   }
   function shopChange(e) {

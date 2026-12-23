@@ -688,3 +688,10 @@ body:has(#sheet:not([hidden])) #rollPop { position: fixed; z-index: 30; left: 50
 .stat-rolls .atk-line b { margin-right: 0; }
 .stat-rolls .dmg b { font-size: 1.05rem; color: var(--text); }
 .stat-actions li > .stat-rest { display: block; margin: 2px 0 0; }
+
+/* Wide screens: the Panel button hides the side panel and gives the map the whole window (Dec 23). */
+@media (min-width: 861px) {
+  .tt-app:not(.panel-closed) .tt-panel-btn { right: calc(var(--panel) + 20px); }
+  .tt-app.panel-closed { --panel: 0px; }
+  .tt-app.panel-closed .tt-panel { display: none; }
+}
