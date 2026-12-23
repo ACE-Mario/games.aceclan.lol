@@ -160,7 +160,8 @@ Casino.register("roulette", {
       ballDot.style.transform = "translateY(20px)";
     }
 
-    window.addEventListener("resize", () => last && render(last, last));
+    const onResize = () => last && Casino.drawBets(layer, last, ctx, place);
+    window.addEventListener("resize", onResize);
     let last = null;
     function render(s, prev) {
       last = s;
@@ -179,6 +180,6 @@ Casino.register("roulette", {
         s.history.map(h => `<span class="h ${h.colour}">${h.n}</span>`).join("");
       Casino.drawBets(layer, s, ctx, place);
     }
-    return { render };
+    return { render, leave: () => { window.removeEventListener("resize", onResize); } };
   },
 });

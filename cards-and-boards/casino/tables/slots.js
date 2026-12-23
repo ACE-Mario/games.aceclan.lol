@@ -49,7 +49,7 @@ Casino.register("slots", {
     root.stage.querySelector(".minus").onclick = () => { const i = bets.indexOf(bet); bet = bets[Math.max(0, i - 1)]; showBet(); ctx.FX.sound("chip"); };
     root.stage.querySelector(".plus").onclick = () => { const i = bets.indexOf(bet); bet = bets[Math.min(bets.length - 1, i + 1)]; showBet(); ctx.FX.sound("chip"); };
     function go() {
-      if (spinning || !last) return;
+      if (gone || spinning || !last) return;
       if (last.balance < bet) { auto.checked = false; return ctx.toast("Not enough for that bet. Lower it, or wait for your next $100.", "err"); }
       spinning = true;
       spinBtn.disabled = true;
@@ -62,7 +62,10 @@ Casino.register("slots", {
       });
     }
     spinBtn.onclick = go;
-    document.addEventListener("keydown", e => { if (e.code === "Space" && root.stage.isConnected && !e.target.closest("input, textarea")) { e.preventDefault(); go(); } });
+    // The stage element stays on the page for the next table, so this machine is "gone" once leave() runs.
+    let gone = false;
+    const onKey = e => { if (!gone && e.code === "Space" && !e.target.closest("input, textarea")) { e.preventDefault(); go(); } };
+    document.addEventListener("keydown", onKey);
 
     function animate(sp) {
       lines.innerHTML = "";
@@ -101,7 +104,7 @@ Casino.register("slots", {
         if (sp.won >= sp.bet * 15) { ctx.pop("+" + ctx.money(sp.won), "Big win", "big"); auto.checked = false; }
         else ctx.FX.sound(sp.won > sp.bet ? "win" : "chime");
       } else msg.textContent = "No win this time";
-      if (auto.checked) setTimeout(() => { if (auto.checked && root.stage.isConnected) go(); }, sp.won ? 1300 : 650);
+      if (auto.checked) setTimeout(() => { if (auto.checked && !gone) go(); }, sp.won ? 1300 : 650);
     }
 
     function render(s) {
@@ -124,6 +127,6 @@ Casino.register("slots", {
       }
       if (seen === null) seen = 0;
     }
-    return { render, leave: () => { auto.checked = false; } };
+    return { render, leave: () => { gone = true; auto.checked = false; document.removeEventListener("keydown", onKey); } };
   },
 });

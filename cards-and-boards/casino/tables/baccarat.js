@@ -65,7 +65,8 @@ Casino.register("baccarat", {
     }
 
     let last = null;
-    window.addEventListener("resize", () => last && Casino.drawBets(layer, last, ctx, place));
+    const onResize = () => last && Casino.drawBets(layer, last, ctx, place);
+    window.addEventListener("resize", onResize);
     function render(s, prev) {
       last = s;
       ui.render(s, prev);
@@ -84,6 +85,6 @@ Casino.register("baccarat", {
       root.stage.querySelector(".bc-road .hist").innerHTML = s.history.map(h => `<span class="h bead ${h.w}">${h.w === "t" ? "T" : h.w === "p" ? "P" : "B"}<sub>${h.w === "b" ? h.bt : h.pt}</sub></span>`).join("");
       Casino.drawBets(layer, s, ctx, place);
     }
-    return { render };
+    return { render, leave: () => { timers.forEach(clearTimeout); window.removeEventListener("resize", onResize); } };
   },
 });

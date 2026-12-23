@@ -82,7 +82,8 @@ Casino.register("wheel", {
     }
 
     let last = null;
-    window.addEventListener("resize", () => last && Casino.drawBets(layer, last, ctx, place));
+    const onResize = () => last && Casino.drawBets(layer, last, ctx, place);
+    window.addEventListener("resize", onResize);
     function render(s, prev) {
       last = s;
       if (!built && s.segments) build(s.segments);
@@ -94,6 +95,6 @@ Casino.register("wheel", {
         s.history.map(h => `<span class="h" style="background:${LOOK[h].fill};color:${LOOK[h].ink}">${LOOK[h].label}</span>`).join("");
       Casino.drawBets(layer, s, ctx, place);
     }
-    return { render };
+    return { render, leave: () => { window.removeEventListener("resize", onResize); } };
   },
 });
