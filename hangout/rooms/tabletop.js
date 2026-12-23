@@ -44,60 +44,71 @@ export default {
     };
 
     // ---- The hall ----------------------------------------------------------------------------------------------
+    // Dec 23 restyle (hangout/STYLE.md, the Senseless look): chunky rounded furniture merged into a few meshes, matte
+    // colours in big fields, plain walls and big simple flagstones, and lamps whose light is baked onto the room.
+    // S collects every still part that isn't turned (timber frame, shelves, fireplace, sideboard...) into ONE model:
+    // one mesh per colour for the whole hall.
+    const S = [];
+    const part = (q) => { S.push(q); return q; };
+    const lamp = p => kit.lamp(p);
     kit.sky("#0c0806", [16, 40]);
     kit.room({ w: W, d: D, h: H,
-      floorMaterial: new THREE.MeshStandardMaterial({ map: flagstones(THREE), roughness: 0.92 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: plaster(THREE), roughness: 0.95 }),
-      ceiling: "#140c07", trim: WOOD_DARK, beams: false });
+      floorMaterial: new THREE.MeshStandardMaterial({ map: flagstones(THREE), roughness: 0.88, metalness: 0 }),
+      wall: "#6b5038", ceiling: "#2a1a10", trim: WOOD_DARK, beams: false });
     // timber frame: posts, a beam round the top and beams across the ceiling
     const DOOR_HALF = 1.55;                    // the door frame on the south wall is 3 m wide
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) {
-      if (!(s > 0 && i === 0)) kit.box({ x: i * 4.4, z: s * (D / 2 - 0.12), w: 0.36, d: 0.24, h: H, color: WOOD_DARK });
-      if (Math.abs(i) < 2) kit.box({ x: s * (W / 2 - 0.12), z: i * 4.2, w: 0.24, d: 0.36, h: H, color: WOOD_DARK });
+      if (!(s > 0 && i === 0)) part({ x: i * 4.4, z: s * (D / 2 - 0.13), w: 0.4, d: 0.26, h: H, r: 0.04, color: WOOD_DARK });
+      if (Math.abs(i) < 2) part({ x: s * (W / 2 - 0.13), z: i * 4.2, w: 0.26, d: 0.4, h: H, r: 0.04, color: WOOD_DARK });
     }
     for (const s of [-1, 1]) {
-      kit.box({ x: 0, z: s * (D / 2 - 0.1), y: H - 0.5, w: W, d: 0.2, h: 0.3, color: WOOD_DARK, shadow: false });
-      kit.box({ x: s * (W / 2 - 0.1), z: 0, y: H - 0.5, w: 0.2, d: D, h: 0.3, color: WOOD_DARK, shadow: false });
+      part({ x: 0, z: s * (D / 2 - 0.11), y: H - 0.52, w: W, d: 0.22, h: 0.32, r: 0.04, color: WOOD_DARK });
+      part({ x: s * (W / 2 - 0.11), z: 0, y: H - 0.52, w: 0.22, d: D, h: 0.32, r: 0.04, color: WOOD_DARK });
     }
-    for (let i = -2; i <= 2; i++) kit.box({ x: i * 4.4, z: 0, y: H - 0.42, w: 0.3, d: D, h: 0.36, color: "#24140a", shadow: false });
-    // wainscot
+    for (let i = -2; i <= 2; i++) part({ x: i * 4.4, z: 0, y: H - 0.44, w: 0.34, d: D - 0.1, h: 0.4, r: 0.05, color: BEAM });
+    // wainscot: a chunky panelled skirt with a capping rail
     const southW = W / 2 - DOOR_HALF;
-    for (const [x, z, w, d] of [[0, -D / 2 + 0.05, W, 0.1], [-(DOOR_HALF + southW / 2), D / 2 - 0.05, southW, 0.1], [DOOR_HALF + southW / 2, D / 2 - 0.05, southW, 0.1],
-      [-W / 2 + 0.05, 0, 0.1, D], [W / 2 - 0.05, 0, 0.1, D]]) {
-      kit.box({ x, z, w, d, h: 1.05, color: "#3a2213", shadow: false });
-      kit.box({ x, z, w: w === 0.1 ? 0.16 : w, d: d === 0.1 ? 0.16 : d, y: 1.05, h: 0.06, color: "#5c3a1e", shadow: false });
+    for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [-(DOOR_HALF + southW / 2), D / 2 - 0.06, southW, 0.12], [DOOR_HALF + southW / 2, D / 2 - 0.06, southW, 0.12],
+      [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
+      part({ x, z, w, d, h: 1.05, r: 0.03, color: PANEL });
+      part({ x, z, w: w === 0.12 ? 0.2 : w, d: d === 0.12 ? 0.2 : d, y: 1.03, h: 0.08, r: 0.03, color: RAIL });
     }
 
-    // ---- Light: warm and low, candles over the table and a fire --------------------------------------------------
+    // ---- Light: warm and low, candles over the table and a fire (baked: STYLE.md) ----------------------------------
     kit.light({ type: "hemi", color: "#ffd9a8", ground: "#2a160c", intensity: mobile ? 1.5 : 1.05 });
-    kit.light({ type: "sun", color: "#ffe1b8", intensity: 0.55, x: 3, y: 14, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 12 });
-    kit.light({ type: "point", color: "#ffb860", intensity: 18, distance: 10, x: 0, y: 4.6, z: 0, important: true });
-    kit.light({ type: "point", color: "#ffc27a", intensity: 5, distance: 7, x: -8.4, y: 2.2, z: -3.9 });     // the reading lamp
-    const fireLight = kit.light({ type: "point", color: "#ff8a3c", intensity: 9, distance: 9, x: W / 2 - 1.4, y: 1.1, z: 0 });
+    kit.light({ type: "sun", color: "#ffe1b8", intensity: 0.5, x: 3, y: 14, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 12 });
+    lamp({ color: "#ffb860", intensity: 18, distance: 10, x: 0, y: 4.6, z: 0 });         // the chandelier
+    lamp({ color: "#ff8a3c", intensity: 8, distance: 9, x: W / 2 - 1.4, y: 1.1, z: 0 });  // the fire
 
     // ---- Doors and arrival ---------------------------------------------------------------------------------------
     const hall = kit.engine.hasArea("hallway");
     kit.door({ to: hall ? "hallway" : "lounge", id: "tabletop.main", x: 0, z: D / 2, facing: Math.PI, color: GOLD });
     kit.spawn({ x: 0, z: D / 2 - 2.6, facing: Math.PI });
-    // the room's name carved into a board over the middle post (it was a neon sign floating off the wall)
-    kit.box({ x: 0, z: -D / 2 + 0.3, y: 4.45, w: 5.2, d: 0.12, h: 0.9, color: WOOD_DARK });
-    kit.box({ x: 0, z: -D / 2 + 0.37, y: 4.5, w: 5.0, d: 0.04, h: 0.8, color: "#5c3a1e", shadow: false });
-    kit.text({ text: "THE TABLETOP", w: 4.8, h: 0.7, x: 0, y: 4.9, z: -D / 2 + 0.4, size: 120, px: 1024, color: "#e8c27a", lit: true });
+    // the room's name carved into a board over the middle post
+    part({ x: 0, z: -D / 2 + 0.3, y: 4.45, w: 5.2, d: 0.14, h: 0.9, r: 0.05, color: WOOD_DARK });
+    part({ x: 0, z: -D / 2 + 0.38, y: 4.5, w: 5.0, d: 0.04, h: 0.8, r: 0.015, color: "#5c3a1e" });
+    kit.text({ text: "THE TABLETOP", w: 4.8, h: 0.7, x: 0, y: 4.9, z: -D / 2 + 0.41, size: 120, px: 1024, color: "#e8c27a", lit: true });
 
     // ---- The table -------------------------------------------------------------------------------------------------
-    const wood = new THREE.MeshStandardMaterial({ map: woodGrain(THREE), roughness: 0.6, metalness: 0.04 });
-    kit.box({ x: 0, z: 0, y: TH - 0.09, w: TW, d: TD, h: 0.09, material: wood, solid: true });
-    kit.box({ x: 0, z: 0, y: TH - 0.16, w: TW - 0.3, d: TD - 0.3, h: 0.08, color: WOOD_DARK });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      kit.box({ x: sx * (TW / 2 - 0.3), z: sz * (TD / 2 - 0.3), w: 0.2, d: 0.2, h: TH - 0.12, color: WOOD_DARK });
-      kit.ball({ x: sx * (TW / 2 - 0.3), z: sz * (TD / 2 - 0.3), y: 0.13, r: 0.13, color: WOOD_DARK });
-    }
-    // raised rim round the map, with gold corners
     const RIM = TH + 0.05;                    // top of the raised rim
-    const rim = (x, z, w, d) => kit.box({ x, z, y: TH, w, d, h: 0.05, material: wood });
-    rim(0, -(MD / 2 + 0.1), MW + 0.4, 0.2); rim(0, MD / 2 + 0.1, MW + 0.4, 0.2);
-    rim(-(MW / 2 + 0.1), 0, 0.2, MD); rim(MW / 2 + 0.1, 0, 0.2, MD);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.box({ x: sx * (MW / 2 + 0.1), z: sz * (MD / 2 + 0.1), y: TH + 0.05, w: 0.12, d: 0.12, h: 0.02, color: GOLD, matOpts: { metalness: 0.8, roughness: 0.3 } });
+    const TOPC = "#6a4024", LEG = WOOD_DARK, BRASS = { metalness: 0.5, roughness: 0.45 };
+    const table = [
+      { y: TH - 0.1, w: TW, h: 0.1, d: TD, r: 0.04, color: TOPC },
+      { y: TH - 0.22, w: TW - 0.34, h: 0.13, d: TD - 0.34, r: 0.03, color: LEG },
+      // the raised rim round the map, with brass corners
+      { x: 0, z: -(MD / 2 + 0.1), y: TH - 0.01, w: MW + 0.4, d: 0.2, h: 0.06, r: 0.02, color: TOPC },
+      { x: 0, z: MD / 2 + 0.1, y: TH - 0.01, w: MW + 0.4, d: 0.2, h: 0.06, r: 0.02, color: TOPC },
+      { x: -(MW / 2 + 0.1), z: 0, y: TH - 0.01, w: 0.2, d: MD, h: 0.06, r: 0.02, color: TOPC },
+      { x: MW / 2 + 0.1, z: 0, y: TH - 0.01, w: 0.2, d: MD, h: 0.06, r: 0.02, color: TOPC },
+    ];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const lx = sx * (TW / 2 - 0.32), lz = sz * (TD / 2 - 0.32);
+      table.push({ shape: "lathe", x: lx, z: lz, sides: 14, color: LEG,
+        points: [[0.15, 0], [0.16, 0.05], [0.12, 0.14], [0.08, 0.22], [0.09, 0.32], [0.07, 0.42], [0.075, TH - 0.24], [0.11, TH - 0.22], [0, TH - 0.21]] });
+      table.push({ x: sx * (MW / 2 + 0.1), z: sz * (MD / 2 + 0.1), y: TH + 0.05, w: 0.14, d: 0.14, h: 0.03, r: 0.012, color: GOLD, matOpts: BRASS });
+    }
+    kit.model({ parts: table });
+    kit.block({ x: 0, z: 0, w: TW, d: TD, h: TH });
 
     // the map: our own canvas, filled from the tabletop page's canvas
     const CW = mobile ? 1024 : 1280, CH = CW * 3 / 4;
@@ -114,52 +125,58 @@ export default {
     mapMesh.rotation.x = -Math.PI / 2;
     mapMesh.position.set(0, TOP, 0);
     mapMesh.receiveShadow = true;
+    markLive(mapMesh);                         // a picture that changes: keep it out of the bake
     kit.add(mapMesh);
 
-    // the DM's screen, on the DM's side of the table
+    // the DM's screen, on the DM's side of the table: three rounded panels, the art on the players' side
     const screen = new THREE.Group();
     const panelTex = dmScreenArt(THREE);
+    const panelGeo = kit.pk.rbox(0.5, 0.32, 0.03, 0.012);
+    const artGeo = new THREE.PlaneGeometry(0.46, 0.28);
+    const artMat = new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.8, metalness: 0 });
     for (const i of [-1, 0, 1]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.02), [kit.mat("#5b1a1a"), kit.mat("#5b1a1a"), kit.mat("#5b1a1a"), kit.mat("#5b1a1a"),
-        new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.7 }), kit.mat("#3a1010")]);
+      const p = new THREE.Mesh(panelGeo, kit.mat("#5b1a1a", { flat: false, roughness: 0.8 }));
       p.position.set(i * 0.47, 0.16, i ? -0.068 : 0);
       p.rotation.y = i * 0.32;
       p.castShadow = !mobile;
+      const art = new THREE.Mesh(artGeo, artMat);
+      art.position.z = 0.017;
+      p.add(art);
       screen.add(p);
     }
     screen.position.set(0, RIM, -TD / 2 + 0.15);      // on the rim; the art faces the players, the panels wrap round the DM
     kit.add(screen);
 
-    // candles on the table corners and a chandelier
+    // Candles: the wax and holders go into the hall's model, the flames are one instanced mesh that sways a little.
     const flames = [];
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) flames.push(candle(kit, sx * (MW / 2 + 0.1), RIM + 0.02, sz * (MD / 2 + 0.1), 0.16));
-    const chand = new THREE.Group();
-    chand.position.set(0, 4.95, 0);         // high enough to stay out of the table view
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.04, 6, 40), kit.mat("#2a1a0e", { metalness: 0.5, roughness: 0.5 }));
-    ring.rotation.x = Math.PI / 2;
-    chand.add(ring);
-    // chains from four points on the ring up to a hook under the ceiling beam (the beam's underside is at H - 0.42)
-    const hookY = H - 0.42 - 4.95, chainMat = kit.mat("#1a1008");
+    const candle = (x, y, z, s = 0.16) => {
+      part({ shape: "cyl", x, z, y, r: s * 0.2, h: s * 0.9, sides: 10, color: "#efe3c8" });
+      part({ shape: "cyl", x, z, y, r: s * 0.36, h: s * 0.07, sides: 12, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 } });
+      flames.push({ x, y: y + s * 0.9 + s * 0.15, z, s });
+    };
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) candle(sx * (MW / 2 + 0.1), RIM + 0.02, sz * (MD / 2 + 0.1), 0.16);
+    // the chandelier: a chunky iron wheel on four chains under the middle beam (its underside is at H - 0.44)
+    const CHY = 4.95;
+    const chParts = [{ shape: "lathe", y: CHY - 0.06, sides: 40, color: IRON, matOpts: { metalness: 0.4, roughness: 0.55 },
+      points: [[1.04, 0], [1.16, 0], [1.18, 0.04], [1.16, 0.08], [1.04, 0.08], [1.02, 0.04], [1.04, 0]] }];
+    const hookY = H - 0.44;
     for (let i = 0; i < 4; i++) {
-      const a = i / 4 * Math.PI * 2 + Math.PI / 8;    // between the candles
-      const from = new THREE.Vector3(Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1), to = new THREE.Vector3(0, hookY, 0);
-      const len = from.distanceTo(to);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 4), chainMat);
-      chain.position.copy(from).add(to).multiplyScalar(0.5);
-      chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-      chand.add(chain);
+      const a = i / 4 * Math.PI * 2 + Math.PI / 8;
+      const fx = Math.cos(a) * 1.1, fz = Math.sin(a) * 1.1, len = Math.hypot(fx, hookY - CHY, fz);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-fx, hookY - CHY, -fz).normalize());
+      const e = new THREE.Euler().setFromQuaternion(q);
+      const cy = (CHY + hookY) / 2, ch = len;
+      chParts.push({ shape: "cyl", x: fx / 2, z: fz / 2, y: cy - ch / 2, r: 0.016, h: ch, sides: 5, rx: e.x, ry: e.y, rz: e.z, color: IRON });
     }
-    const hook = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), chainMat);
-    hook.position.set(0, hookY, 0);
-    chand.add(hook);
-    kit.add(chand);
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; flames.push(candle(kit, Math.cos(a) * 1.1, 4.97, Math.sin(a) * 1.1, 0.12)); }
+    chParts.push({ shape: "ball", y: hookY - 0.04, r: 0.07, sides: 10, color: IRON });
+    for (const q of chParts) part(q);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; candle(Math.cos(a) * 1.1, CHY + 0.02, Math.sin(a) * 1.1, 0.12); }
 
     // ---- Chairs, the DM's throne and place cards ------------------------------------------------------------------
     const seatUses = [];
     const cards = [];
     SEATS.forEach((s, i) => {
-      const chairMesh = chair(kit, s, wood);
+      const chairMesh = chair(kit, s);
       const fx = Math.sin(s.f), fz = Math.cos(s.f);
       // a name card with the name on both sides: a little tent on the rim, or (the DM's) a plate along the top of the screen
       cards[i] = placeCard(s.dm ? "Dungeon Master" : EXPORT ? "Adventurer" : "Free seat", s.dm,
@@ -189,30 +206,47 @@ export default {
 
     // ---- The party board on the north wall ----------------------------------------------------------------------
     // (the wall posts are at x 0, ±4.4 and ±8.8: each board fits in a bay between two of them)
-    const board = kit.canvas({ w: 3.7, h: 2.3, px: 1024, x: -6.6, y: 2.6, z: -D / 2 + 0.17, lit: false, draw: (c, w, h) => drawBoard(c, w, h) });
-    kit.box({ x: -6.6, z: -D / 2 + 0.1, y: 1.3, w: 3.9, h: 2.6, d: 0.12, color: "#24140a" });
-    const help = kit.canvas({ w: 3.4, h: 2.3, px: 800, x: 6.6, y: 2.6, z: -D / 2 + 0.17, draw: (c, w, h) => drawHelp(c, w, h) });
-    kit.box({ x: 6.6, z: -D / 2 + 0.1, y: 1.3, w: 3.6, h: 2.6, d: 0.12, color: "#24140a" });
+    const board = kit.canvas({ w: 3.7, h: 2.3, px: 1024, x: -6.6, y: 2.6, z: -D / 2 + 0.18, lit: false, draw: (c, w, h) => drawBoard(c, w, h) });
+    part({ x: -6.6, z: -D / 2 + 0.1, y: 1.3, w: 3.95, h: 2.6, d: 0.14, r: 0.04, color: FRAME });
+    const help = kit.canvas({ w: 3.4, h: 2.3, px: 800, x: 6.6, y: 2.6, z: -D / 2 + 0.18, draw: (c, w, h) => drawHelp(c, w, h) });
+    part({ x: 6.6, z: -D / 2 + 0.1, y: 1.3, w: 3.65, h: 2.6, d: 0.14, r: 0.04, color: FRAME });
     void help;
 
     // ---- Fireplace (east) and bookshelves (west) ------------------------------------------------------------------
-    fireplace(kit, W / 2, 0);
+    fireplace(kit, part, W / 2, 0);
     const fire = fireMesh(kit, W / 2 - 0.47, 0);     // in the fireplace's opening
-    bookshelves(kit, -W / 2 + 0.35, [-5.5, -2.6, 2.6, 5.5]);
-    for (const z of [-6, 6]) banner(kit, W / 2 - 0.05, z, z < 0 ? "#7a1f2b" : "#1f3d7a");
+    bookshelves(kit, part, -W / 2 + 0.35, [-5.5, -2.6, 2.6, 5.5]);
+    for (const z of [-6, 6]) banner(kit, part, W / 2 - 0.05, z, z < 0 ? "#7a1f2b" : "#1f3d7a");
     kit.rug({ x: 0, z: 0, w: 8.2, d: 6.8, color: "#4a1d1d" });
     kit.rug({ x: 0, z: 0, w: 7.8, d: 6.4, y: 0.01, color: "#6b2a24" });
-    barrel(kit, -9.9, D / 2 - 1.0); barrel(kit, -9.0, D / 2 - 0.7);
-    // Dec 9 rework: the hall was one table in a big empty room. Now it has corners to sit in round the table.
-    windows(kit);                                   // two tall night windows either side of the name board
-    sconces(kit);                                   // iron candle sconces on the wall posts
-    readingNook(kit);                               // armchairs, a lamp and a little table in front of the books
-    hearth(kit);                                    // armchairs by the fire
-    drinks(kit);                                    // a sideboard with tankards and a keg by the door
-    armour(kit);                                    // a suit of armour and a weapon rack in the other corner by the door
+    barrel(part, -9.9, D / 2 - 1.0); barrel(part, -9.0, D / 2 - 0.7);
+    for (const [x, z] of [[-9.9, D / 2 - 1.0], [-9.0, D / 2 - 0.7]]) kit.block({ x, z, w: 0.84, d: 0.84, h: 1.0 });
+    windows(kit, part);                             // two tall night windows either side of the name board
+    sconces(part, candle, lamp);                    // iron candle sconces on the wall posts
+    readingNook(kit, lamp);                         // armchairs, a lamp and a little table in front of the books
+    hearth(kit, part);                              // armchairs by the fire
+    drinks(kit, part);                              // a sideboard with tankards and a keg by the door
+    armour(kit, part);                              // a suit of armour and a weapon rack in the other corner by the door
     // the DM's writing desk under the party board: E there picks the campaign on the table
-    dmDesk(kit, -6.6, -D / 2 + 0.75, () => pickCampaign());
-    chest(kit, 6.6, -D / 2 + 0.6);
+    dmDesk(kit, part, candle, -6.6, -D / 2 + 0.75, () => pickCampaign());
+    chest(kit, part, 6.6, -D / 2 + 0.6);
+    kit.model({ parts: S });                         // every still part above, merged by colour
+
+    // the flames: one instanced cone per candle (glowing, so never baked), swaying gently in onFrame
+    const flameMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.09, 0.32, 7), kit.glow("#ffb347", 2.0), flames.length);
+    const fM = new THREE.Matrix4(), fQ = new THREE.Quaternion(), fP = new THREE.Vector3(), fS = new THREE.Vector3();
+    function setFlames(t) {
+      flames.forEach((f, i) => {
+        const k = 1 + Math.sin(t * 13 + i * 2.1) * 0.12 + Math.sin(t * 7.3 + i) * 0.08;
+        fS.set(f.s, f.s * k, f.s); fP.set(f.x, f.y + 0.16 * f.s * (k - 1) * 0.5, f.z);
+        flameMesh.setMatrixAt(i, fM.compose(fP, fQ, fS));
+      });
+      flameMesh.instanceMatrix.needsUpdate = true;
+    }
+    setFlames(0);
+    flameMesh.computeBoundingSphere();
+    markLive(flameMesh);
+    kit.add(flameMesh);
 
     // ---- State -------------------------------------------------------------------------------------------------
     const minis = new Map();         // token id -> { g, card, key, x, z }
@@ -802,11 +836,7 @@ export default {
         if (b.userData.t > 6) b.material.opacity = Math.max(0, 1 - (b.userData.t - 6) * 2);
         if (b.userData.t > 6.6) dropBanner(b);
       }
-      for (let i = 0; i < flames.length; i++) {
-        const f = flames[i];
-        f.scale.y = 1 + Math.sin(t * 13 + i * 2.1) * 0.12 + Math.sin(t * 7.3 + i) * 0.08;
-      }
-      fireLight.intensity = 8 + Math.sin(t * 1.7) * 0.6 + Math.sin(t * 2.9) * 0.4;   // a slow warm breathing, not a flicker
+      setFlames(t);
       fire.tick(t);
     });
 
@@ -1053,35 +1083,23 @@ function canvasTex(THREE, w, h, draw, repeat) {
   t.anisotropy = 4;
   return t;
 }
+// Big plain flagstones: a few warm greys in a running bond with soft grout lines (no speckle: STYLE.md).
 function flagstones(THREE) {
   return canvasTex(THREE, 512, 512, (g, w, h) => {
-    g.fillStyle = "#1a1612"; g.fillRect(0, 0, w, h);
-    const rows = 6;
+    g.fillStyle = "#1e1813"; g.fillRect(0, 0, w, h);
+    const tones = ["#4a4038", "#433a33", "#504539", "#3f372f"];
+    const rows = 4, rh = h / rows;
     for (let r = 0; r < rows; r++) {
-      let x = (r % 2) * -40;
-      while (x < w) {
-        const sw = 70 + Math.random() * 70, y = r * h / rows;
-        const l = 22 + Math.random() * 12;
-        g.fillStyle = `hsl(28, 10%, ${l}%)`;
-        g.fillRect(x + 3, y + 3, sw - 6, h / rows - 6);
-        for (let i = 0; i < 18; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.fillRect(x + Math.random() * sw, y + Math.random() * h / rows, 3 + Math.random() * 10, 2 + Math.random() * 5); }
-        x += sw;
+      const off = (r % 2) * (w / 8);
+      for (let c = -1; c < 4; c++) {
+        const x = c * (w / 4) + off, y = r * rh;
+        g.fillStyle = tones[(r * 3 + c * 5 + 8) % tones.length];
+        g.fillRect(x + 4, y + 4, w / 4 - 8, rh - 8);
+        g.fillStyle = "rgba(255,235,200,.05)"; g.fillRect(x + 4, y + 4, w / 4 - 8, 6);        // a soft lit top edge
+        g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x + 4, y + rh - 10, w / 4 - 8, 6);          // and a shaded bottom one
       }
     }
-  }, [5, 4]);
-}
-function plaster(THREE) {
-  return canvasTex(THREE, 256, 256, (g, w, h) => {
-    g.fillStyle = "#5a4630"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "255,240,210" : "40,25,10"},${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 8, 2 + Math.random() * 8); }
-  }, [6, 2]);
-}
-function woodGrain(THREE) {
-  return canvasTex(THREE, 512, 256, (g, w, h) => {
-    g.fillStyle = "#5a361c"; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(30,15,5,${0.08 + Math.sin(y * 0.13) * 0.06 + Math.random() * 0.05})`; g.fillRect(0, y, w, 1 + Math.random() * 2); }
-    for (let i = 0; i < 6; i++) { g.strokeStyle = "rgba(25,12,4,.35)"; g.lineWidth = 2; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 20, w * 0.6, y - 20, w, y + 6); g.stroke(); }
-  }, [2, 1]);
+  }, [W / 2.4, D / 2.4]);
 }
 function dmScreenArt(THREE) {
   return canvasTex(THREE, 256, 164, (g, w, h) => {
@@ -1094,93 +1112,121 @@ function dmScreenArt(THREE) {
   });
 }
 
-function candle(kit, x, y, z, s = 0.16) {
-  const { THREE } = kit;
-  kit.cyl({ x, z, y, r: s * 0.18, h: s * 0.9, color: "#efe3c8", shadow: false });
-  kit.cyl({ x, z, y, r: s * 0.32, h: s * 0.06, color: "#3a2a1a", shadow: false });
-  const f = new THREE.Mesh(new THREE.ConeGeometry(s * 0.09, s * 0.32, 6), kit.glow("#ffb347", 2.2));
-  f.position.set(x, y + s * 0.9 + s * 0.16, z);
-  kit.add(f);
-  return f;
-}
-function chair(kit, s, wood) {
-  const { THREE } = kit;
-  const g = new THREE.Group();
+// ---- Dec 23 furniture: chunky rounded parts (kit.model), one mesh per colour ---------------------------------------
+const IRON = "#2a211b", BEAM = "#2f1c10", PANEL = "#4a2e1a", RAIL = "#6a4428", FRAME = "#2e1b0f";
+const STEEL = { metalness: 0.4, roughness: 0.55 };
+// cylinders lying down: along z (layZ) or along x (layX); yc is the centre height
+const layZ = (x, yc, z, r, h, color, more) => ({ shape: "cyl", x, z, y: yc - h / 2, r, h, rx: Math.PI / 2, sides: 12, color, ...more });
+const layX = (x, yc, z, r, h, color, more) => ({ shape: "cyl", x, z, y: yc - h / 2, r, h, rz: Math.PI / 2, sides: 12, color, ...more });
+
+// A table chair (or the DM's high-backed one). Faces +z before turning; the seat top is at 0.475 m like before.
+function chair(kit, s) {
   const big = !!s.dm;
-  const sw = big ? 0.78 : 0.56, sh = 0.4;
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = !kit.mobile; o.receiveShadow = true; g.add(o); return o; };
-  add(new THREE.BoxGeometry(sw, 0.06, sw * 0.92), wood, 0, sh, 0);
-  add(new THREE.BoxGeometry(sw * 0.86, 0.05, sw * 0.8), kit.mat(big ? "#7a1f2b" : "#5b2a1a"), 0, sh + 0.05, 0.02);
-  for (const ax of [-1, 1]) for (const az of [-1, 1]) add(new THREE.BoxGeometry(0.06, sh, 0.06), kit.mat("#2b180c"), ax * (sw / 2 - 0.05), sh / 2, az * (sw * 0.46 - 0.05));
-  const backH = big ? 1.35 : 0.62;
-  add(new THREE.BoxGeometry(sw, backH, 0.07), wood, 0, sh + backH / 2, -sw * 0.46);
+  const sw = big ? 0.8 : 0.58, sd = sw * 0.9, backH = big ? 1.4 : 0.7, wood = big ? "#4e2c17" : "#5a3a20", dark = WOOD_DARK;
+  const cloth = big ? "#7a1f2b" : "#6b2f22", bz = -sd / 2 + 0.05;
+  const parts = [
+    { y: 0.36, w: sw, h: 0.07, d: sd, r: 0.025, color: wood },
+    { y: 0.42, w: sw - 0.08, h: 0.06, d: sd - 0.08, z: 0.02, r: 0.03, color: cloth },
+  ];
+  for (const ax of [-1, 1]) for (const az of [-1, 1]) parts.push({ x: ax * (sw / 2 - 0.06), z: az * (sd / 2 - 0.06), w: 0.08, h: 0.37, d: 0.08, r: 0.02, color: dark });
+  for (const ax of [-1, 1]) parts.push({ x: ax * (sw / 2 - 0.06), z: bz, y: 0.4, w: 0.08, h: backH, d: 0.08, r: 0.025, color: dark });
+  parts.push({ z: bz, y: 0.4 + backH - 0.1, w: sw, h: 0.12, d: 0.09, r: 0.03, color: wood });
   if (big) {
-    add(new THREE.BoxGeometry(sw * 0.7, backH * 0.7, 0.02), kit.mat("#7a1f2b"), 0, sh + backH * 0.5, -sw * 0.46 + 0.045);
+    parts.push({ z: bz + 0.01, y: 0.55, w: sw * 0.72, h: backH * 0.72, d: 0.05, r: 0.025, color: cloth });
     for (const ax of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.07, 0.3, sw * 0.8), wood, ax * (sw / 2 - 0.02), sh + 0.18, 0);
-      add(new THREE.SphereGeometry(0.06, 8, 6), kit.mat("#c89b3c", { metalness: 0.8, roughness: 0.3 }), ax * (sw / 2 - 0.03), sh + backH + 0.03, -sw * 0.46);
+      parts.push({ x: ax * (sw / 2 - 0.04), y: 0.58, w: 0.1, h: 0.08, d: sd * 0.85, r: 0.03, color: wood });
+      parts.push({ x: ax * (sw / 2 - 0.04), z: sd / 2 - 0.1, y: 0.43, w: 0.07, h: 0.16, d: 0.07, r: 0.02, color: dark });
+      parts.push({ shape: "ball", x: ax * (sw / 2 - 0.06), z: bz, y: 0.4 + backH + 0.05, r: 0.065, sides: 12, color: GOLD, matOpts: { metalness: 0.5, roughness: 0.45 } });
     }
+  } else {
+    parts.push({ z: bz, y: 0.62, w: sw - 0.16, h: 0.08, d: 0.05, r: 0.02, color: wood });
   }
-  g.position.set(s.x, 0, s.z);
-  g.rotation.y = s.f;
-  kit.add(g);
-  return g;
+  return kit.model({ x: s.x, z: s.z, ry: s.f, parts });
+}
+// An overstuffed armchair facing +z before turning. Seat top about 0.46 m.
+function armchair(kit, x, z, ry, fabric, trim = WOOD_DARK) {
+  const parts = [
+    { y: 0.08, w: 1.0, h: 0.3, d: 0.95, r: 0.06, color: fabric },
+    { y: 0.36, w: 0.66, h: 0.12, d: 0.74, z: 0.08, r: 0.05, color: fabric },
+    { y: 0.36, z: -0.36, w: 1.0, h: 0.64, d: 0.24, r: 0.06, color: fabric },
+    { y: 0.85, z: -0.36, w: 0.9, h: 0.14, d: 0.26, r: 0.07, color: fabric },
+  ];
+  for (const s of [-1, 1]) parts.push({ x: s * 0.4, y: 0.36, z: 0.02, w: 0.2, h: 0.28, d: 0.92, r: 0.06, color: fabric });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ shape: "cyl", x: sx * 0.4, z: sz * 0.38, r: 0.05, rTop: 0.04, h: 0.08, sides: 10, color: trim });
+  kit.model({ x, z, ry, parts });
+  kit.block({ x, z, w: 1.0, d: 1.0, h: 0.9 });
 }
 // A stone chimney breast 0.8 m deep with a real opening (1.7 m wide, 1.2 m high, 0.5 m deep) for the fire to sit in.
-function fireplace(kit, wx, z) {
-  const x = wx - 0.4, stone = "#3b342e", soot = "#140e0a";
+function fireplace(kit, part, wx, z) {
+  const x = wx - 0.4, stone = "#5a5048", soot = "#17100b";
   const OW = 1.7, OH = 1.2, OD = 0.5, front = x - 0.4;
-  kit.block({ x, z, w: 0.8, d: 3.2, h: 3.2 });                                                   // can't walk into it
-  kit.box({ x: wx - 0.15, z, w: 0.3, d: 3.2, h: 3.2, color: stone, camera: true });               // back, against the wall
-  for (const s of [-1, 1]) kit.box({ x: front + OD / 2, z: z + s * (OW / 2 + (3.2 - OW) / 4), w: OD, d: (3.2 - OW) / 2, h: 3.2, color: stone, camera: true });
-  kit.box({ x: front + OD / 2, z, w: OD, d: OW, y: OH, h: 3.2 - OH, color: stone, camera: true }); // over the opening
-  kit.box({ x: front + OD - 0.01, z, w: 0.02, d: OW, h: OH, color: soot, shadow: false });        // sooty inside
-  for (const s of [-1, 1]) kit.box({ x: front + OD / 2, z: z + s * (OW / 2 - 0.01), w: OD - 0.02, d: 0.02, h: OH, color: soot, shadow: false });
-  kit.box({ x: front + OD / 2, z, w: OD - 0.02, d: OW - 0.02, y: OH - 0.02, h: 0.02, color: soot, shadow: false });
-  kit.box({ x: front + OD / 2, z, w: OD - 0.02, d: OW - 0.02, h: 0.02, color: "#241a12", shadow: false });   // floor of the fire
-  kit.box({ x: front - 0.02, z, w: 0.1, d: 3.4, y: 3.2, h: 0.18, color: "#2b241f" });               // mantel
-  kit.box({ x: front - 0.2, z, w: 0.5, d: 2.2, h: 0.08, color: "#2b241f" });                         // hearth stone
+  kit.block({ x, z, w: 0.8, d: 3.2, h: 3.2 });                                                    // can't walk into it
+  const sm = kit.mat(stone, { flat: false, roughness: 0.9 });
+  kit.rbox({ x: wx - 0.15, z, w: 0.3, d: 3.2, h: 3.2, r: 0.04, material: sm, camera: true });         // back, against the wall
+  for (const s of [-1, 1]) kit.rbox({ x: front + OD / 2, z: z + s * (OW / 2 + (3.2 - OW) / 4), w: OD, d: (3.2 - OW) / 2, h: 3.2, r: 0.05, material: sm, camera: true });
+  kit.rbox({ x: front + OD / 2, z, w: OD, d: OW + 0.04, y: OH, h: 3.2 - OH, r: 0.05, material: sm, camera: true });   // over the opening
+  part({ shape: "box", x: front + OD - 0.01, z, w: 0.02, d: OW, h: OH, color: soot });                   // sooty inside
+  for (const s of [-1, 1]) part({ shape: "box", x: front + OD / 2, z: z + s * (OW / 2 - 0.01), w: OD - 0.02, d: 0.02, h: OH, color: soot });
+  part({ shape: "box", x: front + OD / 2, z, w: OD - 0.02, d: OW - 0.02, y: OH - 0.02, h: 0.02, color: soot });
+  part({ shape: "box", x: front + OD / 2, z, w: OD - 0.02, d: OW - 0.02, h: 0.02, color: "#241a12" });     // floor of the fire
+  // a chunky stone surround round the opening, the mantel shelf and the hearth stone
+  for (const s of [-1, 1]) part({ x: front - 0.05, z: z + s * (OW / 2 + 0.12), w: 0.12, d: 0.24, h: OH + 0.1, r: 0.03, color: "#6a5f55" });
+  part({ x: front - 0.05, z, w: 0.12, d: OW + 0.48, y: OH, h: 0.24, r: 0.03, color: "#6a5f55" });
+  part({ x: front - 0.06, z, w: 0.24, d: 3.5, y: 3.18, h: 0.16, r: 0.04, color: "#3a2a1e" });         // mantel
+  part({ x: front - 0.25, z, w: 0.6, d: 2.3, h: 0.08, r: 0.03, color: "#4a4038" });                      // hearth stone
+  // on the mantel: two candlesticks and a pewter jug
+  for (const s of [-1, 1]) part({ shape: "lathe", x: front - 0.05, z: z + s * 1.2, y: 3.34, sides: 12, color: GOLD, matOpts: { metalness: 0.5, roughness: 0.45 },
+    points: [[0.07, 0], [0.07, 0.03], [0.025, 0.05], [0.02, 0.22], [0.05, 0.25], [0, 0.26]] });
+  part({ shape: "lathe", x: front - 0.05, z: z - 0.4, y: 3.34, sides: 14, color: "#8a8a84", matOpts: { metalness: 0.4, roughness: 0.5 },
+    points: [[0.06, 0], [0.09, 0.08], [0.08, 0.18], [0.05, 0.24], [0.06, 0.27], [0, 0.27]] });
 }
 function fireMesh(kit, x, z) {
   const { THREE } = kit;
   const g = new THREE.Group();
   g.position.set(x - 0.08, 0.03, z);
-  const logs = kit.mat("#3a2010");
-  for (const a of [-0.4, 0.4]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6), logs); l.rotation.set(Math.PI / 2, 0, a); l.position.y = 0.06; g.add(l); }
+  const logs = kit.mat("#4a2a14", { flat: false, roughness: 0.9 });
+  const logGeo = kit.pk.cyl(0.07, 0.9, 10, 0.02);
+  for (const a of [-0.4, 0.4]) { const l = new THREE.Mesh(logGeo, logs); l.rotation.set(Math.PI / 2, 0, a); l.position.y = 0.07; g.add(l); }
+  const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.04, 12), kit.glow("#ff6a1a", 1.1));
+  ember.position.y = 0.02; g.add(ember);
   const tongues = [];
   for (let i = 0; i < 5; i++) {
-    const t = new THREE.Mesh(new THREE.ConeGeometry(0.1 + Math.random() * 0.06, 0.5 + Math.random() * 0.3, 6), kit.glow(i % 2 ? "#ff7a1a" : "#ffb347", 2));
-    t.position.set((Math.random() - 0.5) * 0.15, 0.32, (i - 2) * 0.16);
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.11 + (i % 2) * 0.04, 0.55 + ((i * 7) % 3) * 0.12, 7), kit.glow(i % 2 ? "#ff7a1a" : "#ffb347", 1.8));
+    t.position.set(((i * 37) % 5 - 2) * 0.03, 0.32, (i - 2) * 0.16);
     g.add(t); tongues.push(t);
   }
+  markLive(g);
   kit.add(g);
-  return { tick(t) { tongues.forEach((m, i) => { m.scale.y = 0.8 + Math.abs(Math.sin(t * (6 + i) + i * 1.7)) * 0.5; m.rotation.z = Math.sin(t * 4 + i) * 0.12; }); } };
+  return { tick(t) { tongues.forEach((m, i) => { m.scale.y = 0.85 + Math.abs(Math.sin(t * (3 + i * 0.6) + i * 1.7)) * 0.35; m.rotation.z = Math.sin(t * 2 + i) * 0.08; }); } };
 }
-// Open bookcases (back, sides, top and shelves) with the books inside them. The books are one instanced mesh for all four
-// cases (about 270 books in 1 draw call instead of 270).
-function bookshelves(kit, x, zs) {
+// Open bookcases with the books inside them. The cases go into the hall's model; the books are one instanced mesh
+// for all four cases (about 270 books in 1 draw call).
+function bookshelves(kit, part, x, zs) {
   const { THREE } = kit;
-  const cols = ["#7a1f2b", "#1f3d7a", "#2f6b3a", "#8a6a1f", "#4b2a6b", "#6b3a1f"].map(c => new THREE.Color(c));
+  const cols = ["#7a2a2b", "#2a4a7a", "#3a6b44", "#8a6a2a", "#5a3a7a", "#7a4a2a", "#c8b48a"].map(c => new THREE.Color(c));
   const books = [];
-  const W = 0.6, Dp = 2.2, Hh = 2.6, dark = "#2b180c";
+  const Wd = 0.6, Dp = 2.2, Hh = 2.6, dark = "#2e1b0f";
+  let n = 1;
+  const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
   for (const z of zs) {
-    kit.block({ x, z, w: W, d: Dp, h: Hh });
-    kit.box({ x: x - W / 2 + 0.03, z, w: 0.06, d: Dp, h: Hh, color: dark });                          // back
-    for (const s of [-1, 1]) kit.box({ x, z: z + s * (Dp / 2 - 0.03), w: W, d: 0.06, h: Hh, color: dark });   // sides
-    kit.box({ x, z, y: Hh - 0.06, w: W, d: Dp, h: 0.06, color: dark });                               // top
+    kit.block({ x, z, w: Wd, d: Dp, h: Hh });
+    part({ x: x - Wd / 2 + 0.04, z, w: 0.08, d: Dp, h: Hh, r: 0.02, color: dark });                          // back
+    for (const s of [-1, 1]) part({ x, z: z + s * (Dp / 2 - 0.05), w: Wd, d: 0.1, h: Hh, r: 0.03, color: "#4a2c18" });   // sides
+    part({ x: x + 0.02, z, y: Hh - 0.08, w: Wd + 0.06, d: Dp + 0.08, h: 0.12, r: 0.035, color: "#4a2c18" });   // top
+    part({ x: x + 0.02, z, w: Wd + 0.02, d: Dp, h: 0.12, r: 0.03, color: "#4a2c18" });                          // plinth
     for (let shelf = 0; shelf < 4; shelf++) {
       const y = 0.18 + shelf * 0.62;
-      kit.box({ x: x + 0.03, z, y: y - 0.04, w: W - 0.06, d: Dp - 0.12, h: 0.04, color: "#3b2213", shadow: false });
-      let zz = z - Dp / 2 + 0.08;
+      part({ x: x + 0.03, z, y: y - 0.05, w: Wd - 0.06, d: Dp - 0.14, h: 0.05, r: 0.015, color: "#5a3a20" });
+      let zz = z - Dp / 2 + 0.11;
       while (true) {
-        const t = 0.05 + Math.random() * 0.06, hh = 0.32 + Math.random() * 0.16;
-        if (zz + t > z + Dp / 2 - 0.07) break;
-        books.push({ x: x + 0.06, y: y + hh / 2, z: zz + t / 2, w: 0.4, h: hh, d: t, c: cols[Math.floor(Math.random() * cols.length)] });
-        zz += t + 0.005;
+        const t = 0.06 + rnd() * 0.06, hh = 0.34 + rnd() * 0.14;
+        if (zz + t > z + Dp / 2 - 0.1) break;
+        books.push({ x: x + 0.06, y: y + hh / 2, z: zz + t / 2, w: 0.38, h: hh, d: t, c: cols[Math.floor(rnd() * cols.length)] });
+        zz += t + 0.006;
       }
     }
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), kit.mat("#ffffff"), books.length);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), kit.mat("#ffffff", { flat: false, roughness: 0.85 }), books.length);
   const m = new THREE.Matrix4();
   books.forEach((b, i) => {
     m.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z);
@@ -1191,33 +1237,33 @@ function bookshelves(kit, x, zs) {
   mesh.receiveShadow = true;
   kit.add(mesh);
 }
-function banner(kit, x, z, colour) {
+function banner(kit, part, x, z, colour) {
   const { THREE } = kit;
-  kit.box({ x, z, y: 4.6, w: 0.06, d: 1.3, h: 0.05, color: "#c89b3c" });
+  part(layZ(x - 0.06, 4.65, z, 0.03, 1.4, GOLD, { sides: 10, matOpts: { metalness: 0.5, roughness: 0.45 } }));
+  for (const s of [-1, 1]) part({ shape: "ball", x: x - 0.06, z: z + s * 0.72, y: 4.65, r: 0.05, sides: 10, color: GOLD, matOpts: { metalness: 0.5, roughness: 0.45 } });
   const c = document.createElement("canvas");
   c.width = 128; c.height = 256;
   const g = c.getContext("2d");
   g.fillStyle = colour; g.fillRect(0, 0, 128, 256);
   g.fillStyle = "#c89b3c"; g.beginPath(); g.moveTo(64, 70); g.lineTo(96, 120); g.lineTo(64, 170); g.lineTo(32, 120); g.fill();
   g.fillStyle = colour; g.beginPath(); g.arc(64, 120, 18, 0, 7); g.fill();
+  g.fillStyle = "#c89b3c"; g.fillRect(0, 0, 128, 10);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const shape = new THREE.PlaneGeometry(1.2, 2.4, 1, 6);
-  const m = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 }));
-  m.position.set(x - 0.02, 3.42, z);                // hangs from the rod (it floated just under it)
+  const m = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 }));
+  m.position.set(x - 0.06, 3.42, z);
   m.rotation.y = -Math.PI / 2;
   kit.add(m);
 }
-// ---- Dec 9 set dressing -------------------------------------------------------------------------------------------
-const IRON = "#1c1510";
-// a cylinder turned on its side: y is its centre (kit.cyl's y is the bottom of an upright one)
-const lay = (kit, p) => kit.cyl({ ...p, y: p.y - (p.h || 1) / 2 });
-function windows(kit) {
+function windows(kit, part) {
   // tall arched windows in the north bays either side of the middle post: moonlight on a hillside, leaded panes
   for (const x of [-2.2, 2.2]) {
     const z = -D / 2 + 0.13, y = 2.75;
-    kit.box({ x, z: -D / 2 + 0.08, y: y - 1.45, w: 1.9, d: 0.16, h: 3.1, color: WOOD_DARK });
-    kit.box({ x, z: z + 0.15, y: y - 1.55, w: 2.1, d: 0.3, h: 0.1, color: "#5c3a1e" });             // sill
+    part({ x, z: -D / 2 + 0.08, y: y - 1.45, w: 1.9, d: 0.16, h: 3.1, r: 0.03, color: WOOD_DARK });
+    for (const s of [-1, 1]) part({ x: x + s * 0.88, z: z + 0.06, y: y - 1.45, w: 0.16, d: 0.14, h: 3.1, r: 0.04, color: "#4a2c18" });   // jambs
+    part({ x, z: z + 0.06, y: y + 1.5, w: 1.92, d: 0.14, h: 0.2, r: 0.04, color: "#4a2c18" });                                       // head
+    part({ x, z: z + 0.16, y: y - 1.6, w: 2.1, d: 0.32, h: 0.12, r: 0.035, color: "#5c3a1e" });                                     // sill
     kit.canvas({ w: 1.6, h: 2.7, x, y, z: z + 0.045, px: 320, draw(c, w, h) {   // in front of the backing board (its face is at z + 0.03)
       const g = c.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, "#141c33"); g.addColorStop(0.7, "#2a3150"); g.addColorStop(1, "#3a3248");
@@ -1227,7 +1273,7 @@ function windows(kit) {
       if (x > 0) { c.fillStyle = "#f1e6c8"; c.beginPath(); c.arc(w * 0.62, h * 0.2, 26, 0, 7); c.fill(); }
       c.fillStyle = "#121520"; c.beginPath(); c.moveTo(0, h * 0.78);
       for (let i = 0; i <= 8; i++) c.lineTo(w * i / 8, h * (0.72 + Math.sin(i * 1.3 + x) * 0.05)); c.lineTo(w, h); c.lineTo(0, h); c.fill();
-      c.strokeStyle = "#1a120b"; c.lineWidth = 5;
+      c.strokeStyle = "#1a120b"; c.lineWidth = 6;
       for (let i = 1; i < 3; i++) { c.beginPath(); c.moveTo(w * i / 3, 0); c.lineTo(w * i / 3, h); c.stroke(); }
       for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(0, h * i / 5); c.lineTo(w, h * i / 5); c.stroke(); }
       // the arch: the corners above it are wall
@@ -1236,111 +1282,161 @@ function windows(kit) {
     } });
   }
 }
-function sconces(kit) {
-  // an iron bracket and a fat candle on each post that's free of other things
+function sconces(part, candle, lamp) {
+  // an iron bracket with a drip tray and a fat candle on each free post; each one throws a little baked light
   const at = [];
   for (const x of [-4.4, 4.4]) at.push([x, -D / 2 + 0.32, 0]);
   for (const x of [-8.8, -4.4, 4.4, 8.8]) at.push([x, D / 2 - 0.32, Math.PI]);
   for (const z of [-4.2, 4.2]) at.push([W / 2 - 0.32, z, -Math.PI / 2]);
   for (const [x, z, ry] of at) {
-    const fx = Math.sin(ry), fz = Math.cos(ry);
-    kit.box({ x: x - fx * 0.06, z: z - fz * 0.06, y: 2.5, w: Math.abs(fz) > 0.5 ? 0.08 : 0.3, d: Math.abs(fz) > 0.5 ? 0.3 : 0.08, h: 0.06, color: IRON, shadow: false });
-    kit.cyl({ x: x + fx * 0.08, z: z + fz * 0.08, y: 2.53, r: 0.09, h: 0.03, color: IRON, shadow: false });
-    candle(kit, x + fx * 0.08, 2.56, z + fz * 0.08, 0.3);
+    const fx = Math.sin(ry), fz = Math.cos(ry), along = Math.abs(fz) > 0.5;
+    part({ x: x - fx * 0.04, z: z - fz * 0.04, y: 2.3, w: along ? 0.14 : 0.05, d: along ? 0.05 : 0.14, h: 0.32, r: 0.015, color: IRON });   // back plate
+    part({ x: x + fx * 0.04, z: z + fz * 0.04, y: 2.46, w: along ? 0.06 : 0.22, d: along ? 0.22 : 0.06, h: 0.06, r: 0.02, color: IRON });  // arm
+    part({ shape: "lathe", x: x + fx * 0.12, z: z + fz * 0.12, y: 2.5, sides: 14, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 },
+      points: [[0.02, 0], [0.11, 0.01], [0.12, 0.05], [0.1, 0.05], [0, 0.03]] });
+    candle(x + fx * 0.12, 2.53, z + fz * 0.12, 0.3);
+    lamp({ color: "#ffbf73", intensity: 2.6, distance: 5, decay: 1.8, x: x + fx * 0.4, y: 2.9, z: z + fz * 0.4 });
   }
 }
-function readingNook(kit) {
+function readingNook(kit, lamp) {
   const x = -8.3, z = -3.9;
   kit.rug({ x, z, w: 3.2, d: 3.6, color: "#3e2a44" });
   kit.rug({ x, z, w: 2.9, d: 3.3, y: 0.004, color: "#523a58" });
   for (const [dz, ry] of [[-1.15, Math.PI / 2 - 0.5], [1.15, Math.PI / 2 + 0.5]]) {
-    kit.prop("loungeChairRelax", { x: x + 0.2, z: z + dz, ry, colors: { carpet: "#6b2a24", wood: "#2b180c" }, block: { w: 1.0, d: 1.0, h: 0.9 } });
+    armchair(kit, x + 0.2, z + dz, ry, "#7a3028");
     kit.seat({ x: x + 0.25, z: z + dz * 0.95, h: 0.45, facing: ry, label: "Sit in the armchair" });
   }
-  kit.prop("tableRound", { x: x - 0.6, z, scale: 1.5, colors: { wood: "#3b2213" }, block: { w: 0.6, d: 0.6, h: 0.6 } });
-  for (let i = 0; i < 3; i++) kit.box({ x: x - 0.6, z: z + 0.04 * i, y: 0.62 + i * 0.05, w: 0.28, d: 0.2, h: 0.05, color: ["#7a1f2b", "#1f3d7a", "#8a6a1f"][i], shadow: false, ry: i * 0.3 });
-  kit.prop("lampRoundFloor", { x: x - 1.0, z: z - 1.6, colors: { metal: IRON }, block: { w: 0.5, d: 0.5, h: 2 } });
+  // a round side table with a stack of books, and a standing lamp with a warm shade
+  const tx = x - 0.6;
+  kit.model({ x: tx, z, parts: [
+    { shape: "cyl", y: 0.56, r: 0.36, h: 0.05, sides: 24, color: "#4a2c18" },
+    { shape: "lathe", sides: 14, color: WOOD_DARK, points: [[0.2, 0], [0.2, 0.04], [0.06, 0.08], [0.045, 0.4], [0.07, 0.5], [0.12, 0.56], [0, 0.56]] },
+    { y: 0.61, w: 0.28, d: 0.2, h: 0.05, r: 0.012, color: "#7a2a2b" },
+    { y: 0.66, w: 0.26, d: 0.19, h: 0.05, r: 0.012, ry: 0.3, color: "#2a4a7a" },
+    { y: 0.71, w: 0.24, d: 0.18, h: 0.05, r: 0.012, ry: 0.6, color: "#8a6a2a" },
+  ] });
+  kit.block({ x: tx, z, w: 0.6, d: 0.6, h: 0.6 });
+  const lx = x - 1.0, lz = z - 1.6;
+  kit.model({ x: lx, z: lz, parts: [
+    { shape: "cyl", r: 0.2, rTop: 0.17, h: 0.05, sides: 20, color: IRON, matOpts: STEEL },
+    { shape: "cyl", y: 0.05, r: 0.025, h: 1.55, sides: 10, color: IRON, matOpts: STEEL },
+    { shape: "lathe", y: 1.5, sides: 24, color: "#e8b878", points: [[0.27, 0], [0.18, 0.38], [0.16, 0.38], [0.25, 0]] },
+    { shape: "ball", y: 1.62, r: 0.07, sides: 12, color: "#ffd59a", glow: 1.2 },
+  ] });
+  kit.block({ x: lx, z: lz, w: 0.5, d: 0.5, h: 2 });
+  lamp({ color: "#ffc27a", intensity: 5, distance: 7, x: lx, y: 1.7, z: lz });
 }
-function hearth(kit) {
+function hearth(kit, part) {
   const x = 7.6;
   kit.rug({ x: x + 0.6, z: 0, w: 3.0, d: 3.8, color: "#5a2a1a" });
   kit.rug({ x: x + 0.6, z: 0, w: 2.7, d: 3.5, y: 0.004, color: "#7a3a22" });
   for (const s of [-1, 1]) {
     const ry = Math.PI / 2 + s * 0.6;                // turned in towards the fire
-    kit.prop("loungeChairRelax", { x, z: s * 1.5, ry, colors: { carpet: "#3e4a2a", wood: "#2b180c" }, block: { w: 1.0, d: 1.0, h: 0.9 } });
+    armchair(kit, x, s * 1.5, ry, "#4a5a30");
     kit.seat({ x: x + 0.05, z: s * 1.45, h: 0.45, facing: ry, label: "Sit by the fire" });
   }
-  kit.prop("tableCoffee", { x: x + 0.6, z: 0, ry: Math.PI / 2, scale: 1.7, colors: { wood: "#3b2213" }, block: { w: 0.7, d: 1.2, h: 0.4 } });
-  kit.cyl({ x: x + 0.6, z: 0.25, y: 0.39, r: 0.06, h: 0.13, color: "#8a6a3a", shadow: false });                 // a tankard
-  kit.box({ x: W / 2 - 0.9, z: 2.0, y: 0, w: 0.5, d: 0.5, h: 0.42, color: "#3a2010" });                         // the log pile
-  for (let i = 0; i < 6; i++) lay(kit, { x: W / 2 - 0.9, z: 2.0 - 0.15 + (i % 3) * 0.15, y: 0.475 + Math.floor(i / 3) * 0.11, r: 0.055, h: 0.48, sides: 6, color: "#4a2a14", shadow: false, rx: Math.PI / 2 });
+  // a low coffee table with a tankard on it
+  const cx = x + 0.6;
+  part({ x: cx, z: 0, y: 0.32, w: 0.7, d: 1.2, h: 0.08, r: 0.03, color: "#5a3a20" });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part({ x: cx + sx * 0.27, z: sz * 0.5, w: 0.07, d: 0.07, h: 0.32, r: 0.02, color: WOOD_DARK });
+  part({ shape: "lathe", x: cx, z: 0.25, y: 0.4, sides: 14, color: "#8a8a84", matOpts: { metalness: 0.4, roughness: 0.5 },
+    points: [[0.06, 0], [0.065, 0.02], [0.06, 0.13], [0.065, 0.14], [0, 0.14]] });
+  kit.block({ x: cx, z: 0, w: 0.7, d: 1.2, h: 0.4 });
+  // the log pile
+  const lx = W / 2 - 0.9;
+  part({ x: lx, z: 2.0, w: 0.56, d: 0.56, h: 0.42, r: 0.03, color: "#3a2010" });
+  for (let i = 0; i < 6; i++) part(layZ(lx - 0.15 + (i % 3) * 0.15, 0.475 + Math.floor(i / 3) * 0.11, 2.0, 0.055, 0.5, "#5a3418", { sides: 8 }));
 }
-function drinks(kit) {
+function drinks(kit, part) {
   // a sideboard against the south wall between the posts west of the door
   const x = -6.6, z = D / 2 - 0.45;
-  kit.box({ x, z, w: 2.8, d: 0.7, h: 0.95, color: "#3a2213", solid: true });
-  kit.box({ x, z, y: 0.95, w: 2.95, d: 0.8, h: 0.06, color: WOOD_DARK });
-  for (const dx of [-0.7, 0.7]) kit.box({ x: x + dx, z: z - 0.36, y: 0.15, w: 1.2, d: 0.02, h: 0.65, color: "#4a2c18", shadow: false });   // cupboard doors
-  // a little keg on a cradle, tankards and bottles
-  lay(kit, { x: x - 0.9, z, y: 1.3, r: 0.28, h: 0.5, sides: 12, color: "#6a4020", rz: Math.PI / 2 });
-  for (const dx of [-0.2, 0.2]) lay(kit, { x: x - 0.9 + dx, z, y: 1.3, r: 0.29, h: 0.04, sides: 12, color: IRON, rz: Math.PI / 2, shadow: false });
-  for (let i = 0; i < 4; i++) kit.cyl({ x: x - 0.1 + i * 0.22, z: z + 0.05, y: 1.01, r: 0.065, h: 0.16, color: "#8a6a3a", shadow: false });
-  for (let i = 0; i < 3; i++) {
-    kit.cyl({ x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.01, r: 0.05, h: 0.26, color: ["#2a4a2a", "#5a1a1a", "#3a2a10"][i], shadow: false });
-    kit.cyl({ x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.27, r: 0.018, h: 0.08, color: "#2a2a2a", shadow: false });
+  kit.block({ x, z, w: 2.8, d: 0.7, h: 0.95 });
+  part({ x, z, w: 2.8, d: 0.7, h: 0.95, r: 0.04, color: "#4a2c18" });
+  part({ x, z, y: 0.93, w: 2.98, d: 0.82, h: 0.08, r: 0.03, color: WOOD_DARK });
+  part({ x, z, w: 2.86, d: 0.74, h: 0.1, r: 0.03, color: WOOD_DARK });                                            // plinth
+  for (const dx of [-0.7, 0.7]) {
+    part({ x: x + dx, z: z - 0.36, y: 0.16, w: 1.22, d: 0.05, h: 0.66, r: 0.02, color: "#5a3820" });             // cupboard doors
+    part({ shape: "ball", x: x + dx + (dx < 0 ? 0.5 : -0.5), z: z - 0.4, y: 0.52, r: 0.025, sides: 8, color: GOLD, matOpts: { metalness: 0.5, roughness: 0.45 } });
   }
-  kit.text({ text: "THE THIRSTY D20", w: 2.4, h: 0.4, x, y: 2.1, z: D / 2 - 0.03, ry: Math.PI, size: 70, color: "#e8c27a", bg: "#24140a", lit: true });
+  // a little keg on a cradle, tankards and bottles
+  part({ x: x - 0.9, z, y: 1.01, w: 0.5, d: 0.5, h: 0.08, r: 0.02, color: WOOD_DARK });
+  part({ shape: "lathe", x: x - 0.9 - 0.25, z, y: 1.3, rz: -Math.PI / 2, sides: 16, color: "#7a4a24",
+    points: [[0.24, 0], [0.28, 0.12], [0.29, 0.25], [0.28, 0.38], [0.24, 0.5], [0, 0.5]] });
+  for (const dx of [-0.13, 0.13]) part(layX(x - 0.9 + dx, 1.3, z, 0.29, 0.04, IRON, { sides: 16 }));
+  for (let i = 0; i < 4; i++) part({ shape: "lathe", x: x - 0.1 + i * 0.22, z: z + 0.05, y: 1.01, sides: 12, color: "#8a8a84", matOpts: { metalness: 0.4, roughness: 0.5 },
+    points: [[0.065, 0], [0.07, 0.02], [0.065, 0.15], [0.07, 0.16], [0, 0.16]] });
+  for (let i = 0; i < 3; i++) part({ shape: "lathe", x: x + 0.85 + i * 0.14, z: z + 0.12, y: 1.01, sides: 12, color: ["#2a5a34", "#6a2424", "#4a3414"][i],
+    points: [[0.05, 0], [0.05, 0.2], [0.02, 0.26], [0.018, 0.34], [0, 0.34]] });
+  part({ x, z: D / 2 - 0.08, y: 1.85, w: 2.56, d: 0.06, h: 0.52, r: 0.025, color: WOOD_DARK });
+  kit.text({ text: "THE THIRSTY D20", w: 2.4, h: 0.4, x, y: 2.1, z: D / 2 - 0.12, ry: Math.PI, size: 70, color: "#e8c27a", bg: "#24140a", lit: true });
   kit.use({ x, z: z - 1.2, r: 1.4, label: "Pour a drink", onUse: () => { kit.emote("cheer"); kit.toast("🍺 Cheers! To rolling well."); } });
 }
-function armour(kit) {
+function armour(kit, part) {
   // a suit of armour on a stand and a weapon rack, east of the door
-  const x = 5.4, z = D / 2 - 0.7, steel = kit.mat("#6a6460", { metalness: 0.3, roughness: 0.55 }), dark = kit.mat(IRON);
-  kit.box({ x, z, w: 0.7, d: 0.6, h: 0.12, color: WOOD_DARK, solid: true });
-  for (const s of [-1, 1]) kit.box({ x: x + s * 0.12, z, y: 0.12, w: 0.16, d: 0.18, h: 0.8, material: steel });
-  kit.box({ x, z, y: 0.92, w: 0.5, d: 0.3, h: 0.62, material: steel });
-  kit.box({ x, z: z - 0.16, y: 1.0, w: 0.36, d: 0.02, h: 0.45, material: dark, shadow: false });
-  for (const s of [-1, 1]) { kit.ball({ x: x + s * 0.3, z, y: 1.47, r: 0.13, material: steel }); kit.box({ x: x + s * 0.32, z, y: 0.92, w: 0.12, d: 0.14, h: 0.5, material: steel }); }
-  kit.cyl({ x, z, y: 1.56, r: 0.15, h: 0.32, sides: 10, material: steel });
-  kit.box({ x, z: z - 0.15, y: 1.66, w: 0.22, d: 0.02, h: 0.04, material: dark, shadow: false });              // visor slit
-  kit.cyl({ x, z, y: 1.88, r: 0.02, h: 0.18, color: "#7a1f2b", shadow: false });                                 // plume
+  const x = 5.4, z = D / 2 - 0.7, steel = "#7c7670", dark = IRON, SO = STEEL;
+  kit.block({ x, z, w: 0.7, d: 0.6, h: 1.9 });
+  part({ x, z, w: 0.72, d: 0.62, h: 0.14, r: 0.04, color: WOOD_DARK });
+  for (const s of [-1, 1]) {
+    part({ x: x + s * 0.12, z, y: 0.14, w: 0.16, d: 0.2, h: 0.8, r: 0.05, color: steel, matOpts: SO });           // legs
+    part({ x: x + s * 0.12, z: z - 0.04, y: 0.14, w: 0.18, d: 0.28, h: 0.1, r: 0.04, color: steel, matOpts: SO });  // sabatons
+    part({ shape: "ball", x: x + s * 0.3, z, y: 1.47, r: 0.14, sides: 14, color: steel, matOpts: SO });            // pauldrons
+    part({ x: x + s * 0.33, z, y: 0.92, w: 0.13, d: 0.15, h: 0.52, r: 0.05, color: steel, matOpts: SO });          // arms
+  }
+  part({ x, z, y: 0.9, w: 0.52, d: 0.32, h: 0.64, r: 0.1, color: steel, matOpts: SO });                           // breastplate
+  part({ x, z, y: 0.88, w: 0.54, d: 0.34, h: 0.08, r: 0.03, color: dark });                                     // belt
+  part({ shape: "lathe", x, z, y: 1.54, sides: 16, color: steel, matOpts: SO, points: [[0.1, 0], [0.16, 0.04], [0.17, 0.2], [0.13, 0.32], [0, 0.36]] });   // helm
+  part({ x, z: z - 0.16, y: 1.68, w: 0.24, d: 0.03, h: 0.04, r: 0.01, color: dark });                           // visor slit
+  part({ shape: "lathe", x, z, y: 1.88, sides: 10, color: "#7a1f2b", points: [[0.03, 0], [0.06, 0.1], [0.04, 0.2], [0, 0.22]] });   // plume
   // the rack: two rails on the wall with a sword, an axe and a spear
   const rx = 7.9, rz = D / 2 - 0.2;
-  for (const y of [1.0, 1.9]) kit.box({ x: rx, z: rz, y, w: 1.6, d: 0.12, h: 0.1, color: WOOD_DARK });
-  kit.box({ x: rx - 0.5, z: rz - 0.1, y: 0.7, w: 0.07, d: 0.03, h: 1.5, material: steel, shadow: false });
-  kit.box({ x: rx - 0.5, z: rz - 0.1, y: 1.0, w: 0.32, d: 0.05, h: 0.06, color: "#c89b3c", shadow: false });
-  kit.box({ x: rx, z: rz - 0.1, y: 0.4, w: 0.05, d: 0.05, h: 1.9, color: "#5a3a1e", shadow: false });
-  kit.box({ x: rx, z: rz - 0.1, y: 2.1, w: 0.04, d: 0.04, h: 0.3, material: steel, shadow: false });
-  kit.box({ x: rx + 0.5, z: rz - 0.1, y: 0.5, w: 0.05, d: 0.05, h: 1.4, color: "#5a3a1e", shadow: false });
-  kit.box({ x: rx + 0.62, z: rz - 0.1, y: 1.6, w: 0.25, d: 0.03, h: 0.3, material: steel, shadow: false });
-  lay(kit, { x: 9.6, z: rz - 0.08, y: 1.1, r: 0.42, h: 0.05, sides: 18, color: "#1f3d7a", rx: Math.PI / 2 });      // a round shield
-  lay(kit, { x: 9.6, z: rz - 0.12, y: 1.1, r: 0.1, h: 0.05, sides: 12, color: "#c89b3c", rx: Math.PI / 2, shadow: false });
+  for (const y of [1.0, 1.9]) part({ x: rx, z: rz, y, w: 1.6, d: 0.14, h: 0.12, r: 0.03, color: WOOD_DARK });
+  part({ x: rx - 0.5, z: rz - 0.1, y: 0.7, w: 0.08, d: 0.03, h: 1.3, r: 0.01, color: steel, matOpts: SO });          // sword blade
+  part({ x: rx - 0.5, z: rz - 0.1, y: 1.98, w: 0.08, d: 0.03, h: 0.06, r: 0.01, color: steel, matOpts: SO, rz: Math.PI / 4 });
+  part({ x: rx - 0.5, z: rz - 0.1, y: 0.62, w: 0.32, d: 0.06, h: 0.07, r: 0.02, color: GOLD, matOpts: { metalness: 0.5, roughness: 0.45 } });
+  part({ x: rx - 0.5, z: rz - 0.1, y: 0.4, w: 0.05, d: 0.05, h: 0.22, r: 0.02, color: "#5a3a1e" });
+  part({ shape: "cyl", x: rx, z: rz - 0.1, y: 0.4, r: 0.028, h: 1.9, sides: 8, color: "#6a4422" });            // spear shaft
+  part({ shape: "lathe", x: rx, z: rz - 0.1, y: 2.28, sides: 8, color: steel, matOpts: SO, points: [[0.03, 0], [0.06, 0.08], [0, 0.3]] });
+  part({ shape: "cyl", x: rx + 0.5, z: rz - 0.1, y: 0.5, r: 0.028, h: 1.4, sides: 8, color: "#6a4422" });        // axe handle
+  part({ x: rx + 0.64, z: rz - 0.1, y: 1.6, w: 0.26, d: 0.04, h: 0.32, r: 0.02, color: steel, matOpts: SO });
+  part(layZ(9.6, 1.1, rz - 0.08, 0.42, 0.06, "#2a4a7a", { sides: 24 }));                                      // a round shield
+  part(layZ(9.6, 1.1, rz - 0.13, 0.12, 0.06, GOLD, { sides: 16, matOpts: { metalness: 0.5, roughness: 0.45 } }));
+  part(layZ(9.6, 1.1, rz - 0.11, 0.44, 0.03, "#8a6a3a", { sides: 24 }));
 }
-function dmDesk(kit, x, z, onUse) {
-  kit.box({ x, z, w: 2.0, d: 0.9, h: 0.8, color: "#3a2213", solid: true });
-  kit.box({ x, z, y: 0.8, w: 2.1, d: 0.95, h: 0.05, color: WOOD_DARK });
-  kit.box({ x, z: z + 0.1, y: 0.851, w: 0.7, d: 0.5, h: 0.01, color: "#e9d8b4", shadow: false, ry: 0.08 });      // open notes
-  kit.cyl({ x: x + 0.55, z: z - 0.15, y: 0.85, r: 0.05, h: 0.08, color: "#1a1008", shadow: false });             // ink
-  kit.box({ x: x + 0.58, z: z - 0.15, y: 0.9, w: 0.01, d: 0.01, h: 0.28, color: "#efe3c8", shadow: false, rz: 0.3 });   // quill
-  for (let i = 0; i < 3; i++) lay(kit, { x: x - 0.75, z: z - 0.15 + i * 0.12, y: 0.89, r: 0.04, h: 0.5, color: "#e3cfa2", rx: Math.PI / 2, ry: 0.4, shadow: false });   // scrolls
-  for (let i = 0; i < 4; i++) kit.box({ x: x - 0.35, z: z - 0.2, y: 0.85 + i * 0.07, w: 0.34, d: 0.26, h: 0.07, color: ["#7a1f2b", "#2f6b3a", "#1f3d7a", "#4b2a6b"][i], shadow: false, ry: i * 0.15 });
-  candle(kit, x + 0.8, 0.85, z + 0.25, 0.22);
+function dmDesk(kit, part, candle, x, z, onUse) {
+  kit.block({ x, z, w: 2.0, d: 0.9, h: 0.8 });
+  part({ x: x - 0.7, z, w: 0.55, d: 0.86, h: 0.8, r: 0.03, color: "#4a2c18" });                                // drawers left
+  part({ x: x + 0.7, z, w: 0.55, d: 0.86, h: 0.8, r: 0.03, color: "#4a2c18" });                                // and right
+  part({ x, z: z - 0.38, y: 0.1, w: 0.9, d: 0.08, h: 0.68, r: 0.02, color: "#3a2213" });                        // modesty panel
+  part({ x, z, y: 0.78, w: 2.12, d: 0.98, h: 0.07, r: 0.03, color: WOOD_DARK });
+  for (const dx of [-0.7, 0.7]) for (const y of [0.18, 0.46]) part({ x: x + dx, z: z + 0.44, y, w: 0.42, d: 0.03, h: 0.22, r: 0.012, color: "#5a3820" });
+  part({ shape: "box", x, z: z + 0.1, y: 0.85, w: 0.7, d: 0.5, h: 0.012, ry: 0.08, color: "#e9d8b4" });       // open notes
+  part({ shape: "lathe", x: x + 0.55, z: z - 0.15, y: 0.85, sides: 10, color: "#1a1410", points: [[0.05, 0], [0.055, 0.05], [0.03, 0.08], [0, 0.08]] });   // ink
+  part({ x: x + 0.58, z: z - 0.15, y: 0.88, w: 0.02, d: 0.02, h: 0.3, r: 0.008, rz: 0.3, color: "#efe3c8" });  // quill
+  for (let i = 0; i < 3; i++) part(layX(x - 0.75, 0.89, z - 0.15 + i * 0.12, 0.04, 0.5, "#e3cfa2", { sides: 10 }));   // scrolls
+  for (let i = 0; i < 4; i++) part({ x: x - 0.35, z: z - 0.2, y: 0.85 + i * 0.07, w: 0.34, d: 0.26, h: 0.07, r: 0.015, ry: i * 0.15, color: ["#7a2a2b", "#3a6b44", "#2a4a7a", "#5a3a7a"][i] });
+  candle(x + 0.8, 0.85, z + 0.25, 0.22);
   // a plain wooden chair pushed in at the desk
-  kit.box({ x, z: z + 0.75, y: 0.44, w: 0.5, d: 0.48, h: 0.05, color: "#4a2c18" });
-  for (const ax of [-1, 1]) for (const az of [-1, 1]) kit.box({ x: x + ax * 0.2, z: z + 0.75 + az * 0.19, w: 0.05, d: 0.05, h: 0.44, color: WOOD_DARK, shadow: false });
-  kit.box({ x, z: z + 0.98, y: 0.49, w: 0.5, d: 0.05, h: 0.55, color: "#4a2c18" });
+  const cz = z + 0.75;
+  part({ x, z: cz, y: 0.42, w: 0.5, d: 0.48, h: 0.06, r: 0.02, color: "#5a3a20" });
+  for (const ax of [-1, 1]) for (const az of [-1, 1]) part({ x: x + ax * 0.2, z: cz + az * 0.19, w: 0.06, d: 0.06, h: 0.43, r: 0.015, color: WOOD_DARK });
+  for (const ax of [-1, 1]) part({ x: x + ax * 0.2, z: cz + 0.21, y: 0.45, w: 0.06, d: 0.06, h: 0.55, r: 0.015, color: WOOD_DARK });
+  part({ x, z: cz + 0.21, y: 0.86, w: 0.5, d: 0.06, h: 0.14, r: 0.02, color: "#5a3a20" });
   kit.use({ x, z: z + 1.3, r: 1.3, label: "Pick the campaign on the table", onUse });
 }
-function chest(kit, x, z) {
-  kit.box({ x, z, w: 1.2, d: 0.7, h: 0.55, color: "#4a2c18", solid: true });
-  lay(kit, { x, z, y: 0.55, r: 0.35, h: 1.2, sides: 10, color: "#4a2c18", rz: Math.PI / 2 });
-  for (const dx of [-0.42, 0.42]) kit.box({ x: x + dx, z, y: 0, w: 0.08, d: 0.72, h: 0.6, color: IRON, shadow: false });
-  kit.box({ x, z: z + 0.36, y: 0.38, w: 0.14, d: 0.03, h: 0.18, color: "#c89b3c", shadow: false });
+function chest(kit, part, x, z) {
+  kit.block({ x, z, w: 1.2, d: 0.7, h: 0.9 });
+  part({ x, z, w: 1.2, d: 0.7, h: 0.56, r: 0.04, color: "#5a3420" });
+  part(layX(x, 0.55, z, 0.34, 1.18, "#5a3420", { sides: 18 }));
+  for (const dx of [-0.42, 0.42]) {
+    part({ x: x + dx, z, w: 0.09, d: 0.74, h: 0.58, r: 0.02, color: IRON });
+    part(layX(x + dx, 0.55, z, 0.36, 0.09, IRON, { sides: 18 }));
+  }
+  part({ x, z: z + 0.36, y: 0.38, w: 0.16, d: 0.04, h: 0.2, r: 0.015, color: GOLD, matOpts: { metalness: 0.5, roughness: 0.45 } });
 }
-function barrel(kit, x, z) {
-  kit.cyl({ x, z, r: 0.42, h: 1.0, sides: 14, color: "#5a361c", solid: true });
-  for (const y of [0.15, 0.82]) kit.cyl({ x, z, y, r: 0.435, h: 0.05, sides: 14, color: "#2b241f" });
+function barrel(part, x, z) {
+  part({ shape: "lathe", x, z, sides: 18, color: "#6a4222", points: [[0.36, 0], [0.42, 0.25], [0.44, 0.5], [0.42, 0.75], [0.36, 1.0], [0, 1.0]] });
+  for (const [y, r] of [[0.12, 0.4], [0.82, 0.4], [0.46, 0.445]]) part({ shape: "cyl", x, z, y, r, h: 0.05, sides: 18, color: IRON });
 }
-
 // A token as a paper mini: a coloured base and a card with its picture (or icon, or initials) that turns to face you.
 function makeMini(THREE, t, size, imgOk) {
   const g = new THREE.Group();
@@ -1470,3 +1566,6 @@ function numberTexture(THREE, value, sides, kept) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+// Keep a mesh out of the light bake (it moves or changes). kit.live is the games-server helper (AceLive) in this
+// kit, so this sets the flag the bake reads (STYLE.md) directly.
+function markLive(o) { if (o) o.userData.live = true; return o; }
