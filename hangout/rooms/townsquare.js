@@ -76,18 +76,19 @@ export default {
     // chunky caps and battlements along the town wall (one merged model)
     const capParts = [];
     for (const [x, z, w, d] of [[0, -D / 2 - 0.2, W + 1, 0.7], [0, D / 2 + 0.2, W + 1, 0.7], [-W / 2 - 0.2, 0, 0.7, D + 1], [W / 2 + 0.2, 0, 0.7, D + 1]]) {
-      capParts.push({ w: w + 0.1, h: 0.24, d: d + 0.1, x, z, y: WALL_H, r: 0.06, color: "#8c8577" });
+      capParts.push({ w: w + 0.1, h: 0.24, d: d + 0.1, x, z, y: WALL_H, r: 0.012, color: "#8c8577" });
       const along = w > d, len = along ? w : d, n = Math.floor(len / 2.4);
       for (let k = 0; k < n; k++) {
         const o = -len / 2 + (k + 0.5) * (len / n);
         if (Math.abs(z - D / 2 - 0.2) < 0.01 && Math.abs(o) < 3.4) continue;     // leave the gate clear
-        capParts.push({ w: along ? 1.0 : 0.62, h: 0.5, d: along ? 0.62 : 1.0, x: along ? x + o : x, z: along ? z : z + o, y: WALL_H + 0.22, r: 0.06, color: "#9a9284" });
+        capParts.push({ w: along ? 1.0 : 0.62, h: 0.5, d: along ? 0.62 : 1.0, x: along ? x + o : x, z: along ? z : z + o, y: WALL_H + 0.22, r: 0.012, color: "#9a9284" });
       }
     }
     kit.model({ parts: capParts, shadow: false });
     const LAWN = EXPORT ? 190 : 420;              // (export) just past the forest, so the room doesn't spill into its neighbours
     const outside = new THREE.Mesh(new THREE.PlaneGeometry(LAWN, LAWN), new THREE.MeshStandardMaterial({ map: grass(THREE, 80), roughness: 1 }));
     outside.rotation.x = -Math.PI / 2; outside.position.y = -0.03; outside.receiveShadow = true;
+    liveObj(outside);                              // 420 m of lawn: not cut up and baked (no lamps out there)
     kit.add(outside);
     forest(kit, low ? 60 : mobile ? 90 : 150);
     if (!EXPORT) hills(kit);
@@ -134,6 +135,7 @@ export default {
     }));
     dome.renderOrder = -10;
     dome.userData.noShadow = true;
+    liveObj(dome);
     if (!EXPORT) kit.add(dome);
     const stars = starField(THREE, low ? 300 : 900);
     if (!EXPORT) kit.add(stars);
@@ -1109,6 +1111,7 @@ function hills(kit) {
   for (const [x, z, r, h] of spots) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat);
     m.scale.y = h / r; m.position.set(x, -0.5, z);
+    liveObj(m);
     kit.add(m);
   }
 }
