@@ -146,12 +146,25 @@ export default {
 
     // Live plates: who's inside each room
     let tick = 0;
-    kit.onFrame(dt => { tick += dt; if (tick > 1.5) { tick = 0; plates.forEach(p => p.redraw()); } });
+    // (only the plates whose count or name changed: redrawing all 14 canvases every 1.5 s re-sent every texture to the GPU)
+    const said = new Map();
+    kit.onFrame(dt => {
+      tick += dt; if (tick < 1.5) return; tick = 0;
+      plates.forEach(p => {
+        const key = p.info.open ? `${p.info.name}|${kit.engine.peopleIn(p.info.id).length}` : "free";
+        if (said.get(p) !== key) { said.set(p, key); p.redraw(); }
+      });
+    });
   },
 };
 
 // ---- Pieces ------------------------------------------------------------------------------------------------------------
 function namePlate(kit, p) {
+  const plate = namePlateBoard(kit, p);
+  plate.info = p;
+  return plate;
+}
+function namePlateBoard(kit, p) {
   // live: tells Roblox/Minecraft this plate is a door's "who's inside" count, so they can redraw it with their own people
   return kit.board({ w: 0.9, h: 1.2, x: p.x, y: 1.95, z: p.z, ry: p.ry, px: 300, live: p.open ? { hallway: "door", room: p.id, num: p.num } : undefined, draw(ctx, w, h) {
     const g = ctx.createLinearGradient(0, 0, 0, h);

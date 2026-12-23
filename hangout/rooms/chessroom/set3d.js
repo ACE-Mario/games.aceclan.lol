@@ -102,22 +102,43 @@ export function pieceKit(THREE, quality) {
   return { geo, mat };
 }
 
+/** Body + crenels / cross / beads / horse head of one piece type as ONE geometry (they share a material), made once.
+ *  A set was ~200 meshes; merged it's ~70, so the room's draw calls drop by about 280 with three tables up. */
+function wholePiece(THREE, K, type) {
+  K.whole = K.whole || {};
+  if (K.whole[type]) return K.whole[type];
+  const parts = [[K.geo[type], 0, 0, 0, 0]];
+  if (type === "n") parts.push([K.geo.head, 0, 0.03, 0, 0]);
+  if (type === "r") for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; parts.push([K.geo.crenel, Math.sin(a) * 0.255, 1.08, Math.cos(a) * 0.255, a]); }
+  if (type === "k") { parts.push([K.geo.crossV, 0, 1.55, 0, 0]); parts.push([K.geo.crossH, 0, 1.58, 0, 0]); }
+  if (type === "q") for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; parts.push([K.geo.bead, Math.sin(a) * 0.25, 1.37, Math.cos(a) * 0.25, 0]); }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const pos = [], nor = [];
+  for (const [geo, x, y, z, ry] of parts) {
+    const g = (geo.index ? geo.toNonIndexed() : geo.clone());
+    g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, ry), one));
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.computeBoundingSphere();
+  return (K.whole[type] = out);
+}
+
 /** One piece as a group, standing on y = 0, for a square of size s. */
 export function makePiece(THREE, K, type, color, s) {
   const g = new THREE.Group();
   const m = K.mat[color];
-  const add = (geo, mat, x = 0, y = 0, z = 0, ry = 0) => {
+  const add = (geo, mat, x = 0, y = 0, z = 0) => {
     const o = new THREE.Mesh(geo, mat);
-    o.position.set(x, y, z); o.rotation.y = ry;
+    o.position.set(x, y, z);
     o.castShadow = true; o.receiveShadow = true;
     g.add(o); return o;
   };
-  add(K.geo[type], m);
+  add(wholePiece(THREE, K, type), m);
   const felt = add(K.geo.felt, K.mat.felt, 0, 0.002, 0); felt.castShadow = false;
-  if (type === "n") add(K.geo.head, m, 0, 0.03, 0);
-  if (type === "r") for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(K.geo.crenel, m, Math.sin(a) * 0.255, 1.08, Math.cos(a) * 0.255, a); }
-  if (type === "k") { add(K.geo.crossV, m, 0, 1.55, 0); add(K.geo.crossH, m, 0, 1.58, 0); }
-  if (type === "q") for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(K.geo.bead, m, Math.sin(a) * 0.25, 1.37, Math.cos(a) * 0.25); }
   if (type === "b") { const sl = add(K.geo.slit, K.mat.slit[color], 0.05, 1.08, 0); sl.rotation.z = -0.55; sl.castShadow = false; }
   g.scale.setScalar(s);
   if (type === "n") g.rotation.y = color === "w" ? Math.PI / 2 : -Math.PI / 2;   // knights look side-on, so you see the horse
