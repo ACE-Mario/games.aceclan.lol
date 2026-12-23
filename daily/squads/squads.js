@@ -310,7 +310,7 @@
     const won = save.solved.length === 4;
     $("endTitle").textContent = won ? (save.mistakes === 0 ? "Perfect!" : "Solved!") : "Out of tries";
     $("endText").textContent = won ? `All four squads with ${save.mistakes} mistake${save.mistakes === 1 ? "" : "s"}.` : `You found ${save.solved.length} of 4. The rest are shown above.`;
-    $("nextIn").textContent = AceDay.untilNext();
+    AceDaily.countdown($("nextIn"));
     say("");
     if (boardShown) return;          // once: finish runs on every redraw after the game ends
     boardShown = true;

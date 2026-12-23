@@ -373,12 +373,13 @@
         </div>
         <p id="shareNote" class="muted small" aria-live="polite"></p>
         <div id="board"></div>
-        <p class="muted small">New maps in <b>${AceDay.untilNext()}</b>.</p>
+        <p class="muted small">New maps in <b id="nextIn"></b>.</p>
         <div id="more"></div>
       </div>`;
     countUp($("endTotal"), 0, total(track));
     setTimeout(() => { const t = $("endTotal"); if (t) t.textContent = total(track); }, 700);
     AceDaily.strip($("more"), "mappin");
+    AceDaily.countdown($("nextIn"));
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     // Clan leaderboard: VALORANT and League each have their own. Practice runs stay off it.
     if (D.practice) $("board").innerHTML = `<p class="muted small">Practice run: past puzzles don't go on the leaderboard.</p>`;
