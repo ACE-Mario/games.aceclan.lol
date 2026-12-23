@@ -479,12 +479,25 @@ class Relay(SeatedGame):
                 elif not text:
                     text, step["skipped"] = "???", True
                 step["text"] = text
+            if step.get("skipped") and not self._here(room, s, seat):
+                step["gone"] = True             # they've left: the next player is handed the step before this one
             s["steps"][c].append(step)
         s["k"] = k + 1
         if s["k"] >= s.get("len", s["n"]):
             self._start_show(room, s, now)
         else:
             self._start_step(room, s, now)
+
+    def _given(self, s, c, k, kind):
+        """What the player at step k of chain c works from: the latest step of the kind they need (a prompt or guess
+        to draw, a drawing to guess), passing over steps left blank by players who have gone. None = nothing usable."""
+        want_text = kind == "draw"
+        for st in reversed(s["steps"][c][:k]):
+            if st.get("gone"):
+                continue
+            if (st["kind"] != "draw") == want_text:
+                return st
+        return None
 
     def _start_show(self, room, s, now):
         s["phase"] = "show"
@@ -503,8 +516,12 @@ class Relay(SeatedGame):
     def _show_next(self, room, s, now):
         sh = s["show"]
         if not sh["end"]:
-            if sh["k"] + 1 < len(s["steps"][sh["c"]]):
-                sh["k"] += 1
+            steps = s["steps"][sh["c"]]
+            nxt = sh["k"] + 1
+            while nxt < len(steps) and steps[nxt].get("gone"):
+                nxt += 1                        # blank steps from players who left aren't worth a stop
+            if nxt < len(steps):
+                sh["k"] = nxt
             else:
                 sh["end"] = True
         elif sh["c"] + 1 < s["n"]:
@@ -516,7 +533,7 @@ class Relay(SeatedGame):
 
     def _chain_verdict(self, s, c):
         steps = s["steps"][c]
-        guesses = [st for st in steps[1:] if st["kind"] == "guess"]
+        guesses = [st for st in steps[1:] if st["kind"] == "guess" and not st.get("gone")]
         if not guesses:
             return {"result": "", "last": ""}
         return {"result": verdict(steps[0]["text"], guesses[-1]["text"]), "last": guesses[-1]["text"]}
@@ -727,7 +744,7 @@ class Relay(SeatedGame):
         for i, st in enumerate(s["steps"][c][:upto + 1]):
             row = {"i": i, "kind": st["kind"], "seat": st["seat"], "name": self._name(room, s, st["seat"]),
                    "hearts": len(st["hearts"]), "iHeart": me in st["hearts"],
-                   "skipped": bool(st.get("skipped")), "auto": bool(st.get("auto"))}
+                   "skipped": bool(st.get("skipped")), "auto": bool(st.get("auto")), "gone": bool(st.get("gone"))}
             if st["kind"] == "draw":
                 row["strokes"] = st["strokes"]
             else:
@@ -752,11 +769,14 @@ class Relay(SeatedGame):
                 c = self._chain(s, seat)
                 prev = s["steps"][c][s["k"] - 1] if s["k"] else None
                 task = {"chain": c, "done": s["done"][seat]}
+                given = self._given(s, c, s["k"], kind) if kind != "write" else None
+                task["passed"] = bool(prev and prev.get("gone") and given)
                 if kind == "draw":
-                    task["prompt"] = prev["text"]
+                    task["prompt"] = (given or prev)["text"]
                 elif kind == "guess":
-                    task["strokes"] = prev["strokes"]
-                    task["blank"] = bool(prev.get("skipped"))
+                    src = given or prev
+                    task["strokes"] = src["strokes"]
+                    task["blank"] = bool(src.get("skipped"))
                 if s["done"][seat] and kind != "draw":
                     task["text"] = s["drafts"][seat]["text"]
                 out["task"] = task

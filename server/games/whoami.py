@@ -136,6 +136,8 @@ def is_right(guess, card):
     return False
 
 
+GONE_SECONDS = 45              # an asker gone this long, with nobody else left to guess, is counted out
+
 class WhoAmI(SeatedGame):
     id = "whoami"
     spectate = False      # someone without a seat sees every card, so a spectator could tell people their own
@@ -515,6 +517,16 @@ class WhoAmI(SeatedGame):
                 # The asker has gone (closed the page): pass the turn on rather than wait, which with
                 # "No turn timer" would be for ever.
                 self._log(s, f"{self.seat_name(room, s, s['turn'])} isn't here, so their turn is skipped.", "neutral")
+                self._next(room, s)
+                return True
+            left_at = (room.players.get(asker) or {}).get("left_at", 0)
+            if not self.present(room, asker) and left_at and now - left_at > GONE_SECONDS \
+                    and any(self.present(room, q) for q in s["seats"] if q != asker):
+                # Nobody else is still guessing, and the asker has been gone a while: with "No turn timer" the room
+                # would wait for ever, so their card is shown and the game carries on (or ends) without them.
+                card = self._card(s, s["turn"])
+                self._log(s, f"{self.seat_name(room, s, s['turn'])} has left. They were {card['name']}.", "neutral")
+                self._retire(s, s["turn"], "left")
                 self._next(room, s)
                 return True
             if s["until"] and now >= s["until"]:

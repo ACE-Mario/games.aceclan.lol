@@ -38,7 +38,7 @@
         const c = p.cards[j];
         return `<i class="${c && c.solved ? "ok" : j < p.idx ? "miss" : j === p.idx && !p.done ? "now" : ""}"></i>`;
       }).join("")}</div>` : "";
-      const tag = p.done ? (p.out === "solved" ? "Got it!" : p.out === "turns" ? "Out of turns" : "Gave up") : "";
+      const tag = p.done ? (p.out === "solved" ? "Got it!" : p.out === "turns" ? "Out of turns" : p.out === "left" ? "Left" : "Gave up") : "";
       return `<div class="wa-head${asking ? " asking" : ""}${mine ? " me" : ""}${p.done ? " done" : ""}${seat.online ? "" : " away"}" style="--av:${FX.color(i)}">
         ${note(card, mine && !p.done)}
         <div class="wa-face">${esc((seat.name || "?").trim()[0] || "?").toUpperCase()}${ans ? `<span class="wa-said ${ans}">${LABEL[ans]}</span>` : waiting ? `<span class="wa-said wait">…</span>` : ""}</div>

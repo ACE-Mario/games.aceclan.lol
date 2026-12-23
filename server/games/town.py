@@ -163,8 +163,16 @@ class Town(SeatedGame):
                 out[t] = out.get(t, 0) + self._weight(s, v)
         return out
 
-    def _majority(self, s):
-        total = sum(self._weight(s, i) for i in self._living(s))
+    def _voters(self, room, s):
+        """Living players who can vote now: someone who has left (past the reload grace) doesn't hold the day up."""
+        living = self._living(s)
+        if room is None:
+            return living
+        here = [i for i in living if self.present(room, s["seats"][i])]
+        return here or living
+
+    def _majority(self, s, room=None):
+        total = sum(self._weight(s, i) for i in self._voters(room, s))
         return total // 2 + 1
 
     def _set(self, s, phase, seconds, now):
@@ -492,7 +500,7 @@ class Town(SeatedGame):
         s["dayLeft"] = s["dayLen"]
         self._set(s, "day", s["dayLen"], now)
         self._log(s, f"Day {s['day']}. Talk it out, and vote to put someone on trial.", "day")
-        self._say(s, "town", f"Day {s['day']} begins. {self._majority(s)} votes put someone on trial.", "day")
+        self._say(s, "town", f"Day {s['day']} begins. {self._majority(s, room)} votes put someone on trial.", "day")
 
     def _resume_day(self, room, s, now):
         s["votes"], s["accused"] = {}, None
@@ -505,10 +513,11 @@ class Town(SeatedGame):
 
     def _count_votes(self, room, s, now):
         """Day votes: a majority on one player puts them on trial; a majority to skip ends the day."""
-        need = self._majority(s)
+        need = self._majority(s, room)
+        voters = set(self._voters(room, s))
         tally = {}
         for seat, t in s["votes"].items():
-            if s["alive"][seat]:
+            if seat in voters:
                 tally[t] = tally.get(t, 0) + self._weight(s, seat)
         for t, c in tally.items():
             if c >= need:
@@ -608,8 +617,10 @@ class Town(SeatedGame):
                 s["until"] = min(s["until"], now + 4)
                 s["shorted"] = True
                 changed = True
+        if s["phase"] == "day" and s["votes"] and self._count_votes(room, s, now):
+            return True                         # someone left and the votes already cast are now a majority
         if s["phase"] == "judgement":
-            voters = [i for i in self._living(s) if i != s["accused"]]
+            voters = [i for i in self._voters(room, s) if i != s["accused"]]
             if voters and all(v in s["judge"] for v in voters) and s["until"] - now > 2:
                 s["until"] = now + 2
                 changed = True
@@ -1241,7 +1252,7 @@ class Town(SeatedGame):
             "myVote": s["votes"].get(me) if me is not None and ph == "day" else None,
             "myJudge": s["judge"].get(me) if me is not None else None,
             "judged": len(s["judge"]) if ph == "judgement" else 0,
-            "need": self._majority(s), "skipVotes": tally.get("skip", 0),
+            "need": self._majority(s, room), "skipVotes": tally.get("skip", 0),
             "accused": s["accused"], "lastJudge": s["lastJudge"] if ph == "verdict" else None,
             "trials": s["trials"], "maxTrials": MAX_TRIALS, "hunter": hunter,
             "notes": s["notes"][me] if me is not None else [], "will": s["will"][me] if me is not None else "",
