@@ -92,7 +92,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   (`?level=&role=&at=c,r&yaw=`), `ui/` the interface (`settings.js` one settings store + "senseless-settings" event,
   `input.js` key rebinding translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start
   gate onboarding, loading, level intro and clear, results; `guide.js` role guides + who-can-reach-whom map,
-  `icons.js` role icons, `ui.css`), `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
+  `icons.js` role icons, `ui.css`), `sounds.js` sound engine (3D, walls, reverb, mix volumes) + `audio/` (CC0 Kenney recordings sheet, ambience, generated music, `demo.html` sound board; `audio/README.md`), `voice.js` proximity WebRTC voice with the role cuts (walls
   muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
   the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:

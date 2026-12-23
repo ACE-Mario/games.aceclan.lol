@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACE Senseless sound board</title>
+<style>
+  body { background: #15130f; color: #eee3cf; font: 15px/1.4 system-ui, sans-serif; margin: 0; padding: 18px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } p { color: #b9ad97; margin: 0 0 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 16px; }
+  button { background: #2a251d; color: #eee3cf; border: 1px solid #4a4133; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  button:hover { background: #3a3326; } button.on { background: #6b4f1d; border-color: #c89236; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: #c89236; margin: 14px 0 2px; }
+  label { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; }
+  #pad { width: 260px; height: 260px; background: #201c16; border: 1px solid #4a4133; border-radius: 8px; position: relative; cursor: crosshair; }
+  #pad i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #c89236; }
+  #pad b { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: #eee3cf; }
+  #pad b::after { content: ""; position: absolute; left: 4px; top: -10px; border: 2px solid transparent; border-bottom: 8px solid #eee3cf; }
+</style>
+</head>
+<body>
+<h1>ACE Senseless sound board</h1>
+<p>Every sound in the game. Click Start, then a sound. Click the square to move where the sound comes from (you're in the
+middle, facing up; 1 square = 2 m). Headphones make the 3D placement much clearer.</p>
+<button id="go">Start sound</button>
+<h2>Place and mix</h2>
+<div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
+  <div id="pad"><b></b><i id="dot"></i></div>
+  <div>
+    <div><label><input type="checkbox" id="pos" checked> 3D (off = in your head)</label></div>
+    <div><label><input type="checkbox" id="wall"> Behind a wall</label></div>
+    <div id="mix" style="margin-top:8px"></div>
+  </div>
+</div>
+<h2>Places (room tone, far-off noises, music, reverb)</h2>
+<div class="row" id="places"></div>
+<div id="groups"></div>
+<script type="module">
+import { makeSounds, SOUNDS, MIX_DEFAULTS } from "../sounds.js?v=20261223s";
+
+const GROUPS = {
+  "Footsteps": ["step", "step:grass", "step:wood", "step_grate", "step_water"],
+  "Doors and machines": ["door_open", "door_close", "bridge", "lever", "button", "plate_on", "plate_off", "dial_tick", "crate", "lights_off", "lights_on", "beam_on", "beam_off"],
+  "Puzzles": ["keypad_ok", "keypad_bad", "tone:circle", "tone:triangle", "tone:square", "tone:star", "tone:moon", "tone:wave", "tone:3", "near"],
+  "People": ["clap", "knock", "knock3", "tap", "stomp", "snap", "nudge", "lead", "ping", "bump"],
+  "Trouble": ["fall", "zap", "alarm"],
+  "Music stingers": ["level_start", "checkpoint", "level_done"],
+  "Far-off (ambience)": Object.keys(SOUNDS).filter(k => k.startsWith("far_")),
+  "Loops (click again to stop)": ["loop:hum_machine", "loop:beam_hum", "loop:exit_hum", "loop:drip", "loop:water_lap", "loop:wind", "loop:computer", "loop:alarm"],
+  "Menus": ["ui:hover", "ui:click", "ui:back", "ui:open", "ui:close", "ui:toggle", "ui:select", "ui:confirm", "ui:error", "ui:tick", "ui:join", "ui:leave"],
+};
+const PLACES = ["works", "vault", "garden", "deep"];
+const LEVEL = { map: ["####################", "#..................#", "#....~~~...........#", "#....~~~.....==....#", "#............==....#", "#..................#", "####################"] };
+
+let pos = [6, 1.2, -4], wall = false;
+const snd = makeSounds({ occlusion: () => wall ? { gain: 0.3, cutoff: 700 } : { gain: 1, cutoff: 20000 } });
+window.snd = snd;
+const $ = s => document.querySelector(s);
+const pad = $("#pad"), dot = $("#dot");
+function drawDot() { dot.style.left = (130 + pos[0] * 6.5) + "px"; dot.style.top = (130 + pos[2] * 6.5) + "px"; }
+drawDot();
+pad.addEventListener("click", e => { const r = pad.getBoundingClientRect(); pos = [(e.clientX - r.left - 130) / 6.5, 1.2, (e.clientY - r.top - 130) / 6.5]; drawDot(); });
+$("#wall").addEventListener("change", e => { wall = e.target.checked; });
+
+$("#go").addEventListener("click", async () => { await snd.start(); snd.listener(0, 0, 0); $("#go").textContent = "Sound is on"; });
+
+const mixEl = $("#mix");
+for (const k of Object.keys(MIX_DEFAULTS)) {
+  const l = document.createElement("label");
+  l.innerHTML = `${k} <input type="range" min="0" max="1" step="0.05" value="${snd.getMix()[k]}">`;
+  l.querySelector("input").addEventListener("input", e => snd.setMix({ [k]: +e.target.value }));
+  mixEl.appendChild(l); mixEl.appendChild(document.createElement("br"));
+}
+
+let place = null;
+const placesEl = $("#places");
+for (const p of PLACES) {
+  const b = document.createElement("button"); b.textContent = p;
+  b.addEventListener("click", () => {
+    if (place) { place.stop(); place.b.classList.remove("on"); if (place.p === p) { place = null; return; } }
+    place = { p, b, stop: snd.loop("ambience", null, { palette: p, level: LEVEL }) }; b.classList.add("on");
+  });
+  placesEl.appendChild(b);
+}
+
+const loops = new Map();
+function fire(name, b) {
+  const at = $("#pos").checked ? pos : null;
+  if (name.startsWith("ui:")) return snd.ui(name.slice(3));
+  if (name.startsWith("loop:")) {
+    const n = name.slice(5);
+    if (loops.has(n)) { loops.get(n)(); loops.delete(n); b.classList.remove("on"); return; }
+    loops.set(n, snd.loop(n, at || [0, 1, -2], { range: 14 })); b.classList.add("on"); return;
+  }
+  if (name === "knock3") { [0, 250, 500].forEach(ms => setTimeout(() => snd.play("knock", at, { range: 20 }), ms)); return; }
+  if (name.startsWith("step:")) return snd.play("step", at, { surface: name.slice(5), volume: 0.6, range: 10 });
+  if (name === "bridge") return snd.play("door_open", at, { label: "bridge slides out", range: 20 });
+  snd.play(name, ["level_start", "checkpoint", "level_done"].includes(name) ? null : at, { range: 24 });
+}
+const groupsEl = $("#groups");
+for (const [g, names] of Object.entries(GROUPS)) {
+  const h = document.createElement("h2"); h.textContent = g; groupsEl.appendChild(h);
+  const row = document.createElement("div"); row.className = "row";
+  for (const n of names) { const b = document.createElement("button"); b.textContent = n; b.dataset.sound = n; b.addEventListener("click", () => fire(n, b)); row.appendChild(b); }
+  groupsEl.appendChild(row);
+}
+window.fire = fire;
+</script>
+</body>
+</html>
