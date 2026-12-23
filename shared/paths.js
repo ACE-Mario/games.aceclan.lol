@@ -5,7 +5,7 @@
 (function () {
   var CATS = {
     "daily": ["acedle", "squads", "mappin", "crossword", "voices"],
-    "party": ["sketch", "relay", "town", "case", "bomb", "whoami", "dub", "agents", "kaboom", "context", "senseless"],
+    "party": ["sketch", "relay", "town", "case", "bomb", "whoami", "dub", "agents", "kaboom", "context", "senseless", "court"],
     "gameshows": ["summit", "spin", "bigboard", "hunted", "trivia", "punchline", "longshot", "spotlight", "civics", "aussie"],
     "cards-and-boards": ["casino", "poker", "canasta", "snakes", "crown", "dice", "cryptic", "landlord"],
     "together": ["board", "bingo", "dnd"],
