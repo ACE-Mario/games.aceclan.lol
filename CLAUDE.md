@@ -84,7 +84,10 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
   hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
   camera, HUD, keypad/dial panels, role rules on the page), `world.js` level -> three.js meshes + the blind's echo
-  shader, `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
+  shader, `ui/` the interface (`settings.js` one settings store + "senseless-settings" event, `input.js` key rebinding
+  translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start gate onboarding, loading, level
+  intro and clear, results; `guide.js` role guides + who-can-reach-whom map, `icons.js` role icons, `ui.css`),
+  `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
   muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
   the Kenney characters, pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
