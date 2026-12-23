@@ -172,9 +172,9 @@ namespace AceBlueprints.App
             var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, WrapContents = false, BackColor = Theme.Card, Padding = new Padding(0, 10, 0, 0) };
             actions.Controls.Add(new FlatButton("Share", Glyph.Share, BtnStyle.Primary, async (s, e) => await ShareSelected(), "Put it on map.aceclan.lol/blueprints") { Margin = new Padding(0, 0, 6, 0) });
             actions.Controls.Add(new FlatButton("Copy to world…", Glyph.Move, BtnStyle.Ghost, (s, e) => CopySelectedTo(null)) { Margin = new Padding(0, 2, 6, 0) });
-            actions.Controls.Add(new FlatButton("Rename", Glyph.Rename, BtnStyle.Ghost, (s, e) => RenameBlueprint()) { Margin = new Padding(0, 2, 6, 0) });
-            actions.Controls.Add(new FlatButton("Delete", Glyph.Delete, BtnStyle.Danger, (s, e) => DeleteBlueprints()) { Margin = new Padding(0, 2, 0, 0) });
-            actions.Controls.Add(new FlatButton("Big 3D view", Glyph.Open, BtnStyle.Icon, (s, e) => BigView()) { Margin = new Padding(6, 2, 0, 0) });
+            actions.Controls.Add(new FlatButton("Rename (F2)", Glyph.Rename, BtnStyle.Icon, (s, e) => RenameBlueprint()) { Margin = new Padding(0, 2, 2, 0) });
+            actions.Controls.Add(new FlatButton("Big 3D view", Glyph.Open, BtnStyle.Icon, (s, e) => BigView()) { Margin = new Padding(0, 2, 2, 0) });
+            actions.Controls.Add(new FlatButton("Delete (Del)", Glyph.Delete, BtnStyle.Icon, (s, e) => DeleteBlueprints()) { Margin = new Padding(0, 2, 0, 0) });
             rightSplit.Panel2.Controls.Add(details);
             rightSplit.Panel2.Controls.Add(actions);
             detailCard.Controls.Add(rightSplit);

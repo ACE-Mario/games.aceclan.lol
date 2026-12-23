@@ -98,7 +98,14 @@
       const t = o.transform.translation || { x: 0, y: 0, z: 0 }, q = o.transform.rotation;
       const spline = prop(o, "mSplineData");
       if (spline && Array.isArray(spline.values)) {
-        const pts = spline.values.map((v) => { const L = v.properties && v.properties.Location && v.properties.Location.value; return L ? place(q, t, L) : null; }).filter(Boolean);
+        // location + arrive/leave tangents (turned with the part), so curves come out as built
+        const O = { x: 0, y: 0, z: 0 };
+        const pts = spline.values.map((v) => {
+          const P = v.properties || {}, L = P.Location && P.Location.value;
+          if (!L) return null;
+          const A = P.ArriveTangent && P.ArriveTangent.value, Lv = P.LeaveTangent && P.LeaveTangent.value;
+          return A && Lv ? [...place(q, t, L), ...place(q, O, A), ...place(q, O, Lv)] : place(q, t, L);
+        }).filter(Boolean);
         if (pts.length > 1) (/Pipe/.test(c) ? pipes : belts).push({ cls: c, mk: +(/Mk(\d)/.exec(c) || [0, 1])[1], rate: BELT[c] || 0, pts });
         return;
       }

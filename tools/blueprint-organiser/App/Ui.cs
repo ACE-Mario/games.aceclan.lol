@@ -507,8 +507,8 @@ namespace AceBlueprints.App
                 TextRenderer.DrawText(g, doc.Footer ?? "", Theme.Body, new Rectangle(20, cy + 76, w - 40, 90), Theme.Soft, Wrap | TextFormatFlags.HorizontalCenter);
                 contentH = 0; return;
             }
-            g.TranslateTransform(0, -scroll);
-            int y = 2;
+            // TextRenderer ignores Graphics transforms, so scrolling is done by starting higher up
+            int y = 2 - scroll;
             if (!string.IsNullOrEmpty(doc.Kicker)) { TextRenderer.DrawText(g, doc.Kicker, Theme.Caps, new Point(0, y), Theme.Accent, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix); y += 18; }
             var th = TextRenderer.MeasureText(g, doc.Title, Theme.Title, new Size(w, 0), Wrap).Height;
             TextRenderer.DrawText(g, doc.Title, Theme.Title, new Rectangle(0, y, w, th), Theme.Text, Wrap);
@@ -578,8 +578,7 @@ namespace AceBlueprints.App
                 TextRenderer.DrawText(g, doc.Footer, Theme.Small, new Rectangle(0, y, w, fh), Theme.Faint, Wrap);
                 y += fh + 6;
             }
-            g.ResetTransform();
-            int old = contentH; contentH = y;
+            int old = contentH; contentH = y + scroll;
             if (scroll > Max) { scroll = Max; Invalidate(); }
             else if (old != contentH) Invalidate(new Rectangle(Width - 8, 0, 8, Height));
             var tb = Thumb();
