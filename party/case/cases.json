@@ -690,7 +690,7 @@
       "difficulty": 2,
       "minutes": 25,
       "colour": "#d9a05b",
-      "tagline": "A sealed escape room, five players inside, and a brass astrolabe walks out of the workshop.",
+      "tagline": "Five players locked in an escape room, and a brass astrolabe walks out.",
       "setting": "The Clockwork Vault escape rooms · Saturday, 19:00 to 20:00",
       "intro": "The Clockwork Vault opens its new room, The Astronomer, on Monday. Its centrepiece is a 200-year-old brass astrolabe on loan from a collector, worth about £4,000. On Saturday evening the prop builder left it in the back workshop on a freshly painted mount. While a birthday group of five played The Vault next door, someone took it. The owner found the empty mount at 19:50. Nobody had left the building by then.",
       "question": "Who took the astrolabe, how did they get to the workshop, and why?",
@@ -817,6 +817,74 @@
         {"text": "Why: Mara left Wes off the Coast Cup team on Friday, and that night he told a friend 'let's see how the clan likes her when she quits'. Jonah doesn't even want to be captain.", "cards": ["g7", "g8", "g13"]}
       ],
       "story": "On Friday Mara named her five for the Coast Cup, and Wes, a month in, wasn't one of them. He stewed on it all Saturday. At two in the morning he drafted the message on his phone, crept down to the lounge, and sat at Mara's PC, left on and logged in for the patch. Out of habit he dragged the mouse to the left, typed the message into the clan chat as Mara, slid the mouse back and went to bed. He didn't think about the stream running behind Effie, or the cap he'd worn all weekend."
+    },
+    {
+      "id": "quiz",
+      "no": 11,
+      "title": "The Jackpot Round",
+      "difficulty": 3,
+      "minutes": 30,
+      "colour": "#e07a5f",
+      "tagline": "Nine weeks nobody won it. Then a perfect ten, typo and all.",
+      "setting": "The Fox & Fiddle · Thursday pub quiz · jackpot round, 21:15",
+      "intro": "The Fox & Fiddle's jackpot round is ten fiendish questions, and in nine weeks nobody has got all ten. The rollover had reached £500. On Thursday the team Les Quizerables handed in a perfect sheet. When Nora the quizmaster marked it, one of their answers made her go pale. Someone on that team had the answers before the round started.",
+      "question": "Who got hold of the answers, how did they do it, and why?",
+      "suspects": [
+        {"id": "nora", "name": "Nora Blake", "role": "Quizmaster", "about": "Writes the jackpot round and keeps the only answer sheet. The landlord cut her fee last month."},
+        {"id": "felix", "name": "Felix Hart", "role": "Landlord", "about": "Pays the jackpot out of the pub's takings. Keen to get the quiz in the local paper."},
+        {"id": "gemma", "name": "Gemma Rowe", "role": "Bar staff", "about": "On the bar from six. Friends with half the quiz teams."},
+        {"id": "leon", "name": "Leon Fisk", "role": "Les Quizerables", "about": "The team's sport and history man. Likes a flutter."},
+        {"id": "martha", "name": "Martha Quill", "role": "Les Quizerables captain", "about": "Paid the team in. Has been short of money since her van broke down."},
+        {"id": "sol", "name": "Sol Brennan", "role": "Captain, The Usual Suspects", "about": "The rival team. Has always said the jackpot round is rigged."}
+      ],
+      "how": [
+        {"id": "reprint", "text": "Reprinted the answer sheet from the bar till"},
+        {"id": "bag", "text": "Photographed the sheet in the quizmaster's bag"},
+        {"id": "website", "text": "Got the questions and answers from the quiz company's website"},
+        {"id": "phone", "text": "Looked the answers up on a phone during the round"},
+        {"id": "envelope", "text": "Steamed open the sealed answer envelope"}
+      ],
+      "why": [
+        {"id": "bet", "text": "To win a bet on the jackpot"},
+        {"id": "debt", "text": "To pay for a van repair with the jackpot"},
+        {"id": "scrap", "text": "To prove the round was rigged and get it scrapped"},
+        {"id": "paper", "text": "To get the quiz in the local paper"},
+        {"id": "fee", "text": "To get back at the landlord for cutting a fee"}
+      ],
+      "answer": {"who": "leon", "how": "reprint", "why": "bet"},
+      "cards": [
+        {"id": "q1", "public": true, "type": "report", "title": "Quizmaster's report", "by": "Nora Blake, 22:10", "fields": [["Jackpot round", "10 questions, 21:15 to 21:25. Phones go in the bucket on the bar for the whole round."], ["Les Quizerables", "10 out of 10. Q7 answered '1606'."], ["The problem", "The right answer to Q7 is 1066. My own answer sheet says 1606: I typed it wrong on Wednesday. Nobody could get 1606 except from my sheet."]], "foot": "Jackpot not paid out. Felix is holding the £500."},
+        {"id": "q2", "public": true, "type": "doc", "title": "How the jackpot round is made", "heading": "Nora's routine", "text": "Wednesday: I write the ten questions myself and type the answers on the pub's back office computer.\nI print one copy, check it, and seal it in an envelope that stays in my bag until I mark the sheets.\nThe office printer is shared with the bar till, which can print receipts and reprint recent jobs."},
+        {"id": "q3", "key": true, "type": "log", "title": "Office printer: job history", "cols": ["Time", "Document", "Sent from"], "rows": [["Wed 16:02", "jackpot_answers.docx (1 copy)", "OFFICE-PC (Nora)"], ["Thu 18:12", "Till receipt", "BAR-TILL"], ["Thu 18:47", "jackpot_answers.docx (REPRINT, 1 copy)", "BAR-TILL"], ["Thu 19:30", "Till receipt", "BAR-TILL"]], "foot": "The till's 'Recent prints' menu can reprint any job from the last 48 hours."},
+        {"id": "q4", "key": true, "type": "log", "title": "Bar till: who was signed in", "cols": ["Time", "Login", "Event"], "rows": [["18:00", "GEM", "Signed in"], ["18:39", "GEM", "Last sale (2 pints)"], ["18:47", "GEM", "Recent prints menu, Reprint"], ["18:58", "GEM", "Next sale"]], "foot": "Staff are meant to sign out when they leave the till. Nobody signed out between 18:00 and 23:00."},
+        {"id": "q5", "key": true, "type": "cctv", "title": "Bar camera", "cam": "CAM 2 · BEHIND THE BAR", "time": "18:46:40 to 18:50:30", "text": "18:46: the bar is empty of staff. A man in a red checked shirt leans over the end of the bar and taps at the till screen for about thirty seconds. 18:48: he walks down the staff corridor towards the back office. 18:50: he comes back, tucking a folded sheet of paper into his shirt pocket, and goes to the quiz tables."},
+        {"id": "q6", "key": true, "type": "photo", "title": "Photo: Les Quizerables", "caption": "Posted on the pub's page, Thu 20:15 · 'Halfway leaders!'", "text": "The four of them at their table, pints up. Martha in a yellow jumper, Leon in a red checked shirt with something white in the top pocket, and the two others, Ana and Raf, in team T-shirts."},
+        {"id": "q7", "key": true, "type": "cctv", "title": "Smoking shelter camera", "cam": "CAM 5 · BEER GARDEN SHELTER", "time": "18:40 to 18:53", "text": "Gemma, in her black Fox & Fiddle polo, comes out at 18:40, smokes, scrolls her phone and chats with a delivery driver. She goes back in at 18:53."},
+        {"id": "q8", "key": true, "type": "texts", "title": "Texts: Leon and Sol", "between": "Leon Fisk and Sol Brennan", "msgs": [["Sol", "Mon 21:10", "£300 says your lot never win that jackpot. Nobody does."], ["Leon", "Mon 21:12", "You're on. Before Christmas."], ["Sol", "Wed 22:40", "Two weeks left Leon. Get my £300 ready"], ["Leon", "Wed 22:44", "Double or nothing? £600. We win it this Thursday."], ["Sol", "Wed 22:45", "Deal. Easiest money I'll ever make."]]},
+        {"id": "q9", "key": true, "type": "log", "title": "Beer line system", "cols": ["Time", "Line", "Event"], "rows": [["18:41", "Line 3 (Fiddler's Gold)", "Keg empty"], ["18:52", "Line 3 (Fiddler's Gold)", "New keg connected in the cellar"]], "foot": "Kegs can only be changed by hand in the cellar, two floors below the bar."},
+        {"id": "q10", "type": "statement", "title": "Statement: Felix Hart", "who": "Felix Hart", "role": "Landlord", "text": "Line 3 ran dry about twenty to seven, so I was down the cellar changing the keg. Took me ten minutes, it always sticks. And yes, I wear checked shirts, I own about nine. Mine was blue on Thursday."},
+        {"id": "q11", "type": "email", "title": "Email: the local paper", "from": "Jo Lister, Oakham Gazette", "to": "Felix Hart", "subject": "Your quiz jackpot", "time": "Tuesday 11:05", "text": "Felix, we'd love to run a piece when somebody finally wins your jackpot. Let me know when it happens and we'll send a photographer."},
+        {"id": "q12", "type": "statement", "title": "Statement: Nora Blake", "who": "Nora Blake", "role": "Quizmaster", "text": "The envelope was in my bag at my feet all night, and it was still sealed when I opened it to mark the sheets at half nine. I don't use a laptop, I read off paper. Am I cross with Felix about my fee? Of course. But I'd never rig my own round."},
+        {"id": "q13", "type": "photo", "title": "Photo: the answer envelope", "caption": "Taken by Nora when she opened it, 21:30", "text": "A brown envelope, Nora's signature across the flap and over the tape. The tape and the signature are unbroken until Nora's own cut along the top."},
+        {"id": "q14", "type": "texts", "title": "Texts: Martha and her brother", "between": "Martha Quill and Dan", "msgs": [["Dan", "Wed 19:00", "Garage says the van's £640"], ["Martha", "Wed 19:05", "I can't do that till payday. Can you lend it?"], ["Dan", "Wed 19:20", "Yeah ok, pay me back in Jan"]]},
+        {"id": "q15", "type": "report", "title": "Quiz sign-up sheet", "by": "Nora Blake", "fields": [["18:45", "Les Quizerables (4), paid by Martha"], ["18:50", "Brain Drain (5)"], ["19:05", "The Usual Suspects (5), paid by Sol"], ["Note", "I sign every team in at my table by the stage. Martha stood and chatted with me from about 18:44 to 18:51. Sol came in at 19:05, straight from work in his hi-vis."]]},
+        {"id": "q16", "type": "doc", "title": "QuizPack: the quiz company", "heading": "How QuizPack works", "text": "The Fox & Fiddle buys rounds 1 to 6 from QuizPack, downloaded by the quizmaster on Thursday afternoon.\nThe jackpot round is NOT from QuizPack. It's written by the quizmaster and never leaves the pub."},
+        {"id": "q17", "type": "statement", "title": "Statement: Sol Brennan", "who": "Sol Brennan", "role": "Captain, The Usual Suspects", "text": "I've said for months that round's impossible, and now look. I didn't get here till five past seven, check the sheet. If anyone fixed it, it wasn't me, I had money on them losing."}
+      ],
+      "leads": [
+        {"id": "ql1", "title": "Search Les Quizerables' table", "card": {"id": "ql1c", "type": "report", "title": "Under the beer mats", "by": "Felix Hart, 22:30", "fields": [["Found", "Under Leon's beer mat: a folded A4 printout of the jackpot answers"], ["Q7", "1606"], ["Printer stamp", "Printed Thu 18:47, BAR-TILL"]]}},
+        {"id": "ql2", "title": "Ask Gemma about the till", "card": {"id": "ql2c", "type": "statement", "title": "Statement: Gemma Rowe", "who": "Gemma Rowe", "role": "Bar staff", "text": "I never sign out, nobody does, it takes forever to sign back in. I was out the back from twenty to seven till about seven minutes to. Leon asked me a few weeks ago how the till does reprints. I thought he wanted a receipt for his expenses."}},
+        {"id": "ql3", "title": "Ask Ana and Raf from the team", "card": {"id": "ql3c", "type": "statement", "title": "Statement: Ana Patel", "who": "Ana Patel", "role": "Les Quizerables", "text": "Leon did the jackpot round on his own. He said he was 'feeling lucky' and wrote the whole thing in about two minutes. We thought he was showing off. Martha was furious when she found out."}}
+      ],
+      "steps": [
+        {"text": "Les Quizerables wrote Nora's typo, 1606, so the leak came from Nora's own typed sheet. Not from QuizPack (the jackpot round isn't theirs) and not from a phone (phones were in the bucket, and a search gives 1066).", "cards": ["q1", "q16"]},
+        {"text": "Nora's envelope was still sealed and signed when she opened it, and she has no laptop. But the till can reprint recent jobs, and at 18:47 it reprinted jackpot_answers.docx.", "cards": ["q12", "q13", "q2", "q3"]},
+        {"text": "Gemma's login was still signed in, but Gemma was out in the smoking shelter from 18:40 to 18:53.", "cards": ["q4", "q7"]},
+        {"text": "The bar camera shows a man in a red checked shirt at the till at 18:46 and back from the office at 18:50 with a folded sheet. Felix was changing a keg two floors down until 18:52 (in blue), and Sol arrived at 19:05.", "cards": ["q5", "q9", "q10", "q17", "q15"]},
+        {"text": "The team photo puts Leon in a red checked shirt with paper in his top pocket. Martha was in yellow, signing the team in at Nora's table the whole time.", "cards": ["q6", "q15"]},
+        {"text": "Why: on Wednesday night Leon made it double or nothing, £600 with Sol, that they'd win the jackpot 'this Thursday'. Martha's van was already sorted by her brother, Felix's newspaper had nothing to do with it, and Nora never touched the sheet.", "cards": ["q8", "q14", "q11"]}
+      ],
+      "story": "Leon Fisk had bet Sol Brennan £300 that Les Quizerables would win the jackpot before Christmas, and on Wednesday night, with time running out, he made it double or nothing. He'd already asked Gemma how the till did reprints. On Thursday, while Martha signed the team in and Gemma was out for a smoke, he leaned over the bar, used Gemma's signed-in login to reprint Nora's answer sheet, collected it from the office printer and tucked it in his shirt pocket. In the jackpot round he wrote out all ten in two minutes, including Nora's typo."
     }
   ]
 }
