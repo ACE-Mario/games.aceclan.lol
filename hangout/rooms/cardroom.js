@@ -178,10 +178,9 @@ export default {
         const facing = Math.atan2(-sp.nx, -sp.nz);
         const cg = new THREE.Group();
         cg.position.set(cx, 0, cz); cg.rotation.y = facing;
-        const ca = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; cg.add(o); return o; };
-        ca(kit.pk.rbox(0.52, 0.1, 0.5, 0.035), chairMat, 0, 0.44, 0);
-        ca(kit.pk.rbox(0.52, 0.56, 0.09, 0.035), chairMat, 0, 0.77, -0.22);
-        for (const lx of [-0.21, 0.21]) for (const lz of [-0.2, 0.2]) ca(new THREE.CylinderGeometry(0.03, 0.025, 0.4, 10), wood, lx, 0.2, lz);
+        const ca = (parts, m) => { const o = new THREE.Mesh(kit.pk.merge(parts), m); o.castShadow = o.receiveShadow = true; cg.add(o); return o; };
+        ca([[kit.pk.rbox(0.52, 0.1, 0.5, 0.035), kit.pk.T(0, 0.44, 0)], [kit.pk.rbox(0.52, 0.56, 0.09, 0.035), kit.pk.T(0, 0.77, -0.22)]], chairMat);
+        ca([-0.21, 0.21].flatMap(lx => [-0.2, 0.2].map(lz => [new THREE.CylinderGeometry(0.03, 0.025, 0.4, 10), kit.pk.T(lx, 0.2, lz)])), wood);
         kit.add(cg);
         const use = kit.seat({ x: cx, z: cz, h: 0.49, facing, mesh: cg, r: 0.95, label: "Sit down", onUse: () => chairUse(T, i) });
         return { x: cx, z: cz, facing, use, sp };
