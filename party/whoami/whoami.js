@@ -19,7 +19,9 @@
     if (!card.name) {
       return `<div class="wa-note back" style="--c:${esc(c)}"><b>?</b>${card.pack ? `<small>${esc(card.pack)}</small>` : ""}${mine ? "<em>Who am I?</em>" : ""}</div>`;
     }
-    return `<div class="wa-note${card.solved ? " solved" : ""}" style="--c:${esc(c)}"><small>${esc(card.pack || "")}</small><b>${esc(card.name)}</b></div>`;
+    const longest = Math.max(...String(card.name).split(/\s+/).map(w => w.length));
+    const fit = longest >= 11 ? " xlong" : longest >= 8 ? " long" : "";   // long words shrink instead of breaking mid-word
+    return `<div class="wa-note${card.solved ? " solved" : ""}${fit}" style="--c:${esc(c)}"><small>${esc(card.pack || "")}</small><b>${esc(card.name)}</b></div>`;
   }
 
   function drawHeads(s) {
@@ -48,7 +50,7 @@
   }
 
   // ---- The spotlight in the middle -----------------------------------------------------------
-  const QUICK = ["Am I a person?", "Am I real?", "Am I alive?", "Am I famous?", "Am I from a game?", "Am I from a film or show?", "Am I an animal?", "Am I food?", "Am I bigger than a car?", "Am I a man?", "Am I a woman?", "Can I talk?", "Am I a League champion?", "Am I a hero?", "Am I a villain?", "Do I have a job?", "Can you hold me?", "Am I older than 100 years?", "Am I Australian?", "Am I American?", "Am I a cartoon?", "Can I fly?"];
+  const QUICK = ["Am I a person?", "Am I real?", "Am I alive?", "Am I famous?", "Am I from a game?", "Am I from a film or show?", "Am I an animal?", "Am I food?", "Am I a place?", "Am I a sport or game?", "Am I bigger than a car?", "Am I a man?", "Am I a woman?", "Can I talk?", "Am I a League champion?", "Am I a hero?", "Am I a villain?", "Do I have a job?", "Can you hold me?", "Am I older than 100 years?", "Am I Australian?", "Am I American?", "Am I a cartoon?", "Can I fly?"];
   function notesList(list) {
     if (!list.length) return `<p class="wa-empty">No questions yet.</p>`;
     return `<ol class="wa-notes">${list.slice().reverse().map(n =>
@@ -114,10 +116,10 @@
         <div class="wa-asker">
           ${note(card, mine && !s.over)}
           <div class="wa-who"><b>${esc(asker.name)}</b><span>${s.over ? "" : mine ? "Your turn to ask" : "is asking"}</span>
-            <span class="muted small">Question ${p.qs + (s.phase === "ask" ? 1 : 0)} for this card${s.rule !== "classic" ? ` · ${s.rule} a turn` : ""}</span></div>
+            ${s.over ? "" : `<span class="muted small">Question ${p.qs + (s.phase === "ask" ? 1 : 0)} for this card${s.rule !== "classic" ? ` · ${s.rule} a turn` : ""}</span>`}</div>
         </div>
         <div class="wa-mid">${middle}</div>
-        <div class="wa-learned"><h4>${mine ? "What you know" : `What ${esc(asker.name)} knows`}</h4>${notesList(p.notes)}</div>
+        ${s.over ? "" : `<div class="wa-learned"><h4>${mine ? "What you know" : `What ${esc(asker.name)} knows`}</h4>${notesList(p.notes)}</div>`}
       </div>
       <div class="wa-timer" ${s.remaining == null || s.over ? "hidden" : ""}><i id="timerBar"></i><span id="timerText"></span></div>`;
   }
@@ -243,6 +245,7 @@
     options: [
       { key: "packs", label: "Card packs", multi: true, choices: [["famous", "Famous people"], ["characters", "Film, TV & book characters"], ["gaming", "Video game characters"],
         ["league", "League champions"], ["animals", "Animals"], ["food", "Food & drink"], ["things", "Everyday things"], ["jobs", "Jobs"],
+        ["places", "Places & landmarks"], ["sport", "Sports & games"], ["minecraft", "Minecraft"],
         ["valorant", "VALORANT agents"], ["room", "ACE Clan (people in this room)"], ["custom", "Your own list"]] },
       { key: "rule", label: "Turns", choices: [["classic", "Keep asking until you hear No"], ["3", "3 questions a turn"], ["1", "1 question a turn"]] },
       { key: "time", label: "Turn timer", choices: [["90", "90 seconds a turn"], ["60", "60 seconds"], ["120", "2 minutes"], ["0", "No turn timer"]] },
@@ -259,7 +262,7 @@
       <li>Think you know? <b>Type your guess</b> any time on your turn. Small typos are fine, and if the checker says no but it was close enough, the others can press <b>Count it</b>.</li>
       <li><b>Scoring:</b> 10 points for getting your card, plus 10 minus the questions you needed (never below 0). The first three cards solved get +5, +3 and +1. A wrong guess costs 2 points and ends your turn.</li>
       <li><b>Stuck?</b> Buy a hint on your turn for 3 points: the shape of the name (words and letters), then the first letters (and the pack, if the leader keeps packs secret). Tap a quick question to put it on screen without typing.</li>
-      <li>The leader picks the packs (famous people, characters, gaming, League champions, animals, food, everyday things, jobs, VALORANT agents, the people in the room, or your own list), the turn timer, cards each and game length.</li>
+      <li>The leader picks the packs (famous people, characters, gaming, League champions, animals, food, everyday things, jobs, places, sports and games, Minecraft, VALORANT agents, the people in the room, or your own list), the turn timer, cards each and game length.</li>
     </ol>`,
     render,
   });

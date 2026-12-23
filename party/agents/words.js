@@ -67,6 +67,40 @@ window.WORD_PACKS = {
       opera bridge harbour tram train ferry adelaide sydney melbourne perth brisbane darwin hobart canberra
       uluru tasmania barossa vineyard wine heatwave bushfire flood drought cyclone fly mozzie sunscreen hat`
   },
+  kitchen: {
+    name: "Kitchen",
+    words: `apple bacon bagel banana basil batter bean biscuit blender bowl bread broth butter cabbage cake
+      caramel carrot cereal cheese cherry chilli chip chocolate chopstick cinnamon coconut coffee colander
+      cookie corn cream croissant crumb crust cucumber cupboard curry custard dough dumpling egg fork freezer
+      fridge garlic ginger grater gravy grill honey icing jam jelly juice kebab kettle knife ladle lasagne
+      lemon lettuce lime mango marshmallow mayo melon menu milk mint muffin mushroom mustard napkin noodle
+      nut oats olive omelette onion orange oven pan pancake pasta pastry peach peanut pear pepper pickle pie
+      pizza plate popcorn potato pretzel pudding pumpkin radish recipe rice roast salad salmon salt sandwich
+      sauce saucepan sausage scone soup spatula spice spinach spoon steak stew sugar sushi syrup taco tea
+      toast toaster tofu tomato tray vanilla vinegar waffle whisk wok yoghurt`
+  },
+  world: {
+    name: "Around the World",
+    words: `africa alps amazon andes antarctica arctic athens atlantic bangkok beijing berlin brazil cairo
+      canada canyon chile china colosseum delta denmark dubai egypt equator everest fjord france geyser
+      glacier greece himalaya iceland india island italy jamaica japan kenya kremlin lagoon lisbon london
+      madrid mexico monsoon morocco moscow nairobi nepal nile norway oasis ocean pacific paris peru
+      pyramid rome sahara savanna scotland seoul siberia sphinx steppe sweden switzerland sydney tokyo
+      tropics tundra turkey venice vienna volcano wales fiji zambia passport compass globe border
+      capital harbour bazaar temple castle cathedral pagoda palace bridge tower canal desert jungle reef
+      valley summit plateau peninsula coast continent latitude longitude map voyage cruise safari`
+  },
+  science: {
+    name: "Science & Space",
+    words: `acid algae alien asteroid atom bacteria battery beaker boiling brain carbon cell
+      chemical circuit climate cloud comet crater crystal current dinosaur dna eclipse electron element
+      energy engine enzyme experiment fossil friction fuel galaxy gas gene germ gravity heart helium
+      hydrogen ice laser lava lens light liquid lung magnet mars mass matter mercury meteor microscope
+      molecule moon muscle nebula neptune neuron neutron nitrogen nucleus orbit oxygen ozone planet
+      plasma pluto pollen prism proton pulse quantum radar radiation rainbow reactor robot rocket satellite
+      saturn signal skeleton solar sound spark species spectrum star sun telescope theory thunder tide
+      tissue venus virus volt wave weather`
+  },
   aceclan: {
     name: "Good Luck",
     words: `lantern pickle glacier trumpet velvet cactus thunder biscuit compass jellyfish marble volcano saddle
