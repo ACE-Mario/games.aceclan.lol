@@ -2,16 +2,16 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261209d";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss1";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss2";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
-import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss1";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeAudio } from "./audio.js?v=20261208snd";
-import { makeBaker, makeLightPool } from "./bake.js?v=20261223a";
+import { makeBaker, makeLightPool } from "./bake.js?v=20261223c";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261223ss1";
+const V = "20261223ss2";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -76,7 +76,7 @@ const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: fal
 const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
-  lastDraw: 0,
+  lastDraw: 0, fastRuns: 0,
   areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockSamples: [], hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), tables: [], socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
@@ -1556,6 +1556,11 @@ function frame() {
         } else if (gfx.lower()) S.lowered = rate;
       }
     } else slow = 0;
+    // and back up: a long run of smooth frames at a lowered resolution steps it up again (Senseless-style adaptive
+    // resolution), unless lowering didn't help in the first place
+    if (rate >= 57 && !settling && gfx.scale < 1 && !S.gfxCapped && !S.lowered) {
+      if (++S.fastRuns >= 5) { S.fastRuns = 0; gfx.raise(); }
+    } else S.fastRuns = 0;
   }
 }
 

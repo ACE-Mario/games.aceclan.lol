@@ -150,9 +150,9 @@ through the door. In the browser console, `hangout.enter("casino")` jumps straig
 
 ## 7. People and movement (for reference)
 
-- Avatars are rigged, animated Kenney Mini Characters (CC0, `hangout/assets/chars/`), recoloured with each player's
-  look (`style`, `body` = top, `accent` = trousers, `skin`, `hat`, `face`; `face: "natural"` keeps the character's own).
-  They blend idle, walk, sprint, jump, fall, sit and crouch, and the emotes are layered on top. They're about 1.8 m tall.
+- Avatars are chunky block people in the ACE Senseless style (`hangout/avatar.js`, all made in code, see STYLE.md),
+  in each player's look (`style` = hair and face pieces, `body` = top, `accent` = trousers, `skin`, `hat`, `face`).
+  They walk, sprint, jump, crouch and sit, and play every emote. They're 1.72 m tall.
 - Movement styles (Settings, the gear): Roblox (default), Tactical FPS, Source engine and Block game, in
   `hangout/move.js`. They only change how you move on your own screen.
 - Sounds: footsteps and landings from Kenney Impact Sounds (CC0, `hangout/assets/sfx/`), everything else made live in

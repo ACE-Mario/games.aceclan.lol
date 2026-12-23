@@ -100,7 +100,7 @@ function tessellate(geo, scale, maxLen) {
 // ---- The baker for one room ------------------------------------------------------------------------------------------
 /** R: a built room (kit.js). opts: {quality, shadows}. Returns {bakeAll(), bakeObject(o), lamps}. */
 export function makeBaker(R, { quality = "medium" } = {}) {
-  const maxLen = quality === "low" ? 1.1 : 0.65;
+  const maxLen = quality === "low" ? 1.2 : 0.8;
   const shadows = quality !== "low";
   const lamps = [];
   const _v = new THREE.Vector3(), _t = new THREE.Vector3();
@@ -238,11 +238,13 @@ export function makeBaker(R, { quality = "medium" } = {}) {
       collectLamps();
       occluders = shadows ? occ() : [];
       if (!R.height) R.root.traverse(o => { if (o.userData.ceilingH) R.height = o.userData.ceilingH; });
-      const verts = bakeObject(R.root);
+      // no baked lamps (an outdoor room whose light all changes, like the Town Square): nothing to bake, and corner
+      // shading alone isn't worth cutting up every big surface
+      const verts = lamps.length ? bakeObject(R.root) : 0;
       R.bakeStats = { lamps: lamps.length, verts, meshes: R.bakeMeshes || 0, ms: Math.round(performance.now() - t0) };
       return R.bakeStats;
     },
-    bakeObject(o) { if (!lamps.length) collectLamps(); return bakeObject(o); },
+    bakeObject(o) { if (!lamps.length) collectLamps(); return lamps.length ? bakeObject(o) : 0; },
   };
 }
 

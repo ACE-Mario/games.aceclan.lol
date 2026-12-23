@@ -211,6 +211,8 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     /** Struggling devices: fewer pixels. Phones go down to 60%; computers only to 85%, because below that it looks
      *  blurry (and on a computer slow 3D is nearly always hardware acceleration being off, which this can't fix). */
     lower() { const min = mobile ? 0.6 : 0.85; if (scale > min + 0.01) { scale = Math.max(min, scale - 0.15); applySize(); return true; } return false; },
+    /** Frames are easy again: back up a step towards full resolution. */
+    raise() { if (scale < 0.999) { scale = Math.min(1, scale + 0.1); applySize(); return true; } return false; },
     get scale() { return scale; },
     /** Rooms that set scene.environmentIntensity themselves (Town Square's day and night) multiply by this. */
     envScale: ENV.scale,
