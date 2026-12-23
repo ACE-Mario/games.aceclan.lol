@@ -114,6 +114,8 @@ body[data-light="tension"] .sm-answers .answer.final:not(.choosing) { animation:
   .sm-poll { gap: 10px; height: 130px; }
   .lifeline .ll-icon { width: 50px; height: 34px; }
   .lifeline { font-size: .62rem; }
+  .sm-tools .lifelines { flex-wrap: nowrap; gap: 6px; }          /* all four lifelines on one row */
+  .sm-tools .lifeline { flex: 1 1 0; min-width: 0; max-width: 92px; text-align: center; line-height: 1.15; }
 }
 @media (max-height: 640px) and (min-width: 861px) {
   .show-ladder li { padding-block: 1px; font-size: .82rem; }
