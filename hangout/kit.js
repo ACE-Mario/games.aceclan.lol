@@ -205,6 +205,7 @@ export function makeKit(engine, area) {
      *  shine (0..1, how much the floor reflects on High graphics; default 0.22 for smooth floors, less for rough ones, 0 for none)} */
     room(p) {
       const w = p.w || 20, d = p.d || 20, h = p.h || 5, t = 0.4;
+      R.height = h;
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), p.floorMaterial || kit.mat(p.floor || "#3a3445", { flat: false, roughness: 0.85 }));
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
@@ -312,7 +313,7 @@ export function makeKit(engine, area) {
       return l;
     },
     /** Don't bake this object (it moves or changes colour). Returns it. */
-    live(o) { if (o) o.userData.live = true; return o; },
+    moving(o) { if (o) o.userData.live = true; return o; },
     /** Bake the room's light again (after adding still meshes yourself once build() is over). */
     rebake() { R.rebake?.(); },
 

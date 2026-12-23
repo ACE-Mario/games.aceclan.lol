@@ -40,7 +40,7 @@ What this means for a room:
 - **A light that moves, blinks, changes colour or turns on and off** has to stay live: `kit.light({ ..., live: true })`.
   At most 2 live lights per room. Prefer faking it: a glowing material that changes (`kit.glow`) costs nothing.
 - **Anything that moves** (a spinning wheel, a door that swings, dice, a ball, a screen that slides) or changes colour
-  must not be baked, or its light stays where it was: mark it with `kit.live(mesh)` (or `mesh.userData.live = true`).
+  must not be baked, or its light stays where it was: mark it with `kit.moving(mesh)` (or `mesh.userData.live = true`).
   `kit.canvas`, `kit.text`, `kit.neon`, `kit.glow` materials, avatars and instanced meshes are never baked.
 - Things added after `build()` finishes (props loading in, `kit.gltf`, meshes added in `onEnter` or from `kit.net`)
   get baked when they arrive if they're added through the kit; call `kit.rebake()` if you add meshes yourself later.
@@ -67,7 +67,7 @@ All take `x, y, z, ry` like the other shapes; `y` is the bottom.
 | `kit.pk` | The raw modelling helpers (`propkit.js`, same as Senseless): `rbox(w, h, d, r)`, `lathe(points, seg)`, `cyl(r, h, seg, bevel)`, `T(x, y, z, rx, ry, rz)` (a matrix), `merge([[geo, matrix], ...])`, `boxUV`, `canvasTex`. |
 | `kit.lamp({ x, y, z, color, intensity, distance, decay, cone: { target: [x, y, z], angle, penumbra } })` | A baked light (a point light, or a spot when `cone` is given). Same units as `kit.light`. It is never a live light. |
 | `kit.light({ ..., live: true })` | Keep this light live (moves, blinks, changes). Max 2 per room. Without `live`, point and spot lights are baked. |
-| `kit.live(object)` | Don't bake this object or its children (it moves or changes colour). Returns it. |
+| `kit.moving(object)` | Don't bake this object or its children (it moves or changes colour). Returns it. |
 | `kit.rebake()` | Bake again (after adding static meshes yourself after `build()`). |
 
 `kit.prop(...)` (the Kenney furniture models) still works but looks out of place now: replace props with `kit.model`
