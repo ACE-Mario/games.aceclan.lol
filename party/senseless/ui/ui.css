@@ -220,3 +220,9 @@ body.sl-contrast .sl-top { padding: 6px 12px; border-radius: 10px; background: #
    open, centred above the controls bar instead of underneath it. */
 .sl-hud .sig-hint { left: 50% !important; right: auto !important; bottom: 46px !important; transform: translateX(-50%); max-width: min(760px, 92vw); text-align: center; }
 .sl-hud .sig-wheel:not(.on) ~ .sig-hint { opacity: 0 !important; }
+
+/* A keypad or dial is open: the role note docks on the left under the role chip, clear of the panel's heading. */
+.sl-hud .sl-panel:not([hidden]) ~ .sl-notes { left: 16px; top: 196px; transform: none; width: min(330px, calc(50vw - 190px)); }
+@media (max-width: 820px) {
+  .sl-hud .sl-panel:not([hidden]) ~ .sl-notes { left: 50%; top: auto; bottom: 64px; transform: translateX(-50%); width: min(560px, 92vw); }
+}
