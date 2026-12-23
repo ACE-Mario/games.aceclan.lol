@@ -32,7 +32,7 @@ just the page. So:
   normal before the game starts.
 
 Voice is proximity WebRTC (same set-up as the Hangout's `hangout/voice.js`): fades out by 16 m, muffled through
-walls. `mute` never opens a mic (their connections are receive-only) and every other client also drops audio
+walls, glass blocks it fully, railings don't. `mute` never opens a mic (their connections are receive-only) and every other client also drops audio
 from the mute seat, so a modified page still isn't heard. `deaf` never plays any received audio.
 
 ## 2. Level format (`levels/<id>.json`)
@@ -96,12 +96,12 @@ solved). Logic expressions (`when`) use thing ids with `&` `|` `!` and brackets:
 | `plate` | Pressure plate. On while any player (or `crate`) stands on it | `need`: number of players at once (default 1), `role`: only this role counts |
 | `button` | Press it (E / tap) when within 1.6 m. On for `hold` seconds (default: stays on) | `hold` |
 | `lever` | Toggle | `start` (true/false) |
-| `keypad` | Pad of symbols. On once the right code is entered. A wrong code buzzes and clears | `code`, `symbols` (see Codes) |
-| `dial` | Turnable knob with N positions (each click makes a tick sound). On when at `target` | `positions`, `target` (number or code ref) |
-| `sign` | Wall text/picture. Sight only | `text`, `icon`, `show` (code ref) |
+| `keypad` | Pad of symbols. On once the right code is entered. A wrong code buzzes and clears. Press E at it to open the pad panel: pads numbered 1-6 left to right (keys 1-6 or taps), each plays its symbol's tone; the sighted also see the symbol light up. So the blind can use keypads by ear | `code`, `symbols` (see Codes) |
+| `dial` | Turnable knob with N positions (each click makes a tick sound, so the blind can count). On when at `target` | `symbols` (default digits), `positions` (default: size of the set), `target`: a number (0-based position), a code ref, or `"random"` (then signs/speakers can show/play it as `"code:<dialId>"`) |
+| `sign` | Wall text/picture. Sight only. Hangs on the given wall side facing into the cell, readable from that side, sized to read from about 8 m | `text`, `icon`, `show` (code ref) |
 | `light` | A lamp. Sight only. `when` makes it light up; `color` | `when`, `color` |
-| `speaker` | Sound source. Hearing only. Plays `sound` (looped, positional) while `when` is true, or `play` (code ref) as tones every `every` s | `sound`, `play`, `every`, `when`, `volume` |
-| `beam` | Laser fence across a cell side. While `when` is true, touching it sends you back to your checkpoint. Has a hum (hear) and a red glow (see) | `when`, `side` |
+| `speaker` | Sound source. Hearing only. Plays `sound` (looped, positional) while `when` is true, or `play` (code ref) as tones every `every` s (default 6). Fades to silence at `range` m (default 10). Solid walls between muffle it to about a quarter volume, glass to half, railings not at all | `sound`, `play`, `every`, `when`, `volume`, `range` |
+| `beam` | Laser fence filling one cell. While `when` is true (default always), walking into the cell sends you back to your checkpoint. Has a hum (hear) and a red glow (see). `side` "ns" or "ew" = which way the fence lines run (looks only) | `when`, `side` |
 | `crate` | Pushable box (one cell). Can hold plates down | |
 | `exit` | (optional, same as `E`) | |
 | `note` | A narrator line triggered when someone first enters the cell. `sense` chooses who gets it (see = a text card, hear = spoken by the browser's speech voice) | `text`, `sense`, `role` |
@@ -121,7 +121,7 @@ Symbol sets (`symbols`, default `shapes`):
 - `colors`: red, yellow, green, blue, white, purple (sight only to tell apart; each also has a tone).
 - `digits`: 1-9 (shown as numbers, played as that many clicks).
 
-Code refs, used by `sign.show`, `speaker.play` and `dial.target`: `"code:<keypadId>"` (the whole code),
+Code refs, used by `sign.show`, `speaker.play` and `dial.target`: `"code:<keypadId or random dialId>"` (the whole code),
 `"code:<keypadId>:<n>"` (only symbol n, 0-based). A sign showing a code only reaches eyes; a speaker playing it only
 reaches ears. Keypad buttons themselves make their symbol's tone when pressed (so the blind can match tones to pads by
 ear, and the deaf can see which pad lit).
@@ -187,7 +187,7 @@ Signals.blocking();     // -> true while your wheel is open (the engine stops mo
 Avatars are the Hangout's Kenney characters (`hangout/avatar.js`): bones `root, torso, head, arm-left, arm-right,
 leg-left, leg-right`, rest pose in `rig.rest`. The mixer runs first each frame, so in `update()` multiply onto the
 bone quaternion (like `avatar.js` emotes do). The game's own key bindings: WASD/arrows move, mouse look, Shift walk
-quietly, Space = clap/echo (blind) or jump (others), E = use, R = restart at checkpoint, Tab = map of who's where (not
+quietly, Space = clap (everyone; nobody jumps. The blind see an echo from every clap, and everyone who can hear hears it, so a clap is also a signal), E = use, R = restart at checkpoint, Tab = map of who's where (not
 for blind), V push-to-talk toggle. Free for signals: **Q** (wheel), **F** (ping), **G** (tap/nudge), **1-9** (quick
 signals), **mouse 3/4**, and on phones a signals button in `hud`.
 
