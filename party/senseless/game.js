@@ -13,7 +13,7 @@ import { STYLES } from "../../hangout/avatar.js?v=20261209d";
 import { Avatar } from "./character.js?v=20261224r";
 import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
-import { makeSounds, SOUNDS } from "./sounds.js?v=20261224a";
+import { makeSounds, SOUNDS } from "./sounds.js?v=20261223s";
 import { Voice } from "./voice.js?v=20261224a";
 import { settings, set as setSetting, onChange as onSettingsChange, keyOf, ACTION } from "./ui/settings.js?v=20261223m";
 import { makeInput } from "./ui/input.js?v=20261223m";
@@ -269,6 +269,7 @@ export function mount({ root, api }) {
       if (urgent) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(String(text));
       u.rate = settings.narrationRate || 1.05; u.pitch = 0.95; u.volume = Math.min(1, (settings.narration ?? 1) * Math.min(1, settings.volume + 0.1));
+      if (sounds && sounds.duckMusic) { u.onstart = () => sounds.duckMusic(true); u.onend = u.onerror = () => sounds.duckMusic(false); }
       speechSynthesis.speak(u);
     } catch { /* no voices */ }
   }
@@ -423,7 +424,7 @@ export function mount({ root, api }) {
   function startLoops() {
     stopLoops();
     if (!sounds || !st.level || role === "deaf") return;
-    loops.push(sounds.loop("ambience", null, { palette: st.level.palette, volume: 0.8 }));
+    loops.push(sounds.loop("ambience", null, { palette: st.level.palette, level: st.level }));
     const ex = exitCentre();
     if (ex) loops.push(sounds.loop("exit_hum", [ex[0], 1, ex[1]], { range: 12 }));
     beamLoops.clear();

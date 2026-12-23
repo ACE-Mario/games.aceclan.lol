@@ -213,7 +213,7 @@ The engine itself handles echo/clap (`kind` isn't needed for that: it's `t: "cla
 
 ## 4. Sounds and art hooks
 
-All sounds are made in the browser (Web Audio, no files), in `sounds.js`. Play one with
+Sounds are played by `sounds.js`: recorded CC0 clips (`audio/sprite.ogg`, `audio/loops/`) plus Web Audio-made music, tones and ambience; see `audio/README.md` for the full list (new: snap, stomp, nudge, lead, water_lap, computer, pump, bridge; alarm loops). Play one with
 `sound(name, at, opts)`: `at` is `[x, y, z]` (positional) or null (2D). Names the engine has:
 
 `step`, `step_water`, `step_grate`, `clap`, `echo`, `door_open`, `door_close`, `plate_on`, `plate_off`, `button`,
