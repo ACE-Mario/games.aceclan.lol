@@ -115,8 +115,8 @@ class H(SimpleHTTPRequestHandler):
             return self.wfile.write(b)
         if u.path == "/api/satisfactory":
             return self.send_json(200, {"at": int(time.time()), "storage": {"Concrete": 500, "Iron Plate": 60, "Iron Rod": 300},
-                                        "buildings": [{"name": "Constructor", "recipe": "Screw", "x": 1000 * i, "y": -200, "inputs": [], "outputs": [], "producing": True} for i in range(-3, 4)],
-                                        "players": [], "power": [], "server": {"name": "Loser Inc"},
+                                        "factory": {"buildings": [{"name": "Constructor", "recipe": "Screw", "x": 1000 * i, "y": -200, "inputs": [], "outputs": [], "producing": True} for i in range(-3, 4)]},
+                                        "players": [], "power": [], "state": {"activeSessionName": "Loser Inc"},
                                         "containers": [{"name": "Box", "items": [{"item": "Wire", "count": 100}, {"item": "Iron Plate", "count": 20}]}]})
         return super().do_GET()
 

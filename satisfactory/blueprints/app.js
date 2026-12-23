@@ -198,7 +198,7 @@ function renderInfo(e, a) {
     <div class="actions">
       <button class="btn primary" id="dl">Download</button>
       ${e.local ? `<button class="btn" id="up" ${server.ok ? "" : "disabled title=\"The server isn't sharing blueprints right now\""}>Put on the server</button><button class="btn ghost" id="forget">Remove from this page</button>`
-        : `<button class="btn" id="fit">Will it fit?</button><button class="btn" id="edit">Edit tags and note</button><button class="btn ghost" id="newver">Upload new version</button><button class="btn ghost danger" id="del">Delete</button>`}
+        : `<button class="btn" id="fit">Will it fit?</button><button class="btn" id="world3d">View in my world</button><button class="btn" id="edit">Edit tags and note</button><button class="btn ghost" id="newver">Upload new version</button><button class="btn ghost danger" id="del">Delete</button>`}
     </div>
     <div class="kpis">
       <div class="kpi"><b>${num(a.buildings.filter((b) => b.kind === "machine").reduce((s, b) => s + b.count, 0), 0)}</b><span>Machines</span></div>
@@ -221,6 +221,7 @@ function renderInfo(e, a) {
   if ($("edit")) $("edit").onclick = () => openMeta(e);
   if ($("del")) $("del").onclick = () => removeServer(e);
   if ($("fit")) $("fit").onclick = () => { location.href = MAP_URL + "?fit=" + encodeURIComponent(e.name); };
+  if ($("world3d")) $("world3d").onclick = () => { location.href = MAP_URL + "?ghostbp=" + encodeURIComponent(e.name) + "#3d"; };
   if ($("newver")) $("newver").onclick = () => { pendingVersion = e; $("file").click(); };
   if (e.versions) loadVersions(e, a);
   $("info").querySelectorAll("[data-m]").forEach((r) => (r.onclick = () => showPick({ ...a.machines[+r.dataset.m], kind: "machine", machine: a.machines[+r.dataset.m] })));
