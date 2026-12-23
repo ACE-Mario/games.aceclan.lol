@@ -127,12 +127,13 @@
   const PAD = () => (innerWidth > 720 && !$("side").classList.contains("folded") ? { paddingTopLeft: [400, 10], paddingBottomRight: [190, 10] } : { paddingBottomRight: [0, innerHeight * 0.45] });
   map.fitBounds(WORLD, PAD());
   // map art: one 4096 px picture for the whole world, plus 16 sharper 2048 px tiles (8192 px in all) once zoomed in
+  map.createPane("art").style.zIndex = 250;   // under footprints (390) and the belts/dots canvas (overlay pane, 400)
   const art = L.layerGroup().addTo(map);
-  L.imageOverlay(ASSETS + "map.jpg", WORLD, { interactive: false }).addTo(art);
+  L.imageOverlay(ASSETS + "map.jpg", WORLD, { interactive: false, pane: "art" }).addTo(art);
   const sharp = L.layerGroup();
   const sw = WORLD.getSouthWest(), ne = WORLD.getNorthEast(), tw = (ne.lng - sw.lng) / 4, th = (ne.lat - sw.lat) / 4;
   for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++)
-    L.imageOverlay(ASSETS + `tiles/${tx}_${ty}.jpg`, [[ne.lat - (ty + 1) * th, sw.lng + tx * tw], [ne.lat - ty * th, sw.lng + (tx + 1) * tw]], { interactive: false }).addTo(sharp);
+    L.imageOverlay(ASSETS + `tiles/${tx}_${ty}.jpg`, [[ne.lat - (ty + 1) * th, sw.lng + tx * tw], [ne.lat - ty * th, sw.lng + (tx + 1) * tw]], { interactive: false, pane: "art" }).addTo(sharp);
   const sharpen = () => { const want = map.getZoom() > -1.25; if (want && !art.hasLayer(sharp)) art.addLayer(sharp); else if (!want && art.hasLayer(sharp)) art.removeLayer(sharp); };
   map.on("zoomend", sharpen);
 
