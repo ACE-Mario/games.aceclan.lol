@@ -413,9 +413,15 @@ def _baccarat(p, title):
     return _round_table(p, title, list(BAC_LABEL), lambda k: BAC_LABEL.get(k, k), secs)
 
 
-CRAPS_LABEL = {"pass": "Pass Line", "dontpass": "Don't Pass", "odds": "Pass Odds", "field": "Field",
+CRAPS_LABEL = {"pass": "Pass Line", "dontpass": "Don't Pass", "odds": "Pass Odds", "dpodds": "Lay Odds",
+               "come": "Come", "dontcome": "Don't Come", "field": "Field",
                "any7": "Any 7", "anycraps": "Any Craps", "yo": "Yo 11", "hard4": "Hard 4", "hard6": "Hard 6",
-               "hard8": "Hard 8", "hard10": "Hard 10"}
+               "hard8": "Hard 8", "hard10": "Hard 10", **{f"place{n}": f"Place {n}" for n in (4, 5, 6, 8, 9, 10)}}
+
+
+def _craps_label(k):
+    from games.casino_craps import label            # come bets that moved to a number, their odds
+    return CRAPS_LABEL.get(k) or label(k)
 
 
 def _craps(p, title):
@@ -431,11 +437,14 @@ def _craps(p, title):
             secs.append(text("Lost on " + ", ".join(r["lost"]), "bad"))
     mine = p.get("mine") or {}
     if mine:
-        secs.append(rows("Your bets", [row(CRAPS_LABEL.get(k, k), money(v)) for k, v in mine.items()]))
+        secs.append(rows("Your bets", [row(_craps_label(k), money(v)) for k, v in mine.items()]))
+    room = p.get("oddsRoom") or {}
     keys = [k for k in CRAPS_LABEL if not (p.get("point") and k in ("pass", "dontpass"))
-            and not (not p.get("point") and k == "odds")]
+            and not (not p.get("point") and k in ("come", "dontcome"))
+            and not (k in ("odds", "dpodds") and not room.get(k))]
+    keys += [k for k in room if k.startswith(("codds", "dcodds"))]
     if not p.get("rolling"):
-        secs.append(buttons([btn(CRAPS_LABEL[k], {"type": "bet", "key": k}, chip=True) for k in keys], "Bet the chip on"))
+        secs.append(buttons([btn(_craps_label(k), {"type": "bet", "key": k}, chip=True) for k in keys], "Bet the chip on"))
         ctl = [btn("Take bets back", {"type": "clear"}, "bad", off=not mine)]
         if p.get("iShoot") and mine:
             ctl.insert(0, btn("Roll the dice", {"type": "roll"}, "go"))

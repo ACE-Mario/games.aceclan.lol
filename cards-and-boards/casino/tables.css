@@ -109,7 +109,30 @@
 .cr-spot.pass { min-height: 80px; border-color: #fff; } .cr-spot.pass b { font-size: 1.9rem; letter-spacing: .3em; }
 .cr-spot.odds b { color: var(--gold); }
 .cr-hist { margin-top: 4px; }
-@media (max-width: 760px) { .cr-mid { grid-template-columns: 1fr; } .cr-pt { min-height: 54px; font-size: 1.3rem; } .cr-pt.on::after { width: 28px; height: 28px; font-size: .7rem; } .cr-passrow { grid-template-columns: 1fr 110px; } .fnums { font-size: 1rem; } .fnums i { width: 26px; height: 26px; } .cr-spot.pass b { font-size: 1.3rem; letter-spacing: .15em; } }
+.cr-top { display: grid; grid-template-columns: 96px 1fr; gap: 10px; }
+.cr-spot.dc { min-height: 0; } .cr-spot.dc b { font-size: 1rem; line-height: 1.05; }
+.cr-pt { padding: 0; place-items: stretch; }
+.cr-pt .cr-spot.place { border: 0; border-radius: 0; background: transparent; min-height: 86px; }
+.cr-pt .cr-spot.place b { font: 700 2rem var(--display); letter-spacing: 0; color: #f6eedb; }
+.cr-pt .cr-spot.place small { font-size: .68rem; }
+.cr-pt .podds { position: absolute; right: 4px; bottom: 4px; min-height: 0; padding: 2px 6px; border-radius: 8px; font: 700 .7rem var(--display); color: var(--gold); z-index: 4; }
+.cr-pt .podds.lay { bottom: 28px; }
+.cr-pt.on::after { pointer-events: none; z-index: 4; }
+.cr .off::before, .cr-pt.off::before { content: "OFF"; position: absolute; left: 6px; top: 6px; z-index: 5; pointer-events: none; padding: 1px 6px; border-radius: 6px;
+  background: #15151b; color: #f6eedb; font: 700 .66rem var(--display); letter-spacing: .1em; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
+.cr-spot.come { min-height: 64px; } .cr-spot.come b { font-size: 1.6rem; letter-spacing: .3em; }
+.cr-spot.odds.lay b { color: var(--gold); }
+.stack.sm .chip { --s: 22px; font-size: 8px; } .stack.sm .chip + .chip { margin-top: -19px; } .stack.sm .amt { font-size: .66rem; }
+.cr-foot { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.cr-stats { display: flex; gap: 14px; align-items: flex-end; }
+.cr-stats .bars { display: flex; gap: 3px; align-items: flex-end; height: 46px; }
+.cr-stats .bars span { width: 14px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.cr-stats .bars i { display: block; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: rgba(244, 232, 205, .45); }
+.cr-stats .bars .seven i { background: #e5484d; }
+.cr-stats .bars small { font-size: .6rem; color: var(--muted); line-height: 1; }
+.cr-stats .nums { display: flex; gap: 12px; } .cr-stats .nums span { display: grid; text-align: center; }
+.cr-stats .nums small { font-size: .62rem; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; } .cr-stats .nums b { font: 700 1.1rem var(--display); }
+@media (max-width: 760px) { .cr-mid { grid-template-columns: 1fr; } .cr-pt { min-height: 54px; font-size: 1.3rem; } .cr-top { grid-template-columns: 1fr; } .cr-spot.dc { min-height: 40px; } .cr-spot.dc br { display: none; } .cr-pt .cr-spot.place { min-height: 64px; padding: 4px 2px; } .cr-pt .cr-spot.place b { font-size: 1.2rem; } .cr-pt .cr-spot.place small { font-size: .55rem; } .cr-spot.come b { font-size: 1.2rem; } .cr-pt.on::after { width: 28px; height: 28px; font-size: .7rem; } .cr-passrow { grid-template-columns: 1fr 110px; } .fnums { font-size: 1rem; } .fnums i { width: 26px; height: 26px; } .cr-spot.pass b { font-size: 1.3rem; letter-spacing: .15em; } }
 
 /* ---- Blackjack + hold'em tables ----------------------------------------------------------------- */
 .bj-room { background: radial-gradient(ellipse at 50% 0%, rgba(240, 197, 96, .14), transparent 60%), linear-gradient(180deg, #2a0814, #120208); }

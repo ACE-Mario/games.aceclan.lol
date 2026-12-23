@@ -1,8 +1,16 @@
 """ACE Casino craps: one shared table, one shooter at a time.
 
-Bets: Pass / Don't Pass (on the come-out roll), Pass Odds (once a point is on, up to 3x your Pass bet, paid at
-true odds), and the one-roll and hardway bets in the middle (Field, Any 7, Any Craps, Yo 11, Hard 4/6/8/10).
-Pass and Don't Pass stay on the table until they win or lose; the rest is settled by the roll.
+Bets (standard Vegas craps):
+    Pass / Don't Pass        on the come-out roll; Don't Pass pushes on 12
+    Odds / Lay odds          behind Pass (3-4-5x: 3x on 4/10, 4x on 5/9, 5x on 6/8) or Don't Pass (lay up to 6x),
+                             paid at true odds
+    Come / Don't Come        once a point is on: like Pass / Don't Pass, the next roll moves the bet to its own
+                             number (come4..come10, dc4..dc10), which can take odds too (codds4.., dcodds4..)
+    Place 4 5 6 8 9 10       pays 9 to 5 (4, 10), 7 to 5 (5, 9), 7 to 6 (6, 8) and stays up after a win
+    Field, Any 7, Any Craps, Yo 11 (one roll), Hard 4/6/8/10
+Place bets, hardways and come odds are off on the come-out roll (they neither win nor lose), as at a real table.
+Flat Pass/Don't Pass/Come/Don't Come bets stay until they win or lose; the rest can be taken down between rolls.
+Payouts round down to the dollar, like a casino paying a $5 place six (7 to 6 pays $5).
 
 Once someone has a bet down the shooter has ROLL_SECONDS to roll (the dice roll by themselves after that).
 The shooter keeps the dice until they seven out, then they pass to the next person at the table.
@@ -16,12 +24,126 @@ from .casino_base import CasinoTable, amount_of, money
 
 ROLL_SECONDS = 15
 SHOW_SECONDS = 3.2
-KEYS = ("pass", "dontpass", "odds", "field", "any7", "anycraps", "yo", "hard4", "hard6", "hard8", "hard10")
+POINTS = (4, 5, 6, 8, 9, 10)
 ONE_ROLL = ("field", "any7", "anycraps", "yo")
-ODDS = {4: (2, 1), 10: (2, 1), 5: (3, 2), 9: (3, 2), 6: (6, 5), 8: (6, 5)}
-LABEL = {"pass": "Pass Line", "dontpass": "Don't Pass", "odds": "Pass Odds", "field": "Field", "any7": "Any 7",
-         "anycraps": "Any Craps", "yo": "Yo 11", "hard4": "Hard 4", "hard6": "Hard 6", "hard8": "Hard 8",
-         "hard10": "Hard 10"}
+HARD = tuple(f"hard{n}" for n in (4, 6, 8, 10))
+PLACE = tuple(f"place{n}" for n in POINTS)
+KEYS = ("pass", "dontpass", "odds", "dpodds", "come", "dontcome") + ONE_ROLL + HARD + PLACE + \
+    tuple(f"codds{n}" for n in POINTS) + tuple(f"dcodds{n}" for n in POINTS)
+ODDS = {4: (2, 1), 10: (2, 1), 5: (3, 2), 9: (3, 2), 6: (6, 5), 8: (6, 5)}     # true odds against the point
+MULT = {4: 3, 10: 3, 5: 4, 9: 4, 6: 5, 8: 5}                                     # 3-4-5x odds
+LAY_MULT = 6                                                                    # lay odds: up to 6x the flat bet
+PLACE_PAYS = {4: (9, 5), 10: (9, 5), 5: (7, 5), 9: (7, 5), 6: (7, 6), 8: (7, 6)}
+BASE = {"pass": "Pass Line", "dontpass": "Don't Pass", "odds": "Pass Odds", "dpodds": "Lay Odds", "come": "Come",
+        "dontcome": "Don't Come", "field": "Field", "any7": "Any 7", "anycraps": "Any Craps", "yo": "Yo 11"}
+
+
+def label(key):
+    if key in BASE:
+        return BASE[key]
+    for pre, word in (("hard", "Hard "), ("place", "Place "), ("codds", "Odds on Come "), ("dcodds", "Lay on Don't Come "),
+                      ("come", "Come "), ("dc", "Don't Come ")):
+        if key.startswith(pre) and key[len(pre):].isdigit():
+            return word + key[len(pre):]
+    return key
+
+
+LABEL = {k: label(k) for k in KEYS}
+
+
+def _num(key, pre):
+    rest = key[len(pre):]
+    return int(rest) if key.startswith(pre) and rest.isdigit() and int(rest) in POINTS else None
+
+
+def decide(key, amt, t, hard, point):
+    """One bet against one roll -> ("stay", 0), ("back", money returned with the stake, 0 = lost),
+    ("keep", winnings paid while the bet stays up) or ("move", number) for a come bet going to its number."""
+    comeout = point is None
+    if key == "pass":
+        if comeout:
+            return ("back", 2 * amt) if t in (7, 11) else ("back", 0) if t in (2, 3, 12) else ("stay", 0)
+        return ("back", 2 * amt) if t == point else ("back", 0) if t == 7 else ("stay", 0)
+    if key == "dontpass":
+        if comeout:
+            return ("back", 2 * amt) if t in (2, 3) else ("back", amt) if t == 12 else ("back", 0) if t in (7, 11) else ("stay", 0)
+        return ("back", 0) if t == point else ("back", 2 * amt) if t == 7 else ("stay", 0)
+    if key == "odds":
+        if point and t == point:
+            a, b = ODDS[point]
+            return ("back", amt + amt * a // b)
+        return ("back", 0) if t == 7 else ("stay", 0)
+    if key == "dpodds":
+        if point and t == 7:
+            a, b = ODDS[point]
+            return ("back", amt + amt * b // a)
+        return ("back", 0) if point and t == point else ("stay", 0)
+    if key == "come":
+        return ("back", 2 * amt) if t in (7, 11) else ("back", 0) if t in (2, 3, 12) else ("move", t)
+    if key == "dontcome":
+        return ("back", 2 * amt) if t in (2, 3) else ("back", amt) if t == 12 else ("back", 0) if t in (7, 11) else ("move", t)
+    n = _num(key, "codds")
+    if n:
+        if t == n:
+            a, b = ODDS[n]
+            return ("back", amt) if comeout else ("back", amt + amt * a // b)   # off on the come-out: handed back
+        if t == 7:
+            return ("back", amt if comeout else 0)
+        return ("stay", 0)
+    n = _num(key, "dcodds")
+    if n:
+        a, b = ODDS[n]
+        return ("back", amt + amt * b // a) if t == 7 else ("back", 0) if t == n else ("stay", 0)
+    n = _num(key, "come")
+    if n:
+        return ("back", 2 * amt) if t == n else ("back", 0) if t == 7 else ("stay", 0)
+    n = _num(key, "dc")
+    if n:
+        return ("back", 2 * amt) if t == 7 else ("back", 0) if t == n else ("stay", 0)
+    n = _num(key, "place")
+    if n:
+        if comeout:
+            return ("stay", 0)
+        a, b = PLACE_PAYS[n]
+        return ("keep", amt * a // b) if t == n else ("back", 0) if t == 7 else ("stay", 0)
+    if key == "field":
+        return ("back", 3 * amt if t == 2 else 4 * amt if t == 12 else 2 * amt if t in (3, 4, 9, 10, 11) else 0)
+    if key == "any7":
+        return ("back", 5 * amt if t == 7 else 0)
+    if key == "anycraps":
+        return ("back", 8 * amt if t in (2, 3, 12) else 0)
+    if key == "yo":
+        return ("back", 16 * amt if t == 11 else 0)
+    n = _num(key, "hard")
+    if n:
+        if comeout:
+            return ("stay", 0)
+        if t == n and hard:
+            return ("back", amt * (8 if n in (4, 10) else 10))
+        return ("back", 0) if t in (7, n) else ("stay", 0)
+    return ("stay", 0)
+
+
+CONTRACT = ("pass", "dontpass")          # with a point on these can't come down; nor can come/don't come on a number
+
+
+def contract(key, point):
+    return (key in CONTRACT and point) or _num(key, "come") or _num(key, "dc")
+
+
+def odds_room(mine, key, point):
+    """How much more odds this player can put on `key` (0 = none allowed)."""
+    if key == "odds":
+        return max(0, mine.get("pass", 0) * MULT[point] - mine.get("odds", 0)) if point else 0
+    if key == "dpodds":
+        return max(0, mine.get("dontpass", 0) * LAY_MULT - mine.get("dpodds", 0)) if point else 0
+    n = _num(key, "codds")
+    if n:
+        return max(0, mine.get(f"come{n}", 0) * MULT[n] - mine.get(key, 0))
+    n = _num(key, "dcodds")
+    if n:
+        return max(0, mine.get(f"dc{n}", 0) * LAY_MULT - mine.get(key, 0))
+    return None
 
 
 class Craps(CasinoTable):
@@ -42,8 +164,9 @@ class Craps(CasinoTable):
                 return "Wait for the dice to land."
             mine = s["bets"].get(pid, {})
             back = 0
+            only = str(data.get("key") or "")              # one bet, or everything that can come down
             for key in list(mine):
-                if key in ("pass", "dontpass") and s["point"]:
+                if contract(key, s["point"]) or (only and key != only):
                     continue                                # contract bets stay till they're decided
                 back += mine.pop(key)
             if not mine:
@@ -71,16 +194,23 @@ class Craps(CasinoTable):
         if s["phase"] == "roll":
             return "Wait for the dice to land."
         mine = s["bets"].get(pid, {})
-        if key in ("pass", "dontpass") and s["point"]:
-            return "Pass and Don't Pass go down on the come-out roll. Wait for this point to be decided."
-        if key == "odds":
-            if not s["point"]:
-                return "Odds go behind your Pass bet once a point is on."
-            if not mine.get("pass"):
-                return "You need a Pass Line bet to take odds."
-            room_left = mine["pass"] * 3 - mine.get("odds", 0)
+        point = s["point"]
+        if key in ("pass", "dontpass") and point:
+            return "Pass and Don't Pass go down on the come-out roll. Use Come or Don't Come while a point is on."
+        if key in ("come", "dontcome") and not point:
+            return "Come bets go down once a point is on. On the come-out, bet the Pass Line."
+        room_left = odds_room(mine, key, point)
+        if room_left is not None:
+            n = _num(key, "codds") or _num(key, "dcodds") or point
+            flat = {"odds": "Pass Line", "dpodds": "Don't Pass"}.get(key) or (f"Come bet on {n}" if key.startswith("codds") else f"Don't Come bet on {n}")
+            if key in ("odds", "dpodds") and not point:
+                return "Odds go behind your line bet once a point is on."
+            has = mine.get({"odds": "pass", "dpodds": "dontpass"}.get(key) or (f"come{n}" if key.startswith("codds") else f"dc{n}"))
+            if not has:
+                return f"You need a {flat} bet to take odds on it."
             if room_left <= 0:
-                return "You already have 3x odds, the most you can take."
+                most = f"{LAY_MULT}x" if key in ("dpodds",) or key.startswith("dcodds") else f"{MULT[n]}x"
+                return f"That's the most odds you can take ({most})."
             amount = min(amount, room_left)
         if not wallet.take(pid, amount, game=self.id):
             return f"You haven't got {money(amount)}. You have {money(wallet.balance(pid))}."
@@ -127,51 +257,34 @@ class Craps(CasinoTable):
         point = s["point"]
         results = {}
         for pid, mine in list(s["bets"].items()):
-            won, lost, back = [], [], 0
-            for key, amt in list(mine.items()):
-                pay = None                                  # None: stays on the table
-                if key == "pass":
-                    if point is None:
-                        pay = 2 if t in (7, 11) else 0 if t in (2, 3, 12) else None
-                    else:
-                        pay = 2 if t == point else 0 if t == 7 else None
-                elif key == "dontpass":
-                    if point is None:
-                        pay = 2 if t in (2, 3) else 1 if t == 12 else 0 if t in (7, 11) else None
-                    else:
-                        pay = 0 if t == point else 2 if t == 7 else None
-                elif key == "odds":
-                    if point is not None and t == point:
-                        a, b = ODDS[point]
-                        pay = 1 + a / b
-                    elif t == 7:
-                        pay = 0
-                elif key == "field":
-                    pay = 3 if t == 2 else 4 if t == 12 else 2 if t in (3, 4, 9, 10, 11) else 0
-                elif key == "any7":
-                    pay = 5 if t == 7 else 0
-                elif key == "anycraps":
-                    pay = 8 if t in (2, 3, 12) else 0
-                elif key == "yo":
-                    pay = 16 if t == 11 else 0
-                elif key.startswith("hard"):
-                    n = int(key[4:])
-                    if t == n and hard:
-                        pay = 8 if n in (4, 10) else 10
-                    elif t == 7 or t == n:
-                        pay = 0
-                if pay is None:
+            won, lost, moved, back = [], [], [], 0
+            moves = []
+            for key, amt in list(mine.items()):            # decided on the roll as it stood (a come bet moving to
+                kind, v = decide(key, amt, t, hard, point)    # the 6 doesn't also win with the 6 already there)
+                if kind == "stay":
+                    continue
+                if kind == "move":
+                    moves.append((key, amt, v))
+                    continue
+                if kind == "keep":                          # place bet: paid, and it stays up
+                    back += v
+                    won.append(label(key))
+                    self.pay(room, s, pid, v, 0, f"on {label(key)}")
                     continue
                 del mine[key]
-                got = int(amt * pay)
-                back += got
-                (won if got > amt else lost if got < amt else []).append(LABEL[key])
-                if got:
-                    self.pay(room, s, pid, got, amt, f"on {LABEL[key]} (rolled {t})")
+                back += v
+                (won if v > amt else lost if v < amt else []).append(label(key))
+                if v:
+                    self.pay(room, s, pid, v, amt, f"on {label(key)} (rolled {t})")
+            for key, amt, n in moves:
+                del mine[key]
+                to = f"come{n}" if key == "come" else f"dc{n}"
+                mine[to] = mine.get(to, 0) + amt
+                moved.append(f"{label(key)} to {n}")
             if not mine:
                 del s["bets"][pid]
-            if won or lost:
-                results[pid] = {"won": won, "lost": lost, "back": back}
+            if won or lost or moved:
+                results[pid] = {"won": won, "lost": lost, "moved": moved, "back": back}
         s["results"] = results
         word = f"{t}" + (" the hard way" if hard and t in (4, 6, 8, 10) else "")
         shooter = self.name_of(room, s["shooter"]) if s["shooter"] else "The table"
@@ -197,6 +310,12 @@ class Craps(CasinoTable):
             if r["won"]:
                 self._log(s, f"{name} wins on {', '.join(r['won'])}.", "win")
         s["history"] = ([d] + s["history"])[:14]
+        s["stats"] = st = s.get("stats") or {"totals": [0] * 13, "best": 0, "now": 0}
+        st["totals"][t] += 1
+        st["now"] += 1                                      # rolls by this shooter
+        if point and t == 7:
+            st["best"] = max(st["best"], st["now"])
+            st["now"] = 0
         s["phase"] = "open"
         s["ends"] = 0
         self._maybe_close(s)
@@ -226,13 +345,17 @@ class Craps(CasinoTable):
     # ---- View --------------------------------------------------------------------------------
     def table_view(self, room, s, pid):
         shooter = s["shooter"] if s["shooter"] and self.here(room, s["shooter"]) else None
+        mine = s["bets"].get(pid, {})
+        room_for = {k: odds_room(mine, k, s["point"]) for k in KEYS if odds_room(mine, k, s["point"])}
+        st = s.get("stats") or {"totals": [0] * 13, "best": 0, "now": 0}
         return {
             "phase": s["phase"], "left": max(0.0, round(s["ends"] - time.time(), 1)) if s["ends"] else None,
             "duration": ROLL_SECONDS if s["phase"] == "bets" else SHOW_SECONDS,
             "point": s["point"], "dice": s["dice"], "rolls": s["rolls"], "rolling": s["phase"] == "roll",
             "shooter": shooter, "shooterName": self.name_of(room, shooter) if shooter else None,
             "iShoot": shooter == pid or (shooter is None and pid in s["bets"]),
-            "mine": s["bets"].get(pid, {}), "history": s["history"],
+            "mine": mine, "history": s["history"], "oddsRoom": room_for, "stats": st,
+            "fixed": [k for k in mine if contract(k, s["point"])],
             "everyone": [{"id": q, "name": self.name_of(room, q), "bets": b} for q, b in s["bets"].items()],
             "myResult": s["results"].get(pid) if s["phase"] != "roll" else None,
         }
