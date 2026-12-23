@@ -318,7 +318,7 @@ class Sketch(SeatedGame):
                          f"{'s' if top['likes'] != 1 else ''}).", "word")
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
-        winners = [p for p in ranked if s["scores"].get(p, 0) == top]
+        winners = [p for p in ranked if s["scores"].get(p, 0) == top] if top > 0 else []
         s["winners"] = winners
         names = " and ".join(room.players.get(p, {}).get("name", "?") for p in winners)
         self.finish(s, winners[0] if winners else None,
