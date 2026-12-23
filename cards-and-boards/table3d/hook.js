@@ -77,7 +77,7 @@
     }
     if (loading) return;
     const m = message("Setting up the table…", "");
-    loading = import(base + "table3d.js?v=20261223a")
+    loading = import(base + "table3d.js?v=20261223b")
       .then(mod => mod.mount({ root: box, game, base }))
       .then(v => {
         view = v;

@@ -212,8 +212,8 @@ const SKINS = SKIN_COLORS.slice(0, 6);
 export class Token {
   constructor({ name = "", seat = 0, scale = 0.42 }) {
     const h = hash(name + "|" + seat);
-    const look = cleanLook({ body: seatColor(seat), accent: ["#2d3a4f", "#f4f1ea", "#3b3b3b", "#c89b3c"][h % 4], skin: SKINS[(h >> 3) % SKINS.length],
-      style: STYLES[(h >> 6) % STYLES.length].id, hat: "none", face: ["smile", "grin", "natural", "cool"][(h >> 9) % 4] });
+    const look = cleanLook({ body: seatColor(seat), accent: ["#2d3a4f", "#f4f1ea", "#3b3b3b", "#c89b3c"][h % 4], skin: SKINS[(h >>> 3) % SKINS.length],
+      style: STYLES[(h >>> 6) % STYLES.length].id, hat: "none", face: ["smile", "grin", "natural", "cool"][(h >>> 9) % 4] });
     this.av = new Avatar(look, "");
     this.av.tag.visible = false;
     this.av.ring.visible = false;

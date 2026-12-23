@@ -40,6 +40,8 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/showtime.js`, `.css` | Game-show kit: studio sounds, lighting cues, host lines, clock (Game shows shelf) |
 | `gameshows/showbook.js`, `.css`, `look.css` | Game shows' Hall of Fame / records view and shared show styling |
 | `shared/cards.js` | Draws playing cards (poker, canasta, casino) |
+| `shared/view3d.js` | Optional 3D view on the six studio shows + poker/canasta: 3D button in the stage tools (remembered, `ace-view3d`), wraps `AceRoom.start` to read each state, docks the page's board as a panel, lazy-loads `hangout/solo.js` |
+| `cards-and-boards/table3d/` | Optional 3D table for landlord/snakes/crown/dice: `hook.js` (3D/2D switch, localStorage `ace-3d-<game>`, passes the AceRoom render state on, lazy-loads three.js), `table3d.js` engine (court bake, propkit, Hangout block people as counters, dice that land on the server's value, orbit cam), one adapter per game (`<game>.js`) |
 | `shared/board.js`, `board.css`, `day.js` | Daily-game clan leaderboard (scores kept by the RIOT API) and the shared daily puzzle number |
 | `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, daily frame CSS |
 | `shared/shelves.js` | Category tabs on the home page and Discord picker |
@@ -109,8 +111,8 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   Browser test: `node server/playtest/court_browsers.js` (2 browsers + 3 bots, local server on 5050)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
-- `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
-- `spin/`: ACE Spin & Solve, wheel phrase puzzle (`puzzles.txt`). `spin.py`
+- `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
+- `spin/`: ACE Spin & Solve, wheel phrase puzzle with toss-ups, a speed-up when a round runs long (option `speedup`) and the bonus round (`puzzles.txt`). `spin.py`
 - `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
 - `hunted/`: ACE Hunted, cash builder then outrun the Hunter (`questions.js` + Crown's bank). `hunted.py`
 - `trivia/`: Clan Trivia, multiple choice (`questions.js`, `numbers.txt`). `trivia.py`
@@ -130,16 +132,20 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 **cards-and-boards/**
 - `casino/`: ACE Casino, play money only: blackjack, roulette, money wheel, baccarat, craps, hold'em, slots, video
   poker (`tables/`). Server: `casino_*.py` (fixed room names like `casino-roulette-1`), wallets in `server/wallet.py`
-  ($100/hr, Jerry `!cash` + admin routes)
-- `poker/`: Ace Poker Night, hold'em for points. `poker.py`
-- `canasta/`: Canasta, 2-4 players. `canasta.py`
-- `snakes/`: Snakes & Ladders. `snakes.py`
-- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`). `crown.py`
-- `dice/`: ACE Dice, Yacht-style scorecard. `dice.py`
+  ($100/hr, Jerry `!cash` + admin routes). Blackjack: insurance, even money, late surrender, resplit to 4. Craps: Come/Don't
+  Come, place bets, lay odds, 3-4-5x odds. Roulette: racetrack called bets (`announce`) + last-200 stats. Baccarat: bead
+  plate + big road. `Casino.rect` in `tables/round.js` places bets on a shrunk table
+- `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`
+- `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
+- `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
+- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
+- `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`
 - `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
 - `landlord/`: ACE Landlord, Monopoly-style property trading on ACE's own 40-space board (own names, prices, rents,
   Loot Box / Patch Notes cards): houses + hotels (bank supply 32/12), Jail, auctions, trades any time, mortgages,
-  bots that buy/build/trade. Never use Monopoly's name, board or card text. `landlord.py`
+  bots that buy/build/trade; build/sell/mortgage any time (`can_manage`), 10% interest on mortgaged places taken over,
+  bank auctions a player broke to the bank (`_bank_sale`), net worth chart at game end (`history`); optional 3D
+  (`../table3d/landlord.js`). Never use Monopoly's name, board or card text. `landlord.py`
 
 **together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
 - `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`
@@ -162,7 +168,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
   with), `avatar.js` (blocky Senseless-style people made in code), `move.js` (movement styles), `gfx.js` (Low/Med/High,
   adaptive resolution), `bake.js` (room point/spot lights baked onto vertices + a small live light pool), `propkit.js`
   (rounded-box/lathe/merge helpers, copy of Senseless's), `look.js` + `decor.js` (warm clubhouse art direction),
-  `audio.js`, `voice.js` (WebRTC proximity voice, browser only), `screen.js` (shared synced screen), `assets/` (Kenney
+  `audio.js`, `voice.js` (WebRTC proximity voice, browser only), `screen.js` (shared synced screen), `solo.js` (one room on a game page for the 3D view: same kit/look/bake/gfx, stand-in `kit.live` fed by the page, camera director; studio.js + cardroom.js check `kit.solo` to skip HUD/keys/sounds), `assets/` (Kenney
   CC0 props/sfx). **Look rules for rooms: `hangout/STYLE.md`** (Dec 23 Senseless restyle).
 - Rooms: one module each in `rooms/`, listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
   `_clubhouse.js` shared furniture, `_gameroom.js` chunky Senseless-look furniture for the Arcade/Casino/Card Room (kit.model + baked kit.lamp), `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
