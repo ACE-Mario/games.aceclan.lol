@@ -202,8 +202,7 @@ const fail = msg => { problems.push(msg); console.log("  PROBLEM:", msg); };
         await P.keyboard.press("Digit" + (syms.indexOf(slots[i]) + 1));
         await sleep(260);
       }
-      await sleep(300);
-      x = await st(r);
+      for (let i = 0; i < 20; i++) { await sleep(150); x = await st(r); if (x.st.things[id]) break; }   // the state can take a moment
       if (!x.st.things[id]) fail(`${id}: code ${Object.values(slots).join(" ")} didn't open it`);
       if (r === "deaf" || r === "mute") await P.screenshot({ path: `${SHOTS}/kp-${id}-${r}.png` });
     } else if (verb === "set") {
