@@ -298,6 +298,7 @@
     const cat = catByKey[q.cat] || { name: q.cat, gem: "" };
     const qKey = q.q + "|" + s.rolls + "|" + s.turn;
     if (guessKey !== qKey) { guessKey = qKey; guess = null; }
+    if (guess == null && s.myGuess != null && s.mySeat != null && !myTurn) guess = s.myGuess;   // after a reload
     const reveal = s.phase === "reveal";
     const key = qKey + (reveal ? "|r" + s.answer : "") + "|" + guess;
     if (overlayKey === key) return;
@@ -315,7 +316,7 @@
         : o === "right" ? `<p class="cq-note good">Right! ${api.esc(who)} rolls again.</p>`
         : o === "timeout" ? `<p class="cq-note bad">Out of time.${q.final ? " Knocked off the Throne!" : ""}</p>`
         : `<p class="cq-note bad">Wrong.${q.final ? " Knocked off the Throne!" : ""}</p>`;
-      if (!myTurn && guess != null) note += `<p class="cq-note small">${guess === q.right ? "You got it too: +1 play-along point." : "Your guess was wrong."}</p>`;
+      if (!myTurn && guess != null) note += `<p class="cq-note small">${guess === q.right ? (s.mySeat != null ? "You got it too: +1 play-along point." : "You got it too!") : "Your guess was wrong."}</p>`;
       const also = Object.entries(s.guesses || {}).filter(([g, c]) => c === q.right && +g !== s.mySeat).map(([g]) => api.seatName(+g));
       if (also.length) note += `<p class="cq-note small">Also right: ${also.map(api.esc).join(", ")}</p>`;
     } else {
