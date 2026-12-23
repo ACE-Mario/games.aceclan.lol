@@ -27,7 +27,7 @@
   }
   const side = i => (i % 10 === 0 ? "corner" : i < 10 ? "top" : i < 20 ? "right" : i < 30 ? "bottom" : "left");
 
-  let S = null, API = null, send = null, built = false, tiles = [], tokens = [], shown = [];
+  let S = null, API = null, send = null, built = false, tiles = [], tokens = [], shown = [], tokenNames = "";
   let lastRoll = null, queue = Promise.resolve(), pending = 0, deedSq = null, trader = null;
   let auctionAt = 0, auctionLeft = 0, auctionKey = "", tradeAt = 0, tradeLeft = 0, tradeKey = "", lastCardN = 0;
 
@@ -116,6 +116,9 @@
     });
   }
   window.addEventListener("resize", () => S && layout());
+  // The board also changes size without the window doing so (the lobby/result bar comes and goes, the stage
+  // opens): put the counters back on their squares whenever it does.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (S) { layout(); paintDeed(); } }).observe($("board"));
 
   // ---- Dice -----------------------------------------------------------------------------------
   const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
@@ -328,7 +331,7 @@
       const key = a.n + ":" + a.bid + ":" + a.by;
       if (key !== auctionKey) { auctionKey = key; auctionAt = Date.now(); auctionLeft = a.left; }
       const left = Math.max(0, Math.ceil(auctionLeft - (Date.now() - auctionAt) / 1000));
-      box.appendChild(el("p", "ty-say big", `Auction: ${s.spaces[a.sq].name}`));
+      box.appendChild(el("p", "ty-say big", `${a.bank ? "Bank sale" : "Auction"}: ${s.spaces[a.sq].name}`));
       box.appendChild(placeLine(a.sq, s));
       box.appendChild(el("p", "ty-say", a.by != null ? `Top bid ${money(a.bid)} by ${API.seatName(a.by)}` : `No bids yet (worth ${money(s.spaces[a.sq].price)})`));
       const clock = el("div", "ty-clock" + (left <= 3 ? " late" : ""), left + "s");
@@ -677,7 +680,9 @@
     paintTiles(s);
     const board = $("board");
     const n = s.seats.length;
-    if (tokens.length !== n || !s.started) {
+    const names = s.seats.map(x => x.name).join("|");      // a seat handed to someone else gets their letter
+    if (tokens.length !== n || !s.started || names !== tokenNames) {
+      tokenNames = names;
       tokens.forEach(t => t.remove());
       tokens = s.started ? s.seats.map((x, i) => {
         const num = x.name.match(/(\d+)\s*$/);
@@ -779,7 +784,7 @@
       <li><b>Loot Box</b> and <b>Patch Notes</b> spaces draw a card. Taxes are paid to the bank (or, with the house rule on, into a Jackpot you win by landing on Chill Zone).</li>
       <li>Land on <b>Reported!</b>, draw the card that says so, or roll three doubles in a row and you go to <b>Jail</b>. Get out by rolling doubles, paying $50, or using a Respawn Token. After three misses you pay and move.</li>
       <li>Doubles roll again. Any time, on your turn or someone else's, you can build, sell houses (half price back) and mortgage (half the price; 10% extra to pay it off), so you can raise money for an auction or a deal. Anyone can <b>offer a trade</b> at any time: properties, cash and Respawn Tokens. Whoever takes over a mortgaged place pays the bank 10% interest on it.</li>
-      <li>Can't pay? Sell houses, mortgage or trade. If you still can't, you're bankrupt and whoever you owed gets everything. Last landlord standing wins (a very long game ends at round 150, richest wins).</li>
+      <li>Can't pay? Sell houses, mortgage or trade. If you still can't, you're bankrupt and whoever you owed gets everything (owe the bank, and the bank auctions your places off). Last landlord standing wins (a very long game ends at round 150, richest wins).</li>
     </ol>`,
     render,
   });

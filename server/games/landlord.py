@@ -17,7 +17,8 @@ State notes:
   over a mortgaged place (in a trade or a bankruptcy) pays the bank 10% interest on it.
 - Building, selling houses and (un)mortgaging work any time, also between turns (classic rules), so a player
   can raise money for a bid or a deal; a top auction bid stays covered (spare()).
-- Auctions run on a clock in tick(); every seat (not just the one who landed) can bid.
+- Auctions run on a clock in tick(); every seat (not just the one who landed) can bid. A player who goes
+  broke to the bank has their places auctioned one by one (s["sale"], _bank_sale) before the next turn.
 """
 import math
 import random
@@ -418,7 +419,11 @@ class Landlord(SeatedGame):
             self.to_pot(s, cash)
             for deck, idx in s["tokens"][seat]:
                 s["decks"][deck].append(idx)
-            self._log(s, f"{name} is bankrupt! Their properties go back on the market.", "bad")
+            auction = s["options"].get("auction") == "on" and taken
+            self._log(s, f"{name} is bankrupt! " + ("The bank auctions off their places." if auction else
+                                                     "Their properties go back on the market."), "bad")
+            if auction:
+                s["sale"] = list(taken)
         s["tokens"][seat] = []
         s["cash"][seat] = 0
         s["out"][seat] = True
@@ -430,10 +435,13 @@ class Landlord(SeatedGame):
         left = self.alive(s)
         if len(left) == 1:
             w = left[0]
+            s["sale"] = []
             self.finish(s, w, f"{self.seat_name(room, s, w)} is the last landlord standing and wins!")
             return
         if s["turn"] == seat:
             self._next(room, s)
+        if s.get("sale") and not s["over"]:
+            self._bank_sale(room, s)
 
     # ---- Turns -------------------------------------------------------------------------
     def _next(self, room, s):
@@ -561,15 +569,32 @@ class Landlord(SeatedGame):
         sq = s["pos"][seat]
         name = self.seat_name(room, s, seat)
         if s["options"].get("auction") == "on" and len(self.alive(s)) > 1:
-            now = now or time.time()
-            s["auction"] = {"sq": sq, "bid": 0, "by": None, "until": now + AUCTION_OPEN, "bot_at": now + 2.5,
-                            "n": s["rolls"]}
-            s["phase"] = "auction"
+            self._open_auction(s, sq, now)
             self._log(s, f"{name} passed on {SPACES[sq]['name']}. It's up for auction!", "go")
         else:
             self._log(s, f"{name} passed on {SPACES[sq]['name']}.")
             self._settle_after_buy(s)
         return None
+
+    def _open_auction(self, s, sq, now=None, bank=False):
+        now = now or time.time()
+        s["auction_n"] = s.get("auction_n", 0) + 1
+        s["auction"] = {"sq": sq, "bid": 0, "by": None, "until": now + AUCTION_OPEN, "bot_at": now + 2.5,
+                        "n": s["auction_n"], "bank": bank}
+        s["phase"] = "auction"
+
+    def _bank_sale(self, room, s, now=None):
+        """Classic rule: a player who goes broke to the bank has their places auctioned off, one by one,
+        before the next turn starts. Returns True while a sale auction is on."""
+        sale = s.get("sale") or []
+        while sale:
+            sq = sale.pop(0)
+            if s["owner"][sq] is None:
+                self._open_auction(s, sq, now, bank=True)
+                self._log(s, f"The bank auctions {SPACES[sq]['name']} ({len(sale)} more after this).", "go")
+                return True
+        s["sale"] = []
+        return False
 
     def bid(self, room, s, seat, amount, now):
         a = s.get("auction")
@@ -596,6 +621,7 @@ class Landlord(SeatedGame):
     def _close_auction(self, room, s):
         a = s["auction"]
         s["auction"] = None
+        bank = a.get("bank")
         sp = SPACES[a["sq"]]
         if a["by"] is not None and s["cash"][a["by"]] >= a["bid"] and not s["out"][a["by"]]:
             s["cash"][a["by"]] -= a["bid"]
@@ -604,6 +630,10 @@ class Landlord(SeatedGame):
             self._log(s, f"Sold! {self.seat_name(room, s, a['by'])} won {sp['name']} for ${a['bid']}.", "good")
         else:
             self._log(s, f"Nobody bid on {sp['name']}. It stays on the market.")
+        if bank:                                   # the bank's sale: next place, or the next turn can start
+            if not self._bank_sale(room, s):
+                s["phase"] = "roll"
+            return
         self._settle_after_buy(s)
 
     def _bot_value(self, s, seat, sq):
@@ -1157,6 +1187,10 @@ class Landlord(SeatedGame):
     # ---- Leader's Skip turn ----------------------------------------------------------------
     def skip(self, room, s):
         seat = s["turn"]
+        if s["phase"] == "auction" and s.get("auction") and s["auction"].get("bank"):
+            s["sale"] = []                     # skip the rest of the bank's sale: those places stay on the market
+            self._close_auction(room, s)
+            return None
         if s["phase"] == "auction" and s.get("auction"):
             self._close_auction(room, s)
         if s["phase"] == "buy":
@@ -1191,7 +1225,7 @@ class Landlord(SeatedGame):
             "owner": s["owner"], "level": s["level"], "mort": s["mort"],
             "turn": s["turn"], "phase": s["phase"], "again": s["again"], "round": s["round"],
             "pot": s["pot"], "debt": s["debt"], "last": s["last"], "card": s["card"],
-            "auction": dict({k: a[k] for k in ("sq", "bid", "by", "n")}, left=max(0, round(a["until"] - now, 1))) if a else None,
+            "auction": dict({k: a.get(k) for k in ("sq", "bid", "by", "n", "bank")}, left=max(0, round(a["until"] - now, 1))) if a else None,
             "trade": dict({k: t[k] for k in ("from", "to", "give", "get", "n")}, left=max(0, int(t["until"] - now))) if t else None,
             "worth": [self.worth(s, i) for i in range(len(s["seats"]))],
             "rents": [self.rent(s, q, 7) if s["owner"][q] is not None else 0 for q in range(N)],
