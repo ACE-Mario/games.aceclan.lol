@@ -221,8 +221,8 @@
   function kept(key, fresh, list, id) {
     if (REVEAL || !fresh) return fresh;
     const pins = save.pins ||= {};
-    const hit = pins[key] != null && list.find(x => id(x) === pins[key]);
-    if (hit) return hit;
+    const at = pins[key] != null ? list.findIndex(x => id(x) === pins[key]) : -1;
+    if (at >= 0) return list[at];                              // (findIndex: the passive's key slot is 0)
     pins[key] = id(fresh);
     persist();
     return fresh;
