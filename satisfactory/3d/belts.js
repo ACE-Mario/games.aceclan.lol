@@ -169,11 +169,9 @@ export function buildLogistics(world, mats, groundAt) {
   }
 
   // ---- meshes ----
-  // belts/frames/legs have no vertex colours: mats.dark wants them (it would draw black), so use plain copies
-  const plain = (c) => { const m = mats.dark.clone(); m.vertexColors = false; m.color.set(c); return m; };
-  const frameMat = plain(0xa7adb5), legMat = plain(0x8d939b);
-  const beltMat = plain(0xffffff);
-  beltMat.map = mats.beltTex; beltMat.roughness = 0.85; beltMat.metalness = 0.05; beltMat.onBeforeCompile = (sh) => {
+  const beltMat = new THREE.MeshStandardMaterial({ map: mats.beltTex, color: 0xffffff, roughness: 0.85, metalness: 0.05 });
+  const frameMat = new THREE.MeshStandardMaterial({ map: mats.treadTex, color: 0xb8bdc6, roughness: 0.55, metalness: 0.6 });
+  beltMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSpeed; uniform float uTime;")
       .replace("#include <uv_vertex>", "#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y -= uTime * aSpeed;\n#endif");
@@ -196,7 +194,7 @@ export function buildLogistics(world, mats, groundAt) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
   if (legs.length) {
     const g = new THREE.CylinderGeometry(0.16, 0.22, 1, 8); g.translate(0, 0.5, 0);
-    const im = new THREE.InstancedMesh(g, legMat, legs.length);
+    const im = new THREE.InstancedMesh(g, frameMat, legs.length);
     legs.forEach(([x, y, z, h], i) => im.setMatrixAt(i, m4.compose(p.set(x, y, z), q.identity(), s.set(1, h, 1))));
     im.castShadow = true; group.add(im);
   }

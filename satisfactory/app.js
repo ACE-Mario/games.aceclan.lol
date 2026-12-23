@@ -29,7 +29,7 @@
   const g = (o, k) => (o ? o[k] ?? o[k[0].toUpperCase() + k.slice(1)] : undefined);
   const arr = (v, k) => { if (v && !Array.isArray(v) && typeof v === "object") v = g(v, k); return Array.isArray(v) ? v : []; };
   function shape(r) {
-    if (Array.isArray(r.buildings)) return r;                       // already shaped by the PC relay
+    if (Array.isArray(r.buildings)) { if (!r.production) r.production = production(r.buildings, r.extractors || []); return r; }   // already shaped by the PC relay
     const st = g(r.state, "serverGameState") || r.state || {};
     const veh = r.vehicles || {};
     const sinkRaw = g(r.sink, "sink") || r.sink || {};
