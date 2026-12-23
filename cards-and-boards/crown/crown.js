@@ -12,7 +12,7 @@
   const GEM_PATH = "M-3.2,-1.2 L-1.7,-3 L1.7,-3 L3.2,-1.2 L0,3.2 Z";
 
   let cats = [], catByKey = {}, pathFrom = [0, 12, 24], kinds = [];
-  let built = false, tokens = [], squares = [];
+  let built = false, tokens = [], squares = [], tokenNames = "";
   let shown = [], latest = null, apiRef = null;
   let lastMove = null, lastRoll = null, animating = 0, queue = Promise.resolve();
   let guess = null, guessKey = "", overlayKey = "", soundKey = "", timerEnd = 0, timerLimit = 30, timerFrame = 0;
@@ -432,14 +432,17 @@
     if (!built && s.kinds) build(s);
     const board = $("board");
     const n = s.seats.length;
-    if (tokens.length !== n || !s.started) {
+    const names = s.seats.map(x => x.name).join("|");       // a seat handed to someone else gets their letter
+    if (tokens.length !== n || !s.started || names !== tokenNames) {
+      tokenNames = names;
       tokens.forEach(t => t.remove());
       tokens = s.seats.map((x, i) => {
         const t = document.createElement("div");
         t.className = "cq-token";
         t.style.setProperty("--av", AceFX.color(i));
         t.innerHTML = `<span class="tk-face"></span><span class="tk-gems"></span>`;
-        t.querySelector(".tk-face").textContent = (x.name.trim()[0] || "?").toUpperCase();
+        const num = x.name.match(/(\d+)\s*$/);              // "Bot 1", "Bot 2": B1, B2, not three Bs
+        t.querySelector(".tk-face").textContent = (x.name.trim()[0] || "?").toUpperCase() + (num ? num[1] : "");
         board.appendChild(t);
         return t;
       });
