@@ -8,7 +8,7 @@ import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss1";
 import { makeAudio } from "./audio.js?v=20261208snd";
-import { makeBaker, makeLightPool } from "./bake.js?v=20261223a";
+import { makeBaker, makeLightPool } from "./bake.js?v=20261223b";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
 const V = "20261223ss1";
