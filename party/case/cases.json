@@ -682,6 +682,141 @@
         {"text": "Why: Tommy's car was being taken on Monday unless he paid $2,900.", "cards": ["r7"]}
       ],
       "story": "Tommy Reyes was about to lose his car. At 10:31 he put on the longest song of the morning, pulled up the hood of his station hoodie, walked down the hall to the kitchen with an empty tote bag, emptied the cash box and was back in his chair before the song ended. On air it sounded like he never left."
+    },
+    {
+      "id": "vault",
+      "no": 9,
+      "title": "The Astronomer Goes Missing",
+      "difficulty": 2,
+      "minutes": 25,
+      "colour": "#d9a05b",
+      "tagline": "A sealed escape room, five players inside, and a brass astrolabe walks out of the workshop.",
+      "setting": "The Clockwork Vault escape rooms · Saturday, 19:00 to 20:00",
+      "intro": "The Clockwork Vault opens its new room, The Astronomer, on Monday. Its centrepiece is a 200-year-old brass astrolabe on loan from a collector, worth about £4,000. On Saturday evening the prop builder left it in the back workshop on a freshly painted mount. While a birthday group of five played The Vault next door, someone took it. The owner found the empty mount at 19:50. Nobody had left the building by then.",
+      "question": "Who took the astrolabe, how did they get to the workshop, and why?",
+      "suspects": [
+        {"id": "hal", "name": "Hal Bright", "role": "Owner", "about": "Runs the front desk on busy nights. Has had an offer to buy the astrolabe."},
+        {"id": "neve", "name": "Neve Okafor", "role": "Game master", "about": "Watches the players on camera and sends hints from the control room. Her hours were cut last month."},
+        {"id": "pip", "name": "Pip Calder", "role": "Prop builder", "about": "Built The Astronomer and set the astrolabe on its new mount."},
+        {"id": "ollie", "name": "Ollie Shaw", "role": "Player, birthday boy", "about": "Booked The Vault for his 30th. Inside the room all hour."},
+        {"id": "dee", "name": "Dee Marlow", "role": "Player", "about": "Ollie's flatmate. Known for her pranks."},
+        {"id": "ravi", "name": "Ravi Sen", "role": "Player", "about": "A friend of a friend in the birthday group. Owns Sen's Escapes across town."}
+      ],
+      "how": [
+        {"id": "exit", "text": "Slipped out through The Vault's emergency exit"},
+        {"id": "keysafe", "text": "Took the workshop key from the key safe"},
+        {"id": "desk", "text": "Walked through the front desk while it was busy"},
+        {"id": "ceiling", "text": "Climbed through the ceiling tiles from the room"},
+        {"id": "delivery", "text": "Had it carried out in a delivery box"}
+      ],
+      "why": [
+        {"id": "awards", "text": "To stop The Astronomer opening before the awards judges came"},
+        {"id": "sell", "text": "To sell it to the dealer who wanted it"},
+        {"id": "insurance", "text": "To claim the insurance on it"},
+        {"id": "prank", "text": "As a birthday prank, to 'find' it again later"},
+        {"id": "hours", "text": "To get back at the venue for cutting their hours"}
+      ],
+      "answer": {"who": "ravi", "how": "exit", "why": "awards"},
+      "cards": [
+        {"id": "av1", "public": true, "type": "report", "title": "Incident report", "by": "Hal Bright, 19:55", "fields": [["Missing", "Brass astrolabe (The Astronomer's centrepiece), from the back workshop"], ["Last seen", "19:10, by Pip, on its new mount on the workshop shelf"], ["Found gone", "19:50, by Hal"], ["Building", "Front door watched by the front desk camera. Nobody left before 20:05."]], "foot": "The Vault's game ran 19:00 to 20:00. Group photo taken at 20:02, as always."},
+        {"id": "av2", "public": true, "type": "doc", "title": "Floor plan notes", "heading": "Ground floor, front to back", "text": "Front desk and waiting area (front door).\nControl room, behind the front desk: the game master's screens and hint mic.\nThe Vault (room 1). Its emergency exit opens into the back corridor.\nBack corridor: the workshop door, the key safe, the delivery door.\nThe Astronomer (room 2, not open yet)."},
+        {"id": "av3", "key": true, "type": "log", "title": "Door controller: The Vault", "cols": ["Time", "Door", "Event"], "rows": [["19:00:02", "Main door", "Locked (game start)"], ["19:31:10", "Emergency exit", "Released (inside button)"], ["19:33:52", "Emergency exit", "Closed"], ["20:00:00", "Main door", "Unlocked (game end)"]], "foot": "The emergency exit has no alarm while a game is running. Its release shows on the game master's screen as a small grey icon."},
+        {"id": "av4", "key": true, "type": "cctv", "title": "Vault camera 1", "cam": "CAM 1 · THE VAULT · CIPHER WALL", "time": "19:32:20", "text": "Four players stand at the cipher wall arguing over the dials: Ollie in his BIRTHDAY BOY badge, Dee with her red hair up, and the other two guests, Sam and Jo. The back half of the room is out of shot."},
+        {"id": "av5", "key": true, "type": "log", "title": "Game log: The Vault", "cols": ["Time", "Puzzle", "Result"], "rows": [["19:18", "Lock box 1", "Solved"], ["19:26", "Bookshelf", "Solved"], ["19:32", "Pressure plates (all 5 players)", "FAILED: 4 of 5 plates"], ["19:36", "Pressure plates (all 5 players)", "Solved: 5 of 5"], ["19:51", "Final vault door", "Solved"]], "foot": "The plate puzzle needs every player on a plate at once."},
+        {"id": "av6", "key": true, "type": "report", "title": "Check-in sheet: The Vault, 19:00", "by": "Front desk", "fields": [["Ollie Shaw", "Birthday badge, blue shirt"], ["Dee Marlow", "Red hair, black jacket"], ["Sam Kerr", "Yellow raincoat"], ["Jo Kerr", "Grey jumper"], ["Ravi Sen", "Green jacket"]], "foot": "We note what each player wears so the game master can tell them apart on camera."},
+        {"id": "av7", "key": true, "type": "photo", "title": "Group photo under the UV lamp", "caption": "The Vault · 20:02 · 'We escaped!'", "text": "All five players under the UV lamp the Vault uses for its last puzzle. Ollie holds the 'We escaped!' sign. On the right, the cuff of the green jacket glows bright blue-white, and there's a glowing smear across that player's palm."},
+        {"id": "av8", "key": true, "type": "statement", "title": "Statement: Pip Calder", "who": "Pip Calder", "role": "Prop builder", "text": "I set the astrolabe on its new mount at ten past seven. The mount was finished in UV paint, the kind that glows under the lamp, and it stays tacky for an hour. The fumes are awful, so I propped the workshop door open with a paint tin. Then I went to the hardware shop for hinges."},
+        {"id": "av9", "key": true, "type": "email", "title": "Email: Escape Awards", "from": "judges@escapeawards.example", "to": "Hal Bright; Ravi Sen", "subject": "Best New Room: final two", "time": "Thursday 09:12", "text": "Congratulations, you are the final two for Best New Room: The Astronomer (The Clockwork Vault) and Pharaoh's Curse (Sen's Escapes). Our judges will play both rooms on Monday. A room that isn't open on Monday can't be judged and will drop out."},
+        {"id": "av10", "key": true, "type": "texts", "title": "Texts: Ravi and his business partner", "between": "Ravi Sen and Kay (Sen's Escapes)", "msgs": [["Kay", "Fri 22:40", "If The Astronomer opens Monday we lose. That brass thing is the whole room."], ["Ravi", "Fri 22:46", "I'm playing their Vault tomorrow with Ollie's lot. I'll have a look round."], ["Kay", "Fri 22:47", "Don't do anything daft."]]},
+        {"id": "av11", "type": "statement", "title": "Statement: Neve Okafor", "who": "Neve Okafor", "role": "Game master", "text": "I never left the control room. Yes, they cut my hours, and yes I'm annoyed, but I was sending hints the whole time. I didn't spot that grey icon. There are nine of them on that screen."},
+        {"id": "av12", "type": "log", "title": "Hint log: The Vault", "cols": ["Time", "Hint sent from the control room"], "rows": [["19:24", "Books are sorted by colour, not title."], ["19:30", "The dials match the stars on the ceiling."], ["19:33", "Read the stars left to right."], ["19:35", "Everybody needs to stand on a plate."]], "foot": "Hints are typed and spoken at the control room desk."},
+        {"id": "av13", "type": "cctv", "title": "Front desk camera", "cam": "CAM 0 · FRONT DESK · FRONT DOOR", "time": "19:20 to 19:50", "text": "Hal is at the desk the whole time, checking in a walk-in group of six for The Astronomer preview tour and taking payments. Nobody goes past the desk towards the back. Nobody leaves by the front door."},
+        {"id": "av14", "type": "receipt", "title": "Receipt: Cobb's Hardware", "shop": "Cobb's Hardware, Mill Road", "time": "Sat 19:38", "lines": [["Brass hinges x4", "£11.60"], ["Wood glue", "£4.20"]], "total": "£15.80", "foot": "Mill Road is a 20 minute drive from the Vault."},
+        {"id": "av15", "type": "log", "title": "Key safe log", "cols": ["Time", "Code", "Key"], "rows": [["17:02", "Pip", "Workshop key out"], ["19:12", "Pip", "Workshop key back"]], "foot": "No other openings on Saturday."},
+        {"id": "av16", "type": "email", "title": "Email: a dealer", "from": "M. Finch, Finch Antiques", "to": "Hal Bright", "subject": "That astrolabe", "time": "Last month", "text": "Hal, if the owner ever wants to sell, I'd still pay £6,000 for that astrolabe, no questions asked."},
+        {"id": "av17", "type": "texts", "title": "Texts: Dee and Ollie's sister", "between": "Dee Marlow and Bea Shaw", "msgs": [["Dee", "Sat 17:30", "Should we prank Ollie tonight? Hide his badge in the vault lol"], ["Bea", "Sat 17:31", "No!! It's his birthday, let him have it"], ["Dee", "Sat 17:32", "Fine. Boring. Cake at 8:30 then"]]},
+        {"id": "av18", "type": "doc", "title": "Building notes", "heading": "From Pip's build file", "text": "The Vault ceiling: solid concrete above fake tiles. Nothing up there but wiring, no way through.\nDeliveries: none at weekends. The delivery door stays bolted from inside.\nVault camera 2 (back of the room, by the emergency exit): broken since Thursday. New one ordered."}
+      ],
+      "leads": [
+        {"id": "avl1", "title": "Search the players' cars", "card": {"id": "avl1c", "type": "report", "title": "Car park search", "by": "Hal Bright and PC Dunn, 20:40", "fields": [["Ravi Sen's car", "In the boot, under a rolled-up Pharaoh's Curse banner: the astrolabe, wrapped in a black hoodie. Blue-white paint smears on the brass."], ["Other cars", "Nothing"]]}},
+        {"id": "avl2", "title": "Ask the other two guests", "card": {"id": "avl2c", "type": "statement", "title": "Statement: Sam and Jo Kerr", "who": "Sam Kerr", "role": "Player", "text": "Ravi said he'd search the back of the room for clues while we did the dials. Then the plates wouldn't work because we were one short. He came back a few minutes later, a bit out of breath, holding his jacket bundled up."}},
+        {"id": "avl3", "title": "Read the collector's loan papers", "card": {"id": "avl3c", "type": "doc", "title": "Loan agreement", "heading": "Astrolabe on loan to The Clockwork Vault", "text": "The astrolabe is engraved with the collector's name and listed with every dealer in the country.\nIt stays insured on the collector's own policy. The venue cannot claim on it.\nLoan ends if the room doesn't open as planned."}}
+      ],
+      "steps": [
+        {"text": "The astrolabe was on a mount wet with UV paint in the workshop, and the workshop door was propped open, from 19:10 until Hal found it gone at 19:50.", "cards": ["av1", "av8"]},
+        {"text": "At 19:31 The Vault's emergency exit opened for under three minutes. It opens into the back corridor by the workshop. The key safe wasn't touched, there are no weekend deliveries, the ceiling is concrete, and nobody went past the front desk.", "cards": ["av3", "av2", "av15", "av18", "av13"]},
+        {"text": "At 19:32 the camera shows only four players at the cipher wall, and the plate puzzle failed with 4 of 5. The missing player isn't Ollie, Dee, Sam or Jo: it's the fifth on the check-in sheet, Ravi in the green jacket.", "cards": ["av4", "av5", "av6"]},
+        {"text": "Under the UV lamp at 20:02, the green jacket's cuff and palm glow: paint from the fresh mount.", "cards": ["av7", "av8"]},
+        {"text": "The staff are out: Neve was typing hints at 19:30, 19:33 and 19:35, Hal was on camera at the desk, and Pip was paying at a shop 20 minutes away at 19:38.", "cards": ["av11", "av12", "av13", "av14"]},
+        {"text": "Why: Ravi's own room is up against The Astronomer for Best New Room, and a room that isn't open on Monday drops out. Dee's prank idea was shot down, and nobody could sell or claim on an engraved, collector-insured piece.", "cards": ["av9", "av10", "av17", "av16"]}
+      ],
+      "story": "Ravi Sen's Pharaoh's Curse was up against The Astronomer for Best New Room, with the judges coming on Monday. He tagged along with Ollie's birthday group to have a look round. Half an hour in, while the others argued over the cipher wall, he said he'd search the back of the room, pressed the emergency exit button (camera 2 was broken) and slipped into the back corridor. The workshop door was propped open for the paint fumes. He lifted the astrolabe off its wet mount, bundled it in his jacket, stashed it under his coat by the exit and was back in under three minutes. After the game he put it in his boot. He never noticed the paint on his cuff until the UV lamp came on for the photo."
+    },
+    {
+      "id": "ghost",
+      "no": 10,
+      "title": "Ghost in the Group Chat",
+      "difficulty": 2,
+      "minutes": 20,
+      "colour": "#6cc5b0",
+      "tagline": "02:14, a LAN weekend, and the captain quits the clan in her sleep.",
+      "setting": "A rented beach house · clan LAN weekend · Sunday, 02:14",
+      "intro": "Six friends from the Driftwood clan rented a beach house for a LAN weekend. At 02:14 on Sunday a message went into the clan's group chat from Mara, the captain: \"Honestly, carrying you lot is exhausting. I'm done. Find another captain.\" Half the clan left the chat before breakfast. Mara swears she was asleep upstairs and never sent it. She's right: someone else did.",
+      "question": "Who sent the message, how did they do it, and why?",
+      "suspects": [
+        {"id": "mara", "name": "Mara Quinn", "role": "Captain", "about": "Runs the clan and picks the tournament team. Says she was asleep."},
+        {"id": "jonah", "name": "Jonah Pike", "role": "Vice-captain", "about": "Would be captain if Mara quit."},
+        {"id": "effie", "name": "Effie Lund", "role": "Streamer", "about": "Streamed all night from the lounge. Drama is good for viewers."},
+        {"id": "callum", "name": "Callum Reid", "role": "Set up the LAN", "about": "Brought the router and did the Wi-Fi. Knows everyone's devices."},
+        {"id": "tash", "name": "Tash Quinn", "role": "Mara's sister", "about": "Sixteen, came along for the weekend. Famous for pranks."},
+        {"id": "wes", "name": "Wes Adler", "role": "Newest member", "about": "Joined last month. Hoped for a spot on the tournament team."}
+      ],
+      "how": [
+        {"id": "laptop", "text": "Used Mara's unlocked computer at the LAN table"},
+        {"id": "phone", "text": "Took Mara's phone off its charger while she slept"},
+        {"id": "web", "text": "Logged in on the web with her password"},
+        {"id": "schedule", "text": "Set it up earlier as a scheduled message"},
+        {"id": "fake", "text": "Faked a screenshot; it was never really sent"}
+      ],
+      "why": [
+        {"id": "team", "text": "Because Mara left them off the tournament team"},
+        {"id": "captain", "text": "To become captain themselves"},
+        {"id": "viewers", "text": "To get viewers from the drama on stream"},
+        {"id": "prank", "text": "As a prank that went too far"},
+        {"id": "quit", "text": "To quit without saying it was their own choice"}
+      ],
+      "answer": {"who": "wes", "how": "laptop", "why": "team"},
+      "cards": [
+        {"id": "g1", "public": true, "type": "texts", "title": "Driftwood clan group chat", "between": "Driftwood (14 members)", "msgs": [["Effie", "01:40", "gg everyone, I'm streaming till 4 if anyone wants to join"], ["Mara", "02:14", "Honestly, carrying you lot is exhausting. I'm done. Find another captain."], ["Kit", "02:20", "??? mara what"], ["Mara", "08:05", "I DIDN'T SEND THAT. I was asleep. Who did this"]], "foot": "Message 02:14 has a message ID and read receipts from 9 members: it really was sent."},
+        {"id": "g2", "public": true, "type": "doc", "title": "House layout", "heading": "Who slept where", "text": "Lounge (ground floor): the LAN table with six PCs, and Effie's stream corner.\nKitchen: other end of the ground floor.\nUpstairs: twin room (Mara and Tash), bunk room (Jonah, Wes and Callum).\nEffie slept on the lounge sofa after her stream."},
+        {"id": "g3", "key": true, "type": "log", "title": "Mara's account: active sessions", "cols": ["Device", "Signed in", "Last message sent"], "rows": [["Phone (Mara's)", "3 months ago", "Sat 23:48"], ["Desktop app, MARA-PC", "Friday 18:00", "Sun 02:14:07"]], "foot": "No other sign-ins, and no failed password attempts, all weekend."},
+        {"id": "g4", "key": true, "type": "cctv", "title": "Effie's stream, 02:13", "cam": "STREAM VOD · EFFIE_LIVE · LOUNGE", "time": "02:13:35 to 02:14:20", "text": "Effie is mid-match in the foreground, headphones on. Behind her, someone in a red-brimmed cap sits down at Mara's PC, the one with the purple keyboard. They drag the mouse over to the LEFT side of the keyboard, type for about twenty seconds, slide the mouse back to the right and walk off towards the stairs. The monitor hides their face."},
+        {"id": "g5", "key": true, "type": "photo", "title": "Group photo, Saturday evening", "caption": "Beach house, Sat 19:30 · 'LAN weekend!'", "text": "All six on the deck. Wes is in his red-brimmed cap, as he has been all weekend. Jonah has a grey beanie, Callum a headset round his neck, Tash a bucket hat. Mara and Effie have nothing on their heads."},
+        {"id": "g6", "key": true, "type": "doc", "title": "LAN weekend checklist", "heading": "Bring your own", "text": "Mouse, headset, keyboard if you're fussy.\nThe house PCs are set up right-handed, which suits everyone but Wes. Wes: bring your left-handed mouse, there's not one here.\nMara's PC stays on Saturday night to download the patch, so don't turn it off."},
+        {"id": "g7", "key": true, "type": "email", "title": "Email: tournament team", "from": "Mara Quinn", "to": "Driftwood clan", "subject": "Coast Cup: final five", "time": "Friday 17:10", "text": "Our five for the Coast Cup: me, Jonah, Effie, Callum and Kit. No sub this time.\nWes, I know you wanted in. You've only been with us a month. Next one, promise."},
+        {"id": "g8", "key": true, "type": "texts", "title": "Texts: Wes and a friend", "between": "Wes Adler and Lee", "msgs": [["Lee", "Fri 21:02", "did you make the team?"], ["Wes", "Fri 21:15", "nope. a month apparently isn't long enough for her majesty"], ["Wes", "Fri 21:16", "let's see how the clan likes her when she 'quits'"], ["Lee", "Fri 21:20", "lol what does that mean"]]},
+        {"id": "g9", "type": "log", "title": "Mara's phone: screen time", "cols": ["From", "To", "Phone"], "rows": [["Sat 23:40", "Sat 23:52", "Unlocked: chat, alarm set"], ["Sat 23:52", "Sun 07:58", "Locked, on charger, no unlocks"]], "foot": "Face unlock only. Charger is on Mara's bedside table."},
+        {"id": "g10", "type": "report", "title": "Chat app settings: Mara's account", "by": "Callum, checking Sunday morning", "fields": [["Scheduled messages", "None, ever. The feature is switched off for the clan chat."], ["Message 02:14", "Sent with 'Send now', from the desktop app"]]},
+        {"id": "g11", "type": "statement", "title": "Statement: Effie Lund", "who": "Effie Lund", "role": "Streamer", "text": "I was in ranked with my headphones on, I didn't look round once. Yes, my viewers went wild over the drama. That doesn't mean I made it! You can see me on my own stream the whole time."},
+        {"id": "g12", "type": "log", "title": "Match history: Jonah", "cols": ["Time", "Match", "Device"], "rows": [["01:20 to 01:58", "Ranked, win", "JONAH-LAPTOP (bunk room)"], ["02:01 to 02:34", "Ranked, loss", "JONAH-LAPTOP (bunk room)"]], "foot": "Ranked matches can't be paused. Jonah's mic was live in the match the whole time."},
+        {"id": "g13", "type": "texts", "title": "Texts: Jonah and Mara", "between": "Jonah Pike and Mara Quinn", "msgs": [["Mara", "Sun 08:20", "be honest. was it you"], ["Jonah", "Sun 08:21", "Mara I don't even want captain. I nearly quit vice-captain last month, remember?"], ["Jonah", "Sun 08:22", "And I was in ranked upstairs till half two, check my history"]]},
+        {"id": "g14", "type": "statement", "title": "Statement: Tash Quinn", "who": "Tash Quinn", "role": "Mara's sister", "text": "Okay, I swapped the salt and sugar on Friday, that was me. But the group chat? Never. That's Mara's whole life. I went down to the kitchen for toast about two, I think, and came straight back up."},
+        {"id": "g15", "type": "statement", "title": "Statement: Callum Reid", "who": "Callum Reid", "role": "Set up the LAN", "text": "I was asleep in the bottom bunk by one. I set the Wi-Fi up, sure, but I don't know anyone's passwords. Mara's PC was just left on and logged in, which honestly was asking for it."},
+        {"id": "g16", "type": "statement", "title": "Statement: Mara Quinn", "who": "Mara Quinn", "role": "Captain", "text": "I went up at quarter to twelve, set my alarm and put my phone on charge. I left my PC on for the patch. I'd never quit, I built this clan. And I play right-handed, everyone knows that."}
+      ],
+      "leads": [
+        {"id": "gl1", "title": "Check Mara's PC settings", "card": {"id": "gl1c", "type": "log", "title": "MARA-PC: settings history", "cols": ["Time", "Change"], "rows": [["Sun 02:13:41", "Mouse: primary button switched to RIGHT (left-handed)"], ["Sun 02:14:12", "Mouse: primary button switched back to LEFT"]], "foot": "Nobody else changed anything on that PC all weekend."}},
+        {"id": "gl2", "title": "Ask Effie for the rest of the stream", "card": {"id": "gl2c", "type": "cctv", "title": "Effie's stream, 02:15", "cam": "STREAM VOD · EFFIE_LIVE · LOUNGE", "time": "02:14:30", "text": "The person from Mara's PC walks past the end of the sofa to the stairs and pulls the red-brimmed cap down. Two minutes later, Tash comes through from the kitchen with toast, hatless, and goes upstairs."}},
+        {"id": "gl3", "title": "Look at Wes's phone", "card": {"id": "gl3c", "type": "note", "title": "Wes's notes app", "text": "Draft, Sun 01:58:\n\"Honestly, carrying you lot is exhausting. I'm done. Find another captain.\"", "sign": "Notes app, Wes's phone"}}
+      ],
+      "steps": [
+        {"text": "The message was really sent at 02:14:07, with Send now, from the desktop app on MARA-PC. No web sign-ins, nothing scheduled, and Mara's phone stayed locked on its charger all night.", "cards": ["g1", "g3", "g10", "g9"]},
+        {"text": "Effie's stream shows the sender at Mara's PC at that minute: a red-brimmed cap, and the mouse dragged to the LEFT side to type. Mara plays right-handed.", "cards": ["g4", "g16"]},
+        {"text": "Only Wes wears a red-brimmed cap, and the checklist says he's the one left-hander who needs his mouse on the left.", "cards": ["g5", "g6"]},
+        {"text": "Everyone else is out: Effie is on her own stream in front of the camera, Jonah was in an unpausable ranked match upstairs on his laptop with his mic live, and Tash, Mara and Callum have no cap like that.", "cards": ["g11", "g12", "g14", "g15"]},
+        {"text": "Why: Mara left Wes off the Coast Cup team on Friday, and that night he told a friend 'let's see how the clan likes her when she quits'. Jonah doesn't even want to be captain.", "cards": ["g7", "g8", "g13"]}
+      ],
+      "story": "On Friday Mara named her five for the Coast Cup, and Wes, a month in, wasn't one of them. He stewed on it all Saturday. At two in the morning he drafted the message on his phone, crept down to the lounge, and sat at Mara's PC, left on and logged in for the patch. Out of habit he dragged the mouse to the left, typed the message into the clan chat as Mara, slid the mouse back and went to bed. He didn't think about the stream running behind Effie, or the cap he'd worn all weekend."
     }
   ]
 }
