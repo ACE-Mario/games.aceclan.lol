@@ -30,6 +30,7 @@ const HALL = { x: 0, z: -22.2, w: 11, d: 6, h: 5.2 };
 const BELL = { x: 4.4, z: -16.4 };
 const LAMPS = [[-7.5, 7.5], [7.5, 7.5], [-7.5, -7.5], [7.5, -7.5]];
 const PLASTER = ["#e9dcc0", "#d9c7a6", "#e5d3b8", "#cdbb9c", "#efe4cf", "#d8c3a5", "#e2cfae", "#cfc0a8"];
+const TRIMS = ["#3f6b5a", "#7a3b2e", "#34557a", "#6b5a2a", "#5a3f6b", "#2f5f6b", "#7a5a3b", "#4a6b3a"];   // doors and flower boxes
 const ROOFS = ["#8a3b2b", "#6b3a2a", "#7b4a2f", "#5b3b2f", "#8f4a34", "#6e2f26", "#7a5130", "#5e4433"];
 const PHASES = {
   "": ["Town of ACE", ""], night: ["Night", "The town sleeps."], dawn: ["Dawn", "The sun comes up on the town."],
@@ -41,7 +42,7 @@ const ING = { Check: "Check", Protect: "Protect", Watch: "Watch", Stun: "Stun", 
 
 // The avatar module main.js already loaded (same URL, so the character models are shared, not loaded twice).
 const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
-  || new URL("../avatar.js?v=20261206a", import.meta.url).href;
+  || new URL("../avatar.js?v=20261223ss2", import.meta.url).href;
 const AV = await import(avatarUrl);
 
 /** The address of a game's page: games live in category folders (shared/paths.js: town is /party/town/). */
@@ -72,13 +73,22 @@ export default {
       wallMaterial: new THREE.MeshStandardMaterial({ map: stone(THREE, 10, 1), roughness: 0.95 }) });
     kit.music("chill");
     kit.probe({ x: 0, y: 3, z: 4, intensity: 0.12 });   // outdoors the sky makes the probe bright: kept low so Medium/High match Low
-    // wall caps
+    // chunky caps and battlements along the town wall (one merged model)
+    const capParts = [];
     for (const [x, z, w, d] of [[0, -D / 2 - 0.2, W + 1, 0.7], [0, D / 2 + 0.2, W + 1, 0.7], [-W / 2 - 0.2, 0, 0.7, D + 1], [W / 2 + 0.2, 0, 0.7, D + 1]]) {
-      kit.box({ x, z, y: WALL_H, w, d, h: 0.22, color: "#8c8577", shadow: false });
+      capParts.push({ w: w + 0.1, h: 0.24, d: d + 0.1, x, z, y: WALL_H, r: 0.012, color: "#8c8577" });
+      const along = w > d, len = along ? w : d, n = Math.floor(len / 2.4);
+      for (let k = 0; k < n; k++) {
+        const o = -len / 2 + (k + 0.5) * (len / n);
+        if (Math.abs(z - D / 2 - 0.2) < 0.01 && Math.abs(o) < 3.4) continue;     // leave the gate clear
+        capParts.push({ w: along ? 1.0 : 0.62, h: 0.5, d: along ? 0.62 : 1.0, x: along ? x + o : x, z: along ? z : z + o, y: WALL_H + 0.22, r: 0.012, color: "#9a9284" });
+      }
     }
+    kit.model({ parts: capParts, shadow: false });
     const LAWN = EXPORT ? 190 : 420;              // (export) just past the forest, so the room doesn't spill into its neighbours
     const outside = new THREE.Mesh(new THREE.PlaneGeometry(LAWN, LAWN), new THREE.MeshStandardMaterial({ map: grass(THREE, 80), roughness: 1 }));
     outside.rotation.x = -Math.PI / 2; outside.position.y = -0.03; outside.receiveShadow = true;
+    liveObj(outside);                              // 420 m of lawn: not cut up and baked (no lamps out there)
     kit.add(outside);
     forest(kit, low ? 60 : mobile ? 90 : 150);
     if (!EXPORT) hills(kit);
@@ -103,8 +113,12 @@ export default {
     const hall = kit.engine.hasArea("hallway");
     kit.door({ to: hall ? "hallway" : "lounge", id: "townsquare.main", x: 0, z: D / 2, facing: Math.PI, color: "#f0b44c", style: "doors", wood: "#5a3a20" });
     for (const s of [-1, 1]) {
-      kit.box({ x: s * 2.1, z: D / 2 - 0.1, w: 1.1, d: 1.1, h: 4.4, color: "#8c8577", material: new THREE.MeshStandardMaterial({ map: stone(THREE, 1, 4), roughness: 0.95 }), solid: true });
-      kit.cyl({ x: s * 2.1, z: D / 2 - 0.1, y: 4.4, r: 0.78, rTop: 0, h: 1.4, sides: 4, ry: Math.PI / 4, color: "#5b3b2f" });
+      kit.model({ x: s * 2.1, z: D / 2 - 0.1, block: { w: 1.1, d: 1.1, h: 4.4 }, parts: [
+        { w: 1.3, h: 0.5, d: 1.3, r: 0.06, color: "#857c6e" },
+        { w: 1.1, h: 3.9, d: 1.1, y: 0.4, r: 0.06, color: "#a39a8a" },
+        { w: 1.3, h: 0.24, d: 1.3, y: 4.2, r: 0.05, color: "#857c6e" },
+        { shape: "cyl", r: 0.86, rTop: 0.04, h: 1.4, sides: 4, ry: Math.PI / 4, y: 4.42, color: "#5a2f26" },
+      ] });
     }
     kit.spawn({ x: 0, z: D / 2 - 4, facing: Math.PI });
 
@@ -121,6 +135,7 @@ export default {
     }));
     dome.renderOrder = -10;
     dome.userData.noShadow = true;
+    liveObj(dome);
     if (!EXPORT) kit.add(dome);
     const stars = starField(THREE, low ? 300 : 900);
     if (!EXPORT) kit.add(stars);
@@ -131,30 +146,31 @@ export default {
     if (!EXPORT) { kit.add(sunSprite); kit.add(moonSprite); }
 
     // ---- Light -------------------------------------------------------------------------------------------------------
+    // The sky light and one sun stay live (the sun turns into the moon at night). The lanterns glow rather than light
+    // the town, and the night gets two live lights only: a soft warm light over the square and the trial spotlight.
     const hemi = kit.light({ type: "hemi", color: "#cfe6ff", ground: "#5a4a2e", intensity: 1 });
     const sun = kit.light({ type: "sun", color: "#fff4e0", intensity: 2, x: 20, y: 30, z: 10, target: [0, 0, 0], shadow: true, shadowSize: 30 });
-    const moon = kit.light({ type: "sun", color: "#9fb4ff", intensity: 0, x: -20, y: 30, z: -10, target: [0, 0, 0] });
-    const lampLights = [];
-    const lampGlass = kit.mat("#ffd9a0", { emissive: "#ffb347", emissiveIntensity: 0 });
-    for (const [x, z] of LAMPS) {
-      kit.cyl({ x, z, r: 0.08, h: 3.2, color: "#2b2622", solid: true });
-      kit.box({ x, z, y: 3.2, w: 0.42, d: 0.42, h: 0.5, material: lampGlass });
-      kit.cyl({ x, z, y: 3.7, r: 0.34, rTop: 0, h: 0.35, sides: 4, ry: Math.PI / 4, color: "#2b2622" });
-      const l = kit.light({ type: "point", color: "#ffbd6b", intensity: 0, distance: 13, x, y: 3.4, z });
-      if (l) lampLights.push(l);
-    }
+    const lampGlass = kit.mat("#ffe6bd", { flat: false, emissive: "#ffb347", emissiveIntensity: 0, roughness: 0.6 });
+    for (const [x, z] of LAMPS) lampPost(kit, x, z, lampGlass);
+    if (EXPORT) for (const [x, z] of LAMPS) kit.light({ type: "point", color: "#ffbd6b", intensity: 9, distance: 13, x, y: 3.6, z });   // Roblox/Minecraft light the lanterns themselves
+    const nightLight = kit.light({ type: "point", color: "#ffbd6b", intensity: 0, distance: 26, decay: 1.1, x: 0, y: 7, z: 3, live: true, important: true });
     // the spotlight on the gallows during a trial
-    const trialSpot = kit.light({ type: "spot", color: "#ffe3b0", intensity: 0, distance: 22, angle: 0.32, penumbra: 0.6, x: 0, y: 11, z: 7, target: [TRAP.x, GALLOWS.h, TRAP.z] });
+    const trialSpot = kit.light({ type: "spot", color: "#ffe3b0", intensity: 0, distance: 22, angle: 0.32, penumbra: 0.6, x: 0, y: 11, z: 7, target: [TRAP.x, GALLOWS.h, TRAP.z], live: true, important: true });
 
     // ---- The gallows in the middle --------------------------------------------------------------------------------------
     const G = gallows(kit);
 
     // ---- A well -------------------------------------------------------------------------------------------------------
-    kit.cyl({ x: -8, z: 9.5, r: 0.95, h: 0.85, sides: 16, material: new THREE.MeshStandardMaterial({ map: stone(THREE, 3, 1), roughness: 0.95 }), solid: true });
-    kit.cyl({ x: -8, z: 9.5, y: 0.84, r: 0.78, h: 0.03, sides: 16, color: "#10202a" });
-    for (const s of [-1, 1]) kit.box({ x: -8 + s * 0.85, z: 9.5, y: 0.85, w: 0.12, d: 0.12, h: 1.3, color: "#4a3220" });
-    kit.box({ x: -8, z: 9.5, y: 2.1, w: 2.1, d: 1.4, h: 0.1, ry: 0, color: "#6b3a2a" });
-    kit.cyl({ x: -8, z: 9.5, y: 1.8, r: 0.07, h: 1.6, rz: Math.PI / 2, color: "#3a2a1c" });
+    kit.model({ x: -8, z: 9.5, block: { w: 2, d: 2, h: 0.9 }, parts: [
+      { shape: "cyl", r: 1.0, h: 0.2, sides: 24, color: "#7d766b" },
+      { shape: "cyl", r: 0.92, h: 0.85, sides: 24, color: "#9a9284" },
+      { shape: "cyl", r: 1.0, h: 0.16, sides: 24, y: 0.82, color: "#7d766b" },
+      { shape: "cyl", r: 0.74, h: 0.02, sides: 24, y: 0.9, color: "#1f3a4a" },
+      ...[-1, 1].map(s => ({ w: 0.16, h: 1.4, d: 0.16, x: s * 0.86, y: 0.9, r: 0.03, color: "#5a3c26" })),
+      { shape: "cyl", r: 0.08, h: 1.62, rz: Math.PI / 2, y: 1.78, color: "#3f2b1c" },
+      ...[-1, 1].map(s => ({ w: 2.3, h: 0.14, d: 0.86, y: 2.24 + 0.0, z: s * 0.36, rx: s * 0.5, r: 0.04, color: "#8a3b2b" })),
+      { shape: "cyl", r: 0.2, rTop: 0.18, h: 0.3, sides: 12, y: 1.3, color: "#6b4a2e" },   // the bucket
+    ] });
 
     // ---- The town hall, its notice board and the bell ---------------------------------------------------------------------
     townHall(kit);
@@ -666,11 +682,16 @@ export default {
       const el = Math.sin(ang);
       const dayK = smooth(-0.1, 0.22, el), goldK = Math.max(0, 1 - Math.abs(el - 0.02) / 0.24) * smooth(-0.2, 0.0, el);
       const sx = Math.cos(ang), sy = el, sz = -0.38;
-      sun.position.set(sx * 40, Math.max(3, sy * 40), sz * 40);
-      sun.intensity = 2.3 * dayK;
-      sun.color.copy(cA.set("#ffac5e")).lerp(C("#fff4e0"), smooth(0.05, 0.45, el));
-      moon.position.set(-sx * 40, Math.max(6, -sy * 40), 14);
-      moon.intensity = 0.45 * (1 - dayK);
+      // one light is the sun by day and the moon by night: it fades to nothing as they swap, so nothing jumps
+      const sunK = 2.3 * dayK, moonK = 0.45 * (1 - dayK);
+      if (sunK >= moonK) {
+        sun.position.set(sx * 40, Math.max(3, sy * 40), sz * 40);
+        sun.color.copy(cA.set("#ffac5e")).lerp(C("#fff4e0"), smooth(0.05, 0.45, el));
+      } else {
+        sun.position.set(-sx * 40, Math.max(6, -sy * 40), 14);
+        sun.color.set("#9fb4ff");
+      }
+      sun.intensity = Math.abs(sunK - moonK);
       hemi.color.copy(cA.set("#24346a")).lerp(C("#cfe6ff"), dayK);
       hemi.groundColor.copy(cA.set("#17120d")).lerp(C("#5a4a2e"), dayK);
       hemi.intensity = 0.55 + 0.5 * dayK;
@@ -692,8 +713,8 @@ export default {
         sc.environmentIntensity = (0.04 + 0.11 * dayK) * (window.hangout?.gfx?.envScale ?? 1);
       }
       const nightK = 1 - dayK;
-      lampGlass.emissiveIntensity = 2.4 * nightK;
-      lampLights.forEach(l => { l.intensity = 9 * nightK; });
+      lampGlass.emissiveIntensity = 0.1 + 1.9 * nightK;
+      if (nightLight) nightLight.intensity = 16 * nightK;
       houses.forEach(h => h.tick(dt, t, nightK));
       // shadows follow the sun (the graphics setting only redraws them when told to on Medium)
       shadowT += dt;
@@ -745,6 +766,8 @@ export default {
   },
 };
 
+/** Not baked into the room's light (STYLE.md): it moves, shows and hides, or changes colour. (kit.live is AceLive.) */
+function liveObj(o) { if (o) o.userData.live = true; return o; }
 function smooth(a, b, x) { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); }
 
 // ---- A house ------------------------------------------------------------------------------------------------------------
@@ -753,54 +776,68 @@ function house(kit, i, th) {
   const x = Math.sin(th) * RING, z = Math.cos(th) * RING;
   const facing = th + Math.PI;                                       // the front looks at the middle of the square
   const fx = Math.sin(facing), fz = Math.cos(facing);
-  const g = new THREE.Group();
-  g.position.set(x, 0, z); g.rotation.y = facing;
-  const plaster = kit.mat(PLASTER[i % PLASTER.length], { roughness: 0.95 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: ROOFS[(i * 3) % ROOFS.length], roughness: 0.85, flatShading: true });
-  const timber = kit.mat("#3d2a1c");
-  const add = (geo, m, px, py, pz, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.y = ry; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
   const { w, d, h } = HOUSE;
-  add(new THREE.BoxGeometry(w, h, d), plaster, 0, h / 2, 0);
-  add(new THREE.BoxGeometry(w + 0.08, 0.5, d + 0.08), kit.mat("#7d7466"), 0, 0.25, 0);        // stone footing
-  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.16, h, 0.16), timber, sx * (w / 2 - 0.02), h / 2, d / 2 - 0.02);
-  add(new THREE.BoxGeometry(w, 0.14, 0.14), timber, 0, h - 0.05, d / 2 - 0.02);
-  // the roof: a triangular prism along x
-  const shape = new THREE.Shape();
-  shape.moveTo(-d / 2 - 0.35, 0); shape.lineTo(0, 1.7); shape.lineTo(d / 2 + 0.35, 0); shape.lineTo(-d / 2 - 0.35, 0);
-  const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: w + 0.5, bevelEnabled: false });
-  roofGeo.translate(0, 0, -(w + 0.5) / 2);
-  const roof = add(roofGeo, roofMat, 0, h, 0, Math.PI / 2);
-  // gable ends
-  const gable = new THREE.Shape(); gable.moveTo(-d / 2, 0); gable.lineTo(0, 1.55); gable.lineTo(d / 2, 0); gable.lineTo(-d / 2, 0);
-  const gableMat = new THREE.MeshStandardMaterial({ color: PLASTER[i % PLASTER.length], roughness: 0.95, side: THREE.DoubleSide });
-  for (const sx of [-1, 1]) add(new THREE.ShapeGeometry(gable), gableMat, sx * (w / 2 + 0.001), h, 0, sx * Math.PI / 2);
-  add(new THREE.BoxGeometry(0.5, 1.3, 0.5), kit.mat("#6e5a4a"), w * 0.28, h + 1.2, -0.5);       // chimney
-  // the door and windows (their glass lights up at night when someone lives here and is alive)
-  const door = add(new THREE.BoxGeometry(0.95, 1.9, 0.08), kit.mat("#4a2e1a"), 0, 0.95 + 0.25, d / 2 + 0.03);
-  void door;
-  add(new THREE.BoxGeometry(0.06, 0.06, 0.06), kit.mat("#c89b3c", { metalness: 0.8, roughness: 0.3 }), 0.32, 1.15, d / 2 + 0.08);
-  const glass = new THREE.MeshStandardMaterial({ color: "#2a3340", emissive: "#ffb347", emissiveIntensity: 0, roughness: 0.3 });
+  const PL = PLASTER[i % PLASTER.length], ROOF = ROOFS[(i * 3) % ROOFS.length], TRIM = TRIMS[i % TRIMS.length];
+  const TIMBER = "#4a3222", FOOT = "#8a8276";
+  // Chunky and clean (hangout/STYLE.md): a few rounded blocks per house, merged into one mesh per colour.
+  const F = d / 2;                                                   // the front wall's z
+  const WX = 1.18, WY = 1.25, WS = 0.74;                             // windows: x either side, bottom, size
+  const parts = [
+    { w: w + 0.14, h: 0.5, d: d + 0.14, r: 0.06, color: FOOT },       // stone footing
+    { w, h: h - 0.45, d, y: 0.45, r: 0.05, color: PL },              // the walls
+    ...[-1, 1].flatMap(sx => [-1, 1].map(sz => ({ w: 0.2, h: h - 0.45, d: 0.2, x: sx * (w / 2 - 0.05), y: 0.45, z: sz * (F - 0.05), r: 0.04, color: TIMBER }))),
+    { w: w + 0.06, h: 0.2, d: 0.22, y: h - 0.2, z: F - 0.04, r: 0.04, color: TIMBER },          // beam over the front
+    { w: 0.56, h: 1.6, d: 0.56, x: w * 0.27, y: h + 0.75, z: -0.55, r: 0.05, color: "#7a6656" }, // chimney
+    { w: 0.7, h: 0.14, d: 0.7, x: w * 0.27, y: h + 2.35, z: -0.55, r: 0.04, color: "#56473c" },
+    // the door: frame, door, step and a brass knob
+    { w: 1.22, h: 2.12, d: 0.12, y: 0.45, z: F + 0.02, r: 0.03, color: TIMBER },
+    { w: 0.94, h: 1.94, d: 0.12, y: 0.47, z: F + 0.06, r: 0.03, color: TRIM },
+    { w: 1.5, h: 0.22, d: 0.62, y: 0, z: F + 0.32, r: 0.05, color: FOOT },
+    { shape: "ball", r: 0.055, sides: 10, x: 0.3, y: 1.42, z: F + 0.14, color: "#c89b3c", matOpts: { metalness: 0.5, roughness: 0.45 } },
+  ];
   for (const sx of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.85, 0.8, 0.06), glass, sx * 1.25, 1.75, d / 2 + 0.02);
-    add(new THREE.BoxGeometry(0.95, 0.08, 0.1), timber, sx * 1.25, 2.18, d / 2 + 0.04);
-    add(new THREE.BoxGeometry(0.95, 0.08, 0.14), timber, sx * 1.25, 1.33, d / 2 + 0.05);
-    add(new THREE.BoxGeometry(0.05, 0.8, 0.08), timber, sx * 1.25, 1.75, d / 2 + 0.05);
+    parts.push(
+      { w: WS + 0.18, h: WS + 0.18, d: 0.1, x: sx * WX, y: WY - 0.09, z: F + 0.02, r: 0.03, color: TIMBER },   // frame
+      { w: 0.06, h: WS, d: 0.05, x: sx * WX, y: WY, z: F + 0.1, r: 0.015, color: TIMBER },                       // cross bars
+      { w: WS, h: 0.06, d: 0.05, x: sx * WX, y: WY + WS / 2 - 0.03, z: F + 0.1, r: 0.015, color: TIMBER },
+      { w: WS + 0.24, h: 0.22, d: 0.26, x: sx * WX, y: WY - 0.3, z: F + 0.14, r: 0.04, color: TRIM },            // flower box
+    );
+    for (const k of [-1, 0, 1]) parts.push({ shape: "ball", r: 0.13, sides: 8, x: sx * WX + k * 0.27, y: WY - 0.06, z: F + 0.15, color: k ? "#4f8a3a" : "#e7a3b8" });
   }
+  const g = kit.model({ x, z, ry: facing, parts });
+  // the gable: a plaster prism under the roof
+  const gable = new THREE.Shape();
+  gable.moveTo(-F, 0); gable.lineTo(0, 1.5); gable.lineTo(F, 0); gable.lineTo(-F, 0);
+  const gGeo = new THREE.ExtrudeGeometry(gable, { depth: w - 0.02, bevelEnabled: false });
+  gGeo.translate(0, 0, -(w - 0.02) / 2);
+  const gm = new THREE.Mesh(gGeo, kit.mat(PL, { flat: false }));
+  gm.position.y = h; gm.rotation.y = Math.PI / 2; gm.castShadow = gm.receiveShadow = true;
+  g.add(gm);
+  // the roof (it goes grey when the owner dies) and the windows (lit at night while they live): their own materials
+  const RUN = F + 0.38, RISE = 1.6, ang = Math.atan2(RISE, RUN), SL = Math.hypot(RUN, RISE) + 0.08, T = 0.22;
+  const live = kit.model({ x, z, ry: facing, parts: [
+    ...[-1, 1].map(s => ({ w: w + 0.55, h: T, d: SL, z: s * RUN / 2, y: h + RISE / 2 + 0.06 - T / 2, rx: s * ang, r: 0.06, color: ROOF, matOpts: { name: "roof" + i, roughness: 0.8 } })),
+    { w: w + 0.65, h: 0.24, d: 0.36, y: h + RISE + 0.02, r: 0.08, color: ROOF, matOpts: { name: "roof" + i, roughness: 0.8 } },
+    ...[-1, 1].map(sx => ({ w: WS, h: WS, d: 0.06, x: sx * WX, y: WY, z: F + 0.06, r: 0.01, color: "#2a3340", matOpts: { name: "glass" + i, emissive: "#ffb347", emissiveIntensity: 0, roughness: 0.35 } })),
+  ] });
+  liveObj(live);
+  let roofMat = null, glass = null;
+  live.traverse(o => { if (o.isMesh) { if (o.material.name === "roof" + i) roofMat = o.material; else glass = o.material; } });
   // boards across the door when the owner is dead
+  const box = (bw, bh, bd, r) => kit.pk.rbox(bw, bh, bd, r);
   const boards = new THREE.Group();
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 0.05), kit.mat("#6b5238")); b.position.set(0, 1.2, d / 2 + 0.1); b.rotation.z = s * 0.75; boards.add(b); }
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(box(1.3, 0.16, 0.06, 0.02), kit.mat("#7a5c3e", { flat: false })); b.position.set(0, 1.4, F + 0.16); b.rotation.z = s * 0.75; boards.add(b); }
   boards.visible = false;
-  g.add(boards);
+  g.add(liveObj(boards));
   // a grave in the front yard
   const grave = new THREE.Group();
-  const stoneMat = kit.mat("#8d8a84", { roughness: 0.95 });
-  const gs = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.16), stoneMat); gs.position.set(0, 0.35, 0); gs.castShadow = true; grave.add(gs);
-  const gt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.16, 16, 1, false, 0, Math.PI), stoneMat); gt.rotation.set(Math.PI / 2, 0, Math.PI / 2); gt.position.set(0, 0.7, 0); grave.add(gt);
-  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), kit.mat("#4b3a28")); mound.scale.set(0.9, 0.25, 1.6); mound.position.set(0, 0, 0.75); grave.add(mound);
-  grave.position.set(1.55, 0, d / 2 + 1.0);
+  const stoneMat = kit.mat("#9a968e", { flat: false, roughness: 0.9 });
+  const gs = new THREE.Mesh(box(0.62, 0.62, 0.18, 0.04), stoneMat); gs.position.set(0, 0.31, 0); gs.castShadow = true; grave.add(gs);
+  const gt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.18, 20, 1, false, 0, Math.PI), stoneMat); gt.rotation.set(Math.PI / 2, 0, Math.PI / 2); gt.position.set(0, 0.62, 0); grave.add(gt);
+  const mound = new THREE.Mesh(box(0.8, 0.2, 1.3, 0.09), kit.mat("#5a4430", { flat: false })); mound.position.set(0, 0.08, 0.8); grave.add(mound);
+  grave.position.set(1.55, 0, F + 1.0);
   grave.visible = false;
-  g.add(grave);
-  kit.add(g);
+  g.add(liveObj(grave));
   // the bits that are drawn in room space (so kit.canvas places them)
   const at = (dz, dx = 0) => ({ x: x + fx * dz + Math.cos(facing) * dx, z: z + fz * dz - Math.sin(facing) * dx });
   let st = {};
@@ -860,7 +897,6 @@ function house(kit, i, th) {
       glow += (want - glow) * Math.min(1, dt * 2);
       glass.emissiveIntensity = glow;
       if (mark.visible) mark.material.opacity = 0.55 + 0.2 * Math.sin(t * 2);
-      void roof;
     },
   };
   return H;
@@ -896,40 +932,56 @@ function drawPlate(c, W, H, i, s) {
   c.fillText(sub, W / 2, H * 0.78);
 }
 
+// ---- A lantern post round the square (its glass glows at night) ------------------------------------------------------
+function lampPost(kit, x, z, glass) {
+  const IRON = "#2e2925";
+  kit.model({ x, z, block: { w: 0.5, d: 0.5, h: 3.4 }, parts: [
+    { w: 0.5, h: 0.3, d: 0.5, r: 0.05, color: "#7d766b" },
+    { shape: "cyl", r: 0.09, h: 3.0, sides: 12, y: 0.3, color: IRON },
+    { shape: "cyl", r: 0.16, rTop: 0.1, h: 0.2, sides: 12, y: 0.3, color: IRON },
+    { w: 0.58, h: 0.1, d: 0.58, y: 3.2, r: 0.03, color: IRON },
+    ...[-1, 1].flatMap(a => [-1, 1].map(b => ({ w: 0.06, h: 0.56, d: 0.06, x: a * 0.23, z: b * 0.23, y: 3.3, r: 0.015, color: IRON }))),
+    { w: 0.62, h: 0.1, d: 0.62, y: 3.86, r: 0.03, color: IRON },
+    { shape: "cyl", r: 0.4, rTop: 0.05, h: 0.34, sides: 4, ry: Math.PI / 4, y: 3.96, color: IRON },
+  ] });
+  liveObj(kit.rbox({ x, z, y: 3.3, w: 0.4, h: 0.56, d: 0.4, r: 0.03, material: glass }));
+}
+
 // ---- The gallows --------------------------------------------------------------------------------------------------------
 function gallows(kit) {
   const { THREE } = kit;
-  const wood = new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.8 });
-  const dark = kit.mat("#3a2616");
   const { x, z, w, d, h } = GALLOWS;
-  kit.box({ x, z, w, d, h, material: wood });
+  const DARK = "#3e2a1a", DECK = "#8a6440";
+  kit.model({ x, z, parts: [
+    { w, h: h - 0.06, d, r: 0.06, color: "#6b4c30" },
+    // the deck as five wide planks
+    ...[-2, -1, 0, 1, 2].map(k => ({ w: w - 0.02, h: 0.08, d: d / 5 - 0.04, y: h - 0.08, z: k * d / 5, r: 0.025, color: k % 2 ? DECK : "#94704a" })),
+    ...[-1, 1].flatMap(sx => [-1, 1].map(sz => ({ w: 0.3, h: h + 0.04, d: 0.3, x: sx * (w / 2 - 0.12), z: sz * (d / 2 - 0.12), r: 0.04, color: DARK }))),
+    { w: 1.4, h: 0.2, d: 0.6, z: d / 2 + 0.3, r: 0.04, color: "#6b4c30" },                  // a step on the south side
+  ] });
   kit.block({ x, z, w, d, h });
-  // posts under the corners and a little step on the south side
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.box({ x: x + sx * (w / 2 - 0.12), z: z + sz * (d / 2 - 0.12), w: 0.24, d: 0.24, h: h + 0.02, color: "#2e1d10" });
   // the frame: two uprights and a beam over the trapdoor
-  for (const sx of [-1, 1]) kit.box({ x: TRAP.x + sx * 1.25, z: TRAP.z, y: h, w: 0.24, d: 0.24, h: 3.4, material: dark, solid: false });
-  kit.box({ x: TRAP.x, z: TRAP.z, y: h + 3.4, w: 2.9, d: 0.28, h: 0.28, material: dark });
-  for (const sx of [-1, 1]) {
-    const brace = kit.box({ x: TRAP.x + sx * 0.95, z: TRAP.z, y: h + 2.95, w: 0.7, d: 0.14, h: 0.14, material: dark });
-    brace.rotation.z = sx * 0.75;
-  }
+  kit.model({ x: TRAP.x, z: TRAP.z, y: h, parts: [
+    ...[-1, 1].map(sx => ({ w: 0.28, h: 3.4, d: 0.28, x: sx * 1.25, r: 0.05, color: DARK })),
+    { w: 3.0, h: 0.32, d: 0.32, y: 3.36, r: 0.06, color: DARK },
+    ...[-1, 1].map(sx => ({ w: 0.75, h: 0.16, d: 0.16, x: sx * 0.95, y: 2.9, rz: sx * 0.75, r: 0.03, color: DARK })),
+    { shape: "cyl", r: 0.035, h: 0.82, sides: 8, y: 2.6, color: "#c2a676" },               // the rope
+  ] });
   kit.block({ x: TRAP.x - 1.25, z: TRAP.z, w: 0.3, d: 0.3, h: 4 });
   kit.block({ x: TRAP.x + 1.25, z: TRAP.z, w: 0.3, d: 0.3, h: 4 });
-  // the rope
-  kit.cyl({ x: TRAP.x, z: TRAP.z, y: h + 2.6, r: 0.03, h: 0.82, sides: 6, color: "#b59a6a" });
-  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 6, 16), kit.mat("#b59a6a"));
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 20), kit.mat("#c2a676", { flat: false }));
   loop.position.set(TRAP.x, h + 2.45, TRAP.z);
   kit.add(loop);
   // the trapdoor, hinged on its north edge
   const hinge = new THREE.Group();
   hinge.position.set(TRAP.x, h + 0.005, TRAP.z - 0.6);
-  const trap = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 1.2), kit.mat("#5a3a20"));
-  trap.position.set(0, 0, 0.6);
+  const trap = new THREE.Mesh(kit.pk.rbox(1.2, 0.06, 1.2, 0.02), kit.mat("#5a3a20", { flat: false }));
+  trap.position.set(0, 0.01, 0.6);
   hinge.add(trap);
   const pit = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.18), new THREE.MeshBasicMaterial({ color: "#050403" }));
   pit.rotation.x = -Math.PI / 2; pit.position.set(TRAP.x, h + 0.003, TRAP.z);
   kit.add(pit);
-  kit.add(hinge);
+  kit.add(liveObj(hinge));
   return { hinge };          // hinge.rotation.x > 0 swings the trapdoor down
 }
 
@@ -937,51 +989,85 @@ function gallows(kit) {
 function townHall(kit) {
   const { THREE } = kit;
   const { x, z, w, d, h } = HALL;
-  const stoneMat = new THREE.MeshStandardMaterial({ map: stone(THREE, 4, 2), roughness: 0.92 });
-  kit.box({ x, z, w, d, h, material: stoneMat, solid: true, camera: true });
-  kit.box({ x, z: z + d / 2 + 0.6, w: w - 2, d: 1.2, h: 0.24, color: "#8c8577", solid: false });
+  const STONE = "#b5a890", DARKSTONE = "#8f8574", ROOF = "#6b3528", WOOD = "#4a2e1a";
+  const F = z + d / 2;
+  kit.model({ x, z, parts: [
+    { w: w + 0.3, h: 0.6, d: d + 0.3, r: 0.06, color: DARKSTONE },
+    { w, h: h - 0.5, d, y: 0.5, r: 0.06, color: STONE },
+    { w: w + 0.24, h: 0.3, d: d + 0.24, y: h - 0.3, r: 0.05, color: DARKSTONE },             // cornice
+    ...[-1, 1].map(sx => ({ w: 0.5, h: h - 0.5, d: 0.3, x: sx * (w / 2 - 0.2), y: 0.5, z: d / 2 + 0.06, r: 0.05, color: DARKSTONE })),
+  ] });
+  kit.block({ x, z, w, d, h });
+  kit.rbox({ x, z: F + 0.6, w: w - 2, d: 1.2, h: 0.24, r: 0.05, color: DARKSTONE });
+  // the roof: two thick slabs and a ridge, with a stone gable under them
+  const RUN = d / 2 + 0.45, RISE = 2.4, ang = Math.atan2(RISE, RUN), SL = Math.hypot(RUN, RISE) + 0.1;
+  kit.model({ x, z, y: h, parts: [
+    ...[-1, 1].map(s => ({ w: w + 0.7, h: 0.3, d: SL, z: s * RUN / 2, y: RISE / 2 - 0.05, rx: s * ang, r: 0.07, color: ROOF })),
+    { w: w + 0.8, h: 0.3, d: 0.44, y: RISE - 0.04, r: 0.1, color: ROOF },
+  ] });
   const shape = new THREE.Shape();
-  shape.moveTo(-d / 2 - 0.4, 0); shape.lineTo(0, 2.4); shape.lineTo(d / 2 + 0.4, 0); shape.lineTo(-d / 2 - 0.4, 0);
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: w + 0.6, bevelEnabled: false });
-  geo.translate(0, 0, -(w + 0.6) / 2);
-  const roof = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: "#4a2a22", roughness: 0.85, flatShading: true }));
-  roof.position.set(x, h, z); roof.rotation.y = Math.PI / 2; roof.castShadow = true; roof.receiveShadow = true;
-  kit.add(roof);
+  shape.moveTo(-d / 2, 0); shape.lineTo(0, 2.25); shape.lineTo(d / 2, 0); shape.lineTo(-d / 2, 0);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: w - 0.04, bevelEnabled: false });
+  geo.translate(0, 0, -(w - 0.04) / 2);
+  const gable = new THREE.Mesh(geo, kit.mat(STONE, { flat: false }));
+  gable.position.set(x, h, z); gable.rotation.y = Math.PI / 2; gable.castShadow = gable.receiveShadow = true;
+  kit.add(gable);
   // the clock tower
-  kit.box({ x: x + 3.4, z: z - 0.4, w: 2.4, d: 2.4, h: 8.6, material: stoneMat, solid: true });
-  kit.cyl({ x: x + 3.4, z: z - 0.4, y: 8.6, r: 2.0, rTop: 0, h: 2.6, sides: 4, ry: Math.PI / 4, color: "#4a2a22" });
-  const face = kit.canvas({ w: 1.6, h: 1.6, px: 256, x: x + 3.4, y: 7.2, z: z - 0.4 + 1.22, draw: (g, W, H) => {
+  const TX = x + 3.4, TZ = z - 0.4;
+  kit.model({ x: TX, z: TZ, parts: [
+    { w: 2.6, h: 0.6, d: 2.6, r: 0.06, color: DARKSTONE },
+    { w: 2.4, h: 8.1, d: 2.4, y: 0.5, r: 0.06, color: STONE },
+    { w: 2.7, h: 0.3, d: 2.7, y: 6.2, r: 0.05, color: DARKSTONE },
+    { w: 2.7, h: 0.3, d: 2.7, y: 8.4, r: 0.05, color: DARKSTONE },
+    { shape: "cyl", r: 2.05, rTop: 0.05, h: 2.6, sides: 4, ry: Math.PI / 4, y: 8.65, color: ROOF },
+    { shape: "ball", r: 0.14, sides: 10, y: 11.3, color: "#c89b3c", matOpts: { metalness: 0.5, roughness: 0.45 } },
+    { shape: "cyl", r: 0.92, h: 0.12, sides: 32, rx: Math.PI / 2, y: 7.2 - 0.06, z: 1.2, color: WOOD },   // the clock's rim
+  ] });
+  kit.block({ x: TX, z: TZ, w: 2.4, d: 2.4, h: 8.6 });
+  kit.canvas({ w: 1.6, h: 1.6, px: 256, x: TX, y: 7.2, z: TZ + 1.28, transparent: true, draw: (g, W, H) => {
+    g.clearRect(0, 0, W, H);
     g.fillStyle = "#efe4cf"; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 6, 0, Math.PI * 2); g.fill();
     g.strokeStyle = "#3a2616"; g.lineWidth = 10; g.stroke();
     g.lineWidth = 6; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.beginPath(); g.moveTo(W / 2 + Math.sin(a) * 96, H / 2 - Math.cos(a) * 96); g.lineTo(W / 2 + Math.sin(a) * 110, H / 2 - Math.cos(a) * 110); g.stroke(); }
-    g.lineWidth = 9; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2, H / 2 - 70); g.stroke();
+    g.lineCap = "round"; g.lineWidth = 9; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2, H / 2 - 70); g.stroke();
     g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 + 50, H / 2 + 10); g.stroke();
   } });
-  void face;
   // door and windows on the front
-  kit.box({ x: x - 3.2, z: z + d / 2 + 0.02, y: 0.2, w: 1.6, d: 0.1, h: 2.6, color: "#3d2414" });
-  for (const wx of [-4.6, 4.4]) kit.box({ x: x + wx, z: z + d / 2 + 0.02, y: 3.0, w: 1.0, d: 0.08, h: 1.4, color: "#22303e" });
-  kit.text({ text: "TOWN HALL", w: 3.6, h: 0.5, size: 80, color: "#f3e2b8", bg: "#3a2616", x, y: h - 0.4, z: z + d / 2 + 0.06 });
+  kit.model({ x, z: F, parts: [
+    { w: 2.0, h: 2.9, d: 0.16, x: -3.2, y: 0.24, r: 0.04, color: DARKSTONE },
+    { w: 1.6, h: 2.6, d: 0.14, x: -3.2, y: 0.26, z: 0.06, r: 0.04, color: WOOD },
+    { shape: "ball", r: 0.06, sides: 10, x: -2.75, y: 1.5, z: 0.16, color: "#c89b3c", matOpts: { metalness: 0.5, roughness: 0.45 } },
+    ...[-4.6, 4.4].flatMap(wx => [
+      { w: 1.3, h: 1.7, d: 0.12, x: wx, y: 2.85, r: 0.04, color: DARKSTONE },
+      { w: 1.0, h: 1.4, d: 0.12, x: wx, y: 3.0, z: 0.03, r: 0.02, color: "#2a3646" },
+      { w: 0.06, h: 1.4, d: 0.06, x: wx, y: 3.0, z: 0.1, r: 0.015, color: WOOD },
+      { w: 1.0, h: 0.06, d: 0.06, x: wx, y: 3.67, z: 0.1, r: 0.015, color: WOOD },
+    ]),
+  ] });
+  kit.text({ text: "TOWN HALL", w: 3.6, h: 0.5, size: 80, color: "#f3e2b8", bg: "#3a2616", x, y: h - 0.4, z: F + 0.1 });
 }
 
 function bellPost(kit) {
   const { THREE } = kit;
   const { x, z } = BELL;
-  const wood = kit.mat("#3a2616");
-  for (const s of [-1, 1]) kit.box({ x: x + s * 0.8, z, w: 0.2, d: 0.2, h: 2.8, material: wood });
-  kit.box({ x, z, y: 2.8, w: 1.9, d: 0.24, h: 0.2, material: wood });
+  const WOOD = "#4a2e1a";
+  kit.model({ x, z, parts: [
+    ...[-1, 1].map(s => ({ w: 0.5, h: 0.24, d: 0.5, x: s * 0.8, r: 0.05, color: "#7d766b" })),
+    ...[-1, 1].map(s => ({ w: 0.24, h: 2.8, d: 0.24, x: s * 0.8, r: 0.04, color: WOOD })),
+    { w: 2.1, h: 0.26, d: 0.3, y: 2.78, r: 0.05, color: WOOD },
+    { shape: "cyl", r: 0.06, h: 0.3, sides: 8, y: 2.5, color: "#2e2925" },
+  ] });
   kit.block({ x, z, w: 1.9, d: 0.4, h: 3 });
   const pivot = new THREE.Group();
-  pivot.position.set(x, 2.78, z);
-  const brass = kit.mat("#c89b3c", { metalness: 0.85, roughness: 0.3 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.48, 0.7, 20, 1, true), brass);
-  body.material = brass.clone(); body.material.side = THREE.DoubleSide;
-  body.position.y = -0.42; body.castShadow = true;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), brass);
-  cap.position.y = -0.07;
-  pivot.add(body, cap);
-  kit.add(pivot);
-  kit.text({ text: "Ring to play", w: 1.6, h: 0.34, size: 60, color: "#fff2d8", bg: "#4a2e1a", x, y: 3.25, z: z + 0.14 });
+  pivot.position.set(x, 2.6, z);
+  const brass = kit.mat("#c89b3c", { flat: false, metalness: 0.5, roughness: 0.4, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(kit.pk.lathe([[0.05, 0], [0.2, 0], [0.26, -0.18], [0.32, -0.46], [0.46, -0.62], [0.46, -0.68], [0.4, -0.68]], 28), brass);
+  body.castShadow = true;
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), kit.mat("#2e2925", { flat: false }));
+  clapper.position.y = -0.62;
+  pivot.add(body, clapper);
+  kit.add(liveObj(pivot));
+  kit.text({ text: "Ring to play", w: 1.6, h: 0.34, size: 60, color: "#fff2d8", bg: "#4a2e1a", x, y: 3.3, z: z + 0.17 });
   let left = 0, t = 0;
   return {
     swing(n) { left = Math.max(left, n * 0.9); },
@@ -993,11 +1079,20 @@ function bellPost(kit) {
 }
 
 // ---- The land beyond the wall ---------------------------------------------------------------------------------------------
+// Chunky toy trees: a few round-shouldered tiers of pine, and round leafy ones, instanced (one draw per part).
 function forest(kit, n) {
   const { THREE } = kit;
-  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 4.2, 7), kit.mat("#2f5a2a", { roughness: 0.9 }), n);
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.28, 1.4, 6), kit.mat("#4a3220"), n);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const pine = (r, h, y) => { const g = kit.pk.lathe([[0, 0], [r * 0.92, 0], [r, 0.08 * h], [r * 0.2, h * 0.92], [0, h]], 9); g.translate(0, y, 0); return g; };
+  // (export: one plain cone per pine, which Roblox and Minecraft rebuild as a cone instead of thousands of little boxes)
+  const pineGeo = EXPORT ? new THREE.ConeGeometry(1.6, 4.2, 9).translate(0, 3.5, 0)
+    : kit.pk.merge([[pine(1.7, 2.4, 1.2), new THREE.Matrix4()], [pine(1.35, 2.1, 2.5), new THREE.Matrix4()], [pine(0.95, 1.8, 3.7), new THREE.Matrix4()]]);
+  const roundGeo = new THREE.IcosahedronGeometry(1.7, 1); roundGeo.translate(0, 3.0, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.26, 0.34, 1.6, 8); trunkGeo.translate(0, 0.8, 0);
+  const nP = Math.round(n * 0.65), nR = n - nP;
+  const pines = new THREE.InstancedMesh(pineGeo, kit.mat("#3d6b34", { flat: false, roughness: 0.85 }), nP);
+  const rounds = new THREE.InstancedMesh(roundGeo, kit.mat("#5c8a3c", { roughness: 0.85 }), nR);
+  const trunks = new THREE.InstancedMesh(trunkGeo, kit.mat("#5a3c26", { flat: false }), n);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < n; i++) {
@@ -1005,20 +1100,21 @@ function forest(kit, n) {
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (Math.abs(x) < 5 && z > 28) { i--; continue; }                // keep the view out of the gate clear-ish
     const k = 0.8 + rnd() * 0.9;
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6);
-    m.compose(p.set(x, 1.4 * k + 2.1 * k, z), q, s.set(k, k, k)); leaves.setMatrixAt(i, m);
-    m.compose(p.set(x, 0.7 * k, z), q, s.set(k, k, k)); trunks.setMatrixAt(i, m);
+    q.setFromAxisAngle(up, rnd() * 6);
+    m.compose(p.set(x, 0, z), q, s.set(k, k, k));
+    (i < nP ? pines : rounds).setMatrixAt(i < nP ? i : i - nP, m);
+    trunks.setMatrixAt(i, m);
   }
-  leaves.castShadow = false; trunks.castShadow = false;
-  kit.add(leaves); kit.add(trunks);
+  for (const o of [pines, rounds, trunks]) { o.castShadow = false; o.receiveShadow = false; kit.add(o); }
 }
 function hills(kit) {
   const { THREE } = kit;
-  const mat = kit.mat("#4f7a3a", { roughness: 1 });
+  const mat = kit.mat("#5f8a44", { flat: false, roughness: 1 });
   const spots = [[0, -140, 50, 14], [-110, -90, 45, 18], [120, -70, 55, 12], [-140, 40, 50, 16], [130, 90, 60, 20], [40, 150, 50, 12], [-70, 140, 45, 15]];
   for (const [x, z, r, h] of spots) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat);
     m.scale.y = h / r; m.position.set(x, -0.5, z);
+    liveObj(m);
     kit.add(m);
   }
 }
@@ -1039,35 +1135,37 @@ function noise(g, size, n, colors, rmax) {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < n; i++) { g.fillStyle = colors[i % colors.length]; const r = 1 + rnd() * rmax; g.fillRect(rnd() * size, rnd() * size, r, r); }
 }
+// Clean surfaces (STYLE.md): one colour per field, a light speckle so it isn't plastic, and simple shapes.
+function speckle(g, size, n, a) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? "0,0,0" : "255,255,255"},${a * (0.4 + rnd() * 0.6)})`; const r = 1 + rnd() * 3; g.fillRect(rnd() * size, rnd() * size, r, r); }
+}
 function grass(THREE, rep) {
-  return canvasTex(THREE, 256, (g, s) => { g.fillStyle = "#5b8a3c"; g.fillRect(0, 0, s, s); noise(g, s, 2600, ["#4f7d33", "#679a45", "#557f38", "#6fa04c"], 3); }, rep);
+  return canvasTex(THREE, 256, (g, s) => { g.fillStyle = "#679a45"; g.fillRect(0, 0, s, s); speckle(g, s, 900, 0.06); }, rep);
 }
 function stone(THREE, rx, ry) {
   return canvasTex(THREE, 256, (g, s) => {
-    g.fillStyle = "#6f6a60"; g.fillRect(0, 0, s, s);
+    g.fillStyle = "#6e675d"; g.fillRect(0, 0, s, s);
     let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let row = 0; row < 8; row++) for (let col = 0; col < 5; col++) {
-      const v = 100 + Math.floor(rnd() * 40);
-      g.fillStyle = `rgb(${v + 10},${v + 6},${v - 4})`;
-      g.fillRect(col * 52 + (row % 2) * 26 + 2, row * 32 + 2, 48, 28);
+    for (let row = 0; row < 4; row++) for (let col = -1; col < 3; col++) {
+      const v = 150 + Math.floor(rnd() * 16);
+      g.fillStyle = `rgb(${v},${v - 6},${v - 18})`;
+      g.beginPath(); g.roundRect(col * 128 + (row % 2) * 64 + 4, row * 64 + 4, 120, 56, 10); g.fill();
     }
+    speckle(g, s, 500, 0.05);
   }, rx, ry);
 }
 function cobbles(THREE, rx, ry) {
   return canvasTex(THREE, 256, (g, s) => {
-    g.fillStyle = "#5e574d"; g.fillRect(0, 0, s, s);
+    g.fillStyle = "#6b6357"; g.fillRect(0, 0, s, s);
     let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let y = 0; y < s; y += 22) for (let x = (y / 22) % 2 ? -11 : 0; x < s; x += 22) {
-      const v = 120 + Math.floor(rnd() * 45);
-      g.fillStyle = `rgb(${v},${v - 6},${v - 16})`;
-      g.beginPath(); g.roundRect(x + 2, y + 2, 18 + rnd() * 2, 18, 6); g.fill();
+    for (let y = 0; y < s; y += 32) for (let x = (y / 32) % 2 ? -16 : 0; x < s; x += 32) {
+      const v = 150 + Math.floor(rnd() * 14);
+      g.fillStyle = `rgb(${v},${v - 8},${v - 20})`;
+      g.beginPath(); g.roundRect(x + 2.5, y + 2.5, 27, 27, 9); g.fill();
     }
   }, rx, ry ?? rx);
-}
-function planks(THREE) {
-  return canvasTex(THREE, 256, (g, s) => {
-    for (let i = 0; i < 8; i++) { const v = 90 + (i * 37) % 30; g.fillStyle = `rgb(${v},${v * 0.66 | 0},${v * 0.4 | 0})`; g.fillRect(0, i * 32, s, 30); g.fillStyle = "#2a1a0c"; g.fillRect(0, i * 32 + 30, s, 2); }
-  }, 1.5);
 }
 function discTex(THREE, inner, outer) {
   const c = document.createElement("canvas"); c.width = c.height = 128;

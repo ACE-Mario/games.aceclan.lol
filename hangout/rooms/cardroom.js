@@ -10,6 +10,8 @@
 // walking in doesn't take a seat; if you already have a seat there (from the page or Discord) you get it back.
 // Built the same way as the Town of ACE Square (rooms/townsquare.js).
 
+import { C, moving, sofa, armchair, roundTable, floorLamp, sconce, plant, stool, bookcase, board } from "./_gameroom.js?v=20261223a";
+
 const W = 22, D = 18, H = 4.6;
 const CARDS = "hangout-cards";
 const TOP = 0.78;                                  // felt height
@@ -29,7 +31,7 @@ const WILD = c => /^(JK|2)/.test(c);
 
 // The avatar module main.js already loaded (same URL, so the character models are shared, not loaded twice).
 const avatarUrl = (performance.getEntriesByType("resource").map(e => e.name).find(n => /\/hangout\/avatar\.js(\?|$)/.test(n)))
-  || new URL("../avatar.js?v=20261206a", import.meta.url).href;
+  || new URL("../avatar.js?v=20261223ss2", import.meta.url).href;
 const AV = await import(avatarUrl);
 
 /** The address of a game's page: games live in category folders (shared/paths.js: poker is /cards-and-boards/poker/). */
@@ -69,39 +71,45 @@ export default {
 
     kit.light({ type: "hemi", color: "#ffe9cc", ground: "#2a1c12", intensity: mobile ? 1.7 : 1.35 });
     kit.light({ type: "sun", color: "#fff0d8", intensity: 0.7, x: 3, y: 12, z: 5, target: [0, 0, 0], shadow: true, shadowSize: 13 });
-    for (const d of TDEF) kit.light({ type: "point", color: "#ffd6a0", intensity: mobile ? 14 : 16, distance: 7, x: d.x, y: 2.35, z: d.z, important: true });
+    for (const d of TDEF) kit.lamp({ x: d.x, y: 2.3, z: d.z, color: "#ffd6a0", intensity: 16, distance: 7 });
 
-    // wainscot to 1.1 m with a dull brass rail
+    // wainscot to 1.1 m with a rounded cap rail, and chunky beams under the ceiling
     const DOOR_HALF = 1.6, southW = W / 2 - DOOR_HALF;
-    for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [-(DOOR_HALF + southW / 2), D / 2 - 0.06, southW, 0.12], [DOOR_HALF + southW / 2, D / 2 - 0.06, southW, 0.12],
-      [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
-      kit.box({ x, z, w, d, h: 1.1, color: "#2b1c12", shadow: false });
-      kit.box({ x, z, w: w === 0.12 ? 0.15 : w, d: d === 0.12 ? 0.15 : d, y: 1.1, h: 0.04, color: "#8a7246", shadow: false });
+    {
+      const parts = [];
+      for (const [x, z, w, d] of [[0, -D / 2 + 0.07, W, 0.14], [-(DOOR_HALF + southW / 2), D / 2 - 0.07, southW, 0.14], [DOOR_HALF + southW / 2, D / 2 - 0.07, southW, 0.14],
+        [-W / 2 + 0.07, 0, 0.14, D], [W / 2 - 0.07, 0, 0.14, D]]) {
+        parts.push({ x, z, w, d, h: 1.1, r: 0.03, color: "#3a2618" });
+        parts.push({ x, z, y: 1.07, w: w === 0.14 ? 0.2 : w, d: d === 0.14 ? 0.2 : d, h: 0.08, r: 0.035, color: "#6b4a2f" });
+      }
+      for (const z of [-4.5, 0, 4.5]) parts.push({ x: 0, z, y: H - 0.32, w: W, d: 0.32, h: 0.32, r: 0.05, color: "#2e1f14" });
+      kit.model({ x: 0, z: 0, parts });
     }
-    for (const z of [-4.5, 0, 4.5]) kit.box({ x: 0, z, y: H - 0.28, w: W, d: 0.26, h: 0.28, color: "#1a140f", shadow: false });
 
     // the bar along the north wall, with bottles (watchers can lean on it)
-    kit.box({ x: 0, z: -D / 2 + 1.0, w: 6.4, d: 0.7, h: 1.05, color: "#3a2416", solid: true });
-    kit.box({ x: 0, z: -D / 2 + 1.0, y: 1.05, w: 6.6, d: 0.82, h: 0.06, color: "#5a3a22" });
-    kit.box({ x: 0, z: -D / 2 + 0.25, y: 1.4, w: 6, d: 0.3, h: 0.04, color: "#4a3020" });
-    kit.box({ x: 0, z: -D / 2 + 0.25, y: 2.0, w: 6, d: 0.3, h: 0.04, color: "#4a3020" });
-    const bottleCols = ["#3f6b3a", "#7a3b1e", "#2f4a6b", "#8a6a2a", "#5a2a3a", "#c8b48a"];
-    for (let i = 0; i < (low ? 10 : 22); i++) {
-      const row = i % 2, x = -2.8 + (i * 0.53) % 5.6;
-      kit.cyl({ x, z: -D / 2 + 0.25, y: row ? 2.02 : 1.42, r: 0.05, h: 0.26 + (i % 3) * 0.04, sides: 10, color: bottleCols[i % bottleCols.length], shadow: false });
+    kit.model({ x: 0, z: -D / 2 + 1.0, parts: [
+      { w: 6.3, h: 0.12, d: 0.66, r: 0.03, color: "#1f140d" },
+      { w: 6.4, h: 0.95, d: 0.7, y: 0.1, r: 0.06, color: "#4a2e1c" },
+      ...[-2.4, -0.8, 0.8, 2.4].map(x => ({ w: 1.4, h: 0.6, d: 0.04, x, y: 0.28, z: 0.36, r: 0.02, color: "#5a3a24" })),
+      { w: 6.6, h: 0.08, d: 0.84, y: 1.02, r: 0.035, color: "#6b4a2f" },
+    ], block: { w: 6.4, d: 0.7, h: 1.1 } });
+    {
+      const back = [{ w: 6.1, h: 0.05, d: 0.32, y: 1.36, r: 0.015, color: "#5a3a24" }, { w: 6.1, h: 0.05, d: 0.32, y: 1.96, r: 0.015, color: "#5a3a24" }];
+      const bottleCols = ["#3f6b3a", "#7a3b1e", "#2f4a6b", "#8a6a2a", "#5a2a3a", "#c8b48a"];
+      for (let i = 0; i < (low ? 10 : 22); i++) {
+        const row = i % 2, x = -2.8 + (i * 0.53) % 5.6, bh = 0.26 + (i % 3) * 0.04;
+        back.push({ shape: "lathe", x, y: row ? 2.01 : 1.41, points: [[0, 0], [0.05, 0], [0.05, bh * 0.6], [0.02, bh * 0.8], [0.018, bh], [0, bh]], sides: 10, color: bottleCols[i % bottleCols.length] });
+      }
+      kit.model({ x: 0, z: -D / 2 + 0.25, parts: back });
     }
     for (const x of [-2.4, -0.8, 0.8, 2.4]) {
-      kit.cyl({ x, z: -D / 2 + 1.75, r: 0.03, h: 0.72, sides: 8, color: "#2a2a2a", solid: false });
-      kit.cyl({ x, z: -D / 2 + 1.75, y: 0.72, r: 0.2, h: 0.06, sides: 16, color: "#5a1d24" });
+      stool(kit, { x, z: -D / 2 + 1.75, h: 0.78, color: "#5a1d24" });
       kit.seat({ x, z: -D / 2 + 1.75, h: 0.78, facing: Math.PI, label: "Sit at the bar" });
     }
-    kit.text({ text: "CARD ROOM", w: 4.2, h: 0.62, size: 110, color: "#d8b46a", x: 0, y: 3.15, z: -D / 2 + 0.1, lit: true });
+    board(kit, { text: "CARD ROOM", x: 0, y: 3.15, z: -D / 2 + 0.02, w: 4.0, h: 0.62, frame: "#6b4a2f", inset: "#1f2a22", color: "#d8b46a", size: 110 });
     // sofas for watchers along the side walls, plants in the corners
-    for (const [x, z, ry] of [[-W / 2 + 0.7, 0.6, Math.PI / 2], [W / 2 - 0.7, 0.6, -Math.PI / 2]]) {
-      kit.prop("loungeSofa", { x, z, ry, scale: 2.2, colors: { carpet: "#4a1f24", wood: "#2a1a10" }, block: { w: 0.9, d: 2.0, h: 0.45 } });
-      for (const dz of [-0.55, 0.55]) kit.seat({ x: x + Math.sign(-x) * 0.05, z: z + dz, h: 0.42, facing: ry, label: "Sit and watch" });
-    }
-    for (const [x, z] of [[-W / 2 + 0.8, -D / 2 + 0.8], [W / 2 - 0.8, -D / 2 + 0.8]]) kit.prop("pottedPlant", { x, z, scale: 2.3 });
+    for (const [x, z, ry] of [[-W / 2 + 0.7, 0.6, Math.PI / 2], [W / 2 - 0.7, 0.6, -Math.PI / 2]]) sofa(kit, { x, z, ry, len: 2.2, color: "#5a1d24", cushions: 2, label: "Sit and watch" });
+    for (const [x, z] of [[-W / 2 + 0.8, -D / 2 + 0.8], [W / 2 - 0.8, -D / 2 + 0.8]]) plant(kit, { x, z, size: 1.05 });
     dressRoom(kit, low);
 
     // ---- Shared bits: card faces, chairs, chips ----------------------------------------------------------------------
@@ -117,9 +125,9 @@ export default {
     const chipGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.009, low ? 10 : 16);
     const chipMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 });
     const ringMat = new THREE.MeshBasicMaterial({ color: "#ffd27a", transparent: true, opacity: 0, depthWrite: false });
-    const wood = new THREE.MeshStandardMaterial({ color: "#3a2416", roughness: 0.8 });
-    const leather = new THREE.MeshStandardMaterial({ color: "#3b1418", roughness: 0.75 });
-    const chairMat = new THREE.MeshStandardMaterial({ color: "#4a1c20", roughness: 0.8 });
+    const wood = new THREE.MeshStandardMaterial({ color: "#4a2e1c", roughness: 0.8 });
+    const leather = new THREE.MeshStandardMaterial({ color: "#4a1c20", roughness: 0.75 });
+    const chairMat = new THREE.MeshStandardMaterial({ color: "#6a2a2e", roughness: 0.8 });
 
     // ---- Tables ---------------------------------------------------------------------------------------------------------
     const tables = TDEF.map(d => makeTable(d));
@@ -143,21 +151,24 @@ export default {
         const top = add(ext(STAD.r, 0.022), felt, 0, TOP - 0.01, 0);
         fixFeltUV(top.geometry, (STAD.a + STAD.r) * 2, STAD.r * 2);
         add(ext(STAD.r - 0.05, 0.12), wood, 0, TOP - 0.18, 0);
-        for (const x of [-STAD.a, STAD.a]) add(new THREE.CylinderGeometry(0.1, 0.16, TOP - 0.18, 12), wood, x, (TOP - 0.18) / 2, 0);
+        for (const x of [-STAD.a, STAD.a]) add(new THREE.CylinderGeometry(0.1, 0.16, TOP - 0.18, 16), wood, x, (TOP - 0.18) / 2, 0);
         kit.block({ x: d.x, z: d.z, w: (STAD.a + STAD.r) * 2 + 0.2, d: STAD.r * 2 + 0.2, h: TOP + 0.04 });
       } else {
-        add(new THREE.BoxGeometry(SQ * 2 + 0.24, 0.08, SQ * 2 + 0.24), leather, 0, TOP - 0.05, 0);
+        add(kit.pk.rbox(SQ * 2 + 0.24, 0.08, SQ * 2 + 0.24, 0.035), leather, 0, TOP - 0.05, 0);
         add(new THREE.BoxGeometry(SQ * 2, 0.02, SQ * 2), felt, 0, TOP + 0.0, 0);
-        add(new THREE.BoxGeometry(SQ * 2 - 0.1, 0.1, SQ * 2 - 0.1), wood, 0, TOP - 0.13, 0);
-        add(new THREE.CylinderGeometry(0.1, 0.1, TOP - 0.18, 12), wood, 0, (TOP - 0.18) / 2, 0);
-        add(new THREE.CylinderGeometry(0.4, 0.45, 0.05, 20), wood, 0, 0.025, 0);
+        add(kit.pk.rbox(SQ * 2 - 0.1, 0.1, SQ * 2 - 0.1, 0.03), wood, 0, TOP - 0.13, 0);
+        add(new THREE.CylinderGeometry(0.11, 0.11, TOP - 0.18, 16), wood, 0, (TOP - 0.18) / 2, 0);
+        add(kit.pk.cyl(0.45, 0.06, 28, 0.02), wood, 0, 0.03, 0);
         kit.block({ x: d.x, z: d.z, w: SQ * 2 + 0.3, d: SQ * 2 + 0.3, h: TOP + 0.04 });
       }
       // the lamp over the table (a steady warm glow: no flicker)
-      add(new THREE.CylinderGeometry(0.008, 0.008, H - 2.55, 6), kit.mat("#222"), 0, 2.55 + (H - 2.55) / 2, 0);
-      add(new THREE.CylinderGeometry(0.16, poker ? 0.55 : 0.42, 0.28, 24, 1, true), new THREE.MeshStandardMaterial({ color: "#1f3a2c", roughness: 0.8, side: THREE.DoubleSide }), 0, 2.55, 0);
-      const bulb = new THREE.Mesh(new THREE.CircleGeometry(poker ? 0.5 : 0.38, 24), kit.glow("#ffe2b0", 0.7));
-      bulb.rotation.x = Math.PI / 2; bulb.position.set(0, 2.43, 0); bulb.userData.noShadow = true; g.add(bulb);
+      const sr = poker ? 0.56 : 0.44;
+      add(new THREE.CylinderGeometry(0.01, 0.01, H - 2.6, 6), kit.mat("#2b2622"), 0, 2.6 + (H - 2.6) / 2, 0);
+      add(kit.pk.lathe([[0, 0.005], [sr - 0.02, 0.005], [sr, 0.02], [sr * 0.9, 0.08], [sr * 0.5, 0.22], [0.08, 0.3], [0, 0.3]], 32),
+        kit.mat("#2f4a3a", { flat: false, roughness: 0.8 }), 0, 2.4, 0);
+      add(kit.pk.lathe([[0, 0], [0.09, 0], [0.11, 0.05], [0.06, 0.09], [0, 0.09]], 16), kit.mat("#2b2622", { flat: false }), 0, 2.69, 0);
+      const bulb = new THREE.Mesh(new THREE.CircleGeometry(sr - 0.06, 32), kit.glow("#ffe2b0", 0.8));
+      bulb.rotation.x = Math.PI / 2; bulb.position.set(0, 2.398, 0); bulb.userData.noShadow = true; g.add(bulb);
 
       // chairs: where they stand (world), their facing and the spots in front of them on the felt (local)
       const spots = [];
@@ -167,10 +178,9 @@ export default {
         const facing = Math.atan2(-sp.nx, -sp.nz);
         const cg = new THREE.Group();
         cg.position.set(cx, 0, cz); cg.rotation.y = facing;
-        const ca = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; cg.add(o); return o; };
-        ca(new THREE.BoxGeometry(0.5, 0.08, 0.48), chairMat, 0, 0.45, 0);
-        ca(new THREE.BoxGeometry(0.5, 0.56, 0.07), chairMat, 0, 0.77, -0.23);
-        for (const lx of [-0.21, 0.21]) for (const lz of [-0.2, 0.2]) ca(new THREE.CylinderGeometry(0.022, 0.018, 0.43, 6), wood, lx, 0.215, lz);
+        const ca = (parts, m) => { const o = new THREE.Mesh(kit.pk.merge(parts), m); o.castShadow = o.receiveShadow = true; cg.add(o); return o; };
+        ca([[kit.pk.rbox(0.52, 0.1, 0.5, 0.035), kit.pk.T(0, 0.44, 0)], [kit.pk.rbox(0.52, 0.56, 0.09, 0.035), kit.pk.T(0, 0.77, -0.22)]], chairMat);
+        ca([-0.21, 0.21].flatMap(lx => [-0.2, 0.2].map(lz => [new THREE.CylinderGeometry(0.03, 0.025, 0.4, 10), kit.pk.T(lx, 0.2, lz)])), wood);
         kit.add(cg);
         const use = kit.seat({ x: cx, z: cz, h: 0.49, facing, mesh: cg, r: 0.95, label: "Sit down", onUse: () => chairUse(T, i) });
         return { x: cx, z: cz, facing, use, sp };
@@ -184,13 +194,12 @@ export default {
         const r = poker ? 0.82 : 0.86;
         m.position.set(sp.cx + sp.nx * r - (poker ? 0 : sp.nz * 0.0), TOP + 0.024, sp.cz + sp.nz * r);
         m.userData.noShadow = true;
-        g.add(m);
+        g.add(moving(m));
         return { c, tex, m, sig: "" };
       });
       // the table's board: a framed screen on the side wall next to it (who's playing, whose turn)
-      const side = Math.sign(d.x), bx = side * (W / 2 - 0.09), bry = -side * Math.PI / 2;
-      kit.box({ x: side * (W / 2 - 0.04), z: d.z, ry: bry, y: 1.78, w: 1.95, d: 0.06, h: 0.96, color: "#3a2416", shadow: false });
-      kit.box({ x: side * (W / 2 - 0.045), z: d.z, ry: bry, y: 1.74, w: 2.03, d: 0.02, h: 1.04, color: "#8a7246", shadow: false });
+      const side = Math.sign(d.x), bx = side * (W / 2 - 0.1), bry = -side * Math.PI / 2;
+      kit.rbox({ x: side * (W / 2 - 0.05), z: d.z, ry: bry, y: 1.74, w: 2.04, d: 0.08, h: 1.04, r: 0.035, color: "#6b4a2f", shadow: false });
       const board = kit.canvas({ w: 1.8, h: 0.76, px: 680, x: bx, y: 2.26, z: d.z, ry: bry, lit: false, draw: (c, w, h) => drawBoard(T, c, w, h) });
       kit.rug({ x: d.x, z: d.z, w: poker ? 5.2 : 4.0, d: poker ? 3.9 : 4.0, color: "#2a1612" });
       kit.rug({ x: d.x, z: d.z, y: 0.003, w: poker ? 4.9 : 3.7, d: poker ? 3.6 : 3.7, color: poker ? "#4a1f22" : "#23382c" });
@@ -198,11 +207,12 @@ export default {
       turnRing.rotation.x = -Math.PI / 2; turnRing.position.y = TOP + 0.022; turnRing.userData.noShadow = true; g.add(turnRing);
       const button = add(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 20), kit.mat("#f4f1ea", { roughness: 0.6 }), 0, TOP + 0.03, 0);
       button.visible = false;
+      moving(button);
       const chips = new THREE.InstancedMesh(chipGeo, chipMat, 420);
       chips.count = 0; chips.frustumCulled = false; chips.castShadow = true; chips.receiveShadow = true;
       chips.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(420 * 3), 3);
       g.add(chips);
-      const cards = new THREE.Group();
+      const cards = moving(new THREE.Group());
       g.add(cards);
       kit.text({ text: d.name.toUpperCase(), w: 1.2, h: 0.16, size: 70, color: "#d8b46a", x: d.x, y: 0.28, z: d.z + (poker ? STAD.r + 0.08 : SQ + 0.13), lit: true });
       T = { ...d, poker, g, chairs, plates, board, turnRing, button, chips, cards, live: new Map(), sock: null, code: null, v: null, err: "", ring: 0 };
@@ -982,47 +992,41 @@ export default {
 // ---- Dec 9 dressing (warm clubhouse): a fireplace corner with the rule book, bookcases, pictures and sconces ----------
 // Table boards moved from over the tables onto the side walls; nothing hangs from the ceiling but the lamps.
 function dressRoom(kit, low) {
-  const { THREE } = kit;
-  // fireplace on the south wall, west of the door: stone surround, a mantel, a steady ember glow (no flicker)
+  // fireplace on the south wall, west of the door: a chunky stone surround, a mantel, a steady ember glow (no flicker)
   const fx = -7.4, fz = D / 2;
-  kit.box({ x: fx, z: fz - 0.3, w: 2.6, d: 0.6, h: 1.35, color: "#5a5048", solid: true });
-  kit.box({ x: fx, z: fz - 0.62, y: 0.0, w: 1.3, d: 0.06, h: 0.9, color: "#140e0a", shadow: false });
-  kit.box({ x: fx, z: fz - 0.63, y: 0.12, w: 1.1, d: 0.02, h: 0.28, material: kit.glow("#ff8a3a", 0.8), shadow: false });
-  for (let i = 0; i < 3; i++) kit.cyl({ x: fx - 0.35 + i * 0.35, z: fz - 0.5, y: 0.18, r: 0.06, h: 0.7, sides: 7, color: "#3a2416", shadow: false }).rotation.z = Math.PI / 2;
-  kit.box({ x: fx, z: fz - 0.36, y: 1.35, w: 2.9, d: 0.72, h: 0.1, color: "#3a2416" });
-  kit.box({ x: fx, z: fz - 0.2, y: 1.45, w: 2.0, d: 0.3, h: 2.6, color: "#4e463f", shadow: false });
-  for (const [dx, c] of [[-1.1, "#c8b48a"], [-0.95, "#8a6a2a"], [1.0, "#3f6b3a"]]) kit.cyl({ x: fx + dx, z: fz - 0.45, y: 1.45, r: 0.05, h: 0.28, sides: 8, color: c, shadow: false });
-  picture(kit, fx, 2.45, fz - 0.36, Math.PI, 1.3, 0.95, "ace");
-  kit.light({ type: "point", color: "#ff9a4a", intensity: 3.2, distance: 5, x: fx, y: 0.8, z: fz - 1.4 });
+  kit.model({ x: fx, z: fz - 0.3, parts: [
+    { w: 2.7, h: 0.14, d: 0.8, z: -0.05, r: 0.04, color: "#4e463f" },
+    ...[-1, 1].map(sx => ({ w: 0.7, h: 1.35, d: 0.62, x: sx * 0.98, r: 0.06, color: "#6a6058" })),
+    { w: 1.3, h: 0.45, d: 0.62, y: 0.9, r: 0.06, color: "#6a6058" },
+    { w: 1.3, h: 0.9, d: 0.5, z: 0.08, r: 0.02, color: "#1a120d" },
+    { w: 1.1, h: 0.28, d: 0.04, y: 0.12, z: -0.18, r: 0.01, color: "#ff8a3a", glow: 0.8 },
+    ...[0, 1, 2].map(i => ({ shape: "cyl", r: 0.07, h: 0.7, x: -0.35 + i * 0.35, y: 0.18, z: -0.15, rz: Math.PI / 2, sides: 10, color: "#4a2e1c" })),
+    { w: 2.95, h: 0.12, d: 0.78, y: 1.35, z: -0.06, r: 0.04, color: "#4a2e1c" },
+    { w: 2.0, h: 2.6, d: 0.3, y: 1.47, z: 0.1, r: 0.06, color: "#5e544c" },
+    ...[[-1.1, "#c8b48a"], [-0.95, "#8a6a2a"], [1.0, "#3f6b3a"]].map(([dx, c]) => ({ shape: "lathe", x: dx, y: 1.47, z: -0.15, points: [[0, 0], [0.05, 0], [0.05, 0.17], [0.02, 0.23], [0.018, 0.28], [0, 0.28]], sides: 10, color: c })),
+  ], block: { w: 2.6, d: 0.6, h: 1.35 } });
+  picture(kit, fx, 2.45, fz - 0.39, Math.PI, 1.3, 0.95, "ace");
+  kit.lamp({ x: fx, y: 0.5, z: fz - 1.1, color: "#ff9a4a", intensity: 3.2, distance: 5 });
   kit.rug({ x: fx, z: fz - 2.1, w: 3.6, d: 2.0, color: "#5a2a1c" });               // ends at z 6.1: clear of the canasta table's rug
   kit.rug({ x: fx, z: fz - 2.1, y: 0.003, w: 3.3, d: 1.7, color: "#7a3a24" });
-  for (const [x, f] of [[fx - 1.1, Math.PI * 0.85], [fx + 1.1, -Math.PI * 0.85]]) {
-    kit.prop("loungeChairRelax", { x, z: fz - 2.2, ry: f, scale: 2.3, colors: { carpet: "#5a1d24", wood: "#2a1a10" }, block: { w: 1.0, d: 1.0, h: 0.5 } });
-    kit.seat({ x, z: fz - 2.2, h: 0.4, facing: f, label: "Sit by the fire" });
-  }
-  kit.prop("tableRound", { x: fx, z: fz - 2.55, scale: 1.3, colors: { wood: "#3a2416" }, block: { w: 0.6, d: 0.6, h: 0.6 } });
+  for (const [x, f] of [[fx - 1.1, Math.PI * 0.85], [fx + 1.1, -Math.PI * 0.85]]) armchair(kit, { x, z: fz - 2.2, ry: f, color: "#6a2a2e", label: "Sit by the fire" });
+  roundTable(kit, { x: fx, z: fz - 2.55, r: 0.34, h: 0.62 });
   // the rule book on the little table
-  const book = kit.box({ x: fx, z: fz - 2.55, y: 0.66, w: 0.34, d: 0.26, h: 0.06, color: "#5a1d24" });
-  kit.box({ x: fx + 0.005, z: fz - 2.55, y: 0.665, w: 0.33, d: 0.245, h: 0.05, color: "#efe6d2", shadow: false });
+  const book = kit.rbox({ x: fx, z: fz - 2.55, y: 0.63, w: 0.34, d: 0.26, h: 0.06, r: 0.012, color: "#7a2f35" });
+  kit.rbox({ x: fx + 0.01, z: fz - 2.55, y: 0.635, w: 0.33, d: 0.24, h: 0.05, r: 0.008, color: "#efe6d2", shadow: false });
   const openRules = () => kit.panel({ title: "House rules", html: RULES });
   kit.use({ x: fx, z: fz - 3.3, r: 1.2, label: "Read the rule book", onUse: openRules });
   kit.click(book, openRules);
   // east of the door: bookcases and a reading lamp
-  for (const x of [5.0, 7.0]) {
-    kit.prop("bookcaseOpen", { x, z: D / 2 - 0.35, ry: Math.PI, scale: 2.4, colors: { wood: "#3a2416" }, block: { w: 1.9, d: 0.6, h: 3 } });
-    kit.prop("books", { x, z: D / 2 - 0.4, y: 1.06, ry: Math.PI, scale: 2.2 });
-  }
-  kit.prop("lampRoundFloor", { x: 8.6, z: D / 2 - 0.6, scale: 2.2 });
-  kit.prop("pottedPlant", { x: W / 2 - 0.8, z: D / 2 - 0.8, scale: 2.3 });
-  kit.prop("pottedPlant", { x: -W / 2 + 0.8, z: D / 2 - 0.8, scale: 2.3 });
-  // pictures on the side walls, between the table boards, and brass sconces along them (glow only)
+  for (const x of [5.0, 7.0]) bookcase(kit, { x, z: D / 2 - 0.3, ry: Math.PI, w: 1.9, h: 2.5, low });
+  floorLamp(kit, { x: 8.6, z: D / 2 - 0.6 });
+  plant(kit, { x: W / 2 - 0.8, z: D / 2 - 0.8, size: 1.05 });
+  plant(kit, { x: -W / 2 + 0.8, z: D / 2 - 0.8, size: 1.05 });
+  // pictures on the side walls, between the table boards, and brass sconces along them (every other one lit)
   for (const side of [-1, 1]) {
     picture(kit, side * (W / 2 - 0.05), 2.35, -7.2, -side * Math.PI / 2, 1.0, 0.75, side < 0 ? "spade" : "heart");
     picture(kit, side * (W / 2 - 0.05), 2.35, 7.3, -side * Math.PI / 2, 1.0, 0.75, side < 0 ? "club" : "diamond");
-    for (const z of [-5.3, -0.7, 2.0, 6.0]) {
-      kit.box({ x: side * (W / 2 - 0.07), z, y: 2.05, w: 0.08, d: 0.06, h: 0.3, ry: 0, color: "#8a7246", shadow: false });
-      kit.cyl({ x: side * (W / 2 - 0.16), z, y: 2.2, r: 0.07, rTop: 0.11, h: 0.18, sides: 10, material: kit.glow("#ffd9a0", 0.9), shadow: false });
-    }
+    [-5.3, -0.7, 2.0, 6.0].forEach((z, i) => sconce(kit, { x: side * (W / 2 - 0.04), y: 2.2, z, ry: -side * Math.PI / 2, light: i % 2 === 0, intensity: 1.4, distance: 4 }));
   }
   // two more pictures over the bar's back wall
   picture(kit, -5.6, 2.4, -D / 2 + 0.06, 0, 1.4, 1.0, "chips");
@@ -1048,8 +1052,8 @@ const RULES = `<div style="line-height:1.5">
 /** A framed painting on a wall, drawn on a canvas: card suits, chips, a fanned hand or the ACE crest. */
 function picture(kit, x, y, z, ry, w, h, kind) {
   const fx = Math.sin(ry), fz = Math.cos(ry);
-  kit.box({ x, z, ry, y: y - h / 2 - 0.08, w: w + 0.16, d: 0.05, h: h + 0.16, color: "#8a7246", shadow: false, matOpts: { roughness: 0.55, metalness: 0.3 } });
-  kit.canvas({ x: x + fx * 0.03, z: z + fz * 0.03, ry, y, w, h, px: 400, lit: true, draw(g, W, H) {
+  kit.rbox({ x, z, ry, y: y - h / 2 - 0.08, w: w + 0.18, d: 0.08, h: h + 0.16, r: 0.035, color: "#8a7246", shadow: false, matOpts: { roughness: 0.6, metalness: 0.3 } });
+  kit.canvas({ x: x + fx * 0.05, z: z + fz * 0.05, ry, y, w, h, px: 400, lit: true, draw(g, W, H) {
     const bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#2b3a30"); bg.addColorStop(1, "#16211b");
     g.fillStyle = bg; g.fillRect(0, 0, W, H);

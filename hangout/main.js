@@ -2,15 +2,16 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261209d";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261211sq";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss3";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
-import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261208gl";
+import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeAudio } from "./audio.js?v=20261208snd";
+import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261211he3";
+const V = "20261223ss3";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -59,7 +60,12 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize);
-function setTier(t) { Avatar.shadows = t === "high"; gfx.setTier(t); resize(); }
+// Baked lighting (bake.js, STYLE.md): rooms' point and spot lights are worked out once onto the room and switched off;
+// this pool of real lights follows the lamps nearest you, so people and moving things are still lit.
+const EXPORT = new URLSearchParams(location.search).has("export") || new URLSearchParams(location.search).has("nobake");   // ?nobake: compare with live lights
+const lightPool = makeLightPool(scene, 4);
+const POOL_SIZE = { low: 2, medium: 3, high: 4 };
+function setTier(t) { Avatar.shadows = t === "high"; gfx.setTier(t); lightPool.setSize(POOL_SIZE[gfx.tier] ?? 3); resize(); }
 setTier(settings.gfx);
 
 // ---- State ------------------------------------------------------------------------------------------------------------
@@ -70,6 +76,7 @@ const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: fal
 const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
+  lastDraw: 0, fastRuns: 0,
   areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockSamples: [], hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), tables: [], socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
@@ -209,6 +216,15 @@ async function build(id) {
   R.finish();
   R.root.updateMatrixWorld(true);
   safe(dressLook, R, id, { userRoom: !!area.data });
+  if (!EXPORT) {
+    const baker = makeBaker(R, { quality: gfx.tier });
+    safe(() => baker.bakeAll());
+    R.bakeLamps = baker.lamps;
+    R.rebake = () => { safe(() => baker.bakeAll()); if (S.R === R) lightPool.setLamps(R.bakeLamps); };
+    let later = new Set(), timer = 0;
+    R.setBakeScale = k => { R.bakeK = k; if (S.R === R) setBakeScale(k); };
+    R.bakeLater = o => { later.add(o); clearTimeout(timer); timer = setTimeout(() => { const l = later; later = new Set(); l.forEach(x => safe(() => baker.bakeObject(x))); }, 120); };
+  }
   S.built.set(id, R);
   return R;
 }
@@ -240,6 +256,8 @@ async function enterArea(id, from, toDoor) {
   player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
   cam.yaw = at.facing + Math.PI; cam.placed = false;
   gfx.enterRoom(R);
+  lightPool.setLamps(R.bakeLamps || []);
+  setBakeScale(R.bakeK ?? 1);
   S.enteredAt = performance.now();
   audio.setMood(R.music || (["lounge", "arcade", "trophies", "casino"].includes(id) ? id : "chill"));
   S.doorCool = 0.8; S.onDoor = door || null;
@@ -1505,7 +1523,12 @@ function frame() {
   placeCamera(dt);
   sendMove(false);
   audio.tick(dt);
+  lightPool.update(dt, player.x, (player.y || 0) + 1.5, player.z);
   gfx.tick(dt);
+  // never more than ~60 frames a second: high refresh screens draw no more (they only cost power and heat)
+  const nowD = performance.now();
+  if (nowD - S.lastDraw < 1000 / 62 - 1) return;
+  S.lastDraw = nowD;
   gfx.render();
   // Keeping it smooth: after about 4 seconds under 45 frames a second, drop the graphics a step (High, Medium, Low,
   // then fewer pixels). Not saved, so it's back to your setting next time; picking a setting yourself stops it.
@@ -1535,6 +1558,11 @@ function frame() {
         } else if (gfx.lower()) S.lowered = rate;
       }
     } else slow = 0;
+    // and back up: a long run of smooth frames at a lowered resolution steps it up again (Senseless-style adaptive
+    // resolution), unless lowering didn't help in the first place
+    if (rate >= 57 && !settling && gfx.scale < 1 && !S.gfxCapped && !S.lowered) {
+      if (++S.fastRuns >= 5) { S.fastRuns = 0; gfx.raise(); }
+    } else S.fastRuns = 0;
   }
 }
 

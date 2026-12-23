@@ -139,9 +139,9 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     }
     // keep the brightest few lights on: important ones (kit.light important: true) first, then the strongest
     const lights = [];
-    R.root.traverse(o => { if ((o.isPointLight || o.isSpotLight) && !o.userData.gfxSkip) lights.push(o); });
+    R.root.traverse(o => { if ((o.isPointLight || o.isSpotLight) && !o.userData.gfxSkip && !o.userData.baked) lights.push(o); });
     lights.sort((a, b) => (b.userData.important ? 1 : 0) - (a.userData.important ? 1 : 0) || b.intensity * (b.distance || 20) - a.intensity * (a.distance || 20));
-    lights.forEach((l, i) => { l.visible = i < T.lights; l.userData.gfxOff = !l.visible; });   // gfxOff: the map export keeps them
+    lights.forEach((l, i) => { l.visible = i < Math.min(T.lights, 2); l.userData.gfxOff = !l.visible; });   // gfxOff: the map export keeps them
     if (T.probe) capture(R);
     else { scene.environment = null; }
     shadowDirty = 3;
@@ -211,6 +211,8 @@ export function makeGfx({ renderer, scene, camera, mobile }) {
     /** Struggling devices: fewer pixels. Phones go down to 60%; computers only to 85%, because below that it looks
      *  blurry (and on a computer slow 3D is nearly always hardware acceleration being off, which this can't fix). */
     lower() { const min = mobile ? 0.6 : 0.85; if (scale > min + 0.01) { scale = Math.max(min, scale - 0.15); applySize(); return true; } return false; },
+    /** Frames are easy again: back up a step towards full resolution. */
+    raise() { if (scale < 0.999) { scale = Math.min(1, scale + 0.1); applySize(); return true; } return false; },
     get scale() { return scale; },
     /** Rooms that set scene.environmentIntensity themselves (Town Square's day and night) multiply by this. */
     envScale: ENV.scale,

@@ -1,12 +1,12 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-11T12:32:35.925Z",
+ "made": "2026-12-23T08:47:46.989Z",
  "rooms": [
   {
    "id": "lounge",
    "name": "Lounge",
-   "shapes": 1691,
+   "shapes": 697,
    "bounds": {
     "min": [
      -13.4,
@@ -23,16 +23,16 @@
   {
    "id": "arcade",
    "name": "Arcade",
-   "shapes": 1309,
+   "shapes": 1070,
    "bounds": {
     "min": [
      -11.4,
-     -0.01,
+     -0.45,
      -13.4
     ],
     "max": [
      11.4,
-     5.51,
+     5.68,
      13.4
     ]
    }
@@ -40,7 +40,7 @@
   {
    "id": "trophies",
    "name": "Trophy Room",
-   "shapes": 1534,
+   "shapes": 1287,
    "bounds": {
     "min": [
      -11.4,
@@ -57,16 +57,16 @@
   {
    "id": "casino",
    "name": "Casino",
-   "shapes": 1258,
+   "shapes": 1412,
    "bounds": {
     "min": [
      -14.4,
-     -0.01,
+     -0.46,
      -12.4
     ],
     "max": [
      14.4,
-     6.51,
+     6.55,
      12.4
     ]
    }
@@ -74,7 +74,7 @@
   {
    "id": "hallway",
    "name": "Hallway",
-   "shapes": 1267,
+   "shapes": 1054,
    "bounds": {
     "min": [
      -4.6,
@@ -91,16 +91,16 @@
   {
    "id": "cinema",
    "name": "Cinema",
-   "shapes": 1191,
+   "shapes": 1009,
    "bounds": {
     "min": [
      -12.4,
-     -0.01,
+     -0.36,
      -15.4
     ],
     "max": [
      12.4,
-     10.113,
+     10.213,
      15.4
     ]
    }
@@ -108,11 +108,11 @@
   {
    "id": "tabletop",
    "name": "Tabletop",
-   "shapes": 934,
+   "shapes": 946,
    "bounds": {
     "min": [
      -11.4,
-     -0.101,
+     -0.127,
      -9.4
     ],
     "max": [
@@ -125,16 +125,16 @@
   {
    "id": "studio",
    "name": "Game Show Studio",
-   "shapes": 1500,
+   "shapes": 1932,
    "bounds": {
     "min": [
      -16.4,
-     -0.044,
+     -0.33,
      -14.4
     ],
     "max": [
      16.4,
-     10.01,
+     10.072,
      14.4
     ]
    }
@@ -142,11 +142,11 @@
   {
    "id": "maproom",
    "name": "Campaign Map Room",
-   "shapes": 899,
+   "shapes": 1676,
    "bounds": {
     "min": [
      -10.4,
-     -0.105,
+     -0.01,
      -9.4
     ],
     "max": [
@@ -159,7 +159,7 @@
   {
    "id": "dubbooth",
    "name": "Dub Off Booth",
-   "shapes": 1510,
+   "shapes": 1407,
    "bounds": {
     "min": [
      -12.4,
@@ -168,7 +168,7 @@
     ],
     "max": [
      12.4,
-     7.51,
+     7.64,
      13.4
     ]
    }
@@ -193,11 +193,11 @@
   {
    "id": "dungeon",
    "name": "Walk-in Dungeon",
-   "shapes": 305,
+   "shapes": 368,
    "bounds": {
     "min": [
      -14,
-     -0.16,
+     -0.485,
      -30.6
     ],
     "max": [
@@ -210,16 +210,16 @@
   {
    "id": "townsquare",
    "name": "Town of ACE Square",
-   "shapes": 2067,
+   "shapes": 1490,
    "bounds": {
     "min": [
      -95,
-     -0.04,
+     -0.065,
      -95
     ],
     "max": [
      95,
-     11.2,
+     11.44,
      95
     ]
    }
@@ -227,7 +227,7 @@
   {
    "id": "chessroom",
    "name": "Chess Room",
-   "shapes": 2349,
+   "shapes": 1740,
    "bounds": {
     "min": [
      -11.4,
@@ -244,11 +244,11 @@
   {
    "id": "cardroom",
    "name": "Card Room",
-   "shapes": 915,
+   "shapes": 695,
    "bounds": {
     "min": [
      -11.4,
-     -0.305,
+     -0.06,
      -9.4
     ],
     "max": [
