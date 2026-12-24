@@ -10,7 +10,7 @@ import { guardMaterials } from "./bake.js?v=20261223b";
 import { CourtPerson, SEAT_COLOURS, SKINS, PANTS } from "./people.js?v=20261223e";
 import { cardHtml, drawBoard, iconSvg } from "./cards.js?v=20261223a";
 import { makeSounds } from "./sounds.js?v=20261223a";
-import { Voice } from "../senseless/voice.js?v=20261224a";
+import { Voice } from "../senseless/voice.js?v=20261224b";
 import { makeSketch, toolsHtml, wireTools, pictureOf } from "./sketch.js?v=20261223e";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1188,8 +1188,8 @@ export function mount({ root, api }) {
       <p class="kc-wk">ACE Clan presents</p>
       <h2>Kangaroo Court</h2>
       <p>${r ? `You'll start as <b>${ROLE_NAME[r]}</b>. Roles change every case.` : "You're in the gallery. You'll vote with the jury."}</p>
-      <label class="kc-gvoice"><input type="checkbox" checked> Court voice: proximity chat with your microphone${mySeat() == null ? " (listen only)" : ""}</label>
-      <p class="muted small">You hear people louder the closer they sit. When the judge calls Order!, every mic but the judge's goes quiet.</p>
+      <label class="kc-gvoice"><input type="checkbox" checked> Court voice: talk with your microphone</label>
+      <p class="muted small">Everyone in the courtroom hears everyone. When the judge calls Order!, every mic but the judge's goes quiet.</p>
       <button type="button" class="btn primary">Enter the courtroom</button>
     </div>`;
     hud.gate.querySelector(".btn").addEventListener("click", go);
@@ -1205,14 +1205,18 @@ export function mount({ root, api }) {
   }
   async function startVoice() {
     if (voice) return;
-    voice = new Voice({ myId: me(), role: mySeat() == null ? "mute" : "speaker", roleOf: id => (silenced(id) ? "mute" : ""), signal: (to, d) => socket.emit("live", { t: "rtc", to, d }) });
+    // the whole courtroom hears everyone (no fading with distance); the gallery can talk too
+    voice = new Voice({ myId: me(), role: "speaker", everyone: true, roleOf: id => (silenced(id) ? "mute" : ""), signal: (to, d) => socket.emit("live", { t: "rtc", to, d }) });
     const mode = await voice.start();
     voiceUi(mode);
-    syncVoice();
+    voice.hello(voiceIds());
+    voiceReady = true;
   }
+  let voiceReady = false;
+  const voiceIds = () => (st.players || []).filter(p => p.id !== me() && p.online !== false && !p.bot && !String(p.id).startsWith("bot")).map(p => p.id);
   function syncVoice() {
-    if (!voice) return;
-    voice.sync((st.players || []).filter(p => p.id !== me() && p.online !== false && !String(p.id).startsWith("bot")).map(p => p.id));
+    if (!voice || !voiceReady) return;
+    voice.sync(voiceIds());
   }
   function toggleMute() { if (hushed) return; voice.setMuted(!voice.muted); voiceUi(voice.muted ? "muted" : "mic"); }
   // Order!: the judge's gavel mutes every other mic in court voice for a few seconds (the server says how long)

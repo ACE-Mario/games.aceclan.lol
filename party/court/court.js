@@ -43,7 +43,7 @@ function lobby(s, api) {
       <li><b>Closings, then the verdict.</b> The jury votes, the judge decides and picks a sentence.</li>
     </ol>
     <div class="kc-roles">${ROLES.map(([id, n, t]) => `<article class="r-${id}"><h3>${n}</h3><p>${t}</p></article>`).join("")}</div>
-    <p class="kc-musts">Talk with your mic in the game's <b>court voice</b>: proximity chat, so you hear people louder the closer they sit. Everyone gets 3 paper balls a case: a hit stuns someone and mutes their mic for a moment. Bots fill empty seats; their lines pop up over them.</p>`;
+    <p class="kc-musts">Talk with your mic in the game's <b>court voice</b>: everyone in the courtroom hears everyone, gallery included. Everyone gets 3 paper balls a case: a hit stuns someone and mutes their mic for a moment. Bots fill empty seats; their lines pop up over them.</p>`;
 }
 
 function render(s, api) {
@@ -55,7 +55,7 @@ function render(s, api) {
     if (game) { game.update(s); return; }
     if (!loading) {
       $("play").innerHTML = `<div class="kc-loading"><b>Kangaroo Court</b><span>Setting up the courtroom…</span></div>`;
-      loading = import("./game.js?v=20261223e").then(m => {
+      loading = import("./game.js?v=20261224a").then(m => {
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);
       }).catch(e => {
