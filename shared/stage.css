@@ -107,3 +107,13 @@ body.stage-fit.in-stage .board-col { min-height: 0; justify-content: flex-start;
 }
 @keyframes stage-alert { 50% { transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .stage-drawer-btn.alert::after { animation: none; } }
+
+/* A move the server turned down ("That module is already done."): a short pill under the corner buttons, over the
+   game, instead of a red line that pushes the whole board down while it shows. */
+body.in-stage #actionError:not([hidden]) {
+  position: fixed; left: 50%; top: 62px; translate: -50% 0; z-index: 42; max-width: min(560px, 92vw); width: max-content;
+  padding: 8px 16px; border-radius: 999px; text-align: center; font-weight: 600; font-size: .9rem; color: #ffc2c6;
+  background: rgba(38,14,18,.96); border: 1px solid color-mix(in srgb, var(--red) 60%, transparent); box-shadow: var(--shadow-1);
+  animation: stage-toast-in .25s cubic-bezier(.2,1.2,.4,1); pointer-events: none;
+}
+@media (max-width: 760px) { body.in-stage #actionError:not([hidden]) { top: 100px; font-size: .84rem; } }

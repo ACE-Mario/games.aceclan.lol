@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="../../shared/site.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/room.css?v=20261224k">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
-<link rel="stylesheet" href="../../shared/stage.css?v=20261224k">
-<link rel="stylesheet" href="style.css?v=20261209r">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
+<link rel="stylesheet" href="style.css?v=20261224p">
 </head>
 <body class="tw-page">
 <header class="sitebar">
@@ -26,6 +26,14 @@
 
 <main id="gameView" class="wrap layout" hidden>
   <section class="board-col" aria-label="Town">
+    <div id="twLobby" class="tw-lobby" hidden>
+      <ol class="tw-steps">
+        <li><span class="tw-step-ic night" aria-hidden="true">☾</span><b>Night</b><span>Everyone gets a secret role. The wolves pick someone to kill; the Seer, Healer and friends use their powers.</span></li>
+        <li><span class="tw-step-ic day" aria-hidden="true">☀</span><b>Day</b><span>The town finds out who died. Talk it out, claim what you like, and vote to put someone on trial.</span></li>
+        <li><span class="tw-step-ic trial" aria-hidden="true">⚖</span><b>Trial</b><span>The accused gets to defend themselves, then everyone votes guilty or innocent.</span></li>
+      </ol>
+      <p id="twLobbyNote" class="tw-lobby-note"></p>
+    </div>
     <div id="town" class="town" hidden>
       <div class="tw-village">
         <div class="tw-skyline" aria-hidden="true"></div>
@@ -131,7 +139,7 @@
 <script src="../../shared/live.js?v=20261211a"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261224home"></script>
-<script src="../../shared/room.js?v=20261224k"></script>
-<script src="town.js?v=20261224d"></script>
+<script src="../../shared/room.js?v=20261224p"></script>
+<script src="town.js?v=20261224p"></script>
 </body>
 </html>

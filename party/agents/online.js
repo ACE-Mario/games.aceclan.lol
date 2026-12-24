@@ -93,6 +93,7 @@ window.startOnlineGame = function (opts, onFail) {
     ? "Connection lost. Reconnecting…"
     : "Can't reach the game server. It may be switched off. Retrying…"));
   socket.on("state", s => { state = s; render(); });
+  socket.on("kicked", m => fail((m && m.message) || "The leader removed you from this room."));
 
   // ---- Spectating: a bar over the board with a Play button ----
   const specBar = document.createElement("div");
@@ -122,16 +123,6 @@ window.startOnlineGame = function (opts, onFail) {
   $("newGame").addEventListener("click", () => send("new_game", { pack: $("roomPack").value, timer: $("roomTimer").value }));
   $("shuffleTeams").addEventListener("click", () => send("shuffle"));
   $("startGame").addEventListener("click", () => send("start"));
-  $("adminMove").addEventListener("click", () => {
-    const player = $("adminPlayer").value;
-    if (!player) return;
-    const [team, role] = $("adminSeat").value.split(":");
-    send("admin_seat", team === "watch" ? { player, team: null } : { player, team, role });
-  });
-  $("adminLeader").addEventListener("click", () => {
-    const player = $("adminPlayer").value;
-    if (player) send("make_leader", { player });
-  });
   document.querySelectorAll("[data-seat]").forEach(b => b.addEventListener("click", () => {
     const [team, role] = b.dataset.seat.split(":");
     send("seat", team === "watch" ? { team: null } : { team, role });
@@ -287,7 +278,7 @@ window.startOnlineGame = function (opts, onFail) {
     // What should I do?
     let hint;
     if (lobby) hint = me.team
-      ? `You're ${me.role === "spymaster" ? "the spymaster" : "an operative"} on ${TEAMS[me.team]}. Waiting for the game to start.`
+      ? `You're ${me.role === "spymaster" ? "the spymaster" : "an operative"} on ${TEAMS[me.team]}. ${s.isHost ? "You start the game." : "Waiting for the game to start."}`
       : "Pick a team in the panel, or press Random team.";
     else if (!me.team) hint = s.locked ? "You're watching. Teams are locked mid-game; ask the leader to put you on a team." : "You're watching. Join a team in the panel to play.";
     else if (over) hint = `You're ${me.role === "spymaster" ? "the spymaster" : "an operative"} on ${TEAMS[me.team]}.`;
@@ -301,7 +292,8 @@ window.startOnlineGame = function (opts, onFail) {
     $("redLeft").textContent = s.remaining.red;
     $("purpleLeft").textContent = s.remaining.purple;
     $("endTurn").disabled = !(myTurn && s.clue);
-    $("undo").hidden = !s.isHost;
+    $("endTurn").hidden = lobby || over;
+    $("undo").hidden = !s.isHost || lobby;
     $("undo").disabled = !s.canUndo;
     $("clueForm").hidden = !(myTurn && me.role === "spymaster" && !s.clue);
 
@@ -313,14 +305,7 @@ window.startOnlineGame = function (opts, onFail) {
     $("shuffleTeams").disabled = !!s.locked;
     $("lockNote").hidden = !s.locked;
     document.querySelectorAll("[data-seat]").forEach(b => { b.disabled = !!s.locked || !!s.spectating; });
-    const adminSel = $("adminPlayer");
-    const keep = adminSel.value;
-    adminSel.innerHTML = "";
-    for (const p of s.players) {
-      const where = p.team ? `${TEAMS[p.team]} ${p.role}` : "watching";
-      adminSel.add(new Option(`${p.name}${p.id === s.you ? " (you)" : ""} · ${where}`, p.id));
-    }
-    if ([...adminSel.options].some(o => o.value === keep)) adminSel.value = keep;
+    if (s.isHost) leaderTools(s); else dropNote([]);
     const packSel = $("roomPack");
     if (packSel.options.length !== Object.keys(s.packs).length) {
       packSel.innerHTML = "";
@@ -376,6 +361,137 @@ window.startOnlineGame = function (opts, onFail) {
     if (left > 0) clockTimer = setTimeout(paintClock, 250);
   }
 
+  // ---- Leader tools: the same panel as every other seated game (shared/room.js): a row per person with
+  // the moves that make sense now, and a card for anyone who has dropped out of a team mid-game.
+  const AWAY_AFTER = 8;                 // seconds gone before it counts as dropped out (a reload is quicker)
+  const PLACES = [["red:spymaster", "Red spymaster"], ["red:operative", "Red operative"],
+    ["purple:spymaster", "Purple spymaster"], ["purple:operative", "Purple operative"], ["watch", "Watching"]];
+  const goneSince = {};
+  let toolsKey = "", noted = new Set(), awayTimer = 0;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function pill(text, cls, title, fn) {
+    const b = el("button", "pill" + (cls ? " " + cls : ""), text);
+    b.type = "button";
+    if (title) b.title = title;
+    if (fn) b.addEventListener("click", fn);
+    return b;
+  }
+  function menu(text, title, entries, fn) {
+    const sel = el("select", "pill menu");
+    sel.title = title;
+    sel.setAttribute("aria-label", title);
+    sel.add(new Option(text, ""));
+    for (const [v, label] of entries) sel.add(new Option(label, v));
+    sel.addEventListener("change", () => { const v = sel.value; sel.value = ""; if (v) fn(v); });
+    return sel;
+  }
+  // A button that asks once more before it acts (confirm() boxes don't open inside Discord).
+  function sure(btn, ask, act) {
+    let timer = 0, label = "";
+    btn.addEventListener("click", () => {
+      if (btn.classList.contains("sure")) { clearTimeout(timer); btn.classList.remove("sure"); btn.textContent = label; act(); return; }
+      label = btn.textContent;
+      btn.classList.add("sure");
+      btn.textContent = ask;
+      timer = setTimeout(() => { btn.classList.remove("sure"); btn.textContent = label; }, 4000);
+    });
+  }
+  const placeOf = p => p.team ? `${TEAMS[p.team]} ${p.role}` : p.spectator ? "watching (link)" : "watching";
+  function moveTo(p, value, replace) {
+    const [team, role] = value.split(":");
+    send("admin_seat", team === "watch" ? { player: p.id, team: null } : { player: p.id, team, role, replace });
+  }
+  function watchAway(s) {
+    const now = Date.now();
+    let soonest = Infinity;
+    for (const p of s.players) {
+      if (p.online) { delete goneSince[p.id]; continue; }
+      if (!goneSince[p.id]) goneSince[p.id] = now - (p.away || 0) * 1000;
+      const left = goneSince[p.id] + AWAY_AFTER * 1000 - now;
+      if (left > 0) soonest = Math.min(soonest, left);
+    }
+    clearTimeout(awayTimer);
+    if (soonest < Infinity) awayTimer = setTimeout(() => { if (state) render(); }, soonest + 150);
+  }
+  function leaderTools(s) {
+    watchAway(s);
+    const live = s.started && !s.winner;
+    const people = s.players.filter(p => !p.spectator || p.online);
+    const gone = live ? people.filter(p => p.team && !p.online && Date.now() - goneSince[p.id] >= AWAY_AFTER * 1000) : [];
+    const free = people.filter(p => !p.team && p.online && !p.spectator);
+    const key = JSON.stringify([s.you, s.host, live, people.map(p => [p.id, p.name, p.team, p.role, p.online, p.spectator]), gone.map(p => p.id)]);
+    dropNote(gone);
+    const box = $("adminBox");
+    if (key === toolsKey || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+    toolsKey = key;
+
+    const alerts = $("adminAlerts");
+    alerts.innerHTML = "";
+    for (const p of gone) {
+      const card = el("div", "admin-alert");
+      const line = el("p");
+      line.append(el("b", "", p.name), ` dropped out · ${placeOf(p)}`);
+      card.appendChild(line);
+      const row = el("div", "pills");
+      free.slice(0, 4).forEach(q => row.appendChild(pill(`Put ${q.name} in`, "go", `${q.name} takes over as ${placeOf(p)}`,
+        () => moveTo(q, `${p.team}:${p.role}`, p.id))));
+      if (free.length > 4) row.appendChild(menu("Someone else…", "Give this place to someone else watching",
+        free.slice(4).map(q => [q.id, q.name]), v => moveTo(people.find(q => q.id === v), `${p.team}:${p.role}`, p.id)));
+      // No one watching? A teammate can step up as spymaster.
+      const mates = people.filter(q => q.team === p.team && q.role === "operative" && q.online);
+      if (p.role === "spymaster" && !free.length)
+        mates.slice(0, 3).forEach(q => row.appendChild(pill(`${q.name} gives clues`, "go", `Make ${q.name} ${TEAMS[p.team]}'s spymaster`,
+          () => moveTo(q, `${p.team}:spymaster`, p.id))));
+      if (!free.length && !(p.role === "spymaster" && mates.length))
+        row.appendChild(el("small", "muted", p.role === "spymaster" ? "Nobody can take over yet. They can come back by reopening the game."
+          : "Their team can keep playing without them. They can come back by reopening the game."));
+      card.appendChild(row);
+      alerts.appendChild(card);
+    }
+
+    const ul = $("adminPeople");
+    ul.innerHTML = "";
+    const order = p => p.team ? (p.team === "red" ? 0 : 2) + (p.role === "spymaster" ? 0 : 1) : 5;
+    for (const p of people.slice().sort((a, b) => order(a) - order(b))) {
+      const li = el("li");
+      const who = el("div", "who");
+      const where = el("small");
+      const place = el("span", p.team || "", placeOf(p));
+      where.append(place, (p.online ? "" : " · away") + (p.id === s.host ? " · leader" : ""));
+      who.append(el("b", "", p.name + (p.id === s.you ? " (you)" : "")), where);
+      li.appendChild(who);
+      const acts = el("div", "pills");
+      const here = p.team ? `${p.team}:${p.role}` : "watch";
+      if (!p.spectator || p.online)
+        acts.appendChild(menu("Move", `Move ${p.name}`, PLACES.filter(([v]) => v !== here).map(([v, label]) => {
+          const [t, r] = v.split(":");
+          const sm = r === "spymaster" && s.players.find(q => q.team === t && q.role === "spymaster");
+          return [v, sm ? `${label} (swap ${sm.name} to operative)` : label];
+        }), v => moveTo(p, v)));
+      if (p.id !== s.you && !p.spectator && p.id !== s.host)
+        acts.appendChild(pill("Leader", "", `Make ${p.name} the leader`, () => send("make_leader", { player: p.id })));
+      if (p.id !== s.you) {
+        const k = pill("Kick", "danger", `Send ${p.name} out of the room`);
+        sure(k, "Sure? Kick", () => send("admin_kick", { player: p.id }));
+        acts.appendChild(k);
+      }
+      li.appendChild(acts);
+      ul.appendChild(li);
+    }
+  }
+  // Mid-game the panel is a drawer: tell the leader on the stage when someone drops out, and mark the Room button.
+  function dropNote(gone) {
+    const btn = document.querySelector(".stage-drawer-btn");
+    if (btn) btn.classList.toggle("alert", !!gone.length);
+    const now = new Set(gone.map(p => p.id));
+    for (const p of gone) {
+      if (noted.has(p.id)) continue;
+      if (window.AceStage && document.body.classList.contains("in-stage"))
+        AceStage.toast(`${p.name} dropped out (${placeOf(p)}). Open Teams > Leader tools to put someone in.`, "admin");
+    }
+    noted = now;
+  }
+
   function playerItem(p, s) {
     const li = document.createElement("li");
     li.className = "player" + (p.online ? "" : " away");
@@ -392,15 +508,6 @@ window.startOnlineGame = function (opts, onFail) {
       tag.className = "tag " + t;
       tag.textContent = t;
       li.appendChild(tag);
-    }
-    if (s.isHost && p.id !== s.you && p.id !== s.host) {
-      const promote = document.createElement("button");
-      promote.type = "button";
-      promote.className = "promote";
-      promote.textContent = "Make leader";
-      promote.title = `Make ${p.name} the leader`;
-      promote.addEventListener("click", () => send("make_leader", { player: p.id }));
-      li.appendChild(promote);
     }
     return li;
   }

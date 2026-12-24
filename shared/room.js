@@ -736,13 +736,7 @@ window.AceRoom = (() => {
         const extra = cfg.seatTag(seat, s);
         if (extra) li.appendChild(el("small", "seat-extra", extra));
       }
-      if (s.isHost && p.id !== s.you && p.id !== s.host && !p.bot && !p.spectator) {
-        const b = el("button", "promote", "Make leader");
-        b.type = "button";
-        b.title = `Make ${p.name} the leader`;
-        b.addEventListener("click", () => send("make_leader", { player: p.id }));
-        li.appendChild(b);
-      }
+      // (Handing over leader lives in Leader tools, just below, with the other moves.)
       return li;
     }
   }

@@ -292,7 +292,7 @@
     const seated = api.me.role === "player";
     if (!s.started) {
       api.status("Lobby", "Write it, draw it, guess it, pass it on.");
-      api.hint(seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play.");
+      api.hint(seated && s.isHost ? "" : seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play.");
     } else if (s.over) {
       api.status("That's a wrap", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another game." : "Waiting for the leader to start another game.");
