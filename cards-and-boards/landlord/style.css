@@ -253,3 +253,5 @@ body:not(.in-stage) .ty-stage { --bs: min(92vw, 640px); }
 .ty-centre:has(.ty-deed) .ty-brand { display: none; }
 .ty-centre .ty-deed .ty-deed-body { gap: 1px; padding-block: 6px; }
 @media (max-height: 820px) { .ty-centre .ty-deed .ty-deed-body { font-size: .76rem; } .ty-centre .ty-deed-head { padding-block: 7px 8px; } }
+/* before the game the side panel has nothing in it: no empty box next to the board */
+.ty-dock:has(> #turnTag:empty):has(> #players:empty):not(:has(> :not(#turnTag):not(#players):not([hidden]))) { display: none; }

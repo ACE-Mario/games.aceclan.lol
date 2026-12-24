@@ -213,3 +213,15 @@ body { background: var(--room); background-attachment: fixed; }
   .bj-table { border-width: 10px; border-top-width: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .tile:hover { transform: none; } }
+
+/* Dec 24 polish: the baccarat scoreboards are ruled like real ones, so before the first deal they read as empty
+   scoreboards rather than a blank card and a stray bar (the big road needs room even with nothing on it). */
+.bc-boards .bead, .bc-boards .big {
+  background: linear-gradient(rgba(90, 64, 30, .16) 1px, transparent 1px) 3px 3px / 22px 22px,
+    linear-gradient(90deg, rgba(90, 64, 30, .16) 1px, transparent 1px) 3px 3px / 22px 22px, rgba(244, 232, 205, .92);
+}
+.bc-boards .big { min-width: 222px; }
+@media (max-width: 760px) { .bc-boards .big { min-width: 0; min-height: 120px; } }
+@media (max-width: 760px) {
+  .bc-boards .bead, .bc-boards .big { background-size: 19px 19px, 19px 19px, auto; }
+}

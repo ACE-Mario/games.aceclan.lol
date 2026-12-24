@@ -80,7 +80,7 @@ Casino.register("baccarat", {
       all.forEach(h => { n[h.w]++; if (h.pp) pairs.p++; if (h.bp) pairs.b++; });
       const box = root.stage.querySelector(".bc-road");
       box.querySelector(".bc-count").innerHTML = all.length ? `<span class="p">Player <b>${n.p}</b></span><span class="b">Banker <b>${n.b}</b></span><span class="t">Tie <b>${n.t}</b></span>
-        <span class="muted">Pairs ${pairs.p} / ${pairs.b}</span><span class="muted">${all.length} deals</span>` : `<span class="muted">Scoreboards fill in as the shoe is dealt.</span>`;
+        <span class="muted">Pairs ${pairs.p} / ${pairs.b}</span><span class="muted">${all.length} deal${all.length === 1 ? "" : "s"}</span>` : `<span class="muted">Scoreboards fill in as the shoe is dealt.</span>`;
       const ROWS = 6;
       const bead = all.slice(-ROWS * 14);
       box.querySelector(".bead").innerHTML = bead.map((h, i) => `<span class="${h.w}" style="grid-row:${i % ROWS + 1};grid-column:${Math.floor(i / ROWS) + 1}">${h.w === "b" ? h.bt : h.pt}${h.pp ? '<i class="pp"></i>' : ""}${h.bp ? '<i class="bp"></i>' : ""}</span>`).join("");

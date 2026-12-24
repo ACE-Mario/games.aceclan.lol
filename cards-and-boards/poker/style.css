@@ -278,4 +278,6 @@ body.game-poker .pk-stats { background: rgba(18, 16, 22, .9); }
   body.in-stage .raise-box input[type="range"] { flex: 1; width: auto; min-width: 0; }
   body.in-stage .raise-box input[type="number"] { width: 74px; }
   body.in-stage .raise-box .btn { white-space: nowrap; }
+  /* the Odds switch moves up out of the bet buttons' way while they're showing */
+  body.in-stage .board-col:has(#actionBar:not([hidden])) .pk-odds-btn { bottom: 128px; right: 10px; }
 }
