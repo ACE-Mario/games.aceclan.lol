@@ -239,3 +239,88 @@ SCOPE | Zoom in down a sniper's sights
 AMMO  | Bullets left in the magazine
 KILL  | One of the K's in KDA
 DEATH | The D in KDA
+
+# ---- More words (Dec 24). They're used from puzzle #41 on, so the puzzles before that stay as they were.
+@from 41
+NUNU  | ___ & Willump: a boy and his yeti
+LEE   | ___ Sin, the Blind Monk
+MUNDO | Dr. ___, who goes where he pleases
+KENCH | Tahm ___, the River King
+FATE  | Twisted ___, the Card Master
+SOL   | Aurelion ___, the Star Forger
+SEIZE | Fade ability that grabs enemies and holds them in place
+HAUNT | Fade's watcher that reveals the enemies it sees
+DIZZY | Gekko's buddy that spits blinding plasma
+LEER  | Reyna's eye that blinds anyone who looks at it
+BLAZE | Phoenix's wall of fire
+RUSE  | Clove's smokes
+SHEAR | Vyse's hidden wire that springs a wall behind you
+COVE  | Harbor's water dome that blocks bullets
+RECON | Sova's ___ Bolt shows where enemies are
+SHOCK | Sova's ___ Bolt does damage instead
+RELAY | Neon's ___ Bolt bounces once and stuns
+WISH  | Soraka's ultimate, which heals her whole team
+BOX   | Thresh's ultimate: The ___
+SPARK | Lux's ultimate: Final ___
+CURSE | Amumu's ultimate: ___ of the Sad Mummy
+ZERO  | Nunu & Willump's ultimate: Absolute ___
+SHIV  | Statikk ___, an item that throws lightning
+EDGE  | Infinity ___, the big crit item
+HYDRA | Titanic ___ or Ravenous ___
+VEIL  | Banshee's ___, the item that blocks a spell
+GAGE  | Sterak's ___, a shield item for fighters
+TEAR  | ___ of the Goddess, which stacks up mana
+BOOTS | Berserker's Greaves and Plated Steelcaps are these
+CLOTH | ___ Armor, a cheap armour component
+DORAN | His Blade, Ring and Shield start a lot of lanes
+GRUBS | Void ___: the early monsters in the top-side pit
+ELDER | ___ Dragon, the late-game drake that executes
+CREEP | Old word for a minion, as in ___ score
+LAST  | ___-hit: land the killing blow on a minion
+LEASH | Help your jungler with their first camp
+PLATE | Early turret armour that gives gold when you break it
+DRAG  | Short for dragon, in pings and chat
+SOUL  | Four drakes for one team gives a dragon ___
+LENS  | Oracle ___: the trinket that sweeps for wards
+RIFLE | Vandal or Phantom, for example
+HEAD  | Aim here for a one-tap
+WIDE  | Swing ___: peek far out from cover
+HOLD  | Keep your crosshair on an angle and wait for them
+COMP  | A team's line-up of champions or agents, for short
+DUEL  | A one-on-one fight
+LORE  | The story behind a champion or agent
+CHEST | Hextech ___: a box you open with a key
+KEY   | Opens a Hextech chest
+HONOR | Give it to a good teammate after a League game
+LEVEL | League champions top out at 18 of these
+FLAME | Insult your team in chat
+INT   | Die on purpose, in gamer talk
+STEAL | Smite the Baron out from under the enemy team
+SIEGE | Group up and wear a tower down
+HEX   | ___tech: Piltover's magic machines
+VOID  | Kha'Zix and Cho'Gath crawled out of it
+ZAUN  | The undercity below Piltover
+IONIA | The First Lands, home of Ahri and Yasuo
+NOXUS | The empire of Darius and Swain
+IXTAL | Jungle nation of Qiyana and Milio
+LOOT  | What you get from a chest
+SPAWN | Where you start, or come back to life
+CLAN  | ACE is one of these
+PARTY | Friends queuing together
+LOBBY | Where you wait before the game starts
+SCRIM | A practice match between two teams
+TROLL | Ruin the game on purpose
+CLIP  | Save a highlight to show your friends
+VOD   | Recording of a past match or stream
+LAN   | Everyone on one network, in one room
+MACRO | Big-picture map play, not mechanics
+MICRO | Fine control of your champion in a fight
+ROLE  | Top, jungle, mid, bot or support
+FILL  | Queue for any role
+AUTO  | A basic attack, for short
+KITE  | Attack, step back, attack again
+BLINK | Teleport a short way, like Flash
+TAUNT | Crowd control that makes enemies attack you
+FEAR  | Crowd control that makes you run away
+CHARM | Ahri's E: enemies walk towards her
+BLIND | Teemo's Q: your attacks miss

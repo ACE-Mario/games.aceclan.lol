@@ -9,6 +9,8 @@
 //   AceDaily.tools(el, { game, title, buckets, scoreLabel, history })          // Stats + Past puzzles buttons
 //   AceDaily.banner(el)                                                         // the "practice" note, if practising
 //   AceDaily.strip(el, "squads")                                                // today's dailies
+//   AceDaily.countdown(el)                                                      // "5h 12m" to the next puzzle, kept ticking
+//                                                                               (its <p> becomes "A new puzzle is out!" at midnight)
 window.AceDaily = (() => {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -150,6 +152,27 @@ window.AceDaily = (() => {
     el.prepend(b);
   }
 
+  // ---- Time to the next puzzle -------------------------------------------------------------------
+  // Keeps an end screen's "Next puzzle in 5h 12m" ticking, and once midnight passes says a new one is out
+  // (a page left open overnight used to keep showing yesterday's countdown).
+  function countdown(el) {
+    if (!el) return;
+    clearInterval(el._dkTimer);
+    // Midnight in Adelaide (fixed UTC+10:30, the same clock as the leaderboard and AceDay).
+    const OFFSET = 10.5 * 3600e3, DAY_MS = 86400e3;
+    const next = Math.floor((Date.now() + OFFSET) / DAY_MS + 1) * DAY_MS - OFFSET;
+    const draw = () => {
+      if (!el.isConnected) return clearInterval(el._dkTimer);      // the end screen was drawn again
+      const ms = next - Date.now();
+      if (ms > 0) { el.textContent = `${Math.floor(ms / 3600e3)}h ${Math.floor(ms / 60e3) % 60}m`; return; }
+      clearInterval(el._dkTimer);
+      (el.closest("p") || el).innerHTML = EMBEDDED ? "A new puzzle is out! Close this and open it again to play it."
+        : `A new puzzle is out! <a href="./">Play it</a>`;
+    };
+    draw();
+    el._dkTimer = setInterval(draw, 15e3);
+  }
+
   // ---- Today's dailies ------------------------------------------------------------------------------
   const GAMES = [
     { id: "acedle", name: "ACEdle", icon: "♠️", status: d => { const s = store.get(`acedle-day-${d}`, null); return !s ? 0 : s.counted ? 2 : Object.keys(s.results || {}).length ? 1 : 0; } },
@@ -174,5 +197,5 @@ window.AceDaily = (() => {
     }).join("")}</div>`;
   }
 
-  return { EMBEDDED, day, record, history, stats, tools, banner, strip, showStats, showPast, get state() { return state; } };
+  return { EMBEDDED, day, record, history, stats, tools, banner, strip, countdown, showStats, showPast, get state() { return state; } };
 })();

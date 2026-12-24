@@ -10,6 +10,10 @@ learned at night, and (for wolves) who the other wolves are; nothing else secret
 until the game ends. Everything is kept by seat number (see base.SeatedGame), so the leader can hand
 an away player's seat, role and all, to a watcher or a bot.
 
+Bots (base.SeatedGame bots) play from what they could really know (see "What the bots think"): their own night
+results, claims in the town chat, revealed roles and past trial votes. Town bots say what they found; wolf bots
+hunt the claimers and sometimes fake a Seer claim.
+
 Phases: night -> dawn -> day (-> defence -> judgement -> verdict, up to 3 trials a day) -> night ...
 with a "hunter" phase whenever a Hunter dies and gets their last shot.
 """
@@ -159,8 +163,16 @@ class Town(SeatedGame):
                 out[t] = out.get(t, 0) + self._weight(s, v)
         return out
 
-    def _majority(self, s):
-        total = sum(self._weight(s, i) for i in self._living(s))
+    def _voters(self, room, s):
+        """Living players who can vote now: someone who has left (past the reload grace) doesn't hold the day up."""
+        living = self._living(s)
+        if room is None:
+            return living
+        here = [i for i in living if self.present(room, s["seats"][i])]
+        return here or living
+
+    def _majority(self, s, room=None):
+        total = sum(self._weight(s, i) for i in self._voters(room, s))
         return total // 2 + 1
 
     def _set(self, s, phase, seconds, now):
@@ -178,7 +190,8 @@ class Town(SeatedGame):
             "roles": deal(n, s["options"]["wolves"], extras), "alive": [True] * n, "deaths": [],
             "will": [""] * n, "notes": [[] for _ in range(n)], "chat": [], "day": 1,
             "acts": {}, "wolfPicks": {}, "votes": {}, "judge": {}, "lastJudge": None,
-            "healLast": {}, "selfHealed": [], "seen": {}, "mayor": None, "hunters": [], "shot": [],
+            "healLast": {}, "selfHealed": [], "finds": {}, "claims": [], "trialLog": [], "talk": {},
+            "noise": {}, "turned": [], "mayor": None, "hunters": [], "shot": [],
             "trials": 0, "accused": None, "dayLeft": 0, "after": "day", "lastNight": [],
             "phase": "", "until": 0, "started_at": 0, "bots_due": {}, "shorted": False,
             "dayLen": int(s["options"]["day"]), "nightLen": int(s["options"]["night"]),
@@ -315,6 +328,7 @@ class Town(SeatedGame):
                               f"{self._name(room, s, killer)} and both died.", "bad")
             elif s["roles"][victim] == "cursed":
                 s["roles"][victim] = "wolf"
+                s["turned"].append(victim)
                 self._note(s, victim, "The wolves attacked you, and the curse took hold: you are now a WEREWOLF. "
                                       "Kill with the pack from tonight.", "wolf")
                 mates = [self._name(room, s, w) for w in self._wolves(s) if w != victim]
@@ -355,8 +369,7 @@ class Town(SeatedGame):
             tn = self._name(room, s, t)
             if role == "seer":
                 bad = s["roles"][t] in ("wolf",)
-                if bad:
-                    s["seen"].setdefault(seat, []).append(t)
+                self._find(s, seat, {"kind": "seer", "target": t, "wolf": bad})
                 self._note(s, seat, f"{tn} is {'a WEREWOLF!' if bad else 'not a wolf.'}", "bad" if bad else "good")
             elif role == "lookout":
                 who = [self._name(room, s, v) for v in visits.get(t, []) if v != seat]
@@ -373,12 +386,10 @@ class Town(SeatedGame):
                 dest = went.get(t)
                 self._note(s, seat, f"You followed {tn}: they " +
                            (f"went to {self._name(room, s, dest)}'s house." if dest is not None else "stayed home.") , "")
-                if dest is not None and dest == victim and victim in dead:
-                    s["seen"].setdefault(seat, []).append(t)          # a bot Tracker votes for who it saw kill
-            if role == "lookout" and t == victim and victim in dead:
-                for v in visits.get(t, []):
-                    if v != seat and self._team(s, v) == "wolves":
-                        s["seen"].setdefault(seat, []).append(v)
+                self._find(s, seat, {"kind": "tracker", "target": t, "dest": dest, "died": dest is not None and dest in dead})
+            if role == "lookout":
+                self._find(s, seat, {"kind": "lookout", "target": t, "died": t in dead,
+                                     "visitors": [v for v in visits.get(t, []) if v != seat]})
             if role == "seer":
                 self._hist(s, f"{self._who(room, s, seat)} checked {self._who(room, s, t)}: "
                               f"{'a wolf' if bad else 'not a wolf'}.", "")
@@ -430,6 +441,10 @@ class Town(SeatedGame):
             return
         s["alive"][seat] = False
         s["deaths"].append({"seat": seat, "day": s["day"], "how": how, "phase": s["phase"]})
+        if self.is_bot(room, s["seats"][seat]):
+            self._bot_will(room, s, seat)
+        elif s["will"][seat]:
+            self._listen(room, s, seat, s["will"][seat], now)     # a will is read out to everyone
         self._note(s, seat, f"You died ({how}). You can still chat with the other dead.", "bad")
         if s["roles"][seat] == "hunter" and seat not in s["shot"]:
             s["hunters"].append(seat)
@@ -485,7 +500,7 @@ class Town(SeatedGame):
         s["dayLeft"] = s["dayLen"]
         self._set(s, "day", s["dayLen"], now)
         self._log(s, f"Day {s['day']}. Talk it out, and vote to put someone on trial.", "day")
-        self._say(s, "town", f"Day {s['day']} begins. {self._majority(s)} votes put someone on trial.", "day")
+        self._say(s, "town", f"Day {s['day']} begins. {self._majority(s, room)} votes put someone on trial.", "day")
 
     def _resume_day(self, room, s, now):
         s["votes"], s["accused"] = {}, None
@@ -498,10 +513,11 @@ class Town(SeatedGame):
 
     def _count_votes(self, room, s, now):
         """Day votes: a majority on one player puts them on trial; a majority to skip ends the day."""
-        need = self._majority(s)
+        need = self._majority(s, room)
+        voters = set(self._voters(room, s))
         tally = {}
         for seat, t in s["votes"].items():
-            if s["alive"][seat]:
+            if seat in voters:
                 tally[t] = tally.get(t, 0) + self._weight(s, seat)
         for t, c in tally.items():
             if c >= need:
@@ -528,6 +544,9 @@ class Town(SeatedGame):
         names = lambda k: [self._name(room, s, v) for v, j in s["judge"].items() if j == k]
         s["lastJudge"] = {"seat": t, "guilty": g, "innocent": i, "g": names("guilty"), "i": names("innocent"),
                           "dead": g > i}
+        s.setdefault("trialLog", []).append({"seat": t, "day": s["day"], "dead": g > i,
+                                             "guilty": [v for v, j in s["judge"].items() if j == "guilty"],
+                                             "innocent": [v for v, j in s["judge"].items() if j == "innocent"]})
         tn = self._name(room, s, t)
         self._hist(s, f"Day {s['day']}: {self._who(room, s, t)} was put on trial and " +
                    (f"executed, {g} to {i}." if g > i else f"spared, {i} to {g}."), "bad" if g > i else "good")
@@ -598,8 +617,10 @@ class Town(SeatedGame):
                 s["until"] = min(s["until"], now + 4)
                 s["shorted"] = True
                 changed = True
+        if s["phase"] == "day" and s["votes"] and self._count_votes(room, s, now):
+            return True                         # someone left and the votes already cast are now a majority
         if s["phase"] == "judgement":
-            voters = [i for i in self._living(s) if i != s["accused"]]
+            voters = [i for i in self._voters(room, s) if i != s["accused"]]
             if voters and all(v in s["judge"] for v in voters) and s["until"] - now > 2:
                 s["until"] = now + 2
                 changed = True
@@ -623,63 +644,412 @@ class Town(SeatedGame):
             changed = self._bot_move(room, s, seat, now) or changed
         return changed
 
+    # ---- What the bots think ---------------------------------------------------------------
+    # Bots only use what they could really know: their own night results, what's said in the town chat (other
+    # bots' claims, people's "X is a wolf" talk), roles revealed at death, the Mayor, and how everyone voted at
+    # past trials. A town bot with a result says so in the chat, so people playing with bots get to hear it too.
+    # Wolves go after the loudest claims at night, vote together and sometimes lie about being the Seer.
+
+    def _find(self, s, seat, find):
+        """A night result for this seat, kept for its bot brain (and its will)."""
+        find["day"] = s["day"]
+        find["said"] = False
+        s.setdefault("finds", {}).setdefault(str(seat), []).append(find)
+
+    def _known_role(self, s, i):
+        """A role everyone can see: revealed at death, or the revealed Mayor."""
+        if not s["alive"][i] and s["options"]["reveal"] == "yes":
+            return s["roles"][i]
+        if s["mayor"] == i:
+            return "mayor"
+        return None
+
+    def _liar(self, s, by):
+        """Has this player been caught out? A claim the revealed roles prove wrong, or a role they claimed that
+        their revealed role isn't."""
+        for c in s.get("claims", []):
+            if c["by"] != by:
+                continue
+            k = self._known_role(s, by)
+            if k is not None and k != c["role"] and c["role"] in ROLES:
+                return True
+            if c["role"] != "seer" or c["target"] is None:
+                continue
+            kt = self._known_role(s, c["target"])
+            if kt is None:
+                continue
+            wolfy = kt == "wolf" and c["target"] not in s.get("turned", [])
+            if c["wolf"] and ROLES[kt]["team"] != "wolves":
+                return True
+            if not c["wolf"] and wolfy:
+                return True
+        return False
+
+    def _trust(self, s, c):
+        """How far a claim can be believed (0 to 1), going only on what's public."""
+        by = c["by"]
+        k = self._known_role(s, by)
+        if k is not None:
+            return 1.0 if k == c["role"] else 0.0
+        if self._liar(s, by):
+            return 0.0
+        if c["role"] == "seer" and c["wolf"] and c["target"] is not None:
+            kt = self._known_role(s, c["target"])
+            if kt is not None and ROLES[kt]["team"] == "wolves":
+                return 1.0
+        rivals = {d["by"] for d in s.get("claims", []) if d["role"] == c["role"] and d["by"] != by
+                  and not self._liar(s, d["by"])}
+        if rivals:
+            # The wolves kill the real one: a rival who was killed in the night was probably telling the truth.
+            night_dead = {d["seat"] for d in s["deaths"] if d["phase"] == "night"}
+            if any(r in night_dead for r in rivals):
+                return 0.15
+            if by in night_dead:
+                return 1.0
+            first = min(s["claims"], key=lambda d: (d["role"] != c["role"], d["day"], s["claims"].index(d)))
+            return 0.6 if first["by"] == by else 0.4
+        return 0.75
+
+    def _suspicion(self, room, s, seat):
+        """{living seat: how wolf-like they look} to a town-side bot in `seat` (higher is worse)."""
+        noise = s.setdefault("noise", {}).setdefault(str(seat), {})
+        mine = s.get("finds", {}).get(str(seat), [])
+        bad = {f["target"] for f in mine if f["kind"] == "seer" and f["wolf"]}
+        good = {f["target"] for f in mine if f["kind"] == "seer" and not f["wolf"]}
+        sus = {}
+        for i in self._living(s):
+            if i == seat:
+                continue
+            v = noise.setdefault(str(i), random.uniform(0, 1.2))
+            k = self._known_role(s, i)
+            if k:
+                v += 12 if ROLES[k]["team"] == "wolves" else -6
+            if i in bad:
+                v += 20
+            if i in good:
+                v -= 6
+            v += max(-3, min(3, s.get("talk", {}).get(str(i), 0))) * 0.5
+            sus[i] = v
+        for f in mine:
+            if f["kind"] == "lookout" and f["died"] and f["visitors"]:
+                for v in f["visitors"]:
+                    if v in sus:
+                        sus[v] += 9 / len(f["visitors"])
+            elif f["kind"] == "tracker" and f["died"] and f["target"] in sus:
+                sus[f["target"]] += 9
+        for c in s.get("claims", []):
+            if c["by"] == seat:
+                continue
+            tr = 0.0 if c["by"] in bad else max(self._trust(s, c), 0.9 if c["by"] in good else 0)
+            if c["target"] in sus:
+                sus[c["target"]] += (6 if c["wolf"] else -3) * tr * c.get("weight", 1)
+            if c["by"] in sus:
+                sus[c["by"]] += 8 if self._liar(s, c["by"]) else (-1.5 * tr if tr >= 0.5 else 2 * (0.5 - tr))
+        for t in s.get("trialLog", []):
+            k = self._known_role(s, t["seat"])
+            if not k or ROLES[k]["team"] == "neutral":
+                continue
+            if ROLES[k]["team"] == "wolves":
+                for v in t["innocent"]:
+                    if v in sus:
+                        sus[v] += 1.5
+                for v in t["guilty"]:
+                    if v in sus:
+                        sus[v] -= 0.4
+            elif t["dead"]:
+                for v in t["guilty"]:
+                    if v in sus:
+                        sus[v] += 0.8
+        return sus
+
+    def _precious(self, s, seat):
+        """Living town players the wolves most want dead (believable claimers, the Mayor), best first."""
+        score = {}
+        for c in s.get("claims", []):
+            b = c["by"]
+            if b == seat or not s["alive"][b] or c["role"] not in ("seer", "lookout", "tracker"):
+                continue
+            tr = self._trust(s, c)
+            if tr >= 0.5:
+                score[b] = max(score.get(b, 0), (10 if c["role"] == "seer" else 6) * tr)
+        if s["mayor"] is not None and s["alive"][s["mayor"]] and s["mayor"] != seat:
+            score[s["mayor"]] = max(score.get(s["mayor"], 0), 4)
+        return [i for i, _ in sorted(score.items(), key=lambda kv: -kv[1])]
+
+    def _threat(self, s, i):
+        """How dangerous a town player looks to the wolves: claims that named a wolf, or any believable claim."""
+        v = random.uniform(0, 1.5)
+        for c in s.get("claims", []):
+            if c["by"] != i:
+                continue
+            v += 3
+            if c["wolf"] and c["target"] is not None and self._team(s, c["target"]) == "wolves":
+                v += 6
+        if s["mayor"] == i:
+            v += 3
+        return v
+
+    def _say_bot(self, room, s, seat, text):
+        self._say(s, "town", text, "chat", seat, self._name(room, s, seat))
+
+    def _claim(self, room, s, seat, role, target, wolf, now, text="", weight=1):
+        s.setdefault("claims", []).append({"by": seat, "role": role, "target": target, "wolf": wolf,
+                                           "day": s["day"], "weight": weight})
+        if text:
+            self._say_bot(room, s, seat, text)
+        if s["phase"] == "day":                          # new information: the other bots think their vote over
+            for b in range(len(s["seats"])):
+                if b != seat and s["bots_due"].get(b) == "done" and self.is_bot(room, s["seats"][b]):
+                    s["bots_due"][b] = now + random.uniform(2, 5)
+
+    def _bot_speak(self, room, s, seat, now):
+        """A town bot with something to tell says it, once."""
+        role = s["roles"][seat]
+        nm = lambda i: self._name(room, s, i)
+        mine = s.get("finds", {}).get(str(seat), [])
+        new = [f for f in mine if not f["said"]]
+        if role == "seer":
+            wolves = [f for f in new if f["wolf"] and s["alive"][f["target"]]]
+            outed = any(c["by"] == seat for c in s.get("claims", []))
+            clears = [f for f in new if not f["wolf"] and s["alive"][f["target"]]]
+            if wolves or (clears and (outed or len(clears) >= 2 or s["day"] >= 3)):
+                lines = []
+                for f in wolves + clears:
+                    f["said"] = True
+                    self._claim(room, s, seat, "seer", f["target"], f["wolf"], now)
+                    lines.append(f"{nm(f['target'])} is {'a WEREWOLF' if f['wolf'] else 'not a wolf'}")
+                for f in new:
+                    f["said"] = True
+                head = random.choice(["I'm the Seer.", "Okay, I'm the Seer.", "Seer here."]) if not outed else "Seer again."
+                self._say_bot(room, s, seat, f"{head} {'; '.join(lines)}." +
+                              (" Vote them out!" if wolves else ""))
+                return True
+        elif role == "lookout":
+            for f in new:
+                f["said"] = True
+                vis = [v for v in f["visitors"] if s["alive"][v]]
+                if f["died"] and vis:
+                    for v in vis:
+                        self._claim(room, s, seat, "lookout", v, True, now, weight=1 / len(vis))
+                    self._say_bot(room, s, seat, f"I'm the Lookout. I watched {nm(f['target'])}'s house last night and saw "
+                                                 f"{' and '.join(nm(v) for v in vis)} go in.")
+                    return True
+        elif role == "tracker":
+            for f in new:
+                f["said"] = True
+                if f["died"] and s["alive"][f["target"]]:
+                    self._claim(room, s, seat, "tracker", f["target"], True, now)
+                    self._say_bot(room, s, seat, f"I'm the Tracker. I followed {nm(f['target'])} last night: they went "
+                                                 f"to {nm(f['dest'])}'s house.")
+                    return True
+        return False
+
+    def _wolf_lie(self, room, s, seat, now):
+        """Now and then a wolf bot claims to be the Seer: to frame whoever named a wolf, or to muddy the water."""
+        if s.get("fakeDay") == s["day"] or s.get("fakes", 0) >= 2:
+            return False
+        nm = lambda i: self._name(room, s, i)
+        town = [i for i in self._living(s) if self._team(s, i) != "wolves"]
+        named = [c for c in s.get("claims", []) if c["role"] == "seer" and c["wolf"] and c["day"] == s["day"]
+                 and c["target"] is not None and self._team(s, c["target"]) == "wolves" and s["alive"][c["by"]]
+                 and self._team(s, c["by"]) != "wolves"]
+        if named and random.random() < 0.6:
+            accuser = named[-1]["by"]
+            if any(c["by"] == accuser for c in s["claims"] if c["role"] == "seer" and self._known_role(s, accuser)):
+                return False
+            s["fakeDay"], s["fakes"] = s["day"], s.get("fakes", 0) + 1
+            self._claim(room, s, seat, "seer", accuser, True, now,
+                        f"No way. I'M the Seer, and I checked {nm(accuser)} last night: WEREWOLF. They're lying to save themselves.")
+            return True
+        seers = [c for c in s.get("claims", []) if c["role"] == "seer"]
+        if not seers and s["day"] >= 2 and town and random.random() < 0.15:
+            t = random.choice(town)
+            s["fakeDay"], s["fakes"] = s["day"], s.get("fakes", 0) + 1
+            self._claim(room, s, seat, "seer", t, True, now, f"I'm the Seer. I checked {nm(t)} last night: WEREWOLF.")
+            return True
+        return False
+
+    def _bot_will(self, room, s, seat):
+        """A bot with night results leaves them in its will, like a person would."""
+        mine = s.get("finds", {}).get(str(seat), [])
+        if not mine:
+            return
+        nm = lambda i: self._name(room, s, i)
+        lines = [ROLES[s["roles"][seat]]["name"] + "."]
+        for f in mine[-6:]:
+            if f["kind"] == "seer":
+                lines.append(f"N{f['day']}: {nm(f['target'])} {'WOLF' if f['wolf'] else 'not a wolf'}.")
+            elif f["kind"] == "lookout":
+                lines.append(f"N{f['day']}: watched {nm(f['target'])}, saw " +
+                             (", ".join(nm(v) for v in f["visitors"]) or "nobody") + ".")
+            elif f["kind"] == "tracker":
+                lines.append(f"N{f['day']}: {nm(f['target'])} " +
+                             (f"went to {nm(f['dest'])}." if f["dest"] is not None else "stayed home."))
+        s["will"][seat] = " ".join(lines)[:WILL_LEN]
+        # the will is read out: what it says is now public
+        for f in mine:
+            if f["said"]:
+                continue
+            f["said"] = True
+            if f["kind"] == "seer":
+                s["claims"].append({"by": seat, "role": "seer", "target": f["target"], "wolf": f["wolf"], "day": s["day"], "weight": 1})
+            elif f["kind"] == "lookout" and f["died"] and f["visitors"]:
+                for v in f["visitors"]:
+                    s["claims"].append({"by": seat, "role": "lookout", "target": v, "wolf": True, "day": s["day"],
+                                        "weight": 1 / len(f["visitors"])})
+            elif f["kind"] == "tracker" and f["died"]:
+                s["claims"].append({"by": seat, "role": "tracker", "target": f["target"], "wolf": True, "day": s["day"], "weight": 1})
+
+    WOLFY = re.compile(r"\b(wolf|wolves|werewolf|sus|suss|sussy|suspicious|lying|liar|lies|guilty|evil|shady|killer|vote)\b", re.I)
+    CLEAR = re.compile(r"\b(not (a |the )?(wolf|werewolf)|clear|cleared|innocent|trust|is town|safe|good guy)\b", re.I)
+    ROLE_SAID = re.compile(r"\bi\s*'?\s*a?m\s+(the\s+|a\s+)?(seer|lookout|tracker)\b", re.I)
+
+    def _listen(self, room, s, seat, text, now):
+        """What a person says in the town chat (or leaves in a will) moves the bots a little: "Bot 2 is sus",
+        "Ann is cleared", "I'm the Seer, Bo is a wolf"."""
+        if self.is_bot(room, s["seats"][seat]):
+            return
+        named = []
+        low = text.lower()
+        for i in range(len(s["roles"])):
+            if i == seat or not s["alive"][i]:
+                continue
+            n = self._name(room, s, i).lower()
+            if n and re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", low):
+                named.append(i)
+        if not named:
+            return
+        mood = -1 if self.CLEAR.search(text) else 1 if self.WOLFY.search(text) else 0
+        if not mood:
+            return
+        talk = s.setdefault("talk", {})
+        for i in named:
+            talk[str(i)] = max(-3, min(3, talk.get(str(i), 0) + mood))
+        role = self.ROLE_SAID.search(text)
+        if role and len(named) == 1:
+            self._claim(room, s, seat, role.group(2).lower(), named[0], mood > 0, now)
+
     def _bot_move(self, room, s, seat, now):
         ph = s["phase"]
         alive = s["alive"][seat]
-        wolf = self._team(s, seat) == "wolves"
+        team = self._team(s, seat)
+        wolf = team == "wolves"
+        role = s["roles"][seat]
         others = [i for i in self._living(s) if i != seat]
+        top = lambda d: max(d, key=d.get) if d else None
         if ph == "hunter" and s["hunters"] and s["hunters"][0] == seat:
-            # A bot Hunter only knows what its role found out (it's on the town's side): someone it saw as a wolf,
-            # else whoever the town was most against today, else a guess.
-            known = [i for i in s["seen"].get(seat, []) if i in others]
-            led = sorted(((c, t) for t, c in self._tally(s).items() if t in others), reverse=True)
-            pick = known[0] if known else led[0][1] if led else random.choice(others) if others else None
+            pick = top(self._suspicion(room, s, seat)) if others else None
             if pick is not None:
                 self._shoot(room, s, seat, pick, now)
                 return True
         if not alive:
             return False
+        sus = self._suspicion(room, s, seat) if not wolf else {}
         if ph == "night":
             act = self._role(s, seat)["act"]
             if not act or seat not in self._actors(s):
                 return False
+            pool = [i for i in self._living(s) if self._valid_target(s, seat, i) is None]
+            if not pool:
+                return True
             if act == "kill":
                 mates = [s["wolfPicks"][w] for w in self._wolves(s) if w in s["wolfPicks"] and w != seat]
-                pool = [i for i in self._living(s) if self._team(s, i) != "wolves"]
-                pick = mates[0] if mates else (random.choice(pool) if pool else None)
-                if pick is not None:
-                    s["wolfPicks"][seat] = pick
+                if mates and mates[0] in pool:
+                    s["wolfPicks"][seat] = mates[0]
+                    return True
+                want = [i for i in self._precious(s, seat) if i in pool]
+                s["wolfPicks"][seat] = want[0] if want and random.random() < 0.85 else max(pool, key=lambda i: self._threat(s, i))
                 return True
-            pool = [i for i in self._living(s) if self._valid_target(s, seat, i) is None]
-            if act == "check":                              # a bot Seer doesn't check the same person twice
-                done = s.get("checked", {}).get(str(seat), [])
-                pool = [i for i in pool if i not in done] or pool
-            if act == "shoot":                              # a bot Vigilante only fires at someone it has reason to
-                pool = [i for i in s["seen"].get(seat, []) if i in pool]
-            if pool:
-                s["acts"][seat] = random.choice(pool)
+            pick = None
+            if act == "check":                              # check the most suspicious person not checked yet
+                done = {f["target"] for f in s.get("finds", {}).get(str(seat), [])}
+                fresh = [i for i in pool if i not in done] or pool
+                pick = max(fresh, key=lambda i: sus.get(i, 0) + random.uniform(0, 1.5))
+            elif act in ("heal", "guard", "watch"):         # look after whoever the wolves will want dead
+                want = [i for i in self._precious(s, -1) if i in pool and i != seat]
+                if want and random.random() < 0.65:
+                    pick = want[0]
+                elif act == "heal" and seat in pool and random.random() < 0.2:
+                    pick = seat
+                else:
+                    calm = [i for i in pool if i != seat] or pool
+                    pick = min(calm, key=lambda i: sus.get(i, 0) + random.uniform(0, 2))
+            elif act in ("track", "stun"):
+                pick = max(pool, key=lambda i: sus.get(i, 0) + random.uniform(0, 1))
+            elif act == "shoot":                            # only fire with good reason
+                best = max(pool, key=lambda i: sus.get(i, -99))
+                if sus.get(best, 0) >= 5:
+                    pick = best
+            if pick is not None:
+                s["acts"][seat] = pick
             return True
-        if ph == "day" and random.random() < 0.75:
-            pool = [i for i in others if not (wolf and self._team(s, i) == "wolves")]
-            if not pool:
-                return False
-            known = s["seen"].get(seat, [])                 # a bot Seer votes for a wolf it found
-            led = sorted(((c, t) for t, c in self._tally(s).items() if t != "skip" and t in pool), reverse=True)
-            known = [w for w in known if w in pool]
-            if known:
-                pick = known[0]
-            elif led and random.random() < 0.6:            # pile on to whoever is leading
-                pick = led[0][1]
-            else:
-                pick = random.choice(pool) if random.random() < 0.85 else "skip"
-            s["votes"][seat] = pick
+        if ph in ("day", "defence", "judgement") and role == "mayor" and s["mayor"] != seat and s["day"] >= 2 \
+                and random.random() < 0.5:
+            s["mayor"] = seat
+            nm = self._name(room, s, seat)
+            self._log(s, f"{nm} revealed themselves as the Mayor!", "good")
+            self._say(s, "town", f"{nm} has revealed themselves as the Mayor! Their vote now counts {MAYOR_VOTES} times.", "good")
+        if ph == "day":
+            if not wolf and team == "town" and self._bot_speak(room, s, seat, now):
+                pass
+            elif wolf and self._wolf_lie(room, s, seat, now):
+                pass
+            elif role == "jester" and not s.get("jesterLied") and others and random.random() < 0.2:
+                s["jesterLied"] = True
+                t = random.choice(others)
+                self._claim(room, s, seat, "seer", t, True, now, f"I'm the Seer, and {self._name(room, s, t)} is a WEREWOLF. Trust me.")
+            pick = self._bot_vote(room, s, seat, sus, others, now)
+            if pick is None:
+                return True
+            if s["votes"].get(seat) != pick:
+                s["votes"][seat] = pick
+                if pick != "skip":
+                    self._say(s, "town", f"{self._name(room, s, seat)} voted to put {self._name(room, s, pick)} on trial.", "vote")
+                else:
+                    self._say(s, "town", f"{self._name(room, s, seat)} voted to skip the day.", "vote")
             self._count_votes(room, s, now)
             return True
         if ph == "judgement" and seat != s["accused"]:
-            guilty = random.random() < (0.2 if wolf and self._team(s, s["accused"]) == "wolves" else 0.6)
+            acc = s["accused"]
+            if wolf:
+                guilty = random.random() < (0.15 if self._team(s, acc) == "wolves" else 0.9)
+            elif team == "neutral":
+                guilty = random.random() < 0.6
+            else:
+                vals = sorted(sus.values())
+                mid = vals[len(vals) // 2] if vals else 0
+                z = sus.get(acc, mid)
+                p = 0.9 if z >= 4 else 0.1 if z <= -2 else max(0.15, min(0.85, 0.55 + 0.15 * (z - mid)))
+                guilty = random.random() < p
             s["judge"][seat] = "guilty" if guilty else "innocent"
             return True
         return False
+
+    def _bot_vote(self, room, s, seat, sus, others, now):
+        """Who a bot votes to put on trial today (a seat, "skip", or None to stay out of it)."""
+        wolf = self._team(s, seat) == "wolves"
+        led = sorted(((c, t) for t, c in self._tally(s).items() if t != "skip" and t in others), reverse=True)
+        if wolf:
+            pool = [i for i in others if self._team(s, i) != "wolves"]
+            if not pool:
+                return None
+            if led and led[0][1] in pool and random.random() < 0.6:
+                return led[0][1]
+            return max(pool, key=lambda i: self._threat(s, i))
+        if self._team(s, seat) == "neutral":
+            return random.choice(others) if others else None
+        if not sus:
+            return None
+        vals = sorted(sus.values())
+        mid = vals[len(vals) // 2]
+        best = max(sus, key=sus.get)
+        if sus[best] >= 3 or sus[best] - mid >= 2:
+            return best
+        if led and sus.get(led[0][1], 0) > -1.5 and random.random() < 0.55:
+            return led[0][1]                                 # no real lead: go along with the town
+        if s["day"] == 1 and random.random() < 0.25:
+            return "skip"
+        return best
 
     # ---- Actions ---------------------------------------------------------------------------
     def play(self, room, s, seat, action, data):
@@ -705,6 +1075,7 @@ class Town(SeatedGame):
                 return "It's night. The town is asleep (wolves can use their own chat)."
             else:
                 self._say(s, "town", text, "chat", seat, name)
+                self._listen(room, s, seat, text, now)
             return None
 
         if action == "will":
@@ -881,7 +1252,7 @@ class Town(SeatedGame):
             "myVote": s["votes"].get(me) if me is not None and ph == "day" else None,
             "myJudge": s["judge"].get(me) if me is not None else None,
             "judged": len(s["judge"]) if ph == "judgement" else 0,
-            "need": self._majority(s), "skipVotes": tally.get("skip", 0),
+            "need": self._majority(s, room), "skipVotes": tally.get("skip", 0),
             "accused": s["accused"], "lastJudge": s["lastJudge"] if ph == "verdict" else None,
             "trials": s["trials"], "maxTrials": MAX_TRIALS, "hunter": hunter,
             "notes": s["notes"][me] if me is not None else [], "will": s["will"][me] if me is not None else "",

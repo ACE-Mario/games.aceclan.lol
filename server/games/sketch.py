@@ -73,6 +73,38 @@ PACKS = {
         flash ignite teleport smite shop gold Boots Infinity-Edge Zhonya's-Hourglass health-potion
         pentakill ace first-blood surrender baron-buff elder-dragon minimap ping ban pick lane
         """),
+    "food": ("Food and drink", """
+        spaghetti noodles sushi taco burrito hot-dog pancake waffle croissant pretzel bagel muffin cupcake
+        pie toast bacon sausage meat-pie sausage-roll chips fries nachos popcorn lollipop chocolate jelly
+        milkshake smoothie coffee teapot lemonade juice-box soup salad watermelon pineapple coconut cherry
+        grapes strawberry lemon avocado corn broccoli potato onion garlic chilli mushroom peas
+        birthday-cake gingerbread-man candy-cane fairy-bread lamington pavlova vegemite-toast fish-and-chips
+        barbecue frying-pan rolling-pin whisk toaster blender microwave lunchbox picnic food-truck
+        """),
+    "animals": ("Animals", """
+        platypus wombat koala kangaroo emu kookaburra echidna possum dingo crocodile goanna cockatoo
+        magpie ibis seagull pelican flamingo peacock parrot ostrich bat hedgehog squirrel beaver otter
+        raccoon skunk fox wolf bear panda polar-bear camel llama zebra hippo rhino gorilla sloth
+        jellyfish starfish seahorse stingray lobster squid dolphin seal walrus pufferfish
+        caterpillar ladybug worm scorpion grasshopper dragonfly mosquito chameleon tortoise goldfish
+        hamster guinea-pig puppy kitten goat donkey rooster swan
+        """),
+    "minecraft": ("Minecraft things", """
+        creeper enderman zombie-villager skeleton-archer spider-jockey wither ender-dragon ghast blaze
+        slime piglin villager iron-golem snow-golem axolotl bee-nest llama parrot wolf cat
+        diamond emerald redstone netherite gold-ingot coal iron-ore obsidian bedrock lava water-bucket
+        pickaxe sword shield bow trident elytra fishing-rod flint-and-steel compass clock map
+        crafting-table furnace chest bed door torch ladder minecart rail TNT anvil enchanting-table
+        nether-portal end-portal beacon cake bread golden-apple potion spawner village
+        """),
+    "aussie": ("Aussie things", """
+        thongs esky ute sausage-sizzle bin-chicken drop-bear meat-pie pavlova vegemite lamington
+        Tim-Tam barbie budgie-smugglers sunscreen hat-with-corks boomerang didgeridoo surf-lifesaver
+        Bunnings servo footy cricket bat-and-ball backyard-cricket clothes-line Hills-hoist
+        kangaroo-crossing road-train outback Uluru Sydney-Opera-House Harbour-Bridge Great-Barrier-Reef
+        redback huntsman magpie-swooping blue-bottle snake-in-the-loo sheep-station shearing
+        flat-white servo-pie shrimp-on-the-barbie Christmas-at-the-beach bushfire cyclone
+        """),
     "hard": ("Hard mode", """
         jealousy freedom gravity democracy nostalgia evolution friendship time-travel deja-vu
         procrastination karma luck echo shadow reflection silence balance chaos trust memory
@@ -147,7 +179,8 @@ class Sketch(SeatedGame):
     lobby_text = "Take a seat to play. Everyone takes turns to draw; the others guess."
     options = {
         "words": [("everyday", "Everyday things"), ("gaming", "Gaming things"), ("actions", "Actions"),
-                  ("places", "Places"), ("league", "League things"), ("champions", "League champions"),
+                  ("places", "Places"), ("food", "Food and drink"), ("animals", "Animals"),
+                  ("minecraft", "Minecraft things"), ("aussie", "Aussie things"), ("league", "League things"), ("champions", "League champions"),
                   ("agents", "VALORANT agents"), ("hard", "Hard mode"), ("custom", "Your own words")],
         "rounds": [("2", "2 rounds"), ("1", "1 round"), ("3", "3 rounds"), ("4", "4 rounds")],
         "time": [("80", "80 seconds to draw"), ("60", "60 seconds"), ("100", "100 seconds"), ("120", "120 seconds")],
@@ -229,7 +262,7 @@ class Sketch(SeatedGame):
             nxt = next((i for i, pid in enumerate(s["seats"]) if pid not in s["drawn"] and self._here(room, pid)), None)
             if nxt is not None:
                 break
-            if s["round"] >= s["rounds"] or not any(self._here(room, p) for p in s["seats"]):
+            if s["round"] >= s["rounds"] or sum(1 for p in s["seats"] if self._here(room, p)) < 2:
                 self._end(room, s)
                 return
             s["round"] += 1
@@ -244,7 +277,7 @@ class Sketch(SeatedGame):
         s["choices"] = s["pool"][s["used"]:s["used"] + 3]
         s["used"] += 3
         s.update({"phase": "choose", "until": now + CHOOSE_SECONDS, "word": "", "guessed": {},
-                  "strokes": [], "shown": [], "liked": []})
+                  "strokes": [], "shown": [], "liked": [], "gi": None})
         s["ink"] += 1
         self._say(s, f"{room.players[pid]['name']} is choosing a word.")
 
@@ -269,6 +302,7 @@ class Sketch(SeatedGame):
                                  "strokes": [dict(st, p=list(st["p"])) for st in s["strokes"]],
                                  "got": n, "likes": len(s["liked"])})
             del s["gallery"][:-MAX_GALLERY]
+            s["gi"] = len(s["gallery"]) - 1         # likes during the reveal go on this one, not an older drawing
         self._say(s, f"The word was {s['word']}." + (f" {n} got it." if n else " Nobody got it."), "word")
         self._log(s, f"{room.players.get(drawer, {}).get('name', '?')} drew \"{s['word']}\": "
                      f"{n} guessed it.", "good" if n else "")
@@ -284,7 +318,7 @@ class Sketch(SeatedGame):
                          f"{'s' if top['likes'] != 1 else ''}).", "word")
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
-        winners = [p for p in ranked if s["scores"].get(p, 0) == top]
+        winners = [p for p in ranked if s["scores"].get(p, 0) == top] if top > 0 else []
         s["winners"] = winners
         names = " and ".join(room.players.get(p, {}).get("name", "?") for p in winners)
         self.finish(s, winners[0] if winners else None,
@@ -363,8 +397,9 @@ class Sketch(SeatedGame):
                 if pid in s["liked"]:
                     return None
                 s["liked"].append(pid)
-                if s["phase"] == "reveal" and s["gallery"] and s["gallery"][-1]["drawer"] == drawer:
-                    s["gallery"][-1]["likes"] = len(s["liked"])
+                gi = s.get("gi")
+                if s["phase"] == "reveal" and gi is not None and 0 <= gi < len(s["gallery"]):
+                    s["gallery"][gi]["likes"] = len(s["liked"])
                 if drawer:
                     s["scores"][drawer] = s["scores"].get(drawer, 0) + LIKE_POINTS
                 return None
@@ -497,8 +532,9 @@ class Sketch(SeatedGame):
             "online": bool(room.players.get(p, {}).get("sids")),
             "playing": room.players.get(p, {}).get("role") == "player",
             "drawing": p == drawer and phase in ("choose", "draw"),
-            "guessed": p in s["guessed"], "gained": s["guessed"].get(p) or
-                       (s.get("drawerGain") if p == drawer and phase == "reveal" else None),
+            "guessed": p in s["guessed"] and phase != "done",
+            "gained": None if phase == "done" else s["guessed"].get(p) or
+                      (s.get("drawerGain") if p == drawer and phase == "reveal" else None),
         } for p in s["seats"]]
         board.sort(key=lambda r: -r["score"])
         return {

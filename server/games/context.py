@@ -174,7 +174,7 @@ class OutOfContext(SeatedGame):
             "limit": int(s["options"]["time"]), "scores": {pid: 0 for pid in s["seats"]},
             "phase": "ready", "until": time.time() + READY_SECONDS, "frame": ORDER[0], "pile": False,
             "entries": {}, "pairs": [], "si": 0, "hist": [], "gained": {}, "tops": {}, "bot_due": {},
-            "best": None,
+            "best": None, "reel": [],
         })
         self._log(s, f"ACE Out of Context: {writing} round{'s' if writing > 1 else ''}"
                      f"{', the picture round' if picture else ''} and the Pile On. "
@@ -191,8 +191,10 @@ class OutOfContext(SeatedGame):
         return room.players.get(pid, {}).get("name", "Someone")
 
     def _writers(self, room, s):
-        """Seated players who are still playing."""
-        return [pid for pid in s["seats"] if room.players.get(pid, {}).get("role") == "player"]
+        """Seated players who are still playing and still here (or only just dropped out: a reload). Someone who
+        has gone isn't dealt a new prompt, so the vote isn't padded with stock lines nobody wrote."""
+        return [pid for pid in s["seats"] if room.players.get(pid, {}).get("role") == "player"
+                and self.present(room, pid)]
 
     def _prompt(self, room, s, frame, pid):
         """The next prompt for this kind of round. {player} becomes someone else in the game."""
@@ -334,10 +336,25 @@ class OutOfContext(SeatedGame):
             for p in pairs:
                 p["vpts"] = pts
             self._add(s, v, pts)
+        self._add_to_reel(room, s, pairs, counts, total)
         if not total:
             self._log(s, "Nobody voted on that lot.")
         s["phase"] = "results"
         s["until"] = now + RESULTS_SECONDS + 1.5 * len(pairs) + (3 if s["pile"] else 0)
+
+    def _add_to_reel(self, room, s, pairs, counts, total):
+        """The night's highlights: each round's most-voted pairing (people's own words first), shown at the end."""
+        if not total:
+            return
+        ranked = sorted(zip(pairs, counts), key=lambda pc: (-pc[1], pc[0]["tsafe"] or pc[0]["asafe"]))
+        p, c = ranked[0]
+        if not c:
+            return
+        s.setdefault("reel", []).append({
+            "round": s["round"], "pile": s["pile"], "frame": p["frame"], "twist": p["twist"], "answer": p["answer"],
+            "prompt": p["prompt"], "pic": self._pic(p["answer"]) if p["frame"] == "picture" else None,
+            "victim": self._name(room, p["victim"]), "twister": self._name(room, p["twister"]),
+            "votes": c, "total": total, "joint": counts.count(c) > 1, "stock": bool(p["tsafe"] or p["asafe"])})
 
     def _keep_best(self, room, s, p, votes, total):
         """Remember the most convincing winner for the end screen (people's own words only)."""
@@ -355,11 +372,12 @@ class OutOfContext(SeatedGame):
         s["phase"] = "done"
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
-        winners = [p for p in ranked if s["scores"].get(p, 0) == top]
+        winners = [p for p in ranked if s["scores"].get(p, 0) == top] if top > 0 else []
         s["winners"] = winners
         names = " and ".join(self._name(room, p) for p in winners)
-        self.finish(s, winners[0] if winners else None,
-                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
+        self.finish(s, winners[0] if winners and top else None,
+                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners and top
+                    else "Game over. Nobody scored this time.")
 
     def _advance(self, room, s, now):
         """Move on from the current phase (time's up, everyone's done, or the leader skipped)."""
@@ -564,6 +582,7 @@ class OutOfContext(SeatedGame):
             "picture": s["picture"],
             "frame": s["frame"], "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
             "board": board, "winners": s.get("winners", []), "best": s.get("best") if s["over"] else None,
+            "reel": s.get("reel", []) if s["over"] else None,
             "writing": sum(1 for p in s["seats"] if self._todo(s, p)),
         })
         if ph == "answer":

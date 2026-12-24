@@ -270,8 +270,105 @@
         ${s.pile && rows[0] ? `<p class="oc-truth solo"><small>What ${esc(rows[0].victimName)} was really asked</small>${esc(rows[0].prompt)}${rows[0].vpts ? ` <b>+${rows[0].vpts} for taking it well</b>` : ""}</p>` : ""}
         ${s.over ? "" : `<p class="oc-note">${s.pile ? "" : s.round >= s.rounds ? "Next: the Pile On. One quote, everybody twists it." : `Next: round ${s.round + 1}${s.picture && s.round + 1 === s.rounds ? ", the picture round" : ""}, worth ${s.round + 1}x.`}</p>`}
       </div>`;
+    if (s.over && (s.reel || []).length) {
+      $("ocBody").insertAdjacentHTML("beforeend", reelHtml(s));
+      const save = $("ocReelSave");
+      if (save) save.addEventListener("click", () => saveReel(s, save));
+    }
     AceFX.sound("chime");
     if (rows[0] && rows[0].top && rows[0].twister === s.you) AceFX.confetti(70);
+  }
+
+  // ---- The night's highlights: each round's most-voted pairing, and a picture of them to post -------------
+  const reelLabel = (s, h) => h.pile ? "The Pile On" : `Round ${h.round} · ${frameOf(s, h.frame).name}`;
+  function reelHtml(s) {
+    return `<div class="oc-reel">
+        <div class="oc-reel-head"><p class="oc-kicker">Highlights of the night</p>
+          <button id="ocReelSave" class="btn" type="button" title="One picture of every round's winner, to post in Discord">Save as image</button></div>
+        <ol class="oc-reel-list">${s.reel.map(h => `<li>
+          <p class="oc-reel-tag">${esc(reelLabel(s, h))}</p>
+          ${pairCard(s, { frame: h.frame, lead: frameOf(s, h.frame).lead, twist: h.twist, answer: h.answer, pic: h.pic, victim: "", victimName: h.victim, i: 0 })}
+          <p class="oc-note">Twisted by <b>${esc(h.twister)}</b> · ${h.votes} of ${h.total} vote${h.total === 1 ? "" : "s"}${h.joint ? " (joint top)" : ""} ·
+            really ${h.pic ? "doing" : "asked"}: ${esc(h.prompt)}${h.pic && h.pic.by ? ` · <a class="oc-photoby inline" href="pictures/credits.html" target="_blank" rel="noopener">Photo: ${esc(h.pic.by)}, CC BY 2.0</a>` : ""}</p></li>`).join("")}</ol>
+      </div>`;
+  }
+  // Wrap text to a width; returns the lines.
+  function wrap(g, text, width) {
+    const out = [];
+    let line = "";
+    for (const word of String(text).split(/\s+/)) {
+      const t = line ? line + " " + word : word;
+      if (g.measureText(t).width > width && line) { out.push(line); line = word; } else line = t;
+    }
+    if (line) out.push(line);
+    return out;
+  }
+  const loadImg = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  async function saveReel(s, btn) {
+    btn.disabled = true;
+    try {
+      const css = getComputedStyle(document.body);
+      const v = (k, d) => (css.getPropertyValue(k) || "").trim() || d;
+      const col = { question: v("--q", "#9b8cff"), occasion: v("--o", "#f0a35e"), note: v("--n", "#7fd1b9"), picture: v("--q", "#9b8cff") };
+      const display = v("--display", "sans-serif"), body = v("--body", "sans-serif");
+      const W = 900, pad = 36, cw = W - pad * 2;
+      const c = document.createElement("canvas"), g = c.getContext("2d");
+      c.width = W;
+      const pics = await Promise.all(s.reel.map(h => h.pic && h.pic.file ? loadImg("pictures/" + encodeURIComponent(h.pic.file)) : null));
+      // Lay out first (to know the height), then draw.
+      const plan = s.reel.map((h, k) => {
+        g.font = `700 30px ${display}`;
+        const twist = wrap(g, h.twist, cw - 40);
+        g.font = `600 30px ${body}`;
+        const quote = h.pic ? [] : wrap(g, `\u201C${h.answer}\u201D`, cw - 40);
+        g.font = `400 21px ${body}`;
+        const credit = h.pic && h.pic.by ? ` · Photo: ${h.pic.by}, CC BY 2.0` : "";
+        const foot = wrap(g, `Twisted by ${h.twister} · ${h.votes} of ${h.total} votes · really ${h.pic ? "doing" : "asked"}: ${h.prompt}${credit}`, cw);
+        const picH = pics[k] ? Math.round((cw - 40) * pics[k].height / pics[k].width) : 0;
+        const head = 40 + 22 + twist.length * 36 + 14;
+        const card = head + (picH ? picH + 20 : 0) + (quote.length ? quote.length * 38 + 66 : 4);
+        return { h, twist, quote, foot, picH, head, card, total: 34 + card + 14 + foot.length * 27 + 30 };
+      });
+      c.height = 150 + plan.reduce((n, x) => n + x.total, 0) + 40;
+      g.fillStyle = "#121217"; g.fillRect(0, 0, W, c.height);
+      g.fillStyle = "#ffffff"; g.font = `700 44px ${display}`; g.textBaseline = "top";
+      g.fillText("OUT OF CONTEXT", pad, 40);
+      g.fillStyle = "#9a97a6"; g.font = `600 22px ${body}`;
+      g.fillText("ACE Clan · highlights of the night", pad, 96);
+      let y = 150;
+      plan.forEach((x, k) => {
+        const h = x.h;
+        g.fillStyle = "#c9c6d4"; g.font = `700 18px ${display}`;
+        g.fillText(reelLabel(s, h).toUpperCase(), pad, y);
+        y += 34;
+        const r = 14;
+        g.fillStyle = "#f3ecdc"; g.beginPath(); g.roundRect(pad, y, cw, x.card, r); g.fill();
+        g.fillStyle = col[h.frame] || col.question; g.beginPath(); g.roundRect(pad, y, cw, x.head, [r, r, 0, 0]); g.fill();
+        g.fillStyle = "#17131f"; g.font = `700 17px ${display}`;
+        g.fillText((h.pic ? `${h.victim} posted this with the caption` : frameOf(s, h.frame).lead).toUpperCase(), pad + 20, y + 20);
+        g.font = `700 30px ${display}`;
+        x.twist.forEach((t, i) => g.fillText(t, pad + 20, y + 50 + i * 36));
+        let yy = y + x.head + 16;
+        if (x.picH) { g.drawImage(pics[k], pad + 20, yy, cw - 40, x.picH); yy += x.picH + 20; }
+        g.fillStyle = "#211c14"; g.font = `600 30px ${body}`;
+        x.quote.forEach((t, i) => g.fillText(t, pad + 20, yy + i * 38));
+        yy += x.quote.length * 38 + 10;
+        g.fillStyle = "#5a5348"; g.font = `700 22px ${display}`;
+        g.fillText(h.pic ? "" : `${h.victim}`, pad + 20, yy);
+        y += x.card + 14;
+        g.fillStyle = "#9a97a6"; g.font = `400 21px ${body}`;
+        x.foot.forEach((t, i) => g.fillText(t, pad, y + i * 27));
+        y += x.foot.length * 27 + 30;
+      });
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png");
+      a.download = "ACE Out of Context - highlights.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      btn.textContent = "Saved ✓";
+    } catch (e) {
+      btn.textContent = "Couldn't save";
+    }
+    btn.disabled = false;
   }
 
   // ---- Scores ------------------------------------------------------------------------------------------

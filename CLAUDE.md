@@ -43,7 +43,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/view3d.js` | Optional 3D view on the six studio shows + poker/canasta: 3D button in the stage tools (remembered, `ace-view3d`), wraps `AceRoom.start` to read each state, docks the page's board as a panel, lazy-loads `hangout/solo.js` |
 | `cards-and-boards/table3d/` | Optional 3D table for landlord/snakes/crown/dice: `hook.js` (3D/2D switch, localStorage `ace-3d-<game>`, passes the AceRoom render state on, lazy-loads three.js), `table3d.js` engine (court bake, propkit, Hangout block people as counters, dice that land on the server's value, orbit cam), one adapter per game (`<game>.js`) |
 | `shared/board.js`, `board.css`, `day.js` | Daily-game clan leaderboard (scores kept by the RIOT API) and the shared daily puzzle number |
-| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, daily frame CSS |
+| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, `AceDaily.countdown(el)` (ticking "next puzzle in"), daily frame CSS. Runs save the answers/rounds/puzzle they started with, so a patch mid-day can't change them |
 | `shared/shelves.js` | Category tabs on the home page and Discord picker |
 | `shared/errors.js` | Sends page crashes to Jerry's Errors tab (server side: `server/error_report.py`) |
 | `shared/discord-start.js`, `discord-game.js`, `discord-hello.js` | Discord Activity plumbing: routes ACEdle vs ACE Games, proxy paths, Games button |
@@ -63,25 +63,25 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `acedle/`: ACEdle daily puzzle run; also its own Discord Activity (`activity.js`, `vendor/`). Server: `acedle.py` (call rooms)
 - `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
-- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt`)
+- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
 - `voices/`: Sound Check, guess the champion from a voice line (endless, no board)
 - crossword, mappin, squads, voices are currently in `hidden.json`
 
 **party/**
-- `sketch/`: Sketch & Guess. `sketch.py`
+- `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`
 - `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
-- `town/`: Town of ACE, Werewolf-style social deduction. `town.py`
-- `case/`: ACE Case Files, co-op detective (`cases.json`, `tools/check_cases.py`). `casefiles.py`
-- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb.py`
+- `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
+- `case/`: ACE Case Files, co-op detective (`cases.json`, 11 cases; check with `party/case/tools/check_cases.py`). `casefiles.py`
+- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
-- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json`,
+- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
   `library/` = Jerry's /dub_clips page; clips/YouTube links). `dub.py`
 - `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). `agents.py`
-- `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`). `kaboom.py`
+- `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`; `table3d.js` = optional 3D table, "3D table" button, `ace-kaboom-3d`: court `CourtPerson` players, bomb passed hand to hand, blast; imports court `people.js`/`bake.js`). `kaboom.py`
 - `context/`: ACE Out of Context, answer an innocent prompt, another player sees only the answer and writes the context
   that ruins it, everyone votes; rounds Question / Occasion / Note, an optional picture round (pick a stock photo, the
   next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
-  `pictures/credits.html`), then the Pile On (`prompts.txt`). `context.py`
+  `pictures/credits.html`), then the Pile On (`prompts.txt`); end screen "Highlights of the night" with Save as image. `context.py`
 - `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
   echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
   hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
@@ -121,7 +121,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   faces, actions, signs, stars, cuffs, joey model, desk light), `sketch.js` (drawing pad for signs + front pages),
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
-  Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050)
+  Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`

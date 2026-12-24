@@ -226,6 +226,9 @@ body.sk-page.sk-live .board-col { justify-content: flex-start; }
 .gal-big { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(8,5,16,.82); backdrop-filter: blur(4px); }
 .gal-big[hidden] { display: none; }
 .gal-card { width: min(960px, 100%); display: grid; gap: 12px; }
+.gal-pic { display: grid; place-items: center; }
+.gal-card .gal-replay { width: 100%; max-height: calc(100vh - 140px); object-fit: contain; aspect-ratio: 4 / 3; background: #fff; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.gal-card .gal-replay[hidden], .gal-card img[hidden] { display: none; }
 .gal-card img { width: 100%; max-height: calc(100vh - 140px); object-fit: contain; background: #fff; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 .gal-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gal-row .t { flex: 1; display: grid; min-width: 0; }

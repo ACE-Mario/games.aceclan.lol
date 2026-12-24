@@ -298,3 +298,18 @@ body.dub-page.stage-night { --stage-bg: linear-gradient(180deg, #16141c, #0d0c11
 .up-lines select, .mic-set select { background: var(--surface-2, #0e0c16); border-color: var(--line); }
 .write-row { background: var(--surface-2, rgba(255,255,255,.03)); }
 .write-field input { background: var(--surface-1, rgba(0,0,0,.35)); }
+
+/* Dec 24: the end card and its podium fit on a phone-sized screen */
+@media (max-width: 560px) {
+  .title-card { max-width: 92%; padding: 10px 14px; }
+  .title-card small { font-size: .62rem; letter-spacing: 2px; }
+  .title-card h2 { font-size: 1.15rem; margin: 3px 0 2px; }
+  .wrap-card .podium { gap: 6px; margin-top: 4px; }
+  .pod { width: 76px; padding: 4px 5px; }
+  .pod b { font-size: .75rem; }
+  .pod span { font-size: .85rem; }
+  .pod i { font-size: 1.2rem; }
+  .pod.p1 { height: 74px; }
+  .pod.p2 { height: 58px; }
+  .pod.p3 { height: 46px; }
+}

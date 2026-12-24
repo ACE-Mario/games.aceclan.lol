@@ -122,7 +122,19 @@
       else type(k);
     });
     paint();
+    fitGrid();
   }
+
+  // With the on-screen keyboard, the grid shrinks so its bottom row isn't hidden behind the keyboard.
+  function fitGrid() {
+    const grid = $("grid"), pad = $("keypad");
+    if (!KEYPAD || !grid || !pad) return;
+    const bar = document.querySelector(".sitebar")?.offsetHeight || 0;
+    const above = grid.getBoundingClientRect().top - $("play").getBoundingClientRect().top;
+    const room = innerHeight - bar - above - pad.offsetHeight - 20;
+    grid.style.width = `${Math.round(Math.max(180, Math.min(400, grid.parentElement.clientWidth, room)))}px`;
+  }
+  addEventListener("resize", () => fitGrid());
 
   // The next / previous clue, in order (all across, then all down), landing on its first empty square.
   function jump(d) {
@@ -288,11 +300,12 @@
         <div class="row"><button id="share" class="btn primary" type="button">Copy result</button><button id="statsBtn" class="btn" type="button">📊 Your stats</button></div>
         <p id="shareNote" class="muted small" aria-live="polite"></p>
         <div id="board"></div>
-        <p class="muted small">Next puzzle in <b>${AceDay.untilNext()}</b>.</p>
+        <p class="muted small">Next puzzle in <b id="nextIn"></b>.</p>
         <div id="more"></div>
       </div>`;
     AceDaily.record("mini", DAY, result(save));
     AceDaily.strip($("more"), "crossword");
+    AceDaily.countdown($("nextIn"));
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     $("play").querySelectorAll(".answers span").forEach((s, i) => { s.textContent = puzzle.entries[i].clue; });
     // Clan leaderboard: fastest time today (help adds time), and points added up for All time.
