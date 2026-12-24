@@ -266,3 +266,4 @@ body.game-poker .pk-stats { background: rgba(18, 16, 22, .9); }
   .pk-rv-eq { grid-column: 1 / -1; }
   .pk-rv-said { grid-column: 1 / -1; }
 }
+#allinBtn.armed { background: var(--red, #e5484d); border-color: var(--red, #e5484d); color: #fff; }
