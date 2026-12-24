@@ -31,6 +31,26 @@ body.kc-page.kc-playing { overflow: hidden; }
 .kc-hist li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.035); }
 .kc-hist small { grid-column: 1 / -1; color: var(--muted); }
 .kc-hist .g { color: #ff7b86; font-weight: 800; } .kc-hist .n { color: #6fe3a8; font-weight: 800; }
+.kc-hist > li { display: block; padding: 0; }
+.kc-hsum { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 12px; cursor: default; }
+details > .kc-hsum { cursor: pointer; list-style: none; }
+details > .kc-hsum::-webkit-details-marker { display: none; }
+details > .kc-hsum small::after { content: " · open the record"; color: var(--kc-gold); }
+details[open] > .kc-hsum small::after { content: ""; }
+.kc-hmore { padding: 2px 12px 12px; display: grid; gap: 10px; }
+.kc-hmore > p { margin: 0; color: var(--muted); }
+.kc-hex { margin: 0; padding: 0 0 0 4px; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.kc-hex li { padding: 3px 9px; border-radius: 6px; background: rgba(239,226,194,.08); font-size: .85rem; }
+.kc-hex li b { color: var(--kc-gold); margin-right: 4px; }
+.kc-hex li.struck { text-decoration: line-through; opacity: .6; }
+.kc-minipaper { padding: 12px 14px; background: #f2ead6; color: #1d1812; border-radius: 4px; font-family: Georgia, "Times New Roman", serif; }
+.kc-minipaper .kc-masthead { margin: 0; font-size: .8rem; letter-spacing: 2px; text-transform: uppercase; border-bottom: 2px solid #1d1812; }
+.kc-minipaper h4 { margin: 6px 0 8px; font: 900 1.2rem/1.05 Georgia, serif; text-transform: uppercase; text-align: center; }
+.kc-minipaper .kc-panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kc-minipaper figure { margin: 0; }
+.kc-minipaper img, .kc-minipaper .kc-nopic { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: grid; place-items: center; background: #fff; border: 1px solid #1d1812; }
+.kc-minipaper figcaption { font-size: .75rem; font-style: italic; text-align: center; }
+.kc-minipaper .kc-byline { margin: 6px 0 0; font-size: .75rem; }
 
 /* ---- The trial screen ---------------------------------------------------------------------------------------------- */
 .kc-play { position: fixed; inset: 0; z-index: 30; background: #0c0805; overflow: hidden; user-select: none; -webkit-user-select: none; }

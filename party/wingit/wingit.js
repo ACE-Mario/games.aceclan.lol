@@ -336,17 +336,71 @@
     const award = (label, who, what) => `<div class="wi-award"><small>${label}</small><b>${esc(who)}</b><span>${what}</span></div>`;
     $("wiBody").innerHTML = `<div class="wi-final">
         <p class="wi-kicker">Final scores</p>
-        <h2>${esc(win.map(r => r.name).join(" & ") || "Nobody")} <b>${win.length > 1 ? "win" : "wins"}</b></h2>
+        <h2>${esc(win.length > 1 ? win.slice(0, -1).map(r => r.name).join(", ") + " & " + win[win.length - 1].name : (win[0] || {}).name || "Nobody")} <b>${win.length > 1 ? "win" : "wins"}</b></h2>
         <div class="wi-awards">
           ${bt ? award("Best talk", bt.presenterName, `${esc(bt.title)} · ${bt.talk.toFixed(1)}/5`) : ""}
           ${bs ? award("Best slides", bs.assistantName, `for ${esc(bs.presenterName)} · ${bs.slides.toFixed(1)}/5`) : ""}
           ${br && sum(br) ? award("Crowd favourite", br.presenterName, `${sum(br)} reactions`) : ""}
         </div>
-        <ol class="wi-talks">${talks.map(x => `<li><b>${esc(x.title)}</b><span>${esc(x.presenterName)}, slides by ${esc(x.assistantName)}</span>
-          <span class="wi-stars sm">${stars(x.talk)}</span></li>`).join("")}</ol>
+        <ol class="wi-talks">${talks.map((x, i) => `<li><button type="button" class="wi-again" data-i="${i}" title="Watch the slides again">
+          <b>${esc(x.title)}</b><span>${esc(x.presenterName)}, slides by ${esc(x.assistantName)} · ${(x.deck || []).length} slides</span>
+          <span class="wi-stars sm">${stars(x.talk)}</span><span class="wi-play" aria-hidden="true">&#9654;</span></button></li>`).join("")}</ol>
+        ${talks.length ? '<p class="wi-note">Tap a talk to watch its slides again.</p>' : ""}
       </div>`;
+    $("wiBody").querySelectorAll(".wi-again").forEach(b => b.addEventListener("click", () => replay(s, talks[+b.dataset.i])));
     AceFX.sound("chime");
     if ((s.winners || []).includes(s.you)) AceFX.confetti(90);
+  }
+
+  // ---- Watch it again: a finished talk's slides, one at a time (end of the game) ----------------------------
+  function replay(s, x) {
+    const deck = x.deck || [];
+    if (!deck.length) return;
+    const fake = { ti: x.ti || 0, talk: { presenterName: x.presenterName } };
+    let i = 0, play = null;
+    const box = document.createElement("div");
+    box.className = "wi-replay";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Watch the slides again");
+    box.innerHTML = `<div class="wi-replaybox">
+        <p class="wi-ttl"><span>${esc(x.title)}</span><small>${esc(x.presenterName)} presenting · slides by ${esc(x.assistantName)}</small></p>
+        <div class="wi-screen"><div class="wi-rslide"></div></div>
+        <div class="wi-ctrl"><button class="btn wi-rprev" type="button" aria-label="Back">&#8592;</button>
+          <span class="wi-count"></span>
+          <button class="btn wi-rplay" type="button">Play</button>
+          <button class="btn wi-rnext" type="button" aria-label="Next">&#8594;</button>
+          <button class="link-btn wi-rclose" type="button">Close</button></div>
+      </div>`;
+    const q = c => box.querySelector(c);
+    const show = () => {
+      q(".wi-rslide").innerHTML = slideHtml(fake, deck[i], "big", i ? i + 1 : 0);
+      q(".wi-rslide").firstElementChild.classList.add("pop");
+      q(".wi-count").textContent = `Slide ${i + 1} of ${deck.length}`;
+      q(".wi-rprev").disabled = i === 0;
+      q(".wi-rnext").disabled = i >= deck.length - 1;
+    };
+    const stop = () => { clearInterval(play); play = null; q(".wi-rplay").textContent = "Play"; };
+    const go = d => { i = Math.max(0, Math.min(deck.length - 1, i + d)); show(); if (i >= deck.length - 1) stop(); };
+    const close = () => { stop(); document.removeEventListener("keydown", keys, true); box.remove(); };
+    const keys = e => {
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    };
+    q(".wi-rprev").addEventListener("click", () => { stop(); go(-1); });
+    q(".wi-rnext").addEventListener("click", () => { stop(); go(1); });
+    q(".wi-rclose").addEventListener("click", close);
+    q(".wi-rplay").addEventListener("click", () => {
+      if (play) return stop();
+      if (i >= deck.length - 1) i = -1, go(1);
+      q(".wi-rplay").textContent = "Pause";
+      play = setInterval(() => go(1), 3500);
+    });
+    box.addEventListener("click", e => { if (e.target === box) close(); });
+    document.addEventListener("keydown", keys, true);
+    document.body.appendChild(box);
+    show();
+    q(".wi-rplay").focus();
   }
 
   // ---- Scores ---------------------------------------------------------------------------------------------

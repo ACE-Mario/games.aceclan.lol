@@ -164,9 +164,15 @@ body.wi-page.in-stage .layout { max-width: 1180px; }
 .wi-award b { font: 700 1.2rem/1.1 var(--display); }
 .wi-award span { color: var(--muted, #9a97a6); font-size: .88rem; }
 .wi-talks { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
-.wi-talks li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2, #1e1e26); }
-.wi-talks li span:not(.wi-stars) { color: var(--muted, #9a97a6); font-size: .85rem; }
-.wi-talks li .wi-stars { grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.wi-talks li { padding: 0; }
+.wi-again { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; padding: 10px 14px; border-radius: 10px; background: var(--surface-2, #1e1e26); border: 1px solid transparent; }
+.wi-again:hover, .wi-again:focus-visible { border-color: var(--wi); }
+.wi-again span:not(.wi-stars):not(.wi-play) { color: var(--muted, #9a97a6); font-size: .85rem; }
+.wi-again .wi-stars { grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.wi-again .wi-play { grid-row: 1 / 3; grid-column: 3; align-self: center; color: var(--wi); font-size: .9rem; }
+.wi-replay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5, 6, 8, .96); backdrop-filter: blur(6px); }
+.wi-replaybox { width: min(1000px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.wi-replay .wi-screen { width: min(100%, calc((100vh - 200px) * 16 / 9)); min-width: 0; }
 .wi-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
 /* ---- Scores ----------------------------------------------------------------------------------------------- */

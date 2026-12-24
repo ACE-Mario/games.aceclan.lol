@@ -1,5 +1,7 @@
 // ACE Kangaroo Court room page: the start screen and lobby (how a trial works, who does what), the final scores, and
 // mounting the 3D courtroom (game.js) while a session is on. Rules: server/games/court.py.
+import { pictureOf } from "./sketch.js?v=20261223e";
+
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let game = null, loading = null;
@@ -14,6 +16,23 @@ const ROLES = [
   ["jury", "Jury & gallery", "Anyone left over, and everyone watching. Light your desk guilty or not guilty, hold up signs you write or draw, then vote before the judge decides."],
 ];
 
+// One case in the court record at the end: the verdict, and (opened) the charge, the jury's vote, every exhibit and the
+// ACE Gazette front pages that came out during the trial, so the drawings don't vanish after their nine seconds.
+function record(h) {
+  const ex = h.exhibits || [], papers = h.papers || [], jury = h.jury || [];
+  const more = ex.length || papers.length || h.charge;
+  const sum = `<b>${esc(h.title)}</b><span class="${h.guilty ? "g" : "n"}">${h.guilty ? "Guilty" : "Not guilty"}</span>
+    <small>Judge ${esc(h.judge)} · won by ${esc(h.winner)}${h.sentence ? ` · sentence: ${esc(h.sentence)}` : ""}${h.star ? ` · star: ${esc(h.star)}` : ""}</small>`;
+  if (!more) return `<li><div class="kc-hsum">${sum}</div></li>`;
+  return `<li><details><summary class="kc-hsum">${sum}</summary><div class="kc-hmore">
+    ${h.charge ? `<p><b>${esc(h.defendant)}</b>, charged with ${esc(h.charge)}.${jury.length === 2 && jury[0] + jury[1] ? ` The jury went ${jury[0]} guilty, ${jury[1]} not guilty.` : ""}</p>` : ""}
+    ${ex.length ? `<ol class="kc-hex">${ex.map(x => `<li class="${x.struck ? "struck" : ""}"><b>${esc(x.letter)}</b> ${esc(x.title)}${x.struck ? " <small>(struck)</small>" : ""}</li>`).join("")}</ol>` : ""}
+    ${papers.map(pr => `<div class="kc-minipaper"><p class="kc-masthead">The ACE Gazette</p><h4>${esc(pr.headline)}</h4>
+      <div class="kc-panels">${(pr.panels || []).map((d, i) => `<figure>${d && d.length ? `<img alt="" loading="lazy" src="${pictureOf(d, 240)}">` : '<div class="kc-nopic"><small>No photo</small></div>'}<figcaption>${esc((pr.captions || [])[i] || "")}</figcaption></figure>`).join("")}</div>
+      <p class="kc-byline">By ${esc(pr.by)}, court reporter</p></div>`).join("")}
+  </div></details></li>`;
+}
+
 function lobby(s, api) {
   const el = $("lobbyArt");
   el.hidden = false;
@@ -24,7 +43,7 @@ function lobby(s, api) {
       <p class="kc-kicker">Court is adjourned</p>
       <h2>${esc(s.result || "")}</h2>
       <ol class="kc-fscores">${scores.map(([n, p], i) => `<li class="${i === 0 ? "top" : ""}"><span>${esc(n)}</span><b>${p}</b></li>`).join("")}</ol>
-      ${hist.length ? `<ul class="kc-hist">${hist.map(h => `<li><b>${esc(h.title)}</b><span class="${h.guilty ? "g" : "n"}">${h.guilty ? "Guilty" : "Not guilty"}</span><small>Judge ${esc(h.judge)} · won by ${esc(h.winner)}${h.sentence ? ` · sentence: ${esc(h.sentence)}` : ""}${h.star ? ` · star: ${esc(h.star)}` : ""}</small></li>`).join("")}</ul>` : ""}
+      ${hist.length ? `<p class="kc-kicker">The court record</p><ul class="kc-hist">${hist.map(record).join("")}</ul>` : ""}
       <p class="muted">${s.isHost ? "Press Play again for another session." : "The leader can start another session."}</p>
     </section>` : ""}
     <header class="kc-hero">
