@@ -532,11 +532,13 @@ export function makeKit(engine, area) {
       mat2.position.set(0, 0.012, 0.85);
       mat2.receiveShadow = true;
       g.add(mat2);
+      g.userData.keep = true;                       // hides itself and swings: never merged by kit.batchStatic
       root.add(g);
       const label = (link ? "" : p.label) || engine.areaName(to);
       const sign = kit.sign({ text: label, sub: open ? "" : "Coming soon", accent: open ? color : "#6b6258", w: 2.6, h: open ? 0.5 : 0.62, depth: 0.32,
         x: (p.x || 0), y: open ? 3.85 : 3.9, z: (p.z || 0), ry: facing, px: 900 });
       sign.mesh = sign.group;
+      sign.group.userData.keep = true;
       const d = { id: p.id || null, to, toDoor: link ? link.door : null, open, label, x: (p.x || 0) + fx * 0.9, z: (p.z || 0) + fz * 0.9, facing,
         arrive: { x: (p.x || 0) + fx * 2.4, z: (p.z || 0) + fz * 2.4, facing } };
       R.doors.push(d);
@@ -754,6 +756,13 @@ export function makeKit(engine, area) {
     },
   };
   Object.assign(kit, makeDecor(kit, R, THREE));     // kit.sign, kit.board, kit.frame, kit.sconce, kit.pendant, ... (decor.js)
+  /** Call in build() to have the engine merge this room's still meshes into one mesh per material once it's built
+   *  (after R.finish and the look pass, before baking). For rooms with many small static things: the Hallway's 14 doors'
+   *  sconces, frames, benches and panelling were ~550 draw calls. Left alone: doors and their signs, anything under a
+   *  group with userData.keep, live screens (userData.aceLive / live), textured, transparent or instanced meshes, the
+   *  room shell, hidden things. Only use it in a room that never moves, hides or recolours its plain meshes after build.
+   *  Not in the Roblox/Minecraft export (it reads the separate pieces). */
+  kit.batchStatic = () => { R.batchStatic = () => batchStatic(R, THREE); };
   /** After build(): low strips along a wall (skirting, wainscot, rails) that run straight across a doorway are cut
    *  so the door opening is clear, instead of a panel standing in front of the bottom of the door. */
   R.finish = () => {
@@ -783,4 +792,51 @@ export function makeKit(engine, area) {
     }
   };
   return { kit, R };
+}
+
+// ---- kit.batchStatic: merge a room's still meshes per material ------------------------------------------------------------
+function batchStatic(R, THREE) {
+  const root = R.root;
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const shell = new Set([R.shell?.floor, ...(R.shell?.walls || []), R.shell?.ceiling].filter(Boolean));
+  const bins = new Map();
+  let before = 0;
+  const walk = (o, hidden) => {
+    if (o.userData.keep || o.userData.live || o.userData.aceLive || o.userData.noBatch || o.isLight) return;
+    hidden = hidden || !o.visible;
+    for (const c of [...o.children]) walk(c, hidden);
+    if (!o.isMesh || hidden || o.isInstancedMesh || o.isSkinnedMesh || shell.has(o) || Array.isArray(o.material)) return;
+    const mt = o.material, g = o.geometry;
+    if (!mt || mt.map || mt.transparent || mt.vertexColors || g.attributes.color || g.morphAttributes?.position || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    if (m.determinant() <= 0) return;                // mirrored: the merge would turn its faces inside out
+    const pick = Object.prototype.hasOwnProperty.call(o, "raycast") ? "n" : "p";   // decor's noPick
+    const key = `${mt.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${pick}|${o.renderOrder}`;
+    if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push({ o, m });
+    before++;
+  };
+  for (const c of [...root.children]) walk(c, false);
+  let after = 0;
+  for (const list of bins.values()) {
+    if (list.length < 2) { after += list.length; continue; }
+    const geo = PK.merge(list.map(({ o, m }) => {
+      const g = o.geometry.clone();
+      if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);   // (merge would warn on toNonIndexed)
+      return [g, m];
+    }));
+    const first = list[0].o;
+    const mesh = new THREE.Mesh(geo, first.material);
+    mesh.castShadow = first.castShadow; mesh.receiveShadow = first.receiveShadow; mesh.renderOrder = first.renderOrder;
+    if (Object.prototype.hasOwnProperty.call(first, "raycast")) mesh.raycast = () => {};
+    mesh.userData.batched = list.length;
+    // (the originals leave the scene; camera blockers keep their own copy, which still ray-tests where it stood)
+    for (const { o } of list) o.parent && o.parent.remove(o);
+    root.add(mesh);
+    after++;
+  }
+  root.updateMatrixWorld(true);
+  R.batchStats = { before, after };
+  return R.batchStats;
 }

@@ -37,6 +37,16 @@ const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location
 
 let cache = null;           // the last answer, kept between visits (the server keeps it for an hour too)
 let polling = null;
+let shown = null;           // what the "can't open" stub says now: "building" or "error"
+const SAVED = "ace-hangout-history";   // the last full history this browser saw, so the hall still opens while the stats server is off
+
+function savedCopy() {
+  try { const d = JSON.parse(localStorage.getItem(SAVED) || "null"); return d && d.months && d.months.length ? d : null; } catch { return null; }
+}
+function keep(d) {
+  cache = d;
+  try { localStorage.setItem(SAVED, JSON.stringify({ ...d, savedAt: Date.now() })); } catch { /* full or blocked: the hall just won't open offline */ }
+}
 
 async function fetchHistory() {
   const ctl = new AbortController();
@@ -55,7 +65,11 @@ export default {
     let data = cache;
     if (!data || !data.months) {
       try { data = await fetchHistory(); } catch (e) { data = { error: e.name === "AbortError" ? "The games server took too long to answer." : e.message }; }
-      if (data && data.months) cache = data;
+      if (data && data.months && data.months.length) keep(data);
+    }
+    if ((!data || !data.months || !data.months.length) && !EXPORT) {
+      const old = savedCopy();                        // the stats server is off or still gathering: open from the last copy
+      if (old) { data = { ...old, stale: true }; if (!polling) poll(60000); }
     }
     if (!data || !data.months || !data.months.length) return stub(kit, data || {});
     if (EXPORT) delete window.__aceRoomWaiting;
@@ -79,6 +93,7 @@ function stub(kit, data) {
   kit.text({ text: msg, size: 46, w: 7.5, h: 1.3, x: 0, y: 2.4, z: -D / 2 + 0.25, color: "#ffe8c4", bg: "rgba(20,14,8,.85)", px: 1100 });
   // the exporter waits while this is set, so a "Gathering…" stub never ends up in Roblox or Minecraft
   if (EXPORT) window.__aceRoomWaiting = { room: "history", why: data.building ? "building" : data.error ? data.error : "empty" };
+  shown = data.building ? "building" : data.error ? "error" : "empty";
   if (data.building) poll(4000);
   else if (data.error) poll(30000);
 }
@@ -89,7 +104,9 @@ function poll(ms) {
     polling = null;
     try {
       const d = await fetchHistory();
-      if (d && d.months) { cache = d; window.hangout && window.hangout.reload("history"); return; }
+      if (d && d.months && d.months.length) { keep(d); window.hangout && window.hangout.reload("history"); return; }
+      // the gathering failed: swap "Gathering…" for the real reason, or it would say "a moment" forever
+      if (d && d.error && shown === "building" && !(cache && cache.stale)) { shown = "error"; window.hangout && window.hangout.reload("history"); return; }
       poll(d && d.building ? 5000 : 30000);
     } catch { poll(30000); }
   }, ms);
@@ -186,6 +203,11 @@ function hall(kit, data) {
   kiosk(kit, -2.6, zDoor - 6.8, "Jump to a month", () => jumpPanel(kit, bays, midOf), Math.PI, { jump: jumps });
   kit.text({ text: `${MONTHS[months[0].m - 1]} ${months[0].y}  →  ${MONTHS[months[months.length - 1].m - 1]} ${months[months.length - 1].y}`,
     size: 54, w: 5, h: 0.4, x: 0, y: 4.1, z: zDoor - 0.12, ry: Math.PI, color: "#e9c88a", px: 900, lit: true });
+  if (data.stale && data.savedAt) {                     // opened from this browser's last copy while the stats server is off
+    const d = new Date(data.savedAt);
+    kit.text({ text: `As of ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}  ·  the clan stats server is off`,
+      size: 40, w: 5, h: 0.3, x: 0, y: 3.7, z: zDoor - 0.12, ry: Math.PI, color: "#ffb38a", px: 900, lit: true });
+  }
 
   // ---- Ribbons ----
   const lpPts = data.lp || {};

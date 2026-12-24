@@ -70,6 +70,7 @@ All take `x, y, z, ry` like the other shapes; `y` is the bottom.
 | `kit.moving(object)` | Don't bake this object or its children (it moves or changes colour). Returns it. |
 | `kit.rebake()` | Bake again (after adding static meshes yourself after `build()`). |
 | `kit.bakeScale(k)` | Dim every baked lamp in the room at once (0..1, 1 = as baked), e.g. Cinema house lights down. Resets per room. |
+| `kit.batchStatic()` | Opt in: after `build()` the engine merges the room's still meshes into one mesh per material (draw calls). Skips doors, signs, `userData.keep` / `noBatch` / `live` / `aceLive`, textured and transparent meshes, the shell. Only for rooms that never move, hide or recolour plain meshes after build (Hallway uses it). Off in `?export=1`. |
 
 `kit.prop(...)` (the Kenney furniture models) still works but looks out of place now: replace props with `kit.model`
 furniture in the restyle.

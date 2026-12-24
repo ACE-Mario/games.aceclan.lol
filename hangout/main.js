@@ -3,7 +3,7 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261223ss3";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261224p";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
@@ -11,7 +11,7 @@ import { makeAudio } from "./audio.js?v=20261208snd";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261223ss3";
+const V = "20261224p";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -216,6 +216,7 @@ async function build(id) {
   R.finish();
   R.root.updateMatrixWorld(true);
   safe(dressLook, R, id, { userRoom: !!area.data });
+  if (R.batchStatic && !new URLSearchParams(location.search).has("export")) safe(R.batchStatic);   // kit.batchStatic(): one mesh per material
   if (!EXPORT) {
     const baker = makeBaker(R, { quality: gfx.tier });
     safe(() => baker.bakeAll());
@@ -1495,6 +1496,12 @@ function viewDist(m) {
 function frame() {
   if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
   requestAnimationFrame(frame);
+  // never more than ~60 frames a second: high refresh screens draw no more (they only cost power and heat). Checked
+  // first, so a 120/144 Hz screen also skips the walking, room and camera work of the frames it doesn't draw (the clock
+  // isn't read on a skipped frame, so the next one's dt covers the gap).
+  const nowD = performance.now();
+  if (nowD - S.lastDraw < 1000 / 62 - 1) return;
+  S.lastDraw = nowD;
   clock.update();
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.getElapsed();
@@ -1525,10 +1532,6 @@ function frame() {
   audio.tick(dt);
   lightPool.update(dt, player.x, (player.y || 0) + 1.5, player.z);
   gfx.tick(dt);
-  // never more than ~60 frames a second: high refresh screens draw no more (they only cost power and heat)
-  const nowD = performance.now();
-  if (nowD - S.lastDraw < 1000 / 62 - 1) return;
-  S.lastDraw = nowD;
   gfx.render();
   // Keeping it smooth: after about 4 seconds under 45 frames a second, drop the graphics a step (High, Medium, Low,
   // then fewer pixels). Not saved, so it's back to your setting next time; picking a setting yourself stops it.
