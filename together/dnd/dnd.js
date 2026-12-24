@@ -2923,9 +2923,9 @@
     } else if (tool === "build") renderBuildOpts(box, p);
     else if (tool === "lib") renderLib(box, p);
     else if (tool === "script") renderTrigs(box, p);
-    else if (tool === "ruler") box.append(p(`Drag to measure. Everyone sees your ruler. Each square is ${per()} ${esc(unit())}.`));
+    else if (tool === "ruler") box.append(p(`${matchMedia("(pointer: coarse)").matches ? "Drag a finger" : "Drag"} to measure. Everyone sees your ruler. Each square is ${per()} ${esc(unit())}.`));
     else if (tool === "erase") box.append(p(isDm() ? "Drag over drawings to rub them out." : "Drag over your drawings to rub them out."));
-    else if (tool === "ping") box.append(p("Click to make everyone look at a spot. Alt+click pings with any tool."));
+    else if (tool === "ping") box.append(p(matchMedia("(pointer: coarse)").matches ? "Tap the map to make everyone look at a spot." : "Click to make everyone look at a spot. Alt+click pings with any tool."));
   }
 
   // ---- The Scripting tab: triggers -------------------------------------------------------------
