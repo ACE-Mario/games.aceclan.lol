@@ -28,6 +28,7 @@ mimetypes.add_type("application/wasm", ".wasm")     # Windows may not know it (t
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
+import admin
 import bridge
 import cinema
 import cinema_bingo
@@ -77,7 +78,9 @@ songbank.register(app, HERE)       # song.aceclan.lol's songs (/api/songs/...)
 
 
 def log(msg):
-    print(time.strftime("%H:%M:%S"), msg, flush=True)
+    line = time.strftime("%H:%M:%S") + " " + str(msg)
+    print(line, flush=True)
+    admin.LOG_TAIL.append(line[:2000])                # the last lines, for the admin page (games.aceclan.lol/admin)
 
 
 _seen_errors = {}
@@ -102,6 +105,7 @@ error_report.register(app, log)    # /api/errors: errors from the games pages an
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
+admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE host's control panel (/api/admin/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 
 
@@ -256,6 +260,8 @@ def restore_room(code):
     if len(rooms) >= MAX_ROOMS:
         return None
     for game in GAMES.values():
+        if game.id in admin.off_games():
+            continue                                     # switched off on the admin page
         restore = getattr(game, "restore", None)
         state = restore(code) if restore else None
         if state:
@@ -317,7 +323,7 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     pid = room.alias.get(pid, pid)
     wait = room.banned.get(pid, 0) - time.time()
     if wait > 0:
-        return f"The leader removed you from this room. You can come back in {max(1, round(wait / 60))} min."
+        return f"You were removed from this room. You can come back in {max(1, round(wait / 60))} min."
     room.banned.pop(pid, None)
     if not spectate:
         pid = reclaim(room, pid, name)
@@ -510,6 +516,9 @@ def on_create(data):
                 return {"room": same.code, "joined": True}
         if len(rooms) >= MAX_ROOMS:
             return {"error": "The server has too many rooms open right now."}
+        stop = admin.blocked(game.id)                   # the host paused new games or switched this one off
+        if stop:
+            return {"error": stop}
         options = data.get("options")
         options = options if isinstance(options, dict) else {}
         room_key = getattr(game, "room_key", None)       # a game can name its own rooms (ACE Board: the board's name)
@@ -683,22 +692,25 @@ def room_action(room, pid, data):
 KICK_SECONDS = 10 * 60          # how long someone the leader kicked has to wait before they can come back in
 
 
-def kick(room, pid, tid):
+def kick(room, pid, tid, admin=None):
     """The leader takes someone out of the room: their page goes back to the start screen and they can't come
     back in for KICK_SECONDS. Someone with a seat in a game that's on keeps it on paper (the game counts seats),
-    so it goes to a bot where the game has bots, or waits for the leader to give it to someone else."""
+    so it goes to a bot where the game has bots, or waits for the leader to give it to someone else.
+    admin: the ACE host's name when it comes from the admin page (pid is None then, and any game can do it)."""
     game = room.game
+    target = room.players.get(tid)
+    if admin and target and (not isinstance(game, SeatedGame) or not isinstance(room.state, dict)):
+        return remove_anywhere(room, tid, admin)
     if not isinstance(game, SeatedGame) or not isinstance(room.state, dict):
         return "This game has no kick."
-    if not room.is_host(pid):
+    if not admin and not room.is_host(pid):
         return "Only the leader can kick people."
-    target = room.players.get(tid)
     if not target:
         return "That player isn't in this room any more."
     if tid == pid:
         return "You can't kick yourself. Hand over leader first if you want to go."
     s = room.state
-    me = room.players[pid]["name"]
+    me = admin or room.players[pid]["name"]
     in_game = game.in_game(s)
     seat = s["seats"].index(tid) if in_game and tid in s["seats"] else None
     if target.get("bot"):
@@ -711,7 +723,8 @@ def kick(room, pid, tid):
         sid_index.pop(sid, None)
         if bridge.is_ext(sid):
             continue
-        socketio.emit("kicked", {"message": "The leader removed you from this room."}, to=sid)
+        socketio.emit("kicked", {"message": "The ACE host removed you from this room." if admin
+                                 else "The leader removed you from this room."}, to=sid)
         try:
             leave_room(room.code, sid=sid)
         except Exception:
@@ -724,7 +737,8 @@ def kick(room, pid, tid):
         if old == tid:
             room.banned[new] = until
     if room.host == tid:
-        room.host = pid
+        room.host = pid if pid else next((q for q, p in room.players.items() if q != tid and p["sids"]
+                                          and not p.get("bot") and not p.get("spectator")), None)
     note_leader(room, f"[Admin] {me} kicked {target['name']} out of the room.")
     if seat is None:
         del room.players[tid]
@@ -738,6 +752,37 @@ def kick(room, pid, tid):
         if not err:
             return None
     target["role"] = None
+    return None
+
+
+def remove_anywhere(room, tid, admin):
+    """The ACE host takes someone out of a room that has no seats (the Hangout, a casino table, ACE Board):
+    their page is told, and they can't come back in for KICK_SECONDS."""
+    target = room.players[tid]
+    for sid in list(target["sids"]):
+        sid_index.pop(sid, None)
+        if bridge.is_ext(sid):
+            continue
+        socketio.emit("kicked", {"message": "The ACE host removed you from this room."}, to=sid)
+        socketio.emit("ace-notice", {"text": "The ACE host removed you from this room.", "kind": "warn",
+                                     "from": "ACE host"}, to=sid)
+        try:
+            leave_room(room.code, sid=sid)
+        except Exception:
+            pass
+    target["sids"] = set()
+    target["left_at"] = time.time()
+    room.banned[tid] = time.time() + KICK_SECONDS
+    try:
+        money = room.game.on_table(room.state) if getattr(room.game, "casino", False) else {}
+    except Exception:
+        money = {"?": 1}
+    if not money.get(tid) and not holds_place(room, tid):   # money on a casino table stays theirs until it's settled
+        del room.players[tid]
+    if room.host == tid:
+        room.host = next((q for q, p in room.players.items() if p["sids"] and not p.get("bot")
+                          and not p.get("spectator")), None)
+    log(f"room {room.code}: {admin} (admin page) removed {target['name']}")
     return None
 
 
@@ -1146,6 +1191,7 @@ if __name__ == "__main__":
     socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
     socketio.start_background_task(wallet.uptime_loop, socketio.sleep)
+    socketio.start_background_task(admin.restart_loop, socketio.sleep)   # restarts planned on the admin page
     # Send each update the moment it's ready. With Nagle's algorithm on, a move's answer waited behind the room
     # update sent just before it until the other end acknowledged that (about 40 ms on every move, more on Windows).
     import werkzeug.serving
