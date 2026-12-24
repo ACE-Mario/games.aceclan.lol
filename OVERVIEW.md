@@ -165,7 +165,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`
 - `dnd/`: ACE Tabletop, online D&D table. `dnd.js` (main, 5k lines), `charsheet.js` (sheets + SRD builder),
   `encounter.js`, `npcgen.js`, `treasure.js`, `gen/` (dungeon/town/wild map generators on `gen/core.js`),
-  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `icons.js`
+  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `ask.js` (`aceAsk` on-page
+  yes/no and text boxes: never use confirm()/alert()/prompt(), they don't open in Discord; also used by `sheet/`),
+  "Walk in 3D" button opens the campaign in the Hangout Walk-in Dungeon (`hangout/?room=dungeon`), `icons.js`
   (game-icons.net, see `CREDITS.md`), `look.css`. Server: `tabletop.py` (players only get what they may see;
   campaigns in `server/saved/dnd/`), `treasure.py`, `srd_items.json`. Bot playtests: `server/playtest/*_bots.py`
   (Forgotten Realms chapters, run on the PC). It's a visual aid for D&D, not a video game: no rule enforcement.
@@ -175,7 +177,7 @@ Most room games (everything with seats: poker, trivia, the game shows, party gam
 
 ## Hangout (`hangout/`): shared 3D lobby
 
-three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`.
+three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`. `?room=<id>` lands straight in that room.
 
 - Engine: `main.js` (renderer, walking, chat, rooms, doors, 60 fps cap), `kit.js` (what a room module gets to build
   with), `avatar.js` (blocky Senseless-style people made in code), `move.js` (movement styles), `gfx.js` (Low/Med/High,

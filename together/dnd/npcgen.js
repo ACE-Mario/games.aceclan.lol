@@ -612,7 +612,7 @@
       } else if (d.unpick != null) { picked.clear(); render(); }
       else if (d.del) {
         const en = saved().find(x => x.id === d.del);
-        if (!en || !confirm(`Take ${en.name} off the saved NPCs? Their tokens already on a map stay.`)) return;
+        if (!en || !await aceAsk.yes(`Take ${en.name} off the saved NPCs? Their tokens already on a map stay.`, { ok: "Take off" })) return;
         await ctx.send("lib_del", { id: en.id });
         picked.delete(en.id);
         if (editing === en.id) editing = null;

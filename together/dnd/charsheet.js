@@ -462,13 +462,13 @@ window.AceSheet = (() => {
         return render(el, ch, io);
       }
       if (a === "short") return shortRest(el);
-      if (a === "long") { if (confirm(`Long rest for ${ch.name}? HP, spell slots, abilities and half your hit dice come back.`)) io.send("char_rest", { id: ch.id, long: true }); return; }
+      if (a === "long") { aceAsk.yes(`Long rest for ${ch.name}? HP, spell slots, abilities and half your hit dice come back.`, { ok: "Long rest" }).then(y => { if (y) io.send("char_rest", { id: ch.id, long: true }); }); return; }
       if (a === "levelup") return io.levelUp ? io.levelUp(ch) : null;
       if (a === "rebuild") return io.rebuild ? io.rebuild(ch) : null;
       if (a === "addspell") return spellPicker(el);
       if (a === "place") return io.place();
       if (a === "img") return io.pickImage(ch);
-      if (a === "del") { if (confirm(`Delete ${ch.name}? This can't be undone.`)) { io.send("char_del", { id: ch.id }); io.close && io.close(); } return; }
+      if (a === "del") { aceAsk.yes(`Delete ${ch.name}? This can't be undone.`, { ok: "Delete", danger: true }).then(y => { if (y) { io.send("char_del", { id: ch.id }); io.close && io.close(); } }); return; }
       if (b.dataset.cond) {
         const on = !(ch.conds || []).includes(b.dataset.cond);
         set(el, { conds: (io.conditions || []).filter(c => c === b.dataset.cond ? on : (ch.conds || []).includes(c)) });
@@ -543,7 +543,7 @@ window.AceSheet = (() => {
     if (!sp) return;
     const free = (ch.slots || []).map((s, i) => [i + 1, s[0] - s[1]]).filter(([lv, n]) => lv >= sp.lv && n > 0);
     const pact = ch.pact && ch.pact[0] && ch.pact[2] >= sp.lv && ch.pact[0] - ch.pact[1] > 0;
-    if (!free.length && !pact) return io.note ? io.note(`No spell slots of ${ord(sp.lv)} level or higher left. A long rest brings them back.`) : alert("No spell slots left.");
+    if (!free.length && !pact) return io.note ? io.note(`No spell slots of ${ord(sp.lv)} level or higher left. A long rest brings them back.`) : aceAsk.tell("No spell slots left.");
     modal(el, `<h3>Cast ${esc(sp.n)}</h3><label class="cs-field">Use a slot<select name="lv">${pact ? `<option value="pact">Pact slot (${ord(ch.pact[2])} level)</option>` : ""}${free.map(([lv, n]) => `<option value="${lv}">${ord(lv)} level (${n} left)</option>`).join("")}</select></label>
       <div class="row between"><button type="button" class="cs-btn" data-x>Cancel</button><button type="button" class="cs-btn gold" data-ok>Cast</button></div>`, box => {
       const v = box.querySelector("[name=lv]").value;
@@ -677,7 +677,7 @@ window.AceSheet = (() => {
       if (d.step) { const to = Number(d.step); for (let i = 0; i < to; i++) { const p = problem(b, STEPS[i][0]); if (p) { step = i; draw(); return flash(el, p); } } step = to; return draw(); }
       if (d.bx === "done") {
         for (const [k] of STEPS) { const p = problem(b, k); if (p) { step = STEPS.findIndex(s => s[0] === k); draw(); return flash(el, p); } }
-        if (opts.from && lvlOf(opts.from) > 1 && !confirm(`Rebuilding makes ${opts.from.name} level 1 again, with fresh hit points, spells and starting gear. Use Level up afterwards to get back to level ${lvlOf(opts.from)}. Rebuild?`)) return;
+        if (opts.from && lvlOf(opts.from) > 1) { aceAsk.yes(`Rebuilding makes ${opts.from.name} level 1 again, with fresh hit points, spells and starting gear. Use Level up afterwards to get back to level ${lvlOf(opts.from)}. Rebuild?`, { ok: "Rebuild" }).then(y => { if (y) opts.done(makeSheet(b, opts.from)); }); return; }
         return opts.done(makeSheet(b, opts.from));
       }
       if (d.race) { b.race = d.race; b.sub = (D.race[d.race].subs[0] || {}).id || ""; b.abPick = []; b.rskills = []; b.dragon = ""; return draw(); }

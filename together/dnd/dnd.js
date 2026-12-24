@@ -362,7 +362,7 @@
       const text = await f.text(), j = JSON.parse(text);
       if (j.ace_tabletop !== 1 || !j.campaign) throw new Error();
       return { text, name: String(j.campaign.name || f.name.replace(/\.acetable\.json$|\.json$/i, "")).slice(0, 40) };
-    } catch { alert("That file isn't an ACE Tabletop campaign file."); return null; }
+    } catch { aceAsk.tell("That file isn't an ACE Tabletop campaign file."); return null; }
   }
   const blobData = b => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(b); });
   function exportCamp() {
@@ -410,7 +410,7 @@
       if (!isDm()) return;
       const f = await readCampFile();
       if (!f) return;
-      if (!confirm(`Replace EVERYTHING in "${S.camp.name}" with "${f.name}" from the file? Every scene, token, item and note here now is swapped for the file's. Export this one first if you want to keep it.`)) return;
+      if (!await aceAsk.yes(`Replace EVERYTHING in "${S.camp.name}" with "${f.name}" from the file? Every scene, token, item and note here now is swapped for the file's. Export this one first if you want to keep it.`, { ok: "Replace", danger: true })) return;
       uploadCamp(f.text);
     });
     $("importNew").addEventListener("click", async () => {
@@ -603,7 +603,7 @@
     if (tableView) fitView();
     redraw();
   }
-  const panelW = () => (innerWidth > 860 && $("panel").offsetWidth ? $("panel").offsetWidth + 20 : 0);   // "closed" only hides it on small screens
+  const panelW = () => (innerWidth > 860 && $("panel").offsetWidth ? $("panel").offsetWidth + 20 : 0);   // 0 when the panel is closed (or a phone sheet)
   function fitView() {
     const sc = scene();
     if (!sc) return;
@@ -2218,7 +2218,7 @@
       add("Bring to front", () => action("tok_front", { sc: sc.id, id: t.id }));
       add("Trigger: when a player sees it", () => openTrigForm({ tok: t.id }));
       if (!t.owner && !t.char) add("Trigger: start a fight in 2D when a player sees it", () => openTrigForm({ tok: t.id, when: "see", do: "fight", name: `${t.name} attacks!` }));
-      add("Delete", () => { if (confirm(`Delete ${t.name}?`)) action("tok_del", { sc: sc.id, id: t.id }); }, "danger");
+      add("Delete", async () => { if (await aceAsk.yes(`Delete ${t.name}?`, { ok: "Delete", danger: true })) action("tok_del", { sc: sc.id, id: t.id }); }, "danger");
     }
     const door = wallAt(p, true, 0.35);
     if (door) {
@@ -2258,7 +2258,7 @@
       } else add(pr.hidden ? "Reveal it to players" : "Hide it from players", () => action("prop_edit", { sc: sc.id, id: pr.id, hidden: !pr.hidden }));
       add("Turn it", () => action("prop_edit", { sc: sc.id, id: pr.id, r: ((pr.r || 0) + 1) % 4 }));
       if (pr.k !== "trap" || to) add(to ? "Change where it leads" : "Make it lead to another scene", () => openLinkForm(pr));
-      if (to) add(`Take the party to ${to.name}`, () => { if (confirm(`Take the party to "${to.name}"? Everyone's tokens on this map go with them.`)) action("link_go", { sc: sc.id, id: pr.id }); });
+      if (to) add(`Take the party to ${to.name}`, async () => { if (await aceAsk.yes(`Take the party to "${to.name}"? Everyone's tokens on this map go with them.`, { ok: "Go" })) action("link_go", { sc: sc.id, id: pr.id }); });
       const mine = (sc.trig || []).filter(tr => !tr.tok && c.x >= tr.x && c.x < tr.x + tr.w && c.y >= tr.y && c.y < tr.y + tr.h);
       if (!mine.length && pr.k === "lever") add("Make it work: open something when pulled…", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1, when: "use", do: "open", name: "Lever", once: false }));
       if (!mine.length && pr.k === "plate") add("Make it work: something happens when stepped on…", () => openTrigForm({ x: c.x, y: c.y, w: 1, h: 1, when: "enter", do: "open", name: "Pressure plate" }));
@@ -2558,7 +2558,7 @@
     if (link && !e.shiftKey) {
       if (isDm()) {
         const to = S.scenes.find(x => x.id === link.to);
-        if (to && confirm(`Take the party to "${to.name}"? Everyone's tokens on this map go with them.`)) action("link_go", { sc: viewSc, id: link.id });
+        if (to) { const sc0 = viewSc; aceAsk.yes(`Take the party to "${to.name}"? Everyone's tokens on this map go with them.`, { ok: "Go" }).then(y => { if (y) action("link_go", { sc: sc0, id: link.id }); }); }
       } else { note(`Drag your token onto it to go to ${link.go}.`); interact(cellAt(p)); }
       return;
     }
@@ -2780,9 +2780,10 @@
         redraw();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        if (mine.length > 1 && !confirm(`Delete ${mine.length} tokens?`)) return;
-        action("tok_group", { sc: viewSc, op: "del", ids: mine.map(t => t.id) });
-        selectToken(null);
+        const sc0 = viewSc, ids = mine.map(t => t.id);
+        const go = () => { action("tok_group", { sc: sc0, op: "del", ids }); selectToken(null); };
+        if (mine.length > 1) aceAsk.yes(`Delete ${mine.length} tokens?`, { ok: "Delete", danger: true }).then(y => y && go());
+        else go();
       }
     }
   });
@@ -2899,7 +2900,7 @@
       clear.type = "button";
       clear.className = "btn danger small-btn";
       clear.textContent = "Remove every wall";
-      clear.addEventListener("click", () => { if (confirm("Remove every wall and door on this scene?")) action("walls_clear", { sc: viewSc }); });
+      clear.addEventListener("click", async () => { const sc0 = viewSc; if (await aceAsk.yes("Remove every wall and door on this scene?", { ok: "Remove", danger: true })) action("walls_clear", { sc: sc0 }); });
       box.append(clear);
     } else if (tool === "build") renderBuildOpts(box, p);
     else if (tool === "lib") renderLib(box, p);
@@ -3557,7 +3558,7 @@
       const en = libFind(card.dataset.id);
       if (!en) return;
       if (e.target.closest(".del")) {
-        if (confirm(`Take ${en.name} off the list? Tokens already on the map stay.`)) action("lib_del", { id: en.id });
+        aceAsk.yes(`Take ${en.name} off the list? Tokens already on the map stay.`, { ok: "Take off" }).then(y => { if (y) action("lib_del", { id: en.id }); });
         return;
       }
       libArm = libArm && libArm.id === en.id ? null : en;
@@ -3698,11 +3699,11 @@
     size.addEventListener("change", () => { build.size = size.value; });
     r.append(kind, size);
     box.append(r);
-    const make = btn("Make a random map", "btn small-btn", () => {
+    const make = btn("Make a random map", "btn small-btn", async () => {
       const sc = scene();
       const [cols, rows] = build.size ? build.size.split("x").map(Number) : [sc.cols, sc.rows];
       if (cols < 12 || rows < 10) return note("Make the scene at least 12 × 10 squares first.");
-      if ((/[^.]/.test(sc.tiles || "") || (sc.props || []).length) && !confirm("Swap the map you've drawn for a new one?")) return;
+      if ((/[^.]/.test(sc.tiles || "") || (sc.props || []).length) && !await aceAsk.yes("Swap the map you've drawn for a new one?", { ok: "Swap" })) return;
       const m = makeMap(build.kind, cols, rows);
       setMap(sc, { sc: sc.id, tiles: m.tiles, wl: m.wl, props: m.props, locked: m.locked, labels: true, cols, rows }, "the random map");
     });
@@ -3733,7 +3734,7 @@
     if (sc.img) r2.append(btn("Take the picture off", "btn small-btn", () => action("scene_img", { sc: sc.id, src: "" })));
     r2.append(btn("Clear what I've drawn", "btn danger small-btn", () => {
       const sc = scene();
-      if (confirm("Clear the floors, props and labels you've drawn on this scene? (Ctrl+Z brings them back.)")) setMap(sc, { sc: sc.id, tiles: ".".repeat(sc.cols * sc.rows), wl: "1".repeat(sc.cols * sc.rows), props: [], locked: [], labels: true }, "clearing the map");
+      aceAsk.yes("Clear the floors, props and labels you've drawn on this scene? (Ctrl+Z brings them back.)", { ok: "Clear", danger: true }).then(y => y && setMap(sc, { sc: sc.id, tiles: ".".repeat(sc.cols * sc.rows), wl: "1".repeat(sc.cols * sc.rows), props: [], locked: [], labels: true }, "clearing the map"));
     }));
     box.append(r2);
     if (!sc.fog || !sc.auto) {
@@ -4097,7 +4098,7 @@
       }
       if (b.dataset.init != null) return action("init_add", { sc: viewSc, ids, roll: true });
       if (b.dataset.del != null) {
-        if (group) { if (!confirm(`Delete ${ids.length} tokens?`)) return; action("tok_group", { sc: viewSc, op: "del", ids }); }
+        if (group) { const sc0 = viewSc; aceAsk.yes(`Delete ${ids.length} tokens?`, { ok: "Delete", danger: true }).then(y => { if (y) { action("tok_group", { sc: sc0, op: "del", ids }); selectToken(null); } }); return; }
         else action("tok_del", { sc: viewSc, id: t.id });
         return selectToken(null);
       }
@@ -4681,7 +4682,7 @@
     $("nextTurn").addEventListener("click", () => action("init_next"));
     $("turnBanner").addEventListener("click", e => { if (e.target.closest("[data-next]")) action("init_next"); });
     $("prevTurn").addEventListener("click", () => action("init_prev"));
-    $("initEnd").addEventListener("click", () => { if (confirm("End the fight and clear the turn order?")) action("init_clear"); });
+    $("initEnd").addEventListener("click", async () => { if (await aceAsk.yes("End the fight and clear the turn order?", { ok: "End the fight" })) action("init_clear"); });
     $("initSel").addEventListener("click", () => {
       if (!sel) return note("Click a token on the map first.");
       action("init_add", { sc: viewSc, ids: [sel], roll: true });
@@ -4770,7 +4771,7 @@
       if (!it) return;
       if (e.target.closest("[data-give]")) return action("item_edit", { id: it.id, set: { given: !it.given } });
       if (e.target.closest("[data-pin]")) return action("item_edit", { id: it.id, set: { pin: !it.pin } });
-      if (e.target.closest("[data-del]")) { if (confirm(`Delete ${it.name}?` + (it.kind === "key" ? " Doors it opened won't have a key any more." : ""))) action("item_del", { id: it.id }); return; }
+      if (e.target.closest("[data-del]")) { aceAsk.yes(`Delete ${it.name}?` + (it.kind === "key" ? " Doors it opened won't have a key any more." : ""), { ok: "Delete", danger: true }).then(y => { if (y) action("item_del", { id: it.id }); }); return; }
       if (e.target.closest("[data-pic]")) { const url = await itemPicture(); if (url) action("item_img", { id: it.id, src: url }); return; }
       if (e.target.closest("[data-edit]")) {
         const r = await askFields(`Edit ${it.name}`, [{ label: "Name", value: it.name, max: 40 }, { label: "What players read when they open it", value: it.text || "", multi: true, rows: 12, max: 4000 }]);
@@ -4809,6 +4810,16 @@
   }
   function initWorld() {
     $("worldBtn").addEventListener("click", () => { worldSel = null; renderWorld(); });
+    // Walk in 3D: the same campaign in the Hangout's Walk-in Dungeon (hangout/rooms/dungeon.js reads these keys).
+    // Not shown when this page already is the 3D table's or the dungeon's 2D view.
+    $("walk3dBtn").hidden = EMBED || IN_DUNGEON;
+    $("walk3dBtn").addEventListener("click", () => {
+      if (!slug) return;
+      AceLive.store.set("ace-dg-camp", slug);
+      AceLive.store.set("ace-dg-view", "3d");                // not the flat view it opens in if you left it in 2D
+      if (isDm() && viewSc) AceLive.store.set("ace-dg-scene:" + slug, viewSc);
+      location.href = "../../hangout/?room=dungeon";
+    });
     const box = $("worldMap");
     let drag = null;
     box.addEventListener("click", async e => {
@@ -4821,7 +4832,7 @@
         return;
       }
       const m = worldSel && (S.world.marks || []).find(x => x.id === worldSel);
-      if (m && e.target.closest("[data-go]")) { if (confirm(`Take the party to ${m.name}?`)) { action("mark_go", { id: m.id }); closeModal("worldMap"); } return; }
+      if (m && e.target.closest("[data-go]")) { aceAsk.yes(`Take the party to ${m.name}?`, { ok: "Go" }).then(y => { if (y) { action("mark_go", { id: m.id }); closeModal("worldMap"); } }); return; }
       if (m && e.target.closest("[data-mdel]")) { action("mark_del", { id: m.id }); worldSel = null; return; }
       if (m && e.target.closest("[data-rename]")) { const n = await askText("Rename this place", m.name, { max: 40 }); if (n && n.trim()) action("mark_edit", { id: m.id, set: { name: n.trim() } }); return; }
     });
@@ -5075,7 +5086,7 @@
       const li = e.target.closest("li");
       if (!li) return;
       const id = li.dataset.id;
-      if (e.target.closest("[data-del]")) { if (confirm("Delete this note?")) action("note_del", { id }); }
+      if (e.target.closest("[data-del]")) { aceAsk.yes("Delete this note?", { ok: "Delete", danger: true }).then(y => { if (y) action("note_del", { id }); }); }
       else if (e.target.closest("[data-open]")) openHandout(id);
       else if (e.target.closest("[data-show]")) action("note_show", { id });
       else if (e.target.closest("[data-noimg]")) action("note_img", { id, src: "" });
@@ -5170,7 +5181,7 @@
       else if (b.dataset.show != null) showScene(sc.id);
       else if (b.dataset.copy != null) action("scene_copy", { sc: sc.id });
       else if (b.dataset.nomap != null) action("scene_img", { sc: sc.id, src: "" });
-      else if (b.dataset.del != null) { if (confirm(`Delete the scene "${sc.name}", with its tokens and drawings?`)) action("scene_del", { sc: sc.id }); }
+      else if (b.dataset.del != null) { aceAsk.yes(`Delete the scene "${sc.name}", with its tokens and drawings?`, { ok: "Delete", danger: true }).then(y => { if (y) action("scene_del", { sc: sc.id }); }); }
       else if (b.dataset.map != null) importMap(sc);
     });
     $("scenePick").addEventListener("change", e => { viewSc = e.target.value; wallPts = null; selectToken(null); fitView(); renderAll(); });
@@ -5230,16 +5241,16 @@
       const pa = e.target.closest("[data-playas]");
       if (pa) action("play_as", { id: pa.dataset.playas });
       const un = e.target.closest("[data-unfake]");
-      if (un && confirm(`Delete ${S.names[un.dataset.unfake]}? Their tokens go too.`)) action("fake_del", { id: un.dataset.unfake });
+      if (un) { const fid = un.dataset.unfake; aceAsk.yes(`Delete ${S.names[fid]}? Their tokens go too.`, { ok: "Delete", danger: true }).then(y => { if (y) action("fake_del", { id: fid }); }); }
     });
     $("newCode").addEventListener("click", () => action("new_dm_code"));
     $("claimForm").addEventListener("submit", e => { e.preventDefault(); action("claim_dm", { code: $("claimCode").value }); $("claimCode").value = ""; });
     $("perSq").addEventListener("change", () => action("settings", { per: Number($("perSq").value) || 5 }));
     $("unit").addEventListener("change", () => action("settings", { unit: $("unit").value }));
     $("splitOk").addEventListener("change", () => action("settings", { split: $("splitOk").checked }));
-    $("clearChat").addEventListener("click", () => { if (confirm("Clear the whole chat and roll history?")) action("clear_chat"); });
+    $("clearChat").addEventListener("click", async () => { if (await aceAsk.yes("Clear the whole chat and roll history?", { ok: "Clear", danger: true })) action("clear_chat"); });
     $("deleteCamp").addEventListener("click", () => {
-      if (confirm(`Delete "${S.camp.name}" for everyone, with all its maps, characters and notes? This can't be undone.`)) action("delete_campaign");
+      aceAsk.yes(`Delete "${S.camp.name}" for everyone, with all its maps, characters and notes? This can't be undone.`, { ok: "Delete campaign", danger: true }).then(y => { if (y) action("delete_campaign"); });
     });
   }
 
@@ -5257,6 +5268,8 @@
     $("panel").classList.toggle("closed", !open);
     $("panelBtn").setAttribute("aria-expanded", String(open));
     $("panelBtn").textContent = open ? "Close" : "Panel";
+    $("gameView").classList.toggle("panel-closed", !open);    // wide screens: the map takes the panel's room too
+    resize();
   }
 
   // ---- Start ---------------------------------------------------------------------------------
