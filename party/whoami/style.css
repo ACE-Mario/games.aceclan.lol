@@ -221,3 +221,6 @@ body.wa-page { --stage-bg:
 .wa-quick .chip { background: var(--surface-2, rgba(255,255,255,.06)); border-color: var(--line); }
 .wa-quick .chip:hover, .wa-quick .chip:focus-visible { background: var(--surface-3, rgba(242,182,50,.18)); border-color: var(--line-strong, #f2b632); }
 .wa-notes li.hint { background: color-mix(in srgb, var(--accent) 10%, var(--surface-2, #1b1b24)); }
+/* Long names shrink to fit the sticky note instead of breaking mid-word ("Hollywoo / d") */
+.wa-note.long b { zoom: .84; }
+.wa-note.xlong b { zoom: .7; }

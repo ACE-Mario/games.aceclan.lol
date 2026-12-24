@@ -55,6 +55,15 @@
           out.push({ name: `${side} side's ${which} lane ${tier} turret`, at: lane(side, which, toMap(...list[i])) }));
       }
     }
+    // From puzzle #41: the inhibitors and the Nexus turrets too (added later, so earlier days keep their rounds).
+    if (DAY >= 41) {
+      const inhibs = { Blue: { top: [1171, 3571], mid: [3203, 3208], bot: [3452, 1236] }, Red: { top: [11261, 13676], mid: [11598, 11667], bot: [13604, 11316] } };
+      const nexusTurrets = { Blue: [[1748, 2270], [2177, 1807]], Red: [[12611, 13084], [13052, 12612]] };
+      for (const side of ["Blue", "Red"]) {
+        for (const [which, xy] of Object.entries(inhibs[side])) out.push({ name: `${side} side's ${which} lane inhibitor`, at: lane(side, which, toMap(...xy)) });
+        nexusTurrets[side].forEach((xy, i) => out.push({ name: `${side} side's ${i ? "second" : "first"} Nexus turret`, at: toMap(...xy) }));
+      }
+    }
     return out;
   }
 
@@ -106,6 +115,7 @@
   let track = AceDay.store.get("mappin-track", "valorant");
   if (!TRACKS[track]) track = "valorant";
   const rounds = {}, loading = {};
+  if (AceDay.LOCAL) window.mappinAnswer = rounds;               // for testing on this PC
   let pin = null;                       // where you've tapped this round, before locking in
 
   const total = k => saves[k].pins.reduce((a, p) => a + p.points, 0);
@@ -201,8 +211,13 @@
 
   const pinSvg = (at, cls, r) => `<g class="${cls}" transform="translate(${at[0] * 1000} ${at[1] * 1000})"><g class="ps"><circle r="${r}" class="ring"/><circle r="${r * 0.45}" class="dot"/></g></g>`;
 
+  // A run keeps the rounds it started with: a game patch during the day (new callouts, a map in or out of
+  // the pool) mustn't move the places under pins already dropped.
+  const okRounds = r => Array.isArray(r) && r.length === ROUNDS && r.every(x => x && typeof x.place === "string" && typeof x.img === "string" && Array.isArray(x.at));
+
   async function show() {
     tabs();
+    if (!rounds[track] && okRounds(saves[track].rounds)) rounds[track] = saves[track].rounds;
     if (!rounds[track]) {
       $("play").innerHTML = `<p class="muted">Loading the maps…</p>`;
       const want = track;
@@ -210,8 +225,9 @@
       try { list = await (loading[want] ||= TRACKS[want].load().finally(() => { delete loading[want]; })); }
       catch { if (track === want) $("play").innerHTML = `<p class="muted">Couldn't load the maps. Try again in a minute.</p>`; return; }
       rounds[want] = list;
+      saves[want].rounds = list;
+      persist(want);
       if (track !== want) return;                                  // switched tabs while it loaded: that tab is drawn already
-      if (AceDay.LOCAL) window.mappinAnswer = rounds;             // for testing on this PC
       tabs();
     }
     const list = rounds[track], save = saves[track];
@@ -357,12 +373,13 @@
         </div>
         <p id="shareNote" class="muted small" aria-live="polite"></p>
         <div id="board"></div>
-        <p class="muted small">New maps in <b>${AceDay.untilNext()}</b>.</p>
+        <p class="muted small">New maps in <b id="nextIn"></b>.</p>
         <div id="more"></div>
       </div>`;
     countUp($("endTotal"), 0, total(track));
     setTimeout(() => { const t = $("endTotal"); if (t) t.textContent = total(track); }, 700);
     AceDaily.strip($("more"), "mappin");
+    AceDaily.countdown($("nextIn"));
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     // Clan leaderboard: VALORANT and League each have their own. Practice runs stay off it.
     if (D.practice) $("board").innerHTML = `<p class="muted small">Practice run: past puzzles don't go on the leaderboard.</p>`;

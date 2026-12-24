@@ -148,3 +148,15 @@ button.oc-pair.mine { opacity: .6; }
 .oc-grid .oc-pair.f-picture { max-width: 310px; }
 .oc-grid .oc-pair.f-picture .oc-ctx > span { font-size: 1.02rem; }
 .oc-photoby { display: block; margin-top: 4px; font-size: .7rem; color: #7b7263; }
+
+/* Dec 24: highlights of the night (each round's most-voted pairing) at the end */
+.oc-reel { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.oc-reel-head { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.oc-reel-head .oc-kicker { margin: 0; }
+.oc-reel-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 18px; justify-items: center; align-items: start; }
+.oc-reel-list li { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 420px; }
+.oc-reel-tag { margin: 0; font: 700 .72rem/1 var(--display); letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted, #9a97a6); }
+.oc-reel-list .oc-note { margin: 0; text-align: center; font-size: .85rem; }
+.oc-reel-list .oc-pair.f-picture { max-width: 310px; }
+@media (max-width: 640px) { .oc-reel-list { grid-template-columns: 1fr; } }
+.oc-photoby.inline { display: inline; margin: 0; color: inherit; }

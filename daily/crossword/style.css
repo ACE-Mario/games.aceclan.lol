@@ -114,3 +114,12 @@
 .end h2 { color: var(--text); font-size: 3rem; }
 .answers li { background: var(--surface-2, var(--bg2)); }
 .answers b { color: var(--dg); }
+
+/* ==== Dec 24: phones. The restyle's grid width above undid the 44svh cap, so the bottom row sat under
+   the on-screen keyboard; and the sticky site bar covered the clue when the puzzle scrolled into view. ==== */
+.play { scroll-margin-top: 72px; }
+@media (max-width: 560px) { .play { scroll-margin-top: 104px; } }
+@media (pointer: coarse) {
+  .grid { width: min(100%, 400px, 42svh); }
+  .clue-now { font-size: .95rem; padding: 8px 12px; min-height: 0; }
+}

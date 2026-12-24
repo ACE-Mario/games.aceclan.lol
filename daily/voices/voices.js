@@ -69,7 +69,9 @@
       const c = wrong.length < 2 && sameLeft.length ? pickFrom(sameLeft) : pickFrom(allLeft);
       if (c && !wrong.includes(c)) wrong.push(c);
     }
-    const choices = [champ, ...wrong].sort(() => Math.random() - 0.5);
+    // A fair shuffle (sorting with a random compare puts the answer in some spots far more often than others).
+    const choices = [champ, ...wrong];
+    for (let i = choices.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [choices[i], choices[j]] = [choices[j], choices[i]]; }
     return { champ, kind, src: `${CD}/${KINDS[kind].path}/${champ.key}.ogg`, guesses: [], choices };
   }
   let round = newRound();

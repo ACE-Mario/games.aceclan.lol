@@ -11,7 +11,7 @@
   let api = null, state = null, screen = null, built = "", player = null, playing = "";
   let clockOff = 0;                         // server clock minus ours (ms)
   let scenes = {}, sceneList = [], scenesLoaded = false;
-  const scenesReady = fetch("scenes.json?v=20261211a").then(r => r.json()).then(d => {
+  const scenesReady = fetch("scenes.json?v=20261224d").then(r => r.json()).then(d => {
     sceneList = d.scenes || [];
     sceneList.forEach(s => { scenes[s.id] = s; });
   }).catch(() => {}).finally(() => { scenesLoaded = true; });
@@ -1239,7 +1239,9 @@
     $("screenOver").innerHTML = "";
     if (top) {
       const k = s.entries.findIndex(e => e.id === top.id);
-      if (k >= 0) loadTakes(s.entries[k].takes).then(takes => { if (built === key) watch({ def: s.def, clip: s.clip }, takes, `WINNER: ${top.name.toUpperCase()}`, s.entries[k].script || null); });
+      const joint = rows.filter(r => r.pts === top.pts).length > 1;   // a tie on points: nobody is "the" winner
+      const label = joint ? `JOINT TOP: ${top.name.toUpperCase()}` : `WINNER: ${top.name.toUpperCase()}`;
+      if (k >= 0) loadTakes(s.entries[k].takes).then(takes => { if (built === key) watch({ def: s.def, clip: s.clip }, takes, label, s.entries[k].script || null); });
     }
     $("dock").innerHTML = `<div class="results">
       <h3>Round ${s.round}: ${esc(s.def.title)}</h3>
@@ -1258,7 +1260,10 @@
     const ranked = [...s.seats].map(x => ({ ...x, pts: (s.scores || {})[x.id] || 0 })).sort((a, b) => b.pts - a.pts);
     const champs = ranked.filter(p => p.pts === (ranked[0] || {}).pts && p.pts > 0).map(p => p.name);
     $("screenOver").innerHTML = `<div class="title-card wrap-card"><small>That's a wrap</small><h2>${champs.length ? esc(champs.join(" & ")) + (champs.length > 1 ? " win!" : " wins!") : "Game over"}</h2>
-      <div class="podium">${ranked.slice(0, 3).map((p, i) => `<div class="pod p${i + 1}"><b>${esc(p.name)}</b><span>${p.pts}</span><i>${i + 1}</i></div>`).join("")}</div></div>`;
+      <div class="podium">${ranked.slice(0, 3).map((p, i) => {
+        const place = ranked.findIndex(q => q.pts === p.pts) + 1;      // ties share a place (and the step)
+        return `<div class="pod p${place}" style="order:${[2, 1, 3][i]}"><b>${esc(p.name)}</b><span>${p.pts}</span><i>${place}</i></div>`;
+      }).join("")}</div></div>`;
     const hist = s.history || [];
     const clipFor = h => h.def.kind === "clip" ? (s.clips_used || {})[h.def.scene] : null;
     $("dock").innerHTML = `<div class="history"><h3>Every dub from this game</h3>
@@ -1316,7 +1321,7 @@
       li.appendChild(AceFX.avatar(p.name, p.seat, "md"));
       const lines = (s.taken || {})[p.id] || 0;
       li.insertAdjacentHTML("beforeend", `<div class="desk-front"><span class="desk-name">${esc(p.name)}</span><b class="desk-pts">${p.pts}</b>
-        <small class="desk-sub">${writing ? (wrote ? "written ✓" : "writing…") : s.phase === "record" && s.cast.includes(p.id) ? (done ? "done ✓" : `${lines}/${s.def.lines.length} lines`) : `#${r + 1}`}</small></div>`);
+        <small class="desk-sub">${writing ? (wrote ? "written ✓" : "writing…") : s.phase === "record" && s.cast.includes(p.id) ? (done ? "done ✓" : `${lines}/${s.def.lines.length} lines`) : `#${ranked.findIndex(q => q.pts === p.pts) + 1}`}</small></div>`);
       board.appendChild(li);
     });
   }

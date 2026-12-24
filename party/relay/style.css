@@ -350,3 +350,5 @@ body.rl-page { --stage-bg:
 .heart-btn.on { background: rgba(255,107,139,.12); }
 .stamp { background: rgba(251,248,239,.95); }
 .how-arrow, .show-arrow { color: rgba(255,255,255,.28); }
+.tc-note { flex-basis: 100%; font-size: .8rem; color: var(--muted, #6b6b80); }
+.task-card:has(.tc-note) { flex-wrap: wrap; }

@@ -150,7 +150,7 @@
       // A different champion for each League stage. Emoji goes first: only some champions have emoji clues.
       const used = new Set();
       const distinct = (salt, from = data.champs) => { const r = rng(salt); let c; do { c = pick(from, r); } while (used.has(c.id)); used.add(c.id); return c; };
-      const emojiChamps = data.champs.filter(c => EMOJI[c.name]);
+      const emojiChamps = data.champs.filter(c => emojiOf(c.name));
       data.answer = {};
       data.answer.emoji = distinct(9, emojiChamps);
       for (const [k, salt] of [["champion", 2], ["lore", 10], ["ability", 3], ["splash", 5]]) data.answer[k] = distinct(salt);
@@ -210,37 +210,52 @@
         const block = html.match(/const players = \[([\s\S]*?)\n\s*\];/)[1];
         data.clan = new Function(`"use strict"; return [${block}];`)().map(p => ({ ...p, roles: p.roles || [], topChamp: null }));
       }
-      data.clan.sort((a, b) => a.name.localeCompare(b.name));
+      data.clan = data.clan.map(m => ({ ...m, roles: m.roles || [], games: m.games || [] })).sort((a, b) => a.name.localeCompare(b.name));
     })(),
   };
 
   // ---- Today's answers (the stages and Jerry's reveal both use these) ---------------------------------
+  // A run keeps the answers it started with. A game patch during the day can change the lists (a new champion,
+  // items reworked, a new map), which would otherwise swap the answer under someone halfway through a stage.
+  // The first time a stage is shown its answer is noted in the run's save; after that the noted one is used.
+  function kept(key, fresh, list, id) {
+    if (REVEAL || !fresh) return fresh;
+    const pins = save.pins ||= {};
+    const at = pins[key] != null ? list.findIndex(x => id(x) === pins[key]) : -1;
+    if (at >= 0) return list[at];                              // (findIndex: the passive's key slot is 0)
+    pins[key] = id(fresh);
+    persist();
+    return fresh;
+  }
   const wordAnswer = () => pick(window.ACEDLE_WORDS, rng(1));
+  const leagueAnswer = key => kept(key, data.answer[key], key === "emoji" ? data.champs.filter(c => emojiOf(c.name)) : data.champs, c => c.id);
   async function abilityAnswer() {
     await ready.league;
-    const answer = data.answer.ability;
+    const answer = leagueAnswer("ability");
     const full = (await getJSON(`${DD}/cdn/${data.dd}/data/en_US/champion/${answer.id}.json`)).data[answer.id];
-    const slot = Math.floor(rng(4)() * 5);                    // 0 = passive, 1-4 = Q W E R
+    const slot = kept("abilityKey", Math.floor(rng(4)() * 5), [0, 1, 2, 3, 4], n => n);     // 0 = passive, 1-4 = Q W E R
     return { answer, slot, ab: slot ? full.spells[slot - 1] : full.passive };
   }
   function agentAnswer() {
     const r = rng(6);
-    const agent = pick(data.agents, r);
-    return { agent, ab: pick(agent.abilities, r) };
+    const agent = kept("agent", pick(data.agents, r), data.agents, a => a.name);
+    return { agent, ab: kept("agentAbility", pick(agent.abilities, r), agent.abilities, x => x.displayName) };
   }
   function valAgentAnswer() {
     const abilityAgent = pick(data.agents, rng(6));            // not the same agent as the Agent ability stage
     const r = rng(11);
     let answer;
     do { answer = pick(data.agents, r); } while (answer === abilityAgent && data.agents.length > 1);
-    return answer;
+    return kept("valagent", answer, data.agents, a => a.name);
   }
+  const itemAnswer = () => kept("item", pick(data.items, rng(12)), data.items, i => i.name);
   function gearAnswer() {
     const r = rng(13);
     const maps = DAY % 2 === 0 && data.maps.length;
-    return { r, maps, answer: pick(maps ? data.maps : data.weapons, r) };
+    const list = maps ? data.maps : data.weapons;
+    return { r, maps, answer: kept("gear", pick(list, r), list, x => x.name) };
   }
-  const aceAnswer = () => (!TEST_DAY && !PRACTICE && data.clan.find(m => m.name === serverAce)) || pick(data.clan, rng(8));
+  const aceAnswer = () => kept("ace", (!TEST_DAY && !PRACTICE && data.clan.find(m => m.name === serverAce)) || pick(data.clan, rng(8)), data.clan, m => m.name);
 
   async function revealAll() {
     const out = [];
@@ -249,7 +264,7 @@
       if (st.key === "word") answer = wordAnswer();
       else if (["champion", "lore", "emoji", "splash"].includes(st.key)) { await ready.league; answer = data.answer[st.key].name; }
       else if (st.key === "ability") { const a = await abilityAnswer(); answer = a.answer.name; detail = `${KEYS[a.slot]}: ${a.ab.name}`; }
-      else if (st.key === "item") { await ready.items; answer = pick(data.items, rng(12)).name; }
+      else if (st.key === "item") { await ready.items; answer = itemAnswer().name; }
       else if (st.key === "valagent") { await ready.valorant; answer = valAgentAnswer().name; }
       else if (st.key === "agent") { await ready.valorant; const a = agentAnswer(); answer = a.agent.name; detail = a.ab.displayName; }
       else if (st.key === "gear") { await ready.gear; const g = gearAnswer(); answer = g.answer.name; detail = g.maps ? "Map" : "Weapon"; }
@@ -465,7 +480,7 @@
   // ---- 2. Champion ---------------------------------------------------------------------------
   async function stageChampion(el, st) {
     await ready.league;
-    const answer = data.answer.champion;
+    const answer = leagueAnswer("champion");
     const names = save.guesses.champion = save.guesses.champion || [];
     el.innerHTML = header(st, "Guess today's League champion. Each guess shows how close it is.")
       + `<div id="pickHolder"></div><div class="clues"><table><thead><tr><th>Champion</th><th>Class</th><th>Also</th><th>Resource</th><th>Range</th><th>Attack range</th>${data.regions ? "<th>Region</th>" : ""}${CHAMP_MORE ? "<th>Gender</th><th>Released</th>" : ""}</tr></thead><tbody id="rows"></tbody></table></div>
@@ -570,7 +585,7 @@
   // ---- Lore: the champion's story with their name blacked out ---------------------------------------
   async function stageLore(el, st) {
     await ready.league;
-    const answer = data.answer.lore;
+    const answer = leagueAnswer("lore");
     // Hide the full name and each longer word of it ("Lee Sin" also hides "Lee").
     // Names are only letters plus spaces, dots, apostrophes and "&", so the letter runs need no escaping.
     const words = answer.name.split(/[^A-Za-z]+/).filter(w => w.length > 2);
@@ -609,11 +624,30 @@
     "Yuumi": "🐱 📖 💖 ✨", "Zed": "🥷 🌑 👤 🗡️", "Ziggs": "🐹 💣 🧨 💥", "Zilean": "⏳ 🕰️ 👴 💣",
     "Zoe": "🌟 🦋 😴 💫",
   };
+  // More clues, used from puzzle #41 on (adding them earlier would change the answers of puzzles already played).
+  const EMOJI_FROM = 41;
+  const EMOJI_MORE = {
+    "Aatrox": "🗡️ 🩸 😈 🪽", "Akali": "🥷 🌫️ 💨 🎤", "Alistar": "🐂 💥 🐄 🥛", "Amumu": "🧻 😢 🧟 💔",
+    "Anivia": "🐦 ❄️ 🧊 🥚", "Aurelion Sol": "🐉 ⭐ 🌌 ☄️", "Azir": "🦅 🏜️ 👑 💂", "Bard": "🔔 🌀 🎶 🐣",
+    "Cassiopeia": "🐍 👁️ 🗿 💚", "Corki": "🚁 🚀 📦 🧔", "Elise": "🕷️ 🕸️ 👠 🩸", "Evelynn": "😈 💋 👠 👀",
+    "Gangplank": "🏴‍☠️ 🍊 🛢️ 💥", "Gnar": "🦖 🪃 😡 🦴", "Gwen": "✂️ 🧵 🪡 🧸", "Hecarim": "🐎 👻 🗡️ 💨",
+    "Hwei": "🎨 🖌️ 🖼️ 🌈", "Illaoi": "🐙 🙏 🗿 🌊", "Irelia": "🗡️ 💃 🗡️ 🌸", "Ivern": "🌳 🧔 🐦 🌱",
+    "Jarvan IV": "👑 🚩 🐉 🏟️", "Jhin": "🎭 4️⃣ 🌹 🔫", "Kayle": "😇 🗡️ 🔥 🪽", "Kha'Zix": "🦗 🧬 🗡️ 🪽",
+    "Kindred": "🐑 🐺 🏹 💀", "LeBlanc": "🎭 🌹 ⛓️ 👯", "Lillia": "🦌 💤 🌸 🌙", "Maokai": "🌳 😡 🌱 🌊",
+    "Naafiri": "🐕 🐕 🗡️ 🏜️", "Neeko": "🦎 🌸 🎭 😊", "Nocturne": "🌑 😱 🗡️ 👻", "Qiyana": "💍 🌊 🪨 🌳",
+    "Rakan": "🪶 💃 💖 ✨", "Rell": "🐎 🛡️ 🧲 ⚙️", "Renekton": "🐊 🏜️ 😡 🗡️", "Sejuani": "🐗 ❄️ 🔨 🧊",
+    "Seraphine": "🎤 🎶 💖 🌟", "Sivir": "🪃 🛡️ 💰 🏜️", "Skarner": "🦂 💎 🏜️ 💪", "Smolder": "🐉 🔥 🍼 📈",
+    "Syndra": "⚫ 🟣 🎱 💥", "Tahm Kench": "🐸 🎩 👅 🍽️", "Taliyah": "🪨 🧵 🏄‍♀️ 🏜️", "Trundle": "🧌 ❄️ 🦴 👑",
+    "Urgot": "🦀 🔫 💀 ⛓️", "Vex": "🖤 😒 👤 ☁️", "Viego": "👑 💔 🌫️ 👻", "Xayah": "🪶 💃 🐦 💜",
+    "Yone": "🗡️ 🗡️ 👹 🌸", "Yorick": "⛏️ 👻 🪦 👰", "Zac": "🟢 🫠 🦘 💥", "Zeri": "⚡ 🏃‍♀️ 🟢 🔫",
+    "Zyra": "🌹 🌿 🌱 💀",
+  };
+  const emojiOf = name => EMOJI[name] || (DAY >= EMOJI_FROM ? EMOJI_MORE[name] : null) || null;
 
   async function stageEmoji(el, st) {
     await ready.league;
-    const answer = data.answer.emoji;
-    const icons = EMOJI[answer.name].split(" ");
+    const answer = leagueAnswer("emoji");
+    const icons = emojiOf(answer.name).split(" ");
     pictureStage(el, st, {
       key: "emoji", placeholder: "Type a champion…",
       how: "Which champion do these emojis describe? A new one shows with every wrong guess.",
@@ -627,7 +661,7 @@
 
   async function stageSplash(el, st) {
     await ready.league;
-    const answer = data.answer.splash;
+    const answer = leagueAnswer("splash");
     const r = rng(7);
     const x = Math.round(20 + r() * 60), y = Math.round(15 + r() * 50);
     const zoom = [720, 520, 380, 270, 190, 140];
@@ -645,7 +679,7 @@
   // ---- Item: a League item icon that gets clearer ---------------------------------------------------
   async function stageItem(el, st) {
     await ready.items;
-    const answer = pick(data.items, rng(12));
+    const answer = itemAnswer();
     const pretty = t => t.replace(/([a-z])([A-Z])/g, "$1 $2");
     const blur = [8, 5.5, 3, 1.5, 0.5], grey = [1, 0.8, 0.5, 0.25, 0];
     pictureStage(el, st, {
@@ -733,7 +767,7 @@
   const TIERS = ["iron", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "master", "grandmaster", "challenger"];
   const tierOf = m => TIERS.indexOf(String(m.rank || "").split(" ")[0].toLowerCase());
   const short = n => String(n).replace(/^ACE\s+/i, "");
-  const plays = m => m.games.includes("league") && m.games.includes("valorant") ? "Both" : m.games.includes("league") ? "League" : "Valorant";
+  const plays = m => { const g = m.games || []; return g.includes("league") && g.includes("valorant") ? "Both" : g.includes("league") ? "League" : g.includes("valorant") ? "Valorant" : "?"; };
 
   async function stageAce(el, st) {
     await ready.clan;
@@ -814,7 +848,7 @@
     el.innerHTML = `<h2>Run complete</h2>
       <div class="big">${total} <small style="font-size:1.1rem;color:var(--muted)">/ ${MAX_POINTS}</small></div>
       <ul class="breakdown">${STAGES.map(st => { const r = save.results[st.key];
-        return `<li${canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="Look back at it"` : ""}><span>${st.icon} ${esc(st.name)} <span class="muted">${r.skipped ? "skipped" : r.solved ? `${r.guesses} of ${st.max} guesses${r.bonus && KEY_BONUS && st.key === "ability" ? ", key bonus" : ""}` : "missed"}</span></span><b>${points(st, r)}</b></li>`; }).join("")}</ul>
+        return `<li${canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="Look back at it"` : ""} class="${r.solved ? "won" : "lost"}"><span class="st"><span>${st.icon} ${esc(st.name)}</span> <span class="muted">${r.skipped ? "skipped" : r.solved ? `${r.guesses} of ${st.max} guesses${r.bonus && KEY_BONUS && st.key === "ability" ? ", key bonus" : ""}` : "missed"}</span></span>${r.skipped ? "" : `<span class="ans" data-ans="${st.key}"></span>`}<b>${points(st, r)}</b></li>`; }).join("")}</ul>
       <div class="streak"><span><b>${stats.streak}</b>day streak</span><span><b>${stats.best}</b>best streak</span><span><b>${stats.played}</b>runs played</span></div>
       <div class="row"><button class="btn" type="button" id="share">Copy result</button>${window.AceDaily ? `<button class="btn" type="button" id="statsBtn">📊 Your stats</button>` : ""}<span class="note" id="shareNote"></span></div>
       ${PRACTICE ? `<p class="note">Practice run: past puzzles don't go on the leaderboard or count for streaks.</p>` : `<div class="board">
@@ -829,6 +863,7 @@
       <div id="more"></div>
       <p class="countdown" id="countdown"></p>`;
     if ($("statsBtn")) $("statsBtn").onclick = () => window.AceDaily.showStats(STATS_UI);
+    showAnswers(el);
     window.AceDaily?.strip($("more"), "acedle");
 
     $("share").onclick = async () => {
@@ -905,6 +940,31 @@
       tickTimer = setTimeout(tick, 1000);
     }
     tick();
+  }
+
+  // Today's answers, with their pictures, beside each stage in the score breakdown.
+  async function answerOf(key) {
+    if (key === "word") return { name: wordAnswer() };
+    if (["champion", "lore", "emoji", "splash"].includes(key)) { await ready.league; const c = leagueAnswer(key); return { name: c.name, img: c.img }; }
+    if (key === "ability") {
+      const a = await abilityAnswer();
+      return { name: a.answer.name, sub: `${KEYS[a.slot]}: ${a.ab.name}`, img: `${DD}/cdn/${data.dd}/img/${a.slot ? "spell" : "passive"}/${a.ab.image.full}` };
+    }
+    if (key === "item") { await ready.items; const i = itemAnswer(); return { name: i.name, img: i.img }; }
+    if (key === "valagent") { await ready.valorant; const a = valAgentAnswer(); return { name: a.name, img: a.img }; }
+    if (key === "agent") { await ready.valorant; const a = agentAnswer(); return { name: a.agent.name, sub: a.ab.displayName, img: a.ab.displayIcon }; }
+    if (key === "gear") { await ready.gear; const g = gearAnswer(); return { name: g.answer.name, img: g.answer.img, wide: !g.maps }; }
+    if (key === "ace") { await ready.clan; return { name: short(aceAnswer().name) }; }
+    return null;
+  }
+  function showAnswers(el) {
+    el.querySelectorAll("[data-ans]").forEach(async box => {
+      try {
+        const a = await answerOf(box.dataset.ans);
+        if (!a || !box.isConnected) return;
+        box.innerHTML = `${a.img ? `<img src="${esc(a.img)}" alt="" loading="lazy" class="${a.wide ? "wide" : ""}">` : ""}<span><b>${esc(a.name)}</b>${a.sub ? `<small>${esc(a.sub)}</small>` : ""}</span>`;
+      } catch { /* that stage's data didn't load: leave the answer out */ }
+    });
   }
 
   // ---- Stats (📊): every run kept in this browser, plus how you do on each stage ------------------------

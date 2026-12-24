@@ -119,3 +119,13 @@ g.mine .dot { fill: var(--dg); }
 .recap figure { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); }
 .recap figure.bull { border-color: var(--good, #45c58a); }
 .results li { background: var(--surface-2, var(--bg2)); }
+
+/* ==== Dec 24: on phones the recap is a list, so long names ("Red side's mid lane inhibitor turret") show in full ==== */
+@media (max-width: 480px) {
+  .recap { grid-template-columns: 1fr; gap: 6px; }
+  .recap figure { display: grid; grid-template-columns: 84px 1fr; align-items: center; }
+  .recap figcaption { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 8px 12px; font-size: .86rem; }
+  .recap figcaption span { white-space: normal; grid-column: 1; }
+  .recap figcaption small { grid-column: 1; }
+  .recap figcaption b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.3rem; }
+}

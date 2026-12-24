@@ -17,6 +17,11 @@
   let lastSent = "", sendTimer = 0;
   let busy = false;
   let fuseLen = 0, fuseSeed = 0, lastTick = 0, idleDrawn = false, beatPhase = 0, lastFrame = 0;
+  // The optional 3D table (table3d.js): off by default, a switch over the table turns it on (remembered).
+  let view = null, viewLoading = null, burnNow = { f: 0, heat: 0, lit: false };
+  const KEY3D = "ace-kaboom-3d";
+  const want3d = () => { try { return localStorage.getItem(KEY3D) === "1"; } catch { return false; } };
+  const canGL = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } })();
 
   // ---- Sound: a few of our own on top of AceFX ---------------------------------------------
   let actx = null;
@@ -96,6 +101,8 @@
     requestAnimationFrame(animate);
     if (!st || !fuseLen) return;
     const lit = st.phase === "lit";
+    if (lit) { const b = (now - litAt) / 1000; burnNow = { lit: true, f: Math.min(.94, (1 - Math.exp(-b / (13 + fuseSeed * 6))) * .96), heat: Math.min(1, b / 30) }; }
+    else burnNow = { lit: false, f: 0, heat: 0 };
     if (!lit && idleDrawn) { lastFrame = 0; return; }   // nothing moves until it's lit again: don't restyle every frame
     idleDrawn = !lit;
     const burned = lit ? (now - litAt) / 1000 : 0;
@@ -162,9 +169,7 @@
     }
     [...box.children].forEach((d, i) => {
       const p = s.seats[i];
-      const { x, y } = seatXY(i, n);
-      d.style.left = x + "%";
-      d.style.top = y + "%";
+      if (!view) { const { x, y } = seatXY(i, n); d.style.left = x + "%"; d.style.top = y + "%"; d.style.zIndex = ""; }
       d.querySelector(".kb-name").textContent = p.name + (i === s.mySeat ? " (you)" : "");
       d.querySelector(".kb-hearts").innerHTML = hearts(s.lives[i], s.maxLives);
       const meter = d.querySelector(".kb-meter");
@@ -396,7 +401,11 @@
     if (navigator.vibrate && seat === st.mySeat) navigator.vibrate([90, 40, 160]);
     // Where the bomb was: the blast centres there.
     const br = $("bomb").getBoundingClientRect();
-    const cx = br.left + br.width / 2, cy = br.top + br.height * .58;
+    // in 3D the blast happens on the table, so the card sits low in the view, out of its way
+    const ar = $("arena").getBoundingClientRect();
+    const at = view ? { x: ar.left + ar.width / 2, y: ar.top + ar.height * .74 } : null;
+    const cx = at ? at.x : br.left + br.width / 2, cy = at ? at.y : br.top + br.height * .58;
+    b.classList.toggle("k3", !!view);
     b.style.setProperty("--cx", cx + "px");
     b.style.setProperty("--cy", cy + "px");
     let bits = "";
@@ -417,7 +426,7 @@
     b.classList.remove("go");
     void b.offsetWidth;
     b.classList.add("go");
-    if (!still()) {
+    if (!still() && !view) {
       document.body.classList.remove("kb-shake");
       void document.body.offsetWidth;
       document.body.classList.add("kb-shake");
@@ -471,6 +480,44 @@
       ${awards.length ? `<div class="kb-awards">${awards.map(([t, seat, v]) => `<div><small>${t}</small><b>${esc(apiRef.seatName(seat))}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}`;
   }
 
+  // ---- The 3D table (optional) -------------------------------------------------------------------
+  function viewToggle() {
+    let t = $("viewToggle");
+    if (!t) {
+      t = document.createElement("button");
+      t.type = "button"; t.id = "viewToggle"; t.className = "kb-view-toggle";
+      t.addEventListener("click", () => {
+        try { localStorage.setItem(KEY3D, want3d() ? "0" : "1"); } catch { /* private mode: just this time */ }
+        if (st) render(st, apiRef);
+      });
+      $("arena").appendChild(t);
+    }
+    const on = want3d();
+    t.innerHTML = on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg><span>2D table</span>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5"/></svg><span>3D table</span>';
+    t.title = on ? "Back to the flat table" : "Sit round a 3D table (needs a graphics card that does WebGL)";
+    t.setAttribute("aria-pressed", on ? "true" : "false");
+    t.hidden = !canGL;
+  }
+  function sync3d(s) {
+    const on = canGL && want3d() && s.started;
+    if (!on) {
+      if (view) { view.unmount(); view = null; }
+      $("arena").classList.remove("k3");
+      return;
+    }
+    if (view || viewLoading) return;
+    viewLoading = import("./table3d.js?v=20261224d").then(m => {
+      if (!want3d() || !st || !st.started) return;
+      view = m.mount({ root: $("arena"), seatEl, burn: () => burnNow });
+      if (!view) { try { localStorage.setItem(KEY3D, "0"); } catch { /* ignore */ } return; }
+      $("arena").classList.add("k3");
+      try { if (localStorage.getItem("ace-kaboom-debug")) window.__k3 = view; } catch { /* no storage */ }
+      render(st, apiRef);
+    }).catch(e => { console.error(e); try { localStorage.setItem(KEY3D, "0"); } catch { /* ignore */ } viewToggle(); })
+      .finally(() => { viewLoading = null; });
+  }
+
   // ---- Main render -------------------------------------------------------------------------
   function render(s, api) {
     apiRef = api;
@@ -487,6 +534,8 @@
       });
     }
     document.body.classList.toggle("kb-live", !!(s.started && !s.over));
+    viewToggle();
+    sync3d(s);
     if (!s.started) {
       $("arena").classList.add("lobby");
       $("seats").innerHTML = ""; $("seats").dataset.n = "";
@@ -528,7 +577,8 @@
     renderEntry(s);
     renderRecent(s);
     renderResults(s);
-    if (isNew) showEvent(s, ev);
+    if (view) view.update(s);
+    if (isNew) { showEvent(s, ev); if (view) view.event(ev, s); }
     if (ev) lastEvent = ev.no;
     else if (lastEvent === null) lastEvent = 0;
 
