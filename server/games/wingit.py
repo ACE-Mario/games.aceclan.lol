@@ -157,6 +157,10 @@ class WingingIt(SeatedGame):
             s["scores"].setdefault(pid, 0)
             if s["queue"]:
                 s["queue"].append(pid)
+            if s["phase"] == "prep":          # still writing time: they write too, and get a talk like everyone else
+                s["entries"].setdefault(pid, {"titles": [], "lines": [], "safe": False})
+                self._log(s, f"{room.players[pid]['name']} joined. Write your titles and slides with everyone else.")
+                return
             self._log(s, f"{room.players[pid]['name']} joined the audience. Their talk comes at the end.")
 
     def _name(self, room, pid):
@@ -329,6 +333,12 @@ class WingingIt(SeatedGame):
                 and (p.get("role") == "player" or not p.get("bot"))]
 
     def _to_rate(self, room, s, now):
+        for o in s["talk"]["offer"]:          # a written text slide still on offer at the end can turn up in a later talk
+            if o["k"] == "line" and o.get("by"):
+                for ln in s["lines"]:
+                    if ln["text"] == o["text"] and ln["by"] == o["by"]:
+                        ln["used"] = False
+        s["talk"]["offer"] = []
         if self._raters(room, s):
             s["phase"] = "rate"
             s["until"] = now + RATE_SECONDS
@@ -355,7 +365,8 @@ class WingingIt(SeatedGame):
         t["res"] = {"talk": avg_t, "slides": avg_s, "nTalk": len(talk), "nSlides": len(slides), "reacts": reacts,
                     "presenterPts": p_pts, "assistantPts": a_pts}
         s["talks"].append({"presenter": t["presenter"], "assistant": t["assistant"], "title": t["title"]["text"],
-                           "slides": len(t["deck"]), "reacts": dict(t["reacts"]), **t["res"]})
+                           "slides": len(t["deck"]), "reacts": dict(t["reacts"]), "deck": list(t["deck"]),
+                           "ti": s["ti"], **t["res"]})
         what = f"{avg_t:.1f}/5 for the talk" if avg_t is not None else "no marks for the talk"
         self._log(s, f"{self._name(room, t['presenter'])}: {what}, {reacts} reaction{'s' if reacts != 1 else ''}.", "good")
         s["phase"] = "review"
@@ -367,7 +378,8 @@ class WingingIt(SeatedGame):
         top = s["scores"].get(ranked[0], 0) if ranked else 0
         winners = [p for p in ranked if s["scores"].get(p, 0) == top]
         s["winners"] = winners
-        names = " and ".join(self._name(room, p) for p in winners)
+        ns = [self._name(room, p) for p in winners]
+        names = ", ".join(ns[:-1]) + " and " + ns[-1] if len(ns) > 1 else "".join(ns)
         self.finish(s, winners[0] if winners else None,
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
 
@@ -479,8 +491,9 @@ class WingingIt(SeatedGame):
                     e["lines"].append(self._stock(s, "line"))
                 e["safe"] = True
                 return None
-            titles = [clean(x, MAX_TITLE) for x in (data.get("titles") or [])][:PER_TITLE]
-            lines = [clean(x, MAX_LINE) for x in (data.get("lines") or [])][:PER_LINE]
+            titles, lines = data.get("titles"), data.get("lines")
+            titles = [clean(x, MAX_TITLE) for x in (titles if isinstance(titles, list) else [])[:PER_TITLE] if isinstance(x, str)]
+            lines = [clean(x, MAX_LINE) for x in (lines if isinstance(lines, list) else [])[:PER_LINE] if isinstance(x, str)]
             titles, lines = [x for x in titles if x], [x for x in lines if x]
             if not titles and not lines:
                 return "Write something first (or press Fill the rest for me)."
@@ -642,5 +655,6 @@ class WingingIt(SeatedGame):
             out["talk"] = tv
         if ph == "done":
             out["talks"] = [{**x, "presenterName": self._name(room, x["presenter"]),
-                             "assistantName": self._name(room, x["assistant"])} for x in s["talks"]]
+                             "assistantName": self._name(room, x["assistant"]),
+                             "deck": [self._slide(room, d) for d in x.get("deck", [])]} for x in s["talks"]]
         return out

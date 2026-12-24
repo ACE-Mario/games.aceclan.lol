@@ -105,7 +105,8 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `wingit/`: ACE Winging It, improv slideshow game (own design, genre of improv presentation games): each player in turn
   gives a talk out loud on a title someone wrote, the next player (assistant) picks every next slide from three
   surprises (stock photo / text line / chart), the presenter presses Next and never sees it coming, the audience taps
-  reactions and scores talk + slides out of 5. Optional writing round (2 titles + 2 text slides each). `wingit.js`
+  reactions and scores talk + slides out of 5. Optional writing round (2 titles + 2 text slides each); end screen lets anyone
+  watch each talk's slides again (the talks' decks are kept in `talks`). `wingit.js`
   page (optional page voice = `../senseless/voice.js` with everyone in one room), `slides.txt` stock titles/lines/charts,
   photos borrowed from `../context/pictures/`. Server: `wingit.py` (reactions + voice set-up as `relay` live messages)
 - `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
@@ -117,7 +118,8 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   straight to the jury; bailiff baton (stun), cuffs (no hand actions), joey wand (turns someone into a joey);
   journalist's STOP THE PRESS! front page (headline + 3 drawn panels, becomes an exhibit); 3 paper balls each per case
   (stun); jury desk lights (count as votes if they don't vote) and signs they write/draw (camera cuts to them); jury
-  votes, judge gives verdict + sentence + star; roles rotate each case. `cases.json` (30 cases, format `CASES.md`, check
+  votes, judge gives verdict + sentence + star; roles rotate each case. Final screen = the court record: per case the
+  charge, jury vote, every exhibit (struck ones crossed out) and the Gazette front pages (`history[].papers`, only sent once it's over). `cases.json` (30 cases, format `CASES.md`, check
   `tools/check_cases.py`), `court.js` lobby + mounts `game.js` (renderer, cast, camera director, HUD, powers, moments,
   court voice), `room.js` the courtroom + `SPOTS`, `people.js` (Senseless characters dressed: wig/robe/suits/hats,
   faces, actions, signs, stars, cuffs, joey model, desk light), `sketch.js` (drawing pad for signs + front pages),
@@ -248,6 +250,8 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `playtest/preflight.py` + `playtest/round_bots.py`: bot test of every game in `GAMES` (join/watch, random moves,
   full bot games) on a temp copy of a commit. The PC's auto deploy runs it before restarting the games server; a
   failure holds the restart and goes to Jerry's Errors tab. Run it after changing any server game.
+- `playtest/party_monkey.js`: browser smoke test of any seated game page (3 browsers click random buttons; page errors +
+  screenshots; works at phone size too). Local server on 5050.
 
 ## Rules to keep
 
