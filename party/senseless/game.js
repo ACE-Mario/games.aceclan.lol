@@ -177,6 +177,7 @@ export function mount({ root, api }) {
   const P = { x: 0, z: 0, yaw: 0, pitch: -0.32, y: 0, tpN: null, falling: 0, moving: 0, quiet: false, stepT: 0, bumpT: 0, pushT: 0, pushHeld: 0,
     vx: 0, vz: 0, crouchOn: false, head: HEAD, bobT: 0, bobK: 0 };
   const people = new Map();              // id -> { av, x, z, yaw, tx, tz, tyaw, m, q, stepT, name, role }
+  let tagsHiddenUntil = 0;                // name tags off for a moment (the Level clear card)
   let sounds = null, voice = null, Signals = null;
   let lastEv = null;
   let started = false;                   // the "click to start" gate (audio + mic need a click)
@@ -568,7 +569,8 @@ export function mount({ root, api }) {
       if (o.role !== r) { o.role = r; o.av.setLook(lookFor(id, r)); }
       const tag = name + (ROLE[r] ? " · " + ROLE[r].name : "");
       if (o.tagText !== tag) { o.tagText = tag; o.av.setName(tag); }
-      o.av.tag.visible = role !== "blind" && id !== me;
+      o.tagOn = role !== "blind" && id !== me;
+      o.av.tag.visible = o.tagOn && performance.now() >= tagsHiddenUntil;
     }
   }
   let echoT = 0;
@@ -599,6 +601,7 @@ export function mount({ root, api }) {
       const more = (st.levelI ?? 0) + 1 < (st.levels || 0);
       const fallsNow = Object.values(st.falls || {}).reduce((a, b) => a + b, 0);
       if (intro) intro.dismiss();
+      tagsHiddenUntil = performance.now() + 6000;   // everyone is bunched on the exit: their name tags covered the Level clear card
       levelNames().then(nm => {
         if (!alive) return;
         const ids = Object.keys(nm), next = more ? nm[ids[(st.levelI ?? 0) + 1]] || "the next level" : null;
@@ -990,6 +993,9 @@ export function mount({ root, api }) {
     if (!alive) return;
     requestAnimationFrame(frame);
     const now = performance.now();
+    // a 120/144 Hz screen: skip the whole frame (movement, sounds, HUD), not only the drawing, between ~60 a second.
+    // lastT isn't moved on a skipped frame, so the next dt covers the gap.
+    if (now - lastT < 1000 / 62 - 1) return;
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     if (!world || !st.level) { if (!glLost) draw(); return; }
@@ -1002,6 +1008,7 @@ export function mount({ root, api }) {
       o.yaw += dy * Math.min(1, dt * 10);
       const moving = Math.hypot(o.tx - o.x, o.tz - o.z) > 0.03 || (o.m && performance.now() - (o.seen || 0) < 250);
       if (o.av) {
+        o.av.tag.visible = !!o.tagOn && now >= tagsHiddenUntil;
         o.av.group.position.set(o.x, 0, o.z);
         o.av.group.rotation.y = o.yaw + Math.PI;
         o.av.speaking = voice ? voice.levelOf(Object.keys(st.pos || {}).find(id => people.get(id) === o)) : 0;

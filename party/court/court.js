@@ -5,11 +5,13 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 let game = null, loading = null;
 
 const ROLES = [
-  ["judge", "Judge", "Runs the trial. Rules on objections, nods at good points (+1 to that lawyer), bangs the gavel, then gives the verdict and the sentence."],
-  ["prosecution", "Prosecution", "Wants the defendant found guilty. Plays evidence cards, calls witnesses, objects."],
+  ["judge", "Judge", "Runs the trial. Rules on objections, nods at good points (+1 to that lawyer), bonks anyone out of line (hold to charge a big one), calls Order! to mute every mic but theirs, then gives the verdict and the sentence."],
+  ["prosecution", "Prosecution", "Wants the defendant found guilty. Can write their own defendant and charge, plays evidence cards, calls witnesses, objects."],
   ["defence", "Defence", "Wants the defendant found not guilty. Same tools, the other side."],
   ["witness", "Witnesses", "Get a card: who you are, what you saw, and a secret agenda. Called to the stand, you make it up."],
-  ["jury", "Jury & gallery", "Anyone left over, and everyone watching. Vote guilty or not guilty before the judge decides."],
+  ["bailiff", "Bailiff", "5+ players. Keeps order: a baton that stuns and mutes, cuffs that keep hands on the desk, and a wand that turns someone into a joey."],
+  ["journalist", "Journalist", "6+ players. Once a case, prints a STOP THE PRESS! front page (a headline and three drawings) that fills every screen and becomes an exhibit."],
+  ["jury", "Jury & gallery", "Anyone left over, and everyone watching. Light your desk guilty or not guilty, hold up signs you write or draw, then vote before the judge decides."],
 ];
 
 function lobby(s, api) {
@@ -41,7 +43,7 @@ function lobby(s, api) {
       <li><b>Closings, then the verdict.</b> The jury votes, the judge decides and picks a sentence.</li>
     </ol>
     <div class="kc-roles">${ROLES.map(([id, n, t]) => `<article class="r-${id}"><h3>${n}</h3><p>${t}</p></article>`).join("")}</div>
-    <p class="kc-musts">Talk in your <b>Discord call</b> (or turn on court voice in the game). Bots fill empty seats; their lines pop up over them.</p>`;
+    <p class="kc-musts">Talk with your mic in the game's <b>court voice</b>: proximity chat, so you hear people louder the closer they sit. Everyone gets 3 paper balls a case: a hit stuns someone and mutes their mic for a moment. Bots fill empty seats; their lines pop up over them.</p>`;
 }
 
 function render(s, api) {
@@ -53,7 +55,7 @@ function render(s, api) {
     if (game) { game.update(s); return; }
     if (!loading) {
       $("play").innerHTML = `<div class="kc-loading"><b>Kangaroo Court</b><span>Setting up the courtroom…</span></div>`;
-      loading = import("./game.js?v=20261223c").then(m => {
+      loading = import("./game.js?v=20261223e").then(m => {
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);
       }).catch(e => {
@@ -92,7 +94,7 @@ AceRoom.start({
     <li><b>Objection!</b> While the other side has the floor you can object (2 per case). The judge rules: <b>sustained</b> strikes the exhibit and ends their turn (+1 and the objection back), <b>overruled</b> lets them carry on.</li>
     <li><b>Closings</b>, then the <b>jury</b> (witnesses, jurors and everyone watching) votes. The judge gives the verdict, picks a sentence and a Star of the trial.</li>
     <li><b>Points:</b> winning lawyer 3, each judge's nod 1, sustained objection 1, a witness whose secret side wins 2, jurors who call it 1, Star of the trial 2, the judge 2 for agreeing with the jury.</li>
-    <li>Keys: <b>F</b> case file, <b>O</b> objection (lawyers) or Order! (judge), <b>B</b> gavel, <b>N</b> good point, <b>1</b>/<b>2</b> sustain/overrule, <b>C</b> free camera, <b>V</b> mute mic.</li>
+    <li>Keys: <b>F</b> case file, <b>O</b> objection (lawyers) or Order! (judge), <b>B</b> gavel, <b>N</b> good point, <b>1</b>/<b>2</b> sustain/overrule, <b>C</b> free camera, <b>S</b> hold up a sign (jury and gallery), <b>P</b> paper ball, <b>K</b> bonk (judge), <b>1</b>/<b>2</b>/<b>3</b> baton/cuffs/wand (bailiff), <b>J</b> front page (journalist), <b>V</b> mute mic.</li>
   </ol>
   <p class="muted small">Cases and cards live in <code>party/court/cases.json</code>. Evidence pictures: <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (ISC).</p>`,
   canSkip: true,

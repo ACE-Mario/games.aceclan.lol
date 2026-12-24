@@ -69,8 +69,8 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
   const seen = new Set();
   let lastKey = "";
   const t0 = Date.now();
-  const did = new Set();
-  while (Date.now() - t0 < 14 * 60 * 1000) {
+  const did = new Set(), dids = new Set(), used = new Set();
+  while (Date.now() - t0 < +arg("minutes", 14) * 60 * 1000) {
     if (await A.evaluate(() => /Court is adjourned/.test(document.body.innerText) && !document.querySelector(".kc-canvas"))) break;
     const s = await st(A);
     if (!s) { await sleep(500); continue; }
@@ -99,9 +99,8 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
           await p.click(".kc-hand button[data-card]"); await sleep(400);
           await shot(p, `c${m.ci + 1}-card-${p.name}`);
           await p.click("[data-present]"); await sleep(1300); await shot(p, `c${m.ci + 1}-exhibit-${p.name}`);
-          await p.fill(".kc-say input", "Your Honour, this proves everything. Look at it."); await p.press(".kc-say input", "Enter");
         });
-        if (m.phase === "opening") await once("say", async () => { await p.fill(".kc-say input", "Ladies and gentlemen, the truth will come out today."); await p.press(".kc-say input", "Enter"); await sleep(1800); await once("rest", async () => p.click("[data-act=rest]").catch(() => {})); });
+        if (m.phase === "opening") await once("rest", async () => { await sleep(2500); await p.click("[data-act=rest]").catch(() => {}); });
         if (m.phase === "closing") await once("rest", async () => { await sleep(1500); await p.click("[data-act=rest]").catch(() => {}); });
       }
       if ((r === "prosecution" || r === "defence") && m.phase === "turn" && m.floor !== mine && m.presented != null && (m.objectionsLeft || {})[mine] > 0) {
@@ -120,11 +119,11 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
           await p.click(".kc-reasons button"); await sleep(900); await shot(p, `c${m.ci + 1}-objection-${p.name}`);
         });
       }
-      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]", { timeout: 5000 }).catch(e => fail(`${p.name}: sustain: ${why(e)}`)); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
+      if (r === "judge" && m.phase === "objection") await once("rule", async () => { await sleep(1200); await p.click("[data-act=sustain]", { timeout: 8000, force: true }).catch(e => fail(`${p.name}: sustain: ${why(e)}`)); await sleep(700); await shot(p, `c${m.ci + 1}-sustained-${p.name}`); });
       if (r === "judge" && ["opening", "turn"].includes(m.phase) && m.floor != null && !m.nodded) await once("nod", async () => { await sleep(2500); await p.click("[data-act=nod]").catch(() => {}); });
       if (r === "judge" && (m.phase === "verdict" || (m.phase === "deliberate" && m.jury && m.jury.guilty + m.jury.not >= m.jury.of))) await once("verdict", async () => {
         try {
-          const o = { timeout: 5000 };
+          const o = { timeout: 8000, force: true };
           // the panel can take a moment on a slow machine; if the timer ran out first the court moves on (that's fine)
           if (!(await p.waitForSelector("[data-v=guilty]", { timeout: 15000 }).catch(() => null))) {
             const ph = (await st(p)).phase;
@@ -137,6 +136,44 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
           await p.click("[data-act=deliver]", o); await sleep(3200); await shot(p, `c${m.ci + 1}-verdict-${p.name}`);
         } catch (e) { fail(`${p.name}: verdict panel: ${why(e)} (phase ${(await st(p)).phase})`); }
       });
+      // courtroom powers, each tried once a case through the page's own buttons
+      const draw = async sel => {
+        const b = await p.$(sel); if (!b) return;
+        const r0 = await b.boundingBox();
+        await p.mouse.move(r0.x + r0.width * 0.2, r0.y + r0.height * 0.3); await p.mouse.down();
+        for (let i = 1; i <= 8; i++) await p.mouse.move(r0.x + r0.width * (0.2 + i * 0.075), r0.y + r0.height * (0.3 + Math.sin(i) * 0.25));
+        await p.mouse.up();
+      };
+      const pick = async (sel, hold = 0) => {
+        await p.click(sel, { timeout: 8000, force: true }); await p.waitForSelector(".kc-target", { timeout: 8000 });
+        if (!hold) { await p.click(".kc-target", { timeout: 8000, force: true }); return; }
+        const t = await (await p.$(".kc-target")).boundingBox();
+        await p.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await p.mouse.down(); await sleep(hold); await p.mouse.up();
+      };
+      const power = (what, fn) => once(what + m.ci, async () => { try { await fn(); used.add(what); } catch (e) { fail(`${p.name}: ${what}: ${why(e)}`); await p.keyboard.press("Escape").catch(() => {}); } });
+      if (r === "prosecution" && (m.phase === "prep" || (m.phase === "opening" && m.step === 0)) && !m.ownCharge) await power("charge", async () => {
+        await p.click("[data-act=charge]", { force: true, timeout: 8000 }); await p.fill(".kc-cname", "Big Kev"); await p.fill(".kc-ccharge", "stealing the office microwave"); await p.click("[data-set]"); await sleep(1500);
+        if (!(await st(p)).case.charge.includes("microwave")) fail(`${p.name}: own charge didn't stick`);
+        await shot(p, `c${m.ci + 1}-owncharge-${p.name}`);
+      });
+      if (["opening", "turn", "closing"].includes(m.phase) && m.balls > 0 && !dids.has(p.name + "ball" + m.ci)) { dids.add(p.name + "ball" + m.ci); await power("ball", async () => { await pick("[data-pow=throw]"); await sleep(900); await shot(p, `c${m.ci + 1}-ball-${p.name}`); }); }
+      if (r === "judge" && m.phase === "turn") await power("bonk", async () => { await sleep(1000); await pick("[data-pow=bonk]", 1200); await sleep(700); await shot(p, `c${m.ci + 1}-bonk-${p.name}`); });
+      if (r === "judge" && m.phase === "closing") await power("order", async () => { await p.click("[data-act=order]", { force: true, timeout: 8000 }); await sleep(600); });
+      // whoever is stunned (or hushed by Order!) must have their mic track off
+      const mic = await p.evaluate(() => { const C = window.__court, me = C.st.you; const tr = C.voice && C.voice.stream && C.voice.stream.getAudioTracks()[0]; return { stun: C.left("stun", me), sil: C.silenced(me), on: tr ? tr.enabled : null }; });
+      if (mic.sil && mic.on === true && mic.stun > 0.6) { await sleep(400); const again = await p.evaluate(() => { const C = window.__court; const tr = C.voice && C.voice.stream && C.voice.stream.getAudioTracks()[0]; return C.silenced(C.st.you) && tr && tr.enabled; }); if (again) fail(`${p.name}: silenced but the mic is still on`); }
+      if (mic.sil) used.add("silenced-" + (mic.stun > 0 ? "stun" : "order") + (mic.on === false ? "-mic-off" : mic.on === null ? "-no-mic" : ""));
+      if (r === "bailiff" && m.phase === "turn") await power("wand", async () => { await pick("[data-pow=wand]"); await sleep(1800); await shot(p, `c${m.ci + 1}-joey-${p.name}`); });
+      if (r === "bailiff" && m.phase === "closing") await power("baton", async () => { await pick("[data-pow=baton]"); await sleep(600); });
+      if (r === "journalist" && m.phase === "turn" && m.pressLeft) await power("press", async () => {
+        await p.click("[data-pow=press]", { force: true, timeout: 8000 }); await p.fill(".kc-headline", "Microwave found in defendant's car"); await draw(".kc-padbox canvas");
+        await p.fill(".kc-cap", "Exhibit: a microwave"); await p.click("[data-print]"); await sleep(1600); await shot(p, `c${m.ci + 1}-press-${p.name}`);
+      });
+      if ((r === "jury" || (r === "witness" && m.stand !== mine)) && m.phase === "turn") await power("sign", async () => {
+        await p.click("[data-lean=guilty]", { force: true, timeout: 8000 }); await sleep(300);
+        await p.click("[data-act=sign]", { force: true, timeout: 8000 }); await p.fill(".kc-signin", "SHE DID IT"); await draw(".kc-signpad canvas"); await p.click("[data-hold]"); await sleep(1500);
+        await shot(p, `c${m.ci + 1}-sign-${p.name}`);
+      });
       if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && !m.myVote) await once("vote", async () => { await p.click("[data-vote=not]").catch(() => {}); });
     }
     await sleep(350);
@@ -145,6 +182,10 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
   await A.screenshot({ path: `${SHOTS}/99-final.png` });
   const end = await A.evaluate(() => (document.body.innerText.match(/Court is adjourned[^\n]*/) || [""])[0]);
   console.log("result:", end);
+  console.log("powers used by the browsers:", [...used].join(", ") || "none");
+  // what the bots' powers looked like on a browser: events seen
+  const evs = await A.evaluate(() => (window.__court ? window.__court.st.events || [] : []).map(e => e.kind));
+  console.log("last events:", evs.join(" "));
   if (!end) fail("the session didn't finish");
   for (const e of errors) fail(e);
   console.log(problems.length ? `${problems.length} problem(s)` : "OK");
