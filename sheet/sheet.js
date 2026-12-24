@@ -224,7 +224,7 @@
   }
 
   async function ddbImport() {
-    const u = prompt("Paste your D&D Beyond character link (the character must be set to Public on D&D Beyond).");
+    const u = await aceAsk.text("Paste your D&D Beyond character link (the character must be set to Public on D&D Beyond).", "", { ok: "Get it" });
     if (!u || !u.trim()) return;
     toast("Getting the character from D&amp;D Beyond…", 8000);
     let r;

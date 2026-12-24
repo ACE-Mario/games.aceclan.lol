@@ -1624,7 +1624,10 @@ document.body.classList.toggle("touch", mobile);
 (async () => {
   try {
     await loadAreas();
-    await enterArea(S.start);
+    // ?room=<id> lands straight in that room (Tabletop's "Walk in 3D" opens ?room=dungeon); anything else: the start room
+    const want = new URLSearchParams(location.search).get("room");
+    if (want && S.areas.has(want)) await enterArea(want);
+    if (!S.area) await enterArea(S.start);
   } catch (e) {
     console.error(e);
     $("boot").querySelector("p").textContent = "The hangout couldn't load. Reload the page to try again.";
