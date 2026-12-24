@@ -11,7 +11,9 @@ export const HEAR_DISTANCE = 16;
 
 export class Voice {
   /** role: my role; roleOf(id) -> role of another player; signal(to, data); occlusion(x1,z1,x2,z2) -> {gain, cutoff} */
-  constructor({ myId, role, roleOf, signal, occlusion }) {
+  /** everyone: true = no fading with distance (a whole room hears each other; only the stereo side follows the avatar) */
+  constructor({ myId, role, roleOf, signal, occlusion, everyone = false }) {
+    this.everyone = everyone;
     this.myId = myId;
     this.role = role;
     this.roleOf = roleOf;
@@ -71,6 +73,13 @@ export class Voice {
     if (this.stream) this.stream.getAudioTracks().forEach(t => { t.enabled = !m && this.canTalk; });
   }
 
+  /** Just switched voice on: tell everyone already here, so they (re)connect to us. Offers sent to us while our voice
+   *  was off were dropped, so the lower id of each pair calls again (the higher one asks it to with "back"). */
+  hello(ids) {
+    if (!this.on) return;
+    for (const id of ids) if (id !== this.myId) this.signal(id, { hi: 1 });
+  }
+
   sync(ids) {
     if (!this.on) return;
     const want = new Set(ids);
@@ -104,6 +113,12 @@ export class Voice {
 
   async onSignal(from, d) {
     if (!this.on || !d) return;
+    if (d.hi || d.back) {
+      this.drop(from);
+      if (this.myId < from) this.call(from).catch(e => { console.warn("Senseless voice: call", e); this.drop(from); });
+      else if (d.hi) this.signal(from, { back: 1 });
+      return;
+    }
     try {
       if (d.sdp) {
         if (d.sdp.type === "offer") {
@@ -150,7 +165,8 @@ export class Voice {
     p.lp = ctx.createBiquadFilter();
     p.lp.type = "lowpass";
     p.lp.frequency.value = 18000;
-    p.panner = new PannerNode(ctx, { panningModel: "HRTF", distanceModel: "linear", refDistance: 2, maxDistance: HEAR_DISTANCE, rolloffFactor: 1 });
+    p.panner = new PannerNode(ctx, this.everyone ? { panningModel: "equalpower", distanceModel: "inverse", refDistance: 1, rolloffFactor: 0 } :
+      { panningModel: "HRTF", distanceModel: "linear", refDistance: 2, maxDistance: HEAR_DISTANCE, rolloffFactor: 1 });
     p.src.connect(p.analyser);
     p.src.connect(p.gain).connect(p.lp).connect(p.panner).connect(this.out);
     p.id = id;
