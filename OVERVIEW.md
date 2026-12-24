@@ -44,7 +44,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `cards-and-boards/table3d/` | Optional 3D table for landlord/snakes/crown/dice: `hook.js` (3D/2D switch, localStorage `ace-3d-<game>`, passes the AceRoom render state on, lazy-loads three.js), `table3d.js` engine (court bake, propkit, Hangout block people as counters, dice that land on the server's value, orbit cam), one adapter per game (`<game>.js`) |
 | `shared/board.js`, `board.css`, `day.js` | Daily-game clan leaderboard (scores kept by the RIOT API) and the shared daily puzzle number |
 | `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, `AceDaily.countdown(el)` (ticking "next puzzle in"), daily frame CSS. Runs save the answers/rounds/puzzle they started with, so a patch mid-day can't change them |
-| `shared/shelves.js` | Category tabs on the home page and Discord picker |
+| `shared/shelves.js` | Game finder on the home page and Discord picker: category tabs, search (`/` key), "How many of you?" filter read from each card's first tag (player count, e.g. "2–16 players"; keep that tag first), "Played lately" chips (localStorage `ace-recent`) |
 | `shared/errors.js` | Sends page crashes to Jerry's Errors tab (server side: `server/error_report.py`) |
 | `shared/discord-start.js`, `discord-game.js`, `discord-hello.js` | Discord Activity plumbing: routes ACEdle vs ACE Games, proxy paths, Games button |
 | `shared/vendor/` | Bundled libs (three.js build, Socket.IO, Discord SDK, hls.js); pages in Discord can't load other sites |
