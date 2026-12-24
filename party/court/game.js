@@ -213,6 +213,30 @@ export function mount({ root, api }) {
       o.av.tag.visible = !!o.name && near > 5 && (cam.mode === "free" || TAG_SHOTS.has(cam.kind));
       if (o.av.bubble) o.av.bubble.visible = near > 4.2;
     }
+    declutterTags();
+  }
+  /** Name tags that would sit on top of each other on screen (the judge, the defendant and the defence line up in the
+   *  gallery shot): the nearer one wins, the one behind it hides until the camera moves. */
+  const tagAt = new THREE.Vector3();
+  function declutterTags() {
+    const list = [];
+    const k = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    for (const o of people.values()) {
+      const t = o.av.tag;
+      if (!t.visible) continue;
+      t.getWorldPosition(tagAt);
+      const d = tagAt.distanceTo(camera.position);
+      tagAt.project(camera);
+      if (tagAt.z > 1) continue;
+      const h = (t.scale.y * k) / d, w = (t.scale.x * k) / d;
+      list.push({ t, d, x: (tagAt.x + 1) / 2 * innerWidth, y: (1 - tagAt.y) / 2 * innerHeight, w: w * 0.9, h: h * 0.8 });
+    }
+    list.sort((a, b) => a.d - b.d);
+    const kept = [];
+    for (const a of list) {
+      if (kept.some(b => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2)) a.t.visible = false;
+      else kept.push(a);
+    }
   }
   const TAG_SHOTS = new Set(["wide", "wideLow", "gallery", "lecternWide"]);
   const distToCam = p => Math.hypot(p[0] - camera.position.x, p[2] - camera.position.z);
@@ -288,7 +312,7 @@ export function mount({ root, api }) {
       case "judge": return { pos: V(0, 2.55, -3.7), look: V(0, 2.35, -8.2), fov: 42, drift: 0.2 };
       case "judgeLow": return { pos: V(0.6, 1.5, -5.2), look: V(0, 2.5, -8.2), fov: 45, drift: 0.15 };
       case "lectern": return { pos: V(0.85, 1.95, -5.45), look: V(0, 1.5, -2.8), fov: 42, drift: 0.12 };
-      case "lecternWide": return { pos: V(-3.2, 2.6, -5.0), look: V(0.4, 1.3, -2.6), fov: 50, drift: 0.2 };
+      case "lecternWide": return { pos: V(-1.9, 2.85, -5.4), look: V(0.4, 1.3, -2.6), fov: 50, drift: 0.2 };   // clear of the witness stand and the bailiff
       case "witness": return { pos: V(0.8, 2.2, -4.2), look: V(-4.3, 1.45, -6.3), fov: 34, drift: 0.1 };
       case "jury": return { pos: V(3.2, 2.0, -2.9), look: V(7.6, 1.2, -3.6), fov: 46, drift: 0.2 };
       case "board": return { pos: V(3.2, 2.5, -6.1), look: V(5.6, 2.8, -9.7), fov: 42, drift: 0.05 };
@@ -350,11 +374,24 @@ export function mount({ root, api }) {
     return gap;
   }
   /** A fixed shot that something has wandered into: lift the camera, else go wide. */
+  /** Someone (not the subject) whose head is within a metre and a half of the lens and in front of it: they'd fill a
+   *  corner of the frame, a big blurry shoulder. */
+  function crowded(pos, look, subject) {
+    const fx = look.x - pos.x, fz = look.z - pos.z, fl = Math.hypot(fx, fz) || 1;
+    for (const o of people.values()) {
+      if (o === subject || !o.pos || !o.av.group.visible) continue;
+      const at = o.path.length ? o.path[o.path.length - 1] : o.pos;
+      const dx = at[0] - pos.x, dz = at[2] - pos.z, d = Math.hypot(dx, dz);
+      const head = at[1] + (o.av.seated ? 1.25 : 1.6);
+      if (d < 1.5 && (dx * fx + dz * fz) / (fl * (d || 1)) > 0.25 && head > pos.y - 1.6) return true;
+    }
+    return false;
+  }
   function unblock(s, kind) {
     // only the near half of the way matters: that's where someone fills the screen (and the far end is the subject)
-    if (kind === "wide" || clearView(s.pos, s.look, null, 0.5)) return s;
+    if (kind === "wide" || (clearView(s.pos, s.look, null, 0.5) && !crowded(s.pos, s.look))) return s;
     const up = { ...s, pos: s.pos.clone().add(V(0, 0.7, 0)) };
-    if (clearView(up.pos, up.look, null, 0.5)) return up;
+    if (clearView(up.pos, up.look, null, 0.5) && !crowded(up.pos, up.look)) return up;
     return kind === "wideLow" ? shotAt("wide") : unblock(shotAt("wideLow"), "wideLow");
   }
   function cut(kind, who, secs = 4, smooth = false) {
@@ -524,14 +561,24 @@ export function mount({ root, api }) {
 
   // ---- Bottom: the controls for my role ---------------------------------------------------------------------------------------
   let bottomKey = "";
+  let handOpen = null, handStep = "";     // null = the hand follows the game (out on your turn); true/false = you opened or closed it
   function drawBottom() {
     const s = st, r = role(), ph = s.phase, seat = mySeat();
-    const key = JSON.stringify([r, ph, s.ci, s.step, s.floor, s.presented, s.stand, (s.hand || []).map(c => c.id), s.blanks, s.objectionsLeft, s.nodded, s.nods,
-      s.myVote, s.jury, !!s.objection, s.verdict && s.verdict.guilty, (s.seats || []).length, s.ownCharge, s.pressLeft, Object.keys(s.witnesses || {}).length]);
-    if (key === bottomKey) return;
+    const stepKey = `${s.ci}/${ph}/${s.step}/${s.floor}`;
+    if (stepKey !== handStep) { handStep = stepKey; handOpen = null; }
+    // the judge's verdict panel isn't rebuilt as the jury's votes come in (that would drop the sentence they're typing)
+    const judging = r === "judge" && (ph === "deliberate" || ph === "verdict");
+    const key = JSON.stringify([r, judging ? "v" : ph, s.ci, s.step, s.floor, s.presented, s.stand, (s.hand || []).map(c => c.id), s.blanks, s.objectionsLeft, s.nodded, s.nods,
+      s.myVote, judging ? null : s.jury, !!s.objection, s.verdict && s.verdict.guilty, (s.seats || []).length, s.ownCharge, s.pressLeft, Object.keys(s.witnesses || {}).length, handOpen]);
+    if (key === bottomKey) {
+      const head = judging && hud.bottom.querySelector(".kc-vhead span");
+      if (head) head.textContent = juryLine(s);
+      return;
+    }
     bottomKey = key;
     let html = "";
     const lawyer = r === "prosecution" || r === "defence";
+
     const live = ["opening", "turn", "closing"].includes(ph);
     if (r === "prosecution" && (ph === "intro" || ph === "prep" || (ph === "opening" && s.step === 0))) {
       html += `<div class="kc-acts kc-chargerow"><button type="button" class="btn primary" data-act="charge">${iconSvg("file-text", 16)} ${s.ownCharge ? "Rewrite" : "Write"} the charge</button><span class="kc-note">Make up your own defendant and crime, or keep the case's.</span></div>`;
@@ -542,10 +589,17 @@ export function mount({ root, api }) {
       const objLeft = (s.objectionsLeft || {})[seat] ?? 0;
       const theirs = live && s.floor != null && s.floor !== seat;
       const wits = Object.entries(s.witnesses || {});
-      html += `<div class="kc-hand">${(s.hand || []).map(c => cardHtml(c, { size: "sm", button: true, side: r, cls: canPresent ? "can" : "" })).join("")}
+      // The hand is out when it's needed (prep, your turn to present) and tucked away the rest of the time, so the
+      // cards don't cover the court while someone else talks. The Evidence button (E) gets it out any time.
+      const nCards = (s.hand || []).length + (s.blanks > 0 ? 1 : 0);
+      const wanted = ph === "intro" || ph === "prep" || canPresent;
+      const out = nCards > 0 && (handOpen === null ? wanted : handOpen) && !["deliberate", "verdict", "ruling"].includes(ph);
+      if (out) html += `<div class="kc-hand${nCards > 6 ? " many" : ""}">${(s.hand || []).map(c => cardHtml(c, { size: "sm", button: true, side: r, cls: canPresent ? "can" : "" })).join("")}
         ${s.blanks > 0 && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="kc-card sm blank" data-write="1"><span class="kc-card-pic">${iconSvg("pencil", 32)}</span><b class="kc-card-title">Write your own evidence</b><span class="kc-card-note">One blank card</span></button>` : ""}
-      </div>
-      <div class="kc-acts">
+      </div>`;
+      const handBtn = nCards > 0 && !wanted ? `<button type="button" class="btn kc-handbtn${out ? " on" : ""}" data-act="hand" title="${out ? "Put your cards away" : "Look at your cards"}">${iconSvg("file-text", 16)} ${out ? "Hide" : "Evidence"} <b>${(s.hand || []).length}</b> <kbd>E</kbd></button>` : "";
+      html += `
+      <div class="kc-acts">${handBtn}
         ${myF ? `${ph === "turn" ? `<span class="kc-note">${s.presented == null ? "Pick a card to present it." : "Exhibit in. Argue for it!"}</span>` : `<span class="kc-note">${ph === "opening" ? "Tell the court your story. Out loud!" : "Wrap it up. Why should they decide your way?"}</span>`}
           ${ph === "turn" && wits.length ? `<div class="kc-callwrap"><button type="button" class="btn" data-act="callmenu">${iconSvg("users", 16)} Call a witness</button>
             <div class="kc-callmenu" hidden>${wits.map(([k, w]) => `<button type="button" data-call="${k}"${+k === s.stand ? " disabled" : ""}><b>${esc(w.name)}</b><small>${esc(w.who)} · ${esc(name(+k))}</small></button>`).join("")}</div></div>` : ""}
@@ -593,13 +647,20 @@ export function mount({ root, api }) {
   const canSign = () => SIGN_PHASES.includes(st.phase) && (role() === "jury" || (role() === "witness" && st.stand !== mySeat()) || (mySeat() == null && !st.spectatingBot));
   const signBtn = `<button type="button" class="btn kc-signbtn" data-act="sign">${iconSvg("message-square", 16)} Hold up a sign <kbd>S</kbd></button>`;
   let verdictPick = { guilty: null, pick: null, own: "", star: null };
+  function toggleHand() {
+    const ph = st.phase, wanted = ph === "intro" || ph === "prep" || (myFloor() && ph === "turn" && st.presented == null);
+    handOpen = !(handOpen === null ? wanted : handOpen);
+    bottomKey = "";
+    drawBottom();
+    play("click");
+  }
+  const juryLine = s => { const j = s.jury || { guilty: 0, not: 0, of: 0 }; return `Jury: ${j.guilty} guilty · ${j.not} not guilty${s.phase === "deliberate" ? ` · still voting (${j.guilty + j.not} of ${j.of})` : ""}`; };
   function verdictPanel(s) {
     if (verdictPick.ci !== s.ci) verdictPick = { ci: s.ci, guilty: null, pick: null, own: "", star: null };
-    const j = s.jury || { guilty: 0, not: 0, of: 0 };
     const v = verdictPick;
     const others = (s.seats || []).map((x, i) => [x, i]).filter(([, i]) => s.roles[i] !== "judge");
     return `<div class="kc-verdict">
-      <div class="kc-vhead"><b>Your verdict</b><span>Jury: ${j.guilty} guilty · ${j.not} not guilty${s.phase === "deliberate" ? ` · still voting (${j.guilty + j.not} of ${j.of})` : ""}</span></div>
+      <div class="kc-vhead"><b>Your verdict</b><span>${juryLine(s)}</span></div>
       <div class="kc-rulebtns"><button type="button" class="kc-big bad${v.guilty === true ? " on" : ""}" data-v="guilty">Guilty</button><button type="button" class="kc-big good${v.guilty === false ? " on" : ""}" data-v="not">Not guilty</button></div>
       ${v.guilty ? `<div class="kc-sents">${(s.sentences || []).map((t, i) => `<button type="button" class="kc-sent${v.pick === i ? " on" : ""}" data-sent="${i}">${esc(t)}</button>`).join("")}
         <input class="kc-own" maxlength="100" placeholder="…or write your own sentence" value="${esc(v.own)}"></div>` : ""}
@@ -620,6 +681,7 @@ export function mount({ root, api }) {
     if (b.dataset.v) { verdictPick.guilty = b.dataset.v === "guilty"; bottomKey = ""; drawBottom(); return; }
     if (b.dataset.sent) { verdictPick.pick = +b.dataset.sent; verdictPick.own = ""; bottomKey = ""; drawBottom(); return; }
     const a = b.dataset.act;
+    if (a === "hand") { toggleHand(); return; }
     if (a === "callmenu") { const m = hud.bottom.querySelector(".kc-callmenu"); m.hidden = !m.hidden; return; }
     if (a === "dismiss") api.send("dismiss");
     if (a === "rest") api.send("rest");
@@ -1162,6 +1224,7 @@ export function mount({ root, api }) {
     if (e.key === "Escape") { hud.drawer.hidden = true; return; }
     if (k === "f") openCaseFile();
     else if (k === "c") setCam(cam.mode === "auto" ? "free" : "auto");
+    else if (k === "e" && hud.bottom.querySelector("[data-act=hand]")) toggleHand();
     else if (k === "v" && voice) toggleMute();
     else if (k === "s" && canSign()) openSign();
     else if (k === "p" && canThrow()) usePower("throw");
