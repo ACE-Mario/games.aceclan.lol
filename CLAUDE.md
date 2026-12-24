@@ -100,6 +100,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
   (three real browsers play the run)
+- `wingit/`: ACE Winging It, improv slideshow game (own design, genre of improv presentation games): each player in turn
+  gives a talk out loud on a title someone wrote, the next player (assistant) picks every next slide from three
+  surprises (stock photo / text line / chart), the presenter presses Next and never sees it coming, the audience taps
+  reactions and scores talk + slides out of 5. Optional writing round (2 titles + 2 text slides each). `wingit.js`
+  page (optional page voice = `../senseless/voice.js` with everyone in one room), `slides.txt` stock titles/lines/charts,
+  photos borrowed from `../context/pictures/`. Server: `wingit.py` (reactions + voice set-up as `relay` live messages)
 - `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
   borrowed names/art): judge, prosecution, defence, witnesses (secret agendas), bailiff (5+ players), journalist (6+)
   and jury. Everyone talks in the in-game court voice (Senseless `voice.js` proximity WebRTC, on by default; no text
