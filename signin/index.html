@@ -60,6 +60,7 @@
       const state = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
       ss.set("ace-signin-state", state);
       ss.set("ace-signin-back", safeBack(q.get("back")));
+      ss.set("ace-signin-admin", q.get("admin") ? "1" : "");   // signing in for games.aceclan.lol/admin
       location.replace("https://discord.com/oauth2/authorize?" + new URLSearchParams({
         client_id: d.client_id, response_type: "code", scope: "identify", redirect_uri: redirect, state, prompt: "none" }));
     } catch (e) {
@@ -75,7 +76,7 @@
   try {
     const r = await fetch(AceLive.SERVER + "/api/discord/web-signin", {
       method: "POST", headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ code: q.get("code"), redirect, playerId: AceLive.playerId() }) });
+      body: JSON.stringify({ code: q.get("code"), redirect, playerId: AceLive.playerId(), admin: ss.get("ace-signin-admin") === "1" }) });
     const d = await r.json().catch(() => ({ error: `The games server answered ${r.status}.` }));
     if (!r.ok || d.error) throw new Error(d.error || "Sign-in failed.");
     AceLive.store.set("ace-player", d.playerId);
@@ -83,6 +84,13 @@
     if (d.ticket) AceLive.store.set("ace-discord-ticket", d.ticket);   // proof of who you are, e.g. for your cinema OBS key
     AceLive.setName(d.user.name);
     const back = safeBack(ss.get("ace-signin-back"));
+    if (ss.get("ace-signin-admin") === "1") {        // the admin page: its token lives in this tab only, never in localStorage
+      ss.set("ace-signin-admin", "");
+      ss.set("ace-admin-token", d.adminToken || "");
+      ss.set("ace-admin-denied", d.adminToken ? "" : d.user.name);
+      location.replace(back);
+      return;
+    }
     const pic = d.user.avatar ? `<img src="https://cdn.discordapp.com/avatars/${esc(d.user.id)}/${esc(d.user.avatar)}.png?size=128" alt="">` : "";
     card.innerHTML = `<div class="who">${pic}<h1 style="margin:0">Hi ${esc(d.user.name)}</h1></div>
       <p>You're signed in. You're the same player here as in Discord, with one casino wallet${d.merged ? ` (the ${"$" + d.merged.toLocaleString("en-GB")} from this browser moved into it)` : ""}.</p>
