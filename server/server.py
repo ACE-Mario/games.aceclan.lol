@@ -886,13 +886,14 @@ wallet.on_change(casino_refresh)
 
 
 def casino_escrow():
-    """Everyone's money out on the casino tables right now (called holding `lock`): saved with the wallets, so a
-    restart mid-hand hands it back."""
+    """Everyone's money out on the casino tables right now, {player id: {table type: amount}} (called holding
+    `lock`): saved with the wallets, so a restart mid-hand hands it back."""
     out = {}
     for room in rooms.values():
         if getattr(room.game, "casino", False):
             for pid, amount in room.game.on_table(room.state).items():
-                out[pid] = out.get(pid, 0) + amount
+                per = out.setdefault(pid, {})
+                per[room.game.id] = per.get(room.game.id, 0) + amount
     return out
 
 

@@ -173,7 +173,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   (Forgotten Realms chapters, run on the PC). It's a visual aid for D&D, not a video game: no rule enforcement.
 
 Most room games (everything with seats: poker, trivia, the game shows, party games...) build on `server/games/base.py`
-(`SeatedGame`: lobby, seats, Leader tools, bots via `bot_move`) and `shared/room.js` on the page.
+(`SeatedGame`: lobby, seats, Leader tools, bots via `bot_move`) and `shared/room.js` on the page. Games with
+`stand_in = True` (poker, canasta, snakes, crown, dice, landlord) get the "away" option: the house plays the turn of
+someone idle or gone (`stand_in_move`, poker only checks/folds, Landlord never buys), countdown in room.js `houseClock`.
 
 ## Hangout (`hangout/`): shared 3D lobby
 
@@ -243,7 +245,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
 - `requirements.txt`: Python deps.
 - `playtest/preflight.py` + `playtest/round_bots.py`: bot test of every game in `GAMES` (join/watch, random moves,
-  full bot games) on a temp copy of a commit. The PC's auto deploy runs it before restarting the games server; a
+  full bot games, away round for stand-in games) on a temp copy of a commit. The PC's auto deploy runs it before restarting the games server; a
   failure holds the restart and goes to Jerry's Errors tab. Run it after changing any server game.
 
 ## Rules to keep

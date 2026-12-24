@@ -66,6 +66,7 @@ class Canasta(SeatedGame):
     max_players = 4
     teams = {"A": "Team A", "B": "Team B"}
     bots = True
+    stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat: 4 players play in two teams of 2; 2 or 3 play for themselves."
     options = {
         "target": [("5000", "First to 5,000"), ("2500", "First to 2,500"), ("1500", "First to 1,500")],

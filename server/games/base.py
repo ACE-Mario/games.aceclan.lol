@@ -13,6 +13,9 @@ A game subclasses SeatedGame and fills in:
     play(room, s, seat, action, data)   one move by the player in `seat`; return an error or None
     game_view(room, s, seat)            what that seat may see (seat is None for watchers)
     skip(room, s)   optional: the leader's "Skip turn" for someone who has gone away
+    stand_in = True optional: turn-based games with bots. Adds the "away" option: when the player whose turn it is
+                    does nothing for that long (or has left the room), the house plays their turn for them with the
+                    bot's move (or stand_in_move, for games where the bot's move would spend their money).
 """
 import random
 import string
@@ -20,6 +23,9 @@ import time
 
 BOT_DELAY = 1.2           # seconds a bot waits before each move, so people can follow along
 DROP_GRACE = 20           # seconds someone who dropped out (a reload, Discord reopening) still counts as here
+AWAY_GONE = 15            # stand-in games: seconds after DROP_GRACE before the house plays for someone who left
+AWAY_CHOICES = [("120", "Away? The house plays after 2 min"), ("60", "After 1 minute"), ("300", "After 5 minutes"),
+                ("off", "Always wait for everyone")]
 
 
 class SeatedGame:
@@ -32,6 +38,7 @@ class SeatedGame:
     spectate = True       # people can watch a game live without a seat (server.py seat_player); they see what someone without a seat sees
     bots = False          # True: the leader can add computer players (the game writes bot_move)
     bot_fill = 4          # "Fill with bots" tops the seats up to this many (at least min_players)
+    stand_in = False      # True: the house plays an away player's turn (adds the "away" option; see the top)
     options = {}
     multi = ()
     lobby_text = "Take a seat, then the leader starts the game."
@@ -46,7 +53,7 @@ class SeatedGame:
         options = options if isinstance(options, dict) else {}       # a page (or a bad client) sent something odd
         old = old if isinstance(old, dict) else None
         out = {}
-        for key, choices in self.options.items():
+        for key, choices in self.all_options().items():
             allowed = [str(v) for v, _ in choices]
             if key in self.multi:
                 out[key] = self._clean_multi(allowed, (options or {}).get(key), (old or {}).get(key))
@@ -59,6 +66,10 @@ class SeatedGame:
             else:
                 out[key] = allowed[0]
         return out
+
+    def all_options(self):
+        """The game's own options, plus "away" for stand-in games."""
+        return {**self.options, "away": AWAY_CHOICES} if self.stand_in else self.options
 
     @staticmethod
     def _clean_multi(allowed, want, old):
@@ -137,6 +148,9 @@ class SeatedGame:
         me = room.players[pid]
         name = me["name"]
         leader = room.is_host(pid)
+
+        if self.stand_in and action not in ("seat", "start", "new_game") and pid in s.get("seats", ()):
+            s["acted_at"] = time.time()            # someone at the table did something: they're not away
 
         if action == "seat":
             if self.in_game(s) and not self.late_join:
@@ -294,7 +308,7 @@ class SeatedGame:
 
     # ---- Bots ----------------------------------------------------------------------------
     def is_bot(self, room, pid):
-        return bool(room.players.get(pid, {}).get("bot"))
+        return bool(room.players.get(pid, {}).get("bot")) or (pid is not None and pid == getattr(room, "_standing_in", None))
 
     def fill_target(self, room):
         """How many seats "Fill with bots" fills up to."""
@@ -397,7 +411,7 @@ class SeatedGame:
         seat = self.bot_seat(room, s)
         if seat is None:
             s.pop("bot_key", None)
-            return False
+            return self._stand_in_tick(room, s, now)
         key = [seat, s.get("phase"), len(s["log"]), s["log"][-1]["text"] if s["log"] else ""]
         if s.get("bot_key") != key:
             s["bot_key"] = key
@@ -414,6 +428,67 @@ class SeatedGame:
 
     def bot_move(self, room, s, seat):
         return "This game has no bots."
+
+    # ---- Away players (stand_in games) ---------------------------------------------------------
+    def stand_in_move(self, room, s, seat):
+        """The house's move for an away player: the bot's move unless a game says otherwise."""
+        return self.bot_move(room, s, seat)
+
+    def _away_seat(self, room, s):
+        """The seat of the person (not a bot) a bot would be moving for now, if it were a bot: their turn."""
+        turn = s.get("turn")
+        if not isinstance(turn, int) or not 0 <= turn < len(s["seats"]):
+            return None
+        pid = s["seats"][turn]
+        if not pid or self.is_bot(room, pid) or pid not in room.players:
+            return None
+        room._standing_in = pid
+        try:
+            seat = self.bot_seat(room, s)
+        finally:
+            room._standing_in = None
+        return seat if seat == turn else None
+
+    def _stand_in_tick(self, room, s, now):
+        limit = str(s["options"].get("away", "off")) if self.stand_in else "off"
+        seat = self._away_seat(room, s) if limit != "off" else None
+        if seat is None:
+            s.pop("away_key", None)
+            s.pop("away_at", None)
+            return False
+        pid = s["seats"][seat]
+        key = [seat, s.get("phase"), len(s["log"]), s["log"][-1]["text"] if s["log"] else "", s.get("acted_at")]
+        sub = s.get("away_for")                      # the house is already playing this turn for them
+        if sub and (sub[0] != seat or sub[1] != s.get("acted_at")):
+            s.pop("away_for", None)                  # someone else's go now, or they came back and did something
+            sub = None
+        if s.get("away_key") != key:                 # their go just started, or they did something: start counting
+            s["away_key"] = key
+            s["away_at"] = now + (BOT_DELAY if sub else int(limit))   # standing in already: finish the turn
+            return True                              # so the page gets the countdown
+        gone = not self.present(room, pid)
+        p = room.players.get(pid) or {}
+        due = s["away_at"]
+        if gone:                                     # they've left the room: don't make everyone wait minutes
+            due = min(due, p.get("left_at", now) + DROP_GRACE + AWAY_GONE)
+        if now < due:
+            return False
+        name = self.seat_name(room, s, seat)
+        room._standing_in = pid
+        try:
+            err = self.stand_in_move(room, s, seat)
+        finally:
+            room._standing_in = None
+        s.pop("away_key", None)
+        s.pop("away_at", None)
+        if err:                                      # nothing sensible to do for them: keep waiting
+            s["away_key"] = key
+            s["away_at"] = now + int(limit)
+            return False
+        if not sub:
+            self._log(s, f"{name} {'has left' if gone else 'is away'}, so the house is playing their turn.", "bad")
+        s["away_for"] = [seat, s.get("acted_at")]
+        return True
 
     # ---- Hooks (games override these) ----------------------------------------------------
     def begin(self, room, s):
@@ -448,8 +523,11 @@ class SeatedGame:
         out = {
             "started": s["started"], "over": s["over"], "winner": s["winner"], "result": s["result"],
             "options": s["options"],
-            "choices": {k: [[str(v), label] for v, label in c] for k, c in self.options.items()},
+            "choices": {k: [[str(v), label] for v, label in c] for k, c in self.all_options().items()},
             "multi": list(self.multi),
+            # the house plays this seat's turn in awayIn seconds (stand_in games; the page shows a countdown)
+            "awayIn": round(max(0, s["away_at"] - time.time()), 1) if self.stand_in and s.get("away_key") else None,
+            "awaySeat": s["away_key"][0] if self.stand_in and s.get("away_key") else None,
             "seats": [{"id": q, "name": room.players.get(q, {}).get("name", "Someone"),
                        "online": bool(room.players.get(q, {}).get("sids")) or self.is_bot(room, q),
                        "bot": self.is_bot(room, q),
