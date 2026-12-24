@@ -73,17 +73,55 @@ window.AceLive = (() => {
     } catch { return []; }
   }
 
+  // A message from the ACE host (games.aceclan.lol/admin): "restarting in 30 seconds", "this room was closed"...
+  // Shown as a banner at the top of any game page, on top of everything (the Hangout's 3D view too).
+  let noticeBox = null;
+  function showNotice(m) {
+    if (!m || !m.text || !document.body) return;
+    if (!noticeBox) {
+      noticeBox = document.createElement("div");
+      noticeBox.setAttribute("role", "status");
+      noticeBox.style.cssText = "position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;" +
+        "display:flex;flex-direction:column;gap:8px;width:min(560px,calc(100vw - 24px));pointer-events:none";
+      document.body.appendChild(noticeBox);
+    }
+    const card = document.createElement("div");
+    const warn = m.kind === "warn";
+    card.style.cssText = "pointer-events:auto;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;" +
+      "border-radius:14px;font:500 15px/1.35 system-ui,sans-serif;color:#f4f1ea;box-shadow:0 10px 30px rgba(0,0,0,.45);" +
+      "background:" + (warn ? "#4a2a12" : "#232033") + ";border:1px solid " + (warn ? "#f0a04b" : "#8d7cf0");
+    const text = document.createElement("div");
+    text.style.flex = "1";
+    const who = document.createElement("b");
+    who.textContent = (m.from || "ACE host") + ": ";
+    text.append(who, document.createTextNode(String(m.text)));
+    const x = document.createElement("button");
+    x.type = "button";
+    x.textContent = "\u00d7";
+    x.setAttribute("aria-label", "Close");
+    x.style.cssText = "background:none;border:0;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 2px";
+    x.onclick = () => card.remove();
+    card.append(text, x);
+    noticeBox.appendChild(card);
+    while (noticeBox.children.length > 3) noticeBox.firstChild.remove();
+    setTimeout(() => card.remove(), 20000);
+  }
+
   function connect() {
-    if (!DC) return window.io(SERVER, { transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
-    const socket = window.io(location.origin, { path: DC.socketPath, transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
-    const emit = socket.emit.bind(socket);
-    socket.emit = (ev, data, ...rest) =>                 // a room made in a Discord call belongs to that call
-      emit(ev, ev === "create" && data && typeof data === "object" && DC.call ? { ...data, call: DC.call } : data, ...rest);
+    let socket;
+    if (!DC) socket = window.io(SERVER, { transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
+    else {
+      socket = window.io(location.origin, { path: DC.socketPath, transports: ["websocket", "polling"], reconnectionDelayMax: 4000 });
+      const emit = socket.emit.bind(socket);
+      socket.emit = (ev, data, ...rest) =>               // a room made in a Discord call belongs to that call
+        emit(ev, ev === "create" && data && typeof data === "object" && DC.call ? { ...data, call: DC.call } : data, ...rest);
+    }
+    socket.on("ace-notice", showNotice);
     return socket;
   }
 
   return {
-    SERVER, store, playerId, isOnline, watchOnline, connect, mine,
+    SERVER, store, playerId, isOnline, watchOnline, connect, mine, showNotice,
     name: () => (store.get("ace-name") || "").slice(0, 20),
     setName: n => store.set("ace-name", n.trim().slice(0, 20)),
   };

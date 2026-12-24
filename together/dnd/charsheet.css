@@ -149,7 +149,7 @@
 .cs-card.pick:hover { border-color: var(--accent); }
 .cs-card.pick.on { border-color: var(--red); background: linear-gradient(rgba(255, 70, 85, .14), rgba(255, 70, 85, .04)); }
 .cs-bstep { flex: 1; }
-.cs-bfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; position: sticky; bottom: -1px; background: inherit; }
+.cs-bfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; position: sticky; bottom: -1px; background: var(--cs-foot-bg, #1c1815); padding-bottom: 4px; z-index: 2; }   /* solid: the cards scroll under it */
 .cs-why { color: #ffb4b4; font-size: .85rem; flex: 1; text-align: center; }
 .cs-why.flash { animation: cs-shake .35s; }
 @keyframes cs-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }

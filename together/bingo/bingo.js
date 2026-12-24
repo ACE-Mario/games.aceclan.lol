@@ -420,7 +420,8 @@
     if (th) { $("titleHold").textContent = nameOf(th) + " is typing"; $("titleHold").style.setProperty("--pc", colourOf(th)); }
     const preds = state.grid.filter(id => id !== FREE && filled(id)).length + state.ideas.length;
     $("cardOwner").textContent = picking ? `Pick from ${preds} predictions · ${state.title}`
-      : own ? `${state.cards[view].picked ? "Picked by hand" : "Picked at random"} from ${preds} predictions · ${state.title}` : `${state.card.name}`;
+      : own ? `${state.cards[view].picked ? "Picked by hand" : "Picked at random"} from ${preds} predictions · ${state.title}` : state.card.name !== state.title ? state.card.name : "";   // the card's name again under the same title said nothing
+    $("cardOwner").hidden = !$("cardOwner").textContent;
 
     while (g.children.length > grid.length) g.lastChild.remove();
     while (g.children.length < grid.length) {
