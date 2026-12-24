@@ -277,3 +277,10 @@ body.ace-spectating .board-col button:not(.spectate-bar button):not(.stage-seats
   appearance: none; -webkit-appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position: right 11px center, right 7px center; background-size: 4px 4px; background-repeat: no-repeat; }
+
+/* "The house plays for Ann in 20s" (board and card games' away option, room.js houseClock) */
+.ace-house { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 7px 14px;
+  border-radius: var(--r-pill, 999px); background: var(--surface-2, #1c1d22); border: 1px solid var(--line-strong, #3a3b44);
+  color: var(--text-2, #c9c9d1); font-size: .86rem; box-shadow: var(--shadow-2, 0 6px 18px rgba(0,0,0,.35)); pointer-events: none; }
+.ace-house.mine { color: var(--gold, #e7b84b); border-color: color-mix(in srgb, var(--gold, #e7b84b) 50%, transparent); }
+@media (max-width: 640px) { .ace-house { top: 56px; max-width: calc(100vw - 24px); text-align: center; } }

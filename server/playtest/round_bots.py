@@ -13,6 +13,8 @@ What it does for every game in games/__init__.py (GAMES):
      source) with odd data, while the clock runs on. Nothing may crash: a wrong move must be an error message.
   3. Bot round (games with bots): the leader steps out, fills the seats with bots and starts. The bots must play
      to the end without the game crashing or getting stuck.
+  4. Away round (stand_in games): the leader and one more person sit down with bots, then never press anything
+     and the second one leaves. The house must play their turns ("away" option) so the game still finishes.
 
 A fake clock runs everything, so bot pauses and round timers take no real time. Every crash the server would
 have logged (an action, a view, a tick) counts as a failure, with its traceback.
@@ -295,6 +297,51 @@ def bot_round(S, gid, notes, options=None):
         close_room(S, code)
 
 
+def away_round(S, gid, notes):
+    """Two people sit down with bots and then do nothing (one leaves the room): the house plays for them."""
+    host, other = Person(S, "Away Host"), Person(S, "Away Two")
+    ack = host.emit("create", {"playerId": host.id, "game": gid, "name": host.name, "options": {"away": "60"}})
+    if not ack or ack.get("error"):
+        raise AssertionError(f"away round: couldn't create a room: {ack}")
+    code = ack["room"]
+    try:
+        a = other.emit("join", {"playerId": other.id, "room": code, "name": other.name})
+        if not a or a.get("error"):
+            raise AssertionError(f"away round: couldn't join: {a}")
+        for kind, data in (("fill_bots", {}), ("start", {"options": {"away": "60"}})):
+            a = host.act(kind, data)
+            if a.get("error"):
+                raise AssertionError(f"away round: {kind} failed: {a['error']}")
+        room = S.rooms[code]
+        run_ticks(S, 30)
+        other.bye()                                # left the room for good
+        started, last_sig, last_change = CLOCK.now, None, CLOCK.now
+        while not room.state.get("over"):
+            run_ticks(S, 5)
+            s = room.state
+            log = s.get("log") or []
+            sig = (len(log), log[-1].get("text") if log else "", s.get("phase"), s.get("turn"))
+            if sig != last_sig:
+                last_sig, last_change = sig, CLOCK.now
+            elif CLOCK.now - last_change > STUCK_AFTER:
+                tail = " | ".join(str(e.get("text", ""))[:80] for e in log[-3:])
+                raise AssertionError(f"away round: stuck for {STUCK_AFTER // 60} minutes waiting on someone away "
+                                     f"(phase {s.get('phase')!r}). Last log: {tail}")
+            if CLOCK.now - started > BOT_ROUND_MAX:
+                notes.append(f"away round: still playing after {BOT_ROUND_MAX // 3600} hours, never stuck")
+                break
+        played = sum(1 for e in room.state.get("log") or [] if "the house is playing" in str(e.get("text", "")))
+        if not played and room.state.get("over") is False:
+            raise AssertionError("away round: the house never played for the away players")
+        took = int(CLOCK.now - started)
+        notes.append(f"away round: the house stood in, game {'finished' if room.state.get('over') else 'ran'} in "
+                     f"{took // 60}m of game time")
+    finally:
+        host.bye()
+        other.bye()
+        close_room(S, code)
+
+
 def test_game(S, gid):
     failures.clear()
     notes, problems = [], []
@@ -324,6 +371,13 @@ def test_game(S, gid):
                 problems.append(str(e) + (f" (options {opts})" if opts else ""))
             except Exception as e:
                 problems.append(f"bot round test error: {e!r}\n{traceback.format_exc()[-1500:]}")
+    if getattr(game, "stand_in", False):
+        try:
+            away_round(S, gid, notes)
+        except AssertionError as e:
+            problems.append(str(e))
+        except Exception as e:
+            problems.append(f"away round test error: {e!r}\n{traceback.format_exc()[-1500:]}")
     crashes = {}
     for what, tb in failures:                 # the same crash many times = one entry with a count
         where = tb.strip().splitlines()[-1][:200] if tb else ""

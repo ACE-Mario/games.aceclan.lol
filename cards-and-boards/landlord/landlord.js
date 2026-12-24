@@ -773,6 +773,7 @@
       { key: "length", label: "Game length", choices: [["last", "Last one standing"], ["30", "30 rounds, richest wins"], ["15", "15 rounds, richest wins"]] },
       { key: "auction", label: "Unbought places", choices: [["on", "Auction what nobody buys"], ["off", "No auctions"]] },
       { key: "jackpot", label: "Chill Zone", choices: [["off", "Classic: Chill Zone is a free rest"], ["on", "House rule: taxes and fees fill a Jackpot on Chill Zone"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => (s.started && s.cash ? (s.out[i] ? "bankrupt" : money(s.cash[i])) : ""),
     rules: `<ol>

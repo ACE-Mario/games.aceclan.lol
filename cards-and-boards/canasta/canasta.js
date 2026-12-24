@@ -373,6 +373,7 @@
     canSkip: true,
     options: [
       { key: "target", label: "Game length", choices: [["5000", "First to 5,000"], ["2500", "First to 2,500"], ["1500", "First to 1,500"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => (s.counts ? `${s.counts[i]} cards` : ""),
     myTurn: s => s.phase !== "between" && s.turn === s.mySeat,
