@@ -145,6 +145,7 @@ body.is-dm .tt-turn { top: 112px; }
   left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px));
   width: min(330px, calc(100vw - 20px)); padding: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow: auto;
 }
+.tt-card > * { flex-shrink: 0; }   /* long cards scroll; the HP bar used to squash to nothing */
 .tt-card h3 { margin: 0; font-size: 1.1rem; letter-spacing: 1px; overflow-wrap: anywhere; }
 .tt-card .row { gap: 6px; }
 .tt-card input.name { flex: 1; font: 700 1rem/1 var(--display); letter-spacing: 1px; }
@@ -694,4 +695,18 @@ body:has(#sheet:not([hidden])) #rollPop { position: fixed; z-index: 30; left: 50
   .tt-app:not(.panel-closed) .tt-panel-btn { right: calc(var(--panel) + 20px); }
   .tt-app.panel-closed { --panel: 0px; }
   .tt-app.panel-closed .tt-panel { display: none; }
+}
+
+/* Dec 24: the top bar squeezes its buttons instead of the campaign name (fitTop() in dnd.js adds .tight, then .tighter) */
+.tt-title { min-width: min(8em, 28vw); }
+#sceneTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-top.tight :is(#keysBtn, #fakeBtn, #walk3dBtn, #cheatBtn, #asPlayerBtn:not(.primary)) .lbl { display: none; }
+.tt-top.tight :is(#keysBtn, #fakeBtn, #walk3dBtn, #cheatBtn, #asPlayerBtn:not(.primary)) svg.ic { margin-right: 0; }
+.tt-top.tighter .btn:not(.primary) .lbl { display: none; }
+.tt-top.tighter .btn:not(.primary) svg.ic { margin-right: 0; }
+@media (hover: none) and (pointer: coarse) { .tt-top #keysBtn { display: none; } }   /* phones and tablets: no keyboard to show shortcuts for */
+@media (max-width: 860px) {                       /* phones: the turn banner sits right of the tool rail, never off the left edge */
+  .tt-turn { left: 62px; right: 10px; transform: none; justify-content: space-between; white-space: normal; }
+  .tt-turn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tt-turn .btn { flex: none; }
 }
