@@ -304,6 +304,25 @@ window.TRIVIA_PACKS = {
     Which company made the Half-Life games? | Valve | id Software | Bungie | Epic Games
     What is the name of the scientist hero of Half-Life? | Gordon Freeman | Isaac Clarke | Alyx Vance | Barney Calhoun
     Which game has you sneaking around as an agent known only as 47? | Hitman | Splinter Cell | Metal Gear Solid | Deus Ex
+    In Minecraft, which mob sneaks up on you and explodes? | Creeper | Zombie | Enderman | Skeleton
+    What do you need to throw to find a stronghold in Minecraft? | Eye of Ender | Ender Pearl | Blaze Rod | Ghast Tear
+    In League of Legends, which dragon spawns after the elemental dragons once a team has a soul? | Elder Dragon | Baron Nashor | Rift Herald | Void Grub
+    Which League of Legends champion is known as the Swift Scout? | Teemo | Kled | Rumble | Tristana
+    In VALORANT, what is the bomb called? | The Spike | The Charge | The Core | The Device
+    Which VALORANT agent can revive a fallen teammate? | Sage | Skye | Killjoy | Viper
+    What is the name of the hero in The Legend of Zelda games? | Link | Zelda | Ganon | Epona
+    Which company makes the PlayStation? | Sony | Microsoft | Nintendo | Sega
+    Which game made Fortnite's battle royale mode famous in 2017? | Fortnite | Apex Legends | PUBG | Warzone
+    What colour is Sonic the Hedgehog? | Blue | Red | Green | Yellow
+    In Pac-Man, what are the four ghosts trying to do? | Catch Pac-Man | Eat the dots | Guard the fruit | Open the gate
+    Which game has players hiding a traitor among a spaceship crew? | Among Us | Fall Guys | Phasmophobia | Lethal Company
+    In Tetris, what do you clear by filling a whole row? | A line | A block | A tower | A stage
+    Which company made Overwatch? | Blizzard | Riot Games | Valve | Bungie
+    What is the name of the plumber's dinosaur-riding island in Super Mario World? | Dinosaur Land | Yoshi's Island | Isle Delfino | Mushroom Kingdom
+    In Pokémon, which type is strong against Water? | Grass | Fire | Rock | Ground
+    Which studio makes The Witcher 3 and Cyberpunk 2077? | CD Projekt Red | Bethesda | BioWare | Ubisoft
+    In The Sims, what colour is the diamond above a Sim's head? | Green | Blue | Red | Gold
+    What is the name of the company behind League of Legends? | Riot Games | Blizzard | Valve | Tencent Games
   ` },
   history: { name: "History", questions: `
     Who was the first emperor of Rome? | Augustus | Julius Caesar | Nero | Caligula
@@ -356,6 +375,15 @@ window.TRIVIA_PACKS = {
     What was the name of the first artificial satellite, launched in 1957? | Sputnik 1 | Vostok 1 | Explorer 1 | Luna 1
     In which year did the Soviet Union break up? | 1991 | 1989 | 1985 | 1995
     Which US president resigned after the Watergate scandal? | Richard Nixon | Gerald Ford | Lyndon B. Johnson | Jimmy Carter
+    Who was the first woman to fly solo across the Atlantic Ocean? | Amelia Earhart | Amy Johnson | Bessie Coleman | Jean Batten
+    Which explorer's ship Endeavour mapped the east coast of Australia in 1770? | James Cook | Abel Tasman | Matthew Flinders | William Dampier
+    Who was the first Prime Minister of Australia? | Edmund Barton | Robert Menzies | Alfred Deakin | John Curtin
+    Who wrote the Communist Manifesto with Friedrich Engels? | Karl Marx | Vladimir Lenin | Leon Trotsky | Joseph Stalin
+    Which French queen is famously (and probably wrongly) quoted saying "Let them eat cake"? | Marie Antoinette | Catherine de' Medici | Joséphine | Eleanor of Aquitaine
+    Which war was fought between the North and South of the United States from 1861 to 1865? | The American Civil War | The War of 1812 | The Revolutionary War | The Mexican War
+    What was the name of the plane that dropped the atomic bomb on Hiroshima? | Enola Gay | Bockscar | Memphis Belle | Spirit of St. Louis
+    Who was the first person to reach the South Pole? | Roald Amundsen | Robert Falcon Scott | Ernest Shackleton | Douglas Mawson
+    Who was the first person in space? | Yuri Gagarin | Neil Armstrong | Alan Shepard | John Glenn
   ` },
   clan: { name: "Family Friendly", questions: `
     # Add your own clan questions here, one per line. Right answer first.

@@ -239,6 +239,7 @@ class Dice(SeatedGame):
     min_players = 1
     max_players = 8
     bots = True
+    stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat (1 to 8 players), then the leader starts the game."
     options = {}
 

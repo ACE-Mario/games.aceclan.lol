@@ -136,6 +136,7 @@ class Snakes(SeatedGame):
     min_players = 2
     max_players = 6
     bots = True
+    stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat (2 to 6 players), then the leader starts the game."
     options = {
         "board": [("classic", "Classic board"), ("random", "A new random board"), ("quick", "Ladder Land (quick)"),

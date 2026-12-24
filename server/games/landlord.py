@@ -181,6 +181,7 @@ class Landlord(SeatedGame):
     min_players = 2
     max_players = 6
     bots = True
+    stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat (2 to 6 players), then the leader starts the game."
     options = {
         "cash": [("1500", "$1,500 each"), ("2000", "$2,000 each (longer)"), ("1000", "$1,000 each (cut-throat)")],
@@ -1003,6 +1004,22 @@ class Landlord(SeatedGame):
         if s["phase"] == "auction":
             return None
         return super().bot_seat(room, s)
+
+    def stand_in_move(self, room, s, seat):
+        """Someone's away: roll and end their turn, but never spend their money on places or houses. A debt
+        is paid the way a bot would (mortgages first), since it holds everyone up."""
+        ph = s["phase"]
+        if ph == "roll":
+            if s["jail"][seat] and s["tokens"][seat]:
+                return self.play(room, s, seat, "use_token", {})
+            return self.play(room, s, seat, "roll", {})
+        if ph == "buy":
+            return self.decline(room, s, seat)
+        if ph == "done":
+            return self.end_turn(room, s, seat)
+        if ph == "debt":            # owing money holds everyone up: raise it the sensible way, as a bot would
+            return self.bot_move(room, s, seat)
+        return "Nothing to do for them."
 
     def bot_move(self, room, s, seat):
         t = s.get("trade")
