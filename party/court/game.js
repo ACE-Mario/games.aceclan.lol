@@ -597,7 +597,7 @@ export function mount({ root, api }) {
       if (out) html += `<div class="kc-hand${nCards > 6 ? " many" : ""}">${(s.hand || []).map(c => cardHtml(c, { size: "sm", button: true, side: r, cls: canPresent ? "can" : "" })).join("")}
         ${s.blanks > 0 && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="kc-card sm blank" data-write="1"><span class="kc-card-pic">${iconSvg("pencil", 32)}</span><b class="kc-card-title">Write your own evidence</b><span class="kc-card-note">One blank card</span></button>` : ""}
       </div>`;
-      const handBtn = nCards > 0 && !wanted ? `<button type="button" class="btn kc-handbtn${out ? " on" : ""}" data-act="hand" title="${out ? "Put your cards away" : "Look at your cards"}">${iconSvg("file-text", 16)} ${out ? "Hide" : "Evidence"} <b>${(s.hand || []).length}</b> <kbd>E</kbd></button>` : "";
+      const handBtn = nCards > 0 && !wanted && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="btn kc-handbtn${out ? " on" : ""}" data-act="hand" title="${out ? "Put your cards away" : "Look at your cards"}">${iconSvg("file-text", 16)} ${out ? "Hide" : "Evidence"} <b>${(s.hand || []).length}</b> <kbd>E</kbd></button>` : "";
       html += `
       <div class="kc-acts">${handBtn}
         ${myF ? `${ph === "turn" ? `<span class="kc-note">${s.presented == null ? "Pick a card to present it." : "Exhibit in. Argue for it!"}</span>` : `<span class="kc-note">${ph === "opening" ? "Tell the court your story. Out loud!" : "Wrap it up. Why should they decide your way?"}</span>`}
