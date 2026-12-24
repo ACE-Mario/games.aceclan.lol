@@ -631,7 +631,7 @@ class Hunted(SeatedGame):
             if phase == "offer":
                 if seat != self.contestant(s):
                     return "It's not your offer to take."
-                which = data.get("which")
+                which = str(data.get("which") or "")
                 if which not in START:
                     return "Pick an offer."
                 self._take_offer(room, s, which)

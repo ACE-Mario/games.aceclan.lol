@@ -13,8 +13,12 @@ State notes:
 - owner/level/mort are lists over the 40 squares (None / 0 / False on squares nobody can own).
 - Only the player whose turn it is can owe money (rent, tax, cards). If they can't pay, phase
   "debt": they sell houses / mortgage until they can, or go bankrupt.
-- Trades can be offered by anyone seated, to anyone, at any time except during an auction.
-- Auctions run on a clock in tick(); every seat (not just the one who landed) can bid.
+- Trades can be offered by anyone seated, to anyone, at any time except during an auction. Whoever takes
+  over a mortgaged place (in a trade or a bankruptcy) pays the bank 10% interest on it.
+- Building, selling houses and (un)mortgaging work any time, also between turns (classic rules), so a player
+  can raise money for a bid or a deal; a top auction bid stays covered (spare()).
+- Auctions run on a clock in tick(); every seat (not just the one who landed) can bid. A player who goes
+  broke to the bank has their places auctioned one by one (s["sale"], _bank_sale) before the next turn.
 """
 import math
 import random
@@ -124,6 +128,11 @@ def unmortgage_cost(sq):
     return int(math.ceil(mortgage_value(sq) * 1.1))
 
 
+def interest(sq):
+    """The 10% the bank charges whoever takes over a mortgaged place (in a trade or a bankruptcy)."""
+    return int(math.ceil(mortgage_value(sq) * 0.1))
+
+
 # Cards. kind: cash (+/-), move (to a square), back (steps), timeout, token, each (pay each player),
 # repairs (per level / per Crown), server (nearest server, double rent), perprop (per property owned).
 LOOT = [
@@ -194,7 +203,9 @@ class Landlord(SeatedGame):
             "bot_asked": {}, "bot_traded": -1,
             "stats": [{"rent_paid": 0, "rent_got": 0, "paydays": 0, "timeouts": 0, "bought": 0, "trades": 0,
                        "biggest_rent": 0, "jackpots": 0} for _ in range(n)],
+            "history": [],
         })
+        self._note_worth(s)
         self._log(s, f"ACE Landlord is on! Everyone starts with ${cash}. {self.seat_name(room, s, 0)} rolls first.", "go")
 
     # ---- Small helpers -----------------------------------------------------------------
@@ -380,9 +391,11 @@ class Landlord(SeatedGame):
         name = self.seat_name(room, s, seat)
         creditor = to if isinstance(to, int) and not s["out"][to] else None
         refund = 0
+        taken = []
         for q in OWNABLE:
             if s["owner"][q] != seat:
                 continue
+            taken.append(q)
             if SPACES[q]["kind"] == "prop":
                 refund += s["level"][q] * level_cost(q) // 2
             s["level"][q] = 0
@@ -396,11 +409,21 @@ class Landlord(SeatedGame):
             for deck, idx in s["tokens"][seat]:
                 s["tokens"][creditor].append([deck, idx])
             self._log(s, f"{name} is bankrupt! {self.seat_name(room, s, creditor)} takes everything they had.", "bad")
+            due = min(s["cash"][creditor], sum(interest(q) for q in OWNABLE if s["owner"][q] == creditor and s["mort"][q]
+                                               and q in taken))
+            if due:
+                s["cash"][creditor] -= due
+                self.to_pot(s, due)
+                self._log(s, f"{self.seat_name(room, s, creditor)} paid ${due} interest on the mortgaged places they took over.")
         else:
             self.to_pot(s, cash)
             for deck, idx in s["tokens"][seat]:
                 s["decks"][deck].append(idx)
-            self._log(s, f"{name} is bankrupt! Their properties go back on the market.", "bad")
+            auction = s["options"].get("auction") == "on" and taken
+            self._log(s, f"{name} is bankrupt! " + ("The bank auctions off their places." if auction else
+                                                     "Their properties go back on the market."), "bad")
+            if auction:
+                s["sale"] = list(taken)
         s["tokens"][seat] = []
         s["cash"][seat] = 0
         s["out"][seat] = True
@@ -412,10 +435,13 @@ class Landlord(SeatedGame):
         left = self.alive(s)
         if len(left) == 1:
             w = left[0]
+            s["sale"] = []
             self.finish(s, w, f"{self.seat_name(room, s, w)} is the last landlord standing and wins!")
             return
         if s["turn"] == seat:
             self._next(room, s)
+        if s.get("sale") and not s["over"]:
+            self._bank_sale(room, s)
 
     # ---- Turns -------------------------------------------------------------------------
     def _next(self, room, s):
@@ -426,21 +452,34 @@ class Landlord(SeatedGame):
             if not s["out"][t]:
                 break
         if t <= s["turn"]:
-            s["round"] += 1
             limit = s["options"].get("length", "last")
-            if s["round"] > (int(limit) if limit != "last" else LAST_STANDING_CAP):
+            if s["round"] >= (int(limit) if limit != "last" else LAST_STANDING_CAP):
                 self._end_by_worth(room, s)
                 return
+            s["round"] += 1
+            self._note_worth(s)
         s["turn"] = t
         s["phase"] = "roll"
         s["doubles"] = 0
         s["again"] = False
         s["debt"] = None
 
+    def _note_worth(self, s):
+        """Everyone's net worth at the start of each round (and at the end), for the after-game chart."""
+        s.setdefault("history", []).append([0 if s["out"][i] else self.worth(s, i) for i in range(len(s["seats"]))])
+
+    def finish(self, s, winner, result, kind="win"):
+        if "cash" in s:
+            self._note_worth(s)
+        super().finish(s, winner, result, kind)
+
     def _end_by_worth(self, room, s):
-        best = max(self.alive(s), key=lambda i: self.worth(s, i))
+        # Richest wins; a tie on worth goes to whoever has more cash in hand.
+        best = max(self.alive(s), key=lambda i: (self.worth(s, i), s["cash"][i]))
+        tied = [i for i in self.alive(s) if i != best and self.worth(s, i) == self.worth(s, best)]
+        why = f" (level with {self.seat_name(room, s, tied[0])} on worth, but more cash in hand)" if tied else ""
         self.finish(s, best, f"Time's up! {self.seat_name(room, s, best)} is the richest landlord with "
-                             f"${self.worth(s, best)} and wins.")
+                             f"${self.worth(s, best)}{why} and wins.")
 
     def _roll(self, room, s, seat):
         a, b = random.randint(1, 6), random.randint(1, 6)
@@ -530,15 +569,32 @@ class Landlord(SeatedGame):
         sq = s["pos"][seat]
         name = self.seat_name(room, s, seat)
         if s["options"].get("auction") == "on" and len(self.alive(s)) > 1:
-            now = now or time.time()
-            s["auction"] = {"sq": sq, "bid": 0, "by": None, "until": now + AUCTION_OPEN, "bot_at": now + 2.5,
-                            "n": s["rolls"]}
-            s["phase"] = "auction"
+            self._open_auction(s, sq, now)
             self._log(s, f"{name} passed on {SPACES[sq]['name']}. It's up for auction!", "go")
         else:
             self._log(s, f"{name} passed on {SPACES[sq]['name']}.")
             self._settle_after_buy(s)
         return None
+
+    def _open_auction(self, s, sq, now=None, bank=False):
+        now = now or time.time()
+        s["auction_n"] = s.get("auction_n", 0) + 1
+        s["auction"] = {"sq": sq, "bid": 0, "by": None, "until": now + AUCTION_OPEN, "bot_at": now + 2.5,
+                        "n": s["auction_n"], "bank": bank}
+        s["phase"] = "auction"
+
+    def _bank_sale(self, room, s, now=None):
+        """Classic rule: a player who goes broke to the bank has their places auctioned off, one by one,
+        before the next turn starts. Returns True while a sale auction is on."""
+        sale = s.get("sale") or []
+        while sale:
+            sq = sale.pop(0)
+            if s["owner"][sq] is None:
+                self._open_auction(s, sq, now, bank=True)
+                self._log(s, f"The bank auctions {SPACES[sq]['name']} ({len(sale)} more after this).", "go")
+                return True
+        s["sale"] = []
+        return False
 
     def bid(self, room, s, seat, amount, now):
         a = s.get("auction")
@@ -565,6 +621,7 @@ class Landlord(SeatedGame):
     def _close_auction(self, room, s):
         a = s["auction"]
         s["auction"] = None
+        bank = a.get("bank")
         sp = SPACES[a["sq"]]
         if a["by"] is not None and s["cash"][a["by"]] >= a["bid"] and not s["out"][a["by"]]:
             s["cash"][a["by"]] -= a["bid"]
@@ -573,6 +630,10 @@ class Landlord(SeatedGame):
             self._log(s, f"Sold! {self.seat_name(room, s, a['by'])} won {sp['name']} for ${a['bid']}.", "good")
         else:
             self._log(s, f"Nobody bid on {sp['name']}. It stays on the market.")
+        if bank:                                   # the bank's sale: next place, or the next turn can start
+            if not self._bank_sale(room, s):
+                s["phase"] = "roll"
+            return
         self._settle_after_buy(s)
 
     def _bot_value(self, s, seat, sq):
@@ -612,7 +673,15 @@ class Landlord(SeatedGame):
 
     # ---- Levels and mortgages ----------------------------------------------------------
     def can_manage(self, s, seat):
-        return s["turn"] == seat and s["phase"] in ("roll", "done", "debt", "buy")
+        """Build, sell, mortgage and unmortgage: any time you're in the game, on your turn or between turns
+        (classic rules), so you can raise money for an auction bid or a trade. Building and unmortgaging still
+        wait while you owe money (level_up / unmortgage check that)."""
+        return not s["out"][seat]
+
+    def spare(self, s, seat):
+        """Cash a player can spend on building or unmortgaging: what they hold, less a top auction bid."""
+        a = s.get("auction")
+        return s["cash"][seat] - (a["bid"] if a and a.get("by") == seat else 0)
 
     def supply(self, s):
         """Houses and hotels the bank still has (a hotel holds no houses)."""
@@ -640,7 +709,9 @@ class Landlord(SeatedGame):
         cost = level_cost(sq)
         if s["cash"][seat] < cost:
             return f"Building costs ${cost}."
-        if s["debt"]:
+        if self.spare(s, seat) < cost:
+            return f"You've bid ${s['auction']['bid']} in the auction: keep that much to pay for it."
+        if s["debt"] and s["turn"] == seat:
             return "Pay what you owe first."
         s["cash"][seat] -= cost
         s["level"][sq] += 1
@@ -691,7 +762,9 @@ class Landlord(SeatedGame):
         cost = unmortgage_cost(sq)
         if s["cash"][seat] < cost:
             return f"Unmortgaging costs ${cost}."
-        if s["debt"]:
+        if self.spare(s, seat) < cost:
+            return f"You've bid ${s['auction']['bid']} in the auction: keep that much to pay for it."
+        if s["debt"] and s["turn"] == seat:
             return "Pay what you owe first."
         s["cash"][seat] -= cost
         s["mort"][sq] = False
@@ -712,6 +785,7 @@ class Landlord(SeatedGame):
             last = s.get("last") or {}
             a, b = (last.get("dice") or [1, 1])
             s["again"] = False
+            s["rolls"] += 1                          # a new move for the page to animate
             self._move(room, s, seat, a, b)
             return None
         s["phase"] = "roll" if s["again"] else "done"
@@ -751,6 +825,14 @@ class Landlord(SeatedGame):
             return f"{who} {has} got that many Respawn Tokens."
         return None
 
+    def _interest_err(self, room, s, a, b, give, get):
+        """Taking over a mortgaged place costs 10% interest to the bank, paid out of what you hold after the deal."""
+        for who, gets, pays in ((a, get, give), (b, give, get)):
+            due = sum(interest(q) for q in gets["sq"] if s["mort"][q])
+            if due and s["cash"][who] - pays["cash"] + gets["cash"] < due:
+                return f"{self.seat_name(room, s, who)} can't cover the ${due} interest on the mortgaged places."
+        return None
+
     def offer(self, room, s, seat, data, now):
         if s["phase"] == "auction":
             return "Wait for the auction to finish."
@@ -767,7 +849,8 @@ class Landlord(SeatedGame):
         give, get = self._clean_side(data.get("give")), self._clean_side(data.get("get"))
         if not (give["sq"] or give["cash"] or give["tokens"] or get["sq"] or get["cash"] or get["tokens"]):
             return "Put something in the trade."
-        err = self._check_side(s, seat, give, "You") or self._check_side(s, to, get, self.seat_name(room, s, to))
+        err = (self._check_side(s, seat, give, "You") or self._check_side(s, to, get, self.seat_name(room, s, to))
+               or self._interest_err(room, s, seat, to, give, get))
         if err:
             return err
         s["trade_n"] += 1
@@ -800,10 +883,12 @@ class Landlord(SeatedGame):
             return None
         a, b = t["from"], t["to"]
         err = self._check_side(s, a, t["give"], self.seat_name(room, s, a)) or self._check_side(s, b, t["get"], "You")
+        err = err or self._interest_err(room, s, a, b, t["give"], t["get"])
         if err:
             s["trade"] = None
             self._log(s, f"The trade fell through: {err}", "bad")
             return None
+        fees = []
         for src, dst, side in ((a, b, t["give"]), (b, a, t["get"])):
             for q in side["sq"]:
                 s["owner"][q] = dst
@@ -811,11 +896,19 @@ class Landlord(SeatedGame):
             s["cash"][dst] += side["cash"]
             for _ in range(side["tokens"]):
                 s["tokens"][dst].append(s["tokens"][src].pop())
+        for src, dst, side in ((a, b, t["give"]), (b, a, t["get"])):
+            due = sum(interest(q) for q in side["sq"] if s["mort"][q])
+            if due:
+                s["cash"][dst] -= due
+                self.to_pot(s, due)
+                fees.append(f"{self.seat_name(room, s, dst)} paid ${due} interest on the mortgaged places")
         s["stats"][a]["trades"] += 1
         s["stats"][b]["trades"] += 1
         s["trade"] = None
         self._log(s, f"Deal! {self.seat_name(room, s, a)} and {self.seat_name(room, s, b)} traded "
                      f"{self._side_text(t['give'])} for {self._side_text(t['get'])}.", "good")
+        if fees:
+            self._log(s, "; ".join(fees) + ".")
         return None
 
     # ---- Actions -----------------------------------------------------------------------
@@ -836,7 +929,7 @@ class Landlord(SeatedGame):
             return self.respond(room, s, seat, action == "accept")
         if action in ("level_up", "level_down", "mortgage", "unmortgage"):
             if not self.can_manage(s, seat):
-                return "You can build and mortgage on your own turn."
+                return "You're out of this game."
             if action == "level_up":
                 return self.level_up(room, s, seat, sq)
             if action == "level_down":
@@ -878,8 +971,10 @@ class Landlord(SeatedGame):
         if action == "pay":
             return self.pay_debt(room, s, seat)
         if action == "bankrupt":
-            if ph != "debt":
+            if ph != "debt" or not s["debt"]:
                 return "You only go bankrupt when you can't pay."
+            if s["cash"][seat] >= s["debt"]["amount"]:
+                return "You've got enough cash to pay this. Press Pay."
             self._bankrupt(room, s, seat)
             return None
         if action == "end":
@@ -927,6 +1022,12 @@ class Landlord(SeatedGame):
             reserve = 50 if s["round"] < 6 else 150
             if s["cash"][seat] >= price and (s["cash"][seat] - price >= reserve or value > price * 1.5):
                 return self.buy(room, s, seat)
+            if value >= price * 1.8 and s["cash"][seat] < price:
+                # This finishes a set: mortgage odd places to afford it, if that's enough.
+                if s["cash"][seat] + sum(mortgage_value(q) for q in self._loose(s, seat)) >= price:
+                    self._raise(room, s, seat, price, soft=True)
+                    if s["cash"][seat] >= price:
+                        return self.buy(room, s, seat)
             return self.decline(room, s, seat)
         if ph == "roll":
             if s["jail"][seat]:
@@ -943,9 +1044,25 @@ class Landlord(SeatedGame):
             return self.end_turn(room, s, seat)
         return "Nothing to do."
 
-    def _raise(self, room, s, seat, need):
-        """Sell levels, then mortgage the cheapest things, until the bot has `need` cash."""
+    def _loose(self, s, seat):
+        """Places a bot can mortgage without hurting its rent much: not part of a whole set, nothing built."""
+        return sorted((q for q in OWNABLE if s["owner"][q] == seat and not s["mort"][q]
+                       and not self.owns_all(s, seat, group_of(q))), key=lambda q: SPACES[q]["price"])
+
+    def _raise(self, room, s, seat, need, soft=False):
+        """Find `need` cash the way a sensible player would: mortgage the odd places first, then sell houses
+        (they earn the most rent), then mortgage whole sets. soft=True stops after the odd places."""
         while s["cash"][seat] < need:
+            loose = self._loose(s, seat)
+            if loose:
+                short = need - s["cash"][seat]
+                # the cheapest one that covers it, or else the biggest (fewest mortgages)
+                q = next((q for q in loose if mortgage_value(q) >= short), loose[-1])
+                if self.mortgage(room, s, seat, q):
+                    break
+                continue
+            if soft:
+                break
             built = [q for q in OWNABLE if s["owner"][q] == seat and s["level"][q] > 0]
             if built:
                 g_max = max(built, key=lambda q: (s["level"][q], -SPACES[q]["price"]))
@@ -955,7 +1072,7 @@ class Landlord(SeatedGame):
             free = [q for q in OWNABLE if s["owner"][q] == seat and not s["mort"][q]]
             if not free:
                 break
-            free.sort(key=lambda q: (self.owns_all(s, seat, group_of(q)), SPACES[q]["price"]))
+            free.sort(key=lambda q: SPACES[q]["price"])
             if self.mortgage(room, s, seat, free[0]):
                 break
 
@@ -994,7 +1111,7 @@ class Landlord(SeatedGame):
         def val(side, holder):
             v = side["cash"] + 50 * side["tokens"]
             for q in side["sq"]:
-                v += mortgage_value(q) if s["mort"][q] else SPACES[q]["price"]
+                v += mortgage_value(q) - (interest(q) if holder != seat else 0) if s["mort"][q] else SPACES[q]["price"]
             return v
 
         gain, loss = val(t["give"], other), val(t["get"], seat)
@@ -1070,6 +1187,10 @@ class Landlord(SeatedGame):
     # ---- Leader's Skip turn ----------------------------------------------------------------
     def skip(self, room, s):
         seat = s["turn"]
+        if s["phase"] == "auction" and s.get("auction") and s["auction"].get("bank"):
+            s["sale"] = []                     # skip the rest of the bank's sale: those places stay on the market
+            self._close_auction(room, s)
+            return None
         if s["phase"] == "auction" and s.get("auction"):
             self._close_auction(room, s)
         if s["phase"] == "buy":
@@ -1104,10 +1225,11 @@ class Landlord(SeatedGame):
             "owner": s["owner"], "level": s["level"], "mort": s["mort"],
             "turn": s["turn"], "phase": s["phase"], "again": s["again"], "round": s["round"],
             "pot": s["pot"], "debt": s["debt"], "last": s["last"], "card": s["card"],
-            "auction": dict({k: a[k] for k in ("sq", "bid", "by", "n")}, left=max(0, round(a["until"] - now, 1))) if a else None,
+            "auction": dict({k: a.get(k) for k in ("sq", "bid", "by", "n", "bank")}, left=max(0, round(a["until"] - now, 1))) if a else None,
             "trade": dict({k: t[k] for k in ("from", "to", "give", "get", "n")}, left=max(0, int(t["until"] - now))) if t else None,
             "worth": [self.worth(s, i) for i in range(len(s["seats"]))],
             "rents": [self.rent(s, q, 7) if s["owner"][q] is not None else 0 for q in range(N)],
+            "history": s.get("history") if s["over"] else None,
             "stats": s["stats"], "supply": list(self.supply(s)),
         })
         return out

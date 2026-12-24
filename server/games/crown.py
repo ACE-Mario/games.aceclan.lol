@@ -499,6 +499,7 @@ class Crown(SeatedGame):
             "remaining": max(0.0, round(s["until"] - now, 2)) if s.get("until") else None,
             "record": s["record"], "along": s.get("along"), "alongN": s.get("along_n"),
             "guessed": sorted(int(k) for k in s.get("guesses", {})),
+            "myGuess": s.get("guesses", {}).get(str(seat)) if seat is not None else None,   # kept after a reload
             "guesses": {k: v for k, v in s.get("guesses", {}).items()} if phase == "reveal" else None,
         })
         return out

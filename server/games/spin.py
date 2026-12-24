@@ -12,6 +12,11 @@ A consonant that isn't in the puzzle, or one already called, ends your turn too.
 Rounds can open with a toss-up: letters appear one by one and anyone can buzz in and solve it
 for 1,000. Whoever wins the toss-up starts the round (otherwise starts go round the table).
 
+Speed-up: when a round runs long (3 minutes by default), the host spins the wheel once and the round
+finishes fast. The landed value plus 1,000 is paid for every consonant; vowels are free but pay nothing.
+Players take turns calling one letter, and when it's on the board they get a few seconds to solve it.
+No more spins, no buying vowels.
+
 After the last round the player with the biggest total plays the bonus round: R S T L N E are
 shown, they pick three more consonants and a vowel, then have a few seconds to solve it for the
 prize in the golden envelope. Points only, never real money.
@@ -51,6 +56,9 @@ SOLVE_TYPE = 25           # seconds to type a solve
 ROUND_END = 7             # the solved board stays up this long
 BONUS_PICK = 40
 BONUS_END = 9
+SPEED_CALL = 10           # speed-up: seconds to call a letter
+SPEED_SOLVE = 8           # speed-up: seconds to solve once your letter is up
+SPEED_BONUS = 1000        # speed-up: added to the host's spin for each consonant
 
 # The wheel, clockwise from the top. A number is a cash wedge.
 WHEEL = [2500, 600, 400, 700, "BANKRUPT", 650, 500, 900, "LOSE", 550, 400, 800,
@@ -142,6 +150,8 @@ class Spin(SeatedGame):
         "tossups": [("on", "Toss-ups on"), ("off", "No toss-ups")],
         "bonus": [("on", "Bonus round on"), ("off", "No bonus round")],
         "time": [("30", "30 seconds a move"), ("20", "20 seconds"), ("45", "45 seconds"), ("60", "60 seconds")],
+        "speedup": [("180", "Speed-up after 3 minutes"), ("120", "Speed-up after 2 minutes"),
+                    ("300", "Speed-up after 5 minutes"), ("off", "No speed-up")],
     }
 
     # ---- Puzzles ------------------------------------------------------------------------------
@@ -186,7 +196,7 @@ class Spin(SeatedGame):
             "total": [0] * n, "bank": [0] * n, "turn": 0, "starter": -1, "phase": None,
             "puzzle": None, "shown": [], "called": [], "until": None, "spin": None, "spinN": 0,
             "wedge": None, "used": [], "toss": None, "solve": None, "lastCall": None, "callN": 0,
-            "roundWin": None, "bonus": None, "flash": None,
+            "roundWin": None, "bonus": None, "flash": None, "speed": None, "round_at": None, "phase_len": None,
         })
         self._log(s, "Welcome to ACE Spin & Solve! Spin the wheel, call letters and solve the puzzle.", "go")
         self._start_round(room, s)
@@ -202,6 +212,8 @@ class Spin(SeatedGame):
         s["wedge"] = None
         s["lastCall"] = None
         s["solve"] = None
+        s["speed"] = None
+        s["round_at"] = None
         if s["options"]["tossups"] == "on":
             puzzle = self._draw(s, short=True)
             hidden = [i for i, c in enumerate(puzzle["phrase"]) if c.isalpha()]
@@ -224,6 +236,7 @@ class Spin(SeatedGame):
         s["puzzle"] = self._draw(s)
         s["shown"] = []
         s["called"] = []
+        s["round_at"] = time.time()
         self._log(s, f"Round {s['round']}: the category is {self._cat(s['puzzle'])} "
                      f"{self.seat_name(room, s, starter)} goes first.", "go")
         self._to_turn(s)
@@ -366,6 +379,80 @@ class Spin(SeatedGame):
             self._start_bonus(room, s)
             return
         self._finish_show(room, s)
+
+    # ---- Speed-up -----------------------------------------------------------------------------
+    def _speed_due(self, s, now):
+        """A long main round switches to the speed-up at the start of the next turn."""
+        after = s["options"].get("speedup", "180")
+        if after == "off" or s.get("speed") or not s.get("round_at") or not s.get("puzzle"):
+            return False
+        return now - s["round_at"] >= int(after) and bool(self._hidden(s))
+
+    def _speed_left(self, s):
+        """Seconds until the speed-up (None when it's off or already on)."""
+        after = s["options"].get("speedup", "180")
+        if after == "off" or s.get("speed") or not s.get("round_at") or s.get("phase") == "toss":
+            return None
+        return max(0.0, round(s["round_at"] + int(after) - time.time(), 1))
+
+    def _start_speed(self, room, s):
+        """The host spins once: a cash wedge, and that plus 1,000 pays for every consonant from now on."""
+        cash = [i for i, w in enumerate(WHEEL) if isinstance(w, int)]
+        idx = random.choice(cash)
+        s["spinN"] += 1
+        s["spin"] = {"n": s["spinN"], "wedge": idx, "offset": round(random.uniform(0.2, 0.8), 3),
+                     "power": 0.8, "seat": None, "at": time.time()}
+        s["speed"] = {"value": WHEEL[idx] + SPEED_BONUS}
+        s["wedge"] = None
+        s["phase"] = "speedspin"
+        s["until"] = time.time() + SPIN_SECONDS
+        s["phase_len"] = None
+        self._log(s, "Time's nearly up: it's the SPEED-UP! The host spins the wheel one last time.", "go")
+
+    def _speed_turn(self, s, extra=0.0):
+        s["phase"] = "speedcall"
+        s["phase_len"] = SPEED_CALL + extra
+        s["until"] = time.time() + SPEED_CALL + extra
+
+    def _speed_next(self, room, s, extra=0.0):
+        s["turn"] = (s["turn"] + 1) % len(s["seats"])
+        self._speed_turn(s, extra)
+
+    def _speed_call(self, room, s, seat, letter):
+        if not letter.isalpha() or len(letter) != 1:
+            return "Pick a letter."
+        if letter in s["called"]:
+            return f"{letter} has already been called."
+        name = self.seat_name(room, s, seat)
+        n = self._reveal(s, letter)
+        if not n:
+            self._log(s, f"No {letter}. On to the next player.", "bad")
+            self._speed_next(room, s, 1.0)
+            return None
+        if letter in CONSONANTS:
+            won = s["speed"]["value"] * n
+            s["bank"][seat] += won
+            self._log(s, f"{n} {letter}{'s' if n > 1 else ''}! {name} banks {won:,}. Solve it!", "good")
+        else:
+            self._log(s, f"{n} {letter}{'s' if n > 1 else ''} (vowels pay nothing). Solve it, {name}!", "good")
+        if not self._hidden(s):
+            self._win_round(room, s, seat, 0.7 * n)
+            return None
+        s["phase"] = "speedsolve"
+        s["phase_len"] = SPEED_SOLVE + 0.7 * n
+        s["until"] = time.time() + SPEED_SOLVE + 0.7 * n
+        return None
+
+    def _speed_solve(self, room, s, seat, guess):
+        if norm(guess) == norm(s["puzzle"]["phrase"]):
+            self._win_round(room, s, seat, 0)
+            return
+        shown = str(guess or "").strip()[:60]
+        name = self.seat_name(room, s, seat)
+        self._log(s, f"{name} tried “{shown}”. That's not it." if shown else f"{name} passes.", "bad")
+        if shown:
+            s["flash"] = {"kind": "wrong", "seat": seat, "n": s["callN"] + s["spinN"] + len(s["log"])}
+        self._speed_next(room, s)
 
     # ---- Toss-ups -----------------------------------------------------------------------------
     def _toss_mask(self, t):
@@ -517,6 +604,20 @@ class Spin(SeatedGame):
             return "It's a toss-up: buzz in when you know it."
         if seat != s["turn"]:
             return f"It's {self.seat_name(room, s, s['turn'])}'s turn."
+        if phase == "speedcall":
+            if action != "speed_call":
+                return "Call a letter: any consonant or vowel."
+            return self._speed_call(room, s, seat, str(data.get("letter", "")).upper()[:1])
+        if phase == "speedsolve":
+            if action == "solve":
+                self._speed_solve(room, s, seat, data.get("guess"))
+                return None
+            if action == "speed_pass":
+                self._speed_solve(room, s, seat, "")
+                return None
+            return "Solve it, or pass."
+        if phase == "speedspin":
+            return "The wheel is still spinning."
         if phase == "turn":
             if action == "spin":
                 return self._spin(room, s, seat, data.get("power"))
@@ -582,10 +683,24 @@ class Spin(SeatedGame):
         phase = s["phase"]
         if phase == "toss":
             return self._toss_tick(room, s, now) or super().tick(room, now)
+        if phase == "turn" and self._speed_due(s, now):
+            self._start_speed(room, s)
+            return True
         if s.get("until") and now >= s["until"]:
             name = self.seat_name(room, s, s["turn"])
             if phase == "spinning":
                 self._landed(room, s)
+            elif phase == "speedspin":
+                v = s["speed"]["value"]
+                self._log(s, f"Every consonant is now worth {v:,}. Vowels are free. "
+                             f"Call a letter, then solve! {self.seat_name(room, s, s['turn'])} goes first.", "go")
+                self._speed_turn(s, LAND_PAUSE)
+            elif phase == "speedcall":
+                self._log(s, f"{name} ran out of time.", "bad")
+                self._speed_next(room, s)
+            elif phase == "speedsolve":
+                self._log(s, f"{name} couldn't solve it in time.", "bad")
+                self._speed_next(room, s)
             elif phase in ("turn", "call", "solving"):
                 self._log(s, f"{name} ran out of time.", "bad")
                 self._next_turn(room, s)
@@ -612,6 +727,10 @@ class Spin(SeatedGame):
                 t["done"] = True
                 t["next"] = time.time() + 3.5
                 self._log(s, f"Nobody got the toss-up: {t['puzzle']['phrase']}.", "bad")
+            return None
+        if s["phase"] in ("speedcall", "speedsolve"):
+            self._speed_next(room, s)
+            self._log(s, f"It's {self.seat_name(room, s, s['turn'])}'s turn.")
             return None
         if s["phase"] in ("turn", "call", "solving", "spinning"):
             self._next_turn(room, s)
@@ -644,7 +763,7 @@ class Spin(SeatedGame):
                 return None
             bots = [i for i, q in enumerate(s["seats"]) if self.is_bot(room, q) and i not in t["out"]]
             return bots[0] if bots else None
-        if phase in ("spinning", "roundend", "bonusend", "done"):
+        if phase in ("spinning", "speedspin", "roundend", "bonusend", "done"):
             return None
         return super().bot_seat(room, s)
 
@@ -678,6 +797,17 @@ class Spin(SeatedGame):
             return self.play(room, s, seat, "call", {"letter": pick})
         if phase == "solving":
             return self.play(room, s, seat, "solve", {"guess": ph})
+        if phase == "speedcall":
+            left = [c for c in BOT_FREQ + "EAOIU" if c not in s["called"]]
+            good = [c for c in left if c in ph]
+            pick = good[0] if good and random.random() < 0.7 else left[0]
+            return self.play(room, s, seat, "speed_call", {"letter": pick})
+        if phase == "speedsolve":
+            letters = [c for c in ph if c.isalpha()]
+            known = sum(1 for c in letters if c in s["shown"]) / max(1, len(letters))
+            if random.random() < known + 0.15:
+                return self.play(room, s, seat, "solve", {"guess": ph})
+            return self.play(room, s, seat, "speed_pass", {})
         if phase == "bonuspick":
             return self.play(room, s, seat, "bonus_letters", {"letters": "DMCA"})
         if phase == "bonussolve":
@@ -691,7 +821,7 @@ class Spin(SeatedGame):
     # ---- View ---------------------------------------------------------------------------------
     def game_view(self, room, s, seat):
         out = {"wheel": [str(w) for w in WHEEL], "aceValue": ACE_VALUE, "vowelCost": VOWEL_COST,
-               "cols": COLS, "rows": ROWS, "given": BONUS_GIVEN}
+               "cols": COLS, "rows": ROWS, "given": BONUS_GIVEN, "speedBonus": SPEED_BONUS}
         if not s["started"] or s.get("phase") is None:
             return out
         now = time.time()
@@ -727,5 +857,7 @@ class Spin(SeatedGame):
             "remaining": max(0.0, round(s["until"] - now, 2)) if s.get("until") else None,
             "winners": s.get("winners"),
             "canSpin": self._can_spin(s) if s["puzzle"] and phase != "toss" else False,
+            "speed": ({"value": None} if phase == "speedspin" else s["speed"]) if s.get("speed") else None, "speedIn": self._speed_left(s) if phase in ("turn", "call", "spinning", "solving") else None,
+            "phaseLen": s.get("phase_len"),
         })
         return out

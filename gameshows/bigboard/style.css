@@ -246,7 +246,8 @@ body.in-stage.bb-page .board-col { gap: 10px; }
   .bb-logo { display: none; }
   .bb-grid { gap: 3px; padding: 3px; }
   .bb-cat { min-height: 52px; padding: 3px 2px; }
-  .bb-cat span { font-size: .6rem; letter-spacing: 0; }
+  .bb-cat { min-width: 0; }
+  .bb-cat span, body.gs-bigboard .bb-grid .bb-cat span { font-size: .56rem; letter-spacing: 0; overflow-wrap: anywhere; max-width: 100%; }
   .bb-tile { min-height: 44px; border-radius: 4px; }
   .bb-tile span { font-size: 1rem; }
   .bb-card { padding: 10px; }

@@ -309,6 +309,7 @@ class Punchline(SeatedGame):
                 return
             s["phase"] = "vote"
             s["until"] = now + VOTE_SECONDS
+            s["vote_at"] = now
             return
         self._scores(room, s, now)
 
@@ -375,6 +376,7 @@ class Punchline(SeatedGame):
             return
         s["phase"] = "final_vote"
         s["until"] = now + FINAL_VOTE_SECONDS
+        s["vote_at"] = now
 
     def _final_reveal(self, room, s, now):
         f = s["final"]
@@ -456,11 +458,12 @@ class Punchline(SeatedGame):
         elif ph == "vote":
             m = s["matches"][s["mi"]]
             voters = self._voters(room, s, m["authors"])
-            done = bool(voters) and all(v in m["votes"] for v in voters)
+            # Nobody who could vote is here (two writers left and no watchers): don't sit out the vote clock.
+            done = all(v in m["votes"] for v in voters) if voters else now - s.get("vote_at", now) > 3
         elif ph == "final_vote":
             f = s["final"]
             voters = [p for p in self._voters(room, s, []) if any(q != p for q in f["order"])]
-            done = bool(voters) and all(v in f["votes"] for v in voters)
+            done = all(v in f["votes"] for v in voters) if voters else now - s.get("vote_at", now) > 3
         if now >= s["until"] or done:
             self._advance(room, s, now)
             return True

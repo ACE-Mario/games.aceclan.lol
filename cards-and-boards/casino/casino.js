@@ -22,13 +22,13 @@ window.Casino = (() => {
 
   // ---- The floor: what's on, and the art for each table ------------------------------------------
   const GAMES = {
-    blackjack: { blurb: "Beat the dealer to 21. Five seats, blackjack pays 3 to 2.", g1: "#0d6b4b", g2: "#04281c", glow: "#2fc178",
+    blackjack: { blurb: "Beat the dealer to 21. Five seats, blackjack pays 3 to 2, with insurance, surrender and splits up to four hands.", g1: "#0d6b4b", g2: "#04281c", glow: "#2fc178",
       art: `<svg viewBox="0 0 200 120"><path d="M10 30 Q100 150 190 30" fill="none" stroke="#f0c560" stroke-width="3" opacity=".6"/>
         <g transform="translate(62 18) rotate(-12)"><rect width="52" height="74" rx="6" fill="#fffdf6" stroke="#c9bfa8"/><text x="8" y="22" font-family="Rajdhani" font-weight="700" font-size="20">A</text><path d="M26 28c6 9 18 15 18 25 0 6-5 9-9 9-4 0-7-2-8-4 0 4 2 7 6 9H21c3-2 5-5 5-9-1 2-4 4-8 4-4 0-9-3-9-9 0-10 12-16 17-25z" fill="#1a1c24"/></g>
         <g transform="translate(94 14) rotate(10)"><rect width="52" height="74" rx="6" fill="#fffdf6" stroke="#c9bfa8"/><text x="8" y="22" font-family="Rajdhani" font-weight="700" font-size="20" fill="#c8102e">K</text><path d="M14 52V38l6 5 6-10 6 10 6-5v14z" fill="#f0c560" stroke="#6d4a10"/></g>
         <circle cx="40" cy="96" r="13" fill="#1b1b22" stroke="#f0c560" stroke-width="3" stroke-dasharray="5 4"/><circle cx="160" cy="96" r="13" fill="#d93a40" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/>
         <text x="100" y="112" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="14" fill="#f0c560" letter-spacing="2">21</text></svg>` },
-    roulette: { blurb: "One zero, every bet on the layout. The whole table plays the same spin.", g1: "#5a0f22", g2: "#22050f", glow: "#e5484d",
+    roulette: { blurb: "One zero, every bet on the layout plus the racetrack's called bets. The whole table plays the same spin.", g1: "#5a0f22", g2: "#22050f", glow: "#e5484d",
       art: `<svg viewBox="0 0 200 120"><circle cx="100" cy="60" r="56" fill="#3a1d08" stroke="#f0c560" stroke-width="4"/>
         ${Array.from({ length: 18 }, (_, i) => { const a = i * 20 * Math.PI / 180, b = (i + 1) * 20 * Math.PI / 180; return `<path d="M100 60L${100 + 48 * Math.sin(a)} ${60 - 48 * Math.cos(a)}A48 48 0 0 1 ${100 + 48 * Math.sin(b)} ${60 - 48 * Math.cos(b)}Z" fill="${i === 0 ? "#1f9d5c" : i % 2 ? "#c8102e" : "#15151b"}"/>`; }).join("")}
         <circle cx="100" cy="60" r="30" fill="#6d4a10"/><circle cx="100" cy="60" r="24" fill="#b8862b"/><path d="M100 40v40M80 60h40" stroke="#f6d88a" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="60" r="7" fill="#fff0c2"/>
@@ -38,12 +38,12 @@ window.Casino = (() => {
         ${Array.from({ length: 24 }, (_, i) => { const a = i * 15 * Math.PI / 180, b = (i + 1) * 15 * Math.PI / 180, c = ["#e9e2d0", "#3e7bfa", "#e9e2d0", "#2fc178", "#e9e2d0", "#d93a40", "#e9e2d0", "#7c3aed"][i % 8]; return `<path d="M100 64L${100 + 48 * Math.sin(a)} ${64 - 48 * Math.cos(a)}A48 48 0 0 1 ${100 + 48 * Math.sin(b)} ${64 - 48 * Math.cos(b)}Z" fill="${c}" stroke="#13163a" stroke-width="1"/>`; }).join("")}
         <circle cx="100" cy="64" r="16" fill="#f0c560" stroke="#6d4a10" stroke-width="2"/><text x="100" y="70" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="14" fill="#3a1505">ACE</text>
         <path d="M92 4h16l-8 16z" fill="#e5484d" stroke="#fff" stroke-width="1.5"/></svg>` },
-    baccarat: { blurb: "Player, Banker or Tie. Closest to nine wins. Everyone bets the same deal.", g1: "#4a1d6e", g2: "#170828", glow: "#a78bfa",
+    baccarat: { blurb: "Player, Banker or Tie. Closest to nine wins. Everyone bets the same deal, with the bead plate and big road.", g1: "#4a1d6e", g2: "#170828", glow: "#a78bfa",
       art: `<svg viewBox="0 0 200 120"><rect x="14" y="16" width="80" height="88" rx="40" fill="none" stroke="#3e7bfa" stroke-width="3"/><rect x="106" y="16" width="80" height="88" rx="40" fill="none" stroke="#e5484d" stroke-width="3"/>
         <text x="54" y="40" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="13" fill="#9cbcff" letter-spacing="2">PLAYER</text><text x="146" y="40" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="13" fill="#ff9a9e" letter-spacing="2">BANKER</text>
         <g transform="translate(30 50)"><rect width="30" height="42" rx="4" fill="#fffdf6"/><text x="5" y="14" font-family="Rajdhani" font-weight="700" font-size="12" fill="#c8102e">9</text></g><g transform="translate(50 54)"><rect width="30" height="42" rx="4" fill="#4b36a6" stroke="#fffdf6" stroke-width="2"/></g>
         <g transform="translate(122 50)"><rect width="30" height="42" rx="4" fill="#fffdf6"/><text x="5" y="14" font-family="Rajdhani" font-weight="700" font-size="12">8</text></g><g transform="translate(142 54)"><rect width="30" height="42" rx="4" fill="#4b36a6" stroke="#fffdf6" stroke-width="2"/></g></svg>` },
-    craps: { blurb: "Roll the bones. Pass line, odds, the field and the hard ways, with the whole table on your dice.", g1: "#0e5c6b", g2: "#03232a", glow: "#22d3ee",
+    craps: { blurb: "Roll the bones. Pass and Come, odds, place bets, the field and the hard ways, with the whole table on your dice.", g1: "#0e5c6b", g2: "#03232a", glow: "#22d3ee",
       art: `<svg viewBox="0 0 200 120"><path d="M8 100h184" stroke="#f0c560" stroke-width="3" opacity=".5"/><text x="100" y="114" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="12" fill="#f0c560" letter-spacing="4">PASS LINE</text>
         <g transform="translate(52 20) rotate(-14)"><rect width="50" height="50" rx="10" fill="#fff"/><g fill="#c8102e"><circle cx="13" cy="13" r="5"/><circle cx="37" cy="13" r="5"/><circle cx="25" cy="25" r="5"/><circle cx="13" cy="37" r="5"/><circle cx="37" cy="37" r="5"/></g></g>
         <g transform="translate(104 30) rotate(18)"><rect width="50" height="50" rx="10" fill="#fff"/><g fill="#c8102e"><circle cx="13" cy="13" r="5"/><circle cx="37" cy="37" r="5"/></g></g></svg>` },

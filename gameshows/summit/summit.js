@@ -10,9 +10,10 @@
   const ICONS = {
     split: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7M12 14 6 4M12 14l6-10M4 7l2-3 3 1M20 7l-2-3-3 1"/></svg>',
     camp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 12 5l9 15zM12 20v-6M9 20l3-6 3 6"/></svg>',
+    swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
     radio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="13" rx="2"/><path d="M9 3l3 5M12 13a2 2 0 1 0 0 .01M8 18h8"/></svg>',
   };
-  const NAMES = { split: "Split the Path", camp: "Ask the Camp", radio: "Radio a Climber" };
+  const NAMES = { split: "Split the Path", camp: "Ask the Camp", radio: "Radio a Climber", swap: "Swap the Question" };
   let send = null, state = null, api = null, deadline = 0, timer = 0, built = false;
   let radioPicking = false, radioConf = "think", qKey = "";
 
@@ -131,8 +132,12 @@
 
   function extra(s) {
     const box = $("extra");
-    box.innerHTML = "";
     const p = s.poll;
+    // Rebuilt only when something on it changes, so the poll bars don't re-grow on every update.
+    const key = JSON.stringify([s.phase, p, s.radio, s.hidden, s.kept, s.how, s.climb, radioConf, seated(s), s.question && s.question.q]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = "";
     if (p && p.result && s.question) {
       const bars = el("div", "sm-poll");
       p.result.forEach((pct, i) => {
@@ -185,7 +190,7 @@
     const me = seated(s);
     const live = me && s.phase === "question";
     const row = el("div", "lifelines");
-    ["split", "camp", "radio"].forEach(k => {
+    ["split", "camp", "radio", "swap"].forEach(k => {
       const used = s.lifelines && s.lifelines[k];
       const b = el("button", "lifeline" + (used ? " used" : "") + (live && !used ? " live" : ""));
       b.type = "button";
@@ -267,7 +272,7 @@
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = "";
-    [o.climbs === "1" ? "One climb" : `${o.climbs} climbs`, o.clock === "off" ? "No clock" : "Clock on", "3 lifelines", "Whole team climbs"].forEach(t => box.appendChild(el("span", "", t)));
+    [o.climbs === "1" ? "One climb" : `${o.climbs} climbs`, o.clock === "off" ? "No clock" : "Clock on", "4 lifelines", "Whole team climbs"].forEach(t => box.appendChild(el("span", "", t)));
   }
 
   function render(s, a) {
@@ -360,7 +365,7 @@
       <li>Each question, tap the answer you'd go for. Everyone sees who picked what, and you can change your mind. When the whole team agrees, it locks in.</li>
       <li>Can't agree? When time runs out the most popular pick goes in (with no clock, you get 20 seconds once everyone has voted).</li>
       <li>Right: up a rung. Wrong: the team drops to its last Base Camp (1,000 at Q5, 32,000 at Q10) and the climb ends. Vote <b>Walk away</b> to keep what you've won.</li>
-      <li>Three lifelines, once each per climb, that anyone can call: <b>Split the Path</b> removes two wrong answers, <b>Ask the Camp</b> lets everyone watching vote, and <b>Radio a Climber</b> asks someone watching privately.</li>
+      <li>Four lifelines, once each per climb, that anyone can call: <b>Split the Path</b> removes two wrong answers, <b>Ask the Camp</b> lets everyone watching vote, <b>Radio a Climber</b> asks someone watching privately, and <b>Swap the Question</b> throws the question away for a fresh one just as hard (with a full clock).</li>
       <li>Your desk counts how many times you backed the right answer.</li>
     </ol>`,
     render(s, a) {

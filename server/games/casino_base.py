@@ -156,20 +156,17 @@ class RoundTable(CasinoTable):
             if not s["bets"]:
                 s["phase"], s["ends"] = "open", 0
             return None
-        if action == "repeat":
-            last = s["last"].get(pid) or {}
-            if not last:
-                return "You didn't bet last round."
-            for key, amt in last.items():
-                err = self._bet(room, s, pid, key, amt)
-                if err:
-                    return err
-            return None
-        if action == "double":
-            mine = dict(s["bets"].get(pid) or {})
-            if not mine:
-                return "Put a bet down first."
-            for key, amt in mine.items():
+        if action in ("repeat", "double"):
+            # All or nothing: half a repeat (the money ran out on the third bet) isn't what anyone asked for.
+            bets = dict(s["last"].get(pid) or {}) if action == "repeat" else dict(s["bets"].get(pid) or {})
+            if not bets:
+                return "You didn't bet last round." if action == "repeat" else "Put a bet down first."
+            if s["phase"] not in ("open", "bets"):
+                return "No more bets: wait for the next round."
+            need = sum(bets.values())
+            if wallet.balance(pid) < need:
+                return f"That needs {money(need)}. You have {money(wallet.balance(pid))}."
+            for key, amt in bets.items():
                 err = self._bet(room, s, pid, key, amt)
                 if err:
                     return err

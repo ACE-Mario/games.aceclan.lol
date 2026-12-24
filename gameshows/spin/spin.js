@@ -138,7 +138,8 @@
     if (w === "BANKRUPT") { box.textContent = "BANKRUPT!"; box.classList.add("bk"); sfx("wrong", "lose"); }
     else if (w === "LOSE") { box.textContent = "Lose a turn"; box.classList.add("lose"); sfx("buzzer", "buzz"); }
     else {
-      const v = w === "ACE" ? (S.aceValue || 1000) : +w;
+      let v = w === "ACE" ? (S.aceValue || 1000) : +w;
+      if (spin.seat == null && S.speed) v += S.speedBonus || 1000;     // the host's speed-up spin pays 1,000 more
       box.textContent = fmt(v);
       if (w === "ACE" || w === "2500") box.classList.add("big");
       sfx("reveal", "ding");
@@ -300,6 +301,7 @@
     const mine = s.mySeat != null && s.turn === s.mySeat;
     if (!api.inGame || !mine) return null;
     if (s.phase === "call") return "consonant";
+    if (s.phase === "speedcall") return "any";
     if (s.phase === "turn" && buyMode) return "vowel";
     if (s.phase === "bonuspick" && s.bonus && s.bonus.seat === s.mySeat) return "bonus";
     return null;
@@ -319,6 +321,7 @@
       if (mode === "consonant") ok = !v && !used;
       else if (mode === "vowel") ok = v && !used;
       else if (mode === "bonus") ok = !given;
+      else if (mode === "any") ok = !used;
       b.disabled = !ok;
     });
   }
@@ -327,6 +330,7 @@
     const mode = keyMode(s);
     if (mode === "consonant" && !VOWELS.includes(L)) { api.send("call", { letter: L }); return; }
     if (mode === "vowel" && VOWELS.includes(L)) { buyMode = false; api.send("buy", { letter: L }); return; }
+    if (mode === "any") { api.send("speed_call", { letter: L }); return; }
     if (mode === "bonus") {
       if (bonusPick.includes(L)) bonusPick = bonusPick.filter(x => x !== L);
       else {
@@ -378,7 +382,7 @@
     const vowelsLeft = [...VOWELS].some(v => !(s.called || []).includes(v));
     if (api.inGame) {
       if (s.phase === "toss" && me != null) solveOpen = t.buzz === me;
-      if (mine && (s.phase === "solving" || s.phase === "bonussolve")) solveOpen = true;
+      if (mine && (s.phase === "solving" || s.phase === "bonussolve" || s.phase === "speedsolve")) solveOpen = true;
     }
     $("solveForm").hidden = !solveOpen;
     $("solveCancel").hidden = s.phase !== "solving";
@@ -400,6 +404,10 @@
       return;
     }
     if (!mine) return;
+    if (s.phase === "speedsolve") {
+      box.appendChild(button("passBtn", "Pass", "", () => api.send("speed_pass")));
+      return;
+    }
     if (s.phase === "turn") {
       if (buyMode) {
         box.appendChild(button("cancelBuy", "Back", "", () => { buyMode = false; render(S, api); }));
@@ -483,8 +491,13 @@
   }
 
   // ---- Clock ----------------------------------------------------------------------------------
-  let deadline = 0, clockLimit = 30;
+  let deadline = 0, clockLimit = 30, speedAt = 0;
   setInterval(() => {
+    const soon = $("ssSoon");
+    if (soon) {                                   // the round clock: shown in the last minute before the speed-up
+      const left = Math.max(0, Math.ceil((speedAt - Date.now()) / 1000));
+      soon.textContent = left <= 60 ? ` · speed-up in ${left}s` : "";
+    }
     if (!deadline) return;
     const left = Math.max(0, (deadline - Date.now()) / 1000);
     $("clockNum").textContent = Math.ceil(left);
@@ -553,6 +566,22 @@
       case "solving":
         main = mine ? "Solve it!" : `${turnName} is solving…`;
         sub = mine ? "Type the whole puzzle. Spelling counts, spaces and punctuation don't." : "Fingers crossed.";
+        cls = mine ? "go" : "";
+        break;
+      case "speedspin":
+        main = "Speed-up!";
+        sub = "The host spins one last time. Consonants will pay that plus 1,000.";
+        cls = "go";
+        break;
+      case "speedcall":
+        main = mine ? "Call a letter" : `${turnName} calls a letter`;
+        sub = `Speed-up: ${fmt(s.speed && s.speed.value)} for every consonant. Vowels are free.`;
+        cls = mine ? "go" : "";
+        note = mine ? "Any letter, consonant or vowel. If it's there you get a few seconds to solve." : "";
+        break;
+      case "speedsolve":
+        main = mine ? "Solve it now!" : `${turnName} has a go at solving…`;
+        sub = mine ? "Type the puzzle, or pass if you don't know it." : `Speed-up: ${fmt(s.speed && s.speed.value)} a consonant.`;
         cls = mine ? "go" : "";
         break;
       case "roundend":
@@ -630,15 +659,19 @@
     lastCallSeen = s.lastCall ? s.lastCall.n : 0;
     $("catTag").textContent = s.cat || "";
     $("roundTag").innerHTML = s.phase === "toss" ? `Round ${s.round} · <b>Toss-up</b> · ${fmt(1000)}`
-      : s.phase.startsWith("bonus") ? "<b>Bonus round</b>" : `Round ${s.round} of ${s.rounds}`;
+      : s.phase.startsWith("bonus") ? "<b>Bonus round</b>"
+      : s.speed ? `Round ${s.round} of ${s.rounds} · <b>Speed-up</b>` + (s.speed.value ? ` · ${fmt(s.speed.value)} a consonant` : "")
+      : `Round ${s.round} of ${s.rounds}` + (s.speedIn != null ? `<span id="ssSoon" class="ss-soon"></span>` : "");
+    speedAt = s.speedIn != null ? Date.now() + s.speedIn * 1000 : 0;
     if (s.round !== prevRound || (s.phase.startsWith("bonus") && !prevPhase.startsWith("bonus"))) {
       sfx("sting", "chime");
     }
     prevRound = s.round;
 
     // Wheel
+    if (s.phase === "speedspin" && prevPhase !== "speedspin") sfx("sting", "chime");
     if (s.spin && s.spin.n !== spinSeen) {
-      if (spinSeen === 0 && s.phase !== "spinning") {      // a reload: put the wheel where it last stopped
+      if (spinSeen === 0 && s.phase !== "spinning" && s.phase !== "speedspin") {      // a reload: put the wheel where it last stopped
         spinSeen = s.spin.n;
         rot = targetFor(s.spin);
         paintRot();
@@ -647,16 +680,17 @@
     $("turnTag").innerHTML = s.phase === "toss" ? "Anyone can buzz" :
       s.phase.startsWith("bonus") ? `<i style="--av:${FX.color(s.bonus.seat)}"></i>${api.esc(api.seatName(s.bonus.seat))}` :
       `<i style="--av:${FX.color(s.turn)}"></i>${api.esc(s.turn === s.mySeat ? "You" : api.seatName(s.turn))}` +
-      (s.phase === "call" ? ` <b>${fmt(s.wedge)}</b>` : "");
+      (s.phase === "call" ? ` <b>${fmt(s.wedge)}</b>` : s.speed && s.speed.value && s.phase !== "roundend" ? ` <b>${fmt(s.speed.value)}</b>` : "");
 
     // Clock
-    const clocked = s.remaining != null && ["turn", "call", "solving", "bonuspick", "bonussolve"].includes(s.phase)
+    const clocked = s.remaining != null && ["turn", "call", "solving", "bonuspick", "bonussolve", "speedcall", "speedsolve"].includes(s.phase)
       || (s.toss && s.toss.remaining != null);
     $("clock").hidden = !clocked || s.over;
     if (clocked) {
       const rem = s.phase === "toss" ? s.toss.remaining : s.remaining;
       deadline = Date.now() + rem * 1000;
       clockLimit = s.phase === "toss" ? 15 : s.phase === "solving" ? 25 : s.phase === "bonuspick" ? 40
+        : s.phase.startsWith("speed") ? (s.phaseLen || 10)
         : s.phase === "bonussolve" ? Math.floor(s.limit / 2) + 2.5 : s.limit;
     } else deadline = 0;
 
@@ -666,6 +700,7 @@
     paintOverlay(s);
     setStatus(s);
     document.body.classList.toggle("ss-bonus", s.phase.startsWith("bonus"));
+    document.body.classList.toggle("ss-speed", !!s.speed && s.phase.startsWith("speed"));
     prevPhase = s.phase;
   }
 
@@ -689,6 +724,7 @@
       { key: "tossups", label: "Toss-ups", choices: [["on", "Toss-ups on"], ["off", "No toss-ups"]] },
       { key: "bonus", label: "Bonus round", choices: [["on", "Bonus round on"], ["off", "No bonus round"]] },
       { key: "time", label: "Time", choices: [["30", "30 seconds a move"], ["20", "20 seconds"], ["45", "45 seconds"], ["60", "60 seconds"]] },
+      { key: "speedup", label: "Speed-up", choices: [["180", "Speed-up after 3 minutes"], ["120", "Speed-up after 2 minutes"], ["300", "Speed-up after 5 minutes"], ["off", "No speed-up"]] },
     ],
     rules: `<ol>
       <li>Each round hides a phrase on the board. The category is shown underneath.</li>
@@ -696,6 +732,7 @@
       <li>On your turn, <b>spin</b> the wheel (hold Spin to wind it up), then call a consonant. You bank the wedge for every time it's on the board.</li>
       <li><b>Bankrupt</b> wipes your bank for this round. <b>Lose a turn</b> does what it says. A letter that isn't there, or one already called, ends your turn.</li>
       <li><b>Buy a vowel</b> for 250 from your bank, or <b>solve</b> when you know it. Solve it and your bank (at least 1,000) goes into your total.</li>
+      <li>A round that runs long ends with the <b>speed-up</b>: the host spins once and every consonant pays that plus 1,000. Take turns calling one letter (vowels are free); if it's there you get a few seconds to solve. No more spins or buying.</li>
       <li>After the last round whoever has the biggest total plays the <b>bonus round</b>: R S T L N E go up, they pick 3 more consonants and a vowel, then solve it against the clock for the golden envelope.</li>
       <li>Biggest total wins. Points only, never real money.</li>
     </ol>`,
