@@ -519,6 +519,7 @@
     options: [
       { key: "gems", label: "To win", choices: [["6", "All 6 gems"], ["4", "Any 4 gems (quicker)"], ["3", "Any 3 gems (quick game)"]] },
       { key: "time", label: "Answer time", choices: [["30", "30 seconds to answer"], ["20", "20 seconds"], ["45", "45 seconds"], ["60", "60 seconds"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     myTurn: s => s.turn === s.mySeat && (s.phase === "roll" || s.phase === "move" || s.phase === "pick" || s.phase === "question"),
     seatTag: (i, s) => s.started && s.gems ? `${s.gems[i].length}/${s.need} gems` : "",
