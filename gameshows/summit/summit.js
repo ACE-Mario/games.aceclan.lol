@@ -52,13 +52,20 @@
     mini.innerHTML = `<span>Q${s.rung} for <b>${money(L[s.rung - 1])}</b></span><span>Banked ${money(won)}</span><span>Safe ${money(safe)}</span>`;
   }
 
-  // Little avatars of the climbers who picked this.
+  // Little avatars of the climbers who picked this. Each avatar drops in once, when that climber picks it: the
+  // answers are redrawn on every update (every vote), and replaying the drop each time made them flicker away.
+  let pickShown = new Set(), pickQ = "";
   function pickers(s, choice) {
     const who = el("span", "pickers");
+    const qk = `${s.climb}|${s.rung}|${s.question ? s.question.q : ""}`;
+    if (qk !== pickQ) { pickQ = qk; pickShown = new Set(); }
     const list = (s.climbers || []).filter(c => c.vote === choice);
-    list.slice(0, 8).forEach((c, k) => {
+    let fresh = 0;
+    list.slice(0, 8).forEach(c => {
       const av = AceFX.avatar(c.name, c.seat);
-      av.style.setProperty("--i", k);
+      const k = c.id + ":" + choice;
+      if (pickShown.has(k)) av.style.animation = "none";
+      else { pickShown.add(k); av.style.animationDelay = (s.phase === "question" ? 0 : 400) + 70 * fresh++ + "ms"; }
       av.title = c.name;
       who.appendChild(av);
     });
@@ -91,6 +98,17 @@
       if (s.phase === "question" && s.myVote === i) b.classList.add("final", "choosing");
       if (campMe && s.poll && s.poll.mine === i) b.classList.add("guess");
       if (reveal) b.classList.add(...(i === s.right ? ["right"] : s.pick === i ? ["wrong", "mine"] : ["wrong"]));
+      // Ask the Camp's result sits on the answers themselves (a fill bar and a percentage), so the screen
+      // keeps its size: a separate chart pushed everything around and made the zoomed-to-fit show jump.
+      const pct = s.poll && s.poll.result && !gone ? s.poll.result[i] : null;
+      if (pct != null) {
+        b.style.setProperty("--share", pct / 100);
+        const bar = el("span", "bar");
+        bar.setAttribute("aria-hidden", "true");
+        if (pollDrawn === pollKey(s)) bar.style.animation = "none";
+        b.prepend(bar);
+        b.appendChild(el("small", "sm-pct", pct + "%"));
+      }
       if (!gone && ["question", "suspense", "reveal", "result"].includes(s.phase)) {
         const who = pickers(s, i);
         if (who) b.appendChild(who);
@@ -110,7 +128,10 @@
       });
       box.appendChild(b);
     });
+    if (s.poll && s.poll.result) pollDrawn = pollKey(s);
   }
+  let pollDrawn = "";
+  const pollKey = s => `${s.climb}|${s.rung}|${s.question ? s.question.q : ""}`;
 
   // ---- Team status, poll bars, radio call, end-of-climb card -----------------------------------
   function team(s) {
@@ -138,16 +159,9 @@
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = "";
-    if (p && p.result && s.question) {
-      const bars = el("div", "sm-poll");
-      p.result.forEach((pct, i) => {
-        if ((s.hidden || []).includes(i)) return;
-        const c = el("div", "sm-bar");
-        c.style.setProperty("--p", pct / 100);
-        c.innerHTML = `<span class="pct">${pct}%</span><i></i><b>${LETTERS[i]}</b>`;
-        bars.appendChild(c);
-      });
-      box.appendChild(bars);
+    if (p && p.result && s.question && s.phase === "question") {
+      const top = p.result.indexOf(Math.max(...p.result));
+      box.appendChild(el("p", "sm-callout", `⛺ The Camp says ${LETTERS[top]} (${p.result[top]}%).`));
     } else if (s.phase === "poll") {
       box.appendChild(el("p", "sm-callout", seated(s) ? `The Camp is voting… ${p ? p.voted : 0} in so far.`
         : p && p.mine != null ? `Vote in: ${LETTERS[p.mine]}. Waiting for the rest of the Camp…` : "Ask the Camp! Tap the answer you think is right."));
@@ -220,15 +234,17 @@
       pick.appendChild(base);
       box.appendChild(pick);
     }
-    if (s.phase === "question" && s.question) {
+    if (s.question) {
       const W = s.walk;
       const act = el("div", "sm-actions");
       const won = s.rung >= 2 ? s.ladder[s.rung - 2] : 0;
       const walk = el("button", "btn sm-walk" + (s.myVote === W ? " on" : " ghost"));
       walk.type = "button";
-      walk.disabled = !me;
+      walk.disabled = !me || s.phase !== "question" || (!won && s.myVote !== W);      // nothing to walk away with on Q1
+      if (s.phase !== "question") act.classList.add("held");      // keeps its space so the show doesn't jump
       walk.innerHTML = `<span></span>`;
-      walk.querySelector("span").textContent = s.myVote === W ? `Voting to walk away with ${money(won)}` : `Vote to walk away with ${money(won)}`;
+      walk.querySelector("span").textContent = !won && s.myVote !== W ? "Nothing banked to walk away with yet"
+        : s.myVote === W ? `Voting to walk away with ${money(won)}` : `Vote to walk away with ${money(won)}`;
       const who = pickers(s, W);
       if (who) walk.appendChild(who);
       walk.addEventListener("click", () => send(s.myVote === W ? "unvote" : "vote", { choice: W }));
@@ -341,6 +357,11 @@
     }
     tickClock();
   }
+
+  // The end banner: one team climbs, so a fall back to Base Camp isn't "You win!" and nobody gets "Game over".
+  const roomBanner = AceFX.banner;
+  AceFX.banner = (title, sub, good) => roomBanner(state && state.over && (title === "You win!" || title === "Game over")
+    ? (state.banked >= 1000000 ? "Summit!" : state.banked ? "Banked!" : "The mountain wins") : title, sub, good);
 
   // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
   if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");

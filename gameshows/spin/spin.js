@@ -268,7 +268,7 @@
       const t = tiles[i];
       revealQ.push(setTimeout(() => {
         t.classList.add("lit");
-        sfx("correct", "ding");
+        sfx("ding", "ding");
       }, k * 560));
       revealQ.push(setTimeout(() => flipOpen(i, mask[i]), k * 560 + 520));
     });
