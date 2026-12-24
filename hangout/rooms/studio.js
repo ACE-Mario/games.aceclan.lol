@@ -325,7 +325,7 @@ export default {
 
     function connectStudio() {
       if (N.studio) return;
-      loadShowtime();
+      if (!kit.solo) loadShowtime();                        // (a game page plays its own show sounds)
       const s = N.studio = kit.live.connect();
       s.on("connect", () => s.emit("join", { playerId: me().id, name: me().name || "Guest", room: STUDIO }, r => {
         if (r && r.error) { N.err = "The studio isn't on this games server yet (it needs a restart)."; hud.render(); }
@@ -429,7 +429,7 @@ export default {
       if (e.cheer) { cheer = Math.max(cheer, e.cheer); if (e.cheer > 1) sound("applause"); }
     }
     function sound(name) {
-      if (!inside || focusP) return;
+      if (!inside || focusP || kit.solo) return;          // a game page's 3D view: the page plays its own sounds
       if (window.AceShow) window.AceShow.sound(name); else window.AceFX?.sound?.(name);
     }
 
@@ -634,6 +634,8 @@ export default {
       sideR.redraw();
       hud.render();
       maybeAnswer();
+      // a game page's own 3D view (hangout/solo.js): who stands where, so it can put people at the podiums and the desk
+      if (kit.solo && kit.solo.studio) kit.solo.studio({ slots, stands: podiums.map(p => p.stand), podiums: PODIUMS, desk: DESK, deskStand: desk.stand, host: v ? v.host : null, game: N.game, v, cams: CAMS, wall: WALL, centre: CENTRE });
     }
 
     // ---- Drawing the screens ------------------------------------------------------------------------------------------
@@ -740,7 +742,7 @@ export default {
       if (!a) { if (answerP) answerP.close(); answerKey = ""; return; }
       if (answerP && answerKey === key) return;
       if (answerP && a.keep) { answerKey = key; const hint = answerP.el.querySelector(".st-hint"); if (hint) hint.textContent = a.hint || ""; return; }
-      if (!inside || focusP || document.querySelector(".panel-wrap")) return;
+      if (!inside || focusP || kit.solo || document.querySelector(".panel-wrap")) return;   // (a game page's 3D view: the page has the answer box)
       answerKey = key;
       openAnswer(a);
     }
@@ -922,8 +924,10 @@ export default {
         loose.forEach(o => tmp.add(o));
         SET.mergeStatic(kit, tmp);
       }
-      if (!hud.el.isConnected) document.body.appendChild(hud.el);
-      addEventListener("keydown", onKey);
+      if (!kit.solo) {                                     // a game page's 3D view has the page's own controls instead
+        if (!hud.el.isConnected) document.body.appendChild(hud.el);
+        addEventListener("keydown", onKey);
+      }
       connectStudio();
       refresh();
     });

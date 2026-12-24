@@ -203,18 +203,21 @@
     layout(shown);
   }
 
-  let pickShown = false, pickKey = "";
+  let pickShown = false, pickKey = "", tokenNames = "";
   function render(s, api) {
     if (built !== boardKey(s)) { build(s); built = boardKey(s); }
     const board = $("board");
     const n = s.seats.length;
-    if (tokens.length !== n || !s.started) {
+    const names = s.seats.map(x => x.name).join("|");       // a seat handed to someone else gets their letter
+    if (tokens.length !== n || !s.started || names !== tokenNames) {
+      tokenNames = names;
       tokens.forEach(t => t.remove());
       tokens = s.seats.map((x, i) => {
         const t = document.createElement("div");
         t.className = "token";
         t.style.setProperty("--av", AceFX.color(i));
-        t.textContent = (x.name.trim()[0] || "?").toUpperCase();
+        const num = x.name.match(/(\d+)\s*$/);              // "Bot 1", "Bot 2": B1, B2, not three Bs
+        t.textContent = (x.name.trim()[0] || "?").toUpperCase() + (num ? num[1] : "");
         board.appendChild(t);
         return t;
       });

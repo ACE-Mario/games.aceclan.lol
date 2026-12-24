@@ -11,12 +11,14 @@ the team can't fall below it. A wrong answer drops the team to its last Base Cam
 walking away keeps what's banked. With "two climbs" or "three climbs", the team climbs again from the
 bottom and the climbs add up.
 
-Three lifelines, once each per climb, which any climber can call:
+Four lifelines, once each per climb, which any climber can call:
     Split the Path    two wrong answers vanish.
     Ask the Camp      everyone watching votes, and a crowd of bots fills small rooms (they're right more
                       often on easy questions, like a real audience).
     Radio a Climber   someone watching (picked by the caller) answers privately with how sure they are.
                       With nobody watching, Base Camp radio answers.
+    Swap the Question the question is thrown away for a fresh one of the same difficulty, with a full
+                      clock. Advice from a Camp poll or a radio call on the old question goes with it.
 
 People who arrive mid-show can take a seat and join the climb straight away.
 Questions: summit/questions.js, five difficulty tiers (rungs 1-3, 4-6, 7-9, 10-12, 13-15).
@@ -112,7 +114,7 @@ class Summit(ShowGame):
             self._end(room, s)
             return
         s.update({"rung": 0, "q": None, "hidden": [], "pick": None, "poll": None, "radio": None, "votes": {},
-                  "lifelines": {"split": False, "camp": False, "radio": False}, "outcome": None, "paused": None})
+                  "lifelines": {"split": False, "camp": False, "radio": False, "swap": False}, "outcome": None, "paused": None})
         n = s["climbs_total"]
         line = ("Boots on, everyone. Let's climb!" if n == 1 else
                 f"Climb {s['climb']} of {n}. {'Fresh lifelines, back to the bottom.' if s['climb'] > 1 else 'Boots on, everyone!'}")
@@ -356,6 +358,17 @@ class Summit(ShowGame):
             ll["split"] = True
             self.cue(s, sound="whoosh", host=f"{name} calls Split the Path: two wrong answers gone.")
             self._log(s, f"{name} used Split the Path.")
+            return None
+        if which == "swap":
+            ll["swap"] = True
+            old = q
+            s["q"] = self._draw(s, s["rung"])
+            s.update({"hidden": [], "poll": None, "radio": None, "votes": {}, "vote_at": {},
+                      "agree_at": None, "deciding": False})
+            self.cue(s, sound="whoosh", light="reveal",
+                     host=f"{name} swaps the question! Out goes that one, and here's a fresh question for {fmt(LADDER[s['rung'] - 1])}.")
+            self._log(s, f"{name} used Swap the Question (the old answer was {old['answers'][old['right']]}).")
+            self.phase(s, "question", clock_for(s["rung"]) if s["options"]["clock"] == "on" else None)
             return None
         if which == "camp":
             ll["camp"] = True

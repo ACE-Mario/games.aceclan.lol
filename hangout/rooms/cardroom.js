@@ -328,7 +328,7 @@ export default {
       if (!T.poker && prev && (prev.turn !== v.turn || prev.handNo !== v.handNo)) { if (T === focusT()) { ui.sel.clear(); ui.target = null; } }
       if (prev && !prev.started && v.started && inside && chair != null) kit.toast(`${GAME_NAME[T.game]} is on at ${T.name}. Good luck!`, 3500);
       const tk = `${T.id}:${v.handNo}:${v.turn}:${v.phase}`;
-      if (myTurn(T) && tk !== lastTurnKey && inside) { lastTurnKey = tk; chime(); }
+      if (myTurn(T) && tk !== lastTurnKey && inside && !kit.solo) { lastTurnKey = tk; chime(); }
       layTable(T);
       refresh();
     }
@@ -867,15 +867,17 @@ export default {
       }
       syncStandIns();
       renderHud();
+      if (kit.solo && kit.solo.cards) kit.solo.cards(tables);    // a game page's 3D view (hangout/solo.js) aims its camera from this
     }
 
     // ---- Stand-ins: bots and people playing from the page or Discord sit in their chairs -----------------------------------
     function syncStandIns() {
-      const here = new Set([me().id, ...kit.people().map(p => p.id)]);
+      // (a game page's 3D view, kit.solo, has nobody walking about: everyone at the table, you too, is a stand-in)
+      const here = new Set(kit.solo ? [] : [me().id, ...kit.people().map(p => p.id)]);
       const wantMap = new Map();
       if (inside) for (const T of tables) {
         occupants(T).forEach((p, i) => {
-          if (!p || !p.id || here.has(p.id) || p.id === youId(T)) return;
+          if (!p || !p.id || here.has(p.id) || (!kit.solo && p.id === youId(T))) return;
           wantMap.set(`${T.id}:${p.id}`, { p, c: T.chairs[i] });
         });
       }
@@ -885,6 +887,7 @@ export default {
         if (!a) {
           a = new AV.Avatar(lookFor(w.p.name + w.p.id), w.p.name + (w.p.bot ? " (bot)" : ""));
           a.play("sit");
+          if (kit.solo) a.tag.visible = false;            // a game page's 3D view: the plates on the felt say who it is
           kit.add(a.group);
           stand.set(k, a);
         }
@@ -928,9 +931,11 @@ export default {
     // ---- Coming and going ---------------------------------------------------------------------------------------------------
     kit.onEnter(() => {
       inside = true;
-      if (!hud.isConnected) document.body.appendChild(hud);
-      if (!strip.isConnected) document.body.appendChild(strip);
-      addEventListener("keydown", onKey);
+      if (!kit.solo) {                                     // a game page's 3D view has the page's own controls instead
+        if (!hud.isConnected) document.body.appendChild(hud);
+        if (!strip.isConnected) document.body.appendChild(strip);
+        addEventListener("keydown", onKey);
+      }
       connectRoom();
       refresh();
     });
