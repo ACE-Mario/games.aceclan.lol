@@ -271,3 +271,9 @@ button.pcard.picked { transform: translateY(-12px); outline: 3px solid var(--acc
 @media (prefers-reduced-motion: reduce) { .spectate-bar .t b::before { animation: none; } }
 .tag.spectator { background: transparent; padding: 0 2px; }
 body.ace-spectating .board-col button:not(.spectate-bar button):not(.stage-seats):not([data-spectate-ok]) { pointer-events: none; opacity: .55; }
+/* Leader tools menus (Move, Give seat): as wide as their label, not their longest option, so the row's other
+   buttons stay on the same line. The open list still shows every option in full. */
+.admin-box select.pill.menu { width: auto; max-width: 7.5em; text-overflow: ellipsis; padding-right: 22px; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 11px center, right 7px center; background-size: 4px 4px; background-repeat: no-repeat; }
