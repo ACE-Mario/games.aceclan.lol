@@ -125,7 +125,7 @@ AceRoom.start({
     <li>Hand signals (<b>Q</b>), pings (<b>F</b>) and taps (<b>G</b>) are how the mute talks, and how anyone talks to the deaf.</li>
     <li>Falling or touching a laser sends you back to the last checkpoint. <b>R</b> goes back by choice. Everyone on the exit pad clears the level.</li>
     <li><b>Esc</b> opens the menu: settings, key bindings, how to play. Controllers work too.</li>
-    <li>The leader can restart or skip a level from the admin panel (Skip turn).</li>
+    <li>The leader can restart or skip a level from Leader tools (Skip turn).</li>
   </ol>`,
   canSkip: true,
   render,

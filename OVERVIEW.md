@@ -33,7 +33,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `404.html` | Sends pre-Dec-8 links (`/sketch/?room=X`) to the new category folders |
 | `shared/paths.js` | Which category folder each game id is in (`AcePaths.path(id)`). New game = add its id here |
 | `shared/live.js` | Connects a page to the games server (player id, name, server online check) |
-| `shared/room.js`, `room.css` | Start screen, lobby, seats, leader admin panel and log for the seated games |
+| `shared/room.js`, `room.css` | Start screen, lobby, seats, Leader tools (per-person Give seat / Move (swap) / Bot / Leader / Kick, "dropped out" card + red dot on Room) and log for the seated games. Kick is `admin_kick` in `server/server.py` (`kick`, 10 min ban in `room.banned`); seat moves are `admin_seat` / `admin_give_seat` in `base.py`. Test: `node server/playtest/leader_tools_browsers.js` (local server on 5050) |
 | `shared/stage.js`, `stage.css` | Full-screen "stage" while a game is on; side panel becomes a Room drawer |
 | `shared/site.css` | The shared "matte game night" look: tokens, fonts, `.ace-*` helpers, top bar, buttons |
 | `shared/fx.js`, `fx.css` | Browser-made sounds + sound toggle, card/chip motion, confetti, end banner, avatars |
@@ -173,7 +173,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   (Forgotten Realms chapters, run on the PC). It's a visual aid for D&D, not a video game: no rule enforcement.
 
 Most room games (everything with seats: poker, trivia, the game shows, party games...) build on `server/games/base.py`
-(`SeatedGame`: lobby, seats, admin panel, bots via `bot_move`) and `shared/room.js` on the page.
+(`SeatedGame`: lobby, seats, Leader tools, bots via `bot_move`) and `shared/room.js` on the page.
 
 ## Hangout (`hangout/`): shared 3D lobby
 

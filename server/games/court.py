@@ -572,8 +572,8 @@ class Court(SeatedGame):
         return t if t > now else 0
 
     def _blocked(self, s, pid, action):
-        if action in ("vote", "rest", "verdict", "seat", "leave", "start", "admin", "options"):
-            return None
+        if action in ("vote", "rest", "verdict", "seat", "leave", "start", "admin", "options", "add_bot", "new_game") or action.startswith("admin_"):
+            return None                                  # leader tools work even for a stunned / cuffed leader
         now = time.time()
         if self._until(s, "stun", pid, now) and action not in ("say",):
             return "You're seeing stars. Give it a second."
@@ -971,7 +971,7 @@ class Court(SeatedGame):
             return None
 
         if action == "skip_intro":
-            return "The leader can skip ahead from the admin panel."
+            return "The leader can skip ahead from Leader tools."
         return "Unknown action."
 
     def skip(self, room, s):

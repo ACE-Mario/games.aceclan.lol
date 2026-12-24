@@ -98,3 +98,12 @@ body.stage-open .stage-shade { opacity: 1; pointer-events: auto; }
 /* Fit-to-screen pages (stage.js shrinks the column): no forced full height, slim top margin. */
 body.stage-fit.in-stage .layout { padding-block: 54px 0; }
 body.stage-fit.in-stage .board-col { min-height: 0; justify-content: flex-start; gap: 10px; }
+
+/* The leader's Room button gets a red dot when someone has dropped out of a seat (room.js Leader tools). */
+.stage-drawer-btn.alert { position: relative; border-color: var(--red); }
+.stage-drawer-btn.alert::after {
+  content: ""; position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 2px var(--bg); animation: stage-alert 1.2s ease-in-out infinite;
+}
+@keyframes stage-alert { 50% { transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .stage-drawer-btn.alert::after { animation: none; } }

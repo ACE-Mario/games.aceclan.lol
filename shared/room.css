@@ -103,8 +103,29 @@ ol.players.seats > li::before { counter-increment: seat; content: counter(seat);
 .promote:hover { color: var(--text); border-color: var(--line-strong); }
 .admin-box { border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); }
 .admin-box h2 { color: var(--gold); }
-.admin-box select { width: 100%; }
-.admin-box .row select { width: auto; flex: 1 1 140px; }
+.admin-box .btn.sure, .admin-box .pill.sure { background: var(--red); border-color: var(--red); color: #fff; }
+.admin-alerts { display: grid; gap: 8px; }
+.admin-alerts:empty { display: none; }
+.admin-alert {
+  border: 1px solid color-mix(in srgb, var(--red) 55%, var(--line)); background: color-mix(in srgb, var(--red) 10%, var(--bg));
+  border-radius: var(--r); padding: 9px 10px; display: grid; gap: 7px;
+}
+.admin-alert p { margin: 0; font-size: .9rem; }
+.admin-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.admin-people li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.admin-people li:first-child { border-top: 0; }
+.admin-people .who { display: grid; min-width: 0; flex: 1 1 120px; }
+.admin-people .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.admin-people .who small { color: var(--muted); font-size: .76rem; }
+.admin-box .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.admin-box .pill {
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-pill); cursor: pointer; color: var(--text);
+  font: 700 .68rem/1 var(--display); letter-spacing: .8px; text-transform: uppercase; padding: 6px 10px; width: auto;
+}
+.admin-box .pill:hover { border-color: var(--text); }
+.admin-box .pill.go { border-color: color-mix(in srgb, var(--good) 65%, var(--line)); color: var(--good); }
+.admin-box .pill.danger { border-color: color-mix(in srgb, var(--red) 55%, var(--line)); color: var(--red); }
+.admin-box select.pill { appearance: auto; padding: 5px 6px; max-width: 150px; }
 .lock-note { margin: 0; color: var(--gold); }
 
 /* ---- Start screen: a title screen for the game ----

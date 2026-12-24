@@ -167,14 +167,14 @@ class SeatedGame:
 
         if action in ("admin_seat", "admin_give_seat", "admin_skip", "admin_end"):
             if not leader:
-                return "Only the leader can use the admin panel."
+                return "Only the leader can use Leader tools."
 
         if action == "admin_seat":
             target = room.players.get(str(data.get("player", "")))
             if not target:
                 return "That player isn't in this room any more."
             if self.in_game(s) and not self.late_join:
-                return "The game is on. Use Give seat to swap someone in for a player."
+                return "The game is on. Use Give seat in Leader tools to swap someone in for a player."
             play = bool(data.get("play"))
             if target.get("bot") and not play:              # a bot sent to watch just leaves
                 del room.players[str(data.get("player"))]
@@ -201,14 +201,27 @@ class SeatedGame:
             target = room.players.get(tid)
             if not target:
                 return "That player isn't in this room any more."
-            if tid in s["seats"]:
-                return f"{target['name']} already has a seat in this game."
             try:
                 seat = int(data.get("seat"))
             except (TypeError, ValueError):
                 return "Pick a seat."
             if not 0 <= seat < len(s["seats"]):
                 return "Pick a seat."
+            if target.get("kicked"):
+                return f"{target['name']} was removed from the room."
+            if tid in s["seats"]:                          # someone already playing: the two swap seats
+                mine = s["seats"].index(tid)
+                if mine == seat:
+                    return f"{target['name']} is already in that seat."
+                other = s["seats"][seat]
+                other_name = self.seat_name(room, s, seat)
+                s["seats"][seat], s["seats"][mine] = tid, other
+                op = room.players.get(other)
+                if op is not None and self.teams:
+                    target["team"], op["team"] = op.get("team"), target.get("team")
+                self._log(s, f"[Admin] {name} swapped {target['name']} and {other_name}: {target['name']} "
+                             f"is in seat {seat + 1} now, {other_name} in seat {mine + 1}.", "admin")
+                return None
             old = room.players.get(s["seats"][seat])
             old_name = self.seat_name(room, s, seat)
             s["seats"][seat] = tid
@@ -243,7 +256,7 @@ class SeatedGame:
             if not leader:
                 return "Only the leader can set up a new game."
             if self.in_game(s) and not data.get("confirm"):
-                return "A game is still on. End it from the admin panel first."
+                return "A game is still on. End it from Leader tools first."
             room.state = self.new_state(data.get("options"), old=s)
             return None
 

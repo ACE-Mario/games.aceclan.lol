@@ -253,9 +253,13 @@ their browser, so refreshing the page puts them back in the same seat. Rooms clo
 
 Poker, trivia, canasta and snakes & ladders share one lobby and room panel (`shared/room.js`,
 `server/games/base.py`). Players take a seat or watch; the leader picks the settings and presses **Start game**,
-which fixes the seat order. Mid-game, seats are locked: the leader's admin panel can hand an away player's seat to
-someone watching, skip a turn, or end the game, and each of these is logged as `[Admin] ...`. In Snakes & Ladders, Ace Poker Night and Canasta
-the leader can **Add bot** in the lobby, or hand an away player's seat to a bot from the admin panel; bots
+which fixes the seat order. Mid-game, seats are locked: the leader's **Leader tools** (one row per person with
+buttons, in the side panel or the Room drawer) can hand a seat to someone watching (Watch-link spectators too),
+swap two players' seats (Move), give a seat to a bot, kick someone out of the room (they can't come back in for
+10 minutes; a seat they leave goes to a bot, or waits to be given away), skip a turn or end the game, and each of
+these is logged as `[Admin] ...`. When a seated player has been gone for 8 seconds, the leader gets a red dot on the
+Room button and a card with one-click "Put X in" / "Bot takes over" buttons. In the games with bots
+the leader can **Add bot** in the lobby, or hand an away player's seat to a bot from Leader tools; bots
 play from the server (`bot_move` in each game's rules), and a bot moved to watching leaves. In Clan Trivia,
 anyone can take a seat mid-quiz and starts on 0 points. Hidden things (cards in hand, the trivia answer before
 time's up) never leave the server except to the player allowed to see them.

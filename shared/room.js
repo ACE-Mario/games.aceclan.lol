@@ -33,6 +33,7 @@ window.AceRoom = (() => {
   };
   const cleanRoom = v => String(v || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const FX = window.AceFX;            // shared/fx.js (live.js stands in with no-ops if it's missing)
+  let live = null;                    // the newest room update (AceRoom.__state(), for tests)
 
   function start(cfg) {
     FX.soundButton();
@@ -264,25 +265,14 @@ window.AceRoom = (() => {
         <p class="muted small">New game goes back to the lobby and keeps everyone's seats. Press Start game when you're ready.</p>
       </div>
       <div id="adminBox" class="box admin-box" hidden>
-        <h2>Admin panel</h2>
-        <p class="muted small">Move players, hand a seat to someone watching, or hand over leader. Everything you do here shows in the log for everyone.</p>
-        <label class="field" for="adminPlayer">Player <select id="adminPlayer"></select></label>
-        <div class="row" id="adminLobbyRow">
-          <button id="adminSeatIn" class="btn" type="button">Give a seat</button>
-          <button id="adminSeatOut" class="btn" type="button" title="A bot moved to watching leaves the room">Move to watching</button>
-        </div>
-        <div id="adminTeamRow" class="row" hidden></div>
-        <div class="row" id="adminGameRow">
-          <label class="sr" for="adminSeatPick">Seat</label>
-          <select id="adminSeatPick"></select>
-          <button id="adminGive" class="btn" type="button">Take this seat</button>
-          <button id="adminBot" class="btn" type="button" hidden>Give it to a bot</button>
-        </div>
-        <div class="row">
+        <h2>Leader tools</h2>
+        <div id="adminAlerts" class="admin-alerts"></div>
+        <ul id="adminPeople" class="admin-people"></ul>
+        <div class="row" id="adminGameBtns">
           <button id="adminSkip" class="btn" type="button" hidden>Skip turn</button>
           <button id="adminEnd" class="btn danger" type="button">End game</button>
-          <button id="adminLeader" class="btn" type="button">Make leader</button>
         </div>
+        <p class="muted small">Seat moves, kicks and leader changes show in the log for everyone. Someone you kick can't come back in for 10 minutes.</p>
       </div>
       <div class="box"><h2>Log</h2><ol id="log" class="log"></ol></div>
       <details class="box rules"><summary><h2>How to play</h2></summary>${cfg.rules || ""}</details>`;
@@ -346,8 +336,9 @@ window.AceRoom = (() => {
     socket.on("disconnect", () => setConn("Connection lost. Reconnecting…"));
     socket.on("connect_error", () => setConn(state ? "Connection lost. Reconnecting…"
       : "Can't reach the game server. It may be switched off. Retrying…"));
+    socket.on("kicked", m => fail((m && m.message) || "The leader removed you from this room."));
     socket.on("state", s => {
-      state = s;
+      state = live = s;
       render();
       if (welcome) {                                  // came back from the start screen: say so for a moment
         welcome = false;
@@ -368,17 +359,9 @@ window.AceRoom = (() => {
     $("startGame").addEventListener("click", () => send("start", { options: hostOptions() }));
     $("addBot").addEventListener("click", () => send("add_bot"));
     $("fillBots").addEventListener("click", () => send("fill_bots"));
-    $("adminBot").addEventListener("click", () => send("add_bot", { seat: $("adminSeatPick").value }));
     $("newGame").addEventListener("click", () => send("new_game", { options: hostOptions() }));
-    const adminTarget = () => $("adminPlayer").value;
-    $("adminSeatIn").addEventListener("click", () => adminTarget() && send("admin_seat", { player: adminTarget(), play: true }));
-    $("adminSeatOut").addEventListener("click", () => adminTarget() && send("admin_seat", { player: adminTarget(), play: false }));
-    $("adminGive").addEventListener("click", () => adminTarget() && send("admin_give_seat", { player: adminTarget(), seat: $("adminSeatPick").value }));
     $("adminSkip").addEventListener("click", () => send("admin_skip"));
-    $("adminEnd").addEventListener("click", () => {
-      if (confirm("End this game for everyone?")) send("admin_end");
-    });
-    $("adminLeader").addEventListener("click", () => adminTarget() && send("make_leader", { player: adminTarget() }));
+    sure($("adminEnd"), "End it for everyone?", () => send("admin_end"));
     $("renameForm").addEventListener("submit", e => {
       e.preventDefault();
       const n = $("renameInput").value.trim();
@@ -512,8 +495,8 @@ window.AceRoom = (() => {
         }
       }
       $("lockNote").hidden = !locked;
-      $("lockNote").textContent = "Seats are locked while the game is on. The leader can hand a seat to someone watching from the admin panel.";
-      const watchers = s.players.filter(p => !seatedIds.has(p.id) && (inGame || p.role !== "player") && (!p.spectator || p.online));
+      $("lockNote").textContent = "Seats are locked while the game is on. The leader can put someone watching into a seat from Leader tools.";
+      const watchers = s.players.filter(p => !seatedIds.has(p.id) && !p.kicked && (inGame || p.role !== "player") && (!p.spectator || p.online));
       const wl = $("watchers");
       wl.innerHTML = "";
       if (!watchers.length) wl.appendChild(el("li", "muted", "Nobody"));
@@ -538,37 +521,12 @@ window.AceRoom = (() => {
         });
         $("newGame").hidden = inGame;
 
-        const adminSel = $("adminPlayer");
-        const keep = adminSel.value;
-        adminSel.innerHTML = "";
-        for (const p of s.players) {
-          if (p.spectator) continue;                 // only watching: nothing to move them to
-          const seatIdx = s.seats.findIndex(x => x.id === p.id);
-          const where = inGame ? (seatIdx >= 0 ? `seat ${seatIdx + 1}` : "watching")
-            : p.role === "player" ? (s.teams && p.team ? s.teams[p.team] : "seated") : "watching";
-          adminSel.add(new Option(`${p.name}${p.id === s.you ? " (you)" : ""} · ${where}`, p.id));
-        }
-        if ([...adminSel.options].some(o => o.value === keep)) adminSel.value = keep;
-        $("adminLobbyRow").hidden = locked;
-        $("adminGameRow").hidden = !locked;
-        const teamRow = $("adminTeamRow");
-        teamRow.hidden = !(s.teams && !locked);
-        if (s.teams && !teamRow.childElementCount) {
-          for (const [t, label] of Object.entries(s.teams)) {
-            const b = el("button", "btn", "Put in " + label);
-            b.type = "button";
-            b.addEventListener("click", () => adminTarget() && send("admin_seat", { player: adminTarget(), play: true, team: t }));
-            teamRow.appendChild(b);
-          }
-        }
-        const pick = $("adminSeatPick");
-        const keepSeat = pick.value;
-        pick.innerHTML = "";
-        s.seats.forEach((x, i) => pick.add(new Option(`Seat ${i + 1}: ${x.name}${x.bot ? " (bot)" : x.online ? "" : " (away)"}`, i)));
-        $("adminBot").hidden = !s.botsAllowed;
-        if ([...pick.options].some(o => o.value === keepSeat)) pick.value = keepSeat;
+        leaderTools(s, inGame, locked);
         $("adminSkip").hidden = !(cfg.canSkip && inGame);
         $("adminEnd").hidden = !inGame;
+        $("adminGameBtns").hidden = !inGame;
+      } else {
+        dropNote(null);
       }
 
       // Log
@@ -600,6 +558,165 @@ window.AceRoom = (() => {
       wasOver = !!s.over;
     }
 
+    // ---- Leader tools: one row per person with the moves that make sense for them right now, and a card for
+    // every seat whose player has dropped out mid-game (put someone watching in, give it to a bot, or kick them).
+    const AWAY_AFTER = 8;               // seconds gone before a seat counts as dropped out (a reload is quicker)
+    let toolsKey = "", noted = new Set(), awayTimer = 0;
+    const goneSince = {};               // player id -> when this page first saw them gone (server's away count, our clock)
+
+    // A button that asks once more before it acts (confirm() boxes don't open inside Discord).
+    function sure(btn, ask, act) {
+      let timer = 0, label = "";
+      btn.addEventListener("click", () => {
+        if (btn.classList.contains("sure")) {
+          clearTimeout(timer);
+          btn.classList.remove("sure");
+          btn.textContent = label;
+          act();
+          return;
+        }
+        label = btn.textContent;
+        btn.classList.add("sure");
+        btn.textContent = ask;
+        timer = setTimeout(() => { btn.classList.remove("sure"); btn.textContent = label; }, 4000);
+      });
+    }
+    function pill(text, cls, title, fn) {
+      const b = el("button", "pill" + (cls ? " " + cls : ""), text);
+      b.type = "button";
+      if (title) b.title = title;
+      if (fn) b.addEventListener("click", fn);
+      return b;
+    }
+    // A small menu that looks like a button: picking an entry does it.
+    function menu(text, title, entries, fn) {
+      const sel = el("select", "pill menu");
+      sel.title = title;
+      sel.setAttribute("aria-label", title);
+      sel.add(new Option(text, ""));
+      for (const [v, label] of entries) sel.add(new Option(label, v));
+      sel.addEventListener("change", () => { const v = sel.value; sel.value = ""; if (v !== "") fn(v); });
+      return sel;
+    }
+
+    function seatLabel(s, i) {
+      const extra = cfg.seatTag ? cfg.seatTag(i, s) : "";
+      return `Seat ${i + 1}${extra ? " · " + String(extra).split(" · ")[0] : ""}`;
+    }
+    function dropped(s, x) {
+      const p = s.players.find(q => q.id === x.id) || {};
+      return !x.bot && (p.kicked || (!x.online && Date.now() - (goneSince[x.id] || Date.now()) >= AWAY_AFTER * 1000));
+    }
+    // Updates only come when something changes, so the page itself notices when someone has been gone long enough.
+    function watchAway(s) {
+      const now = Date.now();
+      let soonest = Infinity;
+      for (const p of s.players) {
+        if (p.online || p.bot) { delete goneSince[p.id]; continue; }
+        if (!goneSince[p.id]) goneSince[p.id] = now - (p.away || 0) * 1000;
+        const left = goneSince[p.id] + AWAY_AFTER * 1000 - now;
+        if (left > 0) soonest = Math.min(soonest, left);
+      }
+      clearTimeout(awayTimer);
+      if (soonest < Infinity) awayTimer = setTimeout(() => { if (state) render(); }, soonest + 150);
+    }
+
+    function leaderTools(s, inGame, locked) {
+      const seatOf = id => s.seats.findIndex(x => x.id === id);
+      watchAway(s);
+      const people = s.players.filter(p => (!p.kicked || (inGame && seatOf(p.id) >= 0)) && (!p.spectator || p.online));
+      const gone = inGame ? s.seats.map((x, i) => ({ ...x, i })).filter(x => dropped(s, x)) : [];
+      const free = inGame ? people.filter(p => seatOf(p.id) < 0 && !p.bot && !p.kicked && p.online) : [];
+      const key = JSON.stringify([s.you, s.host, inGame, locked, s.teams, s.botsAllowed,
+        people.map(p => [p.id, p.name, p.role, p.team, p.online, p.bot, p.spectator, p.kicked, seatOf(p.id)]),
+        s.seats.map((x, i) => [x.id, x.online, seatLabel(s, i)]), gone.map(x => x.i)]);
+      dropNote(gone);
+      const box = $("adminBox");
+      if (key === toolsKey || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+      toolsKey = key;
+
+      // Dropped-out seats first: the thing a leader opens this for mid-game.
+      const alerts = $("adminAlerts");
+      alerts.innerHTML = "";
+      for (const x of gone) {
+        const p = s.players.find(q => q.id === x.id) || { name: x.name };
+        const card = el("div", "admin-alert");
+        card.appendChild(el("p", "", ""));
+        card.firstChild.append(el("b", "", p.name), ` ${p.kicked ? "was kicked" : "dropped out"} · ${seatLabel(s, x.i)}`);
+        const row = el("div", "pills");
+        free.slice(0, 4).forEach(q => row.appendChild(pill(`Put ${q.name} in`, "go", `Give seat ${x.i + 1} to ${q.name}`,
+          () => send("admin_give_seat", { player: q.id, seat: x.i }))));
+        if (free.length > 4) row.appendChild(menu("Someone else…", "Give this seat to someone else watching",
+          free.slice(4).map(q => [q.id, q.name]), v => send("admin_give_seat", { player: v, seat: x.i })));
+        if (s.botsAllowed) row.appendChild(pill("Bot takes over", "", "A bot plays this seat until you give it to someone", () => send("add_bot", { seat: x.i })));
+        if (!free.length && !s.botsAllowed) row.appendChild(el("small", "muted", "Nobody is watching to take over. They can come back by reopening the game."));
+        card.appendChild(row);
+        alerts.appendChild(card);
+      }
+
+      const ul = $("adminPeople");
+      ul.innerHTML = "";
+      const rows = people.slice().sort((a, b) => {
+        const sa = inGame ? seatOf(a.id) : a.role === "player" ? 0 : -1, sb = inGame ? seatOf(b.id) : b.role === "player" ? 0 : -1;
+        return (sa < 0) - (sb < 0) || sa - sb;
+      });
+      for (const p of rows) {
+        const li = el("li", "");
+        const seat = inGame ? seatOf(p.id) : -1;
+        const seated = inGame ? seat >= 0 : p.role === "player";
+        const where = inGame ? (seat >= 0 ? seatLabel(s, seat) : p.spectator ? "watching (link)" : "watching")
+          : seated ? (s.teams && p.team ? s.teams[p.team] : "has a seat") : p.spectator ? "watching (link)" : "watching";
+        const state = p.bot ? "bot" : p.kicked ? "kicked" : !p.online ? "away" : "";
+        const who = el("div", "who");
+        who.append(el("b", "", p.name + (p.id === s.you ? " (you)" : "")), el("small", "", where + (state ? " · " + state : "") + (p.id === s.host ? " · leader" : "")));
+        li.appendChild(who);
+        const acts = el("div", "pills");
+        if (inGame && locked) {
+          const others = s.seats.map((x, i) => [i, x]).filter(([i]) => i !== seat);
+          if (seated && !p.kicked && others.length)
+            acts.appendChild(menu("Move", `Swap ${p.name} with another seat`, others.map(([i, x]) => [i, `Swap with ${seatLabel(s, i)}: ${x.name}${dropped(s, x) ? " (gone)" : x.bot ? " (bot)" : ""}`]),
+              v => send("admin_give_seat", { player: p.id, seat: v })));
+          if (!seated && !p.bot && p.online)
+            acts.appendChild(menu("Give seat", `Put ${p.name} into a seat`, s.seats.map((x, i) => [i, `${seatLabel(s, i)}: ${x.name}${dropped(s, x) ? " (gone)" : x.bot ? " (bot)" : ""}`]),
+              v => send("admin_give_seat", { player: p.id, seat: v })));
+          if (seated && !p.bot && s.botsAllowed)
+            acts.appendChild(pill("Bot", "", `A bot takes over ${p.name}'s seat`, () => send("add_bot", { seat })));
+        } else if (inGame) {                      // late-join games: seats stay open
+          if (!seated && !p.bot && p.online) acts.appendChild(pill("Give seat", "go", "", () => send("admin_seat", { player: p.id, play: true })));
+        } else if (p.bot) {
+          acts.appendChild(pill("Remove", "", "Take this bot out", () => send("admin_seat", { player: p.id, play: false })));
+        } else {
+          if (s.teams) {
+            for (const [t, label] of Object.entries(s.teams))
+              if (!(seated && p.team === t)) acts.appendChild(pill(label, "go", `Put ${p.name} in ${label}`, () => send("admin_seat", { player: p.id, play: true, team: t })));
+          } else if (!seated) acts.appendChild(pill("Give seat", "go", "", () => send("admin_seat", { player: p.id, play: true })));
+          if (seated) acts.appendChild(pill("To watching", "", "", () => send("admin_seat", { player: p.id, play: false })));
+        }
+        if (p.id !== s.you && !p.bot && !p.spectator && !p.kicked && p.id !== s.host)
+          acts.appendChild(pill("Leader", "", `Make ${p.name} the leader`, () => send("make_leader", { player: p.id })));
+        if (p.id !== s.you && !p.kicked && !(p.bot && seated && inGame)) {
+          const k = pill("Kick", "danger", p.bot ? "Take this bot out" : `Send ${p.name} out of the room`);
+          sure(k, "Sure? Kick", () => send("admin_kick", { player: p.id }));
+          acts.appendChild(k);
+        }
+        li.appendChild(acts);
+        ul.appendChild(li);
+      }
+    }
+
+    // Mid-game the panel is a drawer: tell the leader on the stage when someone drops out, and mark the Room button.
+    function dropNote(gone) {
+      const btn = document.querySelector(".stage-drawer-btn");
+      if (btn) btn.classList.toggle("alert", !!(gone && gone.length));
+      const now = new Set((gone || []).map(x => x.id + ":" + x.i));
+      for (const x of gone || []) {
+        if (noted.has(x.id + ":" + x.i)) continue;
+        if (window.AceStage && document.body.classList.contains("in-stage"))
+          AceStage.toast(`${x.name} dropped out. Open Room > Leader tools to give their seat to someone.`, "admin");
+      }
+      noted = now;
+    }
+
     function playerItem(p, s, seat) {
       const li = el("li", "player" + (p.online === false ? " away" : ""));
       if (p.team && s.teams) li.classList.add("team-" + p.team);
@@ -612,6 +729,7 @@ window.AceRoom = (() => {
       if (p.id === s.you) tags.push(["you", "you"]);
       if (p.spectator) tags.push(["👀", "spectator"]);
       if (p.bot) tags.push(["bot", "bot"]);
+      else if (p.kicked) tags.push(["kicked", "away"]);
       else if (p.online === false) tags.push(["away", "away"]);
       for (const [t, c] of tags) li.appendChild(el("small", "tag " + c, t));
       if (seat != null && cfg.seatTag) {
@@ -629,5 +747,5 @@ window.AceRoom = (() => {
     }
   }
 
-  return { start, esc, el };
+  return { start, esc, el, __state: () => live };
 })();
