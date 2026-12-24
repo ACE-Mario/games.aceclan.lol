@@ -176,7 +176,7 @@
     if (m === "level") {
       AceSheet.levelUp(box, ch, {
         roll: (expr, label) => roll(expr, label, ch.name), cancel: back,
-        done: set => { action("char_edit", { id, set }); toast(`<b>${esc(ch.name)}</b> is now level ${set.level}!`); Object.assign(ch, set); back(); },
+        done: set => { action("char_edit", { id, set }); toast(`<span class="who">${esc(ch.name)}</span> is now level ${set.level}!`); Object.assign(ch, set); back(); },
       });
       return;
     }
@@ -188,7 +188,7 @@
         chId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % abc.length]).join("");
         action("char_add", { cid: chId, name: set.name, set });
         pending = Date.now();
-        toast(`Made <b>${esc(set.name)}</b>!`);
+        toast(`Made <span class="who">${esc(set.name)}</span>!`);
         mode = "sheet";
         freshBox().innerHTML = `<p class="muted">Making ${esc(set.name)}…</p>`;
       },
@@ -242,7 +242,7 @@
     pending = Date.now();
     if (c.img) setTimeout(() => action("char_img", { id: chId, src: c.img }), 600);
     mode = "sheet";
-    toast(`Imported <b>${esc(c.name)}</b>. Check the Edit tab for saves and skills.`, 6000);
+    toast(`Imported <span class="who">${esc(c.name)}</span>. Check the Edit tab for saves and skills.`, 6000);
   }
 
   // ---- Rolls -------------------------------------------------------------------------------------------------------

@@ -680,9 +680,12 @@ window.AceSheet = (() => {
         if (opts.from && lvlOf(opts.from) > 1) { aceAsk.yes(`Rebuilding makes ${opts.from.name} level 1 again, with fresh hit points, spells and starting gear. Use Level up afterwards to get back to level ${lvlOf(opts.from)}. Rebuild?`, { ok: "Rebuild" }).then(y => { if (y) opts.done(makeSheet(b, opts.from)); }); return; }
         return opts.done(makeSheet(b, opts.from));
       }
-      if (d.race) { b.race = d.race; b.sub = (D.race[d.race].subs[0] || {}).id || ""; b.abPick = []; b.rskills = []; b.dragon = ""; return draw(); }
+      if (d.race) {
+        b.race = d.race; b.sub = (D.race[d.race].subs[0] || {}).id || ""; b.abPick = []; b.rskills = []; b.dragon = ""; draw();
+        return showMore(el);                         // subrace / ancestry picks open under the long list: bring them up (phones)
+      }
       if (d.sub) { b.sub = d.sub; return draw(); }
-      if (d.cls) { if (b.cls !== d.cls) { b.cls = d.cls; b.cskills = []; b.cantrips = []; b.spells = []; b.kit = 0; b.expert = []; } return draw(); }
+      if (d.cls) { const fresh = b.cls !== d.cls; if (fresh) { b.cls = d.cls; b.cskills = []; b.cantrips = []; b.spells = []; b.kit = 0; b.expert = []; } draw(); return fresh && showMore(el); }
       if (d.method) { b.method = d.method; b.base = d.method === "array" ? { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } : d.method === "buy" ? Object.fromEntries(ABIL.map(a => [a, 8])) : b.base; return draw(); }
       if (d.roll4d6) { b.rolled = Array.from({ length: 6 }, () => { const r = [0, 0, 0, 0].map(() => 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6)).sort((x, y) => y - x); return r[0] + r[1] + r[2]; }); b.base = Object.fromEntries(ABIL.map((a, i) => [a, b.rolled[i]])); return draw(); }
       if (d.bump) { const [a, n] = d.bump.split(":"); const v = b.base[a] + Number(n); if (v >= 8 && v <= 15 && buyLeft({ ...b, base: { ...b.base, [a]: v } }) >= 0) b.base[a] = v; return draw(); }
@@ -715,6 +718,12 @@ window.AceSheet = (() => {
     };
     el.oninput = e => { if (e.target.name === "bname") b.name = e.target.value; if (e.target.name === "bpers") b.pers = e.target.value; };
     draw();
+  }
+  function showMore(el) {
+    const h = el.querySelector(".cs-bstep > h4"), card = el.querySelector(".cs-card.on");
+    if (!h || !card) return;
+    const r = h.getBoundingClientRect();
+    if (r.top > innerHeight - 140) h.scrollIntoView({ block: "center", behavior: "smooth" });
   }
   function flash(el, msg) { const w = el.querySelector(".cs-why"); if (w) { w.textContent = msg; w.classList.remove("flash"); void w.offsetWidth; w.classList.add("flash"); } }
   const raceOf = b => D.race[b.race];

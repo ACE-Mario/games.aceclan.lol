@@ -572,6 +572,7 @@
     renderScenes();
     renderRoom();
     showAsBtn();
+    fitTop();
     if (!statEdit || !tokenById(statTok)) renderStats();
     renderCard();
     refreshSheet();
@@ -596,7 +597,17 @@
 
   // ---- Camera --------------------------------------------------------------------------------
   let dpr = 1;
+  // The top bar: when its buttons don't fit next to the panel, the rarely used ones lose their words first, then all of them
+  function fitTop() {
+    const top = document.querySelector(".tt-top"), b = $("campTitle");
+    if (!top || $("gameView").hidden) return;
+    top.classList.remove("tight", "tighter");
+    const over = () => top.scrollWidth > top.clientWidth + 1 || b.scrollWidth > b.clientWidth + 1 || top.getBoundingClientRect().right > innerWidth - panelW() - 10;
+    if (over()) top.classList.add("tight");
+    if (over()) top.classList.add("tighter");
+  }
   function resize() {
+    fitTop();
     dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(viewport.clientWidth * dpr);
     canvas.height = Math.round(viewport.clientHeight * dpr);
@@ -935,8 +946,12 @@
   }
   function showAsBtn() {
     const on = asPlayer || !!(S && S.playAs);
-    $("asPlayerBtn").textContent = S && S.playAs ? `Back to DM view (${S.look ? "looking" : "playing"} as ${S.names[S.playAs] || "someone"})` : on ? "Back to DM view" : "View as player";
-    $("asPlayerBtn").classList.toggle("primary", on);
+    const asB = $("asPlayerBtn"), asText = S && S.playAs ? `Back to DM view (${S.look ? "looking" : "playing"} as ${S.names[S.playAs] || "someone"})` : on ? "Back to DM view" : "View as player";
+    let asL = asB.querySelector(".lbl");             // keep the eye icon: only the words change
+    if (!asL) { asL = document.createElement("span"); asL.className = "lbl"; asB.append(asL); }
+    asL.textContent = asText;
+    asB.title = on ? asText : "See the map exactly as your players do";
+    asB.classList.toggle("primary", on);
     // the picker: everyone at once (what any player sees), or one player's own fog and sight
     const pick = $("viewAsPick"), who = Object.entries(S ? S.viewable || {} : {});
     pick.hidden = !(S && (S.dm || S.playAs)) || !who.length;
@@ -2728,6 +2743,9 @@
       if (!$("popMsg").hidden) return closeModal("popMsg");
       if (!$("boardBox").hidden) return closeModal("boardBox");
       if (!$("worldMap").hidden) return closeModal("worldMap");
+      // Any other window (Rules, Shop, Find a picture, encounter builder...): Esc closes the top one the way its ✕ does
+      const top = [...document.querySelectorAll(".tt-modal:not([hidden])")].pop();
+      if (top) { const x = top.querySelector("[data-close]"); return x ? x.click() : closeModal(top.id); }
       if (act) return cancelAct();
       if (wallPts) { wallPts = null; return redraw(); }
       if (tool !== "select") { setTool("select"); return; }   // Esc puts the tool down (V used to)
@@ -3979,7 +3997,15 @@
     const list = [...picked].map(tokenById).filter(Boolean);
     if (!list.length) { card.hidden = true; card.dataset.id = ""; return; }
     const key = list.length > 1 ? "group:" + list.map(t => t.id).join(",") : list[0].id;
-    if (!force && card.dataset.id === key && card.contains(document.activeElement)) return;
+    const a = document.activeElement;
+    if (!force && card.dataset.id === key && card.contains(a)) {
+      if (a.matches("input:not([type=checkbox]):not([type=radio]), textarea, select")) {   // typing in the card: leave it alone, but the HP bar still shows the new HP
+        const hp = card.querySelector(".hpbar"), fresh = list.length > 1 ? null : document.createElement("div");
+        if (hp && fresh) { fresh.innerHTML = tokenCard(tokenById(sel) || list[0]); const n = fresh.querySelector(".hpbar"); if (n) hp.replaceWith(n); }
+        return;
+      }
+      a.blur();                                    // a button (Damage, Heal, a condition) kept focus: redraw so the card shows what it did
+    }
     const open = new Set([...card.querySelectorAll("details[open]")].map(d => d.dataset.sec));
     const shut = card.dataset.id === key ? new Set([...card.querySelectorAll("details:not([open])")].map(d => d.dataset.sec)) : new Set();
     card.dataset.id = key;
@@ -4038,12 +4064,12 @@
             <label class="check"><input type="checkbox" data-k="showhp"${t.showhp ? " checked" : ""}> Players see its HP</label></div>
           <div class="row"><label class="small muted">Moved by <select data-k="owner"><option value="">DM only</option>${people.map(([q, n]) => `<option value="${q}"${t.owner === q ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
             <label class="small muted" title="Which creature it is in the Hangout's 3D Walk-in Dungeon (Guess = from its name)">3D look <select data-k="model">${SRD_KINDS.map(k => `<option value="${k}"${(t.model || "") === k ? " selected" : ""}>${k ? k[0].toUpperCase() + k.slice(1) : "Guess"}</option>`).join("")}</select></label>
-            <label class="small muted extra">Sheet <select data-k="char"><option value="">None</option>${S.chars.map(c => `<option value="${c.id}"${t.char === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label></div>
+            <label class="small muted feat-sheets">Sheet <select data-k="char"><option value="">None</option>${S.chars.map(c => `<option value="${c.id}"${t.char === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label></div>
           ${t.owner || t.char ? "" : `<label class="small muted tt-stack">How they talk (only you see it)<input data-k="voice" maxlength="150" value="${esc(t.voice || "")}" placeholder="Gruff, short sentences, calls everyone 'friend'"></label>`}
           <label class="small muted">Note<textarea data-k="note" rows="2" maxlength="500" placeholder="Only DMs and whoever moves it see this">${esc(t.note || "")}</textarea></label>
         </details>`;
       } else h += `<label class="small muted">Note<textarea data-k="note" rows="2" maxlength="500">${esc(t.note || "")}</textarea></label>`;
-      h += `<div class="row card-btns"><button type="button" class="btn small-btn extra" data-init>Initiative</button>
+      h += `<div class="row card-btns"><button type="button" class="btn small-btn feat-turns" data-init>Initiative</button>
         <button type="button" class="btn small-btn" data-front>To front</button><button type="button" class="btn danger small-btn" data-del>Delete</button></div>`;
     } else if (t.note) h += `<p class="small">${esc(t.note)}</p>`;
     return h;
@@ -4065,7 +4091,7 @@
       const all = mine.every(t => t.conds.includes(c));
       return `<button type="button" class="chip${all ? " on" : ""}" data-gcond="${c}" data-on="${all ? "" : "1"}">${c}</button>`;
     }).join("")}</div></details>
-      <div class="row card-btns"><button type="button" class="btn small-btn extra" data-init>Initiative for all</button>
+      <div class="row card-btns"><button type="button" class="btn small-btn feat-turns" data-init>Initiative for all</button>
       ${isDm() ? `<button type="button" class="btn small-btn" data-ghide="${mine.every(t => t.hidden) ? "" : "1"}">${mine.every(t => t.hidden) ? "Show all" : "Hide all"}</button>` : ""}
       <button type="button" class="btn danger small-btn" data-del>Delete all</button></div>
       <p class="muted small" style="margin:0">Shift+click a token to add it or take it out. Drag one to move them all.</p>`;
@@ -4647,11 +4673,13 @@
       }
     }
   }
+  /** Someone is typing in el (a box, not a button or tick box they just pressed): a redraw would eat their words. */
+  const typingIn = el => { const a = document.activeElement; return !!a && el.contains(a) && a.matches("input:not([type=checkbox]):not([type=radio]), textarea, select"); };
   function renderTurns() {
     const init = S.init, ol = $("initList");
     $("roundLabel").textContent = init.round ? `Round ${init.round}` : "Turn order";
     $("initEmpty").hidden = init.list.length > 0;
-    if (ol.contains(document.activeElement)) return;
+    if (typingIn(ol)) return;                       // only while typing a number: a pressed 🎲 used to freeze the list
     ol.innerHTML = init.list.map(e => {
       const can = isDm() || e.by === me;
       return `<li class="${e.id === init.cur ? "cur" : ""}${e.hidden ? " hid" : ""}" data-id="${e.id}">
@@ -5119,7 +5147,7 @@
   function refreshSceneEdit() {
     if (!isDm()) return;
     const box = $("sceneEdit"), sc = scene();
-    if (!sc || box.contains(document.activeElement)) return;
+    if (!sc || typingIn(box)) return;
     const img = picture(sc.img);
     box.innerHTML = `<label class="field">Scene name<input data-k="name" value="${esc(sc.name)}" maxlength="40"></label>
       <div class="row"><button type="button" class="btn small-btn" data-map>${sc.img ? "Change map picture" : "Add a map picture"}</button>
