@@ -358,7 +358,8 @@ export default {
       else if (!N.M) text = "Waiting for the Minecraft server to send its world. Start the server with the ACE Link plugin.";
       else if (on) { const nm = [...mcPeople.values()].filter(o => o.src === "mc").length; text = `Live with ${L.server || "the Minecraft server"}${L.version ? ` (${L.version})` : ""} · ${nm ? nm + " in Minecraft here" : "nobody in Minecraft here"}${people - nm ? ` · ${people - nm} in Roblox` : ""}`; }
       else text = "The Minecraft server is offline. This is the world as it was last seen, and building is paused.";
-      statusEl.innerHTML = `<span class="dot${on ? " on" : ""}"></span>${text}`;
+      statusEl.innerHTML = `<span class="dot${on ? " on" : ""}"></span>`;
+      statusEl.append(text);                        // as text: the server name and version come from the Minecraft plugin
       if (sign) sign.set("Minecraft World", on ? "Live" : N.M ? "Offline" : "Waiting for the server");
     }
 

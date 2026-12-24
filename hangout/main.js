@@ -3,7 +3,7 @@
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
-import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261224p";
+import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261224hq";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
@@ -11,7 +11,7 @@ import { makeAudio } from "./audio.js?v=20261208snd";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261224p";
+const V = "20261224hq";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -248,6 +248,8 @@ async function enterArea(id, from, toDoor) {
   if (S.R) { scene.remove(S.R.root); S.R.leaves.forEach(fn => safe(fn)); }
   if (S.hallStale && S.area && S.area !== id && (S.area === "hallway" || S.area === "lounge")) { S.built.delete(S.area); disposeRoom(S.R); S.hallStale = false; }
   S.area = id; S.R = R;
+  S.built.delete(id); S.built.set(id, R);          // most recently used last
+  forgetOldRooms();
   scene.add(R.root);
   scene.background = new THREE.Color(R.sky?.color || "#0b0a12");
   scene.fog = R.sky?.fog ? new THREE.Fog(R.sky.color || "#0b0a12", R.sky.fog[0], R.sky.fog[1]) : null;
@@ -708,6 +710,7 @@ function placeCamera(dt) {
   dir.set(Math.sin(yaw) * cp, spp, Math.cos(yaw) * cp).normalize();
   if (firstPerson() && cam.dist < 1.2) {                                // first person: the camera is your eyes
     me.avatar.group.visible = false;
+    fadeInTheWay(null, true);
     cam.bobT += dt * (sp > 0.3 && !player.air ? 4 + sp * 1.2 : 0);
     const bob = st.bob * Math.min(1, sp / 5) * (player.air ? 0 : 1);
     head.set(cam.fx, cam.fy + Math.abs(Math.sin(cam.bobT)) * 0.05 * bob, cam.fz);
@@ -746,6 +749,19 @@ function placeCamera(dt) {
   camera.position.copy(want);
   camera.lookAt(head);
   me.avatar.group.visible = cam.cd > 0.75;
+  fadeInTheWay(head);
+}
+/** Hanging lamps (kit.pendant) between the camera and your head hide until the camera has moved past them. */
+const fadeBox = new THREE.Box3();
+function fadeInTheWay(head, off = false) {
+  const list = S.R?.camFade;
+  if (!list) return;
+  for (const o of list) {
+    let sp = o.userData.fadeSphere;
+    if (!sp) sp = o.userData.fadeSphere = fadeBox.setFromObject(o).getBoundingSphere(new THREE.Sphere());
+    const inWay = !off && segDist(sp.center, camera.position, head) < sp.radius + 0.15;
+    if (o.visible === inWay) o.visible = !inWay;
+  }
 }
 function setFov(f, dt) {
   if (Math.abs(camera.fov - f) < 0.02) return;
@@ -1067,6 +1083,19 @@ function closeGame(by) {
   if (S.stopped) { S.stopped = false; clock.update(); clock.getDelta(); requestAnimationFrame(frame); }
   if (S.unloaded) reloadWorld(P.spot);
   canvas.focus?.();
+}
+/** Built rooms stay in memory so walking back is instant, but not all sixteen: each holds 100-400k vertices of
+ *  baked geometry on the graphics card, and a phone that walked the whole Hangout ran out (the "graphics lost" crash).
+ *  Keep the few used last (the room you left and the hallway are nearly always among them) and rebuild the rest
+ *  when you go back, the same way a phone rebuilds after a game. */
+const KEEP_ROOMS = mobile ? 3 : 6;
+function forgetOldRooms() {
+  const ids = [...S.built.keys()].filter(k => k !== S.area);
+  for (const k of ids.slice(0, Math.max(0, ids.length - (KEEP_ROOMS - 1)))) {
+    const R = S.built.get(k);
+    S.built.delete(k);
+    disposeRoom(R);
+  }
 }
 /** Throw away every built room (geometry, textures) while a game is open on a phone. */
 function unloadWorld() {

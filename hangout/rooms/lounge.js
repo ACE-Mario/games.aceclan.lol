@@ -180,7 +180,7 @@ export default {
     for (const [x, z] of [[-11.9, -10.2], [11.9, -10.2], [11.9, 10.2], [-2.0, 10.2], [2.0, 10.2], [-3.7, -10.2], [3.7, -10.2]]) plant(kit, { x, z, scale: 3.8 });
     armchair(kit, B, { x: 4.6, z: 8.7, facing: Math.PI, color: "#4a3a5e" });
     armchair(kit, B, { x: -4.6, z: 8.7, facing: Math.PI, color: "#4a3a5e" });
-    pendant(kit, Bn, { x: 0, z: 6.5, ceil: H, y: 3.4, r: 0.4, shade: "#5a3a26", light: false });
+    pendant(kit, Bn, { x: 0, z: 6.5, ceil: H, y: 4.6, r: 0.4, shade: "#5a3a26", light: false });
 
     B.done(); Bn.done();
   },
