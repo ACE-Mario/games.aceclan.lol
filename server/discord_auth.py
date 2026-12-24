@@ -173,4 +173,14 @@ def register(app, log):
         except Exception as e:                              # the sign-in still works without the casino
             log(f"discord web sign-in: wallet merge failed: {e!r}")
         log(f"discord web sign-in: {user['name']}" + (f" (merged ${merged:,} from the website wallet)" if merged else ""))
-        return jsonify(user=user, playerId=pid, merged=merged, ticket=make_ticket(user))
+        out = {"user": user, "playerId": pid, "merged": merged, "ticket": make_ticket(user)}
+        if body.get("admin"):                               # signing in for games.aceclan.lol/admin
+            import admin
+            token = admin.make_token(user)
+            out["admin"] = bool(token)
+            if token:
+                out["adminToken"] = token
+                log(f"admin sign-in: {user['name']}")
+            else:
+                log(f"admin sign-in refused: {user['name']} ({user['id']}) isn't in ADMIN_DISCORD_IDS")
+        return jsonify(out)

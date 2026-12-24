@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.discordapp.com data:; connect-src 'self' https://play.aceclan.lol http://localhost:5050 http://127.0.0.1:5050; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Admin · ACE Games</title>
+<link rel="stylesheet" href="../shared/site.css?v=20261209d">
+<link rel="stylesheet" href="admin.css?v=20261224">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="/">ACE.<span>Games</span></a>
+  <b class="title">Admin</b>
+  <span class="grow"></span>
+  <span id="who" class="who"></span>
+  <button id="signout" class="btn ghost sm" hidden>Sign out</button>
+</header>
+
+<main id="gate" class="gate" hidden>
+  <div class="ace-panel">
+    <h1>Games server control</h1>
+    <p id="gate-text">Only the ACE host can open this page. Sign in with Discord to carry on.</p>
+    <a id="gate-btn" class="btn primary big" href="/signin/?admin=1&amp;back=%2Fadmin%2F">Sign in with Discord</a>
+  </div>
+</main>
+
+<main id="app" class="app" hidden>
+  <section class="row stats" id="stats"></section>
+
+  <section class="grid2">
+    <div class="ace-panel">
+      <span class="ace-eyebrow">Games server</span>
+      <div id="server" class="kv"></div>
+      <div id="pending" class="pending" hidden></div>
+      <div class="buttons">
+        <label class="inline">Warn players
+          <select id="warn">
+            <option value="0">no warning</option>
+            <option value="10">10 seconds</option>
+            <option value="30" selected>30 seconds</option>
+            <option value="60">1 minute</option>
+            <option value="300">5 minutes</option>
+          </select>
+        </label>
+        <button class="btn primary" data-op="restart" data-when="now">Restart now</button>
+        <button class="btn" data-op="restart" data-when="empty" title="Waits until nobody is on and no game is being played, like the auto deploy">Restart when empty</button>
+        <button class="btn danger" data-op="stop" data-when="now" data-confirm="Press again to stop it. You can only start it again from Jerry's PC tab or ACE Status.">Stop server</button>
+      </div>
+      <p id="restart-note" class="note"></p>
+    </div>
+
+    <div class="ace-panel">
+      <span class="ace-eyebrow">Message everyone</span>
+      <p class="note">Shows a banner on every page connected to the server: game pages, the Hangout, Discord.</p>
+      <textarea id="notice" maxlength="300" rows="2" placeholder="Back in 5, grabbing food"></textarea>
+      <div class="buttons"><button class="btn primary" id="send-notice">Send to everyone</button></div>
+      <hr>
+      <span class="ace-eyebrow">New games</span>
+      <label class="switch"><input type="checkbox" id="pause"> Pause new games (rooms already open carry on)</label>
+      <input id="pause-text" maxlength="200" placeholder="Message people see when they try to start one (optional)">
+    </div>
+  </section>
+
+  <section class="ace-panel">
+    <div class="head">
+      <span class="ace-eyebrow">Live rooms</span>
+      <span class="grow"></span>
+      <input id="room-filter" placeholder="Filter by game, code or player">
+    </div>
+    <div id="rooms" class="rooms"></div>
+  </section>
+
+  <section class="ace-panel">
+    <div class="head">
+      <span class="ace-eyebrow">Games</span>
+      <span class="grow"></span>
+      <label class="switch small"><input type="checkbox" id="only-active"> Only games with rooms open</label>
+    </div>
+    <p class="note">"Off" stops new rooms of that game until you turn it back on (kept across restarts). To hide a game from the home page, use Jerry's Games tab.</p>
+    <div id="games" class="games"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="ace-panel">
+      <div class="head">
+        <span class="ace-eyebrow">Server log</span>
+        <span class="grow"></span>
+        <label class="switch small"><input type="checkbox" id="log-problems"> Problems only</label>
+        <button class="btn ghost sm" id="log-refresh">Refresh</button>
+      </div>
+      <pre id="log" class="log"></pre>
+    </div>
+    <div class="ace-panel">
+      <span class="ace-eyebrow">What admins did</span>
+      <ul id="actions" class="actions"></ul>
+      <hr>
+      <span class="ace-eyebrow">More</span>
+      <div class="buttons">
+        <a class="btn ghost sm" href="https://jerry.aceclan.lol/" target="_blank" rel="noopener">Jerry (PC tab, Errors, Games, Casino)</a>
+        <button class="btn danger sm" data-op="signout_all" data-confirm="Press again: every admin sign-in, this one too, stops working.">Sign out everywhere</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="../shared/live.js?v=20261224"></script>
+<script src="../shared/paths.js"></script>
+<script src="admin.js?v=20261224"></script>
+</body>
+</html>
