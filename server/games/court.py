@@ -324,7 +324,7 @@ class Court(SeatedGame):
             "turns": turns, "step": -1, "presented": None, "votes": {}, "verdict": None, "sentences": sent,
             "gained": {}, "phase": "intro", "until": now + self._t(s, "intro"), "turn_t": now, "bot_due": {},
             "case": dict(case, defendant=dict(case["defendant"])), "own_charge": False,
-            "pow": {"stun": {}, "cuffs": {}, "joey": {}, "balls": {}, "gap": {}}, "leans": {}, "press": None, "pressed": {},
+            "pow": {"stun": {}, "cuffs": {}, "joey": {}, "balls": {}, "gap": {}}, "leans": {}, "press": None, "pressed": {}, "papers": [],
         })
         names = ", ".join(f"{self._name(room, s, i)} ({r})" for i, r in enumerate(roles) if r in ("judge",) + SIDES)
         self._log(s, f"Case {s['ci'] + 1} of {len(s['queue'])}: {case['title']}. {case['defendant']['name']} is charged "
@@ -417,7 +417,10 @@ class Court(SeatedGame):
                         "jury": [g, ng]}
         s["history"].append({"title": case["title"], "defendant": name, "guilty": guilty,
                              "sentence": sentence if guilty else "", "judge": self._name(room, s, judge),
-                             "winner": self._name(room, s, win), "star": self._name(room, s, star) if star is not None else ""})
+                             "winner": self._name(room, s, win), "star": self._name(room, s, star) if star is not None else "",
+                             "charge": case.get("charge", ""), "jury": [g, ng],
+                             "exhibits": [{"letter": x["letter"], "title": x["title"], "struck": x["struck"]} for x in s["exhibits"]],
+                             "papers": list(s.get("papers", []))})
         if guilty:
             self._log(s, f"GUILTY! {name} is sentenced to: {sentence}.", "bad")
         else:
@@ -648,6 +651,7 @@ class Court(SeatedGame):
         caps = [clean(c, 40) for c in caps[:3]] + [""] * (3 - len(caps[:3]))
         s["pressed"][seat] = s["pressed"].get(seat, 0) + 1
         s["press"] = {"n": s.get("evn", 0) + 1, "seat": seat, "headline": head, "panels": panels, "captions": caps, "t": round(now, 2)}
+        s.setdefault("papers", []).append({"headline": head, "panels": panels, "captions": caps, "by": self._name(room, s, seat)})
         s["exhibits"].append({"id": f"press{s['ci']}-{s['pressed'][seat]}", "title": head, "note": "From the ACE Gazette's front page.",
                               "letter": chr(65 + len(s["exhibits"]) % 26), "seat": seat, "side": None, "origin": "press", "struck": False})
         self._event(s, "press", by=s["seats"][seat])
@@ -1142,7 +1146,9 @@ class Court(SeatedGame):
             "ownCharge": s.get("own_charge", False),
             "scores": [s["scores"].get(i, 0) for i in range(len(s["seats"]))],
             "gained": {str(k): v for k, v in s["gained"].items()} if ph in ("ruling", "done") else {},
-            "verdict": s["verdict"], "history": s["history"], "winners": s.get("winners", []),
+            "verdict": s["verdict"], "winners": s.get("winners", []),
+            # the front pages' drawings are big: only send them once the session is over (the court record)
+            "history": s["history"] if ph == "done" else [{k: v for k, v in h.items() if k != "papers"} for h in s["history"]],
         })
         g, ng = self._tally(s)
         out["jury"] = {"guilty": g, "not": ng, "of": len(self._jurors(room, s))} if ph in ("deliberate", "verdict", "ruling") else None
