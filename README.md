@@ -22,7 +22,7 @@ Each game is a folder inside a category folder, the same groups as the shelves o
 | Folder | Games |
 | --- | --- |
 | `daily/` | acedle, squads, mappin, crossword, voices |
-| `party/` | sketch, relay, town, case, bomb, whoami, dub, agents, kaboom, context |
+| `party/` | sketch, relay, town, case, bomb, whoami, dub, agents, kaboom, context, senseless, court, wingit |
 | `gameshows/` | summit, spin, bigboard, hunted, trivia, punchline, longshot, spotlight |
 | `cards-and-boards/` | casino, poker, canasta, snakes, crown, dice, cryptic, landlord |
 | `together/` | board, bingo, dnd |
@@ -111,6 +111,7 @@ place, and the games server does the same when it serves the site locally.
 - `cards-and-boards/snakes/`: Snakes & Ladders, the classic race game for 2 to 6 players (`snakes.js` draws the board).
 - `party/kaboom/`: ACE Kaboom, pass-the-bomb word game for 2 to 10 players (type a word with the bomb's letters before its secret fuse runs out). Dictionary in `kaboom/words.txt.gz` (SCOWL).
 - `party/context/`: ACE Out of Context, writing and voting game for 3 to 10 players (answer an innocent prompt, another player who only sees the answer writes the context that makes it sound terrible, everyone votes; rounds The Question / The Occasion / The Note, then an optional picture round where you pick one of four stock photos and the next player writes its caption, then the Pile On). Prompts in `context/prompts.txt`; photos listed in `context/pictures.json` (files in `context/pictures/`, CC BY 2.0 from Google's Open Images, every one credited in `pictures/credits.html`; to add one, drop a 640x480 jpg in the folder and add a line with its `id`, `file`, `alt` and `by`).
+- `party/wingit/`: ACE Winging It, improv slideshow game for 3 to 8 players on a voice call. Everyone writes two talk titles and two text slides (optional), then each player in turn picks one of two titles and gives the talk out loud while the next player round the table, the assistant, picks every next slide from three surprises (a stock photo, a line of text, a chart). The presenter presses Next (or Space) and never sees a slide before it lands. The audience taps reactions (live messages) and scores the talk and the slides out of five. Stock titles, text slides and charts in `wingit/slides.txt` (`pie:` for a pie chart); photos are ACE Out of Context's (`context/pictures.json`). Optional page voice (Voice button) reuses `senseless/voice.js` with everyone in one room.
 - `gameshows/bigboard/`: ACE Big Board, a buzzer quiz show (board of 6 categories x 5 clues, reply with the question, Double Downs, Double Board, Final Board bets). Clues are in `bigboard/clues.txt`.
 - `cards-and-boards/casino/`: ACE Casino, play money only: blackjack, roulette, the money wheel, baccarat, craps, hold'em cash tables and slots with a shared jackpot. Everyone gets $100 for every hour the games server is up (counted from when they first walk in). Balances live in `server/saved/casino/wallets.json`; Jerry's `!cash` commands set, add and take money (owner only).
 - `gameshows/spotlight/`: ACE Spotlight, a one-at-a-time chair quiz show for 1 to 8 contestants: a timed round on your own specialist subject, then general knowledge (lowest score first). Typed answers with a forgiving checker the leader can overrule, passes break ties, "I've started, so I'll finish", live typing for watchers and quiet play-along. Questions: one file per subject in `spotlight/subjects/` (see the README there; `general.txt` is round 2).
@@ -205,6 +206,7 @@ place, and the games server does the same when it serves the site locally.
   - `games/snakes.py`: Snakes & Ladders rules. The server rolls the die.
   - `games/kaboom.py`: ACE Kaboom rules: secret fuses, letter prompts, hearts, bots.
   - `games/context.py`: ACE Out of Context rules: answer, twist, show, vote, results, the Pile On, bots.
+  - `games/wingit.py`: ACE Winging It rules: write, pick a title, talk (assistant queues the next slide), reactions + voice set-up via relay, rate, review, bots.
   - `games/bigboard.py`: ACE Big Board rules: the board, buzzers, lenient answer judge, bets, bots.
   - `games/casino_*.py`: the casino tables (each a room with a fixed name, e.g. `casino-roulette-1`). `wallet.py`: everyone's play money, the hourly pay and Jerry's admin routes (`/api/wallet/admin/...`, this PC only).
   - `games/spotlight.py`: ACE Spotlight rules: chair turns, the clock, the answer checker, overrule, play-along.
