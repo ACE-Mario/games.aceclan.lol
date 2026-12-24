@@ -31,6 +31,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `index.html`, `home.css` | Home page: shelves of game cards with category tabs. New game = add a card here |
 | `hidden.json` | Game ids hidden from the home page (Jerry's Games tab edits it); hidden games can't be spectated |
 | `404.html` | Sends pre-Dec-8 links (`/sketch/?room=X`) to the new category folders |
+| `favicon.ico`, `apple-touch-icon.png` | Site icon (browsers ask for `/favicon.ico` by themselves, so pages need no tag) |
 | `shared/paths.js` | Which category folder each game id is in (`AcePaths.path(id)`). New game = add its id here |
 | `shared/live.js` | Connects a page to the games server (player id, name, server online check) |
 | `shared/room.js`, `room.css` | Start screen, lobby, seats, Leader tools (per-person Give seat / Move (swap) / Bot / Leader / Kick, "dropped out" card + red dot on Room) and log for the seated games. Kick is `admin_kick` in `server/server.py` (`kick`, 10 min ban in `room.banned`); seat moves are `admin_seat` / `admin_give_seat` in `base.py`. Test: `node server/playtest/leader_tools_browsers.js` (local server on 5050) |
