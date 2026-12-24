@@ -4,6 +4,7 @@
 // banging the gavel, pointing for an Objection!, slamming a card down, talking with the hands, typing.
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { Avatar as BlockAvatar } from "../senseless/character.js?v=20261224r";
+import { drawStrokes } from "./sketch.js?v=20261223e";
 import { propKit } from "../senseless/propkit.js?v=20261224p";
 
 const K = propKit(THREE);
@@ -113,12 +114,43 @@ function geos() {
 }
 
 // ---- outfits ----------------------------------------------------------------------------------------------------------
+let STAR = null;
+function starGeo() {
+  if (STAR) return STAR;
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 0.03 : 0.07; sh[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
+  STAR = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false });
+  return STAR;
+}
+
+/** A small blocky joey kangaroo (our own little model): body, head, ears, big feet, tail, a pouch-coloured belly. */
+function makeJoey(look) {
+  const fur = plastic("#b9773f", 0.12, 0.7), belly = plastic("#e6c49a", 0.1, 0.7), dark = plastic("#2a2026", 0.2, 0.4);
+  const tint = plastic(look.body || "#888", 0.14, 0.6);
+  const g = new THREE.Group();
+  const box = (w, h, d, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(K.rbox(w, h, d, Math.min(w, h, d) * 0.3, 2, 8), mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m; };
+  box(0.26, 0.32, 0.22, fur, 0, 0.3, 0);
+  box(0.18, 0.2, 0.04, belly, 0, 0.27, 0.11);
+  box(0.2, 0.18, 0.2, fur, 0, 0.55, 0.03);
+  box(0.09, 0.07, 0.09, belly, 0, 0.52, 0.15);
+  box(0.035, 0.035, 0.02, dark, 0, 0.55, 0.2);
+  for (const x of [-0.05, 0.05]) box(0.03, 0.03, 0.02, dark, x, 0.6, 0.13);
+  const ears = [-0.06, 0.06].map(x => { const e = box(0.05, 0.16, 0.03, fur, x, 0.71, 0.0); return e; });
+  for (const x of [-0.07, 0.07]) box(0.08, 0.06, 0.24, fur, x, 0.04, 0.06);
+  box(0.06, 0.06, 0.32, fur, 0, 0.14, -0.22, 0.6);
+  box(0.12, 0.05, 0.1, tint, 0, 0.44, 0.06);          // a little scarf in the person's colour, so you can tell who it is
+  g.userData.ears = ears;
+  g.userData.live = true;
+  return g;
+}
+
 export const OUTFITS = {
   judge: { body: "#1c1c22", pants: "#1c1c22", trim: "#2c2c36", wig: true, jabot: true, face: "stern" },
   prosecution: { body: "#23324f", pants: "#1d283f", suit: true, tie: "#b3263a" },
   defence: { body: "#3b3a42", pants: "#2e2d34", suit: true, tie: "#d9a531" },
   bailiff: { body: "#7aa0c8", pants: "#2a3446", hat: "officer", badge: true, face: "stern" },
   steno: { body: "#7d5a8c", pants: "#3a3340", glasses: true },
+  journalist: { body: "#b08a55", pants: "#3b3328", hat: "bucket", glasses: true, face: "smug" },
 };
 
 /** A court character. look: { body, pants, skin, hat, face, outfit (key of OUTFITS), accent } */
@@ -140,6 +172,7 @@ export class CourtPerson extends BlockAvatar {
     this.dressKey = key;
     this.lookKey = null;
     this.setLook(full);
+    this.lookColours = full;
     const g = geos();
     const B = this.bones;
     const add = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); m.userData.shared = true; m.castShadow = true; parent.add(m); return m; };
@@ -195,6 +228,123 @@ export class CourtPerson extends BlockAvatar {
     if (kind === "shrug") this.setFace("o", 1.5);
   }
 
+  /** A juror's sign: a few words in big marker on card, held up over the head on two sticks. */
+  showSign(text, secs = 5, draw = null) {
+    if (!this.sign) {
+      const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const grp = new THREE.Group();
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.02), [plastic("#e9e1cf", 0.05), plastic("#e9e1cf", 0.05), plastic("#e9e1cf", 0.05), plastic("#e9e1cf", 0.05), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), plastic("#c9bfa8", 0.05)]);
+      board.userData.live = true;
+      grp.add(board);
+      for (const x of [-0.26, 0.26]) {
+        const stick = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.03), plastic("#8a6a44", 0.05));
+        stick.position.set(x, -0.42, -0.02);
+        grp.add(stick);
+      }
+      grp.visible = false;
+      this.group.add(grp);
+      this.sign = { grp, c, tex, until: 0, up: 0 };
+    }
+    const g = this.sign.c.getContext("2d");
+    g.fillStyle = "#f4efe2"; g.fillRect(0, 0, 512, 256);
+    g.strokeStyle = "#c9bfa8"; g.lineWidth = 10; g.strokeRect(5, 5, 502, 246);
+    g.fillStyle = "#16161c"; g.textAlign = "center"; g.textBaseline = "middle";
+    // a drawing fills the sign (or its left part when there's writing too)
+    let x0 = 0, cw = 512;
+    if (draw && draw.length) {
+      const dw = text ? 260 : 341, dx = text ? 40 : (512 - 341) / 2;
+      g.save(); g.translate(dx, (256 - dw * 0.75) / 2);
+      drawStrokes(g, draw, dw, dw * 0.75, "#f4efe2");
+      g.restore();
+      if (text) { x0 = 304; cw = 168; }
+    }
+    if (!text) { this.sign.tex.needsUpdate = true; this.sign.until = performance.now() + secs * 1000; this.setFace("grin", secs); return; }
+    g.save(); g.translate(x0, 0); g.scale(cw / 512, 1);
+    g.fillStyle = "#16161c";
+    // wrap into up to three lines, as big as fits
+    const words = String(text).toUpperCase().split(/\s+/);
+    let size = 96, lines = [];
+    for (; size > 30; size -= 6) {
+      g.font = `900 ${size}px "Arial Black", Impact, system-ui, sans-serif`;
+      lines = []; let line = "";
+      for (const w of words) {
+        const t = line ? line + " " + w : w;
+        if (g.measureText(t).width > 470 && line) { lines.push(line); line = w; } else line = t;
+      }
+      lines.push(line);
+      if (lines.length * size * 1.05 <= 230 && lines.every(l => g.measureText(l).width <= 480)) break;
+    }
+    lines.forEach((l, i) => g.fillText(l, 256, 128 + (i - (lines.length - 1) / 2) * size * 1.05, 490));
+    g.restore();
+    this.sign.tex.needsUpdate = true;
+    this.sign.until = performance.now() + secs * 1000;
+    this.setFace("grin", secs);
+  }
+
+  /** Seeing stars: a ring of little stars spins over the head while secs > 0. */
+  setStunned(secs) {
+    if (secs > 0 && !this.stars) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: "#ffd84a", toneMapped: false });
+      const geo = starGeo();
+      for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(geo, mat); const a = i / 5 * Math.PI * 2; m.position.set(Math.cos(a) * 0.26, 0, Math.sin(a) * 0.26); grp.add(m); }
+      grp.userData.live = true;
+      this.group.add(grp);
+      this.stars = grp;
+    }
+    this.stunUntil = secs > 0 ? performance.now() + secs * 1000 : 0;
+    if (secs > 0) this.setFace("o", secs);
+  }
+
+  /** In cuffs: hands together in front, a pair of cuffs on the wrists. */
+  setCuffed(on) {
+    this.cuffed = !!on;
+    if (on && !this.cuffMesh) {
+      const grp = new THREE.Group();
+      const mat = metal("#c8ccd4");
+      for (const x of [-0.07, 0.07]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 18), mat);
+        ring.position.set(x, 0, 0); ring.rotation.y = Math.PI / 2;
+        grp.add(ring);
+      }
+      const chain = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.014), mat);
+      grp.add(chain);
+      this.group.add(grp);
+      this.cuffMesh = grp;
+    }
+    if (this.cuffMesh) this.cuffMesh.visible = this.cuffed;
+  }
+
+  /** The bailiff's wand: a little kangaroo joey instead of the person, until it's undone. */
+  setJoey(on) {
+    on = !!on;
+    if (on === !!this.joey) return;
+    if (on) {
+      this.joey = makeJoey(this.lookColours || {});
+      this.group.add(this.joey);
+    } else {
+      this.group.remove(this.joey);
+      this.joey = null;
+    }
+    if (this.bones && this.bones.root) this.bones.root.visible = !on;
+    if (this.tag) { if (on) { this.tagY = this.tag.position.y; this.tag.position.y = 1.05; } else if (this.tagY != null) this.tag.position.y = this.tagY; }
+  }
+
+  /** The jury desk light: red for guilty, green for not guilty, off for undecided. */
+  setLean(v) {
+    if (!v && !this.leanMesh) return;
+    if (!this.leanMesh) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: "#fff", toneMapped: false }));
+      m.position.set(0, 0.86, 0.42);
+      m.userData.live = true;
+      this.group.add(m);
+      this.leanMesh = m;
+    }
+    this.leanMesh.visible = !!v;
+    if (v) this.leanMesh.material.color.set(v === "guilty" ? "#ff4a4a" : "#4adf7a");
+  }
+
   sitLift() { return 0; }
 
   update(dt, moving, hop = 0, st = {}) {
@@ -230,6 +380,37 @@ export class CourtPerson extends BlockAvatar {
       const k = Math.sin(this.talkT * 18) * 0.06;
       turn(B["arm-right"], -1.2 + k, 0, 0.25); turn(B["arm-left"], -1.2 - k, 0, -0.25);
       turn(B.head, 0.2, 0, 0);
+    }
+    if (this.stars) {
+      const on = performance.now() < (this.stunUntil || 0);
+      this.stars.visible = on;
+      if (on) { this.stars.rotation.y += dt * 5; this.stars.position.set(0, (this.joey ? 0.75 : this.seated ? 1.62 : 2.02), 0); turn(B.head, Math.sin(this.talkT * 9) * 0.12, 0, Math.sin(this.talkT * 7) * 0.15); }
+    }
+    if (this.cuffed && !this.joey) {
+      turn(B["arm-right"], -0.9, 0, 0.35); turn(B["arm-left"], -0.9, 0, -0.35);
+      if (this.cuffMesh) this.cuffMesh.position.set(0, this.seated ? 0.78 : 1.08, 0.36);
+    }
+    if (this.joey) {
+      const hop = Math.abs(Math.sin(this.talkT * 4.2));
+      this.joey.position.y = (this.seated ? 0.46 : 0) + hop * 0.12;
+      this.joey.rotation.x = -hop * 0.12;
+      const ears = this.joey.userData.ears;
+      if (ears) ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * (0.15 + Math.sin(this.talkT * 6 + i) * 0.1); });
+    }
+    // the sign goes up over the head with both arms, then comes down
+    const sg = this.sign;
+    if (sg) {
+      const want = performance.now() < sg.until ? 1 : 0;
+      sg.up += (want - sg.up) * Math.min(1, dt * 7);
+      sg.grp.visible = sg.up > 0.02;
+      if (sg.grp.visible) {
+        const u = sg.up;
+        turn(B["arm-right"], -2.7 * u, 0, 0.12 * u);
+        turn(B["arm-left"], -2.7 * u, 0, -0.12 * u);
+        const top = this.joey ? 1.0 + (this.seated ? 0.46 : 0) : this.seated ? 1.62 : 2.0;
+        sg.grp.position.set(0, top - 0.5 + 0.68 * u + Math.sin(this.talkT * 3) * 0.02 * u, 0.12);
+        sg.grp.rotation.z = Math.sin(this.talkT * 2.2) * 0.05 * u;
+      }
     }
     const a = this.act;
     if (!a) return;

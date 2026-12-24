@@ -28,6 +28,7 @@ export const SPOTS = {
   bailiff: { p: [-2.3, 0, -6.55], rot: face(-2.3, -6.55, 0, -2), seat: 0 },
   steno: { p: [2.05, 0, -5.55], rot: face(2.05, -5.55, 0, -3.2), seat: 0.46 },
   objectL: { p: [-3.75, 0, -1.05], rot: Math.PI },
+  press: { p: [5.55, 0, 0.75], rot: face(5.55, 0.75, 0, -5), seat: 0 },
 };
 // witness bench (left wall) and jury box (right wall)
 export const WITNESS_SEATS = [-6.0, -4.85, -3.7, -2.55, -1.4].map(z => ({ p: [-7.35, 0, z], rot: Math.PI / 2, seat: 0.46 }));

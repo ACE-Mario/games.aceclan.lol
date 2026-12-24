@@ -99,14 +99,21 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
   (three real browsers play the run)
 - `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
-  borrowed names/art): judge, prosecution, defence, witnesses (secret agendas) and jury; lawyers argue on the Discord call (no text chat; optional in-game court
-  voice) with dealt nonsense evidence cards (+1 blank to write), call witnesses, shout OBJECTION! (judge sustains = exhibit
-  struck), jury votes, judge gives verdict + sentence + star; roles rotate each case. `cases.json` (30 cases, format
-  `CASES.md`, check `tools/check_cases.py`), `court.js` lobby + mounts `game.js` (renderer, cast, camera director, HUD,
-  moments, court voice via Senseless `voice.js`), `room.js` the courtroom + `SPOTS`, `people.js` (Senseless characters
-  dressed: wig/robe/suits/hats, faces, gavel/object/slam actions), `bake.js`, `textures.js`, `cards.js`, `sounds.js`
-  (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server: `court.py` (bots for every role, watchers vote as jury).
-  Browser test: `node server/playtest/court_browsers.js` (2 browsers + 3 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+  borrowed names/art): judge, prosecution, defence, witnesses (secret agendas), bailiff (5+ players), journalist (6+)
+  and jury. Everyone talks in the in-game court voice (Senseless `voice.js` proximity WebRTC, on by default; no text
+  chat, no Discord muting): the game silences mics itself (judge's Order! = all but the judge for 5 s; anyone stunned).
+  Dealt nonsense evidence cards (+1 blank to write), prosecution may write its own defendant + charge, OBJECTION!
+  (judge sustains = exhibit struck), judge bonks (hold = hard hit) and can hand over the floor / call a witness / go
+  straight to the jury; bailiff baton (stun), cuffs (no hand actions), joey wand (turns someone into a joey);
+  journalist's STOP THE PRESS! front page (headline + 3 drawn panels, becomes an exhibit); 3 paper balls each per case
+  (stun); jury desk lights (count as votes if they don't vote) and signs they write/draw (camera cuts to them); jury
+  votes, judge gives verdict + sentence + star; roles rotate each case. `cases.json` (30 cases, format `CASES.md`, check
+  `tools/check_cases.py`), `court.js` lobby + mounts `game.js` (renderer, cast, camera director, HUD, powers, moments,
+  court voice), `room.js` the courtroom + `SPOTS`, `people.js` (Senseless characters dressed: wig/robe/suits/hats,
+  faces, actions, signs, stars, cuffs, joey model, desk light), `sketch.js` (drawing pad for signs + front pages),
+  `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
+  `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
+  Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
