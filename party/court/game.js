@@ -10,7 +10,7 @@ import { guardMaterials } from "./bake.js?v=20261223b";
 import { CourtPerson, SEAT_COLOURS, SKINS, PANTS } from "./people.js?v=20261223e";
 import { cardHtml, drawBoard, iconSvg } from "./cards.js?v=20261223a";
 import { makeSounds } from "./sounds.js?v=20261223a";
-import { Voice } from "../senseless/voice.js?v=20261224b";
+import { Voice } from "../senseless/voice.js?v=20261224c";
 import { makeSketch, toolsHtml, wireTools, pictureOf } from "./sketch.js?v=20261223e";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
