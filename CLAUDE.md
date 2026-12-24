@@ -108,7 +108,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   photos borrowed from `../context/pictures/`. Server: `wingit.py` (reactions + voice set-up as `relay` live messages)
 - `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
   borrowed names/art): judge, prosecution, defence, witnesses (secret agendas), bailiff (5+ players), journalist (6+)
-  and jury. Everyone talks in the in-game court voice (Senseless `voice.js` WebRTC with `everyone: true` = the whole room
+  and jury. Everyone talks in the in-game court voice (Senseless `voice.js` WebRTC with `everyone: true` = plain group call like Discord, no 3D/panning, the whole room
   hears everyone, gallery too; late joiners reconnect via `hello()`; on by default; no text chat, no Discord muting): the game silences mics itself (judge's Order! = all but the judge for 5 s; anyone stunned).
   Dealt nonsense evidence cards (+1 blank to write), prosecution may write its own defendant + charge, OBJECTION!
   (judge sustains = exhibit struck), judge bonks (hold = hard hit) and can hand over the floor / call a witness / go

@@ -11,7 +11,7 @@ export const HEAR_DISTANCE = 16;
 
 export class Voice {
   /** role: my role; roleOf(id) -> role of another player; signal(to, data); occlusion(x1,z1,x2,z2) -> {gain, cutoff} */
-  /** everyone: true = no fading with distance (a whole room hears each other; only the stereo side follows the avatar) */
+  /** everyone: true = plain group call (like Discord): no 3D, no panning or distance, same volume for everyone */
   constructor({ myId, role, roleOf, signal, occlusion, everyone = false }) {
     this.everyone = everyone;
     this.myId = myId;
@@ -165,10 +165,13 @@ export class Voice {
     p.lp = ctx.createBiquadFilter();
     p.lp.type = "lowpass";
     p.lp.frequency.value = 18000;
-    p.panner = new PannerNode(ctx, this.everyone ? { panningModel: "equalpower", distanceModel: "inverse", refDistance: 1, rolloffFactor: 0 } :
-      { panningModel: "HRTF", distanceModel: "linear", refDistance: 2, maxDistance: HEAR_DISTANCE, rolloffFactor: 1 });
     p.src.connect(p.analyser);
-    p.src.connect(p.gain).connect(p.lp).connect(p.panner).connect(this.out);
+    if (this.everyone) {                 // straight to the speakers, both ears the same
+      p.src.connect(p.gain).connect(p.lp).connect(this.out);
+    } else {
+      p.panner = new PannerNode(ctx, { panningModel: "HRTF", distanceModel: "linear", refDistance: 2, maxDistance: HEAR_DISTANCE, rolloffFactor: 1 });
+      p.src.connect(p.gain).connect(p.lp).connect(p.panner).connect(this.out);
+    }
     p.id = id;
   }
 
@@ -177,7 +180,7 @@ export class Voice {
     if (!p) return;
     this.peers.delete(id);
     try { p.pc.close(); } catch { /* closed */ }
-    try { p.src && p.src.disconnect(); p.gain && p.gain.disconnect(); p.panner && p.panner.disconnect(); } catch { /* gone */ }
+    try { p.src && p.src.disconnect(); p.gain && p.gain.disconnect(); p.lp && p.lp.disconnect(); p.panner && p.panner.disconnect(); } catch { /* gone */ }
     if (p.audio) p.audio.srcObject = null;
   }
 
@@ -203,7 +206,14 @@ export class Voice {
       L.setOrientation(fx, 0, fz, 0, 1, 0);
     }
     for (const [id, p] of this.peers) {
-      if (!p.panner) continue;
+      if (!p.gain) continue;
+      if (this.everyone) {                       // group call: everyone at full volume unless the game silenced them
+        const muteSeat = this.roleOf(id) === "mute", g = muteSeat ? 0 : 1;
+        if (Math.abs(g - p.gainValue) > 0.01) { p.gainValue = g; p.gain.gain.setTargetAtTime(g, t, 0.05); }
+        const lv = muteSeat ? 0 : Voice.rms(p.analyser);
+        p.level += (lv - p.level) * Math.min(1, dt * (lv > p.level ? 18 : 5));
+        continue;
+      }
       const w = where(id);
       const muteSeat = this.roleOf(id) === "mute";
       let g = w && !muteSeat ? 1 : 0;             // the mute's seat is never heard, whatever arrives from it
