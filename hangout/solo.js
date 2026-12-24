@@ -19,7 +19,7 @@
 //   view.auto();              // back to the director;  view.onCam = mode => {}  ("auto" | "free")
 //   view.dispose();
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { makeKit } from "./kit.js?v=20261223ss3";
+import { makeKit } from "./kit.js?v=20261224p";
 import { dressLook } from "./look.js?v=20261211sq";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
@@ -338,6 +338,7 @@ export async function mount({ canvas, room, game, me, send, toast }) {
   R.finish();
   R.root.updateMatrixWorld(true);
   try { dressLook(R, room); } catch (e) { console.warn("3D view look:", e); }
+  if (R.batchStatic) { try { R.batchStatic(); } catch (e) { console.warn("3D view batch:", e); } }   // one mesh per material, as main.js does
   const baker = makeBaker(R, { quality: gfx.tier });
   try { baker.bakeAll(); } catch (e) { console.warn("3D view bake:", e); }
   R.bakeLamps = baker.lamps;
