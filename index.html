@@ -869,7 +869,12 @@
         var g = d && d.games && d.games[0];
         var b = document.getElementById("rejoinBtn");
         if (!g || !/^[a-z]+$/.test(g.game)) return;
-        b.href = AcePaths.path(g.game).slice(1) + "?room=" + encodeURIComponent(g.room);
+        // Games played inside a Hangout room (chess, card room, studio...) have no page of their own: go to the room.
+        var inHangout = { acechess: "chessroom", cardroom: "cardroom", studio: "studio", townsquare: "townsquare" }[g.game];
+        if (inHangout) b.href = "hangout/?room=" + inHangout;
+        else if (/^casino-[a-z]+(-\d+)?$/.test(g.room)) b.href = AcePaths.path("casino").slice(1) + "?t=" + g.room;
+        else if (AcePaths.cat(g.game)) b.href = AcePaths.path(g.game).slice(1) + "?room=" + encodeURIComponent(g.room);
+        else return;                                   // nothing to link to (the Hangout itself)
         b.textContent = "Back to your " + g.title + " game";
         b.hidden = false;
       })
