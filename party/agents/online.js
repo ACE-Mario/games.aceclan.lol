@@ -393,7 +393,7 @@ window.startOnlineGame = function (opts, onFail) {
       label = btn.textContent;
       btn.classList.add("sure");
       btn.textContent = ask;
-      timer = setTimeout(() => { btn.classList.remove("sure"); btn.textContent = label; }, 4000);
+      timer = setTimeout(() => { btn.classList.remove("sure"); btn.textContent = label; if (state) render(); }, 4000);
     });
   }
   const placeOf = p => p.team ? `${TEAMS[p.team]} ${p.role}` : p.spectator ? "watching (link)" : "watching";
@@ -422,7 +422,8 @@ window.startOnlineGame = function (opts, onFail) {
     const key = JSON.stringify([s.you, s.host, live, people.map(p => [p.id, p.name, p.team, p.role, p.online, p.spectator]), gone.map(p => p.id)]);
     dropNote(gone);
     const box = $("adminBox");
-    if (key === toolsKey || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+    // Not while a menu is open or a "Sure?" button waits for its second tap: a redraw would undo it.
+      if (key === toolsKey || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT" || box.querySelector(".pill.sure")) return;
     toolsKey = key;
 
     const alerts = $("adminAlerts");

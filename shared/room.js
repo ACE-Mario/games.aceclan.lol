@@ -607,7 +607,7 @@ window.AceRoom = (() => {
         label = btn.textContent;
         btn.classList.add("sure");
         btn.textContent = ask;
-        timer = setTimeout(() => { btn.classList.remove("sure"); btn.textContent = label; }, 4000);
+        timer = setTimeout(() => { btn.classList.remove("sure"); btn.textContent = label; if (state) render(); }, 4000);
       });
     }
     function pill(text, cls, title, fn) {
@@ -661,7 +661,8 @@ window.AceRoom = (() => {
         s.seats.map((x, i) => [x.id, x.online, seatLabel(s, i)]), gone.map(x => x.i)]);
       dropNote(gone);
       const box = $("adminBox");
-      if (key === toolsKey || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
+      // Not while a menu is open or a "Sure?" button waits for its second tap: a redraw would undo it.
+      if (key === toolsKey || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT" || box.querySelector(".pill.sure")) return;
       toolsKey = key;
 
       // Dropped-out seats first: the thing a leader opens this for mid-game.
