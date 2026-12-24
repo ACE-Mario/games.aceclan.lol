@@ -42,6 +42,7 @@ import songbank
 import wallet
 import worlds
 from games import GAMES
+from games.base import SeatedGame
 from games.dub import register_admin as dub_admin
 from games.paths import moved as moved_path
 
@@ -116,6 +117,7 @@ class Room:
         self.call = None           # the Discord call (activity instance) this room was made in, if any
         self.empty_since = None    # when the last person left (see empty_loop)
         self.alias = {}            # player id -> the id they had before (they came back on a new device, see reclaim)
+        self.banned = {}           # player id -> until when they can't come back in (the leader kicked them, see kick)
 
     def is_host(self, pid):
         """The leader (host) runs the room. If they have left, anyone still here can act as leader
@@ -127,9 +129,12 @@ class Room:
         return pid == self.host or not host or not host["sids"]
 
     def public_players(self):
+        now = time.time()
         return [{"id": pid, "name": p["name"], "team": p.get("team"), "role": p.get("role"),
                  "online": bool(p["sids"]) or bool(p.get("bot")), "bot": bool(p.get("bot")),
-                 "spectator": bool(p.get("spectator"))}
+                 "spectator": bool(p.get("spectator")), "kicked": bool(p.get("kicked")),
+                 # how long someone has been gone (the leader's "dropped out" notice waits out a quick reload)
+                 "away": int(now - p.get("left_at", now)) if not p["sids"] and not p.get("bot") else 0}
                 for pid, p in self.players.items()]
 
 
@@ -193,7 +198,7 @@ def reclaim(room, pid, name):
         return pid                                   # already a player here (a spectator pressing Play can still be them)
     want = name.casefold()
     for old, p in room.players.items():
-        if (p["name"].casefold() == want and not p["sids"] and holds_place(room, old)
+        if (p["name"].casefold() == want and not p["sids"] and holds_place(room, old) and not p.get("kicked")
                 and not (old.startswith("d") and pid.startswith("d"))):
             if room.players.get(pid, {}).get("spectator"):
                 del room.players[pid]                # they watched first on the new device: that was them
@@ -310,9 +315,16 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     already plays in the room just gets their own seat back. Joining again without spectate makes a
     spectator a normal member of the room (the "Play" button)."""
     pid = room.alias.get(pid, pid)
+    wait = room.banned.get(pid, 0) - time.time()
+    if wait > 0:
+        return f"The leader removed you from this room. You can come back in {max(1, round(wait / 60))} min."
+    room.banned.pop(pid, None)
     if not spectate:
         pid = reclaim(room, pid, name)
     p = room.players.get(pid)
+    if p is not None and p.pop("kicked", None):          # kicked earlier and the wait is over: back as a watcher
+        if pid not in (room.state.get("seats") or [] if isinstance(room.state, dict) else []):
+            p.update({"role": None, "team": None})
     if p is None:
         if spectate and not can_spectate(room.game):
             return "This game can't be watched."
@@ -532,7 +544,7 @@ def my_games(pid, game=None, call=None):
         real = room.alias.get(pid, pid)
         if (game and room.game.id != game) or (call and room.call != call):
             continue
-        if in_progress(room) and holds_place(room, real):
+        if in_progress(room) and holds_place(room, real) and not room.players[real].get("kicked"):
             out.append((room.touched, {"room": room.code, "game": room.game.id, "title": room.game.name,
                                        "away": not room.players[real]["sids"]}))
     return [r for _, r in sorted(out, key=lambda x: -x[0])]
@@ -641,6 +653,11 @@ def room_action(room, pid, data):
     if room.players[pid].get("spectator") and data.get("type") != "rename":
         return SPECTATOR_NOTE                            # spectators watch: no moves, votes, seats or leader tools
     target = room.players.get(str(data.get("player", "")))
+    if data.get("type") == "admin_kick":
+        return kick(room, pid, str(data.get("player", "")))
+    if (target and target.get("spectator") and data.get("type") in ("admin_seat", "admin_give_seat")
+            and room.is_host(pid) and (data.get("play") or data.get("type") == "admin_give_seat")):
+        return seat_spectator(room, pid, str(data.get("player", "")), data)
     if target and target.get("spectator") and data.get("type") != "rename":
         return f"{target['name']} is only watching. They can press Play to join in."
     if data.get("type") == "rename":
@@ -660,6 +677,83 @@ def room_action(room, pid, data):
             note_leader(room, f"[Admin] {room.players[pid]['name']} made {room.players[target]['name']} the leader.")
     else:
         err = room.game.handle(room, pid, str(data.get("type", "")), data)
+    return err
+
+
+KICK_SECONDS = 10 * 60          # how long someone the leader kicked has to wait before they can come back in
+
+
+def kick(room, pid, tid):
+    """The leader takes someone out of the room: their page goes back to the start screen and they can't come
+    back in for KICK_SECONDS. Someone with a seat in a game that's on keeps it on paper (the game counts seats),
+    so it goes to a bot where the game has bots, or waits for the leader to give it to someone else."""
+    game = room.game
+    if not isinstance(game, SeatedGame) or not isinstance(room.state, dict):
+        return "This game has no kick."
+    if not room.is_host(pid):
+        return "Only the leader can kick people."
+    target = room.players.get(tid)
+    if not target:
+        return "That player isn't in this room any more."
+    if tid == pid:
+        return "You can't kick yourself. Hand over leader first if you want to go."
+    s = room.state
+    me = room.players[pid]["name"]
+    in_game = game.in_game(s)
+    seat = s["seats"].index(tid) if in_game and tid in s["seats"] else None
+    if target.get("bot"):
+        if seat is not None:
+            return "Give the bot's seat to someone instead."
+        del room.players[tid]
+        note_leader(room, f"[Admin] {me} removed {target['name']}.")
+        return None
+    for sid in list(target["sids"]):                     # send them out
+        sid_index.pop(sid, None)
+        if bridge.is_ext(sid):
+            continue
+        socketio.emit("kicked", {"message": "The leader removed you from this room."}, to=sid)
+        try:
+            leave_room(room.code, sid=sid)
+        except Exception:
+            pass
+    target["sids"] = set()
+    target["left_at"] = time.time()
+    until = time.time() + KICK_SECONDS
+    room.banned[tid] = until
+    for new, old in list(room.alias.items()):
+        if old == tid:
+            room.banned[new] = until
+    if room.host == tid:
+        room.host = pid
+    note_leader(room, f"[Admin] {me} kicked {target['name']} out of the room.")
+    if seat is None:
+        del room.players[tid]
+        for new, old in list(room.alias.items()):
+            if old == tid:
+                room.alias.pop(new, None)
+        return None
+    target["kicked"] = True                              # keeps the seat on paper until it's given to someone
+    if game.bots:
+        err = game.add_bot(room, s, me, {"seat": seat})
+        if not err:
+            return None
+    target["role"] = None
+    return None
+
+
+def seat_spectator(room, pid, tid, data):
+    """The leader puts someone who is only watching (the Watch buttons) into a seat: they become a member of the
+    room first, then the game seats them as it would anyone else."""
+    target = room.players[tid]
+    if members(room) >= MAX_PLAYERS:
+        return "This room is full."
+    if target["name"] == "Spectator" and not target["sids"]:
+        return "They've stopped watching."
+    target.pop("spectator", None)
+    target.update({"role": None, "team": None})
+    err = room.game.handle(room, pid, str(data.get("type")), data)
+    if err:
+        target["spectator"] = True
     return err
 
 
