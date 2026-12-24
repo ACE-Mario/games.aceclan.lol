@@ -265,6 +265,10 @@ export function makeDecor(kit, R, THREE) {
       b.done(grp, { shadow: false });
       noPick(grp);
       place(grp, p, 0);
+      // a hanging lamp between the camera and you (the third-person camera sits up at lamp height) steps aside: the
+      // engine hides it while it's in the way, so it never blocks you or the sign behind it (main.js fadeInTheWay)
+      grp.userData.keep = true;                    // (not merged by kit.batchStatic, so it can hide on its own)
+      (R.camFade || (R.camFade = [])).push(grp);
       if (p.light) kit.lamp({ color: p.color || "#ffcf8f", intensity: p.intensity ?? 6, distance: p.distance ?? 9, x: p.x || 0, y: y - 0.35, z: p.z || 0 });   // baked
       return grp;
     },

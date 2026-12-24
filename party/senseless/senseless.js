@@ -80,7 +80,7 @@ function render(s, api) {
     if (!loading) {
       $("play").innerHTML = loadingHtml(s.level.name, "Loading the Quiet Works");
       requestAnimationFrame(() => $("play").querySelector(".sl-loading")?.classList.add("show"));
-      loading = import("./game.js?v=20261224n").then(m => {
+      loading = import("./game.js?v=20261224hq").then(m => {
         $("play").innerHTML = "";
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);

@@ -388,6 +388,8 @@
       voice = new Voice({ myId: state.you, role: state.spectating ? "mute" : "speaker", roleOf: () => "", signal: (to, d) => socket.emit("live", { t: "rtc", to, d }) });
       voiceUi(await voice.start());
       syncVoice();
+      // offers sent to us before we switched voice on were dropped: say hello so everyone already on calls again
+      voice.hello((state.players || []).filter(p => p.id !== state.you && p.online !== false && !p.bot && !p.spectator).map(p => p.id));
       let last = performance.now();
       const loop = now => {
         if (!voice) return;

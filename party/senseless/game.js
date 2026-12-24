@@ -373,20 +373,41 @@ export function mount({ root, api }) {
     started = true;
     gate = null;
     hud.start.hidden = true;
-    sounds = makeSounds({ deaf: role === "deaf", occlusion: (x, z) => occlusion(P.x, P.z, x, z), onRipple: (at, label) => ripple(at, label, 0.5) });
-    await sounds.start();
-    sounds.setVolume(settings.volume);
-    if (sounds.setMix) sounds.setMix({ sfx: settings.sfx, ambience: settings.ambience, music: settings.music, ui: settings.ui });
-    if (role) {
-      voice = new Voice({ myId: me, role, roleOf: id => (st.roleOf || {})[id], signal: (to, d) => socket.emit("live", { t: "rtc", to, d }),
-        occlusion: (a, b, c, d) => occlusion(a, b, c, d, true) });
-      voice.volume = settings.voice;
-      const mode = await voice.start();
-      voiceUi(mode);
-    } else voiceUi("watch");
+    await startSounds();
+    await startVoice();
     startLoops();
     if (!mobile) lockPointer();
     if (st.level) introCard();
+  }
+  /** The game's sounds, made for my role: the deaf get none at all (only ripples and captions). */
+  async function startSounds() {
+    const old = sounds;
+    if (old) { old.stopAll(); setTimeout(() => { try { old.ctx && old.ctx.close(); } catch { /* closed */ } }, 1000); }
+    const snd = sounds = makeSounds({ deaf: role === "deaf", occlusion: (x, z) => occlusion(P.x, P.z, x, z), onRipple: (at, label) => ripple(at, label, 0.5) });
+    await snd.start();
+    snd.setVolume(settings.volume);
+    if (snd.setMix) snd.setMix({ sfx: settings.sfx, ambience: settings.ambience, music: settings.music, ui: settings.ui });
+  }
+  /** Voice for my role (none while watching). Run again when my role changes mid-run: the leader's Give seat swaps
+   *  seats, and roles go with the seat, so a deaf player moved to the mute's seat must start hearing (and the reverse). */
+  let voiceRole;
+  async function startVoice() {
+    voiceRole = role;
+    if (voice) { voice.stop(); voice = null; }
+    if (!role) { voiceUi("watch"); return; }
+    const v = new Voice({ myId: me, role, roleOf: id => (st.roleOf || {})[id], signal: (to, d) => socket.emit("live", { t: "rtc", to, d }),
+      occlusion: (a, b, c, d) => occlusion(a, b, c, d, true) });
+    v.volume = settings.voice;
+    voice = v;
+    const mode = await v.start();
+    if (voice !== v) { v.stop(); return; }        // the role changed again while the mic prompt was up
+    voiceUi(mode);
+    // Teammates who pressed start before us already sent their offers, and those were dropped while our voice was
+    // still off (or waiting on the mic prompt): say hello so each pair connects again, whoever started first.
+    v.hello(voiceIds());
+  }
+  function voiceIds() {                   // teammates who are here now (not me, not dropped out)
+    return Object.keys(st.pos || {}).filter(id => id !== me && ((st.players || []).find(x => x.id === id) || {}).online);
   }
   function voiceUi(mode) {
     const msg = { mic: "Mic on", listen: "No mic found: listening only", nomic: "Mic off (you're mute)", watch: "Watching" }[mode] || "";
@@ -499,6 +520,10 @@ export function mount({ root, api }) {
     const newRole = s.myRole || null;
     if (role !== newRole && world) { levelKey = ""; }
     role = newRole;
+    if (started && voiceRole !== undefined && voiceRole !== role) {   // Give seat moved me to another role mid-run
+      if ((voiceRole === "deaf") !== (role === "deaf")) startSounds();    // (before the level rebuilds its sound loops)
+      startVoice();
+    }
     document.body.classList.toggle("sl-blind", role === "blind");
     document.body.classList.toggle("sl-deaf", role === "deaf");
     document.body.classList.toggle("sl-mute", role === "mute");
@@ -536,7 +561,7 @@ export function mount({ root, api }) {
     }
     for (const id of [...people.keys()]) if (!(s.pos || {})[id]) { const o = people.get(id); if (o.av) { scene.remove(o.av.group); o.av.dispose(); } people.delete(id); }
     syncAvatars();
-    if (voice) voice.sync(Object.keys(s.pos || {}).filter(id => id !== me && (s.players.find(x => x.id === id) || {}).online));
+    if (voice) voice.sync(voiceIds());
     // events
     const evs = s.ev || [];
     if (lastEv == null) lastEv = evs.length ? evs[evs.length - 1].n : 0;
