@@ -1,0 +1,176 @@
+# ACE Winging It: stock talk titles, text slides and charts.
+# The server reads this file (server/games/wingit.py) and reloads it when it changes.
+# Players' own titles and lines come first; these fill the gaps.
+#
+# [title]  one talk title per line. {player} becomes the name of someone in the game.
+# [line]   one text slide per line. Keep them short: they're shown huge.
+# [chart]  Chart title | Label value | Label value ...  (2 to 5 bars). Start the line with "pie:" for a pie chart.
+
+[title]
+Why I Was Asked to Leave the Bunnings Sausage Sizzle
+A Beginner's Guide to Owning Too Many Ducks
+The Real Reason {player} Can't Go Back to Queensland
+How to Win Every Argument by Leaving the Room
+My Five-Step Plan to Become the Mayor of Adelaide
+Lessons I Learned From Losing a Fight With a Seagull
+Our Company's New Policy on Office Snacks
+Building a Better Wheelie Bin
+Why Tuesdays Should Be Illegal
+What My Cat Is Planning, and How to Stop It
+The Science of Pretending You Read the Email
+Fixing the Nation's Economy, One Servo Pie at a Time
+How {player} Became the World's Most Wanted Lawn Bowler
+An Honest Review of My Own Wedding
+Ten Things Nobody Tells You About Owning a Hovercraft
+Why We Need to Talk About Spoons
+Surviving a Family Christmas: A Field Guide
+My Startup: Uber, but for Lizards
+The Hidden Dangers of Being Too Good at Trivia
+How I Accidentally Joined a Cult (and Became Its Treasurer)
+The Future of Clan Leadership
+Why the Moon Owes Me Money
+Getting Promoted Without Doing Any Work
+A Brief History of {player}'s Haircuts
+Our Plan to Bring Back the Dodo
+Everything I Know About Sharks, Which Is Not Much
+How to Parallel Park a Caravan in Under an Hour
+The Case Against Seat Belts on Shopping Trolleys
+What I Found Under {player}'s Bed
+Why I Am the Rightful Owner of This Car Park
+Becoming a Morning Person in Only Nine Years
+Mindfulness for People Who Are Very Angry
+Why Every House Needs a Moat
+The Great Sausage Roll Scandal of Last Year
+How to Talk Your Way Out of a Speeding Fine
+Rebranding the Common Pigeon
+The Year I Lived Entirely on Garlic Bread
+My Proposal for a Fourth Meal Between Lunch and Dinner
+Raising Chickens in a Studio Apartment
+The Correct Way to Eat a Meat Pie, Finally Settled
+How I Lost the Family Farm in a Game of Uno
+What Your Ringtone Says About Your Criminal Record
+A Motivational Talk for Anyone Who Has Given Up
+Running a Successful Lemonade Stand During a Recession
+How to Tell If Your Neighbour Is a Wizard
+Our New Range of Luxury Garden Gnomes
+Why I Should Be Allowed to Drive a Bus
+The Rise and Fall of My Kombucha Empire
+Things I Wish I'd Said to the Principal
+How to Become Famous on the Internet for All the Wrong Reasons
+Why {player} Is Banned From the Local Library
+Training Your Dog to Do Your Taxes
+The Truth About What Happened at Camp
+Reclaiming the Couch: A Strategy for Flatmates
+Inventions That Will Change Breakfast Forever
+How to Survive Being Lost at IKEA for a Week
+Why Ranked Is Rigged, and What I'm Doing About It
+My Life as a Professional Queue Stander
+Pitching My Idea for a Theme Park Built Entirely of Cheese
+How to Apologise to a Horse
+
+[line]
+Step 1: Deny everything
+This is where it all went wrong
+Trust the process
+Never again
+Nobody saw a thing
+It was like this when I got here
+Results may vary
+The goose knows
+Some assembly required
+Do not try this at home
+Please clap
+Worth it
+Questions? No.
+Phase two
+They laughed at me
+And that's when the police arrived
+Exhibit A
+Think about it
+Totally legal
+Mum was right
+We don't talk about this one
+Don't panic
+The data speaks for itself
+Not pictured: my dignity
+Ask me how
+Profit
+Quick recap
+Big if true
+Sorry
+Back to the drawing board
+Please stop emailing me
+Now, a short silence
+Who's laughing now?
+This was not my idea
+Ten out of ten, would do again
+A bold new direction
+There's no going back
+Key takeaway: run
+Proudly sponsored by my nan
+Any day now
+Where it all began
+Not a cult
+Let that sink in
+Imagine the possibilities
+It's a lifestyle
+Allegedly
+We regret nothing
+Plan B
+Nailed it
+Lessons were learned
+Step 2: Lie low
+Do you see it yet?
+The turning point
+Fun fact
+I will not be taking questions
+Thank you for coming to my talk
+Spot the difference
+Our biggest competitor
+Before
+After
+The bit I'm proudest of
+The vibes were off
+What could possibly go wrong?
+Buy now
+The prophecy
+Remember this face
+Unsolved
+Coming soon
+Classified
+
+[chart]
+Things I'd save in a house fire | Laptop 20 | The dog 25 | This slideshow 55
+pie:Where my money goes | Snacks 45 | Snacks for later 30 | Rent 10 | Regret 15
+How the meeting went | Expectations 90 | Reality 12
+Time spent on this talk | Writing it 5 | Choosing a font 70 | Crying 25
+Popularity over time | Before the incident 80 | After the incident 3
+pie:What I'm thinking about right now | This talk 10 | Lunch 60 | That thing I said in 2019 30
+Reasons to stay in bed | It's cold 40 | It's Monday 35 | Bed is nice 50
+Our sales this year | January 10 | February 12 | March 2 | April 95
+pie:How I spend a typical day | Sleeping 40 | Thinking about sleeping 35 | Pretending to work 25
+Trust levels | Strangers 30 | Friends 50 | Geese 2
+Things that are definitely my fault | The fire 5 | The flood 8 | Everything else 87
+pie:Ingredients of a perfect pie | Meat 30 | Pastry 30 | Sauce 25 | Mystery 15
+Survey: is this a good idea? | Yes 3 | No 12 | Run 85
+How fast I can run | Normal 20 | Late for a bus 55 | Chased by a magpie 100
+pie:Who ate the leftovers | Not me 70 | The dog 20 | Ghosts 10
+My skills | Leadership 15 | Teamwork 10 | Napping 98
+Growth since last year | Profits 4 | Ego 70 | Number of ducks 90
+pie:What the clan talks about | Ranked 40 | Food 30 | Who's to blame 30
+Excuses, ranked by success | Traffic 30 | The dog 45 | Time travel 5 | Witchcraft 20
+Things that scare me | Spiders 40 | Heights 35 | Group projects 90
+pie:Budget for the new office | Desks 10 | Chairs 10 | A slide 80
+Satisfaction score | Customers 12 | Staff 8 | Me 100
+Hours of sleep | Planned 8 | Actual 3
+pie:Our team | People doing the work 10 | People in meetings about the work 90
+Chance of rain | Today 10 | Tomorrow 15 | The day I wash the car 100
+Clan wins by day | Monday 20 | Wednesday 25 | Friday 15 | Sunday 90
+pie:The secret sauce | Tomato 40 | Mayo 30 | Classified 30
+Patience levels | Morning 90 | Lunch 50 | Group chat 2
+How it started vs how it's going | Started 70 | Going 15
+pie:Why we lost | Bad luck 25 | The jungler 75
+Things I can cook | Toast 60 | Two-minute noodles 30 | Fire 10
+Confidence | Before the exam 85 | During 20 | After 60
+pie:Things in my pockets | Receipts 50 | Lint 30 | A small crab 20
+Return on investment | Crypto 2 | Lottery tickets 4 | Owning a goat 95
