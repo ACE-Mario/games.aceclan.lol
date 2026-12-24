@@ -405,6 +405,7 @@
       { key: "dice", label: "Dice", choices: [["one", "One die"], ["pick", "Roll two dice, pick one"]] },
       { key: "finish", label: "Finishing", choices: [["bounce", "Exact roll, bounce back"], ["exact", "Exact roll, or stay put"], ["any", "Any roll reaches 100"]] },
       { key: "six", label: "Rolling a 6", choices: [["again", "Roll a 6, roll again"], ["no", "No extra turns"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => s.started ? (s.pos[i] ? "square " + s.pos[i] : "start") : "",
     rules: `<ol>

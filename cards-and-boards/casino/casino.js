@@ -103,12 +103,20 @@ window.Casino = (() => {
   }
   function toast(text, kind = "") {
     const box = $("toasts");
+    // The same message again (tapping a closed table over and over): keep one, shown a little longer.
+    const same = [...box.children].find(c => c.textContent === text && !c.classList.contains("out"));
+    if (same) {
+      clearTimeout(same._t);
+      same.classList.remove("bump"); void same.offsetWidth; same.classList.add("bump");
+      same._t = setTimeout(() => { same.classList.add("out"); setTimeout(() => same.remove(), 450); }, kind === "err" ? 5000 : 3800);
+      return;
+    }
     const t = document.createElement("div");
     t.className = "toast " + kind;
     t.textContent = text;
     box.prepend(t);
     while (box.children.length > 4) box.lastChild.remove();
-    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 450); }, kind === "err" ? 5000 : 3800);
+    t._t = setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 450); }, kind === "err" ? 5000 : 3800);
   }
   function pop(root, text, sub, win) {
     const p = document.createElement("div");

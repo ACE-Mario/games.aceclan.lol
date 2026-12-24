@@ -536,6 +536,35 @@ window.AceRoom = (() => {
 
       cfg.render(s, api);
       cheer(s, inGame);
+      houseClock(s, inGame);
+    }
+
+    // Board and card games: when someone's go has sat untouched for a while (the leader's "away" option), the
+    // house plays it for them. The last 30 seconds show as a countdown at the top of the screen.
+    let houseEnds = 0, houseTimer = 0, houseKey = "";
+    function houseClock(s, inGame) {
+      let box = document.getElementById("aceHouse");
+      const on = inGame && s.awayIn != null && s.awaySeat != null && s.seats[s.awaySeat];
+      if (!on) { if (box) box.hidden = true; clearInterval(houseTimer); houseTimer = 0; houseKey = ""; return; }
+      const key = s.awaySeat + "|" + s.awayIn;
+      if (key !== houseKey) { houseKey = key; houseEnds = Date.now() + s.awayIn * 1000; }
+      if (!box) {
+        box = el("div", "ace-house");
+        box.id = "aceHouse";
+        box.setAttribute("role", "status");
+        document.body.appendChild(box);
+      }
+      const mine = s.awaySeat === s.mySeat;
+      const who = mine ? "you" : (s.seats[s.awaySeat].name || "them");
+      const tickNow = () => {
+        const left = Math.ceil((houseEnds - Date.now()) / 1000);
+        box.hidden = left > 30 || left < 0;
+        if (box.hidden) return;
+        box.classList.toggle("mine", mine);
+        box.textContent = (mine ? "Still there? " : "") + `The house plays for ${who} in ${left}s`;
+      };
+      tickNow();
+      if (!houseTimer) houseTimer = setInterval(tickNow, 500);
     }
 
     // A ding when it becomes your move, and a banner when a game you watched finish ends.

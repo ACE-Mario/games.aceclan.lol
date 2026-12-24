@@ -686,6 +686,7 @@
       { key: "stack", label: "Starting points", choices: [["1000", "1,000 points each"], ["500", "500 points each"], ["2000", "2,000 points each"], ["5000", "5,000 points each"]] },
       { key: "blinds", label: "Blinds", choices: [["10", "Blinds 5 / 10"], ["20", "Blinds 10 / 20"], ["50", "Blinds 25 / 50"], ["100", "Blinds 50 / 100"]] },
       { key: "rise", label: "Blinds go up", choices: [["10", "Blinds double every 10 hands"], ["5", "Blinds double every 5 hands"], ["0", "Blinds never go up"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => (s.table && s.table[i] ? (s.table[i].out ? "out" : fmt(s.table[i].chips)) : ""),
     myTurn: s => s.phase === "betting" && s.turn === s.mySeat,

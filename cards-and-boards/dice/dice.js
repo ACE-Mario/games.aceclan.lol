@@ -439,7 +439,9 @@
     blurb: "Five dice, three rolls, thirteen boxes. Hold the ones you like, chase straights and full houses, and hunt for an ACE: five of a kind. Highest total wins. 1 to 8 players, bots welcome.",
     players: "1 to 8 players. The leader can add bots.",
     canSkip: true,
-    options: [],
+    options: [
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
+    ],
     myTurn: s => s.turn === s.mySeat,
     iWon: s => (s.winners || []).includes(s.mySeat),
     seatTag: (i, s) => s.started && s.totals ? `${s.totals[i].total} pts` : "",
