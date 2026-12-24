@@ -90,7 +90,7 @@ window.AceDaily = (() => {
       const r = h[d];
       const cls = !r ? "none" : r.practice ? "practice" : r.won ? "won" : "lost";
       const tip = `#${d}: ${!r ? "not played" : (r.practice ? "practice, " : "") + (r.label || (r.won ? "won" : "lost"))}`;
-      cal.push(`<i class="${cls}${d === state.today ? " today" : ""}" title="${esc(tip)}"></i>`);
+      cal.push(`<i class="${cls}${d === state.today ? " today" : ""}" title="${esc(tip)}" role="img" aria-label="${esc(tip)}"></i>`);
     }
     const tile = (n, label) => `<div><b>${n ?? "–"}</b><span>${label}</span></div>`;
     dialog(`${o.title} stats`, `
@@ -105,7 +105,7 @@ window.AceDaily = (() => {
       <div class="dk-bars">${o.buckets.map((b, i) => `<div class="dk-bar${String(b.key) === todayBucket ? " me" : ""}"><span>${esc(b.label)}</span>
         <i style="--w:${Math.max(6, 100 * counts[i] / most)}%">${counts[i]}</i></div>`).join("")}</div>
       <h3>Last four weeks</h3>
-      <div class="dk-cal" aria-label="Last 28 puzzles">${cal.join("")}</div>
+      <div class="dk-cal" role="group" aria-label="Last 28 puzzles">${cal.join("")}</div>
       <p class="dk-key muted small"><i class="won"></i>${esc(o.winWord || "won")} <i class="lost"></i>${esc(o.loseWord || "missed")} <i class="practice"></i>practice <i class="none"></i>not played</p>
       ${o.more ? o.more(h) : ""}
       ${s.practice ? `<p class="muted small">${s.practice} practice run${s.practice === 1 ? "" : "s"} (past puzzles) aren't counted above.</p>` : ""}
@@ -173,6 +173,24 @@ window.AceDaily = (() => {
     el._dkTimer = setInterval(draw, 15e3);
   }
 
+  // ---- Load errors and Copy result --------------------------------------------------------------
+  // The game data didn't come: say so in the board's panel, with a button to try again.
+  function failed(el, text) {
+    if (!el) return;
+    el.innerHTML = `<div class="dk-failed" role="alert"><span class="ic" aria-hidden="true">📡</span><p></p><button class="btn primary" type="button">Try again</button></div>`;
+    el.querySelector("p").textContent = text;
+    el.querySelector("button").onclick = () => location.reload();
+  }
+  // Copies a result for Discord. If the browser won't let us (some do inside frames), the text is shown to select.
+  async function copy(text, note, done = "Copied. Paste it in Discord.") {
+    try { await navigator.clipboard.writeText(text); if (note) note.textContent = done; FX().sound("flick"); }
+    catch {
+      if (!note) return;
+      note.innerHTML = `Copy this:<pre></pre>`;
+      note.querySelector("pre").textContent = text;
+    }
+  }
+
   // ---- Today's dailies ------------------------------------------------------------------------------
   const GAMES = [
     { id: "acedle", name: "ACEdle", icon: "♠️", status: d => { const s = store.get(`acedle-day-${d}`, null); return !s ? 0 : s.counted ? 2 : Object.keys(s.results || {}).length ? 1 : 0; } },
@@ -197,5 +215,5 @@ window.AceDaily = (() => {
     }).join("")}</div>`;
   }
 
-  return { EMBEDDED, day, record, history, stats, tools, banner, strip, countdown, showStats, showPast, get state() { return state; } };
+  return { EMBEDDED, day, record, history, stats, tools, banner, strip, countdown, showStats, showPast, failed, copy, get state() { return state; } };
 })();
