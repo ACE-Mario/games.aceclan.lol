@@ -32,6 +32,16 @@ window.AceStage = (() => {
     return twin;
   }
 
+  // The home page from this game: the page's own top-bar logo link when it has one, otherwise one folder up
+  // per level (games sit in category folders, /party/sketch/, so a bare "../" would land on /party/, which
+  // doesn't exist). Relative, so it also works inside Discord's /.proxy/ paths.
+  function homeHref() {
+    const logo = document.querySelector("a.ace[href]");
+    if (logo) return logo.getAttribute("href");
+    const id = window.AcePaths && AcePaths.id(location.pathname);
+    return window.AcePaths && AcePaths.cat(id) ? "../../" : "../";
+  }
+
   function mount(opts) {
     const root = opts.root, panel = opts.panel;
     document.body.classList.add("in-stage");
@@ -39,7 +49,7 @@ window.AceStage = (() => {
 
     const tools = document.createElement("div");
     tools.className = "stage-tools";
-    tools.innerHTML = '<a class="stage-btn stage-home" href="../">ACE<span>.</span>Games</a>';
+    tools.innerHTML = '<a class="stage-btn stage-home" href="' + homeHref() + '">ACE<span>.</span>Games</a>';
     const twin = soundTwin();
     if (twin) tools.appendChild(twin);
 
