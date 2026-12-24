@@ -7,6 +7,16 @@
   const RANK_NAME = { A: "Aces", K: "Kings", Q: "Queens", J: "Jacks", T: "10s", 3: "Black 3s" };
   const rankOf = c => (c.startsWith("JK") ? "JK" : c[0]);
   const isWild = c => ["JK", "2"].includes(rankOf(c));
+  const VALUE = { JK: 50, 2: 20, A: 20, K: 10, Q: 10, J: 10, T: 10, 9: 10, 8: 10, 7: 5, 6: 5, 5: 5, 4: 5, 3: 5 };
+  const tableValue = (melds, red3s) => {
+    let v = 0;
+    for (const m of melds) {
+      for (const c of m.cards) v += VALUE[rankOf(c)] || 0;
+      if (m.cards.length >= 7) v += m.cards.some(isWild) ? 300 : 500;
+    }
+    const red = red3s === 4 ? 800 : 100 * red3s;
+    return v + (melds.length ? red : -red);
+  };
   const rankName = r => RANK_NAME[r] || r + "s";
   const fmt = n => Number(n || 0).toLocaleString("en-GB");
 
@@ -61,6 +71,8 @@
     draw();
   }
 
+  // Meld cards: bigger on a big screen, where the felt has the room (phones are set smaller in style.css).
+  const meldW = () => (innerWidth >= 1100 && innerHeight >= 700 ? 48 : 40);
   function cardsRow(cards, w, cls) {
     const d = document.createElement("div");
     d.className = cls || "fan";
@@ -128,14 +140,18 @@
         head.className = "side-head";
         head.innerHTML = `<b></b><span class="side-score"></span>`;
         head.querySelector("b").textContent = sd === s.mySide ? (n === 4 ? `Your team (${names})` : "Your melds") : names;
-        head.querySelector(".side-score").textContent = `${fmt(s.scores[sd])} pts · ${s.canastas[sd]} canasta${s.canastas[sd] === 1 ? "" : "s"}`;
+        // The score is what's banked from earlier hands; "+N on the table" is what this side's melds, canastas and
+        // red 3s are worth if the hand ended now (cards still in hands not counted), like the server's _end_hand.
+        const live = tableValue(s.melds[sd], s.red3[sd].length);
+        head.querySelector(".side-score").textContent = `${fmt(s.scores[sd])} pts` + (live ? ` · ${live > 0 ? "+" : ""}${fmt(live)} on the table` : "")
+          + ` · ${s.canastas[sd]} canasta${s.canastas[sd] === 1 ? "" : "s"}`;
         box.appendChild(head);
         const melds = document.createElement("div");
         melds.className = "melds";
         if (s.red3[sd].length) {
           const m = document.createElement("div");
           m.className = "meld red3";
-          m.appendChild(cardsRow(s.red3[sd], 40));
+          m.appendChild(cardsRow(s.red3[sd], meldW()));
           m.appendChild(Object.assign(document.createElement("small"), { textContent: "Red 3s" }));
           melds.appendChild(m);
         }
@@ -157,7 +173,7 @@
           const canasta = m.cards.length >= 7;
           const natural = !m.cards.some(isWild);
           el.className = "meld" + (canasta ? (natural ? " canasta natural" : " canasta mixed") : "");
-          el.appendChild(cardsRow(m.cards, 40));
+          el.appendChild(cardsRow(m.cards, meldW()));
           el.appendChild(Object.assign(document.createElement("small"), {
             textContent: `${rankName(m.rank)} · ${m.cards.length}` + (canasta ? (natural ? " · natural canasta" : " · mixed canasta") : ""),
           }));
@@ -363,6 +379,17 @@
       else { c.classList.add("deal-in"); c.style.animationDelay = (m++ * 60) + "ms"; }
     });
     if (m) AceFX.sound("flip");
+    // A canasta closed: the side's heading pops and the table hears it (natural ones get the bigger sound).
+    (s.canastas || []).forEach((n, sd) => {
+      if (!p.canastas || n <= (p.canastas[sd] || 0)) return;
+      const natural = (s.melds[sd] || []).some(mm => mm.cards.length >= 7 && !mm.cards.some(isWild)
+        && !(p.melds[sd] || []).some(pm => pm.rank === mm.rank && pm.cards.length >= 7));
+      setTimeout(() => AceFX.sound(natural ? "win" : "ding"), 380);
+      const order = s.sides.map((_, k) => k);         // the same order render() draws the sides in
+      if (s.mySide != null) order.sort((a, b) => (a === s.mySide ? -1 : b === s.mySide ? 1 : 0));
+      const head = document.querySelectorAll("#sides .side .side-head")[order.indexOf(sd)];
+      if (head && AceFX.pulse) AceFX.pulse(head, "pop");
+    });
   }
 
   AceRoom.start({

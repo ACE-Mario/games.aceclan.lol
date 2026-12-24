@@ -187,6 +187,8 @@ body { background: var(--room); background-attachment: fixed; }
 .sl-machine { background: linear-gradient(180deg, #3d1430, #22091b 60%, #170612); border: 2px solid rgba(217, 178, 90, .55);
   box-shadow: inset 0 0 0 6px rgba(0, 0, 0, .25), 0 40px 80px rgba(0, 0, 0, .6); }
 .sl-top { background: linear-gradient(180deg, #6b1d48, #3f0f2b); border: 1px solid rgba(217, 178, 90, .5); }
+.sl-top { padding: 19px 16px 18px; }   /* the label and the amount keep clear of the bulb rows */
+.sl-top small { font-size: .72rem; margin-bottom: 4px; }
 .sl-top .bulbs { animation: none; opacity: .5; }
 .sl-top .jp { text-shadow: 0 2px 0 rgba(0, 0, 0, .5); }
 .sl-win b { text-shadow: none; color: var(--gold); }

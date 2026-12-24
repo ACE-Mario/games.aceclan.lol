@@ -196,10 +196,11 @@ export async function mount({ canvas, room, game, me, send, toast }) {
       const ch = T.chairs[mine], nx = ch.sp.nx, nz = ch.sp.nz;
       const out = {
         // over your shoulder: behind your chair and a bit to the side, looking down at the felt
-        mine: shot([ch.x + nx * 0.5 - nz * 0.6, 2.2, ch.z + nz * 0.5 + nx * 0.6], [(ch.x + T.x) / 2 - nx * 0.2, 0.78, (ch.z + T.z) / 2 - nz * 0.2], 52, 0.1),
+        // (straight behind and above your own chair: you step out of the picture, so nobody's back fills the view)
+        mine: shot([ch.x + nx * 0.7, 2.05, ch.z + nz * 0.7], [(ch.x + T.x) / 2 - nx * 0.25, 0.78, (ch.z + T.z) / 2 - nz * 0.25], 54, 0.08),
         // high over the felt, under the table lamp's shade
         top: shot([T.x + nx * 1.05, 2.25, T.z + nz * 1.05], [T.x - nx * 0.3, 0.78, T.z - nz * 0.3], 60, 0.15),
-        wide: shot([T.x + nx * 3.0 + nz * 2.6, 2.2, T.z + nz * 3.0 - nx * 2.6], [T.x, 0.9, T.z], 46, 0.5),
+        wide: shot([T.x + nx * 3.0 + nz * 2.6, 3.1, T.z + nz * 3.0 - nx * 2.6], [T.x, 0.85, T.z], 46, 0.5),   // high enough to see over the heads
         room: shot([0, 3.0, 8.0], [T.x * 0.6, 0.9, T.z], 55, 0.7),
       };
       for (let i = 0; i < n; i++) {
@@ -333,6 +334,7 @@ export async function mount({ canvas, room, game, me, send, toast }) {
   kit.solo = {
     studio: s => { info.studio = s; placeStudio(s); director.cue(); },
     cards: tables => { info.cards = tables; director.cue(); },
+    seated: new Map(),            // the room's own seated stand-ins (Card Room): hidden like people when the camera is on them
   };
   await mod.default.build(kit);
   R.finish();
@@ -469,6 +471,12 @@ export async function mount({ canvas, room, game, me, send, toast }) {
     }
     for (const a of people.values()) a.update(dt, 0, 0, {});
     placeCamera(dt, t);
+    // Never film through someone's head: a person the camera is right behind (your own over-the-shoulder shot,
+    // or a cut that lands at a chair) steps out of the picture until the camera moves on.
+    for (const list of [people, kit.solo.seated]) for (const a of list.values()) {
+      const p = a.group.position, dx = camera.position.x - p.x, dz = camera.position.z - p.z;
+      a.group.visible = dx * dx + dz * dz > 0.95 * 0.95;
+    }
     lightPool.update(dt, camLook.x, 1.6, camLook.z);
     gfx.tick(dt);
     const nowD = performance.now();

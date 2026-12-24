@@ -9,7 +9,7 @@ window.AceView3D = (() => {
   "use strict";
   const ROOM = { bigboard: "studio", summit: "studio", spin: "studio", hunted: "studio", longshot: "studio", spotlight: "studio", poker: "cardroom", canasta: "cardroom" };
   const KEY = "ace-view3d", PANEL_KEY = "ace-view3d-panel";
-  const SOLO = new URL("../hangout/solo.js?v=20261224s3d", document.currentScript ? document.currentScript.src : location.href).href;
+  const SOLO = new URL("../hangout/solo.js?v=20261224p3d", document.currentScript ? document.currentScript.src : location.href).href;
   const store = {
     get: k => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } },

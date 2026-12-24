@@ -246,3 +246,10 @@ body:not(.in-stage) .ty-stage { --bs: min(92vw, 640px); }
 .ty-chart text { fill: var(--muted); font: 600 8px var(--body); }
 .ty-key { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .74rem; color: var(--text-2); }
 .ty-key span::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); border-radius: 2px; }
+
+/* Dec 24 polish: the centre never cuts its top or bottom off. With a deed up (buying), the ACE LANDLORD title steps
+   aside so the dice, the line and the whole deed (price included) fit; if it's still too tall it scrolls from the top. */
+.ty-centre { justify-content: safe center; }
+.ty-centre:has(.ty-deed) .ty-brand { display: none; }
+.ty-centre .ty-deed .ty-deed-body { gap: 1px; padding-block: 6px; }
+@media (max-height: 820px) { .ty-centre .ty-deed .ty-deed-body { font-size: .76rem; } .ty-centre .ty-deed-head { padding-block: 7px 8px; } }

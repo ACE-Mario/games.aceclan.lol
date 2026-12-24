@@ -585,6 +585,7 @@
     cols.append(column("You give", me, trader.give, "giveCash", "giveTok"), column(`${API.seatName(trader.to)} gives`, trader.to, trader.get, "getCash", "getTok"));
     box.appendChild(cols);
     const go = btn("Send offer", () => {
+      if (!trader) return;                       // a double tap: the first one already sent it
       send("offer", {
         to: trader.to,
         give: { sq: [...trader.give], cash: trader.giveCash || 0, tokens: trader.giveTok || 0 },

@@ -267,3 +267,15 @@ body.game-poker .pk-stats { background: rgba(18, 16, 22, .9); }
   .pk-rv-said { grid-column: 1 / -1; }
 }
 #allinBtn.armed { background: var(--red, #e5484d); border-color: var(--red, #e5484d); color: #fff; }
+
+/* Dec 24 polish: on a phone the bet buttons take two tidy rows (Fold · Check/Call · All in, then the raise slider with
+   its box and button) instead of four ragged ones, so the table and your cards keep the room. */
+@media (max-width: 640px) {
+  body.in-stage .action-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; width: 100%; }
+  body.in-stage .action-bar > .btn { width: 100%; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.in-stage .action-bar #foldBtn { order: 1; } body.in-stage .action-bar #checkBtn { order: 2; } body.in-stage .action-bar #allinBtn { order: 3; }
+  body.in-stage .action-bar .raise-box { order: 4; grid-column: 1 / -1; flex-wrap: nowrap; }
+  body.in-stage .raise-box input[type="range"] { flex: 1; width: auto; min-width: 0; }
+  body.in-stage .raise-box input[type="number"] { width: 74px; }
+  body.in-stage .raise-box .btn { white-space: nowrap; }
+}

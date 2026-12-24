@@ -107,3 +107,10 @@ body.stage-fit.in-stage .board-col { min-height: 0; justify-content: flex-start;
 }
 @keyframes stage-alert { 50% { transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .stage-drawer-btn.alert::after { animation: none; } }
+
+/* A refused move ("It's Bot 1's turn.") floats over the game for a moment instead of pushing the whole board down
+   a line and back up again. */
+body.in-stage #actionError:not([hidden]) { position: fixed; left: 50%; top: 58px; translate: -50% 0; z-index: 43;
+  max-width: min(520px, 92vw); padding: 8px 14px; border-radius: var(--r-pill, 999px); background: var(--surface-3, #24222c);
+  border: 1px solid rgba(255, 61, 82, .45); box-shadow: var(--shadow-2, 0 10px 30px rgba(0,0,0,.5)); color: #ffd7dc; font-size: .86rem;
+  text-align: center; pointer-events: none; animation: stage-toast-in .25s cubic-bezier(.2,1.2,.4,1); }
