@@ -26,8 +26,11 @@ export const C = {
 export const METAL = { metalness: 0.35, roughness: 0.5 };
 
 /** A rounded box geometry (soft edges that catch the light) that the map export still sees as a plain box. */
-export function rbox(kit, w, h, d, r) {
-  const g = kit.pk.rbox(w, h, d, r ?? Math.min(0.06, Math.min(w, h, d) * 0.12));
+export function rbox(kit, w, h, d, r, lite) {
+  // lite: one round-over step and no split faces, for shapes copied a hundred times (seats, the audience): instanced
+  // copies get no per-vertex baked light, so the extra vertices only cost triangles (~110 instead of ~340 each)
+  const g = lite ? kit.pk.rbox(w, h, d, r ?? Math.min(0.06, Math.min(w, h, d) * 0.12), 1, 10)
+    : kit.pk.rbox(w, h, d, r ?? Math.min(0.06, Math.min(w, h, d) * 0.12));
   g.userData.aceSrc = { type: "BoxGeometry", params: { width: w, height: h, depth: d } };
   return g;
 }
@@ -269,9 +272,9 @@ export function seating(kit, { rows = 4, z0 = 6.3, dz = 1.5, rise = 0.42, xIn = 
   const n = seats.length;
   const velvet = matte(kit, C.seat, { roughness: 0.92 }), stand = matte(kit, "#2a1c16");
   const parts = [
-    [rbox(kit, 0.56, 0.16, 0.5, 0.06), velvet, (s, p) => p.set(s.x, s.y + 0.39, s.z - 0.06)],
-    [rbox(kit, 0.56, 0.6, 0.14, 0.06), velvet, (s, p) => p.set(s.x, s.y + 0.74, s.z + 0.21)],
-    [rbox(kit, 0.68, 0.34, 0.44, 0.04), stand, (s, p) => p.set(s.x, s.y + 0.17, s.z)],
+    [rbox(kit, 0.56, 0.16, 0.5, 0.06, true), velvet, (s, p) => p.set(s.x, s.y + 0.39, s.z - 0.06)],
+    [rbox(kit, 0.56, 0.6, 0.14, 0.06, true), velvet, (s, p) => p.set(s.x, s.y + 0.74, s.z + 0.21)],
+    [rbox(kit, 0.68, 0.34, 0.44, 0.04, true), stand, (s, p) => p.set(s.x, s.y + 0.17, s.z)],
   ];
   const meshes = parts.map(([geo, mat, at]) => {
     const im = new THREE.InstancedMesh(geo, mat, n);
@@ -291,9 +294,9 @@ export function seating(kit, { rows = 4, z0 = 6.3, dz = 1.5, rise = 0.42, xIn = 
   });
   // The audience are blocky plastic people like everyone else in the Hangout: a rounded torso with the arms resting
   // on it, a rounded head and a cap of hair, in one draw call per part.
-  const bodyGeo = rbox(kit, 0.46, 0.5, 0.28, 0.07);
-  const headGeo = rbox(kit, 0.3, 0.3, 0.3, 0.07);
-  const hairGeo = rbox(kit, 0.32, 0.1, 0.32, 0.04);
+  const bodyGeo = rbox(kit, 0.46, 0.5, 0.28, 0.07, true);
+  const headGeo = rbox(kit, 0.3, 0.3, 0.3, 0.07, true);
+  const hairGeo = rbox(kit, 0.32, 0.1, 0.32, 0.04, true);
   const plastic = () => new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
   const bodies = new THREE.InstancedMesh(bodyGeo, plastic(), people.length);
   const heads = new THREE.InstancedMesh(headGeo, plastic(), people.length);
