@@ -90,8 +90,12 @@ Casino.register("craps", {
       }
       const el = table.querySelector(`[data-k="${k}"]`);
       if (!el) return null;
-      const fx = ["pass", "dontpass", "field", "come"].includes(k) ? 0.82 : 0.5;
-      return at(el, fx, 0.5);
+      // Chips sit to the side of a bet's name, never on it: the long lines on the right, the small one-roll and
+      // hardway boxes in their top-right corner (the name and the dice stay readable with a bet on).
+      if (["pass", "dontpass", "field", "come"].includes(k)) return at(el, 0.82, 0.5);
+      if (/^hard/.test(k)) return at(el, 0.88, 0.16);
+      if (el.closest(".cr-props")) return at(el, 0.86, 0.5);
+      return at(el, 0.5, 0.5);
     };
 
     root.dock.innerHTML = `

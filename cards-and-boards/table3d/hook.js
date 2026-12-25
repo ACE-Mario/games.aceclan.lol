@@ -15,7 +15,7 @@
 
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = base + "table3d.css?v=20261223a";
+  css.href = base + "table3d.css?v=20261224p";
   document.head.appendChild(css);
 
   function glOk() {
@@ -95,6 +95,16 @@
       });
   }
 
+  // The button lives with the other corner buttons (Sound on, Room) once the game is on the full-screen stage, like the
+  // card games' 3D button, so it never sits on the board's corner squares; before that, on the board itself.
+  function placeButton() {
+    if (!btn) return;
+    const tools = document.querySelector(".stage-tools");
+    const home = tools && document.body.classList.contains("in-stage") ? tools : document.querySelector(hostSel);
+    if (!home || btn.parentNode === home) return;
+    btn.className = home === tools ? "stage-btn v3d-btn t3d-tool" : "t3d-btn";
+    home.appendChild(btn);
+  }
   function addButton() {
     const host = document.querySelector(hostSel);
     if (!host || btn) return;
@@ -105,6 +115,7 @@
     btn.addEventListener("click", () => set(!want));
     host.appendChild(btn);
     paint();
+    placeButton();
   }
 
   function hook() {
@@ -116,6 +127,7 @@
       cfg.render = (s, api) => {
         const out = render(s, api);
         lastS = s; lastApi = api;
+        placeButton();
         if (view && want) view.update(s, api);
         return out;
       };

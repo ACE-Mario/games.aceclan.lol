@@ -55,7 +55,7 @@ export default {
     let inside = false;
     const N = { sq: null, st: null, err: "" };
     const ui = { focus: null, sel: new Set(), target: null, sitting: null, raise: null };
-    const stand = new Map();                        // "table:player id" -> stand-in avatar sitting in a chair
+    const stand = (kit.solo && kit.solo.seated) || new Map();   // (a game page's 3D view hides the one the camera sits behind)                        // "table:player id" -> stand-in avatar sitting in a chair
 
     // ---- The room: dark wood, deep green walls, warm lamps over the felts (matte: nothing glossy) ---------------------
     kit.sky("#0d0b09", [22, 48]);

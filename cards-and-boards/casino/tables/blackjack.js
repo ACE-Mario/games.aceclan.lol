@@ -52,7 +52,13 @@ Casino.register("blackjack", {
       <p class="hint"></p>
       <div class="group"><button class="btn ghost" data-a="leave" type="button">Stand up</button></div>`;
     const t = ctx.timer(root.dock.querySelector(".tmr"));
-    const rack = ctx.rack(root.dock.querySelector(".chips-row"));
+    // One circle each, so a chip tapped while you can bet goes straight onto your circle (tap your circle to add it again).
+    const rack = ctx.rack(root.dock.querySelector(".chips-row"), () => {
+      if (!last || last.mySeat == null || !["open", "bets", "done"].includes(last.phase)) return false;
+      ctx.toss(seatsBox.querySelector(`.bj-seat[data-i="${last.mySeat}"] .spot`));
+      ctx.send("bet", { amount: ctx.chip });
+      return true;
+    });
     root.dock.querySelectorAll("[data-a]").forEach(b => { b.onclick = () => ctx.send(b.dataset.a).then(ok => ok && ["hit", "double", "split"].includes(b.dataset.a) && ctx.FX.sound("deal")); });
     const $d = a => root.dock.querySelector(`[data-a="${a}"]`);
 
@@ -148,7 +154,7 @@ Casino.register("blackjack", {
         : offer ? (s.insure.evenMoney ? "You have blackjack. Take even money (1 to 1, guaranteed) or play on for 3 to 2?"
           : `The dealer shows an ace. Insurance costs half your bet and pays 2 to 1 if they have blackjack.`)
         : s.phase === "insure" ? "Waiting for the table to decide on insurance…"
-        : betting && !s.seats[me].bet ? "Click your circle (or a chip, then your circle) to bet." : !myTurn && s.phase === "play" ? `${turnName} is playing…` : "";
+        : betting && !s.seats[me].bet ? "Tap a chip to bet it. Tap your circle to add the same chip again." : !myTurn && s.phase === "play" ? `${turnName} is playing…` : "";
       t.set(s.phase === "bets" || s.phase === "play" || s.phase === "insure" ? s.left : null, s.duration);
       status.textContent = { open: "Place your bets", bets: "Place your bets", insure: "Insurance?", play: myTurn ? "Your move" : `${turnName}'s turn`,
         dealer: "Dealer's turn", done: "Next hand coming up" }[s.phase] || "";

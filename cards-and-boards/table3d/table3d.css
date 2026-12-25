@@ -10,6 +10,9 @@
 .t3d-btn:hover { background: rgba(40,36,52,.9); }
 .t3d-btn:focus-visible { outline: 2px solid #8b7bff; outline-offset: 2px; }
 .t3d-btn[aria-pressed="true"] { border-color: rgba(139,123,255,.6); }
+.t3d-tool { display: inline-flex; align-items: center; gap: 6px; }      /* in the stage's corner tools (hook.js placeButton) */
+.t3d-tool svg { width: 16px; height: 16px; flex: none; }
+.t3d-tool[aria-pressed="true"] { border-color: rgba(139,123,255,.7); color: #fff; }
 
 .t3d-view { position: absolute; inset: 0; z-index: 5; border-radius: inherit; overflow: hidden; background: #17120e; }
 .t3d-view[hidden] { display: none; }

@@ -422,6 +422,26 @@
     if (tile && !tile.disabled) api.send("start", { options: { puzzle: tile.dataset.no } });
   });
 
+  // ---- A clue ticked (ticks on): a soft ding and its squares light up for a moment, for whoever is looking ----
+  let solvedSeen = null, solvedFor = "";
+  function cheerSolved(key) {
+    const now = new Set(entries.map((e, i) => (e.solved ? i : -1)).filter(i => i >= 0));
+    if (solvedFor !== key || !solvedSeen) { solvedFor = key; solvedSeen = now; return; }   // a new grid: no fanfare for old answers
+    const fresh = [...now].filter(i => !solvedSeen.has(i));
+    solvedSeen = now;
+    if (!fresh.length || S.over) return;
+    if (window.AceFX) AceFX.sound("ding");
+    for (const i of fresh) cellsOf(entries[i]).forEach((k, n) => {
+      const d = document.querySelector(`#grid .cx-sq[data-k="${k}"]`);
+      if (!d) return;
+      d.classList.remove("cx-glow");
+      d.style.animationDelay = n * 45 + "ms";
+      void d.offsetWidth;
+      d.classList.add("cx-glow");
+      setTimeout(() => d.classList.remove("cx-glow"), 1200 + n * 45);
+    });
+  }
+
   // ---- The finish card ------------------------------------------------------------------
   function drawDone(s) {
     const box = $("done");
@@ -489,6 +509,7 @@
     }
     for (const pid of Object.keys(peers)) if (!s.players.some(p => p.id === pid && p.online)) delete peers[pid];
     draw();
+    cheerSolved(key);
     drawDone(s);
     if (s.over) a.status(`Cryptic No. ${s.no}`, s.result, "win");
     else if (s.ticks) a.status(`Cryptic No. ${s.no}`, `${solvedCount()} of ${entries.length} answers`, "");
