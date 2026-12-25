@@ -215,6 +215,21 @@ body.gs .screen input:focus, body.gs .bb-form input:focus, body.gs .ls-form inpu
   outline: none; border-color: var(--gs); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gs) 22%, transparent);
 }
 
+/* Phones: the turn plaque, the hint and the host's bubble share the first screenful with the question, so
+   they get smaller and the question and its answers come up without scrolling (Dec 24). */
+@media (max-width: 640px) {
+  body.gs.in-stage .layout { padding-top: 54px; }
+  body.gs.in-stage .board-col { gap: 8px; }
+  body.gs.in-stage .room-top { gap: 6px; }
+  body.gs.in-stage .status { padding: 7px 16px 8px; border-radius: 13px; min-width: 0; }
+  body.gs.in-stage .status-main { font-size: 1.08rem; letter-spacing: 2px; }
+  body.gs.in-stage .status-sub { font-size: .8rem; }
+  body.gs.in-stage .you-text { padding: 5px 12px; font-size: .8rem; line-height: 1.3; }
+  body.gs .show-host { gap: 8px; margin-bottom: 4px; }
+  body.gs .show-host .host-face { width: 34px; height: 34px; font-size: .8rem; }
+  body.gs .show-host .host-line { padding: 7px 12px; font-size: .88rem; }
+}
+
 @media (max-width: 760px) {
   body.gs .show { padding: 10px; border-radius: 18px; }
   body.gs .answer::after { --cut: 15px; }

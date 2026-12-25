@@ -418,7 +418,7 @@ class Punchline(SeatedGame):
         except Exception:
             pass
         self.finish(s, winners[0] if winners else None,
-                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
+                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top:,} points!" if winners else "Game over.")
 
     def _advance(self, room, s, now):
         """Move on from the current phase (time's up, everyone's done, or the leader skipped)."""

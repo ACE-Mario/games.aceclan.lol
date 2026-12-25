@@ -283,7 +283,7 @@ class Trivia(SeatedGame):
         s["winners"] = winners
         showbook.save_show("trivia", room, s, {p: s["scores"].get(p, 0) for p in s["seats"]}, winners)
         self.finish(s, winners[0] if winners else None,
-                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Quiz over.")
+                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top:,} points!" if winners else "Quiz over.")
 
     def tick(self, room, now):
         s = room.state

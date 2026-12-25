@@ -117,6 +117,47 @@ def norm(text):
     return re.sub(r"[^A-Z]", "", str(text or "").upper())
 
 
+_WORDS = {"key": None, "words": []}
+
+
+def _bank_words():
+    """Every word in the puzzle bank, for bots' near-miss guesses."""
+    try:
+        key = os.path.getmtime(PUZZLES)
+    except OSError:
+        key = 0
+    if _WORDS["key"] != key:
+        _WORDS["words"] = sorted({w for p in load_bank() for w in re.findall(r"[A-Z']+", p["phrase"])})
+        _WORDS["key"] = key
+    return _WORDS["words"]
+
+
+def near_miss(phrase, mask):
+    """A bot's wrong guess that sounds like a real try: one word with letters still hidden swapped for a real word
+    that fits what's showing (so "BUS _TOP" might come out as "BUS SHOP" from "_ _ _ _OP"), never the answer."""
+    words = re.findall(r"[A-Z']+|[^A-Z']+", phrase)
+    marks, k = [], 0
+    for w in words:
+        marks.append(mask[k:k + len(w)])
+        k += len(w)
+    bank = _bank_words()
+    tries = [i for i, (w, m) in enumerate(zip(words, marks)) if "_" in m and re.fullmatch(r"[A-Z']+", w)]
+    random.shuffle(tries)
+    for i in tries:                                   # a real word that fits the letters showing
+        w, m = words[i], marks[i]
+        fits = [b for b in bank if len(b) == len(w) and b != w and all(mc == "_" or mc == bc for mc, bc in zip(m, b))]
+        if fits:
+            out = words[:]
+            out[i] = random.choice(fits)
+            return "".join(out)
+    out = list(phrase)                                # else one hidden letter swapped for a likely-looking one
+    spots = [j for j, (c, mc) in enumerate(zip(phrase, mask)) if c.isalpha() and mc == "_"] or \
+            [j for j, c in enumerate(phrase) if c.isalpha()]
+    j = random.choice(spots)
+    out[j] = random.choice([c for c in ("AEIOU" if out[j] in "AEIOU" else "TNSHRDLCMPBG") if c != out[j]])
+    return "".join(out)
+
+
 def load_seen():
     try:
         with open(SEEN, encoding="utf-8") as f:
@@ -775,7 +816,8 @@ class Spin(SeatedGame):
             if t["buzz"] is None:
                 return self.play(room, s, seat, "buzz", {})
             right = random.random() < 0.75
-            return self.play(room, s, seat, "solve", {"guess": t["puzzle"]["phrase"] if right else "No idea"})
+            ph = t["puzzle"]["phrase"]
+            return self.play(room, s, seat, "solve", {"guess": ph if right else near_miss(ph, self._toss_mask(t))})
         if phase == "turn":
             letters = [c for c in ph if c.isalpha()]
             known = sum(1 for c in letters if c in s["shown"]) / max(1, len(letters))
@@ -809,13 +851,14 @@ class Spin(SeatedGame):
                 return self.play(room, s, seat, "solve", {"guess": ph})
             return self.play(room, s, seat, "speed_pass", {})
         if phase == "bonuspick":
-            return self.play(room, s, seat, "bonus_letters", {"letters": "DMCA"})
+            cons = random.sample([c for c in "DMCHGPBFKW" if c not in BONUS_GIVEN], 3)
+            return self.play(room, s, seat, "bonus_letters", {"letters": "".join(cons) + random.choice("AIOU")})
         if phase == "bonussolve":
             b = s["bonus"]
             if b.get("botTried"):
                 return None
             b["botTried"] = True
-            return self.play(room, s, seat, "solve", {"guess": ph if random.random() < 0.5 else "Something else"})
+            return self.play(room, s, seat, "solve", {"guess": ph if random.random() < 0.5 else near_miss(ph, self._mask(ph, set(s["shown"])))})
         return None
 
     # ---- View ---------------------------------------------------------------------------------

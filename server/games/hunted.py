@@ -650,8 +650,11 @@ class Hunted(SeatedGame):
             if now >= until:
                 self._end_cash(room, s)
                 return True
+            if now >= s["cb"]["go"] and not s["cb"].get("went"):
+                s["cb"]["went"] = True                # the "get ready" count is over: send the first question out
+                return True
             seat = s["cb"]["seat"]
-            if self.is_bot(room, s["seats"][seat]) and now >= s["cb"]["go"] and now - s["cb"]["at"] > s["cb"].setdefault("think", random.uniform(3.4, 6.2)):
+            if self.is_bot(room, s["seats"][seat]) and now >= s["cb"]["go"] and now - s["cb"]["at"] > s["cb"].setdefault("think", random.uniform(2.6, 5.2)):
                 q = s["cb"]["q"]
                 pick = q["right"] if random.random() < 0.62 else random.choice([i for i in range(3) if i != q["right"]])
                 self._cash_answer(room, s, pick)

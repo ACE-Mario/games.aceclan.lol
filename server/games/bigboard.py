@@ -700,7 +700,7 @@ class BigBoard(SeatedGame):
         plan = s["bot_plan"]
         if phase == "pick" and s["control"] in bots:
             if plan.get("pick_at") is None:
-                plan["pick_at"] = now + 1.6
+                plan["pick_at"] = now + random.uniform(2.2, 3.2)
             elif now >= plan["pick_at"]:
                 plan.pop("pick_at")
                 free = [(c, r) for c in range(COLS) for r in range(ROWS) if not s["board"][c]["clues"][r]["used"]]

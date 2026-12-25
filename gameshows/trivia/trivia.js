@@ -76,7 +76,7 @@
       const name = document.createElement("b");
       name.textContent = r.name;
       const pts = document.createElement("span");
-      pts.textContent = `${r.score} pts`;
+      pts.textContent = `${fmtNum(r.score)} pts`;
       const block = document.createElement("div");
       block.className = "block";
       block.textContent = k + 1;
@@ -138,12 +138,12 @@
       li.querySelector(".desk-streak").textContent = r.streak >= 3 ? `🔥${r.streak}` : "";
       li.querySelector(".desk-name").textContent = r.name;
       const g = li.querySelector(".desk-gain");
-      g.textContent = r.gained ? `${r.gained > 0 ? "+" : ""}${r.gained}${r.bonus && s.kind === "choice" ? " 🔥" : ""}` : "";
+      g.textContent = r.gained ? `${r.gained > 0 ? "+" : ""}${fmtNum(r.gained)}${r.bonus && s.kind === "choice" ? " 🔥" : ""}` : "";
       g.classList.toggle("neg", r.gained < 0);
       const pts = li.querySelector(".desk-pts");
       const was = shownScores[r.id] ?? r.score;
-      if (was !== r.score) AceFX.countUp(pts, was, r.score);
-      else pts.textContent = r.score;
+      if (was !== r.score) AceFX.countUp(pts, was, r.score, fmtNum);
+      else pts.textContent = fmtNum(r.score);
       shownScores[r.id] = r.score;
       box.appendChild(li);
     });
@@ -327,7 +327,7 @@
         else { note = `Wrong. ${fmtNum(s.myGained || 0)}`; tone = " bad"; }
       } else if (s.phase === "reveal" || s.over) {
         if (s.myChoice == null) note = seated ? "You didn't answer that one." : "";
-        else if (s.myChoice === s.right) { note = `Right! +${s.myGained} points`; tone = " good"; }
+        else if (s.myChoice === s.right) { note = `Right! +${fmtNum(s.myGained)} points`; tone = " good"; }
         else { note = "Not this time."; tone = " bad"; }
       }
       const qNote = $("qNote");
@@ -398,7 +398,7 @@
       if (!s.board) return "";
       const id = s.seats[i] && s.seats[i].id;
       const r = s.board.find(x => x.id === id);
-      return r ? `${r.score} pts` : "";
+      return r ? `${Number(r.score).toLocaleString("en-GB")} pts` : "";
     },
     rules: `<ol>
       <li>Each question has up to four answers and a timer. Tap the one you think is right; you can't change it.</li>

@@ -5,7 +5,7 @@
 //   <body class="stage-studio show-page">     + AceShow.studio(gameViewEl) once (lights rig, haze, floor)
 //   AceShow.play(state)                // plays the server's new cues once each: {n, sound, light, host}
 //   AceShow.sound("correct")           // sting, suspense, lockin, correct, wrong, applause, buzzer, whoosh,
-//                                      // tick, heartbeat, fanfare, wheel, reveal (+ every AceFX sound)
+//                                      // tick, ding, heartbeat, fanfare, wheel, reveal (+ every AceFX sound)
 //   AceShow.lights("tension", 2000)    // idle, tension, reveal, right, wrong, win, dark; ms = back to idle after
 //   AceShow.host(el, "Let's play!")    // the host's line, typed out in a speech bubble
 //   AceShow.clock(el, left, total)     // a ring dial that empties; total null = just text
@@ -82,6 +82,8 @@ window.AceShow = (() => {
     whoosh: a => noise(a, { dur: 0.45, vol: 0.2, freq: 400, f2: 4000, q: 1.2, attack: 0.15 }),
     reveal: a => { noise(a, { dur: 0.35, vol: 0.18, freq: 800, f2: 5000, q: 0.8, attack: 0.1 }); tone(a, { f: 392, f2: 784, type: "triangle", dur: 0.35, vol: 0.06 }); },
     tick: a => tone(a, { f: 1500, type: "square", dur: 0.03, vol: 0.05 }),
+    // One bright bell per letter as it lights on a puzzle board (short, so a run of them stays a run of dings).
+    ding: a => { tone(a, { f: 1568, dur: 0.55, vol: 0.09, attack: 0.004 }); tone(a, { f: 2352, dur: 0.3, vol: 0.035, attack: 0.004 }); tone(a, { f: 3136, dur: 0.15, vol: 0.02, attack: 0.004 }); },
     wheel: a => { noise(a, { dur: 0.03, vol: 0.4, freq: 3500, q: 3 }); tone(a, { f: 2200, type: "triangle", dur: 0.02, vol: 0.05 }); },
     // Crowd: lots of short noise claps spread out.
     applause: a => {
