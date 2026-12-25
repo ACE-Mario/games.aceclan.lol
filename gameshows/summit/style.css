@@ -61,8 +61,11 @@ body[data-light="tension"] .sm-answers .answer.final:not(.choosing) { animation:
 .sm-answers.locked .answer { opacity: 1; }
 
 /* Extras on the screen: Camp poll bars, the radio call, the end-of-climb card */
-.sm-extra:empty { display: none; }
-.sm-extra { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sm-extra { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 46px; }   /* room for one callout, always, so the show doesn't jump */
+.sm-answers .answer .sm-pct { position: relative; flex: none; margin-left: 8px; font: 700 1.05rem/1 var(--display); color: #fff; font-variant-numeric: tabular-nums; }
+.sm-answers .answer .sm-pct + .pickers { margin-left: 10px; }
+.sm-answers .answer .txt + .sm-pct { margin-left: auto; }
+.sm-actions.held { visibility: hidden; }
 .sm-poll { display: flex; justify-content: center; align-items: flex-end; gap: 18px; height: 150px; padding: 8px 18px 0; border-radius: 12px; background: rgba(5,8,25,.6); box-shadow: inset 0 0 0 1px rgba(160,180,255,.15); }
 .sm-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; width: 46px; }
 .sm-bar i { display: block; width: 100%; height: calc(var(--p) * 100px); min-height: 3px; border-radius: 4px 4px 0 0;

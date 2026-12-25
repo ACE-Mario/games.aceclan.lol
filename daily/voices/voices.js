@@ -34,7 +34,8 @@
       id: c.id, key: c.key, name: c.name, title: c.title, cls: c.tags[0] || "", img: `${DD}/cdn/${ver}/img/champion/${c.id}.png`,
     }));
   } catch {
-    $("play").innerHTML = `<p class="muted">Couldn't load the champions. Refresh to try again.</p>`;
+    if (window.AceDaily) AceDaily.failed($("play"), "Couldn't load the champions. Check your connection and try again.");
+    else $("play").innerHTML = `<p class="muted">Couldn't load the champions. Refresh to try again.</p>`;
     return;
   }
 
