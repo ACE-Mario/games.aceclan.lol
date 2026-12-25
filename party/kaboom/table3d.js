@@ -462,8 +462,11 @@ export function mount({ root, seatEl, burn: burnOf }) {
       const el = seatEl(i);
       if (!o || !el) return;
       v3.copy(o.pos).setY(o.out ? 1.45 : 1.72).project(camera);
-      el.style.left = ((v3.x + 1) / 2 * w).toFixed(1) + "px";
-      el.style.top = ((1 - v3.y) / 2 * h).toFixed(1) + "px";
+      // kept inside the table: a label projected far off (first frames, a camera move) would stretch the page,
+      // and the stage's fit-to-screen would then shrink the whole game for a moment
+      const cl = (n, hi) => Math.max(0, Math.min(hi, n));
+      el.style.left = cl((v3.x + 1) / 2 * w, w).toFixed(1) + "px";
+      el.style.top = cl((1 - v3.y) / 2 * h, h).toFixed(1) + "px";
       el.style.zIndex = String(100 - Math.round(v3.z * 50));
     });
   }

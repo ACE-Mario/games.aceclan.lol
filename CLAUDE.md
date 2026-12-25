@@ -78,7 +78,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
 - `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
   `library/` = Jerry's /dub_clips page; clips/YouTube links). `dub.py`
-- `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). `agents.py`
+- `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). Doesn't use `shared/room.js`, so `online.js` has its own copy of the Leader tools panel (Move to a team/role, Leader, Kick, "dropped out" card with Put X in = `admin_seat` with `replace`); kick = `team_kick` -> `kick_from_team` in `server.py`. Test: `node server/playtest/agents_leader_browsers.js`. `agents.py`
 - `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`; `table3d.js` = optional 3D table, "3D table" button, `ace-kaboom-3d`: court `CourtPerson` players, bomb passed hand to hand, blast; imports court `people.js`/`bake.js`). `kaboom.py`
 - `context/`: ACE Out of Context, answer an innocent prompt, another player sees only the answer and writes the context
   that ruins it, everyone votes; rounds Question / Occasion / Note, an optional picture round (pick a stock photo, the

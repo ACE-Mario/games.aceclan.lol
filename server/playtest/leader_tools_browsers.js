@@ -80,7 +80,7 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   console.log("  Cy sees:", (await C.locator("#startView").innerText().catch(() => "")).split("\n").find(l => /removed/.test(l)) || "-");
   await C.goto(BASE + "?room=" + code);
   await sleep(1500);
-  check(/removed you/.test(await C.locator("body").innerText()), "Cy can't come straight back in");
+  check(/removed (you )?from this room|removed you/.test(await C.locator("body").innerText()), "Cy can't come straight back in");
 
   // Move: swap Ann with seat of Dee
   const annRow = person("Ann");

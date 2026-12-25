@@ -7,8 +7,8 @@
 //   node server/playtest/party_monkey.js <game id> <folder> [seconds 150] [width 1280] [height 760]
 //   e.g. node server/playtest/party_monkey.js wingit party/wingit 120 390 844     (phone size)
 // Screenshots go to /tmp/ace-monkey/<game>/ (SHOTDIR=... to change). NOKEYS=1 stops the random Space/Enter presses.
-const fs = require("fs");
 const { chromium } = require("playwright");
+const fs = require("fs");
 const [game, path, secs = "150", W = "1280", H = "760"] = process.argv.slice(2);
 const OUT = `${process.env.SHOTDIR || "/tmp/ace-monkey"}/${game}`; fs.mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -8,8 +8,8 @@
 <meta name="description" content="A team word game for ACE Clan game nights.">
 <link rel="stylesheet" href="../../shared/site.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
-<link rel="stylesheet" href="../../shared/stage.css?v=20261225m">
-<link rel="stylesheet" href="style.css?v=20261209r">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
+<link rel="stylesheet" href="style.css?v=20261224p">
 </head>
 <body class="stage-desk stage-fit">
 <header class="sitebar">
@@ -157,7 +157,7 @@
         <button class="seat random" type="button" data-seat="random">Random team</button>
         <button class="seat" type="button" data-seat="watch">Just watch</button>
       </div>
-      <p id="lockNote" class="lock-note small" hidden>Teams are locked while the game is on. Only the leader can move players, from the admin panel.</p>
+      <p id="lockNote" class="lock-note small" hidden>Teams are locked while the game is on. The leader can still move people from Leader tools.</p>
       <div class="watching">
         <span class="small muted">Watching</span>
         <ul id="watchers" class="players inline"></ul>
@@ -181,24 +181,10 @@
     </div>
 
     <div id="adminBox" class="box admin-box only-online" hidden>
-      <h2>Admin panel</h2>
-      <p class="muted small">Force-move a player or hand over leader, even mid-game. Everything you do here shows in the log for everyone.</p>
-      <label class="field" for="adminPlayer">Player
-        <select id="adminPlayer"></select>
-      </label>
-      <label class="field" for="adminSeat">Move to
-        <select id="adminSeat">
-          <option value="red:operative">Red operative</option>
-          <option value="red:spymaster">Red spymaster</option>
-          <option value="purple:operative">Purple operative</option>
-          <option value="purple:spymaster">Purple spymaster</option>
-          <option value="watch">Watching</option>
-        </select>
-      </label>
-      <div class="row">
-        <button id="adminMove" class="btn" type="button">Move player</button>
-        <button id="adminLeader" class="btn" type="button">Make leader</button>
-      </div>
+      <h2>Leader tools</h2>
+      <div id="adminAlerts" class="admin-alerts" aria-live="polite"></div>
+      <ul id="adminPeople" class="admin-people"></ul>
+      <p class="muted small">Moves, kicks and leader changes work mid-game and show in the log for everyone. Someone you kick can't come back in for 10 minutes.</p>
     </div>
 
     <!-- One screen: game code and links -->
@@ -275,7 +261,7 @@
 <script src="../../shared/stage.js?v=20261224home"></script>
 <script src="words.js?v=20261224d"></script>
 <script src="local.js?v=20261129"></script>
-<script src="online.js?v=20261208g"></script>
+<script src="online.js?v=20261224p"></script>
 <script src="main.js?v=20261211a"></script>
 </body>
 </html>

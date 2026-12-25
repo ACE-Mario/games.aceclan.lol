@@ -447,9 +447,10 @@
       ov.hidden = false;
       ov.dataset.key = "";
       if (!ov.querySelector(".lobby-note")) {
-        ov.innerHTML = `${PENCIL}<p class="lobby-note">Sketch &amp; Guess</p><p class="small">Waiting for the leader to start</p>`;
+        ov.innerHTML = `${PENCIL}<p class="lobby-note">Sketch &amp; Guess</p><p class="small"></p>`;
         strokes = []; paper(); drawingKey = "";
       }
+      ov.querySelector(".small").textContent = s.isHost ? "Press Start game when everyone's in" : "Waiting for the leader to start";
       $("tools").hidden = true;
       $("sketch").classList.add("no-tools");
       $("skRound").textContent = "Lobby";
@@ -521,7 +522,7 @@
 
     if (!s.started) {
       api.status("Lobby", "Take turns drawing. Guess fast for more points.");
-      api.hint(seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play.");
+      api.hint(seated && s.isHost ? "" : seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play.");
     } else if (s.over) {
       api.status("Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Start game for another round." : "Waiting for the leader to start another game.");
