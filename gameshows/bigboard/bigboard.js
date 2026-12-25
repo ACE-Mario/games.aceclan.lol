@@ -84,9 +84,9 @@
     g.querySelectorAll(".bb-tile").forEach(b => {
       const cl = s.board[+b.dataset.c].clues[+b.dataset.r];
       b.classList.toggle("used", cl.used);
-      b.querySelector("span").textContent = cl.used ? "" : cl.value;
+      b.querySelector("span").textContent = cl.used ? "" : fmt(cl.value);
       b.disabled = cl.used || !canPick;
-      b.setAttribute("aria-label", cl.used ? "Played" : `${s.board[+b.dataset.c].name} for ${cl.value}`);
+      b.setAttribute("aria-label", cl.used ? "Played" : `${s.board[+b.dataset.c].name} for ${fmt(cl.value)}`);
       b.classList.toggle("live", !!(s.clue && s.clue.c === +b.dataset.c && s.clue.r === +b.dataset.r && s.phase !== "pick"));
     });
   }
@@ -339,7 +339,8 @@
     const ids = s.started ? (s.contestants || []) : s.players.filter(p => p.role === "player").map(p => p.id);
     if (!ids.length) box.innerHTML = '<li class="muted">Nobody has a seat yet.</li>';
     const lastResp = s.responses && s.responses.length ? s.responses[s.responses.length - 1] : null;
-    ids.forEach(id => {
+    ids.forEach((id, k) => {
+      const seatNo = (s.seats || []).findIndex(x => x.id === id);
       const seatInfo = (s.seats || []).find(x => x.id === id) || (s.players || []).find(p => p.id === id) || {};
       const li = document.createElement("li");
       const score = s.started ? (s.scores[id] || 0) : 0;
@@ -355,7 +356,7 @@
       li.dataset.key = id;
       li.innerHTML = `<span class="bb-pick" title="Picks next">▼</span><div class="bb-lamp"></div>
         <div class="bb-desk-front"><span class="bb-name"></span><span class="bb-pts"></span></div>`;
-      li.insertBefore(AceFX.avatar(seatInfo.name || nameOf(id), seatOf(id)), li.firstChild.nextSibling);
+      li.insertBefore(AceFX.avatar(seatInfo.name || nameOf(id), seatNo >= 0 ? seatNo : k), li.firstChild.nextSibling);
       li.querySelector(".bb-name").textContent = seatInfo.name || nameOf(id);
       const pts = li.querySelector(".bb-pts");
       pts.classList.toggle("neg", score < 0);
