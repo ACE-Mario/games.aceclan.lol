@@ -3,6 +3,10 @@
   --kc-p: #5b8def; --kc-d: #e6a93a; --kc-j: #e8e2d6; }
 body.kc-page.kc-playing .room-top, body.kc-page.kc-playing .you-text { display: none; }
 body.kc-page.kc-playing { overflow: hidden; }
+/* in court the feed on the right already shows every line: the stage's pop-ups would sit on the phase plaque, so only
+   the leader notices (someone dropped out, admin messages) pop up, under the plaque */
+body.kc-page.kc-playing .stage-toasts { top: 100px; }
+body.kc-page.kc-playing .stage-toast:not(.admin) { display: none; }
 
 /* ---- Lobby ------------------------------------------------------------------------------------------------------- */
 .kc-lobby { display: flex; flex-direction: column; gap: 18px; padding: 6px 0 28px; }
@@ -106,7 +110,16 @@ details[open] > .kc-hsum small::after { content: ""; }
 
 .kc-bottom { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(980px, calc(100vw - 380px)); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .kc-bottom.empty { display: none; }
-.kc-hand { display: flex; gap: 8px; justify-content: center; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 6px 4px 2px; pointer-events: auto; }
+.kc-hand { display: flex; gap: 8px; justify-content: safe center; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding: 6px 4px 2px; pointer-events: auto; animation: kc-deal .28s var(--ease) both; }
+/* cards shrink to fit the row before it ever has to scroll (seven cards on a laptop used to lose the first and last) */
+.kc-hand > .kc-card.sm { width: auto; flex: 0 1 132px; min-width: 96px; }
+.kc-hand.many { gap: 6px; }
+.kc-hand > .kc-card { transition: translate .15s var(--ease); }
+.kc-hand > .kc-card:hover, .kc-hand > .kc-card:focus-visible { translate: 0 -6px; }
+@keyframes kc-deal { from { opacity: 0; translate: 0 24px; } }
+.kc-handbtn b { font: 700 .8rem/1 var(--display); padding: 2px 6px; border-radius: 999px; background: rgba(217,180,90,.2); color: var(--kc-gold-2); }
+.kc-handbtn.on { border-color: var(--kc-gold); }
+@media (prefers-reduced-motion: reduce) { .kc-hand { animation: none; } }
 .kc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 12px; border-radius: 14px; background: rgba(18,12,8,.78); border: 1px solid rgba(217,180,90,.2); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; }
 .kc-acts:empty { display: none; }
 .kc-note { color: #e2d4b8; font-size: .9rem; }
@@ -253,6 +266,7 @@ button.kc-card.can { box-shadow: 0 0 0 2px var(--kc-gold), 0 6px 22px rgba(217,1
   .kc-side { top: auto; bottom: 230px; width: 60vw; }
   .kc-feed { top: 120px; width: 60vw; }
   .kc-card.sm { width: 112px; min-height: 140px; }
+  .kc-hand > .kc-card.sm { flex-basis: 112px; min-width: 104px; }     /* phones: swipe the row rather than squash the cards */
   .kc-big { min-width: 130px; font-size: 1.05rem; }
 }
 @media (prefers-reduced-motion: reduce) { .kc-m, .kc-m b, .kc-line, button.kc-card { animation: none !important; transition: none !important; } }

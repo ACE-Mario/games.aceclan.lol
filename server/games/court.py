@@ -23,6 +23,7 @@ each juror who called it right 1, the judge's Star of the trial 2, and the judge
 Cases, evidence, sentences, witness agendas and the bots' lines come from party/court/cases.json (format: CASES.md).
 """
 import json
+import math
 import os
 import random
 import re
@@ -98,6 +99,52 @@ FALLBACK = {
 
 def clean(text, limit):
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+def _wobble(pts, amt=6):
+    """A hand-drawn line: every point nudged a little."""
+    return [max(0, min(1000, int(v + random.uniform(-amt, amt)))) for v in pts]
+
+
+def _ring(cx, cy, r, n=18, ry=None):
+    ry = r if ry is None else ry
+    out = []
+    for i in range(n + 1):
+        a = 2 * math.pi * i / n
+        out += [cx + r * math.cos(a), cy + ry * math.sin(a)]
+    return out
+
+
+def bot_doodle(kind):
+    """A bot journalist's front page panel: a quick felt-pen sketch (a stick figure, the scene, a shocked face)
+    rather than an empty "no photo" box. Strokes in the pad's format (1000 x 750 page)."""
+    ink, red, blue = "#16161c", "#c0392b", "#2e86de"
+    x = random.randint(400, 600)
+    if kind == 0:      # the defendant, caught: a stick figure, a speech bubble, motion lines
+        out = [{"c": ink, "w": 14, "p": _wobble(_ring(x, 250, 70))},
+               {"c": ink, "w": 14, "p": _wobble([x, 320, x, 520])},
+               {"c": ink, "w": 14, "p": _wobble([x - 120, 400, x, 380, x + 120, 330])},
+               {"c": ink, "w": 14, "p": _wobble([x - 90, 680, x, 520, x + 90, 680])},
+               {"c": ink, "w": 10, "p": _wobble([x - 25, 235, x - 25, 245])}, {"c": ink, "w": 10, "p": _wobble([x + 25, 235, x + 25, 245])},
+               {"c": ink, "w": 8, "p": _wobble(_ring(x - 30, 290, 18, 10, 8))}]
+        out += [{"c": blue, "w": 8, "p": _wobble([x + 170 + i * 30, 300 + i * 70, x + 240 + i * 30, 300 + i * 70])} for i in range(3)]
+        return out
+    if kind == 1:      # our source: a figure in sunglasses behind a lamp post
+        return [{"c": ink, "w": 14, "p": _wobble(_ring(x, 260, 80))},
+                {"c": ink, "w": 22, "p": _wobble([x - 60, 245, x - 10, 245])}, {"c": ink, "w": 22, "p": _wobble([x + 10, 245, x + 60, 245])},
+                {"c": ink, "w": 12, "p": _wobble([x - 75, 200, x + 75, 200, x + 40, 150, x - 40, 150, x - 75, 200])},
+                {"c": ink, "w": 14, "p": _wobble([x - 120, 700, x - 90, 400, x + 90, 400, x + 120, 700])},
+                {"c": "#555555", "w": 18, "p": _wobble([x + 220, 700, x + 220, 160], 3)},
+                {"c": "#f1c40f", "w": 64, "p": [x + 220, 140]},
+                {"c": ink, "w": 8, "p": _wobble([x - 30, 310, x + 30, 310])}]
+    # shocking: a big face, mouth wide open, sweat and exclamation marks
+    return [{"c": ink, "w": 14, "p": _wobble(_ring(x, 380, 210, 22, 230))},
+            {"c": ink, "w": 12, "p": _wobble(_ring(x - 75, 320, 30, 10))}, {"c": ink, "w": 12, "p": _wobble(_ring(x + 75, 320, 30, 10))},
+            {"c": ink, "w": 12, "p": _wobble([x - 120, 250, x - 40, 270])}, {"c": ink, "w": 12, "p": _wobble([x + 40, 270, x + 120, 250])},
+            {"c": red, "w": 14, "p": _wobble(_ring(x, 470, 60, 14, 75))},
+            {"c": blue, "w": 10, "p": _wobble([x + 200, 260, x + 215, 300, x + 200, 320, x + 185, 300, x + 200, 260], 2)},
+            {"c": red, "w": 16, "p": _wobble([x - 330, 150, x - 330, 380], 3)}, {"c": red, "w": 20, "p": [x - 330, 450]},
+            {"c": red, "w": 16, "p": _wobble([x + 330, 150, x + 330, 380], 3)}, {"c": red, "w": 20, "p": [x + 330, 450]}]
 
 
 def drawing(strokes):
@@ -1084,7 +1131,8 @@ class Court(SeatedGame):
                         changed = True
                 if role == "journalist" and ph == "turn" and s["pressed"].get(seat, 0) < PRESS_PER_CASE and self._plan(s, tag + "/press", now, 8, 16):
                     head = random.choice(BOT_HEADLINES).format(defendant=case["defendant"]["name"].upper())
-                    if self._press(room, s, seat, {"headline": head, "captions": ["Exclusive", "Our source", "Shocking"]}, now) is None:
+                    if self._press(room, s, seat, {"headline": head, "captions": ["Exclusive", "Our source", "Shocking"],
+                                                   "panels": [bot_doodle(i) for i in range(3)]}, now) is None:
                         changed = True
             if role in ("jury", "witness") and ph in ("turn", "closing") and pid not in s.get("leans", {}) and self._plan(s, tag + "/lean", now, 6, 20):
                 s["leans"][pid] = random.choice(("guilty", "not"))

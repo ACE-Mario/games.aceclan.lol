@@ -12,7 +12,9 @@ import { C, moving, sofa, armchair, lowTable, roundTable, floorLamp, sconce, pla
 const PARTY = [
   ["sketch", "Sketch & Guess", "#e5484d"], ["relay", "Relay", "#12a594"], ["town", "Town of ACE", "#ffc53d"], ["case", "Case Files", "#e0b64a"],
   ["bomb", "Bomb Squad", "#f2c232"], ["whoami", "Who Am I?", "#f783ac"], ["agents", "Ace Agents", "#ff4655"], ["kaboom", "Kaboom", "#ff7a1f"], ["dub", "Dub Off", "#c084fc"],
+  ["context", "Out of Context", "#ff8f5a"], ["court", "Kangaroo Court", "#d9b45a"], ["wingit", "Winging It", "#3fc1b0"], ["senseless", "Senseless", "#7f9cff"],
 ];
+const PARTY_AT = -1.2, PARTY_GAP = 1.4;   // 13 cabinets: shifted west of the snack bar's stools (the claws moved to the west wall)
 const SHOWS = [
   ["summit", "Summit", "#ff9f2e"], ["spin", "Spin & Solve", "#4fa3ff"], ["bigboard", "Big Board", "#f6c453"], ["hunted", "Hunted", "#ff3b4f"],
   ["trivia", "Clan Trivia", "#3e7bfa"], ["punchline", "Punchline", "#d9a21b"], ["longshot", "Long Shot", "#2ee6c8"], ["spotlight", "Spotlight", "#ffc56b"],
@@ -82,26 +84,26 @@ export default {
     }
 
     // ---- Three cabinet bays: a coloured wall panel, a chunky sign board over it and a runner rug ----
-    const bay = (side, list, spacing, title, color, dark) => {
+    const bay = (side, list, spacing, title, color, dark, mid = 0) => {
       const n = list.length, len = (n - 1) * spacing + 1.6;
-      kit.rbox({ ...wallAt(side, 0, 0.18), y: 1.06, w: len, d: 0.08, h: 1.9, r: 0.04, color: dark, shadow: false });
-      kit.rbox({ ...wallAt(side, 0, 0.2), y: 2.96, w: len, d: 0.12, h: 0.12, r: 0.04, color, shadow: false });
-      marquee(kit, side, 0, title, color, 3.95, Math.min(7, len - 1));
+      kit.rbox({ ...wallAt(side, mid, 0.18), y: 1.06, w: len, d: 0.08, h: 1.9, r: 0.04, color: dark, shadow: false });
+      kit.rbox({ ...wallAt(side, mid, 0.2), y: 2.96, w: len, d: 0.12, h: 0.12, r: 0.04, color, shadow: false });
+      marquee(kit, side, mid, title, color, 3.95, Math.min(7, len - 1));
       // runner rug in front of the cabinets, a darker border round it
-      const r = wallAt(side, 0, 2.05), along = side === "n" || side === "s";
+      const r = wallAt(side, mid, 2.05), along = side === "n" || side === "s";
       kit.rug({ x: r.x, z: r.z, w: along ? len + 0.3 : 1.5, d: along ? 1.5 : len + 0.3, color: "#2a1c30" });
       kit.rug({ x: r.x, z: r.z, y: 0.003, w: along ? len : 1.2, d: along ? 1.2 : len, color: dark });
       list.forEach(([game, t, c], i) => {
-        const p = wallAt(side, (i - (n - 1) / 2) * spacing, 0.75);
+        const p = wallAt(side, mid + (i - (n - 1) / 2) * spacing, 0.75);
         kit.cabinet({ game, title: t, color: c, x: p.x, z: p.z, facing: p.ry });
       });
       // two spot lamps aimed down at the cabinets (baked)
       for (const k of [-0.27, 0.27]) {
-        const q = wallAt(side, k * len, 2.4);
-        kit.lamp({ x: q.x, y: H - 0.3, z: q.z, color: "#ffe0c0", intensity: 5, distance: 8, cone: { target: [wallAt(side, k * len, 0.6).x, 1.2, wallAt(side, k * len, 0.6).z], angle: 0.75, penumbra: 0.8 } });
+        const q = wallAt(side, mid + k * len, 2.4), aim = wallAt(side, mid + k * len, 0.6);
+        kit.lamp({ x: q.x, y: H - 0.3, z: q.z, color: "#ffe0c0", intensity: 5, distance: 8, cone: { target: [aim.x, 1.2, aim.z], angle: 0.75, penumbra: 0.8 } });
       }
     };
-    bay("n", PARTY, 1.75, "PARTY GAMES", "#e0559f", "#5a2c52");
+    bay("n", PARTY, PARTY_GAP, "PARTY GAMES", "#e0559f", "#5a2c52", PARTY_AT);
     bay("s", SHOWS, 1.75, "GAME SHOWS", "#3fb3c4", "#24505c");
     bay("e", TABLE, 2.1, "CARDS & BOARDS", "#e8b23e", "#5c4822");
 
@@ -119,9 +121,9 @@ export default {
     sconce(kit, { x: -W / 2 + 0.05, y: 2.4, z: -8.9, ry: Math.PI / 2 });
     sconce(kit, { x: -W / 2 + 0.05, y: 2.4, z: -3.7, ry: Math.PI / 2 });
 
-    // ---- North-west: two claw machines.  South-west: the prize counter ----
-    claw(kit, -9.9, -10.3);
-    claw(kit, -8.3, -10.3);
+    // ---- West wall, south of the door: two claw machines facing into the room.  South-west: the prize counter ----
+    claw(kit, -10.2, 2.95, Math.PI / 2);
+    claw(kit, -10.2, 4.5, Math.PI / 2);
     prizeCounter(kit, -8.9, 10.1, low);   // shelf ends at x -7.3: clear of the Spotlight cabinet and the bay panel
 
     // ---- The dance floor (one instanced batch of tiles) and the DJ booth ----
@@ -443,9 +445,10 @@ function carpet(THREE) {
   return t;
 }
 
-function claw(kit, x, z) {
+function claw(kit, x, z, ry = 0) {
   const { THREE } = kit;
-  kit.model({ x, z, parts: [
+  const fx = Math.sin(ry), fz = Math.cos(ry);      // the front (the prize chute and the sign) faces this way
+  kit.model({ x, z, ry, parts: [
     { w: 1.4, h: 0.9, d: 1.4, r: 0.06, color: "#c9447a" },
     { w: 1.44, h: 0.08, d: 1.44, y: 0.88, r: 0.03, color: "#2a1c30" },
     ...[-1, 1].flatMap(sx => [-1, 1].map(sz => ({ w: 0.08, h: 1.3, d: 0.08, x: sx * 0.66, z: sz * 0.66, y: 0.9, r: 0.03, color: "#2a1c30" }))),
@@ -455,7 +458,7 @@ function claw(kit, x, z) {
   ], block: { w: 1.4, d: 1.4, h: 2.6 } });
   const glass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.28, 1.3), new THREE.MeshStandardMaterial({ color: "#cfe6f5", transparent: true, opacity: 0.14, roughness: 0.2, depthWrite: false }));
   glass.position.set(x, 1.54, z); glass.userData.noShadow = true; kit.add(glass);
-  kit.text({ text: "CLAW", size: 90, w: 1.0, h: 0.26, color: "#fff1e2", x, y: 2.38, z: z + 0.75 });
+  kit.text({ text: "CLAW", size: 90, w: 1.0, h: 0.26, color: "#fff1e2", x: x + fx * 0.75, y: 2.38, z: z + fz * 0.75, ry });
   const cols = ["#ffcc4a", "#4fc0d0", "#52b06e", "#ff7a6b", "#a78bfa"];
   const toys = [];
   for (let i = 0; i < 9; i++) toys.push({ shape: "ball", x: -0.4 + (i % 3) * 0.4, z: -0.4 + Math.floor(i / 3) * 0.4, y: 1.08, r: 0.16, sides: 10, color: cols[i % 5] });
@@ -469,5 +472,5 @@ function claw(kit, x, z) {
     head.position.x = x + Math.sin(t * 0.7 + x) * 0.35;
     head.position.z = z + Math.cos(t * 0.5 + x) * 0.35;
   });
-  kit.use({ x, z: z + 1.2, r: 1.0, label: "Try the claw", onUse: () => kit.toast(Math.random() < 0.15 ? "🧸 You won a plush Poro! (it's imaginary)" : "The claw slips. Classic.") });
+  kit.use({ x: x + fx * 1.2, z: z + fz * 1.2, r: 1.0, label: "Try the claw", onUse: () => kit.toast(Math.random() < 0.15 ? "🧸 You won a plush Poro! (it's imaginary)" : "The claw slips. Classic.") });
 }

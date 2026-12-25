@@ -188,7 +188,7 @@ body.sl-page, .sl-hud { --sl-panel: #15161b; --sl-panel-2: #1c1e25; --sl-hair: r
 
 /* aim dot + "click to look" */
 .sl-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(242, 239, 233, .7); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
-.sl-lockhint { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: rgba(242, 239, 233, .8); font-size: .86rem; font-weight: 600; }
+.sl-lockhint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: rgba(242, 239, 233, .8); font-size: .86rem; font-weight: 600; }
 
 /* vignette (the lead thread puts the div above the canvas) */
 .sl-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 120% 95% at 50% 48%, transparent 55%, rgba(0, 0, 0, .38) 82%, rgba(0, 0, 0, .62) 100%); }

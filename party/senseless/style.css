@@ -105,7 +105,7 @@ body.sl-page.sl-playing { overflow: hidden; }
 .sl-mic.listen, .sl-mic.watch { background: #ffd43b; }
 .sl-gear { display: grid; place-items: center; background: none; border: 0; color: inherit; cursor: pointer; padding: 4px 6px; border-radius: 8px; }
 .sl-gear:hover { background: rgba(255, 255, 255, .1); }
-.sl-prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 12px;
+.sl-prompt { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 12px;
   background: rgba(12, 12, 16, .8); border: 1px solid rgba(255, 255, 255, .12); font-weight: 700; white-space: nowrap; animation: sl-pop .18s ease-out; }
 .sl-prompt kbd, .sl-prompt .sl-pad-g { font-size: .9rem; min-width: 1.9em; height: 1.9em; display: inline-grid; place-items: center; }
 .sl-help { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 14px; font-size: .78rem; color: rgba(242, 239, 233, .62); white-space: nowrap; }
