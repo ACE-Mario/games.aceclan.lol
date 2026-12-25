@@ -451,3 +451,15 @@ body.cf-page {
 /* The "best" stamp on a solved case gets its own strip under the difficulty line instead of covering it */
 .cf-file.solved { padding-bottom: 56px; }
 .cf-file.solved .best { bottom: 16px; }
+
+/* Dec 24 polish: phones get shorter case folders, and the card viewer's bar as arrows | who | arrows over full-width buttons */
+@media (max-width: 560px) {
+  .cf-files { gap: 18px 12px; }
+  .cf-file { min-height: 0; padding-bottom: 30px; }
+  .cf-viewer-bar { display: grid; grid-template-columns: 38px 1fr 38px; gap: 8px; }
+  .cf-viewer-bar .where { grid-column: 2; grid-row: 1; min-width: 0; text-align: center; }
+  .cf-viewer-bar [data-do="prev"] { grid-column: 1; grid-row: 1; }
+  .cf-viewer-bar [data-do="next"] { grid-column: 3; grid-row: 1; }
+  .cf-viewer-bar .acts { grid-column: 1 / -1; grid-row: 2; }
+  .cf-viewer-bar .acts .btn { flex: 1 1 auto; }
+}

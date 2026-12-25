@@ -71,6 +71,12 @@
     timer = setInterval(tickClock, 250);
     const on = s.started && s.phase && s.phase !== "";
     $("town").hidden = !on;
+    $("twLobby").hidden = on;
+    if (!on) {
+      const n = s.players.filter(p => p.role === "player").length;
+      $("twLobbyNote").textContent = n < 4 ? `${n} of at least 4 seats filled. Wolves win when they match the rest of the town; the town wins when every wolf is gone.`
+        : `${n} in town. Wolves win when they match the rest of the town; the town wins when every wolf is gone.`;
+    }
     document.body.classList.toggle("is-night", on && !s.over && s.phase === "night");
     document.body.classList.toggle("tw-live", on && !s.over);
     document.body.classList.toggle("is-trial", on && !s.over && ["defence", "judgement", "verdict"].includes(s.phase));
@@ -80,7 +86,7 @@
 
     if (!on) {
       api.status("Lobby", "Secret roles, night kills and day trials.");
-      api.hint(api.me.role === "player" ? "You've got a seat. Waiting for the leader to start (4 to 16 players)." : "Take a seat in the Players panel to play.");
+      api.hint(api.me.role === "player" && s.isHost ? "" : api.me.role === "player" ? "You've got a seat. Waiting for the leader to start (4 to 16 players)." : "Take a seat in the Players panel to play.");
       prevPhase = null;
       return;
     }

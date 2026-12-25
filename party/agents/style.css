@@ -253,7 +253,6 @@
 /* Admin panel and locked teams */
 .admin-box { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .admin-box h2 { color: var(--gold); }
-.admin-box select { width: 100%; }
 .lock-note { margin: 0; color: var(--gold); }
 .log li.admin { color: var(--gold); }
 .log li.admin::before { background: var(--gold); }
@@ -422,7 +421,11 @@
   #boardView .card { aspect-ratio: 1.05; border-radius: 6px; }
   #boardView .card .word { width: 94%; font-size: .9em; letter-spacing: .02em; padding: .35em .1em; }
   #boardView .card::before { display: none; }
-  #boardView .clue-box { flex: 1 1 100%; flex-wrap: wrap; }
+  #boardView .clue-box { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  #boardView .clue-box h2 { flex-basis: 100%; }
+  #boardView .clue-box .row { width: 100%; min-width: 0; }
+  #boardView .clue-box input { flex: 1 1 auto; width: auto; min-width: 0; }
+  #boardView .clue-box select, #boardView .clue-box button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   #boardView .card.just, #boardView .card.just::after { animation: none; }
@@ -498,3 +501,33 @@ body.ace-spectating #grid button { pointer-events: none; }
 #grid .card.marked:not(.revealed) { box-shadow: 0 0 0 3px #e9bd4c, 0 8px 18px rgba(0,0,0,.45); }
 #boardView .grid.unlit .card { background: var(--surface-1, rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px var(--line); }
 .server-status.up::before { box-shadow: none; }
+
+/* Dec 24: Leader tools (same look as shared/room.css's, which this page doesn't load) */
+.admin-box .pill.sure { background: var(--red); border-color: var(--red); color: #fff; }
+.admin-alerts { display: grid; gap: 8px; margin-bottom: 6px; }
+.admin-alerts:empty { display: none; }
+.admin-alert {
+  border: 1px solid color-mix(in srgb, var(--red) 55%, var(--line)); background: color-mix(in srgb, var(--red) 10%, var(--bg));
+  border-radius: var(--r); padding: 9px 10px; display: grid; gap: 7px;
+}
+.admin-alert p { margin: 0; font-size: .9rem; }
+.admin-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.admin-people li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.admin-people li:first-child { border-top: 0; }
+.admin-people .who { display: grid; min-width: 0; flex: 1 1 120px; }
+.admin-people .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.admin-people .who small { color: var(--muted); font-size: .76rem; }
+.admin-people .who small .red { color: var(--red); }
+.admin-people .who small .purple { color: var(--purple, #a78bfa); }
+.admin-box .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.admin-box .pill {
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-pill); cursor: pointer; color: var(--text);
+  font: 700 .68rem/1 var(--display); letter-spacing: .8px; text-transform: uppercase; padding: 6px 10px; width: auto; min-height: 0;
+}
+.admin-box .pill:hover { border-color: var(--text); }
+.admin-box .pill.go { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); }
+.admin-box .pill.danger { color: var(--red); }
+.admin-box select.pill.menu { width: auto; max-width: 7.5em; text-overflow: ellipsis; padding-right: 22px; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 11px center, right 7px center; background-size: 4px 4px; background-repeat: no-repeat; }

@@ -94,7 +94,7 @@
     built = key;
     const first = frameOf(s, (s.order || [])[0]);
     $("ocBody").innerHTML = `<div class="oc-title">
-        <p class="oc-kicker">Get ready</p>
+        <p class="oc-kicker">Starting in a moment</p>
         <h2>Out of <b>Context</b></h2>
         <p class="oc-tagline">${s.rounds} round${s.rounds > 1 ? "s" : ""}${s.picture ? " (the last one with photos)" : ""}, then the Pile On. First up: ${esc(first.name)}.</p>
         <p class="oc-note">Answer honestly and innocently. You won't see what happens to it until it's too late.</p>
@@ -404,7 +404,7 @@
     const ph = s.phase, seated = api.me.role === "player";
     const fname = s.pile ? "The Pile On" : frameOf(s, s.frame).name;
 
-    $("ocRound").textContent = !s.started ? "Lobby" : s.over ? "Final scores" : ph === "ready" ? "Get ready"
+    $("ocRound").textContent = !s.started ? "Lobby" : s.over ? "Final scores" : ph === "ready" ? `${s.players.filter(p => p.role === "player").length} players`
       : s.pile ? "The Pile On" : `Round ${s.round} of ${s.rounds} · ${fname}`;
 
     if (!s.started) lobby(s);
@@ -418,7 +418,7 @@
 
     if (!s.started) {
       api.status("Lobby", "Say something innocent. Watch a friend ruin it. 3 to 10 players.");
-      api.hint(seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play, or just watch and vote.");
+      api.hint(seated && s.isHost ? "" : seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play, or just watch and vote.");
     } else if (s.over) {
       api.status("Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another game." : "Waiting for the leader to start another game.");

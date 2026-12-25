@@ -47,6 +47,7 @@ class Agents:
     id = "agents"
     spectate = True       # the Watch buttons: spectators see the board like an operative (never the key)
     name = "Ace Agents"
+    team_kick = True      # the leader can kick: no seats to keep, a kicked player just leaves their team (server.kick)
 
     # ---- Dealing -------------------------------------------------------------------------
     def new_state(self, options=None, old=None):
@@ -78,7 +79,7 @@ class Agents:
 
     def default_seat(self, room):
         """Put a new player on the smaller team as an operative. During a game, they watch
-        until the leader puts them on a team with the admin panel."""
+        until the leader puts them on a team with Leader tools."""
         if self.locked(room.state):
             return {"team": None, "role": None}
         counts = {t: sum(1 for p in room.players.values() if p.get("team") == t) for t in TEAMS}
@@ -145,13 +146,19 @@ class Agents:
         if action == "admin_seat":
             # Leader-only force move. Allowed any time, and always written to the log.
             if not room.is_host(pid):
-                return "Only the leader can use the admin panel."
+                return "Only the leader can use Leader tools."
             target = room.players.get(str(data.get("player", "")))
             want_team, want_role = data.get("team"), data.get("role")
             if not target:
                 return "That player isn't in this room any more."
             if want_team is not None and (want_team not in TEAMS or want_role not in ROLES):
                 return "Pick a team and a role."
+            # replace: someone who dropped out of that place goes to watching (the leader's "Put X in" card)
+            gone = room.players.get(str(data.get("replace") or ""))
+            if gone and gone is not target and want_team and gone.get("team") == want_team:
+                gone["team"], gone["role"] = None, None
+            else:
+                gone = None
             if want_role == "spymaster" and want_team:
                 for q, p in room.players.items():
                     if p is not target and p.get("team") == want_team and p.get("role") == "spymaster":
@@ -159,7 +166,8 @@ class Agents:
                         self._log(s, f"[Admin] {name} moved {p['name']} to {NAMES[want_team]} operative.", "admin")
             target["team"], target["role"] = (want_team, want_role) if want_team else (None, None)
             where = f"{NAMES[want_team]} {want_role}" if want_team else "watching"
-            self._log(s, f"[Admin] {name} moved {target['name']} to {where}.", "admin")
+            self._log(s, f"[Admin] {name} moved {target['name']} to {where}"
+                         + (f" in place of {gone['name']}." if gone else "."), "admin")
             return None
 
         if action == "seat" and self.locked(s):
@@ -192,7 +200,7 @@ class Agents:
             if not room.is_host(pid):
                 return "Only the leader can make random teams."
             if self.locked(s):
-                return "Teams are locked while the game is on. Use the admin panel to move someone."
+                return "Teams are locked while the game is on. Use Leader tools to move someone."
             self.shuffle_teams(room)
             self._log(s, f"{name} made random teams.")
             return None

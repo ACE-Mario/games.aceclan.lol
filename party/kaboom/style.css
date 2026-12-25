@@ -14,7 +14,11 @@ body.kb-page .status.bad { --team: var(--hot); }
 
 /* ---- The table ---------------------------------------------------------------------------- */
 .kb-arena { position: relative; width: min(100%, 760px); aspect-ratio: 16 / 10; }
-.kb-arena.lobby { display: none; }
+.kb-arena.lobby .kb-bomb { opacity: .8; }
+.kb-arena.lobby .kb-prompt span { color: #d9c7b4; }
+.kb-arena.lobby ~ .kb-entry .kb-word { display: none; }
+.kb-arena.lobby ~ .kb-entry .kb-msg { max-width: 520px; text-align: center; color: var(--muted); line-height: 1.5; }
+.kb-arena.lobby ~ .kb-entry .kb-msg b { color: var(--ember); }
 .kb-table {
   position: absolute; inset: 14% 12%; border-radius: 50%;
   background: radial-gradient(ellipse at 50% 40%, #3a2a20, #22180f 65%, #150e09);
@@ -78,7 +82,7 @@ body.kb-page .status.bad { --team: var(--hot); }
 }
 .kb-bomb.lv3 .kb-prompt span, .kb-bomb.lv4 .kb-prompt span { color: #ffd04a; }
 .kb-center-note {
-  position: absolute; left: 50%; top: 14%; translate: -50% 0; z-index: 4; pointer-events: none;
+  position: absolute; left: 50%; top: 31%; translate: -50% -50%; z-index: 4; pointer-events: none; white-space: nowrap;
   font: 400 1.6rem/1 var(--comic); letter-spacing: 3px; color: #ffb36b; text-shadow: 0 2px 0 #000;
   animation: kb-note 1.5s ease-out forwards;
 }

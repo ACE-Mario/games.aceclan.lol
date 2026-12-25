@@ -381,7 +381,7 @@
     $("hud").innerHTML = `<div class="hud-role role-${s.role}"><b>${roleText}</b><small>${roleSub}</small></div>
       <div class="hud-clock ${c && c.left < 30 && c.running ? "low" : ""}"><span data-clock>${c ? fmt(c.left) : "--"}</span></div>
       <div class="hud-strikes">${c ? Array.from({ length: c.maxStrikes }, (_, k) => `<i class="strike ${k < c.strikes ? "on" : ""}">✕</i>`).join("") : ""}</div>
-      <div class="hud-done">${c ? `<b>${c.solved}</b>/${c.mods} done` : ""}${c && c.vent ? '<span class="hud-alarm">VENT ALARM</span>' : ""}</div>
+      <div class="hud-done">${c ? `<span><b>${c.solved}</b> of ${c.mods} done</span>` : ""}${c && c.vent ? '<span class="hud-alarm">VENT ALARM</span>' : ""}</div>
       ${canGL && s.bomb && s.role !== "expert" ? `<button type="button" class="hud-view" data-view3d aria-pressed="${want3d()}" title="${want3d() ? "Back to the flat bomb" : "See the bomb as a 3D object you can turn over"}">${want3d() ? "2D bomb" : "3D bomb"}</button>` : ""}`;
   }
 
