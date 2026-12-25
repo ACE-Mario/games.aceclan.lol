@@ -216,7 +216,7 @@
   function render(s, a) {
     api = a; st = s;
     if (!s.started) {
-      api.status("Who Am I?", "Waiting for the leader to start", "go");
+      api.status("Who Am I?", s.isHost ? "Press Start game when everyone's in" : "Waiting for the leader to start", "go");
       $("heads").innerHTML = "";
       $("dock").innerHTML = ""; dockKey = "";
       drawDesk(s);

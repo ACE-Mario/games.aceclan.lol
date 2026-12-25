@@ -507,7 +507,7 @@
       return;
     }
     if (view || viewLoading) return;
-    viewLoading = import("./table3d.js?v=20261224d").then(m => {
+    viewLoading = import("./table3d.js?v=20261224p").then(m => {
       if (!want3d() || !st || !st.started) return;
       view = m.mount({ root: $("arena"), seatEl, burn: () => burnNow });
       if (!view) { try { localStorage.setItem(KEY3D, "0"); } catch { /* ignore */ } return; }
@@ -537,9 +537,28 @@
     viewToggle();
     sync3d(s);
     if (!s.started) {
+      // Lobby: the table with whoever has a seat round it and the bomb waiting, unlit, in the middle.
       $("arena").classList.add("lobby");
-      $("seats").innerHTML = ""; $("seats").dataset.n = "";
-      $("prompt").textContent = "";
+      const sat = s.players.filter(p => p.role === "player");
+      const box = $("seats"), who = "lobby|" + sat.map(p => p.id + ":" + p.name).join("|");
+      if (box.dataset.who !== who) {
+        box.dataset.who = who; box.dataset.n = "";
+        box.innerHTML = "";
+        sat.forEach((p, i) => {
+          const d = document.createElement("div");
+          d.className = "kb-seat" + (p.id === s.you ? " me" : "") + (p.online ? "" : " away");
+          const { x, y } = seatXY(i, Math.max(sat.length, 2));
+          d.style.left = x + "%"; d.style.top = y + "%";
+          d.appendChild(AceFX.avatar(p.name, i, "lg kb-av"));
+          d.insertAdjacentHTML("beforeend", '<b class="kb-name"></b>');
+          d.querySelector(".kb-name").textContent = p.name + (p.id === s.you ? " (you)" : "");
+          box.appendChild(d);
+        });
+      }
+      $("bomb").classList.add("unlit");
+      $("bomb").style.setProperty("--heat", "0");
+      $("prompt").textContent = "ING";
+      $("centerNote").hidden = true;
       $("recent").hidden = true;
       $("entry").innerHTML = "";
       $("entryWho").textContent = "";
@@ -548,6 +567,9 @@
       $("results").hidden = true;
       api.status("ACE Kaboom", "Pass the bomb with words before the fuse runs out.");
       api.hint("");
+      $("entryWho").textContent = "How it works";
+      $("entryMsg").innerHTML = "The bomb shows a few letters, like <b>ING</b>. Holding it? Type any word with those letters in it" +
+        " (<b>SING</b>, <b>KINGDOM</b>) and press Enter to pass it on. Still holding it when the fuse runs out? You lose a heart.";
       return;
     }
     $("arena").classList.remove("lobby");
