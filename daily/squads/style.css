@@ -143,3 +143,24 @@
   .tile .nm { font-size: .8rem; }
   .tile:not(.pic) .nm { font-size: .78rem; overflow-wrap: anywhere; }
 }
+
+/* ==== Dec 25 polish ==== */
+/* The whole board fits a laptop screen: tiles shrink on short windows so Submit isn't below the fold. */
+.tile, .tile.pic { min-height: clamp(78px, calc((100svh - 470px) / 4), 112px); }
+@media (max-height: 900px) and (min-width: 521px) {
+  .tile, .tile.pic { padding-block: 7px 6px; gap: 5px; }
+  .tile img { width: 44px; height: 44px; } .tile.wide img { height: 32px; }
+}
+@media (max-width: 520px) { .tile, .tile.pic { min-height: clamp(70px, calc((100svh - 420px) / 4), 86px); } }
+/* Picture tiles with long names wrap onto two lines instead of "Blade of Th…". */
+.tile.pic .nm { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.1; text-wrap: balance; }
+/* Missed squads (lost game): come in one after another, faded, with a "Missed" tag. */
+.group { position: relative; animation-fill-mode: backwards; }
+.group.missed { opacity: .62; filter: saturate(.7); }
+.group .tag { position: absolute; top: 8px; right: 10px; font: 700 .66rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,.18); color: #121217; }
+.sq-board { scroll-margin-top: 72px; }
+@media (max-width: 560px) { .sq-board { scroll-margin-top: 60px; } }
+.tile:focus-visible { outline: 2px solid var(--dg); outline-offset: 2px; }
+.end-btns .btn { min-width: 150px; }
+.sq-board .grid:empty { display: none; }
