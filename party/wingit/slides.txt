@@ -1,10 +1,15 @@
-# ACE Winging It: stock talk titles, text slides and charts.
+# ACE Winging It: stock titles, title templates, slides, comments and awards.
 # The server reads this file (server/games/wingit.py) and reloads it when it changes.
-# Players' own titles and lines come first; these fill the gaps.
+# Players' filled-in titles come first; the stock titles fill the gaps.
 #
-# [title]  one talk title per line. {player} becomes the name of someone in the game.
-# [line]   one text slide per line. Keep them short: they're shown huge.
-# [chart]  Chart title | Label value | Label value ...  (2 to 5 bars). Start the line with "pie:" for a pie chart.
+# [title]   one talk title per line. {player} becomes the name of someone in the game.
+# [blank]   a title template with exactly one ___ for a player to fill in at the start.
+# [fill]    stock answers for a blank ("Fill the rest for me", bots).
+# [line]    one text slide per line, read out by the presenter. Keep them short: they're shown huge.
+# [chart]   Chart title | Label value | Label value ...  (2 to 5 bars). Start the line with "pie:" for a pie chart.
+# [close]   the closing slide (slide 8). {player} works here too.
+# [comment] stock audience comments (bots).
+# [award]   stock award names (bots, "Name it for me").
 
 [title]
 Why I Was Asked to Leave the Bunnings Sausage Sizzle
@@ -174,3 +179,148 @@ Things I can cook | Toast 60 | Two-minute noodles 30 | Fire 10
 Confidence | Before the exam 85 | During 20 | After 60
 pie:Things in my pockets | Receipts 50 | Lint 30 | A small crab 20
 Return on investment | Crypto 2 | Lottery tickets 4 | Owning a goat 95
+
+[blank]
+Why I Will Never Again ___
+The Hidden Truth About ___
+How ___ Ruined My Life
+A Beginner's Guide to ___
+Ten Reasons to Ban ___
+What ___ Taught Me About Love
+The Case for Letting ___ Run the Country
+My Journey Through ___
+Inside the Secret World of ___
+How to Survive ___
+___: A Love Story
+I Was Wrong About ___
+Making Money From ___
+The Future of ___
+Why Everyone Is Afraid of ___
+Living With ___
+How I Became the King of ___
+The Science Behind ___
+Everything You Know About ___ Is a Lie
+Getting Revenge on ___
+Confessions of a ___ Addict
+Mum, Dad, I Have Something to Tell You About ___
+Bringing ___ Back
+Five Easy Steps to Stop ___
+Our Town's Proud History of ___
+Why I Left My Job for ___
+The Dark Side of ___
+How to Explain ___ to a Pigeon
+Christmas Is Cancelled Because of ___
+A TED-Style Talk on ___, by an Expert Who Isn't One
+
+[fill]
+Seagulls
+Wheelie Bins
+My Uncle's Ute
+Ranked Games
+Group Chats
+Pineapple on Pizza
+Haunted Toasters
+Sausage Rolls
+Feet
+Bunnings
+Mondays
+Spreadsheets
+Goon Bags
+Crocs
+The Pope's Gym
+Emus
+Free Samples
+Microwave Fish
+Daylight Saving
+Self-Checkouts
+Thongs
+Magpie Season
+Loud Chewing
+Tax Returns
+Vegemite
+Jump Scares
+Dad Jokes
+Kombucha
+Hot Tubs
+The Ocean
+Cheese Platters
+Escalators
+Ducks
+Stand-Up Paddleboarding
+Sock Puppets
+Voice Notes
+Tennis Balls
+Group Assignments
+Fruit Flies
+Expired Milk
+
+[close]
+In conclusion: never again.
+Any questions? Too bad.
+Thank you. Please clap.
+And that's why I'm banned from Woolies.
+The end. (For now.)
+Remember: you can't spell "lies" without "I".
+This talk was sponsored by {player}.
+Please leave a five star review on your way out.
+I'll take questions in writing. Only in writing.
+That's all. Security will now escort me out.
+Goodnight, and good luck.
+I yield the rest of my time to the duck.
+Thank you for coming to my talk. Doors lock in 10 minutes.
+Live, laugh, leave.
+Stay curious. Stay hydrated. Stay away from me.
+In summary: it wasn't my fault.
+Coming soon: Part 2.
+Q&A is cancelled due to legal advice.
+Please hold your applause until I've left the country.
+Mic drop.
+That's my time. Tip your waiter.
+Final slide. Promise.
+Be the change. Or don't. I'm not your mum.
+And that is why {player} owes me $40.
+You've been a wonderful audience. Mostly.
+
+[comment]
+I've never felt so informed and so confused at once.
+The chart changed my life.
+10/10 would watch from a safe distance.
+Bring back slide four.
+Inspiring. I'm quitting my job.
+I have questions. Lots of them.
+The confidence was unmatched.
+My lawyer says no comment.
+Better than the movie.
+I learned nothing and loved every second.
+That photo will haunt me.
+Somebody give this person a podcast.
+Strong opening. The rest happened.
+I cried, but for unrelated reasons.
+Absolutely none of that was true and I believe all of it.
+A TED talk for people who failed TED.
+Wrong in every way. Brilliant.
+The assistant should be investigated.
+I'd vote for them.
+That ending came out of nowhere.
+
+[award]
+Best Hand Gestures
+Most Confident Liar
+Gold Medal in Making It Up
+Best Use of a Chart
+Bravest Photo Recovery
+Least Accurate Facts
+Most Likely to Start a Cult
+Best Dramatic Pause
+Smoothest Topic Change
+Lifetime Achievement in Rambling
+Best Closing Line
+Most Suspicious Statistics
+Clearest Voice of Reason
+Most Committed to the Bit
+Best Recovery From a Bad Slide
+Golden Microphone
+The "Wait, What?" Prize
+Best Motivational Speaker (Self-Declared)
+Most Convincing Expert
+People's Champion
