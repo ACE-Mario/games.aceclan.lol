@@ -155,3 +155,28 @@ main + .site-foot { padding-top: 34px; }
   main.mini .play, main.mappin .play, main.voices .play, main.acedle .stage, main.acedle .finish, main.squads .sq-board { padding: 14px; border-radius: var(--r, 12px); }
 }
 @media (prefers-reduced-motion: reduce) { main .end:not([hidden]) { animation: none; } }
+
+/* ==== Dec 25 polish: phones, load errors, copied results ==== */
+/* Phones: the site bar fits on one row (it used to wrap to two and stay stuck over a sixth of the screen). */
+@media (max-width: 480px) {
+  .sitebar-inner { flex-wrap: nowrap; min-height: 52px; gap: 6px; }
+  .sitebar .ace { font-size: 1.25rem; letter-spacing: 2px; }
+  .sitebar .ace small { margin-left: 6px; padding-left: 7px; letter-spacing: 2px; }
+  .sitebar nav { flex-wrap: nowrap; gap: 0; }
+  .sitebar nav a { padding: 8px 8px; font-size: .84rem; letter-spacing: 1px; }
+  .sitebar .sound-btn { margin-left: 4px; padding: 7px 9px; }
+}
+@media (max-width: 360px) { .sitebar .ace small { display: none; } }
+/* A load error says what happened and offers a retry, in the board's own panel. */
+.dk-failed { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 12px; text-align: center; }
+.dk-failed p { margin: 0; max-width: 46ch; color: var(--text-2, var(--muted)); }
+.dk-failed .ic { font-size: 1.8rem; line-height: 1; opacity: .8; }
+/* "Copied" notes, and the result itself when the clipboard is blocked (kept on its lines, easy to select). */
+#shareNote:empty { display: none; }
+#shareNote pre, .note pre { margin: 6px auto 0; max-width: 100%; width: max-content; padding: 10px 12px; border-radius: var(--r-sm, 8px);
+  background: var(--surface-2, var(--bg2)); color: var(--text); font: 500 .85rem/1.45 var(--body, inherit); text-align: left;
+  white-space: pre-wrap; user-select: all; -webkit-user-select: all; }
+.dk-cal i { transition: transform var(--dur-1, .12s); }
+.dk-cal i.today { animation: dk-today 1.6s var(--ease, ease) 1; }
+@keyframes dk-today { 30% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .dk-cal i.today { animation: none; } }

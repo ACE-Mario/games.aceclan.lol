@@ -214,6 +214,10 @@
     })(),
   };
 
+  // A download that fails is shown on its stage ("Couldn't load this puzzle"); it isn't a page crash, so it mustn't
+  // also land in Jerry's Errors tab as an unhandled rejection.
+  for (const p of Object.values(ready)) p.catch(() => {});
+
   // ---- Today's answers (the stages and Jerry's reveal both use these) ---------------------------------
   // A run keeps the answers it started with. A game patch during the day can change the lists (a new champion,
   // items reworked, a new map), which would otherwise swap the answer under someone halfway through a stage.
@@ -368,22 +372,35 @@
     const onKey = keyBonus ? `, on ${esc(keyBonus)}` : "";
     box.innerHTML = `<span>${solved ? `<b>Got it in ${guesses}!</b> It was ${answerHtml}. +${pts} points` : `<b>Out of guesses.</b> It was ${answerHtml}${onKey}.`}</span>
       <button class="btn primary" type="button">${label}</button>`;
-    box.querySelector("button").onclick = () => { show(); scrollTo({ top: 0, behavior: "smooth" }); };
+    box.querySelector("button").onclick = () => { show(); toStage(); };
     el.append(box);
     (el.querySelector(".key-bonus .keys button") || box.querySelector("button")).focus({ preventScroll: true });
+  }
+
+  // Line the stage strip up under the site bar, so the next stage (and its search box) is on screen.
+  function toStage() {
+    const strip = $("stages"), r = strip.getBoundingClientRect();
+    if (r.top < 0 || r.top > 140) strip.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   const header = (st, how) => `<h2>${st.icon} ${esc(st.name)}</h2><p class="how">${how}</p>`;
   const triesLeft = (st, n) => `<p class="tries">${n} of ${st.max} guesses used</p>`;
 
   // Search box with suggestions, for champions, agents and clan members.
+  let pickers = 0;
   function picker(holder, options, onPick, placeholder) {
-    holder.innerHTML = `<div class="pick"><input type="text" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off" spellcheck="false"><ul role="listbox" hidden></ul></div>`;
+    const lid = "pick" + (++pickers);
+    holder.innerHTML = `<div class="pick"><input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${lid}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" autocomplete="off" spellcheck="false"><ul role="listbox" id="${lid}" hidden></ul></div>`;
     const input = holder.querySelector("input"), ul = holder.querySelector("ul");
     let shown = [], on = 0;
     const draw = () => {
       ul.hidden = !shown.length;
-      ul.innerHTML = shown.map((o, i) => `<li role="option" data-i="${i}" class="${i === on ? "on" : ""}">${o.img ? `<img src="${esc(o.img)}" alt="" loading="lazy">` : ""}${esc(o.name)}</li>`).join("");
+      input.setAttribute("aria-expanded", String(!!shown.length));
+      ul.innerHTML = shown.map((o, i) => `<li role="option" id="${lid}-${i}" aria-selected="${i === on}" data-i="${i}" class="${i === on ? "on" : ""}">${o.img ? `<img src="${esc(o.img)}" alt="" loading="lazy">` : ""}${esc(o.name)}</li>`).join("");
+      if (shown.length) { input.setAttribute("aria-activedescendant", `${lid}-${on}`); ul.children[on]?.scrollIntoView({ block: "nearest" }); }
+      else input.removeAttribute("aria-activedescendant");
+      // Typed something that matches nobody left to guess: say so, instead of an Enter that does nothing.
+      holder.querySelector(".pick").classList.toggle("none", !shown.length && !!norm(input.value));
     };
     const update = () => {
       const q = norm(input.value);
@@ -506,6 +523,7 @@
     const draw = isNew => {
       $("rows").innerHTML = names.slice().reverse().map((id, i) => row(byId(id), isNew && i === 0)).join("");
       $("tries").innerHTML = triesLeft(st, names.length);
+      el.classList.toggle("no-guesses", !names.length);
     };
     const p = picker($("pickHolder"), options, o => {
       o.used = true;
@@ -652,7 +670,7 @@
       key: "emoji", placeholder: "Type a champion…",
       how: "Which champion do these emojis describe? A new one shows with every wrong guess.",
       picture: `<div class="emoji" id="pic" aria-label="Emoji clues"></div>`,
-      update: m => { $("pic").innerHTML = icons.map((e, i) => `<span class="${i <= m ? "" : "hide"}">${i <= m ? e : "?"}</span>`).join(""); },
+      update: m => { $("pic").innerHTML = icons.map((e, i) => i <= m ? `<span class="${i === m && m < 99 && m > 0 ? "new" : ""}">${e}</span>` : `<span class="hide" aria-label="hidden"><i>?</i></span>`).join(""); },
       hints: [],
       options: data.champs.map(c => ({ name: c.name, img: c.img })), answerName: answer.name,
       answerHtml: `<b>${esc(answer.name)}</b>`,
@@ -720,6 +738,7 @@
     const draw = isNew => {
       $("rows").innerHTML = names.slice().reverse().map((n, i) => byName(n) ? row(byName(n), isNew && i === 0) : "").join("");
       $("tries").innerHTML = triesLeft(st, names.length);
+      el.classList.toggle("no-guesses", !names.length);
     };
     const options = data.agents.map(a => ({ name: a.name, img: a.img, used: names.includes(a.name) }));
     const p = picker($("pickHolder"), options, o => {
@@ -795,6 +814,7 @@
     const draw = isNew => {
       $("rows").innerHTML = names.slice().reverse().map((n, i) => byName(n) ? row(byName(n), isNew && i === 0) : "").join("");
       $("tries").innerHTML = triesLeft(st, names.length);
+      el.classList.toggle("no-guesses", !names.length);
     };
     const options = data.clan.map(m => ({ name: m.name, used: names.includes(m.name) }));
     const p = picker($("pickHolder"), options, o => {
@@ -846,7 +866,7 @@
     }
     const name = save.name || ACT?.user?.name.slice(0, 20) || store.get("acedle-name", "");
     el.innerHTML = `<h2>Run complete</h2>
-      <div class="big">${total} <small style="font-size:1.1rem;color:var(--muted)">/ ${MAX_POINTS}</small></div>
+      <div class="big"><b>${total}</b> <small style="font-size:1.1rem;color:var(--muted)">/ ${MAX_POINTS}</small></div>
       <ul class="breakdown">${STAGES.map(st => { const r = save.results[st.key];
         return `<li${canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="Look back at it"` : ""} class="${r.solved ? "won" : "lost"}"><span class="st"><span>${st.icon} ${esc(st.name)}</span> <span class="muted">${r.skipped ? "skipped" : r.solved ? `${r.guesses} of ${st.max} guesses${r.bonus && KEY_BONUS && st.key === "ability" ? ", key bonus" : ""}` : "missed"}</span></span>${r.skipped ? "" : `<span class="ans" data-ans="${st.key}"></span>`}<b>${points(st, r)}</b></li>`; }).join("")}</ul>
       <div class="streak"><span><b>${stats.streak}</b>day streak</span><span><b>${stats.best}</b>best streak</span><span><b>${stats.played}</b>runs played</span></div>
@@ -864,10 +884,12 @@
       <p class="countdown" id="countdown"></p>`;
     if ($("statsBtn")) $("statsBtn").onclick = () => window.AceDaily.showStats(STATS_UI);
     showAnswers(el);
+    countUp(el.querySelector(".big b"), total);
     window.AceDaily?.strip($("more"), "acedle");
 
     $("share").onclick = async () => {
       const text = shareText(total);
+      if (window.AceDaily?.copy) return window.AceDaily.copy(text, $("shareNote"), "Copied. Paste it in Discord!");
       try { await navigator.clipboard.writeText(text); $("shareNote").textContent = "Copied. Paste it in Discord!"; }
       catch { $("shareNote").textContent = text; }
     };
@@ -885,7 +907,11 @@
     };
     const loadBoard = async () => {
       try { board = await getJSON(`${RIOT}/acedle/leaderboard?day=${DAY}`); drawBoard(); }
-      catch { $("board").innerHTML = `<p class="muted">The leaderboard is offline right now (it runs on the clan PC). Your score is saved here; add it later.</p>`; }
+      catch {
+        $("board").innerHTML = "";
+        if (!save.submitted) $("submitNote").textContent = "The leaderboard is offline right now (it runs on the clan PC). Your score is saved here: come back and add it later.";
+        else $("board").innerHTML = `<p class="muted">The leaderboard is offline right now (it runs on the clan PC).</p>`;
+      }
     };
     el.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
       tab = b.dataset.t;
@@ -940,6 +966,22 @@
       tickTimer = setTimeout(tick, 1000);
     }
     tick();
+  }
+
+  // The run's total ticking up on the finish screen (only the first time it's shown, not on every look back).
+  let counted = false;
+  function countUp(b, to) {
+    if (!b || counted || matchMedia("(prefers-reduced-motion: reduce)").matches) { counted = true; return; }
+    counted = true;
+    const t0 = performance.now(), dur = 900;
+    const step = t => {
+      const k = Math.min(1, (t - t0) / dur);
+      if (!b.isConnected) return;
+      b.textContent = Math.round(to * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    b.textContent = "0";
+    requestAnimationFrame(step);
   }
 
   // Today's answers, with their pictures, beside each stage in the score breakdown.
@@ -1024,4 +1066,6 @@
   $("stageCount").textContent = STAGES.length;
   document.querySelector(".top")?.append(FX.soundButton() || "");
   show();
+  // Coming back halfway through a run: start at the stage, not the title.
+  if (Object.keys(save.results).length && current()) requestAnimationFrame(() => $("stages").scrollIntoView({ block: "start" }));
 })();

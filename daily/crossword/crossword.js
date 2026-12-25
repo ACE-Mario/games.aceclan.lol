@@ -15,7 +15,7 @@
     const text = await (await fetch("words.txt", { cache: "no-cache" })).text();
     puzzle = AceMini.build(AceMini.parse(text, DAY), AceDay.rng(DAY, 41));
   } catch {
-    $("play").innerHTML = `<p class="muted">Couldn't load today's puzzle. Refresh to try again.</p>`;
+    AceDaily.failed($("play"), "Couldn't load today's puzzle. Check your connection and try again.");
     return;
   }
   const N = puzzle.size, answer = puzzle.cells;
@@ -132,7 +132,9 @@
     const bar = document.querySelector(".sitebar")?.offsetHeight || 0;
     const above = grid.getBoundingClientRect().top - $("play").getBoundingClientRect().top;
     const room = innerHeight - bar - above - pad.offsetHeight - 20;
-    grid.style.width = `${Math.round(Math.max(180, Math.min(400, grid.parentElement.clientWidth, room)))}px`;
+    // The panel's own width without its padding (clientWidth counts the padding, so the grid used to stick out).
+    const cs = getComputedStyle(grid.parentElement), inner = grid.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    grid.style.width = `${Math.round(Math.max(180, Math.min(400, inner, room)))}px`;
   }
   addEventListener("resize", () => fitGrid());
 
@@ -181,7 +183,12 @@
       const en = puzzle.entries.find(x => x.num === +li.dataset.num && x.dir === li.dataset.dir);
       li.classList.toggle("full", cellsOf(en).every(([r, c]) => save.letters[r][c]));     // filled in (not necessarily right)
     });
-    if (e) $("clueNow").innerHTML = `<b>${e.num} ${e.dir === "a" ? "Across" : "Down"}</b> <span></span>`, $("clueNow").querySelector("span").textContent = e.clue;
+    if (e && $("clueNow").dataset.at !== `${e.num}${e.dir}`) {
+      $("clueNow").dataset.at = `${e.num}${e.dir}`;
+      $("clueNow").innerHTML = `<b>${e.num} ${e.dir === "a" ? "Across" : "Down"}</b> <span></span>`;
+      $("clueNow").querySelector("span").textContent = e.clue;
+      $("clueNow").classList.remove("swap"); void $("clueNow").offsetWidth; $("clueNow").classList.add("swap");
+    }
   }
 
   function step(dr, dc) {
@@ -320,10 +327,7 @@
       all: [{ head: "Best", cell: r => clock(-r.best) }, { head: "Days", cell: r => r.days }, { head: "Points", cls: "p", cell: r => r.points }],
       how: "Leaderboard time adds 10 seconds for each Check and 30 for each revealed square. All time adds up points: 100 for a minute or less, then a point less every 6 seconds (never under 10).",
     });
-    $("share").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(shareText()); $("shareNote").textContent = "Copied. Paste it in Discord."; }
-      catch { $("shareNote").textContent = shareText(); }
-    });
+    $("share").addEventListener("click", () => AceDaily.copy(shareText(), $("shareNote")));
   }
 
   // ---- Stats ---------------------------------------------------------------------------------------

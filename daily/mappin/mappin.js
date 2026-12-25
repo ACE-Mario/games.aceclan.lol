@@ -9,6 +9,7 @@
   const FX = window.AceFX || { sound() {}, confetti() {}, soundButton() {} };
   const DD = "https://ddragon.leagueoflegends.com";
   const ROUNDS = 5;
+  const TOUCH = matchMedia("(pointer: coarse)").matches;
   FX.soundButton?.();
 
   const D = await AceDaily.day(() => AceDay.today());
@@ -223,7 +224,7 @@
       const want = track;
       let list;
       try { list = await (loading[want] ||= TRACKS[want].load().finally(() => { delete loading[want]; })); }
-      catch { if (track === want) $("play").innerHTML = `<p class="muted">Couldn't load the maps. Try again in a minute.</p>`; return; }
+      catch { if (track === want) AceDaily.failed($("play"), `Couldn't load the ${TRACKS[want].label} maps. Check your connection and try again.`); return; }
       rounds[want] = list;
       saves[want].rounds = list;
       persist(want);
@@ -242,7 +243,8 @@
         <div class="map" id="map"><div class="zoomer"><img alt="" draggable="false"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
         <div class="zoom" role="group" aria-label="Zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><span class="zlvl">1×</span><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="reset" aria-label="Zoom out all the way">⤢</button></div>
       </div>
-      <div class="actions"><button id="lock" class="btn primary" type="button" disabled>Lock in</button><span id="note" class="muted small" aria-live="polite">Tap the map to drop your pin. Scroll or pinch to zoom in.</span></div>`;
+      <div class="actions"><button id="lock" class="btn primary" type="button" disabled>Lock in</button><span id="note" class="muted small" aria-live="polite">${TOUCH
+        ? "Tap the map to drop your pin. Pinch or + to zoom in." : "Click the map to drop your pin. Scroll or + to zoom in."}</span></div>`;
     $("play").querySelector(".place").textContent = rd.place;
     $("play").querySelector(".mapname")?.replaceChildren(rd.map);
     const map = $("map"), img = map.querySelector("img"), svg = map.querySelector("svg");
@@ -255,9 +257,17 @@
     };
     const zoom = zoomable(map, at => {
       if (locked) return;
+      const first = !pin;
       pin = at;
       FX.sound("flick");
       drawPin();
+      if (first) {
+        $("note").textContent = TOUCH ? "Tap again to move it, then Lock in." : "Click again to move it, then Lock in (or press Enter).";
+        // On a short screen the Lock in button can sit under the fold: bring it up, without moving the map away.
+        const play = $("play"), fits = play.offsetHeight <= innerHeight - 80;
+        if (play.querySelector(".actions").getBoundingClientRect().bottom > innerHeight)
+          (fits ? play : play.querySelector(".actions")).scrollIntoView({ block: fits ? "start" : "nearest", behavior: "smooth" });
+      }
     });
     $("play").querySelector(".zoom").addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (b) zoom[b.dataset.z](); });
     const lock = () => {
@@ -277,15 +287,21 @@
       if (pts >= 900) FX.confetti?.(40);
       $("lock").textContent = save.pins.length >= list.length ? "See results" : "Next";
       $("lock").disabled = false;
-      $("lock").onclick = () => { pin = null; show(); };
+      $("lock").onclick = () => { pin = null; show().then(() => inView()); };
       countUp($("total"), total(track) - pts, total(track));
-      $("play").querySelectorAll(".round-head .dots i")[i].className = pinClass(pts);
+      $("play").querySelectorAll(".round-head .dots i")[i].className = pinClass(pts) + " pop";
       tabs();
       if (save.pins.length >= list.length) recordDay();
-      setTimeout(() => $("lock").focus({ preventScroll: true }), 50);
+      setTimeout(() => $("lock")?.focus({ preventScroll: true }), 50);     // (gone if the results are already up)
     };
     $("lock").onclick = lock;
     drawPin();
+  }
+
+  // The round's panel lined up under the site bar, so the place, the map and Lock in are all on screen.
+  function inView() {
+    const r = $("play").getBoundingClientRect();
+    if (r.top < 0 || r.top > innerHeight * 0.35) $("play").scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   // Points ticking up.
@@ -389,14 +405,11 @@
       today: [{ head: "Pins", cls: "dots", cell: r => r.detail.pins.map(pinMark).join("") }, { head: "Points", cls: "p", cell: r => r.points }],
       how: `All time adds up your ${TRACKS[track].label} points from every day.`,
     });
-    $("other")?.addEventListener("click", () => { track = other; AceDay.store.set("mappin-track", track); show(); scrollTo({ top: 0, behavior: "smooth" }); });
-    $("share").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(shareText()); $("shareNote").textContent = "Copied. Paste it in Discord."; }
-      catch { $("shareNote").textContent = shareText(); }
-    });
+    $("other")?.addEventListener("click", () => { track = other; AceDay.store.set("mappin-track", track); show().then(() => inView()); });
+    $("share").addEventListener("click", () => AceDaily.copy(shareText(), $("shareNote")));
   }
   const grade = per => per >= 900 ? "Pinpoint. You know these maps inside out." : per >= 700 ? "Sharp. Most pins right on the money."
     : per >= 500 ? "Solid. You'd find your way around." : per >= 300 ? "Getting there. A few wrong turns." : "Lost in the jungle. Tomorrow's another day.";
 
-  show();
+  show().then(() => { if (saves[track].pins.length && !done(track)) $("play").scrollIntoView({ block: "start" }); });   // back halfway through: start at the map
 })();

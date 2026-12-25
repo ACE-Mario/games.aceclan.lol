@@ -65,7 +65,9 @@ window.AceBoard = (() => {
         board = await r.json();
         draw();
       } catch {
-        q(".aceboard-list").innerHTML = `<p class="muted">The leaderboard is offline right now (it runs on the clan PC).${mine ? "" : " Your result is saved here; add it later."}</p>`;
+        // One note, not "Add your score…" with "it's offline" under it.
+        if (mine) q(".aceboard-list").innerHTML = `<p class="muted">The leaderboard is offline right now (it runs on the clan PC).</p>`;
+        else { q(".aceboard-list").innerHTML = ""; note.className = "aceboard-note"; note.textContent = "The leaderboard is offline right now (it runs on the clan PC). Your result is saved here: come back and add it later."; }
       }
     }
     el.querySelectorAll(".aceboard-tabs button").forEach(b => b.addEventListener("click", () => {

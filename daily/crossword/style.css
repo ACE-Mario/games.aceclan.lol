@@ -123,3 +123,24 @@
   .grid { width: min(100%, 400px, 42svh); }
   .clue-now { font-size: .95rem; padding: 8px 12px; min-height: 0; }
 }
+
+/* ==== Dec 25 polish ==== */
+/* The current clue reads as one line of text ("2 Across League champion, …"), not three centred scraps. */
+.clue-now { display: block; align-self: stretch; line-height: 1.35; text-align: left; }
+.clue-now b { margin-right: 6px; }
+.clue-now.swap span { animation: mini-clue var(--dur-2, .2s) var(--ease, ease-out); }
+@keyframes mini-clue { from { opacity: 0; transform: translateY(3px); } }
+.clue-row .nav { min-height: 44px; }
+/* Phones: all three help buttons on one row, so Reveal word isn't hidden behind the keyboard. */
+@media (pointer: coarse) {
+  .actions { flex-wrap: nowrap; gap: 6px; }
+  .actions .btn { padding: 9px 10px; font-size: .78rem; letter-spacing: .8px; flex: 1 1 0; min-width: 0; }
+}
+.grid .sq.here input { animation: mini-here .18s var(--ease, ease-out); }
+@keyframes mini-here { from { transform: scale(.9); } }
+.grid .sq:focus-within { outline: none; }
+.end .grid.done .sq { animation: mini-done .4s var(--ease, ease-out) backwards; }
+.end .grid.done .sq:nth-child(5n+2) { animation-delay: .05s; } .end .grid.done .sq:nth-child(5n+3) { animation-delay: .1s; }
+.end .grid.done .sq:nth-child(5n+4) { animation-delay: .15s; } .end .grid.done .sq:nth-child(5n) { animation-delay: .2s; }
+@keyframes mini-done { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .clue-now.swap span, .grid .sq.here input, .end .grid.done .sq { animation: none; } }
