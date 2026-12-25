@@ -25,6 +25,7 @@
 .sh-char .hp { position: relative; width: 58px; height: 18px; border-radius: 5px; background: var(--bg); font-size: .7rem; display: grid; place-items: center; overflow: hidden; }
 .sh-char .hp i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(47, 158, 68, .55); }
 .sh-sidebtns { display: flex; flex-direction: column; gap: 6px; }
+.sh-sidebtns.none-yet { display: none; }
 .sh-dice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sh-diceform { display: flex; gap: 6px; }
 .sh-diceform input { flex: 1; min-width: 0; }

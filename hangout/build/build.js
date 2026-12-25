@@ -589,7 +589,7 @@ async function drawSide(roomPanel) {
     side.querySelector(".bm-themes").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) { setMeta({ theme: b.dataset.t }); drawSide(true); } });
     side.querySelector("#bsSpawn").onclick = () => { const p = H.player; setMeta({ spawn: { x: r2(p.x), z: r2(p.z), facing: r2(((p.f % TAU) + TAU) % TAU) } }); H.toast("People will arrive here."); };
     side.querySelector("#bsInvite").onclick = () => announce(true);
-    side.querySelector("#bsClear").onclick = () => { if (confirmBox("Clear everything in this room? Undo brings it back.")) B.socket.emit("action", { type: "clear" }, r => r?.error && H.toast(r.error)); };
+    side.querySelector("#bsClear").onclick = e => { if (confirmTwice(e.currentTarget, "Tap again to clear the room")) B.socket.emit("action", { type: "clear" }, r => r?.error && H.toast(r.error)); };
     side.querySelector("#bsLeave").onclick = () => leave();
     return;
   }
@@ -646,7 +646,15 @@ async function drawSide(roomPanel) {
   });
 }
 
-function confirmBox(text) { return window.confirm(text); }
+// The browser's confirm() never opens in a Discord Activity (and the Hangout runs there too), so a risky button asks
+// for a second press instead: the first one changes its label for 3 s. Clearing can still be undone.
+function confirmTwice(btn, label) {
+  if (btn.dataset.armed) { clearTimeout(+btn.dataset.armed); delete btn.dataset.armed; btn.textContent = btn.dataset.was; return true; }
+  btn.dataset.was = btn.textContent;
+  btn.textContent = label;
+  btn.dataset.armed = setTimeout(() => { delete btn.dataset.armed; btn.textContent = btn.dataset.was; }, 3000);
+  return false;
+}
 
 // ---- Minecraft builds (the Minecraft Import Room) ------------------------------------------------------------------------
 // Pick a .litematic (Litematica), .nbt (Create mod schematic) or .schem (WorldEdit) file. It's read here in the browser

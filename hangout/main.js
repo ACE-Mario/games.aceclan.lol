@@ -11,7 +11,7 @@ import { makeAudio } from "./audio.js?v=20261208snd";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
 
-const V = "20261224hq";
+const V = "20261224p";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -257,6 +257,7 @@ async function enterArea(id, from, toDoor) {
   const door = (toDoor && R.doors.find(d => d.id === toDoor)) || (from && R.doors.find(d => d.to === from));
   const at = door ? door.arrive : R.spawns[0] || { x: 0, z: 0, facing: 0 };
   player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
+  if (door) stepClearOfDoor(R, at, door);
   cam.yaw = at.facing + Math.PI; cam.placed = false;
   gfx.enterRoom(R);
   lightPool.setLamps(R.bakeLamps || []);
@@ -274,6 +275,25 @@ async function enterArea(id, from, toDoor) {
   await sleep(40);
   fade.classList.remove("on");
   S.entering = false;
+}
+
+// Coming in through a door you land 2.4 m in front of it, so the wall behind keeps the camera close and your own
+// back filled the screen (a phone held upright worst of all). Walk the arrival on into the room, up to 2 m on a
+// portrait screen and 1 m otherwise, while the way is clear: nothing to bump into, no other door, inside the room.
+function stepClearOfDoor(R, at, from) {
+  const more = innerWidth < innerHeight ? 2 : 1, fx = Math.sin(at.facing), fz = Math.cos(at.facing);
+  const b = R.bounds;
+  let ok = 0;
+  for (let t = 0.2; t <= more + 1e-6; t += 0.2) {
+    const x = at.x + fx * t, z = at.z + fz * t;
+    if (b && (Math.abs(x) > b.w / 2 - 1 || Math.abs(z) > b.d / 2 - 1)) break;
+    if (R.doors.some(d => d !== from && Math.hypot(d.x - x, d.z - z) < 1.6)) break;
+    const [cx, cz] = collide(x, z, 0);
+    if (Math.hypot(cx - x, cz - z) > 1e-4) break;
+    ok = t;
+  }
+  ok = Math.max(0, ok - 0.4);                               // a little short of whatever stopped it
+  player.x = at.x + fx * ok; player.z = at.z + fz * ok;
 }
 
 function safe(fn, ...a) { try { return fn(...a); } catch (e) { console.warn("Hangout room:", e); } }
@@ -1610,8 +1630,8 @@ window.hangout = {
   me: () => ({ id: me.id, name: me.name, look }),
   /** Stop (true) or allow (false) walking with the keys and joystick, e.g. while a build menu is open. */
   pause(on) { S.paused = !!on; if (on) keys.clear(); },
-  /** Go to a room by id (fades, puts you at its spawn). */
-  enter: id => enterArea(id),
+  /** Go to a room by id (fades, puts you at its spawn; with from, at the door that leads back to that room). */
+  enter: (id, from) => enterArea(id, from),
   /** Throw away a built room and build it again (after build mode saved it); you stay where you are if you're in it. */
   async reload(id, data) {
     const a = S.areas.get(id);

@@ -710,3 +710,13 @@ body:has(#sheet:not([hidden])) #rollPop { position: fixed; z-index: 30; left: 50
   .tt-turn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tt-turn .btn { flex: none; }
 }
+
+/* Dec 24 polish: on a phone the top bar can't fit every button. It stays one row and scrolls sideways (the right-hand
+   buttons used to sit off the screen where nobody could reach them), and the title gets a fixed share of the width. */
+@media (max-width: 600px) {
+  .tt-top { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tt-top::-webkit-scrollbar { display: none; }
+  .tt-top > * { flex-shrink: 0; }
+  .tt-top .tt-title { flex-shrink: 1; max-width: 34vw; }
+  .tt-top .tt-title b { font-size: .95rem; }
+}

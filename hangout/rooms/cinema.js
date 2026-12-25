@@ -422,7 +422,8 @@ function seats(kit, spots) {
   const seatMat = kit.mat(C.velvet, { roughness: 0.9, flat: false }), frame = kit.mat(C.woodDark, { roughness: 0.85, flat: false });
   const parts = [[0.7, 0.34, 0.62, 0, 0.17, 0, frame, 0.05], [0.64, 0.18, 0.6, 0, 0.42, -0.02, seatMat, 0.07], [0.68, 0.84, 0.2, 0, 0.8, 0.36, seatMat, 0.09],
     [0.1, 0.26, 0.64, -0.39, 0.56, 0, frame, 0.045], [0.1, 0.26, 0.64, 0.39, 0.56, 0, frame, 0.045]];
-  for (const [w, h, d, px, py, pz, m, r] of parts) instanced(kit, PK.rbox(w, h, d, r), m, spots.map(([x, y, z]) => [x + px, y + py, z + pz]), { shadow: !kit.mobile });
+  // one round-over step and no split faces: 96 copies, and instanced seats get no per-vertex baked light anyway
+  for (const [w, h, d, px, py, pz, m, r] of parts) instanced(kit, PK.rbox(w, h, d, r, 1, 10), m, spots.map(([x, y, z]) => [x + px, y + py, z + pz]), { shadow: !kit.mobile });
   instanced(kit, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), kit.mat("#0c0806"), spots.map(([x, y, z]) => [x + 0.39, y + 0.695, z - 0.2]), { shadow: false });   // cup holders
   const hitGeo = new THREE.BoxGeometry(0.7, 1.1, 0.8), hitMat = new THREE.MeshBasicMaterial();
   for (const [x, y, z] of spots) {

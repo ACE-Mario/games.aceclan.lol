@@ -126,6 +126,8 @@
     };
     const mine = S.chars.filter(c => c.owner === me()), others = S.chars.filter(c => c.owner !== me());
     $("mine").innerHTML = mine.map(card).join("") || `<li class="muted small">None yet.</li>`;
+    // with no character yet the big box in the middle has the same two buttons (on a phone they sat one under the other)
+    document.querySelector(".sh-sidebtns").classList.toggle("none-yet", !mine.length);
     $("others").innerHTML = others.map(card).join("") || `<li class="muted small">Nobody else yet.</li>`;
   }
 
