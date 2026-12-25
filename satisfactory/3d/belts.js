@@ -76,8 +76,9 @@ const BELT_FRAME = [
   [[0.55, 0], [0.55, 0.13], [-1, 0], 0, 0.1], [[0.55, 0.13], [0.7, 0.13], [0, 1], 0, 0.1], [[0.7, 0.13], [0.7, -0.28], [1, 0], 0, 0.4],
   [[0.7, -0.28], [-0.7, -0.28], [0, -1], 0, 1],
 ];
+// edges run clockwise in (side, up) so the faces point outwards (counter-clockwise ones face in and get culled)
 const ring = (r, n) => Array.from({ length: n }, (_, i) => { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-  return [[Math.cos(a0) * r, Math.sin(a0) * r], [Math.cos(a1) * r, Math.sin(a1) * r], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2)], i / n, (i + 1) / n]; });
+  return [[Math.cos(a1) * r, Math.sin(a1) * r], [Math.cos(a0) * r, Math.sin(a0) * r], [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2)], (i + 1) / n, i / n]; });
 const RAIL = [[-0.78, -0.66], [0.66, 0.78]].flatMap(([a, b]) => [[[a, 0.2], [b, 0.2], [0, 1], 0, 1], [[a, 0], [a, 0.2], [-1, 0], 0, 1], [[b, 0.2], [b, 0], [1, 0], 0, 1]]);
 const BALLAST = [[[-1.7, -0.05], [-1.3, 0.06], [-0.3, 1], 0, 0.1], [[-1.3, 0.06], [1.3, 0.06], [0, 1], 0.1, 0.9], [[1.3, 0.06], [1.7, -0.05], [0.3, 1], 0.9, 1]];
 
