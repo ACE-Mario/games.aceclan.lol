@@ -44,7 +44,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/view3d.js` | Optional 3D view on the six studio shows + poker/canasta: 3D button in the stage tools (remembered, `ace-view3d`), wraps `AceRoom.start` to read each state, docks the page's board as a panel, lazy-loads `hangout/solo.js` |
 | `cards-and-boards/table3d/` | Optional 3D table for landlord/snakes/crown/dice: `hook.js` (3D/2D switch, localStorage `ace-3d-<game>`, passes the AceRoom render state on, lazy-loads three.js), `table3d.js` engine (court bake, propkit, Hangout block people as counters, dice that land on the server's value, orbit cam), one adapter per game (`<game>.js`) |
 | `shared/board.js`, `board.css`, `day.js` | Daily-game clan leaderboard (scores kept by the RIOT API) and the shared daily puzzle number |
-| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, `AceDaily.countdown(el)` (ticking "next puzzle in"), daily frame CSS. Runs save the answers/rounds/puzzle they started with, so a patch mid-day can't change them |
+| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, `AceDaily.countdown(el)` (ticking "next puzzle in"), `AceDaily.failed(el, text)` (load error + Try again), `AceDaily.copy(text, note)` (Copy result, shows the text if the clipboard is blocked), daily frame CSS (incl. the one-row site bar on phones). Runs save the answers/rounds/puzzle they started with, so a patch mid-day can't change them |
 | `shared/shelves.js` | Game finder on the home page and Discord picker: category tabs, search (`/` key), "How many of you?" filter read from each card's first tag (player count, e.g. "2–16 players"; keep that tag first), "Played lately" chips (localStorage `ace-recent`) |
 | `shared/errors.js` | Sends page crashes to Jerry's Errors tab (server side: `server/error_report.py`) |
 | `shared/discord-start.js`, `discord-game.js`, `discord-hello.js` | Discord Activity plumbing: routes ACEdle vs ACE Games, proxy paths, Games button |
@@ -254,6 +254,9 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
   failure holds the restart and goes to Jerry's Errors tab. Run it after changing any server game.
 - `playtest/party_monkey.js`: browser smoke test of any seated game page (3 browsers click random buttons; page errors +
   screenshots; works at phone size too). Local server on 5050.
+- `playtest/daily_browsers.js` + `daily_mocks.js`: screen-by-screen browser check of the five daily games with made-up
+  Data Dragon / valorant-api / CommunityDragon / RIOT API data (works in the cloud, no PC): every state at desktop and
+  phone size, screenshots + page errors. Needs only `python -m http.server 8790` from the repo root.
 
 ## Rules to keep
 

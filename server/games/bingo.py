@@ -274,6 +274,18 @@ class Bingo:
     def _all_predictions(self, s):
         return [g for g in s["grid"] if g != FREE and self._filled(s, g)] + [i for i in s["ideas"] if self._filled(s, i)]
 
+    def _key(self, s, sid):                                # a prediction's text, for spotting the same one typed twice
+        return " ".join(str((s["squares"].get(sid) or {}).get("text", "")).lower().split()).strip(" .!?")
+
+    def _unique(self, s, ids):                             # first of each text only, so a dealt card never shows one twice
+        seen, out = set(), []
+        for sid in ids:
+            k = self._key(s, sid)
+            if k not in seen:
+                seen.add(k)
+                out.append(sid)
+        return out
+
     # ---- Lines and BINGO calls -------------------------------------------------------------
     def _count(self, s, grid, size):
         mid = middle(size)
@@ -548,6 +560,9 @@ class Bingo:
                 return None
             if len(s["ideas"]) >= MAX_IDEAS:
                 return f"The ideas list is full ({MAX_IDEAS})."
+            norm = " ".join(text.lower().split()).strip(" .!?")
+            if any(self._key(s, g) == norm for g in self._all_predictions(s)):
+                return "That prediction is already on the card or the ideas list."
             sid = self._blank(s)
             s["squares"][sid].update(text=text, by=pid)
             if data.get("card"):                           # "add to the card": the first empty square, if there is one
@@ -564,6 +579,17 @@ class Bingo:
             lines = [l for l in lines if l][:MAX_IMPORT]
             if not lines:
                 return "Paste some predictions first, one on each line."
+            seen = {self._key(s, g) for g in self._all_predictions(s)}
+            fresh = []
+            for text in lines:                             # skip ones already there (or pasted twice)
+                k = " ".join(text.lower().split()).strip(" .!?")
+                if k not in seen:
+                    seen.add(k)
+                    fresh.append(text)
+            if not fresh:
+                return "Those predictions are all on the list already."
+            skipped = len(lines) - len(fresh)
+            lines = fresh
             empties = [i for i, g in enumerate(s["grid"]) if g != FREE and not self._filled(s, g)]
             onto = 0
             for text in lines:
@@ -575,7 +601,8 @@ class Bingo:
                 elif len(s["ideas"]) < MAX_IDEAS:
                     s["ideas"].append(sid)
             self._tidy(s)
-            self._log(s, f"{name} added {len(lines)} prediction{'s' if len(lines) != 1 else ''}.")
+            self._log(s, f"{name} added {len(lines)} prediction{'s' if len(lines) != 1 else ''}."
+                         + (f" {skipped} already on the list {'was' if skipped == 1 else 'were'} skipped." if skipped else ""))
         elif action == "delete":                           # rub out a square, or take an idea off the list
             sid = str(data.get("id", ""))
             if sid in s["ideas"]:
@@ -600,7 +627,7 @@ class Bingo:
             self._tidy(s)
             self._log(s, f"{name} emptied the card. The predictions went to the ideas list.", "admin")
         elif action == "deal":                             # your own card, picked at random from every prediction
-            pool = self._all_predictions(s)
+            pool = self._unique(s, self._all_predictions(s))
             size = s["size"]
             mid = middle(size) if s["free"] else None
             need = size * size - (1 if mid is not None else 0)

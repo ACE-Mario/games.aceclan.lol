@@ -733,6 +733,7 @@
     render();
   }
   function pickClick(cell, id) {
+    if (!picking) return;
     if (cell.classList.contains("sq")) {
       const i = +cell.dataset.place.split(":")[1];
       if (picking.grid[i] && picking.grid[i] !== FREE) { picking.grid[i] = null; FX.sound("flick"); render(); }
@@ -741,14 +742,19 @@
     if (!filled(id)) return;
     const at = picking.grid.indexOf(id);
     if (at >= 0) { picking.grid[at] = null; render(); return; }
+    if (picking.grid.some(g => g && g !== FREE && textKey(g) === textKey(id))) return note("That prediction is on your card already.");
     const slot = picking.grid.indexOf(null);
     if (slot < 0) return note("Your card is full. Tap a square to take it off first.");
     picking.grid[slot] = id;
     FX.sound("chip");
     render();
   }
+  const textKey = id => (state.squares[id] ? state.squares[id].text : "").toLowerCase().split(/\s+/).join(" ").replace(/^[\s.!?]+|[\s.!?]+$/g, "");
   function pickFill() {
-    const pool = [...state.grid.filter(id => id !== FREE && filled(id)), ...state.ideas].filter(id => !picking.grid.includes(id));
+    if (!picking) return;
+    const used = new Set(picking.grid.filter(g => g && g !== FREE).map(textKey));
+    const pool = [...state.grid.filter(id => id !== FREE && filled(id)), ...state.ideas.filter(filled)]
+      .filter(id => { const k = textKey(id); if (used.has(k)) return false; used.add(k); return true; });
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     picking.grid = picking.grid.map(g => g === null ? (pool.pop() || null) : g);
     FX.sound("deal");

@@ -275,3 +275,36 @@ main.acedle > .dk-practice { margin-top: 14px; }
 .breakdown li .ans small { color: var(--muted); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .breakdown li > b { flex: none; min-width: 2.4em; text-align: right; }
 .breakdown li.lost > b { color: var(--muted); }
+
+/* ==== Dec 25 polish ==== */
+/* Before the first guess, the clue table says what's coming instead of showing empty column headings. */
+.stage.no-guesses .clues, .stage.no-guesses .key-legend { display: none; }
+.stage.no-guesses .tries::before { content: "Each guess adds a row of clues here. "; }
+/* Typed a name nobody (left) matches. */
+.pick.none::after { content: "No match. Try another spelling, or one you haven't guessed yet."; position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+  z-index: 20; padding: 10px 12px; border-radius: var(--r, 10px); background: var(--surface-2, var(--card2)); border: 1px solid var(--line);
+  color: var(--muted); font-size: .88rem; }
+/* Pictures fit the window, so the search box under them is on screen on a laptop too. */
+.picture .splash { width: min(100%, 560px, calc(34svh * 1215 / 717)); }
+.picture .splash.weapon { width: min(100%, 460px, calc(30svh * 352 / 160)); }
+@media (max-height: 760px) { .picture .frame { width: 140px; height: 140px; } }
+/* Emoji: hidden slots are the same size as the shown ones (they used to shrink with their "?"); a new one pops in. */
+.emoji span.hide { font: inherit; }
+.emoji span.hide i { font: 700 1.5rem/1 var(--display); font-style: normal; color: var(--muted); }
+.emoji span.new { animation: ac-pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes ac-pop { from { transform: scale(.4); opacity: 0; } }
+.stages { scroll-margin-top: 72px; }
+.finish .big b { font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+/* Phones: the score sits beside the title and the strip is two even rows of five, so the stage starts higher up. */
+@media (max-width: 560px) {
+  .acedle .top { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; }
+  .acedle .top > div:not(.scorebox) { display: contents; }
+  .acedle .top h1 { grid-column: 1; grid-row: 1; min-width: 0; }
+  .acedle .top p { grid-column: 1 / -1; grid-row: 2; font-size: .9rem; }
+  .scorebox { grid-row: 1; grid-column: 2; padding: 6px 10px; align-self: start; margin-top: 4px; }
+  .scorebox b { font-size: 1.7rem; }
+  .scorebox > span { font-size: .66rem; letter-spacing: 1px; }
+  .stages { grid-template-columns: repeat(5, minmax(0, 1fr)); scroll-margin-top: 60px; }
+  .stages li { padding: 7px 2px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .emoji span.new { animation: none; } }

@@ -129,3 +129,17 @@ g.mine .dot { fill: var(--dg); }
   .recap figcaption small { grid-column: 1; }
   .recap figcaption b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.3rem; }
 }
+
+/* ==== Dec 25 polish ==== */
+/* The round dots were always grey: the restyle's colour above won over the result colours. */
+.round-head .dots i.bull { background: var(--good, #45c58a); } .round-head .dots i.near { background: #7ad8a0; }
+.round-head .dots i.far { background: var(--gold); } .round-head .dots i.miss { background: #555b6a; }
+.round-head .dots i.pop { animation: mp-dot .4s var(--ease, ease) 1; }
+@keyframes mp-dot { 40% { transform: scale(1.5); } }
+/* The map fits the window, so the place you're looking for, the map and Lock in are on screen together. */
+.mapwrap { width: min(100%, 660px, max(300px, calc(100svh - 300px))); }
+.map { max-width: none; }
+.play { scroll-margin-top: 72px; }
+@media (max-width: 560px) { .play { scroll-margin-top: 60px; } }
+.actions { min-height: 46px; }
+@media (prefers-reduced-motion: reduce) { .round-head .dots i { animation: none !important; } }
