@@ -322,7 +322,8 @@ window.Casino = (() => {
         });
       },
       // The chip rack: pick which chip a click puts down. Only chips you can afford light up.
-      rack(box) {
+      // onPick(v): optional, after a chip is picked (a table with one place to bet puts it straight down).
+      rack(box, onPick) {
         box.classList.add("rack");
         const draw = bal => {
           box.innerHTML = "";
@@ -333,7 +334,7 @@ window.Casino = (() => {
             b.disabled = v > bal;
             b.classList.toggle("on", v === chip);
             b.title = money(v) + " chip";
-            b.onclick = () => { ctx.setChip(v); FX.sound("chip"); draw(bal); };
+            b.onclick = () => { ctx.setChip(v); draw(bal); if (!(onPick && onPick(v))) FX.sound("chip"); };
             box.append(b);
           }
           if (chip > bal && bal > 0) {
@@ -417,12 +418,25 @@ window.Casino = (() => {
     if (!el || st.hidden) return;
     el.style.transform = "";
     el.style.transformOrigin = "";
+    el.style.marginBottom = "";
     const W = st.clientWidth, H = st.clientHeight;
     if (!W || !H) return;
     // Margins count too: a framed table (look.css) keeps clear of the status banner with its top margin.
     const cs = getComputedStyle(el), mt = parseFloat(cs.marginTop) || 0, mb = parseFloat(cs.marginBottom) || 0;
     const w = Math.max(el.scrollWidth, el.offsetWidth), h = Math.max(el.scrollHeight, el.offsetHeight) + mt + mb;
-    const k = Math.min(1, W / w, H / h);
+    let k = Math.min(1, W / w, H / h);
+    // A phone (narrow and tall) with a tall table (craps, roulette): shrinking it to the height would make it tiny,
+    // so it keeps its width and the table scrolls instead, unless fitting whole costs little.
+    const kW = Math.min(1, W / w), scroll = W < 600 && k < kW * 0.8;
+    st.classList.toggle("scrolls", scroll);
+    if (scroll) {
+      k = kW;
+      el.style.marginBottom = k < 1 ? `${-(h * (1 - k))}px` : "";
+      st.classList.toggle("fitted", k < 1);
+      if (k < 0.995) { el.style.transformOrigin = "50% 0"; el.style.transform = `scale(${k})`; }
+      return;
+    }
+    el.style.marginBottom = "";
     st.classList.toggle("fitted", k < 1);
     if (k < 0.995) {
       el.style.transformOrigin = "50% 0";

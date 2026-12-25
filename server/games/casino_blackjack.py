@@ -19,6 +19,7 @@ from .casino_base import CasinoTable, amount_of, money, shoe
 SEATS = 5
 BET_SECONDS = 15
 TURN_SECONDS = 25
+SEAT_HOLD_SECONDS = 90    # someone who left an idle table keeps their seat this long (a reload, a dropped phone)
 AWAY_SECONDS = 3           # a hand whose player has gone stands after this long
 DEALER_STEP = 0.9
 DONE_SECONDS = 6
@@ -376,6 +377,15 @@ class Blackjack(CasinoTable):
     def tick(self, room, now):
         s = room.state
         ph = s["phase"]
+        if ph == "open":                                      # an idle table: seats of people gone a while come free
+            freed = False
+            for i, pid in enumerate(s["seats"]):
+                p = room.players.get(pid) if pid else None
+                if pid and not s["bets"][i] and not self.here(room, pid) and now - (p or {}).get("left_at", 0) > SEAT_HOLD_SECONDS:
+                    s["seats"][i], s["last"][i] = None, 0
+                    freed = True
+            if freed:
+                return True
         if ph == "bets" and (now >= s["ends"] or self._all_ready(room, s)):
             if any(s["bets"]):
                 self._deal(room, s)

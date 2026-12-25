@@ -228,10 +228,13 @@ Casino.register("roulette", {
       spins.forEach(x => counts[x]++);
       const byCount = [...counts.keys()].sort((a, b) => counts[b] - counts[a] || a - b);
       const ball = x => `<span class="h ${colour(x)}" title="${counts[x]} of the last ${n}">${x}</span>`;
-      box.innerHTML = `<div class="split" title="Red / zero / black, last ${n} spins"><i class="red" style="flex:${red}">${red}%</i><i class="green" style="flex:${Math.max(zero, 4)}">${zero}%</i><i class="black" style="flex:${black}">${black}%</i></div>
+      // A share too thin for its number shows just its colour (the title still has it).
+      const seg = (cls, v, f) => `<i class="${cls}" style="flex:${f}" title="${v}%">${v >= 12 ? v + "%" : ""}</i>`;
+      const spinsText = n === 1 ? "last spin" : `last ${n} spins`;
+      box.innerHTML = `<div class="split" title="Red / zero / black, ${spinsText}">${seg("red", red, red)}${seg("green", zero, Math.max(zero, 3))}${seg("black", black, black)}</div>
         <div class="pairs"><span>Odd ${pc(x => x && x % 2)}%</span><span>Even ${pc(x => x && !(x % 2))}%</span><span>1-18 ${pc(x => x && x <= 18)}%</span><span>19-36 ${pc(x => x >= 19)}%</span></div>
         ${n >= 20 ? `<div class="hc"><small>Hot</small>${byCount.slice(0, 4).map(ball).join("")}<small>Cold</small>${byCount.slice(-4).reverse().map(ball).join("")}</div>` : ""}
-        <small class="muted">last ${n} spins</small>`;
+        <small class="muted">${spinsText[0].toUpperCase() + spinsText.slice(1)}</small>`;
     }
     return { render, leave: () => { window.removeEventListener("resize", onResize); } };
   },

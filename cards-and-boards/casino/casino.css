@@ -148,6 +148,7 @@ input { font: inherit; }
 /* ---- A table page ------------------------------------------------------------------------------ */
 .table-page { display: flex; flex-direction: column; overflow: hidden; }
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.stage.scrolls { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }   /* phones: a tall table scrolls (casino.js fitNow) */
 .felt {
   background:
     radial-gradient(ellipse 70% 60% at 50% 40%, rgba(255, 255, 255, .1), transparent 70%),
@@ -269,6 +270,8 @@ body.embed { --topbar: 50px; }
   .wallet { padding-right: 10px; } .wallet .bal { font-size: 1.15rem; } .wallet .coin { width: 26px; height: 26px; }
   .dock { gap: 8px; padding-top: 8px; }
   .dock .group { flex-wrap: nowrap; }
+  /* button rows (Blackjack's bet and play buttons, Hold'em's) wrap rather than run off the side; the chip rack scrolls */
+  .dock .group.bet-ui, .dock .group.play-ui, .dock .group.ins-ui, .dock .group.act-ui { flex-wrap: wrap; }
   .rack { overflow-x: auto; max-width: calc(100vw - 24px); padding: 8px 2px 4px; scrollbar-width: none; }
   .rack .chip { --s: 40px; }
   .dock .btn { padding: 8px 12px; font-size: .9rem; }
