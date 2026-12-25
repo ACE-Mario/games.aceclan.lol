@@ -1252,7 +1252,10 @@ export function mount({ root, api }) {
     want.y = Math.min(want.y, 2.7);
     camera.position.lerp(want, Math.min(1, dt * 14));
     camera.position.y = Math.max(0.3, camera.position.y);
-    camera.lookAt(head.x - Math.sin(P.yaw) * 0.6 + sx * shoulder, head.y + 0.1, head.z - Math.cos(P.yaw) * 0.6 + sz * shoulder);
+    // aim past the head, a little above it: the character sits low in the frame and you see where you're going
+    // (close to a wall the aim comes back in, so the character never slides off screen)
+    const ahead = 0.6 + 0.9 * Math.min(1, camDistNow / back);
+    camera.lookAt(head.x - Math.sin(P.yaw) * ahead + sx * shoulder, head.y + 0.1 + 0.22 * Math.min(1, camDistNow / back), head.z - Math.cos(P.yaw) * ahead + sz * shoulder);
     // a slight lean into turns
     let dy = P.yaw - lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); lastYaw = P.yaw;
     const lean = calm || dt <= 0 ? 0 : Math.max(-0.035, Math.min(0.035, (dy / dt) * 0.006));

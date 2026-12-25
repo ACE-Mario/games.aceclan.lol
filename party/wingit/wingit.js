@@ -167,7 +167,7 @@
   function offerRow(s, t) {
     return `<div class="wi-offer" role="group" aria-label="Pick the next slide">${(t.offer || []).map((o, i) =>
       `<button type="button" class="wi-opt${t.queued === i ? " on" : ""}" data-i="${i}">${slideHtml(s, o, "thumb")}
-        <span class="wi-optlab">${{ photo: "Photo", line: "Text", chart: "Chart" }[o.k] || ""}${t.queued === i ? " · up next" : ""}</span></button>`).join("")}</div>`;
+        <span class="wi-optlab"><kbd>${i + 1}</kbd>${{ photo: "Photo", line: "Text", chart: "Chart" }[o.k] || ""}${t.queued === i ? " · up next" : ""}</span></button>`).join("")}</div>`;
   }
   function wireOffer(body) {
     body.querySelectorAll(".wi-opt").forEach(b => b.addEventListener("click", () => { send("queue", { i: +b.dataset.i }); AceFX.sound("chip"); }));
@@ -215,11 +215,12 @@
             <button class="btn primary wi-next" type="button">Next slide <kbd>Space</kbd></button>
             <button class="link-btn wi-finish" type="button">Wrap up</button>
           </div>`
-        : t.role === "assistant" ? `<div class="wi-assistbox"><p class="wi-kicker">Up next · you pick</p><div id="wiOffer"></div></div>`
-        : `<div class="wi-reacts" role="group" aria-label="React">${(s.reactions || []).map(k =>
-            `<button type="button" class="wi-react" data-k="${k}" title="${REACT[k][1]}"><span aria-hidden="true">${REACT[k][0]}</span><small>${REACT[k][1]}</small></button>`).join("")}</div>`;
+        : t.role === "assistant" ? `<div class="wi-assistbox"><p class="wi-kicker">Up next · you pick <span class="wi-keys">keys 1 2 3</span></p><div id="wiOffer"></div></div>`
+        : `<div class="wi-reacts" role="group" aria-label="React">${(s.reactions || []).map((k, i) =>
+            `<button type="button" class="wi-react" data-k="${k}" title="${REACT[k][1]} (key ${i + 1})"><span aria-hidden="true">${REACT[k][0]}</span><small>${REACT[k][1]}</small><kbd>${i + 1}</kbd></button>`).join("")}</div>`;
+      const tag = { presenter: "You're presenting", assistant: "You're on slides", audience: "In the audience" }[t.role] || "";
       body.innerHTML = `<div class="wi-talk as-${t.role}">
-          <p class="wi-ttl"><span>${esc(t.title || "")}</span><small>${avatar(s, t.presenter, t.presenterName)} ${esc(t.presenterName)} presenting · slides by ${esc(t.assistantName)}</small></p>
+          <p class="wi-ttl"><em class="wi-you">${tag}</em><span>${esc(t.title || "")}</span><small>${avatar(s, t.presenter, t.presenterName)} ${esc(t.presenterName)} presenting · slides by ${esc(t.assistantName)}</small></p>
           <div class="wi-screen" id="wiScreen"><div id="wiSlide"></div><div class="wi-floats" id="wiFloats" aria-hidden="true"></div>
             <span class="wi-wrapup" hidden>Wrap it up!</span></div>
           ${under}
@@ -228,14 +229,17 @@
         body.querySelector(".wi-next").addEventListener("click", () => send("next", {}));
         body.querySelector(".wi-finish").addEventListener("click", () => send("finish", {}));
       } else if (t.role === "audience") {
-        body.querySelectorAll(".wi-react").forEach(b => b.addEventListener("click", () => react(b.dataset.k)));
+        body.querySelectorAll(".wi-react").forEach(b => b.addEventListener("click", () => {
+          react(b.dataset.k);
+          b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
+        }));
       }
     }
     const sk = `${s.ti}/${t.n}`;
     if (sk !== lastSlide) {
       lastSlide = sk;
       $("wiSlide").innerHTML = slideHtml(s, t.slide, "big", t.n > 1 ? t.n : 0);
-      $("wiSlide").firstElementChild.classList.add("pop");
+      $("wiSlide").firstElementChild.classList.add(t.n > 1 ? "next" : "pop");
       if (t.n > 1) AceFX.sound("flip");
     }
     if (t.role === "presenter") {
@@ -266,11 +270,27 @@
     while (box.children.length > 40) box.firstChild.remove();
   }
 
+  // Keys: the presenter's Space / Right / Page Down (a clicker) for the next slide; the assistant's 1 2 3 to line one
+  // up; the audience's 1 to 4 for a reaction (held keys don't repeat, so nobody floods the screen).
   addEventListener("keydown", e => {
     const s = state;
-    if (!s || s.phase !== "talk" || !s.talk || s.talk.role !== "presenter") return;
-    if (e.target.closest && e.target.closest("input, textarea, select")) return;
-    if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); if (!e.repeat) send("next", {}); }
+    if (!s || s.phase !== "talk" || !s.talk || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (document.querySelector(".wi-replay")) return;
+    const role = s.talk.role, n = +e.key;
+    if (role === "presenter") {
+      if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); if (!e.repeat) send("next", {}); }
+    } else if (role === "assistant" && n >= 1 && n <= (s.talk.offer || []).length) {
+      e.preventDefault();
+      if (!e.repeat && s.talk.queued !== n - 1) { send("queue", { i: n - 1 }); AceFX.sound("chip"); }
+    } else if (role === "audience" && n >= 1 && n <= (s.reactions || []).length) {
+      e.preventDefault();
+      if (!e.repeat) {
+        react(s.reactions[n - 1]);
+        const b = document.querySelector(`.wi-react[data-k="${s.reactions[n - 1]}"]`);
+        if (b) { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); }
+      }
+    }
   });
 
   // ---- Rate -----------------------------------------------------------------------------------------------
@@ -430,7 +450,7 @@
   let voice = null, voiceLoop = 0;
   const voiceBtn = $("wiVoice");
   function voiceUi(mode) {
-    voiceBtn.textContent = { mic: "Mic on", muted: "Mic muted", listen: "Listening", nomic: "Listening", off: "Voice off", wait: "Starting…" }[mode] || "Voice";
+    voiceBtn.textContent = { mic: "Mic on", muted: "Mic muted", listen: "Listening", nomic: "Listening", off: "Voice failed", wait: "Starting…" }[mode] || "Join voice";
     voiceBtn.classList.toggle("on", mode === "mic");
     voiceBtn.classList.toggle("muted", mode === "muted");
   }
