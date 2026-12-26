@@ -7,6 +7,9 @@ Tone: ACE is a friends' joke clan. Cases are silly, petty, small-stakes crimes (
 meat-tray raffle, a goat elected to council), never real people, real crimes against people, or anything grim.
 Australian flavour is welcome (the person is in Adelaide). Never copy another game's cases, cards or text.
 No socks anywhere (another courtroom game's whole theme).
+People in cases (defendants, witnesses) are named after ACE members: Martin, Clammy, William, Declan, Christian,
+Bilal, Carlin, Dante, Daniel (person, Dec 26). Spread them around, call them "he", keep titles and jobs ("Sergeant
+Dante", "Martin from the chippy"). Animals, objects and relatives ("Carlin's nan") keep their own names.
 
 ```jsonc
 {

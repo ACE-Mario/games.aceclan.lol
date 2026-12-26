@@ -41,6 +41,18 @@ def main():
         for k in ("title", "charge"):
             if not c.get(k):
                 bad.append(f"{w}: needs a {k}")
+        # court.py cuts anything longer than these when it loads the file
+        for k, n in (("title", 70), ("charge", 120)):
+            if len(c.get(k) or "") > n:
+                bad.append(f"{w}: {k} over {n} characters")
+        if len((c.get("defendant") or {}).get("blurb") or "") > 140:
+            bad.append(f"{w}: defendant blurb over 140 characters")
+        for x in c.get("facts", []):
+            if len(x) > 140:
+                bad.append(f"{w}: fact over 140 characters: {x}")
+        for x in c.get("sentences", []):
+            if len(x) > 100:
+                bad.append(f"{w}: sentence over 100 characters: {x}")
         d = c.get("defendant") or {}
         if not d.get("name"):
             bad.append(f"{w}: defendant needs a name")
@@ -53,6 +65,8 @@ def main():
         for x in c.get("witnesses", []):
             if not (x.get("name") and x.get("who") and x.get("saw")):
                 bad.append(f"{w}: a witness needs name, who and saw")
+            elif len(x["who"]) > 80 or len(x["saw"]) > 160:
+                bad.append(f"{w}: witness {x['name']}: who over 80 or saw over 160 characters")
         for side in ("prosecution", "defence"):
             cards = (c.get("evidence") or {}).get(side) or []
             if not 1 <= len(cards) <= 4:
