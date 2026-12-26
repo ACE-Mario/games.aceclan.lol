@@ -4,53 +4,53 @@
       "id": "lamington-heist",
       "title": "The Great Lamington Heist",
       "charge": "Stealing 400 lamingtons from the Country Women's Association bake sale",
-      "defendant": { "name": "Gary Thistlewood", "blurb": "41, owns three leaf blowers, has never once been seen eating a vegetable.",
+      "defendant": { "name": "Martin", "blurb": "41, owns three leaf blowers, has never once been seen eating a vegetable.",
         "look": { "body": "#c0392b", "pants": "#2d3a4f", "skin": "#f1c27d", "hat": "cap" } },
       "facts": [
         "The lamingtons vanished between 10:10 and 10:20 am.",
-        "Gary was seen near the tent pushing an empty wheelbarrow.",
-        "Gary says he is allergic to coconut.",
+        "Martin was seen near the tent pushing an empty wheelbarrow.",
+        "Martin says he is allergic to coconut.",
         "A trail of coconut leads to the car park, then stops."
       ],
       "witnesses": [
-        { "name": "Margaret Pike", "who": "CWA treasurer, ran the bake sale", "saw": "You saw a wheelbarrow-shaped shadow behind the tent at 10:15, and you heard humming." },
-        { "name": "Dazza", "who": "Sausage sizzle volunteer, next stall over", "saw": "You were flipping snags the whole time. You did smell chocolate. Strongly." },
-        { "name": "Pastor Hughes", "who": "Local pastor, bought one lamington", "saw": "You bought the very last lamington before they vanished. You have not finished it." },
-        { "name": "Kylie Thistlewood", "who": "Gary's cousin", "saw": "Gary turned up to lunch with a full freezer bag and wouldn't say why." }
+        { "name": "Clammy", "who": "CWA treasurer, ran the bake sale", "saw": "You saw a wheelbarrow-shaped shadow behind the tent at 10:15, and you heard humming." },
+        { "name": "William", "who": "Sausage sizzle volunteer, next stall over", "saw": "You were flipping snags the whole time. You did smell chocolate. Strongly." },
+        { "name": "Pastor Declan", "who": "Local pastor, bought one lamington", "saw": "You bought the very last lamington before they vanished. You have not finished it." },
+        { "name": "Christian", "who": "Martin's cousin", "saw": "Martin turned up to lunch with a full freezer bag and wouldn't say why." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "Coconut flakes on Gary's ute seat", "note": "Hundreds of them. Possibly thousands.", "icon": "car" },
-          { "title": "A wheelbarrow with chocolate fingerprints", "note": "Ten fingerprints. Gary has ten fingers.", "icon": "fingerprint" }
+          { "title": "Coconut flakes on Martin's ute seat", "note": "Hundreds of them. Possibly thousands.", "icon": "car" },
+          { "title": "A wheelbarrow with chocolate fingerprints", "note": "Ten fingerprints. Martin has ten fingers.", "icon": "fingerprint" }
         ],
         "defence": [
-          { "title": "A doctor's note about the coconut allergy", "note": "Signed 'Doctor Gary'.", "icon": "file-text" },
-          { "title": "Gary's step counter for that morning", "note": "Eleven steps. All of them towards the couch.", "icon": "watch" }
+          { "title": "A doctor's note about the coconut allergy", "note": "Signed 'Doctor Martin'.", "icon": "file-text" },
+          { "title": "Martin's step counter for that morning", "note": "Eleven steps. All of them towards the couch.", "icon": "watch" }
         ]
       },
-      "sentences": [ "Bake 400 lamingtons by hand, supervised by Margaret" ]
+      "sentences": [ "Bake 400 lamingtons by hand, supervised by Clammy" ]
     },
     {
       "id": "goat-council",
       "title": "The Goat Who Got Elected",
       "charge": "Rigging the Murray Bridge council election so a goat called Steve won",
-      "defendant": { "name": "Bev Calloway", "blurb": "Steve's owner and campaign manager. Wrote all his speeches.",
+      "defendant": { "name": "Clammy", "blurb": "Steve's owner and campaign manager. Wrote all his speeches.",
         "look": { "body": "#2e8b57", "pants": "#5b4636", "skin": "#e0ac69", "hat": "bucket" } },
       "facts": [
         "Steve the goat won with 61% of the vote.",
         "There were 400 more votes than people in the ward.",
         "Steve has eaten two ballot boxes since taking office.",
-        "Bev printed 'VOTE STEVE' on 5,000 lettuce leaves."
+        "Clammy printed 'VOTE STEVE' on 5,000 lettuce leaves."
       ],
       "witnesses": [
-        { "name": "Councillor Ron Briggs", "who": "Lost his seat to Steve", "saw": "You saw Bev carrying a box of ballots into the shed the night before the count." },
-        { "name": "Priya Nair", "who": "Electoral officer", "saw": "Some ballots had hoof prints. A lot of them were neatly filled in, in green crayon." },
-        { "name": "Jacko", "who": "Steve's chief of staff (a teenager)", "saw": "Steve has never once listened to a briefing. He just eats the paper." }
+        { "name": "Councillor William", "who": "Lost his seat to Steve", "saw": "You saw Clammy carrying a box of ballots into the shed the night before the count." },
+        { "name": "Declan", "who": "Electoral officer", "saw": "Some ballots had hoof prints. A lot of them were neatly filled in, in green crayon." },
+        { "name": "Christian", "who": "Steve's chief of staff (a teenager)", "saw": "Steve has never once listened to a briefing. He just eats the paper." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A ballot box with bite marks", "note": "The bite marks match Steve. The ballots inside match Bev.", "icon": "box" },
-          { "title": "A green crayon worn down to a nub", "note": "Found in Bev's handbag.", "icon": "pencil" }
+          { "title": "A ballot box with bite marks", "note": "The bite marks match Steve. The ballots inside match Clammy.", "icon": "box" },
+          { "title": "A green crayon worn down to a nub", "note": "Found in Clammy's handbag.", "icon": "pencil" }
         ],
         "defence": [
           { "title": "Steve's very popular campaign video", "note": "2 million views. Mostly him falling off a ute.", "icon": "video" },
@@ -63,28 +63,28 @@
       "id": "meat-tray",
       "title": "The Rigged Meat Tray",
       "charge": "Winning the pub meat tray raffle 23 weeks in a row by 'mysterious means'",
-      "defendant": { "name": "Lorraine 'Lucky' McAllister", "blurb": "Retired maths teacher. Hasn't bought meat since February.",
+      "defendant": { "name": "'Lucky' William", "blurb": "Retired maths teacher. Hasn't bought meat since February.",
         "look": { "body": "#8e44ad", "pants": "#2c2c34", "skin": "#ffdbac", "hat": "none" } },
       "facts": [
-        "Lorraine has won the meat tray every Friday for 23 weeks.",
-        "She buys exactly one ticket each week.",
-        "The raffle tickets are drawn by the barman, Shane.",
-        "Shane has recently started driving a very nice car."
+        "William has won the meat tray every Friday for 23 weeks.",
+        "He buys exactly one ticket each week.",
+        "The raffle tickets are drawn by the barman, Bilal.",
+        "Bilal has recently started driving a very nice car."
       ],
       "witnesses": [
-        { "name": "Shane", "who": "Barman, draws the raffle", "saw": "You draw the tickets fair and square. The car was an inheritance. From a cousin. Who you can't name." },
-        { "name": "Old Mick", "who": "Has lost 23 meat trays in a row", "saw": "You saw Lorraine whisper something to Shane every Friday at 5:55 pm." },
-        { "name": "Tash", "who": "The pub's cook", "saw": "The meat in the trays has been getting smaller and smaller. You don't know why." },
-        { "name": "Constable Davies", "who": "Off-duty police officer, regular", "saw": "You have been investigating this privately for 23 weeks. You have a corkboard." }
+        { "name": "Bilal", "who": "Barman, draws the raffle", "saw": "You draw the tickets fair and square. The car was an inheritance. From a cousin. Who you can't name." },
+        { "name": "Old Carlin", "who": "Has lost 23 meat trays in a row", "saw": "You saw William whisper something to Bilal every Friday at 5:55 pm." },
+        { "name": "Dante", "who": "The pub's cook", "saw": "The meat in the trays has been getting smaller and smaller. You don't know why." },
+        { "name": "Constable Daniel", "who": "Off-duty police officer, regular", "saw": "You have been investigating this privately for 23 weeks. You have a corkboard." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "23 meat tray photos on Lorraine's fridge", "note": "Each one labelled with a date and a smug face.", "icon": "camera" },
+          { "title": "23 meat tray photos on William's fridge", "note": "Each one labelled with a date and a smug face.", "icon": "camera" },
           { "title": "A raffle ticket that feels warm", "note": "Kept in a pocket all week. Or was it?", "icon": "ticket" }
         ],
         "defence": [
-          { "title": "Lorraine's maths notebook on probability", "note": "She says she just 'believes really hard'.", "icon": "notebook-pen" },
-          { "title": "A vegetarian cookbook, still in plastic", "note": "Proof she doesn't even want the meat.", "icon": "book-open" }
+          { "title": "William's maths notebook on probability", "note": "He says he just 'believes really hard'.", "icon": "notebook-pen" },
+          { "title": "A vegetarian cookbook, still in plastic", "note": "Proof he doesn't even want the meat.", "icon": "book-open" }
         ]
       },
       "sentences": [ "Return all 23 meat trays, cooked, to the whole pub" ]
@@ -93,27 +93,27 @@
       "id": "seagull-chips",
       "title": "The People vs the Seagull Whisperer",
       "charge": "Training seagulls to steal chips on Glenelg beach",
-      "defendant": { "name": "Trent Ozolins", "blurb": "Calls himself 'a bird man'. Has a whistle on a chain.",
+      "defendant": { "name": "Declan", "blurb": "Calls himself 'a bird man'. Has a whistle on a chain.",
         "look": { "body": "#f0f0f0", "pants": "#1f4e79", "skin": "#c68642", "hat": "bucket" } },
       "facts": [
         "Chip thefts at Glenelg are up 900% this summer.",
         "The gulls always fly back to the same bench.",
-        "Trent sits on that bench every day from 11 till 3.",
-        "Trent has not bought a chip in four years."
+        "Declan sits on that bench every day from 11 till 3.",
+        "Declan has not bought a chip in four years."
       ],
       "witnesses": [
-        { "name": "Bec from the chippy", "who": "Owns the fish and chip shop", "saw": "You've seen gulls fly in formation. A V shape. Like fighter jets." },
-        { "name": "A tourist called Hans", "who": "Lost three full meals in one day", "saw": "A gull took your chips, landed on Trent's shoulder and dropped them in his hat." },
-        { "name": "Dr Wendy Shore", "who": "Bird expert", "saw": "Seagulls can't be trained. Except, apparently, these ones." }
+        { "name": "Martin from the chippy", "who": "Owns the fish and chip shop", "saw": "You've seen gulls fly in formation. A V shape. Like fighter jets." },
+        { "name": "A tourist called Clammy", "who": "Lost three full meals in one day", "saw": "A gull took your chips, landed on Declan's shoulder and dropped them in his hat." },
+        { "name": "Dr William", "who": "Bird expert", "saw": "Seagulls can't be trained. Except, apparently, these ones." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A dog whistle tuned to 'seagull'", "note": "Found round Trent's neck. Still warm.", "icon": "megaphone" },
+          { "title": "A dog whistle tuned to 'seagull'", "note": "Found round Declan's neck. Still warm.", "icon": "megaphone" },
           { "title": "A notebook of gull names", "note": "Kevin, Big Kevin, Little Kevin, The General.", "icon": "notebook-pen" }
         ],
         "defence": [
-          { "title": "A photo of Trent being robbed by a gull", "note": "He looks genuinely upset.", "icon": "camera" },
-          { "title": "Trent's bird watching club membership", "note": "Gold member. He loves them. That's all.", "icon": "bird" }
+          { "title": "A photo of Declan being robbed by a gull", "note": "He looks genuinely upset.", "icon": "camera" },
+          { "title": "Declan's bird watching club membership", "note": "Gold member. He loves them. That's all.", "icon": "bird" }
         ]
       },
       "sentences": [ "Buy every chip for Glenelg beach for a whole summer" ]
@@ -122,57 +122,57 @@
       "id": "office-fridge",
       "title": "The Office Fridge Incident",
       "charge": "Eating a co-worker's clearly labelled leftover birthday cake",
-      "defendant": { "name": "Craig from Accounts", "blurb": "Has worked here nine years. Nobody knows his last name.",
+      "defendant": { "name": "Christian from Accounts", "blurb": "Has worked here nine years. Nobody knows his last name.",
         "look": { "body": "#5d8aa8", "pants": "#333a44", "skin": "#f1c27d", "hat": "none" } },
       "facts": [
-        "The cake was labelled 'JULIE'S. DO NOT TOUCH. I MEAN IT.'",
+        "The cake was labelled 'BILAL'S. DO NOT TOUCH. I MEAN IT.'",
         "Only a single fork-sized bite is left.",
-        "Craig worked late alone that night.",
+        "Christian worked late alone that night.",
         "The security camera was pointed at the ceiling."
       ],
       "witnesses": [
-        { "name": "Julie", "who": "Owner of the cake", "saw": "You made a big deal about the cake all week. You may have eaten some yourself. You'll never admit it." },
-        { "name": "Raj, IT support", "who": "Looks after the cameras", "saw": "Someone turned the camera at 7:42 pm. Whoever did it was tall. Or standing on a chair." },
-        { "name": "Deb, office manager", "who": "Writes the passive aggressive fridge notes", "saw": "You found icing on the photocopier. On the 'copy' button." },
-        { "name": "The cleaner, Sione", "who": "Works nights", "saw": "You saw a light on in Accounts and heard someone say 'just a little bit'." }
+        { "name": "Bilal", "who": "Owner of the cake", "saw": "You made a big deal about the cake all week. You may have eaten some yourself. You'll never admit it." },
+        { "name": "Carlin, IT support", "who": "Looks after the cameras", "saw": "Someone turned the camera at 7:42 pm. Whoever did it was tall. Or standing on a chair." },
+        { "name": "Dante, office manager", "who": "Writes the passive aggressive fridge notes", "saw": "You found icing on the photocopier. On the 'copy' button." },
+        { "name": "The cleaner, Daniel", "who": "Works nights", "saw": "You saw a light on in Accounts and heard someone say 'just a little bit'." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "Icing on Craig's keyboard", "note": "Mostly on the Ctrl and Z keys.", "icon": "laptop" },
-          { "title": "An email: 'Is Julie's cake still in there?'", "note": "Sent by Craig at 7:40 pm.", "icon": "mail" }
+          { "title": "Icing on Christian's keyboard", "note": "Mostly on the Ctrl and Z keys.", "icon": "laptop" },
+          { "title": "An email: 'Is Bilal's cake still in there?'", "note": "Sent by Christian at 7:40 pm.", "icon": "mail" }
         ],
         "defence": [
-          { "title": "Craig's gluten intolerance card", "note": "Laminated. He shows it at every party.", "icon": "badge-check" },
-          { "title": "The chair under the camera", "note": "Craig is 1.6 m tall. The chair is in HR.", "icon": "armchair" }
+          { "title": "Christian's gluten intolerance card", "note": "Laminated. He shows it at every party.", "icon": "badge-check" },
+          { "title": "The chair under the camera", "note": "Christian is 1.6 m tall. The chair is in HR.", "icon": "armchair" }
         ]
       },
-      "sentences": [ "Bake Julie a cake every week for a year" ]
+      "sentences": [ "Bake Bilal a cake every week for a year" ]
     },
     {
       "id": "lawn-bowls",
       "title": "Scandal at the Bowls Club",
       "charge": "Putting magnets inside lawn bowls to win the club championship",
-      "defendant": { "name": "Doris Fenwick", "blurb": "89. Undefeated since 1987. Very strong handshake.",
+      "defendant": { "name": "Bilal", "blurb": "89. Undefeated since 1987. Very strong handshake.",
         "look": { "body": "#f5f5f5", "pants": "#f5f5f5", "skin": "#ffdbac", "hat": "bucket" } },
       "facts": [
-        "Doris's bowls stop exactly on the jack, every time.",
+        "Bilal's bowls stop exactly on the jack, every time.",
         "Somebody's car keys flew across the green during the final.",
-        "Doris's bowls weigh twice as much as anyone else's.",
-        "Doris says she 'just has a feel for it'."
+        "Bilal's bowls weigh twice as much as anyone else's.",
+        "Bilal says he 'just has a feel for it'."
       ],
       "witnesses": [
-        { "name": "Clive", "who": "Runner-up for 35 years", "saw": "Your bowl bent sideways and clicked onto Doris's like a fridge magnet." },
-        { "name": "Glenys", "who": "Club secretary and Doris's best friend", "saw": "Doris told you she has 'a secret weapon'. You assumed she meant her knees." },
-        { "name": "Ahmed", "who": "Green keeper", "saw": "There is a strange metal plate buried under the jack's usual spot. You did not put it there." }
+        { "name": "Martin", "who": "Runner-up for 35 years", "saw": "Your bowl bent sideways and clicked onto Bilal's like a fridge magnet." },
+        { "name": "Clammy", "who": "Club secretary and Bilal's best friend", "saw": "Bilal told you he has 'a secret weapon'. You assumed he meant his knees." },
+        { "name": "William", "who": "Green keeper", "saw": "There is a strange metal plate buried under the jack's usual spot. You did not put it there." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A compass that spins near Doris's bag", "note": "It won't point north at all.", "icon": "compass" },
-          { "title": "A receipt for 'industrial magnets, x40'", "note": "Name on it: D. Fenwick.", "icon": "receipt" }
+          { "title": "A compass that spins near Bilal's bag", "note": "It won't point north at all.", "icon": "compass" },
+          { "title": "A receipt for 'industrial magnets, x40'", "note": "Name on it: Bilal.", "icon": "receipt" }
         ],
         "defence": [
-          { "title": "Doris's 1987 championship photo", "note": "She was this good before magnets were invented. (They weren't.)", "icon": "trophy" },
-          { "title": "A letter from her doctor", "note": "'Doris is made of 30% titanium after her hip.'", "icon": "file-text" }
+          { "title": "Bilal's 1987 championship photo", "note": "He was this good before magnets were invented. (They weren't.)", "icon": "trophy" },
+          { "title": "A letter from his doctor", "note": "'Bilal is made of 30% titanium after his hip.'", "icon": "file-text" }
         ]
       },
       "sentences": [ "Lose one game of bowls on purpose, in public" ]
@@ -181,27 +181,27 @@
       "id": "group-chat",
       "title": "Crimes in the Group Chat",
       "charge": "Leaving 40 people on read for 11 days, then sending only a thumbs up",
-      "defendant": { "name": "Josh Pemberton", "blurb": "24. Always online. Never replies.",
+      "defendant": { "name": "Carlin", "blurb": "24. Always online. Never replies.",
         "look": { "body": "#222831", "pants": "#3a4750", "skin": "#e0ac69", "hat": "beanie" } },
       "facts": [
-        "The chat was planning Josh's own surprise party.",
-        "Josh read every message within 30 seconds.",
+        "The chat was planning Carlin's own surprise party.",
+        "Carlin read every message within 30 seconds.",
         "His only reply: a single thumbs up, on day 11.",
         "He then turned up to the party in pyjamas."
       ],
       "witnesses": [
-        { "name": "Mia", "who": "Organised the party", "saw": "You sent 212 messages. You saw the 'read' ticks go blue every time." },
-        { "name": "Big Tom", "who": "Josh's housemate", "saw": "Josh spent those 11 days playing one video game, laughing at his phone." },
-        { "name": "Josh's nan", "who": "Is also in the chat, somehow", "saw": "You sent 40 photos of your garden. Josh liked none of them. You are hurt." }
+        { "name": "Declan", "who": "Organised the party", "saw": "You sent 212 messages. You saw the 'read' ticks go blue every time." },
+        { "name": "Big Christian", "who": "Carlin's housemate", "saw": "Carlin spent those 11 days playing one video game, laughing at his phone." },
+        { "name": "Carlin's nan", "who": "Is also in the chat, somehow", "saw": "You sent 40 photos of your garden. Carlin liked none of them. You are hurt." }
       ],
       "evidence": {
         "prosecution": [
           { "title": "A screenshot of 212 unanswered messages", "note": "All read. All ignored.", "icon": "smartphone" },
-          { "title": "Josh's 'busy' status from that week", "note": "He was 'busy' playing for 96 hours straight.", "icon": "gamepad-2" }
+          { "title": "Carlin's 'busy' status from that week", "note": "He was 'busy' playing for 96 hours straight.", "icon": "gamepad-2" }
         ],
         "defence": [
           { "title": "A thumbs up, printed and framed", "note": "The defence says it 'covers everything'.", "icon": "thumbs-up" },
-          { "title": "Josh's phone, with a cracked screen", "note": "He says he could only press one button.", "icon": "smartphone" }
+          { "title": "Carlin's phone, with a cracked screen", "note": "He says he could only press one button.", "icon": "smartphone" }
         ]
       },
       "sentences": [ "Reply to every one of the 212 messages, in full sentences" ]
@@ -210,27 +210,27 @@
       "id": "pumpkin",
       "title": "The Giant Pumpkin Affair",
       "charge": "Secretly swapping the Royal Show's prize pumpkin for a painted beach ball",
-      "defendant": { "name": "Henk de Vries", "blurb": "Second place in the pumpkin contest, nine years running.",
+      "defendant": { "name": "Dante", "blurb": "Second place in the pumpkin contest, nine years running.",
         "look": { "body": "#d35400", "pants": "#3b3b3b", "skin": "#ffdbac", "hat": "cowboy" } },
       "facts": [
         "The winning pumpkin bounced when the judge leaned on it.",
-        "Henk's own pumpkin was suddenly twice the size.",
+        "Dante's own pumpkin was suddenly twice the size.",
         "Orange paint was found in the show's toilets.",
-        "Henk was spotted buying a beach ball in July."
+        "Dante was spotted buying a beach ball in July."
       ],
       "witnesses": [
-        { "name": "Judge Annette Kowalski", "who": "Pumpkin judge for 20 years", "saw": "You leaned on the pumpkin and it squeaked. You have never been more frightened." },
-        { "name": "Farmer Lynn", "who": "Grew the real winning pumpkin", "saw": "Your pumpkin had a scar shaped like a lightning bolt. Henk's 'new' pumpkin has the same scar." },
-        { "name": "Zac", "who": "Teenager running the dodgem cars", "saw": "You saw a man rolling something big and orange towards the car park at midnight." }
+        { "name": "Judge Daniel", "who": "Pumpkin judge for 20 years", "saw": "You leaned on the pumpkin and it squeaked. You have never been more frightened." },
+        { "name": "Farmer Martin", "who": "Grew the real winning pumpkin", "saw": "Your pumpkin had a scar shaped like a lightning bolt. Dante's 'new' pumpkin has the same scar." },
+        { "name": "Clammy", "who": "Teenager running the dodgem cars", "saw": "You saw a man rolling something big and orange towards the car park at midnight." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A bicycle pump with orange paint on it", "note": "Found in Henk's ute tray.", "icon": "wrench" },
-          { "title": "Henk's search history", "note": "'how to paint beach ball pumpkin realistic'", "icon": "search" }
+          { "title": "A bicycle pump with orange paint on it", "note": "Found in Dante's ute tray.", "icon": "wrench" },
+          { "title": "Dante's search history", "note": "'how to paint beach ball pumpkin realistic'", "icon": "search" }
         ],
         "defence": [
-          { "title": "Henk's nine second-place ribbons", "note": "A man this used to losing would never cheat.", "icon": "medal" },
-          { "title": "A photo of Henk at a beach in July", "note": "He says the beach ball was 'for beach things'.", "icon": "sun" }
+          { "title": "Dante's nine second-place ribbons", "note": "A man this used to losing would never cheat.", "icon": "medal" },
+          { "title": "A photo of Dante at a beach in July", "note": "He says the beach ball was 'for beach things'.", "icon": "sun" }
         ]
       },
       "sentences": [ "Push the real pumpkin home, uphill, in front of the whole show" ]
@@ -239,56 +239,56 @@
       "id": "karaoke",
       "title": "The Karaoke Night Massacre",
       "charge": "Singing the same power ballad nine times in one karaoke night",
-      "defendant": { "name": "Shazza Bright", "blurb": "Self-described 'vocal powerhouse'. Owns a sequinned microphone.",
+      "defendant": { "name": "Daniel", "blurb": "Self-described 'vocal powerhouse'. Owns a sequinned microphone.",
         "look": { "body": "#e91e63", "pants": "#212121", "skin": "#8d5524", "hat": "none" } },
       "facts": [
-        "The song is nine minutes long. She sang it nine times.",
+        "The song is nine minutes long. He sang it nine times.",
         "The karaoke machine was found unplugged at 11 pm. It was plugged back in.",
         "Three people left through the toilet window.",
-        "Shazza says the crowd 'begged for more'."
+        "Daniel says the crowd 'begged for more'."
       ],
       "witnesses": [
-        { "name": "DJ Kev", "who": "Runs karaoke night", "saw": "Shazza paid you $50 to 'lose' the other names on the list." },
-        { "name": "Leanne", "who": "Was next on the list for three hours", "saw": "You had a duet ready. You never got to do it. You are not over it." },
-        { "name": "Max", "who": "Barman", "saw": "You saw a few people genuinely cry. You think some were happy tears. Maybe two." }
+        { "name": "DJ William", "who": "Runs karaoke night", "saw": "Daniel paid you $50 to 'lose' the other names on the list." },
+        { "name": "Declan", "who": "Was next on the list for three hours", "saw": "You had a duet ready. You never got to do it. You are not over it." },
+        { "name": "Christian", "who": "Barman", "saw": "You saw a few people genuinely cry. You think some were happy tears. Maybe two." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "The karaoke list, eight names crossed out", "note": "Each one replaced by 'SHAZZA'.", "icon": "clipboard" },
-          { "title": "A recording of hour three", "note": "Her voice is gone. She kept going.", "icon": "mic" }
+          { "title": "The karaoke list, eight names crossed out", "note": "Each one replaced by 'DANIEL'.", "icon": "clipboard" },
+          { "title": "A recording of hour three", "note": "His voice is gone. He kept going.", "icon": "mic" }
         ],
         "defence": [
           { "title": "A standing ovation (on video)", "note": "Everyone is standing. They may be leaving.", "icon": "video" },
-          { "title": "A note: 'one more! x'", "note": "Unsigned. Handwriting looks a lot like Shazza's.", "icon": "sticky-note" }
+          { "title": "A note: 'one more! x'", "note": "Unsigned. Handwriting looks a lot like Daniel's.", "icon": "sticky-note" }
         ]
       },
-      "sentences": [ "Listen to Leanne's duet, live, nine times" ]
+      "sentences": [ "Listen to Declan's duet, live, nine times" ]
     },
     {
       "id": "pool-noodle",
       "title": "The Backyard Pool Takeover",
       "charge": "Squatting in the neighbours' pool for the entire summer holidays",
-      "defendant": { "name": "Uncle Barry", "blurb": "Not anyone's uncle. Just goes by Uncle Barry.",
+      "defendant": { "name": "Uncle Martin", "blurb": "Not anyone's uncle. Just goes by Uncle Martin.",
         "look": { "body": "#f1c40f", "pants": "#1abc9c", "skin": "#e0ac69", "hat": "bucket" } },
       "facts": [
-        "The Nguyens came home from holiday to find Barry floating in their pool.",
+        "The Bilals came home from holiday to find Martin floating in their pool.",
         "He had set up a hammock, a barbecue and a letterbox.",
-        "Barry lives three streets away and has his own pool.",
-        "He says the Nguyens 'kind of invited him' in 2019."
+        "Martin lives three streets away and has his own pool.",
+        "He says the Bilals 'kind of invited him' in 2019."
       ],
       "witnesses": [
-        { "name": "Mrs Nguyen", "who": "Owns the pool", "saw": "You found a mail redirection form with Barry's name and your address." },
-        { "name": "Liam, 9", "who": "The Nguyens' son", "saw": "Barry taught you to do a backflip. You think he's the best. You want him to stay." },
-        { "name": "Pool shop Greg", "who": "Sells pool chemicals", "saw": "Barry has been buying chlorine for 'his' pool, and giving the Nguyens' address." }
+        { "name": "Bilal", "who": "Owns the pool", "saw": "You found a mail redirection form with Martin's name and your address." },
+        { "name": "Carlin, 9", "who": "The Bilals' son", "saw": "Martin taught you to do a backflip. You think he's the best. You want him to stay." },
+        { "name": "Pool shop Dante", "who": "Sells pool chemicals", "saw": "Martin has been buying chlorine for 'his' pool, and giving the Bilals' address." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A letterbox labelled 'Barry's Bay'", "note": "Nailed to the Nguyens' fence.", "icon": "mail" },
-          { "title": "Barry's own pool, completely empty", "note": "He drained it 'for the fun of it'.", "icon": "droplet" }
+          { "title": "A letterbox labelled 'Martin's Bay'", "note": "Nailed to the Bilals' fence.", "icon": "mail" },
+          { "title": "Martin's own pool, completely empty", "note": "He drained it 'for the fun of it'.", "icon": "droplet" }
         ],
         "defence": [
-          { "title": "A 2019 Christmas card from the Nguyens", "note": "'Pop round any time!' Barry says this counts.", "icon": "gift" },
-          { "title": "Barry's pool cleaning log", "note": "The pool has never been cleaner.", "icon": "clipboard" }
+          { "title": "A 2019 Christmas card from the Bilals", "note": "'Pop round any time!' Martin says this counts.", "icon": "gift" },
+          { "title": "Martin's pool cleaning log", "note": "The pool has never been cleaner.", "icon": "clipboard" }
         ]
       },
       "sentences": [ "Clean every pool on the street, by hand, with a toothbrush" ]
@@ -297,22 +297,22 @@
       "id": "ghost-tour",
       "title": "The Haunting of Gawler Lane",
       "charge": "Faking a haunted house to sell ghost tour tickets at $80 each",
-      "defendant": { "name": "Vincent Graves", "blurb": "Real name Kevin. Wears a cape to the shops.",
+      "defendant": { "name": "Christian", "blurb": "Real name Christian. Wears a cape to the shops.",
         "look": { "body": "#1b1b1b", "pants": "#1b1b1b", "skin": "#f5deb3", "hat": "top" } },
       "facts": [
         "The 'ghost' was seen wearing thongs.",
-        "Ticket sales made Vincent $41,000.",
+        "Ticket sales made Christian $41,000.",
         "The house was built in 2016.",
-        "Vincent's mum was found in the attic with a bedsheet."
+        "Christian's mum was found in the attic with a bedsheet."
       ],
       "witnesses": [
-        { "name": "Pat", "who": "Took the tour twice", "saw": "The ghost asked you if you wanted a cup of tea. It sounded like an older woman." },
-        { "name": "Dr Hollis", "who": "Paranormal investigator", "saw": "Your ghost detector beeped all night. It also beeps near microwaves." },
-        { "name": "Vincent's mum", "who": "Lives in the attic, apparently", "saw": "Kevin asked you to 'wear the sheet and moan a bit'. You did it for the grandkids." }
+        { "name": "Daniel", "who": "Took the tour twice", "saw": "The ghost asked you if you wanted a cup of tea. It sounded like an older woman." },
+        { "name": "Dr William", "who": "Paranormal investigator", "saw": "Your ghost detector beeped all night. It also beeps near microwaves." },
+        { "name": "Christian's mum", "who": "Lives in the attic, apparently", "saw": "Christian asked you to 'wear the sheet and moan a bit'. You did it for the grandkids." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A bedsheet with two eye holes", "note": "Name tag inside: 'Kevin's Mum'.", "icon": "ghost" },
+          { "title": "A bedsheet with two eye holes", "note": "Name tag inside: 'Christian's Mum'.", "icon": "ghost" },
           { "title": "A smoke machine hidden in a cupboard", "note": "Set to 'spooky' and 'extra spooky'.", "icon": "wind" }
         ],
         "defence": [
@@ -326,26 +326,26 @@
       "id": "lost-dog-poster",
       "title": "The Dog That Was Never Lost",
       "charge": "Putting up 'LOST DOG' posters for a dog that was asleep inside the whole time, to get attention",
-      "defendant": { "name": "Fiona Blake", "blurb": "Has 4,000 followers. Wants 5,000.",
+      "defendant": { "name": "Clammy", "blurb": "Has 4,000 followers. Wants 5,000.",
         "look": { "body": "#ff7f50", "pants": "#2f4f4f", "skin": "#c68642", "hat": "none" } },
       "facts": [
-        "Fiona put up 600 posters across Adelaide.",
+        "Clammy put up 600 posters across Adelaide.",
         "Forty volunteers searched for three days.",
-        "The dog, Biscuit, was under Fiona's bed the whole time.",
-        "Fiona livestreamed the search. 2,000 new followers."
+        "The dog, Biscuit, was under Clammy's bed the whole time.",
+        "Clammy livestreamed the search. 2,000 new followers."
       ],
       "witnesses": [
-        { "name": "Sergeant Okafor", "who": "Led the search", "saw": "Fiona kept stopping the search to 'do a cute bit for the stream'." },
-        { "name": "Biscuit's vet", "who": "Has known Biscuit since a puppy", "saw": "Biscuit has not left a two metre radius of his bed since 2022." },
-        { "name": "Search volunteer Ange", "who": "Searched for 30 hours", "saw": "You found a second, older poster: 'LOST CAT'. Fiona doesn't own a cat." }
+        { "name": "Sergeant Dante", "who": "Led the search", "saw": "Clammy kept stopping the search to 'do a cute bit for the stream'." },
+        { "name": "Dr Bilal", "who": "Biscuit's vet since he was a puppy", "saw": "Biscuit has not left a two metre radius of his bed since 2022." },
+        { "name": "Search volunteer Declan", "who": "Searched for 30 hours", "saw": "You found a second, older poster: 'LOST CAT'. Clammy doesn't own a cat." }
       ],
       "evidence": {
         "prosecution": [
           { "title": "A livestream clip: 'BIG NEWS SOON'", "note": "Posted a day before the dog went 'missing'.", "icon": "video" },
-          { "title": "Biscuit's dog bed, slightly warm", "note": "Under Fiona's bed. Next to her ring light.", "icon": "bed" }
+          { "title": "Biscuit's dog bed, slightly warm", "note": "Under Clammy's bed. Next to his ring light.", "icon": "bed" }
         ],
         "defence": [
-          { "title": "Fiona's very real tears (screenshot)", "note": "They look like eye drops. But they're tears.", "icon": "droplet" },
+          { "title": "Clammy's very real tears (screenshot)", "note": "They look like eye drops. But they're tears.", "icon": "droplet" },
           { "title": "Biscuit, a very sleepy dog", "note": "Even Biscuit doesn't know where Biscuit was.", "icon": "dog" }
         ]
       },
@@ -355,27 +355,27 @@
       "id": "servo-pie",
       "title": "The Servo Pie Warmer Siege",
       "charge": "Hogging the servo pie warmer for three hours to keep the last chilli pie for himself",
-      "defendant": { "name": "Brendan Kowalczyk", "blurb": "29, drives a hatchback with one working speaker, calls everyone 'champion'.",
+      "defendant": { "name": "Dante", "blurb": "29, drives a hatchback with one working speaker, calls everyone 'champion'.",
         "look": { "body": "#e67e22", "pants": "#34495e", "skin": "#e0ac69", "hat": "cap" } },
       "facts": [
         "The servo has one pie warmer and it holds nine pies.",
-        "Brendan stood in front of it from 1 am to 4 am.",
+        "Dante stood in front of it from 1 am to 4 am.",
         "The last chilli pie was gone by 4:05 am.",
-        "Brendan says he was 'just reading the ingredients'."
+        "Dante says he was 'just reading the ingredients'."
       ],
       "witnesses": [
-        { "name": "Priya Nand", "who": "Night-shift servo attendant", "saw": "You watched Brendan on CCTV doing slow laps of the warmer, like a shark." },
-        { "name": "Trev", "who": "Truckie, wanted a pie at 2 am", "saw": "Brendan told you the warmer was 'broken' and pointed you to the Chiko Rolls." },
-        { "name": "Officer Ng", "who": "Police officer who stopped for coffee", "saw": "You asked if he was okay. He said 'never better' and didn't blink." },
-        { "name": "Leanne Kowalczyk", "who": "Brendan's mum", "saw": "Brendan rang at 3 am to ask if pastry goes stale under heat lamps." }
+        { "name": "Martin", "who": "Night-shift servo attendant", "saw": "You watched Dante on CCTV doing slow laps of the warmer, like a shark." },
+        { "name": "Clammy", "who": "Truckie, wanted a pie at 2 am", "saw": "Dante told you the warmer was 'broken' and pointed you to the Chiko Rolls." },
+        { "name": "Officer William", "who": "Police officer who stopped for coffee", "saw": "You asked if he was okay. He said 'never better' and didn't blink." },
+        { "name": "Dante's mum", "who": "Dante's mum", "saw": "Dante rang at 3 am to ask if pastry goes stale under heat lamps." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "CCTV still of Brendan hugging the warmer", "note": "Timestamped 2:47 am. Eyes closed.", "icon": "cctv" },
-          { "title": "A pie wrapper in Brendan's glovebox", "note": "Chilli flavour. Still warm, somehow.", "icon": "car" }
+          { "title": "CCTV still of Dante hugging the warmer", "note": "Timestamped 2:47 am. Eyes closed.", "icon": "cctv" },
+          { "title": "A pie wrapper in Dante's glovebox", "note": "Chilli flavour. Still warm, somehow.", "icon": "car" }
         ],
         "defence": [
-          { "title": "Brendan's pie ingredients notes", "note": "Four pages. He really was reading them.", "icon": "notebook-pen" },
+          { "title": "Dante's pie ingredients notes", "note": "Four pages. He really was reading them.", "icon": "notebook-pen" },
           { "title": "Receipt for one bottle of water", "note": "He did buy something. Eventually.", "icon": "receipt" }
         ]
       },
@@ -384,28 +384,28 @@
     {
       "id": "bin-night",
       "title": "The Bin Night Conspiracy",
-      "charge": "Putting her rubbish in every bin on the street except her own, for two years",
-      "defendant": { "name": "Dorothy Albrecht", "blurb": "73, runs the street's Facebook group, owns binoculars 'for birds'.",
+      "charge": "Putting his rubbish in every bin on the street except his own, for two years",
+      "defendant": { "name": "Declan", "blurb": "73, runs the street's Facebook group, owns binoculars 'for birds'.",
         "look": { "body": "#8e44ad", "pants": "#5d4e37", "skin": "#f5d5b8", "hat": "bucket" } },
       "facts": [
-        "Dorothy's own bin has been empty since 2024.",
+        "Declan's own bin has been empty since 2024.",
         "Twelve neighbours have found mystery bags in their bins.",
         "Every mystery bag was tied with a perfect double bow.",
-        "Dorothy runs a knot-tying class on Tuesdays."
+        "Declan runs a knot-tying class on Tuesdays."
       ],
       "witnesses": [
-        { "name": "Hamish Lee", "who": "Neighbour at number 14", "saw": "You caught a figure in a dressing gown lifting your bin lid at 5 am." },
-        { "name": "Sharon from the council", "who": "Waste services officer", "saw": "Dorothy rings every week to report 'other people's overfull bins'." },
-        { "name": "Biscuit", "who": "Dorothy's cat, via an interpreter", "saw": "You have seen many things. You will only meow about it." }
+        { "name": "Carlin", "who": "Neighbour at number 14", "saw": "You caught a figure in a dressing gown lifting your bin lid at 5 am." },
+        { "name": "Daniel from the council", "who": "Waste services officer", "saw": "Declan rings every week to report 'other people's overfull bins'." },
+        { "name": "Biscuit", "who": "Declan's cat, via an interpreter", "saw": "You have seen many things. You will only meow about it." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A mystery bag tied in a perfect double bow", "note": "Dorothy's knot class handout shows that exact bow.", "icon": "package" },
-          { "title": "Dorothy's empty bin, still with the sticker on", "note": "Bought in 2024. Never opened.", "icon": "trash-2" }
+          { "title": "A mystery bag tied in a perfect double bow", "note": "Declan's knot class handout shows that exact bow.", "icon": "package" },
+          { "title": "Declan's empty bin, still with the sticker on", "note": "Bought in 2024. Never opened.", "icon": "trash-2" }
         ],
         "defence": [
-          { "title": "Dorothy's knot class sign-up sheet", "note": "Forty people know that bow now.", "icon": "clipboard" },
-          { "title": "A note on Dorothy's own bin", "note": "'Someone keeps stealing my rubbish.' Signed Dorothy.", "icon": "sticky-note" }
+          { "title": "Declan's knot class sign-up sheet", "note": "Forty people know that bow now.", "icon": "clipboard" },
+          { "title": "A note on Declan's own bin", "note": "'Someone keeps stealing my rubbish.' Signed Declan.", "icon": "sticky-note" }
         ]
       },
       "sentences": [ "Take out every bin on the street, every bin night, for a year" ]
@@ -414,27 +414,27 @@
       "id": "trolley-jousting",
       "title": "The Car Park Joust",
       "charge": "Holding an unlicensed shopping trolley jousting tournament in the Woolies car park",
-      "defendant": { "name": "Kayden Moss", "blurb": "19, has a mullet, describes himself as an 'events guy'.",
+      "defendant": { "name": "Carlin", "blurb": "19, has a mullet, describes himself as an 'events guy'.",
         "look": { "body": "#27ae60", "pants": "#2c3e50", "skin": "#c68642", "hat": "none" } },
       "facts": [
         "Forty-two trolleys were found in a ring, decorated with tinsel.",
         "A banner read 'TROLLEY CUP 2026, ENTRY $5'.",
-        "Kayden has a trophy made from a mop bucket.",
+        "Carlin has a trophy made from a mop bucket.",
         "The store manager found it at 7 am."
       ],
       "witnesses": [
-        { "name": "Robyn Teague", "who": "Woolies store manager", "saw": "You arrived to cheering and a man in a cardboard helmet yelling 'CHARGE'." },
-        { "name": "Josh", "who": "Trolley collector", "saw": "Kayden told you it was 'team building' and gave you a free entry." },
-        { "name": "Mrs Papadopoulos", "who": "Shopper, wanted milk", "saw": "You were handed a flag and told you were the queen. You enjoyed it." }
+        { "name": "Bilal", "who": "Woolies store manager", "saw": "You arrived to cheering and a man in a cardboard helmet yelling 'CHARGE'." },
+        { "name": "Christian", "who": "Trolley collector", "saw": "Carlin told you it was 'team building' and gave you a free entry." },
+        { "name": "William", "who": "Shopper, wanted milk", "saw": "You were handed a flag and told you were the queen. You enjoyed it." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "The mop bucket trophy", "note": "Engraved 'KAYDEN, CHAMPION, ALSO ORGANISER'.", "icon": "trophy" },
-          { "title": "A cardboard helmet with Kayden's name on", "note": "Name written in Kayden's handwriting. Spelt wrong.", "icon": "shield" }
+          { "title": "The mop bucket trophy", "note": "Engraved 'CARLIN, CHAMPION, ALSO ORGANISER'.", "icon": "trophy" },
+          { "title": "A cardboard helmet with Carlin's name on", "note": "Name written in Carlin's handwriting. Spelt wrong.", "icon": "shield" }
         ],
         "defence": [
-          { "title": "Kayden's Instagram post", "note": "'Not my event, just a fan' with 300 likes.", "icon": "smartphone" },
-          { "title": "A sign-up sheet with 40 names", "note": "Kayden's name isn't on it. Mostly.", "icon": "clipboard" }
+          { "title": "Carlin's Instagram post", "note": "'Not my event, just a fan' with 300 likes.", "icon": "smartphone" },
+          { "title": "A sign-up sheet with 40 names", "note": "Carlin's name isn't on it. Mostly.", "icon": "clipboard" }
         ]
       },
       "sentences": [ "Collect every trolley in the car park for a month, no jousting" ]
@@ -443,27 +443,27 @@
       "id": "cricket-umpire",
       "title": "The Backyard Cricket Cover-Up",
       "charge": "Being umpire, batter and bowler at the same time to win the Christmas backyard cricket",
-      "defendant": { "name": "Uncle Ray Fennimore", "blurb": "58, wears the same zinc every Christmas, still talks about a catch from 1994.",
+      "defendant": { "name": "Uncle William", "blurb": "58, wears the same zinc every Christmas, still talks about a catch from 1994.",
         "look": { "body": "#f1c40f", "pants": "#7f8c8d", "skin": "#e8b98a", "hat": "bucket" } },
       "facts": [
-        "Uncle Ray batted for 3 hours and 40 minutes.",
+        "Uncle William batted for 3 hours and 40 minutes.",
         "He gave himself not out 11 times.",
-        "The wicket was a wheelie bin, which Ray moved twice.",
+        "The wicket was a wheelie bin, which William moved twice.",
         "Everyone else missed Christmas lunch."
       ],
       "witnesses": [
-        { "name": "Aunty Jan", "who": "Ray's sister, was fielding", "saw": "You caught him out at deep fridge. He said 'one hand one bounce doesn't count today'." },
-        { "name": "Little Max", "who": "Ray's 8-year-old nephew", "saw": "You bowled him. He said the wind did it. There was no wind." },
-        { "name": "Grandpa Len", "who": "Sat in the shade the whole time", "saw": "You slept through most of it, but you woke up to Ray shouting 'NOT OUT' a lot." }
+        { "name": "Cousin Daniel", "who": "William's cousin, was fielding", "saw": "You caught him out at deep fridge. He said 'one hand one bounce doesn't count today'." },
+        { "name": "Little Dante", "who": "William's 8-year-old nephew", "saw": "You bowled him. He said the wind did it. There was no wind." },
+        { "name": "Grandpa Clammy", "who": "Sat in the shade the whole time", "saw": "You slept through most of it, but you woke up to William shouting 'NOT OUT' a lot." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "Video of the wheelie bin moving", "note": "Ray's foot is clearly in frame.", "icon": "video" },
-          { "title": "Ray's scorecard, in his own hand", "note": "He gave himself 400 runs and a hat-trick.", "icon": "clipboard" }
+          { "title": "Video of the wheelie bin moving", "note": "William's foot is clearly in frame.", "icon": "video" },
+          { "title": "William's scorecard, in his own hand", "note": "He gave himself 400 runs and a hat-trick.", "icon": "clipboard" }
         ],
         "defence": [
-          { "title": "The family backyard cricket rule book", "note": "Rule 1: 'Uncle Ray is umpire.' Written 1994.", "icon": "book-open" },
-          { "title": "A photo of Ray carving the turkey", "note": "Proof he did let lunch happen. At 6 pm.", "icon": "image" }
+          { "title": "The family backyard cricket rule book", "note": "Rule 1: 'Uncle William is umpire.' Written 1994.", "icon": "book-open" },
+          { "title": "A photo of William carving the turkey", "note": "Proof he did let lunch happen. At 6 pm.", "icon": "image" }
         ]
       },
       "sentences": [ "Field at deep fridge for every Christmas game, forever" ]
@@ -472,27 +472,27 @@
       "id": "thermostat",
       "title": "The Office Thermostat Wars",
       "charge": "Secretly setting the office air con to 16 degrees every day since summer started",
-      "defendant": { "name": "Nigel Brasch", "blurb": "47, wears a full suit in January, always 'just a bit warm'.",
+      "defendant": { "name": "Daniel", "blurb": "47, wears a full suit in January, always 'just a bit warm'.",
         "look": { "body": "#2c3e50", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "none" } },
       "facts": [
         "The thermostat is set to 16 every morning by 8:01.",
-        "Nigel arrives at 8:00.",
+        "Daniel arrives at 8:00.",
         "Eleven staff now wear beanies at their desks.",
         "Someone put a lock box on the thermostat. It was opened."
       ],
       "witnesses": [
-        { "name": "Carmen Ruiz", "who": "Receptionist, sits under the vent", "saw": "You have frost on your keyboard. You saw Nigel's tie near the thermostat." },
-        { "name": "Deb from IT", "who": "Set up the lock box", "saw": "Only two people have the lock box code. You and whoever you told. You told everyone." },
-        { "name": "Graham", "who": "Nigel's boss", "saw": "Nigel told you 16 is 'the temperature of productivity'." }
+        { "name": "Bilal", "who": "Receptionist, sits under the vent", "saw": "You have frost on your keyboard. You saw Daniel's tie near the thermostat." },
+        { "name": "Carlin from IT", "who": "Set up the lock box", "saw": "Only two people have the lock box code. You and whoever you told. You told everyone." },
+        { "name": "Martin", "who": "Daniel's boss", "saw": "Daniel told you 16 is 'the temperature of productivity'." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "Nigel's search history", "note": "'how to open a thermostat lock box quickly'.", "icon": "laptop" },
-          { "title": "A beanie Nigel gave everyone for Christmas", "note": "He knew. He planned ahead.", "icon": "gift" }
+          { "title": "Daniel's search history", "note": "'how to open a thermostat lock box quickly'.", "icon": "laptop" },
+          { "title": "A beanie Daniel gave everyone for Christmas", "note": "He knew. He planned ahead.", "icon": "gift" }
         ],
         "defence": [
           { "title": "The building's air con logbook", "note": "The unit has been broken since 2019. It only does 16.", "icon": "file-text" },
-          { "title": "Nigel's doctor's note", "note": "'Runs hot.' That's the whole note.", "icon": "hospital" }
+          { "title": "Daniel's doctor's note", "note": "'Runs hot.' That's the whole note.", "icon": "hospital" }
         ]
       },
       "sentences": [ "Work a full summer week with the air con at 30 degrees" ]
@@ -501,51 +501,51 @@
       "id": "pub-trivia",
       "title": "The Pub Trivia Phone Scandal",
       "charge": "Hiding a phone in a meat pie to win pub trivia at the Kensington Arms",
-      "defendant": { "name": "Tamsin Okafor", "blurb": "34, captain of trivia team 'Quiz Khalifa', has never lost a sport round.",
+      "defendant": { "name": "Bilal", "blurb": "34, captain of trivia team 'Quiz Khalifa', has never lost a sport round.",
         "look": { "body": "#16a085", "pants": "#34495e", "skin": "#8d5524", "hat": "beanie" } },
       "facts": [
         "Quiz Khalifa won 11 weeks straight.",
-        "Tamsin orders a meat pie every week and never eats it.",
+        "Bilal orders a meat pie every week and never eats it.",
         "Last week the pie rang during the music round.",
-        "Tamsin says it was 'a very loud bubble of gravy'."
+        "Bilal says it was 'a very loud bubble of gravy'."
       ],
       "witnesses": [
-        { "name": "Phil the quizmaster", "who": "Runs trivia every Wednesday", "saw": "You heard a Nokia ringtone from inside the pie. You know that ringtone." },
-        { "name": "Bec", "who": "Captain of rival team 'Agatha Quiztie'", "saw": "You saw Tamsin whisper into her pie. More than once." },
-        { "name": "Mick", "who": "Pub chef", "saw": "Tamsin asks for her pie 'with a hollow middle'. Every week." }
+        { "name": "Declan the quizmaster", "who": "Runs trivia every Wednesday", "saw": "You heard a Nokia ringtone from inside the pie. You know that ringtone." },
+        { "name": "Dante", "who": "Captain of rival team 'Agatha Quiztie'", "saw": "You saw Bilal whisper into his pie. More than once." },
+        { "name": "Christian", "who": "Pub chef", "saw": "Bilal asks for his pie 'with a hollow middle'. Every week." }
       ],
       "evidence": {
         "prosecution": [
           { "title": "A pie with a phone-shaped hole", "note": "The phone was still in it. On 4% battery.", "icon": "smartphone" },
-          { "title": "Mick's order slip", "note": "'Tamsin: hollow pie, extra hollow.'", "icon": "receipt" }
+          { "title": "Christian's order slip", "note": "'Bilal: hollow pie, extra hollow.'", "icon": "receipt" }
         ],
         "defence": [
-          { "title": "Tamsin's library card", "note": "She's borrowed 900 books this year.", "icon": "book-open" },
+          { "title": "Bilal's library card", "note": "He's borrowed 900 books this year.", "icon": "book-open" },
           { "title": "A photo of the pie gravy bubbling", "note": "It does look a bit like a ringtone.", "icon": "camera" }
         ]
       },
-      "sentences": [ "Write and host next week's trivia night, with a sport round about her" ]
+      "sentences": [ "Write and host next week's trivia night, with a sport round about him" ]
     },
     {
       "id": "emu-taxi",
       "title": "The Emu Taxi Service",
       "charge": "Running a taxi business with an emu named Barry and no licence",
-      "defendant": { "name": "Shane Wilcox", "blurb": "38, lives near Port Augusta, insists Barry is 'basically a horse'.",
+      "defendant": { "name": "Martin", "blurb": "38, lives near Port Augusta, insists Barry is 'basically a horse'.",
         "look": { "body": "#d35400", "pants": "#5d4e37", "skin": "#e0ac69", "hat": "cowboy" } },
       "facts": [
-        "Shane charged $20 a ride, $35 after midnight.",
+        "Martin charged $20 a ride, $35 after midnight.",
         "Barry has no seat, no seatbelt and no licence.",
         "Seven customers left five-star reviews.",
         "One customer is still somewhere in the Flinders Ranges."
       ],
       "witnesses": [
-        { "name": "Ranger Kate Doyle", "who": "National parks ranger", "saw": "You saw Barry running at 50 km/h with a man holding a briefcase on his back." },
-        { "name": "Ahmed Saleh", "who": "Customer", "saw": "It was the best ride of your life. You missed your meeting. You'd do it again." },
-        { "name": "Sergeant Doherty", "who": "Highway patrol", "saw": "You pulled Barry over. Barry did not stop." }
+        { "name": "Ranger Clammy", "who": "National parks ranger", "saw": "You saw Barry running at 50 km/h with a man holding a briefcase on his back." },
+        { "name": "William", "who": "Customer", "saw": "It was the best ride of your life. You missed your meeting. You'd do it again." },
+        { "name": "Sergeant Declan", "who": "Highway patrol", "saw": "You pulled Barry over. Barry did not stop." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A business card: 'SHANE'S EMU RIDES'", "note": "Has a phone number and an emu footprint.", "icon": "badge-check" },
+          { "title": "A business card: 'MARTIN'S EMU RIDES'", "note": "Has a phone number and an emu footprint.", "icon": "badge-check" },
           { "title": "Barry's speeding fine", "note": "50 in a 40 zone. Addressed to 'The Emu'.", "icon": "receipt" }
         ],
         "defence": [
@@ -559,18 +559,18 @@
       "id": "sourdough",
       "title": "The Sourdough Starter Kidnapping",
       "charge": "Kidnapping the neighbour's 14-year-old sourdough starter, Doughlores",
-      "defendant": { "name": "Felicity Hart", "blurb": "31, makes her own kombucha, owns a lot of linen.",
+      "defendant": { "name": "Christian", "blurb": "31, makes his own kombucha, owns a lot of linen.",
         "look": { "body": "#bdc3c7", "pants": "#95a5a6", "skin": "#f5d5b8", "hat": "chef" } },
       "facts": [
         "Doughlores went missing from a kitchen windowsill on Sunday.",
-        "Felicity's bread got 'suddenly amazing' on Monday.",
+        "Christian's bread got 'suddenly amazing' on Monday.",
         "A ransom note asked for 'one jar of good honey'.",
-        "Felicity has entered the Royal Show bread contest."
+        "Christian has entered the Royal Show bread contest."
       ],
       "witnesses": [
-        { "name": "Ingrid Svensson", "who": "Doughlores' owner", "saw": "You've fed Doughlores every day since 2012. You know her smell. Felicity's kitchen smells like her." },
-        { "name": "Paulo", "who": "Felicity's flatmate", "saw": "A new jar appeared in the fridge labelled 'NOT DOUGHLORES'." },
-        { "name": "Judge Margo", "who": "Royal Show bread judge", "saw": "Felicity's entry had 'notes of windowsill and betrayal'." }
+        { "name": "Bilal", "who": "Doughlores' owner", "saw": "You've fed Doughlores every day since 2012. You know her smell. Christian's kitchen smells like her." },
+        { "name": "Carlin", "who": "Christian's flatmate", "saw": "A new jar appeared in the fridge labelled 'NOT DOUGHLORES'." },
+        { "name": "Judge Dante", "who": "Royal Show bread judge", "saw": "Christian's entry had 'notes of windowsill and betrayal'." }
       ],
       "evidence": {
         "prosecution": [
@@ -578,8 +578,8 @@
           { "title": "The ransom note", "note": "Written in flour on a baking tray.", "icon": "mail" }
         ],
         "defence": [
-          { "title": "Felicity's own starter, named Breadley", "note": "Exists. Looks a lot like Doughlores, though.", "icon": "wheat" },
-          { "title": "Felicity's honey receipt", "note": "She bought her own honey. Why ask for more?", "icon": "receipt" }
+          { "title": "Christian's own starter, named Breadley", "note": "Exists. Looks a lot like Doughlores, though.", "icon": "wheat" },
+          { "title": "Christian's honey receipt", "note": "He bought his own honey. Why ask for more?", "icon": "receipt" }
         ]
       },
       "sentences": [ "Feed Doughlores at 6 am every day for a year, and say good morning" ]
@@ -588,26 +588,26 @@
       "id": "bunnings-bed",
       "title": "The Bunnings Show Home Sleeper",
       "charge": "Living in a Bunnings display shed for six weeks and calling it 'a gap year'",
-      "defendant": { "name": "Lachlan Pryce", "blurb": "22, uni dropout, says 'it's the vibe' about everything.",
+      "defendant": { "name": "Daniel", "blurb": "22, uni dropout, says 'it's the vibe' about everything.",
         "look": { "body": "#c0392b", "pants": "#2d3a4f", "skin": "#f1c27d", "hat": "beanie" } },
       "facts": [
-        "Lachlan had a mattress, a kettle and fairy lights in the display shed.",
+        "Daniel had a mattress, a kettle and fairy lights in the display shed.",
         "Staff thought he was a very committed demo.",
         "He ate a sausage sizzle every Saturday and nothing else.",
         "He put up a 'Do Not Disturb' sign in the doorway."
       ],
       "witnesses": [
-        { "name": "Wendy Chau", "who": "Bunnings garden section staff", "saw": "You said good morning to him for six weeks. He always waved back." },
-        { "name": "Trent", "who": "Sausage sizzle volunteer", "saw": "He paid in coins. Always 32 of them." },
-        { "name": "Lachlan's landlord", "who": "Owns Lachlan's actual flat", "saw": "His rent was paid on time. You didn't know he wasn't living there." }
+        { "name": "William", "who": "Bunnings garden section staff", "saw": "You said good morning to him for six weeks. He always waved back." },
+        { "name": "Declan", "who": "Sausage sizzle volunteer", "saw": "He paid in coins. Always 32 of them." },
+        { "name": "Martin", "who": "Owns Daniel's actual flat", "saw": "His rent was paid on time. You didn't know he wasn't living there." }
       ],
       "evidence": {
         "prosecution": [
           { "title": "Fairy lights plugged into the paint mixer", "note": "The paint mixer ran all night.", "icon": "lightbulb" },
-          { "title": "Lachlan's 'Do Not Disturb' sign", "note": "Made from a Bunnings price tag.", "icon": "sticky-note" }
+          { "title": "Daniel's 'Do Not Disturb' sign", "note": "Made from a Bunnings price tag.", "icon": "sticky-note" }
         ],
         "defence": [
-          { "title": "Lachlan's flat lease", "note": "He does have a home. He just liked the shed more.", "icon": "house" },
+          { "title": "Daniel's flat lease", "note": "He does have a home. He just liked the shed more.", "icon": "house" },
           { "title": "A receipt for a $4 hose fitting", "note": "He bought something every week. Like a customer.", "icon": "receipt" }
         ]
       },
@@ -617,56 +617,56 @@
       "id": "magpie-swooping",
       "title": "The Magpie Mercenary",
       "charge": "Training a magpie to swoop only one particular neighbour",
-      "defendant": { "name": "Gwen Tasker", "blurb": "66, retired PE teacher, feeds the birds 'for scientific reasons'.",
+      "defendant": { "name": "Clammy", "blurb": "66, retired PE teacher, feeds the birds 'for scientific reasons'.",
         "look": { "body": "#2c3e50", "pants": "#ecf0f1", "skin": "#e8b98a", "hat": "bucket" } },
       "facts": [
-        "The magpie swoops Colin Blythe and nobody else, all year.",
-        "Gwen and Colin have argued about a hedge since 2009.",
-        "Gwen feeds the magpie mince every morning.",
-        "Colin now wears a salad bowl on his head."
+        "The magpie swoops Bilal and nobody else, all year.",
+        "Clammy and Bilal have argued about a hedge since 2009.",
+        "Clammy feeds the magpie mince every morning.",
+        "Bilal now wears a salad bowl on his head."
       ],
       "witnesses": [
-        { "name": "Colin Blythe", "who": "The swooped neighbour", "saw": "You get swooped at the letterbox, the bus stop and once in Coles." },
-        { "name": "Dr Fiona Nash", "who": "Bird expert from the uni", "saw": "Magpies remember faces. They can also be shown photos, in theory." },
-        { "name": "Postie Sam", "who": "Delivers the street's mail", "saw": "The magpie lands on your bike and lets you pat it. You've never been swooped." }
+        { "name": "Bilal", "who": "The swooped neighbour", "saw": "You get swooped at the letterbox, the bus stop and once in Coles." },
+        { "name": "Dr Carlin", "who": "Bird expert from the uni", "saw": "Magpies remember faces. They can also be shown photos, in theory." },
+        { "name": "Postie Dante", "who": "Delivers the street's mail", "saw": "The magpie lands on your bike and lets you pat it. You've never been swooped." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A photo of Colin, pinned to a bird feeder", "note": "Next to the mince. Very suspicious.", "icon": "image" },
-          { "title": "Gwen's whistle", "note": "Colin says a whistle blows before each swoop.", "icon": "megaphone" }
+          { "title": "A photo of Bilal, pinned to a bird feeder", "note": "Next to the mince. Very suspicious.", "icon": "image" },
+          { "title": "Clammy's whistle", "note": "Bilal says a whistle blows before each swoop.", "icon": "megaphone" }
         ],
         "defence": [
           { "title": "A note from the magpie expert", "note": "'Magpies decide for themselves, mostly.'", "icon": "file-text" },
-          { "title": "Colin's hedge, 4 metres tall", "note": "Maybe the magpie just hates the hedge.", "icon": "trees" }
+          { "title": "Bilal's hedge, 4 metres tall", "note": "Maybe the magpie just hates the hedge.", "icon": "trees" }
         ]
       },
-      "sentences": [ "Trim Colin's hedge every month for a year, under magpie watch" ]
+      "sentences": [ "Trim Bilal's hedge every month for a year, under magpie watch" ]
     },
     {
       "id": "parking-cones",
       "title": "The Traffic Cone Reservation",
-      "charge": "Putting traffic cones outside her house to save a 'permanent' street park",
-      "defendant": { "name": "Sienna Moretti", "blurb": "36, real estate agent, says 'I'll be two minutes' and means an hour.",
+      "charge": "Putting traffic cones outside his house to save a 'permanent' street park",
+      "defendant": { "name": "Dante", "blurb": "36, real estate agent, says 'I'll be two minutes' and means an hour.",
         "look": { "body": "#e91e63", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "none" } },
       "facts": [
-        "There are six orange cones outside Sienna's house.",
+        "There are six orange cones outside Dante's house.",
         "The cones say 'PROPERTY OF SA ROADS' on them.",
-        "Sienna doesn't own a car. She owns a scooter.",
-        "She charges visitors $10 to move the cones."
+        "Dante doesn't own a car. He owns a scooter.",
+        "He charges visitors $10 to move the cones."
       ],
       "witnesses": [
-        { "name": "Darren Hughes", "who": "Roadworks crew boss", "saw": "Six cones went missing from your site in March. You'd know them anywhere." },
-        { "name": "Nell", "who": "Visitor next door", "saw": "You paid Sienna $10 and got a receipt with a smiley face." },
-        { "name": "Officer Bain", "who": "Parking inspector", "saw": "You tried to fine the cones. You weren't sure who to give it to." }
+        { "name": "Daniel", "who": "Roadworks crew boss", "saw": "Six cones went missing from your site in March. You'd know them anywhere." },
+        { "name": "Martin", "who": "Visitor next door", "saw": "You paid Dante $10 and got a receipt with a smiley face." },
+        { "name": "Officer Christian", "who": "Parking inspector", "saw": "You tried to fine the cones. You weren't sure who to give it to." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "A cone with 'SIENNA' written over 'SA ROADS'", "note": "The SA ROADS is still very visible.", "icon": "flag" },
-          { "title": "Sienna's receipt book", "note": "$10 per cone move. 90 receipts.", "icon": "receipt" }
+          { "title": "A cone with 'DANTE' written over 'SA ROADS'", "note": "The SA ROADS is still very visible.", "icon": "flag" },
+          { "title": "Dante's receipt book", "note": "$10 per cone move. 90 receipts.", "icon": "receipt" }
         ],
         "defence": [
-          { "title": "Photo of the street before the cones", "note": "No parks for anyone. She was 'helping'.", "icon": "image" },
-          { "title": "A receipt for six cones from a garage sale", "note": "From 'Dazza'. Dazza can't be found.", "icon": "shopping-bag" }
+          { "title": "Photo of the street before the cones", "note": "No parks for anyone. He was 'helping'.", "icon": "image" },
+          { "title": "A receipt for six cones from a garage sale", "note": "From 'William'. William can't be found.", "icon": "shopping-bag" }
         ]
       },
       "sentences": [ "Direct traffic at the next roadworks site, in a hi-vis vest, all week" ]
@@ -675,27 +675,27 @@
       "id": "wifi-name",
       "title": "The Wi-Fi Name Feud",
       "charge": "Renaming his Wi-Fi to insult the neighbours every morning for a year",
-      "defendant": { "name": "Owen Lindqvist", "blurb": "27, works from home, has 14 routers 'for reasons'.",
+      "defendant": { "name": "William", "blurb": "27, works from home, has 14 routers 'for reasons'.",
         "look": { "body": "#3498db", "pants": "#2c3e50", "skin": "#ffdbac", "hat": "beanie" } },
       "facts": [
         "The block's Wi-Fi lists showed a new insult every morning at 6 am.",
-        "Names included 'NUMBER 4 MOWS AT DAWN' and 'GREG CAN'T PARK'.",
-        "Owen says his Wi-Fi is called 'OwenNet' and always has been.",
-        "Greg cannot, in fact, park."
+        "Names included 'NUMBER 4 MOWS AT DAWN' and 'DECLAN CAN'T PARK'.",
+        "William says his Wi-Fi is called 'OwenNet' and always has been.",
+        "Declan cannot, in fact, park."
       ],
       "witnesses": [
-        { "name": "Greg Fairweather", "who": "Neighbour, can't park", "saw": "You saw 'GREG CAN'T PARK' while trying to park. It took you nine goes." },
-        { "name": "Mei Tan", "who": "Neighbour at number 4", "saw": "You do mow at dawn. You saw the insult, then mowed harder." },
-        { "name": "A tech from Telstra", "who": "Came to fix Owen's internet", "saw": "Owen's router password was 'GregCantPark123'." }
+        { "name": "Declan", "who": "Neighbour, can't park", "saw": "You saw 'DECLAN CAN'T PARK' while trying to park. It took you nine goes." },
+        { "name": "Carlin", "who": "Neighbour at number 4", "saw": "You do mow at dawn. You saw the insult, then mowed harder." },
+        { "name": "Bilal", "who": "Telstra tech, came to fix William's internet", "saw": "William's router password was 'DeclanCantPark123'." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "Owen's router password", "note": "'GregCantPark123'. Case closed?", "icon": "lock" },
-          { "title": "A list on Owen's fridge", "note": "365 insults, one ticked off each day.", "icon": "clipboard" }
+          { "title": "William's router password", "note": "'DeclanCantPark123'. Case closed?", "icon": "lock" },
+          { "title": "A list on William's fridge", "note": "365 insults, one ticked off each day.", "icon": "clipboard" }
         ],
         "defence": [
           { "title": "A router screen showing 'OwenNet'", "note": "It really is called that. Today.", "icon": "monitor" },
-          { "title": "A video of Greg parking", "note": "Nine goes. It wasn't an insult, it was journalism.", "icon": "video" }
+          { "title": "A video of Declan parking", "note": "Nine goes. It wasn't an insult, it was journalism.", "icon": "video" }
         ]
       },
       "sentences": [ "Name his Wi-Fi 'I LOVE MY NEIGHBOURS' for a whole year" ]
@@ -704,27 +704,27 @@
       "id": "crab-race",
       "title": "The Hermit Crab Grand Prix",
       "charge": "Fixing the hermit crab races at the Henley Beach community fair",
-      "defendant": { "name": "Cormac 'Fast Hands' Doyle", "blurb": "45, has a pencil behind each ear, calls every crab 'mate'.",
+      "defendant": { "name": "Declan 'Fast Hands'", "blurb": "45, has a pencil behind each ear, calls every crab 'mate'.",
         "look": { "body": "#1abc9c", "pants": "#7f8c8d", "skin": "#f1c27d", "hat": "top" } },
       "facts": [
         "Crab number 7, 'Pinchy McGee', won all eight races.",
-        "Cormac bet $50 on Pinchy every race.",
+        "Declan bet $50 on Pinchy every race.",
         "Pinchy was later found to be a small remote-control car.",
-        "Cormac says he 'just believes in Pinchy'."
+        "Declan says he 'just believes in Pinchy'."
       ],
       "witnesses": [
-        { "name": "Fair organiser Ruth Akana", "who": "Ran the crab races", "saw": "Pinchy went in a straight line. Crabs don't go in straight lines." },
-        { "name": "Tobias, aged 9", "who": "Owned crab number 3", "saw": "Your crab was winning, then Pinchy beeped and zoomed past." },
-        { "name": "A local marine biologist", "who": "Was there for the sausages", "saw": "You watched Pinchy go up a ramp. That's not natural." }
+        { "name": "Fair organiser Christian", "who": "Ran the crab races", "saw": "Pinchy went in a straight line. Crabs don't go in straight lines." },
+        { "name": "Daniel, aged 9", "who": "Owned crab number 3", "saw": "Your crab was winning, then Pinchy beeped and zoomed past." },
+        { "name": "Martin", "who": "Marine biologist, was there for the sausages", "saw": "You watched Pinchy go up a ramp. That's not natural." }
       ],
       "evidence": {
         "prosecution": [
           { "title": "Pinchy McGee's shell, opened", "note": "Inside: two AA batteries and a tiny motor.", "icon": "battery" },
-          { "title": "A remote control in Cormac's pocket", "note": "It says 'PINCHY' on it in Texta.", "icon": "gamepad-2" }
+          { "title": "A remote control in Declan's pocket", "note": "It says 'PINCHY' on it in Texta.", "icon": "gamepad-2" }
         ],
         "defence": [
-          { "title": "Cormac's other crab, Slowpoke", "note": "A real crab. Has never won anything.", "icon": "shell" },
-          { "title": "A note from Cormac's nan", "note": "'Cormac has always loved crabs.'", "icon": "heart" }
+          { "title": "Declan's other crab, Slowpoke", "note": "A real crab. Has never won anything.", "icon": "shell" },
+          { "title": "A note from Declan's nan", "note": "'Declan has always loved crabs.'", "icon": "heart" }
         ]
       },
       "sentences": [ "Run the crab races next year, with only real, slow crabs" ]
@@ -733,26 +733,26 @@
       "id": "christmas-lights",
       "title": "The Christmas Lights Arms Race",
       "charge": "Putting up so many Christmas lights that the whole suburb's power went out",
-      "defendant": { "name": "Bev and Bruce Kettering", "blurb": "Married 40 years. Have won 'Best Lights' 12 years in a row and plan to make it 13.",
+      "defendant": { "name": "Carlin and Bilal", "blurb": "Housemates for 12 years. Have won 'Best Lights' 12 years in a row and plan to make it 13.",
         "look": { "body": "#c0392b", "pants": "#27ae60", "skin": "#f5d5b8", "hat": "top" } },
       "facts": [
-        "The Kettering house had 400,000 lights and a 6-metre inflatable koala.",
+        "Carlin and Bilal's house had 400,000 lights and a 6-metre inflatable koala.",
         "At 8:04 pm the suburb went dark.",
         "The house across the road also has a lot of lights.",
-        "Bruce says the koala 'uses hardly anything'."
+        "Bilal says the koala 'uses hardly anything'."
       ],
       "witnesses": [
-        { "name": "SA Power Networks worker Jo", "who": "Fixed the outage", "saw": "Every cable on the street led to one house. The koala's house." },
-        { "name": "Lorraine across the road", "who": "The Hollises' rival", "saw": "You had 380,000 lights. Fair and square. You heard Bruce say 'more power'." },
+        { "name": "SA Power Networks worker Dante", "who": "Fixed the outage", "saw": "Every cable on the street led to one house. The koala's house." },
+        { "name": "Clammy across the road", "who": "Carlin and Bilal's rival", "saw": "You had 380,000 lights. Fair and square. You heard Bilal say 'more power'." },
         { "name": "A bus of tourists", "who": "Came to see the lights", "saw": "You saw the koala light up, then everything went black. Best tour ever." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "The Kettering power bill", "note": "$4,800 for December. Just December.", "icon": "zap" },
-          { "title": "A photo of Bruce with 40 power boards", "note": "Daisy-chained. All of them.", "icon": "plug" }
+          { "title": "Carlin and Bilal's power bill", "note": "$4,800 for December. Just December.", "icon": "zap" },
+          { "title": "A photo of Bilal with 40 power boards", "note": "Daisy-chained. All of them.", "icon": "plug" }
         ],
         "defence": [
-          { "title": "Lorraine's own power bill", "note": "$4,600. She's not innocent either.", "icon": "receipt" },
+          { "title": "Clammy's own power bill", "note": "$4,600. He's not innocent either.", "icon": "receipt" },
           { "title": "A certificate: 'Best Lights 2025'", "note": "Just shows they're good at this.", "icon": "award" }
         ]
       },
@@ -762,56 +762,56 @@
       "id": "footy-tipping",
       "title": "The Footy Tipping Time Machine",
       "charge": "Changing his footy tips after the games were played, for a whole season",
-      "defendant": { "name": "Darryl Simkins", "blurb": "50, runs the office footy tipping, has 'Commissioner' on his mug.",
+      "defendant": { "name": "Bilal", "blurb": "50, runs the office footy tipping, has 'Commissioner' on his mug.",
         "look": { "body": "#2980b9", "pants": "#ecf0f1", "skin": "#e0ac69", "hat": "cap" } },
       "facts": [
-        "Darryl tipped 207 out of 207 games correctly.",
-        "Darryl is the only one with admin access to the tipping sheet.",
+        "Bilal tipped 207 out of 207 games correctly.",
+        "Bilal is the only one with admin access to the tipping sheet.",
         "The prize is $600 and a meat tray.",
-        "Darryl says he 'just knows footy'."
+        "Bilal says he 'just knows footy'."
       ],
       "witnesses": [
-        { "name": "Natalie Brooks", "who": "Came second in the tipping", "saw": "You saw Darryl editing the sheet on Monday morning with his screen turned away." },
-        { "name": "Kev from accounts", "who": "Came last", "saw": "Darryl tipped a draw. There was a draw. Nobody tips a draw." },
+        { "name": "Martin", "who": "Came second in the tipping", "saw": "You saw Bilal editing the sheet on Monday morning with his screen turned away." },
+        { "name": "Clammy from accounts", "who": "Came last", "saw": "Bilal tipped a draw. There was a draw. Nobody tips a draw." },
         { "name": "The office printer", "who": "Played by a witness player", "saw": "You printed the tips on Friday. They don't match Monday's sheet." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "The sheet's edit history", "note": "'Darryl edited this, Monday 7:12 am.' Every week.", "icon": "file-text" },
-          { "title": "Friday's printed tips", "note": "Darryl got 4 right that week. Not 9.", "icon": "clipboard" }
+          { "title": "The sheet's edit history", "note": "'Bilal edited this, Monday 7:12 am.' Every week.", "icon": "file-text" },
+          { "title": "Friday's printed tips", "note": "Bilal got 4 right that week. Not 9.", "icon": "clipboard" }
         ],
         "defence": [
-          { "title": "Darryl's footy knowledge quiz", "note": "He did get 100%. He really does know footy.", "icon": "medal" },
+          { "title": "Bilal's footy knowledge quiz", "note": "He did get 100%. He really does know footy.", "icon": "medal" },
           { "title": "A note on the sheet: 'fixing typos'", "note": "There were a lot of typos.", "icon": "pencil" }
         ]
       },
-      "sentences": [ "Give the $600 and the meat tray to Kev, who came last" ]
+      "sentences": [ "Give the $600 and the meat tray to Clammy, who came last" ]
     },
     {
       "id": "library-book",
       "title": "The 31-Year Overdue Library Book",
       "charge": "Keeping a library copy of 'Fishing in South Australia' for 31 years",
-      "defendant": { "name": "Maureen Pocock", "blurb": "80, president of the bowls club, says she 'meant to bring it back on Tuesday'.",
+      "defendant": { "name": "Carlin", "blurb": "80, president of the bowls club, says he 'meant to bring it back on Tuesday'.",
         "look": { "body": "#9b59b6", "pants": "#bdc3c7", "skin": "#f5d5b8", "hat": "bucket" } },
       "facts": [
         "The book was due back on 3 March 1995.",
         "The fine is now $4,103.20.",
         "The book is covered in fish scales and margin notes.",
-        "Maureen doesn't fish."
+        "Carlin doesn't fish."
       ],
       "witnesses": [
-        { "name": "Glenys Ward", "who": "Head librarian", "saw": "You've sent 1,612 overdue letters. All were returned 'opened, read, ignored'." },
-        { "name": "Maureen's grandson Kai", "who": "Found the book", "saw": "It was propping up the TV cabinet. The TV is from 1995 too." },
-        { "name": "Old Ron", "who": "Maureen's late husband's fishing mate", "saw": "Maureen used to read it out loud to Ron, to annoy him." }
+        { "name": "William", "who": "Head librarian", "saw": "You've sent 1,612 overdue letters. All were returned 'opened, read, ignored'." },
+        { "name": "Dante", "who": "Carlin's grandson, found the book", "saw": "It was propping up the TV cabinet. The TV is from 1995 too." },
+        { "name": "Old Declan", "who": "Carlin's late grandad's fishing mate", "saw": "Carlin used to read it out loud to Declan, to annoy him." }
       ],
       "evidence": {
         "prosecution": [
           { "title": "1,612 overdue letters", "note": "All opened. Some have tea rings.", "icon": "mail" },
-          { "title": "The book, with fish scales on it", "note": "Maureen says she 'doesn't fish'.", "icon": "fish" }
+          { "title": "The book, with fish scales on it", "note": "Carlin says he 'doesn't fish'.", "icon": "fish" }
         ],
         "defence": [
           { "title": "A receipt from 1995: 'book return box'", "note": "The box was broken that week. Maybe?", "icon": "receipt" },
-          { "title": "Margin notes in Maureen's writing", "note": "'Ron is wrong about the bait.' A lot of them.", "icon": "notebook-pen" }
+          { "title": "Margin notes in Carlin's writing", "note": "'Declan is wrong about the bait.' A lot of them.", "icon": "notebook-pen" }
         ]
       },
       "sentences": [ "Read 'Fishing in South Australia' out loud at the library, cover to cover" ]
@@ -820,26 +820,26 @@
       "id": "ute-sticker",
       "title": "The Sticker Graffiti Spree",
       "charge": "Covering every ute at the footy club car park in 'I LOVE MY MUM' stickers",
-      "defendant": { "name": "Jaxon Briggs", "blurb": "17, says he was 'just doing a nice thing for mums'.",
+      "defendant": { "name": "Christian", "blurb": "17, says he was 'just doing a nice thing for mums'.",
         "look": { "body": "#f39c12", "pants": "#2c3e50", "skin": "#c68642", "hat": "cap" } },
       "facts": [
         "Thirty-one utes were stickered during the Saturday game.",
-        "Jaxon bought 2,000 stickers online a week before.",
+        "Christian bought 2,000 stickers online a week before.",
         "Every sticker was put on dead straight.",
-        "Jaxon's mum says she is 'very touched, actually'."
+        "Christian's mum says she is 'very touched, actually'."
       ],
       "witnesses": [
-        { "name": "Coach Barry Teo", "who": "Under-18s coach", "saw": "Jaxon was meant to be on the bench. The bench was empty for a whole quarter." },
-        { "name": "Dale", "who": "Owner of a stickered ute", "saw": "You love your mum. But not on your ute. Not 40 times." },
-        { "name": "Mrs Briggs", "who": "Jaxon's mum", "saw": "Jaxon came home with sticky fingers and gave you a hug for no reason." }
+        { "name": "Coach Daniel", "who": "Under-18s coach", "saw": "Christian was meant to be on the bench. The bench was empty for a whole quarter." },
+        { "name": "Bilal", "who": "Owner of a stickered ute", "saw": "You love your mum. But not on your ute. Not 40 times." },
+        { "name": "Christian's mum", "who": "Christian's mum", "saw": "Christian came home with sticky fingers and gave you a hug for no reason." }
       ],
       "evidence": {
         "prosecution": [
-          { "title": "An online order for 2,000 stickers", "note": "Delivered to Jaxon. Paid with his mum's card.", "icon": "credit-card" },
+          { "title": "An online order for 2,000 stickers", "note": "Delivered to Christian. Paid with his mum's card.", "icon": "credit-card" },
           { "title": "A sticker on the coach's whistle", "note": "Even the whistle loves his mum.", "icon": "megaphone" }
         ],
         "defence": [
-          { "title": "A heartfelt card from Mrs Briggs", "note": "'Best son in the world.' Underlined twice.", "icon": "heart" },
+          { "title": "A heartfelt card from Christian's mum", "note": "'Best son in the world.' Underlined twice.", "icon": "heart" },
           { "title": "A photo of the stickers, all dead straight", "note": "Say what you like, the work is neat.", "icon": "camera" }
         ]
       },
@@ -849,18 +849,18 @@
       "id": "hills-hoist",
       "title": "The Hills Hoist Launch",
       "charge": "Using a Hills Hoist as a carnival ride and charging the street's kids $2 a spin",
-      "defendant": { "name": "Wayne Pilkington", "blurb": "52, bought a go-kart for his 50th, calls his backyard 'the venue'.",
+      "defendant": { "name": "Dante", "blurb": "52, bought a go-kart for his 50th, calls his backyard 'the venue'.",
         "look": { "body": "#e74c3c", "pants": "#34495e", "skin": "#e8b98a", "hat": "hardhat" } },
       "facts": [
-        "Wayne fitted a lawn mower engine to his Hills Hoist.",
+        "Dante fitted a lawn mower engine to his Hills Hoist.",
         "Kids paid $2 to hang off it and spin.",
         "The hoist reached an estimated 60 km/h.",
         "A pair of undies landed three streets away."
       ],
       "witnesses": [
-        { "name": "Narelle Fox", "who": "Mum of two riders", "saw": "Your kids came home dizzy, delighted and $4 poorer. They want to go again." },
-        { "name": "Mr Abernethy", "who": "Lives three streets away", "saw": "A pair of undies landed in your pool. They had 'WAYNE' written in them." },
-        { "name": "Council inspector Rhys", "who": "Came about a noise complaint", "saw": "Wayne told you it was 'a drying cycle'. It was loud for a drying cycle." }
+        { "name": "Declan", "who": "Dad of two riders", "saw": "Your kids came home dizzy, delighted and $4 poorer. They want to go again." },
+        { "name": "Clammy", "who": "Lives three streets away", "saw": "A pair of undies landed in your pool. They had 'DANTE' written in them." },
+        { "name": "Council inspector William", "who": "Came about a noise complaint", "saw": "Dante told you it was 'a drying cycle'. It was loud for a drying cycle." }
       ],
       "evidence": {
         "prosecution": [
@@ -868,11 +868,533 @@
           { "title": "A lawn mower engine bolted to the pole", "note": "Still warm. Still smells of two-stroke.", "icon": "wrench" }
         ],
         "defence": [
-          { "title": "A permission slip for every rider", "note": "Signed by every parent. Wayne is thorough.", "icon": "clipboard" },
-          { "title": "A helmet for every kid", "note": "Wayne bought 20. Safety first, apparently.", "icon": "hard-hat" }
+          { "title": "A permission slip for every rider", "note": "Signed by every parent. Dante is thorough.", "icon": "clipboard" },
+          { "title": "A helmet for every kid", "note": "Dante bought 20. Safety first, apparently.", "icon": "hard-hat" }
         ]
       },
       "sentences": [ "Hang out the whole street's washing, by hand, with the engine off" ]
+    },
+    {
+      "id": "sausage-sizzle",
+      "title": "The Sausage Sizzle Onion Scandal",
+      "charge": "Putting the onions UNDER the sausage at the school sausage sizzle, against a direct ruling from the P&C",
+      "defendant": { "name": "Martin", "blurb": "Has strong views on bread. Owns a novelty apron that says 'GRILL SERGEANT'.",
+        "look": { "body": "#d35400", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "cap" } },
+      "facts": [
+        "The P&C voted 9 to 1 for onions on top.",
+        "Martin was the 1.",
+        "Every sausage on Saturday had the onions underneath.",
+        "Sales went up 30%."
+      ],
+      "witnesses": [
+        { "name": "Clammy", "who": "P&C president", "saw": "You saw Martin whisper 'onions under' to every volunteer, like a secret password." },
+        { "name": "William, aged 9", "who": "Bought four sausages", "saw": "You liked it. The onions didn't fall out. You're scared to say so." },
+        { "name": "Declan", "who": "Ran the drinks table", "saw": "You heard Martin shout 'THE ONIONS ARE A FOUNDATION, CLAMMY'." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The P&C minutes, 'onions on top' underlined twice", "note": "Signed by nine people and a stamp.", "icon": "file-text" },
+          { "title": "A laminated card: 'ONIONS UNDER. TRUST ME.'", "note": "Found taped inside the gazebo.", "icon": "sticky-note" }
+        ],
+        "defence": [
+          { "title": "A sales graph going straight up", "note": "Hand-drawn. In texta. But still.", "icon": "scale" },
+          { "title": "Zero dropped onions on the footpath", "note": "Photographed by the groundskeeper, who wept.", "icon": "camera" }
+        ]
+      },
+      "sentences": [ "Cook 500 sausages the committee's way, in silence" ]
+    },
+    {
+      "id": "mower-race",
+      "title": "The Ride-On Mower Grand Prix",
+      "charge": "Racing ride-on mowers down the main street of Strathalbyn at 2 am with no lights",
+      "defendant": { "name": "Clammy", "blurb": "Has never once mowed his own lawn with the mower he races.",
+        "look": { "body": "#27ae60", "pants": "#34495e", "skin": "#e8b98a", "hat": "cap" } },
+      "facts": [
+        "Four ride-on mowers were seen on the main street at 2 am.",
+        "One had flames painted on it.",
+        "Police clocked one at 31 km/h.",
+        "Every nature strip on the route is now perfectly striped."
+      ],
+      "witnesses": [
+        { "name": "Sergeant Christian", "who": "Local police", "saw": "You pulled Clammy over. He asked if you wanted 'a lap'." },
+        { "name": "Old Bilal", "who": "Lives on the main street", "saw": "You woke up to a freshly mowed nature strip. Best it has ever looked." },
+        { "name": "Carlin", "who": "Night shift at the servo", "saw": "Clammy bought eight energy drinks and a chequered flag at 1:45 am." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A chequered flag with grass clippings on it", "note": "Still damp with dew.", "icon": "flag" },
+          { "title": "A trophy: 'STRATH 500 CHAMPION'", "note": "Engraved with tonight's date. In advance.", "icon": "trophy" }
+        ],
+        "defence": [
+          { "title": "Twelve thank-you notes from residents", "note": "For the free mowing. All twelve are sincere.", "icon": "mail" },
+          { "title": "A mower speedo that tops out at 15", "note": "Clammy says the police radar was 'hopeful'.", "icon": "clock" }
+        ]
+      },
+      "sentences": [ "Mow every lawn in Strathalbyn at walking pace, in daylight" ]
+    },
+    {
+      "id": "fake-accent",
+      "title": "The Holiday Accent",
+      "charge": "Coming back from two weeks in London with a British accent and refusing to drop it for eight months",
+      "defendant": { "name": "William", "blurb": "Now says 'cheerio' and calls the servo 'the petrol station'.",
+        "look": { "body": "#8e44ad", "pants": "#2c3e50", "skin": "#f5d0b0", "hat": "top" } },
+      "facts": [
+        "William was in London for 14 days.",
+        "He has had the accent for 8 months.",
+        "He called a Kmart worker 'guv'nor'.",
+        "His mum says he 'never sounded like that before'."
+      ],
+      "witnesses": [
+        { "name": "Dante", "who": "Picked him up from the airport", "saw": "He said 'hello old chap' at arrivals and you nearly drove into a pole." },
+        { "name": "Daniel", "who": "William's co-worker", "saw": "The accent slips when he stubs his toe. You've heard him say 'struth'." },
+        { "name": "Professor Martin", "who": "Teaches languages at TAFE", "saw": "You've studied the accent. It comes from no real place on Earth." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A recording of William stubbing his toe", "note": "Pure Adelaide. 100% local.", "icon": "mic" },
+          { "title": "A plane ticket: London, 14 days", "note": "Fourteen days. Not fourteen years.", "icon": "plane" }
+        ],
+        "defence": [
+          { "title": "A London Underground keyring", "note": "He says he 'absorbed the culture'.", "icon": "key" },
+          { "title": "A tea cup with his pinky print on it", "note": "Forensics confirm the pinky was out.", "icon": "coffee" }
+        ]
+      },
+      "sentences": [ "Say 'G'day mate, how's it going' to 100 strangers, convincingly" ]
+    },
+    {
+      "id": "op-shop",
+      "title": "The Op Shop Price Tag Swap",
+      "charge": "Swapping price tags at the op shop so a leather jacket cost 50 cents",
+      "defendant": { "name": "Declan", "blurb": "Volunteers at the op shop on Tuesdays. Now owns the best leather jacket in Port Adelaide.",
+        "look": { "body": "#2c3e50", "pants": "#7f8c8d", "skin": "#f1c27d", "hat": "none" } },
+      "facts": [
+        "A leather jacket was priced at 50 cents.",
+        "Declan bought it at 9:01 am, one minute after opening.",
+        "Declan does the pricing on Tuesdays.",
+        "A teaspoon in the same shop was priced at $90."
+      ],
+      "witnesses": [
+        { "name": "Clammy", "who": "Op shop manager", "saw": "You noticed the teaspoon first. Nobody has ever paid $90 for a teaspoon." },
+        { "name": "Christian", "who": "The other volunteer", "saw": "Declan told you on Monday he 'had his eye on something'." },
+        { "name": "Bilal", "who": "Customer", "saw": "You wanted that jacket. Declan beat you to the counter at a full sprint." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The $90 teaspoon", "note": "Plain. Slightly bent. Clearly a decoy.", "icon": "utensils" },
+          { "title": "Declan's pricing gun, set to 0.50", "note": "The only setting it has been on all week.", "icon": "receipt" }
+        ],
+        "defence": [
+          { "title": "A sign: 'ALL PRICES FINAL'", "note": "Written by the manager himself.", "icon": "flag" },
+          { "title": "Declan's volunteer badge", "note": "He has given 400 hours. Surely that's worth a jacket.", "icon": "badge-check" }
+        ]
+      },
+      "sentences": [ "Price every item in the op shop again, fairly, with the manager watching" ]
+    },
+    {
+      "id": "speed-bump",
+      "title": "The Homemade Speed Bump",
+      "charge": "Building a speed bump out of 600 stubby holders and concrete across a public road",
+      "defendant": { "name": "Christian", "blurb": "Walks the street every morning with a clipboard and a hi-vis vest nobody gave him.",
+        "look": { "body": "#16a085", "pants": "#2c3e50", "skin": "#e8b98a", "hat": "hardhat" } },
+      "facts": [
+        "A speed bump appeared overnight on Wattle Street.",
+        "It is made of concrete and 600 stubby holders.",
+        "Cars now go past at walking pace.",
+        "Christian's clipboard says 'PHASE ONE'."
+      ],
+      "witnesses": [
+        { "name": "Councillor Carlin", "who": "Roads committee", "saw": "You never approved a speed bump. Certainly not a decorated one." },
+        { "name": "Dante", "who": "Drives a lowered car", "saw": "You lost your exhaust on it. You're still angry." },
+        { "name": "Daniel", "who": "Lives on Wattle Street", "saw": "Your little brother can play cricket in the street for the first time. You think it's beautiful." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A clipboard: 'PHASE TWO: ROUNDABOUT'", "note": "With a drawing of a fountain.", "icon": "clipboard" },
+          { "title": "A cement mixer in Christian's driveway", "note": "Still turning. Nobody knows how to stop it.", "icon": "drill" }
+        ],
+        "defence": [
+          { "title": "A petition with 43 street signatures", "note": "All asking for the bump to stay.", "icon": "notebook-pen" },
+          { "title": "A spirit level, perfectly flat on top", "note": "Christian built it to engineering standards.", "icon": "ruler" }
+        ]
+      },
+      "sentences": [ "Remove every stubby holder by hand and return each one to its owner" ]
+    },
+    {
+      "id": "cat-dinners",
+      "title": "The Cat With Five Families",
+      "charge": "Letting his cat eat dinner at five houses on the street and claiming it was 'starving'",
+      "defendant": { "name": "Bilal", "blurb": "Owns a ginger cat called Sir Pounce, who now weighs 11 kg.",
+        "look": { "body": "#e67e22", "pants": "#34495e", "skin": "#f5d0b0", "hat": "beanie" } },
+      "facts": [
+        "Sir Pounce weighs 11 kg.",
+        "Five houses say they feed him dinner every night.",
+        "Bilal wrote 'PLEASE FEED ME' on his collar.",
+        "Bilal also feeds him dinner."
+      ],
+      "witnesses": [
+        { "name": "Martin", "who": "Neighbour at number 4", "saw": "You thought he was a stray. You bought him a little bed. He has a little bed at every house." },
+        { "name": "Dr William", "who": "Local vet", "saw": "Sir Pounce is the roundest cat you have ever weighed. He purrs on the scales." },
+        { "name": "Clammy", "who": "Bilal's housemate", "saw": "Bilal sells the spare cat food on Gumtree." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The collar: 'PLEASE FEED ME, I AM FORGOTTEN'", "note": "Handwriting matches Bilal's shopping list.", "icon": "paw-print" },
+          { "title": "A Gumtree ad: 'Cat food, barely used, bulk'", "note": "Posted from Bilal's phone.", "icon": "smartphone" }
+        ],
+        "defence": [
+          { "title": "A photo of Sir Pounce looking very sad", "note": "Bilal says this is 'his normal face'.", "icon": "camera" },
+          { "title": "A cat can't be charged with fraud", "note": "The defence will be making this point a lot.", "icon": "cat" }
+        ]
+      },
+      "sentences": [ "Take Sir Pounce for a walk every day until he is a normal cat size" ]
+    },
+    {
+      "id": "street-library",
+      "title": "The Street Library Takeover",
+      "charge": "Filling the street's little free library with 200 copies of his own self-published novel",
+      "defendant": { "name": "Carlin", "blurb": "Author of 'The Wind Over Murray Bridge', a 900-page novel nobody has finished.",
+        "look": { "body": "#5d6d7e", "pants": "#2c3e50", "skin": "#e8b98a", "hat": "top" } },
+      "facts": [
+        "The street library held 40 books on Monday.",
+        "By Tuesday it held 200 copies of one book.",
+        "The other 40 books were found in Carlin's recycling bin.",
+        "The novel has one review: one star, signed 'Carlin's mum'."
+      ],
+      "witnesses": [
+        { "name": "Declan", "who": "Built the street library", "saw": "You built it out of an old letterbox. You did not build it for this." },
+        { "name": "Christian", "who": "Reads everything", "saw": "You read the first chapter. It is 120 pages about wind." },
+        { "name": "Carlin's mum", "who": "Wrote the one-star review", "saw": "You gave it one star because Carlin forgot your birthday. You quite liked chapter 9." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Forty books in a recycling bin", "note": "Including a much-loved cookbook.", "icon": "trash-2" },
+          { "title": "A sticker on every copy: 'A MASTERPIECE (Carlin)'", "note": "Carlin reviewed his own book 200 times.", "icon": "sticky-note" }
+        ],
+        "defence": [
+          { "title": "A thank-you note: 'Great doorstop!'", "note": "Carlin says a review is a review.", "icon": "mail" },
+          { "title": "A library card in Carlin's name", "note": "He believes in libraries. Deeply.", "icon": "credit-card" }
+        ]
+      },
+      "sentences": [ "Read every other book in the street library and give each a kind review" ]
+    },
+    {
+      "id": "pie-ringer",
+      "title": "The Pie Eating Contest Ringer",
+      "charge": "Bringing in a professional eater from Melbourne to win the Gawler pie eating contest",
+      "defendant": { "name": "Dante", "blurb": "Runs the bakery that sponsors the contest. Has never lost a bet.",
+        "look": { "body": "#c0392b", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "chef" } },
+      "facts": [
+        "The winner ate 14 pies in 10 minutes.",
+        "The winner said he was 'Dante's cousin, Kev'.",
+        "Kev has a Melbourne accent and a sponsorship deal.",
+        "Dante bet $500 on Kev at the pub."
+      ],
+      "witnesses": [
+        { "name": "Pastor Bilal", "who": "Contest judge", "saw": "You counted every pie. Kev didn't chew. You found it upsetting." },
+        { "name": "Daniel", "who": "Came second, 9 pies", "saw": "You trained for six months. Kev arrived in a hired limo." },
+        { "name": "Martin", "who": "Held the bets at the pub", "saw": "Dante put $500 on 'the cousin' before anyone knew who the cousin was." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "An eating league card: 'KEV THE VACUUM'", "note": "Ranked number 3 in Victoria.", "icon": "badge-check" },
+          { "title": "A betting slip: $500 on 'the cousin'", "note": "Dated the day BEFORE the contest.", "icon": "receipt" }
+        ],
+        "defence": [
+          { "title": "A family tree with Kev drawn on in pen", "note": "The ink is very fresh.", "icon": "file-text" },
+          { "title": "Contest rules that say nothing about cousins", "note": "Or Melbourne. Or limousines.", "icon": "clipboard" }
+        ]
+      },
+      "sentences": [ "Bake every contestant a pie a week until next year's contest", "Hand the $500 to Daniel's training fund" ]
+    },
+    {
+      "id": "leaf-blower",
+      "title": "The 6 am Leaf Blower",
+      "charge": "Leaf-blowing the same single leaf up and down the street at 6 am every Sunday for a year",
+      "defendant": { "name": "Daniel", "blurb": "Owns four leaf blowers, one for each season. Calls them 'the lads'.",
+        "look": { "body": "#2980b9", "pants": "#2c3e50", "skin": "#e8b98a", "hat": "bucket" } },
+      "facts": [
+        "The street was woken at 6:00 am on 52 Sundays in a row.",
+        "Each time, Daniel was blowing one leaf.",
+        "Witnesses say it was the same leaf.",
+        "The leaf has been laminated."
+      ],
+      "witnesses": [
+        { "name": "Clammy", "who": "Neighbour, works night shift", "saw": "You've had four hours' sleep on Sundays for a year. You know that leaf personally." },
+        { "name": "William", "who": "Owns the gum tree the leaf fell from", "saw": "You offered to cut the tree down. Daniel said 'don't you dare'." },
+        { "name": "Carlin", "who": "Street WhatsApp group admin", "saw": "Daniel posts 'morning lads' with a leaf emoji at 5:59 am. Every Sunday." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The laminated leaf", "note": "Name tag on the back: 'GERALD'.", "icon": "leaf" },
+          { "title": "A noise meter reading from the street", "note": "98 decibels. At 6:01 am. On a Sunday.", "icon": "megaphone" }
+        ],
+        "defence": [
+          { "title": "A council flyer: 'Keep your street tidy'", "note": "Daniel says he was only following orders.", "icon": "newspaper" },
+          { "title": "The cleanest street in Adelaide (photo)", "note": "Not a leaf on it. Except Gerald.", "icon": "camera" }
+        ]
+      },
+      "sentences": [ "Rake the whole suburb by hand, quietly, after 10 am", "Release Gerald into the wild" ]
+    },
+    {
+      "id": "gym-mirror",
+      "title": "The Gym Mirror Occupation",
+      "charge": "Taking 3,000 selfies in front of the only full-length mirror at the gym and never lifting a single weight",
+      "defendant": { "name": "Martin", "blurb": "Gym member for two years. Owns 40 singlets. Has never broken a sweat on purpose.",
+        "look": { "body": "#f1c40f", "pants": "#2c3e50", "skin": "#f5d0b0", "hat": "cap" } },
+      "facts": [
+        "The gym has one full-length mirror.",
+        "Martin stood in front of it for 3 hours a day.",
+        "He has posted 3,000 'gym progress' photos.",
+        "The gym's logbook shows zero weights touched."
+      ],
+      "witnesses": [
+        { "name": "Bilal", "who": "Personal trainer", "saw": "You offered Martin a free session. He asked if you could hold the phone." },
+        { "name": "Dante", "who": "Waited for the mirror", "saw": "You waited 40 minutes to check your squat form. Martin said 'one more angle'." },
+        { "name": "Christian", "who": "Cleans the gym", "saw": "There is a perfect Martin-shaped smudge on the mirror. It never comes off." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "3,000 photos, all in one spot", "note": "The same mirror. The same pose. Different singlets.", "icon": "image" },
+          { "title": "Martin's gym card scans", "note": "In at 6 pm, out at 9 pm. Treadmill never turned on.", "icon": "credit-card" }
+        ],
+        "defence": [
+          { "title": "A protein shake receipt", "note": "He does drink the shakes. Religiously.", "icon": "receipt" },
+          { "title": "A note from Martin's physio", "note": "'Advised not to lift anything heavier than a phone.'", "icon": "file-text" }
+        ]
+      },
+      "sentences": [ "Do one push-up for every selfie, filmed only from behind" ]
+    },
+    {
+      "id": "parking-spot",
+      "title": "The Boxing Day Car Park Hover",
+      "charge": "Following a stranger to their car at Westfield for 45 minutes to steal a parking spot on Boxing Day",
+      "defendant": { "name": "Clammy", "blurb": "Drives a Corolla called 'The Shark'. Has a Boxing Day plan written on butcher's paper.",
+        "look": { "body": "#34495e", "pants": "#2c3e50", "skin": "#e8b98a", "hat": "beanie" } },
+      "facts": [
+        "It was Boxing Day at Westfield Marion.",
+        "Clammy followed one shopper, at walking pace, for 45 minutes.",
+        "The shopper was only putting bags in his car and walking back in.",
+        "Clammy's hazard lights were on the whole time."
+      ],
+      "witnesses": [
+        { "name": "William", "who": "The shopper being followed", "saw": "You made five trips to the car. Every time, a Corolla was behind you, blinking." },
+        { "name": "Declan", "who": "Car park security", "saw": "You watched from the CCTV room. You got popcorn." },
+        { "name": "Daniel", "who": "Was in the queue behind Clammy", "saw": "You were behind him in the car park for 45 minutes. You have missed every sale." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Clammy's Boxing Day plan", "note": "Step 1: 'FIND A WALKER'. Step 2: 'NEVER LET THEM GO'.", "icon": "clipboard" },
+          { "title": "CCTV of a Corolla at 3 km/h", "note": "Hazards on. Indicator on. Both, somehow.", "icon": "cctv" }
+        ],
+        "defence": [
+          { "title": "A sign: 'Park anywhere, it's Christmas'", "note": "Found on the car park wall. Clammy took it to heart.", "icon": "flag" },
+          { "title": "Clammy's shopping list", "note": "One item: a single phone charger. Hardly greedy.", "icon": "shopping-bag" }
+        ]
+      },
+      "sentences": [ "Park in the furthest spot of every shopping centre for a year" ]
+    },
+    {
+      "id": "bbq-tongs",
+      "title": "The Tongs Incident",
+      "charge": "Clicking the barbecue tongs at every guest who came near the barbie, at his own housewarming",
+      "defendant": { "name": "William", "blurb": "Bought a $2,000 barbecue before he bought a couch.",
+        "look": { "body": "#7f8c8d", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "chef" } },
+      "facts": [
+        "Guests were not allowed within three metres of the barbecue.",
+        "William clicked the tongs 1,400 times in one afternoon.",
+        "The sausages were served at 9:30 pm.",
+        "Several were black on one side and raw on the other."
+      ],
+      "witnesses": [
+        { "name": "Christian", "who": "Housewarming guest", "saw": "You offered to turn one sausage. William clicked the tongs at you like a crab." },
+        { "name": "Carlin", "who": "Brought a salad", "saw": "Your salad was the only food served before 9 pm. People cried." },
+        { "name": "Martin", "who": "Lives next door", "saw": "You heard 'BACK OFF, IT'S MY BARBIE' over the fence. Several times." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A tape line on the patio: 'TONG ZONE'", "note": "Three metres from the barbie. Exactly.", "icon": "ruler" },
+          { "title": "A sausage, half black, half raw", "note": "Labelled 'Exhibit Snag'.", "icon": "drumstick" }
+        ],
+        "defence": [
+          { "title": "William's barbecue certificate", "note": "From a two-hour online course. He passed.", "icon": "award" },
+          { "title": "The guest book", "note": "'Great party!' Written by William's mum.", "icon": "notebook-pen" }
+        ]
+      },
+      "sentences": [ "Hand over the tongs at every barbie for a year and only make salads" ]
+    },
+    {
+      "id": "dog-name",
+      "title": "The Dog Name Deception",
+      "charge": "Telling the whole dog park his dog was called 'Ferrari' when it is actually called 'Kevin'",
+      "defendant": { "name": "Declan", "blurb": "Goes to the dog park twice a day. Talks about his dog like a footy player.",
+        "look": { "body": "#16a085", "pants": "#34495e", "skin": "#f5d0b0", "hat": "bucket" } },
+      "facts": [
+        "The dog park has known the dog as 'Ferrari' for two years.",
+        "The council registration says 'KEVIN'.",
+        "The dog only comes when you say 'Kevin'.",
+        "Ferrari/Kevin is a very small dog."
+      ],
+      "witnesses": [
+        { "name": "Bilal", "who": "Dog park regular", "saw": "You yelled 'FERRARI' for an hour when he got out. He did not come back until Declan said 'Kevin'." },
+        { "name": "Dante", "who": "Council dog registration officer", "saw": "The form says KEVIN in capitals, underlined, with a little heart." },
+        { "name": "Clammy", "who": "Owns a dog called Lamborghini", "saw": "You only named your dog Lamborghini to keep up. You feel betrayed." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "The council registration form", "note": "Name: KEVIN. Breed: 'small but fast'.", "icon": "file-text" },
+          { "title": "A video of the dog ignoring 'Ferrari'", "note": "For a full four minutes.", "icon": "video" }
+        ],
+        "defence": [
+          { "title": "A Ferrari collar, custom-made", "note": "Declan says the dog 'identifies as Ferrari'.", "icon": "dog" },
+          { "title": "A stopwatch record", "note": "The dog really is very fast. For his size.", "icon": "watch" }
+        ]
+      },
+      "sentences": [ "Shout 'KEVIN' across the dog park every day for a month, proudly" ]
+    },
+    {
+      "id": "spoiler",
+      "title": "The Season Finale Spoiler",
+      "charge": "Shouting the ending of a TV show's final season across a crowded pub while three friends still had one episode left",
+      "defendant": { "name": "Christian", "blurb": "Watched the whole season in one night. Has 'no self control' written on his phone case.",
+        "look": { "body": "#9b59b6", "pants": "#2c3e50", "skin": "#e8b98a", "hat": "none" } },
+      "facts": [
+        "Three friends had said 'no spoilers' in the group chat 40 times.",
+        "Christian had finished the season at 4 am.",
+        "At the pub, he stood on a chair.",
+        "He said 'I'm not saying anything' and then said everything."
+      ],
+      "witnesses": [
+        { "name": "Daniel", "who": "Had one episode left", "saw": "You had the snacks ready. You had blocked out Sunday. It is ruined." },
+        { "name": "William", "who": "Pub manager", "saw": "You heard a man yell 'THE DOG WAS THE KING THE WHOLE TIME'. Most of the pub hadn't seen it either." },
+        { "name": "Martin", "who": "Christian's mate", "saw": "Christian told you on the way in, 'I'm going to be so good tonight.'" }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Group chat: 40 'NO SPOILERS' messages", "note": "Christian reacted to every single one with a thumbs up.", "icon": "message-square" },
+          { "title": "The chair he stood on", "note": "It has his footprints. And a beer ring.", "icon": "armchair" }
+        ],
+        "defence": [
+          { "title": "A note: 'I said it quietly'", "note": "The pub's noise meter disagrees.", "icon": "sticky-note" },
+          { "title": "Christian's apology video", "note": "Contains three more spoilers for the next season.", "icon": "video" }
+        ]
+      },
+      "sentences": [ "Watch every show the group picks for a year, last, and say nothing" ]
+    },
+    {
+      "id": "trampoline",
+      "title": "The Trampoline Hijack",
+      "charge": "Moving the neighbours' trampoline into his own backyard 'while they were on holiday' and charging the street $5 a bounce",
+      "defendant": { "name": "Bilal", "blurb": "Thinks of every neighbour's backyard as 'shared space'.",
+        "look": { "body": "#e74c3c", "pants": "#34495e", "skin": "#f5d0b0", "hat": "cap" } },
+      "facts": [
+        "The neighbours went to Victor Harbor for a week.",
+        "Their trampoline was found in Bilal's yard on day two.",
+        "A sign read 'BILAL'S BOUNCE BARN, $5'.",
+        "Bilal made $340."
+      ],
+      "witnesses": [
+        { "name": "Carlin", "who": "Owns the trampoline", "saw": "You came home to a round patch of dead grass and a gap where joy used to be." },
+        { "name": "Daniel, aged 10", "who": "Paid for six bounces", "saw": "Bilal timed every bounce with a stopwatch. He was very strict." },
+        { "name": "Declan", "who": "Helped carry it 'as a favour'", "saw": "Bilal told you it was 'his trampoline from his other house'. He doesn't have another house." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "'BILAL'S BOUNCE BARN, $5'", "note": "Hand-painted on Carlin's own garage door.", "icon": "flag" },
+          { "title": "A round patch of dead grass", "note": "Exactly trampoline-sized. In Carlin's yard.", "icon": "circle-dot" }
+        ],
+        "defence": [
+          { "title": "A text: 'Keep an eye on things for us!'", "note": "Sent by Carlin before the holiday. Bilal kept both eyes on it.", "icon": "smartphone" },
+          { "title": "The trampoline's safety log", "note": "Every bounce supervised. Every net checked.", "icon": "clipboard" }
+        ]
+      },
+      "sentences": [ "Carry the trampoline back, alone, and give the $340 to the neighbours" ]
+    },
+    {
+      "id": "puppet-show",
+      "title": "The Ventriloquist Alibi",
+      "charge": "Using a ventriloquist dummy to give himself an alibi, then claiming the dummy did the crime",
+      "defendant": { "name": "Carlin", "blurb": "Never seen without his dummy, Lord Woodsworth. Lord Woodsworth does most of the talking.",
+        "look": { "body": "#2c3e50", "pants": "#34495e", "skin": "#e8b98a", "hat": "top" } },
+      "facts": [
+        "Someone ate the whole wedding cake before the speeches.",
+        "Carlin says he was 'with Lord Woodsworth' all night.",
+        "Lord Woodsworth confirms this.",
+        "Lord Woodsworth has icing on his face."
+      ],
+      "witnesses": [
+        { "name": "Dante", "who": "The groom", "saw": "You walked in and the cake was gone. The dummy was sitting where the cake used to be." },
+        { "name": "Clammy", "who": "Wedding photographer", "saw": "Every photo of Carlin, his mouth is moving. In every photo of the dummy, it isn't." },
+        { "name": "William", "who": "Best man", "saw": "Carlin asked you at the bar, 'Can a dummy go to jail?' You said no. He looked relieved." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "Icing on Lord Woodsworth's face", "note": "Dummies cannot eat. Carlin can.", "icon": "cake" },
+          { "title": "A wedding photo, mid-bite", "note": "Blurry, but that is definitely Carlin's chin.", "icon": "camera" }
+        ],
+        "defence": [
+          { "title": "A statement signed by Lord Woodsworth", "note": "'I did it, and I'd do it again.' In crayon.", "icon": "file-text" },
+          { "title": "Carlin's very convincing tears", "note": "The dummy is also crying. Somehow.", "icon": "droplet" }
+        ]
+      },
+      "sentences": [ "Bake a new three-tier wedding cake, and the dummy has to help" ]
+    },
+    {
+      "id": "fish-story",
+      "title": "The Fish That Got Bigger",
+      "charge": "Claiming to have caught a 2-metre snapper off the Port Noarlunga jetty, using a photo of a fish from the supermarket",
+      "defendant": { "name": "Dante", "blurb": "Fishes every weekend. Has caught nothing since 2019. Tells everyone otherwise.",
+        "look": { "body": "#3498db", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "bucket" } },
+      "facts": [
+        "Dante's photo shows a 2-metre snapper.",
+        "A price sticker is visible on the fish's tail.",
+        "The jetty sign says 'No fish over 30 cm ever seen here'.",
+        "The story has grown by half a metre every week."
+      ],
+      "witnesses": [
+        { "name": "Christian", "who": "Was fishing next to him", "saw": "Dante caught one blowfish all day and named it Terry." },
+        { "name": "Bilal", "who": "Works at the supermarket fish counter", "saw": "A man paid $180 for a whole snapper and asked if he could 'hold it like it's fighting'." },
+        { "name": "Daniel", "who": "Editor of the fishing club newsletter", "saw": "Dante sent you the photo nine times. Each time he said it was bigger." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A price sticker: SNAPPER WHOLE, $180", "note": "Peeled off the tail of the fish in the photo.", "icon": "receipt" },
+          { "title": "Terry the blowfish (photo)", "note": "Dante's only real catch. Unimpressed.", "icon": "fish" }
+        ],
+        "defence": [
+          { "title": "A tape measure stretched to 2 metres", "note": "Dante insists 'you had to be there'.", "icon": "ruler" },
+          { "title": "Dante's 'lucky' fishing hat", "note": "He says it attracts big fish. And attention.", "icon": "shirt" }
+        ]
+      },
+      "sentences": [ "Hold a free fish-and-chip lunch for the whole fishing club, and serve Terry's story first" ]
+    },
+    {
+      "id": "game-pause",
+      "title": "The Bathroom Pause",
+      "charge": "Pausing a team game for a 'two minute' bathroom break that lasted 47 minutes, then losing it for everyone",
+      "defendant": { "name": "Daniel", "blurb": "Says 'brb' like it's a promise. It never is.",
+        "look": { "body": "#1abc9c", "pants": "#2c3e50", "skin": "#e8b98a", "hat": "beanie" } },
+      "facts": [
+        "Daniel typed 'brb 2 min' at 9:14 pm.",
+        "He came back at 10:01 pm.",
+        "He was holding a whole kebab.",
+        "The team lost the game in the first minute after he got back."
+      ],
+      "witnesses": [
+        { "name": "Martin", "who": "Teammate", "saw": "You sat in the voice chat for 47 minutes. You could hear a kebab shop in the background." },
+        { "name": "Declan", "who": "Teammate", "saw": "When he came back he said 'what'd I miss' and walked straight into the enemy team." },
+        { "name": "Clammy", "who": "The kebab shop guy", "saw": "A man ordered a kebab and asked if you could 'make it quick, I'm on pause'. He waited 30 minutes for chips." }
+      ],
+      "evidence": {
+        "prosecution": [
+          { "title": "A kebab receipt: 9:31 pm", "note": "The kebab shop is 15 minutes' walk away.", "icon": "receipt" },
+          { "title": "The chat log", "note": "'brb 2 min'. Then nothing. Then 'what'd I miss'.", "icon": "message-square" }
+        ],
+        "defence": [
+          { "title": "A doctor's note for Daniel's bladder", "note": "Written on a kebab napkin.", "icon": "file-text" },
+          { "title": "Daniel's headset, still warm", "note": "He says he 'never really left'.", "icon": "headphones" }
+        ]
+      },
+      "sentences": [ "Buy kebabs for the whole team, and walk them there in under two minutes" ]
     }
   ],
 
