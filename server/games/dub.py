@@ -25,6 +25,24 @@ Their lines carry a tone (how it's said) instead of a measured original voice.
 
 Recordings (WAV) and clip videos reach the server over HTTP (server.py's /api/dub/upload), not the socket, and are
 served back from /api/dub/asset/... . Takes are kept for 6 hours in server/saved/dub/takes/<room>/.
+
+Phases (s["phase"]): per round "intro" -> ["write", gag dub only] -> "record" -> "show" (the premiere) -> "vote"
+(skipped with fewer than 2 dubs) -> "results"; after the last round the game ends.
+
+State, besides base.py's (players kept by player id: it's late-join):
+    plan        [{"kind": orig|clip, "scene": id, "title", "lines": [line indexes], "from", "to" (seconds)}], a round each
+    round       1-based round number now; cast = who dubs this round (seated when it started)
+    takes       {pid: {"<line>": {"file", "at", "sync", "tone", "score"}}}: the newest take of each line
+    done        pids who pressed Done recording; wrote = pids done writing (gag dub)
+    scripts     gag dub: {pid: {"<line>": their words}}
+    entries     the premiere's running order (pids with at least one take); show = {"start", "each", "count"}
+    votes       {voter pid: pid voted for}; last = this round's results rows; history = every round, for the end
+    scores      {pid: points}
+
+Page -> server (socket): script / written / unwritten (gag dub), done / undone (recording), vote ({entry}), and in
+the lobby clip_get, clip_save, clip_save_yt, clip_delete; handoff / claim carry a seat from Discord to a browser.
+Takes and clip videos come over HTTP (upload()). The view keeps the premiere anonymous: entries carry no id or
+name until the results.
 """
 import json
 import os
@@ -63,6 +81,11 @@ CLIP_EXT = {"mp4": "video/mp4", "webm": "video/webm", "mov": "video/quicktime", 
 ID_OK = re.compile(r"^[a-z0-9]{6,16}$")
 YT_OK = re.compile(r"^[A-Za-z0-9_-]{11}$")
 TONE_OK = re.compile(r"^[a-z]{2,16}$")
+LINE_BEFORE, LINE_AFTER = 1.6, 1.2  # quick fire rounds play this much of the scene before / after the line
+SYNC_WEIGHT, TONE_WEIGHT = 0.55, 0.45  # a take's score out of 100 (the browser measures sync and tone)
+PENDING_KEEP_SECONDS = 3600        # a clip upload whose lines were never saved is deleted after this
+TIDY_EVERY = 600                   # seconds between clear-outs of old takes and uploads
+HANDOFF_SECONDS = 600              # a Discord -> browser handoff link works this long
 
 _scenes = {"mtime": None, "list": []}
 
@@ -81,10 +104,12 @@ def scenes():
 
 
 def new_id(n=10):
+    """A random id of lower-case letters and digits (clips, takes, handoff tokens)."""
     return "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(n))
 
 
 def num(v, lo, hi, default=0.0):
+    """A number from the page, clamped to lo..hi (default if it isn't one)."""
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -95,15 +120,18 @@ def num(v, lo, hi, default=0.0):
 
 
 def clean(text, limit):
+    """Typed text on one line, trimmed to `limit`."""
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
 # ---- Clan clips (saved on the PC) -------------------------------------------------------------------------------
 def _clip_meta_path(cid):
+    """Where a clip's meta.json (title, lines, who uploaded it) lives."""
     return os.path.join(CLIP_DIR, cid, "meta.json")
 
 
 def load_clip(cid):
+    """A saved clip's meta.json, or None (bad id, not saved yet, or no lines)."""
     cid = str(cid or "")
     if not ID_OK.match(cid):
         return None
@@ -131,6 +159,7 @@ def all_clips(include_hidden=True):
 
 
 def save_clip_meta(meta):
+    """Write a clip's meta.json (via a temp file, so a crash never leaves half a file)."""
     path = _clip_meta_path(meta["id"])
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -153,6 +182,8 @@ def clean_ref(ref, frames):
 
 
 def clean_clip_lines(lines, dur):
+    """The lines the uploader marked on a clip: start t and length d in seconds (kept inside the clip), the words,
+    and the measured original voice (ref) or, for YouTube clips, a tone. Sorted by start time."""
     out = []
     if not isinstance(lines, list):
         return out
@@ -163,7 +194,7 @@ def clean_clip_lines(lines, dur):
         d = round(num(ln.get("d"), 0.4, 10), 2)
         if t + d > dur + 0.05:
             d = round(max(0.4, dur - t), 2)
-        ref = clean_ref(ln.get("ref"), int((d + 1.2) * 50) + 10)
+        ref = clean_ref(ln.get("ref"), int((d + 1.2) * 50) + 10)    # 50 frames a second, the line plus a margin
         row = {"t": t, "d": d, "text": clean(ln.get("text"), 90), "ref": ref}
         tone = str(ln.get("tone") or "")
         if TONE_OK.match(tone):                 # YouTube clips: how the line is said (no original voice to measure)
@@ -197,6 +228,7 @@ def library_save(data):
 
 
 def library_delete(cid):
+    """Delete a clip and its video for good. Returns an error, or None."""
     meta = load_clip(cid)
     if not meta:
         return "That clip has gone already."
@@ -247,7 +279,7 @@ def register_admin(app, log_fn):
 def tidy_files(now=None):
     """Delete takes older than 6 hours and clip uploads that were never saved (an hour)."""
     now = now or time.time()
-    for base, keep, need_meta in ((TAKE_DIR, TAKE_KEEP_SECONDS, False), (CLIP_DIR, 3600, True)):
+    for base, keep, need_meta in ((TAKE_DIR, TAKE_KEEP_SECONDS, False), (CLIP_DIR, PENDING_KEEP_SECONDS, True)):
         try:
             names = os.listdir(base)
         except OSError:
@@ -256,7 +288,7 @@ def tidy_files(now=None):
             path = os.path.join(base, name)
             try:
                 if need_meta and os.path.exists(os.path.join(path, "meta.json")):
-                    continue
+                    continue                            # a saved clip: kept until someone deletes it
                 if now - os.path.getmtime(path) > keep:
                     shutil.rmtree(path, ignore_errors=True)
             except OSError:
@@ -291,6 +323,8 @@ class Dub(SeatedGame):
 
     # ---- Rounds ------------------------------------------------------------------------------------------------
     def _rounds(self, s):
+        """The game's rounds: shuffled scenes from the ticked packs. Quick fire picks one line of a scene a round
+        (scenes may come round again); whole-scene games never repeat a scene, so they can be shorter."""
         opts = s["options"]
         packs = opts["pack"].split(",")
         pool = []
@@ -308,8 +342,8 @@ class Dub(SeatedGame):
             if opts["length"] == "line":
                 i = random.randrange(len(lines))
                 ln = lines[i]
-                frm = max(0.0, ln["t"] - 1.6)
-                to = min(dur, ln["t"] + ln["d"] + 1.2)
+                frm = max(0.0, ln["t"] - LINE_BEFORE)
+                to = min(dur, ln["t"] + ln["d"] + LINE_AFTER)
                 out.append({"kind": kind, "scene": sid, "title": sc.get("title", "Clip"), "lines": [i],
                             "from": round(frm, 2), "to": round(to, 2)})
             else:
@@ -320,6 +354,7 @@ class Dub(SeatedGame):
         return out
 
     def begin(self, room, s):
+        """Plan the rounds and start round 1."""
         plan = self._rounds(s)
         if not plan:
             return ("There are no clan clips yet. Upload one in the lobby, or tick ACE originals."
@@ -334,15 +369,18 @@ class Dub(SeatedGame):
         return None
 
     def joined(self, room, s, pid):
+        """Someone sat down mid-game: they start on 0 and dub from the next round."""
         if self.in_game(s) and pid not in s["seats"]:
             s["seats"].append(pid)
             s["scores"].setdefault(pid, 0)
             self._log(s, f"{room.players[pid]['name']} joined. They'll dub from the next round.")
 
     def _name(self, room, pid):
+        """A player's name ("Someone" if they've gone)."""
         return room.players.get(pid, {}).get("name", "Someone")
 
     def _cur(self, s):
+        """This round's plan entry, or None before the first round."""
         return s["plan"][s["round"] - 1] if 0 < s.get("round", 0) <= len(s.get("plan", [])) else None
 
     def _dubbers(self, room, s):
@@ -350,6 +388,7 @@ class Dub(SeatedGame):
         return [p for p in s.get("cast", []) if room.players.get(p, {}).get("role") == "player"]
 
     def _start_round(self, room, s, now):
+        """Next round: clear the last round's takes and votes, fix who's in the cast, show the scene card."""
         s["round"] += 1
         s["takes"], s["done"], s["votes"], s["entries"], s["show"] = {}, [], {}, [], None
         s["scripts"], s["wrote"] = {}, []
@@ -360,9 +399,11 @@ class Dub(SeatedGame):
         self._log(s, f"Round {s['round']}: {r['title']}.", "go")
 
     def _gag(self, s):
+        """Gag dub: everyone writes their own lines first."""
         return s["options"].get("script") == "write"
 
     def _write(self, room, s, now):
+        """Gag dub writing time: WRITE_PER_LINE a line (+15 s to read the scene), kept between WRITE_MIN and WRITE_MAX."""
         r = self._cur(s)
         s["phase"] = "write"
         s["until"] = now + max(WRITE_MIN, min(WRITE_MAX, WRITE_PER_LINE * len(r["lines"]) + 15))
@@ -375,9 +416,10 @@ class Dub(SeatedGame):
             d = float(sc["lines"][i]["d"])
         except (TypeError, KeyError, IndexError, ValueError):
             d = 2.5
-        return max(18, min(90, int(d * 18)))
+        return max(18, min(90, int(d * 18)))          # about 18 characters a second of talking
 
     def _scene_def(self, r):
+        """The full scene (or clip meta) behind a round."""
         if not r:
             return None
         if r["kind"] == "clip":
@@ -385,9 +427,11 @@ class Dub(SeatedGame):
         return next((x for x in scenes() if x["id"] == r["scene"]), None)
 
     def _script_of(self, s, pid):
+        """This player's gag dub words ({line: text}), or None."""
         return s.get("scripts", {}).get(pid) or None
 
     def _record(self, room, s, now):
+        """Recording time: everyone dubs at once in their own browser."""
         s["phase"] = "record"
         s["until"] = now + s["limit"]
 
@@ -401,6 +445,7 @@ class Dub(SeatedGame):
             self._log(s, "Nobody recorded a line this round.", "bad")
             self._results(room, s, now)
             return
+        # Every browser plays dub k at start + k * each by its own clock (the view sends the server's "now").
         each = (r["to"] - r["from"]) + SHOW_GAP
         start = now + SHOW_LEAD
         s["show"] = {"start": start, "each": each, "count": len(order)}
@@ -409,6 +454,7 @@ class Dub(SeatedGame):
         self._log(s, f"Premiere time: {len(order)} dub{'s' if len(order) > 1 else ''} of {r['title']}.")
 
     def _vote(self, room, s, now):
+        """Voting time, unless there's nothing to choose between (fewer than 2 dubs, or nobody who can vote)."""
         if len(s["entries"]) < 2 or not self._voters(room, s):
             self._results(room, s, now)
             return
@@ -421,12 +467,16 @@ class Dub(SeatedGame):
                 and any(e != p for e in s["entries"])]
 
     def _auto(self, s, pid):
+        """The auto score, 0..1000: the average take score (0..100) over every line of the round, x10. A line with
+        no take counts 0, so dubbing every line matters."""
         r = self._cur(s)
         takes = s["takes"].get(pid, {})
         vals = [takes.get(str(i), {}).get("score", 0) for i in r["lines"]]
         return round(sum(vals) / max(1, len(vals)) * 10)
 
     def _results(self, room, s, now):
+        """Score the round (auto score + VOTE_POINTS a vote + FAV_POINTS for the outright favourite), save it to the
+        history and show who made which dub."""
         r = self._cur(s)
         counts = {}
         for v in s["votes"].values():
@@ -461,6 +511,7 @@ class Dub(SeatedGame):
                       (f" Crowd favourite: {', '.join(fav)}." if fav else ""), "win")
 
     def _end(self, room, s):
+        """Game over. The winner is a list of player ids here (joint winners are common), which the page expects."""
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         if not ranked:
             self.finish(s, None, "Game over.")
@@ -474,6 +525,7 @@ class Dub(SeatedGame):
         self.finish(s, winners, f"{names} {'win' if len(winners) > 1 else 'wins'} ACE Dub Off with {best} points!")
 
     def _advance(self, room, s, now):
+        """Move on from the current phase (time's up, everyone's done, or the leader skipped)."""
         ph = s["phase"]
         if ph == "intro":
             if self._gag(s):
@@ -495,6 +547,7 @@ class Dub(SeatedGame):
                 self._start_round(room, s, now)
 
     def skip(self, room, s):
+        """Leader's Skip: move on from this phase now."""
         self._advance(room, s, time.time())
         return None
 
@@ -503,7 +556,8 @@ class Dub(SeatedGame):
                 "vote": "the vote", "results": "the results"}.get(s.get("phase"), "ahead")
 
     def tick(self, room, now):
-        if now - self._tidied > 600:
+        """Tidies old files now and then, seats newcomers, and moves on when time's up or everyone here is done."""
+        if now - self._tidied > TIDY_EVERY:
             self._tidied = now
             tidy_files(now)
         s = room.state
@@ -532,6 +586,7 @@ class Dub(SeatedGame):
 
     # ---- Actions -----------------------------------------------------------------------------------------------
     def handle(self, room, pid, action, data):
+        """Lobby and seat-carrying messages that work for anyone at any time; the rest go through base.py."""
         s = room.state
         if action == "handoff":
             # Discord won't give the page the mic: the player opens the game in their browser with this token and
@@ -539,14 +594,14 @@ class Dub(SeatedGame):
             now = time.time()
             self._handoffs = {k: v for k, v in self._handoffs.items() if v[2] > now}
             token = new_id(16)
-            self._handoffs[token] = (room.code, pid, now + 600)
+            self._handoffs[token] = (room.code, pid, now + HANDOFF_SECONDS)
             return {"token": token}
         if action == "claim":
             got = self._handoffs.pop(str(data.get("token") or ""), None)
             if not got or got[0] != room.code or got[2] < time.time() or got[1] not in room.players:
                 return "That link has expired. Open it again from the game in Discord."
             old = got[1]
-            if old != pid:
+            if old != pid:                             # this browser now acts as the Discord player (server.py alias)
                 room.alias[pid] = old
                 if pid not in s.get("seats", []):
                     room.players.pop(pid, None)
@@ -572,6 +627,7 @@ class Dub(SeatedGame):
         return super().handle(room, pid, action, data)
 
     def play(self, room, s, pid, action, data):
+        """In-game moves: gag dub writing, Done recording, and votes (watchers vote too, see below)."""
         if action in ("script", "written", "unwritten"):
             if s["phase"] not in ("write", "record") or not self._gag(s):
                 return "It isn't time to write."
@@ -635,6 +691,7 @@ class Dub(SeatedGame):
 
     # ---- Uploads (server.py /api/dub/upload) -------------------------------------------------------------------
     def upload(self, room, pid, args, body):
+        """An HTTP upload (server.py /api/dub/upload): a recorded take or a clip video."""
         kind = args.get("kind")
         if kind == "take":
             return self._upload_take(room, pid, args, body)
@@ -643,6 +700,8 @@ class Dub(SeatedGame):
         return {"error": "Unknown upload."}
 
     def _upload_take(self, room, pid, args, body):
+        """Save one recorded line (a WAV) as this player's take, replacing their last take of that line. The browser
+        sends its own sync / tone scores with it."""
         s = room.state
         if not self.in_game(s) or s.get("phase") != "record":
             return {"error": "Recording time is over."}
@@ -673,12 +732,14 @@ class Dub(SeatedGame):
         sync = round(num(args.get("sync"), 0, 100))
         tone = round(num(args.get("tone"), 0, 100))
         mine[str(line)] = {"file": name, "at": round(num(args.get("at"), r["from"] - 2, r["to"] + 2), 3),
-                           "sync": sync, "tone": tone, "score": round(0.55 * sync + 0.45 * tone)}
-        if pid in s["done"]:
+                           "sync": sync, "tone": tone, "score": round(SYNC_WEIGHT * sync + TONE_WEIGHT * tone)}
+        if pid in s["done"]:                             # a retake after Done: they're recording again
             s["done"].remove(pid)
         return {"ok": True, "file": name, "changed": True}
 
     def _upload_clip(self, room, pid, args, body):
+        """Step 1 of adding a clan clip: keep the video with a pending.json. It becomes a clip once the uploader
+        marks its lines (clip_save); otherwise tidy_files deletes it after an hour."""
         if self.in_game(room.state):
             return {"error": "Upload clips in the lobby, between games."}
         ext = str(args.get("ext") or "").lower()
@@ -729,6 +790,7 @@ class Dub(SeatedGame):
         return None
 
     def _clip_save(self, room, pid, data):
+        """Step 2: save a clip's title and lines (a new upload, or changes to an existing clip)."""
         cid = str(data.get("id") or "")
         if not ID_OK.match(cid) or not os.path.isdir(os.path.join(CLIP_DIR, cid)):
             return "That upload has gone. Upload the video again."
@@ -775,11 +837,14 @@ class Dub(SeatedGame):
 
     # ---- View --------------------------------------------------------------------------------------------------
     def _clip_for(self, r):
+        """The clip meta for a clip round (the page needs its video and lines), else None."""
         if r and r["kind"] == "clip":
             return load_clip(r["scene"])
         return None
 
     def game_view(self, room, s, pid):
+        """The clip list (lobby), the round and phase, your own takes/script while recording, and the dubs for the
+        premiere and vote without names (names come with the results)."""
         now = time.time()
         out = {"now": now * 1000,
                "clips": [{"id": c["id"], "title": c["title"], "byName": c.get("byName", ""), "dur": c["dur"],

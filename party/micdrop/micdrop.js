@@ -208,12 +208,14 @@
   })();
 
   // ==============================================================================================================
-  // Host: recorded announcer lines (voice/lines.json + voice/<id>.ogg). Missing files are fine: the caption
-  // still shows. Each id is tried as .ogg, then .mp3, then .webm, and the answer is remembered.
+  // Host: recorded announcer lines (voice/lines.json, and voice/howto.json for "How to play"), recorded in the
+  // Voice Booth (games.aceclan.lol/voicebooth), which saves them as voice/<id>.ogg. Missing files are fine: the
+  // caption still shows. Each id is tried as .ogg, then .mp3, then .webm, and the answer is remembered.
   // ==============================================================================================================
   const Host = (() => {
-    let lines = [];
+    let lines = [], howto = [];
     fetch("voice/lines.json", { cache: "no-cache" }).then(r => r.json()).then(d => { lines = d; }).catch(() => {});
+    fetch("voice/howto.json", { cache: "no-cache" }).then(r => r.json()).then(d => { howto = d; }).catch(() => {});
     const found = new Map();                        // id -> url, or null when no file exists
     let current = null, captionAt = 0, caption = "";
     const EXTS = ["ogg", "mp3", "webm"];
@@ -239,7 +241,7 @@
       const line = pick(options);
       caption = line.text; captionAt = Date.now();
       paintCaption();
-      if (soundOn()) resolve(line.id).then(url => {
+      if (soundOn() && !(window.AceVoice && !AceVoice.enabled)) resolve(line.id).then(url => {
         if (!url) return;
         if (current) current.pause();
         current = new Audio(url);
@@ -250,7 +252,7 @@
     }
     // Play the how-to-play lines one after another (title screen button). Text shows even with no recordings.
     async function explain(onLine) {
-      const parts = lines.filter(l => l.id.startsWith("howto_")).sort((a, b) => a.id.localeCompare(b.id));
+      const parts = howto;                          // already in order: howto-1, howto-2 ...
       for (const p of parts) {
         onLine(p.text);
         const url = soundOn() ? await resolve(p.id) : null;

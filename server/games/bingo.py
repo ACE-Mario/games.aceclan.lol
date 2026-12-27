@@ -22,6 +22,22 @@ each player can back up to CALLS predictions as their calls ("I called it"): whe
 backed it scores, more the fewer people backed it, and whoever wrote it gets a bonus. Each stamp keeps the time
 it happened, so the page can show a recap of the night in order. Players can pick their own card by hand
 instead of being dealt one, and a card can be copied as the start of a new one (next year's show).
+
+Not a SeatedGame: no seats, turns or phases, everyone in the room edits the one card. State:
+    card, slug, title       the card's name (fixed), its file name, and the heading typed on it
+    size, free, grid        n x n places in reading order, each a square id or FREE
+    squares                 {id: {"id", "text", "by" (who wrote it)}}: every prediction, on the card or not
+    ideas                   square ids in the ideas list, in order
+    marks, times            stamped square ids -> who stamped it / when
+    cards                   {pid: {"grid", "size", "picked"}}: players' own cards; names = {pid: name} (for people gone)
+    made, places, calls     lines per card ("" = the shared card), the finishing order, the last BINGO calls (seq)
+    goal, backs             what wins (a GOALS key); {pid: [square ids they called]}
+    holds                   {square id or "title": pid typing in it} (not saved)
+    locked, owner, created, deleted, dirty, changed   lock / maker / file bookkeeping (saved SAVE_AFTER s later)
+
+Page -> server: size, free, shuffle, pick, move ({from, to} places), add, import, delete, clear_card, deal, own,
+drop_card, back, goal, mark, clear_marks, lock, delete_card; live "relay" messages: hold, free, text. Nothing is
+hidden: everyone sees the whole card, every own card and every call.
 """
 import json
 import os
@@ -37,7 +53,7 @@ MAX_IDEAS = 200                    # predictions in the ideas list
 MAX_IMPORT = 200                   # lines pasted at once
 MAX_NAME = 40
 MAX_CARDS = 300                    # cards kept on disk at most
-SAVE_AFTER = 3
+SAVE_AFTER = 3                     # seconds of quiet after a change before the card is saved
 CALLS = 5                          # predictions each player can back as their calls
 WRITER_BONUS = 3                   # points to whoever wrote a prediction that happens
 GOALS = {"line": "a line", "two": "two lines", "x": "an X", "corners": "the four corners",
@@ -52,19 +68,23 @@ PREFIX = "bingo:"
 
 
 def clean_text(value, limit=MAX_TEXT):
+    """Typed text with control characters and double spaces taken out (kept as typed otherwise: it's live typing)."""
     text = re.sub(r"[\x00-\x1f\x7f]", " ", str(value or ""))
     return re.sub(r" {2,}", " ", text)[:limit]
 
 
 def clean_name(value):
+    """A card name: one line, trimmed."""
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", "", str(value or ""))).strip()[:MAX_NAME].strip()
 
 
 def slug_of(name):
+    """A card's file / link name: "Game Awards 2026" -> "game-awards-2026"."""
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:MAX_NAME].strip("-")
 
 
 def slug_from_key(code):
+    """The slug in a room name like "bingo:game-awards-2026", or None if it isn't one."""
     if not isinstance(code, str) or not code.startswith(PREFIX):
         return None
     slug = code[len(PREFIX):]
@@ -72,18 +92,20 @@ def slug_from_key(code):
 
 
 def new_id():
+    """A random 10-character square id."""
     abc = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     return "".join(random.choice(abc) for _ in range(10))
 
 
 def lines_of(n, free):
-    """Every row, column and both diagonals of an n x n grid, as lists of places."""
+    """Every row, column and both diagonals of an n x n grid, as lists of places (diagonals last). `free` is unused."""
     rows = [[r * n + c for c in range(n)] for r in range(n)]
     cols = [[r * n + c for r in range(n)] for c in range(n)]
     return rows + cols + [[i * n + i for i in range(n)], [i * n + n - 1 - i for i in range(n)]]
 
 
 def middle(n):
+    """The middle place of an odd-sized grid (where the free square goes), None for even sizes."""
     return (n * n) // 2 if n % 2 else None
 
 
@@ -106,7 +128,7 @@ def goal_met(goal, done, n):
 
 def call_points(backers):
     """Points for a call that happened: 10 if you were the only one to back it, less the more people did."""
-    return max(2, -(-10 // max(1, backers)))
+    return max(2, -(-10 // max(1, backers)))           # -(-a // b) = a / b rounded up
 
 
 # ---- Saving cards (one background thread writes the files) ----------------------------------
@@ -116,11 +138,27 @@ _writer = None
 _index = None
 
 
+def norm_text(text):
+    """A prediction's text for spotting the same one typed twice: lower case, single spaces, no end punctuation."""
+    return " ".join(str(text).lower().split()).strip(" .!?")
+
+
+def _load_squares(body):
+    """The squares, size and grid from a saved card's body (bad squares dropped). Raises on a broken save."""
+    squares = {k: {"id": k, "text": clean_text(v.get("text")), "by": v.get("by")}
+               for k, v in body["squares"].items() if SQ_ID.match(k) and isinstance(v, dict)}
+    size = body["size"] if body.get("size") in SIZES else 5
+    grid = [g for g in body["grid"] if g == FREE or g in squares]
+    return squares, size, grid
+
+
 def _path(slug):
+    """A card's save file."""
     return os.path.join(SAVE_DIR, slug + ".json")
 
 
 def _write_loop():
+    """The saver thread: writes (or deletes, text None) queued card files one by one, newest text per card only."""
     while True:
         with _wake:
             while not _writes:
@@ -141,6 +179,7 @@ def _write_loop():
 
 
 def _queue_write(slug, text):
+    """Hand a card's file to the saver thread (None = delete it). A newer save replaces one still waiting."""
     global _writer
     with _wake:
         _writes[slug] = text
@@ -175,6 +214,7 @@ SAVED_KEYS = ("title", "size", "free", "grid", "ideas", "squares", "marks", "car
 
 
 def ordinal(n):
+    """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st."""
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
@@ -183,6 +223,7 @@ class Bingo:
     name = "ACE Bingo"
 
     def new_state(self, options=None, old=None):
+        """A new card named options["name"]; options["copy"] = start from another card's predictions."""
         name = clean_name((options or {}).get("name"))
         s = {"card": name, "slug": slug_of(name), "title": name, "size": 5, "free": True,
              "grid": [], "ideas": [], "squares": {}, "marks": {}, "cards": {}, "names": {},
@@ -196,10 +237,7 @@ class Bingo:
                 with open(_path(src), encoding="utf-8") as f:
                     f.readline()
                     body = json.loads(f.readline() or "{}")
-                squares = {k: {"id": k, "text": clean_text(v.get("text")), "by": v.get("by")}
-                           for k, v in body["squares"].items() if SQ_ID.match(k) and isinstance(v, dict)}
-                size = body["size"] if body.get("size") in SIZES else 5
-                grid = [g for g in body["grid"] if g == FREE or g in squares]
+                squares, size, grid = _load_squares(body)
                 if len(grid) == size * size:
                     s.update(squares=squares, size=size, grid=grid, free=FREE in grid,
                              ideas=[i for i in body.get("ideas", []) if i in squares],
@@ -213,18 +251,22 @@ class Bingo:
         return s
 
     def default_seat(self, room):
+        """No seats: everyone edits the card."""
         return {}
 
     def _log(self, s, text, kind=""):
+        """Add a line to the card's log (the last 30 are kept)."""
         s["log"].append({"text": text, "kind": kind})
         del s["log"][:-30]
 
     def _changed(self, s):
+        """Something changed: save it soon (tick saves once it's been quiet for SAVE_AFTER seconds)."""
         s["dirty"] = True
         s["changed"] = time.time()
 
     # ---- Squares and layout ----------------------------------------------------------------
     def _blank(self, s):
+        """A new empty square (with an unused id); returns its id."""
         sid = new_id()
         while sid in s["squares"]:
             sid = new_id()
@@ -232,6 +274,7 @@ class Bingo:
         return sid
 
     def _filled(self, s, sid):
+        """Has this square got a prediction typed in it?"""
         sq = s["squares"].get(sid)
         return bool(sq and sq["text"].strip())
 
@@ -251,7 +294,6 @@ class Bingo:
     def _layout(self, s, size, free):
         """Make the grid size x size, keeping the predictions in reading order; extras go to the ideas list."""
         old = [g for g in s["grid"] if g != FREE]
-        keep = [g for g in old if self._filled(s, g)]
         blanks = [g for g in old if not self._filled(s, g)]
         mid = middle(size) if free else None
         slots = size * size - (1 if mid is not None else 0)
@@ -272,10 +314,11 @@ class Bingo:
         self._tidy(s)
 
     def _all_predictions(self, s):
+        """Every filled square, the card's first (in reading order), then the ideas list's."""
         return [g for g in s["grid"] if g != FREE and self._filled(s, g)] + [i for i in s["ideas"] if self._filled(s, i)]
 
     def _key(self, s, sid):                                # a prediction's text, for spotting the same one typed twice
-        return " ".join(str((s["squares"].get(sid) or {}).get("text", "")).lower().split()).strip(" .!?")
+        return norm_text((s["squares"].get(sid) or {}).get("text", ""))
 
     def _unique(self, s, ids):                             # first of each text only, so a dealt card never shows one twice
         seen, out = set(), []
@@ -288,13 +331,12 @@ class Bingo:
 
     # ---- Lines and BINGO calls -------------------------------------------------------------
     def _count(self, s, grid, size):
-        mid = middle(size)
-        done = [g == FREE or (g in s["marks"]) for g in grid]
-        if mid is not None and grid[mid] == FREE:
-            done[mid] = True
+        """How many full lines (rows, columns, diagonals) this card has."""
+        done = self._done(s, grid, size)
         return sum(1 for line in lines_of(size, False) if all(done[i] for i in line))
 
     def _done(self, s, grid, size):
+        """Per place on this card: stamped (or the free square)?"""
         mid = middle(size)
         done = [g == FREE or (g in s["marks"]) for g in grid]
         if mid is not None and grid[mid] == FREE:
@@ -302,6 +344,7 @@ class Bingo:
         return done
 
     def _boards(self, s):
+        """Every card in play: {"" (the shared card) or pid: (grid, size)}."""
         boards = {"": (s["grid"], s["size"])}
         for pid, c in s["cards"].items():
             boards[pid] = (c["grid"], c["size"])
@@ -353,6 +396,7 @@ class Bingo:
 
     # ---- Names, saving, listing (server.py calls these) -------------------------------------
     def room_key(self, options):
+        """server.py: the room name for a new card, or an error (no name, taken, or too many cards)."""
         name = clean_name(options.get("name"))
         slug = slug_of(name)
         if len(slug) < 2:
@@ -364,13 +408,17 @@ class Bingo:
         return PREFIX + slug, None
 
     def reserved(self, code):
+        """server.py: this room name belongs to a saved card (only restore() may make it)."""
         slug = slug_from_key(code)
         return bool(slug) and slug in _cards()
 
     def closed(self, room):
+        """server.py: the card was deleted, so its room closes."""
         return room.state.get("deleted")
 
     def tick(self, room, now):
+        """The first leader becomes the card's owner; saves the card once it's been quiet for SAVE_AFTER seconds.
+        The file's first line is a short summary (for the list), the second the whole card."""
         s = room.state
         told = False
         if not s.get("owner") and room.host:
@@ -388,6 +436,7 @@ class Bingo:
         return told
 
     def restore(self, code):
+        """server.py: bring a saved card back as a room (after a restart, or the first visit since)."""
         slug = slug_from_key(code)
         if not slug or slug not in _cards():
             return None
@@ -400,10 +449,7 @@ class Bingo:
         s = self.new_state({"name": meta.get("name") or slug})
         s.update(slug=slug, owner=meta.get("owner"), created=meta.get("created") or int(time.time()), dirty=False)
         try:
-            squares = {k: {"id": k, "text": clean_text(v.get("text")), "by": v.get("by")}
-                       for k, v in body["squares"].items() if SQ_ID.match(k) and isinstance(v, dict)}
-            size = body["size"] if body.get("size") in SIZES else 5
-            grid = [g for g in body["grid"] if g == FREE or g in squares]
+            squares, size, grid = _load_squares(body)
             if len(grid) != size * size:
                 raise ValueError("grid")
             s.update(title=clean_text(body.get("title"), MAX_TITLE), size=size, free=FREE in grid, grid=grid,
@@ -425,6 +471,7 @@ class Bingo:
         return s
 
     def listing(self, online):
+        """/api/bingo/list: every saved card, the busiest and newest first. `online` = {room name: people in it}."""
         cards = [{"name": m.get("name") or slug, "slug": slug, "title": m.get("title") or "", "size": m.get("size", 5),
                   "filled": m.get("filled", 0), "marks": m.get("marks", 0), "locked": bool(m.get("locked")),
                   "updated": m.get("updated", 0), "online": online.get(PREFIX + slug, 0)}
@@ -472,6 +519,7 @@ class Bingo:
         return True
 
     def handle(self, room, pid, action, data):
+        """One change to the card (see the top of the file for the list). Returns an error or None."""
         s = room.state
         name = room.players[pid]["name"]
         s["names"][pid] = name
@@ -560,7 +608,7 @@ class Bingo:
                 return None
             if len(s["ideas"]) >= MAX_IDEAS:
                 return f"The ideas list is full ({MAX_IDEAS})."
-            norm = " ".join(text.lower().split()).strip(" .!?")
+            norm = norm_text(text)
             if any(self._key(s, g) == norm for g in self._all_predictions(s)):
                 return "That prediction is already on the card or the ideas list."
             sid = self._blank(s)
@@ -582,7 +630,7 @@ class Bingo:
             seen = {self._key(s, g) for g in self._all_predictions(s)}
             fresh = []
             for text in lines:                             # skip ones already there (or pasted twice)
-                k = " ".join(text.lower().split()).strip(" .!?")
+                k = norm_text(text)
                 if k not in seen:
                     seen.add(k)
                     fresh.append(text)
@@ -721,6 +769,7 @@ class Bingo:
 
     # ---- Live typing -----------------------------------------------------------------------
     def relay(self, room, pid, data):
+        """Live typing: hold / free a square, or its text as it's typed. The returned message goes to everyone."""
         s = room.state
         kind = data.get("k")
         sid = str(data.get("id", ""))
@@ -758,6 +807,7 @@ class Bingo:
 
     # ---- View ------------------------------------------------------------------------------
     def view(self, room, pid):
+        """The whole card for everyone; holds only show for people still online."""
         s = room.state
         online = {p for p, v in room.players.items() if v["sids"]}
         cards = {p: {**c, "name": room.players.get(p, {}).get("name") or s["names"].get(p) or "Someone",
