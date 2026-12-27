@@ -1,0 +1,8 @@
+[
+  {"id": "lobby-1", "text": "Welcome to the relay. Grab a seat and get your drawing hand ready.", "context": "Welcoming, casual.", "on": "^Lobby"},
+  {"id": "lobby-2", "text": "The more people in the chain, the worse it gets. In a good way.", "context": "Welcoming, casual.", "on": "^Lobby"},
+  {"id": "lobby-3", "text": "Waiting for the leader to start. Think of something ridiculous to write.", "context": "Welcoming, casual.", "on": "^Lobby"},
+  {"id": "end-1", "text": "That's a wrap! Let's see how badly those chains went wrong.", "context": "Big finish.", "on": "wrap"},
+  {"id": "end-2", "text": "Every chain is done. Time to find out what happened to your prompt.", "context": "Big finish.", "on": "wrap"},
+  {"id": "end-3", "text": "Scroll through, hand out hearts, and blame the person after you.", "context": "Big finish.", "on": "wrap"}
+]

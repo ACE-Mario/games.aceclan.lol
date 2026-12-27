@@ -155,3 +155,50 @@
 .history li.won em { color: var(--good, #45c58a); }
 @media (max-width: 520px) { .listen { padding: 14px; gap: 14px; } .play-btn { width: 70px; height: 70px; } }
 @media (prefers-reduced-motion: reduce) { .play-btn.on { animation: none; } }
+
+/* ==== Dec 27 visuals: a recording-studio speaker, a real waveform, verdicts stamped on the card ==== */
+/* The listen panel is a little sound desk: a speaker grille behind the play disc and a strip of VU ticks. */
+.listen { position: relative; overflow: hidden; isolation: isolate; }
+.listen::before {                    /* speaker grille dots fading out to the right */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.07) 1.2px, transparent 1.6px) 0 0 / 10px 10px;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 55%); mask-image: linear-gradient(90deg, #000, transparent 55%);
+}
+/* While the sound plays, three rings roll out of the play disc (thin lines, no glow). */
+.play-btn { position: relative; }
+.play-btn::before, .play-btn::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--dg); opacity: 0; pointer-events: none;
+}
+.play-btn.on { animation: none; }
+.play-btn.on::before { animation: vc-roll 1.6s ease-out infinite; }
+.play-btn.on::after { animation: vc-roll 1.6s ease-out .55s infinite; }
+@keyframes vc-roll { from { transform: scale(1); opacity: .55; } to { transform: scale(1.7); opacity: 0; } }
+.play-btn.small::before, .play-btn.small::after { border-width: 1.5px; }
+
+/* The waveform: fourteen bars, quiet when idle, dancing in a rolling wave while it plays. */
+.eq { height: 42px; gap: 3px; opacity: .35; }
+.eq i { width: 4px; height: calc(6px + 22px * (.5 + .5 * sin(var(--k) * .9))); border-radius: 3px; transition: height .3s; }
+.eq.on i { animation: vc-bar .62s ease-in-out calc(var(--k) * -.07s) infinite alternate; }
+@keyframes vc-bar { from { height: 5px; } to { height: 40px; } }
+@media (max-width: 520px) { .eq i:nth-child(n+9) { display: none; } }
+
+/* Choices: the four portraits deal in, and the right one gets a slow nod. */
+.choice { box-shadow: 0 3px 0 rgba(0,0,0,.42); transition: transform .12s, background .12s, border-color .12s; }
+.choice:hover:not(:disabled) { transform: translateY(-2px); }
+.choices .choice { animation: dk-deal .45s cubic-bezier(.2, 1.25, .4, 1) backwards; }
+.choices .choice:nth-child(2) { animation-delay: .05s; } .choices .choice:nth-child(3) { animation-delay: .1s; } .choices .choice:nth-child(4) { animation-delay: .15s; }
+
+/* The answer card: the portrait turns over into view, the verdict is stamped beside the replay button. */
+.answer { position: relative; overflow: visible; animation: vc-card .45s cubic-bezier(.2, 1.1, .4, 1); }
+.answer img { animation: vc-flip .55s cubic-bezier(.2, 1.2, .4, 1) .05s backwards; }
+@keyframes vc-card { from { opacity: 0; transform: translateY(10px); } }
+@keyframes vc-flip { from { transform: perspective(300px) rotateY(90deg); } }
+.answer .dk-stamp { top: auto; bottom: -13px; right: 64px; font-size: 1.05rem; padding: 4px 10px 2px; border-width: 2.5px; background: var(--surface-2, #1b1b24); }
+.answer .streak { display: inline-block; animation: vc-streak .5s cubic-bezier(.2, 1.6, .4, 1) .3s backwards; }
+@keyframes vc-streak { from { transform: scale(.4); opacity: 0; } }
+/* Score numbers: a little bump when they change (the bar redraws each round). */
+.scorebar .nums b { display: inline-block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .play-btn.on::before, .play-btn.on::after, .eq.on i, .choices .choice, .answer, .answer img, .answer .streak { animation: none; }
+}

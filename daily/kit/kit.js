@@ -141,6 +141,7 @@ window.AceDaily = (() => {
       if (b?.dataset.a === "past") showPast(o);
     });
     el.append(box);
+    window.AceHost?.toggle(box);                     // the Host on/off pill (shows once lines are recorded)
     return box;
   }
 

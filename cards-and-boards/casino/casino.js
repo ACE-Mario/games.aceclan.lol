@@ -367,6 +367,8 @@ window.Casino = (() => {
     $("dock").innerHTML = "";
     me.view = mod.mount({ stage: $("stage"), dock: $("dock") }, ctx);
     fitStage();
+    // Dec 27: "Hear how to play" for this table, if its rules have been recorded (voice/lines.json "rules-<kind>")
+    if (window.AceTableVoice) AceTableVoice.init({ base: "voice/", who: "Dealer" }).then(() => AceTableVoice.rulesButton($("dock"), "rules-" + kind));
 
     const join = () => socket.timeout(8000).emit("join", { playerId: AceLive.playerId(), name: AceLive.name(), room: code }, (err, res) => {
       if (err) return setConn("Can't reach the casino. Retrying…");

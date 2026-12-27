@@ -1,0 +1,8 @@
+[
+  {"id": "lobby-1", "text": "The office is quiet. Pick a case from the shelf.", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
+  {"id": "lobby-2", "text": "Another night, another case. Which one, detective?", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
+  {"id": "lobby-3", "text": "Welcome back to the office. The kettle's on.", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
+  {"id": "case-1", "text": "New case. Let's get to work.", "context": "Opening a new case, moody.", "on": "^Case No"},
+  {"id": "case-2", "text": "Read your evidence. Somebody's lying.", "context": "Opening a new case, moody.", "on": "^Case No"},
+  {"id": "case-3", "text": "The clock's ticking on this one.", "context": "Opening a new case, moody.", "on": "^Case No"}
+]

@@ -1,0 +1,31 @@
+# ACE Forgery titles. One category per line:   Category | title; title; title ...
+# Each round the artists get ONE title from a category; the forger only learns the category.
+# When the forger tries to name the title they pick from 6 titles of the same category, so every category needs
+# at least 6 titles, and they should be things you can DRAW (a picture, not an idea). The server reads this file
+# again whenever it changes: no restart needed.
+In the kitchen | toaster; frying pan; fridge magnet; rolling pin; kettle; cheese grater; blender; egg timer; oven glove; salt shaker
+At the beach | sandcastle; beach umbrella; flip-flops; seagull; surfboard; crab; ice cream cone; lifeguard tower; sunburn; snorkel
+Animals | giraffe; octopus; penguin; snail; kangaroo; peacock; hedgehog; flamingo; tortoise; bat
+Jobs | firefighter; dentist; pilot; chef; astronaut; lifeguard; magician; plumber; farmer; barber
+Weather | thunderstorm; rainbow; tornado; snowflake; heatwave; fog; hailstorm; drizzle; lightning bolt; blizzard
+Sports | tennis; bowling; surfing; archery; ice hockey; golf; boxing; skateboarding; diving; cricket
+In space | rocket; alien; black hole; astronaut helmet; ringed planet; shooting star; satellite; moon landing; space station; UFO
+Things with wheels | skateboard; shopping trolley; wheelbarrow; tractor; unicycle; roller skates; wheelchair; pram; monster truck; office chair
+Breakfast | pancakes; fried egg; toast; cereal bowl; waffle; croissant; orange juice; bacon; porridge; smoothie
+Musical instruments | drum kit; trumpet; violin; piano; electric guitar; harp; accordion; triangle; bagpipes; tambourine
+At school | backpack; chalkboard; pencil case; lunchbox; school bus; globe; ruler; calculator; detention; science fair
+Fairy tales | dragon; castle; magic wand; glass slipper; giant beanstalk; crown; witch's hat; frog prince; treasure chest; flying carpet
+Bad days | flat tyre; stubbed toe; spilt coffee; locked out; burnt toast; broken umbrella; missed bus; dropped phone; parking ticket; stuck in a lift
+Things in a bathroom | toothbrush; bathtub; rubber duck; shower cap; plunger; toilet roll; bath bomb; scales; hairdryer; mirror
+Camping | tent; campfire; marshmallow on a stick; sleeping bag; torch; bear; canoe; compass; mosquito; hiking boots
+Party time | birthday cake; balloon; party hat; disco ball; piñata; confetti; karaoke; present; fireworks; limbo
+Garden | lawn mower; watering can; garden gnome; sunflower; hose; bird bath; scarecrow; worm; hammock; compost bin
+Dinosaurs and monsters | T. rex; Bigfoot; mummy; zombie; ghost; vampire; Loch Ness monster; werewolf; cyclops; sea serpent
+Fast food | burger; hot dog; fries; pizza slice; taco; milkshake; chicken nuggets; doughnut; drive-through; kebab
+Superpowers | invisibility; flying; super strength; laser eyes; mind reading; shrinking; time travel; teleporting; x-ray vision; stretchy arms
+At the hospital | stethoscope; plaster cast; ambulance; thermometer; crutches; X-ray; sling; wheelchair; bandage; heart monitor
+Inventions | light bulb; telephone; wheel; aeroplane; microscope; robot; television; parachute; printing press; steam train
+Getting around | hot air balloon; submarine; helicopter; tandem bike; cable car; gondola; jet ski; horse and cart; escalator; zip line
+Halloween | pumpkin; skeleton; black cat; haunted house; spider web; candy corn; broomstick; trick or treat; cauldron; gravestone
+Clothes | bow tie; wellies; tuxedo; sombrero; scarf; tracksuit; high heels; onesie; cowboy hat; raincoat
+Around town | traffic light; fountain; bus stop; post box; statue; zebra crossing; skyscraper; lamp post; market stall; roundabout

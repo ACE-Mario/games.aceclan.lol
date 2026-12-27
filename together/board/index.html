@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../../shared/site.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/room.css?v=20261224q">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
-<link rel="stylesheet" href="style.css?v=20261209">
+<link rel="stylesheet" href="style.css?v=20261227">
 </head>
 <body>
 <header class="sitebar">
@@ -42,6 +42,7 @@
         </div>
         <p id="startError" class="error" role="alert" hidden></p>
         <p class="muted small">Boards stay on the ACE server with their own link. Only the person who makes a board can delete it.</p>
+        <div id="hearSlot"></div>
       </form>
     </div>
     <div class="bd-hero-art" aria-hidden="true">
@@ -99,6 +100,24 @@
   <div id="viewport" class="bd-viewport" tabindex="0" aria-label="Whiteboard. Drag to move around, Ctrl+V pastes pictures.">
     <div id="world" class="bd-world"></div>
     <div id="dropHint" class="bd-drop" hidden>Drop the picture or document to add it</div>
+    <!-- Dec 27: shown only while the board is empty (board.js syncEmpty). Hand-drawn look, like notes on the board. -->
+    <div id="emptyHint" class="bd-empty" hidden>
+      <div class="bd-empty-card">
+        <svg class="bd-empty-art" viewBox="0 0 220 120" aria-hidden="true">
+          <rect class="e-note e1" x="18" y="20" width="62" height="58" rx="3" transform="rotate(-6 49 49)"/>
+          <rect class="e-note e2" x="138" y="14" width="62" height="58" rx="3" transform="rotate(5 169 43)"/>
+          <path class="e-line" d="M30 44h34M30 54h26M150 38h36M150 48h28"/>
+          <path class="e-arrow" d="M84 64c22 18 40 16 52 -4M128 54l8 6 2-10"/>
+          <path class="e-scrib" d="M40 100c20-14 40 10 62-2s36-12 58 2"/>
+        </svg>
+        <p class="bd-empty-title">A fresh board</p>
+        <p class="bd-empty-text">Double-click anywhere to write, or pick a tool below. Pictures, PDFs and Word files can be dropped straight on.</p>
+        <button id="emptyTpl" class="bd-empty-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+          Start from a template</button>
+      </div>
+      <svg class="bd-empty-point" viewBox="0 0 60 70" aria-hidden="true"><path d="M30 4c-14 18-12 38 0 58M20 52l10 12 10-12"/></svg>
+    </div>
   </div>
 
   <div class="bd-top bd-left">
@@ -265,6 +284,17 @@
 <script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
 <script src="../../shared/live.js?v=20261211a"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
-<script src="board.js?v=20261209"></script>
+<script src="board.js?v=20261227"></script>
+<script src="../voice.js?v=20261227b"></script>
+<script>
+  // Spoken explainer + first-time tips (lines in voice/lines.json; silent until the .ogg files are recorded)
+  TogetherVoice.setup({
+    base: "./",
+    listen: "#hearSlot",
+    room: { on: "on-board", line: "welcome" },
+    clicks: { '[data-tool="note"]': "tool-note", '[data-tool="pen"]': "tool-pen", '[data-tool="shape"]': "tool-shape",
+              '[data-tool="frame"]': "tool-frame", "#tplBtn": "templates" },
+  });
+</script>
 </body>
 </html>
