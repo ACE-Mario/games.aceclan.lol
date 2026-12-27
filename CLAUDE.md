@@ -73,7 +73,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`
 - `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
 - `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
-- `case/`: ACE Case Files, co-op detective (`cases.json`, 11 cases; check with `party/case/tools/check_cases.py`). `casefiles.py`
+- `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;
+  check with `python -I party/case/tools/check_cases.py`: ids, answers, card shapes, every suspect named on a card;
+  browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, accuse, must be solved). `casefiles.py`
 - `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
 - `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
