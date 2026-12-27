@@ -1,0 +1,47 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Spin and Solve! Here's how to play.",
+  "context": "How to play, opening line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Every round hides a phrase on the board, and the category's shown underneath.",
+  "context": "How to play, part 2 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Some rounds start with a toss-up. Letters appear one at a time, and anyone can buzz in. Solve it for a thousand points, and you start the round.",
+  "context": "How to play, part 3 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "On your turn, hold Spin to wind up the wheel, let it go, then call a consonant. You bank the wedge for every time that letter's on the board.",
+  "context": "How to play, part 4 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Watch out for Bankrupt, it wipes your bank for the round. Lose a Turn does exactly what it says. And a letter that isn't there, or one that's already been called, ends your turn.",
+  "context": "How to play, part 5 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "You can buy a vowel for two hundred and fifty from your bank, or solve the puzzle when you know it. Solve it and your bank goes into your total, and it's always worth at least a thousand.",
+  "context": "How to play, part 6 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "If a round runs long, the speed-up kicks in. The host spins once, and every consonant pays that plus a thousand. Take turns calling letters, vowels are free, and if it's there you get a few seconds to solve.",
+  "context": "How to play, part 7 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "After the last round, whoever has the biggest total plays the bonus round. R, S, T, L, N and E go up, you pick three more consonants and a vowel, then solve it against the clock for the golden envelope.",
+  "context": "How to play, part 8 of 9. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-9",
+  "text": "Biggest total wins. And remember, it's points only, never real money.",
+  "context": "How to play, sign-off line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

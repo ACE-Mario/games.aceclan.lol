@@ -9,6 +9,8 @@ everyone can watch every table. A table:
   tc, left, since the time control [minutes, increment seconds] (None: no clocks), each side's time left (ms),
                   and when the side to move started thinking
   result, reason  "1-0" / "0-1" / "1/2-1/2", and why (checkmate, resigned, time, agreed, ...)
+  draw, undo      "w"/"b": that side has offered a draw / asked for a takeback (None: nobody has)
+  n, gid          game number at this table (bumped on every new game, so stale moves are refused) and the record id
 
 Bots think in a browser, not here: the person who put the bot in the seat ("by") sends its moves. If they leave the
 room, anyone still here can run a built-in bot (Stockfish or an ACE bot); a bot someone imported into their own
@@ -20,6 +22,14 @@ Tables survive a restart (saved/chess/tables.json), and finished games go into a
 Game reviews: after a game, one browser in the room runs Stockfish over every position and sends the scores ("review",
 chessreview.py turns them into accuracy, blunders and best moves). The review is kept with the game, and each human
 player gets a line in their history (records players[id]["hist"]) so the room can show how they improve.
+
+Room state: {"tables": [table, table, table], "records": {"players": {pid: {"name", "w", "l", "d", "bots", "hist"}},
+"games": [the last 40 finished games], "next": next gid}}.
+
+Page -> server (each with "t" = table index): sit / stand ({side}), bot ({side, bot, name, local}), clear (take a bot
+out), tc ({base, inc}), start ({fen} optional), rematch (colours swap), reset, move ({uci, n, ply}), resign,
+draw / nodraw, undo / noundo; and review ({gid, evals}) for the record book. Chess has nothing to hide: everyone sees
+every table in full.
 """
 import json
 import os
@@ -44,14 +54,22 @@ REASONS = {"checkmate", "stalemate", "repetition", "fifty", "material", "resigne
 
 
 def _side(v):
+    """"w" or "b" from what the page sent (anything not black is white)."""
     return "b" if str(v) in ("b", "black") else "w"
 
 
 def _other(c):
+    """The other colour."""
     return "b" if c == "w" else "w"
 
 
+def _idx(c):
+    """Index into a table's "left" clock list: 0 = white, 1 = black."""
+    return 0 if c == "w" else 1
+
+
 def new_table():
+    """An empty table (see the top of the file)."""
     return {"n": 0, "white": None, "black": None, "status": "idle", "fen0": START, "moves": [], "tc": None,
             "left": [0, 0], "since": None, "result": None, "reason": None, "draw": None, "undo": None,
             "started": None, "ended": None}
@@ -68,6 +86,7 @@ class AceChess:
 
     # ---- Saving ----------------------------------------------------------------------------------------------------
     def _read(self, path, default):
+        """A saved JSON file, or `default` if it's missing or broken."""
         try:
             with open(path, encoding="utf-8") as f:
                 return json.load(f)
@@ -75,19 +94,23 @@ class AceChess:
             return default
 
     def _write(self, path, data):
+        """Save JSON via a temp file. The lock covers the swap too, so two saves at once can't trip over one tmp file."""
         try:
             os.makedirs(SAVE_DIR, exist_ok=True)
             tmp = path + ".tmp"
-            with self._io, open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, separators=(",", ":"))
-            os.replace(tmp, path)
+            with self._io:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, separators=(",", ":"))
+                os.replace(tmp, path)
         except OSError:
             pass
 
     def _save(self, s):
+        """Save the tables (after every change, so a restart picks up where it was)."""
         self._write(TABLES_FILE, {"tables": s["tables"]})
 
     def new_state(self, options=None, old=None):
+        """Three empty tables and the saved record book."""
         return {"tables": [new_table() for _ in range(TABLES)], "records": self._norm(self._read(RECORDS_FILE, {"players": {}, "games": []}))}
 
     @staticmethod
@@ -120,12 +143,14 @@ class AceChess:
         return s
 
     def default_seat(self, room):
+        """Nobody has a room-level seat: people sit at a table with "sit"."""
         return {"role": None, "team": None}
 
     def _log(self, s, text, kind=""):
-        pass
+        pass                                  # the Chess Room has no log (server.py may call this)
 
     def in_game(self, s):
+        """A game is on at any table (server.py uses it, e.g. to hold a restart)."""
         return any(t["status"] == "playing" for t in s["tables"])
 
     # ---- Helpers ---------------------------------------------------------------------------------------------------
@@ -142,6 +167,7 @@ class AceChess:
         return bd
 
     def _seat_of(self, t, pid):
+        """The colour this person plays at table t, or None."""
         for c, key in (("w", "white"), ("b", "black")):
             seat = t[key]
             if seat and seat["kind"] == "human" and seat["id"] == pid:
@@ -150,13 +176,17 @@ class AceChess:
 
     @staticmethod
     def _key(c):
+        """The table key for a colour: "white" or "black"."""
         return "white" if c == "w" else "black"
 
     def _online(self, room, pid):
+        """Connected right now."""
         p = room.players.get(pid)
         return bool(p and p.get("sids"))
 
     def _can_move_for(self, room, t, c, pid):
+        """May this person send colour c's move? The human in the chair; for a bot, whoever put it there, or anyone
+        here if they've left (unless it's a bot only their own browser has)."""
         seat = t[self._key(c)]
         if not seat:
             return False
@@ -170,16 +200,17 @@ class AceChess:
         """Take the thinking time off the side to move (called before the move changes sides)."""
         if not t["tc"] or not t["since"]:
             return
-        c = self._turn(t)
-        k = 0 if c == "w" else 1
+        k = _idx(self._turn(t))
         t["left"][k] = max(0, t["left"][k] - int((now - t["since"]) * 1000))
         t["since"] = now
 
     def _turn(self, t):
+        """Whose move it is: from the start position's side to move and how many moves have been played."""
         black_first = t["fen0"].split()[1] == "b"
         return "b" if (len(t["moves"]) % 2 == 1) != black_first else "w"
 
     def _finish(self, room, i, t, result, reason):
+        """The game at table i is over. Aborted games (fewer than 2 moves) don't go in the record book."""
         t["status"] = "over"
         t["result"], t["reason"] = result, reason
         t["draw"] = t["undo"] = None
@@ -189,6 +220,8 @@ class AceChess:
             self._record(room.state, t)
 
     def _record(self, s, t):
+        """Add a finished game to the record book: each human's win/loss/draw (and their score against each bot),
+        and the game itself (the last 40 are kept, for reviews and PGN downloads)."""
         recs = s["records"]
         players = recs.setdefault("players", {})
         names = {}
@@ -219,6 +252,7 @@ class AceChess:
         self._write(RECORDS_FILE, recs)
 
     def _start(self, t, now):
+        """A new game at this table: fresh moves and full clocks."""
         t["n"] += 1
         t["status"] = "playing"
         t["moves"] = []
@@ -231,6 +265,7 @@ class AceChess:
 
     # ---- Actions ---------------------------------------------------------------------------------------------------
     def handle(self, room, pid, action, data):
+        """One message from the page: a review, or a move at table data["t"]. Any change is saved at once."""
         s = room.state
         me = room.players[pid]
         if action == "review":
@@ -249,15 +284,23 @@ class AceChess:
             self._save(s)
         return err
 
+    def _taken(self, room, t, key, pid):
+        """An error if someone else (a person who's here) is in that chair."""
+        seat = t[key]
+        if seat and seat["kind"] == "human" and seat["id"] != pid and self._online(room, seat["id"]):
+            return f"{seat['name']} is sitting there."
+        return None
+
     def _act(self, room, i, t, pid, me, mine, action, data, now):
+        """One action at table i. `mine` = the colour this person plays here (or None). Returns an error or None."""
         if action == "sit":
             c = _side(data.get("side"))
             key = self._key(c)
             if t["status"] == "playing":
                 return "A game is on at this table. Watch, or take another table."
-            seat = t[key]
-            if seat and seat["kind"] == "human" and seat["id"] != pid and self._online(room, seat["id"]):
-                return f"{seat['name']} is sitting there."
+            taken = self._taken(room, t, key, pid)
+            if taken:
+                return taken
             for j, other in enumerate(room.state["tables"]):
                 if j != i and other["status"] == "playing" and self._seat_of(other, pid):
                     return "You're playing at another table."
@@ -270,7 +313,7 @@ class AceChess:
         if action == "stand":
             if not mine:
                 return None
-            if t["status"] == "playing":
+            if t["status"] == "playing":             # leaving mid-game loses it (or aborts it before both have moved)
                 if len(t["moves"]) < 2:
                     self._finish(room, i, t, None, "aborted")
                 else:
@@ -285,9 +328,9 @@ class AceChess:
                 return "Wait for this game to finish."
             if not BOT_ID.match(bot) or not name:
                 return "That bot can't sit down."
-            seat = t[key]
-            if seat and seat["kind"] == "human" and seat["id"] != pid and self._online(room, seat["id"]):
-                return f"{seat['name']} is sitting there."
+            taken = self._taken(room, t, key, pid)
+            if taken:
+                return taken
             if mine == c:
                 return "Stand up first, then put a bot in your chair."
             t[key] = {"kind": "bot", "bot": bot, "name": name, "by": pid, "local": bool(data.get("local"))}
@@ -311,7 +354,7 @@ class AceChess:
                 return "That's not a time control."
             if tc not in TIME_CONTROLS:
                 return "That's not a time control."
-            t["tc"] = list(tc) if tc[0] else None
+            t["tc"] = list(tc) if tc[0] else None   # (0, 0) = no clocks
             return None
         if action == "start":
             if t["status"] == "playing":
@@ -328,6 +371,7 @@ class AceChess:
             if fen != START:
                 try:
                     bd = Board(fen)
+                    # Already over, or the side NOT to move is in check (an impossible position)
                     if bd.status()[0] or bd.in_check("b" if bd.turn == "w" else "w"):
                         return "That position is already over."
                     fen = bd.fen()
@@ -365,6 +409,8 @@ class AceChess:
             c = self._turn(t)
             if not self._can_move_for(room, t, c, pid):
                 return "It's not your move."
+            # The page says which game (n) and position (ply) it moved in, so a late or doubled move can't land on a
+            # newer position (e.g. a bot's move arriving after a takeback).
             if str(data.get("n", t["n"])) != str(t["n"]) or str(data.get("ply", len(t["moves"]))) != str(len(t["moves"])):
                 return "That move was for an older position."
             bd = self.board(i, t)
@@ -373,12 +419,12 @@ class AceChess:
                 return "That move isn't legal."
             self._charge_clock(t, now)
             if t["tc"] and t["since"]:
-                k = 0 if c == "w" else 1
-                if t["left"][k] <= 0:
+                k = _idx(c)
+                if t["left"][k] <= 0:                  # the move came in after the flag fell: it doesn't count
                     self._boards.pop(i, None)
                     self._flag(room, i, t, c)
                     return None
-                t["left"][k] += t["tc"][1] * 1000
+                t["left"][k] += t["tc"][1] * 1000      # the increment
             t["moves"].append(uci)
             self._boards[i] = (t["n"], len(t["moves"]), bd)
             t["since"] = now
@@ -447,6 +493,7 @@ class AceChess:
 
     # ---- Reviews -------------------------------------------------------------------------------------------------------
     def _game(self, s, gid):
+        """A game in the record book by its id, or None."""
         for g in s["records"].get("games", []):
             if isinstance(g, dict) and g.get("gid") == gid:
                 return g
@@ -520,12 +567,13 @@ class AceChess:
 
     # ---- The clock -------------------------------------------------------------------------------------------------
     def tick(self, room, now):
+        """Flag anyone whose clock has run out, and now and then forget people who left long ago."""
         changed = False
         for i, t in enumerate(room.state["tables"]):
             if t["status"] != "playing" or not t["tc"] or not t["since"]:
                 continue
             c = self._turn(t)
-            k = 0 if c == "w" else 1
+            k = _idx(c)
             if t["left"][k] - (now - t["since"]) * 1000 <= 0:
                 t["left"][k] = 0
                 self._flag(room, i, t, c)
@@ -543,6 +591,7 @@ class AceChess:
 
     # ---- What each person sees -------------------------------------------------------------------------------------
     def view(self, room, pid):
+        """Every table (with who's online in each chair), the top 10 scoreboard, your own record and the recent games."""
         s = room.state
         now = time.time()
         tables = []
