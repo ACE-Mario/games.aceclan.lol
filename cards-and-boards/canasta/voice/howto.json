@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to Canasta. It looks complicated, but you'll get it in one hand.",
+  "context": "How to play, opening line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "On your turn, draw from the stock, or take the whole discard pile. Then lay down melds if you want to, and discard one card.",
+  "context": "How to play, part 2 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "A meld is three or more cards of the same rank. Twos and jokers are wild, but a meld needs at least two real cards, and never more wild cards than real ones.",
+  "context": "How to play, part 3 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "A canasta is a meld of seven or more cards. With no wild cards it's worth a five hundred bonus. With wilds, three hundred. You need a canasta before you can go out.",
+  "context": "How to play, part 4 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Your side's first meld each hand has to be worth a minimum amount, starting at fifty points, and it goes up as your score climbs.",
+  "context": "How to play, part 5 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "To take the pile, you have to meld its top card straight away. A wild card on the pile freezes it, and then you need two natural matching cards from your hand to take it.",
+  "context": "How to play, part 6 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Red threes go face up straight away for a hundred points each, and you draw a replacement. Black threes block the pile for the next player.",
+  "context": "How to play, part 7 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "When someone goes out, each side scores its melds and bonuses, minus the cards left in their hands. Stuck? Press Suggest and it shows you what a good player would do.",
+  "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

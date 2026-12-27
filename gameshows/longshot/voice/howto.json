@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Long Shot, where the most obscure right answer wins.",
+  "context": "How to play, opening line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Every question has loads of right answers. Something like, name a country beginning with B. Before the show, we asked a hundred people the same question.",
+  "context": "How to play, part 2 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Everyone types one answer in secret and locks it in. You want an answer that's right, but that hardly anyone in the survey said.",
+  "context": "How to play, part 3 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "On the reveal, the column starts at a hundred and drops to the number of people who gave your answer. That's your score.",
+  "context": "How to play, part 4 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "A wrong answer, or no answer at all, scores the full hundred. But a right answer that nobody gave scores zero. That's a Long Shot!",
+  "context": "How to play, part 5 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Scores add up over the show, and the lowest total wins. If it's a tie, most Long Shots wins.",
+  "context": "How to play, part 6 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "At the end, the best-placed player goes for the Jackpot. Pick one of three new categories, and give up to three answers. One Long Shot wins it. If nobody wins, it grows by a thousand for next time.",
+  "context": "How to play, part 7 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Spelling slips are forgiven. And if we've marked a right answer wrong, the leader can press Allow it.",
+  "context": "How to play, sign-off line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]
