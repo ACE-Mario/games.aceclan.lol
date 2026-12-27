@@ -198,7 +198,6 @@ body:has(.set-stage) { --card-bg: #2a1215; --card-ink: #f1e3cf; --card-edge: #d6
   .set-prop, .set-hang, .set-sofa, .set-fan, .set-plane, .set-blinds { display: none; }
   .set-floor, .set-desk { height: 9vh; }
   .ace-card { top: 22vh; }
-  .ace-howto-label { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ace-set *, .ace-set { animation: none !important; }

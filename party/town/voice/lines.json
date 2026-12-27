@@ -1,11 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to the Town of ACE. Everyone gets a secret role.", "context": "Storyteller round the campfire.", "on": "howto"},
-  {"id": "howto-2", "text": "Most of you are the town. A few of you are wolves, and the wolves know each other.", "context": "Storyteller round the campfire.", "on": "howto"},
-  {"id": "howto-3", "text": "Each night, the wolves pick someone to kill. Town roles with a power use it: the Seer checks someone, the Healer protects someone.", "context": "Storyteller round the campfire.", "on": "howto"},
-  {"id": "howto-4", "text": "Each day, everyone talks. Vote to put someone on trial, or vote to skip the day.", "context": "Storyteller round the campfire.", "on": "howto"},
-  {"id": "howto-5", "text": "On trial, the accused gets a defence. Then the living vote guilty or innocent.", "context": "Storyteller round the campfire.", "on": "howto"},
-  {"id": "howto-6", "text": "The town wins when every wolf is dead. The wolves win when they match the rest of you in number.", "context": "Storyteller round the campfire.", "on": "howto"},
-  {"id": "howto-7", "text": "And the Jester? The Jester wins by getting executed. Trust no one. Sleep well.", "context": "Storyteller round the campfire.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome, travellers. Gather round the fire.", "context": "Storyteller, inviting.", "on": "^Lobby"},
   {"id": "lobby-2", "text": "The town is quiet. For now.", "context": "Storyteller, inviting.", "on": "^Lobby"},
   {"id": "lobby-3", "text": "Find a seat. Someone here is not what they seem.", "context": "Storyteller, inviting.", "on": "^Lobby"},

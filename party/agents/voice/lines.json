@@ -1,11 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to Ace Agents. Two teams, Red and Purple. Twenty five code words on the table.", "context": "Spy briefing, low and smooth.", "on": "howto"},
-  {"id": "howto-2", "text": "Each team has a spymaster. Only the spymasters know which words belong to which team.", "context": "Spy briefing, low and smooth.", "on": "howto"},
-  {"id": "howto-3", "text": "Spymaster, give your team one word and a number. The word links your cards, the number says how many.", "context": "Spy briefing, low and smooth.", "on": "howto"},
-  {"id": "howto-4", "text": "Operatives, talk it over and tap the cards you think are yours.", "context": "Spy briefing, low and smooth.", "on": "howto"},
-  {"id": "howto-5", "text": "Guess right and keep going. Hit the other team's card or a bystander, and your turn ends.", "context": "Spy briefing, low and smooth.", "on": "howto"},
-  {"id": "howto-6", "text": "And whatever you do, avoid the assassin. Touch that one and your team loses on the spot.", "context": "Spy briefing, low and smooth.", "on": "howto"},
-  {"id": "howto-7", "text": "First team to find all its agents wins. Good luck. This message will not self destruct.", "context": "Spy briefing, low and smooth.", "on": "howto"},
   {"id": "lobby-1", "text": "Agents, pick your teams. Every team needs a spymaster.", "context": "Briefing, calm.", "on": "^Lobby"},
   {"id": "lobby-2", "text": "The board lights up when the game starts.", "context": "Briefing, calm.", "on": "^Lobby"},
   {"id": "lobby-3", "text": "Welcome to the bureau. Choose a side.", "context": "Briefing, calm.", "on": "^Lobby"},

@@ -1,12 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to Sketch and Guess! It's simple: one of you draws, everyone else guesses.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-2", "text": "When it's your turn to draw, you'll get three words. Pick one, and draw it before the clock runs out.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-3", "text": "No letters, no numbers. Let the picture do the talking. Yes, we will notice.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-4", "text": "Everyone else, type your guesses in the chat. The faster you get it, the more points you score. First to get it grabs a bonus.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-5", "text": "If it says really close, you're one letter off. Keep going.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-6", "text": "The drawer scores for every person who gets it, so draw like you mean it.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-7", "text": "Love a drawing? Hit the heart once you've guessed it. The most loved one wins Best Drawing at the end.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
-  {"id": "howto-8", "text": "And when it's all over, the gallery shows every masterpiece from the game. Right. Pencils up.", "context": "Friendly host, explaining. Not too fast.", "on": "howto"},
   {"id": "lobby-1", "text": "Grab a seat, sharpen your pencils. We start when the leader hits Start.", "context": "Warm welcome while people join.", "on": "^Lobby"},
   {"id": "lobby-2", "text": "Welcome to the studio. Artists, critics and people who can only draw stick figures, all welcome.", "context": "Warm welcome while people join.", "on": "^Lobby"},
   {"id": "lobby-3", "text": "Waiting on a couple more artists. Stretch those wrists.", "context": "Warm welcome while people join.", "on": "^Lobby"},

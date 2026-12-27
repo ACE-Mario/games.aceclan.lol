@@ -1,11 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to ACE Winging It, the conference where nobody prepared.", "context": "Conference MC, confident.", "on": "howto"},
-  {"id": "howto-2", "text": "First, everyone finishes three talk titles. Someone else will have to give that talk.", "context": "Conference MC, confident.", "on": "howto"},
-  {"id": "howto-3", "text": "On your turn, pick one of three titles and give the talk out loud. You've never seen the slides.", "context": "Conference MC, confident.", "on": "howto"},
-  {"id": "howto-4", "text": "Every talk has eight slides: an intro, then text and photo slides, then a closing slide. Read each one as it comes and make the photos fit.", "context": "Conference MC, confident.", "on": "howto"},
-  {"id": "howto-5", "text": "Behind the scenes, the assistant picks each next slide from two. The presenter never sees it coming.", "context": "Conference MC, confident.", "on": "howto"},
-  {"id": "howto-6", "text": "Everyone else taps thumbs up or down the whole way through, then writes a comment.", "context": "Conference MC, confident.", "on": "howto"},
-  {"id": "howto-7", "text": "At the end, everyone names an award and hands it to the talk they loved. Confidence is everything. Off you go.", "context": "Conference MC, confident.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome to the conference. Take your seats.", "context": "Conference MC, welcoming.", "on": "^Lobby"},
   {"id": "lobby-2", "text": "Today's speakers have prepared nothing. Please be kind.", "context": "Conference MC, welcoming.", "on": "^Lobby"},
   {"id": "lobby-3", "text": "Grab a lanyard. We start when the leader's ready.", "context": "Conference MC, welcoming.", "on": "^Lobby"},

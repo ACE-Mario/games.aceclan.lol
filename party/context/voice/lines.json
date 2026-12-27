@@ -1,12 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to ACE Out of Context, where innocent words go to die.", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-2", "text": "First, everyone gets an innocent prompt. Answer it honestly. Keep it nice.", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-3", "text": "Then your answer goes to someone else. They only see what you said, never what you were asked.", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-4", "text": "Their job is to invent the context that makes it sound terrible.", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-5", "text": "Each round changes the twist: what were they really asked, where did they say it out loud, or where was this note left?", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-6", "text": "Then we show every pairing and everyone votes for the most ridiculous one. Not your own.", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-7", "text": "The twister scores, and so does the good sport whose words got twisted. Each round is worth more than the last.", "context": "Wry, tabloid newsreader.", "on": "howto"},
-  {"id": "howto-8", "text": "Remember: you said it. We're just reporting it.", "context": "Wry, tabloid newsreader.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome to the newsroom. Grab a seat and keep your quotes clean.", "context": "Newsroom, welcoming.", "on": "^Lobby"},
   {"id": "lobby-2", "text": "Three to ten players. The more of you, the more damage.", "context": "Newsroom, welcoming.", "on": "^Lobby"},
   {"id": "lobby-3", "text": "Waiting on the leader. Say nothing you'll regret. Actually, say anything.", "context": "Newsroom, welcoming.", "on": "^Lobby"},

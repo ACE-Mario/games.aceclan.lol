@@ -9,7 +9,7 @@
 //   2. Watches the shared status plaque (#statusMain, made by shared/room.js). When its words change it replays a
 //      "drop in" on the plaque, slides a phase card across the top of the board (big moments only, at most one
 //      every few seconds), and plays the set's own short sting (made in the browser, no sound files).
-//   3. Tells shared/voice-lines.js (if it's on the page) the new status, so a recorded host line can play.
+//   3. Tells shared/hostlines.js (if it is on the page) the new status, so a recorded host line can play.
 //
 // Options on the script tag:
 //   data-set="studio"      which set to build (see SETS below)
@@ -321,7 +321,7 @@ window.AceScene = (() => {
       const plaque = document.getElementById("status");
       if (plaque && !still()) { plaque.classList.remove("ace-drop"); void plaque.offsetWidth; plaque.classList.add("ace-drop"); }
       const sub = (document.getElementById("statusSub") || {}).textContent || "";
-      if (window.AceVoice) AceVoice.status(main, sub);
+      if (window.AceHost) AceHost.status(main, sub);   // shared/hostlines.js: recorded host line for this moment
       if (first) return;   // no card or sting for the very first status when the page opens
       if (document.body.classList.contains("in-stage") && cardOk(main)) card(main, sub);
       sting();

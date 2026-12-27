@@ -1,11 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to ACE Dub Off! Everyone gets the same scene, and everyone dubs it in their own voice.", "context": "Radio DJ, upbeat.", "on": "howto"},
-  {"id": "howto-2", "text": "Press Record, wait for three, two, one, and speak when your line hits the red playhead.", "context": "Radio DJ, upbeat.", "on": "howto"},
-  {"id": "howto-3", "text": "Every take is scored for sync and tone. Shout, whisper, sound evil, whatever the line asks for. Retake as often as the clock allows.", "context": "Radio DJ, upbeat.", "on": "howto"},
-  {"id": "howto-4", "text": "Then it's the premiere. Every dub plays for the whole room, one after another, no names.", "context": "Radio DJ, upbeat.", "on": "howto"},
-  {"id": "howto-5", "text": "Vote for your favourite. Not your own. Points for your dub score, every vote, and the crowd favourite.", "context": "Radio DJ, upbeat.", "on": "howto"},
-  {"id": "howto-6", "text": "On gag dub, you write your own words first. Same timing, new jokes.", "context": "Radio DJ, upbeat.", "on": "howto"},
-  {"id": "howto-7", "text": "Headphones on if you've got them. Let's make some noise.", "context": "Radio DJ, upbeat.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome to the booth. Mics ready, everyone.", "context": "Studio host, welcoming.", "on": "^ACE Dub Off"},
   {"id": "lobby-2", "text": "Studio's open. Waiting on the leader to roll the first scene.", "context": "Studio host, welcoming.", "on": "^ACE Dub Off"},
   {"id": "lobby-3", "text": "Warm up those voices.", "context": "Studio host, welcoming.", "on": "^ACE Dub Off"},

@@ -1,12 +1,4 @@
 [
-  {"id": "howto-1", "text": "This is ACE Kaboom. There's a lit bomb going round the table.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-2", "text": "It has a few letters on it. When it's yours, type a real word with those letters together, in that order.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-3", "text": "Hit Enter, and the bomb flies to the next player with new letters.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-4", "text": "The fuse is secret. It might blow after six seconds, or forty. Whoever's holding it loses a heart.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-5", "text": "Lose all your hearts and you're out.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-6", "text": "No word can be used twice. And a word of eleven letters or more wins a heart back.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-7", "text": "Use every letter on the alphabet strip across your words and you win a heart back too.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
-  {"id": "howto-8", "text": "It gets hotter as you go. Last one standing wins. Don't hold it too long.", "context": "Fast, playful, a bit of menace.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome to the cellar. Mind the fuse.", "context": "Mischievous host in a cellar.", "on": "^ACE Kaboom"},
   {"id": "lobby-2", "text": "Pull up a crate. The bomb's not lit. Yet.", "context": "Mischievous host in a cellar.", "on": "^ACE Kaboom"},
   {"id": "lobby-3", "text": "Waiting on the leader to light it.", "context": "Mischievous host in a cellar.", "on": "^ACE Kaboom"},

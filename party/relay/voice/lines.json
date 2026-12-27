@@ -1,12 +1,4 @@
 [
-  {"id": "howto-1", "text": "This is ACE Relay. Think of it as telephone, but with drawings.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-2", "text": "First, everyone writes a prompt. Something for someone else to draw. The weirder the better. Stuck? Roll an idea.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-3", "text": "Your prompt goes to the next person, and they draw it.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-4", "text": "The person after them only sees the drawing, and has to guess what it is.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-5", "text": "Then that guess gets drawn, and that drawing gets guessed, all the way down the line.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-6", "text": "Everyone plays at the same time. When the clock runs out, whatever you've got gets passed on, finished or not.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-7", "text": "At the end, every chain plays back stroke by stroke. Heart your favourite drawings and guesses. Most hearts wins.", "context": "Friendly host, explaining.", "on": "howto"},
-  {"id": "howto-8", "text": "So: write it, draw it, guess it, pass it on.", "context": "Friendly host, explaining.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome to the relay. Grab a seat and get your drawing hand ready.", "context": "Welcoming, casual.", "on": "^Lobby"},
   {"id": "lobby-2", "text": "The more people in the chain, the worse it gets. In a good way.", "context": "Welcoming, casual.", "on": "^Lobby"},
   {"id": "lobby-3", "text": "Waiting for the leader to start. Think of something ridiculous to write.", "context": "Welcoming, casual.", "on": "^Lobby"},

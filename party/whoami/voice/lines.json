@@ -1,12 +1,4 @@
 [
-  {"id": "howto-1", "text": "Welcome to Who Am I! Everyone gets a secret card stuck to their head.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-2", "text": "You can see everyone else's card, but never your own.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-3", "text": "On your turn, ask yes or no questions out loud. Am I a person? Am I in a film? Am I a League champion?", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-4", "text": "Everyone else answers yes, no or maybe. The majority answer counts.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-5", "text": "Think you know who you are? Type your guess on your turn. Small typos are fine.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-6", "text": "You score ten for getting your card, plus a bonus for using fewer questions. The first three to solve it get extra.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-7", "text": "Careful though. A wrong guess costs you two points and ends your turn.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
-  {"id": "howto-8", "text": "Stuck? Buy a hint for three points. Right, let's find out who you are.", "context": "Friendly host, explaining. Party vibe.", "on": "howto"},
   {"id": "lobby-1", "text": "Welcome to the party. Cards are shuffled and ready.", "context": "Welcoming, party host.", "on": "^Who Am I"},
   {"id": "lobby-2", "text": "Get comfy. Soon you'll all have something stuck to your forehead.", "context": "Welcoming, party host.", "on": "^Who Am I"},
   {"id": "lobby-3", "text": "Waiting for the leader. Practise your best confused face.", "context": "Welcoming, party host.", "on": "^Who Am I"},
