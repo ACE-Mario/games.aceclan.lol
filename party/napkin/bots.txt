@@ -1,0 +1,77 @@
+# Back of the Napkin: words the bots use. Sections start with [name]; one entry per line.
+[first]
+The Snooze
+The Sock
+The Toast
+The Turbo
+The Pocket
+The Mega
+The Hover
+The Auto
+The Self-Folding
+The Smart
+The Inflatable
+The Solar
+The Steam-Powered
+The Wearable
+The Collapsible
+The Noise-Cancelling
+The Magnetic
+The Heated
+[second]
+-o-Matic 3000
+Buddy
+Blaster
+Hat
+Cannon
+Helmet
+Wizard
+Catcher
+Belt
+Drone
+Umbrella
+Butler
+Sling
+Backpack
+Grabber
+Pro Max
+Mk II
+[tagline]
+It's like a hat, but for your problem.
+Nobody asked. Everybody needs it.
+Patent pending. Very pending.
+Works nine times out of ten. Ten times out of nine.
+Your grandma will love it, eventually.
+Safety tested on at least one cousin.
+Batteries not included. Or possible.
+The last thing you'll ever need until the next thing.
+Ten minutes to set up, a lifetime of regret-free living.
+Now in beige.
+[selling]
+It runs on pure enthusiasm.
+It folds down to the size of a sandwich.
+There is only one moving part, and it's you.
+It comes in a box that is also a hat.
+Early testers stopped crying almost immediately.
+It's dishwasher safe if you're brave.
+It has a little light on it. People love the little light.
+We have already sold one to my mum.
+It is louder than it needs to be, which is a feature.
+It doubles as a doorstop.
+Ninety percent of the time it just works.
+It talks to you, but only encouragingly.
+[question]
+Is it dishwasher safe?
+What happens if it gets wet?
+Does it come in other colours?
+Has anyone been hurt yet?
+How loud is it, exactly?
+Can it fit in a handbag?
+Do I need a licence to use it?
+What does the red button do?
+Will it work on Mondays?
+Does it need batteries?
+Can my dog use it?
+How many have you sold?
+Is that drawing to scale?
+What's it made of?

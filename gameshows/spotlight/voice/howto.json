@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Here's how Spotlight works. Take a seat and pick your specialist subject from the list, or let us surprise you.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-2",
+  "text": "In round one, one at a time, each contestant sits in the spotlight chair.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-3",
+  "text": "You answer as many questions on your subject as you can before the clock runs out. Type the answer and press Enter.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-4",
+  "text": "Stuck? Pass, or type the word pass. The answer is shown before the next question. Passes don't lose points, but they do break ties.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-5",
+  "text": "If the clock runs out while a question's on screen, I've started, so I'll finish. You still get to answer it.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-6",
+  "text": "Round two is general knowledge, lowest score first, so the leader goes last knowing exactly what they need.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-7",
+  "text": "Most points wins. On equal points, fewest passes wins. Spelling doesn't need to be perfect.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-8",
+  "text": "Everyone else watches the contestant type live, and you can play along quietly on your own screen. Good luck.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ }
+]

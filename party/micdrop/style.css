@@ -1,0 +1,135 @@
+/* Mic Drop: this game's own look, on top of shared/site.css + shared/kit.css.
+   Matte game night rules (games-design-system): no gloss, no neon glows. One warm accent (stage gold) plus the
+   two battle sides: side 0 coral, side 1 teal. */
+.micdrop-page { --md-a: #ff7a59; --md-b: #3cc6b4; --md-gold: var(--gold, #e7b65a); }
+.micdrop-board { gap: 14px; }
+
+/* ---- Host caption (the announcer's line, recorded or not) ---- */
+.md-host {
+  min-height: 0; max-height: 0; overflow: hidden; opacity: 0; transition: opacity .3s, max-height .3s;
+  padding: 0 16px; border-left: 3px solid var(--md-gold); color: var(--text-2); font-style: italic;
+}
+.md-host.on { max-height: 6em; opacity: 1; padding: 6px 16px; }
+.md-host.on::before { content: "🎙 Host: "; font-style: normal; color: var(--md-gold); font-weight: 700; }
+
+/* ---- Lobby ---- */
+.md-lobby { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.md-explain { min-height: 3em; margin: 0; font-size: 1.1rem; max-width: 60ch; }
+
+/* ---- Writing ---- */
+.md-write { display: flex; flex-direction: column; gap: 14px; }
+.md-write-head { display: grid; grid-template-columns: 1fr minmax(160px, 260px); gap: 16px; align-items: end; }
+.md-write-head h2 { margin: 2px 0 0; }
+.md-verse { padding: 16px 18px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 10px; }
+.md-verse header h3 { margin: 4px 0 0; font: 700 1.4rem/1.2 var(--display); }
+.md-verse header h3 b { color: var(--md-gold); }
+.md-given, .md-yours { display: grid; grid-template-columns: 2em 1fr; gap: 4px 10px; align-items: start; }
+.md-given { font-size: 1.08rem; color: var(--text-2); }
+.md-given .md-hints { grid-column: 2; color: var(--muted); font-size: .8rem; }
+.md-n { font: 700 1rem/1.6 var(--display); color: var(--muted); text-align: center; background: var(--surface-2); border-radius: var(--r-sm); }
+.md-box { display: flex; flex-direction: column; gap: 4px; }
+.md-box input {
+  width: 100%; padding: 12px 14px; font: inherit; font-size: 1.08rem; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r);
+}
+.md-box input:focus { outline: none; border-color: var(--md-gold); }
+.md-note { color: var(--muted); font-size: .8rem; min-height: 1.1em; }
+.md-note.good { color: var(--good); }
+.md-done { margin: 0; color: var(--good); }
+.md-wait { display: flex; flex-direction: column; gap: 12px; }
+.md-lineup { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.md-lineup li { padding: 10px 14px; background: var(--surface-2); border-radius: var(--r); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.md-lineup small { margin-left: auto; color: var(--muted); }
+
+/* ---- Topic header (stage, vote, result) ---- */
+.md-topic { text-align: center; }
+.md-topic h2 { margin: 4px 0 8px; font: 700 clamp(1.6rem, 4vw, 2.6rem)/1.1 var(--display); }
+.md-topic em { color: var(--muted); font-style: normal; font-size: .7em; }
+.md-center { text-align: center; margin: 0; }
+
+/* ---- The stage ---- */
+.md-stage {
+  position: relative; display: flex; flex-direction: column; gap: 16px; padding: 22px clamp(14px, 3vw, 34px) 18px;
+  background: linear-gradient(180deg, #17151f, #0f0e14); border: 1px solid var(--line); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2); min-height: 420px;
+}
+.md-plates { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
+.md-vs { font: 700 1.4rem var(--display); color: var(--muted); }
+.md-plate {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  padding: 12px 14px; background: var(--surface-2); border: 2px solid transparent; border-radius: var(--r);
+  transition: border-color .25s, transform .25s, opacity .25s; opacity: .6;
+}
+.md-plate > :first-child { grid-row: span 2; }
+.md-plate b { font: 700 1.2rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-plate small { color: var(--muted); }
+.md-plate .md-flames { grid-column: 1 / -1; font-weight: 700; color: var(--md-gold); min-height: 1.2em; }
+.md-plate.live { opacity: 1; transform: translateY(-2px); }
+.md-plate.md-side0.live { border-color: var(--md-a); }
+.md-plate.md-side1.live { border-color: var(--md-b); }
+.md-pulse { display: flex; justify-content: center; gap: 10px; }
+.md-pulse i { width: 14px; height: 14px; border-radius: 50%; background: var(--surface-3); transition: background .08s, transform .08s; }
+.md-pulse i.on { background: var(--md-gold); transform: scale(1.25); }
+.md-pulse i:first-child.on { background: var(--text); }
+.md-cue { text-align: center; color: var(--text-2); font-weight: 700; letter-spacing: .5px; min-height: 1.3em; }
+.md-cue.me { color: var(--md-gold); font: 700 1.5rem var(--display); }
+.md-prev { text-align: center; color: var(--muted); font-size: 1.1rem; min-height: 1.4em; }
+.md-lyric {
+  position: relative; text-align: center; font: 700 clamp(1.5rem, 4.2vw, 2.8rem)/1.25 var(--display);
+  min-height: 3em; color: var(--surface-3); padding: 0 8px;
+}
+.md-lyric span { transition: color .12s; }
+.md-lyric span.lit { color: var(--text); }
+.md-lyric.written span.lit { color: var(--md-gold); }
+.md-lyric.house span.lit { color: var(--text-2); }
+.md-tag { display: block; font: 600 .8rem var(--body); color: var(--muted); margin-top: 6px; }
+.md-rhyme {
+  display: inline-block; margin-left: 10px; padding: 2px 10px; font: 700 .9rem var(--display); vertical-align: middle;
+  color: #141218; background: var(--good); border-radius: var(--r-pill); animation: md-pop .35s var(--ease) both;
+}
+.md-stage-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; flex-wrap: wrap; }
+.md-fire {
+  font: 700 1.3rem var(--display); padding: 14px 28px; border-radius: var(--r-pill); cursor: pointer;
+  background: color-mix(in srgb, var(--md-a) 22%, var(--surface-2)); color: var(--text); border: 1px solid var(--md-a);
+}
+.md-fire:disabled { opacity: .35; cursor: default; }
+.md-fire.pop { animation: md-pop .3s var(--ease); }
+.md-speaker { font-size: .85rem; }
+@keyframes md-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* ---- Verse cards (vote, result, end) ---- */
+.md-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.md-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface-1);
+  border: 1px solid var(--line); border-top: 4px solid var(--md-a); border-radius: var(--r-lg);
+}
+.md-card.md-side1 { border-top-color: var(--md-b); }
+.md-card.picked { border-color: var(--md-gold); }
+.md-card.won { border-color: var(--md-gold); background: color-mix(in srgb, var(--md-gold) 8%, var(--surface-1)); }
+.md-card header { display: flex; gap: 10px; align-items: center; }
+.md-card header small { color: var(--muted); margin-left: auto; text-align: right; }
+.md-card ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 6px; font-size: 1.08rem; }
+.md-card li.given { color: var(--text-2); }
+.md-card li.written { color: var(--text); font-weight: 700; }
+.md-card li.house { font-weight: 400; font-style: italic; color: var(--muted); }
+.md-r { color: var(--good); font-style: normal; margin-left: 6px; }
+.md-tally { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--text-2); }
+.md-tally strong { margin-left: auto; font: 700 1.5rem var(--display); color: var(--md-gold); }
+.md-crown { color: var(--md-gold); font: 700 1.1rem var(--display); }
+.md-vote, .md-result, .md-over { display: flex; flex-direction: column; gap: 14px; }
+.md-best { display: flex; flex-direction: column; gap: 8px; }
+.md-history { display: flex; flex-direction: column; gap: 8px; }
+.md-history details { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; }
+.md-history summary { cursor: pointer; }
+.md-history summary .won { color: var(--md-gold); font-weight: 700; }
+.md-history .md-cards { margin-top: 10px; }
+
+@media (max-width: 640px) {
+  .md-write-head { grid-template-columns: 1fr; }
+  .md-plates { grid-template-columns: 1fr 1fr; }
+  .md-vs { display: none; }
+  .md-stage { min-height: 360px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-rhyme, .md-fire.pop { animation: none; }
+}

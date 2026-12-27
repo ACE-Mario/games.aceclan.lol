@@ -183,6 +183,12 @@ Casino.register("holdem", {
       status.textContent = s.phase === "betting" ? ({ preflop: "Pre-flop", flop: "The flop", turn: "The turn", river: "The river" }[s.street] || "")
         : s.phase === "between" ? "Hand over" : "Waiting for players";
       if (myTurn && !(prev && prev.turn === me && prev.phase === "betting")) ctx.FX.sound("ding");
+      // Dec 27: the house dealer calls the streets and your turn (../../voice.js), silent until recorded
+      if (window.AceTableVoice) {
+        AceTableVoice.cue("he-street", s.phase === "betting" ? s.hand + ":" + s.street : "-", s.phase === "betting" ? "he-" + s.street : null);
+        AceTableVoice.cue("he-myturn", myTurn ? "me:" + s.hand + ":" + s.street : "-", myTurn ? "he-your-turn" : null);
+        AceTableVoice.cue("he-won", res && me != null && winners.has(me) ? "w" + s.hand : "-", res && me != null && winners.has(me) ? "he-you-win" : null);
+      }
       if (res && resultFor !== s.hand && me != null && winners.has(me)) {
         resultFor = s.hand;
         const won = res.pots.filter(p => p.winners.includes(me)).reduce((a, p) => a + Math.floor(p.amount / p.winners.length), 0);

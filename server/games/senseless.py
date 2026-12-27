@@ -38,6 +38,7 @@ import time
 
 from .base import SeatedGame
 from .paths import game_dir
+from .util import num as _num     # a number from the page, clamped (default if not finite)
 
 ROLES = ("blind", "deaf", "mute")
 ROLE_NAMES = {"blind": "Blind", "deaf": "Deaf", "mute": "Mute"}
@@ -68,17 +69,6 @@ MAX_RTC = 12000                           # bytes in one voice set-up message
 SETTLE_ROUNDS = 6                         # outputs that depend on outputs: this many passes at most
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]+|[&|!()]")
-
-
-def _num(v, lo, hi, default=0.0):
-    """A number from the page, clamped to lo..hi (default if it isn't a finite number)."""
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return default
-    if not math.isfinite(f):
-        return default
-    return max(lo, min(hi, f))
 
 
 def _size(obj):

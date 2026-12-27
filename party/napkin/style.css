@@ -1,0 +1,134 @@
+/* Back of the Napkin: this game's own look, on top of shared/site.css + shared/kit.css.
+   The napkin itself is the star: off-white paper with a folded edge, on the matte dark table. One warm accent
+   (napkin gold) instead of the site's purple. */
+.napkin-page { --accent: #f5a524; --accent-soft: color-mix(in srgb, #f5a524 16%, transparent); --paper: #f4efe3; }
+
+.napkin-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.napkin-ok { margin: 0; color: var(--good); }
+.small { font-size: .85rem; }
+.btn.small { padding: 6px 10px; font-size: .85rem; }
+.btn.on { border-color: var(--accent); background: var(--accent-soft); }
+
+/* ---- Lobby: the spoken how-to-play, readable too ---- */
+.napkin-lobby { display: flex; flex-direction: column; gap: 12px; }
+.napkin-lobby details { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; }
+.napkin-lobby summary { cursor: pointer; font-weight: 700; }
+.napkin-script { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-2); }
+
+/* ---- Waiting screens (watchers) ---- */
+.napkin-wait { display: flex; flex-direction: column; gap: 12px; padding: 24px; text-align: center;
+  background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.napkin-wait h2 { margin: 0; }
+
+/* ---- Pick a problem ---- */
+.napkin-pick { display: flex; flex-direction: column; gap: 12px; }
+.napkin-pick h2 { margin: 0; font-size: 1.6rem; }
+.napkin-pick .kit-choices { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.napkin-pick .kit-choice { min-height: 110px; justify-content: center; }
+.napkin-pick .kit-choice b { font: 600 1.1rem/1.35 var(--body); }
+
+/* ---- Sketching: problem on top, napkin left, the pitch form right ---- */
+.napkin-draw { display: flex; flex-direction: column; gap: 12px; }
+.napkin-brief { padding: 14px 18px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.napkin-brief h2 { margin: 2px 0 10px; font-size: 1.35rem; line-height: 1.3; }
+.napkin-desk { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.napkin-paper { display: flex; flex-direction: column; gap: 8px; }
+.napkin-pad, .napkin-stage-pad {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 4px;
+  /* paper: the canvas is white inside, the napkin colour shows on its folded edge */
+  background: #fff; box-shadow: 0 0 0 8px var(--paper), 0 0 0 9px #d8cfbb, var(--shadow-2);
+  margin: 9px; width: calc(100% - 18px);
+}
+.napkin-pad { touch-action: none; cursor: crosshair; }
+.napkin-tools { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.napkin-swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line-strong); cursor: pointer; padding: 0; }
+.swatch.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The form is a .kit-field (so kit.js keeps the cursor in it across updates); here it's a column, not a row. */
+.napkin-form.kit-field { flex-direction: column; gap: 10px; }
+.napkin-form label, .napkin-points { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+.napkin-points { gap: 6px; }
+.napkin-form input {
+  padding: 10px 12px; font: inherit; color: var(--text); background: var(--surface-1);
+  border: 1px solid var(--line-strong); border-radius: var(--r);
+}
+.napkin-form input:focus { outline: none; border-color: var(--accent); }
+.napkin-side { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---- The big screen (pitch + invest) ---- */
+.napkin-pitch { display: flex; flex-direction: column; gap: 12px; }
+.napkin-banner { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 10px 16px;
+  background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); }
+.napkin-banner.mine { border-color: var(--accent); background: var(--accent-soft); }
+.napkin-banner > b { font: 700 1.2rem var(--display); }
+.napkin-stage { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
+.napkin-stage.small { grid-template-columns: minmax(0, 1fr) minmax(240px, 1fr); }
+.napkin-stage.small .napkin-frame { max-width: 520px; }
+.napkin-card { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.napkin-card h2 { margin: 0; font: 700 2rem/1.1 var(--display); color: var(--gold); }
+.napkin-slogan { margin: 0; font-size: 1.1rem; font-style: italic; color: var(--text); }
+.napkin-problem { margin: 0; color: var(--text-2); display: flex; flex-direction: column; }
+.napkin-problem small { color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; }
+.napkin-selling { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+.napkin-reacts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.napkin-react { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer;
+  font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r); }
+.napkin-react b { font: 700 1.2rem var(--display); font-variant-numeric: tabular-nums; }
+.napkin-react:active:not(:disabled) { transform: translateY(1px); }
+.napkin-react:disabled { opacity: .55; cursor: default; }
+.napkin-react.r-want b { color: var(--good); }
+.napkin-react.r-ooh b { color: var(--gold); }
+.napkin-react.r-yikes b { color: var(--red); }
+
+.napkin-asks { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px;
+  background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); }
+.napkin-asks ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+.napkin-offer { display: flex; flex-direction: column; gap: 10px; }
+.napkin-offer p { margin: 0; }
+.napkin-offer .kit-choices { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+/* ---- The deals ---- */
+.napkin-deals { display: flex; flex-direction: column; gap: 12px; }
+.napkin-deal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.napkin-deal-list > li { padding: 12px 16px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r);
+  animation: napkin-in .5s var(--ease) both; }
+.napkin-deal-list > li:nth-child(2) { animation-delay: .5s; }
+.napkin-deal-list > li:nth-child(3) { animation-delay: 1s; }
+.napkin-deal-list > li:nth-child(n+4) { animation-delay: 1.5s; }
+.napkin-deals li.market { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--surface-2)); }
+.napkin-deals li.you { box-shadow: inset 3px 0 0 var(--accent); }
+.napkin-deal-head { display: flex; align-items: center; gap: 12px; }
+.napkin-deal-head > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.napkin-deal-head small { color: var(--muted); }
+.napkin-deal-head strong { font: 700 1.8rem var(--display); font-variant-numeric: tabular-nums; }
+.napkin-backers { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.napkin-backers span { padding: 2px 10px; border-radius: var(--r-pill); background: var(--surface-3); font-size: .85rem; }
+@keyframes napkin-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---- The end screen: every napkin of the night ---- */
+.napkin-over { display: flex; flex-direction: column; gap: 14px; }
+.napkin-over h2 { margin: 0; }
+.napkin-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.napkin-gallery figure { margin: 0; padding: 10px; background: var(--paper); border-radius: 6px; color: #1d1d2b; box-shadow: var(--shadow-1); }
+.napkin-gallery figure.market { outline: 3px solid var(--gold); }
+.napkin-gallery img { width: 100%; display: block; border-radius: 3px; background: #fff; }
+.napkin-gallery figcaption { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; }
+.napkin-gallery small { color: #6b6255; }
+.napkin-gallery i { font-size: .85rem; }
+
+/* ---- Phones ---- */
+@media (max-width: 760px) {
+  .napkin-desk, .napkin-stage, .napkin-stage.small { grid-template-columns: 1fr; }
+  .napkin-reacts { grid-template-columns: repeat(2, 1fr); }
+  .napkin-banner { grid-template-columns: 1fr; }
+  .napkin-card h2 { font-size: 1.5rem; }
+  .napkin-deal-head { flex-wrap: wrap; }
+}
+
+/* Keep the napkin short enough that the tools / reactions / questions under it stay on screen on a laptop. */
+.napkin-paper, .napkin-frame { max-width: calc((100vh - 230px) * 4 / 3); width: 100%; }
+.napkin-stage .napkin-frame { justify-self: center; }

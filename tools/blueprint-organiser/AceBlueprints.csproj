@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>disable</Nullable>
+    <AssemblyName>ACE Blueprint Organiser</AssemblyName>
+    <RootNamespace>AceBlueprints</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>ACE Blueprint Organiser</Product>
+    <Company>ACE Clan</Company>
+    <Description>Sort Satisfactory blueprints and their in-game menu</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <NoWarn>CA1416;WFAC010;WFO1000</NoWarn>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <Compile Remove="test/**" />
+    <None Remove="test/**" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <!-- Real game models (Models/): read from the player's own Satisfactory install at run time, cached on their PC.
+         CUE4Parse (MIT) needs .NET 10; the game's files are Unreal 5.6 IoStore, Oodle-compressed. -->
+    <PackageReference Include="CUE4Parse" Version="1.2.2.202612" />
+    <PackageReference Include="CUE4Parse-Conversion" Version="1.2.2.202612" />
+  </ItemGroup>
+  <!-- The 3D view: the same renderer, models and blueprint reader as map.aceclan.lol (taken from this repo at build time). -->
+  <ItemGroup>
+    <EmbeddedResource Include="viewer/viewer.html" LogicalName="viewer/viewer.html" />
+    <EmbeddedResource Include="viewer/real.js" LogicalName="viewer/real.js" />
+    <EmbeddedResource Include="../../shared/vendor/three-ace.min.js" LogicalName="viewer/shared/vendor/three-ace.min.js" />
+    <EmbeddedResource Include="../../shared/vendor/satisfactory-file-parser.min.js" LogicalName="viewer/shared/vendor/satisfactory-file-parser.min.js" />
+    <EmbeddedResource Include="../../satisfactory/3d/factory3d.js" LogicalName="viewer/satisfactory/3d/factory3d.js" />
+    <EmbeddedResource Include="../../satisfactory/3d/models.js" LogicalName="viewer/satisfactory/3d/models.js" />
+    <EmbeddedResource Include="../../satisfactory/3d/belts.js" LogicalName="viewer/satisfactory/3d/belts.js" />
+    <EmbeddedResource Include="../../satisfactory/blueprints/view3d.js" LogicalName="viewer/satisfactory/blueprints/view3d.js" />
+    <EmbeddedResource Include="../../satisfactory/blueprints/analyze.js" LogicalName="viewer/satisfactory/blueprints/analyze.js" />
+    <EmbeddedResource Include="../../satisfactory/blueprints/game.json" LogicalName="viewer/satisfactory/blueprints/game.json" />
+  </ItemGroup>
+  <!-- WinForms only: drop the WebView2 package's WPF control (it needs WPF, which this app doesn't use). -->
+  <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

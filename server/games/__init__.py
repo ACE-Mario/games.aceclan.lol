@@ -46,9 +46,18 @@ from .landlord import Landlord
 from .senseless import Senseless
 from .whoami import WhoAmI
 from .wingit import WingingIt
+from .napkin import BackOfTheNapkin
+from .readroom import ReadTheRoom
+from .forgery import Forgery
+from .straightface import StraightFace
+from .blendin import BlendIn
+from .inkbrawl import InkBrawl
+from .deadair import DeadAir
+from .yearbook import Yearbook
+from .micdrop import MicDrop
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), VideoPoker(), Hangout(), HangoutBuild(),
-                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld(), OutOfContext(), Landlord(), Senseless(), Court(), WingingIt())}
+                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld(), OutOfContext(), Landlord(), Senseless(), Court(), WingingIt(), Forgery(), BlendIn(), StraightFace(), InkBrawl(), DeadAir(), Yearbook(), MicDrop(), ReadTheRoom(), BackOfTheNapkin())}

@@ -6,6 +6,7 @@ import * as THREE from "../../shared/vendor/three-ace.min.js";
 // ---------------- which model a building class gets ----------------
 const KINDS = [
   ["foundation", /Foundation|Ramp|Floor|Quarter|Corner|Catwalk|Walkway|Stair|Frame_|Ladder/i],
+  ["cpole", /ConveyorPole|ConveyorCeiling|ConveyorWall|PipelineSupport|PipeSupport|PipeHyperSupport|HyperPole/i],
   ["pillar", /Pillar|Beam|Support/i],
   ["wall", /Wall|Fence|Railing|Barrier|Window|Gate|Door/i],
   ["roof", /Roof/i],
@@ -29,7 +30,7 @@ export function kindOf(cls = "", name = "") {
 }
 // rough real sizes in metres [width, length, height], used only when the mod doesn't send a size (ACE Stats 1.2)
 export const DEFAULT_SIZE = {
-  foundation: [8, 8, 1], pillar: [2, 2, 4], wall: [8, 0.5, 4], roof: [8, 8, 1], split: [2, 2, 2], pole: [1, 1, 7],
+  foundation: [8, 8, 1], pillar: [2, 2, 4], wall: [8, 0.5, 4], roof: [8, 8, 1], split: [2, 2, 2], pole: [1, 1, 7], cpole: [1.2, 1.2, 1.2],
   drill: [6, 14, 18], gen: [10, 26, 36], heat: [6, 9, 9], plant: [18, 20, 12], press: [8, 10, 8], tank: [8, 8, 12],
   crate: [5, 10, 4], station: [16, 16, 9], sink: [16, 13, 14], landmark: [20, 20, 10], block: [6, 6, 6],
 };
@@ -320,6 +321,9 @@ const BUILD = {
     beacon(L, 0.4, 0.94, 0.4);
   },
   split(L) { cbox(L, 2, -0.5, 0, -0.5, 0.5, 0.7, 0.5, 0.06); cbox(L, 0, -0.42, 0.7, -0.42, 0.42, 1, 0.42, 0.06); box(L, 3, -0.2, 0.5, -0.52, 0.2, 0.58, 0.52); box(L, 6, -0.3, 0.1, -0.505, 0.3, 0.45, 0.505); box(L, 6, -0.505, 0.1, -0.3, 0.505, 0.45, 0.3); },
+  cpole(L) {                                                    // belt / pipe support: foot plate, post, plate on top (no facing, so it fits any belt)
+    cbox(L, 2, -0.35, 0, -0.35, 0.35, 0.05, 0.35, 0.01); cyl(L, 2, 0, 0, 0.05, 0.86, 0.09, 12);
+    cbox(L, 2, -0.5, 0.86, -0.5, 0.5, 0.93, 0.5, 0.01); box(L, 5, -0.1, 0.22, -0.1, 0.1, 0.28, 0.1); },
   pole(L) { cyl(L, 2, 0, 0, 0, 0.05, 0.5, 10); cyl(L, 2, 0, 0, 0, 0.9, 0.12, 10); box(L, 2, -0.5, 0.86, -0.08, 0.5, 0.92, 0.08);
     for (const x of [-0.4, 0.4]) { cyl(L, 1, x, 0, 0.92, 0.97, 0.1, 10); cyl(L, 1, x, 0, 0.97, 1, 0.07, 10); } box(L, 5, -0.12, 0.3, -0.13, 0.12, 0.34, 0.13); },
   sink(L) {                                                     // recycler: heavy base, ribbed funnel, glowing core

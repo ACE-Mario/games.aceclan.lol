@@ -140,19 +140,33 @@ export function createFactoryView(el, opts = {}) {
   // ---------------- buildings ----------------
   // list of buildings -> instanced meshes, one per (model, material slot). Returns { group, items, meshes }
   function buildBuildings(blist, colors, ghost) {
-    const group = new THREE.Group(), by = new Map(), items = [];
+    const group = new THREE.Group(), by = new Map(), items = [], realParts = new Map();
     for (const b of blist) {
       const kind = kindOf(b.cls, b.name);
       const def = sizeOf(kind, b.cls, b.name);
       const w = (b.w || def[0] * 100) / 100, l = (b.l || def[1] * 100) / 100, h = (b.h || def[2] * 100) / 100;
       const yaw = ((b.yaw || 0) * Math.PI) / 180;
       const it = { b, kind, p: V(b.x, b.y, b.z ?? 0), w, l, h, yaw, c: Math.cos(yaw), s: Math.sin(yaw), sw: b.sw ?? 0 };
-      items.push(it); if (!by.has(kind)) by.set(kind, []); by.get(kind).push(it);
+      // a real model for this class (only when opts.models gives one): drawn at its own size, no paint tint
+      const real = !ghost && opts.models && opts.models.get(b.cls);
+      const key = real ? "real:" + b.cls : kind;
+      if (real && !by.has(key)) realParts.set(key, real);
+      items.push(it); if (!by.has(key)) by.set(key, []); by.get(key).push(it);
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     const meshes = [];
     const ghostMat = ghost ? new THREE.MeshStandardMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.42, depthWrite: false, emissive: 0x1f6f9a, emissiveIntensity: 0.6 }) : null;
-    for (const [kind, its] of by) {
+    for (const [key, its] of by) {
+      const kind = its[0].kind, real = realParts.get(key);
+      if (real) {
+        for (const part of real) {
+          const im = new THREE.InstancedMesh(part.geo, part.mat, its.length);
+          its.forEach((it, i) => im.setMatrixAt(i, m4.compose(it.b.pz != null ? V(it.b.x, it.b.y, it.b.pz) : it.p, q.setFromAxisAngle(UP, -it.yaw), sc.set(1, 1, 1))));   // pz = the actor's own pivot height
+          im.castShadow = im.receiveShadow = true; im.userData = { kind, its, slot: "real" };
+          group.add(im); meshes.push(im);
+        }
+        continue;
+      }
       for (const part of kit[kind] || kit.block) {
         const mat = ghost ? ghostMat : Array.isArray(part.mat) ? part.mat.map((m) => mats[m]) : mats[part.mat];
         const im = new THREE.InstancedMesh(part.geo, mat, its.length);

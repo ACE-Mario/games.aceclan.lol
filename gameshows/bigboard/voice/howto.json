@@ -1,0 +1,52 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Here's how the Big Board works. There are six categories with five clues each, and the player in control picks one.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-2",
+  "text": "Now here's the twist. Each clue is an answer. You reply with the question. Like, what is Mars?",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-3",
+  "text": "Don't stress though. Just typing Mars is fine, and little spelling slips are okay too.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-4",
+  "text": "Once you've had a moment to read the clue, the buzzers light up. Buzz first and you get to answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-5",
+  "text": "But buzz before the lights and you're locked out for half a second. Patience pays.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-6",
+  "text": "Get it right and you win the clue's value, and you pick next. Get it wrong and you lose that value, and everyone else can have a go.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-7",
+  "text": "Somewhere on the board is a hidden Double Down. Find it and only you answer, for a bet of up to your whole score.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-8",
+  "text": "Round two is the Double Board. Every value is doubled, and there are two Double Downs hiding.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-9",
+  "text": "And at the end is the Final Board. Everyone with points sees the category, bets in secret, and answers one last clue.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-10",
+  "text": "If the judge marks a right answer wrong, the leader can press Count it. Most points wins. Let's play!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ }
+]

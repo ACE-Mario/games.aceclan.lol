@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to Ace Poker Night. Texas hold 'em, for points.",
+  "context": "How to play, opening line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Everyone gets two private cards. Then five shared cards come face up in the middle. Three at once, that's the flop. Then one, the turn. Then one more, the river.",
+  "context": "How to play, part 2 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Make the best five-card hand you can, using your two cards and the five shared ones.",
+  "context": "How to play, part 3 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "The two players left of the dealer button put in the small and big blinds. Then each round of betting goes round the table.",
+  "context": "How to play, part 4 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "On your go you can fold and give up the hand, check if nobody's bet, call to match the bet, raise to bet more, or go all in.",
+  "context": "How to play, part 5 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "If everyone else folds, you win the pot. Otherwise, the best hand at the showdown wins.",
+  "context": "How to play, part 6 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "From best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, a pair, and high card. Your best hand so far is shown under your cards.",
+  "context": "How to play, part 7 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Turn on Odds to see your chance of winning. It's points only, no real money. So go on, bluff a little.",
+  "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

@@ -1,0 +1,31 @@
+{
+  "id": "inkbrawl",
+  "name": "Ink Brawl",
+  "blurb": "Draw a fighter, name someone else's finishing move, then vote fighters through a knockout bracket.",
+  "players": [3, 10],
+  "bots": true,
+  "bot_fill": 4,
+  "options": [
+    {"key": "fighters", "label": "Fighters each", "choices": [["auto", "Auto (2 each if 3-4 play)"], ["1", "1 each"], ["2", "2 each"]]},
+    {"key": "draw", "label": "Time to draw", "choices": [["90", "90 seconds"], ["120", "2 minutes"], ["60", "60 seconds (quick)"]]},
+    {"key": "vote", "label": "Time to vote", "choices": [["20", "20 seconds"], ["30", "30 seconds"], ["12", "12 seconds (quick)"]]},
+    {"key": "grudges", "label": "Grudges (losers write a weakness)", "choices": [["on", "On"], ["off", "Off"]]}
+  ],
+  "phases": {
+    "draw": "Draw your fighter",
+    "name": "Name a finishing move",
+    "vote": "Vote the winner",
+    "result": "And the winner is",
+    "grudge": "Write a weakness"
+  },
+  "rules": [
+    "Everyone gets a secret prompt (<b>\"a fighter made entirely of leftovers\"</b>) and draws a fighter for it, then gives it a name.",
+    "Every fighter is passed to <b>someone else</b>, who sees only the drawing and the name and writes its <b>finishing move</b>.",
+    "The fighters go into a knockout bracket. Each duel comes with a question (<b>\"Who wins a fight in a lift?\"</b>); everyone who didn't draw either fighter votes.",
+    "Each vote scores <b>100</b> for the artist and <b>50</b> for whoever wrote the move. Winning a duel is <b>+200</b>, the champion's artist gets <b>+500</b>.",
+    "<b>Grudges:</b> when a fighter is knocked out, its artist writes a <b>weakness</b> for the fighter that beat it. If that fighter loses its next duel, the grudge pays <b>+250</b>.",
+    "People watching can cheer for a side. Cheers break a tied vote.",
+    "Most points when the champion is crowned wins."
+  ],
+  "made_with": "gamekit 20261227"
+}

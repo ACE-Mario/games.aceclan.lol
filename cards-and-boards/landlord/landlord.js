@@ -136,6 +136,11 @@
     const fast = pending > 1;
     showDice(last.dice, true);
     AceFX.sound("roll");
+    // Dec 27: the banker calls doubles, and "Reported!" when a counter is sent to Jail (../voice.js)
+    if (window.AceTableVoice && !fast) {
+      if (last.end === JAIL && last.to !== JAIL) setTimeout(() => AceTableVoice.say("reported"), 700);
+      else if (last.dice && last.dice[0] === last.dice[1]) AceTableVoice.say("doubles");
+    }
     await sleep(fast ? 250 : 600);
     const tok = tokens[last.seat];
     if (last.jump) {
@@ -303,6 +308,20 @@
     return p;
   }
 
+  // Where a deck printed on the board sits on screen (Loot Box = ::before, Patch Notes = ::after), or null if hidden.
+  let lastCash = [];   // each seat's cash at the last redraw, for the rolling counters
+
+  function deckRect(centre, deck) {
+    if (!centre) return null;
+    const cs = getComputedStyle(centre, deck === "loot" ? "::before" : "::after");
+    if (cs.display === "none") return null;
+    const c = centre.getBoundingClientRect(), w = parseFloat(cs.width), h = parseFloat(cs.height);
+    if (!w || !h) return null;
+    const left = deck === "loot" ? c.left + c.width * 0.12 : c.right - c.width * 0.12 - w;
+    const top = deck === "loot" ? c.top + c.height * 0.13 : c.bottom - c.height * 0.13 - h;
+    return { left, top, width: w, height: h };
+  }
+
   function paintCentre(s) {
     $("roundTag").textContent = s.started && s.round ? ` · Round ${s.round}` : "";
     const pot = $("pot");
@@ -313,7 +332,14 @@
     if (s.card) {
       card.className = "ty-card " + s.card.deck;
       card.replaceChildren(el("small", "", s.card.deck === "loot" ? "🎁 Loot Box" : "📜 Patch Notes"), el("p", "", s.card.text));
-      if (s.card.n !== lastCardN) { lastCardN = s.card.n; AceFX.pulse(card, "pop"); AceFX.sound("flip"); }
+      if (s.card.n !== lastCardN) {
+        lastCardN = s.card.n; AceFX.sound("flip");
+        // Dec 27: the card is dealt off its own deck printed on the board (the centre's ::before / ::after), so you
+        // can see which pile it came from. Falls back to the old pop if the deck isn't drawn (phones hide it).
+        const from = deckRect(card.closest(".ty-centre"), s.card.deck);
+        if (from) AceFX.fly(from, card, { spin: -12, duration: 520 }); else AceFX.pulse(card, "pop");
+        if (window.AceTableVoice) AceTableVoice.say(s.card.deck === "loot" ? "loot-box" : "patch-notes");
+      }
     }
     const box = $("action");
     box.replaceChildren();
@@ -447,11 +473,20 @@
       if (s.started && s.owner) mid.appendChild(chips(i, s));
       li.appendChild(mid);
       const cash = el("div", "ty-cash");
-      cash.appendChild(el("b", "", s.cash ? money(s.cash[i]) : ""));
+      const cb = el("b", "", s.cash ? money(s.cash[i]) : "");
+      cash.appendChild(cb);
+      // Dec 27: cash rolls to its new value like a counter, and flashes green (paid) or red (paying), so you can see
+      // rent change hands. Your own money also clinks.
+      if (s.cash && lastCash[i] != null && lastCash[i] !== s.cash[i] && s.started) {
+        AceFX.countUp(cb, lastCash[i], s.cash[i], money, 650);
+        AceFX.pulse(cb, s.cash[i] > lastCash[i] ? "up" : "down");
+        if (i === s.mySeat) AceFX.sound(s.cash[i] > lastCash[i] ? "coins" : "chip");
+      }
       if (s.worth) cash.appendChild(el("small", "", "worth " + money(s.worth[i])));
       li.appendChild(cash);
       list.appendChild(li);
     });
+    lastCash = s.cash ? s.cash.slice() : [];
   }
 
   function paintTradeBox(s) {
@@ -541,8 +576,7 @@
     const pick = el("div", "ty-who");
     s.seats.forEach((x, i) => {
       if (i === me || s.out[i]) return;
-      const b = btn(x.name, () => { if (!trader) return; trader.to = i;   // a tap that lands after × closed it
-      trader.get.clear(); trader.getCash = 0; trader.getTok = 0; paintTrader(); }, i === trader.to ? "on" : "");
+      const b = btn(x.name, () => { if (!trader) return; trader.to = i; trader.get.clear(); trader.getCash = 0; trader.getTok = 0; paintTrader(); }, i === trader.to ? "on" : "");
       b.style.setProperty("--av", color(i));
       pick.appendChild(b);
     });
@@ -569,7 +603,7 @@
       const inp = el("input");
       inp.type = "number"; inp.min = 0; inp.max = s.cash[seat]; inp.step = 10; inp.value = trader[cashKey] || "";
       inp.placeholder = "0";
-      inp.addEventListener("input", () => { if (!trader) return; trader[cashKey] = Math.max(0, Math.min(s.cash[seat], +inp.value || 0)); });
+      inp.addEventListener("input", () => { trader[cashKey] = Math.max(0, Math.min(s.cash[seat], +inp.value || 0)); });
       cashRow.append("Cash $", inp);
       c.appendChild(cashRow);
       if (s.tokens[seat]) {
@@ -577,7 +611,7 @@
         const cb = el("input");
         cb.type = "checkbox";
         cb.checked = !!trader[tokKey];
-        cb.addEventListener("change", () => { if (!trader) return; trader[tokKey] = cb.checked ? 1 : 0; });
+        cb.addEventListener("change", () => { trader[tokKey] = cb.checked ? 1 : 0; });
         tl.append(cb, document.createTextNode("A Respawn Token 🎟️"));
         c.appendChild(tl);
       }
@@ -722,6 +756,14 @@
     $("tradeBtn").hidden = !canTrade;
 
     const myTurn = api.inGame && s.mySeat === s.turn;
+    if (window.AceTableVoice) {                       // Dec 27: the banker's lines for the big moments
+      AceTableVoice.cue("started", s.started ? "on" : "off", s.started ? "game-start" : null);
+      AceTableVoice.cue("myturn", myTurn && s.started && !s.over && s.phase === "roll" ? "me:" + s.round : "-", myTurn ? "your-turn" : null);
+      AceTableVoice.cue("auction", s.phase === "auction" && s.auction ? "a:" + s.round + ":" + s.turn : "-", s.phase === "auction" ? "auction" : null);
+      AceTableVoice.cue("trade", s.trade && s.trade.to === s.mySeat ? "t" + s.trade.n : "-", s.trade && s.trade.to === s.mySeat ? "trade-offer" : null);
+      (s.out || []).forEach((o, i) => AceTableVoice.cue("out" + i, o ? 1 : 0, o ? "bankrupt" : null));
+      AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? (s.winner === s.mySeat ? "you-win" : "game-over") : null);
+    }
     const tag = $("turnTag");
     tag.className = "ty-turn" + (myTurn ? " mine" : "");
     tag.replaceChildren();

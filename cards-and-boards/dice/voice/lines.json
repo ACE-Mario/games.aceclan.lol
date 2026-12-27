@@ -1,0 +1,140 @@
+[
+ {
+  "id": "game-start-1",
+  "group": "game-start",
+  "text": "Thirteen rounds. Let's roll!",
+  "context": "The game has just started."
+ },
+ {
+  "id": "game-start-2",
+  "group": "game-start",
+  "text": "Scorecards out. Here we go.",
+  "context": "The game has just started."
+ },
+ {
+  "id": "your-turn-1",
+  "group": "your-turn",
+  "text": "Your turn. Roll the dice.",
+  "context": "It's this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-2",
+  "group": "your-turn",
+  "text": "Over to you.",
+  "context": "It's this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-3",
+  "group": "your-turn",
+  "text": "Your go. Three rolls.",
+  "context": "It's this player's turn. Plays only for that player."
+ },
+ {
+  "id": "last-roll-1",
+  "group": "last-roll",
+  "text": "Last roll. Make it count.",
+  "context": "This player has one roll left this turn."
+ },
+ {
+  "id": "last-roll-2",
+  "group": "last-roll",
+  "text": "One roll left.",
+  "context": "This player has one roll left this turn."
+ },
+ {
+  "id": "five-of-a-kind-1",
+  "group": "five-of-a-kind",
+  "text": "ACE! Five of a kind!",
+  "context": "Someone rolled five of a kind. Huge moment, really excited."
+ },
+ {
+  "id": "five-of-a-kind-2",
+  "group": "five-of-a-kind",
+  "text": "Five of a kind! That's an ACE!",
+  "context": "Someone rolled five of a kind. Huge moment, really excited."
+ },
+ {
+  "id": "full-house-1",
+  "group": "full-house",
+  "text": "Full house.",
+  "context": "Someone just scored a full house."
+ },
+ {
+  "id": "full-house-2",
+  "group": "full-house",
+  "text": "Full house, twenty five.",
+  "context": "Someone just scored a full house."
+ },
+ {
+  "id": "small-straight-1",
+  "group": "small-straight",
+  "text": "Small straight.",
+  "context": "Someone just scored a small straight."
+ },
+ {
+  "id": "small-straight-2",
+  "group": "small-straight",
+  "text": "Four in a row. Small straight.",
+  "context": "Someone just scored a small straight."
+ },
+ {
+  "id": "large-straight-1",
+  "group": "large-straight",
+  "text": "Large straight!",
+  "context": "Someone just scored a large straight."
+ },
+ {
+  "id": "large-straight-2",
+  "group": "large-straight",
+  "text": "Five in a row! Large straight.",
+  "context": "Someone just scored a large straight."
+ },
+ {
+  "id": "four-kind-1",
+  "group": "four-kind",
+  "text": "Four of a kind.",
+  "context": "Someone just scored four of a kind."
+ },
+ {
+  "id": "four-kind-2",
+  "group": "four-kind",
+  "text": "Four of a kind, nice.",
+  "context": "Someone just scored four of a kind."
+ },
+ {
+  "id": "scratch-1",
+  "group": "scratch",
+  "text": "Ooh, a zero. That's a scratch.",
+  "context": "Someone put a zero in a box. Sympathetic."
+ },
+ {
+  "id": "scratch-2",
+  "group": "scratch",
+  "text": "Scratched it. Better luck next round.",
+  "context": "Someone put a zero in a box. Sympathetic."
+ },
+ {
+  "id": "you-win-1",
+  "group": "you-win",
+  "text": "You win! Top of the scorecard.",
+  "context": "The game ended and this player won."
+ },
+ {
+  "id": "you-win-2",
+  "group": "you-win",
+  "text": "That's the game, and you've won it.",
+  "context": "The game ended and this player won."
+ },
+ {
+  "id": "game-over-1",
+  "group": "game-over",
+  "text": "Final scores are in. Good game, everyone.",
+  "context": "The game ended and someone else won."
+ },
+ {
+  "id": "game-over-2",
+  "group": "game-over",
+  "text": "That's thirteen rounds. Game over.",
+  "context": "The game ended and someone else won."
+ }
+]

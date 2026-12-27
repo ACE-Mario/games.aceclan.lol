@@ -1,0 +1,152 @@
+# Mic Drop: everything the game says. Our own words (no lines from any other game).
+# The server reads this file again whenever it changes, so you can edit it while people play.
+#
+# [matchup]  one battle topic per line: "side A vs side B". Each rapper is handed one side to stand up for.
+# [setup]    a line the game raps for you, then you write the next line, which should rhyme with it.
+#            Format:  the line | words that rhyme with its last word (shown as hints, and they count as rhymes)
+#            {opp} = your opponent's name, {side} = the side you're standing up for, {them} = their side.
+#            Keep the rhyming word as the very last word of the line.
+# [bot]      lines the bots write, and the house writes for anyone whose clock runs out. {r} = a rhyme word
+#            from the setup's list, so the bot's line ends on a rhyme. They're meant to be a bit rubbish.
+
+[matchup]
+Cats vs Dogs
+Pineapple on pizza vs No pineapple on pizza
+Breakfast for dinner vs Dinner for breakfast
+Morning people vs Night owls
+Socks with sandals vs Bare feet
+Pirates vs Ninjas
+Robots vs Dinosaurs
+Summer vs Winter
+Beach holiday vs Snow holiday
+Tea vs Coffee
+Toast cut in triangles vs Toast cut in squares
+Cereal first vs Milk first
+Aliens are real vs Aliens are made up
+The bath vs The shower
+City life vs Country life
+Big dogs vs Tiny dogs
+Sneezing loud vs Sneezing quiet
+Ketchup vs Mustard
+Being early vs Being fashionably late
+Texting vs Calling
+Cake vs Pie
+Wizards vs Superheroes
+Vampires vs Werewolves
+Sharks vs Bears
+Sweet popcorn vs Salty popcorn
+Paper books vs Audiobooks
+Window seat vs Aisle seat
+Crunchy peanut butter vs Smooth peanut butter
+The duck vs The goose
+Making the bed vs Not making the bed
+Hot sauce vs No sauce
+Mountains vs The ocean
+Spoons vs Forks
+Rain vs Sunshine
+Trains vs Planes
+A pet rock vs A pet goldfish
+Ghosts vs Zombies
+Socks on first vs One sock, one shoe
+Ice cream in a cone vs Ice cream in a cup
+Garden gnomes vs Flamingo lawn ornaments
+Knights vs Cowboys
+Sandwiches cut long vs Sandwiches cut short
+Thunderstorms vs Snow days
+Nap time vs Snack time
+Bicycles vs Skateboards
+Owls vs Pigeons
+Board games vs Card games
+Talking to plants vs Talking to pets
+The remote vs Getting up off the couch
+Cheese on everything vs Cheese on nothing
+
+[setup]
+They brought {opp} to fight me? That's a little bit sad | bad, mad, dad, glad, had, rad, fad, plaid, pad, ad
+I'm standing up for {side} and I came here to win | in, grin, chin, spin, skin, bin, twin, been, thin, begin
+{opp}, step to the mic, but you're already late | great, plate, eight, weight, fate, mate, straight, wait, gate, skate
+{side} is the best, and that's all I'll say | day, way, play, stay, okay, hey, today, pay, away, grey
+I woke up this morning and I chose violence | silence, science, alliance, appliance, reliance
+Let's talk about {them}, it's a total disgrace | face, place, race, space, case, base, chase, lace, ace, embrace
+I've got bars in my pocket, I've got rhymes in my shoe | you, true, through, blue, too, new, crew, glue, flu, two
+{opp} thinks they're tough but they're soft like bread | said, head, red, bed, fed, dead, spread, thread, instead, ahead
+My flow is so cold that I'm wearing a coat | boat, goat, vote, note, quote, wrote, float, throat, remote, moat
+They say {them} is cool, but that's simply not right | night, light, fight, bite, height, bright, tight, kite, white, polite
+I came for the crown and I'm taking it home | phone, own, bone, stone, alone, zone, throne, known, grown, tone
+Listen up, {opp}, here's a lesson for free | me, see, tree, key, sea, knee, tea, three, plea, degree
+{side} for life, put it on my tombstone | phone, own, bone, stone, alone, zone, throne, known, grown, tone
+I'm the king of this beat, you're the joker in the pack | back, track, snack, black, crack, attack, stack, lack, quack, knack
+{opp}, your rhymes are as weak as your tea | me, see, tree, key, sea, knee, free, three, plea, degree
+Every time that I rap, the whole crowd goes wild | child, smiled, filed, piled, styled, mild, compiled, tiled
+{them}? Please. That's an absolute joke | broke, smoke, spoke, woke, folk, poke, cloak, oak, soak, yolk
+I train every day, I'm as fit as a fiddle | middle, riddle, little, griddle, brittle, whittle, spittle
+My mum says I'm cool and my mum's never wrong | song, long, strong, along, belong, gong, throng, prong, ping-pong
+I've been rapping since breakfast, I'm already full | pull, wool, bull, cool, rule, school, fool, pool, tool
+{opp}'s got a flow like a shopping trolley wheel | deal, real, meal, steal, feel, peel, heel, seal, kneel, appeal
+Here's the truth about {side}, so open your ears | years, cheers, tears, fears, beers, gears, peers, steers, careers, appears
+Hold my juice box, I'm about to get loud | crowd, proud, cloud, allowed, bowed, vowed, shroud, wowed
+They told me to be nice, so I'm keeping it clean | mean, green, seen, queen, screen, bean, machine, teen, between, routine
+{opp}, you rap like a fax machine | mean, green, seen, queen, screen, bean, clean, teen, between, routine
+I'm hotter than soup on the first day of June | moon, tune, spoon, soon, noon, balloon, cartoon, raccoon, monsoon
+You're fighting for {them}? That's the wrong team | dream, cream, steam, scream, beam, theme, seam, extreme, supreme
+I drop one bar and the building shakes | cakes, snakes, lakes, mistakes, breaks, takes, makes, flakes, earthquakes
+My granny could beat you, and she's ninety-three | me, see, tree, key, sea, knee, tea, free, plea, degree
+{side} is the answer, now what was the question | lesson, session, impression, obsession, confession, suggestion
+They call me the doctor, I'm fixing your flow | slow, go, show, no, know, toe, glow, grow, below, though
+I'm sharper than cheese that's been left in the sun | fun, done, run, won, one, bun, gun, none, son, ton
+The second I'm on, you'll be running for cover | mother, brother, other, another, smother, discover, hover
+{opp}, I heard that you sing in the shower | power, hour, flower, tower, sour, devour, our, cower
+I've got more rhymes than a library shelf | self, myself, yourself, elf, health, wealth, stealth
+{them} is the reason my eyebrows are grey | day, way, play, stay, okay, hey, today, pay, away, weigh
+Let me tell you a story, it starts with a bang | gang, sang, rang, hang, slang, fang, twang, boomerang
+My bars are so heavy they need their own truck | luck, stuck, duck, buck, pluck, struck, tuck, muck, cluck
+You walked in so confident, you'll walk out so shy | why, try, fly, cry, high, sky, pie, goodbye, guy, bye
+{opp}, I'll be honest, you're not very good | could, should, would, wood, stood, hood, understood
+I'm smooth like a penguin on freshly mopped floors | yours, doors, roars, chores, scores, snores, stores, outdoors, applause
+I keep my rhymes fresh, like a big bag of greens | means, beans, scenes, jeans, teens, queens, machines, screens, routines
+Here comes {side}, now everybody bow | now, how, wow, cow, allow, vow, eyebrow, somehow
+I'm faster than gossip that spreads through a town | down, crown, frown, clown, brown, gown, drown, noun, renown
+{opp}'s rhymes are as stale as a week-old croissant | want, font, haunt, daunt, flaunt, jaunt, restaurant
+My mic is so hot it should come with a warning | morning, yawning, dawning, scorning, adorning
+Even my shadow is scared of my flow | slow, go, show, no, know, toe, glow, grow, below, though
+I'm here for {side}, and I'm here for the snacks | backs, tracks, cracks, stacks, facts, quacks, axe, relax, attacks
+You should have stayed home with a blanket and tea | me, see, tree, key, sea, knee, free, three, plea, degree
+I rhyme in my sleep, I rhyme in the bath | path, math, laugh, half, staff, graph, wrath, aftermath
+{opp} came in rapping like a sleepy old cat | hat, flat, mat, bat, that, chat, rat, splat, format, acrobat
+My verses are legendary, ask anyone near | here, clear, fear, beer, year, cheer, gear, ear, steer, career
+{them} is like socks that you find in the drain | rain, pain, train, brain, plane, chain, main, again, insane, explain
+I'll knock you right out like a nap after lunch | punch, crunch, bunch, hunch, munch, brunch, scrunch
+I've got mic skills, I've got pizza, I've got time | rhyme, climb, crime, dime, lime, prime, slime, chime, mime
+{opp}, your flow sounds like a car alarm | arm, charm, farm, harm, calm, palm, warm, disarm
+I'm walking on stage like I'm walking on air | there, where, care, chair, hair, fair, stare, pair, bear, dare
+This beat is so good that the speakers are crying | flying, trying, dying, lying, frying, buying, sighing, replying
+{side} gets the trophy, the medal, the belt | felt, melt, dealt, spelt, knelt, dwelt, smelt
+You talk a big game, but you play like a sloth | moth, cloth, broth, froth, both, growth, oath
+I stepped out the door and the pigeons all clapped | rapped, trapped, snapped, wrapped, mapped, napped, tapped, slapped
+{opp}, you sound like a kettle on boil | oil, soil, foil, royal, loyal, spoil, toil, coil
+My rhymes are elastic, they stretch for a mile | style, smile, while, file, pile, aisle, dial, tile, trial, vile
+I eat beats for breakfast with jam on the side | ride, wide, pride, slide, hide, tide, guide, cried, inside, decide
+When I grab the mic, even the moon starts to dance | chance, pants, France, glance, prance, stance, trance, advance, romance
+{them}? That's a choice. A really bad one | fun, done, run, won, sun, bun, gun, none, son, ton
+
+[bot]
+and that's the truth, I'm telling you: {r}
+write it on your wall in big letters: {r}
+my cousin told me, and he would know: {r}
+beep boop, my computer brain says {r}
+I'm only a bot but I'm thinking of {r}
+and every time I rap I just shout out {r}
+put your hands in the air if you love the word {r}
+no idea what's going on but here's a rhyme: {r}
+I looked in the dictionary and found {r}
+the crowd goes quiet when I say {r}
+roll the credits, it's over, {r}
+my battery's low, but my rhyme is {r}
+I downloaded a flow and it came with {r}
+sorry I'm late, I was busy with {r}
+nobody asked, but I'll say it again: {r}
+my last line was bad but this one's got {r}
+I tried to be clever, I ended on {r}
+look at my circuits, they're spelling out {r}
+mic check one two, and a three, and {r}
+I learned how to rap from a fridge called {r}

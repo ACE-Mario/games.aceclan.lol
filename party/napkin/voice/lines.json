@@ -1,0 +1,417 @@
+[
+ {
+  "id": "explain_1",
+  "text": "Welcome to Back of the Napkin, the only investment show where every great idea starts on a scrap of paper someone wiped their mouth with.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_2",
+  "text": "Here's how it works. Every round, you'll each be handed three everyday problems. Cold toast. Lost keys. A neighbour's dog that barks at five in the morning. Pick the one you think you can fix.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_3",
+  "text": "Then you get a napkin and a pen. Sketch the invention that solves your problem. It does not need to be good. It does not need to be possible. It needs to be sellable.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_4",
+  "text": "Give it a name, a catchy slogan, and up to three selling points. Those show up on screen while you pitch, so if you freeze, you've got something to read.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_5",
+  "text": "When the clock runs out, the pitches begin. One inventor at a time, your napkin goes up on the big screen, and you sell it. Out loud. In the call, or across the room. Confidence is everything.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_6",
+  "text": "Everyone else is an investor. While you talk, they can fire questions at you and hit the reaction buttons. Take my money. Ooh. Hmm. And the dreaded lawsuit waiting to happen.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_7",
+  "text": "After each pitch, the investors make a sealed offer from their one million dollar budget. Nobody sees anyone else's offer. Not until the deals at the end of the round.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_8",
+  "text": "Spend it wisely. Any money you don't invest by the end of the round is gone. You can't invest in yourself, so be nice to the competition. Or don't.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_9",
+  "text": "When the deals are revealed, every inventor banks every dollar they raised. And the invention that raised the most goes to market, which means everyone who backed it gets half their stake back as a bonus.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_10",
+  "text": "So you want to pitch like a champion, and invest like you can see the future. Richest player after the last round wins. Grab a pen. Let's make some money.",
+  "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
+ },
+ {
+  "id": "explain_short_1",
+  "text": "Quick refresher. Pick a problem, sketch a fix, sell it out loud, then spend your million on everyone else's ideas. Most money at the end wins.",
+  "context": "Short how-to-play reminder at the very start of a game (one is picked at random)"
+ },
+ {
+  "id": "explain_short_2",
+  "text": "Here's the deal. You draw it, you name it, you pitch it. They invest. Biggest pile of cash wins the night.",
+  "context": "Short how-to-play reminder at the very start of a game (one is picked at random)"
+ },
+ {
+  "id": "welcome_1",
+  "text": "Good evening, and welcome to Back of the Napkin, where today's doodles are tomorrow's fortunes. Probably.",
+  "context": "The leader pressed Start (first round)"
+ },
+ {
+  "id": "welcome_2",
+  "text": "Welcome, inventors and investors. The cheques are blank, the napkins are clean, and the ideas are, well, we'll see.",
+  "context": "The leader pressed Start (first round)"
+ },
+ {
+  "id": "welcome_3",
+  "text": "Lights up, pens out. Welcome to Back of the Napkin. Let's find out who's a genius and who just owns a pen.",
+  "context": "The leader pressed Start (first round)"
+ },
+ {
+  "id": "welcome_4",
+  "text": "Welcome back to the show where nobody has a business degree and everybody has an opinion.",
+  "context": "The leader pressed Start (first round)"
+ },
+ {
+  "id": "pick_1",
+  "text": "Your problems are on screen. Pick the one you think you can fix. Or the one you think is funniest. Both are valid business strategies.",
+  "context": "The pick-a-problem phase starts"
+ },
+ {
+  "id": "pick_2",
+  "text": "Three problems each. Choose wisely. Your entire career as an inventor starts right here.",
+  "context": "The pick-a-problem phase starts"
+ },
+ {
+  "id": "pick_3",
+  "text": "Look at your three problems and pick the one that speaks to you. If none of them speak to you, pick the one that whispers.",
+  "context": "The pick-a-problem phase starts"
+ },
+ {
+  "id": "pick_4",
+  "text": "Time to choose a problem. Remember, every great invention started with someone being really annoyed about something.",
+  "context": "The pick-a-problem phase starts"
+ },
+ {
+  "id": "round_next_1",
+  "text": "New round, new problems, fresh million in your pocket. Last round's flops are forgotten. Mostly.",
+  "context": "A new round starts (round 2 or later), before picking problems"
+ },
+ {
+  "id": "round_next_2",
+  "text": "Round two. The investors have tasted blood. Bring something better.",
+  "context": "A new round starts (round 2 or later), before picking problems"
+ },
+ {
+  "id": "round_next_3",
+  "text": "Back to the drawing board. Literally. Here come your next problems.",
+  "context": "A new round starts (round 2 or later), before picking problems"
+ },
+ {
+  "id": "round_next_4",
+  "text": "Another round. Same napkins, new money. Let's go again.",
+  "context": "A new round starts (round 2 or later), before picking problems"
+ },
+ {
+  "id": "draw_start_1",
+  "text": "Napkins out. You've got until the clock runs out to sketch your invention, name it, and give it a slogan. Go!",
+  "context": "The sketching phase starts"
+ },
+ {
+  "id": "draw_start_2",
+  "text": "Start drawing! Arrows are your friend. Label everything. If in doubt, add a little light on it. People love a little light.",
+  "context": "The sketching phase starts"
+ },
+ {
+  "id": "draw_start_3",
+  "text": "The clock is running. Draw the thing, name the thing, and write three reasons the world needs the thing.",
+  "context": "The sketching phase starts"
+ },
+ {
+  "id": "draw_start_4",
+  "text": "Pens down? No. Pens up. Start sketching. Your future customers are waiting.",
+  "context": "The sketching phase starts"
+ },
+ {
+  "id": "draw_half_1",
+  "text": "Halfway there. If your invention is still a circle, it's time to add some knobs.",
+  "context": "Halfway through the sketching phase"
+ },
+ {
+  "id": "draw_half_2",
+  "text": "Half your time is gone. Don't forget the name and the slogan. A great name sells a terrible drawing.",
+  "context": "Halfway through the sketching phase"
+ },
+ {
+  "id": "draw_half_3",
+  "text": "We're halfway. Investors love detail. Investors also love not thinking too hard. Find the balance.",
+  "context": "Halfway through the sketching phase"
+ },
+ {
+  "id": "draw_30_1",
+  "text": "Thirty seconds! Finish your masterpiece and hit Hand in.",
+  "context": "30 seconds left to sketch"
+ },
+ {
+  "id": "draw_30_2",
+  "text": "Thirty seconds left. Whatever you've drawn, that's the product now.",
+  "context": "30 seconds left to sketch"
+ },
+ {
+  "id": "draw_10_1",
+  "text": "Ten seconds. Pens down soon!",
+  "context": "10 seconds left to sketch"
+ },
+ {
+  "id": "draw_10_2",
+  "text": "Ten! Nine! Okay I'll stop counting, but hurry.",
+  "context": "10 seconds left to sketch"
+ },
+ {
+  "id": "draws_in_1",
+  "text": "Everyone's handed in. Wow, look at you, efficient little inventors.",
+  "context": "The sketching phase ended early because everyone handed in"
+ },
+ {
+  "id": "draws_in_2",
+  "text": "All napkins are in. Let's see what the world has been missing.",
+  "context": "The sketching phase ended early because everyone handed in"
+ },
+ {
+  "id": "pitch_intro_1",
+  "text": "Our next inventor is stepping into the spotlight. Investors, wallets ready. Inventor, the floor is yours.",
+  "context": "A new pitch starts (an inventor's napkin goes on the big screen)"
+ },
+ {
+  "id": "pitch_intro_2",
+  "text": "Please welcome our next inventor. Take a deep breath, and sell us that napkin.",
+  "context": "A new pitch starts (an inventor's napkin goes on the big screen)"
+ },
+ {
+  "id": "pitch_intro_3",
+  "text": "Up next, another revolutionary idea. Or another napkin. Let's find out which.",
+  "context": "A new pitch starts (an inventor's napkin goes on the big screen)"
+ },
+ {
+  "id": "pitch_intro_4",
+  "text": "The napkin is on the screen. The room is quiet. Inventor, make us believe.",
+  "context": "A new pitch starts (an inventor's napkin goes on the big screen)"
+ },
+ {
+  "id": "pitch_intro_5",
+  "text": "Here comes the next pitch. Investors, listen carefully. There will be a test. It's called money.",
+  "context": "A new pitch starts (an inventor's napkin goes on the big screen)"
+ },
+ {
+  "id": "pitch_intro_6",
+  "text": "Next on the stage. Remember, you're not selling a drawing, you're selling a dream.",
+  "context": "A new pitch starts (an inventor's napkin goes on the big screen)"
+ },
+ {
+  "id": "pitch_bot_1",
+  "text": "This inventor is a little shy, so I'll let the napkin do the talking. Read those selling points, investors.",
+  "context": "A computer player is pitching (it can't talk, so the host covers for it)"
+ },
+ {
+  "id": "pitch_bot_2",
+  "text": "Our next inventor prefers to let the work speak for itself. Mostly because it can't speak.",
+  "context": "A computer player is pitching (it can't talk, so the host covers for it)"
+ },
+ {
+  "id": "pitch_wrap_1",
+  "text": "Ten seconds left. Bring it home!",
+  "context": "10 seconds left in a pitch"
+ },
+ {
+  "id": "pitch_wrap_2",
+  "text": "Wrap it up, give us your big finish.",
+  "context": "10 seconds left in a pitch"
+ },
+ {
+  "id": "pitch_wrap_3",
+  "text": "Time's nearly up. One last reason to buy it, go!",
+  "context": "10 seconds left in a pitch"
+ },
+ {
+  "id": "pitch_done_1",
+  "text": "And that's the pitch. Short and sweet.",
+  "context": "The inventor pressed Done early"
+ },
+ {
+  "id": "pitch_done_2",
+  "text": "Confident. They didn't even need the whole clock.",
+  "context": "The inventor pressed Done early"
+ },
+ {
+  "id": "crowd_love_1",
+  "text": "Oh, the room likes this one. I can hear the wallets opening.",
+  "context": "Lots of 'Take my money' reactions during a pitch"
+ },
+ {
+  "id": "crowd_love_2",
+  "text": "The investors are going wild. Somebody get this inventor a lawyer.",
+  "context": "Lots of 'Take my money' reactions during a pitch"
+ },
+ {
+  "id": "crowd_yikes_1",
+  "text": "I'm hearing the word lawsuit a lot. That's, uh, that's not ideal.",
+  "context": "Lots of 'Lawsuit waiting to happen' reactions during a pitch"
+ },
+ {
+  "id": "crowd_yikes_2",
+  "text": "Our legal team has asked me to step away from this invention.",
+  "context": "Lots of 'Lawsuit waiting to happen' reactions during a pitch"
+ },
+ {
+  "id": "question_1",
+  "text": "Ooh, a question from the investors. Answer carefully.",
+  "context": "An investor sent a question during the pitch (played now and then, not every time)"
+ },
+ {
+  "id": "question_2",
+  "text": "Tough question. Let's hear it.",
+  "context": "An investor sent a question during the pitch (played now and then, not every time)"
+ },
+ {
+  "id": "question_3",
+  "text": "The investors want to know more. That's a good sign. Or a trap.",
+  "context": "An investor sent a question during the pitch (played now and then, not every time)"
+ },
+ {
+  "id": "invest_1",
+  "text": "Investors, it's time. Make your sealed offer. Nobody will see it until the deals.",
+  "context": "The investing phase starts after a pitch"
+ },
+ {
+  "id": "invest_2",
+  "text": "Offers in, please. How much of your million does this idea deserve?",
+  "context": "The investing phase starts after a pitch"
+ },
+ {
+  "id": "invest_3",
+  "text": "Okay investors, put your money where your mouth is. Or don't. Zero is an offer too.",
+  "context": "The investing phase starts after a pitch"
+ },
+ {
+  "id": "invest_4",
+  "text": "Sealed offers now. Remember, money you don't spend this round is money you lose.",
+  "context": "The investing phase starts after a pitch"
+ },
+ {
+  "id": "invest_last_1",
+  "text": "Last pitch of the round, investors. Whatever's left in your wallet, now is the time to spend it.",
+  "context": "The investing phase starts for the LAST pitch of the round"
+ },
+ {
+  "id": "invest_last_2",
+  "text": "Final offer of the round. Use it or lose it, people.",
+  "context": "The investing phase starts for the LAST pitch of the round"
+ },
+ {
+  "id": "invest_5_1",
+  "text": "Five seconds. Lock in those offers.",
+  "context": "5 seconds left to make an offer"
+ },
+ {
+  "id": "invest_5_2",
+  "text": "Last chance, five seconds!",
+  "context": "5 seconds left to make an offer"
+ },
+ {
+  "id": "deals_1",
+  "text": "The pitches are done. The offers are sealed. Let's open the envelopes and see who made it rich.",
+  "context": "The deals are revealed at the end of a round"
+ },
+ {
+  "id": "deals_2",
+  "text": "It's deal time. Every offer, revealed. Brace yourselves.",
+  "context": "The deals are revealed at the end of a round"
+ },
+ {
+  "id": "deals_3",
+  "text": "Drumroll please. Here are the deals.",
+  "context": "The deals are revealed at the end of a round"
+ },
+ {
+  "id": "market_1",
+  "text": "And going to market, the biggest raise of the round. Congratulations. And to everyone who backed it, enjoy your bonus.",
+  "context": "The deals are revealed and one invention raised the most money"
+ },
+ {
+  "id": "market_2",
+  "text": "That's the winner of the round. It's going on shelves. Backers, you've just made a tidy profit.",
+  "context": "The deals are revealed and one invention raised the most money"
+ },
+ {
+  "id": "market_3",
+  "text": "The investors have spoken, and that invention is going to market. Somewhere, a factory is warming up.",
+  "context": "The deals are revealed and one invention raised the most money"
+ },
+ {
+  "id": "market_tie_1",
+  "text": "A tie at the top! Both of them go to market. The shelves are getting crowded.",
+  "context": "Two or more inventions tied for the biggest raise"
+ },
+ {
+  "id": "market_tie_2",
+  "text": "We have a tie. Two hit products. The economy is booming.",
+  "context": "Two or more inventions tied for the biggest raise"
+ },
+ {
+  "id": "nobody_1",
+  "text": "Not a single dollar. Not one. That is the toughest room I've ever seen.",
+  "context": "Nobody invested anything in the whole round"
+ },
+ {
+  "id": "nobody_2",
+  "text": "Zero investment. Everyone's keeping their money under the mattress tonight.",
+  "context": "Nobody invested anything in the whole round"
+ },
+ {
+  "id": "flop_1",
+  "text": "And this one raised nothing at all. Ahead of its time, I'm sure.",
+  "context": "An invention raised nothing in the deals (played now and then)"
+ },
+ {
+  "id": "flop_2",
+  "text": "Zero dollars. But you'll always have the napkin.",
+  "context": "An invention raised nothing in the deals (played now and then)"
+ },
+ {
+  "id": "winner_1",
+  "text": "And that's the game. Our richest inventor takes the crown. The rest of you, keep the napkins. They'll be worth something one day.",
+  "context": "Game over, one winner"
+ },
+ {
+  "id": "winner_2",
+  "text": "Ladies and gentlemen, we have a tycoon. Congratulations on the most money and the least sensible business plan.",
+  "context": "Game over, one winner"
+ },
+ {
+  "id": "winner_3",
+  "text": "That's it! The final tally is in, and we have our winner. Thanks for playing Back of the Napkin.",
+  "context": "Game over, one winner"
+ },
+ {
+  "id": "winner_tie_1",
+  "text": "A tie for first place. Split the fortune, split the glory. Thanks for playing Back of the Napkin.",
+  "context": "Game over, a tie for first"
+ },
+ {
+  "id": "winner_tie_2",
+  "text": "We can't separate them. Joint winners! Thanks for playing, everyone.",
+  "context": "Game over, a tie for first"
+ },
+ {
+  "id": "goodbye_1",
+  "text": "Keep your receipts, keep your napkins, and we'll see you next time on Back of the Napkin.",
+  "context": "Shown on the end screen after the winner line"
+ }
+]

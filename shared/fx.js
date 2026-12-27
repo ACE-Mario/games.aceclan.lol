@@ -85,6 +85,8 @@ window.AceFX = (() => {
     tick: a => tone(a, { f: 1250, type: "square", dur: 0.03, vol: 0.05 }),
     win: a => { notes(a, [523, 659, 784], 0.12, { dur: 0.3, vol: 0.14, type: "triangle" }); tone(a, { f: 1047, dur: 0.8, vol: 0.16, type: "triangle", at: 0.36 }); },
     lose: a => notes(a, [392, 349, 294], 0.16, { dur: 0.35, vol: 0.1, type: "triangle" }),
+    // Dec 27: a few coins dropped on a table (money coming your way in Landlord)
+    coins: a => { for (let i = 0; i < 4; i++) { const at = i * 0.07 + Math.random() * 0.02; tone(a, { f: 2900 + Math.random() * 900, type: "triangle", dur: 0.06, vol: 0.07, at }); noise(a, { dur: 0.03, vol: 0.12, freq: 5200, q: 3, at }); } },
   };
   function sound(name) {
     if (muted || !SOUNDS[name]) return;

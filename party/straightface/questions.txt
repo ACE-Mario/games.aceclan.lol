@@ -1,0 +1,93 @@
+# Straight Face question bank. Every fact here is real; the fun is in the fakes people write around it.
+#
+# One question per line, five parts split by "|":
+#   topic | the fact, with ___ where the missing bit goes | the real answer | other ways to write the real answer | house fibs
+#
+#   - "other ways" and "house fibs" are lists split by ";". "other ways" can be empty.
+#   - The real answer and its other ways are what the game refuses as a fib ("that's the truth, write a fake!").
+#   - House fibs are fakes the game adds when there are only a few players, so every vote has at least 4 choices.
+#     Bots also write their fibs from this list. Give each question 4 (none of them may secretly be true).
+#
+# Lines starting with # are skipped. The server reads this file again whenever it changes, so you can add
+# questions while a game is running.
+
+Animals | A group of flamingos is called a ___. | flamboyance | | stand; blush; parade; fanfare
+Animals | A group of kangaroos is called a ___. | mob | | bounce; hop; gang; court
+Animals | Wombats are famous for doing poos shaped like ___. | cubes | cube; squares; square; dice | stars; spirals; pyramids; hearts
+Animals | A shrimp's heart is in its ___. | head | | tail; back legs; eye stalk; shell
+Animals | Sea otters hold ___ while they sleep so they don't drift apart. | hands | paws; each other's hands; each others hands; each other's paws | their tails; their noses; driftwood; their ears
+Animals | Male seahorses are the ones that ___. | give birth | get pregnant; have the babies; carry the babies; have babies | build the nest; hunt; sing; glow in the dark
+Animals | Cows make more milk when they listen to ___ music. | slow | calm; relaxing; soothing; slow music; calm music; classical | heavy metal; bagpipe; techno; polka
+Animals | Crows can remember and hold grudges against ___. | human faces | faces; people; humans; individual people; specific people | cars; cats; their own mothers; scarecrows
+Animals | Butterflies taste with their ___. | feet | legs; foot | wings; eyes; tails; elbows
+Animals | Elephants are one of the very few mammals that can't ___. | jump | | swim; sneeze; whistle; lie down
+Animals | A group of owls is called a ___. | parliament | | hoot; jury; council; library
+Animals | Sloths can hold their breath for longer than ___. | dolphins | dolphin; a dolphin | whales; seals; turtles; crocodiles
+Animals | Gentoo penguins court a partner by giving them a ___. | pebble | stone; rock; pebbles | fish; feather; shell; dance
+Animals | Koalas have fingerprints so close to ___ that they could confuse a crime scene. | humans | human; people; ours; a human's; human ones | dogs; possums; chickens; frogs
+Animals | The ___ is the only bird that can fly backwards. | hummingbird | hummingbirds; humming bird | kingfisher; swift; owl; penguin
+Animals | Octopuses have ___ hearts. | three | 3 | two; five; nine; eight
+History | In 1932 the Australian army fought a "war" against ___, and lost. | emus | emu | kangaroos; rabbits; cane toads; dingoes
+History | Napoleon was once attacked by hundreds of ___ at a hunt he'd set up. | rabbits | rabbit; bunnies; bunny | geese; pigeons; ferrets; deer
+History | Oxford University is older than the ___ Empire. | Aztec | aztecs | Roman; Persian; Egyptian; Greek
+History | The shortest war ever, between Britain and Zanzibar, lasted about ___. | 38 minutes | 40 minutes; 38 mins; 40 mins; under an hour; 45 minutes; half an hour | 3 days; 6 hours; 9 seconds; 2 weeks
+History | Ancient Romans used ___ as mouthwash. | urine | pee; wee; piss; human urine | snail slime; goat milk; pond water; crushed beetles
+History | In 1386 a ___ was put on trial and hanged for murder in France. | pig | sow; a pig | goat; horse; dog; cow
+History | The ice cream cone caught on at the 1904 World's Fair when an ice cream seller ran out of ___. | dishes | bowls; cups; plates; dish | spoons; napkins; ice; change
+History | Ketchup was sold in the 1830s as a ___. | medicine | cure; remedy; medical remedy; health tonic; pill; pills | hair gel; paint; rust remover; perfume
+History | Before the 1600s most carrots were ___. | purple | purple or yellow; yellow; purple and yellow | blue; green; grey; striped
+History | Queen Elizabeth II trained as a ___ during World War II. | mechanic | truck mechanic; driver; lorry driver; truck driver; army mechanic | pilot; nurse; spy; codebreaker
+History | In 1952 Albert Einstein was offered the job of ___ of Israel. | president | presidency | king; prime minister; head chef; chief rabbi
+History | Abraham Lincoln is in a national Hall of Fame for ___. | wrestling | | boxing; chess; swimming; axe throwing
+History | Live ___ shooting was an event at the 1900 Olympics. | pigeon | pigeons | duck; rabbit; balloon; fish
+History | Golf balls were once made of ___ stuffed into leather. | feathers | feather; goose feathers | sand; sawdust; rice; moss
+History | The first soccer balls were made from pig ___. | bladders | bladder | ears; tails; snouts; hooves
+History | A cricket match in 1939 was called off after nine days because the England team had to ___. | catch their boat home | catch a boat; catch their ship; catch the boat; get the boat home; catch a ship; go home by boat | go back to work; feed their sheep; attend a wedding; see the King
+Science | Bananas are slightly ___. | radioactive | | magnetic; luminous; salty; flammable
+Science | Honey found in ancient Egyptian tombs was still ___. | edible | eatable; good to eat; safe to eat; fine to eat | frozen; liquid gold; blue; poisonous
+Science | A day on Venus is longer than a ___ on Venus. | year | | week; season; decade; century
+Science | The Eiffel Tower can be about 15 cm taller in ___. | summer | the summer; hot weather; the heat; heat; a heatwave | winter; the rain; a storm; spring
+Science | A bolt of lightning is about five times hotter than ___. | the surface of the sun | the sun; sun; the sun's surface; surface of the sun | a pizza oven; lava; a volcano; a candle flame
+Science | A blue whale's tongue weighs about as much as a whole ___. | elephant | elephants | horse; fridge; piano; motorbike
+Science | Humans share about 60% of their genes with ___. | bananas | banana; a banana | carrots; spiders; potatoes; mushrooms
+Science | Your ___ is the one part of your body with no blood supply. | cornea | corneas | earlobe; belly button; kneecap; elbow skin
+Science | Babies are born without bony ___. | kneecaps | kneecap; knee caps | earlobes; a tailbone; ankles; a funny bone
+Science | The strongest muscle in your body for its size is in your ___. | jaw | jaws; masseter | tongue; bicep; heart; calf
+Science | You can't ___ while you hold your nose. | hum | humming | whistle; blink; swallow; wink
+Science | The very first computer "bug" was a real ___ stuck inside a computer. | moth | | cockroach; spider; beetle; mouse
+Science | On Mars, sunsets look ___. | blue | | green; purple; black and white; gold
+Science | Astronauts say space smells like ___. | seared steak | steak; burnt steak; hot metal; gunpowder; welding fumes; burnt metal; burning metal | wet dog; popcorn; cut grass; strawberries
+Science | Saturn is so light it would ___ in a big enough bathtub. | float | | sink; melt; spin; pop
+Science | Russia has a bigger surface area than the planet ___. | Pluto | | Mars; Mercury; Venus; Neptune
+Science | Australia is wider than the ___. | Moon | the moon | Sahara; Pacific Ocean; Mars; Atlantic
+Food | The fear of peanut butter sticking to the roof of your mouth is called ___. | arachibutyrophobia | | butyrophobia; nuttyrophobia; palatophobia; spreadophobia
+Food | The man who invented the Pringles can had some of his ashes buried in a ___. | Pringles can | pringles tin; pringles tube; pringle can; can; tube | chip packet; lunchbox; toaster; cereal box
+Food | The ice pop was invented by an 11-year-old who left ___ outside overnight with a stick in it. | soda | soda water; fizzy drink; a soda; soda mix; flavoured soda water; flavored soda water; fizzy water | milk; tea; cough syrup; gravy
+Food | The Hawaiian pizza was invented in ___. | Canada | | Hawaii; Italy; Australia; Sweden
+Food | Peanuts aren't nuts, they're ___. | legumes | legume; beans; a bean; peas; pulses; bean | berries; roots; tubers; grasses
+Food | Strawberries aren't really berries, but ___ are. | bananas | banana; avocados; tomatoes; grapes; kiwis; eggplants; pumpkins; kiwifruit; watermelons; avocado; tomato; grape | raspberries; blackberries; cherries; mulberries
+Places | In Switzerland it's illegal to keep just one ___, because they get lonely. | guinea pig | guinea pigs; guineapig | cat; tortoise; hamster; snake
+Places | There's a village in Norway called ___. | Hell | | Grumpy; Moist; Snot; Lonely
+Places | Canberra became Australia's capital because ___ couldn't agree on which of them it should be. | Sydney and Melbourne | sydney melbourne; melbourne and sydney; sydney and melbourne | Adelaide and Perth; Brisbane and Darwin; Hobart and Brisbane; Perth and Darwin
+Places | A town in South Australia has a giant ___ statue called Larry. | lobster | | prawn; koala; crab; Murray cod
+Places | The national animal of Scotland is the ___. | unicorn | | highland cow; Loch Ness monster; red squirrel; haggis
+Words | The dot over a lowercase i is called a ___. | tittle | | jot; speck; pip; nib
+Words | The plastic tip on the end of a shoelace is called the ___. | aglet | | lacetip; tagnel; shoet; nubbin
+Words | The smell of rain on dry ground is called ___. | petrichor | | ozonance; dampling; terrascent; rainmusk
+Words | The word "nerd" first turned up in print in a book by ___. | Dr. Seuss | dr seuss; seuss; doctor seuss | Roald Dahl; Shakespeare; Mark Twain; Lewis Carroll
+Words | The word "robot" comes from a Czech word for ___. | forced labour | forced labor; forced work; slave; labour; labor; work; drudgery; servitude; hard work | metal man; machine; puppet; helper
+Words | The word "muscle" comes from the Latin for ___. | little mouse | mouse; small mouse; a little mouse | strength; little lion; rope; snake
+Words | Bluetooth is named after a ___. | Viking king | king; danish king; viking; harald bluetooth; a king; danish viking king; king harald | dentist; shark; blueberry; Swedish band
+Words | The # symbol's official name is the ___. | octothorpe | octothorp | gridlet; tictac; quadrilis; crossbar
+Tech | The world's first webcam watched a ___ in a Cambridge University lab. | coffee pot | coffee machine; coffee pot; coffee maker; pot of coffee | fish tank; fridge; front door; printer
+Tech | The first thing ever sold on eBay was a broken ___. | laser pointer | laser pen; pointer | toaster; Game Boy; calculator; lava lamp
+Tech | The first video ever put on YouTube was filmed at a ___. | zoo | the zoo | skatepark; McDonald's; beach; school
+Tech | Nintendo started out in 1889 making ___. | playing cards | cards; hanafuda; card games; hanafuda cards | umbrellas; bicycles; kites; fireworks
+Games | Tetris was made in 1984 in ___. | the Soviet Union | ussr; soviet union; russia; moscow; the ussr | Japan; Finland; Hungary; Sweden
+Games | The Creeper in Minecraft started as a mistake while making a ___. | pig | | sheep; zombie; cow; chicken
+Games | The first video game ever played in space was ___. | Tetris | | Pong; Super Mario Land; Space Invaders; Kirby
+Games | Before he had a name, Mario was called ___. | Jumpman | jump man | Hammerman; Carpenter Joe; Mr Plumber; Barrel Boy
+Games | Pac-Man's first name in Japan was ___. | Puck Man | puckman; puck-man | Chomp-Man; Mr Munch; Gobble; Pizza Man
+Games | Rhydon was the very first Pokémon ever ___. | designed | drawn; created; made; designed by game freak | caught; traded; banned; given a nickname
+People | Before he was an actor, Harrison Ford worked as a ___. | carpenter | builder; woodworker | waiter; plumber; firefighter; taxi driver
+People | Van Gogh painted "The Starry Night" from his window at the ___. | asylum | mental asylum; hospital; mental hospital; psychiatric hospital; an asylum | lighthouse; prison; monastery; hotel

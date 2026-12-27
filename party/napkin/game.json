@@ -1,0 +1,29 @@
+{
+  "id": "napkin",
+  "name": "Back of the Napkin",
+  "blurb": "Pick a silly problem, sketch the invention that fixes it on a napkin, then pitch it out loud while everyone else decides where to put their money.",
+  "players": [3, 8],
+  "bots": true,
+  "bot_fill": 4,
+  "options": [
+    {"key": "rounds", "label": "Rounds", "choices": [["1", "1 invention each"], ["2", "2 inventions each"], ["3", "3 inventions each"]]},
+    {"key": "draw", "label": "Time to sketch", "choices": [["150", "2 min 30"], ["210", "3 min 30"], ["100", "1 min 40 (quick)"]]},
+    {"key": "pitch", "label": "Pitch length", "choices": [["60", "60 seconds"], ["90", "90 seconds"], ["40", "40 seconds"]]}
+  ],
+  "phases": {
+    "pick": "Pick a problem",
+    "draw": "Sketch your invention",
+    "pitch": "Pitch time",
+    "invest": "Investors decide",
+    "deals": "The deals"
+  },
+  "rules": [
+    "Everyone is dealt three everyday problems and keeps the one they'd most like to fix.",
+    "Sketch the invention that fixes it on your napkin, give it a name and a one-line slogan. You can add three <b>selling points</b> to help your pitch.",
+    "Then the pitches: one inventor at a time shows their napkin and sells it <b>out loud</b> (in your call or across the room). Investors can send questions and react while they talk.",
+    "After each pitch the investors make a <b>sealed offer</b> from their $1M budget for the round. Nobody sees anyone's offers until the deals at the end of the round.",
+    "You score every dollar your invention raises. The invention that raises the most <b>goes to market</b>: everyone who backed it gets half their stake back as a bonus.",
+    "Richest inventor after the last round wins."
+  ],
+  "made_with": "gamekit 2026-12-27"
+}

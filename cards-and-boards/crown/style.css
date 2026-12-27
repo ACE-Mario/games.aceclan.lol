@@ -272,3 +272,15 @@ body:not(.in-stage) .cq-stage { --bs: min(80vw, 600px); }
 .cq-card { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 80%, #000), 0 0 0 6px rgba(255,255,255,.1), 0 30px 60px rgba(0,0,0,.6); }
 .cq-tray:not(:disabled) { animation: none; box-shadow: 0 0 0 8px #6b5418, 0 0 0 10px #241a05, 0 0 0 12px var(--gold), 0 16px 30px rgba(0,0,0,.55), inset 0 8px 20px rgba(0,0,0,.45); }
 .cq-turn.mine { text-shadow: none; }
+
+/* ==== Dec 27 table look (tablekit.css): Crown Quest keeps its royal night colours, but the room gets a velvet
+   tablecloth with real fibres, the board throws a proper shadow and the dock is a velvet-lined tray. ==== */
+body.cq-page { --stage-bg:
+  radial-gradient(ellipse 52% 46% at 40% 46%, rgba(255, 220, 160, .06), transparent 72%),
+  radial-gradient(ellipse 130% 95% at 50% 45%, transparent 45%, rgba(0, 0, 0, .72)),
+  var(--tk-felt),
+  linear-gradient(180deg, #1c1638, #0c0a1e); }
+body.cq-page.in-stage { background-blend-mode: normal, normal, overlay, normal; }
+.cq-dock { background-image: linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.2)), var(--tk-grain); box-shadow: var(--tk-drop), inset 0 1px 0 rgba(255,255,255,.05); }
+.cq-tray { background-image: radial-gradient(circle, transparent 58%, rgba(0,0,0,.35) 70%, #1a1240 71%), var(--tk-felt); background-color: #34266e; background-blend-mode: normal, overlay; }
+.cq-board { filter: drop-shadow(0 4px 4px rgba(0,0,0,.5)) drop-shadow(0 34px 44px rgba(0,0,0,.6)); }

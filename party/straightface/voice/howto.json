@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to Straight Face, the game where the truth is strange and the lies are stranger. Here's how it works.",
+  "context": "How-to-play explainer, part 1 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-2",
+  "text": "Every round, you'll see a real fact. It's weird, but it's true. There's just one problem: a bit of it is missing.",
+  "context": "How-to-play explainer, part 2 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-3",
+  "text": "Your job is to fill in that gap with a lie. A good lie. One that sounds so believable your friends will swear it's real.",
+  "context": "How-to-play explainer, part 3 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-4",
+  "text": "If you happen to know the real answer, well done, you get two hundred and fifty points for being a know-it-all. But you still have to write a fake. No hiding behind the truth.",
+  "context": "How-to-play explainer, part 4 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-5",
+  "text": "Once everyone's written their lie, all the answers go up on the screen together, the real one mixed in with your fakes. Now you hunt for the truth.",
+  "context": "How-to-play explainer, part 5 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-6",
+  "text": "Find the real answer and you score a thousand points. And every time someone falls for your lie, you get five hundred. So the better you bluff, the more you win.",
+  "context": "How-to-play explainer, part 6 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-7",
+  "text": "Feeling sure? Once a game, you can bet on your pick. Get it right and it's worth double. Get it wrong and it'll cost you. Choose wisely.",
+  "context": "How-to-play explainer, part 7 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ },
+ {
+  "id": "howto-8",
+  "text": "And if there aren't many of you, I'll sneak in a few fakes of my own, just to keep you honest. The last round counts double. Most points wins. Keep a straight face, and good luck!",
+  "context": "How-to-play explainer, part 8 of 8. Plays when someone presses Listen in the How to play box, one line after another. Friendly, clear, not rushed, a little cheeky."
+ }
+]

@@ -1,0 +1,322 @@
+[
+ {
+  "id": "title",
+  "text": "This is... Straight Face!",
+  "context": "Title sting, played once when the game page opens. Big and warm, like a game show host announcing the show."
+ },
+ {
+  "id": "lobby_1",
+  "text": "Take a seat, take a breath, and practise your poker face.",
+  "context": "Played in the lobby while waiting for the leader to press Start (about once a minute). Relaxed, teasing."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Everyone ready to lie to their friends? Great. Very healthy.",
+  "context": "Played in the lobby while waiting for the leader to press Start (about once a minute). Relaxed, teasing."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Waiting for the leader to start. No pressure. Well, a little pressure.",
+  "context": "Played in the lobby while waiting for the leader to press Start (about once a minute). Relaxed, teasing."
+ },
+ {
+  "id": "lobby_4",
+  "text": "Tip from the host: the best lies are boring. Nobody believes a dragon. Everybody believes a sandwich.",
+  "context": "Played in the lobby while waiting for the leader to press Start (about once a minute). Relaxed, teasing."
+ },
+ {
+  "id": "start_1",
+  "text": "Alright, let's play Straight Face! Phones out, honesty off.",
+  "context": "The leader just pressed Start. Excited host opening the show."
+ },
+ {
+  "id": "start_2",
+  "text": "Here we go! Remember: everything you're about to read is true. Except what your friends write.",
+  "context": "The leader just pressed Start. Excited host opening the show."
+ },
+ {
+  "id": "start_3",
+  "text": "Let the lying begin!",
+  "context": "The leader just pressed Start. Excited host opening the show."
+ },
+ {
+  "id": "round_1",
+  "text": "Next fact, coming up.",
+  "context": "A new round is starting (not the first or the last). Quick, upbeat link line."
+ },
+ {
+  "id": "round_2",
+  "text": "Here's another one. And yes, this one's real too.",
+  "context": "A new round is starting (not the first or the last). Quick, upbeat link line."
+ },
+ {
+  "id": "round_3",
+  "text": "Ready for something strange? Of course you are.",
+  "context": "A new round is starting (not the first or the last). Quick, upbeat link line."
+ },
+ {
+  "id": "round_4",
+  "text": "New round, new lies. Let's go.",
+  "context": "A new round is starting (not the first or the last). Quick, upbeat link line."
+ },
+ {
+  "id": "round_5",
+  "text": "Okay, this one's one of my favourites.",
+  "context": "A new round is starting (not the first or the last). Quick, upbeat link line."
+ },
+ {
+  "id": "last_double_1",
+  "text": "This is the final round, and every point counts double! Anything can happen.",
+  "context": "The LAST round is starting and it counts double. Build it up, dramatic."
+ },
+ {
+  "id": "last_double_2",
+  "text": "Last fact of the game. Double points. This is where legends are made, and friendships are broken.",
+  "context": "The LAST round is starting and it counts double. Build it up, dramatic."
+ },
+ {
+  "id": "last_same_1",
+  "text": "Final round! Make this lie your masterpiece.",
+  "context": "The last round is starting, and it is NOT worth double (the leader turned that off). Calm build-up."
+ },
+ {
+  "id": "last_same_2",
+  "text": "Last one. Give it everything you've got.",
+  "context": "The last round is starting, and it is NOT worth double (the leader turned that off). Calm build-up."
+ },
+ {
+  "id": "write_1",
+  "text": "Fill in the blank with something believable.",
+  "context": "Played when a fact appears and everyone starts writing their fake. Encouraging, sly."
+ },
+ {
+  "id": "write_2",
+  "text": "Write a lie. A good one. Make it sound real.",
+  "context": "Played when a fact appears and everyone starts writing their fake. Encouraging, sly."
+ },
+ {
+  "id": "write_3",
+  "text": "What goes in the gap? Make something up, and keep a straight face.",
+  "context": "Played when a fact appears and everyone starts writing their fake. Encouraging, sly."
+ },
+ {
+  "id": "write_4",
+  "text": "Think like the fact. What would sound true here?",
+  "context": "Played when a fact appears and everyone starts writing their fake. Encouraging, sly."
+ },
+ {
+  "id": "write_5",
+  "text": "Write a fake answer. Short and simple usually works best.",
+  "context": "Played when a fact appears and everyone starts writing their fake. Encouraging, sly."
+ },
+ {
+  "id": "hurry_write_1",
+  "text": "Ten seconds! Get those lies in!",
+  "context": "About ten seconds left to write. Playful urgency."
+ },
+ {
+  "id": "hurry_write_2",
+  "text": "Hurry up, the truth is coming!",
+  "context": "About ten seconds left to write. Playful urgency."
+ },
+ {
+  "id": "hurry_write_3",
+  "text": "Time's nearly up. Any lie will do. Well, almost any.",
+  "context": "About ten seconds left to write. Playful urgency."
+ },
+ {
+  "id": "knew_1",
+  "text": "Ooh, that's actually right! Two hundred and fifty points. Now write me a lie.",
+  "context": "Played only on the phone of a player who typed the REAL answer. Impressed, then teasing them to write a fake."
+ },
+ {
+  "id": "knew_2",
+  "text": "Look at you, knowing things! Bonus points. But I still need a fake.",
+  "context": "Played only on the phone of a player who typed the REAL answer. Impressed, then teasing them to write a fake."
+ },
+ {
+  "id": "knew_3",
+  "text": "Correct! Very clever. Unfortunately for you, this is a game about lying.",
+  "context": "Played only on the phone of a player who typed the REAL answer. Impressed, then teasing them to write a fake."
+ },
+ {
+  "id": "vote_1",
+  "text": "One of these is true. Which one?",
+  "context": "The answers are up and everyone votes for the one they think is true. Sneaky, suspicious."
+ },
+ {
+  "id": "vote_2",
+  "text": "Find the truth. Don't pick your own, that's just sad.",
+  "context": "The answers are up and everyone votes for the one they think is true. Sneaky, suspicious."
+ },
+ {
+  "id": "vote_3",
+  "text": "Somebody here is a very good liar. Don't let them fool you.",
+  "context": "The answers are up and everyone votes for the one they think is true. Sneaky, suspicious."
+ },
+ {
+  "id": "vote_4",
+  "text": "Look closely. The real answer is hiding in there somewhere.",
+  "context": "The answers are up and everyone votes for the one they think is true. Sneaky, suspicious."
+ },
+ {
+  "id": "vote_5",
+  "text": "Pick the one you think is real. Feeling brave? Bet on it.",
+  "context": "The answers are up and everyone votes for the one they think is true. Sneaky, suspicious."
+ },
+ {
+  "id": "hurry_vote_1",
+  "text": "Ten seconds! Pick one!",
+  "context": "About ten seconds left to vote."
+ },
+ {
+  "id": "hurry_vote_2",
+  "text": "Quickly now. Trust your gut.",
+  "context": "About ten seconds left to vote."
+ },
+ {
+  "id": "reveal_1",
+  "text": "Let's see who fell for what.",
+  "context": "The votes are in and the reveal is starting. Drumroll energy."
+ },
+ {
+  "id": "reveal_2",
+  "text": "Okay, the moment of truth. Or lies. Mostly lies.",
+  "context": "The votes are in and the reveal is starting. Drumroll energy."
+ },
+ {
+  "id": "reveal_3",
+  "text": "Votes are in. Let's find out who's been fooled.",
+  "context": "The votes are in and the reveal is starting. Drumroll energy."
+ },
+ {
+  "id": "fooled_many_1",
+  "text": "Wow! That lie fooled a whole crowd. Give that liar a round of applause.",
+  "context": "A single fake fooled three or more players. Big applause for the liar."
+ },
+ {
+  "id": "fooled_many_2",
+  "text": "That fake was so good, half the room believed it. Impressive. Worrying, but impressive.",
+  "context": "A single fake fooled three or more players. Big applause for the liar."
+ },
+ {
+  "id": "fooled_many_3",
+  "text": "What a lie! I nearly believed it myself.",
+  "context": "A single fake fooled three or more players. Big applause for the liar."
+ },
+ {
+  "id": "house_fooled_1",
+  "text": "Ha! That was one of mine. I made that up.",
+  "context": "Someone fell for one of the HOUSE fakes (the host's own lie). The host is smug."
+ },
+ {
+  "id": "house_fooled_2",
+  "text": "Sorry, that one was my lie. I'm very good at this.",
+  "context": "Someone fell for one of the HOUSE fakes (the host's own lie). The host is smug."
+ },
+ {
+  "id": "truth_1",
+  "text": "And the truth is...",
+  "context": "Right before the true answer is shown. Short and punchy."
+ },
+ {
+  "id": "truth_2",
+  "text": "The real answer...",
+  "context": "Right before the true answer is shown. Short and punchy."
+ },
+ {
+  "id": "truth_3",
+  "text": "Believe it or not, the truth is...",
+  "context": "Right before the true answer is shown. Short and punchy."
+ },
+ {
+  "id": "truth_4",
+  "text": "Here's what really happened...",
+  "context": "Right before the true answer is shown. Short and punchy."
+ },
+ {
+  "id": "nobody_found_1",
+  "text": "Nobody found the truth! You all fooled each other. Beautiful.",
+  "context": "Nobody picked the real answer. Amazed at the group."
+ },
+ {
+  "id": "nobody_found_2",
+  "text": "Not one of you! The truth was right there, and you all walked past it.",
+  "context": "Nobody picked the real answer. Amazed at the group."
+ },
+ {
+  "id": "nobody_found_3",
+  "text": "Zero people got that. The liars win this round.",
+  "context": "Nobody picked the real answer. Amazed at the group."
+ },
+ {
+  "id": "all_found_1",
+  "text": "Everyone found it! Come on, liars, you can do better than that.",
+  "context": "Every player picked the real answer. Disappointed in the liars."
+ },
+ {
+  "id": "all_found_2",
+  "text": "The whole room saw through it. Not a single lie landed. Tough crowd.",
+  "context": "Every player picked the real answer. Disappointed in the liars."
+ },
+ {
+  "id": "bet_won_1",
+  "text": "A bet on the truth! Double points! Somebody's feeling confident.",
+  "context": "Someone bet on their pick and it was the truth. Big win."
+ },
+ {
+  "id": "bet_won_2",
+  "text": "They bet, and they were right. Very smooth.",
+  "context": "Someone bet on their pick and it was the truth. Big win."
+ },
+ {
+  "id": "bet_lost_1",
+  "text": "Oh no. Somebody bet on a lie. That's going to hurt.",
+  "context": "Someone bet on their pick and it was a fake. Oof."
+ },
+ {
+  "id": "bet_lost_2",
+  "text": "A bet on the wrong one! The points, they're gone.",
+  "context": "Someone bet on their pick and it was a fake. Oof."
+ },
+ {
+  "id": "bet_lost_3",
+  "text": "Big bet, big mistake. Better luck next time.",
+  "context": "Someone bet on their pick and it was a fake. Oof."
+ },
+ {
+  "id": "game_over_1",
+  "text": "That's the game! Congratulations to our champion liar.",
+  "context": "The game is over and there's one winner. Warm, celebratory sign-off (the winner's name shows on screen)."
+ },
+ {
+  "id": "game_over_2",
+  "text": "And we have a winner! The straightest face in the room.",
+  "context": "The game is over and there's one winner. Warm, celebratory sign-off (the winner's name shows on screen)."
+ },
+ {
+  "id": "game_over_3",
+  "text": "Game over! The winner has proven they cannot be trusted. Well done.",
+  "context": "The game is over and there's one winner. Warm, celebratory sign-off (the winner's name shows on screen)."
+ },
+ {
+  "id": "tie",
+  "text": "It's a tie! Two equally untrustworthy people. Wonderful.",
+  "context": "The game ended in a tie."
+ },
+ {
+  "id": "awards_1",
+  "text": "Before you go, let's hand out some awards.",
+  "context": "On the end screen, just before the awards are read out."
+ },
+ {
+  "id": "awards_2",
+  "text": "Time for the awards. Best liar, best detective, and the person who believes absolutely anything.",
+  "context": "On the end screen, just before the awards are read out."
+ },
+ {
+  "id": "again",
+  "text": "Want to play again? The leader can start a new game any time.",
+  "context": "End of the game, inviting another round. Short."
+ }
+]

@@ -263,3 +263,21 @@ body.ad-page.in-stage .status-main { font-size: 1.35rem; }
 .btn.ad-roll { background: #b8343c; box-shadow: 0 4px 0 #5c1419, 0 10px 20px rgba(0,0,0,.4); }
 .btn.ad-roll:hover:not(:disabled) { background: #c63e46; filter: none; }
 .btn.ad-odds-btn.on { box-shadow: 0 0 0 1px var(--brass); }
+
+/* ==== Dec 27 table look (tablekit.css): the shiny gold tray becomes a walnut dice box with a brass inlay line,
+   the cloth has real fibres, the score pad is real paper, and the dice of whoever's waiting stay solid (they were
+   faded to 45%, which made the whole table look washed out when it wasn't your turn). ==== */
+body.ad-page { --stage-bg: var(--tk-room-den); }
+.ad-tray {
+  background-color: #5a3720;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.3)), var(--tk-wood);
+  background-blend-mode: normal, overlay;
+  box-shadow: var(--tk-drop-big), inset 0 0 0 3px rgba(217,169,74,.55), inset 0 0 0 4px #24130a, inset 0 2px 0 rgba(255,255,255,.18);
+}
+.ad-felt {
+  background-color: #6e1422;
+  background-image: radial-gradient(ellipse 80% 70% at 50% 40%, transparent 45%, rgba(0,0,0,.4)), var(--tk-felt);
+  background-blend-mode: normal, overlay;
+}
+.ad-tray.idle .ad-die { opacity: .82; filter: saturate(.8) drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
+.ad-pad { box-shadow: var(--tk-drop); }   /* keeps its own ruled-paper background */

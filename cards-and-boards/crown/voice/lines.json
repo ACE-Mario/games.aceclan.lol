@@ -1,0 +1,266 @@
+[
+ {
+  "id": "game-start-1",
+  "group": "game-start",
+  "text": "Welcome to Crown Quest. Let's play.",
+  "context": "The game has just started."
+ },
+ {
+  "id": "game-start-2",
+  "group": "game-start",
+  "text": "Everyone's on the Throne. Let the quest begin!",
+  "context": "The game has just started."
+ },
+ {
+  "id": "your-roll-1",
+  "group": "your-roll",
+  "text": "Your roll.",
+  "context": "It's this player's turn to roll. Plays only for that player."
+ },
+ {
+  "id": "your-roll-2",
+  "group": "your-roll",
+  "text": "Roll the die!",
+  "context": "It's this player's turn to roll. Plays only for that player."
+ },
+ {
+  "id": "your-roll-3",
+  "group": "your-roll",
+  "text": "Over to you. Roll!",
+  "context": "It's this player's turn to roll. Plays only for that player."
+ },
+ {
+  "id": "pick-category-1",
+  "group": "pick-category",
+  "text": "Pick any category you like.",
+  "context": "This player landed on a wild square or the Throne and gets to choose the category."
+ },
+ {
+  "id": "pick-category-2",
+  "group": "pick-category",
+  "text": "Wild square. Your choice of category.",
+  "context": "This player landed on a wild square or the Throne and gets to choose the category."
+ },
+ {
+  "id": "cat-geo-1",
+  "group": "cat-geo",
+  "text": "Geography.",
+  "context": "A Geography question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "cat-geo-2",
+  "group": "cat-geo",
+  "text": "This one's Geography.",
+  "context": "A Geography question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "vault-geo",
+  "group": "vault-geo",
+  "text": "The Sapphire vault. Geography, for the gem!",
+  "context": "Someone landed on the Sapphire vault: a Geography question that wins the Sapphire gem if they get it right."
+ },
+ {
+  "id": "cat-ent-1",
+  "group": "cat-ent",
+  "text": "Entertainment.",
+  "context": "A Entertainment question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "cat-ent-2",
+  "group": "cat-ent",
+  "text": "This one's Entertainment.",
+  "context": "A Entertainment question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "vault-ent",
+  "group": "vault-ent",
+  "text": "The Amethyst vault. Entertainment, for the gem!",
+  "context": "Someone landed on the Amethyst vault: a Entertainment question that wins the Amethyst gem if they get it right."
+ },
+ {
+  "id": "cat-arts-1",
+  "group": "cat-arts",
+  "text": "Arts and Literature.",
+  "context": "A Arts and Literature question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "cat-arts-2",
+  "group": "cat-arts",
+  "text": "This one's Arts and Literature.",
+  "context": "A Arts and Literature question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "vault-arts",
+  "group": "vault-arts",
+  "text": "The Ruby vault. Arts and Literature, for the gem!",
+  "context": "Someone landed on the Ruby vault: a Arts and Literature question that wins the Ruby gem if they get it right."
+ },
+ {
+  "id": "cat-sport-1",
+  "group": "cat-sport",
+  "text": "Sport and Leisure.",
+  "context": "A Sport and Leisure question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "cat-sport-2",
+  "group": "cat-sport",
+  "text": "This one's Sport and Leisure.",
+  "context": "A Sport and Leisure question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "vault-sport",
+  "group": "vault-sport",
+  "text": "The Topaz vault. Sport and Leisure, for the gem!",
+  "context": "Someone landed on the Topaz vault: a Sport and Leisure question that wins the Topaz gem if they get it right."
+ },
+ {
+  "id": "cat-science-1",
+  "group": "cat-science",
+  "text": "Science and Nature.",
+  "context": "A Science and Nature question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "cat-science-2",
+  "group": "cat-science",
+  "text": "This one's Science and Nature.",
+  "context": "A Science and Nature question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "vault-science",
+  "group": "vault-science",
+  "text": "The Emerald vault. Science and Nature, for the gem!",
+  "context": "Someone landed on the Emerald vault: a Science and Nature question that wins the Emerald gem if they get it right."
+ },
+ {
+  "id": "cat-history-1",
+  "group": "cat-history",
+  "text": "History.",
+  "context": "A History question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "cat-history-2",
+  "group": "cat-history",
+  "text": "This one's History.",
+  "context": "A History question is about to be read. Just name the category, quickly."
+ },
+ {
+  "id": "vault-history",
+  "group": "vault-history",
+  "text": "The Amber vault. History, for the gem!",
+  "context": "Someone landed on the Amber vault: a History question that wins the Amber gem if they get it right."
+ },
+ {
+  "id": "crown-question-1",
+  "group": "crown-question",
+  "text": "This is it. The Crown question.",
+  "context": "Someone is on the Throne with all their gems and is about to answer for the win. Dramatic."
+ },
+ {
+  "id": "crown-question-2",
+  "group": "crown-question",
+  "text": "For the Crown, and the game. Here's your question.",
+  "context": "Someone is on the Throne with all their gems and is about to answer for the win. Dramatic."
+ },
+ {
+  "id": "right-1",
+  "group": "right",
+  "text": "Correct!",
+  "context": "The question was answered correctly."
+ },
+ {
+  "id": "right-2",
+  "group": "right",
+  "text": "That's right! Roll again.",
+  "context": "The question was answered correctly."
+ },
+ {
+  "id": "right-3",
+  "group": "right",
+  "text": "Yes! Well done.",
+  "context": "The question was answered correctly."
+ },
+ {
+  "id": "right-4",
+  "group": "right",
+  "text": "Spot on.",
+  "context": "The question was answered correctly."
+ },
+ {
+  "id": "wrong-1",
+  "group": "wrong",
+  "text": "Oh, no. That's wrong.",
+  "context": "The question was answered wrong."
+ },
+ {
+  "id": "wrong-2",
+  "group": "wrong",
+  "text": "Not quite.",
+  "context": "The question was answered wrong."
+ },
+ {
+  "id": "wrong-3",
+  "group": "wrong",
+  "text": "Wrong answer, sorry.",
+  "context": "The question was answered wrong."
+ },
+ {
+  "id": "wrong-4",
+  "group": "wrong",
+  "text": "Nope.",
+  "context": "The question was answered wrong."
+ },
+ {
+  "id": "timeout-1",
+  "group": "timeout",
+  "text": "Out of time!",
+  "context": "The clock ran out before anyone answered."
+ },
+ {
+  "id": "timeout-2",
+  "group": "timeout",
+  "text": "Too slow. Time's up.",
+  "context": "The clock ran out before anyone answered."
+ },
+ {
+  "id": "gem-won-1",
+  "group": "gem-won",
+  "text": "And that's the gem!",
+  "context": "The question on a vault was right, so they win the gem."
+ },
+ {
+  "id": "gem-won-2",
+  "group": "gem-won",
+  "text": "Gem collected!",
+  "context": "The question on a vault was right, so they win the gem."
+ },
+ {
+  "id": "gem-won-3",
+  "group": "gem-won",
+  "text": "Right, and you take the gem.",
+  "context": "The question on a vault was right, so they win the gem."
+ },
+ {
+  "id": "throne-lost-1",
+  "group": "throne-lost",
+  "text": "Wrong! Knocked off the Throne.",
+  "context": "The Crown question was answered wrong, so the player is knocked off the Throne."
+ },
+ {
+  "id": "throne-lost-2",
+  "group": "throne-lost",
+  "text": "Ooh, no Crown this time. Off the Throne you go.",
+  "context": "The Crown question was answered wrong, so the player is knocked off the Throne."
+ },
+ {
+  "id": "crown-won-1",
+  "group": "crown-won",
+  "text": "And that's the Crown! We have a winner!",
+  "context": "The Crown question was answered right. The game is won. Big moment."
+ },
+ {
+  "id": "crown-won-2",
+  "group": "crown-won",
+  "text": "Correct! The Crown is yours.",
+  "context": "The Crown question was answered right. The game is won. Big moment."
+ }
+]

@@ -1,0 +1,57 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Here's how Hunted works. First up is the Cash Builder. One contestant at a time answers quick-fire questions against the clock.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-2",
+  "text": "Every right answer is worth a thousand. A wrong answer takes five seconds off your clock, so if you're not sure, pass.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-3",
+  "text": "Then comes the offer. Play for your Cash Builder money, starting three steps ahead of the Hunter.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-4",
+  "text": "Or take the Hunter's high offer and start a step closer. Or the low offer, and start a step further away.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-5",
+  "text": "Then it's head to head. You and the Hunter answer the same question. A right answer moves you one step down the board.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-6",
+  "text": "Reach home, and the money goes into the team pot. But if the Hunter lands on your step, you're caught.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-7",
+  "text": "Finally, the Final Hunt. Everyone who got home plays together, with a one-step head start each.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-8",
+  "text": "Every right answer in the time is a step. Wrong answers cost five seconds, but passing costs nothing.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-9",
+  "text": "Then the Hunter gets the same time to catch you. When the Hunter misses, the clock stops and you can push them back a step.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-10",
+  "text": "If nobody gets home, everyone plays the Final for ten thousand, with no head start.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-11",
+  "text": "The Hunter is either the computer, The Fox, The Wolf or The Viper, or one of you. Good luck. You'll need it.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ }
+]

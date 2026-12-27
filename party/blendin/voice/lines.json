@@ -1,0 +1,372 @@
+[
+ {
+  "id": "howto_1",
+  "text": "Welcome to Blend In. It's a game about fitting in, and about catching the one person who doesn't.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_2",
+  "text": "Every round, a secret question pops up on your phone. Something like: name something you'd find in a kitchen. Don't say it out loud, and don't show anyone.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_3",
+  "text": "Here's the catch. Everyone has the same question... except one of you. The imposter. They got a different question that's close, but not quite the same. Maybe: name something you'd find in a bathroom.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_4",
+  "text": "In the normal mode, the imposter has no idea they're the imposter. They just think they're answering the same question as everyone else. So yes, the imposter could be you, and you might not know it yet.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_5",
+  "text": "If the leader picks the mode called The imposter knows, it's different. The imposter is told straight away, and all they get is the topic. Food. Animals. Places. They have to bluff an answer that blends in.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_6",
+  "text": "So, everyone types a short answer before the clock runs out. Keep it simple. One or two words is perfect.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_7",
+  "text": "Then all the answers go up on the screen with names next to them, and I'll reveal the question the crew actually had. That's when the imposter might realise... oh no. That's me.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_8",
+  "text": "Now you talk. Argue about it. Defend your answer. Point fingers. If you're not on voice, there's a comment box too.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_9",
+  "text": "Then everyone votes for the person they think had the other question. You can't vote for yourself, and you can change your vote until the clock runs out.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_10",
+  "text": "Scoring. If you vote for the imposter, you get two points. If the imposter gets the most votes, on their own, they're caught.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_11",
+  "text": "But if the vote is split, or a tie, or you all gang up on the wrong person, the imposter slips away with three points, plus one more for every vote that went somewhere else.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_12",
+  "text": "A good tip for the crew: don't make your answer too obvious, or the imposter can just copy it. A good tip for the imposter: sound confident. Nobody knows anything for sure.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "howto_13",
+  "text": "Most points after the last round wins. That's it. Take a seat, and try to blend in.",
+  "context": "How to play, spoken in order when someone presses 'Hear how to play' in the lobby. Record every part; they play one after another."
+ },
+ {
+  "id": "welcome_1",
+  "text": "Welcome to Blend In. Check your phone, there's a secret question waiting for you. And remember, one of you got a different one.",
+  "context": "Plays once when the game starts (first round begins)."
+ },
+ {
+  "id": "welcome_2",
+  "text": "Alright, let's play Blend In. Everyone's got a question. Almost everyone's got the same question. Good luck.",
+  "context": "Plays once when the game starts (first round begins)."
+ },
+ {
+  "id": "welcome_3",
+  "text": "Phones out, poker faces on. Welcome to Blend In.",
+  "context": "Plays once when the game starts (first round begins)."
+ },
+ {
+  "id": "welcome_4",
+  "text": "Welcome, everyone. Somebody in this room is about to answer the wrong question, and they don't even know it yet.",
+  "context": "Plays once when the game starts (first round begins)."
+ },
+ {
+  "id": "welcome_told_1",
+  "text": "Welcome to Blend In. This time the imposter knows who they are. Imposter, you only get the topic. Bluff well.",
+  "context": "Plays once at the start instead of 'welcome' when the leader picked 'The imposter knows'."
+ },
+ {
+  "id": "welcome_told_2",
+  "text": "One of you has just found out you're the imposter. Try not to look so guilty. Let's play.",
+  "context": "Plays once at the start instead of 'welcome' when the leader picked 'The imposter knows'."
+ },
+ {
+  "id": "welcome_told_3",
+  "text": "The imposter knows. The crew doesn't. Let the lying begin.",
+  "context": "Plays once at the start instead of 'welcome' when the leader picked 'The imposter knows'."
+ },
+ {
+  "id": "round_1",
+  "text": "New round, new questions. Check your phone.",
+  "context": "Start of rounds 2 and later: new secret questions just went out."
+ },
+ {
+  "id": "round_2",
+  "text": "Here we go again. Fresh questions are on your screens.",
+  "context": "Start of rounds 2 and later: new secret questions just went out."
+ },
+ {
+  "id": "round_3",
+  "text": "Next round. Someone new might be the imposter... or the same person. Who knows?",
+  "context": "Start of rounds 2 and later: new secret questions just went out."
+ },
+ {
+  "id": "round_4",
+  "text": "Questions are out. Answer quick, answer short.",
+  "context": "Start of rounds 2 and later: new secret questions just went out."
+ },
+ {
+  "id": "round_5",
+  "text": "Another round. Look at your question, and don't make that face.",
+  "context": "Start of rounds 2 and later: new secret questions just went out."
+ },
+ {
+  "id": "round_6",
+  "text": "Right, eyes on your phones. New question.",
+  "context": "Start of rounds 2 and later: new secret questions just went out."
+ },
+ {
+  "id": "last_round_1",
+  "text": "This is the last round. Everything's still to play for.",
+  "context": "Start of the final round."
+ },
+ {
+  "id": "last_round_2",
+  "text": "Final round, everyone. Make it count.",
+  "context": "Start of the final round."
+ },
+ {
+  "id": "last_round_3",
+  "text": "Last question of the night. Blend in one more time.",
+  "context": "Start of the final round."
+ },
+ {
+  "id": "hurry_1",
+  "text": "Ten seconds! Get those answers in.",
+  "context": "About ten seconds left to answer, and someone still hasn't."
+ },
+ {
+  "id": "hurry_2",
+  "text": "Clock's running out. Just type something.",
+  "context": "About ten seconds left to answer, and someone still hasn't."
+ },
+ {
+  "id": "hurry_3",
+  "text": "Hurry up. Not answering is the most suspicious thing you can do.",
+  "context": "About ten seconds left to answer, and someone still hasn't."
+ },
+ {
+  "id": "hurry_4",
+  "text": "Ten seconds left. First thing that comes to mind!",
+  "context": "About ten seconds left to answer, and someone still hasn't."
+ },
+ {
+  "id": "answers_in_1",
+  "text": "All the answers are in. Here's the question the crew had. Does anyone's answer look a bit... off?",
+  "context": "Every answer is in, the answers go up and the crew's question is revealed (start of the vote)."
+ },
+ {
+  "id": "answers_in_2",
+  "text": "Okay, here's what everyone said, and here's the real question. Somebody here doesn't fit.",
+  "context": "Every answer is in, the answers go up and the crew's question is revealed (start of the vote)."
+ },
+ {
+  "id": "answers_in_3",
+  "text": "Answers are up. Look at them closely. Now look at each other.",
+  "context": "Every answer is in, the answers go up and the crew's question is revealed (start of the vote)."
+ },
+ {
+  "id": "answers_in_4",
+  "text": "There's the crew's question. Imposter, if that's not what you had... start talking.",
+  "context": "Every answer is in, the answers go up and the crew's question is revealed (start of the vote)."
+ },
+ {
+  "id": "answers_in_5",
+  "text": "Let's see the answers. Hmm. Interesting. Very interesting.",
+  "context": "Every answer is in, the answers go up and the crew's question is revealed (start of the vote)."
+ },
+ {
+  "id": "answers_in_6",
+  "text": "Time to talk. Who answered a different question?",
+  "context": "Every answer is in, the answers go up and the crew's question is revealed (start of the vote)."
+ },
+ {
+  "id": "vote_hurry_1",
+  "text": "Fifteen seconds left. Lock in your votes.",
+  "context": "About fifteen seconds left in the vote."
+ },
+ {
+  "id": "vote_hurry_2",
+  "text": "Make up your minds. Voting closes soon.",
+  "context": "About fifteen seconds left in the vote."
+ },
+ {
+  "id": "vote_hurry_3",
+  "text": "Last chance to change your vote.",
+  "context": "About fifteen seconds left in the vote."
+ },
+ {
+  "id": "its_you_1",
+  "text": "Psst. That's not your question. You're the imposter. Act natural.",
+  "context": "Plays only on the imposter's own phone, in the normal mode, when the crew question is revealed and it's not the one they had."
+ },
+ {
+  "id": "its_you_2",
+  "text": "Uh oh. Your question was different. That means you're the imposter. Don't panic.",
+  "context": "Plays only on the imposter's own phone, in the normal mode, when the crew question is revealed and it's not the one they had."
+ },
+ {
+  "id": "its_you_3",
+  "text": "Surprise. You're the imposter. Now talk your way out of it.",
+  "context": "Plays only on the imposter's own phone, in the normal mode, when the crew question is revealed and it's not the one they had."
+ },
+ {
+  "id": "its_you_4",
+  "text": "Look at that question. Now look at yours. Yeah. It's you.",
+  "context": "Plays only on the imposter's own phone, in the normal mode, when the crew question is revealed and it's not the one they had."
+ },
+ {
+  "id": "caught_1",
+  "text": "Caught! The imposter couldn't blend in.",
+  "context": "The imposter got the most votes and was caught."
+ },
+ {
+  "id": "caught_2",
+  "text": "Got them! Nice detective work, crew.",
+  "context": "The imposter got the most votes and was caught."
+ },
+ {
+  "id": "caught_3",
+  "text": "The crew wins this one. The imposter is caught red handed.",
+  "context": "The imposter got the most votes and was caught."
+ },
+ {
+  "id": "caught_4",
+  "text": "Busted. That answer gave it all away.",
+  "context": "The imposter got the most votes and was caught."
+ },
+ {
+  "id": "caught_5",
+  "text": "Caught. Better luck next time, imposter.",
+  "context": "The imposter got the most votes and was caught."
+ },
+ {
+  "id": "caught_6",
+  "text": "Yep, that's the imposter. Two points to everyone who saw it.",
+  "context": "The imposter got the most votes and was caught."
+ },
+ {
+  "id": "escaped_1",
+  "text": "They slipped away! The imposter blended right in.",
+  "context": "The imposter did not get the most votes (split or tie) and slipped away."
+ },
+ {
+  "id": "escaped_2",
+  "text": "Wrong! The imposter got away with it.",
+  "context": "The imposter did not get the most votes (split or tie) and slipped away."
+ },
+ {
+  "id": "escaped_3",
+  "text": "Oh, that's embarrassing. The imposter was hiding in plain sight.",
+  "context": "The imposter did not get the most votes (split or tie) and slipped away."
+ },
+ {
+  "id": "escaped_4",
+  "text": "Nobody caught them. Imposter, take a bow.",
+  "context": "The imposter did not get the most votes (split or tie) and slipped away."
+ },
+ {
+  "id": "escaped_5",
+  "text": "The imposter escapes. You all fell for it.",
+  "context": "The imposter did not get the most votes (split or tie) and slipped away."
+ },
+ {
+  "id": "escaped_6",
+  "text": "Not even close. The imposter was someone else entirely.",
+  "context": "The imposter did not get the most votes (split or tie) and slipped away."
+ },
+ {
+  "id": "framed_1",
+  "text": "Poor thing. You voted out someone completely innocent.",
+  "context": "The imposter escaped AND the most-voted player was crew (an innocent got the blame)."
+ },
+ {
+  "id": "framed_2",
+  "text": "And an innocent player takes the fall. Brutal.",
+  "context": "The imposter escaped AND the most-voted player was crew (an innocent got the blame)."
+ },
+ {
+  "id": "framed_3",
+  "text": "That wasn't the imposter. That was just someone with a weird answer.",
+  "context": "The imposter escaped AND the most-voted player was crew (an innocent got the blame)."
+ },
+ {
+  "id": "no_votes_1",
+  "text": "Nobody voted? Well, that's one way to let the imposter win.",
+  "context": "Nobody voted at all this round."
+ },
+ {
+  "id": "no_votes_2",
+  "text": "No votes at all. The imposter thanks you.",
+  "context": "Nobody voted at all this round."
+ },
+ {
+  "id": "winner_1",
+  "text": "That's the game! Congratulations to our winner. Best at blending in, best at sniffing out.",
+  "context": "Game over, one winner (their name is on screen, so don't say a name)."
+ },
+ {
+  "id": "winner_2",
+  "text": "And we have a winner. Well played.",
+  "context": "Game over, one winner (their name is on screen, so don't say a name)."
+ },
+ {
+  "id": "winner_3",
+  "text": "Game over. Our champion of blending in, everybody.",
+  "context": "Game over, one winner (their name is on screen, so don't say a name)."
+ },
+ {
+  "id": "winner_4",
+  "text": "That's it for Blend In. A big round of applause for the winner.",
+  "context": "Game over, one winner (their name is on screen, so don't say a name)."
+ },
+ {
+  "id": "tie_1",
+  "text": "It's a tie! Nobody could out-blend each other.",
+  "context": "Game over with a tie at the top."
+ },
+ {
+  "id": "tie_2",
+  "text": "We've got a tie at the top. You'll have to play again to settle it.",
+  "context": "Game over with a tie at the top."
+ },
+ {
+  "id": "you_imposter_told_1",
+  "text": "You're the imposter this round. You only know the topic. Blend in.",
+  "context": "Plays only on the imposter's own phone at the start of a round, in 'The imposter knows' mode."
+ },
+ {
+  "id": "you_imposter_told_2",
+  "text": "It's you. You're the imposter. Keep calm and answer something safe.",
+  "context": "Plays only on the imposter's own phone at the start of a round, in 'The imposter knows' mode."
+ },
+ {
+  "id": "you_imposter_told_3",
+  "text": "Imposter. That's you. Good luck.",
+  "context": "Plays only on the imposter's own phone at the start of a round, in 'The imposter knows' mode."
+ },
+ {
+  "id": "you_crew_told_1",
+  "text": "You're crew this round. Answer the question, but don't make it too easy to copy.",
+  "context": "Plays only on a crew player's phone at the start of a round, in 'The imposter knows' mode."
+ },
+ {
+  "id": "you_crew_told_2",
+  "text": "You're on the crew. Somebody's bluffing. Find them.",
+  "context": "Plays only on a crew player's phone at the start of a round, in 'The imposter knows' mode."
+ }
+]
