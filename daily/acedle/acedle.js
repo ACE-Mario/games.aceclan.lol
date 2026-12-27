@@ -284,6 +284,10 @@
   const current = () => STAGES.find(st => !save.results[st.key]);
   const canView = st => save.results[st.key] && !save.results[st.key].skipped;
 
+  // Dec 27 visuals: the stage you just finished pops in the strip, and the score counts up to its new total.
+  let justDone = "";
+  const Scene = window.AceScene, Voice = window.AceHost;
+  const introduced = new Set();             // stages the host has already introduced this visit
   function drawStrip() {
     const cur = current();
     $("stages").innerHTML = STAGES.map(st => {
@@ -291,9 +295,11 @@
       const cls = (r ? (r.solved ? "won" : "lost") : st === cur ? "current" : "locked") + (st.key === viewing ? " viewing" : "");
       const pt = r ? (r.skipped ? "skipped" : r.solved ? `+${points(st, r)}` : "0") : st === cur ? "now" : "🔒";
       const open = canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="${esc(st.name)}: look back at it"` : ` title="${esc(st.name)}"`;
-      return `<li class="${cls}"${open}><span class="ic">${st.icon}</span><span class="nm">${esc(st.name)}</span><span class="pt">${pt}</span></li>`;
+      return `<li class="${cls}${st.key === justDone ? " just" : ""}"${open}><span class="ic">${st.icon}</span><span class="nm">${esc(st.name)}</span><span class="pt">${pt}</span></li>`;
     }).join("");
-    $("total").textContent = STAGES.reduce((a, st) => a + points(st, save.results[st.key]), 0);
+    const sum = STAGES.reduce((a, st) => a + points(st, save.results[st.key]), 0);
+    if (justDone && Scene) Scene.count($("total"), sum, String, 800); else $("total").textContent = sum;
+    justDone = "";
     ACT?.progress({                                  // the Discord call sees how far you've got (never the answers)
       day: DAY, current: cur?.key || "", done: !cur,
       all: STAGES.map(st => ({ key: st.key, name: st.name, icon: st.icon })),
@@ -322,6 +328,8 @@
     if (!st) { $("stage").hidden = true; finish(); return; }
     $("stage").hidden = false;
     $("finish").hidden = true;
+    // Host: introduce each stage the first time you reach it (not when looking back at a finished one).
+    if (!viewing && !save.results[st.key] && !introduced.has(st.key)) { introduced.add(st.key); Voice?.say(`stage-${st.key}`); }
     const el = $("stage");
     el.className = "stage";
     el.innerHTML = `<p class="muted loading">Loading…</p>`;
@@ -339,6 +347,11 @@
       save.results[st.key] = { guesses, solved };
       persist();
       FX.sound(solved ? "chime" : "lose");
+      justDone = st.key;
+      // The verdict is stamped on the stage card; the host reacts (unless it's the last stage: finish() talks then).
+      const p = points(st, save.results[st.key]);
+      Scene?.stamp(el, solved ? (guesses === 1 ? "First try" : `+${p}`) : "Missed", solved ? (guesses === 1 ? "gold" : "good") : "bad");
+      if (current()) Voice?.say(solved ? (guesses === 1 ? "first-try" : p >= 50 ? "right" : "scraped") : "lose");
     }
     drawStrip();
     const r = save.results[st.key], pts = points(st, r);
@@ -842,7 +855,7 @@
     return `ACEdle #${DAY}${PRACTICE ? " (practice)" : ""}: ${total}/${MAX_POINTS}\n${lines.join("\n")}\nhttps://games.aceclan.lol/daily/acedle/`;
   }
 
-  let tickTimer = 0;
+  let tickTimer = 0, fresh = false;          // fresh: the run was finished just now (not a reload)
   function finish() {
     clearTimeout(tickTimer);
     const el = $("finish");
@@ -863,6 +876,7 @@
       persist();
       FX.sound("win");
       if (total >= 300) FX.confetti();
+      fresh = true;
     }
     const name = save.name || ACT?.user?.name.slice(0, 20) || store.get("acedle-name", "");
     el.innerHTML = `<h2>Run complete</h2>
@@ -886,6 +900,14 @@
     showAnswers(el);
     countUp(el.querySelector(".big b"), total);
     window.AceDaily?.strip($("more"), "acedle");
+    // The score breakdown deals in stage by stage; a run finished just now gets a stamp and the host's verdict.
+    Scene?.deal(el.querySelector(".breakdown"), "li", 0.06);
+    if (fresh) {
+      fresh = false;
+      const pct = total / MAX_POINTS;
+      Scene?.stamp(el, pct >= .8 ? "Legendary" : pct >= .6 ? "Strong run" : pct >= .4 ? "Decent" : "Rough day", pct >= .8 ? "gold" : pct >= .4 ? "good" : "bad");
+      Voice?.say(pct >= .8 ? "run-great" : pct >= .5 ? "run-ok" : "run-low");
+    }
 
     $("share").onclick = async () => {
       const text = shareText(total);

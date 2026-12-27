@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ACE Minecraft World · fly around the old server</title>
+<meta name="description" content="Walk or fly around ACE's old Minecraft world, straight from the save files, in your browser.">
+<meta property="og:title" content="ACE Minecraft World">
+<meta property="og:description" content="Walk or fly around ACE's old Minecraft world in your browser.">
+<link rel="stylesheet" href="/shared/site.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The Minecraft world in 3D"></canvas>
+
+<!-- Start screen: pick a world -->
+<section id="start" class="start">
+  <div class="start-card">
+    <div class="eyebrow">ACE · Minecraft</div>
+    <h1>The old world</h1>
+    <p class="lead">The server's gone, the world isn't. Pick a save and walk or fly around everything we built.</p>
+    <div id="worlds" class="worlds"><p class="note">Looking for worlds on the games server…</p></div>
+    <div class="local">
+      <label class="btn ghost" for="pick">Open a world folder from this computer</label>
+      <input id="pick" type="file" webkitdirectory directory multiple hidden>
+      <p class="note">Any Java Edition world works: pick the folder with <code>level.dat</code> in it, or the server folder around it. Nothing is uploaded; it's read right here in your browser.</p>
+    </div>
+  </div>
+</section>
+
+<!-- In the world -->
+<div id="hud" hidden>
+  <div class="bar glass">
+    <button id="back" class="iconbtn" title="Pick another world" aria-label="Pick another world">‹</button>
+    <div class="title"><div class="eyebrow" id="hudVersion">Minecraft</div><b id="hudName">World</b></div>
+    <nav id="dims" class="dims" aria-label="Dimension"></nav>
+    <div class="tools">
+      <button id="modeBtn" class="pill" title="Fly or walk (F)">Fly</button>
+      <button id="mapBtn" class="pill" title="Map (M)">Map</button>
+      <button id="peopleBtn" class="pill" title="Players and places (P)">Places</button>
+      <button id="timeBtn" class="pill" title="Time of day (T)">Day</button>
+      <button id="setBtn" class="pill" title="Settings">⚙</button>
+      <button id="helpBtn" class="pill" title="Keys (H)">?</button>
+    </div>
+  </div>
+  <div id="coords" class="coords glass"></div>
+  <div id="look" class="look glass" hidden></div>
+  <div id="loading" class="loading glass" hidden></div>
+  <div id="cross" class="cross" aria-hidden="true"></div>
+  <div id="clickToLook" class="click glass">Click to look around · WASD to move · Esc to get the mouse back</div>
+
+  <aside id="people" class="panel glass" hidden>
+    <h2>Places</h2>
+    <div class="row"><button class="btn small" id="toSpawn">World spawn</button><button class="btn small ghost" id="copyLink">Copy link to this spot</button></div>
+    <form id="goto" class="goto">
+      <input name="x" placeholder="x" inputmode="numeric" aria-label="x">
+      <input name="y" placeholder="y" inputmode="numeric" aria-label="y (optional)">
+      <input name="z" placeholder="z" inputmode="numeric" aria-label="z">
+      <button class="btn small">Go</button>
+    </form>
+    <h3>Where everyone logged off</h3>
+    <div id="playerList" class="players"><p class="note">No player files in this world.</p></div>
+  </aside>
+
+  <aside id="settings" class="panel glass" hidden>
+    <h2>Settings</h2>
+    <label class="slider">Draw distance <output id="distOut"></output>
+      <input id="dist" type="range" min="4" max="32" step="1"></label>
+    <label class="slider">Fly speed <output id="speedOut"></output>
+      <input id="speed" type="range" min="4" max="80" step="1"></label>
+    <label class="slider">Mouse speed <output id="sensOut"></output>
+      <input id="sens" type="range" min="2" max="40" step="1"></label>
+    <label class="slider">Field of view <output id="fovOut"></output>
+      <input id="fov" type="range" min="50" max="110" step="1"></label>
+    <label class="check"><input id="fog" type="checkbox"> Fog at the edge</label>
+    <label class="check"><input id="invert" type="checkbox"> Invert mouse</label>
+  </aside>
+
+  <aside id="help" class="panel glass" hidden>
+    <h2>Keys</h2>
+    <dl class="keys">
+      <dt>W A S D</dt><dd>move</dd>
+      <dt>Mouse</dt><dd>look (click the world first)</dd>
+      <dt>Space / Shift</dt><dd>up / down when flying, jump when walking</dd>
+      <dt>Ctrl</dt><dd>go faster</dd>
+      <dt>Scroll</dt><dd>fly speed</dd>
+      <dt>F</dt><dd>fly or walk (walking has gravity and bumps into things)</dd>
+      <dt>M</dt><dd>map: click anywhere on it to go there</dd>
+      <dt>P</dt><dd>places and players</dd>
+      <dt>T</dt><dd>time of day</dd>
+      <dt>Esc</dt><dd>get the mouse back</dd>
+    </dl>
+    <p class="note">On a phone: drag the left half to move, the right half to look, and use the ▲ ▼ buttons to fly.</p>
+  </aside>
+
+  <section id="map" class="mapview" hidden>
+    <canvas id="mapCanvas"></canvas>
+    <div class="maptip glass">Click to go there · drag to pan · scroll to zoom · M to close</div>
+    <div id="mapWait" class="mapwait glass" hidden></div>
+    <button id="mapClose" class="iconbtn mapclose" aria-label="Close the map">✕</button>
+  </section>
+
+  <div id="touch" class="touch" hidden>
+    <button id="tUp" class="tbtn" aria-label="Up">▲</button>
+    <button id="tDown" class="tbtn" aria-label="Down">▼</button>
+  </div>
+</div>
+
+<footer class="credit">Unofficial viewer for our own worlds. Minecraft is © Mojang; no game files or textures are used.</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

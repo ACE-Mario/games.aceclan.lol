@@ -24,7 +24,6 @@ ground: in the Hangout its top is the floor.
 """
 import base64
 import json
-import math
 import os
 import re
 import secrets
@@ -32,6 +31,7 @@ import threading
 import time
 
 from games import mcskin
+from games.util import num as _num     # a number from the page, clamped (default if not finite)
 
 ROOM = "hangout-mc"
 SAVE_DIR = os.environ.get("ACE_MCLINK_DIR") or os.path.join(
@@ -92,16 +92,6 @@ REPLACEABLE = re.compile(r"^minecraft:(air|cave_air|void_air|water|short_grass|g
 def _list(v):
     """A list from a request body, or an empty one if it sent anything else."""
     return v if isinstance(v, list) else []
-
-
-def _num(v, lo, hi, default=0.0):
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return default
-    if not math.isfinite(f):
-        return default
-    return max(lo, min(hi, f))
 
 
 def _int(v, lo, hi):

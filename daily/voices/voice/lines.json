@@ -1,0 +1,142 @@
+[
+ {
+  "id": "welcome",
+  "text": "Welcome to Sound Check! You hear a champion's pick line, ban line, or select sound, and you tell me who it is. It's endless, so keep going and build a streak. Hear how to play is at the bottom.",
+  "context": "First time this browser ever opens Sound Check. Warm, a little mysterious."
+ },
+ {
+  "id": "back-1",
+  "text": "Back for more? Ears ready.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-2",
+  "text": "Sound Check. Headphones on, let's go.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-3",
+  "text": "Welcome back. Let's build a streak.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "howto-1",
+  "text": "Here's how Sound Check works. Press the big play button to hear a sound from a League champion. It could be what they say when you pick them, what they say when they're banned, or the sound effect in champion select.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-2",
+  "text": "Play it as many times as you like. Then type the champion's name and pick it from the list.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-3",
+  "text": "You get three guesses per sound. After each miss you get a hint: first their class, then the first letter of their name.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-4",
+  "text": "If you'd rather not type, switch to Choices at the top. You get four champions to pick from, but only one go. Keys one to four pick on a keyboard.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-5",
+  "text": "Every right answer adds to your streak. A miss, or pressing Show me, ends it. Type it and Choices keep their own streaks.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-6",
+  "text": "Keyboard shortcuts: P or Space plays the sound, and Enter or N moves on to the next one.",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "howto-7",
+  "text": "Down the bottom you can untick the kinds of sound you don't want. And honestly, headphones help with the quiet ones. Have fun!",
+  "context": "The how-to-play explainer, played in order. Calm. (The host goes quiet whenever a champion sound plays.)"
+ },
+ {
+  "id": "right-1",
+  "text": "Got it!",
+  "context": "Right answer, after a miss or two. Pleased."
+ },
+ {
+  "id": "right-2",
+  "text": "There we go.",
+  "context": "Right answer, after a miss or two. Pleased."
+ },
+ {
+  "id": "right-3",
+  "text": "Yep, that's them.",
+  "context": "Right answer, after a miss or two. Pleased."
+ },
+ {
+  "id": "first-try-1",
+  "text": "First try! Your ears are good.",
+  "context": "Right answer on the first guess. Impressed."
+ },
+ {
+  "id": "first-try-2",
+  "text": "Straight away. Nice.",
+  "context": "Right answer on the first guess. Impressed."
+ },
+ {
+  "id": "first-try-3",
+  "text": "Instantly. Respect.",
+  "context": "Right answer on the first guess. Impressed."
+ },
+ {
+  "id": "wrong-1",
+  "text": "Nope.",
+  "context": "A wrong guess, more guesses left. Short (the player may replay the sound)."
+ },
+ {
+  "id": "wrong-2",
+  "text": "Not them.",
+  "context": "A wrong guess, more guesses left. Short (the player may replay the sound)."
+ },
+ {
+  "id": "wrong-3",
+  "text": "Try again.",
+  "context": "A wrong guess, more guesses left. Short (the player may replay the sound)."
+ },
+ {
+  "id": "lose-1",
+  "text": "That one was tough.",
+  "context": "Out of guesses, or pressed Show me. Light."
+ },
+ {
+  "id": "lose-2",
+  "text": "Ah, so close.",
+  "context": "Out of guesses, or pressed Show me. Light."
+ },
+ {
+  "id": "lose-3",
+  "text": "That's a deep cut, to be fair.",
+  "context": "Out of guesses, or pressed Show me. Light."
+ },
+ {
+  "id": "streak-5",
+  "text": "Five in a row! You're warming up.",
+  "context": "Streak reaches 5."
+ },
+ {
+  "id": "streak-10-1",
+  "text": "Ten in a row! Absolute ears of steel.",
+  "context": "Streak reaches 10, 20, 30... Big celebration."
+ },
+ {
+  "id": "streak-10-2",
+  "text": "Another ten! Unstoppable.",
+  "context": "Streak reaches 10, 20, 30... Big celebration."
+ },
+ {
+  "id": "streak-lost-1",
+  "text": "Noooo, there goes the streak.",
+  "context": "A miss that ends a streak of three or more. Dramatic, funny."
+ },
+ {
+  "id": "streak-lost-2",
+  "text": "And the streak is over. Start a new one!",
+  "context": "A miss that ends a streak of three or more. Dramatic, funny."
+ }
+]
