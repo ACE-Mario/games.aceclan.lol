@@ -1,0 +1,27 @@
+[
+  {
+    "id": "howto-1",
+    "text": "This is your character sheet on its own page. Open it on your phone or a second screen while the battle map is up on the big one.",
+    "context": "Sheet page, 'Hear how it works' button, line 1."
+  },
+  {
+    "id": "howto-2",
+    "text": "Type your name, the same one you use at the table, and pick your campaign from the list. If your DM hasn't sent you the link yet, ask them which campaign you're in.",
+    "context": "Sheet explainer, line 2: picking a campaign."
+  },
+  {
+    "id": "howto-3",
+    "text": "No character yet? Press Build a character and go step by step: race, class, background, ability scores and spells. All the maths is done for you. Already have one on D and D Beyond? Import it instead.",
+    "context": "Sheet explainer, line 3: building or importing."
+  },
+  {
+    "id": "howto-4",
+    "text": "Everything is live. Change your hit points or add a condition here and it shows on your token at the table, and in the 3D dungeon too.",
+    "context": "Sheet explainer, line 4: it's live."
+  },
+  {
+    "id": "howto-5",
+    "text": "Click any number on the sheet, a skill, a save, an attack, to roll it. The dice on the left roll anything else, and you can roll for the DM's eyes only. Have fun, and may your twenties be natural.",
+    "context": "Sheet explainer, last line: rolling. End on a cheesy good-luck."
+  }
+]

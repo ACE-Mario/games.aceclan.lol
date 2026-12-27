@@ -1,0 +1,32 @@
+[
+  {
+    "id": "welcome",
+    "text": "You're on the board. Send the link to the others with the Share button, then just start: double click to type, or grab a tool from the bar at the bottom.",
+    "context": "Plays once, the first time this browser ever opens a board."
+  },
+  {
+    "id": "tool-note",
+    "text": "Sticky notes. Click to drop one, then type. Pick a colour from the row of dots above the tools.",
+    "context": "Plays once, the first time someone picks the sticky note tool."
+  },
+  {
+    "id": "tool-pen",
+    "text": "The pen. Drag to draw. The dots above the tools change the colour, and the highlighter next to it draws see-through, so you can mark things up without hiding them.",
+    "context": "Plays once, the first time someone picks the pen."
+  },
+  {
+    "id": "tool-shape",
+    "text": "Shapes and arrows. Start an arrow on one note and finish it on another, and it stays joined to both, even when you move them around.",
+    "context": "Plays once, the first time someone picks the shapes tool."
+  },
+  {
+    "id": "tool-frame",
+    "text": "Frames. Drag out a box around part of the board and give it a name. Everything inside moves with it, and the Frames button at the top lets you jump to it or present.",
+    "context": "Plays once, the first time someone picks the frame tool."
+  },
+  {
+    "id": "templates",
+    "text": "Templates. Pick one and it lands in the middle of your screen, ready to fill in. You can move it, change it or rub bits out like anything else.",
+    "context": "Plays once, the first time someone opens the templates list."
+  }
+]
