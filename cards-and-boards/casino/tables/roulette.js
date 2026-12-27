@@ -163,7 +163,8 @@ Casino.register("roulette", {
     }
 
     const ui = Casino.roundUI(root, ctx, { goLabel: "Spin now", spinWord: "No more bets",
-      resultText: o => o.n == null ? "" : `${o.n} ${o.colour}` });
+      resultText: o => o.n == null ? "" : `${o.n} ${o.colour}`,
+      voice: "rl", resultVoice: o => "rl-" + o.n });     // Dec 27: croupier calls the number
 
     // ---- Spin ----------------------------------------------------------------------------------------
     function spinTo(o, seconds) {
