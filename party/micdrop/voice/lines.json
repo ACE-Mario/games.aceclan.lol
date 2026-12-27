@@ -1,0 +1,437 @@
+[
+ {
+  "id": "howto_01",
+  "text": "Welcome to Mic Drop. I'm your host, and tonight, words are weapons.",
+  "context": "How to play, part 1 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_02",
+  "text": "Here's how it works. Everyone gets paired up for a rap battle, one on one.",
+  "context": "How to play, part 2 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_03",
+  "text": "Every battle has a topic with two sides. Cats versus dogs. Tea versus coffee. You get handed one side, and you defend it with your life.",
+  "context": "How to play, part 3 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_04",
+  "text": "Your verse is four lines long. I've already written lines one and three for you. You're welcome.",
+  "context": "How to play, part 4 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_05",
+  "text": "Your job is lines two and four. Make each one rhyme with the line just above it. Stuck? Check the rhyme hints under the line.",
+  "context": "How to play, part 5 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_06",
+  "text": "When everyone's done writing, the battles hit the stage, one at a time. The beat drops, and the verses get performed.",
+  "context": "How to play, part 6 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_07",
+  "text": "Depending on the settings, either the robot MC reads your bars out, or you grab the mic and rap them yourself while the words light up on the beat.",
+  "context": "How to play, part 7 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_08",
+  "text": "While a verse is playing, the crowd can tap the fire button. Every flame is worth points, so if you like a line, show it some love.",
+  "context": "How to play, part 8 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_09",
+  "text": "When the beat stops, everyone who isn't in that battle votes for the better verse. Watchers get a vote too.",
+  "context": "How to play, part 9 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_10",
+  "text": "Scoring. A hundred points for every vote. A hundred more for winning the battle. Twenty-five for every line that actually rhymes. And five for every flame.",
+  "context": "How to play, part 10 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_11",
+  "text": "The final round is worth double votes, so nobody's safe until the last beat stops.",
+  "context": "How to play, part 11 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_12",
+  "text": "Odd number of players? Somebody battles twice that round. Don't worry, it's someone different every round.",
+  "context": "How to play, part 12 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "howto_13",
+  "text": "That's it. Be funny, be mean to the topic, not to each other, and drop that mic.",
+  "context": "How to play, part 13 of 13. Played in order from the title screen's Hear how to play button. Calm, friendly host voice."
+ },
+ {
+  "id": "lobby_1",
+  "text": "The mic is warm, the beat is loaded. Grab a seat.",
+  "context": "Lobby, while people take seats. One is picked at random."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Pull up a chair. Tonight we find out who's got bars, and who's got nothing.",
+  "context": "Lobby, while people take seats. One is picked at random."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Waiting on the leader to start. Use this time to stretch your vocabulary.",
+  "context": "Lobby, while people take seats. One is picked at random."
+ },
+ {
+  "id": "lobby_4",
+  "text": "Rappers, find your seats. Crowd, find your snacks.",
+  "context": "Lobby, while people take seats. One is picked at random."
+ },
+ {
+  "id": "game_start_1",
+  "text": "Ladies and gentlemen, welcome to Mic Drop!",
+  "context": "The leader just pressed Start. Big, hype energy."
+ },
+ {
+  "id": "game_start_2",
+  "text": "Let's get it! Welcome to the battle of the night!",
+  "context": "The leader just pressed Start. Big, hype energy."
+ },
+ {
+  "id": "game_start_3",
+  "text": "It's time. Pens out, pride on the line. Welcome to Mic Drop.",
+  "context": "The leader just pressed Start. Big, hype energy."
+ },
+ {
+  "id": "round_start_1",
+  "text": "New round, new matchups. Check your phone and start writing.",
+  "context": "A new round starts and everyone begins writing their bars."
+ },
+ {
+  "id": "round_start_2",
+  "text": "You've been paired up. Look at your topic, look at your side, and get writing.",
+  "context": "A new round starts and everyone begins writing their bars."
+ },
+ {
+  "id": "round_start_3",
+  "text": "Pens out! Your opponent is already writing something mean about your side.",
+  "context": "A new round starts and everyone begins writing their bars."
+ },
+ {
+  "id": "round_start_4",
+  "text": "Round's on. Two lines each verse. Make them rhyme, make them hurt.",
+  "context": "A new round starts and everyone begins writing their bars."
+ },
+ {
+  "id": "final_round_1",
+  "text": "This is it. The final round. Every vote counts double.",
+  "context": "The final round starts (votes count double). Dramatic."
+ },
+ {
+  "id": "final_round_2",
+  "text": "Last round, people. Double votes. If you're behind, this is your comeback.",
+  "context": "The final round starts (votes count double). Dramatic."
+ },
+ {
+  "id": "final_round_3",
+  "text": "Final round! Leave it all on the page.",
+  "context": "The final round starts (votes count double). Dramatic."
+ },
+ {
+  "id": "write_hurry_1",
+  "text": "Twenty seconds! Finish those bars!",
+  "context": "About 20 seconds left to write."
+ },
+ {
+  "id": "write_hurry_2",
+  "text": "Clock's running out. Anything that rhymes, just type it!",
+  "context": "About 20 seconds left to write."
+ },
+ {
+  "id": "write_hurry_3",
+  "text": "Hurry up. Leave a line empty and the house writes it for you, and trust me, the house is terrible.",
+  "context": "About 20 seconds left to write."
+ },
+ {
+  "id": "write_done_1",
+  "text": "Pens down! Let's take it to the stage.",
+  "context": "Everyone finished writing (or time ran out), right before the first battle."
+ },
+ {
+  "id": "write_done_2",
+  "text": "That's time. Let's hear what you wrote.",
+  "context": "Everyone finished writing (or time ran out), right before the first battle."
+ },
+ {
+  "id": "write_done_3",
+  "text": "Writing's over. Now the fun part.",
+  "context": "Everyone finished writing (or time ran out), right before the first battle."
+ },
+ {
+  "id": "battle_intro_1",
+  "text": "Tonight's beef is up on the screen. Rappers, step up.",
+  "context": "A battle is about to start: the topic is on screen, the beat is about to drop."
+ },
+ {
+  "id": "battle_intro_2",
+  "text": "Two rappers. One topic. Only one walks away with the crowd.",
+  "context": "A battle is about to start: the topic is on screen, the beat is about to drop."
+ },
+ {
+  "id": "battle_intro_3",
+  "text": "Next battle! Check the topic, pick a side in your heart, and listen closely.",
+  "context": "A battle is about to start: the topic is on screen, the beat is about to drop."
+ },
+ {
+  "id": "battle_intro_4",
+  "text": "Clear the floor, here comes the next battle.",
+  "context": "A battle is about to start: the topic is on screen, the beat is about to drop."
+ },
+ {
+  "id": "battle_intro_5",
+  "text": "Ooh, this one's spicy. Let's go.",
+  "context": "A battle is about to start: the topic is on screen, the beat is about to drop."
+ },
+ {
+  "id": "verse_one_1",
+  "text": "Rapper one, the mic is yours!",
+  "context": "The first rapper's verse starts (said over the beat, keep it short)."
+ },
+ {
+  "id": "verse_one_2",
+  "text": "Go!",
+  "context": "The first rapper's verse starts (said over the beat, keep it short)."
+ },
+ {
+  "id": "verse_one_3",
+  "text": "First verse, let's hear it!",
+  "context": "The first rapper's verse starts (said over the beat, keep it short)."
+ },
+ {
+  "id": "verse_two_1",
+  "text": "Now the response!",
+  "context": "The second rapper's turn, right after the first verse."
+ },
+ {
+  "id": "verse_two_2",
+  "text": "Rapper two, hit back!",
+  "context": "The second rapper's turn, right after the first verse."
+ },
+ {
+  "id": "verse_two_3",
+  "text": "Answer that!",
+  "context": "The second rapper's turn, right after the first verse."
+ },
+ {
+  "id": "beat_stop_1",
+  "text": "Oh! Okay!",
+  "context": "The beat just stopped after a battle."
+ },
+ {
+  "id": "beat_stop_2",
+  "text": "That's the battle!",
+  "context": "The beat just stopped after a battle."
+ },
+ {
+  "id": "beat_stop_3",
+  "text": "Mic drop. Or at least, mic gently placed on the table.",
+  "context": "The beat just stopped after a battle."
+ },
+ {
+  "id": "vote_call_1",
+  "text": "Crowd, it's on you. Who won that?",
+  "context": "Voting opens for the crowd (everyone not in the battle)."
+ },
+ {
+  "id": "vote_call_2",
+  "text": "Vote now! Who had the better bars?",
+  "context": "Voting opens for the crowd (everyone not in the battle)."
+ },
+ {
+  "id": "vote_call_3",
+  "text": "You heard them both. Make the call.",
+  "context": "Voting opens for the crowd (everyone not in the battle)."
+ },
+ {
+  "id": "vote_call_4",
+  "text": "Time to vote. Be honest. Be brutal.",
+  "context": "Voting opens for the crowd (everyone not in the battle)."
+ },
+ {
+  "id": "vote_hurry_1",
+  "text": "Five seconds, crowd!",
+  "context": "A few seconds left to vote."
+ },
+ {
+  "id": "vote_hurry_2",
+  "text": "Last chance to vote!",
+  "context": "A few seconds left to vote."
+ },
+ {
+  "id": "winner_1",
+  "text": "And the crowd has spoken. That's a win!",
+  "context": "Announcing a battle winner (the name is on screen, don't say a name)."
+ },
+ {
+  "id": "winner_2",
+  "text": "Winner! Somebody check on the other rapper.",
+  "context": "Announcing a battle winner (the name is on screen, don't say a name)."
+ },
+ {
+  "id": "winner_3",
+  "text": "Clean victory. That's how you do it.",
+  "context": "Announcing a battle winner (the name is on screen, don't say a name)."
+ },
+ {
+  "id": "winner_4",
+  "text": "The crowd loved that one. Take a bow.",
+  "context": "Announcing a battle winner (the name is on screen, don't say a name)."
+ },
+ {
+  "id": "landslide_1",
+  "text": "A clean sweep! Every single vote! That's not a battle, that's a crime scene.",
+  "context": "A battle won with every single vote."
+ },
+ {
+  "id": "landslide_2",
+  "text": "Unanimous! Somebody call the fire department.",
+  "context": "A battle won with every single vote."
+ },
+ {
+  "id": "tie_1",
+  "text": "It's a tie! Nobody could split them.",
+  "context": "A battle ends in a tie."
+ },
+ {
+  "id": "tie_2",
+  "text": "Dead even. The crowd's as confused as I am.",
+  "context": "A battle ends in a tie."
+ },
+ {
+  "id": "no_votes_1",
+  "text": "Nobody voted? Wow. Tough crowd.",
+  "context": "Nobody voted on a battle."
+ },
+ {
+  "id": "no_votes_2",
+  "text": "Zero votes. Did everyone fall asleep?",
+  "context": "Nobody voted on a battle."
+ },
+ {
+  "id": "rhyme_bonus_1",
+  "text": "Every line rhymed. Respect.",
+  "context": "A rapper rhymed every line they wrote (said on the result screen)."
+ },
+ {
+  "id": "rhyme_bonus_2",
+  "text": "Perfect rhymes. The dictionary is proud of you.",
+  "context": "A rapper rhymed every line they wrote (said on the result screen)."
+ },
+ {
+  "id": "no_rhymes_1",
+  "text": "Not a single rhyme in there. Bold strategy.",
+  "context": "A rapper's lines didn't rhyme at all."
+ },
+ {
+  "id": "no_rhymes_2",
+  "text": "Rhyming is optional, apparently.",
+  "context": "A rapper's lines didn't rhyme at all."
+ },
+ {
+  "id": "house_line_1",
+  "text": "That line was written by the house. You can tell.",
+  "context": "A line on screen was written by the house because someone ran out of time."
+ },
+ {
+  "id": "house_line_2",
+  "text": "The house wrote that. My apologies to everyone.",
+  "context": "A line on screen was written by the house because someone ran out of time."
+ },
+ {
+  "id": "game_over_1",
+  "text": "That's the show! Let's see who ran the night.",
+  "context": "The game is over, right before the winner banner."
+ },
+ {
+  "id": "game_over_2",
+  "text": "Beats are off, mics are down. Here's your champion.",
+  "context": "The game is over, right before the winner banner."
+ },
+ {
+  "id": "game_over_3",
+  "text": "And that's a wrap on Mic Drop. Give it up for everyone who stepped up.",
+  "context": "The game is over, right before the winner banner."
+ },
+ {
+  "id": "champion_1",
+  "text": "Your Mic Drop champion! Drop it like you mean it.",
+  "context": "The overall winner is on screen."
+ },
+ {
+  "id": "champion_2",
+  "text": "Crown them! The best bars of the night!",
+  "context": "The overall winner is on screen."
+ },
+ {
+  "id": "champion_3",
+  "text": "Champion! Go on, do your victory lap.",
+  "context": "The overall winner is on screen."
+ },
+ {
+  "id": "play_again_1",
+  "text": "Want a rematch? The leader can start another one.",
+  "context": "On the end screen, inviting another game."
+ },
+ {
+  "id": "play_again_2",
+  "text": "Run it back? Same mic, new beef.",
+  "context": "On the end screen, inviting another game."
+ },
+ {
+  "id": "adlib_1",
+  "text": "Yeah!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_2",
+  "text": "Ooh!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_3",
+  "text": "Let's go!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_4",
+  "text": "Okay okay!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_5",
+  "text": "Uh huh!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_6",
+  "text": "Woo!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_7",
+  "text": "Sheesh!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_8",
+  "text": "Come on!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_9",
+  "text": "Hold up!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "adlib_10",
+  "text": "That's cold!",
+  "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ }
+]

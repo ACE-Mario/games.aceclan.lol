@@ -136,6 +136,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `micdrop/`: Mic Drop, rhyme battle (own design, Game Kit): players paired into battles ("Cats vs Dogs", one side each), the game
+  writes lines 1 + 3 of a verse (`bars.txt` [setup] with rhyme hints), you write 2 + 4; then each battle is performed over a
+  beat made in the browser from `beats.json` (Web Audio drum machine, no samples), read by the robot MC (speechSynthesis),
+  rapped live by the players (words light up on the beat) or text only; crowd taps fire, non-rappers + watchers vote.
+  Odd tables: one player battles twice (each scores half). Host announcer = `voice/lines.json` (87 lines incl. how-to-play),
+  audio at `voice/<id>.ogg|mp3|webm` (caption only if missing), recorded with `voice/record.html`. `micdrop.js` page; `micdrop.py` (KitGame)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
