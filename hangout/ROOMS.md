@@ -36,6 +36,11 @@ The Lounge already has a door to `casino` on its north wall. It shows "Coming so
 listed, and then it opens by itself. You arrive in front of the door in the new room that leads back to where you
 came from (here, the casino door with `to: "lounge"`).
 
+**Your room can be built before anyone walks in.** On a computer, the Hangout builds the room behind the nearest door
+in the background while you stand still (so the door is quick), and a room you left may be thrown away and built
+again later. So `build()` only makes the room: start timers, sockets, sounds, key handlers and HUD elements in
+`kit.onEnter` and stop them in `kit.onLeave`.
+
 ## 2. The rules of the world
 
 - **Units are metres.** People are about 1.8 m tall. The floor is `y = 0`. A room is centred on `x = 0, z = 0`.
