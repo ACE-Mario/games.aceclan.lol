@@ -16,50 +16,33 @@
 
 
   // ---- Host voice --------------------------------------------------------------------------------------------
-  // The host's lines are written in voice/lines.json ([{id, text, context}]) so they can be recorded, Dub Off
-  // style. A line plays only if its recording voice/<id>.ogg exists; with no recordings the game is simply
-  // silent. Lines with the same name and a number on the end (prompt_1, prompt_2 ...) are variants: one is
-  // picked from the round number, so everyone in the room hears the same one. The sound button mutes it.
+  // The host's lines are written in voice/lines.json ([{id, text, context}]) and recorded in the Voice Booth
+  // (games.aceclan.lol/voicebooth). shared/voicelines.js (AceVoice) plays voice/<id>.ogg, and says nothing when
+  // a line hasn't been recorded yet, so with no recordings the game is simply silent. The spoken How to play is
+  // voice/howto.json: room.js adds the Listen button to the How to play box by itself.
+  // Lines with the same name and a number on the end (prompt_1, prompt_2 ...) are variants: one is picked from
+  // the round number, so everyone in the room hears the same one. The sound button mutes it too.
   const Voice = (() => {
-    let groups = null;                              // {"prompt": ["prompt_1", ...], "howto": [...], ...}
-    const have = new Map();                         // id -> Promise<bool>: does the recording exist?
-    const queue = [];
-    let playing = null;
-    fetch("voice/lines.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : [])).catch(() => []).then(lines => {
+    let groups = null;                              // {"prompt": ["prompt_1", ...], "reveal_tie": [...], ...}
+    let line = Promise.resolve();                   // lines are said one after another, never on top of each other
+    const load = () => (window.AceVoice ? AceVoice.lines("yearbook") : Promise.resolve([])).then(lines => {
       groups = {};
       for (const l of lines) {
         const g = l.id.replace(/_\d+$/, "");
         (groups[g] = groups[g] || []).push(l.id);
       }
     });
-    const exists = id => {
-      if (!have.has(id)) {
-        have.set(id, fetch(`voice/${encodeURIComponent(id)}.ogg`, { method: "HEAD", cache: "force-cache" })
-          .then(r => r.ok).catch(() => false));
-      }
-      return have.get(id);
-    };
-    function next() {
-      if (playing || !queue.length) return;
-      const id = queue.shift();
-      exists(id).then(ok => {
-        if (!ok || (window.AceFX && AceFX.muted)) { next(); return; }
-        playing = new Audio(`voice/${encodeURIComponent(id)}.ogg`);
-        const done = () => { playing = null; next(); };
-        playing.onended = done;
-        playing.onerror = done;
-        playing.play().catch(done);                 // a browser that blocks autoplay just skips the line
-      });
-    }
     // say("prompt", 3): one variant of a group (or an exact id). seed picks the variant.
     function say(name, seed = 0) {
-      const ids = groups && groups[name];
-      const id = ids && ids.length ? ids[Math.abs(seed) % ids.length] : name;
-      queue.push(id);
-      next();
+      line = line.then(async () => {
+        if (!window.AceVoice || (window.AceFX && AceFX.muted)) return;
+        if (!groups) await load();
+        const ids = groups[name];
+        const id = ids && ids.length ? ids[Math.abs(seed) % ids.length] : name;
+        await AceVoice.play("yearbook", id, { interrupt: false });
+      }).catch(() => {});                           // a missing or blocked line never stops the game
     }
-    function stop() { queue.length = 0; if (playing) { playing.pause(); playing = null; } }
-    return { say, stop, get ready() { return !!groups; }, group: name => (groups && groups[name]) || [] };
+    return { say };
   })();
 
   // Which lines to say when the game moves on. Called on every render; only acts when the round or phase
@@ -115,15 +98,6 @@
   }
   let lastState = {};
 
-  // "Hear how to play": every howto line in order (the button sits on the board before the game starts).
-  function howToButton() {
-    return h("button", { type: "button", class: "btn yb-howto", onclick: () => {
-      Voice.stop();
-      const ids = Voice.group("howto").sort((a, b) => +a.split("_").pop() - +b.split("_").pop());
-      ids.forEach(id => Voice.say(id));
-    } }, "🔊 Hear how to play");
-  }
-
   const chips = n => `${n} chip${n === 1 ? "" : "s"}`;
   const signed = n => (n > 0 ? "+" + n : String(n));
 
@@ -134,8 +108,7 @@
       lastState = s;
       host(s, ui);
       if (!s.started) {
-        return h("div", { class: "kit-board yb-board" },
-          h("p", { class: "muted" }, "Take a seat. The leader starts the game from the bar above."), howToButton());
+        return h("p", { class: "muted" }, "Take a seat. The leader starts the game from the bar above.");
       }
       if (s.over) return yearbook(s, ui);
       if (s.phase === "vote") return voteScreen(s, ui);

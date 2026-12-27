@@ -34,6 +34,54 @@ window.AceRoom = (() => {
   const cleanRoom = v => String(v || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const FX = window.AceFX;            // shared/fx.js (live.js stands in with no-ops if it's missing)
   let live = null;                    // the newest room update (AceRoom.__state(), for tests)
+  const ROOM_SRC = (document.currentScript && document.currentScript.src) || location.href;
+
+  // ---- Spoken "How to play" ----------------------------------------------------------------------
+  // The ACE host records each game's rules in the Voice Booth (voicebooth/), as <game>/voice/howto.json lines with
+  // an .ogg each. Once the first one exists, the How to play box gets a Listen button that plays them in order
+  // and shows the line being read. No recording = no button, so games without one look as before.
+  let voiceLoad = null;
+  function voice() {
+    if (window.AceVoice) return Promise.resolve(window.AceVoice);
+    if (!voiceLoad) voiceLoad = new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = new URL("voicelines.js?v=20261227a", ROOM_SRC).href;
+      s.onload = () => resolve(window.AceVoice || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return voiceLoad;
+  }
+  function listenButton(cfg, box) {
+    if (!box || !cfg.game) return;
+    voice().then(async V => {
+      if (!V) return;
+      const list = await V.lines(cfg.game, "howto");
+      if (!list.length || !(await V.has(cfg.game, list[0].id)) || box.querySelector(".listen")) return;
+      const b = el("button", "btn sm listen", "▶ Listen");
+      b.type = "button";
+      b.title = "Hear the rules read out";
+      const now = el("p", "listen-now");
+      now.hidden = true;
+      let on = false;
+      const reset = () => { on = false; b.textContent = "▶ Listen"; now.hidden = true; };
+      b.addEventListener("click", e => {
+        e.preventDefault();                       // the button sits in the <summary>: don't fold the box
+        e.stopPropagation();
+        if (on) { V.stop(); reset(); return; }
+        on = true;
+        b.textContent = "■ Stop";
+        box.open = true;
+        V.sequence(cfg.game, list, {
+          onLine: ln => { now.hidden = false; now.textContent = ln.text; },
+          onEnd: reset,
+        });
+      });
+      const h2 = box.querySelector("summary h2");
+      (h2 || box).appendChild(b);
+      box.querySelector("summary").after(now);
+    });
+  }
 
   function start(cfg) {
     FX.soundButton();
@@ -145,6 +193,7 @@ window.AceRoom = (() => {
           </details>
         </div>`;
       startArt();
+      listenButton(cfg, $("startView").querySelector(".rules"));
       const status = $("serverStatus");
       AceLive.watchOnline(status, up => {
         status.className = "server-status " + (up ? "up" : "down");
@@ -276,6 +325,7 @@ window.AceRoom = (() => {
       </div>
       <div class="box"><h2>Log</h2><ol id="log" class="log"></ol></div>
       <details class="box rules"><summary><h2>How to play</h2></summary>${cfg.rules || ""}</details>`;
+    listenButton(cfg, $("panel").querySelector(".rules"));
     if (window.AceStage) AceStage.mount({ root: $("gameView"), panel: $("panel"), log: $("log") });
 
     function showError(msg) {

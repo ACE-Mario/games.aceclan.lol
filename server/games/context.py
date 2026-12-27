@@ -20,6 +20,26 @@ comes back and everyone twists that same quote, any way they like.
 The server keeps the prompt and who twisted what to itself until the results. Players who aren't
 seated (watchers) can vote too. Prompts come from party/context/prompts.txt, photos from
 party/context/pictures.json (files in party/context/pictures/).
+
+Phases (s["phase"]): "ready" -> per round "answer" (write, or pick a photo) -> "twist" (write the context) -> "show"
+(the pairings one by one) -> "vote" -> "results" -> next round ... -> the Pile On ("twist" .. "results" with
+s["pile"] True) -> "done".
+
+State, besides base.py's (players kept by player id: it's late-join):
+    pools, next     shuffled prompts per frame and how far through each we are
+    round, rounds, writing, picture   round now / rounds in all (writing rounds + the picture round if on)
+    frame           this round's kind of context (a FRAMES key)
+    entries         answer phase: {pid: {"prompt", "text", "safe" (a stock answer), "choices" (photo ids)}}
+    pairs           [{"victim", "twister", "answer", "prompt", "asafe", "frame", "twist", "tsafe", "votes": {pid: 1},
+                      "tpts", "vpts", "top"}]: one answer and the context someone wrote for it
+    si              how many pairings the show has got to
+    scores, gained (this round), tops (times someone had the top pairing)
+    hist            every quote so far with its votes (the Pile On picks from it); reel, best = end-screen highlights
+    bot_due         {bot pid: [phase/round, when it acts]}
+
+Page -> server: answer ({text} or {pick} for a photo), twist ({text}, Pile On also {frame}), pick_for_me, vote
+({choice}). The view shows a player only their own prompt (answer phase) or the quote they were handed (twist
+phase); in the show and vote nobody sees who twisted what or the real prompt until the results.
 """
 import json
 import os
@@ -46,6 +66,9 @@ TOP_BONUS = 100               # the twister with the most votes outright, times 
 PILE_POINTS = 300             # Pile On: the twister, per vote
 PILE_TOP = 300                # Pile On: most votes outright
 PILE_VICTIM = 100             # Pile On: the quote's owner, for every vote cast
+RESULTS_PER_PAIR = 1.5        # the results stay up this much longer for each pairing...
+RESULTS_PILE = 3              # ...and this much longer after the Pile On
+BOT_THINK = (2, 6)            # bots write / vote this many seconds into a phase
 
 # The three kinds of round, in order. "lead" is how a pairing is shown: lead + the twist, then the quote.
 FRAMES = {
@@ -140,7 +163,15 @@ def load_pictures():
 
 
 def clean(text, limit):
+    """Typed text on one line, trimmed to `limit`."""
     return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+
+
+def _pair(victim, twister, entry, frame):
+    """A new pairing: `victim`'s answer (an entries row: text, prompt, safe) handed to `twister` to write context for."""
+    return {"victim": victim, "twister": twister, "answer": entry["text"], "prompt": entry["prompt"],
+            "asafe": entry["safe"], "frame": frame, "twist": "", "tsafe": False, "votes": {}, "tpts": 0, "vpts": 0,
+            "top": False}
 
 
 class OutOfContext(SeatedGame):
@@ -159,6 +190,7 @@ class OutOfContext(SeatedGame):
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
+        """Shuffle the prompts and set up the scoreboard. The picture round only happens if there are photos."""
         bank = load_prompts()
         pools = {}
         for k in FRAMES:
@@ -182,12 +214,14 @@ class OutOfContext(SeatedGame):
         return None
 
     def joined(self, room, s, pid):
+        """Someone sat down mid-game: they start on 0 and get a prompt next round."""
         if self.in_game(s) and pid not in s["seats"]:
             s["seats"].append(pid)
             s["scores"].setdefault(pid, 0)
             self._log(s, f"{room.players[pid]['name']} joined. They're dealt in from the next round.")
 
     def _name(self, room, pid):
+        """A player's name ("Someone" if they've gone)."""
         return room.players.get(pid, {}).get("name", "Someone")
 
     def _writers(self, room, s):
@@ -210,6 +244,7 @@ class OutOfContext(SeatedGame):
         return text
 
     def _start_round(self, room, s, now):
+        """Deal everyone here a prompt for the next round (or start the Pile On after the last round)."""
         writers = self._writers(room, s)
         if len(writers) < 2:
             self._log(s, "Not enough players left to carry on.")
@@ -231,7 +266,7 @@ class OutOfContext(SeatedGame):
         if frame == "picture":                        # everyone picks from their own four photos
             ids = list(load_pictures())
             random.shuffle(ids)
-            for k, e in enumerate(s["entries"].values()):
+            for k, e in enumerate(s["entries"].values()):     # a different four each while there are enough photos
                 e["choices"] = [ids[(k * PICK_FROM + j) % len(ids)] for j in range(PICK_FROM)]
             self._log(s, f"Round {s['round']}: The Picture. Pick a photo, for perfectly innocent reasons.", "go")
             return
@@ -248,10 +283,7 @@ class OutOfContext(SeatedGame):
                 e["text"] = random.choice(e["choices"] if frame == "picture" else SAFE_ANSWERS[frame])
                 e["safe"] = True
         n = len(order)
-        s["pairs"] = [{"victim": order[i], "twister": order[(i + 1) % n], "answer": s["entries"][order[i]]["text"],
-                       "prompt": s["entries"][order[i]]["prompt"], "asafe": s["entries"][order[i]]["safe"],
-                       "frame": frame, "twist": "", "tsafe": False, "votes": {}, "tpts": 0, "vpts": 0, "top": False}
-                      for i in range(n)]
+        s["pairs"] = [_pair(order[i], order[(i + 1) % n], s["entries"][order[i]], frame) for i in range(n)]
         s["phase"] = "twist"
         s["until"] = now + s["limit"]
         self._log(s, "Photos are in. Now caption the one you've been handed." if frame == "picture"
@@ -272,15 +304,15 @@ class OutOfContext(SeatedGame):
         s["pile"] = True
         s["frame"] = "question"
         s["entries"] = {}
-        s["pairs"] = [{"victim": pick["victim"], "twister": t, "answer": pick["answer"], "prompt": pick["prompt"],
-                       "asafe": pick["asafe"], "frame": "question", "twist": "", "tsafe": False, "votes": {},
-                       "tpts": 0, "vpts": 0, "top": False} for t in twisters]
+        quote = {"text": pick["answer"], "prompt": pick["prompt"], "safe": pick["asafe"]}
+        s["pairs"] = [_pair(pick["victim"], t, quote, "question") for t in twisters]
         s["phase"] = "twist"
         s["until"] = now + s["limit"]
         self._log(s, f"The Pile On! {self._name(room, pick['victim'])} got off lightly earlier. Everyone twists "
                      f"the same quote.", "go")
 
     def _to_show(self, room, s, now):
+        """Pens down on the twists: fill in blanks with stock lines and start showing the pairings in a random order."""
         for p in s["pairs"]:
             if not p["twist"]:                        # ran out of time: a stock twist for half points
                 p["twist"] = random.choice(SAFE_TWISTS[p["frame"]])
@@ -302,18 +334,22 @@ class OutOfContext(SeatedGame):
                 and (p.get("role") == "player" or not p.get("bot")) and self._options(s, pid)]
 
     def _add(self, s, pid, pts):
+        """Give a player points (counted in this round's "gained" too)."""
         if pts:
             s["scores"][pid] = s["scores"].get(pid, 0) + pts
             s["gained"][pid] = s["gained"].get(pid, 0) + pts
 
     def _results(self, room, s, now):
+        """Count the votes and score them. Normal rounds: the twister gets TWIST_POINTS per vote and the quote's owner
+        VICTIM_POINTS, both times the round number; the outright top pairing earns a bonus. Stock lines (someone ran out
+        of time) score half for a twist and nothing for an answer. The Pile On has flat points instead."""
         pairs = s["pairs"]
         r = s["round"]
         counts = [len(p["votes"]) for p in pairs]
         total = sum(counts)
         top = max(counts) if counts else 0
         for p, c in zip(pairs, counts):
-            p["top"] = bool(top) and c == top and counts.count(top) == 1
+            p["top"] = bool(top) and c == top and counts.count(top) == 1     # outright only: no bonus for a tie
             if s["pile"]:
                 pts = PILE_POINTS * c + (PILE_TOP if p["top"] else 0)
             else:
@@ -340,7 +376,7 @@ class OutOfContext(SeatedGame):
         if not total:
             self._log(s, "Nobody voted on that lot.")
         s["phase"] = "results"
-        s["until"] = now + RESULTS_SECONDS + 1.5 * len(pairs) + (3 if s["pile"] else 0)
+        s["until"] = now + RESULTS_SECONDS + RESULTS_PER_PAIR * len(pairs) + (RESULTS_PILE if s["pile"] else 0)
 
     def _add_to_reel(self, room, s, pairs, counts, total):
         """The night's highlights: each round's most-voted pairing (people's own words first), shown at the end."""
@@ -369,6 +405,7 @@ class OutOfContext(SeatedGame):
                          "votes": votes, "total": total}
 
     def _end(self, room, s):
+        """Game over: the top score wins (nobody, if nobody scored)."""
         s["phase"] = "done"
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
@@ -417,6 +454,7 @@ class OutOfContext(SeatedGame):
         return 0
 
     def tick(self, room, now):
+        """Seats newcomers, runs the bots, and moves on when time's up or nobody still here has anything left to do."""
         s = room.state
         if not self.in_game(s):
             return False
@@ -451,11 +489,11 @@ class OutOfContext(SeatedGame):
                 continue
             when = due.get(pid)
             if not when or when[0] != key:
-                due[pid] = [key, now + random.uniform(2, 6)]
+                due[pid] = [key, now + random.uniform(*BOT_THINK)]
                 continue
             if now < when[1]:
                 continue
-            due[pid] = [key, float("inf")]
+            due[pid] = [key, float("inf")]           # done for this phase
             if s["phase"] in ("answer", "twist"):
                 if self._todo(s, pid) and self.play(room, s, pid, "pick_for_me", {}) is None:
                     changed = True
@@ -467,9 +505,11 @@ class OutOfContext(SeatedGame):
 
     # ---- Actions ---------------------------------------------------------------------------
     def _my_pair(self, s, pid):
+        """The pairing this player is twisting, or None."""
         return next((p for p in s["pairs"] if p["twister"] == pid), None)
 
     def play(self, room, s, pid, action, data):
+        """A player's answer, twist, Pick for me or vote (see the top of the file)."""
         data = data if isinstance(data, dict) else {}
         ph = s["phase"]
         if action in ("answer", "twist", "pick_for_me"):
@@ -528,13 +568,14 @@ class OutOfContext(SeatedGame):
                 return "Pick one."
             if s["pairs"][choice]["twister"] == pid:
                 return "That one's your own work. Pick another."
-            for p in s["pairs"]:
+            for p in s["pairs"]:                      # one vote each: voting again moves it
                 p["votes"].pop(pid, None)
             s["pairs"][choice]["votes"][pid] = 1
             return None
         return "Unknown action."
 
     def skip(self, room, s):
+        """Leader's Skip: move on from this phase now."""
         self._advance(room, s, time.time())
         return None
 
@@ -563,6 +604,8 @@ class OutOfContext(SeatedGame):
         return row
 
     def game_view(self, room, s, pid):
+        """Scoreboard and timings for all; the player's own task while writing; pairings without their secrets
+        during the show and vote, in full at the results."""
         out = {"frames": {k: {"name": f["name"], "lead": f["lead"], "ask": f["ask"], "eg": f["eg"]}
                           for k, f in FRAMES.items()}, "order": ORDER}
         if not s["started"]:

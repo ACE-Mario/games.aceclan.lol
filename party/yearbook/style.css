@@ -88,4 +88,3 @@
   .yb-bars li { grid-template-columns: 80px 1fr 3ch; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .yb-bars .bar i { animation: none; } }
-.yb-howto { align-self: flex-start; }

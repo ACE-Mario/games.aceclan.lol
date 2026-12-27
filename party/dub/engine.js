@@ -354,6 +354,7 @@ window.DubEngine = (() => {
     stream: null, node: null, gainNode: null, src: null, chunks: [], level: -90, peak: 0, clipAt: 0, hz: 0, error: null,
     listeners: new Set(), settings: { deviceId: "", gain: 1, auto: false, phones: false },
     opening: null, gen: 0,
+    keep: 30,                                  // seconds of sound kept (the Voice Booth raises it for long lines)
     // Open the mic (once: asking again while it opens waits for the same answer). True when it's on.
     open() {
       if (this.stream) return Promise.resolve(true);
@@ -422,7 +423,7 @@ window.DubEngine = (() => {
       this.peak = pk;
       if (pk >= 0.99) this.clipAt = performance.now();
       this.chunks.push({ start, data, rate });
-      const keep = 30 * rate;
+      const keep = (this.keep || 30) * rate;
       let total = this.chunks.reduce((s, x) => s + x.data.length, 0);
       while (total > keep && this.chunks.length > 1) total -= this.chunks.shift().data.length;
       let s = 0;
