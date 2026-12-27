@@ -541,7 +541,8 @@
     const pick = el("div", "ty-who");
     s.seats.forEach((x, i) => {
       if (i === me || s.out[i]) return;
-      const b = btn(x.name, () => { trader.to = i; trader.get.clear(); trader.getCash = 0; trader.getTok = 0; paintTrader(); }, i === trader.to ? "on" : "");
+      const b = btn(x.name, () => { if (!trader) return; trader.to = i;   // a tap that lands after × closed it
+      trader.get.clear(); trader.getCash = 0; trader.getTok = 0; paintTrader(); }, i === trader.to ? "on" : "");
       b.style.setProperty("--av", color(i));
       pick.appendChild(b);
     });
@@ -568,7 +569,7 @@
       const inp = el("input");
       inp.type = "number"; inp.min = 0; inp.max = s.cash[seat]; inp.step = 10; inp.value = trader[cashKey] || "";
       inp.placeholder = "0";
-      inp.addEventListener("input", () => { trader[cashKey] = Math.max(0, Math.min(s.cash[seat], +inp.value || 0)); });
+      inp.addEventListener("input", () => { if (!trader) return; trader[cashKey] = Math.max(0, Math.min(s.cash[seat], +inp.value || 0)); });
       cashRow.append("Cash $", inp);
       c.appendChild(cashRow);
       if (s.tokens[seat]) {
@@ -576,7 +577,7 @@
         const cb = el("input");
         cb.type = "checkbox";
         cb.checked = !!trader[tokKey];
-        cb.addEventListener("change", () => { trader[tokKey] = cb.checked ? 1 : 0; });
+        cb.addEventListener("change", () => { if (!trader) return; trader[tokKey] = cb.checked ? 1 : 0; });
         tl.append(cb, document.createTextNode("A Respawn Token 🎟️"));
         c.appendChild(tl);
       }

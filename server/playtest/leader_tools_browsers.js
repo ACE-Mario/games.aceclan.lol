@@ -102,7 +102,11 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   check(s.seats[deeSeat] === "Ann", "Move swapped Ann into Dee's seat: " + s.seats.join(", "));
 
   // Spectator Eve into a bot's seat
+  // The panel doesn't redraw while one of its menus has focus (room.js keeps an open menu from closing under you),
+  // and the Move menu above keeps focus after it's used: click away, then give the list a moment to redraw.
+  await A.evaluate(() => document.activeElement && document.activeElement.blur());
   const eRow = A.locator("#adminPeople li", { hasText: "watching (link)" });
+  await eRow.first().waitFor({ timeout: 10000 }).catch(() => {});
   check(await eRow.count() === 1, "the Watch-link spectator is listed");
   const botSeat = s.seats.findIndex(n => /^Bot/.test(n));
   await eRow.locator("select.menu").selectOption(String(botSeat));
