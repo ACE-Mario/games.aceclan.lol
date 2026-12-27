@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Landlord! Buy it, build it, and bankrupt your friends.",
+  "context": "How to play, opening line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Everyone starts on Payday with the same cash. Roll two dice and move round the board. Every time you pass Payday, you collect two hundred.",
+  "context": "How to play, part 2 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Land on a property nobody owns and you can buy it. Pass on it, and it goes to auction, where anyone can bid.",
+  "context": "How to play, part 3 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Land on someone else's property and you pay them rent. Own a whole colour set and the rent doubles. Then you can build houses, evenly across the set, and swap four houses for a hotel.",
+  "context": "How to play, part 4 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Loot Box and Patch Notes spaces draw a card. Land on Reported, or roll three doubles in a row, and you go to Jail. Get out by rolling doubles, paying fifty, or using a Respawn Token.",
+  "context": "How to play, part 5 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Any time, even on someone else's turn, you can build, sell houses, or mortgage, to raise money. And anyone can offer a trade at any time: properties, cash, or Respawn Tokens.",
+  "context": "How to play, part 6 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Can't pay? Sell, mortgage or trade. If you still can't, you're bankrupt, and whoever you owed gets everything.",
+  "context": "How to play, part 7 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Last landlord standing wins. Good luck, and don't trust anyone offering you a fair trade.",
+  "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

@@ -1,19 +1,14 @@
 # Read the Room host voice
 
-The game has a spoken host. Every line it can say is in `lines.json` (`id`, `text`, `context` = when it plays).
-Nothing is recorded yet, and that's fine: a line with no file is simply silent.
+The game has a spoken host. Record the lines in the **Voice Booth** (games.aceclan.lol/voicebooth): it lists this
+game, shows each line with when it plays, and saves the finished take here as `<id>.ogg`. A line with no file is
+simply silent, so record as many or as few as you like.
 
-## Recording
+- `lines.json`: what the host says at game moments (`id`, `text`, `context`). Ids are `<group>_<n>`; each group
+  (`intro_crowd_1`...`_6`) picks a random recorded line, so one per group is enough to start.
+- `howto.json`: the spoken How to play (`howto-1`...`howto-12`, in order). Once recorded, the How to play box on the
+  title screen gets a Listen button by itself (shared/room.js).
+- `voice.js`: picks and plays the lines, using the site's shared player (`shared/voicelines.js`).
 
-1. Open `party/readroom/voice/record.html` (on the site: games.aceclan.lol/party/readroom/voice/record.html).
-2. Press **Record**, read the line (your own words are fine), press **Stop**. Space / Enter / arrow keys work too.
-3. **Save all** downloads one file per line, already named (`intro_vote_1.webm`, `howto_3.webm` ...).
-4. Put the files in this folder and push. The game finds them by name: `<id>.ogg`, `.webm`, `.m4a` or `.mp3`.
-
-You don't need every line. Each group (`intro_vote_1`...`_6`) picks a random recorded line, so one per group is
-enough to start. `howto_1`...`howto_12` play in order from the lobby's **Hear how to play** button.
-
-## Adding lines
-
-Add an entry to `lines.json` with the next number in its group (`reveal_vote_7`). A new group also needs a
+To add a line, give it the next number in its group (`reveal_crowd_7`). A new group also needs a
 `RRVoice.say("<group>")` call in `../readroom.js` (see `voice()` and `revealLine()` there).

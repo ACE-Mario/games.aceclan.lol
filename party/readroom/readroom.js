@@ -16,7 +16,7 @@
 
   const KIND_NAMES = { crowd: "The Crowd", hot: "The Hot Seat", split: "The Split" };
 
-  // ---- The host's voice (voice/voice.js; silent for lines nobody has recorded yet) ---------------------------
+  // ---- The host's voice (voice/voice.js on shared/voicelines.js; silent for lines nobody has recorded yet) ---------------------------
   // render() runs on every update, so each spoken moment is keyed ("3-answer") and only said the first time.
   const said = new Set();
   const lastLeft = {};                // round -> seconds left on the clock at the last update in the answer phase
@@ -75,10 +75,8 @@
     render(s, ui) {
       const { h, pub } = ui;
       voice(s);
-      // Before the game: a button that plays the spoken how-to-play (if it's been recorded; silent otherwise).
-      if (!s.started) return h("div", { class: "rr-lobby" },
-        h("p", { class: "muted" }, "Take a seat (3 or more players). The leader starts the game from the bar above."),
-        h("button", { type: "button", class: "btn", onclick: () => RRVoice.sequence("howto") }, "Hear how to play"));
+      // (The spoken How to play, once recorded, gets a Listen button in the How to play box from room.js.)
+      if (!s.started) return h("p", { class: "muted" }, "Take a seat (3 or more players). The leader starts the game from the bar above.");
       const card = pub.card;
       if (!card) return h("p", { class: "muted" }, "Getting the first question...");
 
