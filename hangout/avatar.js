@@ -382,7 +382,9 @@ export class Avatar {
     this.rig.add(p.root);
     this.headY = HEIGHT;
     this.tag.position.y = HEIGHT + 0.42;
-    this.pose = { air: 0, crouch: 0, breathe: Math.random() * 6 };
+    // blend weights (0..1) that ease in and out, so one pose melts into the next instead of snapping:
+    // air = jumping, fall = dropping, crouch, emo = how much of the current (or just-finished) emote shows
+    this.pose = { air: 0, fall: 0, crouch: 0, emo: 0, lastE: null, lastT: 0, breathe: Math.random() * 6 };
   }
 
   setName(name) {
@@ -431,7 +433,8 @@ export class Avatar {
   }
 
   /** moving: how fast (0 still, 1 walking, about 1.6 sprinting). hop: height off the ground.
-   *  st (optional): { air: in the air, vy: going up (+) or down (-), crouch, landed: just hit the ground (0..1 how hard) } */
+   *  st (optional): { air: in the air, vy: going up (+) or down (-), crouch, landed: just hit the ground (0..1 how hard),
+   *  speed: real ground speed in metres a second (when given, the legs swing in step with it so feet don't skate) } */
   update(dt, moving, hop = 0, st = {}) {
     this.move += (moving - this.move) * Math.min(1, dt * 10);
     const m = this.move;
@@ -474,11 +477,18 @@ export class Avatar {
     B.root.position.y = 0;
     const air = st.air ?? (this.hop || 0) > 0.04;
     const k = Math.min(1, dt * 12);
-    P.air = ease(P.air, air || this.emote === "jump" ? 1 : 0, k);
+    // going up = the jump pose, coming down (from a jump or off a ledge) = the fall pose; they cross-fade mid-air
+    const falling = air && (st.vy ?? 0) < -2.5;
+    P.air = ease(P.air, (air && !falling) || this.emote === "jump" ? 1 : 0, k);
+    P.fall = ease(P.fall, falling ? 1 : 0, Math.min(1, dt * 7));
     P.crouch = ease(P.crouch, st.crouch ? 1 : 0, k);
-    // a stiff, even swing: legs and arms pivot at hip and shoulder, opposite each other (faster and wider sprinting)
-    this.phase += dt * (6 + m * 3.5) * (m > 0.02 ? 1 : 0);
-    const amp = Math.min(1.25, m) * (0.85 - P.crouch * 0.35) * (1 - P.air);
+    const inAir = Math.min(1, P.air + P.fall);
+    // a stiff, even swing: legs and arms pivot at hip and shoulder, opposite each other (faster and wider sprinting).
+    // With the real speed, one swing (half a cycle) covers one stride, a little longer the faster you go, so feet keep
+    // pace with the floor; without it (rooms' stand-ins, older callers) the old timing.
+    if (st.speed != null && st.speed > 0.05) this.phase += dt * Math.min(19, st.speed * Math.PI / (0.95 + st.speed * 0.06));
+    else this.phase += dt * (6 + m * 3.5) * (m > 0.02 ? 1 : 0);
+    const amp = Math.min(1.25, m) * (0.85 - P.crouch * 0.35) * (1 - inAir);
     const s = Math.sin(this.phase) * amp;
     P.breathe += dt;
     const turn = (bone, x, y, z) => { if (!bone || (!x && !y && !z)) return; _q.setFromEuler(_e.set(x, y, z)); bone.quaternion.premultiply(_q); };
@@ -494,6 +504,14 @@ export class Avatar {
       turn(B["leg-left"], -0.25 * P.air, 0, 0);
       turn(B["leg-right"], 0.15 * P.air, 0, 0);
     }
+    // falling: arms thrown up and out to the sides, one knee raised, the way a Roblox character drops
+    if (P.fall > 0.01) {
+      const w = Math.sin(P.breathe * 9) * 0.08;            // a little flail
+      turn(B["arm-left"], -1.9 * P.fall, 0, (0.55 + w) * P.fall);
+      turn(B["arm-right"], -1.9 * P.fall, 0, -(0.55 + w) * P.fall);
+      turn(B["leg-left"], -0.45 * P.fall, 0, 0);
+      turn(B["leg-right"], 0.1 * P.fall, 0, 0);
+    }
     // crouching: lean in, knees forward, arms held out a touch
     if (P.crouch > 0.01) {
       turn(B.torso, 0.22 * P.crouch, 0, 0);
@@ -508,20 +526,25 @@ export class Avatar {
     turn(B.head, Math.sin(P.breathe * 1.3) * 0.03 * idle, 0, 0);
     B.root.position.y += Math.abs(Math.sin(this.phase)) * 0.05 * Math.min(1, amp);
     if (this.speaking > 0.1 && !this.emote) turn(B.head, Math.sin(performance.now() / 110) * 0.06 * this.speaking, 0, 0);
-    // emotes
-    const e = this.emote, t = this.emoteT;
-    if (e === "wave") turn(B["arm-right"], 0, 0, -2.6 - Math.sin(t * 14) * 0.35);
-    else if (e === "cheer") { turn(B["arm-right"], 0, 0, -2.7); turn(B["arm-left"], 0, 0, 2.7); B.root.position.y += Math.abs(Math.sin(t * 9)) * 0.18; }
-    else if (e === "gg") { turn(B["arm-right"], -2.7, 0, 0); turn(B["arm-left"], -2.7, 0, 0); }
-    else if (e === "point") turn(B["arm-right"], -1.5, 0, 0);
-    else if (e === "laugh") { turn(B.torso, -0.18 + Math.sin(t * 26) * 0.06, 0, 0); turn(B.head, -0.25, 0, 0); }
+    // emotes, blended in and out over about a fifth of a second (an emote that's just ended, or was cut short by
+    // walking off, fades out from where it was instead of snapping back to standing)
+    if (this.emote && this.emote !== "jump") { P.lastE = this.emote; P.lastT = this.emoteT; }
+    P.emo = ease(P.emo, this.emote && this.emote !== "jump" ? 1 : 0, Math.min(1, dt * 10));
+    if (P.emo < 0.01) P.lastE = null;
+    const e = this.emote === "sit" ? "sit" : P.lastE, t = P.lastT, w = P.emo;
+    const te = (bone, x, y, z) => turn(bone, x * w, y * w, z * w);   // turn, scaled by the emote's blend
+    if (e === "wave") te(B["arm-right"], 0, 0, -2.6 - Math.sin(t * 14) * 0.35);
+    else if (e === "cheer") { te(B["arm-right"], 0, 0, -2.7); te(B["arm-left"], 0, 0, 2.7); B.root.position.y += Math.abs(Math.sin(t * 9)) * 0.18 * w; }
+    else if (e === "gg") { te(B["arm-right"], -2.7, 0, 0); te(B["arm-left"], -2.7, 0, 0); }
+    else if (e === "point") te(B["arm-right"], -1.5, 0, 0);
+    else if (e === "laugh") { te(B.torso, -0.18 + Math.sin(t * 26) * 0.06, 0, 0); te(B.head, -0.25, 0, 0); }
     else if (e === "dance") {
       const d = Math.sin(t * 8);
-      turn(B.torso, 0, Math.sin(t * 4) * 0.4, d * 0.1);
-      turn(B["arm-right"], 0, 0, -1.3 - d * 0.8); turn(B["arm-left"], 0, 0, 1.3 - d * 0.8);
-      turn(B["leg-left"], Math.max(0, d) * -0.6, 0, 0); turn(B["leg-right"], Math.max(0, -d) * -0.6, 0, 0);
-      B.root.position.y += Math.abs(d) * 0.06;
-    } else if (e === "sit") {
+      te(B.torso, 0, Math.sin(t * 4) * 0.4, d * 0.1);
+      te(B["arm-right"], 0, 0, -1.3 - d * 0.8); te(B["arm-left"], 0, 0, 1.3 - d * 0.8);
+      te(B["leg-left"], Math.max(0, d) * -0.6, 0, 0); te(B["leg-right"], Math.max(0, -d) * -0.6, 0, 0);
+      B.root.position.y += Math.abs(d) * 0.06 * w;
+    } else if (e === "sit") {       // sitting stays exact: the body is lifted onto the seat at the same moment (sitLift)
       turn(B["leg-left"], -1.5, 0, 0); turn(B["leg-right"], -1.5, 0, 0);
       turn(B["arm-left"], -0.5, 0, 0); turn(B["arm-right"], -0.5, 0, 0);     // hands on the knees
     }

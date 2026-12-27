@@ -1,6 +1,8 @@
 // ACE Hangout movement styles. Each one only changes how YOU move on your own screen (everyone sees where you are, so
 // nobody gets an edge). Units are metres and seconds.
-//   roblox:   third person, orbit with the right mouse button, Shift lock. Snappy but smooth, a floaty jump.
+//   roblox:   third person, orbit with the right mouse button, Shift lock. Like a Roblox character: almost instant to
+//             full speed and to a stop, full steering in the air, every jump the same height (letting go of Space early
+//             doesn't cut it short), and holding Space keeps hopping each time you land.
 //   tactical: first person, a tactical shooter feel: quick to full speed, crisp stops, Shift to walk quietly, very little
 //             steering in the air.
 //   source:   first person, the classic Source engine: ground friction and acceleration, air strafing (hold A or D and
@@ -13,8 +15,10 @@ export const STYLES = {
     name: "Roblox", blurb: "Third person. Hold right-click to look, Shift lock, double-tap W to sprint.",
     view: "third", model: "accel",
     walk: 5.0, sprint: 7.6, crouch: 2.4, slow: 2.6,
-    accel: 38, decel: 30, air: 0.55, gravity: 26, fallMult: 1.45, jump: 7.6, coyote: 0.12, buffer: 0.14,
-    step: 0.45, bob: 1, fovKick: 7, turn: 12,
+    accel: 62, decel: 50, air: 0.95, gravity: 26, fallMult: 1.3, jump: 7.6, coyote: 0.12, buffer: 0.14,
+    step: 0.45, bob: 1, fovKick: 7, turn: 15,
+    fixedJump: true,   // Roblox jumps are always full height
+    holdJump: true,    // keep Space held to jump again the moment you land (main.js reads this)
   },
   tactical: {
     name: "Tactical FPS", blurb: "First person like a tactical shooter. Crisp stops, Shift walks quietly, C crouches.",
@@ -44,7 +48,8 @@ export const STYLE_IDS = Object.keys(STYLES);
  *  p: { x, z, y, vx, vz, vy, ground, air, coyote, buffer, crouch }
  *  input: { wx, wz (wanted direction, length 0..1), sprint, crouch, slow, jumpHeld }
  *  world: { collide(x, z, y, stepUp) -> [x, z], groundAt(x, z, y) -> height }
- *  Returns events: { jumped, landed (impact speed), stepUp } */
+ *  Returns events: { jumped, landed (impact speed), stepUp (how far a step lifted you), stepDown (how far you stepped
+ *  down without a hop) }. main.js smooths stepUp/stepDown out of what you see so stairs don't jolt the camera. */
 export function stepMove(S, p, input, dt, world) {
   const ev = { jumped: false, landed: 0 };
   const onGround = !p.air;
@@ -97,13 +102,14 @@ export function stepMove(S, p, input, dt, world) {
   // up and down
   const g = world.groundAt(p.x, p.z, p.y + stepUp);
   if (!p.air && g < p.y - 0.02) {
-    if (p.y - g <= S.step * 0.6 && p.vy <= 0) p.y = g;              // walk down small steps without a hop
+    if (p.y - g <= S.step * 0.6 && p.vy <= 0) { ev.stepDown = p.y - g; p.y = g; }   // walk down small steps without a hop
     else { p.air = true; p.vy = 0; }
   }
   if (!p.air && g > p.y) { ev.stepUp = g - p.y; p.y = g; }
   if (p.air) {
     p.vy -= S.gravity * (p.vy < 0 ? S.fallMult : 1) * dt;
-    if (!input.jumpHeld && p.vy > 0 && S.model !== "quake") p.vy -= S.gravity * 0.9 * dt;   // let go early: a lower jump
+    // let go early: a lower jump (not in the Roblox style, where a jump is always full height)
+    if (!input.jumpHeld && p.vy > 0 && S.model !== "quake" && !S.fixedJump) p.vy -= S.gravity * 0.9 * dt;
     p.y += p.vy * dt;
     if (p.vy > 0 && world.ceilingAt) {                                // bump your head on a ceiling
       const c = world.ceilingAt(p.x, p.z, p.y);
