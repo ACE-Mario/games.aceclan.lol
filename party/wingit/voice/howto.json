@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Winging It. You're about to give a talk you've never seen before.",
+  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "First, everyone fills in the blanks in three talk titles. They get shuffled out to the other players.",
+  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "On your turn, you pick one of three titles, and give the talk, out loud. Every talk has eight slides: an intro, then text, photo, text, photo, text, photo, and a closing slide.",
+  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Read each text slide out as it comes. When a photo comes up, say whatever it makes you think of. Press Next slide, or Space, when you're ready. There's no clock.",
+  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Behind the scenes, another player is your assistant. Before each slide, they pick it from two. You never see a slide before it's up.",
+  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Everyone else taps thumbs up or thumbs down all talk long, and that moves the crowd meter. After each talk, the audience writes you a comment.",
+  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "The presenter scores from the crowd meter, and the assistant gets half. At the end, everyone hands out awards to their favourite talks. Now go on. Wing it.",
+  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

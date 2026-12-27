@@ -1,0 +1,32 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Relay. Draw it, guess it, pass it on.",
+  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "First, everyone writes a prompt, something for someone else to draw. Stuck? Roll an idea.",
+  "context": "How to play, part 2 of 6. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Your prompt goes to the next player, who draws it. The player after them only sees the drawing, and guesses what it is.",
+  "context": "How to play, part 3 of 6. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "That guess gets drawn, that drawing gets guessed, and so on down the line, until everyone has added a step to every chain.",
+  "context": "How to play, part 4 of 6. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Everyone plays at the same time. When the clock runs out, whatever you've got gets passed on, so don't overthink it.",
+  "context": "How to play, part 5 of 6. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "At the end, every chain plays back, with the drawings redrawn stroke by stroke. Give a heart to the best drawings and guesses. Most hearts wins.",
+  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

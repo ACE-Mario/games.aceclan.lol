@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to Town of ACE. Somewhere among you, there are wolves.",
+  "context": "How to play, opening line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Everyone gets a secret role. Most of you are the town. A few of you are wolves, and the wolves know each other.",
+  "context": "How to play, part 2 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "At night, the wolves pick someone to kill. Town roles with a power use it. The Seer checks someone, the Healer protects someone, and so on. Your results land in your notebook.",
+  "context": "How to play, part 3 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "During the day, everyone talks. Vote to put someone on trial, or vote to skip the day.",
+  "context": "How to play, part 4 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "On trial, the accused gets a defence, then the living vote guilty or innocent. If guilty wins, they're executed.",
+  "context": "How to play, part 5 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "The town wins when every wolf is dead. The wolves win when they match the rest in number. And the Jester? The Jester just wants to be executed.",
+  "context": "How to play, part 6 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Write a last will as you go. It's shown to everyone when you die. Trust no one. Good luck.",
+  "context": "How to play, sign-off line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]
