@@ -319,6 +319,7 @@
     if (!sc || !(await mic())) return;
     if (!(await soundOn())) return;
     rec.busy = true;
+    document.body.classList.add("on-air");      // lights the ON AIR sign on the studio set (shared/scene.css)
     renderLines();
     try {
       await takeLine(info, i, sc);
@@ -330,6 +331,7 @@
         : "That take didn't work. Click Record to try again.");
     } finally {
       rec.busy = false;
+      document.body.classList.remove("on-air");
       renderLines();
     }
   }

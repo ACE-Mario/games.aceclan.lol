@@ -1,0 +1,19 @@
+[
+  {"id": "lobby-1", "text": "Welcome to the booth. Mics ready, everyone.", "context": "Studio host, welcoming.", "on": "^ACE Dub Off"},
+  {"id": "lobby-2", "text": "Studio's open. Waiting on the leader to roll the first scene.", "context": "Studio host, welcoming.", "on": "^ACE Dub Off"},
+  {"id": "lobby-3", "text": "Warm up those voices.", "context": "Studio host, welcoming.", "on": "^ACE Dub Off"},
+  {"id": "intro-1", "text": "Here's your next scene.", "context": "Introducing a scene.", "on": "^Next scene"},
+  {"id": "intro-2", "text": "New scene, coming up.", "context": "Introducing a scene.", "on": "^Next scene"},
+  {"id": "intro-3", "text": "Roll the tape.", "context": "Introducing a scene.", "on": "^Next scene"},
+  {"id": "write-1", "text": "Write your own words. Make it funny.", "context": "Gag dub writing.", "on": "^Writing"},
+  {"id": "write-2", "text": "Pens out. Same lines, better jokes.", "context": "Gag dub writing.", "on": "^Writing"},
+  {"id": "record-1", "text": "We're recording. Quiet on set!", "context": "Studio, quick.", "on": "^Recording"},
+  {"id": "record-2", "text": "Booth's live. Dub every line.", "context": "Studio, quick.", "on": "^Recording"},
+  {"id": "record-3", "text": "And... action.", "context": "Studio, quick.", "on": "^Recording"},
+  {"id": "show-1", "text": "It's premiere time. Popcorn ready.", "context": "Red carpet.", "on": "^Premiere"},
+  {"id": "show-2", "text": "Lights down. Here come the dubs.", "context": "Red carpet.", "on": "^Premiere"},
+  {"id": "vote-1", "text": "Pick your favourite. Not your own.", "context": "Prompting the vote.", "on": "^Vote"},
+  {"id": "vote-2", "text": "Vote for the best dub.", "context": "Prompting the vote.", "on": "^Vote"},
+  {"id": "end-1", "text": "That's a wrap! Thanks for dubbing.", "context": "Big finish.", "on": "wrap"},
+  {"id": "end-2", "text": "And cut! Final scores.", "context": "Big finish.", "on": "wrap"}
+]

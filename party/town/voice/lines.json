@@ -1,0 +1,21 @@
+[
+  {"id": "lobby-1", "text": "Welcome, travellers. Gather round the fire.", "context": "Storyteller, inviting.", "on": "^Lobby"},
+  {"id": "lobby-2", "text": "The town is quiet. For now.", "context": "Storyteller, inviting.", "on": "^Lobby"},
+  {"id": "lobby-3", "text": "Find a seat. Someone here is not what they seem.", "context": "Storyteller, inviting.", "on": "^Lobby"},
+  {"id": "night-1", "text": "Night falls on the town. Everyone, close your eyes.", "context": "Hushed, ominous.", "on": "^Night"},
+  {"id": "night-2", "text": "The town sleeps. Something stirs.", "context": "Hushed, ominous.", "on": "^Night"},
+  {"id": "night-3", "text": "Night. Lock your doors.", "context": "Hushed, ominous.", "on": "^Night"},
+  {"id": "night-4", "text": "The moon is up. Wolves, choose.", "context": "Hushed, ominous.", "on": "^Night"},
+  {"id": "dawn-1", "text": "The sun rises. Let's see who made it through the night.", "context": "Gentle, then uneasy.", "on": "^Dawn"},
+  {"id": "dawn-2", "text": "Dawn breaks over the town.", "context": "Gentle, then uneasy.", "on": "^Dawn"},
+  {"id": "day-1", "text": "Day breaks. Talk it out.", "context": "Busy town square.", "on": "^Day"},
+  {"id": "day-2", "text": "Morning, town. Someone among you is lying.", "context": "Busy town square.", "on": "^Day"},
+  {"id": "day-3", "text": "Time to talk. Who do you suspect?", "context": "Busy town square.", "on": "^Day"},
+  {"id": "trial-1", "text": "The accused may speak.", "context": "Courtroom, serious.", "on": "^Trial"},
+  {"id": "trial-2", "text": "To the gallows. Make your case.", "context": "Courtroom, serious.", "on": "^Trial"},
+  {"id": "judge-1", "text": "Guilty, or innocent? Vote now.", "context": "Solemn.", "on": "^Judgement"},
+  {"id": "judge-2", "text": "The town decides.", "context": "Solemn.", "on": "^Judgement"},
+  {"id": "hunter-1", "text": "The Hunter falls, and raises their bow.", "context": "Dramatic.", "on": "^Last shot"},
+  {"id": "end-1", "text": "And so the story ends. Let's see what really happened.", "context": "Story's end.", "on": "^Game over"},
+  {"id": "end-2", "text": "Game over. Roles revealed.", "context": "Story's end.", "on": "^Game over"}
+]

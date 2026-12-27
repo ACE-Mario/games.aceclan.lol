@@ -463,3 +463,10 @@ body.cf-page {
   .cf-viewer-bar .acts { grid-column: 1 / -1; grid-row: 2; }
   .cf-viewer-bar .acts .btn { flex: 1 1 auto; }
 }
+
+/* ---- Dec 27: the office set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-office .cf-col,
+body.set-on-office .cf-timer { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+.cf-tabs button { box-shadow: 0 2px 0 var(--s-edge); }
