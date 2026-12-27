@@ -1395,6 +1395,403 @@
         ]
       },
       "sentences": [ "Buy kebabs for the whole team, and walk them there in under two minutes" ]
+    },
+    {
+      "id": "pavlova-sabotage",
+      "title": "The Christmas Pavlova Sabotage",
+      "charge": "Swapping the sugar for salt in the family Christmas pavlova to win the dessert vote",
+      "defendant": { "name": "William", "blurb": "Has lost the family dessert vote eleven years running. Says he's 'at peace with it'.",
+        "look": { "body": "#8e44ad", "pants": "#2c3e50", "skin": "#f1c27d", "hat": "none" } },
+      "facts": [
+        "The pavlova tasted like the ocean.",
+        "William's trifle won the dessert vote for the first time ever.",
+        "The salt shaker was found in the sugar bowl.",
+        "William arrived two hours early 'to help'."
+      ],
+      "witnesses": [
+        {"name": "Carlin", "who": "The pavlova's maker", "saw": "You whipped those egg whites for 40 minutes. Someone was hovering near the pantry the whole time."},
+        {"name": "Bilal", "who": "A cousin who only came for the ham", "saw": "You saw William carrying a salt shaker 'for the chips'. There were no chips."},
+        {"name": "Declan", "who": "Uncle in charge of the dessert vote", "saw": "You counted the votes. The trifle won 9 to 0. Nobody has ever voted for the trifle."},
+        {"name": "Dante", "who": "Kid who ate the pavlova anyway", "saw": "You ate three slices. You thought it was meant to taste like that."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "A salt shaker with William's name on it", "note": "In his handwriting. On masking tape.", "icon": "search"},
+          {"title": "The dessert vote tally sheet", "note": "9 votes for trifle. Every one in the same pen.", "icon": "clipboard"}
+        ],
+        "defence": [
+          {"title": "A trifle recipe passed down five generations", "note": "It was always going to win. Eventually.", "icon": "book-open"},
+          {"title": "William's sworn love of pavlova", "note": "A poem. It rhymes 'meringue' with 'boomerang'.", "icon": "heart"}
+        ]
+      },
+      "sentences": [ "Make the pavlova next Christmas, with everyone watching" ],
+      "twists": [
+        {"title": "The trifle was store-bought", "text": "A Woolies receipt for one trifle has turned up in William's car."},
+        {"title": "The salt was a mix-up", "text": "The pantry jars were relabelled last week by Carlin's nan, who can't read small print."}
+      ]
+    },
+    {
+      "id": "bin-chicken-bribery",
+      "title": "The Bin Chicken Bribery Scandal",
+      "charge": "Training the local ibis to steal chips from every table at the footy club except his own",
+      "defendant": { "name": "Martin", "blurb": "Calls the ibis 'Gerald'. Insists Gerald is 'just a friend'.",
+        "look": { "body": "#16a085", "pants": "#34495e", "skin": "#e0ac69", "hat": "bucket" } },
+      "facts": [
+        "Every table at the footy club lost its chips on Saturday.",
+        "Martin's table kept all of theirs.",
+        "The ibis followed Martin to his car afterwards.",
+        "Martin bought 4 kg of bread crusts on Friday."
+      ],
+      "witnesses": [
+        {"name": "Christian", "who": "Footy club canteen manager", "saw": "You sold 60 serves of chips. 59 were stolen by one bird. It looked very pleased with itself."},
+        {"name": "Daniel", "who": "Sat at the next table", "saw": "The bird took your chips, then flew straight to Martin and stood next to him like a dog."},
+        {"name": "Clammy", "who": "Club president", "saw": "You saw Martin whistle twice. The bird came. Then he whistled once and it left."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "A dog whistle in Martin's pocket", "note": "He doesn't own a dog.", "icon": "megaphone"},
+          {"title": "Photo: Martin and the ibis sharing a pie", "note": "Taken at the servo. Both looked guilty.", "icon": "camera"}
+        ],
+        "defence": [
+          {"title": "A letter of support from Gerald the ibis", "note": "Written in tomato sauce.", "icon": "mail"},
+          {"title": "Martin's own chips, also slightly pecked", "note": "He says he was a victim too.", "icon": "drumstick"}
+        ]
+      },
+      "sentences": [ "Buy chips for the whole footy club, and guard them personally" ],
+      "twists": [
+        {"title": "There are two ibises", "text": "Footage shows a second bird working the other side of the club. Gerald has a partner."},
+        {"title": "The ibis has been arrested", "text": "Gerald was picked up by a ranger this morning and has agreed to testify."}
+      ]
+    },
+    {
+      "id": "parking-spot-curse",
+      "title": "The Cursed Parking Spot",
+      "charge": "Putting a fake 'cursed' sign on the best car park at work so nobody else would use it",
+      "defendant": { "name": "Declan", "blurb": "Has parked in the same spot for six years. Calls it 'the throne'.",
+        "look": { "body": "#2c3e50", "pants": "#7f8c8d", "skin": "#f1c27d", "hat": "cap" } },
+      "facts": [
+        "A sign reading 'CURSED. PARK AT OWN RISK' appeared on Monday.",
+        "Nobody else has parked there since.",
+        "Declan parks there every day and says he 'isn't superstitious'.",
+        "The sign is laminated, which takes effort."
+      ],
+      "witnesses": [
+        {"name": "Bilal", "who": "Works in reception", "saw": "You saw Declan arrive early on Monday carrying a laminator. He said it was 'for recipes'."},
+        {"name": "Carlin", "who": "Parked there once, last year", "saw": "Your car got a flat tyre that day. You've never parked there again. You think the curse is real."},
+        {"name": "William", "who": "Office IT guy", "saw": "The sign was printed on the office printer at 6:02 am. Only one staff card was used."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "The office printer log: 6:02 am", "note": "One page printed. In Comic Sans.", "icon": "file-text"},
+          {"title": "A laminator in Declan's boot", "note": "Still warm on Monday morning.", "icon": "package"}
+        ],
+        "defence": [
+          {"title": "Carlin's flat tyre", "note": "Proof that the curse is real.", "icon": "car"},
+          {"title": "A 'curse expert' business card", "note": "Expert's name: Declan. Coincidence.", "icon": "sparkles"}
+        ]
+      },
+      "sentences": [ "Park at the far end of the car park for a year, in the rain if possible" ],
+      "twists": [
+        {"title": "The curse might be real", "text": "Three more cars have broken down in that spot this week, including one parked there by mistake."},
+        {"title": "A second sign appeared", "text": "Someone has put up a sign on Declan's other favourite spot. It says 'EVEN MORE CURSED'."}
+      ]
+    },
+    {
+      "id": "talent-show-lip-sync",
+      "title": "The Talent Show Lip Sync",
+      "charge": "Winning the street's talent show by lip syncing to a recording of his much more talented cousin",
+      "defendant": { "name": "Clammy", "blurb": "Says singing 'runs in the family'. It does. Just not in him.",
+        "look": { "body": "#e74c3c", "pants": "#2c3e50", "skin": "#c68642", "hat": "top" } },
+      "facts": [
+        "Clammy won the talent show with a flawless opera song.",
+        "Clammy can't hold a note in real life.",
+        "The music kept playing after he stopped moving his mouth.",
+        "His cousin was 'at home sick' that night."
+      ],
+      "witnesses": [
+        {"name": "Christian", "who": "Ran the sound desk", "saw": "Clammy gave you a USB and said 'just the backing track'. You did hear words on it. Lots of words."},
+        {"name": "Dante", "who": "Came second with a juggling act", "saw": "You dropped one ball. One. And you lost to a man whose mouth was out of time."},
+        {"name": "Martin", "who": "Clammy's cousin", "saw": "You sang that song into your phone last month for 'a surprise'. You didn't know the surprise was fraud."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "The USB stick: 'BACKING TRACK (has my cousin on it)'", "note": "That's what the label says.", "icon": "disc-3"},
+          {"title": "Video of the moment the mic fell", "note": "The singing carried on beautifully.", "icon": "video"}
+        ],
+        "defence": [
+          {"title": "Clammy's singing lessons receipt", "note": "One lesson. 2009. He left early.", "icon": "receipt"},
+          {"title": "A cough sweet wrapper", "note": "Clammy says he had a sore throat and 'needed help'.", "icon": "candy"}
+        ]
+      },
+      "sentences": [ "Sing the song live, by himself, at the next street party" ],
+      "twists": [
+        {"title": "The cousin was also lip syncing", "text": "The recording on the USB is the cousin lip syncing to a famous singer. It's frauds all the way down."},
+        {"title": "The trophy is fake too", "text": "The talent show trophy turns out to be a spray-painted bowling pin from the op shop."}
+      ]
+    },
+    {
+      "id": "group-assignment-ghost",
+      "title": "The Group Assignment Ghost",
+      "charge": "Doing none of the group assignment, then presenting it to the class as if he'd done all of it",
+      "defendant": { "name": "Christian", "blurb": "Answers every group chat message with a thumbs up. Has never once read one.",
+        "look": { "body": "#3498db", "pants": "#2c3e50", "skin": "#ffdbac", "hat": "beanie" } },
+      "facts": [
+        "The group had six weeks to do the assignment.",
+        "Christian joined the group chat on the morning it was due.",
+        "He did the presentation and said 'I' 41 times.",
+        "The group got a High Distinction."
+      ],
+      "witnesses": [
+        {"name": "Daniel", "who": "Did the research", "saw": "You wrote 3,000 words. Christian read them out like he'd written them. He pronounced half of them wrong."},
+        {"name": "Bilal", "who": "Made the slides", "saw": "You made 20 slides. Christian added one at the end. It said 'Thanks for listening!' in WordArt."},
+        {"name": "William", "who": "The tutor", "saw": "You marked it. You did think it was odd that Christian couldn't answer one question about it."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "The group chat: 412 messages", "note": "Christian's only reply: a thumbs up.", "icon": "message-square"},
+          {"title": "The document history", "note": "Christian's edit: changed the font to Arial.", "icon": "laptop"}
+        ],
+        "defence": [
+          {"title": "Christian's moral support", "note": "He says the group 'felt his presence'.", "icon": "heart"},
+          {"title": "A very confident presentation", "note": "Nobody can deny the confidence.", "icon": "mic"}
+        ]
+      },
+      "sentences": [ "Do the next group assignment alone, while the group watches" ],
+      "twists": [
+        {"title": "The tutor gave Christian extra marks", "text": "A note on the marking sheet says 'Christian: excellent leadership'."},
+        {"title": "The research was copied", "text": "Daniel's 3,000 words were mostly from a website about cheese. The assignment was about bridges."}
+      ]
+    },
+    {
+      "id": "smoke-alarm-symphony",
+      "title": "The Smoke Alarm Symphony",
+      "charge": "Taking the battery out of every smoke alarm in the share house so he could cook steak at 2 am",
+      "defendant": { "name": "Bilal", "blurb": "Cooks steak at 2 am because 'that's when the meat is calm'.",
+        "look": { "body": "#d35400", "pants": "#2c3e50", "skin": "#a1665e", "hat": "chef" } },
+      "facts": [
+        "Every smoke alarm in the house had its battery taken out.",
+        "The TV remote got a fresh set of batteries the same day.",
+        "The kitchen ceiling is now a slightly darker colour.",
+        "Bilal says the steak was 'perfectly medium rare'."
+      ],
+      "witnesses": [
+        {"name": "Dante", "who": "Housemate, light sleeper", "saw": "At 2 am you smelt steak and heard sizzling. Then you heard Bilal say 'perfect' to nobody."},
+        {"name": "Clammy", "who": "Housemate, owns the TV", "saw": "The remote has never worked this well. You didn't ask questions. Until now."},
+        {"name": "Carlin", "who": "The landlord", "saw": "You inspected the alarms. Every one was empty, and one had a note inside: 'sorry'."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "A note inside the smoke alarm: 'sorry'", "note": "In Bilal's handwriting.", "icon": "sticky-note"},
+          {"title": "The TV remote, fully charged", "note": "Eight AA batteries. The house only has eight.", "icon": "tv"}
+        ],
+        "defence": [
+          {"title": "A perfectly cooked steak, saved in the freezer", "note": "Exhibit of excellence.", "icon": "beef"},
+          {"title": "Bilal's cooking certificate", "note": "From a cooking show he watched once.", "icon": "award"}
+        ]
+      },
+      "sentences": [ "Buy every housemate a smoke alarm and a steak, cooked at a reasonable hour" ],
+      "twists": [
+        {"title": "The alarm was beeping for weeks", "text": "Housemates admit the alarm had been chirping 'low battery' for a month and nobody fixed it."},
+        {"title": "A second steak cook", "text": "Clammy has been seen cooking eggs at 3 am in the same smokeless kitchen."}
+      ]
+    },
+    {
+      "id": "trolley-derby",
+      "title": "The Shopping Trolley Derby",
+      "charge": "Running an illegal shopping trolley race in the supermarket car park and taking bets on it",
+      "defendant": { "name": "Carlin", "blurb": "Calls himself 'the trolley whisperer'. Has never pushed a trolley in a straight line.",
+        "look": { "body": "#27ae60", "pants": "#34495e", "skin": "#e0ac69", "hat": "cap" } },
+      "facts": [
+        "Twelve trolleys were found in a line at the top of the car park ramp.",
+        "A chalk finish line was drawn at the bottom.",
+        "Carlin had $340 in coins on him.",
+        "One trolley is still missing."
+      ],
+      "witnesses": [
+        {"name": "Daniel", "who": "Supermarket night manager", "saw": "You heard cheering at 11 pm and a man shouting 'THEY'RE RACING!' through a traffic cone."},
+        {"name": "Martin", "who": "Raced trolley number 7", "saw": "You came last because trolley 7 has the wobbly wheel. Carlin knew. He bet against you."},
+        {"name": "Declan", "who": "Parking inspector", "saw": "You found the chalk line, the cone and a sign that said 'BETS HERE'. The handwriting matched Carlin's shopping list."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "A traffic cone used as a megaphone", "note": "Smells of Carlin's aftershave.", "icon": "megaphone"},
+          {"title": "A sign: 'BETS HERE. NO REFUNDS'", "note": "Taped to trolley bay 3.", "icon": "sticky-note"}
+        ],
+        "defence": [
+          {"title": "$340 in coins", "note": "Carlin says he 'collects them'.", "icon": "coins"},
+          {"title": "A trolley safety course certificate", "note": "He made it himself. It looks very official.", "icon": "badge-check"}
+        ]
+      },
+      "sentences": [ "Return every trolley in the car park, every night, for a month" ],
+      "twists": [
+        {"title": "The missing trolley is found", "text": "Trolley 12 turned up two suburbs away, with a tiny trophy taped to it."},
+        {"title": "The manager placed a bet", "text": "Daniel's name is on Carlin's betting sheet. He bet $20 on trolley 4."}
+      ]
+    },
+    {
+      "id": "phantom-doorbell",
+      "title": "The Phantom Doorbell",
+      "charge": "Ringing the neighbour's video doorbell 300 times wearing a different hat each time",
+      "defendant": { "name": "Dante", "blurb": "Owns 64 hats. Says each one has 'a different personality'.",
+        "look": { "body": "#9b59b6", "pants": "#2c3e50", "skin": "#ffdbac", "hat": "cowboy" } },
+      "facts": [
+        "The doorbell camera caught 300 rings in one week.",
+        "The visitor wore a different hat every time.",
+        "Dante owns exactly 64 hats.",
+        "On ring 301 the visitor waved at the camera."
+      ],
+      "witnesses": [
+        {"name": "William", "who": "The neighbour with the doorbell", "saw": "Your phone buzzed every 20 minutes for a week. You stopped sleeping. You started recognising hats."},
+        {"name": "Christian", "who": "Runs the local op shop", "saw": "Dante bought every hat in the shop last month. He asked if you had 'any more disguises'."},
+        {"name": "Clammy", "who": "Delivery driver on that street", "saw": "You rang that doorbell twice. Just twice. You'd like that on the record."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "Doorbell footage: ring 301", "note": "The visitor waves. He's wearing a hat that says DANTE.", "icon": "cctv"},
+          {"title": "An op shop receipt for 40 hats", "note": "Paid in exact change.", "icon": "receipt"}
+        ],
+        "defence": [
+          {"title": "A list of 300 different people with hats", "note": "Dante says the street is 'very fashionable'.", "icon": "users"},
+          {"title": "Dante's alibi: a hat fitting", "note": "He was trying on hats. That's not a crime.", "icon": "shirt"}
+        ]
+      },
+      "sentences": [ "Hand over every hat, keeping one, and apologise in it" ],
+      "twists": [
+        {"title": "Some rings were the delivery driver", "text": "Clammy's van shows up on 120 of the 300 videos. He may have rung more than twice."},
+        {"title": "A hat was left behind", "text": "A hat found on the doorstep is one Dante has never owned. It has someone else's name inside."}
+      ]
+    },
+    {
+      "id": "fun-run-shortcut",
+      "title": "The Fun Run Shortcut",
+      "charge": "Winning the charity fun run by catching a bus for the middle six kilometres",
+      "defendant": { "name": "Daniel", "blurb": "Has never run for anything but a bus. Says this proves his point.",
+        "look": { "body": "#f39c12", "pants": "#2c3e50", "skin": "#c68642", "hat": "none" } },
+      "facts": [
+        "Daniel finished the 10 km fun run in 19 minutes.",
+        "The world record is about 26 minutes.",
+        "A bus driver remembers a man in a race bib.",
+        "Daniel's running shoes are still in the box."
+      ],
+      "witnesses": [
+        {"name": "Bilal", "who": "Bus driver on route 300", "saw": "A man in a race bib got on, said 'not a word', and got off at the 8 km mark. He tapped his card."},
+        {"name": "Carlin", "who": "Came second", "saw": "You trained for six months. You saw Daniel at the start, then at the finish. Never in between."},
+        {"name": "Martin", "who": "Race marshal at 5 km", "saw": "Nobody in a bib numbered 444 passed your checkpoint. You checked. Twice."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "Daniel's travel card history", "note": "Bus 300, 9:12 am. Race start: 9:00 am.", "icon": "credit-card"},
+          {"title": "Running shoes, still in their box", "note": "With the price tag on.", "icon": "box"}
+        ],
+        "defence": [
+          {"title": "Daniel's medal", "note": "He says he 'earned it in spirit'.", "icon": "medal"},
+          {"title": "A sweaty headband", "note": "Daniel says it's proof. It's wet with water bottle water.", "icon": "droplet"}
+        ]
+      },
+      "sentences": [ "Run the whole 10 km next year, with Bilal's bus following him the entire way" ],
+      "twists": [
+        {"title": "The bus was late", "text": "The bus Daniel caught ran 15 minutes late. Running would have been faster."},
+        {"title": "The money still went to charity", "text": "Daniel's sponsors paid out $900 for the win, and it all went to the dog shelter."}
+      ]
+    },
+    {
+      "id": "garage-sale-scandal",
+      "title": "The Garage Sale Scandal",
+      "charge": "Selling his neighbour's belongings at his own garage sale while the neighbour was on holiday",
+      "defendant": { "name": "William", "blurb": "Runs a garage sale every weekend. Nobody knows where he gets the stuff.",
+        "look": { "body": "#c0392b", "pants": "#7f8c8d", "skin": "#f1c27d", "hat": "hardhat" } },
+      "facts": [
+        "The neighbour came home from Bali to an empty shed.",
+        "William's garage sale had a 'huge new range' that weekend.",
+        "A mower with the neighbour's name on it sold for $15.",
+        "William says the shed was 'basically on his side anyway'."
+      ],
+      "witnesses": [
+        {"name": "Declan", "who": "The neighbour, back from Bali", "saw": "Your shed is empty. Your mower, your esky and your garden gnome named Kevin are gone."},
+        {"name": "Dante", "who": "Bought the mower", "saw": "You paid $15 for a mower with 'DECLAN' painted on it. You thought it was the brand."},
+        {"name": "Christian", "who": "Regular at William's sales", "saw": "Normally it's old VHS tapes. That weekend there was a whole pizza oven."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "A mower with DECLAN painted on it", "note": "Sold for $15. A bargain, to be fair.", "icon": "tractor"},
+          {"title": "Kevin the garden gnome", "note": "Found in William's front yard, wearing a price tag.", "icon": "smile"}
+        ],
+        "defence": [
+          {"title": "A fence line drawn on a napkin", "note": "William says it proves the shed is his.", "icon": "map"},
+          {"title": "A text: 'take whatever, mate'", "note": "From Declan. About a ladder. Three years ago.", "icon": "smartphone"}
+        ]
+      },
+      "sentences": [ "Buy everything back, at full price, plus a holiday for Kevin the gnome" ],
+      "twists": [
+        {"title": "The neighbour had a garage sale too", "text": "Declan sold William's old trampoline online while he was away. Nobody told William."},
+        {"title": "Kevin wants to stay", "text": "The gnome has been 'happier' in William's yard, according to Carlin's nan, who talks to gnomes."}
+      ]
+    },
+    {
+      "id": "camping-snore",
+      "title": "The Camping Trip Snore Crime",
+      "charge": "Snoring so loudly on the camping trip that a family of kangaroos moved to a different national park",
+      "defendant": { "name": "Martin", "blurb": "Says he 'doesn't snore, he purrs'. Witnesses say it's more of a chainsaw.",
+        "look": { "body": "#2ecc71", "pants": "#2c3e50", "skin": "#e0ac69", "hat": "beanie" } },
+      "facts": [
+        "The campsite had 14 kangaroos on Friday.",
+        "On Saturday morning there were none.",
+        "Martin's tent was 40 metres from everyone else's, at their request.",
+        "A ranger recorded 'a noise like a leaf blower' at 1 am."
+      ],
+      "witnesses": [
+        {"name": "Clammy", "who": "Shared Martin's tent on night one", "saw": "You lasted two hours. Then you slept in the car with the windows up. You could still hear it."},
+        {"name": "Bilal", "who": "Camp cook", "saw": "You heard it from the other side of the lake. The ducks left too."},
+        {"name": "Daniel", "who": "The park ranger", "saw": "Your sound meter read 92 decibels. That's a lawn mower. At 1 am."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "The ranger's sound meter reading", "note": "92 decibels. 'Like a lawn mower, but sadder'.", "icon": "zap"},
+          {"title": "A photo of the empty kangaroo field", "note": "Taken Saturday morning. Not one roo.", "icon": "camera"}
+        ],
+        "defence": [
+          {"title": "A kangaroo seen happy in another park", "note": "Martin says they 'wanted a change'.", "icon": "paw-print"},
+          {"title": "A recording of Martin sleeping", "note": "Martin says it's 'gentle'. It is not.", "icon": "mic"}
+        ]
+      },
+      "sentences": [ "Sleep in the car on every camping trip, with earmuffs for the wildlife" ],
+      "twists": [
+        {"title": "The roos came back", "text": "The kangaroos have returned to the campsite. They only come out when Martin's tent is packed away."},
+        {"title": "Someone else snores too", "text": "A second recording shows Clammy snoring in the car at 3 am, even louder."}
+      ]
+    },
+    {
+      "id": "secret-santa-switch",
+      "title": "The Secret Santa Switch",
+      "charge": "Swapping his Secret Santa gift for a better one from under the office tree",
+      "defendant": { "name": "Declan", "blurb": "Spent $2 on his Secret Santa. Says it's 'the thought that counts'.",
+        "look": { "body": "#c0392b", "pants": "#27ae60", "skin": "#ffdbac", "hat": "crown" } },
+      "facts": [
+        "The Secret Santa limit was $30.",
+        "Declan got a pair of noise-cancelling headphones.",
+        "Christian, who bought the headphones, got a single potato.",
+        "The tags on two presents had been taped back on."
+      ],
+      "witnesses": [
+        {"name": "Christian", "who": "Bought the headphones", "saw": "You spent $30 on headphones for 'Declan'. Wait. You drew Carlin's name. Something isn't right."},
+        {"name": "Carlin", "who": "Got a potato", "saw": "Your present was a potato with a bow on it. The tag said 'From: Declan, To: whoever'."},
+        {"name": "Dante", "who": "Office manager, ran the Secret Santa", "saw": "The night before, you saw Declan by the tree holding sticky tape 'for a card'."}
+      ],
+      "evidence": {
+        "prosecution": [
+          {"title": "A roll of sticky tape from Declan's desk", "note": "Used. About two presents' worth.", "icon": "scissors"},
+          {"title": "A tag: 'From: Declan, To: whoever'", "note": "Taped to a potato.", "icon": "gift"}
+        ],
+        "defence": [
+          {"title": "A receipt for the potato: $2", "note": "Under the $30 limit. Technically.", "icon": "receipt"},
+          {"title": "Declan's headphones, unopened", "note": "He says he was 'keeping them safe'.", "icon": "headphones"}
+        ]
+      },
+      "sentences": [ "Run next year's Secret Santa, with a $100 limit, paying for every gift himself" ],
+      "twists": [
+        {"title": "Everyone was swapping", "text": "CCTV shows four different people swapping presents under the tree that night."},
+        {"title": "The potato is famous", "text": "Carlin's potato has gone viral online. It has 40,000 followers and a book deal."}
+      ]
     }
   ],
 
@@ -1652,6 +2049,31 @@
     "That wasn't even a question!"
   ],
 
+  "twists": [
+    {"title": "A surprise witness", "text": "Someone who saw everything has walked into court. They will only speak to the defence."},
+    {"title": "New CCTV footage", "text": "Grainy footage shows someone who looks like {defendant} at the scene. Or a bin. It's hard to tell."},
+    {"title": "The defendant has a twin", "text": "{defendant} has an identical twin nobody mentioned. The twin was in town that day."},
+    {"title": "The victim has changed their story", "text": "The person who reported the crime now says it 'might have been a dream'."},
+    {"title": "A confession letter", "text": "A letter signed '{defendant}' has turned up confessing everything. It's written in crayon."},
+    {"title": "The evidence was stolen", "text": "Someone has stolen the main exhibit from the evidence room. The judge's lunch is missing too."},
+    {"title": "A celebrity is involved", "text": "A famous TV chef has been named in the case. Nobody knows how. Everyone is excited."},
+    {"title": "It happened on the wrong day", "text": "The calendar shows the crime happened on a public holiday, when nobody was meant to be there."},
+    {"title": "The dog knew", "text": "A dog that saw everything has been brought into court. It keeps staring at the prosecution."},
+    {"title": "A secret recording", "text": "A voice memo on {defendant}'s phone says: 'Note to self: do not get caught.'"},
+    {"title": "The witness is related", "text": "One of the witnesses turns out to be {defendant}'s cousin. They both deny it, together."},
+    {"title": "A neighbour filmed it", "text": "A neighbour filmed everything but held the phone sideways and only got the sky."},
+    {"title": "Money has changed hands", "text": "Someone sent {defendant} $50 the morning after with the note 'for your silence (and petrol)'."},
+    {"title": "The prime suspect has an alibi", "text": "{defendant} was at trivia night at the time. The pub has a photo. It's blurry."},
+    {"title": "The crime may not be a crime", "text": "The council says what happened is 'technically allowed' under a law from 1912."},
+    {"title": "Fingerprints found", "text": "Fingerprints at the scene belong to someone in this courtroom. Nobody will say who."},
+    {"title": "The judge was there", "text": "A photo shows the judge in the background of the scene, holding a sausage in bread."},
+    {"title": "A diary has been found", "text": "{defendant}'s diary has been found. Every entry that week just says 'it begins'."},
+    {"title": "Hidden motive", "text": "{defendant} stood to win a free pie for a year if this all went to plan."},
+    {"title": "An anonymous tip", "text": "An anonymous caller says to 'look in the freezer'. Nobody knows which freezer."},
+    {"title": "The exhibit was a fake", "text": "The court's expert says one of the exhibits is a fake. They won't say which one."},
+    {"title": "A second crime", "text": "While court was sitting, the same thing happened again across town. {defendant} was here the whole time."}
+  ],
+
   "bot": {
     "opening_prosecution": [
       "Your Honour, by the end of today you will be in no doubt: {defendant} is guilty of {charge}.",
@@ -1720,6 +2142,18 @@
       "My client is many things. Guilty of {charge} is not one of them."
     ],
     "judge_sustain": [ "Sustained. Strike that from the record.", "Sustained. Let's keep it real, counsel.", "Sustained. Nice try.", "Sustained. The jury will forget that. Try to.", "Sustained. Counsel, behave.", "Sustained, and I'm writing that down." ],
-    "judge_overrule": [ "Overruled. Carry on.", "Overruled. I want to hear where this goes.", "Overruled. Sit down, counsel.", "Overruled. This is getting good.", "Overruled. Sit, counsel.", "Overruled. Witness, keep going." ]
+    "judge_overrule": [ "Overruled. Carry on.", "Overruled. I want to hear where this goes.", "Overruled. Sit down, counsel.", "Overruled. This is getting good.", "Overruled. Sit, counsel.", "Overruled. Witness, keep going." ],
+    "twist": [
+      "Your Honour, this changes everything!",
+      "I knew it. I absolutely did not know it, but I knew it.",
+      "The defence will be needing a moment. And a new card.",
+      "This only proves what I've been saying the whole time. Whatever that was.",
+      "Objection! To the news. In general.",
+      "Your Honour, I'd like the jury to forget I said anything before this.",
+      "I can explain this. Give me thirty seconds and a blank card.",
+      "Well. That's a twist. Ladies and gentlemen, please stay calm.",
+      "This is exactly the break the case needed.",
+      "I'd like it noted that I gasped first."
+    ]
   }
 }

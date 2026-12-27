@@ -97,7 +97,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `input.js` key rebinding translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start
   gate onboarding, loading, level intro and clear, results; `guide.js` role guides + who-can-reach-whom map,
   `icons.js` role icons, `ui.css`), `sounds.js` sound engine (3D, walls, reverb, mix volumes) + `audio/` (CC0 Kenney recordings sheet, ambience, generated music, `demo.html` sound board; `audio/README.md`), `voice.js` proximity WebRTC voice with the role cuts (walls
-  muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
+  muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order; 11 levels, the lobby's "Start at" option = chapter select, built in `senseless.py` `all_options`; beams with `"sense": "hear"` = humming wire nobody can see). `signals/`: hand signals wheel, hands on
   the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
@@ -108,9 +108,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   text, photo, closing), the assistant behind the scenes picks each next slide from 2, no clock (the talk ends after the
   closing slide). The audience taps thumbs up/down into the crowd meter (leans decay, stretches past 100 when everyone's
   maxed), then writes a comment; presenter scores 8 x meter average, assistant half; awards at the end (each player names
-  one, gives it to a talk, 250 each). End screen: awards + watch each talk's slides again (`talks`). `wingit.js` page
+  one, gives it to a talk, 250 each). End screen: awards + watch each talk's slides again (`talks`). Room options: Long talks (12 slides, `DECK_LONG`) and Plot twist (the middle text slot becomes a `twist` slide, `make_plan`); text slots can also offer a `quote` slide. `wingit.js` page
   (optional page voice = `../senseless/voice.js` with everyone in one room), `slides.txt` stock titles/blanks/fills/
-  lines/charts/closings/comments/awards, photos borrowed from `../context/pictures/`. Server: `wingit.py` (thumbs + voice
+  lines/charts/closings/comments/awards/quotes/twists, photos borrowed from `../context/pictures/`. Server: `wingit.py` (thumbs + voice
   set-up as `relay` live messages)
 - `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
   borrowed names/art): judge, prosecution, defence, witnesses (secret agendas), bailiff (5+ players), journalist (6+)
@@ -122,7 +122,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   journalist's STOP THE PRESS! front page (headline + 3 drawn panels, becomes an exhibit); 3 paper balls each per case
   (stun); jury desk lights (count as votes if they don't vote) and signs they write/draw (camera cuts to them); jury
   votes, judge gives verdict + sentence + star; roles rotate each case. Final screen = the court record: per case the
-  charge, jury vote, every exhibit (struck ones crossed out) and the Gazette front pages (`history[].papers`, only sent once it's over). `cases.json` (48 cases, people named after ACE members, format `CASES.md`, check
+  charge, jury vote, every exhibit (struck ones crossed out) and the Gazette front pages (`history[].papers`, only sent once it's over). Room options: BREAKING NEWS twist halfway through each trial (on by default: a case's own `twists` or the general list becomes a new fact, both lawyers get a blank card) and "Put a player in the dock" (`put_in_dock`: the defendant takes a seated player's name). `cases.json` (60 cases, people named after ACE members, format `CASES.md`, check
   `tools/check_cases.py`), `court.js` lobby + mounts `game.js` (renderer, cast, camera director, HUD, powers, moments,
   court voice), `room.js` the courtroom + `SPOTS`, `people.js` (Senseless characters dressed: wig/robe/suits/hats,
   faces, actions, signs, stars, cuffs, joey model, desk light), `sketch.js` (drawing pad for signs + front pages),

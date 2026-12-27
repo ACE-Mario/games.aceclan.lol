@@ -324,3 +324,22 @@ button.kc-card.can { box-shadow: 0 0 0 2px var(--kc-gold), 0 6px 22px rgba(217,1
 .kc-chargerow { margin-bottom: 4px; }
 @media (max-width: 900px) { .kc-bottom { width: calc(100vw - 24px); } }
 @media (max-width: 700px) { .kc-padrow { grid-template-columns: 1fr; } .kc-powers { bottom: auto; top: 140px; } }
+
+/* ---- Dec 27: BREAKING NEWS twist and the player in the dock ---------------------------------------------------- */
+/* The twist moment looks like a TV news banner: a red tag, the headline on a dark strip, what changed under it. */
+.kc-breaking { width: min(820px, 94vw); }
+.kc-breaking .kc-bn-tag { display: inline-block; margin: 0 0 8px; padding: 6px 14px; border-radius: 6px; background: #d8323f; color: #fff;
+  font: 800 .95rem/1 var(--display); letter-spacing: .3em; text-transform: uppercase; animation: kc-bn-blink 1s steps(2) 3; }
+.kc-breaking b { padding: 12px 22px; font-size: clamp(1.8rem, 5vw, 3.4rem); background: linear-gradient(180deg, rgba(20,14,10,.94), rgba(10,7,5,.94));
+  border-top: 4px solid #d8323f; border-bottom: 4px solid #d8323f; }
+.kc-breaking small { margin-top: 10px; padding: 0 16px; }
+.kc-breaking em { color: var(--kc-gold-2, #f3cf7a); font-weight: 700; }
+.kc-breaking.in b { animation: kc-bn-wipe .5s cubic-bezier(.2,.9,.3,1); }
+@keyframes kc-bn-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes kc-bn-blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .kc-breaking .kc-bn-tag, .kc-breaking.in b { animation: none; } }
+/* a fact that a twist added, in the case file */
+.kc-facts li.new { color: #ffd3d6; font-weight: 700; }
+/* "X is in the dock today" on the case intro card */
+.kc-idock { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: rgba(216,50,63,.18); border: 1px solid rgba(216,50,63,.5); color: #ffe6e8; }
+.kc-htwist b { color: #ff8a94; }
