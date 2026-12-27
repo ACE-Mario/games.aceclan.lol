@@ -1,0 +1,21 @@
+[
+  {"id": "lobby-1", "text": "Welcome to the newsroom. Grab a seat and keep your quotes clean.", "context": "Newsroom, welcoming.", "on": "^Lobby"},
+  {"id": "lobby-2", "text": "Three to ten players. The more of you, the more damage.", "context": "Newsroom, welcoming.", "on": "^Lobby"},
+  {"id": "lobby-3", "text": "Waiting on the leader. Say nothing you'll regret. Actually, say anything.", "context": "Newsroom, welcoming.", "on": "^Lobby"},
+  {"id": "answer-1", "text": "Answer nicely now. Nothing can go wrong.", "context": "Innocent, sweet, slightly suspicious.", "on": "^Round \\d+: (answer|pick)"},
+  {"id": "answer-2", "text": "Keep it innocent. For now.", "context": "Innocent, sweet, slightly suspicious.", "on": "^Round \\d+: (answer|pick)"},
+  {"id": "answer-3", "text": "Be honest. What's the worst that could happen?", "context": "Innocent, sweet, slightly suspicious.", "on": "^Round \\d+: (answer|pick)"},
+  {"id": "twist-1", "text": "Now the fun part. Twist it.", "context": "Gleeful, scheming.", "on": "twist|Pile On"},
+  {"id": "twist-2", "text": "Time to ruin someone's words.", "context": "Gleeful, scheming.", "on": "twist|Pile On"},
+  {"id": "twist-3", "text": "Make it sound as bad as you can.", "context": "Gleeful, scheming.", "on": "twist|Pile On"},
+  {"id": "twist-4", "text": "The Pile On! One quote, everybody twists it.", "context": "Gleeful, scheming.", "on": "twist|Pile On"},
+  {"id": "show-1", "text": "Here's what they said.", "context": "Newsreader presenting the evidence.", "on": "^Here's what they said"},
+  {"id": "show-2", "text": "Let's go to the tape.", "context": "Newsreader presenting the evidence.", "on": "^Here's what they said"},
+  {"id": "show-3", "text": "And now, the quote in full context.", "context": "Newsreader presenting the evidence.", "on": "^Here's what they said"},
+  {"id": "vote-1", "text": "Vote for the most ridiculous one.", "context": "Prompting the vote.", "on": "^Vote"},
+  {"id": "vote-2", "text": "Cast your votes. Not your own.", "context": "Prompting the vote.", "on": "^Vote"},
+  {"id": "vote-3", "text": "Which one is the worst? In the best way.", "context": "Prompting the vote.", "on": "^Vote"},
+  {"id": "end-1", "text": "That's the news. Final scores coming up.", "context": "Sign-off.", "on": "^Final scores"},
+  {"id": "end-2", "text": "Final scores. Nobody comes out of this looking good.", "context": "Sign-off.", "on": "^Final scores"},
+  {"id": "end-3", "text": "Thanks for watching. Remember, it's all out of context.", "context": "Sign-off.", "on": "^Final scores"}
+]

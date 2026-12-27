@@ -349,7 +349,11 @@
       timerLimit = s.limit || 30;
       timerEnd = performance.now() + Math.min(timerLimit, s.remaining ?? timerLimit) * 1000;
       runTimer();
-      if (fresh) AceFX.sound("flip");
+      if (fresh) {
+        AceFX.sound("flip");
+        // Dec 27: the host names the category (or announces the Crown question) as the card turns over
+        if (window.AceTableVoice) AceTableVoice.say(q.final ? "crown-question" : q.vault ? "vault-" + q.cat : "cat-" + q.cat, { now: true });
+      }
     } else {
       stopTimer();
       const bar = $("cqTimer");
@@ -357,6 +361,8 @@
       if (soundKey !== qKey) {
         soundKey = qKey;
         AceFX.sound(s.outcome === "crown" || s.outcome === "gem" ? "win" : s.outcome === "right" ? "chime" : "buzz");
+        if (window.AceTableVoice) AceTableVoice.say(s.outcome === "crown" ? "crown-won" : s.outcome === "gem" ? "gem-won"
+          : s.outcome === "right" ? "right" : s.outcome === "timeout" ? "timeout" : q.final ? "throne-lost" : "wrong");
       }
     }
   }
@@ -474,6 +480,11 @@
 
     const myTurn = api.inGame && s.mySeat === s.turn;
     const canRoll = myTurn && s.phase === "roll";
+    if (window.AceTableVoice) {                       // Dec 27: host lines for the start, your roll and the end
+      AceTableVoice.cue("started", s.started ? "on" : "off", s.started ? "game-start" : null);
+      AceTableVoice.cue("myroll", canRoll ? "me:" + s.rolls : "-", canRoll ? "your-roll" : null);
+      AceTableVoice.cue("pick", s.phase === "pick" && myTurn ? "p:" + s.rolls : "-", s.phase === "pick" && myTurn ? "pick-category" : null);
+    }
     $("rollBtn").hidden = !api.inGame;
     $("rollBtn").disabled = !canRoll;
     $("tray").disabled = !canRoll;

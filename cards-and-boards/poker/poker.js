@@ -381,7 +381,33 @@
     }
 
     if (playing) motion(prev, s, before);
+    dealerVoice(prev, s, playing);
     prev = s;
+  }
+
+  // ---- The dealer's voice (Dec 27, ../voice.js) ---------------------------------------------------------
+  // Only speaks lines the person has recorded (voice/recorded.json); otherwise these calls do nothing.
+  // Hand names come from the server ("Full house, kings full of sevens"): the first words pick the line.
+  const HAND_LINE = [["Royal flush", "hand-royal"], ["Straight flush", "hand-straight-flush"], ["Four of a kind", "hand-quads"],
+    ["Full house", "hand-full-house"], ["Flush", "hand-flush"], ["Straight", "hand-straight"], ["Three of a kind", "hand-trips"],
+    ["Two pair", "hand-two-pair"], ["Pair", "hand-pair"], ["High card", "hand-high-card"]];
+  function dealerVoice(p, s, playing) {
+    if (!window.AceTableVoice) return;
+    // "-" before the game starts, so the very first hand gets its line too
+    AceTableVoice.cue("hand", playing && (s.phase === "betting" || s.phase === "between") ? s.handNo : "-", playing ? "new-hand" : null);
+    if (!playing) return;
+    const n = (s.board || []).length;
+    AceTableVoice.cue("street", s.handNo + ":" + n, n === 3 ? "flop" : n === 4 ? "turn" : n === 5 ? "river" : null);
+    AceTableVoice.cue("myturn", s.phase === "betting" && s.turn === s.mySeat ? "me:" + s.handNo + ":" + n : "-", s.turn === s.mySeat ? "your-turn" : null);
+    // someone just went all in (their line changed to "... (all in)")
+    (s.table || []).forEach((t, i) => AceTableVoice.cue("allin" + i, s.handNo + ":" + (t.allin ? 1 : 0), t.allin ? "all-in" : null));
+    if (p && p.phase !== "between" && s.phase === "between" && s.results) {
+      const pot = (s.results.pots || [])[0] || {};
+      const hand = HAND_LINE.find(([name]) => (pot.hand || "").startsWith(name));
+      if (s.results.showdown && hand) AceTableVoice.say(hand[1]);
+      AceTableVoice.say((pot.winners || []).includes(s.mySeat) ? "you-win" : (pot.winners || []).length > 1 ? "split-pot" : "pot-goes");
+    }
+    AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? "game-over" : null);
   }
 
   // ---- Hand replays: watchers only ------------------------------------------------------------

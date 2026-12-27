@@ -49,6 +49,7 @@ import error_report
 import local_only
 import mclink
 import mcmap
+import mcsave
 import rbxlink
 import satisfactory
 import songbank
@@ -1012,6 +1013,9 @@ mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES[
 # The Hangout's rooms as Minecraft blocks, for ACE Link's Hangout map world: /api/mcmap/plan
 from games.mcworld import link_key as _mc_key  # noqa: E402
 mcmap.register(app, log, _mc_key)
+
+# Old Minecraft worlds from their save folders on this PC, for the browser viewer at /mcworld/ (read-only)
+mcsave.register(app, log)
 
 # Live stats from ACE's Satisfactory server (ACE Stats mod), the admin token stays on this PC: /api/satisfactory
 satisfactory.register(app, log)
