@@ -11,7 +11,7 @@ import { makeAudio } from "./audio.js?v=20261208snd";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261227rf";
 
-const V = "20261227rf";
+const V = "20261227pf";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -43,7 +43,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 // ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
 const SETTINGS_KEY = "ace-hangout-settings";
 const settings = (() => {
-  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false };
+  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false, fps: "60" };
   try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
 })();
 if (!MOVES[settings.move]) settings.move = "roblox";
@@ -80,7 +80,7 @@ const player = { x: 0, z: 0, y: 0, lift: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0,
 const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
-  lastDraw: 0, fastRuns: 0,
+  fastRuns: 0,
   areas: new Map(), order: [], start: "lounge", lastState: null, clockOffset: 0, clockSamples: [], hidden: new Set(), built: new Map(), area: null, R: null,
   people: new Map(), tables: [], socket: null, connected: false, joined: false, launchSeen: -1, chatSeen: -1,
   doorCool: 0, onDoor: null, entering: false, editing: false, panel: null, dcSpeaking: new Map(),
@@ -208,8 +208,15 @@ function setLinks(links) {
   if (JSON.stringify([...S.links]) !== before) staleHall();
 }
 
-async function build(id) {
-  if (S.built.has(id)) return S.built.get(id);
+/** Build a room (once: the result is kept in S.built). A build already under way (preloadNext started it in the
+ *  background) is shared, so walking through the door mid-build waits for it instead of building the room twice. */
+const building = new Map();
+function build(id) {
+  if (S.built.has(id)) return Promise.resolve(S.built.get(id));
+  if (!building.has(id)) building.set(id, buildRoom(id).finally(() => building.delete(id)));
+  return building.get(id);
+}
+async function buildRoom(id) {
   const area = S.areas.get(id);
   if (!/^[A-Za-z0-9_.-]+\.js$/.test(area.file)) throw new Error("Bad room file name.");
   const mod = await import(`./rooms/${area.file}?v=${area.v}`);
@@ -276,6 +283,14 @@ async function enterArea(id, from, toDoor) {
   sendMove(true);
   drawPeople();
   S.hooks.area.forEach(fn => safe(fn, id, R));
+  // Warm the room up behind the black fade: three.js turns each new kind of material into a shader program the first
+  // time it's drawn, which froze the first frame in a new room for a moment (a hitch just as the fade lifted).
+  // compileAsync builds them all now, in parallel where the browser can, and the fade lifts once they're ready
+  // (or after 1.5 s at most, so a slow graphics card never keeps you in the dark).
+  if (!R.warmed) {
+    R.warmed = true;
+    try { await Promise.race([renderer.compileAsync(scene, camera), sleep(1500)]); } catch { /* drawn the old way */ }
+  }
   await sleep(40);
   fade.classList.remove("on");
   S.entering = false;
@@ -299,6 +314,26 @@ function stepClearOfDoor(R, at, from) {
   ok = Math.max(0, ok - 0.4);                               // a little short of whatever stopped it
   player.x = at.x + fx * ok; player.z = at.z + fz * ok;
 }
+
+// ---- Getting the next room ready (computers only) ------------------------------------------------------------------
+// The first visit to a room has to build it (shapes, pictures, baked light), which can keep the fade dark for a second
+// or two. While you stand still for a few seconds, the room behind the nearest door is built quietly in the
+// background, so walking through it is as quick as going back to a room you've been in. Phones skip this: they keep
+// fewer rooms in memory (KEEP_ROOMS) and the extra building costs battery.
+let stillSince = performance.now(), preloading = false;
+function preloadNext() {
+  if (mobile || preloading || S.entering || S.playing || S.unloaded || !S.R || document.hidden) return;
+  if (performance.now() - stillSince < 3000 || performance.now() - (S.enteredAt || 0) < 4000) return;
+  if (S.built.size >= KEEP_ROOMS - 1) return;          // never push out a room you were just in
+  const next = S.R.doors
+    .filter(d => d.open && d.to && S.areas.has(d.to) && !S.built.has(d.to))
+    .sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0];
+  if (!next) return;
+  preloading = true;
+  const go = () => build(next.to).catch(e => console.warn("Hangout: couldn't get", next.to, "ready:", e)).finally(() => { preloading = false; });
+  (window.requestIdleCallback || setTimeout)(go, { timeout: 2000 });
+}
+setInterval(preloadNext, 1000);
 
 function safe(fn, ...a) { try { return fn(...a); } catch (e) { console.warn("Hangout room:", e); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -647,6 +682,7 @@ function step(dt) {
   if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * ease(20, dt);
   else if (sp > 0.3 && !S.editing) player.f += angleTo(player.f, Math.atan2(player.vx, player.vz)) * ease(st.turn, dt);
   player.speed = sp / WALK;
+  if (sp > 0.05 || keys.size || joy.id !== null) stillSince = performance.now();   // for preloadNext: you're on the move
   // feel: sounds, camera dip on landing
   if (ev.jumped) audio.jump();
   if (ev.landed) {
@@ -1577,6 +1613,9 @@ function openSettings() {
       <h3>Graphics</h3>
       ${seg("gfx", Object.entries(TIERS).map(([k, t]) => [k, t.name]))}
       <p class="muted small" id="gfxNote">${gfxNote()}</p>
+      <h3>Frame rate</h3>
+      ${seg("fps", [["60", "Smooth 60"], ["screen", "Match my screen"]])}
+      <p class="muted small"><span id="fpsNow">${pace.describe()}</span> "Match my screen" draws every refresh on a fast screen (smoother, but warmer and more battery).</p>
       <h3>Sound</h3>
       ${slider("music", "Music and ambience", 0, 1, 0.05)}
       ${slider("sfx", "Footsteps and effects", 0, 1, 0.05)}
@@ -1604,6 +1643,7 @@ function openSettings() {
     P.querySelectorAll(`[data-set="${key}"]`).forEach(x => x.classList.toggle("on", x === b));
     if (key === "gfx") { setTier(v); S.gfxPicked = true; $("gfxNote").textContent = gfxNote(); }
     if (key === "move") applyMove();
+    if (key === "fps") { pace.apply(); $("fpsNow").textContent = pace.describe(); }
     if (key === "players") drawPeople();
   };
   P.oninput = e => {
@@ -1656,6 +1696,56 @@ $("helpBtn").addEventListener("click", () => { store.set("ace-hangout-help", "")
 const clock = new THREE.Timer();
 const frustum = new THREE.Frustum(), viewBox = new THREE.Matrix4(), sphere = new THREE.Sphere();
 let slow = 0, frames = 0, tAcc = 0, lastF = 0;
+
+// ---- Frame pacing ---------------------------------------------------------------------------------------------------
+// The Hangout draws about 60 frames a second by default (more only costs power and heat). The old cap skipped any
+// refresh that came less than 15 ms after the last drawn frame, which is fine on a 60 or 120 Hz screen but uneven
+// everywhere else: a 144 Hz screen drew every third refresh (48 fps), 90 Hz every second (45 fps) and 75 Hz every
+// second (37 fps), and those low numbers then made the auto-graphics drop the graphics for no reason.
+// Now the screen's real refresh rate is measured (the middle of the last 60 gaps between refreshes), and the Hangout
+// draws every n-th refresh, with n the most refreshes that still give 60 frames a second or more:
+//   60 / 75 / 90 / 100 Hz -> every refresh (60 / 75 / 90 / 100 fps)
+//   120 / 144 / 165 Hz    -> every 2nd     (60 / 72 / 82 fps)
+//   240 Hz                -> every 4th     (60 fps)
+// Every drawn frame is the same number of refreshes apart, which is what looks smooth. Settings > Frame rate >
+// "Match my screen" draws every refresh instead (all 144 on a 144 Hz screen).
+const pace = {
+  gaps: [],             // the latest gaps between screen refreshes (ms)
+  refresh: 1000 / 60,   // the measured time between two refreshes
+  every: 1,             // draw every n-th refresh
+  count: 0,             // refreshes since the last drawn frame
+  last: 0,              // when the last refresh came
+  /** Called on every screen refresh. True when this one should be drawn. */
+  tick(now) {
+    const gap = now - this.last;
+    this.last = now;
+    // gaps over 50 ms are a busy page or a hidden tab, not the screen's rate: leave them out of the measurement
+    if (gap > 2 && gap < 50) {
+      this.gaps.push(gap);
+      if (this.gaps.length >= 60) {
+        const sorted = this.gaps.sort((a, b) => a - b);
+        this.refresh = sorted[sorted.length >> 1];
+        this.gaps = [];
+        this.apply();
+      }
+    }
+    if (++this.count < this.every) return false;
+    this.count = 0;
+    return true;
+  },
+  /** Work out n again from the measured refresh and the Frame rate setting. */
+  apply() {
+    this.every = settings.fps === "screen" ? 1 : Math.max(1, Math.floor((1000 / 60) / this.refresh + 0.15));
+  },
+  /** What the screen and the Hangout run at right now, for the settings note. */
+  describe() {
+    const hz = Math.round(1000 / this.refresh), fps = Math.round(hz / this.every);
+    // gaps longer than a 55 Hz screen's are the computer being busy, not the screen
+    if (this.refresh > 18) return `Your computer is drawing about ${hz} frames a second right now.`;
+    return `Your screen refreshes ${hz} times a second, so the Hangout draws ${fps} frames a second.`;
+  },
+};
+
 /** How far away a mesh is (metres to its nearest edge), or Infinity when it's hidden or off screen. */
 function viewDist(m) {
   if (!m || !m.visible) return Infinity;
@@ -1668,12 +1758,10 @@ function viewDist(m) {
 function frame() {
   if (S.playing) { S.stopped = true; return; }   // a game is open over the Hangout: the world isn't drawn or moved at all
   requestAnimationFrame(frame);
-  // never more than ~60 frames a second: high refresh screens draw no more (they only cost power and heat). Checked
-  // first, so a 120/144 Hz screen also skips the walking, room and camera work of the frames it doesn't draw (the clock
-  // isn't read on a skipped frame, so the next one's dt covers the gap).
-  const nowD = performance.now();
-  if (nowD - S.lastDraw < 1000 / 62 - 1) return;
-  S.lastDraw = nowD;
+  // Frame pacing (see pace below): on a fast screen only every n-th screen refresh is drawn, so frames come out evenly.
+  // Checked first, so a skipped refresh also skips the walking, room and camera work (the clock isn't read on a skipped
+  // refresh, so the next drawn frame's dt covers the gap).
+  if (!pace.tick(performance.now())) return;
   clock.update();
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.getElapsed();
@@ -1791,6 +1879,9 @@ window.hangout = {
   on(ev, fn) { (S.hooks[ev] || []).push(fn); },
   panel: p => openPanel(p),
   toast: (t, ms) => toast(t, ms),
+  /** For tests and for checking a slow computer: the measured screen rate, how many refreshes each frame takes and the
+   *  rooms already built. */
+  debug: () => ({ refresh: pace.refresh, every: pace.every, built: [...S.built.keys()] }),
 };
 
 // ---- Start ------------------------------------------------------------------------------------------------------------------------

@@ -195,7 +195,7 @@ someone idle or gone (`stand_in_move`, poker only checks/folds, Landlord never b
 
 three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`. `?room=<id>` lands straight in that room.
 
-- Engine: `main.js` (renderer, walking, chat, rooms, doors, 60 fps cap), `kit.js` (what a room module gets to build
+- Engine: `main.js` (renderer, walking, chat, rooms, doors; `pace` = even frame pacing at about 60 fps measured from the screen's refresh, Settings "Match my screen" draws every refresh; shaders warmed under the door fade; `preloadNext` builds the room behind the nearest door while you stand still, computers only), `kit.js` (what a room module gets to build
   with), `avatar.js` (blocky Senseless-style people made in code; blended walk/jump/fall/emote poses, legs in step with `st.speed`), `move.js` (movement styles; main.js runs it in 1/120 s slices and glides steps), other players are replayed from a short buffer of `mv` messages timed by the sender's clock `c` (`addSnap`/`sampleSnaps` in main.js), `gfx.js` (Low/Med/High,
   adaptive resolution), `bake.js` (room point/spot lights baked onto vertices + a small live light pool), `propkit.js`
   (rounded-box/lathe/merge helpers, copy of Senseless's), `look.js` + `decor.js` (warm clubhouse art direction),
