@@ -1,0 +1,19 @@
+{
+  "id": "__ID__",
+  "name": "__NAME__",
+  "blurb": "A question with a number for an answer. Everyone guesses at once; closest takes the points.",
+  "players": [2, 12],
+  "bots": true,
+  "options": [
+    {"key": "rounds", "label": "Questions", "choices": [["5", "5 questions"], ["8", "8 questions"], ["3", "3 questions (quick)"]]},
+    {"key": "clock", "label": "Time to guess", "choices": [["30", "30 seconds"], ["45", "45 seconds"], ["20", "20 seconds"]]}
+  ],
+  "phases": {"guess": "Everyone guesses", "reveal": "Reveal"},
+  "rules": [
+    "Each round there's a question with a number for an answer.",
+    "Everyone types a guess before the clock runs out. Nobody sees the others' guesses until the reveal.",
+    "Closest guess scores <b>3</b>, second closest <b>1</b>. Spot on scores <b>5</b>.",
+    "Most points after the last question wins."
+  ],
+  "made_with": "gamekit __DATE__"
+}

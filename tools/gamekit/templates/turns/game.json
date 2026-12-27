@@ -1,0 +1,20 @@
+{
+  "id": "__ID__",
+  "name": "__NAME__",
+  "blurb": "Push your luck with one die. Roll as often as you dare, bank before a 1 wipes your turn.",
+  "players": [2, 6],
+  "bots": true,
+  "stand_in": true,
+  "options": [
+    {"key": "target", "label": "Play to", "choices": [["50", "50 points"], ["100", "100 points (long)"], ["30", "30 points (quick)"]]}
+  ],
+  "phases": {"play": "Roll or bank"},
+  "rules": [
+    "On your turn press <b>Roll</b> as often as you like. Each roll is added to your turn's total.",
+    "Press <b>Bank</b> to add the total to your score and pass the die on.",
+    "Roll a <b>1</b> and you lose this turn's total. The die passes on.",
+    "The first player to reach the target score wins.",
+    "Going first is an edge, so each later seat starts a couple of points ahead."
+  ],
+  "made_with": "gamekit __DATE__"
+}

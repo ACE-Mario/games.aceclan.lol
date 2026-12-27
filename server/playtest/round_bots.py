@@ -71,6 +71,7 @@ def pid():
 ACTION_RE = [re.compile(r'\b(?:action|kind|typ|t|what|act)\s*==\s*"([A-Za-z_][\w-]{0,40})"'),
              re.compile(r'\b(?:action|kind|typ|t|what|act)\s+in\s*[\(\[\{]([^)\]\}]*)[\)\]\}]')]
 KEY_RE = re.compile(r'\bdata(?:\.get\(|\[)\s*"([A-Za-z_]\w{0,30})"')
+KIT_KEY_RE = re.compile(r'\b(?:num|text|pick_of)\(data,\s*"([A-Za-z_]\w{0,30})"')   # kit games: self.num(data, "value")
 WORD_RE = re.compile(r'"([A-Za-z_][\w-]{0,40})"')
 
 
@@ -92,7 +93,8 @@ def known_moves(game):
     actions = set(ACTION_RE[0].findall(src))
     for group in ACTION_RE[1].findall(src):
         actions.update(WORD_RE.findall(group))
-    keys = set(KEY_RE.findall(src))
+    keys = set(KEY_RE.findall(src)) | set(KIT_KEY_RE.findall(src))
+    actions.update(getattr(game, "moves", None) or {})   # kit games list their @move names (server/games/kit.py)
     actions.discard("admin_end")          # ending the game early hides everything after it
     actions.discard("delete")             # deleting a board / campaign closes the room
     return sorted(actions), sorted(keys) or ["value"]

@@ -266,6 +266,10 @@ time's up) never leave the server except to the player allowed to see them.
 
 ## Adding another game
 
+**The quick way: the ACE Game Kit.** `python tools/gamekit/gamekit.py new newgame "ACE New Game"` writes a working
+game (page, rules, settings file) from a starter template and does steps 1-3 below for you; `GAMEKIT.md` explains
+how to change it, and `gamekit.py check` / `gamekit.py sim` test it. The steps below are the by-hand way.
+
 1. Make a folder in the right category (for example `party/newgame/`) with its own `index.html`, linking
    `../../shared/site.css`, `../../shared/paths.js` and `../../shared/live.js`, and add its id to `shared/paths.js`.
 2. For online play, write a rules module in `server/games/` (with `new_state`, `default_seat`, `handle` and
