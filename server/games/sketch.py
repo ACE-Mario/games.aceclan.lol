@@ -33,21 +33,16 @@ import random
 import re
 import time
 
+from . import drawing
 from .base import SeatedGame
 from .paths import game_dir
 
 CHOOSE_SECONDS = 15
 REVEAL_SECONDS = 6
-MAX_POINTS = 40000            # numbers kept per drawing (x and y each count; a huge scribble stops adding after this)
 MAX_GALLERY = 48              # drawings kept for the end-of-game gallery
 MAX_CUSTOM = 300              # the leader's own words
 LIKE_POINTS = 25              # a like on your drawing
-SHAPES = ("line", "rect", "ellipse", "frect", "fellipse")
-MAX_STROKES = 600
-COLOURS = re.compile(r"^#[0-9a-f]{6}$")
-CANVAS = 1000                 # drawings use a 0..1000 square; the page scales it
-MAX_WIDTH = 60                # thickest pen
-MAX_BATCH = 400               # numbers in one "pts" message (200 points)
+# Pen stroke checks and their limits (colours, shapes, canvas size, MAX_STROKES / MAX_POINTS) are in drawing.py.
 CHOICES = 3                   # words the drawer picks from
 GUESS_POINTS = 100            # a right guess: 100, plus up to SPEED_POINTS more the sooner it came...
 SPEED_POINTS = 400
@@ -195,16 +190,6 @@ def one_off(a, b):
     if len(a) > len(b):
         a, b = b, a
     return any(a == b[:i] + b[i + 1:] for i in range(len(b)))
-
-
-def _coords(values):
-    """Numbers from the page as whole canvas coordinates, clamped to 0..CANVAS (raises on junk)."""
-    return [max(0, min(CANVAS, int(v))) for v in values]
-
-
-def _width(data):
-    """The pen width from a drawing message, 1..MAX_WIDTH (default 6)."""
-    return max(1, min(MAX_WIDTH, int(data.get("w", 6))))
 
 
 class Sketch(SeatedGame):
@@ -492,65 +477,10 @@ class Sketch(SeatedGame):
         s = room.state
         if not self.in_game(s) or s.get("phase") != "draw" or pid != self._drawer(s):
             return None
-        kind = data.get("k")
-        strokes = s["strokes"]
-        # Everything is checked before it's kept or passed on: #rrggbb colours, numbers clamped to the canvas, and
-        # a drawing can't grow past MAX_STROKES / MAX_POINTS.
-        if kind == "start":                         # pen down: a new freehand line
-            c = str(data.get("c", "#000000")).lower()
-            if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
-                return None
-            try:
-                w = _width(data)
-                x, y = _coords([data.get("x"), data.get("y")])
-            except (TypeError, ValueError):
-                return None
-            strokes.append({"c": c, "w": w, "p": [x, y]})
-            out = {"k": "start", "c": c, "w": w, "x": x, "y": y}
-        elif kind == "pts":                         # more points for the line being drawn
-            pts = data.get("p")
-            if not strokes or not isinstance(pts, list) or len(pts) > MAX_BATCH or len(pts) % 2:
-                return None
-            if sum(len(st["p"]) for st in strokes) + len(pts) > MAX_POINTS:
-                return None
-            try:
-                pts = _coords(pts)
-            except (TypeError, ValueError):
-                return None
-            strokes[-1]["p"] += pts
-            out = {"k": "pts", "p": pts}
-        elif kind == "shape":                       # a line / box / oval from corner to corner
-            c, sh = str(data.get("c", "")).lower(), str(data.get("sh", ""))
-            pts = data.get("p")
-            if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
-                    or not isinstance(pts, list) or len(pts) != 4:
-                return None
-            try:
-                w = _width(data)
-                pts = _coords(pts)
-            except (TypeError, ValueError):
-                return None
-            strokes.append({"c": c, "w": w, "sh": sh, "p": pts})
-            out = {"k": "shape", "c": c, "w": w, "sh": sh, "p": pts}
-        elif kind == "fill":                        # paint bucket at one point
-            c = str(data.get("c", "")).lower()
-            if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
-                return None
-            try:
-                x, y = _coords([data.get("x"), data.get("y")])
-            except (TypeError, ValueError):
-                return None
-            strokes.append({"c": c, "fill": True, "p": [x, y]})
-            out = {"k": "fill", "c": c, "x": x, "y": y}
-        elif kind == "undo":
-            if not strokes:
-                return None
-            strokes.pop()
-            out = {"k": "undo"}
-        elif kind == "clear":
-            strokes.clear()
-            out = {"k": "clear"}
-        else:
+        # Everything is checked before it's kept or passed on (drawing.apply): #rrggbb colours, numbers clamped to
+        # the canvas, and a drawing can't grow past MAX_STROKES / MAX_POINTS. None = dropped, nothing to pass on.
+        out = drawing.apply(s["strokes"], data)
+        if out is None:
             return None
         s["ink"] += 1                               # the drawing's version: a page whose last live piece doesn't match
                                                     # the room update's "ink" redraws from the update's strokes

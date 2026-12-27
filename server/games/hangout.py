@@ -14,12 +14,13 @@ The 3D world is drawn on each player's own screen. This room only keeps and pass
     follows the PC's player back (its real position, the title and length, the end).
 """
 import json
-import math
 import os
 import re
 import threading
 import time
 import urllib.request
+
+from .util import num as _num     # a number from the page, clamped (default if not finite)
 
 try:
     from history_hall import HistoryHall           # server/history_hall.py: the History Hall's month-by-month data
@@ -58,16 +59,6 @@ FILE_ID = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
 LIVE_SRC = re.compile(r"^live(-\d{5,25})?$")
 MAX_QUEUE = 40
 MAX_SCREENS = 12
-
-
-def _num(v, lo, hi, default=0.0):
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return default
-    if not math.isfinite(f):
-        return default
-    return max(lo, min(hi, f))
 
 
 def _size(obj):
