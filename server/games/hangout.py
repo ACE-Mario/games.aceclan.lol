@@ -349,8 +349,13 @@ class Hangout:
             me["m"] = round(_num(data.get("m"), 0, 2.5), 1) if data.get("m") else 0
             me["y"] = round(_num(data.get("y"), 0, 5), 2)
             # m: 0 still, 1 walking, up to 2.5 running. k: 1 in the air, 2 crouching, 4 going up (for the animations)
-            return {"t": "mv", "id": pid, "p": pos, "a": me["area"], "m": round(_num(data.get("m"), 0, 2.5), 1) if data.get("m") else 0,
-                    "k": int(_num(data.get("k"), 0, 7)), "y": round(_num(data.get("y"), 0, 5), 2)}
+            out = {"t": "mv", "id": pid, "p": pos, "a": me["area"], "m": round(_num(data.get("m"), 0, 2.5), 1) if data.get("m") else 0,
+                   "k": int(_num(data.get("k"), 0, 7)), "y": round(_num(data.get("y"), 0, 5), 2)}
+            # c: the sender's own clock when it sent this (ms, wraps at 10 million). Other pages use it to space the
+            # replayed movement exactly as it was sent, whatever the network did to the gaps (hangout/main.js addSnap).
+            if data.get("c") is not None:
+                out["c"] = int(_num(data.get("c"), 0, 9999999))
+            return out
         if t == "emo":
             e = str(data.get("e", ""))
             if e not in EMOTES:
