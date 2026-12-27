@@ -1,0 +1,15 @@
+[
+  {"id": "howto-1", "text": "Welcome to ACE Case Files. You work the case together. Win or lose as a team.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "howto-2", "text": "Each detective gets different evidence only they can see. Witness statements, camera stills, receipts, messages.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "howto-3", "text": "Read yours out and talk it through on the call.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "howto-4", "text": "Pin a card to the board to show it to everyone. The board only has so much room, so pin the ones that matter.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "howto-5", "text": "Stuck? Open a sealed lead. It costs the team ten points, and not every lead helps.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "howto-6", "text": "When you're ready, agree on who did it, how and why. Fifty points for who, twenty five each for how and why.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "howto-7", "text": "Then you'll find out what really happened. Grab your coat, detective.", "context": "Noir detective narrator.", "on": "howto"},
+  {"id": "lobby-1", "text": "The office is quiet. Pick a case from the shelf.", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
+  {"id": "lobby-2", "text": "Another night, another case. Which one, detective?", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
+  {"id": "lobby-3", "text": "Welcome back to the office. The kettle's on.", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
+  {"id": "case-1", "text": "New case. Let's get to work.", "context": "Opening a new case, moody.", "on": "^Case No"},
+  {"id": "case-2", "text": "Read your evidence. Somebody's lying.", "context": "Opening a new case, moody.", "on": "^Case No"},
+  {"id": "case-3", "text": "The clock's ticking on this one.", "context": "Opening a new case, moody.", "on": "^Case No"}
+]
