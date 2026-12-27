@@ -9,7 +9,8 @@
 //     and the nearest collectibles of each kind.
 //
 // Where the data comes from: ACE Stats 1.4 serves GET /api/satisfactory/nodes (same host as the snapshot).
-//   { v, at, nodes: [{ id, kind, res, purity, x, y, z, taken, by, byCls, core }], items: [{ id, kind, x, y, z, open }] }
+//   { v, at, nodes: [{ id, kind, res, purity, x, y, z, taken, by, byCls, core, empty }], items: [{ id, kind, x, y, z, open, looted, need }] }
+//   Fracking cores have purity "" (their satellites carry it). ids stay the same across server restarts; `by` doesn't.
 //   kind for nodes: ore | fluid | geyser | core | well | deposit; for items: slug1 | slug2 | slug3 | sloop | sphere | pod.
 //   Positions are game centimetres (x east, y south), the same as every other layer.
 // Older mods (1.3 and before) don't have the route, so the tab says so and the layers stay empty.
@@ -134,20 +135,21 @@
       for (const it of got.items) {
         const k = ITEM[it.kind];
         if (!k || it.x == null || !itemOn(it.kind)) continue;
-        const opened = it.kind === "pod" && it.open;
+        const opened = it.kind === "pod" && (it.open || it.looted);   // opened or looted = nothing left to find
         const m = L.circleMarker(LL(it), { radius: k.r * (s / 4.5) + 1, color: opened ? "#55545e" : "#0b0b10", weight: it.kind === "pod" ? 2 : 1,
           fillColor: opened ? "#55545e" : k.colour, fillOpacity: opened ? 0.35 : 0.95 });
         m.bindPopup(itemPopup(it), { maxWidth: 260 });
         m.addTo(itemLayer);
       }
       M.setCount("nodes", got.nodes.filter(passes).length);
-      M.setCount("collect", got.items.filter((i) => itemOn(i.kind) && !(i.kind === "pod" && i.open)).length);
+      M.setCount("collect", got.items.filter((i) => itemOn(i.kind) && !(i.kind === "pod" && (i.open || i.looted))).length);
       if (M.tab === "resources") M.rerender();
     }
     map.on("zoomend", () => { if (got) draw(); });
 
     function nodePopup(n) {
       const who = n.taken ? `<span class="tag">in use${n.byCls ? " · " + esc(prettyCls(n.byCls)) : ""}</span>` : '<span class="tag ok">free</span>';
+      if (n.kind === "deposit" && n.empty) return `<b>${esc(label(n))}</b><div class="sub">Dug out (empty)</div>`;
       const z = n.z != null ? ` · ${num(n.z / 100, 0)} m up` : "";
       return `<b>${esc(label(n))}</b><div class="sub">X ${num(n.x / 100, 0)} · Y ${num(n.y / 100, 0)} m${z}</div>${who}<div style="margin-top:6px">${yields(n)}</div>`;
     }
@@ -155,8 +157,8 @@
       const k = ITEM[it.kind] || { name: it.kind };
       let extra = "";
       if (it.kind === "pod") {
-        extra = it.open ? '<span class="tag">already opened</span>' : '<span class="tag ok">not opened yet</span>';
-        if (!it.open && it.need) extra += `<div>Needs ${it.need.item ? `${num(it.need.count, 0)} × ${esc(it.need.item)}` : ""}${it.need.item && it.need.power ? " and " : ""}${it.need.power ? `${num(it.need.power, 0)} MW of power` : ""} to open</div>`;
+        extra = it.open || it.looted ? '<span class="tag">already opened</span>' : '<span class="tag ok">not opened yet</span>';
+        if (!it.open && !it.looted && it.need) extra += `<div>Needs ${it.need.item ? `${num(it.need.count, 0)} × ${esc(it.need.item)}` : ""}${it.need.item && it.need.power ? " and " : ""}${it.need.power ? `${num(it.need.power, 0)} MW of power` : ""} to open</div>`;
       }
       return `<b>${esc(k.name)}</b><div class="sub">X ${num(it.x / 100, 0)} · Y ${num(it.y / 100, 0)} m${it.z != null ? ` · ${num(it.z / 100, 0)} m up` : ""}</div>${extra}`;
     }
@@ -196,7 +198,7 @@
         : `<div class="empty">No nodes match. Loosen the filters above.</div>`;
 
       // 3. collectibles still out there, nearest of each kind
-      const items = got.items.filter((i) => i.x != null && !(i.kind === "pod" && i.open));
+      const items = got.items.filter((i) => i.x != null && !(i.kind === "pod" && (i.open || i.looted)));
       const collect = ITEM_ORDER.map((k) => {
         const of = items.filter((i) => i.kind === k);
         const best = of.map((i) => ({ i, m: metres(here, i) })).sort((a, b) => a.m - b.m)[0];

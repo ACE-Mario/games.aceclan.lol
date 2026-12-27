@@ -10,7 +10,7 @@
 //   POST /api/admin/give      {player | "*", item: path, amount 1..1000}
 //                             -> {ok, player, item, toInventory, toCrate} or for "*" {ok, item, results:[{player, ok, toInventory, toCrate, error}]}
 //   POST /api/admin/teleport  {player | "*", x, y[, z]} or {player | "*", to: name} -> {ok, msg | error}
-//   GET  /api/admin/log       -> {ok, log:[{at, action, player, item, count, result}]}
+//   GET  /api/admin/log       -> {ok, log:[{at, action, player, item, count, result}]}   (newest first, last 100)
 // A refused key is a 401 {ok:false, error}. There is no lockout: a wrong key just says so.
 //
 // Kept in this browser only (localStorage): the key ("aceAdminKey", same name as the 1.3 page so nobody signs in
@@ -239,7 +239,8 @@
     const body = target.to ? { player: who, to: target.to } : { player: who, x: target.x, y: target.y };
     try {
       const j = await api("/api/admin/teleport", body);
-      toast(j.ok ? (j.msg || `Sent ${whoName()} to ${target.label}`) : (j.error || "The teleport didn't work"), !j.ok);
+      // e.g. someone driving can't be moved until they get out: the server's error says so
+      toast(j.ok ? (j.msg || `Sent ${whoName()} to ${target.label}`) : (j.error || j.msg || "The teleport didn't work"), !j.ok);
       if (j.ok) setTimeout(loadPlayers, 1500);   // show them at their new spot
     } catch (e) { if (e.message !== "key") toast("Couldn't reach the server: " + e.message, true); }
     updateButtons(); loadLog();
@@ -252,7 +253,7 @@
     // the server logs item class paths and "*" for everyone: show names instead
     const itemName = (p) => items.find((i) => i.path === p)?.name || String(p ?? "").split(".").pop().replace(/_C$/, "").replace(/^Desc_/, "");
     const person = (n) => (n === "*" ? "everyone online" : n);
-    $("log").innerHTML = log.length ? log.slice().reverse().map((l) => `<div class="lline">
+    $("log").innerHTML = log.length ? log.map((l) => `<div class="lline">
         <span class="when">${new Date(l.at * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
         <span>${esc(l.action === "give" ? `Gave ${l.count ?? ""} × ${itemName(l.item)} to ${person(l.player)}` : l.action === "teleport" ? `Teleported ${person(l.player)}${l.item ? " to " + l.item : ""}` : `${l.action} ${person(l.player || "")}`)}</span>
         <span class="res ${/fail|error|not|no /i.test(l.result || "") ? "bad" : ""}">${esc(l.result || "")}</span></div>`).join("")
