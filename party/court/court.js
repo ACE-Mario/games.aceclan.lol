@@ -17,7 +17,7 @@ const ROLES = [
 ];
 
 // One case in the court record at the end: the verdict, and (opened) the charge, the jury's vote, every exhibit and the
-// ACE Gazette front pages that came out during the trial, so the drawings don't vanish after their nine seconds.
+// ACE Gazette front pages that came out during the trial (and the breaking-news twist, if there was one), so the drawings don't vanish after their nine seconds.
 function record(h) {
   const ex = h.exhibits || [], papers = h.papers || [], jury = h.jury || [];
   const more = ex.length || papers.length || h.charge;
@@ -26,6 +26,7 @@ function record(h) {
   if (!more) return `<li><div class="kc-hsum">${sum}</div></li>`;
   return `<li><details><summary class="kc-hsum">${sum}</summary><div class="kc-hmore">
     ${h.charge ? `<p><b>${esc(h.defendant)}</b>, charged with ${esc(h.charge)}.${jury.length === 2 && jury[0] + jury[1] ? ` The jury went ${jury[0]} guilty, ${jury[1]} not guilty.` : ""}</p>` : ""}
+    ${h.twist ? `<p class="kc-htwist"><b>Breaking news:</b> ${esc(h.twist.title)}. ${esc(h.twist.text)}</p>` : ""}
     ${ex.length ? `<ol class="kc-hex">${ex.map(x => `<li class="${x.struck ? "struck" : ""}"><b>${esc(x.letter)}</b> ${esc(x.title)}${x.struck ? " <small>(struck)</small>" : ""}</li>`).join("")}</ol>` : ""}
     ${papers.map(pr => `<div class="kc-minipaper"><p class="kc-masthead">The ACE Gazette</p><h4>${esc(pr.headline)}</h4>
       <div class="kc-panels">${(pr.panels || []).map((d, i) => `<figure>${d && d.length ? `<img alt="" loading="lazy" src="${pictureOf(d, 240)}">` : '<div class="kc-nopic"><small>No photo</small></div>'}<figcaption>${esc((pr.captions || [])[i] || "")}</figcaption></figure>`).join("")}</div>
@@ -59,6 +60,7 @@ function lobby(s, api) {
       <li><b>Openings.</b> Prosecution, then defence, tell the court what happened.</li>
       <li><b>Evidence.</b> Each turn a lawyer presents a card (or one they wrote) as Exhibit A, B, C… and argues for it. Call a witness to back it up.</li>
       <li><b>Objection!</b> The other lawyer can object (two each). Sustained strikes the exhibit and ends the turn.</li>
+      <li><b>Breaking news!</b> Halfway through, a twist lands. Both lawyers get a blank card to answer it.</li>
       <li><b>Closings, then the verdict.</b> The jury votes, the judge decides and picks a sentence.</li>
     </ol>
     <div class="kc-roles">${ROLES.map(([id, n, t]) => `<article class="r-${id}"><h3>${n}</h3><p>${t}</p></article>`).join("")}</div>
@@ -74,7 +76,7 @@ function render(s, api) {
     if (game) { game.update(s); return; }
     if (!loading) {
       $("play").innerHTML = `<div class="kc-loading"><b>Kangaroo Court</b><span>Setting up the courtroom…</span></div>`;
-      loading = import("./game.js?v=20261224p").then(m => {
+      loading = import("./game.js?v=20261227a").then(m => {
         game = m.mount({ root: $("play"), api });
         game.update(api.state || s);
       }).catch(e => {
@@ -99,6 +101,8 @@ AceRoom.start({
     { key: "cases", label: "Length", choices: [["all", "One case each (everyone judges once)"], ["1", "1 case"], ["2", "2 cases"], ["3", "3 cases"]] },
     { key: "exchanges", label: "Evidence turns", choices: [["2", "2 evidence turns each"], ["3", "3 evidence turns each"], ["1", "1 evidence turn each"]] },
     { key: "pace", label: "Pace", choices: [["normal", "Normal pace"], ["quick", "Quick"], ["long", "Long (lots of talking)"]] },
+    { key: "twists", label: "Twists", choices: [["on", "Breaking news: a twist halfway through each trial"], ["off", "No twists"]] },
+    { key: "dock", label: "Defendant", choices: [["case", "Defendants from the case file"], ["player", "Put a player in the dock"]] },
   ],
   iWon: s => (s.winners || []).includes(s.mySeat),
   seatTag: (i, s) => {
@@ -111,6 +115,8 @@ AceRoom.start({
     <li><b>Openings:</b> each lawyer has the floor in turn. Talk it out on the call.</li>
     <li><b>Evidence turns:</b> present one card from your hand as an exhibit and argue for it. You can call a witness to the stand. Each lawyer also has one blank card to write their own evidence.</li>
     <li><b>Objection!</b> While the other side has the floor you can object (2 per case). The judge rules: <b>sustained</b> strikes the exhibit and ends their turn (+1 and the objection back), <b>overruled</b> lets them carry on.</li>
+    <li><b>Breaking news:</b> halfway through the evidence turns the court stops for a twist (a new fact everyone must deal with). Both lawyers get a fresh blank card to answer it. The leader can turn twists off in the room options.</li>
+    <li><b>Put a player in the dock</b> (room option): the defendant takes the name of someone at the table, so the court tries one of your friends.</li>
     <li><b>Closings</b>, then the <b>jury</b> (witnesses, jurors and everyone watching) votes. The judge gives the verdict, picks a sentence and a Star of the trial.</li>
     <li><b>Points:</b> winning lawyer 3, each judge's nod 1, sustained objection 1, a witness whose secret side wins 2, jurors who call it 1, Star of the trial 2, the judge 2 for agreeing with the jury.</li>
     <li>Keys: <b>F</b> case file, <b>O</b> objection (lawyers) or Order! (judge), <b>B</b> gavel, <b>N</b> good point, <b>1</b>/<b>2</b> sustain/overrule, <b>C</b> free camera, <b>S</b> hold up a sign (jury and gallery), <b>P</b> paper ball, <b>K</b> bonk (judge), <b>1</b>/<b>2</b>/<b>3</b> baton/cuffs/wand (bailiff), <b>J</b> front page (journalist), <b>V</b> mute mic.</li>

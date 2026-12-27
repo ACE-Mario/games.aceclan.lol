@@ -11,7 +11,7 @@
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { STYLES } from "../../hangout/avatar.js?v=20261209d";
 import { Avatar } from "./character.js?v=20261224r";
-import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261224a";
+import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261227a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
 import { makeSounds, SOUNDS } from "./sounds.js?v=20261223s";
 import { Voice } from "./voice.js?v=20261224a";

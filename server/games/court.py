@@ -15,6 +15,12 @@ screen as an exhibit) and argues for it, calling witnesses if they like; the oth
 tokens each; a sustained objection strikes the exhibit and ends the turn); then closing statements, the jury vote
 and the judge's verdict and sentence.
 
+Two room options add to that:
+    twists  (on by default) halfway through the evidence turns the court stops for BREAKING NEWS: a twist from the
+            case (or a general one) becomes a new known fact, and both lawyers get a fresh blank card to answer it
+    dock    "Put a player in the dock": the defendant takes the name of someone at the table (one of the jury or
+            witnesses), everywhere in the case file, so the court tries one of your friends
+
 Talking is by voice (the page has optional court voice) or typed lines that pop up over a character's head.
 
 Points: winning side's lawyer 3, each judge's nod 1, a sustained objection 1, a witness whose secret side wins 2,
@@ -43,7 +49,7 @@ MAX_SAY = 140
 HUSH = 5.0      # seconds of silence after the judge calls Order! (court voice mutes everyone but the judge)
 MAX_SIGN = 40   # a juror's sign: a few words in big marker
 SIGN_GAP = 10.0 # seconds between signs from one person
-SIGN_PHASES = ("opening", "turn", "closing", "objection", "deliberate", "verdict")
+SIGN_PHASES = ("opening", "turn", "closing", "objection", "twist", "deliberate", "verdict")
 BOT_SIGNS = ("GUILTY!!", "FREE THEM", "Objection?!", "BOO", "10/10 argument", "I'm confused", "Show the evidence again", "Nice hat", "Lies!", "Is it lunch yet", "Wow.", "Hang on...")
 # courtroom powers (all on the in-game proximity voice: a stunned person's mic goes quiet for everyone)
 STUN = {"gavel": 3.0, "gavel_hard": 6.0, "baton": 4.0, "ball": 1.5}
@@ -65,6 +71,13 @@ MAX_NOTE = 90
 SAY_GAP = 1.2                 # seconds between typed lines from one person
 GAVEL_GAP = 1.5
 SENTENCE_CHOICES = 3
+TWIST_SECONDS = 10            # how long the court stops for BREAKING NEWS before the trial carries on
+TWIST_BLANKS = 1              # fresh blank cards each lawyer gets when a twist lands
+MAX_TWIST_TITLE = 60
+MAX_TWIST_TEXT = 140
+# the ACE members every case is written about (CASES.md): put_in_dock also swaps a member name inside a longer
+# defendant name, so "Uncle Martin" in the dock renames the plain "Martin" in his facts too
+MEMBERS = ("Martin", "Clammy", "William", "Declan", "Christian", "Bilal", "Carlin", "Dante", "Daniel")
 
 PACES = {                     # seconds for each part
     "normal": {"intro": 14, "prep": 40, "opening": 40, "turn": 60, "closing": 35, "objection": 20, "deliberate": 25,
@@ -94,7 +107,38 @@ FALLBACK = {
     "evidence": [{"title": "An empty folder", "note": "Very empty.", "icon": "file-text"}] * 12,
     "sentences": ["Write the cases file again, by hand"], "agendas": [{"text": "Tell the truth.", "side": ""}],
     "objections": ["Objection!"], "bot": {},
+    "twists": [{"title": "New evidence", "text": "A surprise new witness has come forward. Nobody knows what they saw."}],
 }
+
+
+def _twist(t):
+    """One twist from cases.json, trimmed: {"title": headline, "text": what changed}. None if it's unusable."""
+    if not isinstance(t, dict):
+        return None
+    title, text = clean(t.get("title"), MAX_TWIST_TITLE), clean(t.get("text"), MAX_TWIST_TEXT)
+    return {"title": title, "text": text} if title and text else None
+
+
+def put_in_dock(case, new_name):
+    """A copy of a case with the defendant renamed everywhere (title, charge, facts, witness cards, evidence, twists,
+    sentences). Whole words only, so "Martin's ute" becomes "Bob's ute" but "Martini" stays a drink."""
+    old = case["defendant"]["name"]
+    # the full name, plus an ACE member's name inside it ("Martin" in "Uncle Martin") unless a witness shares it
+    names = [old] + [m for m in MEMBERS if m != old and re.search(r"\b" + m + r"\b", old)
+                     and not any(m in (w.get("name") or "") for w in case.get("witnesses") or [])]
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(x) for x in sorted(names, key=len, reverse=True)) + r")\b")
+
+    def swap(v):
+        if isinstance(v, str):
+            return pat.sub(new_name, v)
+        if isinstance(v, list):
+            return [swap(x) for x in v]
+        if isinstance(v, dict):
+            return {k: (v[k] if k in ("id", "icon", "look") else swap(v[k])) for k in v}
+        return v
+    out = swap(case)
+    out["defendant"] = dict(out["defendant"], name=new_name)
+    return out
 
 
 def clean(text, limit):
@@ -191,7 +235,7 @@ def load_cases():
             raw = json.load(f)
     except (OSError, ValueError):
         return FALLBACK
-    out = {"cases": [], "evidence": [], "sentences": [], "agendas": [], "objections": [], "bot": {}}
+    out = {"cases": [], "evidence": [], "sentences": [], "agendas": [], "objections": [], "bot": {}, "twists": []}
     for c in raw.get("cases") or []:
         try:
             d = c.get("defendant") or {}
@@ -206,6 +250,7 @@ def load_cases():
                 "evidence": {side: [x for x in (_card(e, "case") for e in ((c.get("evidence") or {}).get(side) or [])) if x][:4]
                              for side in SIDES},
                 "sentences": [clean(x, 100) for x in (c.get("sentences") or []) if clean(x, 100)][:3],
+                "twists": [x for x in (_twist(t) for t in (c.get("twists") or [])) if x][:3],
             }
             if case["defendant"]["look"].get("hat") not in HATS:
                 case["defendant"]["look"]["hat"] = "none"
@@ -222,9 +267,10 @@ def load_cases():
             side = str(a.get("side") or "")
             out["agendas"].append({"text": clean(a["text"], 160), "side": side if side in ("guilty", "not") else ""})
     out["objections"] = [clean(x, 40) for x in raw.get("objections") or [] if clean(x, 40)]
+    out["twists"] = [x for x in (_twist(t) for t in raw.get("twists") or []) if x]
     bot = raw.get("bot") or {}
     out["bot"] = {k: [clean(x, MAX_SAY) for x in v if clean(x, MAX_SAY)] for k, v in bot.items() if isinstance(v, list)}
-    for k in ("cases", "evidence", "sentences", "agendas", "objections"):
+    for k in ("cases", "evidence", "sentences", "agendas", "objections", "twists"):
         if not out[k]:
             out[k] = FALLBACK[k]
     return out
@@ -242,6 +288,8 @@ class Court(SeatedGame):
         "cases": [("all", "One case each (everyone judges once)"), ("1", "1 case"), ("2", "2 cases"), ("3", "3 cases")],
         "exchanges": [("2", "2 evidence turns each"), ("3", "3 evidence turns each"), ("1", "1 evidence turn each")],
         "pace": [("normal", "Normal pace"), ("quick", "Quick"), ("long", "Long (lots of talking)")],
+        "twists": [("on", "Breaking news: a twist halfway through each trial"), ("off", "No twists")],
+        "dock": [("case", "Defendants from the case file"), ("player", "Put a player in the dock")],
     }
 
     # ---- Small helpers ---------------------------------------------------------------------------
@@ -329,6 +377,19 @@ class Court(SeatedGame):
         extra = {4: "bailiff", 5: "journalist"} if n >= 6 else ({4: "bailiff"} if n >= 5 else {})
         for j, r in extra.items():
             roles[(k + j) % n] = r
+        # "Put a player in the dock": someone from the jury/witness seats becomes the defendant, by name. The cast is
+        # worked out first (who's judge and who argues), so only a seat that will sit in the jury box can be picked.
+        docked = None
+        if s["options"].get("dock") == "player":
+            # witnesses are the first non-jury seats after the bailiff/journalist, so any seat still "jury" here
+            # ends up as a witness or a juror: both are fine to put in the dock. People before bots.
+            pool = [i for i in range(n) if roles[i] == "jury"]
+            people = [i for i in pool if not self.is_bot(room, s["seats"][i])]
+            if people or pool:
+                docked = random.choice(people or pool)
+                case = put_in_dock(case, self._name(room, s, docked))
+                wits = list(case["witnesses"])
+                random.shuffle(wits)
         agendas = list(data["agendas"])
         random.shuffle(agendas)
         witness = {}
@@ -372,11 +433,18 @@ class Court(SeatedGame):
             "gained": {}, "phase": "intro", "until": now + self._t(s, "intro"), "turn_t": now, "bot_due": {},
             "case": dict(case, defendant=dict(case["defendant"])), "own_charge": False,
             "pow": {"stun": {}, "cuffs": {}, "joey": {}, "balls": {}, "gap": {}}, "leans": {}, "press": None, "pressed": {}, "papers": [],
+            # BREAKING NEWS: the step the twist lands before (the first evidence turn of the second half, or the
+            # closings when there's only one exchange), and the twist itself once it has happened
+            "twist": None, "twist_at": 2 + 2 * max(1, (exch + 1) // 2) if s["options"].get("twists", "on") == "on" else -1,
+            "docked": docked,
         })
+        s["case"]["facts"] = list(s["case"]["facts"])   # a twist adds a fact: never touch the shared case file
         names = ", ".join(f"{self._name(room, s, i)} ({r})" for i, r in enumerate(roles) if r in ("judge",) + SIDES)
         self._log(s, f"Case {s['ci'] + 1} of {len(s['queue'])}: {case['title']}. {case['defendant']['name']} is charged "
                      f"with {case['charge'][0].lower() + case['charge'][1:]}.", "go")
         self._log(s, f"In court: {names}.")
+        if docked is not None:
+            self._log(s, f"{self._name(room, s, docked)} is in the dock! The court will try one of its own.", "bad")
         self._fx(s, "case")
 
     # ---- Moving through the trial -----------------------------------------------------------------
@@ -402,6 +470,13 @@ class Court(SeatedGame):
         if s["step"] >= len(s["turns"]):
             self._to_deliberate(room, s, now)
             return
+        if s.get("twist_at") == s["step"] and s.get("twist") is None:
+            self._breaking_news(room, s, now)          # the step itself opens when the twist is over (_advance)
+            return
+        self._open_step(room, s, now)
+
+    def _open_step(self, room, s, now):
+        """Give the floor to whoever the current step belongs to."""
         part, side = s["turns"][s["step"]]
         s["phase"] = part
         s["until"] = now + self._t(s, part)
@@ -412,6 +487,28 @@ class Court(SeatedGame):
             s["stand"] = None
         self._log(s, f"{self._name(room, s, seat)} ({side}) has the floor: {label}.")
         self._fx(s, "floor", seat, part=part)
+
+    def _breaking_news(self, room, s, now):
+        """BREAKING NEWS: the court stops, a twist becomes a known fact, and each lawyer gets a fresh blank card."""
+        case = s["case"]
+        data = load_cases()
+        pool = list(case.get("twists") or []) or list(data["twists"])
+        t = dict(random.choice(pool))
+        for k in ("title", "text"):
+            t[k] = t[k].replace("{defendant}", case["defendant"]["name"])
+        s["twist"] = t
+        case["facts"].append(f"NEW: {t['text']}")
+        for side in SIDES:
+            seat = self._seat_with(s, side)
+            if seat is not None:
+                s["blanks"][seat] = s["blanks"].get(seat, 0) + TWIST_BLANKS
+        s["stand"] = None
+        s["phase"] = "twist"
+        s["until"] = now + TWIST_SECONDS
+        s["turn_t"] = now
+        self._log(s, f"BREAKING NEWS: {t['title']}. {t['text']}", "bad")
+        self._log(s, "Both lawyers get a fresh blank card to answer it.")
+        self._fx(s, "twist", title=t["title"], text=t["text"])
 
     def _to_deliberate(self, room, s, now):
         s["stand"] = None
@@ -467,6 +564,7 @@ class Court(SeatedGame):
                              "winner": self._name(room, s, win), "star": self._name(room, s, star) if star is not None else "",
                              "charge": case.get("charge", ""), "jury": [g, ng],
                              "exhibits": [{"letter": x["letter"], "title": x["title"], "struck": x["struck"]} for x in s["exhibits"]],
+                             "twist": dict(s["twist"]) if s.get("twist") else None,
                              "papers": list(s.get("papers", []))})
         if guilty:
             self._log(s, f"GUILTY! {name} is sentenced to: {sentence}.", "bad")
@@ -512,6 +610,8 @@ class Court(SeatedGame):
             self._log(s, "Prep time. Lawyers: read your evidence and write your blank card. Witnesses: read your card.")
         elif ph in ("prep", "opening", "turn", "closing"):
             self._next_step(room, s, now)
+        elif ph == "twist":
+            self._open_step(room, s, now)              # the news is in: on with the trial
         elif ph == "objection":
             judge = self._seat_with(s, "judge")
             self._ruling_on_objection(room, s, judge, random.random() < 0.4, now, auto=True)
@@ -909,8 +1009,10 @@ class Court(SeatedGame):
             if not title:
                 return "Write what the evidence is."
             s["blanks"][seat] -= 1
+            # a running count keeps every written card's id unique (a twist hands out extra blanks mid-trial)
+            s["wn"] = s.get("wn", 0) + 1
             card = {"title": title, "note": clean(data.get("note"), MAX_NOTE), "icon": clean(data.get("icon"), 30) or "sticky-note",
-                    "from": "custom", "id": f"w{s['ci']}-{seat}-{s['blanks'][seat]}"}
+                    "from": "custom", "id": f"w{s['ci']}-{seat}-{s['wn']}"}
             s["hands"].setdefault(seat, []).append(card)
             return None
 
@@ -1032,7 +1134,8 @@ class Court(SeatedGame):
     def skip_label(self, room, s):
         return {"intro": "the case intro", "prep": "prep time", "opening": "the opening statement",
                 "turn": "the evidence turn", "closing": "the closing statement", "objection": "the objection",
-                "deliberate": "the jury", "verdict": "the judge's verdict", "ruling": "to the next case"}.get(s.get("phase"), "ahead")
+                "twist": "the breaking news", "deliberate": "the jury", "verdict": "the judge's verdict",
+                "ruling": "to the next case"}.get(s.get("phase"), "ahead")
 
     # ---- Bots -------------------------------------------------------------------------------------------
     def _plan(self, s, key, now, lo, hi):
@@ -1141,6 +1244,11 @@ class Court(SeatedGame):
                 recent = s.get("signs") and now - s["signs"][-1]["t"] < 20
                 if not recent and random.random() < 0.25 and self._sign(room, s, pid, seat, {"text": random.choice(BOT_SIGNS)}) is None:
                     changed = True
+            if ph == "twist" and role in SIDES and self._plan(s, tag + "/twist", now, 2, 6):
+                line = self._bot_line(s, "twist", **fill)
+                if line:
+                    self._say(room, s, seat, line)
+                    changed = True
             if ph == "verdict" and role == "judge" and self._plan(s, tag + "/verdict", now, 4, 7):
                 self._auto_verdict(room, s, now)
                 s["verdict"]["auto"] = False
@@ -1192,6 +1300,7 @@ class Court(SeatedGame):
             "press": s["press"] if s.get("press") and now - s["press"]["t"] < PRESS_SHOW + 6 else None,
             "pressLeft": max(0, PRESS_PER_CASE - s.get("pressed", {}).get(seat, 0)) if role == "journalist" else 0,
             "ownCharge": s.get("own_charge", False),
+            "twist": s.get("twist"), "docked": s.get("docked"),
             "scores": [s["scores"].get(i, 0) for i in range(len(s["seats"]))],
             "gained": {str(k): v for k, v in s["gained"].items()} if ph in ("ruling", "done") else {},
             "verdict": s["verdict"], "winners": s.get("winners", []),

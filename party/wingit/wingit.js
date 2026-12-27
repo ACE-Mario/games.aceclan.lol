@@ -2,7 +2,8 @@
 // slide away from the presenter. This page draws whatever the current phase needs: filling in the title blanks,
 // the title pick, the slide everyone sees (with the presenter's Next button, the assistant's two choices for
 // what comes next, or the audience's thumbs and the crowd meter), the comments, the review, the awards and
-// the results. Every talk is 8 slides: intro, text, photo, text, photo, text, photo, closing. No clock on talks.
+// the results. Every talk is 8 slides: intro, text, photo, text, photo, text, photo, closing (12 with the "Long
+// talks" option, and a plot twist slide halfway with the "Plot twist" option). No clock on talks.
 // Talking happens out loud: on the Discord call, or the page's own voice chat (the Voice button, built on
 // ACE Senseless's WebRTC voice with everyone in one room).
 (() => {
@@ -10,8 +11,10 @@
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const TIMED = ["prep", "pick", "comment", "awards"];
-  const KIND = { title: "Intro", line: "Text", photo: "Photo", chart: "Chart", close: "Closing" };
+  const KIND = { title: "Intro", line: "Text", photo: "Photo", chart: "Chart", close: "Closing", quote: "Quote", twist: "Plot twist" };
+  // the standard 8-slide talk; the server sends this game's own plan as deckPlan (long talks, plot twist)
   const PLAN = ["title", "line", "photo", "line", "photo", "line", "photo", "close"];
+  const planOf = s => (s && Array.isArray(s.deckPlan) && s.deckPlan.length ? s.deckPlan : PLAN);
   const THEMES = ["paper", "night", "mint", "sun"];
   let api = null, send = null, socket = null, state = null, deadline = 0, timer = 0, lastSecond = null;
   let built = "", clockMax = 1, clockKey = "", shown = {}, lastSlide = "", talkStart = 0;
@@ -77,6 +80,13 @@
       inner = `<p class="wi-line">${esc(sl.text)}</p>`;
     } else if (sl.k === "close") {
       inner = `<p class="wi-kick">In closing</p><p class="wi-line wi-closing">${esc(sl.text)}</p>`;
+    } else if (sl.k === "quote") {
+      // a famous (made-up) quote: big quote marks, the line, then who said it
+      inner = `<p class="wi-quote"><span class="wi-qmark" aria-hidden="true">\u201C</span>${esc(sl.text)}</p>
+        <p class="wi-qwho">\u2014 ${esc(sl.who)}</p>`;
+    } else if (sl.k === "twist") {
+      // the plot twist: the talk is suddenly about something else, and the presenter has to make it fit
+      inner = `<p class="wi-kick wi-twistkick">Plot twist</p><p class="wi-line wi-twist">${esc(sl.text)}</p>`;
     } else {
       inner = `<p class="wi-ctitle">${esc(sl.title)}</p>${chart(sl)}`;
     }
@@ -97,7 +107,7 @@
       <div class="wi-how">
         <ol>
           <li><b>Fill in the blanks.</b> Everyone finishes three talk titles. Someone else will have to give the talk.</li>
-          <li><b>Present.</b> Pick a title and talk, out loud. Read every text slide as it comes up, and make the photos fit. 8 slides, no clock.</li>
+          <li><b>Present.</b> Pick a title and talk, out loud. Read every text slide as it comes up, and make the photos fit. 8 slides (or 12 for long talks), no clock.</li>
           <li><b>Assist.</b> When it's your turn behind the scenes, you pick each next slide from two. The presenter never sees it coming.</li>
           <li><b>Listen.</b> Everyone else taps thumbs up or down all talk long, then writes a comment. At the end, everyone hands out an award.</li>
         </ol>
@@ -181,9 +191,10 @@
   function wireOffer(body) {
     body.querySelectorAll(".wi-opt").forEach(b => b.addEventListener("click", () => { send("queue", { i: +b.dataset.i }); AceFX.sound("chip"); }));
   }
-  // the 8 slides of a talk as a row of dots: done, now, to come
+  // the slides of a talk (8, or 12 for long talks) as a row of dots: done, now, to come
   function plan(n) {
-    return `<ol class="wi-plan" aria-label="Slide ${n} of 8">${PLAN.map((k, i) =>
+    const kinds = planOf(state);
+    return `<ol class="wi-plan" aria-label="Slide ${n} of ${kinds.length}">${kinds.map((k, i) =>
       `<li class="${i < n - 1 ? "done" : i === n - 1 ? "now" : ""}">${KIND[k]}</li>`).join("")}</ol>`;
   }
 
@@ -266,8 +277,8 @@
       if (t.n > 1) AceFX.sound("flip");
     }
     if (t.role === "presenter") {
-      const last = t.n >= PLAN.length;
-      body.querySelector(".wi-count").textContent = last ? "Last slide. Wrap it up." : `Slide ${t.n} of 8 · next: ${KIND[t.next] || ""}`;
+      const last = t.n >= planOf(s).length;
+      body.querySelector(".wi-count").textContent = last ? "Last slide. Wrap it up." : `Slide ${t.n} of ${planOf(s).length} · next: ${KIND[t.next] || ""}`;
       body.querySelector(".wi-next").firstChild.textContent = last ? "End the talk " : "Next slide ";
     } else if (t.role === "assistant") {
       const box = $("wiOffer"), ok = `${s.ti}/${t.n}/${t.queued}`;
@@ -630,7 +641,7 @@
         ? "Sent. You can still change it until time's up." : "Finish the three talk titles.", s.mine ? "go" : "");
     } else if (ph === "pick") {
       api.status(role === "presenter" ? "Pick your talk" : role === "assistant" ? "Line up a slide" : "Next talk", t.presenterName, role === "audience" ? "" : "go");
-      api.hint(role === "presenter" ? "Pick a title. 8 slides, no clock: the talk ends when you finish the closing slide." : role === "assistant" ? "Pick their first text slide." : "");
+      api.hint(role === "presenter" ? `Pick a title. ${planOf(s).length} slides, no clock: the talk ends when you finish the closing slide.` : role === "assistant" ? "Pick their first text slide." : "");
     } else if (ph === "talk") {
       api.status(role === "presenter" ? "You're on" : role === "assistant" ? "Behind the scenes" : "Talk", t.title || "", role === "audience" ? "" : "go");
       api.hint(role === "presenter" ? "Talk out loud. Read the text slides, make the photos fit. Space or Next for the next slide." : role === "assistant" ? "Pick each next slide." : t.canVote ? "Listen, and tap thumbs up or down." : "", role === "audience" ? "" : "go");
@@ -655,6 +666,8 @@
     canSkip: true,
     options: [
       { key: "talks", label: "Talks", choices: [["1", "Everyone presents once"], ["2", "Everyone presents twice"]] },
+      { key: "length", label: "Talk length", choices: [["8", "8 slides a talk"], ["12", "Long talks: 12 slides"]] },
+      { key: "twist", label: "Plot twist", choices: [["off", "No plot twist"], ["on", "Plot twist halfway through every talk"]] },
     ],
     myTurn: s => (s.phase === "prep" && !!s.mine && !s.mine.safe && !s.mine.fills.every(Boolean))
       || (s.phase === "awards" && !!s.myAward && !(s.myAward.name && s.myAward.to))
@@ -668,7 +681,8 @@
     rules: `<ol>
       <li><b>Fill in the blanks.</b> Everyone finishes three talk titles ("Why I Will Never Again ___"). They get shuffled out to the other players.</li>
       <li><b>Present.</b> On your turn you pick one of three titles and give the talk, out loud. Every talk has 8 slides in the same order: the intro, then text, photo, text, photo, text, photo, and a closing slide. Read each text slide out as it comes; when a photo comes up, say whatever it makes you think of. Press <b>Next slide</b> (or Space) when you're ready for the next one. There's no clock: the talk ends when you move on from the closing slide.</li>
-      <li><b>Behind the scenes.</b> Another player is your assistant: before each slide they pick it from two (two photos, two closings, or text: a line or a chart). If they don't pick, it's random. You never see a slide before it's up.</li>
+      <li><b>Room options.</b> <i>Long talks</i> makes every talk 12 slides (two more text and photo pairs). <i>Plot twist</i> turns the text slide nearest the middle into a twist ("this was a cooking show the whole time"): the assistant picks it from two, and the presenter has to make the rest of the talk fit.</li>
+      <li><b>Behind the scenes.</b> Another player is your assistant: before each slide they pick it from two (two photos, two closings, or text: a line, or a second line, a chart or a famous quote). If they don't pick, it's random. You never see a slide before it's up.</li>
       <li><b>Listen.</b> Everyone else taps thumbs up or thumbs down all talk long. That moves the crowd meter, which keeps sinking back unless people keep tapping. If the whole audience is at the top and keeps going, the meter stretches past 100.</li>
       <li><b>Comments.</b> After each talk the audience writes a short comment for the presenter.</li>
       <li><b>Scoring.</b> The presenter gets 8 points for every point of the crowd meter's average over the talk (up to 800, more if it stretched). The assistant gets half of that. If someone picks your filled-in title, you get 50.</li>

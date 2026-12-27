@@ -270,3 +270,17 @@ body.wi-page.in-stage.wi-live .wi-talk.as-audience .wi-screen { width: min(100%,
   body.wi-page.in-stage.wi-live .wi-talk.as-assistant .wi-stagewrap .wi-screen { flex: 1 1 auto; }
   body.wi-page .wi-talk.as-assistant .wi-offer.n2 { grid-template-columns: 1fr; max-width: calc((100dvh - 470px) / 2 * 16 / 9 + 12px); }
 }
+
+/* ---- Dec 27: quote slides and the plot twist slide ----------------------------------------------------------- */
+/* A quote slide: a huge opening quote mark in the theme's accent colour, the line, then who (supposedly) said it. */
+.wi-quote { margin: 0; font: 700 5.6cqw/1.15 var(--display); text-wrap: balance; overflow-wrap: anywhere; }
+.wi-qmark { display: block; height: 6cqw; font: 900 13cqw/1 var(--display); color: var(--acc); opacity: .85; }
+.wi-qwho { margin: 2.4cqw 0 0; font: 600 2.6cqw/1.2 var(--display); color: var(--sub); font-style: italic; }
+/* The plot twist: the slide flips to a warning-stripe look so everyone sees the talk just changed direction. */
+.wi-slide.k-twist { --bg: #1b1b1f; --ink: #fff4d6; --acc: #ffcc33;
+  background: repeating-linear-gradient(-45deg, rgba(255, 204, 51, .13) 0 2.2cqw, transparent 2.2cqw 4.4cqw), #1b1b1f; }
+.wi-twistkick { display: inline-block; padding: .8cqw 1.6cqw; border-radius: 1cqw; background: var(--acc); color: #1b1b1f; letter-spacing: .5cqw; }
+.wi-twist { margin-top: 2cqw; font-size: 6.2cqw; }
+.wi-slide.big.k-twist.next { animation: wi-twist .6s cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes wi-twist { 0% { transform: rotate(-6deg) scale(.7); opacity: 0; } 60% { transform: rotate(2deg) scale(1.04); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wi-slide.big.k-twist.next { animation: none; } }

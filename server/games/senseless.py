@@ -151,6 +151,29 @@ def level_order():
     return ids or ["l0-test"]
 
 
+_NAMES = {}
+
+
+def level_names():
+    """[(level id, level name)] in play order, for the lobby's "Start at" list. Names are cached per file change."""
+    out = []
+    for lid in level_order():
+        path = os.path.join(levels_dir(), lid + ".json")
+        try:
+            mt = os.path.getmtime(path)
+        except OSError:
+            continue
+        if _NAMES.get(lid, (None,))[0] != mt:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    name = str(json.load(f).get("name") or lid)[:40]
+            except (OSError, ValueError, AttributeError):
+                name = lid
+            _NAMES[lid] = (mt, name)
+        out.append((lid, _NAMES[lid][1]))
+    return out
+
+
 def load_level(level_id):
     with open(os.path.join(levels_dir(), level_id + ".json"), encoding="utf-8") as f:
         raw = json.load(f)
@@ -267,6 +290,14 @@ class Senseless(SeatedGame):
     }
     lobby_text = "Three players: pick who's blind, deaf and mute, then the leader starts."
 
+    def all_options(self):
+        """The room options, plus a chapter select: one "Start at" choice per level in levels/index.json, so a team
+        can replay any level (or jump to the one they got stuck on) without playing the whole run again."""
+        opts = dict(super().all_options())
+        opts["start"] = list(self.options["start"]) + [
+            (f"lv:{lid}", f"Start at {i + 1}: {name}") for i, (lid, name) in enumerate(level_names())]
+        return opts
+
     def __init__(self):
         self.furthest = 0                      # furthest level any team has reached since the server started
 
@@ -342,7 +373,11 @@ class Senseless(SeatedGame):
         # names are fixed for the run: a rename mid-game can't smuggle words to the others
         s["names"] = {q: room.players.get(q, {}).get("name", "Player") for q in seats}
         order = level_order()
-        start = min(self.furthest, len(order) - 1) if self.option(s, "start") == "pick" else 0
+        want = str(self.option(s, "start") or "first")
+        if want.startswith("lv:") and want[3:] in order:
+            start = order.index(want[3:])           # chapter select: straight to that level
+        else:
+            start = min(self.furthest, len(order) - 1) if want == "pick" else 0
         s["t_total"] = 0.0
         err = self.load(s, start)
         if err:
@@ -908,6 +943,8 @@ class Senseless(SeatedGame):
                 continue                                  # notes arrive as events when someone reaches them
             if sense == "see" and not sees:
                 continue
+            if sense == "hear" and not hears and typ == "beam":
+                continue                                  # humming wire: nothing about it reaches the deaf
             out = {k2: v for k2, v in t.items() if not k2.startswith("_") and k2 not in ("when", "code", "target")}
             out["at"] = list(t["at"])
             if sense == "hear" and not hears:             # the deaf see the speaker box, never its tune
@@ -923,6 +960,7 @@ class Senseless(SeatedGame):
             if not sees:
                 out.pop("text", None)
                 out.pop("icon", None)
+                out.pop("symbol", None)
                 out.pop("color", None)
             things.append(out)
         return {"id": lv.get("id", s["level_id"]), "name": lv.get("name", ""), "intro": lv.get("intro", ""),
