@@ -1,7 +1,7 @@
 // ACE Kangaroo Court room page: the start screen and lobby (how a trial works, who does what), the final scores, and
 // mounting the 3D courtroom (game.js) while a session is on. Rules: server/games/court.py.
 import { pictureOf } from "./sketch.js?v=20261223e";
-import { makeDemo } from "./demo.js?v=20261227demo";
+import { makeDemo } from "./demo.js?v=20261227demo2";
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

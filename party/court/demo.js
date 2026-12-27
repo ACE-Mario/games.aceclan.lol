@@ -466,7 +466,7 @@ export function makeDemo() {
   function loadStage() {
     if (!stageLoad) {
       loading.hidden = false;
-      stageLoad = import("./demo3d.js?v=20261227demo").then(m => {
+      stageLoad = import("./demo3d.js?v=20261227demo2").then(m => {
         stage = m.makeStage(canvas);
         if (!stage) el.classList.add("kc-demo-nogl");
         return stage;

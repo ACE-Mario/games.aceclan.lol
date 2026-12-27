@@ -18,10 +18,13 @@ const MOBILE = matchMedia("(pointer: coarse)").matches;
 // ---- The cast ----------------------------------------------------------------------------------------------------------------
 // Everyone in the demo, by a short name the script uses. tag = the label shown over them when the script turns name tags
 // on (role names, not people's names: it's a demo of the game, not of anyone in it).
+// The lawyers' lapel badges use the ROLE colours from the game's screens (prosecution blue, defence gold), never a seat
+// colour: in a real game the badge is the player's seat colour, so seat 1's orange made the demo's prosecutor look like
+// whoever sits in seat 1 (usually the leader watching it).
 const CAST = {
   judge: { look: { outfit: "judge", skin: SKINS[1] }, spot: SPOTS.judge, tag: "Judge" },
-  pros: { look: { outfit: "prosecution", skin: SKINS[0], accent: SEAT_COLOURS[0] }, spot: SPOTS.prosecution, tag: "Prosecution" },
-  def: { look: { outfit: "defence", skin: SKINS[2], accent: SEAT_COLOURS[2] }, spot: SPOTS.defence, tag: "Defence" },
+  pros: { look: { outfit: "prosecution", skin: SKINS[0], accent: "#5b8def" }, spot: SPOTS.prosecution, tag: "Prosecution" },
+  def: { look: { outfit: "defence", skin: SKINS[2], accent: "#e6a93a" }, spot: SPOTS.defence, tag: "Defence" },
   accused: { look: { body: "#6f7f4a", pants: PANTS[2], skin: SKINS[4], hat: "cowboy" }, spot: SPOTS.defendant, tag: "The accused" },
   bailiff: { look: { outfit: "bailiff", skin: SKINS[3] }, spot: SPOTS.bailiff, tag: "Bailiff" },
   steno: { look: { outfit: "steno", skin: SKINS[5] }, spot: SPOTS.steno, tag: "" },
