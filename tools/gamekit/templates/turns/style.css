@@ -1,0 +1,11 @@
+/* __NAME__: this game's own look, on top of shared/site.css + shared/kit.css. */
+.__ID__-table {
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap; justify-content: center;
+  padding: 28px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.__ID__-table .kit-die { --s: 96px; }
+.__ID__-pile { display: flex; flex-direction: column; align-items: center; min-width: 140px; }
+.__ID__-pile b { font: 700 3rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.__ID__-table > p { flex-basis: 100%; text-align: center; margin: 0; }
+.__ID__-actions { display: flex; gap: 12px; justify-content: center; }
+.__ID__-actions .btn { min-width: 160px; }

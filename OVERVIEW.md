@@ -24,6 +24,9 @@ Other sites it talks to: `riot.aceclan.lol` (RIOT API on the PC: daily-game lead
 for the Hangout's Trophy Room/History Hall), `jerry.aceclan.lol` (Jerry, the Discord bot: hides games, admin tabs,
 error inbox). Those programs are on the PC, not in this repo.
 
+**New game? Use the Game Kit (`GAMEKIT.md`):** `python tools/gamekit/gamekit.py new <id> "<Name>" [--template turns|rounds]
+[--category party]` writes a working game and lists it everywhere below (hidden until `gamekit.py show <id>`).
+
 ## Shared pieces (used by many games)
 
 | File | What it does |
@@ -40,6 +43,8 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/fx.js`, `fx.css` | Browser-made sounds + sound toggle, card/chip motion, confetti, end banner, avatars |
 | `shared/showtime.js`, `.css` | Game-show kit: studio sounds, lighting cues, host lines, clock (Game shows shelf) |
 | `gameshows/showbook.js`, `.css`, `look.css` | Game shows' Hall of Fame / records view and shared show styling |
+| `shared/kit.js`, `kit.css` | Game Kit page side: `AceKit.start({game, render(s, ui)})` reads the game's `game.json` (title, options, rules) and wraps `AceRoom.start`; `ui` = `h()` DOM builder, button, choices, `field` (text box that keeps typing across redraws), clock, scores, waiting, die. Guide: `GAMEKIT.md` |
+| `tools/gamekit/` | Game Kit tool: `gamekit.py new/check/sim/show/hide/remove/templates`; `templates/turns` (push-your-luck dice) and `templates/rounds` (everyone guesses a number) are the starter games `new` copies (`__ID__`/`__NAME__`/`__CLASS__` placeholders). `sim` = bots play N games in-process: length, wins by seat, score gaps (works on any game with bots). Test of the kit itself: `python tools/gamekit/test_gamekit.py` |
 | `shared/cards.js` | Draws playing cards (poker, canasta, casino) |
 | `shared/view3d.js` | Optional 3D view on the six studio shows + poker/canasta: 3D button in the stage tools (remembered, `ace-view3d`), wraps `AceRoom.start` to read each state, docks the page's board as a panel, lazy-loads `hangout/solo.js` |
 | `cards-and-boards/table3d/` | Optional 3D table for landlord/snakes/crown/dice: `hook.js` (3D/2D switch, localStorage `ace-3d-<game>`, passes the AceRoom render state on, lazy-loads three.js), `table3d.js` engine (court bake, propkit, Hangout block people as counters, dice that land on the server's value, orbit cam), one adapter per game (`<game>.js`) |
@@ -239,9 +244,12 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 
 - `server.py`: rooms, players, Socket.IO, static file serving, `/api/live` (spectate list), `/api/rejoin`, uploads
   (`/api/<game>/upload|asset|list|lookup`), Discord call rooms, `restore_room` for saved rooms, `/health`.
+- `games/kit.py`: the Game Kit's `KitGame` (a `SeatedGame`): settings from the game folder's `game.json`, `@move` methods,
+  turns, phases with clocks + `end_<phase>` hooks, everyone-answers rounds (`answer`, hidden until revealed), `s["pub"]` /
+  `s["hidden"][seat]` views, scores, `bot()` moves checked like a player's. `GAMEKIT.md` explains it.
 - `games/__init__.py`: list of games the server hosts. New online game = rules module (`new_state`,
   `default_seat`, `handle`, `view`, optional `tick`) + add it here. `games/paths.py`: `game_dir(id)`.
-  `games/filecache.py`: reloads question/word files when they change.
+  `games/filecache.py`: reloads question/word files when they change. (`gamekit.py new` adds a kit game here by itself.)
 - `discord_auth.py`: Discord sign-in (`/api/discord/token`, web sign-in); secrets in `server/discord.env` (not git).
 - `admin.py`: `/api/admin/me|status|log|action` for `admin/`. Signed admin tokens (Discord sign-in + `ADMIN_DISCORD_IDS`, 8 h, "Sign out everywhere" bumps an epoch), off games + pause in `saved/admin/settings.json`, action log `saved/admin/actions.jsonl`. Restart/stop never kill the server from inside: handed to `G:\AceClan\tools\ace_status.pyw --restart|--stop games` via hidden `cmd /c start` (not a child, so it survives ACE Status ending the server tree).
 - `wallet.py`: casino play money. `local_only.py`: admin routes only from the PC (Jerry). `error_report.py`: Jerry Errors tab.
