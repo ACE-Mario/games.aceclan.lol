@@ -38,20 +38,16 @@ import random
 import re
 import time
 
+from . import drawing
 from .base import SeatedGame
+from .util import clean as _clean_line
 
 WRITE_SECONDS = 50
 GUESS_SECONDS = 35
 GRACE = 1.0                   # after time's up, a moment for the last pen strokes to arrive
 MAX_TEXT = 80
-MAX_POINTS = 40000            # numbers kept per drawing (like Sketch & Guess)
-SHAPES = ("line", "rect", "ellipse", "frect", "fellipse")
-MAX_STROKES = 600
-COLOURS = re.compile(r"^#[0-9a-f]{6}$")
 SHOW = {"write": 5.5, "draw": 9.5, "guess": 6.5, "end": 7.5}    # playback seconds per step (auto pace)
-CANVAS = 1000                 # drawings use a 0..1000 square; the page scales it
-MAX_WIDTH = 60                # thickest pen
-MAX_BATCH = 400               # numbers in one "pts" message (200 points)
+# Pen stroke checks and their limits are shared with Sketch & Guess: see drawing.py.
 
 IDEAS = """
 A goose robbing a bank
@@ -384,7 +380,7 @@ The sun taking a sick day
 
 def clean(text):
     """A typed prompt or guess on one line, trimmed to MAX_TEXT."""
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:MAX_TEXT]
+    return _clean_line(text, MAX_TEXT)
 
 
 STOP = set("a an the of in on at to with and or for from by is are was it its his her their my your our this that".split())
@@ -419,16 +415,6 @@ def verdict(prompt, guess):
     if share >= 0.6 or (a <= b and len(b) - len(a) <= 1) or (b <= a and len(a) - len(b) <= 1 and len(b) >= 2):
         return "made"
     return "close" if share >= 0.25 else "lost"
-
-
-def _coords(values):
-    """Numbers from the page as whole canvas coordinates, clamped to 0..CANVAS (raises on junk)."""
-    return [max(0, min(CANVAS, int(v))) for v in values]
-
-
-def _width(data):
-    """The pen width from a drawing message, 1..MAX_WIDTH (default 6)."""
-    return max(1, min(MAX_WIDTH, int(data.get("w", 6))))
 
 
 def kind_of(k):
@@ -734,40 +720,10 @@ class Relay(SeatedGame):
             return None
         if kind_of(s["k"]) != "draw":
             return None
-        strokes = d["strokes"]
-        # Everything from the page is checked: colours must be #rrggbb, numbers are clamped to the canvas, and a
-        # drawing can't grow past MAX_STROKES / MAX_POINTS. Bad numbers raise and are dropped below.
-        try:
-            if kind == "start":                 # pen down: a new freehand line
-                c = str(data.get("c", "#000000")).lower()
-                if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
-                    return None
-                strokes.append({"c": c, "w": _width(data), "p": _coords([data.get("x"), data.get("y")])})
-            elif kind == "pts":                 # more points for the line being drawn
-                pts = data.get("p")
-                if not strokes or not isinstance(pts, list) or len(pts) > MAX_BATCH or len(pts) % 2:
-                    return None
-                if sum(len(st["p"]) for st in strokes) + len(pts) > MAX_POINTS:
-                    return None
-                strokes[-1]["p"] += _coords(pts)
-            elif kind == "shape":               # a line / box / oval from corner to corner
-                c, sh, pts = str(data.get("c", "")).lower(), str(data.get("sh", "")), data.get("p")
-                if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
-                        or not isinstance(pts, list) or len(pts) != 4:
-                    return None
-                strokes.append({"c": c, "w": _width(data), "sh": sh, "p": _coords(pts)})
-            elif kind == "fill":                # paint bucket at one point
-                c = str(data.get("c", "")).lower()
-                if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
-                    return None
-                strokes.append({"c": c, "fill": True, "p": _coords([data.get("x"), data.get("y")])})
-            elif kind == "undo":
-                if strokes:
-                    strokes.pop()
-            elif kind == "clear":
-                strokes.clear()
-        except (TypeError, ValueError):
-            return None
+        # Pen strokes are only stored here (as this player's draft), never passed on: drawing.apply checks them the
+        # same way as Sketch & Guess (#rrggbb colours, numbers clamped to the canvas, MAX_STROKES / MAX_POINTS) and
+        # quietly drops anything bad.
+        drawing.apply(d["strokes"], data)
         return None
 
     def skip(self, room, s):

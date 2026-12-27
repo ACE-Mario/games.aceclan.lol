@@ -33,6 +33,7 @@ import re
 import time
 
 from .base import SeatedGame
+from .util import clean          # typed text on one line, trimmed to a limit
 from .paths import game_dir
 from .filecache import by_mtime
 
@@ -151,10 +152,6 @@ def load_pictures():
         return {}
 
 
-
-
-def clean(text, limit):
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
 class WingingIt(SeatedGame):

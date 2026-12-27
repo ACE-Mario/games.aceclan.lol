@@ -258,6 +258,11 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `games/__init__.py`: list of games the server hosts. New online game = rules module (`new_state`,
   `default_seat`, `handle`, `view`, optional `tick`) + add it here. `games/paths.py`: `game_dir(id)`.
   `games/filecache.py`: reloads question/word files when they change. (`gamekit.py new` adds a kit game here by itself.)
+- `games/drawing.py`: live pen-stroke checks shared by Sketch & Guess and Relay (`apply(strokes, msg)`: colours, shapes,
+  canvas clamp, `MAX_STROKES` / `MAX_POINTS`). Court's pad checks whole drawings itself (other limits).
+- `games/util.py`: shared small helpers: text cleaners (`clean`, `clean_line`, `live_text`, `clean_name`, `slug_of`),
+  `num` (clamped number from a page), `write_atomic` / `write_json` (tmp file + `os.replace`, optional lock). `worlds.py`
+  keeps its own copies: importing `games` from it would load `hangout.py` before `worlds` finishes.
 - `discord_auth.py`: Discord sign-in (`/api/discord/token`, web sign-in); secrets in `server/discord.env` (not git).
 - `admin.py`: `/api/admin/me|status|log|action` for `admin/`. Signed admin tokens (Discord sign-in + `ADMIN_DISCORD_IDS`, 8 h, "Sign out everywhere" bumps an epoch), off games + pause in `saved/admin/settings.json`, action log `saved/admin/actions.jsonl`. Restart/stop never kill the server from inside: handed to `G:\AceClan\tools\ace_status.pyw --restart|--stop games` via hidden `cmd /c start` (not a child, so it survives ACE Status ending the server tree).
 - `voicebooth.py`: `/api/voicebooth/list|take|redo|audio|publish` for `voicebooth/` (ElevenLabs Clammy conversion queue, ffmpeg + git run hidden).
