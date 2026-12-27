@@ -41,7 +41,8 @@ Casino.register("baccarat", {
       return [r.l + r.w / 2 + "px", r.t + r.h * 0.72 + "px"];
     };
     const ui = Casino.roundUI(root, ctx, { goLabel: "Deal now", spinWord: "Cards are out",
-      resultText: o => !o.winner ? "" : o.winner === "tie" ? `Tie ${o.pt} to ${o.bt}` : `${o.winner === "player" ? "Player" : "Banker"} wins ${Math.max(o.pt, o.bt)} to ${Math.min(o.pt, o.bt)}` });
+      resultText: o => !o.winner ? "" : o.winner === "tie" ? `Tie ${o.pt} to ${o.bt}` : `${o.winner === "player" ? "Player" : "Banker"} wins ${Math.max(o.pt, o.bt)} to ${Math.min(o.pt, o.bt)}`,
+      voice: "bc", resultVoice: o => "bc-" + o.winner });   // Dec 27: dealer calls the winner
 
     const val = c => c[0] === "A" ? 1 : "TJQK".includes(c[0]) ? 0 : Number(c[0]);
     let timers = [], dealtFor = -1;

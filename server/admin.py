@@ -136,11 +136,9 @@ def _load():
 
 def _save():
     """Save the settings (via a temp file, so a crash never leaves half a file)."""
+    from games.util import write_json          # imported here so loading admin.py doesn't load every game early
     os.makedirs(SAVE_DIR, exist_ok=True)
-    tmp = SETTINGS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(_settings, f, indent=1)
-    os.replace(tmp, SETTINGS_FILE)
+    write_json(SETTINGS_FILE, _settings, indent=1)
 
 
 def _record(who, op, detail):
