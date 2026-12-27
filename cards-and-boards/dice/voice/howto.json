@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Dice. Five dice, thirteen boxes, one big score.",
+  "context": "How to play, opening line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "On your turn, roll all five dice. Tap any dice to hold them, then roll the rest again. You get up to three rolls.",
+  "context": "How to play, part 2 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Then score your dice in one empty box on your card. The card shows what your dice would score in every box. If nothing fits, you have to put a zero somewhere.",
+  "context": "How to play, part 3 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "The top half is ones to sixes. Each scores the total of that number. Get sixty three or more up there, and you get a thirty five point bonus.",
+  "context": "How to play, part 4 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "The bottom half has three and four of a kind, a full house for twenty five, a small straight for thirty, a large straight for forty, and Chance, which is anything goes.",
+  "context": "How to play, part 5 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "And then there's ACE: five of a kind, for fifty points. Roll another one later and you get a hundred more.",
+  "context": "How to play, part 6 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Everyone fills all thirteen boxes, one per turn. Highest total wins. On a PC, keys one to five hold dice, and Space rolls.",
+  "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

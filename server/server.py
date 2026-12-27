@@ -53,6 +53,7 @@ import rbxlink
 import satisfactory
 import songbank
 import wallet
+import voicebooth
 import worlds
 from games import GAMES
 from games.base import SeatedGame
@@ -124,6 +125,7 @@ discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
 admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE host's control panel (/api/admin/...)
+voicebooth.register(app, log)      # games.aceclan.lol/voicebooth: the host records the games' voice lines (/api/voicebooth/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 
 

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://play.aceclan.lol http://localhost:5050 http://127.0.0.1:5050; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Voice Booth · ACE Games</title>
+<link rel="stylesheet" href="../shared/site.css?v=20261209d">
+<link rel="stylesheet" href="booth.css?v=20261227a">
+</head>
+<body>
+<!-- ACE Voice Booth: the ACE host records the lines the games say (host lines, narrators, "How to play"), one at a
+     time, like Dub Off. Each kept take is turned into the Clammy voice on the PC (server/voicebooth.py) and saved
+     next to the game as voice/<id>.ogg. Owner only, unlisted. -->
+<header class="top">
+  <a class="logo" href="/">ACE.<span>Games</span></a>
+  <b class="title">Voice Booth</b>
+  <span class="grow"></span>
+  <span id="credits" class="ace-chip" hidden></span>
+  <button id="micBtn" class="btn ghost sm" type="button" title="Microphone settings (M)">🎙 Mic</button>
+  <button id="publishBtn" class="btn sm" type="button" hidden>Publish</button>
+</header>
+
+<main id="gate" class="gate" hidden>
+  <div class="ace-panel">
+    <h1>Voice Booth</h1>
+    <p id="gateText">Only the ACE host can record lines. Sign in with Discord to carry on.</p>
+    <a id="gateBtn" class="btn primary big" href="/signin/?admin=1&amp;back=%2Fvoicebooth%2F">Sign in with Discord</a>
+    <p class="note">On the PC itself you can also open <b>http://localhost:5050/voicebooth/</b> without signing in.</p>
+  </div>
+</main>
+
+<main id="app" class="app" hidden>
+  <aside class="games ace-panel">
+    <div class="overall" id="overall"></div>
+    <input id="search" type="search" placeholder="Find a game" autocomplete="off">
+    <div class="filters" role="group" aria-label="Show">
+      <button class="chip on" data-filter="todo" type="button">Still to record</button>
+      <button class="chip" data-filter="all" type="button">All games</button>
+    </div>
+    <ol id="gameList" class="game-list"></ol>
+  </aside>
+
+  <section class="stage">
+    <div id="empty" class="ace-panel empty" hidden></div>
+    <div id="booth" hidden>
+      <div class="game-head">
+        <div>
+          <span class="ace-eyebrow" id="gameCat"></span>
+          <h1 id="gameName"></h1>
+        </div>
+        <div class="sets" id="sets" role="tablist"></div>
+      </div>
+      <div class="strip" id="strip" aria-label="Lines"></div>
+      <p id="fileErrors" class="error" hidden></p>
+
+      <article class="card ace-panel raised" id="card">
+        <div class="card-top">
+          <span class="ace-eyebrow" id="lineNo"></span>
+          <span id="lineState" class="state"></span>
+        </div>
+        <p class="script" id="script"></p>
+        <div class="context" id="context"></div>
+
+        <div class="meter-row">
+          <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
+          <span id="timer" class="timer">0:00</span>
+        </div>
+        <p id="hint" class="hint"></p>
+
+        <div class="controls">
+          <button id="recBtn" class="btn primary big rec" type="button"><span class="dot"></span><span id="recLabel">Record</span> <kbd>Space</kbd></button>
+          <button id="playBtn" class="btn" type="button" disabled>▶ My take <kbd>P</kbd></button>
+          <button id="keepBtn" class="btn good" type="button" disabled>✓ Keep → Clammy <kbd>Enter</kbd></button>
+          <button id="clammyBtn" class="btn" type="button" disabled>▶ Clammy <kbd>C</kbd></button>
+        </div>
+        <div class="controls small">
+          <button id="prevBtn" class="btn ghost" type="button">← Back</button>
+          <button id="nextBtn" class="btn ghost" type="button">Next →</button>
+          <span class="grow"></span>
+          <button id="oldTakeBtn" class="btn ghost sm" type="button" hidden>▶ Kept take</button>
+          <button id="redoBtn" class="btn ghost sm" type="button" hidden>↻ Make Clammy again</button>
+          <label class="inline"><input type="checkbox" id="autoNext" checked> Next line after Keep</label>
+        </div>
+      </article>
+      <p class="keys">Space record / stop · P play your take · Enter keep · C play the Clammy line · ← → move · M mic</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="micDlg" class="ace-panel mic-dlg">
+  <h2>Microphone</h2>
+  <label class="field">Mic
+    <select id="micSel"><option value="">Windows default</option></select>
+  </label>
+  <label class="field">Boost <span id="gainVal"></span>
+    <input id="gain" type="range" min="0.5" max="6" step="0.25">
+  </label>
+  <label class="inline"><input type="checkbox" id="phones"> I'm wearing headphones (clearer voice: the browser's call filters go off)</label>
+  <label class="inline"><input type="checkbox" id="auto"> Browser auto level</label>
+  <div class="meter big" aria-hidden="true"><i id="dlgMeter"></i></div>
+  <p class="note" id="micNote">Same settings as Dub Off. Talk and watch the bar: aim for most of it, never the red end.</p>
+  <div class="buttons"><button class="btn primary" id="micClose" type="button">Done</button></div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="../shared/paths.js?v=20261208"></script>
+<script src="../shared/live.js?v=20261224"></script>
+<script src="../party/dub/engine.js?v=20261227a"></script>
+<script src="booth.js?v=20261227a"></script>
+</body>
+</html>
