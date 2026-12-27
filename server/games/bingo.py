@@ -46,6 +46,8 @@ import re
 import threading
 import time
 
+from . import util
+
 SIZES = (3, 4, 5)
 MAX_TEXT = 140                     # characters in one prediction
 MAX_TITLE = 80
@@ -69,18 +71,17 @@ PREFIX = "bingo:"
 
 def clean_text(value, limit=MAX_TEXT):
     """Typed text with control characters and double spaces taken out (kept as typed otherwise: it's live typing)."""
-    text = re.sub(r"[\x00-\x1f\x7f]", " ", str(value or ""))
-    return re.sub(r" {2,}", " ", text)[:limit]
+    return util.live_text(value, limit)
 
 
 def clean_name(value):
     """A card name: one line, trimmed."""
-    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", "", str(value or ""))).strip()[:MAX_NAME].strip()
+    return util.clean_name(value, MAX_NAME)
 
 
 def slug_of(name):
     """A card's file / link name: "Game Awards 2026" -> "game-awards-2026"."""
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:MAX_NAME].strip("-")
+    return util.slug_of(name, MAX_NAME)
 
 
 def slug_from_key(code):
@@ -170,10 +171,7 @@ def _write_loop():
                 if os.path.exists(_path(slug)):
                     os.remove(_path(slug))
             else:
-                tmp = _path(slug) + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as f:
-                    f.write(text)
-                os.replace(tmp, _path(slug))
+                util.write_atomic(_path(slug), text)
         except OSError as e:
             print(time.strftime("%H:%M:%S"), f"bingo card {slug} not saved: {e!r}", flush=True)
 
