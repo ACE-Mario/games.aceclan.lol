@@ -1,5 +1,5 @@
 {
-  "note": "ACE Case Files. Each case: suspects, how and why options, evidence cards and the answer. Cards marked public start on the board; key cards are dealt first so they spread across players; lead cards are sealed until the team opens them. The server never sends the answer, key flags or unopened leads until the reveal. Check a case with: python case/tools/check_cases.py",
+  "note": "ACE Case Files. Each case: suspects, how and why options, evidence cards and the answer. Cards marked public start on the board; key cards are dealt first so they spread across players; lead cards are sealed until the team opens them. The server never sends the answer, key flags or unopened leads until the reveal. Check a case with: python -I party/case/tools/check_cases.py",
   "cases": [
     {
       "id": "blackout",
@@ -885,6 +885,2944 @@
         {"text": "Why: on Wednesday night Leon made it double or nothing, £600 with Sol, that they'd win the jackpot 'this Thursday'. Martha's van was already sorted by her brother, Felix's newspaper had nothing to do with it, and Nora never touched the sheet.", "cards": ["q8", "q14", "q11"]}
       ],
       "story": "Leon Fisk had bet Sol Brennan £300 that Les Quizerables would win the jackpot before Christmas, and on Wednesday night, with time running out, he made it double or nothing. He'd already asked Gemma how the till did reprints. On Thursday, while Martha signed the team in and Gemma was out for a smoke, he leaned over the bar, used Gemma's signed-in login to reprint Nora's answer sheet, collected it from the office printer and tucked it in his shirt pocket. In the jackpot round he wrote out all ten in two minutes, including Nora's typo."
+    },
+  {
+   "id": "tilted",
+   "no": 12,
+   "title": "Tilted",
+   "difficulty": 1,
+   "minutes": 20,
+   "colour": "#4fb3d9",
+   "tagline": "One win from Diamond. Then three games of jungle Teemo he never played.",
+   "setting": "Carlin's place, Salisbury · ACE LAN night · Friday, 22:31",
+   "intro": "Martin was 96 LP into Platinum 1, one win from Diamond, when he and Bilal drove off for a Hungry Jack's run at 21:05. He left his PC locked. When he got back at 22:30, his account had played three ranked games while he was out: three losses, all on jungle Teemo, the last one 0/14. He's back at 41 LP and furious. Nobody owns up. Six of the boys were at the LAN.",
+   "question": "Who tanked Martin's account, how did they get on it, and why?",
+   "suspects": [
+    {
+     "id": "carlin",
+     "name": "Carlin",
+     "role": "The host",
+     "about": "It's his house, his Wi-Fi and his mum's laptop on the couch. Streams most LAN nights."
+    },
+    {
+     "id": "dante",
+     "name": "Dante",
+     "role": "Plat 2 jungler",
+     "about": "Martin's usual duo partner. Has been 'stuck in Plat' all season."
+    },
+    {
+     "id": "bilal",
+     "name": "Bilal",
+     "role": "Hungry Jack's co-driver",
+     "about": "Went on the food run with Martin. Loves a side bet."
+    },
+    {
+     "id": "declan",
+     "name": "Declan",
+     "role": "Valorant main",
+     "about": "Only plays League when someone begs. Did Martin's missions for him once."
+    },
+    {
+     "id": "daniel",
+     "name": "Daniel",
+     "role": "Got flamed last week",
+     "about": "Martin typed 'uninstall' at him in a clash game. Still brings it up."
+    },
+    {
+     "id": "christian",
+     "name": "Christian",
+     "role": "Early sleeper",
+     "about": "Went to bed in the spare room before nine, like every LAN."
     }
-  ]
+   ],
+   "how": [
+    {
+     "id": "pc",
+     "text": "Played on Martin's own PC while he was out"
+    },
+    {
+     "id": "remote",
+     "text": "Controlled Martin's PC from another room with Remote Desktop"
+    },
+    {
+     "id": "reset",
+     "text": "Reset Martin's password with a code sent to his phone"
+    },
+    {
+     "id": "chat",
+     "text": "Signed in on the lounge laptop with a password Martin once posted in the group chat"
+    },
+    {
+     "id": "sticky",
+     "text": "Read the password off a sticky note on Martin's desk"
+    }
+   ],
+   "why": [
+    {
+     "id": "duo",
+     "text": "To keep Martin below Diamond so they could still duo"
+    },
+    {
+     "id": "bet",
+     "text": "To win a bet that Martin wouldn't hit Diamond this season"
+    },
+    {
+     "id": "revenge",
+     "text": "To pay Martin back for flaming them last week"
+    },
+    {
+     "id": "prank",
+     "text": "As a bit for the LAN night stream"
+    },
+    {
+     "id": "mastery",
+     "text": "To grind Teemo mastery for a challenge"
+    }
+   ],
+   "answer": {
+    "who": "dante",
+    "how": "chat",
+    "why": "duo"
+   },
+   "cards": [
+    {
+     "id": "t1",
+     "public": true,
+     "type": "report",
+     "title": "Martin's match history",
+     "by": "op.gg-style page, printed by Martin at 22:35",
+     "fields": [
+      [
+       "21:12 to 21:31",
+       "Ranked solo. Teemo jungle. 2/9. Loss, surrendered at 15. -19 LP"
+      ],
+      [
+       "21:34 to 21:55",
+       "Ranked solo. Teemo jungle. 1/11. Loss. -18 LP"
+      ],
+      [
+       "21:58 to 22:20",
+       "Ranked solo. Teemo jungle. 0/14. Loss. -18 LP"
+      ],
+      [
+       "Now",
+       "Platinum 1, 41 LP (was 96 LP at 21:00)"
+      ]
+     ],
+     "foot": "Martin has never played Teemo in a ranked game before tonight."
+    },
+    {
+     "id": "t2",
+     "public": true,
+     "type": "doc",
+     "title": "Who was where",
+     "heading": "What everyone said at 22:40",
+     "text": "Carlin: streaming from the study all night.\nDante: out the back on the trampoline, on a call with his girlfriend.\nBilal: on the food run with Martin.\nDeclan: playing Valorant at his desk.\nDaniel: in ranked on his own account.\nChristian: asleep in the spare room since 20:50."
+    },
+    {
+     "id": "t3",
+     "key": true,
+     "type": "log",
+     "title": "Riot account activity: Martin",
+     "cols": [
+      "Time",
+      "Event",
+      "Device"
+     ],
+     "rows": [
+      [
+       "Thu 23:50",
+       "Sign in (remembered)",
+       "MARTIN-PC"
+      ],
+      [
+       "Fri 21:10",
+       "Sign in with password, NEW DEVICE",
+       "LOUNGE-LAPTOP"
+      ],
+      [
+       "Fri 22:24",
+       "Sign out",
+       "LOUNGE-LAPTOP"
+      ]
+     ],
+     "foot": "No password changes or reset codes in the last 90 days. Two-step sign-in is OFF on this account."
+    },
+    {
+     "id": "t4",
+     "key": true,
+     "type": "log",
+     "title": "Martin's PC: Windows event log",
+     "cols": [
+      "Time",
+      "Event"
+     ],
+     "rows": [
+      [
+       "21:04",
+       "Workstation locked"
+      ],
+      [
+       "21:04 to 22:31",
+       "No sign-in attempts. No Remote Desktop sessions (Remote Desktop is switched off)"
+      ],
+      [
+       "22:31",
+       "Workstation unlocked with Martin's PIN"
+      ]
+     ]
+    },
+    {
+     "id": "t5",
+     "key": true,
+     "type": "cctv",
+     "title": "Pet camera: the lounge",
+     "cam": "PAWCAM · LOUNGE · LOW RES",
+     "time": "21:08 to 22:25",
+     "text": "21:08: someone in a grey hoodie, hood up, sits on the couch with the family laptop and a headset. The laptop lid hides their face the whole time. They barely move for over an hour. 22:25: they shut the laptop and head for the back door."
+    },
+    {
+     "id": "t6",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: LAN night line-up",
+     "caption": "Posted to the ACE chat at 19:30 · 'the boys are back'",
+     "text": "All seven of them by the TV. Dante and Declan in matching grey ACE hoodies, Carlin in his stream headset and ACE jersey, Daniel in a red Crows top, Bilal and Martin in work shirts, Christian already in a blue onesie."
+    },
+    {
+     "id": "t7",
+     "key": true,
+     "type": "log",
+     "title": "Discord: LAN-night voice channel",
+     "cols": [
+      "Time",
+      "Who",
+      "Event"
+     ],
+     "rows": [
+      [
+       "20:50",
+       "Christian",
+       "Left channel"
+      ],
+      [
+       "21:05",
+       "Martin, Bilal",
+       "Left channel"
+      ],
+      [
+       "21:08",
+       "Dante",
+       "Left channel"
+      ],
+      [
+       "21:00 to 22:30",
+       "Declan, Daniel",
+       "In channel, speaking on and off all night"
+      ],
+      [
+       "22:27",
+       "Dante",
+       "Joined channel"
+      ],
+      [
+       "22:32",
+       "Martin, Bilal",
+       "Joined channel"
+      ]
+     ]
+    },
+    {
+     "id": "t8",
+     "key": true,
+     "type": "report",
+     "title": "Declan's Valorant history",
+     "by": "tracker page",
+     "fields": [
+      [
+       "21:01 to 21:44",
+       "Competitive, Ascent. Win 13-10"
+      ],
+      [
+       "21:49 to 22:28",
+       "Competitive, Lotus. Loss 9-13"
+      ]
+     ],
+     "foot": "Both games played from DECLAN-PC at his desk."
+    },
+    {
+     "id": "t9",
+     "key": true,
+     "type": "texts",
+     "title": "Texts: Dante and Martin",
+     "between": "Dante and Martin",
+     "msgs": [
+      [
+       "Dante",
+       "Wed 22:02",
+       "bro if u hit diamond we cant duo anymore 😭"
+      ],
+      [
+       "Martin",
+       "Wed 22:03",
+       "thats life mate. grind"
+      ],
+      [
+       "Dante",
+       "Wed 22:03",
+       "ill never get out of plat solo"
+      ],
+      [
+       "Martin",
+       "Thu 23:48",
+       "1 win off diamond. tomorrow 😎"
+      ],
+      [
+       "Dante",
+       "Fri 22:29",
+       "unlucky about the teemo stuff lol. duo tomorrow?"
+      ]
+     ]
+    },
+    {
+     "id": "t10",
+     "key": true,
+     "type": "doc",
+     "title": "Pinned in the ACE Discord",
+     "heading": "Duo rules (pinned by Carlin)",
+     "text": "Ranked duo: Diamond 4 and above can only queue with Platinum 1 or higher.\nCurrent ranks: Martin Plat 1 (96 LP), Dante Plat 2, Daniel Gold 1, Bilal Plat 4."
+    },
+    {
+     "id": "t11",
+     "type": "receipt",
+     "title": "Hungry Jack's receipt",
+     "shop": "HUNGRY JACK'S ELIZABETH",
+     "time": "Fri 21:38",
+     "lines": [
+      [
+       "2 x Whopper meal",
+       "$31.90"
+      ],
+      [
+       "Onion rings",
+       "$4.95"
+      ],
+      [
+       "Paid",
+       "Apple Pay (Martin's phone)"
+      ]
+     ],
+     "total": "$36.85"
+    },
+    {
+     "id": "t12",
+     "type": "statement",
+     "title": "Statement: Bilal",
+     "who": "Bilal",
+     "role": "Hungry Jack's co-driver",
+     "text": "I was in the car with Martin from five past nine till we got back. Yeah, I've got fifty bucks on him not making Diamond before the season ends. Doesn't mean I'd do anything. I was eating onion rings in a car park."
+    },
+    {
+     "id": "t13",
+     "type": "texts",
+     "title": "Texts: Daniel and Martin",
+     "between": "Daniel and Martin",
+     "msgs": [
+      [
+       "Daniel",
+       "Last Sat",
+       "you typed uninstall at me in front of everyone"
+      ],
+      [
+       "Martin",
+       "Last Sat",
+       "it was a joke mate"
+      ],
+      [
+       "Daniel",
+       "Last Sat",
+       "watch your back 🙂"
+      ]
+     ]
+    },
+    {
+     "id": "t14",
+     "type": "statement",
+     "title": "Statement: Carlin",
+     "who": "Carlin",
+     "role": "The host",
+     "text": "I was live from eight till half eleven, face cam on the whole time, check the VOD. The laptop on the couch is Mum's. Anyone can use it, there's no password on it. Yes, I'd joked about doing a 'sabotage a mate' bit on stream, but it never happened."
+    },
+    {
+     "id": "t15",
+     "type": "report",
+     "title": "Carlin's stream",
+     "by": "Twitch VOD page",
+     "fields": [
+      [
+       "Live",
+       "20:00 to 23:30, 'LAN NIGHT w the boys'"
+      ],
+      [
+       "Face cam",
+       "On for the whole stream, in the study"
+      ],
+      [
+       "Game",
+       "Minecraft the whole time"
+      ]
+     ]
+    },
+    {
+     "id": "t16",
+     "type": "photo",
+     "title": "Photo: Martin's desk",
+     "caption": "Taken by Martin at 22:33",
+     "text": "Monitor, keyboard, a Hungry Jack's bag and a can of Mother. Nothing stuck to the monitor or the desk. Martin: 'I don't do sticky notes, I'm not eighty.'"
+    },
+    {
+     "id": "t17",
+     "key": true,
+     "type": "doc",
+     "title": "Search: ACE group chat",
+     "heading": "Results for 'password'",
+     "text": "Martin, 14 Mar 2025: 'declan pw is katarina4ever99 do my prowler missions pls'\nDeclan, 14 Mar 2025: 'done. change ur password lol'\nMartin, 14 Mar 2025: 'nah too lazy'"
+    },
+    {
+     "id": "t18",
+     "type": "statement",
+     "title": "Statement: Christian",
+     "who": "Christian",
+     "role": "Early sleeper",
+     "text": "I was asleep by nine. I heard the back door go twice, once a bit after nine and once around half ten, and someone laughing out there. I didn't get up."
+    }
+   ],
+   "leads": [
+    {
+     "id": "tl1",
+     "title": "Check the lounge laptop",
+     "card": {
+      "id": "tl1c",
+      "type": "report",
+      "title": "The lounge laptop",
+      "by": "Martin and Carlin, 22:45",
+      "fields": [
+       [
+        "Browser",
+        "Discord open in a tab, signed in as dante_jgl"
+       ],
+       [
+        "Discord search history",
+        "'martin password' (21:09)"
+       ],
+       [
+        "League client",
+        "Remembers last sign-in: Martin's account"
+       ]
+      ]
+     }
+    },
+    {
+     "id": "tl2",
+     "title": "Ask for Dante's phone",
+     "card": {
+      "id": "tl2c",
+      "type": "note",
+      "title": "Dante's call log",
+      "text": "Recent calls on Dante's phone:\nFri 18:12, Mum, 2 min\nThu 20:40, Pizza Hut, 1 min\nNo calls at all between 19:00 and 23:00 on Friday."
+     }
+    },
+    {
+     "id": "tl3",
+     "title": "Ask Martin about the password",
+     "card": {
+      "id": "tl3c",
+      "type": "statement",
+      "title": "Statement: Martin",
+      "who": "Martin",
+      "role": "The victim",
+      "text": "Yes, I put it in the chat once so Declan could do my missions. I never changed it. Who would scroll back that far?"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "text": "Martin's PC stayed locked from 21:04 till he unlocked it at 22:31, and Remote Desktop is off, so nobody played on his PC or controlled it from elsewhere.",
+     "cards": [
+      "t4"
+     ]
+    },
+    {
+     "text": "The games came from LOUNGE-LAPTOP with a normal password sign-in and no reset code (Martin had his phone at Hungry Jack's anyway). There's no sticky note on his desk, but his password is sitting in the group chat from 2025.",
+     "cards": [
+      "t3",
+      "t11",
+      "t16",
+      "t17"
+     ]
+    },
+    {
+     "text": "The pet cam shows a grey hoodie on the couch with the laptop from 21:08 to 22:25. Only Dante and Declan wore grey hoodies.",
+     "cards": [
+      "t5",
+      "t6"
+     ]
+    },
+    {
+     "text": "Declan was in two Valorant games at his desk and talking in voice all night. Dante left voice at 21:08 and came back at 22:27, the same times as the couch. Christian heard the back door around then too: Dante's 'trampoline call' cover story.",
+     "cards": [
+      "t7",
+      "t8",
+      "t18"
+     ]
+    },
+    {
+     "text": "Bilal was in the car with Martin, Carlin was on face cam in the study, Daniel (in red) was in voice all night, and Christian left voice at 20:50 for bed.",
+     "cards": [
+      "t11",
+      "t12",
+      "t14",
+      "t15",
+      "t6",
+      "t7"
+     ]
+    },
+    {
+     "text": "Why: if Martin reached Diamond, Dante (Plat 2) couldn't duo with him any more. Bilal's bet and Daniel's grudge had no chance to act, Carlin's stream bit never happened, and Teemo mastery on someone else's account is worth nothing.",
+     "cards": [
+      "t9",
+      "t10",
+      "t13"
+     ]
+    }
+   ],
+   "story": "Dante had been riding Martin's duo all season, and once Martin hit Diamond the duo rules would split them up. While Martin and Bilal were out for Hungry Jack's, Dante left the voice channel, said he was on a call out the back, and sat on the couch with Carlin's mum's laptop instead. He searched the group chat for Martin's old password, signed in, and played three deliberately awful games of jungle Teemo. Then he slipped out the back door and came in from the trampoline, asking about a duo for tomorrow."
+  },
+  {
+   "id": "castle",
+   "no": 13,
+   "title": "The Castle Fire",
+   "difficulty": 2,
+   "minutes": 25,
+   "colour": "#d9643a",
+   "tagline": "Three months of building. Seven minutes of lava.",
+   "setting": "ACE SMP Minecraft server · the night before the anniversary reveal · Saturday, 03:19",
+   "intro": "For three months the clan has been building a huge castle on the ACE SMP server, ready to show off at the server's first birthday on Saturday night. At 03:12 on Saturday morning somebody poured lava over the roof. By 03:19 the whole thing had burned down to the stone. The account that did it, Steve_8812, has never been seen before and hasn't logged in since. Somebody in ACE is behind it.",
+   "question": "Who burned the castle, how did they do it, and why?",
+   "suspects": [
+    {
+     "id": "clammy",
+     "name": "Clammy",
+     "role": "Server admin, castle designer",
+     "about": "Runs the server, approves new players and drew the castle plans."
+    },
+    {
+     "id": "daniel",
+     "name": "Daniel",
+     "role": "Lost the vote",
+     "about": "His design, a giant tower, lost the vote for the birthday build."
+    },
+    {
+     "id": "william",
+     "name": "William",
+     "role": "Daniel's housemate",
+     "about": "Plays on the same Wi-Fi as Daniel. Works night shifts at the servo."
+    },
+    {
+     "id": "carlin",
+     "name": "Carlin",
+     "role": "YouTuber",
+     "about": "Runs the 'Carlin Plays' channel. Slept on Daniel and William's couch on Friday."
+    },
+    {
+     "id": "bilal",
+     "name": "Bilal",
+     "role": "Wants a fresh map",
+     "about": "Has been asking for a server reset for weeks."
+    },
+    {
+     "id": "martin",
+     "name": "Martin",
+     "role": "Banned last month",
+     "about": "Clammy banned his main account for using an x-ray pack. Still sore about it."
+    }
+   ],
+   "how": [
+    {
+     "id": "alt",
+     "text": "Poured lava from a brand-new alt account"
+    },
+    {
+     "id": "own",
+     "text": "Lit the roof with flint and steel on their own account"
+    },
+    {
+     "id": "tnt",
+     "text": "Blew the walls open with TNT"
+    },
+    {
+     "id": "console",
+     "text": "Ran a fill command from the server console"
+    },
+    {
+     "id": "backup",
+     "text": "Loaded an old backup of the world without the castle"
+    }
+   ],
+   "why": [
+    {
+     "id": "content",
+     "text": "To film a dramatic video about it"
+    },
+    {
+     "id": "vote",
+     "text": "To get back at the clan for losing the build vote"
+    },
+    {
+     "id": "reset",
+     "text": "To force a fresh new map"
+    },
+    {
+     "id": "revenge",
+     "text": "To get back at the admin for a ban"
+    },
+    {
+     "id": "hide",
+     "text": "To hide a secret item-dupe farm under the castle"
+    }
+   ],
+   "answer": {
+    "who": "carlin",
+    "how": "alt",
+    "why": "content"
+   },
+   "cards": [
+    {
+     "id": "m1",
+     "public": true,
+     "type": "report",
+     "title": "Server incident report",
+     "by": "Clammy, Saturday 08:30",
+     "fields": [
+      [
+       "What",
+       "The anniversary castle burned down to the stone. About 2,300 blocks of wood, wool and banners gone."
+      ],
+      [
+       "When",
+       "03:12 to 03:19, Saturday morning"
+      ],
+      [
+       "Account",
+       "Steve_8812. First joined Saturday 03:09. Left 03:20. Never seen before or since."
+      ],
+      [
+       "Reveal",
+       "Was planned for Saturday 20:00, the server's first birthday"
+      ]
+     ]
+    },
+    {
+     "id": "m2",
+     "public": true,
+     "type": "doc",
+     "title": "How ACE SMP works",
+     "heading": "Server rules, pinned",
+     "text": "Only whitelisted accounts can join. Anyone can fill in the whitelist form; Clammy approves it.\nThe block log records every block placed or broken, and by whom.\nFor privacy the login log never shows internet addresses: it gives each one a number, like Address #3.\nOnly Clammy can type into the server console."
+    },
+    {
+     "id": "m3",
+     "key": true,
+     "type": "log",
+     "title": "Block log: castle area",
+     "cols": [
+      "Time",
+      "Account",
+      "Action"
+     ],
+     "rows": [
+      [
+       "03:12",
+       "Steve_8812",
+       "Placed lava x6 (castle roof)"
+      ],
+      [
+       "03:14",
+       "Steve_8812",
+       "Placed lava x8 (north towers)"
+      ],
+      [
+       "03:12 to 03:19",
+       "#fire",
+       "Burned 2,311 blocks"
+      ],
+      [
+       "03:19",
+       "Steve_8812",
+       "Picked up lava bucket x1"
+      ]
+     ],
+     "foot": "No explosions logged anywhere on the map that night. No other account placed or broke a block near the castle."
+    },
+    {
+     "id": "m4",
+     "key": true,
+     "type": "log",
+     "title": "Login log: this week",
+     "cols": [
+      "Account",
+      "Address",
+      "Last seen"
+     ],
+     "rows": [
+      [
+       "Clammy_Builds",
+       "Address #1",
+       "Fri 23:40"
+      ],
+      [
+       "BilalBoss",
+       "Address #2",
+       "Fri 21:15"
+      ],
+      [
+       "WillyNilly (William)",
+       "Address #3",
+       "Thu 14:20"
+      ],
+      [
+       "DanTheMan (Daniel)",
+       "Address #3",
+       "Fri 22:55"
+      ],
+      [
+       "CarlinPlays",
+       "Address #4",
+       "Thu 19:00"
+      ],
+      [
+       "MartinMC (banned)",
+       "Address #5",
+       "Tue 16:02 (refused)"
+      ],
+      [
+       "Steve_8812",
+       "Address #3",
+       "Sat 03:09 to 03:20"
+      ]
+     ],
+     "foot": "Nobody else was online between 01:00 and 07:00 on Saturday."
+    },
+    {
+     "id": "m5",
+     "key": true,
+     "type": "log",
+     "title": "Server console log",
+     "cols": [
+      "Time",
+      "Entry"
+     ],
+     "rows": [
+      [
+       "Fri 23:41",
+       "Clammy: save-all"
+      ],
+      [
+       "Fri 23:41 to Sat 08:25",
+       "No commands typed"
+      ],
+      [
+       "Sat 08:25",
+       "Clammy: co inspect"
+      ]
+     ],
+     "foot": "The server has been running for 3 days without a restart. No backup has been loaded since October."
+    },
+    {
+     "id": "m6",
+     "key": true,
+     "type": "report",
+     "title": "Ampol Gepps Cross: timesheet",
+     "by": "Night manager",
+     "fields": [
+      [
+       "Staff",
+       "William"
+      ],
+      [
+       "Clocked in",
+       "Fri 21:58"
+      ],
+      [
+       "Clocked out",
+       "Sat 06:04"
+      ],
+      [
+       "Note",
+       "On the counter alone 00:00 to 06:00. Till camera shows him serving a customer at 03:11."
+      ]
+     ]
+    },
+    {
+     "id": "m7",
+     "key": true,
+     "type": "report",
+     "title": "Daniel's smartwatch: sleep",
+     "by": "Watch app export",
+     "fields": [
+      [
+       "Asleep",
+       "Sat 01:20 to 08:40"
+      ],
+      [
+       "Deep sleep",
+       "02:40 to 04:10, no movement"
+      ],
+      [
+       "Heart rate 03:00 to 03:30",
+       "52 to 55, resting"
+      ]
+     ]
+    },
+    {
+     "id": "m8",
+     "key": true,
+     "type": "texts",
+     "title": "Texts: Carlin and Daniel",
+     "between": "Carlin and Daniel",
+     "msgs": [
+      [
+       "Carlin",
+       "Fri 17:02",
+       "can i crash on ur couch tonight? my street's getting resurfaced at 6am"
+      ],
+      [
+       "Daniel",
+       "Fri 17:10",
+       "yeah couch is yours. wifi's on the fridge"
+      ],
+      [
+       "Carlin",
+       "Fri 23:30",
+       "here. ur couch is elite"
+      ]
+     ]
+    },
+    {
+     "id": "m9",
+     "key": true,
+     "type": "log",
+     "title": "Daniel and William's router",
+     "cols": [
+      "Device",
+      "02:00 to 04:00"
+     ],
+     "rows": [
+      [
+       "DANIELS-PC",
+       "Asleep, no traffic"
+      ],
+      [
+       "DANIELS-PHONE",
+       "Connected, almost no traffic"
+      ],
+      [
+       "CARLIN-LAPTOP",
+       "Heavy traffic 02:48 to 03:26"
+      ],
+      [
+       "WILLIAMS-PHONE",
+       "Not home"
+      ]
+     ]
+    },
+    {
+     "id": "m10",
+     "key": true,
+     "type": "doc",
+     "title": "Carlin Plays: YouTube Studio",
+     "heading": "Scheduled uploads",
+     "text": "'WHO BURNED THE ACE CASTLE?! (full investigation)'\nCreated: Sat 02:55. Scheduled to go public: Sat 09:00.\nThumbnail draft: the castle on fire, with a big red arrow."
+    },
+    {
+     "id": "m11",
+     "type": "doc",
+     "title": "Whitelist form: Steve_8812",
+     "heading": "Submitted Thursday 17:44",
+     "text": "Name: Steve\nAccount: Steve_8812\nWhy do you want to join: 'mate of an ACE member, visiting from Perth'\nWhich member vouches for you: (left blank)\nApproved by Clammy, Thu 18:02."
+    },
+    {
+     "id": "m12",
+     "type": "doc",
+     "title": "Birthday build vote",
+     "heading": "Results, posted 2 Oct",
+     "text": "Clammy's castle: 6 votes\nDaniel's tower: 3 votes\nDaniel, in chat: 'rigged. my tower would've slapped.'"
+    },
+    {
+     "id": "m13",
+     "type": "texts",
+     "title": "ACE chat: Bilal",
+     "between": "ACE group chat",
+     "msgs": [
+      [
+       "Bilal",
+       "Tue 20:10",
+       "this map is cooked. reset when"
+      ],
+      [
+       "Clammy",
+       "Tue 20:12",
+       "after the birthday. maybe"
+      ],
+      [
+       "Bilal",
+       "Tue 20:13",
+       "i'll hold you to it"
+      ]
+     ]
+    },
+    {
+     "id": "m14",
+     "type": "statement",
+     "title": "Statement: Martin",
+     "who": "Martin",
+     "role": "Banned last month",
+     "text": "I'm banned, aren't I. I tried to log in on Tuesday and got refused. I haven't made an alt, I've got better things to do. Was I angry at Clammy? Yeah. Still am."
+    },
+    {
+     "id": "m15",
+     "type": "statement",
+     "title": "Statement: Clammy",
+     "who": "Clammy",
+     "role": "Server admin",
+     "text": "I approved Steve because the form said he was a mate. Plenty of you bring mates on. I saved the world at quarter to midnight and went to bed. If I wanted to hide something under my own castle I'd just build over it, I wouldn't burn it."
+    },
+    {
+     "id": "m16",
+     "type": "statement",
+     "title": "Statement: Carlin",
+     "who": "Carlin",
+     "role": "YouTuber",
+     "text": "I was out cold on that couch by one. Didn't touch my laptop all night. Yeah I'll make a video about it, it's the biggest thing that's ever happened on the server."
+    },
+    {
+     "id": "m17",
+     "type": "statement",
+     "title": "Statement: William",
+     "who": "William",
+     "role": "Daniel's housemate",
+     "text": "I was at work from ten till six, ask the servo. Got home about twenty past six. Carlin was asleep on the couch."
+    }
+   ],
+   "leads": [
+    {
+     "id": "ml1",
+     "title": "Look at Carlin's laptop",
+     "card": {
+      "id": "ml1c",
+      "type": "report",
+      "title": "Carlin's laptop",
+      "by": "Daniel, Saturday 10:00",
+      "fields": [
+       [
+        "Minecraft launcher",
+        "Two accounts signed in: CarlinPlays and Steve_8812"
+       ],
+       [
+        "Steve_8812",
+        "Bought Thursday 17:31, receipt to a Gmail Carlin uses for his channel"
+       ],
+       [
+        "Recording software",
+        "Last recording: Sat 03:08 to 03:22"
+       ]
+      ]
+     }
+    },
+    {
+     "id": "ml2",
+     "title": "Check the server chat log",
+     "card": {
+      "id": "ml2c",
+      "type": "log",
+      "title": "Server chat",
+      "cols": [
+       "Time",
+       "Account",
+       "Message"
+      ],
+      "rows": [
+       [
+        "03:10",
+        "Steve_8812",
+        "(no messages)"
+       ],
+       [
+        "03:19",
+        "Steve_8812",
+        "for the content 🔥"
+       ]
+      ]
+     }
+    },
+    {
+     "id": "ml3",
+     "title": "Ask Daniel what he woke up to",
+     "card": {
+      "id": "ml3c",
+      "type": "statement",
+      "title": "Statement: Daniel",
+      "who": "Daniel",
+      "role": "Lost the vote",
+      "text": "I woke at twenty to nine and Carlin was already up, editing. He said 'you'll want to see this', and showed me the castle burning before anyone had even posted about it in the chat."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "text": "The block log shows only lava from Steve_8812 and the fire spreading: no explosions, no other account. The console had no commands all night and no backup has been loaded since October. So it was lava from a new alt.",
+     "cards": [
+      "m3",
+      "m5"
+     ]
+    },
+    {
+     "text": "Steve_8812 was whitelisted on Thursday with nobody vouching for it, and it joined from Address #3: Daniel and William's house. Clammy, Bilal, Martin and Carlin's own home all use different addresses.",
+     "cards": [
+      "m11",
+      "m4"
+     ]
+    },
+    {
+     "text": "William was alone on the servo counter all night and served a customer at 03:11.",
+     "cards": [
+      "m6",
+      "m17"
+     ]
+    },
+    {
+     "text": "Daniel's watch has him in deep sleep with a resting heart rate from 02:40 to 04:10.",
+     "cards": [
+      "m7"
+     ]
+    },
+    {
+     "text": "But Carlin was sleeping on their couch that night, and the router shows his laptop busy from 02:48 to 03:26, right around the fire. His own home address (#4) wasn't used, because he wasn't home.",
+     "cards": [
+      "m8",
+      "m9",
+      "m16"
+     ]
+    },
+    {
+     "text": "Why: Carlin scheduled 'WHO BURNED THE ACE CASTLE?!' at 02:55, seventeen minutes before the first lava was placed. Daniel's lost vote, Bilal's reset and Martin's ban are all motives, but none of them could have been on Address #3 at 03:09.",
+     "cards": [
+      "m10",
+      "m12",
+      "m13",
+      "m14",
+      "m15"
+     ]
+    }
+   ],
+   "story": "Carlin wanted the biggest video his channel had ever had. On Thursday he bought a second Minecraft account, filled in the whitelist form as 'a mate visiting from Perth' and Clammy approved it. On Friday he asked to crash on Daniel's couch, so the fire would come from Daniel and William's Wi-Fi, not his own. At 02:55 he scheduled the 'investigation' video, at 03:08 he started recording, and at 03:12 Steve_8812 poured lava over the castle roof. By morning he was editing the footage."
+  },
+  {
+   "id": "galah",
+   "no": 14,
+   "title": "Where's Gary?",
+   "difficulty": 2,
+   "minutes": 25,
+   "colour": "#f28cb4",
+   "tagline": "Grand final day. The club's two-metre pink galah has flown.",
+   "setting": "Gepps Cross Galahs Football Club · clubrooms · Saturday, 07:00",
+   "intro": "Gary the Galah, the Gepps Cross Galahs' two-metre pink mascot suit, lives on a stand in the locked property room. On Saturday morning, the day of the club's first grand final in eleven years, the stand is empty. The alarm was set all night and the doors are fine. Six people had a reason to be at the clubrooms on Friday.",
+   "question": "Who took Gary, how did they get him out, and why?",
+   "suspects": [
+    {
+     "id": "christian",
+     "name": "Christian",
+     "role": "Club president",
+     "about": "Holds the main keys and the alarm. Has been trying to cut costs all year."
+    },
+    {
+     "id": "declan",
+     "name": "Declan",
+     "role": "Inside Gary for six seasons",
+     "about": "The man in the suit. His buck's party is on Saturday night."
+    },
+    {
+     "id": "dante",
+     "name": "Dante",
+     "role": "Senior coach",
+     "about": "First grand final as coach. Famously superstitious: same socks every finals game."
+    },
+    {
+     "id": "bilal",
+     "name": "Bilal",
+     "role": "Canteen manager",
+     "about": "Runs the canteen and has his own alarm code. Says the club owes him money."
+    },
+    {
+     "id": "william",
+     "name": "William",
+     "role": "Plays for the rivals",
+     "about": "Left the Galahs for the Pooraka Pelicans last year. They're Saturday's opponents."
+    },
+    {
+     "id": "martin",
+     "name": "Martin",
+     "role": "Groundskeeper",
+     "about": "Mows and lines the oval. In charge of the spare key, which he says he lost."
+    }
+   ],
+   "how": [
+    {
+     "id": "bags",
+     "text": "Carried it out in the kit bags on Friday afternoon"
+    },
+    {
+     "id": "code",
+     "text": "Came back at night and used their own alarm code"
+    },
+    {
+     "id": "spare",
+     "text": "Let themselves in with the lost spare key"
+    },
+    {
+     "id": "window",
+     "text": "Passed it out through the toilet window"
+    },
+    {
+     "id": "trailer",
+     "text": "Drove off with it in the line-marking trailer"
+    }
+   ],
+   "why": [
+    {
+     "id": "jinx",
+     "text": "To break the curse of Gary at finals"
+    },
+    {
+     "id": "bucks",
+     "text": "To wear Gary at a buck's party"
+    },
+    {
+     "id": "rival",
+     "text": "To embarrass the Galahs before the grand final"
+    },
+    {
+     "id": "insurance",
+     "text": "To claim the insurance and buy a new suit"
+    },
+    {
+     "id": "ransom",
+     "text": "To hold Gary until the club paid a debt"
+    }
+   ],
+   "answer": {
+    "who": "dante",
+    "how": "bags",
+    "why": "jinx"
+   },
+   "cards": [
+    {
+     "id": "f1",
+     "public": true,
+     "type": "report",
+     "title": "Club incident report",
+     "by": "Christian, Saturday 07:20",
+     "fields": [
+      [
+       "Missing",
+       "Gary the Galah mascot suit (body, wings, 90 cm head, big orange feet)"
+      ],
+      [
+       "Where from",
+       "His stand in the property room, which is always locked"
+      ],
+      [
+       "Alarm",
+       "Set all night, no break-in alarms. Doors and windows undamaged."
+      ],
+      [
+       "Game",
+       "Grand final v Pooraka Pelicans, Saturday 14:10"
+      ]
+     ]
+    },
+    {
+     "id": "f2",
+     "public": true,
+     "type": "doc",
+     "title": "Property room rules",
+     "heading": "Taped to the property room door",
+     "text": "The only key hangs in the office. Sign it out and back in on the sheet, every time.\nThe spare key is kept by the groundskeeper.\nThe toilet window next door is the old small one, 30 cm wide. Do not open it, the latch is broken."
+    },
+    {
+     "id": "f3",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: new footballs arrive",
+     "caption": "Posted by Christian to the club page, Fri 16:02",
+     "text": "Christian holding up a box of new footballs in the property room. Gary stands on his stand behind him, wings out, head on."
+    },
+    {
+     "id": "f4",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: Friday training",
+     "caption": "Posted by the club at 17:30 · 'Last session before the big one!'",
+     "text": "The whole squad in a huddle in front of the clubrooms. Behind them the property room door is propped open. Gary's stand is clearly visible through it, and it's empty."
+    },
+    {
+     "id": "f5",
+     "key": true,
+     "type": "log",
+     "title": "Property room key sheet",
+     "cols": [
+      "Out",
+      "Back",
+      "Who",
+      "Reason"
+     ],
+     "rows": [
+      [
+       "Fri 15:50",
+       "Fri 16:05",
+       "Christian",
+       "Ball delivery"
+      ],
+      [
+       "Fri 16:30",
+       "Fri 16:45",
+       "Dante",
+       "Kit bags out for washing"
+      ],
+      [
+       "Fri 17:25",
+       "Fri 18:40",
+       "Dante",
+       "Cones and bibs for training"
+      ]
+     ],
+     "foot": "Nobody else signed the key out on Thursday or Friday."
+    },
+    {
+     "id": "f6",
+     "key": true,
+     "type": "cctv",
+     "title": "Laundromat camera",
+     "cam": "SUDS 24/7 · ENFIELD · CAM 1",
+     "time": "Fri 19:02 to 19:09",
+     "text": "A man in a Galahs coaching jacket carries in four big club kit bags. He loads three of them into the machines and carries the fourth, much bigger and lumpy, straight back out to a white ute. He never opens it."
+    },
+    {
+     "id": "f7",
+     "key": true,
+     "type": "texts",
+     "title": "Texts: Dante and the assistant coach",
+     "between": "Dante and Nic (assistant coach)",
+     "msgs": [
+      [
+       "Dante",
+       "Wed 21:30",
+       "4 finals with that galah on the boundary. 4 losses."
+      ],
+      [
+       "Nic",
+       "Wed 21:32",
+       "mate it's a suit"
+      ],
+      [
+       "Dante",
+       "Wed 21:33",
+       "not this year. not on my watch."
+      ],
+      [
+       "Nic",
+       "Sat 07:45",
+       "Gary's gone?!"
+      ],
+      [
+       "Dante",
+       "Sat 07:46",
+       "terrible news. anyway big day, focus"
+      ]
+     ]
+    },
+    {
+     "id": "f8",
+     "key": true,
+     "type": "log",
+     "title": "Clubrooms alarm log",
+     "cols": [
+      "Time",
+      "Code",
+      "Event"
+     ],
+     "rows": [
+      [
+       "Fri 21:04",
+       "#01 Christian",
+       "Armed"
+      ],
+      [
+       "Fri 23:40",
+       "#12 Bilal",
+       "Disarmed"
+      ],
+      [
+       "Fri 23:52",
+       "#12 Bilal",
+       "Armed"
+      ],
+      [
+       "Sat 07:00",
+       "#01 Christian",
+       "Disarmed"
+      ]
+     ]
+    },
+    {
+     "id": "f9",
+     "key": true,
+     "type": "cctv",
+     "title": "Car park camera",
+     "cam": "CLUBROOMS · CAR PARK",
+     "time": "Fri 23:38 to 23:54",
+     "text": "Bilal pulls up, unlocks the canteen door and goes in. He comes out at 23:51 holding just his phone, waving it at the camera like he's proving something. Nothing else in his hands."
+    },
+    {
+     "id": "f10",
+     "key": true,
+     "type": "email",
+     "title": "Email: the spare key",
+     "from": "Martin",
+     "to": "Club committee",
+     "subject": "Lost the spare key",
+     "time": "Sep 3",
+     "text": "Sorry all, I've lost the spare property room key, I think it went in the mower catcher. I've ordered a new one, the locksmith says it'll be January."
+    },
+    {
+     "id": "f11",
+     "type": "doc",
+     "title": "Gary's spec sheet",
+     "heading": "From the costume maker, 2019",
+     "text": "Height: 2.1 m\nHead: 90 cm wide, rigid foam, doesn't fold\nBody and wings: fold into one large bag\nWeight: 9 kg"
+    },
+    {
+     "id": "f12",
+     "type": "texts",
+     "title": "Texts: Declan and Christian",
+     "between": "Declan and Christian",
+     "msgs": [
+      [
+       "Declan",
+       "Mon 18:00",
+       "can I borrow Gary for my bucks sat night? 🙏"
+      ],
+      [
+       "Christian",
+       "Mon 18:30",
+       "absolutely not"
+      ],
+      [
+       "Declan",
+       "Mon 18:31",
+       "fine. hiring a gorilla instead"
+      ]
+     ]
+    },
+    {
+     "id": "f13",
+     "type": "receipt",
+     "title": "Costume hire receipt",
+     "shop": "PARTY TIME COSTUMES · PROSPECT",
+     "time": "Thu 12:15",
+     "lines": [
+      [
+       "Gorilla suit (deluxe)",
+       "$85.00"
+      ],
+      [
+       "Bond",
+       "$100.00"
+      ],
+      [
+       "Return by",
+       "Mon"
+      ]
+     ],
+     "total": "$185.00",
+     "foot": "Customer: Declan."
+    },
+    {
+     "id": "f14",
+     "type": "doc",
+     "title": "Club insurance renewal",
+     "heading": "Letter, March",
+     "text": "To lower the premium by $80, the club has removed the mascot costume from the policy as agreed by the president. It is not covered for theft or damage."
+    },
+    {
+     "id": "f15",
+     "type": "receipt",
+     "title": "Bank transfer",
+     "shop": "BANKSA",
+     "time": "Thu 10:02",
+     "lines": [
+      [
+       "From",
+       "Gepps Cross Galahs FC"
+      ],
+      [
+       "To",
+       "Bilal"
+      ],
+      [
+       "Reference",
+       "canteen stock owed, thanks Bil"
+      ]
+     ],
+     "total": "$400.00"
+    },
+    {
+     "id": "f16",
+     "type": "statement",
+     "title": "Statement: William",
+     "who": "William",
+     "role": "Plays for the rivals",
+     "text": "I was at the Pelicans' grand final dinner from four till ten on Friday, there are about a hundred photos. Yes, our page posted 'Where's your galah?' on Saturday. That's banter, I didn't write it and I didn't take him."
+    },
+    {
+     "id": "f17",
+     "type": "statement",
+     "title": "Statement: Bilal",
+     "who": "Bilal",
+     "role": "Canteen manager",
+     "text": "I left my phone in the canteen after stocktake and came back for it. Ten minutes, in and out. I don't even have a key to the property room. And the club paid me on Thursday, so no, I'm not holding anyone's bird hostage."
+    },
+    {
+     "id": "f18",
+     "type": "statement",
+     "title": "Statement: Dante",
+     "who": "Dante",
+     "role": "Senior coach",
+     "text": "I took the kit bags to the laundromat like I do every Friday, and the cones out for training. I never touched Gary. I'm a coach, not a thief. And it's not superstition if it's true."
+    },
+    {
+     "id": "f19",
+     "type": "statement",
+     "title": "Statement: Martin",
+     "who": "Martin",
+     "role": "Groundskeeper",
+     "text": "I was lining the oval all afternoon, you can see me on the ride-on in the background of half the training photos. The line-marking trailer has paint in it, not galahs."
+    }
+   ],
+   "leads": [
+    {
+     "id": "fl1",
+     "title": "Look in Dante's ute",
+     "card": {
+      "id": "fl1c",
+      "type": "report",
+      "title": "Dante's ute tray",
+      "by": "Christian, Saturday 12:30",
+      "fields": [
+       [
+        "Under a tarp",
+        "One club kit bag, zipped, very full"
+       ],
+       [
+        "Inside",
+        "Gary's folded body and wings, and the 90 cm head jammed in sideways"
+       ],
+       [
+        "Also",
+        "A note: 'Back after the game. Sorry Gary.'"
+       ]
+      ]
+     }
+    },
+    {
+     "id": "fl2",
+     "title": "Ask the laundromat attendant",
+     "card": {
+      "id": "fl2c",
+      "type": "statement",
+      "title": "Statement: Tran",
+      "who": "Tran",
+      "role": "Laundromat attendant",
+      "text": "The footy coach comes in every Friday with three bags. This week he had four. I said 'big week?' and he said 'one's not for washing', and took it back to the car."
+     }
+    },
+    {
+     "id": "fl3",
+     "title": "Ask Nic, the assistant coach",
+     "card": {
+      "id": "fl3c",
+      "type": "statement",
+      "title": "Statement: Nic",
+      "who": "Nic",
+      "role": "Assistant coach",
+      "text": "Dante's been on about the galah curse since the semi. He made me move my car because it was parked where it was parked last time we lost."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "text": "At 16:02 Gary was on his stand; by the 17:30 training photo the stand was empty. So he went on Friday afternoon, hours before the alarm was even set at 21:04.",
+     "cards": [
+      "f3",
+      "f4",
+      "f8"
+     ]
+    },
+    {
+     "text": "That rules out the night visit: Bilal's 23:40 code was for ten minutes in the canteen and he walked out with only his phone. He has no property room key anyway.",
+     "cards": [
+      "f8",
+      "f9",
+      "f17"
+     ]
+    },
+    {
+     "text": "The property room is locked and the only key is on the sheet. Between 16:05 and 17:30 only Dante had it, 16:30 to 16:45, 'kit bags out for washing'. The spare key has been lost since September, and a 90 cm rigid head won't go through a 30 cm window.",
+     "cards": [
+      "f5",
+      "f2",
+      "f10",
+      "f11"
+     ]
+    },
+    {
+     "text": "At the laundromat Dante washed three bags and took a big lumpy fourth one straight back to his ute.",
+     "cards": [
+      "f6"
+     ]
+    },
+    {
+     "text": "Christian left after the ball delivery, William was at the Pelicans' dinner, and Martin was on the ride-on, and none of them had the key between 16:05 and 17:30. Declan had already hired a gorilla for his buck's.",
+     "cards": [
+      "f16",
+      "f19",
+      "f12",
+      "f13"
+     ]
+    },
+    {
+     "text": "Why: Dante blames Gary for four finals losses and texted 'not this year'. Christian had already taken Gary off the insurance, and Bilal was paid what he was owed on Thursday.",
+     "cards": [
+      "f7",
+      "f14",
+      "f15"
+     ]
+    }
+   ],
+   "story": "Dante had coached the Galahs to four finals and lost all four with Gary dancing on the boundary. Before his first grand final he wasn't taking the risk. On Friday afternoon he signed the property room key out 'for kit bags', folded Gary into the biggest one with the head jammed in sideways, and carried him out with the washing. At the laundromat he washed the other three and put Gary in his ute under a tarp, planning to put him back once the cup was won."
+  },
+  {
+   "id": "monaro",
+   "no": 15,
+   "title": "Dead on the Grid",
+   "difficulty": 2,
+   "minutes": 25,
+   "colour": "#e8c23a",
+   "tagline": "The favourite for Best in Show won't start, and judging is at ten.",
+   "setting": "Northern Plains Show & Shine · Shed C, showgrounds · Sunday, 08:30",
+   "intro": "Clammy's 1974 Monaro, restored bolt by bolt over six years, was the clear favourite for Best in Show and the $5,000 Original class prize. It drove into Shed C on Saturday and sat there overnight. At 08:30 on Sunday, ninety minutes before judging, it cranked and cranked and wouldn't fire. The show's mechanic says someone did it on purpose.",
+   "question": "Who stopped the Monaro, how did they do it, and why?",
+   "suspects": [
+    {
+     "id": "clammy",
+     "name": "Clammy",
+     "role": "Owner of the Monaro",
+     "about": "Six years and most of his savings in that car. Wears the navy entrant's jacket."
+    },
+    {
+     "id": "william",
+     "name": "William",
+     "role": "Torana owner",
+     "about": "Came second to the Monaro last year. Also an entrant, also in navy."
+    },
+    {
+     "id": "christian",
+     "name": "Christian",
+     "role": "Wants to buy it",
+     "about": "Has offered Clammy $60,000 for the Monaro twice this year."
+    },
+    {
+     "id": "daniel",
+     "name": "Daniel",
+     "role": "Original class judge",
+     "about": "Checks engine numbers against the factory records. Fell out with Clammy in 2025."
+    },
+    {
+     "id": "bilal",
+     "name": "Bilal",
+     "role": "Night security",
+     "about": "Locks Shed C at night and walks the grounds with a torch."
+    },
+    {
+     "id": "martin",
+     "name": "Martin",
+     "role": "Coffee van owner",
+     "about": "Runs the coffee van, and an 'unofficial' Best in Show tipping board on the side of it."
+    }
+   ],
+   "how": [
+    {
+     "id": "rotor",
+     "text": "Took the rotor button out of the distributor"
+    },
+    {
+     "id": "sugar",
+     "text": "Put sugar in the petrol tank"
+    },
+    {
+     "id": "lights",
+     "text": "Left the headlights on to flatten the battery"
+    },
+    {
+     "id": "fuse",
+     "text": "Pulled the fuel pump fuse"
+    },
+    {
+     "id": "starter",
+     "text": "Cut the starter motor wire"
+    }
+   ],
+   "why": [
+    {
+     "id": "numbers",
+     "text": "To pull out before the judge found the engine wasn't the original"
+    },
+    {
+     "id": "rival",
+     "text": "To stop the favourite winning Best in Show"
+    },
+    {
+     "id": "buy",
+     "text": "To make the owner give up and sell it cheap"
+    },
+    {
+     "id": "bet",
+     "text": "To win money on the tipping board"
+    },
+    {
+     "id": "grudge",
+     "text": "To get back at the owner for an old fight"
+    }
+   ],
+   "answer": {
+    "who": "clammy",
+    "how": "rotor",
+    "why": "numbers"
+   },
+   "cards": [
+    {
+     "id": "h1",
+     "public": true,
+     "type": "report",
+     "title": "Show incident report",
+     "by": "Show office, Sunday 09:00",
+     "fields": [
+      [
+       "Car",
+       "1974 Monaro, entry 17 (owner: Clammy)"
+      ],
+      [
+       "Problem",
+       "Cranks but won't start. Withdrawn from judging."
+      ],
+      [
+       "Last driven",
+       "Saturday 16:50, into Shed C under its own power"
+      ],
+      [
+       "Shed C",
+       "Padlocked by security 18:00 Saturday to 06:00 Sunday"
+      ]
+     ]
+    },
+    {
+     "id": "h2",
+     "public": true,
+     "type": "doc",
+     "title": "Show rules",
+     "heading": "Entrant pack, page 2",
+     "text": "Cars stay in Shed C overnight. Security padlocks it 18:00 to 06:00.\nFrom 06:00 the door is open and every visitor taps their wristband on the door scanner.\nEntrants wear navy show jackets, judges green, staff hi-vis.\nOriginal class: on Sunday the judge checks the engine number against the factory build records."
+    },
+    {
+     "id": "h3",
+     "key": true,
+     "type": "report",
+     "title": "Mechanic's report",
+     "by": "Sheree, show mechanic, 08:50",
+     "fields": [
+      [
+       "Battery",
+       "12.6 V, fully charged"
+      ],
+      [
+       "Starter",
+       "Cranks strong. Wiring fine."
+      ],
+      [
+       "Fuel",
+       "Filter and fuel sample clean. No sugar, no water. Mechanical fuel pump (no fuse, no electric pump on this car)."
+      ],
+      [
+       "Found",
+       "The rotor button is missing from inside the distributor cap. Without it, no spark."
+      ]
+     ],
+     "foot": "Taking a rotor button out takes ten seconds, once the bonnet is up."
+    },
+    {
+     "id": "h4",
+     "key": true,
+     "type": "doc",
+     "title": "About the Monaro's bonnet",
+     "heading": "From the owner's manual",
+     "text": "The bonnet is opened by a pull handle under the dashboard, inside the car. It can't be opened from outside the car."
+    },
+    {
+     "id": "h5",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: tucked in for the night",
+     "caption": "Posted by Clammy, Saturday 17:02",
+     "text": "Clammy locking the Monaro's driver door with his key. Every window is wound fully up. Caption: 'Goodnight beautiful. Big day tomorrow.'"
+    },
+    {
+     "id": "h6",
+     "key": true,
+     "type": "statement",
+     "title": "Statement: Clammy",
+     "who": "Clammy",
+     "role": "Owner of the Monaro",
+     "text": "There's one key and it's on my keyring. The spare's in a drawer at home in Gawler. I came in at six to polish her and didn't open the bonnet. At half eight she just wouldn't go. Six years. Six years!"
+    },
+    {
+     "id": "h7",
+     "key": true,
+     "type": "log",
+     "title": "Shed C door scanner",
+     "cols": [
+      "Time",
+      "Wristband"
+     ],
+     "rows": [
+      [
+       "Sun 06:05",
+       "Clammy (entrant)"
+      ],
+      [
+       "Sun 06:20",
+       "William (entrant)"
+      ],
+      [
+       "Sun 06:30 and 06:33",
+       "Martin (coffee van), in and out"
+      ],
+      [
+       "Sun 06:45",
+       "Daniel (judge)"
+      ],
+      [
+       "Sun 07:10",
+       "Christian (visitor)"
+      ]
+     ],
+     "foot": "No scans between 18:00 Saturday and 06:05 Sunday."
+    },
+    {
+     "id": "h8",
+     "key": true,
+     "type": "cctv",
+     "title": "Shed C camera",
+     "cam": "SHED C · BACK WALL · WIDE",
+     "time": "Sun 06:11 to 06:15",
+     "text": "Far end of the shed, small and blurry. 06:11: the Monaro's bonnet lifts. Someone in a navy jacket leans into the engine bay for a few seconds and slips something into a pocket. 06:14: the bonnet goes down. Too far away to see a face."
+    },
+    {
+     "id": "h9",
+     "key": true,
+     "type": "texts",
+     "title": "Texts: Clammy and Raf (his mechanic mate)",
+     "between": "Clammy and Raf",
+     "msgs": [
+      [
+       "Raf",
+       "August",
+       "fitted the new block. stamped it to match the old numbers like you asked"
+      ],
+      [
+       "Clammy",
+       "August",
+       "don't tell a soul. original cracked in 09"
+      ],
+      [
+       "Raf",
+       "August",
+       "a good judge will spot the stamping mate"
+      ],
+      [
+       "Clammy",
+       "August",
+       "they never check"
+      ]
+     ]
+    },
+    {
+     "id": "h10",
+     "key": true,
+     "type": "email",
+     "title": "Email: judging time",
+     "from": "Show office",
+     "to": "Clammy",
+     "subject": "Original class: your slot",
+     "time": "Friday 15:00",
+     "text": "Hi Clammy, entry 17 is in the Original class. Daniel will check the engine number against the build records on Sunday at 10:00. Please have the bonnet open and the car ready."
+    },
+    {
+     "id": "h11",
+     "type": "report",
+     "title": "Security patrol log",
+     "by": "Bilal, night security",
+     "fields": [
+      [
+       "18:00",
+       "Shed C padlocked"
+      ],
+      [
+       "22:00",
+       "Padlock checked, intact"
+      ],
+      [
+       "02:00",
+       "Padlock checked, intact"
+      ],
+      [
+       "05:55",
+       "Padlock checked, intact. Opened at 06:00 for entrants."
+      ]
+     ]
+    },
+    {
+     "id": "h12",
+     "type": "statement",
+     "title": "Statement: William",
+     "who": "William",
+     "role": "Torana owner",
+     "text": "I got in at twenty past six. Walked past the Monaro, it was all locked up. I want to win, sure, but not like this. A win's worth nothing if the other car didn't show."
+    },
+    {
+     "id": "h13",
+     "type": "texts",
+     "title": "Texts: Christian and Clammy",
+     "between": "Christian and Clammy",
+     "msgs": [
+      [
+       "Christian",
+       "June",
+       "$60k for the Monaro. Final offer"
+      ],
+      [
+       "Clammy",
+       "June",
+       "never selling. buried in it"
+      ],
+      [
+       "Christian",
+       "Sun 09:15",
+       "offer still stands if you've had enough of her 🙂"
+      ]
+     ]
+    },
+    {
+     "id": "h14",
+     "type": "doc",
+     "title": "Martin's tipping board",
+     "heading": "Chalk board on the coffee van",
+     "text": "BEST IN SHOW, gold coin a tip\nMonaro: 31 tips\nTorana: 9 tips\nAnything else: 6 tips\nWhoever picks the winner shares the pot. The van keeps nothing."
+    },
+    {
+     "id": "h15",
+     "type": "statement",
+     "title": "Statement: Daniel",
+     "who": "Daniel",
+     "role": "Original class judge",
+     "text": "Clammy and I had words in 2025 about hubcaps, it was nothing. I got in at quarter to seven and went straight to the judges' table. I was looking forward to checking that engine, actually. The stamping on those blocks can tell you a lot."
+    },
+    {
+     "id": "h16",
+     "type": "statement",
+     "title": "Statement: Martin",
+     "who": "Martin",
+     "role": "Coffee van owner",
+     "text": "I dropped coffees at the judges' table in the shed at half six and left three minutes later. I'm in an apron all day, not a jacket. The board's for fun, the van doesn't make a cent off it."
+    },
+    {
+     "id": "h17",
+     "type": "statement",
+     "title": "Statement: Bilal",
+     "who": "Bilal",
+     "role": "Night security",
+     "text": "Padlocked at six, checked it all night, opened it at six. I don't have car keys, I've got a torch and a thermos."
+    }
+   ],
+   "leads": [
+    {
+     "id": "hl1",
+     "title": "Search Clammy's show jacket",
+     "card": {
+      "id": "hl1c",
+      "type": "report",
+      "title": "Clammy's jacket",
+      "by": "Show office, 09:40",
+      "fields": [
+       [
+        "Inside pocket",
+        "A polishing cloth wrapped round a small black rotor button"
+       ],
+       [
+        "Sheree's check",
+        "Fits the Monaro's distributor. With it back in, the car starts first go."
+       ]
+      ]
+     }
+    },
+    {
+     "id": "hl2",
+     "title": "Ask Clammy's wife about the spare key",
+     "card": {
+      "id": "hl2c",
+      "type": "statement",
+      "title": "Statement: Leanne",
+      "who": "Leanne",
+      "role": "Clammy's wife",
+      "text": "The spare's in the kitchen drawer, where it always is. I just looked. It hasn't been out of the house all year."
+     }
+    },
+    {
+     "id": "hl3",
+     "title": "Call Raf the mechanic",
+     "card": {
+      "id": "hl3c",
+      "type": "statement",
+      "title": "Statement: Raf",
+      "who": "Raf",
+      "role": "Clammy's mechanic mate",
+      "text": "Clammy rang me on Saturday night, panicking. He'd just found out the judge was Daniel, and asked if Daniel could tell a re-stamped block. I said Daniel could tell in about four seconds."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "text": "Battery full, starter fine, fuel clean, and there's no fuel pump fuse on this car. The rotor button is missing, which stops the spark.",
+     "cards": [
+      "h3"
+     ]
+    },
+    {
+     "text": "Shed C was padlocked and checked all night with no scans, so it happened after 06:05. Getting to the rotor needs the bonnet up, and the bonnet only opens from a handle inside the car. The car was locked with every window up, and the only key was on Clammy's keyring.",
+     "cards": [
+      "h11",
+      "h7",
+      "h4",
+      "h5",
+      "h6"
+     ]
+    },
+    {
+     "text": "The shed camera shows the bonnet up from 06:11 to 06:14 and someone in a navy jacket pocketing something. Navy means an entrant, and the only entrant in the shed then was Clammy: William didn't scan in until 06:20.",
+     "cards": [
+      "h8",
+      "h2",
+      "h7"
+     ]
+    },
+    {
+     "text": "Daniel (green jacket) came at 06:45, Martin (apron) only at 06:30, and Christian at 07:10. Bilal never had a key.",
+     "cards": [
+      "h7",
+      "h15",
+      "h16",
+      "h17"
+     ]
+    },
+    {
+     "text": "Why: the Monaro's engine is a replacement block re-stamped to look original, and the judge was going to check the number at 10:00. A car that won't start can't be judged.",
+     "cards": [
+      "h9",
+      "h10"
+     ]
+    },
+    {
+     "text": "The others' motives don't fit the clock or the keys: William's rivalry, Christian's offer, Martin's board (the van keeps nothing) and Daniel's old hubcap fight.",
+     "cards": [
+      "h12",
+      "h13",
+      "h14",
+      "h15"
+     ]
+    }
+   ],
+   "story": "Clammy's Monaro wasn't quite the car he said it was: the original engine cracked in 2009, and in August his mate Raf stamped a replacement block with the old numbers. On Saturday night Clammy found out the Original class judge was Daniel, who would spot the stamping in seconds. Rather than be exposed in front of the whole show, he came in at 06:05 'to polish', popped the bonnet, pocketed the rotor button and let the car 'die' at 08:30. Withdrawn, never judged, and everyone feeling sorry for him."
+  },
+  {
+   "id": "reconnect",
+   "no": 16,
+   "title": "Attempting to Reconnect",
+   "difficulty": 3,
+   "minutes": 30,
+   "colour": "#5aa9e6",
+   "tagline": "The prize pot vanished during the grand final. Everyone was 'in game'.",
+   "setting": "Respawn Gaming Lounge, Adelaide · charity LAN grand final · Saturday, 21:25",
+   "intro": "The Respawn charity LAN came down to a best-of-one grand final: the Respawn Reds against the Gepps Gremlins, with $1,240 in cash prize money locked in the office. At 21:25, while the Reds were lifting the trophy, Bilal and Christian went to get the prize and found the cash box empty. Nobody had left the building, and every player swears they were glued to their screen for the whole final.",
+   "question": "Who took the prize money, how did they get to it, and why?",
+   "suspects": [
+    {
+     "id": "bilal",
+     "name": "Bilal",
+     "role": "Owns the gaming lounge",
+     "about": "Counted the cash and locked it away. The lounge is behind on its lease."
+    },
+    {
+     "id": "christian",
+     "name": "Christian",
+     "role": "Tournament organiser",
+     "about": "Ran the bracket and cast the final with Bilal."
+    },
+    {
+     "id": "declan",
+     "name": "Declan",
+     "role": "Lounge staff",
+     "about": "The only staff member on the counter that night. Knows the office code."
+    },
+    {
+     "id": "daniel",
+     "name": "Daniel",
+     "role": "Gepps Gremlins mid laner",
+     "about": "Played the final for the Gremlins. 'My internet dropped, that's all.'"
+    },
+    {
+     "id": "william",
+     "name": "William",
+     "role": "Respawn Reds jungler",
+     "about": "Complained all day that the bracket was rigged for the Reds."
+    },
+    {
+     "id": "martin",
+     "name": "Martin",
+     "role": "Respawn Reds support",
+     "about": "Was banned from the lounge for a month for smashing a keyboard. First night back."
+    }
+   ],
+   "how": [
+    {
+     "id": "dc",
+     "text": "Pulled their own network cable mid-game and walked to the office"
+    },
+    {
+     "id": "before",
+     "text": "Emptied the box before the final started"
+    },
+    {
+     "id": "after",
+     "text": "Slipped into the office in the trophy crowd after the final"
+    },
+    {
+     "id": "ceiling",
+     "text": "Climbed through the ceiling from the toilets"
+    },
+    {
+     "id": "inside",
+     "text": "Was let into the office by a staff member"
+    }
+   ],
+   "why": [
+    {
+     "id": "rent",
+     "text": "To pay overdue rent before an eviction"
+    },
+    {
+     "id": "rigged",
+     "text": "To 'take back' a prize they thought was rigged"
+    },
+    {
+     "id": "lease",
+     "text": "To claim the theft on insurance and cover the lease"
+    },
+    {
+     "id": "cover",
+     "text": "To hide that they'd already borrowed from the pot"
+    },
+    {
+     "id": "ban",
+     "text": "To get back at the lounge for banning them"
+    }
+   ],
+   "answer": {
+    "who": "daniel",
+    "how": "dc",
+    "why": "rent"
+   },
+   "cards": [
+    {
+     "id": "n1",
+     "public": true,
+     "type": "report",
+     "title": "Incident report",
+     "by": "Christian, 21:40",
+     "fields": [
+      [
+       "Missing",
+       "$1,240 cash, grand final prize money"
+      ],
+      [
+       "Where",
+       "Grey cash box in the office drawer. Box and drawer not damaged."
+      ],
+      [
+       "Found",
+       "Empty at 21:25, by Bilal and Christian"
+      ],
+      [
+       "Grand final",
+       "Respawn Reds beat Gepps Gremlins. Game started 20:36:00, ended 21:18."
+      ]
+     ]
+    },
+    {
+     "id": "n2",
+     "public": true,
+     "type": "doc",
+     "title": "The lounge's back hallway",
+     "heading": "Drawn by Bilal",
+     "text": "The office is down the back hallway behind the gaming floor, past the toilets.\nThe office door has a keypad: code #1 is Bilal's own, code #2 is the staff code.\nThe ceiling in the hallway is solid plasterboard, not tiles."
+    },
+    {
+     "id": "n3",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: counting the pot",
+     "caption": "Posted by Christian, 20:30 · 'Prize pot locked and loaded'",
+     "text": "Bilal at the office desk fanning out a stack of notes over the open grey cash box. A sticky note on it reads '$1,240, counted twice, BF + CS'."
+    },
+    {
+     "id": "n4",
+     "key": true,
+     "type": "log",
+     "title": "Office keypad log",
+     "cols": [
+      "Time",
+      "Code",
+      "Event"
+     ],
+     "rows": [
+      [
+       "20:30:05",
+       "#1 (Bilal)",
+       "Door opened"
+      ],
+      [
+       "20:31:40",
+       "",
+       "Door closed, locked"
+      ],
+      [
+       "21:00:12",
+       "#2 (staff)",
+       "Door opened"
+      ],
+      [
+       "21:00:58",
+       "",
+       "Door closed, locked"
+      ],
+      [
+       "21:25:03",
+       "#1 (Bilal)",
+       "Door opened"
+      ]
+     ]
+    },
+    {
+     "id": "n5",
+     "key": true,
+     "type": "report",
+     "title": "The final on stream",
+     "by": "Twitch VOD, 'Respawn Charity LAN'",
+     "fields": [
+      [
+       "Casters",
+       "Bilal and Christian, on camera at the caster desk the whole game"
+      ],
+      [
+       "Game start",
+       "20:36:00 (in-game clock 0:00)"
+      ],
+      [
+       "Game end",
+       "21:18"
+      ],
+      [
+       "21:00",
+       "Christian: 'Mid laner's still disconnected for the Gremlins, that's brutal'"
+      ]
+     ]
+    },
+    {
+     "id": "n6",
+     "key": true,
+     "type": "log",
+     "title": "Match timeline",
+     "cols": [
+      "Game clock",
+      "Event"
+     ],
+     "rows": [
+      [
+       "19:40",
+       "Reds take Dragon. Gold: Reds +6,100"
+      ],
+      [
+       "22:10",
+       "Daniel (Gremlins mid) has disconnected"
+      ],
+      [
+       "25:50",
+       "Daniel (Gremlins mid) has reconnected"
+      ],
+      [
+       "31:05",
+       "Reds destroy the Nexus"
+      ]
+     ],
+     "foot": "No other player disconnected or went AFK during the game."
+    },
+    {
+     "id": "n7",
+     "key": true,
+     "type": "log",
+     "title": "Lounge network switch",
+     "cols": [
+      "Time",
+      "Port",
+      "Event"
+     ],
+     "rows": [
+      [
+       "20:58:04",
+       "PC 7 (wired)",
+       "Cable unplugged, link down"
+      ],
+      [
+       "21:01:41",
+       "PC 7 (wired)",
+       "Cable plugged in, link up"
+      ],
+      [
+       "20:00 to 22:00",
+       "All other ports",
+       "No drops"
+      ]
+     ],
+     "foot": "Tournament PCs are all on cables. The lounge's internet stayed up all night."
+    },
+    {
+     "id": "n8",
+     "key": true,
+     "type": "doc",
+     "title": "Grand final seating",
+     "heading": "Taped to the stage",
+     "text": "Gepps Gremlins: PC 5 Lee, PC 6 Tom, PC 7 Daniel, PC 8 Jas, PC 9 Kofi\nRespawn Reds: PC 10 William, PC 11 Martin, PC 12 Ana, PC 13 Raj, PC 14 Ben"
+    },
+    {
+     "id": "n9",
+     "key": true,
+     "type": "cctv",
+     "title": "Back hallway camera",
+     "cam": "RESPAWN · BACK HALLWAY",
+     "time": "20:58:20 to 21:01:30",
+     "text": "20:58:20: someone in a blue team jersey with a cap pulled low walks quickly down the hallway towards the office. 21:01:10: the same person comes back the other way with one hand pressed flat against their stomach. The cap hides their face."
+    },
+    {
+     "id": "n10",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: the two finalists",
+     "caption": "Posted by the lounge, 20:20 · 'Your grand finalists!'",
+     "text": "The Gepps Gremlins in blue jerseys, Daniel in the middle. The Respawn Reds in red jerseys, William and Martin at the front. Declan stands at the side in the lounge's black staff polo."
+    },
+    {
+     "id": "n11",
+     "key": true,
+     "type": "cctv",
+     "title": "Counter camera",
+     "cam": "RESPAWN · FRONT COUNTER",
+     "time": "20:50 to 21:10",
+     "text": "Declan, in a black staff polo, serves a steady line of customers: energy drinks, two toasties, a refund. He never leaves the counter."
+    },
+    {
+     "id": "n12",
+     "key": true,
+     "type": "texts",
+     "title": "Texts: Daniel and his landlord",
+     "between": "Daniel and Greg (landlord)",
+     "msgs": [
+      [
+       "Greg",
+       "Wed 10:00",
+       "Daniel I need the $1,150 by Monday or I start the eviction. Sorry mate, third month."
+      ],
+      [
+       "Daniel",
+       "Wed 10:30",
+       "I'll have it. promise"
+      ],
+      [
+       "Greg",
+       "Sun 09:12",
+       "Got the cash in the letterbox, thanks. All square."
+      ]
+     ]
+    },
+    {
+     "id": "n13",
+     "type": "statement",
+     "title": "Statement: Daniel",
+     "who": "Daniel",
+     "role": "Gepps Gremlins mid laner",
+     "text": "My internet dropped at the worst time, that's all. I sat there smashing the reconnect button for four minutes. I never left my chair. The network in this place is cooked."
+    },
+    {
+     "id": "n14",
+     "type": "statement",
+     "title": "Statement: Declan",
+     "who": "Declan",
+     "role": "Lounge staff",
+     "text": "The staff code? It's 2019, the year we opened. It's on the plaque by the front door. Honestly half the regulars know it. I was on the counter all night, the line never stopped."
+    },
+    {
+     "id": "n15",
+     "type": "texts",
+     "title": "Texts: William and Christian",
+     "between": "William and Christian",
+     "msgs": [
+      [
+       "William",
+       "Sat 15:10",
+       "bracket's rigged for the Reds and you know it"
+      ],
+      [
+       "Christian",
+       "Sat 15:11",
+       "you ARE on the Reds"
+      ],
+      [
+       "William",
+       "Sat 15:11",
+       "exactly. it's embarrassing"
+      ]
+     ]
+    },
+    {
+     "id": "n16",
+     "type": "doc",
+     "title": "The lounge's insurance",
+     "heading": "Policy summary",
+     "text": "Cash on the premises is only covered up to $500, and only if it's in the floor safe. Cash in a drawer or cash box isn't covered at all."
+    },
+    {
+     "id": "n17",
+     "type": "statement",
+     "title": "Statement: Christian",
+     "who": "Christian",
+     "role": "Tournament organiser",
+     "text": "Bilal and I counted the pot together at half eight and he locked it up. Then we were at the caster desk on camera for the whole final. I've never touched the pot, and I've never borrowed a cent from it."
+    },
+    {
+     "id": "n18",
+     "type": "statement",
+     "title": "Statement: Martin",
+     "who": "Martin",
+     "role": "Respawn Reds support",
+     "text": "I was playing support in a grand final, I didn't blink. Yes, I got banned for the keyboard thing. I paid for the keyboard. We're good now."
+    }
+   ],
+   "leads": [
+    {
+     "id": "nl1",
+     "title": "Ask the Gremlins about the disconnect",
+     "card": {
+      "id": "nl1c",
+      "type": "statement",
+      "title": "Statement: Kofi",
+      "who": "Kofi",
+      "role": "Gepps Gremlins support",
+      "text": "Daniel's screen went grey and I looked over to yell at him, and his chair was empty. He came back a few minutes later breathing hard and said he'd been 'under the desk fixing the cable'."
+     }
+    },
+    {
+     "id": "nl2",
+     "title": "Look behind PC 7",
+     "card": {
+      "id": "nl2c",
+      "type": "report",
+      "title": "Behind PC 7",
+      "by": "Bilal, 21:50",
+      "fields": [
+       [
+        "Network cable",
+        "Plugged in, but the plastic clip has snapped off, as if it was yanked out hard"
+       ],
+       [
+        "Under the desk",
+        "Nothing. Too tight for anyone to crawl under."
+       ]
+      ]
+     }
+    },
+    {
+     "id": "nl3",
+     "title": "Check the Gremlins' bags",
+     "card": {
+      "id": "nl3c",
+      "type": "report",
+      "title": "Daniel's backpack",
+      "by": "Bilal and Christian, 22:00",
+      "fields": [
+       [
+        "Inside",
+        "A Respawn cash box sticky note: '$1,240, counted twice, BF + CS'"
+       ],
+       [
+        "Cash",
+        "None. Daniel: 'no idea how that got there.'"
+       ]
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "text": "The pot was counted and locked at 20:30 and found empty at 21:25. The only time anyone else opened the office was 21:00:12, with the staff code. So it went during the final: not before and not in the trophy crowd. The hallway ceiling is solid, too.",
+     "cards": [
+      "n3",
+      "n4",
+      "n2"
+     ]
+    },
+    {
+     "text": "Anyone could know the staff code: it's 2019, on the plaque. Declan, the only staff member on, never left the counter, and Bilal and Christian were on camera casting the whole game.",
+     "cards": [
+      "n14",
+      "n11",
+      "n5",
+      "n17"
+     ]
+    },
+    {
+     "text": "The hallway camera shows someone in a blue jersey heading to the office at 20:58:20 and back at 21:01:10. Blue is the Gepps Gremlins. William and Martin were in red.",
+     "cards": [
+      "n9",
+      "n10"
+     ]
+    },
+    {
+     "text": "The Gremlins were all in the final, but turn the game clock into real time: the game started at 20:36:00, so Daniel's disconnect at 22:10 is 20:58:10 and his reconnect at 25:50 is 21:01:50. Nobody else dropped.",
+     "cards": [
+      "n5",
+      "n6",
+      "n8"
+     ]
+    },
+    {
+     "text": "Daniel blames the internet, but the switch shows PC 7's cable unplugged at 20:58:04 and plugged back at 21:01:41, while every other PC and the internet stayed up.",
+     "cards": [
+      "n13",
+      "n7"
+     ]
+    },
+    {
+     "text": "Why: Daniel owed $1,150 rent by Monday, and on Sunday morning his landlord got cash in the letterbox. The lounge's insurance doesn't cover cash in a box, Christian never borrowed from it, and William and Martin never left their seats.",
+     "cards": [
+      "n12",
+      "n16",
+      "n15",
+      "n18"
+     ]
+    }
+   ],
+   "story": "Daniel was three months behind on his rent and his landlord wanted $1,150 by Monday. He'd seen the pot counted and knew the staff code was the year on the plaque. Twenty-two minutes into the grand final, with his team losing badly, he yanked his own network cable out, pulled his cap down and walked to the office while his champion stood 'disconnected'. He stuffed the cash under his jersey, plugged back in and played out the loss. On Sunday morning his landlord found the rent in the letterbox."
+  },
+  {
+   "id": "duchess",
+   "no": 17,
+   "title": "Best in Show",
+   "difficulty": 3,
+   "minutes": 30,
+   "colour": "#c9a0dc",
+   "tagline": "The champion cat is in her pen. Her microchip isn't.",
+   "setting": "Wayville Pavilion · State Cat Show, day two · Sunday, 08:05",
+   "intro": "On Saturday Duchess Marmalade, Christian's Ragdoll, won Best in Show at the State Cat Show. On Sunday morning the show vet scanned every cat in the pen hall before the nationals qualifier, and the cat in Duchess's pen had no microchip at all. Same fluffy coat, same blue eyes, same friendly purr, but not Duchess. Somewhere between the trophy and the vet check, somebody swapped her.",
+   "question": "Who swapped Duchess, when and how did they do it, and why?",
+   "suspects": [
+    {
+     "id": "christian",
+     "name": "Christian",
+     "role": "Duchess's owner",
+     "about": "Bred Ragdolls for years. Duchess is his first Best in Show."
+    },
+    {
+     "id": "carlin",
+     "name": "Carlin",
+     "role": "Christian's ex-housemate",
+     "about": "Bought Duchess with Christian as a kitten. They split the house last year and Christian kept her."
+    },
+    {
+     "id": "martin",
+     "name": "Martin",
+     "role": "Rival breeder",
+     "about": "His Birman came second to Duchess on Saturday. They meet again at the nationals."
+    },
+    {
+     "id": "declan",
+     "name": "Declan",
+     "role": "Show groomer",
+     "about": "Brushes the champions before their photos. Has a purple staff lanyard."
+    },
+    {
+     "id": "william",
+     "name": "William",
+     "role": "Show vet",
+     "about": "Scans every cat's chip and checks them over. Has been worried about Duchess's nerves."
+    },
+    {
+     "id": "bilal",
+     "name": "Bilal",
+     "role": "Pavilion caretaker",
+     "about": "Locks the pen hall at night and opens it in the morning."
+    }
+   ],
+   "how": [
+    {
+     "id": "groom",
+     "text": "Swapped her in the grooming room with an identical carrier"
+    },
+    {
+     "id": "night",
+     "text": "Swapped her in the locked pen hall overnight"
+    },
+    {
+     "id": "vet",
+     "text": "Swapped her at the vet check on Sunday morning"
+    },
+    {
+     "id": "chip",
+     "text": "Changed the microchip records so the real Duchess looked like a stranger"
+    },
+    {
+     "id": "car",
+     "text": "Swapped her in the owner's car on the way in"
+    }
+   ],
+   "why": [
+    {
+     "id": "custody",
+     "text": "To get back a cat they believe is half theirs"
+    },
+    {
+     "id": "rival",
+     "text": "To knock the champion out before the nationals"
+    },
+    {
+     "id": "sell",
+     "text": "To sell her to an overseas breeder"
+    },
+    {
+     "id": "insurance",
+     "text": "To claim the insurance on a champion"
+    },
+    {
+     "id": "retire",
+     "text": "To stop her being shown, for her own good"
+    }
+   ],
+   "answer": {
+    "who": "carlin",
+    "how": "groom",
+    "why": "custody"
+   },
+   "cards": [
+    {
+     "id": "p1",
+     "public": true,
+     "type": "report",
+     "title": "Vet check report",
+     "by": "William, show vet, Sunday 08:05",
+     "fields": [
+      [
+       "Pen",
+       "14, labelled DUCHESS MARMALADE (owner: Christian)"
+      ],
+      [
+       "Chip scan",
+       "No microchip found, scanned three times"
+      ],
+      [
+       "The cat",
+       "Seal mitted longhair, female, about 3 years old, blue eyes, very friendly. Tail perfectly straight."
+      ],
+      [
+       "Duchess's chip",
+       "956000012345678, registered to Christian"
+      ]
+     ]
+    },
+    {
+     "id": "p2",
+     "public": true,
+     "type": "doc",
+     "title": "Saturday at the show",
+     "heading": "Show programme",
+     "text": "15:00 Best in Show\n16:15 to 16:50 Winners' Q&A on the main stage\n16:30 Champions taken to the grooming room\n17:00 Champions' photo shoot\n18:00 Pen hall locked by the caretaker\nLanyards: exhibitors green, show staff purple, vets red, caretaker in hi-vis.\nHousehold pet entries may go home overnight and come back on Sunday."
+    },
+    {
+     "id": "p3",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: Best in Show",
+     "caption": "Show photographer, Saturday 15:10",
+     "text": "Christian holds Duchess up with the rosette. Her famous crooked tail hangs down with its little kink near the tip, plain as anything."
+    },
+    {
+     "id": "p4",
+     "key": true,
+     "type": "photo",
+     "title": "Photo: the champions' shoot",
+     "caption": "Show photographer, Saturday 17:10",
+     "text": "Duchess lies on the velvet cushion with her tail laid straight out behind her. Not a kink in it. Photographer's note: 'She was a bit lost on the cushion today, usually she poses like a pro.'"
+    },
+    {
+     "id": "p5",
+     "key": true,
+     "type": "log",
+     "title": "Grooming room sheet",
+     "cols": [
+      "Time",
+      "Cat",
+      "Groomer",
+      "Event"
+     ],
+     "rows": [
+      [
+       "16:30",
+       "Duchess Marmalade",
+       "Declan",
+       "In, in her blue carrier"
+      ],
+      [
+       "16:52",
+       "Duchess Marmalade",
+       "Declan",
+       "Out to the photo shoot"
+      ]
+     ]
+    },
+    {
+     "id": "p6",
+     "key": true,
+     "type": "cctv",
+     "title": "Grooming corridor camera",
+     "cam": "PAVILION · GROOMING CORRIDOR",
+     "time": "16:36 to 16:42",
+     "text": "16:36: Declan (purple lanyard) leaves the grooming room towards the laundry. 16:37: someone in a cap and a green lanyard walks in carrying a blue cat carrier. 16:39: they come out with a blue carrier, holding it in both arms and walking very carefully. 16:41: Declan comes back with a pile of towels."
+    },
+    {
+     "id": "p7",
+     "key": true,
+     "type": "statement",
+     "title": "Statement: Declan",
+     "who": "Declan",
+     "role": "Show groomer",
+     "text": "I brushed her out, put her back in her blue carrier on the table and nipped to the laundry for towels. Four minutes, tops. When I came back she was in the carrier, calm as anything. I had no reason to look twice."
+    },
+    {
+     "id": "p8",
+     "key": true,
+     "type": "cctv",
+     "title": "Laundry camera",
+     "cam": "PAVILION · LAUNDRY",
+     "time": "16:37 to 16:40",
+     "text": "Declan pulls towels out of the dryer, folds six of them and leaves. He's alone in the room the whole time."
+    },
+    {
+     "id": "p9",
+     "key": true,
+     "type": "report",
+     "title": "Winners' Q&A",
+     "by": "Main stage, from the livestream",
+     "fields": [
+      [
+       "16:15 to 16:50",
+       "Christian on stage with the other class winners, answering questions the whole time"
+      ],
+      [
+       "16:40",
+       "Christian: 'Duchess is getting her glam done right now, she'll be furious about it'"
+      ]
+     ]
+    },
+    {
+     "id": "p10",
+     "key": true,
+     "type": "report",
+     "title": "Radio: live from the show",
+     "by": "5AD weekend show, recording",
+     "fields": [
+      [
+       "16:30 to 16:45",
+       "Martin live at the radio van in the car park, talking about his Birman"
+      ],
+      [
+       "16:44",
+       "Martin: 'Duchess is a lovely cat, I'll beat her at the nationals fair and square'"
+      ]
+     ]
+    },
+    {
+     "id": "p11",
+     "key": true,
+     "type": "log",
+     "title": "Show office: household pets",
+     "cols": [
+      "Time",
+      "Entry",
+      "Event"
+     ],
+     "rows": [
+      [
+       "Sat 09:10",
+       "Biscuit (exhibitor: Carlin). Cream and seal longhair, female, about 3. 'Stray I took in, November.'",
+       "Checked in, green lanyard issued"
+      ],
+      [
+       "Sat 17:40",
+       "Biscuit",
+       "Signed out to go home overnight"
+      ],
+      [
+       "Sun 07:30",
+       "Biscuit",
+       "Withdrawn: 'cat unwell'"
+      ]
+     ]
+    },
+    {
+     "id": "p12",
+     "key": true,
+     "type": "receipt",
+     "title": "Pet shop receipt",
+     "shop": "PAWS & CO · MILE END",
+     "time": "Thu 18:20",
+     "lines": [
+      [
+       "Cat carrier, medium, sky blue",
+       "$64.95"
+      ],
+      [
+       "Catnip toy",
+       "$6.50"
+      ]
+     ],
+     "total": "$71.45",
+     "foot": "Customer: Carlin (rewards card)"
+    },
+    {
+     "id": "p13",
+     "key": true,
+     "type": "texts",
+     "title": "Texts: Carlin and Christian",
+     "between": "Carlin and Christian",
+     "msgs": [
+      [
+       "Carlin",
+       "Last March",
+       "she's half mine. we bought her together"
+      ],
+      [
+       "Christian",
+       "Last March",
+       "the papers say she's mine"
+      ],
+      [
+       "Carlin",
+       "Last March",
+       "then i'll get her back another way"
+      ],
+      [
+       "Carlin",
+       "Sat 15:20",
+       "congrats on best in show. she always was a star"
+      ]
+     ]
+    },
+    {
+     "id": "p14",
+     "type": "doc",
+     "title": "Microchip register",
+     "heading": "Lookup for chip 956000012345678",
+     "text": "Name: Duchess Marmalade\nOwner: Christian (since Feb 2025)\nPrevious co-owner: Carlin (removed Feb 2025)\nChanges in the last 12 months: none."
+    },
+    {
+     "id": "p15",
+     "type": "doc",
+     "title": "Duchess's insurance",
+     "heading": "Policy summary",
+     "text": "Covers vet bills for illness and injury, and death up to $3,000.\nDoes NOT cover loss, theft or straying."
+    },
+    {
+     "id": "p16",
+     "type": "email",
+     "title": "Email to Declan",
+     "from": "kennel@luxeragdoll.example",
+     "to": "Declan",
+     "subject": "A champion",
+     "time": "Two weeks ago",
+     "text": "Declan, we hear you groom the State Show champions. We would pay $8,000 for a champion Ragdoll female, no questions.\n\n(Declan's reply, same day: 'No chance. I brush them, I don't nick them.')"
+    },
+    {
+     "id": "p17",
+     "type": "statement",
+     "title": "Statement: William",
+     "who": "William",
+     "role": "Show vet",
+     "text": "I did write that Duchess seemed stressed at her last show, and that Christian should think about retiring her. That's my job. I was at the vet station checking cats from four till five, there's a queue sheet."
+    },
+    {
+     "id": "p18",
+     "type": "statement",
+     "title": "Statement: Bilal",
+     "who": "Bilal",
+     "role": "Pavilion caretaker",
+     "text": "I locked the pen hall at six and opened it at seven on Sunday. The keys were on my belt all night. Nobody gets in there without me."
+    },
+    {
+     "id": "p19",
+     "type": "statement",
+     "title": "Statement: Carlin",
+     "who": "Carlin",
+     "role": "Christian's ex-housemate",
+     "text": "I brought Biscuit for the household pet class, she's a sweetheart. I was in the café most of the afternoon. I took her home because she hates the hall. I haven't seen Duchess since Christian moved out."
+    }
+   ],
+   "leads": [
+    {
+     "id": "pl1",
+     "title": "Visit Carlin's flat",
+     "card": {
+      "id": "pl1c",
+      "type": "report",
+      "title": "Carlin's flat",
+      "by": "Christian and William, Sunday 11:00",
+      "fields": [
+       [
+        "On the couch",
+        "A seal mitted Ragdoll with a crooked kink near the tip of her tail"
+       ],
+       [
+        "Chip scan",
+        "956000012345678: Duchess Marmalade"
+       ],
+       [
+        "Carlin",
+        "'She's half mine. She's home.'"
+       ]
+      ]
+     }
+    },
+    {
+     "id": "pl2",
+     "title": "Ask the photographer",
+     "card": {
+      "id": "pl2c",
+      "type": "statement",
+      "title": "Statement: Jo",
+      "who": "Jo",
+      "role": "Show photographer",
+      "text": "The cat at five o'clock didn't know what the cushion was for. Duchess usually flops onto it and gives me her good side. I thought she was just tired after winning."
+     }
+    },
+    {
+     "id": "pl3",
+     "title": "Call vets about 'Biscuit'",
+     "card": {
+      "id": "pl3c",
+      "type": "note",
+      "title": "Vet clinic booking",
+      "text": "Northside Vet, booking for January:\n'Biscuit', cream and seal longhair female, stray, about 3 years.\nReason: first microchip.\nBooked by: Carlin."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "text": "Duchess had her crooked tail at 15:10. At the 17:10 photo shoot the cat's tail was dead straight, just like the chipless cat in her pen on Sunday. So the swap happened on Saturday afternoon: not overnight in the locked hall and not at the vet check. And her chip record hasn't changed at all.",
+     "cards": [
+      "p3",
+      "p4",
+      "p1",
+      "p18",
+      "p14"
+     ]
+    },
+    {
+     "text": "Between those photos Duchess was in the grooming room from 16:30 to 16:52, and Declan left her alone in her blue carrier while he was in the laundry from 16:37 to 16:40.",
+     "cards": [
+      "p5",
+      "p7",
+      "p8"
+     ]
+    },
+    {
+     "text": "The corridor camera shows someone with a green exhibitor's lanyard walk in with a blue carrier at 16:37 and walk out at 16:39 carrying a blue carrier very carefully. Declan is purple, William red, Bilal hi-vis.",
+     "cards": [
+      "p6",
+      "p2"
+     ]
+    },
+    {
+     "text": "The exhibitors: Christian was on stage until 16:50 and Martin was live on radio until 16:45. But Carlin had a green lanyard too, because he'd entered 'Biscuit', and he says he was in the café.",
+     "cards": [
+      "p9",
+      "p10",
+      "p11",
+      "p19"
+     ]
+    },
+    {
+     "text": "Biscuit is a cream and seal longhair female of about 3, an unchipped stray. Carlin bought a sky blue carrier on Thursday, took 'Biscuit' home at 17:40 and withdrew her on Sunday. The cat that went home was Duchess.",
+     "cards": [
+      "p11",
+      "p12"
+     ]
+    },
+    {
+     "text": "Why: Carlin has always said Duchess is half his. The insurance doesn't pay for theft, Declan turned the breeder down, William's worries went in a report, and Martin wants to beat her, not lose her.",
+     "cards": [
+      "p13",
+      "p15",
+      "p16",
+      "p17",
+      "p10"
+     ]
+    }
+   ],
+   "story": "Carlin never got over losing Duchess when he and Christian split the house. In November he took in a stray, Biscuit, who looked just like her apart from a straight tail and no microchip. He entered Biscuit in the household pet class to get an exhibitor's lanyard, and bought a carrier the same blue as Duchess's. When Declan stepped into the laundry, Carlin walked into the grooming room, swapped the cats, carrier and all, and left Biscuit to do the photo shoot. At 17:40 he signed 'Biscuit' out to go home overnight, with Duchess inside."
+  }
+ ]
 }

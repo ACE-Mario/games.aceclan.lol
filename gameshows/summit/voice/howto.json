@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Summit! Today, you climb together, as one team.",
+  "context": "How to play, opening line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "There are fifteen questions on the way up, from a hundred points all the way to one million at the Summit.",
+  "context": "How to play, part 2 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "For each question, tap the answer you'd go for. Everyone can see who picked what, and you can change your mind. When the whole team agrees, it locks in.",
+  "context": "How to play, part 3 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Can't agree? When the time runs out, the most popular pick goes in.",
+  "context": "How to play, part 4 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Get it right and you go up a rung. Get it wrong and the team drops back to its last Base Camp, and the climb is over. The Base Camps are at question five and question ten.",
+  "context": "How to play, part 5 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Feeling nervous? Vote Walk away to keep what you've won.",
+  "context": "How to play, part 6 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "You've got four lifelines, once each per climb, and anyone can call them. Split the Path takes away two wrong answers. Ask the Camp lets everyone watching vote. Radio a Climber asks someone watching in private. And Swap the Question throws it away for a fresh one, just as hard.",
+  "context": "How to play, part 7 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Good luck up there. See you at the top.",
+  "context": "How to play, sign-off line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

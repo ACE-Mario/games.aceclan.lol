@@ -20,7 +20,8 @@
   let last = null;
 
   // ==================================================================================================================
-  // The host's voice. voice/lines.json lists every line ({id, text, context}); the recordings land next to it as
+  // The host's voice. voice/lines.json lists the host's lines and voice/howto.json the spoken "How to play"
+  // ({id, text, context}, the Voice Booth's format: games.aceclan.lol/voicebooth); recordings land next to them as
   // voice/<id>.ogg. A line whose recording isn't there yet is simply skipped, so the game works (silently) before
   // anything is recorded. Line ids are "<group>_<nn>" (draw_03): the page picks a random line from a group.
   // ==================================================================================================================
@@ -29,9 +30,11 @@
     const KEY = "ace-forgery-voice";
     let on = localStorage.getItem(KEY) !== "off";     // on unless you've switched it off
     let queue = [], playing = null;
-    fetch("voice/lines.json", { cache: "no-cache" }).then(r => (r.ok ? r.json() : [])).then(lines => {
+    const load = file => fetch("voice/" + file, { cache: "no-cache" }).then(r => (r.ok ? r.json() : [])).catch(() => []);
+    load("lines.json").then(lines => {
       for (const l of lines) (groups[l.id.replace(/_\d+$/, "")] ||= []).push(l.id);
-    }).catch(() => { /* no lines file: no voice */ });
+    });
+    load("howto.json").then(lines => { groups.howto = lines.map(l => l.id); });   // howto-1, howto-2 ... in order
 
     function next() {
       playing = null;

@@ -16,6 +16,24 @@ hunt the claimers and sometimes fake a Seer claim.
 
 Phases: night -> dawn -> day (-> defence -> judgement -> verdict, up to 3 trials a day) -> night ...
 with a "hunter" phase whenever a Hunter dies and gets their last shot.
+
+State, besides base.py's (every list / dict is by seat number):
+    roles, alive, deaths        role ids (a Cursed who's bitten becomes "wolf"), who's alive, [{"seat", "day", "how", "phase"}]
+    will, notes                 each seat's last will, and its private notes (role, night results)
+    chat                        [{"ch": town|wolves|dead, "text", "kind", "seat", "name", "day"}]
+    day, phase, until, started_at   the day number, the phase and its clock
+    acts, wolfPicks             tonight's night actions {seat: target} and the wolves' kill votes
+    votes, judge, accused, trials, dayLeft   day votes {seat: target or "skip"}, trial votes {seat: guilty|innocent},
+                                who's on trial, trials so far today and the day time left when the trial began
+    healLast, selfHealed, bullets, guilt, turned, mayor, hunters, shot   per-role bookkeeping
+    lastJudge, trialLog, lastNight   the last verdict, every trial's votes, last night's dead
+    history                     the true story of the night, shown when the game ends
+    finds, claims, talk, noise, checked   what the bots know and believe (see "What the bots think")
+    bots_due                    {seat: when that bot moves this phase, or "done"}; shorted = the night was cut short
+
+Page -> server: chat ({text, ch}), will ({text}), act ({target}), vote ({target}), judge ({vote}), reveal (Mayor),
+hunt ({target}). game_view sends each seat only what its role may know: its own role, notes and target; the pack and
+the wolves' chat to wolves; dead chat to the dead; other roles only once revealed (or to everyone at the end).
 """
 import random
 import re
@@ -32,6 +50,11 @@ MAX_TRIALS = 3
 MAYOR_VOTES = 3
 WILL_LEN = 400
 VIGILANTE_BULLETS = 2
+NIGHT_MIN = 6              # a night can only be cut short after this many seconds (so it doesn't flash by)...
+NIGHT_SHORT = 4            # ...and then ends this many seconds after the last night power is used
+JUDGE_SHORT = 2            # everyone has judged: the trial vote ends this soon
+BOT_THINK = (2, 7)         # a bot moves this many seconds into each phase
+BOT_RETHINK = (2, 5)       # a new claim in the chat: bots who already voted think again this soon
 
 ROLES = {
     "villager": {"name": "Villager", "team": "town", "act": None,
@@ -77,6 +100,7 @@ GOALS = {"town": "Find and execute every wolf.",
 
 
 def wolf_count(n):
+    """Wolves for n players when the option is "auto": about 1 in 3.5, between 1 and 5."""
     return max(1, min(5, round(n / 3.5)))
 
 
@@ -123,21 +147,27 @@ class Town(SeatedGame):
 
     # ---- Helpers -------------------------------------------------------------------------
     def _name(self, room, s, seat):
+        """Short name for seat_name."""
         return self.seat_name(room, s, seat)
 
     def _role(self, s, seat):
+        """The ROLES entry of this seat's (current) role."""
         return ROLES[s["roles"][seat]]
 
     def _team(self, s, seat):
+        """town, wolves or neutral."""
         return self._role(s, seat)["team"]
 
     def _living(self, s):
+        """Seats still alive."""
         return [i for i, a in enumerate(s["alive"]) if a]
 
     def _wolves(self, s, alive=True):
+        """Wolf seats (only the living ones unless alive=False)."""
         return [i for i in range(len(s["roles"])) if self._team(s, i) == "wolves" and (s["alive"][i] or not alive)]
 
     def _note(self, s, seat, text, kind=""):
+        """A private note for one seat (their role, night results ...); the last 40 are kept."""
         s["notes"][seat].append({"text": text, "kind": kind, "day": s["day"]})
         del s["notes"][seat][:-40]
 
@@ -147,16 +177,20 @@ class Town(SeatedGame):
         del s["history"][:-300]
 
     def _who(self, room, s, seat):
+        """ "Name (Role)", for the post-game story only."""
         return f"{self._name(room, s, seat)} ({self._role(s, seat)['name']})"
 
     def _say(self, s, ch, text, kind="sys", seat=None, name=""):
+        """A chat line on channel `ch` (town, wolves or dead); the last 200 are kept."""
         s["chat"].append({"ch": ch, "text": text, "kind": kind, "seat": seat, "name": name, "day": s["day"]})
         del s["chat"][:-200]
 
     def _weight(self, s, seat):
+        """How many votes this seat's vote is worth (a revealed Mayor's counts MAYOR_VOTES)."""
         return MAYOR_VOTES if s["mayor"] == seat else 1
 
     def _tally(self, s):
+        """Today's trial votes by target, weighted, living voters only."""
         out = {}
         for v, t in s["votes"].items():
             if s["alive"][v]:
@@ -172,10 +206,12 @@ class Town(SeatedGame):
         return here or living
 
     def _majority(self, s, room=None):
+        """Votes needed to put someone on trial (or skip the day): over half the weighted votes of those here."""
         total = sum(self._weight(s, i) for i in self._voters(room, s))
         return total // 2 + 1
 
     def _set(self, s, phase, seconds, now):
+        """Start a phase that lasts `seconds`; bots get to move once in it."""
         s["phase"] = phase
         s["until"] = now + seconds
         s["started_at"] = now
@@ -184,6 +220,7 @@ class Town(SeatedGame):
 
     # ---- Game flow -----------------------------------------------------------------------
     def begin(self, room, s):
+        """Deal the roles, tell each player theirs (and wolves their pack), then the first night falls."""
         n = len(s["seats"])
         extras = s["options"]["extras"].split(",")
         s.update({
@@ -214,6 +251,7 @@ class Town(SeatedGame):
         return None
 
     def _night(self, room, s, now):
+        """Night falls: clear the day's votes and last night's actions."""
         s["acts"], s["wolfPicks"], s["votes"], s["judge"], s["accused"] = {}, {}, {}, {}, None
         self._set(s, "night", s["nightLen"], now)
         self._log(s, f"Night {s['day']} falls. Everyone close your eyes...", "night")
@@ -258,6 +296,9 @@ class Town(SeatedGame):
         return None
 
     def _resolve_night(self, room, s, now):
+        """Dawn: work out the night in order. Stuns first (a stunned power does nothing), then the wolves' kill
+        (healed = saved, guarded = the Bodyguard and the attacker die, Cursed = turns), the Vigilante's shots,
+        everyone's results (Seer, Lookout, Tracker...), guilt deaths, and the dawn news."""
         acts, picks = dict(s["acts"]), dict(s["wolfPicks"])
         stunned = set()
         for seat, t in acts.items():
@@ -368,7 +409,7 @@ class Town(SeatedGame):
             role = s["roles"][seat]
             tn = self._name(room, s, t)
             if role == "seer":
-                bad = s["roles"][t] in ("wolf",)
+                bad = s["roles"][t] in ("wolf",)        # an Alpha looks innocent, and so does a Cursed until bitten
                 self._find(s, seat, {"kind": "seer", "target": t, "wolf": bad})
                 self._note(s, seat, f"{tn} is {'a WEREWOLF!' if bad else 'not a wolf.'}", "bad" if bad else "good")
             elif role == "lookout":
@@ -427,6 +468,7 @@ class Town(SeatedGame):
         self._set(s, "dawn", DAWN_SECONDS, now)
 
     def _reveal_text(self, s, seat):
+        """ ". They were the X" after a death, if roles are shown when people die."""
         return f". They were the {self._role(s, seat)['name']}" if s["options"]["reveal"] == "yes" else ""
 
     def _public_how(self, s, death):
@@ -437,6 +479,7 @@ class Town(SeatedGame):
         return "killed in the night"
 
     def _kill(self, room, s, seat, how, now):
+        """A seat dies: their will is read (a bot writes one), a Hunter gets a shot, and their votes and picks go."""
         if not s["alive"][seat]:
             return
         s["alive"][seat] = False
@@ -456,6 +499,7 @@ class Town(SeatedGame):
         s["wolfPicks"].pop(seat, None)
 
     def _winner(self, s):
+        """ "town" (no wolves left), "wolves" (as many wolves as everyone else) or None (play on)."""
         wolves = len(self._wolves(s))
         others = len(self._living(s)) - wolves
         if wolves == 0:
@@ -465,6 +509,7 @@ class Town(SeatedGame):
         return None
 
     def _end(self, room, s, who, why=""):
+        """Game over: say who won and show everyone's role."""
         s["phase"] = "done"
         if who == "town":
             text = "The town wins! Every wolf is dead."
@@ -496,6 +541,7 @@ class Town(SeatedGame):
             self._night(room, s, now)
 
     def _day(self, room, s, now):
+        """A new day: fresh votes and trials."""
         s["votes"], s["trials"], s["accused"] = {}, 0, None
         s["dayLeft"] = s["dayLen"]
         self._set(s, "day", s["dayLen"], now)
@@ -503,6 +549,7 @@ class Town(SeatedGame):
         self._say(s, "town", f"Day {s['day']} begins. {self._majority(s, room)} votes put someone on trial.", "day")
 
     def _resume_day(self, room, s, now):
+        """Back to the day after someone was spared, with the time that was left (or night, if trials or time ran out)."""
         s["votes"], s["accused"] = {}, None
         if s["trials"] >= MAX_TRIALS or s["dayLeft"] <= 1:
             self._say(s, "town", "The sun sets." + (" That's enough trials for one day." if s["trials"] >= MAX_TRIALS else ""), "night")
@@ -538,6 +585,7 @@ class Town(SeatedGame):
         return False
 
     def _verdict(self, room, s, now):
+        """Count the trial: more guilty than innocent (weighted, living voters) = executed. A Jester executed wins."""
         t = s["accused"]
         g = sum(self._weight(s, v) for v, j in s["judge"].items() if j == "guilty" and s["alive"][v])
         i = sum(self._weight(s, v) for v, j in s["judge"].items() if j == "innocent" and s["alive"][v])
@@ -564,6 +612,7 @@ class Town(SeatedGame):
         self._set(s, "verdict", VERDICT_SECONDS, now)
 
     def _end_phase(self, room, s, now):
+        """A phase's clock ran out (or the leader skipped): on to the next one."""
         ph = s["phase"]
         if ph == "night":
             self._resolve_night(room, s, now)
@@ -591,6 +640,7 @@ class Town(SeatedGame):
             self._after_deaths(room, s, s["after"], now)
 
     def _shoot(self, room, s, h, t, now):
+        """The dead Hunter h takes t with them."""
         s["hunters"].remove(h)
         s["shot"].append(h)
         hn, tn = self._name(room, s, h), self._name(room, s, t)
@@ -602,6 +652,7 @@ class Town(SeatedGame):
 
     # ---- Clock and bots --------------------------------------------------------------------
     def tick(self, room, now):
+        """The clock: ends phases, cuts a night or a trial vote short once everyone has acted, and runs the bots."""
         s = room.state
         if not self.in_game(s) or s.get("phase") in ("", "done"):
             return False
@@ -610,24 +661,25 @@ class Town(SeatedGame):
             self._end_phase(room, s, now)
             return True
         # Everyone who acts at night has picked: don't make them wait out the clock.
-        if s["phase"] == "night" and not s["shorted"] and now - s["started_at"] > 6:
+        if s["phase"] == "night" and not s["shorted"] and now - s["started_at"] > NIGHT_MIN:
             actors = self._actors(s)
             done = all((i in s["wolfPicks"]) if self._role(s, i)["act"] == "kill" else (i in s["acts"]) for i in actors)
-            if done and any(not self.is_bot(room, s["seats"][i]) for i in self._living(s)):
-                s["until"] = min(s["until"], now + 4)
+            if done and any(not self.is_bot(room, s["seats"][i]) for i in self._living(s)):    # all-bot games keep the pace
+                s["until"] = min(s["until"], now + NIGHT_SHORT)
                 s["shorted"] = True
                 changed = True
         if s["phase"] == "day" and s["votes"] and self._count_votes(room, s, now):
             return True                         # someone left and the votes already cast are now a majority
         if s["phase"] == "judgement":
             voters = [i for i in self._voters(room, s) if i != s["accused"]]
-            if voters and all(v in s["judge"] for v in voters) and s["until"] - now > 2:
-                s["until"] = now + 2
+            if voters and all(v in s["judge"] for v in voters) and s["until"] - now > JUDGE_SHORT:
+                s["until"] = now + JUDGE_SHORT
                 changed = True
         changed = self._bots(room, s, now) or changed
         return changed
 
     def _bots(self, room, s, now):
+        """Each bot moves once a phase, a few seconds in (a new claim can wake it again, see _claim)."""
         changed = False
         for seat in range(len(s["seats"])):
             if not self.is_bot(room, s["seats"][seat]):
@@ -636,7 +688,7 @@ class Town(SeatedGame):
             if due == "done":
                 continue
             if due is None:
-                s["bots_due"][seat] = now + random.uniform(2, 7)
+                s["bots_due"][seat] = now + random.uniform(*BOT_THINK)
                 continue
             if now < due:
                 continue
@@ -790,9 +842,12 @@ class Town(SeatedGame):
         return v
 
     def _say_bot(self, room, s, seat, text):
+        """A bot says something in the town chat."""
         self._say(s, "town", text, "chat", seat, self._name(room, s, seat))
 
     def _claim(self, room, s, seat, role, target, wolf, now, text="", weight=1):
+        """Someone says (in the chat) they're `role` and that `target` is a wolf (wolf=True) or not. Bots weigh it up
+        with _trust; `weight` splits a Lookout's claim between everyone they saw."""
         s.setdefault("claims", []).append({"by": seat, "role": role, "target": target, "wolf": wolf,
                                            "day": s["day"], "weight": weight})
         if text:
@@ -800,7 +855,7 @@ class Town(SeatedGame):
         if s["phase"] == "day":                          # new information: the other bots think their vote over
             for b in range(len(s["seats"])):
                 if b != seat and s["bots_due"].get(b) == "done" and self.is_bot(room, s["seats"][b]):
-                    s["bots_due"][b] = now + random.uniform(2, 5)
+                    s["bots_due"][b] = now + random.uniform(*BOT_RETHINK)
 
     def _bot_speak(self, room, s, seat, now):
         """A town bot with something to tell says it, once."""
@@ -930,6 +985,8 @@ class Town(SeatedGame):
             self._claim(room, s, seat, role.group(2).lower(), named[0], mood > 0, now)
 
     def _bot_move(self, room, s, seat, now):
+        """A bot's one move this phase: the Hunter's shot, a night power, the Mayor's reveal, day talk and a vote,
+        or a trial verdict. Returns True if anything changed."""
         ph = s["phase"]
         alive = s["alive"][seat]
         team = self._team(s, seat)
@@ -952,7 +1009,7 @@ class Town(SeatedGame):
             pool = [i for i in self._living(s) if self._valid_target(s, seat, i) is None]
             if not pool:
                 return True
-            if act == "kill":
+            if act == "kill":                               # go with the pack's pick, else the biggest threat
                 mates = [s["wolfPicks"][w] for w in self._wolves(s) if w in s["wolfPicks"] and w != seat]
                 if mates and mates[0] in pool:
                     s["wolfPicks"][seat] = mates[0]
@@ -985,10 +1042,7 @@ class Town(SeatedGame):
             return True
         if ph in ("day", "defence", "judgement") and role == "mayor" and s["mayor"] != seat and s["day"] >= 2 \
                 and random.random() < 0.5:
-            s["mayor"] = seat
-            nm = self._name(room, s, seat)
-            self._log(s, f"{nm} revealed themselves as the Mayor!", "good")
-            self._say(s, "town", f"{nm} has revealed themselves as the Mayor! Their vote now counts {MAYOR_VOTES} times.", "good")
+            self._reveal_mayor(s, seat, self._name(room, s, seat))
         if ph == "day":
             if not wolf and team == "town" and self._bot_speak(room, s, seat, now):
                 pass
@@ -1016,6 +1070,7 @@ class Town(SeatedGame):
             elif team == "neutral":
                 guilty = random.random() < 0.6
             else:
+                # Guilty if they look much worse than the middle of the town, innocent if they look clean.
                 vals = sorted(sus.values())
                 mid = vals[len(vals) // 2] if vals else 0
                 z = sus.get(acc, mid)
@@ -1052,7 +1107,14 @@ class Town(SeatedGame):
         return best
 
     # ---- Actions ---------------------------------------------------------------------------
+    def _reveal_mayor(self, s, seat, name):
+        """The Mayor shows themselves: their vote counts MAYOR_VOTES times from now on."""
+        s["mayor"] = seat
+        self._log(s, f"{name} revealed themselves as the Mayor!", "good")
+        self._say(s, "town", f"{name} has revealed themselves as the Mayor! Their vote now counts {MAYOR_VOTES} times.", "good")
+
     def play(self, room, s, seat, action, data):
+        """A seated player's move (see the top of the file). The dead can still chat (with the dead)."""
         now = time.time()
         ph = s["phase"]
         alive = s["alive"][seat]
@@ -1156,9 +1218,7 @@ class Town(SeatedGame):
                 return "You've already revealed."
             if ph not in ("day", "defence", "judgement"):
                 return "Reveal yourself during the day."
-            s["mayor"] = seat
-            self._log(s, f"{name} revealed themselves as the Mayor!", "good")
-            self._say(s, "town", f"{name} has revealed themselves as the Mayor! Their vote now counts {MAYOR_VOTES} times.", "good")
+            self._reveal_mayor(s, seat, name)
             if ph == "day":
                 self._count_votes(room, s, now)
             return None
@@ -1166,6 +1226,7 @@ class Town(SeatedGame):
         return "Unknown action."
 
     def skip(self, room, s):
+        """Leader's Skip: end this phase at the next tick."""
         s["until"] = time.time()
         return None
 
@@ -1184,6 +1245,7 @@ class Town(SeatedGame):
         return out
 
     def game_view(self, room, s, seat):
+        """What this seat may know (see the top of the file). role_of below is the one place roles are let out."""
         if not s["started"] or "roles" not in s:
             return {"phase": ""}
         now = time.time()

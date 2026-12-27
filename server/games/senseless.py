@@ -9,6 +9,25 @@ screen; this room keeps what matters for the puzzle and for fairness:
     gesture visuals never go to the blind seat, sound clues (speaker tunes, tones, knocks, claps) never go to the
     deaf seat (they get where a noise was, not what it was), and nobody gets typed chat.
 Voice is WebRTC straight between browsers; this room only passes the set-up messages ("rtc") along.
+
+Phases (s["phase"]): "lobby" -> "play" (a level is on) -> "done" (level clear, LEVEL_DONE_PAUSE s) -> the next
+level's "play" ... -> "won" after the last level.
+
+State, besides base.py's (seats are keyed as strings "0", "1", "2" in roles/pos/tp):
+    picks           lobby role picks {pid: blind|deaf|mute|any}; roles = {seat: role} once the run starts
+    names           names fixed at the start (a rename can't be used to pass words along)
+    level_i, level_id, _lv   which level, and the parsed level (never sent as is: see level_view)
+    things          {thing id: on/off}; codes {keypad/dial id: [symbols]}; entry {keypad id: symbols pressed so far}
+    dial            {dial id: position}; crates {crate id: [col, row]}; held {button id: when it pops back}
+    pos             {seat: [x, y, z, yaw]} from "mv" messages; tp {seat: {"n", "at", "why"}} teleports (respawns)
+    cp              checkpoints reached; seen_notes; falls {role: count}; claps; presses
+    ev, evn         the last 40 events (sounds / captions / notes), numbered so pages play each once
+    t_level, t_total, done_at, splits   the level's start, the run's time, and each level's time
+    sig_times       {pid: recent signal times} for the rate limit; dirty = something to send
+
+Page -> server: pick_role / swap_role (lobby), use ({id, sym / dir}), push ({id, dir}), restart (respawn yourself),
+skip_level / goto_level / restart_level (leader). Live "relay" messages: mv (position), clap, sig (signals), rtc
+(voice set-up), each sent on to the others stripped of what their senses can't take.
 """
 import json
 import math
@@ -42,11 +61,17 @@ TAP_REACH = 2.5
 SIG_RATE = 8                              # signal messages per second per player
 MAX_SIG = 1500
 LEVEL_DONE_PAUSE = 6.0
+FALL_HEIGHT = 0.3                         # over a pit below this height (not mid-jump) = a fall
+PUSH_REACH = 1.9                          # metres from the spot behind a crate you can push it from
+SIG_RANGE = 40                            # a signal's point more than this far from the signaller is dropped
+MAX_RTC = 12000                           # bytes in one voice set-up message
+SETTLE_ROUNDS = 6                         # outputs that depend on outputs: this many passes at most
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 TOKEN_RE = re.compile(r"[A-Za-z0-9_-]+|[&|!()]")
 
 
 def _num(v, lo, hi, default=0.0):
+    """A number from the page, clamped to lo..hi (default if it isn't a finite number)."""
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -57,6 +82,7 @@ def _num(v, lo, hi, default=0.0):
 
 
 def _size(obj):
+    """How big a message is as JSON (huge if it can't be written as JSON), for the size limits."""
     try:
         return len(json.dumps(obj, separators=(",", ":")))
     except (TypeError, ValueError):
@@ -116,6 +142,7 @@ def parse_when(text):
 
 
 def eval_when(node, on):
+    """Is a parsed `when` true, with `on` = {thing id: on/off}?"""
     k = node[0]
     if k == "id":
         return bool(on.get(node[1]))
@@ -127,6 +154,7 @@ def eval_when(node, on):
 
 
 def when_ids(node, out=None):
+    """Every thing id a parsed `when` names."""
     out = set() if out is None else out
     if node[0] == "id":
         out.add(node[1])
@@ -138,10 +166,12 @@ def when_ids(node, out=None):
 
 # ---- Levels -------------------------------------------------------------------------------------------------------
 def levels_dir():
+    """party/senseless/levels/ on the site."""
     return os.path.join(game_dir("senseless"), "levels")
 
 
 def level_order():
+    """The level ids in play order (levels/index.json), or just the test level if that file is missing."""
     try:
         with open(os.path.join(levels_dir(), "index.json"), encoding="utf-8") as f:
             ids = json.load(f).get("levels") or []
@@ -175,6 +205,7 @@ def level_names():
 
 
 def load_level(level_id):
+    """Read and check one level file (raises OSError / ValueError)."""
     with open(os.path.join(levels_dir(), level_id + ".json"), encoding="utf-8") as f:
         raw = json.load(f)
     return check_level(raw)
@@ -271,10 +302,12 @@ def check_level(raw):
 
 
 def cell_of(x, z):
+    """The map cell (col, row) a world position is in."""
     return int(math.floor(x / CELL)), int(math.floor(z / CELL))
 
 
 def centre(c, r):
+    """The world position [x, z] of a cell's middle."""
     return [c * CELL + CELL / 2, r * CELL + CELL / 2]
 
 
@@ -303,6 +336,7 @@ class Senseless(SeatedGame):
 
     # ---- State ------------------------------------------------------------------------------------------------
     def new_state(self, options=None, old=None):
+        """base.py's state plus the run's keys (see the top). Role picks carry over to the next game."""
         s = super().new_state(options, old)
         s.update({"picks": dict((old or {}).get("picks") or {}), "roles": {}, "phase": "lobby", "level_i": 0,
                   "level_id": "", "things": {}, "codes": {}, "entry": {}, "dial": {}, "crates": {}, "pos": {},
@@ -312,6 +346,7 @@ class Senseless(SeatedGame):
         return s
 
     def check_start(self, room, pids):
+        """A full team needs exactly three; practice works with one or two."""
         if self.option(room.state, "mode") == "team":
             if len(pids) != 3:
                 return "A full team is exactly three players. Pick Practice to try it with fewer."
@@ -321,10 +356,12 @@ class Senseless(SeatedGame):
 
     @staticmethod
     def option(s, key):
+        """One of the leader's options (None if not set)."""
         return (s.get("options") or {}).get(key)
 
     # ---- Lobby: role picks -------------------------------------------------------------------------------------
     def handle(self, room, pid, action, data):
+        """Lobby role picks (anyone in the room); everything else goes through base.py to play()."""
         s = room.state
         if action == "pick_role":
             if self.in_game(s):
@@ -356,6 +393,7 @@ class Senseless(SeatedGame):
 
     # ---- Starting a level -------------------------------------------------------------------------------------------
     def begin(self, room, s):
+        """Hand out roles (picks first, the rest at random) and load the first level (or the furthest reached)."""
         seats = s["seats"]
         picks = {i: s["picks"].get(q, "any") for i, q in enumerate(seats)}
         roles = {}
@@ -387,17 +425,20 @@ class Senseless(SeatedGame):
         return None
 
     def role_of(self, s, seat):
+        """The role of a seat (None for watchers)."""
         if seat is None:
             return None
         return s["roles"].get(str(seat))
 
     def seat_of_role(self, s, role):
+        """The seat playing a role, or None (practice games leave roles empty)."""
         for k, r in s["roles"].items():
             if r == role:
                 return int(k)
         return None
 
     def load(self, s, i):
+        """Start level i: fresh thing states, new random codes, everyone at their spawn. Returns an error or None."""
         order = level_order()
         if not 0 <= i < len(order):
             return "There's no such level."
@@ -451,6 +492,7 @@ class Senseless(SeatedGame):
         return None
 
     def _dial_target(self, s, t):
+        """The symbol a dial must be turned to: a fixed position, another keypad's code ("code:id:n"), or random."""
         target = t.get("target", "random")
         syms = SYMBOLS[t["symbols"]]
         n = t["positions"]
@@ -464,6 +506,7 @@ class Senseless(SeatedGame):
         return syms[pos % len(syms)] if n <= len(syms) else str(pos)
 
     def dial_index(self, s, t, sym):
+        """The dial position a symbol is at (dials with more positions than symbols are numbered)."""
         syms = SYMBOLS[t["symbols"]]
         if sym in syms and t["positions"] <= len(syms):
             return syms.index(sym)
@@ -473,6 +516,7 @@ class Senseless(SeatedGame):
             return 0
 
     def code_ref(self, s, ref):
+        """ "code:<id>" = that keypad/dial's whole code, "code:<id>:<n>" = just its nth symbol; None if missing."""
         parts = str(ref).split(":")
         code = s["codes"].get(parts[1]) if len(parts) > 1 else None
         if code is None:
@@ -486,18 +530,21 @@ class Senseless(SeatedGame):
 
     # ---- The world's rules ----------------------------------------------------------------------------------------
     def cell_char(self, s, c, r):
+        """The map letter at a cell ("#" = wall outside the map)."""
         lv = s["_lv"]
         if not (0 <= r < lv["h"] and 0 <= c < lv["w"]):
             return "#"
         return lv["map"][r][c]
 
     def door_at(self, s, c, r):
+        """The id of the door in this cell, or None."""
         for tid, t in s["_lv"]["_things"].items():
             if t["type"] == "door" and t["_cell"] == (c, r):
                 return tid
         return None
 
     def bridged(self, s, c, r):
+        """Can you cross this pit cell: an extended bridge over it, or a crate pushed into it?"""
         for tid, t in s["_lv"]["_things"].items():
             if t["type"] == "bridge" and s["things"].get(tid):
                 if [c, r] in [list(x[:2]) for x in t.get("cells") or [list(t["_cell"])]]:
@@ -505,9 +552,11 @@ class Senseless(SeatedGame):
         return any(v == [c, r] for v in s["crates"].values() if self.cell_char(s, *v) in PIT)
 
     def is_pit(self, s, c, r):
+        """A pit you'd fall into."""
         return self.cell_char(s, c, r) in PIT and not self.bridged(s, c, r)
 
     def walkable(self, s, c, r):
+        """Not a wall and not a shut door (pits count as walkable: you can walk into them)."""
         ch = self.cell_char(s, c, r)
         if ch in SOLID:
             return False
@@ -517,6 +566,7 @@ class Senseless(SeatedGame):
         return True
 
     def players_in(self, s, c, r, role=None):
+        """How many players (of one role, if given) stand in this cell."""
         n = 0
         for k, p in s["pos"].items():
             if role and s["roles"].get(k) != role:
@@ -545,12 +595,13 @@ class Senseless(SeatedGame):
                     s["things"][tid] = False
             elif typ == "dial":
                 s["things"][tid] = self.dial_index(s, t, s["codes"][tid][0]) == s["dial"][tid]
-        for _ in range(6):                            # outputs can depend on outputs: settle a few rounds
+        for _ in range(SETTLE_ROUNDS):                # outputs can depend on outputs: settle a few rounds
             changed = False
             for tid, t in lv["_things"].items():
                 if t["type"] in WHEN_TYPES:
+                    # With no `when`, doors and dark zones start off (shut / lit) and the rest start on.
                     v = eval_when(t["_when"], s["things"]) if "_when" in t else (t["type"] not in ("door", "dark"))
-                    if t["type"] == "door" and t.get("stay") and before.get(tid):
+                    if t["type"] == "door" and t.get("stay") and before.get(tid):    # a "stay" door never shuts again
                         v = True
                     if s["things"].get(tid) != v:
                         s["things"][tid] = v
@@ -581,6 +632,7 @@ class Senseless(SeatedGame):
             s["dirty"] = True
 
     def thing_pos(self, t):
+        """Where a thing is in the world [x, y, z]: its cell's middle, or on one wall of it (`side`)."""
         c, r = t["_cell"]
         x, z = centre(c, r)
         side = t.get("_side")
@@ -601,6 +653,7 @@ class Senseless(SeatedGame):
         s["dirty"] = True
 
     def respawn(self, s, k, why):
+        """Send seat k back to the last checkpoint (or their spawn): fell, hit a beam, or pressed Restart."""
         lv = s["_lv"]
         role = s["roles"][k]
         cps = lv.get("checkpoints") or []
@@ -610,6 +663,7 @@ class Senseless(SeatedGame):
             c, r = lv["spawns"][role]
         x, z = centre(c, r)
         s["pos"][k] = [x, 0, z, s["pos"].get(k, [0, 0, 0, 0])[3]]
+        # A new teleport number: the page jumps there, and "mv" messages with the old number are ignored (see relay).
         s["tp"][k] = {"n": (s["tp"].get(k) or {}).get("n", 0) + 1, "at": [x, z], "why": why}
         s["falls"][role] = s["falls"].get(role, 0) + 1
         self.event(s, "fall" if why == "fall" else "zap", None, cap="", who=int(k), sense="both",
@@ -622,7 +676,7 @@ class Senseless(SeatedGame):
         p = s["pos"][k]
         c, r = cell_of(p[0], p[2])
         lv = s["_lv"]
-        if self.is_pit(s, c, r) and p[1] < 0.3:
+        if self.is_pit(s, c, r) and p[1] < FALL_HEIGHT:
             self.respawn(s, k, "fall")
         else:
             for tid, t in lv["_things"].items():
@@ -645,6 +699,7 @@ class Senseless(SeatedGame):
         self.check_exit(s)
 
     def check_exit(self, s):
+        """Everyone on the exit: the level is clear."""
         if s["phase"] != "play" or not s["pos"]:
             return
         for p in s["pos"].values():
@@ -662,10 +717,12 @@ class Senseless(SeatedGame):
 
     @staticmethod
     def clock(secs):
+        """Seconds as m:ss."""
         secs = int(secs)
         return f"{secs // 60}:{secs % 60:02d}"
 
     def tick(self, room, now):
+        """Pops held buttons back when their time's up, loads the next level after a clear, and sends any changes."""
         s = room.state
         if not self.in_game(s) or "_lv" not in s:
             return False
@@ -699,10 +756,12 @@ class Senseless(SeatedGame):
         return self.load(s, nxt)
 
     def skip_label(self, room, s):
+        """For the "[Admin] X skipped ..." log line."""
         return "this level"
 
     # ---- Moves ----------------------------------------------------------------------------------------------------
     def play(self, room, s, seat, action, data):
+        """A seated player's move: use a thing, push a crate, respawn, or (leader) change level."""
         k = str(seat)
         if action == "restart":
             if s["phase"] != "play":
@@ -735,6 +794,7 @@ class Senseless(SeatedGame):
         return "Unknown move."
 
     def near(self, s, k, t, reach=USE_REACH):
+        """Is seat k within reach of thing t? (Positions come from the page, so the server checks every use.)"""
         p = s["pos"].get(k)
         if not p:
             return False
@@ -742,6 +802,7 @@ class Senseless(SeatedGame):
         return math.hypot(p[0] - at[0], p[2] - at[2]) <= reach
 
     def use(self, room, s, k, data):
+        """Press a button, pull a lever, press a keypad pad or turn a dial."""
         tid = str(data.get("id", ""))
         t = s["_lv"]["_things"].get(tid)
         if not t:
@@ -773,7 +834,7 @@ class Senseless(SeatedGame):
             entry.append(sym)
             self.event(s, "tone:" + sym, at, cap=f"{label} beeps", extra={"pad": tid, "sym": sym})
             code = s["codes"][tid]
-            if len(entry) >= len(code):
+            if len(entry) >= len(code):            # a whole code's worth pressed: right opens it, wrong starts over
                 if entry == code:
                     s["things"][tid] = True
                     self.event(s, "keypad_ok", at, cap=f"{label} accepts the code")
@@ -790,6 +851,7 @@ class Senseless(SeatedGame):
         return None
 
     def push(self, s, k, data):
+        """Push a crate one cell, from behind it. It stops at walls, shut doors, other crates and people."""
         tid = str(data.get("id", ""))
         if tid not in s["crates"]:
             return "There's no crate like that."
@@ -803,7 +865,7 @@ class Senseless(SeatedGame):
             return "Too far away."
         cx, cz = centre(c, r)
         behind = (cx - dc * CELL, cz - dr * CELL)
-        if math.hypot(p[0] - behind[0], p[2] - behind[1]) > 1.9:
+        if math.hypot(p[0] - behind[0], p[2] - behind[1]) > PUSH_REACH:
             return "Stand behind the crate to push it."
         nc, nr = c + dc, r + dr
         if not self.walkable(s, nc, nr) or any(v == [nc, nr] for v in s["crates"].values()) or self.players_in(s, nc, nr):
@@ -817,15 +879,15 @@ class Senseless(SeatedGame):
 
     # ---- Quick live messages: movement, voice set-up, signals, claps -----------------------------------------------
     def relay(self, room, pid, data):
+        """Quick live messages. Returns the message to pass on: to everyone, or {"_each": {pid: msg}} when each
+        person gets their own version, or {"_to": pid} for one person."""
         s = room.state
+        t = data.get("t")
+        if t == "rtc":                            # voice set-up works in the lobby too
+            return self.rtc(room, pid, data)
         if not self.in_game(s) or "_lv" not in s:
-            if data.get("t") == "rtc":
-                return self.rtc(room, pid, data)
             return None
         seat = self.seat_of(s, pid)
-        t = data.get("t")
-        if t == "rtc":
-            return self.rtc(room, pid, data)
         if seat is None:
             return None
         k = str(seat)
@@ -844,9 +906,9 @@ class Senseless(SeatedGame):
             self.on_move(s, k)
             return {"t": "mv", "id": pid, "p": [round(x, 2), round(z, 2), yaw], "m": round(_num(data.get("m"), 0, 2), 1),
                     "q": 1 if data.get("q") else 0}
-        if not self._rate_ok(s, pid):
+        if not self._rate_ok(s, pid):             # claps and signals: SIG_RATE a second at most
             return None
-        if t == "clap":
+        if t == "clap":                           # the blind's echo view; the deaf only see a ripple
             p = s["pos"].get(k) or [0, 0, 0, 0]
             s["claps"] += 1
             at = [p[0], 1.3, p[2]]
@@ -862,12 +924,14 @@ class Senseless(SeatedGame):
         return None
 
     def rtc(self, room, pid, data):
+        """A WebRTC set-up message for one other person in the room (offer / answer / ICE)."""
         to = str(data.get("to", ""))
-        if to == pid or to not in room.players or _size(data.get("d")) > 12000:
+        if to == pid or to not in room.players or _size(data.get("d")) > MAX_RTC:
             return None
         return {"t": "rtc", "from": pid, "d": data.get("d"), "_to": to}
 
     def _rate_ok(self, s, pid):
+        """Fewer than SIG_RATE messages from this person in the last second (then this one counts)."""
         now = time.time()
         times = [x for x in s["sig_times"].get(pid, []) if now - x < 1.0]
         if len(times) >= SIG_RATE:
@@ -890,7 +954,7 @@ class Senseless(SeatedGame):
         at = data.get("at")
         if isinstance(at, list) and len(at) == 3:
             at = [round(_num(v, -1000, 1000), 2) for v in at]
-            if math.hypot(at[0] - me[0], at[2] - me[2]) > 40:
+            if math.hypot(at[0] - me[0], at[2] - me[2]) > SIG_RANGE:
                 at = None
         else:
             at = None
@@ -969,6 +1033,8 @@ class Senseless(SeatedGame):
                 "spawns": lv["spawns"]}
 
     def event_view(self, e, role, seat):
+        """One event as this role gets it: the deaf get a ripple + caption for a sound, the blind nothing for a sight,
+        and a note meant for another role is just its number (so the count stays in step)."""
         sense = e["sense"]
         sees, hears = SEES.get(role, True), HEARS.get(role, True)
         if sense == "hear" and not hears:
@@ -981,6 +1047,8 @@ class Senseless(SeatedGame):
         return out
 
     def game_view(self, room, s, seat):
+        """Everything this seat's senses allow: the level (level_view), thing states without sight-only ones for the
+        blind, keypad entries as just a count for the blind, events filtered by event_view, and everyone's position."""
         role = self.role_of(s, seat)
         roles_public = {}
         for k, r in s["roles"].items():
@@ -1012,4 +1080,5 @@ class Senseless(SeatedGame):
         return out
 
     def spectator_view(self, room, view):
+        """Watchers see what an unseated player sees (role None = sees and hears everything)."""
         return view
