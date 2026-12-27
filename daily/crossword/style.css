@@ -144,3 +144,35 @@
 .end .grid.done .sq:nth-child(5n+4) { animation-delay: .15s; } .end .grid.done .sq:nth-child(5n) { animation-delay: .2s; }
 @keyframes mini-done { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .clue-now.swap span, .grid .sq.here input, .end .grid.done .sq { animation: none; } }
+
+/* ==== Dec 27 visuals: a printed puzzle page, letters that land, words that settle ==== */
+/* The grid sits on a sheet of newsprint: a thin dark frame, a soft drop shadow and a slight paper tint. */
+.play .grid:not(.done), .end .grid.done {
+  box-sizing: border-box;
+  padding: 6px; border-radius: 8px; background: #0a0a0e;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 18px 36px -18px rgba(0,0,0,.9);
+}
+.grid .sq:not(.block) {
+  background-image: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 40%);
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.08);
+  transition: background-color .15s;
+}
+/* A letter going in: it drops onto the square with a tiny bounce. */
+.grid .sq.pop input { animation: mini-pop .22s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes mini-pop { from { transform: scale(1.45) translateY(-3px); opacity: .3; } }
+/* A word filled up: a soft wave runs along it, square by square (says nothing about right or wrong). */
+.grid .sq.settle { animation: mini-settle .5s ease-out calc(var(--wi, 0) * 45ms) both; }
+@keyframes mini-settle { 40% { transform: translateY(-3px); box-shadow: inset 0 -2px 0 rgba(0,0,0,.08), 0 5px 0 -2px color-mix(in srgb, var(--dg) 70%, transparent); } }
+/* The clue bar reads like a printed header strip. */
+.clue-now { border-left: 4px solid var(--dg); }
+/* The finished grid: squares flip over in a diagonal wave, top-left to bottom-right. */
+.end .grid.done .sq { animation: mini-flip .5s cubic-bezier(.2, 1.1, .4, 1) backwards; }
+.end .grid.done .sq:nth-child(5n+2) { animation-delay: .06s; } .end .grid.done .sq:nth-child(5n+3) { animation-delay: .12s; }
+.end .grid.done .sq:nth-child(5n+4) { animation-delay: .18s; } .end .grid.done .sq:nth-child(5n) { animation-delay: .24s; }
+.end .grid.done .sq:nth-child(n+6) { animation-duration: .58s; } .end .grid.done .sq:nth-child(n+11) { animation-duration: .66s; }
+.end .grid.done .sq:nth-child(n+16) { animation-duration: .74s; } .end .grid.done .sq:nth-child(n+21) { animation-duration: .82s; }
+@keyframes mini-flip { from { transform: perspective(300px) rotateX(-90deg); opacity: 0; } }
+.end .answers li { animation: dk-deal .45s ease-out backwards; }
+.end .answers li:nth-child(2) { animation-delay: .05s; } .end .answers li:nth-child(3) { animation-delay: .1s; } .end .answers li:nth-child(4) { animation-delay: .15s; }
+.end .answers li:nth-child(5) { animation-delay: .2s; } .end .answers li:nth-child(6) { animation-delay: .25s; } .end .answers li:nth-child(n+7) { animation-delay: .3s; }
+@media (prefers-reduced-motion: reduce) { .grid .sq.pop input, .grid .sq.settle, .end .grid.done .sq, .end .answers li { animation: none; } }

@@ -1,42 +1,52 @@
 [
  {
   "id": "howto-1",
-  "text": "Welcome to ACE Big Board! Here's how it works.",
-  "context": "How to play, opening line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Here's how the Big Board works. There are six categories with five clues each, and the player in control picks one.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-2",
-  "text": "The board has six categories, with five clues in each. Whoever's in control picks one.",
-  "context": "How to play, part 2 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Now here's the twist. Each clue is an answer. You reply with the question. Like, what is Mars?",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-3",
-  "text": "Every clue is written as an answer, so you reply with the question. Like, if the clue says it's the red planet, you'd say: what is Mars? Don't stress though, just typing Mars is fine, and small spelling slips are OK.",
-  "context": "How to play, part 3 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Don't stress though. Just typing Mars is fine, and little spelling slips are okay too.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-4",
-  "text": "Wait for the buzzers to light up, then buzz in first. Buzz too early and you're locked out for half a second, so be patient. If two buzzes land together, the quicker reaction wins.",
-  "context": "How to play, part 4 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Once you've had a moment to read the clue, the buzzers light up. Buzz first and you get to answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-5",
-  "text": "Get it right and you win the clue's value, and you pick the next one. Get it wrong and you lose that much, and everyone else gets a go at buzzing in.",
-  "context": "How to play, part 5 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "But buzz before the lights and you're locked out for half a second. Patience pays.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-6",
-  "text": "Somewhere on the board is a hidden Double Down. Only the person who finds it answers, and they can bet up to their whole score. The Double Board doubles every value and hides two of them.",
-  "context": "How to play, part 6 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Get it right and you win the clue's value, and you pick next. Get it wrong and you lose that value, and everyone else can have a go.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-7",
-  "text": "Then comes the Final Board. Everyone with points sees the category, bets in secret, and answers one last clue.",
-  "context": "How to play, part 7 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Somewhere on the board is a hidden Double Down. Find it and only you answer, for a bet of up to your whole score.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-8",
-  "text": "Most points at the end wins. And if the judge marks a right answer wrong, the leader can press Count it. Good luck!",
-  "context": "How to play, sign-off line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Round two is the Double Board. Every value is doubled, and there are two Double Downs hiding.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-9",
+  "text": "And at the end is the Final Board. Everyone with points sees the category, bets in secret, and answers one last clue.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-10",
+  "text": "If the judge marks a right answer wrong, the leader can press Count it. Most points wins. Let's play!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  }
 ]

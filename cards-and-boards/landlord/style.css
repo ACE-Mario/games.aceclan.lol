@@ -255,3 +255,89 @@ body:not(.in-stage) .ty-stage { --bs: min(92vw, 640px); }
 @media (max-height: 820px) { .ty-centre .ty-deed .ty-deed-body { font-size: .76rem; } .ty-centre .ty-deed-head { padding-block: 7px 8px; } }
 /* before the game the side panel has nothing in it: no empty box next to the board */
 .ty-dock:has(> #turnTag:empty):has(> #players:empty):not(:has(> :not(#turnTag):not(#players):not([hidden]))) { display: none; }
+
+/* ==== Dec 27 table look: a real printed board on a wooden frame, sitting on the games-room table. ====
+   The tiles are ivory card stock with dark print (colour bands stay on the outer edge), the middle of the board is a
+   deep green printed field with the two card decks laid on it, and the frame is walnut with real grain (tablekit.css).
+   Owners still show as a coloured inside edge; the landed tile gets a soft dark pressed-in look instead of a glow. */
+body.ty-page { --stage-bg: var(--tk-room-den); }
+.ty-board-wrap {
+  --tk-wood-c: #4a2c18;
+  padding: calc(var(--bs) * .022);
+  background-color: var(--tk-wood-c);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.28)), var(--tk-wood);
+  background-blend-mode: normal, overlay;
+  border: 1px solid #1e1108;
+  box-shadow: var(--tk-drop-big), inset 0 1px 0 rgba(255,255,255,.12), inset 0 -2px 0 rgba(0,0,0,.4);
+}
+.ty-board { background: #2b2116; box-shadow: 0 0 0 2px #1a110a, inset 0 0 0 1px rgba(0,0,0,.5); }
+
+/* Ivory tiles with dark print. */
+.ty-tile {
+  --print: #2a241c;
+  background-color: #efe7d4; background-image: var(--tk-paper); background-blend-mode: multiply;
+  color: var(--print); border-radius: 2px;
+}
+.ty-tile:hover { background-color: #f7f0de; }
+.ty-tile.corner { background-color: #e6dcc4; }
+.ty-tile.k-loot  { background-color: #dcebe4; } .ty-tile.k-patch { background-color: #efdfcc; } .ty-tile.k-tax { background-color: #ead7d3; }
+.ty-foot { color: #6d6252; }
+.ty-tile .ty-strip { box-shadow: inset 0 -1px 0 rgba(0,0,0,.18); }
+.corner .ty-name { color: #3b3024; }
+.ty-tile.owned .ty-foot { color: color-mix(in srgb, var(--own) 75%, #000); }
+.ty-tile.owned { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--own) 55%, transparent); }
+.ty-tile.mort { background-color: #d6cfbf; }
+.ty-tile.mort .ty-foot { color: #8a7f6d; }
+.ty-tile.landed { background-color: #fff6df; box-shadow: inset 0 0 0 2px #2a241c, inset 0 3px 8px rgba(0,0,0,.2); }
+@keyframes ty-auction { 50% { background-color: #f3d9a0; } }
+.ty-pips { color: #1d6b33; text-shadow: none; }
+
+/* The middle of the board: deep green field, a faint printed border, the brand, and two decks to draw from. */
+.ty-centre {
+  --tk-felt-c: #173d30;
+  background-color: var(--tk-felt-c);
+  background-image:
+    radial-gradient(ellipse 70% 60% at 50% 45%, transparent 50%, rgba(0,0,0,.35)),
+    var(--tk-felt);
+  background-blend-mode: normal, overlay;
+  box-shadow: inset 0 0 0 calc(var(--u) * .12) #173d30, inset 0 0 0 calc(var(--u) * .12 + 1px) rgba(236, 222, 190, .22), inset 0 6px 22px rgba(0,0,0,.4);
+  color: #eef1e8;
+}
+.ty-brand { color: #e6e0cf; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.ty-say { color: #dfe6dc; } .ty-note { color: #a9b8ad; }
+/* Two face-down decks printed on the board (Loot Box top-left, Patch Notes bottom-right), drawn with CSS only. */
+.ty-centre::before, .ty-centre::after {
+  content: ""; position: absolute; width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.05); border-radius: 8px; pointer-events: none;
+  background-image: var(--tk-paper); background-blend-mode: multiply;
+  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 2px 0 #c8bfa8, 0 3px 0 rgba(0,0,0,.25), 0 4px 0 #c8bfa8, 0 8px 14px rgba(0,0,0,.45);
+  display: grid; place-items: center; font: 700 calc(var(--u) * .16)/1.1 var(--display); letter-spacing: 1.5px; text-transform: uppercase;
+  white-space: pre; text-align: center; opacity: .92;
+}
+.ty-centre::before { content: "LOOT\A BOX"; left: 12%; top: 13%; rotate: -12deg; background-color: #5fb7a6; color: #12332c; }
+.ty-centre::after  { content: "PATCH\A NOTES"; right: 12%; bottom: 13%; rotate: -12deg; background-color: #e0995f; color: #3a1f0e; }
+/* On busy turns (deeds, auctions, trades) the decks step back so nothing sits on top of the words. */
+.ty-centre:has(.ty-deed, .ty-clock, .ty-trader)::before, .ty-centre:has(.ty-deed, .ty-clock, .ty-trader)::after { opacity: .18; }
+.ty-centre > * { position: relative; z-index: 1; }
+@media (max-width: 600px) { .ty-centre::before, .ty-centre::after { display: none; } }
+
+/* Drawn cards and deeds look like printed card stock. */
+.ty-card { background-color: #f1ead9; background-image: var(--tk-paper); background-blend-mode: multiply; color: #2a241c; border: 0; box-shadow: var(--tk-drop); }
+.ty-card p { color: #2a241c; }
+.ty-card.loot small { color: #1f7a68; } .ty-card.patch small { color: #a5551d; }
+.ty-deed { background-image: var(--tk-paper); background-blend-mode: multiply; box-shadow: var(--tk-drop); }
+.ty-die { background-image: var(--tk-paper); background-blend-mode: multiply; }
+
+/* Counters: heavier pieces with a contact shadow on the board. */
+.ty-token { box-shadow: 0 3px 0 color-mix(in srgb, var(--av) 45%, #000), 0 6px 7px rgba(0,0,0,.45); }
+.ty-token.mine { box-shadow: 0 0 0 3px #f1d27a, 0 3px 0 color-mix(in srgb, var(--av) 45%, #000), 0 6px 7px rgba(0,0,0,.45); }
+
+/* The side panel: a leather-topped bank tray instead of a flat box. */
+.ty-dock {
+  background-color: #1d1714; background-image: linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.2)), var(--tk-grain);
+  border: 1px solid #3a2a1c; box-shadow: var(--tk-drop), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.ty-players li { background: rgba(255,255,255,.035); }
+.ty-players li.turn { background: rgba(241, 210, 122, .08); border-color: rgba(241, 210, 122, .35); }
+.ty-cash b.up { animation: ty-cash-up .9s ease-out; } .ty-cash b.down { animation: ty-cash-down .9s ease-out; }
+@keyframes ty-cash-up { 0%, 40% { color: #7fe0a8; } }
+@keyframes ty-cash-down { 0%, 40% { color: #ff8a8a; } }

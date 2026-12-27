@@ -179,7 +179,8 @@
     Object.assign(save, { solved: [], guesses: [], mistakes: 0, order: AceDay.shuffle(tiles, Math.random) });   // saved from a different puzzle
   }
   if (!save.puzzle) { save.puzzle = groups.map(g => ({ name: g.name, tier: g.tier, tiles: g.tiles })); persist(); }
-  let picked = new Set(), busy = false, revealNow = false;
+  let picked = new Set(), busy = false, revealNow = false, justFound = "";   // justFound: the squad that just landed (it gets the reveal)
+  const Scene = window.AceScene, Voice = window.AceHost;
   const over = () => save.solved.length === 4 || save.mistakes >= MISTAKES;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const face = t => pics[t] ? `<img src="${esc(pics[t].img)}" alt="" loading="lazy" draggable="false">` : "";
@@ -208,9 +209,12 @@
     for (const name of show) {
       const missed = !save.solved.includes(name), box = groupBox(groups.find(x => x.name === name), missed);
       if (missed && revealNow) box.style.animationDelay = `${0.35 + 0.3 * late++}s`;
+      // The squad you just found lands with its members popping in one by one and an ink ring behind it.
+      if (name === justFound) { box.classList.add("fresh"); requestAnimationFrame(() => Scene?.ripple(box)); }
       solvedBox.append(box);
     }
     revealNow = false;
+    justFound = "";
     const grid = $("grid");
     grid.innerHTML = "";
     const left = save.order.filter(t => !save.solved.includes(groupOf(t).name));
@@ -270,6 +274,7 @@
     const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     if (best[1] === 4) {
       save.solved.push(best[0]);
+      justFound = best[0];
       picked = new Set();
       persist();
       const g = groups.find(x => x.name === best[0]);
@@ -287,12 +292,16 @@
       await wait(380);
       say(save.solved.length === 4 ? "" : ["Nice one!", "Squad found!", "Clean.", "That's a squad."][save.solved.length - 1] || "Nice one!", "good");
       if (save.solved.length === 4) FX.confetti?.(140);
+      // Host: a line for the squad's colour (gold is the easy one, red the hardest), or the win line.
+      if (save.solved.length === 4) Voice?.say(save.mistakes ? "win" : "perfect");
+      else Voice?.say(`found-${g.colour}`).then(ok => ok || Voice?.say("found"));
     } else {
       save.mistakes++;
       persist();
       say(save.mistakes >= MISTAKES ? "Out of tries. Here's how it went:" : best[1] === 3 ? "One away…" : "Not a squad.", "bad");
       FX.sound(save.mistakes >= MISTAKES ? "lose" : "buzz");
       if (save.mistakes >= MISTAKES) revealNow = true;
+      Voice?.say(save.mistakes >= MISTAKES ? "lose" : MISTAKES - save.mistakes === 1 ? "last-life" : best[1] === 3 ? "one-away" : "wrong");
       els.forEach(b => { b.classList.remove("hop", "shake"); b.style.animationDelay = ""; void b.offsetWidth; b.classList.add("shake"); });
       await wait(420);
     }
@@ -333,8 +342,11 @@
     say("");
     if (boardShown) return;          // once: finish runs on every redraw after the game ends
     boardShown = true;
+    // The result is stamped onto the end card, and the guess squares drop in row by row.
+    Scene?.stamp($("end"), won ? (save.mistakes === 0 ? "Perfect" : "Solved") : `${save.solved.length} of 4`, won ? (save.mistakes === 0 ? "gold" : "good") : "bad");
     AceDaily.record("squads", DAY, result(save));
     $("guessLog").innerHTML = save.guesses.map(g => `<div>${g.colours.map(c => `<i class="${c}"></i>`).join("")}</div>`).join("");
+    Scene?.deal($("guessLog"), "i", 0.04);
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     AceDaily.strip($("more"), "squads");
     if (D.practice) {
@@ -358,6 +370,7 @@
     save.order = AceDay.shuffle(save.order, Math.random);
     persist();
     FX.sound("flip");
+    Voice?.say("shuffle");
     draw();
     $("grid").querySelectorAll(".tile").forEach((t, i) => { t.style.animationDelay = `${i * 0.015}s`; t.classList.add("deal"); });
   });
@@ -378,6 +391,8 @@
   $("share").addEventListener("click", () => AceDaily.copy(shareText(), $("shareNote")));
   $("loading").remove();
   draw();
+  // First look: the sixteen tiles are dealt onto the table one after another.
+  Scene?.deal($("grid"), ".tile", 0.03);
   // Coming back halfway through: start at the board, not the title.
   if (save.guesses.length && !over()) requestAnimationFrame(() => document.querySelector(".sq-board").scrollIntoView({ block: "start" }));
   $("grid").querySelectorAll(".tile").forEach((t, i) => { t.style.animationDelay = `${i * 0.03}s`; t.classList.add("deal"); });

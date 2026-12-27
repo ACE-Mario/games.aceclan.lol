@@ -1,0 +1,57 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Forgery. Tonight the gallery is hanging a brand new show, and every artist in this room has been told its title. Well. Almost every artist.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-2",
+  "text": "Here's how it works. Each round there's a theme, something like 'In the kitchen', and a secret title, something like 'toaster'. Every artist gets told the title on their own screen.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-3",
+  "text": "But one of you is the forger. The forger only gets the theme. They have no idea what everyone else is drawing, so they have to fake it, and blend in.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-4",
+  "text": "Then the clock starts, and everybody draws at the same time. Artists, draw the title. Forger, draw whatever you think might fit the theme, and pray.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-5",
+  "text": "If the forger's peek is switched on, halfway through the drawing the forger gets a sneak look at one artist's picture as it is so far. So artists, don't give the game away too early.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-6",
+  "text": "When the time's up, every picture goes up on the gallery wall. Look closely. Tap 'Forger?' on the one you think is the fake, and give a star to your favourite drawing. You can't star your own.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-7",
+  "text": "Then we unmask the forger. If the forger got more votes than anyone else, they're caught. If an artist got as many votes or more, the forger got away with it.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-8",
+  "text": "But it's not over for the forger. Caught or not, they get one last trick: they pick the real title out of six titles from the theme. Get it right, and they score again.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-9",
+  "text": "So artists, that's your problem. Draw clearly enough to prove you know the title, but not so clearly that the forger can just read it off your picture.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-10",
+  "text": "Points. Artists get one point for voting for the forger. Everyone gets one point for every star on their drawing. The forger gets three for getting away with it, and two for naming the title.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto-11",
+  "text": "With seven or more players there are two forgers, and they don't know about each other. Most points after the last round wins. Grab your pens. The gallery is open.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ }
+]

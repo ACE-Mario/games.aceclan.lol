@@ -15,7 +15,7 @@ An invention pitch party game. Each round:
 Richest player after the last round wins. Money is counted in thousands ($1M budget = 1000), so the scores are
 whole numbers like every other kit game.
 
-Pen strokes don't go through moves: a move sends a fresh view to every player, which is far too much for a
+Pen strokes don't go through moves (they're checked by server/games/drawing.py, shared with Sketch and Relay): a move sends a fresh view to every player, which is far too much for a
 drawing. Like ACE Relay, the pad sends small "live" messages (relay() below) that are only kept as the drawer's
 draft; nobody sees a napkin until its pitch. After a reload the page asks for its draft back with the "mine"
 move, which answers with data and changes nothing.
@@ -27,6 +27,7 @@ import random
 import re
 import time
 
+from . import drawing
 from .kit import KitGame, move, shuffled
 
 BUDGET = 1000                 # each investor's money per round, in $1000s ($1M)
@@ -35,12 +36,8 @@ PICK_SECONDS = 30             # time to choose a problem
 INVEST_SECONDS = 25           # time to make an offer after each pitch
 DEALS_SECONDS = 14            # how long the deals stay up before the next round
 BOT_PITCH = 14                # a bot "pitches" for this long (its selling points are on screen), then hands over
-MAX_POINTS = 30000            # numbers kept per napkin (x, y, x, y ...); enough for a busy sketch
-MAX_STROKES = 1500
 MAX_ASKS = 12                 # questions shown per pitch
 ASKS_EACH = 3                 # ... and per investor
-COLOURS = re.compile(r"^#[0-9a-f]{6}$")
-SHAPES = ("line", "rect", "oval", "frect", "foval")
 REACTIONS = ("want", "ooh", "hmm", "yikes")   # "Take my money", "Ooh", "Hmm...", "Lawsuit waiting to happen"
 
 
@@ -124,42 +121,7 @@ class BackOfTheNapkin(KitGame):
         seat = self.seat_of(s, pid)
         if seat is None:
             return None
-        strokes = s["ink"][seat]
-        kind = data.get("k")
-        try:
-            if kind == "start":                 # a new pen line: colour, width, first point
-                c = str(data.get("c", "")).lower()
-                if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
-                    return None
-                w = max(1, min(60, int(data.get("w", 6))))
-                strokes.append({"c": c, "w": w, "p": [clamp(data.get("x"), 1000), clamp(data.get("y"), 750)]})
-            elif kind == "pts":                 # more points on the line being drawn
-                pts = data.get("p")
-                if not strokes or "sh" in strokes[-1] or "fill" in strokes[-1] \
-                        or not isinstance(pts, list) or len(pts) > 400 or len(pts) % 2:
-                    return None
-                if sum(len(st["p"]) for st in strokes) + len(pts) > MAX_POINTS:
-                    return None
-                strokes[-1]["p"] += [clamp(v, 1000) for v in pts]
-            elif kind == "shape":               # a straight line, box or oval, corner to corner
-                c, sh, pts = str(data.get("c", "")).lower(), str(data.get("sh", "")), data.get("p")
-                if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
-                        or not isinstance(pts, list) or len(pts) != 4:
-                    return None
-                w = max(1, min(60, int(data.get("w", 6))))
-                strokes.append({"c": c, "w": w, "sh": sh, "p": [clamp(v, 1000) for v in pts]})
-            elif kind == "fill":                # paint bucket
-                c = str(data.get("c", "")).lower()
-                if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
-                    return None
-                strokes.append({"c": c, "fill": True, "p": [clamp(data.get("x"), 1000), clamp(data.get("y"), 750)]})
-            elif kind == "undo":
-                if strokes:
-                    strokes.pop()
-            elif kind == "clear":
-                strokes.clear()
-        except (TypeError, ValueError):
-            return None
+        drawing.apply(s["ink"][seat], data)   # checked and kept by the shared stroke rules (drawing.py)
         return None
 
     @move("mine", phase="draw")
@@ -411,14 +373,14 @@ def bot_napkin():
     out = []
     cx, cy = random.randint(380, 620), random.randint(300, 440)
     bw, bh = random.randint(180, 300), random.randint(120, 220)
-    body = random.choice(("rect", "oval"))
+    body = random.choice(("rect", "ellipse"))
     out.append({"c": random.choice(pens), "w": 6, "sh": "f" + body, "p": [cx - bw, cy - bh, cx + bw, cy + bh]})
     out.append({"c": ink, "w": 8, "sh": body, "p": [cx - bw, cy - bh, cx + bw, cy + bh]})
     for _ in range(random.randint(2, 4)):          # knobs, wheels, a chimney ...
         x = random.randint(cx - bw, cx + bw)
         y = random.choice((cy - bh, cy + bh))
         r = random.randint(25, 60)
-        out.append({"c": ink, "w": 6, "sh": random.choice(("oval", "rect", "foval")), "p": [x - r, y - r, x + r, y + r]})
+        out.append({"c": ink, "w": 6, "sh": random.choice(("ellipse", "rect", "fellipse")), "p": [x - r, y - r, x + r, y + r]})
     for _ in range(random.randint(1, 3)):          # wobbly pen squiggles (springs, steam, sparkle)
         x, y = random.randint(150, 850), random.randint(100, 650)
         pts = []
@@ -429,5 +391,5 @@ def bot_napkin():
         x1, y1 = random.randint(60, 940), random.choice((random.randint(40, 140), random.randint(610, 710)))
         x2, y2 = cx + random.randint(-bw, bw), cy + random.randint(-bh, bh)
         out.append({"c": ink, "w": 5, "sh": "line", "p": [x1, y1, x2, y2]})
-        out.append({"c": ink, "w": 5, "sh": "foval", "p": [x2 - 9, y2 - 9, x2 + 9, y2 + 9]})
+        out.append({"c": ink, "w": 5, "sh": "fellipse", "p": [x2 - 9, y2 - 9, x2 + 9, y2 + 9]})
     return out

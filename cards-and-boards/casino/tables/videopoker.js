@@ -271,6 +271,8 @@ Casino.register("videopoker", {
           held = h.held.slice();
           slots.forEach(el => el.classList.remove("best"));
           drawCards(!wasNull);
+          // Dec 27: the machine's announcer names the hand (vp-full, vp-royal...); silent until recorded
+          if (!wasNull && window.AceTableVoice) AceTableVoice.say(h.won && h.hand ? "vp-" + h.hand : "vp-no-win");
           if (!wasNull && h.won) {
             const big = h.won >= h.stake * 25;
             if (big) ctx.pop("+" + ctx.money(h.won), last.games[h.game].pays.find(p => p[0] === h.hand)[1], "big");

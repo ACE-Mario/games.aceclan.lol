@@ -36,7 +36,7 @@
   // ==================================================================================================================
   const COLOURS = ["#1d1d2b", "#e5484d", "#f76b15", "#f5a524", "#30a46c", "#3e63dd", "#8e4ec6", "#8d6e63"];
   const SIZES = [[5, "Fine"], [12, "Marker"], [28, "Chunky"]];
-  const TOOLS = [["pen", "Pen"], ["eraser", "Eraser"], ["fill", "Fill"], ["line", "Line"], ["rect", "Box"], ["oval", "Circle"]];
+  const TOOLS = [["pen", "Pen"], ["eraser", "Eraser"], ["fill", "Fill"], ["line", "Line"], ["rect", "Box"], ["ellipse", "Circle"]];
   let tool = "pen", colour = COLOURS[0], size = 12;
   let strokes = [];                              // my napkin, mirrored here so undo can redraw it
   let canDraw = false;                           // only while it's the sketching phase and I have a seat
@@ -108,7 +108,7 @@
       return;
     }
     down = true;
-    if (tool === "line" || tool === "rect" || tool === "oval") { shapeFrom = [x, y]; return; }
+    if (tool === "line" || tool === "rect" || tool === "ellipse") { shapeFrom = [x, y]; return; }
     const st = { c: penColour(), w: size, p: [x, y] };
     strokes.push(st);
     pad.add(st);

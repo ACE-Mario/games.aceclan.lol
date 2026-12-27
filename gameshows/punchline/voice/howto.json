@@ -1,37 +1,52 @@
 [
  {
   "id": "howto-1",
-  "text": "This is ACE Punchline. It's all about being the funniest person in the room.",
-  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Here's how Punchline works. Each round, everyone gets two prompts, and you write the funniest answer you can before time runs out.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-2",
-  "text": "Every round, you get two prompts, and you write the funniest answer you can before time runs out.",
-  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Every prompt goes to two players. Their answers go head to head.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-3",
-  "text": "Each prompt goes to two players. Your answers go head to head, and everyone else votes for the one they like best, without knowing who wrote which.",
-  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Everyone else votes for the one they like best, and nobody knows who wrote which.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-4",
-  "text": "Each matchup shares a thousand points by votes, plus two hundred and fifty for a clean sweep. Round two is worth double, and round three is worth triple.",
-  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Each matchup shares a thousand points by votes, plus two hundred and fifty bonus for a clean sweep.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-5",
-  "text": "Stuck? Pick for me fills in a stock answer, but it only scores half. And if you write the exact same thing as your opponent, that's a jinx, and nobody gets anything.",
-  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Round two is worth double. And round three, if you play it, is worth triple.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-6",
-  "text": "The last round is the Last Laugh. One prompt for everybody. Vote for your favourite, and every vote is worth three hundred.",
-  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Stuck? Pick for me fills in a stock answer for you, but it only scores half.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-7",
-  "text": "Most points wins. In the lobby, anyone can add their own prompts, so go wild.",
-  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "And if you write the same thing as your opponent, that's a jinx. No points for either of you.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-8",
+  "text": "At the end there's the Last Laugh. One prompt for everybody, and every vote you get is worth three hundred points.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-9",
+  "text": "In the lobby, anyone can add prompts for the room. Put player in curly brackets and it becomes someone's name.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-10",
+  "text": "Most points wins. Now go be funny!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  }
 ]
