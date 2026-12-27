@@ -274,6 +274,19 @@
     if (msg) noteTimer = setTimeout(() => { n.hidden = true; }, 5000);
   }
 
+  // ---- Empty board hint (Dec 27) ---------------------------------------------------------------
+  // A brand-new board used to be a blank sheet with no clue where to start. While there's nothing on it, a
+  // hand-drawn hint sits in the middle (index.html #emptyHint): where the tools are, how to type, and a button
+  // for the templates. It never blocks clicks on the board itself (pointer-events in style.css).
+  const emptyHint = $("emptyHint");
+  function syncEmpty() {
+    const empty = !items.size;
+    if (emptyHint.hidden !== !empty) emptyHint.hidden = !empty;
+  }
+  new MutationObserver(syncEmpty).observe(world, { childList: true });
+  $("emptyTpl").addEventListener("click", () => $("tplBtn").click());
+  syncEmpty();
+
   // ---- Room updates --------------------------------------------------------------------------
   let firstState = true;
   function onState(s) {
@@ -300,6 +313,7 @@
       action("resync");
     }
     syncOrder(s.ids);
+    syncEmpty();                                          // a brand-new board has no children to watch change
     const wasOpen = prevOpen;
     prevOpen = s.open !== false;
     if (wasHost !== s.isHost || wasOpen !== prevOpen) for (const it of items.values()) draw(it);
@@ -405,6 +419,12 @@
       }
       el.dataset.id = d.id;
       el.classList.add("bd-item", "bd-" + d.kind);
+      // Dec 27: a sticky note or picture that turns up after the board has loaded pops onto the board
+      // (style.css .bd-born); the class goes once the little animation is over.
+      if (!firstState && (d.kind === "note" || d.kind === "image")) {
+        el.classList.add("bd-born");
+        el.addEventListener("animationend", () => el.classList.remove("bd-born"), { once: true });
+      }
       it = { d: { ...d, p: d.p ? [...d.p] : undefined }, el };
       items.set(d.id, it);
       world.insertBefore(el, handle);

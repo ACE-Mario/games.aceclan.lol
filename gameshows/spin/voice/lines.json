@@ -1,0 +1,247 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to ACE Spin and Solve! The wheel's polished, the board's ready. Grab a seat.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come on in! Take a seat, get a feel for the wheel, and we'll start when your leader's ready.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome, welcome! It's wheel time. Find a seat and let's solve some puzzles.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening and welcome to ACE Spin and Solve! Let's get that wheel turning.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "It's the show where the wheel decides and you solve. Welcome, everyone!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "The lights are up, the board is lit, and the wheel is ready. Let's play Spin and Solve!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "toss_1",
+  "text": "Toss-up! Fingers on buzzers.",
+  "context": "A toss-up starts: letters appear one by one and anyone can buzz in."
+ },
+ {
+  "id": "toss_2",
+  "text": "Here comes a toss-up. Buzz the moment you know it.",
+  "context": "A toss-up starts: letters appear one by one and anyone can buzz in."
+ },
+ {
+  "id": "toss_3",
+  "text": "Toss-up time. Watch those letters.",
+  "context": "A toss-up starts: letters appear one by one and anyone can buzz in."
+ },
+ {
+  "id": "toss_4",
+  "text": "First to solve this one wins a thousand. Go!",
+  "context": "A toss-up starts: letters appear one by one and anyone can buzz in."
+ },
+ {
+  "id": "spin_1",
+  "text": "Round and round she goes!",
+  "context": "Someone has spun the wheel and it's turning."
+ },
+ {
+  "id": "spin_2",
+  "text": "Big spin!",
+  "context": "Someone has spun the wheel and it's turning."
+ },
+ {
+  "id": "spin_3",
+  "text": "Where will it land?",
+  "context": "Someone has spun the wheel and it's turning."
+ },
+ {
+  "id": "spin_4",
+  "text": "Come on, wheel!",
+  "context": "Someone has spun the wheel and it's turning."
+ },
+ {
+  "id": "spin_5",
+  "text": "Let it ride!",
+  "context": "Someone has spun the wheel and it's turning."
+ },
+ {
+  "id": "bankrupt_1",
+  "text": "Oh no! Bankrupt!",
+  "context": "The wheel landed on Bankrupt and wiped the player's bank. Sympathetic groan."
+ },
+ {
+  "id": "bankrupt_2",
+  "text": "Ooh, Bankrupt. That one hurts.",
+  "context": "The wheel landed on Bankrupt and wiped the player's bank. Sympathetic groan."
+ },
+ {
+  "id": "bankrupt_3",
+  "text": "Bankrupt! The wheel giveth, and the wheel taketh away.",
+  "context": "The wheel landed on Bankrupt and wiped the player's bank. Sympathetic groan."
+ },
+ {
+  "id": "bankrupt_4",
+  "text": "Not Bankrupt! Everything, gone.",
+  "context": "The wheel landed on Bankrupt and wiped the player's bank. Sympathetic groan."
+ },
+ {
+  "id": "lose_turn_1",
+  "text": "Lose a turn! Sorry about that.",
+  "context": "The wheel landed on Lose a Turn."
+ },
+ {
+  "id": "lose_turn_2",
+  "text": "Ah, lose a turn. Pass it on.",
+  "context": "The wheel landed on Lose a Turn."
+ },
+ {
+  "id": "lose_turn_3",
+  "text": "The wheel says no. Lose a turn.",
+  "context": "The wheel landed on Lose a Turn."
+ },
+ {
+  "id": "wrong_letter_1",
+  "text": "No, I'm afraid not.",
+  "context": "A player called a letter that isn't in the puzzle (or was already called). Their turn ends."
+ },
+ {
+  "id": "wrong_letter_2",
+  "text": "Not in this one.",
+  "context": "A player called a letter that isn't in the puzzle (or was already called). Their turn ends."
+ },
+ {
+  "id": "wrong_letter_3",
+  "text": "Sorry, no.",
+  "context": "A player called a letter that isn't in the puzzle (or was already called). Their turn ends."
+ },
+ {
+  "id": "wrong_letter_4",
+  "text": "That letter's not there.",
+  "context": "A player called a letter that isn't in the puzzle (or was already called). Their turn ends."
+ },
+ {
+  "id": "wrong_letter_5",
+  "text": "Nope! Next player.",
+  "context": "A player called a letter that isn't in the puzzle (or was already called). Their turn ends."
+ },
+ {
+  "id": "letters_lots_1",
+  "text": "Look at that! Lots of them.",
+  "context": "A player called a letter that's on the board three or more times. Excited."
+ },
+ {
+  "id": "letters_lots_2",
+  "text": "Three or more! Cha-ching.",
+  "context": "A player called a letter that's on the board three or more times. Excited."
+ },
+ {
+  "id": "letters_lots_3",
+  "text": "That's a good letter!",
+  "context": "A player called a letter that's on the board three or more times. Excited."
+ },
+ {
+  "id": "letters_lots_4",
+  "text": "The board lights up!",
+  "context": "A player called a letter that's on the board three or more times. Excited."
+ },
+ {
+  "id": "solved_1",
+  "text": "Solved it! Brilliant.",
+  "context": "Someone just solved the puzzle and won the round. Celebrate."
+ },
+ {
+  "id": "solved_2",
+  "text": "That's the one! Well done.",
+  "context": "Someone just solved the puzzle and won the round. Celebrate."
+ },
+ {
+  "id": "solved_3",
+  "text": "You got it! Into the bank it goes.",
+  "context": "Someone just solved the puzzle and won the round. Celebrate."
+ },
+ {
+  "id": "solved_4",
+  "text": "Absolutely right! What a solve.",
+  "context": "Someone just solved the puzzle and won the round. Celebrate."
+ },
+ {
+  "id": "speedup_1",
+  "text": "We're running out of time, so it's the speed-up! One spin from me, every consonant pays big.",
+  "context": "The round has run long and the speed-up starts: one host spin, every consonant pays extra, quick solves."
+ },
+ {
+  "id": "speedup_2",
+  "text": "Speed-up time! No more spinning, no more buying. Just letters and nerve.",
+  "context": "The round has run long and the speed-up starts: one host spin, every consonant pays extra, quick solves."
+ },
+ {
+  "id": "bonus_1",
+  "text": "It's the bonus round! One player, one puzzle, and the golden envelope.",
+  "context": "The bonus round starts for the player with the biggest total. Golden envelope."
+ },
+ {
+  "id": "bonus_2",
+  "text": "Welcome to the bonus round. R, S, T, L, N, E are on the board. Pick your letters wisely.",
+  "context": "The bonus round starts for the player with the biggest total. Golden envelope."
+ },
+ {
+  "id": "bonus_win_1",
+  "text": "You solved it! The golden envelope is yours!",
+  "context": "The player solved the bonus puzzle and wins the golden envelope."
+ },
+ {
+  "id": "bonus_win_2",
+  "text": "Yes! What a finish. Open that envelope!",
+  "context": "The player solved the bonus puzzle and wins the golden envelope."
+ },
+ {
+  "id": "bonus_lose_1",
+  "text": "Ah, time's up. So close!",
+  "context": "The player did not solve the bonus puzzle in time."
+ },
+ {
+  "id": "bonus_lose_2",
+  "text": "Oh, it wasn't to be. But what a show you played.",
+  "context": "The player did not solve the bonus puzzle in time."
+ },
+ {
+  "id": "end_1",
+  "text": "That's all from Spin and Solve tonight. Keep spinning!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "Thanks for playing! The wheel will be waiting.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "What a game. Goodnight from Spin and Solve!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You're tonight's champion! Take a spin of honour.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "Biggest total of the night. Well played, champ!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "Winner! The wheel loves you tonight.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]
