@@ -1,0 +1,14 @@
+{
+  "ignore_links": [
+    [
+      "^satisfactory/(blueprints/)?shell\\.html$",
+      "^/",
+      "shell.html pages are served by the ACE Stats mod on map.aceclan.lol, which has its own routes (/blueprints, /api/...)"
+    ],
+    [
+      "^tools/gamekit/templates/",
+      ".",
+      "Game Kit templates: gamekit.py new copies them into a category folder and fills in __ID__ etc., so their ../../ links only work there"
+    ]
+  ]
+}

@@ -16,7 +16,8 @@ const path = require("path");
 const ALL = JSON.parse(fs.readFileSync(path.join(__dirname, "../../party/case/cases.json"), "utf8")).cases;
 const [ids = ALL.map(c => c.id).join(","), W = "1280", H = "800"] = process.argv.slice(2);
 const OUT = process.env.SHOTDIR || "/tmp/ace-casefiles";
-const BASE = "http://localhost:5050/party/case/";
+// ACE_BASE (set by tools/test/run.py) points at a throwaway test server; otherwise the usual local one.
+const BASE = (process.env.ACE_BASE || "http://localhost:5050") + "/party/case/";
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg("base", "http://localhost:5050") + "/party/court/";
+const BASE = arg("base", process.env.ACE_BASE || "http://localhost:5050") + "/party/court/";
 const SHOTS = arg("shots", "/tmp/leader-shots");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -25,6 +25,9 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1 });
     await ctx.addInitScript(nm => { if (nm) localStorage.setItem("ace-name", nm); localStorage.setItem("ace-court-fps", "2"); }, n);
     const p = await ctx.newPage();
+    // Five pages drawing the 3D court share a few CPU cores on a test machine: a click can take well over
+    // Playwright's usual 30 s to go through (seen in the cloud and on GitHub's runners), so give each step longer.
+    p.setDefaultTimeout(90000);
     p.on("pageerror", e => errors.push(`${n}: ${e.message}`));
     if (url) await p.goto(url);
     return p;
@@ -50,6 +53,13 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   const E = await open("", BASE + "?room=" + code + "&watch=1");
   await sleep(1500);
   const st = () => A.evaluate(() => ({ seats: AceRoom.__state().seats.map(x => x.name), players: AceRoom.__state().players.map(p => [p.name, p.online, p.kicked]) }));
+  // Wait (up to `ms`) until Ann's page shows seats that pass `ok`, then return them. Five browsers drawing the 3D
+  // court on a small test machine can be slow, so a fixed sleep after each click sometimes looked too early.
+  const until = async (ok, ms = 10000) => {
+    const end = Date.now() + ms; let s = await st();
+    while (!ok(s) && Date.now() < end) { await sleep(250); s = await st(); }
+    return s;
+  };
   console.log("seats", (await st()).seats.join(", "));
 
   // Bo drops out
@@ -63,18 +73,20 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   check(await card.count() === 1 && /Bo/.test(await card.innerText()), "dropped-out card for Bo");
   await A.locator("#adminBox").screenshot({ path: `${SHOTS}/02-dropped-card.png` });
   await card.locator("button", { hasText: "Put Dee in" }).click();
-  await sleep(800);
-  let s = await st();
+  let s = await until(s => s.seats.includes("Dee"));
+  await sleep(300);
   check(s.seats.includes("Dee") && !s.seats.includes("Bo"), "Dee has Bo's seat: " + s.seats.join(", "));
   check(await A.locator(".stage-drawer-btn.alert").count() === 0, "red dot gone");
 
   // Kick Cy
   const person = n => A.locator("#adminPeople li").filter({ has: A.locator(".who b", { hasText: new RegExp("^" + n + "( \\(you\\))?$") }) });
   const row = person("Cy");
-  await row.locator("button", { hasText: "Kick" }).click();
-  await row.locator("button", { hasText: "Sure? Kick" }).click();
-  await sleep(1000);
-  s = await st();
+  // Kick asks "Sure? Kick" and only waits 4 s for the second tap. On a slow test machine two real clicks can be
+  // further apart than that, so press it twice inside the page, checking the button asks first.
+  const asked = await row.locator("button", { hasText: "Kick" }).evaluate(b => { b.click(); const t = b.textContent; b.click(); return t; });
+  check(asked === "Sure? Kick", "Kick asks before it kicks: " + asked);
+  s = await until(s => !s.seats.includes("Cy"));
+  await C.locator("#startView").waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
   check(!s.seats.includes("Cy"), "Cy's seat went to a bot: " + s.seats.join(", "));
   check(await C.locator("#startView").isVisible().catch(() => false), "Cy's page is back on the start screen");
   console.log("  Cy sees:", (await C.locator("#startView").innerText().catch(() => "")).split("\n").find(l => /removed/.test(l)) || "-");
@@ -86,8 +98,7 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   const annRow = person("Ann");
   const deeSeat = s.seats.indexOf("Dee");
   await annRow.locator("select.menu").selectOption(String(deeSeat));
-  await sleep(800);
-  s = await st();
+  s = await until(s => s.seats[deeSeat] === "Ann");
   check(s.seats[deeSeat] === "Ann", "Move swapped Ann into Dee's seat: " + s.seats.join(", "));
 
   // Spectator Eve into a bot's seat
@@ -95,8 +106,8 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   check(await eRow.count() === 1, "the Watch-link spectator is listed");
   const botSeat = s.seats.findIndex(n => /^Bot/.test(n));
   await eRow.locator("select.menu").selectOption(String(botSeat));
-  await sleep(1000);
-  s = await st();
+  s = await until(s => s.seats[botSeat] === "Spectator");
+  await sleep(500);
   check(s.seats[botSeat] === "Spectator", "the spectator took a bot's seat: " + s.seats.join(", "));
   const eState = await E.evaluate(() => AceRoom.__state() && { spectating: AceRoom.__state().spectating, mySeat: AceRoom.__state().mySeat });
   check(eState && !eState.spectating && eState.mySeat === botSeat, "the spectator's page knows it's playing now");

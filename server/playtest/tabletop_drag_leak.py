@@ -1,6 +1,8 @@
 # Checks live Tabletop drags never tell players where a hidden or fogged monster is. Run against server.py --local.
 import socketio, time, uuid
-URL = "http://127.0.0.1:5050"
+import os
+# ACE_BASE (set by tools/test/run.py) points at a throwaway test server; otherwise the usual local one.
+URL = os.environ.get("ACE_BASE", "http://127.0.0.1:5050")
 def client(name):
     c = socketio.Client(); c.got = []; c.st = None
     c.on("live", lambda m: c.got.append(m)); c.on("state", lambda m: setattr(c, "st", m))

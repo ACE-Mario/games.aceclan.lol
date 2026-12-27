@@ -1,0 +1,287 @@
+"""One command for every automated test in games.aceclan.lol.
+
+    python tools/test/run.py                 # the PR set: quick checks + server bots + browser tests (~12 min)
+    python tools/test/run.py quick           # only the fast checks, no browsers (~1 min)
+    python tools/test/run.py long            # the PR set plus the long playtests (whole Court + Senseless runs,
+                                             # random clicks on every seated game): 45+ min
+    python tools/test/run.py --only preflight,daily-browsers      # pick tests by name
+    python tools/test/run.py --list          # show every test and which set it's in
+
+GitHub runs the PR set on every pull request (.github/workflows/tests.yml). Nothing here needs the clan PC, the
+internet or any secret: game data is local, the RIOT API / Data Dragon are mocked (daily_mocks.js), and browser
+tests get their own throwaway games server.
+
+The throwaway server: browser tests never touch a real server. The runner copies the repo (without .git and
+server/saved/) to a temporary folder, starts `server/server.py --local` there on a free port, points the tests at it
+through the ACE_BASE environment variable, and deletes the folder afterwards. So it's safe to run on the clan PC
+while the live games server is up on 5050.
+
+Needs: Python 3.11+ with server/requirements.txt and python-socketio[client] installed, Node 22+, and Playwright
+for the browser tests (`npm install` in tools/test/, then `npx playwright install chromium`). Without Playwright
+the browser tests are skipped (and count as failures under --strict, which CI uses).
+
+Each test's full output goes to a log file (the folder is printed at the end); failures show their last lines.
+"""
+import argparse
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PY = sys.executable
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# On Windows (the clan PC) every child process must run without flashing a console window (PC rule, Dec 14).
+HIDDEN = {"creationflags": 0x08000000} if os.name == "nt" else {}
+
+
+class Test:
+    """One test command.
+    name:    short id for --only and the summary
+    sets:    which sets it belongs to ("quick", "pr", "long"); "pr" includes everything in "quick"
+    cmd:     argv, relative paths are from the repo root
+    needs:   "" (nothing), "server" (throwaway games server + Playwright) or "browser" (Playwright only)
+    timeout: seconds before it's stopped and counted as failed
+    what:    one line for --list
+    """
+
+    def __init__(self, name, sets, cmd, what, needs="", timeout=300):
+        self.name, self.sets, self.cmd, self.what, self.needs, self.timeout = name, sets, cmd, what, needs, timeout
+
+
+def node(*args):
+    return ["node", *args]
+
+
+def py(*args):
+    return [PY, "-I", *args]
+
+
+# Seated games the PR set clicks around in for 30 s each (one per shelf); the long set does every one below.
+MONKEY_PR = [("trivia", "gameshows/trivia"), ("punchline", "gameshows/punchline"),
+             ("poker", "cards-and-boards/poker"), ("whoami", "party/whoami")]
+MONKEY_ALL = MONKEY_PR + [
+    ("summit", "gameshows/summit"), ("spin", "gameshows/spin"), ("bigboard", "gameshows/bigboard"),
+    ("hunted", "gameshows/hunted"), ("longshot", "gameshows/longshot"), ("spotlight", "gameshows/spotlight"),
+    ("sketch", "party/sketch"), ("relay", "party/relay"), ("town", "party/town"), ("case", "party/case"),
+    ("bomb", "party/bomb"), ("kaboom", "party/kaboom"), ("context", "party/context"), ("wingit", "party/wingit"),
+    ("canasta", "cards-and-boards/canasta"), ("snakes", "cards-and-boards/snakes"), ("crown", "cards-and-boards/crown"),
+    ("dice", "cards-and-boards/dice"), ("cryptic", "cards-and-boards/cryptic"), ("landlord", "cards-and-boards/landlord"),
+]
+
+TESTS = [
+    # ---- quick: data files, wiring and pure-logic unit tests (no server, no browser) ----
+    Test("site-check", {"quick"}, py("tools/test/site_check.py"),
+         "every page's local links exist; every JSON, JS (files + inline <script>) and Python file is valid"),
+    Test("games-wiring", {"quick"}, py("tools/test/games_check.py"),
+         "shared/paths.js, game folders, hidden.json, home page cards and CLAUDE.md all list the same games"),
+    Test("squads-puzzles", {"quick"}, node("daily/squads/check.js"), "Squads hand-made puzzles: 4x4, no repeats"),
+    Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
+    Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
+    Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
+    Test("court-cases", {"quick"}, py("party/court/tools/check_cases.py"), "Kangaroo Court cases.json shape + house rules"),
+    Test("minecraft-rooms", {"quick"}, py("minecraft/rooms/check_all.py"), "hand-built Minecraft rooms use real 26.x blocks"),
+    Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
+    Test("senseless-signals", {"quick"}, node("party/senseless/signals/test_signals.mjs"), "every Senseless hand signal pose is sane"),
+    Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
+
+    # ---- server bots: the real game rules with fake players, no browser ----
+    Test("preflight", {"pr"}, py("server/playtest/preflight.py", "--worktree"),
+         "bots join, watch, make random moves and play full games of every server game", timeout=600),
+    Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
+         "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
+    Test("senseless-levels", {"pr"}, py("server/playtest/senseless_bots.py", "--all", "--senses"),
+         "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
+
+    # ---- browser tests on the throwaway server ----
+    Test("signals-room", {"pr"}, node("party/senseless/signals/test_room.cjs"),
+         "three Senseless roles side by side: each cue reaches exactly who it should", needs="browser"),
+    Test("daily-browsers", {"pr"}, node("server/playtest/daily_browsers.js"),
+         "every daily game screen at desktop + phone size with mocked Riot data", needs="server", timeout=900),
+    Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),
+         "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
+    Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
+         "Ace Agents' own Leader tools panel", needs="server"),
+    Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
+         "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
+    Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
+         "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
+    *[Test(f"monkey-{g}", {"pr"}, node("server/playtest/party_monkey.js", g, path, "30"),
+           f"3 browsers click randomly around {g} for 30 s: no page errors", needs="server", timeout=300)
+      for g, path in MONKEY_PR],
+
+    # ---- long: whole playthroughs (run before a big release, or on the PC overnight) ----
+    Test("court-browsers", {"long"}, node("server/playtest/court_browsers.js", "--cases", "2"),
+         "2 browsers + bots play two Kangaroo Court cases", needs="server", timeout=2400),
+    Test("senseless-browsers", {"long"}, node("server/playtest/senseless_browsers.js"),
+         "3 browsers play the whole Senseless run with voice", needs="server", timeout=3600),
+    *[Test(f"monkey-{g}-long", {"long"}, node("server/playtest/party_monkey.js", g, path, "90"),
+           f"random clicks around {g} for 90 s", needs="server", timeout=600)
+      for g, path in MONKEY_ALL],
+]
+
+
+def in_set(test, chosen):
+    """quick < pr < long: each set includes the smaller ones."""
+    order = {"quick": 0, "pr": 1, "long": 2}
+    return min(order[s] for s in test.sets) <= order[chosen]
+
+
+def have_playwright(env):
+    r = subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, env=env, capture_output=True, **HIDDEN)
+    return r.returncode == 0
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class ThrowawayServer:
+    """A games server on a copy of the repo in a temporary folder (see the module docstring)."""
+
+    def __init__(self, log_dir):
+        self.log_dir, self.proc, self.dir = log_dir, None, None
+
+    def start(self):
+        self.dir = tempfile.mkdtemp(prefix="ace-games-test-")
+        site = os.path.join(self.dir, "site")
+        shutil.copytree(ROOT, site, ignore=shutil.ignore_patterns(".git", "saved", "node_modules", "__pycache__"))
+        self.port = free_port()
+        self.base = f"http://localhost:{self.port}"
+        env = dict(os.environ, ACE_GAMES_PORT=str(self.port), PYTHONUNBUFFERED="1")
+        self.log = open(os.path.join(self.log_dir, "_server.log"), "w", encoding="utf-8")
+        self.proc = subprocess.Popen([PY, "server/server.py", "--local"], cwd=site, env=env,
+                                     stdout=self.log, stderr=subprocess.STDOUT, **HIDDEN)
+        end = time.time() + 60
+        while time.time() < end:
+            if self.proc.poll() is not None:
+                raise RuntimeError("the test games server stopped straight away (see _server.log)")
+            try:
+                with urllib.request.urlopen(self.base + "/health", timeout=2) as r:
+                    if r.status == 200:
+                        return self.base
+            except OSError:
+                time.sleep(0.5)
+        raise RuntimeError("the test games server didn't answer /health within 60 s (see _server.log)")
+
+    def stop(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        if self.dir:
+            shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def tail(path, n=25):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return "".join(f.readlines()[-n:])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("set", nargs="?", default="pr", choices=["quick", "pr", "long"], help="which set to run (default pr)")
+    ap.add_argument("--only", help="comma-separated test names (any set)")
+    ap.add_argument("--list", action="store_true", help="list the tests and exit")
+    ap.add_argument("--strict", action="store_true", help="a skipped test (no Playwright) counts as a failure")
+    ap.add_argument("--logs", help="folder for the logs (default: a new temporary folder)")
+    args = ap.parse_args()
+
+    if args.list:
+        for t in TESTS:
+            print(f"{t.name:28} {'/'.join(sorted(t.sets)):6} {t.what}")
+        return 0
+
+    if args.only:
+        names = set(args.only.split(","))
+        unknown = names - {t.name for t in TESTS}
+        if unknown:
+            print("unknown test(s): " + ", ".join(sorted(unknown)) + "  (see --list)")
+            return 2
+        tests = [t for t in TESTS if t.name in names]
+    else:
+        tests = [t for t in TESTS if in_set(t, args.set)]
+
+    log_dir = args.logs or tempfile.mkdtemp(prefix="ace-test-logs-")
+    os.makedirs(log_dir, exist_ok=True)
+    env = dict(os.environ)
+    # Playwright installed by `npm install` in tools/test/ (CI does this) is found through NODE_PATH.
+    env["NODE_PATH"] = os.pathsep.join(filter(None, [os.path.join(HERE, "node_modules"), env.get("NODE_PATH")]))
+    # Screenshots from the browser tests go next to the logs, so CI can upload one folder.
+    env.setdefault("SHOTDIR", os.path.join(log_dir, "shots"))
+    browsers = have_playwright(env) if any(t.needs for t in tests) else False
+
+    server, results = None, []
+    try:
+        for t in tests:
+            if t.needs and not browsers:
+                results.append((t, "skip", 0.0, "Playwright isn't installed (npm install in tools/test/)"))
+                print(f"skip {t.name}: no Playwright")
+                continue
+            run_env = dict(env)
+            if t.needs == "server":
+                if server is None:
+                    print("starting a throwaway games server...", flush=True)
+                    server = ThrowawayServer(log_dir)
+                    try:
+                        server.start()
+                    except RuntimeError as e:
+                        print(f"FAIL server: {e}\n{tail(os.path.join(log_dir, '_server.log'))}")
+                        results.append((t, "fail", 0.0, str(e)))
+                        server.stop()
+                        server = False
+                        continue
+                if server is False:
+                    results.append((t, "fail", 0.0, "no test server"))
+                    continue
+                run_env["ACE_BASE"] = server.base
+                run_env["BASE"] = server.base          # daily_browsers.js reads BASE
+            log_path = os.path.join(log_dir, t.name + ".log")
+            print(f"run  {t.name} ...", end=" ", flush=True)
+            start = time.time()
+            with open(log_path, "w", encoding="utf-8") as log:
+                try:
+                    code = subprocess.run(t.cmd, cwd=ROOT, env=run_env, stdout=log, stderr=subprocess.STDOUT,
+                                          timeout=t.timeout, **HIDDEN).returncode
+                except subprocess.TimeoutExpired:
+                    code = "timeout"
+                except FileNotFoundError as e:
+                    code = f"can't start: {e}"
+            took = time.time() - start
+            ok = code == 0
+            print(f"{'ok' if ok else 'FAIL'} ({took:.0f} s)", flush=True)
+            if not ok:
+                print("     " + tail(log_path).replace("\n", "\n     ").rstrip())
+            results.append((t, "ok" if ok else "fail", took, "" if ok else f"exit {code}"))
+    finally:
+        if server:
+            server.stop()
+
+    failed = [r for r in results if r[1] == "fail" or (args.strict and r[1] == "skip")]
+    skipped = [r for r in results if r[1] == "skip"]
+    print(f"\n{len(results) - len(failed) - len(skipped)} passed, {len(failed)} failed, {len(skipped)} skipped. Logs: {log_dir}")
+    for t, status, _, why in failed:
+        print(f"  FAIL {t.name}: {why}  ({os.path.join(log_dir, t.name + '.log')})")
+
+    # On GitHub Actions, also write a table to the run's summary page.
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("| Test | Result | Time | What it checks |\n|---|---|---|---|\n")
+            for t, status, took, why in results:
+                mark = {"ok": "✅ ok", "fail": "❌ FAIL", "skip": "⏭ skipped"}[status]
+                f.write(f"| `{t.name}` | {mark} {why} | {took:.0f} s | {t.what} |\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

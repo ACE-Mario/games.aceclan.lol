@@ -1,0 +1,58 @@
+# Runs every automated test (tools/test/run.py, the "pr" set) on each pull request and each push to main.
+# No secrets and no network beyond installing packages: game data is in the repo, Riot/Data Dragon data is mocked,
+# and browser tests use their own throwaway games server started by the runner.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:        # "Run workflow" button on the Actions tab
+    inputs:
+      set:
+        description: "Which set: quick, pr or long"
+        default: pr
+
+permissions:
+  contents: read
+
+# A newer push to the same PR cancels the older run.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      # Python 3.11: the version the games server runs on at the clan PC.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - name: Install the games server's packages
+        run: pip install -r server/requirements.txt "python-socketio[client]"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright + Chromium (browser tests only)
+        working-directory: tools/test
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run the tests
+        run: python tools/test/run.py ${{ github.event.inputs.set || 'pr' }} --strict --logs test-logs
+
+      # Logs and screenshots, to look at when something failed (Actions tab -> the run -> Artifacts).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-logs
+          path: test-logs
+          retention-days: 14

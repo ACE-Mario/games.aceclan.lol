@@ -37,12 +37,16 @@ ok((await st('mute')).active.some(a=>a.id==='deaf'&&a.g==='n7'),'mute sees deaf 
 ok(await p.evaluate(()=>relayed.find(x=>x.to==='blind').msg===null),'blind gets nothing for a sign');
 
 // 3 mute taps blind twice
-await clearLogs();cur='mute';await press('KeyG');await p.waitForTimeout(120);await press('KeyG');await p.waitForTimeout(1400);
+await clearLogs();cur='mute';await press('KeyG');await p.waitForTimeout(120);await press('KeyG');
+// The taps are sent once the tap gap (TAP_GAP in signals.js) runs out, and the reach-out pose they start only lasts
+// 0.75 s (REACH.dur), so a single look at a fixed time can land before or after it. Watch the deaf view for it instead.
+const deafSawReach=await fr('deaf').waitForFunction(()=>Signals.state().active.some(a=>a.id==='mute'&&a.g==='reach'),null,{timeout:2500,polling:50}).then(()=>true,()=>false);
+await p.waitForTimeout(600);
 bl=await fr('blind').evaluate(()=>soundLog.map(s=>s.name));
 ok(bl.filter(n=>n==='tap').length===2,'blind hears 2 taps on the shoulder: '+bl);
 const rel=await p.evaluate(()=>relayed.map(x=>({to:x.to,feel:!!(x.msg&&x.msg.feel),see:!!(x.msg&&x.msg.see)})));
 ok(rel.find(x=>x.to==='blind').feel&&!rel.find(x=>x.to==='deaf').feel,'only the blind player gets the feel part '+JSON.stringify(rel));
-ok((await st('deaf')).active.some(a=>a.id==='mute'&&a.g==='reach'),'deaf sees the mute reach out');
+ok(deafSawReach,'deaf sees the mute reach out');
 // 4 lead: hold G
 await clearLogs();await key('keydown','KeyG');await p.waitForTimeout(800);await key('keyup','KeyG');await p.waitForTimeout(1500);
 ok((await st('mute')).leading==='blind','mute is leading blind');
