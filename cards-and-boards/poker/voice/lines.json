@@ -1,0 +1,290 @@
+[
+ {
+  "id": "new-hand-1",
+  "group": "new-hand",
+  "text": "New hand. Cards are coming out.",
+  "context": "A new hand is dealt. Short and snappy, like a real dealer."
+ },
+ {
+  "id": "new-hand-2",
+  "group": "new-hand",
+  "text": "Shuffle up and deal.",
+  "context": "A new hand is dealt. Short and snappy, like a real dealer."
+ },
+ {
+  "id": "new-hand-3",
+  "group": "new-hand",
+  "text": "Here we go, fresh hand.",
+  "context": "A new hand is dealt. Short and snappy, like a real dealer."
+ },
+ {
+  "id": "new-hand-4",
+  "group": "new-hand",
+  "text": "Next hand. Good luck, everyone.",
+  "context": "A new hand is dealt. Short and snappy, like a real dealer."
+ },
+ {
+  "id": "flop-1",
+  "group": "flop",
+  "text": "Here's the flop.",
+  "context": "The first three shared cards hit the table."
+ },
+ {
+  "id": "flop-2",
+  "group": "flop",
+  "text": "Three cards on the flop.",
+  "context": "The first three shared cards hit the table."
+ },
+ {
+  "id": "flop-3",
+  "group": "flop",
+  "text": "And the flop.",
+  "context": "The first three shared cards hit the table."
+ },
+ {
+  "id": "turn-1",
+  "group": "turn",
+  "text": "The turn.",
+  "context": "The fourth shared card is dealt."
+ },
+ {
+  "id": "turn-2",
+  "group": "turn",
+  "text": "Here comes the turn card.",
+  "context": "The fourth shared card is dealt."
+ },
+ {
+  "id": "turn-3",
+  "group": "turn",
+  "text": "Fourth street.",
+  "context": "The fourth shared card is dealt."
+ },
+ {
+  "id": "river-1",
+  "group": "river",
+  "text": "And the river.",
+  "context": "The fifth and last shared card is dealt."
+ },
+ {
+  "id": "river-2",
+  "group": "river",
+  "text": "Last card. The river.",
+  "context": "The fifth and last shared card is dealt."
+ },
+ {
+  "id": "river-3",
+  "group": "river",
+  "text": "River card, here it is.",
+  "context": "The fifth and last shared card is dealt."
+ },
+ {
+  "id": "your-turn-1",
+  "group": "your-turn",
+  "text": "Action's on you.",
+  "context": "It just became this player's turn to act. Plays only for that player."
+ },
+ {
+  "id": "your-turn-2",
+  "group": "your-turn",
+  "text": "Your turn.",
+  "context": "It just became this player's turn to act. Plays only for that player."
+ },
+ {
+  "id": "your-turn-3",
+  "group": "your-turn",
+  "text": "It's on you. Check, bet or fold.",
+  "context": "It just became this player's turn to act. Plays only for that player."
+ },
+ {
+  "id": "your-turn-4",
+  "group": "your-turn",
+  "text": "Your move.",
+  "context": "It just became this player's turn to act. Plays only for that player."
+ },
+ {
+  "id": "all-in-1",
+  "group": "all-in",
+  "text": "All in!",
+  "context": "Someone just pushed all their chips in. A bit of excitement."
+ },
+ {
+  "id": "all-in-2",
+  "group": "all-in",
+  "text": "They're all in!",
+  "context": "Someone just pushed all their chips in. A bit of excitement."
+ },
+ {
+  "id": "all-in-3",
+  "group": "all-in",
+  "text": "That's everything in the middle. All in.",
+  "context": "Someone just pushed all their chips in. A bit of excitement."
+ },
+ {
+  "id": "showdown",
+  "group": "showdown",
+  "text": "Showdown. Let's see them.",
+  "context": "Unused for now; a spare in case a showdown line gets added."
+ },
+ {
+  "id": "you-win-1",
+  "group": "you-win",
+  "text": "That pot's yours.",
+  "context": "This player won the hand. Plays only for the winner."
+ },
+ {
+  "id": "you-win-2",
+  "group": "you-win",
+  "text": "Ship it. You win the hand.",
+  "context": "This player won the hand. Plays only for the winner."
+ },
+ {
+  "id": "you-win-3",
+  "group": "you-win",
+  "text": "Nicely played. Pot to you.",
+  "context": "This player won the hand. Plays only for the winner."
+ },
+ {
+  "id": "pot-goes-1",
+  "group": "pot-goes",
+  "text": "And the pot goes over there.",
+  "context": "Someone else won the hand."
+ },
+ {
+  "id": "pot-goes-2",
+  "group": "pot-goes",
+  "text": "Pot's been taken.",
+  "context": "Someone else won the hand."
+ },
+ {
+  "id": "pot-goes-3",
+  "group": "pot-goes",
+  "text": "That one's gone. Next hand.",
+  "context": "Someone else won the hand."
+ },
+ {
+  "id": "split-pot-1",
+  "group": "split-pot",
+  "text": "Split pot. Share it nicely.",
+  "context": "Two or more players tied and share the pot."
+ },
+ {
+  "id": "split-pot-2",
+  "group": "split-pot",
+  "text": "We've got a chop. Pot gets split.",
+  "context": "Two or more players tied and share the pot."
+ },
+ {
+  "id": "hand-royal",
+  "group": "hand-royal",
+  "text": "A royal flush! You'll never see that again.",
+  "context": "The winning hand at showdown is a royal flush. Big moment."
+ },
+ {
+  "id": "hand-straight-flush",
+  "group": "hand-straight-flush",
+  "text": "Straight flush. That's filthy.",
+  "context": "The winning hand at showdown is a straight flush."
+ },
+ {
+  "id": "hand-quads",
+  "group": "hand-quads",
+  "text": "Four of a kind takes it.",
+  "context": "The winning hand at showdown is four of a kind."
+ },
+ {
+  "id": "hand-full-house-1",
+  "group": "hand-full-house",
+  "text": "Full house wins it.",
+  "context": "The winning hand at showdown is a full house."
+ },
+ {
+  "id": "hand-full-house-2",
+  "group": "hand-full-house",
+  "text": "Boat! Full house takes the pot.",
+  "context": "The winning hand at showdown is a full house."
+ },
+ {
+  "id": "hand-flush-1",
+  "group": "hand-flush",
+  "text": "A flush wins it.",
+  "context": "The winning hand at showdown is a flush."
+ },
+ {
+  "id": "hand-flush-2",
+  "group": "hand-flush",
+  "text": "Flush takes it down.",
+  "context": "The winning hand at showdown is a flush."
+ },
+ {
+  "id": "hand-straight-1",
+  "group": "hand-straight",
+  "text": "The straight is good.",
+  "context": "The winning hand at showdown is a straight."
+ },
+ {
+  "id": "hand-straight-2",
+  "group": "hand-straight",
+  "text": "Straight wins.",
+  "context": "The winning hand at showdown is a straight."
+ },
+ {
+  "id": "hand-trips-1",
+  "group": "hand-trips",
+  "text": "Three of a kind is good.",
+  "context": "The winning hand at showdown is three of a kind."
+ },
+ {
+  "id": "hand-trips-2",
+  "group": "hand-trips",
+  "text": "Trips take it.",
+  "context": "The winning hand at showdown is three of a kind."
+ },
+ {
+  "id": "hand-two-pair-1",
+  "group": "hand-two-pair",
+  "text": "Two pair wins.",
+  "context": "The winning hand at showdown is two pair."
+ },
+ {
+  "id": "hand-two-pair-2",
+  "group": "hand-two-pair",
+  "text": "Two pair takes it.",
+  "context": "The winning hand at showdown is two pair."
+ },
+ {
+  "id": "hand-pair-1",
+  "group": "hand-pair",
+  "text": "A pair is good enough.",
+  "context": "The winning hand at showdown is one pair."
+ },
+ {
+  "id": "hand-pair-2",
+  "group": "hand-pair",
+  "text": "One pair takes it.",
+  "context": "The winning hand at showdown is one pair."
+ },
+ {
+  "id": "hand-high-card-1",
+  "group": "hand-high-card",
+  "text": "High card wins. Nobody had anything.",
+  "context": "The winning hand at showdown is just high card. A bit cheeky."
+ },
+ {
+  "id": "hand-high-card-2",
+  "group": "hand-high-card",
+  "text": "Ace high, would you believe it.",
+  "context": "The winning hand at showdown is just high card. A bit cheeky."
+ },
+ {
+  "id": "game-over-1",
+  "group": "game-over",
+  "text": "And that's the night. We have a winner.",
+  "context": "The whole game has ended: one player has every chip."
+ },
+ {
+  "id": "game-over-2",
+  "group": "game-over",
+  "text": "Game over. Thanks for playing, everyone.",
+  "context": "The whole game has ended: one player has every chip."
+ }
+]

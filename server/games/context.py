@@ -48,6 +48,7 @@ import re
 import time
 
 from .base import SeatedGame
+from .util import clean          # typed text on one line, trimmed to a limit
 from .paths import game_dir
 from .filecache import by_mtime
 
@@ -160,11 +161,6 @@ def load_pictures():
                 for p in data if re.fullmatch(r"[\w.-]+", str(p.get("file") or ""))}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {}
-
-
-def clean(text, limit):
-    """Typed text on one line, trimmed to `limit`."""
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
 def _pair(victim, twister, entry, frame):

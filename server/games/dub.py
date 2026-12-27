@@ -53,6 +53,7 @@ import string
 import time
 
 from .base import SeatedGame
+from .util import clean, num as _num, write_json
 from .paths import game_dir
 
 SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -109,19 +110,9 @@ def new_id(n=10):
 
 
 def num(v, lo, hi, default=0.0):
-    """A number from the page, clamped to lo..hi (default if it isn't one)."""
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return default
-    if x != x:                       # NaN
-        return default
-    return max(lo, min(hi, x))
-
-
-def clean(text, limit):
-    """Typed text on one line, trimmed to `limit`."""
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
+    """A number from the page, clamped to lo..hi (default if it isn't one). Dub Off has always clamped infinity
+    to lo / hi rather than using the default, so it keeps doing that (util.num with inf_ok)."""
+    return _num(v, lo, hi, default, inf_ok=True)
 
 
 # ---- Clan clips (saved on the PC) -------------------------------------------------------------------------------
@@ -161,10 +152,7 @@ def all_clips(include_hidden=True):
 def save_clip_meta(meta):
     """Write a clip's meta.json (via a temp file, so a crash never leaves half a file)."""
     path = _clip_meta_path(meta["id"])
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(meta, f, ensure_ascii=False)
-    os.replace(tmp, path)
+    write_json(path, meta, ensure_ascii=False)
 
 
 def clean_ref(ref, frames):
@@ -227,12 +215,17 @@ def library_save(data):
     return meta, None
 
 
+def remove_clip(meta):
+    """Delete a loaded clip's folder (meta.json, video, everything) for good."""
+    shutil.rmtree(os.path.join(CLIP_DIR, meta["id"]), ignore_errors=True)
+
+
 def library_delete(cid):
-    """Delete a clip and its video for good. Returns an error, or None."""
+    """Delete a clip and its video for good (Jerry's clip library). Returns an error, or None."""
     meta = load_clip(cid)
     if not meta:
         return "That clip has gone already."
-    shutil.rmtree(os.path.join(CLIP_DIR, meta["id"]), ignore_errors=True)
+    remove_clip(meta)
     return None
 
 
@@ -621,7 +614,7 @@ class Dub(SeatedGame):
                 return "That clip has gone already."
             if meta.get("by") != pid and not room.is_host(pid):
                 return "Only whoever uploaded it (or the leader) can delete a clip."
-            shutil.rmtree(os.path.join(CLIP_DIR, meta["id"]), ignore_errors=True)
+            remove_clip(meta)
             self._log(s, f"{self._name(room, pid)} deleted the clip {meta.get('title', '')}.")
             return None
         return super().handle(room, pid, action, data)
