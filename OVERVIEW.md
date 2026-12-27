@@ -149,6 +149,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `readroom/`: Read the Room, guess-your-friends game made with the Game Kit (`game.json`, page `readroom.js` on `shared/kit.js`):
+  rounds take turns The Crowd (pick the answer most of the room picks; "most likely" voting is Yearbook's, not here),
+  The Hot Seat (one player answers about themselves, the rest guess) and The Split (this-or-that + guess the split); last
+  round double; end screen recap. Questions in `prompts.txt` ([crowd]/[hot]/[split]; general, about the players, no clan in-jokes). Host voice
+  (recorded in `voicebooth/`): `voice/lines.json` (77 game-moment lines, `<group>_<n>`, a random recorded one per group) +
+  `voice/howto.json` (12-part spoken How to play), `voice/voice.js` on `shared/voicelines.js` (silent if not recorded). `readroom.py` (KitGame)
 - `forgery/`: ACE Forgery, drawing + bluffing (own design, Game Kit): every artist is told a secret title, the forger(s) only the theme;
   everyone draws on their own phone, the forger's peek (halfway, sees one artist's drawing so far), gallery vote for the forger + a star,
   unmask, then each forger picks the real title from 6 of the theme. A seatless watcher = the TV gallery wall (never sent the title).
