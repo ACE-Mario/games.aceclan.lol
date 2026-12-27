@@ -172,6 +172,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   whatif, online, future; generic, no clan in-jokes), `game.json`, page `yearbook.js` on `shared/kit.js` (host lines from
   `voice/lines.json` played through `AceVoice` at game moments, variants `id_N` picked by round; spoken How to play in
   `voice/howto.json`). `yearbook.py` (KitGame)
+- `micdrop/`: Mic Drop, rhyme battle (own design, Game Kit): players paired into battles ("Cats vs Dogs", one side each), the game
+  writes lines 1 + 3 of a verse (`bars.txt` [setup] with rhyme hints), you write 2 + 4; then each battle is performed over a
+  beat made in the browser from `beats.json` (Web Audio drum machine, no samples), read by the robot MC (speechSynthesis),
+  rapped live by the players (words light up on the beat) or text only; crowd taps fire, non-rappers + watchers vote.
+  Odd tables: one player battles twice (each scores half). Host announcer = `voice/lines.json` (74 lines) + `voice/howto.json` (13),
+  audio at `voice/<id>.ogg` from the Voice Booth (caption only if missing). `micdrop.js` page; `micdrop.py` (KitGame)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
