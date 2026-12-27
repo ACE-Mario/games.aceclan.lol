@@ -9,6 +9,11 @@
       "^tools/gamekit/templates/",
       ".",
       "Game Kit templates: gamekit.py new copies them into a category folder and fills in __ID__ etc., so their ../../ links only work there"
+    ],
+    [
+      "^tools/blueprint-organiser/viewer/",
+      ".",
+      "runs inside the Blueprint Organiser app (WebView2), which serves the repo's shared/ and satisfactory/ folders from its own root"
     ]
   ]
 }
