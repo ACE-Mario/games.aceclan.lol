@@ -86,6 +86,8 @@
         </ol>
         ${pairCard(s, demo)}
       </div>`;
+    // The spoken How to play (recorded in the Voice Booth): a Listen button on top of the steps once howto-1 exists.
+    AceRoom.listen("context", $("ocBody").querySelector(".oc-how"));
   }
 
   function between(s) {

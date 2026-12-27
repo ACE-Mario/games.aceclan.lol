@@ -65,6 +65,8 @@ function lobby(s, api) {
     </ol>
     <div class="kc-roles">${ROLES.map(([id, n, t]) => `<article class="r-${id}"><h3>${n}</h3><p>${t}</p></article>`).join("")}</div>
     <p class="kc-musts">Talk with your mic in the game's <b>court voice</b>: everyone in the courtroom hears everyone, gallery included. Everyone gets 3 paper balls a case: a hit stuns someone and mutes their mic for a moment. Bots fill empty seats; their lines pop up over them.</p>`;
+  // The spoken How to play (recorded in the Voice Booth): a Listen button above the steps once howto-1 exists.
+  AceRoom.listen("court", el.querySelector(".kc-how"));
 }
 
 function render(s, api) {

@@ -113,6 +113,8 @@
         </ol>
         ${slideHtml(fake, { k: "chart", title: "How the talk is going", bars: [["Confidence", 90], ["Facts", 6], ["Slides that make sense", 14]] }, "big", 4)}
       </div>`;
+    // The spoken How to play (recorded in the Voice Booth): a Listen button on top of the steps once howto-1 exists.
+    AceRoom.listen("wingit", $("wiBody").querySelector(".wi-how"));
   }
 
   function between(s) {

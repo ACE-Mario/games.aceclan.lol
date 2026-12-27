@@ -288,4 +288,9 @@ body.ace-spectating .board-col button:not(.spectate-bar button):not(.stage-seats
 /* Dec 27: spoken "How to play" (room.js listenButton, recorded in the Voice Booth). The button only appears once the
    game's first line is recorded; the line being read shows under the heading. */
 .rules summary h2 .listen { margin-left: auto; margin-right: 12px; font-size: .78rem; padding: 4px 12px; letter-spacing: .02em; }
-.rules .listen-now { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--r-sm); color: var(--text); font-size: .92rem; }
+/* Listen on a game's own How to play list (AceRoom.listen), e.g. Kangaroo Court's lobby steps */
+.listen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+.listen-bar .listen { font-size: .78rem; padding: 4px 12px; letter-spacing: .02em; }
+.listen-bar .listen-now { flex: 1 1 260px; margin: 0; }
+.rules .listen-now, .listen-bar .listen-now { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--r-sm); color: var(--text); font-size: .92rem; }
+.listen-bar .listen-now { margin: 0; }

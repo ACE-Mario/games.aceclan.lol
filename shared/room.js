@@ -52,36 +52,62 @@ window.AceRoom = (() => {
     });
     return voiceLoad;
   }
-  function listenButton(cfg, box) {
-    if (!box || !cfg.game) return;
+  // One shared "what's being read" state, so a Listen button that gets rebuilt (lobbies redraw their HTML on every
+  // update) picks up where the reading is: still "■ Stop", still showing the line. Every mounted button is in `howto.ui`.
+  const howto = { on: false, game: null, text: "", ui: [] };
+  function paintHowto() {
+    howto.ui = howto.ui.filter(u => u.b.isConnected);           // forget buttons whose HTML was replaced
+    for (const u of howto.ui) {
+      const mine = howto.on && howto.game === u.game;
+      u.b.textContent = mine ? "■ Stop" : "▶ Listen";
+      u.now.hidden = !mine || !howto.text;
+      u.now.textContent = mine ? howto.text : "";
+    }
+  }
+
+  // Adds the Listen button to a How to play box. `box` is either the shared <details class="rules"> (button goes in
+  // its <summary>) or any element a game draws itself, like Kangaroo Court's lobby steps (button goes at the top).
+  // Safe to call again and again: a box that already has one is left alone. Games call it as AceRoom.listen(game, el).
+  const hasListen = box => !!box.querySelector(".listen") ||
+    !!(box.previousElementSibling && box.previousElementSibling.classList.contains("listen-bar"));
+  function listen(game, box) {
+    if (!box || !game) return;
     voice().then(async V => {
       if (!V) return;
-      const list = await V.lines(cfg.game, "howto");
-      if (!list.length || !(await V.has(cfg.game, list[0].id)) || box.querySelector(".listen")) return;
+      const list = await V.lines(game, "howto");
+      if (!list.length || !(await V.has(game, list[0].id)) || !box.isConnected || hasListen(box)) return;
       const b = el("button", "btn sm listen", "▶ Listen");
       b.type = "button";
       b.title = "Hear the rules read out";
       const now = el("p", "listen-now");
       now.hidden = true;
-      let on = false;
-      const reset = () => { on = false; b.textContent = "▶ Listen"; now.hidden = true; };
       b.addEventListener("click", e => {
-        e.preventDefault();                       // the button sits in the <summary>: don't fold the box
+        e.preventDefault();                       // in a <summary> the click would fold the box
         e.stopPropagation();
-        if (on) { V.stop(); reset(); return; }
-        on = true;
-        b.textContent = "■ Stop";
-        box.open = true;
-        V.sequence(cfg.game, list, {
-          onLine: ln => { now.hidden = false; now.textContent = ln.text; },
-          onEnd: reset,
+        if (howto.on && howto.game === game) { V.stop(); howto.on = false; paintHowto(); return; }
+        Object.assign(howto, { on: true, game, text: "" });
+        if (box.tagName === "DETAILS") box.open = true;
+        paintHowto();
+        V.sequence(game, list, {
+          onLine: ln => { howto.text = ln.text; paintHowto(); },
+          onEnd: () => { howto.on = false; howto.text = ""; paintHowto(); },
         });
       });
-      const h2 = box.querySelector("summary h2");
-      (h2 || box).appendChild(b);
-      box.querySelector("summary").after(now);
+      const summary = box.tagName === "DETAILS" && box.querySelector("summary");
+      if (summary) {
+        (summary.querySelector("h2") || summary).appendChild(b);
+        summary.after(now);
+      } else {
+        const bar = el("div", "listen-bar");
+        bar.append(b, now);
+        if (/^[OU]L$/.test(box.tagName)) box.before(bar);   // a bare <ol> of steps: the bar goes just above it
+        else box.prepend(bar);
+      }
+      howto.ui.push({ b, now, game });
+      paintHowto();
     });
   }
+  const listenButton = (cfg, box) => listen(cfg.game, box);
 
   function start(cfg) {
     FX.soundButton();
@@ -821,5 +847,5 @@ window.AceRoom = (() => {
     }
   }
 
-  return { start, esc, el, __state: () => live };
+  return { start, listen, esc, el, __state: () => live };
 })();
