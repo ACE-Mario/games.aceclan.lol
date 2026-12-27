@@ -1,0 +1,275 @@
+/* Party sets (shared/scene.js): a painted room behind the game, the plaque drop and the phase card.
+   Look rules (person): matte, no gloss, no neon glow, no bright blobs. Depth comes from surfaces, art and soft dark
+   shadows. Walls stay dark (the game's panels must read on top), colour comes from the props.
+
+   The set is position: fixed at z-index -1. The body's own background is painted on the page canvas, so the set
+   sits above that and below every game element without touching their stacking. */
+
+.ace-set { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
+.ace-set > * { position: absolute; }
+.ace-set svg { display: block; width: 100%; height: 100%; }
+.ace-set .set-full { width: 100%; height: 100%; }
+/* With a set on, the old flat stage gradient would hide nothing, but make sure the page canvas is a dark base. */
+body.has-set, body.has-set.in-stage { background: #0c0b0d; }
+
+/* ---- Common layers ---------------------------------------------------------------------------------------------- */
+.set-wall { inset: 0; }
+.set-floor { left: 0; right: 0; bottom: 0; height: 17vh; box-shadow: 0 -10px 30px rgba(0,0,0,.45); }
+.set-desk { left: 0; right: 0; bottom: 0; height: 15vh; box-shadow: 0 -12px 34px rgba(0,0,0,.5); }
+.set-prop { bottom: 12vh; height: min(70vh, 620px); width: min(24vw, 320px); opacity: .9; }
+.set-prop.set-left { left: max(0px, calc(50vw - 900px)); }
+.set-prop.set-right { right: max(0px, calc(50vw - 900px)); }
+.set-prop.set-tall { bottom: 14vh; height: min(78vh, 720px); }
+.set-hang { top: 0; left: 50%; width: 220px; height: min(56vh, 460px); margin-left: -110px; transform-origin: 50% 0; }
+/* A calm, darker middle so the game reads on top, and dark edges. Dark only: never a light blob. */
+.set-shade { inset: 0; background:
+  radial-gradient(ellipse 60% 70% at 50% 46%, rgba(8,7,9,.55), transparent 75%),
+  radial-gradient(ellipse 120% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.6)); }
+/* Matte grain over everything: a tiny noise tile, so flat colours feel like paint and paper, not plastic. */
+.set-grain { inset: 0; opacity: .5; mix-blend-mode: soft-light; background-image:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* Slow ambient motion. Everything here is tiny and slow on purpose: a room that breathes, not a screensaver. */
+.set-swing { animation: set-swing 7s ease-in-out infinite alternate; transform-origin: 50% 0; }
+.set-swing-slow { animation: set-swing-slow 11s ease-in-out infinite alternate; transform-origin: 50% 0; }
+@keyframes set-swing { from { rotate: -2.2deg; } to { rotate: 2.2deg; } }
+@keyframes set-swing-slow { from { rotate: -.5deg; translate: 0 -2px; } to { rotate: .5deg; translate: 0 2px; } }
+
+/* Floors and desks */
+.set-floor { background:
+  linear-gradient(180deg, rgba(0,0,0,.35), transparent 40%),
+  repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 2px, transparent 2px 120px),
+  repeating-linear-gradient(90deg, transparent 0 60px, rgba(255,255,255,.02) 60px 62px, transparent 62px 120px),
+  var(--floor, #2a2019); }
+.set-floor::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; background: var(--trim, #1d1712); }
+.set-desk { background:
+  linear-gradient(180deg, rgba(255,255,255,.04), transparent 18%, rgba(0,0,0,.4)),
+  repeating-linear-gradient(178deg, rgba(0,0,0,.12) 0 3px, transparent 3px 22px),
+  var(--desk, #3a2718); }
+.set-desk::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: rgba(0,0,0,.25); }
+
+/* ---- Studio (Sketch & Guess) ------------------------------------------------------------------------------------- */
+.set-studio { --floor: #3a2c20; --trim: #241b14; }
+.set-studio .set-wall { background:
+  linear-gradient(180deg, #2a2622, #1f1c19 70%),
+  #24211e; }
+.set-studio .set-line { top: 3vh; left: 0; right: 0; height: 160px; }
+
+/* ---- Post room (Relay) ------------------------------------------------------------------------------------------- */
+.set-post { --floor: #2d2a26; --trim: #1a1714; }
+.set-post .set-wall { background:
+  repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 1px, transparent 1px 90px),
+  linear-gradient(180deg, #232a2a, #1a1f1f); }
+.set-plane { top: 18vh; left: -100px; width: 70px; height: 36px; opacity: .85; animation: set-plane 26s linear infinite; }
+@keyframes set-plane {
+  0% { translate: 0 0; rotate: 4deg; } 40% { translate: calc(100vw + 200px) -6vh; rotate: -3deg; }
+  40.01%, 100% { translate: calc(100vw + 200px) -6vh; opacity: 0; }
+}
+
+/* ---- Parlour (Who Am I?) ----------------------------------------------------------------------------------------- */
+.set-parlour { --floor: #2c211c; --trim: #1c1512; }
+.set-parlour .set-wall { background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='120'%3E%3Cpath d='M40 10 C55 30 55 50 40 60 C25 50 25 30 40 10 Z M0 70 C15 90 15 110 0 120 M80 70 C65 90 65 110 80 120' fill='none' stroke='%23ffffff' stroke-opacity='.045' stroke-width='2'/%3E%3C/svg%3E"),
+  repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 40px, transparent 40px 80px),
+  linear-gradient(180deg, #33232b, #241920); }
+.set-parlour .set-bunting { top: 0; left: 0; right: 0; height: 120px; }
+.set-parlour .set-sofa { left: 50%; bottom: 10vh; width: min(1400px, 110vw); height: 220px; translate: -50% 0; opacity: .6; }
+
+/* ---- Workshop (Bomb Squad) --------------------------------------------------------------------------------------- */
+.set-workshop { --desk: #3b4045; }
+.set-workshop .set-wall { background:
+  radial-gradient(circle at 12px 12px, rgba(0,0,0,.45) 2.2px, transparent 3px) 0 0 / 24px 24px,
+  linear-gradient(180deg, #342a20, #2a2219); }
+.set-workshop .set-floor { --floor: #2f3337; --trim: #212427; }
+.set-workshop .set-caution { left: 0; right: 0; bottom: 17vh; height: 18px; opacity: .8;
+  background: repeating-linear-gradient(-45deg, #c9a13a 0 18px, #1d1d1d 18px 36px); }
+
+/* ---- Cellar (Kaboom) --------------------------------------------------------------------------------------------- */
+.set-cellar { --floor: #2a2522; --trim: #1a1614; }
+.set-cellar .set-wall { background:
+  linear-gradient(90deg, rgba(0,0,0,.32) 2px, transparent 2px) 0 0 / 64px 52px,
+  linear-gradient(90deg, rgba(0,0,0,.32) 2px, transparent 2px) 32px 26px / 64px 52px,
+  linear-gradient(180deg, rgba(0,0,0,.32) 2px, transparent 2px) 0 0 / 64px 26px,
+  linear-gradient(180deg, #4a2e24, #33201a); }
+.set-cellar .set-fuse { top: 30vh; left: 0; right: 0; height: 60px; opacity: .7; }
+
+/* ---- Clippings wall (Out of Context) ------------------------------------------------------------------------------ */
+.set-clippings { --floor: #2b2420; --trim: #1a1512; }
+.set-clippings .set-wall { background:
+  repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 34px),
+  linear-gradient(180deg, #2b2a2c, #1f1e20); }
+
+/* ---- Bureau (Agents) and office (Case Files): wood panels + blind-stripe shadows ---------------------------------- */
+.set-bureau, .set-office { --desk: #3a2718; }
+.set-bureau .set-wall, .set-office .set-wall { background:
+  repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 3px, transparent 3px 140px),
+  linear-gradient(180deg, transparent 62%, rgba(0,0,0,.25) 62% 63%, transparent 63%),
+  linear-gradient(180deg, #33261d, #251b14); }
+.set-office .set-wall { background:
+  repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 160px),
+  linear-gradient(180deg, transparent 58%, #2a1f17 58%),
+  linear-gradient(180deg, #2c2a2a, #201e1e); }
+/* Light through blinds, as shadow: darker stripes across a slightly lit slanted band. Very faint. */
+.set-blinds { top: -10vh; left: 8vw; width: 46vw; height: 90vh; rotate: -12deg; opacity: .55;
+  background: repeating-linear-gradient(180deg, rgba(255,230,190,.045) 0 22px, rgba(0,0,0,.25) 22px 34px);
+  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 70%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 70%, transparent); }
+.set-office .set-fan { top: 0; left: 50%; width: 400px; height: 120px; margin-left: -200px; }
+.set-office .set-fan-blades { transform-origin: 200px 52px; animation: set-fan 3.2s linear infinite; }
+@keyframes set-fan { from { transform: scaleX(1); } 50% { transform: scaleX(.25); } to { transform: scaleX(1); } }
+
+/* ---- Town sky (Town of ACE): day by default, night with body.is-night, trials go dusky ------------------------------ */
+.set-town { --sky1: #3a5a7a; --sky2: #8a9fb0; --hill1: #2e4436; --hill2: #24372b; --trees: #1b2a20; --cloud: rgba(255,255,255,.18); }
+body.is-night .set-town { --sky1: #0c1022; --sky2: #1c2340; --hill1: #141a26; --hill2: #10141e; --trees: #0b0e15; --cloud: rgba(170,180,220,.08); }
+body.is-trial .set-town { --sky1: #3a2430; --sky2: #8a5a48; --hill1: #2a2228; --hill2: #211a1f; --trees: #170f13; --cloud: rgba(255,200,170,.12); }
+.set-town .set-sky { inset: 0; background: linear-gradient(180deg, var(--sky1), var(--sky2)); transition: background 1.5s; }
+.set-town .set-moon { top: 9vh; right: 14vw; width: 74px; height: 74px; border-radius: 50%; background: #e9dfc0; box-shadow: inset -12px -8px 0 rgba(0,0,0,.12); transition: background 1.5s; }
+body.is-night .set-town .set-moon { background: #d9dce8; box-shadow: inset -16px -6px 0 rgba(0,0,0,.18); }
+.set-town .set-clouds { top: 4vh; left: 0; width: 200vw; height: 300px; color: var(--cloud); animation: set-drift 160s linear infinite; }
+@keyframes set-drift { from { translate: 0 0; } to { translate: -100vw 0; } }
+.set-town .set-hills { left: 0; right: 0; bottom: 0; height: 46vh; }
+body.is-night .set-town .set-sky::after { content: ""; position: absolute; inset: 0 0 40% 0; opacity: .6; background:
+  radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 32% 12%, #fff, transparent),
+  radial-gradient(1px 1px at 52% 30%, #fff, transparent), radial-gradient(1px 1px at 72% 18%, #fff, transparent),
+  radial-gradient(1px 1px at 88% 34%, #fff, transparent), radial-gradient(1px 1px at 22% 44%, #fff, transparent),
+  radial-gradient(1px 1px at 64% 8%, #fff, transparent), radial-gradient(1px 1px at 42% 52%, #fff, transparent); }
+
+/* ---- Booth (Dub Off): acoustic foam wedges ------------------------------------------------------------------------ */
+.set-booth { --floor: #1d1c22; --trim: #141318; }
+.set-booth .set-wall { background:
+  linear-gradient(135deg, rgba(255,255,255,.035) 25%, transparent 25% 50%, rgba(0,0,0,.25) 50% 75%, transparent 75%) 0 0 / 46px 46px,
+  linear-gradient(45deg, rgba(0,0,0,.22) 25%, transparent 25% 50%, rgba(255,255,255,.02) 50% 75%, transparent 75%) 0 0 / 46px 46px,
+  linear-gradient(180deg, #24232b, #1a1920); }
+.set-booth .set-onair { top: 3.5vh; left: 50%; translate: -50% 0; padding: 8px 18px; border-radius: 8px; background: #1a1418; border: 3px solid #2c2228; }
+.set-booth .set-onair span { font: 700 1.05rem/1 var(--display, sans-serif); letter-spacing: 4px; color: #7a3a3e; transition: color .3s; }
+body.on-air .set-booth .set-onair span { color: #e0554f; }   /* lit while someone records: colour change only, no glow */
+.set-booth .set-cone { transform-box: fill-box; transform-origin: center; animation: set-breathe 1.2s ease-in-out infinite alternate; }
+@keyframes set-breathe { from { scale: 1; } to { scale: 1.06; } }
+
+/* ---- Stage (Winging It): curtains, valance, boards, the crowd ------------------------------------------------------- */
+.set-stage { --floor: #3d2a1c; --trim: #22170f; }
+.set-stage .set-wall { background: linear-gradient(180deg, #17141a, #100e12); }
+.set-stage .set-curtain { top: 0; bottom: 0; width: 15vw; background:
+  repeating-linear-gradient(90deg, #4a1a1e 0, #5e2328 2vw, #3c1417 4vw),
+  #4a1a1e; box-shadow: 0 0 40px rgba(0,0,0,.6); }
+.set-stage .set-curtain-l { left: 0; border-radius: 0 0 40% 0; }
+.set-stage .set-curtain-r { right: 0; border-radius: 0 0 0 40%; }
+.set-stage .set-valance { top: 0; left: 0; right: 0; height: 7vh; background:
+  radial-gradient(ellipse 50% 100% at 50% 0, #5e2328 60%, transparent 62%) 0 0 / 10vw 100%,
+  #4a1a1e; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+.set-stage .set-crowd { left: 0; right: 0; bottom: 0; height: 15vh; }
+.set-stage .set-head { animation: set-bob 2.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+@keyframes set-bob { from { translate: 0 0; } to { translate: 0 3px; } }
+
+/* ---- The plaque drop and the phase card --------------------------------------------------------------------------- */
+/* .ace-drop is added to room.js's #status each time its words change: it drops in and settles. */
+.status.ace-drop { animation: ace-drop .55s cubic-bezier(.2,1.4,.4,1); }
+@keyframes ace-drop { 0% { translate: 0 -18px; scale: .96; opacity: .2; } 100% { translate: 0 0; scale: 1; opacity: 1; } }
+
+/* The phase card slides in from the left, holds, slides out right. It never takes clicks. */
+.ace-card {
+  position: fixed; left: 0; right: 0; top: 30vh; z-index: 30; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px 24px 18px;
+  background: var(--card-bg, #17151a); border-block: 3px solid var(--card-edge, var(--accent, #8b7bff));
+  box-shadow: 0 18px 40px rgba(0,0,0,.55);
+  animation: ace-card 1.6s cubic-bezier(.65,0,.35,1) forwards;
+}
+.ace-card b { font: 700 clamp(1.8rem, 6vw, 3.4rem)/1 var(--display, sans-serif); letter-spacing: 4px; text-transform: uppercase; color: var(--card-ink, #f3efe6); }
+.ace-card small { font: 600 .95rem/1.3 var(--body, sans-serif); color: var(--card-sub, #b9b2a6); max-width: 60ch; text-align: center; }
+.ace-card small:empty { display: none; }
+@keyframes ace-card {
+  0% { translate: -105vw 0; skew: -8deg; } 22% { translate: 0 0; skew: 0deg; }
+  74% { translate: 0 0; skew: 0deg; opacity: 1; } 100% { translate: 105vw 0; skew: -8deg; opacity: .9; }
+}
+/* Each set colours its card like its room. */
+body:has(.set-studio) { --card-bg: #ece4d3; --card-ink: #2a2520; --card-sub: #6a6055; --card-edge: #c0533f; }
+body:has(.set-post) { --card-bg: #e6dfcf; --card-ink: #2a2622; --card-sub: #6a6155; --card-edge: #3d6f8a; }
+body:has(.set-parlour) { --card-bg: #2c1e26; --card-edge: #d8a646; }
+body:has(.set-workshop) { --card-bg: #1d1d1d; --card-ink: #e9c34e; --card-edge: #c9a13a; }
+body:has(.set-cellar) { --card-bg: #2a1712; --card-edge: #d0682f; }
+body:has(.set-clippings) { --card-bg: #e6dfcf; --card-ink: #1f1c19; --card-sub: #5d564b; --card-edge: #1f1c19; }
+body:has(.set-bureau) { --card-bg: #d9cdb0; --card-ink: #2a2117; --card-sub: #5d5040; --card-edge: #6a4fa8; }
+body:has(.set-town) { --card-bg: #1a1f2c; --card-edge: #d6b25e; }
+body:has(.set-office) { --card-bg: #e2d6bc; --card-ink: #2a2117; --card-sub: #5d5040; --card-edge: #a63a2e; }
+body:has(.set-booth) { --card-bg: #1c1a20; --card-edge: #e0554f; }
+body:has(.set-stage) { --card-bg: #2a1215; --card-ink: #f1e3cf; --card-edge: #d6b25e; }
+
+/* ---- Phones and "reduce motion" ------------------------------------------------------------------------------------ */
+@media (max-width: 760px) {
+  .set-prop, .set-hang, .set-sofa, .set-fan, .set-plane, .set-blinds { display: none; }
+  .set-floor, .set-desk { height: 9vh; }
+  .ace-card { top: 22vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ace-set *, .ace-set { animation: none !important; }
+  .status.ace-drop { animation: none; }
+}
+
+/* ---- Materials: each set recolours the whole game -----------------------------------------------------------------
+   Every game's panels already use the shared tokens (--surface-1/2/3, --line, --accent...), so a set only has to
+   swap the tokens to turn the generic dark-grey cards into its room's material: walnut, gunmetal, velvet, felt.
+   --s-tex is the material's texture (layers drawn over --surface-1), --s-edge the colour of a slab's thick edge.
+   Games put the texture on their big panels with:  background: var(--s-tex), var(--surface-1); box-shadow: var(--s-slab); */
+body.has-set {
+  --s-tex: linear-gradient(transparent, transparent);
+  --s-edge: rgba(0,0,0,.5);
+  --s-slab: 0 3px 0 var(--s-edge), 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+  --wood: repeating-linear-gradient(92deg, rgba(0,0,0,.10) 0 2px, transparent 2px 9px, rgba(255,255,255,.018) 9px 11px, transparent 11px 23px);
+  --felt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  --brushed: repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0 1px, transparent 1px 3px);
+}
+body.set-on-studio { --surface-1: #29221c; --surface-2: #352c24; --surface-3: #42372d; --line: rgba(255,228,196,.09); --line-strong: rgba(255,228,196,.16);
+  --text: #f2ebe0; --text-2: #d6cab8; --muted: #a39580; --accent: #cf5f3c; --accent-ink: #fff; --accent-soft: rgba(207,95,60,.16);
+  --s-tex: var(--wood); --s-edge: #17120e; }
+body.set-on-post { --surface-1: #1d2525; --surface-2: #263030; --surface-3: #303c3b; --line: rgba(210,240,235,.08); --line-strong: rgba(210,240,235,.15);
+  --text: #e9efed; --text-2: #c4d0cd; --muted: #8fa09c; --accent: #2a9a86; --accent-ink: #fff; --accent-soft: rgba(42,154,134,.16);
+  --s-tex: var(--felt); --s-edge: #111716; }
+body.set-on-parlour { --surface-1: #2a1d28; --surface-2: #362533; --surface-3: #432f40; --line: rgba(255,220,240,.08); --line-strong: rgba(255,220,240,.15);
+  --text: #f3eaf0; --text-2: #d6c6d1; --muted: #a8919f; --accent: #d8a646; --accent-ink: #231807; --accent-soft: rgba(216,166,70,.16);
+  --s-tex: var(--felt); --s-edge: #170f16; }
+body.set-on-workshop { --surface-1: #212528; --surface-2: #2b3034; --surface-3: #363c41; --line: rgba(220,230,240,.08); --line-strong: rgba(220,230,240,.15);
+  --accent: #e2b33c; --accent-ink: #1a1a1a; --accent-soft: rgba(226,179,60,.16);
+  --s-tex: var(--brushed); --s-edge: #111315; }
+body.set-on-cellar { --surface-1: #291d17; --surface-2: #35261e; --surface-3: #433026; --line: rgba(255,220,190,.08); --line-strong: rgba(255,220,190,.15);
+  --text: #f3e9e0; --text-2: #d8c8ba; --muted: #a89382; --accent: #d8652a; --accent-ink: #fff; --accent-soft: rgba(216,101,42,.16);
+  --s-tex: var(--wood); --s-edge: #160f0b; }
+body.set-on-clippings { --surface-1: #1c1b1d; --surface-2: #272628; --surface-3: #323134; --line: rgba(255,255,255,.08); --line-strong: rgba(255,255,255,.15);
+  --accent: #e8644a; --accent-ink: #fff; --accent-soft: rgba(232,100,74,.16);
+  /* letter-board felt: fine horizontal grooves */
+  --s-tex: repeating-linear-gradient(180deg, rgba(0,0,0,.28) 0 2px, transparent 2px 14px), var(--felt); --s-edge: #0e0d0f; }
+body.set-on-bureau { --surface-1: #251b14; --surface-2: #30241b; --surface-3: #3c2d22; --line: rgba(255,226,190,.09); --line-strong: rgba(255,226,190,.16);
+  --text: #f2e9dc; --text-2: #d6c7b2; --muted: #a6937b; --accent: #c9a45c; --accent-ink: #221708; --accent-soft: rgba(201,164,92,.16);
+  --s-tex: var(--felt); --s-edge: #140e0a; }
+body.set-on-town { --surface-1: #1a1f2e; --surface-2: #22293b; --surface-3: #2c344b; --line: rgba(210,220,255,.08); --line-strong: rgba(210,220,255,.15);
+  --accent: #d6b25e; --accent-ink: #1c1508; --accent-soft: rgba(214,178,94,.16);
+  --s-tex: var(--wood); --s-edge: #0e111a; }
+body.set-on-office { --surface-1: #1e231f; --surface-2: #272f29; --surface-3: #313a33; --line: rgba(220,240,225,.08); --line-strong: rgba(220,240,225,.15);
+  --accent: #b8483a; --accent-ink: #fff; --accent-soft: rgba(184,72,58,.16);
+  --s-tex: var(--felt); --s-edge: #101311; }
+body.set-on-booth { --surface-1: #1c1b21; --surface-2: #25242c; --surface-3: #302f38; --accent: #e0554f; --accent-ink: #fff; --accent-soft: rgba(224,85,79,.16);
+  --s-tex: var(--brushed); --s-edge: #0e0d11; }
+body.set-on-stage { --surface-1: #23161a; --surface-2: #2f1d22; --surface-3: #3c262c; --line: rgba(255,220,210,.08); --line-strong: rgba(255,220,210,.15);
+  --text: #f4eae4; --text-2: #d9c6be; --muted: #a8918a; --accent: #d6b25e; --accent-ink: #1c1508; --accent-soft: rgba(214,178,94,.16);
+  --s-tex: var(--felt); --s-edge: #120a0c; }
+
+/* Shared pieces every room game has: the status plaque, your hint line, the lobby bar, the stage buttons, the start
+   screen panels. They take the room's material and a thick slab edge instead of the frosted grey glass. */
+body.has-set.in-stage .status, body.has-set.in-stage .lobby-bar, body.has-set .start .box {
+  background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+body.has-set.in-stage .status { box-shadow: var(--s-slab), inset 0 -3px 0 var(--team, var(--accent)); }
+body.has-set.in-stage .lobby-bar, body.has-set .start .box { box-shadow: var(--s-slab); }
+body.has-set.in-stage .you-text { background: var(--surface-2); border-color: var(--line-strong); backdrop-filter: none; box-shadow: 0 2px 0 var(--s-edge); }
+body.has-set .stage-btn { background: var(--surface-1); border-color: var(--line-strong); backdrop-filter: none; box-shadow: 0 2px 0 var(--s-edge); }
+body.has-set .stage-btn:hover { background: var(--surface-2); }
+body.has-set .stage-drawer { background: var(--s-tex), var(--surface-1); }
+/* Buttons you can press: a real bottom edge that squashes when clicked. Accent colour comes from the set. */
+body.has-set .btn { box-shadow: 0 2px 0 var(--s-edge); }
+body.has-set .btn:hover { background: var(--surface-3); }
+body.has-set .btn.primary { box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+body.has-set .btn.primary:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+body.has-set .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--s-edge); }
+body.has-set .btn.ghost, body.has-set .btn.danger { box-shadow: none; }
+body.has-set input:focus-visible, body.has-set textarea:focus-visible, body.has-set select:focus-visible { outline-color: var(--accent); }
+/* Busy props stay further back so they never fight the game. */
+.set-post .set-prop, .set-clippings .set-prop { opacity: .6; }
+.set-town .set-moon { right: auto; left: 7vw; top: 12vh; }

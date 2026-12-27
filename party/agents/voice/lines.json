@@ -1,0 +1,11 @@
+[
+  {"id": "lobby-1", "text": "Agents, pick your teams. Every team needs a spymaster.", "context": "Briefing, calm.", "on": "^Lobby"},
+  {"id": "lobby-2", "text": "The board lights up when the game starts.", "context": "Briefing, calm.", "on": "^Lobby"},
+  {"id": "lobby-3", "text": "Welcome to the bureau. Choose a side.", "context": "Briefing, calm.", "on": "^Lobby"},
+  {"id": "red-1", "text": "Red team, you're up.", "context": "Handing over to Red, crisp.", "on": "^Red's turn"},
+  {"id": "red-2", "text": "Over to Red.", "context": "Handing over to Red, crisp.", "on": "^Red's turn"},
+  {"id": "purple-1", "text": "Purple team, your move.", "context": "Handing over to Purple, crisp.", "on": "^Purple's turn"},
+  {"id": "purple-2", "text": "Over to Purple.", "context": "Handing over to Purple, crisp.", "on": "^Purple's turn"},
+  {"id": "end-1", "text": "Mission complete. Well played, agents.", "context": "Mission complete.", "on": "wins$"},
+  {"id": "end-2", "text": "And that's the game. The bureau thanks you.", "context": "Mission complete.", "on": "wins$"}
+]

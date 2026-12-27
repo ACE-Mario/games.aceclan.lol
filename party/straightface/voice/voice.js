@@ -1,93 +1,55 @@
-// Straight Face host voice: plays the person's own recorded host lines at the right moments.
+// Straight Face host voice: plays the host lines at the right moments of the game.
 //
-// Files in this folder:
-//   lines.json     every line the host can say: [{ id, text, context }]. Ids that share a start ("vote_1",
-//                  "vote_2", ...) are versions of the same moment; one is picked at random each time.
-//   record.html    the recorder page (Dub Off style): read each line, record it, download them all as a zip.
-//   recorded.json  written by the recorder and unzipped here with the clips: { id: "file name" }.
-//   <id>.ogg       the project's usual voice format (from the voice line recording booth). When there's no
-//                  recorded.json the page checks once which <id>.ogg files exist. No clip for a line = silent.
+// The lines are recorded in the one Voice Booth (games.aceclan.lol/voicebooth), which reads this folder:
+//   lines.json   the host's lines: [{ id, text, context }]. Ids that share a start ("vote_1", "vote_2", ...) are
+//                versions of one moment; one recorded version is picked at random each time.
+//   howto.json   the spoken "How to play" (ids howto-1 ... howto-8). shared/room.js adds a Listen button to the
+//                How to play box by itself once those are recorded, so this file doesn't touch them.
+//   <id>.ogg     a finished line from the booth. No file = that line stays silent.
 //
-// The page calls StraightVoice.say("vote") for a moment, or StraightVoice.sequence(["how_1", ... ]) for the
-// explainer. Lines never pile up: a new moment cuts off the old one, except during the explainer.
+// Playing is done by the shared player (shared/voicelines.js, AceVoice), which this file loads on first use.
+// The page calls StraightVoice.say("vote") for a moment. A new moment cuts off the old one.
 window.StraightVoice = (() => {
   "use strict";
-  const BASE = new URL(".", document.currentScript.src).href;      // this folder, wherever the page lives
-  const KEY = "straightface-voice";                                // "off" when the player muted the host
-  let clips = {};                                                  // id -> URL of a recorded clip
-  let audio = null;                                                // what's playing now
-  let queue = [];                                                  // ids still to play in a sequence
-  let explaining = false;
-  const ready = fetch(BASE + "recorded.json", { cache: "no-cache" })
-    .then(r => (r.ok ? r.json() : null))
-    .catch(() => null)
-    .then(map => {
-      if (map) {                                                   // made by record.html: it lists every clip
-        for (const [id, file] of Object.entries(map)) clips[id] = BASE + encodeURIComponent(file);
-        return;
-      }
-      // No list: look for <id>.ogg next to lines.json (one quick HEAD request per line, once per page load).
-      return fetch(BASE + "lines.json").then(r => r.json()).then(lines => Promise.all(lines.map(l =>
-        fetch(BASE + l.id + ".ogg", { method: "HEAD" })
-          .then(r => { if (r.ok) clips[l.id] = BASE + l.id + ".ogg"; })
-          .catch(() => {}))));
-    })
-    .catch(() => {})                                               // no recordings yet: stay quiet
-    .then(() => window.dispatchEvent(new Event("straightface-voice")));   // the page redraws to show the voice buttons
+  const GAME = "straightface";
+  const SRC = document.currentScript.src;
+  let ids = [];                                          // every line id in lines.json
+  let has = false;                                       // is at least one line recorded? (shows the on/off button)
 
-  const on = () => localStorage.getItem(KEY) !== "off";
+  // Load the shared player, then the line list, then check once whether anything is recorded yet.
+  const ready = new Promise(resolve => {
+    if (window.AceVoice) return resolve(window.AceVoice);
+    const s = document.createElement("script");
+    s.src = new URL("../../../shared/voicelines.js?v=20261227a", SRC).href;
+    s.onload = () => resolve(window.AceVoice || null);
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  }).then(async V => {
+    if (!V) return null;
+    ids = (await V.lines(GAME, "lines")).map(l => l.id);
+    // "vote_1" is the first version of a moment every game reaches, so it's a cheap "anything recorded?" test.
+    has = (await Promise.all(["start_1", "vote_1", "write_1", "reveal_1"].map(id => V.has(GAME, id)))).some(Boolean);
+    window.dispatchEvent(new Event("straightface-voice"));   // the page fills in its voice button
+    return V;
+  });
 
-  // All recorded versions of a moment: "vote" matches vote, vote_1, vote_2 ...
-  function versions(moment) {
-    return Object.keys(clips).filter(id => id === moment || (id.startsWith(moment + "_") && /^\d+$/.test(id.slice(moment.length + 1))));
-  }
-
-  function play(id) {
-    stop(false);
-    if (!clips[id]) return next();
-    audio = new Audio(clips[id]);
-    audio.addEventListener("ended", next);
-    audio.addEventListener("error", next);                       // a missing or broken clip just skips on
-    audio.play().catch(() => next());                            // browsers block sound until the first tap
-  }
-
-  function next() {
-    if (queue.length) play(queue.shift());
-    else { explaining = false; audio = null; }
-  }
-
-  function stop(all = true) {
-    if (audio) { audio.pause(); audio.src = ""; audio = null; }
-    if (all) { queue = []; explaining = false; }
-  }
+  // All versions of a moment: "vote" matches vote, vote_1, vote_2 ...
+  const versions = moment => ids.filter(id => id === moment ||
+    (id.startsWith(moment + "_") && /^\d+$/.test(id.slice(moment.length + 1))));
 
   return {
-    ready,
-    get on() { return on(); },
-    get has() { return Object.keys(clips).length > 0; },          // any recordings at all? (hides the buttons if not)
-    set(onOff) { localStorage.setItem(KEY, onOff ? "on" : "off"); if (!onOff) stop(); },
+    get has() { return has; },
+    get on() { return !window.AceVoice || window.AceVoice.enabled; },
+    set(on) { ready.then(V => V && V.setEnabled(on)); },
 
-    // A moment in the game ("write", "reveal"...). Skipped while muted or while the explainer is playing.
+    // Say one recorded version of a moment ("write", "reveal"...). Silent if none is recorded or the voice is off.
     say(moment) {
-      if (!on() || explaining) return;
-      const ids = versions(moment);
-      if (!ids.length) return;
-      queue = [];
-      play(ids[Math.floor(Math.random() * ids.length)]);
+      ready.then(async V => {
+        if (!V || !V.enabled) return;
+        const recorded = [];
+        for (const id of versions(moment)) if (await V.has(GAME, id)) recorded.push(id);
+        if (recorded.length) V.play(GAME, recorded[Math.floor(Math.random() * recorded.length)]);
+      });
     },
-
-    // Several lines one after another (the how-to-play explainer). Plays even if the host is muted: the
-    // player asked for it by tapping the button.
-    sequence(ids) {
-      const have = ids.filter(id => clips[id]);
-      if (!have.length) return false;
-      stop();
-      explaining = true;
-      queue = have.slice(1);
-      play(have[0]);
-      return true;
-    },
-    stop,
-    get explaining() { return explaining; },
   };
 })();

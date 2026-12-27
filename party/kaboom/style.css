@@ -285,3 +285,9 @@ body.kb-page { --stage-bg:
   .k3-prompt { font-size: 1.6rem; }
 }
 .kb-blast.k3 .burst { width: min(64vw, 300px); animation-delay: .3s; animation-fill-mode: both; }
+
+/* ---- Dec 27: the cellar set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-cellar .kb-word,
+body.set-on-cellar .kb-results,
+body.set-on-cellar .kb-view-toggle { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }

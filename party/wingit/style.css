@@ -284,3 +284,12 @@ body.wi-page.in-stage.wi-live .wi-talk.as-audience .wi-screen { width: min(100%,
 .wi-slide.big.k-twist.next { animation: wi-twist .6s cubic-bezier(.2, .9, .25, 1) both; }
 @keyframes wi-twist { 0% { transform: rotate(-6deg) scale(.7); opacity: 0; } 60% { transform: rotate(2deg) scale(1.04); opacity: 1; } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wi-slide.big.k-twist.next { animation: none; } }
+
+/* ---- Dec 27: the stage set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-stage .wi-stage,
+body.set-on-stage .wi-award,
+body.set-on-stage .wi-nom { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* The talk screen hangs on stage: a brass trim along the bottom like a projector screen bar. */
+body.set-on-stage .wi-stage { box-shadow: var(--s-slab), inset 0 -4px 0 #8a6d34; }

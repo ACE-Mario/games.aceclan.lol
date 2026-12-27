@@ -459,3 +459,15 @@ body.bs-page { --stage-bg:
   .b3-btn { padding: 8px 11px; }
 }
 @media (max-width: 760px) { .bs-hud:has(.hud-view) { grid-template-columns: 1fr auto; } }
+
+/* ---- Dec 27: the workshop set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-workshop .bs-hud,
+body.set-on-workshop .ov-card,
+body.set-on-workshop .hud-view,
+body.set-on-workshop .lobby-steps div { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* The HUD is a steel plate with a hazard stripe along its bottom edge. */
+body.set-on-workshop .bs-hud { position: relative; }
+body.set-on-workshop .bs-hud::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 5px; border-radius: 3px;
+  background: repeating-linear-gradient(-45deg, #e2b33c 0 9px, #1d1d1d 9px 18px); }

@@ -8,7 +8,7 @@
 //           reveal -> each answer in turn with who wrote it and who fell for it, the truth last
 //           over   -> awards, final scores and the last reveal
 //
-// The host voice (voice/voice.js) speaks at those moments if the person has recorded lines (voice/record.html).
+// The host voice (voice/voice.js) speaks at those moments once the lines are recorded in the Voice Booth.
 (() => {
   "use strict";
   const V = window.StraightVoice;
@@ -68,10 +68,11 @@
     return "reveal";
   }
 
-  // The voice buttons: Hear how to play (lobby) and host on/off. Empty until there are recordings; the voice
-  // finds its clips a moment after the page opens, so the "straightface-voice" event fills any empty bar then.
-  function voiceBar(h, s) {
-    const bar = h("div", { class: "sf-voice", "data-started": s.started ? "1" : "" });
+  // The host voice on/off button. Empty until a line is recorded; the voice checks for recordings a moment after
+  // the page opens, so the "straightface-voice" event fills any empty bar then. (The spoken How to play is the
+  // Listen button that shared/room.js adds to the How to play box.)
+  function voiceBar(h) {
+    const bar = h("div", { class: "sf-voice" });
     fillVoiceBar(bar);
     return bar;
   }
@@ -80,12 +81,8 @@
     const h = window.AceKit.h;
     bar.textContent = "";
     if (!V || !V.has) return;
-    if (!bar.dataset.started) {
-      bar.append(h("button", { type: "button", class: "btn",
-        onclick: () => V.sequence(["how_1", "how_2", "how_3", "how_4", "how_5", "how_6", "how_7", "how_8"]) }, "Hear how to play"));
-    }
     bar.append(h("button", { type: "button", class: "btn ghost",
-      onclick: e => { V.set(!V.on); e.target.textContent = V.on ? "Host voice: on" : "Host voice: off"; } },
+      onclick: e => { V.set(!V.on); e.target.textContent = !V.on ? "Host voice: on" : "Host voice: off"; } },
       V.on ? "Host voice: on" : "Host voice: off"));
   }
   window.addEventListener("straightface-voice", () => document.querySelectorAll(".sf-voice").forEach(fillVoiceBar));
@@ -184,7 +181,7 @@
       host(s, ui);
       if (!s.started) {
         return h("div", { class: "kit-board sf-board" },
-          h("p", { class: "muted" }, "Take a seat. The leader starts the game from the bar above."), voiceBar(h, s));
+          h("p", { class: "muted" }, "Take a seat. The leader starts the game from the bar above."), voiceBar(h));
       }
       if (s.phase !== "vote") betting = false;                 // the switch starts off on every vote
       const body = s.over ? endScreen(s, ui) : s.phase === "write" ? writeScreen(s, ui)
@@ -192,7 +189,7 @@
       const gains = (ui.pub.reveal && (s.phase === "reveal" || s.over)) ? ui.pub.reveal.gains : null;
       return h("div", { class: "kit-board sf-board" }, ...body,
         ui.scores({ extra: gains ? (i => (gains[i] ? (gains[i] > 0 ? "+" : "") + gains[i] : "")) : null }),
-        voiceBar(h, s));
+        voiceBar(h));
     },
   });
 })();
