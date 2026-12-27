@@ -116,6 +116,8 @@ TESTS = [
       for g, path in MONKEY_PR],
 
     # ---- long: whole playthroughs (run before a big release, or on the PC overnight) ----
+    Test("court-demo", {"pr"}, node("server/playtest/court_demo.js", "--quick"),
+         "Kangaroo Court's animated How to play: captions match the lines, every scene renders, Listen/chapters/Stop", needs="server", timeout=300),
     Test("court-browsers", {"long"}, node("server/playtest/court_browsers.js", "--cases", "2"),
          "2 browsers + bots play two Kangaroo Court cases", needs="server", timeout=2400),
     Test("senseless-browsers", {"long"}, node("server/playtest/senseless_browsers.js"),

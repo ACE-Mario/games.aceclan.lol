@@ -1,10 +1,13 @@
 // ACE Kangaroo Court room page: the start screen and lobby (how a trial works, who does what), the final scores, and
 // mounting the 3D courtroom (game.js) while a session is on. Rules: server/games/court.py.
 import { pictureOf } from "./sketch.js?v=20261223e";
+import { makeDemo } from "./demo.js?v=20261227demo2";
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let game = null, loading = null;
+// The animated How to play (demo.js): made once and moved into each lobby redraw, so it keeps playing when people join.
+let demo = null;
 
 const ROLES = [
   ["judge", "Judge", "Runs the trial. Rules on objections, nods at good points (+1 to that lawyer), bonks anyone out of line (hold to charge a big one), calls Order! to mute every mic but theirs, then gives the verdict and the sentence."],
@@ -55,6 +58,7 @@ function lobby(s, api) {
         <p>Ridiculous cases, absurd evidence, and one judge with a gavel and no patience. Argue it out, shout Objection!, and let the court decide.</p>
       </div>
     </header>
+    <div class="kc-demo-slot"></div>
     <ol class="kc-how">
       <li><b>All rise.</b> A new case: a defendant, a charge and a few facts. Roles turn round the table each case.</li>
       <li><b>Openings.</b> Prosecution, then defence, tell the court what happened.</li>
@@ -65,7 +69,11 @@ function lobby(s, api) {
     </ol>
     <div class="kc-roles">${ROLES.map(([id, n, t]) => `<article class="r-${id}"><h3>${n}</h3><p>${t}</p></article>`).join("")}</div>
     <p class="kc-musts">Talk with your mic in the game's <b>court voice</b>: everyone in the courtroom hears everyone, gallery included. Everyone gets 3 paper balls a case: a hit stuns someone and mutes their mic for a moment. Bots fill empty seats; their lines pop up over them.</p>`;
+  // The animated How to play, above the steps (the same element every time: see `demo` above)
+  if (!demo) demo = makeDemo();
+  el.querySelector(".kc-demo-slot").replaceWith(demo.el);
   // The spoken How to play (recorded in the Voice Booth): a Listen button above the steps once howto-1 exists.
+  // Listen and the demo's Play both read the same lines, and the demo follows whichever started them.
   AceRoom.listen("court", el.querySelector(".kc-how"));
 }
 
@@ -74,6 +82,7 @@ function render(s, api) {
   document.body.classList.toggle("kc-playing", inGame);
   if (inGame) {
     $("lobbyArt").hidden = true;
+    if (demo) demo.stop();
     $("play").hidden = false;
     if (game) { game.update(s); return; }
     if (!loading) {
