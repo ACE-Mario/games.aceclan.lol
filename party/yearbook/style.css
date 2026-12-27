@@ -1,0 +1,90 @@
+/* Yearbook: this game's own look, on top of shared/site.css + shared/kit.css.
+   Matte game night: surfaces step up for depth, one warm accent (yearbook gold), no glows. */
+.yearbook-page { --yb: #e6b85c; }
+
+/* ---- The prompt ---- */
+.yb-prompt { padding: 22px 24px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 6px; }
+.yb-prompt.last { border-color: color-mix(in srgb, var(--yb) 60%, transparent); }
+.yb-prompt.last .ace-eyebrow { color: var(--yb); }
+.yb-lead { margin: 4px 0 0; color: var(--text-2); font-weight: 600; }
+.yb-prompt h2 { margin: 0 0 8px; font: 700 clamp(1.5rem, 3.6vw, 2.2rem)/1.15 var(--display); }
+
+/* ---- The three picks ---- */
+.yb-step { display: flex; flex-direction: column; gap: 10px; }
+.yb-step h3, .yb-sub { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 1.15rem var(--display); }
+.yb-step h3 small { color: var(--muted); font: 500 .85rem var(--body); }
+.yb-num {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--surface-3); color: var(--yb); font: 700 .95rem var(--display);
+}
+.yb-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.yb-person, .yb-stake {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 52px; text-align: left; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r);
+  font: inherit; box-shadow: var(--edge); transition: background var(--dur-1), border-color var(--dur-1), transform var(--dur-1);
+}
+.yb-person span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.yb-person small { color: var(--muted); font-weight: 500; }
+.yb-person:hover, .yb-stake:hover { background: var(--surface-3); }
+.yb-person:active, .yb-stake:active { transform: translateY(1px); }
+.yb-person.on, .yb-stake.on { border-color: var(--yb); background: color-mix(in srgb, var(--yb) 14%, var(--surface-2)); }
+.yb-stakes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.yb-stake { flex-direction: column; align-items: flex-start; gap: 2px; }
+.yb-stake b { font: 700 1.1rem var(--display); }
+.yb-stake small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.yb-lock { align-self: stretch; min-height: 52px; font-size: 1.05rem; }
+.yb-lock.done { background: color-mix(in srgb, var(--good) 22%, var(--surface-2)); border-color: var(--good); color: var(--text); }
+.yb-sent { margin: 0; color: var(--good); }
+
+/* ---- The reveal ---- */
+.yb-winner { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px; text-align: center; }
+.yb-winner small { color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-size: .75rem; }
+.yb-winner b { font: 700 clamp(2rem, 6vw, 3rem)/1.1 var(--display); color: var(--yb); }
+.yb-winner span { color: var(--text-2); }
+.yb-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.yb-bars li { display: grid; grid-template-columns: minmax(80px, 160px) 1fr 3ch; gap: 12px; align-items: center; }
+.yb-bars .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.yb-bars li.you .who { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.yb-bars .bar { position: relative; height: 34px; border-radius: var(--r); background: var(--surface-2); overflow: hidden; }
+.yb-bars .bar i { position: absolute; inset: 0 auto 0 0; background: var(--surface-3); border-radius: inherit; transform-origin: left; animation: yb-grow .7s var(--ease); }
+.yb-bars li.top .bar i { background: color-mix(in srgb, var(--yb) 40%, var(--surface-3)); }
+.yb-bars .voters { position: relative; display: flex; gap: 3px; align-items: center; height: 100%; padding: 0 6px; }
+.yb-bars b { font: 700 1.3rem var(--display); text-align: right; font-variant-numeric: tabular-nums; }
+@keyframes yb-grow { from { transform: scaleX(0); } to { transform: none; } }
+.yb-bets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.yb-bets li {
+  display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r);
+}
+.yb-bets li.you { border-color: var(--accent); }
+.yb-bets em { color: var(--yb); font-style: normal; font-weight: 700; }
+.yb-bets .gain { font: 700 1.1rem var(--display); font-variant-numeric: tabular-nums; }
+.yb-bets li.hit .gain { color: var(--good); }
+.yb-bets li.miss .gain { color: var(--red); }
+
+/* ---- The yearbook ---- */
+.yb-cover { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 22px 24px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.yb-cover h2 { margin: 0; font: 700 clamp(2rem, 5vw, 2.8rem)/1 var(--display); }
+.yb-cover p { margin: 0 0 6px; }
+.yb-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+/* The pages are paper: the one warm light surface in the game, like a printed yearbook. */
+.yb-page { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: #f3ecdc; color: #211c14; border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.yb-page.you { outline: 2px solid var(--yb); outline-offset: 2px; }
+.yb-page > header { display: flex; align-items: center; gap: 10px; }
+.yb-page .who { display: flex; flex-direction: column; min-width: 0; }
+.yb-page .who b { font: 700 1.3rem/1.1 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yb-page .who small { color: #6b6255; }
+.yb-awards { display: flex; flex-wrap: wrap; gap: 6px; }
+.yb-titles { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.35; }
+.yb-titles small { color: #6b6255; font-weight: 600; }
+.yb-titles .muted, .yb-none { color: #7a7062; }
+.yb-none { margin: 0; font-style: italic; }
+.yb-awardlist ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); }
+.yb-awardlist b { color: var(--yb); }
+
+@media (max-width: 560px) {
+  .yb-prompt, .yb-cover { padding: 16px; }
+  .yb-people { grid-template-columns: repeat(2, 1fr); }
+  .yb-bars li { grid-template-columns: 80px 1fr 3ch; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .yb-bars .bar i { animation: none; } }
