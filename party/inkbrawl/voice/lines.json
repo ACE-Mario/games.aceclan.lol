@@ -1,0 +1,447 @@
+[
+ {
+  "id": "howto_1",
+  "text": "Welcome to Ink Brawl. Tonight, you don't fight. Your drawings do.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_2",
+  "text": "First, everyone gets a secret prompt on their own screen. Something like: a fighter made entirely of leftovers. You draw that fighter, and you give it a name.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_3",
+  "text": "Don't worry if you can't draw. Nobody can. A stick figure with a strong name has won this thing before.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_4",
+  "text": "Next, your fighter gets handed to somebody else. They only see your drawing and its name, and they write its finishing move. So every fighter is a team effort, whether you like it or not.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_5",
+  "text": "Then the fighters go into a knockout bracket. Two at a time, they step into the ring, and you get a question. Who wins a fight in a lift? Who would survive a zombie outbreak longer?",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_6",
+  "text": "Everyone who didn't draw one of the two fighters votes. If your fighter is in the ring, you just sit back and watch.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_7",
+  "text": "Every vote is a hundred points to the artist, and fifty to whoever wrote the finishing move. Winning a duel is another two hundred. Draw the champion, and that's five hundred more.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_8",
+  "text": "And watch out for grudges. When your fighter gets knocked out, you write a weakness for the one that beat it. Everyone sees it in the next fight. If that fighter loses, you get two hundred and fifty points for revenge.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_9",
+  "text": "Most points when the champion is crowned wins the night. Grab your pen. Let's brawl.",
+  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "lobby_1",
+  "text": "Fighters, find your seats. The ring is warming up.",
+  "context": "In the lobby while people are joining, before the game starts. Hype, short."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Waiting on a few more challengers. Stretch those drawing fingers.",
+  "context": "In the lobby while people are joining, before the game starts. Hype, short."
+ },
+ {
+  "id": "lobby_3",
+  "text": "The crowd is filing in. As soon as the leader is ready, we start.",
+  "context": "In the lobby while people are joining, before the game starts. Hype, short."
+ },
+ {
+  "id": "lobby_4",
+  "text": "Pens ready? Good. Nobody gets hurt. Except the drawings.",
+  "context": "In the lobby while people are joining, before the game starts. Hype, short."
+ },
+ {
+  "id": "draw_start_1",
+  "text": "Check your screen for your secret prompt. Draw me a fighter!",
+  "context": "The draw phase starts (first fighter). Everyone looks at their secret prompt and starts drawing."
+ },
+ {
+  "id": "draw_start_2",
+  "text": "Pens out. You've got your prompt. Make it a fighter worth cheering for.",
+  "context": "The draw phase starts (first fighter). Everyone looks at their secret prompt and starts drawing."
+ },
+ {
+  "id": "draw_start_3",
+  "text": "It's drawing time. Remember, a great name can save a terrible drawing.",
+  "context": "The draw phase starts (first fighter). Everyone looks at their secret prompt and starts drawing."
+ },
+ {
+  "id": "draw_start_4",
+  "text": "Draw your fighter! Big arms, bigger attitude.",
+  "context": "The draw phase starts (first fighter). Everyone looks at their secret prompt and starts drawing."
+ },
+ {
+  "id": "draw_start_5",
+  "text": "Your prompt is on your screen. Don't show anybody. Just draw.",
+  "context": "The draw phase starts (first fighter). Everyone looks at their secret prompt and starts drawing."
+ },
+ {
+  "id": "draw_again_1",
+  "text": "One fighter isn't enough. Here's a new prompt. Draw me another!",
+  "context": "The second draw round starts (only in small games where everyone draws two fighters)."
+ },
+ {
+  "id": "draw_again_2",
+  "text": "Round two of drawing. Your first fighter needs a training partner.",
+  "context": "The second draw round starts (only in small games where everyone draws two fighters)."
+ },
+ {
+  "id": "draw_again_3",
+  "text": "New prompt, new fighter. Make this one even tougher.",
+  "context": "The second draw round starts (only in small games where everyone draws two fighters)."
+ },
+ {
+  "id": "draw_hurry_1",
+  "text": "Ten seconds! Give it a name if you haven't!",
+  "context": "About ten seconds left to finish a drawing."
+ },
+ {
+  "id": "draw_hurry_2",
+  "text": "Wrap it up, artists. Ten seconds to go.",
+  "context": "About ten seconds left to finish a drawing."
+ },
+ {
+  "id": "draw_hurry_3",
+  "text": "Last few seconds! Whatever's on the page is going in the ring.",
+  "context": "About ten seconds left to finish a drawing."
+ },
+ {
+  "id": "draw_done_1",
+  "text": "Pens down! The fighters are ready.",
+  "context": "Everyone has handed in their drawing (or the clock ran out)."
+ },
+ {
+  "id": "draw_done_2",
+  "text": "And that's time. Some of these fighters have seen things.",
+  "context": "Everyone has handed in their drawing (or the clock ran out)."
+ },
+ {
+  "id": "draw_done_3",
+  "text": "Drawings are in. Let's see what you've made.",
+  "context": "Everyone has handed in their drawing (or the clock ran out)."
+ },
+ {
+  "id": "name_start_1",
+  "text": "Now you've got somebody else's fighter. Give it a finishing move.",
+  "context": "The name phase starts: everyone now sees someone else's fighter and writes its finishing move."
+ },
+ {
+  "id": "name_start_2",
+  "text": "Look at the fighter on your screen. What's the move that ends a fight? Write it.",
+  "context": "The name phase starts: everyone now sees someone else's fighter and writes its finishing move."
+ },
+ {
+  "id": "name_start_3",
+  "text": "Time to name the finishing moves. Make the artist proud. Or make them regret it.",
+  "context": "The name phase starts: everyone now sees someone else's fighter and writes its finishing move."
+ },
+ {
+  "id": "name_start_4",
+  "text": "Somebody drew this. You decide how it wins. Write the finishing move.",
+  "context": "The name phase starts: everyone now sees someone else's fighter and writes its finishing move."
+ },
+ {
+  "id": "name_hurry_1",
+  "text": "Ten seconds to name that move!",
+  "context": "About ten seconds left to write a finishing move."
+ },
+ {
+  "id": "name_hurry_2",
+  "text": "Hurry up! If you don't write one, I'll write it for you, and you won't like it.",
+  "context": "About ten seconds left to write a finishing move."
+ },
+ {
+  "id": "bracket_1",
+  "text": "The bracket is set. Let the brawl begin!",
+  "context": "The bracket is drawn, right before the very first duel."
+ },
+ {
+  "id": "bracket_2",
+  "text": "Ladies, gentlemen, and doodles. Welcome to the ring.",
+  "context": "The bracket is drawn, right before the very first duel."
+ },
+ {
+  "id": "bracket_3",
+  "text": "Every fighter's got a name, every fighter's got a move. Let's see who's got what it takes.",
+  "context": "The bracket is drawn, right before the very first duel."
+ },
+ {
+  "id": "duel_1",
+  "text": "In this corner... and in that corner... Let's get ready to brawl!",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_2",
+  "text": "Two fighters step into the ring. Only one walks out.",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_3",
+  "text": "Next up, a fight nobody asked for. Read the question, cast your vote.",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_4",
+  "text": "Here's our next duel. Look at them. Look at the move. Vote!",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_5",
+  "text": "Fighters, face each other. Crowd, do your thing.",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_6",
+  "text": "Our next match up is going to be a close one. Or not. You decide.",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_7",
+  "text": "Ding ding! Another duel. Who's taking this one?",
+  "context": "A normal duel starts. Two fighters on screen with a question. Read before the question appears on screen."
+ },
+ {
+  "id": "duel_grudge_1",
+  "text": "Careful now. One of these fighters has a weakness, and somebody in this room wants revenge.",
+  "context": "A duel starts where one of the fighters has a weakness written by someone it knocked out."
+ },
+ {
+  "id": "duel_grudge_2",
+  "text": "There's a grudge in the ring tonight. Read that weakness carefully.",
+  "context": "A duel starts where one of the fighters has a weakness written by someone it knocked out."
+ },
+ {
+  "id": "duel_grudge_3",
+  "text": "Somebody's been waiting for this one. A grudge match!",
+  "context": "A duel starts where one of the fighters has a weakness written by someone it knocked out."
+ },
+ {
+  "id": "semi_1",
+  "text": "We're in the semi-finals. This is where legends are made.",
+  "context": "A semi-final starts (the round before the final)."
+ },
+ {
+  "id": "semi_2",
+  "text": "Semi-final time. Win here and you're in the big one.",
+  "context": "A semi-final starts (the round before the final)."
+ },
+ {
+  "id": "final_1",
+  "text": "This is it. The grand final. Two fighters, one belt.",
+  "context": "The grand final starts. Big moment."
+ },
+ {
+  "id": "final_2",
+  "text": "Everything comes down to this. Welcome to the final!",
+  "context": "The grand final starts. Big moment."
+ },
+ {
+  "id": "final_3",
+  "text": "It's the main event. Whoever wins this is the champion of the night.",
+  "context": "The grand final starts. Big moment."
+ },
+ {
+  "id": "vote_hurry_1",
+  "text": "Five seconds! Get your votes in!",
+  "context": "About five seconds left to vote."
+ },
+ {
+  "id": "vote_hurry_2",
+  "text": "Last call for votes!",
+  "context": "About five seconds left to vote."
+ },
+ {
+  "id": "vote_hurry_3",
+  "text": "Votes closing. Hurry!",
+  "context": "About five seconds left to vote."
+ },
+ {
+  "id": "sit_out_1",
+  "text": "That's your fighter in there. Sit back, and hope they like it.",
+  "context": "Plays only for a player whose own fighter is in the current duel (they can't vote)."
+ },
+ {
+  "id": "sit_out_2",
+  "text": "You can't vote on this one. Just look confident.",
+  "context": "Plays only for a player whose own fighter is in the current duel (they can't vote)."
+ },
+ {
+  "id": "win_1",
+  "text": "And the winner is... on your screen now!",
+  "context": "A normal duel result: one fighter wins on votes."
+ },
+ {
+  "id": "win_2",
+  "text": "That's a knockout!",
+  "context": "A normal duel result: one fighter wins on votes."
+ },
+ {
+  "id": "win_3",
+  "text": "What a fight! The crowd has spoken.",
+  "context": "A normal duel result: one fighter wins on votes."
+ },
+ {
+  "id": "win_4",
+  "text": "Down goes the loser! We have a winner.",
+  "context": "A normal duel result: one fighter wins on votes."
+ },
+ {
+  "id": "win_5",
+  "text": "Clean victory. Next!",
+  "context": "A normal duel result: one fighter wins on votes."
+ },
+ {
+  "id": "landslide_1",
+  "text": "Every single vote! That's a flawless victory!",
+  "context": "A duel where the winner got every single vote."
+ },
+ {
+  "id": "landslide_2",
+  "text": "A total wipeout. Not one vote for the other side.",
+  "context": "A duel where the winner got every single vote."
+ },
+ {
+  "id": "landslide_3",
+  "text": "That wasn't a fight. That was a lesson.",
+  "context": "A duel where the winner got every single vote."
+ },
+ {
+  "id": "close_1",
+  "text": "By a single vote! That one was close.",
+  "context": "A duel won by just one vote."
+ },
+ {
+  "id": "close_2",
+  "text": "Oof, that was tight. One vote in it.",
+  "context": "A duel won by just one vote."
+ },
+ {
+  "id": "close_3",
+  "text": "Squeaked through by one! Breathe, everybody.",
+  "context": "A duel won by just one vote."
+ },
+ {
+  "id": "tie_cheers_1",
+  "text": "It's a tie! But the crowd has picked a winner.",
+  "context": "A tied vote decided by the watchers' cheers."
+ },
+ {
+  "id": "tie_cheers_2",
+  "text": "Dead even on votes. The cheers from the crowd break it!",
+  "context": "A tied vote decided by the watchers' cheers."
+ },
+ {
+  "id": "tie_coin_1",
+  "text": "A perfect tie! There's only one fair way to settle this. The coin!",
+  "context": "A tied vote decided by a coin toss."
+ },
+ {
+  "id": "tie_coin_2",
+  "text": "Even votes, no cheers. The coin decides. Sorry, fighters.",
+  "context": "A tied vote decided by a coin toss."
+ },
+ {
+  "id": "grudge_paid_1",
+  "text": "Revenge is sweet! That grudge just paid off.",
+  "context": "A fighter that had a weakness just lost, so the grudge writer gets revenge points."
+ },
+ {
+  "id": "grudge_paid_2",
+  "text": "Told you that weakness would come back to bite them.",
+  "context": "A fighter that had a weakness just lost, so the grudge writer gets revenge points."
+ },
+ {
+  "id": "grudge_paid_3",
+  "text": "The grudge is settled. Two hundred and fifty points for revenge!",
+  "context": "A fighter that had a weakness just lost, so the grudge writer gets revenge points."
+ },
+ {
+  "id": "grudge_start_1",
+  "text": "Grudge time! If your fighter got knocked out, write a weakness for the one that beat it.",
+  "context": "Between bracket rounds: players whose fighters were knocked out now write a weakness for the fighter that beat them."
+ },
+ {
+  "id": "grudge_start_2",
+  "text": "Losers, this is your moment. Write a weakness. Make it hurt.",
+  "context": "Between bracket rounds: players whose fighters were knocked out now write a weakness for the fighter that beat them."
+ },
+ {
+  "id": "grudge_start_3",
+  "text": "Time for revenge. Give the winner a weakness, and everyone will see it in the next fight.",
+  "context": "Between bracket rounds: players whose fighters were knocked out now write a weakness for the fighter that beat them."
+ },
+ {
+  "id": "grudge_wait_1",
+  "text": "Your fighter's still standing. Relax while the losers plot their revenge.",
+  "context": "Plays for players with no grudge to write (their fighters are still in), while the others write."
+ },
+ {
+  "id": "grudge_wait_2",
+  "text": "Nothing to write. Just enjoy the peace while it lasts.",
+  "context": "Plays for players with no grudge to write (their fighters are still in), while the others write."
+ },
+ {
+  "id": "round_next_1",
+  "text": "On to the next round. The fighters are getting tired.",
+  "context": "A new bracket round starts (after the grudges, before the next duel)."
+ },
+ {
+  "id": "round_next_2",
+  "text": "Fewer fighters, bigger stakes. Next round!",
+  "context": "A new bracket round starts (after the grudges, before the next duel)."
+ },
+ {
+  "id": "round_next_3",
+  "text": "Round complete. Who's still standing?",
+  "context": "A new bracket round starts (after the grudges, before the next duel)."
+ },
+ {
+  "id": "champion_1",
+  "text": "We have a champion! Raise that drawing high!",
+  "context": "The champion is crowned at the end of the final."
+ },
+ {
+  "id": "champion_2",
+  "text": "There it is. The undisputed, undefeated, slightly badly drawn champion of the night!",
+  "context": "The champion is crowned at the end of the final."
+ },
+ {
+  "id": "champion_3",
+  "text": "Give it up for your champion! That's going on the fridge.",
+  "context": "The champion is crowned at the end of the final."
+ },
+ {
+  "id": "end_1",
+  "text": "Thanks for brawling. Check the scores to see who really won the night.",
+  "context": "The very end, after the champion. The final scores are on screen."
+ },
+ {
+  "id": "end_2",
+  "text": "That's all for tonight. Same ring, next time.",
+  "context": "The very end, after the champion. The final scores are on screen."
+ },
+ {
+  "id": "end_3",
+  "text": "Pens down, fighters. What a night.",
+  "context": "The very end, after the champion. The final scores are on screen."
+ },
+ {
+  "id": "house_1",
+  "text": "Some of you ran out of time, so I helped. You're welcome.",
+  "context": "A fighter or move was left blank, so the house filled it in. Short aside, can play during the bracket intro."
+ }
+]
