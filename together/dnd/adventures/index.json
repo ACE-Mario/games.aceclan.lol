@@ -1,0 +1,80 @@
+{
+ "adventures": [
+  {
+   "id": "hush-of-thornbury",
+   "name": "The Hush of Thornbury",
+   "file": "hush-of-thornbury.json",
+   "kind": "Quiet folk horror",
+   "level": "Level 1 to 2",
+   "players": "3 to 5 players",
+   "length": "One or two sessions",
+   "blurb": "In Thornbury nobody can speak above a whisper. The dawn bell cracked three days ago, and since then something on Hush Hill has been taking the village's voice, a little more every night. Play it whispering. Investigation, sleepwalkers, a haunted wood and a barrow, and an ending the players have to earn.",
+   "maps": 3,
+   "preview": {
+    "cols": 48,
+    "rows": 34,
+    "tiles": "ggggggggggggggggggggggggddggggggggssggggggggggggggggggggggggggggggggggggddggggggggssggggggggggggggggggggggggggggggggggggddggggggggssggggggggggggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwgggssggggggggggggggggwffffffffffwfffwoooooooooowgggssggggggggggggggggwffffffffffwfffwoooooooooowgggssggggggggggggggggwffffffffffwfffwoooooooooowgggssggggggggggggggggwffffffffffwwDwwoooooooooowgggssggggggggggggggggwffffffffffwgggwoooooooooowgggssggggggggggggggggwffffffffffwgggwoooooooooowgggssggggggggggggggggwffffffffffwgggwoooooooooowgggssggggggggggggggggwffffffffffwgggwwwwwDwwwwwwgggssgwwwwwwwwwggggggwwwwwDwwwwwwggggggggddggggggggssgwooooooowgggggddddddddddddddgggggggggggggggggssgwooooooowgggggddddddddddddddgggggggggggggggggssgwooooooowgggggddddddddddddddgggggggggggggggggssgwooooooowgggggddddddddddddddgggggggggggggggggssgwooooooowggddddddddddddddddddddgggggggggdddddoodDooooooowddddddddddddddddddddddgggggggggdddddoodwooooooowddgggddddddddddddddgggggggggggggggggssgwooooooowgggggddddddddddddddgggggggggggggggggssgwwwwwwwwwggggggggggggggggggggggggggggggggggggssgggggggggggggggggggggggggggggggwwwwDwwwwggggggssgggggggggggggggggwwwwDwwwwgggggwdddddddwggggggssgggggggggggggggggwooooooowgggggwdddddddwggggggssgggggggggggggggggwooooooowgggggwdddddddwggggggssgggggggggggggggggwooooooowgggggwdddddddwwwDwwwssgggggggggggggggggwooooooowgggggwdddddddwooooowssgggggggggggggggggwooooooowgggggwwwwwwwwwooooowssgggggggggggggggggwwwwwwwwwgggggggggggggwooooowssgggggggggggggggggggggggggggggggggggggggwooooowssgggggggggggggggggggggggggggggggggggggggwwwwwwwssggggggggggggggggggggggggggggggggggggggggggggggssggggggggggggggggggggggggggggggggggggggggggggggssgggggggggggg"
+   },
+   "kb": 50,
+   "guide": "hush-of-thornbury-guide.docx",
+   "handouts": "hush-of-thornbury-handouts.docx"
+  },
+  {
+   "id": "hollow-deep",
+   "name": "The Hollow Deep",
+   "file": "hollow-deep.json",
+   "kind": "Dungeon crawl",
+   "level": "Level 1 to 5",
+   "players": "3 to 5 players",
+   "length": "About 10 sessions",
+   "blurb": "A big dungeon to just play D&D in, with very little story: a camp on a bare hill and five floors underneath, each tougher than the last. Goblins, a drowned crypt, glowing caves and spiders, a dwarven forge, and the Hollow King's vault. 44 rooms, 5 bosses, about 40 treasures.",
+   "maps": 6,
+   "preview": {
+    "cols": 56,
+    "rows": 40,
+    "tiles": "..................................................................................................................wwwwwwwww.....wwwwwwwww.....wwwwwwwwwwwwww...wwwwwwww...wfffffffw.....wfffffffw.....wffffffffffffw...wffffffw...wfffffffw.....wfffffffw.....wffffffffffffw...wffffffw...wfffffffffffffDfffffffffffffDffffffffffffw...wffffffw...wfffffffw.....wfffffffw.....wffffffffffffffffDffffffw...wfffffffw.....wfffffffw.....wffffffffffffw...wffffffw...wfffffffw.....wwwwDwwww.....wffffffffffffw...wffffffw...wwwwfwwww.........f.........wffffffffffffw...wwwwwwww.......f.............f.........wffffffffffffw..................f.............f.........wffffffffffffw..................f.........wwwwfwwwww....wwwwwwfwwwwwww..............wwwwDwwwww....wffffffffw..........f.....................wffffffffw....wffffffffw..........f.....................wffffffffw....wffffffffw....wwwwwwDwww..................wffffffffw....wffffffffw....wffffffffwwwwwww............wffffffffw....wffffffffw....wffffffffwfffffw............wffffffffDf...wffffffffw....wffffffffSfffffw............wffffffffwf...wwwwfwwwww....wffffffffwfffffw............wffffffffwf.......f.........wffffffffwfffffw............wwwwwwwwwwf.......f.........wffffffffwwwwwww......................f.......f.........wwwwwwwwww............................f.......f...............................................f.wwwwwwDwwwwwwwwwwwww..................................f.wffffffffffffffffffw..................................f.wffffffffffffffffffw..................................f.wffffffffffffffffffw......wwwwwwwwwwww................f.wffffffffffffffffffw......wffffffffffw................f.wffffffffffffffffffw......wffffffffffw................ffDffffffffffffffffffw......wffffffffffw..................wfffffffffffffffffffffffffDffffffffffw..................wffffffffffffffffffw......wffffffffffw..................wffffffffffffffffffw......wffffffffffw..................wffffffffffffffffffw......wffffffffffw..................wffffffffffffffffffw......wwwwwwwwwwww..................wwwwwwwwwwwwwwwwwwww.............................................................................................................................................................................................."
+   },
+   "kb": 149,
+   "guide": "hollow-deep-guide.docx",
+   "handouts": "hollow-deep-handouts.docx"
+  },
+  {
+   "id": "gilded-goose",
+   "name": "Murder at the Gilded Goose",
+   "file": "gilded-goose.json",
+   "kind": "Murder mystery",
+   "level": "Level 2",
+   "players": "3 to 5 players",
+   "length": "One session (about 4 hours)",
+   "blurb": "A blizzard has shut the pass, and the Gilded Goose is full: a priestess, a soldier, a bard, a merchant and his niece. Then the merchant is found dead in his locked room, and the killer is still in the house. Find them before the snow clears at dawn. Lots of talking, clues and suspects, one fight with wolves, and a twist.",
+   "maps": 3,
+   "preview": {
+    "cols": 42,
+    "rows": 28,
+    "tiles": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffwwwwwwwwwwwwwwwwwwwwwwwwwwffffffffffffffffwoooooooooooooowfffffffffwfffwwwwwwwwwffffwoooooooooooooowfffffffffwfffwdddddddwffffwoooooooooooooowfffffffffDfffwdddddddwffffwooooooooooooooDfffffffffwdddwdddddddwffffwoooooooooooooowfffffffffwfffwdddddddwffffwoooooooooooooowfffffffffwfffwdddddddwffffwoooooooooooooowwwwwwwwwwwfffDdddddddwffffwoooooooooooooowooooooooowfffwdddddddwffffwoooooooooooooowooooooooowfffwdddddddwffffwwwwwwwDwwwwwwwwooooooooowfffwdddddddwffffwooooooooooooooDooooooooowfffwdddddddwffffwoooooooooooooowwwwwwwwwwwfffwwwwwwwwwffffwoooooooooooooowooooooooowffffffffffffffffwoooooooooooooowooooooooowffffffffffffffffwooooooooooooooDooooooooowffffffffffffffffwoooooooooooooowooooooooowfffwwwDwwwffffffwwwwwwwDwwwwwwwwwwwwwwwwwwfffwdddddwfffffffffffffdfffffffffffffffffffffwdddddwfffffffffffffdfffffffffffffffffffffwdddddwfffffffffffffdfffffffffffffffffffffwdddddwfffffffffffffdfffffffffffffffffffffwwwwwwwfffffffffffffdfffffffffffffffffffffffffffffffffffffffffdfffffffffffffffffffffffffffffffffffffffffdfffffffffffffffffffffffffffffffffffffffffdffffffffffffffffffffffffffffffff"
+   },
+   "kb": 35,
+   "guide": "gilded-goose-guide.docx",
+   "handouts": "gilded-goose-handouts.docx"
+  },
+  {
+   "id": "masquerade-vell-house",
+   "name": "The Masquerade at Vell House",
+   "file": "masquerade-vell-house.json",
+   "kind": "Heist",
+   "level": "Level 3",
+   "players": "3 to 5 players",
+   "length": "One long session or two short ones",
+   "blurb": "A grieving widow wants her late husband's music box back from a collector's vault, and the collector is throwing a masked ball tonight. Masks, invitations, a guest list, guards, clockwork hounds and a vault with a musical lock. Sneak, charm, bribe or fight your way in. Then find out who you're really working for.",
+   "maps": 3,
+   "preview": {
+    "cols": 46,
+    "rows": 34,
+    "tiles": "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggggggggggwooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowoooooooooDffffffffffwggggggggggggDooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowooooooooowwwwwDwwwwwwggggggggggggwooooooooooowwwwwDwwwwwffffffffffwggggggggggggwoooooooooooDooooooooowffffffffffwggggggggggggwwwwwwwwwwwwwooooooooowffffffffffwggggggggggggwooooooooooowooooooooowffffffffffwggggggggggggwooooooooooowooooooooowwwwwDwwwwwwggggggggggggwooooooooooowooooooooowfffffwffffwggggggggggggwoooooooooooDoooooooooDfffffDffffwggggggggggggwooooooooooowooooooooowfffffwffffwggggggggggggwooooooooooowooooooooowfffffwffffwggggggggggggwwwwwwDwwwwwwwwwwDwwwwwwwwwwwwwwwwgggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggddddddddddggggggggggggggggggggggggggggggggggggddddddddddggggggggggggggggggggggggggggggggggggddddddddddggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggggggggggggggggggggggggggddggggggggggggggggggggg"
+   },
+   "kb": 43,
+   "guide": "masquerade-vell-house-guide.docx",
+   "handouts": "masquerade-vell-house-handouts.docx"
+  }
+ ]
+}
