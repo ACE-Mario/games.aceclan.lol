@@ -111,6 +111,16 @@ Casino.register("craps", {
 
     const dice = [...table.querySelectorAll(".cr-dice-box .die")];
     let rolledAt = -1, resultFor = -1, last = null;
+    // Dec 27: what the stickman calls when the dice land (lines in ../voice/lines.json, silent until recorded).
+    // Come-out: 7 or 11 win, 2 / 3 / 12 are craps, anything else sets the point. With a point on: 7 is a seven-out,
+    // the point is a winner, anything else is just called.
+    function stickCall(total, point) {
+      if (point) return total === 7 ? "cr-seven-out" : total === point ? "cr-point-hit" : "cr-" + total;
+      if (total === 7 || total === 11) return "cr-natural-" + total;
+      if (total === 2 || total === 3 || total === 12) return "cr-craps-" + total;
+      return "cr-point-" + total;
+    }
+
     function render(s, prev) {
       last = s;
       const mine = s.mine || {}, room = s.oddsRoom || {}, fixed = new Set(s.fixed || []);
@@ -161,10 +171,12 @@ Casino.register("craps", {
         ctx.FX.sound("roll");
         table.querySelector(".cr-total").textContent = "";
         const land = Math.max(400, (s.left - 0.4) * 1000);
+        const pointBefore = prev ? prev.point : null;     // the point as it stood when the dice left the hand
         setTimeout(() => {
           dice.forEach((d, i) => { d.classList.remove("rolling"); d.dataset.n = s.dice[i]; void d.offsetWidth; d.classList.add("land"); });
           table.querySelector(".cr-total").textContent = s.dice[0] + s.dice[1];
           ctx.FX.sound("flick");
+          if (window.AceTableVoice) AceTableVoice.say(stickCall(s.dice[0] + s.dice[1], pointBefore), { now: true });   // Dec 27
         }, land);
       } else if (s.phase !== "roll" && s.dice) {
         dice.forEach((d, i) => { d.classList.remove("rolling"); d.dataset.n = s.dice[i]; });

@@ -91,6 +91,12 @@
     const n = s.seats.length;
     const playing = s.started && s.hand !== undefined;
     const myTurn = api.inGame && s.mySeat != null && s.turn === s.mySeat && s.phase !== "between";
+    if (window.AceTableVoice) {                       // Dec 27: the host's recorded lines (silent until recorded)
+      AceTableVoice.cue("hand", playing ? s.handNo : "-", playing ? "new-hand" : null);
+      AceTableVoice.cue("myturn", myTurn && !s.over ? "me" : "-", myTurn ? "your-turn" : null);   // fires as the turn comes to you
+      AceTableVoice.cue("between", s.phase === "between" && !s.over ? "b:" + s.handNo : "-", s.phase === "between" && !s.over ? "hand-over" : null);
+      AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? (s.mySide != null && (s.sides[s.mySide] || []).includes(s.winner) ? "you-win" : "game-over") : null);
+    }
 
     // Reset picks when a new hand is dealt or the hand changes under us.
     const key = s.handNo + ":" + (s.hand || []).join(",");
@@ -368,6 +374,7 @@
       if (from && top) AceFX.fly(from, top, { sound: "flick", spin: 25, duration: 480 });
     } else if ((p.pileSize || 0) > 1 && !s.pileSize) {
       AceFX.sound("chime");                      // someone took the pile
+      if (window.AceTableVoice) AceTableVoice.say("pile-taken");
     }
     const before = new Set([...(p.melds || []).flat().flatMap(m => m.cards), ...(p.red3 || []).flat()]);
     // New meld cards fly in from whoever laid them down: your hand, or their seat.
@@ -385,6 +392,7 @@
       const natural = (s.melds[sd] || []).some(mm => mm.cards.length >= 7 && !mm.cards.some(isWild)
         && !(p.melds[sd] || []).some(pm => pm.rank === mm.rank && pm.cards.length >= 7));
       setTimeout(() => AceFX.sound(natural ? "win" : "ding"), 380);
+      if (window.AceTableVoice) AceTableVoice.say(natural ? "natural-canasta" : "mixed-canasta");
       const order = s.sides.map((_, k) => k);         // the same order render() draws the sides in
       if (s.mySide != null) order.sort((a, b) => (a === s.mySide ? -1 : b === s.mySide ? 1 : 0));
       const head = document.querySelectorAll("#sides .side .side-head")[order.indexOf(sd)];
