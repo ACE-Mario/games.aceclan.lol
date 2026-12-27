@@ -332,6 +332,7 @@
       play({ create: name });
     });
     $("campSearch").addEventListener("input", renderList);
+    if (!EMBED) initShelf();                      // the 3D table frame never shows the start screen
     const s = cleanSlug(new URLSearchParams(location.search).get("c"));
     if (EMBED && s && window.io) {
       if (!AceLive.name()) AceLive.setName("Adventurer");
@@ -417,13 +418,84 @@
       if (!needName()) return;
       const f = await readCampFile();
       if (!f) return;
-      const slugOf = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-      const taken = new Set(camps.map(c => c.slug));
-      let name = $("campName").value.trim() || f.name || "Imported campaign";
-      for (let i = 2, base = name.slice(0, 34); taken.has(slugOf(name)) && i < 100; i++) name = `${base} ${i}`;
       pendingImport = f.text;
-      play({ create: name });
+      play({ create: freeName($("campName").value.trim() || f.name || "Imported campaign") });
     });
+  }
+  // A campaign name whose link isn't taken yet: "The Hollow Deep", then "The Hollow Deep 2", "The Hollow Deep 3"...
+  function freeName(name) {
+    const slugOf = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    const taken = new Set(camps.map(c => c.slug));
+    for (let i = 2, base = name.slice(0, 34); taken.has(slugOf(name)) && i < 100; i++) name = `${base} ${i}`;
+    return name;
+  }
+
+  // ---- Ready-made adventures: a shelf of campaign files that ship with the site ----------------
+  // adventures/index.json is made by adventures/make_index.py. Start = make a new campaign and load the file into it,
+  // the same way "Start from a campaign file" does (pendingImport is sent once the new campaign says we're its DM).
+  let shelf = [];
+  async function initShelf() {
+    try {
+      const r = await fetch("adventures/index.json", { cache: "no-cache" });
+      shelf = (await r.json()).adventures || [];
+    } catch { shelf = []; }                       // no list (offline copy, old deploy): the section just stays hidden
+    const list = $("shelfList");
+    list.innerHTML = "";
+    for (const a of shelf) {
+      const li = document.createElement("li");
+      li.className = "shelf-card";
+      const facts = [a.kind, a.level, a.players, a.length].filter(Boolean).map(esc).join(" · ");
+      li.innerHTML = `<canvas class="shelf-map" width="480" height="300" aria-hidden="true"></canvas>
+        <div class="shelf-info">
+          <h3>${esc(a.name)}</h3>
+          <p class="shelf-facts">${facts}</p>
+          <p class="shelf-blurb">${esc(a.blurb)}</p>
+          <div class="shelf-btns">
+            <button type="button" class="btn primary small-btn" data-start>Start</button>
+            ${a.guide ? `<a class="btn small-btn" href="adventures/${esc(a.guide)}" download>DM guide</a>` : ""}
+            ${a.handouts ? `<a class="btn small-btn" href="adventures/${esc(a.handouts)}" download>Handouts</a>` : ""}
+          </div>
+        </div>`;
+      drawShelfMap(li.querySelector("canvas"), a.preview);
+      li.querySelector("[data-start]").addEventListener("click", e => startAdventure(a, e.currentTarget));
+      list.append(li);
+    }
+    $("shelf").hidden = !shelf.length;
+  }
+  // The card's picture: the adventure's map drawn square by square in the map maker's colours (no image files needed).
+  function drawShelfMap(cv, p) {
+    if (!p || !p.tiles || p.tiles.length !== p.cols * p.rows) return;
+    const g = cv.getContext("2d"), cell = Math.min(cv.width / p.cols, cv.height / p.rows);
+    const ox = (cv.width - cell * p.cols) / 2, oy = (cv.height - cell * p.rows) / 2;
+    g.fillStyle = "#14110e";                      // rock / outside the map
+    g.fillRect(0, 0, cv.width, cv.height);
+    for (let y = 0; y < p.rows; y++) {
+      for (let x = 0; x < p.cols; x++) {
+        const t = p.tiles[y * p.cols + x];
+        if (t === ".") continue;
+        g.fillStyle = t === "w" || t === "h" || t === "H" ? "#4a433b" : t === "D" || t === "S" ? "#a0662c" : tileColour(t);
+        g.fillRect(ox + x * cell, oy + y * cell, Math.ceil(cell), Math.ceil(cell));
+      }
+    }
+  }
+  async function startAdventure(a, btn) {
+    if (!serverUp) return startError("The game server is off right now, so adventures can't be started.");
+    if (!needName()) return;
+    btn.disabled = true;
+    const was = btn.textContent;
+    btn.textContent = "Loading…";
+    try {
+      const r = await fetch("adventures/" + a.file, { cache: "no-cache" });
+      const text = await r.text(), j = JSON.parse(text);
+      if (!r.ok || j.ace_tabletop !== 1 || !j.campaign) throw new Error("not a campaign file");
+      pendingImport = text;
+      play({ create: freeName(a.name) });
+    } catch {
+      startError(`Couldn't load "${a.name}". Try again in a moment.`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = was;
+    }
   }
 
   // ---- Connection ----------------------------------------------------------------------------
