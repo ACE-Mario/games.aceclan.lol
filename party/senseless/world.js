@@ -10,7 +10,7 @@
 import * as THREE from "../../shared/vendor/three-ace.min.js";
 import { surfaces } from "./textures.js?v=20261224a";
 import { makeBaker, withBake, bakeUniforms, LAMP_Y } from "./bake.js?v=20261224a";
-import { buildThing } from "./props.js?v=20261224p";
+import { buildThing } from "./props.js?v=20261227a";
 import { decorate } from "./decor.js?v=20261224p";
 
 export const CELL = 2, WALL_H = 3;

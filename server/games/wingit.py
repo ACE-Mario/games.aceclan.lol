@@ -8,8 +8,9 @@ scores from the meter and the assistant gets half of that. At the end everyone h
 (or twice).
 
 Every talk has the same 8 slides (DECK): the intro (the title), then text, photo, text, photo, text, photo,
-and a closing slide. A text slot offers two lines and a chart, a photo slot three photos, the closing slot
-three closing lines. There's no clock on a talk: it ends when the presenter moves on from the closing slide.
+and a closing slide. A text slot offers a line and a second line, a chart or a quote; a photo slot two photos, the
+closing slot two closing lines. Two room options change the deck: "Long talks" (DECK_LONG, 12 slides) and
+"Plot twist", which turns the text slot nearest the middle into a twist slide that changes what the talk is about. There's no clock on a talk: it ends when the presenter moves on from the closing slide.
 
     ready   a few seconds before the game
     prep    everyone fills the blank in three talk-title templates ("Why I Will Never Again ___")
@@ -41,6 +42,9 @@ READY_SECONDS = 5
 PICK_SECONDS = 20
 REVIEW_SECONDS = 12
 DECK = ("title", "line", "photo", "line", "photo", "line", "photo", "close")   # every talk: intro .. closing
+# "Long talks" option: two more text + photo pairs before the closing slide
+DECK_LONG = ("title", "line", "photo", "line", "photo", "line", "photo", "line", "photo", "line", "photo", "close")
+TEXT_EXTRAS = ("line", "chart", "quote")   # a text slot offers a line plus one of these
 CHOICES = 2                   # the assistant picks each next slide from this many
 TITLE_CHOICES = 3             # the presenter picks their talk from this many titles
 # The crowd meter (0-100, starts at 50). Each person in the audience taps thumbs up or down: a tap moves their own
@@ -66,8 +70,10 @@ AWARD_POINTS = 250            # each award you're given
 
 @by_mtime(SLIDES_TXT)
 def load_bank():
-    """slides.txt: [title], [blank], [fill], [line], [chart], [close], [comment] and [award] sections, one per line."""
-    out = {"title": [], "blank": [], "fill": [], "line": [], "chart": [], "close": [], "comment": [], "award": []}
+    """slides.txt: [title], [blank], [fill], [line], [chart], [close], [comment], [award], [quote] and [twist]
+    sections, one per line. [quote] and [twist] are optional: without them a text slot only offers lines and charts."""
+    out = {"title": [], "blank": [], "fill": [], "line": [], "chart": [], "close": [], "comment": [], "award": [],
+           "quote": [], "twist": []}
     try:
         with open(SLIDES_TXT, encoding="utf-8") as f:
             lines = f.read().splitlines()
@@ -86,6 +92,10 @@ def load_bank():
             chart = parse_chart(line)
             if chart:
                 out["chart"].append(chart)
+        elif cur == "quote":
+            quote = parse_quote(line)
+            if quote:
+                out["quote"].append(quote)
         elif cur == "blank":
             if line.count("___") == 1:
                 out[cur].append(line[:120])
@@ -106,6 +116,27 @@ def parse_chart(line):
     if not parts[0] or not 2 <= len(bars) <= 5:
         return None
     return {"title": parts[0][:80], "bars": bars, "pie": pie}
+
+
+def parse_quote(line):
+    """'Never trust a duck. | My nan, 1987' -> {"text", "who"}. The part after | says who said it."""
+    text, _, who = line.partition("|")
+    text, who = text.strip(), who.strip()
+    if not text or not who:
+        return None
+    return {"text": text[:140], "who": who[:60]}
+
+
+def make_plan(length, twist):
+    """The slide kinds of one talk, in order. With a twist, the text slot nearest the middle (counting from the
+    middle onwards first, so the twist lands after the talk has found its feet) becomes the "twist" slot."""
+    plan = list(DECK_LONG if str(length) == "12" else DECK)
+    if str(twist) == "on":
+        mid = len(plan) // 2
+        lines = [i for i, k in enumerate(plan) if k == "line"]
+        later = [i for i in lines if i >= mid] or lines
+        plan[min(later, key=lambda i: abs(i - mid))] = "twist"
+    return plan
 
 
 @by_mtime(PICTURES_JSON)
@@ -136,6 +167,8 @@ class WingingIt(SeatedGame):
     lobby_text = "Take a seat to play. Give a talk you've never seen while a friend behind the scenes picks your slides."
     options = {
         "talks": [("1", "Everyone presents once"), ("2", "Everyone presents twice")],
+        "length": [("8", "8 slides a talk"), ("12", "Long talks: 12 slides")],
+        "twist": [("off", "No plot twist"), ("on", "Plot twist halfway through every talk")],
     }
 
     # ---- Game flow -------------------------------------------------------------------------
@@ -157,6 +190,8 @@ class WingingIt(SeatedGame):
             "titles": [],                     # players' filled-in titles: {"text", "by", "used"}
             "entries": {}, "queue": [], "ti": -1, "talk": None, "talks": [], "bot_due": {}, "vote_at": {},
             "awards": {}, "given": [],
+            # the slide kinds every talk in this game goes through (room options: length, twist)
+            "plan": make_plan(s["options"].get("length"), s["options"].get("twist")),
         })
         self._log(s, "ACE Winging It: everyone gives a talk they've never seen. Your assistant picks the slides.", "go")
         return None
@@ -189,6 +224,10 @@ class WingingIt(SeatedGame):
         while "{player}" in text and names:
             text = text.replace("{player}", self._name(room, random.choice(names)), 1)
         return text
+
+    def _plan(self, s):
+        """This game's slide plan (games started before the option existed fall back to the standard 8)."""
+        return s.get("plan") or list(DECK)
 
     def _stock(self, s, kind):
         pool = s["stock"][kind]
@@ -293,9 +332,10 @@ class WingingIt(SeatedGame):
 
     # ---- Slides ----------------------------------------------------------------------------
     def _slot(self, s):
-        """The kind of the next slide to go up (DECK order), or None after the closing slide."""
+        """The kind of the next slide to go up (plan order), or None after the closing slide."""
         n = len(s["talk"]["deck"])
-        return DECK[n] if n < len(DECK) else None
+        plan = self._plan(s)
+        return plan[n] if n < len(plan) else None
 
     def _make(self, room, s, kind):
         t = s["talk"]
@@ -307,18 +347,25 @@ class WingingIt(SeatedGame):
         if kind == "chart":
             c = self._stock(s, "chart")
             return {"k": "chart", "title": c["title"], "bars": [list(b) for b in c["bars"]], "pie": c["pie"]}
+        if kind == "quote":
+            q = self._stock(s, "quote")
+            return {"k": "quote", "text": self._fill(room, q["text"], t["presenter"]),
+                    "who": self._fill(room, q["who"], t["presenter"])}
         return {"k": kind, "text": self._fill(room, self._stock(s, kind), t["presenter"])}
 
     def _deal(self, room, s):
         """The assistant's choices for the next slot: two photos, two closings, or a text line and a second text
         line or a chart."""
         t = s["talk"]
-        slot = self._slot(s) if t["deck"] else DECK[1]   # before the talk: line up the first slide after the intro
+        slot = self._slot(s) if t["deck"] else self._plan(s)[1]   # before the talk: line up the slide after the intro
         if slot is None:
             t["offer"], t["queued"] = [], None
             return
+        if slot == "twist" and not s["stock"].get("twist"):
+            slot = "line"                     # no twists in the file: it's an ordinary text slot
         if slot == "line":
-            kinds = ["line", random.choice(["line", "chart"])]
+            extras = [k for k in TEXT_EXTRAS if s["stock"].get(k)]
+            kinds = ["line", random.choice(extras or ["line"])]
         else:
             kinds = [slot] * CHOICES
         offer = []
@@ -639,7 +686,7 @@ class WingingIt(SeatedGame):
         if action == "next":
             if ph != "talk" or not t or t["presenter"] != pid:
                 return "It's not your talk."
-            if len(t["deck"]) >= len(DECK):  # moving on from the closing slide ends the talk
+            if len(t["deck"]) >= len(self._plan(s)):  # moving on from the closing slide ends the talk
                 self._advance(room, s, time.time())
                 return None
             self._advance_slide(room, s, time.time())
@@ -688,8 +735,10 @@ class WingingIt(SeatedGame):
             out = {"k": "photo", "file": p["file"], "alt": p["alt"], "by": p["by"]}
         elif k == "chart":
             out = {"k": "chart", "title": slide["title"], "bars": slide["bars"], "pie": slide["pie"]}
-        elif k in ("line", "close"):
+        elif k in ("line", "close", "twist"):
             out = {"k": k, "text": slide["text"]}
+        elif k == "quote":
+            out = {"k": "quote", "text": slide["text"], "who": slide.get("who", "")}
         else:
             out = {"k": "title", "text": slide["text"]}
         if slide.get("auto"):
@@ -697,7 +746,8 @@ class WingingIt(SeatedGame):
         return out
 
     def game_view(self, room, s, pid):
-        out = {"deckPlan": list(DECK), "blanks": BLANKS, "maxFill": MAX_FILL}
+        plan = self._plan(s) if s["started"] else make_plan(s["options"].get("length"), s["options"].get("twist"))
+        out = {"deckPlan": plan, "blanks": BLANKS, "maxFill": MAX_FILL}
         if not s["started"]:
             return out
         now = time.time()
@@ -735,8 +785,8 @@ class WingingIt(SeatedGame):
                   "assistant": t["assistant"], "assistantName": self._name(room, t["assistant"]),
                   "title": t["title"]["text"] if t["title"] else None, "role": role,
                   "n": len(t["deck"]), "slide": self._slide(room, t["deck"][-1]) if t["deck"] else None,
-                  "next": DECK[len(t["deck"])] if ph == "talk" and len(t["deck"]) < len(DECK) else
-                  (DECK[1] if ph == "pick" else None),
+                  "next": plan[len(t["deck"])] if ph == "talk" and len(t["deck"]) < len(plan) else
+                  (plan[1] if ph == "pick" else None),
                   "meter": t["meter"], "canVote": ph == "talk" and pid in self._voters(room, s),
                   "elapsed": round(now - t["start"], 1) if ph == "talk" and t["start"] else 0}
             if ph == "pick" and role == "presenter":
