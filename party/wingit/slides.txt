@@ -10,6 +10,9 @@
 # [close]   the closing slide (slide 8). {player} works here too.
 # [comment] stock audience comments (bots).
 # [award]   stock award names (bots, "Name it for me").
+# [quote]   a quote slide, offered in text slots: the quote | who said it. {player} works on both sides.
+# [twist]   the plot twist slide (room option "Plot twist"): the talk is suddenly about something else.
+#           The slide already says PLOT TWIST above the line, so don't start the line with it.
 
 [title]
 Why I Was Asked to Leave the Bunnings Sausage Sizzle
@@ -72,6 +75,36 @@ Why Ranked Is Rigged, and What I'm Doing About It
 My Life as a Professional Queue Stander
 Pitching My Idea for a Theme Park Built Entirely of Cheese
 How to Apologise to a Horse
+How I Accidentally Joined a Pyramid Scheme for Candles
+The Ethics of Eating the Last Sausage Roll
+Why {player} Should Never Be Allowed Near a Barbecue Again
+My Ten-Year Feud With the Self-Serve Coffee Machine
+What the Ancient Romans Got Wrong About Tupperware
+How to Look Busy at a Family Christmas
+The Hidden Economy of Lost Thongs at the Beach
+Why I Keep a Spare Pie in My Glovebox
+Surviving a Group Holiday With {player}
+Our Bold Plan to Put a Roundabout on the Moon
+The Psychology of Pretending to Know the Song
+How to Raise a Child Using Only Bunnings Catalogues
+Becoming a Morning Person in Just 45 Snoozes
+Why I Was Banned From the Local Trivia Night
+The Untold Story of the Office Printer
+Rebranding the Common Pigeon
+A Complete History of Me Being Right
+Why {player} Owes the Whole Street an Apology
+What I Learned From Running a Lemonade Stand at a Funeral
+How to Quit Your Job Using Interpretive Dance
+The Cost of Living, Explained With Biscuits
+My Plan to Make Mondays Optional
+Why Every Dog at the Park Knows My Name
+Inside My Very Serious Shed
+The Five Stages of Assembling Flat-Pack Furniture
+How to Tell Your Parents You've Become a Magician
+The Case Against Fitted Sheets
+Why My Fantasy Footy Team Is a Cry for Help
+Leadership Lessons From a Shopping Trolley With One Bad Wheel
+How {player} Became a Local Legend at the Tip
 
 [line]
 Step 1: Deny everything
@@ -143,6 +176,36 @@ Remember this face
 Unsolved
 Coming soon
 Classified
+It's not a phase
+I have receipts
+The council said no
+This is fine
+Mistakes were made
+Feel free to take notes
+We're legally required to show this
+Not my proudest moment
+And then it got worse
+This one's for the haters
+Enhance
+Step 3: Profit, somehow
+Look closer
+They said it couldn't be done
+They were right
+Big picture thinking
+Pay no attention to the smoke
+A word from our sponsors
+The numbers don't lie (they exaggerate)
+Picture this
+No refunds
+Deep breaths
+Still under investigation
+The real treasure was the friends we made
+Stay with me here
+Vibes: immaculate
+That's a lot of ducks
+Peer reviewed by my dog
+I can explain
+Don't tell Mum
 
 [chart]
 Things I'd save in a house fire | Laptop 20 | The dog 25 | This slideshow 55
@@ -179,6 +242,18 @@ Things I can cook | Toast 60 | Two-minute noodles 30 | Fire 10
 Confidence | Before the exam 85 | During 20 | After 60
 pie:Things in my pockets | Receipts 50 | Lint 30 | A small crab 20
 Return on investment | Crypto 2 | Lottery tickets 4 | Owning a goat 95
+How I feel about meetings | Before 40 | During 5 | After 95
+pie:What's in my car | Receipts 35 | Chip crumbs 30 | One shoe 15 | Hope 20
+Skills on my resume | Real 8 | Exaggerated 40 | Made up just now 52
+Confidence vs knowledge | Confidence 98 | Knowledge 4
+pie:Why I'm late | Traffic 10 | Snooze button 55 | A very good dog 35
+Ducks spotted this year | Jan 3 | Feb 7 | Mar 40 | Apr 400
+Things I've lost at the beach | Thongs 60 | Keys 25 | Dignity 90
+pie:My weekend | Plans 5 | Couch 70 | Regret 25
+How the barbecue went | Snags cooked 20 | Snags burnt 70 | Snags dropped 40
+Customer satisfaction | Happy 12 | Confused 40 | Still on hold 85
+pie:Time at family Christmas | Eating 50 | Arguing 30 | Hiding in the car 20
+Money spent on hobbies | Bought 90 | Actually used 6
 
 [blank]
 Why I Will Never Again ___
@@ -211,6 +286,18 @@ The Dark Side of ___
 How to Explain ___ to a Pigeon
 Christmas Is Cancelled Because of ___
 A TED-Style Talk on ___, by an Expert Who Isn't One
+The Untold History of ___
+Why My Doctor Banned ___
+How to Start a Small Business Selling ___
+___ and Other Things I Found in the Ceiling
+The Government Doesn't Want You to Know About ___
+My Gap Year With ___
+Raising a Family on Nothing But ___
+Why ___ Is the Next Big Sport
+A Very Serious Investigation Into ___
+How to Get Rich Quick With ___
+The Day ___ Saved My Life
+Why I Married ___
 
 [fill]
 Seagulls
@@ -253,6 +340,26 @@ Tennis Balls
 Group Assignments
 Fruit Flies
 Expired Milk
+Leaf Blowers
+Pool Noodles
+Gravy
+The Bin Chicken
+Cargo Shorts
+Speed Bumps
+Lawn Bowls
+Wet Socks
+Hot Chips
+A Haunted Ute
+Bubble Wrap
+Kmart Candles
+The Neighbour's Rooster
+Garden Gnomes
+Bucket Hats
+Sunscreen
+Meat Raffles
+Party Pies
+Possums
+Traffic Cones
 
 [close]
 In conclusion: never again.
@@ -280,6 +387,16 @@ Final slide. Promise.
 Be the change. Or don't. I'm not your mum.
 And that is why {player} owes me $40.
 You've been a wonderful audience. Mostly.
+I'll be signing copies of this slideshow in the car park.
+That's the talk. Nobody move.
+If you remember one thing, make it the duck.
+Thank you, and sorry to {player} specifically.
+This slideshow will self-destruct.
+Tickets for the sequel are on sale now.
+And remember: it's only illegal if you get caught.
+Please return your free pens.
+Applause is mandatory. Thank you.
+I've been {player}. Wait, no I haven't.
 
 [comment]
 I've never felt so informed and so confused at once.
@@ -302,6 +419,16 @@ Wrong in every way. Brilliant.
 The assistant should be investigated.
 I'd vote for them.
 That ending came out of nowhere.
+I'm telling everyone about this. Everyone.
+The plot twist got me.
+Somehow made the photos make sense. Witchcraft.
+I want that chart framed.
+My nan would love this. My nan would hate this.
+Can we get a sequel?
+I laughed, I cried, I checked my phone once.
+Five stars, no notes. Okay, some notes.
+The assistant was clearly trying to sabotage. Respect.
+Strongest finish I've seen all night.
 
 [award]
 Best Hand Gestures
@@ -324,3 +451,69 @@ The "Wait, What?" Prize
 Best Motivational Speaker (Self-Declared)
 Most Convincing Expert
 People's Champion
+Best Plot Twist Survival
+Most Quotable Quote
+Smoothest Liar in the Room
+Best Pivot Under Pressure
+Loudest Silence
+Gold Star for Confidence
+Best Supporting Assistant
+Most Believable Nonsense
+Biggest Comeback
+The Unexpected Expert Prize
+
+[quote]
+Never trust a man who owns two leaf blowers. | My nan, 1987
+If at first you don't succeed, blame the Wi-Fi. | Ancient proverb
+The early bird gets the worm. The late bird gets a pie. | Servo wisdom
+I have no idea what I'm doing. | {player}, just now
+A duck is just a goose that gave up. | Unknown, unwell
+Measure twice, cut once, cry three times. | Every flat-pack instruction book
+You miss 100% of the snags you don't grab. | The Bunnings sausage sizzle
+Be the person your dog thinks you are. Then get a second dog. | A man at the park
+It's not a problem until the council finds out. | My uncle Steve
+Work smarter, not harder. Or don't work. | {player}'s LinkedIn
+Every expert was once a beginner who lied very confidently. | This talk
+There are no stupid questions. There are stupid people asking them. | My old maths teacher
+Keep your friends close and your snacks closer. | Sun Tzu (probably)
+Life is like a box of chocolates. Someone always takes the caramel. | {player}
+Dance like nobody's watching. Somebody is always watching. | The neighbours
+When life gives you lemons, sell them at a 400% mark-up. | Startup founder
+If it's stupid but it works, it's still stupid. | The fire brigade
+Home is where the Wi-Fi connects automatically. | A wise woman
+I came, I saw, I left early to beat the traffic. | Julius Caesar, on Christmas Eve
+Fortune favours the bold, and the people who read the terms and conditions. | My accountant
+Nobody ever looks back and wishes they'd done more spreadsheets. | A retired accountant
+Some say I'm a legend. I say it too. | {player}
+The only thing we have to fear is the magpie. | Every Aussie in September
+Rome wasn't built in a day, and neither was this slideshow. It was built in four minutes. | Me
+Shoot for the moon. If you miss, you'll hit a seagull. | Coach of the under-nines
+Behind every great man is a woman rolling her eyes. | My mum
+Do or do not. There is no try. Except in rugby. | A footy coach
+To be or not to be. Honestly, I'll decide after lunch. | Shakespeare's lesser-known draft
+Laughter is the best medicine, unless you've broken a rib. | My GP
+The customer is always right, about some things. | A tired shop assistant
+
+[twist]
+This whole talk was a cooking show.
+I'm actually here to sell you a timeshare.
+Everything so far was a dream.
+{player} wrote this talk, and I'm reading it for the first time.
+We are all in a hostage situation, and the hostage is me.
+This is now a job interview. You're the boss.
+I've been a ghost the whole time.
+This talk is now in the style of a nature documentary.
+I was the villain all along.
+It's actually a eulogy. For my lawn mower.
+This is a wedding speech, and {player} is the lucky one.
+I'm running for prime minister. This is my campaign launch.
+The rest of this talk is about my true love: bread.
+I'm from the future, here to warn you.
+This was a fundraiser. Please give generously.
+Everything I've said was in reverse. The opposite is true.
+This is now a sports commentary.
+I've been reading the wrong slides. These belong to a vet.
+We're live on national TV.
+The audience is now my jury.
+This whole talk is an apology to {player}.
+I'm actually a very small dog in a big coat.

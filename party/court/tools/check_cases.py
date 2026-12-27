@@ -30,6 +30,17 @@ def main():
         if c.get("icon") not in icons:
             bad.append(f"{where}: unknown icon {c.get('icon')!r} ({c['title']})")
 
+    def twist(lst, where, most):
+        """BREAKING NEWS twists: a headline (60) and what changed (140); court.py cuts anything longer."""
+        if not isinstance(lst, list) or len(lst) > most:
+            bad.append(f"{where}: twists must be a list of at most {most}")
+            return
+        for t in lst:
+            if not isinstance(t, dict) or not t.get("title") or not t.get("text"):
+                bad.append(f"{where}: a twist needs a title and a text")
+            elif len(t["title"]) > 60 or len(t["text"]) > 140:
+                bad.append(f"{where}: twist over 60 (title) or 140 (text) characters: {t['title']}")
+
     ids = set()
     for i, c in enumerate(data.get("cases", [])):
         w = f"case {c.get('id', i)}"
@@ -67,6 +78,7 @@ def main():
                 bad.append(f"{w}: a witness needs name, who and saw")
             elif len(x["who"]) > 80 or len(x["saw"]) > 160:
                 bad.append(f"{w}: witness {x['name']}: who over 80 or saw over 160 characters")
+        twist(c.get("twists") or [], w, 3)
         for side in ("prosecution", "defence"):
             cards = (c.get("evidence") or {}).get(side) or []
             if not 1 <= len(cards) <= 4:
@@ -84,6 +96,9 @@ def main():
     for k, n in (("sentences", 6), ("agendas", 6), ("objections", 4)):
         if len(data.get(k, [])) < n:
             bad.append(f"{k}: at least {n}")
+    twist(data.get("twists", []), "twists", 200)
+    if len(data.get("twists", [])) < 6:
+        bad.append("twists: at least 6 general ones (used by cases without their own)")
     for a in data.get("agendas", []):
         if isinstance(a, dict) and a.get("side", "") not in ("", "guilty", "not"):
             bad.append(f"agenda side must be '', 'guilty' or 'not': {a}")
@@ -92,7 +107,8 @@ def main():
     for b in bad:
         print("PROBLEM:", b)
     print(f"{len(data.get('cases', []))} cases, {len(data.get('evidence', []))} evidence cards, "
-          f"{len(data.get('sentences', []))} sentences, {len(data.get('agendas', []))} agendas")
+          f"{len(data.get('sentences', []))} sentences, {len(data.get('agendas', []))} agendas, "
+          f"{len(data.get('twists', []))} general twists + {sum(len(c.get('twists') or []) for c in data.get('cases', []))} case twists")
     return 1 if bad else 0
 
 

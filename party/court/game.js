@@ -18,7 +18,7 @@ const hashOf = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCo
 const ROLE_NAME = { judge: "Judge", prosecution: "Prosecution", defence: "Defence", witness: "Witness", jury: "Jury", bailiff: "Bailiff", journalist: "Journalist" };
 const PART = { opening: "Opening statement", turn: "Evidence", closing: "Closing statement", objection: "Objection!" };
 const PHASE = { intro: "All rise", prep: "Prep time", opening: "Opening statements", turn: "Evidence", closing: "Closing statements",
-  objection: "Objection!", deliberate: "The jury is out", verdict: "The verdict", ruling: "The verdict", done: "Court adjourned" };
+  objection: "Objection!", twist: "Breaking news", deliberate: "The jury is out", verdict: "The verdict", ruling: "The verdict", done: "Court adjourned" };
 const MOBILE = matchMedia("(pointer: coarse)").matches;
 const WRITE_ICONS = ["sticky-note", "camera", "file-text", "receipt", "smartphone", "fingerprint", "footprints", "video", "mail", "pizza", "dog", "cat", "bird", "car", "key", "trophy", "skull", "ghost", "heart", "bomb", "music", "shopping-bag", "map", "clock"];
 
@@ -409,6 +409,7 @@ export function mount({ root, api }) {
     if (ph === "verdict") return ["judgeLow"];
     if (ph === "ruling") return ["person", people.get("defendant")];
     if (ph === "objection") return ["judge"];
+    if (ph === "twist") return ["person", people.get("defendant")];   // breaking news: everyone looks at the accused
     if (s.stand != null && ph === "turn" && lastSpeaker === s.stand) return ["witness"];
     return [lastShotAlt ? "lecternWide" : "lectern"];
   }
@@ -519,6 +520,7 @@ export function mount({ root, api }) {
     if (ph === "intro" || ph === "prep") sub = s.case ? s.case.title : "";
     if (ph === "deliberate" && s.jury) sub = `${s.jury.guilty + s.jury.not} of ${s.jury.of} votes in`;
     if (ph === "verdict") sub = "The judge decides";
+    if (ph === "twist" && s.twist) sub = s.twist.title;
     if (ph === "ruling" && s.verdict) sub = s.verdict.guilty ? "Guilty" : "Not guilty";
     const html = `<b>${esc(main)}</b><span class="kc-ph-t"></span>`;
     if (hud.main.innerHTML !== html) hud.main.innerHTML = html;
@@ -592,10 +594,11 @@ export function mount({ root, api }) {
       // The hand is out when it's needed (prep, your turn to present) and tucked away the rest of the time, so the
       // cards don't cover the court while someone else talks. The Evidence button (E) gets it out any time.
       const nCards = (s.hand || []).length + (s.blanks > 0 ? 1 : 0);
-      const wanted = ph === "intro" || ph === "prep" || canPresent;
+      // breaking news hands both lawyers a fresh blank card: get the hand out so they can answer the twist
+      const wanted = ph === "intro" || ph === "prep" || canPresent || ph === "twist";
       const out = nCards > 0 && (handOpen === null ? wanted : handOpen) && !["deliberate", "verdict", "ruling"].includes(ph);
       if (out) html += `<div class="kc-hand${nCards > 6 ? " many" : ""}">${(s.hand || []).map(c => cardHtml(c, { size: "sm", button: true, side: r, cls: canPresent ? "can" : "" })).join("")}
-        ${s.blanks > 0 && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="kc-card sm blank" data-write="1"><span class="kc-card-pic">${iconSvg("pencil", 32)}</span><b class="kc-card-title">Write your own evidence</b><span class="kc-card-note">One blank card</span></button>` : ""}
+        ${s.blanks > 0 && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="kc-card sm blank" data-write="1"><span class="kc-card-pic">${iconSvg("pencil", 32)}</span><b class="kc-card-title">Write your own evidence</b><span class="kc-card-note">${s.blanks > 1 ? `${s.blanks} blank cards` : "One blank card"}</span></button>` : ""}
       </div>`;
       const handBtn = nCards > 0 && !wanted && !["deliberate", "verdict", "ruling"].includes(ph) ? `<button type="button" class="btn kc-handbtn${out ? " on" : ""}" data-act="hand" title="${out ? "Put your cards away" : "Look at your cards"}">${iconSvg("file-text", 16)} ${out ? "Hide" : "Evidence"} <b>${(s.hand || []).length}</b> <kbd>E</kbd></button>` : "";
       html += `
@@ -643,7 +646,7 @@ export function mount({ root, api }) {
     hud.bottom.innerHTML = html;
     hud.bottom.className = "kc-bottom" + (html ? "" : " empty");
   }
-  const SIGN_PHASES = ["opening", "turn", "closing", "objection", "deliberate", "verdict"];
+  const SIGN_PHASES = ["opening", "turn", "closing", "objection", "twist", "deliberate", "verdict"];
   const canSign = () => SIGN_PHASES.includes(st.phase) && (role() === "jury" || (role() === "witness" && st.stand !== mySeat()) || (mySeat() == null && !st.spectatingBot));
   const signBtn = `<button type="button" class="btn kc-signbtn" data-act="sign">${iconSvg("message-square", 16)} Hold up a sign <kbd>S</kbd></button>`;
   let verdictPick = { guilty: null, pick: null, own: "", star: null };
@@ -802,7 +805,7 @@ export function mount({ root, api }) {
       <h2>${esc(c.title)}</h2>
       <p class="kc-charge"><b>The People vs ${esc(c.defendant.name)}</b> · charged with ${esc(lower(c.charge))}.</p>
       <p class="muted">${esc(c.defendant.blurb)}</p>
-      <h4>Known facts</h4><ul class="kc-facts">${c.facts.map(f => `<li>${esc(f)}</li>`).join("")}</ul>
+      <h4>Known facts</h4><ul class="kc-facts">${c.facts.map(f => `<li${/^NEW: /.test(f) ? ' class="new"' : ""}>${esc(f)}</li>`).join("")}</ul>
       ${Object.keys(s.witnesses || {}).length ? `<h4>Witnesses</h4><ul class="kc-wlist">${Object.entries(s.witnesses).map(([k, w]) => `<li><b>${esc(w.name)}</b> ${esc(w.who)} <em>played by ${esc(name(+k))}</em></li>`).join("")}</ul>` : ""}
       <h4>Exhibits</h4>${(s.exhibits || []).length ? `<div class="kc-exlist">${s.exhibits.map(x => cardHtml(x, { size: "sm", letter: x.letter, struck: x.struck, side: x.side })).join("")}</div>` : `<p class="muted">None yet.</p>`}
       <h4>Scores</h4><ol class="kc-scores">${scores.map(([n, p, r]) => `<li><span>${esc(n)} <em>${ROLE_NAME[r] || ""}</em></span><b>${p}</b></li>`).join("")}</ol>
@@ -912,6 +915,14 @@ export function mount({ root, api }) {
         play(f.order ? "gavel3" : "gavel");
         if (f.order) { cut("judge", null, 2.5); moment(`<b>ORDER!</b><small>Quiet in court. Only the judge may speak.</small>`, "kc-ruling overruled", 2400); }
         break;
+      case "twist":
+        // BREAKING NEWS: a news-ticker banner, a gasp from the gallery and a cut to the defendant
+        play("stamp"); setTimeout(() => sounds.play("gasp"), 200); setTimeout(() => sounds.play("murmurUp"), 900);
+        moment(`<p class="kc-bn-tag">Breaking news</p><b>${esc(f.title || "")}</b><small>${esc(f.text || "")}</small>
+          ${role() === "prosecution" || role() === "defence" ? `<em>You get a fresh blank card to answer it</em>` : ""}`, "kc-breaking", 7000);
+        if (judge) judge.av.do("gavel", 0.7);
+        cut("person", people.get("defendant"), 4, true);
+        break;
       case "deliberate": moment(`<b>The jury is out</b><small>Guilty or not guilty?</small>`, "kc-title", 2600); cut("jury", null, 5, true); break;
       case "verdict": showVerdict(); break;
       case "adjourn": play("gavel3"); break;
@@ -926,6 +937,7 @@ export function mount({ root, api }) {
       <h2><small>The People vs</small>${esc(c.defendant.name)}</h2>
       <p class="kc-ic">Charged with ${esc(lower(c.charge))}.</p>
       <div class="kc-icast">${cast.map(([x, rr]) => `<span class="r-${rr}"><em>${ROLE_NAME[rr]}</em>${esc(x.name)}</span>`).join("")}</div>
+      ${s.docked != null ? `<p class="kc-idock">${s.docked === mySeat() ? "<b>You're in the dock!</b> The court is trying you today." : `<b>${esc(name(s.docked))}</b> is in the dock today`}</p>` : ""}
       ${r ? `<p class="kc-iyou">You are <b>${r === "witness" && s.myWitness ? esc(s.myWitness.name) + ", a witness" : ROLE_NAME[r]}</b></p>` : `<p class="kc-iyou">You're watching from the gallery</p>`}`, "kc-intro", 9000);
     cut("wide", null, 5);
     setTimeout(() => { if (alive && st.phase === "intro") cut("person", people.get("defendant"), 4.5); }, 5000);

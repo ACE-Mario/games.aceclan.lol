@@ -393,7 +393,9 @@ function panel(t, ctx, S, rec, grp) {
 function sign(t, ctx, S, rec, grp) {
   const { THREE, K } = { THREE: ctx.THREE, K: S.K };
   ctx.sideMount(t, grp, 0.02);
-  const code = Array.isArray(t.show) ? t.show : [];
+  // the symbols drawn under the text: a code the sign shows ("show"), or one fixed symbol ("symbol": a shape, colour
+  // or digit name, e.g. a wall chart of shapes) drawn the same way the keypads draw them
+  const code = Array.isArray(t.show) ? t.show : t.symbol ? [String(t.symbol)] : [];
   const w = Math.max(1.1, Math.min(1.9, 0.5 + code.length * 0.38)), h = code.length ? 0.95 : 0.6;
   const b = K.builder();
   b.add("frame", K.rbox(w + 0.05, h + 0.05, 0.02, 0.012), K.T(0, 0, 0.01));
@@ -555,6 +557,9 @@ function beam(t, ctx, S, rec, grp) {
   const { THREE, K } = { THREE: ctx.THREE, K: S.K };
   const [cx, cz] = ctx.cellCentre(t.at[0], t.at[1]);
   grp.position.set(cx, 0, cz);
+  // "Humming wire" (sense "hear"): a fence nobody can see, only hear. No posts, no glow: the hum (played by
+  // game.js for everyone who can hear) is the only clue. The deaf player's page is never even sent it.
+  if (t.sense === "hear") { rec.set = on => { rec.on = on; }; rec.tick = () => {}; return; }
   if (t.side === "ew") grp.rotation.y = Math.PI / 2;
   const YS = [0.3, 0.75, 1.2, 1.65];
   const b = K.builder();
