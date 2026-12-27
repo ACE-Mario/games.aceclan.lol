@@ -770,8 +770,11 @@
     paints++;
     const W = canvas.width, H = canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = tableView ? "#120d09" : "#0a0b0f";
-    ctx.fillRect(0, 0, W, H);
+    // Dec 27: leave the canvas see-through around the map so the walnut table drawn in look.css shows (it used
+    // to be painted over with near-black, which is why the table looked like a void). The Hangout table view keeps
+    // its own solid colour.
+    if (tableView) { ctx.fillStyle = "#120d09"; ctx.fillRect(0, 0, W, H); }
+    else ctx.clearRect(0, 0, W, H);
     const sc = scene();
     if (!sc) return;
     const z = cam.z * dpr, px = n => n / cam.z;
@@ -779,9 +782,15 @@
     taken.length = 0;                               // words on the map keep out of each other's way, and off tokens
     for (const t of sc.tokens) { const pos = tokenPos(t), g = px(2); taken.push([pos.x + g, pos.y + g, pos.x + t.size - g, pos.y + t.size - g]); }
 
-    // the map
+    // the map, lying on the table: one soft shadow under the sheet so it reads as paper on wood (shadowBlur is in
+    // screen pixels, so it looks the same at any zoom), then the sheet itself
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, .55)";
+    ctx.shadowBlur = 28 * dpr;
+    ctx.shadowOffsetY = 10 * dpr;
     ctx.fillStyle = "#23262f";
     ctx.fillRect(0, 0, sc.cols, sc.rows);
+    ctx.restore();
     const img = picture(sc.img);
     if (img) {
       const iw = sc.cols, ih = sc.cols * img.naturalHeight / img.naturalWidth;
@@ -4651,7 +4660,8 @@
       for (const e of list) ol.append(logItem(e));
     } else {
       const added = list.filter(e => e.id > lastLog);
-      for (const e of added) ol.append(logItem(e));
+      // "fresh" lets look.css slide just the new lines in (a full redraw above stays still)
+      for (const e of added) { const li = logItem(e); li.classList.add("fresh"); ol.append(li); }
       while (ol.children.length > list.length) ol.firstChild.remove();
       if (added.length) {
         const r = [...added].reverse().find(e => e.kind === "roll");

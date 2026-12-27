@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="style.css?v=20261227">
 <link rel="stylesheet" href="charsheet.css?v=20261224">
-<link rel="stylesheet" href="look.css?v=20261227">
+<link rel="stylesheet" href="look.css?v=20261227b">
 </head>
 <body class="tt-page">
 <header class="sitebar">
@@ -30,6 +30,7 @@
     <h1>ACE Tabletop</h1>
     <p class="muted">A live battle map for your roleplaying campaign: tokens with health, fog of war, walls and doors,
       and a ruler, all live for the whole party.</p>
+    <div id="hearSlot"></div>
     </div>
     <svg class="start-art tt-hero-art" viewBox="0 0 320 210" aria-hidden="true">
       <defs>
@@ -44,15 +45,24 @@
         <rect x="36" y="138" width="80" height="38" fill="#141210" fill-opacity=".55"/>
         <rect x="224" y="138" width="60" height="38" fill="#141210" fill-opacity=".55"/>
         <circle cx="76" cy="64" r="11" fill="#3f8a55" stroke="#f3ead6" stroke-width="2.5"/>
-        <circle cx="100" cy="84" r="11" fill="#4a69b8" stroke="#f3ead6" stroke-width="2.5"/>
+        <circle class="tt-art-walk" cx="100" cy="84" r="11" fill="#4a69b8" stroke="#f3ead6" stroke-width="2.5"/>
         <circle cx="236" cy="70" r="11" fill="#a8323a" stroke="#f3ead6" stroke-width="2.5"/>
         <rect x="229" y="91" width="14" height="5" rx="2" fill="#a8323a"/>
-        <path d="M100 84 L222 72" stroke="#8e6a33" stroke-width="2" stroke-dasharray="4 4"/>
+        <path class="tt-art-ruler" d="M100 84 L222 72" stroke="#8e6a33" stroke-width="2" stroke-dasharray="4 4"/>
       </g>
-      <g transform="translate(262 150) rotate(12)">
+      <g class="tt-art-d20"><g transform="translate(262 150) rotate(12)">
         <path d="M0-30 26-15v30L0 30-26 15v-30z" fill="#7a1f26" stroke="#2a0b0e" stroke-width="2"/>
         <path d="M0-30 0-8 26-15M0-8-26-15M0-8-16 18 16 18z M-26 15-16 18M26 15 16 18M0 30-16 18M0 30 16 18" fill="none" stroke="#e0b354" stroke-opacity=".55" stroke-width="1.2"/>
         <text x="0" y="10" text-anchor="middle" font-family="EB Garamond, Georgia, serif" font-weight="700" font-size="15" fill="#f3e6c8">20</text>
+      </g></g>
+      <!-- Dec 27: a stub of candle on the corner of the map; its flame breathes slowly (look.css .tt-art-flame) -->
+      <g transform="translate(34 168)">
+        <ellipse cx="0" cy="30" rx="20" ry="6" fill="#000" opacity=".35"/>
+        <path d="M-16 26a16 5 0 0 0 32 0v-4h-32z" fill="#6b4a26"/><ellipse cx="0" cy="22" rx="16" ry="5" fill="#8a6234"/>
+        <path d="M-8 22V-4a8 3 0 0 1 16 0v26z" fill="#e9dcc0"/><ellipse cx="0" cy="-4" rx="8" ry="3" fill="#f6ecd6"/>
+        <path d="M-3 -4c0 6 6 6 6 0" fill="#d9c8a4"/><path d="M0 -4v-5" stroke="#2b2015" stroke-width="1.4"/>
+        <path class="tt-art-flame" d="M0-26c5 6 6 10 3 14a4 4 0 0 1-6 0c-3-4-2-8 3-14z" fill="#f2b24a"/>
+        <path class="tt-art-flame" d="M0-18c2 3 2.5 5 1 7a1.6 1.6 0 0 1-2 0c-1.5-2-1-4 1-7z" fill="#fff1c9"/>
       </g>
     </svg>
   </section>
@@ -341,8 +351,26 @@
 <script src="npcgen.js?v=20261223"></script>
 <script src="gen/core.js?v=20261223"></script>
 <script src="keys.js?v=20261208k"></script>
-<script src="dnd.js?v=20261227"></script>
+<script src="dnd.js?v=20261227b"></script>
 <script src="encounter.js?v=20261223"></script>
 <script src="treasure.js?v=20261223"></script>
+<script src="../voice.js?v=20261227"></script>
+<script>
+  // Spoken explainer + first-time tips (lines in voice/lines.json; silent until the .ogg files are recorded)
+  AceVoice.setup({
+    base: "./",
+    listen: "#hearSlot",
+    room: { on: "on-table", line: "welcome" },
+    classes: { "real-dm": "dm-welcome", "in-fight": "fight" },
+  });
+  // A player (not the DM) gets their own tip once they're at the table.
+  let askedPlayer = false;
+  new MutationObserver(() => {
+    const b = document.body.classList;
+    if (askedPlayer || !b.contains("on-table") || b.contains("real-dm")) return;
+    askedPlayer = true;                     // ask once per visit; after the welcome line has had time to finish
+    setTimeout(() => { if (!b.contains("real-dm")) AceVoice.once("player-welcome"); }, 9000);
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+</script>
 </body>
 </html>
