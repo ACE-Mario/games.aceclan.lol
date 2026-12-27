@@ -1,0 +1,162 @@
+[
+ {
+  "id": "welcome",
+  "text": "Welcome to ACE Map Pin! I name a spot, you drop a pin where you think it is. Five VALORANT callouts and five spots on Summoner's Rift, every day. Bang on is a thousand points. Hear how to play is down the bottom.",
+  "context": "First time this browser ever opens Map Pin. Upbeat."
+ },
+ {
+  "id": "back-1",
+  "text": "Back on the maps. Let's see how good your memory is today.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-2",
+  "text": "Map Pin time. Ten pins, ten thousand points up for grabs.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-3",
+  "text": "Welcome back, navigator. Pins at the ready.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "howto-1",
+  "text": "Here's how Map Pin works. Every day there are two runs: five VALORANT callouts, and five spots on Summoner's Rift. Switch between them with the tabs at the top.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-2",
+  "text": "Each round I name a place. Tap or click the map where you think it is to drop your pin. Tap again to move it, then hit Lock in, or press Enter.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-3",
+  "text": "Small rooms are hard to hit, so zoom in. Use the mouse wheel, pinch with two fingers, or the plus button, and drag to look around.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-4",
+  "text": "Right on the spot is a thousand points. The further away you are, the fewer you get, and more than about a third of the map away gets nothing.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-5",
+  "text": "After each pin I'll show you where it really was, and how far off you were. Metres on VALORANT maps, game units on the Rift.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-6",
+  "text": "Quick tip for the Rift: Blue side is the team in the bottom left corner, Red side is top right.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-7",
+  "text": "The VALORANT callouts are the ones the game itself uses, so if you've played the map, you know them.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-8",
+  "text": "When a run's done, add your score to the clan leaderboard. VALORANT and League each get their own. Good luck out there!",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "track-valorant",
+  "text": "Five VALORANT callouts. Let's see if you know your sites.",
+  "context": "Start of the VALORANT run (first round)."
+ },
+ {
+  "id": "track-league",
+  "text": "Five spots on Summoner's Rift. Blue side's bottom left, remember.",
+  "context": "Start of the League run (first round)."
+ },
+ {
+  "id": "bullseye-1",
+  "text": "Bang on! A thousand points!",
+  "context": "The pin was bang on: 1000 points. Big reaction."
+ },
+ {
+  "id": "bullseye-2",
+  "text": "Dead centre! Are you cheating?",
+  "context": "The pin was bang on: 1000 points. Big reaction."
+ },
+ {
+  "id": "bullseye-3",
+  "text": "Perfect pin. Chef's kiss.",
+  "context": "The pin was bang on: 1000 points. Big reaction."
+ },
+ {
+  "id": "great-1",
+  "text": "So close. Great pin.",
+  "context": "A very close pin (700 points or more). Pleased."
+ },
+ {
+  "id": "great-2",
+  "text": "Right in the neighbourhood.",
+  "context": "A very close pin (700 points or more). Pleased."
+ },
+ {
+  "id": "great-3",
+  "text": "Ooh, nearly. Lovely.",
+  "context": "A very close pin (700 points or more). Pleased."
+ },
+ {
+  "id": "ok-1",
+  "text": "Not bad, in the area.",
+  "context": "A fair pin (300 to 699 points). Encouraging."
+ },
+ {
+  "id": "ok-2",
+  "text": "You were in the right part of the map.",
+  "context": "A fair pin (300 to 699 points). Encouraging."
+ },
+ {
+  "id": "ok-3",
+  "text": "Decent. A bit off.",
+  "context": "A fair pin (300 to 699 points). Encouraging."
+ },
+ {
+  "id": "miss-1",
+  "text": "Uh, not quite. Not even close, actually.",
+  "context": "A far-off pin (under 300 points). Light, funny."
+ },
+ {
+  "id": "miss-2",
+  "text": "Wrong side of the map there.",
+  "context": "A far-off pin (under 300 points). Light, funny."
+ },
+ {
+  "id": "miss-3",
+  "text": "Lost? It happens.",
+  "context": "A far-off pin (under 300 points). Light, funny."
+ },
+ {
+  "id": "final-great-1",
+  "text": "What a run! You know these maps inside out.",
+  "context": "End of a run that averaged 700 or more per pin. Celebrating."
+ },
+ {
+  "id": "final-great-2",
+  "text": "Brilliant run. You could guide a team blindfolded.",
+  "context": "End of a run that averaged 700 or more per pin. Celebrating."
+ },
+ {
+  "id": "final-ok-1",
+  "text": "Solid run. You'd find your way around.",
+  "context": "End of a run that averaged 400 to 699 per pin."
+ },
+ {
+  "id": "final-ok-2",
+  "text": "Good run. A couple of wild pins, but good.",
+  "context": "End of a run that averaged 400 to 699 per pin."
+ },
+ {
+  "id": "final-bad-1",
+  "text": "Rough run. Maybe spend more time looking at the map and less at the kill feed.",
+  "context": "End of a run that averaged under 400 per pin. Sympathetic and cheeky."
+ },
+ {
+  "id": "final-bad-2",
+  "text": "That was a tough one. Tomorrow's maps will be kinder.",
+  "context": "End of a run that averaged under 400 per pin. Sympathetic and cheeky."
+ }
+]

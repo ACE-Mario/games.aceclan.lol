@@ -1,0 +1,157 @@
+[
+ {
+  "id": "welcome",
+  "text": "Welcome to ACEdle! It's a run of puzzles every day, League and VALORANT, one after another. The fewer guesses you need, the more points you get, up to a hundred a stage. I'll introduce each one as you get to it.",
+  "context": "First time this browser ever opens ACEdle. Big game-show energy."
+ },
+ {
+  "id": "back-1",
+  "text": "Welcome back to ACEdle. Today's run is ready.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-2",
+  "text": "ACEdle time. A thousand points on the table.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-3",
+  "text": "Back for another run? Let's go.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "stage-word",
+  "text": "The Word. Guess the five-letter word. Green means right letter, right spot. Gold means it's in the word but somewhere else. Grey means it's not in there at all.",
+  "context": "Plays when you reach the word stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-champion",
+  "text": "First up, the Champion. Guess today's League champion. Each guess shows how close you are: class, resource, range, region, and more. Green matches, gold is partly right, and arrows tell you higher or lower. Eight guesses.",
+  "context": "Plays when you reach the champion stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-lore",
+  "text": "The Lore. I'll show you a bit of a champion's story with the name blacked out. Whose story is it? Every wrong guess gives you a hint.",
+  "context": "Plays when you reach the lore stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-ability",
+  "text": "The Ability. Here's an ability icon, nice and blurry. Whose is it? It gets clearer with every wrong guess. Get the champion, then guess which key it's on for a bonus.",
+  "context": "Plays when you reach the ability stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-emoji",
+  "text": "The Emoji round. Which champion do these emojis describe? A new emoji shows up with every wrong guess.",
+  "context": "Plays when you reach the emoji stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-splash",
+  "text": "The Splash. Here's a tiny zoomed-in piece of a splash art. Whose is it? It zooms out with every wrong guess.",
+  "context": "Plays when you reach the splash stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-item",
+  "text": "The Item. Which League item is this? It gets clearer, and you get hints, with every wrong guess.",
+  "context": "Plays when you reach the item stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-valagent",
+  "text": "Over to VALORANT. Guess today's agent. Each guess shows how close you are, just like the champion round.",
+  "context": "Plays when you reach the valagent stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-agent",
+  "text": "Agent ability. Which VALORANT agent has this ability? It gets clearer with every wrong guess.",
+  "context": "Plays when you reach the agent stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-gear",
+  "text": "Weapon or map. Guess the VALORANT weapon, or the map, from the picture. It gets clearer with every wrong guess.",
+  "context": "Plays when you reach the gear stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "stage-ace",
+  "text": "And the last one: Who's the ACE? Which clan member is it today? Each guess shows what you have in common. Four guesses. No pressure.",
+  "context": "Plays when you reach the ace stage for the first time today. Explains the stage."
+ },
+ {
+  "id": "first-try-1",
+  "text": "First try! Full marks!",
+  "context": "A stage solved on the first guess. Huge."
+ },
+ {
+  "id": "first-try-2",
+  "text": "One guess. Are you inside my head?",
+  "context": "A stage solved on the first guess. Huge."
+ },
+ {
+  "id": "first-try-3",
+  "text": "Straight in. A hundred points.",
+  "context": "A stage solved on the first guess. Huge."
+ },
+ {
+  "id": "right-1",
+  "text": "Got it! Nice.",
+  "context": "A stage solved in a few guesses (50 points or more). Happy."
+ },
+ {
+  "id": "right-2",
+  "text": "There it is.",
+  "context": "A stage solved in a few guesses (50 points or more). Happy."
+ },
+ {
+  "id": "right-3",
+  "text": "Solved. On to the next one.",
+  "context": "A stage solved in a few guesses (50 points or more). Happy."
+ },
+ {
+  "id": "scraped-1",
+  "text": "Phew, just made it.",
+  "context": "A stage solved on one of the last guesses (under 50 points). Relieved."
+ },
+ {
+  "id": "scraped-2",
+  "text": "Scraped through! Points are points.",
+  "context": "A stage solved on one of the last guesses (under 50 points). Relieved."
+ },
+ {
+  "id": "lose-1",
+  "text": "Out of guesses. That one was sneaky.",
+  "context": "Out of guesses on a stage. Light."
+ },
+ {
+  "id": "lose-2",
+  "text": "Ah, missed it. Shake it off, next stage.",
+  "context": "Out of guesses on a stage. Light."
+ },
+ {
+  "id": "run-great-1",
+  "text": "What a run! That's a legendary score.",
+  "context": "Run finished with 80% or more of the points. Celebrating."
+ },
+ {
+  "id": "run-great-2",
+  "text": "Incredible run. Put that on the leaderboard right now.",
+  "context": "Run finished with 80% or more of the points. Celebrating."
+ },
+ {
+  "id": "run-ok-1",
+  "text": "Good run! Solid points.",
+  "context": "Run finished with 50 to 79% of the points."
+ },
+ {
+  "id": "run-ok-2",
+  "text": "Nice run. Add it to the leaderboard and see where you land.",
+  "context": "Run finished with 50 to 79% of the points."
+ },
+ {
+  "id": "run-low-1",
+  "text": "Rough one today. The puzzles were brutal, I promise.",
+  "context": "Run finished with under 50% of the points. Sympathetic, funny."
+ },
+ {
+  "id": "run-low-2",
+  "text": "Not your day. There's always tomorrow.",
+  "context": "Run finished with under 50% of the points. Sympathetic, funny."
+ }
+]

@@ -83,6 +83,7 @@
   audio.volume = 0.8;
   function play(src, btn) {
     if (!audio.paused && audio.dataset.src === src) { audio.pause(); audio.currentTime = 0; playing(false); return; }
+    window.AceHost?.stop();                       // the host never talks over the sound you're guessing
     audio.src = src;
     audio.dataset.src = src;
     playing(false);
@@ -139,7 +140,7 @@
       <div class="listen">
         <button class="play-btn" type="button" id="playBtn" aria-label="Play the sound">▶</button>
         <div><b>${KINDS[rd.kind].label}</b><span class="muted">${KINDS[rd.kind].what}</span></div>
-        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="eq" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</span>
       </div>
       <p class="audio-err muted small" id="audioErr" hidden>This sound didn't load. <button type="button" class="link" id="skipBad">Skip it</button> (it won't count).</p>
       ${mode === "choices" ? `
@@ -204,6 +205,7 @@
     const right = c.name === round.champ.name;
     if (right || round.guesses.length >= TRIES) return reveal(right);
     FX.sound("buzz");
+    window.AceHost?.say("wrong");
     show();
   }
 
@@ -228,12 +230,15 @@
     const rd = round;
     if (rd.over) return;
     rd.over = true;
+    const before = sc().streak;                    // for "there goes the streak"
     score(right);
     const s = sc();
     session.unshift({ champ: rd.champ, kind: rd.kind, src: rd.src, right, tries: rd.guesses.length });
     FX.sound(right ? "chime" : "lose");
     if (right && s.streak && s.streak % 10 === 0) FX.confetti?.(90);
     const firstTry = right && rd.guesses.length === 1;
+    window.AceHost?.say(right ? (s.streak % 10 === 0 ? "streak-10" : s.streak === 5 ? "streak-5" : firstTry ? "first-try" : "right")
+                               : before >= 3 ? "streak-lost" : "lose");
     $("play").innerHTML = `
       ${scoreBar()}
       <div class="answer ${right ? "won" : "lost"}">
@@ -246,6 +251,10 @@
       <div class="actions"><button class="btn primary" type="button" id="next">Next sound →</button></div>
       ${kindToggles()}`;
     $("again").onclick = () => play(rd.src, $("again"));
+    // The verdict is stamped on the answer card, with an ink ring behind the portrait.
+    const card = $("play").querySelector(".answer");
+    window.AceScene?.stamp(card, right ? (firstTry ? "First try" : "Got it") : "Missed", right ? (firstTry ? "gold" : "good") : "bad");
+    { const ir = card.querySelector("img").getBoundingClientRect(); window.AceScene?.ripple(card, ir.left + ir.width / 2, ir.top + ir.height / 2); }
     $("next").onclick = next;
     wireBar();
     wireToggles();
