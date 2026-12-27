@@ -2,22 +2,26 @@
 // phone joystick), the rooms (plug-in modules in rooms/, built with kit.js), other players (avatar.js) over the games
 // server (server/games/hangout.py), proximity voice (voice.js), chat, emotes and starting games from the arcade.
 import * as THREE from "../shared/vendor/three-ace.min.js";
-import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261223ss2";
+import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261227rf";
 import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261224hq";
 import { dressLook } from "./look.js?v=20261211sq";
 import { Voice } from "./voice.js?v=20261206a";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeAudio } from "./audio.js?v=20261208snd";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
-import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261208mcx";
+import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261227rf";
 
-const V = "20261224p";
+const V = "20261227rf";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
 const Live = window.AceLive;
 const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const WALK = 4.6, RADIUS = 0.34;
+const SUBSTEP = 1 / 120;          // longest slice of walking maths per step (see step())
+/** How much of the way to move this frame when easing towards something at `rate`: the same feel at any frame rate
+ *  (Math.min(1, dt * rate) gets jumpier as frames get slower). */
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const parentDC = (() => { try { return window.parent !== window && window.parent.AceDiscord && window.parent.AceDiscord.hub ? window.parent.AceDiscord : null; } catch { return null; } })();
 
 // ---- Renderer -------------------------------------------------------------------------------------------------------
@@ -72,7 +76,7 @@ setTier(settings.gfx);
 const store = Live.store;
 let look = (() => { try { return cleanLook(JSON.parse(store.get("ace-hangout-look") || "null") || randomLook()); } catch { return cleanLook(randomLook()); } })();
 const me = { id: Live.playerId(), name: Live.name() || "", avatar: null };
-const player = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false, seat: null };
+const player = { x: 0, z: 0, y: 0, lift: 0, vx: 0, vz: 0, vy: 0, f: 0, speed: 0, air: false, coyote: 0, buffer: 0, ground: 0, crouch: false, sprint: false, seat: null };
 const CAM0 = innerWidth < innerHeight ? 7.4 : 5.6;    // a phone held upright sees a narrow slice, so the camera starts further back (you filled the screen)
 const cam = { yaw: 0, pitch: 0.32, dist: CAM0, want: CAM0, cd: CAM0, view: 0, dip: 0, bobT: 0, eye: 1.62, fx: 0, fy: 0, fz: 0, placed: false };
 const S = {
@@ -130,7 +134,7 @@ const engine = {
   /** Put yourself somewhere in the room you're in (a cinema seat), facing a way, and maybe play an emote ("sit"). */
   teleport(area, p) {
     if (area !== S.area) return;
-    player.x = p.x; player.z = p.z; player.vy = 0;
+    player.x = p.x; player.z = p.z; player.vy = 0; player.lift = 0;
     // A seat (kit.seat passes its height): stand on whatever the seat stands on (a cinema step), and stay put in it even
     // when it's inside a block (a sofa), until you walk off. Anything else lands on the floor as before.
     player.y = p.seat ? groundAt(p.x, p.z, Math.max(0, p.seat - 0.25)) : 0;
@@ -256,7 +260,7 @@ async function enterArea(id, from, toDoor) {
   renderer.toneMappingExposure = R.exposure ?? 1.4;
   const door = (toDoor && R.doors.find(d => d.id === toDoor)) || (from && R.doors.find(d => d.to === from));
   const at = door ? door.arrive : R.spawns[0] || { x: 0, z: 0, facing: 0 };
-  player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
+  player.x = at.x; player.z = at.z; player.f = at.facing; player.y = 0; player.lift = 0; player.vy = 0; player.vx = 0; player.vz = 0; player.air = false;
   if (door) stepClearOfDoor(R, at, door);
   cam.yaw = at.facing + Math.PI; cam.placed = false;
   gfx.enterRoom(R);
@@ -614,14 +618,34 @@ function step(dt) {
   player.wheelJump = Math.max(0, (player.wheelJump || 0) - dt);
   player.touchJump = Math.max(0, (player.touchJump || 0) - dt);
   const upHeld = live && (keys.has(" ") || player.wheelJump > 0 || player.touchJump > 0 || (settings.fly && player.touchHold));
-  const ev = settings.fly
-    ? flyStep(dt, wx, wz, live, upHeld, crouch)
-    : stepMove(st, player, { wx, wz, sprint: player.sprint || joyRun, crouch, slow, jumpHeld: upHeld, canJump: live }, dt, settings.noclip ? ghostWorld : world);
+  // Roblox style: keep Space (or the jump button) held and you hop again each time you land
+  if (st.holdJump && live && !settings.fly && !player.air && (keys.has(" ") || player.touchHold)) player.buffer = st.buffer;
+  let ev;
+  if (settings.fly) ev = flyStep(dt, wx, wz, live, upHeld, crouch);
+  else {
+    // The walking maths runs in small fixed slices (at most 1/120 s each) however fast the screen draws, so a jump is
+    // the same height at 30 or 60 frames a second and a quick frame can't carry you through a thin wall.
+    const n = Math.max(1, Math.ceil(dt / SUBSTEP)), h = dt / n;
+    const input = { wx, wz, sprint: player.sprint || joyRun, crouch, slow, jumpHeld: upHeld, canJump: live };
+    const w = settings.noclip ? ghostWorld : world;
+    ev = { jumped: false, landed: 0, stepUp: 0, stepDown: 0 };
+    for (let i = 0; i < n; i++) {
+      const e = stepMove(st, player, input, h, w);
+      ev.jumped ||= e.jumped; ev.landed = Math.max(ev.landed, e.landed);
+      ev.stepUp += e.stepUp || 0; ev.stepDown += e.stepDown || 0;
+    }
+  }
+  // Steps and small drops move your feet at once (that's what keeps you on the floor) but what you SEE glides up or
+  // down over a few frames, the way a Roblox character takes stairs: player.lift is the bit still to glide.
+  if (ev.stepUp) player.lift -= ev.stepUp;
+  if (ev.stepDown) player.lift += ev.stepDown;
+  if (ev.jumped || ev.landed) player.lift = 0;                          // jumps and landings are already smooth
+  player.lift = clamp(player.lift, -0.7, 0.7) * Math.exp(-dt * 16);
   if (settings.fly) player.crouch = false;                    // C means "down" while flying, not crouch
   const sp = Math.hypot(player.vx, player.vz);
   // facing: where you're going, turned smoothly (or where you look, in first person and shift lock)
-  if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * Math.min(1, dt * 20);
-  else if (sp > 0.3 && !S.editing) player.f += angleTo(player.f, Math.atan2(player.vx, player.vz)) * Math.min(1, dt * st.turn);
+  if (faceCamera && !S.editing) player.f += angleTo(player.f, cam.yaw + Math.PI) * ease(20, dt);
+  else if (sp > 0.3 && !S.editing) player.f += angleTo(player.f, Math.atan2(player.vx, player.vz)) * ease(st.turn, dt);
   player.speed = sp / WALK;
   // feel: sounds, camera dip on landing
   if (ev.jumped) audio.jump();
@@ -638,7 +662,8 @@ function step(dt) {
   } else if (!player.air) stepDist = 0.5;
   me.avatar.group.position.set(player.x, 0, player.z);
   me.avatar.group.rotation.y = player.f;
-  me.avatar.update(dt, player.speed * (crouch && !settings.fly ? 0.8 : 1), player.y, { air: player.air, vy: player.vy, crouch: player.crouch, landed: player.landed, seatH: me.avatar.sitting ? seatHeight(player.x, player.z) : 0 });
+  // speed (metres a second) lets the walk keep its feet in step with the ground instead of skating
+  me.avatar.update(dt, player.speed * (crouch && !settings.fly ? 0.8 : 1), Math.max(0, player.y + player.lift), { air: player.air, vy: player.vy, crouch: player.crouch, landed: player.landed, speed: player.air ? 0 : sp, seatH: me.avatar.sitting ? seatHeight(player.x, player.z) : 0 });
   player.landed = 0;
 
   // doors
@@ -714,17 +739,19 @@ function placeCamera(dt) {
   const sp = Math.hypot(player.vx, player.vz);
   // the point we look at, smoothed
   const eyeWant = player.crouch ? 1.15 : 1.62;
-  cam.eye += (eyeWant - cam.eye) * Math.min(1, dt * 12);
-  cam.dip += (0 - cam.dip) * Math.min(1, dt * 7);
-  const ty = player.y + (firstPerson() ? cam.eye : 1.5) - cam.dip;
+  cam.eye += (eyeWant - cam.eye) * ease(12, dt);
+  cam.dip += (0 - cam.dip) * ease(7, dt);
+  const ty = player.y + player.lift + (firstPerson() ? cam.eye : 1.5) - cam.dip;
   if (!cam.placed) { cam.fx = player.x; cam.fy = ty; cam.fz = player.z; cam.placed = true; cam.cd = cam.want; }
-  const kxz = firstPerson() ? 1 : Math.min(1, dt * 18), ky = firstPerson() ? Math.min(1, dt * 22) : Math.min(1, dt * (player.air ? 6 : 12));
+  // Sideways the camera stays tight on you, like Roblox's (a loose follow feels like walking through syrup); up and down
+  // it is softer, and softer still mid-jump, so hops don't bounce the whole screen.
+  const kxz = firstPerson() ? 1 : ease(26, dt), ky = firstPerson() ? ease(22, dt) : ease(player.air ? 6 : 12, dt);
   cam.fx += (player.x - cam.fx) * kxz; cam.fz += (player.z - cam.fz) * kxz; cam.fy += (ty - cam.fy) * ky;
   // field of view: wider when sprinting
   const base = firstPerson() ? settings.fov : innerWidth < innerHeight ? 74 : 62;
   const kick = st.fovKick * clamp((sp - st.walk) / Math.max(0.5, st.sprint - st.walk), 0, 1);
   setFov(base + kick, dt);
-  cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 8);
+  cam.dist += (cam.want - cam.dist) * ease(10, dt);                    // scroll zoom glides
   const yaw = cam.yaw + (cam.view === 2 ? Math.PI : 0), pitch = cam.view === 2 ? -cam.pitch * 0.6 + 0.15 : cam.pitch;
   const cp = Math.cos(pitch), spp = Math.sin(pitch);
   dir.set(Math.sin(yaw) * cp, spp, Math.cos(yaw) * cp).normalize();
@@ -757,8 +784,8 @@ function placeCamera(dt) {
     }
   }
   for (const c of S.R?.colliders || []) if (c.ray) { const t = c.ray(head, dir, d + 0.3); if (t < d + 0.3) d = Math.min(d, Math.max(0.35, t - 0.3)); }
-  if (d < cam.cd) cam.cd += (d - cam.cd) * Math.min(1, dt * 30);       // pull in fast
-  else cam.cd += (d - cam.cd) * Math.min(1, dt * 3.5);                  // ease back out
+  if (d < cam.cd) cam.cd += (d - cam.cd) * ease(30, dt);               // pull in fast (never see through a wall)
+  else cam.cd += (d - cam.cd) * ease(3.5, dt);                          // ease back out
   want.copy(head).addScaledVector(dir, cam.cd);
   if (S.R?.bounds) {
     want.y = Math.min(want.y, S.R.bounds.h - 0.3);
@@ -928,10 +955,12 @@ function onLive(d) {
   if (d.t === "mv") {
     const o = S.people.get(d.id);
     if (!o) return;
+    const moved = o.area !== d.a;
     o.area = d.a;
     Object.assign(o.target, { x: d.p[0], z: d.p[1], f: d.p[2], y: d.y || 0 });
     if (!o.placed) { o.placed = true; Object.assign(o.cur, o.target); }
     o.moving = d.m; o.k = d.k; o.seen = performance.now();
+    addSnap(o, snapTime(o, o.seen, d.c), o.target, moved);
   } else if (d.t === "emo") {
     S.people.get(d.id)?.avatar.play(d.e);
   } else if (d.t === "sig") {
@@ -944,16 +973,104 @@ function onLive(d) {
   }
 }
 
+// ---- Other players' movement: a short replay buffer -------------------------------------------------------------------
+// Everyone's page sends where they are about 15 times a second while they move. Chasing the newest message makes people
+// look like they stutter (messages never arrive evenly), so instead, like Roblox and most online games, we keep the last
+// second of messages per person and show them a fixed beat in the past (about two messages behind), sliding smoothly
+// between the two messages either side of that moment. When the next message is late we carry on in a straight line
+// for a moment rather than freezing, then wait. The beat stretches by itself for someone on a jumpy connection.
+const NET = {
+  minDelay: 0.09, maxDelay: 0.3,  // seconds behind real time we show other people (adapts between these)
+  extrapolate: 0.15,              // how long to keep going on our own when a message is late (seconds)
+  snapDist: 6,                    // a jump this far between two messages is a door or teleport: no sliding
+  keep: 1.2,                      // seconds of messages kept
+};
+/** When a message "happened", on our clock. Messages say when they were sent on the sender's clock (c, newer servers);
+ *  the smallest gap seen between that and when one arrives is the network's best case, so sent time + that gap is
+ *  when it would have arrived with no hold-ups. That keeps the replay evenly spaced however unevenly messages land.
+ *  The best case slowly forgets itself (a few ms a second) in case the route changes. Without c: when it arrived. */
+function snapTime(o, arrived, c) {
+  if (typeof c !== "number") return arrived;
+  let off = arrived - c;
+  if (o.clockC != null && c < o.clockC - 5e6) o.off = null;              // their clock wrapped round (every ~2.8 hours)
+  o.clockC = c;
+  if (o.off == null || off < o.off || Math.abs(off - o.off) > 2000) o.off = off;   // a better case (or a new page)
+  else o.off += 0.004 * Math.min(1000, arrived - (o.offT || arrived));    // drift up slowly
+  o.offT = arrived;
+  const t = Math.min(arrived, c + o.off);
+  o.late = (o.late || 0) + ((arrived - t) / 1000 - (o.late || 0)) * 0.1;   // how late messages usually land (seconds)
+  return t;
+}
+/** Remember one movement message (t in ms, from performance.now()). `jumped` = changed room: start afresh there. */
+function addSnap(o, t, p, jumped) {
+  const list = o.snaps || (o.snaps = []);
+  const last = list[list.length - 1];
+  if (jumped || (last && Math.hypot(p.x - last.x, p.z - last.z) > NET.snapDist)) {
+    list.length = 0;                                          // teleported: show them at the new spot straight away
+    Object.assign(o.cur, p);
+  } else if (last) {
+    const gap = (t - last.t) / 1000;
+    if (gap < 0.4) o.gap = o.gap == null ? gap : o.gap + (gap - o.gap) * 0.1;   // typical time between messages
+    o.jitter = (o.jitter || 0) + (Math.abs(gap - (o.gap || gap)) - (o.jitter || 0)) * 0.1;
+    // They stood still for a while (pages send rarely while nobody moves), then set off: pretend the last message came
+    // just one normal gap ago, so the walk starts now instead of being stretched across the whole quiet spell.
+    if (gap > 0.35) list.push({ ...last, t: t - (o.gap || 0.066) * 1000 });
+  }
+  list.push({ t, x: p.x, z: p.z, y: p.y, f: p.f });
+  while (list.length > 2 && list[1].t < t - NET.keep * 1000) list.shift();
+}
+/** Where to show someone right now, from their message buffer. Writes into `out` ({x, z, y, f}); false = nothing yet. */
+function sampleSnaps(o, now, out) {
+  const list = o.snaps;
+  if (!list || !list.length) return false;
+  // about one and a half messages behind, plus room for how unevenly / how late their messages land
+  const want = clamp((o.gap || 0.066) * 1.5 + (o.jitter || 0) * 2 + (o.late || 0) * 1.5 + 0.02, NET.minDelay, NET.maxDelay);
+  // the beat itself changes only slowly (a jumpy beat would make them speed up and slow down on screen)
+  const since = Math.min(0.1, (now - (o.sampledAt || now)) / 1000);
+  o.sampledAt = now;
+  o.delay = o.delay == null ? want : o.delay + (want - o.delay) * ease(0.6, since);
+  const rt = now - o.delay * 1000;
+  const last = list[list.length - 1];
+  if (rt >= last.t) {                                         // past the newest message: keep going for a moment
+    const prev = list[list.length - 2];
+    const over = Math.min(NET.extrapolate, (rt - last.t) / 1000);
+    if (prev && o.moving && last.t > prev.t) {
+      const span = (last.t - prev.t) / 1000;
+      out.x = last.x + (last.x - prev.x) / span * over;
+      out.z = last.z + (last.z - prev.z) / span * over;
+    } else { out.x = last.x; out.z = last.z; }
+    out.y = last.y; out.f = last.f;
+    return true;
+  }
+  let i = list.length - 1;
+  while (i > 0 && list[i - 1].t > rt) i--;
+  const a = list[Math.max(0, i - 1)], b = list[i];
+  const u = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
+  out.x = a.x + (b.x - a.x) * u; out.z = a.z + (b.z - a.z) * u; out.y = a.y + (b.y - a.y) * u;
+  out.f = a.f + angleTo(a.f, b.f) * u;
+  return true;
+}
+const netAt = { x: 0, z: 0, y: 0, f: 0 };
+
 function updatePeople(dt) {
+  const now = performance.now();
   for (const o of S.people.values()) {
     const show = o.online && o.placed && o.area === S.area;
     o.avatar.group.visible = show;
     if (!show) continue;
-    const k = Math.min(1, dt * 10);
-    const dx = o.target.x - o.cur.x, dz = o.target.z - o.cur.z;
-    o.cur.x += dx * k; o.cur.z += dz * k; o.cur.y += (o.target.y - o.cur.y) * k;
-    o.cur.f += angleTo(o.cur.f, o.target.f) * k;
-    const sp = Math.hypot(dx, dz) / Math.max(dt, 1e-3) / 10;
+    // where the replay buffer says they are (or, before any movement message, where the room update put them)
+    if (!sampleSnaps(o, now, netAt)) Object.assign(netAt, o.target);
+    // a light final smoothing takes the corner off the switch from "keep going" back to real messages
+    const k = ease(28, dt);
+    const dx = netAt.x - o.cur.x, dz = netAt.z - o.cur.z;
+    o.cur.x += dx * k; o.cur.z += dz * k; const y0 = o.cur.y;
+    o.cur.y += (netAt.y - o.cur.y) * ease(20, dt);
+    o.vy = (o.vy || 0) + ((o.cur.y - y0) / Math.max(dt, 1e-3) - (o.vy || 0)) * ease(12, dt);   // how fast they rise or drop
+    o.cur.f += angleTo(o.cur.f, netAt.f) * ease(18, dt);
+    // how fast they're really going (metres a second), smoothed, so their legs keep in step with the ground
+    const inst = Math.hypot(dx * k, dz * k) / Math.max(dt, 1e-3);
+    o.speed = (o.speed || 0) + (inst - (o.speed || 0)) * ease(10, dt);
+    const sp = o.speed / 10;
     o.avatar.group.position.set(o.cur.x, 0, o.cur.z);
     o.avatar.group.rotation.y = o.cur.f;
     // what they're doing: newer servers pass k (1 in the air, 2 crouching, 4 going up); older ones only the height
@@ -975,7 +1092,9 @@ function updatePeople(dt) {
     o.avatar.voiceOn = o.voice;
     const hideBody = bodyHidden(o.id);
     o.avatar.rig.visible = !hideBody; o.avatar.blob.visible = !hideBody;
-    o.avatar.update(dt, mv, o.cur.y, { air, vy: o.k & 4 ? 1 : -1, crouch, seatH: o.avatar.sitting ? seatHeight(o.cur.x, o.cur.z) : 0 });
+    // going up (k bit 4), or dropping (their height falling fast: the fall pose), or neither
+    const vy = o.k & 4 ? 1 : air && o.vy < -1.5 ? -3 : -1;
+    o.avatar.update(dt, mv, o.cur.y, { air, vy, crouch, speed: air ? 0 : o.speed, seatH: o.avatar.sitting ? seatHeight(o.cur.x, o.cur.z) : 0 });
   }
   const mine = voice?.on ? voice.level : S.dcSpeaking.get(me.id) ? 0.6 : 0;
   me.avatar.speaking += (mine - me.avatar.speaking) * Math.min(1, dt * 12);
@@ -989,9 +1108,13 @@ function sendMove(force) {
   const m = player.speed > 0.05 ? Math.max(1, Math.round(player.speed * 10) / 10) : 0;          // 1 walking, more when running
   const k = (player.air ? 1 : 0) | (player.crouch ? 2 : 0) | (player.vy > 0.5 ? 4 : 0);
   const changed = Math.abs(player.x - lastSent.x) > 0.02 || Math.abs(player.z - lastSent.z) > 0.02 || Math.abs(angleTo(lastSent.f, player.f)) > 0.03 || m !== lastSent.m || k !== lastSent.k || Math.abs(player.y - lastSent.y) > 0.05;
-  if (!force && (now - lastSent.t < 90 || (!changed && now - lastSent.t < 2500))) return;
+  // about 15 a second while moving (the replay buffer above needs a steady stream), at once when you jump or land,
+  // and every 2.5 s standing still so late joiners see you
+  const gate = k !== lastSent.k ? 30 : 66;
+  if (!force && (now - lastSent.t < gate || (!changed && now - lastSent.t < 2500))) return;
   lastSent = { x: player.x, z: player.z, f: player.f, m, k, y: player.y, t: now };
-  S.socket.emit("live", { t: "mv", p: [round(player.x), round(player.z), Math.round(player.f * 1000) / 1000], a: S.area, m, k, y: round(player.y) });
+  // c = our clock when sent (see addSnap: it lets everyone else replay the moves with the gaps we really sent them at)
+  S.socket.emit("live", { t: "mv", p: [round(player.x), round(player.z), Math.round(player.f * 1000) / 1000], a: S.area, m, k, y: round(player.y), c: Math.round(now) % 1e7 });
 }
 const round = v => Math.round(v * 100) / 100;
 
@@ -1628,6 +1751,8 @@ window.hangout = {
   get voice() { return voice; },
   settings, gfx, audio,
   me: () => ({ id: me.id, name: me.name, look }),
+  /** Everyone else on screen: id -> { cur: where they're shown, target: their newest message, avatar, ... } (tests use it) */
+  get people() { return S.people; },
   /** Stop (true) or allow (false) walking with the keys and joystick, e.g. while a build menu is open. */
   pause(on) { S.paused = !!on; if (on) keys.clear(); },
   /** Go to a room by id (fades, puts you at its spawn; with from, at the door that leads back to that room). */

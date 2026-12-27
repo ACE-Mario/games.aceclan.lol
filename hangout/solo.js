@@ -23,7 +23,7 @@ import { makeKit } from "./kit.js?v=20261224hq";
 import { dressLook } from "./look.js?v=20261211sq";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
-import { Avatar, cleanLook, STYLES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, HATS } from "./avatar.js?v=20261223ss2";
+import { Avatar, cleanLook, STYLES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, HATS } from "./avatar.js?v=20261227rf";
 
 const SHARED = { studio: "hangout-studio", cardroom: "hangout-cards" };
 const TABLE = { poker: "p1", canasta: "c1" };            // the card room table a page's game sits at (rooms/cardroom.js TDEF)
