@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Senseless. Three of you, each missing one sense, escaping together.",
+  "context": "How to play, opening line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "One of you is blind. Your screen is black. Clap to send out an echo, and see the room for a moment. Sound tells you where things are.",
+  "context": "How to play, part 2 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "One of you is deaf. You hear nothing at all, not even the others. Watch for ripples and captions instead.",
+  "context": "How to play, part 3 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "And one of you is mute. Your mic never opens. You'll have to show the others what you mean.",
+  "context": "How to play, part 4 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "There's no typing. Talk, listen, look, clap, and use hand signals. You only hear people near you, so stick together.",
+  "context": "How to play, part 5 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Wear headphones if you're blind or mute, and allow the microphone when your browser asks. Unless you're the mute, of course.",
+  "context": "How to play, part 6 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Each role has its own guide in the lobby. Read yours, pick a role, and find your way out.",
+  "context": "How to play, sign-off line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

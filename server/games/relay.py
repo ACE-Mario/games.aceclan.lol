@@ -14,6 +14,25 @@ should see a drawing before the playback. The draft is what counts when the cloc
 comes back if the page reloads. Typed answers are saved as drafts the same way.
 
 Players are kept by seat number, so the leader's Give seat swaps someone in without losing anything.
+
+Phases (s["phase"]): "play" (a step is on, everyone works at once, clock in s["until"]) -> after the last step
+"show" (the playback, chain by chain, step by step; timed, or Next pressed when pace = click) -> "done" (awards,
+and the album of every chain).
+
+State, besides base.py's:
+    n, len          players / steps in each chain (len < n with the "length" option)
+    k               the step being worked on now (0 = writing the prompts)
+    steps           [chain][step] = {"seat", "kind": write|draw|guess, "text" or "strokes", "hearts": [seats],
+                    "auto" (a random idea filled in), "skipped" (left blank), "gone" (blank because they left)}
+    drafts, done    per seat: this step's work in progress ({"text", "strokes"}) and whether they've handed it in
+    ideas, used     the shuffled ideas list and how far through it we are
+    show            playback position {"c": chain, "k": step, "end": showing the chain's verdict}
+    awards, hearts, made, winners   filled in at the end
+
+Page -> server: submit, edit (take back a hand-in), idea (a random prompt), mine (my draft after a reload),
+heart (during playback), next (playback, click pace), album (one finished chain); live "relay" messages carry
+pen strokes and typed drafts. The view only ever shows a player the one step their chain gives them; everyone
+else's work stays hidden until the playback reaches it.
 """
 import random
 import re
@@ -30,6 +49,9 @@ SHAPES = ("line", "rect", "ellipse", "frect", "fellipse")
 MAX_STROKES = 600
 COLOURS = re.compile(r"^#[0-9a-f]{6}$")
 SHOW = {"write": 5.5, "draw": 9.5, "guess": 6.5, "end": 7.5}    # playback seconds per step (auto pace)
+CANVAS = 1000                 # drawings use a 0..1000 square; the page scales it
+MAX_WIDTH = 60                # thickest pen
+MAX_BATCH = 400               # numbers in one "pts" message (200 points)
 
 IDEAS = """
 A goose robbing a bank
@@ -361,6 +383,7 @@ The sun taking a sick day
 
 
 def clean(text):
+    """A typed prompt or guess on one line, trimmed to MAX_TEXT."""
     return re.sub(r"\s+", " ", str(text or "")).strip()[:MAX_TEXT]
 
 
@@ -368,6 +391,8 @@ STOP = set("a an the of in on at to with and or for from by is are was it its hi
 
 
 def words(text):
+    """The words that matter in a prompt, for comparing first prompt and last guess: lower case, no little
+    words like "a" / "the", and rough stems (geese stay geese, but "robbing" and "rob" match)."""
     out = set()
     for w in re.findall(r"[a-z0-9]+", str(text).lower()):
         if w in STOP:
@@ -389,13 +414,25 @@ def verdict(prompt, guess):
         return "lost"
     if a == b:
         return "made"
-    share = len(a & b) / len(a | b)
+    share = len(a & b) / len(a | b)            # Jaccard: shared words / all words
+    # "made" also when one side is the other plus at most one extra word ("goose robbing bank" vs "goose bank")
     if share >= 0.6 or (a <= b and len(b) - len(a) <= 1) or (b <= a and len(a) - len(b) <= 1 and len(b) >= 2):
         return "made"
     return "close" if share >= 0.25 else "lost"
 
 
+def _coords(values):
+    """Numbers from the page as whole canvas coordinates, clamped to 0..CANVAS (raises on junk)."""
+    return [max(0, min(CANVAS, int(v))) for v in values]
+
+
+def _width(data):
+    """The pen width from a drawing message, 1..MAX_WIDTH (default 6)."""
+    return max(1, min(MAX_WIDTH, int(data.get("w", 6))))
+
+
 def kind_of(k):
+    """What step k of every chain is: 0 = write the prompt, then draw / guess turn about."""
     return "write" if k == 0 else ("draw" if k % 2 else "guess")
 
 
@@ -417,6 +454,7 @@ class Relay(SeatedGame):
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
+        """Set up the chains. With the "ideas" option the prompts are filled in at once and play starts at drawing."""
         n = len(s["seats"])
         ideas = list(dict.fromkeys(line.strip() for line in IDEAS.strip().splitlines() if line.strip()))
         random.shuffle(ideas)
@@ -436,6 +474,7 @@ class Relay(SeatedGame):
         return None
 
     def _idea(self, s):
+        """The next random idea; reshuffles when they've all been used."""
         if s["used"] >= len(s["ideas"]):
             random.shuffle(s["ideas"])
             s["used"] = 0
@@ -447,6 +486,7 @@ class Relay(SeatedGame):
         return (seat - (s["k"] if k is None else k)) % s["n"]
 
     def _start_step(self, room, s, now):
+        """Start step k: set its clock and clear everyone's drafts."""
         k = s["k"]
         kind = kind_of(k)
         limit = {"write": WRITE_SECONDS, "draw": s["draw_time"], "guess": GUESS_SECONDS}[kind]
@@ -500,12 +540,14 @@ class Relay(SeatedGame):
         return None
 
     def _start_show(self, room, s, now):
+        """Every chain is done: play them back from the first step of chain 0."""
         s["phase"] = "show"
         s["show"] = {"c": 0, "k": 0, "end": False}
         self._set_show_clock(s, now)
         self._log(s, "Every chain is finished. Time for the playback!", "go")
 
     def _set_show_clock(self, s, now):
+        """How long the playback stays on this step (auto pace); click pace has no clock."""
         sh = s["show"]
         if s["manual"]:
             s["until"] = 0
@@ -514,6 +556,7 @@ class Relay(SeatedGame):
         s["until"] = now + SHOW[key]
 
     def _show_next(self, room, s, now):
+        """Playback moves on: the next step of this chain, then its verdict, then the next chain, then the end."""
         sh = s["show"]
         if not sh["end"]:
             steps = s["steps"][sh["c"]]
@@ -532,6 +575,7 @@ class Relay(SeatedGame):
         self._set_show_clock(s, now)
 
     def _chain_verdict(self, s, c):
+        """Did chain c's first prompt survive to its last real guess? {"result": made|close|lost|"", "last": guess}"""
         steps = s["steps"][c]
         guesses = [st for st in steps[1:] if st["kind"] == "guess" and not st.get("gone")]
         if not guesses:
@@ -539,6 +583,7 @@ class Relay(SeatedGame):
         return {"result": verdict(steps[0]["text"], guesses[-1]["text"]), "last": guesses[-1]["text"]}
 
     def _end(self, room, s):
+        """The playback is over: count hearts per seat, hand out the two awards and name the winner(s)."""
         s["phase"] = "done"
         s["show"] = None
         n = s["n"]
@@ -577,10 +622,12 @@ class Relay(SeatedGame):
             self.finish(s, None, f"That's every chain. {tail}", "go")
 
     def tick(self, room, now):
+        """Ends a step when time's up or everyone still here has handed in; runs the playback clock."""
         s = room.state
         if not self.in_game(s):
             return False
         if s["phase"] == "play":
+            # Players who have left don't hold the step up, but a room with nobody here at all just runs the clock.
             waiting = [i for i in range(s["n"]) if not s["done"][i] and self._here(room, s, i)]
             anyone = any(self._here(room, s, i) for i in range(s["n"]))
             if now >= s["until"] + GRACE or (anyone and not waiting):
@@ -607,6 +654,7 @@ class Relay(SeatedGame):
         return super().handle(room, pid, action, data)
 
     def play(self, room, s, seat, action, data):
+        """A seated player's move (see the top of the file for the list)."""
         now = time.time()
         if action == "mine":                    # my draft after a reload: answered without a room update
             if s["phase"] != "play":
@@ -687,34 +735,32 @@ class Relay(SeatedGame):
         if kind_of(s["k"]) != "draw":
             return None
         strokes = d["strokes"]
+        # Everything from the page is checked: colours must be #rrggbb, numbers are clamped to the canvas, and a
+        # drawing can't grow past MAX_STROKES / MAX_POINTS. Bad numbers raise and are dropped below.
         try:
-            if kind == "start":
+            if kind == "start":                 # pen down: a new freehand line
                 c = str(data.get("c", "#000000")).lower()
                 if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
                     return None
-                w = max(1, min(60, int(data.get("w", 6))))
-                x, y = (max(0, min(1000, int(v))) for v in (data.get("x"), data.get("y")))
-                strokes.append({"c": c, "w": w, "p": [x, y]})
-            elif kind == "pts":
+                strokes.append({"c": c, "w": _width(data), "p": _coords([data.get("x"), data.get("y")])})
+            elif kind == "pts":                 # more points for the line being drawn
                 pts = data.get("p")
-                if not strokes or not isinstance(pts, list) or len(pts) > 400 or len(pts) % 2:
+                if not strokes or not isinstance(pts, list) or len(pts) > MAX_BATCH or len(pts) % 2:
                     return None
                 if sum(len(st["p"]) for st in strokes) + len(pts) > MAX_POINTS:
                     return None
-                strokes[-1]["p"] += [max(0, min(1000, int(v))) for v in pts]
-            elif kind == "shape":
+                strokes[-1]["p"] += _coords(pts)
+            elif kind == "shape":               # a line / box / oval from corner to corner
                 c, sh, pts = str(data.get("c", "")).lower(), str(data.get("sh", "")), data.get("p")
                 if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
                         or not isinstance(pts, list) or len(pts) != 4:
                     return None
-                w = max(1, min(60, int(data.get("w", 6))))
-                strokes.append({"c": c, "w": w, "sh": sh, "p": [max(0, min(1000, int(v))) for v in pts]})
-            elif kind == "fill":
+                strokes.append({"c": c, "w": _width(data), "sh": sh, "p": _coords(pts)})
+            elif kind == "fill":                # paint bucket at one point
                 c = str(data.get("c", "")).lower()
                 if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
                     return None
-                x, y = (max(0, min(1000, int(v))) for v in (data.get("x"), data.get("y")))
-                strokes.append({"c": c, "fill": True, "p": [x, y]})
+                strokes.append({"c": c, "fill": True, "p": _coords([data.get("x"), data.get("y")])})
             elif kind == "undo":
                 if strokes:
                     strokes.pop()
@@ -725,6 +771,7 @@ class Relay(SeatedGame):
         return None
 
     def skip(self, room, s):
+        """Leader's Skip: end this step now, or move the playback on."""
         now = time.time()
         if s["phase"] == "play":
             self._end_step(room, s, now)
@@ -737,9 +784,11 @@ class Relay(SeatedGame):
 
     # ---- View ------------------------------------------------------------------------------
     def _name(self, room, s, seat):
+        """Short name for seat_name."""
         return self.seat_name(room, s, seat)
 
     def _steps_out(self, room, s, c, upto, me):
+        """Chain c's steps 0..upto as the page draws them; `me` is the viewer's seat (for "did I heart this")."""
         out = []
         for i, st in enumerate(s["steps"][c][:upto + 1]):
             row = {"i": i, "kind": st["kind"], "seat": st["seat"], "name": self._name(room, s, st["seat"]),
@@ -753,6 +802,8 @@ class Relay(SeatedGame):
         return out
 
     def game_view(self, room, s, seat):
+        """During play each seat sees only its own task (the one step it works from); the playback shows the
+        current chain up to the current step; the end shows the summary. Watchers get no task."""
         if not s["started"] or "n" not in s:
             return {}
         now = time.time()
