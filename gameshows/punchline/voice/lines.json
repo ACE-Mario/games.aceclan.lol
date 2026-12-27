@@ -1,0 +1,207 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to ACE Punchline! Grab a seat, warm up those jokes.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come on in! While you wait, add some prompts of your own.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome to the comedy club. Two drink minimum. Just kidding. Take a seat.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "how_1",
+  "text": "Here's how Punchline works. Each round, everyone gets two prompts, and you write the funniest answer you can before time runs out.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_2",
+  "text": "Every prompt goes to two players. Their answers go head to head.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_3",
+  "text": "Everyone else votes for the one they like best, and nobody knows who wrote which.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_4",
+  "text": "Each matchup shares a thousand points by votes, plus two hundred and fifty bonus for a clean sweep.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_5",
+  "text": "Round two is worth double. And round three, if you play it, is worth triple.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_6",
+  "text": "Stuck? Pick for me fills in a stock answer for you, but it only scores half.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_7",
+  "text": "And if you write the same thing as your opponent, that's a jinx. No points for either of you.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_8",
+  "text": "At the end there's the Last Laugh. One prompt for everybody, and every vote you get is worth three hundred points.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_9",
+  "text": "In the lobby, anyone can add prompts for the room. Put player in curly brackets and it becomes someone's name.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_10",
+  "text": "Most points wins. Now go be funny!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening and welcome to ACE Punchline! Let's find out who's the funniest person here.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "Welcome to the show where the jokes write themselves. Well, you write them.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "The mic is hot, the crowd is ready. It's Punchline!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "write_1",
+  "text": "Pens out! Get writing.",
+  "context": "A writing round starts. Encouraging."
+ },
+ {
+  "id": "write_2",
+  "text": "Time to be funny. No pressure.",
+  "context": "A writing round starts. Encouraging."
+ },
+ {
+  "id": "write_3",
+  "text": "Write something that makes me laugh.",
+  "context": "A writing round starts. Encouraging."
+ },
+ {
+  "id": "write_4",
+  "text": "Off you go, comedians.",
+  "context": "A writing round starts. Encouraging."
+ },
+ {
+  "id": "final_write_1",
+  "text": "It's the Last Laugh! One prompt, everybody writes.",
+  "context": "The Last Laugh starts: one prompt for everyone, triple points."
+ },
+ {
+  "id": "final_write_2",
+  "text": "Last Laugh time. Save your best joke for this one.",
+  "context": "The Last Laugh starts: one prompt for everyone, triple points."
+ },
+ {
+  "id": "vote_1",
+  "text": "Time to vote. Pick your favourite.",
+  "context": "Voting starts on a matchup."
+ },
+ {
+  "id": "vote_2",
+  "text": "Which one made you laugh?",
+  "context": "Voting starts on a matchup."
+ },
+ {
+  "id": "vote_3",
+  "text": "Vote now!",
+  "context": "Voting starts on a matchup."
+ },
+ {
+  "id": "vote_4",
+  "text": "You decide.",
+  "context": "Voting starts on a matchup."
+ },
+ {
+  "id": "reveal_1",
+  "text": "Let's see who wrote what.",
+  "context": "The votes for a matchup are being revealed."
+ },
+ {
+  "id": "reveal_2",
+  "text": "And the votes say...",
+  "context": "The votes for a matchup are being revealed."
+ },
+ {
+  "id": "reveal_3",
+  "text": "Here's how you voted.",
+  "context": "The votes for a matchup are being revealed."
+ },
+ {
+  "id": "sweep_1",
+  "text": "Clean sweep! Every single vote.",
+  "context": "One answer got every single vote: a clean sweep. Big laugh."
+ },
+ {
+  "id": "sweep_2",
+  "text": "Total wipeout! Everyone loved that one.",
+  "context": "One answer got every single vote: a clean sweep. Big laugh."
+ },
+ {
+  "id": "sweep_3",
+  "text": "Unanimous! That's a bonus.",
+  "context": "One answer got every single vote: a clean sweep. Big laugh."
+ },
+ {
+  "id": "scores_1",
+  "text": "Let's look at the scores.",
+  "context": "The scores after a round."
+ },
+ {
+  "id": "scores_2",
+  "text": "Here's where everyone stands.",
+  "context": "The scores after a round."
+ },
+ {
+  "id": "scores_3",
+  "text": "The leaderboard, please.",
+  "context": "The scores after a round."
+ },
+ {
+  "id": "end_1",
+  "text": "That's Punchline for tonight. You've been a lovely crowd.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "Thanks for the laughs! Goodnight.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "That's the show. Tip your waiters!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You're the funniest person in the room! Take a bow.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "Comedy champion! The crowd loves you.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "You win! Somebody give this one a stand-up special.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]

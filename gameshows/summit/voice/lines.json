@@ -1,0 +1,322 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to base camp! Grab a seat, lace up your boots, and we'll start the climb when everyone's here.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Ah, climbers! Come in, come in. The mountain's not going anywhere, but your leader can start whenever you're ready.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome to ACE Summit. One mountain, one team, one million points at the top. Take a seat.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "how_1",
+  "text": "Here's how the climb works. There are fifteen questions between you and the summit, starting at one hundred points and going all the way up to one million.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_2",
+  "text": "You don't climb alone. Everyone with a seat is on one team, and every answer is a team answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_3",
+  "text": "When a question comes up, tap the answer you'd go for. Everyone can see who picked what, and you can change your mind as often as you like.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_4",
+  "text": "When the whole team agrees, the answer locks in. Can't agree? When the clock runs out, the most popular answer goes in.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_5",
+  "text": "Get it right and you go up a rung. Get it wrong, and the climb is over, and you drop back to your last base camp.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_6",
+  "text": "There are two base camps on the way up: question five and question ten. Reach one and those points are safe, no matter what happens next.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_7",
+  "text": "If a question looks nasty, you can vote to walk away. You keep everything you've climbed so far. Sometimes the bravest move is going home.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_8",
+  "text": "You also get four lifelines, once each per climb, and anyone on the team can call one.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_9",
+  "text": "Split the Path takes away two wrong answers. Ask the Camp lets everyone watching vote. Radio a Climber asks one person watching, privately.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_10",
+  "text": "And Swap the Question throws the question away for a brand new one, just as hard, with a fresh clock.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_11",
+  "text": "Your desk keeps count of how many times you backed the right answer, so you'll know who the team's secret genius is.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_12",
+  "text": "That's it! Agree on every answer, use your lifelines wisely, and know when to walk away. See you at the top.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening and welcome to ACE Summit! Tonight one team is going to try and climb all the way to a million points.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "Welcome, climbers! Fifteen questions, four lifelines, and one very tall mountain. Let's get going.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "Here we are at the foot of the mountain. Boots tight, ropes ready. Let's climb!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "q_easy_1",
+  "text": "Nice and easy to start. Don't overthink it.",
+  "context": "A new question on the first four rungs. Light and breezy."
+ },
+ {
+  "id": "q_easy_2",
+  "text": "A gentle slope. You'll walk this one.",
+  "context": "A new question on the first four rungs. Light and breezy."
+ },
+ {
+  "id": "q_easy_3",
+  "text": "Warm-up question. Stretch those legs.",
+  "context": "A new question on the first four rungs. Light and breezy."
+ },
+ {
+  "id": "q_easy_4",
+  "text": "Here's one to get the blood flowing.",
+  "context": "A new question on the first four rungs. Light and breezy."
+ },
+ {
+  "id": "q_mid_1",
+  "text": "The path's getting steeper now.",
+  "context": "A new question between rungs five and nine. The climb is getting real."
+ },
+ {
+  "id": "q_mid_2",
+  "text": "Here's where it starts to bite. Talk it through.",
+  "context": "A new question between rungs five and nine. The climb is getting real."
+ },
+ {
+  "id": "q_mid_3",
+  "text": "Halfway territory. Careful where you put your feet.",
+  "context": "A new question between rungs five and nine. The climb is getting real."
+ },
+ {
+  "id": "q_mid_4",
+  "text": "The air's getting thinner. Think together.",
+  "context": "A new question between rungs five and nine. The climb is getting real."
+ },
+ {
+  "id": "q_hard_1",
+  "text": "This is high altitude now. Every answer counts.",
+  "context": "A new question from rung ten upwards. Serious, a bit dramatic."
+ },
+ {
+  "id": "q_hard_2",
+  "text": "Big points, big question. Take your time.",
+  "context": "A new question from rung ten upwards. Serious, a bit dramatic."
+ },
+ {
+  "id": "q_hard_3",
+  "text": "Not many teams get this far. Let's see what you've got.",
+  "context": "A new question from rung ten upwards. Serious, a bit dramatic."
+ },
+ {
+  "id": "q_hard_4",
+  "text": "Deep breaths, climbers. This is a tough one.",
+  "context": "A new question from rung ten upwards. Serious, a bit dramatic."
+ },
+ {
+  "id": "q_top_1",
+  "text": "This is it. One question between you and the summit. For one million points.",
+  "context": "The fifteenth and final question, for a million points. Maximum drama, slow."
+ },
+ {
+  "id": "q_top_2",
+  "text": "The top of the mountain is right there. One more question. Good luck, team.",
+  "context": "The fifteenth and final question, for a million points. Maximum drama, slow."
+ },
+ {
+  "id": "final_1",
+  "text": "Final answer. Locked in.",
+  "context": "The team's answer has locked in and we're waiting for the reveal. Hushed, suspenseful."
+ },
+ {
+  "id": "final_2",
+  "text": "Let's see if that holds.",
+  "context": "The team's answer has locked in and we're waiting for the reveal. Hushed, suspenseful."
+ },
+ {
+  "id": "final_3",
+  "text": "Hold your breath.",
+  "context": "The team's answer has locked in and we're waiting for the reveal. Hushed, suspenseful."
+ },
+ {
+  "id": "final_4",
+  "text": "Here we go.",
+  "context": "The team's answer has locked in and we're waiting for the reveal. Hushed, suspenseful."
+ },
+ {
+  "id": "final_5",
+  "text": "Is it right?",
+  "context": "The team's answer has locked in and we're waiting for the reveal. Hushed, suspenseful."
+ },
+ {
+  "id": "right_1",
+  "text": "That's right! Up you go.",
+  "context": "The team got it right. Happy."
+ },
+ {
+  "id": "right_2",
+  "text": "Correct! Another rung climbed.",
+  "context": "The team got it right. Happy."
+ },
+ {
+  "id": "right_3",
+  "text": "Yes! Keep climbing.",
+  "context": "The team got it right. Happy."
+ },
+ {
+  "id": "right_4",
+  "text": "Spot on. The mountain bows.",
+  "context": "The team got it right. Happy."
+ },
+ {
+  "id": "right_5",
+  "text": "Lovely. Onwards and upwards.",
+  "context": "The team got it right. Happy."
+ },
+ {
+  "id": "wrong_1",
+  "text": "Oh no. That's not it. The climb ends here.",
+  "context": "The team got it wrong and the climb ends. Sympathetic."
+ },
+ {
+  "id": "wrong_2",
+  "text": "Ah, so close. The mountain wins this time.",
+  "context": "The team got it wrong and the climb ends. Sympathetic."
+ },
+ {
+  "id": "wrong_3",
+  "text": "I'm sorry, climbers. That's the wrong answer.",
+  "context": "The team got it wrong and the climb ends. Sympathetic."
+ },
+ {
+  "id": "wrong_4",
+  "text": "Ouch. Back down to base camp you go.",
+  "context": "The team got it wrong and the climb ends. Sympathetic."
+ },
+ {
+  "id": "camp_1",
+  "text": "Base camp! Those points are safe now, whatever happens.",
+  "context": "The team just reached base camp (question five or ten) and those points are now safe. Celebrate."
+ },
+ {
+  "id": "camp_2",
+  "text": "You've made it to base camp. Nobody can take that away from you.",
+  "context": "The team just reached base camp (question five or ten) and those points are now safe. Celebrate."
+ },
+ {
+  "id": "camp_3",
+  "text": "Plant the flag! Base camp reached.",
+  "context": "The team just reached base camp (question five or ten) and those points are now safe. Celebrate."
+ },
+ {
+  "id": "walk_1",
+  "text": "A sensible climber knows when to turn back. Well played.",
+  "context": "The team voted to walk away with what they have. Respectful."
+ },
+ {
+  "id": "walk_2",
+  "text": "You walk away with your points. No shame in that at all.",
+  "context": "The team voted to walk away with what they have. Respectful."
+ },
+ {
+  "id": "walk_3",
+  "text": "Wise call. The mountain will still be here next time.",
+  "context": "The team voted to walk away with what they have. Respectful."
+ },
+ {
+  "id": "ask_camp_1",
+  "text": "Over to the camp! Everyone watching, have your say.",
+  "context": "A lifeline: everyone watching gets to vote."
+ },
+ {
+  "id": "ask_camp_2",
+  "text": "Let's hear from the people at the bottom of the hill.",
+  "context": "A lifeline: everyone watching gets to vote."
+ },
+ {
+  "id": "ask_camp_3",
+  "text": "Camp, it's your vote. Help them out.",
+  "context": "A lifeline: everyone watching gets to vote."
+ },
+ {
+  "id": "radio_1",
+  "text": "Radio's crackling. Let's hope someone picks up.",
+  "context": "A lifeline: the team radios one person who is watching."
+ },
+ {
+  "id": "radio_2",
+  "text": "Calling base camp. Come in, base camp.",
+  "context": "A lifeline: the team radios one person who is watching."
+ },
+ {
+  "id": "radio_3",
+  "text": "Someone's on the other end of the radio. No pressure.",
+  "context": "A lifeline: the team radios one person who is watching."
+ },
+ {
+  "id": "end_1",
+  "text": "That's the climb done. Thank you for coming up the mountain with us.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "What a climb. Rest those legs, and we'll see you back at base camp.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "That's ACE Summit for tonight. Same mountain, next time.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You did brilliantly. Take a bow, climber.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "What a performance. That's how you climb a mountain.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "Look at the view from up there. Well done!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]

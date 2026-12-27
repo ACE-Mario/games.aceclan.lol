@@ -1,0 +1,282 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to ACE Big Board! Find a seat and test that buzzer.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come on in, contestants. The board's loaded. We start when your leader says go.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome to the Big Board. Remember: I give you the answer, you give me the question.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "how_1",
+  "text": "Here's how the Big Board works. There are six categories with five clues each, and the player in control picks one.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_2",
+  "text": "Now here's the twist. Each clue is an answer. You reply with the question. Like, what is Mars?",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_3",
+  "text": "Don't stress though. Just typing Mars is fine, and little spelling slips are okay too.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_4",
+  "text": "Once you've had a moment to read the clue, the buzzers light up. Buzz first and you get to answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_5",
+  "text": "But buzz before the lights and you're locked out for half a second. Patience pays.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_6",
+  "text": "Get it right and you win the clue's value, and you pick next. Get it wrong and you lose that value, and everyone else can have a go.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_7",
+  "text": "Somewhere on the board is a hidden Double Down. Find it and only you answer, for a bet of up to your whole score.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_8",
+  "text": "Round two is the Double Board. Every value is doubled, and there are two Double Downs hiding.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_9",
+  "text": "And at the end is the Final Board. Everyone with points sees the category, bets in secret, and answers one last clue.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_10",
+  "text": "If the judge marks a right answer wrong, the leader can press Count it. Most points wins. Let's play!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening, and welcome to ACE Big Board! Let's see what's on the board tonight.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "It's the quiz where the answers come first. Welcome to the Big Board!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "Contestants, fingers ready. This is ACE Big Board!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "round1_1",
+  "text": "Here's your board for round one.",
+  "context": "Round one starts: the board appears."
+ },
+ {
+  "id": "round1_2",
+  "text": "Round one! Six categories. Pick wisely.",
+  "context": "Round one starts: the board appears."
+ },
+ {
+  "id": "round1_3",
+  "text": "Let's reveal the board.",
+  "context": "Round one starts: the board appears."
+ },
+ {
+  "id": "round2_1",
+  "text": "Welcome to the Double Board! Every value has doubled.",
+  "context": "Round two (the Double Board) starts. Everything doubles."
+ },
+ {
+  "id": "round2_2",
+  "text": "Round two, and the stakes just went up. Two Double Downs are hiding.",
+  "context": "Round two (the Double Board) starts. Everything doubles."
+ },
+ {
+  "id": "round2_3",
+  "text": "It's the Double Board. Fortunes change fast in here.",
+  "context": "Round two (the Double Board) starts. Everything doubles."
+ },
+ {
+  "id": "pick_1",
+  "text": "Where to next?",
+  "context": "The player in control is about to pick a clue. Light, chatty."
+ },
+ {
+  "id": "pick_2",
+  "text": "Pick a category, any category.",
+  "context": "The player in control is about to pick a clue. Light, chatty."
+ },
+ {
+  "id": "pick_3",
+  "text": "The board is yours.",
+  "context": "The player in control is about to pick a clue. Light, chatty."
+ },
+ {
+  "id": "pick_4",
+  "text": "What will it be?",
+  "context": "The player in control is about to pick a clue. Light, chatty."
+ },
+ {
+  "id": "pick_5",
+  "text": "Go on, choose.",
+  "context": "The player in control is about to pick a clue. Light, chatty."
+ },
+ {
+  "id": "double_down_1",
+  "text": "It's a Double Down! How much will you bet?",
+  "context": "Someone found a hidden Double Down. Excited."
+ },
+ {
+  "id": "double_down_2",
+  "text": "You found the Double Down! This one's all yours.",
+  "context": "Someone found a hidden Double Down. Excited."
+ },
+ {
+  "id": "double_down_3",
+  "text": "Double Down! Feeling brave?",
+  "context": "Someone found a hidden Double Down. Excited."
+ },
+ {
+  "id": "final_1",
+  "text": "It's the Final Board. Here's the category. Make your bets.",
+  "context": "The Final Board starts: category shown, everyone bets in secret."
+ },
+ {
+  "id": "final_2",
+  "text": "One last clue. Bet what you dare.",
+  "context": "The Final Board starts: category shown, everyone bets in secret."
+ },
+ {
+  "id": "final_3",
+  "text": "Final Board time. Everything comes down to this.",
+  "context": "The Final Board starts: category shown, everyone bets in secret."
+ },
+ {
+  "id": "final_reveal_1",
+  "text": "Let's see how everyone did.",
+  "context": "The Final Board answers and bets are about to be revealed. Suspenseful."
+ },
+ {
+  "id": "final_reveal_2",
+  "text": "Here come the answers.",
+  "context": "The Final Board answers and bets are about to be revealed. Suspenseful."
+ },
+ {
+  "id": "final_reveal_3",
+  "text": "The moment of truth.",
+  "context": "The Final Board answers and bets are about to be revealed. Suspenseful."
+ },
+ {
+  "id": "right_1",
+  "text": "That's right!",
+  "context": "Someone answered a clue correctly."
+ },
+ {
+  "id": "right_2",
+  "text": "Correct!",
+  "context": "Someone answered a clue correctly."
+ },
+ {
+  "id": "right_3",
+  "text": "Yes, well done.",
+  "context": "Someone answered a clue correctly."
+ },
+ {
+  "id": "right_4",
+  "text": "You got it.",
+  "context": "Someone answered a clue correctly."
+ },
+ {
+  "id": "right_5",
+  "text": "Spot on!",
+  "context": "Someone answered a clue correctly."
+ },
+ {
+  "id": "right_6",
+  "text": "Right you are.",
+  "context": "Someone answered a clue correctly."
+ },
+ {
+  "id": "wrong_1",
+  "text": "No, sorry.",
+  "context": "Someone answered a clue wrong and loses its value."
+ },
+ {
+  "id": "wrong_2",
+  "text": "That's not it.",
+  "context": "Someone answered a clue wrong and loses its value."
+ },
+ {
+  "id": "wrong_3",
+  "text": "Ooh, no.",
+  "context": "Someone answered a clue wrong and loses its value."
+ },
+ {
+  "id": "wrong_4",
+  "text": "I'm afraid not.",
+  "context": "Someone answered a clue wrong and loses its value."
+ },
+ {
+  "id": "wrong_5",
+  "text": "Not quite.",
+  "context": "Someone answered a clue wrong and loses its value."
+ },
+ {
+  "id": "nobody_1",
+  "text": "Nobody? Here's the answer.",
+  "context": "Nobody buzzed in on a clue."
+ },
+ {
+  "id": "nobody_2",
+  "text": "No takers on that one.",
+  "context": "Nobody buzzed in on a clue."
+ },
+ {
+  "id": "nobody_3",
+  "text": "Too tough? Here's what we were after.",
+  "context": "Nobody buzzed in on a clue."
+ },
+ {
+  "id": "end_1",
+  "text": "That's the Big Board for tonight. Thanks for playing!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "And that's the show. See you next time on the Big Board.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "What a game. Goodnight, everyone!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You're tonight's Big Board champion!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "Most points on the board. Congratulations, champ!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "What a performance. You're the winner!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]

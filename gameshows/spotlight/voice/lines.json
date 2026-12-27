@@ -1,0 +1,172 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to ACE Spotlight. Pick your specialist subject and take a seat.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come in. The chair is waiting. Choose your subject while you wait.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome to Spotlight, where it's just you, the chair and the clock.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "how_1",
+  "text": "Here's how Spotlight works. Take a seat and pick your specialist subject from the list, or let us surprise you.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_2",
+  "text": "In round one, one at a time, each contestant sits in the spotlight chair.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_3",
+  "text": "You answer as many questions on your subject as you can before the clock runs out. Type the answer and press Enter.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_4",
+  "text": "Stuck? Pass, or type the word pass. The answer is shown before the next question. Passes don't lose points, but they do break ties.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_5",
+  "text": "If the clock runs out while a question's on screen, I've started, so I'll finish. You still get to answer it.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_6",
+  "text": "Round two is general knowledge, lowest score first, so the leader goes last knowing exactly what they need.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_7",
+  "text": "Most points wins. On equal points, fewest passes wins. Spelling doesn't need to be perfect.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "how_8",
+  "text": "Everyone else watches the contestant type live, and you can play along quietly on your own screen. Good luck.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening, and welcome to ACE Spotlight. Contestants, the chair awaits.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "Welcome to Spotlight. Tonight, you choose the subject, and the clock chooses your fate.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "Lights down. Spotlight on. Let's begin.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "round_spec_1",
+  "text": "Round one. Specialist subjects.",
+  "context": "Round one, specialist subjects, starts."
+ },
+ {
+  "id": "round_spec_2",
+  "text": "Let's start with what you know best.",
+  "context": "Round one, specialist subjects, starts."
+ },
+ {
+  "id": "round_general_1",
+  "text": "Round two. General knowledge. Anything goes.",
+  "context": "Round two, general knowledge, starts."
+ },
+ {
+  "id": "round_general_2",
+  "text": "Now for general knowledge. Lowest score goes first.",
+  "context": "Round two, general knowledge, starts."
+ },
+ {
+  "id": "walk_1",
+  "text": "Please take the chair.",
+  "context": "The next contestant walks to the chair. Calm, measured."
+ },
+ {
+  "id": "walk_2",
+  "text": "Next contestant, into the spotlight.",
+  "context": "The next contestant walks to the chair. Calm, measured."
+ },
+ {
+  "id": "walk_3",
+  "text": "Your time in the chair begins now.",
+  "context": "The next contestant walks to the chair. Calm, measured."
+ },
+ {
+  "id": "walk_4",
+  "text": "Make yourself comfortable.",
+  "context": "The next contestant walks to the chair. Calm, measured."
+ },
+ {
+  "id": "pass_1",
+  "text": "Pass.",
+  "context": "The contestant passed on a question."
+ },
+ {
+  "id": "pass_2",
+  "text": "We'll come back to that. Or not.",
+  "context": "The contestant passed on a question."
+ },
+ {
+  "id": "pass_3",
+  "text": "Passing. Moving on.",
+  "context": "The contestant passed on a question."
+ },
+ {
+  "id": "finish_1",
+  "text": "And that's time.",
+  "context": "A contestant's time in the chair is up."
+ },
+ {
+  "id": "finish_2",
+  "text": "Thank you. Please return to your seat.",
+  "context": "A contestant's time in the chair is up."
+ },
+ {
+  "id": "finish_3",
+  "text": "The clock has stopped. Well done.",
+  "context": "A contestant's time in the chair is up."
+ },
+ {
+  "id": "end_1",
+  "text": "That's Spotlight for tonight. Thank you for taking the chair.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "Goodnight from Spotlight.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "The lights come up. That's the show.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You're tonight's Spotlight champion.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "A masterful performance. Congratulations.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "The chair was yours tonight. Well done.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]
