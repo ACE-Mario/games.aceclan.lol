@@ -39,6 +39,7 @@ import time
 
 from .chessrules import START, Board
 from .chessreview import clean_evals, review
+from .util import write_json
 
 ROOM = "hangout-chess"
 TABLES = 3
@@ -97,11 +98,7 @@ class AceChess:
         """Save JSON via a temp file. The lock covers the swap too, so two saves at once can't trip over one tmp file."""
         try:
             os.makedirs(SAVE_DIR, exist_ok=True)
-            tmp = path + ".tmp"
-            with self._io:
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(data, f, separators=(",", ":"))
-                os.replace(tmp, path)
+            write_json(path, data, self._io, separators=(",", ":"))
         except OSError:
             pass
 
