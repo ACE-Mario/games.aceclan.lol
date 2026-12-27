@@ -215,3 +215,20 @@ body.sn-page { --stage-bg:
   linear-gradient(180deg, #13201b, #0a110e); }
 .sn-tray:not(:disabled) { animation: none; box-shadow: 0 0 0 9px #6b4423, 0 0 0 11px #2a1909, 0 0 0 13px var(--gold), 0 16px 30px rgba(0,0,0,.55), inset 0 8px 20px rgba(0,0,0,.45); }
 .sn-turn.mine { text-shadow: none; }
+
+/* ==== Dec 27 table look (tablekit.css): the board is a real wooden box lid (grain, brass studs kept) on the
+   games-room table; the squares are printed card stock; the dock is a leather-topped tray with a cloth dice cup. ==== */
+body.sn-page { --stage-bg: var(--tk-room-den); }
+.board-wrap {
+  background-color: #6b4423;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.1), transparent 30%, transparent 70%, rgba(0,0,0,.3)), var(--tk-wood);
+  background-blend-mode: normal, overlay;
+  box-shadow: var(--tk-drop-big), 0 0 0 1px #24130a, inset 0 2px 0 rgba(255,220,170,.2), inset 0 -3px 0 rgba(0,0,0,.35);
+}
+.sq { background-image: var(--tk-paper); background-blend-mode: multiply; }
+.sq.start { background-image: var(--tk-paper), linear-gradient(135deg, #b8f0c9, #7fd39a); }
+.sn-dock {
+  background-color: #1b1613; background-image: linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.2)), var(--tk-grain);
+  border-color: #3a2a1c; box-shadow: var(--tk-drop), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.sn-tray { background-image: radial-gradient(circle, transparent 58%, rgba(0,0,0,.35) 70%, #0f3725 71%), var(--tk-felt); background-color: #1d6544; background-blend-mode: normal, overlay; }

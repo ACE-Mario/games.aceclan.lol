@@ -43,12 +43,23 @@ window.Casino.roundUI = (root, ctx, opts) => {
     const settled = s.phase === "result" && shownResultFor !== s.round;
     // Keep the balance as it was until the result lands, so the win isn't given away early.
     ctx.holdBalance(s.phase === "spin");
+    // Dec 27: the croupier's recorded lines (../../voice.js). opts.voice = this table's line prefix ("rl", "mw", "bc"),
+    // opts.resultVoice(outcome) = the group that calls the result ("rl-17"). Silent until the lines are recorded.
+    if (window.AceTableVoice && opts.voice) {
+      const v = opts.voice, betting = s.phase === "open" || s.phase === "bets";
+      AceTableVoice.cue(v + "-phase", (betting ? "bets" : s.phase) + ":" + s.round,
+        betting ? v + "-place-bets" : s.phase === "spin" ? v + "-no-more-bets" : null, s.phase === "spin" ? { now: true } : undefined);
+      if (settled && opts.resultVoice) AceTableVoice.say(opts.resultVoice(s.outcome || {}));
+      // last few seconds to bet: a hurry-up line (once per round)
+      AceTableVoice.cue(v + "-last", s.phase === "bets" && s.left != null && s.left <= 5 ? "l" + s.round : "-", s.phase === "bets" && s.left <= 5 ? "last-call" : null);
+    }
     if (settled) {
       shownResultFor = s.round;
       const r = s.myResult;
       if (r && r.staked) {
         const net = r.back - r.staked;
         if (net > 0) ctx.pop("+" + ctx.money(net), "You win", net >= r.staked * 10 || net >= 1000 ? "big" : true);
+        if (net > 0 && window.AceTableVoice && (net >= r.staked * 10 || net >= 1000)) AceTableVoice.say("big-win");
         else if (net < 0) ctx.pop(ctx.money(net), "No luck", false);
         else ctx.pop("Push", "Money back", true);
       }

@@ -60,7 +60,8 @@ Casino.register("wheel", {
     layer.className = "layer";
     betsBox.append(layer);
     const ui = Casino.roundUI(root, ctx, { goLabel: "Spin now", spinWord: "Round she goes",
-      resultText: o => !o.sym ? "" : o.sym === "ace" ? "The ACE! 40 to 1" : o.sym === "crown" ? "The Crown! 40 to 1" : `$${o.sym}` });
+      resultText: o => !o.sym ? "" : o.sym === "ace" ? "The ACE! 40 to 1" : o.sym === "crown" ? "The Crown! 40 to 1" : `$${o.sym}`,
+      voice: "mw", resultVoice: o => "mw-" + o.sym });   // Dec 27: host calls where it stopped
 
     function spinTo(i, seconds) {
       const from = angle;
