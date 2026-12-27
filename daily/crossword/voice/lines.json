@@ -1,0 +1,132 @@
+[
+ {
+  "id": "welcome",
+  "text": "Welcome to the ACE Mini! A tiny five by five crossword, all League and VALORANT words. It's quick, it's timed, and the whole clan gets the same one. Hear how to play is at the bottom if you want the walkthrough.",
+  "context": "First time this browser ever opens the Mini. Friendly, upbeat."
+ },
+ {
+  "id": "back-1",
+  "text": "Back for the Mini? The clock starts when you type.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-2",
+  "text": "Today's Mini is ready. Let's see that time.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-3",
+  "text": "Crossword time. Five by five, go fast.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "howto-1",
+  "text": "Here's how the ACE Mini works. It's a little five by five crossword, and every answer is something from League or VALORANT.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-2",
+  "text": "Tap a square and start typing. The clue for the word you're in is shown above the grid.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-3",
+  "text": "Tap the same square again to switch between across and down. You can also tap any clue in the list to jump straight to it.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-4",
+  "text": "On a keyboard, the arrow keys move you around, Backspace goes back a square, and Space or Enter flips direction.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-5",
+  "text": "On a phone you get a keyboard right under the grid, so the puzzle stays in view.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-6",
+  "text": "Stuck? Check marks any letters that are wrong. Reveal square fills in the one you're on, and Reveal word fills the whole word. But every bit of help is counted.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-7",
+  "text": "You can also turn on Auto-check, which turns wrong letters red as you type. Each wrong letter it catches counts as a Check.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-8",
+  "text": "Your time starts with your first letter. On the leaderboard, each Check adds ten seconds and each revealed square adds thirty, so solving it clean is the way to win.",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "howto-9",
+  "text": "Same puzzle for everyone, new one at midnight Adelaide time. Have fun!",
+  "context": "The how-to-play explainer, played in order. Clear and calm."
+ },
+ {
+  "id": "check-clean-1",
+  "text": "All good so far.",
+  "context": "You pressed Check and nothing was wrong. Approving."
+ },
+ {
+  "id": "check-clean-2",
+  "text": "Nothing wrong. Keep going.",
+  "context": "You pressed Check and nothing was wrong. Approving."
+ },
+ {
+  "id": "check-wrong-1",
+  "text": "A couple of those aren't right.",
+  "context": "You pressed Check and some letters were wrong. Gentle."
+ },
+ {
+  "id": "check-wrong-2",
+  "text": "Hmm, some of those need fixing.",
+  "context": "You pressed Check and some letters were wrong. Gentle."
+ },
+ {
+  "id": "reveal-1",
+  "text": "There you go. I won't tell anyone.",
+  "context": "You revealed a whole word. Light teasing."
+ },
+ {
+  "id": "reveal-2",
+  "text": "Revealed. We all need a hand sometimes.",
+  "context": "You revealed a whole word. Light teasing."
+ },
+ {
+  "id": "perfect-1",
+  "text": "No help at all! That's a proper solve.",
+  "context": "Solved with no Checks and no reveals. Big celebration."
+ },
+ {
+  "id": "perfect-2",
+  "text": "Clean solve, no help. Beautiful.",
+  "context": "Solved with no Checks and no reveals. Big celebration."
+ },
+ {
+  "id": "fast-1",
+  "text": "Under a minute! That was quick.",
+  "context": "Solved in a minute or less (with some help). Excited about the speed."
+ },
+ {
+  "id": "fast-2",
+  "text": "Speed run! Nice.",
+  "context": "Solved in a minute or less (with some help). Excited about the speed."
+ },
+ {
+  "id": "win-1",
+  "text": "Solved! Nice work.",
+  "context": "Solved the crossword, with a bit of help. Happy."
+ },
+ {
+  "id": "win-2",
+  "text": "There it is, grid complete.",
+  "context": "Solved the crossword, with a bit of help. Happy."
+ },
+ {
+  "id": "win-3",
+  "text": "Done! See how you stack up on the leaderboard.",
+  "context": "Solved the crossword, with a bit of help. Happy."
+ }
+]

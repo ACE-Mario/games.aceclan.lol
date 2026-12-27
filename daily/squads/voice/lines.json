@@ -1,0 +1,212 @@
+[
+ {
+  "id": "welcome",
+  "text": "Welcome to ACE Squads! Sixteen tiles, four hidden squads of four. Find what links them, and try not to fall for the red herrings. If you want the full rundown, hit Hear how to play down the bottom.",
+  "context": "First time this browser ever opens Squads. Friendly game-show host, not too fast."
+ },
+ {
+  "id": "back-1",
+  "text": "Welcome back to Squads. Sixteen fresh tiles are waiting.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-2",
+  "text": "Oh, you're back. Good. Today's squads are sneaky, I'll tell you that much.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "back-3",
+  "text": "Squads time. Find the four, dodge the herrings, keep your streak alive.",
+  "context": "Plays once a day when you come back (after your very first visit). Warm, quick."
+ },
+ {
+  "id": "howto-1",
+  "text": "Here's how Squads works. On the board there are sixteen tiles: champions, agents, items, maps, all sorts from League and VALORANT.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-2",
+  "text": "Hidden in there are four squads of four. Every tile belongs to exactly one squad, and each squad has something in common. Same region, same role, same weapon type, whatever it is.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-3",
+  "text": "Tap four tiles you think go together, then hit Submit. If you're right, that squad locks in at the top in its colour.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-4",
+  "text": "The colours tell you how hard it was. Gold is the easiest squad, then teal, then purple, and red is the nasty one.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-5",
+  "text": "If you're wrong, you lose one of your four mistakes. And if three of your four were right, I'll tell you you're one away, so you know you're close.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-6",
+  "text": "Watch out for red herrings. A tile might look like it fits two squads, but it only belongs to one. Sometimes the obvious answer is the trap.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-7",
+  "text": "Stuck? Hit Shuffle. Seeing the tiles in a new order can make a link jump out at you.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-8",
+  "text": "Run out of mistakes and the game's over, and I'll show you the squads you missed.",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "howto-9",
+  "text": "When you finish, you can add your score to the clan leaderboard. A clean solve is a hundred points, and each mistake costs you twenty. Good luck!",
+  "context": "The how-to-play explainer, played in order when you press Hear how to play. Calm, clear, like explaining it to a mate."
+ },
+ {
+  "id": "found-1",
+  "text": "That's a squad!",
+  "context": "You found a squad (used if there's no line for that colour). Pleased."
+ },
+ {
+  "id": "found-2",
+  "text": "Nice, locked in.",
+  "context": "You found a squad (used if there's no line for that colour). Pleased."
+ },
+ {
+  "id": "found-3",
+  "text": "Clean. Next one.",
+  "context": "You found a squad (used if there's no line for that colour). Pleased."
+ },
+ {
+  "id": "found-4",
+  "text": "Yep, that's the link.",
+  "context": "You found a squad (used if there's no line for that colour). Pleased."
+ },
+ {
+  "id": "found-gold-1",
+  "text": "Gold squad down. That was the warm-up.",
+  "context": "You found the gold squad, the easiest one."
+ },
+ {
+  "id": "found-gold-2",
+  "text": "There's the easy one. Don't get comfy.",
+  "context": "You found the gold squad, the easiest one."
+ },
+ {
+  "id": "found-teal-1",
+  "text": "Teal's done. Halfway there, maybe.",
+  "context": "You found the teal squad (second easiest)."
+ },
+ {
+  "id": "found-teal-2",
+  "text": "Teal squad, sorted. Nice spotting.",
+  "context": "You found the teal squad (second easiest)."
+ },
+ {
+  "id": "found-purple-1",
+  "text": "Purple! Ooh, that one's tricky. Well played.",
+  "context": "You found the purple squad (tricky)."
+ },
+ {
+  "id": "found-purple-2",
+  "text": "You got purple. Not everyone does.",
+  "context": "You found the purple squad (tricky)."
+ },
+ {
+  "id": "found-red-1",
+  "text": "Red squad?! That's the hard one. Big brain.",
+  "context": "You found the red squad, the hardest one. Impressed."
+ },
+ {
+  "id": "found-red-2",
+  "text": "You cracked red. I'm genuinely impressed.",
+  "context": "You found the red squad, the hardest one. Impressed."
+ },
+ {
+  "id": "one-away-1",
+  "text": "Ooh, one away.",
+  "context": "A wrong guess where three of the four were right. Teasing, encouraging."
+ },
+ {
+  "id": "one-away-2",
+  "text": "So close. Three of those are right.",
+  "context": "A wrong guess where three of the four were right. Teasing, encouraging."
+ },
+ {
+  "id": "one-away-3",
+  "text": "One away. Swap one out and try again.",
+  "context": "A wrong guess where three of the four were right. Teasing, encouraging."
+ },
+ {
+  "id": "wrong-1",
+  "text": "Nope, not a squad.",
+  "context": "A wrong guess, not even close. Light, not mean."
+ },
+ {
+  "id": "wrong-2",
+  "text": "That's not it. Have another look.",
+  "context": "A wrong guess, not even close. Light, not mean."
+ },
+ {
+  "id": "wrong-3",
+  "text": "Red herring got you there.",
+  "context": "A wrong guess, not even close. Light, not mean."
+ },
+ {
+  "id": "last-life-1",
+  "text": "Careful now, that's your last life.",
+  "context": "A wrong guess that leaves only one mistake left. Tense."
+ },
+ {
+  "id": "last-life-2",
+  "text": "One mistake left. Make it count.",
+  "context": "A wrong guess that leaves only one mistake left. Tense."
+ },
+ {
+  "id": "shuffle-1",
+  "text": "Shake it up.",
+  "context": "You pressed Shuffle. Quick and light."
+ },
+ {
+  "id": "shuffle-2",
+  "text": "Fresh eyes.",
+  "context": "You pressed Shuffle. Quick and light."
+ },
+ {
+  "id": "shuffle-3",
+  "text": "Shuffling the deck.",
+  "context": "You pressed Shuffle. Quick and light."
+ },
+ {
+  "id": "perfect-1",
+  "text": "A perfect board! No mistakes at all. That's how it's done.",
+  "context": "You solved all four squads with no mistakes. Big celebration."
+ },
+ {
+  "id": "perfect-2",
+  "text": "Flawless. Four squads, zero mistakes. Take a bow.",
+  "context": "You solved all four squads with no mistakes. Big celebration."
+ },
+ {
+  "id": "win-1",
+  "text": "All four squads! You got there.",
+  "context": "You solved all four squads, with some mistakes. Happy."
+ },
+ {
+  "id": "win-2",
+  "text": "Solved! A couple of bumps, but you got there.",
+  "context": "You solved all four squads, with some mistakes. Happy."
+ },
+ {
+  "id": "lose-1",
+  "text": "Out of tries. Here's what you missed.",
+  "context": "Out of mistakes, the game's over. Sympathetic, a little cheeky."
+ },
+ {
+  "id": "lose-2",
+  "text": "That's the game. Those squads were mean today. Get 'em tomorrow.",
+  "context": "Out of mistakes, the game's over. Sympathetic, a little cheeky."
+ }
+]
