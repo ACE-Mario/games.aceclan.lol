@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Who Am I? There's a card stuck to your head, and everyone can see it but you.",
+  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "On your turn, ask yes or no questions out loud on the call. Like, am I a person? Am I in a film?",
+  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Everyone else answers Yes, No or Maybe, and the majority answer counts. With the classic rule, you keep asking until you hear a No.",
+  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Think you know who you are? Type your guess any time on your turn. Small typos are fine.",
+  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "You get ten points for getting your card, plus bonus points the fewer questions you needed. The first three people to solve theirs get extra.",
+  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "A wrong guess costs two points, and ends your turn. Stuck? Buy a hint on your turn for three points.",
+  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "The leader picks the packs: famous people, characters, games, League champions, animals, food, and loads more. Have fun!",
+  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

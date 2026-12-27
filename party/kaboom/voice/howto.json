@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "This is ACE Kaboom. Don't be holding the bomb.",
+  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "A lit bomb gets passed around the table. It's got letters on it, like A N, or R T H.",
+  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "When it's yours, type a real word with those letters together, in that order, and press Enter. Like ant, or month, or earthly. Then the bomb flies to the next player with new letters.",
+  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "The fuse is secret. It could go after six seconds, or after forty. Whoever's holding it when it blows loses a heart. Lose them all and you're out.",
+  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "No word can be used twice in a game, and everyone can see what you're typing, so no pressure.",
+  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "A word of eleven letters or more wins you back a heart. And if you use every letter on the alphabet strip across your words, you get a heart back too.",
+  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "It gets hotter as you go: rarer letters, and shorter fuses. Last one standing wins.",
+  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]
