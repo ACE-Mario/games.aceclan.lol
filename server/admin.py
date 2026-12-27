@@ -19,6 +19,11 @@ Restart and stop never kill this process from inside: they hand the job to ACE S
 deploy use. It's started through "cmd /c start", so it isn't a child of this server and lives on when ACE Status
 ends this process; pythonw and CREATE_NO_WINDOW keep it hidden. Stop also tells ACE Status's Keep running not to
 bring the server back; start it again from Jerry's PC tab or ACE Status.
+
+Routes (all POST, all need the token): /api/admin/me (who am I), /api/admin/status (everything the panel shows),
+/api/admin/log (the server log's tail) and /api/admin/action ({"op": notice | close_room | close_game | kick | pause |
+game_off | restart | stop | cancel | signout_all, ...}; answers with the new status). server.py calls blocked() /
+off_games() before making a room, and runs restart_loop() in the background.
 """
 import base64
 import collections
@@ -36,7 +41,10 @@ from flask import jsonify, request
 import discord_auth
 import local_only
 
-ADMIN_HOURS = 8
+ADMIN_HOURS = 8                                                       # an admin token works this long
+MAX_TOKEN = 600                                                       # longer than any real token: refused unread
+MAX_PLANNED = 600                                                     # a timed restart is at most 10 minutes off
+COMMIT_EVERY = 60                                                     # seconds between git log calls for the panel
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE_DIR = os.path.join(HERE, "saved", "admin")
 SETTINGS_FILE = os.path.join(SAVE_DIR, "settings.json")
@@ -55,11 +63,13 @@ srv = None                                                          # the server
 
 # ---- Who's allowed -------------------------------------------------------------------------
 def admin_ids():
+    """The Discord ids allowed in (ADMIN_DISCORD_IDS in discord.env, or the environment)."""
     raw = discord_auth.CONFIG.get("ADMIN_DISCORD_IDS", "") or os.environ.get("ADMIN_DISCORD_IDS", "")
     return {x.strip() for x in raw.replace(";", ",").split(",") if x.strip().isdigit()}
 
 
 def _key():
+    """The key admin tokens are signed with: made from the Discord app secret, so it never needs storing ("" = none)."""
     secret = discord_auth._secret()
     return hashlib.sha256(b"ace-admin-token:" + secret.encode()).digest() if secret else b""
 
@@ -77,15 +87,17 @@ def make_token(user):
 def read_token(token):
     """The admin a token belongs to, or None: fake, old, signed out everywhere, or no longer on the list."""
     key = _key()
-    if not key or not isinstance(token, str) or "." not in token or len(token) > 600:
+    if not key or not isinstance(token, str) or "." not in token or len(token) > MAX_TOKEN:
         return None
     body, _, sig = token.rpartition(".")
-    if not hmac.compare_digest(sig, hmac.new(key, body.encode(), hashlib.sha256).hexdigest()):
+    # Compared as bytes: compare_digest raises on str with non-ASCII characters, which a made-up token could have.
+    if not hmac.compare_digest(sig.encode(), hmac.new(key, body.encode(), hashlib.sha256).hexdigest().encode()):
         return None
     try:
         who = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     except ValueError:
         return None
+    # "epoch" goes up with Sign out everywhere, so every older token stops working at once.
     if (not isinstance(who, dict) or who.get("exp", 0) < time.time() or who.get("epoch") != _settings["epoch"]
             or str(who.get("id")) not in admin_ids()):
         return None
@@ -112,6 +124,7 @@ def _guard():
 
 # ---- Saved settings and the action log -----------------------------------------------------
 def _load():
+    """Read the saved settings (off games, pause, sign-out epoch) at start-up."""
     try:
         with open(SETTINGS_FILE, encoding="utf-8") as f:
             data = json.load(f)
@@ -122,6 +135,7 @@ def _load():
 
 
 def _save():
+    """Save the settings (via a temp file, so a crash never leaves half a file)."""
     os.makedirs(SAVE_DIR, exist_ok=True)
     tmp = SETTINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -130,6 +144,7 @@ def _save():
 
 
 def _record(who, op, detail):
+    """Write one admin action to the server log and the action log file."""
     line = {"at": int(time.time()), "by": who.get("name", ""), "id": who.get("id", ""), "op": op, **detail}
     srv.log(f"admin: {who.get('name', '?')} {op} " + json.dumps(detail, ensure_ascii=False)[:200])
     try:
@@ -141,6 +156,7 @@ def _record(who, op, detail):
 
 
 def _recent_actions(n=30):
+    """The last n admin actions, newest first."""
     try:
         with open(ACTIONS_FILE, encoding="utf-8") as f:
             lines = collections.deque(f, maxlen=n)
@@ -160,6 +176,7 @@ def blocked(game_id):
 
 
 def off_games():
+    """The ids of the games switched off."""
     return set(_settings["off"])
 
 
@@ -168,7 +185,8 @@ _commit = {"at": 0.0, "text": ""}
 
 
 def _git_commit():
-    if time.time() - _commit["at"] > 60:
+    """The commit the server's files are on ("hash date subject"), asked of git at most once a minute."""
+    if time.time() - _commit["at"] > COMMIT_EVERY:
         _commit["at"] = time.time()
         try:
             out = subprocess.run(["git", "log", "-1", "--format=%h %cI %s"], cwd=srv.SITE, capture_output=True,
@@ -180,6 +198,8 @@ def _git_commit():
 
 
 def _memory_mb():
+    """This process's memory in MB: psutil if it's installed, else Windows' own counters, else Linux's peak; None if
+    none of those work."""
     try:
         import psutil                                            # not required: shown when it's installed
         return round(psutil.Process().memory_info().rss / 1e6)
@@ -217,21 +237,23 @@ def _auto_deploy():
             data = json.load(f)
     except (OSError, ValueError):
         return None
+    if not isinstance(data, dict):
+        return None
+    # The games server's part of the file, wherever the auto deploy keeps it (its layout has changed over time).
     games = None
     for key in ("programs", "services", "restart", "restarts"):
-        part = data.get(key) if isinstance(data, dict) else None
+        part = data.get(key)
         if isinstance(part, dict) and isinstance(part.get("games"), dict):
             games = part["games"]
             break
-    if games is None and isinstance(data, dict) and isinstance(data.get("games"), dict):
+    if games is None and isinstance(data.get("games"), dict):
         games = data["games"]
-    if not isinstance(data, dict):
-        return None
     small = {k: v for k, v in (games or {}).items() if isinstance(v, (str, int, float, bool)) or v is None}
     return {"games": small or None, "at": data.get("at") or data.get("updated")}
 
 
 def _room_row(room):
+    """One room for the panel: its game, phase and everyone in it (call holding srv.lock)."""
     s = room.state if isinstance(room.state, dict) else {}
     seats = s.get("seats") or []
     people = []
@@ -248,6 +270,8 @@ def _room_row(room):
 
 
 def status():
+    """Everything the admin panel shows: the server, totals, every game and room, the planned restart, the log of
+    admin actions."""
     with srv.lock:
         rooms = [_room_row(r) for r in srv.rooms.values()]
         playing = sum(1 for r in srv.rooms.values() if srv.closes_when_empty(r) and srv.in_progress(r))
@@ -312,6 +336,7 @@ def close_room(code, message):
 
 
 def remove_player(code, pid, who):
+    """Kick someone from a room (server.py's kick: 10 minute ban). Call holding srv.lock."""
     room = srv.rooms.get(code)
     if not room:
         return "That room has closed."
@@ -321,6 +346,7 @@ def remove_player(code, pid, who):
 
 
 def _pythonw():
+    """pythonw.exe next to this Python (no console window), or this Python if there isn't one."""
     exe = sys.executable or "python"
     w = os.path.join(os.path.dirname(exe), "pythonw.exe")
     return w if os.path.exists(w) else exe
@@ -358,6 +384,7 @@ def hand_off(verb):
 
 
 def _quiet():
+    """Nobody's connected and no game is running."""
     with srv.lock:
         players = sum(1 for room in srv.rooms.values() for p in room.players.values()
                       if p["sids"] and not p.get("bot"))
@@ -393,6 +420,8 @@ def restart_loop(sleep):
 
 
 def plan(verb, mode, seconds, who):
+    """Plan a restart / stop: mode "timer" (in `seconds`, max MAX_PLANNED) or "empty" (once nobody's on).
+    restart_loop carries it out. Warns everyone when there's time to."""
     if _can_hand_off():
         return _can_hand_off()
     with _lock:
@@ -401,7 +430,7 @@ def plan(verb, mode, seconds, who):
         if _restart["mode"]:
             return "A restart or stop is already planned. Cancel it first."
         _restart.update(verb=verb, mode=mode, by=who.get("name", ""), handed=False,
-                        at=time.time() + max(0, min(int(seconds or 0), 600)))
+                        at=time.time() + max(0, min(int(seconds or 0), MAX_PLANNED)))
     if mode == "timer" and seconds >= 5:
         word = "restarts" if verb == "restart" else "shuts down"
         notice(f"Heads up: the games server {word} in {_say(seconds)}." +
@@ -410,11 +439,13 @@ def plan(verb, mode, seconds, who):
 
 
 def _say(s):
+    """Seconds in words: "45 seconds", "1 minute", "5 minutes"."""
     s = int(s)
     return f"{s} seconds" if s < 60 else f"{s // 60} minute{'s' if s >= 120 else ''}"
 
 
 def cancel(who):
+    """Call off a planned restart / stop, unless ACE Status already has it."""
     with _lock:
         if not _restart["mode"]:
             return "Nothing is planned."
@@ -428,6 +459,7 @@ def cancel(who):
 
 
 def action(who, body):
+    """Carry out one admin action ({"op": ...}). Returns an error, or None; every change is recorded."""
     op = str(body.get("op") or "")
     if op == "notice":
         text = str(body.get("text") or "").strip()
@@ -477,7 +509,10 @@ def action(who, body):
             return "There's no game called that."
         with _lock:
             off = set(_settings["off"])
-            off.add(gid) if body.get("on") else off.discard(gid)
+            if body.get("on"):
+                off.add(gid)
+            else:
+                off.discard(gid)
             _settings["off"] = sorted(off)
             _save()
         _record(who, op, {"game": gid, "off": bool(body.get("on"))})
@@ -506,6 +541,7 @@ def action(who, body):
 
 
 def register(app, server):
+    """Add the /api/admin routes to the Flask app. `server` is server.py itself (rooms, lock, socketio, log ...)."""
     global srv
     srv = server
     _load()

@@ -9,6 +9,23 @@ it's "even money", which comes to the same thing).
 Round: sit down and put a bet in the circle -> a countdown starts (everyone pressing Deal starts it sooner) ->
 [insurance, INSURE_SECONDS, when the dealer shows an ace] -> each hand plays in turn (TURN_SECONDS each; someone
 who left stands) -> the dealer draws -> payouts -> next round.
+
+Phases (s["phase"]): "open" (nobody has bet) -> "bets" (countdown in s["ends"]) -> ["insure"] -> "play" -> "dealer"
+-> "done" (results up for DONE_SECONDS) -> "bets" again if anyone left a bet out, else "open".
+
+State (casino_base.py adds table, label, log, v):
+    seats, bets, last, ready    per seat (SEATS of them): who sits there, chips in the circle now, their last bet
+                                (for Rebet); ready = player ids who pressed Deal
+    hands       per seat, a list of hands (more than one after a split): {"cards", "bet", "done", "doubled", "split",
+                "result": None|bust|blackjack|surrender|win|push|lose, "paid", "aces" (a split ace: one card only)}
+    dealer, hole                the dealer's cards; hole = the second card is still face down
+    turn                        (seat, hand index) whose go it is, or None
+    ins                         per seat during an ace up: {"amount", "decided", "result"} or None
+    shoe, round
+
+Page -> server: sit, leave, bet ({amount}), rebet, clear, deal, insure / noinsure, hit, stand, double, split,
+surrender. Money goes through wallet.py at once (take on bet, pay/refund later). The view hides the dealer's hole
+card (sent as "??") until the dealer plays or shows a blackjack.
 """
 import time
 
@@ -21,7 +38,11 @@ BET_SECONDS = 15
 TURN_SECONDS = 25
 SEAT_HOLD_SECONDS = 90    # someone who left an idle table keeps their seat this long (a reload, a dropped phone)
 AWAY_SECONDS = 3           # a hand whose player has gone stands after this long
-DEALER_STEP = 0.9
+DEALER_STEP = 0.9         # seconds between the dealer's cards, so they come one at a time
+DEALER_STANDS = 17        # the dealer draws below this (and stands on soft 17 too)
+DECKS = 6
+FRESH_SHOE = 75           # fewer cards than this left before a round: a fresh shoe goes in
+EMPTY_SHOE = 20           # ...and mid-round, so a round never runs out of cards
 DONE_SECONDS = 6
 INSURE_SECONDS = 10
 MAX_HANDS = 4              # splitting a pair again and again stops at four hands
@@ -45,10 +66,12 @@ def value(cards):
 
 
 def is_bj(cards):
+    """A natural: 21 with the first two cards."""
     return len(cards) == 2 and value(cards)[0] == 21
 
 
 def ten(c):
+    """A ten-value card (cards are strings like "TH", "KS", "9D")."""
     return c[0] in "TJQK"
 
 
@@ -58,15 +81,18 @@ class Blackjack(CasinoTable):
     tables = {"casino-blackjack-1": "Blackjack", "casino-blackjack-2": "Blackjack (second table)"}
 
     def setup(self, s):
+        """A fresh empty table (see the top of the file for each key)."""
         s.update({"phase": "open", "ends": 0, "seats": [None] * SEATS, "bets": [0] * SEATS, "ready": [],
                   "hands": [[] for _ in range(SEATS)], "dealer": [], "hole": True, "turn": None,
-                  "shoe": shoe(6), "last": [0] * SEATS, "round": 0, "ins": [None] * SEATS})
+                  "shoe": shoe(DECKS), "last": [0] * SEATS, "round": 0, "ins": [None] * SEATS})
 
     def _seat(self, s, pid):
+        """This player's seat number, or None."""
         return s["seats"].index(pid) if pid in s["seats"] else None
 
     # ---- Moves -------------------------------------------------------------------------------
     def act(self, room, s, pid, action, data):
+        """One move from a player (see the top of the file). Returns an error to show them, or None."""
         seat = self._seat(s, pid)
         if action == "sit":
             try:
@@ -141,14 +167,17 @@ class Blackjack(CasinoTable):
         return "Unknown move."
 
     def _all_ready(self, room, s):
+        """Everyone with a bet out has pressed Deal (people who've gone don't hold it up)."""
         betting = [s["seats"][i] for i in range(SEATS) if s["bets"][i] and s["seats"][i]]
         return bool(betting) and all(q in s["ready"] or not self.here(room, q) for q in betting)
 
     def _check_open(self, s):
+        """Last bet taken back: stop the countdown."""
         if s["phase"] == "bets" and not any(s["bets"]):
             s["phase"], s["ends"] = "open", 0
 
     def _clear_round(self, s):
+        """Sweep the cards off the table, ready for the next round."""
         s["hands"] = [[] for _ in range(SEATS)]
         s["ins"] = [None] * SEATS
         s["dealer"] = []
@@ -157,13 +186,15 @@ class Blackjack(CasinoTable):
 
     # ---- The deal ----------------------------------------------------------------------------
     def _draw(self, s):
-        if len(s["shoe"]) < 20:
-            s["shoe"] = shoe(6)
+        """The next card from the shoe."""
+        if len(s["shoe"]) < EMPTY_SHOE:
+            s["shoe"] = shoe(DECKS)
         return s["shoe"].pop()
 
     def _deal(self, room, s):
-        if len(s["shoe"]) < 75:
-            s["shoe"] = shoe(6)
+        """Bets in: turn each bet into a hand, deal two cards each (and two to the dealer), then insurance or play."""
+        if len(s["shoe"]) < FRESH_SHOE:
+            s["shoe"] = shoe(DECKS)
             self._log(s, "A fresh shoe goes in.")
         s["round"] += 1
         s["ready"] = []
@@ -178,7 +209,7 @@ class Blackjack(CasinoTable):
         s["dealer"] = []
         s["hole"] = True
         s["ins"] = [None] * SEATS
-        for _ in range(2):
+        for _ in range(2):                                   # one card each round the table, twice, like a real deal
             for i in range(SEATS):
                 for h in s["hands"][i]:
                     h["cards"].append(self._draw(s))
@@ -200,10 +231,12 @@ class Blackjack(CasinoTable):
 
     @staticmethod
     def _hand(bet, split=False, cards=None):
+        """A new hand for a bet (see "hands" at the top)."""
         return {"cards": cards or [], "bet": bet, "done": False, "doubled": False, "split": split,
                 "result": None, "paid": 0, "aces": False}
 
     def _insure(self, room, s, seat, yes):
+        """Yes or no to insurance: costs half the first hand's bet."""
         if s["phase"] != "insure":
             return "Insurance is only offered when the dealer shows an ace."
         ins = s["ins"][seat]
@@ -246,7 +279,7 @@ class Blackjack(CasinoTable):
             pid = s["seats"][i]
             if d_bj:
                 ins["result"] = "won"
-                self.pay(room, s, pid, ins["amount"] * 3, ins["amount"], "on insurance")
+                self.pay(room, s, pid, ins["amount"] * 3, ins["amount"], "on insurance")    # 2 to 1, stake back
                 self._log(s, f"{self.name_of(room, pid)}'s insurance pays {money(ins['amount'] * 2)}.", "win")
             else:
                 ins["result"] = "lost"
@@ -262,6 +295,7 @@ class Blackjack(CasinoTable):
         self._next_turn(room, s)
 
     def _next_turn(self, room, s):
+        """Hand the go to the next unfinished hand (seat by seat, then hand by hand); none left = the dealer plays."""
         start = s["turn"] or (0, 0)
         for i in range(start[0], SEATS):
             for k, h in enumerate(s["hands"][i]):
@@ -277,6 +311,7 @@ class Blackjack(CasinoTable):
         s["ends"] = time.time() + DEALER_STEP
 
     def _play(self, room, s, seat, action):
+        """Hit, stand, double, split or surrender on the hand whose turn it is."""
         k = s["turn"][1]
         hands = s["hands"][seat]
         h = hands[k]
@@ -330,22 +365,25 @@ class Blackjack(CasinoTable):
 
     @staticmethod
     def _can_split(hands, h):
+        """A pair (any two tens count), fewer than MAX_HANDS hands, and not a split ace."""
         c = h["cards"]
         return (len(hands) < MAX_HANDS and len(c) == 2 and not h["aces"] and not h["doubled"]
                 and (c[0][0] == c[1][0] or (ten(c[0]) and ten(c[1]))))
 
     @staticmethod
     def _can_surrender(hands, h):
+        """Late surrender: only your first two cards, before any split or double."""
         return len(hands) == 1 and not h["split"] and len(h["cards"]) == 2 and not h["doubled"]
 
     def _finish(self, room, s):
+        """Settle every hand against the dealer. `back` = what goes back to the wallet, stake included."""
         d_total = value(s["dealer"])[0]
         d_bj = is_bj(s["dealer"])
         for i in range(SEATS):
             pid = s["seats"][i]
             for h in s["hands"][i]:
                 total = value(h["cards"])[0]
-                bj = is_bj(h["cards"]) and not h["split"]
+                bj = is_bj(h["cards"]) and not h["split"]       # 21 on a split hand is just 21
                 if h["result"] == "bust":
                     back, res = 0, "bust"
                 elif h["result"] == "surrender":
@@ -353,7 +391,7 @@ class Blackjack(CasinoTable):
                 elif d_bj:
                     back, res = (h["bet"], "push") if bj else (0, "lose")
                 elif bj:
-                    back, res = h["bet"] + h["bet"] * 3 // 2, "blackjack"
+                    back, res = h["bet"] + h["bet"] * 3 // 2, "blackjack"      # 3 to 2
                 elif d_total > 21 or total > d_total:
                     back, res = h["bet"] * 2, "win"
                 elif total == d_total:
@@ -375,6 +413,8 @@ class Blackjack(CasinoTable):
         s["phase"], s["ends"] = "done", time.time() + DONE_SECONDS
 
     def tick(self, room, now):
+        """Runs the table's clocks: free seats, start the deal, insurance timeout, stand for slow/away players,
+        draw the dealer's cards one by one, and clear up after the results."""
         s = room.state
         ph = s["phase"]
         if ph == "open":                                      # an idle table: seats of people gone a while come free
@@ -403,6 +443,7 @@ class Blackjack(CasinoTable):
             seat = s["turn"][0]
             pid = s["seats"][seat]
             away = not (pid and self.here(room, pid))
+            # s["ends"] - TURN_SECONDS is when this turn started: someone who's gone stands AWAY_SECONDS in.
             if now >= s["ends"] or (away and now >= s["ends"] - TURN_SECONDS + AWAY_SECONDS):
                 self._play(room, s, seat, "stand")
                 return True
@@ -410,7 +451,7 @@ class Blackjack(CasinoTable):
         if ph == "dealer" and now >= s["ends"]:
             live = any(h["result"] not in ("bust", "blackjack", "surrender") for hs in s["hands"] for h in hs)
             total, soft = value(s["dealer"])
-            if live and total < 17:
+            if live and total < DEALER_STANDS:          # nobody left to beat: the dealer doesn't need to draw
                 s["dealer"].append(self._draw(s))
                 s["ends"] = now + DEALER_STEP
             else:
@@ -429,6 +470,7 @@ class Blackjack(CasinoTable):
         return False
 
     def on_table(self, s):
+        """Money each player has out on the table right now (bets, unpaid hands, open insurance), by player id."""
         out = {}
         for i, pid in enumerate(s["seats"]):
             if not pid:
@@ -445,6 +487,8 @@ class Blackjack(CasinoTable):
 
     # ---- View --------------------------------------------------------------------------------
     def table_view(self, room, s, pid):
+        """Everyone sees every hand; the dealer's hole card is "??" until it's turned. `can` / `insure` are only
+        filled in for the player whose decision it is."""
         seats = []
         for i in range(SEATS):
             q = s["seats"][i]

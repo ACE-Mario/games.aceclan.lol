@@ -93,14 +93,11 @@
     {"who": "blind", "go": [1, 18]},
     {"who": "deaf", "go": [10, 19]},
     {"who": "mute", "go": [11, 19]},
-    {"who": "blind", "press": "hN"},
-    {"who": "deaf", "go": [10, 24]},
-    {"who": "blind", "press": "hN"},
-    {"who": "mute", "go": [10, 24]},
+    {"together": [{"who": "blind", "press": "hN"}, {"who": "deaf", "go": [10, 24]}]},
+    {"together": [{"who": "blind", "press": "hN"}, {"who": "mute", "go": [10, 24]}]},
     {"who": "blind", "go": [10, 19]},
     {"who": "deaf", "go": [19, 25]},
-    {"who": "deaf", "press": "hF"},
-    {"who": "blind", "go": [10, 24]},
+    {"together": [{"who": "deaf", "press": "hF"}, {"who": "blind", "go": [10, 24]}]},
     {"all": "exit"}
   ]
 }

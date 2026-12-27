@@ -2,7 +2,7 @@
 
 An improv slideshow game. One player gives a talk they have never seen, out loud (on the call, or the page's
 own voice chat). The next player round the table is their assistant, behind the scenes: before each slide,
-they pick it from three surprises of the kind that comes next. Everyone else is the audience: they listen
+they pick it from two surprises of the kind that comes next. Everyone else is the audience: they listen
 and tap thumbs up or down while the talk is on (the crowd meter), then write a short comment. The presenter
 scores from the meter and the assistant gets half of that. At the end everyone hands out an award they name. Everyone presents once
 (or twice).
@@ -14,7 +14,7 @@ closing slot two closing lines. Two room options change the deck: "Long talks" (
 
     ready   a few seconds before the game
     prep    everyone fills the blank in three talk-title templates ("Why I Will Never Again ___")
-    pick    the presenter picks one of two titles; the assistant lines up the first text slide
+    pick    the presenter picks one of three titles; the assistant lines up the first text slide
     talk    the presenter clicks through the 8 slides, the assistant picks each next one, the audience taps
             thumbs up / down into the crowd meter
     comment the audience writes a short comment on the talk
@@ -302,6 +302,20 @@ class WingingIt(SeatedGame):
         self._log(s, f"Talk {s['ti'] + 1} of {len(s['queue'])}: {self._name(room, pres)} presents, "
                      f"{self._name(room, t['assistant'])} is behind the scenes on slides.", "go")
 
+    def _drop_talk(self, room, s, now):
+        """The presenter left before their talk got going: no talk, no points, no comments, on to the next one."""
+        t = s["talk"]
+        self._log(s, f"{self._name(room, t['presenter'])} left, so their talk is skipped.")
+        for c in t["choices"]:                # their titles can turn up for someone else
+            for x in s["titles"]:
+                if c.get("by") and x["text"] == c["text"] and x["by"] == c["by"]:
+                    x["used"] = False
+        # The writer's points are only given when the talk starts (_start_talk sets up the deck), so only take them
+        # back if that happened; a title picked a moment before the presenter left never paid out.
+        if t["deck"] and t["title"] and t["title"].get("by") and t["title"]["by"] != t["presenter"]:
+            self._add(s, t["title"]["by"], -WRITER_POINTS)   # the writer's points were for a talk that didn't happen
+        self._next_talk(room, s, now)
+
     def _assistant(self, room, s, pres):
         """The next player round the table who's here (people before bots when the presenter is a person)."""
         here = self._here(room, s)
@@ -553,8 +567,14 @@ class WingingIt(SeatedGame):
             busy = [pid for pid in s["entries"] if self._todo(s, pid)]
             done = not any(self.present(room, pid) for pid in busy)
         elif ph == "pick":
-            done = bool(t["title"]) or not self.present(room, t["presenter"])
+            if not self.present(room, t["presenter"]):
+                self._drop_talk(room, s, now)
+                return True
+            done = bool(t["title"])
         elif ph == "talk":
+            if not self.present(room, t["presenter"]) and len(t["deck"]) <= 1:
+                self._drop_talk(room, s, now)         # gone before the first slide: nothing to score
+                return True
             done = not self.present(room, t["presenter"])
             if now - t["sampled"] >= SAMPLE_EVERY:
                 t["sampled"] = now

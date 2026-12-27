@@ -6,6 +6,26 @@ plus up to 500 more for being quick. Questions come from trivia/questions.js, wh
 uses too, so packs are edited in one place.
 
 Anyone can take a seat while a game is running and starts on 0 points.
+
+Two formats: "classic" is multiple choice only. "show" adds streak bonuses (3+ right in a row), turns every
+NUMBER_EVERY-th question into a "closest number" question (typed answer, points for being close) and makes the last
+question the Final, where everyone first bets some of their points on a category they're told.
+
+Phases (s["phase"]): "ready" (a few seconds before Q1) -> "question" -> "reveal" -> next question ... For the Final:
+"wager" (bet) -> "question" -> "reveal". Then "done".
+
+State, besides base.py's (players are kept by player id here, not seat, because people join mid-game):
+    quiz        [{"kind": choice|number|final, "q", "answers" + "right" (index), or "answer" + "unit", "pack"}]
+    index       the question now (-1 before the first); asked = when it was asked; until = when this phase ends
+    limit       seconds per question from the options (number questions get 1.25x, the Final 1.5x)
+    scores, streaks, correct    per player id
+    answers     this question: {pid: (choice index or typed number, seconds taken)}
+    gained, bonus               this question's points per player (shown at the reveal)
+    wagers, wager_q             the Final's bets and question (kept aside while betting)
+    bot_plan    {bot pid: [answer at time, answer]}
+
+Page -> server: answer ({choice} or {value} for number questions), wager ({bet}). The view never has the right
+answer before the reveal, and other players' picks/guesses only show at the reveal.
 """
 import os
 import random
@@ -17,7 +37,6 @@ from .paths import game_dir
 from . import showbook
 from .filecache import by_mtime
 
-SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUESTIONS_JS = os.path.join(game_dir("trivia"), "questions.js")
 NUMBERS_TXT = os.path.join(game_dir("trivia"), "numbers.txt")
 READY_SECONDS = 4
@@ -29,6 +48,12 @@ CLOSEST_BONUS = 250        # number questions: the closest guess gets this on to
 EXACT_BONUS = 500          # ...and spot on gets this
 NO_POINTS_FINAL = 500      # the Final for someone with nothing to bet: a right answer is worth this
 REVEAL_SECONDS = 6
+REVEAL_EXTRA = 2           # number questions and the Final stay up 2 s longer (there's more to read)
+NUMBER_TIME = 1.25         # number questions get this much more time than the options say (typing takes longer)
+FINAL_TIME = 1.5           # ...and the Final this much
+RIGHT_POINTS = 500         # a right answer: 500, plus up to SPEED_POINTS more the quicker you were
+SPEED_POINTS = 500
+BOT_WAGER_AFTER = 3        # bots place their Final bet this many seconds into the betting
 LETTERS = "ABCD"
 
 
@@ -92,6 +117,7 @@ def number_points(guess, answer, year=False):
 
 
 def fmt_num(v):
+    """A number answer for the log: 1,234 or 3.14 (no trailing zeros)."""
     return f"{int(v):,}" if float(v).is_integer() else f"{v:,.2f}".rstrip("0").rstrip(".")
 
 
@@ -123,6 +149,8 @@ class Trivia(SeatedGame):
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
+        """Pick the questions (ones not asked lately first, see showbook.fresh), shuffle each one's answers and lay
+        out the show format's number questions and Final."""
         packs = load_packs()
         pick = [k for k in s["options"]["pack"].split(",") if k in packs]
         pool = [q for k in pick for q in packs[k]["questions"]]
@@ -155,6 +183,7 @@ class Trivia(SeatedGame):
         return None
 
     def joined(self, room, s, pid):
+        """Someone sat down mid-quiz: they start on 0."""
         if self.in_game(s) and pid not in s["seats"]:
             s["seats"].append(pid)
             s["scores"].setdefault(pid, 0)
@@ -166,6 +195,7 @@ class Trivia(SeatedGame):
                 if room.players.get(pid, {}).get("role") == "player" and self.present(room, pid)]
 
     def _ask_next(self, room, s, now):
+        """Next question (or the Final's betting first, or the end of the quiz)."""
         s["index"] += 1
         if s["index"] >= len(s["quiz"]):
             self._end(room, s)
@@ -186,16 +216,19 @@ class Trivia(SeatedGame):
         s["phase"] = "question"
         showbook.mark("trivia-num" if q.get("kind") == "number" else "trivia", [q["q"].lower()])
         s["asked"] = now
-        s["until"] = now + s["limit"] * (1.5 if q.get("kind") == "final" else 1.25 if q.get("kind") == "number" else 1)
+        s["until"] = now + self._limit(s)
 
     def _limit(self, s):
+        """Seconds to answer the question now (more for number questions and the Final)."""
         q = s["quiz"][s["index"]]
-        return s["limit"] * (1.5 if q.get("kind") == "final" else 1.25 if q.get("kind") == "number" else 1)
+        return s["limit"] * (FINAL_TIME if q.get("kind") == "final" else NUMBER_TIME if q.get("kind") == "number" else 1)
 
     def _reveal(self, room, s, now):
+        """Time's up: show the answer and score everyone. Multiple choice is scored here; number questions and the
+        Final have their own rules below."""
         q = s["quiz"][s["index"]]
         s["phase"] = "reveal"
-        s["until"] = now + REVEAL_SECONDS + (2 if q.get("kind") in ("number", "final") else 0)
+        s["until"] = now + REVEAL_SECONDS + (REVEAL_EXTRA if q.get("kind") in ("number", "final") else 0)
         if q.get("kind") == "number":
             return self._reveal_number(room, s, q)
         if q.get("kind") == "final":
@@ -203,10 +236,10 @@ class Trivia(SeatedGame):
         right = 0
         for pid, (choice, taken) in s["answers"].items():
             if choice == q["right"]:
-                speed = max(0.0, 1 - taken / s["limit"])
-                pts = 500 + round(500 * speed)
+                speed = max(0.0, 1 - taken / s["limit"])          # 1 = answered at once, 0 = at the buzzer
+                pts = RIGHT_POINTS + round(SPEED_POINTS * speed)
                 s["streaks"][pid] = s["streaks"].get(pid, 0) + 1
-                if s.get("show") and s["streaks"][pid] >= 3:
+                if s.get("show") and s["streaks"][pid] >= 3:      # 3rd in a row +100, 4th +200, then +300 each
                     s["bonus"][pid] = min(STREAK_MAX, STREAK_STEP * (s["streaks"][pid] - 2))
                     pts += s["bonus"][pid]
                 s["correct"][pid] = s["correct"].get(pid, 0) + 1
@@ -217,18 +250,21 @@ class Trivia(SeatedGame):
             s["gained"][pid] = pts
             s["scores"][pid] = s["scores"].get(pid, 0) + pts
         for pid in s["seats"]:
-            if pid not in s["answers"]:
+            if pid not in s["answers"]:                   # no answer breaks a streak too
                 s["streaks"][pid] = 0
         n = len(s["answers"])
         self._log(s, f"Q{s['index'] + 1}: the answer was {LETTERS[q['right']]}. {q['answers'][q['right']]} "
                      f"({right} of {n} got it).", "good" if right else "")
 
     def _reveal_number(self, room, s, q):
+        """Closest-number question: points for how close each guess was, a bonus for the closest (ties all get it)
+        and another for spot on."""
         guesses = {pid: v for pid, (v, _) in s["answers"].items()}
         if guesses:
             best = min(abs(v - q["answer"]) for v in guesses.values())
+        # A whole number between 1000 and 2100 with no unit is a year: marked on the 100-year scale.
+        year = not q.get("unit") and float(q["answer"]).is_integer() and 1000 <= q["answer"] <= 2100
         for pid, v in guesses.items():
-            year = not q.get("unit") and float(q["answer"]).is_integer() and 1000 <= q["answer"] <= 2100
             pts = number_points(v, q["answer"], year)
             bonus = 0
             if abs(v - q["answer"]) == best:
@@ -244,6 +280,7 @@ class Trivia(SeatedGame):
                      + (f" Closest: {' and '.join(closest)}." if closest else ""), "good" if closest else "")
 
     def _reveal_final(self, room, s, q):
+        """The Final: win or lose what you bet. Someone with no points to bet gets NO_POINTS_FINAL for a right answer."""
         right = 0
         for pid in s["seats"]:
             if pid not in s["answers"] and pid not in s["wagers"]:
@@ -264,6 +301,7 @@ class Trivia(SeatedGame):
                      f"({right} got it).", "good" if right else "")
 
     def _wager(self, room, s, pid, data):
+        """A Final bet: 0 up to everything you have."""
         if s["phase"] != "wager":
             return "It's not time to bet."
         have = max(0, s["scores"].get(pid, 0))
@@ -275,6 +313,7 @@ class Trivia(SeatedGame):
         return None
 
     def _end(self, room, s):
+        """Last question done: name the winner(s) and save the show to the Hall of Fame (showbook)."""
         s["phase"] = "done"
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
@@ -286,6 +325,7 @@ class Trivia(SeatedGame):
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top:,} points!" if winners else "Quiz over.")
 
     def tick(self, room, now):
+        """Runs the quiz clock: seats new players, moves bots, and ends each phase when time's up or everyone's in."""
         s = room.state
         if not self.in_game(s):
             return False
@@ -299,10 +339,11 @@ class Trivia(SeatedGame):
             return True
         if s["phase"] == "wager":
             for pid in s["seats"]:                     # bots bet a sensible share
-                if self.is_bot(room, pid) and pid not in s["wagers"] and now >= s["until"] - WAGER_SECONDS + 3:
+                if self.is_bot(room, pid) and pid not in s["wagers"] and now >= s["until"] - WAGER_SECONDS + BOT_WAGER_AFTER:
                     have = max(0, s["scores"].get(pid, 0))
                     s["wagers"][pid] = int(have * random.choice([0.25, 0.5, 0.5, 0.75, 1.0]))
                     changed = True
+            # Only people with points have something to bet. Nobody like that here = straight on to the question.
             waiting = [p for p in self._answering(room, s) if s["scores"].get(p, 0) > 0]
             if now >= s["until"] or (waiting and all(p in s["wagers"] for p in waiting)) or not waiting:
                 self._ask_next(room, s, now)
@@ -327,7 +368,7 @@ class Trivia(SeatedGame):
         for pid in s["seats"]:
             if not self.is_bot(room, pid) or pid in s["answers"]:
                 continue
-            if pid not in plan and q.get("kind") == "number":
+            if pid not in plan and q.get("kind") == "number":    # a guess within 3% .. 60% of the answer
                 spread = random.choice([0.03, 0.1, 0.2, 0.35, 0.6])
                 guess = q["answer"] * (1 + random.uniform(-spread, spread))
                 guess = round(guess) if abs(q["answer"]) >= 20 or float(q["answer"]).is_integer() else round(guess, 1)
@@ -336,7 +377,7 @@ class Trivia(SeatedGame):
                 knows = random.random() < self.bot_right
                 wrong = [i for i in range(len(q["answers"])) if i != q["right"]]
                 pick = q["right"] if knows or not wrong else random.choice(wrong)
-                think = random.uniform(0.15, 0.5) if knows else random.uniform(0.35, 0.85)
+                think = random.uniform(0.15, 0.5) if knows else random.uniform(0.35, 0.85)    # share of the clock
                 plan[pid] = [s["asked"] + 1.5 + think * max(1, self._limit(s) - 2), pick]
             at, pick = plan[pid]
             if now >= at:
@@ -346,6 +387,7 @@ class Trivia(SeatedGame):
 
     # ---- Actions ---------------------------------------------------------------------------
     def play(self, room, s, pid, action, data):
+        """A player's answer or Final bet (this game passes player ids, not seats: it's late-join)."""
         if action == "wager":
             if pid not in s["seats"]:
                 return "Take a seat to play."
@@ -365,7 +407,7 @@ class Trivia(SeatedGame):
                 val = float(str(data.get("value", "")).replace(",", "").strip())
             except ValueError:
                 return "Type a number."
-            if val != val or abs(val) > 1e12:
+            if val != val or abs(val) > 1e12:             # val != val catches NaN
                 return "Type a number."
             s["answers"][pid] = (val, max(0.0, time.time() - s["asked"]))
             return None
@@ -379,6 +421,7 @@ class Trivia(SeatedGame):
         return None
 
     def skip(self, room, s):
+        """Leader's Skip: end the betting or the question now, or skip the reveal."""
         now = time.time()
         if s["phase"] == "wager":
             self._ask_next(room, s, now)
@@ -394,6 +437,8 @@ class Trivia(SeatedGame):
 
     # ---- View ------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
+        """The question (without its right answer until the reveal), the scoreboard, and this player's own answer.
+        Other players' picks only show once the answer is revealed."""
         out = {"packs": {k: p["name"] for k, p in load_packs().items()}, **showbook.view("trivia", s)}
         if not s["started"]:
             return out
