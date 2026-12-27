@@ -12,6 +12,7 @@
 //   AceVoice.lines("spin", "howto")            -> Promise<[{ id, text, context }]> ([] when there's no file)
 //   AceVoice.sequence("spin", ids, { onLine }) -> plays several lines one after another (skips missing ones)
 //   AceVoice.stop()                            stops whatever is playing
+//   window "acevoice:line" event               fires as each line starts: detail { game, id, audio } (the <audio>)
 //   AceVoice.enabled / AceVoice.setEnabled(b)  remembered per browser (localStorage "ace-voice"); off = never plays
 //
 // Paths are worked out from where this file was loaded, so it works on games.aceclan.lol, on the games server
@@ -66,6 +67,9 @@ window.AceVoice = (() => {
     const a = new Audio(fileUrl(game, id));
     a.volume = opts.volume == null ? 1 : Math.max(0, Math.min(1, opts.volume));
     current = a;
+    // Tell the page a line has started, with its <audio>: an animated How to play (Kangaroo Court's demo) follows
+    // the voice by reading a.currentTime, so its pictures land on the words whatever length the recording is.
+    try { window.dispatchEvent(new CustomEvent("acevoice:line", { detail: { game, id, audio: a } })); } catch { /* old browser */ }
     return new Promise(resolve => {
       const done = ok => { if (current === a) current = null; resolve(ok); };
       a.addEventListener("ended", () => done(true), { once: true });
@@ -83,6 +87,9 @@ window.AceVoice = (() => {
       const ln = typeof list[i] === "string" ? { id: list[i] } : list[i];
       if (my !== chain) break;
       if (!(await has(game, ln.id))) continue;
+      // warm up the next line while this one plays, so there's no gap while it downloads
+      const nx = list[i + 1] && (typeof list[i + 1] === "string" ? list[i + 1] : list[i + 1].id);
+      if (nx) { const warm = new Audio(); warm.preload = "auto"; warm.src = fileUrl(game, nx); }
       if (opts.onLine) opts.onLine(ln, i);
       if (await play(game, ln.id, opts)) played++;
       else if (my !== chain) break;                 // stopped half way

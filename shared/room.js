@@ -45,7 +45,7 @@ window.AceRoom = (() => {
     if (window.AceVoice) return Promise.resolve(window.AceVoice);
     if (!voiceLoad) voiceLoad = new Promise(resolve => {
       const s = document.createElement("script");
-      s.src = new URL("voicelines.js?v=20261227a", ROOM_SRC).href;
+      s.src = new URL("voicelines.js?v=20261227demo", ROOM_SRC).href;
       s.onload = () => resolve(window.AceVoice || null);
       s.onerror = () => resolve(null);
       document.head.appendChild(s);
@@ -84,14 +84,9 @@ window.AceRoom = (() => {
       b.addEventListener("click", e => {
         e.preventDefault();                       // in a <summary> the click would fold the box
         e.stopPropagation();
-        if (howto.on && howto.game === game) { V.stop(); howto.on = false; paintHowto(); return; }
-        Object.assign(howto, { on: true, game, text: "" });
+        if (howto.on && howto.game === game) { stopHowto(); return; }
         if (box.tagName === "DETAILS") box.open = true;
-        paintHowto();
-        V.sequence(game, list, {
-          onLine: ln => { howto.text = ln.text; paintHowto(); },
-          onEnd: () => { howto.on = false; howto.text = ""; paintHowto(); },
-        });
+        playHowto(game);
       });
       const summary = box.tagName === "DETAILS" && box.querySelector("summary");
       if (summary) {
@@ -108,6 +103,28 @@ window.AceRoom = (() => {
     });
   }
   const listenButton = (cfg, box) => listen(cfg.game, box);
+
+  // Reads a game's How to play out loud from line `from` (0 = the start), through the same shared state as the Listen
+  // buttons, so they show "■ Stop" and the line. Kangaroo Court's animated demo uses this for Play and its chapter
+  // buttons. Resolves to how many lines were played (0 = nothing recorded, or voice lines are off).
+  async function playHowto(game, from = 0) {
+    const V = await voice();
+    if (!V || !V.enabled) return 0;
+    const list = (await V.lines(game, "howto")).slice(Math.max(0, from));
+    if (!list.length) return 0;
+    V.stop();
+    Object.assign(howto, { on: true, game, text: "" });
+    paintHowto();
+    return V.sequence(game, list, {
+      onLine: ln => { howto.text = ln.text; paintHowto(); },
+      onEnd: () => { howto.on = false; howto.text = ""; paintHowto(); },
+    });
+  }
+  function stopHowto() {
+    if (window.AceVoice) AceVoice.stop();
+    howto.on = false; howto.text = "";
+    paintHowto();
+  }
 
   function start(cfg) {
     FX.soundButton();
@@ -847,5 +864,5 @@ window.AceRoom = (() => {
     }
   }
 
-  return { start, listen, esc, el, __state: () => live };
+  return { start, listen, playHowto, stopHowto, esc, el, __state: () => live };
 })();
