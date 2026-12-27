@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "This is ACE Out of Context. Say something innocent, and watch your mates ruin it.",
+  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "First, everyone gets a different innocent prompt, and writes a short, honest answer.",
+  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Then your answer goes to someone else. They only see what you said, never what you were asked, and they write the context that makes it sound as bad, or as daft, as possible.",
+  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "The kind of context changes each round. What were you really asked? Where did you say this out loud? Or, where was this note left?",
+  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "If the picture round's on, you pick a stock photo for an innocent reason, and the next player writes the caption you supposedly posted it with.",
+  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Then every pairing's shown, and everyone votes for the most ridiculous one. The twister gets points for every vote, and whoever got twisted gets some too, for being a good sport.",
+  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "At the end comes the Pile On. The quote that got off lightest comes back, and everyone twists it at once. Have fun, and sorry in advance.",
+  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

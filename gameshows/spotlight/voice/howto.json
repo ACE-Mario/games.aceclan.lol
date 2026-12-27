@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Spotlight. Please, take a seat.",
+  "context": "How to play, opening line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "First, pick your specialist subject from the list, or press Surprise me if you're feeling brave.",
+  "context": "How to play, part 2 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "In round one, each contestant sits in the spotlight chair, one at a time, and answers as many questions on their subject as they can before the clock runs out. Type the answer and press Enter.",
+  "context": "How to play, part 3 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Stuck? Pass, or just type pass. The answer's shown, and you move on. Passes don't lose you points, but they do break ties.",
+  "context": "How to play, part 4 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "If the clock runs out while a question's on screen, don't panic. I've started, so I'll finish. You still get to answer it.",
+  "context": "How to play, part 5 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Round two is general knowledge. The lowest score goes first, so the leader goes last, knowing exactly what they need.",
+  "context": "How to play, part 6 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Most points wins. Level on points? Fewest passes wins. Spelling doesn't need to be perfect, and everyone else can play along quietly on their own screen.",
+  "context": "How to play, sign-off line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

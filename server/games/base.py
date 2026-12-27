@@ -1,4 +1,4 @@
-"""Shared room rules for the seated games (poker, trivia, canasta, snakes & ladders).
+"""Shared room rules for the seated games (poker, trivia, canasta, snakes & ladders, the game shows, the party games...).
 
 Each player in a room is either playing (role "player") or watching (role None). In the lobby
 anyone can take a seat or step out; the leader presses Start, which fixes the seat order for
@@ -16,6 +16,21 @@ A game subclasses SeatedGame and fills in:
     stand_in = True optional: turn-based games with bots. Adds the "away" option: when the player whose turn it is
                     does nothing for that long (or has left the room), the house plays their turn for them with the
                     bot's move (or stand_in_move, for games where the bot's move would spend their money).
+
+Flow: lobby (started False) -> Start (begin) -> moves (play, tick) -> finish() sets over -> Start again deals a new
+game with the same options, or New game goes back to the lobby with new ones.
+
+State every game shares (the game adds its own keys next to these):
+    started, over   bools: lobby / game on / game finished
+    winner, result  set by finish(): winning seat (or None) and the line shown at the end
+    options         the leader's picks, cleaned by clean_options (always strings, multi options "a,b,c")
+    seats           [player id, ...] in seat order, fixed at Start
+    log             [{"text", "kind"}], the last 120 lines ("kind" colours it: "go", "win", "bad", "admin"...)
+    stand-in games also keep acted_at, away_key / away_at (the countdown) and away_for (whose turn the house is playing)
+
+Messages handled here for every game: seat, add_bot, fill_bots, start, new_game and the Leader tools (admin_seat,
+admin_give_seat, admin_skip, admin_end). Anything else goes to the game's play(). view() sends everyone the shared
+part (seats, log, options) and adds game_view() for that seat, which is where a game hides cards / answers.
 """
 import random
 import string
@@ -45,11 +60,13 @@ class SeatedGame:
 
     # ---- Log ---------------------------------------------------------------------------
     def _log(self, s, text, kind=""):
+        """Add a line to the room log; only the last 120 are kept."""
         s["log"].append({"text": text, "kind": kind})
         del s["log"][:-120]
 
     # ---- State -------------------------------------------------------------------------
     def clean_options(self, options, old=None):
+        """Every option key set to an allowed value: the one asked for, else the old game's, else the first choice."""
         options = options if isinstance(options, dict) else {}       # a page (or a bad client) sent something odd
         old = old if isinstance(old, dict) else None
         out = {}
@@ -73,6 +90,7 @@ class SeatedGame:
 
     @staticmethod
     def _clean_multi(allowed, want, old):
+        """A tick-box option: the allowed values asked for (in the game's own order); else the old ones; else the first."""
         for pick in (want, old):
             vals = pick if isinstance(pick, list) else str(pick or "").split(",")
             keep = [v for v in allowed if v in {str(x).strip() for x in vals}]
@@ -81,6 +99,7 @@ class SeatedGame:
         return allowed[0]
 
     def new_state(self, options=None, old=None):
+        """A fresh lobby. `old` is the last game's state, so its options carry over."""
         return {
             "started": False, "over": False, "winner": None, "result": "",
             "options": self.clean_options(options, old.get("options") if old else None),
@@ -91,9 +110,11 @@ class SeatedGame:
         return s["started"] and not s["over"]
 
     def seat_of(self, s, pid):
+        """This player's seat number, or None if they're watching."""
         return s["seats"].index(pid) if pid in s["seats"] else None
 
     def seat_name(self, room, s, seat):
+        """The name of whoever sits in `seat` ("Someone" if it's empty or they've gone)."""
         pid = s["seats"][seat] if seat is not None and 0 <= seat < len(s["seats"]) else None
         return room.players.get(pid, {}).get("name", "Someone")
 
@@ -104,6 +125,7 @@ class SeatedGame:
         return bool(p.get("sids")) or bool(p.get("bot")) or time.time() - p.get("left_at", 0) < DROP_GRACE
 
     def playing(self, room):
+        """Player ids of everyone who has taken a seat (in the lobby that's who will play)."""
         return [pid for pid, p in room.players.items() if p.get("role") == "player"]
 
     # ---- Seats -------------------------------------------------------------------------
@@ -116,6 +138,7 @@ class SeatedGame:
         return {"role": "player", "team": self.pick_team(room) if self.teams else None}
 
     def pick_team(self, room, exclude=None):
+        """The team with the fewest seated players (ties broken at random). `exclude` = don't count this player."""
         counts = {t: sum(1 for q, p in room.players.items()
                          if q != exclude and p.get("role") == "player" and p.get("team") == t)
                   for t in self.teams}
@@ -144,6 +167,8 @@ class SeatedGame:
 
     # ---- Actions -----------------------------------------------------------------------
     def handle(self, room, pid, action, data):
+        """One message from a player. The lobby and Leader tools are handled here; game moves go to play().
+        Returns an error string for the page to show, None, or a dict sent back to just that player."""
         s = room.state
         me = room.players[pid]
         name = me["name"]
@@ -236,15 +261,16 @@ class SeatedGame:
                 self._log(s, f"[Admin] {name} swapped {target['name']} and {other_name}: {target['name']} "
                              f"is in seat {seat + 1} now, {other_name} in seat {mine + 1}.", "admin")
                 return None
-            old = room.players.get(s["seats"][seat])
+            old_pid = s["seats"][seat]
+            old = room.players.get(old_pid)
             old_name = self.seat_name(room, s, seat)
             s["seats"][seat] = tid
             target["role"] = "player"
             if old:
                 target["team"] = old.get("team")
                 old["role"], old["team"] = None, None
-                if old.get("bot"):
-                    room.players.pop(next(q for q, p in room.players.items() if p is old), None)
+                if old.get("bot"):                         # a bot that loses its seat just leaves
+                    room.players.pop(old_pid, None)
             self._log(s, f"[Admin] {name} gave {old_name}'s seat to {target['name']}.", "admin")
             return None
 
@@ -308,6 +334,7 @@ class SeatedGame:
 
     # ---- Bots ----------------------------------------------------------------------------
     def is_bot(self, room, pid):
+        """A computer player, or a person whose turn the house is playing right now (see _stand_in_tick)."""
         return bool(room.players.get(pid, {}).get("bot")) or (pid is not None and pid == getattr(room, "_standing_in", None))
 
     def fill_target(self, room):
@@ -343,6 +370,7 @@ class SeatedGame:
         return sum(1 for p in room.players.values() if not p.get("spectator")) >= 30
 
     def _new_bot(self, room):
+        """A new bot player (not added to the room yet): the first free "Bot N" name and a random id."""
         taken = {p["name"] for p in room.players.values()}
         n = 1
         while f"Bot {n}" in taken:
@@ -412,6 +440,8 @@ class SeatedGame:
         if seat is None:
             s.pop("bot_key", None)
             return self._stand_in_tick(room, s, now)
+        # The bot waits BOT_DELAY after anything changes. "Something changed" = a new seat, phase or log line, which
+        # every game logs after a move, so a bot that just moved waits again before its next move.
         key = [seat, s.get("phase"), len(s["log"]), s["log"][-1]["text"] if s["log"] else ""]
         if s.get("bot_key") != key:
             s["bot_key"] = key
@@ -427,6 +457,7 @@ class SeatedGame:
         return True
 
     def bot_move(self, room, s, seat):
+        """One move for the bot in `seat`. Return an error if it can't move (it's then skipped). Games override it."""
         return "This game has no bots."
 
     # ---- Away players (stand_in games) ---------------------------------------------------------
@@ -442,6 +473,8 @@ class SeatedGame:
         pid = s["seats"][turn]
         if not pid or self.is_bot(room, pid) or pid not in room.players:
             return None
+        # Ask the game's own bot_seat while pretending this person is a bot: that's the game's answer to "would a
+        # bot move now?" (a game may be waiting on someone else even though it's this seat's turn).
         room._standing_in = pid
         try:
             seat = self.bot_seat(room, s)
@@ -450,6 +483,8 @@ class SeatedGame:
         return seat if seat == turn else None
 
     def _stand_in_tick(self, room, s, now):
+        """Stand-in games: count down the away timer for the player whose turn it is, and when it runs out play their
+        turn with stand_in_move. Returns True when the page needs an update (countdown started or a move made)."""
         limit = str(s["options"].get("away", "off")) if self.stand_in else "off"
         seat = self._away_seat(room, s) if limit != "off" else None
         if seat is None:
@@ -501,16 +536,19 @@ class SeatedGame:
         return "This game has no turns to skip."
 
     def skip_label(self, room, s):
+        """What the leader's Skip skips, for the log line ("[Admin] X skipped ...")."""
         turn = s.get("turn")
         return f"{self.seat_name(room, s, turn)}'s turn" if isinstance(turn, int) else "a turn"
 
     def joined(self, room, s, pid):
+        """Late-join games: someone took a seat mid-game (set up their score etc.)."""
         pass
 
     def game_view(self, room, s, seat):
         return {}
 
     def finish(self, s, winner, result, kind="win"):
+        """End the game: who won (a seat or None) and the result line, which is logged too."""
         s["over"] = True
         s["winner"] = winner
         s["result"] = result
@@ -518,6 +556,7 @@ class SeatedGame:
 
     # ---- View ----------------------------------------------------------------------------
     def view(self, room, pid):
+        """What this player's page gets: the shared table (seats, log, options, away countdown) + game_view()."""
         s = room.state
         seat = self.seat_of(s, pid)
         out = {

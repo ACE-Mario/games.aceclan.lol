@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "This is ACE Bomb Squad. Stay calm. Talk to each other.",
+  "context": "How to play, opening line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Each bomb has one Defuser. Only they can see the bomb, and only they can touch it.",
+  "context": "How to play, part 2 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Everyone else is an Expert, with the field manual. Experts can't see the bomb, so the Defuser has to describe exactly what's in front of them.",
+  "context": "How to play, part 3 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Talk it through, on the call, and solve every module before the clock runs out. Start with the casing: the stamp, the power cells, the stickers, the antenna and the colour.",
+  "context": "How to play, part 4 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "A wrong move is a strike, and it takes fifteen seconds off the clock. Too many strikes, and, well. Boom.",
+  "context": "How to play, part 5 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "On Hard and Expert, the pressure vent alarm goes off now and then. Answer it within thirty seconds.",
+  "context": "How to play, part 6 of 7. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "The manual is a new edition every game, so you can't learn the answers by heart. The Defuser moves round after each bomb. Good luck.",
+  "context": "How to play, sign-off line. Calm, slightly dramatic narrator explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]
