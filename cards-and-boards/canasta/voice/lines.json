@@ -1,0 +1,122 @@
+[
+ {
+  "id": "new-hand-1",
+  "group": "new-hand",
+  "text": "New hand dealt. Eleven cards each.",
+  "context": "A new hand has been dealt."
+ },
+ {
+  "id": "new-hand-2",
+  "group": "new-hand",
+  "text": "Fresh hand. Let's see what you've got.",
+  "context": "A new hand has been dealt."
+ },
+ {
+  "id": "new-hand-3",
+  "group": "new-hand",
+  "text": "Cards are out. New hand.",
+  "context": "A new hand has been dealt."
+ },
+ {
+  "id": "your-turn-1",
+  "group": "your-turn",
+  "text": "Your turn. Draw, or take the pile.",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-2",
+  "group": "your-turn",
+  "text": "Over to you.",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-3",
+  "group": "your-turn",
+  "text": "Your go. Stock or pile?",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "pile-taken-1",
+  "group": "pile-taken",
+  "text": "They've taken the pile!",
+  "context": "Someone just took the whole discard pile."
+ },
+ {
+  "id": "pile-taken-2",
+  "group": "pile-taken",
+  "text": "Ooh, the whole pile's gone.",
+  "context": "Someone just took the whole discard pile."
+ },
+ {
+  "id": "pile-taken-3",
+  "group": "pile-taken",
+  "text": "Pile's been picked up. That's a lot of cards.",
+  "context": "Someone just took the whole discard pile."
+ },
+ {
+  "id": "natural-canasta-1",
+  "group": "natural-canasta",
+  "text": "A natural canasta! Five hundred points.",
+  "context": "A team just finished a natural canasta: seven cards, no wilds."
+ },
+ {
+  "id": "natural-canasta-2",
+  "group": "natural-canasta",
+  "text": "Clean canasta. No wild cards, that's beautiful.",
+  "context": "A team just finished a natural canasta: seven cards, no wilds."
+ },
+ {
+  "id": "mixed-canasta-1",
+  "group": "mixed-canasta",
+  "text": "That's a canasta.",
+  "context": "A team just finished a mixed canasta, with wild cards in it."
+ },
+ {
+  "id": "mixed-canasta-2",
+  "group": "mixed-canasta",
+  "text": "Seven cards. Canasta!",
+  "context": "A team just finished a mixed canasta, with wild cards in it."
+ },
+ {
+  "id": "mixed-canasta-3",
+  "group": "mixed-canasta",
+  "text": "Mixed canasta, three hundred points.",
+  "context": "A team just finished a mixed canasta, with wild cards in it."
+ },
+ {
+  "id": "hand-over-1",
+  "group": "hand-over",
+  "text": "Hand's over. Let's count it up.",
+  "context": "A hand just ended and the score table is showing."
+ },
+ {
+  "id": "hand-over-2",
+  "group": "hand-over",
+  "text": "Someone's gone out. Here are the scores.",
+  "context": "A hand just ended and the score table is showing."
+ },
+ {
+  "id": "you-win-1",
+  "group": "you-win",
+  "text": "Five thousand! Your team wins the game.",
+  "context": "The game is over and this player's side won."
+ },
+ {
+  "id": "you-win-2",
+  "group": "you-win",
+  "text": "That's the game. You win!",
+  "context": "The game is over and this player's side won."
+ },
+ {
+  "id": "game-over-1",
+  "group": "game-over",
+  "text": "And that's the game. Well played, everyone.",
+  "context": "The game is over and someone else won."
+ },
+ {
+  "id": "game-over-2",
+  "group": "game-over",
+  "text": "Game over. Good game, all.",
+  "context": "The game is over and someone else won."
+ }
+]

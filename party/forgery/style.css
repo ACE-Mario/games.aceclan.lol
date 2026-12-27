@@ -1,0 +1,122 @@
+/* ACE Forgery: this game's own look, on top of shared/site.css + shared/kit.css.
+   The idea: a quiet evening gallery. Drawings hang as white paper in dark frames with a little name plaque;
+   the forger's colour is the red (--red), stars are gold. No glows or gloss (the site's matte rules). */
+
+/* ---- Top of every screen: round, theme, clock ---- */
+.fg-head {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center;
+  padding: 18px 22px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg);
+}
+.fg-head .ace-eyebrow { grid-column: 1; }
+.fg-head h2 { grid-column: 1; margin: 0; font: 700 1.9rem/1.15 var(--display); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fg-head h2 small { font: 600 .75rem var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+.fg-head .kit-clock { grid-column: 1 / -1; }
+.fg-voice { grid-column: 2; grid-row: 1 / span 2; font-size: .8rem; padding: 6px 10px; }
+.fg-lobby { display: flex; flex-direction: column; gap: 12px; }
+
+.fg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.fg-ok { color: var(--good); font-size: .9rem; }
+.fg-hint { margin: 0; color: var(--text-2); }
+.fg-big { margin: 0; font: 700 2.4rem/1.1 var(--display); }
+
+/* ---- Drawing ---- */
+.fg-draw { display: grid; grid-template-columns: minmax(200px, 280px) 1fr; gap: 16px; align-items: start; }
+.fg-side { display: flex; flex-direction: column; gap: 12px; }
+.fg-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fg-role {
+  display: flex; flex-direction: column; gap: 4px; padding: 16px 18px;
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-left: 4px solid var(--accent); border-radius: var(--r);
+}
+.fg-role small { color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-size: .72rem; }
+.fg-role b { font: 700 1.7rem/1.15 var(--display); overflow-wrap: anywhere; }
+.fg-role p { margin: 4px 0 0; font-size: .9rem; }
+.fg-role.forger { border-left-color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--surface-2)); }
+.fg-role.forger b { color: var(--red); font-size: 1.3rem; }
+.fg-peek { margin: 0; padding: 8px; background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: var(--r); }
+.fg-peek img { width: 100%; display: block; border-radius: var(--r-sm); background: #fff; }
+.fg-peek figcaption { margin-top: 6px; font-size: .8rem; color: var(--muted); }
+
+.fg-easel { display: flex; flex-direction: column; gap: 10px; }
+.fg-easel.off { opacity: .6; pointer-events: none; }
+.fg-sheet { background: #fff; border-radius: var(--r); box-shadow: var(--shadow-2); overflow: hidden; border: 10px solid #2b2620; }
+.fg-canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; touch-action: none; cursor: crosshair; }
+.fg-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.fg-swatches, .fg-sizes { display: flex; flex-wrap: wrap; gap: 6px; }
+.fg-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line-strong); cursor: pointer; padding: 0; }
+.fg-swatch.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fg-size {
+  width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+}
+.fg-size i { display: block; border-radius: 50%; background: var(--text); }
+.fg-size.on { border-color: var(--accent); background: var(--surface-3); }
+
+/* ---- The gallery wall ---- */
+.fg-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.fg-gallery.small { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.fg-frame {
+  margin: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: #2b2620; border-radius: var(--r-sm); box-shadow: var(--shadow-2);
+  border: 2px solid transparent; transition: border-color var(--dur-1) var(--ease);
+}
+.fg-paper { background: #fff; padding: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.fg-paper img { display: block; width: 100%; aspect-ratio: 4 / 3; }
+.fg-frame figcaption {
+  align-self: center; display: flex; gap: 8px; align-items: baseline; padding: 3px 10px;
+  background: #d8cfbd; color: #1e1a14; border-radius: 2px; font-size: .85rem;
+}
+.fg-frame figcaption small { color: #5b5244; }
+.fg-frame.mine { opacity: .85; }
+.fg-frame.accused { border-color: var(--red); }
+.fg-frame.starred .fg-pick.star { background: var(--gold); color: #1e1a14; border-color: var(--gold); }
+.fg-frame.accused .fg-pick.accuse { background: var(--red); color: #fff; border-color: var(--red); }
+.fg-frame.fake { border-color: var(--red); }
+.fg-frame.fake figcaption { background: var(--red); color: #fff; }
+.fg-frame.fake figcaption small { color: #ffe1e1; }
+.fg-picks { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.fg-pick {
+  padding: 8px 10px; font: 700 .9rem var(--body); cursor: pointer; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+}
+.fg-pick.star { min-width: 44px; font-size: 1.1rem; }
+
+/* ---- Unmasking, guessing, reveal ---- */
+.fg-unmasked { display: flex; flex-direction: column; gap: 12px; }
+.fg-unmask { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 14px 18px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+.fg-unmask b { font: 700 1.5rem var(--display); }
+.fg-unmask.caught { border-color: var(--good); }
+.fg-unmask.caught span { color: var(--good); }
+.fg-unmask.free { border-color: var(--red); }
+.fg-unmask.free span { color: var(--red); }
+.fg-guess { display: flex; flex-direction: column; gap: 10px; }
+.fg-titles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.fg-titles li { padding: 8px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-pill); }
+.fg-reveal { display: flex; flex-direction: column; gap: 14px; }
+.fg-title { display: flex; flex-direction: column; align-items: center; padding: 10px; }
+.fg-title small { color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-size: .75rem; }
+.fg-title b { font: 700 2.8rem/1.1 var(--display); color: var(--gold); text-align: center; }
+.fg-forger-picks, .fg-gains { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.fg-forger-picks li { padding: 8px 14px; border-radius: var(--r); background: var(--surface-2); display: flex; gap: 8px; align-items: baseline; }
+.fg-forger-picks li span { font-weight: 700; }
+.fg-forger-picks li.right span { color: var(--red); }
+.fg-forger-picks li.wrong span { color: var(--good); }
+.fg-gains li { display: flex; gap: 8px; padding: 6px 12px; border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--line); }
+.fg-gains b { color: var(--good); }
+
+/* ---- End of the game: the whole show ---- */
+.fg-album { display: flex; flex-direction: column; gap: 18px; }
+.fg-album h3 { margin: 0; font: 700 1.5rem var(--display); }
+.fg-room { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.fg-room header { display: flex; flex-direction: column; gap: 2px; }
+.fg-room header b { font: 700 1.4rem var(--display); }
+.fg-room header small { color: var(--muted); }
+
+/* ---- Phones: the side card goes above the easel ---- */
+@media (max-width: 720px) {
+  .fg-draw { grid-template-columns: 1fr; }
+  .fg-head h2 { font-size: 1.5rem; }
+  .fg-role b { font-size: 1.4rem; }
+  .fg-sheet { border-width: 6px; }
+  .fg-gallery { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .fg-picks { grid-template-columns: 1fr; }
+}

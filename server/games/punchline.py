@@ -16,6 +16,7 @@ import re
 import time
 
 from .base import SeatedGame
+from .util import clean          # typed text on one line, trimmed to a limit
 from .paths import game_dir
 from . import showbook
 from .filecache import by_mtime
@@ -89,10 +90,6 @@ def load_packs():
     packs = {k: p for k, p in packs.items() if p["prompts"]}
     packs[OWN_KEY] = {"name": OWN_NAME, "prompts": [p["text"] for p in load_own()]}
     return packs
-
-
-def clean(text, limit):
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
 def same(a, b):

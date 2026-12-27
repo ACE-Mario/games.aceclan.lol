@@ -200,15 +200,32 @@
     return false;
   }
 
+  // A word you've just filled up gives a little ripple along its squares. It says nothing about whether
+  // it's right (that would be a free Check): it's just the satisfying "that's a word" moment.
+  const filled = e => cellsOf(e).every(([r, c]) => save.letters[r][c]);
+  function settle(r, c, wasFull) {
+    for (const e of puzzle.entries) {
+      if (!cellsOf(e).some(([rr, cc]) => rr === r && cc === c) || wasFull.has(e) || !filled(e)) continue;
+      cellsOf(e).forEach(([rr, cc], i) => {
+        const sq = inputAt(rr, cc)?.parentElement;
+        if (!sq) return;
+        sq.style.setProperty("--wi", i);
+        sq.classList.remove("settle"); void sq.offsetWidth; sq.classList.add("settle");
+      });
+    }
+  }
+
   function type(ch) {
     startClock();
     const k = `${cur.r},${cur.c}`;
+    const wasFull = new Set(puzzle.entries.filter(filled));
     if (save.revealed.includes(k)) ch = answer[cur.r][cur.c];      // revealed squares stay right
     save.letters[cur.r][cur.c] = ch;
     wrong.delete(k);
     const inp = inputAt(cur.r, cur.c);
     if (inp) inp.value = ch;
     persist();
+    if (ch && inp) { window.AceFX?.pulse?.(inp.parentElement, "pop"); settle(cur.r, cur.c, wasFull); }
     if (ch && save.auto && ch !== answer[cur.r][cur.c]) autoMark(k);
     if (ch) {
       FX.sound("flick");
@@ -250,6 +267,7 @@
     answer.forEach((row, r) => row.forEach((ch, c) => { if (ch && save.letters[r][c] && save.letters[r][c] !== ch) wrong.add(`${r},${c}`); }));
     persist();
     FX.sound(wrong.size ? "buzz" : "ding");
+    window.AceHost?.say(wrong.size ? "check-wrong" : "check-clean");
     focus();
   }
 
@@ -279,6 +297,7 @@
     save.reveals = Math.min(25, save.reveals);
     persist();
     FX.sound("flip");
+    window.AceHost?.say("reveal");
     if (solved()) return win();
     jump(1);
   }
@@ -289,6 +308,9 @@
     persist();
     FX.sound("win");
     if (!save.checks && !save.reveals) FX.confetti();
+    // Host: no help at all, a quick one (a minute or less), or a plain solve.
+    window.AceHost?.say(!save.checks && !save.reveals ? "perfect" : save.secs <= 60 ? "fast" : "win");
+    justSolved = true;
     finish();
   }
 
@@ -297,6 +319,7 @@
     return `ACE Mini #${DAY}${D.practice ? " (practice)" : ""}: solved in ${clock(save.secs)}${extras.length ? ` (${extras.join(", ")})` : " with no help ✨"}\nhttps://games.aceclan.lol/daily/crossword/`;
   }
 
+  let justSolved = false;                     // true when finish() follows a solve just now (not a reload)
   function finish() {
     $("play").innerHTML = `
       <div class="end">
@@ -311,6 +334,13 @@
         <div id="more"></div>
       </div>`;
     AceDaily.record("mini", DAY, result(save));
+    // Just solved: the time counts up and the result is stamped on the card.
+    const end = $("play").querySelector(".end");
+    if (justSolved) {
+      justSolved = false;
+      window.AceScene?.count(end.querySelector("h2"), save.secs, clock, 900);
+      window.AceScene?.stamp(end, save.checks || save.reveals ? "Solved" : "No help", save.checks || save.reveals ? "good" : "gold");
+    }
     AceDaily.strip($("more"), "crossword");
     AceDaily.countdown($("nextIn"));
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
