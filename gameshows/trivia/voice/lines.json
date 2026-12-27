@@ -1,0 +1,177 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to Clan Trivia! Take a seat. The questions are hot off the press.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come on in! Quiz night starts when your leader's ready.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome to Clan Trivia. Sharpen those brains.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening and welcome to Clan Trivia! Let's find out who's the brains of the clan.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "It's quiz night! Welcome, everyone. Let's go.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "Welcome to Clan Trivia. Answer fast, answer right.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "first_1",
+  "text": "Here's your first question.",
+  "context": "The first question comes up."
+ },
+ {
+  "id": "first_2",
+  "text": "Let's start nice and easy.",
+  "context": "The first question comes up."
+ },
+ {
+  "id": "first_3",
+  "text": "Question one. Off we go.",
+  "context": "The first question comes up."
+ },
+ {
+  "id": "question_1",
+  "text": "Next question.",
+  "context": "A new question comes up (sometimes). Short and light."
+ },
+ {
+  "id": "question_2",
+  "text": "Here's another one.",
+  "context": "A new question comes up (sometimes). Short and light."
+ },
+ {
+  "id": "question_3",
+  "text": "Try this one.",
+  "context": "A new question comes up (sometimes). Short and light."
+ },
+ {
+  "id": "question_4",
+  "text": "Keep it going.",
+  "context": "A new question comes up (sometimes). Short and light."
+ },
+ {
+  "id": "question_5",
+  "text": "Fingers ready.",
+  "context": "A new question comes up (sometimes). Short and light."
+ },
+ {
+  "id": "halfway_1",
+  "text": "We're halfway there!",
+  "context": "We're halfway through the quiz."
+ },
+ {
+  "id": "halfway_2",
+  "text": "Halfway through. Still anyone's game.",
+  "context": "We're halfway through the quiz."
+ },
+ {
+  "id": "halfway_3",
+  "text": "That's half the quiz done.",
+  "context": "We're halfway through the quiz."
+ },
+ {
+  "id": "last_1",
+  "text": "Last question! Make it count.",
+  "context": "The last question comes up."
+ },
+ {
+  "id": "last_2",
+  "text": "Here's the final question of the night.",
+  "context": "The last question comes up."
+ },
+ {
+  "id": "last_3",
+  "text": "This is the last one. Everything on it.",
+  "context": "The last question comes up."
+ },
+ {
+  "id": "wager_1",
+  "text": "It's the Final! How much will you bet?",
+  "context": "The Final wager: everyone bets before the last question."
+ },
+ {
+  "id": "wager_2",
+  "text": "Bet what you can afford to lose.",
+  "context": "The Final wager: everyone bets before the last question."
+ },
+ {
+  "id": "wager_3",
+  "text": "Here's the category. Place your bets.",
+  "context": "The Final wager: everyone bets before the last question."
+ },
+ {
+  "id": "all_right_1",
+  "text": "Everyone got it! Too easy?",
+  "context": "Everyone got the question right."
+ },
+ {
+  "id": "all_right_2",
+  "text": "A clean sweep! Well done, all of you.",
+  "context": "Everyone got the question right."
+ },
+ {
+  "id": "all_right_3",
+  "text": "Full marks across the board.",
+  "context": "Everyone got the question right."
+ },
+ {
+  "id": "none_right_1",
+  "text": "Nobody? Not a single one!",
+  "context": "Nobody got the question right."
+ },
+ {
+  "id": "none_right_2",
+  "text": "That one fooled everybody.",
+  "context": "Nobody got the question right."
+ },
+ {
+  "id": "none_right_3",
+  "text": "Wow. Not one right answer.",
+  "context": "Nobody got the question right."
+ },
+ {
+  "id": "end_1",
+  "text": "That's quiz night done. Thanks for playing!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "And that's Clan Trivia. See you next time.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "Brains rested. Goodnight, everyone!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You're the quiz champion! Brilliant.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "Top of the table. The brains of the clan!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "You win! Take a bow, clever clogs.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]

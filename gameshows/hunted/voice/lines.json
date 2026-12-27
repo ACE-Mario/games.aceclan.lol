@@ -1,0 +1,237 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to ACE Hunted. Take a seat. The Hunter's warming up backstage.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come in, sit down, and try not to look scared. The Hunter can smell fear.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome, contestants. Tonight you build a pot, and then you run.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening and welcome to ACE Hunted. Tonight's contestants have one job: outrun the Hunter.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "Welcome to Hunted! Build your cash, then try to get it home.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "The Hunter is in the building. Let's begin.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "cash_1",
+  "text": "Sixty seconds on the clock. Your time starts now.",
+  "context": "A contestant's Cash Builder starts: 60 seconds of quick questions."
+ },
+ {
+  "id": "cash_2",
+  "text": "Cash Builder! Quick answers, lots of money.",
+  "context": "A contestant's Cash Builder starts: 60 seconds of quick questions."
+ },
+ {
+  "id": "cash_3",
+  "text": "Let's build that pot. Go!",
+  "context": "A contestant's Cash Builder starts: 60 seconds of quick questions."
+ },
+ {
+  "id": "cash_4",
+  "text": "Here we go. As many as you can.",
+  "context": "A contestant's Cash Builder starts: 60 seconds of quick questions."
+ },
+ {
+  "id": "cash_end_1",
+  "text": "And that's time! Not bad at all.",
+  "context": "A Cash Builder has just finished."
+ },
+ {
+  "id": "cash_end_2",
+  "text": "Time's up. Let's see what you built.",
+  "context": "A Cash Builder has just finished."
+ },
+ {
+  "id": "cash_end_3",
+  "text": "That's your Cash Builder. Now the Hunter wants a word.",
+  "context": "A Cash Builder has just finished."
+ },
+ {
+  "id": "offer_1",
+  "text": "The Hunter has an offer for you.",
+  "context": "The Hunter is making offers: high, middle or low. Tense, teasing."
+ },
+ {
+  "id": "offer_2",
+  "text": "So. What's it going to be?",
+  "context": "The Hunter is making offers: high, middle or low. Tense, teasing."
+ },
+ {
+  "id": "offer_3",
+  "text": "Play it safe, or go for glory?",
+  "context": "The Hunter is making offers: high, middle or low. Tense, teasing."
+ },
+ {
+  "id": "offer_4",
+  "text": "Choose carefully. The Hunter is watching.",
+  "context": "The Hunter is making offers: high, middle or low. Tense, teasing."
+ },
+ {
+  "id": "h2h_1",
+  "text": "Let the chase begin.",
+  "context": "Head to head starts: contestant versus Hunter on the board."
+ },
+ {
+  "id": "h2h_2",
+  "text": "Head to head. Get home before the Hunter gets you.",
+  "context": "Head to head starts: contestant versus Hunter on the board."
+ },
+ {
+  "id": "h2h_3",
+  "text": "Here we go. Every answer is a step.",
+  "context": "Head to head starts: contestant versus Hunter on the board."
+ },
+ {
+  "id": "step_1",
+  "text": "One step closer to home.",
+  "context": "The contestant answered right and moved a step towards home."
+ },
+ {
+  "id": "step_2",
+  "text": "Good answer. Keep moving.",
+  "context": "The contestant answered right and moved a step towards home."
+ },
+ {
+  "id": "step_3",
+  "text": "Down the board you go.",
+  "context": "The contestant answered right and moved a step towards home."
+ },
+ {
+  "id": "step_4",
+  "text": "That's the way.",
+  "context": "The contestant answered right and moved a step towards home."
+ },
+ {
+  "id": "close_1",
+  "text": "The Hunter is right behind you.",
+  "context": "The Hunter just moved right behind the contestant (one step away). Ominous."
+ },
+ {
+  "id": "close_2",
+  "text": "Ooh, it's getting close.",
+  "context": "The Hunter just moved right behind the contestant (one step away). Ominous."
+ },
+ {
+  "id": "close_3",
+  "text": "Don't look back.",
+  "context": "The Hunter just moved right behind the contestant (one step away). Ominous."
+ },
+ {
+  "id": "close_4",
+  "text": "I can hear footsteps.",
+  "context": "The Hunter just moved right behind the contestant (one step away). Ominous."
+ },
+ {
+  "id": "home_1",
+  "text": "Home safe! That money's in the pot.",
+  "context": "A contestant made it home safely; the money goes in the pot. Big celebration."
+ },
+ {
+  "id": "home_2",
+  "text": "You made it! Welcome home.",
+  "context": "A contestant made it home safely; the money goes in the pot. Big celebration."
+ },
+ {
+  "id": "home_3",
+  "text": "The Hunter didn't catch you. Brilliant!",
+  "context": "A contestant made it home safely; the money goes in the pot. Big celebration."
+ },
+ {
+  "id": "caught_1",
+  "text": "Caught! The Hunter gets you.",
+  "context": "The Hunter caught a contestant. Dramatic, sympathetic."
+ },
+ {
+  "id": "caught_2",
+  "text": "Oh no. The Hunter has caught you.",
+  "context": "The Hunter caught a contestant. Dramatic, sympathetic."
+ },
+ {
+  "id": "caught_3",
+  "text": "That's it, I'm afraid. Caught.",
+  "context": "The Hunter caught a contestant. Dramatic, sympathetic."
+ },
+ {
+  "id": "final_1",
+  "text": "It's the Final Hunt. Everyone who got home, together, for the pot.",
+  "context": "The Final Hunt is announced. Everyone home plays together."
+ },
+ {
+  "id": "final_2",
+  "text": "Time for the Final Hunt. Build as big a lead as you can.",
+  "context": "The Final Hunt is announced. Everyone home plays together."
+ },
+ {
+  "id": "final_hunt_1",
+  "text": "Now it's the Hunter's turn. Can they catch you?",
+  "context": "The Hunter starts chasing the team's Final total. Tense."
+ },
+ {
+  "id": "final_hunt_2",
+  "text": "The Hunter is off. Hold your nerve, team.",
+  "context": "The Hunter starts chasing the team's Final total. Tense."
+ },
+ {
+  "id": "pushback_1",
+  "text": "Pushed back! Brilliant.",
+  "context": "The Hunter missed and the team pushed them back a step. Big cheer."
+ },
+ {
+  "id": "pushback_2",
+  "text": "Back you go, Hunter!",
+  "context": "The Hunter missed and the team pushed them back a step. Big cheer."
+ },
+ {
+  "id": "pushback_3",
+  "text": "Yes! That buys you time.",
+  "context": "The Hunter missed and the team pushed them back a step. Big cheer."
+ },
+ {
+  "id": "end_1",
+  "text": "That's Hunted for tonight. Thanks for running with us.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "The chase is over. Goodnight from Hunted!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "What a night. The Hunter will be back.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You outran the Hunter! Brilliant work.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "You beat the Hunter. Take a bow!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "The pot is yours. What a team!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]
