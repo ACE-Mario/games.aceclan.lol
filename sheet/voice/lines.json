@@ -1,0 +1,7 @@
+[
+  {
+    "id": "welcome",
+    "text": "Here's your party. Your characters are on the left, with the rest of the party, the dice and your recent rolls underneath.",
+    "context": "Plays once, the first time this browser opens a campaign on the sheet page."
+  }
+]

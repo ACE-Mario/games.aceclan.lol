@@ -313,3 +313,18 @@ body.dub-page.stage-night { --stage-bg: linear-gradient(180deg, #16141c, #0d0c11
   .pod.p2 { height: 58px; }
   .pod.p3 { height: 46px; }
 }
+
+/* ---- Dec 27: the booth set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-booth .theatre,
+body.set-on-booth .dock .banner,
+body.set-on-booth .rec-panel,
+body.set-on-booth .results,
+body.set-on-booth .history,
+body.set-on-booth .modal-box { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* Rack-gear screws in the corners of the main panels. */
+body.set-on-booth .theatre, body.set-on-booth .rec-panel { background:
+  radial-gradient(circle at 10px 10px, #4a4955 2.5px, transparent 3px), radial-gradient(circle at calc(100% - 10px) 10px, #4a4955 2.5px, transparent 3px),
+  radial-gradient(circle at 10px calc(100% - 10px), #4a4955 2.5px, transparent 3px), radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #4a4955 2.5px, transparent 3px),
+  var(--s-tex), var(--surface-1); }

@@ -1,0 +1,140 @@
+[
+ {
+  "id": "game-start-1",
+  "group": "game-start",
+  "text": "Everyone's on Payday. Let's make some money.",
+  "context": "The game has just started."
+ },
+ {
+  "id": "game-start-2",
+  "group": "game-start",
+  "text": "Welcome, landlords. Let the buying begin.",
+  "context": "The game has just started."
+ },
+ {
+  "id": "your-turn-1",
+  "group": "your-turn",
+  "text": "Your turn. Roll the dice.",
+  "context": "It's this player's turn to roll. Plays only for that player."
+ },
+ {
+  "id": "your-turn-2",
+  "group": "your-turn",
+  "text": "Over to you, landlord.",
+  "context": "It's this player's turn to roll. Plays only for that player."
+ },
+ {
+  "id": "your-turn-3",
+  "group": "your-turn",
+  "text": "Your roll.",
+  "context": "It's this player's turn to roll. Plays only for that player."
+ },
+ {
+  "id": "doubles-1",
+  "group": "doubles",
+  "text": "Doubles! Roll again.",
+  "context": "The dice came up as a double."
+ },
+ {
+  "id": "doubles-2",
+  "group": "doubles",
+  "text": "Doubles. Go again.",
+  "context": "The dice came up as a double."
+ },
+ {
+  "id": "reported-1",
+  "group": "reported",
+  "text": "Reported! Straight to Jail.",
+  "context": "A counter just got sent to Jail."
+ },
+ {
+  "id": "reported-2",
+  "group": "reported",
+  "text": "You've been reported. Off to Jail, no Payday.",
+  "context": "A counter just got sent to Jail."
+ },
+ {
+  "id": "loot-box-1",
+  "group": "loot-box",
+  "text": "Loot Box. Let's see what's inside.",
+  "context": "Someone drew a Loot Box card."
+ },
+ {
+  "id": "loot-box-2",
+  "group": "loot-box",
+  "text": "Open the Loot Box.",
+  "context": "Someone drew a Loot Box card."
+ },
+ {
+  "id": "patch-notes-1",
+  "group": "patch-notes",
+  "text": "Patch Notes. Something's changed.",
+  "context": "Someone drew a Patch Notes card."
+ },
+ {
+  "id": "patch-notes-2",
+  "group": "patch-notes",
+  "text": "New Patch Notes just dropped.",
+  "context": "Someone drew a Patch Notes card."
+ },
+ {
+  "id": "auction-1",
+  "group": "auction",
+  "text": "Auction! Get your bids in.",
+  "context": "A place has gone up for auction."
+ },
+ {
+  "id": "auction-2",
+  "group": "auction",
+  "text": "Nobody bought it, so it's going to auction.",
+  "context": "A place has gone up for auction."
+ },
+ {
+  "id": "trade-offer-1",
+  "group": "trade-offer",
+  "text": "You've got a trade offer.",
+  "context": "Someone just offered this player a trade. Plays only for that player."
+ },
+ {
+  "id": "trade-offer-2",
+  "group": "trade-offer",
+  "text": "Someone wants to make a deal with you.",
+  "context": "Someone just offered this player a trade. Plays only for that player."
+ },
+ {
+  "id": "bankrupt-1",
+  "group": "bankrupt",
+  "text": "And they're bankrupt. Out of the game.",
+  "context": "A player just went bankrupt."
+ },
+ {
+  "id": "bankrupt-2",
+  "group": "bankrupt",
+  "text": "That's a bankruptcy. One fewer landlord.",
+  "context": "A player just went bankrupt."
+ },
+ {
+  "id": "you-win-1",
+  "group": "you-win",
+  "text": "Last landlord standing. You win!",
+  "context": "The game ended and this player won."
+ },
+ {
+  "id": "you-win-2",
+  "group": "you-win",
+  "text": "You own the town. Winner!",
+  "context": "The game ended and this player won."
+ },
+ {
+  "id": "game-over-1",
+  "group": "game-over",
+  "text": "And we have our landlord. Game over.",
+  "context": "The game ended and someone else won."
+ },
+ {
+  "id": "game-over-2",
+  "group": "game-over",
+  "text": "That's the game. Well played.",
+  "context": "The game ended and someone else won."
+ }
+]

@@ -1,0 +1,32 @@
+{
+  "id": "forgery",
+  "name": "ACE Forgery",
+  "blurb": "Everyone draws the secret title. One forger only knows the theme. Spot the fake before it guesses the title.",
+  "players": [4, 10],
+  "playersText": "4 to 10 players. Each on their own phone; a TV or laptop can watch as the gallery wall.",
+  "bots": true,
+  "bot_fill": 4,
+  "options": [
+    {"key": "rounds", "label": "Rounds", "choices": [["lap", "Everyone forges once"], ["5", "5 rounds"], ["3", "3 rounds (quick)"], ["8", "8 rounds"]]},
+    {"key": "clock", "label": "Time to draw", "choices": [["75", "75 seconds"], ["60", "60 seconds"], ["100", "100 seconds"]]},
+    {"key": "peek", "label": "Forger's peek", "choices": [["on", "On: halfway through, the forger sees one drawing"], ["off", "Off"]]},
+    {"key": "forgers", "label": "Forgers", "choices": [["auto", "1 forger, 2 with 7+ players"], ["one", "Always 1 forger"]]}
+  ],
+  "phases": {
+    "draw": "Everyone draws",
+    "vote": "Find the forger",
+    "guess": "The forger names the title",
+    "reveal": "Reveal"
+  },
+  "rules": [
+    "Each round has a <b>theme</b> (In the kitchen) and a secret <b>title</b> (toaster). Every artist is told the title. The <b>forger</b> only knows the theme.",
+    "Everyone draws at the same time on their own screen. The forger fakes it.",
+    "<b>Forger's peek</b>: halfway through, the forger sees one artist's drawing so far. Don't give the game away too early.",
+    "The gallery goes up. Pick who you think the forger is, and star your favourite drawing (not your own).",
+    "The forger is unmasked, then picks the real title from six titles of the theme. Draw clearly enough to prove you know it, but not so clearly that the forger can read it off your picture.",
+    "Points: <b>+1</b> for voting for a forger, <b>+1</b> for every star you get. The forger scores <b>+3</b> for getting away with it (an artist got as many votes or more) and <b>+2</b> for naming the title.",
+    "With 7 or more players there are two forgers, who don't know about each other.",
+    "Most points after the last round wins."
+  ],
+  "made_with": "gamekit 20261227"
+}

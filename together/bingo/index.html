@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../../shared/site.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/room.css?v=20261224q">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
-<link rel="stylesheet" href="style.css?v=20261224p">
+<link rel="stylesheet" href="style.css?v=20261227">
 </head>
 <body>
 <header class="sitebar">
@@ -42,6 +42,7 @@
         </div>
         <p id="startError" class="error" role="alert" hidden></p>
         <p class="muted small">Cards stay on the ACE server with their own link. Send it to the others and fill it in together.</p>
+        <div id="hearSlot"></div>
       </form>
     </div>
     <div class="bg-hero-art" aria-hidden="true">
@@ -289,5 +290,15 @@
 <script src="../../shared/live.js?v=20261211a"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="bingo.js?v=20261224p"></script>
+<script src="../voice.js?v=20261227b"></script>
+<script>
+  // Spoken explainer + first-time tips (lines in voice/lines.json; silent until the .ogg files are recorded)
+  TogetherVoice.setup({
+    base: "./",
+    listen: "#hearSlot",
+    room: { on: "on-card", line: "welcome" },
+    clicks: { '#modeSeg [data-mode="play"]': "mode-play", '#modeSeg [data-mode="recap"]': "mode-recap" },
+  });
+</script>
 </body>
 </html>

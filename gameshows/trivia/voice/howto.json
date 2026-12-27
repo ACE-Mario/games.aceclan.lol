@@ -1,42 +1,42 @@
 [
  {
   "id": "howto-1",
-  "text": "Welcome to Clan Trivia! Quick rules before we start.",
-  "context": "How to play, opening line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Here's how Clan Trivia works. Every question has up to four answers and a timer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-2",
-  "text": "Every question has up to four answers and a timer. Tap the one you think is right. Careful, you can't change it.",
-  "context": "How to play, part 2 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Tap the one you think is right. But careful, you can't change it once it's in.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-3",
-  "text": "A right answer is worth five hundred points, plus up to five hundred more the faster you are. Wrong, or no answer, scores nothing.",
-  "context": "How to play, part 3 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "A right answer is worth five hundred points, plus up to five hundred more the faster you answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-4",
-  "text": "When the time's up, or everyone's answered, the right answer's shown, and we move on to the next one.",
-  "context": "How to play, part 4 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Wrong, or no answer at all, scores zero. When time runs out, or everyone's answered, you'll see the right answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-5",
-  "text": "In the show format, there's more. Streaks: your third right answer in a row gets a bonus, and it keeps growing the longer you go.",
-  "context": "How to play, part 5 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "In Show format, you also get streaks. Your third right answer in a row is worth a hundred extra, then more for every one after that.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-6",
-  "text": "Every fourth question, you type a number instead. The closer you are, the more you score, with bonuses for the closest guess and for getting it spot on.",
-  "context": "How to play, part 6 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Every fourth question, you type a number. The closer you are, the more points, with a bonus for the closest guess and even more for spot on.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-7",
-  "text": "Before the last question, you see its category and bet some or all of your points. Get it right and you win the bet. Get it wrong and you lose it.",
-  "context": "How to play, part 7 of 8. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "And before the last question, there's the Final. You see the category, and you bet some or all of your points.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  },
  {
   "id": "howto-8",
-  "text": "Most points after the last question wins. Let's play!",
-  "context": "How to play, sign-off line. Warm, upbeat game-show host explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "Right, and you win the bet. Wrong, and you lose it. Most points at the end wins. Good luck!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
  }
 ]

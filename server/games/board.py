@@ -29,6 +29,8 @@ import re
 import threading
 import time
 
+from . import util
+
 FAR = 1_000_000                   # the board has no edges; this only keeps numbers sensible
 BIG = 8000                        # widest or tallest a picture or shape can be made
 MAX_TEXT = 3000                   # characters in one text box or sticky note
@@ -88,11 +90,13 @@ def points(value):
 
 
 def clean_name(value):
-    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", "", str(value or ""))).strip()[:MAX_NAME].strip()
+    """A board name: one line, trimmed."""
+    return util.clean_name(value, MAX_NAME)
 
 
 def slug_of(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:MAX_NAME].strip("-")
+    """A board's file / link name: "Raid plan" -> "raid-plan"."""
+    return util.slug_of(name, MAX_NAME)
 
 
 def slug_from_key(code):
@@ -129,10 +133,7 @@ def _write_loop():
                 if os.path.exists(_path(slug)):
                     os.remove(_path(slug))
             else:
-                tmp = _path(slug) + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as f:
-                    f.write(text)
-                os.replace(tmp, _path(slug))
+                util.write_atomic(_path(slug), text)
         except OSError as e:
             print(time.strftime("%H:%M:%S"), f"board {slug} not saved: {e!r}", flush=True)
 

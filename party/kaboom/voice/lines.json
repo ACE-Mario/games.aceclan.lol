@@ -1,0 +1,15 @@
+[
+  {"id": "lobby-1", "text": "Welcome to the cellar. Mind the fuse.", "context": "Mischievous host in a cellar.", "on": "^ACE Kaboom"},
+  {"id": "lobby-2", "text": "Pull up a crate. The bomb's not lit. Yet.", "context": "Mischievous host in a cellar.", "on": "^ACE Kaboom"},
+  {"id": "lobby-3", "text": "Waiting on the leader to light it.", "context": "Mischievous host in a cellar.", "on": "^ACE Kaboom"},
+  {"id": "yours-1", "text": "It's yours!", "context": "Urgent, to the holder.", "on": "^Your bomb"},
+  {"id": "yours-2", "text": "Quick, a word!", "context": "Urgent, to the holder.", "on": "^Your bomb"},
+  {"id": "yours-3", "text": "Type! Type!", "context": "Urgent, to the holder.", "on": "^Your bomb"},
+  {"id": "yours-4", "text": "Get rid of it!", "context": "Urgent, to the holder.", "on": "^Your bomb"},
+  {"id": "boom-1", "text": "Kaboom!", "context": "Explosion reaction, comic.", "on": "^KABOOM"},
+  {"id": "boom-2", "text": "Ooh. That one hurt.", "context": "Explosion reaction, comic.", "on": "^KABOOM"},
+  {"id": "boom-3", "text": "And that's a heart gone.", "context": "Explosion reaction, comic.", "on": "^KABOOM"},
+  {"id": "boom-4", "text": "Too slow!", "context": "Explosion reaction, comic.", "on": "^KABOOM"},
+  {"id": "ready-1", "text": "Get ready...", "context": "Building tension.", "on": "^Get ready"},
+  {"id": "ready-2", "text": "Fuse is lit. Here we go.", "context": "Building tension.", "on": "^Get ready"}
+]

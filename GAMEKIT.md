@@ -1,6 +1,6 @@
 # ACE Game Kit: making a new game
 
-The Game Kit is the quick way to make an online game for games.aceclan.lol, by hand or with Claude. One command
+The Game Kit is the quick way to make an online game for games.aceclan.lol, by hand. One command
 writes a game that already works (lobby, seats, bots, Leader tools, rejoin, Discord, the matte look); you then
 change the rules and the drawing. A kit game is three short files instead of the ~1,000 lines a game used to need.
 

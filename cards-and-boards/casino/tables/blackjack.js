@@ -174,6 +174,18 @@ Casino.register("blackjack", {
         else ctx.pop("Push", "Money back", true);
       }
       if (myTurn && !(prev && prev.turn && prev.phase === "play" && prev.turn[0] === me)) ctx.FX.sound("ding");
+      // Dec 27: the dealer's recorded lines (../../voice.js), silent until recorded.
+      if (window.AceTableVoice) {
+        const betting = s.phase === "open" || s.phase === "bets";
+        AceTableVoice.cue("bj-phase", (betting ? "bets" : s.phase) + ":" + s.round,
+          betting ? "bj-place-bets" : s.phase === "insure" ? "bj-insurance" : s.phase === "dealer" ? "bj-dealer-turn" : null);
+        AceTableVoice.cue("bj-myturn", myTurn ? "me:" + s.round + ":" + s.turn[1] : "-", myTurn ? "bj-your-move" : null);
+        const shown = !s.dealer.includes("??") && s.dealer.length;
+        AceTableVoice.cue("bj-dealer", s.phase === "done" && shown ? "d" + s.round : "-", s.phase === "done" && shown
+          ? (s.dealerTotal > 21 ? "bj-dealer-bust" : s.dealer.length === 2 && s.dealerTotal === 21 ? "bj-dealer-blackjack" : "bj-dealer-" + Math.min(21, s.dealerTotal)) : null);
+        if (me != null) (s.seats[me].hands || []).forEach((h, k) =>
+          AceTableVoice.cue("bj-hand" + k, s.round + ":" + (h.result || ""), h.result === "blackjack" ? "bj-blackjack" : h.result === "bust" ? "bj-bust" : null));
+      }
       if (offer && !(prev && prev.insure && !prev.insure.decided)) ctx.FX.sound("ding");
     }
     return { render, leave: () => last && last.mySeat != null && ctx.send("leave") };

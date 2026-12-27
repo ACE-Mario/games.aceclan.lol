@@ -315,3 +315,18 @@ body.sk-page { --stage-bg:
 .gal-item.best { box-shadow: 0 0 0 3px var(--gold), 0 10px 22px rgba(0,0,0,.4); }
 .gal-item .ribbon { background: var(--gold); }
 .gal-big { background: rgba(8,8,12,.86); }
+
+/* ---- Dec 27: the studio set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-studio .sk-players,
+body.set-on-studio .sk-chat,
+body.set-on-studio .sk-tools,
+body.set-on-studio .sk-custom { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* Section labels read like pencil on the wood; the drawer's row is the warm crayon colour. */
+.sk-players h2, .sk-chat h2 { color: var(--muted); }
+.leaderboard li { background: var(--surface-2); box-shadow: 0 2px 0 var(--s-edge); }
+.leaderboard li.drawing { background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.chat li { box-shadow: 0 1px 0 var(--s-edge); }
+/* The paper sits on the easel a touch more physically: a deeper, softer drop shadow. */
+.sk-paper { filter: drop-shadow(0 18px 26px rgba(0,0,0,.45)); }

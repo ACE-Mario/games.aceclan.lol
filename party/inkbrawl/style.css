@@ -1,0 +1,106 @@
+/* Ink Brawl: this game's own look, on top of shared/site.css + shared/kit.css.
+   Fight-night poster feel: matte dark ring, white paper drawings, one warm red accent for the K.O. moments.
+   (Site rules: no gloss, no glows; depth from surface steps and soft shadows.) */
+.inkbrawl-page { --ib-red: #e5484d; --ib-paper: #f7f4ee; }
+.ib-board { gap: 18px; }
+
+/* ---- Headers ---- */
+.ib-head { padding: 18px 22px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--edge); }
+.ib-head h2 { margin: 4px 0 12px; font: 700 1.7rem/1.2 var(--display); letter-spacing: .2px; }
+.ib-duelhead { text-align: center; }
+.ib-duelhead h2 { font-size: 2rem; }
+.ib-h { margin: 8px 0 0; font: 700 1.3rem var(--display); }
+
+/* ---- Drawing pad ---- */
+.ib-pad { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+.ib-paper { grid-row: span 2; background: var(--ib-paper); border-radius: var(--r); box-shadow: var(--shadow-2); overflow: hidden; line-height: 0; }
+.ib-canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; touch-action: none; cursor: crosshair; display: block; }
+.ib-tools { display: flex; flex-direction: column; gap: 10px; }
+.ib-swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.ib-sw { aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--c); cursor: pointer; padding: 0; }
+.ib-sw.on { border-color: var(--text); transform: scale(1.12); }
+.ib-sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.ib-sz { height: 40px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
+.ib-sz i { display: block; width: var(--w); height: var(--w); border-radius: 50%; background: var(--text); }
+.ib-sz.on { border-color: var(--accent); background: var(--surface-3); }
+.ib-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.ib-tool { padding: 8px 6px; font-size: .85rem; }
+.ib-tool.on { border-color: var(--accent); background: var(--accent-soft, var(--surface-3)); }
+.ib-namebar { grid-column: 1; display: flex; gap: 8px; }
+.ib-name { flex: 1; min-width: 0; padding: 12px 14px; font: 600 1.05rem var(--body); color: var(--text); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r); }
+.ib-sent { margin: 0; color: var(--good); }
+
+/* ---- Fighter cards ---- */
+.ib-card {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px; min-width: 0;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1);
+}
+.ib-card.gold { border-color: var(--gold); }
+.ib-pic { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--ib-paper); border-radius: var(--r); display: block; }
+.ib-pic-missing { display: grid; place-items: center; color: #999; font: 700 3rem var(--display); }
+.ib-card h3 { margin: 4px 0 0; font: 700 1.5rem/1.1 var(--display); overflow-wrap: anywhere; }
+.ib-by { margin: 0; color: var(--muted); font-size: .85rem; }
+.ib-by b { color: var(--text-2); }
+.ib-move, .ib-weak { margin: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-3); }
+.ib-move small, .ib-weak small { font-size: .7rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.ib-move b { font: 700 1.15rem/1.2 var(--display); color: var(--gold); overflow-wrap: anywhere; }
+.ib-weak b { font-weight: 700; color: var(--ib-red); overflow-wrap: anywhere; }
+.ib-move span, .ib-weak span { font-size: .75rem; color: var(--muted); }
+.ib-record { margin: 0; font-size: .85rem; color: var(--text-2); }
+.ib-tag {
+  position: absolute; top: 18px; left: 18px; z-index: 1; padding: 4px 12px; border-radius: var(--r-pill);
+  font: 700 1rem var(--display); letter-spacing: 1.5px; background: var(--gold); color: #1b1b24; box-shadow: var(--shadow-1);
+}
+
+/* ---- The ring (a duel) ---- */
+.ib-ring { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: start; }
+.ib-vs { align-self: center; font: 700 2.4rem var(--display); color: var(--ib-red); letter-spacing: 2px; }
+.ib-side { display: flex; flex-direction: column; gap: 10px; transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+.ib-side .btn.big { width: 100%; }
+.ib-side.chose .ib-card { border-color: var(--accent); }
+.ib-side.won .ib-card { border-color: var(--gold); transform: scale(1.02); }
+.ib-side.lost { opacity: .5; transform: rotate(-1.5deg); }
+.ib-side.lost .ib-tag { background: var(--ib-red); color: #fff; }
+.ib-votes { margin: 0; text-align: center; color: var(--text-2); display: flex; flex-direction: column; }
+.ib-votes b { font: 700 2.2rem/1 var(--display); color: var(--text); }
+.ib-votes small { color: var(--muted); }
+.ib-note { margin: 0; text-align: center; color: var(--text-2); }
+.ib-note.gold { color: var(--gold); }
+.ib-note.good { color: var(--good); font-weight: 700; }
+
+/* ---- Writing moves / weaknesses ---- */
+.ib-writes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.ib-write { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---- Bracket ---- */
+.ib-bracket { display: flex; gap: 12px; overflow-x: auto; padding: 14px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.ib-col { display: flex; flex-direction: column; gap: 8px; min-width: 150px; justify-content: space-around; }
+.ib-match { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: .9rem; }
+.ib-match span { display: flex; justify-content: space-between; gap: 8px; }
+.ib-match .w { font-weight: 700; color: var(--text); }
+.ib-match .l { color: var(--muted); text-decoration: line-through; }
+.ib-match small { color: var(--muted); }
+
+/* ---- End ---- */
+.ib-champ { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ib-champ .ib-card { width: min(560px, 100%); }
+.ib-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+
+/* ---- How to play (spoken) ---- */
+.ib-howto { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.ib-caption { margin: 0; padding: 12px 16px; max-width: 60ch; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: var(--r-sm); }
+.ib-caption:empty { display: none; }
+
+/* ---- Phones ---- */
+@media (max-width: 760px) {
+  .ib-pad { grid-template-columns: 1fr; }
+  .ib-paper { grid-row: auto; }
+  .ib-namebar { grid-column: auto; }
+  .ib-swatches { grid-template-columns: repeat(14, 1fr); }
+  .ib-ring { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ib-vs { display: none; }
+  .ib-card { padding: 8px; }
+  .ib-card h3 { font-size: 1.15rem; }
+  .ib-duelhead h2 { font-size: 1.35rem; }
+  .ib-side .btn.big { padding: 10px 6px; font-size: .95rem; }
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="../../shared/errors.js?v=20261208"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACE Forgery</title>
+<meta name="description" content="Everyone draws the secret title. One forger only knows the theme. Spot the fake before it guesses the title.">
+<!-- Shared look first (site.css), then the room/stage/fx pieces every seated game uses, then the kit, then this game. -->
+<link rel="stylesheet" href="../../shared/site.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/room.css?v=20261224q">
+<link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
+<link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
+<link rel="stylesheet" href="../../shared/kit.css?v=20261227">
+<link rel="stylesheet" href="style.css?v=20261227">
+</head>
+<body class="forgery-page">
+<header class="sitebar">
+  <div class="wrap sitebar-inner">
+    <a class="ace" href="../../">ACE<span>.</span><small>Games</small></a>
+    <nav>
+      <a href="../../">Games</a>
+    </nav>
+  </div>
+</header>
+
+<!-- room.js fills these in: the title screen (startView), then the game (gameView). -->
+<main id="startView" class="wrap start" hidden></main>
+
+<main id="gameView" class="wrap layout" hidden>
+  <section class="board-col" aria-label="Game">
+    <!-- kit.js draws the game in here on every update. -->
+    <div id="kitBoard" class="kit-board"></div>
+  </section>
+  <aside id="panel" class="panel"></aside>
+</main>
+
+<footer class="site-foot wrap">ACE Clan · ACE Forgery</footer>
+
+<script src="../../shared/paths.js?v=20261208"></script>
+<script src="../../shared/discord-game.js?v=20261211a"></script>
+<script src="../../shared/vendor/socket.io.min.js?v=4.7.5"></script>
+<script src="../../shared/live.js?v=20261211a"></script>
+<script src="../../shared/fx.js?v=20261206r"></script>
+<script src="../../shared/stage.js?v=20261224home"></script>
+<script src="../../shared/room.js?v=20261224q"></script>
+<script src="../../shared/kit.js?v=20261227"></script>
+<!-- The drawing renderer is ACE Relay's (same stroke format), so drawings look the same in both games. -->
+<script src="../relay/pad.js?v=20261208g"></script>
+<script src="forgery.js?v=20261227"></script>
+</body>
+</html>

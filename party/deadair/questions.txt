@@ -1,0 +1,183 @@
+# Dead Air questions: question | right answer | wrong | wrong | wrong
+# Edit freely while the server runs; the next question reads the new file. Lines starting with # are skipped.
+# The Sign-Off uses the same bank with only two choices (the right answer and one wrong), so every wrong answer
+# should be believable on its own. Plain general knowledge only.
+
+# ---- Science and nature ----
+Which planet is known as the Red Planet? | Mars | Venus | Jupiter | Mercury
+What gas do plants mostly take in from the air? | Carbon dioxide | Oxygen | Nitrogen | Helium
+How many legs does a spider have? | 8 | 6 | 10 | 12
+What is the hardest natural substance? | Diamond | Quartz | Granite | Iron
+What is the largest planet in our solar system? | Jupiter | Saturn | Neptune | Earth
+Which organ pumps blood around the body? | Heart | Liver | Lungs | Kidneys
+What is H2O better known as? | Water | Salt | Hydrogen peroxide | Ammonia
+What is the closest star to Earth? | The Sun | Proxima Centauri | Sirius | Polaris
+How many bones are in an adult human body? | 206 | 186 | 226 | 256
+Which is the largest ocean on Earth? | Pacific | Atlantic | Indian | Arctic
+What part of the plant makes most of its food? | Leaves | Roots | Flowers | Seeds
+Which animal is the largest mammal? | Blue whale | African elephant | Giraffe | Sperm whale
+What is the chemical symbol for gold? | Au | Ag | Gd | Go
+At what temperature in Celsius does water boil at sea level? | 100 | 90 | 120 | 80
+Which planet has the most famous rings? | Saturn | Uranus | Mars | Mercury
+What do bees make? | Honey | Wax paper | Silk | Nectar jam
+Which blood cells fight infection? | White blood cells | Red blood cells | Platelets | Plasma cells
+What force keeps us on the ground? | Gravity | Magnetism | Friction | Inertia
+Which is the smallest planet in our solar system? | Mercury | Mars | Pluto | Venus
+What is the largest organ of the human body? | Skin | Liver | Brain | Lungs
+How many hearts does an octopus have? | 3 | 1 | 2 | 4
+Which metal is liquid at room temperature? | Mercury | Lead | Tin | Aluminium
+What is the fastest land animal? | Cheetah | Lion | Pronghorn | Greyhound
+Which gas makes up most of Earth's air? | Nitrogen | Oxygen | Carbon dioxide | Argon
+What is a baby kangaroo called? | Joey | Cub | Kit | Calf
+What kind of animal is a Komodo dragon? | Lizard | Snake | Crocodile | Turtle
+What do you call animals that eat only plants? | Herbivores | Carnivores | Omnivores | Insectivores
+How many teeth does an adult human usually have? | 32 | 28 | 30 | 36
+Which planet spins on its side? | Uranus | Neptune | Saturn | Venus
+What is the centre of an atom called? | Nucleus | Electron | Core shell | Proton cloud
+What colour is chlorophyll? | Green | Red | Yellow | Blue
+Which bird is famous for copying human speech? | Parrot | Crow | Owl | Pelican
+What is the boiling point of water in Fahrenheit? | 212 | 180 | 200 | 232
+Light from the Sun takes about how long to reach Earth? | 8 minutes | 8 seconds | 8 hours | 1 day
+Which is the only mammal that can truly fly? | Bat | Flying squirrel | Sugar glider | Colugo
+
+# ---- Geography ----
+What is the capital of Australia? | Canberra | Sydney | Melbourne | Perth
+What is the capital of Japan? | Tokyo | Kyoto | Osaka | Seoul
+Which is the longest river in Africa? | Nile | Congo | Niger | Zambezi
+Which country has the most people? | India | China | United States | Indonesia
+Mount Everest is on the border of Nepal and which country? | China | India | Bhutan | Pakistan
+What is the capital of Canada? | Ottawa | Toronto | Vancouver | Montreal
+Which desert is the largest hot desert? | Sahara | Gobi | Kalahari | Arabian
+Which country is shaped like a boot? | Italy | Greece | Portugal | Chile
+What is the capital of France? | Paris | Lyon | Marseille | Nice
+Which continent is Egypt in? | Africa | Asia | Europe | Middle America
+What is the smallest country in the world? | Vatican City | Monaco | San Marino | Malta
+Which country has the city of Rio de Janeiro? | Brazil | Argentina | Portugal | Mexico
+What is the capital of New Zealand? | Wellington | Auckland | Christchurch | Queenstown
+Which US state is made of islands in the Pacific? | Hawaii | Alaska | California | Florida
+What is the largest country by area? | Russia | Canada | China | United States
+Which river flows through London? | Thames | Seine | Severn | Avon
+The Great Barrier Reef lies off which Australian state? | Queensland | New South Wales | Western Australia | Victoria
+What is the capital of Spain? | Madrid | Barcelona | Seville | Valencia
+Which country is home to the city of Marrakesh? | Morocco | Egypt | Tunisia | Algeria
+Which mountain range runs down western South America? | Andes | Rockies | Alps | Himalayas
+What is the capital of Germany? | Berlin | Munich | Frankfurt | Hamburg
+Which is the largest island in the world? | Greenland | Australia | Borneo | Madagascar
+Which ocean lies between Africa and Australia? | Indian | Atlantic | Pacific | Southern
+What is the capital of Egypt? | Cairo | Alexandria | Luxor | Giza
+Which country has the most islands? | Sweden | Indonesia | Philippines | Japan
+What is the capital of South Korea? | Seoul | Busan | Pyongyang | Incheon
+In which country are the ancient ruins of Machu Picchu? | Peru | Mexico | Bolivia | Colombia
+Which city is known as the Big Apple? | New York | Los Angeles | Chicago | Boston
+Which country is Lake Titicaca shared between? | Peru and Bolivia | Chile and Peru | Brazil and Peru | Bolivia and Argentina
+What is the capital of Italy? | Rome | Milan | Venice | Florence
+Uluru is in which Australian territory? | Northern Territory | Queensland | South Australia | Western Australia
+Which country has a red maple leaf on its flag? | Canada | Japan | Switzerland | Austria
+Which European city is built on canals and has gondolas? | Venice | Amsterdam | Bruges | Prague
+What is the capital of Ireland? | Dublin | Cork | Belfast | Galway
+
+# ---- History ----
+In which year did World War II end? | 1945 | 1944 | 1939 | 1950
+Who was the first person to walk on the Moon? | Neil Armstrong | Buzz Aldrin | Yuri Gagarin | John Glenn
+Which ship sank on its first voyage in 1912? | Titanic | Lusitania | Britannic | Endeavour
+Which ancient people built the pyramids at Giza? | Egyptians | Romans | Greeks | Persians
+In which city did the Berlin Wall stand? | Berlin | Vienna | Prague | Warsaw
+Who painted the Mona Lisa? | Leonardo da Vinci | Michelangelo | Raphael | Rembrandt
+What was the name of the first artificial satellite in space? | Sputnik 1 | Explorer 1 | Vostok 1 | Apollo 1
+The Great Wall was built in which country? | China | Mongolia | Japan | India
+Who was the first President of the United States? | George Washington | Abraham Lincoln | Thomas Jefferson | John Adams
+Which empire was ruled by Julius Caesar? | Roman | Greek | Ottoman | Persian
+In which year did humans first land on the Moon? | 1969 | 1965 | 1972 | 1959
+Which famous ruler was nicknamed the Maid of Orleans? | Joan of Arc | Marie Antoinette | Catherine the Great | Elizabeth I
+What were the soldiers of ancient Japan called? | Samurai | Ninja | Shogun | Daimyo
+Who invented the telephone (patented in 1876)? | Alexander Graham Bell | Thomas Edison | Nikola Tesla | Guglielmo Marconi
+Which city was buried by Mount Vesuvius in 79 AD? | Pompeii | Athens | Carthage | Troy
+Which country gave the Statue of Liberty to the United States? | France | United Kingdom | Spain | Italy
+What year did the Titanic sink? | 1912 | 1905 | 1921 | 1898
+Which explorer led the first voyage around the whole world? | Ferdinand Magellan | Christopher Columbus | James Cook | Vasco da Gama
+Who wrote the theory of relativity? | Albert Einstein | Isaac Newton | Galileo Galilei | Stephen Hawking
+The Renaissance began in which country? | Italy | France | England | Spain
+Who was the first woman to win a Nobel Prize? | Marie Curie | Rosalind Franklin | Ada Lovelace | Florence Nightingale
+Which wall was torn down in 1989? | Berlin Wall | Hadrian's Wall | Great Wall | Western Wall
+
+# ---- Food and everyday life ----
+What is the main ingredient in guacamole? | Avocado | Pea | Cucumber | Lime
+Which country is sushi from? | Japan | China | Thailand | Korea
+How many minutes are in a day? | 1440 | 1240 | 1600 | 1000
+Which fruit has its seeds on the outside? | Strawberry | Raspberry | Kiwi | Blueberry
+What is the main ingredient in hummus? | Chickpeas | Lentils | Beans | Peas
+How many sides does a hexagon have? | 6 | 5 | 7 | 8
+What colour do you get mixing blue and yellow? | Green | Purple | Orange | Brown
+Which nut is used to make marzipan? | Almond | Cashew | Walnut | Peanut
+How many hours are in a week? | 168 | 144 | 160 | 172
+Which spice is the most expensive by weight? | Saffron | Vanilla | Cinnamon | Cardamom
+Which country does feta cheese come from? | Greece | Italy | France | Turkey
+What is the freezing point of water in Celsius? | 0 | 32 | -10 | 4
+How many players are on a soccer team on the field? | 11 | 10 | 9 | 12
+How many cards are in a standard deck (no jokers)? | 52 | 54 | 48 | 50
+What colour are the stars on the United States flag? | White | Gold | Blue | Red
+What is a group of crows called? | A murder | A flock | A pride | A gaggle
+Which vegetable is used to make sauerkraut? | Cabbage | Cucumber | Carrot | Turnip
+How many zeros are in one million? | 6 | 5 | 7 | 9
+What do you call a word that reads the same backwards? | Palindrome | Anagram | Acronym | Homophone
+How many days are in a leap year? | 366 | 365 | 364 | 367
+Which sense is linked to the nose? | Smell | Taste | Touch | Hearing
+
+# ---- Sport and games ----
+How many rings are on the Olympic flag? | 5 | 4 | 6 | 7
+In tennis, what is a score of zero called? | Love | Nil | Duck | Zip
+Which sport uses a shuttlecock? | Badminton | Squash | Table tennis | Volleyball
+How long is a marathon in kilometres (about)? | 42 | 26 | 50 | 38
+In chess, which piece can only move diagonally? | Bishop | Rook | Knight | Queen
+How many points is a touchdown worth in American football? | 6 | 7 | 3 | 5
+Which country hosted the 2000 Summer Olympics? | Australia | Greece | China | United States
+In golf, what is one under par called? | Birdie | Eagle | Bogey | Albatross
+How many players are on a basketball team on court? | 5 | 6 | 7 | 4
+What colour is the centre of an archery target? | Gold | Red | Blue | Black
+How many squares are on a chessboard? | 64 | 81 | 49 | 100
+In which sport do you hear "strike" and "spare"? | Bowling | Baseball | Cricket | Darts
+What is the highest score with one dart in darts? | 60 | 50 | 100 | 25
+Which sport is played at Wimbledon? | Tennis | Cricket | Golf | Polo
+How many numbered balls are used in eight-ball pool? | 15 | 16 | 10 | 22
+
+# ---- Arts, words and entertainment ----
+Who wrote Romeo and Juliet? | William Shakespeare | Charles Dickens | Jane Austen | Geoffrey Chaucer
+How many strings does a standard guitar have? | 6 | 4 | 5 | 8
+What is the plural of mouse? | Mice | Mouses | Meese | Mousen
+Which instrument has 88 keys? | Piano | Organ | Accordion | Harpsichord
+Who painted The Starry Night? | Vincent van Gogh | Paul Cezanne | Pablo Picasso | Salvador Dali
+What are the three primary colours of paint? | Red, yellow, blue | Red, green, blue | Orange, green, purple | Black, white, red
+In which language was Don Quixote first written? | Spanish | Italian | Portuguese | French
+How many notes are in a musical octave scale (do to ti)? | 7 | 8 | 6 | 12
+Which writer created Sherlock Holmes? | Arthur Conan Doyle | Agatha Christie | Edgar Allan Poe | Charles Dickens
+Which composer kept writing music after going deaf? | Beethoven | Mozart | Bach | Vivaldi
+What is a haiku? | A short poem | A dance | A sword | A painting style
+The Odyssey is an ancient poem from which country? | Greece | Italy | Egypt | Persia
+What do you call a word that means the opposite of another? | Antonym | Synonym | Homonym | Pronoun
+Which famous tower leans in the city of Pisa? | Leaning Tower | Bell Tower of Venice | Eiffel Tower | Big Ben
+Who wrote Pride and Prejudice? | Jane Austen | Emily Bronte | Mary Shelley | Virginia Woolf
+What is the art of folding paper called? | Origami | Ikebana | Kirigami weaving | Bonsai
+Who sculpted the statue David in Florence? | Michelangelo | Donatello | Bernini | Rodin
+What is the opposite of "ancient"? | Modern | Old | Antique | Historic
+
+# ---- Numbers and odd facts ----
+What is 7 times 8? | 56 | 54 | 64 | 48
+What is the square root of 144? | 12 | 14 | 11 | 16
+How many sides does a triangle have? | 3 | 4 | 2 | 5
+What is 15% of 200? | 30 | 15 | 20 | 35
+What is the Roman numeral for 10? | X | V | L | C
+How many years are in a century? | 100 | 1000 | 10 | 50
+How many seconds are in an hour? | 3600 | 6000 | 360 | 1200
+What is half of 250? | 125 | 115 | 150 | 135
+What is the Roman numeral for 50? | L | C | D | X
+How many continents are there? | 7 | 6 | 5 | 8
+How many days are in a fortnight? | 14 | 10 | 7 | 21
+What is 9 squared? | 81 | 72 | 90 | 99
+How many legs does an insect have? | 6 | 8 | 4 | 10
+What shape has eight sides? | Octagon | Hexagon | Pentagon | Decagon
+How many months have 31 days? | 7 | 6 | 5 | 8
+What number is a baker's dozen? | 13 | 12 | 14 | 11
+How many degrees are in a right angle? | 90 | 180 | 45 | 60
+What comes next: 2, 4, 8, 16 ...? | 32 | 24 | 20 | 18
+How many minutes are in three hours? | 180 | 150 | 200 | 120
+Which number is a prime? | 17 | 21 | 27 | 15
