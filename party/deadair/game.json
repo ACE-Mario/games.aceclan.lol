@@ -1,0 +1,23 @@
+{
+  "id": "deadair",
+  "name": "Dead Air",
+  "blurb": "A haunted late-night radio quiz. Wrong answers drag you into the Static Room; lose there and you play on as a ghost who haunts the living.",
+  "players": [3, 10],
+  "bots": true,
+  "bot_fill": 5,
+  "options": [
+    {"key": "rounds", "label": "Questions", "choices": [["8", "8 questions"], ["10", "10 questions (long)"], ["6", "6 questions (quick)"]]},
+    {"key": "clock", "label": "Time to answer", "choices": [["20", "20 seconds"], ["15", "15 seconds"], ["30", "30 seconds"]]}
+  ],
+  "phases": {"question": "Question", "reveal": "The answer", "static": "The Static Room", "aftermath": "Out of the static",
+             "final": "Sign-Off", "finalshow": "Sign-Off"},
+  "rules": [
+    "Everyone answers the same question with four answers on their own phone. Right = <b>500</b>, plus up to <b>500</b> more for being quick.",
+    "Wrong, or no answer, and you're dragged into the <b>Static Room</b> for a quick minigame: Dead Dial, Crossed Lines, Count the Clicks or Odd Signal. Win it and you're back (+200). Lose it and you're a <b>ghost</b>.",
+    "Ghosts keep answering. A ghost who's right scores <b>300</b> and haunts a living player next question: <b>Blackout</b> (no question, only answers), <b>Garble</b> (answers half static) or <b>Rush</b> (8 seconds less). If the haunted player gets it wrong, the ghost gets <b>250</b>.",
+    "Ghosts also run the Static Room: they pick the dead dial and jam the lines (<b>300</b> for each player it catches), or bet on who drops in the skill games (<b>300</b>).",
+    "When the questions run out, or only one living player is left, it's the <b>Sign-Off</b>: everyone races to the exit with two-choice questions, one step per right answer. The living start 6 steps away (the leader 5), ghosts 7 (the best ghost 6). A living player who misses slips back a step (never past where they started); ghosts don't slip.",
+    "First to the exit wins. A ghost who gets there first comes back to life and wins. If several get there at once, the living beat the ghosts, then most points wins."
+  ],
+  "made_with": "gamekit 2026-12-27"
+}

@@ -1,0 +1,136 @@
+/* Dead Air: this game's own look, on top of shared/site.css + shared/kit.css.
+   A late-night radio booth: deep blue-black surfaces, one red ON AIR lamp, a pale ghost green for the dead.
+   Matte like the rest of the site: depth from surface steps and soft shadows, no glows or gloss. */
+.deadair-page { --da-ghost: #8fd3b6; --da-air: #e0504a; --da-card: #14161f; }
+
+.da-board { gap: 14px; }
+
+/* ---- Station header + host caption ---- */
+.da-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.da-head b { font: 700 1.7rem/1 var(--display); letter-spacing: 1px; text-transform: uppercase; }
+.da-head small { color: var(--muted); }
+.da-onair {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--da-air) 60%, transparent); color: var(--da-air);
+  font: 700 .72rem/1.4 var(--body); letter-spacing: 2px;
+}
+.da-onair i { width: 8px; height: 8px; border-radius: 50%; background: var(--da-air); animation: da-blink 2s steps(2, jump-none) infinite; }
+@keyframes da-blink { 50% { opacity: .25; } }
+.da-caption {
+  min-height: 0; max-height: 0; overflow: hidden; padding: 0 16px; border-radius: var(--r); font-style: italic;
+  background: var(--surface-2); border-left: 3px solid var(--da-air); color: var(--text-2);
+  transition: max-height var(--dur-2) var(--ease), padding var(--dur-2) var(--ease);
+}
+.da-caption.on { max-height: 12em; padding: 10px 16px; }
+.da-caption.on::before { content: "Host: "; font-style: normal; font-weight: 700; color: var(--text); }
+.da-howto { align-self: flex-start; }
+
+/* ---- Main card ---- */
+.da-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 20px 22px;
+  background: var(--da-card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1);
+}
+.da-card.static { border-color: color-mix(in srgb, var(--da-air) 35%, var(--line)); }
+.da-qtext { margin: 0; font-size: 1.5rem; line-height: 1.25; }
+.da-qtext.blackout { color: var(--surface-3); letter-spacing: 2px; user-select: none; }
+
+.da-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.da-answers.two { grid-template-columns: 1fr 1fr; }
+.da-answer {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; padding: 14px 16px; min-height: 64px;
+  text-align: left; font: inherit; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--edge); cursor: pointer;
+}
+button.da-answer:hover:not(:disabled) { background: var(--surface-3); }
+.da-answer:disabled { cursor: default; }
+.da-answer i { font: 700 1.2rem var(--display); font-style: normal; color: var(--muted); width: 1.4em; }
+.da-answer span { font-weight: 600; overflow-wrap: anywhere; }
+.da-answer small { grid-column: 2; color: var(--muted); font-size: .8rem; }
+.da-answer.on { border-color: var(--accent); background: var(--accent-soft); }
+.da-answer.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface-2)); }
+.da-answers.reveal .da-answer:not(.right) { opacity: .7; }
+
+.da-sent, .da-good { margin: 0; color: var(--good); }
+.da-bad { margin: 0; color: var(--da-air); font-weight: 600; }
+.da-cursed { margin: 0; color: var(--da-ghost); }
+
+/* ---- Ghost haunt / bet chips ---- */
+.da-haunt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.da-haunt > span { color: var(--da-ghost); font-weight: 600; margin-right: 4px; }
+.da-chip {
+  padding: 6px 12px; border-radius: var(--r-pill); font: inherit; font-size: .9rem; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong);
+}
+.da-chip.on { border-color: var(--da-ghost); background: color-mix(in srgb, var(--da-ghost) 16%, var(--surface-2)); }
+
+/* ---- Static Room boards ---- */
+.da-dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+.da-dial {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 8px; font: inherit; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r);
+}
+.da-dials.dial .da-dial { aspect-ratio: 1; justify-content: center; border-radius: 50%; }
+.da-dial b { font: 700 1.2rem var(--display); }
+.da-dial small { color: var(--muted); font-size: .78rem; text-align: center; }
+.da-dial.on { border-color: var(--accent); background: var(--accent-soft); }
+.da-dial.dead { border-color: var(--da-air); background: color-mix(in srgb, var(--da-air) 16%, var(--surface-2)); }
+.da-dial:disabled { cursor: default; }
+
+.da-count-ask { margin: 0; font-size: 1.2rem; }
+.da-count-ask b { font-size: 1.6rem; }
+.da-burst { display: flex; flex-wrap: wrap; gap: 4px; font-size: 1.5rem; line-height: 1.2; letter-spacing: 1px; }
+.da-burst span { width: 1.3em; text-align: center; }
+
+.da-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 360px; }
+.da-cell {
+  aspect-ratio: 1; font: 700 1.5rem var(--display); color: var(--text); cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
+}
+.da-cell:disabled { cursor: default; }
+.da-cell.on { border-color: var(--accent); }
+.da-cell.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 16%, var(--surface-2)); }
+
+/* ---- Sign-Off track ---- */
+.da-track { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.da-lane { display: grid; grid-template-columns: minmax(80px, 160px) 1fr; align-items: center; gap: 10px; }
+.da-lane .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.da-lane.ghost .n { color: var(--da-ghost); }
+.da-lane.you .n { text-decoration: underline; text-underline-offset: 3px; }
+.da-lane .steps { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; }
+.da-lane .steps i {
+  height: 26px; display: grid; place-items: center; font-style: normal; font-size: .8rem;
+  background: var(--surface-2); border-radius: var(--r-sm);
+}
+.da-lane .steps i.exit { background: color-mix(in srgb, var(--good) 18%, var(--surface-2)); color: var(--good); font: 700 .65rem var(--body); letter-spacing: 1px; }
+.da-lane .steps i.here { background: var(--surface-3); color: var(--text); font-size: 1rem; }
+.da-lane.ghost .steps i.here { color: var(--da-ghost); }
+.da-lane .steps i.moved { outline: 2px solid var(--good); }
+
+/* ---- Everyone ---- */
+.da-roster { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.da-who {
+  flex: 1 1 150px; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r);
+}
+.da-who .n { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.da-who .n small { display: flex; gap: 4px; flex-wrap: wrap; }
+.da-who > b { font: 700 1.2rem var(--display); font-variant-numeric: tabular-nums; }
+.da-who.ghost { opacity: .75; border-style: dashed; }
+.da-who.ghost .n { color: var(--da-ghost); }
+.da-who.you { border-color: var(--accent); }
+.da-who.done { border-color: color-mix(in srgb, var(--good) 55%, transparent); }
+.da-tag { font-size: .68rem; padding: 0 6px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-2); }
+.da-tag.ghost { color: var(--da-ghost); }
+.da-tag.static { color: var(--da-air); }
+.da-tag.curse { color: var(--da-ghost); }
+
+.me-ghost .da-card { border-style: dashed; border-color: color-mix(in srgb, var(--da-ghost) 40%, var(--line)); }
+
+@media (max-width: 560px) {
+  .da-answers { grid-template-columns: 1fr; }
+  .da-qtext { font-size: 1.25rem; }
+  .da-lane { grid-template-columns: 76px 1fr; }
+  .da-card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .da-onair i { animation: none; } }
+.da-lane .steps i.slipped { outline: 2px solid var(--da-air); }

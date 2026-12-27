@@ -136,6 +136,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `deadair/`: Dead Air, haunted late-night radio quiz (Game Kit, rounds style; own design): everyone answers 4-choice questions
+  (`questions.txt`, `question | right | wrong | wrong | wrong`); wrong = the Static Room minigame (Dead Dial, Crossed Lines,
+  Count the Clicks, Odd Signal); losers become ghosts who keep answering, haunt the living (Blackout / Garble / Rush,
+  per-seat question copies in `s.hidden`) and rig/bet on the minigames; ends with the Sign-Off race (two-choice questions,
+  living start nearer, a ghost who exits first wins). Host voice: `voice/lines.json` + `voice/howto.json` (captions always;
+  recorded `voice/<id>.ogg` from the Voice Booth play through `shared/voicelines.js`). `deadair.js` page,
+  `deadair.py` (balance numbers at the top, checked with bot sims)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
