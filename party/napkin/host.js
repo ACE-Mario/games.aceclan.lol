@@ -9,7 +9,8 @@
 //   NapkinHost.sequence("explain")     every "explain_N" line in order (the spoken how-to-play)
 //   NapkinHost.stop()                  stop talking now
 //
-// Lines queue up instead of talking over each other, and the game's sound toggle (AceFX) mutes the host too.
+// Lines queue up instead of talking over each other. The game's sound toggle (AceFX) and the site-wide voice switch
+// mute the host too. The Voice Booth (voicebooth/) finds voice/lines.json by itself, so lines are recorded there.
 window.NapkinHost = (() => {
   "use strict";
   let lines = null;                 // from lines.json, or [] if it didn't load
@@ -22,7 +23,9 @@ window.NapkinHost = (() => {
     .catch(() => [])
     .then(list => { lines = Array.isArray(list) ? list : []; });
 
-  const muted = () => !!(window.AceFX && AceFX.muted);
+  // Quiet when game sounds are off (AceFX) or voices are switched off site-wide (shared/voicelines.js, "ace-voice").
+  const voiceOff = () => { try { return localStorage.getItem("ace-voice") === "off"; } catch { return false; } };
+  const muted = () => !!(window.AceFX && AceFX.muted) || voiceOff();
   const withKey = key => (lines || []).filter(l => l.id.replace(/_\d+$/, "") === key);
 
   function next() {

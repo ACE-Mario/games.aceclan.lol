@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Crown Quest! Here's how to win the crown.",
+  "context": "How to play, opening line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Everyone starts on the Throne in the middle. On your turn, roll the die, then tap one of the glowing squares that many steps away.",
+  "context": "How to play, part 2 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Answer a question from the colour you land on. Geography, Entertainment, Arts and Literature, Sport and Leisure, Science and Nature, or History.",
+  "context": "How to play, part 3 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "Get it right and you roll again. Get it wrong and it's the next player's turn.",
+  "context": "How to play, part 4 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "The six big squares are gem vaults. Answer right on one of those and you win its gem. Wild squares let you pick the category, and the arrow squares roll you again straight away.",
+  "context": "How to play, part 5 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Once you've got every gem, head back to the Throne, and answer the Crown question, from your weakest category. Get it right and you win. Get it wrong and you're knocked off to a random vault.",
+  "context": "How to play, part 6 of 7. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "Everyone else can lock in a guess to play along, and every right guess earns you a star on the scoreboard. Good luck!",
+  "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

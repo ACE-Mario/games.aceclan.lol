@@ -1,0 +1,37 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to Sketch and Guess. Draw it, guess it, score it.",
+  "context": "How to play, opening line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Everyone takes a turn to draw. The drawer picks one of three words, and has a time limit to draw it.",
+  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Everyone else types guesses into the chat. A right guess isn't shown to the others, and it scores up to five hundred, more the faster you are, with a bonus for being first.",
+  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "The drawer scores for every person who gets it. Blanks show how long the word is, and a letter or two pops up as time runs down. If it says really close, you're one letter off.",
+  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "No letters or numbers in your drawings! That's cheating.",
+  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "Give a drawing a heart once you've guessed it, and the artist gets bonus points. The most loved one is the game's Best drawing.",
+  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "At the end, the gallery shows every drawing from the game. Now go, draw something terrible.",
+  "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

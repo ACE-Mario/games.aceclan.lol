@@ -9,6 +9,24 @@ update, so lines appear for everyone as they are drawn. The finished strokes are
 state, so anyone who joins or reconnects mid-drawing sees the whole picture.
 
 Words come from the packs below plus the champion and agent lists in acedle/, so those stay in one place.
+
+Phases (s["phase"]), one drawing at a time: "choose" (the drawer picks 1 of 3 words) -> "draw" -> "reveal" -> the next
+drawer's "choose" ... Each round everyone still here draws once; after the last round, "done".
+
+State, besides base.py's (players kept by player id: it's late-join):
+    pool, used          the shuffled words and how far through them we are
+    round, rounds, turn, drawn   round now / in all, the drawer's seat, who has drawn this round
+    choices, word       the drawer's three words, then the word being drawn
+    guessed             {pid: points} for everyone who got it this drawing; drawerGain = the drawer's points
+    strokes, ink        the drawing so far, and a counter bumped on every change (pages spot missed messages)
+    shown               letter positions of the word given away as hints
+    chat                [{"name", "text", "kind", "to": None (everyone) or [pids]}]
+    liked, gi           who liked this drawing, and its place in the gallery
+    gallery, best, scores, winners, custom (the leader's own words, kept between games)
+
+Page -> server: choose ({choice}), guess ({text}: a guess, or chat once you know the word), like, custom (the
+leader's words), gallery (after the game). Live "relay" messages carry the drawing. The view hides the word from
+everyone who hasn't guessed it (they get a mask), and chat between people who know the word goes only to them.
 """
 import os
 import random
@@ -18,7 +36,6 @@ import time
 from .base import SeatedGame
 from .paths import game_dir
 
-SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CHOOSE_SECONDS = 15
 REVEAL_SECONDS = 6
 MAX_POINTS = 40000            # numbers kept per drawing (x and y each count; a huge scribble stops adding after this)
@@ -28,6 +45,15 @@ LIKE_POINTS = 25              # a like on your drawing
 SHAPES = ("line", "rect", "ellipse", "frect", "fellipse")
 MAX_STROKES = 600
 COLOURS = re.compile(r"^#[0-9a-f]{6}$")
+CANVAS = 1000                 # drawings use a 0..1000 square; the page scales it
+MAX_WIDTH = 60                # thickest pen
+MAX_BATCH = 400               # numbers in one "pts" message (200 points)
+CHOICES = 3                   # words the drawer picks from
+GUESS_POINTS = 100            # a right guess: 100, plus up to SPEED_POINTS more the sooner it came...
+SPEED_POINTS = 400
+FIRST_BONUS = 50              # ...plus this for the first one to get it
+DRAWER_POINTS = 40            # the drawer, if anyone got it: 40 + 60 for each person who did
+DRAWER_PER_GUESS = 60
 
 PACKS = {
     "everyday": ("Everyday things", """
@@ -125,6 +151,7 @@ def read_names(file):
 
 
 def word_pool(keys):
+    """Every word in the ticked packs (a list in `keys` = the leader's own words), no repeats, "-" read as a space."""
     pool = []
     for k in keys:
         if isinstance(k, list):                           # the leader's own words
@@ -139,6 +166,7 @@ def word_pool(keys):
 
 
 def norm(text):
+    """Letters and digits only, lower case: how guesses are compared."""
     return re.sub(r"[^a-z0-9]", "", str(text).lower())
 
 
@@ -169,6 +197,16 @@ def one_off(a, b):
     return any(a == b[:i] + b[i + 1:] for i in range(len(b)))
 
 
+def _coords(values):
+    """Numbers from the page as whole canvas coordinates, clamped to 0..CANVAS (raises on junk)."""
+    return [max(0, min(CANVAS, int(v))) for v in values]
+
+
+def _width(data):
+    """The pen width from a drawing message, 1..MAX_WIDTH (default 6)."""
+    return max(1, min(MAX_WIDTH, int(data.get("w", 6))))
+
+
 class Sketch(SeatedGame):
     id = "sketch"
     name = "Sketch & Guess"
@@ -188,11 +226,13 @@ class Sketch(SeatedGame):
 
     # ---- State ------------------------------------------------------------------------------
     def new_state(self, options=None, old=None):
+        """base.py's lobby, keeping the leader's own words from the last game."""
         s = super().new_state(options, old)
         s["custom"] = list((old or {}).get("custom") or [])
         return s
 
     def handle(self, room, pid, action, data):
+        """The lobby's own-words list and the end-of-game gallery; everything else goes through base.py."""
         s = room.state
         if action == "custom":
             if not room.is_host(pid):
@@ -218,6 +258,7 @@ class Sketch(SeatedGame):
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
+        """Build the word pool and hand the pen to the first drawer."""
         keys = s["options"]["words"].split(",")
         if "custom" in keys:
             if not s.get("custom"):
@@ -240,19 +281,23 @@ class Sketch(SeatedGame):
         return None
 
     def joined(self, room, s, pid):
+        """Someone sat down mid-game: they start on 0 and get a turn to draw this round if there's time."""
         if self.in_game(s) and pid not in s["seats"]:
             s["seats"].append(pid)
             s["scores"].setdefault(pid, 0)
             self._say(s, f"{room.players[pid]['name']} joined the game.")
 
     def _say(self, s, text, kind="sys", name="", to=None):
+        """A chat line; `to` = only these player ids see it. The last 80 are kept."""
         s["chat"].append({"name": name, "text": text, "kind": kind, "to": to})
         del s["chat"][:-80]
 
     def _drawer(self, s):
+        """The drawer's player id, or None."""
         return s["seats"][s["turn"]] if 0 <= s["turn"] < len(s["seats"]) else None
 
     def _here(self, room, pid):
+        """Seated and here (or only just dropped out)."""
         p = room.players.get(pid, {})
         return p.get("role") == "player" and self.present(room, pid)
 
@@ -271,28 +316,31 @@ class Sketch(SeatedGame):
         s["turn"] = nxt
         pid = s["seats"][nxt]
         s["drawn"].append(pid)
-        if s["used"] + 3 > len(s["pool"]):
+        if s["used"] + CHOICES > len(s["pool"]):            # used every word: shuffle and go round again
             random.shuffle(s["pool"])
             s["used"] = 0
-        s["choices"] = s["pool"][s["used"]:s["used"] + 3]
-        s["used"] += 3
+        s["choices"] = s["pool"][s["used"]:s["used"] + CHOICES]
+        s["used"] += CHOICES
         s.update({"phase": "choose", "until": now + CHOOSE_SECONDS, "word": "", "guessed": {},
                   "strokes": [], "shown": [], "liked": [], "gi": None})
         s["ink"] += 1
         self._say(s, f"{room.players[pid]['name']} is choosing a word.")
 
     def _choose(self, room, s, i, now):
+        """The drawer took word i (or the clock picked for them): start drawing."""
         s["word"] = s["choices"][i]
         s["choices"] = []
         s.update({"phase": "draw", "asked": now, "until": now + s["limit"]})
         self._say(s, f"{room.players[self._drawer(s)]['name']} is drawing!", "go")
 
     def _reveal(self, room, s, now):
+        """The drawing's over: show the word, score the drawer and keep the picture for the gallery."""
         drawer = self._drawer(s)
         n = len(s["guessed"])
         if n and drawer:
-            s["scores"][drawer] = s["scores"].get(drawer, 0) + 60 * n + 40
-            s["drawerGain"] = 60 * n + 40
+            gain = DRAWER_POINTS + DRAWER_PER_GUESS * n
+            s["scores"][drawer] = s["scores"].get(drawer, 0) + gain
+            s["drawerGain"] = gain
         else:
             s["drawerGain"] = 0
         s.update({"phase": "reveal", "until": now + REVEAL_SECONDS})
@@ -308,6 +356,7 @@ class Sketch(SeatedGame):
                      f"{n} guessed it.", "good" if n else "")
 
     def _end(self, room, s):
+        """Game over: name the best-liked drawing and the winner(s)."""
         s["phase"] = "done"
         liked = [g for g in s.get("gallery", []) if g["likes"]]
         if liked:
@@ -338,11 +387,12 @@ class Sketch(SeatedGame):
         return False
 
     def tick(self, room, now):
+        """Seats newcomers, skips a drawer who left, runs the clocks and gives the letter hints."""
         s = room.state
         if not self.in_game(s):
             return False
         changed = False
-        for pid, p in room.players.items():
+        for pid, p in room.players.items():          # people who sat down since the last tick
             if p.get("role") == "player" and pid not in s["seats"]:
                 self.joined(room, s, pid)
                 changed = True
@@ -370,6 +420,7 @@ class Sketch(SeatedGame):
 
     # ---- Actions ---------------------------------------------------------------------------
     def play(self, room, s, pid, action, data):
+        """Picking a word, guessing / chatting, and liking the drawing."""
         if room.players[pid].get("role") != "player":
             return "Take a seat to play."
         if pid not in s["seats"]:
@@ -419,7 +470,7 @@ class Sketch(SeatedGame):
                 return None
             if same_word(text, s["word"]):
                 left = max(0.0, s["until"] - now)
-                pts = 100 + round(400 * left / s["limit"]) + (50 if not s["guessed"] else 0)
+                pts = GUESS_POINTS + round(SPEED_POINTS * left / s["limit"]) + (FIRST_BONUS if not s["guessed"] else 0)
                 s["guessed"][pid] = pts
                 s["scores"][pid] = s["scores"].get(pid, 0) + pts
                 self._say(s, f"{name} guessed the word!", "right")
@@ -443,48 +494,50 @@ class Sketch(SeatedGame):
             return None
         kind = data.get("k")
         strokes = s["strokes"]
-        if kind == "start":
+        # Everything is checked before it's kept or passed on: #rrggbb colours, numbers clamped to the canvas, and
+        # a drawing can't grow past MAX_STROKES / MAX_POINTS.
+        if kind == "start":                         # pen down: a new freehand line
             c = str(data.get("c", "#000000")).lower()
             if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
                 return None
             try:
-                w = max(1, min(60, int(data.get("w", 6))))
-                x, y = (max(0, min(1000, int(v))) for v in (data.get("x"), data.get("y")))
+                w = _width(data)
+                x, y = _coords([data.get("x"), data.get("y")])
             except (TypeError, ValueError):
                 return None
             strokes.append({"c": c, "w": w, "p": [x, y]})
             out = {"k": "start", "c": c, "w": w, "x": x, "y": y}
-        elif kind == "pts":
+        elif kind == "pts":                         # more points for the line being drawn
             pts = data.get("p")
-            if not strokes or not isinstance(pts, list) or len(pts) > 400 or len(pts) % 2:
+            if not strokes or not isinstance(pts, list) or len(pts) > MAX_BATCH or len(pts) % 2:
                 return None
             if sum(len(st["p"]) for st in strokes) + len(pts) > MAX_POINTS:
                 return None
             try:
-                pts = [max(0, min(1000, int(v))) for v in pts]
+                pts = _coords(pts)
             except (TypeError, ValueError):
                 return None
             strokes[-1]["p"] += pts
             out = {"k": "pts", "p": pts}
-        elif kind == "shape":
+        elif kind == "shape":                       # a line / box / oval from corner to corner
             c, sh = str(data.get("c", "")).lower(), str(data.get("sh", ""))
             pts = data.get("p")
             if not COLOURS.match(c) or sh not in SHAPES or len(strokes) >= MAX_STROKES \
                     or not isinstance(pts, list) or len(pts) != 4:
                 return None
             try:
-                w = max(1, min(60, int(data.get("w", 6))))
-                pts = [max(0, min(1000, int(v))) for v in pts]
+                w = _width(data)
+                pts = _coords(pts)
             except (TypeError, ValueError):
                 return None
             strokes.append({"c": c, "w": w, "sh": sh, "p": pts})
             out = {"k": "shape", "c": c, "w": w, "sh": sh, "p": pts}
-        elif kind == "fill":
+        elif kind == "fill":                        # paint bucket at one point
             c = str(data.get("c", "")).lower()
             if not COLOURS.match(c) or len(strokes) >= MAX_STROKES:
                 return None
             try:
-                x, y = (max(0, min(1000, int(v))) for v in (data.get("x"), data.get("y")))
+                x, y = _coords([data.get("x"), data.get("y")])
             except (TypeError, ValueError):
                 return None
             strokes.append({"c": c, "fill": True, "p": [x, y]})
@@ -499,11 +552,13 @@ class Sketch(SeatedGame):
             out = {"k": "clear"}
         else:
             return None
-        s["ink"] += 1
+        s["ink"] += 1                               # the drawing's version: a page whose last live piece doesn't match
+                                                    # the room update's "ink" redraws from the update's strokes
         out["v"] = s["ink"]
         return out
 
     def skip(self, room, s):
+        """Leader's Skip: pick the first word, end the drawing, or move on from the reveal."""
         now = time.time()
         if s["phase"] == "choose":
             self._choose(room, s, 0, now)
@@ -518,6 +573,8 @@ class Sketch(SeatedGame):
 
     # ---- View ------------------------------------------------------------------------------
     def game_view(self, room, s, pid):
+        """The word only for those who know it (others get the mask with any hint letters), the drawer's choices
+        only for the drawer, and only the chat lines meant for this player."""
         mine = {"custom": s.get("custom", []) if room.is_host(pid) else None, "customCount": len(s.get("custom", []))}
         if not s["started"]:
             return mine
