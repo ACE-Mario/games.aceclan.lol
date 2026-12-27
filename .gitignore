@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 server/saved/
 server/discord.env
+tools/test/node_modules/
+test-logs/

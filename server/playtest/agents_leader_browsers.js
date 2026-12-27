@@ -4,7 +4,8 @@
 //   node server/playtest/agents_leader_browsers.js
 const { chromium } = require("playwright");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const U = `http://localhost:${process.env.PORT || 5050}/party/agents/`;
+// ACE_BASE (set by tools/test/run.py) points at a test server; PORT is the older way to pick one.
+const U = `${process.env.ACE_BASE || `http://localhost:${process.env.PORT || 5050}`}/party/agents/`;
 let bad = 0;
 const check = (ok, what) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
 (async () => {

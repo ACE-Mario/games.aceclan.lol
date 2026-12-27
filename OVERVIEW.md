@@ -336,6 +336,19 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
   Data Dragon / valorant-api / CommunityDragon / RIOT API data (works in the cloud, no PC): every state at desktop and
   phone size, screenshots + page errors. Needs only `python -m http.server 8790` from the repo root.
 
+## Tests (`tools/test/`)
+
+- `python tools/test/run.py` runs every automated test (the "pr" set, ~22 min: bots, Game Kit, Case Files + Leader tools + daily browser runs, random clicks on 4 games): `quick` = data checks + unit tests
+  (~10 s), `long` adds whole Court/Senseless browser runs and random clicks on every seated game. `--list`, `--only a,b`.
+  GitHub runs the pr set on every PR and push to main (`.github/workflows/tests.yml`, no secrets; logs + screenshots
+  uploaded as the run's `test-logs` artifact). New test = one `Test(...)` line in `run.py`'s `TESTS`.
+- Browser tests get a throwaway games server: the runner copies the repo to a temp folder, starts `server.py --local` on
+  a free port and passes it as `ACE_BASE` (every `server/playtest/*` browser test reads it, default localhost:5050), so
+  it's safe on the PC next to the live server.
+- `site_check.py` (same file in all three repos; per-repo exceptions in `site_check.json`): local links in every page,
+  JSON, JS (+ inline `<script>`) and Python syntax. `games_check.py`: `shared/paths.js`, game folders, `hidden.json`,
+  home cards and this file list the same games. `package.json` = Playwright for CI only (the site has no packages).
+
 ## Rules to keep
 
 - Game ids never change (server types, `hidden.json`, Jerry, rejoin links depend on them). Moving a folder means

@@ -1,0 +1,8 @@
+{
+  "name": "ace-games-tests",
+  "private": true,
+  "description": "Only for the browser tests (tools/test/run.py). The site itself has no build step and no packages.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -12,6 +12,8 @@ const fs = require("fs");
 const [game, path, secs = "150", W = "1280", H = "760"] = process.argv.slice(2);
 const OUT = `${process.env.SHOTDIR || "/tmp/ace-monkey"}/${game}`; fs.mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Which games server to test: ACE_BASE (tools/test/run.py sets it to its own throwaway server), else the usual local one.
+const BASE = process.env.ACE_BASE || "http://localhost:5050";
 (async () => {
   const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   const errs = new Set(); const pages = [];
@@ -24,13 +26,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     pages.push(p);
   }
   const [A, ...rest] = pages;
-  await A.goto(`http://localhost:5050/${path}/`);
+  await A.goto(`${BASE}/${path}/`);
   await A.waitForSelector("#createBtn", { timeout: 15000 });
   await A.fill("#playerName", "Ann").catch(() => {});
   await A.click("#createBtn");
   await A.waitForFunction(() => (document.getElementById("roomCode") || {}).textContent?.length === 4, null, { timeout: 15000 });
   const code = await A.textContent("#roomCode");
-  for (const p of rest) { await p.goto(`http://localhost:5050/${path}/?room=${code}`); await p.waitForSelector("#roomCode").catch(() => {}); await sleep(500);
+  for (const p of rest) { await p.goto(`${BASE}/${path}/?room=${code}`); await p.waitForSelector("#roomCode").catch(() => {}); await sleep(500);
     const seat = await p.$("#seatBtns button:not([disabled])"); if (seat) await seat.click().catch(() => {}); }
   await sleep(800);
   const fb = await A.$("#fillBots"); if (fb && await fb.isVisible()) { await fb.click().catch(() => {}); await sleep(500); }
@@ -62,4 +64,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   fs.writeFileSync(`${OUT}/text.txt`, ended);
   console.log(`${game}: ${n} rounds, ${errs.size} errors`); for (const e of errs) console.log("  " + e);
   await browser.close();
+  // A page error is a failed run (exit 1), so tools/test/run.py and CI notice it, not just a line in the log.
+  process.exitCode = errs.size ? 1 : 0;
 })().catch(e => { console.log(game + " HARNESS FAIL " + e.message); process.exit(1); });

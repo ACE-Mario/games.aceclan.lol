@@ -9,7 +9,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg("base", "http://localhost:5050") + "/party/court/";
+const BASE = arg("base", process.env.ACE_BASE || "http://localhost:5050") + "/party/court/";
 const SHOTS = arg("shots", "/tmp/court-shots");
 const CASES = arg("cases", "2");
 const W = +arg("w", 1280), H = +arg("h", 720);

@@ -4,9 +4,11 @@ import json
 import os
 import sys
 
-from blocks import fix
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+# blocks.py sits next to this file. Python's -I mode (used by tools/test/run.py) leaves the script's own folder off
+# the import path, so add it by hand.
+sys.path.insert(0, HERE)
+from blocks import fix  # noqa: E402
 bad = 0
 for path in sorted(glob.glob(os.path.join(HERE, "*.json"))):
     if os.path.basename(path).startswith(("_", "blocks")):

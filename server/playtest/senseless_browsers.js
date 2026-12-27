@@ -13,7 +13,7 @@ const fs = require("fs");
 const path = require("path");
 
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg("base", "http://localhost:5050") + "/party/senseless/";
+const BASE = arg("base", process.env.ACE_BASE || "http://localhost:5050") + "/party/senseless/";
 const SHOTS = arg("shots", "/tmp/senseless-shots");
 const MAX_LEVELS = +arg("levels", 99);
 const FROM = +arg("from", 1) - 1;          // --from 3 starts at the third level (leader jumps there)
