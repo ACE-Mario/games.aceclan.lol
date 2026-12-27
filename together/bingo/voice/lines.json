@@ -1,0 +1,17 @@
+[
+  {
+    "id": "welcome",
+    "text": "Here's your card. Click a square to type a prediction, or add ideas on the right. Send the link to the others so they can fill it in with you.",
+    "context": "Plays once, the first time this browser ever opens a bingo card."
+  },
+  {
+    "id": "mode-play",
+    "text": "Play mode. Tap a square when it happens and everyone gets the stamp. Want your own card to race with? Press Deal at the bottom.",
+    "context": "Plays once, the first time someone switches to Play."
+  },
+  {
+    "id": "mode-recap",
+    "text": "The recap. Every stamp in the order it happened, the finishing places and the scores for your calls. The download button saves it as a picture.",
+    "context": "Plays once, the first time someone opens Recap."
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "welcome",
+    "text": "You're at the table. Drag empty space to look around and scroll to zoom. Your dice and the chat are in the panel on the right.",
+    "context": "Plays once, the first time this browser ever sits at a Tabletop campaign."
+  },
+  {
+    "id": "dm-welcome",
+    "text": "You're the DM. The tabs along the top left switch between running the game, making maps, scripting things like traps and doors, and placing tokens. The eye button lets you see the map exactly as your players do. Take your time setting up: players only see the scene you show them.",
+    "context": "Plays once, the first time this browser is the DM of a campaign."
+  },
+  {
+    "id": "player-welcome",
+    "text": "You're a player. Build your character from the Party tab, then drag your token to move. Click any number on your sheet to roll it, and if the DM pings something, look where the ring is.",
+    "context": "Plays once, the first time this browser joins a campaign as a player (not the DM)."
+  },
+  {
+    "id": "fight",
+    "text": "Roll for initiative! The turn order is in the Turns tab, and the banner at the top says whose turn it is. Wait for yours, then make it count.",
+    "context": "Plays once, the first time a fight (turn order) starts while you're at the table. Dramatic."
+  }
+]
