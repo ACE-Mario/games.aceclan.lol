@@ -5,46 +5,6 @@
   "context": "Title sting, played once when the game page opens. Big and warm, like a game show host announcing the show."
  },
  {
-  "id": "how_1",
-  "text": "Welcome to Straight Face, the game where the truth is strange and the lies are stranger. Here's how it works.",
-  "context": "How-to-play explainer, part 1 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_2",
-  "text": "Every round, you'll see a real fact. It's weird, but it's true. There's just one problem: a bit of it is missing.",
-  "context": "How-to-play explainer, part 2 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_3",
-  "text": "Your job is to fill in that gap with a lie. A good lie. One that sounds so believable your friends will swear it's real.",
-  "context": "How-to-play explainer, part 3 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_4",
-  "text": "If you happen to know the real answer, well done, you get two hundred and fifty points for being a know-it-all. But you still have to write a fake. No hiding behind the truth.",
-  "context": "How-to-play explainer, part 4 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_5",
-  "text": "Once everyone's written their lie, all the answers go up on the screen together, the real one mixed in with your fakes. Now you hunt for the truth.",
-  "context": "How-to-play explainer, part 5 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_6",
-  "text": "Find the real answer and you score a thousand points. And every time someone falls for your lie, you get five hundred. So the better you bluff, the more you win.",
-  "context": "How-to-play explainer, part 6 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_7",
-  "text": "Feeling sure? Once a game, you can bet on your pick. Get it right and it's worth double. Get it wrong and it'll cost you. Choose wisely.",
-  "context": "How-to-play explainer, part 7 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
-  "id": "how_8",
-  "text": "And if there aren't many of you, I'll sneak in a few fakes of my own, just to keep you honest. The last round counts double. Most points wins. Keep a straight face, and good luck!",
-  "context": "How-to-play explainer, part 8 of 8. Played one after another when someone taps Hear how to play. Friendly, clear, not rushed, a little cheeky."
- },
- {
   "id": "lobby_1",
   "text": "Take a seat, take a breath, and practise your poker face.",
   "context": "Played in the lobby while waiting for the leader to press Start (about once a minute). Relaxed, teasing."
