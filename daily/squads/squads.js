@@ -87,8 +87,11 @@
         add("VALORANT maps", 1, "map", maps.filter(m => m.tacticalDescription).map(m => m.displayName));
       })(),
     ];
-    await Promise.allSettled(jobs);
-    return out.sort((a, b) => a.name.localeCompare(b.name));     // the data loads in any order; everyone must start the same
+    const done = await Promise.allSettled(jobs);
+    out.sort((a, b) => a.name.localeCompare(b.name));            // the data loads in any order; everyone must start the same
+    out.partial = done.some(d => d.status === "rejected");      // a puzzle built from half the data isn't everyone else's
+    out.none = done.every(d => d.status === "rejected");
+    return out;
   }
 
   // Four groups whose chosen tiles each fit only their own group.
@@ -115,7 +118,15 @@
     return null;
   }
 
-  async function puzzle() {
+  // A run keeps the puzzle it started with, so a game patch (or an edit to puzzles.txt) during the day
+  // can't swap the tiles under someone halfway through.
+  const SAVE_KEY = "squads-day-" + DAY;
+  const kept = (s => Array.isArray(s?.puzzle) && s.puzzle.length === 4 && s.puzzle.every(g => g && g.name && Array.isArray(g.tiles) && g.tiles.length === 4)
+    && new Set(s.puzzle.flatMap(g => g.tiles)).size === 16 ? s.puzzle : null)(AceDay.store.get(SAVE_KEY, null));
+  const quick = p => Promise.race([p, new Promise(r => setTimeout(r, 4000))]);   // pictures if they come quickly
+
+  async function puzzle(anyway = false) {
+    if (kept) { await quick(dataGroups()); return kept.map((g, i) => ({ name: g.name, tier: g.tier, tiles: g.tiles, colour: COLOURS[i] })); }
     // A hand-made one for today?
     const lines = (await text("puzzles.txt")).split(/\r?\n/);
     let on = false;
@@ -132,21 +143,34 @@
     }
     const data = dataGroups();
     if (own.length === 4 && new Set(own.flatMap(g => g.tiles)).size === 16) {
-      await Promise.race([data, new Promise(r => setTimeout(r, 4000))]);     // pictures if they come quickly
+      await quick(data);
       return own.map((g, i) => ({ ...g, colour: COLOURS[i] }));
     }
-    return build(await data);
+    const groups = await data;
+    if (groups.none) return null;                                // nothing loaded at all: just the error, with Try again
+    if (groups.partial && !anyway) return "partial";
+    return build(groups);
   }
 
-  const groups = await puzzle();
+  let groups = await puzzle();
+  if (groups === "partial") {
+    // Part of the game data didn't load. Built from the rest, the puzzle wouldn't be the one everyone else has.
+    $("loading").innerHTML = `Part of the game data didn't load, so today's puzzle can't be built yet.<br>
+      <span class="row" style="margin-top:10px"><button class="btn primary" type="button" id="retry">Try again</button><button class="btn" type="button" id="anyway">Play one from what loaded</button></span>`;
+    groups = await new Promise(resolve => {
+      $("retry").onclick = () => location.reload();
+      $("anyway").onclick = () => { $("loading").textContent = "Building a puzzle…"; resolve(puzzle(true)); };
+    });
+  }
   if (AceDay.LOCAL) window.squadsAnswer = groups;                // for testing on this PC
   if (!groups) {
-    $("game").innerHTML = `<p class="muted">Couldn't build today's puzzle (the game data didn't load). Try again in a minute.</p>`;
+    AceDaily.failed($("loading"), "Couldn't build today's puzzle: the League and VALORANT data didn't load. Check your connection and try again.");
+    $("loading").id = "";
+    $("controls").hidden = true;
     return;
   }
 
   // ---- Playing ----------------------------------------------------------------------------
-  const SAVE_KEY = "squads-day-" + DAY;
   const save = AceDay.store.get(SAVE_KEY, { solved: [], guesses: [], mistakes: 0, order: null });
   const persist = () => AceDay.store.set(SAVE_KEY, save);
   const groupOf = t => groups.find(g => g.tiles.includes(t));
@@ -154,7 +178,9 @@
   if (!save.order || save.order.length !== 16 || !save.order.every(t => tiles.includes(t))) {
     Object.assign(save, { solved: [], guesses: [], mistakes: 0, order: AceDay.shuffle(tiles, Math.random) });   // saved from a different puzzle
   }
-  let picked = new Set(), busy = false;
+  if (!save.puzzle) { save.puzzle = groups.map(g => ({ name: g.name, tier: g.tier, tiles: g.tiles })); persist(); }
+  let picked = new Set(), busy = false, revealNow = false, justFound = "";   // justFound: the squad that just landed (it gets the reveal)
+  const Scene = window.AceScene, Voice = window.AceHost;
   const over = () => save.solved.length === 4 || save.mistakes >= MISTAKES;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const face = t => pics[t] ? `<img src="${esc(pics[t].img)}" alt="" loading="lazy" draggable="false">` : "";
@@ -167,17 +193,28 @@
   function groupBox(g, missed) {
     const div = document.createElement("div");
     div.className = `group ${g.colour}` + (missed ? " missed" : "");
-    div.innerHTML = `<b>${esc(g.name)}</b><div class="members">${g.tiles.map(t =>
+    div.innerHTML = `<b>${esc(g.name)}</b>${missed ? `<small class="tag">Missed</small>` : ""}<div class="members">${g.tiles.map(t =>
       `<span class="mem${pics[t]?.wide ? " wide" : ""}">${face(t)}<em>${esc(t)}</em></span>`).join("")}</div>`;
     return div;
   }
 
   function draw() {
     const solvedBox = $("solved");
+    const hadFocus = $("grid").contains(document.activeElement);      // keyboard players keep their place
     // When the game is lost, show the groups that weren't found too.
     const show = over() ? [...save.solved, ...groups.map(g => g.name).filter(n => !save.solved.includes(n))] : save.solved;
     solvedBox.innerHTML = "";
-    for (const name of show) solvedBox.append(groupBox(groups.find(x => x.name === name), !save.solved.includes(name)));
+    // When it's lost, the squads you didn't find come in one after another.
+    let late = 0;
+    for (const name of show) {
+      const missed = !save.solved.includes(name), box = groupBox(groups.find(x => x.name === name), missed);
+      if (missed && revealNow) box.style.animationDelay = `${0.35 + 0.3 * late++}s`;
+      // The squad you just found lands with its members popping in one by one and an ink ring behind it.
+      if (name === justFound) { box.classList.add("fresh"); requestAnimationFrame(() => Scene?.ripple(box)); }
+      solvedBox.append(box);
+    }
+    revealNow = false;
+    justFound = "";
     const grid = $("grid");
     grid.innerHTML = "";
     const left = save.order.filter(t => !save.solved.includes(groupOf(t).name));
@@ -187,6 +224,7 @@
         b.type = "button";
         b.dataset.t = t;
         b.className = "tile" + (picked.has(t) ? " on" : "") + (pics[t] ? " pic" : "") + (pics[t]?.wide ? " wide" : "");
+        b.setAttribute("aria-pressed", String(picked.has(t)));
         b.innerHTML = `${face(t)}<span class="nm">${esc(t)}</span>`;
         b.addEventListener("click", () => {
           if (busy) return;
@@ -195,11 +233,15 @@
           else return say("Four at a time. Tap one to drop it.");
           FX.sound("flick");
           b.classList.toggle("on", picked.has(t));
+          b.setAttribute("aria-pressed", String(picked.has(t)));
           controls();
         });
         grid.appendChild(b);
       }
     }
+    if (hadFocus) ($("grid").querySelector(".tile.on") || $("grid").querySelector(".tile") || $("submit")).focus({ preventScroll: true });
+    const left4 = MISTAKES - save.mistakes;
+    $("lives").setAttribute("aria-label", `${left4} mistake${left4 === 1 ? "" : "s"} left`);
     $("lives").innerHTML = Array.from({ length: MISTAKES }, (_, i) => `<i class="${i < MISTAKES - save.mistakes ? "" : "used"}"></i>`).join("");
     $("controls").hidden = over();
     controls();
@@ -232,6 +274,7 @@
     const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     if (best[1] === 4) {
       save.solved.push(best[0]);
+      justFound = best[0];
       picked = new Set();
       persist();
       const g = groups.find(x => x.name === best[0]);
@@ -249,11 +292,16 @@
       await wait(380);
       say(save.solved.length === 4 ? "" : ["Nice one!", "Squad found!", "Clean.", "That's a squad."][save.solved.length - 1] || "Nice one!", "good");
       if (save.solved.length === 4) FX.confetti?.(140);
+      // Host: a line for the squad's colour (gold is the easy one, red the hardest), or the win line.
+      if (save.solved.length === 4) Voice?.say(save.mistakes ? "win" : "perfect");
+      else Voice?.say(`found-${g.colour}`).then(ok => ok || Voice?.say("found"));
     } else {
       save.mistakes++;
       persist();
-      say(best[1] === 3 ? "One away…" : "Not a squad.", "bad");
-      FX.sound("buzz");
+      say(save.mistakes >= MISTAKES ? "Out of tries. Here's how it went:" : best[1] === 3 ? "One away…" : "Not a squad.", "bad");
+      FX.sound(save.mistakes >= MISTAKES ? "lose" : "buzz");
+      if (save.mistakes >= MISTAKES) revealNow = true;
+      Voice?.say(save.mistakes >= MISTAKES ? "lose" : MISTAKES - save.mistakes === 1 ? "last-life" : best[1] === 3 ? "one-away" : "wrong");
       els.forEach(b => { b.classList.remove("hop", "shake"); b.style.animationDelay = ""; void b.offsetWidth; b.classList.add("shake"); });
       await wait(420);
     }
@@ -288,13 +336,17 @@
   function finish() {
     const won = save.solved.length === 4;
     $("endTitle").textContent = won ? (save.mistakes === 0 ? "Perfect!" : "Solved!") : "Out of tries";
-    $("endText").textContent = won ? `All four squads with ${save.mistakes} mistake${save.mistakes === 1 ? "" : "s"}.` : `You found ${save.solved.length} of 4. The rest are shown above.`;
-    $("nextIn").textContent = AceDay.untilNext();
+    $("endText").textContent = won ? (save.mistakes ? `All four squads with ${save.mistakes} mistake${save.mistakes === 1 ? "" : "s"}.` : "All four squads, no mistakes.")
+      : `You found ${save.solved.length} of 4. The ones you missed are faded above.`;
+    AceDaily.countdown($("nextIn"));
     say("");
     if (boardShown) return;          // once: finish runs on every redraw after the game ends
     boardShown = true;
+    // The result is stamped onto the end card, and the guess squares drop in row by row.
+    Scene?.stamp($("end"), won ? (save.mistakes === 0 ? "Perfect" : "Solved") : `${save.solved.length} of 4`, won ? (save.mistakes === 0 ? "gold" : "good") : "bad");
     AceDaily.record("squads", DAY, result(save));
     $("guessLog").innerHTML = save.guesses.map(g => `<div>${g.colours.map(c => `<i class="${c}"></i>`).join("")}</div>`).join("");
+    Scene?.deal($("guessLog"), "i", 0.04);
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     AceDaily.strip($("more"), "squads");
     if (D.practice) {
@@ -318,21 +370,30 @@
     save.order = AceDay.shuffle(save.order, Math.random);
     persist();
     FX.sound("flip");
+    Voice?.say("shuffle");
     draw();
     $("grid").querySelectorAll(".tile").forEach((t, i) => { t.style.animationDelay = `${i * 0.015}s`; t.classList.add("deal"); });
   });
   $("clearSel").addEventListener("click", () => { picked = new Set(); draw(); });
-  // Keyboard: Enter submits, Escape deselects.
+  // Keyboard: arrow keys move between tiles (Space picks), Enter submits, Escape deselects.
+  $("grid").addEventListener("keydown", e => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[e.key];
+    const all = [...$("grid").querySelectorAll(".tile")], i = all.indexOf(document.activeElement);
+    if (!step || i < 0) return;
+    e.preventDefault();
+    all[Math.max(0, Math.min(all.length - 1, i + step))].focus();
+  });
   document.addEventListener("keydown", e => {
     if (over() || e.target.closest("input, textarea, dialog")) return;
     if (e.key === "Enter" && picked.size === 4) { e.preventDefault(); submit(); }
     if (e.key === "Escape" && picked.size) { picked = new Set(); draw(); }
   });
-  $("share").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(shareText()); $("shareNote").textContent = "Copied. Paste it in Discord."; }
-    catch { $("shareNote").textContent = shareText(); }
-  });
+  $("share").addEventListener("click", () => AceDaily.copy(shareText(), $("shareNote")));
   $("loading").remove();
   draw();
+  // First look: the sixteen tiles are dealt onto the table one after another.
+  Scene?.deal($("grid"), ".tile", 0.03);
+  // Coming back halfway through: start at the board, not the title.
+  if (save.guesses.length && !over()) requestAnimationFrame(() => document.querySelector(".sq-board").scrollIntoView({ block: "start" }));
   $("grid").querySelectorAll(".tile").forEach((t, i) => { t.style.animationDelay = `${i * 0.03}s`; t.classList.add("deal"); });
 })();

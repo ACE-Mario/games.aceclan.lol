@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Here's how Clan Trivia works. Every question has up to four answers and a timer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-2",
+  "text": "Tap the one you think is right. But careful, you can't change it once it's in.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-3",
+  "text": "A right answer is worth five hundred points, plus up to five hundred more the faster you answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-4",
+  "text": "Wrong, or no answer at all, scores zero. When time runs out, or everyone's answered, you'll see the right answer.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-5",
+  "text": "In Show format, you also get streaks. Your third right answer in a row is worth a hundred extra, then more for every one after that.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-6",
+  "text": "Every fourth question, you type a number. The closer you are, the more points, with a bonus for the closest guess and even more for spot on.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-7",
+  "text": "And before the last question, there's the Final. You see the category, and you bet some or all of your points.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-8",
+  "text": "Right, and you win the bet. Wrong, and you lose it. Most points at the end wins. Good luck!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ }
+]

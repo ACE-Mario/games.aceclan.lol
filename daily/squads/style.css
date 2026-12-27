@@ -134,3 +134,78 @@
   .tile img { width: 42px; height: 42px; border-radius: 8px; }
   .controls .btn { min-width: 0; flex: 1; }
 }
+
+/* ==== Dec 24: long names (hand-made puzzles have tiles like "Ionian Boots of Lucidity") ==== */
+.tile:not(.pic) .nm { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; hyphens: auto; }
+.tile:not(.pic) { font-size: .92rem; line-height: 1.15; }
+@media (max-width: 520px) {
+  .tile, .tile.pic { letter-spacing: .3px; padding-inline: 2px; }
+  .tile .nm { font-size: .8rem; }
+  .tile:not(.pic) .nm { font-size: .78rem; overflow-wrap: anywhere; }
+}
+
+/* ==== Dec 25 polish ==== */
+/* The whole board fits a laptop screen: tiles shrink on short windows so Submit isn't below the fold. */
+.tile, .tile.pic { min-height: clamp(78px, calc((100svh - 470px) / 4), 112px); }
+@media (max-height: 900px) and (min-width: 521px) {
+  .tile, .tile.pic { padding-block: 7px 6px; gap: 5px; }
+  .tile img { width: 44px; height: 44px; } .tile.wide img { height: 32px; }
+}
+@media (max-width: 520px) { .tile, .tile.pic { min-height: clamp(70px, calc((100svh - 420px) / 4), 86px); } }
+/* Picture tiles with long names wrap onto two lines instead of "Blade of Th…". */
+.tile.pic .nm { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.1; text-wrap: balance; }
+/* Missed squads (lost game): come in one after another, faded, with a "Missed" tag. */
+.group { position: relative; animation-fill-mode: backwards; }
+.group.missed { opacity: .62; filter: saturate(.7); }
+.group .tag { position: absolute; top: 8px; right: 10px; font: 700 .66rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,.18); color: #121217; }
+.sq-board { scroll-margin-top: 72px; }
+@media (max-width: 560px) { .sq-board { scroll-margin-top: 60px; } }
+.tile:focus-visible { outline: 2px solid var(--dg); outline-offset: 2px; }
+.end-btns .btn { min-width: 150px; }
+.sq-board .grid:empty { display: none; }
+
+/* ==== Dec 27 visuals: tiles you can feel, squads that land with a flourish ==== */
+/* Tiles are little cards: a darker bottom lip, a faint picture "mat" behind the face, and a lift on hover. */
+.tile, .tile.pic {
+  background: linear-gradient(180deg, var(--surface-2, #1b1b24), color-mix(in srgb, var(--surface-2, #1b1b24) 86%, #000));
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 3px 0 rgba(0,0,0,.42), 0 8px 16px -10px rgba(0,0,0,.6);
+}
+.tile img { background: var(--surface-3, #24242f); }
+.tile:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 5px 0 rgba(0,0,0,.42), 0 12px 20px -10px rgba(0,0,0,.7); }
+/* Picked tiles sink into the table and take the squad green as an underline. */
+.tile.on {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0,0,0,.42), inset 0 -4px 0 var(--dg);
+}
+.tile.on:hover { transform: translateY(2px); }
+
+/* Found squads: printed bars with a fine diagonal weave, the name in caps, and a card count in the corner. */
+.group {
+  background:
+    repeating-linear-gradient(135deg, rgba(0,0,0,.05) 0 2px, transparent 2px 7px),
+    var(--c);
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.16), 0 10px 22px -14px rgba(0,0,0,.8);
+}
+.group .members .mem { transition: transform .15s; }
+/* The squad that just landed: the bar unrolls from the left, then the four members pop in one by one. */
+.group.fresh { animation: sq-land .55s cubic-bezier(.2, 1.2, .4, 1) both; transform-origin: left center; overflow: hidden; }
+.group.fresh .mem { animation: sq-mem .4s cubic-bezier(.2, 1.5, .4, 1) both; }
+.group.fresh .mem:nth-child(1) { animation-delay: .25s; } .group.fresh .mem:nth-child(2) { animation-delay: .33s; }
+.group.fresh .mem:nth-child(3) { animation-delay: .41s; } .group.fresh .mem:nth-child(4) { animation-delay: .49s; }
+.group.fresh b { animation: sq-name .5s ease-out .15s both; }
+@keyframes sq-land { from { clip-path: inset(0 100% 0 0 round 12px); } to { clip-path: inset(0 0 0 0 round 12px); } }
+@keyframes sq-mem { from { opacity: 0; transform: translateY(8px) scale(.7); } }
+@keyframes sq-name { from { opacity: 0; letter-spacing: 8px; } }
+.group .dk-ripple { border-color: rgba(0,0,0,.35); }
+
+/* Mistakes left: a used one drops out like a spent chip. */
+#lives i.used { animation: sq-chip .5s ease-in; }
+@keyframes sq-chip { 30% { transform: translateY(-5px) scale(1.15); } }
+
+/* The end card: room for the stamp, and the guess squares drop in. */
+.end { position: relative; overflow: hidden; }
+.end h2 { padding-right: 140px; }
+@media (max-width: 480px) { .end h2 { padding-right: 96px; } }
+
+@media (prefers-reduced-motion: reduce) { .group.fresh, .group.fresh .mem, .group.fresh b, #lives i.used { animation: none; } }

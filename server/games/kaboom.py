@@ -228,7 +228,12 @@ class Kaboom(SeatedGame):
         if now >= s["blow_at"]:
             self._blow(room, s, now)
             return True
-        holder_bot = self.is_bot(room, s["seats"][s["turn"]])
+        holder = s["seats"][s["turn"]]
+        if not self.present(room, holder):
+            # the holder has gone (closed the page, lost their connection): the bomb doesn't wait the whole fuse for
+            # someone who isn't there. It goes off once their few safe seconds are up, so the game keeps moving.
+            s["blow_at"] = min(s["blow_at"], max(now, s["held_at"] + self._fuse(s)[1]))
+        holder_bot = self.is_bot(room, holder)
         if holder_bot != bool(s.get("bot")):          # the leader swapped a bot in or out mid-bomb
             if holder_bot:
                 self._plan_bot(room, s, now)

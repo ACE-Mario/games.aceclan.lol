@@ -292,7 +292,7 @@
     const seated = api.me.role === "player";
     if (!s.started) {
       api.status("Lobby", "Write it, draw it, guess it, pass it on.");
-      api.hint(seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play.");
+      api.hint(seated && s.isHost ? "" : seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play.");
     } else if (s.over) {
       api.status("That's a wrap", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another game." : "Waiting for the leader to start another game.");
@@ -382,6 +382,7 @@
       card.className = "task-card draw";
       card.innerHTML = `<span class="tc-kicker">Draw this</span><span class="tc-text"></span>`;
       card.querySelector(".tc-text").textContent = task.prompt;
+      if (task.passed) card.insertAdjacentHTML("beforeend", `<span class="tc-note">The player before you left, so this comes from earlier in the chain</span>`);
       $("tools").hidden = false;
       $("guessForm").hidden = true;
       $("padNote").hidden = true;
@@ -391,6 +392,7 @@
       card.innerHTML = `<span class="tc-kicker">Guess it</span><span class="tc-text">What is this a drawing of?</span>`;
       $("tools").hidden = true;
       $("guessForm").hidden = false;
+      if (task.passed) card.insertAdjacentHTML("beforeend", `<span class="tc-note">The player before you left, so this drawing comes from earlier in the chain</span>`);
       const note = $("padNote");
       note.hidden = !task.blank;
       note.innerHTML = task.blank ? `${PENCIL}<p>They didn't draw anything!</p><p class="small">Make something up</p>` : "";
@@ -448,11 +450,11 @@
     const d = document.createElement("div");
     if (step.kind === "draw") {
       d.className = "show-pic" + (big ? " big" : "");
-      d.innerHTML = `<div class="sheet"><canvas width="1000" height="750"></canvas>${step.skipped ? `<div class="pad-note"><p>Nothing drawn</p></div>` : ""}</div>`;
+      d.innerHTML = `<div class="sheet"><canvas width="1000" height="750"></canvas>${step.skipped ? `<div class="pad-note"><p>${step.gone ? "Left the game" : "Nothing drawn"}</p></div>` : ""}</div>`;
     } else {
       d.className = "show-text " + step.kind + (big ? " big" : "") + (step.skipped ? " skipped" : "");
       d.innerHTML = `<span class="st-text"></span>`;
-      d.querySelector(".st-text").textContent = step.text;
+      d.querySelector(".st-text").textContent = step.gone ? "Left the game" : step.text;
     }
     const who = document.createElement("div");
     who.className = "show-who";

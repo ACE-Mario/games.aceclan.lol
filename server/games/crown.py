@@ -160,6 +160,7 @@ class Crown(SeatedGame):
     min_players = 2
     max_players = 6
     bots = True
+    stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat (2 to 6 players), then the leader starts the quest."
     options = {
         "gems": [("6", "All 6 gems"), ("4", "Any 4 gems (quicker)"), ("3", "Any 3 gems (quick game)")],
@@ -435,6 +436,12 @@ class Crown(SeatedGame):
             return None
         return super().bot_seat(room, s)
 
+    def stand_in_move(self, room, s, seat):
+        """Someone's away: roll, move and pick for them, but let the answer clock run out (no free gems)."""
+        if s["phase"] == "question":
+            return "Their answer clock is running."
+        return self.bot_move(room, s, seat)
+
     def bot_move(self, room, s, seat):
         phase = s["phase"]
         if phase == "roll":
@@ -499,6 +506,7 @@ class Crown(SeatedGame):
             "remaining": max(0.0, round(s["until"] - now, 2)) if s.get("until") else None,
             "record": s["record"], "along": s.get("along"), "alongN": s.get("along_n"),
             "guessed": sorted(int(k) for k in s.get("guesses", {})),
+            "myGuess": s.get("guesses", {}).get(str(seat)) if seat is not None else None,   # kept after a reload
             "guesses": {k: v for k, v in s.get("guesses", {}).items()} if phase == "reveal" else None,
         })
         return out

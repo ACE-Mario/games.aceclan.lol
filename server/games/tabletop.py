@@ -497,7 +497,7 @@ class Tabletop:
         s["scenes"][sc["id"]] = sc
         s["order"].append(sc["id"])
         s["active"] = sc["id"]
-        self._sys(s, f'Welcome to {name or "the campaign"}. The DM can add a map from the Scenes tab.')
+        self._sys(s, f'Welcome to {name or "the campaign"}. The DM can add a map from the Scenes tab.', to="dm")   # players never had a Scenes tab
         return s
 
     def _starter_lib(self):
@@ -515,6 +515,9 @@ class Tabletop:
                 "props": {}, "labels": {}, "trig": {}, "block": True, "spawn": None}
 
     def default_seat(self, room):
+        s = room.state
+        if not s.get("owner") and room.host:          # the maker is the DM from their very first view (tick did it a beat late,
+            s["owner"] = room.host                    # so the maker's first screen came in as a player's: panel shut, no DM tabs)
         return {}
 
     def _changed(self, s):

@@ -1,0 +1,519 @@
+# ACE Winging It: stock titles, title templates, slides, comments and awards.
+# The server reads this file (server/games/wingit.py) and reloads it when it changes.
+# Players' filled-in titles come first; the stock titles fill the gaps.
+#
+# [title]   one talk title per line. {player} becomes the name of someone in the game.
+# [blank]   a title template with exactly one ___ for a player to fill in at the start.
+# [fill]    stock answers for a blank ("Fill the rest for me", bots).
+# [line]    one text slide per line, read out by the presenter. Keep them short: they're shown huge.
+# [chart]   Chart title | Label value | Label value ...  (2 to 5 bars). Start the line with "pie:" for a pie chart.
+# [close]   the closing slide (slide 8). {player} works here too.
+# [comment] stock audience comments (bots).
+# [award]   stock award names (bots, "Name it for me").
+# [quote]   a quote slide, offered in text slots: the quote | who said it. {player} works on both sides.
+# [twist]   the plot twist slide (room option "Plot twist"): the talk is suddenly about something else.
+#           The slide already says PLOT TWIST above the line, so don't start the line with it.
+
+[title]
+Why I Was Asked to Leave the Bunnings Sausage Sizzle
+A Beginner's Guide to Owning Too Many Ducks
+The Real Reason {player} Can't Go Back to Queensland
+How to Win Every Argument by Leaving the Room
+My Five-Step Plan to Become the Mayor of Adelaide
+Lessons I Learned From Losing a Fight With a Seagull
+Our Company's New Policy on Office Snacks
+Building a Better Wheelie Bin
+Why Tuesdays Should Be Illegal
+What My Cat Is Planning, and How to Stop It
+The Science of Pretending You Read the Email
+Fixing the Nation's Economy, One Servo Pie at a Time
+How {player} Became the World's Most Wanted Lawn Bowler
+An Honest Review of My Own Wedding
+Ten Things Nobody Tells You About Owning a Hovercraft
+Why We Need to Talk About Spoons
+Surviving a Family Christmas: A Field Guide
+My Startup: Uber, but for Lizards
+The Hidden Dangers of Being Too Good at Trivia
+How I Accidentally Joined a Cult (and Became Its Treasurer)
+The Future of Clan Leadership
+Why the Moon Owes Me Money
+Getting Promoted Without Doing Any Work
+A Brief History of {player}'s Haircuts
+Our Plan to Bring Back the Dodo
+Everything I Know About Sharks, Which Is Not Much
+How to Parallel Park a Caravan in Under an Hour
+The Case Against Seat Belts on Shopping Trolleys
+What I Found Under {player}'s Bed
+Why I Am the Rightful Owner of This Car Park
+Becoming a Morning Person in Only Nine Years
+Mindfulness for People Who Are Very Angry
+Why Every House Needs a Moat
+The Great Sausage Roll Scandal of Last Year
+How to Talk Your Way Out of a Speeding Fine
+Rebranding the Common Pigeon
+The Year I Lived Entirely on Garlic Bread
+My Proposal for a Fourth Meal Between Lunch and Dinner
+Raising Chickens in a Studio Apartment
+The Correct Way to Eat a Meat Pie, Finally Settled
+How I Lost the Family Farm in a Game of Uno
+What Your Ringtone Says About Your Criminal Record
+A Motivational Talk for Anyone Who Has Given Up
+Running a Successful Lemonade Stand During a Recession
+How to Tell If Your Neighbour Is a Wizard
+Our New Range of Luxury Garden Gnomes
+Why I Should Be Allowed to Drive a Bus
+The Rise and Fall of My Kombucha Empire
+Things I Wish I'd Said to the Principal
+How to Become Famous on the Internet for All the Wrong Reasons
+Why {player} Is Banned From the Local Library
+Training Your Dog to Do Your Taxes
+The Truth About What Happened at Camp
+Reclaiming the Couch: A Strategy for Flatmates
+Inventions That Will Change Breakfast Forever
+How to Survive Being Lost at IKEA for a Week
+Why Ranked Is Rigged, and What I'm Doing About It
+My Life as a Professional Queue Stander
+Pitching My Idea for a Theme Park Built Entirely of Cheese
+How to Apologise to a Horse
+How I Accidentally Joined a Pyramid Scheme for Candles
+The Ethics of Eating the Last Sausage Roll
+Why {player} Should Never Be Allowed Near a Barbecue Again
+My Ten-Year Feud With the Self-Serve Coffee Machine
+What the Ancient Romans Got Wrong About Tupperware
+How to Look Busy at a Family Christmas
+The Hidden Economy of Lost Thongs at the Beach
+Why I Keep a Spare Pie in My Glovebox
+Surviving a Group Holiday With {player}
+Our Bold Plan to Put a Roundabout on the Moon
+The Psychology of Pretending to Know the Song
+How to Raise a Child Using Only Bunnings Catalogues
+Becoming a Morning Person in Just 45 Snoozes
+Why I Was Banned From the Local Trivia Night
+The Untold Story of the Office Printer
+Rebranding the Common Pigeon
+A Complete History of Me Being Right
+Why {player} Owes the Whole Street an Apology
+What I Learned From Running a Lemonade Stand at a Funeral
+How to Quit Your Job Using Interpretive Dance
+The Cost of Living, Explained With Biscuits
+My Plan to Make Mondays Optional
+Why Every Dog at the Park Knows My Name
+Inside My Very Serious Shed
+The Five Stages of Assembling Flat-Pack Furniture
+How to Tell Your Parents You've Become a Magician
+The Case Against Fitted Sheets
+Why My Fantasy Footy Team Is a Cry for Help
+Leadership Lessons From a Shopping Trolley With One Bad Wheel
+How {player} Became a Local Legend at the Tip
+
+[line]
+Step 1: Deny everything
+This is where it all went wrong
+Trust the process
+Never again
+Nobody saw a thing
+It was like this when I got here
+Results may vary
+The goose knows
+Some assembly required
+Do not try this at home
+Please clap
+Worth it
+Questions? No.
+Phase two
+They laughed at me
+And that's when the police arrived
+Exhibit A
+Think about it
+Totally legal
+Mum was right
+We don't talk about this one
+Don't panic
+The data speaks for itself
+Not pictured: my dignity
+Ask me how
+Profit
+Quick recap
+Big if true
+Sorry
+Back to the drawing board
+Please stop emailing me
+Now, a short silence
+Who's laughing now?
+This was not my idea
+Ten out of ten, would do again
+A bold new direction
+There's no going back
+Key takeaway: run
+Proudly sponsored by my nan
+Any day now
+Where it all began
+Not a cult
+Let that sink in
+Imagine the possibilities
+It's a lifestyle
+Allegedly
+We regret nothing
+Plan B
+Nailed it
+Lessons were learned
+Step 2: Lie low
+Do you see it yet?
+The turning point
+Fun fact
+I will not be taking questions
+Thank you for coming to my talk
+Spot the difference
+Our biggest competitor
+Before
+After
+The bit I'm proudest of
+The vibes were off
+What could possibly go wrong?
+Buy now
+The prophecy
+Remember this face
+Unsolved
+Coming soon
+Classified
+It's not a phase
+I have receipts
+The council said no
+This is fine
+Mistakes were made
+Feel free to take notes
+We're legally required to show this
+Not my proudest moment
+And then it got worse
+This one's for the haters
+Enhance
+Step 3: Profit, somehow
+Look closer
+They said it couldn't be done
+They were right
+Big picture thinking
+Pay no attention to the smoke
+A word from our sponsors
+The numbers don't lie (they exaggerate)
+Picture this
+No refunds
+Deep breaths
+Still under investigation
+The real treasure was the friends we made
+Stay with me here
+Vibes: immaculate
+That's a lot of ducks
+Peer reviewed by my dog
+I can explain
+Don't tell Mum
+
+[chart]
+Things I'd save in a house fire | Laptop 20 | The dog 25 | This slideshow 55
+pie:Where my money goes | Snacks 45 | Snacks for later 30 | Rent 10 | Regret 15
+How the meeting went | Expectations 90 | Reality 12
+Time spent on this talk | Writing it 5 | Choosing a font 70 | Crying 25
+Popularity over time | Before the incident 80 | After the incident 3
+pie:What I'm thinking about right now | This talk 10 | Lunch 60 | That thing I said in 2019 30
+Reasons to stay in bed | It's cold 40 | It's Monday 35 | Bed is nice 50
+Our sales this year | January 10 | February 12 | March 2 | April 95
+pie:How I spend a typical day | Sleeping 40 | Thinking about sleeping 35 | Pretending to work 25
+Trust levels | Strangers 30 | Friends 50 | Geese 2
+Things that are definitely my fault | The fire 5 | The flood 8 | Everything else 87
+pie:Ingredients of a perfect pie | Meat 30 | Pastry 30 | Sauce 25 | Mystery 15
+Survey: is this a good idea? | Yes 3 | No 12 | Run 85
+How fast I can run | Normal 20 | Late for a bus 55 | Chased by a magpie 100
+pie:Who ate the leftovers | Not me 70 | The dog 20 | Ghosts 10
+My skills | Leadership 15 | Teamwork 10 | Napping 98
+Growth since last year | Profits 4 | Ego 70 | Number of ducks 90
+pie:What the clan talks about | Ranked 40 | Food 30 | Who's to blame 30
+Excuses, ranked by success | Traffic 30 | The dog 45 | Time travel 5 | Witchcraft 20
+Things that scare me | Spiders 40 | Heights 35 | Group projects 90
+pie:Budget for the new office | Desks 10 | Chairs 10 | A slide 80
+Satisfaction score | Customers 12 | Staff 8 | Me 100
+Hours of sleep | Planned 8 | Actual 3
+pie:Our team | People doing the work 10 | People in meetings about the work 90
+Chance of rain | Today 10 | Tomorrow 15 | The day I wash the car 100
+Clan wins by day | Monday 20 | Wednesday 25 | Friday 15 | Sunday 90
+pie:The secret sauce | Tomato 40 | Mayo 30 | Classified 30
+Patience levels | Morning 90 | Lunch 50 | Group chat 2
+How it started vs how it's going | Started 70 | Going 15
+pie:Why we lost | Bad luck 25 | The jungler 75
+Things I can cook | Toast 60 | Two-minute noodles 30 | Fire 10
+Confidence | Before the exam 85 | During 20 | After 60
+pie:Things in my pockets | Receipts 50 | Lint 30 | A small crab 20
+Return on investment | Crypto 2 | Lottery tickets 4 | Owning a goat 95
+How I feel about meetings | Before 40 | During 5 | After 95
+pie:What's in my car | Receipts 35 | Chip crumbs 30 | One shoe 15 | Hope 20
+Skills on my resume | Real 8 | Exaggerated 40 | Made up just now 52
+Confidence vs knowledge | Confidence 98 | Knowledge 4
+pie:Why I'm late | Traffic 10 | Snooze button 55 | A very good dog 35
+Ducks spotted this year | Jan 3 | Feb 7 | Mar 40 | Apr 400
+Things I've lost at the beach | Thongs 60 | Keys 25 | Dignity 90
+pie:My weekend | Plans 5 | Couch 70 | Regret 25
+How the barbecue went | Snags cooked 20 | Snags burnt 70 | Snags dropped 40
+Customer satisfaction | Happy 12 | Confused 40 | Still on hold 85
+pie:Time at family Christmas | Eating 50 | Arguing 30 | Hiding in the car 20
+Money spent on hobbies | Bought 90 | Actually used 6
+
+[blank]
+Why I Will Never Again ___
+The Hidden Truth About ___
+How ___ Ruined My Life
+A Beginner's Guide to ___
+Ten Reasons to Ban ___
+What ___ Taught Me About Love
+The Case for Letting ___ Run the Country
+My Journey Through ___
+Inside the Secret World of ___
+How to Survive ___
+___: A Love Story
+I Was Wrong About ___
+Making Money From ___
+The Future of ___
+Why Everyone Is Afraid of ___
+Living With ___
+How I Became the King of ___
+The Science Behind ___
+Everything You Know About ___ Is a Lie
+Getting Revenge on ___
+Confessions of a ___ Addict
+Mum, Dad, I Have Something to Tell You About ___
+Bringing ___ Back
+Five Easy Steps to Stop ___
+Our Town's Proud History of ___
+Why I Left My Job for ___
+The Dark Side of ___
+How to Explain ___ to a Pigeon
+Christmas Is Cancelled Because of ___
+A TED-Style Talk on ___, by an Expert Who Isn't One
+The Untold History of ___
+Why My Doctor Banned ___
+How to Start a Small Business Selling ___
+___ and Other Things I Found in the Ceiling
+The Government Doesn't Want You to Know About ___
+My Gap Year With ___
+Raising a Family on Nothing But ___
+Why ___ Is the Next Big Sport
+A Very Serious Investigation Into ___
+How to Get Rich Quick With ___
+The Day ___ Saved My Life
+Why I Married ___
+
+[fill]
+Seagulls
+Wheelie Bins
+My Uncle's Ute
+Ranked Games
+Group Chats
+Pineapple on Pizza
+Haunted Toasters
+Sausage Rolls
+Feet
+Bunnings
+Mondays
+Spreadsheets
+Goon Bags
+Crocs
+The Pope's Gym
+Emus
+Free Samples
+Microwave Fish
+Daylight Saving
+Self-Checkouts
+Thongs
+Magpie Season
+Loud Chewing
+Tax Returns
+Vegemite
+Jump Scares
+Dad Jokes
+Kombucha
+Hot Tubs
+The Ocean
+Cheese Platters
+Escalators
+Ducks
+Stand-Up Paddleboarding
+Sock Puppets
+Voice Notes
+Tennis Balls
+Group Assignments
+Fruit Flies
+Expired Milk
+Leaf Blowers
+Pool Noodles
+Gravy
+The Bin Chicken
+Cargo Shorts
+Speed Bumps
+Lawn Bowls
+Wet Socks
+Hot Chips
+A Haunted Ute
+Bubble Wrap
+Kmart Candles
+The Neighbour's Rooster
+Garden Gnomes
+Bucket Hats
+Sunscreen
+Meat Raffles
+Party Pies
+Possums
+Traffic Cones
+
+[close]
+In conclusion: never again.
+Any questions? Too bad.
+Thank you. Please clap.
+And that's why I'm banned from Woolies.
+The end. (For now.)
+Remember: you can't spell "lies" without "I".
+This talk was sponsored by {player}.
+Please leave a five star review on your way out.
+I'll take questions in writing. Only in writing.
+That's all. Security will now escort me out.
+Goodnight, and good luck.
+I yield the rest of my time to the duck.
+Thank you for coming to my talk. Doors lock in 10 minutes.
+Live, laugh, leave.
+Stay curious. Stay hydrated. Stay away from me.
+In summary: it wasn't my fault.
+Coming soon: Part 2.
+Q&A is cancelled due to legal advice.
+Please hold your applause until I've left the country.
+Mic drop.
+That's my time. Tip your waiter.
+Final slide. Promise.
+Be the change. Or don't. I'm not your mum.
+And that is why {player} owes me $40.
+You've been a wonderful audience. Mostly.
+I'll be signing copies of this slideshow in the car park.
+That's the talk. Nobody move.
+If you remember one thing, make it the duck.
+Thank you, and sorry to {player} specifically.
+This slideshow will self-destruct.
+Tickets for the sequel are on sale now.
+And remember: it's only illegal if you get caught.
+Please return your free pens.
+Applause is mandatory. Thank you.
+I've been {player}. Wait, no I haven't.
+
+[comment]
+I've never felt so informed and so confused at once.
+The chart changed my life.
+10/10 would watch from a safe distance.
+Bring back slide four.
+Inspiring. I'm quitting my job.
+I have questions. Lots of them.
+The confidence was unmatched.
+My lawyer says no comment.
+Better than the movie.
+I learned nothing and loved every second.
+That photo will haunt me.
+Somebody give this person a podcast.
+Strong opening. The rest happened.
+I cried, but for unrelated reasons.
+Absolutely none of that was true and I believe all of it.
+A TED talk for people who failed TED.
+Wrong in every way. Brilliant.
+The assistant should be investigated.
+I'd vote for them.
+That ending came out of nowhere.
+I'm telling everyone about this. Everyone.
+The plot twist got me.
+Somehow made the photos make sense. Witchcraft.
+I want that chart framed.
+My nan would love this. My nan would hate this.
+Can we get a sequel?
+I laughed, I cried, I checked my phone once.
+Five stars, no notes. Okay, some notes.
+The assistant was clearly trying to sabotage. Respect.
+Strongest finish I've seen all night.
+
+[award]
+Best Hand Gestures
+Most Confident Liar
+Gold Medal in Making It Up
+Best Use of a Chart
+Bravest Photo Recovery
+Least Accurate Facts
+Most Likely to Start a Cult
+Best Dramatic Pause
+Smoothest Topic Change
+Lifetime Achievement in Rambling
+Best Closing Line
+Most Suspicious Statistics
+Clearest Voice of Reason
+Most Committed to the Bit
+Best Recovery From a Bad Slide
+Golden Microphone
+The "Wait, What?" Prize
+Best Motivational Speaker (Self-Declared)
+Most Convincing Expert
+People's Champion
+Best Plot Twist Survival
+Most Quotable Quote
+Smoothest Liar in the Room
+Best Pivot Under Pressure
+Loudest Silence
+Gold Star for Confidence
+Best Supporting Assistant
+Most Believable Nonsense
+Biggest Comeback
+The Unexpected Expert Prize
+
+[quote]
+Never trust a man who owns two leaf blowers. | My nan, 1987
+If at first you don't succeed, blame the Wi-Fi. | Ancient proverb
+The early bird gets the worm. The late bird gets a pie. | Servo wisdom
+I have no idea what I'm doing. | {player}, just now
+A duck is just a goose that gave up. | Unknown, unwell
+Measure twice, cut once, cry three times. | Every flat-pack instruction book
+You miss 100% of the snags you don't grab. | The Bunnings sausage sizzle
+Be the person your dog thinks you are. Then get a second dog. | A man at the park
+It's not a problem until the council finds out. | My uncle Steve
+Work smarter, not harder. Or don't work. | {player}'s LinkedIn
+Every expert was once a beginner who lied very confidently. | This talk
+There are no stupid questions. There are stupid people asking them. | My old maths teacher
+Keep your friends close and your snacks closer. | Sun Tzu (probably)
+Life is like a box of chocolates. Someone always takes the caramel. | {player}
+Dance like nobody's watching. Somebody is always watching. | The neighbours
+When life gives you lemons, sell them at a 400% mark-up. | Startup founder
+If it's stupid but it works, it's still stupid. | The fire brigade
+Home is where the Wi-Fi connects automatically. | A wise woman
+I came, I saw, I left early to beat the traffic. | Julius Caesar, on Christmas Eve
+Fortune favours the bold, and the people who read the terms and conditions. | My accountant
+Nobody ever looks back and wishes they'd done more spreadsheets. | A retired accountant
+Some say I'm a legend. I say it too. | {player}
+The only thing we have to fear is the magpie. | Every Aussie in September
+Rome wasn't built in a day, and neither was this slideshow. It was built in four minutes. | Me
+Shoot for the moon. If you miss, you'll hit a seagull. | Coach of the under-nines
+Behind every great man is a woman rolling her eyes. | My mum
+Do or do not. There is no try. Except in rugby. | A footy coach
+To be or not to be. Honestly, I'll decide after lunch. | Shakespeare's lesser-known draft
+Laughter is the best medicine, unless you've broken a rib. | My GP
+The customer is always right, about some things. | A tired shop assistant
+
+[twist]
+This whole talk was a cooking show.
+I'm actually here to sell you a timeshare.
+Everything so far was a dream.
+{player} wrote this talk, and I'm reading it for the first time.
+We are all in a hostage situation, and the hostage is me.
+This is now a job interview. You're the boss.
+I've been a ghost the whole time.
+This talk is now in the style of a nature documentary.
+I was the villain all along.
+It's actually a eulogy. For my lawn mower.
+This is a wedding speech, and {player} is the lucky one.
+I'm running for prime minister. This is my campaign launch.
+The rest of this talk is about my true love: bread.
+I'm from the future, here to warn you.
+This was a fundraiser. Please give generously.
+Everything I've said was in reverse. The opposite is true.
+This is now a sports commentary.
+I've been reading the wrong slides. These belong to a vet.
+We're live on national TV.
+The audience is now my jury.
+This whole talk is an apology to {player}.
+I'm actually a very small dog in a big coat.

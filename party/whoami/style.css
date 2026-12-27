@@ -221,3 +221,14 @@ body.wa-page { --stage-bg:
 .wa-quick .chip { background: var(--surface-2, rgba(255,255,255,.06)); border-color: var(--line); }
 .wa-quick .chip:hover, .wa-quick .chip:focus-visible { background: var(--surface-3, rgba(242,182,50,.18)); border-color: var(--line-strong, #f2b632); }
 .wa-notes li.hint { background: color-mix(in srgb, var(--accent) 10%, var(--surface-2, #1b1b24)); }
+/* Long names shrink to fit the sticky note instead of breaking mid-word ("Hollywoo / d") */
+.wa-note.long b { zoom: .84; }
+.wa-note.xlong b { zoom: .7; }
+
+/* ---- Dec 27: the parlour set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-parlour .wa-spot,
+body.set-on-parlour .wa-lobby { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+/* Answer buttons get the same pressable edge as the rest of the room. */
+.wa-tally span, .wa-quick .chip { box-shadow: 0 2px 0 var(--s-edge); }

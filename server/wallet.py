@@ -43,11 +43,19 @@ def _load():
             _feed[:] = [_tidy(f) for f in d.get("feed", [])[-30:]]
             # Money that was out on the tables when the server stopped (bets, poker chips) goes back to its owners.
             back = 0
+            # Saved as {player id: {table type: amount}} (older files: {player id: amount}). Coming back counts as
+            # paid back on that table type, like a cash-out, so the floor's "Your casino" totals stay right.
             for pid, amount in (d.get("escrow") or {}).items():
                 acct = _acct(pid)
-                if acct and int(amount) > 0:
-                    acct["balance"] = min(MAX_BALANCE, acct["balance"] + int(amount))
-                    back += int(amount)
+                per_game = amount if isinstance(amount, dict) else {None: amount}
+                for game, amt in per_game.items():
+                    amt = int(amt or 0)
+                    if not acct or amt <= 0:
+                        continue
+                    acct["balance"] = min(MAX_BALANCE, acct["balance"] + amt)
+                    if game:
+                        _game_row(acct, game)["back"] += amt
+                    back += amt
             if back:
                 print(f"casino: handed back ${back:,} that was on the tables when the server stopped", flush=True)
                 _changed()
@@ -67,7 +75,7 @@ _escrow = {"source": None, "lock": None, "last": {}}
 
 
 def escrow_from(source, lock):
-    """source() -> {player id: money they have out on a table right now}, read while holding the server's lock.
+    """source() -> {player id: {table type: money they have out on it right now}}, read while holding the server's lock.
     It's saved with the wallets, so a restart in the middle of a hand hands it back (see _load)."""
     _escrow["source"], _escrow["lock"] = source, lock
 
@@ -77,7 +85,11 @@ def _save():
     esc = None
     if _escrow["source"]:
         with _escrow["lock"]:
-            esc = {p: int(v) for p, v in _escrow["source"]().items() if v}
+            esc = {}
+            for p, v in _escrow["source"]().items():
+                per = {g: int(a) for g, a in (v.items() if isinstance(v, dict) else [(None, v)]) if a}
+                if per:
+                    esc[p] = per
             with _lock:
                 if esc != _escrow["last"]:
                     _escrow["last"] = esc

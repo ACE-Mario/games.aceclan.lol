@@ -162,6 +162,7 @@ class Poker(SeatedGame):
     min_players = 2
     max_players = 9
     bots = True
+    stand_in = True       # the house plays an away player's turn ("away" option, base.py)
     lobby_text = "Take a seat (2 to 9 players), then the leader deals the first hand. Points only, no real money."
     options = {
         "stack": [("1000", "1,000 points each"), ("500", "500 points each"), ("2000", "2,000 points each"),
@@ -456,6 +457,11 @@ class Poker(SeatedGame):
             elif mine == best_opp:
                 win += 0.5
         return win / sims
+
+    def stand_in_move(self, room, s, i):
+        """Someone's away: check if that's free, otherwise fold (never bet their points for them)."""
+        owe = max(0, s["to_call"] - s["bet"][i])
+        return self.play(room, s, i, "check" if owe == 0 else "fold", {})
 
     def bot_move(self, room, s, i):
         owe = max(0, s["to_call"] - s["bet"][i])

@@ -9,6 +9,8 @@
 //   AceDaily.tools(el, { game, title, buckets, scoreLabel, history })          // Stats + Past puzzles buttons
 //   AceDaily.banner(el)                                                         // the "practice" note, if practising
 //   AceDaily.strip(el, "squads")                                                // today's dailies
+//   AceDaily.countdown(el)                                                      // "5h 12m" to the next puzzle, kept ticking
+//                                                                               (its <p> becomes "A new puzzle is out!" at midnight)
 window.AceDaily = (() => {
   "use strict";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -88,7 +90,7 @@ window.AceDaily = (() => {
       const r = h[d];
       const cls = !r ? "none" : r.practice ? "practice" : r.won ? "won" : "lost";
       const tip = `#${d}: ${!r ? "not played" : (r.practice ? "practice, " : "") + (r.label || (r.won ? "won" : "lost"))}`;
-      cal.push(`<i class="${cls}${d === state.today ? " today" : ""}" title="${esc(tip)}"></i>`);
+      cal.push(`<i class="${cls}${d === state.today ? " today" : ""}" title="${esc(tip)}" role="img" aria-label="${esc(tip)}"></i>`);
     }
     const tile = (n, label) => `<div><b>${n ?? "–"}</b><span>${label}</span></div>`;
     dialog(`${o.title} stats`, `
@@ -103,7 +105,7 @@ window.AceDaily = (() => {
       <div class="dk-bars">${o.buckets.map((b, i) => `<div class="dk-bar${String(b.key) === todayBucket ? " me" : ""}"><span>${esc(b.label)}</span>
         <i style="--w:${Math.max(6, 100 * counts[i] / most)}%">${counts[i]}</i></div>`).join("")}</div>
       <h3>Last four weeks</h3>
-      <div class="dk-cal" aria-label="Last 28 puzzles">${cal.join("")}</div>
+      <div class="dk-cal" role="group" aria-label="Last 28 puzzles">${cal.join("")}</div>
       <p class="dk-key muted small"><i class="won"></i>${esc(o.winWord || "won")} <i class="lost"></i>${esc(o.loseWord || "missed")} <i class="practice"></i>practice <i class="none"></i>not played</p>
       ${o.more ? o.more(h) : ""}
       ${s.practice ? `<p class="muted small">${s.practice} practice run${s.practice === 1 ? "" : "s"} (past puzzles) aren't counted above.</p>` : ""}
@@ -139,6 +141,7 @@ window.AceDaily = (() => {
       if (b?.dataset.a === "past") showPast(o);
     });
     el.append(box);
+    window.AceHost?.toggle(box);                     // the Host on/off pill (shows once lines are recorded)
     return box;
   }
 
@@ -148,6 +151,45 @@ window.AceDaily = (() => {
     b.className = "dk-practice";
     b.innerHTML = `<span>📅 <b>Practice:</b> puzzle #${state.day}. It won't go on the leaderboard or count for streaks.</span><a class="btn" href="./">Today's puzzle</a>`;
     el.prepend(b);
+  }
+
+  // ---- Time to the next puzzle -------------------------------------------------------------------
+  // Keeps an end screen's "Next puzzle in 5h 12m" ticking, and once midnight passes says a new one is out
+  // (a page left open overnight used to keep showing yesterday's countdown).
+  function countdown(el) {
+    if (!el) return;
+    clearInterval(el._dkTimer);
+    // Midnight in Adelaide (fixed UTC+10:30, the same clock as the leaderboard and AceDay).
+    const OFFSET = 10.5 * 3600e3, DAY_MS = 86400e3;
+    const next = Math.floor((Date.now() + OFFSET) / DAY_MS + 1) * DAY_MS - OFFSET;
+    const draw = () => {
+      if (!el.isConnected) return clearInterval(el._dkTimer);      // the end screen was drawn again
+      const ms = next - Date.now();
+      if (ms > 0) { el.textContent = `${Math.floor(ms / 3600e3)}h ${Math.floor(ms / 60e3) % 60}m`; return; }
+      clearInterval(el._dkTimer);
+      (el.closest("p") || el).innerHTML = EMBEDDED ? "A new puzzle is out! Close this and open it again to play it."
+        : `A new puzzle is out! <a href="./">Play it</a>`;
+    };
+    draw();
+    el._dkTimer = setInterval(draw, 15e3);
+  }
+
+  // ---- Load errors and Copy result --------------------------------------------------------------
+  // The game data didn't come: say so in the board's panel, with a button to try again.
+  function failed(el, text) {
+    if (!el) return;
+    el.innerHTML = `<div class="dk-failed" role="alert"><span class="ic" aria-hidden="true">📡</span><p></p><button class="btn primary" type="button">Try again</button></div>`;
+    el.querySelector("p").textContent = text;
+    el.querySelector("button").onclick = () => location.reload();
+  }
+  // Copies a result for Discord. If the browser won't let us (some do inside frames), the text is shown to select.
+  async function copy(text, note, done = "Copied. Paste it in Discord.") {
+    try { await navigator.clipboard.writeText(text); if (note) note.textContent = done; FX().sound("flick"); }
+    catch {
+      if (!note) return;
+      note.innerHTML = `Copy this:<pre></pre>`;
+      note.querySelector("pre").textContent = text;
+    }
   }
 
   // ---- Today's dailies ------------------------------------------------------------------------------
@@ -174,5 +216,5 @@ window.AceDaily = (() => {
     }).join("")}</div>`;
   }
 
-  return { EMBEDDED, day, record, history, stats, tools, banner, strip, showStats, showPast, get state() { return state; } };
+  return { EMBEDDED, day, record, history, stats, tools, banner, strip, countdown, showStats, showPast, failed, copy, get state() { return state; } };
 })();

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin · Loser Inc</title>
+<!-- The server's ACE Stats mod (1.4+) serves shell.html (this page with absolute links) at map.aceclan.lol/admin.
+     This copy works at games.aceclan.lol/satisfactory/admin/ too and talks to map.aceclan.lol from there. -->
+<link rel="stylesheet" href="/shared/site.css">
+<link rel="stylesheet" href="/shared/vendor/leaflet.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">ACE · Satisfactory · Admin</div>
+      <h1 id="name">Loser Inc</h1>
+    </div>
+    <div class="topr">
+      <span id="who" class="status"><i></i><span>Not signed in</span></span>
+      <button id="signout" class="ghost" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <!-- 1. Sign in: the admin key lives only in this browser (localStorage) and the server's own file -->
+  <section id="signin" class="card narrow">
+    <h2>Admin key</h2>
+    <p class="note">Paste the key from <code>D:\SatisfactoryModding\acestats_admin_key.txt</code>. This browser remembers it.</p>
+    <form id="keyform">
+      <input id="key" type="password" autocomplete="current-password" placeholder="Admin key" spellcheck="false">
+      <button class="go" type="submit">Sign in</button>
+    </form>
+    <div id="keymsg" class="msg"></div>
+  </section>
+
+  <div id="app" hidden>
+    <!-- 2. Who: pick one online pioneer, or everyone -->
+    <section class="card">
+      <div class="head"><h2>Pioneers</h2><button id="refresh" class="ghost">Refresh</button></div>
+      <div id="players" class="chips"></div>
+    </section>
+
+    <div class="grid">
+      <!-- 3. Give: search any item, a basket of several items, saved kits -->
+      <section class="card">
+        <h2>Give items</h2>
+        <input id="q" class="q" placeholder="Search every item, e.g. blade" autocomplete="off">
+        <div id="results" class="results"></div>
+        <div class="head sub"><h3>Basket</h3><span class="note" id="basketnote"></span></div>
+        <div id="basket" class="basket"></div>
+        <div class="row gap">
+          <button id="give" class="go" disabled>Give</button>
+          <button id="savekit" class="ghost" disabled>Save as kit</button>
+          <button id="clear" class="ghost" disabled>Clear</button>
+        </div>
+        <div class="head sub"><h3>Kits</h3></div>
+        <div id="kits" class="kits"></div>
+      </section>
+
+      <!-- 4. Teleport: click the map, a saved spot, or another pioneer -->
+      <section class="card">
+        <h2>Teleport</h2>
+        <p class="note">Click the map to pick a spot, or press a pioneer or saved spot below. The server finds the ground.</p>
+        <div id="tpmap" class="tpmap"></div>
+        <div id="target" class="target">No spot picked yet.</div>
+        <div class="row gap">
+          <button id="tp" class="go" disabled>Teleport</button>
+          <button id="savespot" class="ghost" disabled>Save this spot</button>
+        </div>
+        <div class="head sub"><h3>Go to</h3></div>
+        <div id="spots" class="chips"></div>
+      </section>
+    </div>
+
+    <!-- 5. What happened: the server's admin log (gives and teleports, kept across restarts) -->
+    <section class="card">
+      <div class="head"><h2>Admin log</h2><span class="note">Last 100 actions</span></div>
+      <div id="log" class="log"></div>
+    </section>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+</main>
+<script src="/shared/vendor/leaflet.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -495,3 +495,80 @@ body.bd-open .bd-shade { opacity: 1; pointer-events: auto; }
 .bd-pop-title { color: var(--muted); }
 .bd-viewport { background-color: #f7f5ef; background-image: radial-gradient(circle, #d3cdbf 1.3px, transparent 1.6px); }
 .bd-share { background: var(--accent, #8b7bff); border-color: transparent; box-shadow: 0 8px 18px rgba(0, 0, 0, .25); color: #fff; backdrop-filter: none; }
+
+/* ==== Dec 27 look: a board that feels like paper on a desk, and a friendlier start ===========================
+   The person found the together games bland. Matte only (no gloss, no glow):
+   - a faint paper grain over the dot grid;
+   - while a board is empty, a hand-drawn hint in the middle (#emptyHint) points at the tools, with a template button;
+   - sticky notes and pictures that arrive pop on (board.js adds .bd-born for a moment);
+   - the tool dock and the top bars slide in when you open a board, the active tool has a small marker under it. */
+.bd-viewport::before {             /* paper grain, still while the dots pan */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+
+/* The empty-board hint */
+.bd-empty {
+  position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none;
+  animation: bd-empty-in .5s ease .5s both;     /* waits a beat, so it doesn't flash while a full board loads */
+}
+.bd-empty[hidden] { display: none; }
+@keyframes bd-empty-in { from { opacity: 0; transform: translateY(10px); } }
+.bd-empty-card {
+  width: min(380px, calc(100vw - 40px)); padding: 20px 22px 18px; text-align: center; color: #3b3a36;
+  background: #fffdf7; border: 1.5px dashed #cdc5b3; border-radius: 14px; rotate: -.6deg;
+  box-shadow: 0 1px 0 #e8e1d0, 0 14px 30px rgba(70, 55, 30, .10);
+}
+.bd-empty-art { width: 200px; height: auto; display: block; margin: 0 auto 6px; overflow: visible; }
+.bd-empty-art .e-note { stroke: none; }
+.bd-empty-art .e1 { fill: #fff3a3; } .bd-empty-art .e2 { fill: #bde0fe; }
+.bd-empty-art path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bd-empty-art .e-line { stroke: #5b5648; stroke-width: 3; opacity: .55; }
+.bd-empty-art .e-arrow { stroke: #e5484d; stroke-width: 3.5; stroke-dasharray: 120; stroke-dashoffset: 120; animation: bd-draw 1.4s .9s ease forwards; }
+.bd-empty-art .e-scrib { stroke: #2f9e44; stroke-width: 4; stroke-dasharray: 220; stroke-dashoffset: 220; animation: bd-draw 1.6s 1.3s ease forwards; }
+.bd-empty-art .e1 { animation: bd-note-drop .5s cubic-bezier(.3, 1.4, .5, 1) .6s both; transform-box: fill-box; transform-origin: center; }
+.bd-empty-art .e2 { animation: bd-note-drop .5s cubic-bezier(.3, 1.4, .5, 1) .75s both; transform-box: fill-box; transform-origin: center; }
+@keyframes bd-note-drop { from { opacity: 0; scale: 1.25; } }
+.bd-empty-title { margin: 2px 0 4px; font: 700 1.5rem/1.1 var(--display); letter-spacing: 1px; text-transform: uppercase; color: #24231f; }
+.bd-empty-text { margin: 0 0 14px; font-size: .95rem; line-height: 1.45; color: #5d594f; }
+.bd-empty-btn {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #d8d0bd; background: #f3eee2; color: #2b2a26; font: 700 .85rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.bd-empty-btn:hover { background: #ebe4d3; border-color: #c5bba4; transform: translateY(-1px); }
+.bd-empty-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.bd-empty-point {                     /* a hand-drawn arrow down to the tools */
+  position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 126px); width: 46px; translate: -50% 0;
+  fill: none; stroke: #8a8270; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .7;
+  animation: bd-nudge 2.4s ease-in-out 1.6s infinite;
+}
+@keyframes bd-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+@media (max-height: 640px) { .bd-empty-point { display: none; } .bd-empty-art { width: 150px; } }
+
+/* Things that arrive pop onto the board */
+.bd-born { animation: bd-born .38s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes bd-born { from { opacity: 0; scale: .82; } }
+
+/* Opening a board: the bars slide in from their edges */
+body.on-board .bd-dock { animation: bd-dock-in .45s cubic-bezier(.2, 1.2, .4, 1) .1s both; }
+@keyframes bd-dock-in { from { opacity: 0; translate: -50% 24px; } }
+body.on-board .bd-left, body.on-board .bd-right { animation: bd-top-in .4s ease .05s both; }
+@keyframes bd-top-in { from { opacity: 0; transform: translateY(-14px); } }
+body.on-board .bd-zoom { animation: bd-zoom-in .4s ease .15s both; }
+@keyframes bd-zoom-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* The tool in use: a little marker under it as well as the fill */
+.bd-dock .tb[data-tool]::after {
+  content: ""; position: absolute; left: 50%; bottom: 3px; width: 0; height: 3px; border-radius: 2px; translate: -50% 0;
+  background: currentColor; opacity: 0; transition: width .2s ease, opacity .2s ease;
+}
+.bd-dock .tb[data-tool].on::after { width: 14px; opacity: .8; }
+/* matte active tool: a solid fill instead of the old purple gradient and glow */
+.tb.on, .tb.on:hover:not(:disabled) { background: #6f5ce0; color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-empty, .bd-empty-art *, .bd-empty-point, .bd-born, body.on-board .bd-dock, body.on-board .bd-left,
+  body.on-board .bd-right, body.on-board .bd-zoom { animation: none !important; }
+  .bd-empty-art .e-arrow, .bd-empty-art .e-scrib { stroke-dashoffset: 0; }
+}

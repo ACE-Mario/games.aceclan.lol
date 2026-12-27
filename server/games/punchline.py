@@ -16,6 +16,7 @@ import re
 import time
 
 from .base import SeatedGame
+from .util import clean          # typed text on one line, trimmed to a limit
 from .paths import game_dir
 from . import showbook
 from .filecache import by_mtime
@@ -89,10 +90,6 @@ def load_packs():
     packs = {k: p for k, p in packs.items() if p["prompts"]}
     packs[OWN_KEY] = {"name": OWN_NAME, "prompts": [p["text"] for p in load_own()]}
     return packs
-
-
-def clean(text, limit):
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
 def same(a, b):
@@ -309,6 +306,7 @@ class Punchline(SeatedGame):
                 return
             s["phase"] = "vote"
             s["until"] = now + VOTE_SECONDS
+            s["vote_at"] = now
             return
         self._scores(room, s, now)
 
@@ -375,6 +373,7 @@ class Punchline(SeatedGame):
             return
         s["phase"] = "final_vote"
         s["until"] = now + FINAL_VOTE_SECONDS
+        s["vote_at"] = now
 
     def _final_reveal(self, room, s, now):
         f = s["final"]
@@ -416,7 +415,7 @@ class Punchline(SeatedGame):
         except Exception:
             pass
         self.finish(s, winners[0] if winners else None,
-                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners else "Game over.")
+                    f"{names} {'win' if len(winners) > 1 else 'wins'} with {top:,} points!" if winners else "Game over.")
 
     def _advance(self, room, s, now):
         """Move on from the current phase (time's up, everyone's done, or the leader skipped)."""
@@ -456,11 +455,12 @@ class Punchline(SeatedGame):
         elif ph == "vote":
             m = s["matches"][s["mi"]]
             voters = self._voters(room, s, m["authors"])
-            done = bool(voters) and all(v in m["votes"] for v in voters)
+            # Nobody who could vote is here (two writers left and no watchers): don't sit out the vote clock.
+            done = all(v in m["votes"] for v in voters) if voters else now - s.get("vote_at", now) > 3
         elif ph == "final_vote":
             f = s["final"]
             voters = [p for p in self._voters(room, s, []) if any(q != p for q in f["order"])]
-            done = bool(voters) and all(v in f["votes"] for v in voters)
+            done = all(v in f["votes"] for v in voters) if voters else now - s.get("vote_at", now) > 3
         if now >= s["until"] or done:
             self._advance(room, s, now)
             return True

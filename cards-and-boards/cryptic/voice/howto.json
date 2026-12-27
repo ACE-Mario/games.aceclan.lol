@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to ACE Cryptic. Everyone works on the same grid, together.",
+  "context": "How to play, opening line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-2",
+  "text": "Your letters get a stripe in your colour, and you can see where everyone else is working. Tap a square, or a clue, and start typing. Tap again to switch between across and down.",
+  "context": "How to play, part 2 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-3",
+  "text": "Every clue has two parts. A straight definition, at the start or the end, and some wordplay that builds the same answer.",
+  "context": "How to play, part 3 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-4",
+  "text": "The wordplay might be an anagram, where words like broken, upset or wild tell you to mix up the letters. It might be a hidden word, a word reversed, one word inside another, or little bits joined together.",
+  "context": "How to play, part 4 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-5",
+  "text": "Some clues are just two definitions side by side. And a clue with a question mark is often a cryptic definition, a bit of a pun.",
+  "context": "How to play, part 5 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "There's some shorthand worth knowing. Ring, love or nothing usually means the letter O. Quiet is P, sailor is AB or TAR, and doctor is DR or MO.",
+  "context": "How to play, part 6 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-7",
+  "text": "There's no help by default. You find out when the whole grid is right. The letter wheel helps with anagrams, and only you can see it.",
+  "context": "How to play, part 7 of 8. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Your progress is saved, so you can stop any time, and come back to the same puzzle later.",
+  "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ }
+]

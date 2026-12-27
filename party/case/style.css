@@ -443,3 +443,30 @@ body.cf-page {
 @media (max-width: 860px) {
   .cf-tabs button { background: var(--surface-1, rgba(10,12,17,.75)); border-color: var(--line); border-radius: var(--r, 10px); }
 }
+/* Phones: the reveal cards are short there, so the CORRECT / WRONG stamp sits above the answer instead of on it */
+@media (max-width: 600px) {
+  .rv-card { min-height: 0; padding-top: 46px; }
+  .rv-card .verdict { top: 10px; font-size: .95rem; padding: 3px 10px; border-width: 3px; }
+}
+/* The "best" stamp on a solved case gets its own strip under the difficulty line instead of covering it */
+.cf-file.solved { padding-bottom: 56px; }
+.cf-file.solved .best { bottom: 16px; }
+
+/* Dec 24 polish: phones get shorter case folders, and the card viewer's bar as arrows | who | arrows over full-width buttons */
+@media (max-width: 560px) {
+  .cf-files { gap: 18px 12px; }
+  .cf-file { min-height: 0; padding-bottom: 30px; }
+  .cf-viewer-bar { display: grid; grid-template-columns: 38px 1fr 38px; gap: 8px; }
+  .cf-viewer-bar .where { grid-column: 2; grid-row: 1; min-width: 0; text-align: center; }
+  .cf-viewer-bar [data-do="prev"] { grid-column: 1; grid-row: 1; }
+  .cf-viewer-bar [data-do="next"] { grid-column: 3; grid-row: 1; }
+  .cf-viewer-bar .acts { grid-column: 1 / -1; grid-row: 2; }
+  .cf-viewer-bar .acts .btn { flex: 1 1 auto; }
+}
+
+/* ---- Dec 27: the office set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-office .cf-col,
+body.set-on-office .cf-timer { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+.cf-tabs button { box-shadow: 0 2px 0 var(--s-edge); }

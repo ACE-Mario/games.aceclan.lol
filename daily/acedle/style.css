@@ -262,3 +262,98 @@ main.acedle > .dk-practice { margin-top: 14px; }
 .lb td.p { color: var(--gold); }
 .stage .key-bonus { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); }
 .call { background: var(--surface-1, rgba(255,255,255,.03)); border-color: var(--line); }
+
+/* ==== Dec 24: each stage's answer in the score breakdown ==== */
+.breakdown li { align-items: center; }
+.breakdown li .st { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 0 1 auto; max-width: 48%; }
+.breakdown li .st .muted { font-size: .82rem; }
+.breakdown li .ans { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; justify-content: flex-end; text-align: right; }
+.breakdown li .ans img { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; flex: none; background: var(--surface-3, #252a35); }
+.breakdown li .ans img.wide { width: 44px; object-fit: contain; background: none; }
+.breakdown li .ans span { display: flex; flex-direction: column; min-width: 0; }
+.breakdown li .ans b { font: 600 .92rem/1.2 var(--body, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breakdown li .ans small { color: var(--muted); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breakdown li > b { flex: none; min-width: 2.4em; text-align: right; }
+.breakdown li.lost > b { color: var(--muted); }
+
+/* ==== Dec 25 polish ==== */
+/* Before the first guess, the clue table says what's coming instead of showing empty column headings. */
+.stage.no-guesses .clues, .stage.no-guesses .key-legend { display: none; }
+.stage.no-guesses .tries::before { content: "Each guess adds a row of clues here. "; }
+/* Typed a name nobody (left) matches. */
+.pick.none::after { content: "No match. Try another spelling, or one you haven't guessed yet."; position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+  z-index: 20; padding: 10px 12px; border-radius: var(--r, 10px); background: var(--surface-2, var(--card2)); border: 1px solid var(--line);
+  color: var(--muted); font-size: .88rem; }
+/* Pictures fit the window, so the search box under them is on screen on a laptop too. */
+.picture .splash { width: min(100%, 560px, calc(34svh * 1215 / 717)); }
+.picture .splash.weapon { width: min(100%, 460px, calc(30svh * 352 / 160)); }
+@media (max-height: 760px) { .picture .frame { width: 140px; height: 140px; } }
+/* Emoji: hidden slots are the same size as the shown ones (they used to shrink with their "?"); a new one pops in. */
+.emoji span.hide { font: inherit; }
+.emoji span.hide i { font: 700 1.5rem/1 var(--display); font-style: normal; color: var(--muted); }
+.emoji span.new { animation: ac-pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes ac-pop { from { transform: scale(.4); opacity: 0; } }
+.stages { scroll-margin-top: 72px; }
+.finish .big b { font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+/* Phones: the score sits beside the title and the strip is two even rows of five, so the stage starts higher up. */
+@media (max-width: 560px) {
+  .acedle .top { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; }
+  .acedle .top > div:not(.scorebox) { display: contents; }
+  .acedle .top h1 { grid-column: 1; grid-row: 1; min-width: 0; }
+  .acedle .top p { grid-column: 1 / -1; grid-row: 2; font-size: .9rem; }
+  .scorebox { grid-row: 1; grid-column: 2; padding: 6px 10px; align-self: start; margin-top: 4px; }
+  .scorebox b { font-size: 1.7rem; }
+  .scorebox > span { font-size: .66rem; letter-spacing: 1px; }
+  .stages { grid-template-columns: repeat(5, minmax(0, 1fr)); scroll-margin-top: 60px; }
+  .stages li { padding: 7px 2px 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .emoji span.new { animation: none; } }
+
+/* ==== Dec 27 visuals: a trophy shelf of stages, clues that turn over one by one, stamped verdicts ==== */
+/* The stage strip: each stage is a small plaque with a gold edge when it's the one you're on. */
+.stages li { position: relative; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.4); transition: transform .15s, filter .15s; }
+.stages li .ic { transition: transform .2s; }
+.stages li.current { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--dg) inset, 0 6px 0 rgba(0,0,0,.4); }
+.stages li.current .ic { animation: ac-bob 2.4s ease-in-out infinite; }
+@keyframes ac-bob { 50% { transform: translateY(-3px) rotate(-6deg); } }
+/* Won / lost stages get a coloured foot, like a ribbon under a trophy. */
+.stages li.won { box-shadow: inset 0 -3px 0 #3fbf7f, 0 3px 0 rgba(0,0,0,.4); }
+.stages li.lost { box-shadow: inset 0 -3px 0 var(--red), 0 3px 0 rgba(0,0,0,.4); }
+/* Locked ones are behind frosted glass with a slow light sweep, so the shelf feels like it's waiting. */
+.stages li.locked::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.05) 50%, transparent 60%) -150% 0 / 250% 100% no-repeat;
+  animation: ac-sweep 6s ease-in-out infinite;
+}
+.stages li.locked:nth-child(odd)::after { animation-delay: -3s; }
+@keyframes ac-sweep { 60%, 100% { background-position: 150% 0; } }
+/* The stage you just finished: it pops, and its points rise in. */
+.stages li.just { animation: ac-just .6s cubic-bezier(.2, 1.6, .4, 1); }
+.stages li.just .pt { animation: ac-pop .5s cubic-bezier(.2, 1.4, .4, 1) .15s backwards; }
+@keyframes ac-just { 30% { transform: scale(1.12) rotate(-2deg); } }
+
+/* The score box ticks like an arcade counter. */
+.scorebox { background: var(--surface-1, var(--card)); border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 10px 16px; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+.scorebox b { font-variant-numeric: tabular-nums; }
+
+/* The stage card: its icon sits in a hex plate, the result line slides up. */
+.stage { overflow: visible; }
+.stage > h2:first-child { display: flex; align-items: center; gap: 10px; }
+.stage .result { animation: dk-rise .35s var(--ease, ease-out); }
+.stage .dk-stamp { top: 14px; right: 16px; }
+/* Each new row of clues turns over cell by cell (left to right) instead of all at once. */
+.clues tr.new td { animation: tflip .5s ease both; }
+.clues tr.new td:nth-child(2) { animation-delay: .08s; } .clues tr.new td:nth-child(3) { animation-delay: .16s; }
+.clues tr.new td:nth-child(4) { animation-delay: .24s; } .clues tr.new td:nth-child(5) { animation-delay: .32s; }
+.clues tr.new td:nth-child(6) { animation-delay: .4s; } .clues tr.new td:nth-child(7) { animation-delay: .48s; }
+.clues tr.new td:nth-child(8) { animation-delay: .56s; } .clues tr.new td:nth-child(9) { animation-delay: .64s; }
+.clues tr.new td:nth-child(n+10) { animation-delay: .72s; }
+
+/* Run complete: the breakdown deals in, and the total gets a stamp. */
+.finish { position: relative; overflow: visible; }
+.finish .dk-stamp { top: 18px; right: 20px; font-size: 1.7rem; }
+.finish .big b { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stages li.current .ic, .stages li.locked::after, .stages li.just, .stages li.just .pt, .clues tr.new td { animation: none; }
+}

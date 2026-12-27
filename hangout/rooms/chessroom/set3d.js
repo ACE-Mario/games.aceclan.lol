@@ -91,33 +91,54 @@ export function pieceKit(THREE, quality) {
   geo.felt = new THREE.CircleGeometry(0.36, 20);
   geo.felt.rotateX(-Math.PI / 2);
   geo.slit = new THREE.BoxGeometry(0.03, 0.17, 0.4);
-  const fancy = quality !== "low";
-  const M = fancy ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  // satin painted wood (the Hangout's matte look: no clear-coat gloss)
+  void quality;
   const mat = {
-    w: new M({ color: "#f1e7d0", roughness: 0.32, metalness: 0, ...(fancy ? { clearcoat: 0.55, clearcoatRoughness: 0.25, sheen: 0.2 } : {}) }),
-    b: new M({ color: "#24201f", roughness: 0.28, metalness: 0.05, ...(fancy ? { clearcoat: 0.7, clearcoatRoughness: 0.18 } : {}) }),
+    w: new THREE.MeshStandardMaterial({ color: "#f1e7d0", roughness: 0.6, metalness: 0 }),
+    b: new THREE.MeshStandardMaterial({ color: "#2a2523", roughness: 0.55, metalness: 0 }),
     felt: new THREE.MeshStandardMaterial({ color: "#1f4d33", roughness: 1 }),
     slit: { w: new THREE.MeshStandardMaterial({ color: "#a89878", roughness: 0.6 }), b: new THREE.MeshStandardMaterial({ color: "#0b0a0a", roughness: 0.6 }) },
   };
   return { geo, mat };
 }
 
+/** Body + crenels / cross / beads / horse head of one piece type as ONE geometry (they share a material), made once.
+ *  A set was ~200 meshes; merged it's ~70, so the room's draw calls drop by about 280 with three tables up. */
+function wholePiece(THREE, K, type) {
+  K.whole = K.whole || {};
+  if (K.whole[type]) return K.whole[type];
+  const parts = [[K.geo[type], 0, 0, 0, 0]];
+  if (type === "n") parts.push([K.geo.head, 0, 0.03, 0, 0]);
+  if (type === "r") for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; parts.push([K.geo.crenel, Math.sin(a) * 0.255, 1.08, Math.cos(a) * 0.255, a]); }
+  if (type === "k") { parts.push([K.geo.crossV, 0, 1.55, 0, 0]); parts.push([K.geo.crossH, 0, 1.58, 0, 0]); }
+  if (type === "q") for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; parts.push([K.geo.bead, Math.sin(a) * 0.25, 1.37, Math.cos(a) * 0.25, 0]); }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const pos = [], nor = [];
+  for (const [geo, x, y, z, ry] of parts) {
+    const g = (geo.index ? geo.toNonIndexed() : geo.clone());
+    g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, ry), one));
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.computeBoundingSphere();
+  return (K.whole[type] = out);
+}
+
 /** One piece as a group, standing on y = 0, for a square of size s. */
 export function makePiece(THREE, K, type, color, s) {
   const g = new THREE.Group();
   const m = K.mat[color];
-  const add = (geo, mat, x = 0, y = 0, z = 0, ry = 0) => {
+  const add = (geo, mat, x = 0, y = 0, z = 0) => {
     const o = new THREE.Mesh(geo, mat);
-    o.position.set(x, y, z); o.rotation.y = ry;
+    o.position.set(x, y, z);
     o.castShadow = true; o.receiveShadow = true;
     g.add(o); return o;
   };
-  add(K.geo[type], m);
+  add(wholePiece(THREE, K, type), m);
   const felt = add(K.geo.felt, K.mat.felt, 0, 0.002, 0); felt.castShadow = false;
-  if (type === "n") add(K.geo.head, m, 0, 0.03, 0);
-  if (type === "r") for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(K.geo.crenel, m, Math.sin(a) * 0.255, 1.08, Math.cos(a) * 0.255, a); }
-  if (type === "k") { add(K.geo.crossV, m, 0, 1.55, 0); add(K.geo.crossH, m, 0, 1.58, 0); }
-  if (type === "q") for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(K.geo.bead, m, Math.sin(a) * 0.25, 1.37, Math.cos(a) * 0.25); }
   if (type === "b") { const sl = add(K.geo.slit, K.mat.slit[color], 0.05, 1.08, 0); sl.rotation.z = -0.55; sl.castShadow = false; }
   g.scale.setScalar(s);
   if (type === "n") g.rotation.y = color === "w" ? Math.PI / 2 : -Math.PI / 2;   // knights look side-on, so you see the horse
@@ -174,7 +195,7 @@ export class ChessSet {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 8;
     const B = this.s * 8;
-    this.board = new THREE.Mesh(new THREE.PlaneGeometry(B, B), new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.42, metalness: 0.02 }));
+    this.board = new THREE.Mesh(new THREE.PlaneGeometry(B, B), new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.65, metalness: 0 }));
     this.board.rotation.x = -Math.PI / 2;
     this.board.position.y = this.y + 0.001;
     this.board.receiveShadow = true;
@@ -196,7 +217,7 @@ export class ChessSet {
     }
     const frameTex = new THREE.CanvasTexture(frameCv); frameTex.colorSpace = THREE.SRGBColorSpace; frameTex.anisotropy = 4;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(B + fw * 2, 0.03, B + fw * 2),
-      [kit.mat("#2a170c"), kit.mat("#2a170c"), new THREE.MeshStandardMaterial({ map: frameTex, roughness: 0.38 }), kit.mat("#2a170c"), kit.mat("#2a170c"), kit.mat("#2a170c")]);
+      [kit.mat("#2a170c"), kit.mat("#2a170c"), new THREE.MeshStandardMaterial({ map: frameTex, roughness: 0.65 }), kit.mat("#2a170c"), kit.mat("#2a170c"), kit.mat("#2a170c")]);
     frame.position.y = this.y - 0.0145;
     frame.receiveShadow = true; frame.castShadow = true;
     this.group.add(frame);
@@ -204,6 +225,7 @@ export class ChessSet {
 
     // something to click: the board, and the pieces (so clicking a piece's head picks its square, not the one behind)
     this.pieceRoot = new THREE.Group();
+    kit.moving?.(this.pieceRoot);                    // pieces slide about: never baked
     this.group.add(this.pieceRoot);
     this.capRoot = new THREE.Group();
     this.group.add(this.capRoot);
@@ -215,14 +237,14 @@ export class ChessSet {
     const cs = Math.max(0.8, this.s / 0.1);
     cg.scale.setScalar(cs);
     cg.position.set(B / 2 + fw + 0.17 * cs, this.y - 0.03, 0);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.09), kit.mat("#3a2414", { roughness: 0.4 }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.09), kit.mat("#3a2414", { roughness: 0.65 }));
     body.position.y = 0.06; body.castShadow = true; cg.add(body);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.085), new THREE.MeshBasicMaterial({ map: this.clockTex, toneMapped: false }));
     face.position.set(0, 0.062, 0.0455); cg.add(face);
     const face2 = face.clone(); face2.rotation.y = Math.PI; face2.position.z = -0.0455; cg.add(face2);
     this.plungers = [];
     for (const sx of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), kit.mat("#c9a45a", { metalness: 0.8, roughness: 0.3 }));
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), kit.mat("#c9a45a", { metalness: 0.45, roughness: 0.55 }));
       p.position.set(sx * 0.08, 0.13, 0); cg.add(p); this.plungers.push(p);
     }
     this.group.add(cg);

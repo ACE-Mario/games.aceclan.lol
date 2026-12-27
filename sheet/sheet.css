@@ -25,6 +25,7 @@
 .sh-char .hp { position: relative; width: 58px; height: 18px; border-radius: 5px; background: var(--bg); font-size: .7rem; display: grid; place-items: center; overflow: hidden; }
 .sh-char .hp i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(47, 158, 68, .55); }
 .sh-sidebtns { display: flex; flex-direction: column; gap: 6px; }
+.sh-sidebtns.none-yet { display: none; }
 .sh-dice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sh-diceform { display: flex; gap: 6px; }
 .sh-diceform input { flex: 1; min-width: 0; }
@@ -45,7 +46,7 @@
 .sh-empty { text-align: center; padding: 8vh 10px; }
 .sh-conn { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #4a1d1d; border: 1px solid #e5484d; color: #ffd0d0; padding: 6px 12px; border-radius: 8px; z-index: 50; }
 .sh-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3000; background: #1d2130; border: 1px solid var(--accent); border-radius: 14px; padding: 10px 18px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); animation: sh-pop .25s ease-out; max-width: calc(100vw - 24px); }
-.sh-toast b { font: 700 2rem/1 var(--display); }
+.sh-toast b { font: 700 2rem/1 var(--display); }   /* the roll total; names use .who */
 .sh-toast b.crit { color: #69db7c; } .sh-toast b.fail { color: #ff6b6b; }
 .sh-toast .who { color: var(--accent); font-weight: 700; }
 .sh-toast small { color: var(--muted); }
@@ -54,4 +55,104 @@
   .sh-party { grid-template-columns: 1fr; }
   .sh-side { position: static; max-height: none; order: 2; }
   .sh-sheet { order: 1; padding: 10px; }
+}
+
+/* ==== Dec 27 look: the sheet joins the Tabletop's candle-lit study =============================================
+   It used to be the plain old site look with a purple button. Now body.tt-page pulls in together/dnd/look.css
+   (walnut, leather, brass, EB Garamond), and this block dresses the sheet's own parts:
+   a leather title banner with a parchment sheet and quill, campaigns as book spines, a parchment side panel,
+   brass dice. Matte only: no gloss, no glow. */
+body.sh-page { --red: #b0423f; }
+body.sh-page .sitebar { background: rgba(15, 13, 11, .92); border-bottom-color: var(--line); }
+body.sh-page h1, body.sh-page .sh-pick h2, body.sh-page .sh-empty h2, body.sh-page .sh-empty h3 { font-family: var(--book); font-weight: 700; letter-spacing: .3px; }
+
+/* The pick page */
+.sh-pick { max-width: 860px; }
+.sh-hero {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+  padding: 26px 28px; margin-bottom: 22px; border-radius: 16px; border: 1px solid var(--line);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23l)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, #2c2016, #18120d 70%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+  animation: sh-rise .5s ease-out both;
+}
+.sh-hero::after { content: ""; position: absolute; inset: 8px; border-radius: 11px; border: 1.5px dashed rgba(210, 164, 92, .22); pointer-events: none; z-index: -1; }
+.sh-hero h1 { font-size: clamp(2rem, 4.4vw, 2.8rem); line-height: 1.05; margin: 2px 0 8px; }
+.sh-hero .ace-eyebrow { color: var(--accent); margin: 0; }
+.sh-hero p.muted { margin: 0; max-width: 52ch; }
+.sh-hero-art { width: 220px; height: auto; overflow: visible; filter: drop-shadow(0 16px 22px rgba(0, 0, 0, .55)); }
+@media (max-width: 700px) { .sh-hero { grid-template-columns: 1fr; padding: 20px; } .sh-hero-art { display: none; } }
+@keyframes sh-rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* The quill writes the last line, the HP bar fills, every few seconds */
+.sh-art-ink { stroke-dasharray: 64; stroke-dashoffset: 64; animation: sh-write 6s ease-in-out 1s infinite; }
+@keyframes sh-write { 0% { stroke-dashoffset: 64; } 30%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.sh-art-quill { animation: sh-quill 6s ease-in-out 1s infinite; }
+@keyframes sh-quill { 0% { translate: -66px 0; } 30% { translate: 0 0; } 85% { translate: 0 0; } 100% { translate: -66px 0; } }
+.sh-art-hp { transform-box: fill-box; transform-origin: left center; animation: sh-hp 1.2s cubic-bezier(.3, 1.2, .5, 1) .5s both; }
+@keyframes sh-hp { from { transform: scaleX(0); } }
+
+.sh-pick .field { color: var(--muted); }
+.sh-pick input, .sh-side input { background: rgba(0, 0, 0, .25); border-color: var(--line); }
+.sh-pick h2 { font-size: 1.45rem; color: #f1e3c4; margin: 22px 0 8px; }
+
+/* Campaigns: book spines on a shelf */
+.sh-camps { gap: 10px; }
+.sh-camps li { animation: sh-rise .4s ease-out both; }
+.sh-camps li:nth-child(2) { animation-delay: .05s; } .sh-camps li:nth-child(3) { animation-delay: .1s; } .sh-camps li:nth-child(n+4) { animation-delay: .15s; }
+.sh-camp {
+  position: relative; padding: 14px 16px 14px 26px; border-color: var(--line);
+  background: linear-gradient(180deg, rgba(255, 240, 214, .035), rgba(255, 240, 214, .01)), #1c1714;
+  transition: transform .18s ease, border-color .18s, box-shadow .18s;
+}
+.sh-camp::before {            /* the spine, with two gilt bands */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, transparent 18%, #c9a25a 18% 22%, transparent 22% 78%, #c9a25a 78% 82%, transparent 82%), #6e2a22;
+}
+.sh-camps li:nth-child(3n+2) .sh-camp::before { background-color: #2d4a3a; }
+.sh-camps li:nth-child(3n) .sh-camp::before { background-color: #2c3a5c; }
+.sh-camp:hover { border-color: rgba(210, 164, 92, .5); transform: translateX(3px); box-shadow: 0 10px 22px rgba(0, 0, 0, .4); }
+.sh-camp b { font: 700 1.3rem/1.1 var(--book); color: #f3e6c8; }
+.sh-camp .on { color: #8fcf9a; }
+
+/* The party view */
+.sh-side, .sh-sheet { background: rgba(28, 24, 21, .92); border-color: var(--line); box-shadow: 0 14px 30px rgba(0, 0, 0, .35); }
+.sh-side { animation: sh-rise .4s ease-out both; }
+.sh-sheet { animation: sh-rise .45s ease-out .06s both; }
+.sh-side h3 { font: 700 1.05rem/1.1 var(--book); letter-spacing: .3px; text-transform: none; color: #f1e3c4; margin-top: 10px; }
+.sh-side h3:first-child { margin-top: 0; }
+.sh-char { background: rgba(255, 255, 255, .025); border-color: var(--line); transition: border-color .15s, transform .15s; }
+.sh-char:hover { border-color: rgba(210, 164, 92, .5); transform: translateX(2px); }
+.sh-char.on { border-color: #b58a4a; background: rgba(142, 106, 51, .18); }
+.sh-char .hp { background: #3a1a1c; }
+.sh-char .hp i { background: #3f8a55; }
+
+/* Brass dice */
+.sh-dice .btn {
+  font-family: var(--book); font-weight: 700; font-size: 1rem; letter-spacing: 0; text-transform: none;
+  background: rgba(255, 255, 255, .03); border-color: var(--line); transition: background .15s, border-color .15s, transform .12s;
+}
+.sh-dice .btn:hover { background: rgba(210, 164, 92, .12); border-color: rgba(210, 164, 92, .6); }
+.sh-dice .btn:active { transform: rotate(-8deg) scale(.94); }
+.sh-rolls li { background: rgba(255, 255, 255, .03); }
+.sh-rolls li b { font-family: var(--book); }
+.sh-rolls li.crit b { color: var(--gold); } .sh-rolls li.fail b { color: #d0625e; }
+
+/* No character yet: a blank sheet and a quill waiting */
+.sh-empty::before {
+  content: ""; display: block; width: 120px; height: 100px; margin: 0 auto 10px; opacity: .9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Crect x='26' y='6' width='60' height='82' rx='3' fill='%23e9dcbf' transform='rotate(-5 56 47)'/%3E%3Cg stroke='%23a88c5b' stroke-width='2.5' stroke-linecap='round' transform='rotate(-5 56 47)'%3E%3Cpath d='M36 24h30M36 36h40M36 48h24'/%3E%3C/g%3E%3Cpath d='M74 78c4-14 12-34 30-50-4 18-14 36-28 52z' fill='%23efe6d2' stroke='%23b9a88a'/%3E%3Cpath d='M74 78l-2 7' stroke='%232b2015' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Roll pop-up and the turn note in brass, not purple */
+.sh-toast { background: #1c1815; border-color: rgba(210, 164, 92, .6); }
+.sh-toast .who { color: var(--accent); }
+.sh-toast b { font-family: var(--book); }
+.sh-tok.fight.mine { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.sh-tok .live { box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-hero, .sh-art-ink, .sh-art-quill, .sh-art-hp, .sh-camps li, .sh-side, .sh-sheet { animation: none !important; }
+  .sh-art-ink { stroke-dashoffset: 0; }
 }

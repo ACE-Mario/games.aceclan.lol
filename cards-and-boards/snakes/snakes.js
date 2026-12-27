@@ -194,6 +194,7 @@
       await sleep(fast ? 120 : 260);
       if (tok) tok.classList.add(last.via === "ladder" ? "climbing" : "sliding");
       AceFX.sound(last.via === "ladder" ? "climb" : "slide");
+      if (window.AceTableVoice && !fast) AceTableVoice.say(last.via === "ladder" ? "ladder" : "snake");   // Dec 27: host's line
       shown[last.seat] = last.to;
       layout(shown);
       await sleep(fast ? 400 : 750);
@@ -203,18 +204,30 @@
     layout(shown);
   }
 
-  let pickShown = false, pickKey = "";
+  let pickShown = false, pickKey = "", tokenNames = "";
+  // Dec 27: the host's recorded lines (../voice.js); silent until the person records them.
+  function hostVoice(s, myTurn) {
+    if (!window.AceTableVoice) return;
+    AceTableVoice.cue("started", s.started ? "on" : "off", s.started ? "game-start" : null);
+    AceTableVoice.cue("myturn", s.started && !s.over && myTurn ? "me:" + (s.last ? s.last.n : 0) : "-", myTurn ? "your-turn" : null);
+    const won = s.winner != null ? s.winner : null;
+    AceTableVoice.cue("winner", won == null ? "-" : "w" + won, won == null ? null : won === s.mySeat ? "you-win" : "someone-wins");
+  }
+
   function render(s, api) {
     if (built !== boardKey(s)) { build(s); built = boardKey(s); }
     const board = $("board");
     const n = s.seats.length;
-    if (tokens.length !== n || !s.started) {
+    const names = s.seats.map(x => x.name).join("|");       // a seat handed to someone else gets their letter
+    if (tokens.length !== n || !s.started || names !== tokenNames) {
+      tokenNames = names;
       tokens.forEach(t => t.remove());
       tokens = s.seats.map((x, i) => {
         const t = document.createElement("div");
         t.className = "token";
         t.style.setProperty("--av", AceFX.color(i));
-        t.textContent = (x.name.trim()[0] || "?").toUpperCase();
+        const num = x.name.match(/(\d+)\s*$/);              // "Bot 1", "Bot 2": B1, B2, not three Bs
+        t.textContent = (x.name.trim()[0] || "?").toUpperCase() + (num ? num[1] : "");
         board.appendChild(t);
         return t;
       });
@@ -244,6 +257,7 @@
     // Two dice ("Roll two, pick one"): show both, and where each would take the counter.
     const pickMode = (s.options || {}).dice === "pick";
     const myTurn = api.inGame && s.mySeat === s.turn;
+    hostVoice(s, myTurn);
     $("tray").classList.toggle("two", pickMode);
     $("die2").hidden = !pickMode;
     document.querySelectorAll(".sq.target").forEach(e => e.classList.remove("target", "up", "down"));
@@ -402,6 +416,7 @@
       { key: "dice", label: "Dice", choices: [["one", "One die"], ["pick", "Roll two dice, pick one"]] },
       { key: "finish", label: "Finishing", choices: [["bounce", "Exact roll, bounce back"], ["exact", "Exact roll, or stay put"], ["any", "Any roll reaches 100"]] },
       { key: "six", label: "Rolling a 6", choices: [["again", "Roll a 6, roll again"], ["no", "No extra turns"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => s.started ? (s.pos[i] ? "square " + s.pos[i] : "start") : "",
     rules: `<ol>

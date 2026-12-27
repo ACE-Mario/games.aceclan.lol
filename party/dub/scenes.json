@@ -290,6 +290,137 @@
       ],
       "beats": [{"t": 0.4, "do": "flash"}, {"t": 13.3, "who": "nib", "do": "shake"}],
       "sfx": [{"t": 0.4, "s": "thunder"}, {"t": 13.4, "s": "sting"}]
+    },
+    {
+      "id": "forecast", "title": "The Forecast", "bg": "news", "dur": 14.2,
+      "blurb": "The weather report has one item on it, and it's not rain.",
+      "cast": [
+        {"id": "dana", "name": "Anchor Dana", "color": "#f08da2", "shape": "tall", "hat": "none", "x": 0.25},
+        {"id": "pip", "name": "Weather Pip", "color": "#7fd3c4", "shape": "blob", "hat": "beanie", "x": 0.72, "face": -1, "screen": true}
+      ],
+      "lines": [
+        {"who": "dana", "t": 0.8, "d": 2.2, "text": "Now over to Pip with the weather.", "tone": "normal", "mood": "calm"},
+        {"who": "pip", "t": 3.8, "d": 2.6, "text": "Tomorrow: sunny, with a chance of frogs.", "tone": "announce", "mood": "happy"},
+        {"who": "dana", "t": 7.2, "d": 1.9, "text": "Frogs? You mean... rain?", "tone": "question", "mood": "surprised"},
+        {"who": "pip", "t": 10.0, "d": 2.9, "text": "No, Dana. Frogs. Bring a bucket.", "tone": "whisper", "mood": "scared"}
+      ],
+      "beats": [{"t": 9.6, "who": "pip", "do": "shake"}, {"t": 13.0, "who": "dana", "do": "jump"}, {"t": 13.0, "do": "flash"}],
+      "sfx": [{"t": 0.2, "s": "news"}, {"t": 6.6, "s": "croak"}, {"t": 13.0, "s": "croak"}]
+    },
+    {
+      "id": "order", "title": "Soup of the Day", "bg": "kitchen", "dur": 15.0,
+      "blurb": "A regular orders the soup. The kitchen has other ideas.",
+      "cast": [
+        {"id": "plum", "name": "Mrs Plum", "color": "#b98ad8", "shape": "tall", "hat": "feather", "x": 0.18},
+        {"id": "chef", "name": "Chef Bap", "color": "#f2b04a", "shape": "blob", "hat": "chef", "x": 0.5},
+        {"id": "toast", "name": "Toast", "color": "#c7ccd6", "shape": "box", "hat": "none", "x": 0.82, "face": -1, "size": 0.85}
+      ],
+      "lines": [
+        {"who": "plum", "t": 0.8, "d": 2.2, "text": "One soup, please. Not too hot.", "tone": "normal", "mood": "calm"},
+        {"who": "chef", "t": 3.7, "d": 2.4, "text": "Soup's off. Tonight we have... Toast.", "tone": "announce", "mood": "happy"},
+        {"who": "toast", "t": 7.0, "d": 1.8, "text": "Hello! Lovely to meet you!", "tone": "excited", "mood": "happy"},
+        {"who": "plum", "t": 9.8, "d": 3.4, "text": "I am NOT eating someone I've just been introduced to!", "tone": "shout", "mood": "angry"}
+      ],
+      "beats": [{"t": 6.8, "who": "toast", "do": "jump"}, {"t": 9.6, "who": "plum", "do": "shake"}, {"t": 13.6, "who": "toast", "do": "exit"}],
+      "sfx": [{"t": 0.3, "s": "ding"}, {"t": 6.8, "s": "boing"}, {"t": 13.6, "s": "whoosh"}]
+    },
+    {
+      "id": "mutiny", "title": "The Vote", "bg": "ship", "dur": 15.6,
+      "blurb": "The crew have called a meeting. The captain was not invited.",
+      "cast": [
+        {"id": "cap", "name": "Captain Barnacle", "color": "#d1694f", "shape": "blob", "hat": "pirate", "x": 0.22},
+        {"id": "polly", "name": "Polly", "color": "#57c27a", "shape": "bird", "hat": "none", "x": 0.52, "face": -1, "size": 0.8},
+        {"id": "deck", "name": "Deckhand Dot", "color": "#8fb3e0", "shape": "box", "hat": "beanie", "x": 0.8, "face": -1}
+      ],
+      "lines": [
+        {"who": "cap", "t": 0.8, "d": 2.6, "text": "WHO voted to turn my ship around?!", "tone": "shout", "mood": "angry"},
+        {"who": "polly", "t": 4.2, "d": 2.0, "text": "Squawk. It's called democracy.", "tone": "normal", "mood": "calm"},
+        {"who": "deck", "t": 7.0, "d": 2.0, "text": "We miss our mums, captain.", "tone": "sad", "mood": "sad"},
+        {"who": "cap", "t": 10.0, "d": 3.8, "text": "...Fine. But we're stopping for ice cream on the way.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 0.7, "who": "cap", "do": "shake"}, {"t": 4.0, "who": "polly", "do": "lean"}, {"t": 14.0, "who": "deck", "do": "jump"}, {"t": 14.1, "who": "polly", "do": "jump"}],
+      "sfx": [{"t": 0.2, "s": "waves"}, {"t": 6.6, "s": "waves"}, {"t": 14.0, "s": "fanfare"}]
+    },
+    {
+      "id": "spacewalk", "title": "Spacewalk", "bg": "space", "dur": 14.6,
+      "blurb": "A routine repair job. Nobody checked the rope.",
+      "cast": [
+        {"id": "cmdr", "name": "Commander Vex", "color": "#6fa8ff", "shape": "tall", "hat": "headset", "x": 0.26},
+        {"id": "bloop", "name": "Bloop", "color": "#ffb86b", "shape": "blob", "hat": "helmet", "x": 0.72, "face": -1}
+      ],
+      "lines": [
+        {"who": "cmdr", "t": 0.8, "d": 2.4, "text": "Bloop, you're drifting. Grab the rope.", "tone": "normal", "mood": "calm"},
+        {"who": "bloop", "t": 4.0, "d": 1.4, "text": "What rope?", "tone": "question", "mood": "surprised"},
+        {"who": "cmdr", "t": 6.4, "d": 2.6, "text": "The rope you were meant to tie on. Before.", "tone": "whisper", "mood": "scared"},
+        {"who": "bloop", "t": 10.0, "d": 3.0, "text": "Tell my cat I love her. Don't tell my mum.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 3.8, "who": "bloop", "do": "zoom"}, {"t": 6.2, "do": "unzoom"}, {"t": 12.8, "who": "bloop", "do": "exit"}],
+      "sfx": [{"t": 0.3, "s": "ring"}, {"t": 3.6, "s": "alarm"}, {"t": 12.8, "s": "whoosh"}]
+    },
+    {
+      "id": "knighted", "title": "Arise, Sir...", "bg": "castle", "dur": 14.0,
+      "blurb": "The Queen knights a hero. The hero has a small knee problem.",
+      "cast": [
+        {"id": "queen", "name": "Queen Marigold", "color": "#e07ab8", "shape": "tall", "hat": "crown", "x": 0.28},
+        {"id": "gerald", "name": "Gerald", "color": "#a9b4c4", "shape": "box", "hat": "knight", "x": 0.7, "face": -1}
+      ],
+      "lines": [
+        {"who": "queen", "t": 0.8, "d": 2.6, "text": "Kneel, brave Gerald, and be made a knight.", "tone": "announce", "mood": "calm"},
+        {"who": "gerald", "t": 4.2, "d": 2.4, "text": "I am kneeling. My knees are stuck.", "tone": "whisper", "mood": "scared"},
+        {"who": "queen", "t": 7.6, "d": 2.0, "text": "Then arise... Sir Stuck.", "tone": "normal", "mood": "happy"},
+        {"who": "gerald", "t": 10.4, "d": 2.2, "text": "That's fair, honestly.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 0.3, "who": "gerald", "do": "lean"}, {"t": 7.4, "who": "queen", "do": "lean"}, {"t": 12.9, "who": "gerald", "do": "fall"}],
+      "sfx": [{"t": 0.2, "s": "fanfare"}, {"t": 7.4, "s": "sword"}, {"t": 12.9, "s": "clang"}]
+    },
+    {
+      "id": "ghost", "title": "Scary Story", "bg": "forest", "dur": 14.8,
+      "blurb": "Ghost stories round the fire. Someone keeps ruining the mood.",
+      "cast": [
+        {"id": "scout", "name": "Scout Fern", "color": "#78c26b", "shape": "blob", "hat": "scout", "x": 0.2},
+        {"id": "nell", "name": "Nell", "color": "#f2a65a", "shape": "tall", "hat": "beanie", "x": 0.5},
+        {"id": "hoot", "name": "Hoot", "color": "#9c7b5b", "shape": "bird", "hat": "none", "x": 0.82, "face": -1, "size": 0.8}
+      ],
+      "lines": [
+        {"who": "scout", "t": 0.8, "d": 2.6, "text": "And then... every light in the cabin went out.", "tone": "whisper", "mood": "scared"},
+        {"who": "nell", "t": 4.2, "d": 2.2, "text": "Fern. What's that behind you?", "tone": "question", "mood": "surprised"},
+        {"who": "hoot", "t": 7.4, "d": 1.4, "text": "HOOOOT.", "tone": "shout", "mood": "happy"},
+        {"who": "hoot", "t": 10.0, "d": 3.0, "text": "Sorry. Was that the scary bit? I came in too early.", "tone": "sad", "mood": "sad"}
+      ],
+      "beats": [{"t": 7.2, "who": "hoot", "do": "enter"}, {"t": 7.4, "who": "scout", "do": "jump"}, {"t": 7.5, "who": "nell", "do": "jump"}, {"t": 7.4, "who": "hoot", "do": "shake"}],
+      "sfx": [{"t": 0.3, "s": "wind"}, {"t": 7.3, "s": "sting"}, {"t": 13.4, "s": "wind"}]
+    },
+    {
+      "id": "award", "title": "And the Winner Is", "bg": "stage", "dur": 14.2,
+      "blurb": "An awards night. One nominee drove four hours to be here.",
+      "cast": [
+        {"id": "spark", "name": "Host Spark", "color": "#f5c542", "shape": "tall", "hat": "tophat", "x": 0.28},
+        {"id": "bev", "name": "Bev", "color": "#e36d6d", "shape": "blob", "hat": "none", "x": 0.7, "face": -1}
+      ],
+      "lines": [
+        {"who": "spark", "t": 0.9, "d": 2.6, "text": "And the award for Best Actor goes to...", "tone": "announce", "mood": "happy"},
+        {"who": "spark", "t": 4.4, "d": 1.2, "text": "...me!", "tone": "excited", "mood": "happy"},
+        {"who": "bev", "t": 6.6, "d": 2.6, "text": "You can't nominate yourself, Spark!", "tone": "shout", "mood": "angry"},
+        {"who": "spark", "t": 10.2, "d": 2.6, "text": "I checked. It's allowed. Goodnight!", "tone": "normal", "mood": "happy"}
+      ],
+      "beats": [{"t": 4.3, "who": "spark", "do": "spot"}, {"t": 4.4, "who": "spark", "do": "jump"}, {"t": 6.4, "who": "bev", "do": "shake"}, {"t": 13.0, "who": "spark", "do": "exit"}],
+      "sfx": [{"t": 0.3, "s": "drumroll"}, {"t": 4.4, "s": "fanfare"}, {"t": 13.0, "s": "applause"}]
+    },
+    {
+      "id": "fridge", "title": "The Office Fridge", "bg": "office", "dur": 13.8,
+      "blurb": "Someone has eaten the boss's lunch. The note said Fred.",
+      "cast": [
+        {"id": "boss", "name": "Ms Grimsby", "color": "#8e9bb0", "shape": "tall", "hat": "none", "x": 0.28},
+        {"id": "kev", "name": "Kevin", "color": "#f2c14e", "shape": "blob", "hat": "beanie", "x": 0.7, "face": -1}
+      ],
+      "lines": [
+        {"who": "boss", "t": 0.8, "d": 2.2, "text": "Kevin. Did you eat my lunch?", "tone": "question", "mood": "angry"},
+        {"who": "kev", "t": 3.8, "d": 2.2, "text": "The note on it said free.", "tone": "normal", "mood": "calm"},
+        {"who": "boss", "t": 6.8, "d": 2.6, "text": "It said FRED, Kevin. My name's on the lid.", "tone": "shout", "mood": "angry"},
+        {"who": "kev", "t": 9.8, "d": 2.4, "text": "...I'll see myself out.", "tone": "whisper", "mood": "scared"}
+      ],
+      "beats": [{"t": 6.6, "who": "boss", "do": "shake"}, {"t": 12.4, "who": "kev", "do": "exit"}],
+      "sfx": [{"t": 0.3, "s": "ring"}, {"t": 6.6, "s": "crash"}, {"t": 12.4, "s": "whoosh"}]
     }
   ]
 }

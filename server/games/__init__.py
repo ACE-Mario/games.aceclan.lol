@@ -10,6 +10,7 @@ from .board import Board
 from .bomb import Bomb
 from .canasta import Canasta
 from .context import OutOfContext
+from .court import Court
 from .cardroom import CardRoom
 from .casino_blackjack import Blackjack
 from .casino_craps import Craps
@@ -44,9 +45,15 @@ from .trivia import Trivia
 from .landlord import Landlord
 from .senseless import Senseless
 from .whoami import WhoAmI
+from .wingit import WingingIt
+from .forgery import Forgery
+from .straightface import StraightFace
+from .blendin import BlendIn
+from .inkbrawl import InkBrawl
+from .deadair import DeadAir
 
 GAMES = {g.id: g for g in (Agents(), Snakes(), Trivia(), Poker(), Canasta(), Sketch(), Board(), Tabletop(), Acedle(),
                             Punchline(), Town(), Crown(), Cryptic(), Relay(), Bomb(), WhoAmI(), Kaboom(), CaseFiles(),
                             Dice(), Bingo(), BigBoard(), Summit(), Hunted(), Spin(), LongShot(), Spotlight(), Dub(),
                             Blackjack(), Roulette(), MoneyWheel(), Baccarat(), Craps(), Holdem(), Slots(), VideoPoker(), Hangout(), HangoutBuild(),
-                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld(), OutOfContext(), Landlord(), Senseless())}
+                            Studio(), TownSquare(), AceChess(), CardRoom(), McWorld(), OutOfContext(), Landlord(), Senseless(), Court(), WingingIt(), Forgery(), BlendIn(), StraightFace(), InkBrawl(), DeadAir())}

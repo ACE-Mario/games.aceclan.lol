@@ -1,8 +1,8 @@
 // ACE Senseless hand signals: the signal wheel. Hold Q (or LB on a gamepad, or the hand button on a phone), push
 // the mouse/stick toward a group in the inner ring, keep going out to a signal in the outer ring, let go to sign it.
 // Each signal shows who on your team can get it (an eye or an ear crossed out for a teammate who can't).
-import { GESTURES, CATS, senses } from "./gestures.js";
-import { iconCanvas } from "./icons.js";
+import { GESTURES, CATS, senses } from "./gestures.js?v=20261223s";
+import { iconCanvas } from "./icons.js?v=20261223s";
 
 const R_DEAD = 34, R_CAT = 120, R_ITEM = 205;
 const ROLE_NAME = { blind: "Blind", deaf: "Deaf", mute: "Mute" };
@@ -43,7 +43,7 @@ export class Wheel {
     this.el.classList.add("on");
     if (atMouse) { this.el.style.left = atMouse.x + "px"; this.el.style.top = atMouse.y + "px"; }
     else { this.el.style.left = "50%"; this.el.style.top = "50%"; }
-    this.hoverCat(this.cat || "main", true);
+    this.hoverCat("main", true);            // always open on the everyday signals: Q then a number is the fast way
     this.onOpen();
   }
 
@@ -71,6 +71,7 @@ export class Wheel {
       b.style.setProperty("--d", (i * 18) + "ms");
       b.appendChild(iconCanvas(g.icon, 34, g.color || "#fff"));
       const l = document.createElement("span"); l.textContent = g.label; b.appendChild(l);
+      if (i < 9) { const k = document.createElement("i"); k.className = "sig-num"; k.textContent = i + 1; b.appendChild(k); }
       const miss = this.missing(g);
       if (miss.length) { b.classList.add("partial"); b.title = miss.map(m => m.text).join(", "); }
       b.addEventListener("pointerenter", () => this.hoverItem(g));
@@ -91,6 +92,20 @@ export class Wheel {
     this.who.textContent = miss.length ? miss.map(m => m.text).join(" · ") : "Your whole team gets this";
     this.who.classList.toggle("warn", !!miss.length);
     this.onHover({ item: g });
+  }
+
+  /** Number keys while the wheel is open: the Nth signal of the open group. */
+  pickIndex(n) {
+    const c = this.cats.find(x => x.id === this.cat); const g = c && c.items[n - 1];
+    if (!g) return false;
+    this.hoverItem(g); this.hide(true); return true;
+  }
+  /** Mouse wheel / bumpers while open: the next or previous group. */
+  cycle(step) {
+    const i = this.cats.findIndex(x => x.id === this.cat);
+    const c = this.cats[(i + step + this.cats.length) % this.cats.length];
+    this.hoverCat(c.id); this.vx = this.vy = 0; this.item = null;
+    this.hub.textContent = c.label; this.who.textContent = "1-" + Math.min(9, c.items.length) + " to pick"; this.who.classList.remove("warn");
   }
 
   /** Which teammates won't get this signal at all (and why). */

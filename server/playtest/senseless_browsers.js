@@ -202,16 +202,16 @@ const fail = msg => { problems.push(msg); console.log("  PROBLEM:", msg); };
         await P.keyboard.press("Digit" + (syms.indexOf(slots[i]) + 1));
         await sleep(260);
       }
-      await sleep(300);
-      x = await st(r);
+      for (let i = 0; i < 20; i++) { await sleep(150); x = await st(r); if (x.st.things[id]) break; }   // the state can take a moment
       if (!x.st.things[id]) fail(`${id}: code ${Object.values(slots).join(" ")} didn't open it`);
       if (r === "deaf" || r === "mute") await P.screenshot({ path: `${SHOTS}/kp-${id}-${r}.png` });
     } else if (verb === "set") {
       for (let i = 0; i < 30; i++) {
         x = await st(r);
         if (x.st.things[id]) break;
+        const was = (x.st.dial || {})[id];
         await P.keyboard.press("ArrowRight");
-        await sleep(320);
+        for (let k = 0; k < 10; k++) { await sleep(150); x = await st(r); if ((x.st.dial || {})[id] !== was || x.st.things[id]) break; }   // a slow page can take a moment
       }
       await sleep(600);
       x = await st(r);
@@ -229,14 +229,19 @@ const fail = msg => { problems.push(msg); console.log("  PROBLEM:", msg); };
       await walkTo(r, [c - dc, rr - dr]);
       const yaw = Math.atan2(-dc, -dr);
       await S(r, y => { window.__senseless.P.yaw = y; }, yaw);
-      await pages[r].keyboard.down("KeyW"); await sleep(900); await pages[r].keyboard.up("KeyW");
+      await pages[r].keyboard.down("KeyW"); await sleep(1500); await pages[r].keyboard.up("KeyW");
       await sleep(200);
     }
     fail(`couldn't push ${id} to ${to}`);
   }
   async function step(s) {
     if (process.env.SL_VERBOSE) console.log("   ", JSON.stringify(s));
-    if (s.together) return Promise.all(s.together.map(step));
+    if (s.together) {
+      // walk everyone to their spot first, then press at once (held buttons only last a few seconds; slow pages walk at different speeds)
+      const presses = s.together.filter(x => x.press && x.who);
+      await Promise.all(presses.map(async x => { const t = await thing(x.press); const y = await st(x.who); await walkTo(x.who, nearCell(y.st.level, y.st, t)); await face(x.who, t); }));
+      return Promise.all(s.together.map(step));
+    }
     if (s.wait) return waitThing(s.wait);
     if (s.all === "exit") {
       const x = await st("mute");

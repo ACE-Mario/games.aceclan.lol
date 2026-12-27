@@ -418,8 +418,12 @@ class LongShot(SeatedGame):
             if pid not in plan:
                 r = random.random()
                 rare = [a for a in q["answers"] if a["score"] <= 5]
-                if r < 0.1:
-                    text = random.choice(["Pass", "No idea", "Um"])
+                others = [a["show"] for o in s["quiz"] if o is not q for a in o.get("answers", [])
+                          if match(q, a["show"]) is None] if r < 0.1 else []
+                if r < 0.1 and others:                  # a miss: a real answer to a different question
+                    text = random.choice(others)
+                elif r < 0.1:
+                    text = "Pass"
                 elif r < 0.3 and rare:
                     text = random.choice(rare)["show"]
                 else:

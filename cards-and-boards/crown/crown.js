@@ -12,7 +12,7 @@
   const GEM_PATH = "M-3.2,-1.2 L-1.7,-3 L1.7,-3 L3.2,-1.2 L0,3.2 Z";
 
   let cats = [], catByKey = {}, pathFrom = [0, 12, 24], kinds = [];
-  let built = false, tokens = [], squares = [];
+  let built = false, tokens = [], squares = [], tokenNames = "";
   let shown = [], latest = null, apiRef = null;
   let lastMove = null, lastRoll = null, animating = 0, queue = Promise.resolve();
   let guess = null, guessKey = "", overlayKey = "", soundKey = "", timerEnd = 0, timerLimit = 30, timerFrame = 0;
@@ -298,6 +298,7 @@
     const cat = catByKey[q.cat] || { name: q.cat, gem: "" };
     const qKey = q.q + "|" + s.rolls + "|" + s.turn;
     if (guessKey !== qKey) { guessKey = qKey; guess = null; }
+    if (guess == null && s.myGuess != null && s.mySeat != null && !myTurn) guess = s.myGuess;   // after a reload
     const reveal = s.phase === "reveal";
     const key = qKey + (reveal ? "|r" + s.answer : "") + "|" + guess;
     if (overlayKey === key) return;
@@ -315,7 +316,7 @@
         : o === "right" ? `<p class="cq-note good">Right! ${api.esc(who)} rolls again.</p>`
         : o === "timeout" ? `<p class="cq-note bad">Out of time.${q.final ? " Knocked off the Throne!" : ""}</p>`
         : `<p class="cq-note bad">Wrong.${q.final ? " Knocked off the Throne!" : ""}</p>`;
-      if (!myTurn && guess != null) note += `<p class="cq-note small">${guess === q.right ? "You got it too: +1 play-along point." : "Your guess was wrong."}</p>`;
+      if (!myTurn && guess != null) note += `<p class="cq-note small">${guess === q.right ? (s.mySeat != null ? "You got it too: +1 play-along point." : "You got it too!") : "Your guess was wrong."}</p>`;
       const also = Object.entries(s.guesses || {}).filter(([g, c]) => c === q.right && +g !== s.mySeat).map(([g]) => api.seatName(+g));
       if (also.length) note += `<p class="cq-note small">Also right: ${also.map(api.esc).join(", ")}</p>`;
     } else {
@@ -348,7 +349,11 @@
       timerLimit = s.limit || 30;
       timerEnd = performance.now() + Math.min(timerLimit, s.remaining ?? timerLimit) * 1000;
       runTimer();
-      if (fresh) AceFX.sound("flip");
+      if (fresh) {
+        AceFX.sound("flip");
+        // Dec 27: the host names the category (or announces the Crown question) as the card turns over
+        if (window.AceTableVoice) AceTableVoice.say(q.final ? "crown-question" : q.vault ? "vault-" + q.cat : "cat-" + q.cat, { now: true });
+      }
     } else {
       stopTimer();
       const bar = $("cqTimer");
@@ -356,6 +361,8 @@
       if (soundKey !== qKey) {
         soundKey = qKey;
         AceFX.sound(s.outcome === "crown" || s.outcome === "gem" ? "win" : s.outcome === "right" ? "chime" : "buzz");
+        if (window.AceTableVoice) AceTableVoice.say(s.outcome === "crown" ? "crown-won" : s.outcome === "gem" ? "gem-won"
+          : s.outcome === "right" ? "right" : s.outcome === "timeout" ? "timeout" : q.final ? "throne-lost" : "wrong");
       }
     }
   }
@@ -431,14 +438,17 @@
     if (!built && s.kinds) build(s);
     const board = $("board");
     const n = s.seats.length;
-    if (tokens.length !== n || !s.started) {
+    const names = s.seats.map(x => x.name).join("|");       // a seat handed to someone else gets their letter
+    if (tokens.length !== n || !s.started || names !== tokenNames) {
+      tokenNames = names;
       tokens.forEach(t => t.remove());
       tokens = s.seats.map((x, i) => {
         const t = document.createElement("div");
         t.className = "cq-token";
         t.style.setProperty("--av", AceFX.color(i));
         t.innerHTML = `<span class="tk-face"></span><span class="tk-gems"></span>`;
-        t.querySelector(".tk-face").textContent = (x.name.trim()[0] || "?").toUpperCase();
+        const num = x.name.match(/(\d+)\s*$/);              // "Bot 1", "Bot 2": B1, B2, not three Bs
+        t.querySelector(".tk-face").textContent = (x.name.trim()[0] || "?").toUpperCase() + (num ? num[1] : "");
         board.appendChild(t);
         return t;
       });
@@ -470,6 +480,11 @@
 
     const myTurn = api.inGame && s.mySeat === s.turn;
     const canRoll = myTurn && s.phase === "roll";
+    if (window.AceTableVoice) {                       // Dec 27: host lines for the start, your roll and the end
+      AceTableVoice.cue("started", s.started ? "on" : "off", s.started ? "game-start" : null);
+      AceTableVoice.cue("myroll", canRoll ? "me:" + s.rolls : "-", canRoll ? "your-roll" : null);
+      AceTableVoice.cue("pick", s.phase === "pick" && myTurn ? "p:" + s.rolls : "-", s.phase === "pick" && myTurn ? "pick-category" : null);
+    }
     $("rollBtn").hidden = !api.inGame;
     $("rollBtn").disabled = !canRoll;
     $("tray").disabled = !canRoll;
@@ -515,6 +530,7 @@
     options: [
       { key: "gems", label: "To win", choices: [["6", "All 6 gems"], ["4", "Any 4 gems (quicker)"], ["3", "Any 3 gems (quick game)"]] },
       { key: "time", label: "Answer time", choices: [["30", "30 seconds to answer"], ["20", "20 seconds"], ["45", "45 seconds"], ["60", "60 seconds"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     myTurn: s => s.turn === s.mySeat && (s.phase === "roll" || s.phase === "move" || s.phase === "pick" || s.phase === "question"),
     seatTag: (i, s) => s.started && s.gems ? `${s.gems[i].length}/${s.need} gems` : "",

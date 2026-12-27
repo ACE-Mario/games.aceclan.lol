@@ -217,3 +217,8 @@ body.ss-page.ss-bonus { --board: #6b4a0c; }
   .desk-top { display: none; }
   .desk-bank { font-size: 1.25rem; }
 }
+
+/* Speed-up: the round clock in the round tag, and a warmer board while it's on */
+.ss-round .ss-soon { color: var(--gold); letter-spacing: 2px; }
+.ss-round .ss-soon:empty { display: none; }
+body.ss-page.ss-speed { --board: #5a2f1a; }

@@ -227,7 +227,7 @@ class Satisfactory:
             self._history.append([round(self._at), round(prod, 1), round(use, 1), online])
             del self._history[:-HISTORY]
         if errors and self._log:
-            self._log.info("satisfactory: %s", self._error)
+            self._log(f"satisfactory: {self._error}")     # server.py passes its plain log(msg) function
 
 
 def register(app, log=None):

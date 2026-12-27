@@ -9,6 +9,7 @@
   const FX = window.AceFX || { sound() {}, confetti() {}, soundButton() {} };
   const DD = "https://ddragon.leagueoflegends.com";
   const ROUNDS = 5;
+  const TOUCH = matchMedia("(pointer: coarse)").matches;
   FX.soundButton?.();
 
   const D = await AceDaily.day(() => AceDay.today());
@@ -53,6 +54,15 @@
       for (const [which, list] of Object.entries(turrets[side])) {
         ["outer", "inner", "inhibitor"].forEach((tier, i) =>
           out.push({ name: `${side} side's ${which} lane ${tier} turret`, at: lane(side, which, toMap(...list[i])) }));
+      }
+    }
+    // From puzzle #41: the inhibitors and the Nexus turrets too (added later, so earlier days keep their rounds).
+    if (DAY >= 41) {
+      const inhibs = { Blue: { top: [1171, 3571], mid: [3203, 3208], bot: [3452, 1236] }, Red: { top: [11261, 13676], mid: [11598, 11667], bot: [13604, 11316] } };
+      const nexusTurrets = { Blue: [[1748, 2270], [2177, 1807]], Red: [[12611, 13084], [13052, 12612]] };
+      for (const side of ["Blue", "Red"]) {
+        for (const [which, xy] of Object.entries(inhibs[side])) out.push({ name: `${side} side's ${which} lane inhibitor`, at: lane(side, which, toMap(...xy)) });
+        nexusTurrets[side].forEach((xy, i) => out.push({ name: `${side} side's ${i ? "second" : "first"} Nexus turret`, at: toMap(...xy) }));
       }
     }
     return out;
@@ -106,6 +116,7 @@
   let track = AceDay.store.get("mappin-track", "valorant");
   if (!TRACKS[track]) track = "valorant";
   const rounds = {}, loading = {};
+  if (AceDay.LOCAL) window.mappinAnswer = rounds;               // for testing on this PC
   let pin = null;                       // where you've tapped this round, before locking in
 
   const total = k => saves[k].pins.reduce((a, p) => a + p.points, 0);
@@ -201,22 +212,30 @@
 
   const pinSvg = (at, cls, r) => `<g class="${cls}" transform="translate(${at[0] * 1000} ${at[1] * 1000})"><g class="ps"><circle r="${r}" class="ring"/><circle r="${r * 0.45}" class="dot"/></g></g>`;
 
+  // A run keeps the rounds it started with: a game patch during the day (new callouts, a map in or out of
+  // the pool) mustn't move the places under pins already dropped.
+  const okRounds = r => Array.isArray(r) && r.length === ROUNDS && r.every(x => x && typeof x.place === "string" && typeof x.img === "string" && Array.isArray(x.at));
+
+  let justDone = false;                    // a run just finished this visit (the host gives a verdict)
   async function show() {
     tabs();
+    if (!rounds[track] && okRounds(saves[track].rounds)) rounds[track] = saves[track].rounds;
     if (!rounds[track]) {
       $("play").innerHTML = `<p class="muted">Loading the maps…</p>`;
       const want = track;
       let list;
       try { list = await (loading[want] ||= TRACKS[want].load().finally(() => { delete loading[want]; })); }
-      catch { if (track === want) $("play").innerHTML = `<p class="muted">Couldn't load the maps. Try again in a minute.</p>`; return; }
+      catch { if (track === want) AceDaily.failed($("play"), `Couldn't load the ${TRACKS[want].label} maps. Check your connection and try again.`); return; }
       rounds[want] = list;
+      saves[want].rounds = list;
+      persist(want);
       if (track !== want) return;                                  // switched tabs while it loaded: that tab is drawn already
-      if (AceDay.LOCAL) window.mappinAnswer = rounds;             // for testing on this PC
       tabs();
     }
     const list = rounds[track], save = saves[track];
     if (done(track)) return finish();
     const i = save.pins.length, rd = list[i];
+    if (i === 0) window.AceHost?.say(`track-${track}`);       // host introduces the run (VALORANT or League)
     $("play").innerHTML = `
       <div class="round-head"><span class="muted">Round ${i + 1} of ${list.length}</span>
         <span class="dots">${list.map((_, k) => `<i class="${k < i ? pinClass(save.pins[k].points) : k === i ? "now" : ""}"></i>`).join("")}</span>
@@ -226,7 +245,8 @@
         <div class="map" id="map"><div class="zoomer"><img alt="" draggable="false"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
         <div class="zoom" role="group" aria-label="Zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><span class="zlvl">1×</span><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="reset" aria-label="Zoom out all the way">⤢</button></div>
       </div>
-      <div class="actions"><button id="lock" class="btn primary" type="button" disabled>Lock in</button><span id="note" class="muted small" aria-live="polite">Tap the map to drop your pin. Scroll or pinch to zoom in.</span></div>`;
+      <div class="actions"><button id="lock" class="btn primary" type="button" disabled>Lock in</button><span id="note" class="muted small" aria-live="polite">${TOUCH
+        ? "Tap the map to drop your pin. Pinch or + to zoom in." : "Click the map to drop your pin. Scroll or + to zoom in."}</span></div>`;
     $("play").querySelector(".place").textContent = rd.place;
     $("play").querySelector(".mapname")?.replaceChildren(rd.map);
     const map = $("map"), img = map.querySelector("img"), svg = map.querySelector("svg");
@@ -237,11 +257,22 @@
       svg.innerHTML = pin ? pinSvg(pin, "mine", 16) : "";
       $("lock").disabled = !pin;
     };
+    // Where a spot on the map (0..1 across and down) is on the page, for the ink rings and the points label.
+    const onPage = at => { const r = svg.getBoundingClientRect(); return [r.left + at[0] * r.width, r.top + at[1] * r.height]; };
     const zoom = zoomable(map, at => {
       if (locked) return;
+      const first = !pin;
       pin = at;
       FX.sound("flick");
       drawPin();
+      window.AceScene?.ripple(map, ...onPage(at));
+      if (first) {
+        $("note").textContent = TOUCH ? "Tap again to move it, then Lock in." : "Click again to move it, then Lock in (or press Enter).";
+        // On a short screen the Lock in button can sit under the fold: bring it up, without moving the map away.
+        const play = $("play"), fits = play.offsetHeight <= innerHeight - 80;
+        if (play.querySelector(".actions").getBoundingClientRect().bottom > innerHeight)
+          (fits ? play : play.querySelector(".actions")).scrollIntoView({ block: fits ? "start" : "nearest", behavior: "smooth" });
+      }
     });
     $("play").querySelector(".zoom").addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (b) zoom[b.dataset.z](); });
     const lock = () => {
@@ -255,21 +286,38 @@
       svg.innerHTML = `<line x1="${pin[0] * 1000}" y1="${pin[1] * 1000}" x2="${rd.at[0] * 1000}" y2="${rd.at[1] * 1000}" class="gap" pathLength="100"/>
         ${pinSvg(pin, "mine", 16)}${pinSvg(rd.at, "answer", 20)}`;
       FX.sound(pts >= 700 ? "chime" : pts >= 300 ? "ding" : "buzz");
+      window.AceHost?.say(pts === 1000 ? "bullseye" : pts >= 700 ? "great" : pts >= 300 ? "ok" : "miss");
+      // The real spot answers with an ink ring, and the points float up off it.
+      const [ax, ay] = onPage(rd.at);
+      window.AceScene?.ripple(map, ax, ay);
+      const wrap = map.parentElement, wr = wrap.getBoundingClientRect(), tag = document.createElement("span");
+      tag.className = "mp-float " + pinClass(pts);
+      tag.textContent = pts ? `+${pts}` : "0";
+      tag.style.left = `${ax - wr.left}px`;
+      tag.style.top = `${ay - wr.top}px`;
+      wrap.append(tag);
+      tag.addEventListener("animationend", () => tag.remove());
       const far = away(rd, pin, rd.at);
       $("note").textContent = pts === 1000 ? `Bang on! +1000${far && far !== "spot on" ? ` (${far} off)` : ""}` : pts ? `+${pts}: ${far ? `${far} away` : `${Math.round(d * 100)}% of the map away`}` : `Too far away for points${far ? ` (${far} away)` : ""}.`;
       $("note").className = "small " + (pts >= 700 ? "good" : pts ? "" : "bad");
       if (pts >= 900) FX.confetti?.(40);
       $("lock").textContent = save.pins.length >= list.length ? "See results" : "Next";
       $("lock").disabled = false;
-      $("lock").onclick = () => { pin = null; show(); };
+      $("lock").onclick = () => { pin = null; show().then(() => inView()); };
       countUp($("total"), total(track) - pts, total(track));
-      $("play").querySelectorAll(".round-head .dots i")[i].className = pinClass(pts);
+      $("play").querySelectorAll(".round-head .dots i")[i].className = pinClass(pts) + " pop";
       tabs();
-      if (save.pins.length >= list.length) recordDay();
-      setTimeout(() => $("lock").focus({ preventScroll: true }), 50);
+      if (save.pins.length >= list.length) { recordDay(); justDone = true; }
+      setTimeout(() => $("lock")?.focus({ preventScroll: true }), 50);     // (gone if the results are already up)
     };
     $("lock").onclick = lock;
     drawPin();
+  }
+
+  // The round's panel lined up under the site bar, so the place, the map and Lock in are all on screen.
+  function inView() {
+    const r = $("play").getBoundingClientRect();
+    if (r.top < 0 || r.top > innerHeight * 0.35) $("play").scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   // Points ticking up.
@@ -357,12 +405,17 @@
         </div>
         <p id="shareNote" class="muted small" aria-live="polite"></p>
         <div id="board"></div>
-        <p class="muted small">New maps in <b>${AceDay.untilNext()}</b>.</p>
+        <p class="muted small">New maps in <b id="nextIn"></b>.</p>
         <div id="more"></div>
       </div>`;
     countUp($("endTotal"), 0, total(track));
+    // Stamp a one-word verdict on the run (the five little maps already rise in on their own).
+    const per = total(track) / list.length, endEl = $("play").querySelector(".end");
+    if (justDone) { justDone = false; window.AceHost?.say(per >= 700 ? "final-great" : per >= 400 ? "final-ok" : "final-bad"); }
+    window.AceScene?.stamp(endEl, per >= 850 ? "Sharp" : per >= 600 ? "Solid" : per >= 350 ? "Close-ish" : "Lost", per >= 850 ? "gold" : per >= 350 ? "good" : "bad");
     setTimeout(() => { const t = $("endTotal"); if (t) t.textContent = total(track); }, 700);
     AceDaily.strip($("more"), "mappin");
+    AceDaily.countdown($("nextIn"));
     $("statsBtn").onclick = () => AceDaily.showStats(STATS);
     // Clan leaderboard: VALORANT and League each have their own. Practice runs stay off it.
     if (D.practice) $("board").innerHTML = `<p class="muted small">Practice run: past puzzles don't go on the leaderboard.</p>`;
@@ -372,14 +425,11 @@
       today: [{ head: "Pins", cls: "dots", cell: r => r.detail.pins.map(pinMark).join("") }, { head: "Points", cls: "p", cell: r => r.points }],
       how: `All time adds up your ${TRACKS[track].label} points from every day.`,
     });
-    $("other")?.addEventListener("click", () => { track = other; AceDay.store.set("mappin-track", track); show(); scrollTo({ top: 0, behavior: "smooth" }); });
-    $("share").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(shareText()); $("shareNote").textContent = "Copied. Paste it in Discord."; }
-      catch { $("shareNote").textContent = shareText(); }
-    });
+    $("other")?.addEventListener("click", () => { track = other; AceDay.store.set("mappin-track", track); show().then(() => inView()); });
+    $("share").addEventListener("click", () => AceDaily.copy(shareText(), $("shareNote")));
   }
   const grade = per => per >= 900 ? "Pinpoint. You know these maps inside out." : per >= 700 ? "Sharp. Most pins right on the money."
     : per >= 500 ? "Solid. You'd find your way around." : per >= 300 ? "Getting there. A few wrong turns." : "Lost in the jungle. Tomorrow's another day.";
 
-  show();
+  show().then(() => { if (saves[track].pins.length && !done(track)) $("play").scrollIntoView({ block: "start" }); });   // back halfway through: start at the map
 })();

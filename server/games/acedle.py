@@ -56,11 +56,12 @@ class Acedle:
             return "Say hello first."
         if action == "progress":
             day = data.get("day")
-            if not isinstance(day, int) or not 0 < day < 100000:
+            if not isinstance(day, int) or isinstance(day, bool) or not 0 < day < 100000:
                 return "Bad day."
             before = dict(p["stages"])
             stages = {}
-            for st in (data.get("stages") or [])[:MAX_STAGES]:
+            raw = data.get("stages")
+            for st in (raw if isinstance(raw, list) else [])[:MAX_STAGES]:
                 if not isinstance(st, dict) or not STAGE_KEY.match(str(st.get("key", ""))):
                     continue
                 g, pts = st.get("guesses"), st.get("points")
@@ -77,7 +78,7 @@ class Acedle:
             s["day"] = max(s["day"], day)
             for key, v in stages.items():
                 if key not in before:
-                    name = str(next((x.get("name") for x in data["stages"] if isinstance(x, dict) and x.get("key") == key), key))[:24]
+                    name = str(next((x.get("name") for x in raw if isinstance(x, dict) and x.get("key") == key), key))[:24]
                     if v["solved"]:
                         self._feed(s, f"{p['name']} got {name} in {v['guesses']} (+{v['points']}).")
                     elif not v["skipped"]:

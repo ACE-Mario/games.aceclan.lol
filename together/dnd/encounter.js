@@ -283,7 +283,7 @@
       }
       else if (d.unsave) {
         const sv = ((T().state.enc || {}).saved || []).find(x => x.id === d.unsave);
-        if (sv && confirm(`Delete the saved encounter ${sv.name}?`)) { T().action("enc_del", { id: sv.id }); if (draftId === sv.id) draftId = ""; }
+        if (sv) aceAsk.yes(`Delete the saved encounter ${sv.name}?`, { ok: "Delete", danger: true }).then(y => { if (y) { T().action("enc_del", { id: sv.id }); if (draftId === sv.id) draftId = ""; } });
         return;
       }
       render();

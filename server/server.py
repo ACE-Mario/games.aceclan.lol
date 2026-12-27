@@ -7,6 +7,18 @@ Cloudflare Tunnel, which this script starts and stops by itself (see cloudflared
 Start it with "Games server.bat" in G:\\AceClan, or:
     python server.py            # server + tunnel (players can join from the internet)
     python server.py --local    # server only, for testing at http://localhost:5050
+
+How it fits together:
+  - A room is one game being played: a 4-letter code (or a game's own name, e.g. "bingo:<slug>"), the game object
+    from games/ (GAMES), its state dict and the people in it (Room below). Everything that touches rooms holds `lock`.
+  - Pages talk over Socket.IO: "create" / "join" put them in a room, "action" is a move (the game's handle() answers
+    with an error, None, or a dict of data), "live" is a quick message passed on to the others without a full update
+    (the game's relay() checks it), "call" is the Discord game picker. After any change, broadcast() sends each
+    person their own view (the game's view(); spectator_view for watchers), so each game decides what's hidden.
+  - Background loops: tick_loop (game clocks, 4 a second), empty_loop (close rooms everyone left), cleanup_loop
+    (idle rooms, stale connections), plus the admin, wallet, cinema and worlds loops.
+  - HTTP: /health, /api/live (the Watch buttons), /api/rejoin, per-game /api/<game>/list|lookup|upload|asset, the
+    casino and Jerry's PC-only admin routes, and the website's own files for local testing.
 """
 import atexit
 import json
@@ -28,6 +40,7 @@ mimetypes.add_type("application/wasm", ".wasm")     # Windows may not know it (t
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
+import admin
 import bridge
 import cinema
 import cinema_bingo
@@ -36,12 +49,15 @@ import error_report
 import local_only
 import mclink
 import mcmap
+import mcsave
 import rbxlink
 import satisfactory
 import songbank
 import wallet
+import voicebooth
 import worlds
 from games import GAMES
+from games.base import SeatedGame
 from games.dub import register_admin as dub_admin
 from games.paths import moved as moved_path
 
@@ -68,6 +84,11 @@ ROOM_EMPTY_INGAME_SECONDS = int(os.environ.get("ACE_ROOM_EMPTY_INGAME_SECONDS", 
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"         # no I or O, so codes are easy to read out
 PLAYER_ID = re.compile(r"^[A-Za-z0-9]{8,40}$")
 CALL_ID = re.compile(r"^[A-Za-z0-9_:.-]{4,100}$")  # a Discord activity instance (everyone in one voice call)
+TICK_SECONDS = 0.25                               # how often game clocks tick
+EMPTY_CHECK_SECONDS = 10                          # how often empty rooms are looked for
+IDLE_CHECK_SECONDS = 600                          # how often idle rooms and stale connections are cleared
+HIDDEN_REREAD_SECONDS = 30                        # hidden.json is read again at most this often
+JACKPOT_SEED = 2500                               # the slots jackpot when nobody has played yet (wallet.jackpot)
 
 app = Flask(__name__, static_folder=None)
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=ALLOWED_ORIGINS)
@@ -76,7 +97,10 @@ songbank.register(app, HERE)       # song.aceclan.lol's songs (/api/songs/...)
 
 
 def log(msg):
-    print(time.strftime("%H:%M:%S"), msg, flush=True)
+    """A line in the server window, and in the admin page's log."""
+    line = time.strftime("%H:%M:%S") + " " + str(msg)
+    print(line, flush=True)
+    admin.LOG_TAIL.append(line[:2000])                # the last lines, for the admin page (games.aceclan.lol/admin)
 
 
 _seen_errors = {}
@@ -101,11 +125,15 @@ error_report.register(app, log)    # /api/errors: errors from the games pages an
 discord_auth.register(app, log)    # /api/discord/token: Discord sign-in for the ACEdle and ACE Games activities
 wallet.register(app, log)          # ACE Casino play money (/api/wallet, and Jerry's /api/wallet/admin/ routes)
 dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/admin/..., this PC only)
+admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE host's control panel (/api/admin/...)
+voicebooth.register(app, log)      # games.aceclan.lol/voicebooth: the host records the games' voice lines (/api/voicebooth/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
 class Room:
+    """One open room: a game being played (or its lobby), and everyone who has been in it."""
+
     def __init__(self, code, game, options):
         self.code = code
         self.game = game
@@ -116,6 +144,7 @@ class Room:
         self.call = None           # the Discord call (activity instance) this room was made in, if any
         self.empty_since = None    # when the last person left (see empty_loop)
         self.alias = {}            # player id -> the id they had before (they came back on a new device, see reclaim)
+        self.banned = {}           # player id -> until when they can't come back in (the leader kicked them, see kick)
 
     def is_host(self, pid):
         """The leader (host) runs the room. If they have left, anyone still here can act as leader
@@ -127,9 +156,13 @@ class Room:
         return pid == self.host or not host or not host["sids"]
 
     def public_players(self):
+        """The people in the room as every page may see them (names, roles, online or away)."""
+        now = time.time()
         return [{"id": pid, "name": p["name"], "team": p.get("team"), "role": p.get("role"),
                  "online": bool(p["sids"]) or bool(p.get("bot")), "bot": bool(p.get("bot")),
-                 "spectator": bool(p.get("spectator"))}
+                 "spectator": bool(p.get("spectator")), "kicked": bool(p.get("kicked")),
+                 # how long someone has been gone (the leader's "dropped out" notice waits out a quick reload)
+                 "away": int(now - p.get("left_at", now)) if not p["sids"] and not p.get("bot") else 0}
                 for pid, p in self.players.items()]
 
 
@@ -173,7 +206,7 @@ _hidden = {"at": 0.0, "ids": set()}
 
 def hidden_games():
     """Folder names in hidden.json (Jerry's Games tab hides them), read at most every 30 seconds."""
-    if time.time() - _hidden["at"] > 30:
+    if time.time() - _hidden["at"] > HIDDEN_REREAD_SECONDS:
         _hidden["at"] = time.time()
         try:
             with open(os.path.join(SITE, "hidden.json"), encoding="utf-8") as f:
@@ -193,7 +226,7 @@ def reclaim(room, pid, name):
         return pid                                   # already a player here (a spectator pressing Play can still be them)
     want = name.casefold()
     for old, p in room.players.items():
-        if (p["name"].casefold() == want and not p["sids"] and holds_place(room, old)
+        if (p["name"].casefold() == want and not p["sids"] and holds_place(room, old) and not p.get("kicked")
                 and not (old.startswith("d") and pid.startswith("d"))):
             if room.players.get(pid, {}).get("spectator"):
                 del room.players[pid]                # they watched first on the new device: that was them
@@ -239,6 +272,7 @@ def send_call(call, force=False):
 
 
 def new_code():
+    """A free 4-letter room code (not open, and not one a game keeps for itself, like the casino tables)."""
     while True:
         code = "".join(random.choice(CODE_LETTERS) for _ in range(4))
         if code not in rooms and not any(getattr(g, "reserved", lambda c: False)(code) for g in GAMES.values()):
@@ -251,6 +285,8 @@ def restore_room(code):
     if len(rooms) >= MAX_ROOMS:
         return None
     for game in GAMES.values():
+        if game.id in admin.off_games():
+            continue                                     # switched off on the admin page
         restore = getattr(game, "restore", None)
         state = restore(code) if restore else None
         if state:
@@ -268,6 +304,7 @@ def as_dict(data):
 
 
 def clean_name(value):
+    """A player's name: one line, 20 characters at most ("Agent" if they gave none)."""
     name = re.sub(r"\s+", " ", str(value or "")).strip()[:20]
     return name or "Agent"
 
@@ -310,9 +347,16 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     already plays in the room just gets their own seat back. Joining again without spectate makes a
     spectator a normal member of the room (the "Play" button)."""
     pid = room.alias.get(pid, pid)
+    wait = room.banned.get(pid, 0) - time.time()
+    if wait > 0:
+        return f"You were removed from this room. You can come back in {max(1, round(wait / 60))} min."
+    room.banned.pop(pid, None)
     if not spectate:
         pid = reclaim(room, pid, name)
     p = room.players.get(pid)
+    if p is not None and p.pop("kicked", None):          # kicked earlier and the wait is over: back as a watcher
+        if pid not in ((room.state.get("seats") or []) if isinstance(room.state, dict) else []):
+            p.update({"role": None, "team": None})
     if p is None:
         if spectate and not can_spectate(room.game):
             return "This game can't be watched."
@@ -414,7 +458,7 @@ def tick_loop():
     times a second. A game's tick returns True when something changed and everyone needs
     a fresh view."""
     while True:
-        socketio.sleep(0.25)
+        socketio.sleep(TICK_SECONDS)
         with lock:
             now = time.time()
             for room in list(rooms.values()):
@@ -436,7 +480,7 @@ def closes_when_empty(room):
 def empty_loop():
     """Close game rooms nobody is in any more, a minute after the last person left (time to reload or reconnect)."""
     while True:
-        socketio.sleep(10)
+        socketio.sleep(EMPTY_CHECK_SECONDS)
         try:
             with lock:
                 close_empty_rooms(time.time())
@@ -460,8 +504,9 @@ def close_empty_rooms(now):
 
 
 def cleanup_loop():
+    """Every 10 minutes: close rooms nobody has touched for ROOM_IDLE_SECONDS and forget connections to closed rooms."""
     while True:
-        socketio.sleep(600)
+        socketio.sleep(IDLE_CHECK_SECONDS)
         try:
             with lock:
                 now = time.time()
@@ -480,7 +525,9 @@ def cleanup_loop():
 # ---- Socket events -------------------------------------------------------------------------
 @socketio.on("create")
 def on_create(data):
-    data = data if isinstance(data, dict) else {}
+    """A page makes a new room for a game ({playerId, game, name, options, call}) and is seated in it as leader.
+    In a Discord call there's one room per game: someone else's is joined instead."""
+    data = as_dict(data)
     pid = str(data.get("playerId", ""))
     game = GAMES.get(data.get("game"))
     if not PLAYER_ID.match(pid) or not game:
@@ -498,6 +545,9 @@ def on_create(data):
                 return {"room": same.code, "joined": True}
         if len(rooms) >= MAX_ROOMS:
             return {"error": "The server has too many rooms open right now."}
+        stop = admin.blocked(game.id)                   # the host paused new games or switched this one off
+        if stop:
+            return {"error": stop}
         options = data.get("options")
         options = options if isinstance(options, dict) else {}
         room_key = getattr(game, "room_key", None)       # a game can name its own rooms (ACE Board: the board's name)
@@ -532,7 +582,7 @@ def my_games(pid, game=None, call=None):
         real = room.alias.get(pid, pid)
         if (game and room.game.id != game) or (call and room.call != call):
             continue
-        if in_progress(room) and holds_place(room, real):
+        if in_progress(room) and holds_place(room, real) and not room.players[real].get("kicked"):
             out.append((room.touched, {"room": room.code, "game": room.game.id, "title": room.game.name,
                                        "away": not room.players[real]["sids"]}))
     return [r for _, r in sorted(out, key=lambda x: -x[0])]
@@ -565,7 +615,8 @@ def on_call(data):
 
 @socketio.on("join")
 def on_join(data):
-    data = data if isinstance(data, dict) else {}
+    """A page joins a room by code ({playerId, room, name, watch, spectate}); a saved room comes back from disk."""
+    data = as_dict(data)
     pid = str(data.get("playerId", ""))
     raw = str(data.get("room", "")).strip()
     code = raw.upper() if re.fullmatch(r"[A-Za-z]{4}", raw) else raw[:80]   # 4-letter codes, or a game's own room names
@@ -586,7 +637,9 @@ def on_join(data):
 
 @socketio.on("action")
 def on_action(data):
-    data = data if isinstance(data, dict) else {}
+    """A move or command ({type, ...}) from whoever this connection is in its room. Answers {ok}, {error} or
+    {ok, ...data}; any change goes out to everyone in the room."""
+    data = as_dict(data)
     with lock:
         where = sid_index.get(request.sid)
         room = rooms.get(where[0]) if where else None
@@ -641,6 +694,11 @@ def room_action(room, pid, data):
     if room.players[pid].get("spectator") and data.get("type") != "rename":
         return SPECTATOR_NOTE                            # spectators watch: no moves, votes, seats or leader tools
     target = room.players.get(str(data.get("player", "")))
+    if data.get("type") == "admin_kick":
+        return kick(room, pid, str(data.get("player", "")))
+    if (target and target.get("spectator") and data.get("type") in ("admin_seat", "admin_give_seat")
+            and room.is_host(pid) and (data.get("play") or data.get("type") == "admin_give_seat")):
+        return seat_spectator(room, pid, str(data.get("player", "")), data)
     if target and target.get("spectator") and data.get("type") != "rename":
         return f"{target['name']} is only watching. They can press Play to join in."
     if data.get("type") == "rename":
@@ -660,6 +718,144 @@ def room_action(room, pid, data):
             note_leader(room, f"[Admin] {room.players[pid]['name']} made {room.players[target]['name']} the leader.")
     else:
         err = room.game.handle(room, pid, str(data.get("type", "")), data)
+    return err
+
+
+KICK_SECONDS = 10 * 60          # how long someone the leader kicked has to wait before they can come back in
+
+
+def ban(room, tid):
+    """Keep someone out of the room for KICK_SECONDS, under every id they've used here (see reclaim)."""
+    until = time.time() + KICK_SECONDS
+    room.banned[tid] = until
+    for new, old in list(room.alias.items()):
+        if old == tid:
+            room.banned[new] = until
+
+
+def kick(room, pid, tid, admin=None):
+    """The leader takes someone out of the room: their page goes back to the start screen and they can't come
+    back in for KICK_SECONDS. Someone with a seat in a game that's on keeps it on paper (the game counts seats),
+    so it goes to a bot where the game has bots, or waits for the leader to give it to someone else.
+    admin: the ACE host's name when it comes from the admin page (pid is None then, and any game can do it)."""
+    game = room.game
+    target = room.players.get(tid)
+    if admin and target and (not isinstance(game, SeatedGame) or not isinstance(room.state, dict)):
+        return remove_anywhere(room, tid, admin)
+    if getattr(game, "team_kick", False) and isinstance(room.state, dict):
+        return kick_from_team(room, pid, tid)
+    if not isinstance(game, SeatedGame) or not isinstance(room.state, dict):
+        return "This game has no kick."
+    if not admin and not room.is_host(pid):
+        return "Only the leader can kick people."
+    if not target:
+        return "That player isn't in this room any more."
+    if tid == pid:
+        return "You can't kick yourself. Hand over leader first if you want to go."
+    s = room.state
+    me = admin or room.players[pid]["name"]
+    in_game = game.in_game(s)
+    seat = s["seats"].index(tid) if in_game and tid in s["seats"] else None
+    if target.get("bot"):
+        if seat is not None:
+            return "Give the bot's seat to someone instead."
+        del room.players[tid]
+        note_leader(room, f"[Admin] {me} removed {target['name']}.")
+        return None
+    send_out(room, target, "The ACE host removed you from this room." if admin
+             else "The leader removed you from this room.")
+    ban(room, tid)
+    if room.host == tid:
+        room.host = pid if pid else next((q for q, p in room.players.items() if q != tid and p["sids"]
+                                          and not p.get("bot") and not p.get("spectator")), None)
+    note_leader(room, f"[Admin] {me} kicked {target['name']} out of the room.")
+    if seat is None:
+        del room.players[tid]
+        for new, old in list(room.alias.items()):
+            if old == tid:
+                room.alias.pop(new, None)
+        return None
+    target["kicked"] = True                              # keeps the seat on paper until it's given to someone
+    if game.bots:
+        err = game.add_bot(room, s, me, {"seat": seat})
+        if not err:
+            return None
+    target["role"] = None
+    return None
+
+
+def send_out(room, target, message, notice=False):
+    """Disconnect someone from the room: each of their pages goes back to the start screen with `message` (and a
+    banner too, with notice=True). Outside players (bridge.py) just lose their place; their server notices."""
+    for sid in list(target["sids"]):
+        sid_index.pop(sid, None)
+        if bridge.is_ext(sid):
+            continue
+        socketio.emit("kicked", {"message": message}, to=sid)
+        if notice:
+            socketio.emit("ace-notice", {"text": message, "kind": "warn", "from": "ACE host"}, to=sid)
+        try:
+            leave_room(room.code, sid=sid)
+        except Exception:
+            pass
+    target["sids"] = set()
+    target["left_at"] = time.time()
+
+
+def kick_from_team(room, pid, tid):
+    """Kick in a team game with no seats (ACE Agents): they leave the room and their team; a spymaster's place
+    stays empty for the leader to fill from Leader tools."""
+    if not room.is_host(pid):
+        return "Only the leader can kick people."
+    target = room.players.get(tid)
+    if not target:
+        return "That player isn't in this room any more."
+    if tid == pid:
+        return "You can't kick yourself. Hand over leader first if you want to go."
+    send_out(room, target, "The leader removed you from this room.")
+    ban(room, tid)
+    for new, old in list(room.alias.items()):
+        if old == tid:
+            room.alias.pop(new, None)
+    del room.players[tid]
+    if room.host == tid:
+        room.host = pid
+    note_leader(room, f"[Admin] {room.players[pid]['name']} kicked {target['name']} out of the room.")
+    return None
+
+
+def remove_anywhere(room, tid, admin):
+    """The ACE host takes someone out of a room that has no seats (the Hangout, a casino table, ACE Board):
+    their page is told, and they can't come back in for KICK_SECONDS."""
+    target = room.players[tid]
+    send_out(room, target, "The ACE host removed you from this room.", notice=True)
+    room.banned[tid] = time.time() + KICK_SECONDS
+    try:
+        money = room.game.on_table(room.state) if getattr(room.game, "casino", False) else {}
+    except Exception:
+        money = {"?": 1}                                   # can't tell whose money is out: keep them, to be safe
+    if not money.get(tid) and not holds_place(room, tid):   # money on a casino table stays theirs until it's settled
+        del room.players[tid]
+    if room.host == tid:
+        room.host = next((q for q, p in room.players.items() if p["sids"] and not p.get("bot")
+                          and not p.get("spectator")), None)
+    log(f"room {room.code}: {admin} (admin page) removed {target['name']}")
+    return None
+
+
+def seat_spectator(room, pid, tid, data):
+    """The leader puts someone who is only watching (the Watch buttons) into a seat: they become a member of the
+    room first, then the game seats them as it would anyone else."""
+    target = room.players[tid]
+    if members(room) >= MAX_PLAYERS:
+        return "This room is full."
+    if target["name"] == "Spectator" and not target["sids"]:
+        return "They've stopped watching."
+    target.pop("spectator", None)
+    target.update({"role": None, "team": None})
+    err = room.game.handle(room, pid, str(data.get("type")), data)
+    if err:
+        target["spectator"] = True
     return err
 
 
@@ -687,23 +883,26 @@ def on_live(data):
             each = out.pop("_each", None) if isinstance(out, dict) else None
             if isinstance(each, dict):                   # each player their own copy (ACE Senseless: only what they can sense)
                 for q, msg in each.items():
-                    for sid in list(room.players.get(q, {}).get("sids", ())):
-                        if sid != request.sid:
-                            socketio.emit("live", msg, to=sid)
+                    _live_to(room, q, msg, skip=request.sid)
             elif isinstance(to, (list, tuple)):            # for some players only (Tabletop drags: that scene's players)
                 for q in to:
-                    for sid in list(room.players.get(q, {}).get("sids", ())):
-                        if sid != request.sid:
-                            socketio.emit("live", out, to=sid)
+                    _live_to(room, q, out, skip=request.sid)
             elif to:                                     # for one player only (ACE Hangout's voice set-up)
-                for sid in list(room.players.get(to, {}).get("sids", ())):
-                    socketio.emit("live", out, to=sid)
+                _live_to(room, to, out)
             else:
                 socketio.emit("live", out, to=room.code, skip_sid=request.sid)
 
 
+def _live_to(room, pid, msg, skip=None):
+    """A "live" message to every connection of one player (but not `skip`, the sender's own)."""
+    for sid in list(room.players.get(pid, {}).get("sids", ())):
+        if sid != skip:
+            socketio.emit("live", msg, to=sid)
+
+
 @socketio.on("disconnect")
 def on_disconnect(*_):
+    """A page closed or lost its connection: the player stays in the room (they may come back), just offline."""
     with lock:
         where = sid_index.pop(request.sid, None)
         room = rooms.get(where[0]) if where else None
@@ -719,6 +918,7 @@ def on_disconnect(*_):
 # ---- HTTP: health check and (for local testing) the website files --------------------------
 @app.after_request
 def cors(resp):
+    """Let the site's own pages (ALLOWED_ORIGINS) read /health and /api answers."""
     origin = request.headers.get("Origin")
     if origin in ALLOWED_ORIGINS and (request.path == "/health" or request.path.startswith("/api/")):
         resp.headers["Access-Control-Allow-Origin"] = origin
@@ -777,7 +977,7 @@ def casino_tables():
                 people = [p["name"] for p in room.players.values() if p["sids"]] if room else []
                 phase = room.state.get("phase", "") if room and isinstance(room.state, dict) else ""
                 out.append({"table": code, "game": game.id, "label": label, "people": people, "phase": phase})
-    return jsonify(tables=out, jackpot=wallet.jackpot(2500))
+    return jsonify(tables=out, jackpot=wallet.jackpot(JACKPOT_SEED))
 
 
 def casino_refresh(pid):
@@ -792,13 +992,14 @@ wallet.on_change(casino_refresh)
 
 
 def casino_escrow():
-    """Everyone's money out on the casino tables right now (called holding `lock`): saved with the wallets, so a
-    restart mid-hand hands it back."""
+    """Everyone's money out on the casino tables right now, {player id: {table type: amount}} (called holding
+    `lock`): saved with the wallets, so a restart mid-hand hands it back."""
     out = {}
     for room in rooms.values():
         if getattr(room.game, "casino", False):
             for pid, amount in room.game.on_table(room.state).items():
-                out[pid] = out.get(pid, 0) + amount
+                per = out.setdefault(pid, {})
+                per[room.game.id] = per.get(room.game.id, 0) + amount
     return out
 
 
@@ -812,6 +1013,9 @@ mclink.register(app, log, lock, rooms, restore_room, broadcast, socketio, GAMES[
 # The Hangout's rooms as Minecraft blocks, for ACE Link's Hangout map world: /api/mcmap/plan
 from games.mcworld import link_key as _mc_key  # noqa: E402
 mcmap.register(app, log, _mc_key)
+
+# Old Minecraft worlds from their save folders on this PC, for the browser viewer at /mcworld/ (read-only)
+mcsave.register(app, log)
 
 # Live stats from ACE's Satisfactory server (ACE Stats mod), the admin token stays on this PC: /api/satisfactory
 satisfactory.register(app, log)
@@ -943,6 +1147,8 @@ def game_asset(game_id, key):
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def site(path):
+    """The website's own files (GitHub Pages serves the real site; this is for local testing, Discord and the
+    Satisfactory addresses). Never anything under server/."""
     if request.host.split(":")[0] in SATISFACTORY_HOSTS and not path.startswith(("shared/", "satisfactory/")):
         path = "satisfactory/" + path              # those addresses are only the Satisfactory dashboard
     parts = path.split("/")
@@ -1004,6 +1210,7 @@ def close_with_us(proc):
 
 
 def start_tunnel():
+    """Start the Cloudflare Tunnel (play.aceclan.lol -> this server); it closes with this window."""
     if not os.path.exists(TUNNEL_CONFIG) or not os.path.exists(CLOUDFLARED):
         log("tunnel not started: cloudflared or cloudflared.yml is missing")
         return
@@ -1026,6 +1233,7 @@ def http_error(e):
 
 
 def _thread_crash(args):
+    """A background thread died: log it like any other server error."""
     if args.exc_value is not None and not isinstance(args.exc_value, SystemExit):
         log_error(f"thread {getattr(args.thread, 'name', '?')} crashed", args.exc_value)
 
@@ -1052,6 +1260,7 @@ if __name__ == "__main__":
     socketio.start_background_task(empty_loop)
     socketio.start_background_task(tick_loop)
     socketio.start_background_task(wallet.uptime_loop, socketio.sleep)
+    socketio.start_background_task(admin.restart_loop, socketio.sleep)   # restarts planned on the admin page
     # Send each update the moment it's ready. With Nagle's algorithm on, a move's answer waited behind the room
     # update sent just before it until the other end acknowledged that (about 40 ms on every move, more on Windows).
     import werkzeug.serving

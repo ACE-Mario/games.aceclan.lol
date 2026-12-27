@@ -8,7 +8,7 @@
 //           a named direction ("up", "down", "fwd", "back", "in", "out"), or an [x, y, z] torso-space vector.
 //   head / torso : { pitch, yaw, roll } radians added on top.   legR : { lift } radians.   trace: [x, y] for trails.
 // Timings are tuned so each signal reads in well under a second and finishes inside `dur`.
-import { HANDS, COUNT } from "./pose.js";
+import { HANDS, COUNT } from "./pose.js?v=20261223s";
 
 const S = Math.sin, PI = Math.PI;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

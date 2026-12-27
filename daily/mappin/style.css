@@ -119,3 +119,65 @@ g.mine .dot { fill: var(--dg); }
 .recap figure { background: var(--surface-2, var(--bg2)); border-radius: var(--r, 10px); }
 .recap figure.bull { border-color: var(--good, #45c58a); }
 .results li { background: var(--surface-2, var(--bg2)); }
+
+/* ==== Dec 24: on phones the recap is a list, so long names ("Red side's mid lane inhibitor turret") show in full ==== */
+@media (max-width: 480px) {
+  .recap { grid-template-columns: 1fr; gap: 6px; }
+  .recap figure { display: grid; grid-template-columns: 84px 1fr; align-items: center; }
+  .recap figcaption { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 8px 12px; font-size: .86rem; }
+  .recap figcaption span { white-space: normal; grid-column: 1; }
+  .recap figcaption small { grid-column: 1; }
+  .recap figcaption b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.3rem; }
+}
+
+/* ==== Dec 25 polish ==== */
+/* The round dots were always grey: the restyle's colour above won over the result colours. */
+.round-head .dots i.bull { background: var(--good, #45c58a); } .round-head .dots i.near { background: #7ad8a0; }
+.round-head .dots i.far { background: var(--gold); } .round-head .dots i.miss { background: #555b6a; }
+.round-head .dots i.pop { animation: mp-dot .4s var(--ease, ease) 1; }
+@keyframes mp-dot { 40% { transform: scale(1.5); } }
+/* The map fits the window, so the place you're looking for, the map and Lock in are on screen together. */
+.mapwrap { width: min(100%, 660px, max(300px, calc(100svh - 300px))); }
+.map { max-width: none; }
+.play { scroll-margin-top: 72px; }
+@media (max-width: 560px) { .play { scroll-margin-top: 60px; } }
+.actions { min-height: 46px; }
+@media (prefers-reduced-motion: reduce) { .round-head .dots i { animation: none !important; } }
+
+/* ==== Dec 27 visuals: a surveyor's table, pins that land, points that float up ==== */
+/* The map sits in a survey frame: corner brackets in the game blue and a faint coordinate grid over the picture. */
+.map::after {
+  content: ""; position: absolute; inset: 6px; pointer-events: none; z-index: 2; border-radius: 6px;
+  --c: color-mix(in srgb, var(--dg) 70%, transparent);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) top left / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) top right / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom left / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 22px 2px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 2px 22px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 10%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 10%);
+}
+/* Your pin drops in from above and lands with a little squash. */
+g.mine .dot { animation: mp-land .38s cubic-bezier(.3, 1.6, .5, 1); transform-box: fill-box; transform-origin: center bottom; }
+g.mine .ring { animation: mp-ring .4s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes mp-land { 0% { transform: translateY(-26px) scale(.7); opacity: 0; } 70% { transform: translateY(0) scale(1.15, .85); opacity: 1; } }
+@keyframes mp-ring { from { transform: scale(.2); opacity: 0; } }
+/* The line from your pin to the real spot draws itself. */
+.map line.gap { stroke-dasharray: 100; animation: mp-draw .6s ease-out both; }
+@keyframes mp-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+/* "+840" floats up off the real spot and fades. */
+.mp-float {
+  position: absolute; z-index: 6; pointer-events: none; transform: translate(-50%, -100%);
+  font: 700 1.5rem/1 var(--display); letter-spacing: 1px; color: var(--gold);
+  padding: 4px 10px; border-radius: 999px; background: rgba(10, 10, 14, .82); border: 1px solid var(--line-strong, rgba(255,255,255,.14));
+  animation: mp-float 1.6s cubic-bezier(.2, .8, .3, 1) .2s both;
+}
+.mp-float.bull { color: #3fdc8a; } .mp-float.miss { color: var(--muted); }
+@keyframes mp-float { 0% { opacity: 0; transform: translate(-50%, -60%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -120%) scale(1.05); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -260%); } }
+/* The question reads like a briefing card. */
+.ask { padding-left: 12px; border-left: 4px solid var(--dg); }
+/* Round dots: the current one breathes. */
+.round-head .dots i.now { animation: mp-now 1.6s ease-in-out infinite; }
+@keyframes mp-now { 50% { transform: scale(1.35); } }
+.end { position: relative; }
+@media (prefers-reduced-motion: reduce) { g.mine .dot, g.mine .ring, .map line.gap, .mp-float, .round-head .dots i.now { animation: none; } .mp-float { display: none; } }

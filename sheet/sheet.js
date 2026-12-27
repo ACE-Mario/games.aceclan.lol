@@ -126,6 +126,8 @@
     };
     const mine = S.chars.filter(c => c.owner === me()), others = S.chars.filter(c => c.owner !== me());
     $("mine").innerHTML = mine.map(card).join("") || `<li class="muted small">None yet.</li>`;
+    // with no character yet the big box in the middle has the same two buttons (on a phone they sat one under the other)
+    document.querySelector(".sh-sidebtns").classList.toggle("none-yet", !mine.length);
     $("others").innerHTML = others.map(card).join("") || `<li class="muted small">Nobody else yet.</li>`;
   }
 
@@ -176,7 +178,7 @@
     if (m === "level") {
       AceSheet.levelUp(box, ch, {
         roll: (expr, label) => roll(expr, label, ch.name), cancel: back,
-        done: set => { action("char_edit", { id, set }); toast(`<b>${esc(ch.name)}</b> is now level ${set.level}!`); Object.assign(ch, set); back(); },
+        done: set => { action("char_edit", { id, set }); toast(`<span class="who">${esc(ch.name)}</span> is now level ${set.level}!`); Object.assign(ch, set); back(); },
       });
       return;
     }
@@ -188,7 +190,7 @@
         chId = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % abc.length]).join("");
         action("char_add", { cid: chId, name: set.name, set });
         pending = Date.now();
-        toast(`Made <b>${esc(set.name)}</b>!`);
+        toast(`Made <span class="who">${esc(set.name)}</span>!`);
         mode = "sheet";
         freshBox().innerHTML = `<p class="muted">Making ${esc(set.name)}…</p>`;
       },
@@ -224,7 +226,7 @@
   }
 
   async function ddbImport() {
-    const u = prompt("Paste your D&D Beyond character link (the character must be set to Public on D&D Beyond).");
+    const u = await aceAsk.text("Paste your D&D Beyond character link (the character must be set to Public on D&D Beyond).", "", { ok: "Get it" });
     if (!u || !u.trim()) return;
     toast("Getting the character from D&amp;D Beyond…", 8000);
     let r;
@@ -242,7 +244,7 @@
     pending = Date.now();
     if (c.img) setTimeout(() => action("char_img", { id: chId, src: c.img }), 600);
     mode = "sheet";
-    toast(`Imported <b>${esc(c.name)}</b>. Check the Edit tab for saves and skills.`, 6000);
+    toast(`Imported <span class="who">${esc(c.name)}</span>. Check the Edit tab for saves and skills.`, 6000);
   }
 
   // ---- Rolls -------------------------------------------------------------------------------------------------------

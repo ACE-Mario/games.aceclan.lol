@@ -911,3 +911,263 @@ Window cleaner
 Ice cream man
 Santa's elf | elf
 Tooth fairy
+
+## places | Places & landmarks | #c2410c
+Eiffel Tower | eiffel
+Great Wall of China | great wall, the great wall
+Statue of Liberty
+Big Ben | elizabeth tower
+Sydney Opera House | opera house
+Uluru | ayers rock
+Great Barrier Reef | barrier reef
+Mount Everest | everest
+Grand Canyon
+Niagara Falls | niagara
+Colosseum | coliseum, the colosseum
+Leaning Tower of Pisa | tower of pisa, leaning tower
+Taj Mahal
+Pyramids of Giza | pyramids, the pyramids, great pyramid
+Stonehenge
+Machu Picchu
+Golden Gate Bridge | golden gate
+Mount Fuji | fuji
+Times Square
+Buckingham Palace
+Tower Bridge
+Hollywood Sign
+Disneyland | disney world, disneyland
+Las Vegas | vegas
+Antarctica
+The Sahara | sahara, sahara desert
+The Amazon | amazon rainforest, amazon river
+The Moon | moon
+Mars
+The North Pole | north pole
+Venice
+Paris
+London
+New York | new york city, nyc
+Tokyo
+Rome
+Hawaii
+Iceland
+Australia
+Japan
+Egypt
+Mount Rushmore | rushmore
+Christ the Redeemer
+Petra
+Angkor Wat
+Burj Khalifa
+The Louvre | louvre
+Area 51
+Loch Ness
+Bondi Beach | bondi
+Easter Island
+Atlantis
+The White House | white house
+Alcatraz
+Chernobyl
+Hogwarts
+Narnia
+Mordor
+Bikini Bottom
+Springfield
+Summoner's Rift | the rift, summoners rift
+Ascent
+The Nether | nether
+Wembley Stadium | wembley
+Central Park
+Route 66
+Silicon Valley
+The Bermuda Triangle | bermuda triangle
+Mount Kilimanjaro | kilimanjaro
+Galapagos Islands | galapagos
+The Dead Sea | dead sea
+Neuschwanstein Castle | neuschwanstein
+Edinburgh Castle
+The Arctic | arctic
+Space Station | international space station, iss
+
+## sport | Sports & games | #0891b2
+Football | soccer
+American football | gridiron
+Basketball
+Tennis
+Golf
+Cricket
+Rugby
+Baseball
+Ice hockey | hockey
+Volleyball
+Badminton
+Table tennis | ping pong
+Boxing
+Wrestling
+Swimming
+Surfing
+Skateboarding
+Snowboarding
+Skiing
+Cycling
+Marathon
+Formula 1 | f1, formula one
+Horse racing
+Darts
+Snooker
+Bowling | ten pin bowling
+Archery
+Fencing
+Gymnastics
+Karate
+Judo
+Sumo wrestling | sumo
+Rock climbing | climbing
+Sailing
+Rowing
+Diving
+Water polo
+Netball
+Aussie rules | afl, australian rules football, footy
+Lacrosse
+Curling
+Figure skating
+Dodgeball
+Paintball
+Laser tag
+Mini golf | crazy golf, putt putt
+Frisbee | ultimate frisbee
+Chess
+Poker
+Monopoly
+Scrabble
+Jenga
+Twister
+Uno
+Bingo
+Hide and seek
+Tag | tip, tiggy
+Musical chairs
+Rock paper scissors
+Tug of war
+Hopscotch
+Charades
+Esports | e sports
+Speedrunning
+The Olympics | olympics
+The World Cup | world cup
+The Super Bowl | super bowl
+Wimbledon
+Tour de France
+Parkour
+Yoga
+Weightlifting
+Arm wrestling
+Kayaking
+Fishing
+
+## minecraft | Minecraft | #5b8731
+Creeper
+Zombie
+Skeleton
+Spider
+Enderman
+Ender Dragon | the ender dragon, dragon
+Wither
+Warden
+Ghast
+Blaze
+Piglin
+Villager
+Wandering Trader
+Iron Golem
+Snow Golem
+Pillager
+Witch
+Slime
+Axolotl
+Allay
+Sniffer
+Bee
+Wolf
+Cat
+Parrot
+Panda
+Fox
+Llama
+Horse
+Pig
+Cow
+Sheep
+Chicken
+Squid
+Glow Squid
+Dolphin
+Turtle
+Frog
+Camel
+Armadillo
+Steve
+Alex
+Diamond
+Emerald
+Netherite
+Redstone
+Obsidian
+Bedrock
+Cobblestone
+TNT
+Crafting table
+Furnace
+Chest
+Bed
+Torch
+Elytra
+Trident
+Totem of Undying | totem
+Shield
+Bow
+Diamond sword
+Pickaxe | diamond pickaxe
+Fishing rod
+Minecart
+Boat
+Saddle
+Name tag
+Ender pearl
+Eye of Ender
+Nether portal
+End portal
+Beacon
+Anvil
+Enchanting table
+Jukebox
+Note block
+Piston
+Hopper
+Spawner
+Cake
+Golden apple | gapple
+Potion
+Map
+Compass
+Clock
+Bucket
+Lava
+Water
+Nether
+The End
+Stronghold
+Village
+Mineshaft
+Ancient City
+Ocean Monument
+Woodland Mansion
+Nether Fortress | fortress
+Bastion
+Pumpkin
+Melon
+Wheat
+Sugar cane
+Bamboo
+Cactus

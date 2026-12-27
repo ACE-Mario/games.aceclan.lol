@@ -10,9 +10,10 @@
   const ICONS = {
     split: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-7M12 14 6 4M12 14l6-10M4 7l2-3 3 1M20 7l-2-3-3 1"/></svg>',
     camp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20 12 5l9 15zM12 20v-6M9 20l3-6 3 6"/></svg>',
+    swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
     radio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="13" rx="2"/><path d="M9 3l3 5M12 13a2 2 0 1 0 0 .01M8 18h8"/></svg>',
   };
-  const NAMES = { split: "Split the Path", camp: "Ask the Camp", radio: "Radio a Climber" };
+  const NAMES = { split: "Split the Path", camp: "Ask the Camp", radio: "Radio a Climber", swap: "Swap the Question" };
   let send = null, state = null, api = null, deadline = 0, timer = 0, built = false;
   let radioPicking = false, radioConf = "think", qKey = "";
 
@@ -51,13 +52,20 @@
     mini.innerHTML = `<span>Q${s.rung} for <b>${money(L[s.rung - 1])}</b></span><span>Banked ${money(won)}</span><span>Safe ${money(safe)}</span>`;
   }
 
-  // Little avatars of the climbers who picked this.
+  // Little avatars of the climbers who picked this. Each avatar drops in once, when that climber picks it: the
+  // answers are redrawn on every update (every vote), and replaying the drop each time made them flicker away.
+  let pickShown = new Set(), pickQ = "";
   function pickers(s, choice) {
     const who = el("span", "pickers");
+    const qk = `${s.climb}|${s.rung}|${s.question ? s.question.q : ""}`;
+    if (qk !== pickQ) { pickQ = qk; pickShown = new Set(); }
     const list = (s.climbers || []).filter(c => c.vote === choice);
-    list.slice(0, 8).forEach((c, k) => {
+    let fresh = 0;
+    list.slice(0, 8).forEach(c => {
       const av = AceFX.avatar(c.name, c.seat);
-      av.style.setProperty("--i", k);
+      const k = c.id + ":" + choice;
+      if (pickShown.has(k)) av.style.animation = "none";
+      else { pickShown.add(k); av.style.animationDelay = (s.phase === "question" ? 0 : 400) + 70 * fresh++ + "ms"; }
       av.title = c.name;
       who.appendChild(av);
     });
@@ -90,6 +98,17 @@
       if (s.phase === "question" && s.myVote === i) b.classList.add("final", "choosing");
       if (campMe && s.poll && s.poll.mine === i) b.classList.add("guess");
       if (reveal) b.classList.add(...(i === s.right ? ["right"] : s.pick === i ? ["wrong", "mine"] : ["wrong"]));
+      // Ask the Camp's result sits on the answers themselves (a fill bar and a percentage), so the screen
+      // keeps its size: a separate chart pushed everything around and made the zoomed-to-fit show jump.
+      const pct = s.poll && s.poll.result && !gone ? s.poll.result[i] : null;
+      if (pct != null) {
+        b.style.setProperty("--share", pct / 100);
+        const bar = el("span", "bar");
+        bar.setAttribute("aria-hidden", "true");
+        if (pollDrawn === pollKey(s)) bar.style.animation = "none";
+        b.prepend(bar);
+        b.appendChild(el("small", "sm-pct", pct + "%"));
+      }
       if (!gone && ["question", "suspense", "reveal", "result"].includes(s.phase)) {
         const who = pickers(s, i);
         if (who) b.appendChild(who);
@@ -109,7 +128,10 @@
       });
       box.appendChild(b);
     });
+    if (s.poll && s.poll.result) pollDrawn = pollKey(s);
   }
+  let pollDrawn = "";
+  const pollKey = s => `${s.climb}|${s.rung}|${s.question ? s.question.q : ""}`;
 
   // ---- Team status, poll bars, radio call, end-of-climb card -----------------------------------
   function team(s) {
@@ -131,18 +153,15 @@
 
   function extra(s) {
     const box = $("extra");
-    box.innerHTML = "";
     const p = s.poll;
-    if (p && p.result && s.question) {
-      const bars = el("div", "sm-poll");
-      p.result.forEach((pct, i) => {
-        if ((s.hidden || []).includes(i)) return;
-        const c = el("div", "sm-bar");
-        c.style.setProperty("--p", pct / 100);
-        c.innerHTML = `<span class="pct">${pct}%</span><i></i><b>${LETTERS[i]}</b>`;
-        bars.appendChild(c);
-      });
-      box.appendChild(bars);
+    // Rebuilt only when something on it changes, so the poll bars don't re-grow on every update.
+    const key = JSON.stringify([s.phase, p, s.radio, s.hidden, s.kept, s.how, s.climb, radioConf, seated(s), s.question && s.question.q]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = "";
+    if (p && p.result && s.question && s.phase === "question") {
+      const top = p.result.indexOf(Math.max(...p.result));
+      box.appendChild(el("p", "sm-callout", `⛺ The Camp says ${LETTERS[top]} (${p.result[top]}%).`));
     } else if (s.phase === "poll") {
       box.appendChild(el("p", "sm-callout", seated(s) ? `The Camp is voting… ${p ? p.voted : 0} in so far.`
         : p && p.mine != null ? `Vote in: ${LETTERS[p.mine]}. Waiting for the rest of the Camp…` : "Ask the Camp! Tap the answer you think is right."));
@@ -185,7 +204,7 @@
     const me = seated(s);
     const live = me && s.phase === "question";
     const row = el("div", "lifelines");
-    ["split", "camp", "radio"].forEach(k => {
+    ["split", "camp", "radio", "swap"].forEach(k => {
       const used = s.lifelines && s.lifelines[k];
       const b = el("button", "lifeline" + (used ? " used" : "") + (live && !used ? " live" : ""));
       b.type = "button";
@@ -215,15 +234,17 @@
       pick.appendChild(base);
       box.appendChild(pick);
     }
-    if (s.phase === "question" && s.question) {
+    if (s.question) {
       const W = s.walk;
       const act = el("div", "sm-actions");
       const won = s.rung >= 2 ? s.ladder[s.rung - 2] : 0;
       const walk = el("button", "btn sm-walk" + (s.myVote === W ? " on" : " ghost"));
       walk.type = "button";
-      walk.disabled = !me;
+      walk.disabled = !me || s.phase !== "question" || (!won && s.myVote !== W);      // nothing to walk away with on Q1
+      if (s.phase !== "question") act.classList.add("held");      // keeps its space so the show doesn't jump
       walk.innerHTML = `<span></span>`;
-      walk.querySelector("span").textContent = s.myVote === W ? `Voting to walk away with ${money(won)}` : `Vote to walk away with ${money(won)}`;
+      walk.querySelector("span").textContent = !won && s.myVote !== W ? "Nothing banked to walk away with yet"
+        : s.myVote === W ? `Voting to walk away with ${money(won)}` : `Vote to walk away with ${money(won)}`;
       const who = pickers(s, W);
       if (who) walk.appendChild(who);
       walk.addEventListener("click", () => send(s.myVote === W ? "unvote" : "vote", { choice: W }));
@@ -267,7 +288,7 @@
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = "";
-    [o.climbs === "1" ? "One climb" : `${o.climbs} climbs`, o.clock === "off" ? "No clock" : "Clock on", "3 lifelines", "Whole team climbs"].forEach(t => box.appendChild(el("span", "", t)));
+    [o.climbs === "1" ? "One climb" : `${o.climbs} climbs`, o.clock === "off" ? "No clock" : "Clock on", "4 lifelines", "Whole team climbs"].forEach(t => box.appendChild(el("span", "", t)));
   }
 
   function render(s, a) {
@@ -337,6 +358,11 @@
     tickClock();
   }
 
+  // The end banner: one team climbs, so a fall back to Base Camp isn't "You win!" and nobody gets "Game over".
+  const roomBanner = AceFX.banner;
+  AceFX.banner = (title, sub, good) => roomBanner(state && state.over && (title === "You win!" || title === "Game over")
+    ? (state.banked >= 1000000 ? "Summit!" : state.banked ? "Banked!" : "The mountain wins") : title, sub, good);
+
   // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
   if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
   AceRoom.start({
@@ -360,7 +386,7 @@
       <li>Each question, tap the answer you'd go for. Everyone sees who picked what, and you can change your mind. When the whole team agrees, it locks in.</li>
       <li>Can't agree? When time runs out the most popular pick goes in (with no clock, you get 20 seconds once everyone has voted).</li>
       <li>Right: up a rung. Wrong: the team drops to its last Base Camp (1,000 at Q5, 32,000 at Q10) and the climb ends. Vote <b>Walk away</b> to keep what you've won.</li>
-      <li>Three lifelines, once each per climb, that anyone can call: <b>Split the Path</b> removes two wrong answers, <b>Ask the Camp</b> lets everyone watching vote, and <b>Radio a Climber</b> asks someone watching privately.</li>
+      <li>Four lifelines, once each per climb, that anyone can call: <b>Split the Path</b> removes two wrong answers, <b>Ask the Camp</b> lets everyone watching vote, <b>Radio a Climber</b> asks someone watching privately, and <b>Swap the Question</b> throws the question away for a fresh one just as hard (with a full clock).</li>
       <li>Your desk counts how many times you backed the right answer.</li>
     </ol>`,
     render(s, a) {

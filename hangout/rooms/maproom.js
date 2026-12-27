@@ -19,7 +19,8 @@ const W = 20, D = 18, H = 6.4;
 const TW = 6.8, TD = 5.0, TH = 0.95;            // the war table (x by z) and its height
 const MAXW = 6.1, MAXD = 4.3;                   // the most map that fits inside the table's frame
 const TOP = TH + 0.014;                         // the map's surface
-const WOOD = "#4a2e1a", WOOD_DARK = "#26160b", BRASS = "#c89b3c", INK = "#2b1a0c";
+const WOOD = "#6a4428", WOOD_DARK = "#33200f", BRASS = "#c89b3c", INK = "#2b1a0c";
+const WALL = "#33413c", PANEL = "#4a2e1a", BEAM = "#2a1a0e", IRON = "#2b2622", LEATHER = "#7a3e22", CLOTH = "#7a2630", NAVY = "#2c3e5e";
 const RISE = 2.6;
 const PIECE = 1.8;                              // landmark models are built ~0.2-0.4 m tall, then scaled up by this                               // seconds a place takes to rise out of the table
 
@@ -40,37 +41,46 @@ export default {
     const clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP + 0.001)];
 
     // ---- The hall ----------------------------------------------------------------------------------------------
+    // Dec 23 restyle (hangout/STYLE.md): chunky rounded furniture, matte paint and wood in big flat colours, plain walls,
+    // broad planks, and light from visible lamps that the engine bakes onto the room (no live lights here).
     kit.sky("#070b10", [18, 44]);
     kit.room({ w: W, d: D, h: H,
-      floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.62 }),
-      wallMaterial: new THREE.MeshStandardMaterial({ map: plaster(THREE), roughness: 0.95 }),
-      ceiling: "#0d0b0a", trim: WOOD_DARK, shine: 0.16, beams: false });
+      floorMaterial: new THREE.MeshStandardMaterial({ map: planks(THREE), roughness: 0.78, metalness: 0 }),
+      wall: WALL, ceiling: "#1a1410", trim: WOOD_DARK, shine: 0.05, beams: false });
     kit.music("trophies");
     kit.probe({ x: 0, y: 2.2, z: 2, intensity: 0.4 });
 
-    // wood panelling round the walls (the south wall has the door in it)
+    // wood panelling round the walls (the south wall has the door in it): a rounded dado and a chunky rail on top
     const DOOR_HALF = 1.6, southW = W / 2 - DOOR_HALF;
-    for (const [x, z, w, d] of [[0, -D / 2 + 0.06, W, 0.12], [-(DOOR_HALF + southW / 2), D / 2 - 0.06, southW, 0.12], [DOOR_HALF + southW / 2, D / 2 - 0.06, southW, 0.12],
-      [-W / 2 + 0.06, 0, 0.12, D], [W / 2 - 0.06, 0, 0.12, D]]) {
-      kit.box({ x, z, w, d, h: 1.15, color: "#2e1c10", shadow: false });
-      kit.box({ x, z, w: w === 0.12 ? 0.18 : w, d: d === 0.12 ? 0.18 : d, y: 1.15, h: 0.06, color: "#5c3a1e", shadow: false });
+    {
+      const parts = [];
+      for (const [x, z, w, d] of [[0, -D / 2 + 0.07, W - 0.02, 0.14], [-(DOOR_HALF + southW / 2), D / 2 - 0.07, southW, 0.14], [DOOR_HALF + southW / 2, D / 2 - 0.07, southW, 0.14],
+        [-W / 2 + 0.07, 0, 0.14, D - 0.3], [W / 2 - 0.07, 0, 0.14, D - 0.3]]) {
+        parts.push({ x, z, w, d, h: 1.15, r: 0.03, color: PANEL });
+        parts.push({ x, z, y: 1.15, w: w < 0.2 ? 0.22 : w, d: d < 0.2 ? 0.22 : d, h: 0.09, r: 0.035, color: WOOD });
+        parts.push({ x, z, w: w < 0.2 ? 0.2 : w, d: d < 0.2 ? 0.2 : d, h: 0.12, r: 0.02, color: WOOD_DARK });     // skirting
+      }
+      kit.model({ parts });
     }
-    // posts and ceiling beams
-    for (const i of [-1, 1]) {
-      for (const s of [-1, 1]) kit.box({ x: i * 6.6, z: s * (D / 2 - 0.14), w: 0.34, d: 0.26, h: H, color: WOOD_DARK });
-      kit.box({ x: i * (W / 2 - 0.14), z: 0, w: 0.26, d: 0.34, h: H, color: WOOD_DARK });
-    }
-    for (const x of [-6.6, -2.2, 2.2, 6.6]) kit.box({ x, z: 0, y: H - 0.4, w: 0.3, d: D, h: 0.34, color: "#1e1209", shadow: false });
-    for (const s of [-1, 1]) {
-      kit.box({ x: 0, z: s * (D / 2 - 0.1), y: H - 0.5, w: W, d: 0.2, h: 0.3, color: WOOD_DARK, shadow: false });
-      kit.box({ x: s * (W / 2 - 0.1), z: 0, y: H - 0.5, w: 0.2, d: D, h: 0.3, color: WOOD_DARK, shadow: false });
+    // posts and ceiling beams: big rounded timbers
+    {
+      const parts = [];
+      for (const i of [-1, 1]) {
+        for (const s of [-1, 1]) parts.push({ x: i * 6.6, z: s * (D / 2 - 0.16), w: 0.4, d: 0.32, h: H, r: 0.05, color: WOOD_DARK });
+        parts.push({ x: i * (W / 2 - 0.16), z: 0, w: 0.32, d: 0.4, h: H, r: 0.05, color: WOOD_DARK });
+      }
+      for (const x of [-6.6, -2.2, 2.2, 6.6]) parts.push({ x, z: 0, y: H - 0.44, w: 0.34, d: D - 0.1, h: 0.38, r: 0.05, color: BEAM });
+      for (const s of [-1, 1]) {
+        parts.push({ x: 0, z: s * (D / 2 - 0.12), y: H - 0.52, w: W - 0.1, d: 0.24, h: 0.32, r: 0.04, color: WOOD_DARK });
+        parts.push({ x: s * (W / 2 - 0.12), z: 0, y: H - 0.52, w: 0.24, d: D - 0.1, h: 0.32, r: 0.04, color: WOOD_DARK });
+      }
+      kit.model({ parts });
     }
 
-    // ---- Light: moonlight through the windows, a lamp over the table, wall lanterns (all steady) -------------------
-    kit.light({ type: "hemi", color: "#ffe2bd", ground: "#1c130c", intensity: mobile ? 1.6 : 1.25 });
-    kit.light({ type: "sun", color: "#b9ccff", intensity: 0.55, x: 9, y: 13, z: -3, target: [0, 0, 0], shadow: true, shadowSize: 11 });
-    kit.light({ type: "point", color: "#ffcf8a", intensity: 20, distance: 11, x: 0, y: 4.4, z: 0, important: true });
-    kit.light({ type: "point", color: "#ffb766", intensity: 6, distance: 8, x: -W / 2 + 1.2, y: 2.8, z: 0 });
+    // ---- Light: one soft fill and moonlight, the rest from lamps you can see (baked: nothing here moves or blinks) ---
+    kit.light({ type: "hemi", color: "#ffe2bd", ground: "#1c130c", intensity: mobile ? 1.5 : 1.1 });
+    kit.light({ type: "sun", color: "#b9ccff", intensity: 0.45, x: 9, y: 13, z: -3, target: [0, 0, 0], shadow: true, shadowSize: 11 });
+    kit.lamp({ color: "#ffcf8a", intensity: 20, distance: 11, x: 0, y: 4.2, z: 0 });               // the lantern ring over the table
 
     // ---- Door and arrival ---------------------------------------------------------------------------------------
     const hall = kit.engine.hasArea("hallway");
@@ -78,35 +88,38 @@ export default {
     kit.spawn({ x: 0, z: D / 2 - 2.4, facing: Math.PI });
 
     // ---- The war table -------------------------------------------------------------------------------------------
-    const wood = new THREE.MeshStandardMaterial({ map: woodGrain(THREE), roughness: 0.55, metalness: 0.04 });
-    const brass = kit.mat(BRASS, { metalness: 0.85, roughness: 0.32, flat: false });
-    kit.box({ x: 0, z: 0, y: TH - 0.1, w: TW, d: TD, h: 0.1, material: wood, solid: true });
-    kit.box({ x: 0, z: 0, y: TH - 0.22, w: TW - 0.36, d: TD - 0.36, h: 0.12, color: WOOD_DARK });
-    // heavy turned legs and a stretcher between them
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const lx = sx * (TW / 2 - 0.42), lz = sz * (TD / 2 - 0.42);
-      kit.cyl({ x: lx, z: lz, r: 0.13, rTop: 0.1, h: TH - 0.22, sides: 10, color: WOOD_DARK });
-      kit.ball({ x: lx, z: lz, y: TH * 0.45, r: 0.16, detail: 1, color: "#3a2212" });
-      kit.cyl({ x: lx, z: lz, r: 0.17, h: 0.08, sides: 10, color: "#1a0f07" });
+    const wood = kit.mat(WOOD, { flat: false, roughness: 0.72, metalness: 0 });
+    const brass = kit.mat(BRASS, { metalness: 0.45, roughness: 0.45, flat: false });
+    {
+      const parts = [
+        { w: TW, d: TD, y: TH - 0.12, h: 0.12, r: 0.05, color: WOOD },                       // the thick top
+        { w: TW - 0.4, d: TD - 0.4, y: TH - 0.3, h: 0.18, r: 0.04, color: WOOD_DARK },       // the apron under it
+      ];
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const lx = sx * (TW / 2 - 0.45), lz = sz * (TD / 2 - 0.45);
+        parts.push({ shape: "lathe", x: lx, z: lz, sides: 16, color: WOOD_DARK,
+          points: [[0, 0], [0.19, 0], [0.19, 0.08], [0.13, 0.12], [0.12, 0.3], [0.19, 0.42], [0.12, 0.54], [0.1, TH - 0.3], [0, TH - 0.3]] });
+      }
+      for (const sz of [-1, 1]) parts.push({ z: sz * (TD / 2 - 0.45), y: 0.2, w: TW - 0.9, d: 0.14, h: 0.14, r: 0.03, color: WOOD_DARK });
+      parts.push({ y: 0.2, w: 0.14, d: TD - 0.9, h: 0.14, r: 0.03, color: WOOD_DARK });
+      kit.model({ x: 0, z: 0, parts });
+      kit.block({ x: 0, z: 0, w: TW, d: TD, h: TH });
     }
-    for (const sz of [-1, 1]) kit.box({ x: 0, z: sz * (TD / 2 - 0.42), y: 0.22, w: TW - 0.84, d: 0.1, h: 0.1, color: WOOD_DARK });
-    kit.box({ x: 0, z: 0, y: 0.22, w: 0.1, d: TD - 0.84, h: 0.1, color: WOOD_DARK });
-    // a raised frame round the map, brass corners
-    const FRAME = TH + 0.045;
+    // a raised frame round the map, brass corners (rebuilt to fit the map's shape)
     const frameAt = [];
-    function frame(mw, md) {                                 // (rebuilt to fit the map's shape)
-      for (const m of frameAt) { kit.root.remove(m); m.geometry.dispose(); }
+    function frame(mw, md) {
+      for (const g of frameAt) { kit.root.remove(g); g.traverse(o => o.geometry && o.geometry.dispose()); }
       frameAt.length = 0;
-      const add = (x, z, w, d, mat, y = TH, h = 0.045) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, y + h / 2, z);
-        m.castShadow = m.receiveShadow = !mobile;
-        kit.add(m);
-        frameAt.push(m);
-      };
-      add(0, -(md / 2 + 0.07), mw + 0.28, 0.14, wood); add(0, md / 2 + 0.07, mw + 0.28, 0.14, wood);
-      add(-(mw / 2 + 0.07), 0, 0.14, md, wood); add(mw / 2 + 0.07, 0, 0.14, md, wood);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(sx * (mw / 2 + 0.07), sz * (md / 2 + 0.07), 0.17, 0.17, brass, FRAME, 0.018);
+      const parts = [
+        { z: -(md / 2 + 0.08), w: mw + 0.32, d: 0.16, h: 0.06, r: 0.025, color: WOOD },
+        { z: md / 2 + 0.08, w: mw + 0.32, d: 0.16, h: 0.06, r: 0.025, color: WOOD },
+        { x: -(mw / 2 + 0.08), w: 0.16, d: md, h: 0.06, r: 0.025, color: WOOD },
+        { x: mw / 2 + 0.08, w: 0.16, d: md, h: 0.06, r: 0.025, color: WOOD },
+      ];
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ x: sx * (mw / 2 + 0.08), z: sz * (md / 2 + 0.08), y: 0.055, w: 0.2, d: 0.2, h: 0.025, r: 0.01, color: BRASS, matOpts: { metalness: 0.45, roughness: 0.45 } });
+      const g = kit.model({ x: 0, y: TH, z: 0, parts });
+      frameAt.push(g);
+      kit.rebake();
     }
 
     // the map itself: the campaign's world picture, or a parchment card saying what's going on
@@ -201,48 +214,64 @@ export default {
       c.fillStyle = "#e6c77a"; c.font = "700 64px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
       [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["W", -1, 0]].forEach(([t, x, y]) => c.fillText(t, w / 2 + x * w * 0.455, h / 2 + y * h * 0.455));
     });
-    const rose = new THREE.Mesh(new THREE.CircleGeometry(4.4, 64), new THREE.MeshStandardMaterial({ map: roseTex, roughness: 0.5, metalness: 0.1 }));
+    const rose = new THREE.Mesh(new THREE.CircleGeometry(4.4, 64), new THREE.MeshStandardMaterial({ map: roseTex, roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
     rose.rotation.x = -Math.PI / 2;
     rose.position.y = 0.006;
     rose.receiveShadow = true;
     kit.add(rose);
 
-    // the lamp over the table: an iron ring of lanterns on chains (steady light, no flicker)
+    // the lamp over the table: a chunky iron ring of lanterns hung on chains (steady light, no flicker)
     const lampY = 4.6;
-    const iron = kit.mat("#1b130c", { metalness: 0.55, roughness: 0.5 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.045, 6, 48), iron);
+    const iron = kit.mat(IRON, { metalness: 0.3, roughness: 0.6, flat: false });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.07, 10, 48), iron);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = lampY;
     kit.add(ring);
-    const beamUnder = H - 0.4 - lampY;                       // the chains go up to the beam over the middle... the middle has none, so to the ceiling
-    for (let i = 0; i < 4; i++) {
-      const a = i / 4 * Math.PI * 2 + Math.PI / 4;
-      const from = new THREE.Vector3(Math.cos(a) * 1.35, lampY, Math.sin(a) * 1.35), to = new THREE.Vector3(0, H, 0);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, from.distanceTo(to), 4), iron);
-      chain.position.copy(from).add(to).multiplyScalar(0.5);
-      chain.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-      kit.add(chain);
+    {
+      const parts = [{ shape: "cyl", y: H - 0.16, r: 0.2, rTop: 0.14, h: 0.16, sides: 16, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 } }];
+      for (let i = 0; i < 4; i++) {
+        const a = i / 4 * Math.PI * 2 + Math.PI / 4;
+        const from = new THREE.Vector3(Math.cos(a) * 1.35, lampY, Math.sin(a) * 1.35), to = new THREE.Vector3(0, H - 0.1, 0);
+        const len = from.distanceTo(to), mid = from.clone().add(to).multiplyScalar(0.5);
+        const tilt = Math.atan2(Math.hypot(to.x - from.x, to.z - from.z), to.y - from.y);
+        // a rod from the ring up to the ceiling rose (cylinder along y, tipped towards the middle)
+        parts.push({ shape: "cyl", x: mid.x, y: mid.y - len / 2, z: mid.z, r: 0.025, h: len, sides: 6, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 },
+          rx: 0, rz: 0, _a: a, _tilt: tilt });
+      }
+      // tip each rod about its own middle: done by hand since model parts turn about their centre
+      for (const q of parts) if (q._tilt !== undefined) {
+        const dir = new THREE.Vector3(-Math.cos(q._a), 0, -Math.sin(q._a));       // towards the middle
+        const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(dir.x * Math.sin(q._tilt), Math.cos(q._tilt), dir.z * Math.sin(q._tilt))));
+        q.rx = e.x; q.ry = e.y; q.rz = e.z;
+      }
+      kit.model({ parts });
     }
-    void beamUnder;
-    kit.cyl({ x: 0, z: 0, y: H - 0.1, r: 0.14, h: 0.1, sides: 8, material: iron });
-    const lanternGlow = kit.glow("#ffd08a", 1.15);
+    const lanternGlow = kit.glow("#ffd08a", 1.1);
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
-      lantern(kit, Math.cos(a) * 1.35, lampY - 0.34, Math.sin(a) * 1.35, iron, lanternGlow);
+      lantern(kit, Math.cos(a) * 1.35, lampY - 0.42, Math.sin(a) * 1.35, lanternGlow);
     }
-    // wall lanterns
-    for (const [x, z, ry] of [[-W / 2 + 0.2, -4.2, Math.PI / 2], [-W / 2 + 0.2, 4.2, Math.PI / 2], [W / 2 - 0.2, -7.2, -Math.PI / 2], [W / 2 - 0.2, 7.2, -Math.PI / 2]]) {
+    // wall lanterns on iron brackets, each with its own (baked) warm light
+    for (const [x, z, ry] of [[-W / 2 + 0.14, -4.2, Math.PI / 2], [-W / 2 + 0.14, 4.2, Math.PI / 2], [W / 2 - 0.14, -7.2, -Math.PI / 2], [W / 2 - 0.14, 7.2, -Math.PI / 2]]) {
       const f = { x: Math.sin(ry), z: Math.cos(ry) };
-      kit.box({ x: x + f.x * 0.12, z: z + f.z * 0.12, y: 2.55, w: Math.abs(f.x) ? 0.3 : 0.05, d: Math.abs(f.z) ? 0.3 : 0.05, h: 0.05, material: iron, shadow: false });
-      lantern(kit, x + f.x * 0.3, 2.3, z + f.z * 0.3, iron, lanternGlow);
+      kit.model({ x, z, ry, parts: [
+        { y: 2.2, z: 0.03, w: 0.18, d: 0.06, h: 0.5, r: 0.02, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 } },
+        { y: 2.58, z: 0.2, w: 0.06, d: 0.36, h: 0.06, r: 0.02, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 } },
+      ] });
+      lantern(kit, x + f.x * 0.36, 2.12, z + f.z * 0.36, lanternGlow);
+      kit.lamp({ color: "#ffb766", intensity: 6, distance: 7, x: x + f.x * 0.45, y: 2.3, z: z + f.z * 0.45 });
     }
 
     // the sign and the legend board on the north wall
-    const signBack = kit.box({ x: 0, z: -D / 2 + 0.1, y: 4.55, w: 5.4, d: 0.1, h: 0.9, material: wood, shadow: false });
-    void signBack;
-    kit.text({ text: "THE MAP ROOM", x: 0, y: 5.0, z: -D / 2 + 0.16, w: 5.0, h: 0.75, px: 1024, size: 150, color: "#e9c46a" });
-    kit.box({ x: 0, z: -D / 2 + 0.1, y: 1.4, w: 4.6, d: 0.12, h: 2.75, material: wood });
-    const legend = kit.canvas({ w: 4.3, h: 2.45, px: 1200, x: 0, y: 2.77, z: -D / 2 + 0.17, draw: (c, w, h) => drawLegend(c, w, h) });
+    kit.model({ x: 0, z: -D / 2 + 0.14, parts: [
+      { y: 4.52, w: 5.5, d: 0.14, h: 0.96, r: 0.05, color: WOOD_DARK },          // the name board
+      { y: 4.58, z: 0.06, w: 5.3, d: 0.06, h: 0.84, r: 0.025, color: "#5a1f24" },
+      { y: 1.32, w: 4.8, d: 0.16, h: 2.92, r: 0.05, color: WOOD_DARK },          // the legend board's frame
+      { y: 1.24, z: 0.08, w: 5.0, d: 0.3, h: 0.1, r: 0.04, color: WOOD },        // its chalk ledge
+    ] });
+    kit.text({ text: "THE MAP ROOM", x: 0, y: 5.0, z: -D / 2 + 0.255, w: 5.0, h: 0.72, px: 1024, size: 150, color: "#e9c46a" });
+    const legend = kit.canvas({ w: 4.4, h: 2.5, px: 1200, x: 0, y: 2.78, z: -D / 2 + 0.23, draw: (c, w, h) => drawLegend(c, w, h) });
     // scroll racks either side of the board
     scrollRack(kit, -4.4, -D / 2 + 0.42, 0, wood);
     scrollRack(kit, 4.4, -D / 2 + 0.42, 0, wood);
@@ -267,10 +296,7 @@ export default {
     // south corners: barrels of rolled maps and a sea chest
     mapBarrel(kit, -W / 2 + 1.0, D / 2 - 1.0, wood);
     mapBarrel(kit, W / 2 - 1.0, D / 2 - 1.0, wood);
-    for (const x of [-3.2, 3.2]) {
-      if (EXPORT) plantShapes(kit, x, D / 2 - 0.6);
-      else kit.prop("pottedPlant", { x, z: D / 2 - 0.6, colors: { plant: "#2f5a2a" } });
-    }
+    for (const x of [-3.2, 3.2]) plant(kit, x, D / 2 - 0.6);
     kit.rug({ x: 0, z: D / 2 - 1.6, w: 2.6, d: 1.8, color: "#4a1d1d" });
 
     // Dec 9 rework: the south half of the room was bare floor. Now: flat map chests with framed maps over them either
@@ -286,7 +312,7 @@ export default {
     for (const z of [-3.0, 3.0]) windowSeat(kit, W / 2 - 0.5, z, wood);
 
     // ---- Places --------------------------------------------------------------------------------------------------
-    const placeRoot = new THREE.Group();
+    const placeRoot = unbaked(new THREE.Group());        // places rise and sink: never baked
     kit.add(placeRoot);
     const places = new Map();                // mark id -> { m, g, solid, ghost, label, kind, rise, sink }
     const M = landmarkMats(THREE, clip);
@@ -418,7 +444,7 @@ export default {
       partyFlag.add(ringM);
       partyFlag.userData.ring = ringM;
       partyFlag.visible = false;
-      kit.add(partyFlag);
+      kit.add(unbaked(partyFlag));
     }
 
     // dust puffing out round a place as it comes up through the table
@@ -435,7 +461,7 @@ export default {
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       const mat = new THREE.PointsMaterial({ map: dustTex, size: 0.09, color: "#d9c19a", transparent: true, opacity: 0.7, depthWrite: false });
       const pts = new THREE.Points(geo, mat);
-      kit.add(pts);
+      kit.add(unbaked(pts));
       dust.push({ pts, vel, t: 0 });
     }
     function dropDust(d) { kit.root.remove(d.pts); d.pts.geometry.dispose(); d.pts.material.dispose(); }
@@ -969,33 +995,40 @@ function pennantGeo(THREE) {
 
 // ---- Room props --------------------------------------------------------------------------------------------------------
 
-function lantern(kit, x, y, z, iron, glowMat) {
-  const { THREE } = kit;
-  const g = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.2), iron); frame.position.y = 0.3; g.add(frame);
-  const bottom = frame.clone(); bottom.position.y = 0.0; g.add(bottom);
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.26, 0.15), glowMat); glass.position.y = 0.15; g.add(glass);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.3, 0.02), iron); p.position.set(sx * 0.09, 0.15, sz * 0.09); g.add(p); }
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.1, 4), iron); cap.position.y = 0.36; cap.rotation.y = Math.PI / 4; g.add(cap);
-  g.position.set(x, y, z);
-  kit.add(g);
+// Not baked (it moves): kit.live(o) does this too, but kit.live is also the AceLive connection helper, so set it here.
+const unbaked = o => { o.userData.live = true; return o; };
+const MET = { metalness: 0.3, roughness: 0.6 }, BR = { metalness: 0.45, roughness: 0.45 };
+// a chunky square lantern: iron frame, warm glowing glass, a pyramid cap
+function lantern(kit, x, y, z, glowMat) {
+  const g = kit.model({ x, y, z, parts: [
+    { w: 0.26, d: 0.26, h: 0.05, r: 0.015, color: IRON, matOpts: MET },
+    { y: 0.05, w: 0.19, d: 0.19, h: 0.26, r: 0.02, color: "#ffd08a", glow: 1.1 },
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => ({ x: sx * 0.11, z: sz * 0.11, y: 0.05, w: 0.045, d: 0.045, h: 0.26, r: 0.012, color: IRON, matOpts: MET })),
+    { y: 0.31, w: 0.28, d: 0.28, h: 0.05, r: 0.015, color: IRON, matOpts: MET },
+    { shape: "cyl", y: 0.36, r: 0.16, rTop: 0.03, h: 0.12, sides: 4, ry: Math.PI / 4, color: IRON, matOpts: MET },
+    { shape: "cyl", y: 0.47, r: 0.035, h: 0.06, sides: 8, color: IRON, matOpts: MET },
+  ] });
+  void glowMat;
   return g;
 }
+// a tall pigeonhole rack full of rolled maps
 function scrollRack(kit, x, z, ry, wood) {
   const { THREE } = kit;
-  const g = new THREE.Group();
+  void wood;
   const w = 2.4, h = 2.6, d = 0.55;
-  const side = (sx) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, d), wood); m.position.set(sx * (w / 2 - 0.04), h / 2, 0); g.add(m); };
-  side(-1); side(1);
-  // top and back sit between the sides (full width they shared faces with the sides and flickered)
-  const top = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.08, d), wood); top.position.y = h - 0.04; g.add(top);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, h - 0.08, 0.04), kit.mat("#1e1209")); back.position.set(0, (h - 0.08) / 2, -d / 2 + 0.02); g.add(back);
-  // pigeonholes full of rolled maps: one instanced mesh for all of them
-  const rows = 6, cols = 7, cw = (w - 0.16) / cols, ch = (h - 0.2) / rows;
-  for (let i = 1; i < rows; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.025, d - 0.04), wood); s.position.set(0, 0.06 + i * ch, 0.01); g.add(s); }
-  const bottom = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.06, d - 0.04), wood); bottom.position.set(0, 0.03, 0.01); g.add(bottom);
-  for (let i = 1; i < cols; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.02, h - 0.2, d - 0.04), wood); s.position.set(-w / 2 + 0.08 + i * cw, (h - 0.2) / 2 + 0.06, 0.01); g.add(s); }
-  const geo = new THREE.CylinderGeometry(0.045, 0.045, d - 0.1, 8);
+  const rows = 6, cols = 7, cw = (w - 0.2) / cols, ch = (h - 0.22) / rows;
+  const parts = [
+    { x: -(w / 2 - 0.05), w: 0.1, d, h, r: 0.03, color: WOOD },
+    { x: w / 2 - 0.05, w: 0.1, d, h, r: 0.03, color: WOOD },
+    { y: h - 0.1, w: w + 0.06, d: d + 0.04, h: 0.1, r: 0.03, color: WOOD },             // a top that overhangs a little
+    { y: 0, w: w - 0.2, d: d - 0.02, h: 0.1, r: 0.02, color: WOOD },
+    { z: -d / 2 + 0.025, y: 0.1, w: w - 0.2, d: 0.03, h: h - 0.2, r: 0.01, color: BEAM },
+  ];
+  for (let i = 1; i < rows; i++) parts.push({ y: 0.1 + i * ch - 0.015, z: 0.01, w: w - 0.2, d: d - 0.06, h: 0.03, r: 0.012, color: WOOD_DARK });
+  for (let i = 1; i < cols; i++) parts.push({ x: -w / 2 + 0.1 + i * cw, z: 0.01, y: 0.1, w: 0.03, d: d - 0.06, h: h - 0.2, r: 0.012, color: WOOD_DARK });
+  kit.model({ x, z, ry, parts });
+  // rolled maps: one instanced mesh per paper colour (never baked; they're tiny)
+  const geo = kit.pk.cyl(0.05, d - 0.12, 10, 0.012);
   geo.rotateX(Math.PI / 2);
   const papers = ["#e8d9b5", "#d9c49a", "#efe3c6", "#cdb489"].map(c => kit.mat(c, { flat: false, roughness: 0.9 }));
   const per = papers.map(() => []);
@@ -1004,28 +1037,42 @@ function scrollRack(kit, x, z, ry, wood) {
   for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
     const n = 1 + Math.floor(r() * 3);
     for (let k = 0; k < n; k++) {
-      const px = -w / 2 + 0.08 + col * cw + cw / 2 + (k - (n - 1) / 2) * 0.095, py = 0.06 + row * ch + 0.06 + (k === 1 && n === 3 ? 0.075 : 0);
-      per[Math.floor(r() * papers.length)].push([px, py, 0.02 + r() * 0.06]);
+      const px = -w / 2 + 0.1 + col * cw + cw / 2 + (k - (n - 1) / 2) * 0.1, py = 0.1 + row * ch + 0.065 + (k === 1 && n === 3 ? 0.08 : 0);
+      per[Math.floor(r() * papers.length)].push([px, py, 0.02 + r() * 0.05]);
     }
   }
+  const g = new THREE.Group();
   per.forEach((list, i) => {
     if (!list.length) return;
     const inst = new THREE.InstancedMesh(geo, papers[i], list.length);
     const m4 = new THREE.Matrix4();
     list.forEach(([px, py, pz], k) => { m4.makeTranslation(px, py, pz); inst.setMatrixAt(k, m4); });
+    inst.receiveShadow = true;
     g.add(inst);
   });
   g.position.set(x, 0, z);
   g.rotation.y = ry;
-  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
   kit.add(g);
   kit.block({ x, z, w, d, h, ry });
 }
+// a writing desk with a half-drawn map, an inkpot, a quill, a little desk lamp and a stool
 function desk(kit, x, z, wood) {
   const { THREE } = kit;
-  kit.box({ x, z, y: 0.74, w: 1.0, d: 1.9, h: 0.06, material: wood, solid: true });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.box({ x: x + sx * 0.42, z: z + sz * 0.85, w: 0.07, d: 0.07, h: 0.74, color: "#26160b" });
-  // a half-drawn map, an inkpot and a quill
+  void wood;
+  const parts = [
+    { y: 0.72, w: 1.1, d: 2.0, h: 0.08, r: 0.03, color: WOOD },
+    { y: 0.56, x: 0.05, w: 0.95, d: 1.8, h: 0.16, r: 0.02, color: WOOD_DARK },
+  ];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ x: sx * 0.44, z: sz * 0.86, w: 0.1, d: 0.1, h: 0.72, r: 0.025, color: WOOD_DARK });
+  // inkpot, inkwell tray, the lamp (foot, stem, shade)
+  parts.push({ shape: "lathe", x: -0.2, z: -0.6, y: 0.8, sides: 14, color: "#1c1c22", points: [[0, 0], [0.055, 0], [0.06, 0.04], [0.03, 0.07], [0.025, 0.09], [0, 0.09]] });
+  parts.push({ shape: "cyl", x: -0.2, z: 0.75, y: 0.8, r: 0.09, h: 0.03, sides: 16, color: BRASS, matOpts: BR });
+  parts.push({ shape: "cyl", x: -0.2, z: 0.75, y: 0.83, r: 0.018, h: 0.36, sides: 8, color: BRASS, matOpts: BR });
+  parts.push({ shape: "cyl", x: -0.2, z: 0.75, y: 1.12, r: 0.16, rTop: 0.08, h: 0.14, sides: 16, color: "#3a6a4a" });
+  parts.push({ shape: "ball", x: -0.2, z: 0.75, y: 1.12, r: 0.045, sides: 10, color: "#ffe0a0", glow: 1.1 });
+  kit.model({ x, z, parts });
+  kit.block({ x, z, w: 1.1, d: 2.0, h: 0.8 });
+  kit.lamp({ color: "#ffd9a0", intensity: 3, distance: 5, x: x - 0.2, y: 1.05, z: z + 0.75 });
   const tex = canvasTex(THREE, 512, 360, (c, w, h) => {
     c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h); parchment(c, w, h);
     c.strokeStyle = "rgba(60,35,15,.75)"; c.lineWidth = 3;
@@ -1034,21 +1081,26 @@ function desk(kit, x, z, wood) {
     compassRose(c, 420, 280, 40, "rgba(90,55,25,.7)");
   });
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.86), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-  paper.rotation.x = -Math.PI / 2; paper.rotation.z = Math.PI / 2 + 0.08; paper.position.set(x, 0.802, z + 0.1);
+  paper.rotation.x = -Math.PI / 2; paper.rotation.z = Math.PI / 2 + 0.08; paper.position.set(x, 0.803, z + 0.05);
   kit.add(paper);
-  kit.cyl({ x: x - 0.2, z: z - 0.6, y: 0.8, r: 0.045, rTop: 0.035, h: 0.07, sides: 10, color: "#151515", matOpts: { roughness: 0.3 } });
-  const quill = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.3, 4), kit.mat("#f2ede0"));
-  quill.position.set(x - 0.2, 0.93, z - 0.58); quill.rotation.z = 0.35;
+  const quill = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.3, 6), kit.mat("#f2ede0", { flat: false }));
+  quill.position.set(x - 0.2, 0.95, z - 0.58); quill.rotation.z = 0.35;
   kit.add(quill);
-  kit.cyl({ x: x + 0.15, z: z - 0.62, y: 0.8, r: 0.06, h: 0.03, sides: 12, color: BRASS, matOpts: { metalness: 0.8, roughness: 0.3 } });
-  // a stool
-  kit.cyl({ x: x + 0.8, z, r: 0.2, h: 0.48, sides: 10, color: "#3a2212" });
+  // a round stool
+  kit.model({ x: x + 0.85, z, parts: [
+    { shape: "cyl", r: 0.2, rTop: 0.17, h: 0.42, sides: 14, color: WOOD_DARK },
+    { shape: "lathe", y: 0.42, sides: 18, color: LEATHER, points: [[0, 0], [0.23, 0], [0.24, 0.04], [0.2, 0.08], [0, 0.09]] },
+  ] });
 }
+// a globe on an iron stand that turns slowly (so it's a live, unbaked mesh)
 function globe(kit, x, z, iron) {
   const { THREE } = kit;
-  kit.cyl({ x, z, r: 0.3, rTop: 0.06, h: 0.7, sides: 8, material: iron });
+  void iron;
+  kit.model({ x, z, parts: [
+    { shape: "lathe", sides: 16, color: WOOD_DARK, points: [[0, 0], [0.34, 0], [0.34, 0.06], [0.2, 0.1], [0.08, 0.2], [0.06, 0.6], [0.1, 0.66], [0, 0.68]] },
+  ] });
   const tex = canvasTex(THREE, 1024, 512, (c, w, h) => {
-    c.fillStyle = "#2f5c78"; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#3a6a86"; c.fillRect(0, 0, w, h);
     let s = 3;
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let k = 0; k < 9; k++) {                              // made-up continents
@@ -1058,16 +1110,13 @@ function globe(kit, x, z, iron) {
       for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, rr = rad * (0.6 + r() * 0.5); c.lineTo(cx + Math.cos(a) * rr * 1.4, cy + Math.sin(a) * rr * 0.8); }
       c.fill();
     }
-    c.strokeStyle = "rgba(230,210,160,.35)"; c.lineWidth = 2;
-    for (let i = 1; i < 8; i++) { c.beginPath(); c.moveTo(0, i * h / 8); c.lineTo(w, i * h / 8); c.stroke(); }
-    for (let i = 0; i < 16; i++) { c.beginPath(); c.moveTo(i * w / 16, 0); c.lineTo(i * w / 16, h); c.stroke(); }
   });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 20), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 20), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0 }));
   ball.position.set(x, 1.12, z);
   ball.rotation.z = 0.4;
   ball.castShadow = true;
-  kit.add(ball);
-  const meridian = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.015, 6, 48), kit.mat(BRASS, { metalness: 0.85, roughness: 0.3, flat: false }));
+  kit.add(unbaked(ball));
+  const meridian = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.03, 8, 48), kit.mat(BRASS, { ...BR, flat: false }));
   meridian.position.copy(ball.position);
   meridian.rotation.z = 0.4;
   kit.add(meridian);
@@ -1075,42 +1124,54 @@ function globe(kit, x, z, iron) {
   const UP = new THREE.Vector3(0, 1, 0);
   kit.onFrame(dt => { ball.rotateOnAxis(UP, dt * 0.08); });
 }
+// a tall arched window onto a moonlit night: chunky frame, glazing bars and a deep sill
 function arch(kit, x, z, nightTex, wood, left) {
   const { THREE } = kit;
+  void wood; void left;
   const w = 1.7, h = 3.4, y = 1.35;
-  const win = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: nightTex, toneMapped: false }));
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: nightTex, toneMapped: false, color: "#c8d0e0" }));
   win.position.set(x - 0.02, y + h / 2, z);
   win.rotation.y = -Math.PI / 2;
   kit.add(win);
-  // frame and glazing bars
-  const bar = (bw, bh, by, bz) => kit.box({ x: x - 0.06, z: z + bz, y: by, w: 0.08, d: bw, h: bh, material: wood, shadow: false });
-  bar(w + 0.2, 0.14, y - 0.14, 0); bar(w + 0.2, 0.14, y + h, 0);
-  bar(0.12, h, y, -w / 2 - 0.04); bar(0.12, h, y, w / 2 + 0.04);
-  bar(0.05, h, y, 0);
-  for (let i = 1; i < 4; i++) bar(w, 0.04, y + i * h / 4, 0);
-  kit.box({ x: x - 0.2, z, y: y - 0.2, w: 0.35, d: w + 0.3, h: 0.08, material: wood });         // the sill
-  void left;
+  const parts = [
+    { y: y - 0.16, w: 0.16, d: w + 0.3, h: 0.16, r: 0.04, color: WOOD },
+    { y: y + h, w: 0.16, d: w + 0.3, h: 0.18, r: 0.04, color: WOOD },
+    { z: -w / 2 - 0.07, y: y - 0.02, w: 0.16, d: 0.16, h: h + 0.04, r: 0.04, color: WOOD },
+    { z: w / 2 + 0.07, y: y - 0.02, w: 0.16, d: 0.16, h: h + 0.04, r: 0.04, color: WOOD },
+    { y, w: 0.06, d: 0.06, h, r: 0.02, color: WOOD_DARK, x: 0.02 },
+  ];
+  for (let i = 1; i < 4; i++) parts.push({ x: 0.02, y: y + i * h / 4 - 0.025, w: 0.06, d: w, h: 0.05, r: 0.02, color: WOOD_DARK });
+  kit.model({ x: x - 0.08, z, parts });
 }
+// a hanging cloth banner with a brass medallion, on a rounded pole
 function banner(kit, x, z, color) {
-  kit.box({ x: x - 0.03, z, y: 4.6, w: 0.05, d: 1.2, h: 0.05, color: "#1b130c", shadow: false });
-  kit.box({ x, z, y: 2.4, w: 0.02, d: 1.0, h: 2.2, color, shadow: false });
-  kit.box({ x: x - 0.005, z, y: 3.5, w: 0.02, d: 0.42, h: 0.42, color: BRASS, matOpts: { metalness: 0.7, roughness: 0.35 }, shadow: false });
+  kit.model({ x, z, parts: [
+    { shape: "cyl", x: -0.04, y: 3.9, r: 0.04, h: 1.3, sides: 10, rx: Math.PI / 2, color: WOOD_DARK },
+    { y: 2.3, w: 0.04, d: 1.0, h: 2.2, r: 0.015, color },
+    { shape: "cyl", x: -0.03, y: 3.45, z: 0, r: 0.2, h: 0.04, sides: 20, rz: Math.PI / 2, color: BRASS, matOpts: BR },
+  ] });
 }
-// ---- Dec 9 set dressing ---------------------------------------------------------------------------------------------------
+// ---- Dec 9 set dressing (Dec 23: chunky versions) -----------------------------------------------------------------------
 // a wide, low chest of shallow drawers for flat maps
 function mapChest(kit, x, z, wood, brass) {
-  kit.box({ x, z, w: 2.6, d: 0.85, h: 1.0, material: wood, solid: true });
-  kit.box({ x, z, y: 1.0, w: 2.7, d: 0.92, h: 0.05, color: WOOD_DARK });
-  for (let r = 0; r < 4; r++) for (const dx of [-0.65, 0.65]) {
+  void wood; void brass;
+  const parts = [
+    { w: 2.6, d: 0.85, h: 0.08, r: 0.02, color: WOOD_DARK },
+    { y: 0.06, w: 2.55, d: 0.8, h: 0.94, r: 0.03, color: WOOD },
+    { y: 1.0, w: 2.72, d: 0.94, h: 0.07, r: 0.03, color: WOOD_DARK },
+  ];
+  for (let r = 0; r < 4; r++) for (const dx of [-0.64, 0.64]) {
     const y = 0.12 + r * 0.22;
-    kit.box({ x: x + dx, z: z - 0.43, y, w: 1.2, d: 0.02, h: 0.19, color: "#3a2414", shadow: false });
-    kit.box({ x: x + dx, z: z - 0.45, y: y + 0.08, w: 0.22, d: 0.02, h: 0.03, material: brass, shadow: false });
+    parts.push({ x: dx, z: -0.41, y, w: 1.18, d: 0.04, h: 0.19, r: 0.015, color: "#7a5030" });
+    parts.push({ x: dx, z: -0.44, y: y + 0.075, w: 0.24, d: 0.04, h: 0.04, r: 0.015, color: BRASS, matOpts: BR });
   }
+  kit.model({ x, z, parts, block: { w: 2.72, d: 0.94, h: 1.07 } });
 }
 // a hand-drawn chart in a frame on the wall (made up coasts, nothing real)
 function framedMap(kit, x, z, seed, wood) {
-  kit.box({ x, z: z + 0.04, y: 1.65, w: 2.0, d: 0.06, h: 1.45, material: wood, shadow: false });
-  kit.canvas({ w: 1.8, h: 1.25, x, y: 2.375, z: z - 0.0, ry: Math.PI, px: 540, lit: true, draw(c, w, h) {
+  void wood;
+  kit.model({ x, z: z + 0.04, parts: [{ y: 1.62, w: 2.06, d: 0.08, h: 1.5, r: 0.03, color: WOOD_DARK }] });
+  kit.canvas({ w: 1.8, h: 1.25, x, y: 2.37, z: z - 0.005, ry: Math.PI, px: 540, lit: true, draw(c, w, h) {
     c.fillStyle = "#e3cfa2"; c.fillRect(0, 0, w, h);
     parchment(c, w, h);
     let r = seed > 0 ? 7 : 3;
@@ -1126,27 +1187,38 @@ function framedMap(kit, x, z, seed, wood) {
     c.strokeStyle = "rgba(90,54,24,.5)"; c.setLineDash([8, 8]); c.lineWidth = 2;
     c.beginPath(); c.moveTo(w * 0.1, h * 0.85); c.bezierCurveTo(w * 0.4, h * 0.5, w * 0.6, h * 0.9, w * 0.9, h * 0.2); c.stroke(); c.setLineDash([]);
     compassRose(c, w * 0.86, h * 0.78, 48, "rgba(90,55,25,.7)");
-    c.strokeStyle = "#5a3618"; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
   } });
 }
-// a model sailing ship on top of a map chest
+// a model sailing ship on a stand, on top of a map chest
 function shipModel(kit, x, z, y) {
-  const hull = kit.mat("#5a361c"), sail = kit.mat("#efe3c8", { flat: false }), dark = kit.mat("#1b130c");
-  kit.box({ x, z, y, w: 0.3, d: 0.25, h: 0.04, material: dark });
-  kit.box({ x, z, y: y + 0.04, w: 0.9, d: 0.22, h: 0.16, material: hull });
-  kit.box({ x: x + 0.38, z, y: y + 0.1, w: 0.18, d: 0.18, h: 0.14, material: hull });
-  for (const [dx, hgt] of [[-0.22, 0.62], [0.08, 0.78]]) {
-    kit.box({ x: x + dx, z, y: y + 0.2, w: 0.02, d: 0.02, h: hgt, material: dark, shadow: false });
-    kit.box({ x: x + dx, z: z + 0.012, y: y + 0.32, w: 0.3, d: 0.01, h: hgt * 0.55, material: sail, shadow: false });
-  }
+  const HULL = "#6a3e1e", SAIL = "#efe3c8";
+  kit.model({ x, z, y, parts: [
+    { w: 0.34, d: 0.24, h: 0.04, r: 0.012, color: WOOD_DARK },
+    { shape: "cyl", y: 0.04, r: 0.02, h: 0.06, sides: 8, color: BRASS, matOpts: BR },
+    { y: 0.1, w: 0.86, d: 0.24, h: 0.15, r: 0.06, color: HULL },
+    { y: 0.08, w: 0.6, d: 0.16, h: 0.06, r: 0.03, color: HULL },
+    { x: 0.36, y: 0.22, w: 0.2, d: 0.22, h: 0.12, r: 0.03, color: HULL },
+    { shape: "cyl", x: -0.18, y: 0.25, r: 0.014, h: 0.6, sides: 6, color: WOOD_DARK },
+    { shape: "cyl", x: 0.1, y: 0.25, r: 0.016, h: 0.74, sides: 6, color: WOOD_DARK },
+    { x: -0.18, z: 0.02, y: 0.38, w: 0.3, d: 0.02, h: 0.36, r: 0.008, color: SAIL },
+    { x: 0.1, z: 0.02, y: 0.4, w: 0.34, d: 0.02, h: 0.46, r: 0.008, color: SAIL },
+    { x: -0.5, y: 0.2, w: 0.2, d: 0.02, h: 0.02, r: 0.008, color: WOOD_DARK, rz: 0.2 },
+  ] });
 }
 // a round chart table with a half-plotted route, dividers, a brass compass and two stools
 function chartTable(kit, x, z, wood, brass, iron) {
-  kit.rug({ x, z, w: 3.2, d: 3.2, color: "#2e3a2a" });
-  kit.cyl({ x, z, r: 0.18, rTop: 0.12, h: 0.85, sides: 10, material: wood });
-  kit.cyl({ x, z, r: 0.5, h: 0.06, sides: 12, material: wood, solid: true });
-  kit.cyl({ x, z, y: 0.85, r: 0.85, h: 0.07, sides: 24, material: wood });
-  kit.canvas({ w: 1.3, h: 0.9, x, y: 0.925, z, rx: -Math.PI / 2, rz: 0.3, px: 400, lit: true, draw(c, w, h) {
+  void wood; void brass; void iron;
+  kit.rug({ x, z, w: 3.2, d: 3.2, color: "#2e4a3a" });
+  kit.model({ x, z, parts: [
+    { shape: "lathe", sides: 20, color: WOOD_DARK, points: [[0, 0], [0.52, 0], [0.52, 0.07], [0.3, 0.12], [0.15, 0.2], [0.11, 0.7], [0.16, 0.82], [0, 0.82]] },
+    { shape: "lathe", y: 0.82, sides: 32, color: WOOD, points: [[0, 0], [0.82, 0], [0.88, 0.03], [0.88, 0.07], [0.84, 0.1], [0, 0.1]] },
+    { shape: "cyl", x: 0.45, z: -0.3, y: 0.92, r: 0.11, h: 0.04, sides: 18, color: BRASS, matOpts: BR },          // compass
+    { x: -0.3, z: 0.35, y: 0.92, w: 0.5, d: 0.05, h: 0.015, r: 0.006, ry: 0.5, color: BRASS, matOpts: BR },       // ruler
+    { x: 0.1, z: 0.15, y: 0.92, w: 0.025, d: 0.25, h: 0.015, r: 0.006, ry: 0.3, color: IRON, matOpts: MET },      // dividers
+    { x: 0.16, z: 0.15, y: 0.92, w: 0.025, d: 0.25, h: 0.015, r: 0.006, ry: -0.2, color: IRON, matOpts: MET },
+  ] });
+  kit.block({ x, z, w: 1.0, d: 1.0, h: 0.92 });
+  kit.canvas({ w: 1.25, h: 0.86, x, y: 0.922, z, rx: -Math.PI / 2, rz: 0.3, px: 400, lit: true, draw(c, w, h) {
     c.fillStyle = "#e3cfa2"; c.fillRect(0, 0, w, h);
     parchment(c, w, h);
     c.strokeStyle = "rgba(90,54,24,.7)"; c.lineWidth = 3;
@@ -1154,43 +1226,66 @@ function chartTable(kit, x, z, wood, brass, iron) {
     c.fillStyle = "#8a1f1f"; c.beginPath(); c.arc(w - 30, h * 0.3, 8, 0, 7); c.fill();
     compassRose(c, 70, 70, 42, "rgba(90,55,25,.6)");
   } });
-  kit.cyl({ x: x + 0.45, z: z - 0.3, y: 0.92, r: 0.11, h: 0.04, sides: 16, material: brass, shadow: false });     // compass
-  kit.box({ x: x - 0.3, z: z + 0.35, y: 0.925, w: 0.5, d: 0.04, h: 0.01, material: brass, shadow: false, ry: 0.5 });   // ruler
-  kit.box({ x: x + 0.1, z: z + 0.15, y: 0.93, w: 0.02, d: 0.25, h: 0.01, material: iron, shadow: false, ry: 0.3 });    // dividers
-  kit.box({ x: x + 0.16, z: z + 0.15, y: 0.93, w: 0.02, d: 0.25, h: 0.01, material: iron, shadow: false, ry: -0.2 });
   for (const [dx, dz] of [[1.15, 0.4], [-0.6, 1.05]]) {
-    kit.cyl({ x: x + dx, z: z + dz, r: 0.2, h: 0.55, sides: 10, material: wood });
-    kit.cyl({ x: x + dx, z: z + dz, y: 0.55, r: 0.22, h: 0.06, sides: 12, color: "#5b2a1a" });
+    kit.model({ x: x + dx, z: z + dz, parts: [
+      { shape: "cyl", r: 0.21, rTop: 0.18, h: 0.52, sides: 14, color: WOOD_DARK },
+      { shape: "lathe", y: 0.52, sides: 18, color: CLOTH, points: [[0, 0], [0.24, 0], [0.25, 0.04], [0.21, 0.08], [0, 0.09]] },
+    ] });
     kit.seat({ x: x + dx, z: z + dz, h: 0.6, facing: Math.atan2(-dx, -dz), label: "Sit at the chart table" });
   }
+}
+// a chunky leather sofa, facing -x when ry = -PI/2 (made along x: seat 2.4 m wide)
+function sofaParts(w, color, wood) {
+  const d = 1.0;
+  return [
+    { w, d, h: 0.12, r: 0.03, color: wood, y: 0.02 },                                            // plinth
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => ({ shape: "cyl", x: sx * (w / 2 - 0.12), z: sz * (d / 2 - 0.12), r: 0.05, rTop: 0.04, h: 0.04, sides: 10, color: wood })),
+    { y: 0.14, w: w - 0.04, d: d - 0.04, h: 0.2, r: 0.06, color },                                // base
+    ...(w > 1.4 ? [-1, 1].map(s => ({ x: s * (w / 4 - 0.1), y: 0.32, z: 0.06, w: w / 2 - 0.26, d: d - 0.28, h: 0.16, r: 0.07, color })) // two seat cushions
+      : [{ y: 0.32, z: 0.06, w: w - 0.42, d: d - 0.28, h: 0.16, r: 0.07, color }]),
+    { y: 0.3, z: -(d / 2 - 0.13), w: w - 0.04, d: 0.26, h: 0.62, r: 0.09, color },               // back
+    { x: -(w / 2 - 0.11), y: 0.3, w: 0.22, d, h: 0.38, r: 0.09, color },                          // arms
+    { x: w / 2 - 0.11, y: 0.3, w: 0.22, d, h: 0.38, r: 0.09, color },
+  ];
 }
 // a leather sofa and an armchair round a travel trunk, with a floor lamp
 function sofaCorner(kit, x, z) {
   kit.rug({ x, z, w: 4.0, d: 3.2, color: "#4a2418" });
   kit.rug({ x, z, w: 3.7, d: 2.9, y: 0.004, color: "#6a3a22" });
-  kit.prop("loungeSofa", { x: x + 1.2, z, ry: -Math.PI / 2, colors: { carpet: "#5a3018", wood: "#26160b" }, block: { w: 1.0, d: 2.4, h: 0.9 } });
+  kit.model({ x: x + 1.2, z, ry: -Math.PI / 2, parts: sofaParts(2.4, LEATHER, WOOD_DARK), block: { w: 1.0, d: 2.4, h: 0.9 } });
   for (const dz of [-0.55, 0.55]) kit.seat({ x: x + 1.05, z: z + dz, h: 0.47, facing: -Math.PI / 2, label: "Sit on the sofa" });
-  kit.prop("loungeChairRelax", { x: x - 1.2, z: z - 0.6, ry: Math.PI / 2 + 0.4, colors: { carpet: "#5a3018", wood: "#26160b" }, block: { w: 1.0, d: 1.0, h: 0.9 } });
+  kit.model({ x: x - 1.2, z: z - 0.6, ry: Math.PI / 2 + 0.4, parts: sofaParts(1.05, LEATHER, WOOD_DARK), block: { w: 1.0, d: 1.0, h: 0.9 } });
   kit.seat({ x: x - 1.15, z: z - 0.55, h: 0.45, facing: Math.PI / 2 + 0.4, label: "Sit in the armchair" });
-  // the trunk as a coffee table
-  kit.box({ x, z, w: 1.1, d: 0.7, h: 0.48, color: "#4a2c18", solid: true });
-  for (const dx of [-0.38, 0.38]) kit.box({ x: x + dx, z, w: 0.06, d: 0.72, h: 0.5, color: "#1b130c", shadow: false });
-  kit.box({ x: x - 0.1, z: z + 0.05, y: 0.48, w: 0.3, d: 0.22, h: 0.05, color: "#1f3a5e", shadow: false, ry: 0.3 });
-  if (EXPORT) lampShapes(kit, x + 1.5, z + 1.4);
-  else kit.prop("lampRoundFloor", { x: x + 1.5, z: z + 1.4, colors: { metal: "#1b130c" }, block: { w: 0.5, d: 0.5, h: 2 } });
+  // the travel trunk as a coffee table, with a blue book on it
+  kit.model({ x, z, parts: [
+    { w: 1.1, d: 0.7, h: 0.44, r: 0.04, color: "#5a3420" },
+    { y: 0.4, w: 1.14, d: 0.74, h: 0.08, r: 0.035, color: "#4a2a18" },
+    ...[-0.38, 0.38].map(dx => ({ x: dx, w: 0.08, d: 0.74, h: 0.49, r: 0.02, color: IRON, matOpts: MET })),
+    { x: 0, z: -0.37, y: 0.3, w: 0.12, d: 0.03, h: 0.1, r: 0.01, color: BRASS, matOpts: BR },
+    { x: -0.1, z: 0.05, y: 0.48, w: 0.3, d: 0.22, h: 0.06, r: 0.015, ry: 0.3, color: NAVY },
+  ], block: { w: 1.14, d: 0.74, h: 0.5 } });
+  floorLamp(kit, x + 1.5, z + 1.4);
 }
 // a cushioned seat in a window bay
 function windowSeat(kit, x, z, wood) {
-  kit.box({ x, z, w: 0.7, d: 1.9, h: 0.42, material: wood, solid: true });
-  kit.box({ x, z, y: 0.42, w: 0.66, d: 1.84, h: 0.1, color: "#3a4a6a" });
-  for (const dz of [-0.6, 0.6]) kit.box({ x: x + 0.22, z: z + dz, y: 0.52, w: 0.16, d: 0.42, h: 0.34, color: "#6b1f2a", ry: dz * 0.2 });
-  kit.seat({ x: x - 0.05, z, h: 0.52, facing: -Math.PI / 2, label: "Sit in the window" });
+  void wood;
+  kit.model({ x, z, parts: [
+    { w: 0.72, d: 1.92, h: 0.42, r: 0.03, color: WOOD },
+    { y: 0.42, w: 0.68, d: 1.86, h: 0.12, r: 0.05, color: NAVY },
+    ...[-0.6, 0.6].map(dz => ({ x: 0.2, z: dz, y: 0.5, w: 0.18, d: 0.44, h: 0.36, r: 0.07, ry: dz * 0.2, color: CLOTH })),
+  ], block: { w: 0.72, d: 1.92, h: 0.42 } });
+  kit.seat({ x: x - 0.05, z, h: 0.54, facing: -Math.PI / 2, label: "Sit in the window" });
 }
+// a barrel of rolled maps
 function mapBarrel(kit, x, z, wood) {
   const { THREE } = kit;
-  kit.cyl({ x, z, r: 0.4, rTop: 0.43, h: 0.9, sides: 14, material: wood, solid: true });
-  for (const y of [0.12, 0.72]) kit.cyl({ x, z, y, r: 0.42, rTop: 0.44, h: 0.06, sides: 14, color: "#1b130c" });
-  const geo = new THREE.CylinderGeometry(0.04, 0.04, 0.9, 8);
+  void wood;
+  kit.model({ x, z, parts: [
+    { shape: "lathe", sides: 20, color: "#6a4428", points: [[0, 0], [0.38, 0], [0.43, 0.3], [0.44, 0.45], [0.43, 0.6], [0.4, 0.9], [0, 0.9]] },
+    { shape: "cyl", y: 0.1, r: 0.41, rTop: 0.425, h: 0.07, sides: 20, color: IRON, matOpts: MET },
+    { shape: "cyl", y: 0.72, r: 0.425, rTop: 0.405, h: 0.07, sides: 20, color: IRON, matOpts: MET },
+  ], block: { w: 0.86, d: 0.86, h: 0.9 } });
+  const geo = kit.pk.cyl(0.045, 0.9, 10, 0.012);
   const mat = kit.mat("#e2d2ad", { flat: false, roughness: 0.9 });
   const n = 9, inst = new THREE.InstancedMesh(geo, mat, n);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -1202,6 +1297,27 @@ function mapBarrel(kit, x, z, wood) {
     inst.setMatrixAt(i, m4);
   }
   kit.add(inst);
+}
+// a chunky potted plant: a round clay pot and a few big rounded leaf clumps
+function plant(kit, x, z) {
+  kit.model({ x, z, parts: [
+    { shape: "lathe", sides: 18, color: "#a8674a", points: [[0, 0], [0.2, 0], [0.26, 0.46], [0.29, 0.48], [0.29, 0.55], [0, 0.55]] },
+    { shape: "cyl", y: 0.5, r: 0.25, h: 0.04, sides: 18, color: "#3a2616" },
+    { shape: "ball", y: 0.85, r: 0.3, sides: 12, color: "#2f5a2a" },
+    { shape: "ball", x: 0.16, y: 1.12, z: 0.05, r: 0.22, sides: 12, color: "#3f7a3a" },
+    { shape: "ball", x: -0.14, y: 1.05, z: -0.08, r: 0.23, sides: 12, color: "#36692f" },
+    { shape: "ball", x: 0.02, y: 1.32, z: -0.04, r: 0.17, sides: 12, color: "#3f7a3a" },
+  ], block: { w: 0.55, d: 0.55, h: 1.2 } });
+}
+// a floor lamp: round foot, a pole, a cloth shade that glows, and its baked warm light
+function floorLamp(kit, x, z) {
+  kit.model({ x, z, parts: [
+    { shape: "lathe", sides: 18, color: IRON, matOpts: MET, points: [[0, 0], [0.22, 0], [0.22, 0.03], [0.1, 0.07], [0, 0.07]] },
+    { shape: "cyl", y: 0.06, r: 0.028, h: 1.4, sides: 8, color: IRON, matOpts: MET },
+    { shape: "cyl", y: 1.42, r: 0.3, rTop: 0.19, h: 0.38, sides: 20, color: "#f3dfb0", glow: 0.95 },
+    { shape: "cyl", y: 1.8, r: 0.195, h: 0.02, sides: 20, color: "#c8b48a" },
+  ], block: { w: 0.5, d: 0.5, h: 2 } });
+  kit.lamp({ color: "#ffd09a", intensity: 5, distance: 6, x, y: 1.6, z });
 }
 
 // ---- Drawing ---------------------------------------------------------------------------------------------------------------
@@ -1363,28 +1479,6 @@ function star(c, x, y, r, color) {
   c.closePath(); c.fillStyle = color; c.fill(); c.strokeStyle = "#2b1a0c"; c.lineWidth = 2; c.stroke();
 }
 // a potted plant from plain shapes (the furniture-kit model comes out of the export as a stack of blocks)
-function plantShapes(kit, x, z) {
-  const { THREE } = kit;
-  kit.cyl({ x, z, r: 0.2, rTop: 0.25, h: 0.5, sides: 16, color: "#b9876a" });
-  kit.cyl({ x, z, y: 0.5, r: 0.26, h: 0.05, sides: 16, color: "#a3735a" });
-  kit.cyl({ x, z, y: 0.48, r: 0.22, h: 0.04, sides: 16, color: "#3a2616" });
-  const leaf = kit.mat("#2f5a2a"), leaf2 = kit.mat("#3f7a3a");
-  for (let i = 0; i < 14; i++) {                      // long upright leaves, leaning out a little
-    const a = i / 14 * Math.PI * 2 + (i % 2) * 0.25, lean = 0.1 + (i % 3) * 0.08, len = 0.65 + ((i * 7) % 5) * 0.1;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.06, len, 6), i % 2 ? leaf : leaf2);
-    m.position.set(x + Math.cos(a) * (0.06 + lean * len * 0.5), 0.52 + len / 2 * Math.cos(lean), z + Math.sin(a) * (0.06 + lean * len * 0.5));
-    m.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean);
-    kit.add(m);
-  }
-  kit.block({ x, z, w: 0.5, d: 0.5, h: 1.2 });
-}
-// a floor lamp from plain shapes: round foot, thin pole, a cloth shade that glows
-function lampShapes(kit, x, z) {
-  kit.cyl({ x, z, r: 0.2, h: 0.04, sides: 20, color: "#1b130c" });
-  kit.cyl({ x, z, y: 0.04, r: 0.022, h: 1.45, sides: 8, color: "#1b130c" });
-  kit.cyl({ x, z, y: 1.42, r: 0.28, rTop: 0.18, h: 0.36, sides: 20, material: kit.glow("#f3dfb0", 0.95) });
-  kit.block({ x, z, w: 0.5, d: 0.5, h: 2 });
-}
 function softDot(THREE) {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
@@ -1393,38 +1487,23 @@ function softDot(THREE) {
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
+// broad boards in two close browns with thin dark seams (no grain noise: STYLE.md wants big calm fields)
 function planks(THREE) {
   return canvasTex(THREE, 512, 512, (g, w, h) => {
     let s = 5;
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const rows = 8;
+    const rows = 4;
     for (let i = 0; i < rows; i++) {
       const y = i * h / rows;
       let x = -r() * 200;
       while (x < w) {
-        const len = 160 + r() * 220, l = 22 + r() * 10;
-        g.fillStyle = `hsl(26, 38%, ${l}%)`; g.fillRect(x, y, len, h / rows);
-        for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(30,15,5,${r() * 0.18})`; g.fillRect(x, y + r() * h / rows, len, 1 + r() * 2); }
-        g.fillStyle = "rgba(10,5,2,.6)"; g.fillRect(x, y, 2, h / rows);
+        const len = 220 + r() * 200, l = 27 + r() * 4;
+        g.fillStyle = `hsl(26, 36%, ${l}%)`; g.fillRect(x, y, len, h / rows);
+        g.fillStyle = "rgba(10,5,2,.45)"; g.fillRect(x, y, 3, h / rows);
         x += len;
       }
-      g.fillStyle = "rgba(10,5,2,.7)"; g.fillRect(0, y, w, 2);
+      g.fillStyle = "rgba(10,5,2,.55)"; g.fillRect(0, y, w, 3);
+      g.fillStyle = "rgba(255,230,200,.05)"; g.fillRect(0, y + 3, w, 3);       // a soft bevel highlight on each board
     }
   }, [5, 5]);
-}
-function plaster(THREE) {
-  return canvasTex(THREE, 512, 512, (g, w, h) => {
-    g.fillStyle = "#1f2a2a"; g.fillRect(0, 0, w, h);
-    let s = 9;
-    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${r() > 0.5 ? "255,255,240" : "0,0,0"},${r() * 0.05})`; g.fillRect(r() * w, r() * h, 2 + r() * 18, 2 + r() * 18); }
-  }, [4, 2]);
-}
-function woodGrain(THREE) {
-  return canvasTex(THREE, 512, 512, (g, w, h) => {
-    g.fillStyle = "#5a361c"; g.fillRect(0, 0, w, h);
-    let s = 13;
-    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${r() > 0.5 ? "30,15,5" : "120,80,45"},${0.1 + r() * 0.2})`; g.lineWidth = 1 + r() * 3; const y = r() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + r() * 20 - 10, w * 0.7, y + r() * 20 - 10, w, y + r() * 10 - 5); g.stroke(); }
-  }, [2, 1]);
 }

@@ -64,8 +64,8 @@ if (!role) {
   // ---------- one player's view ----------
   const THREE = await import("../../../shared/vendor/three-ace.min.js");
   const { Avatar } = await import("../../../hangout/avatar.js");
-  const { Signals } = await import("./signals.js");
-  const { EXTRA_SOUNDS } = await import("./sfx.js");
+  const { Signals } = await import("./signals.js?v=20261223s");
+  const { EXTRA_SOUNDS } = await import("./sfx.js?v=20261223s");
   window.THREE = THREE;
   const view = document.createElement("div"); view.className = "view"; document.body.appendChild(view);
   const tag = document.createElement("div"); tag.className = "tag"; tag.textContent = `You are ${role}`; document.body.appendChild(tag);
@@ -141,7 +141,7 @@ if (!role) {
   const ray = new THREE.Raycaster();
   window.sentLog = [];
   Signals.init({
-    THREE, scene, camera, canvas: renderer.domElement, hud, myId: role, myRole: role,
+    THREE, scene, camera, canvas: renderer.domElement, renderer, hud, myId: role, myRole: role,
     send: (msg) => { window.sentLog.push(msg); if (parent !== window) parent.postMessage({ type: "sig", role, msg }, "*"); },
     players: () => ROLES.map(r => ({ id: r, name: r[0].toUpperCase() + r.slice(1), role: r, x: people[r].x, y: 0, z: people[r].z, yaw: people[r].yaw, me: r === role })),
     rig: (id) => { const a = people[id]?.a; return a && a.bones ? { group: a.group, bones: a.bones, rest: a.rest, look: a.look } : null; },
@@ -153,11 +153,11 @@ if (!role) {
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
     step(dt);
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); Signals.post();
     requestAnimationFrame(frame);
   }
   window.step = step;
-  window.render = () => renderer.render(scene, camera);
+  window.render = () => { renderer.render(scene, camera); Signals.post(); };
   let sendT = 0;
   function step(dt) {
     // me: walk on WASD relative to the camera

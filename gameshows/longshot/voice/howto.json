@@ -1,0 +1,42 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Here's how Long Shot works. Every question has lots of right answers, like name a country beginning with B.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-2",
+  "text": "Before the show we asked a hundred people the same thing.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-3",
+  "text": "You type one answer in secret and lock it in. You want a right answer that hardly anyone in the survey gave.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-4",
+  "text": "On the reveal, the column starts at a hundred and drops to the number of people who gave your answer. That's your score.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-5",
+  "text": "A wrong answer, or no answer, scores the full hundred. But a right answer that nobody gave scores zero. That's a Long Shot!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-6",
+  "text": "Scores add up over the show, and the lowest total wins. Most Long Shots breaks a tie.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-7",
+  "text": "At the end, the best-placed player plays the Jackpot. Pick one of three categories, give up to three answers, and find a Long Shot to win it.",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ },
+ {
+  "id": "howto-8",
+  "text": "Nobody wins it? It grows by a thousand for next time. Spelling slips are forgiven. Good luck!",
+  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
+ }
+]

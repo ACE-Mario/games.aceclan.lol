@@ -2,7 +2,9 @@
 See casino_base.RoundTable for the round itself."""
 import random
 
-from .casino_base import RoundTable, shoe
+import wallet
+
+from .casino_base import RoundTable, amount_of, money, shoe
 
 # ---- Roulette (European: one zero) ----------------------------------------------------------------
 WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22,
@@ -48,11 +50,71 @@ def _nums(key):
     return nums if nums in INSIDE else None
 
 
+def _k(*nums):
+    return "n:" + "-".join(str(n) for n in sorted(nums))
+
+
+# The racetrack's called bets (French roulette), as (bet, chips) lists: one chip = the amount picked.
+ANNOUNCED = {
+    "voisins": [(_k(0, 2, 3), 2), (_k(4, 7), 1), (_k(12, 15), 1), (_k(18, 21), 1), (_k(19, 22), 1), (_k(32, 35), 1),
+                (_k(25, 26, 28, 29), 2)],
+    "tiers": [(_k(5, 8), 1), (_k(10, 11), 1), (_k(13, 16), 1), (_k(23, 24), 1), (_k(27, 30), 1), (_k(33, 36), 1)],
+    "orphelins": [(_k(1), 1), (_k(6, 9), 1), (_k(14, 17), 1), (_k(17, 20), 1), (_k(31, 34), 1)],
+    "zero": [(_k(0, 3), 1), (_k(12, 15), 1), (_k(26), 1), (_k(32, 35), 1)],
+}
+ANNOUNCED_NAME = {"voisins": "Voisins du zéro", "tiers": "Tiers du cylindre", "orphelins": "Orphelins", "zero": "Jeu zéro"}
+SPIN_MEMORY = 200          # spins kept for the hot/cold numbers board
+
+
+def neighbours(n, each=2):
+    """A number and the `each` pockets either side of it on the wheel."""
+    i = WHEEL.index(n)
+    return [WHEEL[(i + d) % len(WHEEL)] for d in range(-each, each + 1)]
+
+
 class Roulette(RoundTable):
     id = "roulette"
     name = "Roulette"
     tables = {"casino-roulette-1": "Roulette"}
     spin_seconds = 9
+
+    def act(self, room, s, pid, action, data):
+        if action != "announce":
+            return super().act(room, s, pid, action, data)
+        # A called bet: every chip of it goes down, or none (not enough money, betting closed).
+        what = str(data.get("bet", ""))
+        unit = amount_of(data)
+        if what.startswith("nb:"):
+            try:
+                n = int(what[3:])
+            except ValueError:
+                return "You can't bet on that."
+            if not 0 <= n <= 36:
+                return "You can't bet on that."
+            chips = [(_k(m), 1) for m in neighbours(n)]
+        elif what in ANNOUNCED:
+            chips = ANNOUNCED[what]
+        else:
+            return "You can't bet on that."
+        if not unit:
+            return "Pick a chip first."
+        if s["phase"] not in ("open", "bets"):
+            return "No more bets: wait for the next round."
+        need = unit * sum(c for _, c in chips)
+        if wallet.balance(pid) < need:
+            return f"That needs {money(need)} ({sum(c for _, c in chips)} chips). You have {money(wallet.balance(pid))}."
+        for key, c in chips:
+            err = self._bet(room, s, pid, key, unit * c)
+            if err:
+                return err
+        return None
+
+    def _settle(self, room, s):
+        super()._settle(room, s)
+        s["spins"] = (s.get("spins") or [])[-(SPIN_MEMORY - 1):] + [s["outcome"]["n"]]
+
+    def table_view(self, room, s, pid):
+        return {**super().table_view(room, s, pid), "spins": s.get("spins") or []}
 
     def valid(self, key):
         return key in OUTSIDE or _nums(key) is not None
@@ -151,6 +213,7 @@ class Baccarat(RoundTable):
     name = "Baccarat"
     tables = {"casino-baccarat-1": "Baccarat"}
     spin_seconds = 8
+    history_len = 90           # the scoreboards (bead plate, big road) show the shoe so far, like a real table
 
     def valid(self, key):
         return key in BACCARAT_PAYS
@@ -203,4 +266,4 @@ class Baccarat(RoundTable):
         return f"{head}: Player {o['pt']}, Banker {o['bt']}."
 
     def history_item(self, o):
-        return {"w": o["winner"][0], "pt": o["pt"], "bt": o["bt"]}
+        return {"w": o["winner"][0], "pt": o["pt"], "bt": o["bt"], "pp": o["ppair"], "bp": o["bpair"]}

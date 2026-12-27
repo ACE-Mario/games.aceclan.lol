@@ -99,3 +99,120 @@ body.tt-page .start-hero { --g1: #2a1f15; --g2: #120e0b; --glow: #d2a45c; }
 body.tt-page .start-hero h1 { font-family: var(--book); font-weight: 700; letter-spacing: 0; }
 .tt-hero-art { width: min(340px, 34vw); height: auto; filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .55)); }
 @media (max-width: 760px) { .tt-hero-art { display: none; } }
+/* Dec 27: Ready-made adventures cards in the book face */
+body.tt-page .shelf-info h3 { font-family: var(--book); font-weight: 700; color: #f1e3c4; }
+
+/* ==== Dec 27 look: more life on the table =====================================================================
+   The person found the together games bland. Same candle-lit study, with more texture and a little motion:
+   - the start page sits on dark walnut, its boxes come up one after another, the battle-map drawing moves
+     (a token walks the ruler, the d20 lands, a candle breathes);
+   - adventure cards are pinned maps you can pick up;
+   - at the table the map now lies on the walnut (dnd.js stopped painting near-black over it), new log lines
+     slide in and the roll card lands with a small bounce.
+   Matte only: no gloss, no glow, depth from surface steps and soft dark shadows. All motion stops for people who
+   ask their system for less motion (bottom of this block). */
+
+/* Walnut under the start page: the same grain as the table under the map, very faint */
+body.tt-page:not(.on-table) {
+  background:
+    radial-gradient(ellipse 60% 50% at 30% 0%, rgba(255, 210, 140, .07), transparent 70%),
+    radial-gradient(ellipse at 50% 120%, rgba(0, 0, 0, .6), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .22' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23w)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #17110d, #0f0c0a 40%);
+  background-attachment: fixed;
+}
+
+/* The title banner: a leather DM screen with a stitched edge */
+body.tt-page .start-hero {
+  position: relative; isolation: isolate;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23l)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, #2c2016, #18120d 70%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+}
+body.tt-page .start-hero::after {          /* the stitching */
+  content: ""; position: absolute; inset: 9px; border-radius: inherit; pointer-events: none; z-index: -1;
+  border: 1.5px dashed rgba(210, 164, 92, .22);
+}
+body.tt-page .start-hero .ace-eyebrow { color: var(--accent); }
+
+/* Boxes come up one after another as the page opens */
+@keyframes tt-rise { from { opacity: 0; transform: translateY(14px); } }
+body.tt-page:not(.on-table) .start-hero { animation: tt-rise .5s var(--ease, ease-out) both; }
+body.tt-page:not(.on-table) .start-grid > * > .box,
+body.tt-page:not(.on-table) .start-grid > .box { animation: tt-rise .5s var(--ease, ease-out) both; animation-delay: .1s; }
+body.tt-page:not(.on-table) .start-grid > :nth-child(2) > .box,
+body.tt-page:not(.on-table) .start-grid > .box:nth-child(2) { animation-delay: .18s; }
+body.tt-page:not(.on-table) #shelf { animation: tt-rise .5s var(--ease, ease-out) .26s both; }
+
+/* Section heads get a small brass rule under them, like a chapter heading */
+body.tt-page .box > h2::after, body.tt-page .list-head h2::after {
+  content: ""; display: block; width: 38px; height: 2px; margin-top: 6px; border-radius: 2px; background: rgba(210, 164, 92, .55);
+}
+body.tt-page .list-head { align-items: flex-end; }
+
+/* The battle-map drawing: the blue token walks the dashed ruler and back, the d20 lands once, the candle breathes */
+.tt-art-walk { animation: tt-walk 7s ease-in-out 1.2s infinite; }
+@keyframes tt-walk {
+  0%, 18% { transform: translate(0, 0); }
+  42%, 62% { transform: translate(96px, -9px); }
+  86%, 100% { transform: translate(0, 0); }
+}
+.tt-art-ruler { stroke-dashoffset: 0; animation: tt-march 1.2s linear infinite; }
+@keyframes tt-march { to { stroke-dashoffset: -16; } }
+.tt-art-d20 { transform-box: fill-box; transform-origin: center; animation: tt-land .9s cubic-bezier(.3, 1.4, .5, 1) .35s both; }
+@keyframes tt-land { from { transform: translate(40px, -90px) rotate(-200deg); opacity: 0; } 60% { opacity: 1; } }
+.tt-art-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: tt-flame 2.6s ease-in-out infinite alternate; }
+.tt-art-flame + .tt-art-flame { animation-duration: 1.9s; animation-delay: -.7s; }
+@keyframes tt-flame { 0% { transform: scale(1, 1) skewX(0); } 40% { transform: scale(.94, 1.06) skewX(-3deg); } 100% { transform: scale(1.03, .95) skewX(2deg); } }
+
+/* Ready-made adventures: each map thumbnail is a sheet pinned to the card, the card lifts when you point at it */
+body.tt-page .shelf-card {
+  background: linear-gradient(180deg, rgba(255, 240, 214, .035), rgba(255, 240, 214, .01)), #1a1512;
+  border-color: var(--line); transition: transform .2s var(--ease, ease), border-color .2s, box-shadow .2s;
+}
+body.tt-page .shelf-card:hover { transform: translateY(-3px); border-color: rgba(210, 164, 92, .4); box-shadow: 0 14px 30px rgba(0, 0, 0, .45); }
+body.tt-page .shelf-map {
+  border: 5px solid #e8dcc0; border-radius: 3px; background-color: #e8dcc0;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .45); transform: rotate(-1.5deg); transition: transform .25s var(--ease, ease);
+}
+body.tt-page .shelf-card:nth-child(even) .shelf-map { transform: rotate(1.2deg); }
+body.tt-page .shelf-card:hover .shelf-map { transform: rotate(0) scale(1.03); }
+body.tt-page .shelf-facts { color: #d9b478; letter-spacing: .2px; }
+
+/* Campaign rows: a book spine on the left */
+body.tt-page .camp-row { position: relative; padding-left: 16px; transition: border-color .15s, transform .15s; }
+body.tt-page .camp-row::before {
+  content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 4px; border-radius: 0 3px 3px 0; background: #8e6a33;
+}
+body.tt-page .camp-row:hover { transform: translateX(2px); }
+
+/* ---- At the table ---------------------------------------------------------------------------- */
+/* The walnut now really shows round the map (see dnd.js paint()); give it a touch more warmth and grain */
+.tt-viewport {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 214, 150, .06), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 50%, rgba(0, 0, 0, .6)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.01 .28' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .28 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23w)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #2a1e15, #17100b);
+}
+
+/* New lines in the log slide in from the right; a natural 20 or 1 gets a brass or red edge */
+@keyframes tt-logline { from { opacity: 0; transform: translateX(14px); } }
+#log > li.fresh { animation: tt-logline .32s var(--ease, ease-out) both; }
+.roll.crit-hit { border-color: rgba(224, 179, 84, .7); box-shadow: inset 3px 0 0 var(--gold); }
+.roll.crit-miss { border-color: rgba(190, 70, 70, .6); box-shadow: inset 3px 0 0 #b0423f; }
+
+/* The big roll card lands rather than appearing */
+@keyframes tt-pop-in { from { opacity: 0; transform: translateY(-10px) scale(.94); } }
+#rollPop:not([hidden]) { animation: tt-pop-in .3s cubic-bezier(.3, 1.4, .5, 1) both; }
+
+/* Side panel: the open tab's underline slides between tabs instead of jumping */
+.tt-tabs button { transition: color .15s, box-shadow .2s; }
+.tt-pane { animation: tt-rise .22s var(--ease, ease-out) both; }
+
+/* Less motion for those who ask for it */
+@media (prefers-reduced-motion: reduce) {
+  .tt-art-walk, .tt-art-ruler, .tt-art-d20, .tt-art-flame, #log > li.fresh, #rollPop:not([hidden]), .tt-pane,
+  body.tt-page:not(.on-table) .start-hero, body.tt-page:not(.on-table) .box, body.tt-page:not(.on-table) #shelf { animation: none !important; }
+}

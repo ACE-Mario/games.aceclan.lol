@@ -27,7 +27,7 @@
   }
   const side = i => (i % 10 === 0 ? "corner" : i < 10 ? "top" : i < 20 ? "right" : i < 30 ? "bottom" : "left");
 
-  let S = null, API = null, send = null, built = false, tiles = [], tokens = [], shown = [];
+  let S = null, API = null, send = null, built = false, tiles = [], tokens = [], shown = [], tokenNames = "";
   let lastRoll = null, queue = Promise.resolve(), pending = 0, deedSq = null, trader = null;
   let auctionAt = 0, auctionLeft = 0, auctionKey = "", tradeAt = 0, tradeLeft = 0, tradeKey = "", lastCardN = 0;
 
@@ -116,6 +116,9 @@
     });
   }
   window.addEventListener("resize", () => S && layout());
+  // The board also changes size without the window doing so (the lobby/result bar comes and goes, the stage
+  // opens): put the counters back on their squares whenever it does.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (S) { layout(); paintDeed(); } }).observe($("board"));
 
   // ---- Dice -----------------------------------------------------------------------------------
   const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
@@ -133,6 +136,11 @@
     const fast = pending > 1;
     showDice(last.dice, true);
     AceFX.sound("roll");
+    // Dec 27: the banker calls doubles, and "Reported!" when a counter is sent to Jail (../voice.js)
+    if (window.AceTableVoice && !fast) {
+      if (last.end === JAIL && last.to !== JAIL) setTimeout(() => AceTableVoice.say("reported"), 700);
+      else if (last.dice && last.dice[0] === last.dice[1]) AceTableVoice.say("doubles");
+    }
     await sleep(fast ? 250 : 600);
     const tok = tokens[last.seat];
     if (last.jump) {
@@ -214,12 +222,13 @@
   function manageButtons(sq, s) {
     const out = [];
     const sp = s.spaces[sq];
-    if (!S.started || S.over || s.owner[sq] !== s.mySeat || s.mySeat == null) return out;
-    const myTurn = s.turn === s.mySeat && ["roll", "done", "debt", "buy"].includes(s.phase);
+    if (!S.started || S.over || s.owner[sq] !== s.mySeat || s.mySeat == null || s.out[s.mySeat]) return out;
+    const owing = !!s.debt && s.turn === s.mySeat;
+    const spare = s.cash[s.mySeat] - (s.auction && s.auction.by === s.mySeat ? s.auction.bid : 0);
     const add = (label, action, ok) => {
       const b = el("button", "btn sm", label);
       b.type = "button";
-      b.disabled = !ok || !myTurn;
+      b.disabled = !ok;
       b.addEventListener("click", () => send(action, { sq }));
       out.push(b);
     };
@@ -231,7 +240,7 @@
       const even = lv <= Math.min(...g.map(q => s.level[q]));
       const sup = s.supply || [32, 12];
       const stock = lv === 4 ? sup[1] > 0 : sup[0] > 0;
-      add(lv === 4 ? `Build a hotel (${money(cost)})` : `Build a house (${money(cost)})`, "level_up", all && !anyMort && lv < 5 && even && stock && s.cash[s.mySeat] >= cost && !s.debt);
+      add(lv === 4 ? `Build a hotel (${money(cost)})` : `Build a house (${money(cost)})`, "level_up", all && !anyMort && lv < 5 && even && stock && spare >= cost && !owing);
       if (lv > 0) add(lv === 5 ? `Sell the hotel (+${money(cost / 2)})` : `Sell a house (+${money(cost / 2)})`, "level_down", lv >= Math.max(...g.map(q => s.level[q])));
       if (all && !stock && lv < 5) out.push(el("p", "ty-note", lv === 4 ? "The bank is out of hotels." : "The bank is out of houses."));
     }
@@ -240,7 +249,7 @@
       add(`Mortgage (+${money(sp.price / 2)})`, "mortgage", sp.kind !== "prop" || !g.some(q => s.level[q]));
     } else {
       const c = Math.ceil(sp.price / 2 * 1.1);
-      add(`Unmortgage (${money(c)})`, "unmortgage", s.cash[s.mySeat] >= c && !s.debt);
+      add(`Unmortgage (${money(c)})`, "unmortgage", spare >= c && !owing);
     }
     return out;
   }
@@ -264,7 +273,7 @@
       const row = el("div", "ty-manage");
       btns.forEach(b => row.appendChild(b));
       box.appendChild(row);
-      if (!(S.turn === S.mySeat)) box.appendChild(el("p", "ty-note", "You can build and mortgage on your turn."));
+      if (S.debt && S.turn === S.mySeat) box.appendChild(el("p", "ty-note", "Pay what you owe before you build or unmortgage."));
     }
     // Anchor it next to the tile.
     const t = tiles[deedSq];
@@ -285,6 +294,34 @@
     return b;
   }
 
+  // One line about a place, for phones (where the centre has no room for its deed): set, price, rent.
+  function placeLine(sq, s) {
+    const sp = s.spaces[sq];
+    const p = el("p", "ty-place");
+    const dot = el("i");
+    dot.style.background = sp.kind === "prop" ? districtColor(sp.group) : "#9aa3b2";
+    const g = s.groups[groupOf(sp)] || [];
+    const have = s.mySeat != null ? g.filter(q => s.owner[q] === s.mySeat).length : 0;
+    const rent = sp.kind === "prop" ? `rent ${money(sp.rent[0])}` : sp.kind === "server" ? "rent $25-$200" : "rent 4× / 10× dice";
+    p.append(dot, `${sp.name} · ${districtName(groupOf(sp))} · ${money(sp.price)} · ${rent}` + (have ? ` · you own ${have} of ${g.length}` : ""));
+    p.addEventListener("click", () => openDeed(sq));
+    return p;
+  }
+
+  // Where a deck printed on the board sits on screen (Loot Box = ::before, Patch Notes = ::after), or null if hidden.
+  let lastCash = [];   // each seat's cash at the last redraw, for the rolling counters
+
+  function deckRect(centre, deck) {
+    if (!centre) return null;
+    const cs = getComputedStyle(centre, deck === "loot" ? "::before" : "::after");
+    if (cs.display === "none") return null;
+    const c = centre.getBoundingClientRect(), w = parseFloat(cs.width), h = parseFloat(cs.height);
+    if (!w || !h) return null;
+    const left = deck === "loot" ? c.left + c.width * 0.12 : c.right - c.width * 0.12 - w;
+    const top = deck === "loot" ? c.top + c.height * 0.13 : c.bottom - c.height * 0.13 - h;
+    return { left, top, width: w, height: h };
+  }
+
   function paintCentre(s) {
     $("roundTag").textContent = s.started && s.round ? ` · Round ${s.round}` : "";
     const pot = $("pot");
@@ -295,7 +332,14 @@
     if (s.card) {
       card.className = "ty-card " + s.card.deck;
       card.replaceChildren(el("small", "", s.card.deck === "loot" ? "🎁 Loot Box" : "📜 Patch Notes"), el("p", "", s.card.text));
-      if (s.card.n !== lastCardN) { lastCardN = s.card.n; AceFX.pulse(card, "pop"); AceFX.sound("flip"); }
+      if (s.card.n !== lastCardN) {
+        lastCardN = s.card.n; AceFX.sound("flip");
+        // Dec 27: the card is dealt off its own deck printed on the board (the centre's ::before / ::after), so you
+        // can see which pile it came from. Falls back to the old pop if the deck isn't drawn (phones hide it).
+        const from = deckRect(card.closest(".ty-centre"), s.card.deck);
+        if (from) AceFX.fly(from, card, { spin: -12, duration: 520 }); else AceFX.pulse(card, "pop");
+        if (window.AceTableVoice) AceTableVoice.say(s.card.deck === "loot" ? "loot-box" : "patch-notes");
+      }
     }
     const box = $("action");
     box.replaceChildren();
@@ -313,7 +357,8 @@
       const key = a.n + ":" + a.bid + ":" + a.by;
       if (key !== auctionKey) { auctionKey = key; auctionAt = Date.now(); auctionLeft = a.left; }
       const left = Math.max(0, Math.ceil(auctionLeft - (Date.now() - auctionAt) / 1000));
-      box.appendChild(el("p", "ty-say big", `Auction: ${s.spaces[a.sq].name}`));
+      box.appendChild(el("p", "ty-say big", `${a.bank ? "Bank sale" : "Auction"}: ${s.spaces[a.sq].name}`));
+      box.appendChild(placeLine(a.sq, s));
       box.appendChild(el("p", "ty-say", a.by != null ? `Top bid ${money(a.bid)} by ${API.seatName(a.by)}` : `No bids yet (worth ${money(s.spaces[a.sq].price)})`));
       const clock = el("div", "ty-clock" + (left <= 3 ? " late" : ""), left + "s");
       box.appendChild(clock);
@@ -362,6 +407,7 @@
     }
     if (s.phase === "buy") {
       box.appendChild(deedCard(sq, s));
+      box.appendChild(placeLine(sq, s));
       const row = el("div", "ty-btns");
       row.appendChild(btn(`Buy for ${money(sp.price)}`, () => send("buy"), "primary", s.cash[me] < sp.price));
       row.appendChild(btn((s.options || {}).auction === "on" ? "Auction it" : "Pass", () => send("decline")));
@@ -427,11 +473,20 @@
       if (s.started && s.owner) mid.appendChild(chips(i, s));
       li.appendChild(mid);
       const cash = el("div", "ty-cash");
-      cash.appendChild(el("b", "", s.cash ? money(s.cash[i]) : ""));
+      const cb = el("b", "", s.cash ? money(s.cash[i]) : "");
+      cash.appendChild(cb);
+      // Dec 27: cash rolls to its new value like a counter, and flashes green (paid) or red (paying), so you can see
+      // rent change hands. Your own money also clinks.
+      if (s.cash && lastCash[i] != null && lastCash[i] !== s.cash[i] && s.started) {
+        AceFX.countUp(cb, lastCash[i], s.cash[i], money, 650);
+        AceFX.pulse(cb, s.cash[i] > lastCash[i] ? "up" : "down");
+        if (i === s.mySeat) AceFX.sound(s.cash[i] > lastCash[i] ? "coins" : "chip");
+      }
       if (s.worth) cash.appendChild(el("small", "", "worth " + money(s.worth[i])));
       li.appendChild(cash);
       list.appendChild(li);
     });
+    lastCash = s.cash ? s.cash.slice() : [];
   }
 
   function paintTradeBox(s) {
@@ -463,9 +518,14 @@
     const row = el("div", "ty-sides");
     row.append(side(API.seatName(t.from), t.give), side(API.seatName(t.to), t.get));
     box.appendChild(row);
+    for (const [who, part] of [[t.to, t.give], [t.from, t.get]]) {
+      const due = part.sq.filter(q => s.mort[q]).reduce((a, q) => a + interestOf(q, s), 0);
+      if (due) box.appendChild(el("p", "ty-note", `${API.seatName(who)} pays the bank ${money(due)} interest (10%) for taking over mortgaged places.`));
+    }
     const btns = el("div", "ty-btns");
     if (s.mySeat === t.to) {
       btns.appendChild(btn("Accept", () => send("accept"), "primary"));
+      btns.appendChild(btn("Counter", () => counter(t)));
       btns.appendChild(btn("Decline", () => send("reject")));
     } else if (s.mySeat === t.from) {
       btns.appendChild(btn("Take it back", () => send("reject")));
@@ -473,6 +533,20 @@
       btns.appendChild(el("p", "ty-note", `Waiting for ${API.seatName(t.to)}…`));
     }
     box.appendChild(btns);
+  }
+
+  const interestOf = (q, s) => Math.ceil(Math.floor(s.spaces[q].price / 2) * 0.1);
+
+  // Counter an offer: decline it and open the trade builder with the same deal the other way round, to change.
+  function counter(t) {
+    const own = q => S.owner[q];
+    trader = {
+      to: t.from,
+      give: new Set(t.get.sq.filter(q => own(q) === S.mySeat)), get: new Set(t.give.sq.filter(q => own(q) === t.from)),
+      giveCash: t.get.cash || 0, getCash: t.give.cash || 0, giveTok: t.get.tokens ? 1 : 0, getTok: t.give.tokens ? 1 : 0,
+    };
+    send("reject");
+    paintTrader();
   }
 
   // The trade builder: pick a player, tick what changes hands, add cash.
@@ -502,7 +576,7 @@
     const pick = el("div", "ty-who");
     s.seats.forEach((x, i) => {
       if (i === me || s.out[i]) return;
-      const b = btn(x.name, () => { trader.to = i; trader.get.clear(); trader.getCash = 0; trader.getTok = 0; paintTrader(); }, i === trader.to ? "on" : "");
+      const b = btn(x.name, () => { if (!trader) return; trader.to = i; trader.get.clear(); trader.getCash = 0; trader.getTok = 0; paintTrader(); }, i === trader.to ? "on" : "");
       b.style.setProperty("--av", color(i));
       pick.appendChild(b);
     });
@@ -512,7 +586,7 @@
       const c = el("div", "ty-col");
       c.appendChild(el("b", "", title));
       const list = tradable(s, seat);
-      if (!list.length) c.appendChild(el("p", "ty-note", "Nothing to trade (sell houses first)."));
+      if (!list.length) c.appendChild(el("p", "ty-note", s.owner.some(o => o === seat) ? "Nothing to trade (sell houses first)." : "No places yet."));
       list.forEach(q => {
         const lab = el("label", "ty-tick");
         const cb = el("input");
@@ -546,6 +620,7 @@
     cols.append(column("You give", me, trader.give, "giveCash", "giveTok"), column(`${API.seatName(trader.to)} gives`, trader.to, trader.get, "getCash", "getTok"));
     box.appendChild(cols);
     const go = btn("Send offer", () => {
+      if (!trader) return;                       // a double tap: the first one already sent it
       send("offer", {
         to: trader.to,
         give: { sq: [...trader.give], cash: trader.giveCash || 0, tokens: trader.giveTok || 0 },
@@ -575,6 +650,7 @@
       table.appendChild(tr);
     });
     box.appendChild(table);
+    if (s.history && s.history.length > 1) box.appendChild(worthChart(s));
     const best = (k) => s.stats.reduce((b, st, i) => (st[k] > (b ? s.stats[b[0]][k] : 0) ? [i] : b), null);
     const ul = el("ul");
     const line = (label, k, fmt) => {
@@ -591,6 +667,47 @@
     box.appendChild(ul);
   }
 
+  // Everyone's net worth round by round: who led when, and when someone went broke.
+  function worthChart(s) {
+    const NS = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+    const H = s.history, W = 300, Ht = 120, L = 34, B = 16;
+    const top = Math.max(100, ...H.flat());
+    const x = k => L + (W - L - 4) * k / (H.length - 1), y = v => 4 + (Ht - B - 4) * (1 - v / top);
+    const wrap = el("div", "ty-chart");
+    wrap.appendChild(el("b", "", "Net worth by round"));
+    const svg = mk("svg", { viewBox: `0 0 ${W} ${Ht}`, role: "img", "aria-label": "Net worth of each player by round" });
+    for (const f of [0, 0.5, 1]) {
+      svg.appendChild(mk("line", { x1: L, x2: W - 4, y1: y(top * f), y2: y(top * f), class: "grid" }));
+      const t = mk("text", { x: L - 4, y: y(top * f) + 3, "text-anchor": "end" });
+      t.textContent = top * f >= 1000 ? "$" + (top * f / 1000).toFixed(top * f % 1000 ? 1 : 0) + "k" : "$" + Math.round(top * f);
+      svg.appendChild(t);
+    }
+    const last = mk("text", { x: W - 4, y: Ht - 3, "text-anchor": "end" });
+    last.textContent = `Round ${H.length - 1}`;
+    const first = mk("text", { x: L, y: Ht - 3 });
+    first.textContent = "Start";
+    svg.append(first, last);
+    s.seats.forEach((p, i) => {
+      // stop the line where a player went bankrupt
+      let pts = [];
+      for (let k = 0; k < H.length; k++) {
+        pts.push(`${x(k).toFixed(1)},${y(H[k][i] || 0).toFixed(1)}`);
+        if (!H[k][i] && k) break;
+      }
+      const line = mk("polyline", { points: pts.join(" "), fill: "none", stroke: color(i), "stroke-width": i === s.winner ? 2.6 : 1.6, "stroke-linejoin": "round" });
+      const title = mk("title", {});
+      title.textContent = p.name;
+      line.appendChild(title);
+      svg.appendChild(line);
+    });
+    wrap.appendChild(svg);
+    const key = el("div", "ty-key");
+    s.seats.forEach((p, i) => { const k = el("span", "", p.name); k.style.setProperty("--c", color(i)); key.appendChild(k); });
+    wrap.appendChild(key);
+    return wrap;
+  }
+
   // ---- Render ---------------------------------------------------------------------------------------
   function render(s, api) {
     S = s; API = api; send = api.send;
@@ -599,7 +716,9 @@
     paintTiles(s);
     const board = $("board");
     const n = s.seats.length;
-    if (tokens.length !== n || !s.started) {
+    const names = s.seats.map(x => x.name).join("|");      // a seat handed to someone else gets their letter
+    if (tokens.length !== n || !s.started || names !== tokenNames) {
+      tokenNames = names;
       tokens.forEach(t => t.remove());
       tokens = s.started ? s.seats.map((x, i) => {
         const num = x.name.match(/(\d+)\s*$/);
@@ -637,6 +756,14 @@
     $("tradeBtn").hidden = !canTrade;
 
     const myTurn = api.inGame && s.mySeat === s.turn;
+    if (window.AceTableVoice) {                       // Dec 27: the banker's lines for the big moments
+      AceTableVoice.cue("started", s.started ? "on" : "off", s.started ? "game-start" : null);
+      AceTableVoice.cue("myturn", myTurn && s.started && !s.over && s.phase === "roll" ? "me:" + s.round : "-", myTurn ? "your-turn" : null);
+      AceTableVoice.cue("auction", s.phase === "auction" && s.auction ? "a:" + s.round + ":" + s.turn : "-", s.phase === "auction" ? "auction" : null);
+      AceTableVoice.cue("trade", s.trade && s.trade.to === s.mySeat ? "t" + s.trade.n : "-", s.trade && s.trade.to === s.mySeat ? "trade-offer" : null);
+      (s.out || []).forEach((o, i) => AceTableVoice.cue("out" + i, o ? 1 : 0, o ? "bankrupt" : null));
+      AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? (s.winner === s.mySeat ? "you-win" : "game-over") : null);
+    }
     const tag = $("turnTag");
     tag.className = "ty-turn" + (myTurn ? " mine" : "");
     tag.replaceChildren();
@@ -690,6 +817,7 @@
       { key: "length", label: "Game length", choices: [["last", "Last one standing"], ["30", "30 rounds, richest wins"], ["15", "15 rounds, richest wins"]] },
       { key: "auction", label: "Unbought places", choices: [["on", "Auction what nobody buys"], ["off", "No auctions"]] },
       { key: "jackpot", label: "Chill Zone", choices: [["off", "Classic: Chill Zone is a free rest"], ["on", "House rule: taxes and fees fill a Jackpot on Chill Zone"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => (s.started && s.cash ? (s.out[i] ? "bankrupt" : money(s.cash[i])) : ""),
     rules: `<ol>
@@ -700,8 +828,8 @@
       <li><b>Servers</b> charge $25, $50, $100 or $200 depending on how many the owner has. <b>Utilities</b> charge 4× the dice roll (10× if the owner has both).</li>
       <li><b>Loot Box</b> and <b>Patch Notes</b> spaces draw a card. Taxes are paid to the bank (or, with the house rule on, into a Jackpot you win by landing on Chill Zone).</li>
       <li>Land on <b>Reported!</b>, draw the card that says so, or roll three doubles in a row and you go to <b>Jail</b>. Get out by rolling doubles, paying $50, or using a Respawn Token. After three misses you pay and move.</li>
-      <li>Doubles roll again. On your turn you can build, sell houses (half price back) and mortgage (half the price; 10% extra to pay it off). Anyone can <b>offer a trade</b> at any time: properties, cash and Respawn Tokens.</li>
-      <li>Can't pay? Sell houses, mortgage or trade. If you still can't, you're bankrupt and whoever you owed gets everything. Last landlord standing wins (a very long game ends at round 150, richest wins).</li>
+      <li>Doubles roll again. Any time, on your turn or someone else's, you can build, sell houses (half price back) and mortgage (half the price; 10% extra to pay it off), so you can raise money for an auction or a deal. Anyone can <b>offer a trade</b> at any time: properties, cash and Respawn Tokens. Whoever takes over a mortgaged place pays the bank 10% interest on it.</li>
+      <li>Can't pay? Sell houses, mortgage or trade. If you still can't, you're bankrupt and whoever you owed gets everything (owe the bank, and the bank auctions your places off). Last landlord standing wins (a very long game ends at round 150, richest wins).</li>
     </ol>`,
     render,
   });

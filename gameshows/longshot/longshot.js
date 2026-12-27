@@ -152,6 +152,9 @@
   function bestTiles(s) {
     const box = $("bestTiles");
     box.innerHTML = "";
+    // Only call them Long Shots when there's a 0 among them; otherwise they're just the lowest scorers.
+    const kick = $("bestBoard").querySelector(".kicker");
+    if (kick) kick.textContent = (s.best || []).some(a => a.score === 0) ? "Long shots you could have given" : "The lowest answers you could have given";
     (s.best || []).forEach((a, k) => {
       const d = document.createElement("div");
       d.className = "ls-tile" + (a.score === 0 ? " zero" : "");

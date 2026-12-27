@@ -19,7 +19,7 @@ export function bingoBoard(kit, place) {
   // ---- The frame (built once, hidden while the board is off) ----
   const group = new THREE.Group();
   kit.add(group);
-  const gold = kit.mat("#c89b3c", { metalness: 0.75, roughness: 0.3 });
+  const gold = kit.mat("#c9a05a", { metalness: 0.4, roughness: 0.5 });
   const dark = kit.mat("#0d0810", { roughness: 0.9 });
   const add = m => { group.add(m); return m; };
   const box = (w, h, d, x, y, z, mat) => {

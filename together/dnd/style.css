@@ -16,6 +16,23 @@
 .camp-info a { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .camp-info a:hover { color: var(--accent); }
 
+/* Ready-made adventures on the start screen: a card per adventure, its map drawn on a canvas. */
+.shelf { margin-top: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.shelf .list-head p { margin: 0; flex: 1 1 320px; }
+.shelf-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.shelf-card { display: flex; gap: 14px; padding: 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); min-width: 0; }
+.shelf-map { flex: 0 0 auto; width: 160px; height: 100px; border-radius: 6px; border: 1px solid var(--line); background: #14110e; }
+.shelf-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.shelf-info h3 { margin: 0; font-size: 1.08rem; }
+.shelf-facts { margin: 0; font-size: .78rem; color: var(--accent); }
+.shelf-blurb { margin: 0; font-size: .86rem; color: var(--muted); }
+.shelf-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+.shelf-btns a.btn { text-decoration: none; }
+@media (max-width: 520px) {                        /* phones: the map goes above the words */
+  .shelf-card { flex-direction: column; }
+  .shelf-map { width: 100%; height: auto; aspect-ratio: 8 / 5; }
+}
+
 /* On a campaign the page is just the table. */
 body.on-table { overflow: hidden; }
 body.on-table .sitebar, body.on-table .site-foot { display: none; }
@@ -145,6 +162,7 @@ body.is-dm .tt-turn { top: 112px; }
   left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px));
   width: min(330px, calc(100vw - 20px)); padding: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow: auto;
 }
+.tt-card > * { flex-shrink: 0; }   /* long cards scroll; the HP bar used to squash to nothing */
 .tt-card h3 { margin: 0; font-size: 1.1rem; letter-spacing: 1px; overflow-wrap: anywhere; }
 .tt-card .row { gap: 6px; }
 .tt-card input.name { flex: 1; font: 700 1rem/1 var(--display); letter-spacing: 1px; }
@@ -688,3 +706,34 @@ body:has(#sheet:not([hidden])) #rollPop { position: fixed; z-index: 30; left: 50
 .stat-rolls .atk-line b { margin-right: 0; }
 .stat-rolls .dmg b { font-size: 1.05rem; color: var(--text); }
 .stat-actions li > .stat-rest { display: block; margin: 2px 0 0; }
+
+/* Wide screens: the Panel button hides the side panel and gives the map the whole window (Dec 23). */
+@media (min-width: 861px) {
+  .tt-app:not(.panel-closed) .tt-panel-btn { right: calc(var(--panel) + 20px); }
+  .tt-app.panel-closed { --panel: 0px; }
+  .tt-app.panel-closed .tt-panel { display: none; }
+}
+
+/* Dec 24: the top bar squeezes its buttons instead of the campaign name (fitTop() in dnd.js adds .tight, then .tighter) */
+.tt-title { min-width: min(8em, 28vw); }
+#sceneTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-top.tight :is(#keysBtn, #fakeBtn, #walk3dBtn, #cheatBtn, #asPlayerBtn:not(.primary)) .lbl { display: none; }
+.tt-top.tight :is(#keysBtn, #fakeBtn, #walk3dBtn, #cheatBtn, #asPlayerBtn:not(.primary)) svg.ic { margin-right: 0; }
+.tt-top.tighter .btn:not(.primary) .lbl { display: none; }
+.tt-top.tighter .btn:not(.primary) svg.ic { margin-right: 0; }
+@media (hover: none) and (pointer: coarse) { .tt-top #keysBtn { display: none; } }   /* phones and tablets: no keyboard to show shortcuts for */
+@media (max-width: 860px) {                       /* phones: the turn banner sits right of the tool rail, never off the left edge */
+  .tt-turn { left: 62px; right: 10px; transform: none; justify-content: space-between; white-space: normal; }
+  .tt-turn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tt-turn .btn { flex: none; }
+}
+
+/* Dec 24 polish: on a phone the top bar can't fit every button. It stays one row and scrolls sideways (the right-hand
+   buttons used to sit off the screen where nobody could reach them), and the title gets a fixed share of the width. */
+@media (max-width: 600px) {
+  .tt-top { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tt-top::-webkit-scrollbar { display: none; }
+  .tt-top > * { flex-shrink: 0; }
+  .tt-top .tt-title { flex-shrink: 1; max-width: 34vw; }
+  .tt-top .tt-title b { font-size: .95rem; }
+}

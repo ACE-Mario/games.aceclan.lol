@@ -103,8 +103,29 @@ ol.players.seats > li::before { counter-increment: seat; content: counter(seat);
 .promote:hover { color: var(--text); border-color: var(--line-strong); }
 .admin-box { border-color: color-mix(in srgb, var(--gold) 30%, var(--line)); }
 .admin-box h2 { color: var(--gold); }
-.admin-box select { width: 100%; }
-.admin-box .row select { width: auto; flex: 1 1 140px; }
+.admin-box .btn.sure, .admin-box .pill.sure { background: var(--red); border-color: var(--red); color: #fff; }
+.admin-alerts { display: grid; gap: 8px; }
+.admin-alerts:empty { display: none; }
+.admin-alert {
+  border: 1px solid color-mix(in srgb, var(--red) 55%, var(--line)); background: color-mix(in srgb, var(--red) 10%, var(--bg));
+  border-radius: var(--r); padding: 9px 10px; display: grid; gap: 7px;
+}
+.admin-alert p { margin: 0; font-size: .9rem; }
+.admin-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.admin-people li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.admin-people li:first-child { border-top: 0; }
+.admin-people .who { display: grid; min-width: 0; flex: 1 1 120px; }
+.admin-people .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.admin-people .who small { color: var(--muted); font-size: .76rem; }
+.admin-box .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.admin-box .pill {
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-pill); cursor: pointer; color: var(--text);
+  font: 700 .68rem/1 var(--display); letter-spacing: .8px; text-transform: uppercase; padding: 6px 10px; width: auto;
+}
+.admin-box .pill:hover { border-color: var(--text); }
+.admin-box .pill.go { border-color: color-mix(in srgb, var(--good) 65%, var(--line)); color: var(--good); }
+.admin-box .pill.danger { border-color: color-mix(in srgb, var(--red) 55%, var(--line)); color: var(--red); }
+.admin-box select.pill { appearance: auto; padding: 5px 6px; max-width: 150px; }
 .lock-note { margin: 0; color: var(--gold); }
 
 /* ---- Start screen: a title screen for the game ----
@@ -250,3 +271,21 @@ button.pcard.picked { transform: translateY(-12px); outline: 3px solid var(--acc
 @media (prefers-reduced-motion: reduce) { .spectate-bar .t b::before { animation: none; } }
 .tag.spectator { background: transparent; padding: 0 2px; }
 body.ace-spectating .board-col button:not(.spectate-bar button):not(.stage-seats):not([data-spectate-ok]) { pointer-events: none; opacity: .55; }
+/* Leader tools menus (Move, Give seat): as wide as their label, not their longest option, so the row's other
+   buttons stay on the same line. The open list still shows every option in full. */
+.admin-box select.pill.menu { width: auto; max-width: 7.5em; text-overflow: ellipsis; padding-right: 22px; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 11px center, right 7px center; background-size: 4px 4px; background-repeat: no-repeat; }
+
+/* "The house plays for Ann in 20s" (board and card games' away option, room.js houseClock) */
+.ace-house { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 7px 14px;
+  border-radius: var(--r-pill, 999px); background: var(--surface-2, #1c1d22); border: 1px solid var(--line-strong, #3a3b44);
+  color: var(--text-2, #c9c9d1); font-size: .86rem; box-shadow: var(--shadow-2, 0 6px 18px rgba(0,0,0,.35)); pointer-events: none; }
+.ace-house.mine { color: var(--gold, #e7b84b); border-color: color-mix(in srgb, var(--gold, #e7b84b) 50%, transparent); }
+@media (max-width: 640px) { .ace-house { top: 56px; max-width: calc(100vw - 24px); text-align: center; } }
+
+/* Dec 27: spoken "How to play" (room.js listenButton, recorded in the Voice Booth). The button only appears once the
+   game's first line is recorded; the line being read shows under the heading. */
+.rules summary h2 .listen { margin-left: auto; margin-right: 12px; font-size: .78rem; padding: 4px 12px; letter-spacing: .02em; }
+.rules .listen-now { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--r-sm); color: var(--text); font-size: .92rem; }

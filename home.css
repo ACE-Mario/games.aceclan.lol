@@ -11,16 +11,16 @@
 html, body { overflow-x: clip; }
 .hero {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px; align-items: center;
-  padding-block: 56px 40px;
+  padding-block: 34px 26px;
 }
 .hero-text { position: relative; z-index: 1; }
-.hero h1 { font-size: clamp(3.4rem, 8.5vw, 6.6rem); line-height: .88; margin: 4px 0 18px; letter-spacing: 1px; text-wrap: balance; }
+.hero h1 { font-size: clamp(3.4rem, 7vw, 5.6rem); line-height: .88; margin: 4px 0 16px; letter-spacing: 1px; text-wrap: balance; }
 .hero h1 span { color: var(--red); }
 .lede { color: var(--text-2); max-width: 50ch; margin: 0; font-size: 1.1rem; line-height: 1.6; }
-.cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+.cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
 .btn.primary.big.rejoin { background: var(--good); color: #06150e; }
 .btn.primary.big.rejoin:hover { background: #5ad49b; }
-.hero-facts { display: flex; gap: 28px; flex-wrap: wrap; margin: 34px 0 0; padding: 0; list-style: none; }
+.hero-facts { display: flex; gap: 28px; flex-wrap: wrap; margin: 24px 0 0; padding: 0; list-style: none; }
 .hero-facts li { display: flex; flex-direction: column; gap: 2px; }
 .hero-facts b { font: 700 1.9rem/1 var(--display); letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .hero-facts small { color: var(--muted); font-size: .82rem; }
@@ -37,12 +37,13 @@ html, body { overflow-x: clip; }
 
 /* The wall: real game art (copied from the cards below by the page script), tilted slightly, fading at the edges. */
 .hero-wall {
-  position: relative; height: 440px; perspective: 1400px;
+  position: relative; height: 340px; perspective: 1400px;
   -webkit-mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%);
   mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%);
 }
 /* The mask stops at the wall's own edge, so the oval alone left the right-hand tiles sliced off. Fade that side too. */
 @media (min-width: 961px) {
+  .wall-tile:nth-child(n+13) { display: none; }   /* three rows fit the shorter hero */
   .hero-wall {
     -webkit-mask: radial-gradient(ellipse 75% 80% at 55% 50%, #000 55%, transparent 100%), linear-gradient(to left, transparent, #000 16%);
     -webkit-mask-composite: source-in;
@@ -83,29 +84,76 @@ html, body { overflow-x: clip; }
 .live-card .live-btns { display: flex; gap: 6px; flex: none; }
 .live-card .btn { padding: 8px 14px; text-decoration: none; }
 
-/* ---- Category tabs (shared/shelves.js) ---- */
-.shelf-tabs {
-  position: sticky; top: 60px; z-index: 20; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
-  margin: 0 0 6px; padding: 5px; border-radius: 14px; width: max-content; max-width: 100%;
-  background: rgba(20,20,27,.88); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+/* ---- Game finder (shared/shelves.js): category tabs, search, "how many of you" ---- */
+.finder {
+  position: sticky; top: 60px; z-index: 20; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 6px; padding: 5px; border-radius: 14px;
+  background: rgba(20,20,27,.9); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-1);
 }
+.shelf-tabs { order: -1; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 0 1 auto; }
+.shelf-tabs[hidden] { display: none; }
 .shelf-tabs::-webkit-scrollbar { display: none; }
 .shelf-tabs button {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; cursor: pointer;
+  flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; border-radius: 10px; cursor: pointer;
   font: 700 .92rem/1 var(--display); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted);
-  background: transparent; border: 0; transition: background var(--dur-1), color var(--dur-1);
+  background: transparent; border: 0; transition: background var(--dur-1), color var(--dur-1), opacity var(--dur-1);
 }
-.shelf-tabs button small { font: 700 .72rem/1 var(--display); padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--muted); }
+.shelf-tabs button small { font: 700 .72rem/1 var(--display); padding: 3px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--muted); font-variant-numeric: tabular-nums; }
 .shelf-tabs button:hover { color: var(--text); background: rgba(255,255,255,.04); }
 .shelf-tabs button[aria-pressed="true"] { color: var(--text); background: var(--surface-3); box-shadow: var(--edge), 0 1px 2px rgba(0,0,0,.3); }
 .shelf-tabs button[aria-pressed="true"] small { background: var(--accent); color: #fff; }
+.shelf-tabs button.none { opacity: .4; }
+.finder-tools { display: flex; gap: 6px; flex: 1 1 240px; min-width: 0; margin-left: auto; }
+.finder-search, .finder-size {
+  position: relative; display: flex; align-items: center; height: 38px; border-radius: 10px; color: var(--muted);
+  background: var(--surface-2); border: 1px solid var(--line); transition: border-color var(--dur-1), background var(--dur-1);
+}
+.finder-search { flex: 1 1 auto; min-width: 0; }
+.finder-search:focus-within, .finder-size:focus-within { border-color: var(--line-strong); background: var(--surface-3); color: var(--text); }
+.finder svg { flex: none; width: 17px; height: 17px; margin-left: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
+.finder-search input {
+  flex: 1; min-width: 0; height: 100%; padding: 0 10px; border: 0; outline: 0; background: transparent; color: var(--text); font: 500 .95rem var(--body);
+}
+.finder-search input::placeholder { color: var(--muted); }
+.finder-search input:focus-visible, .finder-size select:focus-visible { outline: 0; }   /* the box around it lights up instead */
+.finder-search input::-webkit-search-cancel-button { filter: invert(.7); }
+.finder-search kbd { margin-right: 9px; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line-strong); font: 700 .75rem var(--display); color: var(--muted); }
+.finder-search:focus-within kbd { display: none; }
+.finder-size { flex: none; }
+.finder-size select {
+  height: 100%; padding: 0 30px 0 8px; border: 0; outline: 0; background: transparent; color: var(--text-2); cursor: pointer; appearance: none; -webkit-appearance: none;
+  font: 700 .85rem var(--display); letter-spacing: 1px; text-transform: uppercase;
+}
+.finder-size::after { content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; translate: 0 -70%; rotate: 45deg; pointer-events: none; }
+.finder-size select option { background: var(--surface-2); color: var(--text); text-transform: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.finder-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 46px 20px; text-align: center; color: var(--muted);
+  border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
+.finder-empty[hidden] { display: none; }
+.finder-empty b { font: 700 1.4rem var(--display); letter-spacing: 1px; color: var(--text); }
+.finder-empty .btn { margin-top: 6px; }
+
+/* Played lately: small chips of the last games opened from here */
+.recent[hidden], .recent:empty { display: none; }
+.recent h2 { margin: 0 0 10px; font-size: .82rem; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); }
+.recent-list { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.recent-list::-webkit-scrollbar { display: none; }
+.recent-chip { --g1: #20242f; --g2: #13161d;
+  flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 12px; cursor: pointer; color: var(--text);
+  background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--edge); font: inherit;
+  transition: background var(--dur-1), border-color var(--dur-1), transform var(--dur-1) var(--ease); }
+.recent-chip:hover, .recent-chip:focus-visible { background: var(--surface-2); border-color: var(--line-strong); transform: translateY(-2px); }
+.recent-chip .mini-art { width: 54px; aspect-ratio: 16 / 11; border-radius: 8px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(160deg, var(--g1), var(--g2)); }
+.recent-chip .mini-art svg, .recent-chip .mini-art img { width: 72%; height: auto; display: block; }
+.recent-chip b { font: 700 1.02rem/1 var(--display); letter-spacing: .5px; white-space: nowrap; }
 
 /* ---- Shelves of games ---- */
 .games { display: flex; flex-direction: column; gap: 44px; padding-block: 18px 20px; }
 .games.checking { visibility: hidden; }
-.shelf[hidden] { display: none; }
-.shelf-head h2 { scroll-margin-top: 140px; }   /* "Pick a party game" lands below the sticky site bar + category tabs */
+.shelf[hidden], .game[hidden] { display: none; }
+.shelf-head h2 { scroll-margin-top: 150px; }   /* "Pick a party game" lands below the sticky site bar + category tabs */
 .shelf-head { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .shelf-head h2 { margin: 0; font-size: 1.6rem; letter-spacing: 1.5px; text-transform: uppercase; }
 .shelf-head p { margin: 0; color: var(--muted); font-size: .92rem; }
@@ -167,12 +215,19 @@ html, body { overflow-x: clip; }
 }
 .shelf[data-n="1"] .games:has(.feature) { grid-template-columns: minmax(0, 780px); }
 .shelf[data-n="1"] .game.feature { grid-column: 1 / -1; }
+/* A lone daily puzzle is a slim strip, so the party games start higher up the page. */
+@media (min-width: 641px) {
+  .shelf[data-n="1"] .game.feature .art { flex: 0 0 300px; min-height: 160px; }
+  .shelf[data-n="1"] .game.feature .art .icon { width: 62%; }
+  .shelf[data-n="1"] .game.feature .body { padding: 18px 24px; }
+  .shelf[data-n="1"] .game.feature h3 { font-size: 1.8rem; }
+}
 
 .more { text-align: center; color: var(--muted); padding: 18px 0 0; margin: 0; }
 
 @media (max-width: 960px) {
   .hero { grid-template-columns: minmax(0, 1fr); padding-block: 30px 24px; gap: 10px; }
-  .hero-wall { order: -1; height: 230px; margin-inline: -20px; }
+  .hero-wall { order: -1; height: 150px; margin-inline: -20px; }
   .wall-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); inset: -10px -60px; transform: rotateX(18deg) rotateZ(-4deg); }
   .hero-facts { margin-top: 26px; gap: 22px; }
 }
@@ -180,6 +235,17 @@ html, body { overflow-x: clip; }
 @media (max-width: 720px) {
   .sitebar .pill { display: none; }
   .sitebar-inner { flex-wrap: nowrap; }
+  /* Phones: the search row scrolls away with the page, the category tabs stay stuck under the site bar. */
+  .finder { display: contents; }
+  .finder-tools { margin: 0 0 10px; flex: none; }
+  .finder-search, .finder-size { height: 44px; }
+  .finder-search kbd { display: none; }
+  .shelf-tabs {
+    position: sticky; top: 60px; z-index: 20; padding: 5px; margin: 0 -20px 4px; padding-inline: 20px; border-radius: 0;
+    background: rgba(13,13,18,.92); border-block: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .shelf-tabs button { padding: 10px 11px; }
+  .shelf-tabs { -webkit-mask: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 }
 @media (max-width: 640px) {
   .game.feature { grid-column: 1 / -1; flex-direction: column; }
@@ -200,12 +266,20 @@ html, body { overflow-x: clip; }
   .game .body { padding: 10px 12px 12px; }
   .shelf-head h2 { font-size: 1.35rem; }
   .shelf-head p { display: none; }
-  .hero h1 { font-size: 3.6rem; }
-  .lede { font-size: 1rem; }
-  .cta .btn.big { flex: 1 1 auto; }
+  .hero { padding-block: 14px 18px; }
+  .hero-wall { height: 116px; }
+  .hero h1 { font-size: 3rem; margin-bottom: 10px; }
+  .lede { font-size: .95rem; line-height: 1.5; }
+  .hero-facts { display: none; }
+  .cta { margin-top: 16px; flex-wrap: nowrap; }
+  .cta .btn.big { flex: 1 1 0; padding-inline: 10px; font-size: .85rem; white-space: nowrap; }
+  .cta .btn.big.rejoin { flex-basis: 100%; }
+  .cta:has(.rejoin:not([hidden])) { flex-wrap: wrap; }
+  .games { gap: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .game, .game .icon, .game .mini, .play { transition: none; }
   .wall-tile, .pill.up::before, .live-dot { animation: none; }
   .game:hover { transform: none; }
 }
+.games > .recent:not([hidden]) { margin-bottom: -16px; }

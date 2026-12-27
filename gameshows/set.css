@@ -1,0 +1,180 @@
+/* Game shows: the TV studio around the game (Dec 27 2026). Goes with gameshows/set.js; loaded after look.css.
+   Keeps the "matte game night" rules: no gloss, no neon glow, no bright blobs, nothing that flashes. Depth comes
+   from the drawn set behind the show, soft dark shadows and slow motion. Colour changes fade over half a second. */
+
+/* ---- The set: fixed behind everything, only while a game is on stage --------------------------------------------- */
+.gs-set { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .8s ease, filter .9s ease; }
+.gs-set svg { width: 100%; height: 100%; display: block; }
+body.in-stage .gs-set { opacity: 1; }
+html.v3d-on .gs-set { display: none; }      /* the optional 3D studio replaces the drawn set */
+body.gs.in-stage .layout, body.gs.in-stage > main { position: relative; z-index: 1; }
+/* The old flat stage colour stays underneath as the fallback while the set loads. */
+
+/* A soft dark vignette over the set so the show screen stays the brightest thing on screen. */
+.gs-set::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(0,0,0,.42), transparent 75%),
+    linear-gradient(180deg, rgba(0,0,0,.25), transparent 22%, transparent 70%, rgba(0,0,0,.35));
+}
+
+/* Parts of the set that take the mood colour (class "acc"), and the lamp lenses. */
+.gs-set .acc { transition: fill .7s ease, opacity .7s ease; }
+.gs-set .lens { transition: opacity .8s ease, fill .8s ease; }
+body[data-gs-mood="right"] .gs-set .acc, body[data-gs-mood="big"] .gs-set .acc { fill: #45c58a; }
+body[data-gs-mood="wrong"] .gs-set .acc { fill: #e5566b; }
+body[data-gs-mood="right"] .gs-set .lens, body[data-gs-mood="big"] .gs-set .lens { opacity: .6; }
+body[data-gs-mood="wrong"] .gs-set .lens { fill: #e5566b; opacity: .45; }
+/* Tense (final answer, the hunter closing in): the room dims slowly and the lamps go down. */
+body[data-gs-mood="tense"] .gs-set { filter: brightness(.62) saturate(.8); }
+body[data-gs-mood="tense"] .gs-set .lens { opacity: .12; }
+
+/* ---- Slow motion in the set (all of it switched off for reduced motion) ------------------------------------------ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Audience: a little bob, a hop and arms up when someone gets one right. */
+  .gs-set .fan { transform-box: fill-box; }
+  .gs-set .fan > * { animation: gsBob 5s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+  body[data-gs-mood="right"] .gs-set .fan > *, body[data-gs-mood="big"] .gs-set .fan > * { animation: gsHop .55s ease-in-out infinite alternate; animation-delay: calc(var(--d) * -.25); }
+  /* Summit: stars twinkle softly, clouds drift, the flag waves. */
+  .gs-set .star { animation: gsTwinkle 6s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+  .gs-set .cloud.c1 { animation: gsDrift 90s linear infinite; }
+  .gs-set .cloud.c2 { animation: gsDrift 120s linear infinite reverse; }
+  .gs-set .cloud.c3 { animation: gsDrift 150s linear infinite; }
+  .gs-set .flag { transform-box: fill-box; transform-origin: 0 50%; animation: gsWave 2.4s ease-in-out infinite; }
+  /* Spin: the wheels turn, faster when the wheel is spinning in the game. */
+  .gs-set .wheel { transform-box: view-box; animation: gsTurn 160s linear infinite; }
+  .gs-set .wheel.w2 { animation-direction: reverse; }
+  body[data-gs-phase="spinning"] .gs-set .wheel { animation-duration: 18s; }
+  /* Big Board: monitors flip over now and then. */
+  .gs-set .tile.flip { transform-box: view-box; animation: gsFlip 16s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+  /* Hunted: city windows go on and off; a red light walks down the ladder towards home. */
+  .gs-set .win { animation: gsWindow 11s steps(1) infinite; animation-delay: calc(var(--d) * -1); }
+  .gs-set .slab .chase { animation: gsChase 6s ease-in-out infinite; animation-delay: calc(var(--i) * .5s); }
+  body[data-gs-mood="tense"] .gs-set .slab .chase { animation-duration: 3s; }
+  /* Trivia: the question-mark plaques sway a touch. */
+  .gs-set .plaque { transform-box: fill-box; transform-origin: 50% 0; animation: gsSway 7s ease-in-out infinite; }
+  .gs-set .plaque.p2 { animation-delay: -3s; }
+  /* Punchline: the curtains breathe. */
+  .gs-set .curtain { animation: gsCurtain 9s ease-in-out infinite; }
+  .gs-set .curtain.c2 { animation-delay: -4.5s; }
+  /* Long Shot: the score tubes fill and drain slowly. */
+  .gs-set .fill { transform-box: view-box; animation: gsTube 14s ease-in-out infinite; animation-delay: calc(var(--d) * -1); }
+  .gs-set .arrow { transform-box: fill-box; }
+}
+@keyframes gsBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes gsHop { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+@keyframes gsTwinkle { 0%, 100% { opacity: .2; } 50% { opacity: .7; } }
+@keyframes gsDrift { from { translate: -260px 0; } to { translate: 1860px 0; } }
+@keyframes gsWave { 0%, 100% { transform: skewY(0) scaleX(1); } 50% { transform: skewY(6deg) scaleX(.9); } }
+@keyframes gsTurn { to { transform: rotate(360deg); } }
+@keyframes gsFlip { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.05); } }
+@keyframes gsWindow { 0%, 60% { opacity: .32; } 61%, 100% { opacity: .05; } }
+@keyframes gsChase { 0%, 70%, 100% { opacity: 0; } 8% { opacity: .35; } 20% { opacity: 0; } }
+@keyframes gsSway { 0%, 100% { rotate: -1.5deg; } 50% { rotate: 1.5deg; } }
+@keyframes gsCurtain { 0%, 100% { transform: skewX(0); } 50% { transform: skewX(.8deg); } }
+@keyframes gsTube { 0%, 100% { transform: scaleY(var(--h)); } 50% { transform: scaleY(calc(var(--h) * .55)); } }
+.gs-set .arms { display: none; }
+/* The big set pieces stay in the background: they echo the game's own wheel/board/ladder, so they're kept dim. */
+.gs-set .wheel { opacity: .5; }
+.gs-set .tile { opacity: .42; }
+.gs-set .ladder { opacity: .5; }
+.gs-set .target { opacity: .55; }
+.gs-set .books { opacity: .6; }
+.gs-set .curtain { filter: brightness(.78); }
+body[data-gs-mood="big"] .gs-set .arms { display: inline; }
+.gs-set .fill { transform: scaleY(var(--h)); }
+
+/* ---- The show screen on the set: a deeper bezel, a floor shadow and a little texture per show -------------------- */
+body.gs.in-stage .show, body.gs.in-stage .bb-show, body.gs.in-stage .hx-card, body.gs.in-stage .ss-board-frame, body.gs.in-stage .sp-show {
+  box-shadow: 0 0 0 1px var(--gs-line), 0 0 0 7px #0b0a0f, 0 0 0 8px rgba(255,255,255,.07), 0 40px 80px rgba(0,0,0,.62), 0 12px 24px rgba(0,0,0,.4);
+}
+/* Faint drawn textures inside the screen (each show its own), under the content. */
+body.gs .screen, body.gs .st-body { background-image: var(--gs-tex, none), radial-gradient(ellipse 90% 60% at 50% 0%, color-mix(in srgb, var(--gs) 8%, transparent), transparent 70%); background-color: var(--gs-screen); }
+body.gs-summit { --gs-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='160'%3E%3Cg fill='none' stroke='%238fb0ff' stroke-opacity='.06' stroke-width='1.4'%3E%3Cpath d='M-10 120 Q60 60 120 100 T250 80'/%3E%3Cpath d='M-10 140 Q60 85 120 120 T250 104'/%3E%3Cpath d='M-10 100 Q60 35 120 80 T250 56'/%3E%3Cpath d='M-10 80 Q60 10 120 60 T250 32'/%3E%3C/g%3E%3C/svg%3E"); }
+body.gs-trivia { --gs-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Ctext x='18' y='50' font-family='sans-serif' font-weight='700' font-size='34' fill='%238b7bff' fill-opacity='.05'%3E%3F%3C/text%3E%3Ctext x='78' y='108' font-family='sans-serif' font-weight='700' font-size='26' fill='%238b7bff' fill-opacity='.04'%3E%3F%3C/text%3E%3C/svg%3E"); }
+body.gs-punchline { --gs-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='52'%3E%3Cg fill='none' stroke='%23ef7a86' stroke-opacity='.05'%3E%3Crect x='1' y='1' width='48' height='22' rx='2'/%3E%3Crect x='53' y='1' width='48' height='22' rx='2'/%3E%3Crect x='-25' y='27' width='48' height='22' rx='2'/%3E%3Crect x='27' y='27' width='48' height='22' rx='2'/%3E%3Crect x='79' y='27' width='48' height='22' rx='2'/%3E%3C/g%3E%3C/svg%3E"); }
+body.gs-longshot { --gs-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='none' stroke='%233cc7b4' stroke-opacity='.05'%3E%3Ccircle cx='90' cy='90' r='20'/%3E%3Ccircle cx='90' cy='90' r='44'/%3E%3Ccircle cx='90' cy='90' r='68'/%3E%3C/g%3E%3C/svg%3E"); }
+
+/* ---- Bumpers: a title band that sweeps across the middle of the screen --------------------------------------------- */
+.gs-bumper { position: fixed; inset: 0; z-index: 60; pointer-events: none; display: grid; place-items: center; visibility: hidden; }
+.gs-bumper.go { visibility: visible; }
+.gs-bumper-band {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 100%; padding: 22px 20px 20px; background: #0c0b10;
+  border-block: 1px solid rgba(255,255,255,.1); box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  clip-path: inset(0 100% 0 0);
+}
+.gs-bumper-band::before, .gs-bumper-band::after { content: ""; position: absolute; left: 0; right: 0; height: 4px; background: var(--gs); }
+.gs-bumper-band::before { top: -1px; } .gs-bumper-band::after { bottom: -1px; opacity: .5; }
+.gs-bumper-logo { font: 700 .78rem/1 var(--display, "Rajdhani", sans-serif); letter-spacing: 6px; text-transform: uppercase; color: var(--gs); }
+.gs-bumper-band b { font: 700 clamp(2rem, 6vw, 4.2rem)/1 var(--display, "Rajdhani", sans-serif); letter-spacing: .14em; text-transform: uppercase; color: #f6f4fb; }
+.gs-bumper-band small { font: 600 clamp(.9rem, 1.8vw, 1.15rem)/1.3 var(--body, "Manrope", sans-serif); color: var(--gs-text2, #c3c1cf); text-align: center; }
+.gs-bumper.go .gs-bumper-band { animation: gsBand 1.9s cubic-bezier(.7,0,.2,1) forwards; }
+.gs-bumper.go .gs-bumper-band b { animation: gsTrack 1.9s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes gsBand { 0% { clip-path: inset(0 100% 0 0); } 18% { clip-path: inset(0 0 0 0); } 80% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 100%); opacity: 1; } }
+@keyframes gsTrack { 0% { letter-spacing: .5em; opacity: 0; } 25% { opacity: 1; } 60%, 100% { letter-spacing: .14em; } }
+@media (prefers-reduced-motion: reduce) {
+  .gs-bumper.go .gs-bumper-band { animation: gsFade 1.9s ease forwards; clip-path: none; }
+  .gs-bumper.go .gs-bumper-band b { animation: none; }
+}
+@keyframes gsFade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
+
+/* ---- The host: character + caption bubble, bottom left ----------------------------------------------------------- */
+.gs-host {
+  position: fixed; left: 14px; bottom: 14px; z-index: 45; display: flex; align-items: flex-end; gap: 8px;
+  max-width: min(400px, calc(100vw - 28px)); pointer-events: none;
+  translate: -120% 0; transition: translate .45s cubic-bezier(.2,.8,.2,1);
+}
+.gs-host.on { translate: 0 0; }
+body:not(.in-stage) .gs-host { display: none; }
+.gs-host-art { width: 74px; height: 89px; flex: none; filter: drop-shadow(0 10px 16px rgba(0,0,0,.55)); }
+.gs-host .gs-mouth-open, .gs-host.talk .gs-mouth-shut, .gs-face .gs-mouth-open { display: none; }
+.gs-host.talk .gs-mouth-open { display: inline; }
+.gs-host.blink .gs-eyes { transform: scaleY(.15); transform-origin: 40px 35px; }
+.gs-host-bubble {
+  pointer-events: auto; margin-bottom: 18px; padding: 10px 14px 11px; border-radius: 14px 14px 14px 4px;
+  background: #f3efe6; color: #17151d; box-shadow: 0 14px 30px rgba(0,0,0,.45); min-width: 150px;
+}
+.gs-host-name { display: block; font: 700 .66rem/1 var(--display, "Rajdhani", sans-serif); letter-spacing: 3px; text-transform: uppercase; color: color-mix(in srgb, var(--gs) 60%, #17151d); margin-bottom: 4px; }
+.gs-host-line { margin: 0; font: 600 .92rem/1.4 var(--body, "Manrope", sans-serif); }
+.gs-host-line:empty { display: none; }
+.gs-host-line.in { animation: gsLine .35s ease both; }
+@keyframes gsLine { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.gs-host-tools { display: flex; gap: 6px; margin-top: 8px; }
+.gs-host-tools:has(button:not([hidden])) { display: flex; }
+.gs-host-tools button {
+  font: 700 .7rem/1 var(--display, "Rajdhani", sans-serif); letter-spacing: 2px; text-transform: uppercase;
+  padding: 7px 11px; border-radius: 999px; border: 0; cursor: pointer; background: #17151d; color: #f3efe6;
+}
+.gs-host-tools button:hover { background: color-mix(in srgb, var(--gs) 40%, #17151d); }
+.gs-host-tools button[hidden] { display: none; }
+/* The How to play button only shows in the lobby or during the tour. */
+body:not(.gs-lobby) .gs-host:not(.tour) .gs-host-tools { display: none; }
+body.gs-lobby .gs-host:not(.talk):not(.tour) .gs-host-line:not(.in) { display: none; }
+/* Summit's own host bubble gets the drawn host as its face. */
+body.gs .show-host .host-face.gs-face { background: none; box-shadow: none; width: 46px; height: 55px; border-radius: 0; overflow: visible; }
+body.gs .show-host .host-face.gs-face svg { width: 100%; height: 100%; }
+
+/* Phones: no room for the character, so the host is a slim caption under the top bar. */
+@media (max-width: 760px) {
+  .gs-host { left: 50%; bottom: auto; top: 52px; max-width: calc(100vw - 20px); translate: -50% -160%; }
+  .gs-host.on { translate: -50% 0; }
+  .gs-host-art { display: none; }
+  .gs-host-bubble { margin-bottom: 0; padding: 7px 12px; border-radius: 12px; min-width: 0; }
+  .gs-host-name { display: none; }
+  .gs-host-line { font-size: .82rem; }
+  .gs-host-tools { margin-top: 0; }
+  .gs-host-line.in + .gs-host-tools, .gs-host-line:not(:empty).in ~ .gs-host-tools { margin-top: 6px; }
+  /* In the lobby on a phone the How to play pill sits bottom right, out of the way of the lobby bar. */
+  body.gs-lobby .gs-host { top: auto; bottom: 12px; left: 12px; right: 12px; max-width: none; translate: 0 0; justify-content: flex-end; transition: none; }
+}
+
+/* ---- "+N" chip that rises off a score when it goes up ------------------------------------------------------------ */
+.gs-gain {
+  position: fixed; z-index: 55; pointer-events: none; translate: -50% -100%;
+  font: 700 .95rem/1 var(--display, "Rajdhani", sans-serif); letter-spacing: 1px; color: #0f1a13;
+  background: #45c58a; padding: 4px 8px; border-radius: 999px; box-shadow: 0 6px 14px rgba(0,0,0,.4);
+  animation: gsGain 1.4s cubic-bezier(.2,.8,.2,1) forwards;
+}
+@keyframes gsGain { 0% { opacity: 0; transform: translateY(6px) scale(.8); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px); } }
+@media (prefers-reduced-motion: reduce) { .gs-gain { animation-duration: 1.6s; } }

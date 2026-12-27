@@ -435,7 +435,7 @@
       const sc = host.scene;
       if (mode === "replace") {
         if (!sc) return host.note("Pick a scene first.");
-        if (!confirm(`Swap the map on "${sc.name}" for this one?${result.scenes.length > 1 ? ` It makes ${result.scenes.length} maps: the first replaces this scene, the rest are added after it.` : ""} Its tokens (except the players'), props, labels and triggers go.`)) return;
+        if (!await aceAsk.yes(`Swap the map on "${sc.name}" for this one?${result.scenes.length > 1 ? ` It makes ${result.scenes.length} maps: the first replaces this scene, the rest are added after it.` : ""} Its tokens (except the players'), props, labels and triggers go.`, { ok: "Swap", danger: true })) return;
       }
       busy = true;
       const go = $q(".tt-gen-go");

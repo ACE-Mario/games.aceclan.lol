@@ -24,6 +24,9 @@ Other sites it talks to: `riot.aceclan.lol` (RIOT API on the PC: daily-game lead
 for the Hangout's Trophy Room/History Hall), `jerry.aceclan.lol` (Jerry, the Discord bot: hides games, admin tabs,
 error inbox). Those programs are on the PC, not in this repo.
 
+**New game? Use the Game Kit (`GAMEKIT.md`):** `python tools/gamekit/gamekit.py new <id> "<Name>" [--template turns|rounds]
+[--category party]` writes a working game and lists it everywhere below (hidden until `gamekit.py show <id>`).
+
 ## Shared pieces (used by many games)
 
 | File | What it does |
@@ -31,26 +34,44 @@ error inbox). Those programs are on the PC, not in this repo.
 | `index.html`, `home.css` | Home page: shelves of game cards with category tabs. New game = add a card here |
 | `hidden.json` | Game ids hidden from the home page (Jerry's Games tab edits it); hidden games can't be spectated |
 | `404.html` | Sends pre-Dec-8 links (`/sketch/?room=X`) to the new category folders |
+| `favicon.ico`, `apple-touch-icon.png` | Site icon (browsers ask for `/favicon.ico` by themselves, so pages need no tag) |
 | `shared/paths.js` | Which category folder each game id is in (`AcePaths.path(id)`). New game = add its id here |
 | `shared/live.js` | Connects a page to the games server (player id, name, server online check) |
-| `shared/room.js`, `room.css` | Start screen, lobby, seats, leader admin panel and log for the seated games |
+| `shared/room.js`, `room.css` | Start screen, lobby, seats, Leader tools (per-person Give seat / Move (swap) / Bot / Leader / Kick, "dropped out" card + red dot on Room) and log for the seated games. Kick is `admin_kick` in `server/server.py` (`kick`, 10 min ban in `room.banned`); seat moves are `admin_seat` / `admin_give_seat` in `base.py`. Test: `node server/playtest/leader_tools_browsers.js` (local server on 5050) |
 | `shared/stage.js`, `stage.css` | Full-screen "stage" while a game is on; side panel becomes a Room drawer |
 | `shared/site.css` | The shared "matte game night" look: tokens, fonts, `.ace-*` helpers, top bar, buttons |
 | `shared/fx.js`, `fx.css` | Browser-made sounds + sound toggle, card/chip motion, confetti, end banner, avatars |
 | `shared/showtime.js`, `.css` | Game-show kit: studio sounds, lighting cues, host lines, clock (Game shows shelf) |
 | `gameshows/showbook.js`, `.css`, `look.css` | Game shows' Hall of Fame / records view and shared show styling |
+| `shared/scene.js`, `scene.css` | Party "sets": `<script src=scene.js data-set="studio">` paints a room behind the game (fixed layer at z-index -1: wall, floor, SVG props, slow ambient motion), swaps the colour tokens to that room's material (`body.set-on-<set>`, `--s-tex`/`--s-slab` for panels), drops the status plaque in, slides a phase card across on status changes (`data-cards="none"` or a pattern to limit) and plays the set's sting. Sets: studio, post, parlour, workshop, cellar, clippings, bureau, town, office, booth, stage (one per existing party game). Matte only: no gloss/glow/bright blobs |
+| `shared/hostlines.js` | Host lines that react to the game: when scene.js reports a new status, plays one recorded line from the game's `voice/lines.json` whose `on` pattern matches (`voice/<id>.ogg`, recorded in the Voice Booth; silent if missing). Party games' `lines.json` hold these; the spoken How to play is `voice/howto.json` |
+| `gameshows/set.js`, `set.css` | The TV studio around the 8 seated shows (loaded after room.js, wraps `AceRoom.start` like view3d.js): a drawn set per show behind the stage (mountains, wheels, monitor walls, chase ladder, bookcases, comedy club, targets, theatre) + truss + audience that cheers, mood fades (`body[data-gs-mood]`: right/wrong/tense/big, never flashing), title bumpers at big moments, a drawn host with captions + "How to play" tour in the lobby, question slide-ins, score count-ups (Spin/Big Board/Hunted). One `DIRECTORS[show]` per show turns state changes into events. `window.AceSet` = `{say, bump, mood, voice}` |
+| `gameshows/<show>/voice/howto.json`, `lines.json` | Host voice script per show (recorded in `voicebooth/`): `[{id, text, context}]`, `howto-N` = How to play in order, `<event>_N` in lines.json = variants (game picks one). Audio = `voice/<id>.ogg` next to it, played with the caption when it exists, silent otherwise (Summit: voice only, its server writes the bubble text) |
+| `shared/kit.js`, `kit.css` | Game Kit page side: `AceKit.start({game, render(s, ui)})` reads the game's `game.json` (title, options, rules) and wraps `AceRoom.start`; `ui` = `h()` DOM builder, button, choices, `field` (text box that keeps typing across redraws), clock, scores, waiting, die. Guide: `GAMEKIT.md` |
+| `tools/gamekit/` | Game Kit tool: `gamekit.py new/check/sim/show/hide/remove/templates`; `templates/turns` (push-your-luck dice) and `templates/rounds` (everyone guesses a number) are the starter games `new` copies (`__ID__`/`__NAME__`/`__CLASS__` placeholders). `sim` = bots play N games in-process: length, wins by seat, score gaps (works on any game with bots). Test of the kit itself: `python tools/gamekit/test_gamekit.py` |
 | `shared/cards.js` | Draws playing cards (poker, canasta, casino) |
+| `cards-and-boards/tablekit/tablekit.css` | Dec 27 "real table" look for every cards-and-boards game: texture tokens (`--tk-felt`, `--tk-wood`, `--tk-paper`, `--tk-grain`, `--tk-carpet`, browser-made SVG noise, overlay-blended on a colour), room backdrops (`body.tk-den` / `tk-carpet` / `tk-study`, or `--stage-bg: var(--tk-room-den)`), card stock on `.pcard`, voice caption. Loaded before each game's style.css; each game's own "Dec 27 table look" block sits at the end of its CSS |
+| `cards-and-boards/voice.js` | `AceTableVoice`: recorded dealer/host lines during play. Each game folder has `voice/lines.json` (`{id, group, text, context}`; groups hold alternative takes); a line plays only once `voice/<id>.ogg` exists (recorded in the Voice Booth, `voicebooth/`), silent otherwise. `say(group)`, `cue(key, token, group)` (says it when token changes), `rulesButton(spot, group)` (casino's per-table `rules-<table>` how-to-play); Voice on/off (shared `ace-voice` setting) shows once a line has played. Room games' spoken How to play is `voice/howto.json` + `shared/voicelines.js`, not this file. Casino lines are all in `casino/voice/` (prefixes rl/mw/bc/bj/cr/he/sl/vp) |
+| `shared/view3d.js` | Optional 3D view on the six studio shows + poker/canasta: 3D button in the stage tools (remembered, `ace-view3d`), wraps `AceRoom.start` to read each state, docks the page's board as a panel, lazy-loads `hangout/solo.js` |
+| `cards-and-boards/table3d/` | Optional 3D table for landlord/snakes/crown/dice: `hook.js` (3D/2D switch, localStorage `ace-3d-<game>`, passes the AceRoom render state on, lazy-loads three.js), `table3d.js` engine (court bake, propkit, Hangout block people as counters, dice that land on the server's value, orbit cam), one adapter per game (`<game>.js`) |
 | `shared/board.js`, `board.css`, `day.js` | Daily-game clan leaderboard (scores kept by the RIOT API) and the shared daily puzzle number |
-| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, daily frame CSS |
-| `shared/shelves.js` | Category tabs on the home page and Discord picker |
+| `daily/kit/` | Daily games' shared extras: browser stats/streaks, past puzzles (`?play=N`), today's dailies strip, `AceDaily.countdown(el)` (ticking "next puzzle in"), `AceDaily.failed(el, text)` (load error + Try again), `AceDaily.copy(text, note)` (Copy result, shows the text if the clipboard is blocked), daily frame CSS (incl. the one-row site bar on phones). Runs save the answers/rounds/puzzle they started with, so a patch mid-day can't change them |
+| `daily/kit/scene.js`, `scene.css` | Daily games' look: illustrated line-art backdrop per game (hex runes, crossword pages, survey contours, tile stacks, sound rings; slow drift only), title badge, first-load entrance, `AceScene.stamp/ripple/count/deal` for reveals |
+| `daily/kit/voice.js` + `daily/<game>/voice/lines.json` | Daily games' host (`AceHost`, on top of `shared/voicelines.js`): `lines.json` = the script (welcome, back, howto-N explainer, reactions; recorded in the Voice Booth as `voice/<id>.ogg`). `AceHost.say("right")` plays a random recorded one of right-1, right-2...; welcome once, "back" once a day, "Hear how to play" + Host on/off pill appear once lines are recorded; silent until then |
+| `shared/shelves.js` | Game finder on the home page and Discord picker: category tabs, search (`/` key), "How many of you?" filter read from each card's first tag (player count, e.g. "2–16 players"; keep that tag first), "Played lately" chips (localStorage `ace-recent`) |
 | `shared/errors.js` | Sends page crashes to Jerry's Errors tab (server side: `server/error_report.py`) |
 | `shared/discord-start.js`, `discord-game.js`, `discord-hello.js` | Discord Activity plumbing: routes ACEdle vs ACE Games, proxy paths, Games button |
 | `shared/vendor/` | Bundled libs (three.js build, Socket.IO, Discord SDK, hls.js); pages in Discord can't load other sites |
-| `signin/` | Discord sign-in on the web (casino wallet, remembered, optional) |
+| `signin/` | Discord sign-in on the web (casino wallet, remembered, optional). `?admin=1` also asks for an admin token (kept in sessionStorage) for `admin/` |
+| `voicebooth/` | games.aceclan.lol/voicebooth: the ACE host's Voice Booth (owner-only, noindex, same sign-in as `admin/`, or no sign-in at http://localhost:5050/voicebooth/ on the PC). Lists every game folder with `voice/lines.json` (the game's own lines) or `voice/howto.json` (spoken How to play, ids `howto-N`), both `[{"id","text","context"}]`; shows one line at a time with its context, records with Dub Off's mic (`party/dub/engine.js` Mic, settings shared via `ace-dub-mic`), retake / play back / keep, progress per game. Kept takes go to `server/voicebooth.py`: raw WAV kept in `server/saved/voicebooth/raw/`, turned into the Clammy voice by ElevenLabs speech-to-speech with Jerry's settings (key from `G:\Discord\keys.env`, stops under 10k credits), saved as `<game>/voice/<id>.ogg` (Opus, ffmpeg); Publish commits only voice/*.ogg and pushes main |
+| `shared/voicelines.js` | `AceVoice`: games play a recorded line with `AceVoice.play(game, id)` (silent when the .ogg isn't there), `sequence`, `lines`, on/off (`ace-voice`). `shared/room.js` loads it and adds a Listen button to the How to play box once a game's first `howto` line is recorded |
+| `admin/` | games.aceclan.lol/admin: the ACE host's control panel (owner-only, noindex): live rooms + players (watch, message, remove, close), message everyone, pause new games, switch single games off, restart / restart when empty / stop the server, server log, admin action log. Server side `server/admin.py`; owner = `ADMIN_DISCORD_IDS` in `server/discord.env`. Banners from it show on every page through `shared/live.js` (`ace-notice` event) |
 | `discord/` | ACE Games Discord Activity: the game picker (`hub.js`), one room per game per call |
-| `satisfactory/` | Loser Inc live map (Satisfactory server), squaremap style: full-screen Leaflet map (`shared/vendor/leaflet.*`; art = person's 8192 px in-game map as `map.jpg` + `tiles/`, © Coffee Stain) with players, trains, drones, machines, foundations/walls and every building at its real footprint (from the mod's `/api/satisfactory/world`, asked once a minute, cached in localStorage; belts/pipes/rails drawn from its splines), belts/rails (belt and pipe ends are joined to the machine within 10 m, since the mod gives port positions, not machine middles), and a side panel with tabs (power, production, factory, storage finder, trains). `shell.html` = same page with absolute games.aceclan.lol links, embedded in the ACE Stats mod, which serves it + `/api/satisfactory` itself on Apex port 6065 (map.aceclan.lol via Cloudflare). Fallback data: `server/satisfactory.py`. `satisfactory/3d/` = first-person 3D factory view, SWITCHED OFF Dec 23 (person: too gimmicky): no button, `#3d` does nothing, code kept (`open3d()` in `app.js` still works if re-wired); renderer `3d/factory3d.js` (shared, e.g. blueprint previews), ACE's own models `3d/models.js`, belts `3d/belts.js`, data contract for ACE Stats 1.3's `/api/satisfactory/world` in `3d/README.md`, `?sample` = made-up test factory. Not a game, not on the home page |
+| `satisfactory/` | Loser Inc live map (Satisfactory server), squaremap style: full-screen Leaflet map (`shared/vendor/leaflet.*`; art = person's 8192 px in-game map as `map.jpg` + `tiles/`, © Coffee Stain) with players, trains, drones, machines, foundations/walls and every building at its real footprint (from the mod's `/api/satisfactory/world`, asked once a minute, cached in localStorage; belts/pipes/rails drawn from its splines), belts/rails (belt and pipe ends are joined to the machine within 10 m, since the mod gives port positions, not machine middles), and a side panel with tabs (power, production, factory, storage finder, trains). `resources.js` = plug-in (through `AceMap.addLayer/addTab` at the end of `app.js`): Resource nodes + Collectibles layers and a Resources tab (free/all nodes per purity, nearest nodes/slugs/Somersloops to a pioneer) from ACE Stats 1.4's `/api/satisfactory/nodes`. `admin/` = owner admin page (noindex, unlinked): admin key, give items (basket, kits), teleport on a map, admin log; routes `/api/admin/*` (header `X-Ace-Key`) documented at the top of `admin/admin.js`. `shell.html` files (map, `blueprints/`, `admin/`) = same pages with absolute games.aceclan.lol links; ACE Stats 1.4+ fetches them from games.aceclan.lol every 10 min (embedded copy as fallback) and serves them + `/api/satisfactory` itself on Apex port 6065 (map.aceclan.lol via Cloudflare), so keep each shell in step with its index.html. Fallback data: `server/satisfactory.py`. `satisfactory/3d/` = first-person 3D factory view, SWITCHED OFF Dec 23 (person: too gimmicky): no button, `#3d` does nothing, code kept (`open3d()` in `app.js` still works if re-wired); renderer `3d/factory3d.js` (shared, e.g. blueprint previews), ACE's own models `3d/models.js`, belts `3d/belts.js`, data contract for ACE Stats 1.3's `/api/satisfactory/world` in `3d/README.md`, `?sample` = made-up test factory. Not a game, not on the home page |
 | `satisfactory/blueprints/` | Blueprint library (map.aceclan.lol/blueprints; `shell.html` = copy with absolute links for the ACE Stats mod to serve): server's blueprints with 3D preview (`view3d.js`: orbit camera on the 3D view's `../3d/factory3d.js` renderer and models), cost vs storage, items/min (`analyze.js`, game data `game.json` from `tools/satisfactory/blueprint_gamedata.py`), upload/download, versions + diff, Plan a chain, "Will it fit?" on the live map (`fit.js`, loaded by `../app.js` on `?fit=`). Reads .sbp with `shared/vendor/satisfactory-file-parser.min.js` (MIT). API served by the mod: `API.md`; local stand-in `tools/satisfactory/blueprint_api_mock.py`; test `node tools/satisfactory/test_blueprints.js` |
-| `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page. `gamessheet/` just redirects there |
+| `mcworld/` | ACE Minecraft World: walk or fly around old Minecraft world saves in the browser (the MC server is gone). `anvil.js` reads region/chunk NBT (1.13+, pre-1.13 numeric ids, gzip/zlib/LZ4), `blocks.js` block colours + shapes (no Mojang textures), `mesher.js` face-culled meshes with smooth light/AO, `worker.js` fetches + meshes off the main thread, `app.js` fly/walk camera, region overview map, players' last spots, `#w=&d=&p=` links, "open a world folder from this computer". Server side `server/mcsave.py`. Not a game, not on the home page |
+| `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page, in the Tabletop look (`body.tt-page` + `together/dnd/look.css`). `gamessheet/` just redirects there |
+| `together/voice.js` + `<game>/voice/` | Recorded voice lines for Board, Bingo, Tabletop and the sheet (Dub Off style: the person records them). Same files as the Voice Booth: `voice/howto.json` = "Hear how it works" button on the start screen, `voice/lines.json` = tips played once per browser at a moment (`TogetherVoice.setup({room, classes, clicks})` at the bottom of each page); `voice/<id>.ogg` plays if it exists, else silence. Own player (not `shared/voicelines.js`) because these pages time lines by page moments and the sheet isn't in `AcePaths`; follows the sound switch and `ace-voice` off, shows subtitles |
 | `tools/blueprint-organiser/` | ACE Blueprint Organiser: Windows .exe (C# WinForms) that sorts Satisfactory blueprints and edits the in-game blueprint menu inside the save (backs up first), spinnable 3D view (WebView2 page built from `satisfactory/3d/` + `satisfactory/blueprints/view3d.js`/`analyze.js`, so changes there reach the app at its next build), picture tiles, items/min, auto-sort, duplicates, backups, Share/sync to map.aceclan.lol/blueprints, real game models read from the player's own install at run time (`Models/`, CUE4Parse, cached on their PC only, never committed). .NET 10. Not served by the site; `README.md` there |
 
 ## Games (folder: what it is; client file; server rules)
@@ -62,39 +83,93 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `acedle/`: ACEdle daily puzzle run; also its own Discord Activity (`activity.js`, `vendor/`). Server: `acedle.py` (call rooms)
 - `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
-- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt`)
+- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
 - `voices/`: Sound Check, guess the champion from a voice line (endless, no board)
 - crossword, mappin, squads, voices are currently in `hidden.json`
 
 **party/**
-- `sketch/`: Sketch & Guess. `sketch.py`
+- `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`
 - `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
-- `town/`: Town of ACE, Werewolf-style social deduction. `town.py`
-- `case/`: ACE Case Files, co-op detective (`cases.json`, `tools/check_cases.py`). `casefiles.py`
-- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb.py`
+- `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
+- `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;
+  check with `python -I party/case/tools/check_cases.py`: ids, answers, card shapes, every suspect named on a card;
+  browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, accuse, must be solved). `casefiles.py`
+- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
-- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json`,
+- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
   `library/` = Jerry's /dub_clips page; clips/YouTube links). `dub.py`
-- `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). `agents.py`
-- `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`). `kaboom.py`
+- `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). Doesn't use `shared/room.js`, so `online.js` has its own copy of the Leader tools panel (Move to a team/role, Leader, Kick, "dropped out" card with Put X in = `admin_seat` with `replace`); kick = `team_kick` -> `kick_from_team` in `server.py`. Test: `node server/playtest/agents_leader_browsers.js`. `agents.py`
+- `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`; `table3d.js` = optional 3D table, "3D table" button, `ace-kaboom-3d`: court `CourtPerson` players, bomb passed hand to hand, blast; imports court `people.js`/`bake.js`). `kaboom.py`
 - `context/`: ACE Out of Context, answer an innocent prompt, another player sees only the answer and writes the context
   that ruins it, everyone votes; rounds Question / Occasion / Note, an optional picture round (pick a stock photo, the
   next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
-  `pictures/credits.html`), then the Pile On (`prompts.txt`). `context.py`
+  `pictures/credits.html`), then the Pile On (`prompts.txt`); end screen "Highlights of the night" with Save as image. `context.py`
 - `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
   echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
   hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,
-  camera, HUD, keypad/dial panels, role rules on the page), `world.js` level -> three.js meshes + the blind's echo
-  shader, `sounds.js` every sound made in Web Audio, `voice.js` proximity WebRTC voice with the role cuts (walls
-  muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order). `signals/`: hand signals wheel, hands on
-  the Kenney characters, pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
+  camera, HUD, keypad/dial panels, role rules on the page; renderer with bloom, 60 fps cap, auto resolution,
+  graphics-lost message), `world.js` level -> merged three.js geometry + the blind's echo shader, `bake.js` lamp light
+  baked into vertices (soft shadows, corner shading; only 6 live lights near the camera, dark zones switch a bake
+  channel), `textures.js` code-made colour/normal/roughness maps per palette, `props.js` the model of every level
+  thing (doors, panels, signs, lamps...), `decor.js` pipes/trays/boxes on the walls, `character.js` the blocky player characters (Roblox-style, own design: Hangout `Avatar` subclass, same bone names so hand signals fit; shades/muffs/neckerchief per role), `propkit.js` their modelling
+  helpers (bevelled boxes, lathe, merge per material), `view.html` free-camera level viewer for building
+  (`?level=&role=&at=c,r&yaw=`), `ui/` the interface (`settings.js` one settings store + "senseless-settings" event,
+  `input.js` key rebinding translator + controllers, `menu.js` Esc menu / settings / key bindings, `screens.js` start
+  gate onboarding, loading, level intro and clear, results; `guide.js` role guides + who-can-reach-whom map,
+  `icons.js` role icons, `ui.css`), `sounds.js` sound engine (3D, walls, reverb, mix volumes) + `audio/` (CC0 Kenney recordings sheet, ambience, generated music, `demo.html` sound board; `audio/README.md`), `voice.js` proximity WebRTC voice with the role cuts (walls
+  muffle, glass blocks). `levels/*.json` + `levels/index.json` (play order; 11 levels, the lobby's "Start at" option = chapter select, built in `senseless.py` `all_options`; beams with `"sense": "hear"` = humming wire nobody can see). `signals/`: hand signals wheel, hands on
+  the Kenney characters, sign cam close-up of whoever signs (`signcam.js`, drawn in `Signals.post()` after the frame), pings/marks, taps/nudges/leading, deaf edge flashes (`signals/README.md`). Server:
   `senseless.py` (strips what each role can't perceive from views and live messages). Tests:
   `server/playtest/senseless_bots.py --all --senses` (walkthrough bots), `server/playtest/senseless_browsers.js`
   (three real browsers play the run)
+- `wingit/`: ACE Winging It, improv slideshow game (own design and words, genre of improv presentation games; rules follow
+  that genre's usual flow, person Dec 25): everyone fills the blank in 3 title templates, then each player in turn picks 1 of
+  3 titles and gives a talk out loud; every talk is 8 slides in a fixed order (`DECK`: intro, text, photo, text, photo,
+  text, photo, closing), the assistant behind the scenes picks each next slide from 2, no clock (the talk ends after the
+  closing slide). The audience taps thumbs up/down into the crowd meter (leans decay, stretches past 100 when everyone's
+  maxed), then writes a comment; presenter scores 8 x meter average, assistant half; awards at the end (each player names
+  one, gives it to a talk, 250 each). End screen: awards + watch each talk's slides again (`talks`). Room options: Long talks (12 slides, `DECK_LONG`) and Plot twist (the middle text slot becomes a `twist` slide, `make_plan`); text slots can also offer a `quote` slide. `wingit.js` page
+  (optional page voice = `../senseless/voice.js` with everyone in one room), `slides.txt` stock titles/blanks/fills/
+  lines/charts/closings/comments/awards/quotes/twists, photos borrowed from `../context/pictures/`. Server: `wingit.py` (thumbs + voice
+  set-up as `relay` live messages)
+- `court/`: ACE Kangaroo Court, 3D courtroom party game (own design, genre of improv courtroom games; no socks or
+  borrowed names/art): judge, prosecution, defence, witnesses (secret agendas), bailiff (5+ players), journalist (6+)
+  and jury. Everyone talks in the in-game court voice (Senseless `voice.js` WebRTC with `everyone: true` = plain group call like Discord, no 3D/panning, the whole room
+  hears everyone, gallery too; late joiners reconnect via `hello()`; on by default; no text chat, no Discord muting): the game silences mics itself (judge's Order! = all but the judge for 5 s; anyone stunned).
+  Dealt nonsense evidence cards (+1 blank to write), prosecution may write its own defendant + charge, OBJECTION!
+  (judge sustains = exhibit struck), judge bonks (hold = hard hit) and can hand over the floor / call a witness / go
+  straight to the jury; bailiff baton (stun), cuffs (no hand actions), joey wand (turns someone into a joey);
+  journalist's STOP THE PRESS! front page (headline + 3 drawn panels, becomes an exhibit); 3 paper balls each per case
+  (stun); jury desk lights (count as votes if they don't vote) and signs they write/draw (camera cuts to them); jury
+  votes, judge gives verdict + sentence + star; roles rotate each case. Final screen = the court record: per case the
+  charge, jury vote, every exhibit (struck ones crossed out) and the Gazette front pages (`history[].papers`, only sent once it's over). Room options: BREAKING NEWS twist halfway through each trial (on by default: a case's own `twists` or the general list becomes a new fact, both lawyers get a blank card) and "Put a player in the dock" (`put_in_dock`: the defendant takes a seated player's name). `cases.json` (60 cases, people named after ACE members, format `CASES.md`, check
+  `tools/check_cases.py`), `court.js` lobby + mounts `game.js` (renderer, cast, camera director, HUD, powers, moments,
+  court voice), `room.js` the courtroom + `SPOTS`, `people.js` (Senseless characters dressed: wig/robe/suits/hats,
+  faces, actions, signs, stars, cuffs, joey model, desk light), `sketch.js` (drawing pad for signs + front pages),
+  `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
+  `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
+  Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `forgery/`: ACE Forgery, drawing + bluffing (own design, Game Kit): every artist is told a secret title, the forger(s) only the theme;
+  everyone draws on their own phone, the forger's peek (halfway, sees one artist's drawing so far), gallery vote for the forger + a star,
+  unmask, then each forger picks the real title from 6 of the theme. A seatless watcher = the TV gallery wall (never sent the title).
+  `game.json` (options, rules), `forgery.js` page (one kept canvas easel, drafts every 3 s, auto-hang at time-up; strokes drawn by
+  `../relay/pad.js`), `prompts.txt` (`Theme | title; ...`, 6+ drawable titles each), `voice/lines.json` host lines + `voice/howto.json` spoken how-to (Voice Booth format)
+  (plays `voice/<id>.ogg` when recorded, silent otherwise; "Host voice" toggle, localStorage `ace-forgery-voice`). `forgery.py` (KitGame;
+  end album `history` only sent once it's over). Test: `python server/playtest/forgery_check.py` (secrets, peek, scoring, junk, bot games)
+- `straightface/`: Straight Face, bluffing game (own design and facts, genre of fake-answer party games): a strange TRUE fact with a blank, everyone writes a fake that sounds real (typing the truth is refused, +250 once a round), then votes for the truth among the fakes + truth (house fibs top it up to 4 choices; same fakes merge); truth 1000, 500 per player fooled, once-a-game Bet (right x2, wrong -500), last round double (option), end awards. Made with the Game Kit: `game.json`, page `straightface.js` on `shared/kit.js`, `questions.txt` (80 facts: topic | fact with ___ | truth | other spellings | 4 house fibs). Host voice (recorded in the Voice Booth): `voice/lines.json` (64 host lines, numbered versions per moment) + `voice/howto.json` (8-part spoken How to play, room.js Listen button); `voice/voice.js` = thin wrapper on `shared/voicelines.js` that says a random recorded version of each moment. Server: `straightface.py` (KitGame). Test: `python server/playtest/straightface_rules.py`
+- `blendin/`: Blend In, imposter word game (Game Kit; own design and prompts, no clan flavour): everyone gets the same secret question except one imposter with a close decoy (`mode` secret = imposter not told; told = imposter sees only the topic), short answers, then answers go up with names + the crew question, comments + vote, result. Scoring: right vote +2; imposter not alone on most votes = +3 +1 per wrong vote. `prompts.txt` (topic | crew q | decoy q | crew answers | decoy answers; answer lists only for bots), page `blendin.js` on `shared/kit.js`, `host.js` = recorded host voice (plays `voice/<id>.ogg` from `voice/lines.json` at game moments, skips lines not recorded yet; how-to-play explainer button in the lobby; `voice/README.md`). `blendin.py` (KitGame, bots answer from the lists and vote on answers that fit the other list)
+- `inkbrawl/`: Ink Brawl, drawing duel game (Game Kit, `game.json`): everyone draws a fighter for a secret prompt and names it, someone else writes its finishing move, fighters go through a knockout bracket voted per duel with a question; knocked-out artists write the winner's weakness (Grudges, +250 if it then loses); watchers cheer (breaks ties). `inkbrawl.js` page (drawing pad kept across redraws, auto-send before time's up; borrows `../relay/pad.js` AcePad), `prompts.txt` word lists ([draw] [topic] [move] [weakness] [name]), `voice/` announcer: `lines.json` (89 lines incl. spoken how-to-play), `voice.js` plays `voice/<id>.ogg|webm|mp3` if recorded; recorded in the Voice Booth. `inkbrawl.py` (KitGame; drawings only sent to who has them on screen, bots draw stick fighters)
+- `deadair/`: Dead Air, haunted late-night radio quiz (Game Kit, rounds style; own design): everyone answers 4-choice questions
+  (`questions.txt`, `question | right | wrong | wrong | wrong`); wrong = the Static Room minigame (Dead Dial, Crossed Lines,
+  Count the Clicks, Odd Signal); losers become ghosts who keep answering, haunt the living (Blackout / Garble / Rush,
+  per-seat question copies in `s.hidden`) and rig/bet on the minigames; ends with the Sign-Off race (two-choice questions,
+  living start nearer, a ghost who exits first wins). Host voice: `voice/lines.json` + `voice/howto.json` (captions always;
+  recorded `voice/<id>.ogg` from the Voice Booth play through `shared/voicelines.js`). `deadair.js` page,
+  `deadair.py` (balance numbers at the top, checked with bot sims)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
-- `summit/`: ACE Summit, 15-step money ladder with lifelines (`questions.js`). `summit.py`
-- `spin/`: ACE Spin & Solve, wheel phrase puzzle (`puzzles.txt`). `spin.py`
+- `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
+- `spin/`: ACE Spin & Solve, wheel phrase puzzle with toss-ups, a speed-up when a round runs long (option `speedup`) and the bonus round (`puzzles.txt`). `spin.py`
 - `bigboard/`: ACE Big Board, Jeopardy-style buzzer board (`clues.txt`). `bigboard.py`
 - `hunted/`: ACE Hunted, cash builder then outrun the Hunter (`questions.js` + Crown's bank). `hunted.py`
 - `trivia/`: Clan Trivia, multiple choice (`questions.js`, `numbers.txt`). `trivia.py`
@@ -114,40 +189,52 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 **cards-and-boards/**
 - `casino/`: ACE Casino, play money only: blackjack, roulette, money wheel, baccarat, craps, hold'em, slots, video
   poker (`tables/`). Server: `casino_*.py` (fixed room names like `casino-roulette-1`), wallets in `server/wallet.py`
-  ($100/hr, Jerry `!cash` + admin routes)
-- `poker/`: Ace Poker Night, hold'em for points. `poker.py`
-- `canasta/`: Canasta, 2-4 players. `canasta.py`
-- `snakes/`: Snakes & Ladders. `snakes.py`
-- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`). `crown.py`
-- `dice/`: ACE Dice, Yacht-style scorecard. `dice.py`
+  ($100/hr, Jerry `!cash` + admin routes). Blackjack: insurance, even money, late surrender, resplit to 4. Craps: Come/Don't
+  Come, place bets, lay odds, 3-4-5x odds. Roulette: racetrack called bets (`announce`) + last-200 stats. Baccarat: bead
+  plate + big road. `Casino.rect` in `tables/round.js` places bets on a shrunk table
+- `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`
+- `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
+- `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
+- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
+- `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`
 - `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
 - `landlord/`: ACE Landlord, Monopoly-style property trading on ACE's own 40-space board (own names, prices, rents,
   Loot Box / Patch Notes cards): houses + hotels (bank supply 32/12), Jail, auctions, trades any time, mortgages,
-  bots that buy/build/trade. Never use Monopoly's name, board or card text. `landlord.py`
+  bots that buy/build/trade; build/sell/mortgage any time (`can_manage`), 10% interest on mortgaged places taken over,
+  bank auctions a player broke to the bank (`_bank_sale`), net worth chart at game end (`history`); optional 3D
+  (`../table3d/landlord.js`). Never use Monopoly's name, board or card text. `landlord.py`
 
 **together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
 - `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`
 - `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`
 - `dnd/`: ACE Tabletop, online D&D table. `dnd.js` (main, 5k lines), `charsheet.js` (sheets + SRD builder),
   `encounter.js`, `npcgen.js`, `treasure.js`, `gen/` (dungeon/town/wild map generators on `gen/core.js`),
-  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `icons.js`
+  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `adventures/` (Ready-made adventures shelf on the start screen: campaign files
+  with a `shelf` block + Word DM guides/handouts; `index.json` made by `adventures/make_index.py`; `initShelf()` in dnd.js;
+  how to add one: `adventures/README.md`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `ask.js` (`aceAsk` on-page
+  yes/no and text boxes: never use confirm()/alert()/prompt(), they don't open in Discord; also used by `sheet/`),
+  "Walk in 3D" button opens the campaign in the Hangout Walk-in Dungeon (`hangout/?room=dungeon`), `icons.js`
   (game-icons.net, see `CREDITS.md`), `look.css`. Server: `tabletop.py` (players only get what they may see;
   campaigns in `server/saved/dnd/`), `treasure.py`, `srd_items.json`. Bot playtests: `server/playtest/*_bots.py`
   (Forgotten Realms chapters, run on the PC). It's a visual aid for D&D, not a video game: no rule enforcement.
 
 Most room games (everything with seats: poker, trivia, the game shows, party games...) build on `server/games/base.py`
-(`SeatedGame`: lobby, seats, admin panel, bots via `bot_move`) and `shared/room.js` on the page.
+(`SeatedGame`: lobby, seats, Leader tools, bots via `bot_move`) and `shared/room.js` on the page. Games with
+`stand_in = True` (poker, canasta, snakes, crown, dice, landlord) get the "away" option: the house plays the turn of
+someone idle or gone (`stand_in_move`, poker only checks/folds, Landlord never buys), countdown in room.js `houseClock`.
 
 ## Hangout (`hangout/`): shared 3D lobby
 
-three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`.
+three.js. One shared instance for web + Discord. Server: `server/games/hangout.py`. `?room=<id>` lands straight in that room.
 
-- Engine: `main.js` (renderer, walking, chat, rooms, doors), `kit.js` (what a room module gets to build with),
-  `avatar.js` (rigged Kenney characters), `move.js` (movement styles), `gfx.js` (Low/Med/High), `look.js` +
-  `decor.js` (warm clubhouse art direction), `audio.js`, `voice.js` (WebRTC proximity voice, browser only),
-  `screen.js` (shared synced screen), `assets/` (Kenney CC0 chars/props/sfx).
+- Engine: `main.js` (renderer, walking, chat, rooms, doors; `pace` = even frame pacing at about 60 fps measured from the screen's refresh, Settings "Match my screen" draws every refresh; shaders warmed under the door fade; `preloadNext` builds the room behind the nearest door while you stand still, computers only), `kit.js` (what a room module gets to build
+  with), `avatar.js` (blocky Senseless-style people made in code; blended walk/jump/fall/emote poses, legs in step with `st.speed`), `move.js` (movement styles; main.js runs it in 1/120 s slices and glides steps), other players are replayed from a short buffer of `mv` messages timed by the sender's clock `c` (`addSnap`/`sampleSnaps` in main.js), `gfx.js` (Low/Med/High,
+  adaptive resolution), `bake.js` (room point/spot lights baked onto vertices + a small live light pool), `propkit.js`
+  (rounded-box/lathe/merge helpers, copy of Senseless's), `look.js` + `decor.js` (warm clubhouse art direction),
+  `audio.js`, `voice.js` (WebRTC proximity voice, browser only), `screen.js` (shared synced screen), `solo.js` (one room on a game page for the 3D view: same kit/look/bake/gfx, stand-in `kit.live` fed by the page, camera director; studio.js + cardroom.js check `kit.solo` to skip HUD/keys/sounds), `assets/` (Kenney
+  CC0 props/sfx). **Look rules for rooms: `hangout/STYLE.md`** (Dec 23 Senseless restyle).
 - Rooms: one module each in `rooms/`, listed in `rooms/rooms.json`. **How to add one: `hangout/ROOMS.md`.**
-  `_clubhouse.js` shared furniture, `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
+  `_clubhouse.js` shared furniture, `_gameroom.js` chunky Senseless-look furniture for the Arcade/Casino/Card Room (kit.model + baked kit.lamp), `_data.js` rooms saved from build mode, `_vox.js` Minecraft builds as voxels.
 
 | Room | File | Server side |
 | --- | --- | --- |
@@ -191,21 +278,37 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 
 - `server.py`: rooms, players, Socket.IO, static file serving, `/api/live` (spectate list), `/api/rejoin`, uploads
   (`/api/<game>/upload|asset|list|lookup`), Discord call rooms, `restore_room` for saved rooms, `/health`.
+- `games/kit.py`: the Game Kit's `KitGame` (a `SeatedGame`): settings from the game folder's `game.json`, `@move` methods,
+  turns, phases with clocks + `end_<phase>` hooks, everyone-answers rounds (`answer`, hidden until revealed), `s["pub"]` /
+  `s["hidden"][seat]` views, scores, `bot()` moves checked like a player's. `GAMEKIT.md` explains it.
 - `games/__init__.py`: list of games the server hosts. New online game = rules module (`new_state`,
   `default_seat`, `handle`, `view`, optional `tick`) + add it here. `games/paths.py`: `game_dir(id)`.
-  `games/filecache.py`: reloads question/word files when they change.
+  `games/filecache.py`: reloads question/word files when they change. (`gamekit.py new` adds a kit game here by itself.)
+- `games/drawing.py`: live pen-stroke checks shared by Sketch & Guess and Relay (`apply(strokes, msg)`: colours, shapes,
+  canvas clamp, `MAX_STROKES` / `MAX_POINTS`). Court's pad checks whole drawings itself (other limits).
+- `games/util.py`: shared small helpers: text cleaners (`clean`, `clean_line`, `live_text`, `clean_name`, `slug_of`),
+  `num` (clamped number from a page), `write_atomic` / `write_json` (tmp file + `os.replace`, optional lock). `worlds.py`
+  keeps its own copies: importing `games` from it would load `hangout.py` before `worlds` finishes.
 - `discord_auth.py`: Discord sign-in (`/api/discord/token`, web sign-in); secrets in `server/discord.env` (not git).
+- `admin.py`: `/api/admin/me|status|log|action` for `admin/`. Signed admin tokens (Discord sign-in + `ADMIN_DISCORD_IDS`, 8 h, "Sign out everywhere" bumps an epoch), off games + pause in `saved/admin/settings.json`, action log `saved/admin/actions.jsonl`. Restart/stop never kill the server from inside: handed to `G:\AceClan\tools\ace_status.pyw --restart|--stop games` via hidden `cmd /c start` (not a child, so it survives ACE Status ending the server tree).
+- `voicebooth.py`: `/api/voicebooth/list|take|redo|audio|publish` for `voicebooth/` (ElevenLabs Clammy conversion queue, ffmpeg + git run hidden).
 - `wallet.py`: casino play money. `local_only.py`: admin routes only from the PC (Jerry). `error_report.py`: Jerry Errors tab.
 - `satisfactory.py`: `/api/satisfactory`, live stats from ACE's Satisfactory server (Apex, "Loser Inc") for the
   `satisfactory/` dashboard. Asks the game's own HTTPS API (port 25600) for the ACE Stats mod's functions with the admin
   token from `D:\SatisfactoryModding\acestats_token.txt` (never sent to browsers); polls only while the page is open.
   Fallback only now: map.aceclan.lol points at Apex (the mod's own web server on 6065), not this tunnel host. Mod source is on the PC
   (`D:\SatisfactoryModding\SatisfactoryModLoader\Mods\AceStats`), not in this repo.
+- `mcsave.py`: read-only world saves for `mcworld/`: finds folders with level.dat under `ACE_MCSAVE_ROOTS` (default G:\Old MC Server Save, G:\Minecraft Servers, Documents\Minecraft world backups), `/api/mcsave/worlds`, `/<id>/players`, `/<id>/<dim>/chunks?c=x,z;...` (raw chunk bytes), `/<id>/<dim>/map/r.X.Z` (region overview, cached in `saved/mcsave/maps/`). Hide/rename worlds in `saved/mcsave/worlds.json`.
 - `songbank.py`: Songbank routes. RETIRED: leave in place, don't build on it.
 - `requirements.txt`: Python deps.
 - `playtest/preflight.py` + `playtest/round_bots.py`: bot test of every game in `GAMES` (join/watch, random moves,
-  full bot games) on a temp copy of a commit. The PC's auto deploy runs it before restarting the games server; a
+  full bot games, away round for stand-in games) on a temp copy of a commit. The PC's auto deploy runs it before restarting the games server; a
   failure holds the restart and goes to Jerry's Errors tab. Run it after changing any server game.
+- `playtest/party_monkey.js`: browser smoke test of any seated game page (3 browsers click random buttons; page errors +
+  screenshots; works at phone size too). Local server on 5050.
+- `playtest/daily_browsers.js` + `daily_mocks.js`: screen-by-screen browser check of the five daily games with made-up
+  Data Dragon / valorant-api / CommunityDragon / RIOT API data (works in the cloud, no PC): every state at desktop and
+  phone size, screenshots + page errors. Needs only `python -m http.server 8790` from the repo root.
 
 ## Rules to keep
 

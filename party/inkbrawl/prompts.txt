@@ -1,0 +1,190 @@
+# Ink Brawl word lists. Edit while the server runs: the next game reads the new file.
+# A line in [brackets] starts a list. Lines starting with # are skipped.
+# Keep it original and general: no real people, brands or other games' characters.
+
+[draw]
+# The secret prompt each player draws a fighter for. "Draw ..." is added in front on the page.
+a fighter made entirely of leftovers
+the final boss of a group chat
+a wizard who only knows one spell
+a knight whose armour is too small
+a sandwich with a black belt
+the strongest grandma in the village
+a houseplant that has had enough
+a ninja who is very bad at hiding
+a cloud with anger issues
+a robot built out of kitchen appliances
+a pirate who is scared of water
+a vampire on a strict diet
+a ghost that haunts a gym
+a dinosaur in a business suit
+a superhero whose only power is being on time
+a monster that lives under the stairs
+a snowman on summer holiday
+a wrestler made of jelly
+a dragon who hoards socks
+a cat with a royal title
+the world champion of thumb wars
+a lighthouse keeper with a secret
+a witch whose broom is a mop
+a sumo-wrestling hamster
+a cowboy riding something that isn't a horse
+an alien who just wants a selfie
+a chef who fights with cutlery
+a magical girl in her forties
+a goblin accountant
+the angriest cupcake
+a sea monster on its lunch break
+a mummy halfway unwrapped
+a samurai pigeon
+a bodybuilder made of balloons
+a garden gnome with a plan
+a werewolf who only changes at brunch
+a mime who has broken their silence
+a scarecrow nobody is scared of
+an octopus with eight weapons
+the toughest kid at the playground
+a knight on a shopping trolley
+a disco ball with fists
+a sock that lost its other sock
+a tortoise who trained for 100 years
+a fridge with feelings
+a beekeeper who is mostly bees
+a lumberjack made of wood
+a moth obsessed with a lamp
+the champion of a pillow fort
+a bear that has learnt kung fu
+an evil twin of yourself
+a toaster that has seen things
+a hero made of spare parts
+a cactus who wants a hug
+a duck in heavy armour
+a boxer with oven mitts for gloves
+a skeleton who skips leg day
+a teapot that is short and stout and furious
+a rubber duck with a dark past
+a frog prince who stayed a frog
+
+[topic]
+# The question each duel is voted on.
+Who wins a fight in a lift?
+Who would survive a zombie outbreak longer?
+Who wins a dance-off at a wedding?
+Who is getting kicked off the reality show first?
+Who would you trust to mind your house?
+Who wins a staring contest?
+Who wins in a fight on a moving bus?
+Who makes the better babysitter?
+Who wins an arm wrestle on the moon?
+Who wins a cooking competition?
+Who would win a pillow fight?
+Who is better at hide and seek?
+Who wins a fight in a phone box?
+Who gets the last slice of pizza?
+Who wins a sword fight on a pirate ship?
+Who would win an election?
+Who wins a race to the shops?
+Who is better at keeping a secret?
+Who wins a fight at the bottom of a swimming pool?
+Who survives a week in the wild?
+Who wins a karaoke battle?
+Who wins a snowball fight?
+Who would you want on your side in a bar fight?
+Who wins a fight in a library (no shouting)?
+Who would win a talent show?
+Who gets out of an escape room first?
+Who wins a tug of war?
+Who wins a fight in a bouncy castle?
+Who would last longer on a desert island?
+Who wins the grand final, no questions asked?
+Who would win a game of tag?
+Who wins a fight at a fancy dinner party?
+Who is the better wedding speech giver?
+Who wins a fight in zero gravity?
+Who scares the other one more?
+Who wins a rap battle?
+Who would last longer in a haunted house?
+Who wins a fight in a supermarket aisle?
+Who is better in a crisis?
+Who wins the big final in the rain?
+
+[move]
+# Finishing moves the house writes when a player runs out of time, and bots pick from.
+The Unpaid Invoice
+Seventeen Tiny Punches
+Spin Cycle Slam
+The Awkward Silence
+Grandma's Revenge
+Dropkick From Orbit
+The Sudden Nap
+Elbow of Destiny
+The Polite Shove
+Final Answer Uppercut
+Tornado of Mild Disappointment
+The Monday Morning
+Thunder Clap of Doom
+Flying Sock Strike
+The Big Sneeze
+Hundred Year Headbutt
+The Accidental Reply All
+Moonwalk Into Oblivion
+Volcano Belly Flop
+The Silent Treatment
+Ultimate Leg Sweep
+Death by Small Talk
+Cartwheel Catastrophe
+The Wet Willy Supreme
+Overcooked Fury
+Thousand Paper Cuts
+Gravity Hug
+The Suspicious Wink
+Knuckle Sandwich Deluxe
+Meteor Shower Punch
+The Long Goodbye
+Rolling Pin Barrage
+Instant Regret
+The Forgotten Birthday
+Lightning Toe Stub
+Cosmic Wedgie
+The Group Project
+Spicy Breath Blast
+Earthquake Stomp
+The Unskippable Ad
+
+[weakness]
+# Weaknesses the bots write in the Grudges round.
+Cries at sad songs
+Afraid of stairs
+Can't resist a nap
+Gets distracted by shiny things
+Allergic to running
+Has to stop and tie its shoelaces
+Too polite to hit back
+Only fights on weekends
+Forgets which way is up
+Easily bribed with snacks
+Terrified of ducks
+Its mum is watching
+Loses all power when tickled
+Can't see without glasses
+Stops to answer every phone call
+Has a sore knee
+Talks too much mid-fight
+Melts a little in the sun
+Doesn't know how doors work
+Gets the hiccups when nervous
+Trips over its own cape
+Will stop everything for a dog
+Sneezes at dust
+Still hasn't recovered from the last fight
+Runs on batteries, nearly flat
+Can't swim
+Gets lost easily
+Tells everyone its plan
+Always 10 minutes late
+Scared of the dark
+
+[name]
+# Bot fighters are called "<first> <second>".
+Captain, Sir, Big, Little, Doctor, Mister, Lady, Professor, Baron, Mega, Grumpy, Turbo, Sneaky, Saint, Count, Major
+Crumbs, Noodle, Thunder, Biscuit, Wobble, Pickles, Fist, Mop, Kettle, Hammer, Waffles, Muffin, Socks, Gravy, Bolt, Pudding

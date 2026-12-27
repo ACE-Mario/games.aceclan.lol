@@ -3,6 +3,7 @@
 // current phase needs: your prompts to answer, two answers to vote between, or the reveal.
 (() => {
   "use strict";
+  const num = v => Number(v || 0).toLocaleString("en-GB");
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const MAX = 80;
@@ -249,7 +250,7 @@
       who.querySelector("b").textContent = a.name;
       if (a.safe) who.insertAdjacentHTML("beforeend", '<span class="tag">Picked for them</span>');
       b.appendChild(who);
-      b.insertAdjacentHTML("beforeend", `<span class="pts${a.pts ? "" : " zero"}">+${a.pts}</span>`);
+      b.insertAdjacentHTML("beforeend", `<span class="pts${a.pts ? "" : " zero"}">+${num(a.pts)}</span>`);
       const pct = opts.total ? Math.round(100 * a.voters.length / opts.total) : 0;
       b.insertAdjacentHTML("beforeend", `<span class="meter" aria-hidden="true"><i style="--w:${pct}%"></i></span>`);
       const v = document.createElement("span");
@@ -370,7 +371,7 @@
     body.innerHTML = `<div class="title-card"><p class="kicker">Round ${s.round} complete</p>
       <div class="burst"><span>${last ? "Next up<b>Last</b>Laugh" : `Round ${s.round + 1}<b>${s.round + 1}x</b>points`}</span></div>
       <p class="big best"></p></div>`;
-    body.querySelector(".best").textContent = best ? `Best round: ${best.name} with +${best.gained}` : "";
+    body.querySelector(".best").textContent = best ? `Best round: ${best.name} with +${num(best.gained)}` : "";
   }
 
   // ---- Scores ------------------------------------------------------------------------------------
@@ -400,11 +401,11 @@
       if (!s.started) li.querySelector(".desk-rank").remove();
       li.querySelector(".desk-name").textContent = r.name;
       li.title = r.name + (writing && r.todo ? " is writing" : "");
-      li.querySelector(".desk-gain").textContent = r.gained ? `+${r.gained}` : "";
+      li.querySelector(".desk-gain").textContent = r.gained ? `+${num(r.gained)}` : "";
       const pts = li.querySelector(".desk-pts");
       const was = shownScores[r.id] ?? r.score;
-      if (was !== r.score) AceFX.countUp(pts, was, r.score);
-      else pts.textContent = r.score;
+      if (was !== r.score) AceFX.countUp(pts, was, r.score, num);
+      else pts.textContent = num(r.score);
       shownScores[r.id] = r.score;
       box.appendChild(li);
     });
@@ -436,7 +437,7 @@
       const name = document.createElement("b");
       name.textContent = r.name;
       const pts = document.createElement("span");
-      pts.textContent = `${r.score} pts`;
+      pts.textContent = `${num(r.score)} pts`;
       const block = document.createElement("div");
       block.className = "block";
       block.textContent = k + 1;
@@ -531,7 +532,7 @@
       iWon: s => (s.winners || []).includes(s.you),
       seatTag: (i, s) => {
         const id = s.seats[i] && s.seats[i].id, r = (s.board || []).find(x => x.id === id);
-        return r ? `${r.score} pts` : "";
+        return r ? `${num(r.score)} pts` : "";
       },
       rules: `<ol>
         <li>Each round, everyone gets two prompts and writes the funniest answer they can before time runs out.</li>

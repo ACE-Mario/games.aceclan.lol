@@ -95,8 +95,14 @@
     const me = state.me || {};
     send(me.canCheck ? "check" : "call");
   });
+  // Two presses, no browser dialog (confirm() is blocked or stalls inside the Discord Activity).
+  let allinArmed = 0;
   $("allinBtn").addEventListener("click", () => {
-    if (confirm("Go all in?")) send("allin");
+    if (Date.now() - allinArmed < 4000) { allinArmed = 0; send("allin"); return; }
+    allinArmed = Date.now();
+    $("allinBtn").textContent = "Sure? Press again";
+    $("allinBtn").classList.add("armed");
+    setTimeout(() => { if (allinArmed && Date.now() - allinArmed >= 3900 && state) { allinArmed = 0; $("allinBtn").classList.remove("armed"); $("allinBtn").textContent = `All in (${fmt((state.table[state.mySeat] || {}).chips)})`; } }, 4000);
   });
   $("raiseRange").addEventListener("input", () => { $("raiseInput").value = $("raiseRange").value; syncRaise(); });
   $("raiseInput").addEventListener("input", syncRaise);
@@ -155,10 +161,13 @@
   };
 
   // Seats sit round an oval, with you at the bottom.
+  // On a narrow table (phones) the side seats come in so their name plates stay on the screen.
   function seatPos(i, n, mine) {
     const k = ((i - (mine ?? 0)) % n + n) % n;
     const a = Math.PI / 2 + (k / n) * Math.PI * 2;
-    return { x: 50 + Math.cos(a) * 43, y: 50 + Math.sin(a) * 40 };
+    const w = $("seatsRing").offsetWidth || 800;
+    const rx = Math.max(30, Math.min(43, 50 - 56 / w * 100));
+    return { x: 50 + Math.cos(a) * rx, y: 50 + Math.sin(a) * 40 };
   }
 
   function render(s, api) {
@@ -322,11 +331,13 @@
     const me = s.me || {};
     const myTurn = api.inGame && s.phase === "betting" && s.turn === s.mySeat && s.mySeat != null;
     $("actionBar").hidden = !myTurn;
+    if (!myTurn) allinArmed = 0;
     if (myTurn) {
       $("checkBtn").textContent = me.canCheck ? "Check" : `Call ${fmt(me.callAmount)}`;
       $("raiseBox").hidden = !me.canRaise || me.minTo >= me.maxTo;
-      $("allinBtn").hidden = !me.canRaise && me.canCheck;
-      $("allinBtn").textContent = `All in (${fmt(mine.chips)})`;
+      // No all-in when you may only call or check (a short all-in raise before you): the Call button covers it.
+      $("allinBtn").hidden = !me.canRaise && (me.canCheck || mine.chips > me.callAmount);
+      if (!allinArmed) { $("allinBtn").textContent = `All in (${fmt(mine.chips)})`; $("allinBtn").classList.remove("armed"); }
       const r = $("raiseRange");
       r.min = me.minTo; r.max = me.maxTo; r.step = Math.max(1, Math.floor(s.big / 2));
       if (!(Number($("raiseInput").value) >= me.minTo && Number($("raiseInput").value) <= me.maxTo) || $("raiseInput").dataset.hand !== String(s.handNo) + s.street) {
@@ -370,7 +381,33 @@
     }
 
     if (playing) motion(prev, s, before);
+    dealerVoice(prev, s, playing);
     prev = s;
+  }
+
+  // ---- The dealer's voice (Dec 27, ../voice.js) ---------------------------------------------------------
+  // Only speaks lines the person has recorded (voice/recorded.json); otherwise these calls do nothing.
+  // Hand names come from the server ("Full house, kings full of sevens"): the first words pick the line.
+  const HAND_LINE = [["Royal flush", "hand-royal"], ["Straight flush", "hand-straight-flush"], ["Four of a kind", "hand-quads"],
+    ["Full house", "hand-full-house"], ["Flush", "hand-flush"], ["Straight", "hand-straight"], ["Three of a kind", "hand-trips"],
+    ["Two pair", "hand-two-pair"], ["Pair", "hand-pair"], ["High card", "hand-high-card"]];
+  function dealerVoice(p, s, playing) {
+    if (!window.AceTableVoice) return;
+    // "-" before the game starts, so the very first hand gets its line too
+    AceTableVoice.cue("hand", playing && (s.phase === "betting" || s.phase === "between") ? s.handNo : "-", playing ? "new-hand" : null);
+    if (!playing) return;
+    const n = (s.board || []).length;
+    AceTableVoice.cue("street", s.handNo + ":" + n, n === 3 ? "flop" : n === 4 ? "turn" : n === 5 ? "river" : null);
+    AceTableVoice.cue("myturn", s.phase === "betting" && s.turn === s.mySeat ? "me:" + s.handNo + ":" + n : "-", s.turn === s.mySeat ? "your-turn" : null);
+    // someone just went all in (their line changed to "... (all in)")
+    (s.table || []).forEach((t, i) => AceTableVoice.cue("allin" + i, s.handNo + ":" + (t.allin ? 1 : 0), t.allin ? "all-in" : null));
+    if (p && p.phase !== "between" && s.phase === "between" && s.results) {
+      const pot = (s.results.pots || [])[0] || {};
+      const hand = HAND_LINE.find(([name]) => (pot.hand || "").startsWith(name));
+      if (s.results.showdown && hand) AceTableVoice.say(hand[1]);
+      AceTableVoice.say((pot.winners || []).includes(s.mySeat) ? "you-win" : (pot.winners || []).length > 1 ? "split-pot" : "pot-goes");
+    }
+    AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? "game-over" : null);
   }
 
   // ---- Hand replays: watchers only ------------------------------------------------------------
@@ -675,6 +712,7 @@
       { key: "stack", label: "Starting points", choices: [["1000", "1,000 points each"], ["500", "500 points each"], ["2000", "2,000 points each"], ["5000", "5,000 points each"]] },
       { key: "blinds", label: "Blinds", choices: [["10", "Blinds 5 / 10"], ["20", "Blinds 10 / 20"], ["50", "Blinds 25 / 50"], ["100", "Blinds 50 / 100"]] },
       { key: "rise", label: "Blinds go up", choices: [["10", "Blinds double every 10 hands"], ["5", "Blinds double every 5 hands"], ["0", "Blinds never go up"]] },
+      { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => (s.table && s.table[i] ? (s.table[i].out ? "out" : fmt(s.table[i].chips)) : ""),
     myTurn: s => s.phase === "betting" && s.turn === s.mySeat,

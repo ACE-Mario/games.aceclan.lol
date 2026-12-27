@@ -1,0 +1,18 @@
+# __NAME__ questions: one per line, "question | answer". The answer is a number (commas are fine).
+# Lines starting with # are skipped. The server reads this file again whenever it changes.
+How many champions were in League of Legends when it launched in 2009? | 40
+How many players are on a VALORANT team in a normal match? | 5
+In what year did Minecraft's full release come out? | 2011
+How many squares are on a chess board? | 64
+How many metres tall is the Eiffel Tower (to the tip)? | 330
+How many minutes does a standard soccer match last (without extra time)? | 90
+How many bones are in an adult human body? | 206
+In what year did the first iPhone come out? | 2007
+How many keys does a standard piano have? | 88
+How many kilometres long is the Great Barrier Reef, roughly? | 2300
+How many cards are in a standard deck, without jokers? | 52
+How many countries are in the European Union (2026)? | 27
+How many hearts does an octopus have? | 3
+In what year did Adelaide get its name? | 1836
+How many seconds are in one hour? | 3600
+How many players start a game of chess, counting all pieces on the board? | 32
