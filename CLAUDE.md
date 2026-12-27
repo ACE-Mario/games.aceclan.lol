@@ -172,7 +172,9 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`
 - `dnd/`: ACE Tabletop, online D&D table. `dnd.js` (main, 5k lines), `charsheet.js` (sheets + SRD builder),
   `encounter.js`, `npcgen.js`, `treasure.js`, `gen/` (dungeon/town/wild map generators on `gen/core.js`),
-  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `ask.js` (`aceAsk` on-page
+  `srd/` (SRD 5.1 data, `window.ACE_SRD`), `adventures/` (Ready-made adventures shelf on the start screen: campaign files
+  with a `shelf` block + Word DM guides/handouts; `index.json` made by `adventures/make_index.py`; `initShelf()` in dnd.js;
+  how to add one: `adventures/README.md`), `keys.js` (one key layout for 2D + Walk-in Dungeon), `ask.js` (`aceAsk` on-page
   yes/no and text boxes: never use confirm()/alert()/prompt(), they don't open in Discord; also used by `sheet/`),
   "Walk in 3D" button opens the campaign in the Hangout Walk-in Dungeon (`hangout/?room=dungeon`), `icons.js`
   (game-icons.net, see `CREDITS.md`), `look.css`. Server: `tabletop.py` (players only get what they may see;
