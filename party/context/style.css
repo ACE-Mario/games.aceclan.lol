@@ -160,3 +160,9 @@ button.oc-pair.mine { opacity: .6; }
 .oc-reel-list .oc-pair.f-picture { max-width: 310px; }
 @media (max-width: 640px) { .oc-reel-list { grid-template-columns: 1fr; } }
 .oc-photoby.inline { display: inline; margin: 0; color: inherit; }
+
+/* ---- Dec 27: the clippings set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-clippings .oc-stage { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+.oc-board li { background: var(--surface-2); box-shadow: 0 2px 0 var(--s-edge); }

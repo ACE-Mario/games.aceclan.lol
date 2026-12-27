@@ -352,3 +352,15 @@ body.rl-page { --stage-bg:
 .how-arrow, .show-arrow { color: rgba(255,255,255,.28); }
 .tc-note { flex-basis: 100%; font-size: .8rem; color: var(--muted, #6b6b80); }
 .task-card:has(.tc-note) { flex-wrap: wrap; }
+
+/* ---- Dec 27: the post set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-post .rl-line,
+body.set-on-post .tools,
+body.set-on-post .wait-card,
+body.set-on-post .award,
+body.set-on-post .album,
+body.set-on-post .hearts-board { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+
+.idea-btn { background: var(--surface-3); border-color: var(--surface-3); }
+.guess-bar .btn { background: var(--accent); border-color: var(--accent); }

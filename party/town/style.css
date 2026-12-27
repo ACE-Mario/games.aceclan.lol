@@ -402,3 +402,12 @@ body.tw-page.is-trial { --stage-bg:
 .tw-step-ic.night { color: #b8a8ff; } .tw-step-ic.day { color: var(--gold); } .tw-step-ic.trial { color: #ff8a80; }
 .tw-lobby-note { margin: 0; text-align: center; color: var(--muted); font-size: .9rem; }
 @media (max-width: 640px) { .tw-steps { grid-template-columns: 1fr; } .tw-steps li { grid-template-columns: 34px 1fr; column-gap: 12px; } .tw-step-ic { grid-row: span 2; margin: 0; } }
+
+/* ---- Dec 27: the town set (shared/scene.js + scene.css) -------------------------------------------------
+   The set swaps the colour tokens; here the big panels take the room's material and a thick slab edge. */
+body.set-on-town .tw-head,
+body.set-on-town .tw-plate,
+body.set-on-town .tw-book,
+body.set-on-town .tw-end,
+body.set-on-town #twSetup,
+body.set-on-town .tw-trial { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
