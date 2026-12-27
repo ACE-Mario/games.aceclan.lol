@@ -352,6 +352,17 @@ class KitGame(SeatedGame):
             return "It's not your turn."
         return fn(room, s, seat, data if isinstance(data, dict) else {})
 
+    def watcher_moves(self):
+        """Names of the @move(watchers=True) moves. server.py sends them to spectators' pages (as watcherMoves, so
+        room.js lets those through) and checks them before turning a spectator's move away."""
+        return sorted(name for name, (fn, info) in self.moves.items() if info["watchers"])
+
+    def watcher_move(self, action):
+        """True if `action` is a @move(watchers=True) move, so a spectator (someone who came in through a Watch
+        link) may make it too, e.g. Ink Brawl's Cheer."""
+        found = self.moves.get(action)
+        return bool(found and found[1]["watchers"])
+
     def handle(self, room, pid, action, data):
         """base.py's handle, plus @move(watchers=True) moves from people without a seat."""
         found = self.moves.get(action)

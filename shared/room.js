@@ -379,7 +379,8 @@ window.AceRoom = (() => {
       errTimer = setTimeout(() => { e.hidden = true; }, 6000);
     }
     function send(type, extra = {}) {
-      if (state && state.spectating && type !== "rename") {
+      // Spectators only watch, except for the audience moves the game opens to them (state.watcherMoves, e.g. a Cheer).
+      if (state && state.spectating && type !== "rename" && !(state.watcherMoves || []).includes(type)) {
         showError("You're only watching. Press Play to join the room.");
         return Promise.resolve(false);
       }
