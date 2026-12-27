@@ -3,8 +3,8 @@
 The Hangout is being restyled to match ACE Senseless (`party/senseless`): chunky, clean shapes with soft rounded edges,
 blocky Roblox-style people, light that is worked out once when a room is built instead of many live lights, and a
 steady 60 frames a second. This file is the guide for every room thread. The engine side (characters, lighting,
-performance, the Hallway) is done by the lead thread on branch `the lead branch`; room threads open
-their PRs into that branch, never into `main`.
+performance, the Hallway) was done first on a shared restyle branch (now merged into `main`); room work opened its
+PRs into that branch while it was open.
 
 ## The look
 
@@ -86,7 +86,7 @@ anything for this.
 
 ## How to work
 
-1. Branch from `the lead branch` (fetch it again before you start; the engine parts land there first).
+1. Branch from the shared restyle branch while one is open, otherwise from `main`.
 2. Only edit your own room files and their `rooms.json` lines. Bump your room's `"v"` in `rooms.json` when you change
    it. Shared files (`main.js`, `kit.js`, `avatar.js`, `gfx.js`, `look.js`, `bake.js`, `propkit.js`, `decor.js`,
    `screen.js`) belong to the lead: ask for a kit change instead of editing them.
@@ -97,4 +97,4 @@ anything for this.
    running) must finish without errors and give your room's shapes, doors, seats and uses. `kit.rbox` and `kit.model`
    export as boxes, cylinders and balls.
 5. Before/after screenshots (same camera spots) in `/mnt/project-files/hangout-restyle/<room>/`.
-6. Open the PR into `the lead branch` and message the lead thread with the link.
+6. Open the PR into the shared restyle branch (or `main` once that has merged).

@@ -5,8 +5,7 @@ they have to get each other out of a sealed facility (the Quiet Works) level by 
 name, story, levels, art, sounds. Do not copy any existing game's name, levels, art or text.
 
 - Game id: `senseless`. Folder: `party/senseless/`. Server rules: `server/games/senseless.py`.
-- Shared branch: `the lead branch` on ACE-Mario/games.aceclan.lol. Base your branch on it and merge
-  it in again when it moves; the lead thread merges the finished work into one PR.
+- Shared branch: a lead branch on ACE-Mario/games.aceclan.lol (merged into `main` Dec 23). Base new work on `main`.
 - Who owns what (only edit your own files; ask the lead thread for an engine change):
   - Lead thread: everything in `party/senseless/` except `levels/` and `signals/`, plus `server/games/senseless.py`.
   - Levels thread: `party/senseless/levels/*.json` (and `levels/index.json` order).
