@@ -42,7 +42,13 @@ SOURCES = {"web": "Hangout", "mc": "Minecraft", "rbx": "Roblox"}
 OUTSIDE = ("mc", "rbx")
 HANGOUT = "hangout"                  # the website's one Hangout room (server/games/hangout.py)
 CARDS = "hangout-cards"              # the Card Room (server/games/cardroom.py)
-GONE_SECONDS = 20
+GONE_SECONDS = 20                    # a world that hasn't synced for this long has no people in it any more
+MAX_TEXT = 140                       # characters in one chat line from outside
+MAX_LINES = 20                       # chat lines taken from one sync
+MAX_PEOPLE = 80                      # people taken from one sync
+CHAT_KEEP = 30                       # Hangout chat lines kept
+TABLES_EVERY = 1.0                   # tables() is worked out at most this often
+LOOP_SECONDS = 3                     # the background loop's beat
 EXT_ID = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 AREA = re.compile(r"^[a-z0-9-]{1,24}$")
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -52,13 +58,13 @@ FIXED_TABLE_GAMES = {"poker", "canasta"}      # live rooms of these go on a free
 
 _srv = None
 _seen = {}                           # source -> last time it sent its people
-_tables_cache = (0.0, None)
+_tables_cache = (0.0, None)          # (when, (tables, as JSON, version number)): see tables_cached
 _tables_lock = threading.Lock()
+
 
 def _list(v):
     """A list from a request body, or an empty one if it sent anything else."""
     return v if isinstance(v, list) else []
-
 
 
 # Web addresses, invites and handles that must never reach Roblox: "https://...", "www...", "discord.gg/...",
@@ -72,6 +78,7 @@ ROBLOX_KEEP = {"act", "id", "room", "game", "table", "area", "src", "key", "pref
 
 
 def no_links(text):
+    """Text with every web address / invite swapped for "[link removed]" (anything that isn't text is left alone)."""
     return LINK.sub("[link removed]", text) if isinstance(text, str) else text
 
 
@@ -89,6 +96,7 @@ def for_roblox(obj, key=None):
 
 
 def _num(v, lo, hi, default=0.0):
+    """A number from a world, clamped to lo..hi (default if it isn't a finite number)."""
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -105,12 +113,20 @@ def _hangout():
 
 
 def _emit(event, data):
+    """A socket message to everyone in the web Hangout."""
     _srv.socketio.emit(event, data, to=HANGOUT)
 
 
 # ---- Chat -----------------------------------------------------------------------------------------------------------
 def clean_text(text):
-    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", str(text or ""))).strip()[:140]
+    """Chat text from outside: one line, no control characters, MAX_TEXT long at most."""
+    return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", str(text or ""))).strip()[:MAX_TEXT]
+
+
+def _area(src, value):
+    """The Hangout area someone from outside is in; one we don't know becomes their world's own name."""
+    area = str(value or "")
+    return area if AREA.match(area) else ("minecraft" if src == "mc" else "roblox")
 
 
 def chat_in(src, lines):
@@ -122,21 +138,19 @@ def chat_in(src, lines):
         return 0
     s = room.state
     added = 0
-    for line in _list(lines)[:20]:
+    for line in _list(lines)[:MAX_LINES]:
         if not isinstance(line, dict):
             continue
         text = clean_text(line.get("text"))
         ext = str(line.get("id") or line.get("name") or "")[:40]
         if not text or not EXT_ID.match(ext):
             continue
-        area = str(line.get("area") or "")
-        s["chats"] += 1
+        s["chats"] += 1                          # every line gets the next number, so worlds can ask "since n"
         s["chat"].append({"n": s["chats"], "id": f"{src}:{ext}", "by": _srv.clean_name(line.get("name")),
-                          "text": text, "area": area if AREA.match(area) else ("minecraft" if src == "mc" else "roblox"),
-                          "src": src, "at": time.time()})
+                          "text": text, "area": _area(src, line.get("area")), "src": src, "at": time.time()})
         added += 1
     if added:
-        del s["chat"][:-30]
+        del s["chat"][:-CHAT_KEEP]
         room.touched = time.time()               # only Minecraft / Roblox chatting still counts as the room in use
         _srv.broadcast(room)
     return added
@@ -161,6 +175,7 @@ def chat_since(src, ack):
 
 # ---- People ---------------------------------------------------------------------------------------------------------
 def _look(v):
+    """An avatar's colours from outside: only #rrggbb body / accent / skin are kept."""
     v = v if isinstance(v, dict) else {}
     out = {}
     for k in ("body", "accent", "skin"):
@@ -184,23 +199,23 @@ def set_outside(src, people):
     old = s.setdefault("outside", {}).get(src, {})
     new = {}
     changed = False
-    for p in _list(people)[:80]:
+    for p in _list(people)[:MAX_PEOPLE]:
         if not isinstance(p, dict):
             continue
         ext = str(p.get("id") or "")[:40]
         if not EXT_ID.match(ext) or ext in new:
             continue
-        area = str(p.get("area") or "")
         pos = p.get("pos") if isinstance(p.get("pos"), (list, tuple)) and len(p.get("pos")) >= 3 else None
         e = str(p.get("e") or "")
         q = {"name": _srv.clean_name(p.get("name")), "look": _look(p.get("look")),
-             "area": area if AREA.match(area) else ("minecraft" if src == "mc" else "roblox"),
+             "area": _area(src, p.get("area")),
              "pos": [round(_num(pos[0], -500, 500), 2), round(_num(pos[1], -500, 500), 2), round(_num(pos[2], -10, 10), 3)] if pos else None,
              "y": round(_num(p.get("y"), 0, 5), 2), "m": round(_num(p.get("m"), 0, 2.5), 1),
              "e": e if e in EMOTES else None, "en": int(_num(p.get("en"), 0, 1e9))}
         new[ext] = q
         was = old.get(ext)
         pid = f"{src}:{ext}"
+        # Someone new (or renamed / restyled) needs a full room update; moving and emoting only a quick live message.
         if not was or was["name"] != q["name"] or was["look"] != q["look"]:
             changed = True
         elif q["pos"] and (was["pos"] != q["pos"] or was["area"] != q["area"] or was["m"] != q["m"] or was["y"] != q["y"]):
@@ -284,6 +299,7 @@ def _status(room):
 
 
 def _table(room, table_id, area, label, game_id=None):
+    """One table for the list: which game, who's sitting (people from `room`, if a room is on it), watchers, status."""
     g = room.game if room else _srv.GAMES.get(game_id)
     entry = {"table": table_id, "area": area, "room": room.code if room else None, "game": g.id if g else game_id,
              "name": g.name if g else game_id, "label": label, "seats": [], "watchers": 0, "inGame": False,
@@ -291,6 +307,8 @@ def _table(room, table_id, area, label, game_id=None):
     if room:
         s = room.state if isinstance(room.state, dict) else {}
         seats = s.get("seats") if isinstance(s.get("seats"), list) else None
+        # Who counts as sitting: everyone in a game with no seat list, else the seated (or with a role / team);
+        # at a casino table everyone in the room is playing.
         people = [(pid, p) for pid, p in room.players.items() if not p.get("spectator")
                   and (seats is None or pid in seats or p.get("role") or p.get("team") or getattr(g, "casino", False))]
         entry["seats"] = [p["name"] + (" (bot)" if p.get("bot") else "") for _, p in people if p["sids"] or p.get("bot")]
@@ -350,7 +368,7 @@ def tables():
     for game in srv.GAMES.values():
         if not getattr(game, "casino", False):
             continue
-        for code, label in game.tables.items():
+        for code, label in game.tables.items():  # the casino games: fixed room names, one per table
             room = srv.rooms.get(code)
             e = _table(room, code, "casino", label, game.id)
             e["room"] = code                        # casino tables are always open, with or without a room yet
@@ -407,20 +425,25 @@ def _chess_tables():
 
 def tables_cached():
     """tables() at most once a second, however many worlds ask (call holding the lock)."""
+    # Each table carries a version number "v" that goes up only when the list really changed, so a world can skip
+    # redrawing its signs when nothing did.
     global _tables_cache
     now = time.time()
     with _tables_lock:
-        if _tables_cache[1] is None or now - _tables_cache[0] > 1.0:
+        at, cached = _tables_cache
+        if cached is None or now - at > TABLES_EVERY:
             out = tables()
-            v = json.dumps(out, sort_keys=True)
-            old_v = _tables_cache[1][1] if _tables_cache[1] else None
-            n = (_tables_cache[1][2] + (v != old_v)) if _tables_cache[1] else 1
-            _tables_cache = (now, (out, v, n))
-        return [dict(t, v=_tables_cache[1][2]) for t in _tables_cache[1][0]]
+            as_json = json.dumps(out, sort_keys=True)
+            version = cached[2] + (as_json != cached[1]) if cached else 1
+            cached = (out, as_json, version)
+            _tables_cache = (now, cached)
+        return [dict(t, v=cached[2]) for t in cached[0]]
 
 
 # ---- The endpoint and the background loop ---------------------------------------------------------------------------
 def sync(body):
+    """POST /api/worlds/sync (see the top of the file): take in a world's people and chat, answer with everything
+    else. Returns (answer, HTTP status)."""
     src = str(body.get("source") or "")
     if src not in OUTSIDE:
         return {"error": "Unknown source."}, 400
@@ -456,8 +479,9 @@ def casino(src):
 
 
 def loop():
+    """Background: every few seconds drop worlds that went quiet and put live card games on Card Room felts."""
     while True:
-        _srv.socketio.sleep(3)
+        _srv.socketio.sleep(LOOP_SECONDS)
         try:
             with _srv.lock:
                 drop_stale()
@@ -467,7 +491,7 @@ def loop():
 
 
 def register(app, srv):
-    """srv: the server module (server.py)."""
+    """Add /api/worlds/sync and /api/worlds/tables and start the background loop. srv: the server module (server.py)."""
     global _srv
     _srv = srv
     from flask import jsonify, request
