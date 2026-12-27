@@ -10,7 +10,7 @@
 
    A page turns it on with one call:
 
-       AceVoice.setup({
+       TogetherVoice.setup({
          base: "./",                          // folder that holds voice/ (relative to the page)
          listen: "#hearSlot",                 // where the "Hear how it works" button goes (start screen)
          room: { on: "on-board", line: "welcome" },          // body class that means "you're in a room now"
@@ -18,7 +18,8 @@
          clicks: { '[data-tool="frame"]': "tool-frame" },    // first click on a thing, play that line once
        });
 
-   Lines whose id starts with "how-" are the how-to-play explainer, played in order by the listen button.
+   The how-to-play explainer lives in voice/howto.json (ids "howto-1", "howto-2"..., the Voice Booth's format) and is
+   played in order by the listen button.
    "Once" lines are remembered per browser (localStorage "ace-voice-heard"), so they only ever play the first
    time. Everything follows the site's sound switch (AceFx.muted): sound off means no voice at all. */
 (function () {
@@ -32,11 +33,17 @@
       try { const h = store.get(); h[key] = 1; localStorage.setItem(HEARD_KEY, JSON.stringify(h)); } catch (e) { /* private mode: fine */ }
     },
   };
-  const muted = () => !!(window.AceFx && window.AceFx.muted);
+  // Silent when the site's sound switch is off, or when voice lines are switched off (shared/voicelines.js keeps
+  // that choice in localStorage "ace-voice").
+  const muted = () => {
+    if (window.AceFx && window.AceFx.muted) return true;
+    try { return localStorage.getItem("ace-voice") === "off"; } catch (e) { return false; }
+  };
 
   let base = "./";            // set by setup()
   let game = location.pathname.replace(/\/[^/]*$/, "/");   // remembers "heard" lines per game folder
   let lines = [];             // the game's lines.json
+  let howto = [];             // the game's howto.json (the spoken "How to play")
   let byId = new Map();
   let audio = null;           // the line playing now (only ever one)
   let queue = [];             // ids still to play in a "how it works" run
@@ -106,9 +113,9 @@
     syncButton();
   }
 
-  /** The how-to-play explainer: every "how-" line in file order, one after another. */
+  /** The how-to-play explainer: every howto.json line in file order, one after another. */
   function playHow() {
-    queue = lines.filter(l => /^how-/.test(l.id)).map(l => l.id);
+    queue = howto.map(l => l.id);
     const next = () => {
       if (!queue.length) return syncButton();
       play(queue.shift()).then(next);
@@ -126,7 +133,7 @@
     button.setAttribute("aria-pressed", String(on));
   }
   function addButton(slot) {
-    const how = lines.filter(l => /^how-/.test(l.id));
+    const how = howto;
     if (!slot || !how.length) return;
     // Only show the button once at least one explainer line has been recorded.
     Promise.all(how.map(l => hasFile(l.id))).then(found => {
@@ -194,13 +201,16 @@
     opts = opts || {};
     base = opts.base || "./";
     if (opts.game) game = opts.game;
-    const go = () => fetch(base + "voice/lines.json", { cache: "no-cache" })
+    const read = name => fetch(base + "voice/" + name + ".json", { cache: "no-cache" })
       .then(r => (r.ok ? r.json() : []))
       .catch(() => [])
-      .then(list => {
-        lines = Array.isArray(list) ? list.filter(l => l && l.id) : [];
-        byId = new Map(lines.map(l => [l.id, l]));
-        if (!lines.length) return;
+      .then(list => (Array.isArray(list) ? list.filter(l => l && l.id) : []));
+    const go = () => Promise.all([read("lines"), read("howto")])
+      .then(([list, how]) => {
+        lines = list;
+        howto = how;
+        byId = new Map(lines.concat(howto).map(l => [l.id, l]));
+        if (!byId.size) return;
         addStyles();
         if (opts.listen) addButton(document.querySelector(opts.listen));
         const classes = Object.assign({}, opts.classes || {});
@@ -214,5 +224,6 @@
     if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
   }
 
-  window.AceVoice = { setup, play, once, stop, playHow, get lines() { return lines; } };
+  // Named TogetherVoice so it never clashes with shared/voicelines.js (window.AceVoice), which game pages use.
+  window.TogetherVoice = { setup, play, once, stop, playHow, get lines() { return lines; } };
 })();

@@ -1,16 +1,32 @@
 [
-  {"id": "how-1", "text": "Welcome to ACE Board. It's one big whiteboard that everybody in the room shares, live. Whatever you write, draw or stick on it, the others see straight away, and whatever they do shows up on yours.", "context": "Start screen, 'Hear how it works' button, line 1 of the explainer. Friendly, like showing a mate around."},
-  {"id": "how-2", "text": "To make one, type your name, give the board a name, like 'Biology revision' or 'Clan event ideas', and press Make board. Every board gets its own link, so it stays on the ACE server and you can come back to it whenever you like.", "context": "Start screen explainer, line 2: making a board."},
-  {"id": "how-3", "text": "Once you're in, press Share at the top right to copy the link, then paste it to the others in Discord. Anyone who opens it lands on the same board as you.", "context": "Start screen explainer, line 3: getting the others in."},
-  {"id": "how-4", "text": "The tools are along the bottom. V is select and move. T is text: click anywhere and start typing. N drops a sticky note. P is the pen and H is the highlighter. S does shapes and arrows, and E is the eraser.", "context": "Start screen explainer, line 4: the toolbar. Say the letters clearly, they're keyboard shortcuts."},
-  {"id": "how-5", "text": "You can drop pictures straight onto the board, or paste them with Control V. Drop in a PDF or a Word document and every page comes in as a picture you can write on top of. Great for going through notes together.", "context": "Start screen explainer, line 5: pictures and documents."},
-  {"id": "how-6", "text": "Frames are named boxes around part of the board. Move a frame and everything inside moves with it. You can jump between frames, download one as a picture, or press Present and take everyone through them like slides.", "context": "Start screen explainer, line 6: frames and presenting."},
-  {"id": "how-7", "text": "Click someone's face at the top to follow them and see exactly what they're looking at. And if you don't know where to start, press the templates button: there's a task board, a mind map, a timeline, a week plan and more, ready to fill in.", "context": "Start screen explainer, line 7: follow and templates."},
-  {"id": "how-8", "text": "Made a mistake? Control Z undoes it, Control Y puts it back. That's it. Go make a mess.", "context": "Start screen explainer, last line. Wrap it up with a smile."},
-  {"id": "welcome", "text": "You're on the board. Send the link to the others with the Share button, then just start: double click to type, or grab a tool from the bar at the bottom.", "context": "Plays once, the first time this browser ever opens a board."},
-  {"id": "tool-note", "text": "Sticky notes. Click to drop one, then type. Pick a colour from the row of dots above the tools.", "context": "Plays once, the first time someone picks the sticky note tool."},
-  {"id": "tool-pen", "text": "The pen. Drag to draw. The dots above the tools change the colour, and the highlighter next to it draws see-through, so you can mark things up without hiding them.", "context": "Plays once, the first time someone picks the pen."},
-  {"id": "tool-shape", "text": "Shapes and arrows. Start an arrow on one note and finish it on another, and it stays joined to both, even when you move them around.", "context": "Plays once, the first time someone picks the shapes tool."},
-  {"id": "tool-frame", "text": "Frames. Drag out a box around part of the board and give it a name. Everything inside moves with it, and the Frames button at the top lets you jump to it or present.", "context": "Plays once, the first time someone picks the frame tool."},
-  {"id": "templates", "text": "Templates. Pick one and it lands in the middle of your screen, ready to fill in. You can move it, change it or rub bits out like anything else.", "context": "Plays once, the first time someone opens the templates list."}
+  {
+    "id": "welcome",
+    "text": "You're on the board. Send the link to the others with the Share button, then just start: double click to type, or grab a tool from the bar at the bottom.",
+    "context": "Plays once, the first time this browser ever opens a board."
+  },
+  {
+    "id": "tool-note",
+    "text": "Sticky notes. Click to drop one, then type. Pick a colour from the row of dots above the tools.",
+    "context": "Plays once, the first time someone picks the sticky note tool."
+  },
+  {
+    "id": "tool-pen",
+    "text": "The pen. Drag to draw. The dots above the tools change the colour, and the highlighter next to it draws see-through, so you can mark things up without hiding them.",
+    "context": "Plays once, the first time someone picks the pen."
+  },
+  {
+    "id": "tool-shape",
+    "text": "Shapes and arrows. Start an arrow on one note and finish it on another, and it stays joined to both, even when you move them around.",
+    "context": "Plays once, the first time someone picks the shapes tool."
+  },
+  {
+    "id": "tool-frame",
+    "text": "Frames. Drag out a box around part of the board and give it a name. Everything inside moves with it, and the Frames button at the top lets you jump to it or present.",
+    "context": "Plays once, the first time someone picks the frame tool."
+  },
+  {
+    "id": "templates",
+    "text": "Templates. Pick one and it lands in the middle of your screen, ready to fill in. You can move it, change it or rub bits out like anything else.",
+    "context": "Plays once, the first time someone opens the templates list."
+  }
 ]

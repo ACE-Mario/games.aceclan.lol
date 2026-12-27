@@ -354,10 +354,10 @@
 <script src="dnd.js?v=20261227b"></script>
 <script src="encounter.js?v=20261223"></script>
 <script src="treasure.js?v=20261223"></script>
-<script src="../voice.js?v=20261227"></script>
+<script src="../voice.js?v=20261227b"></script>
 <script>
   // Spoken explainer + first-time tips (lines in voice/lines.json; silent until the .ogg files are recorded)
-  AceVoice.setup({
+  TogetherVoice.setup({
     base: "./",
     listen: "#hearSlot",
     room: { on: "on-table", line: "welcome" },
@@ -369,7 +369,7 @@
     const b = document.body.classList;
     if (askedPlayer || !b.contains("on-table") || b.contains("real-dm")) return;
     askedPlayer = true;                     // ask once per visit; after the welcome line has had time to finish
-    setTimeout(() => { if (!b.contains("real-dm")) AceVoice.once("player-welcome"); }, 9000);
+    setTimeout(() => { if (!b.contains("real-dm")) TogetherVoice.once("player-welcome"); }, 9000);
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 </script>
 </body>

@@ -1,50 +1,5 @@
 [
   {
-    "id": "how-1",
-    "text": "Welcome to ACE Tabletop. It's a live battle map for your D and D games. It doesn't play the game for you, there are no rules it forces on anyone. It's just the table: the map, the minis, the dice and the notes, shared with the whole party.",
-    "context": "Start screen, 'Hear how it works' button, line 1. Warm storyteller voice, like a DM welcoming the table."
-  },
-  {
-    "id": "how-2",
-    "text": "Whoever starts a campaign is its Dungeon Master. Type your name, name your campaign and press Start campaign. Or press Start on one of the ready-made adventures further down, and you get every map, clue and monster set up for you, plus a Word file guide for the DM.",
-    "context": "Start screen explainer, line 2: starting a campaign or a ready-made adventure."
-  },
-  {
-    "id": "how-3",
-    "text": "The campaign gets its own link. Send it to your players. They open it, type their name, and they're at the table with you. Campaigns stay saved on the ACE server, so next session you just open the link again.",
-    "context": "Start screen explainer, line 3: getting players in."
-  },
-  {
-    "id": "how-4",
-    "text": "As the DM you build scenes. Each scene is a map: drop in a map picture, or use the blank grid and draw rooms, walls and doors yourself, or press Generate and get a dungeon, a town or a patch of wilderness made for you.",
-    "context": "Start screen explainer, line 4: scenes and maps."
-  },
-  {
-    "id": "how-5",
-    "text": "Tokens are the minis. Players drag their own, the DM can move anything. Click a token to see its health, armour and conditions. There's a whole library of monsters from the free rules, so you're never stuck making a goblin from scratch.",
-    "context": "Start screen explainer, line 5: tokens and monsters."
-  },
-  {
-    "id": "how-6",
-    "text": "Fog of war hides what the party hasn't found yet. Walls stop sight, so the map opens up as they explore, and anything hiding under the fog isn't even sent to the players' screens. No peeking.",
-    "context": "Start screen explainer, line 6: fog and walls. A little conspiratorial on 'no peeking'."
-  },
-  {
-    "id": "how-7",
-    "text": "Dice are rolled on the server, so nobody can fake a natural twenty. Type something like two d six plus three, roll with advantage, or click a number on your character sheet to roll it. The DM can roll in secret too.",
-    "context": "Start screen explainer, line 7: dice."
-  },
-  {
-    "id": "how-8",
-    "text": "Players can build a character step by step, with races, classes and spells, and the maths done for them. Their sheet is linked to their token, and they can open it on its own page on a phone while the map's on the big screen.",
-    "context": "Start screen explainer, line 8: character sheets."
-  },
-  {
-    "id": "how-9",
-    "text": "There's a ruler for measuring moves, drawings for spell areas, pings to point at things, a turn order for fights, and a Walk in 3D button if you want to see the dungeon from inside. Now go roll some dice.",
-    "context": "Start screen explainer, last line: everything else, then send them off."
-  },
-  {
     "id": "welcome",
     "text": "You're at the table. Drag empty space to look around and scroll to zoom. Your dice and the chat are in the panel on the right.",
     "context": "Plays once, the first time this browser ever sits at a Tabletop campaign."

@@ -103,13 +103,13 @@
 <script src="../together/dnd/charsheet.js?v=20261224p"></script>
 <script src="sheet.js?v=20261224p"></script>
 <script src="../shared/fx.js?v=20261206r"></script>
-<script src="../together/voice.js?v=20261227"></script>
+<script src="../together/voice.js?v=20261227b"></script>
 <script>
   // Spoken explainer + first-time tip (lines in voice/lines.json; silent until the .ogg files are recorded).
   // The party view showing (#party not hidden) is this page's "you're in" moment, marked as a body class here.
   new MutationObserver(() => document.body.classList.toggle("sh-in", !document.getElementById("party").hidden))
     .observe(document.getElementById("party"), { attributes: true, attributeFilter: ["hidden"] });
-  AceVoice.setup({ base: "./", listen: "#hearSlot", room: { on: "sh-in", line: "welcome" } });
+  TogetherVoice.setup({ base: "./", listen: "#hearSlot", room: { on: "sh-in", line: "welcome" } });
 </script>
 </body>
 </html>
