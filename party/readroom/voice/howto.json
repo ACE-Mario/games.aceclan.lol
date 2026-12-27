@@ -1,0 +1,62 @@
+[
+ {
+  "id": "howto-1",
+  "text": "Welcome to Read the Room! This isn't a quiz. There are no facts to know. The only thing you need to know... is each other.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-2",
+  "text": "Every question is about the people playing right now. You answer on your phone, nobody sees anyone else's answer, and then we reveal the lot.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-3",
+  "text": "There are three kinds of round, and they take turns.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-4",
+  "text": "First up, The Crowd. You'll get a question with four answers. How do you eat a chocolate biscuit? What's your usual bedtime? That sort of thing.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-5",
+  "text": "Here's the twist: you're not picking YOUR answer. You're picking the answer you think MOST of the room will pick. Match the most common answer and you score two points.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-6",
+  "text": "And if everyone picks something different, nobody scores. So think about the room, not just yourself.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-7",
+  "text": "Next, The Hot Seat. One player gets put on the spot with a question about themselves, and four possible answers.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-8",
+  "text": "If you're in the hot seat, answer honestly. Everyone else is trying to guess what you picked. Every right guess scores two points for the guesser, and one point for you. So the more predictable you are, the better you do.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-9",
+  "text": "And the third round is The Split. It's a this-or-that question. Pineapple on pizza, early bird or night owl, that sort of thing.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-10",
+  "text": "First, pick your side. Then guess how many people in the room picked the first side. Get it spot on for three points. Be one out, and you still get one.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-11",
+  "text": "You can change your answer right up until the clock runs out. The last round counts double, so nobody's out of it until the very end.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ },
+ {
+  "id": "howto-12",
+  "text": "Most points wins. And at the end, we'll look back at everything the room said. Good luck, and remember: read the room.",
+  "context": "How to play, read in order (the Listen button in the How to play box plays them). Friendly game-show host explaining the rules."
+ }
+]

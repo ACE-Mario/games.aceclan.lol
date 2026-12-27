@@ -1,0 +1,61 @@
+{
+  "id": "readroom",
+  "name": "Read the Room",
+  "blurb": "Questions about the people playing. Score by guessing what most of the room says, how your friend answered, and how the group splits.",
+  "players": [
+    3,
+    10
+  ],
+  "bots": true,
+  "bot_fill": 4,
+  "options": [
+    {
+      "key": "rounds",
+      "label": "Rounds",
+      "choices": [
+        [
+          "9",
+          "9 rounds"
+        ],
+        [
+          "6",
+          "6 rounds (quick)"
+        ],
+        [
+          "12",
+          "12 rounds"
+        ]
+      ]
+    },
+    {
+      "key": "clock",
+      "label": "Time to answer",
+      "choices": [
+        [
+          "30",
+          "30 seconds"
+        ],
+        [
+          "45",
+          "45 seconds"
+        ],
+        [
+          "20",
+          "20 seconds"
+        ]
+      ]
+    }
+  ],
+  "phases": {
+    "answer": "Everyone answers",
+    "reveal": "The reveal"
+  },
+  "rules": [
+    "Every question is about the people playing. Three kinds of round take turns:",
+    "<b>The Crowd</b>: a question with four answers. Pick the one you think <b>most of the room</b> will pick. Match the most common answer for <b>2</b>. If no answer gets more than one pick, nobody scores.",
+    "<b>The Hot Seat</b>: one player answers a question about themselves, for real. Everyone else guesses what they picked. A right guess scores <b>2</b>, and the player in the hot seat gets <b>1</b> for each person who read them right.",
+    "<b>The Split</b>: a this-or-that. Pick your side, then guess how many of the room pick the first side. Spot on scores <b>3</b>, one out scores <b>1</b>.",
+    "Nobody sees anyone's answers until the reveal. The last round counts double. Most points wins, and the end screen recaps what the room said."
+  ],
+  "made_with": "gamekit 2026-12-27"
+}

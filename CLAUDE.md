@@ -72,6 +72,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `mcworld/` | ACE Minecraft World: walk or fly around old Minecraft world saves in the browser (the MC server is gone). `anvil.js` reads region/chunk NBT (1.13+, pre-1.13 numeric ids, gzip/zlib/LZ4), `blocks.js` block colours + shapes (no Mojang textures), `mesher.js` face-culled meshes with smooth light/AO, `worker.js` fetches + meshes off the main thread, `app.js` fly/walk camera, region overview map, players' last spots, `#w=&d=&p=` links, "open a world folder from this computer". Server side `server/mcsave.py`. Not a game, not on the home page |
 | `sheet/` | games.aceclan.lol/sheet: a player's Tabletop character sheet on its own page, in the Tabletop look (`body.tt-page` + `together/dnd/look.css`). `gamessheet/` just redirects there |
 | `together/voice.js` + `<game>/voice/` | Recorded voice lines for Board, Bingo, Tabletop and the sheet (Dub Off style: the person records them). Same files as the Voice Booth: `voice/howto.json` = "Hear how it works" button on the start screen, `voice/lines.json` = tips played once per browser at a moment (`TogetherVoice.setup({room, classes, clicks})` at the bottom of each page); `voice/<id>.ogg` plays if it exists, else silence. Own player (not `shared/voicelines.js`) because these pages time lines by page moments and the sheet isn't in `AcePaths`; follows the sound switch and `ace-voice` off, shows subtitles |
+| `tools/blueprint-organiser/` | ACE Blueprint Organiser: Windows .exe (C# WinForms) that sorts Satisfactory blueprints and edits the in-game blueprint menu inside the save (backs up first), spinnable 3D view (WebView2 page built from `satisfactory/3d/` + `satisfactory/blueprints/view3d.js`/`analyze.js`, so changes there reach the app at its next build), picture tiles, items/min, auto-sort, duplicates, backups, Share/sync to map.aceclan.lol/blueprints, real game models read from the player's own install at run time (`Models/`, CUE4Parse, cached on their PC only, never committed). .NET 10. Not served by the site; `README.md` there |
 
 ## Games (folder: what it is; client file; server rules)
 
@@ -155,6 +156,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   end screen gallery of every napkin). `napkin.js` page, `host.js` host voice (plays `voice/<id>.ogg` from `voice/lines.json`
   when recorded, silent otherwise; lobby "Hear how to play"), `bots.txt` bot names/slogans/questions. `napkin.py`. Browser
   test: `node server/playtest/napkin_browsers.js [w h]` (3 browsers + 1 bot, local server on 5050)
+- `readroom/`: Read the Room, guess-your-friends game made with the Game Kit (`game.json`, page `readroom.js` on `shared/kit.js`):
+  rounds take turns The Crowd (pick the answer most of the room picks; "most likely" voting is Yearbook's, not here),
+  The Hot Seat (one player answers about themselves, the rest guess) and The Split (this-or-that + guess the split); last
+  round double; end screen recap. Questions in `prompts.txt` ([crowd]/[hot]/[split]; general, about the players, no clan in-jokes). Host voice
+  (recorded in `voicebooth/`): `voice/lines.json` (77 game-moment lines, `<group>_<n>`, a random recorded one per group) +
+  `voice/howto.json` (12-part spoken How to play), `voice/voice.js` on `shared/voicelines.js` (silent if not recorded). `readroom.py` (KitGame)
 - `forgery/`: ACE Forgery, drawing + bluffing (own design, Game Kit): every artist is told a secret title, the forger(s) only the theme;
   everyone draws on their own phone, the forger's peek (halfway, sees one artist's drawing so far), gallery vote for the forger + a star,
   unmask, then each forger picks the real title from 6 of the theme. A seatless watcher = the TV gallery wall (never sent the title).
@@ -172,6 +179,19 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   living start nearer, a ghost who exits first wins). Host voice: `voice/lines.json` + `voice/howto.json` (captions always;
   recorded `voice/<id>.ogg` from the Voice Booth play through `shared/voicelines.js`). `deadair.js` page,
   `deadair.py` (balance numbers at the top, checked with bot sims)
+- `yearbook/`: Yearbook, "who in this room is most likely to..." (Game Kit, rounds): each prompt everyone secretly votes who fits,
+  bets 1-3 chips on who the room will pick most (+100/chip right incl. ties, -50/chip wrong, +50 called it alone, last prompt
+  doubled); being picked scores nothing. End screen = yearbook page per player (titles won + awards: Mind Reader, Main
+  Character, In Sync, Lone Wolf, Honest Mirror, High Roller) with Save as image. `prompts.txt` (`[pack]` lines: everyday,
+  whatif, online, future; generic, no clan in-jokes), `game.json`, page `yearbook.js` on `shared/kit.js` (host lines from
+  `voice/lines.json` played through `AceVoice` at game moments, variants `id_N` picked by round; spoken How to play in
+  `voice/howto.json`). `yearbook.py` (KitGame)
+- `micdrop/`: Mic Drop, rhyme battle (own design, Game Kit): players paired into battles ("Cats vs Dogs", one side each), the game
+  writes lines 1 + 3 of a verse (`bars.txt` [setup] with rhyme hints), you write 2 + 4; then each battle is performed over a
+  beat made in the browser from `beats.json` (Web Audio drum machine, no samples), read by the robot MC (speechSynthesis),
+  rapped live by the players (words light up on the beat) or text only; crowd taps fire, non-rappers + watchers vote.
+  Odd tables: one player battles twice (each scores half). Host announcer = `voice/lines.json` (74 lines) + `voice/howto.json` (13),
+  audio at `voice/<id>.ogg` from the Voice Booth (caption only if missing). `micdrop.js` page; `micdrop.py` (KitGame)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`

@@ -1,0 +1,387 @@
+[
+ {
+  "id": "welcome_1",
+  "text": "Alright, let's read the room!",
+  "context": "Game starts (round 1 begins). Short, upbeat."
+ },
+ {
+  "id": "welcome_2",
+  "text": "Phones out, everyone. Let's find out how well you really know each other.",
+  "context": "Game starts (round 1 begins). Short, upbeat."
+ },
+ {
+  "id": "welcome_3",
+  "text": "Welcome to Read the Room. No facts, no trivia. Just your friends, and your best guess.",
+  "context": "Game starts (round 1 begins). Short, upbeat."
+ },
+ {
+  "id": "welcome_4",
+  "text": "Let's get started. Be honest... mostly.",
+  "context": "Game starts (round 1 begins). Short, upbeat."
+ },
+ {
+  "id": "intro_crowd_1",
+  "text": "Time for The Crowd. Don't pick your answer. Pick theirs.",
+  "context": "Start of a Crowd round (pick the answer most of the room will pick)."
+ },
+ {
+  "id": "intro_crowd_2",
+  "text": "Crowd round! What's the room going to say?",
+  "context": "Start of a Crowd round (pick the answer most of the room will pick)."
+ },
+ {
+  "id": "intro_crowd_3",
+  "text": "Here comes The Crowd. Think like everyone else.",
+  "context": "Start of a Crowd round (pick the answer most of the room will pick)."
+ },
+ {
+  "id": "intro_crowd_4",
+  "text": "The Crowd. Go with the herd.",
+  "context": "Start of a Crowd round (pick the answer most of the room will pick)."
+ },
+ {
+  "id": "intro_crowd_5",
+  "text": "Another Crowd round. What would most people here say?",
+  "context": "Start of a Crowd round (pick the answer most of the room will pick)."
+ },
+ {
+  "id": "intro_crowd_6",
+  "text": "The Crowd. Forget what you think. What do THEY think?",
+  "context": "Start of a Crowd round (pick the answer most of the room will pick)."
+ },
+ {
+  "id": "intro_hot_1",
+  "text": "Time for The Hot Seat! One of you is about to be read like a book.",
+  "context": "Start of a Hot Seat round. The player's name is shown on screen, so don't say a name."
+ },
+ {
+  "id": "intro_hot_2",
+  "text": "The Hot Seat. If it's you, be honest. If it's not, how well do you really know them?",
+  "context": "Start of a Hot Seat round. The player's name is shown on screen, so don't say a name."
+ },
+ {
+  "id": "intro_hot_3",
+  "text": "Somebody's in the hot seat. Everyone else: read them.",
+  "context": "Start of a Hot Seat round. The player's name is shown on screen, so don't say a name."
+ },
+ {
+  "id": "intro_hot_4",
+  "text": "Hot Seat time. Honesty pays. Literally.",
+  "context": "Start of a Hot Seat round. The player's name is shown on screen, so don't say a name."
+ },
+ {
+  "id": "intro_hot_5",
+  "text": "Into the hot seat! Let's see who's an open book.",
+  "context": "Start of a Hot Seat round. The player's name is shown on screen, so don't say a name."
+ },
+ {
+  "id": "intro_hot_6",
+  "text": "The Hot Seat. Four answers, one truth.",
+  "context": "Start of a Hot Seat round. The player's name is shown on screen, so don't say a name."
+ },
+ {
+  "id": "intro_split_1",
+  "text": "Time for The Split. Pick a side, then guess how the room breaks.",
+  "context": "Start of a Split round (this-or-that, then guess how many pick the first side)."
+ },
+ {
+  "id": "intro_split_2",
+  "text": "It's a Split! This one's going to divide the room.",
+  "context": "Start of a Split round (this-or-that, then guess how many pick the first side)."
+ },
+ {
+  "id": "intro_split_3",
+  "text": "The Split. There's no wrong answer. Well... there's a wrong guess.",
+  "context": "Start of a Split round (this-or-that, then guess how many pick the first side)."
+ },
+ {
+  "id": "intro_split_4",
+  "text": "Here's a Split. Pick your side, then count your friends.",
+  "context": "Start of a Split round (this-or-that, then guess how many pick the first side)."
+ },
+ {
+  "id": "intro_split_5",
+  "text": "Split time. Let's see who's on your team.",
+  "context": "Start of a Split round (this-or-that, then guess how many pick the first side)."
+ },
+ {
+  "id": "intro_split_6",
+  "text": "The Split. Choose wisely. Then choose a number, also wisely.",
+  "context": "Start of a Split round (this-or-that, then guess how many pick the first side)."
+ },
+ {
+  "id": "double_1",
+  "text": "And this is the final round, so every point counts double!",
+  "context": "The last round starts: points count double. Played after the round intro."
+ },
+ {
+  "id": "double_2",
+  "text": "Last round! Double points. Anyone can still win this.",
+  "context": "The last round starts: points count double. Played after the round intro."
+ },
+ {
+  "id": "double_3",
+  "text": "Final question, double points. No pressure.",
+  "context": "The last round starts: points count double. Played after the round intro."
+ },
+ {
+  "id": "clock_low_1",
+  "text": "Five seconds!",
+  "context": "About five seconds left on the clock."
+ },
+ {
+  "id": "clock_low_2",
+  "text": "Lock it in!",
+  "context": "About five seconds left on the clock."
+ },
+ {
+  "id": "clock_low_3",
+  "text": "Clock's nearly out!",
+  "context": "About five seconds left on the clock."
+ },
+ {
+  "id": "clock_low_4",
+  "text": "Last chance to change your mind!",
+  "context": "About five seconds left on the clock."
+ },
+ {
+  "id": "clock_low_5",
+  "text": "Hurry up, the room is waiting!",
+  "context": "About five seconds left on the clock."
+ },
+ {
+  "id": "all_in_1",
+  "text": "Everyone's in. Let's see it.",
+  "context": "Everyone has answered before the clock ran out."
+ },
+ {
+  "id": "all_in_2",
+  "text": "All answers are locked. Here we go.",
+  "context": "Everyone has answered before the clock ran out."
+ },
+ {
+  "id": "all_in_3",
+  "text": "That was quick! Let's reveal.",
+  "context": "Everyone has answered before the clock ran out."
+ },
+ {
+  "id": "reveal_crowd_1",
+  "text": "And the room says...",
+  "context": "Reveal of a Crowd round: one most common answer."
+ },
+ {
+  "id": "reveal_crowd_2",
+  "text": "Here's what most of you picked.",
+  "context": "Reveal of a Crowd round: one most common answer."
+ },
+ {
+  "id": "reveal_crowd_3",
+  "text": "The crowd has spoken!",
+  "context": "Reveal of a Crowd round: one most common answer."
+ },
+ {
+  "id": "reveal_crowd_4",
+  "text": "Did you read the room?",
+  "context": "Reveal of a Crowd round: one most common answer."
+ },
+ {
+  "id": "reveal_crowd_5",
+  "text": "Let's see where everyone landed.",
+  "context": "Reveal of a Crowd round: one most common answer."
+ },
+ {
+  "id": "reveal_crowd_6",
+  "text": "And the most popular answer is...",
+  "context": "Reveal of a Crowd round: one most common answer."
+ },
+ {
+  "id": "reveal_crowd_tie_1",
+  "text": "Oh, it's a tie! Both answers count.",
+  "context": "Reveal of a Crowd round where two or more answers tied for the most picks."
+ },
+ {
+  "id": "reveal_crowd_tie_2",
+  "text": "Split down the middle. A tie at the top!",
+  "context": "Reveal of a Crowd round where two or more answers tied for the most picks."
+ },
+ {
+  "id": "reveal_crowd_tie_3",
+  "text": "A tie! The room couldn't decide.",
+  "context": "Reveal of a Crowd round where two or more answers tied for the most picks."
+ },
+ {
+  "id": "reveal_crowd_none_1",
+  "text": "One pick each? Nobody agrees on anything in this room!",
+  "context": "Reveal of a Crowd round where no answer got more than one pick, so nobody scores."
+ },
+ {
+  "id": "reveal_crowd_none_2",
+  "text": "Everyone picked something different. No points. Try harder.",
+  "context": "Reveal of a Crowd round where no answer got more than one pick, so nobody scores."
+ },
+ {
+  "id": "reveal_crowd_none_3",
+  "text": "Well, that's a mess. The room can't agree.",
+  "context": "Reveal of a Crowd round where no answer got more than one pick, so nobody scores."
+ },
+ {
+  "id": "reveal_crowd_landslide_1",
+  "text": "Landslide! You all think alike.",
+  "context": "Reveal of a Crowd round where (nearly) everyone picked the same answer."
+ },
+ {
+  "id": "reveal_crowd_landslide_2",
+  "text": "Almost everyone picked the same thing. Hive mind!",
+  "context": "Reveal of a Crowd round where (nearly) everyone picked the same answer."
+ },
+ {
+  "id": "reveal_crowd_landslide_3",
+  "text": "Unanimous, or close to it. This room is in sync.",
+  "context": "Reveal of a Crowd round where (nearly) everyone picked the same answer."
+ },
+ {
+  "id": "reveal_hot_1",
+  "text": "And the truth is...",
+  "context": "Reveal of a Hot Seat: some people guessed right."
+ },
+ {
+  "id": "reveal_hot_2",
+  "text": "Let's see what they really said.",
+  "context": "Reveal of a Hot Seat: some people guessed right."
+ },
+ {
+  "id": "reveal_hot_3",
+  "text": "Here's the honest answer.",
+  "context": "Reveal of a Hot Seat: some people guessed right."
+ },
+ {
+  "id": "reveal_hot_4",
+  "text": "Did you read them right?",
+  "context": "Reveal of a Hot Seat: some people guessed right."
+ },
+ {
+  "id": "reveal_hot_5",
+  "text": "The truth comes out.",
+  "context": "Reveal of a Hot Seat: some people guessed right."
+ },
+ {
+  "id": "reveal_hot_all_1",
+  "text": "Everybody got it! An open book.",
+  "context": "Reveal of a Hot Seat where everybody guessed right."
+ },
+ {
+  "id": "reveal_hot_all_2",
+  "text": "You all read them perfectly. That's a lot of points.",
+  "context": "Reveal of a Hot Seat where everybody guessed right."
+ },
+ {
+  "id": "reveal_hot_all_3",
+  "text": "Wow. Total mind readers, the lot of you.",
+  "context": "Reveal of a Hot Seat where everybody guessed right."
+ },
+ {
+  "id": "reveal_hot_nobody_1",
+  "text": "Nobody saw that coming!",
+  "context": "Reveal of a Hot Seat where nobody guessed right."
+ },
+ {
+  "id": "reveal_hot_nobody_2",
+  "text": "Not a single person got it. A true mystery.",
+  "context": "Reveal of a Hot Seat where nobody guessed right."
+ },
+ {
+  "id": "reveal_hot_nobody_3",
+  "text": "Zero! Do any of you actually know each other?",
+  "context": "Reveal of a Hot Seat where nobody guessed right."
+ },
+ {
+  "id": "reveal_hot_nobody_4",
+  "text": "Well, that was a curveball.",
+  "context": "Reveal of a Hot Seat where nobody guessed right."
+ },
+ {
+  "id": "reveal_hot_silent_1",
+  "text": "Hold on, our hot seat didn't answer! Nobody scores that one.",
+  "context": "The hot seat player didn't answer in time."
+ },
+ {
+  "id": "reveal_hot_silent_2",
+  "text": "The hot seat went quiet. Pleading the fifth, are we?",
+  "context": "The hot seat player didn't answer in time."
+ },
+ {
+  "id": "reveal_split_1",
+  "text": "Here's how the room split.",
+  "context": "Reveal of a Split, normal result."
+ },
+ {
+  "id": "reveal_split_2",
+  "text": "And the room breaks like this.",
+  "context": "Reveal of a Split, normal result."
+ },
+ {
+  "id": "reveal_split_3",
+  "text": "Let's see the split.",
+  "context": "Reveal of a Split, normal result."
+ },
+ {
+  "id": "reveal_split_4",
+  "text": "Who called it?",
+  "context": "Reveal of a Split, normal result."
+ },
+ {
+  "id": "reveal_split_even_1",
+  "text": "Perfectly split! Right down the middle.",
+  "context": "Reveal of a Split that came out exactly even."
+ },
+ {
+  "id": "reveal_split_even_2",
+  "text": "Fifty fifty. This room can't agree on anything.",
+  "context": "Reveal of a Split that came out exactly even."
+ },
+ {
+  "id": "reveal_split_unanimous_1",
+  "text": "Everyone picked the same side! Total agreement.",
+  "context": "Reveal of a Split where everyone picked the same side."
+ },
+ {
+  "id": "reveal_split_unanimous_2",
+  "text": "Not a single person on the other side. Unanimous!",
+  "context": "Reveal of a Split where everyone picked the same side."
+ },
+ {
+  "id": "end_1",
+  "text": "And that's the game! Let's see who reads the room best.",
+  "context": "Game over, scores shown, then the recap of what the room said."
+ },
+ {
+  "id": "end_2",
+  "text": "That's it! Time for the final scores, and a look back at everything you said.",
+  "context": "Game over, scores shown, then the recap of what the room said."
+ },
+ {
+  "id": "end_3",
+  "text": "Game over. Turns out you know each other better than you thought. Or worse.",
+  "context": "Game over, scores shown, then the recap of what the room said."
+ },
+ {
+  "id": "end_4",
+  "text": "And we're done! Here's how the room sees everyone.",
+  "context": "Game over, scores shown, then the recap of what the room said."
+ },
+ {
+  "id": "recap_1",
+  "text": "And here's everything the room said tonight. No take-backs.",
+  "context": "End screen, introducing the recap of what the room said each round."
+ },
+ {
+  "id": "recap_2",
+  "text": "Let's look back at how the room answered.",
+  "context": "End screen, introducing the recap of what the room said each round."
+ },
+ {
+  "id": "recap_3",
+  "text": "Here's the recap. Remember, it's all on the record now.",
+  "context": "End screen, introducing the recap of what the room said each round."
+ }
+]
