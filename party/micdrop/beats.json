@@ -1,0 +1,65 @@
+{
+  "_about": "Mic Drop's beats. Every sound is made in the browser by micdrop.js (Web Audio oscillators and noise), so there are no samples to license: these are our own patterns. Each pattern string is one bar of 16 steps (sixteenth notes): x = hit, o = soft hit, . = rest. bass = 16 steps of semitones above the beat's root (\"-\" = rest, \"~\" = hold). chords = one chord per bar, cycled, as semitones above the root. The server (server/games/micdrop.py) reads only id, name and bpm, to time the performance.",
+  "beats": [
+    {
+      "id": "basement", "name": "Basement Tape", "bpm": 90, "swing": 0.12, "root": 41,
+      "kick":  "x.....x...x.....",
+      "snare": "....x.......x...",
+      "hat":   "x.x.x.x.x.x.x.xo",
+      "clap":  "................",
+      "bass":  ["0~~-----0~3-----", "5~~-----5~3-0---"],
+      "chords": [[0, 3, 7, 10], [5, 8, 12, 15]],
+      "keys": "stab", "crackle": true
+    },
+    {
+      "id": "nightbus", "name": "Night Bus", "bpm": 94, "swing": 0.08, "root": 43,
+      "kick":  "x..x......x..x..",
+      "snare": "....x.......x...",
+      "hat":   "xoxoxoxoxoxoxoxx",
+      "clap":  "............x...",
+      "bass":  ["0~~~~~-0~~--3~~-", "-2~~~~-2~~--7~5-"],
+      "chords": [[0, 3, 7, 10], [-2, 2, 5, 9], [-4, 0, 3, 7], [-5, -1, 2, 5]],
+      "keys": "pad", "crackle": false
+    },
+    {
+      "id": "goldteeth", "name": "Gold Teeth", "bpm": 72, "swing": 0.0, "root": 38,
+      "kick":  "x......x..x.....",
+      "snare": "........x.......",
+      "hat":   "xxxxxxxxxxxxxxxx",
+      "clap":  "........x.......",
+      "bass":  ["0~~~~~~~~~-0~~3~", "0~~~~~~-~~-5~~3~"],
+      "chords": [[0, 3, 7], [1, 5, 8]],
+      "keys": "bell", "crackle": false, "rolls": true
+    },
+    {
+      "id": "clapback", "name": "Clap Back", "bpm": 100, "swing": 0.05, "root": 45,
+      "kick":  "x.x...x.x.x...x.",
+      "snare": "................",
+      "hat":   "..x...x...x...x.",
+      "clap":  "....x.......x...",
+      "bass":  ["0-0---0-0-3---5-", "7-7---5-5-3---0-"],
+      "chords": [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]],
+      "keys": "stab", "crackle": false
+    },
+    {
+      "id": "laundry", "name": "Laundromat Lo-Fi", "bpm": 82, "swing": 0.18, "root": 40,
+      "kick":  "x.......x.x.....",
+      "snare": "....o.......x...",
+      "hat":   "x.xox.xox.xox.xo",
+      "clap":  "................",
+      "bass":  ["0~~~~~~~5~~~~~~~", "3~~~~~~~2~~~~~~~"],
+      "chords": [[0, 4, 7, 11], [5, 9, 12, 16], [3, 7, 10, 14], [2, 5, 9, 12]],
+      "keys": "pad", "crackle": true
+    },
+    {
+      "id": "stomp", "name": "Stadium Stomp", "bpm": 96, "swing": 0.0, "root": 36,
+      "kick":  "x...x...x...x...",
+      "snare": "....x.......x...",
+      "hat":   "..x...x...x...x.",
+      "clap":  "....x.......x..x",
+      "bass":  ["0---0---0---0-3-", "5---5---3---3-0-"],
+      "chords": [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]],
+      "keys": "brass", "crackle": false
+    }
+  ]
+}
