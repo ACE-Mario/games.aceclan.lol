@@ -171,6 +171,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   living start nearer, a ghost who exits first wins). Host voice: `voice/lines.json` + `voice/howto.json` (captions always;
   recorded `voice/<id>.ogg` from the Voice Booth play through `shared/voicelines.js`). `deadair.js` page,
   `deadair.py` (balance numbers at the top, checked with bot sims)
+- `yearbook/`: Yearbook, "who in this room is most likely to..." (Game Kit, rounds): each prompt everyone secretly votes who fits,
+  bets 1-3 chips on who the room will pick most (+100/chip right incl. ties, -50/chip wrong, +50 called it alone, last prompt
+  doubled); being picked scores nothing. End screen = yearbook page per player (titles won + awards: Mind Reader, Main
+  Character, In Sync, Lone Wolf, Honest Mirror, High Roller) with Save as image. `prompts.txt` (`[pack]` lines: everyday,
+  whatif, online, future; generic, no clan in-jokes), `game.json`, page `yearbook.js` on `shared/kit.js` (host lines from
+  `voice/lines.json` played through `AceVoice` at game moments, variants `id_N` picked by round; spoken How to play in
+  `voice/howto.json`). `yearbook.py` (KitGame)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
