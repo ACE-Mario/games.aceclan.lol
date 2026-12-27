@@ -284,3 +284,8 @@ body.ace-spectating .board-col button:not(.spectate-bar button):not(.stage-seats
   color: var(--text-2, #c9c9d1); font-size: .86rem; box-shadow: var(--shadow-2, 0 6px 18px rgba(0,0,0,.35)); pointer-events: none; }
 .ace-house.mine { color: var(--gold, #e7b84b); border-color: color-mix(in srgb, var(--gold, #e7b84b) 50%, transparent); }
 @media (max-width: 640px) { .ace-house { top: 56px; max-width: calc(100vw - 24px); text-align: center; } }
+
+/* Dec 27: spoken "How to play" (room.js listenButton, recorded in the Voice Booth). The button only appears once the
+   game's first line is recorded; the line being read shows under the heading. */
+.rules summary h2 .listen { margin-left: auto; margin-right: 12px; font-size: .78rem; padding: 4px 12px; letter-spacing: .02em; }
+.rules .listen-now { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: var(--r-sm); color: var(--text); font-size: .92rem; }
