@@ -42,7 +42,7 @@ MAX_DEPTH = 4                 # how deep under a root to look for level.dat
 RESCAN_SECONDS = 300          # look for new or removed worlds this often (only when someone asks)
 MAX_CHUNKS = 64               # chunks per batch request
 SKIP_DIRS = {"region", "entities", "poi", "data", "playerdata", "advancements", "stats", "datapacks", "plugins",
-             "libraries", "logs", "cache", "versions", "crash-reports", "config", "mods", "DIM-1", "DIM1", "dimensions"}
+             "libraries", "logs", "cache", "versions", "players", "Distant_Horizons_server_data", "crash-reports", "config", "mods", "DIM-1", "DIM1", "dimensions"}
 DIMS = {"overworld": "", "nether": "DIM-1", "end": "DIM1"}      # dimension -> its folder inside a vanilla world
 NEW_DIMS = {"overworld": "overworld", "nether": "the_nether", "end": "the_end"}   # the same, in 26.x worlds
 
@@ -263,12 +263,13 @@ class Saves:
             except (OSError, ValueError, TypeError):
                 pass
         out = []
-        pdir = os.path.join(w["path"], "playerdata")
-        try:
-            files = [f for f in os.listdir(pdir) if f.endswith(".dat")]
-        except OSError:
-            files = []
-        for f in files:
+        files = []
+        for pdir in (os.path.join(w["path"], "playerdata"), os.path.join(w["path"], "players", "data")):  # old, 26.x
+            try:
+                files += [(pdir, f) for f in os.listdir(pdir) if f.endswith(".dat")]
+            except OSError:
+                pass
+        for pdir, f in files:
             uuid = f[:-4].lower()
             try:
                 d = read_nbt_file(os.path.join(pdir, f))
@@ -279,7 +280,9 @@ class Saves:
                 dim = {0: "overworld", -1: "nether", 1: "end"}.get(dim, str(dim).split(":")[-1].replace("the_", ""))
                 rot = d.get("Rotation") or [0, 0]
                 when = os.path.getmtime(os.path.join(pdir, f))
-                out.append({"name": names.get(uuid) or uuid[:8], "pos": [round(float(v), 1) for v in pos],
+                # no usercache.json: show a short id ("Bedrock 1a2b" for Geyser/Floodgate players, whose ids start 0000...)
+                fallback = ("Bedrock " + uuid[-4:]) if uuid.startswith("00000000-0000-0000-") else uuid[:8]
+                out.append({"name": names.get(uuid) or fallback, "pos": [round(float(v), 1) for v in pos],
                             "yaw": float(rot[0]), "dim": dim if dim in DIMS else "overworld", "seen": int(when)})
             except Exception:
                 continue
@@ -404,7 +407,7 @@ MAP_SKIP = re.compile(r"(^|:)(air|cave_air|void_air|light|barrier|structure_void
                       r"lily_of_the_valley|.*_sapling|sunflower|lilac|rose_bush|peony|.*_mushroom|pink_petals|.*_carpet|.*_rail|rail)$")
 MAP_STATUS_OK = {"full", "postprocessed", "spawn", "heightmaps", "light", "features", "fullchunk", "minecraft:full",
                  "minecraft:spawn", "minecraft:heightmaps", "minecraft:light", "minecraft:features"}
-MAPS = os.path.join(os.path.dirname(SETTINGS), "maps")
+MAPS = os.path.join(os.path.dirname(SETTINGS), "maps", "v2")   # bump when the map format or reader changes
 
 
 def _section_values(palette_len, data, spanning):
@@ -429,6 +432,15 @@ def _section_values(palette_len, data, spanning):
     return out + [0] * (4096 - len(out))
 
 
+def _entry_name(e):
+    """A palette entry's block name: {"Name": ...} up to 26.2; a plain string, {"id": ...} or {"": ...} from 26.3."""
+    if isinstance(e, str):
+        return e
+    if isinstance(e, dict):
+        return str(e.get("Name") or e.get("id") or e.get("") or "minecraft:air")
+    return "minecraft:air"
+
+
 def _chunk_tops(root, names, name_ids):
     """256 (palette index, height, water depth) for one chunk, top block of each column."""
     level = root.get("Level", root)
@@ -449,7 +461,7 @@ def _chunk_tops(root, names, name_ids):
     left = 256
     water = [0] * 256
     for sy, pal, data in secs:
-        pnames = [str(e.get("Name", "minecraft:air")) for e in pal]
+        pnames = [_entry_name(e) for e in pal]
         if all(MAP_SKIP.search(n) for n in pnames):
             continue
         vals = _section_values(len(pal), data, spanning)

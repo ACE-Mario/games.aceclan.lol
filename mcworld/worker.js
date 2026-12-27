@@ -4,7 +4,7 @@
 //   page -> worker  { type: "open", source }          source = { kind: "remote", base, world, dim }
 //                                                     or { kind: "local", regions: { "r.0.0": File, ... } }
 //                   { type: "view", cx, cz, r }        where the camera is (chunk) and how far to draw (chunks)
-//   worker -> page  { type: "palette", add: [[id, state, label, collide, liquid], ...] }   new block kinds, before any chunk uses them
+//   worker -> page  { type: "palette", add: [[id, state, label, collide, liquid, drawn], ...] }   new block kinds, before any chunk uses them
 //                   { type: "chunk", cx, cz, meshes: [3 x {pos, col, lit, idx}], blocks, top, height }
 //                   { type: "drop", keys: ["cx,cz", ...] }   chunks that went out of range
 //                   { type: "status", loaded, queued, failed, error }
@@ -28,7 +28,7 @@ function idOf(state) {
     ids.set(state, id);
     const info = blockInfo(state);
     T.set(id, info);
-    pendingPalette.push([id, state, info.label, info.collide, info.shape === "liquid" ? 1 : 0]);
+    pendingPalette.push([id, state, info.label, info.collide, info.shape === "liquid" ? 1 : 0, info.shape === "none" ? 0 : 1]);
   }
   return id;
 }

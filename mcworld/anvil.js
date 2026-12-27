@@ -122,10 +122,18 @@ function bitsAt(words, pos, n) {
   return v & ((1 << n) - 1);
 }
 
-/** "minecraft:oak_stairs" + {facing: "east", half: "bottom"} -> "minecraft:oak_stairs[facing=east,half=bottom]" */
+/**
+ * One palette entry -> "minecraft:oak_stairs[facing=east,half=bottom]". Palette entries come in three shapes:
+ *   up to 26.2   {Name: "minecraft:oak_stairs", Properties: {facing: "east", ...}}
+ *   26.3+        "minecraft:deepslate" (no properties), {id: "minecraft:oak_stairs", properties: {...}},
+ *                and {"": "minecraft:dirt"} for a plain name in a list that mixes both kinds
+ */
 export function stateName(e) {
-  const n = String((e && e.Name) || "minecraft:air");
-  const props = e && e.Properties && typeof e.Properties === "object" ? Object.entries(e.Properties) : [];
+  if (typeof e === "string") return e;
+  if (!e || typeof e !== "object") return "minecraft:air";
+  const n = String(e.Name || e.id || e[""] || "minecraft:air");
+  const raw = e.Properties || e.properties;
+  const props = raw && typeof raw === "object" ? Object.entries(raw) : [];
   if (!props.length) return n;
   props.sort(([a], [b]) => (a < b ? -1 : 1));
   return n + "[" + props.map(([k, v]) => k + "=" + v).join(",") + "]";

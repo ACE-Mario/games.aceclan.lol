@@ -137,6 +137,36 @@ function colourOf(n) {
   if (/candle/.test(n)) return C.candle;
   if (/glass/.test(n)) return C.glass;
   if (/copper/.test(n)) return C.copper;
+  return guess(n);
+}
+
+// ---- Blocks we don't know (mostly from mods) --------------------------------------------------------------------------
+// A guess from the words in the name, so a modpack world isn't a field of grey. Plants also draw as plants (PLANTISH).
+const PLANTISH = /(grass|flower|daisy|bush|fern|sprout|weed|bloom|blossom|petal|clover|reed|hyssop|fireweed|plant|crop|shrub|tulip|lily|rose|poppy|orchid|lavender|aster|violet|iris|sapling|seedling|mushroom|fungus|vine|cattail|bluebell|lupine|sage|thistle|herb|tall_|_flower)/;
+function guess(n) {
+  if (/leaves|leaf/.test(n)) return 0x4f8a2c;
+  if (/(^|_)(grass|fern|reed|clover|sprout|weed|shrub|bush|herb|cattail)/.test(n)) return 0x6f9e3d;
+  if (PLANTISH.test(n)) {                                   // flowers: a bright colour that stays the same per name
+    const hues = [0xe1d12c, 0xc22c1e, 0x9a6ad8, 0xe8e8d8, 0xe07a1e, 0x4a6fcf, 0xe8a8c8];
+    let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return hues[h % hues.length];
+  }
+  if (/ore/.test(n)) return /deepslate/.test(n) ? 0x5a5a5f : /nether/.test(n) ? 0x73403a : C.stone;
+  if (/log|stem|bark|wood(?!en)/.test(n)) return 0x6d5532;
+  if (/plank|wooden|timber|board/.test(n)) return 0xa2834f;
+  if (/sand/.test(n)) return C.sand;
+  if (/dirt|soil|mud|loam/.test(n)) return C.dirt;
+  if (/gravel/.test(n)) return C.gravel;
+  if (/snow/.test(n)) return C.snow;
+  if (/ice/.test(n)) return C.ice;
+  if (/glass/.test(n)) return C.glass;
+  if (/brick/.test(n)) return C.bricks;
+  if (/stone|rock|cobble|slate|basalt|marble|granite|limestone|kivi/.test(n)) return C.stone;
+  if (/water/.test(n)) return C.water;
+  if (/lava|magma/.test(n)) return C.lava;
+  if (/iron|steel|machine|frame|casing|pipe|cable|conduit/.test(n)) return 0x9a9da3;
+  if (/gold/.test(n)) return C.gold_block;
+  if (/copper/.test(n)) return C.copper;
   return 0x8a8a8a;
 }
 
@@ -270,6 +300,8 @@ export function blockInfo(state) {
   if (n === "end_portal" || n === "nether_portal") return { ...info, opaque: false, pass: 1, collide: 0 };
   if (CROSS.test(n) || /_sapling$|_coral$|propagule/.test(n)) return { ...info, shape: "cross", opaque: false, collide: 0 };
   if (/shulker_box$/.test(n)) return { ...info, opaque: false };
+  // a block we don't know that sounds like a plant (lots of modpack flowers and grasses) draws as a plant
+  if (!C[n] && !TOP[n] && PLANTISH.test(n) && !/leaves|leaf|block|planks|log|stem$|pot/.test(n)) return { ...info, shape: "cross", opaque: false, collide: 0, label: ns ? pretty(name.replace(":", ": ")) : info.label };
   if (ns && !C[n]) info.label = pretty(name.replace(":", ": "));
   return info;
 }

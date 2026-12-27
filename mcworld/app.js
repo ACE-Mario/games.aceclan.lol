@@ -30,7 +30,7 @@ const TIMES = [["Day", 1], ["Sunset", 0.55], ["Night", 0.12]];
 // ---- State ------------------------------------------------------------------------------------------------------------
 let world = null;               // { id, name, version, spawn, dims, local?, files? }
 let dim = "overworld";
-const palette = { label: ["Air"], state: ["minecraft:air"], collide: new Float32Array(1 << 16), liquid: new Uint8Array(1 << 16) };
+const palette = { label: ["Air"], state: ["minecraft:air"], collide: new Float32Array(1 << 16), liquid: new Uint8Array(1 << 16), drawn: new Uint8Array(1 << 16) };
 const chunks = new Map();       // "cx,cz" -> { group, blocks, height }
 const mapTiles = new Map();     // "cx,cz" -> ImageData (16 x 16), kept per dimension until the world changes
 let worker = null;
@@ -166,7 +166,7 @@ function localWorlds(files) {
       }
     }
     if (!Object.keys(dims).length) continue;
-    const players = files.filter(f => f.webkitRelativePath.startsWith(root + "/playerdata/") && f.name.endsWith(".dat"));
+    const players = files.filter(f => (f.webkitRelativePath.startsWith(root + "/playerdata/") || f.webkitRelativePath.startsWith(root + "/players/data/")) && f.name.endsWith(".dat"));
     const cache = byPath.get((parent ? parent + "/" : "") + "usercache.json") || byPath.get(root + "/usercache.json");
     out.push({ id: "local-" + base, name: base, local: true, dims, levelDat: byPath.get(root + "/level.dat"), playerFiles: players, usercache: cache, spawn: [0, 80, 0] });
   }
@@ -201,7 +201,7 @@ async function localPlayers(w) {
       const raw = d.Dimension;
       const dimName = raw === -1 ? "nether" : raw === 1 ? "end" : typeof raw === "string" ? raw.split(":").pop().replace("the_", "") : "overworld";
       const uuid = f.name.replace(/\.dat$/, "").toLowerCase();
-      out.push({ name: names[uuid] || uuid.slice(0, 8), pos: d.Pos.map(Number), yaw: (d.Rotation || [0])[0], dim: DIM_NAMES[dimName] ? dimName : "overworld", seen: f.lastModified / 1000 });
+      out.push({ name: names[uuid] || (uuid.startsWith("00000000-0000-0000-") ? "Bedrock " + uuid.slice(-4) : uuid.slice(0, 8)), pos: d.Pos.map(Number), yaw: (d.Rotation || [0])[0], dim: DIM_NAMES[dimName] ? dimName : "overworld", seen: f.lastModified / 1000 });
     } catch { /* a broken player file */ }
   }
   return out.sort((a, b) => b.seen - a.seen);
@@ -269,8 +269,8 @@ function dispose(c) {
 function onWorker(e) {
   const m = e.data;
   if (m.type === "palette") {
-    for (const [id, state, label, collide, liquid] of m.add) {
-      palette.state[id] = state; palette.label[id] = label; palette.collide[id] = collide; palette.liquid[id] = liquid;
+    for (const [id, state, label, collide, liquid, drawn] of m.add) {
+      palette.state[id] = state; palette.label[id] = label; palette.collide[id] = collide; palette.liquid[id] = liquid; palette.drawn[id] = drawn;
     }
   } else if (m.type === "chunk") {
     const k = m.cx + "," + m.cz;
@@ -606,7 +606,7 @@ function updateHash(now) {
 }
 
 // ---- The overview map -------------------------------------------------------------------------------------------------
-const map = { cx: 0, cz: 0, scale: 2, drag: null };     // centre (blocks) and pixels per block
+const map = { cx: 0, cz: 0, scale: 1, drag: null };     // centre (blocks) and pixels per block
 let mapDirty = true;
 // Whole-region maps the games server makes from the save (server/mcsave.py build_region_map): "dim:rx,rz" ->
 // { state: "loading" | "wait" | "ready" | "none", canvas, retry }
@@ -753,7 +753,7 @@ function lookingAt() {
   for (let i = 0; i < 160; i++) {
     const id = blockAt(x, y, z);
     if (id < 0) return null;
-    if (id > 0 && !palette.liquid[id]) return { id, x, y, z };
+    if (id > 0 && palette.drawn[id] && !palette.liquid[id]) return { id, x, y, z };   // skip invisible light/barrier blocks
     const a = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2);
     if (a === 0) x += step[0]; else if (a === 1) y += step[1]; else z += step[2];
     tMax[a] += tDelta[a];
