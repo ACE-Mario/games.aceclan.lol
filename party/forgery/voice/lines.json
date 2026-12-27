@@ -1,0 +1,297 @@
+[
+ {
+  "id": "howto_01",
+  "text": "Welcome to ACE Forgery. Tonight the gallery is hanging a brand new show, and every artist in this room has been told its title. Well. Almost every artist.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_02",
+  "text": "Here's how it works. Each round there's a theme, something like 'In the kitchen', and a secret title, something like 'toaster'. Every artist gets told the title on their own screen.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_03",
+  "text": "But one of you is the forger. The forger only gets the theme. They have no idea what everyone else is drawing, so they have to fake it, and blend in.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_04",
+  "text": "Then the clock starts, and everybody draws at the same time. Artists, draw the title. Forger, draw whatever you think might fit the theme, and pray.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_05",
+  "text": "If the forger's peek is switched on, halfway through the drawing the forger gets a sneak look at one artist's picture as it is so far. So artists, don't give the game away too early.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_06",
+  "text": "When the time's up, every picture goes up on the gallery wall. Look closely. Tap 'Forger?' on the one you think is the fake, and give a star to your favourite drawing. You can't star your own.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_07",
+  "text": "Then we unmask the forger. If the forger got more votes than anyone else, they're caught. If an artist got as many votes or more, the forger got away with it.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_08",
+  "text": "But it's not over for the forger. Caught or not, they get one last trick: they pick the real title out of six titles from the theme. Get it right, and they score again.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_09",
+  "text": "So artists, that's your problem. Draw clearly enough to prove you know the title, but not so clearly that the forger can just read it off your picture.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_10",
+  "text": "Points. Artists get one point for voting for the forger. Everyone gets one point for every star on their drawing. The forger gets three for getting away with it, and two for naming the title.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "howto_11",
+  "text": "With seven or more players there are two forgers, and they don't know about each other. Most points after the last round wins. Grab your pens. The gallery is open.",
+  "context": "How to play, read in order (the 'Hear how to play' button plays them one after another). Calm, friendly gallery host."
+ },
+ {
+  "id": "welcome_01",
+  "text": "Welcome to the gallery. Take a seat, grab a pen, and try not to look suspicious.",
+  "context": "Lobby, when the page opens before a game starts."
+ },
+ {
+  "id": "welcome_02",
+  "text": "Ah, artists. Please, come in. Mind the paint. One of you is a fraud, but we'll get to that.",
+  "context": "Lobby, when the page opens before a game starts."
+ },
+ {
+  "id": "welcome_03",
+  "text": "Welcome to ACE Forgery, the only gallery where the art is terrible and the lies are worse.",
+  "context": "Lobby, when the page opens before a game starts."
+ },
+ {
+  "id": "start_01",
+  "text": "The doors are open. Let the show begin.",
+  "context": "The leader just started the game."
+ },
+ {
+  "id": "start_02",
+  "text": "Right, everyone. Pens ready. Somebody in here has never heard of the title, and we're going to find them.",
+  "context": "The leader just started the game."
+ },
+ {
+  "id": "start_03",
+  "text": "Opening night! Fresh canvases, fresh lies. Let's go.",
+  "context": "The leader just started the game."
+ },
+ {
+  "id": "draw_01",
+  "text": "Here's your theme. Artists, you know the title. Forger, you know nothing. Start drawing.",
+  "context": "A round's drawing starts. Everyone is looking at their own screen."
+ },
+ {
+  "id": "draw_02",
+  "text": "The clock is running. Draw the title, and keep a straight face.",
+  "context": "A round's drawing starts. Everyone is looking at their own screen."
+ },
+ {
+  "id": "draw_03",
+  "text": "Canvases out. Artists, prove it. Forger, fake it.",
+  "context": "A round's drawing starts. Everyone is looking at their own screen."
+ },
+ {
+  "id": "draw_04",
+  "text": "New round, new theme. Somebody's already sweating.",
+  "context": "A round's drawing starts. Everyone is looking at their own screen."
+ },
+ {
+  "id": "draw_05",
+  "text": "Draw! And remember, the forger is watching what you do.",
+  "context": "A round's drawing starts. Everyone is looking at their own screen."
+ },
+ {
+  "id": "draw_06",
+  "text": "Off you go. Bold lines, steady hands, shifty eyes.",
+  "context": "A round's drawing starts. Everyone is looking at their own screen."
+ },
+ {
+  "id": "peek_01",
+  "text": "Halfway! The forger just got a little peek at someone's drawing. Hope it wasn't yours.",
+  "context": "Halfway through drawing, the forger's peek just happened (only if the peek option is on)."
+ },
+ {
+  "id": "peek_02",
+  "text": "Psst. The forger has had a look. Too late to hide it now.",
+  "context": "Halfway through drawing, the forger's peek just happened (only if the peek option is on)."
+ },
+ {
+  "id": "peek_03",
+  "text": "That's halfway. Somewhere in this room, a forger just learned something.",
+  "context": "Halfway through drawing, the forger's peek just happened (only if the peek option is on)."
+ },
+ {
+  "id": "hurry_01",
+  "text": "Ten seconds! Finish it off.",
+  "context": "About ten seconds left to draw."
+ },
+ {
+  "id": "hurry_02",
+  "text": "Last few seconds. Whatever's on the page is going on the wall.",
+  "context": "About ten seconds left to draw."
+ },
+ {
+  "id": "hurry_03",
+  "text": "Pens down very, very soon.",
+  "context": "About ten seconds left to draw."
+ },
+ {
+  "id": "vote_01",
+  "text": "The gallery is open. One of these is a fake. Which one?",
+  "context": "The gallery wall is up and everyone votes for the forger and stars a favourite."
+ },
+ {
+  "id": "vote_02",
+  "text": "Take a good look. Somebody drew this without knowing what it was.",
+  "context": "The gallery wall is up and everyone votes for the forger and stars a favourite."
+ },
+ {
+  "id": "vote_03",
+  "text": "Vote for the forger, and give a star to the one you actually like. Not your own, nice try.",
+  "context": "The gallery wall is up and everyone votes for the forger and stars a favourite."
+ },
+ {
+  "id": "vote_04",
+  "text": "Look at the lines. Look at the hesitation. Somebody was guessing.",
+  "context": "The gallery wall is up and everyone votes for the forger and stars a favourite."
+ },
+ {
+  "id": "vote_05",
+  "text": "Every picture tells a story. One of them is a lie.",
+  "context": "The gallery wall is up and everyone votes for the forger and stars a favourite."
+ },
+ {
+  "id": "caught_01",
+  "text": "Caught red-handed! The forger has been unmasked.",
+  "context": "The forger was caught (more votes than anyone else)."
+ },
+ {
+  "id": "caught_02",
+  "text": "Security! We have a forgery. Well spotted, everyone.",
+  "context": "The forger was caught (more votes than anyone else)."
+ },
+ {
+  "id": "caught_03",
+  "text": "Busted. The gallery does not take kindly to fakes.",
+  "context": "The forger was caught (more votes than anyone else)."
+ },
+ {
+  "id": "caught_04",
+  "text": "And there it is. The fake didn't fool anybody.",
+  "context": "The forger was caught (more votes than anyone else)."
+ },
+ {
+  "id": "escaped_01",
+  "text": "They got away with it! Three points to the forger. Who were you all voting for?",
+  "context": "The forger got away with it (an artist got as many votes or more)."
+ },
+ {
+  "id": "escaped_02",
+  "text": "Wrong! You've accused an honest artist. The real forger walks free.",
+  "context": "The forger got away with it (an artist got as many votes or more)."
+ },
+ {
+  "id": "escaped_03",
+  "text": "Incredible. The forger blended right in, and someone innocent took the blame.",
+  "context": "The forger got away with it (an artist got as many votes or more)."
+ },
+ {
+  "id": "escaped_04",
+  "text": "A perfect forgery. The gallery has been fooled.",
+  "context": "The forger got away with it (an artist got as many votes or more)."
+ },
+ {
+  "id": "guess_01",
+  "text": "One last chance, forger. Which title was everyone drawing?",
+  "context": "The forger now picks the real title from six titles."
+ },
+ {
+  "id": "guess_02",
+  "text": "Now, forger. Six titles. One is real. Did the drawings give it away?",
+  "context": "The forger now picks the real title from six titles."
+ },
+ {
+  "id": "guess_03",
+  "text": "Here's where the artists find out if they drew too clearly. Forger, name the title.",
+  "context": "The forger now picks the real title from six titles."
+ },
+ {
+  "id": "right_01",
+  "text": "They got it! Artists, your drawings were a bit too good.",
+  "context": "The forger named the title correctly."
+ },
+ {
+  "id": "right_02",
+  "text": "Right on the money. Two more points to the forger.",
+  "context": "The forger named the title correctly."
+ },
+ {
+  "id": "right_03",
+  "text": "Spot on. The forger read it straight off your pictures.",
+  "context": "The forger named the title correctly."
+ },
+ {
+  "id": "wrong_01",
+  "text": "Wrong title! The artists kept their secret.",
+  "context": "The forger picked the wrong title."
+ },
+ {
+  "id": "wrong_02",
+  "text": "Nope. Nicely hidden, artists.",
+  "context": "The forger picked the wrong title."
+ },
+ {
+  "id": "wrong_03",
+  "text": "Not even close. The forger leaves empty-handed.",
+  "context": "The forger picked the wrong title."
+ },
+ {
+  "id": "next_01",
+  "text": "On to the next room of the gallery.",
+  "context": "Between rounds, just before the next round starts."
+ },
+ {
+  "id": "next_02",
+  "text": "Next round. New theme, new forger. Maybe.",
+  "context": "Between rounds, just before the next round starts."
+ },
+ {
+  "id": "next_03",
+  "text": "Let's hang another show.",
+  "context": "Between rounds, just before the next round starts."
+ },
+ {
+  "id": "last_01",
+  "text": "Last round of the night. Make it count.",
+  "context": "The final round is about to start."
+ },
+ {
+  "id": "last_02",
+  "text": "Final round. Everything to play for.",
+  "context": "The final round is about to start."
+ },
+ {
+  "id": "over_01",
+  "text": "That's the show! Let's see who sold the most paintings.",
+  "context": "The game is over, scores are up."
+ },
+ {
+  "id": "over_02",
+  "text": "The gallery is closing. Thank you all for your art, and for your lies.",
+  "context": "The game is over, scores are up."
+ },
+ {
+  "id": "over_03",
+  "text": "And that's a wrap. Scroll down and admire the whole show, fakes included.",
+  "context": "The game is over, scores are up."
+ }
+]

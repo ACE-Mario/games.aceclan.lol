@@ -134,6 +134,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `forgery/`: ACE Forgery, drawing + bluffing (own design, Game Kit): every artist is told a secret title, the forger(s) only the theme;
+  everyone draws on their own phone, the forger's peek (halfway, sees one artist's drawing so far), gallery vote for the forger + a star,
+  unmask, then each forger picks the real title from 6 of the theme. A seatless watcher = the TV gallery wall (never sent the title).
+  `game.json` (options, rules), `forgery.js` page (one kept canvas easel, drafts every 3 s, auto-hang at time-up; strokes drawn by
+  `../relay/pad.js`), `prompts.txt` (`Theme | title; ...`, 6+ drawable titles each), `voice/lines.json` host lines + spoken how-to
+  (plays `voice/<id>.ogg` when recorded, silent otherwise; "Host voice" toggle, localStorage `ace-forgery-voice`). `forgery.py` (KitGame;
+  end album `history` only sent once it's over). Test: `python server/playtest/forgery_check.py` (secrets, peek, scoring, junk, bot games)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
