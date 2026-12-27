@@ -1,0 +1,117 @@
+# Yearbook prompts. Each line finishes "Who's most likely to ...". Keep them friendly: it's a game between
+# friends, so tease about habits and silly what-ifs, never looks, money troubles or anything that would sting.
+# "[pack]" lines start a pack; the lobby's "Prompt pack" option picks one (or all of them).
+# Edit freely while the server runs: the next game reads the new file.
+
+[everyday]
+lose their phone while holding it
+reply to a message three weeks late
+set ten alarms and sleep through all of them
+cry at an advert
+start a new hobby and buy all the gear first
+eat dessert before dinner
+get lost using a map app
+talk to their plants
+leave the house with two different shoes on
+know every word of a song they claim to hate
+fall asleep during a film they picked
+order the same meal every single time
+keep a jumper they've had since school
+win an argument they started by accident
+laugh at their own joke before finishing it
+forget why they walked into a room
+have 400 browser tabs open right now
+apologise to a chair after bumping into it
+take a photo of their food before eating it
+turn up two hours early to the airport
+narrate what they're doing out loud
+own more mugs than plates
+fix something by hitting it
+read the last page of a book first
+befriend every dog at a party
+say "five more minutes" and mean an hour
+make a spreadsheet for a holiday
+burn toast
+keep the box for everything they buy
+hum without realising it
+
+[whatif]
+survive a zombie film
+accidentally join a cult and run it within a week
+be found living in a theme park after closing
+win a hot dog eating contest
+befriend a seagull and train it
+get stuck in a revolving door
+become famous for something completely silly
+be a secret agent without anyone noticing
+talk their way out of a speeding ticket
+be the first to volunteer to go to Mars
+start a band and break up before the first gig
+adopt a pet nobody else would choose
+get kicked out of a museum
+win a dance-off with no rehearsal
+accidentally become a meme
+be chosen by a wizard and say no
+lose a staring contest to a cat
+build a fort and refuse to leave it
+get lost in IKEA overnight
+end up on a cooking show and win with toast
+survive a week in the wild
+turn a small fire into a big fire while helping
+be the villain in a cartoon
+open a café that only sells one thing
+fall in a fountain while making a wish
+try to pet a goose
+get chased by a duck
+time travel and immediately ruin the future
+be best friends with a ghost
+start a conspiracy theory about pigeons
+
+[online]
+rage-quit and come back in two minutes
+say "one more game" and play six
+leave their mic on while eating crisps
+buy a game and never open it
+read the patch notes for fun
+blame the lag
+spend more time in the character creator than the game
+name their character something terrible
+get lost in a tutorial
+have a perfect excuse for every loss
+type a whole message into the wrong chat
+fall asleep in a voice call
+pause the game to make a sandwich mid-fight
+send a voice message instead of typing
+collect every single item for no reason
+find a bug and keep it to themselves
+own the most unread group chats
+reply "lol" to everything
+change their username every month
+win while not paying attention
+have the loudest keyboard
+spam emotes after winning
+know a game's secrets before it's even out
+play the same game for ten years
+hoard health potions and never use them
+
+[future]
+be famous in ten years
+have a house full of cats
+write a book
+still be playing the same games when they're 80
+become a teacher
+move to another country on a whim
+open their own restaurant
+end up on the news for something weird
+invent something useful
+run a marathon
+be a millionaire and still use coupons
+own a farm
+get married first
+become a TV quiz champion
+build their own house
+live on a boat
+know everyone at their local shop by name
+become the boss and hate meetings
+have the biggest family
+be the one everyone calls for advice
