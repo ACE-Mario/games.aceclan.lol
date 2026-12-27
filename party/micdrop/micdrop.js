@@ -457,7 +457,10 @@
       };
       input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(); } });
       input.addEventListener("input", paint);
-      input.addEventListener("blur", send);
+      // Leaving the box saves the line. But every server update redraws the board, which takes the box out of the
+      // page for a moment, and the browser calls that a blur too (kit.js puts the cursor straight back). So wait a
+      // moment and only save if the cursor really went somewhere else, or half-typed lines get sent mid-word.
+      input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) send(); }, 0));
       f = { input, note, sent: "", paint, box: ui.h("div", { class: "md-box" }, input, note) };
       boxes.set(key, f);
     }

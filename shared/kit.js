@@ -105,9 +105,10 @@ window.AceKit = (() => {
         const ui = makeUi(s, api, man, phaseNames);
         if (s.started && cfg.status !== false) defaultStatus(s, ui, api, phaseNames, cfg);
         // Note where the cursor is first: building the new view moves a kept text box (ui.field) into the new
-        // elements, which takes the focus off it, so it's put back below.
+        // elements, which takes the focus off it, so it's put back below. Any text box counts, not only ui.field
+        // (Mic Drop keeps its own line boxes the same way), or every server update would kick you out mid-word.
         const keep = document.activeElement;
-        const typing = keep && keep.matches && keep.matches(".kit-field input") ? [keep, keep.selectionStart, keep.selectionEnd] : null;
+        const typing = keep && keep.matches && keep.matches(".kit-field input, input[type=text], textarea") ? [keep, keep.selectionStart, keep.selectionEnd] : null;
         let out = null;
         try {
           out = cfg.render(s, ui);
