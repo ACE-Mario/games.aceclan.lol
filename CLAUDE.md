@@ -136,6 +136,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `napkin/`: Back of the Napkin, invention pitch game (Game Kit, rounds of: pick 1 of 3 problems from `problems.txt`, sketch an
+  invention on a napkin (Relay's `../relay/pad.js`; strokes as `relay` live messages, `mine` move restores the draft), name +
+  slogan + 3 selling points, pitch it out loud one by one while others ask questions / react, sealed offers from a $1M budget
+  per round, deals reveal: inventors score what they raised, top raiser goes to market = backers get half their stake back;
+  end screen gallery of every napkin). `napkin.js` page, `host.js` host voice (plays `voice/<id>.ogg` from `voice/lines.json`
+  when recorded, silent otherwise; lobby "Hear how to play"), `bots.txt` bot names/slogans/questions. `napkin.py`. Browser
+  test: `node server/playtest/napkin_browsers.js [w h]` (3 browsers + 1 bot, local server on 5050)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`
