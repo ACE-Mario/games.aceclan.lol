@@ -15,56 +15,6 @@
   "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
  },
  {
-  "id": "how_1",
-  "text": "Here's how Punchline works. Each round, everyone gets two prompts, and you write the funniest answer you can before time runs out.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_2",
-  "text": "Every prompt goes to two players. Their answers go head to head.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_3",
-  "text": "Everyone else votes for the one they like best, and nobody knows who wrote which.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_4",
-  "text": "Each matchup shares a thousand points by votes, plus two hundred and fifty bonus for a clean sweep.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_5",
-  "text": "Round two is worth double. And round three, if you play it, is worth triple.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_6",
-  "text": "Stuck? Pick for me fills in a stock answer for you, but it only scores half.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_7",
-  "text": "And if you write the same thing as your opponent, that's a jinx. No points for either of you.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_8",
-  "text": "At the end there's the Last Laugh. One prompt for everybody, and every vote you get is worth three hundred points.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_9",
-  "text": "In the lobby, anyone can add prompts for the room. Put player in curly brackets and it becomes someone's name.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_10",
-  "text": "Most points wins. Now go be funny!",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
   "id": "open_1",
   "text": "Good evening and welcome to ACE Punchline! Let's find out who's the funniest person here.",
   "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."

@@ -11,7 +11,7 @@
 //  2. Bumpers: a short title band at the big moments ("Round two", "Toss-up", "Final Board", "Final Hunt"...).
 //  3. The host: a drawn host character in the corner with a caption for each line, and a "How to play" button
 //     in the lobby that talks you through the rules.
-//  4. Voice lines: each show folder has voice/lines.json ([{id, text, context}]). When voice/<id>.ogg exists it is
+//  4. Voice lines: each show folder has voice/howto.json + voice/lines.json ([{id, text, context}], the voice booth's format). When voice/<id>.ogg exists it is
 //     played with the caption; when it doesn't, the caption shows on its own. So recorded lines can be dropped in
 //     one at a time and the show just starts using them.
 //  5. Motion: a new question slides in, scores count up with a "+N" chip.
@@ -316,8 +316,11 @@
   // Voice: loads the show's line list once; say(prefix) picks one of its lines (e.g. "right" -> right_1..right_4).
   const Voice = (() => {
     let lines = null, byId = {}, audio = null, last = {}, missing = new Set(), playing = null;
-    const ready = fetch("voice/lines.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : []).catch(() => [])
-      .then(list => { lines = Array.isArray(list) ? list : []; lines.forEach(l => { byId[l.id] = l; }); });
+    // Two files, the voice booth's layout: voice/howto.json ("How to play", ids howto-1, howto-2 ...) and
+    // voice/lines.json (everything the host says during the show).
+    const load = name => fetch(`voice/${name}.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : []).catch(() => []).then(l => Array.isArray(l) ? l : []);
+    const ready = Promise.all([load("howto"), load("lines")])
+      .then(([how, rest]) => { lines = how.concat(rest); lines.forEach(l => { byId[l.id] = l; }); });
     // All lines for an event: the exact id, or id_1, id_2 ...
     const pool = prefix => (lines || []).filter(l => l.id === prefix || (l.id.startsWith(prefix + "_") && /^\d+$/.test(l.id.slice(prefix.length + 1))));
     function pick(prefix) {
@@ -398,9 +401,10 @@
     const flap = () => { dock.classList.toggle("talk"); mouthTimer = setTimeout(flap, 90 + Math.random() * 120); };
     flap();
   }
-  // "How to play": every how_N line in order, with Skip. Works with or without recordings.
+  // "How to play": every howto-N line in order, with Skip. Works with or without recordings.
   function startTour() {
-    const list = Voice.all().filter(l => /^how_\d+$/.test(l.id)).sort((a, b) => a.id.slice(4) - b.id.slice(4));
+    const num = l => +l.id.replace(/\D+/g, "");
+    const list = Voice.all().filter(l => /^howto-\d+$/.test(l.id)).sort((a, b) => num(a) - num(b));
     if (!list.length) return;
     tour = { list: list.slice() };
     queue = [];

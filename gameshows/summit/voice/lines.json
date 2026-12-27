@@ -15,66 +15,6 @@
   "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
  },
  {
-  "id": "how_1",
-  "text": "Here's how the climb works. There are fifteen questions between you and the summit, starting at one hundred points and going all the way up to one million.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_2",
-  "text": "You don't climb alone. Everyone with a seat is on one team, and every answer is a team answer.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_3",
-  "text": "When a question comes up, tap the answer you'd go for. Everyone can see who picked what, and you can change your mind as often as you like.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_4",
-  "text": "When the whole team agrees, the answer locks in. Can't agree? When the clock runs out, the most popular answer goes in.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_5",
-  "text": "Get it right and you go up a rung. Get it wrong, and the climb is over, and you drop back to your last base camp.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_6",
-  "text": "There are two base camps on the way up: question five and question ten. Reach one and those points are safe, no matter what happens next.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_7",
-  "text": "If a question looks nasty, you can vote to walk away. You keep everything you've climbed so far. Sometimes the bravest move is going home.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_8",
-  "text": "You also get four lifelines, once each per climb, and anyone on the team can call one.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_9",
-  "text": "Split the Path takes away two wrong answers. Ask the Camp lets everyone watching vote. Radio a Climber asks one person watching, privately.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_10",
-  "text": "And Swap the Question throws the question away for a brand new one, just as hard, with a fresh clock.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_11",
-  "text": "Your desk keeps count of how many times you backed the right answer, so you'll know who the team's secret genius is.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
-  "id": "how_12",
-  "text": "That's it! Agree on every answer, use your lifelines wisely, and know when to walk away. See you at the top.",
-  "context": "How to play, read in order when someone presses How to play in the lobby. Friendly and clear, like explaining to a mate. Take your time."
- },
- {
   "id": "open_1",
   "text": "Good evening and welcome to ACE Summit! Tonight one team is going to try and climb all the way to a million points.",
   "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
