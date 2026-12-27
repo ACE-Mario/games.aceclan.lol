@@ -41,6 +41,7 @@ SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saved", "mc
 MAX_DEPTH = 4                 # how deep under a root to look for level.dat
 RESCAN_SECONDS = 300          # look for new or removed worlds this often (only when someone asks)
 MAX_CHUNKS = 64               # chunks per batch request
+MAP_WORKERS = 3               # region maps made at the same time
 SKIP_DIRS = {"region", "entities", "poi", "data", "playerdata", "advancements", "stats", "datapacks", "plugins",
              "libraries", "logs", "cache", "versions", "players", "Distant_Horizons_server_data", "crash-reports", "config", "mods", "DIM-1", "DIM1", "dimensions"}
 DIMS = {"overworld": "", "nether": "DIM-1", "end": "DIM1"}      # dimension -> its folder inside a vanilla world
@@ -185,7 +186,7 @@ class Saves:
         self.scanned = 0.0
         self.map_queue = []        # (region file, cache file) waiting to be turned into an overview map
         self.building = set()
-        self.map_thread = None
+        self.map_threads = []
 
     def _settings(self):
         try:
@@ -337,18 +338,21 @@ class Saves:
             if cache not in self.building:
                 self.building.add(cache)
                 self.map_queue.append((src, cache))
-                if not self.map_thread or not self.map_thread.is_alive():
-                    self.map_thread = threading.Thread(target=self._build_maps, daemon=True, name="mcsave-maps")
-                    self.map_thread.start()
+                self.map_threads = [t for t in self.map_threads if t.is_alive()]
+                if len(self.map_threads) < MAP_WORKERS:
+                    t = threading.Thread(target=self._build_maps, daemon=True, name="mcsave-maps")
+                    self.map_threads.append(t)
+                    t.start()
         return 202, b""
 
     def _build_maps(self):
-        """Makes queued region maps one at a time (a big region takes a few seconds), newest asks first."""
+        """Makes queued region maps in the order they were asked for (the page asks nearest first). A few run at
+        once; a big region takes 5-20 seconds."""
         while True:
             with self.lock:
                 if not self.map_queue:
                     return
-                src, cache = self.map_queue.pop()
+                src, cache = self.map_queue.pop(0)
             try:
                 data = build_region_map(src)
                 os.makedirs(os.path.dirname(cache), exist_ok=True)

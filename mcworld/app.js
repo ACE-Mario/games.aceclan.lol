@@ -253,6 +253,7 @@ function openDim(d, at) {
   player.vel.set(0, 0, 0);
   player.fly = true; updateMode();                     // links and teleports land flying (pos = the eye)
   waitingForGround = !at || !at.pos;
+  checkInside = !waitingForGround;
   const look = DIM_LOOK[d];
   uniforms.ambient.value = look.ambient;
   applyTime();
@@ -364,6 +365,7 @@ function step(dt) {
     player.vel.y += (((up ? 1 : 0) - (down ? 1 : 0)) * sp - player.vel.y) * k;
     player.pos.addScaledVector(player.vel, dt);
     if (waitingForGround) dropToGround();
+    else if (checkInside) liftOutOfGround();
     return;
   }
 
@@ -426,6 +428,20 @@ function setFly(on) {
   player.fly = on;
   player.vel.set(0, 0, 0);
   updateMode();
+}
+
+/** A shared link (or typed height) can land inside a mountain: once the chunk is in, rise to open air above it. */
+let checkInside = false;
+function liftOutOfGround() {
+  const x = Math.floor(player.pos.x), z = Math.floor(player.pos.z);
+  const c = chunks.get((x >> 4) + "," + (z >> 4));
+  if (!c) return;
+  checkInside = false;
+  const y = Math.floor(player.pos.y);
+  if (!solidHeight(x, y, z)) return;
+  if (dim === "nether") { waitingForGround = true; dropToGround(); return; }
+  const h = c.height[(z & 15) * 16 + (x & 15)];
+  if (h > -9000) player.pos.y = h + 1 + EYE + 2;
 }
 
 function updateMode() {
@@ -533,7 +549,7 @@ function goTo(x, y, z, d = dim, yaw) {
   player.pos.set(x, (y ?? 100) + (player.fly ? EYE : 0), z);
   if (yaw != null) player.yaw = yaw;
   player.vel.set(0, 0, 0);
-  if (y == null) { waitingForGround = true; setFly(true); }
+  if (y == null) { waitingForGround = true; setFly(true); } else checkInside = true;
   sendView(true);
 }
 
@@ -679,7 +695,9 @@ function drawMap() {
   const regs = world.local ? world.dims[dim].list : world.dims[dim].regions;
   g.fillStyle = "rgba(255,255,255,.05)"; g.strokeStyle = "rgba(255,255,255,.08)";
   let waiting = 0;
-  for (const [rx, rz] of regs || []) {
+  // nearest regions to the middle of the screen first, so they're asked for (and drawn) first
+  const near = (regs || []).map(([rx, rz]) => [rx, rz, (rx * 512 + 256 - map.cx) ** 2 + (rz * 512 + 256 - map.cz) ** 2]).sort((a, b) => a[2] - b[2]);
+  for (const [rx, rz] of near) {
     const x = ox + rx * 512 * s, z = oz + rz * 512 * s;
     if (x > innerWidth || z > innerHeight || x + 512 * s < 0 || z + 512 * s < 0) continue;
     const rm = world.local ? null : regionMaps.get(dim + ":" + rx + "," + rz);
@@ -702,10 +720,14 @@ function drawMap() {
   }
   // players' last spots and you
   g.font = "700 12px Manrope, sans-serif"; g.textAlign = "center";
+  const labels = [];                     // name boxes already drawn: a name that would overlap one is left out
   for (const p of players) {
     if (p.dim !== dim) continue;
     const x = ox + p.pos[0] * s, z = oz + p.pos[2] * s;
     g.fillStyle = "#fff3a3"; g.beginPath(); g.arc(x, z, 4, 0, 7); g.fill();
+    const w = g.measureText(p.name).width + 6, box = [x - w / 2, z - 22, x + w / 2, z - 6];
+    if (labels.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    labels.push(box);
     g.fillStyle = "rgba(0,0,0,.7)"; g.fillText(p.name, x + 1, z - 8); g.fillStyle = "#fff"; g.fillText(p.name, x, z - 9);
   }
   const me = [ox + player.pos.x * s, oz + player.pos.z * s];
