@@ -6,7 +6,8 @@ ever writes to a save: every route only reads.
 
 Where it looks (environment, optional):
   ACE_MCSAVE_ROOTS   folders to search for worlds, separated by ";"
-                     (default G:\\Minecraft Servers;G:\\Old MC Server Save)
+                     (default G:\\Old MC Server Save;G:\\Minecraft Servers;C:\\Users\\User\\Documents\\Minecraft world backups)
+                     Drop any world folder (or a whole server folder) into G:\\Old MC Server Save and it shows up.
 A world is any folder with a level.dat in it, up to four folders deep. Paper keeps the Nether and the End next to the
 main world as <world>_nether/DIM-1 and <world>_the_end/DIM1; vanilla keeps them inside it as DIM-1 and DIM1. Both work.
 
@@ -33,14 +34,17 @@ import threading
 import time
 import zlib
 
-ROOTS = [p for p in os.environ.get("ACE_MCSAVE_ROOTS", r"G:\Minecraft Servers;G:\Old MC Server Save").split(";") if p]
+ROOTS = [p for p in os.environ.get(
+    "ACE_MCSAVE_ROOTS",
+    r"G:\Old MC Server Save;G:\Minecraft Servers;C:\Users\User\Documents\Minecraft world backups").split(";") if p]
 SETTINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "saved", "mcsave", "worlds.json")
 MAX_DEPTH = 4                 # how deep under a root to look for level.dat
 RESCAN_SECONDS = 300          # look for new or removed worlds this often (only when someone asks)
 MAX_CHUNKS = 64               # chunks per batch request
 SKIP_DIRS = {"region", "entities", "poi", "data", "playerdata", "advancements", "stats", "datapacks", "plugins",
-             "libraries", "logs", "cache", "versions", "crash-reports", "config", "mods", "DIM-1", "DIM1"}
+             "libraries", "logs", "cache", "versions", "crash-reports", "config", "mods", "DIM-1", "DIM1", "dimensions"}
 DIMS = {"overworld": "", "nether": "DIM-1", "end": "DIM1"}      # dimension -> its folder inside a vanilla world
+NEW_DIMS = {"overworld": "overworld", "nether": "the_nether", "end": "the_end"}   # the same, in 26.x worlds
 
 
 # ---- A small NBT reader (level.dat and player files) -----------------------------------------------------------------
@@ -131,7 +135,9 @@ def _dimension_folders(world):
     found = {}
     parent, base = os.path.split(world)
     for dim, sub in DIMS.items():
-        options = [os.path.join(world, sub, "region") if sub else os.path.join(world, "region")]
+        options = [os.path.join(world, sub, "region") if sub else os.path.join(world, "region"),
+                   # Minecraft 26.x keeps every dimension under dimensions/minecraft/<name>/region
+                   os.path.join(world, "dimensions", "minecraft", NEW_DIMS[dim], "region")]
         if dim == "nether":
             options.append(os.path.join(parent, base + "_nether", "DIM-1", "region"))
         if dim == "end":

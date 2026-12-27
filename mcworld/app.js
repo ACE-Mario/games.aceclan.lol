@@ -148,9 +148,10 @@ function localWorlds(files) {
     const parent = root.includes("/") ? root.slice(0, root.lastIndexOf("/")) : "";
     const base = root.slice(root.lastIndexOf("/") + 1);
     const folders = {
-      overworld: [root + "/region"],
-      nether: [root + "/DIM-1/region", (parent ? parent + "/" : "") + base + "_nether/DIM-1/region"],
-      end: [root + "/DIM1/region", (parent ? parent + "/" : "") + base + "_the_end/DIM1/region"],
+      // vanilla, Paper (Nether and End next to the world) and Minecraft 26.x (dimensions/minecraft/<name>)
+      overworld: [root + "/region", root + "/dimensions/minecraft/overworld/region"],
+      nether: [root + "/DIM-1/region", (parent ? parent + "/" : "") + base + "_nether/DIM-1/region", root + "/dimensions/minecraft/the_nether/region"],
+      end: [root + "/DIM1/region", (parent ? parent + "/" : "") + base + "_the_end/DIM1/region", root + "/dimensions/minecraft/the_end/region"],
     };
     const dims = {};
     for (const [d, opts] of Object.entries(folders)) {
