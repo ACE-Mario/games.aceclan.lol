@@ -1,0 +1,42 @@
+[
+  {
+    "id": "howto-1",
+    "text": "Welcome to ACE Board. It's one big whiteboard that everybody in the room shares, live. Whatever you write, draw or stick on it, the others see straight away, and whatever they do shows up on yours.",
+    "context": "Start screen, 'Hear how it works' button, line 1 of the explainer. Friendly, like showing a mate around."
+  },
+  {
+    "id": "howto-2",
+    "text": "To make one, type your name, give the board a name, like 'Biology revision' or 'Clan event ideas', and press Make board. Every board gets its own link, so it stays on the ACE server and you can come back to it whenever you like.",
+    "context": "Start screen explainer, line 2: making a board."
+  },
+  {
+    "id": "howto-3",
+    "text": "Once you're in, press Share at the top right to copy the link, then paste it to the others in Discord. Anyone who opens it lands on the same board as you.",
+    "context": "Start screen explainer, line 3: getting the others in."
+  },
+  {
+    "id": "howto-4",
+    "text": "The tools are along the bottom. V is select and move. T is text: click anywhere and start typing. N drops a sticky note. P is the pen and H is the highlighter. S does shapes and arrows, and E is the eraser.",
+    "context": "Start screen explainer, line 4: the toolbar. Say the letters clearly, they're keyboard shortcuts."
+  },
+  {
+    "id": "howto-5",
+    "text": "You can drop pictures straight onto the board, or paste them with Control V. Drop in a PDF or a Word document and every page comes in as a picture you can write on top of. Great for going through notes together.",
+    "context": "Start screen explainer, line 5: pictures and documents."
+  },
+  {
+    "id": "howto-6",
+    "text": "Frames are named boxes around part of the board. Move a frame and everything inside moves with it. You can jump between frames, download one as a picture, or press Present and take everyone through them like slides.",
+    "context": "Start screen explainer, line 6: frames and presenting."
+  },
+  {
+    "id": "howto-7",
+    "text": "Click someone's face at the top to follow them and see exactly what they're looking at. And if you don't know where to start, press the templates button: there's a task board, a mind map, a timeline, a week plan and more, ready to fill in.",
+    "context": "Start screen explainer, line 7: follow and templates."
+  },
+  {
+    "id": "howto-8",
+    "text": "Made a mistake? Control Z undoes it, Control Y puts it back. That's it. Go make a mess.",
+    "context": "Start screen explainer, last line. Wrap it up with a smile."
+  }
+]
