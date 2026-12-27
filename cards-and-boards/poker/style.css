@@ -281,3 +281,26 @@ body.game-poker .pk-stats { background: rgba(18, 16, 22, .9); }
   /* the Odds switch moves up out of the bet buttons' way while they're showing */
   body.in-stage .board-col:has(#actionBar:not([hidden])) .pk-odds-btn { bottom: 128px; right: 10px; }
 }
+
+/* ==== Dec 27 table look (tablekit.css): the table now stands in the wood-panelled games room; the cloth has real
+   fibres, the padded rail has leather grain and a walnut trim with grain, and the table throws a heavy shadow. ==== */
+body.game-poker.in-stage { --stage-bg: var(--tk-room-den); }
+body.game-poker .felt {
+  background-color: #1b5a3d;
+  background-image:
+    radial-gradient(ellipse 46% 40% at 50% 42%, rgba(255, 240, 200, .07), transparent 75%),   /* lamp on the cloth */
+    radial-gradient(ellipse 75% 65% at 50% 45%, transparent 50%, rgba(0, 0, 0, .38)),
+    var(--tk-felt);
+  background-blend-mode: normal, normal, overlay;
+}
+body.game-poker .table::before {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 10%, rgba(255, 255, 255, .06), transparent 60%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, .45), transparent 60%),
+    var(--tk-grain), var(--tk-grain),
+    linear-gradient(180deg, #2c2327, #151014 70%);
+  box-shadow: 0 0 0 4px #4a2c18, 0 0 0 6px #120904, var(--tk-drop-big), inset 0 2px 0 rgba(255, 255, 255, .06), inset 0 -8px 18px rgba(0, 0, 0, .5);
+}
+/* Bets in front of each seat sit on the cloth like a little stack of clay chips. */
+body.game-poker .bet { background: #15110f; border: 1px solid rgba(217, 178, 90, .45); box-shadow: 0 2px 0 #3a2a1c, 0 4px 8px rgba(0, 0, 0, .45); }
+body.game-poker .plate { background-image: linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.15)), var(--tk-grain); }

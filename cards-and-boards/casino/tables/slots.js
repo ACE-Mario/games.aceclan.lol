@@ -98,10 +98,10 @@ Casino.register("slots", {
       sp.wins.forEach(w => last.lines[w.line].slice(0, w.count).forEach((row, c) => winCells.add(c + ":" + row)));
       if (sp.coins >= 3) sp.grid.forEach((col, c) => col.forEach((k, row) => { if (k === "coin") winCells.add(c + ":" + row); }));
       reels.forEach((r, c) => [...r.querySelectorAll(".sym")].forEach((el, row) => el.classList.toggle("hit", winCells.has(c + ":" + row))));
-      if (sp.jackpot) { msg.innerHTML = `<b>JACKPOT! ${ctx.money(sp.jackpot)}</b>`; ctx.pop(ctx.money(sp.jackpot), "JACKPOT", "big"); auto.checked = false; }
+      if (sp.jackpot) { msg.innerHTML = `<b>JACKPOT! ${ctx.money(sp.jackpot)}</b>`; ctx.pop(ctx.money(sp.jackpot), "JACKPOT", "big"); auto.checked = false; if (window.AceTableVoice) AceTableVoice.say("sl-jackpot", { now: true }); }
       else if (sp.won) {
         msg.innerHTML = `<b>Win ${ctx.money(sp.won)}</b>` + (sp.coins >= 3 ? ` · ${sp.coins} coins` : "");
-        if (sp.won >= sp.bet * 15) { ctx.pop("+" + ctx.money(sp.won), "Big win", "big"); auto.checked = false; }
+        if (sp.won >= sp.bet * 15) { ctx.pop("+" + ctx.money(sp.won), "Big win", "big"); auto.checked = false; if (window.AceTableVoice) AceTableVoice.say("sl-big-win"); }
         else ctx.FX.sound(sp.won > sp.bet ? "win" : "chime");
       } else msg.textContent = "No win this time";
       if (auto.checked) setTimeout(() => { if (auto.checked && !gone) go(); }, sp.won ? 1300 : 650);

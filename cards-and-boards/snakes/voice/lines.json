@@ -1,0 +1,116 @@
+[
+ {
+  "id": "game-start-1",
+  "group": "game-start",
+  "text": "Everyone on the start line. Let's go!",
+  "context": "The game has just started."
+ },
+ {
+  "id": "game-start-2",
+  "group": "game-start",
+  "text": "Counters ready. First to a hundred wins.",
+  "context": "The game has just started."
+ },
+ {
+  "id": "game-start-3",
+  "group": "game-start",
+  "text": "Here we go. Mind the snakes.",
+  "context": "The game has just started."
+ },
+ {
+  "id": "your-turn-1",
+  "group": "your-turn",
+  "text": "Your roll.",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-2",
+  "group": "your-turn",
+  "text": "Roll the die!",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-3",
+  "group": "your-turn",
+  "text": "Your turn. Give it a roll.",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "your-turn-4",
+  "group": "your-turn",
+  "text": "Over to you. Roll!",
+  "context": "It just became this player's turn. Plays only for that player."
+ },
+ {
+  "id": "ladder-1",
+  "group": "ladder",
+  "text": "Up the ladder!",
+  "context": "Someone landed on a ladder and is climbing up."
+ },
+ {
+  "id": "ladder-2",
+  "group": "ladder",
+  "text": "Ladder! Up you go.",
+  "context": "Someone landed on a ladder and is climbing up."
+ },
+ {
+  "id": "ladder-3",
+  "group": "ladder",
+  "text": "Nice, a ladder.",
+  "context": "Someone landed on a ladder and is climbing up."
+ },
+ {
+  "id": "ladder-4",
+  "group": "ladder",
+  "text": "Climbing!",
+  "context": "Someone landed on a ladder and is climbing up."
+ },
+ {
+  "id": "snake-1",
+  "group": "snake",
+  "text": "Oh no. Snake!",
+  "context": "Someone landed on a snake and is sliding down. Sympathetic, a bit cheeky."
+ },
+ {
+  "id": "snake-2",
+  "group": "snake",
+  "text": "Down the snake you go.",
+  "context": "Someone landed on a snake and is sliding down. Sympathetic, a bit cheeky."
+ },
+ {
+  "id": "snake-3",
+  "group": "snake",
+  "text": "Ssssnake. Bad luck.",
+  "context": "Someone landed on a snake and is sliding down. Sympathetic, a bit cheeky."
+ },
+ {
+  "id": "snake-4",
+  "group": "snake",
+  "text": "Ouch. All the way down.",
+  "context": "Someone landed on a snake and is sliding down. Sympathetic, a bit cheeky."
+ },
+ {
+  "id": "you-win-1",
+  "group": "you-win",
+  "text": "A hundred! You win!",
+  "context": "This player reached square one hundred and won."
+ },
+ {
+  "id": "you-win-2",
+  "group": "you-win",
+  "text": "You made it to the top. Winner!",
+  "context": "This player reached square one hundred and won."
+ },
+ {
+  "id": "someone-wins-1",
+  "group": "someone-wins",
+  "text": "And we have a winner!",
+  "context": "Someone else reached square one hundred."
+ },
+ {
+  "id": "someone-wins-2",
+  "group": "someone-wins",
+  "text": "That's a hundred. Game over.",
+  "context": "Someone else reached square one hundred."
+ }
+]

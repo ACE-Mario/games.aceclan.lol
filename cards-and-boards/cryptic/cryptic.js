@@ -431,6 +431,7 @@
     solvedSeen = now;
     if (!fresh.length || S.over) return;
     if (window.AceFX) AceFX.sound("ding");
+    if (window.AceTableVoice) AceTableVoice.say(solvedCount() === entries.length ? "last-clue" : "clue-solved");   // Dec 27
     for (const i of fresh) cellsOf(entries[i]).forEach((k, n) => {
       const d = document.querySelector(`#grid .cx-sq[data-k="${k}"]`);
       if (!d) return;
@@ -491,6 +492,10 @@
 
     const showShelf = !s.started || !s.cells;
     const playing = !showShelf;
+    if (window.AceTableVoice) {                       // Dec 27: the setter's lines when a grid opens and when it's done
+      AceTableVoice.cue("grid", playing ? "g:" + s.no : "-", playing ? "grid-start" : null);
+      AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? "puzzle-done" : null);
+    }
     $("shelf").hidden = !showShelf;
     $("play").hidden = !playing;
     document.body.classList.toggle("cx-playing", playing);
