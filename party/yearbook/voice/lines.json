@@ -1,0 +1,292 @@
+[
+ {
+  "id": "start_1",
+  "text": "Alright, class! Phones out, opinions ready. Let's make a yearbook.",
+  "context": "Game start: plays once when the leader presses Start, before the first prompt. Pick one at random."
+ },
+ {
+  "id": "start_2",
+  "text": "Welcome, everyone, to the class of tonight. Be honest. Be kind. Be a little bit honest.",
+  "context": "Game start: plays once when the leader presses Start, before the first prompt. Pick one at random."
+ },
+ {
+  "id": "start_3",
+  "text": "Yearbook time! Remember: you're not voting for who you want to win. You're betting on what everyone else thinks.",
+  "context": "Game start: plays once when the leader presses Start, before the first prompt. Pick one at random."
+ },
+ {
+  "id": "start_4",
+  "text": "Let's get started. Friendships may be tested. Snacks are encouraged.",
+  "context": "Game start: plays once when the leader presses Start, before the first prompt. Pick one at random."
+ },
+ {
+  "id": "prompt_1",
+  "text": "Here's your next one.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_2",
+  "text": "Okay, think carefully about this one.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_3",
+  "text": "Ooh. I've got a feeling about this one.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_4",
+  "text": "Look around the room. Who is it?",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_5",
+  "text": "Next prompt. No hesitating, you already know who it is.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_6",
+  "text": "This one's going to cause some arguments.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_7",
+  "text": "Votes and bets, please.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_8",
+  "text": "Who's it going to be?",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_9",
+  "text": "I know who I'd pick. Do you?",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "prompt_10",
+  "text": "Be honest now.",
+  "context": "A new prompt appears (rounds 1 to second-last). Read as a lead-in; the prompt text itself is on screen, so don't read it. Pick one."
+ },
+ {
+  "id": "first_prompt",
+  "text": "Here's the first prompt. Vote, bet, and lock it in.",
+  "context": "Before the very first prompt instead of a normal prompt line."
+ },
+ {
+  "id": "lastcall_1",
+  "text": "It's last call! Every bet counts double. This is where the yearbook gets decided.",
+  "context": "Last call: the final prompt, where every bet counts double. Bigger energy."
+ },
+ {
+  "id": "lastcall_2",
+  "text": "Final prompt, everyone. Double the chips, double the drama.",
+  "context": "Last call: the final prompt, where every bet counts double. Bigger energy."
+ },
+ {
+  "id": "lastcall_3",
+  "text": "Last call! If you're behind, now's the time to go big.",
+  "context": "Last call: the final prompt, where every bet counts double. Bigger energy."
+ },
+ {
+  "id": "hurry_1",
+  "text": "Ten seconds! Lock it in!",
+  "context": "About 10 seconds left on the clock and the player hasn't locked in (only plays for them). Pick one."
+ },
+ {
+  "id": "hurry_2",
+  "text": "Clock's running out!",
+  "context": "About 10 seconds left on the clock and the player hasn't locked in (only plays for them). Pick one."
+ },
+ {
+  "id": "hurry_3",
+  "text": "Hurry up, the class is waiting for you.",
+  "context": "About 10 seconds left on the clock and the player hasn't locked in (only plays for them). Pick one."
+ },
+ {
+  "id": "hurry_4",
+  "text": "Tick tock. Pick someone, anyone!",
+  "context": "About 10 seconds left on the clock and the player hasn't locked in (only plays for them). Pick one."
+ },
+ {
+  "id": "allin_1",
+  "text": "That's everyone. Let's see the votes.",
+  "context": "Everyone locked in before the clock ran out, just before the reveal."
+ },
+ {
+  "id": "allin_2",
+  "text": "All the votes are in!",
+  "context": "Everyone locked in before the clock ran out, just before the reveal."
+ },
+ {
+  "id": "reveal_landslide_1",
+  "text": "It's unanimous! Everyone agrees. No arguments allowed.",
+  "context": "The reveal: every vote went to one player."
+ },
+ {
+  "id": "reveal_landslide_2",
+  "text": "Every single vote! The room has absolutely spoken.",
+  "context": "The reveal: every vote went to one player."
+ },
+ {
+  "id": "reveal_landslide_3",
+  "text": "A clean sweep! Was there ever any doubt?",
+  "context": "The reveal: every vote went to one player."
+ },
+ {
+  "id": "reveal_tie_1",
+  "text": "It's a tie! The room can't make up its mind.",
+  "context": "The reveal: two or more players tied for the most votes."
+ },
+ {
+  "id": "reveal_tie_2",
+  "text": "Tied at the top! You'll have to share that title.",
+  "context": "The reveal: two or more players tied for the most votes."
+ },
+ {
+  "id": "reveal_tie_3",
+  "text": "A split decision! Both of you get the honour.",
+  "context": "The reveal: two or more players tied for the most votes."
+ },
+ {
+  "id": "reveal_close_1",
+  "text": "Ooh, that was close! Just one vote in it.",
+  "context": "The reveal: the top player won by exactly one vote."
+ },
+ {
+  "id": "reveal_close_2",
+  "text": "By the narrowest of margins!",
+  "context": "The reveal: the top player won by exactly one vote."
+ },
+ {
+  "id": "reveal_close_3",
+  "text": "Phew. One vote. Somebody's going to want a recount.",
+  "context": "The reveal: the top player won by exactly one vote."
+ },
+ {
+  "id": "reveal_normal_1",
+  "text": "And the room has picked!",
+  "context": "The reveal: normal result (none of the special cases)."
+ },
+ {
+  "id": "reveal_normal_2",
+  "text": "There it is. The people have spoken.",
+  "context": "The reveal: normal result (none of the special cases)."
+ },
+ {
+  "id": "reveal_normal_3",
+  "text": "No surprises there.",
+  "context": "The reveal: normal result (none of the special cases)."
+ },
+ {
+  "id": "reveal_normal_4",
+  "text": "Interesting choice, class.",
+  "context": "The reveal: normal result (none of the special cases)."
+ },
+ {
+  "id": "reveal_normal_5",
+  "text": "That one's going in the yearbook.",
+  "context": "The reveal: normal result (none of the special cases)."
+ },
+ {
+  "id": "reveal_novotes",
+  "text": "Nobody voted? Really? Fine. I'll leave that page blank.",
+  "context": "The reveal: nobody voted at all."
+ },
+ {
+  "id": "reveal_self",
+  "text": "Someone voted for themselves! I respect the honesty.",
+  "context": "The reveal: at least one player voted for themselves (plays after the result line)."
+ },
+ {
+  "id": "bets_nobody_1",
+  "text": "Nobody called it! Not one of you saw that coming.",
+  "context": "After the result, about the bets. Pick one. Nobody's bet was right."
+ },
+ {
+  "id": "bets_nobody_2",
+  "text": "Wow. Every single bet was wrong. You don't know each other at all.",
+  "context": "After the result, about the bets. Pick one. Nobody's bet was right."
+ },
+ {
+  "id": "bets_nobody_3",
+  "text": "Zero correct bets. That's a first. Or maybe not.",
+  "context": "After the result, about the bets. Pick one. Nobody's bet was right."
+ },
+ {
+  "id": "bets_alone_1",
+  "text": "Only one person called it! Fifty bonus points for the mind reader.",
+  "context": "After the result, about the bets. Pick one. Exactly one player bet right (they get the +50 bonus)."
+ },
+ {
+  "id": "bets_alone_2",
+  "text": "A lone genius got that one right!",
+  "context": "After the result, about the bets. Pick one. Exactly one player bet right (they get the +50 bonus)."
+ },
+ {
+  "id": "bets_alone_3",
+  "text": "Just one of you saw it coming. Very impressive.",
+  "context": "After the result, about the bets. Pick one. Exactly one player bet right (they get the +50 bonus)."
+ },
+ {
+  "id": "bets_everyone_1",
+  "text": "Everyone called it! Easy points all round.",
+  "context": "After the result, about the bets. Pick one. Every bet was right."
+ },
+ {
+  "id": "bets_everyone_2",
+  "text": "Too easy. Everybody got that one.",
+  "context": "After the result, about the bets. Pick one. Every bet was right."
+ },
+ {
+  "id": "end_1",
+  "text": "And that's the yearbook! Let's see what the class of tonight is remembered for.",
+  "context": "Game over, as the yearbook pages appear. Pick one."
+ },
+ {
+  "id": "end_2",
+  "text": "School's out! Your yearbook pages are ready. No refunds.",
+  "context": "Game over, as the yearbook pages appear. Pick one."
+ },
+ {
+  "id": "end_3",
+  "text": "That's the last bell! Take a look at your page, and remember: the room has spoken.",
+  "context": "Game over, as the yearbook pages appear. Pick one."
+ },
+ {
+  "id": "award_mind_reader",
+  "text": "The Mind Reader award goes to the person who called the room the most times. Spooky.",
+  "context": "End screen awards, read one after another after the end line (only the awards given out this game)."
+ },
+ {
+  "id": "award_main_character",
+  "text": "Main Character goes to whoever got the most votes all night. Everyone's thinking about you.",
+  "context": "End screen awards, read one after another after the end line (only the awards given out this game)."
+ },
+ {
+  "id": "award_in_sync",
+  "text": "In Sync goes to the person who voted with the room the most. You really get this lot.",
+  "context": "End screen awards, read one after another after the end line (only the awards given out this game)."
+ },
+ {
+  "id": "award_lone_wolf",
+  "text": "The Lone Wolf award is for whoever was the only vote for someone, the most times. Bold choices.",
+  "context": "End screen awards, read one after another after the end line (only the awards given out this game)."
+ },
+ {
+  "id": "award_honest_mirror",
+  "text": "Honest Mirror goes to whoever voted for themselves the most. Self-awareness is a gift.",
+  "context": "End screen awards, read one after another after the end line (only the awards given out this game)."
+ },
+ {
+  "id": "award_high_roller",
+  "text": "And High Roller goes to whoever bet the most chips. Never scared.",
+  "context": "End screen awards, read one after another after the end line (only the awards given out this game)."
+ },
+ {
+  "id": "outro",
+  "text": "Thanks for playing, class. Same time next year?",
+  "context": "Very last line after the awards."
+ }
+]
