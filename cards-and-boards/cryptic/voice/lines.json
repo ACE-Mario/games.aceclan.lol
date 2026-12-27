@@ -1,0 +1,74 @@
+[
+ {
+  "id": "grid-start-1",
+  "group": "grid-start",
+  "text": "Here's today's puzzle. Good luck.",
+  "context": "A crossword grid has just opened."
+ },
+ {
+  "id": "grid-start-2",
+  "group": "grid-start",
+  "text": "Pens at the ready. Let's solve.",
+  "context": "A crossword grid has just opened."
+ },
+ {
+  "id": "grid-start-3",
+  "group": "grid-start",
+  "text": "A fresh grid. Start anywhere you like.",
+  "context": "A crossword grid has just opened."
+ },
+ {
+  "id": "clue-solved-1",
+  "group": "clue-solved",
+  "text": "Nice one.",
+  "context": "Someone just solved a clue. Quiet and pleased, like a librarian."
+ },
+ {
+  "id": "clue-solved-2",
+  "group": "clue-solved",
+  "text": "That's right.",
+  "context": "Someone just solved a clue. Quiet and pleased, like a librarian."
+ },
+ {
+  "id": "clue-solved-3",
+  "group": "clue-solved",
+  "text": "Got it.",
+  "context": "Someone just solved a clue. Quiet and pleased, like a librarian."
+ },
+ {
+  "id": "clue-solved-4",
+  "group": "clue-solved",
+  "text": "Lovely.",
+  "context": "Someone just solved a clue. Quiet and pleased, like a librarian."
+ },
+ {
+  "id": "clue-solved-5",
+  "group": "clue-solved",
+  "text": "Very good.",
+  "context": "Someone just solved a clue. Quiet and pleased, like a librarian."
+ },
+ {
+  "id": "clue-solved-6",
+  "group": "clue-solved",
+  "text": "There it is.",
+  "context": "Someone just solved a clue. Quiet and pleased, like a librarian."
+ },
+ {
+  "id": "last-clue",
+  "group": "last-clue",
+  "text": "And that's the last one!",
+  "context": "The very last clue was just solved."
+ },
+ {
+  "id": "puzzle-done-1",
+  "group": "puzzle-done",
+  "text": "Grid complete. Brilliant work, everyone.",
+  "context": "The whole crossword is finished."
+ },
+ {
+  "id": "puzzle-done-2",
+  "group": "puzzle-done",
+  "text": "All solved. Take a bow.",
+  "context": "The whole crossword is finished."
+ }
+]

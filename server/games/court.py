@@ -36,6 +36,7 @@ import re
 import time
 
 from .base import SeatedGame
+from .util import clean          # typed text on one line, trimmed to a limit
 from .paths import game_dir
 from .filecache import by_mtime
 
@@ -139,10 +140,6 @@ def put_in_dock(case, new_name):
     out = swap(case)
     out["defendant"] = dict(out["defendant"], name=new_name)
     return out
-
-
-def clean(text, limit):
-    return re.sub(r"\s+", " ", str(text or "")).strip()[:limit]
 
 
 def _wobble(pts, amt=6):

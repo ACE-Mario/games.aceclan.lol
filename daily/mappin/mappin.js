@@ -216,6 +216,7 @@
   // the pool) mustn't move the places under pins already dropped.
   const okRounds = r => Array.isArray(r) && r.length === ROUNDS && r.every(x => x && typeof x.place === "string" && typeof x.img === "string" && Array.isArray(x.at));
 
+  let justDone = false;                    // a run just finished this visit (the host gives a verdict)
   async function show() {
     tabs();
     if (!rounds[track] && okRounds(saves[track].rounds)) rounds[track] = saves[track].rounds;
@@ -234,6 +235,7 @@
     const list = rounds[track], save = saves[track];
     if (done(track)) return finish();
     const i = save.pins.length, rd = list[i];
+    if (i === 0) window.AceHost?.say(`track-${track}`);       // host introduces the run (VALORANT or League)
     $("play").innerHTML = `
       <div class="round-head"><span class="muted">Round ${i + 1} of ${list.length}</span>
         <span class="dots">${list.map((_, k) => `<i class="${k < i ? pinClass(save.pins[k].points) : k === i ? "now" : ""}"></i>`).join("")}</span>
@@ -255,12 +257,15 @@
       svg.innerHTML = pin ? pinSvg(pin, "mine", 16) : "";
       $("lock").disabled = !pin;
     };
+    // Where a spot on the map (0..1 across and down) is on the page, for the ink rings and the points label.
+    const onPage = at => { const r = svg.getBoundingClientRect(); return [r.left + at[0] * r.width, r.top + at[1] * r.height]; };
     const zoom = zoomable(map, at => {
       if (locked) return;
       const first = !pin;
       pin = at;
       FX.sound("flick");
       drawPin();
+      window.AceScene?.ripple(map, ...onPage(at));
       if (first) {
         $("note").textContent = TOUCH ? "Tap again to move it, then Lock in." : "Click again to move it, then Lock in (or press Enter).";
         // On a short screen the Lock in button can sit under the fold: bring it up, without moving the map away.
@@ -281,6 +286,17 @@
       svg.innerHTML = `<line x1="${pin[0] * 1000}" y1="${pin[1] * 1000}" x2="${rd.at[0] * 1000}" y2="${rd.at[1] * 1000}" class="gap" pathLength="100"/>
         ${pinSvg(pin, "mine", 16)}${pinSvg(rd.at, "answer", 20)}`;
       FX.sound(pts >= 700 ? "chime" : pts >= 300 ? "ding" : "buzz");
+      window.AceHost?.say(pts === 1000 ? "bullseye" : pts >= 700 ? "great" : pts >= 300 ? "ok" : "miss");
+      // The real spot answers with an ink ring, and the points float up off it.
+      const [ax, ay] = onPage(rd.at);
+      window.AceScene?.ripple(map, ax, ay);
+      const wrap = map.parentElement, wr = wrap.getBoundingClientRect(), tag = document.createElement("span");
+      tag.className = "mp-float " + pinClass(pts);
+      tag.textContent = pts ? `+${pts}` : "0";
+      tag.style.left = `${ax - wr.left}px`;
+      tag.style.top = `${ay - wr.top}px`;
+      wrap.append(tag);
+      tag.addEventListener("animationend", () => tag.remove());
       const far = away(rd, pin, rd.at);
       $("note").textContent = pts === 1000 ? `Bang on! +1000${far && far !== "spot on" ? ` (${far} off)` : ""}` : pts ? `+${pts}: ${far ? `${far} away` : `${Math.round(d * 100)}% of the map away`}` : `Too far away for points${far ? ` (${far} away)` : ""}.`;
       $("note").className = "small " + (pts >= 700 ? "good" : pts ? "" : "bad");
@@ -291,7 +307,7 @@
       countUp($("total"), total(track) - pts, total(track));
       $("play").querySelectorAll(".round-head .dots i")[i].className = pinClass(pts) + " pop";
       tabs();
-      if (save.pins.length >= list.length) recordDay();
+      if (save.pins.length >= list.length) { recordDay(); justDone = true; }
       setTimeout(() => $("lock")?.focus({ preventScroll: true }), 50);     // (gone if the results are already up)
     };
     $("lock").onclick = lock;
@@ -393,6 +409,10 @@
         <div id="more"></div>
       </div>`;
     countUp($("endTotal"), 0, total(track));
+    // Stamp a one-word verdict on the run (the five little maps already rise in on their own).
+    const per = total(track) / list.length, endEl = $("play").querySelector(".end");
+    if (justDone) { justDone = false; window.AceHost?.say(per >= 700 ? "final-great" : per >= 400 ? "final-ok" : "final-bad"); }
+    window.AceScene?.stamp(endEl, per >= 850 ? "Sharp" : per >= 600 ? "Solid" : per >= 350 ? "Close-ish" : "Lost", per >= 850 ? "gold" : per >= 350 ? "good" : "bad");
     setTimeout(() => { const t = $("endTotal"); if (t) t.textContent = total(track); }, 700);
     AceDaily.strip($("more"), "mappin");
     AceDaily.countdown($("nextIn"));

@@ -1,0 +1,129 @@
+/* ==========================================================================================================
+   ACE table kit (Dec 27): the shared "real table" look for every game in cards-and-boards/.
+   Load it after shared/site.css + stage.css and BEFORE the game's own style.css, so a game can override any of it.
+
+   What's in here:
+   1. Texture tokens (--tk-*): tiny tiling SVG noise pictures, made by the browser (no image files to download).
+      They are grey, so they sit on top of a colour with `background-blend-mode: overlay` (or soft-light) and keep that
+      colour's hue: felt gets fibres, wood gets grain, paper gets tooth. Never bright, never glossy.
+   2. Room backdrops: put ONE of these classes on <body> and the stage behind the table becomes a room:
+        tk-den    dark wood-panelled games room (board games, poker, canasta)
+        tk-carpet patterned casino carpet under a dim ceiling (casino)
+        tk-study  leather-and-oak study desk (cryptic crosswords)
+      Each is: a dim overhead lamp falling on the table + a vignette + the room's surface + fine grain.
+      Taste rule (person, Dec 9): depth comes from soft dark shadows and surface steps, not from glows or bright blobs,
+      so every lamp here is kept under ~10% light.
+   3. Helpers any game can use on its own elements:
+        .tk-felt   cloth table surface. Set --tk-felt-c to the cloth colour.
+        .tk-wood   wooden rail / frame. Set --tk-wood-c to the wood colour.
+        .tk-paper  card stock (score sheets, deeds, cards). Set --tk-paper-c.
+        .tk-lift   lifts on hover like a card you're about to pick up (only where something can be clicked).
+        .tk-shadow-table  the big soft contact shadow a heavy table throws on the floor.
+   4. The voice caption (.tk-voice-cap) used by voice.js when a recorded line plays.
+   ========================================================================================================== */
+
+:root {
+  /* Fine grain: sits on any dark surface so big flat areas don't look like plastic. */
+  --tk-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Felt: mid-grey fibre noise. Overlay-blend it on the cloth colour (only fine noise: low-frequency noise shows tile seams). */
+  --tk-felt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.7 0 0 0 .15 .7 0 0 0 .15 .7 0 0 0 .15 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E");
+  /* Wood: long horizontal streaks (low x frequency, high y frequency) = grain running along a rail.
+     Frequency x tile size is a whole number both ways, so the tile repeats without a seam. */
+  --tk-wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='160'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005 .2' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.1 0 0 0 -.05 1.1 0 0 0 -.05 1.1 0 0 0 -.05 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1200' height='160' filter='url(%23w)'/%3E%3C/svg%3E");
+  /* The same grain turned upright, for side rails and vertical planks. */
+  --tk-wood-v: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='1200'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.2 .005' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.1 0 0 0 -.05 1.1 0 0 0 -.05 1.1 0 0 0 -.05 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='160' height='1200' filter='url(%23w)'/%3E%3C/svg%3E");
+  /* Paper tooth: very fine, very faint. */
+  --tk-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.14 0 0 0 .87 .14 0 0 0 .87 .14 0 0 0 .87 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23p)'/%3E%3C/svg%3E");
+  /* Casino carpet: a small repeating pattern (diamonds + dots) drawn as SVG, deep burgundy/teal, kept dark. */
+  --tk-carpet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Crect width='96' height='96' fill='%23230f17'/%3E%3Cpath d='M48 6 90 48 48 90 6 48z' fill='none' stroke='%233a1a24' stroke-width='3'/%3E%3Cpath d='M48 26 70 48 48 70 26 48z' fill='%232c121c' stroke='%23463019' stroke-width='1.5'/%3E%3Ccircle cx='48' cy='48' r='5' fill='%23153236'/%3E%3Ccircle cx='0' cy='0' r='7' fill='%23153236'/%3E%3Ccircle cx='96' cy='0' r='7' fill='%23153236'/%3E%3Ccircle cx='0' cy='96' r='7' fill='%23153236'/%3E%3Ccircle cx='96' cy='96' r='7' fill='%23153236'/%3E%3Cpath d='M0 48h12M84 48h12M48 0v12M48 84v12' stroke='%23463019' stroke-width='2'/%3E%3C/svg%3E");
+
+  /* Shadows a heavy object throws: a tight contact shadow + a wide soft one. */
+  --tk-drop: 0 2px 3px rgba(0, 0, 0, .45), 0 14px 30px rgba(0, 0, 0, .45);
+  --tk-drop-big: 0 4px 6px rgba(0, 0, 0, .5), 0 30px 70px rgba(0, 0, 0, .6), 0 60px 120px rgba(0, 0, 0, .35);
+}
+
+/* ---- 2. Room backdrops ------------------------------------------------------------------------------------- */
+/* stage.css paints body.in-stage with var(--stage-bg). The recipes live in --tk-room-* so a game whose old style.css
+   still sets its own --stage-bg can switch to a room with one line at the end of its CSS:
+     body.my-game.in-stage { --stage-bg: var(--tk-room-den); }
+   The blend list on body matches each recipe's layers (overlay = the wood grain tints the plank colour). */
+:root {
+  --tk-room-den:
+    radial-gradient(ellipse 52% 46% at 50% 44%, rgba(255, 214, 160, .075), transparent 72%),   /* the lamp over the table */
+    radial-gradient(ellipse 130% 95% at 50% 45%, transparent 45%, rgba(0, 0, 0, .72)),        /* corners fall into dark */
+    var(--tk-grain),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .3) 0 2px, rgba(255, 255, 255, .025) 2px 3px, transparent 3px 118px), /* plank seams */
+    linear-gradient(rgba(12, 7, 4, .55), rgba(12, 7, 4, .55)),                                  /* keeps the wall well below the table */
+    var(--tk-wood-v),
+    linear-gradient(180deg, #241913, #120c09);
+  --tk-room-carpet:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(255, 220, 170, .07), transparent 72%),
+    radial-gradient(ellipse 130% 95% at 50% 45%, transparent 40%, rgba(0, 0, 0, .78)),
+    var(--tk-grain),
+    var(--tk-carpet);
+  --tk-room-study:
+    radial-gradient(ellipse 60% 55% at 40% 40%, rgba(255, 220, 170, .07), transparent 72%),
+    radial-gradient(ellipse 130% 95% at 50% 45%, transparent 45%, rgba(0, 0, 0, .7)),
+    var(--tk-grain),
+    var(--tk-wood),
+    linear-gradient(180deg, #2a1c12, #170f0a);
+}
+body.tk-den    { --stage-bg: var(--tk-room-den); }
+body.tk-carpet { --stage-bg: var(--tk-room-carpet); }
+body.tk-study  { --stage-bg: var(--tk-room-study); }
+body.tk-den.in-stage   { background-blend-mode: normal, normal, normal, normal, normal, overlay, normal; }
+body.tk-study.in-stage { background-blend-mode: normal, normal, normal, overlay, normal; }
+body.tk-carpet         { background-size: auto, auto, auto, 96px 96px; }
+/* The casino page doesn't use stage.js, so it paints its own body. Same recipe. */
+body.tk-carpet:not(.in-stage) { background-image: var(--tk-room-carpet); background-color: #160a0f; background-attachment: fixed; }
+
+/* ---- 3. Helpers --------------------------------------------------------------------------------------------- */
+.tk-felt {
+  background-color: var(--tk-felt-c, #1f5a3d);
+  background-image:
+    radial-gradient(ellipse 75% 65% at 50% 45%, transparent 55%, rgba(0, 0, 0, .32)),    /* cloth darkens toward the rail */
+    var(--tk-felt);
+  background-blend-mode: normal, overlay;
+}
+.tk-wood {
+  background-color: var(--tk-wood-c, #5a3720);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(0, 0, 0, .25)), var(--tk-wood);
+  background-blend-mode: normal, overlay;
+}
+.tk-paper {
+  background-color: var(--tk-paper-c, #f1ead9);
+  background-image: var(--tk-paper);
+  background-blend-mode: multiply;
+}
+.tk-shadow-table { box-shadow: var(--tk-drop-big); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tk-lift { transition: transform .16s cubic-bezier(.2, .8, .2, 1), box-shadow .16s; }
+  .tk-lift:hover { transform: translateY(-6px); box-shadow: 0 12px 22px rgba(0, 0, 0, .45); }
+}
+
+/* ---- 4. Voice caption -------------------------------------------------------------------------------------- */
+/* Shown only while a recorded line is actually playing, so deaf/muted players still get what the dealer said. */
+.tk-voice-cap {
+  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 70; translate: -50% 0;
+  max-width: min(640px, calc(100vw - 24px)); padding: 8px 14px 9px; border-radius: 12px;
+  background: rgba(14, 12, 16, .92); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 10px 26px rgba(0, 0, 0, .55);
+  color: #efe8d8; font: 500 .92rem/1.35 var(--body, system-ui); text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity .2s, translate .2s;
+}
+.tk-voice-cap b { color: var(--gold, #e0b354); font: 700 .72rem/1 var(--display, sans-serif); letter-spacing: 1.6px; text-transform: uppercase; margin-right: 8px; }
+.tk-voice-cap.on { opacity: 1; translate: -50% -4px; }
+/* "Hear the rules" button that voice.js adds to the start screen when the rules have been recorded */
+.tk-rules-btn { display: inline-flex; align-items: center; gap: 8px; }
+.tk-rules-btn svg { width: 16px; height: 16px; }
+
+/* ---- 5. Playing cards (shared/cards.js .pcard) get real card stock ---------------------------------------------
+   room.css draws the face with two smooth gradients; this adds the paper's tooth on top so a card on the felt reads
+   as card, not as a white plastic tile. Backs keep their own pattern. */
+.pcard:not(.back) {
+  background:
+    var(--tk-paper),
+    radial-gradient(120% 90% at 30% 0%, #fffdf7 0%, transparent 60%),
+    linear-gradient(165deg, #fffcf4, #f5efe1 65%, #e9dfca);
+  background-blend-mode: multiply, normal, normal;
+}

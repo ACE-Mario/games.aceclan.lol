@@ -106,6 +106,7 @@
     b.classList.add("go");
     AceFX.sound("win");
     AceFX.confetti(120);
+    if (window.AceTableVoice) AceTableVoice.say("five-of-a-kind", { now: true });   // Dec 27: host line
     setTimeout(() => { b.hidden = true; }, 2400);
   }
 
@@ -347,6 +348,12 @@
     latest = s;
     if (!slots.length) buildDice();
     const myTurn = api.inGame && s.turn === s.mySeat;
+    if (window.AceTableVoice) {                       // Dec 27: start, your turn, your last roll, the end
+      AceTableVoice.cue("started", s.started ? "on" : "off", s.started ? "game-start" : null);
+      AceTableVoice.cue("myturn", myTurn && !s.over ? "me:" + s.turnN : "-", myTurn ? "your-turn" : null);
+      AceTableVoice.cue("lastroll", myTurn && s.rollsLeft === 1 ? "l:" + s.turnN : "-", myTurn && s.rollsLeft === 1 ? "last-roll" : null);
+      AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? ((s.winners || []).includes(s.mySeat) ? "you-win" : "game-over") : null);
+    }
 
     // Holds: take the server's copy unless it's my turn and I've been tapping (mine are newer).
     const hk = [s.turnN, s.rollN].join(":");
@@ -370,6 +377,11 @@
     if (s.last && lastScoreN !== null && s.last.n !== lastScoreN) {
       popCell = { seat: s.last.seat, cat: s.last.cat };
       AceFX.sound(s.last.score >= 25 ? "chime" : s.last.score ? "chip" : "buzz");
+      // Dec 27: the host reacts to the big boxes and to a zero (a scratched box)
+      if (window.AceTableVoice && s.last.cat !== "ace") {
+        const big = { house: "full-house", small: "small-straight", large: "large-straight", four: "four-kind" }[s.last.cat];
+        if (!s.last.score) AceTableVoice.say("scratch"); else if (big) AceTableVoice.say(big);
+      }
       setTimeout(() => { popCell = null; }, 900);
     }
     lastScoreN = s.last ? s.last.n : 0;

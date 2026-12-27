@@ -1,0 +1,162 @@
+[
+ {
+  "id": "lobby_1",
+  "text": "Welcome to ACE Long Shot! Take a seat. Tonight, obscure is good.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_2",
+  "text": "Come on in. The hundred people have been surveyed. Let's see if you can surprise them.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "lobby_3",
+  "text": "Welcome to Long Shot, where the less people know it, the better.",
+  "context": "Lobby, when someone first arrives and the show hasn't started. Warm welcome, relaxed."
+ },
+ {
+  "id": "open_1",
+  "text": "Good evening and welcome to ACE Long Shot! Tonight we want the answers nobody else thought of.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_2",
+  "text": "Welcome to Long Shot. Go obscure, or go home.",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "open_3",
+  "text": "It's the show where the lowest score wins. Let's play Long Shot!",
+  "context": "The show starts (after the It's showtime title). Big, warm TV-host opening."
+ },
+ {
+  "id": "first_1",
+  "text": "Here's your first question.",
+  "context": "The first question comes up."
+ },
+ {
+  "id": "first_2",
+  "text": "Let's begin. Think obscure.",
+  "context": "The first question comes up."
+ },
+ {
+  "id": "first_3",
+  "text": "Question one. Surprise me.",
+  "context": "The first question comes up."
+ },
+ {
+  "id": "question_1",
+  "text": "Here's the next one.",
+  "context": "A new question comes up (sometimes)."
+ },
+ {
+  "id": "question_2",
+  "text": "Dig deep on this one.",
+  "context": "A new question comes up (sometimes)."
+ },
+ {
+  "id": "question_3",
+  "text": "Find the answer nobody else knows.",
+  "context": "A new question comes up (sometimes)."
+ },
+ {
+  "id": "question_4",
+  "text": "Go on, be clever.",
+  "context": "A new question comes up (sometimes)."
+ },
+ {
+  "id": "last_1",
+  "text": "Final question! Go obscure or go home.",
+  "context": "The final question comes up."
+ },
+ {
+  "id": "last_2",
+  "text": "Last one. Make it a Long Shot.",
+  "context": "The final question comes up."
+ },
+ {
+  "id": "reveal_1",
+  "text": "Let's see how many people said that.",
+  "context": "The answers are being revealed and the column is dropping. Suspenseful."
+ },
+ {
+  "id": "reveal_2",
+  "text": "Watch the column.",
+  "context": "The answers are being revealed and the column is dropping. Suspenseful."
+ },
+ {
+  "id": "reveal_3",
+  "text": "Down it goes...",
+  "context": "The answers are being revealed and the column is dropping. Suspenseful."
+ },
+ {
+  "id": "reveal_4",
+  "text": "How low can it go?",
+  "context": "The answers are being revealed and the column is dropping. Suspenseful."
+ },
+ {
+  "id": "best_1",
+  "text": "That's a Long Shot! Nobody said that.",
+  "context": "Someone scored a Long Shot (zero) or the best answers are shown. Excited."
+ },
+ {
+  "id": "best_2",
+  "text": "Look at that! Brilliant answer.",
+  "context": "Someone scored a Long Shot (zero) or the best answers are shown. Excited."
+ },
+ {
+  "id": "best_3",
+  "text": "Nobody thought of it. Wonderful!",
+  "context": "Someone scored a Long Shot (zero) or the best answers are shown. Excited."
+ },
+ {
+  "id": "jackpot_1",
+  "text": "It's the Jackpot! Three answers, one Long Shot wins it all.",
+  "context": "The Jackpot round starts for the best-placed player."
+ },
+ {
+  "id": "jackpot_2",
+  "text": "Welcome to the Jackpot. Pick your category.",
+  "context": "The Jackpot round starts for the best-placed player."
+ },
+ {
+  "id": "jp_reveal_1",
+  "text": "Let's check those answers.",
+  "context": "Jackpot answers are being revealed. Suspenseful."
+ },
+ {
+  "id": "jp_reveal_2",
+  "text": "Is there a Long Shot in there?",
+  "context": "Jackpot answers are being revealed. Suspenseful."
+ },
+ {
+  "id": "end_1",
+  "text": "That's Long Shot for tonight. Stay obscure!",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_2",
+  "text": "Thanks for playing! See you next time.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_3",
+  "text": "Goodnight from Long Shot.",
+  "context": "The show is over and the person listening did NOT win. Gracious, upbeat sign-off."
+ },
+ {
+  "id": "end_win_1",
+  "text": "You win! The most obscure mind in the room.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_2",
+  "text": "Lowest score of the night. Brilliant!",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ },
+ {
+  "id": "end_win_3",
+  "text": "Champion! Nobody saw you coming.",
+  "context": "The show is over and the person listening WON. Celebrate them."
+ }
+]
