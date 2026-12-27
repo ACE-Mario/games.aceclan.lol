@@ -31,6 +31,8 @@
     ConveyorAttachmentSplitterProgrammable: [4, 4, 2], ConveyorAttachmentMergerPriority: [4, 4, 2],
     PipelineJunction_Cross: [2, 2, 2], PipelinePump: [2, 2, 2], PipelinePumpMk2: [2, 2, 2.5], Valve: [2, 2, 2],
     PowerPoleMk1: [0.6, 0.6, 8], PowerPoleMk2: [0.6, 0.6, 8], PowerPoleMk3: [0.6, 0.6, 8], PowerStorageMk1: [6, 6, 10],
+    ConveyorPole: [1.2, 1.2, 1.2], ConveyorPoleStackable: [1.2, 1.2, 2], ConveyorCeilingAttachment: [1.2, 1.2, 1.2], ConveyorPoleWall: [1.2, 1.2, 1.2],
+    PipelineSupport: [1.2, 1.2, 1.2], PipeSupportStackable: [1.2, 1.2, 2], PipelineSupportWall: [1.2, 1.2, 1.2], PipeHyperSupport: [2, 1, 1.5],
     PowerSwitch: [2, 2, 3], PriorityPowerSwitch: [2, 2, 3],
     GeneratorBiomass: [8, 8, 7], GeneratorBiomass_Automated: [8, 8, 7], GeneratorCoal: [10, 26, 36], GeneratorFuel: [20, 20, 27],
     GeneratorNuclear: [36, 43, 49], GeneratorGeoThermal: [20, 20, 30],
@@ -98,7 +100,14 @@
       const t = o.transform.translation || { x: 0, y: 0, z: 0 }, q = o.transform.rotation;
       const spline = prop(o, "mSplineData");
       if (spline && Array.isArray(spline.values)) {
-        const pts = spline.values.map((v) => { const L = v.properties && v.properties.Location && v.properties.Location.value; return L ? place(q, t, L) : null; }).filter(Boolean);
+        // location + arrive/leave tangents (turned with the part), so curves come out as built
+        const O = { x: 0, y: 0, z: 0 };
+        const pts = spline.values.map((v) => {
+          const P = v.properties || {}, L = P.Location && P.Location.value;
+          if (!L) return null;
+          const A = P.ArriveTangent && P.ArriveTangent.value, Lv = P.LeaveTangent && P.LeaveTangent.value;
+          return A && Lv ? [...place(q, t, L), ...place(q, O, A), ...place(q, O, Lv)] : place(q, t, L);
+        }).filter(Boolean);
         if (pts.length > 1) (/Pipe/.test(c) ? pipes : belts).push({ cls: c, mk: +(/Mk(\d)/.exec(c) || [0, 1])[1], rate: BELT[c] || 0, pts });
         return;
       }
