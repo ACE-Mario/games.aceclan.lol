@@ -155,7 +155,7 @@
     const count = { players: (data?.players || []).filter((p) => p.online).length, trains: data?.trains?.length, drones: data?.drones?.length,
       vehicles: data?.vehicles?.length, buildings: data?.buildings?.length, generators: data?.generators?.length, extractors: data?.extractors?.length,
       containers: data?.containers?.length, stations: data?.stations?.length, belts: data?.logistics?.belts?.length, pipes: data?.logistics?.pipes?.length,
-      rails: data?.logistics?.rails?.length, builds: world?.buildings?.length };
+      rails: data?.logistics?.rails?.length, builds: world?.buildings?.length, ...extraCount };
     $("layers").innerHTML = `<button class="ttl" id="ltoggle">Layers <span>${$("layers").classList.contains("shut") ? "▸" : "▾"}</span></button>` + LAYERS.map(([k, n]) =>
       `<label><input type="checkbox" data-l="${k}" ${map.hasLayer(group[k]) ? "checked" : ""}><span class="sw" style="background:${C[k] || "linear-gradient(135deg,#6b8f5a,#a08a5a)"}"></span>${n}<span class="n">${count[k] ? num(count[k], 0) : ""}</span></label>`).join("");
   }
@@ -308,6 +308,7 @@
   map.on("zoomend", () => LAYERS.forEach(([k]) => group[k].eachLayer && group[k].eachLayer((l) => l.setRadius && l.setRadius(radius()))));
 
   // ---------------- side panel ----------------
+  const extraTabs = {}, extraCount = {};   // filled by plug-ins through AceMap.addTab / setCount (see the end of this file)
   let tab = (location.hash.slice(1) || "overview"); if (tab === "3d") tab = "overview";
   $("tabs").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -347,7 +348,7 @@
     document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
     const d = data, P = $("panel");
     if (!d) { P.innerHTML = empty("Nothing from the server yet. The map is ready; the factory appears here once the server answers."); return; }
-    ({ overview, production: prod, power, factory, storage, trains }[tab] || overview)(d, P);
+    ({ overview, production: prod, power, factory, storage, trains, ...extraTabs }[tab] || overview)(d, P);
   }
   function overview(d, P) {
     const on = (d.players || []).filter((p) => p.online), offl = (d.players || []).filter((p) => !p.online);
@@ -478,7 +479,33 @@
   document.querySelector(".brand > div").appendChild(bpLink);
   // once the server's mod serves the library itself (ACE Stats 1.3.0), keep people on map.aceclan.lol/blueprints
   if (location.hostname === "map.aceclan.lol") fetch("/api/blueprints", { method: "GET", cache: "no-store" }).then((r) => { if (r.ok) bpLink.href = "/blueprints"; }).catch(() => {});
-  window.AceMap = { map, L, assets: ASSETS, get api() { return apiUsed; }, get data() { return data; } };
+  // ---------------- plug-ins: other files (resources.js) add their own layers and side-panel tabs ----------------
+  // addLayer(key, name, colour, { startOff }) -> a Leaflet layer group that the Layers box switches on and off.
+  //   startOff: hidden the first time someone sees it (busy layers like collectibles); after that their choice sticks.
+  // addTab(key, label, render) -> a tab button; render(data, panelElement) draws it, same as the built-in tabs.
+  // setCount(key, n) -> the small number beside a layer's name in the Layers box.
+  const KNOWN = "ace-satisfactory-layers-known";
+  function addLayer(k, name, color, o = {}) {
+    let known = []; try { known = JSON.parse(localStorage.getItem(KNOWN) || "[]"); } catch (e) {}
+    if (!known.includes(k)) {   // first visit since this layer was added: remember it, and start it hidden if asked
+      known.push(k); localStorage.setItem(KNOWN, JSON.stringify(known));
+      if (o.startOff && !off.includes(k)) { off.push(k); localStorage.setItem("ace-satisfactory-layers", JSON.stringify(off)); }
+    }
+    LAYERS.push([k, name]); C[k] = color;
+    group[k] = L.layerGroup(); if (!off.includes(k)) group[k].addTo(map);
+    drawLayerPanel();
+    return group[k];
+  }
+  function addTab(k, label, render) {
+    extraTabs[k] = render;
+    const b = document.createElement("button"); b.dataset.tab = k; b.textContent = label; $("tabs").appendChild(b);
+    if (tab === k) renderPanel();   // the page was opened straight on this tab (#resources)
+  }
+  const setCount = (k, n) => { extraCount[k] = n; drawLayerPanel(); };
+  // focus(p): fly the map to anything with x, y in game centimetres; LL(p): the same point as a Leaflet latLng
+  window.AceMap = { map, L, assets: ASSETS, get api() { return apiUsed; }, get data() { return data; }, get sample() { return SAMPLE; },
+    addLayer, addTab, setCount, LL, focus, esc, num, rerender: renderPanel, get tab() { return tab; } };
+  document.dispatchEvent(new CustomEvent("acemap"));
   if (q.get("fit")) {
     const add = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = ASSETS + src; s.onload = ok; s.onerror = no; document.body.appendChild(s); });
     add("../shared/vendor/satisfactory-file-parser.min.js").then(() => add("blueprints/analyze.js")).then(() => add("blueprints/fit.js")).catch(() => {});
