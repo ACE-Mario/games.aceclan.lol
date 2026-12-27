@@ -1,0 +1,83 @@
+/* ACE Read the Room: this game's own look, on top of shared/site.css + shared/kit.css.
+   Matte game night rules: flat surfaces, soft shadows, one accent per round kind, no glows. */
+.rr-board { --rr: var(--accent); }     /* the Crowd: the site accent */
+.rr-board.rr-hot { --rr: #e0866a; }       /* the Hot Seat: warm */
+.rr-board.rr-split { --rr: #5fb3a8; }     /* the Split: teal */
+
+/* ---- Question card ---- */
+.rr-q { padding: 22px 24px; background: var(--surface-1); border: 1px solid var(--line); border-left: 4px solid var(--rr);
+  border-radius: var(--r-lg); }
+.rr-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.rr-kind { font: 700 .95rem var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--rr); }
+.rr-q h2 { margin: 8px 0 14px; font-size: 1.6rem; line-height: 1.25; }
+.rr-seat { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-weight: 700; color: var(--rr); }
+
+/* ---- Answering ---- */
+.rr-answer { display: flex; flex-direction: column; gap: 12px; }
+.rr-ask { margin: 0; color: var(--text-2); }
+.rr-sent { margin: 0; color: var(--good); }
+.rr-answer .kit-choice.on { border-color: var(--rr); box-shadow: inset 0 0 0 1px var(--rr); }
+
+/* The Split: two big side buttons, then a row of count buttons */
+.rr-splitpick { display: flex; flex-direction: column; gap: 10px; }
+.rr-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rr-side { display: flex; flex-direction: column; gap: 4px; padding: 18px; text-align: left; cursor: pointer;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); font: inherit; }
+.rr-side small { color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; }
+.rr-side b { font-size: 1.15rem; }
+.rr-side.on { border-color: var(--rr); box-shadow: inset 0 0 0 1px var(--rr); }
+.rr-counts { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+
+/* ---- Reveal ---- */
+.rr-reveal { display: flex; flex-direction: column; gap: 12px; }
+.rr-verdict { margin: 0; font-size: 1.25rem; }
+.rr-verdict b { color: var(--rr); }
+.rr-verdict .good, .rr-reveal .good { color: var(--good); font-weight: 700; margin-left: 6px; }
+
+/* The Crowd: one bar per answer, with who picked it */
+.rr-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rr-bars li { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 3ch; grid-template-rows: auto auto; gap: 4px 12px;
+  align-items: center; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); }
+.rr-bars li.top { border-color: var(--rr); }
+.rr-bar { height: 10px; background: var(--surface-3); border-radius: var(--r-pill); overflow: hidden; }
+.rr-bar i { display: block; height: 100%; background: var(--rr); border-radius: inherit; }
+.rr-bars b { font: 700 1.2rem var(--display); text-align: right; }
+.rr-by { grid-column: 1 / -1; color: var(--muted); }
+
+/* The Hot Seat: each option with its guessers; the true one lit */
+.rr-options { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rr-options li { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: var(--r); opacity: .7; }
+.rr-options li.true { opacity: 1; border-color: var(--rr); box-shadow: inset 0 0 0 1px var(--rr); }
+.rr-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.rr-who span { padding: 2px 10px; border-radius: var(--r-pill); background: var(--surface-3); font-size: .9rem; }
+.rr-who span.right { background: color-mix(in srgb, var(--good) 22%, var(--surface-3)); }
+
+/* The Split: the room as one bar, then each guess */
+.rr-splitbar { display: flex; height: 44px; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); }
+.rr-splitbar i { display: flex; align-items: center; padding: 0 12px; font-style: normal; font-weight: 700; white-space: nowrap;
+  overflow: hidden; min-width: 0; }
+.rr-splitbar .a { background: color-mix(in srgb, var(--rr) 55%, var(--surface-2)); }
+.rr-splitbar .b { background: var(--surface-3); justify-content: flex-end; }
+.rr-guesses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rr-guesses li { display: grid; grid-template-columns: 1fr auto auto 3ch; gap: 12px; align-items: center; padding: 10px 14px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); }
+.rr-guesses li.you { border-color: var(--accent); }
+.rr-guesses small:last-child { text-align: right; }
+
+/* ---- End screen ---- */
+.rr-end h3 { margin: 4px 0 10px; font-family: var(--display); letter-spacing: 1px; text-transform: uppercase; }
+.rr-recap { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.rr-recap li { display: flex; flex-direction: column; gap: 4px; padding: 14px; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: var(--r); }
+.rr-recap li.rr-k-crowd .rr-kind { color: var(--accent); }
+.rr-recap li.rr-k-hot .rr-kind { color: #e0866a; }
+.rr-recap li.rr-k-split .rr-kind { color: #5fb3a8; }
+.rr-recap b { font: 700 1.15rem var(--display); color: var(--gold); }
+
+/* Phones: one column */
+@media (max-width: 560px) {
+  .rr-q h2 { font-size: 1.3rem; }
+  .rr-options { grid-template-columns: 1fr; }
+  .rr-bars li { grid-template-columns: minmax(70px, 110px) 1fr 3ch; }
+}

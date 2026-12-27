@@ -136,6 +136,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `bake.js`, `textures.js`, `cards.js`, `sounds.js` (Senseless sprite + synth), `icons.js` (Lucide, ISC). Server:
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
+- `readroom/`: Read the Room, guess-your-friends game made with the Game Kit (`game.json`, page `readroom.js` on `shared/kit.js`):
+  rounds take turns The Crowd (pick the answer most of the room picks; "most likely" voting is Yearbook's, not here),
+  The Hot Seat (one player answers about themselves, the rest guess) and The Split (this-or-that + guess the split); last
+  round double; end screen recap. Questions in `prompts.txt` ([crowd]/[hot]/[split]; general, about the players, no clan in-jokes). Host voice:
+  `voice/lines.json` (89 lines incl. spoken how-to-play), `voice/voice.js` plays `voice/<id>.ogg|webm|m4a|mp3` if recorded (silent
+  if not), `voice/record.html` = voice booth to record + save them named right (`voice/README.md`). `readroom.py` (KitGame)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`

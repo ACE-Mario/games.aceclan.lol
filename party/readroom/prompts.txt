@@ -1,0 +1,141 @@
+# Read the Room questions. Every question is about the people playing, written so it fits any group.
+# Edit freely while the server runs: the next game reads the new file. Lines starting with # are skipped.
+#
+# [crowd] question | answer | answer | answer | answer    (everyone tries to pick what MOST of the room will pick)
+# [hot]   question | answer | answer | answer | answer    ({name} = the player in the hot seat; always four answers)
+# [split] question | first side | second side
+
+[crowd]
+How do you eat a chocolate biscuit? | Normal bites | Nibble the edges first | Dunk it | Whole thing at once
+What's the first thing you do when you wake up? | Check my phone | Snooze | Bathroom | Lie there thinking about life
+Best pizza topping? | Pepperoni | Ham and pineapple | Margherita | Meat lovers
+How many unread emails do you have? | Under 10 | 10 to 100 | 100 to 1000 | Over 1000
+Where do you sit in a cinema? | Middle middle | Back row | Aisle so I can escape | Wherever is free
+Your phone's brightness is usually... | Full blast | About half | As dim as possible | Auto
+How do you handle a spoiler? | Avoid the internet for days | Don't care | Look them up on purpose | Spoil it for others
+Best way to cook a potato? | Chips | Mashed | Roast | Baked with toppings
+How often do you clean your room? | Every day | Every week | When guests come | What's cleaning?
+Dream superpower? | Flying | Teleporting | Reading minds | Time travel
+Where do you charge your phone at night? | Next to the bed | Across the room | Wherever I fall asleep | Never, it dies
+Best time of day? | Early morning | Afternoon | Evening | 2 am
+How do you sleep? | On my back | On my side | Face down | Starfish
+How long does it take you to get ready to go out? | Under 10 minutes | Half an hour | An hour | Depends who's going
+What do you do in a lift with a stranger? | Stare at the numbers | Phone out | Small talk | Hold my breath
+Best biscuit for a cuppa? | Chocolate | Plain | Cream filled | No biscuits, weirdo
+How do you eat cereal? | Milk first | Cereal first | Dry | Don't eat cereal
+Where would you rather live? | Big city | Beach town | Countryside | Somewhere cold
+What's your go-to drink? | Water | Soft drink | Coffee | Tea
+How do you pick a movie to watch? | Spend an hour scrolling | Rewatch an old favourite | Whatever's trending | Let someone else pick
+Favourite season? | Summer | Autumn | Winter | Spring
+How many tabs do you have open right now? | Under 5 | 5 to 20 | 20 to 50 | Don't make me count
+What do you do when a song you love comes on? | Turn it up | Sing along | Air drum | Pretend I'm in a music video
+Best breakfast? | Bacon and eggs | Cereal | Toast | Skip it
+What's on your phone's lock screen? | A photo of people | A pet | Something default | A game or a show
+Where do you go first in a new shopping centre? | Food court | Clothes | Tech shop | Toilets
+How do you eat a burger? | Hands, the whole way | Squash it first | Knife and fork | Take it apart
+What wakes you up best? | Alarm | Sunlight | Hunger | Someone yelling
+Best snack while gaming? | Chips | Lollies | Popcorn | Nothing, both hands busy
+What's your shower length? | Under 5 minutes | 5 to 10 | 10 to 20 | I live in there
+Which pet would you pick? | Dog | Cat | Fish | Something weird
+How do you text? | Proper punctuation | all lowercase | Mostly emojis | Voice notes
+How do you feel about rain? | Love it | Hate it | Only when I'm inside | Don't notice
+What's the best number of people at a party? | Just 3 or 4 | About 10 | 30 plus | The whole street
+Favourite way to travel? | Car | Plane | Train | Walking
+How do you watch YouTube? | Normal speed | Sped up | With subtitles | Background noise only
+Best dipping sauce? | Tomato | BBQ | Aioli | Sweet chilli
+How do you take your toast? | Lightly golden | Dark brown | Burnt | Barely warm
+Best part of a roast? | The meat | Roast potatoes | Gravy | Leftovers the next day
+How do you deal with a fly in the room? | Chase it | Open a window | Ignore it | Leave the room
+What's your usual bedtime? | Before 10 | 10 to midnight | Midnight to 2 | After 2
+Favourite holiday activity? | Lying on a beach | Seeing the sights | Eating everything | Sleeping in
+How do you eat chips from a packet? | One at a time | Handfuls | Tip the packet into my mouth | Share them out
+Best ice cream flavour? | Chocolate | Vanilla | Cookies and cream | Something fruity
+
+[hot]
+What would {name} grab first if the house was on fire? | Phone | Pet | Snacks | Nothing, they'd film it
+{name}'s perfect Friday night? | A big night out | Games with friends | Takeaway and bed | Something random and chaotic
+How does {name} reply to a group chat? | Instantly | Hours later | Only with a reaction | Reads it, never replies
+What would {name} do with a free day off? | Sleep till lunch | Go somewhere new | Play games all day | Finally do the jobs they've put off
+{name} finds $50 on the ground. What happens next? | Hands it in | Spends it on food | Shouts everyone | Saves it
+Which superpower would {name} pick? | Flying | Invisibility | Reading minds | Never needing sleep
+How does {name} handle a spider in the room? | Catches it and lets it go | Calls for help | Leaves the room forever | Doesn't notice
+What's {name}'s go-to takeaway? | Pizza | Burgers | Asian | Kebab
+{name} is lost. What do they do? | Phone map | Ask someone | Keep walking and hope | Blame whoever's with them
+How long can {name} go without their phone? | Under an hour | A day | A week | Forever, they'd love it
+What would {name} be famous for? | Music | Sport | Cooking | Something deeply embarrassing
+{name} wins the lottery. First buy? | A house | A car | A huge holiday | Something completely stupid
+What's {name}'s alarm routine? | Up on the first one | Snooze once | Snooze until it's too late | No alarm, just vibes
+How does {name} act at a party? | Life of the party | In the kitchen with three people | Patting the dog | Leaves without saying bye
+Pick {name}'s dream holiday. | Beach | Snow | Big city | Road trip
+What's {name} like in a group project? | Does it all | Does their bit | Makes the slides look nice | Disappears
+{name}'s choice of pet? | Dog | Cat | Something with scales | No pet, thanks
+How does {name} take their eggs? | Scrambled | Fried | Poached | No eggs
+What's {name}'s worst habit? | Always late | Always on their phone | Leaves dishes for later | Talks over people
+{name} gets a free plane ticket. When do they leave? | Tonight | Next week | After planning for months | They'd sell it
+Which game night role is {name}? | Reads the rules | Wins by accident | Sore loser | Brings the snacks
+What's {name}'s ideal weather? | Hot and sunny | Rainy and cosy | Cold and crisp | Doesn't care, they're inside
+{name} hears a weird noise at night. They... | Go check | Wake someone up | Put headphones on | Pretend it didn't happen
+What does {name} order at a cafe? | Plain black coffee | Something with oat milk | Hot chocolate | Just water
+How does {name} pack for a trip? | A week early with a list | The night before | An hour before | They forget the bag
+Pick {name}'s karaoke song style. | Big ballad | Rap verse | Old classic | They'd never do karaoke
+What does {name} do when a movie is boring? | Sticks it out | Goes on their phone | Falls asleep | Talks through it
+{name}'s phone battery right now is probably... | Full | About half | Red and dying | Plugged in
+How would {name} spend a snow day? | Out in the snow | Under a blanket | Gaming | Still working somehow
+Which zombie movie character is {name}? | The leader | The one who knows a guy | The first to go | The one who was bitten and hid it
+{name}'s texting style? | Full sentences | all lowercase no punctuation | Just emojis | Voice messages
+What's {name}'s comfort food? | Pasta | Chips | Chocolate | Toast
+{name} is given a mystery button. They... | Press it straight away | Ask what it does | Make someone else press it | Walk away
+How messy is {name}'s room right now? | Spotless | A bit lived in | Floordrobe | Don't ask
+What would {name} do in a quiet library? | Actually read | Fall asleep | Whisper the whole time | Knock something over
+{name} gets to rename themselves. They pick... | Something cool | Something silly | A food | They'd keep their name
+What's {name}'s ideal job? | Boss of something | Something creative | Outside all day | Paid to play games
+{name} sees a long queue. They... | Join it | Find another way | Ask what it's for, then join | Leave instantly
+How does {name} watch a series? | One a week | A few a night | The whole thing in one go | Starts it and never finishes
+{name} has to sing in public. They... | Go all in | Mumble through it | Make it a joke | Fake an emergency
+
+[split]
+Would you rather be able to talk to animals or speak every language? | Talk to animals | Every language
+Pineapple on pizza? | Yes | No way
+Early bird or night owl? | Early bird | Night owl
+Beach or mountains? | Beach | Mountains
+Would you rather never use social media again or never watch TV again? | No social media | No TV
+Cats or dogs? | Cats | Dogs
+Would you rather know the future or change the past? | Know the future | Change the past
+Sweet or salty snacks? | Sweet | Salty
+Is a hot dog a sandwich? | Yes | No
+Would you rather be famous or rich? | Famous | Rich
+Window seat or aisle seat? | Window | Aisle
+Would you rather always be 10 minutes late or 20 minutes early? | 10 late | 20 early
+Shower in the morning or at night? | Morning | Night
+Would you rather fight one horse-sized duck or a hundred duck-sized horses? | One big duck | 100 tiny horses
+Books or movies? | Books | Movies
+Would you rather have no internet or no aircon for a summer? | No internet | No aircon
+Tea or coffee? | Tea | Coffee
+Would you rather live in the city or the country? | City | Country
+Socks with sandals: ever acceptable? | Yes | Never
+Would you rather explore space or the deep ocean? | Space | Deep ocean
+Toilet paper: over or under? | Over | Under
+Would you rather be able to fly or be invisible? | Fly | Invisible
+Text or call? | Text | Call
+Would you rather have a rewind button or a pause button for your life? | Rewind | Pause
+Is cereal soup? | Yes | No
+Would you rather eat only pizza or only burgers for a year? | Only pizza | Only burgers
+Summer or winter? | Summer | Winter
+Would you rather have a personal chef or a personal driver? | Chef | Driver
+Do you eat the crusts? | Always | Never
+Would you rather be the funniest or the smartest in the room? | Funniest | Smartest
+Board games or video games? | Board games | Video games
+Would you rather never sleep again or never eat again? | Never sleep | Never eat
+Plan the holiday or wing it? | Plan it | Wing it
+Would you rather go back to school or never retire? | Back to school | Never retire
+Ketchup or mayo on chips? | Ketchup | Mayo
+Would you rather have a dragon or be a dragon? | Have one | Be one
+Ghosts: real or not? | Real | Not real
+Would you rather lose your sense of taste or your sense of smell? | Taste | Smell
+Do you make your bed every morning? | Yes | No
+Would you rather speed up time or slow it down? | Speed up | Slow down
+Popcorn at the movies: salty or sweet? | Salty | Sweet
+Would you rather have unlimited flights or unlimited food? | Flights | Food
+Do you read the last page of a book first? | Yes | Never
+Would you rather time travel 100 years back or 100 years forward? | Back | Forward
+Aliens: out there or not? | Out there | Not

@@ -1,0 +1,19 @@
+/* Read the Room voice booth. Same matte look as the games (shared/site.css tokens). */
+.booth { max-width: 860px; padding: 28px 16px 80px; }
+.booth-head h1 { margin: 4px 0 8px; font-family: var(--display); }
+.booth-head p { color: var(--text-2); line-height: 1.5; }
+.booth-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 14px 0; }
+.booth-note { padding: 10px 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--red); }
+.group { margin: 26px 0 8px; font: 700 1rem var(--display); letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.group-ctx { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+.line { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center; padding: 14px 16px; margin-bottom: 8px;
+  background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); }
+.line.here { border-color: var(--accent); }
+.line.done { border-left: 4px solid var(--good); }
+.line.has-file { border-left: 4px solid var(--info); }
+.line .say { font-size: 1.1rem; line-height: 1.45; }
+.line .id { grid-column: 1; color: var(--muted); font-size: .8rem; font-family: ui-monospace, monospace; }
+.line .btns { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+.line.rec { border-color: var(--red); }
+.line.rec .rec-btn { background: var(--red); color: #fff; }
+@media (max-width: 560px) { .line { grid-template-columns: 1fr; } .line .btns { grid-row: auto; grid-column: 1; } }
