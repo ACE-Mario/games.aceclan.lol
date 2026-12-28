@@ -167,7 +167,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `voice/howto.json` (12-part spoken How to play), `voice/voice.js` on `shared/voicelines.js` (silent if not recorded). `readroom.py` (KitGame)
 - `forgery/`: ACE Forgery, drawing + bluffing (own design, Game Kit): every artist is told a secret title, the forger(s) only the theme;
   everyone draws on their own phone, the forger's peek (halfway, sees one artist's drawing so far), gallery vote for the forger + a star,
-  unmask, then each forger picks the real title from 6 of the theme. A seatless watcher = the TV gallery wall (never sent the title).
+  unmask, then each forger picks the real title from 6 of the theme. No TV needed: the gallery shows on every player's screen from the vote on, tap a drawing = full-size view (`zoom`, on body, closes on a new phase); players only see a hung count while drawing. A seatless watcher = optional shared TV gallery wall (never sent the title).
   `game.json` (options, rules), `forgery.js` page (one kept canvas easel, drafts every 3 s, auto-hang at time-up; strokes drawn by
   `../relay/pad.js`), `prompts.txt` (`Theme | title; ...`, 6+ drawable titles each), `voice/lines.json` host lines + `voice/howto.json` spoken how-to (Voice Booth format)
   (plays `voice/<id>.ogg` when recorded, silent otherwise; "Host voice" toggle, localStorage `ace-forgery-voice`). `forgery.py` (KitGame;

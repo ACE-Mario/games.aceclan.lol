@@ -3,8 +3,12 @@
 // The server (server/games/forgery.py) deals the theme and title, picks the forger, runs the clocks and scores.
 // This page draws what it sends: render() runs on every update and returns the whole view for that moment.
 //
-// Each player's phone is their easel. A TV or laptop that joins without a seat (a watcher) is the gallery wall:
-// it sees the theme, who's finished, the gallery, the unmasking and the scores, but never the title until the reveal.
+// Each player's phone is their easel. No TV is needed: when the drawing ends, the whole gallery goes up on every
+// player's own screen (vote, unmasking, reveal), and any drawing can be tapped to see it full size. A TV or laptop
+// that joins without a seat (a watcher) is an optional shared gallery wall: it sees the theme, how many pictures are
+// hung, the gallery, the unmasking and the scores, but never the title until the reveal.
+// Nobody sees anyone else's drawing WHILE drawing (that would hand the forger the title); the forger's halfway peek
+// is the only exception, by design.
 //
 // Drawings use the same stroke format and renderer as ACE Relay (../relay/pad.js, window.AcePad):
 //   a stroke = { c: "#rrggbb", w: width, p: [x, y, x, y, ...] } on a 1000 x 750 sheet.
@@ -214,6 +218,33 @@
     }
   }, 500);
 
+  // ==================================================================================================================
+  // Full-size view: tap any framed drawing to see it big (the gallery is small on a phone, and "look closely" is the
+  // whole game when there's no shared TV). It lives on <body>, outside the board kit.js rebuilds, so updates from
+  // other players don't close it; it closes itself when the game moves to a new moment (see render()).
+  // ==================================================================================================================
+  const zoom = (() => {
+    let box = null;
+    function close() {
+      if (box) box.remove();
+      box = null;
+      document.removeEventListener("keydown", onKey);
+    }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    function open(strokes, caption) {
+      close();
+      const h = AceKit.h;
+      box = h("div", { class: "fg-zoom", role: "dialog", "aria-label": caption, onclick: close },
+        h("figure", {},
+          h("div", { class: "fg-paper" }, h("img", { alt: caption, src: AcePad.picture(strokes, 1000) })),
+          h("figcaption", {}, caption, h("small", {}, "Tap anywhere to close"))));
+      document.body.appendChild(box);
+      document.addEventListener("keydown", onKey);
+    }
+    return { open, close };
+  })();
+  let zoomMoment = null;           // the moment the zoom was opened in; a new moment closes it
+
   // ---- Your vote in this round (picked on the page, sent with "Lock in") --------------------------------------
   // Kept outside render() so a redraw doesn't forget what you tapped. A new round starts with no picks.
   let pick = { key: null, suspect: null, star: null };
@@ -227,13 +258,18 @@
       const { h, pub } = ui;
       last = { s, ui, at: Date.now() };
       hostFor(s);
+      // A new phase or round closes any drawing that's open full size (it would cover the new buttons).
+      const moment = !s.started ? "lobby" : s.over ? "over" : `${s.round}:${s.phase}`;
+      if (moment !== zoomMoment) { zoomMoment = moment; zoom.close(); }
       const voiceBtn = h("button", { type: "button", class: "btn fg-voice", title: "The host's voice",
         onclick: e => { voice.toggle(); e.currentTarget.textContent = voice.on ? "Host voice: on" : "Host voice: off"; } },
       voice.on ? "Host voice: on" : "Host voice: off");
       if (!s.started) {
         easel.use(null, false);
         return h("div", { class: "fg-lobby" },
-          h("p", { class: "muted" }, "Take a seat (4 or more, or fill with bots). A TV can join without a seat to be the gallery wall."),
+          h("p", { class: "muted" }, "Take a seat (4 or more, or fill with bots). Everyone plays on their own screen, so it works over Discord "
+            + "with no TV: the gallery goes up on every screen at the vote. A shared TV can join without a seat as an "
+            + "extra gallery wall if you're in one room."),
           h("div", { class: "fg-actions" },
             h("button", { type: "button", class: "btn primary", onclick: () => voice.howTo() }, "Hear how to play"), voiceBtn));
       }
@@ -286,6 +322,8 @@
         h("figcaption", {}, me.peek.strokes.length ? `Peek: ${ui.name(me.peek.seat)}'s drawing so far` : `${ui.name(me.peek.seat)} hadn't drawn anything yet`))
       : null;
     const hung = s.myAnswer != null;
+    // How many are hung (a count only: nobody sees another drawing until the vote, apart from the forger's peek).
+    const count = s.answered.length, total = s.seats.length - s.out.length;
     return h("section", { class: "fg-draw" },
       h("div", { class: "fg-side" }, card, peek),
       h("div", { class: "fg-main" },
@@ -296,7 +334,8 @@
             easel.takeChangedSinceDone();
             ui.send("done", { strokes: easel.strokes });
           } }, hung ? "Hang it again" : "Hang it"),
-          hung ? h("span", { class: "fg-ok" }, "Hung on the wall. You can keep drawing and hang it again.") : null)));
+          hung ? h("span", { class: "fg-ok" }, "Hung on the wall. You can keep drawing and hang it again.") : null,
+          h("span", { class: "muted fg-count" }, `${count} of ${total} hung. The drawings go up when everyone's done or the clock runs out.`))));
   }
 
   // ---- One framed drawing ---------------------------------------------------------------------------------------
@@ -304,7 +343,10 @@
   function frame(ui, g, opts = {}) {
     const { h } = ui;
     return h("figure", { class: "fg-frame " + (opts.cls || "") },
-      h("div", { class: "fg-paper" }, h("img", { alt: "Drawing by " + ui.name(g.seat), src: AcePad.picture(g.strokes, opts.size || 360) })),
+      // The paper is a button: tap it to see the drawing full size.
+      h("button", { type: "button", class: "fg-paper", title: "See it full size",
+        onclick: () => zoom.open(g.strokes, "Drawing by " + ui.name(g.seat)) },
+      h("img", { alt: "Drawing by " + ui.name(g.seat), src: AcePad.picture(g.strokes, opts.size || 360) })),
       h("figcaption", {}, h("b", {}, ui.name(g.seat)), opts.tags || null),
       opts.children || null);
   }
@@ -344,7 +386,7 @@
     return h("section", { class: "fg-vote" },
       h("p", { class: "fg-hint" }, ui.watching
         ? "Everyone's looking for the forger."
-        : "Tap Forger? on the one you suspect, and ★ your favourite. Then lock it in."),
+        : "Tap a drawing to see it full size. Tap Forger? on the one you suspect, and ★ your favourite. Then lock it in."),
       wall,
       ui.watching ? null : h("div", { class: "fg-actions" }, lock,
         voted ? h("span", { class: "fg-ok" }, "Vote in. You can change it until the clock runs out.") : null));

@@ -59,7 +59,7 @@
   background: #2b2620; border-radius: var(--r-sm); box-shadow: var(--shadow-2);
   border: 2px solid transparent; transition: border-color var(--dur-1) var(--ease);
 }
-.fg-paper { background: #fff; padding: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.fg-paper { display: block; width: 100%; box-sizing: border-box; border: 0; color: inherit; font: inherit; cursor: zoom-in; background: #fff; padding: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 .fg-paper img { display: block; width: 100%; aspect-ratio: 4 / 3; }
 .fg-frame figcaption {
   align-self: center; display: flex; gap: 8px; align-items: baseline; padding: 3px 10px;
@@ -79,6 +79,18 @@
   background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
 }
 .fg-pick.star { min-width: 44px; font-size: 1.1rem; }
+
+/* ---- Full-size view (tap a drawing) ---- */
+.fg-zoom {
+  position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 16px;
+  background: rgba(10, 9, 8, .86); cursor: zoom-out;
+}
+.fg-zoom figure { margin: 0; box-sizing: border-box; width: min(100%, calc((100vh - 90px) * 4 / 3)); display: flex; flex-direction: column; gap: 10px; }
+.fg-zoom .fg-paper { cursor: zoom-out; border: 10px solid #2b2620; }
+.fg-zoom .fg-paper img { width: 100%; height: auto; }
+.fg-zoom figcaption { display: flex; justify-content: space-between; gap: 12px; color: #fff; font-weight: 700; }
+.fg-zoom figcaption small { color: #b9b1a3; font-weight: 400; }
+.fg-count { font-size: .85rem; }
 
 /* ---- Unmasking, guessing, reveal ---- */
 .fg-unmasked { display: flex; flex-direction: column; gap: 12px; }
