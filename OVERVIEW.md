@@ -355,6 +355,6 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - Game ids never change (server types, `hidden.json`, Jerry, rejoin links depend on them). Moving a folder means
   updating `shared/paths.js` (server finds it by itself).
 - Pages in a category folder link `../../shared/...`.
-- Spectating (Watch buttons): a game opts in with `spectate = True`; hidden games can't be watched.
+- Spectating (Watch buttons): a game opts in with `spectate = True`; hidden games can't be watched. Spectators make no moves, except Game Kit `@move(watchers=True)` ones (sent to their page as `watcherMoves`; room.js and `room_action` let those through). Test: `server/playtest/watch_cheer_browsers.js`.
 - Never send Discord messages (DMs, posts, test pings) from Jerry or bots without asking.
 - ACE is a friends' joke clan: no competitive/recruiting features here.

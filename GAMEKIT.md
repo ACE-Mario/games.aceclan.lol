@@ -105,7 +105,7 @@ This is the part games used to get wrong, so the kit makes the safe way the easy
 
 - `turn=True`: only the player whose turn it is.
 - `phase="guess"` (or a list): only in that phase.
-- `watchers=True`: people without a seat can do it too (`seat` is `None`), e.g. an audience vote.
+- `watchers=True`: people without a seat can do it too (`seat` is `None`), e.g. an audience vote. That includes spectators who came in through a Watch link (`?watch=1`): `server.py` asks `watcher_move(action)` before turning them away.
 
 Return `None` when the move worked, or a message (`"Roll at least once first."`) to refuse it; the player sees
 the message. Bots go through the same checks, so a bot can never cheat.

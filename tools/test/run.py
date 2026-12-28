@@ -105,6 +105,8 @@ TESTS = [
          "every daily game screen at desktop + phone size with mocked Riot data", needs="server", timeout=900),
     Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
+    Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
+         "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),

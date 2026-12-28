@@ -330,6 +330,8 @@ def broadcast(room):
                     log_error(f"room {room.code} spectator view error", e)
                     continue
         payload = {**shared, **view, "you": pid, "isHost": room.is_host(pid), "spectating": bool(p.get("spectator"))}
+        if p.get("spectator") and hasattr(room.game, "watcher_moves"):
+            payload["watcherMoves"] = room.game.watcher_moves()     # audience moves room.js lets a spectator send
         for sid in list(p["sids"]):
             if bridge.is_ext(sid):                       # a Roblox / Minecraft player: their server polls for it
                 bridge.deliver(sid, payload)
@@ -692,7 +694,13 @@ def room_action(room, pid, data):
             return "This game has nothing extra for watchers."
         return ask(room, pid, data)                      # a dict answers with data, a string is an error
     if room.players[pid].get("spectator") and data.get("type") != "rename":
-        return SPECTATOR_NOTE                            # spectators watch: no moves, votes, seats or leader tools
+        # Spectators watch: no moves, votes, seats or leader tools. The one exception is a move the game marks as
+        # open to watchers (Game Kit @move(watchers=True), e.g. Ink Brawl's Cheer): someone who came in through a
+        # Watch link is exactly who those moves are for.
+        open_to_watchers = getattr(room.game, "watcher_move", None)
+        if open_to_watchers and open_to_watchers(str(data.get("type", ""))):
+            return room.game.handle(room, pid, str(data.get("type", "")), data)
+        return SPECTATOR_NOTE
     target = room.players.get(str(data.get("player", "")))
     if data.get("type") == "admin_kick":
         return kick(room, pid, str(data.get("player", "")))
