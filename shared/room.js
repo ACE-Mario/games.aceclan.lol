@@ -69,9 +69,25 @@ window.AceRoom = (() => {
   // its <summary>) or any element a game draws itself, like Kangaroo Court's lobby steps (button goes at the top).
   // Safe to call again and again: a box that already has one is left alone. Games call it as AceRoom.listen(game, el).
   const hasListen = box => !!box.querySelector(".listen") ||
-    !!(box.previousElementSibling && box.previousElementSibling.classList.contains("listen-bar"));
+    !!(box.previousElementSibling && box.previousElementSibling.classList.contains("listen-bar") &&
+       box.previousElementSibling.querySelector(".listen"));
+  // Where the How to play buttons (Listen, and Watch video) go: the <h2> of a <details class="rules"> box's
+  // <summary>, or a "listen-bar" row at the top of a game's own steps (just above a bare <ol>/<ul>). The bar is made
+  // the first time and found again after, so both buttons share it.
+  function howtoSpot(box) {
+    const summary = box.tagName === "DETAILS" && box.querySelector("summary");
+    if (summary) return summary.querySelector("h2") || summary;
+    const bare = /^[OU]L$/.test(box.tagName);
+    const near = bare ? box.previousElementSibling : box.firstElementChild;
+    if (near && near.classList.contains("listen-bar")) return near;
+    const bar = el("div", "listen-bar");
+    if (bare) box.before(bar);
+    else box.prepend(bar);
+    return bar;
+  }
   function listen(game, box) {
     if (!box || !game) return;
+    watchButton(game, box);
     voice().then(async V => {
       if (!V) return;
       const list = await V.lines(game, "howto");
@@ -88,21 +104,37 @@ window.AceRoom = (() => {
         if (box.tagName === "DETAILS") box.open = true;
         playHowto(game);
       });
-      const summary = box.tagName === "DETAILS" && box.querySelector("summary");
-      if (summary) {
-        (summary.querySelector("h2") || summary).appendChild(b);
-        summary.after(now);
-      } else {
-        const bar = el("div", "listen-bar");
-        bar.append(b, now);
-        if (/^[OU]L$/.test(box.tagName)) box.before(bar);   // a bare <ol> of steps: the bar goes just above it
-        else box.prepend(bar);
-      }
+      const spot = howtoSpot(box);
+      spot.appendChild(b);
+      if (spot.classList.contains("listen-bar")) spot.appendChild(now);   // the line being read sits beside it
+      else box.querySelector("summary").after(now);                        // ...or under the box's title
       howto.ui.push({ b, now, game });
       paintHowto();
     });
   }
   const listenButton = (cfg, box) => listen(cfg.game, box);
+
+  // ---- "Watch video" -------------------------------------------------------------------------------------------
+  // The narrated How to play video, when the games server has one for this game (shared/howto-video.js, streamed from
+  // the host's PC by server/howto_videos.py). Loaded on first use like voicelines.js; no video = no button.
+  let videoLoad = null;
+  function howtoVideo() {
+    if (window.AceHowtoVideo) return Promise.resolve(window.AceHowtoVideo);
+    if (!videoLoad) videoLoad = new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = new URL("howto-video.js?v=20261228", ROOM_SRC).href;
+      s.onload = () => resolve(window.AceHowtoVideo || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return videoLoad;
+  }
+  function watchButton(game, box) {
+    howtoVideo().then(async HV => {
+      if (!HV || !box.isConnected || !(await HV.videos())[game] || !box.isConnected) return;
+      HV.button(game, howtoSpot(box));
+    });
+  }
 
   // Reads a game's How to play out loud from line `from` (0 = the start), through the same shared state as the Listen
   // buttons, so they show "■ Stop" and the line. Kangaroo Court's animated demo uses this for Play and its chapter

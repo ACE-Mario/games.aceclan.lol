@@ -27,6 +27,7 @@
   <section class="start-hero">
     <h1>Ace Agents</h1>
     <p class="muted">Two teams, 25 words, one bomb. Spymasters give one-word clues to steer their team to the right cards.</p>
+    <p id="howtoSpot" class="howto-spot"></p>
   </section>
   <div class="start-grid">
     <form id="onlineForm" class="box mode" autocomplete="off">
@@ -264,6 +265,13 @@
 <script src="local.js?v=20261129"></script>
 <script src="online.js?v=20261224p"></script>
 <script src="main.js?v=20261211a"></script>
+<script src="../../shared/howto-video.js?v=20261228"></script>
+<script>
+  // "Watch video" on the How to play box, when the games server has this game's narrated video (none = no button).
+  // Two places: under the title on the start screen, and on the How to play box beside the board.
+  AceHowtoVideo.button("agents", document.getElementById("howtoSpot"));
+  AceHowtoVideo.button("agents", document.querySelector(".rules summary h2"));
+</script>
 <script src="../../shared/hostlines.js?v=20261227h"></script>
 <script src="../../shared/scene.js?v=20261227h" data-set="bureau"></script>
 </body>

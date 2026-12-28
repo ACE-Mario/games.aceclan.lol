@@ -43,6 +43,7 @@ mimetypes.add_type("text/javascript", ".mjs")
 import admin
 import bridge
 import cinema
+import howto_videos
 import cinema_bingo
 import discord_auth
 import error_report
@@ -128,6 +129,7 @@ dub_admin(app, log)                # Dub Off clip library for Jerry (/api/dub/ad
 admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE host's control panel (/api/admin/...)
 voicebooth.register(app, log)      # games.aceclan.lol/voicebooth: the host records the games' voice lines (/api/voicebooth/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
+howto_videos.register(app, log)    # each game's narrated How to play video, from G:\AceClan\Downloads (/api/howto/...)
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
