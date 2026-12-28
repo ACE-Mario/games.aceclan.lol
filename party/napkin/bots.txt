@@ -75,3 +75,30 @@ Can my dog use it?
 How many have you sold?
 Is that drawing to scale?
 What's it made of?
+[problem]
+# Problems bots "write" at the start of a round (so they don't use up the backups in problems.txt).
+The bread always goes mouldy one slice before you finish it.
+Your pen runs out the moment you need to sign something.
+Wet socks after stepping in a puddle you didn't see.
+You can never remember if you locked the front door.
+The last bit of shampoo will not come out of the bottle.
+Your umbrella turns inside out in the slightest wind.
+Pizza gets cold before the second slice.
+You stub your toe on the same table leg every night.
+The remote control is always somewhere in the couch.
+Your tea is either too hot or suddenly stone cold.
+Ants find any crumb within ten seconds.
+You wake up with your arm completely asleep.
+Your car is an oven after sitting in the sun.
+Mosquitoes find you, and only you, at every barbecue.
+The vacuum cord is always one metre too short.
+Your phone screen cracks if you look at it wrong.
+You can't open a jar no matter how hard you try.
+The wifi dies in exactly one corner of the house.
+Your sunglasses are always on your head while you look for them.
+Spaghetti sauce splashes onto your white shirt.
+You never have the right change for parking.
+Snoring that can be heard through two walls.
+The cereal goes soggy before you're halfway through.
+Your shoelaces come undone every ten steps.
+Leftovers vanish from the fridge before you get to them.

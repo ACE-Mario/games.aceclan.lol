@@ -151,12 +151,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   `court.py` (bots for every role use the powers too, watchers vote as jury and throw paper balls).
   Animated How to play in the lobby: `demo.js` (player: poster, chapter buttons, captions, the 2D pop-ups, and the script, one scene per `voice/howto.json` line with cue times in that recording's seconds) + `demo3d.js` (the real courtroom and people as a puppet show with a scripted camera, loaded on first Play). It follows the spoken lines through the `acevoice:line` event (audio currentTime = scene clock), so Listen and the demo's Play (both `AceRoom.playHowto`) play it in sync; voice off = own clock. Re-recorded lines: re-time `cues`/`subs` from the new .ogg (`node server/playtest/court_demo.js` checks captions match howto.json and screenshots every scene). court.js keeps one demo element across lobby redraws.
   Browser test: `node server/playtest/court_browsers.js [--cases 6 --minutes 32]` (2 browsers + 4 bots, local server on 5050). Bomb Squad's `bomb3d.js` and Kaboom's `table3d.js` import court `bake.js`, `textures.js`, `people.js`: keep those exports stable
-- `napkin/`: Back of the Napkin, invention pitch game (Game Kit, rounds of: pick 1 of 3 problems from `problems.txt`, sketch an
+- `napkin/`: Back of the Napkin, invention pitch game (Game Kit, rounds of: everyone writes 2 problems (`write` move),
+  then picks 1 of 3: 2 written by two OTHER players (random circle in `end_write`) + 1 backup from `problems.txt`, sketch an
   invention on a napkin (Relay's `../relay/pad.js`; strokes as `relay` live messages, `mine` move restores the draft), name +
   slogan + 3 selling points, pitch it out loud one by one while others ask questions / react, sealed offers from a $1M budget
   per round, deals reveal: inventors score what they raised, top raiser goes to market = backers get half their stake back;
   end screen gallery of every napkin). `napkin.js` page, `host.js` host voice (plays `voice/<id>.ogg` from `voice/lines.json`
-  when recorded, silent otherwise; lobby "Hear how to play"), `bots.txt` bot names/slogans/questions. `napkin.py`. Browser
+  when recorded, silent otherwise; lobby "Hear how to play"), `bots.txt` bot names/slogans/questions + `[problem]` list bots write. `napkin.py`. Browser
   test: `node server/playtest/napkin_browsers.js [w h]` (3 browsers + 1 bot, local server on 5050)
 - `readroom/`: Read the Room, guess-your-friends game made with the Game Kit (`game.json`, page `readroom.js` on `shared/kit.js`):
   rounds take turns The Crowd (pick the answer most of the room picks; "most likely" voting is Yearbook's, not here),

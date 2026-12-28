@@ -2,7 +2,9 @@
 
 An invention pitch party game. Each round:
 
-  pick     everyone is dealt three everyday problems (problems.txt) and keeps one          (everyone at once)
+  write    everyone writes two everyday problems that need fixing                          (everyone at once)
+  pick     everyone is dealt three problems and keeps one: two written by OTHER players (never your own, from two
+           different people) and one backup from problems.txt, in case neither grabs you  (everyone at once)
   draw     everyone sketches an invention that fixes it on a "napkin" (a drawing pad), names it, writes a
            slogan and up to three selling points                                            (everyone at once)
   pitch    one inventor at a time: their napkin goes up on the big screen and they sell it OUT LOUD (voice
@@ -20,7 +22,7 @@ drawing. Like ACE Relay, the pad sends small "live" messages (relay() below) tha
 draft; nobody sees a napkin until its pitch. After a reload the page asks for its draft back with the "mine"
 move, which answers with data and changes nothing.
 
-Files: problems.txt (the problems, one per line) and bots.txt (words bots use for names, slogans, selling
+Files: problems.txt (the backup problems, one per line; they also stand in for anyone who didn't write theirs) and bots.txt (words bots use for names, slogans, selling
 points and investor questions) sit next to the page and can be edited while the server runs.
 """
 import random
@@ -32,6 +34,9 @@ from .kit import KitGame, move, shuffled
 
 BUDGET = 1000                 # each investor's money per round, in $1000s ($1M)
 STEP = 50                     # offers are in steps of $50k
+WRITE_SECONDS = 60            # time to write your two problems
+WRITE_EACH = 2                # problems each player writes (and is dealt from other players) per round
+PROBLEM_MAX = 90              # longest problem, in characters
 PICK_SECONDS = 30             # time to choose a problem
 INVEST_SECONDS = 25           # time to make an offer after each pitch
 DEALS_SECONDS = 14            # how long the deals stay up before the next round
@@ -75,21 +80,69 @@ class BackOfTheNapkin(KitGame):
         self.new_round(room, s)
 
     def new_round(self, room, s):
-        """Deal three problems each and wipe last round's napkins, wallets and offers."""
+        """Wipe last round's napkins, wallets and offers, then everyone writes two problems."""
         n = len(s["seats"])
-        bank = [p for p in self.problems() if p not in s["used"]]
-        if len(bank) < n * 3:                   # a long game ran the file dry: start again from the whole list
-            s["used"], bank = [], self.problems()
-        bank = shuffled(bank)
         s["ink"] = [[] for _ in range(n)]       # everyone's napkin strokes (drafts until the pitch)
         s["pitch"] = [None] * n                 # name / slogan / selling points, once handed in
         s["offers"] = [{} for _ in range(n)]    # offers[inventor][investor seat] = $k (sealed until the deals)
         for seat in range(n):
-            deal = bank[seat * 3: seat * 3 + 3]
-            s["used"] += deal
-            s["hidden"][seat] = {"deal": deal, "problem": None, "wallet": BUDGET, "offers": {}}
+            s["hidden"][seat] = {"deal": [], "from": [], "problem": None, "by": None, "wallet": BUDGET, "offers": {}}
         s["pub"].update(stage=None, deals=None, pitched=[], order=[])
-        self.say(s, f"Round {s['round']}: everyone picks a problem to fix.")
+        self.say(s, f"Round {s['round']}: everyone writes {WRITE_EACH} problems that need fixing.")
+        self.phase(s, "write", seconds=WRITE_SECONDS, everyone=True)
+
+    # ==========================================================================================================
+    # Write two problems
+    # ==========================================================================================================
+    @move("write", phase="write")
+    def write(self, room, s, seat, data):
+        """Hand in your problems: {"problems": [two lines]}. You can hand in again (to fix a typo) until time's up."""
+        raw = data.get("problems") if isinstance(data.get("problems"), list) else []
+        mine = []
+        for v in raw[:WRITE_EACH]:
+            t = self.text({"v": v}, "v", PROBLEM_MAX)
+            if t and t.lower() not in (m.lower() for m in mine):
+                mine.append(t)
+        if len(mine) < WRITE_EACH:
+            return f"Write {WRITE_EACH} different problems."
+        return self.answer(s, seat, mine)
+
+    def end_write(self, room, s):
+        """Deal each player two problems written by two other players, plus one backup from problems.txt.
+
+        Seats go round in a random circle: you get the first problem of the writer one along from you and the second
+        problem of the writer two along. With 3+ players those are always two different people and never you, and
+        every written problem is dealt exactly once. Anyone who didn't write theirs is covered by problems.txt."""
+        seats = list(range(len(s["seats"])))
+        written = self.answers(s)
+        bank = [p for p in self.problems() if p not in s["used"]]
+        if len(bank) < len(seats) * 3:          # a long game ran the file dry: start again from the whole list
+            s["used"], bank = [], self.problems()
+        bank = shuffled(bank)
+
+        def backup():
+            p = bank.pop()
+            s["used"].append(p)
+            return p
+
+        circle = shuffled(seats)
+        for pos, seat in enumerate(circle):
+            me = s["hidden"][seat]
+            deal, by = [], []
+            for k in range(WRITE_EACH):
+                writer = circle[(pos + 1 + k) % len(circle)]
+                theirs = written.get(writer)
+                text = theirs[k] if isinstance(theirs, list) and k < len(theirs) else None
+                if text and writer != seat and text not in deal:
+                    deal.append(text)
+                    by.append(writer)
+                else:                           # they didn't write in time: a problem from the file instead
+                    deal.append(backup())
+                    by.append(None)
+            deal.append(backup())               # the backup option, always from the file
+            by.append(None)
+            me["deal"], me["from"] = deal, by
+        self.say(s, "The problems are in. Everyone picks one to fix.")
         self.phase(s, "pick", seconds=PICK_SECONDS, everyone=True)
 
     # ==========================================================================================================
@@ -100,14 +153,15 @@ class BackOfTheNapkin(KitGame):
         i = self.num(data, "value", 0, 2)
         if i is None or i >= len(s["hidden"][seat]["deal"]):
             return "Pick one of your three problems."
-        s["hidden"][seat]["problem"] = s["hidden"][seat]["deal"][i]
+        me = s["hidden"][seat]
+        me["problem"], me["by"] = me["deal"][i], me["from"][i]
         return self.answer(s, seat, i)
 
     def end_pick(self, room, s):
         for seat in range(len(s["seats"])):     # anyone who didn't choose gets the first one
             me = s["hidden"][seat]
             if not me["problem"] and me["deal"]:
-                me["problem"] = me["deal"][0]
+                me["problem"], me["by"] = me["deal"][0], me["from"][0]
         self.phase(s, "draw", seconds=int(self.option(s, "draw")), everyone=True)
 
     # ==========================================================================================================
@@ -158,7 +212,8 @@ class BackOfTheNapkin(KitGame):
     def invention(self, s, seat):
         """One invention as everyone may see it (once it's being pitched)."""
         p = s["pitch"][seat] or {}
-        return {"seat": seat, "round": s["round"], "problem": s["hidden"][seat]["problem"], "name": p.get("name", ""),
+        return {"seat": seat, "round": s["round"], "problem": s["hidden"][seat]["problem"],
+                "by": s["hidden"][seat].get("by"), "name": p.get("name", ""),
                 "slogan": p.get("slogan", ""), "points": p.get("points", []), "strokes": s["ink"][seat]}
 
     def next_pitch(self, room, s):
@@ -292,6 +347,8 @@ class BackOfTheNapkin(KitGame):
     # ==========================================================================================================
     def bot(self, room, s, seat):
         phase = s["phase"]
+        if phase == "write":
+            return "write", {"problems": self.bot_problems(s)}
         if phase == "pick":
             return "pick", {"value": random.randrange(len(s["hidden"][seat]["deal"]))}
         if phase == "draw":
@@ -305,6 +362,14 @@ class BackOfTheNapkin(KitGame):
         if phase == "invest":
             return "offer", {"value": self.bot_offer(s, seat)}
         return None
+
+    def bot_problems(self, s):
+        """Two problems for a bot to "write": from bots.txt's [problem] list (so they don't eat the backups), or
+        problems.txt if that list is empty. Avoids ones already handed in this round."""
+        pool = self.bot_words().get("problem") or self.problems()
+        taken = {p for v in self.answers(s).values() if isinstance(v, list) for p in v}
+        fresh = [p for p in pool if p not in taken and p not in s["used"]] or pool
+        return random.sample(fresh, min(WRITE_EACH, len(fresh)))
 
     def bot_offer(self, s, seat):
         """How much a bot puts in: a gut feeling about this one, nudged by the room's reactions, spread over the

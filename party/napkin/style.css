@@ -27,6 +27,12 @@
 .napkin-pick .kit-choice { min-height: 110px; justify-content: center; }
 .napkin-pick .kit-choice b { font: 600 1.1rem/1.35 var(--body); }
 
+/* ---- Writing the two problems ---- */
+.napkin-write { display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
+.napkin-write h2 { margin: 0; font-size: 1.6rem; }
+.napkin-write p { margin: 0; }
+.napkin-pick .kit-choice small { color: var(--muted); font-size: .8rem; }
+
 /* ---- Sketching: problem on top, napkin left, the pitch form right ---- */
 .napkin-draw { display: flex; flex-direction: column; gap: 12px; }
 .napkin-brief { padding: 14px 18px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }

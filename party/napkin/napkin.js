@@ -149,6 +149,37 @@
   });
 
   // ==================================================================================================================
+  // The problem-writing form (start of each round): two everyday problems for OTHER players to fix. Made once, like
+  // the pitch form, so typing survives updates. What's typed is also kept in this browser per room and round.
+  // ==================================================================================================================
+  const PROBLEM_MAX = 90;
+  const problemBoxes = [
+    h("input", { maxlength: PROBLEM_MAX, placeholder: "e.g. Your socks keep disappearing in the wash.", autocomplete: "off" }),
+    h("input", { maxlength: PROBLEM_MAX, placeholder: "e.g. Seagulls keep stealing your chips.", autocomplete: "off" }),
+  ];
+  const writeBtn = h("button", { type: "submit", class: "btn primary big" }, "Hand them in");
+  const writeForm = h("form", { class: "kit-field napkin-form napkin-write-form" },
+    problemBoxes.map((b, i) => h("label", {}, `Problem ${i + 1}`, b)), writeBtn);
+  writeForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const empty = problemBoxes.find(b => !b.value.trim());
+    if (empty) { empty.focus(); api && api.error("Write both problems first."); return; }
+    api.send("write", { problems: problemBoxes.map(b => b.value) });
+  });
+  let writeKey = "";
+  const writeStore = () => "napkin-write:" + (new URLSearchParams(location.search).get("room") || "") + ":" + writeKey;
+  writeForm.addEventListener("input", () => {
+    try { localStorage.setItem(writeStore(), JSON.stringify(problemBoxes.map(b => b.value))); } catch { /* private mode */ }
+  });
+  // A new writing phase: empty boxes, then whatever this browser kept (a reload) or what the server already has.
+  function enterWrite(s) {
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(writeStore()) || "null"); } catch { /* nothing kept */ }
+    const sent = Array.isArray(s.myAnswer) ? s.myAnswer : null;
+    problemBoxes.forEach((b, i) => { b.value = (sent && sent[i]) || (Array.isArray(kept) && kept[i]) || ""; });
+  }
+
+  // ==================================================================================================================
   // The pitch form: name, slogan, three selling points. Made once so typing survives updates.
   // It's wrapped in .kit-field because kit.js puts the cursor back into a ".kit-field input" after each redraw.
   // ==================================================================================================================
@@ -223,10 +254,12 @@
       if (s.over) {
         NapkinHost.say(Array.isArray(s.winner) && s.winner.length > 1 ? "winner_tie" : "winner", { now: true });
         NapkinHost.say("goodbye");
-      } else if (s.phase === "pick") {
+      } else if (s.phase === "write") {
         if (s.round === 1) { NapkinHost.say("welcome", { now: true }); NapkinHost.say("explain_short"); }
         else NapkinHost.say("round_next", { now: true });
-        NapkinHost.say("pick");
+        NapkinHost.say("write");
+      } else if (s.phase === "pick") {
+        NapkinHost.say("pick", { now: true });
       } else if (s.phase === "draw") NapkinHost.say("draw_start", { now: true });
       else if (s.phase === "pitch") {
         if (was === "draw" && s.answered && s.answered.length >= s.seats.length) NapkinHost.say("draws_in", { now: true });
@@ -247,6 +280,7 @@
     // Clock cues ("thirty seconds left" ...): each once per phase.
     const once = (name, cond) => { if (cond && !warned.has(name)) { warned.add(name); NapkinHost.say(name); } };
     if (left != null && s.clock) {
+      if (s.phase === "write") once("write_10", left <= 10 && left > 3);
       if (s.phase === "draw") {
         once("draw_half", left < s.clock / 2 && left > 40);
         once("draw_30", left <= 30 && left > 12);
@@ -295,14 +329,32 @@
       h("details", {}, h("summary", {}, "Read how to play"), script));
   }
 
+  function writeView(s, ui) {
+    if (ui.watching) return h("div", { class: "napkin-wait" }, h("h2", {}, "The inventors are writing problems"),
+      h("p", { class: "muted" }, "Everyone writes two problems. They get handed out to the other players."), ui.clock(), ui.waiting());
+    const handed = Array.isArray(s.myAnswer);
+    writeBtn.textContent = handed ? "Hand in again (update them)" : "Hand them in";
+    return h("div", { class: "napkin-write" },
+      h("span", { class: "ace-eyebrow" }, `Round ${s.round} of ${ui.pub.rounds}`),
+      h("h2", {}, "Write two problems that need fixing"),
+      h("p", { class: "muted" }, "Everyday annoyances work best. Someone else will have to invent the fix, so make it fun to draw."),
+      ui.clock(),
+      writeForm,
+      handed ? h("p", { class: "napkin-ok" }, "Handed in! You can change them until the clock runs out.") : null,
+      ui.waiting());
+  }
+
   function pickView(s, ui) {
     const me = ui.me;
-    if (ui.watching || !me.deal) return h("div", { class: "napkin-wait" }, h("h2", {}, "The inventors are picking their problems"), ui.clock(), ui.waiting());
+    if (ui.watching || !me.deal || !me.deal.length) return h("div", { class: "napkin-wait" }, h("h2", {}, "The inventors are picking their problems"), ui.clock(), ui.waiting());
     return h("div", { class: "napkin-pick" },
       h("span", { class: "ace-eyebrow" }, `Round ${s.round} of ${ui.pub.rounds}`),
       h("h2", {}, "Pick a problem to fix"),
       ui.clock(),
-      ui.choices(me.deal.map((p, i) => ({ label: p, value: i, on: s.myAnswer === i })), "pick"),
+      ui.choices(me.deal.map((p, i) => {
+        const by = (me.from || [])[i];
+        return { label: p, value: i, on: s.myAnswer === i, sub: by != null ? `Written by ${ui.name(by)}` : "Backup problem" };
+      }), "pick"),
       s.myAnswer != null ? h("p", { class: "napkin-ok" }, "Good choice. You can still change your mind until the clock runs out.") : null,
       ui.waiting());
   }
@@ -336,7 +388,7 @@
         h("span", { class: "ace-eyebrow" }, `${ui.name(st.seat)}'s invention`),
         h("h2", {}, st.name),
         st.slogan ? h("p", { class: "napkin-slogan" }, "“" + st.slogan + "”") : null,
-        h("p", { class: "napkin-problem" }, h("small", {}, "The problem"), st.problem),
+        h("p", { class: "napkin-problem" }, h("small", {}, st.by != null ? `The problem, from ${ui.name(st.by)}` : "The problem"), st.problem),
         st.points.length ? h("ul", { class: "napkin-selling" }, st.points.map(p => h("li", {}, p))) : null));
   }
 
@@ -425,6 +477,10 @@
       if (!api) api = ui.api;
       canDraw = !!(s.started && !s.over && s.phase === "draw" && !ui.watching);
       if (!s.started) return lobby(s, ui);
+      if (s.phase === "write") {
+        const key = `${s.round}`;
+        if (key !== writeKey) { writeKey = key; enterWrite(s); }
+      }
       if (s.phase === "draw") {
         const key = `${s.round}`;
         if (key !== drawKey) { drawKey = key; enterDraw(s); }
@@ -432,6 +488,7 @@
       cues(s, ui);
       if (s.over) return overView(s, ui);
       switch (s.phase) {
+        case "write": return writeView(s, ui);
         case "pick": return pickView(s, ui);
         case "draw": return drawView(s, ui);
         case "pitch": return pitchView(s, ui);

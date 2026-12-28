@@ -1,7 +1,7 @@
 {
   "id": "napkin",
   "name": "Back of the Napkin",
-  "blurb": "Pick a silly problem, sketch the invention that fixes it on a napkin, then pitch it out loud while everyone else decides where to put their money.",
+  "blurb": "Write a silly problem, get someone else's, sketch the invention that fixes it on a napkin, then pitch it out loud while everyone else decides where to put their money.",
   "players": [3, 8],
   "bots": true,
   "bot_fill": 4,
@@ -11,6 +11,7 @@
     {"key": "pitch", "label": "Pitch length", "choices": [["60", "60 seconds"], ["90", "90 seconds"], ["40", "40 seconds"]]}
   ],
   "phases": {
+    "write": "Write problems",
     "pick": "Pick a problem",
     "draw": "Sketch your invention",
     "pitch": "Pitch time",
@@ -18,7 +19,7 @@
     "deals": "The deals"
   },
   "rules": [
-    "Everyone is dealt three everyday problems and keeps the one they'd most like to fix.",
+    "Everyone starts by writing <b>two everyday problems</b> that need fixing. Then you're dealt three: two written by other players (never your own) and one backup from the game. Keep the one you'd most like to fix.",
     "Sketch the invention that fixes it on your napkin, give it a name and a one-line slogan. You can add three <b>selling points</b> to help your pitch.",
     "Then the pitches: one inventor at a time shows their napkin and sells it <b>out loud</b> (in your call or across the room). Investors can send questions and react while they talk.",
     "After each pitch the investors make a <b>sealed offer</b> from their $1M budget for the round. Nobody sees anyone's offers until the deals at the end of the round.",

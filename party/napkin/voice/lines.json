@@ -6,7 +6,7 @@
  },
  {
   "id": "explain_2",
-  "text": "Here's how it works. Every round, you'll each be handed three everyday problems. Cold toast. Lost keys. A neighbour's dog that barks at five in the morning. Pick the one you think you can fix.",
+  "text": "Here's how it works. Every round starts with you writing two everyday problems. Cold toast. Lost keys. A neighbour's dog that barks at five in the morning. Then the problems get shuffled around, and you're handed two from the other players, plus one backup. Pick the one you think you can fix.",
   "context": "How to play, played in order when someone presses 'Hear how to play' in the lobby (one long explainer split into parts)"
  },
  {
@@ -51,7 +51,7 @@
  },
  {
   "id": "explain_short_1",
-  "text": "Quick refresher. Pick a problem, sketch a fix, sell it out loud, then spend your million on everyone else's ideas. Most money at the end wins.",
+  "text": "Quick refresher. Write two problems, pick one someone else wrote, sketch a fix, sell it out loud, then spend your million on everyone else's ideas. Most money at the end wins.",
   "context": "Short how-to-play reminder at the very start of a game (one is picked at random)"
  },
  {
@@ -82,42 +82,72 @@
  {
   "id": "pick_1",
   "text": "Your problems are on screen. Pick the one you think you can fix. Or the one you think is funniest. Both are valid business strategies.",
-  "context": "The pick-a-problem phase starts"
+  "context": "The pick-a-problem phase starts (each player has two problems written by other players and one backup)"
  },
  {
   "id": "pick_2",
-  "text": "Three problems each. Choose wisely. Your entire career as an inventor starts right here.",
-  "context": "The pick-a-problem phase starts"
+  "text": "Three problems each. Two from your fellow inventors, one backup from us. Choose wisely.",
+  "context": "The pick-a-problem phase starts (each player has two problems written by other players and one backup)"
  },
  {
   "id": "pick_3",
   "text": "Look at your three problems and pick the one that speaks to you. If none of them speak to you, pick the one that whispers.",
-  "context": "The pick-a-problem phase starts"
+  "context": "The pick-a-problem phase starts (each player has two problems written by other players and one backup)"
  },
  {
   "id": "pick_4",
   "text": "Time to choose a problem. Remember, every great invention started with someone being really annoyed about something.",
-  "context": "The pick-a-problem phase starts"
+  "context": "The pick-a-problem phase starts (each player has two problems written by other players and one backup)"
  },
  {
   "id": "round_next_1",
   "text": "New round, new problems, fresh million in your pocket. Last round's flops are forgotten. Mostly.",
-  "context": "A new round starts (round 2 or later), before picking problems"
+  "context": "A new round starts (round 2 or later), before writing problems"
  },
  {
   "id": "round_next_2",
   "text": "Round two. The investors have tasted blood. Bring something better.",
-  "context": "A new round starts (round 2 or later), before picking problems"
+  "context": "A new round starts (round 2 or later), before writing problems"
  },
  {
   "id": "round_next_3",
-  "text": "Back to the drawing board. Literally. Here come your next problems.",
-  "context": "A new round starts (round 2 or later), before picking problems"
+  "text": "Back to the drawing board. Literally. Time for some fresh problems.",
+  "context": "A new round starts (round 2 or later), before writing problems"
  },
  {
   "id": "round_next_4",
   "text": "Another round. Same napkins, new money. Let's go again.",
-  "context": "A new round starts (round 2 or later), before picking problems"
+  "context": "A new round starts (round 2 or later), before writing problems"
+ },
+ {
+  "id": "write_1",
+  "text": "Pens out. Write two problems that need fixing. Everyday stuff. The more annoying, the better. Someone else has to solve them, so be creative.",
+  "context": "The write-two-problems phase starts (start of every round)"
+ },
+ {
+  "id": "write_2",
+  "text": "First, the problems. Write down two things that drive you up the wall. Don't worry, you won't have to fix your own.",
+  "context": "The write-two-problems phase starts (start of every round)"
+ },
+ {
+  "id": "write_3",
+  "text": "Every great invention starts with a complaint. Give me two of your best.",
+  "context": "The write-two-problems phase starts (start of every round)"
+ },
+ {
+  "id": "write_4",
+  "text": "Time to write two problems. Keep them silly, keep them drawable, and remember, one of your friends is going to have to invent the answer.",
+  "context": "The write-two-problems phase starts (start of every round)"
+ },
+ {
+  "id": "write_10_1",
+  "text": "Ten seconds! Get those problems in.",
+  "context": "Ten seconds left to write problems"
+ },
+ {
+  "id": "write_10_2",
+  "text": "Ten seconds left. Any problem will do. You've definitely got at least two.",
+  "context": "Ten seconds left to write problems"
  },
  {
   "id": "draw_start_1",

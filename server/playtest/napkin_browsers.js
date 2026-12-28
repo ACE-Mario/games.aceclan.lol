@@ -1,5 +1,5 @@
 // Browser playthrough of Back of the Napkin (party/napkin): three real browsers (Ann, Bo, Cy) + one bot play a whole
-// one-round game the way people would: pick a problem, sketch with the mouse, name the invention, hand in, reload
+// one-round game the way people would: write two problems, pick one someone else wrote, sketch with the mouse, name the invention, hand in, reload
 // mid-sketch (the drawing must come back), pitch and press I'm done, ask questions, react, make sealed offers, then
 // check the deals and the end gallery. Fails on any page error, a missing step or a blank napkin.
 //
@@ -53,8 +53,31 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await shot(A, "00-lobby");
   await A.evaluate(() => document.getElementById("startGame").click());   // the lobby bar can sit off-screen
 
-  // ---- Pick a problem ----
-  for (const p of pages) check(await waitFor(p, "napkin-pick", 15000), `${p.nm} sees three problems`);
+  // ---- Write two problems each (Cy reloads half-way: the typed problems must come back) ----
+  const mine = {};
+  for (const p of pages) check(await waitFor(p, "napkin-write", 15000), `${p.nm} is asked to write two problems`);
+  for (const p of pages) {
+    mine[p.nm] = [`${p.nm}'s kettle whistles too quietly.`, `${p.nm}'s umbrella only works indoors.`];
+    await p.fill(".napkin-write input >> nth=0", mine[p.nm][0]);
+    await p.fill(".napkin-write input >> nth=1", mine[p.nm][1]);
+  }
+  await C.reload();
+  check(await waitFor(C, "napkin-write", 15000), "Cy is back in the writing phase after a reload");
+  check(await C.inputValue(".napkin-write input >> nth=1") === mine.Cy[1], "Cy's typed problems came back after the reload");
+  await shot(A, "00-write");
+  for (const p of pages) await p.click(".napkin-write button[type=submit]");
+
+  // ---- Pick a problem: two written by OTHER players (two different people) + one backup ----
+  for (const p of pages) check(await waitFor(p, "napkin-pick", 30000), `${p.nm} sees three problems`);
+  const everyone = Object.values(mine).flat();
+  for (const p of pages) {
+    const cards = await p.$$eval(".napkin-pick .kit-choice", bs => bs.map(b => ({ text: b.querySelector("b").innerText, sub: (b.querySelector("small") || {}).innerText || "" })));
+    const fromPlayers = cards.filter(c => /^Written by/.test(c.sub));
+    check(cards.length === 3 && /Backup/.test(cards[2].sub), `${p.nm} has 3 problems, the last a backup (${cards.map(c => c.sub)})`);
+    check(!cards.some(c => mine[p.nm].includes(c.text)), `${p.nm} never gets their own problem`);
+    check(new Set(fromPlayers.map(c => c.sub)).size === fromPlayers.length, `${p.nm}'s two player problems come from two different people`);
+    check(fromPlayers.length === 2, `${p.nm} has two problems written by other players`);
+  }
   await shot(A, "01-pick");
   for (const [i, p] of pages.entries()) await p.click(`.napkin-pick .kit-choice >> nth=${i % 3}`);
 
