@@ -273,7 +273,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Hallway (door per room) | `hallway.js` | |
 | Arcade (cabinet per party game) | `arcade.js` | |
 | Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |
-| History Hall (month by month) | `history.js` | `server/history_hall.py` |
+| History Hall (month by month; bottom bar Newer/Older/Months/Follow, ribbon hover, LP per month) | `history.js` | `server/history_hall.py` (test: `server/playtest/history_hall_check.py`, fake RIOT API `history_fake.py`) |
 | Casino (3D tables) | `casino.js` | casino tables |
 | Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
 | Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py`, `chessreview.py` (game reviews from browser Stockfish evals) |

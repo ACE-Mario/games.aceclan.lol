@@ -86,6 +86,8 @@ TESTS = [
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
     Test("court-cases", {"quick"}, py("party/court/tools/check_cases.py"), "Kangaroo Court cases.json shape + house rules"),
     Test("minecraft-rooms", {"quick"}, py("minecraft/rooms/check_all.py"), "hand-built Minecraft rooms use real 26.x blocks"),
+    Test("history-hall", {"quick"}, py("server/playtest/history_hall_check.py"),
+         "Hangout History Hall data from a fake RIOT API: every month, per-month LP + end rank, moments"),
     Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
     Test("senseless-signals", {"quick"}, node("party/senseless/signals/test_signals.mjs"), "every Senseless hand signal pose is sane"),
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
