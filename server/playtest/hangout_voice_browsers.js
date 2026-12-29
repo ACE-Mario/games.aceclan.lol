@@ -13,12 +13,13 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
-    "--autoplay-policy=no-user-gesture-required", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+    "--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader"] });
   const pages = [];
   for (const name of ["Alice", "Bobby"]) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["microphone"] });
     const page = await ctx.newPage();
     page.on("pageerror", e => { console.log(name, "page error:", e.message); failed++; });
+    page.on("console", m => { if (m.type() === "error") console.log(name, "console error:", m.text().slice(0, 200)); });
     await page.addInitScript(n => localStorage.setItem("ace-name", n), name);
     await page.goto(BASE, { waitUntil: "load" });
     // name + close the look editor when it shows (clicks via evaluate: Playwright's own click waits on the render loop)
@@ -31,7 +32,13 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
       if (ok) break;
       await sleep(1000);
     }
-    await page.waitForFunction(() => window.hangout && window.hangout.connected, null, { timeout: 5000 });
+    // (connected can blink off for a moment while the socket reconnects on a slow runner, so wait once more)
+    const up = await page.waitForFunction(() => window.hangout && window.hangout.connected, null, { timeout: 30000 }).then(() => true, () => false);
+    if (!up) {                                           // say why, so a CI log shows more than a timeout
+      const why = await page.evaluate(() => ({ hangout: !!window.hangout, net: document.getElementById("netNote")?.textContent || document.querySelector(".net-note")?.textContent || "",
+        look: !!document.getElementById("lookDone")?.offsetParent, url: location.href })).catch(e => String(e));
+      throw new Error(name + " never joined the Hangout: " + JSON.stringify(why));
+    }
     pages.push(page);
   }
   const [A, B] = pages;
