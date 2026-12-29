@@ -14,10 +14,11 @@
   "phases": {"write": "Write your bars", "perform": "On the mic", "vote": "The crowd votes", "result": "Results"},
   "rules": [
     "Everyone is paired up for a <b>battle</b>. Each battle has a topic with two sides (<b>Cats vs Dogs</b>) and you stand up for one of them.",
-    "Your verse is four lines. The game writes lines 1 and 3; you write lines 2 and 4. Make each one <b>rhyme</b> with the line above it (the hints help).",
+    "Your verse is four lines. The game writes lines 1 and 3; you write lines 2 and 4. Make each one <b>rhyme</b> with the line above it: tap a rhyme word under the game's line to drop it on the end of yours.",
+    "Your lines save as you type, so nothing is lost when the clock runs out. Press <b>Enter</b> to say a line is finished.",
     "Then the battles hit the stage one at a time: the beat drops and the verses are performed, by the robot MC or by you, live.",
     "Tap <b>fire</b> while a verse you like is playing. When the beat stops, everyone who isn't in the battle (watchers too) votes.",
-    "<b>100</b> a vote (200 in the final round), <b>+100</b> for winning the battle, <b>+25</b> for each line that rhymes, <b>+5</b> a fire tap. Most points after the last round wins.",
+    "<b>100</b> a vote (200 in the final round), <b>+100</b> for winning the battle, <b>+25</b> for each line that rhymes, <b>+10</b> for each extra rhyme inside a line (up to 2), <b>+15</b> for a callout (name your opponent or their side), <b>+5</b> a fire tap. Most points after the last round wins.",
     "Odd number of players? One player battles twice that round (each of their battles scores half). It's someone different each round."
   ],
   "made_with": "gamekit 20261227"

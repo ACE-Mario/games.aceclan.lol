@@ -368,5 +368,40 @@
   "id": "adlib_10",
   "text": "That's cold!",
   "context": "Short hype ad-lib shouted over the beat between lines. Keep it to one or two words, energetic."
+ },
+ {
+  "id": "callout_1",
+  "text": "Oh, they said your name. That's personal.",
+  "context": "A rapper names their opponent or the other side in a line (callout bonus). One is picked at random."
+ },
+ {
+  "id": "callout_2",
+  "text": "Called out! Live on the mic!",
+  "context": "A rapper names their opponent or the other side in a line (callout bonus). One is picked at random."
+ },
+ {
+  "id": "callout_3",
+  "text": "No names were spared in the making of this verse.",
+  "context": "A rapper names their opponent or the other side in a line (callout bonus). One is picked at random."
+ },
+ {
+  "id": "double_1",
+  "text": "Two rhymes in one line? Somebody stop them.",
+  "context": "A line lands two extra rhymes inside it (double rhyme bonus). One is picked at random."
+ },
+ {
+  "id": "double_2",
+  "text": "Rhyme on rhyme on rhyme. Greedy. I love it.",
+  "context": "A line lands two extra rhymes inside it (double rhyme bonus). One is picked at random."
+ },
+ {
+  "id": "awards_1",
+  "text": "Before you go, the awards. Nobody prepared a speech.",
+  "context": "End screen, when the awards appear after the champion. One is picked at random."
+ },
+ {
+  "id": "awards_2",
+  "text": "And now, the trophies nobody asked for.",
+  "context": "End screen, when the awards appear after the champion. One is picked at random."
  }
 ]

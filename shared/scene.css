@@ -160,6 +160,22 @@ body.on-air .set-booth .set-onair span { color: #e0554f; }   /* lit while someon
 .set-stage .set-head { animation: set-bob 2.6s ease-in-out infinite alternate; animation-delay: var(--d); }
 @keyframes set-bob { from { translate: 0 0; } to { translate: 0 3px; } }
 
+/* ---- Club (Mic Drop): painted brick, bulbs, speaker stacks, crowd ---------- -------------------------------------- */
+.set-club { --floor: #241c17; --trim: #16110e; }
+/* Bricks: one 96x64 tile (two rows, the second offset by half a brick), slightly different reds, dark mortar. */
+.set-club .set-wall { background:
+  linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.5)),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='64'%3E%3Crect width='96' height='64' fill='%23181210'/%3E%3Crect x='2' y='2' width='44' height='28' fill='%233a2620'/%3E%3Crect x='50' y='2' width='44' height='28' fill='%23402a23'/%3E%3Crect x='-22' y='34' width='44' height='28' fill='%2336241e'/%3E%3Crect x='26' y='34' width='44' height='28' fill='%233d2821'/%3E%3Crect x='74' y='34' width='44' height='28' fill='%2336241e'/%3E%3C/svg%3E") 0 0 / 96px 64px,
+  #2c1d19; }
+.set-club .set-bulbs { top: 0; left: 0; right: 0; height: 120px; }
+.set-club .set-crowd { left: 0; right: 0; bottom: 0; height: 15vh; }
+.set-club .set-head { animation: set-bob 2.6s ease-in-out infinite alternate; animation-delay: calc(var(--d) * -2.6s); }
+.set-club .set-cone { transform-box: fill-box; transform-origin: center; animation: set-breathe 1.2s ease-in-out infinite alternate; }
+/* During a battle (body.md-live, set by party/micdrop/micdrop.js) everything moves on the beat: one bob per beat. */
+body.md-live .set-club .set-head { animation-duration: var(--md-beat, .66s); animation-delay: calc(var(--d) * -1 * var(--md-beat, .66s)); }
+body.md-live .set-club .set-cone { animation: set-thump var(--md-beat, .66s) ease-out infinite; }
+@keyframes set-thump { 0% { scale: 1.08; } 40% { scale: 1; } 100% { scale: 1; } }
+
 /* ---- The plaque drop and the phase card --------------------------------------------------------------------------- */
 /* .ace-drop is added to room.js's #status each time its words change: it drops in and settles. */
 .status.ace-drop { animation: ace-drop .55s cubic-bezier(.2,1.4,.4,1); }
@@ -192,6 +208,7 @@ body:has(.set-town) { --card-bg: #1a1f2c; --card-edge: #d6b25e; }
 body:has(.set-office) { --card-bg: #e2d6bc; --card-ink: #2a2117; --card-sub: #5d5040; --card-edge: #a63a2e; }
 body:has(.set-booth) { --card-bg: #1c1a20; --card-edge: #e0554f; }
 body:has(.set-stage) { --card-bg: #2a1215; --card-ink: #f1e3cf; --card-edge: #d6b25e; }
+body:has(.set-club) { --card-bg: #2b1d18; --card-ink: #f1e3cf; --card-edge: #c9a36a; }
 
 /* ---- Phones and "reduce motion" ------------------------------------------------------------------------------------ */
 @media (max-width: 760px) {
@@ -250,6 +267,10 @@ body.set-on-booth { --surface-1: #1c1b21; --surface-2: #25242c; --surface-3: #30
 body.set-on-stage { --surface-1: #23161a; --surface-2: #2f1d22; --surface-3: #3c262c; --line: rgba(255,220,210,.08); --line-strong: rgba(255,220,210,.15);
   --text: #f4eae4; --text-2: #d9c6be; --muted: #a8918a; --accent: #d6b25e; --accent-ink: #1c1508; --accent-soft: rgba(214,178,94,.16);
   --s-tex: var(--felt); --s-edge: #120a0c; }
+
+body.set-on-club { --surface-1: #221916; --surface-2: #2d211d; --surface-3: #3a2b26; --line: rgba(255,226,200,.08); --line-strong: rgba(255,226,200,.15);
+  --text: #f3e9df; --text-2: #d8c7b7; --muted: #a8968a; --accent: #c9a36a; --accent-ink: #1e150b; --accent-soft: rgba(201,163,106,.16);
+  --s-tex: var(--brushed); --s-edge: #110c0a; }
 
 /* Shared pieces every room game has: the status plaque, your hint line, the lobby bar, the stage buttons, the start
    screen panels. They take the room's material and a thick slab edge instead of the frosted grey glass. */

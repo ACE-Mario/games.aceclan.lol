@@ -43,7 +43,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/fx.js`, `fx.css` | Browser-made sounds + sound toggle, card/chip motion, confetti, end banner, avatars |
 | `shared/showtime.js`, `.css` | Game-show kit: studio sounds, lighting cues, host lines, clock (Game shows shelf) |
 | `gameshows/showbook.js`, `.css`, `look.css` | Game shows' Hall of Fame / records view and shared show styling |
-| `shared/scene.js`, `scene.css` | Party "sets": `<script src=scene.js data-set="studio">` paints a room behind the game (fixed layer at z-index -1: wall, floor, SVG props, slow ambient motion), swaps the colour tokens to that room's material (`body.set-on-<set>`, `--s-tex`/`--s-slab` for panels), drops the status plaque in, slides a phase card across on status changes (`data-cards="none"` or a pattern to limit) and plays the set's sting. Sets: studio, post, parlour, workshop, cellar, clippings, bureau, town, office, booth, stage (one per existing party game). Matte only: no gloss/glow/bright blobs |
+| `shared/scene.js`, `scene.css` | Party "sets": `<script src=scene.js data-set="studio">` paints a room behind the game (fixed layer at z-index -1: wall, floor, SVG props, slow ambient motion), swaps the colour tokens to that room's material (`body.set-on-<set>`, `--s-tex`/`--s-slab` for panels), drops the status plaque in, slides a phase card across on status changes (`data-cards="none"` or a pattern to limit) and plays the set's sting. Sets: studio, post, parlour, workshop, cellar, clippings, bureau, town, office, booth, stage, club (Mic Drop; its crowd + speakers move on `--md-beat` while `body.md-live`). Matte only: no gloss/glow/bright blobs |
 | `shared/hostlines.js` | Host lines that react to the game: when scene.js reports a new status, plays one recorded line from the game's `voice/lines.json` whose `on` pattern matches (`voice/<id>.ogg`, recorded in the Voice Booth; silent if missing). Party games' `lines.json` hold these; the spoken How to play is `voice/howto.json` |
 | `gameshows/set.js`, `set.css` | The TV studio around the 8 seated shows (loaded after room.js, wraps `AceRoom.start` like view3d.js): a drawn set per show behind the stage (mountains, wheels, monitor walls, chase ladder, bookcases, comedy club, targets, theatre) + truss + audience that cheers, mood fades (`body[data-gs-mood]`: right/wrong/tense/big, never flashing), title bumpers at big moments, a drawn host with captions + "How to play" tour in the lobby, question slide-ins, score count-ups (Spin/Big Board/Hunted). One `DIRECTORS[show]` per show turns state changes into events. `window.AceSet` = `{say, bump, mood, voice}` |
 | `gameshows/<show>/voice/howto.json`, `lines.json` | Host voice script per show (recorded in `voicebooth/`): `[{id, text, context}]`, `howto-N` = How to play in order, `<event>_N` in lines.json = variants (game picks one). Audio = `voice/<id>.ogg` next to it, played with the caption when it exists, silent otherwise (Summit: voice only, its server writes the bubble text) |
@@ -195,8 +195,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   writes lines 1 + 3 of a verse (`bars.txt` [setup] with rhyme hints), you write 2 + 4; then each battle is performed over a
   beat made in the browser from `beats.json` (Web Audio drum machine, no samples), read by the robot MC (speechSynthesis),
   rapped live by the players (words light up on the beat) or text only; crowd taps fire, non-rappers + watchers vote.
-  Odd tables: one player battles twice (each scores half). Host announcer = `voice/lines.json` (74 lines) + `voice/howto.json` (13),
-  audio at `voice/<id>.ogg` from the Voice Booth (caption only if missing). `micdrop.js` page; `micdrop.py` (KitGame)
+  Odd tables: one player battles twice (each scores half). Extra points (Dec 29): +10 per extra rhyme inside a line (cap 2),
+  +15 a callout (naming the opponent or their side; `inner_rhymes` / `callout_words` in micdrop.py, mirrored in micdrop.js for
+  the live note). Lines autosave as drafts while typing (`bar` with `draft: true`; only Enter/blur counts as done). Writing help:
+  tap-a-rhyme chips + a syllable "flow" counter. End screen awards. Club set (`shared/scene.js` data-set="club"; crowd and
+  speakers move on the battle's beat via `--md-beat` / `body.md-live`). Host announcer = `voice/lines.json` (81 lines, every
+  group now played) + `voice/howto.json` (13), audio at `voice/<id>.ogg` from the Voice Booth (caption only if missing).
+  `micdrop.js` page; `micdrop.py` (KitGame); `tools/check.py` checks bars.txt + the rhyme ear (test `micdrop-bars`)
 
 **gameshows/** (all use `showtime.py` + `showbook.py` for used questions and records, except the solo `civics/` and `aussie/`)
 - `summit/`: ACE Summit, 15-step money ladder climbed as one team, 4 lifelines incl. Swap the Question (`questions.js`). `summit.py`

@@ -13,7 +13,12 @@ A head-to-head rhyme battle party game. Each round:
   4. result    Points, then the next battle, or the next round.
 
 Points: 100 a vote (200 in the final round), +100 to the battle winner, +25 for every one of your lines that
-rhymes, +5 a fire tap (each person can give a rapper at most 8 a verse).
+rhymes, +10 for each extra rhyme inside a line (at most 2 a line), +15 for a callout (naming your opponent or their
+side in one of your lines, once a verse), +5 a fire tap (each person can give a rapper at most 8 a verse).
+
+Saving lines (Dec 29): the page sends what you type as a draft a moment after you stop typing ({"draft": true}), so a
+half-finished line is never lost when the clock runs out. Drafts don't count as "done": only a line you saved (Enter,
+or leaving the box) does, so the writing phase can't end early while somebody is still mid-line.
 
 Pairing: with an even number of players everyone has one battle a round. With an odd number the last player
 battles the first one too, so one player writes two verses that round (a different player each round); each of
@@ -37,6 +42,9 @@ WIN_BONUS = 100          # the battle's winner (most votes); a tie gives both
 RHYME_POINTS = 25        # per written line that rhymes with the line above it
 FIRE_POINTS = 5          # per fire tap from the crowd
 FIRE_CAP = 8             # fire taps one person can give one verse
+INNER_POINTS = 10        # per extra word inside a written line that also rhymes with the line above (Dec 29)
+INNER_CAP = 2            # extra rhymes that score in one line (so a line of nothing but rhymes can't run away with it)
+CALLOUT_POINTS = 15      # once a verse, for naming your opponent or a word from their side in your own lines
 RESULT_SECONDS = 9       # how long a battle's result stays up
 INTRO_BARS = 2           # bars of beat before the first rapper starts
 SWITCH_BARS = 1          # bars of beat between the two rappers
@@ -166,19 +174,28 @@ class MicDrop(KitGame):
     # ======================================================================================================
     @move("bar", phase="write")
     def bar(self, room, s, seat, data):
-        """One written line: {"battle": n, "line": 1 or 3, "value": text}. When all of a player's lines are in,
-        their answer counts as done (they can still change lines until the clock runs out)."""
+        """One written line: {"battle": n, "line": 1 or 3, "value": text, "draft": bool}.
+
+        draft True = the page autosaving while you type: the text is kept (so it's performed even if the clock runs
+        out before you press Enter) but doesn't count as finished, and it takes back a "done" you already had, so
+        the phase never ends while you're changing a line. When every one of a player's lines is saved for real,
+        their answer counts as done; when the last player is done the beat drops straight away."""
+        draft = bool(data.get("draft")) if isinstance(data, dict) else False
         text = self.text(data, "value", LINE_MAX)
-        if not text:
+        if not text and not draft:
             return "Write a line first."
         n, line = self.num(data, "battle", 0, 99), self.num(data, "line", 0, LINES - 1)
         mine = s["hidden"][seat].get("verses", [])
         verse = next((v for v in mine if v["battle"] == n), None)
         if verse is None or line is None or verse["lines"][line].get("by") != seat:
             return "That isn't one of your lines."
-        verse["lines"][line]["text"] = text
-        if all(l["text"] for v in mine for l in v["lines"]):
+        verse["lines"][line]["text"] = text or ""
+        verse["lines"][line]["saved"] = bool(text) and not draft
+        written = [l for v in mine for l in v["lines"] if l.get("by") == seat]
+        if all(l["text"] and l.get("saved") for l in written):
             self.answer(s, seat, True)
+        else:
+            s["answers"].pop(str(seat), None)        # editing again: not done any more
         return None
 
     @move("vote", phase="vote", watchers=True)
@@ -240,13 +257,22 @@ class MicDrop(KitGame):
                         text = bot_line(bank["bot"], real["lines"][i - 1]["rhymes"])
                     real["lines"][i]["text"] = text
                     real["lines"][i]["house"] = house
-        # Mark rhymes now, so the performance can flash them as they land.
+        # Mark rhymes, extra rhymes and callouts now, so the performance can flash them as they land.
         for bt in s["battles"]:
-            for v in bt["verses"]:
+            for v_i, v in enumerate(bt["verses"]):
+                other = bt["verses"][1 - v_i]
+                targets = callout_words(self.who(room, s, other["seat"]), other["side"], v["side"])
+                v["callout"] = False
                 for i in range(1, LINES, 2):
-                    above = v["lines"][i - 1]
-                    v["lines"][i]["rhymes"] = (not v["lines"][i].get("house")) and \
-                        rhymes_with(last_word(v["lines"][i]["text"]), last_word(above["text"]), above["rhymes"])
+                    above, mine = v["lines"][i - 1], v["lines"][i]
+                    if mine.get("house"):
+                        mine["rhymes"], mine["inner"] = False, 0
+                        continue
+                    target = last_word(above["text"])
+                    mine["rhymes"] = rhymes_with(last_word(mine["text"]), target, above["rhymes"])
+                    mine["inner"] = inner_rhymes(mine["text"], target, above["rhymes"])
+                    if not v["callout"] and targets & set(words_of(mine["text"])):
+                        v["callout"] = True
         self.start_battle(room, s)
 
     def start_battle(self, room, s):
@@ -300,15 +326,18 @@ class MicDrop(KitGame):
         rows = []
         for v_i, v in enumerate(bt["verses"]):
             rhymes = sum(1 for i in range(1, LINES, 2) if v["lines"][i].get("rhymes"))
+            inner = sum(v["lines"][i].get("inner", 0) for i in range(1, LINES, 2))
+            callout = bool(v.get("callout"))
             fire = s["pub"]["fire"].get(str(v_i), 0)
             won = votes[v_i] == lead and lead > 0
-            gain = votes[v_i] * VOTE_POINTS * mult + (WIN_BONUS if won else 0) + rhymes * RHYME_POINTS + fire * FIRE_POINTS
+            gain = (votes[v_i] * VOTE_POINTS * mult + (WIN_BONUS if won else 0) + rhymes * RHYME_POINTS
+                    + inner * INNER_POINTS + (CALLOUT_POINTS if callout else 0) + fire * FIRE_POINTS)
             half = v["seat"] == s.get("twice")
             if half:
                 gain //= 2                           # two battles this round, so each one counts half (fair)
             self.points(s, v["seat"], gain)
-            rows.append({"seat": v["seat"], "votes": votes[v_i], "rhymes": rhymes, "fire": fire, "won": won,
-                         "gain": gain, "half": half})
+            rows.append({"seat": v["seat"], "votes": votes[v_i], "rhymes": rhymes, "inner": inner, "callout": callout,
+                         "fire": fire, "won": won, "gain": gain, "half": half})
         s["pub"]["result"] = {"rows": rows, "mult": mult}
         winners = [r["seat"] for r in rows if r["won"]]
         if len(winners) == 1:
@@ -387,9 +416,10 @@ def public_battle(bt):
     """A battle as everyone may see it (only sent once it's on stage)."""
     return {
         "n": bt["n"], "topic": bt["topic"], "beat": bt["beat"],
-        "verses": [{"seat": v["seat"], "side": v["side"],
+        "verses": [{"seat": v["seat"], "side": v["side"], "callout": bool(v.get("callout")),
                     "lines": [{"text": l["text"], "mine": l.get("by") is not None, "house": bool(l.get("house")),
-                               "rhymes": bool(l.get("rhymes")) if l.get("by") is not None else None}
+                               "rhymes": bool(l.get("rhymes")) if l.get("by") is not None else None,
+                               "inner": int(l.get("inner", 0)) if l.get("by") is not None else 0}
                               for l in v["lines"]]}
                    for v in bt["verses"]],
     }
@@ -399,9 +429,50 @@ def bot_line(templates, rhymes):
     return random.choice(templates).replace("{r}", random.choice(rhymes or ["yeah"]))
 
 
+def words_of(text):
+    """A line's words, lower case, without apostrophes at the ends ("opp's" stays "opp's", so names match below)."""
+    return [w.strip("'") for w in re.findall(r"[a-z0-9']+", (text or "").lower()) if w.strip("'")]
+
+
 def last_word(text):
-    words = re.findall(r"[a-z']+", (text or "").lower())
-    return words[-1].strip("'") if words else ""
+    words = words_of(text)
+    return words[-1] if words else ""
+
+
+# Little words that never count as a callout or an extra rhyme on their own.
+_SMALL = {"the", "and", "for", "with", "you", "your", "are", "but", "not", "that", "this", "all", "out", "off", "one",
+          "cut", "first", "life", "being", "people", "made", "real", "on", "in", "a", "an", "of", "to", "no"}
+
+
+def callout_words(opp_name, their_side, my_side):
+    """Words that count as calling out your opponent: their name (and its first word, with or without 's), plus
+    any 3+ letter word of their side that isn't also in yours ("Pineapple on pizza vs No pineapple on pizza" has
+    nothing to call out but the name)."""
+    out = set()
+    name = words_of(opp_name)
+    if name:
+        out.update(w for w in name if len(w) >= 3)
+        out.update(w + "'s" for w in name if len(w) >= 3)
+    mine = set(words_of(my_side))
+    for w in words_of(their_side):
+        if len(w) >= 3 and w not in mine and w not in _SMALL:
+            out.update({w, w + "s", w.rstrip("s")})
+    out.discard("")
+    return out
+
+
+def inner_rhymes(text, target, hints=()):
+    """Extra rhymes inside a line: other words (not the last one, 3+ letters, each counted once) that rhyme with
+    the word the line is answering. "I'm late with my plate, can't wait" against "great" scores two. Capped."""
+    words = words_of(text)[:-1]
+    seen, n = set(), 0
+    for w in words:
+        if len(w) < 3 or w in seen or w in _SMALL:
+            continue
+        seen.add(w)
+        if rhymes_with(w, target, hints):
+            n += 1
+    return min(n, INNER_CAP)
 
 
 # Spellings that sound the same at the end of a word, folded together before comparing (a rough ear, not a

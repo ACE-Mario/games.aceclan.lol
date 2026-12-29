@@ -25,7 +25,14 @@
 .md-verse header h3 b { color: var(--md-gold); }
 .md-given, .md-yours { display: grid; grid-template-columns: 2em 1fr; gap: 4px 10px; align-items: start; }
 .md-given { font-size: 1.08rem; color: var(--text-2); }
-.md-given .md-hints { grid-column: 2; color: var(--muted); font-size: .8rem; }
+.md-given .md-hints { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* Rhyme chips: tap one to put the word on the end of your line (micdrop.js givenLine). Big enough for thumbs. */
+.md-chip {
+  padding: 5px 11px; font: 600 .9rem var(--body); color: var(--text); cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill);
+}
+.md-chip:hover { border-color: var(--md-gold); }
+.md-chip:active { transform: translateY(1px); }
 .md-n { font: 700 1rem/1.6 var(--display); color: var(--muted); text-align: center; background: var(--surface-2); border-radius: var(--r-sm); }
 .md-box { display: flex; flex-direction: column; gap: 4px; }
 .md-box input {
@@ -33,7 +40,13 @@
   background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r);
 }
 .md-box input:focus { outline: none; border-color: var(--md-gold); }
+.md-notes { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .md-note { color: var(--muted); font-size: .8rem; min-height: 1.1em; }
+/* Flow hint: syllables in your line vs the line above. Green when about the same, amber when far too long. */
+.md-flow { color: var(--muted); font-size: .8rem; }
+.md-flow.good { color: var(--good); }
+.md-flow.long { color: var(--md-gold); }
+.md-tips { margin: 0; font-size: .9rem; }
 .md-note.good { color: var(--good); }
 .md-done { margin: 0; color: var(--good); }
 .md-wait { display: flex; flex-direction: column; gap: 12px; }
@@ -87,6 +100,18 @@
   display: inline-block; margin-left: 10px; padding: 2px 10px; font: 700 .9rem var(--display); vertical-align: middle;
   color: #141218; background: var(--good); border-radius: var(--r-pill); animation: md-pop .35s var(--ease) both;
 }
+.md-rhyme.md-inner { background: var(--md-gold); }
+.md-rhyme.md-call { background: var(--md-a); color: #fff; }
+/* Fire taps float up off the rapper's plate (micdrop.js flames()). */
+.md-plate { position: relative; }
+.md-flame {
+  position: absolute; left: 50%; bottom: 60%; font-style: normal; font-size: 1.4rem; pointer-events: none;
+  animation: md-flame 1.3s ease-out var(--d, 0ms) both;
+}
+@keyframes md-flame {
+  0% { translate: 0 0; opacity: 0; scale: .6; } 15% { opacity: 1; scale: 1; }
+  100% { translate: var(--x, 0) -90px; opacity: 0; scale: .8; }
+}
 .md-stage-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; flex-wrap: wrap; }
 .md-fire {
   font: 700 1.3rem var(--display); padding: 14px 28px; border-radius: var(--r-pill); cursor: pointer;
@@ -117,6 +142,15 @@
 .md-tally strong { margin-left: auto; font: 700 1.5rem var(--display); color: var(--md-gold); }
 .md-crown { color: var(--md-gold); font: 700 1.1rem var(--display); }
 .md-vote, .md-result, .md-over { display: flex; flex-direction: column; gap: 14px; }
+.md-awards h3 { margin: 0 0 8px; }
+.md-award-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.md-award {
+  display: flex; gap: 12px; align-items: center; padding: 12px 14px; background: var(--surface-1);
+  border: 1px solid var(--line); border-left: 4px solid var(--md-gold); border-radius: var(--r);
+}
+.md-award-icon { font-size: 1.7rem; }
+.md-award div { display: flex; flex-direction: column; }
+.md-award b { font: 700 1.1rem var(--display); }
 .md-best { display: flex; flex-direction: column; gap: 8px; }
 .md-history { display: flex; flex-direction: column; gap: 8px; }
 .md-history details { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; }
@@ -132,4 +166,16 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .md-rhyme, .md-fire.pop { animation: none; }
+  .md-flame { display: none; }
 }
+
+/* ---- Dec 29: the club set (shared/scene.js data-set="club") ------------------------------------------------------
+   The set swaps the colour tokens; the stage panel takes the room's material, a slab edge and a wooden stage lip,
+   and the live rapper's plate gets their side colour as a solid top edge (no glow). */
+body.set-on-club .md-stage { background: var(--s-tex), linear-gradient(180deg, #221815, #171110); border-color: var(--line-strong);
+  box-shadow: var(--s-slab, var(--shadow-2)), inset 0 -6px 0 #4a3324; }
+body.set-on-club .md-verse,
+body.set-on-club .md-card,
+body.set-on-club .md-award { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); }
+body.set-on-club .md-plate.live.md-side0 { box-shadow: inset 0 4px 0 var(--md-a); }
+body.set-on-club .md-plate.live.md-side1 { box-shadow: inset 0 4px 0 var(--md-b); }
