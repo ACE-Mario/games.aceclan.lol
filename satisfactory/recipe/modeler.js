@@ -133,7 +133,7 @@
       };
       const lim = n.limit || "";
       const bad = lim && isNaN(C.parseAmount(lim));
-      return `<div class="mn ${n.type}${sel.has(n.id) ? " sel" : ""}${v == null && settings.calc !== "none" ? " blank" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px">
+      return `<div class="mn ${n.type}${sel.has(n.id) ? " sel" : ""}${v == null && settings.calc !== "none" ? " blank" : ""}${v === 0 ? " zero" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px">
         <div class="mh" title="${esc(n.type === "recipe" ? (data.recipes[n.recipe] || {}).n || "" : itemName(n.item))}">${title}</div>
         <div class="mc" style="top:${HEAD}px;height:${bodyH(n)}px"><span class="mbld">${C2.building(tileBuilding(n))}</span>
           <div class="mv" title="${esc(exact)}">${big !== "" ? `<b>${big}</b><small>${unit}</small>` : '<span class="mdash" title="Nothing limits this yet">–</span>'}</div></div>
@@ -158,9 +158,9 @@
         const mid = e.via || { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
         const label = f == null ? (settings.calc === "none" ? "" : "–") : fmt(f);
         const tip = `${itemName(item)}${typeof f === "number" ? " · " + C.fraction(f) + "/min · " + G.carrier(f, item && fluid(item)) : ""}`;
-        h += `<path class="mw${item && fluid(item) ? " fluid" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
+        h += `<path class="mw${item && fluid(item) ? " fluid" : ""}${f === 0 ? " idle" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
         // the belt's label: what it carries and how much; drag it to bend the belt, right-click to remove the belt
-        labs += `<div class="mlab" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b></div>`;
+        labs += `<div class="mlab${f === 0 ? " idle" : ""}" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b></div>`;
       }
       svg.innerHTML = h + '<path class="mw temp" d="" hidden/>';
       labsEl.innerHTML = labs;
@@ -545,8 +545,9 @@
       const nb = blankModel(), ids = {};
       for (const g of m.nodes) {
         let spec;
+        if (g.kind === "recipe" && !(g.machines > 1e-4)) continue;   // recipes the plan doesn't really use
         if (g.kind === "recipe") spec = { type: "recipe", recipe: g.id };
-        else if (g.kind === "res" || g.kind === "have") spec = { type: "miner", item: g.key.slice(2), limit: String(Math.round(g.outs[0].rate * 1e4) / 1e4) };
+        else if (g.kind === "res" || g.kind === "have") spec = { type: "miner", item: g.key.slice(2), limit: String(Math.ceil(g.outs[0].rate * 100 - 1e-6) / 100) };   // 2 decimals, rounded up so nothing runs short
         else continue;                                  // wanted items and leftovers are loose outputs on the board
         const n = Object.assign({ id: nb.next++, x: Math.round(g.x * 1.15), y: Math.round(g.y * 1.1), limit: "", clock: 100 }, spec);
         nb.nodes.push(n); ids[g.key] = n.id;

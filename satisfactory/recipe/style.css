@@ -440,3 +440,8 @@ details.step[open] summary { margin-bottom: 8px; }
 .wres:hover { border-color: var(--line-strong); }
 .wres.off { opacity: .55; text-decoration: line-through; border-style: dashed; }
 .mhost.preview .mempty { display: none; }
+/* machines and belts that end up doing nothing fade back (they stay: you placed them) */
+.mn.zero { opacity: .5; }
+.mn.zero:hover, .mn.zero.sel { opacity: 1; }
+.mw.idle { opacity: .25; }
+.mlab.idle { opacity: .45; }
