@@ -13,7 +13,7 @@
  *   into Steam and a burst of Energy, and venting inside the green band ("clean vent") gives extra Steam.
  *   Steam (+ Energy) buys Steam Shop upgrades, Isotopes (+ Steam) buy Lab unlocks. Getting 20 of your top
  *   tier lets you Go Critical: tiers and Energy reset, but everything is doubled and a new tier opens.
- *   At 1e25 Energy you can Meltdown: the whole run resets for Fallout, spent on permanent upgrades.
+ *   At 1e80 Energy you can Meltdown: the whole run resets for Fallout, spent on permanent upgrades.
  */
 (function (root) {
   "use strict";
@@ -47,6 +47,13 @@
     valveEff: 0.6,            // ...but only gets this share of the Steam and burst
     autoEvery: 0.5,           // seconds between autobuyer purchases
     feed: 0.35,               // share of its own count a tier makes of the tier below each second
+    // Rhythm: clean vents in a row stack a Steam bonus, so keeping your timing tight all run pays off.
+    // A vent outside the band, or a SCRAM, breaks the streak. (Pressure Valve vents don't touch it.)
+    rhythmStep: 0.05,         // +5% Steam per clean vent in a row...
+    rhythmMax: 10,            // ...up to 10 in a row (+50%)
+    historyKeep: 10,          // Meltdowns remembered in the Logbook
+    awayIso: 0.25,            // Isotope breeding while you're away (an unattended core sits hot a lot, so at
+                              // full rate an hour away bred more than an hour of play: idling beat playing)
   };
 
   // Steam Shop: repeatable levels, each costs Energy AND Steam (both grow every level).
@@ -100,7 +107,9 @@
       auto: { auto12: true, auto34: true, auto56: true, valve: true },
       autoClock: 0,
       best: 0,              // most Energy held this run (Meltdown pays on this)
-      stats: { vents: 0, clean: 0, scrams: 0, time: 0, runTime: 0, totalEnergy: 0, bestEver: 0 },
+      rhythm: 0,            // clean vents in a row (see BAL.rhythmStep)
+      history: [],          // past Meltdowns, newest first: {run, time, fallout, best, clean}
+      stats: { vents: 0, clean: 0, scrams: 0, time: 0, runTime: 0, totalEnergy: 0, bestEver: 0, bestRhythm: 0, runVents: 0, runClean: 0 },
     };
     newRun(s);
     applyStarts(s);
@@ -155,6 +164,21 @@
 
   function cleanBand(s) { return s.lab.wide ? [80, 98] : [BAL.cleanLo, BAL.cleanHi]; }
 
+  // Steam multiplier from the clean-vent streak (x1 to x1.5).
+  function rhythmMult(s) { return 1 + BAL.rhythmStep * (s.rhythm || 0); }
+
+  // What a vent by hand would give right now (the page shows it under "Next vent"). Same maths as vent().
+  function ventPreview(s) {
+    if (s.scram > 0) return { steam: 0, burst: 0, clean: false, scram: true };
+    const f = s.heat / 100;
+    const [lo, hi] = cleanBand(s);
+    const clean = s.heat >= lo && s.heat <= hi;
+    let steam = f * f * (1 + Math.log10(1 + baseRate(s))) * Math.pow(1.6, lvl(s, "condenser")) * rhythmMult(s);
+    if (clean) steam *= s.perm.clean2 ? 3 : BAL.cleanBonus;
+    const burst = baseRate(s) * (BAL.burstSecs + 3 * lvl(s, "turbine")) * f;
+    return { steam, burst, clean };
+  }
+
   // Energy per second right now (0 during a SCRAM).
   function energyRate(s) {
     if (s.scram > 0) return 0;
@@ -166,7 +190,8 @@
   function baseRate(s) { return s.tiers[0].amount * tierMult(s, 0) * globalMult(s); }
 
   // ---- Time passing ----------------------------------------------------------------------------------------
-  function tick(s, dt) {
+  // `away` = this time is being caught up while the player was gone (see the page's catch-up).
+  function tick(s, dt, away = false) {
     s.stats.time += dt;
     s.stats.runTime += dt;
     if (s.scram > 0) {
@@ -185,11 +210,12 @@
 
     // Heat: hot core breeds Isotopes; a full gauge SCRAMs.
     if (activeTiers(s) > 0) s.heat += heatRate(s) * dt;
-    if (s.heat >= BAL.hotStart) s.iso += BAL.isoRate * activeTiers(s) * (s.lab.breeder ? 2 : 1) * dt;
+    if (s.heat >= BAL.hotStart) s.iso += BAL.isoRate * activeTiers(s) * (s.lab.breeder ? 2 : 1) * (away ? BAL.awayIso : 1) * dt;
     if (s.heat >= 100) {
       s.heat = BAL.scramHeat;
       s.scram = BAL.scramSecs;
       s.stats.scrams++;
+      s.rhythm = 0;
       s.lastEvent = { type: "scram" };
       return;
     }
@@ -222,12 +248,19 @@
     // reactor is (log of Energy per second), so Steam stays useful all run.
     let steam = f * f * (1 + Math.log10(1 + baseRate(s))) * Math.pow(1.6, lvl(s, "condenser")) * eff;
     if (clean) steam *= s.perm.clean2 ? 3 : BAL.cleanBonus;
+    // Rhythm: the streak so far boosts this vent, then a clean vent grows it and a sloppy one breaks it.
+    if (!auto) {
+      steam *= rhythmMult(s);
+      s.rhythm = clean ? Math.min(BAL.rhythmMax, s.rhythm + 1) : 0;
+      if (s.rhythm > s.stats.bestRhythm) s.stats.bestRhythm = s.rhythm;
+    }
     const burst = baseRate(s) * (BAL.burstSecs + 3 * lvl(s, "turbine")) * f * eff;
     s.steam += steam;
     gainEnergy(s, burst);
     s.heat = 0;
     s.stats.vents++;
-    if (clean) s.stats.clean++;
+    s.stats.runVents++;
+    if (clean) { s.stats.clean++; s.stats.runClean++; }
     s.lastEvent = { type: "vent", steam, burst, clean, auto };
     return s.lastEvent;
   }
@@ -277,6 +310,13 @@
     return true;
   }
 
+  // Buy as many levels of one Steam Shop upgrade as both currencies allow. Returns how many it bought.
+  function buyShopMax(s, id) {
+    let n = 0;
+    while (n < 100 && buyShop(s, id)) n++;
+    return n;
+  }
+
   function buyLab(s, id) {
     const u = LAB.find(x => x.id === id);
     if (!u || s.lab[id] || s.iso < u.iso || s.steam < u.s) return false;
@@ -314,21 +354,33 @@
     return true;
   }
 
-  // Meltdown: Fallout for how far past 1e25 the run got, everything but Fallout upgrades resets.
+  // Meltdown: Fallout for how far past 1e80 the run got, everything but Fallout upgrades resets.
   function falloutFor(s) {
     if (s.best < BAL.meltdownAt) return 0;
     return Math.floor(3 * Math.pow(1.5, Math.log10(s.best) - Math.log10(BAL.meltdownAt)));
   }
 
+  // Energy the run must reach for one more Fallout than it would get now (so you can judge pushing on).
+  function nextFalloutAt(s) {
+    const want = Math.max(1, falloutFor(s) + 1);
+    // falloutFor = floor(3 * 1.5^x), x = orders of magnitude past meltdownAt: solve 3 * 1.5^x >= want for x.
+    const x = Math.max(0, Math.log(want / 3) / Math.log(1.5));
+    return BAL.meltdownAt * Math.pow(10, x);
+  }
+
   function meltdown(s) {
     const f = falloutFor(s);
     if (!f) return false;
+    // Remember the run for the Logbook before it resets.
+    s.history = [{ run: s.meltdowns + 1, time: s.stats.runTime, fallout: f, best: s.best,
+      clean: s.stats.runVents ? s.stats.runClean / s.stats.runVents : 0 }].concat(s.history || []).slice(0, BAL.historyKeep);
     s.fallout += f;
     s.meltdowns++;
     s.crit = 0; s.heat = 0; s.steam = 0; s.iso = 0; s.scram = 0; s.best = 0;
     s.shop = {};
     if (!s.perm.keeplab) s.lab = {};
-    s.stats.runTime = 0;
+    s.stats.runTime = 0; s.stats.runVents = 0; s.stats.runClean = 0;
+    s.rhythm = 0;
     newRun(s);
     applyStarts(s);
     s.lastEvent = { type: "meltdown", fallout: f };
@@ -336,15 +388,31 @@
   }
 
   // ---- Numbers for people ----------------------------------------------------------------------------------
+  // Three ways to write big numbers, picked in the Logbook (the page sets CM.notation):
+  //   "letters"     1.23K, 4.56M ... up to Dc (1e33), then 1.23e40
+  //   "scientific"  1.23e3, 4.56e6 from 1,000 up
+  //   "engineering" exponents in steps of 3: 1.23e3, 45.6e6, 789e9 (easy to compare with letters)
   const SUFFIX = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
+  const NOTATIONS = ["letters", "scientific", "engineering"];
   function fmt(n, places = 2) {
     if (!isFinite(n)) return "∞";
     if (n < 0) return "-" + fmt(-n, places);
     if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toString();
-    const e = Math.floor(Math.log10(n) / 3);
-    if (e < SUFFIX.length) return (n / Math.pow(1000, e)).toFixed(places) + SUFFIX[e];
-    const x = Math.floor(Math.log10(n));
-    return (n / Math.pow(10, x)).toFixed(places) + "e" + x;
+    let x = Math.floor(Math.log10(n));
+    let m = n / Math.pow(10, x);
+    // Rounding can push the mantissa to 10.00 (9.996e5 -> "10.00e5"): carry it over.
+    if (+m.toFixed(places) >= 10) { x++; m = n / Math.pow(10, x); }
+    if (CM.notation === "scientific") return m.toFixed(places) + "e" + x;
+    if (CM.notation === "engineering") {
+      const x3 = Math.floor(x / 3) * 3, m3 = n / Math.pow(10, x3);
+      return m3.toFixed(m3 >= 100 ? 0 : m3 >= 10 ? 1 : places) + "e" + x3;
+    }
+    const e = Math.floor(x / 3);
+    if (e < SUFFIX.length) {
+      const v = n / Math.pow(1000, e);
+      return (+v.toFixed(places) >= 1000 && e + 1 < SUFFIX.length ? (v / 1000).toFixed(places) + SUFFIX[e + 1] : v.toFixed(places) + SUFFIX[e]);
+    }
+    return m.toFixed(places) + "e" + x;
   }
 
   // ---- Save / load (plain JSON; the page keeps it in localStorage and can export it as text) ---------------
@@ -357,6 +425,8 @@
       Object.assign(s, d);
       s.stats = Object.assign(newState().stats, d.stats || {});
       s.auto = Object.assign(newState().auto, d.auto || {});
+      s.history = Array.isArray(d.history) ? d.history : [];
+      s.rhythm = +d.rhythm || 0;
       // A save from a shorter tier list still loads.
       s.tiers = BAL.tiers.map((_, i) => (d.tiers && d.tiers[i]) || { amount: 0, bought: 0 });
     } catch (e) { /* broken save: start fresh rather than crash */ }
@@ -364,10 +434,10 @@
   }
 
   const CM = {
-    BAL, SHOP, LAB, FALLOUT,
-    newState, tick, vent, buyTier, tierQuote, tierCost, tierMult, buyShop, shopCost, buyLab, buyFallout,
-    critical, canCrit, critNeed, meltdown, falloutFor, openTiers, activeTiers, heatRate, heatBonus,
-    globalMult, energyRate, baseRate, cleanBand, lvl, fmt, save, load,
+    BAL, SHOP, LAB, FALLOUT, NOTATIONS, notation: "letters",
+    newState, tick, vent, ventPreview, buyTier, tierQuote, tierCost, tierMult, buyShop, buyShopMax, shopCost,
+    buyLab, buyFallout, critical, canCrit, critNeed, meltdown, falloutFor, nextFalloutAt, openTiers, activeTiers,
+    heatRate, heatBonus, globalMult, energyRate, baseRate, cleanBand, rhythmMult, lvl, fmt, save, load,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = CM;
   else root.CM = CM;

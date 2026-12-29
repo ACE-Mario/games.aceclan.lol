@@ -4,13 +4,16 @@
   "use strict";
   const CM = window.CM;
   const $ = (id) => document.getElementById(id);
-  const fmt = CM.fmt;
+  const fmt = CM.fmt;   // reads CM.notation each call, so the Numbers option applies everywhere at once
   const SAVE_KEY = "critical-mass-save";
   const OPT_KEY = "critical-mass-options";
 
   let s = loadGame();
-  let opts = Object.assign({ sound: true }, JSON.parse(localStorage.getItem(OPT_KEY) || "{}"));
-  let buyMode = "1";
+  let opts = Object.assign({ sound: true, notation: "letters", chime: true }, JSON.parse(localStorage.getItem(OPT_KEY) || "{}"));
+  CM.notation = opts.notation;           // how fmt() writes big numbers (letters / scientific / engineering)
+  let buyMode = "1";                     // tiers: "1", "10" (up to the next 10) or "max"
+  let shopMode = "1";                    // Steam Shop: "1" level or "max"
+  const saveOpts = () => localStorage.setItem(OPT_KEY, JSON.stringify(opts));
 
   // ---- Little hand-drawn icons (SVG strings), one per tier and per upgrade ----------------------------------
   const TIER_COLOURS = ["#d9a441", "#cf8f52", "#b8674a", "#8f9f6a", "#5f9e98", "#8a86b0"];
@@ -123,9 +126,11 @@
   // ---- Input ---------------------------------------------------------------------------------------------------
   let wheelAngle = 0;
   function doVent() {
+    const streak = s.rhythm;
     const r = CM.vent(s);
     if (!r) return;
     showVent(r);
+    if (!r.clean && streak >= 3) floater(`Rhythm lost (${streak} in a row)`, "bad");
   }
   function showVent(r) {
     wheelAngle += r.auto ? 90 : 160;
@@ -134,7 +139,7 @@
     plant.classList.remove("venting"); void plant.getBoundingClientRect(); plant.classList.add("venting");
     floater(`+${fmt(r.steam)} Steam`, "");
     if (r.burst > 0) floater(`+${fmt(r.burst)} Energy`, "e");
-    if (r.clean) floater("Clean vent", "clean");
+    if (r.clean) floater(s.rhythm > 1 ? `Clean vent · Rhythm ${s.rhythm}` : "Clean vent", "clean");
     hiss(Math.min(1, r.steam ? 0.6 : 0.3), r.clean);
   }
   function floater(text, cls) {
@@ -148,14 +153,44 @@
   $("ventBtn").addEventListener("click", doVent);
   tierList.addEventListener("click", (e) => {
     const b = e.target.closest(".t-buy");
-    if (b && CM.buyTier(s, +b.dataset.tier, buyMode)) blip();
+    if (!b || held) return;
+    if (CM.buyTier(s, +b.dataset.tier, buyMode)) blip();
   });
-  document.querySelector(".buymode").addEventListener("click", (e) => {
+  function setBuyMode(mode) {
+    buyMode = mode;
+    document.querySelectorAll(".tier-head .buymode button").forEach(x => x.classList.toggle("on", x.dataset.mode === mode));
+  }
+  document.querySelector(".tier-head .buymode").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-mode]");
-    if (!b) return;
-    buyMode = b.dataset.mode;
-    document.querySelectorAll(".buymode button").forEach(x => x.classList.toggle("on", x === b));
+    if (b) setBuyMode(b.dataset.mode);
   });
+  $("shopMode").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-smode]");
+    if (!b) return;
+    shopMode = b.dataset.smode;
+    document.querySelectorAll("#shopMode button").forEach(x => x.classList.toggle("on", x === b));
+  });
+
+  // Hold to keep buying: press and hold a tier Buy button or a Steam Shop card and it repeats (after a short
+  // pause, then ~11 a second), like holding a key. `held` stops the click that ends a hold from buying once more.
+  let holdTimer = null, held = false;
+  function holdAction(el) {
+    if (el.classList.contains("t-buy")) return () => CM.buyTier(s, +el.dataset.tier, buyMode);
+    if (el.classList.contains("card") && el.dataset.kind === "shop") return () => CM.buyShop(s, el.dataset.id);
+    return null;
+  }
+  document.querySelector(".desk").addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".t-buy, .card");
+    const act = el && holdAction(el);
+    if (!act || e.button !== 0) return;
+    held = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function again() {
+      if (act()) { held = true; blip(); holdTimer = setTimeout(again, 90); }
+    }, 380);
+  });
+  const stopHold = () => { clearTimeout(holdTimer); holdTimer = null; setTimeout(() => { held = false; }, 0); };
+  ["pointerup", "pointercancel", "pointerleave"].forEach(t => document.querySelector(".desk").addEventListener(t, stopHold));
   function maxAll() {
     let any = false;
     for (let i = CM.openTiers(s) - 1; i >= 0; i--) any = CM.buyTier(s, i, "max") || any;
@@ -164,9 +199,17 @@
   $("maxAll").addEventListener("click", maxAll);
   document.querySelector(".desk").addEventListener("click", (e) => {
     const c = e.target.closest(".card");
-    if (!c) return;
-    const ok = c.dataset.kind === "shop" ? CM.buyShop(s, c.dataset.id)
-      : c.dataset.kind === "lab" ? CM.buyLab(s, c.dataset.id) : CM.buyFallout(s, c.dataset.id);
+    if (!c || held) return;
+    const id = c.dataset.id;
+    // A built autobuyer line or the Pressure Valve: clicking switches it on/off.
+    if (c.dataset.kind === "lab" && s.lab[id] && id in s.auto) {
+      s.auto[id] = !s.auto[id];
+      tone(s.auto[id] ? 700 : 420, 0.08, 0.04, "square");
+      return;
+    }
+    const ok = c.dataset.kind === "shop"
+      ? (shopMode === "max" || e.shiftKey ? CM.buyShopMax(s, id) > 0 : CM.buyShop(s, id))
+      : c.dataset.kind === "lab" ? CM.buyLab(s, id) : CM.buyFallout(s, id);
     if (ok) { tone(660, 0.12, 0.05, "triangle"); tone(990, 0.12, 0.04, "triangle", 0.06); }
   });
   $("critBtn").addEventListener("click", goCritical);
@@ -208,6 +251,9 @@
     else if (e.key === "m") maxAll();
     else if (e.key === "c") goCritical();
     else if (/^[1-6]$/.test(e.key)) { if (CM.buyTier(s, +e.key - 1, buyMode)) blip(); }
+    else if (e.key === "q") setBuyMode("1");
+    else if (e.key === "w") setBuyMode("10");
+    else if (e.key === "e") setBuyMode("max");
   });
 
   // save box
@@ -222,11 +268,20 @@
     try { const txt = decodeURIComponent(escape(atob(t.value.trim()))); JSON.parse(txt); s = CM.load(txt); saveGame(); t.value = ""; t.hidden = true; }
     catch (e) { t.value = ""; t.placeholder = "That isn't a Critical Mass save. Paste one here."; }
   });
-  $("soundBtn").addEventListener("click", () => {
-    opts.sound = !opts.sound; localStorage.setItem(OPT_KEY, JSON.stringify(opts)); drawSoundBtn();
+  $("soundBtn").addEventListener("click", () => { opts.sound = !opts.sound; saveOpts(); drawOptions(); });
+  $("chimeBtn").addEventListener("click", () => { opts.chime = !opts.chime; saveOpts(); drawOptions(); });
+  $("notationBtn").addEventListener("click", () => {
+    const list = CM.NOTATIONS;
+    opts.notation = list[(list.indexOf(opts.notation) + 1) % list.length];
+    CM.notation = opts.notation; saveOpts(); drawOptions();
+    lastHistory = "";   // redraw the Meltdown table in the new notation
   });
-  function drawSoundBtn() { $("soundBtn").textContent = "Sound: " + (opts.sound ? "on" : "off"); }
-  drawSoundBtn();
+  function drawOptions() {
+    $("soundBtn").textContent = "Sound: " + (opts.sound ? "on" : "off");
+    $("chimeBtn").textContent = "Green band chime: " + (opts.chime ? "on" : "off");
+    $("notationBtn").textContent = "Numbers: " + opts.notation;
+  }
+  drawOptions();
   $("welcomeOk").addEventListener("click", () => { $("welcome").hidden = true; });
 
   // ---- Saving ----------------------------------------------------------------------------------------------------
@@ -246,27 +301,44 @@
   function catchUp(seconds) {
     const before = s.energy, steamBefore = s.steam;
     const step = 0.25;
-    for (let t = 0; t < seconds; t += step) CM.tick(s, step);
+    for (let t = 0; t < seconds; t += step) CM.tick(s, step, true);
     return { energy: s.energy - before, steam: s.steam - steamBefore };
   }
-  if (s.savedAt) {
-    const away = Math.min(3600, (Date.now() - s.savedAt) / 1000);
-    if (away > 60 && s.tiers[0].amount > 0) {
-      const got = catchUp(away);
-      const mins = Math.round(away / 60);
+  // Run the away time and say what it made. Used when the page opens and when a tab that the browser put to
+  // sleep wakes up again (both count the same, capped at an hour).
+  // A hidden tab's timers can be slowed to once a minute, so time away while hidden is added up in `away` and
+  // only reported once the tab is looked at again. The hour cap counts all of it together.
+  const away = { secs: 0, energy: 0, steam: 0 };
+  function welcomeBack(seconds) {
+    const t = Math.min(3600 - away.secs, seconds);
+    if (t <= 0 || s.tiers[0].amount <= 0) return;
+    const got = catchUp(t);
+    away.secs += t; away.energy += got.energy; away.steam += got.steam;
+    s.rhythm = 0;   // nobody was at the wheel
+    if (!document.hidden) reportAway();
+  }
+  function reportAway() {
+    if (away.secs > 60) {
+      const mins = Math.round(away.secs / 60);
       $("welcomeText").textContent = `The reactor ran for ${mins} minute${mins === 1 ? "" : "s"} without you` +
-        ` (up to an hour counts). It made ${fmt(Math.max(0, got.energy))} Energy` +
-        (got.steam > 0 ? ` and ${fmt(got.steam)} Steam.` : ". Nobody was venting, so it SCRAMmed a lot.");
+        ` (up to an hour counts). It made ${fmt(Math.max(0, away.energy))} Energy` +
+        (away.steam > 0 ? ` and ${fmt(away.steam)} Steam.` : ". Nobody was venting, so it SCRAMmed a lot.");
       $("welcome").hidden = false;
     }
+    away.secs = away.energy = away.steam = 0;
   }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reportAway(); });
+  if (s.savedAt) welcomeBack((Date.now() - s.savedAt) / 1000);
 
   // ---- Game clock ----------------------------------------------------------------------------------------------
   let last = performance.now();
   function step() {
     const now = performance.now();
-    let dt = Math.min(60, (now - last) / 1000);   // a tab that slept longer than a minute only catches up a minute
+    let dt = (now - last) / 1000;
     last = now;
+    // A tab the browser froze for over a minute (laptop lid, phone in a pocket) gets the same away catch-up as
+    // reopening the page, instead of silently losing the time.
+    if (dt > 60) { welcomeBack(dt); return; }
     const wasScram = s.scram > 0;
     while (dt > 0) { const d = Math.min(0.05, dt); CM.tick(s, d); dt -= d; }
     if (!wasScram && s.scram > 0) { klaxon(); floater("SCRAM", "bad"); }
@@ -288,7 +360,37 @@
     return `<span class="cost ${kind}${have < n ? " short" : ""}">${fmt(n)} ${{ e: "Energy", s: "Steam", i: "Isotopes", f: "Fallout" }[kind]}</span>`;
   }
 
-  let slow = 0;
+  let slow = 0, wasInBand = false, lastHistory = "";
+
+  // Seconds until `have` reaches `need` at `rate` per second, as short text ("12s", "3m"), or "" if never/now.
+  function eta(need, have, rate) {
+    if (have >= need) return "";
+    if (!(rate > 0)) return "";
+    const t = (need - have) / rate;
+    if (t > 3600 * 24) return "";
+    return t < 60 ? `${Math.ceil(t)}s` : t < 3600 ? `${Math.ceil(t / 60)}m` : `${(t / 3600).toFixed(1)}h`;
+  }
+
+  // Phone dock: mirrors the gauge and the Vent button while the real ones are scrolled out of view.
+  const dock = $("dock");
+  let ventVisible = true;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((en) => { ventVisible = en[0].isIntersecting; }, { threshold: 0.3 }).observe($("ventBtn"));
+  }
+  $("dVent").addEventListener("click", doVent);
+  function drawDock(h, lo, hi, inBand) {
+    const show = !ventVisible && window.innerWidth <= 920;
+    if (dock.hidden === show) { dock.hidden = !show; document.body.classList.toggle("docked", show); }
+    if (!show) return;
+    $("dFill").style.width = h + "%";
+    $("dFill").style.background = heatColour(h);
+    $("dBand").style.left = lo + "%";
+    $("dBand").style.width = (hi - lo) + "%";
+    $("dPct").textContent = s.scram > 0 ? "SCRAM" : Math.floor(h) + "%";
+    $("dRhythm").textContent = s.rhythm ? `Rhythm ${s.rhythm}` : "";
+    $("dVent").classList.toggle("ready", inBand && s.scram <= 0);
+  }
+
   function draw() {
     requestAnimationFrame(draw);
     const rate = CM.energyRate(s);
@@ -318,9 +420,15 @@
     $("coreGlow").setAttribute("fill", s.scram > 0 ? "#2a2522" : heatColour(h));
     document.body.classList.toggle("scrammed", s.scram > 0);
     $("hotMult").textContent = "x" + CM.heatBonus(s).toFixed(2);
-    const f = h / 100;
-    const preview = f * f * (1 + Math.log10(1 + CM.baseRate(s))) * Math.pow(1.6, CM.lvl(s, "condenser"));
-    $("ventPreview").textContent = `${fmt(preview)} Steam${inBand ? " x" + (s.perm.clean2 ? 3 : CM.BAL.cleanBonus) : ""}`;
+    const pv = CM.ventPreview(s);
+    $("ventPreview").textContent = pv.scram ? "SCRAM" : `${fmt(pv.steam)} Steam${pv.clean ? " · clean" : ""}`;
+    $("burstPreview").textContent = `${fmt(pv.burst)} Energy`;
+    $("rhythmRead").textContent = s.rhythm ? `${s.rhythm} in a row · x${CM.rhythmMult(s).toFixed(2)}` : "0 in a row";
+    $("rhythmRead").classList.toggle("going", s.rhythm > 0);
+    // Chime once each time the gauge climbs into the green band, so you can hear when to vent.
+    if (inBand && !wasInBand && s.scram <= 0 && opts.chime) tone(1180, 0.09, 0.03, "triangle");
+    wasInBand = inBand;
+    drawDock(h, lo, hi, inBand);
     $("critMult").textContent = "x" + fmt(CM.globalMult(s));
 
     if (++slow % 4) return;   // the rest only needs ~15 updates a second
@@ -353,7 +461,8 @@
       const btn = row.querySelector(".t-buy");
       btn.disabled = locked || q.n <= 0 || q.cost > s.energy;
       btn.firstChild.textContent = q.n > 1 ? `Buy ${q.n}` : "Buy";
-      btn.querySelector(".t-cost").textContent = fmt(q.cost) + " Energy";
+      const wait = locked ? "" : eta(q.cost, s.energy, rate);
+      btn.querySelector(".t-cost").textContent = fmt(q.cost) + " Energy" + (wait ? ` · ${wait}` : "");
     });
 
     // criticality
@@ -368,7 +477,7 @@
     $("meltCard").hidden = !fo && !s.meltdowns && s.crit < 3;
     $("meltBtn").disabled = !fo;
     $("meltDesc").textContent = fo
-      ? `Ready: reset everything but Fallout upgrades for ${fo} Fallout (more the further past ${fmt(CM.BAL.meltdownAt)} you go).`
+      ? `Ready: reset everything but Fallout upgrades for ${fo} Fallout. ${fo + 1} Fallout at ${fmt(CM.nextFalloutAt(s))} Energy.`
       : `Reach ${fmt(CM.BAL.meltdownAt)} Energy (best this run: ${fmt(s.best)}).`;
 
     // cards
@@ -380,12 +489,21 @@
         const u = CM.SHOP.find(x => x.id === id), L = CM.lvl(s, id), k = shopCost(u);
         done = L >= u.max;
         lvlText = `Level ${L}${done ? " · max" : " / " + u.max}`;
-        if (!done) { html = cost("e", k.e, s.energy) + cost("s", k.s, s.steam); can = s.energy >= k.e && s.steam >= k.s; }
+        if (!done) {
+          html = cost("e", k.e, s.energy) + cost("s", k.s, s.steam);
+          can = s.energy >= k.e && s.steam >= k.s;
+          // Only Energy short: say when it'll be there (Steam comes in vents, so no clock for that).
+          const w = s.steam >= k.s ? eta(k.e, s.energy, rate) : "";
+          if (w) html += `<span class="eta">in ${w}</span>`;
+        }
         shopCan = shopCan || can;
       } else if (kind === "lab") {
         const u = CM.LAB.find(x => x.id === id);
         done = !!s.lab[id];
+        const sw = done && id in s.auto;
         lvlText = done ? "Built" : "";
+        c.classList.toggle("toggle", sw);
+        c.classList.toggle("off", sw && !s.auto[id]);
         if (!done) { html = cost("i", u.iso, s.iso) + cost("s", u.s, s.steam); can = s.iso >= u.iso && s.steam >= u.s; }
         labCan = labCan || can;
       } else {
@@ -397,8 +515,11 @@
       }
       c.classList.toggle("can", can);
       c.classList.toggle(kind === "shop" ? "maxed" : "owned", done);
-      c.disabled = !can;
-      c.querySelector(".card-lvl").textContent = lvlText;
+      const isToggle = c.classList.contains("toggle");
+      c.disabled = !can && !isToggle;
+      const lv = c.querySelector(".card-lvl");
+      const lvHtml = isToggle ? `Built <span class="sw">${s.auto[id] ? "on" : "off"}</span>` : lvlText;
+      if (lv.innerHTML !== lvHtml) lv.innerHTML = lvHtml;
       const cc = c.querySelector(".card-cost");
       if (cc.innerHTML !== html) cc.innerHTML = html;
     });
@@ -409,7 +530,9 @@
     tabBtn("fallout").hidden = !(s.meltdowns || s.fallout);
 
     drawGoal(need, have, fo);
-    if (document.querySelector("#pane-log.on")) drawStats();
+    if (document.querySelector("#pane-log.on")) { drawStats(); drawHistory(); }
+    // The tab title shows Energy, so you can keep an eye on it from another tab.
+    if (slow % 60 === 0) document.title = `${fmt(s.energy)} Energy · Critical Mass`;
   }
   const shopCost = (u) => CM.shopCost(s, u);
 
@@ -442,10 +565,27 @@
       ["This run", fmtTime(st.runTime)], ["Total time", fmtTime(st.time)], ["Meltdowns", s.meltdowns],
       ["Criticalities", s.crit], ["Best Energy ever", fmt(st.bestEver)], ["Energy made", fmt(st.totalEnergy)],
       ["Vents", st.vents], ["Clean vents", `${st.clean} (${st.vents ? Math.round(st.clean / st.vents * 100) : 0}%)`],
-      ["SCRAMs", st.scrams],
+      ["SCRAMs", st.scrams], ["Best Rhythm", `${st.bestRhythm || 0} in a row`],
     ];
     const html = rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
     if ($("statList").innerHTML !== html) $("statList").innerHTML = html;
+  }
+
+  // Past Meltdowns: newest first, with how much faster than the run before it was.
+  function drawHistory() {
+    const h = s.history || [];
+    const key = JSON.stringify(h) + CM.notation;
+    if (key === lastHistory) return;
+    lastHistory = key;
+    if (!h.length) return;
+    const rows = h.map((r, i) => {
+      const prev = h[i + 1];
+      const diff = prev ? prev.time - r.time : 0;
+      const faster = prev && diff > 0 ? ` <span class="faster">-${fmtTime(diff)}</span>` : "";
+      return `<div class="h-row"><span>Run ${r.run}</span><span>${fmtTime(r.time)}${faster}</span>` +
+        `<span>+${r.fallout} Fallout</span><span>${fmt(r.best)}</span><span>${Math.round(r.clean * 100)}% clean</span></div>`;
+    }).join("");
+    $("historyList").innerHTML = `<div class="h-row h-head"><span>Run</span><span>Time</span><span>Fallout</span><span>Best Energy</span><span>Clean vents</span></div>` + rows;
   }
 
   requestAnimationFrame(draw);
