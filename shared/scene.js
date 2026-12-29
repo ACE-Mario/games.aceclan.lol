@@ -16,6 +16,11 @@
 //   data-cards="none"      no phase cards (games whose status changes every few seconds, like Kaboom)
 //   data-cards="^Night|^Day"   only show a card when the status matches this pattern (case-insensitive)
 //
+// A game can bring its own set without touching this file: load a script BEFORE this one that sets
+//   window.AceSceneSets = { lounge: { build: () => "<div class=set-wall></div>...", sting: a => {...} } }
+// and use data-set="lounge". build returns the layers like the SETS below; sting(a, tone, hiss) is optional.
+// The set's CSS lives with the game (Read the Room: party/readroom/set.js + style.css).
+//
 // Pages can also call AceScene.card("Big words", "small words") or AceScene.sting() themselves.
 // Everything respects the site's sound toggle (AceFX) and "reduce motion".
 window.AceScene = (() => {
@@ -241,6 +246,8 @@ window.AceScene = (() => {
 
   // ---- Build -------------------------------------------------------------------------------------------------------
   function build() {
+    const own = (window.AceSceneSets || {})[SET];               // a game's own set (see the top of this file)
+    if (own && !SETS[SET]) SETS[SET] = own.build;
     if (!SETS[SET] || document.querySelector(".ace-set")) return;
     const el = document.createElement("div");
     el.className = `ace-set set-${SET}`;
@@ -289,7 +296,12 @@ window.AceScene = (() => {
     booth: a => { tone(a, 440, 0, 0.3, 0.06, "sawtooth", 110); },                                                                           // tape stop
     stage: a => { hiss(a, 0, 0.6, 0.05, 800, 1600, 0.5); tone(a, 523, 0.1, 0.3, 0.05); tone(a, 784, 0.25, 0.4, 0.05); },                    // crowd swell + chime
   };
-  function sting() { const a = audio(); if (a && STINGS[SET]) try { STINGS[SET](a); } catch { /* sound is a nice-to-have */ } }
+  function sting() {
+    const a = audio();
+    const own = (window.AceSceneSets || {})[SET];
+    const play = STINGS[SET] || (own && own.sting && (x => own.sting(x, tone, hiss)));
+    if (a && play) try { play(a); } catch { /* sound is a nice-to-have */ }
+  }
 
   // ---- Phase card --------------------------------------------------------------------------------------------------
   // A strip that slides across the top part of the board with the new status, then slides away. Never takes clicks.

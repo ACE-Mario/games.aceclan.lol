@@ -50,6 +50,31 @@ What's your usual bedtime? | Before 10 | 10 to midnight | Midnight to 2 | After 
 Favourite holiday activity? | Lying on a beach | Seeing the sights | Eating everything | Sleeping in
 How do you eat chips from a packet? | One at a time | Handfuls | Tip the packet into my mouth | Share them out
 Best ice cream flavour? | Chocolate | Vanilla | Cookies and cream | Something fruity
+# Dec 29 additions
+How do you get into a cold pool? | Jump straight in | Slowly, one step at a time | Sit on the edge for ages | I don't
+What do you do with a free hour? | Nap | Scroll my phone | Play a game | Clean something
+How many alarms do you set? | One | Two or three | Four or more | None
+Best way to spend a rainy day? | Movies in bed | Games | Cook something big | Go out anyway
+What's in your pockets right now? | Phone only | Phone and keys | Receipts and rubbish | No pockets
+How do you sort your music? | Playlists for everything | One giant liked list | Whatever the app gives me | Radio
+How do you leave a party? | Say bye to everyone | Say bye to the host | Just disappear | I'm the last one there
+Best thing to find in a jacket pocket? | Money | Lollies | A lost earbud | A note from past me
+How do you answer an unknown number? | Pick up | Let it ring out | Google it first | Answer in a fake voice
+What's the first thing you'd buy with a big pay rise? | New tech | A holiday | Takeaway every night | Save it
+How do you eat a mango? | Cut into cubes | Peel and bite | Suck the seed | Don't bother
+What do you do in a long car trip? | Sleep | Music, loud | Talk the whole way | Count down every kilometre
+Best fast food breakfast? | Hash brown | Egg muffin | Hotcakes | Just coffee
+How do you deal with a loud chewer? | Say something | Put music on | Move away | Chew louder
+Best way to say goodnight in a group chat? | A proper message | One emoji | Just leave | I don't, I'm up all night
+How do you wrap a present? | Neat corners and tape | A bag and done | Whatever paper is around | Get the shop to do it
+How often do you check the weather? | Every morning | When it looks bad | Only when planning a trip | Never, I find out outside
+What's your go-to excuse for being late? | Traffic | Couldn't find my keys | Lost track of time | I don't make excuses
+Biggest food crime? | Pineapple on pizza | Ketchup on steak | Cold chips | Milk before the cereal
+How do you finish a jigsaw puzzle? | Edges first | Colours first | Random bits | I don't do jigsaws
+What's the best seat on a bus? | Front, by the window | Back row | Near the doors | Standing, I'll be quick
+Which chore do you hate most? | Dishes | Washing | Vacuuming | Taking the bins out
+How do you eat a chocolate wafer bar? | Snap one finger off | Bite across the lot | Chocolate off first | Dunk it
+Best thing about a holiday? | The flight there | The food | Doing nothing | Coming home
 
 [hot]
 What would {name} grab first if the house was on fire? | Phone | Pet | Snacks | Nothing, they'd film it
@@ -92,6 +117,27 @@ What's {name}'s ideal job? | Boss of something | Something creative | Outside al
 {name} sees a long queue. They... | Join it | Find another way | Ask what it's for, then join | Leave instantly
 How does {name} watch a series? | One a week | A few a night | The whole thing in one go | Starts it and never finishes
 {name} has to sing in public. They... | Go all in | Mumble through it | Make it a joke | Fake an emergency
+# Dec 29 additions
+{name} has five minutes left at a buffet. They go for... | Dessert | Another plate of mains | Something they haven't tried | Sneak snacks into a bag
+How does {name} handle losing a board game? | Laughs it off | Demands a rematch | Says the rules were wrong | Flips the table
+{name} wins a free year of one thing. Which? | Takeaway | Flights | Concert tickets | Video games
+What does {name} do first in a hotel room? | Jump on the bed | Check the view | Test the shower | Steal the soaps
+What would {name} do if they got a day of total silence? | Sleep the whole time | Read or play something | Go for a long walk | Hate it
+How does {name} react to a surprise party? | Loves it | Pretends to love it | Cries | Leaves
+{name} gets stuck on a desert island. They bring... | A phone with no signal | A knife | Snacks | A friend to blame
+What's {name}'s first move in a zombie apocalypse? | Raid the shops | Barricade the house | Find their friends | Become a zombie
+{name}'s go-to dance move? | The two-step sway | Arms in the air | Something from a video | Refuses to dance
+How does {name} carry the shopping in? | Everything in one trip | Two trips | Leaves some in the car | Gets someone else to
+What does {name} do when the wifi drops? | Restart the router | Phone data | Complain to everyone | Go outside, finally
+{name} gets to time travel once. Where to? | Dinosaurs | The far future | Their own past | They'd be too scared
+How would {name} do on a cooking show? | Wins it | Middle of the pack | Out first week | Sets the kitchen on fire
+What does {name} name a new pet? | A normal name | A food name | A person's name | Something extremely long
+{name}'s message when they're running late? | A proper apology | "On my way" (still at home) | A string of emojis | Nothing, they just show up
+How does {name} spend a long flight? | Sleeps | Back-to-back movies | Chats to the person next to them | Snacks the whole way
+{name} has to give a speech. They... | Write it weeks before | Write it on the way | Wing it completely | Get someone else to
+Which chore does {name} dodge the most? | Dishes | Washing | Cleaning the bathroom | All of them
+{name} gets a mystery box for $100. They... | Buy it straight away | Ask what's inside | Talk it down to $50 | Walk away
+What's {name}'s sleepover role? | Asleep first | Up all night | Organises the snacks | Tells the scary stories
 
 [split]
 Would you rather be able to talk to animals or speak every language? | Talk to animals | Every language
@@ -139,3 +185,28 @@ Would you rather have unlimited flights or unlimited food? | Flights | Food
 Do you read the last page of a book first? | Yes | Never
 Would you rather time travel 100 years back or 100 years forward? | Back | Forward
 Aliens: out there or not? | Out there | Not
+# Dec 29 additions
+Would you rather have a long weekend every week or a month off every year? | Long weekends | A month off
+Lights on or off when you sleep? | On | Off
+Would you rather be a famous actor or a famous athlete? | Actor | Athlete
+Do you talk to yourself? | Yes | No
+Would you rather explore a haunted house or a jungle at night? | Haunted house | Jungle
+Do you sing in the shower? | Yes | No
+Would you rather always be too hot or always be too cold? | Too hot | Too cold
+Do you reply to messages straight away? | Usually | Hardly ever
+Would you rather have a robot butler or a pet dragon? | Robot butler | Pet dragon
+Sunrise or sunset? | Sunrise | Sunset
+Would you rather never wait in a queue again or never get stuck in traffic again? | No queues | No traffic
+Do you name your devices? | Yes | No
+Would you rather read minds for a day or be invisible for a day? | Read minds | Be invisible
+Do you believe in luck? | Yes | No
+Would you rather have a rewind on conversations or a skip on boring days? | Rewind | Skip
+Have you ever cried at a movie? | Yes | Never
+Would you rather have free food forever or free travel forever? | Free food | Free travel
+Pancakes or waffles? | Pancakes | Waffles
+Would you rather live without music or without movies? | Without music | Without movies
+Do you sleep with socks on? | Yes | No way
+Would you rather be the best player on a bad team or the worst player on a great team? | Best on a bad team | Worst on a great team
+Would you rather go to space for a week or the bottom of the ocean for a day? | Space for a week | Ocean for a day
+Have you ever pretended to be on your phone to avoid someone? | Yes | Never
+Would you rather win an argument or keep the peace? | Win the argument | Keep the peace

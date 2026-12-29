@@ -43,7 +43,7 @@ error inbox). Those programs are on the PC, not in this repo.
 | `shared/fx.js`, `fx.css` | Browser-made sounds + sound toggle, card/chip motion, confetti, end banner, avatars |
 | `shared/showtime.js`, `.css` | Game-show kit: studio sounds, lighting cues, host lines, clock (Game shows shelf) |
 | `gameshows/showbook.js`, `.css`, `look.css` | Game shows' Hall of Fame / records view and shared show styling |
-| `shared/scene.js`, `scene.css` | Party "sets": `<script src=scene.js data-set="studio">` paints a room behind the game (fixed layer at z-index -1: wall, floor, SVG props, slow ambient motion), swaps the colour tokens to that room's material (`body.set-on-<set>`, `--s-tex`/`--s-slab` for panels), drops the status plaque in, slides a phase card across on status changes (`data-cards="none"` or a pattern to limit) and plays the set's sting. Sets: studio, post, parlour, workshop, cellar, clippings, bureau, town, office, booth, stage (one per existing party game). Matte only: no gloss/glow/bright blobs |
+| `shared/scene.js`, `scene.css` | Party "sets": `<script src=scene.js data-set="studio">` paints a room behind the game (fixed layer at z-index -1: wall, floor, SVG props, slow ambient motion), swaps the colour tokens to that room's material (`body.set-on-<set>`, `--s-tex`/`--s-slab` for panels), drops the status plaque in, slides a phase card across on status changes (`data-cards="none"` or a pattern to limit) and plays the set's sting. Sets: studio, post, parlour, workshop, cellar, clippings, bureau, town, office, booth, stage (one per existing party game). A game can bring its own set without editing scene.js: `window.AceSceneSets = {name: {build, sting}}` loaded before it (Read the Room's `lounge`). Matte only: no gloss/glow/bright blobs |
 | `shared/hostlines.js` | Host lines that react to the game: when scene.js reports a new status, plays one recorded line from the game's `voice/lines.json` whose `on` pattern matches (`voice/<id>.ogg`, recorded in the Voice Booth; silent if missing). Party games' `lines.json` hold these; the spoken How to play is `voice/howto.json` |
 | `gameshows/set.js`, `set.css` | The TV studio around the 8 seated shows (loaded after room.js, wraps `AceRoom.start` like view3d.js): a drawn set per show behind the stage (mountains, wheels, monitor walls, chase ladder, bookcases, comedy club, targets, theatre) + truss + audience that cheers, mood fades (`body[data-gs-mood]`: right/wrong/tense/big, never flashing), title bumpers at big moments, a drawn host with captions + "How to play" tour in the lobby, question slide-ins, score count-ups (Spin/Big Board/Hunted). One `DIRECTORS[show]` per show turns state changes into events. `window.AceSet` = `{say, bump, mood, voice}` |
 | `gameshows/<show>/voice/howto.json`, `lines.json` | Host voice script per show (recorded in `voicebooth/`): `[{id, text, context}]`, `howto-N` = How to play in order, `<event>_N` in lines.json = variants (game picks one). Audio = `voice/<id>.ogg` next to it, played with the caption when it exists, silent otherwise (Summit: voice only, its server writes the bubble text) |
@@ -163,10 +163,18 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   test: `node server/playtest/napkin_browsers.js [w h]` (3 browsers + 1 bot, local server on 5050)
 - `readroom/`: Read the Room, guess-your-friends game made with the Game Kit (`game.json`, page `readroom.js` on `shared/kit.js`):
   rounds take turns The Crowd (pick the answer most of the room picks; "most likely" voting is Yearbook's, not here),
-  The Hot Seat (one player answers about themselves, the rest guess) and The Split (this-or-that + guess the split); last
-  round double; end screen recap. Questions in `prompts.txt` ([crowd]/[hot]/[split]; general, about the players, no clan in-jokes). Host voice
-  (recorded in `voicebooth/`): `voice/lines.json` (77 game-moment lines, `<group>_<n>`, a random recorded one per group) +
-  `voice/howto.json` (12-part spoken How to play), `voice/voice.js` on `shared/voicelines.js` (silent if not recorded). `readroom.py` (KitGame)
+  The Hot Seat (one player answers about themselves, the rest guess; people get hot seats before bots) and The Split
+  (this-or-that + guess the split; the side counts as soon as it's tapped, the phase waits for the count). The Stray
+  (option, on by default): the ONE player alone on a Crowd answer holds it and can't win while holding it. Rounds option
+  "Everyone gets a hot seat" = 3 rounds per person (max 30). Last round double; end screen = awards worked out from the
+  game (Mind reader, Open book, Mystery, Herd animal, Pollster, Lone wolf, the pair "on the same wavelength") + recap.
+  Questions in `prompts.txt` ([crowd]/[hot]/[split], ~65 each; general, about the players, no clan in-jokes); a new
+  game deals questions not asked lately first (`RECENT` in `readroom.py`, memory only). Reveals play out row by row
+  (first draw only) with a "how you did" line. Painted set "lounge" (`set.js`, its own set for `shared/scene.js` via
+  `window.AceSceneSets`; CSS in `style.css`), one phase card per round from `readroom.js`. Host voice
+  (recorded in `voicebooth/`): `voice/lines.json` (88 game-moment lines, `<group>_<n>`, a random recorded one per group) +
+  `voice/howto.json` (13-part spoken How to play), `voice/voice.js` on `shared/voicelines.js` (silent if not recorded). `readroom.py` (KitGame).
+  Rules test: `server/playtest/readroom_rules.py` (quick set)
 - `forgery/`: ACE Forgery, drawing + bluffing (own design, Game Kit): every artist is told a secret title, the forger(s) only the theme;
   everyone draws on their own phone, the forger's peek (halfway, sees one artist's drawing so far), gallery vote for the forger + a star,
   unmask, then each forger picks the real title from 6 of the theme. No TV needed: the gallery shows on every player's screen from the vote on, tap a drawing = full-size view (`zoom`, on body, closes on a new phase); players only see a hung count while drawing. A seatless watcher = optional shared TV gallery wall (never sent the title).
