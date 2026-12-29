@@ -3,11 +3,14 @@
 //
 // - A "Hall of Fame" button joins the stage's top bar (next to Sound) whenever the show has records and no
 //   game is running. It opens a card with the records.
+// - Games with all-time feats (records.feats, Kaboom) get an "All-time feats" list on the card too.
 // - When a show ends with a new personal best or a new all-time show record, a gold ribbon says so.
 window.AceShowbook = (() => {
   "use strict";
   const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   let btn = null, card = null, last = null, cheered = "", title = "", first = true;
+  // Words a game can swap in (Kaboom says "game" and "Most words in a game", not "show" and "Top scores").
+  let words = {};
 
   const fmt = (n, label) => {
     const v = typeof n === "number" ? n.toLocaleString("en-GB", { maximumFractionDigits: 1 }) : esc(n);
@@ -53,28 +56,31 @@ window.AceShowbook = (() => {
     if (!r) { box.innerHTML = ""; return; }
     const label = r.label || "points";
     const top = (r.top || []).map((e, i) => `<li><b class="sb-rank">${i + 1}</b><span class="sb-name">${esc(e.name)}<small>${e.detail ? esc(e.detail) + " · " : ""}${day(e.at)}</small></span><span class="sb-score">${fmt(e.score, label)}</span></li>`).join("");
-    const wins = (r.wins || []).map(w => `<li><span class="sb-name">${esc(w.name)}<small>${w.played} show${w.played === 1 ? "" : "s"} played</small></span><span class="sb-score">${w.wins} win${w.wins === 1 ? "" : "s"}</span></li>`).join("");
+    const noun = words.noun || "show";
+    const wins = (r.wins || []).map(w => `<li><span class="sb-name">${esc(w.name)}<small>${w.played} ${noun}${w.played === 1 ? "" : "s"} played</small></span><span class="sb-score">${w.wins} win${w.wins === 1 ? "" : "s"}</span></li>`).join("");
     const recent = (r.recent || []).map(w => `<li><span class="sb-name">${esc(w.names.join(" & "))}<small>${day(w.at)}</small></span><span class="sb-score">${fmt(w.score, label)}</span></li>`).join("");
     const jackpot = r.jackpot != null ? `<h3 class="sb-wide">The Jackpot</h3><p class="sb-jack">Now <b>${fmt(r.jackpot)}</b> points.${(r.jackpots || []).length ? " Won by " + r.jackpots.map(j => `${esc(j.name)} (${fmt(j.amount)}, ${day(j.at)})`).join(", ") + "." : " Nobody has won it yet."}</p>` : "";
     const laughs = (r.laughs || []).length ? `<h3 class="sb-wide">Hall of Laughs</h3><ol class="sb-laughs">${r.laughs.map(l => `<li><small>${esc(l.prompt)}</small><q>${esc(l.text)}</q><span>${esc(l.name)} · ${l.votes} of ${l.total} vote${l.total === 1 ? "" : "s"} · ${day(l.at)}</span></li>`).join("")}</ol>` : "";
     const tally = r.tally ? `<h3 class="sb-wide">The Hunters</h3><ol class="sb-list sb-tally">${Object.entries(r.tally).map(([k, v]) => `<li><span class="sb-name">The ${esc(k[0].toUpperCase() + k.slice(1))}<small>caught ${v.caught || 0} · beaten ${v.beaten || 0}</small></span><span class="sb-score">${Math.round(100 * (v.caught || 0) / Math.max(1, (v.caught || 0) + (v.beaten || 0)))}%</span></li>`).join("")}</ol>` : "";
+    // All-time feats (Kaboom): one holder per feat, e.g. Longest word, Quickest throw.
+    const feats = (r.feats || []).length ? `<h3 class="sb-wide">All-time feats</h3><ol class="sb-list sb-feats">${r.feats.map(f => `<li><span class="sb-name">${esc(f.title)}<small>${esc(f.name)}${f.detail ? " · " + esc(f.detail) : ""} · ${day(f.at)}</small></span><span class="sb-score">${esc(f.show || (fmt(f.score) + (f.unit ? " " + f.unit : "")))}</span></li>`).join("")}</ol>` : "";
     box.innerHTML = `
       <button class="sb-close" type="button" aria-label="Close">×</button>
       <p class="sb-kicker">${esc(title)}</p>
       <h2>Hall of Fame</h2>
-      <p class="sb-sub">${r.shows} show${r.shows === 1 ? "" : "s"} played · ${r.low ? "lowest " + esc(label) + " wins" : "scores in " + esc(label)}</p>
+      <p class="sb-sub">${r.shows} ${noun}${r.shows === 1 ? "" : "s"} played${words.sub != null ? (words.sub ? " · " + esc(words.sub) : "") : " · " + (r.low ? "lowest " + esc(label) + " wins" : "scores in " + esc(label))}</p>
       <div class="sb-cols">
-        <div><h3>${r.low ? "Lowest scores" : "Top scores"}</h3><ol class="sb-list">${top || "<li class='sb-none'>Nobody yet</li>"}</ol></div>
+        <div><h3>${esc(words.top || (r.low ? "Lowest scores" : "Top scores"))}</h3><ol class="sb-list">${top || "<li class='sb-none'>Nobody yet</li>"}</ol></div>
         <div><h3>Most wins</h3><ol class="sb-list">${wins || "<li class='sb-none'>Nobody yet</li>"}</ol>
              <h3>Last winners</h3><ol class="sb-list">${recent || "<li class='sb-none'>Nobody yet</li>"}</ol></div>
-      </div>${tally}${jackpot}${laughs}`;
+      </div>${feats}${tally}${jackpot}${laughs}`;
   }
 
   function ribbon(list, label) {
     const lines = list.map(x => {
       const rec = x.flags.includes("record");
       const sc = x.score != null ? `: <b>${fmt(x.score, label)}</b>` : "";
-      return `<li class="${rec ? "rec" : ""}"><b>${esc(x.name)}</b> ${rec ? "set a new all-time show record" : "beat their personal best"}${sc}</li>`;
+      return `<li class="${rec ? "rec" : ""}"><b>${esc(x.name)}</b> ${rec ? `set a new all-time ${words.noun || "show"} record` : "beat their personal best"}${sc}</li>`;
     }).join("");
     const el = document.createElement("div");
     el.className = "sb-ribbon";
@@ -86,8 +92,10 @@ window.AceShowbook = (() => {
     setTimeout(() => el.remove(), 9800);
   }
 
-  function update(s, showTitle) {
+  // words (optional): { noun: "game", top: "Most words in a game", sub: "" } for games that aren't shows.
+  function update(s, showTitle, wordsFor) {
     if (!ensure()) return;
+    if (wordsFor) words = wordsFor;
     title = showTitle || document.title.replace(/\s*[|·-].*$/, "");
     const inGame = s.started && !s.over;
     if (s.records !== undefined) last = s.records;

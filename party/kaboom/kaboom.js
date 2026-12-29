@@ -354,14 +354,16 @@
     if (!ev) return;
     if (ev.kind === "lit") {
       sfx("light");
-      flashNote(s.bomb === 1 ? "Bomb 1" : `Bomb ${s.bomb}`, "lit");
+      // stuck letters: the ones that just blew someone up are back on the bomb
+      if (ev.stuck) flashNote(`Same letters: ${String(s.prompt || "").toUpperCase()}`, "stuck");
+      else flashNote(s.bomb === 1 ? "Bomb 1" : `Bomb ${s.bomb}`, "lit");
     } else if (ev.kind === "pass" || ev.kind === "skip") {
       sfx("toss");
       if (ev.kind === "pass") wordPop(ev.seat, ev.word, ev.heal);
       if (ev.heal) { sfx("heal"); heartPop(ev.seat); }
       if (ev.alpha) flashNote(`${apiRef.seatName(ev.seat)} finished the alphabet!`, "lit");
     } else if (ev.kind === "boom") {
-      blast(ev.seat, ev.out, ev.could, ev.prompt);
+      blast(ev.seat, ev.out, ev.could, ev.prompt, ev.escaped, ev.sticks);
     }
   }
 
@@ -392,7 +394,7 @@
     d.classList.remove("healed"); void d.offsetWidth; d.classList.add("healed");
   }
 
-  function blast(seat, out, could, prompt) {
+  function blast(seat, out, could, prompt, escaped, sticks) {
     sfx("boom");
     const b = $("blast");
     const victim = seatEl(seat);
@@ -422,7 +424,9 @@
     b.innerHTML = `<div class="flash"></div><div class="ring"></div><div class="ring r2"></div>${bits}
       <div class="burst"><svg viewBox="0 0 200 140" aria-hidden="true"><polygon points="100,4 116,40 152,14 146,52 196,46 158,74 194,104 144,98 150,136 112,110 96,138 84,108 46,132 54,96 6,102 42,72 4,40 54,48 48,8 84,38"/></svg>
         <span class="boom-word">KABOOM!</span><span class="boom-who">${esc(out ? `${name} is out!` : `${name} loses a heart`)}</span>
-        ${could && could.length ? `<span class="boom-could">Could have played: ${could.map(w => marked(w, prompt)).join(" · ")}</span>` : ""}</div>`;
+        ${could && could.length ? `<span class="boom-could">Could have played: ${could.map(w => marked(w, prompt)).join(" · ")}</span>` : ""}
+        ${sticks ? `<span class="boom-could">The letters <mark>${esc(String(prompt || "").toUpperCase())}</mark> stick for the next bomb</span>` : ""}
+        ${escaped && escaped.seat !== seat ? `<span class="boom-shave">${esc(apiRef.seatName(escaped.seat))} got rid of it with ${escaped.left.toFixed(1)} s to spare</span>` : ""}</div>`;
     b.classList.remove("go");
     void b.offsetWidth;
     b.classList.add("go");
@@ -466,6 +470,9 @@
     if (hard) awards.push(["Toughest letters", hard.seat, `${hard.hardest.prompt.toUpperCase()} → ${hard.hardest.word.toUpperCase()}`]);
     const most = by(r => r.words || null, (a, b) => b - a);
     if (most) awards.push(["Most words", most.seat, `${most.words}`]);
+    // Closest shave: who passed a bomb on with the least fuse left (only told now the game is over).
+    const shave = by(r => r.shave ? r.shave.left : null, (a, b) => a - b);
+    if (shave && shave.shave.left < 3) awards.push(["Closest shave", shave.seat, `${shave.shave.word.toUpperCase()} with ${shave.shave.left.toFixed(2)} s left`]);
     box.innerHTML = `<h2>Final standings</h2>
       <table><thead><tr><th></th><th>Player</th><th>Words</th><th>Longest</th><th>Fastest</th><th>Hardest letters</th>${s.alphabet ? "<th>Alphabets</th>" : ""}</tr></thead><tbody>
       ${rows.map(r => `<tr class="${r.place === 1 ? "first" : ""}">
@@ -477,7 +484,28 @@
         <td>${cell(r.hardest && `<mark>${esc(r.hardest.prompt.toUpperCase())}</mark> <small>${lvName[r.hardest.lv] || ""}</small>`)}</td>
         ${s.alphabet ? `<td>${r.alphas || cell(null)}</td>` : ""}</tr>`).join("")}
       </tbody></table>
-      ${awards.length ? `<div class="kb-awards">${awards.map(([t, seat, v]) => `<div><small>${t}</small><b>${esc(apiRef.seatName(seat))}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}`;
+      ${awards.length ? `<div class="kb-awards">${awards.map(([t, seat, v]) => `<div><small>${t}</small><b>${esc(apiRef.seatName(seat))}</b><span>${esc(v)}</span></div>`).join("")}</div>` : ""}
+      ${feats(s.feats)}${story(s.history)}`;
+  }
+
+  // All-time records this game broke (the Hall of Fame button has the whole book).
+  function feats(list) {
+    if (!list || !list.length) return "";
+    return `<div class="kb-feats"><b>New all-time record${list.length === 1 ? "" : "s"}</b>${list.map(f =>
+      `<span>${esc(f.feat)}: <i>${esc(f.name)}</i> ${esc(f.value)}</span>`).join("")}</div>`;
+  }
+
+  // "How it went": every bomb as a line of the words that passed it, ending with who it blew up.
+  function story(history) {
+    if (!history || !history.length) return "";
+    const rows = history.map(b => {
+      const chain = b.chain.map(([seat, word, prompt]) =>
+        `<span class="w" style="--av:${AceFX.color(seat)}" title="${esc(apiRef.seatName(seat))}">${marked(word, prompt)}</span>`).join("");
+      const more = b.words > b.chain.length ? `<span class="dim">+${b.words - b.chain.length} earlier</span>` : "";
+      return `<li><small>Bomb ${b.n} · ${b.secs.toFixed(0)} s</small><div class="chain">${more}${chain || '<span class="dim">no words</span>'}` +
+        `<span class="bang" style="--av:${AceFX.color(b.boom)}">💥 ${esc(apiRef.seatName(b.boom))}${b.out ? " out" : ""} on <mark>${esc(b.prompt.toUpperCase())}</mark></span></div></li>`;
+    }).join("");
+    return `<details class="kb-story"><summary>How it went, bomb by bomb (${history.length})</summary><ol>${rows}</ol></details>`;
   }
 
   // ---- The 3D table (optional) -------------------------------------------------------------------
@@ -534,6 +562,7 @@
       });
     }
     document.body.classList.toggle("kb-live", !!(s.started && !s.over));
+    if (window.AceShowbook) AceShowbook.update(s, "ACE Kaboom", { noun: "game", top: "Most words in a game", sub: "bots don't count" });   // Hall of Fame button (lobby + end) and record ribbon
     viewToggle();
     sync3d(s);
     if (!s.started) {
@@ -605,7 +634,8 @@
     else if (lastEvent === null) lastEvent = 0;
 
     const myTurn = s.phase === "lit" && s.turn === s.mySeat;
-    const level = `Heat ${s.level} of 5 · Bomb ${s.bomb || 1} · ${s.count} word${s.count === 1 ? "" : "s"}`;
+    const level = `Heat ${s.level} of 5 · Bomb ${s.bomb || 1} · ${s.count} word${s.count === 1 ? "" : "s"}` +
+      (s.stuck ? " · stuck letters" : "");
     if (s.over) api.status(s.winner != null ? `${api.seatName(s.winner)} wins` : "Game over", s.result, "win");
     else if (myTurn) api.status("Your bomb!", level, "go");
     else if (s.phase === "boom") api.status("KABOOM!", level, "bad");
@@ -625,6 +655,9 @@
       { key: "fuse", label: "Fuse", choices: [["normal", "Normal fuse"], ["short", "Short fuse (frantic)"], ["long", "Long fuse (relaxed)"]] },
       { key: "start", label: "Letters", choices: [["1", "Start easy, get harder"], ["0", "Start very easy (kids, new players)"], ["2", "Start hard"], ["3", "Brutal from the start"]] },
       { key: "alphabet", label: "Alphabet bonus", choices: [["on", "Alphabet bonus on"], ["off", "Alphabet bonus off"]] },
+      { key: "stick", label: "After a blast", choices: [["new", "New letters after a blast"], ["stick", "Letters stick after a blast (up to 2 blasts)"]] },
+      { key: "dict", label: "Words", choices: [["english", "English words"], ["clan", "English + League champions + VALORANT agents"]] },
+      { key: "bots", label: "Bots", choices: [["normal", "Normal bots"], ["easy", "Easy bots"], ["sharp", "Sharp bots"]] },
       { key: "hold", label: "Time after a pass", choices: [["auto", "Fuse's own (4 s normal, 3 short, 5 long)"], ["2", "At least 2 s after a pass"], ["3", "At least 3 s"], ["4", "At least 4 s"], ["5", "At least 5 s"], ["6", "At least 6 s"], ["8", "At least 8 s"], ["10", "At least 10 s"], ["0", "None (it can blow the moment it lands)"]] },
     ],
     myTurn: s => s.phase === "lit" && s.turn === s.mySeat,
@@ -638,7 +671,10 @@
       <li>No word can be used twice in a game. Everyone can see what the holder is typing.</li>
       <li>A word of <b>11 or more letters</b> wins back a heart (up to what you started with).</li>
       <li><b>Alphabet bonus</b> (if the leader leaves it on): the strip under the word shows 18 common letters. Use every one of them across your words and you win back a heart too, then the strip starts again.</li>
-      <li>When the bomb blows, everyone sees a few words that would have worked. At the end there's a table of who played what.</li>
+      <li>When the bomb blows, everyone sees a few words that would have worked, and who got rid of it just in time. At the end there's a table of who played what and the whole game bomb by bomb.</li>
+      <li><b>After a blast</b> (leader's choice): new letters, or the letters that blew someone up <b>stick</b> on the next bomb (up to 2 blasts in a row, and the answers stay hidden).</li>
+      <li><b>Words</b> (leader's choice): plain English, or English plus every League champion and VALORANT agent name (KAISA, JINX, KAYO…). Gaming words like NERFED and RESPAWN always count.</li>
+      <li>Every game goes in the <b>Hall of Fame</b> (button at the top): most wins, most words in a game and all-time feats like the longest word and the closest shave. Bots don't count.</li>
       <li>It gets hotter as you go: rarer letters, and shorter fuses after every blast. Last one standing wins.</li>
     </ol>`,
     render,

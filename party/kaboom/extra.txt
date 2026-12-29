@@ -1,0 +1,35 @@
+# ACE Kaboom: extra words people will try that the SCOWL spelling lists don't have.
+# Gaming, internet and newer everyday words. Every word on a line counts (spaces or new lines between them).
+# Lines starting with # are notes. Keep them lowercase, letters only (the game strips anything else anyway).
+# These are always allowed. They are never used to pick the letters on the bomb, and bots don't play them.
+
+# internet + chat
+ok okay okays lol lols lmao rofl omg brb afk afks gg ggs wp noob noobs newbie newbies n00b
+emoji emojis emoticon emoticons selfie selfies yeet yeeted yeeting vlog vlogs vlogged vlogging vlogger vloggers
+blog blogs blogged blogging blogger bloggers podcast podcasts podcaster podcasters livestream livestreams
+livestreamed livestreaming streamer streamers streamed streaming wifi hashtag hashtags meme memes memed meming
+dm dms dmed dming vibe vibes vibing vibed sus cringe cringey cringy salty salted ragequit ragequits ragequitting
+spam spams spammed spamming spammer spammers troll trolls trolled trolling troller trollers lurk lurker lurkers
+unfollow unfollowed unfollowing unfriend unfriended unsubscribe unsubscribed subreddit subreddits upvote upvotes
+upvoted downvote downvotes downvoted screenshot screenshots screenshotted screencap clickbait doomscroll
+doomscrolling binge binged bingeing bingewatch googled googling app apps smartphone smartphones touchscreen
+username usernames login logins logout signup signups offline online inbox webcam webcams headset headsets
+
+# gaming
+esport esports gamer gamers gaming gamepad gamepads keybind keybinds keybinding respawn respawns respawned
+respawning nerf nerfs nerfed nerfing buff buffs buffed buffing debuff debuffs debuffed op overpowered
+underpowered meta metas noscope noscoped headshot headshots headshotted oneshot oneshots oneshotted
+gank ganks ganked ganking ganker jungler junglers jungling laner laners laning midlaner toplaner botlaner
+support supports carry carries carried carrying feed feeds fed feeding feeder feeders inting inter inters
+smurf smurfs smurfed smurfing tryhard tryhards tryharding sweaty camper campers camping clutched clutches
+clutching ace aces aced acing teamwipe wipe wiped wiping aggro kite kites kited kiting cooldown cooldowns
+ult ults ulted ulting ultimate skillshot skillshots minion minions farm farmed farming lasthit lasthits
+lag lags lagged lagging laggy ping pings pinged pinging rank ranks ranked ranking unranked elo mmr
+grind grinds grinding grinder grinded speedrun speedruns speedrunner speedrunners speedrunning glitch
+glitches glitched glitching hitbox hitboxes loadout loadouts lootbox lootboxes playthrough playthroughs
+walkthrough walkthroughs cutscene cutscenes checkpoint checkpoints teleport teleports teleported teleporting
+teleporter teleporters spawn spawns spawned spawning spawnpoint healthbar mana minimap minimaps
+crossplay multiplayer singleplayer coop pvp pve mmo mmos rpg rpgs fps npc npcs boss bosses
+teammate teammates duo duos trio trios squad squads squadmate lobby lobbies matchmaking queue queued
+queueing dodged dodging afking tilted tilting griefer griefers griefing modded modding modder modders
+emote emotes emoted emoting skin skins reskin unboxing creeper creepers enderman redstone netherite
