@@ -59,3 +59,25 @@ P.alternatesWorth({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alt
   assert.strictEqual(l[0].id, "Alternate_ModularFrameHeavy");
   console.log("recipe planner ok");
 });
+
+// the factory board's calculator (modelcalc.js), same rules as the game
+const MC = require(path.join(ROOT, "satisfactory/recipe/modelcalc.js"));
+assert.strictEqual(MC.parseAmount("1 1/5"), 1.2); assert.strictEqual(MC.parseAmount("6/5"), 1.2); assert(isNaN(MC.parseAmount("x")));
+assert.strictEqual(MC.fraction(1.2), "1 1/5");
+const chain = (lim) => ({ nodes: [{ id: 1, type: "miner", item: "OreIron", limit: lim }, { id: 2, type: "recipe", recipe: "IngotIron" }, { id: 3, type: "recipe", recipe: "IronPlate" }, { id: 4, type: "recipe", recipe: "IronRod" }],
+  edges: [{ id: "a", from: 1, fp: 0, to: 2, tp: 0 }, { id: "b", from: 2, fp: 0, to: 3, tp: 0 }, { id: "c", from: 2, fp: 0, to: 4, tp: 0 }] });
+let res = MC.calc(chain("120"), data, "full");
+assert.deepStrictEqual([res.values[1], res.values[2], res.values[3], res.values[4]], [120, 4, 2, 4], "full: ingots split evenly");
+res = MC.calc(chain(""), data, "full");
+assert.strictEqual(res.values[2], null, "nothing limits it: blank");
+const man = chain("120"); man.nodes[2].limit = "1";
+res = MC.calc(man, data, "manual");
+assert.deepStrictEqual([res.values[3], res.values[4]], [1, 6], "manual: the rest of the ingots go to rods");
+// an input with no belt stops the machine (Basic Iron Ingot needs limestone too)
+res = MC.calc({ nodes: [{ id: 1, type: "miner", item: "OreIron", limit: "60" }, { id: 2, type: "recipe", recipe: "Alternate_IronIngot_Basic" }], edges: [{ id: "a", from: 1, fp: 0, to: 2, tp: 0 }] }, data, "full");
+assert.strictEqual(res.values[2], 0);
+// priority splitter: the top output fills first
+res = MC.calc({ nodes: [{ id: 1, type: "miner", item: "IronIngot", limit: "60" }, { id: 2, type: "prio", item: "IronIngot" }, { id: 3, type: "sink", item: "IronIngot", limit: "40" }, { id: 4, type: "sink", item: "IronIngot" }],
+  edges: [{ id: "a", from: 1, fp: 0, to: 2, tp: 0 }, { id: "b", from: 2, fp: 0, to: 3, tp: 0 }, { id: "c", from: 2, fp: 1, to: 4, tp: 0 }] }, data, "full");
+assert.deepStrictEqual([res.flows.b, res.flows.c], [40, 20], "priority output first");
+console.log("factory board calculator ok");

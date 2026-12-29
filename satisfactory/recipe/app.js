@@ -75,7 +75,7 @@
   }
 
   function drawFlow() {
-    if ($("v-flow").hidden) return;                 // drawn when its tab opens (it needs its real size to fit)
+    if ($("v-flow").hidden || $("bestview").hidden) return;                 // drawn when its tab opens (it needs its real size to fit)
     const empty = $("gempty");
     if (!result || result.status !== "optimal") { G.draw({ raw: {}, fed: {}, recipes: [], out: {}, spare: {} }, D, {}); empty.hidden = false;
       empty.textContent = result && result.status === "empty" ? "Add an item on the left to see its factory." : "No factory for these settings."; return; }
@@ -421,11 +421,27 @@
     document.querySelectorAll("[data-bp]").forEach((a) => (a.href = "/blueprints"));
   }
 
+  // ---------------- page modes: the board (default) or best recipes ----------------
+  let M = null;
+  function setMode(m) {
+    document.querySelectorAll("#modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+    $("boardview").hidden = m !== "board"; $("bestview").hidden = m !== "best";
+    try { localStorage.setItem("ace-recipe-mode", m); } catch (e) {}
+    if (m === "best") solve(); else if (M) M.redraw();
+  }
+  $("modes").onclick = (ev) => { const b = ev.target.closest("button"); if (b) setMode(b.dataset.mode); };
+  $("toBoard").onclick = () => {
+    if (!result || result.status !== "optimal") { toast("Nothing to put on the board yet"); return; }
+    const name = M.loadPlan(result, plan.name && plan.name !== "New plan" ? plan.name : plan.targets.map((t) => nameOf(t.item)).join(" + "));
+    setMode("board"); M.fit(); toast(`Opened as board "${name}"`);
+  };
+
   // ---------------- start ----------------
   fetch(BASE + "data.json").then((r) => r.json()).then((data) => {
     D = data; P = AcePlan.create(D);
     for (const k in D.items) byName[D.items[k][0].toLowerCase()] = k;
     $("itemlist").innerHTML = itemsWithRecipes().map((k) => `<option value="${esc(nameOf(k))}">`).join("");
+    M = AceModeler.create($("board"), D, { summary: $("summary"), toast });
     G = AceGraph.create($("graph"), {
       onPick: (n) => showPop(n && n.kind !== "have" ? n : null),
       onMoved: (pos) => { plan.pos = pos; put("ace-recipe-current", plan); },
@@ -435,6 +451,8 @@
     drawSide();
     const tab = (location.hash.match(/tab=(\w+)/) || [])[1];
     if (tab && $("v-" + tab)) switchTab(tab);
-    solve();
+    let mode = "board"; try { mode = localStorage.getItem("ace-recipe-mode") || "board"; } catch (e) {}
+    if (fromHash() || tab) mode = "best";
+    setMode(mode);
   }).catch(() => { $("sum").innerHTML = `<span class="bad">Couldn't load the recipe list.</span>`; });
 })();

@@ -17,7 +17,19 @@
   <nav class="topnav"><a href="../" data-map>Live map</a><a href="../blueprints/" data-bp>Blueprints</a><a class="on" href="./">Recipes</a></nav>
 </header>
 
-<div class="app">
+<nav class="modes" id="modes">
+  <button data-mode="board" class="on">Factory board</button>
+  <button data-mode="best">Best recipes</button>
+</nav>
+
+<!-- the board: lay out machines yourself, like Satisfactory Modeler (modeler.js + modelcalc.js) -->
+<div class="boardview" id="boardview">
+  <div class="board" id="board"></div>
+  <aside class="summary" id="summary"></aside>
+</div>
+
+<!-- best recipes: tell it what you want and it picks the recipes (planner.js) -->
+<div class="app" id="bestview" hidden>
   <!-- left: the wish list and how to plan it -->
   <aside class="side" id="side">
     <section class="card">
@@ -74,6 +86,7 @@
   <!-- right: the answer -->
   <main class="main">
     <div class="sum" id="sum"></div>
+    <div class="tobar"><button id="toBoard" class="btn sm">Put this plan on the board</button><span class="muted">Opens it as a new board you can change machine by machine.</span></div>
     <nav class="tabs" id="tabs">
       <button data-tab="flow" class="on">Flow chart</button>
       <button data-tab="build">Buildings</button>
@@ -113,6 +126,8 @@
 <script src="lp.js"></script>
 <script src="planner.js"></script>
 <script src="graph.js"></script>
+<script src="modelcalc.js"></script>
+<script src="modeler.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

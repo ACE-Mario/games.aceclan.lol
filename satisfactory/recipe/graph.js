@@ -270,5 +270,5 @@
     return { draw, fit, tidy, zoomBy, svg, get model() { return m; } };
   }
 
-  root.AceGraph = { create, model, carrier, machinesText, fmt };
+  root.AceGraph = { create, model, layout, carrier, machinesText, fmt, W, HEAD, ROW };
 })(typeof self !== "undefined" ? self : this);
