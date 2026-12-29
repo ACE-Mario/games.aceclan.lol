@@ -1171,3 +1171,112 @@ Wheat
 Sugar cane
 Bamboo
 Cactus
+
+# Hypixel SkyBlock: the NPCs, bosses, items and pets the clan knows best (names checked against
+# hypixel.aceclan.lol's data files, Dec 29). Kept to well-known ones so they're fair to guess.
+## skyblock | Hypixel SkyBlock | #d4a017
+Elizabeth
+Kat
+Bea
+Rhys
+Jacob
+Anita
+Elle
+Lumber Jack | lumberjack
+Banker
+Auction Master
+Mort
+Fetchur
+Puzzler
+Gwendolyn
+Bartender
+Fear Mongerer
+Diana
+Marina
+Foxy
+Finnegan
+Cole
+Aatrox
+Paul
+Scorpius
+Derpy
+Necron
+Sadan
+Livid
+Thorn
+Bonzo
+Scarf
+The Professor | professor
+Maxor
+Storm
+Goldor
+Kuudra
+Sven Packmaster | sven
+Revenant Horror | revenant
+Tarantula Broodfather | tarantula, broodfather
+Voidgloom Seraph | voidgloom, enderman slayer
+Inferno Demonlord | inferno, blaze slayer
+Riftstalker Bloodfiend | vampire slayer, bloodfiend
+Arachne
+Broodmother
+Magma Boss
+Headless Horseman
+Lord Jawbus | jawbus
+Thunder
+Sea Emperor
+Yeti
+Great White Shark
+Grim Reaper
+Golden Goblin
+Minos Inquisitor | inquisitor
+King Minos
+Bal
+Corleone
+Team Treasurite
+Star Sentry
+Automaton
+Yog
+Scatha
+Grandma Wolf
+Hyperion | hype
+Aspect of the End | aote
+Aspect of the Dragons | aotd
+Terminator | term
+Juju Shortbow | juju
+Midas' Sword | midas sword, midas
+Giant's Sword | giants sword, gs
+Livid Dagger
+Shadow Fury
+Bonemerang
+Spirit Sceptre | spirit scepter
+Necron's Blade | necron blade
+Dark Claymore | claymore
+Emerald Blade
+Wither Shield
+Grappling Hook | grapple
+Treecapitator | treecap
+Divan's Drill | divan drill, divans drill
+Titanium Drill
+Gemstone Gauntlet
+Rod of the Sea
+Booster Cookie | cookie
+God Potion | god pot
+Hot Potato Book | hpb
+Fuming Potato Book | fpb
+Recombobulator 3000 | recomb, recombobulator
+Summoning Eye
+Kismet Feather | kismet
+Reaper Mask
+Superior Dragon Armor | superior, superior dragon
+Young Dragon Armor | young dragon
+Wise Dragon Armor | wise dragon
+Farm Suit
+Mushroom Armor
+Lapis Armor
+Shadow Assassin Armor | shadow assassin
+Necron's Armor | necron armor
+Golden Dragon | gdrag, golden drag
+Griffin
+Elephant
+Mooshroom Cow
+Phoenix

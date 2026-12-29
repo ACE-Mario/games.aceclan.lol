@@ -11,5 +11,15 @@
   {"id": "other-3", "text": "Their turn. Remember, yes, no or maybe.", "context": "Light, setting up someone else's turn.", "on": "'s turn"},
   {"id": "end-1", "text": "Game over! Let's see who knew themselves best.", "context": "Big finish.", "on": "^Game over"},
   {"id": "end-2", "text": "That's the party. Cards off, everyone.", "context": "Big finish.", "on": "^Game over"},
-  {"id": "end-3", "text": "Well played. Some of you were very far off.", "context": "Big finish.", "on": "^Game over"}
+  {"id": "end-3", "text": "Well played. Some of you were very far off.", "context": "Big finish.", "on": "^Game over"},
+  {"id": "solved-1", "text": "Got it! Somebody give them a round of applause.", "context": "Delighted party host, someone just worked out their card.", "on": "^Got it"},
+  {"id": "solved-2", "text": "Yes! They actually know who they are.", "context": "Delighted, slightly surprised party host.", "on": "^Got it"},
+  {"id": "solved-3", "text": "Nailed it. Card off, take a bow.", "context": "Big, warm party host celebration.", "on": "^Got it"},
+  {"id": "solved-4", "text": "There it is! Took you long enough.", "context": "Teasing party host, someone finally got their card.", "on": "^Got it"},
+  {"id": "wrong-1", "text": "Ooh, not quite.", "context": "Sympathetic but cheeky, a wrong guess.", "on": "^Not quite"},
+  {"id": "wrong-2", "text": "Close? The table decides.", "context": "Playful, the others vote on whether a near-miss counts.", "on": "^Not quite"},
+  {"id": "wrong-3", "text": "Hmm. Is that close enough? Over to you lot.", "context": "Playful, handing the call to the other players.", "on": "^Not quite"},
+  {"id": "giveup-1", "text": "Gave up! Have a look at what you were.", "context": "Light teasing, someone gave up on their card.", "on": "gave up$|^Gave up"},
+  {"id": "giveup-2", "text": "No shame in it. Well, a little shame.", "context": "Deadpan joke, someone gave up.", "on": "gave up$|^Gave up"},
+  {"id": "giveup-3", "text": "Off it comes. Were you even close?", "context": "Teasing, the card is revealed after giving up.", "on": "gave up$|^Gave up"}
 ]

@@ -7,31 +7,41 @@
  {
   "id": "howto-2",
   "text": "On your turn, ask yes or no questions out loud on the call. Like, am I a person? Am I in a film?",
-  "context": "How to play, part 2 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 2 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-3",
   "text": "Everyone else answers Yes, No or Maybe, and the majority answer counts. With the classic rule, you keep asking until you hear a No.",
-  "context": "How to play, part 3 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 3 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-4",
   "text": "Think you know who you are? Type your guess any time on your turn. Small typos are fine.",
-  "context": "How to play, part 4 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 4 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-5",
   "text": "You get ten points for getting your card, plus bonus points the fewer questions you needed. The first three people to solve theirs get extra.",
-  "context": "How to play, part 5 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 5 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-6",
-  "text": "A wrong guess costs two points, and ends your turn. Stuck? Buy a hint on your turn for three points.",
-  "context": "How to play, part 6 of 7. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "text": "A wrong guess ends your turn and knocks two points off that card. Stuck? A hint knocks off three. You can always see what your card's worth.",
+  "context": "How to play, part 6 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-7",
-  "text": "The leader picks the packs: famous people, characters, games, League champions, animals, food, and loads more. Have fun!",
+  "text": "Stuck for questions? The Try row suggests good ones, based on what you already know.",
+  "context": "How to play, part 7 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-8",
+  "text": "Somebody answered wrong? Anyone can press Fix an answer and change it. Everyone sees who fixed what, so no funny business.",
+  "context": "How to play, part 8 of 9. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-9",
+  "text": "The leader picks the packs: famous people, characters, games, League champions, SkyBlock, food, and loads more. Pick Same pack for everyone to keep it fair. Have fun!",
   "context": "How to play, sign-off line. Chatty, cheeky party host, like explaining it to mates on a call explaining the rules to new players before the first round. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  }
 ]
