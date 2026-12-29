@@ -288,5 +288,75 @@
   "id": "outro",
   "text": "Thanks for playing, class. Same time next year?",
   "context": "Very last line after the awards."
+ },
+ {
+  "id": "write_1",
+  "text": "Before we start: you're writing some of tonight's prompts. Keep it friendly, keep it funny. Nobody will know it was you.",
+  "context": "The 'Your own prompts' phase starts (before the first prompt). Pick one."
+ },
+ {
+  "id": "write_2",
+  "text": "Pens out! Write a who's-most-likely-to of your own. I'll mix them in, and I'll never tell who wrote what.",
+  "context": "The 'Your own prompts' phase starts (before the first prompt). Pick one."
+ },
+ {
+  "id": "written_1",
+  "text": "Your prompts are in the deck. Let's see who wrote the dangerous ones.",
+  "context": "The written prompts were mixed in and the first prompt is up. Pick one."
+ },
+ {
+  "id": "written_2",
+  "text": "Got them! Some of these came from this very room. Act natural.",
+  "context": "The written prompts were mixed in and the first prompt is up. Pick one."
+ },
+ {
+  "id": "own_prompt_1",
+  "text": "This one was written by someone in this room. Interesting.",
+  "context": "A prompt a player wrote comes up (instead of the normal prompt line). Pick one."
+ },
+ {
+  "id": "own_prompt_2",
+  "text": "One of yours! I won't say whose.",
+  "context": "A prompt a player wrote comes up (instead of the normal prompt line). Pick one."
+ },
+ {
+  "id": "own_prompt_3",
+  "text": "Ooh, a homemade one. Somebody here had a reason to write that.",
+  "context": "A prompt a player wrote comes up (instead of the normal prompt line). Pick one."
+ },
+ {
+  "id": "swap_1",
+  "text": "Nope, let's try a different one.",
+  "context": "The leader swapped the prompt for a new one. Pick one."
+ },
+ {
+  "id": "swap_2",
+  "text": "Fresh prompt, coming right up. Picks start again.",
+  "context": "The leader swapped the prompt for a new one. Pick one."
+ },
+ {
+  "id": "reveal_split_1",
+  "text": "A split room! Everyone picked someone different. Bets are handed back.",
+  "context": "The reveal: every vote went to a different player, so there's no winner and nobody wins or loses chips. Pick one."
+ },
+ {
+  "id": "reveal_split_2",
+  "text": "Well, nobody agrees on anything. No winner this time, keep your chips.",
+  "context": "The reveal: every vote went to a different player, so there's no winner and nobody wins or loses chips. Pick one."
+ },
+ {
+  "id": "drumroll_1",
+  "text": "The votes are coming in...",
+  "context": "The reveal starts: plays while the votes drop in one at a time, before the result line. Pick one."
+ },
+ {
+  "id": "drumroll_2",
+  "text": "Let's see what the room really thinks.",
+  "context": "The reveal starts: plays while the votes drop in one at a time, before the result line. Pick one."
+ },
+ {
+  "id": "drumroll_3",
+  "text": "Here come the votes.",
+  "context": "The reveal starts: plays while the votes drop in one at a time, before the result line. Pick one."
  }
 ]
