@@ -86,7 +86,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `acedle/`: ACEdle daily puzzle run; also its own Discord Activity (`activity.js`, `vendor/`). Server: `acedle.py` (call rooms)
 - `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
-- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
+- `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, #41 to #76, `name | tiles | why` where the why shows on the found bar; `check.js` checks it; other days built from game data, and from #77 (`NEW_FROM`) also VALORANT ability kits, keystone runes, summoner spells with 3+ difficulty tiers). Player tools: colour marks (Mark button, right-click, keys 1-4), drag a tile onto another to swap, Group marked; last squad locks in by itself; badges (Reverse rainbow, Hardest first, Perfect, Close call) worked out from saved solve order. New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
 - `voices/`: Sound Check, guess the champion from a voice line (endless, no board)
 - crossword, mappin, squads, voices are currently in `hidden.json`
 
