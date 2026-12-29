@@ -8,5 +8,5 @@ Record them in the Voice Booth (games.aceclan.lol/voicebooth): it lists this fol
 `voice/<id>.ogg`. `voice.js` plays `voice/<id>.ogg` (or `.webm` / `.mp3`) when it exists and stays silent when it
 doesn't, so lines can be added a few at a time.
 
-The spoken how-to-play is `howto_1` to `howto_9`, played in order by the "Hear how to play" button in the lobby
+The spoken how-to-play is `howto_1` to `howto_11`, played in order by the "Hear how to play" button in the lobby
 (captions show the text, so it also works before anything is recorded).

@@ -91,6 +91,54 @@
 .ib-caption { margin: 0; padding: 12px 16px; max-width: 60ch; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: var(--r-sm); }
 .ib-caption:empty { display: none; }
 
+/* ---- Dec 29 pass: shape tools, move pick, entrances, K.O., finisher, Hall of Champions, posters ---- */
+.ib-row4 { grid-template-columns: repeat(4, 1fr); }
+.ib-sub { margin: -6px 0 0; text-align: center; }
+
+/* The two candidate moves an artist picks between */
+.ib-picks { display: flex; flex-direction: column; gap: 8px; }
+.ib-pickbtn { width: 100%; white-space: normal; font: 700 1.1rem/1.2 var(--display); text-align: center; }
+
+/* A move the artist turned down (end screen) */
+.ib-alt { margin: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-1); border: 1px dashed var(--line-strong); }
+.ib-alt small { font-size: .7rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.ib-alt b { font-weight: 700; color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--ib-red); overflow-wrap: anywhere; }
+.ib-alt span { font-size: .75rem; color: var(--muted); }
+
+/* The returning champion */
+.ib-card.defender { border-color: var(--gold); }
+.ib-tag.champ { background: var(--gold); color: #1b1b24; font-size: .8rem; }
+
+/* The winner's finishing move, called out between the header and the ring */
+.ib-finisher {
+  margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 16px;
+  background: var(--surface-1); border: 1px solid var(--gold); border-radius: var(--r-lg); box-shadow: var(--shadow-1);
+  animation: ib-slam .45s var(--ease) both;
+}
+.ib-finisher small { font-size: .8rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.ib-finisher b { font: 700 2rem/1.1 var(--display); color: var(--gold); text-align: center; overflow-wrap: anywhere; }
+
+/* The K.O. stamp that lands on the loser's card */
+.ib-side { position: relative; }
+.ib-ko {
+  position: absolute; top: 28%; left: 50%; z-index: 2; pointer-events: none;
+  padding: 6px 22px; border: 6px solid var(--ib-red); border-radius: var(--r);
+  font: 700 4rem/1 var(--display); letter-spacing: 4px; color: var(--ib-red); background: rgba(247, 244, 238, .85);
+  transform: translate(-50%, 0) rotate(-14deg); animation: ib-stamp .35s .15s var(--ease) both;
+}
+@keyframes ib-stamp { from { opacity: 0; transform: translate(-50%, 0) rotate(-14deg) scale(2.2); } to { opacity: 1; transform: translate(-50%, 0) rotate(-14deg) scale(1); } }
+@keyframes ib-slam { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ib-ko, .ib-finisher { animation: none; } }
+
+/* Hall of Champions (lobby) */
+.ib-hall { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.ib-hall-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ib-hall-rest { margin: 0; font-size: .9rem; }
+.ib-hall.empty p { margin: 0; }
+
+/* Save poster */
+.ib-poster-btn { align-self: flex-start; padding: 6px 12px; font-size: .85rem; }
+
 /* ---- Phones ---- */
 @media (max-width: 760px) {
   .ib-pad { grid-template-columns: 1fr; }
@@ -103,4 +151,6 @@
   .ib-card h3 { font-size: 1.15rem; }
   .ib-duelhead h2 { font-size: 1.35rem; }
   .ib-side .btn.big { padding: 10px 6px; font-size: .95rem; }
+  .ib-ko { font-size: 2.2rem; border-width: 4px; padding: 4px 12px; }
+  .ib-finisher b { font-size: 1.4rem; }
 }

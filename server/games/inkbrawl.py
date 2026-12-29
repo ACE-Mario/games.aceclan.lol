@@ -7,6 +7,10 @@ A phone-in-hand drawing party game. How a game goes:
              rounds, so the bracket has enough fighters.
   2. name    Every fighter is handed to someone who didn't draw it. They see only the drawing and its name and
              write its finishing move. So nobody fully owns a fighter: the artist and the move writer share it.
+             With "Move pick" on (auto: when everyone has one fighter and 4+ play) each fighter gets TWO moves from
+             two different writers...
+  2b. pick   ...and its artist picks the one it fights with. The other is kept as the "rejected move" for the
+             end screen. Only the picked writer earns move points.
   3. vote    The fighters go into a knockout bracket. Each duel shows the two fighters side by side with a
              question ("Who wins a fight in a lift?"). Everyone who didn't draw either fighter votes. Watchers can
              cheer for a side; cheers only matter when the vote is tied.
@@ -18,6 +22,11 @@ A phone-in-hand drawing party game. How a game goes:
 
   The last fighter standing is the champion (+500 to its artist). Most points then wins the game.
 
+  Hall of Champions (server/saved/inkbrawl.json, kept between games): every champion drawn by a real person is
+  saved with its drawing. With "Defending champion" on, the latest one comes back as an extra house fighter in the
+  next game's bracket (no artist in the room, so nobody sits its duels out and its votes pay nobody). Beat it and
+  your fighter takes its place in the Hall; let it win again and its "defended" count goes up.
+
 Who sees what (the kit's rule: s["pub"] everyone, s["hidden"][seat] one player, anything else nobody):
 
   s["art"]           every drawing, by fighter id. Never in pub: drawings are big, so extra_view sends each
@@ -25,16 +34,22 @@ Who sees what (the kit's rule: s["pub"] everyone, s["hidden"][seat] one player, 
                      everything once the game is over).
   s["pub"]["fighters"]  name, artist, finishing move (once the name phase is over), weakness, record.
   s["hidden"][seat]  this player's draw prompt, and which fighters they're writing a move or weakness for.
+  s["drafts"]        text typed so far in the name/grudge phases, keyed "seat:fid" (two writers can share a fid).
   s["answers"]       the kit's "everyone answers" box: a submitted drawing, finished moves, or a vote. Seats with
                      nothing to do in a phase (the two artists in a duel) get a placeholder answer up front, so the
                      phase never waits for them and their page doesn't ask them for anything.
 
 Words (prompts, duel questions, house moves, bot weaknesses and names) are in party/inkbrawl/prompts.txt.
 """
+import json
+import os
 import random
 import re
+import threading
+import time
 
 from .kit import KitGame, move, shuffled
+from .paths import game_dir
 
 # ---- Drawing limits (a drawing is a list of AcePad strokes; party/relay/pad.js draws them) -----------------
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -53,10 +68,64 @@ CHAMPION = 500
 GRUDGE = 250
 
 NAME_SECONDS = 50
+PICK_SECONDS = 25
 GRUDGE_SECONDS = 40
 RESULT_SECONDS = 7
 BYE_SECONDS = 4
 SKIP = "-"                   # the placeholder answer for a seat with nothing to do this phase
+DEFENDER = "champ"           # fighter id of the returning champion from the Hall
+
+# ---- Hall of Champions: a small JSON file beside the other games' saves (server/saved/ is gitignored) ------
+SITE = os.path.dirname(os.path.dirname(game_dir("inkbrawl")))
+HALL = os.environ.get("ACE_INKBRAWL_SAVE") or os.path.join(SITE, "server", "saved", "inkbrawl.json")
+HALL_KEEP = 24               # champions kept on file (newest first)
+HALL_ART = 3                 # how many of them are sent with their drawings to the lobby (drawings are big)
+_hall_lock = threading.Lock()
+
+
+_hall_cache = {"mtime": None, "hall": []}
+
+
+def load_hall():
+    """The Hall as a list of champions, newest first (a copy: change it freely). A missing or broken file is
+    an empty Hall. The file is only read again when it changes (every lobby update asks for it)."""
+    try:
+        mtime = os.path.getmtime(HALL)
+    except OSError:
+        return []
+    if _hall_cache["mtime"] != mtime:
+        try:
+            with open(HALL, encoding="utf-8") as f:
+                hall = json.load(f).get("champions", [])
+            _hall_cache["hall"] = [c for c in hall if isinstance(c, dict) and isinstance(c.get("art"), list)]
+            _hall_cache["mtime"] = mtime
+        except (OSError, ValueError, AttributeError):
+            return []
+    return [dict(c) for c in _hall_cache["hall"]]
+
+
+def save_hall(hall):
+    """Write the Hall (atomically: a crash mid-write never leaves half a file)."""
+    with _hall_lock:
+        try:
+            os.makedirs(os.path.dirname(HALL), exist_ok=True)
+            tmp = HALL + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"champions": hall[:HALL_KEEP]}, f, separators=(",", ":"))
+            os.replace(tmp, HALL)
+        except OSError as e:
+            print(time.strftime("%H:%M:%S"), f"ink brawl hall not saved: {e!r}", flush=True)
+
+
+def hall_view(hall):
+    """The Hall as the lobby shows it: every champion's card, drawings only for the newest few."""
+    out = []
+    for i, c in enumerate(hall):
+        row = {k: c.get(k) for k in ("name", "move", "prompt", "artist", "when", "defended", "votes")}
+        if i < HALL_ART:
+            row["art"] = c["art"]
+        out.append(row)
+    return out
 
 
 class InkBrawl(KitGame):
@@ -92,11 +161,17 @@ class InkBrawl(KitGame):
         n = len(s["seats"])
         pick = self.option(s, "fighters")
         per = 2 if (pick == "2" or (pick == "auto" and n <= 4)) else 1
+        pick_opt = self.option(s, "movepick")
+        # Two moves per fighter means everyone writes 2 x `per` moves: only worth it with one fighter each.
+        two_moves = n >= 4 and (pick_opt == "on" or (pick_opt == "auto" and per == 1))
         s["art"] = {}                     # fighter id -> strokes (server only; see extra_view)
-        s["drafts"] = {}                  # fighter id -> text typed so far in the name/grudge phases
+        s["drafts"] = {}                  # "seat:fid" -> text typed so far in the name/grudge phases
         s["crowd"] = {}                   # watcher player id -> "a" / "b" for the current duel
+        s["picks"] = {}                   # fid -> the two candidate moves [[text, writer seat or None], ...]
+        s["bots"] = [self.is_bot(room, pid) for pid in s["seats"]]     # who was a bot (bots never enter the Hall)
         # game: a token per game, so the page's saved half-drawings never carry over into the next game.
-        s["pub"].update(game=random.randint(1, 10 ** 9), per=per, sheet=0, fighters={}, order=[], bracket=[], duel=None, result=None, champion=None)
+        s["pub"].update(game=random.randint(1, 10 ** 9), per=per, sheet=0, fighters={}, order=[], bracket=[],
+                        duel=None, result=None, champion=None, two_moves=two_moves, defender=None, hall_entry=None)
         self.start_draw(room, s)
 
     # ---- 1. Draw ---------------------------------------------------------------------------------------------
@@ -147,23 +222,29 @@ class InkBrawl(KitGame):
     # ---- 2. Name a finishing move -------------------------------------------------------------------------
     def start_name(self, room, s):
         """Hand each fighter to someone else to write its move. Fighter (seat i, sheet k) goes to seat
-        (i + k) mod n: never its own artist (k is 1 or 2 and there are at least 3 seats), and everyone gets
-        exactly `per` fighters to write for."""
+        i + 1 + (shift + k - 1) mod (n - 1): never its own artist (the step is 1..n-1), and everyone gets
+        exactly `per` fighters to write for. With two moves per fighter, a second writer is found the same way
+        with the next step along, so the two writers always differ and everyone writes exactly two."""
+        self.add_defender(room, s)
         n = len(s["seats"])
         shift = random.randint(0, n - 2)          # so it isn't always the next seat along
+        writers = 2 if s["pub"]["two_moves"] else 1
         for seat in range(n):
             s["hidden"][seat] = {"name_for": []}
         for fid in s["pub"]["order"]:
             f = s["pub"]["fighters"][fid]
+            if fid == DEFENDER:
+                continue                          # the returning champion keeps the move it won with
             k = int(fid.split("_")[1])
-            writer = (f["by"] + 1 + (shift + k - 1) % (n - 1)) % n
-            s["hidden"][writer]["name_for"].append(fid)
+            for j in range(writers):
+                writer = (f["by"] + 1 + (shift + k - 1 + j) % (n - 1)) % n
+                s["hidden"][writer]["name_for"].append(fid)
         s["drafts"] = {}
         self.phase(s, "name", seconds=NAME_SECONDS, everyone=True)
         self.skip_idle(s, "name_for")
 
     def skip_idle(self, s, key):
-        """Seats with nothing to write this phase get the placeholder answer (see the top of the file)."""
+        """Seats with nothing to do this phase get the placeholder answer (see the top of the file)."""
         for seat in self.in_seats(s):
             if not s["hidden"][seat].get(key):
                 s["answers"][str(seat)] = SKIP
@@ -184,11 +265,11 @@ class InkBrawl(KitGame):
         for fid, value in given.items():
             text = self.text({"v": value}, "v", limit)
             if fid in mine and text:
-                s["drafts"][fid] = text
+                s["drafts"][f"{seat}:{fid}"] = text
                 took = True
         if not took:
             return "Write something first."
-        if all(fid in s["drafts"] for fid in mine):
+        if all(f"{seat}:{fid}" in s["drafts"] for fid in mine):
             return self.answer(s, seat, True)
         return None
 
@@ -197,15 +278,89 @@ class InkBrawl(KitGame):
         return self.write_for(s, seat, data, "name_for", MOVE_LEN)
 
     def end_name(self, room, s):
+        """Collect the moves. One writer: the move is set straight away. Two: the artist picks next."""
         fighters = s["pub"]["fighters"]
+        got = {}                                   # fid -> [[text, writer], ...]
         for seat in range(len(s["seats"])):
             for fid in s["hidden"][seat].get("name_for", []):
-                text = s["drafts"].get(fid)
-                fighters[fid]["move"] = text or self.take(s, "move")
-                fighters[fid]["move_by"] = seat if text else None     # None = the house wrote it
+                text = s["drafts"].get(f"{seat}:{fid}")
+                # A blank box is filled by the house (writer None). Never two identical house moves.
+                got.setdefault(fid, []).append([text, seat] if text else [self.take(s, "move"), None])
             s["hidden"][seat] = {}
+        if not s["pub"]["two_moves"]:
+            for fid, opts in got.items():
+                fighters[fid]["move"], fighters[fid]["move_by"] = opts[0]
+            self.start_bracket(room, s)
+            return
+        s["picks"] = got
+        s["chosen"] = {}
+        for seat in range(len(s["seats"])):
+            s["hidden"][seat] = {"pick_for": [], "picks": {}}
+        for fid, opts in got.items():
+            artist = fighters[fid]["by"]
+            s["hidden"][artist]["pick_for"].append(fid)
+            # The artist sees both moves but not who wrote them (that's revealed on the end screen).
+            s["hidden"][artist]["picks"][fid] = [text for text, _ in opts]
+        self.phase(s, "pick", seconds=PICK_SECONDS, everyone=True)
+        self.skip_idle(s, "pick_for")
+
+    # ---- 2b. The artist picks a move ----------------------------------------------------------------------
+    @move("pick", phase="pick")
+    def pick_move(self, room, s, seat, data):
+        """data {fid, i}: which of the two moves this artist's fighter fights with (can change until time)."""
+        mine = s["hidden"][seat].get("pick_for") or []
+        fid = data.get("fid")
+        if not isinstance(fid, str) or fid not in mine:
+            return "That isn't one of your fighters."
+        i = self.num(data, "i", 0, 1)
+        if i is None:
+            return "Pick one of the two moves."
+        s["chosen"][fid] = int(i)
+        s["hidden"][seat].setdefault("chosen", {})[fid] = int(i)
+        if all(f in s["chosen"] for f in mine):
+            return self.answer(s, seat, True)
+        return None
+
+    def end_pick(self, room, s):
+        fighters = s["pub"]["fighters"]
+        for fid, opts in s["picks"].items():
+            i = s["chosen"].get(fid)
+            if i is None:
+                i = random.randrange(len(opts))    # the artist didn't pick in time: the house flips a coin
+            f = fighters[fid]
+            f["move"], f["move_by"] = opts[i]
+            if len(opts) > 1:
+                # kept off pub until the end screen (extra_view "alts"), so it stays a surprise
+                s.setdefault("alts", {})[fid] = opts[1 - i]
+        for seat in range(len(s["seats"])):
+            s["hidden"][seat] = {}
+        self.start_bracket(room, s)
+
+    def start_bracket(self, room, s):
+        if s["pub"]["defender"]:
+            self.say(s, f"The defending champion {s['pub']['fighters'][DEFENDER]['name']} is back!", "good")
         self.say(s, "The bracket is drawn. Let the brawl begin!", "good")
         self.new_round(room, s, list(s["pub"]["order"]))
+
+    # ---- The returning champion (Hall of Champions) ----------------------------------------------------
+    def add_defender(self, room, s):
+        """Put the Hall's newest champion in the bracket as a house fighter (option "Defending champion")."""
+        if self.option(s, "defender") == "off" or DEFENDER in s["pub"]["fighters"]:
+            return
+        hall = load_hall()
+        if not hall:
+            return
+        c = hall[0]
+        strokes = clean_strokes(c.get("art"))
+        if not strokes:
+            return
+        s["art"][DEFENDER] = strokes
+        self.add_fighter(s, DEFENDER, None, str(c.get("name") or "The Champ")[:NAME_LEN],
+                         str(c.get("prompt") or ""), house=True)
+        f = s["pub"]["fighters"][DEFENDER]
+        f.update(move=str(c.get("move") or "")[:MOVE_LEN] or self.take(s, "move"), defender=True,
+                 artist=str(c.get("artist") or "someone")[:40], defended=int(c.get("defended") or 0))
+        s["pub"]["defender"] = DEFENDER
 
     # ---- 3. The bracket ---------------------------------------------------------------------------------
     def new_round(self, room, s, entrants):
@@ -308,17 +463,24 @@ class InkBrawl(KitGame):
 
         for f, count in ((a, va), (b, vb)):
             f["votes"] += count
-            pay(f["by"], PER_VOTE_ART * count, f"{count} vote{'s' if count != 1 else ''} for {f['name']}")
+            # A house scribble (the artist ran out of time) or the returning champion earns its "artist" nothing.
+            artist = None if f["house"] else f["by"]
+            pay(artist, PER_VOTE_ART * count, f"{count} vote{'s' if count != 1 else ''} for {f['name']}")
             pay(f["move_by"], PER_VOTE_MOVE * count, f"{f['name']}'s move")
-        pay(win["by"], DUEL_WIN, f"{win['name']} won")
-        if lose["weak_by"] is not None:
+        pay(None if win["house"] else win["by"], DUEL_WIN, f"{win['name']} won")
+        grudge_text = lose["weak"] if lose["weak_by"] is not None else None
+        if grudge_text:
             pay(lose["weak_by"], GRUDGE, "Grudge settled")
+        # A weakness counts for the fighter's NEXT duel only (the rules say so): survive it and it's shrugged off.
+        shrugged = win["weak"] if win["weak_by"] is not None else None
+        if shrugged:
+            win["weak"], win["weak_by"] = None, None
         win["wins"] += 1
         lose["out"] = True
         duel.update(win=win["id"], votes=[va, vb])
         s["pub"]["result"] = {"win": win["id"], "lose": lose["id"], "votes": [va, vb],
                               "voters": {"a": votes["a"], "b": votes["b"]}, "cheers": [cheers["a"], cheers["b"]],
-                              "how": how, "grudge": lose["weak"] if lose["weak_by"] is not None else None,
+                              "how": how, "grudge": grudge_text, "shrugged": shrugged,
                               "gains": [[seat, sum(n for n, _ in g), g] for seat, g in gains.items()]}
         tail = {"votes": f"{max(va, vb)} to {min(va, vb)}", "cheers": "on the crowd's cheers",
                 "coin": "on a coin toss"}[how]
@@ -341,6 +503,7 @@ class InkBrawl(KitGame):
             s["hidden"][seat] = {"weak_for": []}
         jobs = 0
         if self.option(s, "grudges") != "off":
+            # (the returning champion has no artist in the room, so its knock-out writes no grudge)
             for d in rnd:
                 if d["b"] is None:
                     continue
@@ -367,7 +530,7 @@ class InkBrawl(KitGame):
         fighters = s["pub"]["fighters"]
         for seat in range(len(s["seats"])):
             for fid in s["hidden"][seat].get("weak_for", []):
-                text = s["drafts"].get(fid)
+                text = s["drafts"].get(f"{seat}:{fid}")
                 if text:                                   # an empty grudge keeps the old one (or none)
                     fighters[fid]["weak"], fighters[fid]["weak_by"] = text, seat
             s["hidden"][seat] = {}
@@ -378,11 +541,38 @@ class InkBrawl(KitGame):
         f = s["pub"]["fighters"][fid]
         s["pub"]["champion"] = fid
         s["pub"]["duel"] = None
-        self.points(s, f["by"], CHAMPION)
-        self.say(s, f"{f['name']} is the champion! +{CHAMPION} to {self.who(room, s, f['by'])}.", "win")
+        if f["house"]:
+            # A house fighter (a scribble for someone who ran out of time, or the returning champion) wins
+            # the belt but nobody gets the champion's points.
+            self.say(s, f"{f['name']} is the champion!" + (" It defends the belt!" if fid == DEFENDER else ""), "win")
+        else:
+            self.points(s, f["by"], CHAMPION)
+            self.say(s, f"{f['name']} is the champion! +{CHAMPION} to {self.who(room, s, f['by'])}.", "win")
+        self.record_champion(room, s, fid)
         best = self.top(s)
         names = " and ".join(self.who(room, s, i) for i in best)
         self.win(room, s, best, f"{f['name']} takes the belt. {names} win{'s' if len(best) == 1 else ''} the night!")
+
+    def record_champion(self, room, s, fid):
+        """Write the champion into the Hall of Champions (see the top of the file). Bots' and house scribbles'
+        wins aren't kept: the Hall is for fighters real people drew."""
+        f = s["pub"]["fighters"][fid]
+        hall = load_hall()
+        if fid == DEFENDER:
+            if hall:
+                hall[0]["defended"] = int(hall[0].get("defended") or 0) + 1
+                hall[0]["votes"] = int(hall[0].get("votes") or 0) + f["votes"]
+                save_hall(hall)
+                s["pub"]["hall_entry"] = "defended"
+            return
+        bots = s.get("bots") or []
+        if f["house"] or f["by"] is None or (f["by"] < len(bots) and bots[f["by"]]):
+            return
+        hall.insert(0, {"name": f["name"], "move": f["move"], "prompt": f["prompt"], "art": s["art"].get(fid, []),
+                        "artist": self.who(room, s, f["by"]), "when": time.strftime("%d %b %Y"),
+                        "defended": 0, "votes": f["votes"]})
+        save_hall(hall)
+        s["pub"]["hall_entry"] = "new"
 
     # ================================================================================================
     # What each player is sent
@@ -396,14 +586,24 @@ class InkBrawl(KitGame):
             want = list(s["pub"]["fighters"])
         elif s["phase"] in ("vote", "result") and s["pub"].get("duel"):
             want = [s["pub"]["duel"]["a"], s["pub"]["duel"]["b"]]
-        elif seat is not None and s["phase"] in ("name", "grudge"):
-            want = list(s["hidden"][seat].get("name_for") or s["hidden"][seat].get("weak_for") or [])
+        elif seat is not None and s["phase"] in ("name", "pick", "grudge"):
+            mine = s["hidden"][seat]
+            want = list(mine.get("name_for") or mine.get("pick_for") or mine.get("weak_for") or [])
         out = {"art": {fid: s["art"][fid] for fid in want if fid in s["art"]}}
         if seat is not None and s["phase"] in ("name", "grudge"):
-            out["drafts"] = {fid: s["drafts"][fid] for fid in want if fid in s["drafts"]}
+            out["drafts"] = {fid: s["drafts"][f"{seat}:{fid}"] for fid in want if f"{seat}:{fid}" in s["drafts"]}
+        if s.get("over"):
+            # The end screen reveals the moves each artist turned down, and who wrote them.
+            out["alts"] = s.get("alts", {})
         if s["phase"] == "vote":
             out["cheers"] = len(s["crowd"])
             out["myCheer"] = s["crowd"].get(getattr(room, "current_pid", None))
+        return out
+
+    def game_view(self, room, s, seat):
+        out = super().game_view(room, s, seat)
+        if not s.get("started"):
+            out["hall"] = hall_view(load_hall())    # the lobby shows the Hall of Champions
         return out
 
     def view(self, room, pid):
@@ -426,6 +626,14 @@ class InkBrawl(KitGame):
             return "fighter", {"name": self.bot_name(s), "strokes": bot_drawing(random)}
         if phase == "name":
             return "move", {"all": {fid: self.take(s, "move") for fid in s["hidden"][seat].get("name_for", [])}}
+        if phase == "pick":
+            # Bots pick the longer move: a cheap stand-in for "the one with more going on".
+            mine = s["hidden"][seat]
+            for fid in mine.get("pick_for", []):
+                if fid not in mine.get("chosen", {}):
+                    opts = mine["picks"][fid]
+                    return "pick", {"fid": fid, "i": max(range(len(opts)), key=lambda i: len(opts[i]))}
+            return None
         if phase == "grudge":
             return "weakness", {"all": {fid: self.take(s, "weakness") for fid in s["hidden"][seat].get("weak_for", [])}}
         if phase == "vote":

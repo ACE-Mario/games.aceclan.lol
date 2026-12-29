@@ -112,6 +112,8 @@ TESTS = [
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
+    Test("inkbrawl-browsers", {"pr"}, node("server/playtest/inkbrawl_browsers.js"),
+         "3 browsers + 2 bots play Ink Brawl: shapes, move pick, bracket, posters, Hall", needs="server", timeout=400),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),

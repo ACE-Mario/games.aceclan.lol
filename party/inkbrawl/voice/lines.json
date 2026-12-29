@@ -2,47 +2,57 @@
  {
   "id": "howto_1",
   "text": "Welcome to Ink Brawl. Tonight, you don't fight. Your drawings do.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_2",
   "text": "First, everyone gets a secret prompt on their own screen. Something like: a fighter made entirely of leftovers. You draw that fighter, and you give it a name.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_3",
   "text": "Don't worry if you can't draw. Nobody can. A stick figure with a strong name has won this thing before.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_4",
   "text": "Next, your fighter gets handed to somebody else. They only see your drawing and its name, and they write its finishing move. So every fighter is a team effort, whether you like it or not.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_5",
-  "text": "Then the fighters go into a knockout bracket. Two at a time, they step into the ring, and you get a question. Who wins a fight in a lift? Who would survive a zombie outbreak longer?",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "text": "With four or more of you, every fighter actually gets two finishing moves, from two different people. The artist picks the one it fights with, and only that writer scores. No pressure.",
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_6",
-  "text": "Everyone who didn't draw one of the two fighters votes. If your fighter is in the ring, you just sit back and watch.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "text": "Then the fighters go into a knockout bracket. Two at a time, they step into the ring, and you get a question. Who wins a fight in a lift? Who would survive a zombie outbreak longer?",
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_7",
-  "text": "Every vote is a hundred points to the artist, and fifty to whoever wrote the finishing move. Winning a duel is another two hundred. Draw the champion, and that's five hundred more.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "text": "Everyone who didn't draw one of the two fighters votes. If your fighter is in the ring, you just sit back and watch.",
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_8",
-  "text": "And watch out for grudges. When your fighter gets knocked out, you write a weakness for the one that beat it. Everyone sees it in the next fight. If that fighter loses, you get two hundred and fifty points for revenge.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "text": "Every vote is a hundred points to the artist, and fifty to whoever wrote the finishing move. Winning a duel is another two hundred. Draw the champion, and that's five hundred more.",
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "howto_9",
+  "text": "And watch out for grudges. When your fighter gets knocked out, you write a weakness for the one that beat it. Everyone sees it in the next fight. If that fighter loses, you get two hundred and fifty points for revenge.",
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_10",
+  "text": "And the champion doesn't just go home. It goes into the Hall of Champions, and it comes back next game to defend the belt. Knock it out, and your fighter takes its place.",
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+ },
+ {
+  "id": "howto_11",
   "text": "Most points when the champion is crowned wins the night. Grab your pen. Let's brawl.",
-  "context": "How to play, read in order (1 to 9). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
+  "context": "How to play, read in order (1 to 11). Plays when someone presses 'Hear how to play' on the title screen or in the lobby. Calm, friendly announcer voice, like explaining the rules before a big fight night."
  },
  {
   "id": "lobby_1",
@@ -443,5 +453,110 @@
   "id": "house_1",
   "text": "Some of you ran out of time, so I helped. You're welcome.",
   "context": "A fighter or move was left blank, so the house filled it in. Short aside, can play during the bracket intro."
+ },
+ {
+  "id": "pick_start_1",
+  "text": "Two moves on the table. Pick the one your fighter goes to war with.",
+  "context": "Move pick starts: each artist sees two finishing moves written for their fighter and picks one. Playful, a little conspiratorial."
+ },
+ {
+  "id": "pick_start_2",
+  "text": "Somebody wrote you a masterpiece. Somebody else wrote the other one. Choose wisely.",
+  "context": "Move pick starts: each artist sees two finishing moves written for their fighter and picks one. Playful, a little conspiratorial."
+ },
+ {
+  "id": "pick_start_3",
+  "text": "Your fighter needs a finishing move. You get to choose. Be ruthless.",
+  "context": "Move pick starts: each artist sees two finishing moves written for their fighter and picks one. Playful, a little conspiratorial."
+ },
+ {
+  "id": "pick_wait_1",
+  "text": "The artists are choosing. Try to look like your move was the good one.",
+  "context": "Move pick, heard by someone with no fighter to pick for (rare). Light filler."
+ },
+ {
+  "id": "pick_wait_2",
+  "text": "Hold tight. Somewhere, a perfectly good finishing move is about to be rejected.",
+  "context": "Move pick, heard by someone with no fighter to pick for (rare). Light filler."
+ },
+ {
+  "id": "pick_hurry_1",
+  "text": "Pick a move! Any move!",
+  "context": "About 5 seconds left to pick a move. Quick and urgent."
+ },
+ {
+  "id": "pick_hurry_2",
+  "text": "Five seconds! Choose, or the coin chooses for you!",
+  "context": "About 5 seconds left to pick a move. Quick and urgent."
+ },
+ {
+  "id": "defender_1",
+  "text": "Ladies and gentlemen, the defending champion has entered the building!",
+  "context": "A duel starts with last game's champion (the defending champion from the Hall) in the ring. Big, ring-announcer energy."
+ },
+ {
+  "id": "defender_2",
+  "text": "It's back. Last game's champion steps into the ring to defend the belt.",
+  "context": "A duel starts with last game's champion (the defending champion from the Hall) in the ring. Big, ring-announcer energy."
+ },
+ {
+  "id": "defender_3",
+  "text": "Title fight! The reigning champion is here, and it is not here to lose.",
+  "context": "A duel starts with last game's champion (the defending champion from the Hall) in the ring. Big, ring-announcer energy."
+ },
+ {
+  "id": "title_final_1",
+  "text": "The grand final. The challenger against the champion. This is what it all comes down to.",
+  "context": "The grand final, and the defending champion is in it. The biggest moment of the night."
+ },
+ {
+  "id": "title_final_2",
+  "text": "One belt. One defending champion. One fighter brave enough to take it. Here we go.",
+  "context": "The grand final, and the defending champion is in it. The biggest moment of the night."
+ },
+ {
+  "id": "shrugged_1",
+  "text": "Weakness? What weakness? Shrugged it right off.",
+  "context": "A fighter with a grudge weakness WON its duel, so the weakness is shrugged off and the grudge pays nothing."
+ },
+ {
+  "id": "shrugged_2",
+  "text": "So much for that grudge. It didn't even flinch.",
+  "context": "A fighter with a grudge weakness WON its duel, so the weakness is shrugged off and the grudge pays nothing."
+ },
+ {
+  "id": "shrugged_3",
+  "text": "The grudge didn't land. Better luck next time.",
+  "context": "A fighter with a grudge weakness WON its duel, so the weakness is shrugged off and the grudge pays nothing."
+ },
+ {
+  "id": "hall_new_1",
+  "text": "A new name for the Hall of Champions! Hang it on the wall!",
+  "context": "Game over: a brand new champion beat everyone and goes into the Hall of Champions. Triumphant."
+ },
+ {
+  "id": "hall_new_2",
+  "text": "We have a new champion, and it's going straight into the Hall!",
+  "context": "Game over: a brand new champion beat everyone and goes into the Hall of Champions. Triumphant."
+ },
+ {
+  "id": "hall_new_3",
+  "text": "History made. That fighter is going in the Hall of Champions.",
+  "context": "Game over: a brand new champion beat everyone and goes into the Hall of Champions. Triumphant."
+ },
+ {
+  "id": "defended_1",
+  "text": "Unbelievable. The champion defends the belt again!",
+  "context": "Game over: last game's champion won again and keeps the belt. Impressed, slightly stunned."
+ },
+ {
+  "id": "defended_2",
+  "text": "Nobody could stop it. The reigning champion stays on top.",
+  "context": "Game over: last game's champion won again and keeps the belt. Impressed, slightly stunned."
+ },
+ {
+  "id": "defended_3",
+  "text": "Still the champion! Somebody, anybody, draw something that can beat it.",
+  "context": "Game over: last game's champion won again and keeps the belt. Impressed, slightly stunned."
  }
 ]
