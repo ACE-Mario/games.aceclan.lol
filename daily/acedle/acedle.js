@@ -64,6 +64,9 @@
   ].filter(st => DAY >= (st.from || 1) && DAY < (st.until || Infinity));
   // Stages added later start on puzzle `from`; dropped ones stop before puzzle `until` (RIOT API uses the same rule).
   const CHAMP_MORE = DAY >= 5;          // the Champion stage's Released and Gender columns start on puzzle #5
+  // The Champion stage's Position column (lanes, from champions.txt) starts on puzzle #45, so the clues of a run
+  // already under way never change shape. Clues only: points and answers are the same as before.
+  const LANES_FROM = 45, CHAMP_LANES = DAY >= LANES_FROM;
   // From puzzle #6 the Ability stage no longer hints at the key. Once you've named the champion you can guess
   // the key instead: get it right and one wrong guess is forgiven (so never more than 100). RIOT API agrees.
   const KEY_BONUS = DAY >= 6;
@@ -116,13 +119,16 @@
       const champs = (await getJSON(`${DD}/cdn/${ver}/data/en_US/champion.json`)).data;
       const [list, uni] = await Promise.all([listFile, universe]);
       const squash = s => String(s).toLowerCase().replace(/[^a-z]/g, "");
+      const LANE_SHORT = { top: "Top", jungle: "Jungle", middle: "Mid", mid: "Mid", bottom: "Bot", bot: "Bot", adc: "Bot", support: "Support" };
       const tidyRegion = r => r.trim().replace(/^the\s+/i, "").replace(/\b\w/g, ch => ch.toUpperCase());
       const listed = {};
       for (const line of list.split(/\r?\n/)) {
         if (!line.trim() || line.trim().startsWith("#")) continue;
-        const [name, regions = "", reach = "", gender = ""] = line.split("|").map(s => s.trim());
+        const [name, regions = "", reach = "", gender = "", lanes = ""] = line.split("|").map(s => s.trim());
         listed[squash(name)] = { regions: regions.split(",").map(tidyRegion).filter(Boolean), reach: reach.toLowerCase(),
-                                 gender: gender ? gender[0].toUpperCase() + gender.slice(1).toLowerCase() : "" };
+                                 gender: gender ? gender[0].toUpperCase() + gender.slice(1).toLowerCase() : "",
+                                 // Positions: "Middle" and "Bottom" are written out in the file, shown short as Mid / Bot.
+                                 lanes: lanes.split(",").map(l => LANE_SHORT[l.trim().toLowerCase()]).filter(Boolean) };
       }
       const regionName = Object.fromEntries((uni?.factions || []).map(f => [f.slug, f.name.replace(/^The /, "")]));
       const regionOf = Object.fromEntries((uni?.champions || []).map(c => [squash(c.slug), regionName[c["associated-faction-slug"]] || "Runeterra"]));
@@ -142,7 +148,7 @@
           cls: c.tags[0] || "None", cls2: c.tags[1] || "None", resource: c.partype || "None",
           reach, reachLabel: reach.length > 1 ? "Both" : reach[0], range: c.stats.attackrange,
           regions: own.regions?.length ? own.regions : main ? [main] : [],
-          year: yearOf[squash(c.name)] || yearOf[squash(c.id)] || null, gender: own.gender || "?",
+          year: yearOf[squash(c.name)] || yearOf[squash(c.id)] || null, gender: own.gender || "?", lanes: own.lanes || [],
           title: c.title, blurb: c.blurb,
         };
       });
@@ -383,11 +389,43 @@
     const last = !current();
     const label = viewing ? (last ? "Back to your score" : `Back to ${esc(current().name)} →`) : last ? "See your score" : "Next stage →";
     const onKey = keyBonus ? `, on ${esc(keyBonus)}` : "";
-    box.innerHTML = `<span>${solved ? `<b>Got it in ${guesses}!</b> It was ${answerHtml}. +${pts} points` : `<b>Out of guesses.</b> It was ${answerHtml}${onKey}.`}</span>
+    box.innerHTML = `<span>${solved ? `<b>Got it in ${guesses}!</b> It was ${answerHtml}. +${pts} points` : `<b>Out of guesses.</b> It was ${answerHtml}${onKey}.`}<small class="clan-line" data-clan="${st.key}"></small></span>
       <button class="btn primary" type="button">${label}</button>`;
     box.querySelector("button").onclick = () => { show(); toStage(); };
     el.append(box);
+    clanLine(st, box.querySelector("[data-clan]"), r);
     (el.querySelector(".key-bonus .keys button") || box.querySelector("button")).focus({ preventScroll: true });
+  }
+
+  // ---- How the clan did today (from the leaderboard), shown once you've finished a stage -------------------
+  // LoLdle-style "X people found it", but for the clan: only counts and guess numbers, never anyone's guesses,
+  // and only after your own result for that stage is in, so nothing is spoiled. Quietly absent if RIOT API is off.
+  let clanBoard = null, clanAsked = 0;
+  function loadClan(force) {
+    if (PRACTICE || REVEAL) return Promise.resolve(null);
+    if (!force && clanBoard && Date.now() - clanAsked < 60e3) return Promise.resolve(clanBoard);
+    clanAsked = Date.now();
+    clanBoard = getJSON(`${RIOT}/acedle/leaderboard?day=${DAY}`).then(b => (clanBoard = b)).catch(() => (clanBoard = null));
+    return clanBoard;
+  }
+  // Everyone on today's board except you: how many reached this stage, how many got it, average guesses.
+  function clanStage(board, key) {
+    const me = (save.name || "").toLowerCase();
+    const rows = (board?.scores || []).filter(r => r?.stages && r.name?.toLowerCase() !== me).map(r => r.stages[key]).filter(x => x && !x.skipped);
+    const got = rows.filter(x => x.solved);
+    const counted = got.filter(x => +x.guesses >= 1);               // an older board row may not say how many guesses
+    const avg = counted.length ? counted.reduce((a, x) => a + +x.guesses, 0) / counted.length : 0;
+    return { played: rows.length, got: got.length, avg, first: got.filter(x => +x.guesses === 1).length };
+  }
+  async function clanLine(st, slot, r) {
+    if (!slot) return;
+    const board = await loadClan();
+    const c = clanStage(board, st.key);
+    if (!slot.isConnected || !c.played) return;
+    // Compare with you: fewer guesses than the clan's average is worth saying.
+    const better = r?.solved && c.avg && r.guesses < c.avg - 0.25;
+    slot.textContent = `Clan today: ${c.got} of ${c.played} got it` + (c.avg ? `, ${c.avg.toFixed(1)} guesses on average` : "")
+      + (c.first ? ` (${c.first} first try)` : "") + (better ? ". You beat the average!" : ".");
   }
 
   // Line the stage strip up under the site bar, so the next stage (and its search box) is on screen.
@@ -513,8 +551,8 @@
     const answer = leagueAnswer("champion");
     const names = save.guesses.champion = save.guesses.champion || [];
     el.innerHTML = header(st, "Guess today's League champion. Each guess shows how close it is.")
-      + `<div id="pickHolder"></div><div class="clues"><table><thead><tr><th>Champion</th><th>Class</th><th>Also</th><th>Resource</th><th>Range</th><th>Attack range</th>${data.regions ? "<th>Region</th>" : ""}${CHAMP_MORE ? "<th>Gender</th><th>Released</th>" : ""}</tr></thead><tbody id="rows"></tbody></table></div>
-      <div class="key-legend"><span><i style="background:#2f9e44"></i>Match</span><span><i style="background:#c89b3c"></i>Partly (something in common)</span><span><i style="background:#3a3f4d"></i>No match</span><span>↑ ↓ the answer is higher or lower</span></div>
+      + `<div id="pickHolder"></div><div class="clues"><table><thead><tr><th>Champion</th><th>Class</th><th>Also</th><th>Resource</th><th>Range</th>${CHAMP_LANES ? "<th>Position</th>" : ""}<th>Attack range</th>${data.regions ? "<th>Region</th>" : ""}${CHAMP_MORE ? "<th>Gender</th><th>Released</th>" : ""}</tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="key-legend"><span><i class="sw g"></i>Match</span><span><i class="sw y"></i>Partly (something in common)</span><span><i class="sw x"></i>No match</span><span>↑ ↓ the answer is higher or lower</span></div>
       <div id="tries"></div>`;
     const options = data.champs.map(c => ({ ...c, used: names.includes(c.id) }));
     const num = (g, a) => g === a ? `<td class="g">${g}</td>` : `<td class="x">${g}<span class="ar">${a > g ? "↑" : "↓"}</span></td>`;
@@ -530,6 +568,7 @@
       <td class="${cls(c.cls2, answer.cls, answer.cls2, answer.cls2)}">${esc(c.cls2)}</td>
       <td class="${c.resource === answer.resource ? "g" : "x"}">${esc(c.resource)}</td>
       <td class="${overlap(c.reach, answer.reach)}">${c.reachLabel}</td>
+      ${CHAMP_LANES ? `<td class="${overlap(c.lanes, answer.lanes)}">${esc(c.lanes.join(", ") || "?")}</td>` : ""}
       ${num(c.range, answer.range)}${data.regions ? `<td class="${overlap(c.regions, answer.regions)}">${esc(c.regions.join(", ") || "Unknown")}</td>` : ""}${CHAMP_MORE
         ? `<td class="${c.gender !== "?" && c.gender === answer.gender ? "g" : "x"}">${esc(c.gender)}</td>${c.year && answer.year ? num(c.year, answer.year) : `<td class="x">${c.year || "?"}</td>`}` : ""}</tr>`;
     const byId = id => data.champs.find(c => c.id === id);
@@ -561,7 +600,11 @@
     const draw = () => {
       const misses = names.filter(n => n !== answerName).length;
       update(solved() || names.length >= st.max ? 99 : misses);
-      $("hints").innerHTML = hints.filter((h, i) => misses > i || solved() || names.length >= st.max).map(h => `<li>${h}</li>`).join("");
+      // Hints you've earned are shown; the rest wait as locked slots that say how many more misses open them,
+      // so you know a clue is coming (and can decide whether a wild guess is worth it).
+      const over = solved() || names.length >= st.max;
+      $("hints").innerHTML = hints.map((h, i) => misses > i || over ? `<li>${h}</li>`
+        : `<li class="locked" title="Opens after ${i + 1 - misses} more wrong guess${i - misses ? "es" : ""}">🔒 Hint ${i + 1}: after ${i + 1 - misses} more miss${i - misses ? "es" : ""}</li>`).join("");
       $("guessed").innerHTML = names.map(n => { const o = options.find(x => x.name === n); return `<span class="g${n === answerName ? " ok" : ""}">${o?.img ? `<img src="${esc(o.img)}" alt="">` : ""}${esc(n)}</span>`; }).join("");
       $("tries").innerHTML = triesLeft(st, names.length);
     };
@@ -732,7 +775,7 @@
     const names = save.guesses.valagent = save.guesses.valagent || [];
     el.innerHTML = header(st, "Guess today's VALORANT agent. Each guess shows how close it is.")
       + `<div id="pickHolder"></div><div class="clues"><table><thead><tr><th>Agent</th><th>Role</th><th>Origin</th><th>Released</th><th>Utility</th></tr></thead><tbody id="rows"></tbody></table></div>
-      <div class="key-legend"><span><i style="background:#2f9e44"></i>Match</span><span><i style="background:#c89b3c"></i>Partly (some utility in common)</span><span><i style="background:#3a3f4d"></i>No match</span><span>↑ ↓ the answer came out later or earlier</span></div>
+      <div class="key-legend"><span><i class="sw g"></i>Match</span><span><i class="sw y"></i>Partly (some utility in common)</span><span><i class="sw x"></i>No match</span><span>↑ ↓ the answer came out later or earlier</span></div>
       <div id="tries"></div>`;
     const same = (g, a) => g != null && a != null && String(g).toLowerCase() === String(a).toLowerCase();
     const util = (g, a) => {
@@ -809,7 +852,7 @@
     const names = save.guesses.ace = save.guesses.ace || [];
     el.innerHTML = header(st, "Which clan member is it today? Each guess shows what you have in common.")
       + `<div id="pickHolder"></div><div class="clues"><table><thead><tr><th>Member</th><th>Plays</th><th>Region</th><th>League rank</th><th>Main role</th><th>Top champ</th><th>Main agent</th></tr></thead><tbody id="rows"></tbody></table></div>
-      <div class="key-legend"><span><i style="background:#2f9e44"></i>Same</span><span><i style="background:#c89b3c"></i>Close (one of their roles, or one game in common)</span><span>↑ ↓ the answer's rank is higher or lower</span></div><div id="tries"></div>`;
+      <div class="key-legend"><span><i class="sw g"></i>Same</span><span><i class="sw y"></i>Close (one of their roles, or one game in common)</span><span>↑ ↓ the answer's rank is higher or lower</span></div><div id="tries"></div>`;
     const cell = (cls, text, extra = "") => `<td class="${cls}">${esc(text || "None")}${extra}</td>`;
     const row = (m, isNew) => {
       const tg = tierOf(m), ta = tierOf(answer);
@@ -845,11 +888,39 @@
 
   const STAGE_FN = { word: stageWord, champion: stageChampion, lore: stageLore, ability: stageAbility, emoji: stageEmoji, splash: stageSplash, item: stageItem, valagent: stageValAgent, agent: stageAgent, gear: stageGear, ace: stageAce };
 
+  // ---- Colour-blind colours ------------------------------------------------------------------------
+  // Green / gold / red is the hardest set to tell apart with red-green colour blindness (about 1 in 12 men).
+  // This swaps to orange (match) and blue (partly / missed), like Wordle's high-contrast mode, everywhere: tiles,
+  // clue cells, the legend, the stage strip, the leaderboard dots and the copied result. Kept in this browser.
+  const CB_KEY = "acedle-colourblind";
+  const cbOn = () => document.documentElement.classList.contains("acedle-cb");
+  const sq = solved => solved ? (cbOn() ? "🟧" : "🟩") : (cbOn() ? "🟦" : "🟥");
+  function colourButton() {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dk-btn cb-btn";
+    b.title = "Colour-blind colours: orange for a match, blue for partly";
+    const label = () => {
+      b.innerHTML = `👁️ <span>${cbOn() ? "Colours: CB" : "Colours"}</span>`;
+      b.setAttribute("aria-label", cbOn() ? "Colour-blind colours are on" : "Turn on colour-blind colours");
+      b.setAttribute("aria-pressed", String(cbOn()));
+    };
+    b.onclick = () => {
+      document.documentElement.classList.toggle("acedle-cb");
+      store.set(CB_KEY, cbOn());
+      label();
+      if (!$("finish").hidden) finish();         // redraw the leaderboard dots in the new colours
+    };
+    label();
+    return b;
+  }
+  if (store.get(CB_KEY, false)) document.documentElement.classList.add("acedle-cb");
+
   // ---- Finish: score, streak, share, leaderboard -----------------------------------------------
   function shareText(total) {
     const lines = STAGES.map(st => {
       const r = save.results[st.key];
-      const bar = r.solved ? "🟩".repeat(Math.max(1, Math.round(points(st, r) / 20))) : "🟥";
+      const bar = r.solved ? sq(true).repeat(Math.max(1, Math.round(points(st, r) / 20))) : sq(false);
       return `${st.icon} ${r.solved ? `${r.guesses}/${st.max}` : "X/" + st.max} ${bar}`;
     });
     return `ACEdle #${DAY}${PRACTICE ? " (practice)" : ""}: ${total}/${MAX_POINTS}\n${lines.join("\n")}\nhttps://games.aceclan.lol/daily/acedle/`;
@@ -882,7 +953,8 @@
     el.innerHTML = `<h2>Run complete</h2>
       <div class="big"><b>${total}</b> <small style="font-size:1.1rem;color:var(--muted)">/ ${MAX_POINTS}</small></div>
       <ul class="breakdown">${STAGES.map(st => { const r = save.results[st.key];
-        return `<li${canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="Look back at it"` : ""} class="${r.solved ? "won" : "lost"}"><span class="st"><span>${st.icon} ${esc(st.name)}</span> <span class="muted">${r.skipped ? "skipped" : r.solved ? `${r.guesses} of ${st.max} guesses${r.bonus && KEY_BONUS && st.key === "ability" ? ", key bonus" : ""}` : "missed"}</span></span>${r.skipped ? "" : `<span class="ans" data-ans="${st.key}"></span>`}<b>${points(st, r)}</b></li>`; }).join("")}</ul>
+        return `<li${canView(st) ? ` data-key="${st.key}" tabindex="0" role="button" title="Look back at it"` : ""} class="${r.solved ? "won" : "lost"}"><span class="st"><span>${st.icon} ${esc(st.name)}</span> <span class="muted">${r.skipped ? "skipped" : r.solved ? `${r.guesses} of ${st.max} guesses${r.bonus && KEY_BONUS && st.key === "ability" ? ", key bonus" : ""}` : "missed"}<span class="clan-rate" data-rate="${st.key}"></span></span></span>${r.skipped ? "" : `<span class="ans" data-ans="${st.key}"></span>`}<b>${points(st, r)}</b></li>`; }).join("")}</ul>
+      <p class="clan-sum" id="clanSum" hidden></p>
       <div class="streak"><span><b>${stats.streak}</b>day streak</span><span><b>${stats.best}</b>best streak</span><span><b>${stats.played}</b>runs played</span></div>
       <div class="row"><button class="btn" type="button" id="share">Copy result</button>${window.AceDaily ? `<button class="btn" type="button" id="statsBtn">📊 Your stats</button>` : ""}<span class="note" id="shareNote"></span></div>
       ${PRACTICE ? `<p class="note">Practice run: past puzzles don't go on the leaderboard or count for streaks.</p>` : `<div class="board">
@@ -896,6 +968,7 @@
       </div>`}
       <div id="more"></div>
       <p class="countdown" id="countdown"></p>`;
+    clanFinish(el, total);
     if ($("statsBtn")) $("statsBtn").onclick = () => window.AceDaily.showStats(STATS_UI);
     showAnswers(el);
     countUp(el.querySelector(".big b"), total);
@@ -924,7 +997,7 @@
       const rows = tab === "today" ? board.scores : board.allTime;
       $("board").innerHTML = rows.length ? `<table class="lb"><thead><tr><th>#</th><th>Name</th><th>${tab === "today" ? "Stages" : "Runs"}</th><th style="text-align:right">Points</th></tr></thead><tbody>
         ${rows.map((r, i) => `<tr class="${r.name.toLowerCase() === me ? "me" : ""}"><td class="n">${i + 1}</td><td>${esc(r.name)}</td>
-          <td class="dots">${tab === "today" ? STAGES.map(st => r.stages[st.key]?.solved ? "🟩" : "🟥").join("") : r.days}</td><td class="p">${r.points}</td></tr>`).join("")}
+          <td class="dots">${tab === "today" ? STAGES.map(st => sq(r.stages?.[st.key]?.solved)).join("") : r.days}</td><td class="p">${r.points}</td></tr>`).join("")}
         </tbody></table>` : `<p class="muted">Nobody yet${tab === "today" ? " today. Be the first!" : "."}</p>`;
     };
     const loadBoard = async () => {
@@ -988,6 +1061,57 @@
       tickTimer = setTimeout(tick, 1000);
     }
     tick();
+  }
+
+  // Finish screen: the clan's hit rate beside each stage, and where your total sits among today's runs.
+  async function clanFinish(el, total) {
+    const board = await loadClan(true);
+    if (!board || !el.isConnected) return;
+    el.querySelectorAll("[data-rate]").forEach(span => {
+      const c = clanStage(board, span.dataset.rate);
+      if (c.played) span.textContent = ` · clan ${c.got}/${c.played}`;
+    });
+    const me = (save.name || "").toLowerCase();
+    const others = (board.scores || []).filter(r => r?.name?.toLowerCase() !== me);
+    if (!others.length || !$("clanSum")) return;
+    const beat = others.filter(r => total > +r.points).length, tied = others.filter(r => total === +r.points).length;
+    $("clanSum").hidden = false;
+    $("clanSum").textContent = beat === others.length ? `Best run in the clan today so far: ahead of all ${others.length}.`
+      : `You're ahead of ${beat} of the ${others.length} other ${others.length === 1 ? "run" : "runs"} today${tied ? ` (level with ${tied})` : ""}.`;
+  }
+
+  // ---- Yesterday's answers --------------------------------------------------------------------------
+  // Loads this same file a second time in "reveal" mode (the way Jerry lists answers) for the day before,
+  // so the picks always match the game's own rules. Only once someone opens the box. The clan member for
+  // "Who's the ACE?" is picked by RIOT API on the day and isn't kept for later, so that stage is left out.
+  let ydayAnswers = null;
+  function yesterdayAnswers() {
+    return ydayAnswers ||= new Promise((res, rej) => {
+      const s = document.createElement("script");
+      const src = new URL(HERE);
+      src.searchParams.set("reveal", DAY - 1);
+      window.ACEDLE_REVEAL = { day: DAY - 1, ace: null, done: (a, e) => (a ? res(a) : rej(e)) };
+      s.src = src.href;
+      s.onload = () => { delete window.ACEDLE_REVEAL; };          // it reads the setting the moment it starts
+      s.onerror = () => { delete window.ACEDLE_REVEAL; rej(new Error("load")); };
+      document.body.append(s);
+    });
+  }
+  function yesterdayBox(box) {
+    if (!box) return;
+    box.addEventListener("toggle", async () => {
+      const list = box.querySelector(".yday-list");
+      if (!box.open || list.dataset.done) return;
+      list.innerHTML = `<p class="muted">Loading…</p>`;
+      try {
+        const a = (await yesterdayAnswers()).filter(x => x.key !== "ace");
+        list.dataset.done = "1";
+        list.innerHTML = `<ul>${a.map(x => `<li><span>${x.icon} ${esc(x.name)}</span><b>${esc(x.answer)}</b>${x.detail ? `<small>${esc(x.detail)}</small>` : ""}</li>`).join("")}</ul>`
+          + (window.AceDaily && !ACT ? `<p class="note"><a href="?play=${DAY - 1}">Play #${DAY - 1} as practice</a></p>` : "");
+      } catch {
+        list.innerHTML = `<p class="muted">Couldn't work them out (the game data didn't download).</p>`;
+      }
+    });
   }
 
   // The run's total ticking up on the finish screen (only the first time it's shown, not on every look back).
@@ -1087,6 +1211,18 @@
   }
   $("stageCount").textContent = STAGES.length;
   document.querySelector(".top")?.append(FX.soundButton() || "");
+  // The colour switch sits with Stats and Past (or under the title where those aren't shown).
+  (document.querySelector(".top .dk-tools") || document.querySelector(".top > div"))?.append(colourButton());
+  // Yesterday's answers sit under the run on the start screen too (closed, so nothing shows until asked).
+  if (DAY > 1) {
+    const y = document.createElement("details");
+    y.className = "yday";
+    y.id = "ydayTop";
+    y.innerHTML = `<summary>Yesterday's answers (#${DAY - 1})</summary><div class="yday-list"></div>`;
+    $("finish").after(y);
+    yesterdayBox(y);
+  }
+  loadClan();                                       // warm up the clan's numbers so they're ready at the first stage
   show();
   // Coming back halfway through a run: start at the stage, not the title.
   if (Object.keys(save.results).length && current()) requestAnimationFrame(() => $("stages").scrollIntoView({ block: "start" }));

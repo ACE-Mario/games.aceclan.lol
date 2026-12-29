@@ -113,8 +113,11 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
 
 async function route(ctx, o = {}) {
   const day = o.day || 38, boards = {};
-  const lb = () => ({ scores: [{ name: "ACE Dan", points: 840, stages: {}, detail: { solved: 4, mistakes: 1, pins: [950, 700, 300, 0, 1000], checks: 1, reveals: 0, time: 75 } },
-                               { name: "ACE Kiwi", points: 610, stages: {}, detail: { solved: 3, mistakes: 4, pins: [500, 200, 900, 600, 100], checks: 0, reveals: 2, time: 140 } }],
+  // Per-stage results for ACEdle's board rows (keyed by stage, like RIOT API's): Dan gets most, Kiwi misses some.
+  const ACEDLE_KEYS = ["word", "champion", "lore", "ability", "emoji", "splash", "item", "valagent", "agent", "gear", "ace"];
+  const runOf = miss => Object.fromEntries(ACEDLE_KEYS.map((k, i) => [k, { solved: i % miss !== 0, guesses: i % miss ? 1 + i % 3 : 6 }]));
+  const lb = () => ({ scores: [{ name: "ACE Dan", points: 840, stages: runOf(5), detail: { solved: 4, mistakes: 1, pins: [950, 700, 300, 0, 1000], checks: 1, reveals: 0, time: 75 } },
+                               { name: "ACE Kiwi", points: 610, stages: runOf(3), detail: { solved: 3, mistakes: 4, pins: [500, 200, 900, 600, 100], checks: 0, reveals: 2, time: 140 } }],
                       allTime: [{ name: "ACE Dan", points: 9120, days: 31, best: -61 }, { name: "ACE Kiwi", points: 7400, days: 28, best: -80 }] });
   await ctx.route(/^https:\/\/ddragon\.leagueoflegends\.com\//, r => {
     const u = r.request().url();

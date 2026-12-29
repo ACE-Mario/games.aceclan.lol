@@ -84,6 +84,11 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 
 **daily/** (scores go to the RIOT API)
 - `acedle/`: ACEdle daily puzzle run; also its own Discord Activity (`activity.js`, `vendor/`). Server: `acedle.py` (call rooms)
+  - Clues: `champions.txt` (Name | Regions | Range | Gender | Positions; Positions = lanes, the Champion stage's Position column from puzzle #45, `LANES_FROM`), `agents.txt`. Clues never change points: RIOT API (on the PC) scores from guess counts with the same stage list, so a NEW stage or scoring rule needs a RIOT API change too
+  - After each stage: "Clan today: X of Y got it, N guesses on average" from today's leaderboard (`clanLine`, never anyone's guesses); finish screen adds "clan X/Y" per stage + where your total sits (`clanFinish`)
+  - Yesterday's answers box (`yesterdayAnswers`): loads `acedle.js` again in Jerry's reveal mode for day - 1 (Who's the ACE? left out: RIOT API doesn't keep old picks)
+  - Colour-blind colours (👁️ Colours button, localStorage `acedle-colourblind`, `html.acedle-cb`): orange/blue in tiles, clues, strip, leaderboard dots and the copied result. Picture stages show locked hint slots ("after N more misses")
+  - Test: `node server/playtest/daily_browsers.js acedle` (stand-in data in `daily_mocks.js`, incl. per-stage board rows)
 - `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
 - `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change

@@ -357,3 +357,40 @@ main.acedle > .dk-practice { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .stages li.current .ic, .stages li.locked::after, .stages li.just, .stages li.just .pt, .clues tr.new td { animation: none; }
 }
+
+/* ==== Dec 29 deep pass: legend swatches, locked hints, clan numbers, yesterday's answers, colour-blind colours ==== */
+/* Legend swatches are classes now (they were inline colours), so the colour-blind setting can recolour them. */
+.key-legend i.sw.g { background: #3e9d63; }
+.key-legend i.sw.y { background: #d2a640; }
+.key-legend i.sw.x { background: #3a3f4d; }
+/* Hints not earned yet: a dashed, dim slot that says how many misses open it. */
+.hints li.locked { opacity: .55; border-style: dashed; font-weight: 500; }
+/* "Clan today: 4 of 6 got it…" under a stage's result, and "clan 4/6" in the score breakdown. */
+.stage .result .clan-line { display: block; margin-top: 4px; color: var(--muted); font-size: .85rem; }
+.stage .result .clan-line:empty { display: none; }
+.finish .clan-rate { white-space: nowrap; }
+.finish .clan-sum { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--r, 10px); border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--dg) 8%, transparent); font-weight: 600; }
+/* Yesterday's answers: a closed box under the run; opening it works the answers out. */
+.yday { margin: 16px 0 0; border: 1px solid var(--line); border-radius: var(--r, 12px); background: var(--surface-1, var(--card)); }
+.yday summary { cursor: pointer; padding: 12px 16px; font-weight: 700; color: var(--muted); }
+.yday[open] summary { color: var(--text); border-bottom: 1px solid var(--line); }
+.yday-list { padding: 8px 16px 12px; }
+.yday-list ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; }
+.yday-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.yday-list li span { color: var(--muted); font-size: .85rem; min-width: 120px; }
+.yday-list li small { flex-basis: 100%; color: var(--muted); font-size: .78rem; margin-left: 128px; }
+.top > div > .cb-btn { margin-top: 8px; }
+html.acedle-cb .cb-btn { border-color: #f5793a; }
+@media (max-width: 560px) { .yday-list li small { margin-left: 0; } }
+
+/* Colour-blind colours (Wordle's high-contrast idea): orange = match / solved, blue = partly / missed. */
+html.acedle-cb .tile.g, html.acedle-cb .key.g, html.acedle-cb .clues td.g, html.acedle-cb .key-legend i.sw.g { background: #f5793a; border-color: #f5793a; color: #111; }
+html.acedle-cb .tile.y, html.acedle-cb .key.y, html.acedle-cb .clues td.y, html.acedle-cb .key-legend i.sw.y { background: #85c0f9; border-color: #85c0f9; color: #111; }
+html.acedle-cb .stages li.won { box-shadow: inset 0 -3px 0 #f5793a; }
+html.acedle-cb .stages li.won .pt { color: #f5793a; }
+html.acedle-cb .stages li.lost { box-shadow: inset 0 -3px 0 #4f8fd6; }
+html.acedle-cb .stages li.lost .pt { color: #85c0f9; }
+html.acedle-cb .stage .result.won, html.acedle-cb .stage .key-bonus.won { border-color: #f5793a; }
+html.acedle-cb .stage .result.lost { border-color: #4f8fd6; }
+html.acedle-cb .call-people .strip i.won { background: #f5793a; }
