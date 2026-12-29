@@ -17,6 +17,7 @@
     hidden.json                   the game starts HIDDEN, so nobody finds it half-built (Jerry's Games tab, or
                                   "gamekit.py show <id>", shows it when it's ready). Hidden games still open by link.
     OVERVIEW.md                     a line for the game (the repo overview)
+    hangout/rooms/arcade.js       a cabinet in the Hangout Arcade (party, game show and cards & boards games)
 
 Then run the server locally (python server/server.py --local) and open http://localhost:5050/<category>/<id>/.
 GAMEKIT.md (repo root) explains how to change the game from there.
@@ -161,11 +162,13 @@ def cmd_new(args):
     if not args.show:
         set_hidden(gid, True)
     add_overview_line(gid, name, cat, tpl)
+    cabinet = add_arcade_cabinet(gid, name, cat)
 
     print(f"Made {name} ({gid}) from the {tpl!r} template:")
     for m in made:
         print("  new   " + m)
     print("  edit  server/games/__init__.py, shared/paths.js, index.html (home card), OVERVIEW.md"
+          + (", hangout/rooms/arcade.js (Arcade cabinet)" if cabinet else "")
           + ("" if args.show else ", hidden.json (hidden until you show it)"))
     print()
     print("Next:")
@@ -241,6 +244,33 @@ def add_overview_line(gid, name, cat, tpl):
     line = (f"\n- `{gid}/`: {name}, made with the Game Kit ({tpl} template; settings in `game.json`, page `{gid}.js` "
             f"on `shared/kit.js`). `{gid}.py` (KitGame, `server/games/kit.py`)")
     write(path, text[:nxt] + line + text[nxt:])
+
+
+# The Hangout Arcade's cabinet lists (hangout/rooms/arcade.js) for each category. Hidden games get no cabinet in the
+# Arcade by themselves (kit.cabinet skips them), so the cabinet appears when the game is shown.
+ARCADE_LISTS = {"party": "MORE_PARTY", "gameshows": "SHOWS", "cards-and-boards": "TABLE"}
+
+
+def arcade_js():
+    return os.path.join(REPO, "hangout", "rooms", "arcade.js")
+
+
+def add_arcade_cabinet(gid, name, cat):
+    """hangout/rooms/arcade.js: a cabinet at the end of the category's list. Returns False for categories with none."""
+    const = ARCADE_LISTS.get(cat)
+    if not const or not os.path.exists(arcade_js()):
+        return False
+    text = read(arcade_js())
+    start = text.index(f"const {const} = [")
+    end = text.index("\n];", start)                  # the list's closing bracket, on its own line
+    title = re.sub(r"^(ACE|Ace) ", "", name).replace('"', "'")
+    write(arcade_js(), text[:end] + f'\n  ["{gid}", "{title}", "#8b7bff"],' + text[end:])
+    return True
+
+
+def remove_arcade_cabinet(gid):
+    if os.path.exists(arcade_js()):
+        write(arcade_js(), re.sub(rf'\n  \["{gid}", "[^"]*", "#[0-9a-fA-F]{{6}}"\],', "", read(arcade_js())))
 
 
 # ---- show / hide ------------------------------------------------------------------------------------------------
@@ -428,6 +458,7 @@ def cmd_remove(args):
     set_hidden(gid, False)
     md = os.path.join(REPO, "OVERVIEW.md")
     write(md, re.sub(rf"\n- `{gid}/`: [^\n]*", "", read(md)))
+    remove_arcade_cabinet(gid)
     print(f"Removed {gid}.")
 
 

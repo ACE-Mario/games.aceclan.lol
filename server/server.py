@@ -41,6 +41,7 @@ mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 
 import admin
+import arcade_results
 import bridge
 import cinema
 import howto_videos
@@ -130,6 +131,7 @@ admin.register(app, sys.modules[__name__])   # games.aceclan.lol/admin: the ACE 
 voicebooth.register(app, log)      # games.aceclan.lol/voicebooth: the host records the games' voice lines (/api/voicebooth/...)
 cinema.register(app, log)          # the Hangout cinema: videos from G:\AceClan\cinema, the OBS live stream (/api/cinema/...)
 howto_videos.register(app, log)    # each game's narrated How to play video, from G:\AceClan\Downloads (/api/howto/...)
+arcade_results.register(app, log)  # finished games for the Hangout Arcade's results board (/api/arcade/results)
 
 
 # ---- Rooms ---------------------------------------------------------------------------------
@@ -340,6 +342,10 @@ def broadcast(room):
             else:
                 socketio.emit("state", payload, to=sid)
     send_call(room.call)
+    try:
+        arcade_results.note(room)                        # the first time a game here is over: keep a line for the Arcade
+    except Exception as e:                               # the results board must never break a game
+        log_error(f"room {room.code} arcade results", e)
 
 
 def seat_player(room, pid, name, sid, watch=False, spectate=False):

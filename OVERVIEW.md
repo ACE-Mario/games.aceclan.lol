@@ -271,7 +271,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | --- | --- | --- |
 | Lounge (arrival) | `lounge.js` | |
 | Hallway (door per room) | `hallway.js` | |
-| Arcade (cabinet per party game) | `arcade.js` | |
+| Arcade (cabinet per party, show and cards game; Find a game kiosk, Latest results board, playable claws) | `arcade.js` | `/api/live`, `/api/arcade/results` (`server/arcade_results.py`) |
 | Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |
 | History Hall (month by month) | `history.js` | `server/history_hall.py` |
 | Casino (3D tables) | `casino.js` | casino tables |
@@ -324,6 +324,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - `admin.py`: `/api/admin/me|status|log|action` for `admin/`. Signed admin tokens (Discord sign-in + `ADMIN_DISCORD_IDS`, 8 h, "Sign out everywhere" bumps an epoch), off games + pause in `saved/admin/settings.json`, action log `saved/admin/actions.jsonl`. Restart/stop never kill the server from inside: handed to `G:\AceClan\tools\ace_status.pyw --restart|--stop games` via hidden `cmd /c start` (not a child, so it survives ACE Status ending the server tree).
 - `howto_videos.py`: `/api/howto/videos` (which games have a video) + `/api/howto/video/<game>` (range streaming) for `shared/howto-video.js`. Folder `G:\AceClan\Downloads` (`ACE_HOWTO_DIR` to change); game from the file name via `NAMES`, or `<game id>.mp4`; other files there are ignored. Newest file per game wins, rescanned every minute.
 - `voicebooth.py`: `/api/voicebooth/list|take|redo|audio|publish` for `voicebooth/` (ElevenLabs Clammy conversion queue, ffmpeg + git run hidden).
+- `arcade_results.py`: `/api/arcade/results`, the last 300 finished games (game, players, winners, result line) for the Hangout Arcade's results board and cabinet screens. `server.py` `broadcast()` calls `note(room)`; it keeps a line the first time a seated game's state is `over` (only rooms with a real person seated). Saved to `server/saved/arcade/results.json`.
 - `wallet.py`: casino play money. `local_only.py`: admin routes only from the PC (Jerry). `error_report.py`: Jerry Errors tab.
 - `satisfactory.py`: `/api/satisfactory`, live stats from ACE's Satisfactory server (Apex, "Loser Inc") for the
   `satisfactory/` dashboard. Asks the game's own HTTPS API (port 25600) for the ACE Stats mod's functions with the admin
@@ -360,6 +361,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 - Game ids never change (server types, `hidden.json`, Jerry, rejoin links depend on them). Moving a folder means
   updating `shared/paths.js` (server finds it by itself).
 - Pages in a category folder link `../../shared/...`.
+- Every party, game show and cards & boards game gets a Hangout Arcade cabinet (`hangout/rooms/arcade.js`; `gamekit.py new` adds one, `tools/test/games_check.py` checks, exceptions in its `NO_CABINET`).
 - Spectating (Watch buttons): a game opts in with `spectate = True`; hidden games can't be watched. Spectators make no moves, except Game Kit `@move(watchers=True)` ones (sent to their page as `watcherMoves`; room.js and `room_action` let those through). Test: `server/playtest/watch_cheer_browsers.js`.
 - Never send Discord messages (DMs, posts, test pings) from Jerry or bots without asking.
 - ACE is a friends' joke clan: no competitive/recruiting features here.

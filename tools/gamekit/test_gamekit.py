@@ -20,7 +20,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
-SHARED = ["server/games/__init__.py", "shared/paths.js", "index.html", "hidden.json", "OVERVIEW.md"]
+SHARED = ["server/games/__init__.py", "shared/paths.js", "index.html", "hidden.json", "OVERVIEW.md",
+          "hangout/rooms/arcade.js"]
 
 
 def copy_repo(dest):

@@ -218,8 +218,10 @@ so a kit game that crashes holds the restart instead of going live broken.
 2. Give the home card in `index.html` its own art and colours (`--g1`, `--g2`, `--glow`, the `<svg>`). The title
    screen borrows the card's art.
 3. Fix the line `new` added to `OVERVIEW.md` if the game grew.
-4. Optional extras other games have: a Hangout arcade cabinet (`hangout/rooms/arcade.js`), a Roblox/Minecraft
-   menu (`server/bridge_menus.py`).
+4. `new` already gave party, game show and cards & boards games a Hangout Arcade cabinet (a line in
+   `hangout/rooms/arcade.js`, purple by default: give it the game's colour). It shows once the game isn't hidden.
+   `tools/test/games_check.py` fails if one of those games has no cabinet.
+5. Optional extra other games have: a Roblox/Minecraft menu (`server/bridge_menus.py`).
 
 ## Changing the kit itself
 
