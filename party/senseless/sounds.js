@@ -475,14 +475,18 @@ function synthDoor(ctx, out, open) {
 }
 
 // tone:<symbol> and tone:<digit> (digits are that many clicks)
+// Seconds between the clicks of one digit. game.js reads it too (codeLength) so the next digit waits for this one.
+export const CLICK_GAP = 0.42;
 function toneSound(name) {
   const sym = name.slice(5);
   if (/^\d$/.test(sym)) {
     return (ctx, out) => {
       const t = now(ctx);
+      // CLICK_GAP apart so a 7, 8 or 9 can be counted by ear (they used to blur together at 0.24 s).
       for (let i = 0; i < +sym; i++) {
-        if (!clip(ctx, out, "metal_click", { gain: 1.4, rate: 1.3, jitter: 0, t: t + i * 0.24 }))
-          env(ctx, burst(ctx, t + i * 0.22, 0.04, "highpass", 2500), t + i * 0.22, 0.001, 0.7, 0, 0.04).connect(out);
+        const at = t + i * CLICK_GAP;
+        if (!clip(ctx, out, "metal_click", { gain: 1.4, rate: 1.3, jitter: 0, t: at }))
+          env(ctx, burst(ctx, at, 0.04, "highpass", 2500), at, 0.001, 0.7, 0, 0.04).connect(out);
       }
     };
   }
