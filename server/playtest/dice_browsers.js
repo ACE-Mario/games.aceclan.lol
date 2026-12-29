@@ -57,7 +57,8 @@ const SHOTS = process.argv[2] || "";
   await sleep(600);
   if (SHOTS) { await A.locator("#review").scrollIntoViewIfNeeded(); await A.screenshot({ path: SHOTS + "/dice-review.png" }); }
   const rev = await A.textContent("#review");
-  const mine = (await st()).review.find(r => r.seat === 0);
+  const fin = await st();
+  const mine = fin.review.find(r => r.seat === fin.mySeat);           // my seat (the bot may sit first)
   console.log("coach line:", sawLine.trim());
   console.log("glow:", sawGlow, "star:", sawStar, "my review:", JSON.stringify(mine));
   console.log("review text:", rev.slice(0, 200));
