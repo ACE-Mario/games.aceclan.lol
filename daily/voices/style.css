@@ -202,3 +202,46 @@
 @media (prefers-reduced-motion: reduce) {
   .play-btn.on::before, .play-btn.on::after, .eq.on i, .choices .choice, .answer, .answer img, .answer .streak { animation: none; }
 }
+
+/* ==== Dec 29 deep pass: Today's 10, My misses, Short clip, real waveform, volume ==== */
+/* Two rows of tabs: what to play (Endless / Today's 10 / My misses), then how you answer. */
+.modes small { font: 700 .68rem/1 var(--body); background: var(--surface-3, var(--card2)); color: var(--muted); border-radius: 999px; padding: 2px 6px; margin-left: 4px; vertical-align: 1px; }
+.modes button.on small { background: var(--dg); color: #15151c; }
+.modes button:disabled { opacity: .45; cursor: not-allowed; }
+.answer-modes { align-self: flex-start; }
+.round-head { align-items: center; gap: 10px; font-size: .95rem; color: var(--muted); }
+.round-head small { font-family: var(--body); letter-spacing: 0; }
+.pips i.now { background: var(--dg); }
+/* The listen panel: the sound's real waveform fills the space to the right of the play disc. */
+.listen .what { min-width: 0; flex: 0 1 auto; }
+.listen .clip-note { color: var(--dg); font-size: .8rem; margin-top: 2px; }
+.wave { flex: 1 1 140px; min-width: 90px; height: 48px; display: block; }
+/* A missed guess of the right class gets a warm edge and a small tick. */
+.tries span.near { border-color: color-mix(in srgb, var(--gold) 55%, transparent); color: var(--text); }
+.tries span i { font-style: normal; font-size: .72rem; color: var(--gold); margin-left: 4px; text-decoration: none; display: inline-block; }
+/* Options row: volume slider beside the checkboxes. */
+.kinds .vol input { width: 90px; accent-color: var(--dg); }
+.loading { text-align: center; padding: 24px 0; }
+/* My misses with nothing in it. */
+.empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; }
+.empty .ic { font-size: 2rem; }
+.empty p { margin: 0; max-width: 420px; }
+/* Today's 10 result. */
+.share-row { font-size: 1.5rem; letter-spacing: 2px; margin: 4px 0 6px; }
+.results li.lost { opacity: .8; }
+.results li .pts { min-width: 28px; text-align: right; }
+.end .row { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .listen { flex-wrap: wrap; }
+  .wave { flex-basis: 100%; height: 40px; }
+  .share-row { font-size: 1.2rem; }
+  .kinds .vol input { width: 70px; }
+}
+.modes button { white-space: nowrap; }
+@media (max-width: 520px) {
+  .sets { width: 100%; justify-content: space-between; }
+  .sets button { padding: 7px 9px; letter-spacing: .8px; font-size: .74rem; }
+  .modes small { margin-left: 2px; padding: 2px 5px; }
+}
+.results li > .who { display: flex; flex-direction: column; min-width: 0; }
+.results li > .pts { flex: 0 0 auto; }

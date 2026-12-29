@@ -87,7 +87,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `crossword/`: ACE Mini, daily 5x5 League/VALORANT crossword (`build.js` makes grids from `words.txt`)
 - `mappin/`: ACE Map Pin, find callouts/landmarks on minimaps
 - `squads/`: ACE Squads, sort 16 tiles into 4 hidden groups (`puzzles.txt` hand-made puzzles by number, from #41; `check.js` checks it; other days built from game data). New daily content (Squads, Mini words `@from 41`, ACEdle `EMOJI_FROM`, Map Pin `riftPlaces()`) starts at a future puzzle number so old puzzles never change
-- `voices/`: Sound Check, guess the champion from a voice line (endless, no board)
+- `voices/`: Sound Check, guess the champion from a voice line (no board). Three sets: Endless (streaks), Today's 10
+  (same 10 for everyone from `AceDay.rng`, short clip grows per miss, 3/2/1 points, saved in `voices-daily-<day>` so a
+  refresh never rerolls, copyable emoji row; the kit's Today's dailies strip shows it) and My misses (`voices-ears`
+  per champion, two rights clears one; practice, no streak). Sounds are fetched ahead (missing ones swapped before you
+  see them, real waveform drawn); falls back to plain `<audio>` if the fetch is blocked. Nicknames (mf, j4, ...) in `NICKS`.
+  Browser test: `node server/playtest/daily_browsers.js voices` (mocks support `missing` / `noCors`)
 - crossword, mappin, squads, voices are currently in `hidden.json`
 
 **party/**
