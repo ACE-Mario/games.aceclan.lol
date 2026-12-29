@@ -24,6 +24,7 @@
       ["W A S D", "Slide the table (walking view: walk)", "3d"],
       ["Q / E", "Turn the table", "3d"],
       ["Space", "Back to your mini", "3d"],
+      ["H", "Low walls: see into every room (2.5D view)", "3d"],
       ["E", "Walking view: open a door or use something", "3d"],
       ["Wheel", "Zoom", "3d"],
       ["T or Enter", "Chat", "3d"],
