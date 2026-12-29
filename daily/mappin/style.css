@@ -181,3 +181,86 @@ g.mine .ring { animation: mp-ring .4s ease-out; transform-box: fill-box; transfo
 @keyframes mp-now { 50% { transform: scale(1.35); } }
 .end { position: relative; }
 @media (prefers-reduced-motion: reduce) { g.mine .dot, g.mine .ring, .map line.gap, .mp-float, .round-head .dots i.now { animation: none; } .mp-float { display: none; } }
+
+/* ==== Dec 29 deep pass: reveal, pin dragging, magnifier, big maps, Practice ==== */
+/* Three tabs now: VALORANT, League, Practice. */
+.tabs { grid-template-columns: 1fr 1fr 1fr; }
+.tabs button.learn small { opacity: .8; }
+@media (max-width: 420px) { .tabs button { font-size: .92rem; letter-spacing: 1px; padding: 9px 4px; } .tabs button small { font-size: .72rem; } }
+
+/* The map can be focused for the keyboard: a plain outline, no glow. */
+.map:focus-visible { outline: 2px solid var(--dg); outline-offset: 3px; }
+/* Buttons and the reveal zoom glide; fingers and the wheel stay instant. */
+.map.glide .zoomer { transition: transform .5s var(--ease, cubic-bezier(.2, .8, .3, 1)); }
+/* A pin being slid around sits a touch bigger. */
+g.mine.held .ps { transform: scale(calc(1.25 / var(--z, 1))); }
+g.mine.held .dot, g.mine.held .ring { animation: none; }
+
+/* Score rings round the real spot: where 1000, 700 and 300 points end. */
+.score-ring { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 1.5; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; animation: mp-ring-in .6s ease-out both; }
+.score-ring.r1000 { stroke: color-mix(in srgb, var(--good, #45c58a) 80%, transparent); stroke-dasharray: none; }
+.score-ring.r700 { stroke: color-mix(in srgb, var(--good, #45c58a) 45%, transparent); }
+.score-ring.r300 { stroke: color-mix(in srgb, var(--gold) 40%, transparent); }
+@keyframes mp-ring-in { from { opacity: 0; } }
+
+/* Labels: white text with a dark outline so they read on any part of the map. */
+.lbl text { fill: #f2f2f5; stroke: rgba(8, 8, 12, .9); paint-order: stroke; stroke-linejoin: round; text-anchor: middle; font-family: var(--body); font-weight: 700; }
+.lbl.answer-name text { fill: var(--good, #45c58a); }
+.lbl.all text { fill: rgba(240, 240, 245, .9); font-weight: 600; }
+.lbl.all circle { fill: rgba(240, 240, 245, .85); }
+.lbl.k-good circle, .lbl.k-good text { fill: var(--good, #45c58a); }
+.lbl.k-mid circle, .lbl.k-mid text { fill: var(--gold); }
+.lbl.k-bad circle, .lbl.k-bad text { fill: #ff7a7a; }
+.dk-key i.k-good { background: var(--good, #45c58a); } .dk-key i.k-mid { background: var(--gold); }
+.dk-key i.k-bad { background: #ff7a7a; } .dk-key i.k-new { background: #f0f0f5; }
+#note .pinned { color: var(--text-2, var(--text)); font-weight: 600; }
+
+/* The magnifier that follows a finger while it slides the pin. */
+.loupe {
+  position: absolute; z-index: 8; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; pointer-events: none;
+  background-color: #101016; background-repeat: no-repeat; border: 2px solid var(--line-strong, rgba(255,255,255,.2));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
+}
+.loupe::before, .loupe::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--dg); }
+.loupe::before { width: 18px; height: 2px; margin: -1px 0 0 -9px; }
+.loupe::after { width: 2px; height: 18px; margin: -9px 0 0 -1px; }
+.mapwrap .loupe[hidden] { display: none; }
+
+/* Results: each little map opens big. */
+.recap figure { cursor: zoom-in; transition: border-color var(--dur-1, .12s), transform var(--dur-1, .12s); }
+.recap figure:hover { border-color: var(--line-strong, var(--line)); transform: translateY(-2px); }
+.recap figure:focus-visible { outline: 2px solid var(--dg); outline-offset: 2px; }
+.recap-tip { margin: -6px 0 10px; }
+.dk-dialog.mp-big { width: min(96vw, 760px); max-width: none; }
+.mp-big .mapwrap.big { width: min(100%, 700px, calc(100svh - 220px)); margin: 6px auto; }
+.mp-big .map { cursor: grab; }
+.weak-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.weak-list li span { display: inline-block; min-width: 60%; }
+.weak-list li b { font-family: var(--display); color: #ff7a7a; }
+
+/* Practice: the map picker. */
+.learn-head h2 { margin: 0 0 4px; font: 700 1.6rem/1.1 var(--display); letter-spacing: 1px; }
+.learn-head p { margin: 0; }
+.learn-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.learn-map {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 12px; text-align: left; cursor: pointer; overflow: hidden;
+  background: var(--surface-2, var(--bg2)); border: 1px solid var(--line); border-radius: var(--r, 10px); color: var(--text); font: inherit;
+  transition: border-color var(--dur-1, .12s), transform var(--dur-1, .12s);
+}
+.learn-map:hover { border-color: var(--dg); transform: translateY(-2px); }
+.learn-map .thumb { display: block; aspect-ratio: 1; border-radius: 7px; overflow: hidden; background: #101016; margin-bottom: 4px; }
+.learn-map.rift .thumb { background: #000; }
+.learn-map .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.learn-map b { font: 700 1.05rem/1.1 var(--display); letter-spacing: .5px; }
+.learn-map small { color: var(--muted); font-size: .76rem; }
+.learn-map small.daily { color: var(--text-2, var(--muted)); }
+.learn-map .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--w); background: var(--good, #45c58a); }
+.learn-bar { flex-wrap: wrap; text-transform: none; letter-spacing: .5px; }
+.learn-bar .btn.small { padding: 5px 12px; font-size: .8rem; border-radius: 999px; }
+.learn-bar .muted { margin-right: auto; }
+.learn-hint { margin: -6px 0 0; }
+@media (prefers-reduced-motion: reduce) { .map.glide .zoomer { transition: none; } .score-ring { animation: none; } }
+/* The map is zoomed with a CSS transform, which thickens even "non-scaling" strokes: divide by the zoom. */
+.map line.gap { stroke-width: calc(4px / var(--z, 1)); }
+.map .score-ring { stroke-width: calc(1.5px / var(--z, 1)); stroke-dasharray: calc(4px / var(--z, 1)) calc(5px / var(--z, 1)); }
+.map .score-ring.r1000 { stroke-dasharray: none; }

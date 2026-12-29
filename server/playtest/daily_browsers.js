@@ -110,7 +110,52 @@ const GAMES = {
       await p.click("#lock");
     }
     await sleep(900); await p.shot("04-valorant-done"); await p.full("04-valorant-done");
+    // A results map opens big, with every callout labelled.
+    await p.click(".recap figure"); await sleep(400); await p.shot("04b-big-map"); await p.keyboard.press("Escape");
     await p.click("#other"); await p.waitForSelector("#map img"); await p.shot("05-league");
+    // League: a near miss (zooms to frame both pins, score rings, "you pinned").
+    const la = await p.evaluate(() => window.mappinAnswer.league[0].at);
+    await tapMap(Math.min(.95, la[0] + .03), Math.min(.95, la[1] + .02));
+    await p.click("#lock"); await sleep(900); await p.shot("05b-league-near-miss");
+    // Keyboard: Next, then arrows drop and move a pin, Enter locks in.
+    await p.click("#lock"); await p.waitForSelector("#map img");
+    await p.focus("#map"); await p.keyboard.press("ArrowRight"); await p.keyboard.press("Shift+ArrowDown");
+    if (await p.$eval("#lock", b => b.disabled)) throw new Error("mappin: arrow keys didn't drop a pin");
+    await p.keyboard.press("Enter"); await sleep(300); await p.shot("05c-keyboard-pin");
+    // Dragging the pin moves it (mouse on desktop, a long press on phones shows the magnifier).
+    await p.click("#lock"); await p.waitForSelector("#map img");
+    const box = await p.$eval("#map", m => { const r = m.getBoundingClientRect(); return [r.left, r.top, r.width]; });
+    if (size[0] >= 600) {
+      await tapMap(.3, .3);
+      await p.mouse.move(box[0] + box[2] * .3, box[1] + box[2] * .3); await p.mouse.down();
+      await p.mouse.move(box[0] + box[2] * .5, box[1] + box[2] * .45, { steps: 6 }); await p.mouse.up();
+      const moved = await p.$eval("#map g.mine", g => g.getAttribute("transform"));
+      if (!/translate\(5\d\d/.test(moved)) throw new Error("mappin: dragging the pin didn't move it: " + moved);
+      await p.shot("05d-dragged");
+    } else {
+      // Long press: dispatch touch pointer events straight at the map (Playwright has no touch drag).
+      await p.$eval("#map", m => {
+        const r = m.getBoundingClientRect(), at = (fx, fy) => ({ clientX: r.left + r.width * fx, clientY: r.top + r.height * fy, pointerId: 7, pointerType: "touch", bubbles: true, isPrimary: true });
+        m.dispatchEvent(new PointerEvent("pointerdown", at(.4, .6)));
+        window.__lp = () => m.dispatchEvent(new PointerEvent("pointermove", at(.45, .62)));
+        window.__up = () => m.dispatchEvent(new PointerEvent("pointerup", at(.45, .62)));
+      });
+      await sleep(500); await p.evaluate(() => window.__lp());
+      await p.shot("05d-magnifier");
+      if (await p.$eval(".loupe", l => l.hidden)) throw new Error("mappin: the magnifier didn't show on a long press");
+      await p.evaluate(() => window.__up());
+    }
+    await p.ctx.close();
+    // Practice: pick a map, pin twice, open the study map.
+    p = await open(b, size, "mappin", { seed: { "mappin-track": '"learn"' } });
+    await p.waitForSelector(".learn-map"); await p.shot("07-practice-maps");
+    await p.click(".learn-map"); await p.waitForSelector("#map img");
+    for (let i = 0; i < 2; i++) { await tapMap(.5, .5); await p.click("#lock"); await sleep(300); if (!i) await p.shot("08-practice-reveal"); await p.click("#lock"); }
+    await p.click("#learnStudy"); await sleep(400); await p.shot("09-practice-study"); await p.keyboard.press("Escape");
+    const mem = await p.evaluate(() => JSON.parse(localStorage.getItem("mappin-learn") || "{}"));
+    if (Object.values(mem).reduce((a, m) => a + Object.values(m).reduce((x, e) => x + e.n, 0), 0) !== 2) throw new Error("mappin: practice didn't remember 2 pins");
+    if (await p.evaluate(d => localStorage.getItem(`mappin-valorant-day-${d}`), DAY)) throw new Error("mappin: practice touched the daily save");
+    await p.click("#learnMaps"); await p.waitForSelector(".learn-map"); await p.shot("10-practice-maps-after");
     await p.ctx.close();
     p = await open(b, size, "mappin", { noData: true });
     await sleep(3000); await p.shot("06-no-data");
