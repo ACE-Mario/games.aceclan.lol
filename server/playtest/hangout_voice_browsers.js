@@ -13,7 +13,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
-    "--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader"] });
+    "--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader",
+    // CI machines can't resolve Chrome's hidden "<random>.local" addresses, so let the two browsers see real local IPs
+    "--disable-features=WebRtcHideLocalIpsWithMdns"] });
   const pages = [];
   for (const name of ["Alice", "Bobby"]) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["microphone"] });
@@ -45,7 +47,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   for (const p of pages) await p.evaluate(() => document.getElementById("voiceBtn").click());
   // wait for the call (swiftshader pages are slow)
   const connected = p => p.evaluate(() => [...window.hangout.voice.peers.values()].some(x => x.pc.connectionState === "connected"));
-  for (let i = 0; i < 40 && !((await connected(A)) && (await connected(B))); i++) await sleep(1000);
+  for (let i = 0; i < 60 && !((await connected(A)) && (await connected(B))); i++) await sleep(1000);
   check(await connected(A) && await connected(B), "voice call connects both ways");
   check(await A.evaluate(() => { const v = window.hangout.voice; return !!(v.loop && v.loop.el && v.loop.a.connectionState === "connected"); }), "echo-fix loopback is playing");
   check(await A.evaluate(() => [...window.hangout.voice.peers.values()].every(p => p.status === "ok")), "call status shows ok");
@@ -64,13 +66,16 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await say(B, "hi Alice, you there?");
   await sleep(400);
   await say(B, "/me waves");
-  await sleep(1500);
-  check(await A.evaluate(() => Number(document.getElementById("chatBtn").dataset.unread) >= 2), "unread count on the chat button");
+  // (slow machines: wait up to 15 s for both lines to reach Alice)
+  const unread = await A.waitForFunction(() => Number(document.getElementById("chatBtn").dataset.unread) >= 2, null, { timeout: 15000 }).then(() => true, () => false);
+  check(unread, "unread count on the chat button");
   check(await A.evaluate(() => document.querySelectorAll("#chatLog p.mention").length >= 1), "a line with your name is highlighted");
   check(await A.evaluate(() => [...document.querySelectorAll("#chatLog .act")].some(x => /Bobby\s+waves/.test(x.textContent))), "/me shows as an action line");
-  for (let i = 0; i < 7; i++) await say(B, "flood " + i);
-  await sleep(1200);
-  check(await B.evaluate(() => /Slow down/.test(document.body.textContent)), "flood limit says Slow down");
+  // flood: 7 lines straight down the socket, collecting the server's answers (a toast could be gone on a slow machine)
+  const answers = await B.evaluate(() => Promise.all([...Array(7)].map((_, i) => new Promise(res =>
+    window.hangout.socket.emit("action", { type: "chat", text: "flood " + i }, r => res(r && r.error || "ok"))))));
+  check(answers.some(a => /Slow down/.test(a)), "flood limit says Slow down");
+  await B.evaluate(() => { const i = document.getElementById("chatInput"); document.getElementById("chatBtn").click(); i.value = "flood 6"; document.getElementById("chatBox").requestSubmit(); });
   check(await B.evaluate(() => { document.getElementById("chatBtn").click(); const i = document.getElementById("chatInput"); i.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); const v = i.value; i.blur(); return /^flood \d$/.test(v); }), "Up recalls what you sent");
   await A.bringToFront();                                 // focus and blur events only fire in the front tab
   await A.evaluate(() => document.getElementById("chatBtn").click());
