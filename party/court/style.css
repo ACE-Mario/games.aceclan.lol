@@ -534,6 +534,15 @@ button.kc-card.can { box-shadow: 0 0 0 2px var(--kc-gold), 0 6px 22px rgba(217,1
 .kc-favbtn em { font-style: normal; font-size: .7rem; color: #a08f73; }
 .kc-favbtn.on { background: rgba(217,180,90,.3); border-color: var(--kc-gold-2); box-shadow: 0 0 14px rgba(240,212,138,.3); }
 .kc-vcrowd { opacity: .92; }
-@media (max-width: 760px) { .kc-talk { top: 128px; } .kc-tips { top: 160px; } .kc-react span { display: none; } }
+/* phones: no room for the talking strip (mouths and name tags still show it); the Stuck? card sits under the plaque
+   and the power buttons (top left on phones) move down out of its way */
+@media (max-width: 760px) { .kc-react span { display: none; } }
+@media (max-width: 700px) {
+  .kc-talk { display: none; }
+  .kc-tips { top: 136px; }
+  .kc-tips q { font-size: .92rem; }
+  .kc-hud:has(.kc-tips:not([hidden])) .kc-powers { top: 186px; }
+  .kc-hud:has(.kc-tips.open:not([hidden])) .kc-powers { top: 270px; }
+}
 @media (prefers-reduced-motion: reduce) { .kc-talk i, .kc-talk span, .kc-tips.open { animation: none; } }
 .kc-hloud { margin: 0; color: var(--muted); } .kc-hloud b { color: var(--kc-gold); }
