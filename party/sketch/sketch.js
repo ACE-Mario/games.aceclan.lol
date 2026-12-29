@@ -8,12 +8,16 @@
   const COLOURS = ["#000000", "#ffffff", "#7f7f7f", "#c4c4c4", "#e5484d", "#f76b15", "#ffc53d", "#46a758",
                    "#12a594", "#3e63dd", "#8e4ec6", "#d6409f", "#8d5a3b", "#f5d0b5"];
   const SIZES = [4, 10, 22, 40];
+  const TIER_NAME = { easy: "Easy", medium: "Medium", hard: "Hard" };
 
   let send = null, socket = null, state = null, api = null;
   let strokes = [], ink = -1, drawingKey = "";
   let tool = "pen", colour = "#000000", size = 10, solid = false;
   let galleryFor = "", gallery = [];
-  const MAX_INK = 40000;                                  // the server keeps this many numbers per drawing
+  const MAX_INK = 40000;                                  // the server keeps this many numbers per drawing...
+  const MAX_STROKES = 600;                                // ...and this many strokes (server/games/drawing.py): past
+                                                          // either, the server drops what's sent, so the page stops too
+  let redoStack = [];                                     // strokes taken off by Undo, for Redo (emptied by any new mark)
   let deadline = 0, timer = 0, lastSecond = null, prevPhase = null, shownScores = {}, chatKey = "";
   let phaseKey = "", phaseTotal = 1, prevMask = "";
   const ICON = {
@@ -26,6 +30,8 @@
     solid: '<rect x="4" y="6" width="16" height="12" rx="1" fill="currentColor"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    hint: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
     clear: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
   };
   const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -37,23 +43,31 @@
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
   }
+  // A freehand line, smoothed: each point is a control point and the curve runs through the midpoints between
+  // them (so a quick scribble of a few points still comes out round instead of as a zig-zag of straight bits).
+  // `from` = the first number not drawn yet, so a line being drawn live only adds its new end; the last little
+  // straight piece to the newest point gets drawn over by the curve once the next point arrives.
   function line(st, from, c = ctx) {
     const ctx = c;
-    const p = st.p;
+    const p = st.p, n = p.length / 2;                   // n points (x, y pairs)
     ctx.strokeStyle = st.c;
     ctx.fillStyle = st.c;
     ctx.lineWidth = st.w;
     ctx.lineCap = ctx.lineJoin = "round";
-    if (p.length === 2) {                                 // a single tap: a dot
+    if (n === 1) {                                        // a single tap: a dot
       ctx.beginPath();
       ctx.arc(p[0], p[1], st.w / 2, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
+    const X = i => p[i * 2], Y = i => p[i * 2 + 1];
+    const mid = (i, j) => [(X(i) + X(j)) / 2, (Y(i) + Y(j)) / 2];
+    const first = Math.max(1, from / 2 - 1);              // re-draw from the curve before the new points
     ctx.beginPath();
-    const start = Math.max(0, from - 2);
-    ctx.moveTo(p[start], p[start + 1]);
-    for (let i = start + 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+    if (first === 1) ctx.moveTo(X(0), Y(0));
+    else ctx.moveTo(...mid(first - 1, first));
+    for (let i = first; i < n - 1; i++) ctx.quadraticCurveTo(X(i), Y(i), ...mid(i, i + 1));
+    ctx.lineTo(X(n - 1), Y(n - 1));
     ctx.stroke();
   }
   // Paint bucket: fill the area of (about) the same colour around the point.
@@ -100,8 +114,8 @@
   }
   const inkUsed = () => strokes.reduce((n, st) => n + st.p.length, 0);
   let inkWarned = false;
-  function inkLeft(more) {
-    if (inkUsed() + more <= MAX_INK) return true;
+  function inkLeft(more, newStroke = false) {
+    if (inkUsed() + more <= MAX_INK && (!newStroke || strokes.length < MAX_STROKES)) return true;
     if (!inkWarned) { inkWarned = true; api && api.hint("That's as much ink as one drawing can hold. Undo or clear to keep going."); }
     return false;
   }
@@ -141,7 +155,8 @@
     if (!iDraw()) return;
     e.preventDefault();
     const [x, y] = point(e);
-    if (!inkLeft(4)) return;
+    if (!inkLeft(4, true)) return;
+    redoStack = [];
     if (["line", "rect", "ellipse"].includes(tool)) {         // drag out a shape; it's sent when you let go
       shapeFrom = [x, y];
       shapeBase = ctx.getImageData(0, 0, W, H);
@@ -171,13 +186,20 @@
     }
     if (!down || !iDraw()) return;
     const st = strokes[strokes.length - 1];
-    const [x, y] = point(e);
-    if (!inkLeft(queue.length + 2)) return;
     const n = st.p.length;
-    if (Math.abs(st.p[n - 2] - x) + Math.abs(st.p[n - 1] - y) < 3) return;
-    st.p.push(x, y);
+    // A fast flick moves further between frames than the browser reports; the coalesced events are the
+    // in-between positions it collected, so curves stay round instead of turning into corners.
+    const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+    for (const ev of evs) {
+      const [x, y] = point(ev);
+      if (!inkLeft(2)) break;
+      const k = st.p.length;
+      if (Math.abs(st.p[k - 2] - x) + Math.abs(st.p[k - 1] - y) < 3) continue;   // too close to the last point
+      st.p.push(x, y);
+      queue.push(x, y);
+    }
+    if (st.p.length === n) return;
     line(st, n);
-    queue.push(x, y);
     if (queue.length >= 300) flush();
     else if (!flushTimer) flushTimer = setTimeout(flush, 40);
   });
@@ -188,6 +210,7 @@
       const st = shapeStroke(x, y);
       shapeFrom = shapeBase = null;
       if (Math.abs(st.p[2] - st.p[0]) + Math.abs(st.p[3] - st.p[1]) < 4 || !iDraw()) return;
+      if (!inkLeft(4, true)) return;
       strokes.push(st);
       shape(st);
       live({ k: "shape", c: st.c, w: st.w, sh: st.sh, p: st.p });
@@ -202,10 +225,12 @@
   document.addEventListener("keydown", e => {
     if (!iDraw() || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
     const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); $("redoBtn").click(); return; }
     if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); $("undoBtn").click(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pick = { b: "pen", p: "pen", e: "eraser", f: "fill", g: "fill", l: "line", r: "rect", o: "ellipse", c: "ellipse" }[k];
     if (pick) { tool = pick; paintTools(); }
+    else if (k === "h") $("hintBtn").click();
     else if (k.length === 1 && "1234".includes(k)) { size = SIZES[+k - 1]; paintTools(); }
   });
 
@@ -231,8 +256,11 @@
       <span class="tool-sep"></span>
       <div class="tool-btns">
         <button type="button" class="tb" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo">${svg(ICON.undo)}</button>
+        <button type="button" class="tb" id="redoBtn" title="Redo (Ctrl+Y)" aria-label="Redo">${svg(ICON.redo)}</button>
         <button type="button" class="tb" id="clearBtn" title="Clear" aria-label="Clear">${svg(ICON.clear)}</button>
-      </div>`;
+      </div>
+      <span class="tool-sep"></span>
+      <button type="button" class="tb hint-btn" id="hintBtn" title="Show the guessers one more letter (H)" aria-label="Give a letter hint">${svg(ICON.hint)}<b></b></button>`;
     box.addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b || !iDraw()) return;
@@ -240,11 +268,27 @@
       else if (b.dataset.w) size = +b.dataset.w;
       else if (b.dataset.t) tool = b.dataset.t;
       else if (b.id === "solidBtn") { solid = !solid; if (!["rect", "ellipse"].includes(tool)) tool = "rect"; }
-      else if (b.id === "undoBtn" && strokes.length) { strokes.pop(); redraw(); live({ k: "undo" }); inkWarned = false; }
-      else if (b.id === "clearBtn" && strokes.length) { strokes = []; redraw(); live({ k: "clear" }); inkWarned = false; }
+      else if (b.id === "undoBtn" && strokes.length) { redoStack.push(strokes.pop()); redraw(); live({ k: "undo" }); inkWarned = false; }
+      else if (b.id === "redoBtn" && redoStack.length) redo();
+      else if (b.id === "clearBtn" && strokes.length) { redoStack = []; strokes = []; redraw(); live({ k: "clear" }); inkWarned = false; }
+      else if (b.id === "hintBtn" && state && state.hintsLeft > 0) send("hint");
       paintTools();
     });
     paintTools();
+  }
+  // Redo: put the last undone stroke back, and send it again the same way it was drawn the first time
+  // (a freehand line as a start + its points in batches the server takes, a shape or a fill as one message).
+  function redo() {
+    const st = redoStack.pop();
+    if (!st || !inkLeft(st.p.length, true)) { if (st) redoStack.push(st); return; }
+    strokes.push(st);
+    drawOne(st);
+    if (st.fill) live({ k: "fill", c: st.c, x: st.p[0], y: st.p[1] });
+    else if (st.sh) live({ k: "shape", c: st.c, w: st.w, sh: st.sh, p: st.p });
+    else {
+      live({ k: "start", c: st.c, w: st.w, x: st.p[0], y: st.p[1] });
+      for (let i = 2; i < st.p.length; i += 300) live({ k: "pts", p: st.p.slice(i, i + 300) });
+    }
   }
   function paintTools() {
     document.querySelectorAll(".sw").forEach(b => b.classList.toggle("on", b.dataset.c === colour && tool !== "eraser"));
@@ -253,6 +297,10 @@
       b.style.setProperty("--dot", tool === "eraser" || colour === "#000000" ? "var(--text)" : colour);
     });
     document.querySelectorAll(".tb[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tool));
+    const rb = $("redoBtn");
+    if (rb) rb.disabled = !redoStack.length;
+    const hb = $("hintBtn"), left = state && iDraw() ? state.hintsLeft || 0 : 0;
+    if (hb) { hb.disabled = !left; hb.querySelector("b").textContent = left ? String(left) : ""; hb.title = left ? `Show the guessers one more letter (H). ${left} left.` : "No more letter hints for this word"; }
     const sb = $("solidBtn");
     if (sb) { sb.classList.toggle("on", solid); sb.setAttribute("aria-pressed", String(solid)); }
     pad.style.cursor = iDraw() ? (tool === "fill" ? "cell" : "crosshair") : "default";
@@ -309,7 +357,10 @@
     if (galleryFor !== key) return;
     gallery = (res && res.gallery) || [];
     const best = s.best ? s.best.index : -1;
-    box.innerHTML = `<h3>Gallery <small>${gallery.length} drawing${gallery.length === 1 ? "" : "s"} · click one to see it big</small></h3><div class="gal-grid"></div>`;
+    box.innerHTML = `<h3>Gallery <small>${gallery.length} drawing${gallery.length === 1 ? "" : "s"} · click one to see it big</small>
+      ${gallery.length ? '<button class="btn gal-all" type="button" title="Every drawing on one picture, to save or share">Save all as one picture</button>' : ""}</h3><div class="gal-grid"></div>`;
+    const all = box.querySelector(".gal-all");
+    if (all) all.addEventListener("click", poster);
     const grid = box.querySelector(".gal-grid");
     gallery.forEach((g, i) => {
       const fig = document.createElement("button");
@@ -467,6 +518,7 @@
         strokes = s.strokes.map(st => ({ ...st, p: st.p.slice() }));
         redraw();
       }
+      if (key !== drawingKey) redoStack = [];
       drawingKey = key;
       ink = s.ink;
 
@@ -476,6 +528,7 @@
         : `${s.drawerName} is ${s.phase === "choose" ? "picking" : "drawing"}`;
       who.className = "sk-who" + (s.drawer === s.you ? " me" : "");
       tiles(s.phase === "draw" || s.phase === "reveal" ? (s.word || s.mask) : "", !!s.word);
+      tierChip(s);
 
       // Overlay: picking a word, or the answer between drawings.
       const ov = $("overlay");
@@ -484,22 +537,45 @@
       if (s.phase === "choose" && s.picks.length) {
         // Built once per pick, so a tap isn't lost when an update lands mid-click.
         if (ov.dataset.key !== ovKey) {
-          ov.innerHTML = `<p class="small">Your turn</p><p>Pick a word to draw</p><div class="picks">${s.picks.map((w, i) => `<button type="button" class="pick" data-i="${i}"></button>`).join("")}</div>`;
+          ov.innerHTML = `<p class="small">Your turn</p><p>Pick a word to draw</p><div class="picks">${s.picks.map((w, i) => `<button type="button" class="pick" data-i="${i}"><span class="w"></span><span class="meta"></span></button>`).join("")}</div>
+            <p class="pick-note">Harder words score more, for you and the guessers.</p>`;
           ov.querySelectorAll("button").forEach(b => {
-            b.textContent = s.picks[+b.dataset.i];
-            b.addEventListener("click", () => send("choose", { choice: +b.dataset.i }));
+            const i = +b.dataset.i, w = s.picks[i], t = (s.pickTiers || [])[i];
+            b.querySelector(".w").textContent = w;
+            // Under the word: its letters, and how hard it is (with the real guess rate once enough people have seen it).
+            const letters = w.replace(/[^\p{L}\p{N}]/gu, "").length;
+            b.querySelector(".meta").textContent = `${letters} letters` + (t ? ` · ${TIER_NAME[t.tier]}${t.bonus > 1 ? ` ×${t.bonus}` : ""}` : "");
+            if (t) { b.classList.add("t-" + t.tier); if (t.rate !== null && t.rate !== undefined) b.title = `${Math.round(t.rate * 100)}% of people have guessed this one`; }
+            b.addEventListener("click", () => send("choose", { choice: i }));
           });
         }
       } else if (s.phase === "choose") {
         ov.innerHTML = `${PENCIL}<p></p><p class="small">Get ready to guess</p>`;
         ov.querySelector("p").textContent = `${s.drawerName} is picking a word…`;
       } else if (s.phase === "reveal") {
-        ov.innerHTML = `<p class="small">The word was</p><p class="answer-word"></p><p class="got"></p>`;
-        ov.querySelector(".answer-word").textContent = s.word;
-        const got = (s.board || []).filter(r => r.guessed).map(r => r.name);
-        ov.querySelector(".got").textContent = got.length ? `Got it: ${got.join(", ")}` : "Nobody got it this time.";
+        // The reveal card: the word, then who got it in the order they got it, how long it took and what it scored.
+        const revKey = `rev/${s.round}/${s.drawer}/${(s.got || []).length}/${s.drawerGain}`;
+        if (ov.dataset.rev !== revKey) {
+          ov.dataset.rev = revKey;
+          ov.innerHTML = `<p class="small">The word was</p><p class="answer-word"></p><ol class="got-list"></ol><p class="got"></p>`;
+          ov.querySelector(".answer-word").textContent = s.word;
+          const list = ov.querySelector(".got-list");
+          (s.got || []).forEach((r, i) => {
+            const li = document.createElement("li");
+            li.style.setProperty("--i", i);
+            li.innerHTML = `<b></b><span class="t"></span><span class="p"></span>`;
+            li.querySelector("b").textContent = (i === 0 ? "⚡ " : "") + r.name;
+            li.querySelector(".t").textContent = r.secs !== null && r.secs !== undefined ? `${Number(r.secs).toFixed(1)}s` : "";
+            li.querySelector(".p").textContent = `+${r.pts}`;
+            list.appendChild(li);
+          });
+          ov.querySelector(".got").textContent = (s.got || []).length
+            ? (s.drawerGain ? `${s.drawerName} earns +${s.drawerGain} for the drawing` : "")
+            : "Nobody got it this time.";
+        }
       }
       ov.dataset.key = ovKey;
+      if (s.phase !== "reveal") ov.dataset.rev = "";
       $("tools").hidden = !iDraw();
       $("sketch").classList.toggle("no-tools", !iDraw());
       paintTools();
@@ -508,6 +584,8 @@
       $("guess").disabled = !seated;
 
       if (prevPhase !== s.phase) {
+        // A guesser on a computer can just start typing: the guess box gets the focus as the drawing starts.
+        if (s.phase === "draw" && guessing && seated && matchMedia("(pointer: fine)").matches && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) $("guess").focus({ preventScroll: true });
         if (s.phase === "draw") AceFX.sound("flip");
         if (s.phase === "reveal") AceFX.sound(s.iGuessed || s.drawer === s.you ? "chime" : "flip");
       }
@@ -515,6 +593,7 @@
     chat(s);
     board(s);
     podium(s);
+    awards(s);
     likeButton(s);
     customBox(s);
     showGallery(s);
@@ -531,7 +610,7 @@
       api.hint(s.drawer === s.you ? "Pick one of the three words." : "");
     } else if (s.phase === "draw") {
       if (s.drawer === s.you) {
-        api.status("Draw it!", "No letters or numbers. Let the picture do the talking.", "go");
+        api.status("Draw it!", s.tier === "hard" ? "A hard one: worth ×1.5. No letters or numbers." : "No letters or numbers. Let the picture do the talking.", "go");
         api.hint("");
       } else {
         api.status(`${s.drawerName} is drawing`, s.iGuessed ? "You got it! Chat stays between people who know the word." : "Type your guess below.", s.iGuessed ? "win" : "");
@@ -542,6 +621,70 @@
       api.hint("");
     }
     tickClock();
+  }
+
+  // How hard the word on the board is, next to who's drawing: a medium or hard word scores more for everyone.
+  function tierChip(s) {
+    const chip = $("skTier");
+    const t = s.started && !s.over && (s.phase === "draw" || s.phase === "reveal") ? s.tier : "";
+    chip.hidden = !t || t === "easy";
+    if (chip.hidden) return;
+    chip.className = "sk-tier t-" + t;
+    chip.textContent = `${TIER_NAME[t]} ×${t === "hard" ? 1.5 : 1.25}`;
+    chip.title = "Harder words are worth more points for the guessers and the drawer";
+  }
+
+  // ---- End of game: awards, and the whole gallery as one picture --------------------------------------
+  let awardsKey = "";
+  function awards(s) {
+    const box = $("skAwards");
+    const list = s.over ? s.awards || [] : [];
+    box.hidden = !list.length;
+    const key = JSON.stringify(list);
+    if (!list.length || key === awardsKey) return;
+    awardsKey = key;
+    const ICONS = { fast: "⚡", sharp: "👁", artist: "🎨", hard: "🧠", liked: "❤" };
+    box.innerHTML = `<h3>Awards</h3><div class="aw-row"></div>`;
+    list.forEach((a, i) => {
+      const card = document.createElement("div");
+      card.className = "aw aw-" + a.key;
+      card.style.setProperty("--i", i);
+      card.innerHTML = `<i aria-hidden="true"></i><small></small><b></b><span></span>`;
+      card.querySelector("i").textContent = ICONS[a.key] || "★";
+      card.querySelector("small").textContent = a.title;
+      card.querySelector("b").textContent = a.name;
+      card.querySelector("span").textContent = a.detail;
+      box.querySelector(".aw-row").appendChild(card);
+    });
+  }
+  // Every drawing of the game on one sheet (a grid of polaroids with the word and the artist), to save and
+  // drop in Discord. Built from the same strokes as the gallery, so it's sharp at any size.
+  function poster() {
+    if (!gallery.length) return;
+    const cols = gallery.length <= 4 ? 2 : gallery.length <= 9 ? 3 : 4, rows = Math.ceil(gallery.length / cols);
+    const tw = 480, th = 360, pad = 28, capH = 64, head = 110;
+    const c = document.createElement("canvas");
+    c.width = pad + cols * (tw + pad);
+    c.height = head + rows * (th + capH + pad) + pad;
+    const g = c.getContext("2d");
+    g.fillStyle = "#1f1a17"; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "#f3ead8"; g.font = "700 46px Rajdhani, sans-serif"; g.textBaseline = "middle";
+    g.fillText("ACE Sketch & Guess", pad, head / 2 - 8);
+    g.fillStyle = "#b9ad97"; g.font = "500 22px Manrope, sans-serif";
+    g.fillText(`${new Date().toLocaleDateString()} · ${gallery.length} drawings`, pad, head / 2 + 30);
+    gallery.forEach((d, i) => {
+      const x = pad + (i % cols) * (tw + pad), y = head + Math.floor(i / cols) * (th + capH + pad);
+      g.fillStyle = "#fbf8ef"; g.fillRect(x - 8, y - 8, tw + 16, th + capH + 8);
+      g.drawImage(render2img(d.strokes), x, y, tw, th);
+      g.fillStyle = "#1d1b24"; g.font = "700 26px Rajdhani, sans-serif";
+      g.fillText(d.word, x + 4, y + th + 22, tw - 8);
+      g.fillStyle = "#6b6380"; g.font = "500 17px Manrope, sans-serif";
+      g.fillText(`${d.name} · ${d.got} got it${d.likes ? ` · ❤ ${d.likes}` : ""}`, x + 4, y + th + 48, tw - 8);
+    });
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = `ACE Sketch - gallery ${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
   }
 
   // The word as letter tiles: blanks for hidden letters, a pop when a hint letter turns up.
@@ -637,6 +780,17 @@
     });
   }
 
+  // Guessers don't need to click the box first: typing a letter anywhere on the page starts a guess.
+  document.addEventListener("keydown", e => {
+    const s = state;
+    if (!s || !s.started || s.over || s.phase !== "draw" || s.drawer === s.you || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.length !== 1 || /INPUT|TEXTAREA|SELECT|BUTTON/.test((document.activeElement || {}).tagName || "")) return;
+    if ($("galBig") && !$("galBig").hidden) return;
+    const box = $("guess");
+    if (box.disabled) return;
+    box.focus({ preventScroll: true });              // the key itself lands in the box as it now has the focus
+  });
+
   $("guessForm").addEventListener("submit", e => {
     e.preventDefault();
     const text = $("guess").value.trim();
@@ -661,6 +815,7 @@
                   ["hard", "Hard mode"], ["custom", "Your own words"]] },
       { key: "rounds", label: "Rounds", choices: [["2", "2 rounds"], ["1", "1 round"], ["3", "3 rounds"], ["4", "4 rounds"]] },
       { key: "time", label: "Drawing time", choices: [["80", "80 seconds to draw"], ["60", "60 seconds"], ["100", "100 seconds"], ["120", "120 seconds"]] },
+      { key: "hints", label: "Letter hints", choices: [["2", "2 letter hints"], ["0", "No letter hints"], ["lots", "Lots of hints"]] },
     ],
     myTurn: s => s.phase === "choose" && s.drawer === s.you,
     iWon: s => (s.winners || []).includes(s.you),
@@ -669,16 +824,18 @@
       return r ? `${r.score} pts` : "";
     },
     rules: `<ol>
-      <li>Everyone takes a turn to draw. The drawer picks one of three words and has a time limit to draw it.</li>
+      <li>Everyone takes a turn to draw. The drawer picks one of three words (usually one easy, one medium, one hard) and has a time limit to draw it.</li>
+      <li>Medium words are worth ×1.25 and hard ones ×1.5, for the guessers and the drawer. How hard a word is comes from how often ACE has actually guessed it.</li>
       <li>Everyone else types guesses in the chat. A right guess isn't shown to the others; it scores up to 500 points, more the faster you are (and a bonus for being first).</li>
       <li>The drawer scores for every person who gets it.</li>
-      <li>Blanks show how long the word is, and a letter or two appears as time runs down. "Really close!" means you're one letter off.</li>
+      <li>Blanks show how long the word is, and a letter or two appears as time runs down (the leader can turn these off or up). The drawer can also give a letter away with the bulb button. "Really close!" means you're one letter off, and the drawer hears about it too.</li>
+      <li>Draw something! If the paper's still blank after 25 seconds, the turn is skipped.</li>
       <li>Once you've guessed it, your chat only goes to the drawer and others who know the word. No letters or numbers in drawings!</li>
       <li>Like a drawing with the heart once you've guessed it (or when the word is shown): +25 for the artist. The most liked one is the game's Best drawing.</li>
-      <li>At the end, the Gallery shows every drawing from the game. Click one to see it big and save it.</li>
+      <li>At the end: awards (quickest guess, sharpest eye, clearest artist and more) and the Gallery of every drawing. Click one to see it big, watch it being drawn or save it, or save them all as one picture.</li>
     </ol>
-    <p class="muted small">Drawing tools: colours, four sizes, pen, eraser, paint bucket, straight line, box and circle (outline or solid), undo and clear.
-    Keys: B pen, E eraser, F bucket, L line, R box, O circle, 1 to 4 sizes, Ctrl+Z undo. The leader can add your own words in the lobby.</p>`,
+    <p class="muted small">Drawing tools: colours, four sizes, pen, eraser, paint bucket, straight line, box and circle (outline or solid), undo, redo, clear and a letter hint.
+    Keys: B pen, E eraser, F bucket, L line, R box, O circle, 1 to 4 sizes, Ctrl+Z undo, Ctrl+Y redo, H hint. Guessers can just start typing. The leader can add your own words in the lobby.</p>`,
     render(s, a) {
       api = a;
       send = a.send;
