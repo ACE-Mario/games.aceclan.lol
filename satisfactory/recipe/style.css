@@ -550,3 +550,8 @@ details.step[open] summary { margin-bottom: 8px; }
 .mempty { max-width: calc(100% - 60px); text-align: center; line-height: 1.5; }
 .mn.lname .mbld .ico { width: 34px; height: 34px; }
 .mn.lname .mc { gap: 1px; }
+/* tab names never break inside; when the row is too narrow, "Put this plan on the board" moves to its own line */
+.tabs { flex-wrap: wrap; row-gap: 4px; }
+.tabs button { white-space: nowrap; }
+.tabs .toboard { white-space: nowrap; }
+@media (max-width: 1250px) { .tabs .lg { display: none; } }

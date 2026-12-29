@@ -198,7 +198,7 @@
     function draw() {
       layer.innerHTML = model.nodes.map(nodeHtml).join("");
       drawWires(); applyView();
-      empty.hidden = model.nodes.length > 0;
+      empty.hidden = PREVIEW || model.nodes.length > 0;   // the read-only chart has its own message
       note.hidden = !result.note; note.textContent = result.note || "";
       drawBoards();
     }
@@ -698,7 +698,8 @@
     }
 
     // ---------------- a plan from the planner, as a board ----------------
-    function loadPlan(plan, name) {
+    // keepView: the same factory with new numbers (the plan's amounts changed): don't jump the view back
+    function loadPlan(plan, name, keepView) {
       const m = G.model(plan, data); G.layout(m);
       const nb = blankModel(), ids = {};
       for (const g of m.nodes) {
@@ -722,7 +723,7 @@
         let y = 0;
         cols[x].sort((a, b) => a.y - b.y).forEach((n) => { n.x = ci * (W + 150); n.y = y; y += height(n) + 44; });
       });
-      if (PREVIEW) { model = nb; undo.length = 0; redo.length = 0; sel.clear(); recalc(); draw(); setTimeout(() => fit(0.5), 0); return name; }
+      if (PREVIEW) { model = nb; undo.length = 0; redo.length = 0; sel.clear(); recalc(); draw(); if (!keepView) setTimeout(() => fit(0.5), 0); return name; }
       let nm = name || "Plan"; let i = 2; while (store.boards[nm]) nm = (name || "Plan") + " " + i++;
       persist(); store.boards[nm] = nb; switchBoard(nm); setTimeout(() => fit(0.55), 0);
       return nm;

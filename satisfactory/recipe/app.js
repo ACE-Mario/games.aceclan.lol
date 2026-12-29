@@ -100,8 +100,8 @@
     if (!result || result.status !== "optimal") { MP.loadPlan({ raw: {}, fed: {}, recipes: [], out: {}, spare: {} }, ""); empty.hidden = false;
       empty.textContent = result && result.status === "empty" ? "Add an item on the left to see its factory." : "No factory for these settings."; drawFlow.lastKey = null; return; }
     empty.hidden = true;
-    if (drawFlow.lastKey !== keyOf()) MP.loadPlan(result, "");
-    else MP.redraw();
+    // always rebuild from the new plan (amounts change even when the recipes don't); only refit when the shape changed
+    MP.loadPlan(result, "", drawFlow.lastKey === keyOf());
     drawFlow.lastKey = keyOf();
   }
   // refit only when the plan's shape changes (not when a box is dragged)
