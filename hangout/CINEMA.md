@@ -16,6 +16,29 @@ list within a few seconds. No restart needed.
 - Rename or remove them in Jerry: Games tab → **Cinema videos**. Removing moves the file to `G:\AceClan\cinema\_removed`.
   Nothing is deleted.
 
+## Subtitles
+
+Put a **.srt** or **.vtt** file next to a video with the same name: `Movie.mp4` + `Movie.srt` (or `Movie.en.srt`).
+The picker shows "Subtitles" on that video, and they appear under the picture on the big screen and in Focus.
+Everyone can switch them off just for themselves with the **CC** button (or **C** in Focus).
+
+## Resume
+
+When a video from the folder comes off the screen part way through (skipped, taken off the queue, the queue
+cleared, paused, or the games server restarted mid-film), the picker shows **↻ Resume 1:02:13** next to it. Anything
+stopped in the first minute or the last two minutes starts from the top as normal. A film that someone's
+**Play now** pushed back down the queue also carries on from where it was when it comes round again.
+The spots are kept in `G:\AceClan\cinema\cinema.json` (`resume`).
+
+## Watching together
+
+- **☺** on the bar opens the reactions: 😂 😮 😱 ❤️ 👏 🍿 drift up the side of everyone's view in the cinema (with
+  your name) and fade. Nothing is stored and nothing flashes.
+- The bar shows how many people are watching.
+- **Focus** keys: Space or K play/pause, ← → (or J L) 10 seconds back/forward for everyone, M mute (just you),
+  F fill/fit, C subtitles, 1–6 reactions, Esc back.
+- The screen's coloured light on the seats changes slowly with the film, so a sudden bright scene never flashes the room.
+
 ## YouTube
 
 **Choose → YouTube**, paste a link, then pick how it plays:
