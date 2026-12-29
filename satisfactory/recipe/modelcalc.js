@@ -99,8 +99,10 @@
   // how many extractors a rate needs at the tile's clock speed, and the MW they draw
   function extractorUse(node, data, rate) {
     const x = extractor(node, data); if (!x || !(rate > 0)) return null;
-    const c = (node.clock || 100) / 100, count = rate / (x.each * c), curve = Math.pow(c, 1.321929);
-    const power = x.perPressurizer ? Math.ceil(count / x.perPressurizer - 1e-9) * x.mw * curve : count * x.mw * curve;
+    // built like machines: whole extractors sharing the work at one clock speed
+    const c = (node.clock || 100) / 100, count = rate / (x.each * c), whole = Math.ceil(count - 1e-6) || 1;
+    const curve = Math.pow(c * count / whole, 1.321929);
+    const power = x.perPressurizer ? Math.ceil(count / x.perPressurizer - 1e-9) * x.mw * Math.pow(c, 1.321929) : whole * x.mw * curve;
     return Object.assign({ count, power }, x);
   }
   // Power Shards a machine needs for a clock speed: one per 50 % above 100 % (three at most, for 250 %)

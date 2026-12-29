@@ -45,8 +45,11 @@ for k, r in d["recipes"].items():
            "b": short(r["producedIn"][0], "Desc_"),
            "i": [[short(x["item"], "Desc_"), x["amount"]] for x in r["ingredients"]],
            "p": [[short(x["item"], "Desc_"), x["amount"]] for x in r["products"]]}
-    if r.get("isVariablePower"):
+    # only the Particle Accelerator, Quantum Encoder and Converter really swing their power; a few Project
+    # Assembly recipes carry the flag in other machines (Manufacturer, Blender), which ignore it and use their own
+    if r.get("isVariablePower") and r["producedIn"][0] in ("Desc_HadronCollider_C", "Desc_QuantumEncoder_C", "Desc_Converter_C") and r["maxPower"] > 0:
         rec["mw"] = (r["minPower"] + r["maxPower"]) / 2
+        rec["peak"] = r["maxPower"]          # what it swings up to (the grid has to cope with that)
     recipes[short(k, "Recipe_")] = rec
 
 # Power plants as "recipes": fuel (plus cooling water for coal and nuclear) goes in, and out comes the made-up item

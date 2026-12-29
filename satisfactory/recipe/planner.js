@@ -67,8 +67,9 @@
       const force = o.force || {};
       const usable = (rid, item) => {
         if (off.has(rid) && !Object.values(force).includes(rid)) return false;
-        // a forced item may only come from its forced recipe (as main product or byproduct)
-        for (const it in force) if (force[it] !== rid && per[rid][it] > 0) return false;
+        // a pinned item may only be made as the MAIN product of its pinned recipe; recipes that give it as a
+        // byproduct (Plastic and Rubber give Heavy Oil Residue) stay allowed
+        for (const it in force) if (force[it] !== rid && recipes[rid].p[0][0] === it) return false;
         return true;
       };
       // walk back from the targets to find every item and recipe that could matter
@@ -165,8 +166,11 @@
         const m = x[j];
         if (m < 1e-5) return;                          // dust left by the solver's tiny nudges
         const r = recipes[id];
-        used.push({ id, machines: m, power: m * mw(id) });
-        power += m * mw(id); made += m * (r.gen || 0); machines += m; buildingsTotal += Math.ceil(m - 1e-6);
+        // MW as you'd build it: whole machines sharing the work at one clock speed ("2 at 75 %"), and power follows the
+        // game's clock curve (clock^1.321929), so that's a bit less than the straight m × MW
+        const whole = Math.ceil(m - 1e-6), pw = whole * mw(id) * Math.pow(m / whole, 1.321929);
+        used.push({ id, machines: m, power: pw });
+        power += pw; made += m * (r.gen || 0); machines += m; buildingsTotal += Math.ceil(m - 1e-6);
         for (const it in per[id]) per[id][it] > 0 ? add(it, "made", per[id][it] * m) : add(it, "used", -per[id][it] * m);
         void r;
       });
@@ -175,7 +179,11 @@
       const mining = {};   // what digs the raw resources up: { item: { name, count } }, and their MW in power
       let digPower = 0;
       c.resList.forEach((k, j) => { const v = x[c.nR + j]; if (v > 1e-4) { raw[k] = v; add(k, "mined", v); score += v * weight[k];
-        const d = digCount(k, v, c.mining); if (d) { d.power = v * digMW(k, c.mining); mining[k] = d; digPower += d.power; } } });
+        const d = digCount(k, v, c.mining); if (d) {
+          // as built: whole extractors at one clock (wells keep a straight share of their Pressurizers)
+          const whole = Math.ceil(d.count - 1e-6), full = v * digMW(k, c.mining);
+          d.power = k === "NitrogenGas" ? full : (full / d.count) * whole * Math.pow(d.count / whole, 1.321929);
+          mining[k] = d; digPower += d.power; } } });
       power += digPower;
       const fed = {};
       c.haveList.forEach((h, j) => { const v = x[c.nR + c.nE + j]; if (v > 1e-4) { fed[h.item] = (fed[h.item] || 0) + v; add(h.item, "fed", v); } });

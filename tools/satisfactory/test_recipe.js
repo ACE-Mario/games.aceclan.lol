@@ -66,9 +66,9 @@ P.alternatesWorth({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alt
 {
   // mining power: 60 plates = 90 iron ore = 0.75 Miner Mk.2 on a normal node = 11.25 MW on top of the 24 MW of machines
   const r = P.plan({ targets: [{ item: "IronPlate", rate: 60 }], mode: "rate", goal: "resources", have: [], limits: {}, off: new Set(Object.keys(data.recipes).filter((id) => data.recipes[id].alt)), mining: { mk: 2, purity: "normal" } });
-  near(r.digPower, 11.25, "miner MW"); near(r.power, 35.25, "machines + miners"); near(r.mining.OreIron.count, 0.75, "miners");
+  near(r.digPower, 15 * Math.pow(0.75, 1.321929), "miner MW (1 Mk.2 at 75 %)"); near(r.power, 24 + 15 * Math.pow(0.75, 1.321929), "machines + miners"); near(r.mining.OreIron.count, 0.75, "miners");
   const pure3 = P.plan({ targets: [{ item: "IronPlate", rate: 60 }], mode: "rate", goal: "resources", have: [], limits: {}, off: new Set(Object.keys(data.recipes).filter((id) => data.recipes[id].alt)), mining: { mk: 3, purity: "pure" } });
-  near(pure3.digPower, 90 / 480 * 45, "Mk.3 on a pure node");
+  near(pure3.digPower, 45 * Math.pow(90 / 480, 1.321929), "Mk.3 on a pure node, underclocked");
 }
 console.log("recipe planner ok");
 });
@@ -80,9 +80,9 @@ assert.strictEqual(MC.fraction(1.2), "1 1/5");
 // extractors on an input tile: 300 iron ore = 2.5 Miner Mk.2 = 37.5 MW; Mk.3, pure, 250 % = 1200 each
 {
   const x = MC.extractorUse({ type: "miner", item: "OreIron" }, data, 300);
-  near(x.count, 2.5, "Mk.2 miners"); near(x.power, 37.5, "Mk.2 MW");
+  near(x.count, 2.5, "Mk.2 miners"); near(x.power, 3 * 15 * Math.pow(2.5 / 3, 1.321929), "Mk.2 MW (3 at 83 %)");
   const y = MC.extractorUse({ type: "miner", item: "OreIron", mk: 3, purity: "pure", clock: 250 }, data, 300);
-  near(y.count, 0.25, "Mk.3 pure 250%"); near(y.power, 0.25 * 45 * Math.pow(2.5, 1.321929), "overclocked miner MW");
+  near(y.count, 0.25, "Mk.3 pure 250%"); near(y.power, 45 * Math.pow(0.625, 1.321929), "one Mk.3 at 62.5 %");
   assert.strictEqual(MC.extractorUse({ type: "miner", item: "OreIron", have: true }, data, 300), null, "a free input isn't mined");
 }
 const chain = (lim) => ({ nodes: [{ id: 1, type: "miner", item: "OreIron", limit: lim }, { id: 2, type: "recipe", recipe: "IngotIron" }, { id: 3, type: "recipe", recipe: "IronPlate" }, { id: 4, type: "recipe", recipe: "IronRod" }],

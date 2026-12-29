@@ -18,7 +18,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (v) => (v == null || !isFinite(v) ? "–" : v >= 1000 ? Math.round(v).toLocaleString() : v >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100));
   const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
-  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };   // false = the browser refused (full / private mode)
   function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2600); }
 
   let D = null, P = null, G = null;                 // game data, planner, flow chart
@@ -70,12 +70,22 @@
   let solveT = 0;
   const soon = () => { clearTimeout(solveT); solveT = setTimeout(solve, 120); };
 
+  // why a plan can't be made: try again without each mining limit, then without any, then with every recipe
+  function whyNot() {
+    const base = planOpts(), lim = base.limits || {};
+    const ok = (o) => P.plan(Object.assign({}, base, o)).status === "optimal";
+    const short = Object.keys(D.resources).filter((k) => { const l = Object.assign({}, lim); delete l[k]; return lim[k] != null && ok({ limits: Object.assign(l, { [k]: D.resources[k] }) }); });
+    if (short.length && short.length <= 4) return `Not enough ${short.map((k) => `<b>${esc(nameOf(k))}</b>`).join(" or ")}: raise its limit in "What I can mine".`;
+    const all = {}; for (const k in D.resources) all[k] = D.resources[k];
+    if (ok({ limits: all })) return `The mining limits are too low; raise them in "What I can mine".`;
+    if (ok({ limits: all, off: new Set() })) return `Something needed has no allowed recipe: check the alternates in My recipes (and "Only ones I've unlocked").`;
+    return "It can't be made in machines with these inputs (some parts only come from the world or other buildings).";
+  }
   function drawSummary() {
     const r = result, el = $("sum");
     if (!r || r.status === "empty") { el.innerHTML = `<span class="muted">Add something to make.</span>`; return; }
     if (r.status !== "optimal") {
-      el.innerHTML = `<span class="bad">Can't be made with these settings.</span> <span class="muted">${r.status === "infeasible"
-        ? "Something needed has no allowed recipe (check My recipes and the resource limits), or it can't be made in machines at all." : "The solver gave up; try fewer limits."}</span>`;
+      el.innerHTML = `<span class="bad">Can't be made with these settings.</span> <span class="muted">${r.status === "infeasible" ? whyNot() : "The solver gave up; try fewer limits."}</span>`;
       return;
     }
     const raw = Object.entries(r.raw).sort((a, b) => b[1] - a[1]);
@@ -97,7 +107,9 @@
   function drawFlow() {
     if ($("v-flow").hidden || $("bestview").hidden) return;                 // drawn when its tab opens (it needs its real size to fit)
     const empty = $("gempty");
-    if (!MP) MP = AceModeler.create($("gboard"), D, { preview: true, toast });
+    // tapping a tile on the chart opens its options (other ways to make it, never use, mining limit)
+    if (!MP) MP = AceModeler.create($("gboard"), D, { preview: true, toast,
+      onPick: (key) => { const g = key && result && result.status === "optimal" ? AceGraph.model(result, D).nodes.find((x) => x.key === key) : null; showPop(g && g.kind !== "have" ? g : null); } });
     if (!result || result.status !== "optimal") { MP.loadPlan({ raw: {}, fed: {}, recipes: [], out: {}, spare: {} }, ""); empty.hidden = false;
       empty.textContent = result && result.status === "empty" ? "Add an item on the left to see its factory." : "No factory for these settings."; drawFlow.lastKey = null; return; }
     empty.hidden = true;
@@ -140,7 +152,10 @@
     } else if (n.kind === "out") {
       h += `<p class="note">Change the amount in the list on the left.</p>`;
     } else if (n.kind === "spare") {
-      h += `<p class="note">Made as a byproduct and not used anywhere. Sink it${fluid(n.key.slice(2)) ? " (package it first), or feed it into another line" : ", or feed it into another line"}.</p>`;
+      // only fluids with a Packager recipe can be packaged and sunk; the rest (water, nitrogen gas...) need using up
+      const it = n.key.slice(2), pack = fluid(it) && Object.values(D.recipes).some((r) => r.b === "Packager" && r.i.some(([x]) => x === it) && r.p.some(([x]) => !fluid(x)));
+      const sinkable = !fluid(it) && D.items[it] && D.items[it][2] > 0;
+      h += `<p class="note">Made as a byproduct and not used anywhere. ${sinkable ? "Sink it, or feed it into another line." : pack ? "Package it and sink it, or feed it into another line." : "The sink won't take it, so feed it into another line (or store it)."}</p>`;
     }
     pop.innerHTML = h;
   }
@@ -179,7 +194,7 @@
         const rec = D.recipes[r.id], f = (60 / rec.t) * r.machines;
         const io = (l) => l.map(([it, n]) => `<span class="iorow">${AceIcons.item(it)}${it === "Power" ? fmt(n * f) + " MW" : fmt(n * f) + unit(it) + " " + esc(nameOf(it))}</span>`).join("");
         h += `<tr><td><span class="iorow">${AceIcons.item(rec.p[0][0])}<span>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</span></span></td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
-          <td class="n">${rec.gen ? `<span class="good">+${fmt(r.machines * rec.gen)} MW</span>` : fmt(r.power) + " MW"}</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
+          <td class="n">${rec.gen ? `<span class="good">+${fmt(r.machines * rec.gen)} MW</span>` : fmt(r.power) + " MW"}${rec.peak ? `<div class="muted" title="This machine's power swings; the grid must cover the peak">up to ${fmt(Math.ceil(r.machines - 1e-6) * rec.peak)} MW</div>` : ""}</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
       }
     }
     // the miners and extractors that dig up the raw resources (their MW is in the plan's power)
@@ -483,20 +498,28 @@
   $("pname").oninput = () => { plan.name = $("pname").value || "Plan"; put("ace-recipe-current", plan); };
 
   // saved plans: kept in this browser by name; "Copy link" puts the plan in the address for sharing
-  $("pnew").onclick = () => { plan = blank(); plan.targets = []; drawSide(); solve(); };
+  // is the plan on screen kept somewhere (saved under its name, unchanged)? then "New" can't lose anything
+  const isSaved = () => { const sv = get("ace-recipe-plans", []).find((p) => p.name === plan.name); return !!sv && JSON.stringify(sv) === JSON.stringify(plan); };
+  $("pnew").onclick = () => {
+    if (plan.targets.length && !isSaved() && !confirm(`Start a new plan? "${plan.name}" isn't saved, so its changes will be lost.`)) return;
+    plan = blank(); plan.targets = []; drawSide(); solve();
+  };
   $("psave").onclick = () => {
     const plans = get("ace-recipe-plans", []), i = plans.findIndex((p) => p.name === plan.name);
+    if (i >= 0 && JSON.stringify(plans[i]) !== JSON.stringify(plan) && !confirm(`Replace the saved plan "${plan.name}" with this one?`)) return;
     if (i >= 0) plans[i] = plan; else plans.push(plan);
-    put("ace-recipe-plans", JSON.parse(JSON.stringify(plans))); drawSaved(); toast(`Saved "${plan.name}"`);
+    if (put("ace-recipe-plans", JSON.parse(JSON.stringify(plans)))) { drawSaved(); toast(`Saved "${plan.name}"`); }
+    else toast("Couldn't save: this browser's storage is full or turned off");
   };
   $("pdel").onclick = () => {
     const plans = get("ace-recipe-plans", []), i = plans.findIndex((p) => p.name === plan.name);
     if (i < 0) { toast("This plan isn't saved"); return; }
+    if (!confirm(`Delete the saved plan "${plan.name}"? This can't be undone.`)) return;
     plans.splice(i, 1); put("ace-recipe-plans", plans); drawSaved(); toast(`Deleted "${plan.name}"`);
   };
   $("saved").onchange = () => {
     const plans = get("ace-recipe-plans", []), p = plans[+$("saved").value];
-    if (p) { plan = Object.assign(blank(), JSON.parse(JSON.stringify(p))); drawSide(); solve(); }
+    if (p) { plan = clean(Object.assign(blank(), JSON.parse(JSON.stringify(p)))); drawSide(); solve(); }
   };
   $("pshare").onclick = () => {
     const s = btoa(unescape(encodeURIComponent(JSON.stringify(plan)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -504,6 +527,20 @@
     history.replaceState(null, "", url);
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast("Link copied"), () => toast("Link is in the address bar"));
   };
+  // whatever was stored or pasted, make it a plan the page can draw (bad bits are dropped, not crashed on)
+  function clean(p) {
+    const num = (v) => (typeof v === "number" && isFinite(v) && v >= 0 ? v : null);
+    const rows = (a) => (Array.isArray(a) ? a.filter((t) => t && typeof t.item === "string" && D.items[t.item] && num(t.rate) != null).map((t) => ({ item: t.item, rate: t.rate })) : []);
+    const obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
+    p.name = typeof p.name === "string" ? p.name.slice(0, 60) : "New plan";
+    p.targets = rows(p.targets); p.have = rows(p.have);
+    p.limits = Object.fromEntries(Object.entries(obj(p.limits)).filter(([k, v]) => D.resources[k] != null && num(v) != null));
+    p.force = Object.fromEntries(Object.entries(obj(p.force)).filter(([k, v]) => D.items[k] && D.recipes[v]));
+    p.pos = obj(p.pos);
+    if (!["rate", "max"].includes(p.mode)) p.mode = "rate";
+    if (typeof p.goal !== "string") p.goal = "resources";
+    return p;
+  }
   function fromHash() {
     const m = location.hash.match(/plan=([A-Za-z0-9_-]+)/);
     if (!m) return null;
@@ -578,13 +615,15 @@
       onPick: (n) => showPop(n && n.kind !== "have" ? n : null),
       onMoved: (pos) => { plan.pos = pos; put("ace-recipe-current", plan); },
     });
-    plan = Object.assign(blank(), fromHash() || get("ace-recipe-current", null) || {});
-    if (!Array.isArray(plan.targets)) plan.targets = [];
+    const shared = fromHash();
+    plan = clean(Object.assign(blank(), shared || get("ace-recipe-current", null) || {}));
+    // a shared plan becomes this browser's current plan; drop it from the address so a reload keeps your edits
+    if (shared) { put("ace-recipe-current", plan); history.replaceState(null, "", location.pathname + location.search + (location.hash.match(/tab=\w+/) ? "#" + location.hash.match(/tab=\w+/)[0] : "")); }
     drawSide();
     const tab = (location.hash.match(/tab=(\w+)/) || [])[1];
     if (tab && $("v-" + tab)) switchTab(tab);
     let mode = "board"; try { mode = localStorage.getItem("ace-recipe-mode") || "board"; } catch (e) {}
-    if (fromHash() || tab) mode = "best";
+    if (shared || tab) mode = "best";
     setMode(mode);
   }).catch((e) => { console.error(e); $("sum").innerHTML = `<span class="bad">Couldn't load the recipe list.</span>`; });
 })();

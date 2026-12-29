@@ -44,7 +44,22 @@
     const saved = PREVIEW ? {} : (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
     const store = Object.assign({ boards: {}, current: "My factory", settings: {} }, saved);
     const settings = Object.assign({ calc: "full", style: "curve", snap: true, grid: 20 }, store.settings);
-    let model = store.boards[store.current] || blankModel();
+    // a board from storage or a file, made safe to draw: unknown tiles, broken belts and bad numbers are dropped
+    function cleanModel(m) {
+      if (!m || typeof m !== "object" || !Array.isArray(m.nodes)) return blankModel();
+      const fin = (v) => typeof v === "number" && isFinite(v);
+      const TYPES = ["recipe", "miner", "sink", "out", "split", "prio"];
+      const nodes = m.nodes.filter((n) => n && fin(n.id) && fin(n.x) && fin(n.y) && TYPES.includes(n.type)
+        && (n.type !== "recipe" || data.recipes[n.recipe]) && (n.item == null || data.items[n.item]));
+      nodes.forEach((n) => { if (n.limit != null && typeof n.limit !== "string") n.limit = String(n.limit); if (!fin(n.clock) || n.clock <= 0 || n.clock > 250) n.clock = 100; });
+      const ids = new Set(nodes.map((n) => n.id));
+      const edges = (Array.isArray(m.edges) ? m.edges : []).filter((e) => e && ids.has(e.from) && ids.has(e.to) && fin(e.fp) && fin(e.tp));
+      const next = Math.max(fin(m.next) ? m.next : 1, ...nodes.map((n) => n.id + 1), 1) + edges.length;
+      const view = m.view && fin(m.view.x) && fin(m.view.y) && fin(m.view.k) && m.view.k > 0 ? m.view : undefined;
+      return Object.assign({}, m, { nodes, edges, next, view });
+    }
+    if (!store.boards || typeof store.boards !== "object") store.boards = {};
+    let model = cleanModel(store.boards[store.current]);
     let view = model.view || { x: 80, y: 80, k: 1 };
     let result = { values: {}, flows: {}, note: "" };
     const sel = new Set();
@@ -74,7 +89,7 @@
         <button data-b="new" title="New empty board">New</button>
         <button data-b="rename" title="Rename this board">Rename</button>
         <button data-b="undo" title="Undo (Ctrl+Z)">↶</button><button data-b="redo" title="Redo (Ctrl+Y)">↷</button>
-        <button data-b="zout" title="Zoom out">−</button><button data-b="fit" title="Fit everything on screen">Fit</button><button data-b="zin" title="Zoom in">+</button>
+        <button data-b="zout" title="Zoom out">−</button><button data-b="fit" title="Fit everything on screen">Fit</button><button data-b="zin" title="Zoom in">+</button><button data-b="z100" class="mzoom" title="Zoom (click for 100%)">100%</button>
         <button data-b="export" title="Save this board as a file">Export</button>
         <button data-b="import" title="Open a board file">Import</button>
         <button data-b="settings" title="Settings">⚙</button>
@@ -87,7 +102,7 @@
     const world = host.querySelector(".mworld"), svg = host.querySelector(".mwires"), layer = host.querySelector(".mnodes");
     const labsEl = host.querySelector(".mlabs"), pop = host.querySelector(".mpop"), note = host.querySelector(".mnote"), empty = host.querySelector(".mempty");
     const NS = "http://www.w3.org/2000/svg";
-    const applyView = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; host.style.backgroundPosition = `${view.x}px ${view.y}px`; host.style.backgroundSize = `${22 * view.k}px ${22 * view.k}px`; };
+    const applyView = () => { const zl = host.querySelector(".mzoom"); if (zl) zl.textContent = Math.round(view.k * 100) + "%"; world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; host.style.backgroundPosition = `${view.x}px ${view.y}px`; host.style.backgroundSize = `${22 * view.k}px ${22 * view.k}px`; };
     const toWorld = (cx, cy) => { const r = host.getBoundingClientRect(); return { x: (cx - r.left - view.x) / view.k, y: (cy - r.top - view.y) / view.k }; };
     const snap = (v) => (settings.snap ? Math.round(v / settings.grid) * settings.grid : Math.round(v));
 
@@ -125,12 +140,16 @@
       let title, big, unit = "", exact = "", xline = "";
       if (n.type === "recipe") {
         const r = data.recipes[n.recipe] || { n: "?", b: "" }, b = data.buildings[r.b] || [r.b];
-        title = esc(r.n) + (r.alt ? ' <span class="tag alt">ALT</span>' : "") + (n.clock && n.clock !== 100 ? ` <span class="mclk">${fmt(n.clock)}%</span>` : "")
+        const prod = r.gen || !(r.p && r.p[0]) ? r.n : itemName(r.p[0][0]);   // power plants keep their own name
+        title = esc(prod) + (r.alt ? ' <span class="tag alt">ALT</span>' : "") + (r.n !== prod ? ` <span class="msub">${esc(r.n)}</span>` : "") + (n.clock && n.clock !== 100 ? ` <span class="mclk">${fmt(n.clock)}%</span>` : "")
           + (n.sloops ? ` <span class="msl" title="${n.sloops} Somersloop${n.sloops > 1 ? "s" : ""} in each machine: ${fmt((C.boost(n, data) - 1) * 100)}% more output">${C2.sloop()}${n.sloops}</span>` : "");
         const machines = typeof v === "number" ? v / c : v;
-        big = machines == null ? "" : machines === "?" ? "?" : fmt(machines);
-        unit = "× " + esc(b[0]);   // wraps under the number when the building's name is long (see .mn.recipe .mv)
-        if (typeof machines === "number") exact = C.fraction(machines) + " × " + b[0];
+        // what you'd build: whole machines, and the clock that makes them come out exactly ("2 × Refinery at 98.5%")
+        const built = typeof machines === "number" ? Math.ceil(machines - 1e-6) : null;
+        big = machines == null ? "" : machines === "?" ? "?" : built ? fmt(built) : "0";
+        const at = built && Math.abs(built - machines) > 1e-6 ? ` at ${fmt(machines / built * (n.clock || 100))}%` : "";
+        unit = "× " + esc(b[0]) + at;   // wraps under the number when the building's name is long (see .mn.recipe .mv)
+        if (typeof machines === "number") exact = C.fraction(machines) + " × " + b[0] + " at " + fmt(n.clock || 100) + "%";
       } else {
         const label = n.type === "miner" ? inputLabel(n.item) : n.type === "out" && n.tag === "spare" ? "Leftover" : NAMES[n.type];
         title = esc(label) + (n.item ? ` <span class="msub">${esc(itemName(n.item))}</span>` : "");
@@ -139,7 +158,8 @@
         if (typeof v === "number") exact = C.fraction(v) + " a minute";
         // a raw resource: how many miners/extractors that takes (right-click to change the Mk, node purity, clock)
         const x = typeof v === "number" ? C.extractorUse(n, data, v) : null;
-        if (x) { xline = `${fmt(x.count)} × ${x.name}${x.purity ? " · " + (n.purity || "normal") : ""}${n.clock && n.clock !== 100 ? " · " + fmt(n.clock) + "%" : ""}`;
+        if (x) { const xb = Math.ceil(x.count - 1e-6), xat = Math.abs(xb - x.count) > 1e-6 ? ` at ${fmt(x.count / xb * (n.clock || 100))}%` : n.clock && n.clock !== 100 ? ` at ${fmt(n.clock)}%` : "";
+          xline = `${fmt(xb)} × ${x.name}${xat}${x.purity ? " · " + (n.purity || "normal") : ""}`;
           exact += ` · ${C.fraction(x.count)} × ${x.name} using ${fmt(x.power)} MW`; }
       }
       // one port = an item chip on the tile's edge with what flows through it beside it; drag it to make a belt
@@ -192,9 +212,9 @@
         const wet = !!(item && fluid(item)), over = typeof f === "number" && f > (wet ? MAX_PIPE : MAX_BELT) + 1e-6;
         const car = typeof f === "number" ? G.carrier(f, wet) : "";   // "Mk.3 belt", or "2 × Mk.6 belts" past the fastest
         const tip = `${itemName(item)}${car ? " · " + C.fraction(f) + (wet ? " m³" : "") + "/min · needs " + (/^\d/.test(car) ? car : "a " + car) : ""}${over ? " (more than one " + (wet ? "pipe" : "belt") + " can carry)" : ""}`;
-        h += `<path class="mw${wet ? " fluid" : ""}${f === 0 ? " idle" : ""}${over ? " over" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
+        h += `<path data-a="${e.from}" data-b="${e.to}" class="mw${wet ? " fluid" : ""}${f === 0 ? " idle" : ""}${over ? " over" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
         // the belt's label: what it carries and how much; drag it to bend the belt, right-click to remove the belt
-        labs += `<div class="mlab${f === 0 ? " idle" : ""}${over ? " over" : ""}" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b>${over ? `<small>×${Math.ceil(f / (wet ? MAX_PIPE : MAX_BELT))}</small>` : ""}</div>`;
+        labs += `<div data-a="${e.from}" data-b="${e.to}" class="mlab${f === 0 ? " idle" : ""}${over ? " over" : ""}" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b>${over ? `<small>×${Math.ceil(f / (wet ? MAX_PIPE : MAX_BELT))}</small>` : ""}</div>`;
       }
       svg.innerHTML = h + '<path class="mw temp" d="" hidden/>';
       labsEl.innerHTML = labs;
@@ -222,7 +242,8 @@
           const r = data.recipes[n.recipe]; if (!r) continue;
           const b = data.buildings[r.b] || [r.b, 0], c = (n.clock || 100) / 100, count = v / c, built = Math.ceil(count - 1e-6);
           const m = (mach[b[0]] = mach[b[0]] || { exact: 0, built: 0, key: r.b }); m.exact += count; m.built += built;
-          power += count * C.machinePower(n, data, c);      // clock curve and Somersloops included
+          // as built: whole machines sharing the work at one clock (clock curve and Somersloops included)
+          if (built > 0) power += built * C.machinePower(n, data, c * count / built);
           made += v * (r.gen || 0);                         // a plant's output is straight in line with its clock
           shardsN += built * C.shards(n.clock || 100);      // every machine needs its own shards and Somersloops
           sloopsN += built * (n.sloops || 0);
@@ -460,6 +481,11 @@
       try { host.setPointerCapture(ev.pointerId); } catch (_) { /* window listeners below still see the moves */ }
       ev.preventDefault();   // stops the browser starting a text selection or image drag instead
       const start = { x: ev.clientX, y: ev.clientY, moved: false, button: ev.button };
+      if (PREVIEW && (portEl || lab || ev.button === 2) && !nodeEl) { drag = Object.assign(start, { kind: "pan", vx: view.x, vy: view.y }); return; }
+      if (PREVIEW && nodeEl) {      // the chart is read-only: a tile can be moved or tapped (the page shows its options)
+        drag = Object.assign(start, { kind: "nodes", id: +nodeEl.dataset.id, orig: [[byId(+nodeEl.dataset.id), byId(+nodeEl.dataset.id).x, byId(+nodeEl.dataset.id).y]], before: JSON.stringify(model) });
+        return;
+      }
       if (portEl && ev.button === 0) {
         const id = +nodeEl.dataset.id, side = portEl.dataset.side, k = +portEl.dataset.k, n = byId(id);
         const item = (side === "out" ? ports(n).outs[k] : ports(n).ins[k]).item;
@@ -538,7 +564,8 @@
         if (!ev.shiftKey) sel.clear();
         model.nodes.forEach((n) => { if (n.x < x1 && n.x + width(n) > x0 && n.y < y1 && n.y + height(n) > y0) sel.add(n.id); });
         draw();
-      } else if (d.kind === "nodes" && d.moved) { undo.push(d.before); redo.length = 0; persist(); }
+      } else if (d.kind === "nodes" && !d.moved && PREVIEW) { const n = byId(d.id); if (opts.onPick && n) opts.onPick(n.gkey || null, ev.clientX, ev.clientY); }
+      else if (d.kind === "nodes" && d.moved) { undo.push(d.before); redo.length = 0; persist(); }
       else if (d.kind === "label" && d.moved) persist();
       else if (d.kind === "wire") {
         const t = svg.querySelector(".temp"); if (t) t.hidden = true;
@@ -557,6 +584,7 @@
     // the browser took the touch over (a system gesture, the page scrolling): drop the half-done drag
     window.addEventListener("pointercancel", (ev) => { fingers.delete(ev.pointerId); if (drag && (drag.kind !== "pinch" || fingers.size < 2)) endDrag(); });
     host.addEventListener("dblclick", (ev) => {
+      if (PREVIEW) return;
       // the board captures the pointer on pointerdown, so the browser reports the board itself as the target here:
       // look up what is really under the pointer instead
       const under = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
@@ -588,6 +616,17 @@
     });
     host.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.closest(".ml input")) ev.target.blur(); });
 
+    // ---------------- hover: light up a tile's belts and neighbours, fade the rest ----------------
+    host.addEventListener("pointerover", (ev) => {
+      if (drag) return;
+      const t = ev.target.closest(".mn"), id = t ? t.dataset.id : null;
+      if (id === host._hov) return; host._hov = id;
+      host.classList.toggle("hov", !!id);
+      const near = new Set(id ? [id] : []);
+      host.querySelectorAll(".mw[data-a], .mlab[data-a]").forEach((w) => { const on = !!id && (w.dataset.a === id || w.dataset.b === id); w.classList.toggle("hot", on); if (on) { near.add(w.dataset.a); near.add(w.dataset.b); } });
+      layer.querySelectorAll(".mn").forEach((n) => n.classList.toggle("hot", near.has(n.dataset.id)));
+    });
+
     // ---------------- keyboard ----------------
     let clip = null;
     document.addEventListener("keydown", (ev) => {
@@ -595,9 +634,11 @@
       // Esc always closes an open chooser or menu, even while its search box (or the clock box) has the focus
       if (ev.key === "Escape" && !pop.hidden) { ev.preventDefault(); closePop(); return; }
       if (ev.target.closest("input, textarea, select")) { if (ev.key === "Escape") ev.target.blur(); return; }
+      if (PREVIEW && ev.key.toLowerCase() !== "f") return;   // the read-only chart only takes F (fit)
       const ctl = ev.ctrlKey || ev.metaKey, key = ev.key.toLowerCase();
       if (ev.key === "Escape") { closePop(); sel.clear(); draw(); }
       else if ((ev.key === "Delete" || ev.key === "Backspace") && sel.size) { ev.preventDefault(); change(() => removeNodes(new Set(sel))); }
+      else if (key === "f" && !ctl) fit(PREVIEW ? 0.5 : 0.1);                  // F = fit everything on screen
       else if (ctl && key === "z" && !ev.shiftKey) { ev.preventDefault(); doUndo(); }
       else if (ctl && (key === "y" || (key === "z" && ev.shiftKey))) { ev.preventDefault(); doRedo(); }
       else if (ctl && key === "a") { ev.preventDefault(); model.nodes.forEach((n) => sel.add(n.id)); draw(); }
@@ -640,6 +681,7 @@
         openChooser(r.left + Math.max(10, r.width / 2 - 320), r.top + 64, null, { x: r.left + r.width / 2 - (W * view.k) / 2, y: r.top + r.height / 2 - 60 * view.k });
       }
       else if (act === "zin" || act === "zout") zoomBy(act === "zin" ? 1.25 : 0.8);
+      else if (act === "z100") zoomBy(1 / view.k);
       else if (act === "undo") doUndo();
       else if (act === "redo") doRedo();
       else if (act === "fit") fit(PREVIEW ? 0.5 : 0.1);
@@ -660,11 +702,12 @@
         const j = JSON.parse(await f.text());
         if (!j.model || !Array.isArray(j.model.nodes)) throw new Error("not a board");
         let name = j.name || f.name.replace(/\..*$/, ""); while (store.boards[name]) name += " (2)";
-        store.boards[name] = j.model; switchBoard(name); toast(`Opened "${name}"`);
+        const cm = cleanModel(j.model); if (!cm.nodes.length && j.model.nodes.length) throw new Error("nothing usable");
+        store.boards[name] = cm; switchBoard(name); toast(`Opened "${name}"`);
       } catch (e) { toast("That file isn't a factory board"); }
     };
     function switchBoard(name) {
-      store.current = name; model = store.boards[name] || blankModel(); view = model.view || { x: 80, y: 80, k: 1 };
+      store.current = name; model = store.boards[name] ? cleanModel(store.boards[name]) : blankModel(); view = model.view || { x: 80, y: 80, k: 1 };
       undo.length = 0; redo.length = 0; sel.clear(); recalc(); draw(); persist();
     }
     function renameBox(btn) {
@@ -678,6 +721,7 @@
           const v = pop.querySelector(".mname").value.trim(); if (!v || store.boards[v]) { toast(v ? "That name is taken" : "Type a name"); return; }
           delete store.boards[store.current]; store.current = v; persist(); drawBoards();
         } else {
+          if (!confirm(`Delete the board "${store.current}"? This can't be undone (Export it first to keep a copy).`)) return;
           delete store.boards[store.current];
           const left = Object.keys(store.boards); switchBoard(left[0] || "My factory");
         }
@@ -731,7 +775,7 @@
         // also feeds another machine, a belt has to take the rest away or that machine backs up and stops.)
         else if ((g.kind === "out" || g.kind === "spare") && g.key.slice(2) !== POWER) spec = { type: "out", item: g.key.slice(2), tag: g.kind === "spare" ? "spare" : "" };
         else continue;                                  // power goes to the grid
-        const n = Object.assign({ id: nb.next++, x: Math.round(g.x * 1.15), y: Math.round(g.y * 1.1), limit: "", clock: 100 }, spec);
+        const n = Object.assign({ id: nb.next++, gkey: g.key, x: Math.round(g.x * 1.15), y: Math.round(g.y * 1.1), limit: "", clock: 100 }, spec);
         nb.nodes.push(n); ids[g.key] = n.id;
       }
       for (const e of m.edges) if (ids[e.from.key] && ids[e.to.key]) nb.edges.push({ id: "e" + nb.next++, from: ids[e.from.key], fp: e.fi, to: ids[e.to.key], tp: e.ti });

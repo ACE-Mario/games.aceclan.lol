@@ -559,3 +559,11 @@ details.step[open] summary { margin-bottom: 8px; }
 .mn .mx { font: 600 10px var(--body); color: var(--muted); white-space: nowrap; margin-top: 2px; }
 .minerow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); font-weight: 600; }
 .minerow select { padding: 6px 8px; font-size: 13px; }
+/* hover a tile: its belts and the tiles it trades with stay bright, everything else fades */
+.mhost.hov .mw:not(.hot):not(.temp) { opacity: .18; }
+.mhost.hov .mlab:not(.hot) { opacity: .25; }
+.mhost.hov .mn:not(.hot) { opacity: .55; }
+.mhost .mw.hot { stroke-width: 4; }
+.mw, .mlab, .mn { transition: opacity .12s; }
+.mbar .mzoom { min-width: 48px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mn .mh .msub { color: var(--muted); font-weight: 500; }
