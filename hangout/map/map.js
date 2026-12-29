@@ -18,7 +18,7 @@ export async function mountMap(root, api) {
   root.classList.add("hm");
   root.innerHTML = `
     <div class="hm-stage"><canvas class="hm-gl"></canvas><canvas class="hm-ui"></canvas>
-      <div class="hm-help">Drag a room to move it · <b>R</b> turn · click a door, then another door, to link them · right-drag or Space-drag to pan · scroll to zoom</div>
+      <div class="hm-help">Drag a room to move it · <b>arrows</b> nudge · <b>R</b> turn · click a door, then another door, to link them · right-drag or Space-drag to pan · scroll to zoom · <b>F</b> fit all · <b>Ctrl+Z</b> undo</div>
       <div class="hm-loading">Drawing the Hangout…</div></div>
     <aside class="hm-side">
       <header><h1>Hangout map</h1><button type="button" class="hm-save" disabled>Saved</button></header>
@@ -93,6 +93,16 @@ export async function mountMap(root, api) {
     r.group.add(edge);
     scene.add(r.group);
     R.root.traverse(o => { if (o.isMesh && o.geometry?.type === "PlaneGeometry" && o.rotation.x > 1.5) o.visible = false; });   // ceilings
+    // Outdoor rooms (the garden, Minecraft builds, the Town Square) add a sky dome, far hills and a big ground plane
+    // round themselves. From above those cover the rooms next door, so anything much bigger than the room, or well
+    // outside it, isn't drawn on the map.
+    R.root.updateMatrixWorld(true);
+    const big = Math.max(r.w, r.d) + 8, mb = new THREE.Box3(), mid = new THREE.Vector3(), sz = new THREE.Vector3();
+    R.root.traverse(o => {
+      if (!(o.isMesh || o.isPoints) || !o.visible) return;
+      mb.setFromObject(o); mb.getCenter(mid); mb.getSize(sz);
+      if (sz.x > big || sz.z > big || Math.abs(mid.x) > r.w / 2 + 6 || Math.abs(mid.z) > r.d / 2 + 6) o.visible = false;
+    });
     applyPos(r);
   }
 
@@ -142,6 +152,27 @@ export async function mountMap(root, api) {
   const doorPos = (r, d) => toWorld(r, d.x, d.z);
   const allDoors = () => [...rooms.values()].flatMap(r => r.doors.map(d => ({ r, d })));
 
+  // Rooms only ever turn in quarter turns, so each one's footprint is a box lined up with the map.
+  const footprint = r => {
+    const p = world.rooms[r.id];
+    if (!p) return null;
+    const odd = (p.rot || 0) % 2, w = odd ? r.d : r.w, d = odd ? r.w : r.d;
+    return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 };
+  };
+  /** Rooms sitting on top of each other on the map: id -> [names of the rooms it overlaps]. Doors still work, but
+   *  an overlapping map is hard to read and the Minecraft/Roblox exports place rooms where the map says. */
+  function overlaps() {
+    const out = new Map(), list = [...rooms.values()].map(r => [r, footprint(r)]).filter(([, f]) => f);
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const [a, A] = list[i], [b, Bx] = list[j];
+      if (A.x0 < Bx.x1 - 0.01 && Bx.x0 < A.x1 - 0.01 && A.z0 < Bx.z1 - 0.01 && Bx.z0 < A.z1 - 0.01) {
+        out.set(a.id, [...(out.get(a.id) || []), b.name]);
+        out.set(b.id, [...(out.get(b.id) || []), a.name]);
+      }
+    }
+    return out;
+  }
+
   function draw() {
     if (!W) return;
     cam.left = -W / 2 / view.scale; cam.right = W / 2 / view.scale; cam.top = Hh / 2 / view.scale; cam.bottom = -Hh / 2 / view.scale;
@@ -174,6 +205,13 @@ export async function mountMap(root, api) {
       const A = findDoor(linking);
       if (A) { const [ax, az] = doorPos(A.r, A.d); ctx.strokeStyle = "#69db7c"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx(ax), sz(az)); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); }
     }
+    // rooms on top of each other: a red outline round each
+    for (const id of overlaps().keys()) {
+      const f = footprint(rooms.get(id));
+      ctx.strokeStyle = "rgba(255,107,107,.9)"; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
+      ctx.strokeRect(sx(f.x0), sz(f.z0), (f.x1 - f.x0) * view.scale, (f.z1 - f.z0) * view.scale);
+    }
+    ctx.setLineDash([]);
     // room names
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (const r of rooms.values()) {
@@ -263,7 +301,10 @@ export async function mountMap(root, api) {
     if (drag?.room) {
       const p = world.rooms[drag.room.id];
       const nx = Math.round(drag.x0 + (px - drag.px) / view.scale), nz = Math.round(drag.z0 + (py - drag.py) / view.scale);
-      if (nx !== p.x || nz !== p.z) { p.x = nx; p.z = nz; applyPos(drag.room); changed(); }
+      if (nx !== p.x || nz !== p.z) {
+        if (!drag.moved) { drag.moved = true; remember(); }       // one undo step per drag
+        p.x = nx; p.z = nz; applyPos(drag.room); changed();
+      }
       return;
     }
     const d = doorAt(px, py);
@@ -271,7 +312,7 @@ export async function mountMap(root, api) {
     if (h !== hover || linking) { hover = h; redraw(); }
     ui.style.cursor = d ? "pointer" : roomAt(wx(px), wz(py)) ? "move" : "grab";
   });
-  ui.addEventListener("pointerup", () => { drag = null; });
+  ui.addEventListener("pointerup", () => { if (drag?.moved) drawSide(); drag = null; });
   ui.addEventListener("wheel", e => {
     e.preventDefault();
     const b = ui.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
@@ -284,28 +325,53 @@ export async function mountMap(root, api) {
     if (e.target.closest?.("input,textarea,select")) return;
     if (e.key === " ") { space = true; e.preventDefault(); }
     if (e.key === "Escape") { linking = null; redraw(); }
-    if ((e.key === "r" || e.key === "R") && sel) turn(sel, e.shiftKey ? -1 : 1);
+    if ((e.key === "r" || e.key === "R") && sel && !e.ctrlKey && !e.metaKey) turn(sel, e.shiftKey ? -1 : 1);
     if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !e.shiftKey) { e.preventDefault(); restore(past, future); }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "y" || ((e.key === "z" || e.key === "Z") && e.shiftKey))) { e.preventDefault(); restore(future, past); }
+    if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) fit();
+    // Arrows slide the selected room a metre (Shift: five), for lining rooms up exactly.
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (arrow && sel && world.rooms[sel]) {
+      e.preventDefault();
+      const k = e.shiftKey ? 5 : 1, p = world.rooms[sel];
+      remember();
+      p.x += arrow[0] * k; p.z += arrow[1] * k;
+      applyPos(rooms.get(sel)); changed(); drawSide();
+    }
   });
   addEventListener("keyup", e => { if (e.key === " ") space = false; });
   addEventListener("resize", resize);
   addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
   // ---- Changing things ---------------------------------------------------------------------------------------------------------
+  // ---- Undo / redo for the map: a copy of the layout and links before each change (moves, turns, links) ----------------
+  const past = [], future = [];
+  function remember() { past.push(JSON.stringify(world)); if (past.length > 100) past.shift(); future.length = 0; }
+  function restore(from, to) {
+    if (!from.length) { flash(from === past ? "Nothing to undo." : "Nothing to redo."); return; }
+    to.push(JSON.stringify(world));
+    world = JSON.parse(from.pop());
+    for (const r of rooms.values()) applyPos(r);
+    changed(); drawSide();
+  }
+
   function changed() { dirty = true; const s = $(".hm-save"); s.disabled = false; s.textContent = "Save changes"; redraw(); }
   function turn(id, dir) {
     const p = world.rooms[id];
+    remember();
     p.rot = (((p.rot || 0) + dir) % 4 + 4) % 4;
     applyPos(rooms.get(id)); changed();
   }
   function link(a, b) {
     if (a === b) return;
+    remember();
     world.links = world.links.filter(l => ![l.a, l.b].some(x => x === a || x === b));
     world.links.push({ a, b });
     changed(); drawSide();
     flash(`Linked ${label(a)} ⇄ ${label(b)}`);
   }
-  function unlink(id) { world.links = world.links.filter(l => l.a !== id && l.b !== id); changed(); drawSide(); }
+  function unlink(id) { remember(); world.links = world.links.filter(l => l.a !== id && l.b !== id); changed(); drawSide(); }
   const label = id => { const f = findDoor(id); return f ? `${f.r.name} (${f.d.label || id.split(".").pop()})` : id; };
 
   async function save() {
@@ -344,6 +410,7 @@ export async function mountMap(root, api) {
       <div class="hm-card"><h3 style="color:${r.color}">${esc(r.name)}</h3>
         <p class="muted">${r.saved ? `Built in build mode by ${esc(r.meta.author || "someone")} · ${r.meta.items} things` : "Part of the Hangout's code"} · ${Math.round(r.w)}×${Math.round(r.d)} m</p>
         ${r.error ? `<p class="bad">Couldn't draw it: ${esc(r.error)}</p>` : ""}
+        ${overlaps().has(r.id) ? `<p class="bad">Sits on top of ${esc(overlaps().get(r.id).join(", "))} on the map. Doors still work, but drag it clear so the map (and the Minecraft and Roblox copies) read right.</p>` : ""}
         <div class="hm-row"><button type="button" data-turn="-1">↺ Turn</button><button type="button" data-turn="1">↻ Turn</button><button type="button" data-zoom>Zoom to</button></div>
         ${r.saved ? `<label>Name <input class="hm-name" maxlength="40" value="${esc(r.name)}"></label>
           <div class="hm-row"><button type="button" data-rename>Rename</button><button type="button" class="danger" data-remove>Delete room</button></div>` : ""}

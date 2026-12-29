@@ -98,6 +98,8 @@ TESTS = [
          "bots join, watch, make random moves and play full games of every server game", timeout=600),
     Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
          "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
+    Test("hangout-build-undo", {"pr"}, py("server/playtest/hangoutbuild_undo.py"),
+         "Hangout build mode: undo/redo of moved, pasted and cleared things, each builder's own"),
     Test("senseless-levels", {"pr"}, py("server/playtest/senseless_bots.py", "--all", "--senses"),
          "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
 
@@ -110,6 +112,8 @@ TESTS = [
          "every daily game screen at desktop + phone size with mocked Riot data", needs="server", timeout=900),
     Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
+    Test("hangout-build", {"pr"}, node("server/playtest/hangout_build_browsers.js"),
+         "Hangout build mode: table-top + wall snapping, multi-select, nudge, undo/redo, paste, grid, search", needs="server", timeout=300),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
