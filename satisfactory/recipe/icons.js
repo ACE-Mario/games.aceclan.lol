@@ -20,11 +20,12 @@
   let base = "", real = false, data = null;
   // the wiki's file for an item is usually its in-game name with spaces as underscores; the few that differ go here
   const WIKI = "https://satisfactory.wiki.gg/wiki/Special:FilePath/";
-  const WIKI_ITEM = {};
+  // (checked against the wiki on Dec 29; null = the wiki has no real picture, so ours is used)
+  const WIKI_ITEM = { IronScrew: "Screws.png", SAMFluctuator: null };
   const WIKI_BUILD = { SmelterMk1: "Smelter", FoundryMk1: "Foundry", ConstructorMk1: "Constructor", AssemblerMk1: "Assembler",
     ManufacturerMk1: "Manufacturer", OilRefinery: "Refinery", Blender: "Blender", Packager: "Packager", HadronCollider: "Particle Accelerator",
-    Converter: "Converter", QuantumEncoder: "Quantum Encoder", Miner: "Miner Mk.1", WaterPump: "Water Extractor", OilPump: "Oil Extractor",
-    Sink: "AWESOME Sink", Splitter: "Conveyor Splitter", Merger: "Conveyor Merger", Prio: "Priority Splitter" };
+    Converter: null, QuantumEncoder: "Quantum_Encoder_In-game.png", Miner: "Miner Mk.1", WaterPump: "Water Extractor", OilPump: "Oil Extractor",
+    Sink: "AWESOME Sink", Splitter: "Conveyor Splitter", Merger: "Conveyor Merger", Prio: "Priority_Merger.png" };
   const wikiUrl = (name) => WIKI + encodeURIComponent(String(name).replace(/ /g, "_")) + (/\.png$/i.test(name) ? "" : ".png");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -139,6 +140,7 @@
 
   function item(id) {
     if (id == null || !data || !data.items[id]) return itemSvg(id);
+    if (!real && WIKI_ITEM[id] === null) return itemSvg(id);
     return img(real ? local(id) : wikiUrl(WIKI_ITEM[id] || data.items[id][0]), "i", id);
   }
   function building(key) {
