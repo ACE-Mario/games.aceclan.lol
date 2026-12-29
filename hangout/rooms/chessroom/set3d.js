@@ -182,7 +182,7 @@ export class ChessSet {
     this.flip = false;
     this.pieces = new Map();          // square name -> piece group
     this.anims = [];
-    this.hl = { sel: null, dots: [], caps: [], last: null, check: null, arrow: null, hover: null };
+    this.hl = { sel: null, dots: [], caps: [], last: null, check: null, arrow: null, hover: null, pre: null };
 
     // the board: one canvas (grain baked once, highlights drawn over it)
     const PX = opts.quality === "low" ? 512 : 1024;
@@ -351,7 +351,7 @@ export class ChessSet {
     }
   }
 
-  /** Highlights: { sel, dots: [squares], caps: [squares], last: [from, to], check: square, arrow: [from, to], hover } */
+  /** Highlights: { sel, dots: [squares], caps: [squares], last: [from, to], check: square, arrow: [from, to], hover, pre: [from, to] (a queued premove) } */
   highlight(h) { Object.assign(this.hl, h); this.redraw(); }
 
   redraw() {
@@ -366,6 +366,8 @@ export class ChessSet {
       g.addColorStop(0, "rgba(255,40,60,.95)"); g.addColorStop(1, "rgba(255,40,60,0)");
       c.fillStyle = g; c.fillRect(x - q * 0.2, y - q * 0.2, q * 1.4, q * 1.4);
     }
+    // a queued premove: both squares in a muted violet (no glow), so it reads apart from the last move and selection
+    if (h.pre) { box(h.pre[0], "rgba(120,96,170,.5)"); box(h.pre[1], "rgba(120,96,170,.62)"); }
     if (h.sel) box(h.sel, "rgba(98,182,255,.55)");
     if (h.hover && h.hover !== h.sel) box(h.hover, "rgba(255,255,255,.16)");
     for (const sq of h.dots || []) {

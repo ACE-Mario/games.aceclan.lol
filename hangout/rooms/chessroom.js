@@ -3,13 +3,18 @@
 // or put two bots against each other and watch. Everyone in the room sees every board, the big screen follows the best
 // game on, and the record board keeps score.
 //
+// Playing feels like the big chess sites: click a piece then a square (dots show where it can go), queue a premove while
+// the other side thinks (played the moment it's your turn, Esc cancels), click any move in the list (or use the arrow
+// keys) to look back without stopping the game, and see the opening's name and who's up on material by each name. If
+// your opponent leaves the room you can claim the game after 30 seconds; between two people, Rematch is an offer.
+//
 // The tables live on the games server (server/games/acechess.py, room "hangout-chess"): seats, moves, clocks and
 // results. Moves are checked there too. Bots think in the browser of whoever put them in the chair (chessroom/engines.js).
 // The rules, the engine and the 3D sets are in chessroom/. Nothing here uses the chess course's chess/ folder.
 
 import { batch, BRASS, parquet, wallpaper, wainscot, sconce, pendant, armchair, bench, table, bookcase, plant, nameBoard, rug } from "./_clubhouse.js?v=20261223r";
 
-const V = "20261224p";
+const V = "20261229c";
 // The map export for Roblox/Minecraft (?export=1, tools/hangout_map_export.mjs): empty tables (no seats from the live
 // server), potted plants from plain shapes, and no web-only prompts (importing a bot, downloading PGN).
 const EXPORT = typeof location !== "undefined" && /[?&]export=1\b/.test(location.search);
@@ -25,8 +30,10 @@ const TCS = [[0, 0, "No clock"], [1, 0, "1 min"], [3, 0, "3 min"], [3, 2, "3 | 2
 const REASON_TEXT = {
   checkmate: "by checkmate", stalemate: "Stalemate", repetition: "Draw by repetition", fifty: "Draw by the 50-move rule",
   material: "Draw: not enough pieces to mate", resigned: "by resignation", time: "on time", agreed: "Draw agreed", left: "(the other player left)",
-  aborted: "Game aborted",
+  aborted: "Game aborted", leftdraw: "Draw: the other player left",
 };
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };   // for the +N material count by each name
+const CLAIM_AFTER = 30;                  // seconds the server makes you wait before claiming a game your opponent left
 const PIECE_GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 
 export default {
@@ -42,10 +49,41 @@ export default {
 
     // ---- State ----------------------------------------------------------------------------------------------------------
     const N = { socket: null, st: null, err: "", here: false, at: 0, offset: 0, bots: E.BOTS.slice() };
-    const L = TABLE_DEFS.map(() => ({ n: -1, len: -1, game: new Chess(), sel: null, hover: null, promo: null, think: null, eval: null, stopEval: null }));
+    // Per table, in this browser: the game as replayed from the server's moves, what you've clicked (sel, promo), a queued
+    // premove (pre: {from, to}), the move you're looking back at (view: a ply number, viewGame: the game at that ply,
+    // null = live), the pieces each side has lost, and whether the low-time beep has gone this game.
+    const L = TABLE_DEFS.map(() => ({ n: -1, len: -1, game: new Chess(), sel: null, hover: null, promo: null, think: null, eval: null, stopEval: null,
+      pre: null, view: null, viewGame: null, lost: { w: [], b: [] }, lowBeep: false }));
     let seated = null;          // { t, side } while you sit at a table
     let view = null, viewMode = "player";
     let analysis = false;
+    let watchSide = "w";        // which side a watcher's close-up camera sits on (Flip swaps it)
+
+    // ---- Opening names (Lichess's CC0 list, built into chessroom/openings.json by build_openings.mjs) ----------------
+    // Loaded once, the first time you walk in. Maps "e2e4 c7c5 ..." to "B20|Sicilian Defense"; a game gets the name of
+    // the longest list entry its moves start with, so the name sticks once the game leaves the book.
+    let OPENINGS = null, openingsLoading = false;
+    function loadOpenings() {
+      if (OPENINGS || openingsLoading || EXPORT) return;
+      openingsLoading = true;
+      fetch(new URL(`./chessroom/openings.json?v=${V}`, import.meta.url)).then(r => r.json())
+        .then(j => { OPENINGS = j.openings || {}; L.forEach(l => { l.open = undefined; }); hud.render(); bcast.redraw(); })
+        .catch(() => { openingsLoading = false; });
+    }
+    /** "B20 Sicilian Defense" for the game at table i (or "" off-book from the start, or for games from a FEN). */
+    function openingOf(i) {
+      const l = L[i], t = N.st && N.st.tables[i];
+      if (!OPENINGS || !t || (t.fen0 && t.fen0 !== START)) return "";
+      const ucis = l.game.ucis;
+      if (l.open !== undefined && l.openLen === ucis.length && l.openN === t.n) return l.open;
+      let found = "";
+      for (let k = Math.min(ucis.length, 40); k > 0; k--) {
+        const hit = OPENINGS[ucis.slice(0, k).join(" ")];
+        if (hit) { const [eco, name] = hit.split("|"); found = `${eco} ${name}`; break; }
+      }
+      l.open = found; l.openLen = ucis.length; l.openN = t.n;
+      return found;
+    }
 
 
     // ---- The hall: a quiet club library. Walnut parquet, slate-blue paper over oak panelling, beams --------------------
@@ -223,6 +261,11 @@ export default {
       const l = L[i], T = tables[i];
       const prevLen = l.len, sameGame = l.n === t.n;
       const moves = t.moves || [];
+      const changed = !sameGame || moves.length !== prevLen;
+      // Looking back at an earlier move: a player snaps back to the live board when anything happens (so they never
+      // miss their turn); a watcher stays where they are unless it's a new game or a takeback past where they look.
+      if (l.view != null && changed && (t.mine || !sameGame || l.view > moves.length)) { l.view = null; l.viewGame = null; T.set.setPosition(l.game.board()); }
+      const live = l.view == null;
       if (sameGame && moves.length === prevLen + 1 && l.game.ucis.every((u, k) => u === moves[k])) {
         const uci = moves[moves.length - 1];
         const mv = l.game.moves().find(m => m.uci === uci);
@@ -234,30 +277,41 @@ export default {
           if (mv.piece === "p" && mv.capture && !board0[(to.charCodeAt(1) - 49) * 16 + to.charCodeAt(0) - 97]) capSq = to[0] + from[1];
           l.game.move(uci);
           const g = l.game;
-          T.set.animate(from, to, { rook, capSq, done: () => { if (l.game === g && l.game.ucis.length === moves.length) T.set.setPosition(g.board()); } });
+          if (live) T.set.animate(from, to, { rook, capSq, done: () => { if (l.game === g && l.view == null && l.game.ucis.length === moves.length) T.set.setPosition(g.board()); } });
           sound(mv.capture ? "capture" : "move", T);
           if (l.game.inCheck()) setTimeout(() => sound("check", T), 120);
         } else {
           l.game = replay(t.fen0, moves) || new Chess();
-          T.set.setPosition(l.game.board());
+          if (live) T.set.setPosition(l.game.board());
         }
-      } else if (!sameGame || moves.length !== prevLen) {
+      } else if (changed) {
         l.game = replay(t.fen0, moves) || new Chess(t.fen0 || START);
-        T.set.setPosition(l.game.board());
+        if (live) T.set.setPosition(l.game.board());
       }
       if (l.status !== t.status && t.status === "over" && l.n === t.n && prevLen >= 0) sound("end", T);
+      if (!sameGame) { l.pre = null; l.lowBeep = false; }
       l.n = t.n; l.len = moves.length; l.status = t.status; l.t = t;
-      if (moves.length !== prevLen || !sameGame) { l.sel = null; l.promo = null; if (l.eval) startEval(i); }
+      if (changed) { l.sel = null; l.promo = null; if (l.eval) startEval(i); }
+      if (t.status !== "playing" || !t.mine) l.pre = null;
+      // A premove goes the moment it's your turn, if it's legal now (a pawn reaching the end becomes a queen);
+      // if it isn't, it's quietly dropped, like on the big chess sites.
+      if (l.pre && changed && live && l.game.turn() === t.mine) {
+        const pre = l.pre;
+        l.pre = null;
+        const opts = l.game.moves().filter(m => m.from === pre.from && m.to === pre.to);
+        const m = opts.find(x => !x.uci[4] || x.uci[4] === "q") || opts[0];
+        if (m) setTimeout(() => { if (N.st && N.st.tables[i].n === t.n && L[i].game.ucis.length === moves.length) play(i, m.uci); }, 40);
+      }
       // captured pieces
       const start = countPieces(new Chess(t.fen0 || START).board()), now = countPieces(l.game.board());
       const lost = { w: [], b: [] };
       for (const c of ["w", "b"]) for (const p of ["q", "r", "b", "n", "p"]) for (let k = 0; k < (start[c][p] || 0) - (now[c][p] || 0); k++) lost[c].push(p);
+      l.lost = lost;
       T.set.setCaptured(lost);
       // name plates, and what E does at each chair
       for (const side of ["w", "b"]) {
-        const ch = T.chairs[side], seat0 = t[side === "w" ? "white" : "black"];
+        const ch = T.chairs[side];
         ch.use.label = t.mine === side ? "Back to the board view" : t.status === "playing" ? `Watch ${T.name}` : `Play ${side === "w" ? "White" : "Black"} at ${T.name}`;
-        void seat0;
         const seat = t[side === "w" ? "white" : "black"];
         T.plates[side].set(seat ? `${seat.kind === "bot" ? "⚙ " : ""}${seat.name}` : EXPORT ? "Empty chair" : "");
       }
@@ -271,14 +325,18 @@ export default {
     }
 
     function paintHighlights(i) {
-      const l = L[i], T = tables[i], g = l.game;
+      const l = L[i], T = tables[i], live = l.view == null, g = live ? l.game : l.viewGame;
       const last = g.ucis.length ? [g.ucis[g.ucis.length - 1].slice(0, 2), g.ucis[g.ucis.length - 1].slice(2, 4)] : null;
       let check = null;
       if (g.inCheck()) { const k = g.pos.kings[g.pos.turn]; check = "abcdefgh"[k & 7] + ((k >> 4) + 1); }
       const dots = [], caps = [];
-      if (l.sel) for (const m of g.moves()) if (m.from === l.sel) (m.capture ? caps : dots).push(m.to);
-      T.set.highlight({ sel: l.sel, dots, caps, last, check, hover: canPlay(i) ? l.hover : null,
-        arrow: l.eval && l.eval.best && showEval(i) ? [l.eval.best.slice(0, 2), l.eval.best.slice(2, 4)] : null });
+      const t = N.st && N.st.tables[i];
+      if (l.sel && live) {
+        if (t && t.mine && g.turn() !== t.mine) dots.push(...premoveTargets(g, l.sel));     // picking a premove
+        else for (const m of g.moves()) if (m.from === l.sel) (m.capture ? caps : dots).push(m.to);
+      }
+      T.set.highlight({ sel: live ? l.sel : null, dots, caps, last, check, hover: live && canPlay(i) ? l.hover : null, pre: live && l.pre ? [l.pre.from, l.pre.to] : null,
+        arrow: live && l.eval && l.eval.best && showEval(i) ? [l.eval.best.slice(0, 2), l.eval.best.slice(2, 4)] : null });
     }
 
     // ---- Playing: clicking squares ---------------------------------------------------------------------------------------
@@ -286,7 +344,34 @@ export default {
       const t = N.st && N.st.tables[i];
       return !!(t && t.status === "playing" && t.mine && L[i].game.turn() === t.mine);
     }
-    if (/chessdebug/.test(location.search)) window.__chess = { L, N, tables, onSquare: (i, sq) => onSquare(i, sq) };
+    if (/chessdebug/.test(location.search)) window.__chess = { L, N, tables, onSquare: (i, sq) => onSquare(i, sq), lookBack: (i, p) => lookBack(i, p), sit: (i, side) => sitDown(i, side) };
+    const pieceOn = (g, sq) => g.board().flat().find(p => p && p.square === sq) || null;
+    /** Where a piece could go once the opponent has moved: every square it reaches on an open board (pieces in the way
+     *  may be gone by then), pawn captures both ways, and castling. Legal or not is checked when the premove is played. */
+    function premoveTargets(g, from) {
+      const p = pieceOn(g, from);
+      if (!p) return [];
+      const f0 = from.charCodeAt(0) - 97, r0 = from.charCodeAt(1) - 49, out = [];
+      const add = (f, r) => { if (f >= 0 && f < 8 && r >= 0 && r < 8) out.push("abcdefgh"[f] + (r + 1)); };
+      const rays = dirs => { for (const [df, dr] of dirs) for (let k = 1; k < 8; k++) add(f0 + df * k, r0 + dr * k); };
+      const ROOK = [[1, 0], [-1, 0], [0, 1], [0, -1]], BISHOP = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+      if (p.type === "n") for (const [df, dr] of [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]) add(f0 + df, r0 + dr);
+      if (p.type === "b") rays(BISHOP);
+      if (p.type === "r") rays(ROOK);
+      if (p.type === "q") rays([...ROOK, ...BISHOP]);
+      if (p.type === "k") {
+        for (const [df, dr] of [...ROOK, ...BISHOP]) add(f0 + df, r0 + dr);
+        const home = p.color === "w" ? 0 : 7;
+        if (f0 === 4 && r0 === home) { add(6, home); add(2, home); }
+      }
+      if (p.type === "p") {
+        const dir = p.color === "w" ? 1 : -1;
+        add(f0, r0 + dir);
+        if (r0 === (p.color === "w" ? 1 : 6)) add(f0, r0 + 2 * dir);
+        add(f0 - 1, r0 + dir); add(f0 + 1, r0 + dir);
+      }
+      return out;
+    }
     function onSquare(i, sq) {
       if (/chessdebug/.test(location.search)) console.log("chess square", i, sq);
       if (!sq) return;
@@ -298,9 +383,9 @@ export default {
       }
       if (t.status !== "playing") { kit.toast(t.status === "over" ? "This game is over. Rematch or start a new one." : "Start the game first (the Start button)."); return; }
       const l = L[i], g = l.game;
-      if (g.turn() !== t.mine) {
-        l.sel = null; paintHighlights(i); return;
-      }
+      if (l.view != null) { lookBack(i, null); return; }          // looking back: a click on the board brings you to the game
+      if (g.turn() !== t.mine) return premoveClick(i, sq, t);
+      l.pre = null;
       const moves = g.moves();
       if (l.sel) {
         const options = moves.filter(m => m.from === l.sel && m.to === sq);
@@ -309,9 +394,42 @@ export default {
           return play(i, options[0].uci);
         }
       }
-      const piece = g.board().flat().find(p => p && p.square === sq);
+      const piece = pieceOn(g, sq);
       l.sel = piece && piece.color === t.mine && moves.some(m => m.from === sq) ? (l.sel === sq ? null : sq) : null;
       l.promo = null;
+      paintHighlights(i); hud.render();
+    }
+    /** A click while it's the other side's move: pick one of your pieces, then a square, and that's your premove.
+     *  Clicking again (or Esc) cancels it. */
+    function premoveClick(i, sq, t) {
+      const l = L[i], g = l.game, own = pieceOn(g, sq);
+      if (l.pre) {                                             // any click drops the queued premove first
+        l.pre = null; l.sel = null;
+        if (!own || own.color !== t.mine) { paintHighlights(i); hud.render(); return; }
+      }
+      if (l.sel && sq !== l.sel && premoveTargets(g, l.sel).includes(sq)) {
+        l.pre = { from: l.sel, to: sq };
+        l.sel = null;
+      } else l.sel = own && own.color === t.mine && l.sel !== sq ? sq : null;
+      paintHighlights(i); hud.render();
+    }
+    /** Look back at the position after `ply` moves at table i (null: back to the live game). Only this browser's board
+     *  changes; the game goes on. */
+    function lookBack(i, ply) {
+      const l = L[i], T = tables[i], t = N.st && N.st.tables[i];
+      if (!t) return;
+      const n = l.game.ucis.length;
+      if (ply != null) ply = Math.max(0, Math.min(n, ply));
+      if (ply == null || ply === n) {
+        if (l.view == null) return;
+        l.view = null; l.viewGame = null;
+        T.set.setPosition(l.game.board());
+      } else {
+        l.view = ply;
+        l.viewGame = replay(t.fen0, l.game.ucis.slice(0, ply)) || new Chess(t.fen0 || START);
+        l.sel = null; l.promo = null;
+        T.set.setPosition(l.viewGame.board());
+      }
       paintHighlights(i); hud.render();
     }
     async function play(i, uci) {
@@ -354,7 +472,7 @@ export default {
       hud.render();
     }
     function playerView() { if (seated) setView(seated.t, seated.side, viewMode === "top" ? "top" : "player"); }
-    function watch(i) { setView(i, "w", "side"); }
+    function watch(i) { setView(i, watchSide, "side"); }
     function endView() { if (view) { view.release(); view = null; } hud.render(); }
 
     // ---- Bots ---------------------------------------------------------------------------------------------------------------
@@ -435,6 +553,8 @@ export default {
         if (kind === "move") { tone(520, 0.07, 0.22, "triangle"); tone(260, 0.09, 0.12); }
         if (kind === "capture") { tone(420, 0.09, 0.3, "triangle"); tone(210, 0.12, 0.18); tone(640, 0.05, 0.12, "triangle", 0.05); }
         if (kind === "check") { tone(880, 0.16, 0.12); tone(1320, 0.18, 0.07, "sine", 0.06); }
+        // ten seconds left on your own clock: two low, soft taps (once a game; no lights, no alarm)
+        if (kind === "low") { tone(330, 0.12, 0.16, "sine"); tone(330, 0.12, 0.16, "sine", 0.22); }
         if (kind === "end") { [523, 659, 784].forEach((f, k) => tone(f, 0.5, 0.1, "sine", k * 0.12)); }
       } catch { /* no audio: fine */ }
     }
@@ -450,6 +570,8 @@ export default {
       tables.forEach((T, i) => { const d = Math.hypot(pl.x - T.x, pl.z - T.z); if (d < bd) { bd = d; best = i; } });
       return best;
     }
+    /** Seconds a player in a chair has been out of the room (the server's count, plus time since that update). */
+    function awayFor(seat) { return (seat.away || 0) + (performance.now() - N.at) / 1000; }
     function clockText(ms) {
       if (ms == null) return "";
       ms = Math.max(0, ms);
@@ -510,13 +632,18 @@ export default {
           const seat = t[side === "w" ? "white" : "black"], turn = t.status === "playing" && g.turn() === side;
           const who = seat ? `<span class="cr-name">${seat.kind === "bot" ? `<i class="cr-bot">BOT</i>` : ""}${esc(seat.name)}${seat.kind === "human" && !seat.online ? ` <em>(away)</em>` : ""}</span>`
             : `<span class="cr-name cr-empty">Empty chair</span>`;
+          // what this side has taken (the other side's lost pieces), and +N when it's ahead on material
+          const took = (l.lost[side === "w" ? "b" : "w"] || []).slice().sort((a, b) => VALUE[b] - VALUE[a]);
+          const sum = a => a.reduce((n, p) => n + VALUE[p], 0), ahead = sum(took) - sum(l.lost[side] || []);
+          const mat = took.length || ahead > 0 ? `<span class="cr-mat" title="Pieces taken">${took.map(p => PIECE_GLYPH[p]).join("")}${ahead > 0 ? `<b>+${ahead}</b>` : ""}</span>` : "";
           let btns = "";
           if (t.status !== "playing") {
             if (!seat || (seat.kind === "bot")) btns += `<button data-a="sit" data-s="${side}">${seat ? "Sit here" : "Sit"}</button>`;
-            if (!(seat && seat.kind === "human" && seat.online && seat.id !== me().id)) btns += `<button data-a="addbot" data-s="${side}">${seat && seat.kind === "bot" ? "Change bot" : "Bot"}</button>`;
+            // a Bot button on an empty chair or a bot's chair (not on a person's, yours included: stand up first)
+            if (!(seat && seat.kind === "human" && (seat.online || seat.id === me().id))) btns += `<button data-a="addbot" data-s="${side}">${seat && seat.kind === "bot" ? "Change bot" : "Bot"}</button>`;
             if (seat && seat.kind === "bot") btns += `<button data-a="clear" data-s="${side}" title="Take the bot out">&times;</button>`;
           }
-          return `<div class="cr-seat ${turn ? "on" : ""}"><span class="cr-dot ${side}"></span>${who}<span class="cr-btns">${btns}</span>
+          return `<div class="cr-seat ${turn ? "on" : ""}"><span class="cr-dot ${side}"></span>${who}${mat}<span class="cr-btns">${btns}</span>
             ${t.tc ? `<span class="cr-clock ${turn ? "run" : ""} ${ck[side] != null && ck[side] < 20000 ? "low" : ""}" data-clock="${side}">${clockText(ck[side])}</span>` : ""}</div>`;
         };
         const mineSide = t.mine;
@@ -525,7 +652,13 @@ export default {
         if (t.status === "idle" || t.status === "over") {
           const tcSel = `<select data-a="tc">${TCS.map(([b, inc, name]) => `<option value="${b}|${inc}" ${(t.tc ? `${t.tc[0]}|${t.tc[1]}` : "0|0") === `${b}|${inc}` ? "selected" : ""}>${name}</option>`).join("")}</select>`;
           const ready = t.white && t.black;
-          if (t.status === "over" && ready) actions += `<button class="go" data-a="rematch">Rematch</button><button data-a="reset">Clear board</button>`;
+          const people = ready && t.white.kind === "human" && t.black.kind === "human";
+          const oppSeat = mineSide ? t[mineSide === "w" ? "black" : "white"] : null;
+          if (t.status === "over" && ready && people && mineSide && t.rematch && t.rematch !== mineSide)
+            actions += `<span class="cr-ask">${esc(oppSeat.name)} wants a rematch</span><button class="go" data-a="rematch">Play again</button><button data-a="norematch">No thanks</button>`;
+          else if (t.status === "over" && ready && people && mineSide && t.rematch === mineSide)
+            actions += `<button data-a="rematch" disabled>Rematch offered</button><button data-a="reset">Clear board</button>`;
+          else if (t.status === "over" && ready) actions += `<button class="go" data-a="rematch">Rematch</button><button data-a="reset">Clear board</button>`;
           else actions += `<button class="go" data-a="start" ${ready ? "" : "disabled"}>Start</button>`;
           actions += tcSel;
           if (t.status === "over") actions += `<button data-a="copypgn">Copy PGN</button>`;
@@ -534,36 +667,55 @@ export default {
           const opp = t[mineSide === "w" ? "black" : "white"];
           if (t.draw && t.draw !== mineSide) actions += `<span class="cr-ask">${esc(opp.name)} offers a draw</span><button class="go" data-a="draw">Accept</button><button data-a="nodraw">No</button>`;
           else if (t.undo && t.undo !== mineSide) actions += `<span class="cr-ask">${esc(opp.name)} asks to take back</span><button class="go" data-a="undo">Allow</button><button data-a="noundo">No</button>`;
+          else if (opp && opp.kind === "human" && !opp.online) {
+            // your opponent left the room: after 30 s you can take the win or call it a draw (or just wait for them)
+            const gone = awayFor(opp);
+            if (gone < CLAIM_AFTER) actions += `<span class="cr-ask">${esc(opp.name)} left the room. You can claim the game in ${Math.ceil(CLAIM_AFTER - gone)} s</span>`;
+            else if (t.moves.length < 2) actions += `<span class="cr-ask">${esc(opp.name)} left</span><button class="go" data-a="claim">End the game</button>`;
+            else actions += `<span class="cr-ask">${esc(opp.name)} left</span><button class="go" data-a="claim">Claim the win</button><button data-a="claimdraw">Call it a draw</button>`;
+            actions += `<button data-a="resign">${t.moves.length < 2 ? "Abort" : "Resign"}</button>`;
+          }
           else {
             actions += `<button data-a="resign">${t.moves.length < 2 ? "Abort" : "Resign"}</button>`;
             if (opp && opp.kind === "human") actions += `<button data-a="draw" ${t.draw === mineSide ? "disabled" : ""}>${t.draw === mineSide ? "Draw offered" : "Offer draw"}</button>`;
             if (!(opp && opp.kind === "bot" && t.tc)) actions += `<button data-a="undo" ${t.undo === mineSide ? "disabled" : ""}>${t.undo === mineSide ? "Asked" : "Take back"}</button>`;
           }
         }
-        const promo = l.promo ? `<div class="cr-promo">Promote to ${["q", "r", "b", "n"].map(p => `<button data-a="promo" data-p="${p}">${PIECE_GLYPH[p]}</button>`).join("")}</div>` : "";
+        const promo = l.promo ? `<div class="cr-promo">Promote to ${["q", "r", "b", "n"].map(p => `<button data-a="promo" data-p="${p}">${PIECE_GLYPH[p]}</button>`).join("")}</div>`
+          : l.pre ? `<div class="cr-pre">Premove ${l.pre.from} → ${l.pre.to}, played the moment it's your turn <button data-a="nopre">Cancel</button></div>` : "";
         const sans = g.sans;
         let list = "";
         const blackFirst = (t.fen0 || START).split(" ")[1] === "b";
         let n = +((t.fen0 || START).split(" ")[5]) || 1;
+        // each move can be clicked to look back at the board after it (the highlighted one is what the board shows)
+        const shown = l.view == null ? sans.length : l.view;
+        const mv = k => k < sans.length ? `<span class="cr-ply ${k === shown - 1 ? (l.view == null ? "last" : "view") : ""}" data-ply="${k + 1}">${sans[k]}</span>` : "<span></span>";
         for (let k = 0; k < sans.length;) {
-          if (k === 0 && blackFirst) { list += `<span class="n">${n}.</span><span>...</span><span>${sans[0]}</span>`; k = 1; n++; continue; }
-          list += `<span class="n">${n}.</span><span class="${k === sans.length - 1 ? "last" : ""}">${sans[k]}</span><span class="${k + 1 === sans.length - 1 ? "last" : ""}">${sans[k + 1] || ""}</span>`;
+          if (k === 0 && blackFirst) { list += `<span class="n">${n}.</span><span>...</span>${mv(0)}`; k = 1; n++; continue; }
+          list += `<span class="n">${n}.</span>${mv(k)}${mv(k + 1)}`;
           k += 2; n++;
         }
+        const opening = openingOf(i);
+        // "after 12... Nf6": the move number counts from the start position (a FEN game can start late, or with Black)
+        const viewNo = p => { const ply = p - 1 + (blackFirst ? 1 : 0), no0 = +((t.fen0 || START).split(" ")[5]) || 1; return `${no0 + Math.floor(ply / 2)}${ply % 2 ? "..." : "."}`; };
+        const viewing = l.view != null ? `<div class="cr-viewing"><span>Looking back: ${l.view ? `after ${viewNo(l.view)} ${esc(sans[l.view - 1] || "")}` : "the start"}</span>
+          <button data-a="vprev" title="Back (←)">◀</button><button data-a="vnext" title="Forward (→)">▶</button><button class="go" data-a="live">Back to the game</button></div>` : "";
         const viewBtns = (seated || view) ? `${seated ? `<button data-a="pview" class="${view && viewMode === "player" ? "on" : ""}">Player view</button><button data-a="tview" class="${view && viewMode === "top" ? "on" : ""}">Top view</button>` : `<button data-a="unwatch">Step back</button>`}`
           : `<button data-a="watch">Watch close up</button>`;
+        const flipBtn = view && !seated ? `<button data-a="flip" title="Watch from the other side">Flip</button>` : "";
         const clockless = html => html.replace(/(data-clock="[wb]">)[^<]*/g, "$1");
         const parts = [
           ["head", `<div class="cr-head"><b>${esc(T.name)}</b><span>${t.tc ? (TCS.find(x => x[0] === t.tc[0] && x[1] === t.tc[1]) || [0, 0, ""])[2] : "No clock"}</span></div>
-            <div class="cr-status">${esc(statusLine(i))}</div>`],
+            <div class="cr-status">${esc(statusLine(i))}</div>${opening ? `<div class="cr-open" title="Opening">${esc(opening)}</div>` : ""}`],
           ["top", seatRow(top)],
           ["mid", `<div class="cr-mid"><div class="cr-evalbar ${analysis && showEval(i) ? "" : "off"}"><div class="cr-evalfill"></div></div>
             <div class="cr-moves">${list || `<em>No moves yet</em>`}</div></div>`],
+          ["viewing", viewing],
           ["bottom", seatRow(bottom)],
           ["promo", promo],
           ["review", reviewPart(t)],
           ["actions", `<div class="cr-row cr-actions">${actions}</div>`],
-          ["small", `<div class="cr-row cr-small">${viewBtns}
+          ["small", `<div class="cr-row cr-small">${viewBtns}${flipBtn}
             ${seated ? `<button data-a="stand">Stand up</button>` : ""}
             <button data-a="analysis" class="${analysis ? "on" : ""}" title="Stockfish's opinion (not while you play)">Eval</button>
             <button data-a="bots">Bots</button></div>`],
@@ -580,8 +732,9 @@ export default {
           } else box.innerHTML = html;
           box.dataset.h = key;
         }
-        const mv = el.querySelector(".cr-moves");
-        if (mv) mv.scrollTop = mv.scrollHeight;
+        const mvs = el.querySelector(".cr-moves");
+        if (mvs && l.view == null) mvs.scrollTop = mvs.scrollHeight;
+        else if (mvs) { const on = mvs.querySelector(".cr-ply.view"); if (on) on.scrollIntoView({ block: "nearest" }); }
         api.renderEval();
         lastKey = String(i);
       };
@@ -606,8 +759,18 @@ export default {
         if (i == null) return;
         const t = N.st.tables[i], ck = clocks(t);
         for (const side of ["w", "b"]) { const c = el.querySelector(`[data-clock="${side}"]`); if (c) { c.textContent = clockText(ck[side]); c.classList.toggle("low", ck[side] != null && ck[side] < 20000); } }
+        // ten seconds left on your own clock: one soft double tap, once a game
+        const l = L[i];
+        if (t.status === "playing" && t.mine && t.tc && !l.lowBeep && ck[t.mine] != null && ck[t.mine] < 10000 && l.game.turn() === t.mine) {
+          l.lowBeep = true; sound("low", tables[i]);
+        }
+        // the "claim the game in N s" countdown when your opponent has left: redraw once a second
+        const opp = t.mine && t.status === "playing" ? t[t.mine === "w" ? "black" : "white"] : null;
+        if (opp && opp.kind === "human" && !opp.online && performance.now() - (api.awayAt || 0) > 1000) { api.awayAt = performance.now(); api.render(); }
       };
       el.addEventListener("click", async e => {
+        const ply = e.target.closest("[data-ply]");
+        if (ply && nearTable() != null) { lookBack(nearTable(), +ply.dataset.ply); return; }
         const b = e.target.closest("button");
         if (!b) return;
         const a = b.dataset.a, i = nearTable(), s = b.dataset.s;
@@ -622,6 +785,14 @@ export default {
         if (a === "clear") return act("clear", { t: i, side: s });
         if (a === "start") { await act("start", { t: i }); if (seated && seated.t === i && !view) playerView(); return; }
         if (a === "rematch") return act("rematch", { t: i });
+        if (a === "norematch") return act("norematch", { t: i });
+        if (a === "claim") return act("claim", { t: i, kind: "win" });
+        if (a === "claimdraw") return act("claim", { t: i, kind: "draw" });
+        if (a === "nopre") { L[i].pre = null; L[i].sel = null; paintHighlights(i); return api.render(); }
+        if (a === "vprev") return lookBack(i, (L[i].view ?? L[i].game.ucis.length) - 1);
+        if (a === "vnext") return lookBack(i, (L[i].view ?? L[i].game.ucis.length) + 1);
+        if (a === "live") return lookBack(i, null);
+        if (a === "flip") { watchSide = watchSide === "w" ? "b" : "w"; return watch(i); }
         if (a === "reset") return act("reset", { t: i });
         if (a === "resign") { if (t.moves.length < 2 || confirmIn(b, "Resign?")) act("resign", { t: i }); return; }
         if (a === "draw") return act("draw", { t: i });
@@ -1096,16 +1267,23 @@ export default {
       row("b", h * 0.25); row("w", h * 0.41);
       c.fillStyle = "#dfe6f2"; c.font = `600 ${54 * u}px Rajdhani, sans-serif`;
       c.fillText(statusLine(i), px, h * 0.54, pw);
-      // last moves
+      // the opening, once the game is in the book
+      const opening = openingOf(i);
+      if (opening) { c.fillStyle = "#c9a45a"; c.font = `500 ${42 * u}px Rajdhani, sans-serif`; c.fillText(opening, px, h * 0.615, pw); }
+      // the last five moves each side, numbered from the start position (a game from a FEN can start on move 30, or with
+      // Black to move)
       c.font = `500 ${48 * u}px Rajdhani, sans-serif`; c.fillStyle = "#9aa6b6";
-      const sans = game.sans, startN = Math.max(0, sans.length - 10 - (sans.length % 2));
-      let y = h * 0.65, line = "";
-      for (let k = startN; k < sans.length; k++) {
-        if (k % 2 === 0) line += `${Math.floor(k / 2) + 1}. `;
-        line += sans[k] + "  ";
-        if (k % 2 === 1 || k === sans.length - 1) { if (k >= sans.length - 10) { c.fillText(line, px, y); y += 58 * u; } line = ""; }
-        if (y > h * 0.95) break;
+      const sans = game.sans, fen0 = t.fen0 || START;
+      const blackFirst = fen0.split(" ")[1] === "b", no0 = +fen0.split(" ")[5] || 1;
+      const lines = [];
+      for (let k = 0; k < sans.length; k++) {
+        const ply = k + (blackFirst ? 1 : 0), no = no0 + Math.floor(ply / 2);
+        if (ply % 2 === 0) lines.push(`${no}. ${sans[k]}`);
+        else if (k === 0) lines.push(`${no}... ${sans[k]}`);
+        else lines[lines.length - 1] += `  ${sans[k]}`;
       }
+      let y = h * (opening ? 0.7 : 0.65);
+      for (const line of lines.slice(-5)) { if (y > h * 0.95) break; c.fillText(line, px, y, pw); y += 58 * u; }
       if (!sans.length && t.status === "idle") { c.fillText("Sit down at a table to play.", px, y, pw); c.fillText("Bots are waiting.", px, y + 58 * u, pw); }
     }
     function drawRecords(c, w, h) {
@@ -1159,22 +1337,39 @@ export default {
       if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return;
       if (document.querySelector(".panel-wrap") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.toLowerCase() === "v" && seated) { e.preventDefault(); viewMode = viewMode === "top" ? "player" : "top"; playerView(); }
+      // at a table: ← → look back through the moves (only your board changes), Esc cancels a premove/selection or
+      // comes back to the live game
+      const i = nearTable();
+      if (i == null || !N.st) return;
+      const l = L[i];
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (!seated && !view) return;                 // walking about: the arrow keys turn the camera
+        e.preventDefault(); e.stopPropagation();
+        lookBack(i, (l.view ?? l.game.ucis.length) + (e.key === "ArrowLeft" ? -1 : 1));
+      }
+      if (e.key === "Escape" && (l.pre || l.sel || l.view != null)) {
+        e.preventDefault(); e.stopPropagation();
+        if (l.view != null) lookBack(i, null);
+        l.pre = null; l.sel = null; l.promo = null;
+        paintHighlights(i); hud.render();
+      }
     };
 
     // ---- Coming and going ---------------------------------------------------------------------------------------------------
     kit.onEnter(() => {
       N.here = true;
       if (!hud.el.isConnected) document.body.appendChild(hud.el);
-      addEventListener("keydown", onKey);
+      addEventListener("keydown", onKey, true);        // capture: the arrows/Esc here mustn't also turn or drop the camera
       if (!EXPORT) connect();
       else if (!N.st) onState({ now: Date.now() / 1000, top: [], me: null, recent: [], people: {},     // three empty tables, set up
         tables: TABLE_DEFS.map(() => ({ n: 0, white: null, black: null, status: "idle", fen0: START, moves: [], tc: null, left: [0, 0], since: null, result: null, reason: null, mine: null })) });
       E.botList().then(list => { N.bots = list; botWall.redraw(); });
+      loadOpenings();
       hud.render();
     });
     kit.onLeave(() => {
       N.here = false;
-      removeEventListener("keydown", onKey);
+      removeEventListener("keydown", onKey, true);
       hud.el.remove();
       endView();
       stopAllEval();
@@ -1343,6 +1538,14 @@ function css() {
 .cr-pg-split{display:flex;flex-wrap:wrap;gap:6px 16px;color:#9aa6b6;font-size:13px}.cr-pg-split b{color:#e8edf5}
 .cr-who{font:600 14px Rajdhani,sans-serif;color:#e8edf5;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 8px}
 .panel h4{color:#ffd27a;font:700 16px Rajdhani,system-ui,sans-serif;margin:12px 0 6px}
+/* Dec 29: opening name, material, clickable moves, looking back, premoves */
+.cr-open{color:#c9a45a;font-size:13px;margin:-4px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr-mat{color:#9aa6b6;font-size:13px;letter-spacing:-1px;white-space:nowrap;flex:none}.cr-mat b{color:#c3ccd8;letter-spacing:0;margin-left:3px}
+.cr-ply{cursor:pointer;border-radius:4px;padding:0 3px}.cr-ply:hover{background:rgba(255,255,255,.08)}
+.cr-moves .view{background:rgba(201,164,90,.28);color:#ffd27a;font-weight:700}
+.cr-viewing{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:4px 0;padding:5px 8px;border-radius:9px;background:rgba(201,164,90,.12);border:1px solid rgba(201,164,90,.3);color:#e7cf98;font-size:13px}
+.cr-viewing span{flex:1;min-width:120px}
+.cr-pre{display:flex;align-items:center;gap:6px;margin-top:6px;color:#c3b6e6;font-size:13px}
 @media (max-width:640px){.cr-rv-main{flex-direction:column}.cr-rv-boardbox{width:100%}.cr-rv-cards{gap:6px}.cr-rv-big{font-size:30px}.cr-pg-tiles{grid-template-columns:1fr 1fr}.cr-rv-moves{max-height:180px}}
 `;
   document.head.appendChild(s);

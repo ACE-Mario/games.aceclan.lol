@@ -10,6 +10,8 @@ everyone can watch every table. A table:
                   and when the side to move started thinking
   result, reason  "1-0" / "0-1" / "1/2-1/2", and why (checkmate, resigned, time, agreed, ...)
   draw, undo      "w"/"b": that side has offered a draw / asked for a takeback (None: nobody has)
+  rematch         "w"/"b": after a game between two people, that side has offered a rematch (the other side's
+                  Rematch starts it). Against a bot, or bot against bot, Rematch starts straight away.
   n, gid          game number at this table (bumped on every new game, so stale moves are refused) and the record id
 
 Bots think in a browser, not here: the person who put the bot in the seat ("by") sends its moves. If they leave the
@@ -28,7 +30,8 @@ Room state: {"tables": [table, table, table], "records": {"players": {pid: {"nam
 
 Page -> server (each with "t" = table index): sit / stand ({side}), bot ({side, bot, name, local}), clear (take a bot
 out), tc ({base, inc}), start ({fen} optional), rematch (colours swap), reset, move ({uci, n, ply}), resign,
-draw / nodraw, undo / noundo; and review ({gid, evals}) for the record book. Chess has nothing to hide: everyone sees
+draw / nodraw, undo / noundo, norematch (turn a rematch offer down), claim ({kind: "win"/"draw"}: your opponent
+left the room mid-game more than CLAIM_AFTER seconds ago); and review ({gid, evals}) for the record book. Chess has nothing to hide: everyone sees
 every table in full.
 """
 import json
@@ -51,7 +54,10 @@ SAVE_DIR = os.environ.get("ACE_CHESS_DIR") or os.path.join(
 TABLES_FILE = os.path.join(SAVE_DIR, "tables.json")
 RECORDS_FILE = os.path.join(SAVE_DIR, "records.json")
 HISTORY = 200                          # games kept in each player's review history
-REASONS = {"checkmate", "stalemate", "repetition", "fifty", "material", "resigned", "time", "agreed", "left", "aborted"}
+REASONS = {"checkmate", "stalemate", "repetition", "fifty", "material", "resigned", "time", "agreed", "left", "leftdraw",
+           "aborted"}
+CLAIM_AFTER = 30                       # seconds a player must be gone before their opponent may claim the game
+ABANDONED_AFTER = 3600                 # a game where every person at the table has been gone this long is aborted
 
 
 def _side(v):
@@ -73,7 +79,7 @@ def new_table():
     """An empty table (see the top of the file)."""
     return {"n": 0, "white": None, "black": None, "status": "idle", "fen0": START, "moves": [], "tc": None,
             "left": [0, 0], "since": None, "result": None, "reason": None, "draw": None, "undo": None,
-            "started": None, "ended": None}
+            "started": None, "ended": None, "rematch": None}
 
 
 class AceChess:
@@ -133,7 +139,10 @@ class AceChess:
         saved = self._read(TABLES_FILE, {}).get("tables")
         if isinstance(saved, list):
             for i, t in enumerate(saved[:TABLES]):
-                if isinstance(t, dict) and set(new_table()) <= set(t):
+                core = {"n", "white", "black", "status", "fen0", "moves", "tc", "left", "since"}
+                if isinstance(t, dict) and core <= set(t):
+                    for k, v in new_table().items():    # tables saved before a key was added get its default
+                        t.setdefault(k, v)
                     if t["status"] == "playing" and t["since"]:
                         t["since"] = time.time()      # the clock doesn't run while the server was off
                     s["tables"][i] = t
@@ -192,6 +201,15 @@ class AceChess:
         if seat["by"] == pid:
             return True
         return not seat.get("local") and not self._online(room, seat["by"]) and room.players.get(pid, {}).get("sids")
+
+    def _away(self, room, pid, now):
+        """Seconds since this person left the room (0 while they're connected)."""
+        p = room.players.get(pid)
+        if not p:
+            return ABANDONED_AFTER                    # forgotten by the room: gone a long time
+        if p.get("sids"):
+            return 0
+        return max(0, now - p.get("left_at", now))
 
     def _charge_clock(self, t, now):
         """Take the thinking time off the side to move (called before the move changes sides)."""
@@ -253,7 +271,7 @@ class AceChess:
         t["n"] += 1
         t["status"] = "playing"
         t["moves"] = []
-        t["result"] = t["reason"] = t["draw"] = t["undo"] = None
+        t["result"] = t["reason"] = t["draw"] = t["undo"] = t["rematch"] = None
         t["started"], t["ended"] = now, None
         t["gid"] = None
         if t["tc"]:
@@ -303,7 +321,14 @@ class AceChess:
                     return "You're playing at another table."
             if mine and mine != c:
                 t[self._key(mine)] = None
+            # Sitting here gets you up from any other table that isn't mid-game, so nobody leaves a ghost in a chair
+            for j, other in enumerate(room.state["tables"]):
+                was = self._seat_of(other, pid)
+                if j != i and was and other["status"] != "playing":
+                    other[self._key(was)] = None
+                    other["rematch"] = None
             t[key] = {"kind": "human", "id": pid, "name": me["name"]}
+            t["rematch"] = None
             if t["status"] == "over":
                 t["status"] = "idle"
             return None
@@ -316,6 +341,7 @@ class AceChess:
                 else:
                     self._finish(room, i, t, "0-1" if mine == "w" else "1-0", "left")
             t[self._key(mine)] = None
+            t["rematch"] = None
             return None
         if action == "bot":
             c = _side(data.get("side"))
@@ -331,6 +357,7 @@ class AceChess:
             if mine == c:
                 return "Stand up first, then put a bot in your chair."
             t[key] = {"kind": "bot", "bot": bot, "name": name, "by": pid, "local": bool(data.get("local"))}
+            t["rematch"] = None
             if t["status"] == "over":
                 t["status"] = "idle"
             return None
@@ -341,6 +368,7 @@ class AceChess:
                 return "Wait for this game to finish."
             if seat and seat["kind"] == "bot":
                 t[self._key(c)] = None
+                t["rematch"] = None
             return None
         if action == "tc":
             if t["status"] == "playing":
@@ -384,6 +412,12 @@ class AceChess:
                 return "Both chairs need a player or a bot."
             if not mine and not (t["white"]["kind"] == "bot" and t["black"]["kind"] == "bot"):
                 return "Only the players at this table can start a rematch."
+            # Two people: Rematch is an offer, and the game only starts when the other player says yes too (so nobody
+            # gets thrown into a timed game they didn't ask for). Against a bot it starts at once.
+            both = t["white"]["kind"] == "human" and t["black"]["kind"] == "human"
+            if both and t.get("rematch") != _other(mine):
+                t["rematch"] = mine
+                return None
             busy = self._busy_elsewhere(room, i, t)
             if busy:
                 return busy
@@ -391,10 +425,15 @@ class AceChess:
             t["fen0"] = START
             self._start(t, now)
             return None
+        if action == "norematch":
+            if t.get("rematch") and mine and t["rematch"] != mine:
+                t["rematch"] = None
+            return None
         if action == "reset":
             if t["status"] == "playing":
                 return "Resign or finish the game first."
             t["status"], t["moves"], t["result"], t["reason"], t["fen0"] = "idle", [], None, None, START
+            t["rematch"] = None
             t["n"] += 1
             return None
         if action == "move":
@@ -481,6 +520,26 @@ class AceChess:
             if len(t["moves"]) < (1 if self._turn(t) != mine else 2):
                 return "There's nothing to take back."       # you haven't moved yet: nothing of yours to take back
             t["undo"] = mine
+            return None
+        if action == "claim":
+            # Your opponent left the room mid-game: after CLAIM_AFTER seconds you may take the win (or call it a draw)
+            # instead of waiting at the board for them forever.
+            if t["status"] != "playing" or not mine:
+                return "You're not playing here."
+            opp = t[self._key(_other(mine))]
+            if not opp or opp["kind"] != "human":
+                return "Bots don't leave."
+            gone = self._away(room, opp["id"], now)
+            if not gone:
+                return f"{opp['name']} is still here."
+            if gone < CLAIM_AFTER:
+                return f"Give {opp['name']} {int(CLAIM_AFTER - gone) + 1} more seconds to come back."
+            if len(t["moves"]) < 2:
+                self._finish(room, i, t, None, "aborted")
+            elif data.get("kind") == "draw":
+                self._finish(room, i, t, "1/2-1/2", "leftdraw")
+            else:
+                self._finish(room, i, t, "1-0" if mine == "w" else "0-1", "left")
             return None
         if action == "noundo":
             if t["undo"] and mine and t["undo"] != mine:
@@ -575,6 +634,15 @@ class AceChess:
                 t["left"][k] = 0
                 self._flag(room, i, t, c)
                 changed = True
+        for i, t in enumerate(room.state["tables"]):
+            # A game where every person at the table has been gone an hour is aborted, so it doesn't hold the table
+            # (or keep its players from starting a game anywhere else) for ever. Bot-only games are left alone.
+            if t["status"] != "playing":
+                continue
+            humans = [seat["id"] for seat in (t["white"], t["black"]) if seat and seat["kind"] == "human"]
+            if humans and all(self._away(room, q, now) >= ABANDONED_AFTER for q in humans):
+                self._finish(room, i, t, None, "aborted")
+                changed = True
         if now > self._prune_at:                       # forget people who left long ago, so the room never fills up
             self._prune_at = now + 60
             seated = {seat["id"] for t in room.state["tables"] for seat in (t["white"], t["black"])
@@ -606,6 +674,8 @@ class AceChess:
                     seat = dict(seat)
                     who = seat["id"] if seat["kind"] == "human" else seat["by"]
                     seat["online"] = self._online(room, who)
+                    if seat["kind"] == "human" and not seat["online"]:
+                        seat["away"] = int(self._away(room, who, now))   # seconds gone (the claim button waits for 30)
                     v[key] = seat
             tables.append(v)
         recs = s["records"]
