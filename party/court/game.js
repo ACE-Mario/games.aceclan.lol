@@ -755,7 +755,9 @@ export function mount({ root, api }) {
       html += `<div class="kc-acts"><span class="kc-note">You're in the gallery. Hold up a sign if you've got something to say.</span>${signBtn}</div>`;
     }
     hud.bottom.innerHTML = html;
-    hud.bottom.className = "kc-bottom" + (html ? "" : " empty");
+    // a row with nothing in it (a lawyer while the jury is out) would leave an empty pill at the bottom of the screen
+    for (const row of hud.bottom.querySelectorAll(".kc-acts")) if (!row.children.length && !row.textContent.trim()) row.remove();
+    hud.bottom.className = "kc-bottom" + (hud.bottom.children.length ? "" : " empty");
   }
   const SIGN_PHASES = ["opening", "turn", "closing", "objection", "twist", "deliberate", "verdict"];
   const canSign = () => SIGN_PHASES.includes(st.phase) && (role() === "jury" || (role() === "witness" && st.stand !== mySeat()) || (mySeat() == null && !st.spectatingBot));
