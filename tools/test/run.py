@@ -91,6 +91,7 @@ TESTS = [
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),
          "Critical Mass: bot runs reach Meltdown in 15-50 min, no long waits, clean venting pays"),
+    Test("satisfactory-recipes", {"quick"}, node("tools/satisfactory/test_recipe.js"), "factory planner solver on plans with known answers"),
 
     # ---- server bots: the real game rules with fake players, no browser ----
     Test("preflight", {"pr"}, py("server/playtest/preflight.py", "--worktree"),

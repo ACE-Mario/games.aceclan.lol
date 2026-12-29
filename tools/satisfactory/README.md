@@ -8,3 +8,6 @@
   written with that library for testing (made-up layouts).
 - `shared/vendor/satisfactory-file-parser.min.js`: esbuild bundle of @etothepii/satisfactory-file-parser 4.1.2 exposing
   `window.AceSFP.parseBlueprint(name, sbpArrayBuffer, cfgArrayBuffer)`.
+- `recipe_gamedata.py <SatisfactoryTools data1.0.json> <out>`: builds `satisfactory/recipe/data.json` for the factory
+  planner (items, machine recipes with an alternate flag, machine power and build cost, rough map-wide resource amounts).
+- `test_recipe.js`: `node tools/satisfactory/test_recipe.js` checks the planner's solver on plans with known answers.

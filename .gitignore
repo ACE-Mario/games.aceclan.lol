@@ -4,3 +4,6 @@ server/saved/
 server/discord.env
 tools/test/node_modules/
 test-logs/
+
+# real Satisfactory icons exported on the owner's PC (Coffee Stain art): never commit
+satisfactory/recipe/icons/
