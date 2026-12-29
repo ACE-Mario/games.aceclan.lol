@@ -99,6 +99,8 @@ TESTS = [
          "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
 
     # ---- browser tests on the throwaway server ----
+    Test("satisfactory-area", {"pr"}, node("tools/satisfactory/test_admin_area.js"),
+         "Satisfactory admin: draw a box, preview, keep a type, delete, undo (mock mod API)", needs="browser"),
     Test("signals-room", {"pr"}, node("party/senseless/signals/test_room.cjs"),
          "three Senseless roles side by side: each cue reaches exactly who it should", needs="browser"),
     Test("daily-browsers", {"pr"}, node("server/playtest/daily_browsers.js"),

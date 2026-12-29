@@ -11,6 +11,7 @@
 //                             -> {ok, player, item, toInventory, toCrate} or for "*" {ok, item, results:[{player, ok, toInventory, toCrate, error}]}
 //   POST /api/admin/teleport  {player | "*", x, y[, z]} or {player | "*", to: name} -> {ok, msg | error}
 //   GET  /api/admin/log       -> {ok, log:[{at, action, player, item, count, result}]}   (newest first, last 100)
+//   /api/admin/area/*         -> 1.7.1: take down a build by drawing a box (area.js has the details)
 // A refused key is a 401 {ok:false, error}. There is no lockout: a wrong key just says so.
 //
 // Kept in this browser only (localStorage): the key ("aceAdminKey", same name as the 1.3 page so nobody signs in
@@ -83,7 +84,11 @@
     mapSetup();
     await Promise.all([loadPlayers(), loadItems(), loadLog()]);
     drawBasket(); drawKits(); drawSpots();
+    // Plug-ins (area.js: take down a build) get the same helpers, so they talk to the server the same way.
+    (window.AceAdminPlugins || []).forEach((start) => { try { start(ctx); } catch (e) { console.error(e); } });
   }
+  // What plug-ins can use. players() is a function because the list is replaced on every refresh.
+  const ctx = { api, toast, esc, num, ASSETS, API, players: () => players, loadLog, onPlayers: [] };
 
   // ---------------- pioneers ----------------
   async function loadPlayers() {
@@ -91,6 +96,7 @@
     const on = players.filter((p) => p.online);
     if (who !== "*" && !on.some((p) => p.name === who)) who = on.length === 1 ? on[0].name : on[0]?.name || "";   // only one online: they're picked
     drawPlayers(); drawMapPlayers(); drawSpots(); updateButtons();
+    ctx.onPlayers.forEach((f) => f(players));
   }
   function drawPlayers() {
     const on = players.filter((p) => p.online), off = players.filter((p) => !p.online);
@@ -255,7 +261,9 @@
     const person = (n) => (n === "*" ? "everyone online" : n);
     $("log").innerHTML = log.length ? log.map((l) => `<div class="lline">
         <span class="when">${new Date(l.at * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
-        <span>${esc(l.action === "give" ? `Gave ${l.count ?? ""} × ${itemName(l.item)} to ${person(l.player)}` : l.action === "teleport" ? `Teleported ${person(l.player)}${l.item ? " to " + l.item : ""}` : `${l.action} ${person(l.player || "")}`)}</span>
+        <span>${esc(l.action === "give" ? `Gave ${l.count ?? ""} × ${itemName(l.item)} to ${person(l.player)}` : l.action === "teleport" ? `Teleported ${person(l.player)}${l.item ? " to " + l.item : ""}`
+          : l.action === "areadelete" ? `Took down ${num(l.count)} buildings (${l.item}), refund: ${l.player === "area" ? "crates there" : l.player === "none" ? "none" : l.player}`
+          : l.action === "areaundo" ? `Undid an area delete: loaded ${l.item}` : `${l.action} ${person(l.player || "")}`)}</span>
         <span class="res ${/fail|error|not|no /i.test(l.result || "") ? "bad" : ""}">${esc(l.result || "")}</span></div>`).join("")
       : `<div class="note">Nothing yet. Gives and teleports show here (needs ACE Stats 1.4 on the server).</div>`;
   }

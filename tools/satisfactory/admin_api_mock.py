@@ -1,0 +1,187 @@
+"""Stand-in for the ACE Stats mod's admin API, for testing satisfactory/admin/ (including "Take down a build")
+without the game server.
+
+    python tools/satisfactory/admin_api_mock.py [--port 5078] [--old]
+
+Serves the repo at http://localhost:5078 (open /satisfactory/admin/, key: testkey-testkey-1) plus:
+  /api/admin/check|players|items|log, give + teleport (they just say ok),
+  /api/admin/area/preview|delete|history|undo (same shapes as AceStatsArea.cpp in the mod),
+  /api/satisfactory/world (a made-up base: a 10 x 10 foundation grid, machines, belts, a pole and wires).
+--old answers the area routes like a pre-1.7.1 mod (404 "Unknown admin route"), to test the "needs the update" note.
+Deleting really removes the fake buildings, and undo puts them back, so the page can be tested end to end.
+"""
+import copy, json, math, os, sys, time
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+PORT = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 5078
+OLD = "--old" in sys.argv
+KEY = "testkey-testkey-1"
+
+# ---- a made-up base round (0, 0): class path -> (name, kind, refund per building)
+T = {
+    "/Game/Foundation8x4.Build_Foundation_8x4_01_C": ("Foundation 8m x 4m", "structure", {"Concrete": 6, "Iron Plate": 3}),
+    "/Game/Smelter.Build_SmelterMk1_C": ("Smelter", "machine", {"Iron Rod": 5, "Wire": 8}),
+    "/Game/Constructor.Build_ConstructorMk1_C": ("Constructor", "machine", {"Reinforced Iron Plate": 2, "Cable": 8}),
+    "/Game/Belt1.Build_ConveyorBeltMk1_C": ("Conveyor Belt Mk.1", "logistics", {"Iron Plate": 1}),
+    "/Game/Pole.Build_PowerPoleMk1_C": ("Power Pole Mk.1", "power", {"Wire": 3, "Iron Rod": 1, "Concrete": 1}),
+    "/Game/Wire.Build_PowerLine_C": ("Power Line", "power", {"Cable": 1}),
+}
+STAYS = ("Space Elevator",)   # can't be dismantled, like the real one
+
+
+def make_base():
+    b = []
+    for i in range(10):
+        for j in range(10):
+            b.append({"cls": "/Game/Foundation8x4.Build_Foundation_8x4_01_C", "x": i * 800, "y": j * 800, "z": 0})
+    for i in range(4):
+        b.append({"cls": "/Game/Smelter.Build_SmelterMk1_C", "x": 1200 + i * 1000, "y": 2000, "z": 100})
+        b.append({"cls": "/Game/Constructor.Build_ConstructorMk1_C", "x": 1200 + i * 1000, "y": 4500, "z": 100})
+        b.append({"cls": "/Game/Belt1.Build_ConveyorBeltMk1_C", "x": 1200 + i * 1000, "y": 3250, "z": 150})
+    b.append({"cls": "/Game/Pole.Build_PowerPoleMk1_C", "x": 6000, "y": 6000, "z": 100})
+    b.append({"cls": "/Game/Wire.Build_PowerLine_C", "x": 7000, "y": 6500, "z": 600})
+    b.append({"cls": "SpaceElevator", "name": "Space Elevator", "x": 3000, "y": 6500, "z": 100})
+    return b
+
+
+base = make_base()
+history, saves, log = [], {}, []
+
+
+def inside(b, a):
+    if not (a["x1"] <= b["x"] <= a["x2"] and a["y1"] <= b["y"] <= a["y2"]):
+        return False
+    return a.get("zMin", -1e9) <= b["z"] <= a.get("zMax", 1e9)
+
+
+def find(a):
+    skip = set(a.get("skip") or [])
+    take, cannot = [], {}
+    for b in base:
+        if not inside(b, a) or b["cls"] in skip:
+            continue
+        if b["cls"] not in T:
+            cannot[b.get("name", b["cls"])] = cannot.get(b.get("name", b["cls"]), 0) + 1
+        else:
+            take.append(b)
+    return take, cannot
+
+
+def refund(take):
+    items = {}
+    for b in take:
+        for k, v in T[b["cls"]][2].items():
+            items[k] = items.get(k, 0) + v
+    return [{"name": k, "amount": v} for k, v in sorted(items.items(), key=lambda kv: -kv[1])]
+
+
+def preview(a):
+    take, cannot = find(a)
+    keys = list(dict.fromkeys(b["cls"] for b in take))
+    return {"ok": True, "area": a, "total": len(take), "cut": False, "max": 20000,
+            "types": [{"key": k, "name": T[k][0], "kind": T[k][1], "count": sum(1 for b in take if b["cls"] == k)} for k in keys],
+            "cannot": [{"name": k, "count": v} for k, v in cannot.items()], "refund": refund(take),
+            "points": [[b["x"], b["y"], keys.index(b["cls"])] for b in take], "pointsCut": False,
+            "players": ["Mario"] if inside({"x": 400, "y": 400, "z": 0}, a) else []}
+
+
+def world():
+    out = []
+    for i, b in enumerate(base):
+        big = b["cls"] in T and T[b["cls"]][1] == "machine"
+        out.append({"id": i, "cls": b["cls"].split(".")[-1], "x": b["x"], "y": b["y"], "z": b["z"], "w": 1000 if big else 800, "l": 800 if big else 400, "h": 100, "yaw": 0, "sw": 0})
+    return {"v": len(base), "at": time.time(), "colors": [["#5a5f6a", "#33363d"]], "buildings": out, "belts": [], "pipes": [], "rails": []}
+
+
+class H(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def send_json(self, obj, status=200):
+        data = json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            return json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return {}
+
+    def admin(self, method):
+        global base
+        p = self.path.split("?")[0].rstrip("/")
+        if (self.headers.get("X-Ace-Key") or "").strip() != KEY:
+            return self.send_json({"ok": False, "error": "Wrong admin key"}, 401)
+        if p == "/api/admin/check":
+            return self.send_json({"ok": True})
+        if p == "/api/admin/players":
+            return self.send_json({"ok": True, "players": [{"name": "Mario", "online": True, "x": 400, "y": 400, "z": 0}, {"name": "Luigi", "online": False}]})
+        if p == "/api/admin/items":
+            return self.send_json({"ok": True, "items": [{"name": "Iron Plate", "path": "/Game/Desc_IronPlate.Desc_IronPlate_C"}]})
+        if p == "/api/admin/log":
+            return self.send_json({"ok": True, "log": log[::-1]})
+        if p in ("/api/admin/give", "/api/admin/teleport"):
+            return self.send_json({"ok": True, "msg": "ok"})
+        if p.startswith("/api/admin/area"):
+            if OLD:
+                return self.send_json({"ok": False, "error": "Unknown admin route"}, 404)
+            if p == "/api/admin/area/history":
+                return self.send_json({"ok": True, "list": history[::-1]})
+            b = self.body()
+            if p == "/api/admin/area/undo":
+                h = next((h for h in history if h["save"] == b.get("save")), None)
+                if not h:
+                    return self.send_json({"ok": False, "error": "That isn't one of the area delete safety saves"}, 400)
+                now = "BeforeUndo_%d" % time.time()
+                saves[now] = copy.deepcopy(base)
+                base = copy.deepcopy(saves[h["save"]])
+                h["undone"] = True
+                log.append({"at": time.time(), "action": "areaundo", "player": "", "item": h["save"], "count": 0, "result": "loading"})
+                return self.send_json({"ok": True, "save": h["save"], "nowSave": now, "msg": "Loading"})
+            if not all(k in b for k in ("x1", "y1", "x2", "y2")):
+                return self.send_json({"ok": False, "error": "Send the box"}, 400)
+            a = {**b, "x1": min(b["x1"], b["x2"]), "x2": max(b["x1"], b["x2"]), "y1": min(b["y1"], b["y2"]), "y2": max(b["y1"], b["y2"])}
+            if p == "/api/admin/area/preview":
+                return self.send_json(preview(a))
+            if p == "/api/admin/area/delete":
+                take, _ = find(a)
+                if len(take) != b.get("expect"):
+                    return self.send_json({"ok": False, "error": "The area changed since the preview (%s then, %d now). Look again before deleting." % (b.get("expect"), len(take))})
+                save = "BeforeAreaDelete_%d" % (time.time() * 1000)
+                saves[save] = copy.deepcopy(base)
+                ref = refund(take) if b.get("refundTo") != "none" else []
+                base = [x for x in base if x not in take]
+                history.append({"at": time.time(), "save": save, "removed": len(take), "refundTo": b.get("refundTo"), "area": a, "undone": False})
+                log.append({"at": time.time(), "action": "areadelete", "player": b.get("refundTo"), "item": "box", "count": len(take), "result": "ok, undo save " + save})
+                total = sum(r["amount"] for r in ref)
+                to_inv = min(total, 200) if b.get("refundTo") not in ("area", "none") else 0
+                return self.send_json({"ok": True, "removed": len(take), "save": save, "refundTo": b.get("refundTo"), "refund": ref,
+                                       "toInventory": to_inv, "toCrates": total - to_inv, "crates": math.ceil((total - to_inv) / 1500) if total - to_inv else 0})
+        return self.send_json({"ok": False, "error": "Unknown admin route"}, 404)
+
+    def do_GET(self):
+        if self.path.startswith("/api/admin"):
+            return self.admin("GET")
+        if self.path.startswith("/api/satisfactory/world"):
+            return self.send_json(world())
+        return super().do_GET()
+
+    def do_POST(self):
+        if self.path.startswith("/api/admin"):
+            return self.admin("POST")
+        self.send_json({"ok": False}, 404)
+
+
+if __name__ == "__main__":
+    print("admin mock on http://localhost:%d/satisfactory/admin/  key %s%s" % (PORT, KEY, "  (old mod: no area routes)" if OLD else ""))
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

@@ -74,7 +74,49 @@
       </section>
     </div>
 
-    <!-- 5. What happened: the server's admin log (gives and teleports, kept across restarts) -->
+    <!-- 5. Take down a build: draw a box on the map, see what's in it, delete it all (area.js, ACE Stats 1.7.1) -->
+    <section class="card" id="area">
+      <div class="head"><h2>Take down a build</h2><span class="note" id="areaver"></span></div>
+      <p class="note">Press <b>Draw a box</b>, then drag over the build on the map. You'll see everything inside before anything goes.
+        The server saves the world first, so a delete can be undone.</p>
+      <div class="row gap tools">
+        <button id="adraw" class="go">Draw a box</button>
+        <button id="aclear" class="ghost" disabled>Clear box</button>
+        <label class="check"><input type="checkbox" id="aedges" checked> Belts, pipes and power lines that cross the edge go too</label>
+        <label class="check"><input type="checkbox" id="aheight"> Only between
+          <input type="number" id="azmin" class="hnum" placeholder="low" disabled> and <input type="number" id="azmax" class="hnum" placeholder="high" disabled> m high</label>
+      </div>
+      <div id="amap" class="amap"></div>
+      <div id="apreview" class="apreview" hidden>
+        <div id="asummary" class="asummary"></div>
+        <div class="agrid">
+          <div>
+            <div class="head sub"><h3>In the box</h3><span class="note">Untick anything to leave it standing</span></div>
+            <div id="atypes" class="atypes"></div>
+          </div>
+          <div>
+            <div class="head sub"><h3>You get back</h3><span class="note">Build cost plus what's inside</span></div>
+            <div id="arefund" class="arefund"></div>
+          </div>
+        </div>
+        <div class="row gap">
+          <label class="check">Give it back to
+            <select id="arefundto"></select></label>
+        </div>
+        <div class="row gap">
+          <button id="adelete" class="danger" disabled>Delete</button>
+          <span id="aconfirm" class="aconfirm" hidden>
+            <b id="aconfirmtext"></b>
+            <button id="ayes" class="danger">Yes, delete it</button>
+            <button id="ano" class="ghost">Cancel</button>
+          </span>
+        </div>
+      </div>
+      <div class="head sub"><h3>Undo</h3><span class="note">Loads the save made just before a delete</span></div>
+      <div id="ahistory" class="ahistory"></div>
+    </section>
+
+    <!-- 6. What happened: the server's admin log (gives and teleports, kept across restarts) -->
     <section class="card">
       <div class="head"><h2>Admin log</h2><span class="note">Last 100 actions</span></div>
       <div id="log" class="log"></div>
@@ -83,6 +125,7 @@
   <div id="toast" class="toast" hidden></div>
 </main>
 <script src="/shared/vendor/leaflet.js"></script>
+<script src="area.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>
