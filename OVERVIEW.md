@@ -233,7 +233,14 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   Loot Box / Patch Notes cards): houses + hotels (bank supply 32/12), Jail, auctions, trades any time, mortgages,
   bots that buy/build/trade; build/sell/mortgage any time (`can_manage`), 10% interest on mortgaged places taken over,
   bank auctions a player broke to the bank (`_bank_sale`), net worth chart at game end (`history`); optional 3D
-  (`../table3d/landlord.js`). Never use Monopoly's name, board or card text. `landlord.py`
+  (`../table3d/landlord.js`). Dec 29: optional Rush die (option `dice`: numbers add steps, Rush dashes on to the next
+  unowned place after the landing is sorted via `_turn_tail`/`_rush`, Shortcut = pick one die, triples = warp anywhere),
+  per-square landings/rent (`landed`/`earned`: deed line, heat map (H), Best buy/Busiest square at the end), next-roll
+  odds on the board for whoever's rolling, set-finished cheer (`set_last`), Build on the whole set (`build_set`),
+  Raise it for me (`raise`), trade builder summary, bots name a price when they turn a person's trade down
+  (`_bot_counter`) and buy towards sets once the board is sold (`_bot_price`/`_bot_gather`), keys (Space/B/A/T/H/Esc),
+  End my turn for me (localStorage `ace-landlord-autoend`). Never use Monopoly's name, board or card text.
+  `landlord.py`; tests `server/playtest/landlord_rules.py` (quick) + `landlord_browsers.js`
 
 **together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
 - `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`

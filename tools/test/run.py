@@ -91,6 +91,8 @@ TESTS = [
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),
          "Critical Mass: bot runs reach Meltdown in 15-50 min, no long waits, clean venting pays"),
+    Test("landlord-rules", {"quick"}, py("server/playtest/landlord_rules.py"),
+         "ACE Landlord: Rush die, set cheers, build/raise helpers, bot trade hints, all-bot games end"),
     Test("satisfactory-recipes", {"quick"}, node("tools/satisfactory/test_recipe.js"), "factory planner solver on plans with known answers"),
 
     # ---- server bots: the real game rules with fake players, no browser ----
@@ -112,6 +114,9 @@ TESTS = [
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
+    Test("landlord-browsers", {"pr"}, node("server/playtest/landlord_browsers.js", "120"),
+         "ACE Landlord: 2 browsers + 2 bots play with the Rush die (odds, trade summary, heat map, keys)",
+         needs="server", timeout=300),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
