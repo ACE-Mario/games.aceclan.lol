@@ -15,7 +15,7 @@ Casino.register("baccarat", {
           <button class="bc-spot pair p" data-k="ppair" type="button"><b>Player pair</b><small>11 to 1</small></button>
           <button class="bc-spot main p" data-k="player" type="button"><b>Player</b><small>1 to 1</small></button>
           <button class="bc-spot tie" data-k="tie" type="button"><b>Tie</b><small>8 to 1</small></button>
-          <button class="bc-spot main b" data-k="banker" type="button"><b>Banker</b><small>0.95 to 1</small></button>
+          <button class="bc-spot main b" data-k="banker" type="button"><b>Banker</b><small>0.95 to 1</small><i class="carry" hidden></i></button>
           <button class="bc-spot pair b" data-k="bpair" type="button"><b>Banker pair</b><small>11 to 1</small></button>
           <div class="layer"></div>
         </div>
@@ -118,6 +118,11 @@ Casino.register("baccarat", {
         (o.winner === b.dataset.k || (b.dataset.k === "ppair" && o.ppair) || (b.dataset.k === "bpair" && o.bpair))));
       drawRoads(s.history);
       Casino.drawBets(layer, s, ctx, place);
+      // Dec 29: the 5% commission's leftover cents (server keeps them for you, paid with your next Banker win)
+      const carry = bets.querySelector(".carry");
+      carry.hidden = !s.carry;
+      carry.textContent = s.carry ? `+${s.carry}¢ owed to you` : "";
+      carry.title = "Banker wins pay 95 cents on the dollar. Whole dollars only, so the leftover cents are kept for you and added to your next Banker win.";
     }
     return { render, leave: () => { timers.forEach(clearTimeout); window.removeEventListener("resize", onResize); } };
   },

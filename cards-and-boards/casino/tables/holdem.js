@@ -74,7 +74,9 @@ Casino.register("holdem", {
         <button class="btn ghost" data-a="add_bot" type="button" title="A house bot with its own chips (not anyone's wallet)">Add bot</button>
         <button class="btn ghost" data-a="remove_bots" type="button">Bots leave</button>
       </div>
-      <p class="hint"></p>`;
+      <p class="hint"></p>
+      <p class="odds-line" hidden></p>
+      <div class="group"><button class="btn ghost odds-btn" type="button" aria-pressed="false" title="Odds (just for you): names your best hand, your chance of winning against everyone still in, and when you face a bet, what share of the pot the call costs. Keys: F fold, C check / call, R raise box">Odds</button></div>`;
     const t = ctx.timer(root.dock.querySelector(".tmr"));
     const $d = a => root.dock.querySelector(`[data-a="${a}"]`);
     const rs = root.dock.querySelector(".rs"), rn = root.dock.querySelector(".rn");
@@ -92,6 +94,46 @@ Casino.register("holdem", {
       const to = Number(rn.value);
       ctx.send(to >= last.act.maxTo ? "allin" : "raise", { to }).then(ok => ok && ctx.FX.sound("chip"));
     };
+    // ---- Odds (Dec 29): the same switch as Poker Night, for you only (holdem-odds.js does the maths)
+    const Odds = window.AceHoldemOdds;
+    const oddsBtn = root.dock.querySelector(".odds-btn"), oddsLine = root.dock.querySelector(".odds-line");
+    let oddsOn = AceLive.store.get("casino-holdem-odds") === "1";
+    oddsBtn.onclick = () => { oddsOn = !oddsOn; AceLive.store.set("casino-holdem-odds", oddsOn ? "1" : "0"); if (last) render(last, null); };
+    function drawOdds(s) {
+      const me = s.mySeat, mine = me != null ? s.seats[me] : null;
+      oddsBtn.hidden = !Odds || !mine;
+      oddsBtn.classList.toggle("on", oddsOn);
+      oddsBtn.setAttribute("aria-pressed", String(oddsOn));
+      const real = mine && mine.cards && mine.cards.length === 2 && !mine.cards.includes("??");
+      const opps = s.seats.filter((p, i) => p && i !== me && p.inhand && !p.folded).length;
+      const show = Odds && oddsOn && real && !mine.folded && s.phase === "betting" && opps > 0;
+      oddsLine.hidden = !show;
+      if (!show) return;
+      const eq = Odds.equity(mine.cards, s.board || [], opps), pct = Math.round(eq * 100);
+      let txt = `${Odds.handName(mine.cards, s.board || [])} · ${pct}% to win against ${opps}`;
+      oddsLine.className = "odds-line";
+      const y = s.act || {};
+      if (s.turn === me && y.callAmount && !y.canCheck) {
+        const need = Math.round(y.callAmount / (s.pot + y.callAmount) * 100);
+        txt += ` · calling ${ctx.money(y.callAmount)} needs ${need}%`;
+        oddsLine.classList.add(pct >= need ? "good" : "bad");
+      }
+      oddsLine.textContent = txt;
+    }
+
+    // ---- Keys (Dec 29): F fold, C check or call, R jumps to the raise box (Enter there raises)
+    function onKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target === rn && e.key === "Enter") { e.preventDefault(); $d("raise").click(); return; }
+      if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      const pick = k === "f" ? $d("fold") : k === "c" ? (!$d("check").hidden ? $d("check") : $d("call")) : k === "r" ? rn : null;
+      if (!pick || pick.disabled || pick.hidden || pick.closest("[hidden]")) return;
+      e.preventDefault();
+      if (pick === rn) { rn.focus(); rn.select(); } else pick.click();
+    }
+    document.addEventListener("keydown", onKey);
+
     $d("show").onclick = () => ctx.send("show");
     $d("topup").onclick = () => buyIn(last.mySeat, true);
     $d("sitout").onclick = () => ctx.send("sitout", { out: !last.seats[last.mySeat].out });
@@ -195,7 +237,8 @@ Casino.register("holdem", {
         const hand = res.pots.find(p => p.winners.includes(me))?.hand;
         ctx.pop("+" + ctx.money(won), hand || "You take it down", won >= 1000 ? "big" : true);
       } else if (res) resultFor = s.hand;
+      drawOdds(s);
     }
-    return { render, leave: () => last && last.mySeat != null && ctx.send("leave") };
+    return { render, leave: () => { document.removeEventListener("keydown", onKey); if (last && last.mySeat != null) ctx.send("leave"); } };
   },
 });

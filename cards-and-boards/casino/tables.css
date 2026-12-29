@@ -359,3 +359,24 @@
 .mine-games td { padding: 3px 4px; border-top: 1px solid rgba(255, 255, 255, .06); } .mine-games td:not(:first-child), .mine-games th:not(:first-child) { text-align: right; }
 .mine-games .up { color: #6ff0a6; } .mine-games .down { color: #ff9a9e; }
 .mine-top b.up { color: #6ff0a6; } .mine-top b.down { color: #ff9a9e; }
+
+/* ---- Dec 29 deep pass ----------------------------------------------------------------------------------------- */
+/* Saved layouts (round.js): three small slots after the bet buttons; a saved one shows its total in gold */
+.layouts { gap: 6px; align-items: center; }
+.layouts small { font: 700 .66rem var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.layouts .slot { min-width: 54px; padding: 6px 10px; font: 700 .95rem var(--display); }
+.dock .layouts .slot.saved { color: var(--gold); border-color: rgba(240, 197, 96, .55); }
+.layouts .slot:not(.saved) { opacity: .7; }
+/* Coach (blackjack) and Odds (hold'em) switches: lit gold when on */
+.dock .btn.coach-btn.on, .dock .btn.odds-btn.on { color: #2a1503; background: linear-gradient(180deg, #ffe08a, #b8862b); border-color: #ffe08a; }
+/* The book move's button: a gold ring that breathes, and a small BOOK tag */
+.dock .btn.book { position: relative; box-shadow: 0 0 0 3px #ffe08a, 0 0 18px 4px rgba(255, 224, 138, .55); animation: bookPulse 1.4s ease-in-out infinite; }
+.dock .btn.book::after { content: "BOOK"; position: absolute; top: -9px; right: -6px; padding: 1px 5px; border-radius: 6px; background: #ffe08a; color: #2a1503; font: 800 .55rem var(--display); letter-spacing: .12em; }
+@keyframes bookPulse { 50% { box-shadow: 0 0 0 3px #ffe08a, 0 0 26px 8px rgba(255, 224, 138, .35); } }
+@media (prefers-reduced-motion: reduce) { .dock .btn.book { animation: none; } }
+.coach-score { font: 700 .85rem var(--display); letter-spacing: .06em; color: var(--gold); white-space: nowrap; }
+/* Hold'em odds line under the hint: green when the call pays in the long run, red when it doesn't */
+.odds-line { flex-basis: 100%; margin: 0; text-align: center; font: 600 .92rem/1.3 var(--body, inherit); color: #dfe7f1; }
+.odds-line.good { color: #69db7c; } .odds-line.bad { color: #ff8787; }
+/* Baccarat: the commission's leftover cents kept for you, under Banker's price */
+.bc-spot .carry { display: block; margin-top: 4px; font: 600 .72rem var(--display); font-style: normal; letter-spacing: .06em; color: #ffe08a; }
