@@ -5,13 +5,13 @@ import * as THREE from "../shared/vendor/three-ace.min.js";
 import { Avatar, cleanLook, randomLook, HATS, FACES, BODY_COLORS, ACCENT_COLORS, SKIN_COLORS, EMOTES, STYLES as CHARACTERS, preloadStyle } from "./avatar.js?v=20261227rf";
 import { makeKit, canvasSharp, CANVAS_SHARP } from "./kit.js?v=20261224hq";
 import { dressLook } from "./look.js?v=20261211sq";
-import { Voice } from "./voice.js?v=20261206a";
+import { Voice } from "./voice.js?v=20261229vc";
 import { makeGfx, TIERS, ORDER as TIER_ORDER } from "./gfx.js?v=20261223ss2";
-import { makeAudio } from "./audio.js?v=20261208snd";
+import { makeAudio } from "./audio.js?v=20261229vc";
 import { makeBaker, makeLightPool, setBakeScale } from "./bake.js?v=20261223k";
 import { STYLES as MOVES, STYLE_IDS as MOVE_IDS, stepMove } from "./move.js?v=20261227rf";
 
-const V = "20261227pf";
+const V = "20261229vc";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DC = window.AceDiscord || null;
@@ -43,7 +43,10 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 // ---- Settings (kept per browser) ----------------------------------------------------------------------------------------
 const SETTINGS_KEY = "ace-hangout-settings";
 const settings = (() => {
-  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false, fps: "60" };
+  const d = { move: "roblox", gfx: mobile ? "low" : "medium", music: 0.35, sfx: 0.8, sens: 1, fov: 78, invert: false, players: "show", hidden: [], fly: false, noclip: false, fps: "60",
+    // voice (Dec 29): all-voices volume, push-to-talk, chosen mic, Chrome echo fix, lower the film while people talk,
+    // and per-person volumes {playerId: 0..2} (0 = muted by you)
+    voiceVol: 1, ptt: false, mic: "", echoFix: true, duck: true, voicePeople: {} };
   try { return { ...d, ...JSON.parse(Live.store.get(SETTINGS_KEY) || "{}") }; } catch { return d; }
 })();
 if (!MOVES[settings.move]) settings.move = "roblox";
@@ -51,6 +54,7 @@ if (!TIERS[settings.gfx]) settings.gfx = "medium";
 const saveSettings = () => Live.store.set(SETTINGS_KEY, JSON.stringify(settings));
 const style = () => MOVES[settings.move];
 if (!Array.isArray(settings.hidden)) settings.hidden = [];
+if (!settings.voicePeople || typeof settings.voicePeople !== "object") settings.voicePeople = {};
 /** Players whose bodies you've hidden (everyone, or one at a time from the players list): their name tags stay. */
 const bodyHidden = id => settings.players === "hide" || settings.hidden.includes(String(id));
 
@@ -355,7 +359,7 @@ addEventListener("keydown", e => {
     return;
   }
   if (typing()) {
-    if (e.key === "Escape") { document.activeElement.blur(); $("chatBox").hidden = true; }
+    if (e.key === "Escape") { document.activeElement.blur(); closeChat(); }
     return;
   }
   if (e.key === "Escape" && !$("help").hidden) { $("helpClose").click(); return; }
@@ -960,8 +964,10 @@ function onState(s) {
   for (const [id, o] of S.people) if (!ids.has(id)) { scene.remove(o.avatar.group); gfx.unhide(o.avatar.group); o.avatar.dispose(); S.people.delete(id); voice?.drop(id); }
   if (voice?.on) voice.sync([...S.people.values()].filter(o => o.online && o.voice).map(o => o.id));
   // chat lines
+  // (lines from before you arrived go into the history only; recent ones pop up too)
   for (const c of s.chat || []) {
     if (c.n <= S.chatSeen) continue;
+    remember(c);
     if (S.chatSeen >= 0 || c.ago < 8) showChat(c);
   }
   S.chatSeen = Math.max(S.chatSeen, ...(s.chat || []).map(c => c.n), 0);
@@ -1328,10 +1334,33 @@ function openExternal(url) {
   window.open(url, "_blank", "noopener");
 }
 function freeMouse() { S.rmb = false; canvas.classList.remove("turning"); if (document.pointerLockElement) document.exitPointerLock(); }
+// Chat (Dec 29 pass): Enter, / or T opens it. While it's open the log above shows the whole history (the server keeps
+// the last 30 lines, including ones from before you came) and scrolls; closed, new lines pop up and fade. Up/Down
+// bring back what you sent before, "/me waves" is an action line, and a line with your name in it is highlighted
+// and stays up longer. The server turns away floods (5 lines in 6 seconds).
+S.chatAll = [];                 // every line we know about, oldest first (history panel)
+S.sent = [];                    // what I sent, newest last (Up/Down recall)
+S.sentAt = -1;
+function remember(c) {
+  if (S.chatAll.some(x => x.n === c.n && x.src === c.src)) return;
+  S.chatAll.push({ ...c, when: Date.now() - (c.ago || 0) * 1000 });
+  if (S.chatAll.length > 60) S.chatAll.shift();
+}
 function openChat() {
   freeMouse();
   $("chatBox").hidden = false;
   $("chatInput").focus();
+  S.sentAt = S.sent.length;
+  S.chatUnread = 0; drawUnread();
+  drawHistory();
+}
+function closeChat() {
+  $("chatBox").hidden = true;
+  $("chatLog").classList.remove("open");
+  // back to the pop-up view: only lines from the last few seconds stay
+  const log = $("chatLog");
+  log.innerHTML = "";
+  for (const c of S.chatAll.filter(c => Date.now() - c.when < 12000).slice(-6)) log.appendChild(chatLine(c));
 }
 $("chatBtn").addEventListener("click", openChat);
 $("chatBox").addEventListener("submit", e => {
@@ -1339,22 +1368,63 @@ $("chatBox").addEventListener("submit", e => {
   const text = $("chatInput").value.trim();
   $("chatInput").value = "";
   $("chatInput").blur();
-  $("chatBox").hidden = true;
+  closeChat();
   if (!text) return;
-  if (S.connected) S.socket.emit("action", { type: "chat", text });
+  if (S.sent[S.sent.length - 1] !== text) S.sent.push(text);
+  if (S.sent.length > 30) S.sent.shift();
+  if (S.connected) S.socket.emit("action", { type: "chat", text }, r => { if (r && r.error) toast(r.error, 2500); });
   else { me.avatar.say(text); }
 });
-function showChat(c) {
-  const who = c.id === me.id ? me : S.people.get(c.id);
-  if (who && c.area === S.area) who.avatar.say(c.text);
-  const log = $("chatLog");
+// Up/Down: what you sent before (like a terminal); Escape closes.
+$("chatInput").addEventListener("keydown", e => {
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    if (!S.sent.length) return;
+    e.preventDefault();
+    S.sentAt = clamp(S.sentAt + (e.key === "ArrowUp" ? -1 : 1), 0, S.sent.length);
+    $("chatInput").value = S.sent[S.sentAt] || "";
+  }
+});
+// Clicking away (on the 3D view, Settings...) closes it too, back to the pop-up view.
+$("chatInput").addEventListener("blur", () => { setTimeout(() => { if (document.activeElement !== $("chatInput") && $("chatLog").classList.contains("open")) closeChat(); }, 150); });
+const mentionsMe = text => {
+  const n = (me.name || "").trim();
+  return n.length >= 2 && new RegExp(`(^|[^\\p{L}\\p{N}])@?${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(text);
+};
+const chatClock = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function chatLine(c) {
   const line = document.createElement("p");
   const where = c.area !== S.area ? ` <i>(${esc(WORLD_AREA[c.area] || engine.areaName(c.area))})</i>` : "";
   const tag = c.src && WORLD_TAG[c.src] ? `<span class="world-tag ${esc(c.src)}">${WORLD_TAG[c.src]}</span> ` : "";
-  line.innerHTML = `${tag}<b>${esc(c.by)}</b>${where} ${esc(c.text)}`;
+  const time = `<time>${chatClock(c.when || Date.now())}</time>`;
+  line.innerHTML = c.me ? `${time}${tag}<span class="act">* <b>${esc(c.by)}</b> ${esc(c.text)}</span>${where}` : `${time}${tag}<b>${esc(c.by)}</b>${where} ${esc(c.text)}`;
+  if (c.id !== me.id && mentionsMe(c.text)) line.classList.add("mention");
+  if (c.id === me.id) line.classList.add("mine");
+  return line;
+}
+function drawHistory() {
+  const log = $("chatLog");
+  log.classList.add("open");
+  log.innerHTML = "";
+  if (!S.chatAll.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "No messages yet. Say hi!"; log.appendChild(p); }
+  for (const c of S.chatAll) log.appendChild(chatLine(c));
+  log.scrollTop = log.scrollHeight;
+}
+function drawUnread() {
+  const b = $("chatBtn");
+  b.dataset.unread = S.chatUnread > 0 ? (S.chatUnread > 9 ? "9+" : S.chatUnread) : "";
+}
+function showChat(c) {
+  const who = c.id === me.id ? me : S.people.get(c.id);
+  if (who && c.area === S.area) who.avatar.say(c.me ? "* " + c.text : c.text);
+  const log = $("chatLog");
+  const line = chatLine({ ...c, when: c.when || Date.now() - (c.ago || 0) * 1000 });
   log.appendChild(line);
+  if (log.classList.contains("open")) { log.scrollTop = log.scrollHeight; return; }
   while (log.children.length > 6) log.firstChild.remove();
-  setTimeout(() => line.classList.add("old"), 12000);
+  const mention = line.classList.contains("mention");
+  if (mention) audio.ping?.();
+  if (c.id !== me.id) { S.chatUnread = (S.chatUnread || 0) + 1; drawUnread(); }
+  setTimeout(() => line.classList.add("old"), mention ? 30000 : 12000);
 }
 
 function emote(e) {
@@ -1367,15 +1437,65 @@ $("emotes").addEventListener("click", e => { const b = e.target.closest("button"
 $("emoteBtn").addEventListener("click", () => $("emotes").classList.toggle("open"));
 
 function drawPeople() {
+  if (S.dragVol) { drawPeopleSoon(); return; }            // a volume slider is being dragged: redraw after
   const list = [...S.people.values()].filter(p => p.online);
   $("peopleCount").textContent = list.length + 1;
-  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(WORLD_AREA[area] ? "In " + WORLD_AREA[area] : engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="go-btn" data-goto="${esc(id)}" title="Go to them">Go</button>`}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}</li>`;
-  $("peopleList").innerHTML = row(me.name || "You", S.area, voice?.on, true) + list.map(p => row(p.src ? `${p.name} (${WORLD_TAG[p.src] || p.src})` : p.name, p.area, p.voice, false, p.id)).join("");
+  const vOn = !!voice?.on;
+  // Voice line under someone who has voice on while yours is on too: how the call is going + your volume for them.
+  const voiceRow = id => {
+    const st = voice.statusOf(id), v = voice.personVolume(id);
+    const note = st === "trouble" ? '<em class="vbad" title="Your browsers can\'t reach each other right now (a strict network or firewall). Retrying by itself.">Can\'t connect, retrying</em>'
+      : st === "connecting" ? '<em>Connecting…</em>' : "";
+    return `<div class="vrow" data-vrow="${esc(id)}">${note}<button type="button" class="vmute${v === 0 ? " on" : ""}" data-pmute="${esc(id)}" title="${v === 0 ? "Unmute them (just for you)" : "Mute them (just for you)"}">${v === 0 ? "🔇" : "🔊"}</button><input type="range" min="0" max="2" step="0.05" value="${v}" data-pvol="${esc(id)}" aria-label="Their volume" title="Their volume, just for you"><output>${Math.round(v * 100)}%</output></div>`;
+  };
+  const row = (name, area, mic, isMe, id) => `<li class="${area === S.area ? "here" : ""}" data-pid="${esc(id || me.id)}"><span class="dot"></span><b>${esc(name)}${isMe ? " (you)" : ""}</b><small>${esc(WORLD_AREA[area] ? "In " + WORLD_AREA[area] : engine.areaName(area))}</small>${mic ? '<span class="mic" title="Voice on">🎙</span>' : ""}${isMe ? "" : `<button type="button" class="go-btn" data-goto="${esc(id)}" title="Go to them">Go</button>`}${isMe ? "" : `<button type="button" class="hide-btn${bodyHidden(id) ? " on" : ""}" data-hide="${esc(id)}" title="${settings.players === "hide" ? "Everyone is hidden (Settings)" : bodyHidden(id) ? "Show them" : "Hide them so they don't block your view"}"${settings.players === "hide" ? " disabled" : ""}>${bodyHidden(id) ? "Show" : "Hide"}</button>`}${!isMe && mic && vOn ? voiceRow(id) : ""}</li>`;
+  $("peopleList").innerHTML = row(me.name || "You", S.area, vOn, true) + list.map(p => row(p.src ? `${p.name} (${WORLD_TAG[p.src] || p.src})` : p.name, p.area, p.voice, false, p.id)).join("");
 }
+// Call status changes come in bursts (everyone connecting at once): redraw the list once, a moment later. Not while a
+// volume slider is being dragged, or the redraw would pull it out from under the mouse.
+function drawPeopleSoon() {
+  clearTimeout(S.peopleT);
+  S.peopleT = setTimeout(drawPeople, 250);
+}
+// Who's talking right now lights up in the players list (checked a few times a second, no full redraw).
+function lightTalkers() {
+  if (!$("peoplePanel").classList.contains("open")) return;
+  for (const li of $("peopleList").children) {
+    const id = li.dataset.pid;
+    const lv = id === me.id ? (voice?.on ? voice.level : 0) : voice?.levelOf(id) || (S.dcSpeaking.get(id) ? 0.6 : 0);
+    li.classList.toggle("talking", lv > 0.12);
+  }
+}
+setInterval(lightTalkers, 150);
 $("peopleBtn").addEventListener("click", () => $("peoplePanel").classList.toggle("open"));
+$("peopleList").addEventListener("pointerdown", e => { if (e.target.closest("[data-pvol]")) S.dragVol = true; });
+addEventListener("pointerup", () => { S.dragVol = false; });
+addEventListener("pointercancel", () => { S.dragVol = false; });
+$("peopleList").addEventListener("input", e => {
+  const r = e.target.closest("[data-pvol]");
+  if (!r || !voice) return;
+  const id = r.dataset.pvol, v = Number(r.value);
+  voice.setPersonVolume(id, v);
+  if (v === 1) delete settings.voicePeople[id]; else settings.voicePeople[id] = v;
+  r.nextElementSibling.textContent = Math.round(v * 100) + "%";
+  const m = r.parentElement.querySelector("[data-pmute]");
+  if (m) { m.classList.toggle("on", v === 0); m.textContent = v === 0 ? "🔇" : "🔊"; }
+  saveSettings();
+});
 $("peopleList").addEventListener("click", e => {
   const g = e.target.closest("[data-goto]");
   if (g) { goTo(g.dataset.goto); return; }
+  const m = e.target.closest("[data-pmute]");
+  if (m && voice) {                                       // mute just for me; unmuting goes back to what it was before
+    const id = m.dataset.pmute, was = voice.personVolume(id);
+    const v = was === 0 ? (S.unmuteTo?.[id] ?? 1) : 0;
+    if (was !== 0) (S.unmuteTo ||= {})[id] = was;
+    voice.setPersonVolume(id, v);
+    if (v === 1) delete settings.voicePeople[id]; else settings.voicePeople[id] = v;
+    saveSettings();
+    drawPeople();
+    return;
+  }
   const b = e.target.closest("[data-hide]");
   if (!b) return;
   const id = b.dataset.hide, i = settings.hidden.indexOf(id);
@@ -1492,10 +1612,20 @@ function clan() {
 }
 
 // ---- Voice ------------------------------------------------------------------------------------------------------------------------
+// The voice button: first click turns voice on. After that a click mutes/unmutes, or with push-to-talk you hold it
+// (phones) or hold B (keyboard) to talk. Settings has the voice volume, mic picker, push-to-talk and echo fix; the
+// players list has a volume slider per person.
 let voice = null;
+const PTT_KEY = "b";
+function voiceSettings() {
+  return { volume: settings.voiceVol, ptt: settings.ptt, mic: settings.mic, echoFix: settings.echoFix, duck: settings.duck, people: settings.voicePeople };
+}
 async function voiceButton() {
-  if (voice?.on) { toggleMute(); return; }
-  voice = voice || new Voice({ myId: me.id, signal: (to, d) => S.connected && S.socket.emit("live", { t: "sig", to, d }) });
+  if (voice?.on) { if (!voice.ptt) toggleMute(); return; }   // push-to-talk: the button is held, see pointer events below
+  if (!voice) {
+    voice = new Voice({ myId: me.id, signal: (to, d) => S.connected && S.socket.emit("live", { t: "sig", to, d }), settings: voiceSettings() });
+    voice.onChange = () => drawPeopleSoon();
+  }
   $("voiceBtn").disabled = true;
   const mode = await voice.start();
   $("voiceBtn").disabled = false;
@@ -1506,15 +1636,23 @@ async function voiceButton() {
   }
   if (S.connected) S.socket.emit("action", { type: "voice", on: true });
   voice.sync([...S.people.values()].filter(o => o.online && o.voice).map(o => o.id));
-  if (mode === "mic") toast(DC ? "Proximity voice is on. Mute yourself in Discord so people don't hear you twice." : "Voice is on. People hear you louder the closer you are. M mutes you.", 5000);
+  const how = voice.ptt ? (mobile ? "Hold the mic button to talk." : "Hold B (or the mic button) to talk.") : "M mutes you.";
+  if (mode === "mic") toast(DC ? "Proximity voice is on. Mute yourself in Discord so people don't hear you twice." : `Voice is on. People hear you louder the closer you are. ${how}`, 5000);
   else toast("Your mic isn't available, so you can listen but nobody will hear you. Check the browser's mic permission.", 6000);
   drawVoice();
   drawPeople();
 }
 function toggleMute() {
   if (!voice?.on) return;
+  if (voice.ptt) { toast(`Push-to-talk is on: hold ${mobile ? "the mic button" : "B"} to talk.`, 1800); return; }
   voice.setMuted(!voice.muted);
   toast(voice.muted ? "Mic muted" : "Mic on", 1400);
+  drawVoice();
+}
+/** Push-to-talk pressed or released (key B or holding the mic button). */
+function pttHold(down) {
+  if (!voice?.on || !voice.ptt) return;
+  voice.hold(down);
   drawVoice();
 }
 function leaveVoice() {
@@ -1526,13 +1664,26 @@ function leaveVoice() {
 function drawVoice() {
   const b = $("voiceBtn");
   const on = !!voice?.on;
-  b.classList.toggle("on", on && !voice.muted);
+  const talking = on && voice.sending;
+  b.classList.toggle("on", talking || (on && !voice.ptt && !voice.muted));
   b.classList.toggle("muted", on && voice.muted);
-  $("voiceLabel").textContent = on ? (voice.muted ? "Muted" : voice.stream ? "Mic on" : "Listening") : "Voice";
+  b.classList.toggle("ptt", on && voice.ptt && !voice.muted);
+  $("voiceLabel").textContent = !on ? "Voice"
+    : !voice.stream ? "Listening"
+    : voice.muted ? "Muted"
+    : voice.ptt ? (talking ? "Talking" : mobile ? "Hold to talk" : "Hold B")
+    : "Mic on";
   $("leaveVoice").hidden = !on;
 }
 $("voiceBtn").addEventListener("click", voiceButton);
 $("leaveVoice").addEventListener("click", leaveVoice);
+// Holding the mic button talks while push-to-talk is on (phones have no B key). Pointer capture keeps it held if the
+// finger slides off the button.
+$("voiceBtn").addEventListener("pointerdown", e => { if (voice?.on && voice.ptt) { $("voiceBtn").setPointerCapture?.(e.pointerId); pttHold(true); } });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) $("voiceBtn").addEventListener(ev, () => pttHold(false));
+addEventListener("keydown", e => { if (e.key.toLowerCase() === PTT_KEY && !e.repeat && !typing() && !S.playing) pttHold(true); });
+addEventListener("keyup", e => { if (e.key.toLowerCase() === PTT_KEY) pttHold(false); });
+addEventListener("blur", () => pttHold(false));     // let go if the window loses focus mid-sentence
 
 // ---- Your look --------------------------------------------------------------------------------------------------------------------
 function openLook(first) {
@@ -1619,6 +1770,13 @@ function openSettings() {
       <h3>Sound</h3>
       ${slider("music", "Music and ambience", 0, 1, 0.05)}
       ${slider("sfx", "Footsteps and effects", 0, 1, 0.05)}
+      ${DC ? "" : `<h3>Voice</h3>
+      ${slider("voiceVol", "Everyone's voices", 0, 2, 0.05)}
+      <label class="slide"><span>Microphone</span><select data-mic><option value="">Browser default</option></select></label>
+      <label class="check"><input type="checkbox" data-check="ptt" ${settings.ptt ? "checked" : ""}> Push to talk: ${mobile ? "hold the mic button" : "hold B (or the mic button)"} to talk</label>
+      <label class="check"><input type="checkbox" data-check="echoFix" ${settings.echoFix ? "checked" : ""}> Echo fix for speakers (stops your speakers sending everyone's voices back to them)</label>
+      <label class="check"><input type="checkbox" data-check="duck" ${settings.duck ? "checked" : ""}> Lower the Cinema film while people near you talk</label>
+      <p class="muted small">To change one person's volume or mute them just for you, open the players list.</p>`}
       <h3>Camera</h3>
       ${slider("sens", "Mouse sensitivity", 0.3, 2.5, 0.05)}
       ${slider("fov", "First-person field of view", 60, 100, 1)}
@@ -1634,6 +1792,15 @@ function openSettings() {
   P.hidden = false;
   requestAnimationFrame(() => P.classList.add("show"));
   $("settingsClose").onclick = closeSettings;
+  // Fill the mic list (the names only show once the browser has been allowed to use the mic).
+  const micSel = P.querySelector("[data-mic]");
+  if (micSel) {
+    Voice.mics().then(list => {
+      micSel.innerHTML = `<option value="">Browser default</option>` + list.filter(d => d.deviceId && d.deviceId !== "default")
+        .map((d, i) => `<option value="${esc(d.deviceId)}"${d.deviceId === settings.mic ? " selected" : ""}>${esc(d.label || "Microphone " + (i + 1))}</option>`).join("");
+    });
+    micSel.onchange = () => { settings.mic = micSel.value; saveSettings(); voice?.setMic(settings.mic); };
+  }
   P.onclick = e => {
     const b = e.target.closest("[data-set]");
     if (!b) return;
@@ -1650,6 +1817,9 @@ function openSettings() {
     const r = e.target.closest("[data-range]"), c = e.target.closest("[data-check]");
     if (c) {
       settings[c.dataset.check] = c.checked; saveSettings();
+      if (voice && c.dataset.check === "ptt") { voice.setPtt(c.checked); drawVoice(); }
+      if (voice && c.dataset.check === "echoFix") voice.setEchoFix(c.checked);
+      if (voice && c.dataset.check === "duck") voice.duckFilm = c.checked;
       if (c.dataset.check === "fly" && !c.checked) { player.air = player.y > 0.01; player.vy = 0; }   // fly off: fall back down
       if (c.dataset.check === "noclip" && !c.checked) {               // back inside the room, and out of anything you're inside
         const B = S.R?.bounds;
@@ -1663,6 +1833,7 @@ function openSettings() {
     settings[key] = v;
     r.nextElementSibling.textContent = fmt(key, v);
     if (key === "music" || key === "sfx") audio.setVolume(key, v);
+    if (key === "voiceVol") voice?.setVolume(v);
     saveSettings();
   };
 }

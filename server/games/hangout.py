@@ -58,6 +58,8 @@ YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 FILE_ID = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
 LIVE_SRC = re.compile(r"^live(-\d{5,25})?$")
 MAX_QUEUE = 40
+CHAT_BURST = 5          # chat lines one person may send ...
+CHAT_WINDOW = 6.0       # ... in this many seconds
 MAX_SCREENS = 12
 
 
@@ -76,6 +78,7 @@ class Hangout:
         self._clan = (0, None)
         self._clan_lock = threading.Lock()
         self._history = HistoryHall(self._get) if HistoryHall else None
+        self._chat_times = {}                     # player id -> times of their last few chat lines (flood check)
 
     def new_state(self, options=None, old=None):
         return {"launch": None, "launches": 0, "chat": [], "chats": 0, "created": int(time.time()), "screens": {}}
@@ -120,8 +123,21 @@ class Hangout:
             text = re.sub(r"\s+", " ", str(data.get("text", ""))).strip()[:140]
             if not text:
                 return "Type something first."
+            # Flood check: at most CHAT_BURST lines in CHAT_WINDOW seconds per person (a held Enter key, a spam script).
+            now = time.time()
+            times = [t for t in self._chat_times.get(pid, []) if now - t < CHAT_WINDOW]
+            if len(times) >= CHAT_BURST:
+                return "Slow down a little: wait a moment before the next message."
+            times.append(now)
+            self._chat_times[pid] = times
+            if len(self._chat_times) > 500:                # forget people who haven't typed in a while
+                self._chat_times = {k: v for k, v in self._chat_times.items() if v and now - v[-1] < CHAT_WINDOW}
+            # "/me waves" is an action line: shown as "* Name waves" without the command.
+            line = {"n": s["chats"] + 1, "id": pid, "by": me["name"], "text": text, "area": me.get("area"), "src": "web", "at": now}
+            if text.lower().startswith("/me "):
+                line["text"], line["me"] = text[4:].strip()[:140] or "…", True
             s["chats"] += 1
-            s["chat"].append({"n": s["chats"], "id": pid, "by": me["name"], "text": text, "area": me.get("area"), "src": "web", "at": time.time()})
+            s["chat"].append(line)
             del s["chat"][:-30]
             return None
         if action == "launch":
@@ -377,7 +393,7 @@ class Hangout:
                         "area": p.get("area") or "lounge", "pos": p.get("pos"), "voice": bool(p.get("voice"))}
                        for q, p in room.players.items() if not p.get("bot")] + worlds_people(room),
             "launch": launch,
-            "chat": [{k: v for k, v in c.items() if k != "at"} | {"ago": round(now - c["at"], 1)} for c in s["chat"][-20:]],
+            "chat": [{k: v for k, v in c.items() if k != "at"} | {"ago": round(now - c["at"], 1)} for c in s["chat"][-30:]],   # all kept lines: the chat history panel shows them
             "screens": {a: {"queue": sc["queue"], "playing": sc["playing"], "pos": round(sc["pos"], 3), "at": sc["at"],
                             "v": sc["v"], "last": sc["last"]} for a, sc in s.get("screens", {}).items()},
             "now": now,
