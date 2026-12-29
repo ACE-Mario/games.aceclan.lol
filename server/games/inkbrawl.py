@@ -174,7 +174,12 @@ class InkBrawl(KitGame):
         mine = s["hidden"][seat].get(key) or []
         if not mine:
             return "You've nothing to write this time."
-        given = data.get("all") if isinstance(data.get("all"), dict) else {data.get("fid"): data.get("value")}
+        if isinstance(data.get("all"), dict):
+            given = data["all"]
+        else:
+            fid = data.get("fid")
+            # a fid that isn't a plain id (e.g. a dict from a bad or fuzzed request) can't be a dict key: ignore it
+            given = {fid: data.get("value")} if isinstance(fid, (str, int)) else {}
         took = False
         for fid, value in given.items():
             text = self.text({"v": value}, "v", limit)
