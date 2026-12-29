@@ -38,7 +38,19 @@ State, besides base.py's (players kept by player id: it's late-join):
     bot_due         {bot pid: [phase/round, when it acts]}
 
 Page -> server: answer ({text} or {pick} for a photo), twist ({text}, Pile On also {frame}), pick_for_me, vote
-({choice}). The view shows a player only their own prompt (answer phase) or the quote they were handed (twist
+({choice}), laugh ({choice}: a laugh at a pairing during the show or the vote, tap again to take it back; anyone
+but its twister, watchers too). In the lobby: add_prompt ({text, frame}) and remove_prompt ({id}) for the room's own
+prompts, which stay for the next game in the room.
+
+Extras (Dec 29 deep pass):
+    laughs          counted per pairing; shown live, they break a tie for the top bonus and give Crowd favourite
+    clean sweep     every vote (3 or more) on one pairing: SWEEP_BONUS x the round number on top of the top bonus
+    no repeats      built-in prompts and photos are picked through showbook.fresh, so ones the room hasn't had
+                    lately come first, across games and restarts
+    room prompts    players' own prompts (option "custom") are dealt before the built-in ones, never to whoever
+                    wrote them while someone else can take them; the results say whose prompt it was
+    awards          end screen: Most damage (top pairings), Best sport (points for being twisted), Crowd favourite
+                    (laughs), worked out in _awards() The view shows a player only their own prompt (answer phase) or the quote they were handed (twist
 phase); in the show and vote nobody sees who twisted what or the real prompt until the results.
 """
 import json
@@ -51,12 +63,13 @@ from .base import SeatedGame
 from .util import clean          # typed text on one line, trimmed to a limit
 from .paths import game_dir
 from .filecache import by_mtime
+from . import showbook          # remembers which prompts/photos were played lately, so games don't repeat
 
 PROMPTS_TXT = os.path.join(game_dir("context"), "prompts.txt")
 PICTURES_JSON = os.path.join(game_dir("context"), "pictures.json")
 PICK_FROM = 4                 # photos each player chooses between in the picture round
 READY_SECONDS = 5
-SHOW_SECONDS = 7              # each pairing on screen before the vote
+SHOW_SECONDS = 8              # each pairing on screen before the vote (the page shows the quote, then the context lands)
 VOTE_SECONDS = 30
 RESULTS_SECONDS = 9           # plus a little for each pairing
 MAX_ANSWER = 90
@@ -70,6 +83,10 @@ PILE_VICTIM = 100             # Pile On: the quote's owner, for every vote cast
 RESULTS_PER_PAIR = 1.5        # the results stay up this much longer for each pairing...
 RESULTS_PILE = 3              # ...and this much longer after the Pile On
 BOT_THINK = (2, 6)            # bots write / vote this many seconds into a phase
+SWEEP_BONUS = 100             # clean sweep (every vote, 3 or more) on top of the top bonus, times the round number
+SWEEP_MIN = 3                 # votes a sweep needs, so two people agreeing isn't a sweep
+MAX_CUSTOM = 40               # room prompts players may add in the lobby
+MAX_PROMPT = 140              # longest room prompt
 
 # The three kinds of round, in order. "lead" is how a pairing is shown: lead + the twist, then the quote.
 FRAMES = {
@@ -167,7 +184,7 @@ def _pair(victim, twister, entry, frame):
     """A new pairing: `victim`'s answer (an entries row: text, prompt, safe) handed to `twister` to write context for."""
     return {"victim": victim, "twister": twister, "answer": entry["text"], "prompt": entry["prompt"],
             "asafe": entry["safe"], "frame": frame, "twist": "", "tsafe": False, "votes": {}, "tpts": 0, "vpts": 0,
-            "top": False}
+            "top": False, "sweep": False, "laughs": {}, "pby": entry.get("pby")}
 
 
 class OutOfContext(SeatedGame):
@@ -182,18 +199,66 @@ class OutOfContext(SeatedGame):
         "rounds": [("2", "2 rounds + the Pile On"), ("3", "3 rounds + the Pile On"), ("1", "1 round + the Pile On")],
         "time": [("75", "75 seconds to write"), ("50", "50 seconds"), ("100", "100 seconds"), ("130", "130 seconds")],
         "picture": [("on", "Picture round before the Pile On"), ("off", "No picture round")],
+        "custom": [("on", "Use prompts players add"), ("off", "Only the built-in prompts")],
     }
+
+    def new_state(self, options=None, old=None):
+        """A fresh lobby; the room's own prompts carry over from the last game."""
+        s = super().new_state(options, old)
+        s["custom"] = list(old.get("custom", [])) if old else []
+        return s
+
+    # ---- Lobby: the room's own prompts ---------------------------------------------------------
+    def handle(self, room, pid, action, data):
+        """add_prompt / remove_prompt (any time; they're used from the next game), everything else as usual."""
+        s = room.state
+        s.setdefault("custom", [])                    # a room made before room prompts existed
+        data = data if isinstance(data, dict) else {}
+        if action == "add_prompt":
+            text = clean(data.get("text"), MAX_PROMPT)
+            frame = str(data.get("frame") or "question")
+            if frame not in ORDER:
+                return "Pick a kind of round for the prompt."
+            if len(text) < 3:
+                return "Write a prompt first."
+            if len(s["custom"]) >= MAX_CUSTOM:
+                return f"There are already {MAX_CUSTOM} room prompts."
+            norm = re.sub(r"[^a-z0-9]", "", text.lower())
+            if any(re.sub(r"[^a-z0-9]", "", c["text"].lower()) == norm for c in s["custom"]):
+                return "That prompt is already in."
+            s["custom"].append({"id": "c" + "".join(random.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8)),
+                                "text": text, "frame": frame, "by": pid})
+            return None
+        if action == "remove_prompt":
+            c = next((c for c in s["custom"] if c["id"] == data.get("id")), None)
+            if not c:
+                return "That prompt has gone already."
+            if c["by"] != pid and not room.is_host(pid):
+                return "Only whoever wrote it (or the leader) can remove a prompt."
+            s["custom"].remove(c)
+            return None
+        return super().handle(room, pid, action, data)
 
     # ---- Game flow -------------------------------------------------------------------------
     def begin(self, room, s):
         """Shuffle the prompts and set up the scoreboard. The picture round only happens if there are photos."""
         bank = load_prompts()
         pools = {}
+        mine = s.setdefault("custom", []) if s["options"].get("custom") != "off" else []
         for k in FRAMES:
-            pools[k] = list(bank.get(k) or [])
-            if not pools[k] and k in ORDER:
+            built_in = list(bank.get(k) or [])
+            if not built_in and k in ORDER:
                 return "The prompts file is missing (party/context/prompts.txt)."
-            random.shuffle(pools[k])
+            # Built-in prompts the room hasn't had lately come first (showbook remembers across games and restarts).
+            # (fresh() shuffles what it returns, so ask it only for what one game needs and keep the rest after it.)
+            need = min(len(built_in), self.max_players + 2)
+            first = showbook.fresh(f"context-{k}", built_in, key=str.lower, want=need)
+            rest = [x for x in built_in if x not in set(first)]
+            random.shuffle(rest)
+            built_in = first + rest
+            own = [c["text"] for c in mine if c["frame"] == k]
+            random.shuffle(own)
+            pools[k] = own + built_in             # the room's own prompts are dealt first, so they really get played
         writing = int(s["options"]["rounds"])
         picture = s["options"]["picture"] == "on" and bool(pools["picture"]) and len(load_pictures()) >= PICK_FROM
         s.update({
@@ -202,7 +267,9 @@ class OutOfContext(SeatedGame):
             "limit": int(s["options"]["time"]), "scores": {pid: 0 for pid in s["seats"]},
             "phase": "ready", "until": time.time() + READY_SECONDS, "frame": ORDER[0], "pile": False,
             "entries": {}, "pairs": [], "si": 0, "hist": [], "gained": {}, "tops": {}, "bot_due": {},
-            "best": None, "reel": [],
+            "best": None, "reel": [], "laughs_got": {}, "sport": {}, "sweeps": {}, "awards": [],
+            # who wrote each room prompt (text -> pid), for "their prompt" on the results and to not deal it to them
+            "pby": {c["text"]: c["by"] for c in mine},
         })
         self._log(s, f"ACE Out of Context: {writing} round{'s' if writing > 1 else ''}"
                      f"{', the picture round' if picture else ''} and the Pile On. "
@@ -232,12 +299,29 @@ class OutOfContext(SeatedGame):
         if s["next"][frame] >= len(pool):
             random.shuffle(pool)
             s["next"][frame] = 0
-        text = pool[s["next"][frame]]
+        i = s["next"][frame]
+        # A room prompt is never dealt back to whoever wrote it while a later one will do: swap that one in.
+        if s.get("pby", {}).get(pool[i]) == pid:
+            j = next((j for j in range(i + 1, len(pool)) if s["pby"].get(pool[j]) != pid), None)
+            if j is not None:
+                pool[i], pool[j] = pool[j], pool[i]
+        text = pool[i]
         s["next"][frame] += 1
+        s.setdefault("dealt", []).append((frame, text))      # marked as played in showbook once the round is dealt
+        s["last_by"] = s.get("pby", {}).get(text)              # who wrote it, if it's a room prompt
         names = [q for q in self._writers(room, s) if q != pid] or list(s["seats"])
         while "{player}" in text:
             text = text.replace("{player}", self._name(room, random.choice(names)), 1)
         return text
+
+    def _mark_played(self, s):
+        """Tell showbook which built-in prompts were just dealt (room prompts aren't in its lists, so skip them)."""
+        by_frame = {}
+        for frame, text in s.pop("dealt", []):
+            if text not in s.get("pby", {}):
+                by_frame.setdefault(frame, []).append(text.lower())
+        for frame, keys in by_frame.items():
+            showbook.mark(f"context-{frame}", keys)
 
     def _start_round(self, room, s, now):
         """Deal everyone here a prompt for the next round (or start the Pile On after the last round)."""
@@ -255,15 +339,23 @@ class OutOfContext(SeatedGame):
             return
         frame = "picture" if s["round"] > s["writing"] else ORDER[(s["round"] - 1) % len(ORDER)]
         s["frame"] = frame
-        s["entries"] = {pid: {"prompt": self._prompt(room, s, frame, pid), "text": "", "safe": False}
-                        for pid in writers}
+        s["entries"] = {}
+        for pid in writers:
+            prompt = self._prompt(room, s, frame, pid)
+            s["entries"][pid] = {"prompt": prompt, "text": "", "safe": False, "pby": s.get("last_by")}
+        self._mark_played(s)
         s["phase"] = "answer"
         s["until"] = now + s["limit"]
         if frame == "picture":                        # everyone picks from their own four photos
-            ids = list(load_pictures())
-            random.shuffle(ids)
+            ids = list(load_pictures())               # photos the room hasn't seen lately first
+            need = min(len(ids), PICK_FROM * len(s["entries"]))
+            first = showbook.fresh("context-pictures", ids, key=str, want=need)
+            rest = [x for x in ids if x not in set(first)]
+            random.shuffle(rest)
+            ids = first + rest
             for k, e in enumerate(s["entries"].values()):     # a different four each while there are enough photos
                 e["choices"] = [ids[(k * PICK_FROM + j) % len(ids)] for j in range(PICK_FROM)]
+            showbook.mark("context-pictures", [c for e in s["entries"].values() for c in e["choices"]])
             self._log(s, f"Round {s['round']}: The Picture. Pick a photo, for perfectly innocent reasons.", "go")
             return
         self._log(s, f"Round {s['round']}: {FRAMES[frame]['name']}. Answer your prompt, nice and innocent.", "go")
@@ -300,7 +392,7 @@ class OutOfContext(SeatedGame):
         s["pile"] = True
         s["frame"] = "question"
         s["entries"] = {}
-        quote = {"text": pick["answer"], "prompt": pick["prompt"], "safe": pick["asafe"]}
+        quote = {"text": pick["answer"], "prompt": pick["prompt"], "safe": pick["asafe"], "pby": pick.get("pby")}
         s["pairs"] = [_pair(pick["victim"], t, quote, "question") for t in twisters]
         s["phase"] = "twist"
         s["until"] = now + s["limit"]
@@ -344,23 +436,38 @@ class OutOfContext(SeatedGame):
         counts = [len(p["votes"]) for p in pairs]
         total = sum(counts)
         top = max(counts) if counts else 0
-        for p, c in zip(pairs, counts):
-            p["top"] = bool(top) and c == top and counts.count(top) == 1     # outright only: no bonus for a tie
+        tied = [i for i, c in enumerate(counts) if top and c == top]
+        winner = tied[0] if len(tied) == 1 else None
+        if len(tied) > 1:                             # a tie on votes: the one the room laughed at most takes it
+            most = max(len(pairs[i]["laughs"]) for i in tied)
+            loudest = [i for i in tied if len(pairs[i]["laughs"]) == most]
+            if most and len(loudest) == 1:
+                winner = loudest[0]
+                self._log(s, "A tie on votes. The laughs decided it.")
+        for i, (p, c) in enumerate(zip(pairs, counts)):
+            p["top"] = i == winner                     # outright (or by laughs): no bonus for a dead heat
+            p["sweep"] = p["top"] and c == total and total >= SWEEP_MIN
+            if p["laughs"]:
+                s["laughs_got"][p["twister"]] = s["laughs_got"].get(p["twister"], 0) + len(p["laughs"])
+            if p["sweep"]:
+                s["sweeps"][p["twister"]] = s["sweeps"].get(p["twister"], 0) + 1
             if s["pile"]:
-                pts = PILE_POINTS * c + (PILE_TOP if p["top"] else 0)
+                pts = PILE_POINTS * c + (PILE_TOP if p["top"] else 0) + (SWEEP_BONUS * 3 if p["sweep"] else 0)
             else:
-                pts = TWIST_POINTS * r * c + (TOP_BONUS * r if p["top"] else 0)
+                pts = TWIST_POINTS * r * c + (TOP_BONUS * r if p["top"] else 0) + (SWEEP_BONUS * r if p["sweep"] else 0)
                 p["vpts"] = 0 if p["asafe"] else VICTIM_POINTS * r * c
                 self._add(s, p["victim"], p["vpts"])
+                s["sport"][p["victim"]] = s["sport"].get(p["victim"], 0) + p["vpts"]
                 if p["frame"] != "picture":            # the Pile On brings back a quote, never a photo
                     s["hist"].append({"victim": p["victim"], "answer": p["answer"], "prompt": p["prompt"],
-                                      "asafe": p["asafe"], "votes": c})
+                                      "asafe": p["asafe"], "votes": c, "pby": p.get("pby")})
             p["tpts"] = pts // 2 if p["tsafe"] else pts
             self._add(s, p["twister"], p["tpts"])
             if p["top"]:
                 s["tops"][p["twister"]] = s["tops"].get(p["twister"], 0) + 1
                 self._log(s, f"{self._name(room, p['twister'])} did the most damage to "
-                             f"{self._name(room, p['victim'])} ({c} of {total} votes).", "good")
+                             f"{self._name(room, p['victim'])} ({c} of {total} votes)"
+                             f"{'. Clean sweep!' if p['sweep'] else '.'}", "good")
                 self._keep_best(room, s, p, c, total)
         if s["pile"] and pairs:
             v = pairs[0]["victim"]
@@ -368,6 +475,7 @@ class OutOfContext(SeatedGame):
             for p in pairs:
                 p["vpts"] = pts
             self._add(s, v, pts)
+            s["sport"][v] = s["sport"].get(v, 0) + pts
         self._add_to_reel(room, s, pairs, counts, total)
         if not total:
             self._log(s, "Nobody voted on that lot.")
@@ -407,10 +515,31 @@ class OutOfContext(SeatedGame):
         top = s["scores"].get(ranked[0], 0) if ranked else 0
         winners = [p for p in ranked if s["scores"].get(p, 0) == top] if top > 0 else []
         s["winners"] = winners
+        s["awards"] = self._awards(room, s)
         names = " and ".join(self._name(room, p) for p in winners)
         self.finish(s, winners[0] if winners and top else None,
                     f"{names} {'win' if len(winners) > 1 else 'wins'} with {top} points!" if winners and top
                     else "Game over. Nobody scored this time.")
+
+    def _awards(self, room, s):
+        """The end screen's three awards: [{"key", "title", "names", "detail"}], only those someone actually earned.
+        Ties share an award."""
+        out = []
+
+        def give(key, title, tally, detail):
+            best = max(tally.values(), default=0)
+            if best <= 0:
+                return
+            who = [pid for pid, v in tally.items() if v == best and pid in s["seats"]]
+            if who:
+                out.append({"key": key, "title": title, "names": [self._name(room, p) for p in who],
+                            "ids": who, "detail": detail(best)})
+
+        give("damage", "Most damage", s.get("tops", {}),
+             lambda n: f"Top pairing {n} time{'s' if n != 1 else ''}")
+        give("sport", "Best sport", s.get("sport", {}), lambda n: f"{n} points for being twisted")
+        give("laughs", "Crowd favourite", s.get("laughs_got", {}), lambda n: f"{n} laugh{'s' if n != 1 else ''}")
+        return out
 
     def _advance(self, room, s, now):
         """Move on from the current phase (time's up, everyone's done, or the leader skipped)."""
@@ -553,6 +682,24 @@ class OutOfContext(SeatedGame):
                     p["tsafe"] = True
                 return None
             return "Writing time is over." if ph not in ("answer", "twist") else "Not that, not right now."
+        if action == "laugh":                        # during the show (pairings shown so far) or the vote
+            if ph not in ("show", "vote"):
+                return "Save it for the reveal."
+            try:
+                choice = int(data.get("choice"))
+            except (TypeError, ValueError):
+                return "Pick one."
+            seen = s["si"] + 1 if ph == "show" else len(s["pairs"])
+            if not 0 <= choice < min(seen, len(s["pairs"])):
+                return "Pick one."
+            p = s["pairs"][choice]
+            if p["twister"] == pid:
+                return "Laughing at your own joke? Let the others decide."
+            if pid in p["laughs"]:                    # tap again to take it back
+                del p["laughs"][pid]
+            else:
+                p["laughs"][pid] = 1
+            return None
         if action == "vote":
             if ph != "vote":
                 return "There's nothing to vote on right now."
@@ -591,11 +738,13 @@ class OutOfContext(SeatedGame):
         p = s["pairs"][i]
         row = {"i": i, "frame": p["frame"], "lead": FRAMES[p["frame"]]["lead"], "twist": p["twist"],
                "answer": p["answer"], "pic": self._pic(p["answer"]) if p["frame"] == "picture" else None, "victim": p["victim"], "victimName": self._name(room, p["victim"]),
-               "mine": p["twister"] == pid, "myVote": pid in p["votes"]}
+               "mine": p["twister"] == pid, "myVote": pid in p["votes"],
+               "laughs": len(p["laughs"]), "myLaugh": pid in p["laughs"]}
         if full:
             row.update({"twister": p["twister"], "twisterName": self._name(room, p["twister"]),
                         "prompt": p["prompt"], "tsafe": p["tsafe"], "asafe": p["asafe"], "tpts": p["tpts"],
-                        "vpts": p["vpts"], "top": p["top"],
+                        "vpts": p["vpts"], "top": p["top"], "sweep": p["sweep"],
+                        "pby": self._name(room, p["pby"]) if p.get("pby") else None,
                         "voters": [self._name(room, v) for v in p["votes"]]})
         return row
 
@@ -603,7 +752,9 @@ class OutOfContext(SeatedGame):
         """Scoreboard and timings for all; the player's own task while writing; pairings without their secrets
         during the show and vote, in full at the results."""
         out = {"frames": {k: {"name": f["name"], "lead": f["lead"], "ask": f["ask"], "eg": f["eg"]}
-                          for k, f in FRAMES.items()}, "order": ORDER}
+                          for k, f in FRAMES.items()}, "order": ORDER,
+               "custom": [{"id": c["id"], "text": c["text"], "frame": c["frame"], "mine": c["by"] == pid,
+                           "by": self._name(room, c["by"])} for c in s.get("custom", [])]}
         if not s["started"]:
             return out
         now = time.time()
@@ -622,6 +773,7 @@ class OutOfContext(SeatedGame):
             "frame": s["frame"], "remaining": max(0.0, round(s["until"] - now, 2)) if ph != "done" else 0,
             "board": board, "winners": s.get("winners", []), "best": s.get("best") if s["over"] else None,
             "reel": s.get("reel", []) if s["over"] else None,
+            "awards": s.get("awards", []) if s["over"] else None,
             "writing": sum(1 for p in s["seats"] if self._todo(s, p)),
         })
         if ph == "answer":
@@ -645,7 +797,9 @@ class OutOfContext(SeatedGame):
             out["of"] = len(s["pairs"])
         elif ph == "vote":
             out["pairs"] = [self._pair_view(room, s, i, pid, False) for i in range(len(s["pairs"]))]
-            out["voted"] = len({v for p in s["pairs"] for v in p["votes"]})
+            voted = {v for p in s["pairs"] for v in p["votes"]}
+            out["voted"] = len(voted)
+            out["votedIds"] = [v for v in voted if v in s["seats"]]     # avatars of who's in (never what they picked)
             out["voters"] = len(self._voters(room, s))
         elif ph in ("results", "done"):
             out["pairs"] = [self._pair_view(room, s, i, pid, True) for i in range(len(s["pairs"]))]

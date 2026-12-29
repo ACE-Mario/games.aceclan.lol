@@ -106,7 +106,14 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `context/`: ACE Out of Context, answer an innocent prompt, another player sees only the answer and writes the context
   that ruins it, everyone votes; rounds Question / Occasion / Note, an optional picture round (pick a stock photo, the
   next player captions it; `pictures.json` + `pictures/*.jpg`, CC BY photos from Open Images, credits in
-  `pictures/credits.html`), then the Pile On (`prompts.txt`); end screen "Highlights of the night" with Save as image. `context.py`
+  `pictures/credits.html`), then the Pile On (`prompts.txt`); end screen "Highlights of the night" with Save as image. `context.py`.
+  Dec 29: each kind of round drawn as its own thing (Question = Q/A transcript, Occasion = speech bubble + location pin,
+  Note = taped sticky note, Picture = polaroid); two-beat reveal in the show (quote alone, context stamps on after
+  `REVEAL_MS`); laughs (😂 chip / L key during show + vote, live counts, break a tie for the top bonus); clean sweep
+  (every vote, 3+, `SWEEP_BONUS`); room prompts in the lobby (option `custom`, dealt first, never to their writer,
+  "X's prompt" on the results, kept for the next game); built-in prompts + photos picked through `showbook.fresh`
+  (no repeats across games); end awards Most damage / Best sport / Crowd favourite. Tests:
+  `python server/playtest/context_rules.py` (quick set), `node server/playtest/context_browsers.js` (3 browsers + bot, screenshots)
 - `senseless/`: ACE Senseless, 3-player 3D co-op escape ("The Quiet Works"): one player blind (black screen, clap =
   echo view), one deaf (no sound or voice, ripples + captions), one mute (mic never opens). `SPEC.md` = level format,
   hand signals API, sound names. `senseless.js` room page + lobby role cards, `game.js` the 3D game (controller,

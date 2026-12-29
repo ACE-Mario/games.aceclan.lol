@@ -10,6 +10,8 @@
   const TIMED = ["answer", "twist", "show", "vote"];
   let api = null, send = null, state = null, deadline = 0, timer = 0, lastSecond = null;
   let built = "", prevKey = "", clockMax = 1, clockKey = "", shown = {}, pileFrame = "question";
+  let laughSeen = {}, landTimer = 0, addFrame = "question";
+  const REVEAL_MS = 1500;      // show phase: the innocent quote sits alone this long before the context lands on it
 
   const seatOf = (s, id) => (s.seats || []).findIndex(x => x.id === id);
   const avatar = (s, id, name, extra) => AceFX.avatar(name, Math.max(0, seatOf(s, id)), extra || "sm").outerHTML;
@@ -46,6 +48,7 @@
     if (p.mine && !opts.full) cls.push("mine");
     if (p.myVote) cls.push("voted");
     if (opts.full && p.top) cls.push("top");
+    if (opts.full && p.sweep) cls.push("sweep");
     let extra = "";
     if (opts.full) {
       const n = p.voters.length;
@@ -54,9 +57,10 @@
           <span class="oc-pts${p.tpts ? "" : " zero"}">+${p.tpts}</span>
         </div>
         <div class="oc-votes" title="${esc(p.voters.join(", "))}">${n ? `<b>${n}</b> vote${n === 1 ? "" : "s"} <span>${esc(p.voters.join(", "))}</span>` : "No votes"}</div>
-        ${opts.pile ? "" : `<p class="oc-truth"><small>What ${esc(p.victimName)} was really ${p.pic ? "doing" : "asked"}</small>${esc(p.prompt)}${p.vpts ? ` <b>+${p.vpts} for taking it well</b>` : ""}${p.pic && p.pic.by ? `<a class="oc-photoby" href="pictures/credits.html" target="_blank" rel="noopener">Photo: ${esc(p.pic.by)}, CC BY 2.0</a>` : ""}</p>`}`;
+        ${p.laughs ? `<div class="oc-votes oc-laughline"><b>${p.laughs}</b> laugh${p.laughs === 1 ? "" : "s"}</div>` : ""}
+        ${opts.pile ? "" : `<p class="oc-truth"><small>What ${esc(p.victimName)} was really ${p.pic ? "doing" : "asked"}${p.pby ? ` · ${esc(p.pby)}'s prompt` : ""}</small>${esc(p.prompt)}${p.vpts ? ` <b>+${p.vpts} for taking it well</b>` : ""}${p.pic && p.pic.by ? `<a class="oc-photoby" href="pictures/credits.html" target="_blank" rel="noopener">Photo: ${esc(p.pic.by)}, CC BY 2.0</a>` : ""}</p>`}`;
     }
-    const ribbon = opts.full && p.top ? "Most damage" : p.myVote && !opts.full ? "Your vote" : p.mine && !opts.full && opts.tag === "button" ? "Your twist" : "";
+    const ribbon = opts.full && p.sweep ? "Clean sweep" : opts.full && p.top ? "Most damage" : p.myVote && !opts.full ? "Your vote" : p.mine && !opts.full && opts.tag === "button" ? "Your twist" : "";
     return `<${tag} class="${cls.join(" ")}"${tag === "button" ? ` type="button" data-i="${p.i}"${opts.can && !p.mine ? "" : " disabled"}` : ""} style="--d:${(opts.delay || 0)}ms">
         ${ribbon ? `<span class="oc-ribbon">${ribbon}</span>` : ""}
         ${p.pic ? `<span class="oc-shot">${photo(p.pic)}</span>
@@ -64,13 +68,58 @@
         <span class="oc-quote"><span class="oc-said">${avatar(s, p.victim, p.victimName)}<b>${esc(p.victimName)}</b></span></span>`
         : `<span class="oc-ctx"><small>${esc(p.lead)}</small><span>${esc(p.twist)}</span></span>
         <span class="oc-quote"><q>${esc(p.answer)}</q><span class="oc-said">${avatar(s, p.victim, p.victimName)}<b>${esc(p.victimName)}</b></span></span>`}
+        ${p.frame === "note" ? '<span class="oc-tape" aria-hidden="true"></span>' : ""}
         ${extra}
       </${tag}>`;
   }
 
+  // ---- Laughs: a chip under a pairing during the show and the vote ----------------------------------
+  // Anyone but its twister can laugh (tap again to take it back). Counts update in place, and each new laugh
+  // from someone else floats a little face up off the card, so the room can see what's landing.
+  function laughChip(s, p) {
+    const can = !p.mine && s.phase !== "results";
+    return `<button type="button" class="oc-laugh${p.myLaugh ? " on" : ""}" data-laugh="${p.i}"${can ? "" : " disabled"}
+        title="${p.mine ? "Your own twist: let the others laugh" : "Laugh at this one (L)"}" aria-pressed="${p.myLaugh ? "true" : "false"}">
+        <span aria-hidden="true">😂</span><b>${p.laughs || ""}</b><span class="sr">laughs</span></button>`;
+  }
+  function wireLaughs(root) {
+    root.querySelectorAll("[data-laugh]").forEach(b => b.addEventListener("click", e => {
+      e.stopPropagation();
+      send("laugh", { choice: +b.dataset.laugh });
+      AceFX.sound("hop");
+    }));
+  }
+  // Called on every update: new counts, the on/off look, and floating faces for laughs that just arrived.
+  function updateLaughs(s) {
+    for (const p of s.pairs || []) {
+      const chip = document.querySelector(`[data-laugh="${p.i}"]`);
+      const key = `${s.round}/${p.i}/${p.twist}`;
+      const before = laughSeen[key] ?? p.laughs;
+      laughSeen[key] = p.laughs;
+      if (!chip) continue;
+      chip.classList.toggle("on", !!p.myLaugh);
+      chip.setAttribute("aria-pressed", p.myLaugh ? "true" : "false");
+      chip.querySelector("b").textContent = p.laughs || "";
+      const fresh = p.laughs - before;
+      if (fresh > 0) floatFaces(chip.closest(".oc-cell") || chip, Math.min(fresh, 5));
+    }
+  }
+  function floatFaces(host, n) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let k = 0; k < n; k++) {
+      const f = document.createElement("span");
+      f.className = "oc-float";
+      f.textContent = "😂";
+      f.style.left = (20 + Math.random() * 60) + "%";
+      f.style.animationDelay = (k * 120) + "ms";
+      host.appendChild(f);
+      setTimeout(() => f.remove(), 1800 + k * 120);
+    }
+  }
+
   // ---- Lobby and round cards ----------------------------------------------------------------------
   function lobby(s) {
-    if (built === "lobby") return;
+    if (built === "lobby") { roomPrompts(s); return; }
     built = "lobby";
     const demo = { frame: "occasion", lead: "Said out loud", twist: "at Nan's 80th, right as the cake came out", answer: "Honestly? Bit dry. Wouldn't go back.", victim: "", victimName: "You, apparently", i: 0 };
     $("ocBody").innerHTML = `<div class="oc-title">
@@ -85,9 +134,51 @@
           <li><b>Vote</b> for the most ridiculous one. The twister scores, and so does the good sport who got twisted.</li>
         </ol>
         ${pairCard(s, demo)}
-      </div>`;
+      </div>
+      <section class="oc-mine" aria-label="Room prompts">
+        <div class="oc-mine-head"><p class="oc-kicker">Room prompts</p>
+          <p class="oc-note">Add your own innocent prompts. They're dealt first (never back to you) and stay for the next game.</p></div>
+        <form id="ocAdd" class="oc-row oc-addrow" autocomplete="off">
+          <div class="oc-frames" role="group" aria-label="Which round">${(s.order || []).map(k =>
+            `<button type="button" data-f="${k}">${esc(frameOf(s, k).name.replace(/^The /, ""))}</button>`).join("")}</div>
+          <label class="sr" for="ocAddText">Your prompt</label>
+          <input id="ocAddText" maxlength="140" placeholder="">
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <ul id="ocMineList" class="oc-mine-list"></ul>
+      </section>`;
+    const addHints = { question: "e.g. What did {player} get you for Christmas?", occasion: "e.g. Something you'd say to a puppy",
+      note: "e.g. A note you'd leave for your flatmate" };
+    const pickAdd = k => {
+      addFrame = k;
+      $("ocAdd").querySelectorAll(".oc-frames button").forEach(b => b.classList.toggle("on", b.dataset.f === k));
+      $("ocAddText").placeholder = addHints[k] || "";
+    };
+    $("ocAdd").querySelectorAll(".oc-frames button").forEach(b => b.addEventListener("click", () => { pickAdd(b.dataset.f); $("ocAddText").focus(); }));
+    pickAdd(addFrame);
+    $("ocAdd").addEventListener("submit", e => {
+      e.preventDefault();
+      const text = $("ocAddText").value.trim();
+      if (!text) return;
+      send("add_prompt", { text, frame: addFrame });
+      $("ocAddText").value = "";
+    });
+    roomPrompts(s);
     // The spoken How to play (recorded in the Voice Booth): a Listen button on top of the steps once howto-1 exists.
     AceRoom.listen("context", $("ocBody").querySelector(".oc-how"));
+  }
+
+  // The room's own prompts under the lobby (redrawn on every update; the form above it is left alone).
+  function roomPrompts(s) {
+    const list = $("ocMineList");
+    if (!list) return;
+    const off = (s.options || {}).custom === "off", mine = s.custom || [];
+    list.innerHTML = !mine.length ? `<li class="muted">None yet. Write <code>{player}</code> and it becomes someone's name.</li>`
+      : (off ? '<li class="muted">The leader has room prompts switched off for this game.</li>' : "") + mine.map(c => `<li>
+          <span class="oc-mine-kind f-${esc(c.frame)}">${esc(frameOf(s, c.frame).name.replace(/^The /, ""))}</span>
+          <span class="oc-mine-text">${esc(c.text)}</span><small>${esc(c.by)}</small>
+          ${c.mine || s.isHost ? `<button class="link-btn" type="button" data-rm="${esc(c.id)}">Remove</button>` : ""}</li>`).join("");
+    list.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => send("remove_prompt", { id: b.dataset.rm })));
   }
 
   function between(s) {
@@ -215,17 +306,25 @@
   }
 
   // ---- The pairings, one at a time ---------------------------------------------------------------
+  // Two beats, like a punchline: the innocent quote (or photo) arrives on its own, then the made-up context
+  // stamps onto it. The server gives each pairing SHOW_SECONDS, which leaves time to read it after it lands.
   function show(s) {
     const key = `s/${s.round}/${s.si}`;
-    if (built === key) return;
+    if (built === key) { updateLaughs(s); return; }
     built = key;
     const p = s.pairs[s.pairs.length - 1];
     $("ocBody").innerHTML = `<div class="oc-show">
         <p class="oc-kicker">${s.pile ? "The Pile On" : esc(frameOf(s, s.frame).name)} · ${s.si + 1} of ${s.of}</p>
-        ${p ? pairCard(s, p, { pop: true }) : ""}
-        <p class="oc-note">${p && p.mine ? "That's your handiwork." : p && p.victim === s.you ? "You did say that. Just not like this." : "Remember your favourite. Voting is next."}</p>
+        ${p ? `<div class="oc-cell beat">${pairCard(s, p, { pop: true })}${laughChip(s, p)}</div>` : ""}
+        <p class="oc-note">${p && p.mine ? "That's your handiwork." : p && p.victim === s.you ? "You did say that. Just not like this." : "Laugh if it lands. Voting is next."}</p>
       </div>`;
+    wireLaughs($("ocBody"));
+    updateLaughs(s);
     AceFX.sound("flip");
+    clearTimeout(landTimer);
+    const cell = $("ocBody").querySelector(".oc-cell.beat");
+    if (cell) landTimer = setTimeout(() => { cell.classList.add("landed"); AceFX.sound("deal"); },
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : REVEAL_MS);
   }
 
   // ---- Vote ----------------------------------------------------------------------------------------
@@ -240,13 +339,20 @@
       prevKey = `v/${s.round}`;
       body.innerHTML = `<div class="oc-voting">
           <p class="oc-kicker">Which one is the most ridiculous?</p>
-          <div class="oc-grid n${s.pairs.length}">${s.pairs.map((p, k) => pairCard(s, p, { tag: "button", can: !s.spectating, pop: fresh, delay: k * 70 })).join("")}</div>
+          <div class="oc-grid n${s.pairs.length}">${s.pairs.map((p, k) => `<div class="oc-cell">${pairCard(s, p, { tag: "button", can: !s.spectating, pop: fresh, delay: k * 70 })}${laughChip(s, p)}</div>`).join("")}</div>
           <p class="oc-note" id="ocVoteNote"></p>
+          <div class="oc-writers" id="ocVoted"></div>
         </div>`;
       body.querySelectorAll("button.oc-pair").forEach(b => b.addEventListener("click", () => { send("vote", { choice: +b.dataset.i }); AceFX.sound("chip"); }));
+      wireLaughs(body);
     }
+    updateLaughs(s);
     $("ocVoteNote").textContent = (my >= 0 ? "Vote in. You can change it until time's up. " : s.spectating ? "" : "Tap your favourite (not your own). ")
       + `${s.voted} of ${s.voters} voted.`;
+    // Who has voted so far (seated players only, and never what they picked).
+    const inIds = new Set(s.votedIds || []);
+    $("ocVoted").innerHTML = s.board.filter(r => r.playing).map(r =>
+      AceFX.avatar(r.name, Math.max(0, seatOf(s, r.id)), inIds.has(r.id) ? "done" : "busy").outerHTML).join("");
   }
 
   // ---- Results ---------------------------------------------------------------------------------------
@@ -254,7 +360,7 @@
     const key = `r/${s.round}/${s.over ? 1 : 0}`;
     if (built === key) return;
     built = key;
-    const rows = s.pairs.slice().sort((a, b) => b.voters.length - a.voters.length);
+    const rows = s.pairs.slice().sort((a, b) => (b.top - a.top) || (b.voters.length - a.voters.length) || ((b.laughs || 0) - (a.laughs || 0)));
     let top = "";
     if (s.over) {
       const win = s.board.filter(r => (s.winners || []).includes(r.id));
@@ -262,6 +368,8 @@
       top = `<div class="oc-final">
           <p class="oc-kicker">Final scores</p>
           <h2>${esc(win.map(r => r.name).join(" & ") || "Nobody")} <b>${win.length > 1 ? "win" : "wins"}</b></h2>
+          ${(s.awards || []).length ? `<ul class="oc-awards">${s.awards.map(a => `<li class="a-${esc(a.key)}">
+              <small>${esc(a.title)}</small><b>${esc(a.names.join(" & "))}</b><span>${esc(a.detail)}</span></li>`).join("")}</ul>` : ""}
           ${b ? `<p class="oc-kicker">Out of context of the night</p>${pairCard(s, { frame: b.frame, lead: frameOf(s, b.frame).lead, twist: b.twist, answer: b.answer, pic: b.pic, victim: "", victimName: b.victim, i: 0 })}
             <p class="oc-note">Twisted by ${esc(b.twister)} · ${b.votes} of ${b.total} votes · really asked: ${esc(b.prompt)}</p>` : ""}
         </div>`;
@@ -278,7 +386,7 @@
       if (save) save.addEventListener("click", () => saveReel(s, save));
     }
     AceFX.sound("chime");
-    if (rows[0] && rows[0].top && rows[0].twister === s.you) AceFX.confetti(70);
+    if (rows[0] && rows[0].top && rows[0].twister === s.you) AceFX.confetti(rows[0].sweep ? 140 : 70);
   }
 
   // ---- The night's highlights: each round's most-voted pairing, and a picture of them to post -------------
@@ -445,6 +553,13 @@
     tickClock();
   }
 
+  // L laughs at the pairing on screen (show phase), unless you're typing somewhere.
+  document.addEventListener("keydown", e => {
+    if (e.key.toLowerCase() !== "l" || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || "")) return;
+    const chip = state && state.phase === "show" && document.querySelector(".oc-show [data-laugh]:not(:disabled)");
+    if (chip) chip.click();
+  });
+
   AceRoom.start({
     game: "context",
     title: "ACE Out of Context",
@@ -455,6 +570,7 @@
       { key: "rounds", label: "Length", choices: [["2", "2 rounds + the Pile On"], ["3", "3 rounds + the Pile On"], ["1", "1 round + the Pile On"]] },
       { key: "time", label: "Writing time", choices: [["75", "75 seconds to write"], ["50", "50 seconds"], ["100", "100 seconds"], ["130", "130 seconds"]] },
       { key: "picture", label: "Picture round", choices: [["on", "Picture round before the Pile On"], ["off", "No picture round"]] },
+      { key: "custom", label: "Room prompts", choices: [["on", "Use prompts players add"], ["off", "Only the built-in prompts"]] },
     ],
     myTurn: s => !!(s.mine && !s.mine.text) || (s.phase === "vote" && !s.spectating && !(s.pairs || []).some(p => p.myVote)),
     iWon: s => (s.winners || []).includes(s.you),
@@ -468,11 +584,12 @@
       <li>The kind of context changes each round: <b>The Question</b> (what were they really asked?), <b>The Occasion</b> (where did they say this out loud?) and <b>The Note</b> (where was this note left?).</li>
       <li><b>The Picture</b> (if it's switched on) is one more round: you pick one of four stock photos for an innocent reason, and the next player, who only sees the photo, writes the caption you "posted" it with.</li>
       <li><b>Vote.</b> Every pairing is shown, then everyone votes for the most ridiculous one (not the one you twisted). People watching can vote too.</li>
-      <li><b>Scoring.</b> The twister gets 100 a vote, and 100 more for the most votes outright. Whoever's words were twisted gets 50 a vote for being a good sport. Each round is worth more than the last: double in round 2, triple in round 3, and so on.</li>
+      <li><b>Laugh.</b> While the pairings are shown (and during the vote) tap 😂, or press L, on the ones that get you. Laughs don't score on their own, but they break a tie for the most votes, and the most-laughed-at twister is the night's Crowd favourite.</li>
+      <li><b>Scoring.</b> The twister gets 100 a vote, and 100 more for the most votes outright (a tie goes to the one with more laughs). Every vote on one pairing (3 or more) is a <b>clean sweep</b>: 100 more. Whoever's words were twisted gets 50 a vote for being a good sport. Each round is worth more than the last: double in round 2, triple in round 3, and so on.</li>
       <li>Stuck? <b>Pick for me</b> fills in a stock line: a stock twist scores half, and a stock answer earns nothing when it's twisted.</li>
       <li><b>The Pile On.</b> The quote that got off lightest comes back. Everyone else twists that same quote, any of the three ways. 300 a vote, 300 more for the most votes, and the quote's owner gets 100 for every vote cast.</li>
     </ol>
-    <p class="muted small">Prompts live in <code>party/context/prompts.txt</code>; <code>{player}</code> in a prompt becomes someone's name. <a href="pictures/credits.html" target="_blank" rel="noopener">Photo credits</a>.</p>`,
+    <p class="muted small">In the lobby anyone can add <b>room prompts</b> for any of the three rounds; they're dealt first (never back to whoever wrote them), the results say whose prompt it was, and they stay for the next game. The built-in prompts and photos you haven't had lately come up first, so a night of games doesn't repeat. At the end: <b>Most damage</b>, <b>Best sport</b> and <b>Crowd favourite</b>. Prompts live in <code>party/context/prompts.txt</code>; <code>{player}</code> in a prompt becomes someone's name. <a href="pictures/credits.html" target="_blank" rel="noopener">Photo credits</a>.</p>`,
     render(s, a) {
       api = a;
       send = a.send;
