@@ -2,6 +2,8 @@
 #
 #   topic | crew question | decoy question | crew answers | decoy answers
 #
+# - Point questions ("Who here...?"): put just @ in both answer lists. Players answer by picking a player.
+#
 # - The crew all get the crew question. The imposter gets the decoy question (or, in "The imposter knows" mode,
 #   only the topic). A good decoy is close enough that its answers could pass for crew answers, but not always.
 # - The two answer lists are only for bots: they answer from their own list, and use the lists to sniff out an
@@ -91,3 +93,43 @@ words | Name something you shout | Name something you whisper | help, goal, fire
 words | Name a colour | Name a flavour | red, blue, green, yellow, purple, orange, pink, black, white, brown | chocolate, vanilla, strawberry, mint, lemon, salt and vinegar, barbecue, cheese, caramel, banana
 words | Name a word that means big | Name a word that means fast | huge, giant, large, massive, enormous, gigantic, tall, wide, jumbo, mega | quick, rapid, speedy, swift, zoom, hasty, brisk, nippy, flying, lightning
 words | Name something you say on the phone | Name something you say when you meet someone | hello, hang on, can you hear me, bye, who's this, call you back, what, you're breaking up, love you, okay | hello, hi, nice to meet you, how are you, g'day, what's your name, hey, good morning, pleasure, yo
+
+# ---- More text pairs (Dec 29) ----
+food | Name something you'd order at a cafe | Name something you'd order at a pub | coffee, latte, croissant, muffin, toastie, cake, tea, smoothie, banana bread, eggs | chips, parma, beer, burger, steak, schnitzel, pint, wedges, cider, nachos
+food | Name something crunchy | Name something salty | chips, apple, carrot, popcorn, crackers, nuts, celery, toast, pretzels, cereal | chips, pretzels, popcorn, olives, nuts, bacon, crackers, cheese, soy sauce, pickles
+home | Name something you'd find in a junk drawer | Name something you'd find in a handbag | batteries, rubber bands, keys, pens, tape, scissors, takeaway menus, string, coins, screws | lipstick, wallet, keys, tissues, phone, mints, pens, receipts, sunglasses, hand cream
+home | Name something you'd find in a shed | Name something you'd find in a toolbox | lawn mower, rake, spade, bike, ladder, hose, paint, spider, wheelbarrow, drill | hammer, screwdriver, spanner, nails, tape measure, pliers, drill, screws, saw, level
+places | Name something at a hairdresser | Name something at a dentist | scissors, mirror, chair, dryer, shampoo, comb, magazine, gel, cape, razor | drill, chair, mirror, mask, toothbrush, gloves, light, floss, magazine, x-ray
+places | Name something at a library | Name something at a bookshop | books, shelves, computers, quiet, librarian, desk, chairs, magazines, card, printer | books, shelves, cashier, bookmarks, cards, coffee, posters, gift wrap, magazines, sale
+people | Name something a chef shouts | Name something a coach shouts | yes chef, service, hands, behind, hot, order up, faster, plate it, two minutes, where's my | run, faster, pass, go, defence, push, come on, shoot, hustle, again
+people | Name something you'd find in a superhero's lair | Name something you'd find in a villain's lair | computer, costume, car, gadgets, map, gym, cape, trophies, screens, butler | laser, cage, throne, shark tank, trap door, screens, cat, evil plan, minions, rocket
+things | Name something that's shiny | Name something that's expensive | gold, diamond, mirror, coin, trophy, car, jewellery, glitter, chrome, foil | car, house, diamond, watch, gold, phone, holiday, jewellery, boat, art
+things | Name something that's heavy | Name something that's hard to move | piano, fridge, car, rock, elephant, couch, anvil, safe, truck, bed | couch, piano, fridge, mountain, bed, wardrobe, safe, boulder, house, car
+things | Name something that smells good | Name something that smells bad | flowers, bread, coffee, perfume, candles, cookies, bacon, rain, cake, lemon | socks, bin, eggs, fish, feet, garbage, sewer, skunk, milk, cheese
+animals | Name an animal that lives in a tree | Name an animal that lives underground | koala, monkey, possum, squirrel, bird, sloth, owl, snake, frog, parrot | mole, worm, rabbit, wombat, ant, badger, snake, meerkat, fox, beetle
+fun | Name something you'd see at a concert | Name something you'd see at a festival | stage, band, lights, crowd, speakers, merch, drums, guitar, fans, phones | tents, food trucks, mud, wristbands, crowd, stage, flags, glitter, rides, portaloos
+fun | Name a superpower | Name something you'd wish for | flying, invisibility, super strength, teleporting, mind reading, speed, time travel, x-ray vision, healing, laser eyes | money, love, health, world peace, more wishes, a house, fame, a car, happiness, flying
+time | Name something you do on a Monday morning | Name something you do on a Friday night | coffee, work, groan, alarm, shower, school, traffic, emails, sleep in, gym | party, pizza, movies, drinks, games, go out, takeaway, sleep, date, friends
+words | Name something you say when you're surprised | Name something you say when you're scared | wow, what, no way, oh my god, really, whoa, huh, oh, seriously, omg | help, run, no, oh no, what was that, mum, who's there, ahh, stop, please
+# ---- Number questions: answer with a number (Dec 29) ----
+numbers | How many hours of sleep do you need to feel good? | How many hours a day are you on your phone? | 7, 8, 9, 6, 10, 7.5, 8.5, 6.5, 9.5, 5 | 3, 4, 5, 6, 2, 7, 8, 10, 1, 12
+numbers | How many cups of coffee or tea a day is too many? | How many slices of pizza can you eat in one go? | 3, 4, 5, 6, 2, 8, 10, 7, 4, 5 | 3, 4, 5, 6, 8, 2, 10, 7, 12, 4
+numbers | At what age should you move out of home? | At what age did you get your first phone? | 18, 20, 21, 22, 25, 19, 23, 24, 30, 17 | 10, 12, 13, 14, 15, 11, 16, 9, 8, 17
+numbers | How many friends could you call at 3 AM? | How many people have you been on holiday with? | 1, 2, 3, 4, 5, 0, 6, 2, 3, 1 | 2, 4, 5, 6, 3, 8, 10, 1, 12, 7
+numbers | Out of 10, how good a cook are you? | Out of 10, how good a singer are you? | 5, 6, 7, 4, 8, 3, 2, 9, 6, 5 | 2, 3, 4, 1, 5, 6, 0, 7, 3, 2
+numbers | How many minutes is it OK to be late? | How many minutes does your shower take? | 5, 10, 15, 2, 0, 20, 3, 30, 1, 7 | 5, 10, 15, 8, 20, 3, 12, 30, 6, 7
+numbers | How much would you pay for a great burger, in dollars? | How much would you pay for a movie ticket, in dollars? | 15, 20, 25, 18, 22, 30, 12, 16, 28, 35 | 15, 20, 18, 22, 25, 12, 16, 10, 30, 14
+numbers | How many days could you survive without your phone? | How many days could you go without showering? | 1, 2, 3, 5, 7, 0, 10, 14, 4, 30 | 1, 2, 3, 4, 5, 7, 0, 10, 6, 14
+# ---- Point questions: pick a player (Dec 29) ----
+the group | Who here would win a dance-off? | Who here would win a karaoke night? | @ | @
+the group | Who here would survive longest in a zombie apocalypse? | Who here would last longest on a desert island? | @ | @
+the group | Who here is most likely to be famous one day? | Who here is most likely to be rich one day? | @ | @
+the group | Who here would be the best teacher? | Who here would be the best parent? | @ | @
+the group | Who here is most likely to get lost? | Who here is most likely to miss a flight? | @ | @
+the group | Who here would win in a fist fight? | Who here would win an arm wrestle? | @ | @
+the group | Who here would be the worst driver? | Who here would be the worst at parking? | @ | @
+the group | Who here would make the best spy? | Who here would make the best detective? | @ | @
+the group | Who here tells the best stories? | Who here tells the best jokes? | @ | @
+the group | Who here would cry at a sad movie? | Who here would scream at a scary movie? | @ | @
+the group | Who here would eat something off the floor? | Who here would eat something way past its use-by date? | @ | @
+the group | Who here would be first to try a new food? | Who here would be first to try an extreme sport? | @ | @
