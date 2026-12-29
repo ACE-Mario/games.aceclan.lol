@@ -102,6 +102,18 @@ def main():
     for a in data.get("agendas", []):
         if isinstance(a, dict) and a.get("side", "") not in ("", "guilty", "not"):
             bad.append(f"agenda side must be '', 'guilty' or 'not': {a}")
+    # the "Stuck?" card (court.py _prompts): each list at least 4 lines (four are shown at a time), each at most 140
+    prompts = data.get("prompts") or {}
+    for k in ("ask", "stand", "judge", "spin_prosecution", "spin_defence"):
+        lst = prompts.get(k)
+        if not isinstance(lst, list) or len(lst) < 4:
+            bad.append(f"prompts.{k}: at least 4 lines")
+            continue
+        for x in lst:
+            if not isinstance(x, str) or not x.strip() or len(x) > 140:
+                bad.append(f"prompts.{k}: each line 1-140 characters: {x!r}")
+            elif re.search(r"\{(?!(defendant|charge|witness|card|floor)\})\w+\}", x):
+                bad.append(f"prompts.{k}: unknown {{placeholder}} in: {x}")
     if re.search(r"\bsocks?\b", json.dumps(data), re.I):
         bad.append("no socks anywhere (another courtroom game's theme)")
     for b in bad:

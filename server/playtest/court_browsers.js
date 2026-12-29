@@ -175,11 +175,37 @@ const why = e => { const l = String(e.message || e).split("\n"); return [l[0], .
         await shot(p, `c${m.ci + 1}-sign-${p.name}`);
       });
       if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && !m.myVote) await once("vote", async () => { await p.click("[data-vote=not]").catch(() => {}); });
+      // Dec 29: the jury's favourite, the crowd buttons, the "Stuck?" card
+      if ((r === "witness" || r === "jury" || mine == null) && m.phase === "deliberate" && m.myFav == null) await power("fav", async () => {
+        await p.click("[data-fav]", { force: true, timeout: 8000 }); await sleep(900);
+        if ((await st(p)).myFav == null) fail(`${p.name}: the jury's favourite pick didn't stick`);
+        await shot(p, `c${m.ci + 1}-fav-${p.name}`);
+      });
+      if (m.phase === "turn" && m.floor !== mine) await power("react", async () => {
+        const n0 = ((await st(p)).events || []).filter(e => e.kind === "react").length;
+        await p.click("[data-react=laugh]", { force: true, timeout: 8000 }); await sleep(250); await shot(p, `c${m.ci + 1}-react-${p.name}`); await sleep(650);
+        const n1 = ((await st(p)).events || []).filter(e => e.kind === "react").length;
+        if (n1 <= n0 && n0 < 14) fail(`${p.name}: the laugh button sent nothing`);
+      });
+      if ((r === "prosecution" || r === "defence") && m.floor === mine && ["opening", "turn", "closing"].includes(m.phase) && m.prompts) await power("tips", async () => {
+        if (!(await p.$(".kc-tips:not([hidden])"))) fail(`${p.name}: no "Stuck?" card on the floor (${m.phase})`);
+        const q1 = await p.textContent(".kc-tips q").catch(() => "");
+        await p.keyboard.press("t"); await sleep(300);
+        const q2 = await p.textContent(".kc-tips q").catch(() => "");
+        if (q1 && q1 === q2 && m.prompts.lines.length > 1) fail(`${p.name}: T didn't flick to another line`);
+        await shot(p, `c${m.ci + 1}-tips-${p.name}`);
+      });
     }
     await sleep(350);
   }
   await sleep(1500);
   await A.screenshot({ path: `${SHOTS}/99-final.png` });
+  // the court record: close the Game over card, open the first case and check the new lines are there
+  await A.mouse.click(20, 400).catch(() => {}); await sleep(600);
+  const rec = await A.evaluate(() => { const d = document.querySelector(".kc-hist details"); if (!d) return null; d.open = true; d.scrollIntoView({ block: "center" }); return d.innerText; });
+  await sleep(500); await A.screenshot({ path: `${SHOTS}/99-record.png` });
+  if (rec) console.log("court record, case 1:", rec.replace(/\s+/g, " ").slice(0, 400));
+  else fail("no court record at the end");
   const end = await A.evaluate(() => (document.body.innerText.match(/Court is adjourned[^\n]*/) || [""])[0]);
   console.log("result:", end);
   console.log("powers used by the browsers:", [...used].join(", ") || "none");
