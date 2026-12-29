@@ -294,7 +294,41 @@
     return `<div class="irow" data-kind="${kind}" data-i="${i}">
       <button class="ipick" data-pick title="Change item">${AceIcons.item(t.item)}<span>${esc(nameOf(t.item))}</span><i>▾</i></button>
       <input class="irate" type="number" min="0" step="any" value="${t.rate}" aria-label="Per minute"><span class="per">${plan.mode === "max" && kind === "t" ? "share" : "/min"}</span>
-      <button class="x" data-del aria-label="Remove">×</button></div>`;
+      <button class="x" data-del aria-label="Remove">×</button>
+      ${kind === "t" ? `<button class="waysbtn${t.open ? " on" : ""}" data-ways>${plan.force[t.item] ? "Using " + esc(D.recipes[plan.force[t.item]].n) : "Ways to make it"} <i>${t.open ? "▴" : "▾"}</i></button>
+      ${t.open ? waysHtml(t) : ""}` : ""}</div>`;
+  }
+  // "Ways to make it": every recipe for the item side by side, costed against the cheapest (1.00x), so the person can
+  // pin one; plus the raw resources the item would use, each one switchable off (a limit of 0)
+  function waysHtml(t) {
+    const force = Object.assign({}, plan.force); delete force[t.item];
+    const goal = plan.goal, key = goal === "power" ? "power" : goal === "machines" ? "buildings" : "score";
+    const list = P.research(t.item, planOpts({ rate: t.rate || 60, force, targets: [{ item: t.item, rate: t.rate || 60 }] }));
+    const ok = list.filter((x) => x.plan.status === "optimal");
+    const best = ok.length ? Math.min(...ok.map((x) => x.plan[key])) : 0;
+    const unitTxt = key === "power" ? "MW" : key === "buildings" ? "machines" : "cost";
+    let h = `<div class="ways">`;
+    if (!list.length) h += `<p class="note">${esc(nameOf(t.item))} is a raw resource: nothing to choose.</p>`;
+    else {
+      h += `<div class="wh">Ways to make ${esc(nameOf(t.item))} <span class="muted">compared on ${goal === "power" ? "power" : goal === "machines" ? "machines" : "raw resources"}</span></div>
+        <button class="way${!plan.force[t.item] ? " on" : ""}" data-pin=""><span class="wx">auto</span><span class="wn">Let the planner pick <small>uses the best mix</small></span></button>`;
+      for (const x of list) {
+        const r = x.recipe, okp = x.plan.status === "optimal";
+        const mult = okp && best > 0 ? x.plan[key] / best : okp ? 1 : null;
+        const raw = okp ? Object.entries(x.plan.raw).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `<span class="wr">${AceIcons.item(k)}${fmt(v)}</span>`).join("") : "";
+        h += `<button class="way${plan.force[t.item] === x.id ? " on" : ""}${okp ? "" : " no"}" data-pin="${esc(x.id)}" title="${okp ? fmt(x.plan[key]) + " " + unitTxt : "Can't be made with your settings"}">
+          <span class="wx${mult != null && mult <= 1.0001 ? " best" : ""}">${mult == null ? "–" : mult.toFixed(2) + "×"}</span>
+          <span class="wn">${AceIcons.building(r.b)}${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""}${x.locked ? ' <span class="tag">off</span>' : ""}
+            <small>${okp ? `${fmt(x.plan.power)} MW · ${x.plan.buildings} machines` : "not possible with your settings"}</small></span>
+          <span class="wraw">${raw}</span></button>`;
+      }
+    }
+    // the raw resources any of these ways would use, plus ones already switched off
+    const res = new Set(Object.keys(plan.limits).filter((k) => plan.limits[k] === 0));
+    for (const x of ok) for (const k in x.plan.raw) res.add(k);
+    if (res.size) h += `<div class="wh">Resources it needs <span class="muted">click to stop using one</span></div><div class="wress">${[...res].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) =>
+      `<button class="wres${plan.limits[k] === 0 ? " off" : ""}" data-res-off="${esc(k)}" title="${plan.limits[k] === 0 ? "Switched off: click to allow again" : "Click to plan without " + esc(nameOf(k))}">${AceIcons.item(k)}${esc(nameOf(k))}</button>`).join("")}</div>`;
+    return h + `</div>`;
   }
   function drawSide() {
     $("pname").value = plan.name;
@@ -339,7 +373,8 @@
   function closePicker() { $("ipop").hidden = true; pickFor = null; }
   $("ipop").addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-k]"); if (!b || !pickFor) return;
-    pickFor.item = b.dataset.k; plan.pos = {}; closePicker(); drawSide(); solve();
+    pickFor.item = b.dataset.k; plan.pos = {}; if ("open" in pickFor || plan.targets.includes(pickFor)) pickFor.open = true;
+    closePicker(); drawSide(); solve();
   });
   document.addEventListener("pointerdown", (ev) => { if (!$("ipop").hidden && !ev.target.closest("#ipop, [data-pick]")) closePicker(); });
   function drawSaved() {
@@ -355,10 +390,16 @@
       const { t } = readRow(ev.target);
       if (!ev.target.classList.contains("irate")) return;
       t.rate = Math.max(0, +ev.target.value || 0);
+      if (t.open) drawSide();
       solve();
     });
     $(id).addEventListener("click", (ev) => {
       const pick = ev.target.closest("[data-pick]"); if (pick) { openPicker(pick); return; }
+      const ways = ev.target.closest("[data-ways]"); if (ways) { const { t } = readRow(ways); t.open = !t.open; drawSide(); return; }
+      const pin = ev.target.closest("[data-pin]"); if (pin) { const { t } = readRow(pin);
+        if (pin.dataset.pin) plan.force[t.item] = pin.dataset.pin; else delete plan.force[t.item]; worth = null; drawSide(); solve(); return; }
+      const ro = ev.target.closest("[data-res-off]"); if (ro) { const k = ro.dataset.resOff;
+        if (plan.limits[k] === 0) delete plan.limits[k]; else plan.limits[k] = 0; worth = null; drawSide(); solve(); return; }
       if (!ev.target.closest("[data-del]")) return;
       const { row, list } = readRow(ev.target);
       list.splice(+row.dataset.i, 1); drawSide(); solve();
