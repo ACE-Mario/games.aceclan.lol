@@ -1,5 +1,6 @@
 // The 128 civics questions and answers, 2025 version of the US naturalization civics test (USCIS form M-1778, 09/25).
 // Built from the official PDF. "now" answers (people in office) are as of December 2026: update them at uscis.gov/citizenship/testupdates.
+// until = the date a "now" answer is known to go out of date (from then on the page asks you to check the new name).
 // need = how many answers the question asks for; vary = depends on where you live (self-marked, or checked from your state).
 window.CIVICS_UPDATED = "December 2026";
 window.CIVICS = [
@@ -32,7 +33,7 @@ window.CIVICS = [
 {"n": 27, "q": "How many senators does each state have?", "a": ["Two (2)"], "sec": "American Government", "sub": "System of Government"},
 {"n": 28, "q": "Why does each state have two senators?", "a": ["Equal representation (for small states)", "The Great Compromise (Connecticut Compromise)"], "sec": "American Government", "sub": "System of Government"},
 {"n": 29, "q": "Name your U.S. representative.", "a": [], "sec": "American Government", "sub": "System of Government", "note": "Residents of territories with nonvoting Delegates or Resident Commissioners may provide the name of that Delegate or Commissioner. Also acceptable is any statement that the territory has no (voting) representatives in Congress.", "vary": 1},
-{"n": 30, "q": "What is the name of the Speaker of the House of Representatives now?", "a": ["(Mike) Johnson", "James Michael Johnson"], "sec": "American Government", "sub": "System of Government", "star": 1, "now": 1},
+{"n": 30, "q": "What is the name of the Speaker of the House of Representatives now?", "a": ["(Mike) Johnson", "James Michael Johnson"], "sec": "American Government", "sub": "System of Government", "star": 1, "now": 1, "until": "2027-01-03", "untilNote": "Mike Johnson is Speaker until the new Congress (the 120th) meets in January 2027 and the House elects a Speaker. From then on, give the name of the new Speaker."},
 {"n": 31, "q": "Who does a U.S. senator represent?", "a": ["Citizens of their state", "People of their state"], "sec": "American Government", "sub": "System of Government"},
 {"n": 32, "q": "Who elects U.S. senators?", "a": ["Citizens from their state"], "sec": "American Government", "sub": "System of Government"},
 {"n": 33, "q": "Who does a member of the House of Representatives represent?", "a": ["Citizens in their (congressional) district", "Citizens in their district", "People from their (congressional) district", "People in their district"], "sec": "American Government", "sub": "System of Government"},
