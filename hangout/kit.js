@@ -444,7 +444,8 @@ export function makeKit(engine, area) {
     spawn(p) { R.spawns.push({ x: p.x || 0, z: p.z || 0, facing: p.facing || 0 }); },
     /** A door to another room. Stand on the glowing mat to go through. {to: room id, x, z (on the wall),
      *  facing (into this room), label, color, id (optional, e.g. "lounge.north": the world map can relink it)}. You arrive in front of the door in the other room that leads back here.
-     *  A door to a room that isn't installed yet shows "Coming soon" and stays shut. */
+     *  A door to a room that isn't installed yet shows "Coming soon" (or p.sub) and stays shut: with style "doors" it is a
+     *  pair of closed wooden doors, otherwise a dark doorway. */
     door(p) {
       const facing = p.facing || 0;
       const fx = Math.sin(facing), fz = Math.cos(facing);
@@ -459,7 +460,10 @@ export function makeKit(engine, area) {
       // room's colour instead of neon tubes, and a name plaque fixed to the wall above. The colour still tells rooms
       // apart: the inlay, the light beyond the door, the doormat and the plaque's bar.
       const frame = kit.mat(p.frame || "#4a3222", { roughness: 0.7 }), frameDark = kit.mat("#2e1f15", { roughness: 0.75 });
-      const inlay = kit.mat(color, { emissive: color, emissiveIntensity: 0.35, roughness: 0.5 });
+      // (Dec 29: the inlay glowed at 0.35 and read as neon strips down a long corridor; now it's paint with a faint
+      // sheen of its colour, still easy to tell apart)
+      const paint = "#" + new THREE.Color(color).lerp(new THREE.Color("#4a3222"), 0.3).getHexString();   // a little toned into the wood
+      const inlay = kit.mat(paint, { emissive: paint, emissiveIntensity: 0.12, roughness: 0.6 });
       const brassM = kit.mat("#c89b3c", { metalness: 0.55, roughness: 0.38 });
       const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
       // the posts stop under the lintel (they used to run into it and the shared faces flickered)
@@ -487,10 +491,12 @@ export function makeKit(engine, area) {
       const portal = add(new THREE.PlaneGeometry(2.4, 3.0), portalMat, 0, 1.5, 0.03);
       portal.castShadow = false;
       // style: "doors": a pair of real doors in the frame that swing open as you walk up (the light is behind them).
+      // A door that leads nowhere yet gets the same pair of doors, shut for good, with dark glass: before Dec 29 it was
+      // an empty black doorway, which looked like a hole in the wall rather than a room still to come.
       const leaves = [];
-      if (p.style === "doors" && open) {
+      if (p.style === "doors") {
         const wood = kit.mat(p.wood || "#5a3a26", { roughness: 0.6 }), mould = kit.mat("#3a2619", { roughness: 0.65 });
-        const glass = new THREE.MeshBasicMaterial({ color: beyond, toneMapped: false });
+        const glass = open ? new THREE.MeshBasicMaterial({ color: beyond, toneMapped: false }) : kit.mat("#2a2420", { roughness: 0.4 });
         for (const side of [-1, 1]) {
           const hinge = new THREE.Group();
           hinge.position.set(side * 1.18, 0, 0.16);
@@ -515,7 +521,7 @@ export function makeKit(engine, area) {
           b.done(leaf);
           hinge.add(leaf);
           g.add(hinge);
-          leaves.push({ hinge, side });
+          if (open) leaves.push({ hinge, side });          // a shut door never swings
         }
       }
       // a doormat in the room's colour: stand on it to go through
@@ -535,7 +541,7 @@ export function makeKit(engine, area) {
       g.userData.keep = true;                       // hides itself and swings: never merged by kit.batchStatic
       root.add(g);
       const label = (link ? "" : p.label) || engine.areaName(to);
-      const sign = kit.sign({ text: label, sub: open ? "" : "Coming soon", accent: open ? color : "#6b6258", w: 2.6, h: open ? 0.5 : 0.62, depth: 0.32,
+      const sign = kit.sign({ text: label, sub: open ? "" : (p.sub || "Coming soon"), accent: open ? color : "#6b6258", w: 2.6, h: open ? 0.5 : 0.62, depth: 0.32,
         x: (p.x || 0), y: open ? 3.85 : 3.9, z: (p.z || 0), ry: facing, px: 900 });
       sign.mesh = sign.group;
       sign.group.userData.keep = true;

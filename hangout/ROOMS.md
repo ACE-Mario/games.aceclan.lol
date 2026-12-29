@@ -78,7 +78,7 @@ All shape helpers take `x, y, z, ry` and `solid` (blocks walking). `y` is the **
 | `kit.canvas({ w, h, px, x, y, z, ry, fps, draw(ctx, W, H, t) })` | A screen you draw on with the 2D canvas. `fps` redraws it while you're in the room; `.redraw()` any time. |
 | `await kit.gltf(url, { x, y, z, ry, scale, solid })` | Load a `.glb` / `.gltf` model. |
 | `kit.spawn({ x, z, facing })` | Where people appear when they don't come through a door. |
-| `kit.door({ to, x, z, facing, label, color, id })` | A door to another room. Walk onto its glowing mat to go through. |
+| `kit.door({ to, x, z, facing, label, color, id, style, sub })` | A door to another room. Walk onto its glowing mat to go through. `style: "doors"` = a pair of doors that swing open as you walk up (shut for good, dark glass, when the room isn't there). `sub` = the line under the sign while it leads nowhere (default "Coming soon"). |
 | `kit.use({ x, z, r, label, onUse })` | Something to use. Shows "E  label" (a Use button on phones) when you're within `r` metres. |
 | `kit.cabinet({ game, title, color, x, z, facing, art })` | An arcade cabinet that starts an ACE game (folder id, e.g. `"poker"`) for everyone. |
 | `kit.panel({ title, html, wide, onClose })` | A 2D window over the 3D view (card tables, slot machines, menus). Returns `{ el, close() }`; walking stops while it's open. |

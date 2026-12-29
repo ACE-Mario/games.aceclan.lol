@@ -270,7 +270,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Room | File | Server side |
 | --- | --- | --- |
 | Lounge (arrival) | `lounge.js` | |
-| Hallway (door per room) | `hallway.js` | |
+| Hallway (door per room: flag sign + live "who's inside" plate per door, clickable room list, bench seats, shut doors for free slots) | `hallway.js` | |
 | Arcade (cabinet per party game) | `arcade.js` | |
 | Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |
 | History Hall (month by month) | `history.js` | `server/history_hall.py` |
@@ -284,7 +284,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Walk-in Dungeon (Tabletop scene as 3D level) | `dungeon.js`, `dungeon/` | `tabletop.py` |
 | Dub Off Booth | `dubbooth.js` | `dub.py` |
 | Town of ACE Square (3D village) | `townsquare.js` | `games/townsquare.py`, `town.py` |
-| Minecraft World (live MC region) | `mcworld.js` | `games/mcworld.py`, `mcskin.py`, `server/mclink.py` |
+| Minecraft World (live MC region; MC server gone, so no Hallway door since Dec 29: rooms.json `"hall": false`, still on the map) | `mcworld.js` | `games/mcworld.py`, `mcskin.py`, `server/mclink.py` |
 | Minecraft Import Room / garden | via `_vox.js` + `build/schematic.js` | |
 
 - Build mode: `build/build.js` (hammer button), `build/schematic.js` (.litematic/.nbt/.schem). Server: `games/hangoutbuild.py`.

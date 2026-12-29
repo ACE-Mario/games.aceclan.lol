@@ -42,7 +42,10 @@ export default {
     const pairs = Math.max(3, Math.ceil(slots.length / 2));
     const D = ENTRY + pairs * SEG + 1;                     // entrance area, the door pairs, a bit before the end wall
     const south = D / 2, north = -D / 2;
-    kit.sky("#0b0a12");
+    // The haze starts far off (Dec 29): the "calm" look's default haze (14-45 m) swallowed both ends of this 45 m+
+    // corridor, so from the entrance the Cinema was a black void and from the Cinema the Lounge door was too. Now you
+    // can see the marquee from the moment you walk in, with only a light haze over the far end.
+    kit.sky("#0b0a12", [40, 110]);
 
     // ---- Shell (Dec 23 restyle, the Senseless look: chunky, clean, baked lamp light): wide oak boards, painted
     // green walls above chunky rounded panelling, a coffered ceiling of rounded beams with a drum lamp over every
@@ -80,6 +83,7 @@ export default {
     // ---- Doors down both sides, each with a name plate, a painting and a wall lamp ----
     const ARTS = ["landscape", "portrait", "sunset", "abstract", "map"];
     const plates = [];
+    const doorSpots = new Map();                           // room id -> where to stand in front of its door (directory clicks)
     slots.forEach((s, i) => {
       const pair = Math.floor(i / 2), left = i % 2 === 0;
       const z = south - ENTRY - pair * SEG;
@@ -93,17 +97,29 @@ export default {
         kit.frame({ x, z: z - 3.0, y: 2.35, ry: facing, w: 0.95, h: 1.2, art: ARTS[i % ARTS.length], seed: i * 11 + 3, frame: i % 3 ? "gold" : "wood" });
         return;
       }
-      const d = kit.door({ to: s.to, id: s.id, x, z, facing, color, label: s.to ? s.name : "Free door", style: "doors" });
+      const d = kit.door({ to: s.to, id: s.id, x, z, facing, color, label: s.to ? s.name : "Free door", sub: "Build a room", style: "doors" });
       const num = String(i + 1).padStart(2, "0");
       const toId = d.to;                                   // the world map may have pointed it elsewhere
-      plates.push(namePlate(kit, { x, z: z + 2.3, ry: facing, num, color, get name() { return d.open ? (d.label || kit.engine.areaName(toId)) : "Free door"; }, id: toId, open: d.open }));
+      const info = { x, z: z + 2.3, ry: facing, num, color, get name() { return d.open ? (d.label || kit.engine.areaName(toId)) : "Free door"; }, id: toId, open: d.open };
+      plates.push(namePlate(kit, info));
+      // A flag sign sticking out of the wall above the plate (Dec 29), like room numbers in a hotel corridor: the plates
+      // and door signs are flat on the wall, so from down the hall you saw them edge on and couldn't read any of them.
+      // This one faces up and down the corridor, so you can spot a room's number and name (and whether anyone's in)
+      // from the far end.
+      if (!kit.mobile || d.open) plates.push(flagSign(kit, { ...info, get name() { return info.name; }, left }));
+      doorSpots.set(toId || s.id, { x: x + Math.sin(facing) * 2.6, z, facing: facing + Math.PI });
       kit.sconce({ x, z: z - 1.85, y: 2.45, ry: facing });
       kit.frame({ x, z: z - 3.0, y: 2.35, ry: facing, w: 0.95, h: 1.2, art: ARTS[i % ARTS.length], seed: i * 11 + 3, frame: i % 3 ? "gold" : "wood" });
     });
     // Down the middle: upholstered benches and round tables with flowers, in turn
     for (let p = 0; p < pairs; p++) {
       const z = south - ENTRY - p * SEG - SEG / 2;
-      if (p % 2 === 0) kit.bench({ x: 0, z, ry: Math.PI / 2, len: 2.0 });
+      if (p % 2 === 0) {
+        kit.bench({ x: 0, z, ry: Math.PI / 2, len: 2.0 });
+        // Somewhere to sit while you wait for the others (Dec 29): two places a side, facing the doors.
+        for (const dz of [-0.48, 0.48]) for (const sx of [-1, 1])
+          kit.seat({ x: sx * 0.14, z: z + dz, h: 0.52, facing: sx * Math.PI / 2, r: 0.7, label: "Sit on the bench" });
+      }
       else {
         kit.model({ x: 0, z, block: { w: 1.1, d: 1.1, h: 0.8 }, parts: [
           { shape: "lathe", points: [[0, 0], [0.34, 0], [0.34, 0.06], [0.1, 0.12], [0.08, 0.66], [0, 0.66]], color: "#3a2619" },
@@ -114,6 +130,7 @@ export default {
     }
 
     // ---- The far end: the Cinema's grand door, or a window over the city ----
+    const cinemaSpot = { x: 0, z: north + 2.6, facing: Math.PI };
     if (end) {
       kit.door({ to: "cinema", id: "hallway.cinema", x: 0, z: north, facing: 0, color: "#ff4655", label: end.name || "Cinema", style: "doors", wood: "#5c1020" });
       cinemaFront(kit, north);
@@ -127,7 +144,14 @@ export default {
     for (const sx of [-1, 1]) kit.plant({ x: sx * (W / 2 - 0.6), z: south - 0.7 });
     const list = [...(end ? [{ name: end.name || "Cinema", num: "END", id: "cinema", color: "#ff4655" }] : []),
       ...slots.filter(s => s.to).map((s, i) => ({ name: s.name, num: String(slots.indexOf(s) + 1).padStart(2, "0"), id: s.to, color: COLORS[slots.indexOf(s) % COLORS.length] }))];
-    directory(kit, -W / 2, south - 4.2, Math.PI / 2, list);
+    const dir = directory(kit, -W / 2, south - 4.2, Math.PI / 2, list);
+    // Tap a room on the directory to walk straight to its door (you land in front of it, facing it): the corridor
+    // is long, and this is quicker than the map when you're already standing here.
+    if (!EXPORT) kit.click(dir.mesh, hit => {
+      const r = dir.rowAt(hit.uv);
+      const spot = r && (r.id === "cinema" ? cinemaSpot : doorSpots.get(r.id));
+      if (spot) kit.teleport(spot);
+    });
     kit.board({ w: 2.1, h: 2.4, x: W / 2, y: 2.55, z: south - 4.2, ry: -Math.PI / 2, px: 440, draw(ctx, w, h) {
       const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
@@ -154,8 +178,10 @@ export default {
     const said = new Map();
     kit.onFrame(dt => {
       tick += dt; if (tick < 1.5) return; tick = 0;
-      plates.forEach(p => {
-        const key = p.info.open ? `${p.info.name}|${kit.engine.peopleIn(p.info.id).length}` : "free";
+      // (the key includes who's inside, so a plate redraws when someone walks in or out, not every tick)
+      const who = id => kit.engine.peopleIn(id).map(o => o.name || "Someone").join(",");
+      [...plates, dir].forEach(p => {
+        const key = p.info.open ? `${p.info.name}|${p.info.list ? p.info.list.map(r => who(r.id)).join("|") : who(p.info.id)}` : "free";
         if (said.get(p) !== key) { said.set(p, key); p.redraw(); }
       });
     });
@@ -187,24 +213,34 @@ function namePlateBoard(kit, p) {
     const widest = Math.max(...shown.map(l => ctx.measureText(l).width));
     if (widest > w - 30) ctx.font = `700 ${Math.floor(40 * (w - 30) / widest)}px Rajdhani, sans-serif`;   // a long word: smaller, never cut off
     shown.forEach((l, i) => ctx.fillText(l, w / 2, 200 + i * 42));
-    const n = p.open ? kit.engine.peopleIn(p.id).length : 0;
+    // Who's inside, by name (Dec 29: it used to be just a count): up to two names, then "+3 more".
+    const inside = p.open ? kit.engine.peopleIn(p.id).map(o => o.name || "Someone") : [];
     ctx.font = "600 30px system-ui, sans-serif";
-    ctx.fillStyle = n ? "#8fd49a" : "#a8977a";
-    ctx.fillText(p.open ? (n ? `● ${n} inside` : "Empty") : "Ready for a room", w / 2, h - 46);
+    ctx.fillStyle = inside.length ? "#8fd49a" : "#a8977a";
+    if (!p.open) ctx.fillText("Ready for a room", w / 2, h - 46);
+    else if (!inside.length) ctx.fillText("Empty", w / 2, h - 46);
+    else {
+      const shown = inside.slice(0, 2).map(n => fitText(ctx, n, w - 40));
+      if (inside.length > 2) shown.push(`+${inside.length - 2} more`);
+      shown.forEach((t, k) => ctx.fillText((k ? "" : "● ") + t, w / 2, h - 46 - (shown.length - 1 - k) * 36));
+    }
   } });
 }
 
+// The room list by the entrance. Each row shows how many people are in that room right now (green), and tapping a row
+// takes you to that room's door (see build). Returns the board with .info (for the live loop) and .rowAt(uv).
 function directory(kit, x, z, ry, list) {
   const rows = Math.max(6, list.length);
   const h = Math.min(3.2, 0.9 + rows * 0.24);       // (stays under the ceiling beams)
-  kit.board({ w: 2.3, h, x, y: 1.32 + h / 2, z, ry, px: 520, draw(ctx, w, hh) {
+  const PX = 520, HP = Math.round(PX * h / 2.3);
+  const rh = Math.min(54, (HP - 130) / Math.max(1, list.length));
+  const b = kit.board({ w: 2.3, h, x, y: 1.32 + h / 2, z, ry, px: PX, draw(ctx, w, hh) {
     const g = ctx.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, "#2c1d14"); g.addColorStop(1, "#1b110b");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, hh);
     ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 6; ctx.strokeRect(14, 14, w - 28, hh - 28);
     ctx.fillStyle = "#efe2c4"; ctx.font = "700 50px Rajdhani, sans-serif"; ctx.textAlign = "center";
     ctx.fillText("ROOMS", w / 2, 74);
     ctx.fillStyle = "#c89b3c"; ctx.fillRect(w / 2 - 60, 98, 120, 4);
-    const rh = Math.min(54, (hh - 130) / Math.max(1, list.length));
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
     if (!list.length) { ctx.fillStyle = "#a8977a"; ctx.font = "600 28px system-ui"; ctx.fillText("No rooms yet: build one!", 40, 150); }
     list.forEach((r, i) => {
@@ -212,11 +248,65 @@ function directory(kit, x, z, ry, list) {
       ctx.fillStyle = "#c89b3c"; ctx.font = `700 ${Math.round(rh * 0.7)}px Rajdhani, sans-serif`; ctx.fillText(r.num, 40, y);
       ctx.fillStyle = r.color; ctx.fillRect(122, y - rh * 0.22, 5, rh * 0.44);
       ctx.fillStyle = "#efe2c4"; ctx.font = `600 ${Math.round(rh * 0.56)}px system-ui, sans-serif`;
-      let t = r.name;
-      while (ctx.measureText(t).width > w - 180 && t.length > 3) t = t.slice(0, -2);
-      ctx.fillText(t === r.name ? t : t + "…", 142, y);
+      const n = kit.engine.peopleIn(r.id).length;
+      ctx.fillText(fitText(ctx, r.name, w - (n ? 250 : 180)), 142, y);
+      if (n) {                                         // people in there now
+        ctx.textAlign = "right"; ctx.fillStyle = "#8fd49a"; ctx.fillText(`● ${n}`, w - 40, y); ctx.textAlign = "left";
+      }
     });
+    if (list.length && !EXPORT) {
+      ctx.fillStyle = "#a8977a"; ctx.font = "600 20px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(kit.mobile ? "Tap a room to go to its door" : "Click a room to go to its door", w / 2, hh - 30);
+    }
   } });
+  b.info = { open: true, name: "directory", list };
+  // uv is 0..1 from the bottom left: turn it back into a row (rows start 134 px down, rh apart, centred on y)
+  b.rowAt = uv => {
+    const py = (1 - uv.y) * HP;
+    const i = Math.round((py - 134) / rh);
+    return i >= 0 && i < list.length && Math.abs(py - (134 + i * rh)) < rh / 2 + 2 ? list[i] : null;
+  };
+  return b;
+}
+
+// A long name cut to fit a width with "…" (canvas font already set).
+function fitText(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 2 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
+  return t + "…";
+}
+
+// The flag sign: a small double-sided board on a brass bracket, sticking 0.95 m out of the wall above a door's plate,
+// so it faces along the corridor. Number and name on both faces, and a green "● 2" when people are inside. It hangs at
+// 2.77-3.35 m: well over everyone's head, under the door's own sign and the ceiling beams.
+function flagSign(kit, p) {
+  const { THREE } = kit;
+  const out = 0.96, w = 0.86, h = 0.58, y = 3.06;
+  const inward = p.left ? 1 : -1;                      // which way "into the corridor" is along x
+  const cx = p.x + inward * (0.1 + out / 2);
+  // the bracket: a brass arm out from the wall with a small round wall plate
+  kit.box({ x: p.x + inward * (0.1 + out / 2), y: y + h / 2 + 0.03, z: p.z, w: out + 0.1, d: 0.04, h: 0.04, color: "#c89b3c", shadow: false });
+  kit.box({ x: p.x + inward * 0.03, y: y + h / 2 - 0.08, z: p.z, w: 0.06, d: 0.16, h: 0.26, color: "#3a2619", shadow: false });
+  const draw = (ctx, W, H) => {
+    ctx.fillStyle = "#2a1c13"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#c89b3c"; ctx.lineWidth = 5; ctx.strokeRect(5, 5, W - 10, H - 10);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#c89b3c"; ctx.font = "700 64px Rajdhani, sans-serif"; ctx.fillText(p.num, W / 2, 52);
+    ctx.fillStyle = p.color; ctx.fillRect(W / 2 - 34, 90, 68, 4);
+    ctx.fillStyle = "#efe2c4"; ctx.font = "700 30px Rajdhani, sans-serif";
+    ctx.fillText(fitText(ctx, p.name.toUpperCase(), W - 24), W / 2, 124);
+    const n = p.open ? kit.engine.peopleIn(p.id).length : 0;
+    ctx.font = "600 22px system-ui, sans-serif"; ctx.fillStyle = n ? "#8fd49a" : "#8a7a62";
+    ctx.fillText(p.open ? (n ? `● ${n} inside` : "Empty") : "Free", W / 2, H - 26);
+  };
+  // two faces back to back (one canvas each way, so neither reads mirrored); one redraw does both
+  const faces = [1, -1].map(dir => {
+    const s = kit.board({ w, h, x: cx, y: y, z: p.z + dir * 0.001, ry: dir > 0 ? 0 : Math.PI, px: 240, depth: 0.01, draw });
+    s.group.userData.keep = true;                     // redraws: never merged into the static batch
+    return s;
+  });
+  return { info: p, redraw() { faces.forEach(f => f.redraw()); } };
 }
 
 function cinemaFront(kit, north) {
@@ -232,9 +322,11 @@ function cinemaFront(kit, north) {
     b.userData.noBatch = true;                       // each bulb glows on its own
     kit.add(b); bulbs.push(b);
   }
-  // A soft wave of light rolls along the bulbs (smooth, never an on/off chase).
-  const hot = new THREE.Color("#fff3bf"), dim = new THREE.Color("#7a5c00");
-  kit.onFrame((dt, t) => bulbs.forEach((b, i) => b.material.color.lerpColors(dim, hot, (Math.sin(t * 1.6 - i * 0.55) + 1) / 2)));
+  // The bulbs burn steady (Dec 29). They used to run a rolling wave of light along the marquee, which from down the
+  // corridor read as a chase light: nothing in the Hangout blinks or flashes. Each bulb gets a slightly different warm
+  // tone instead, like real old bulbs, so the row still looks alive without moving.
+  const hot = new THREE.Color("#ffe9a8"), dim = new THREE.Color("#d9a441");
+  bulbs.forEach((b, i) => b.material.color.lerpColors(dim, hot, 0.55 + 0.45 * ((i * 37) % 11) / 10));
   kit.light({ type: "point", color: "#ff4655", intensity: 6, distance: 8, x: 0, y: 3.2, z: north + 1.6, important: true });
   // Film posters either side (original art: shapes, not real films)
   const posters = [["ACE NIGHT", "#7c3aed", "#ff4fd8"], ["BARON STEAL", "#0f766e", "#ffd43b"], ["THE THROW", "#9f1239", "#fda4af"], ["PENTAKILL", "#1d4ed8", "#93c5fd"]];
@@ -292,22 +384,6 @@ function runner(THREE, D) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1, Math.max(2, D / 2.6));
-  return t;
-}
-
-function night(THREE) {
-  const c = document.createElement("canvas");
-  c.width = 512; c.height = 300;
-  const g = c.getContext("2d");
-  const s = g.createLinearGradient(0, 0, 0, 300);
-  s.addColorStop(0, "#090726"); s.addColorStop(1, "#5b2a7a");
-  g.fillStyle = s; g.fillRect(0, 0, 512, 300);
-  g.fillStyle = "#fff";
-  for (let i = 0; i < 40; i++) g.fillRect((i * 131) % 512, (i * 71) % 150, 1.5, 1.5);
-  let x = 0;
-  while (x < 512) { const w = 30 + (x * 7) % 40, h = 80 + (x * 13) % 120; g.fillStyle = "#0a0818"; g.fillRect(x, 300 - h, w, h); x += w + 4; }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
