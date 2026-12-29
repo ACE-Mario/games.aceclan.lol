@@ -29,3 +29,28 @@ Getting around | hot air balloon; submarine; helicopter; tandem bike; cable car;
 Halloween | pumpkin; skeleton; black cat; haunted house; spider web; candy corn; broomstick; trick or treat; cauldron; gravestone
 Clothes | bow tie; wellies; tuxedo; sombrero; scarf; tracksuit; high heels; onesie; cowboy hat; raincoat
 Around town | traffic light; fountain; bus stop; post box; statue; zebra crossing; skyscraper; lamp post; market stall; roundabout
+At the zoo | zookeeper; elephant; monkey bars; penguin pool; gift shop; lion's den; feeding time; giraffe neck; aquarium; petting farm
+Under the sea | shipwreck; jellyfish; coral reef; shark fin; treasure map; mermaid; seahorse; diver; whale; pufferfish
+On a farm | barn; tractor ride; haystack; chicken coop; windmill; pig in mud; milking a cow; scarecrow; sheep shearing; duck pond
+At the airport | suitcase; passport; boarding pass; luggage belt; control tower; runway; security scanner; jet lag; duty free; window seat
+Desserts | ice cream sundae; cupcake; jelly; cheesecake; apple pie; chocolate fountain; banana split; lollipop; birthday candles; trifle
+Pirates | pirate ship; eye patch; parrot; treasure chest; walking the plank; hook hand; message in a bottle; cannon; skull and crossbones; desert island
+Winter | snowman; ice skating; snowball fight; sled; mittens; icicle; hot chocolate; ski lift; frozen lake; igloo
+Tools | hammer; screwdriver; saw; ladder; tape measure; spanner; drill; paintbrush; toolbox; spirit level
+Wild West | cowboy; cactus; sheriff's badge; saloon; lasso; tumbleweed; horseshoe; wanted poster; stagecoach; gold rush
+The office | photocopier; coffee mug; stapler; swivel chair; sticky note; meeting; filing cabinet; water cooler; laptop; deadline
+At the cinema | popcorn; 3D glasses; ticket; big screen; usher; front row; trailer; slushie; red carpet; crying at the ending
+Road trip | map; petrol station; caravan; traffic jam; sat nav; car sick; motel; picnic; roadside sign; flat battery
+Gym | treadmill; dumbbell; yoga mat; sweatband; skipping rope; protein shake; personal trainer; push-up; rowing machine; bench press
+Bugs | ladybird; butterfly; spider; bee; ant hill; caterpillar; grasshopper; dragonfly; beetle; firefly
+Medieval times | knight; catapult; drawbridge; jester; sword in the stone; dungeon; jousting; shield; castle tower; royal feast
+At the fair | ferris wheel; candy floss; dodgems; carousel; coconut shy; roller coaster; haunted ride; goldfish in a bag; hook a duck; helter skelter
+Science lab | test tube; microscope; lab coat; explosion; magnet; volcano model; goggles; skeleton model; telescope; DNA
+Mornings | alarm clock; snooze button; bed head; brushing teeth; coffee; dressing gown; school run; sunrise; slippers; yawn
+Video games | joystick; high score; game over; extra life; boss fight; power-up; controller; arcade machine; loading screen; headset
+Things that fly | kite; paper plane; bumblebee; drone; hang glider; frisbee; rocket; owl; jetpack; blimp
+Hobbies | knitting; gardening; fishing; painting; baking; chess; photography; bird watching; pottery; juggling
+Royalty | throne; crown jewels; palace guard; royal wedding; sceptre; castle gates; tiara; red carpet; horse and carriage; knighting
+At the dentist | tooth; braces; drill; dentist chair; mouthwash; floss; filling; tooth fairy; laughing gas; x-ray
+Things that are hot | volcano; chilli pepper; desert; bonfire; sauna; dragon breath; oven; sun; hot water bottle; barbecue
+Nature | waterfall; mountain; volcano; cave; desert island; forest; river; cliff; glacier; swamp

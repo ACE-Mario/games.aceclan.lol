@@ -10,7 +10,8 @@
     {"key": "rounds", "label": "Rounds", "choices": [["lap", "Everyone forges once"], ["5", "5 rounds"], ["3", "3 rounds (quick)"], ["8", "8 rounds"]]},
     {"key": "clock", "label": "Time to draw", "choices": [["75", "75 seconds"], ["60", "60 seconds"], ["100", "100 seconds"]]},
     {"key": "peek", "label": "Forger's peek", "choices": [["on", "On: halfway through, the forger sees one drawing"], ["off", "Off"]]},
-    {"key": "forgers", "label": "Forgers", "choices": [["auto", "1 forger, 2 with 7+ players"], ["one", "Always 1 forger"]]}
+    {"key": "forgers", "label": "Forgers", "choices": [["auto", "1 forger, 2 with 7+ players"], ["one", "Always 1 forger"]]},
+    {"key": "plaques", "label": "Gallery plaques", "choices": [["on", "On: each picture can have a short plaque"], ["off", "Off: pictures only"]]}
   ],
   "phases": {
     "draw": "Everyone draws",
@@ -21,12 +22,14 @@
   "rules": [
     "Each round has a <b>theme</b> (In the kitchen) and a secret <b>title</b> (toaster). Every artist is told the title. The <b>forger</b> only knows the theme.",
     "Everyone draws at the same time on their own screen. The forger fakes it.",
+    "Under your picture you can write a short <b>plaque</b> (Study in blue). Artists can't put the title on it. The forger can use theirs to bluff.",
     "<b>Forger's peek</b>: halfway through, the forger sees one artist's drawing so far. Don't give the game away too early.",
-    "The gallery goes up on everyone's screen (tap a drawing to see it big). Pick who you think the forger is, and star your favourite drawing (not your own).",
+    "The gallery goes up on everyone's screen (tap a drawing to see it big, or watch it being drawn again). Pick who you think the forger is, and star your favourite drawing (not your own).",
+    "At the unmasking everyone sees who voted for who, and whose drawing the forger peeked at.",
     "The forger is unmasked, then picks the real title from six titles of the theme. Draw clearly enough to prove you know it, but not so clearly that the forger can read it off your picture.",
     "Points: <b>+1</b> for voting for a forger, <b>+1</b> for every star you get. The forger scores <b>+3</b> for getting away with it (an artist got as many votes or more) and <b>+2</b> for naming the title.",
     "With 7 or more players there are two forgers, who don't know about each other.",
-    "Most points after the last round wins."
+    "Most points after the last round wins. The end of the show also names the Master Forger, the Sharpest Eye and the Gallery Favourite."
   ],
   "made_with": "gamekit 20261227"
 }

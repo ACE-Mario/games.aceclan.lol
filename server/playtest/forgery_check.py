@@ -10,6 +10,8 @@ What it checks:
   4. Two forgers from 7 players, and "Everyone forges once" gives each seat exactly one go.
   5. Junk from a broken page (bad strokes, bad votes) is refused or cleaned, never a crash.
   6. Whole games with bots only, at every player count, always finish.
+  7. Dec 29 extras: paint-bucket fills, gallery plaques (an artist's can't give the title away), whose drawing
+     the forger peeked at, end-of-show awards, and a room not getting the same themes twice in a row.
 It prints one line per check and exits 1 if any failed (so it can sit next to preflight.py).
 """
 import json
@@ -25,7 +27,7 @@ sys.path.insert(0, os.path.dirname(HERE))                 # server/ on the path,
 NOW = [1_000_000.0]
 time.time = lambda: NOW[0]
 
-from games.forgery import Forgery, clean_strokes  # noqa: E402  (after the clock swap on purpose)
+from games.forgery import Forgery, clean_strokes, gives_away  # noqa: E402  (after the clock swap on purpose)
 
 FAILS = []
 
@@ -186,6 +188,59 @@ for n in range(4, 11):
             if len(h) != s["pub"]["rounds"]:
                 stuck += 1
 check(stuck == 0, "bots finish every game (4-10 players, 3 option sets) and the end album has every round")
+
+# ---- 7. Dec 29 extras -------------------------------------------------------------------------------------------
+fills = clean_strokes([{"c": "#E5484D", "fill": True, "p": [5000, -3]}, {"c": "#000000", "fill": "yes", "p": [1, 2]}])
+check(fills == [{"c": "#e5484d", "fill": True, "p": [999, 0]}],
+      "a bucket fill is kept (point clamped), a fake fill with no pen width is dropped")
+check(len(clean_strokes([{"c": "#000000", "fill": True, "p": [1, 1]}] * 100)) == 40, "at most 40 fills a picture")
+check(gives_away("Toast on a plate", "toast") and gives_away("a FRYING thing", "frying pan")
+      and gives_away("hotdog", "hot dog") and gives_away("Kangaroos", "kangaroo"), "plaques that give the title away are caught")
+check(not gives_away("a pan", "frying pan") and not gives_away("Study in blue", "toaster")
+      and not gives_away("", "toaster"), "plaques that don't give it away are fine")
+
+room, s = new_game(5, peek="on")
+title, forger = s["title"], s["forgers"][0]
+artists = [i for i in range(5) if i != forger]
+check(GAME.play(room, s, artists[0], "plaque", {"text": "My " + title}) is not None, "an artist can't put the title on a plaque")
+check(GAME.play(room, s, artists[0], "plaque", {"text": "Study in blue"}) is None, "an artist's ordinary plaque is fine")
+check(GAME.play(room, s, forger, "plaque", {"text": title}) is None, "the forger is never refused (that would leak the title)")
+check(GAME.play(room, s, artists[1], "plaque", {"text": "x" * 300}) is None and len(s["plaques"][str(artists[1])]) == 40,
+      "a long plaque is cut to 40 characters")
+check(GAME.play(room, s, artists[1], "plaque", {"text": ""}) is None and str(artists[1]) not in s["plaques"], "an empty plaque takes it down")
+check("Study in blue" not in view(room, s, forger), "plaques stay hidden until the gallery goes up")
+for a in artists:
+    GAME.play(room, s, a, "draft", {"strokes": [LINE]})
+run(room, 40)
+peeked_at = s["hidden"][forger]["peek"]["seat"]
+for i in range(5):
+    GAME.play(room, s, i, "done", {"strokes": [LINE]})
+GAME.tick(room, NOW[0])
+plaques = {g["seat"]: g.get("plaque") for g in s["pub"]["gallery"]}
+check(plaques[artists[0]] == "Study in blue" and plaques[forger] == title and plaques[artists[2]] is None,
+      "plaques hang with their pictures")
+for a in artists:
+    GAME.play(room, s, a, "vote", {"suspect": forger, "star": artists[0] if a != artists[0] else artists[1]})
+GAME.play(room, s, forger, "vote", {"suspect": artists[0]})
+GAME.tick(room, NOW[0])
+check(s["pub"]["unmask"]["peeked"] == [{"forger": forger, "seat": peeked_at}], "the unmasking shows whose drawing was peeked at")
+check(s["stats"]["eye"] == [0 if i == forger else 1 for i in range(5)] and s["stats"]["stars"][artists[0]] == 3,
+      "right votes and stars are counted for the awards")
+
+room, s = new_game(4, rounds="3")
+s["stats"] = {"eye": [2, 2, 0, 1], "stars": [0, 0, 0, 0], "forge": [0, 5, 3, 0]}
+aw = {a["key"]: a for a in GAME.awards(s)}
+check(aw["eye"]["seats"] == [0, 1] and aw["forge"]["seats"] == [1] and "stars" not in aw,
+      "awards: ties share one, nobody gets an award worth nothing")
+
+room = Room(4)
+themes = GAME.themes()
+first = [t[0] for t in GAME.deal_themes(room, themes, 8)]
+second = [t[0] for t in GAME.deal_themes(room, themes, 8)]
+check(not set(first) & set(second), "a second game in the same room gets fresh themes")
+for _ in range(10):
+    GAME.deal_themes(room, themes, 8)
+check(len(room.forgery_seen) <= len(themes), "the room's theme memory starts over once every theme has been used")
 
 print()
 print(f"{len(FAILS)} check(s) failed." if FAILS else "All Forgery checks passed.")

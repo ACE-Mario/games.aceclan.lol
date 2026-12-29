@@ -238,5 +238,20 @@
   "id": "over_03",
   "text": "And that's a wrap. Scroll down and admire the whole show, fakes included.",
   "context": "The game is over, scores are up."
+ },
+ {
+  "id": "awards_01",
+  "text": "Before you all go home, a few awards. The gallery would like to honour its finest forger, its sharpest eye, and the picture everybody loved.",
+  "context": "End of the game, right after the final scores, before the awards cards (Master Forger, Sharpest Eye, Gallery Favourite)."
+ },
+ {
+  "id": "awards_02",
+  "text": "And now the awards. Some of you have a real future in art. Some of you have a real future in fraud.",
+  "context": "End of the game, right after the final scores, before the awards cards (Master Forger, Sharpest Eye, Gallery Favourite)."
+ },
+ {
+  "id": "awards_03",
+  "text": "Awards time. Look at the cards: the master forger, the sharpest eye, and the crowd favourite. Take a bow.",
+  "context": "End of the game, right after the final scores, before the awards cards (Master Forger, Sharpest Eye, Gallery Favourite)."
  }
 ]
