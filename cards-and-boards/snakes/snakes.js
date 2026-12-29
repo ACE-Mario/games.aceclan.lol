@@ -1,5 +1,8 @@
 // Snakes & Ladders, online. The server (server/games/snakes.py) rolls the die and moves the
 // counters; this page draws the board, spins the die and hops each counter square by square.
+// Dec 29: live chance to win per player (odds.js plays the rest of the game out thousands of times), "about N
+// turns left" on the pick buttons, the squares in reach lit on your turn, hover a ladder/snake end to see where it
+// goes, Space/Enter to roll and 1/2 to pick, swap places + three 6s animations, and the end-of-game story chart.
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -31,10 +34,19 @@
         d.className = "sq" + (n === 100 ? " end" : n === 1 ? " start" : (n % 7 === 0 ? " c" + (n % 4 + 1) : ""));
         d.textContent = n;
         d.dataset.n = n;
+        // A ladder foot / snake head says where it goes, and hovering it lights the other end.
+        if (s.ladders[n] != null) { d.dataset.goes = s.ladders[n]; d.title = `Ladder: up to ${s.ladders[n]}`; d.classList.add("foot"); }
+        else if (s.snakes[n] != null) { d.dataset.goes = s.snakes[n]; d.title = `Snake: down to ${s.snakes[n]}`; d.classList.add("head"); }
         sq.appendChild(d);
       }
     }
     board.appendChild(sq);
+    sq.addEventListener("mouseover", e => {
+      const d = e.target.closest(".sq");
+      document.querySelectorAll(".sq.other-end").forEach(x => x.classList.remove("other-end"));
+      if (d && d.dataset.goes) document.querySelector(`.sq[data-n="${d.dataset.goes}"]`)?.classList.add("other-end");
+    });
+    sq.addEventListener("mouseleave", () => document.querySelectorAll(".sq.other-end").forEach(x => x.classList.remove("other-end")));
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
@@ -190,7 +202,17 @@
       await sleep(fast ? 90 : 170);
     }
     if (tok) tok.classList.remove("moving");
-    if (last.via) {
+    if (last.via === "three") {
+      // Three 6s in a row: the turn is cancelled and the counter slides back to where the turn began.
+      await sleep(fast ? 120 : 260);
+      if (tok) tok.classList.add("sliding");
+      AceFX.sound("slide");
+      if (window.AceTableVoice && !fast) AceTableVoice.say("three-sixes");
+      shown[last.seat] = last.to;
+      layout(shown);
+      await sleep(fast ? 400 : 750);
+      if (tok) tok.classList.remove("sliding");
+    } else if (last.via) {
       await sleep(fast ? 120 : 260);
       if (tok) tok.classList.add(last.via === "ladder" ? "climbing" : "sliding");
       AceFX.sound(last.via === "ladder" ? "climb" : "slide");
@@ -199,6 +221,18 @@
       layout(shown);
       await sleep(fast ? 400 : 750);
       if (tok) tok.classList.remove("climbing", "sliding");
+    }
+    if (last.bumped && last.bumped.length) {
+      // Swap places: whoever was on that square goes back to where the mover came from.
+      await sleep(fast ? 80 : 220);
+      AceFX.sound("slide");
+      if (window.AceTableVoice && !fast) AceTableVoice.say("swap");
+      for (const j of last.bumped) {
+        shown[j] = last.from;
+        if (tokens[j]) { tokens[j].classList.add("bumped"); setTimeout(() => tokens[j] && tokens[j].classList.remove("bumped"), 800); }
+      }
+      layout(shown);
+      await sleep(fast ? 250 : 600);
     }
     shown = latest.slice();                       // wherever everyone is now
     layout(shown);
@@ -289,6 +323,16 @@
           : o.to === s.pos[s.turn] ? "stay put" : `to ${o.to}`;
         b.innerHTML = `<b>${o.die}</b><span></span>`;
         b.lastChild.textContent = where;
+        // "about N turns left" from the server's exact turns-left table; the lower one gets a star.
+        if (o.turns != null) {
+          const t = document.createElement("small");
+          const other = s.options_for[1 - i];
+          const best = other && other.turns != null && o.turns < other.turns - 0.05;
+          t.textContent = `about ${o.turns} turn${o.turns === 1 ? "" : "s"} left` + (best ? " ★" : "");
+          t.title = "How many turns you'd need on average from that square (fewer is better)";
+          b.appendChild(t);
+          if (best) b.classList.add("best");
+        }
         b.addEventListener("click", () => send && send("pick", { die: i }));
         b.addEventListener("mouseenter", () => document.querySelector(`.sq[data-n="${o.land}"]`)?.classList.add("hot"));
         b.addEventListener("mouseleave", () => document.querySelectorAll(".sq.hot").forEach(e => e.classList.remove("hot")));
@@ -321,10 +365,17 @@
       bar.className = "bar";
       bar.innerHTML = "<i></i>";
       bar.firstChild.style.setProperty("--p", (s.started ? pos[i] || 0 : 0) + "%");
-      li.append(b, em, bar);
+      const odds = document.createElement("i");
+      odds.className = "odds";
+      odds.dataset.seat = i;
+      odds.title = "Chance to win from here (the rest of the game played out a few thousand times)";
+      li.append(b, em, odds, bar);
       racers.appendChild(li);
     });
 
+    reach(s, myTurn && !picking && s.phase === "roll");
+    oddsFor(s);
+    story(s, api);
     $("rollBtn").hidden = !api.inGame || !!picking;
     $("rollBtn").disabled = !myTurn;
     $("tray").disabled = !myTurn || !!picking;
@@ -334,6 +385,7 @@
     document.body.classList.toggle("sn-bar", !api.inGame);   // the lobby bar sits above the board: shrink it to fit
     const tag = $("turnTag");
     tag.className = "sn-turn" + (myTurn ? " mine" : "");
+    $("oddsBtn").hidden = !s.started;
     tag.replaceChildren();
     if (api.inGame) {
       tag.appendChild(AceFX.avatar(api.seatName(s.turn), s.turn, "lg"));
@@ -360,6 +412,138 @@
     }
   }
 
+  // ---- In reach: on your turn, light the squares each die would land on -----------------------
+  function reach(s, on) {
+    document.querySelectorAll(".sq.reach").forEach(e => { e.classList.remove("reach", "up", "down"); delete e.dataset.die; });
+    if (!on || !window.SnakesOdds || !s.pos) return;
+    const rules = SnakesOdds.rulesOf(s), from = s.pos[s.mySeat] || 0;
+    for (let d = 1; d <= 6; d++) {
+      let land = from + d;
+      if (land > 100) land = rules.finish === "bounce" ? 200 - land : rules.finish === "exact" ? -1 : 100;
+      const el = land > 0 && document.querySelector(`.sq[data-n="${land}"]`);
+      if (!el) continue;
+      el.classList.add("reach");
+      if (rules.ladders[land] != null) el.classList.add("up");
+      if (rules.snakes[land] != null) el.classList.add("down");
+      el.dataset.die = el.dataset.die ? el.dataset.die + "," + d : d;
+    }
+  }
+
+  // ---- Chance to win: shown next to each racer, worked out after the counters stop -------------
+  let oddsKey = "", oddsOn = localStorage.getItem("ace-snakes-odds") !== "off";
+  function oddsFor(s) {
+    const key = JSON.stringify([s.boardId, s.pos, s.turn, s.run, s.phase, s.dice, s.over]);
+    document.body.classList.toggle("sn-odds-off", !oddsOn);
+    if (key === oddsKey) { paintOdds(lastOdds); return; }
+    oddsKey = key;
+    const odds = window.SnakesOdds ? SnakesOdds.chances(s, 3000) : null;
+    // Wait for the dice and counters to finish moving, or the number gives the roll away.
+    queue = queue.then(() => { if (oddsKey === key) { lastOdds = odds; paintOdds(odds); } }).catch(() => {});
+  }
+  let lastOdds = null;
+  function paintOdds(odds) {
+    document.querySelectorAll(".racers .odds").forEach(el => {
+      const v = odds && odds[+el.dataset.seat];
+      el.textContent = v == null ? "" : v >= 0.995 ? "99%" : v < 0.005 ? "<1%" : Math.round(v * 100) + "%";
+      el.style.setProperty("--o", v == null ? 0 : v);
+    });
+  }
+
+  // ---- The story of the game: chance to win (or square) after every move ---------------------
+  let storyKey = "", storyPts = null, storyView = "odds", storyShut = false;
+  function story(s, api) {
+    const box = $("snStory");
+    if (!(s.started && s.over && s.history && s.history.length > 1 && window.SnakesOdds)) {
+      box.hidden = true; storyKey = ""; storyPts = null; storyShut = false;
+      return;
+    }
+    const key = s.boardId + ":" + s.history.length;
+    if (key !== storyKey) {
+      storyKey = key; storyPts = null; storyShut = false;
+      box.hidden = true;
+      // The board stays on screen for the winning move, then the story slides in.
+      queue = queue.then(() => sleep(1200)).then(() => new Promise(done => SnakesOdds.story(s, pts => {
+        if (storyKey !== key) return done();
+        storyPts = pts;
+        drawStory(s, api);
+        done();
+      }))).catch(() => {});
+      return;
+    }
+    if (storyPts) drawStory(s, api);
+  }
+
+  function drawStory(s, api) {
+    const box = $("snStory");
+    box.hidden = storyShut;
+    const pts = storyPts, n = s.seats.length, W = 600, H = 260, L = 34, R = 92, T = 14, B = 26;
+    const val = (p, i) => storyView === "odds" ? p.odds[i] : p.pos[i] / 100;
+    const X = k => L + (W - L - R) * (pts.length > 1 ? k / (pts.length - 1) : 0);
+    const Y = v => T + (H - T - B) * (1 - v);
+    const name = i => api.seatName(i);
+    const dash = ["", "6 3", "2 3", "8 3 2 3", "1 4", "10 4"];   // a second cue next to colour (counter colours are close for some eyes)
+
+    // Headlines: the winner's lowest point, and the biggest single-move swings for whoever moved.
+    const w = s.winner;
+    let low = 1, lowAt = 0, up = null, down = null;
+    pts.forEach((p, k) => {
+      // the winner's low point, once everyone has had a go (the first few moves are all coin flips)
+      if (w != null && k >= n && p.odds[w] < low && k < pts.length - 1) { low = p.odds[w]; lowAt = k; }
+      if (!k) return;
+      const mover = pts[k - 1].turn, d = p.odds[mover] - pts[k - 1].odds[mover];
+      if (!up || d > up.d) up = { d, k, mover };
+      if (!down || d < down.d) down = { d, k, mover };
+    });
+    const pc = v => Math.round(v * 100) + "%";
+    const heads = [];
+    if (w != null) heads.push(low < 0.25 ? `<b>Comeback:</b> ${esc(name(w))} was down to ${pc(low)} at move ${lowAt} and still won`
+      : `<b>${esc(name(w))}</b> never dropped below ${pc(low)}`);
+    if (up && up.d > 0.05) heads.push(`<b>Luckiest move:</b> ${esc(name(up.mover))}, move ${up.k} (+${pc(up.d)})`);
+    if (down && down.d < -0.05) heads.push(`<b>Cruellest move:</b> ${esc(name(down.mover))}, move ${down.k} (${pc(down.d)})`);
+
+    let grid = "";
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+      grid += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>` +
+        `<text class="ax" x="${L - 6}" y="${Y(v) + 3}" text-anchor="end">${storyView === "odds" ? pc(v) : Math.round(v * 100)}</text>`;
+    }
+    grid += `<text class="ax" x="${L}" y="${H - 6}">move 0</text><text class="ax" x="${W - R}" y="${H - 6}" text-anchor="end">move ${pts.length - 1}</text>`;
+    // End labels: names at the right end of each line, nudged apart so they never sit on top of each other.
+    const ends = s.seats.map((_, i) => ({ i, y: Y(val(pts[pts.length - 1], i)) })).sort((a, b) => a.y - b.y);
+    for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 13) ends[k].y = ends[k - 1].y + 13;
+    const over = ends.length ? ends[ends.length - 1].y - (H - B) : 0;     // pushed off the bottom: slide them all up
+    if (over > 0) ends.forEach(e => { e.y -= over; });
+    let lines = "";
+    for (let i = 0; i < n; i++) {
+      const d = pts.map((p, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(val(p, i)).toFixed(1)}`).join("");
+      lines += `<path class="line" d="${d}" stroke="${AceFX.color(i)}" stroke-dasharray="${dash[i % dash.length]}"/>`;
+    }
+    for (const e of ends) {
+      lines += `<text class="end" x="${W - R + 6}" y="${e.y + 4}"><tspan fill="${AceFX.color(e.i)}">●</tspan> ${esc(name(e.i))}</text>`;
+    }
+    box.innerHTML = `<div class="st-head"><h3>How the race went</h3>
+        <div class="st-tabs" role="tablist"><button type="button" data-v="odds" class="${storyView === "odds" ? "on" : ""}">Chance to win</button><button type="button" data-v="pos" class="${storyView === "pos" ? "on" : ""}">Square</button></div>
+        <button type="button" class="st-x" aria-label="Close">✕</button></div>
+      <ul class="st-lines">${heads.map(h => `<li>${h}</li>`).join("")}</ul>
+      <div class="st-plot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${storyView === "odds" ? "Each player's chance to win after every move" : "Each player's square after every move"}">${grid}${lines}<line class="cross" y1="${T}" y2="${H - B}" x1="-10" x2="-10"/></svg><div class="st-tip" hidden></div></div>
+      <details><summary>As a table</summary><table><thead><tr><th>Move</th>${s.seats.map((_, i) => `<th>${esc(name(i))}</th>`).join("")}</tr></thead><tbody>${pts.map((p, k) => `<tr><td>${k}</td>${p.pos.map((q, i) => `<td>${q || "start"} · ${pc(p.odds[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></details>`;
+    box.querySelectorAll(".st-tabs button").forEach(b => b.addEventListener("click", () => { storyView = b.dataset.v; drawStory(s, api); }));
+    box.querySelector(".st-x").addEventListener("click", () => { storyShut = true; box.hidden = true; });
+    // Hover: a crosshair at the nearest move and everyone's square + chance there.
+    const svg = box.querySelector("svg"), tip = box.querySelector(".st-tip"), cross = box.querySelector(".cross");
+    svg.addEventListener("pointermove", e => {
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+      const k = Math.max(0, Math.min(pts.length - 1, Math.round((x - L) / (W - L - R) * (pts.length - 1))));
+      cross.setAttribute("x1", X(k)); cross.setAttribute("x2", X(k));
+      const p = pts[k];
+      tip.innerHTML = `<b>Move ${k}</b>` + (k ? ` <small>${esc(name(pts[k - 1].turn))} moved</small>` : "") +
+        s.seats.map((_, i) => `<div><i style="background:${AceFX.color(i)}"></i>${esc(name(i))}<span>${p.pos[i] || "start"} · ${pc(p.odds[i])}</span></div>`).join("");
+      tip.hidden = false;
+      tip.style.left = Math.min(r.width - 170, Math.max(0, (X(k) / W) * r.width + 12)) + "px";
+    });
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("x1", -10); cross.setAttribute("x2", -10); });
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
   // ---- After the game: who climbed, who got bitten -------------------------------------------
   function renderStats(s, api) {
     const box = $("snStats");
@@ -377,6 +561,8 @@
     add("Worst slide", most("worst_bite"), "-" + Math.max(...st.map(x => x.worst_bite)));
     add("Most sixes", most("sixes"), Math.max(...st.map(x => x.sixes)));
     add("Longest in the lead", most("lead"), Math.max(...st.map(x => x.lead)) + " rolls");
+    add("Most swaps", most("swaps"), Math.max(...st.map(x => x.swaps || 0)));
+    add("Three 6s, cancelled", most("cancels"), Math.max(...st.map(x => x.cancels || 0)));
     box.innerHTML = `<h3>How it went</h3><table><thead><tr><th></th><th title="Rolls">🎲</th><th title="Ladders climbed">🪜</th><th title="Snakes slid down">🐍</th><th title="Squares gained on ladders minus squares lost on snakes">+/-</th></tr></thead><tbody></tbody></table><ul></ul>`;
     const tb = box.querySelector("tbody");
     s.seats.forEach((x, i) => {
@@ -399,11 +585,37 @@
       li.children[2].textContent = val;
       ul.appendChild(li);
     }
+    if (s.history && s.history.length > 1) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn ghost st-open";
+      b.textContent = "How the race went";
+      b.addEventListener("click", () => { storyShut = false; if (storyPts) $("snStory").hidden = false; });
+      box.appendChild(b);
+    }
   }
 
   let send = null;
   $("rollBtn").addEventListener("click", () => send && send("roll"));
   $("tray").addEventListener("click", () => send && send("roll"));
+  // Keys: Space or Enter rolls, 1 / 2 pick a die (not while typing in chat or a box).
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if ((e.key === " " || e.key === "Enter") && !$("rollBtn").hidden && !$("rollBtn").disabled && !e.target.closest("button, a")) {
+      e.preventDefault();
+      $("rollBtn").click();
+    } else if (e.key === "1" || e.key === "2") {
+      const b = document.querySelectorAll("#pickRow .pick-btn")[+e.key - 1];
+      if (b && !b.disabled && !$("pickRow").hidden) b.click();
+    }
+  });
+  $("oddsBtn").addEventListener("click", () => {
+    oddsOn = !oddsOn;
+    localStorage.setItem("ace-snakes-odds", oddsOn ? "on" : "off");
+    document.body.classList.toggle("sn-odds-off", !oddsOn);
+    $("oddsBtn").setAttribute("aria-pressed", oddsOn);
+  });
+  $("oddsBtn").setAttribute("aria-pressed", oddsOn);
 
   AceRoom.start({
     game: "snakes",
@@ -415,7 +627,8 @@
       { key: "board", label: "Board", choices: [["classic", "Classic board"], ["random", "A new random board"], ["quick", "Ladder Land (quick)"], ["long", "The Long Way Round (long)"]] },
       { key: "dice", label: "Dice", choices: [["one", "One die"], ["pick", "Roll two dice, pick one"]] },
       { key: "finish", label: "Finishing", choices: [["bounce", "Exact roll, bounce back"], ["exact", "Exact roll, or stay put"], ["any", "Any roll reaches 100"]] },
-      { key: "six", label: "Rolling a 6", choices: [["again", "Roll a 6, roll again"], ["no", "No extra turns"]] },
+      { key: "six", label: "Rolling a 6", choices: [["again", "Roll a 6, roll again"], ["three", "Roll a 6, roll again (three 6s cancels the turn)"], ["no", "No extra turns"]] },
+      { key: "bump", label: "Landing on someone", choices: [["share", "Share the square"], ["swap", "Swap places"]] },
       { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => s.started ? (s.pos[i] ? "square " + s.pos[i] : "start") : "",
@@ -425,7 +638,10 @@
       <li>The first player to reach square 100 wins.</li>
       <li>The leader picks the board: the Classic one, Ladder Land (quick), The Long Way Round (more snakes), or a brand new random board every game.</li>
       <li><b>Roll two dice, pick one:</b> you roll two dice and choose which one to move by. The board lights up where each would land, so you can grab a ladder or dodge a snake. Doubles just move.</li>
-      <li>The leader also picks whether you need an exact roll to finish, and whether a 6 gives another roll.</li>
+      <li>The leader also picks whether you need an exact roll to finish, and whether a 6 gives another roll. With <b>three 6s cancels the turn</b>, a third 6 in a row sends you back to where your turn began.</li>
+      <li><b>Swap places:</b> land on someone's square and they go back to the square you came from.</li>
+      <li>The <b>%</b> next to each player is their chance to win from here, worked out by playing the rest of the game thousands of times. Turn it off with the % button. After the game, <b>How the race went</b> shows how it swung.</li>
+      <li>Keys: <b>Space</b> rolls, <b>1</b> / <b>2</b> pick a die.</li>
     </ol>`,
     render(s, api) {
       send = api.send;

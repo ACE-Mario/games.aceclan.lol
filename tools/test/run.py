@@ -88,6 +88,8 @@ TESTS = [
     Test("minecraft-rooms", {"quick"}, py("minecraft/rooms/check_all.py"), "hand-built Minecraft rooms use real 26.x blocks"),
     Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
     Test("senseless-signals", {"quick"}, node("party/senseless/signals/test_signals.mjs"), "every Senseless hand signal pose is sane"),
+    Test("snakes-odds", {"quick"}, py("cards-and-boards/snakes/tools/check.py"),
+         "Snakes & Ladders: turns-left table vs played games, page odds vs server games, random boards"),
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),
          "Critical Mass: bot runs reach Meltdown in 15-50 min, no long waits, clean venting pays"),

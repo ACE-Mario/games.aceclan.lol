@@ -7,21 +7,26 @@
  {
   "id": "howto-2",
   "text": "Everyone starts off the board. On your turn, press Roll, and move your counter that many squares.",
-  "context": "How to play, part 2 of 5. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 2 of 6. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-3",
   "text": "Land at the bottom of a ladder and you climb straight to the top. Land on a snake's head and you slide all the way down to its tail.",
-  "context": "How to play, part 3 of 5. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 3 of 6. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-4",
   "text": "The first player to reach square one hundred wins.",
-  "context": "How to play, part 4 of 5. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+  "context": "How to play, part 4 of 6. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  },
  {
   "id": "howto-5",
   "text": "The leader can pick the board, from the Classic one to a brand new random board every game. And with Roll two dice, pick one, you choose which die to move by. The board lights up where each one would land, so you can grab a ladder, or dodge a snake.",
+  "context": "How to play, part 5 of 6. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
+ },
+ {
+  "id": "howto-6",
+  "text": "And keep an eye on the percentage next to each player. That's their chance to win from here. After the game, check How the race went to see where it all turned.",
   "context": "How to play, sign-off line. Relaxed, friendly host at a games table explaining the rules to new players before the first game. Plays when someone presses Listen in the How to play box, one line after another, so keep the same energy across the set."
  }
 ]

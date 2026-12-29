@@ -225,7 +225,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   plate + big road. `Casino.rect` in `tables/round.js` places bets on a shrunk table
 - `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`
 - `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
-- `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
+- `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`: `step()` (the movement rules),
+  `turn_values()` (exact expected turns left per square, bots pick by it, pick buttons show it), rules: board, one die
+  or roll two pick one, finish, 6s (again / three 6s cancels the turn), landing on someone (share / swap places);
+  `history` (squares after every move). `odds.js` plays the rest of the game out thousands of times for the live
+  chance to win per racer and the end-of-game "How the race went" chart (chance to win / square per move);
+  `tools/check.py` (quick test `snakes-odds`) checks the table and the page's odds against the server's rules
 - `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
 - `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`
 - `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`

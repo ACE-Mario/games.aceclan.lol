@@ -112,5 +112,41 @@
   "group": "someone-wins",
   "text": "That's a hundred. Game over.",
   "context": "Someone else reached square one hundred."
+ },
+ {
+  "id": "swap-1",
+  "group": "swap",
+  "text": "Swap! Off you go.",
+  "context": "Someone landed on another player's square with Swap places on; the other player gets sent back."
+ },
+ {
+  "id": "swap-2",
+  "group": "swap",
+  "text": "Sorry, that square's taken. Swap places!",
+  "context": "Someone landed on another player's square with Swap places on; the other player gets sent back."
+ },
+ {
+  "id": "swap-3",
+  "group": "swap",
+  "text": "Shove over. You're going back.",
+  "context": "Someone landed on another player's square with Swap places on; the other player gets sent back."
+ },
+ {
+  "id": "three-sixes-1",
+  "group": "three-sixes",
+  "text": "Three sixes? Too greedy. Back you go.",
+  "context": "A player rolled a third 6 in a row with the three-6s rule on; their turn is cancelled and they go back to where the turn began."
+ },
+ {
+  "id": "three-sixes-2",
+  "group": "three-sixes",
+  "text": "Three in a row! That turn doesn't count.",
+  "context": "A player rolled a third 6 in a row with the three-6s rule on; their turn is cancelled and they go back to where the turn began."
+ },
+ {
+  "id": "three-sixes-3",
+  "group": "three-sixes",
+  "text": "Whoa, three sixes. Turn cancelled.",
+  "context": "A player rolled a third 6 in a row with the three-6s rule on; their turn is cancelled and they go back to where the turn began."
  }
 ]

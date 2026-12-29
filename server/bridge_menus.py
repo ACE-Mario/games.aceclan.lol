@@ -1102,9 +1102,12 @@ def _snakes(p, title):
     secs = [text(f"{p.get('boardName', 'Classic')} board · first to square 100 wins", "dim")]
     last = p.get("last")
     if last:
-        via = {"ladder": f", up a ladder to {last.get('to')}", "snake": f", down a snake to {last.get('to')}"}.get(last.get("via"), "")
+        via = {"ladder": f", up a ladder to {last.get('to')}", "snake": f", down a snake to {last.get('to')}",
+               "three": f": three 6s, turn cancelled, back to {last.get('to') or 'the start'}"}.get(last.get("via"), "")
+        if last.get("bumped"):
+            via += ", swapped places with " + " and ".join(nm_seat(seats, j) for j in last["bumped"])
         secs.append(text(f"{nm_seat(seats, last.get('seat'))} rolled a {last.get('die')}: square {last.get('land')}{via}",
-                         {"ladder": "win", "snake": "bad"}.get(last.get("via"), "")))
+                         {"ladder": "win", "snake": "bad", "three": "bad"}.get(last.get("via"), "")))
     secs.append(rows("Race", [row(("▶ " if i == turn else "") + s["name"],
                                   "start" if not (pos[i] if i < len(pos) else 0) else f"square {pos[i]}", hl=i == mine)
                               for i, s in enumerate(seats)]))
