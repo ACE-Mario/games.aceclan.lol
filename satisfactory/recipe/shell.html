@@ -83,8 +83,9 @@
     </section>
 
     <details class="step" id="limitsBox">
-      <summary><h3><span class="n">5</span>Resource limits <span class="muted">optional</span></h3></summary>
-      <p class="note">The most you can mine a minute. Leave empty for the whole map.</p>
+      <summary><h3><span class="n">5</span>What I can mine <span class="muted">optional</span></h3></summary>
+      <p class="note" id="limNote"></p>
+      <label class="switch"><input type="checkbox" id="blankZero"><span class="sw"></span><span>Blank means none <small>off = blank means the whole map</small></span></label>
       <div id="limits" class="limits"></div>
       <label class="switch"><input type="checkbox" id="water"><span class="sw"></span><span>Count water as a resource</span></label>
     </details>

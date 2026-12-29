@@ -24,7 +24,7 @@
   let D = null, P = null, G = null;                 // game data, planner, flow chart
   let plan = null, result = null;                   // the wish list on screen and its answer
   // swaps: false = keep the Converter's ore swaps (limestone -> iron ore and so on) out of plans unless asked for
-  let settings = Object.assign({ alts: "all", mine: [], banned: [], swaps: false }, get("ace-recipe-settings", {}));
+  let settings = Object.assign({ alts: "all", mine: [], banned: [], swaps: false, blankZero: true }, get("ace-recipe-settings", {}));
   const nameOf = (it) => (D.items[it] ? D.items[it][0] : it);
   const fluid = (it) => !!(D.items[it] && D.items[it][1]);
   const unit = (it) => (fluid(it) ? " m³" : "");
@@ -42,7 +42,16 @@
   }
   // Converter recipes that turn one raw resource into another (late game, and they make "best" plans look odd)
   const oreSwaps = () => Object.keys(D.recipes).filter((id) => D.recipes[id].b === "Converter" && D.resources[D.recipes[id].p[0][0]] != null);
-  const planOpts = (extra) => Object.assign({ targets: plan.targets, mode: plan.mode, goal: plan.goal, have: plan.have, limits: plan.limits,
+  // resource limits as the planner sees them. With "blank = none" (the default), once any amount is typed every resource
+  // left blank counts as 0; while nothing is typed yet the whole map is used, so a fresh plan still works
+  const typedLimits = () => Object.keys(plan.limits).some((k) => plan.limits[k] > 0);
+  function limitsFor() {
+    if (!settings.blankZero || !typedLimits()) return plan.limits;
+    const out = Object.assign({}, plan.limits);
+    for (const k in D.resources) if (k !== "Water" && out[k] == null) out[k] = 0;
+    return out;
+  }
+  const planOpts = (extra) => Object.assign({ targets: plan.targets, mode: plan.mode, goal: plan.goal, have: plan.have, limits: limitsFor(),
     water: plan.water, force: plan.force, off: offSet() }, extra || {});
 
   // ---------------- solve + draw ----------------
@@ -69,7 +78,7 @@
     if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => `${fmt(v)}${unit(k)} ${esc(nameOf(k))}`).join(" + ")} a minute at most</span>`);
     parts.push(`<span class="kpi"><b>${fmt(r.power)}</b> MW</span>`, `<span class="kpi"><b>${r.buildings}</b> machines</span>`);
     parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
-    const spare = Object.entries(r.spare);
+    const spare = Object.entries(r.spare).filter(([, v]) => v >= 0.005);   // hide rounding dust
     if (spare.length) parts.push(`<span class="sumbreak"></span><span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
     el.innerHTML = parts.join("");
   }
@@ -309,10 +318,10 @@
     const ok = list.filter((x) => x.plan.status === "optimal");
     const best = ok.length ? Math.min(...ok.map((x) => x.plan[key])) : 0;
     // resources switched off, and (for recipes that can't run) which of them they would need
-    const offRes = Object.keys(plan.limits).filter((k) => plan.limits[k] === 0);
+    const lim = limitsFor(), offRes = Object.keys(lim).filter((k) => lim[k] === 0);
     let why = {};
     if (offRes.length && list.length > ok.length) {
-      const free = Object.assign({}, plan.limits); offRes.forEach((k) => delete free[k]);
+      const free = Object.assign({}, lim); offRes.forEach((k) => delete free[k]);
       for (const x of P.research(t.item, Object.assign({}, o, { limits: free }))) if (x.plan.status === "optimal") why[x.id] = offRes.filter((k) => x.plan.raw[k] > 1e-6);
     }
     const resLine = (raw) => Object.entries(raw).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `<span class="wr">${AceIcons.item(k)}${fmt(v)}${unit(k)} ${esc(nameOf(k))}</span>`).join("");
@@ -339,7 +348,7 @@
     for (const x of ok) for (const k in x.plan.raw) res.add(k);
     for (const id in why) why[id].forEach((k) => res.add(k));
     if (res.size) h += `<div class="wh">Resources <span class="muted">click one to stop using it</span></div><div class="wress">${[...res].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) => {
-      const off = plan.limits[k] === 0;
+      const off = lim[k] === 0;
       return `<button class="wres${off ? " off" : ""}" data-res-off="${esc(k)}" title="${off ? "Turned off: click to use it again" : "Click to plan without " + esc(nameOf(k))}">${AceIcons.item(k)}${esc(nameOf(k))}<em>${off ? "OFF" : "✓"}</em></button>`; }).join("")}</div>`;
     return h + `</div>`;
   }
@@ -362,7 +371,11 @@
   }
   function drawLimits() {
     $("limits").innerHTML = Object.keys(D.resources).filter((k) => k !== "Water").sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) =>
-      `<label class="lrow">${AceIcons.item(k)}<span>${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${fmt(D.resources[k])}"></label>`).join("");
+      `<label class="lrow">${AceIcons.item(k)}<span>${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${settings.blankZero && typedLimits() ? "0" : fmt(D.resources[k])}"></label>`).join("");
+    $("limNote").textContent = settings.blankZero
+      ? (typedLimits() ? "Type how much of each you can mine a minute. Blank = none of it." : "Type how much of each you can mine a minute. Blank = none of it (until you type one, the whole map is used).")
+      : "The most you can mine a minute. Blank = the whole map.";
+    $("blankZero").checked = !!settings.blankZero;
   }
   // the item picker: search + icon list, opened from a row's item button
   let pickFor = null;
@@ -412,7 +425,9 @@
       const pin = ev.target.closest("[data-pin]"); if (pin) { const { t } = readRow(pin);
         if (pin.dataset.pin) plan.force[t.item] = pin.dataset.pin; else delete plan.force[t.item]; worth = null; drawSide(); solve(); return; }
       const ro = ev.target.closest("[data-res-off]"); if (ro) { const k = ro.dataset.resOff;
-        if (plan.limits[k] === 0) delete plan.limits[k]; else plan.limits[k] = 0; worth = null; drawSide(); solve(); return; }
+        if (limitsFor()[k] === 0) { delete plan.limits[k]; if (limitsFor()[k] === 0) plan.limits[k] = D.resources[k]; }   // blank = none: turning on gives it the whole map
+        else plan.limits[k] = 0;
+        worth = null; drawSide(); solve(); return; }
       if (!ev.target.closest("[data-del]")) return;
       const { row, list } = readRow(ev.target);
       list.splice(+row.dataset.i, 1); drawSide(); solve();
@@ -427,8 +442,11 @@
   $("goals").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return;
     plan.goal = b.dataset.g === "res" ? (plan.goal.startsWith("res:") ? plan.goal : "res:OreIron") : b.dataset.g; worth = null; drawSide(); solve(); };
   $("swaps").onchange = () => { settings.swaps = $("swaps").checked; saveSettings(); worth = null; solve(); };
+  $("blankZero").onchange = () => { settings.blankZero = $("blankZero").checked; saveSettings(); drawLimits(); worth = null; solve(); };
   $("water").onchange = () => { plan.water = $("water").checked; solve(); };
-  $("limits").addEventListener("change", (ev) => { const k = ev.target.dataset.res; if (!k) return; if (ev.target.value === "") delete plan.limits[k]; else plan.limits[k] = Math.max(0, +ev.target.value); soon(); });
+  $("limits").addEventListener("change", (ev) => { const k = ev.target.dataset.res; if (!k) return; if (ev.target.value === "") delete plan.limits[k]; else plan.limits[k] = Math.max(0, +ev.target.value);
+    const any = typedLimits(); if (any !== drawLimits.any) { drawLimits.any = any; const f = document.activeElement && document.activeElement.dataset.res; drawLimits(); if (f) { const el = document.querySelector(`#limits [data-res="${f}"]`); if (el) el.focus(); } }
+    soon(); });
   $("pname").oninput = () => { plan.name = $("pname").value || "Plan"; put("ace-recipe-current", plan); };
 
   // saved plans: kept in this browser by name; "Copy link" puts the plan in the address for sharing
