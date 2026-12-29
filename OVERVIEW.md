@@ -226,7 +226,7 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`
 - `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
 - `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
-- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
+- `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`, 900+ questions; a `## hard` line marks the questions under it as hard, which the Crown question prefers); optional 3D (`../table3d/crown.js`). `crown.py`. Options: gems needed, answer time, fast gems (any right answer on a colour wins it; ~quarter the length), the next player picks the Crown category (phase `rivalpick`), bot skill. Saved: `saved/crown_seen.json` (no repeats), `saved/crown_stats.json` (each question's [asked, right] from people; reveal shows "x% of ACE", bots and Crown picks use it), `saved/crown_records.json` (all-time "ACE brains" board + category kings, lobby and after a game). Page: locked-in hold before each reveal, guessed-along row, keys 1-4/A-D/1-6/Space, end awards. Tests: `python server/playtest/crown_rules.py` (quick), `node server/playtest/crown_browsers.js` (server)
 - `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`
 - `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
 - `landlord/`: ACE Landlord, Monopoly-style property trading on ACE's own 40-space board (own names, prices, rents,
