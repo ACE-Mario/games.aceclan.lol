@@ -832,14 +832,16 @@ export function mount({ root, api }) {
   // The server sends a few for the lawyer on the floor (a line for their statement, ways to sell the card they just
   // played, questions for the witness), the witness on the stand and the judge. One shows at a time; ↻ (or T) flicks
   // to the next. Hide it and it stays a small "Stuck?" button (remembered on this browser).
-  let tipsKey = "", tipI = 0;
+  let tipsKey = "", tipI = 0, tipKind = "", tipLines = "";
   let tipsOpen = (() => { try { return localStorage.getItem("ace-court-tips") !== "0"; } catch { return true; } })();
   function drawTips() {
     const p = st.prompts;
     if (!p || !p.lines || !p.lines.length) { if (!hud.tips.hidden) { hud.tips.hidden = true; tipsKey = ""; } return; }
     const key = JSON.stringify([p.kind, p.lines, tipsOpen]);
     if (key === tipsKey) return;
-    if (!tipsKey || JSON.parse(tipsKey)[0] !== p.kind) tipI = 0;
+    // a new set of lines (the next turn, a witness called up) starts from the first one; ↻ only moves tipI
+    const lk = JSON.stringify(p.lines);
+    if (p.kind !== tipKind || lk !== tipLines) { tipKind = p.kind; tipLines = lk; tipI = 0; }
     tipsKey = key;
     tipI %= p.lines.length;
     hud.tips.hidden = false;

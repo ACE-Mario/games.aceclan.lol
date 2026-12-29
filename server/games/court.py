@@ -660,7 +660,7 @@ class Court(SeatedGame):
         """A part of the trial has ended: if it got more reactions than the loudest so far, it's the new loudest."""
         cur = s.get("loud_now")
         s["loud_now"] = None
-        if cur and cur["n"] > ((s.get("loud") or {}).get("n") or 0):
+        if cur and cur["n"] >= CROWD_MIN and cur["n"] > ((s.get("loud") or {}).get("n") or 0):   # a couple of claps isn't a moment
             s["loud"] = cur
 
     def _react(self, room, s, pid, data):
