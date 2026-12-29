@@ -33,6 +33,20 @@ namespace AceBlueprints.App
         List<BpCategory> menu = new List<BpCategory>();
         bool dirty;
 
+        // undo / redo (Core/History.cs): lastMenu is the menu as of the last recorded step, savedMenu as last saved
+        readonly History history = new History();
+        List<BpCategory> lastMenu = new List<BpCategory>(), savedMenu = new List<BpCategory>();
+
+        // folder watch: blueprints saved in game while the app is open show up by themselves
+        FileSystemWatcher watcher;
+        readonly System.Windows.Forms.Timer watchTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+        DateTime quietUntil;                       // the app's own file jobs don't count as outside changes
+        HashSet<string> newNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // new since this world was last opened
+        Dictionary<string, List<BlueprintInfo>> siblings = new Dictionary<string, List<BlueprintInfo>>(StringComparer.OrdinalIgnoreCase);  // name -> other versions
+        readonly Picker kindFilter = new Picker("Kind", 150);
+        readonly Picker mkFilter = new Picker("Designer", 150);
+        bool closingAfterSave;                     // set once the menu was saved on the way out
+
         // controls
         readonly Picker sessionBox = new Picker("World", 250);
         readonly Picker saveBox = new Picker("Menu from", 360);
@@ -41,7 +55,7 @@ namespace AceBlueprints.App
         readonly ListBox worlds = new ListBox { Dock = DockStyle.Fill, AllowDrop = true, IntegralHeight = false, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 40, BorderStyle = BorderStyle.None };
         readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, AllowDrop = true, HideSelection = false, MultiSelect = true, OwnerDraw = true, HeaderStyle = ColumnHeaderStyle.None, BorderStyle = BorderStyle.None };
         readonly ListHeader header = new ListHeader();
-        readonly SearchField searchField = new SearchField("Search blueprints, machines, items…") { Dock = DockStyle.Fill };
+        readonly SearchField searchField = new SearchField("Search… try makes:motor needs:coal mk2 parts>100 is:new") { Dock = DockStyle.Fill };
         TextBox search => searchField.Box;
         readonly Picker filter = new Picker("Show", 200);
         readonly ImageList thumbs = new ImageList { ImageSize = new Size(160, 160), ColorDepth = ColorDepth.Depth32Bit };
@@ -100,8 +114,10 @@ namespace AceBlueprints.App
             var tools = new BarPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(12, 0, 12, 0), Line = BarLine.Bottom };
             var toolFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Theme.Bar, Padding = new Padding(0, 7, 0, 0) };
             toolFlow.Controls.Add(new FlatButton("Auto-sort", Glyph.Bolt, BtnStyle.Subtle, (s, e) => AutoSort(), "Suggest a category for every blueprint from what it makes"));
+            toolFlow.Controls.Add(new FlatButton("Sort rules", Glyph.Filter, BtnStyle.Subtle, (s, e) => EditRules(), "Your own rules for Auto-sort, e.g. name starts with RAIL goes to Trains"));
             toolFlow.Controls.Add(new FlatButton("Find duplicates", Glyph.Copy, BtnStyle.Subtle, (s, e) => Duplicates(), "Same or nearly the same blueprints"));
             toolFlow.Controls.Add(new FlatButton("Backups", Glyph.History, BtnStyle.Subtle, (s, e) => new BackupsDialog(this, CurrentSavePaths()).ShowDialog(this), "Back up or restore blueprints and saves"));
+            toolFlow.Controls.Add(new FlatButton("Deleted", Glyph.Restore, BtnStyle.Subtle, (s, e) => ShowDeleted(), "Blueprints you deleted here, with Restore"));
             toolFlow.Controls.Add(new Divider());
             toolFlow.Controls.Add(new FlatButton("Clan library", Glyph.Library, BtnStyle.Subtle, (s, e) => Library_(), "Browse and download blueprints from map.aceclan.lol/blueprints"));
             toolFlow.Controls.Add(new FlatButton("Sync shared", Glyph.Sync, BtnStyle.Subtle, async (s, e) => await SyncShared(true), "Upload changes to blueprints you've shared"));
@@ -125,6 +141,8 @@ namespace AceBlueprints.App
             menuTools.Controls.Add(new FlatButton("Move up", Glyph.Up, BtnStyle.Icon, (s, e) => MoveNode(-1)));
             menuTools.Controls.Add(new FlatButton("Move down", Glyph.Down, BtnStyle.Icon, (s, e) => MoveNode(1)));
             menuTools.Controls.Add(new FlatButton("Delete (Del)", Glyph.Delete, BtnStyle.Icon, (s, e) => DeleteNode()));
+            menuTools.Controls.Add(new FlatButton("Undo (Ctrl+Z)", Glyph.Undo, BtnStyle.Icon, (s, e) => Undo()));
+            menuTools.Controls.Add(new FlatButton("Redo (Ctrl+Y)", Glyph.Redo, BtnStyle.Icon, (s, e) => Redo()));
             var worldsPanel = new Panel { Dock = DockStyle.Bottom, Height = 190, BackColor = Theme.Card, Padding = new Padding(0, 10, 0, 0) };
             worldsPanel.Controls.Add(worlds);
             worldsPanel.Controls.Add(new CapsLabel("COPY TO ANOTHER WORLD", "drop blueprints on one") { Dock = DockStyle.Top, Height = 26 });
@@ -134,14 +152,19 @@ namespace AceBlueprints.App
             menuCard.Controls.Add(worldsPanel);
 
             // ---- middle card: blueprint list ----
-            var searchRow = new TableLayoutPanel { Dock = DockStyle.Top, Height = 46, ColumnCount = 3, BackColor = Theme.Card, Padding = new Padding(0, 0, 0, 8) };
+            // search box, then three filters that stack (e.g. Not sorted yet + Production + Mk.2)
+            // (filters on their own row below, so the search box keeps its width on small windows)
+            var searchRow = new TableLayoutPanel { Dock = DockStyle.Top, Height = 46, ColumnCount = 2, BackColor = Theme.Card, Padding = new Padding(0, 0, 0, 8) };
             searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             searchRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             searchField.Margin = new Padding(0, 0, 6, 0);
             searchRow.Controls.Add(searchField, 0, 0);
-            filter.Margin = new Padding(0, 0, 6, 0);
-            searchRow.Controls.Add(filter, 1, 0);
+            var filterRow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, WrapContents = false, BackColor = Theme.Card, Padding = new Padding(0, 0, 0, 8) };
+            filter.Margin = kindFilter.Margin = mkFilter.Margin = new Padding(0, 0, 6, 0);
+            filter.Width = 230; kindFilter.Width = 160; mkFilter.Width = 150;
+            filterRow.Controls.Add(filter);
+            filterRow.Controls.Add(kindFilter);
+            filterRow.Controls.Add(mkFilter);
             viewBtn = new FlatButton("Pictures", Glyph.Grid, BtnStyle.Icon, null, "Switch between list and pictures") { Margin = new Padding(0, 2, 0, 0) };
             viewBtn.Click += (s, e) =>
             {
@@ -152,9 +175,13 @@ namespace AceBlueprints.App
                 if (grid.Visible) { grid.Invalidate(); var f = SelectedBlueprints().FirstOrDefault(); if (f != null) grid.ScrollTo(f); }
                 FitColumns();
             };
-            searchRow.Controls.Add(viewBtn, 2, 0);
-            filter.Items.AddRange(new object[] { "All blueprints", "Not sorted yet", "Shared to library", "Production", "Power", "Logistics", "Building" });
+            searchRow.Controls.Add(viewBtn, 1, 0);
+            filter.Items.AddRange(new object[] { "All blueprints", "Not sorted yet", "Shared to library", "New since last time", "Has other versions", "Cost out of date" });
             filter.SelectedIndex = 0;
+            kindFilter.Items.AddRange(new object[] { "Any", "Production", "Power", "Logistics", "Building" });
+            kindFilter.SelectedIndex = 0;
+            mkFilter.Items.AddRange(new object[] { "Any", "Mk.1", "Mk.2", "Mk.3" });
+            mkFilter.SelectedIndex = 0;
             list.Columns.Add("Name", 230);
             list.Columns.Add("In menu", 150);
             list.Columns.Add("Parts", 64, HorizontalAlignment.Right);
@@ -167,6 +194,7 @@ namespace AceBlueprints.App
             listCard.Controls.Add(grid);
             listCard.Controls.Add(list);
             listCard.Controls.Add(header);
+            listCard.Controls.Add(filterRow);
             listCard.Controls.Add(searchRow);
 
             // ---- right card: preview + details ----
@@ -181,6 +209,7 @@ namespace AceBlueprints.App
             actions.Controls.Add(new FlatButton("Share", Glyph.Share, BtnStyle.Primary, async (s, e) => await ShareSelected(), "Put it on map.aceclan.lol/blueprints") { Margin = new Padding(0, 0, 6, 0) });
             actions.Controls.Add(new FlatButton("Copy to world…", Glyph.Move, BtnStyle.Ghost, (s, e) => CopySelectedTo(null)) { Margin = new Padding(0, 2, 6, 0) });
             actions.Controls.Add(new FlatButton("Rename (F2)", Glyph.Rename, BtnStyle.Icon, (s, e) => RenameBlueprint()) { Margin = new Padding(0, 2, 2, 0) });
+            actions.Controls.Add(new FlatButton("Description and colour", Glyph.Palette, BtnStyle.Icon, (s, e) => EditCfg()) { Margin = new Padding(0, 2, 2, 0) });
             actions.Controls.Add(new FlatButton("Big 3D view", Glyph.Open, BtnStyle.Icon, (s, e) => BigView()) { Margin = new Padding(0, 2, 2, 0) });
             actions.Controls.Add(new FlatButton("Delete (Del)", Glyph.Delete, BtnStyle.Icon, (s, e) => DeleteBlueprints()) { Margin = new Padding(0, 2, 0, 0) });
             rightSplit.Panel2.Controls.Add(details);
@@ -235,7 +264,21 @@ namespace AceBlueprints.App
             FormClosed += (s, e) => { try { modelsCts?.Cancel(); } catch { } };
             FormClosing += (s, e) =>
             {
-                if (dirty && !Ask.YesNo(this, "You've changed the menu but haven't saved it to the game. Close anyway?")) { e.Cancel = true; return; }
+                if (dirty && !closingAfterSave)
+                {
+                    // renames and deletes already changed the files, so leaving the menu unsaved drops them to Undefined
+                    var r = MessageBox.Show(this, "The menu has changes that aren't in the game's save yet:\n\n" + string.Join("\n", history.Unsaved().TakeLast(8)) +
+                        "\n\nSave them into the game now?\n\nYes = save, then close\nNo = close without saving\nCancel = keep working", "ACE Blueprint Organiser",
+                        MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                    if (r == DialogResult.Cancel) { e.Cancel = true; return; }
+                    if (r == DialogResult.Yes)
+                    {
+                        e.Cancel = true;
+                        BeginInvoke(new Action(async () => { if (await SaveMenuAsync(quiet: true)) { closingAfterSave = true; Close(); } }));
+                        return;
+                    }
+                }
+                RememberSeen();
                 if (sessionDir != null) settings.LastSession = sessionDir;
                 settings.Save();
             };
@@ -244,6 +287,11 @@ namespace AceBlueprints.App
             saveBox.SelectedIndexChanged += (s, e) => { if (saveBox.SelectedItem is SaveItem sv) OpenSave(sv.Path); };
             search.TextChanged += (s, e) => FillList();
             filter.SelectedIndexChanged += (s, e) => FillList();
+            kindFilter.SelectedIndexChanged += (s, e) => FillList();
+            mkFilter.SelectedIndexChanged += (s, e) => FillList();
+            dirtyNote.Cursor = Cursors.Hand;
+            dirtyNote.Click += (s, e) => ShowUnsaved();
+            watchTimer.Tick += (s, e) => { watchTimer.Stop(); FolderChanged(); };
             list.SelectedIndexChanged += (s, e) => { ShowDetails(); grid.Invalidate(); };
             list.ItemDrag += (s, e) => DoDragDrop(new DragNames(SelectedNames()), DragDropEffects.Move | DragDropEffects.Copy);
             list.DragEnter += (s, e) => e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -320,7 +368,13 @@ namespace AceBlueprints.App
                 if (e.Button == MouseButtons.Right) { tree.SelectedNode = e.Node; TreeMenu().Show(tree, e.Location); return; }
                 if (e.Button == MouseButtons.Left && e.Node.Nodes.Count > 0 && e.X < 34 + e.Node.Level * 18) e.Node.Toggle();
             };
-            tree.KeyDown += (s, e) => { if (e.KeyCode == Keys.F2) RenameNode(); if (e.KeyCode == Keys.Delete) DeleteNode(); };
+            tree.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.F2) RenameNode();
+                if (e.KeyCode == Keys.Delete) DeleteNode();
+                // Alt+Up / Alt+Down: move the selected category, sub-category or blueprint
+                if (e.Alt && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)) { MoveNode(e.KeyCode == Keys.Up ? -1 : 1); e.Handled = e.SuppressKeyPress = true; }
+            };
             tree.DrawMode = TreeViewDrawMode.OwnerDrawAll;
             tree.DrawNode += DrawTreeNode;
 
@@ -463,6 +517,13 @@ namespace AceBlueprints.App
                 TextRenderer.DrawText(g, Glyph.Sync, Glyph.Get(8.5f), new Rectangle(nameRight - 16, row.Y, 16, row.Height), Theme.Good, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 nameRight -= 22;
             }
+            if (newNames.Contains(b.Name))
+            {
+                // saved in game since this world was last opened here
+                int pw = TextRenderer.MeasureText(g, "new", Theme.Small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + 14;
+                Draw.Pill(g, "new", Theme.Small, new Point(nameRight - pw, row.Y + (row.Height - 20) / 2), Theme.AccentHi, Color.FromArgb(58, 44, 28));
+                nameRight -= pw + 6;
+            }
             TextRenderer.DrawText(g, b.Name, sel ? Theme.Bold : Theme.Body, new Rectangle(x + 30, row.Y, nameRight - x - 30, row.Height), b.Error != null ? Theme.BadText : Theme.Text, flagsL);
             x += w0;
             // where it is in the menu, as a pill
@@ -572,17 +633,26 @@ namespace AceBlueprints.App
                 try { SelectSession(sessionDir); } finally { reselecting = false; }
                 return;
             }
+            RememberSeen();              // the world being left: what's there now is no longer "new" next time
             sessionDir = dir;
             dirty = false;
+            history.Clear();
             UseWaitCursor = true;
             try
             {
                 blueprints = Library.LoadFolder(dir);
                 byName = blueprints.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                // new = not here when this world was last open in the app (first time: nothing is new)
+                newNames = settings.Seen.TryGetValue(dir, out var seen)
+                    ? new HashSet<string>(blueprints.Select(b => b.Name).Except(seen, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase)
+                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                FindSiblings();
                 thumbs.Images.Clear();
                 MakeThumbs();
                 shown = null;
                 elsewhere = FindElsewhere(dir);
+                Watch(dir);
+                KeepCopies(blueprints);
 
                 worlds.Items.Clear();
                 foreach (SessionItem s in sessionBox.Items) if (s.Path != dir) worlds.Items.Add(s);
@@ -596,6 +666,7 @@ namespace AceBlueprints.App
                 if (settings.SaveForSession.TryGetValue(dir, out var chosen) && File.Exists(chosen) && !saves.Any(s => s.Path == chosen))
                     saveBox.Items.Insert(0, new SaveItem { Path = chosen, Label = Path.GetFileName(chosen) + "  (picked by you)" });
                 save = null; menu = new List<BpCategory>();
+                ResetHistory();
                 if (saveBox.Items.Count > 0)
                 {
                     var keep = saveBox.Items.Cast<SaveItem>().FirstOrDefault(s => s.Path == chosen);
@@ -612,6 +683,7 @@ namespace AceBlueprints.App
             UpdateStatus();
             _ = SyncShared(false);
             StartRealModels();
+            if (newNames.Count > 0) status.Text = $"{newNames.Count} new blueprint(s) since you last opened {Path.GetFileName(dir)}. Show › New since last time lists them; Auto-sort files them.";
         }
 
         // ================= real game models =================
@@ -690,6 +762,7 @@ namespace AceBlueprints.App
                     menuNote.Text = save.Problem ?? "This save has no blueprint menu.";
                 }
                 dirty = false;
+                ResetHistory();
             }
             catch (Exception e)
             {
@@ -703,16 +776,18 @@ namespace AceBlueprints.App
         }
 
         /// <summary>Blueprints in the folder that the menu doesn't list yet go under Undefined (that's where the game shows them).</summary>
-        void AddLooseBlueprints()
+        void AddLooseBlueprints(List<BpCategory> into = null)
         {
-            var listed = new HashSet<string>(menu.SelectMany(c => c.AllBlueprints), StringComparer.OrdinalIgnoreCase);
+            into ??= menu;
+            var listed = new HashSet<string>(into.SelectMany(c => c.AllBlueprints), StringComparer.OrdinalIgnoreCase);
             var loose = blueprints.Where(b => !listed.Contains(b.Name)).Select(b => b.Name).ToList();
             if (loose.Count == 0) return;
-            UndefinedSub().Blueprints.AddRange(loose);
+            UndefinedSub(into).Blueprints.AddRange(loose);
         }
 
-        BpSubCategory UndefinedSub()
+        BpSubCategory UndefinedSub(List<BpCategory> menu = null)
         {
+            menu ??= this.menu;
             var cat = menu.FirstOrDefault(c => c.IsUndefined);
             if (cat == null)
             {
@@ -843,6 +918,7 @@ namespace AceBlueprints.App
                         { var m = g.SmoothingMode; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.FillEllipse(dot, x + 1, row.Y + row.Height / 2 - 3, 7, 7); g.SmoothingMode = m; }
                         x += 16;
                         if (!have) { fg = Theme.Faint; badge = "no file here"; }
+                        else if (newNames.Contains(t.Bp)) { badge = "new"; badgeFg = Theme.AccentHi; badgeBg = Color.FromArgb(58, 44, 28); }
                         else if (SyncedSet().ContainsKey(t.Bp)) { badge = "shared"; badgeFg = Theme.Good; badgeBg = Color.FromArgb(30, 52, 40); }
                         break;
                     }
@@ -859,12 +935,73 @@ namespace AceBlueprints.App
 
         NodeTag Sel => tree.SelectedNode?.Tag as NodeTag;
 
-        void Changed()
+        /// <summary>
+        /// Call after any change to the menu (and/or files): records it for undo, works out whether the menu now
+        /// differs from the save, and redraws. undoFiles/redoFiles carry the file side of renames, deletes and edits.
+        /// </summary>
+        void Changed(string label, Action undoFiles = null, Action redoFiles = null)
         {
-            dirty = true;
+            history.Push(label, lastMenu, menu, undoFiles, redoFiles);
+            lastMenu = BpCategory.CopyMenu(menu);
+            Refresh_();
+        }
+
+        /// <summary>Redraw everything that shows the menu.</summary>
+        void Refresh_()
+        {
+            dirty = save?.HasCategories == true && !BpCategory.SameMenu(Ordered(menu).ToList(), Ordered(savedMenu).ToList());
             BuildTree();
             FillList();
             UpdateStatus();
+        }
+
+        /// <summary>A new menu was read (or written): undo starts again from here.</summary>
+        void ResetHistory()
+        {
+            history.Clear();
+            lastMenu = BpCategory.CopyMenu(menu);
+            savedMenu = BpCategory.CopyMenu(menu);
+        }
+
+        void Undo()
+        {
+            if (!history.CanUndo) { status.Text = "Nothing to undo."; return; }
+            string what = history.UndoLabel;
+            try { quietUntil = DateTime.Now.AddSeconds(3); menu = history.Undo(); }
+            catch (Exception e) { Ask.Error(this, $"Couldn't undo \"{what}\" fully: {e.Message}"); }
+            AfterUndoRedo("Undid: " + what);
+        }
+
+        void Redo()
+        {
+            if (!history.CanRedo) { status.Text = "Nothing to redo."; return; }
+            string what = history.RedoLabel;
+            try { quietUntil = DateTime.Now.AddSeconds(3); menu = history.Redo(); }
+            catch (Exception e) { Ask.Error(this, $"Couldn't redo \"{what}\" fully: {e.Message}"); }
+            AfterUndoRedo("Redid: " + what);
+        }
+
+        void AfterUndoRedo(string msg)
+        {
+            // files may have moved back: read the folder again, keeping the menu we just put back
+            menu ??= BpCategory.CopyMenu(lastMenu);
+            lastMenu = BpCategory.CopyMenu(menu);
+            ReloadFiles();
+            Refresh_();
+            status.Text = msg;
+        }
+
+        void ShowUnsaved()
+        {
+            if (!dirty) return;
+            new LinesDialog("Not saved yet", "These changes are in the app but not in the game's save yet. Save menu to game (Ctrl+S) writes them; Ctrl+Z undoes the last one.", history.Unsaved()).ShowDialog(this);
+        }
+
+        static string MovedLabel(List<string> names, NodeTag tt)
+        {
+            string what = names.Count == 1 ? names[0] : names.Count + " blueprints";
+            string to = tt.Kind == NodeKind.Category ? tt.Cat.Name : $"{tt.Cat.Name} › {tt.Sub.Name}";
+            return $"Moved {what} to {to}";
         }
 
         bool CanEditMenu()
@@ -883,7 +1020,7 @@ namespace AceBlueprints.App
             var cat = new BpCategory { Name = name, IconID = -1 };
             cat.Subs.Add(BpCategory.NewSub("General"));
             menu.Insert(menu.Count(c => !c.IsUndefined), cat);
-            Changed();
+            Changed($"New category {cat.Name}");
             SelectNode(n => n.Kind == NodeKind.Category && n.Cat == cat);
         }
 
@@ -897,7 +1034,7 @@ namespace AceBlueprints.App
             if (cat.Subs.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { Ask.Error(this, "That category already has a sub-category with that name."); return; }
             var sub = BpCategory.NewSub(name);
             cat.Subs.Insert(cat.Subs.Count(s => !s.IsUndefined), sub);
-            Changed();
+            Changed($"New sub-category {cat.Name} › {sub.Name}");
             SelectNode(n => n.Kind == NodeKind.Sub && n.Sub == sub);
         }
 
@@ -911,7 +1048,7 @@ namespace AceBlueprints.App
             var name = Ask.Text(this, "Rename", "New name:", old);
             if (string.IsNullOrWhiteSpace(name) || name == old) return;
             if (t.Kind == NodeKind.Category) t.Cat.Name = name; else t.Sub.Name = name;
-            Changed();
+            Changed($"Renamed {old} to {name}");
         }
 
         void DeleteNode()
@@ -926,7 +1063,7 @@ namespace AceBlueprints.App
             if (t.Kind == NodeKind.Category) menu.Remove(t.Cat); else t.Cat.Subs.Remove(t.Sub);
             if (t.Kind == NodeKind.Sub && t.Cat.Subs.Count == 0) t.Cat.Subs.Add(BpCategory.NewSub("General"));
             UndefinedSub().Blueprints.AddRange(names);
-            Changed();
+            Changed($"Deleted {what}");
         }
 
         void SortNode()
@@ -946,7 +1083,7 @@ namespace AceBlueprints.App
                 foreach (var s in t.Cat.Subs) s.Blueprints.Sort(cmp);
             }
             else t.Sub.Blueprints.Sort(cmp);
-            Changed();
+            Changed("Sorted A–Z");
         }
 
         void SortAllCategories()
@@ -963,7 +1100,7 @@ namespace AceBlueprints.App
             else if (t.Kind == NodeKind.Sub && !t.Sub.IsUndefined) Shift(t.Cat.Subs, t.Sub, dir, s => s.IsUndefined);
             else if (t.Kind == NodeKind.Blueprint) Shift(t.Sub.Blueprints, t.Bp, dir, _ => false);
             else return;
-            Changed();
+            Changed("Moved up/down");
         }
 
         static void Shift<T>(List<T> l, T item, int dir, Func<T, bool> pinned)
@@ -1058,7 +1195,7 @@ namespace AceBlueprints.App
                         if (st.Cat.Subs.Count == 0 && !st.Cat.IsUndefined) st.Cat.Subs.Add(BpCategory.NewSub("General"));
                         if (tt.Kind == NodeKind.Category) tt.Cat.Subs.Insert(tt.Cat.Subs.Count(s => !s.IsUndefined), st.Sub);
                         else tt.Cat.Subs.Insert(Math.Max(0, tt.Cat.Subs.IndexOf(tt.Sub)), st.Sub);
-                        Changed();
+                        Changed($"Moved {st.Sub.Name}");
                         break;
                     }
                 case NodeKind.Category:
@@ -1067,7 +1204,7 @@ namespace AceBlueprints.App
                         menu.Remove(st.Cat);
                         int i = tt.Cat.IsUndefined ? menu.Count(c => !c.IsUndefined) : menu.IndexOf(tt.Cat);
                         menu.Insert(Math.Max(0, i), st.Cat);
-                        Changed();
+                        Changed($"Moved category {st.Cat.Name}");
                         break;
                     }
             }
@@ -1081,7 +1218,7 @@ namespace AceBlueprints.App
                 case NodeKind.Sub: MoveInto(names, tt.Sub); break;
                 case NodeKind.Blueprint: MoveInto(names, tt.Sub, tt.Sub.Blueprints.IndexOf(tt.Bp)); break;
             }
-            Changed();
+            Changed(MovedLabel(names, tt));
             if (names.Count == 1) SelectNode(n => n.Kind == NodeKind.Blueprint && n.Bp == names[0]);
         }
 
@@ -1116,15 +1253,18 @@ namespace AceBlueprints.App
 
         // ================= saving the menu =================
 
-        async void SaveMenu()
+        async void SaveMenu() => await SaveMenuAsync();
+
+        /// <summary>Write the menu into the save. Returns true when it was saved. quiet = no "Saved" box (used when closing).</summary>
+        async Task<bool> SaveMenuAsync(bool quiet = false)
         {
-            if (save == null || !save.HasCategories || busy) return;
-            bool failed = false;
+            if (save == null || !save.HasCategories || busy) return false;
+            bool failed = false, ok = false;
             bool inGameFolder = save.Path.StartsWith(Library.SaveGamesDir, StringComparison.OrdinalIgnoreCase);
             if (inGameFolder && Library.GameRunning())
             {
                 Ask.Error(this, "Satisfactory is running. Close the game first: it keeps its own copy of the menu and would overwrite this when it next saves.");
-                return;
+                return false;
             }
             try
             {
@@ -1133,8 +1273,15 @@ namespace AceBlueprints.App
                 saveMenuBtn.Enabled = false;
                 status.Text = "Backing up and writing the save…";
                 // never touch a save without a backup
-                var sv = save; var root = Root;
-                var zip = await Task.Run(() => Library.Backup(new[] { sv.Path }, "before menu change", root));
+                var sv = save; var root = Root; var world = sessionDir;
+                int keep = settings.BackupKeep, days = settings.BackupDays;
+                // this world's blueprints + the save only, then drop old automatic backups (see Library.PrunePlan)
+                var zip = await Task.Run(() =>
+                {
+                    var z = world != null ? Library.BackupWorld(world, new[] { sv.Path }, "before menu change", root) : Library.Backup(new[] { sv.Path }, "before menu change", root);
+                    try { Library.Prune(keep, days); } catch { }
+                    return z;
+                });
                 // menu order: the game sorts by MenuPriority; Undefined stays last
                 int i = 0;
                 foreach (var c in Ordered(menu).ToList())
@@ -1148,9 +1295,15 @@ namespace AceBlueprints.App
                 await Task.Run(() => { sv.WriteCategories(ordered); sv.SaveTo(sv.Path); });
                 menu = ordered;
                 dirty = false;
+                ok = true;
+                // undo still works after saving; the "not saved yet" list starts again
+                lastMenu = BpCategory.CopyMenu(menu);
+                savedMenu = BpCategory.CopyMenu(menu);
+                history.MarkSaved();
                 BuildTree();
+                UpdateStatus();
                 status.Text = $"Saved the menu into {Path.GetFileName(save.Path)}. Backup: {Path.GetFileName(zip)}";
-                Ask.Info(this, $"Saved. Load {Path.GetFileNameWithoutExtension(save.Path)} in Satisfactory to see the new menu.\n\nA backup of the save from before the change is in:\n{zip}");
+                if (!quiet) Ask.Info(this, $"Saved. Load {Path.GetFileNameWithoutExtension(save.Path)} in Satisfactory to see the new menu.\n\nA backup of the save from before the change is in:\n{zip}");
             }
             catch (Exception e)
             {
@@ -1164,6 +1317,7 @@ namespace AceBlueprints.App
                 dirty = false;
                 OpenSave(save.Path);
             }
+            return ok;
         }
 
         // ================= blueprint list =================
@@ -1177,19 +1331,27 @@ namespace AceBlueprints.App
 
         void FillList()
         {
-            var q = search.Text.Trim().ToLowerInvariant();
-            var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var synced = SyncedSet();
-            IEnumerable<BlueprintInfo> items = blueprints.Where(b => words.All(w => b.SearchText().Contains(w)));
+            var query = Query.Parse(search.Text);
+            var ctx = QueryContext();
+            IEnumerable<BlueprintInfo> items = blueprints.Where(b => query.Matches(b, ctx));
+            // the three pickers stack: Show, then Kind, then Designer
             switch (filter.SelectedIndex)
             {
                 case 1: items = items.Where(b => WhereIs(b.Name) == "Undefined"); break;
                 case 2: items = items.Where(b => synced.ContainsKey(b.Name)); break;
-                case 3: items = items.Where(b => b.Parts.Any(p => Names.Kind(p.Class) == PartKind.Production)); break;
-                case 4: items = items.Where(b => b.Parts.Any(p => Names.Kind(p.Class) == PartKind.Power && p.Class.Contains("Generator"))); break;
-                case 5: items = items.Where(b => b.Parts.Count > 0 && b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Logistics) * 2 >= b.Parts.Count); break;
-                case 6: items = items.Where(b => b.Parts.Count > 0 && b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Structure) * 2 >= b.Parts.Count); break;
+                case 3: items = items.Where(b => newNames.Contains(b.Name)); break;
+                case 4: items = items.Where(b => siblings.ContainsKey(b.Name)); break;
+                case 5: items = items.Where(b => GameData.Current?.Check(b).LooksStale == true); break;
             }
+            switch (kindFilter.SelectedIndex)
+            {
+                case 1: items = items.Where(b => b.Parts.Any(p => Names.Kind(p.Class) == PartKind.Production)); break;
+                case 2: items = items.Where(b => b.Parts.Any(p => Names.Kind(p.Class) == PartKind.Power && p.Class.Contains("Generator"))); break;
+                case 3: items = items.Where(b => b.Parts.Count > 0 && b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Logistics) * 2 >= b.Parts.Count); break;
+                case 4: items = items.Where(b => b.Parts.Count > 0 && b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Structure) * 2 >= b.Parts.Count); break;
+            }
+            if (mkFilter.SelectedIndex > 0) items = items.Where(b => b.DesignerMk == mkFilter.SelectedIndex);
             int col = sortColumn < 0 ? -sortColumn - 1 : sortColumn;
             Func<BlueprintInfo, IComparable> key = col switch
             {
@@ -1379,6 +1541,11 @@ namespace AceBlueprints.App
             if (elsewhere.TryGetValue(b.Name, out var other))
                 foreach (var o in other) d.Chips.Add(((o.Same ? "Same in " : "Other version in ") + o.World, Theme.Text, Color.FromArgb(40, 48, 62)));
             if (b.Error != null) d.Chips.Add(("Couldn't read all of it", Theme.BadText, Color.FromArgb(60, 32, 30)));
+            if (newNames.Contains(b.Name)) d.Chips.Add(("New since last time", Theme.AccentHi, Color.FromArgb(58, 44, 28)));
+            // which Blueprint Designer it opens in, and the colour set for it in game
+            d.Chips.Add(($"Designer Mk.{b.DesignerMk}", Theme.Text, Color.FromArgb(40, 48, 62)));
+            var swatch = Color.FromArgb(255, Math.Clamp((int)(b.R * 255), 0, 255), Math.Clamp((int)(b.G * 255), 0, 255), Math.Clamp((int)(b.B * 255), 0, 255));
+            if (File.Exists(b.CfgPath)) d.Chips.Add(("Colour", swatch.GetBrightness() > 0.55f ? Color.Black : Color.White, swatch));
             int machinesN = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Production || Names.Kind(p.Class) == PartKind.Extraction || (Names.Kind(p.Class) == PartKind.Power && p.Class.Contains("Generator")));
             d.Stats.Add((b.Parts.Count.ToString("N0"), "parts"));
             int logiN = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Logistics);
@@ -1387,6 +1554,12 @@ namespace AceBlueprints.App
             d.Stats.Add(($"{b.SizeX * 8}×{b.SizeY * 8} m", $"designer {b.SizeX}×{b.SizeY}×{b.SizeZ}"));
             if (st != null && (st.Power > 0 || st.Generates > 0))
                 d.Stats.Add((st.Generates > st.Power ? $"+{st.Generates - st.Power:N0} MW" : $"{st.Power:N0} MW", st.Generates > st.Power ? "power made" : "power used"));
+            else if (st == null && GameData.Current != null)
+            {
+                // before the 3D page has worked the rates out: machines at 100% from the game data
+                var (used, made) = GameData.Current.Power(b);
+                if (used > 0 || made > 0) d.Stats.Add((made > used ? $"+{made - used:N0} MW" : $"{used:N0} MW", made > used ? "power made (100%)" : "power at 100%"));
+            }
             if (b.Error != null) d.Sections.Add(("PROBLEM", b.Error, Theme.BadText));
             if (!string.IsNullOrWhiteSpace(b.Description)) d.Sections.Add(("DESCRIPTION", b.Description.Trim(), Theme.Text));
             string Rate(double v, bool liquid) => (v >= 100 ? v.ToString("N0") : v.ToString("0.#")) + (liquid ? " m³/min" : " /min");
@@ -1419,6 +1592,24 @@ namespace AceBlueprints.App
             int structure = b.Parts.Count(p => Names.Kind(p.Class) == PartKind.Structure);
             if (structure > 0) d.Sections.Add(("BUILDING PIECES", $"{structure:N0} foundations, walls and other pieces", Theme.Soft));
             if (b.Cost.Count > 0) d.Sections.Add(("COST TO BUILD", string.Join(",  ", b.Cost.OrderByDescending(c => c.Count).Select(c => $"{c.Count:N0} {Names.Pretty(c.Item)}")), Theme.Text));
+            // the cost above is what the game stored when the blueprint was saved; check it against today's recipes
+            if (GameData.Current != null && b.Parts.Count > 0)
+            {
+                var chk = GameData.Current.Check(b);
+                string notCounted = (chk.ByLength > 0 ? $" {chk.ByLength} belts, pipes, rails or wires (priced by length) aren't counted." : "") + (chk.Unknown > 0 ? $" {chk.Unknown} part(s) aren't in the game data (mods?)." : "");
+                if (chk.LooksStale)
+                    d.Sections.Add(("COST LOOKS OUT OF DATE", "The buildings in it need more than the cost saved in the file: " +
+                        string.Join(",  ", chk.Short.Select(x => $"{x.Item} saved {x.Stored:N0}, needs at least {x.AtLeast:N0}")) +
+                        ". Open it at a Blueprint Designer and save it again to update the number." + notCounted, Theme.BadText));
+                else if (chk.Fixed.Count > 0)
+                    d.Sections.Add(("COST CHECK", "The saved cost covers its buildings at today's recipes." + notCounted, Theme.Soft));
+            }
+            // other versions of it (same name stem) and older copies kept by the app
+            if (siblings.TryGetValue(b.Name, out var sibs))
+                d.Sections.Add(("OTHER VERSIONS", string.Join("\n", sibs.Select(o => $"{o.Name} ({o.Modified:d MMM}): " + string.Join(", ", Versions.Diff(b, o).Take(6)))) +
+                    "\nRight-click › Compare with to see all of it.", Theme.Text));
+            var copies = sessionDir != null ? Versions.List(Path.GetFileName(sessionDir), b.Name) : new List<Versions.Copy>();
+            if (copies.Count > 1) d.Sections.Add(("OLDER COPIES", $"{copies.Count - 1} older file(s) kept, newest {copies[1].Label}. Right-click › Older copies to put one back.", Theme.Soft));
             d.Footer = $"Auto-sort would file it under {sug.Category} › {sug.Sub}\nFile changed {b.Modified:d MMM yyyy HH:mm}  ·  {b.Bytes / 1024.0:N0} KB";
             details.Show(d);
         }
@@ -1433,17 +1624,18 @@ namespace AceBlueprints.App
                 foreach (var c in Ordered(menu))
                 {
                     var ci = new ToolStripMenuItem(c.Name);
-                    foreach (var s in OrderedSubs(c)) { var sub = s; ci.DropDownItems.Add(s.Name, null, (o, e) => { MoveInto(names, sub); Changed(); }); }
+                    foreach (var s in OrderedSubs(c)) { var sub = s; ci.DropDownItems.Add(s.Name, null, (o, e) => { MoveInto(names, sub); Changed($"Moved {names.Count} to {c.Name} › {sub.Name}"); }); }
                     move.DropDownItems.Add(ci);
                 }
                 move.DropDownItems.Add(new ToolStripSeparator());
+                move.DropDownItems.Add("Type a place… (Ctrl+M)", null, (o, e) => MoveToPrompt(names));
                 move.DropDownItems.Add("New category…", null, (o, e) =>
                 {
                     var n = Ask.Text(this, "New category", "Name of the new category:");
                     if (string.IsNullOrWhiteSpace(n)) return;
                     var cat = menu.FirstOrDefault(c => c.Name.Equals(n, StringComparison.OrdinalIgnoreCase));
                     if (cat == null) { cat = new BpCategory { Name = n }; cat.Subs.Add(BpCategory.NewSub("General")); menu.Insert(menu.Count(c => !c.IsUndefined), cat); }
-                    MoveInto(names, DropSubOf(cat)); Changed();
+                    MoveInto(names, DropSubOf(cat)); Changed($"Moved {names.Count} to {cat.Name}");
                 });
                 m.Items.Add(move);
             }
@@ -1453,6 +1645,25 @@ namespace AceBlueprints.App
             m.Items.Add(copy);
             m.Items.Add("Share to library", null, async (o, e) => await Share(names));
             if (names.Count == 1) m.Items.Add("Rename", null, (o, e) => RenameBlueprint());
+            if (names.Count == 1 && byName.TryGetValue(names[0], out var one))
+            {
+                m.Items.Add("Description and colour…", null, (o, e) => EditCfg(one));
+                // compare with its other versions
+                if (siblings.TryGetValue(one.Name, out var sibs))
+                {
+                    var cmp = new ToolStripMenuItem("Compare with");
+                    foreach (var o2 in sibs) { var other = o2; cmp.DropDownItems.Add(other.Name, null, (o, e) => Compare(one, other)); }
+                    m.Items.Add(cmp);
+                }
+                // older copies of the file
+                var copies = sessionDir != null ? Versions.List(Path.GetFileName(sessionDir), one.Name).Skip(1).ToList() : new List<Versions.Copy>();
+                if (copies.Count > 0)
+                {
+                    var old = new ToolStripMenuItem("Older copies");
+                    foreach (var c in copies) { var kept = c; old.DropDownItems.Add("Put back the copy from " + kept.Label, null, (o, e) => RestoreCopy(one, kept)); }
+                    m.Items.Add(old);
+                }
+            }
             m.Items.Add("Delete", null, (o, e) => DeleteBlueprints());
             m.Items.Add("Show in folder", null, (o, e) => { if (byName.TryGetValue(names[0], out var b)) Process.Start("explorer.exe", $"/select,\"{b.SbpPath}\""); });
             return m;
@@ -1518,15 +1729,32 @@ namespace AceBlueprints.App
 
         void Reload(string msg)
         {
-            var keepMenu = menu; bool keepDirty = dirty; var keepSave = save;
+            ReloadFiles();
+            Refresh_();
+            status.Text = msg;
+        }
+
+        /// <summary>Read the world folder again (the menu stays as it is; blueprints it doesn't list go to Undefined).</summary>
+        void ReloadFiles(bool absorbLoose = true)
+        {
+            if (sessionDir == null) return;
+            var old = byName;
             blueprints = Library.LoadFolder(sessionDir);
             byName = blueprints.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            if (shown != null) shown = byName.GetValueOrDefault(shown.Name);
+            FindSiblings();
             thumbs.Images.Clear();
             MakeThumbs();
-            if (keepSave?.HasCategories == true) AddLooseBlueprints();
-            BuildTree();
-            FillList();
-            status.Text = msg;
+            if (save?.HasCategories == true)
+            {
+                AddLooseBlueprints();
+                if (absorbLoose)
+                {
+                    // the game files loose ones under Undefined by itself: not a change to undo or to save
+                    lastMenu = BpCategory.CopyMenu(menu);
+                    AddLooseBlueprints(savedMenu);
+                }
+            }
         }
 
         void RenameBlueprint(string name = null)
@@ -1538,13 +1766,19 @@ namespace AceBlueprints.App
             try
             {
                 if (Library.GameRunning() && !Ask.YesNo(this, "Satisfactory is running. Renaming blueprint files while the game is open can confuse its menu until you reload. Rename anyway?")) return;
+                quietUntil = DateTime.Now.AddSeconds(3);
                 Library.Rename(b, nn);
                 var clean = Library.CleanName(nn);
-                foreach (var c in menu) foreach (var s in c.Subs) for (int i = 0; i < s.Blueprints.Count; i++) if (s.Blueprints[i].Equals(b.Name, StringComparison.OrdinalIgnoreCase)) s.Blueprints[i] = clean;
+                string oldName = b.Name, dir = sessionDir;
+                foreach (var c in menu) foreach (var s in c.Subs) for (int i = 0; i < s.Blueprints.Count; i++) if (s.Blueprints[i].Equals(oldName, StringComparison.OrdinalIgnoreCase)) s.Blueprints[i] = clean;
                 var syn = SyncedSet();
-                if (syn.Remove(b.Name, out var h)) syn[clean] = h;
-                if (save?.HasCategories == true) dirty = true;
-                Reload($"Renamed to {clean}." + (dirty ? " Save the menu to keep its place in the menu." : ""));
+                if (syn.Remove(oldName, out var h)) syn[clean] = h;
+                if (newNames.Remove(oldName)) newNames.Add(clean);
+                // undo renames the files back (the menu entry comes back with the menu copy)
+                void Move(string from, string to) => Library.Rename(BlueprintInfo.Load(Path.Combine(dir, from + ".sbp")), to);
+                ReloadFiles(false);
+                Changed($"Renamed {oldName} to {clean}", () => Move(clean, oldName), () => Move(oldName, clean));
+                status.Text = $"Renamed to {clean}." + (dirty ? " Save the menu to keep its place in the menu (Ctrl+S)." : "");
             }
             catch (Exception e) { Ask.Error(this, "Couldn't rename: " + e.Message); }
         }
@@ -1555,14 +1789,25 @@ namespace AceBlueprints.App
             var bps = names.Where(byName.ContainsKey).Select(n => byName[n]).ToList();
             if (bps.Count == 0) return;
             if (!Ask.YesNo(this, $"Delete {(bps.Count == 1 ? bps[0].Name : bps.Count + " blueprints")}?\n\nThe files are moved to Documents\\ACE Blueprint Organiser\\Deleted, so you can get them back.")) return;
-            string bin = null;
+            string bin = null, dir = sessionDir;
+            var gone = new List<(string Name, string Bin)>();
+            quietUntil = DateTime.Now.AddSeconds(3);
             foreach (var b in bps)
             {
-                try { bin = Library.Delete(b); foreach (var c in menu) foreach (var s in c.Subs) s.Blueprints.RemoveAll(x => x.Equals(b.Name, StringComparison.OrdinalIgnoreCase)); }
+                try
+                {
+                    bin = Library.Delete(b); gone.Add((b.Name, bin));
+                    foreach (var c in menu) foreach (var s in c.Subs) s.Blueprints.RemoveAll(x => x.Equals(b.Name, StringComparison.OrdinalIgnoreCase));
+                }
                 catch (Exception e) { Ask.Error(this, $"Couldn't delete {b.Name}: {e.Message}"); }
             }
-            if (save?.HasCategories == true) dirty = true;
-            Reload($"Deleted {bps.Count}. Moved to {bin}");
+            if (gone.Count == 0) return;
+            ReloadFiles(false);
+            // undo moves the files back out of the Deleted folder; redo deletes them again (into a new dated folder)
+            Changed(gone.Count == 1 ? $"Deleted {gone[0].Name}" : $"Deleted {gone.Count} blueprints",
+                () => { for (int i = 0; i < gone.Count; i++) Library.UndoDelete(gone[i].Bin, gone[i].Name, dir); },
+                () => { for (int i = 0; i < gone.Count; i++) gone[i] = (gone[i].Name, Library.Delete(BlueprintInfo.Load(Path.Combine(dir, gone[i].Name + ".sbp")))); });
+            status.Text = $"Deleted {gone.Count}. Moved to {bin} (Ctrl+Z puts them back; Deleted in the tool bar has the rest).";
         }
 
         // ================= auto-sort, duplicates =================
@@ -1570,7 +1815,7 @@ namespace AceBlueprints.App
         void AutoSort()
         {
             if (!CanEditMenu()) return;
-            using var d = new AutoSortDialog(blueprints, WhereIs);
+            using var d = new AutoSortDialog(blueprints, WhereIs, settings.Rules);
             if (d.ShowDialog(this) != DialogResult.OK) return;
             foreach (var (bp, cat, sub) in d.Chosen)
             {
@@ -1586,7 +1831,7 @@ namespace AceBlueprints.App
             }
             // a category made only for auto-sort may have been created with no subs
             foreach (var c in menu) if (c.Subs.Count == 0) c.Subs.Add(BpCategory.NewSub("General"));
-            Changed();
+            Changed($"Auto-sorted {d.Chosen.Count}");
             status.Text = $"Auto-sorted {d.Chosen.Count} blueprint(s). Check the menu, then press Save menu to game.";
         }
 
@@ -1674,6 +1919,157 @@ namespace AceBlueprints.App
             if (d.Downloaded > 0) Reload($"Downloaded {d.Downloaded} blueprint(s) from the clan library.");
         }
 
+        // ================= search, versions, folder watch =================
+
+        /// <summary>What the search words need from the window (menu places, new, shared, versions, game data).</summary>
+        Query.Context QueryContext()
+        {
+            var synced = SyncedSet();
+            return new Query.Context { Where = WhereIs, IsNew = newNames.Contains, IsShared = synced.ContainsKey, HasVersions = siblings.ContainsKey, Data = GameData.Current };
+        }
+
+        /// <summary>Group "Smelter", "Smelter 2", "Smelter v3"… (Core/Versions.cs): name -> the others.</summary>
+        void FindSiblings()
+        {
+            siblings = new Dictionary<string, List<BlueprintInfo>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in Versions.Groups(blueprints))
+                foreach (var b in g) siblings[b.Name] = g.Where(x => x != b).ToList();
+        }
+
+        void Compare(BlueprintInfo a, BlueprintInfo b)
+        {
+            var lines = new List<string> { $"From {a.Name} ({a.Modified:d MMM yyyy}, {a.Parts.Count} parts) to {b.Name} ({b.Modified:d MMM yyyy}, {b.Parts.Count} parts):", "" };
+            lines.AddRange(Versions.Diff(a, b));
+            new LinesDialog("Compare versions", $"{a.Name}  →  {b.Name}", lines).ShowDialog(this);
+        }
+
+        /// <summary>
+        /// Keep a copy of each blueprint file as it is now (only if it changed since the last copy), in the background.
+        /// That way, when the game re-saves a blueprint, the version from before is still there.
+        /// </summary>
+        void KeepCopies(IEnumerable<BlueprintInfo> bps)
+        {
+            if (!settings.KeepCopies || sessionDir == null) return;
+            var list = bps.ToList(); string world = Path.GetFileName(sessionDir);
+            Task.Run(() => { foreach (var b in list) try { Versions.Keep(world, b); } catch { } });
+        }
+
+        void RestoreCopy(BlueprintInfo b, Versions.Copy copy)
+        {
+            if (!Ask.YesNo(this, $"Put back the copy of {b.Name} from {copy.Label}? The file as it is now is kept as a copy too.")) return;
+            try { quietUntil = DateTime.Now.AddSeconds(3); Versions.Restore(Path.GetFileName(sessionDir), b, copy); Reload($"Put back {b.Name} from {copy.Label}."); }
+            catch (Exception e) { Ask.Error(this, "Couldn't put it back: " + e.Message); }
+        }
+
+        /// <summary>Watch the world folder for blueprints saved, changed or removed in game while the app is open.</summary>
+        void Watch(string dir)
+        {
+            try { watcher?.Dispose(); } catch { }
+            watcher = null;
+            if (dir == null || !Directory.Exists(dir)) return;
+            try
+            {
+                watcher = new FileSystemWatcher(dir) { Filter = "*.sbp*", NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size, SynchronizingObject = this };
+                FileSystemEventHandler poke = (s, e) => { if (DateTime.Now > quietUntil) { watchTimer.Stop(); watchTimer.Start(); } };
+                watcher.Created += poke; watcher.Changed += poke; watcher.Deleted += poke;
+                watcher.Renamed += (s, e) => poke(s, e);
+                watcher.EnableRaisingEvents = true;
+            }
+            catch { watcher = null; }   // network folders may not support it; Reload still works
+        }
+
+        /// <summary>The folder changed outside the app (the game saved a blueprint): read it again, mark new ones.</summary>
+        void FolderChanged()
+        {
+            if (sessionDir == null || busy) return;
+            var before = new HashSet<string>(byName.Keys, StringComparer.OrdinalIgnoreCase);
+            var oldFiles = byName.Values.ToDictionary(b => b.Name, b => (b.Modified, b.Bytes), StringComparer.OrdinalIgnoreCase);
+            ReloadFiles();
+            var added = byName.Keys.Where(n => !before.Contains(n)).ToList();
+            var changed = byName.Values.Where(b => oldFiles.TryGetValue(b.Name, out var o) && (o.Modified != b.Modified || o.Bytes != b.Bytes)).ToList();
+            int removed = before.Count(n => !byName.ContainsKey(n));
+            foreach (var n in added) newNames.Add(n);
+            KeepCopies(added.Select(n => byName[n]).Concat(changed));
+            Refresh_();
+            if (added.Count + changed.Count + removed == 0) return;
+            var bits = new List<string>();
+            if (added.Count > 0) bits.Add($"{added.Count} new ({string.Join(", ", added.Take(3))}{(added.Count > 3 ? "…" : "")})");
+            if (changed.Count > 0) bits.Add($"{changed.Count} changed");
+            if (removed > 0) bits.Add($"{removed} gone");
+            status.Text = "Blueprint folder changed: " + string.Join(", ", bits) + "." + (added.Count > 0 && save?.HasCategories == true ? " Auto-sort files new ones by your rules." : "");
+        }
+
+        /// <summary>Remember which blueprints are in the open world, so next time only newer ones are marked new.</summary>
+        void RememberSeen()
+        {
+            if (sessionDir == null) return;
+            settings.Seen[sessionDir] = blueprints.Select(b => b.Name).ToList();
+        }
+
+        // ================= dialogs: deleted, rules, move box, description =================
+
+        void ShowDeleted()
+        {
+            using var d = new DeletedDialog(sessionDir);
+            quietUntil = DateTime.MaxValue;     // restores are the app's own doing; reload once at the end
+            try { d.ShowDialog(this); } finally { quietUntil = DateTime.Now.AddSeconds(2); }
+            if (d.Restored > 0) { ReloadFiles(); Refresh_(); status.Text = $"Restored {d.Restored} blueprint(s). They're under Undefined until you sort them."; LoadSessionsKeep(); }
+        }
+
+        void EditRules()
+        {
+            using var d = new RulesDialog(settings.Rules, blueprints);
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            settings.Rules = d.Rules;
+            settings.Save();
+            status.Text = $"{d.Rules.Count} sort rule(s) saved. Auto-sort uses them first.";
+            if (shown != null) RenderDetails(shown);
+        }
+
+        /// <summary>Ctrl+M: move the selected blueprints by typing where to.</summary>
+        void MoveToPrompt(List<string> names)
+        {
+            names ??= SelectedBlueprints().Select(b => b.Name).ToList();
+            if (names.Count == 0) { status.Text = "Select blueprints first, then Ctrl+M to move them."; return; }
+            if (!CanEditMenu()) return;
+            var places = new List<(string, string)>();
+            foreach (var c in Ordered(menu)) foreach (var sb in OrderedSubs(c)) places.Add((c.Name, sb.Name));
+            using var d = new MoveToBox(places, names.Count);
+            if (d.ShowDialog(this) != DialogResult.OK || d.Picked == null) return;
+            var (catName, subName, _) = d.Picked.Value;
+            var cat = menu.FirstOrDefault(c => c.Name.Equals(catName, StringComparison.OrdinalIgnoreCase));
+            if (cat == null) { cat = new BpCategory { Name = catName }; menu.Insert(menu.Count(c => !c.IsUndefined), cat); }
+            var sub = cat.Subs.FirstOrDefault(x => x.Name.Equals(subName ?? "General", StringComparison.OrdinalIgnoreCase));
+            if (sub == null) { sub = BpCategory.NewSub(subName ?? "General"); cat.Subs.Insert(cat.Subs.Count(x => !x.IsUndefined), sub); }
+            MoveInto(names, sub);
+            Changed($"Moved {(names.Count == 1 ? names[0] : names.Count + " blueprints")} to {cat.Name} › {sub.Name}");
+            if (names.Count == 1) SelectNode(n => n.Kind == NodeKind.Blueprint && n.Bp == names[0]);
+        }
+
+        /// <summary>Edit a blueprint's description and colour (its .sbpcfg). Undo puts the old file back.</summary>
+        void EditCfg(BlueprintInfo b = null)
+        {
+            b ??= shown ?? SelectedBlueprints().FirstOrDefault();
+            if (b == null) { Ask.Info(this, "Pick a blueprint first."); return; }
+            using var d = new EditCfgDialog(b);
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            if (Library.GameRunning() && !Ask.YesNo(this, "Satisfactory is running. The game only reads blueprint files when a world loads, so you'll see this after reloading. Go on?")) return;
+            try
+            {
+                quietUntil = DateTime.Now.AddSeconds(3);
+                string cfg = b.CfgPath;
+                byte[] oldBytes = File.Exists(cfg) ? File.ReadAllBytes(cfg) : null;
+                b.SaveCfg(d.Description, d.Colour.R / 255f, d.Colour.G / 255f, d.Colour.B / 255f, b.A <= 0 ? 1 : b.A);
+                byte[] newBytes = File.ReadAllBytes(cfg);
+                void Put(byte[] bytes) { if (bytes == null) File.Delete(cfg); else File.WriteAllBytes(cfg, bytes); }
+                ReloadFiles(false);
+                Changed($"Edited {b.Name}'s description/colour", () => Put(oldBytes), () => Put(newBytes));
+                status.Text = $"Saved {b.Name}'s description and colour. The game shows them after the world is loaded again.";
+                if (byName.TryGetValue(b.Name, out var nb)) ShowBlueprint(nb);
+            }
+            catch (Exception e) { Ask.Error(this, "Couldn't save it: " + e.Message); }
+        }
+
         // ================= misc =================
 
         void UpdateStatus()
@@ -1703,13 +2099,24 @@ namespace AceBlueprints.App
                 "• Drop blueprints on Other worlds to copy them there. Drop .sbp files from Explorer onto the list to add them.\n" +
                 "• Playing on a dedicated server: the server keeps its own blueprints and menu. Download its save and blueprints folder, " +
                 "open them here (Browse… and Other folder…), sort, then upload them back while the server is stopped.\n" +
-                "• Share to library puts a blueprint on map.aceclan.lol/blueprints. Tick Keep in sync and later changes are uploaded when you open this world or press Sync shared now.");
+                "• Share to library puts a blueprint on map.aceclan.lol/blueprints. Tick Keep in sync and later changes are uploaded when you open this world or press Sync shared now.\n\n" +
+                "Keys and tricks\n\n" +
+                "• Ctrl+Z / Ctrl+Y undo and redo anything: moves, renames, deletes, description edits. Click \"Menu changed\" at the bottom to see what isn't saved yet.\n" +
+                "• Ctrl+M: type part of a category name and press Enter to move the selected blueprints there. Alt+Up/Down moves things in the menu.\n" +
+                "• Search words: makes:motor  needs:coal  costs:concrete  machine:refinery  in:production  mk2  parts>100  power>50  is:new  is:unsorted  is:stale  -word  \"two words\".\n" +
+                "• Blueprints you save in game while this is open show up by themselves, marked new. Sort rules teach Auto-sort where they go.\n" +
+                "• Each time a blueprint file changes the app keeps the old one (right-click › Older copies). Deleted has everything you've deleted, with Restore.");
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == (Keys.Control | Keys.S)) { if (dirty) SaveMenu(); return true; }
             if (keyData == (Keys.Control | Keys.F)) { search.Focus(); search.SelectAll(); return true; }
+            // undo / redo, but leave Ctrl+Z to a text box that has the focus
+            bool typing = ActiveControl is TextBox || (ActiveControl is ContainerControl cc && cc.ActiveControl is TextBox) || search.Focused;
+            if (!typing && keyData == (Keys.Control | Keys.Z)) { Undo(); return true; }
+            if (!typing && (keyData == (Keys.Control | Keys.Y) || keyData == (Keys.Control | Keys.Shift | Keys.Z))) { Redo(); return true; }
+            if (keyData == (Keys.Control | Keys.M)) { MoveToPrompt(null); return true; }
             return base.ProcessCmdKey(ref msg, keyData);
         }
     }

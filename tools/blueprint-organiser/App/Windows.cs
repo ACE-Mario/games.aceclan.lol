@@ -14,13 +14,14 @@ namespace AceBlueprints.App
         readonly ListView lv = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true };
         readonly CheckBox onlyUnsorted = new CheckBox { Text = "Only blueprints that aren't sorted yet", Checked = true, AutoSize = true, Dock = DockStyle.Top };
         readonly List<BlueprintInfo> all; readonly Func<string, string> where;
+        readonly List<SortRule> rules;
         public List<(BlueprintInfo bp, string cat, string sub)> Chosen = new List<(BlueprintInfo, string, string)>();
 
-        public AutoSortDialog(List<BlueprintInfo> bps, Func<string, string> whereIs)
-            : base("Auto-sort", "Suggested places, from what each blueprint makes and holds. Untick any you don't want; double-click a row to change its place.", new Size(860, 600))
+        public AutoSortDialog(List<BlueprintInfo> bps, Func<string, string> whereIs, List<SortRule> sortRules = null)
+            : base("Auto-sort", "Suggested places: your own sort rules first, then a guess from what each blueprint makes and holds. Untick any you don't want; double-click a row to change its place.", new Size(960, 600))
         {
-            all = bps; where = whereIs;
-            lv.Columns.Add("Blueprint", 260); lv.Columns.Add("Now in", 170); lv.Columns.Add("Category", 150); lv.Columns.Add("Sub-category", 220);
+            all = bps; where = whereIs; rules = sortRules ?? new List<SortRule>();
+            lv.Columns.Add("Blueprint", 260); lv.Columns.Add("Now in", 170); lv.Columns.Add("Category", 150); lv.Columns.Add("Sub-category", 200); lv.Columns.Add("Why", 110);
             Body.Controls.Add(lv); Body.Controls.Add(onlyUnsorted);
             onlyUnsorted.CheckedChanged += (s, e) => Fill();
             lv.DoubleClick += (s, e) =>
@@ -46,13 +47,14 @@ namespace AceBlueprints.App
         void Fill()
         {
             lv.BeginUpdate(); lv.Items.Clear();
-            foreach (var b in all.OrderBy(b => Names.Suggest(b).Category).ThenBy(b => b.Name))
+            var placed = all.Select(b => (b, p: SortRule.Place(b, rules))).OrderBy(x => x.p.Category).ThenBy(x => x.b.Name);
+            foreach (var (b, p) in placed)
             {
                 var now = where(b.Name);
                 if (onlyUnsorted.Checked && now != "Undefined" && now != "") continue;
-                var (c, s) = Names.Suggest(b);
                 var it = new ListViewItem(b.Name) { Tag = b, Checked = true };
-                it.SubItems.Add(now); it.SubItems.Add(c); it.SubItems.Add(s);
+                it.SubItems.Add(now); it.SubItems.Add(p.Category); it.SubItems.Add(p.Sub);
+                it.SubItems.Add(p.Rule != null ? "your rule" : "guess");
                 lv.Items.Add(it);
             }
             lv.EndUpdate();
@@ -104,7 +106,7 @@ namespace AceBlueprints.App
         readonly ListBox lb = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
         readonly List<string> saves;
         public BackupsDialog(IWin32Window owner, List<string> currentSaves)
-            : base("Backups", "Backups of all your blueprints (and the save the menu came from). One is also made before every menu save and every restore.", new Size(720, 480))
+            : base("Backups", "Back up now saves every world's blueprints (kept until you delete it). Before each menu save the app also backs up that world and its save; of those it keeps the last 20 plus one a day for a month.", new Size(760, 480))
         {
             saves = currentSaves;
             Body.Controls.Add(lb);

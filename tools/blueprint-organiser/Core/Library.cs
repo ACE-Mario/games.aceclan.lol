@@ -118,7 +118,69 @@ namespace AceBlueprints.Core
             Directory.CreateDirectory(bin);
             File.Move(bp.SbpPath, System.IO.Path.Combine(bin, System.IO.Path.GetFileName(bp.SbpPath)));
             if (File.Exists(bp.CfgPath)) File.Move(bp.CfgPath, System.IO.Path.Combine(bin, System.IO.Path.GetFileName(bp.CfgPath)));
+            // remember where it came from, so Restore can put it back in the right world
+            File.AppendAllText(System.IO.Path.Combine(bin, FromFile), bp.Name + "\t" + System.IO.Path.GetDirectoryName(bp.SbpPath) + Environment.NewLine);
             return bin;
+        }
+
+        const string FromFile = "from.txt";
+        public static string DeletedDir { get { var d = System.IO.Path.Combine(AppDir, "Deleted"); Directory.CreateDirectory(d); return d; } }
+
+        /// <summary>A blueprint sitting in the Deleted folder.</summary>
+        public sealed class DeletedItem
+        {
+            public string Name, SbpPath, From;    // From = the world folder it was deleted from (null for deletes made before 1.1)
+            public DateTime When;
+            public string World => From == null ? "?" : System.IO.Path.GetFileName(From);
+        }
+
+        /// <summary>Everything in the Deleted folder, newest first.</summary>
+        public static List<DeletedItem> DeletedItems()
+        {
+            var o = new List<DeletedItem>();
+            foreach (var dir in Directory.GetDirectories(DeletedDir))
+            {
+                var from = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var ff = System.IO.Path.Combine(dir, FromFile);
+                if (File.Exists(ff))
+                    foreach (var line in File.ReadAllLines(ff)) { var p = line.Split('\t'); if (p.Length == 2) from[p[0]] = p[1]; }
+                foreach (var f in Directory.GetFiles(dir, "*.sbp"))
+                {
+                    string n = System.IO.Path.GetFileNameWithoutExtension(f);
+                    o.Add(new DeletedItem { Name = n, SbpPath = f, From = from.GetValueOrDefault(n), When = Directory.GetCreationTime(dir) });
+                }
+            }
+            return o.OrderByDescending(d => d.When).ToList();
+        }
+
+        /// <summary>
+        /// Move a deleted blueprint back into a folder (its own world by default). If that name is taken now, a
+        /// number is added. Returns the name it got back under.
+        /// </summary>
+        public static string RestoreDeleted(DeletedItem d, string folder = null)
+        {
+            folder ??= d.From;
+            if (string.IsNullOrEmpty(folder)) throw new IOException("Don't know which world it came from; pick one.");
+            Directory.CreateDirectory(folder);
+            string name = d.Name; int n = 2;
+            while (File.Exists(System.IO.Path.Combine(folder, name + ".sbp"))) name = $"{d.Name} ({n++})";
+            string dest = System.IO.Path.Combine(folder, name + ".sbp");
+            File.Move(d.SbpPath, dest);
+            string cfg = System.IO.Path.ChangeExtension(d.SbpPath, ".sbpcfg");
+            if (File.Exists(cfg)) File.Move(cfg, System.IO.Path.ChangeExtension(dest, ".sbpcfg"));
+            // the dated folder goes once it only holds the note
+            var dir = System.IO.Path.GetDirectoryName(d.SbpPath);
+            try { if (!Directory.GetFiles(dir, "*.sbp").Any()) Directory.Delete(dir, true); } catch { }
+            return name;
+        }
+
+        /// <summary>Put back the files that Delete moved (undo of a delete made this session).</summary>
+        public static void UndoDelete(string bin, string name, string folder)
+        {
+            string src = System.IO.Path.Combine(bin, name + ".sbp");
+            if (!File.Exists(src)) throw new IOException($"{name} is no longer in the Deleted folder.");
+            if (File.Exists(System.IO.Path.Combine(folder, name + ".sbp"))) throw new IOException($"There's already a blueprint called {name} again.");
+            RestoreDeleted(new DeletedItem { Name = name, SbpPath = src, From = folder });
         }
 
         // ---------------- backups ----------------
@@ -143,6 +205,62 @@ namespace AceBlueprints.Core
                 w.WriteLine($"Saves from: {SaveGamesDir}");
             }
             return zip;
+        }
+
+        /// <summary>
+        /// The backup made before each menu save: only this world's blueprint folder plus the save (not every world,
+        /// which made a big zip every time). Zip paths match the full backup, so Restore treats both the same.
+        /// Old automatic backups are pruned afterwards (see Prune).
+        /// </summary>
+        public static string BackupWorld(string worldFolder, IEnumerable<string> saves, string label, string blueprintsRoot = null)
+        {
+            blueprintsRoot ??= BlueprintsDir;
+            string world = System.IO.Path.GetFileName(worldFolder.TrimEnd('\\', '/'));
+            string zip = System.IO.Path.Combine(BackupsDir, $"{DateTime.Now:yyyy-MM-dd HHmmss} {label} ({CleanName(world)}).zip");
+            // an outside folder (not under the game's blueprints) still goes under blueprints/<folder name>/
+            bool inRoot = System.IO.Path.GetFullPath(worldFolder).StartsWith(System.IO.Path.GetFullPath(blueprintsRoot), StringComparison.OrdinalIgnoreCase);
+            using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
+            {
+                if (Directory.Exists(worldFolder))
+                    foreach (var f in Directory.GetFiles(worldFolder))
+                    {
+                        string rel = inRoot ? System.IO.Path.GetRelativePath(blueprintsRoot, f) : System.IO.Path.Combine(world, System.IO.Path.GetFileName(f));
+                        z.CreateEntryFromFile(f, "blueprints/" + rel.Replace('\\', '/'));
+                    }
+                foreach (var s in saves ?? Enumerable.Empty<string>())
+                    if (File.Exists(s))
+                        z.CreateEntryFromFile(s, "saves/" + System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(s)) + "/" + System.IO.Path.GetFileName(s));
+                var info = z.CreateEntry("ACE backup.txt");
+                using var w = new StreamWriter(info.Open());
+                w.WriteLine($"ACE Blueprint Organiser backup, {DateTime.Now}");
+                w.WriteLine($"World: {worldFolder}");
+                w.WriteLine($"Saves from: {SaveGamesDir}");
+            }
+            return zip;
+        }
+
+        /// <summary>
+        /// Which automatic backups to delete: keep the newest <paramref name="keepLast"/>, plus the newest one of each
+        /// day for <paramref name="days"/> days; anything older goes. Backups made by hand ("by hand" in the name)
+        /// are never touched. Pure function on (path, time) so it can be tested.
+        /// </summary>
+        public static List<string> PrunePlan(IEnumerable<(string Path, DateTime When)> backups, DateTime now, int keepLast = 20, int days = 30)
+        {
+            var auto = backups.Where(b => !System.IO.Path.GetFileName(b.Path).Contains("by hand", StringComparison.OrdinalIgnoreCase))
+                              .OrderByDescending(b => b.When).ToList();
+            var keep = new HashSet<string>(auto.Take(keepLast).Select(b => b.Path), StringComparer.OrdinalIgnoreCase);
+            foreach (var day in auto.Where(b => b.When >= now.AddDays(-days)).GroupBy(b => b.When.Date))
+                keep.Add(day.First().Path);                 // newest of that day (list is newest first)
+            return auto.Where(b => !keep.Contains(b.Path)).Select(b => b.Path).ToList();
+        }
+
+        /// <summary>Delete old automatic backups (see PrunePlan). Returns how many went.</summary>
+        public static int Prune(int keepLast = 20, int days = 30)
+        {
+            int n = 0;
+            foreach (var p in PrunePlan(Backups().Select(b => (b, File.GetLastWriteTime(b))), DateTime.Now, keepLast, days))
+                try { File.Delete(p); n++; } catch { }
+            return n;
         }
 
         public static List<string> Backups() =>
@@ -311,6 +429,16 @@ namespace AceBlueprints.Core
         public Dictionary<string, string> SaveForSession { get; set; } = new Dictionary<string, string>();
         /// <summary>session folder -> blueprint name -> content hash last uploaded</summary>
         public Dictionary<string, Dictionary<string, string>> Synced { get; set; } = new Dictionary<string, Dictionary<string, string>>();
+
+        /// <summary>the player's own sorting rules, first match wins (Core/SortRules.cs)</summary>
+        public List<SortRule> Rules { get; set; } = new List<SortRule>();
+        /// <summary>session folder -> blueprint names already seen there, so new ones can be marked</summary>
+        public Dictionary<string, List<string>> Seen { get; set; } = new Dictionary<string, List<string>>();
+        /// <summary>keep an older copy of a blueprint each time its file changes (Core/Versions.cs)</summary>
+        public bool KeepCopies { get; set; } = true;
+        /// <summary>automatic backups kept: the newest N, plus one a day for BackupDays days</summary>
+        public int BackupKeep { get; set; } = 20;
+        public int BackupDays { get; set; } = 30;
 
         static string FilePath => System.IO.Path.Combine(Library.AppDir, "settings.json");
         public static Settings Load()

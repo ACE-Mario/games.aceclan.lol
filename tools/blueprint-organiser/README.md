@@ -23,8 +23,34 @@ CUE4Parse-Conversion (MIT) for the real game models.
   `IsUndefined` byte, `BlueprintNames` string array in menu order).
 - Drag and drop in the menu tree, from the list, and onto "Other worlds" (copies the files). Auto-sort suggests a
   category from what each blueprint makes. Duplicate finder. Rename, delete (moved to a Deleted folder, never lost).
-- Backups: zips all blueprints + the save before every menu save and every restore
-  (`Documents\ACE Blueprint Organiser\Backups`). Restore puts files back.
+- Backups (`Documents\ACE Blueprint Organiser\Backups`): before every menu save it zips that world's blueprint folder +
+  the save (same zip layout as a full backup), then prunes automatic backups to the newest 20 plus one a day for 30 days
+  (settings `BackupKeep`, `BackupDays`; `Library.PrunePlan`). "Back up now" zips every world and is never pruned.
+  Every restore makes a full backup first. Restore puts files back.
+- **Undo / redo** (`Core/History.cs`): Ctrl+Z / Ctrl+Y undo menu moves, renames, deletes and description edits (file
+  jobs carry their own undo). Click "Menu changed" in the status bar for the list of changes not saved to the game yet.
+  Closing with unsaved changes offers Save / Don't save / Cancel (a rename that isn't saved drops to Undefined in game).
+- **Deleted** tool bar button: everything deleted with the app (`Documents\ACE Blueprint Organiser\Deleted`, each
+  dated folder has `from.txt` = name and world), with Restore (adds " (2)" if the name is taken again).
+- **Folder watch**: blueprints saved in game while the app is open show up by themselves; ones that weren't there when
+  the world was last opened are marked **new** (settings `Seen`). Show › New since last time lists them.
+- **Sort rules** (`Core/SortRules.cs`, settings `Rules`): "name starts with RAIL → Trains › General", "makes Motor →
+  Production › Motors", or any search words. First match wins; Auto-sort uses them before its own guess.
+- **Search words** (`Core/Query.cs`): `makes:motor needs:coal costs:concrete machine:refinery in:production name:rail
+  mk2 parts>100 power>50 is:new is:unsorted is:shared is:stale is:versions -word "two words"`. Three filters stack under
+  the search box: Show, Kind and Designer (Mk.1/2/3: 4, 5 and 6 foundations).
+- **Ctrl+M** move box: type part of a category, Enter moves the selection there ("Trains > Freight" makes a new place).
+  Alt+Up/Down moves the selected menu entry.
+- **Description and colour** (palette button / right-click): writes the `.sbpcfg` like the Blueprint Designer does.
+  Only version, description, icon id and colour are rewritten; every byte after the colour (icon library path, "last
+  edited by") is copied as it was. The icon is left alone.
+- **Versions** (`Core/Versions.cs`): "Smelter", "Smelter 2", "Smelter v3 (old)" are grouped by name stem; the details
+  list what changed and right-click › Compare with shows it all. Each time a blueprint file changes, the old file is
+  kept in `Documents\ACE Blueprint Organiser\Versions\<world>\<name>\` (last 10), right-click › Older copies.
+- **Cost check** (`Core/GameData.cs`): the cost in a .sbp is what the game stored when it was saved. The app prices
+  every fixed-size building with today's recipes (`data/buildcosts.json`, built by
+  `tools/satisfactory/blueprint_buildcosts.py`) and flags the blueprint when the stored cost is lower. Belts, pipes,
+  rails and wires cost by length and aren't counted, so it's a floor. Also: power at 100% before the 3D view has run.
 - Share to the clan library at map.aceclan.lol/blueprints (`POST /api/blueprints/upload`, see
   `satisfactory/blueprints/API.md` when it lands), "keep in sync" re-uploads changed blueprints, Clan library downloads.
 
@@ -43,6 +69,8 @@ writes a temp copy, reads it back and checks the menu matches. Refuses to write 
     cd test && dotnet run -c Release -- <x.sbp ...>    # blueprint details
     cd test && dotnet run -c Release -- splines <saves>  # belt/pipe spline reader check
     cd test && dotnet run -c Release -- lib            # file jobs + library client (needs the mock API on :5077)
+    cd test && dotnet run -c Release -- features <samples folder> <repo root>   # .sbpcfg writer, Mk, cost check, search
+                                            # words, rules, versions, undo, Deleted restore, backups/pruning
     cd test && dotnet run -c Release -- models Build_ConstructorMk1_C ...   # export real models to the cache
     cd test && dotnet run -c Release -- models --all-from <blueprints folder> [--fresh]
     cd test && dotnet run -c Release -- models --parts <x.sbp>   # part classes + transforms as JSON
