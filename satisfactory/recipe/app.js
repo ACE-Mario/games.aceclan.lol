@@ -303,31 +303,44 @@
   function waysHtml(t) {
     const force = Object.assign({}, plan.force); delete force[t.item];
     const goal = plan.goal, key = goal === "power" ? "power" : goal === "machines" ? "buildings" : "score";
-    const list = P.research(t.item, planOpts({ rate: t.rate || 60, force, targets: [{ item: t.item, rate: t.rate || 60 }] }));
+    const what = goal === "power" ? "power" : goal === "machines" ? "machines" : "raw resources";
+    const o = planOpts({ rate: t.rate || 60, force, targets: [{ item: t.item, rate: t.rate || 60 }] });
+    const list = P.research(t.item, o);
     const ok = list.filter((x) => x.plan.status === "optimal");
     const best = ok.length ? Math.min(...ok.map((x) => x.plan[key])) : 0;
-    const unitTxt = key === "power" ? "MW" : key === "buildings" ? "machines" : "cost";
-    let h = `<div class="ways">`;
-    if (!list.length) h += `<p class="note">${esc(nameOf(t.item))} is a raw resource: nothing to choose.</p>`;
-    else {
-      h += `<div class="wh">Ways to make ${esc(nameOf(t.item))} <span class="muted">compared on ${goal === "power" ? "power" : goal === "machines" ? "machines" : "raw resources"}</span></div>
-        <button class="way${!plan.force[t.item] ? " on" : ""}" data-pin=""><span class="wx">auto</span><span class="wn">Let the planner pick <small>uses the best mix</small></span></button>`;
-      for (const x of list) {
-        const r = x.recipe, okp = x.plan.status === "optimal";
-        const mult = okp && best > 0 ? x.plan[key] / best : okp ? 1 : null;
-        const raw = okp ? Object.entries(x.plan.raw).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `<span class="wr">${AceIcons.item(k)}${fmt(v)}</span>`).join("") : "";
-        h += `<button class="way${plan.force[t.item] === x.id ? " on" : ""}${okp ? "" : " no"}" data-pin="${esc(x.id)}" title="${okp ? fmt(x.plan[key]) + " " + unitTxt : "Can't be made with your settings"}">
-          <span class="wx${mult != null && mult <= 1.0001 ? " best" : ""}">${mult == null ? "–" : mult.toFixed(2) + "×"}</span>
-          <span class="wn">${AceIcons.building(r.b)}${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""}${x.locked ? ' <span class="tag">off</span>' : ""}
-            <small>${okp ? `${fmt(x.plan.power)} MW · ${x.plan.buildings} machines` : "not possible with your settings"}</small></span>
-          <span class="wraw">${raw}</span></button>`;
-      }
+    // resources switched off, and (for recipes that can't run) which of them they would need
+    const offRes = Object.keys(plan.limits).filter((k) => plan.limits[k] === 0);
+    let why = {};
+    if (offRes.length && list.length > ok.length) {
+      const free = Object.assign({}, plan.limits); offRes.forEach((k) => delete free[k]);
+      for (const x of P.research(t.item, Object.assign({}, o, { limits: free }))) if (x.plan.status === "optimal") why[x.id] = offRes.filter((k) => x.plan.raw[k] > 1e-6);
     }
-    // the raw resources any of these ways would use, plus ones already switched off
-    const res = new Set(Object.keys(plan.limits).filter((k) => plan.limits[k] === 0));
+    const resLine = (raw) => Object.entries(raw).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `<span class="wr">${AceIcons.item(k)}${fmt(v)}${unit(k)} ${esc(nameOf(k))}</span>`).join("");
+    let h = `<div class="ways">`;
+    if (!list.length) return h + `<p class="note">${esc(nameOf(t.item))} is a raw resource, so there's nothing to choose.</p></div>`;
+    h += `<div class="wh">Pick a recipe <span class="muted">for ${fmt(t.rate || 60)}${unit(t.item)}/min, compared on ${what}</span></div>
+      <button class="way${!plan.force[t.item] ? " on" : ""}" data-pin=""><span class="rad"></span><span class="wn"><b>Best mix</b><span class="wbadge auto">automatic</span>
+        <small>The planner picks, and may mix several recipes</small></span></button>`;
+    for (const x of list) {
+      const r = x.recipe, okp = x.plan.status === "optimal";
+      const extra = okp && best > 0 ? x.plan[key] / best - 1 : 0;
+      const badge = !okp ? `<span class="wbadge no">can't use</span>` : extra < 0.005 ? `<span class="wbadge best">cheapest</span>`
+        : `<span class="wbadge more">+${Math.round(extra * 100)}% ${goal === "power" ? "power" : goal === "machines" ? "machines" : "resources"}</span>`;
+      let sub;
+      if (okp) sub = `<small>${fmt(x.plan.power)} MW · ${x.plan.buildings} machines</small><span class="wraw">${resLine(x.plan.raw)}</span>`;
+      else if (x.locked) sub = `<small>An alternate you haven't unlocked (or turned off in My recipes)</small>`;
+      else if (why[x.id] && why[x.id].length) sub = `<small class="whyoff">Needs ${why[x.id].map((k) => esc(nameOf(k))).join(" and ")}, which you turned off below</small>`;
+      else sub = `<small>Can't be made with your current settings</small>`;
+      h += `<button class="way${plan.force[t.item] === x.id ? " on" : ""}${okp ? "" : " no"}" data-pin="${esc(x.id)}"${okp ? "" : " disabled"}><span class="rad"></span>
+        <span class="wn">${AceIcons.building(r.b)}<b>${esc(r.n)}</b>${r.alt ? ' <span class="tag alt">ALT</span>' : ""}${badge}${sub}</span></button>`;
+    }
+    // every raw resource these recipes could use, plus ones already off: click to turn on/off
+    const res = new Set(offRes);
     for (const x of ok) for (const k in x.plan.raw) res.add(k);
-    if (res.size) h += `<div class="wh">Resources it needs <span class="muted">click to stop using one</span></div><div class="wress">${[...res].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) =>
-      `<button class="wres${plan.limits[k] === 0 ? " off" : ""}" data-res-off="${esc(k)}" title="${plan.limits[k] === 0 ? "Switched off: click to allow again" : "Click to plan without " + esc(nameOf(k))}">${AceIcons.item(k)}${esc(nameOf(k))}</button>`).join("")}</div>`;
+    for (const id in why) why[id].forEach((k) => res.add(k));
+    if (res.size) h += `<div class="wh">Resources <span class="muted">click one to stop using it</span></div><div class="wress">${[...res].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) => {
+      const off = plan.limits[k] === 0;
+      return `<button class="wres${off ? " off" : ""}" data-res-off="${esc(k)}" title="${off ? "Turned off: click to use it again" : "Click to plan without " + esc(nameOf(k))}">${AceIcons.item(k)}${esc(nameOf(k))}<em>${off ? "OFF" : "✓"}</em></button>`; }).join("")}</div>`;
     return h + `</div>`;
   }
   function drawSide() {
