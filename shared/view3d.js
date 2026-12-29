@@ -9,7 +9,7 @@ window.AceView3D = (() => {
   "use strict";
   const ROOM = { bigboard: "studio", summit: "studio", spin: "studio", hunted: "studio", longshot: "studio", spotlight: "studio", poker: "cardroom", canasta: "cardroom" };
   const KEY = "ace-view3d", PANEL_KEY = "ace-view3d-panel";
-  const SOLO = new URL("../hangout/solo.js?v=20261225m", document.currentScript ? document.currentScript.src : location.href).href;
+  const SOLO = new URL("../hangout/solo.js?v=20261229a", document.currentScript ? document.currentScript.src : location.href).href;
   const store = {
     get: k => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } },
@@ -80,11 +80,17 @@ window.AceView3D = (() => {
       <div class="v3d-msg" hidden></div>
       <div class="v3d-bar" role="toolbar" aria-label="3D view">
         <button type="button" class="v3d-cam" title="Let the camera pick the shots again (drag the view to look round yourself)">Auto camera</button>
+        <button type="button" class="v3d-start" hidden title="Start the show for everyone at the podiums">Start the show</button>
         <button type="button" class="v3d-panel" aria-expanded="true">Hide board</button>
+        <button type="button" class="v3d-2d" title="Back to the normal 2D page">2D view</button>
       </div>`;
     document.body.appendChild(el);
     el.querySelector(".v3d-cam").addEventListener("click", () => S.view && S.view.auto());
     el.querySelector(".v3d-panel").addEventListener("click", () => { S.panel = !S.panel; store.set(PANEL_KEY, S.panel ? "1" : "0"); sync(); });
+    // The 3D layer covers the stage's corner tools (where the 3D/2D toggle lives), so the bar carries its own way back
+    // to 2D, plus a Start button for the host: with the board hidden there was otherwise no way to start from 3D.
+    el.querySelector(".v3d-2d").addEventListener("click", () => set(false));
+    el.querySelector(".v3d-start").addEventListener("click", () => { if (S.api) S.api.send("start"); });
     S.layer = el;
     return el;
   }
@@ -103,6 +109,11 @@ window.AceView3D = (() => {
       const b = S.layer.querySelector(".v3d-panel");
       b.textContent = S.panel ? "Hide board" : "Show board";
       b.setAttribute("aria-expanded", String(S.panel));
+      // Start shows only for the host while the lobby is still open (the room's own state says both)
+      const st = S.state;
+      const go = S.layer.querySelector(".v3d-start");
+      go.hidden = !(st && st.isHost && !st.started);
+      go.textContent = S.room === "studio" ? "Start the show" : "Start the game";   // the card room deals games, not shows
     }
     if (!want || S.failed) { if (S.view) S.view.active(false); return; }
     layer();
@@ -170,6 +181,8 @@ html.v3d-on .v3d-canvas { position: absolute; inset: 0; width: 100%; height: 100
 .v3d-bar button { font: 700 12px/1 var(--ace-font-display, Rajdhani, system-ui), sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #eee;
   background: rgba(18,16,24,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 10px 14px; cursor: pointer; }
 .v3d-bar button:hover { border-color: rgba(255,255,255,.32); }
+.v3d-bar button[hidden] { display: none; }
+.v3d-start { border-color: var(--ace-accent, #8b7bff) !important; background: color-mix(in srgb, var(--ace-accent, #8b7bff) 55%, #121018) !important; color: #fff !important; }
 .v3d-cam { display: none; }
 .v3d-cam.hot { display: block; border-color: var(--ace-accent, #8b7bff) !important; }
 html.v3d-on body.in-stage #gameView .board-col {
