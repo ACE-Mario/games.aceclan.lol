@@ -29,6 +29,9 @@ const MOODS = {
     keys: "drone", bass: "pad", drums: null, crackle: false, bells: 0.28, fadeIn: 5 },
   battle: { bpm: 128, swing: 0, chords: [[38, 50, 53, 57], [38, 50, 53, 57], [34, 50, 53, 58], [36, 48, 52, 55]],
     keys: "ostinato", bass: "pad", drums: "war", crackle: false, fadeIn: 1.2 },
+  // the Tabletop room: a slow tavern tune, a lute-like broken chord over a soft bass, with the fire crackling
+  tavern: { bpm: 84, swing: 0.08, chords: [[50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [45, 52, 57, 61]],
+    keys: "pluck", bass: "round", drums: null, crackle: true },
   chill: { bpm: 70, swing: 0.1, chords: [[48, 55, 59, 64], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 53, 59]],
     keys: "pad", bass: "round", drums: null, crackle: false },
 };
@@ -134,6 +137,11 @@ export function makeAudio() {
       tone("sawtooth", mtof(ch[0]), t0, barLen, 0.02, { a: 2.2, d: 1.5, s: 0.9, r: 2, lp: 380, detune: -5 });
       tone("sawtooth", mtof(ch[0]), t0, barLen, 0.02, { a: 2.2, d: 1.5, s: 0.9, r: 2, lp: 380, detune: 5 });
       ch.slice(1).forEach((m, i) => tone("triangle", mtof(m), t0 + i * beat * 0.5, barLen - i * beat * 0.5, 0.016, { a: 2.5, d: 1.5, s: 0.85, r: 2.2, lp: 700, verb: true }));
+    } else if (M.keys === "pluck") {
+      // a lute or harp: the chord picked up and back down in eighths, each note a short bright pluck that rings out
+      const notes = [ch[0] + 12, ...ch.slice(1), ch[1] + 12, ...ch.slice(1).reverse()].slice(0, 8);
+      notes.forEach((m, i) => tone("triangle", mtof(m + 12), sw(i), beat * 1.4, 0.03, { a: 0.003, d: 0.35, s: 0.12, r: 0.4, lp: 2400, verb: true }));
+      if (n % 4 === 3) tone("sine", mtof(ch[2] + 24), t0 + beat * 3, beat, 0.02, { a: 0.004, d: 0.5, s: 0.1, r: 0.6, verb: true });   // a little turn at the end of the phrase
     } else if (M.keys === "ostinato") {
       // a fight: low strings driving sixteenths, a brass stab on the bar, the tune climbing every other bar
       const pat = [0, 0, 12, 0, 7, 0, 12, 0, 0, 0, 12, 0, 7, 12, 10, 7];

@@ -356,7 +356,10 @@
 <script src="treasure.js?v=20261223"></script>
 <script src="../voice.js?v=20261227b"></script>
 <script>
-  // Spoken explainer + first-time tips (lines in voice/lines.json; silent until the .ogg files are recorded)
+  // Spoken explainer + first-time tips (lines in voice/lines.json; silent until the .ogg files are recorded).
+  // Not inside the Hangout's Tabletop room (?embed=1): there the page sits hidden behind the 3D table, so tips would talk
+  // over the room from nowhere, and every visit fetched the explainer's clips for nothing.
+  if (!/[?&]embed=1\b/.test(location.search)) {
   TogetherVoice.setup({
     base: "./",
     listen: "#hearSlot",
@@ -371,6 +374,7 @@
     askedPlayer = true;                     // ask once per visit; after the welcome line has had time to finish
     setTimeout(() => { if (!b.contains("real-dm")) TogetherVoice.once("player-welcome"); }, 9000);
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  }
 </script>
 </body>
 </html>
