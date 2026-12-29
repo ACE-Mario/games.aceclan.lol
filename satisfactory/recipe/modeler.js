@@ -1,12 +1,14 @@
 // ACE factory modeler: the board where you lay out a factory machine by machine (like Satisfactory Modeler).
 //
 // How to use it (also in the ? help box):
-//   * double-click (or right-click) empty board  -> recipe chooser: pick a recipe, a miner/input, a sink or a splitter
+//   * double-click (or right-click) empty board, or "+ Add"  -> chooser: a recipe, an input/miner, an output, a sink
+//     or a splitter
 //   * drag from a port (the dots) to another port -> a belt; drag a belt onto empty board -> chooser for what goes there
 //   * type a limit at the bottom of a machine (1.5, 6/5, 1 1/5) and the calculator does the rest
 //   * left-drag board = pan, scroll = zoom, right-drag board = box select, click a machine = select (shift adds)
 //   * Delete, Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+X / Ctrl+V, Ctrl+A; double-click or right-click a machine for its menu
 //   * right-click a belt's label to remove it; drag the label to bend the belt; double-click it to straighten
+//   * a machine's menu also sets its clock speed (with the Power Shards that takes) and its Somersloops
 //
 // The numbers come from modelcalc.js. Boards are saved in this browser (localStorage "ace-modeler").
 //
@@ -23,7 +25,11 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (v) => (v == null ? "" : v === "?" ? "?" : !isFinite(v) ? "" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100));
   const hue = (s) => { let h = 0; for (let i = 0; i < String(s).length; i++) h = (h * 31 + String(s).charCodeAt(i)) >>> 0; return h % 360; };
-  const NAMES = { miner: "Input", sink: "AWESOME Sink", split: "Splitter / Merger", prio: "Priority Splitter / Merger" };
+  const NAMES = { miner: "Input", sink: "AWESOME Sink", out: "Output", split: "Splitter / Merger", prio: "Priority Splitter / Merger" };
+  // the most one belt or pipe can carry a minute (Mk.6 belt, Mk.2 pipe); a belt label above this turns red
+  const MAX_BELT = 1200, MAX_PIPE = 600;
+  // "Power" is the made-up item power plants make (1 a minute = 1 MW): it goes into the grid, never onto a belt
+  const POWER = "Power";
 
   function create(host, data, opts) {
     opts = opts || {};
@@ -62,11 +68,13 @@
     host.innerHTML = `
       <div class="mworld"><svg class="mwires"></svg><div class="mlabs"></div><div class="mnodes"></div></div>
       <div class="mbar glass">
+        <button data-b="add" class="madd" title="Place a machine, input, output, sink or splitter (or double-click the board)">+ Add</button>
+        <span class="msep2"></span>
         <select class="mboards" aria-label="Boards"></select>
         <button data-b="new" title="New empty board">New</button>
         <button data-b="rename" title="Rename this board">Rename</button>
         <button data-b="undo" title="Undo (Ctrl+Z)">↶</button><button data-b="redo" title="Redo (Ctrl+Y)">↷</button>
-        <button data-b="fit" title="Fit everything on screen">Fit</button>
+        <button data-b="zout" title="Zoom out">−</button><button data-b="fit" title="Fit everything on screen">Fit</button><button data-b="zin" title="Zoom in">+</button>
         <button data-b="export" title="Save this board as a file">Export</button>
         <button data-b="import" title="Open a board file">Import</button>
         <button data-b="settings" title="Settings">⚙</button>
@@ -74,7 +82,7 @@
         <input type="file" class="mfile" accept=".json,.acefactory" hidden>
       </div>
       <div class="mnote" hidden></div>
-      <div class="mempty">Double-click the board to add a machine</div>
+      <div class="mempty"><span class="mouse">Double-click the board (or press <b>+ Add</b>) to place a machine</span><span class="touch">Press <b>+ Add</b>, or hold a finger on the board, to place a machine. Two fingers zoom.</span></div>
       <div class="mpop glass" hidden></div>`;
     const world = host.querySelector(".mworld"), svg = host.querySelector(".mwires"), layer = host.querySelector(".mnodes");
     const labsEl = host.querySelector(".mlabs"), pop = host.querySelector(".mpop"), note = host.querySelector(".mnote"), empty = host.querySelector(".mempty");
@@ -92,10 +100,13 @@
     // a port's chips are centred on their side of the body, so a lone port sits in the middle like in the game tools
     const portTop = (n, side, k) => { const cnt = ports(n)[side === "in" ? "ins" : "outs"].length; return HEAD + (bodyH(n) - ROWH * cnt) / 2 + ROWH * k; };
     const portXY = (n, side, k) => ({ x: n.x + (side === "in" ? 0 : width(n)), y: n.y + portTop(n, side, k) + ROWH / 2 });
+    // what an input tile is called: the machine that gets that resource out of the ground, or plain "Input" for
+    // anything else coming in (from another factory, a train, your storage)
+    const inputLabel = (it) => !it || !isRes(it) ? "Input" : it === "Water" || it === "LiquidOil" ? "Extractor" : it === "NitrogenGas" ? "Well" : "Miner";
     // the building drawn in the middle of a tile
     const tileBuilding = (n) => n.type === "recipe" ? (data.recipes[n.recipe] || {}).b
       : n.type === "miner" ? (n.item === "Water" ? "WaterPump" : n.item === "LiquidOil" ? "OilPump" : n.item && isRes(n.item) ? "Miner" : "Input")
-      : n.type === "sink" ? "Sink" : n.type === "prio" ? "Prio" : "Splitter";
+      : n.type === "sink" ? "Sink" : n.type === "out" ? "Output" : n.type === "prio" ? "Prio" : "Splitter";
 
     // ---------------- calculating ----------------
     function recalc() {
@@ -114,13 +125,15 @@
       let title, big, unit = "", exact = "";
       if (n.type === "recipe") {
         const r = data.recipes[n.recipe] || { n: "?", b: "" }, b = data.buildings[r.b] || [r.b];
-        title = esc(r.n) + (r.alt ? ' <span class="tag alt">ALT</span>' : "") + (n.clock && n.clock !== 100 ? ` <span class="mclk">${fmt(n.clock)}%</span>` : "");
+        title = esc(r.n) + (r.alt ? ' <span class="tag alt">ALT</span>' : "") + (n.clock && n.clock !== 100 ? ` <span class="mclk">${fmt(n.clock)}%</span>` : "")
+          + (n.sloops ? ` <span class="msl" title="${n.sloops} Somersloop${n.sloops > 1 ? "s" : ""} in each machine: ${fmt((C.boost(n, data) - 1) * 100)}% more output">${C2.sloop()}${n.sloops}</span>` : "");
         const machines = typeof v === "number" ? v / c : v;
         big = machines == null ? "" : machines === "?" ? "?" : fmt(machines);
-        unit = "× " + esc(b[0]);
+        unit = "× " + esc(b[0]);   // wraps under the number when the building's name is long (see .mn.recipe .mv)
         if (typeof machines === "number") exact = C.fraction(machines) + " × " + b[0];
       } else {
-        title = esc(n.type === "miner" ? (n.item && isRes(n.item) ? "Miner" : "Input") : NAMES[n.type]) + (n.item ? ` <span class="msub">${esc(itemName(n.item))}</span>` : "");
+        const label = n.type === "miner" ? inputLabel(n.item) : n.type === "out" && n.tag === "spare" ? "Leftover" : NAMES[n.type];
+        title = esc(label) + (n.item ? ` <span class="msub">${esc(itemName(n.item))}</span>` : "");
         big = v == null ? "" : v === "?" ? "?" : fmt(v);
         unit = (n.item && fluid(n.item) ? "m³" : "") + "/min";
         if (typeof v === "number") exact = C.fraction(v) + " a minute";
@@ -128,18 +141,33 @@
       // one port = an item chip on the tile's edge with what flows through it beside it; drag it to make a belt
       const chip = (q, k, side) => {
         const rate = typeof v === "number" ? v * q.k : null;
-        return `<div class="mp ${side}" data-side="${side}" data-k="${k}" style="top:${portTop(n, side, k)}px" title="${esc(itemName(q.item))}${rate != null ? " · " + C.fraction(rate) + "/min" : ""} (drag to make a belt)">
+        // a power plant's power: shown like a port, but it feeds the grid, not a belt
+        if (q.item === POWER) return `<div class="mp ${side} pwr" data-side="${side}" data-k="${k}" style="top:${portTop(n, side, k)}px" title="Power made${rate != null ? ": " + fmt(rate) + " MW" : ""} (goes into the power grid, not onto a belt)">
+          <span class="chip">${C2.item(POWER)}</span><em>${rate != null ? fmt(rate) : ""}</em></div>`;
+        return `<div class="mp ${side}" data-side="${side}" data-k="${k}" style="top:${portTop(n, side, k)}px" title="${esc(itemName(q.item))}${rate != null ? " · " + C.fraction(rate) + (fluid(q.item) ? " m³" : "") + "/min" : ""} (drag to make a belt)">
           <span class="chip" style="--c:${q.item ? `hsl(${hue(q.item)} 60% 55%)` : "var(--muted)"}">${C2.item(q.item)}</span><em>${rate != null ? fmt(rate) : v === "?" ? "?" : ""}</em></div>`;
       };
       const lim = n.limit || "";
       const bad = lim && isNaN(C.parseAmount(lim));
-      return `<div class="mn ${n.type}${sel.has(n.id) ? " sel" : ""}${v == null && settings.calc !== "none" ? " blank" : ""}${v === 0 ? " zero" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px">
+      // a long building name wraps onto two lines under the count, so that tile draws its building a bit smaller
+      const longName = n.type === "recipe" && ((data.buildings[(data.recipes[n.recipe] || {}).b] || [""])[0]).length > 14;
+      return `<div class="mn ${n.type}${longName ? " lname" : ""}${sel.has(n.id) ? " sel" : ""}${v == null && settings.calc !== "none" ? " blank" : ""}${v === 0 ? " zero" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px;--bc:${C2.buildingColor(tileBuilding(n))}">
         <div class="mh" title="${esc(n.type === "recipe" ? (data.recipes[n.recipe] || {}).n || "" : itemName(n.item))}">${title}</div>
         <div class="mc" style="top:${HEAD}px;height:${bodyH(n)}px"><span class="mbld">${C2.building(tileBuilding(n))}</span>
           <div class="mv" title="${esc(exact)}">${big !== "" ? `<b>${big}</b><small>${unit}</small>` : '<span class="mdash" title="Nothing limits this yet">–</span>'}</div></div>
         ${p.ins.map((q, k) => chip(q, k, "in")).join("")}${p.outs.map((q, k) => chip(q, k, "out")).join("")}
-        <div class="ml"><input class="${bad ? "bad" : ""}" value="${esc(lim)}" placeholder="${settings.calc === "manual" ? "target" : "limit"}${n.type === "recipe" ? " machines" : " /min"}" aria-label="Limit"></div>
+        ${PREVIEW ? `<div class="ml ro">${esc(buildText(n, v))}</div>`
+          : `<div class="ml"><input class="${bad ? "bad" : ""}" value="${esc(lim)}" placeholder="${settings.calc === "manual" ? "target" : "limit"}${n.type === "recipe" ? " machines" : " /min"}" aria-label="Limit"></div>`}
       </div>`;
+    }
+    // the preview's footer: how you'd build this tile ("9 × Constructor at 96.3%", "819 /min")
+    function buildText(n, v) {
+      if (typeof v !== "number") return "";
+      if (n.type === "recipe") {
+        const r = data.recipes[n.recipe] || { b: "" }, b = data.buildings[r.b] || [r.b];
+        return v > 1e-6 ? G.machinesText(v, b[0]) : "not needed";
+      }
+      return fmt(v) + (n.item && fluid(n.item) ? " m³" : "") + " a minute";
     }
     function wirePath(a, b, via) {
       if (via) return wirePath(a, via, null) + " " + wirePath(via, b, null).replace(/^M[^ ]+ /, "");
@@ -157,10 +185,12 @@
         const f = result.flows[e.id], col = item ? `hsl(${hue(item)} 60% 58%)` : "#999";
         const mid = e.via || { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
         const label = f == null ? (settings.calc === "none" ? "" : "–") : fmt(f);
-        const tip = `${itemName(item)}${typeof f === "number" ? " · " + C.fraction(f) + "/min · " + G.carrier(f, item && fluid(item)) : ""}`;
-        h += `<path class="mw${item && fluid(item) ? " fluid" : ""}${f === 0 ? " idle" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
+        const wet = !!(item && fluid(item)), over = typeof f === "number" && f > (wet ? MAX_PIPE : MAX_BELT) + 1e-6;
+        const car = typeof f === "number" ? G.carrier(f, wet) : "";   // "Mk.3 belt", or "2 × Mk.6 belts" past the fastest
+        const tip = `${itemName(item)}${car ? " · " + C.fraction(f) + (wet ? " m³" : "") + "/min · needs " + (/^\d/.test(car) ? car : "a " + car) : ""}${over ? " (more than one " + (wet ? "pipe" : "belt") + " can carry)" : ""}`;
+        h += `<path class="mw${wet ? " fluid" : ""}${f === 0 ? " idle" : ""}${over ? " over" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
         // the belt's label: what it carries and how much; drag it to bend the belt, right-click to remove the belt
-        labs += `<div class="mlab${f === 0 ? " idle" : ""}" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b></div>`;
+        labs += `<div class="mlab${f === 0 ? " idle" : ""}${over ? " over" : ""}" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b>${over ? `<small>×${Math.ceil(f / (wet ? MAX_PIPE : MAX_BELT))}</small>` : ""}</div>`;
       }
       svg.innerHTML = h + '<path class="mw temp" d="" hidden/>';
       labsEl.innerHTML = labs;
@@ -179,33 +209,47 @@
 
     // ---------------- summary panel: what the whole board makes, uses and needs ----------------
     function drawSummary() {
-      const el = opts.summary, mach = {}, inputs = {}, outputs = {}, alts = new Set();
-      let power = 0, made = 0, blanks = 0;   // made = MW from power plants on the board
+      const el = opts.summary, mach = {}, inputs = {}, outputs = {}, sunk = {}, alts = new Map();
+      let power = 0, made = 0, blanks = 0, shardsN = 0, sloopsN = 0;   // made = MW from power plants on the board
       for (const n of model.nodes) {
         const v = result.values[n.id], p = ports(n);
         if (typeof v !== "number") { if (v == null && settings.calc !== "none") blanks++; continue; }
         if (n.type === "recipe") {
-          const r = data.recipes[n.recipe], b = data.buildings[r.b] || [r.b, 0], c = (n.clock || 100) / 100, count = v / c;
-          const m = (mach[b[0]] = mach[b[0]] || { exact: 0, built: 0, key: r.b }); m.exact += count; m.built += Math.ceil(count - 1e-6);
-          // power grows faster than clock speed in the game (exponent 1.321929)
-          power += count * (r.mw != null ? r.mw : b[1]) * Math.pow(c, 1.321929);
-          made += count * (r.gen || 0) * c;      // a plant's output scales straight with its clock
-          if (r.alt) alts.add(r.n);
+          const r = data.recipes[n.recipe]; if (!r) continue;
+          const b = data.buildings[r.b] || [r.b, 0], c = (n.clock || 100) / 100, count = v / c, built = Math.ceil(count - 1e-6);
+          const m = (mach[b[0]] = mach[b[0]] || { exact: 0, built: 0, key: r.b }); m.exact += count; m.built += built;
+          power += count * C.machinePower(n, data, c);      // clock curve and Somersloops included
+          made += v * (r.gen || 0);                         // a plant's output is straight in line with its clock
+          shardsN += built * C.shards(n.clock || 100);      // every machine needs its own shards and Somersloops
+          sloopsN += built * (n.sloops || 0);
+          if (r.alt) alts.set(r.n, r.p[0][0]);          // alternate's name -> its main product (for the icon)
         }
-        if (n.type === "miner") inputs[n.item] = (inputs[n.item] || 0) + v;
-        if (n.type === "sink" && n.item) outputs[n.item] = (outputs[n.item] || 0) + v;
-        p.outs.forEach((q, k) => {     // a loose output leaves the build: it's a product
-          if (n.type === "miner" || model.edges.some((e) => e.from === n.id && e.fp === k) || !q.item) return;
+        if (n.type === "miner" && n.item) inputs[n.item] = (inputs[n.item] || 0) + v;
+        if (n.type === "out" && n.item) outputs[n.item] = (outputs[n.item] || 0) + v;
+        if (n.type === "sink" && n.item) sunk[n.item] = (sunk[n.item] || 0) + v;
+        p.outs.forEach((q, k) => {     // a loose output leaves the build: it's a product (power goes to the grid instead)
+          if (n.type === "miner" || !q.item || q.item === POWER || model.edges.some((e) => e.from === n.id && e.fp === k)) return;
           const r = v * q.k; if (r > 1e-6) outputs[q.item] = (outputs[q.item] || 0) + r;
         });
       }
-      const list = (o, unit) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="srow"><span>${C2.item(k)}${esc(itemName(k))}</span><b title="${esc(C.fraction(v))}">${fmt(v)}${fluid(k) ? " m³" : ""}${unit}</b></div>`).join("") || '<div class="muted">None</div>';
+      // belts carrying more than one belt or pipe can
+      const over = model.edges.filter((e) => { const f = result.flows[e.id], a = byId(e.from), it = a && (ports(a).outs[e.fp] || {}).item;
+        return typeof f === "number" && f > (it && fluid(it) ? MAX_PIPE : MAX_BELT) + 1e-6; }).length;
+      const list = (o, unit) => Object.entries(o).filter(([, v]) => v > 1e-6).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="srow"><span>${C2.item(k)}${esc(itemName(k))}</span><b title="${esc(C.fraction(v))}">${fmt(v)}${fluid(k) ? " m³" : ""}${unit}</b></div>`).join("") || '<div class="muted">None</div>';
+      // AWESOME Sink points a minute (fluids and waste can't be sunk; they score nothing)
+      let points = 0;
+      for (const k in sunk) points += sunk[k] * ((data.items[k] && !data.items[k][1] && data.items[k][2]) || 0);
+      const machines = Object.values(mach).reduce((a, m) => a + m.built, 0);
       el.innerHTML = `<h3>Summary</h3>
-        <div class="skpis"><div class="skpi"><b>${fmt(power)}</b><span>MW</span></div>${made ? `<div class="skpi"><b>${fmt(made)}</b><span>MW made</span></div>` : ""}<div class="skpi"><b>${Object.values(mach).reduce((a, m) => a + m.built, 0)}</b><span>machines</span></div></div>
+        <div class="skpis"><div class="skpi"><b>${fmt(power)}</b><span>MW used</span></div><div class="skpi"><b>${fmt(machines)}</b><span>machines</span></div>
+          ${made ? `<div class="skpi good"><b>${fmt(made)}</b><span>MW made</span></div><div class="skpi${made + 1e-6 < power ? " bad" : ""}"><b>${fmt(made - power)}</b><span>MW ${made + 1e-6 < power ? "short" : "to spare"}</span></div>` : ""}</div>
+        ${shardsN || sloopsN ? `<div class="sextra">${shardsN ? `<span>${C2.shard()}<b>${shardsN}</b> Power Shard${shardsN > 1 ? "s" : ""}</span>` : ""}${sloopsN ? `<span>${C2.sloop()}<b>${sloopsN}</b> Somersloop${sloopsN > 1 ? "s" : ""}</span>` : ""}</div>` : ""}
         <h4>Machines</h4>${Object.entries(mach).map(([k, m]) => `<div class="srow"><span>${C2.building(m.key)}${esc(k)}</span><b title="${esc(C.fraction(m.exact))} exactly">${m.built} <small>(${fmt(m.exact)})</small></b></div>`).join("") || '<div class="muted">None</div>'}
         <h4>Coming in</h4>${list(inputs, "/min")}
         <h4>Going out</h4>${list(outputs, "/min")}
-        ${alts.size ? `<h4>Alternate recipes</h4>${[...alts].map((a) => `<div class="srow"><span>${esc(a)}</span></div>`).join("")}` : ""}
+        ${Object.keys(sunk).length ? `<h4>Sunk <small class="muted">${fmt(points)} points a minute</small></h4>${list(sunk, "/min")}` : ""}
+        ${alts.size ? `<h4>Alternate recipes</h4>${[...alts].map(([a, it]) => `<div class="srow"><span>${C2.item(it)}${esc(a)}</span></div>`).join("")}` : ""}
+        ${over ? `<p class="note bad">${over} belt${over > 1 ? "s carry" : " carries"} more than one belt or pipe can (the red labels).</p>` : ""}
         ${blanks ? `<p class="note">${blanks} blank: nothing limits ${blanks > 1 ? "those machines" : "that machine"}.</p>` : ""}`;
     }
 
@@ -228,8 +272,9 @@
 
     // the chooser: specialty machines on the left, recipes on the right, search on top.
     // wire = { from: {id, k, item} } or { to: {id, k, item} } when a belt was dropped on empty board
-    function openChooser(cx, cy, wire) {
-      const at = toWorld(cx, cy);
+    // place = where the new tile goes, in screen pixels (default: where the chooser opens)
+    function openChooser(cx, cy, wire, place) {
+      const at = toWorld(place ? place.x : cx, place ? place.y : cy);
       const want = wire && (wire.from ? wire.from.item : wire.to.item);
       const fits = (id) => {
         if (!wire || !want) return true;
@@ -239,27 +284,35 @@
       const ids = Object.keys(data.recipes).filter(fits).sort((a, b) => data.recipes[a].n.localeCompare(data.recipes[b].n));
       const spec = [];
       if (!wire || wire.to) spec.push(["miner", "Input / Miner", wire && want ? itemName(want) : "a raw resource or anything made elsewhere"]);
-      if (!wire || wire.from) spec.push(["sink", "AWESOME Sink", "eats anything"]);
+      if (!wire || wire.from) spec.push(["out", "Output", "leaves the build: storage, a train, another line"], ["sink", "AWESOME Sink", "eats anything (points!)"]);
       spec.push(["split", "Splitter / Merger", "share one item"], ["prio", "Priority Splitter / Merger", "top side first"]);
       pop.innerHTML = `<input class="mq" placeholder="Search recipes${want ? " with " + esc(itemName(want)) : ""}" aria-label="Search recipes">
-        <div class="mch"><div class="mspec">${spec.map(([t, a, b]) => `<button data-t="${t}" class="row">${C2.building(t === "miner" ? "Miner" : t === "sink" ? "Sink" : t === "prio" ? "Prio" : "Splitter")}<div><b>${a}</b><span>${esc(b)}</span></div></button>`).join("")}</div>
+        <div class="mch"><div class="mspec">${spec.map(([t, a, b]) => `<button data-t="${t}" class="row">${C2.building({ miner: "Miner", sink: "Sink", out: "Output", prio: "Prio" }[t] || "Splitter")}<div><b>${a}</b><span>${esc(b)}</span></div></button>`).join("")}</div>
         <div class="mrec"></div></div>`;
       const list = pop.querySelector(".mrec"), q = pop.querySelector(".mq");
+      // best matches first: the exact recipe or product name, then the standard recipe for it, then names that start
+      // with what was typed, then alternates; ties stay alphabetical
+      const rank = (id, s) => {
+        const r = data.recipes[id], n = r.n.toLowerCase(), main = itemName(r.p[0][0]).toLowerCase();
+        return (n === s ? 0 : main === s ? 1 : n.startsWith(s) ? 2 : main.startsWith(s) ? 3 : 4) * 2 + (r.alt ? 1 : 0);
+      };
       const show = () => {
         const s = q.value.trim().toLowerCase();
-        const hit = ids.filter((id) => { const r = data.recipes[id]; return !s || r.n.toLowerCase().includes(s) || r.p.some(([it]) => itemName(it).toLowerCase().includes(s)) || (data.buildings[r.b] || [""])[0].toLowerCase().includes(s); });
+        let hit = ids.filter((id) => { const r = data.recipes[id]; return !s || r.n.toLowerCase().includes(s) || r.p.some(([it]) => itemName(it).toLowerCase().includes(s)) || (data.buildings[r.b] || [""])[0].toLowerCase().includes(s); });
+        if (s) hit = hit.map((id) => [rank(id, s), id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);   // sort is stable
         list.innerHTML = hit.slice(0, 120).map((id) => { const r = data.recipes[id];
           return `<button data-r="${esc(id)}" class="row" title="${esc((data.buildings[r.b] || [r.b])[0])} · ${esc(r.i.map(([it]) => itemName(it)).join(" + ") || "nothing")} → ${esc(r.p.map(([it]) => itemName(it)).join(" + "))}">${C2.item(r.p[0][0])}<div><b>${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""}</b>
             <span class="flow">${C2.building(r.b)}<i>${r.i.map(([it, k]) => C2.item(it)).join("") || "–"}</i>→<i>${r.p.map(([it]) => C2.item(it)).join("")}</i></span></div></button>`; }).join("") || '<div class="muted pad">No recipe matches.</div>';
       };
       show(); q.oninput = show;
+      q.onkeydown = (ev) => { if (ev.key === "Enter") { const f = list.querySelector("button"); if (f) f.click(); } };   // Enter = first match
       placePop(cx, cy);
       setTimeout(() => q.focus(), 0);
       pop.onclick = (ev) => {
         const b = ev.target.closest("button"); if (!b) return;
         if (b.dataset.t === "miner" && !(wire && want)) { pickResource(cx, cy, at); return; }
+        let n = null;
         change(() => {
-          let n;
           if (b.dataset.r) n = addNode({ type: "recipe", recipe: b.dataset.r }, at.x, at.y);
           else n = addNode({ type: b.dataset.t, item: want || null }, at.x, at.y);
           if (wire) {
@@ -270,6 +323,7 @@
           sel.clear(); sel.add(n.id);
         });
         closePop();
+        if (n) ensureVisible(n);      // a machine dropped near an edge would hang off the board otherwise
       };
     }
     // Input / Miner with no belt yet: pick what comes in (raw resources first)
@@ -279,26 +333,42 @@
       pop.innerHTML = `<input class="mq" placeholder="What comes in?" aria-label="Item"><div class="mrec one"></div>`;
       const list = pop.querySelector(".mrec"), q = pop.querySelector(".mq");
       const show = () => { const s = q.value.trim().toLowerCase();
-        list.innerHTML = [...res, ...other].filter((k) => !s || itemName(k).toLowerCase().includes(s)).slice(0, 100)
+        const rank = (k) => { const n = itemName(k).toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : 2; };
+        list.innerHTML = [...res, ...other].filter((k) => !s || itemName(k).toLowerCase().includes(s)).sort((a, b) => (s ? rank(a) - rank(b) : 0)).slice(0, 100)
           .map((k) => `<button data-i="${esc(k)}" class="row">${C2.item(k)}<div><b>${esc(itemName(k))}</b><span>${isRes(k) ? "raw resource" : "made elsewhere"}</span></div></button>`).join(""); };
       show(); q.oninput = show; setTimeout(() => q.focus(), 0);
+      q.onkeydown = (ev) => { if (ev.key === "Enter") { const f = list.querySelector("button"); if (f) f.click(); } };
       pop.onclick = (ev) => { const b = ev.target.closest("button[data-i]"); if (!b) return;
-        change(() => { const n = addNode({ type: "miner", item: b.dataset.i }, at.x, at.y); sel.clear(); sel.add(n.id); }); closePop(); };
+        let n = null;
+        change(() => { n = addNode({ type: "miner", item: b.dataset.i }, at.x, at.y); sel.clear(); sel.add(n.id); }); closePop(); if (n) ensureVisible(n); };
     }
-    // a machine's menu: other recipes for the same thing, clock speed, duplicate, delete
+    // a machine's menu: other recipes for the same thing, clock speed (+ Power Shards), Somersloops, duplicate, delete
     function openMenu(n, cx, cy) {
-      let h = `<div class="mmenu"><div class="mmh">${n.type === "recipe" ? esc(data.recipes[n.recipe].n) : esc(NAMES[n.type] || "Input")}</div>`;
-      if (n.type === "recipe") {
-        const main = data.recipes[n.recipe].p[0][0];
+      const r = n.type === "recipe" ? data.recipes[n.recipe] : null;
+      const flowIcons = (rec) => `<span class="flow"><i>${rec.i.map(([it]) => C2.item(it)).join("") || "–"}</i>→<i>${rec.p.map(([it]) => C2.item(it)).join("")}</i></span>`;
+      let h = `<div class="mmenu"><div class="mmh">${r ? esc(r.n) : esc(NAMES[n.type] || "Input")}</div>`;
+      if (r) {
+        // clock speed and Somersloops first (the things you change most), other recipes after
+        // clock speed: quick picks plus a box; each 50 % past 100 % needs a Power Shard in every machine
+        const clk = n.clock || 100, sh = C.shards(clk);
+        h += `<div class="mml">Clock speed</div><div class="mseg">${[50, 100, 150, 200, 250].map((c) => `<button data-clk="${c}"${Math.abs(clk - c) < 1e-6 ? ' class="on"' : ""}>${c}%</button>`).join("")}</div>
+          <label class="mml mrowin"><input type="number" class="mclock" min="1" max="250" step="any" value="${clk}"><span>%</span><small>${sh ? `${C2.shard()} ${sh} Power Shard${sh > 1 ? "s" : ""} in each machine` : "no Power Shards needed"}</small></label>`;
+        // Somersloops: only machines that have the slots
+        const slots = C.SLOOPS[r.b] || 0;
+        if (slots) h += `<div class="mml">Somersloops <small>each adds ${fmt(100 / slots)}% output; power grows with the square</small></div>
+          <div class="mseg">${Array.from({ length: slots + 1 }, (_, k) => `<button data-sl="${k}"${(n.sloops || 0) === k ? ' class="on"' : ""}>${k ? C2.sloop() + k : "None"}</button>`).join("")}</div>`;
+        const main = r.p[0][0];
         const others = Object.keys(data.recipes).filter((id) => id !== n.recipe && data.recipes[id].p.some(([it]) => it === main));
-        if (others.length) h += `<div class="mml">Other ways to make ${esc(itemName(main))}</div>` + others.map((id) => `<button data-swap="${esc(id)}" class="row">${C2.building(data.recipes[id].b)}<span>${esc(data.recipes[id].n)}${data.recipes[id].alt ? ' <span class="tag alt">ALT</span>' : ""}<span class="muted"> · ${esc((data.buildings[data.recipes[id].b] || [""])[0])}</span></span></button>`).join("");
-        h += `<label class="mml">Clock speed % <input type="number" class="mclock" min="1" max="250" step="any" value="${n.clock || 100}"></label>`;
+        if (others.length) h += `<div class="msep"></div><div class="mml">Other ways to make ${esc(itemName(main))}</div>` + others.map((id) => { const o = data.recipes[id];
+          return `<button data-swap="${esc(id)}" class="row">${C2.building(o.b)}<div><b>${esc(o.n)}${o.alt ? ' <span class="tag alt">ALT</span>' : ""}</b>${flowIcons(o)}</div></button>`; }).join("");
       } else if (n.item) h += `<button data-any>Take any item again</button>`;
-      h += `<button data-dup>Duplicate</button><button data-cut>Remove its belts</button><button data-del class="danger">Delete</button></div>`;
+      h += `<div class="msep"></div><button data-dup>Duplicate</button><button data-cut>Remove its belts</button><button data-del class="danger">Delete</button></div>`;
       pop.innerHTML = h; placePop(cx, cy);
       pop.onclick = (ev) => {
         const b = ev.target.closest("button"); if (!b) return;
-        if (b.dataset.swap) change(() => { n.recipe = b.dataset.swap; const p = ports(n);
+        if (b.dataset.clk) { change(() => (n.clock = +b.dataset.clk)); openMenu(n, cx, cy); return; }       // stay open to fine-tune
+        if (b.dataset.sl) { change(() => (n.sloops = +b.dataset.sl || 0)); openMenu(n, cx, cy); return; }
+        if (b.dataset.swap) change(() => { n.recipe = b.dataset.swap; n.sloops = Math.min(n.sloops || 0, C.SLOOPS[data.recipes[n.recipe].b] || 0); const p = ports(n);
           // keep the belts whose item is still on the same side
           model.edges = model.edges.filter((e) => (e.from !== n.id || (p.outs[e.fp] && p.outs[e.fp].item === (ports(byId(e.to)).ins[e.tp] || {}).item)) && (e.to !== n.id || (p.ins[e.tp] && p.ins[e.tp].item === (ports(byId(e.from)).outs[e.fp] || {}).item))); });
         else if (b.hasAttribute("data-any")) change(() => { n.item = null; model.edges = model.edges.filter((e) => e.from !== n.id && e.to !== n.id); });
@@ -308,7 +378,18 @@
         closePop();
       };
       const ck = pop.querySelector(".mclock");
-      if (ck) ck.onchange = () => { const v = Math.min(250, Math.max(1, +ck.value || 100)); change(() => (n.clock = v)); };
+      if (ck) ck.onchange = () => { const v = Math.min(250, Math.max(1, +ck.value || 100)); change(() => (n.clock = v)); openMenu(n, cx, cy); };
+    }
+    // pan just enough that a tile is fully on screen (clear of the toolbar at the top)
+    function ensureVisible(n) {
+      const r = host.getBoundingClientRect(), pad = 24, top = 70;
+      const x0 = view.x + n.x * view.k, y0 = view.y + n.y * view.k, x1 = x0 + width(n) * view.k, y1 = y0 + height(n) * view.k;
+      let dx = 0, dy = 0;
+      if (x1 > r.width - pad) dx = r.width - pad - x1;
+      if (x0 + dx < pad) dx = pad - x0;
+      if (y1 > r.height - pad) dy = r.height - pad - y1;
+      if (y0 + dy < top) dy = top - y0;
+      if (dx || dy) { view.x += dx; view.y += dy; applyView(); persist(); }
     }
     function placePop(cx, cy) {
       const r = host.getBoundingClientRect();
@@ -325,10 +406,35 @@
     }
 
     // ---------------- mouse and touch ----------------
-    let drag = null;   // { kind: "pan" | "box" | "nodes" | "wire" | "label", ... }
+    let drag = null;   // { kind: "pan" | "box" | "nodes" | "wire" | "label" | "pinch", ... }
+    // phones and tablets: two fingers pinch to zoom (and move the board), a long press does what a right-click does
+    const fingers = new Map();   // pointer id -> where that finger is now
+    let press = 0;               // the long-press timer
+    const pinchNow = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    // stop whatever one finger was doing (a moved machine still gets its undo step)
+    function endDrag() {
+      clearTimeout(press);
+      if (drag && drag.kind === "nodes" && drag.moved) { undo.push(drag.before); redo.length = 0; persist(); }
+      const t = svg.querySelector(".temp"); if (t) t.hidden = true;
+      const bx = host.querySelector(".mbox"); if (bx) bx.remove();
+      drag = null;
+    }
+    // lifting the finger after a long press "clicks" whatever is under it, which is now the menu that just opened:
+    // swallow that one click
+    let eatClick = false;
+    host.addEventListener("click", (ev) => { if (eatClick) { eatClick = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
     host.addEventListener("contextmenu", (ev) => ev.preventDefault());
     host.addEventListener("pointerdown", (ev) => {
+      eatClick = false;
       if (ev.target.closest(".mpop, .mbar, .ml input")) return;
+      if (ev.pointerType === "touch") {
+        fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (fingers.size >= 2) {     // a second finger: pinch instead of whatever the first finger started
+          ev.preventDefault(); endDrag();
+          if (fingers.size === 2) { const p0 = pinchNow(); drag = { kind: "pinch", d0: p0.d, x0: p0.x, y0: p0.y, k0: view.k, vx: view.x, vy: view.y }; }
+          return;
+        }
+      }
       if (!pop.hidden) closePop();
       const portEl = ev.target.closest(".mp"), nodeEl = ev.target.closest(".mn"), lab = ev.target.closest(".mlab");
       // keep getting moves even when the pointer leaves the board; some browsers and embedded views refuse, which is fine
@@ -337,26 +443,53 @@
       const start = { x: ev.clientX, y: ev.clientY, moved: false, button: ev.button };
       if (portEl && ev.button === 0) {
         const id = +nodeEl.dataset.id, side = portEl.dataset.side, k = +portEl.dataset.k, n = byId(id);
-        drag = Object.assign(start, { kind: "wire", id, side, k, item: (side === "out" ? ports(n).outs[k] : ports(n).ins[k]).item });
+        const item = (side === "out" ? ports(n).outs[k] : ports(n).ins[k]).item;
+        if (item === POWER) { toast("Power goes into the power grid, not onto a belt"); return; }
+        drag = Object.assign(start, { kind: "wire", id, side, k, item });
       } else if (lab) {
         const e = model.edges.find((x) => x.id === lab.dataset.e);
         if (ev.button === 2) { change(() => (model.edges = model.edges.filter((x) => x !== e))); return; }
         drag = Object.assign(start, { kind: "label", e });
       } else if (nodeEl) {
         const id = +nodeEl.dataset.id;
-        if (ev.button === 2) { openMenu(byId(id), ev.clientX, ev.clientY); return; }
+        if (ev.button === 2) {        // right-click: select it (so it's clear which machine the menu is for) and open its menu
+          if (!sel.has(id)) { sel.clear(); sel.add(id); layer.querySelectorAll(".mn").forEach((el) => el.classList.toggle("sel", sel.has(+el.dataset.id))); }
+          openMenu(byId(id), ev.clientX, ev.clientY); return;
+        }
         if (ev.shiftKey) { sel.has(id) ? sel.delete(id) : sel.add(id); }
         else if (!sel.has(id)) { sel.clear(); sel.add(id); }
-        drag = Object.assign(start, { kind: "nodes", orig: [...sel].map((i) => { const n = byId(i); return [n, n.x, n.y]; }), before: JSON.stringify(model) });
+        drag = Object.assign(start, { kind: "nodes", id, orig: [...sel].map((i) => { const n = byId(i); return [n, n.x, n.y]; }), before: JSON.stringify(model) });
         layer.querySelectorAll(".mn").forEach((el) => el.classList.toggle("sel", sel.has(+el.dataset.id)));
       } else {
         drag = Object.assign(start, { kind: ev.button === 2 ? "box" : "pan", vx: view.x, vy: view.y });
       }
+      // a finger held still for a moment = right-click: a machine's menu, a belt's removal, or the chooser on the board
+      if (ev.pointerType === "touch" && drag && drag.kind !== "wire") {
+        const d0 = drag;
+        clearTimeout(press);
+        press = setTimeout(() => {
+          if (drag !== d0 || d0.moved) return;
+          drag = null; eatClick = true;
+          if (d0.kind === "nodes") openMenu(byId(d0.id), d0.x, d0.y);
+          else if (d0.kind === "label") { change(() => (model.edges = model.edges.filter((x) => x !== d0.e))); toast("Belt removed (↶ brings it back)"); }
+          else openChooser(d0.x, d0.y);
+        }, 550);
+      }
     });
     window.addEventListener("pointermove", (ev) => {
+      if (fingers.has(ev.pointerId)) fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (!drag) return;
+      if (drag.kind === "pinch") {
+        if (fingers.size < 2) return;
+        // the board point that was under the middle of the two fingers stays under it while they spread or move
+        const p1 = pinchNow(), r = host.getBoundingClientRect();
+        const k = Math.min(2.5, Math.max(0.1, drag.k0 * p1.d / drag.d0));
+        const wx = (drag.x0 - r.left - drag.vx) / drag.k0, wy = (drag.y0 - r.top - drag.vy) / drag.k0;
+        view = { k, x: p1.x - r.left - wx * k, y: p1.y - r.top - wy * k }; applyView();
+        return;
+      }
       const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if (Math.abs(dx) + Math.abs(dy) > (ev.pointerType === "touch" ? 8 : 4)) { drag.moved = true; clearTimeout(press); }
       if (!drag.moved) return;
       if (drag.kind === "pan") { view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
       else if (drag.kind === "nodes") {
@@ -374,6 +507,8 @@
       }
     });
     window.addEventListener("pointerup", (ev) => {
+      fingers.delete(ev.pointerId); clearTimeout(press);
+      if (drag && drag.kind === "pinch") { if (fingers.size < 2) { drag = null; persist(); } return; }
       const d = drag; drag = null; if (!d) return;
       if (d.kind === "pan" && !d.moved) { if (sel.size) { sel.clear(); draw(); } }
       else if (d.kind === "box") {
@@ -400,21 +535,31 @@
         }
       }
     });
+    // the browser took the touch over (a system gesture, the page scrolling): drop the half-done drag
+    window.addEventListener("pointercancel", (ev) => { fingers.delete(ev.pointerId); if (drag && (drag.kind !== "pinch" || fingers.size < 2)) endDrag(); });
     host.addEventListener("dblclick", (ev) => {
-      if (ev.target.closest(".mpop, .mbar, .ml")) return;
-      const lab = ev.target.closest(".mlab");
+      // the board captures the pointer on pointerdown, so the browser reports the board itself as the target here:
+      // look up what is really under the pointer instead
+      const under = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
+      if (under.closest(".mpop, .mbar, .ml")) return;
+      const lab = under.closest(".mlab");
       if (lab) { const e = model.edges.find((x) => x.id === lab.dataset.e); if (e) change(() => delete e.via); return; }
-      const nodeEl = ev.target.closest(".mn");
+      const nodeEl = under.closest(".mn");
       if (nodeEl) openMenu(byId(+nodeEl.dataset.id), ev.clientX, ev.clientY);
       else openChooser(ev.clientX, ev.clientY);
     });
+    // zoom by a factor around a point on screen (the pointer, or the middle of the board for the buttons)
+    function zoomAt(cx, cy, f) {
+      const r = host.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
+      const k = Math.min(2.5, Math.max(0.1, view.k * f));
+      view.x = px - ((px - view.x) * k) / view.k; view.y = py - ((py - view.y) * k) / view.k; view.k = k; applyView();
+      clearTimeout(host._wt); host._wt = setTimeout(persist, 400);
+    }
+    const zoomBy = (f) => { const r = host.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); };
     host.addEventListener("wheel", (ev) => {
       if (ev.target.closest(".mpop")) return;
       ev.preventDefault();
-      const r = host.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
-      const k = Math.min(2.5, Math.max(0.1, view.k * Math.exp(-ev.deltaY * 0.0015)));
-      view.x = px - ((px - view.x) * k) / view.k; view.y = py - ((py - view.y) * k) / view.k; view.k = k; applyView();
-      clearTimeout(host._wt); host._wt = setTimeout(persist, 400);
+      zoomAt(ev.clientX, ev.clientY, Math.exp(-ev.deltaY * 0.0015));
     }, { passive: false });
     // limits typed at the bottom of a machine
     host.addEventListener("change", (ev) => {
@@ -428,6 +573,8 @@
     let clip = null;
     document.addEventListener("keydown", (ev) => {
       if (host.offsetParent === null) return;                       // board not on screen
+      // Esc always closes an open chooser or menu, even while its search box (or the clock box) has the focus
+      if (ev.key === "Escape" && !pop.hidden) { ev.preventDefault(); closePop(); return; }
       if (ev.target.closest("input, textarea, select")) { if (ev.key === "Escape") ev.target.blur(); return; }
       const ctl = ev.ctrlKey || ev.metaKey, key = ev.key.toLowerCase();
       if (ev.key === "Escape") { closePop(); sel.clear(); draw(); }
@@ -452,12 +599,14 @@
     });
 
     // ---------------- toolbar ----------------
-    function fit() {
+    // fit(): everything on screen however small; fit(0.55): no smaller than that, starting at the left (the raw
+    // resources) if it doesn't all fit, so a big plan opens readable and you drag along to see the rest
+    function fit(minK) {
       if (!model.nodes.length) { view = { x: 80, y: 80, k: 1 }; applyView(); return; }
       const r = host.getBoundingClientRect();
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       model.nodes.forEach((n) => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + width(n)); y1 = Math.max(y1, n.y + height(n)); });
-      const k = Math.max(PREVIEW ? 0.5 : 0.1, Math.min(1.2, (r.width - 80) / (x1 - x0), (r.height - 130) / (y1 - y0)));
+      const k = Math.max(typeof minK === "number" ? minK : PREVIEW ? 0.5 : 0.1, Math.min(1.2, (r.width - 80) / (x1 - x0), (r.height - 130) / (y1 - y0)));
       view = { k, x: (r.width - (x1 - x0) * k) / 2 - x0 * k, y: 60 + (r.height - 60 - (y1 - y0) * k) / 2 - y0 * k };
       // the preview never shrinks tiles past readable: a big plan starts at its first column, drag to see the rest
       if ((x1 - x0) * k > r.width - 40) view.x = 30 - x0 * k;
@@ -467,9 +616,14 @@
     host.querySelector(".mbar").addEventListener("click", (ev) => {
       const b = ev.target.closest("button"); if (!b) return;
       const act = b.dataset.b;
-      if (act === "undo") doUndo();
+      if (act === "add") {      // chooser near the top; the new tile lands in the middle of what's on screen
+        const r = host.getBoundingClientRect();
+        openChooser(r.left + Math.max(10, r.width / 2 - 320), r.top + 64, null, { x: r.left + r.width / 2 - (W * view.k) / 2, y: r.top + r.height / 2 - 60 * view.k });
+      }
+      else if (act === "zin" || act === "zout") zoomBy(act === "zin" ? 1.25 : 0.8);
+      else if (act === "undo") doUndo();
       else if (act === "redo") doRedo();
-      else if (act === "fit") fit();
+      else if (act === "fit") fit(PREVIEW ? 0.5 : 0.1);
       else if (act === "new") { persist(); let i = 1; while (store.boards["Board " + i]) i++; switchBoard("Board " + i); }
       else if (act === "rename") renameBox(b);
       else if (act === "export") {
@@ -531,12 +685,15 @@
     function helpBox(btn) {
       const r = btn.getBoundingClientRect();
       pop.innerHTML = `<div class="mmenu wide help"><div class="mmh">How the board works</div>
-        <p><b>Add:</b> double-click or right-click empty board, then pick a recipe, an input/miner, a sink or a splitter.</p>
-        <p><b>Belts:</b> drag from a dot to a dot. Drop a belt on empty board to add what it feeds. Right-click a belt's number to remove it, drag the number to bend it, double-click it to straighten.</p>
-        <p><b>Numbers:</b> type a limit at the bottom of a machine or miner (1.5, 6/5 and 1 1/5 all work). Place one box per recipe and let the calculator say how many machines you need. Hover any number for the exact fraction.</p>
+        <p><b>Add:</b> press <b>+ Add</b>, or double-click or right-click empty board, then pick a recipe, an input, an output, a sink or a splitter. Type to search; Enter takes the top match.</p>
+        <p><b>Belts:</b> drag from a dot to a dot. Drop a belt on empty board to add what it feeds. Right-click a belt's number to remove it, drag the number to bend it, double-click it to straighten. A <b>red</b> number is more than one belt or pipe can carry (×2 = you need two).</p>
+        <p><b>Machines:</b> right-click or double-click one for its other recipes, clock speed (it counts the Power Shards) and Somersloops.</p>
+        <p><b>Numbers:</b> type a limit at the bottom of a machine or input (1.5, 6/5 and 1 1/5 all work). Place one box per recipe and let the calculator say how many machines you need. Hover any number for the exact fraction.</p>
         <p><b>Blank</b> = nothing limits it. <b>?</b> = not enough numbers to work it out (Manual calculator).</p>
-        <p><b>Belts with nothing on the end</b> leave the build (they're its products). An input with no belt gets nothing, so that machine stops.</p>
-        <p><b>Keys:</b> Delete, Ctrl+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+A, Esc. Left-drag board to pan, right-drag to box select, scroll to zoom, shift-click to add to the selection.</p></div>`;
+        <p><b>Leaving the build:</b> an output dot with no belt is a product. Once a dot has a belt, everything it makes has to go down its belts, so put an <b>Output</b> or a sink on the end for the extra, or the machine slows down to match. An input with no belt gets nothing, so that machine stops.</p>
+        <p><b>Power:</b> power plants' lightning dots feed the grid, not belts. The summary shows MW used and made.</p>
+        <p><b>Keys:</b> Delete, Ctrl+Z / Ctrl+Y, Ctrl+C / X / V, Ctrl+A, Esc. Left-drag the board to move around, right-drag to box select, scroll to zoom, shift-click to add to the selection.</p>
+        <p><b>Phones:</b> hold a finger where you'd right-click, two fingers to zoom.</p></div>`;
       placePop(r.left - 300, r.bottom + 6);
     }
 
@@ -547,9 +704,13 @@
       for (const g of m.nodes) {
         let spec;
         if (g.kind === "recipe" && !(g.machines > 1e-4)) continue;   // recipes the plan doesn't really use
+        if (g.kind !== "recipe" && (g.outs[0] || g.ins[0] || {}).rate < 5e-3) continue;   // and the solver's rounding dust
         if (g.kind === "recipe") spec = { type: "recipe", recipe: g.id };
         else if (g.kind === "res" || g.kind === "have") spec = { type: "miner", item: g.key.slice(2), limit: String(Math.ceil(g.outs[0].rate * 100 - 1e-6) / 100) };   // 2 decimals, rounded up so nothing runs short
-        else continue;                                  // wanted items and leftovers are loose outputs on the board
+        // wanted items and leftovers end in an Output tile. (They can't just be loose outputs: when the same machine
+        // also feeds another machine, a belt has to take the rest away or that machine backs up and stops.)
+        else if ((g.kind === "out" || g.kind === "spare") && g.key.slice(2) !== POWER) spec = { type: "out", item: g.key.slice(2), tag: g.kind === "spare" ? "spare" : "" };
+        else continue;                                  // power goes to the grid
         const n = Object.assign({ id: nb.next++, x: Math.round(g.x * 1.15), y: Math.round(g.y * 1.1), limit: "", clock: 100 }, spec);
         nb.nodes.push(n); ids[g.key] = n.id;
       }
@@ -561,14 +722,14 @@
         let y = 0;
         cols[x].sort((a, b) => a.y - b.y).forEach((n) => { n.x = ci * (W + 150); n.y = y; y += height(n) + 44; });
       });
-      if (PREVIEW) { model = nb; undo.length = 0; redo.length = 0; sel.clear(); recalc(); draw(); setTimeout(fit, 0); return name; }
+      if (PREVIEW) { model = nb; undo.length = 0; redo.length = 0; sel.clear(); recalc(); draw(); setTimeout(() => fit(0.5), 0); return name; }
       let nm = name || "Plan"; let i = 2; while (store.boards[nm]) nm = (name || "Plan") + " " + i++;
-      persist(); store.boards[nm] = nb; switchBoard(nm); setTimeout(fit, 0);
+      persist(); store.boards[nm] = nb; switchBoard(nm); setTimeout(() => fit(0.55), 0);
       return nm;
     }
 
     recalc(); draw();
-    return { loadPlan, fit, redraw: () => { recalc(); draw(); }, get model() { return model; } };
+    return { loadPlan, fit: () => fit(PREVIEW ? 0.5 : 0.1), redraw: () => { recalc(); draw(); }, get model() { return model; } };
   }
 
   root.AceModeler = { create };

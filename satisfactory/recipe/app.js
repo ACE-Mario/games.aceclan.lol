@@ -28,6 +28,10 @@
   const nameOf = (it) => (D.items[it] ? D.items[it][0] : it);
   const fluid = (it) => !!(D.items[it] && D.items[it][1]);
   const unit = (it) => (it === "Power" ? " MW" : fluid(it) ? " m³" : "");
+  // "Power" is the made-up item power plants make: 1 a minute = 1 MW, so it's shown as MW, never "a minute"
+  const perMin = (it) => (it === "Power" ? "MW" : "/min");
+  const rateTxt = (it, v) => (it === "Power" ? `${fmt(v)} MW` : `${fmt(v)}${unit(it)}/min`);
+  const amountOf = (it, v) => (it === "Power" ? `${fmt(v)} MW of power` : `${fmt(v)}${unit(it)} ${esc(nameOf(it))}`);
   let byName = {};                                  // "Iron Plate" -> "IronPlate" (lower case keys)
 
   const blank = () => ({ name: "New plan", targets: [{ item: "ModularFrameHeavy", rate: 10 }], mode: "rate", goal: "resources",
@@ -59,7 +63,7 @@
     put("ace-recipe-current", plan);
     result = P.plan(planOpts());
     drawSummary();
-    const tab = document.querySelector("#tabs .on").dataset.tab;
+    const tab = document.querySelector("#tabs [data-tab].on").dataset.tab;
     if (tab === "flow") drawFlow(); else if (tab === "build") drawBuild(); else if (tab === "research") drawResearch(); else drawRecipes();
   }
   let solveT = 0;
@@ -75,9 +79,9 @@
     }
     const raw = Object.entries(r.raw).sort((a, b) => b[1] - a[1]);
     const parts = [];
-    if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => `${fmt(v)}${unit(k)} ${esc(nameOf(k))}`).join(" + ")} a minute at most</span>`);
-    parts.push(`<span class="kpi"><b>${fmt(r.power)}</b> MW</span>`, `<span class="kpi"><b>${r.buildings}</b> machines</span>`);
-    if (r.made) parts.push(`<span class="kpi gold" title="Nuclear Power Plants in this plan (they burn the rods to get the waste)"><b>${fmt(r.made)}</b> MW made</span>`);
+    if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => amountOf(k, v)).join(" + ")} a minute at most</span>`);
+    parts.push(`<span class="kpi" title="What the machines in this plan use"><b>${fmt(r.power)}</b> MW${r.made ? " used" : ""}</span>`, `<span class="kpi"><b>${fmt(r.buildings)}</b> machines</span>`);
+    if (r.made) parts.push(`<span class="kpi good" title="What the power plants in this plan make"><b>${fmt(r.made)}</b> MW made</span>`);
     parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
     const spare = Object.entries(r.spare).filter(([, v]) => v >= 0.005);   // hide rounding dust
     if (spare.length) parts.push(`<span class="sumbreak"></span><span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
@@ -117,12 +121,12 @@
       // "other ways": rank the recipes for this box's main product, each costed for the amount this plan needs
       const main = rec.p[0][0], need = n.outs[0].rate;
       const list = P.research(main, planOpts({ rate: need, off: new Set(settings.banned.filter((x) => x !== n.id)) }));
-      h += `<div class="lbl2">Other ways to make ${esc(nameOf(main))} (${fmt(need)}${unit(main)}/min)</div><div class="alts">`;
+      h += `<div class="lbl2">Other ways to make ${esc(nameOf(main))} (${rateTxt(main, need)})</div><div class="alts">`;
       for (const x of list.slice(0, 8)) {
         const p = x.plan, ok = p.status === "optimal", here = x.id === n.id;
         const locked = settings.alts === "mine" && D.recipes[x.id].alt && !settings.mine.includes(x.id);
         h += `<div class="altrow${here ? " here" : ""}"><div><b>${esc(x.recipe.n)}</b>${x.recipe.alt ? ' <span class="tag alt">ALT</span>' : ""}${locked ? ' <span class="tag">not unlocked</span>' : ""}
-          <div class="muted">${ok ? `${fmt(p.score)} pts · ${fmt(p.power)} MW · ${p.buildings} machines` : "can't be made with your settings"}</div></div>
+          <div class="muted">${ok ? `${fmt(p.score)} pts · ${fmt(p.power)} MW · ${fmt(p.buildings)} machines` : "can't be made with your settings"}</div></div>
           ${here ? '<span class="muted">in use</span>' : ok ? `<button class="btn sm" data-act="use" data-id="${esc(x.id)}" data-item="${esc(main)}">Use</button>` : ""}</div>`;
       }
       h += `</div><div class="row btns">`;
@@ -167,12 +171,14 @@
       const list = groups[b], whole = list.reduce((s, r) => s + Math.ceil(r.machines - 1e-6), 0);
       const bd = D.buildings[b] || [b, 0, []];
       for (const [it, n] of bd[2] || []) cost[it] = (cost[it] || 0) + n * whole;
-      h += `<tr class="grp"><td colspan="5">${AceIcons.building(b)}${esc(bd[0])} <span class="muted">· ${whole} to build · ${fmt(list.reduce((s, r) => s + r.power, 0))} MW</span></td></tr>`;
+      // power plants make power instead of using it, so their group says what they make
+      const makes = list.reduce((s, r) => s + r.machines * (D.recipes[r.id].gen || 0), 0);
+      h += `<tr class="grp"><td colspan="5">${AceIcons.building(b)}${esc(bd[0])} <span class="muted">· ${whole} to build · ${makes ? `makes ${fmt(makes)} MW` : fmt(list.reduce((s, r) => s + r.power, 0)) + " MW"}</span></td></tr>`;
       for (const r of list) {
         const rec = D.recipes[r.id], f = (60 / rec.t) * r.machines;
-        const io = (l) => l.map(([it, n]) => `<span class="iorow">${AceIcons.item(it)}${fmt(n * f)}${unit(it)} ${esc(nameOf(it))}</span>`).join("");
+        const io = (l) => l.map(([it, n]) => `<span class="iorow">${AceIcons.item(it)}${it === "Power" ? fmt(n * f) + " MW" : fmt(n * f) + unit(it) + " " + esc(nameOf(it))}</span>`).join("");
         h += `<tr><td><span class="iorow">${AceIcons.item(rec.p[0][0])}<span>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</span></span></td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
-          <td class="n">${fmt(r.power)} MW</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
+          <td class="n">${rec.gen ? `<span class="good">+${fmt(r.machines * rec.gen)} MW</span>` : fmt(r.power) + " MW"}</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
       }
     }
     h += `</tbody></table></div>`;
@@ -195,7 +201,7 @@
     const el = $("rmain");
     let h = `<section class="card wide"><h3>Alternates worth hunting for this plan</h3>
       <p class="note">Tries each alternate you don't have (or don't allow) one at a time and shows how much it would save on this plan. Handy when picking hard drive rewards.</p>`;
-    if (settings.alts !== "mine" && !settings.banned.length) h += `<p class="note">You're planning with every alternate, so there's nothing to compare. Switch to <b>Only ones I have</b> on the left (and tick yours in My recipes).</p>`;
+    if (settings.alts !== "mine" && !settings.banned.length) h += `<p class="note">You're planning with every alternate, so there's nothing to compare. Switch to <b>Only ones I've unlocked</b> on the left (and tick yours in My recipes).</p>`;
     else h += `<button class="btn sm" id="worthGo">Check now</button> <span id="worthProg" class="muted"></span><div id="worthOut">${worth ? worthHtml(worth) : ""}</div>`;
     h += `</section>`;
     if (!rItem) h += `<div class="empty">Pick an item on the left to compare every recipe that makes it.</div>`;
@@ -210,16 +216,16 @@
       <button class="btn sm ghost" data-act="have" data-id="${esc(x.id)}">I have it</button></div>`).join("")}</div>`;
   }
   function researchHtml(item) {
-    const rate = 60;
+    const rate = item === "Power" ? 1000 : 60;          // power is compared for 1,000 MW, everything else for 60 a minute
     const list = P.research(item, planOpts({ rate, force: {}, off: new Set(settings.banned) }));
     const mine = new Set(settings.mine);
     const used = Object.keys(D.recipes).filter((id) => D.recipes[id].i.some(([it]) => it === item));
-    let h = `<section class="card wide"><div class="rhead"><h3 class="iorow">${AceIcons.item(item)}${esc(nameOf(item))}</h3><button class="btn sm" data-act="plan" data-item="${esc(item)}">Plan ${rate}/min of it</button></div>`;
+    let h = `<section class="card wide"><div class="rhead"><h3 class="iorow">${AceIcons.item(item)}${esc(nameOf(item))}</h3><button class="btn sm" data-act="plan" data-item="${esc(item)}" data-rate="${rate}">Plan ${rateTxt(item, rate)} of it</button></div>`;
     if (D.resources[item] != null) h += `<p class="note">A raw resource: mined from nodes${list.length ? ", or converted from other resources" : ""}.</p>`;
     if (!list.length) h += `<p class="note">No machine recipe makes it.</p>`;
     else {
-      h += `<p class="note">Each recipe is tried as the only way to make ${rate}${unit(item)}/min, with the best choice for everything under it (every alternate allowed). Green = best at that.</p>
-        <div class="tablewrap"><table class="tbl"><thead><tr><th>Recipe</th><th>One machine a minute</th><th class="n">Raw pts</th><th>Raw resources for ${rate}/min</th><th class="n">Power</th><th class="n">Machines</th><th></th></tr></thead><tbody>`;
+      h += `<p class="note">Each recipe is tried as the only way to make ${rateTxt(item, rate)}, with the best choice for everything under it (every alternate allowed). Green = best at that.</p>
+        <div class="tablewrap"><table class="tbl"><thead><tr><th>Recipe</th><th>One machine a minute</th><th class="n">Raw pts</th><th>Raw resources for ${rateTxt(item, rate)}</th><th class="n">Power</th><th class="n">Machines</th><th></th></tr></thead><tbody>`;
       for (const x of list) {
         const r = x.recipe, f = 60 / r.t, p = x.plan, ok = p.status === "optimal";
         const io = r.i.map(([it, n]) => `${fmt(n * f)} ${esc(nameOf(it))}`).join(" + ") + " → " + r.p.map(([it, n]) => `${fmt(n * f)} ${esc(nameOf(it))}`).join(" + ");
@@ -246,7 +252,7 @@
       return;
     }
     const act = b.dataset.act;
-    if (act === "plan") { plan.targets = [{ item: b.dataset.item, rate: 60 }]; plan.force = {}; plan.pos = {}; plan.mode = "rate"; drawSide(); switchTab("flow"); solve(); }
+    if (act === "plan") { plan.targets = [{ item: b.dataset.item, rate: +b.dataset.rate || 60 }]; plan.force = {}; plan.pos = {}; plan.mode = "rate"; drawSide(); switchTab("flow"); solve(); }
     else if (act === "goitem") { rItem = b.dataset.item; $("rq").value = ""; drawResearch(); $("rmain").scrollTop = 0; }
     else if (act === "have") { if (!settings.mine.includes(b.dataset.id)) settings.mine.push(b.dataset.id); saveSettings(); worth = worth && worth.filter((x) => x.id !== b.dataset.id); solve(); }
   });
@@ -268,7 +274,7 @@
       <span class="muted">${mine.size} of ${alts.length} alternates ticked</span>
       <button class="btn sm" data-act="allmine">Tick all</button><button class="btn sm ghost" data-act="nomine">Untick all</button>
       ${banned.size ? `<button class="btn sm ghost" data-act="unban">Allow every recipe again (${banned.size})</button>` : ""}</div>
-      <p class="note">Tick the alternates you've unlocked, then pick <b>Only ones I have</b> on the left. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
+      <p class="note">Tick the alternates you've unlocked, then pick <b>Only ones I've unlocked</b> on the left. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
     for (const it of Object.keys(groups).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
       const ids = groups[it].filter((id) => !q || D.recipes[id].n.toLowerCase().includes(q) || nameOf(it).toLowerCase().includes(q));
       if (!ids.length) continue;
@@ -305,8 +311,8 @@
   function itemRow(list, i, kind) {
     const t = list[i];
     return `<div class="irow" data-kind="${kind}" data-i="${i}">
-      <button class="ipick" data-pick title="Change item">${AceIcons.item(t.item)}<span>${esc(nameOf(t.item))}</span><i>▾</i></button>
-      <input class="irate" type="number" min="0" step="any" value="${t.rate}" aria-label="Per minute"><span class="per">${plan.mode === "max" && kind === "t" ? "share" : "/min"}</span>
+      <button class="ipick" data-pick title="${esc(nameOf(t.item))} (click to change)">${AceIcons.item(t.item)}<span>${esc(nameOf(t.item))}</span><i>▾</i></button>
+      <input class="irate" type="number" min="0" step="any" value="${t.rate}" aria-label="Per minute"><span class="per">${plan.mode === "max" && kind === "t" ? "share" : perMin(t.item)}</span>
       <button class="x" data-del aria-label="Remove">×</button>
       ${kind === "t" ? `<button class="waysbtn${t.open ? " on" : ""}" data-ways>${plan.force[t.item] ? "Using " + esc(D.recipes[plan.force[t.item]].n) : "Ways to make it"} <i>${t.open ? "▴" : "▾"}</i></button>
       ${t.open ? waysHtml(t) : ""}` : ""}</div>`;
@@ -331,16 +337,18 @@
     const resLine = (raw) => Object.entries(raw).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `<span class="wr">${AceIcons.item(k)}${fmt(v)}${unit(k)} ${esc(nameOf(k))}</span>`).join("");
     let h = `<div class="ways">`;
     if (!list.length) return h + `<p class="note">${esc(nameOf(t.item))} is a raw resource, so there's nothing to choose.</p></div>`;
-    h += `<div class="wh">Pick a recipe <span class="muted">for ${fmt(t.rate || 60)}${unit(t.item)}/min, compared on ${what}</span></div>
+    h += `<div class="wh">Pick a recipe <span class="muted">for ${rateTxt(t.item, t.rate || 60)}, compared on ${what}</span></div>
       <button class="way${!plan.force[t.item] ? " on" : ""}" data-pin=""><span class="rad"></span><span class="wn"><b>Best mix</b><span class="wbadge auto">automatic</span>
         <small>The planner picks, and may mix several recipes</small></span></button>`;
     for (const x of list) {
       const r = x.recipe, okp = x.plan.status === "optimal";
       const extra = okp && best > 0 ? x.plan[key] / best - 1 : 0;
-      const badge = !okp ? `<span class="wbadge no">can't use</span>` : extra < 0.005 ? `<span class="wbadge best">cheapest</span>`
+      const bestWord = goal === "power" ? "least power" : goal === "machines" ? "fewest machines" : "cheapest";
+      const badge = !okp ? `<span class="wbadge no">can't use</span>` : extra < 1e-9 ? `<span class="wbadge best">${bestWord}</span>`
+        : extra < 0.005 ? `<span class="wbadge best soft" title="Within half a percent of the best">about the same</span>`
         : `<span class="wbadge more">+${Math.round(extra * 100)}% ${goal === "power" ? "power" : goal === "machines" ? "machines" : "resources"}</span>`;
       let sub;
-      if (okp) sub = `<small>${fmt(x.plan.power)} MW · ${x.plan.buildings} machines</small><span class="wraw">${resLine(x.plan.raw)}</span>`;
+      if (okp) sub = `<small>${fmt(x.plan.power)} MW · ${fmt(x.plan.buildings)} machines</small><span class="wraw">${resLine(x.plan.raw)}</span>`;
       else if (x.locked) sub = `<small>An alternate you haven't unlocked (or turned off in My recipes)</small>`;
       else if (why[x.id] && why[x.id].length) sub = `<small class="whyoff">Needs ${why[x.id].map((k) => esc(nameOf(k))).join(" and ")}, which you turned off below</small>`;
       else sub = `<small>Can't be made with your current settings</small>`;
@@ -395,8 +403,10 @@
     const pop = $("ipop");
     pop.innerHTML = `<input class="ipq" placeholder="Search items" aria-label="Search items"><div class="ipl"></div>`;
     const q = pop.querySelector(".ipq"), list = pop.querySelector(".ipl");
+    // exact name first, then names starting with what was typed, then the rest (alphabetical inside each)
+    const rank = (k, s) => { const n = nameOf(k).toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : 2; };
     const show = () => { const s = q.value.trim().toLowerCase();
-      list.innerHTML = keys.filter((k) => !s || nameOf(k).toLowerCase().includes(s)).slice(0, 150)
+      list.innerHTML = keys.filter((k) => !s || nameOf(k).toLowerCase().includes(s)).sort((a, b) => (s ? rank(a, s) - rank(b, s) : 0)).slice(0, 150)
         .map((k) => `<button data-k="${esc(k)}"${k === t.item ? ' class="on"' : ""}>${AceIcons.item(k)}<span>${esc(nameOf(k))}</span></button>`).join("") || '<p class="note">No item matches.</p>'; };
     show(); q.oninput = show;
     q.onkeydown = (ev) => { if (ev.key === "Enter") { const f = list.querySelector("button"); if (f) f.click(); } if (ev.key === "Escape") closePicker(); };
@@ -511,11 +521,11 @@
 
   // ---------------- tabs ----------------
   function switchTab(t) {
-    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
     ["flow", "build", "research", "recipes"].forEach((k) => ($("v-" + k).hidden = k !== t));
     if (t === "flow") { drawFlow(); } else if (t === "build") drawBuild(); else if (t === "research") drawResearch(); else drawRecipes();
   }
-  $("tabs").onclick = (ev) => { const b = ev.target.closest("button"); if (b) switchTab(b.dataset.tab); };
+  $("tabs").onclick = (ev) => { const b = ev.target.closest("button[data-tab]"); if (b) switchTab(b.dataset.tab); };
   $("gfit").onclick = () => G.fit();   // the whole chart, however small
   $("gtidy").onclick = () => { plan.pos = {}; G.tidy(); put("ace-recipe-current", plan); };
   $("gin").onclick = () => G.zoomBy(1.25);
@@ -535,6 +545,7 @@
     $("boardview").hidden = m !== "board"; $("bestview").hidden = m !== "best";
     try { localStorage.setItem("ace-recipe-mode", m); } catch (e) {}
     if (m === "best") { if (plan) solve(); } else if (M) M.redraw();   // plan is null until data.json has loaded
+    window.scrollTo(0, 0);   // on phones the page scrolls; the new mode starts at its top (the board, not the summary)
   }
   $("modes").onclick = (ev) => { const b = ev.target.closest("button"); if (b) setMode(b.dataset.mode); };
   $("toBoard").onclick = () => {

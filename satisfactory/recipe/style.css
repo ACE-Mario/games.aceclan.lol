@@ -453,3 +453,100 @@ details.step[open] summary { margin-bottom: 8px; }
 .mn.zero:hover, .mn.zero.sel { opacity: 1; }
 .mw.idle { opacity: .25; }
 .mlab.idle { opacity: .45; }
+
+/* ---------------- board polish (second pass): toolbar, tiles, power, Somersloops, outputs ---------------- */
+/* toolbar: a compact bar at the top left instead of a strip across the whole board */
+.mbar { right: auto; max-width: calc(100% - 20px); gap: 1px; padding: 4px; box-shadow: 0 10px 28px rgba(0, 0, 0, .4); }
+.mbar button { padding: 6px 9px; }
+.mbar .madd { background: var(--gold); color: #1a1408; padding: 6px 12px; }
+.mbar .madd:hover { background: var(--gold); color: #1a1408; filter: brightness(1.1); }
+.msep2 { width: 1px; align-self: stretch; margin: 4px 6px; background: var(--line-strong); }
+.mempty b { color: var(--gold); }
+/* tiles: the title strip takes the building's colour, so a glance tells smelters from refineries */
+.mn.recipe .mh { background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 28%, transparent), color-mix(in srgb, var(--bc) 8%, transparent)); box-shadow: inset 3px 0 0 var(--bc); }
+.mn.out .mh { background: rgba(224, 179, 84, .22); }
+.mn.out { border-color: rgba(224, 179, 84, .55); }
+.mn.miner .mp em, .mn.sink .mp em, .mn.out .mp em { display: none; }
+.mn .msl { display: inline-flex; align-items: center; gap: 2px; font: 700 10.5px var(--body); color: #c9a6ff; }
+.mn .msl .ico, .sextra .ico { width: 14px; height: 14px; }
+/* power made by a plant: a bolt chip on the edge (not a belt handle) */
+.mp.pwr { cursor: help; }
+.mp.pwr .chip { background: rgba(255, 213, 74, .16); border-color: #ffd54a; }
+.mp.pwr em { color: #ffd54a; }
+/* belts carrying more than one belt or pipe can */
+.mw.over { stroke-width: 5; }
+.mlab.over { border-color: var(--red); background: rgba(70, 14, 20, .95); }
+.mlab.over small { color: #ff8a94; font: 800 10.5px var(--body); }
+/* preview tiles (Best recipes flow chart): the footer says how to build it */
+.mn .ml.ro { padding: 5px 8px; font: 600 11.5px var(--body); color: var(--text-2); text-align: center; background: rgba(0, 0, 0, .25); border-radius: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.mhost.preview [data-b=undo], .mhost.preview [data-b=redo], .mhost.preview [data-b=add], .mhost.preview .msep2 { display: none; }
+/* machine menu: clock quick picks, Somersloops, flow icons on other recipes */
+.mmenu { min-width: 260px; max-height: 460px; }
+.mseg { display: flex; gap: 3px; padding: 0 4px 4px; flex-wrap: wrap; }
+.mseg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px; font: 700 12px var(--body); background: var(--surface-2); border-radius: 8px; min-width: 44px; }
+.mseg button.on { background: var(--gold); color: #1a1408; }
+.mseg button .ico { width: 15px; height: 15px; }
+.mml.mrowin { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; }
+.mml.mrowin input { width: 78px; padding: 5px 8px; }
+.mml.mrowin small { flex-basis: 100%; display: flex; align-items: center; gap: 5px; color: var(--muted); font-weight: 500; }
+.mml.mrowin small .ico { width: 15px; height: 15px; }
+.mml small { color: var(--muted); font-weight: 500; }
+.msep { height: 1px; background: var(--line); margin: 4px 2px; }
+.mmenu .flow { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.mmenu .flow i { display: inline-flex; gap: 2px; font-style: normal; }
+.mmenu .flow .ico { width: 16px; height: 16px; }
+.mmenu button.row > div { display: flex; flex-direction: column; gap: 2px; }
+/* summary: power made / spare, shards and Somersloops */
+.skpi.good b { color: #5fd89e; }
+.skpi.bad b { color: #ff6b77; }
+.sextra { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+.sextra span { display: inline-flex; align-items: center; gap: 5px; }
+.summary h4 small { font: 600 11.5px var(--body); margin-left: 4px; }
+.summary .note.bad { color: #ff8a94; }
+/* Best recipes: small fixes from the run-through */
+.side .irow { grid-template-columns: minmax(0, 1fr) 76px auto 22px; }       /* room for 4-digit amounts like 2500 */
+.side .irow .irate { padding: 7px 6px; -moz-appearance: textfield; }
+.side .irow .irate::-webkit-inner-spin-button, .side .irow .irate::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.kpi.good { background: rgba(69, 197, 138, .14); color: #5fd89e; font-weight: 700; }
+.kpi.good b { color: #5fd89e; }
+.good { color: #5fd89e; font-weight: 700; }
+.wbadge.best.soft { background: rgba(69, 197, 138, .1); color: #8fdcb5; }
+/* "Put this plan on the board" sits at the end of the tab row (saves a whole row for the flow chart) */
+.tabs { align-items: flex-end; }
+.tabs .toboard { margin: 0 0 6px auto; align-self: center; border-radius: 10px; border: 1px solid rgba(224, 179, 84, .5); background: rgba(224, 179, 84, .12); color: var(--gold); padding: 6px 12px; }
+.tabs .toboard:hover { background: rgba(224, 179, 84, .2); }
+.mmenu { max-height: min(560px, calc(100vh - 220px)); }
+
+/* ---- tile count line: long building names ("Coal-Powered Generator") wrap under the number instead of running
+   into the port amounts beside them ---- */
+.mn.recipe .mc { left: 88px; right: 88px; }
+.mn.recipe .mv { flex-wrap: wrap; justify-content: center; text-align: center; white-space: normal; row-gap: 1px; max-width: 100%; }
+.mn.recipe .mv small { line-height: 1.15; }
+
+/* ---- phones ---- */
+.board { -webkit-touch-callout: none; }   /* a long press opens our menu, not the browser's */
+@media (max-width: 560px) {
+  /* the header stays one line: smaller brand, tighter links */
+  .top { gap: 10px; padding: 8px 12px; }
+  .brand { flex: none; }
+  .eyebrow { font-size: 9.5px; letter-spacing: .1em; white-space: nowrap; }
+  .title { font-size: 18px; white-space: nowrap; }
+  .topnav a { padding: 6px 8px; font-size: 12.5px; white-space: nowrap; }
+  .modes { padding: 6px 10px; }
+  .modes button { padding: 7px 14px; font-size: 13.5px; }
+  /* the board's toolbar is one row you can slide sideways instead of two rows covering the board */
+  .mbar { left: 8px; right: 8px; max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .mbar::-webkit-scrollbar { display: none; }
+  .mbar > * { flex: none; }
+  /* Best recipes tabs: "Put this plan on the board" gets its own full-width row above the tabs */
+  .tabs { flex-wrap: wrap; padding: 8px 10px 0; gap: 0; }
+  .tabs button { padding: 8px 9px; font-size: 13px; }
+  .tabs .lg { display: none; }
+  .tabs .toboard { order: -1; flex: 1 0 100%; margin: 0 0 6px; text-align: center; }
+}
+/* the empty board's hint matches the device: mouse words on computers, finger words on phones and tablets */
+.mempty .touch { display: none; }
+@media (pointer: coarse) { .mempty .touch { display: inline; } .mempty .mouse { display: none; } }
+.mempty { max-width: calc(100% - 60px); text-align: center; line-height: 1.5; }
+.mn.lname .mbld .ico { width: 34px; height: 34px; }
+.mn.lname .mc { gap: 1px; }

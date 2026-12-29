@@ -98,8 +98,19 @@
     box: (c, d, l) => `<path d="M16 4 L28 10 L28 22 L16 28 L4 22 L4 10 Z" fill="${c}" stroke="${d}" stroke-width="1.5"/><path d="M4 10 L16 16 L28 10 M16 16 V28" stroke="${d}" stroke-width="1.5" fill="none"/><path d="M9 10 L16 6.5" stroke="${l}" stroke-width="1.5"/>`,
   };
 
+  // things that aren't parts: power (the made-up item power plants make) and the two upgrade items the board counts
+  const SPECIAL = {
+    Power: `<path d="M18 2 L7 18 H15 L12 30 L25 12 H17 L20 2 Z" fill="#ffd54a" stroke="#a07a10" stroke-width="1.5" stroke-linejoin="round"/><path d="M17 5 L10 16" stroke="#fff5c4" stroke-width="1.5" opacity=".8"/>`,
+    // a Power Shard: a glowing blue crystal (our own drawing)
+    shard: `<path d="M16 2 L24 12 L16 30 L8 12 Z" fill="#5ab8ff" stroke="#1d5f99" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 12 H24 M16 2 V30" stroke="#1d5f99" stroke-width="1" opacity=".7"/><path d="M14 6 L11 11" stroke="#e3f4ff" stroke-width="1.6"/>`,
+    // a Somersloop: a purple coiled shell (our own drawing)
+    sloop: `<circle cx="16" cy="16" r="12" fill="#8d4dff" stroke="#3e1a80" stroke-width="1.5"/><path d="M16 16 m-2 0 a2 2 0 1 1 4 0 a4 4 0 1 1 -8 0 a6 6 0 1 1 12 0 a8 8 0 1 1 -16 0" fill="none" stroke="#e5d4ff" stroke-width="1.6" stroke-linecap="round"/>`,
+  };
+  const special = (k) => `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true">${SPECIAL[k]}</svg>`;
+
   // our drawn icon for an item
   function itemSvg(id) {
+    if (SPECIAL[id]) return special(id);
     const name = nameOf(id);
     const c = id == null ? "#8b8b97" : pick(MATERIALS, name, "#a99ad6");
     const shape = id == null ? "box" : isFluid(id) ? "drop" : pick(SHAPES, name, "box");
@@ -128,6 +139,13 @@
     Merger: ["#4ea8ff", `<rect x="8" y="8" width="16" height="16" rx="2"/><path d="M2 16 H8 M24 16 H30 M16 2 V8 M16 24 V30" class="acc"/><path d="M12 16 H20"/>`],
     Prio: ["#e0b354", `<rect x="8" y="8" width="16" height="16" rx="2"/><path d="M2 16 H8 M24 16 H30 M16 24 V30" /><path d="M16 2 V8" class="acc"/><path d="M13 14 L16 11 L19 14"/>`],
     Input: ["#45c58a", `<rect x="5" y="9" width="18" height="16" rx="2"/><path d="M23 17 H30 M26 13 L30 17 L26 21" class="acc"/>`],
+    // where things leave the build: a storage box with an arrow going in
+    Output: ["#e0b354", `<rect x="9" y="9" width="20" height="17" rx="2"/><path d="M9 15 H29"/><path d="M2 20 H11 M7 16 L11 20 L7 24" class="acc"/>`],
+    // power plants: a body, a chimney or tank, and a bolt for the power
+    GeneratorCoal: ["#9aa0ad", `<rect x="3" y="13" width="20" height="14" rx="2"/><path d="M23 27 V8 H28 V27"/><path d="M14 15 L10 21 H14 L12 26" class="acc"/>`],
+    GeneratorFuel: ["#f26b3a", `<rect x="3" y="12" width="26" height="15" rx="2"/><ellipse cx="10" cy="8" rx="5" ry="3"/><path d="M19 14 L15 20 H19 L17 25" class="acc"/>`],
+    GeneratorBiomass_Automated: ["#6dbd5a", `<path d="M6 27 V12 L16 5 L26 12 V27 Z"/><path d="M16 12 L12 19 H16 L14 24" class="acc"/>`],
+    GeneratorNuclear: ["#7be05a", `<path d="M5 27 C8 20 8 11 5 5 H27 C24 11 24 20 27 27 Z"/><circle cx="16" cy="17" r="3.5" class="acc"/>`],
   };
   function buildingSvg(key) {
     const [c, body] = BUILD[key] || ["#8b8b97", `<rect x="5" y="8" width="22" height="19" rx="2"/>`];
@@ -141,12 +159,13 @@
   const local = (file) => base + "icons/" + file + ".png";
 
   function item(id) {
+    if (SPECIAL[id]) return special(id);
     if (id == null || !data || !data.items[id]) return itemSvg(id);
     if (!real && WIKI_ITEM[id] === null) return itemSvg(id);
     return img(real ? local(id) : wikiUrl(WIKI_ITEM[id] || data.items[id][0]), "i", id);
   }
   function building(key) {
-    if (key === "Input") return buildingSvg(key);
+    if (key === "Input" || key === "Output") return buildingSvg(key);     // board-only pieces: always our drawings
     if (real) return img(local(REAL_BUILD[key] || "b_" + key), "b", key);
     return WIKI_BUILD[key] ? img(wikiUrl(WIKI_BUILD[key]), "b", key) : buildingSvg(key);
   }
@@ -174,7 +193,9 @@
   // names the wiki files differently: { items: {id: "File.png"}, buildings: {key: "File.png"} }
   function wikiNames(map) { Object.assign(WIKI_ITEM, (map && map.items) || {}); Object.assign(WIKI_BUILD, (map && map.buildings) || {}); }
 
-  const api = { init, wikiNames, item, building, itemSvg, buildingSvg, get real() { return real; } };
+  // a building's accent colour (tiles tint their title strip with it)
+  const buildingColor = (key) => (BUILD[key] || ["#8b8b97"])[0];
+  const api = { init, wikiNames, item, building, itemSvg, buildingSvg, buildingColor, shard: () => special("shard"), sloop: () => special("sloop"), get real() { return real; } };
   root.AceIcons = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

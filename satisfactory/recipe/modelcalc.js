@@ -5,10 +5,12 @@
 //     type "recipe"  a machine running one recipe          value = machines (at 100 % clock)
 //          "miner"   a raw resource coming in               value = parts a minute
 //          "sink"    AWESOME Sink, eats anything            value = parts a minute
+//          "out"     Output: leaves the build (storage, a train, another line), value = parts a minute
 //          "split"   splitter/merger for one item           value = parts a minute through it
 //          "prio"    priority splitter/merger, 2 in 2 out   value = parts a minute; port 0 (top) is served first
 //   edges: [{ id, from: nodeId, fp: output port index, to: nodeId, tp: input port index }]
 //   limit: text the person typed ("2", "1.5", "6/5", "1 1/5"); empty = no limit
+//   sloops: Somersloops in a machine (0 up to its slots, see SLOOPS); each one adds the same share of extra output
 //
 // How the flow works (same rules as the game):
 //   * every belt carries what flows through it; a connected port's belts must carry exactly what the machine
@@ -60,17 +62,38 @@
     return (neg ? "-" : "") + s;
   }
 
+  // Somersloop slots per machine (production amplification, game 1.0). A full machine makes twice as much from the
+  // same inputs and uses 4 times the power: output x (1 + filled / slots), power x (1 + filled / slots)^2.
+  // Packagers, miners, extractors and power plants can't take Somersloops.
+  const SLOOPS = { SmelterMk1: 1, ConstructorMk1: 1, AssemblerMk1: 2, FoundryMk1: 2, OilRefinery: 2, Converter: 2,
+    ManufacturerMk1: 4, Blender: 4, HadronCollider: 4, QuantumEncoder: 4 };
+  // how much a node's output is multiplied by its Somersloops (1 = none)
+  function boost(node, data) {
+    if (node.type !== "recipe" || !node.sloops) return 1;
+    const r = data.recipes[node.recipe], slots = r ? SLOOPS[r.b] || 0 : 0;
+    return slots ? 1 + Math.min(slots, node.sloops) / slots : 1;
+  }
+  // a machine's power at a clock speed (1 = 100 %) with its Somersloops, in MW per machine:
+  // the game's curve is clock^1.321929, and amplification multiplies power by (1 + filled / slots)^2
+  function machinePower(node, data, clock) {
+    const r = data.recipes[node.recipe]; if (!r) return 0;
+    const b = data.buildings[r.b] || [r.b, 0], base = r.mw != null ? r.mw : b[1];
+    return base * Math.pow(clock, 1.321929) * Math.pow(boost(node, data), 2);
+  }
+  // Power Shards a machine needs for a clock speed: one per 50 % above 100 % (three at most, for 250 %)
+  const shards = (clockPct) => Math.max(0, Math.min(3, Math.ceil((clockPct - 100 - 1e-6) / 50)));
+
   // the ports a node has, and how many parts a minute flow through each port per unit of the node's value
   function ports(node, data) {
     if (node.type === "recipe") {
       const r = data.recipes[node.recipe];
       if (!r) return { ins: [], outs: [] };
-      const f = 60 / r.t;
-      return { ins: r.i.map(([item, n]) => ({ item, k: n * f })), outs: r.p.map(([item, n]) => ({ item, k: n * f })) };
+      const f = 60 / r.t, more = boost(node, data);
+      return { ins: r.i.map(([item, n]) => ({ item, k: n * f })), outs: r.p.map(([item, n]) => ({ item, k: n * f * more })) };
     }
     const it = node.item || null;
     if (node.type === "miner") return { ins: [], outs: [{ item: it, k: 1 }] };
-    if (node.type === "sink") return { ins: [{ item: it, k: 1 }], outs: [] };
+    if (node.type === "sink" || node.type === "out") return { ins: [{ item: it, k: 1 }], outs: [] };
     if (node.type === "split") return { ins: [{ item: it, k: 1 }], outs: [{ item: it, k: 1 }] };
     if (node.type === "prio") return { ins: [{ item: it, k: 1, group: true }, { item: it, k: 1, group: true }], outs: [{ item: it, k: 1, group: true }, { item: it, k: 1, group: true }] };
     return { ins: [], outs: [] };
@@ -184,7 +207,7 @@
   // the solver loosens each row by ~1e-7 to avoid going round in circles; round that dust away
   const clean = (v) => (Math.abs(v) < 1e-4 ? 0 : Math.round(v * 1e4) / 1e4);
 
-  const api = { calc, ports, parseAmount, fraction };
+  const api = { calc, ports, parseAmount, fraction, boost, machinePower, shards, SLOOPS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AceModelCalc = api;
 })(typeof self !== "undefined" ? self : this);
