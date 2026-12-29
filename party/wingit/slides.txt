@@ -90,7 +90,7 @@ How to Raise a Child Using Only Bunnings Catalogues
 Becoming a Morning Person in Just 45 Snoozes
 Why I Was Banned From the Local Trivia Night
 The Untold Story of the Office Printer
-Rebranding the Common Pigeon
+Why Pigeons Deserve a Pay Rise
 A Complete History of Me Being Right
 Why {player} Owes the Whole Street an Apology
 What I Learned From Running a Lemonade Stand at a Funeral
@@ -105,6 +105,31 @@ The Case Against Fitted Sheets
 Why My Fantasy Footy Team Is a Cry for Help
 Leadership Lessons From a Shopping Trolley With One Bad Wheel
 How {player} Became a Local Legend at the Tip
+The Day {player} Tried to Return a Sandwich
+Why Every Meeting Should Be Held in a Spa
+How I Lost the Family Group Chat
+My Ten-Year Plan (Updated Hourly)
+The Secret Life of Shopping Trolleys
+A Field Guide to People Who Clap When the Plane Lands
+Why I'm Suing the Weather
+Running a Small Business Out of a Wheelie Bin
+How to Become Famous on a Street of Four Houses
+What the Ibis Knows About Capitalism
+The Ethics of Eating the Last Tim Tam
+{player}'s Guide to Being Fashionably Late
+Why My Plants Keep Leaving Me
+How to Quit a Job You Never Actually Had
+The Great Air Fryer Rebellion
+How to Survive a Week Without Wi-Fi
+Our Bold New Vision for the Footy Club
+Reasons I Was Not Allowed Back at the Zoo
+The Future of Thongs (the Footwear)
+Turning a Parking Fine Into a Lifestyle
+How I Met My Arch-Nemesis at a Barbecue
+The Hidden Economics of Kids' Birthday Parties
+Why the Ice Cream Truck Stopped Coming to Our Street
+Becoming a Morning Person in 400 Easy Steps
+{player} and the Case of the Missing Remote
 
 [line]
 Step 1: Deny everything
@@ -206,6 +231,31 @@ That's a lot of ducks
 Peer reviewed by my dog
 I can explain
 Don't tell Mum
+This is the important bit
+I was told there'd be snacks
+Don't look at the graph
+I regret nothing
+This is legally binding
+Please write this down
+Ask your doctor
+That's when the police arrived
+It was a Tuesday, obviously
+I'd do it all again
+Two words: never again
+My mum was right
+You had to be there
+Pause for applause
+Everything is fine
+It's simple maths
+And that's my final offer
+This slide is a secret
+Imagine the smell
+Not my finest hour
+The plan was perfect
+Please stop laughing
+Here's where you come in
+Cue dramatic music
+Science can't explain it
 
 [chart]
 Things I'd save in a house fire | Laptop 20 | The dog 25 | This slideshow 55
@@ -254,6 +304,21 @@ How the barbecue went | Snags cooked 20 | Snags burnt 70 | Snags dropped 40
 Customer satisfaction | Happy 12 | Confused 40 | Still on hold 85
 pie:Time at family Christmas | Eating 50 | Arguing 30 | Hiding in the car 20
 Money spent on hobbies | Bought 90 | Actually used 6
+Things I said I'd do this year | Done 4 | Started 11 | Forgot 85
+pie:How I spend a meeting | Nodding 40 | Thinking about lunch 45 | Listening 15
+My mood over the weekend | Saturday 90 | Sunday 60 | Sunday night 4
+Who ate the last Tim Tam | Me 2 | Also me 98
+pie:Why I'm late | Traffic 10 | Snooze button 70 | A really good dog 20
+Confidence vs knowledge | Confidence 97 | Knowledge 8
+Phone battery through the day | 7 a.m. 100 | Noon 45 | 3 p.m. 2
+pie:Contents of my fridge | Sauces 60 | Mystery container 30 | Food 10
+Times I've been right | In my head 95 | Out loud 5
+How the barbecue went | Snags 80 | Salad 10 | Fire brigade 40
+pie:My browser tabs | Work 5 | Recipes I'll never cook 35 | Shopping 60
+Volume of my nan's TV | Normal 20 | Hers 100
+Plans vs reality | Gym 60 | Couch 95
+pie:What the group chat talks about | Plans 15 | Memes 55 | Who's driving 30
+Sleep last night | Needed 8 | Got 3 | Dreamt about work 6
 
 [blank]
 Why I Will Never Again ___
@@ -298,6 +363,20 @@ A Very Serious Investigation Into ___
 How to Get Rich Quick With ___
 The Day ___ Saved My Life
 Why I Married ___
+Inside the Mind of ___
+Everything I Know About ___ (It's Not Much)
+Why ___ Should Be an Olympic Sport
+My Brief Career in ___
+How to Talk to Your Kids About ___
+A Love Letter to ___
+Why Nobody Is Allowed to Mention ___ at Christmas
+Rebranding ___ for a New Generation
+The Day ___ Changed Forever
+Living Off the Grid With ___
+What Scientists Won't Tell You About ___
+The Ultimate Ranking of ___
+How I Survived ___
+Our Company's Bold Move Into ___
 
 [fill]
 Seagulls
@@ -360,6 +439,19 @@ Meat Raffles
 Party Pies
 Possums
 Traffic Cones
+Kmart
+The Neighbour's Cat
+Lawn Mowers
+Group Projects
+Socks With Sandals
+Reply All
+Cold Chips
+The Footy Tipping Comp
+My Ex's Mum
+Parallel Parking
+Smoke Alarms at 3 a.m.
+Gym Memberships
+Leftover Pavlova
 
 [close]
 In conclusion: never again.
@@ -397,6 +489,20 @@ And remember: it's only illegal if you get caught.
 Please return your free pens.
 Applause is mandatory. Thank you.
 I've been {player}. Wait, no I haven't.
+And that's why I'm not allowed near the shed.
+Thank you, goodnight, don't follow me.
+Questions? Please direct them to {player}.
+Remember to tip your assistant.
+I'll be signing copies in the car park.
+That's all the time I have. And all the facts.
+If you remember one thing, make it slide three.
+This presentation will self-destruct.
+Like, subscribe, and never speak of this.
+And I'd do it all again tomorrow.
+The real treasure was the slides we made along the way.
+Please exit through the gift shop.
+Applause is mandatory.
+That's the talk. I need a lie down.
 
 [comment]
 I've never felt so informed and so confused at once.
@@ -429,6 +535,21 @@ I laughed, I cried, I checked my phone once.
 Five stars, no notes. Okay, some notes.
 The assistant was clearly trying to sabotage. Respect.
 Strongest finish I've seen all night.
+I'm telling everyone about this.
+The photos really carried it.
+I've never been so convinced of something so wrong.
+Strong start, stronger confusion.
+Slide five deserves its own talk.
+My notes just say "WOW" and "why".
+That chart was a cry for help.
+I came for the facts, stayed for the vibes.
+Honestly? Life-changing. Probably.
+Please never present again. Kidding. Unless?
+The confidence carried the whole thing.
+I'll be thinking about the ending for weeks.
+Would attend again, with a helmet.
+More of that, less of whatever that was.
+Someone get this person a TED talk.
 
 [award]
 Best Hand Gestures
@@ -461,6 +582,17 @@ Best Supporting Assistant
 Most Believable Nonsense
 Biggest Comeback
 The Unexpected Expert Prize
+Smoothest Change of Subject
+Best Story That Wasn't True
+Most Dramatic Pause
+Biggest Commitment to a Bad Idea
+Best Impression of an Expert
+Most Questions Raised
+Best Use of a Random Photo
+Best Ending Nobody Saw Coming
+Most Heartfelt Lie
+Best Pointing at the Screen
+Fastest Talker Under Pressure
 
 [quote]
 Never trust a man who owns two leaf blowers. | My nan, 1987
@@ -493,6 +625,21 @@ Do or do not. There is no try. Except in rugby. | A footy coach
 To be or not to be. Honestly, I'll decide after lunch. | Shakespeare's lesser-known draft
 Laughter is the best medicine, unless you've broken a rib. | My GP
 The customer is always right, about some things. | A tired shop assistant
+Just because you can doesn't mean you should. But you should. | My uncle, at Christmas
+Every day is a school day, except Saturday. | A substitute teacher
+Never trust a quiet magpie. | The Bureau of Meteorology, probably
+I didn't come here to make friends. I came for the snacks. | {player}, at a work party
+Fortune favours the bold, and the slightly lost. | An explorer who didn't come back
+Everything tastes better at 2 a.m. | A servo attendant
+The best time to plant a tree was 20 years ago. The second best is never. | A tired gardener
+You can't be late if you never said a time. | {player}, every weekend
+Life is short. Eat the pavlova first. | Grandma, 1994
+If it's on fire, it's probably done. | Every dad at a barbecue
+Keep your friends close and your chips closer. | A seagull
+Behind every great idea is a terrible one that went first. | An inventor's notebook
+Work smarter, not harder, then have a nap. | A cat
+Nobody's perfect, but I'm close. | {player}'s mirror
+The truth is out there. So is my car. | A man who forgot where he parked
 
 [twist]
 This whole talk was a cooking show.
@@ -517,3 +664,13 @@ We're live on national TV.
 The audience is now my jury.
 This whole talk is an apology to {player}.
 I'm actually a very small dog in a big coat.
+It turns out this was a wedding speech.
+Everything I said was about my dog.
+I'm actually your new manager, and this is your first day.
+This was a eulogy, and the deceased is in the room.
+We're on a cooking show, and the dish is due in two minutes.
+This is now a sales pitch. Please buy something.
+I've been reading this off a cereal box.
+We have been underwater this entire time.
+This was a motivational talk for seagulls.
+The audience is on trial, and I'm the judge.

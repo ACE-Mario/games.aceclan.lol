@@ -11,9 +11,14 @@ Every talk has the same 8 slides (DECK): the intro (the title), then text, photo
 and a closing slide. A text slot offers a line and a second line, a chart or a quote; a photo slot two photos, the
 closing slot two closing lines. Two room options change the deck: "Long talks" (DECK_LONG, 12 slides) and
 "Plot twist", which turns the text slot nearest the middle into a twist slide that changes what the talk is about. There's no clock on a talk: it ends when the presenter moves on from the closing slide.
+A third option, "mode", is Free play (the genre's own free play mode): no points and no awards, and talks have no set
+length (text and photo take turns until the presenter presses Wrap up, then the closing slide comes).
+The review shows the crowd meter's average for every slide and the crowd's favourite one; the end screen adds
+highlights worked out from the game (crowd favourite, best behind the scenes, best title writer, biggest fan...).
 
     ready   a few seconds before the game
-    prep    everyone fills the blank in three talk-title templates ("Why I Will Never Again ___")
+    prep    everyone fills the blank in three talk-title templates ("Why I Will Never Again ___"); each template
+            can be swapped for another once (SWAPS)
     pick    the presenter picks one of three titles; the assistant lines up the first text slide
     talk    the presenter clicks through the 8 slides, the assistant picks each next one, the audience taps
             thumbs up / down into the crowd meter
@@ -67,6 +72,15 @@ MAX_COMMENT = 90
 AWARD_SECONDS = 75
 MAX_AWARD = 40
 AWARD_POINTS = 250            # each award you're given
+SWAPS = 1                     # prep: each title template can be swapped for another this many times
+COMMENT_SUGGEST = 3           # comment time: stock comments offered as one-tap chips
+# Free play (room option "mode": "free", the genre's own free play mode): no points and no awards, and a talk
+# has no set length. After the intro, text and photo slots take turns for as long as the presenter likes; they
+# press Wrap up (from FREE_MIN_WRAP slides on) and the assistant's next pick is the closing slide. FREE_MAX_SLIDES
+# is a safety stop: the closing slide comes up by itself after that many.
+FREE_MIN_WRAP = 3
+FREE_MAX_SLIDES = 40
+FREE_TWIST_AT = 5             # free play with Plot twist on: the 3rd text slot (slide 6) is the twist
 
 
 @by_mtime(SLIDES_TXT)
@@ -166,6 +180,8 @@ class WingingIt(SeatedGame):
         "talks": [("1", "Everyone presents once"), ("2", "Everyone presents twice")],
         "length": [("8", "8 slides a talk"), ("12", "Long talks: 12 slides")],
         "twist": [("off", "No plot twist"), ("on", "Plot twist halfway through every talk")],
+        "mode": [("scored", "Scored: crowd meter, points and awards"),
+                 ("free", "Free play: no points, talk for as long as you like")],
     }
 
     # ---- Game flow -------------------------------------------------------------------------
@@ -187,6 +203,8 @@ class WingingIt(SeatedGame):
             "titles": [],                     # players' filled-in titles: {"text", "by", "used"}
             "entries": {}, "queue": [], "ti": -1, "talk": None, "talks": [], "bot_due": {}, "vote_at": {},
             "awards": {}, "given": [],
+            "thumbs": {},                     # pid -> [ups, downs] they tapped all game (the end-of-game highlights)
+            "highlights": [],
             # the slide kinds every talk in this game goes through (room options: length, twist)
             "plan": make_plan(s["options"].get("length"), s["options"].get("twist")),
         })
@@ -222,6 +240,10 @@ class WingingIt(SeatedGame):
             text = text.replace("{player}", self._name(room, random.choice(names)), 1)
         return text
 
+    def _free(self, s):
+        """Free play (room option): no points, no awards, open-ended talks."""
+        return s["options"].get("mode") == "free"
+
     def _plan(self, s):
         """This game's slide plan (games started before the option existed fall back to the standard 8)."""
         return s.get("plan") or list(DECK)
@@ -241,7 +263,7 @@ class WingingIt(SeatedGame):
             b = self._stock(s, "blank")
             if b not in blanks or len(s["stock"]["blank"]) < BLANKS:
                 blanks.append(b)
-        return {"blanks": blanks, "fills": [""] * BLANKS, "safe": False}
+        return {"blanks": blanks, "fills": [""] * BLANKS, "safe": False, "swaps": [0] * BLANKS}
 
     def _start_prep(self, room, s, now):
         s["entries"] = {pid: self._entry(s) for pid in self._here(room, s)}
@@ -309,7 +331,7 @@ class WingingIt(SeatedGame):
                     x["used"] = False
         # The writer's points are only given when the talk starts (_start_talk sets up the deck), so only take them
         # back if that happened; a title picked a moment before the presenter left never paid out.
-        if t["deck"] and t["title"] and t["title"].get("by") and t["title"]["by"] != t["presenter"]:
+        if t["deck"] and t["title"] and t["title"].get("by") and t["title"]["by"] != t["presenter"] and not self._free(s):
             self._add(s, t["title"]["by"], -WRITER_POINTS)   # the writer's points were for a talk that didn't happen
         self._next_talk(room, s, now)
 
@@ -343,8 +365,18 @@ class WingingIt(SeatedGame):
 
     # ---- Slides ----------------------------------------------------------------------------
     def _slot(self, s):
-        """The kind of the next slide to go up (plan order), or None after the closing slide."""
-        n = len(s["talk"]["deck"])
+        """The kind of the next slide to go up (plan order), or None after the closing slide.
+        Free play has no plan: text and photo take turns until the presenter wraps up (or FREE_MAX_SLIDES)."""
+        t = s["talk"]
+        n = len(t["deck"])
+        if self._free(s):
+            if n and t["deck"][-1]["k"] == "close":
+                return None
+            if t.get("wrap") or n >= FREE_MAX_SLIDES - 1:
+                return "close"
+            if str(s["options"].get("twist")) == "on" and n == FREE_TWIST_AT:
+                return "twist"
+            return "line" if n % 2 == 1 else "photo"
         plan = self._plan(s)
         return plan[n] if n < len(plan) else None
 
@@ -402,7 +434,7 @@ class WingingIt(SeatedGame):
         t = s["talk"]
         if not t["title"]:
             t["title"] = random.choice(t["choices"])
-        if t["title"].get("by") and t["title"]["by"] != t["presenter"]:
+        if t["title"].get("by") and t["title"]["by"] != t["presenter"] and not self._free(s):
             self._add(s, t["title"]["by"], WRITER_POINTS)
         for c in t["choices"]:                # the titles that weren't picked can turn up for someone else
             if c is not t["title"] and c.get("by"):
@@ -448,6 +480,8 @@ class WingingIt(SeatedGame):
         cap = 2.0 if stretch else max(1.0, t["lean"].get(pid, 0.0))   # past 1 only while the whole crowd is
         t["lean"][pid] = max(-1.0, min(cap, v))
         t["ups" if up else "downs"] += 1
+        mine = s.setdefault("thumbs", {}).setdefault(pid, [0, 0])   # for "Biggest fan" / "Toughest crowd"
+        mine[0 if up else 1] += 1
         return self._settle(room, s, now)
 
     # ---- Scoring ---------------------------------------------------------------------------
@@ -461,12 +495,24 @@ class WingingIt(SeatedGame):
         t["offer"] = []
         g = t["graph"] or [t["meter"]]
         avg = round(sum(g) / len(g), 1)
-        p_pts = round(avg * TALK_POINTS)
+        free = self._free(s)
+        p_pts = 0 if free else round(avg * TALK_POINTS)
         a_pts = round(p_pts * ASSIST_SHARE)
         self._add(s, t["presenter"], p_pts)
         self._add(s, t["assistant"], a_pts)
+        per = self._per_slide(t)
+        # the intro is left out: the meter always starts at 50 there, so it would be the "tough crowd" every time
+        rated = [i for i, v in enumerate(per) if v is not None and i > 0]
+        best = max(rated, key=lambda i: per[i]) if len(rated) >= 3 else None
+        worst = min(rated, key=lambda i: per[i]) if len(rated) >= 3 else None
+        by = t["title"].get("by")
         t["res"] = {"meter": avg, "peak": max(g), "ups": t["ups"], "downs": t["downs"],
-                    "presenterPts": p_pts, "assistantPts": a_pts, "seconds": round(now - t["start"]) if t["start"] else 0}
+                    "presenterPts": p_pts, "assistantPts": a_pts, "seconds": round(now - t["start"]) if t["start"] else 0,
+                    # the crowd meter's average while each slide was up, and which slide did best / worst
+                    "slides": per, "best": best, "worst": worst if worst != best else None,
+                    # who finished this title in prep (None = a stock title), and what they got for it
+                    "by": by if by and by != t["presenter"] else None,
+                    "writerPts": WRITER_POINTS if by and by != t["presenter"] and not free else 0}
         s["talks"].append({"presenter": t["presenter"], "assistant": t["assistant"], "title": t["title"]["text"],
                            "deck": list(t["deck"]), "graph": list(t["graph"]), "marks": list(t["marks"]),
                            "ti": s["ti"], **t["res"]})
@@ -477,6 +523,18 @@ class WingingIt(SeatedGame):
         else:
             self._to_review(room, s, now)
 
+    @staticmethod
+    def _per_slide(t):
+        """The crowd meter's average while each slide was up (None for a slide gone before a sample was taken).
+        marks[i] is where slide i starts in the graph (one sample a second)."""
+        g, marks, out = t["graph"], t["marks"], []
+        for i in range(len(t["deck"])):
+            a = marks[i] if i < len(marks) else len(g)
+            b = marks[i + 1] if i + 1 < len(marks) else len(g)
+            seg = g[a:b]
+            out.append(round(sum(seg) / len(seg), 1) if seg else None)
+        return out
+
     def _to_review(self, room, s, now):
         t = s["talk"]
         s["talks"][-1]["comments"] = [{"by": p, "text": c} for p, c in t["comments"].items() if c]
@@ -485,6 +543,9 @@ class WingingIt(SeatedGame):
 
     # ---- Awards ----------------------------------------------------------------------------
     def _start_awards(self, room, s, now):
+        if self._free(s):                     # free play: no awards, straight to the talks list
+            self._end(room, s)
+            return
         here = self._here(room, s)
         presenters = {x["presenter"] for x in s["talks"]}
         s["awards"] = {pid: {"name": "", "to": None} for pid in here if presenters - {pid}}
@@ -516,8 +577,60 @@ class WingingIt(SeatedGame):
             s["given"].append({"from": pid, "to": to, "name": name})
         self._end(room, s)
 
+    def _highlights(self, s):
+        """End-of-game highlights from what actually happened (the meter, the thumbs, who wrote which title).
+        Each is {"label", "who", "detail"}; one only shows when there's something real behind it."""
+        talks, out = s["talks"], []
+        if not talks:
+            return out
+        best = max(talks, key=lambda x: x["meter"])
+        out.append({"label": "Crowd favourite", "who": best["presenter"],
+                    "detail": f"“{best['title']}” averaged {round(best['meter'])}"})
+        peak = max(talks, key=lambda x: x["peak"])
+        if peak is not best and peak["peak"] > best["meter"] + 5:
+            out.append({"label": "Highest peak", "who": peak["presenter"],
+                        "detail": f"the meter hit {round(peak['peak'])} during “{peak['title']}”"})
+        runs = {}
+        for x in talks:
+            runs.setdefault(x["assistant"], []).append(x["meter"])
+        if len(runs) > 1:
+            a = max(runs, key=lambda p: sum(runs[p]) / len(runs[p]))
+            n = len(runs[a])
+            out.append({"label": "Best behind the scenes", "who": a,
+                        "detail": f"the talk{'s' if n > 1 else ''} they ran slides for averaged {round(sum(runs[a]) / n)}"})
+        wrote = {}
+        for x in talks:
+            if x.get("by"):
+                wrote.setdefault(x["by"], []).append(x["meter"])
+        if wrote:
+            w = max(wrote, key=lambda p: (sum(wrote[p]) / len(wrote[p]), len(wrote[p])))
+            n = len(wrote[w])
+            mine = [x for x in talks if x.get("by") == w]
+            out.append({"label": "Best title writer", "who": w,
+                        "detail": f"{n} of their titles got picked, averaging {round(sum(wrote[w]) / n)}" if n > 1
+                        else f"wrote “{mine[0]['title']}”, which averaged {round(wrote[w][0])}"})
+        thumbs = s.get("thumbs") or {}
+        fan = max(thumbs, key=lambda p: thumbs[p][0], default=None)
+        if fan and thumbs[fan][0] >= 10:
+            out.append({"label": "Biggest fan", "who": fan, "detail": f"{thumbs[fan][0]} thumbs up"})
+        tough = max(thumbs, key=lambda p: thumbs[p][1], default=None)
+        if tough and thumbs[tough][1] >= 10 and tough != fan:
+            out.append({"label": "Toughest crowd", "who": tough, "detail": f"{thumbs[tough][1]} thumbs down"})
+        long = max(talks, key=lambda x: x.get("seconds", 0))
+        if long.get("seconds", 0) >= 90:
+            sec = long["seconds"]
+            out.append({"label": "Longest talk", "who": long["presenter"],
+                        "detail": f"{sec // 60}:{sec % 60:02d} on “{long['title']}”"})
+        return out
+
     def _end(self, room, s):
         s["phase"] = "done"
+        s["highlights"] = self._highlights(s)
+        if self._free(s):                     # free play: nobody wins, it's the talks that count
+            s["winners"] = []
+            n = len(s["talks"])
+            self.finish(s, None, f"That's free play: {n} talk{'s' if n != 1 else ''} given.", "good")
+            return
         ranked = sorted(s["seats"], key=lambda p: -s["scores"].get(p, 0))
         top = s["scores"].get(ranked[0], 0) if ranked else 0
         winners = [p for p in ranked if s["scores"].get(p, 0) == top]
@@ -617,7 +730,9 @@ class WingingIt(SeatedGame):
             elif ph in ("pick", "talk") and t["assistant"] == pid and t["queued"] is None and t["offer"]:
                 act = ("queue", {"i": random.randrange(len(t["offer"]))})
             elif ph == "talk" and t["presenter"] == pid and now - t["start"] > 3:
-                act = ("next", {})
+                # free play has no set length: a bot wraps up after 6 slides
+                wrap = self._free(s) and len(t["deck"]) >= 6 and not t.get("wrap")
+                act = ("wrap", {}) if wrap else ("next", {})
             elif ph == "comment" and pid in self._voters(room, s) and pid not in t["comments"]:
                 act = ("comment", {"text": self._stock(s, "comment")})
             elif ph == "awards" and self._award_todo(s, pid):
@@ -650,6 +765,30 @@ class WingingIt(SeatedGame):
             if not any(fills):
                 return "Fill in a blank first (or press Fill the rest for me)."
             e["fills"] = fills + [""] * (BLANKS - len(fills))
+            return None
+        if action == "swap":
+            # prep: swap one title template for another (SWAPS times each), e.g. one you can't think of a fill for
+            if ph != "prep":
+                return "Writing time is over."
+            e = s["entries"].get(pid)
+            if not e:
+                return "You'll get a talk at the end. Sit back for now."
+            try:
+                i = int(data.get("i"))
+            except (TypeError, ValueError):
+                return "Pick a title to swap."
+            if not 0 <= i < BLANKS:
+                return "Pick a title to swap."
+            swaps = e.setdefault("swaps", [0] * BLANKS)
+            if swaps[i] >= SWAPS:
+                return "You've already swapped that one."
+            pool = [b for b in s["stock"]["blank"] if b not in e["blanks"]]
+            if not pool:
+                return "There are no other titles to swap in."
+            e["blanks"][i] = random.choice(pool)
+            e["fills"][i] = ""
+            e["safe"] = False
+            swaps[i] += 1
             return None
         if action == "comment":
             if ph != "comment" or not t:
@@ -703,10 +842,24 @@ class WingingIt(SeatedGame):
         if action == "next":
             if ph != "talk" or not t or t["presenter"] != pid:
                 return "It's not your talk."
-            if len(t["deck"]) >= len(self._plan(s)):  # moving on from the closing slide ends the talk
+            if self._slot(s) is None:         # moving on from the closing slide ends the talk
                 self._advance(room, s, time.time())
                 return None
             self._advance_slide(room, s, time.time())
+            return None
+        if action == "wrap":
+            # free play: the presenter's ready to finish; the assistant's next pick becomes the closing slide
+            if ph != "talk" or not t or t["presenter"] != pid:
+                return "It's not your talk."
+            if not self._free(s):
+                return "This talk has a set number of slides."
+            if len(t["deck"]) < FREE_MIN_WRAP:
+                return f"Give it at least {FREE_MIN_WRAP} slides first."
+            if t.get("wrap") or self._slot(s) is None:
+                return None
+            t["wrap"] = True
+            self._deal(room, s)               # swap whatever was lined up for two closing slides
+            self._log(s, f"{self._name(room, pid)} is wrapping up.")
             return None
         return "Unknown action."
 
@@ -764,12 +917,18 @@ class WingingIt(SeatedGame):
 
     def game_view(self, room, s, pid):
         plan = self._plan(s) if s["started"] else make_plan(s["options"].get("length"), s["options"].get("twist"))
-        out = {"deckPlan": plan, "blanks": BLANKS, "maxFill": MAX_FILL}
+        free = self._free(s)
+        t = s.get("talk")
+        if free and s["started"] and t and s.get("phase") == "talk":
+            # free play has no set plan: the dots show the slides so far plus the one coming up
+            nxt = self._slot(s)
+            plan = [d["k"] for d in t["deck"]] + ([nxt] if nxt else [])
+        out = {"deckPlan": plan, "blanks": BLANKS, "maxFill": MAX_FILL, "free": free,
+               "swaps": SWAPS, "freeMinWrap": FREE_MIN_WRAP}
         if not s["started"]:
             return out
         now = time.time()
         ph = s["phase"]
-        t = s.get("talk")
         board = [{
             "id": p, "name": self._name(room, p), "score": s["scores"].get(p, 0),
             "online": bool(room.players.get(p, {}).get("sids")) or self.is_bot(room, p),
@@ -787,7 +946,8 @@ class WingingIt(SeatedGame):
         })
         if ph == "prep":
             e = s["entries"].get(pid)
-            out["mine"] = {"blanks": e["blanks"], "fills": e["fills"], "safe": e["safe"]} if e else None
+            out["mine"] = {"blanks": e["blanks"], "fills": e["fills"], "safe": e["safe"],
+                           "swaps": e.get("swaps", [0] * BLANKS)} if e else None
         if ph == "awards":
             a = s["awards"].get(pid)
             out["myAward"] = dict(a) if a else None
@@ -802,8 +962,8 @@ class WingingIt(SeatedGame):
                   "assistant": t["assistant"], "assistantName": self._name(room, t["assistant"]),
                   "title": t["title"]["text"] if t["title"] else None, "role": role,
                   "n": len(t["deck"]), "slide": self._slide(room, t["deck"][-1]) if t["deck"] else None,
-                  "next": plan[len(t["deck"])] if ph == "talk" and len(t["deck"]) < len(plan) else
-                  (plan[1] if ph == "pick" else None),
+                  "next": self._slot(s) if ph == "talk" else (plan[1] if ph == "pick" else None),
+                  "wrap": bool(t.get("wrap")),
                   "meter": t["meter"], "canVote": ph == "talk" and pid in self._voters(room, s),
                   "elapsed": round(now - t["start"], 1) if ph == "talk" and t["start"] else 0}
             if ph == "pick" and role == "presenter":
@@ -816,18 +976,25 @@ class WingingIt(SeatedGame):
                 tv["myComment"] = t["comments"].get(pid)
                 tv["commented"] = sum(1 for p in self._voters(room, s) if p in t["comments"])
                 tv["commenters"] = len(self._voters(room, s))
+                if tv["canComment"]:
+                    # a few stock comments as one-tap chips (the same ones on every refresh of this talk)
+                    pool = [c for c in s["stock"].get("comment", []) if "{" not in c]
+                    rng = random.Random(f"{pid}/{s['ti']}")
+                    tv["suggest"] = rng.sample(pool, min(COMMENT_SUGGEST, len(pool)))
             if ph == "review":
                 tv["comments"] = [{"name": self._name(room, p), "text": c} for p, c in t["comments"].items() if c]
                 tv["deck"] = [self._slide(room, d) for d in t["deck"]]
-                tv["res"] = t["res"]
+                tv["res"] = dict(t["res"], byName=self._name(room, t["res"]["by"]) if t["res"].get("by") else None)
                 tv["graph"] = t["graph"]
                 tv["marks"] = t["marks"]
             out["talk"] = tv
         if ph == "done":
             out["talks"] = [{**x, "presenterName": self._name(room, x["presenter"]),
+                             "byName": self._name(room, x["by"]) if x.get("by") else None,
                              "assistantName": self._name(room, x["assistant"]),
                              "comments": [{"name": self._name(room, c["by"]), "text": c["text"]} for c in x.get("comments", [])],
                              "deck": [self._slide(room, d) for d in x.get("deck", [])]} for x in s["talks"]]
+            out["highlights"] = [dict(h, name=self._name(room, h["who"])) for h in s.get("highlights", [])]
             out["given"] = [{"fromName": self._name(room, g["from"]), "to": g["to"], "toName": self._name(room, g["to"]),
                              "name": g["name"], "pts": AWARD_POINTS} for g in s.get("given", [])]
         return out

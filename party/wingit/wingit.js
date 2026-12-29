@@ -4,6 +4,8 @@
 // what comes next, or the audience's thumbs and the crowd meter), the comments, the review, the awards and
 // the results. Every talk is 8 slides: intro, text, photo, text, photo, text, photo, closing (12 with the "Long
 // talks" option, and a plot twist slide halfway with the "Plot twist" option). No clock on talks.
+// Free play (room option "mode") has no points or awards and no set length: the presenter presses Wrap up
+// when they're ready and the closing slide comes next.
 // Talking happens out loud: on the Discord call, or the page's own voice chat (the Voice button, built on
 // ACE Senseless's WebRTC voice with everyone in one room).
 (() => {
@@ -137,15 +139,19 @@
 
   function prep(s) {
     const body = $("wiBody"), m = s.mine;
-    const key = `p/${m ? m.blanks.join("|") : 0}`;
+    const key = `p/${m ? m.blanks.join("|") + "/" + (m.swaps || []).join("") : 0}`;
     if (built !== key) {
       built = key;
       if (!m) {
         body.innerHTML = `<div class="wi-wait"><p class="wi-big">Everyone's filling in titles…</p><div id="wiWriters"></div></div>`;
       } else {
+        // one row per title template; the small arrow swaps a template you can't think of anything for
+        // (once each, s.swaps)
+        const swapsLeft = i => Math.max(0, (s.swaps || 0) - ((m.swaps || [])[i] || 0));
         const row = (b, i) => {
           const [a, z] = b.split("___");
-          return `<label class="wi-blank"><span>${esc(a)}</span><input class="wi-f" data-i="${i}" maxlength="${s.maxFill}" placeholder="fill in the blank" aria-label="${esc(b.replace("___", "blank"))}"><span>${esc(z)}</span></label>`;
+          return `<div class="wi-blankrow"><label class="wi-blank"><span>${esc(a)}</span><input class="wi-f" data-i="${i}" maxlength="${s.maxFill}" placeholder="fill in the blank" aria-label="${esc(b.replace("___", "blank"))}"><span>${esc(z)}</span></label>
+            <button type="button" class="wi-swap" data-i="${i}" title="${swapsLeft(i) ? "Swap this title for a different one" : "Already swapped"}" aria-label="Swap title ${i + 1}" ${swapsLeft(i) ? "" : "disabled"}>&#8635;</button></div>`;
         };
         body.innerHTML = `<form class="wi-write" autocomplete="off">
             <p class="wi-kicker">Fill in the blanks</p>
@@ -166,6 +172,14 @@
           send("fill", { fills: f });
           AceFX.sound("chip");
         });
+        form.querySelectorAll(".wi-swap").forEach(b => b.addEventListener("click", () => {
+          // keep what's typed in the other rows: send it first, then ask for the swap (the form redraws)
+          const f = fills();
+          f[+b.dataset.i] = "";
+          if (f.some(Boolean)) send("fill", { fills: f });
+          send("swap", { i: +b.dataset.i });
+          AceFX.sound("flip");
+        }));
         form.querySelector(".wi-pick").addEventListener("click", () => {
           const f = fills();
           if (f.some(Boolean)) send("fill", { fills: f });
@@ -249,6 +263,7 @@
       const under = t.role === "presenter"
         ? `<div class="wi-ctrl">
             <span class="wi-count"></span>
+            ${s.free ? '<button class="btn wi-wrap" type="button" title="Free play: the closing slide comes next">Wrap up <kbd>W</kbd></button>' : ""}
             <button class="btn primary wi-next" type="button">Next slide <kbd>Space</kbd></button>
           </div>`
         : t.role === "assistant" ? `<div class="wi-assistbox"><p class="wi-kicker wi-upnext"></p><div id="wiOffer"></div></div>`
@@ -267,6 +282,8 @@
           ${under}
         </div>`;
       if (t.role === "presenter") body.querySelector(".wi-next").addEventListener("click", () => send("next", {}));
+      const wrapBtn = body.querySelector(".wi-wrap");
+      if (wrapBtn) wrapBtn.addEventListener("click", () => { send("wrap", {}); AceFX.sound("chip"); });
       body.querySelectorAll(".wi-thumb").forEach(b => b.addEventListener("click", () => thumb(b.dataset.k)));
     }
     setMeter(t.meter);
@@ -279,12 +296,20 @@
       if (t.n > 1) AceFX.sound("flip");
     }
     if (t.role === "presenter") {
-      const last = t.n >= planOf(s).length;
-      body.querySelector(".wi-count").textContent = last ? "Last slide. Wrap it up." : `Slide ${t.n} of ${planOf(s).length} · next: ${KIND[t.next] || ""}`;
+      const last = !t.next;
+      body.querySelector(".wi-count").textContent = last ? "Last slide. Wrap it up."
+        : s.free ? `Slide ${t.n} · next: ${KIND[t.next] || ""}${t.wrap ? " (wrapping up)" : ""}`
+        : `Slide ${t.n} of ${planOf(s).length} · next: ${KIND[t.next] || ""}`;
       body.querySelector(".wi-next").firstChild.textContent = last ? "End the talk " : "Next slide ";
+      const wb = body.querySelector(".wi-wrap");
+      if (wb) {
+        // free play: Wrap up from slide 3 on, gone once the closing slide is on its way
+        wb.hidden = t.wrap || last || t.next === "close";
+        wb.disabled = t.n < (s.freeMinWrap || 3);
+      }
     } else if (t.role === "assistant") {
       const box = $("wiOffer"), ok = `${s.ti}/${t.n}/${t.queued}`;
-      body.querySelector(".wi-upnext").innerHTML = t.next ? `Up next: ${KIND[t.next]} · you pick <span class="wi-keys">keys 1 2</span>` : "That was the last slide";
+      body.querySelector(".wi-upnext").innerHTML = t.next ? `${t.wrap && t.next === "close" ? "They're wrapping up! " : ""}Up next: ${KIND[t.next]} · you pick <span class="wi-keys">keys 1 2</span>` : "That was the last slide";
       if (box.dataset.k !== ok) { box.dataset.k = ok; box.innerHTML = t.next ? offerRow(s, t) : '<p class="wi-note">Nothing left to pick. They end the talk when they\'re done.</p>'; wireOffer(box); }
     }
   }
@@ -319,6 +344,7 @@
     const role = s.talk.role, n = +e.key;
     if (role === "presenter") {
       if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown" || e.key === "Enter") { e.preventDefault(); if (!e.repeat) send("next", {}); }
+      else if (s.free && (e.key === "w" || e.key === "W") && !e.repeat) { e.preventDefault(); send("wrap", {}); }
     } else if (role === "assistant" && n >= 1 && n <= (s.talk.offer || []).length) {
       e.preventDefault();
       if (!e.repeat && s.talk.queued !== n - 1) { send("queue", { i: n - 1 }); AceFX.sound("chip"); }
@@ -339,8 +365,22 @@
         ${(marks || []).slice(1).map(m => `<line x1="${x(Math.min(m, n))}" x2="${x(Math.min(m, n))}" y1="0" y2="${H}" class="mark"/>`).join("")}
         <polygon points="0,${H} ${pts} ${W},${H}" class="area"/><polyline points="${pts}" class="line"/></svg>`;
   }
-  function strip(s, deck) {
-    return `<div class="wi-strip">${(deck || []).map((d, i) => `<span class="wi-stripcell">${slideHtml(s, d, "thumb")}${d && d.auto ? '<small>random</small>' : ""}<b>${i + 1}</b></span>`).join("")}</div>`;
+  // The talk's slides in a row. With r (the talk's result): the crowd meter's average while each slide was up,
+  // and badges on the crowd's favourite and least favourite slide.
+  function strip(s, deck, r) {
+    const per = (r && r.slides) || [];
+    return `<div class="wi-strip">${(deck || []).map((d, i) => {
+      const v = per[i], tag = r && r.best === i ? "best" : r && r.worst === i ? "worst" : "";
+      return `<span class="wi-stripcell${tag ? " " + tag : ""}">${slideHtml(s, d, "thumb")}${d && d.auto ? '<small>random</small>' : ""}<b>${i + 1}</b>
+        ${v != null ? `<em class="wi-slidem" title="Crowd meter while this slide was up">${Math.round(v)}</em>` : ""}
+        ${tag ? `<i class="wi-slidetag">${tag === "best" ? "Crowd favourite" : "Tough crowd"}</i>` : ""}</span>`;
+    }).join("")}</div>`;
+  }
+  // "Their pick" line under the strip: which slide the crowd liked most, and whether the assistant chose it
+  function bestLine(s, t, r) {
+    if (!r || r.best == null || !(t.deck || [])[r.best]) return "";
+    const d = t.deck[r.best];
+    return `<p class="wi-bestline">Crowd favourite: slide ${r.best + 1} (${KIND[d.k] || ""}), meter ${Math.round(r.slides[r.best])}${r.best > 0 ? (d.auto ? " · a random pick" : ` · picked by ${esc(t.assistantName)}`) : ""}</p>`;
   }
   const comments = list => (list || []).length ? `<ul class="wi-comments">${list.map(c => `<li><q>${esc(c.text)}</q><small>${esc(c.name)}</small></li>`).join("")}</ul>` : "";
 
@@ -355,6 +395,8 @@
             <p class="wi-kicker">${esc(t.title || "")}</p>
             <label class="wi-lab" for="wiComment">Leave a comment for ${esc(t.presenterName)}.</label>
             <input id="wiComment" maxlength="90" placeholder="e.g. I learned nothing and loved every second">
+            ${(t.suggest || []).length ? `<div class="wi-chips" role="group" aria-label="Quick comments">${t.suggest.map(c =>
+              `<button type="button" class="wi-chipc">${esc(c)}</button>`).join("")}</div>` : ""}
             <div class="wi-foot"><span class="wi-sent" id="wiCNote"></span>
               <button class="link-btn wi-skipc" type="button">No comment</button>
               <button class="btn primary" type="submit">Send</button></div>
@@ -368,6 +410,8 @@
           AceFX.sound("chip");
         });
         form.querySelector(".wi-skipc").addEventListener("click", () => send("comment", { text: "" }));
+        // a chip fills the box (so it can be tweaked before sending)
+        form.querySelectorAll(".wi-chipc").forEach(b => b.addEventListener("click", () => { $("wiComment").value = b.textContent; $("wiComment").focus(); }));
         if (!matchMedia("(pointer: coarse)").matches) $("wiComment").focus();
       } else {
         body.innerHTML = `<div class="wi-wait">
@@ -387,19 +431,23 @@
     const key = `v/${s.ti}`;
     if (built === key) return;
     built = key;
+    // free play: the same review without points
+    const pts = v => (s.free ? "" : `<span class="wi-pts">+${v || 0}</span>`);
     $("wiBody").innerHTML = `<div class="wi-review">
         <p class="wi-kicker">${esc(t.title || "")}</p>
+        <p class="wi-byline">${r.byName ? `Title by ${esc(r.byName)}${r.writerPts ? ` · +${r.writerPts}` : ""}` : "A house title"}</p>
         <div class="wi-marks">
           <div class="wi-mark">${avatar(s, t.presenter, t.presenterName, "")}<b>${esc(t.presenterName)}</b><small>presented</small>
-            <span class="wi-avg">${Math.round(r.meter || 0)}<small>/100</small></span><span class="wi-pts">+${r.presenterPts || 0}</span></div>
-          <div class="wi-mark">${avatar(s, t.assistant, t.assistantName, "")}<b>${esc(t.assistantName)}</b><small>behind the scenes (half)</small>
-            <span class="wi-avg">½</span><span class="wi-pts">+${r.assistantPts || 0}</span></div>
+            <span class="wi-avg">${Math.round(r.meter || 0)}<small>/100</small></span>${pts(r.presenterPts)}</div>
+          <div class="wi-mark">${avatar(s, t.assistant, t.assistantName, "")}<b>${esc(t.assistantName)}</b><small>behind the scenes${s.free ? "" : " (half)"}</small>
+            <span class="wi-avg">${s.free ? "🎬" : "½"}</span>${pts(r.assistantPts)}</div>
         </div>
         <div class="wi-graphbox">${graph(t.graph, t.marks)}<p class="wi-reactline"><span>👍 <b>${r.ups || 0}</b></span><span>👎 <b>${r.downs || 0}</b></span>
           <span>Peak <b>${Math.round(r.peak || 0)}</b></span><span>${Math.floor((r.seconds || 0) / 60)}:${String((r.seconds || 0) % 60).padStart(2, "0")} long</span></p></div>
         ${comments(t.comments)}
-        ${strip(s, t.deck)}
-        <p class="wi-note">${s.ti + 1 < s.of ? "Next talk coming up." : "That was the last talk. Awards next."}</p>
+        ${strip(s, t.deck, r)}
+        ${bestLine(s, t, r)}
+        <p class="wi-note">${s.ti + 1 < s.of ? "Next talk coming up." : s.free ? "That was the last talk." : "That was the last talk. Awards next."}</p>
       </div>`;
     AceFX.sound("chime");
     if ((r.meter || 0) >= 85 && t.presenter === s.you) AceFX.confetti(70);
@@ -457,13 +505,18 @@
     built = "done";
     const win = s.board.filter(r => (s.winners || []).includes(r.id));
     const talks = s.talks || [], given = s.given || [];
+    const hl = s.highlights || [];
     $("wiBody").innerHTML = `<div class="wi-final">
-        <p class="wi-kicker">Final scores</p>
-        <h2>${esc(win.length > 1 ? win.slice(0, -1).map(r => r.name).join(", ") + " & " + win[win.length - 1].name : (win[0] || {}).name || "Nobody")} <b>${win.length > 1 ? "win" : "wins"}</b></h2>
+        <p class="wi-kicker">${s.free ? "Free play" : "Final scores"}</p>
+        ${s.free ? `<h2>That's a <b>wrap</b></h2>`
+        : `<h2>${esc(win.length > 1 ? win.slice(0, -1).map(r => r.name).join(", ") + " & " + win[win.length - 1].name : (win[0] || {}).name || "Nobody")} <b>${win.length > 1 ? "win" : "wins"}</b></h2>`}
+
         ${given.length ? `<p class="wi-kicker">The awards</p><div class="wi-awards">${given.map((g, i) =>
           `<div class="wi-award" style="--i:${i}"><small>${esc(g.name)}</small><b>${esc(g.toName)}</b><span>from ${esc(g.fromName)} · +${g.pts}</span></div>`).join("")}</div>` : ""}
+        ${hl.length ? `<p class="wi-kicker">Highlights</p><div class="wi-highs">${hl.map((h, i) =>
+          `<div class="wi-high" style="--i:${i + given.length}">${avatar(s, h.who, h.name, "")}<small>${esc(h.label)}</small><b>${esc(h.name)}</b><span>${esc(h.detail)}</span></div>`).join("")}</div>` : ""}
         <ol class="wi-talks">${talks.map((x, i) => `<li><button type="button" class="wi-again" data-i="${i}" title="Watch the slides again">
-          <b>${esc(x.title)}</b><span>${esc(x.presenterName)}, slides by ${esc(x.assistantName)}${x.comments && x.comments[0] ? ` · “${esc(x.comments[0].text)}”` : ""}</span>
+          <b>${esc(x.title)}</b><span>${esc(x.presenterName)}, slides by ${esc(x.assistantName)}${x.byName ? `, title by ${esc(x.byName)}` : ""}${x.comments && x.comments[0] ? ` · “${esc(x.comments[0].text)}”` : ""}</span>
           <span class="wi-meterpill">${Math.round(x.meter || 0)}</span><span class="wi-play" aria-hidden="true">&#9654;</span></button></li>`).join("")}</ol>
         ${talks.length ? '<p class="wi-note">Tap a talk to watch its slides again.</p>' : ""}
       </div>`;
@@ -485,6 +538,7 @@
     box.innerHTML = `<div class="wi-replaybox">
         <p class="wi-ttl"><span>${esc(x.title)}</span><small>${esc(x.presenterName)} presenting · slides by ${esc(x.assistantName)}</small></p>
         <div class="wi-screen"><div class="wi-rslide"></div></div>
+        <div class="wi-rgraph">${graph(x.graph, x.marks)}<i class="wi-rhead"></i></div>
         <div class="wi-ctrl"><button class="btn wi-rprev" type="button" aria-label="Back">&#8592;</button>
           <span class="wi-count"></span>
           <button class="btn wi-rplay" type="button">Play</button>
@@ -495,7 +549,13 @@
     const show = () => {
       q(".wi-rslide").innerHTML = slideHtml(fake, deck[i], "big", i ? i + 1 : 0);
       q(".wi-rslide").firstElementChild.classList.add("pop");
-      q(".wi-count").textContent = `Slide ${i + 1} of ${deck.length}`;
+      const v = (x.slides || [])[i];
+      q(".wi-count").textContent = `Slide ${i + 1} of ${deck.length}${v != null ? ` · crowd ${Math.round(v)}` : ""}${x.best === i ? " · crowd favourite" : ""}`;
+      // the playhead: this slide's stretch of the crowd meter graph
+      const g = (x.graph || []).length, mk = x.marks || [], n = Math.max(1, g - 1);
+      const a = Math.min(n, mk[i] ?? 0), b = Math.min(n, mk[i + 1] ?? n);
+      q(".wi-rhead").style.left = (100 * a / n) + "%";
+      q(".wi-rhead").style.width = Math.max(0.8, 100 * (b - a) / n) + "%";
       q(".wi-rprev").disabled = i === 0;
       q(".wi-rnext").disabled = i >= deck.length - 1;
     };
@@ -632,10 +692,10 @@
 
     const role = t ? t.role : "";
     if (!s.started) {
-      api.status("Lobby", "Give a talk you've never seen. 3 to 8 players.");
+      api.status("Lobby", s.free ? "Free play: no points, talk as long as you like." : "Give a talk you've never seen. 3 to 8 players.");
       api.hint(seated ? "You've got a seat. Waiting for the leader to start." : "Take a seat in the Players panel to play, or just watch.");
     } else if (s.over) {
-      api.status("Final scores", s.result, "win");
+      api.status(s.free ? "That's a wrap" : "Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another game." : "Waiting for the leader to start another game.");
     } else if (ph === "prep") {
       api.status("Titles", "Fill in the blanks", "go");
@@ -643,7 +703,8 @@
         ? "Sent. You can still change it until time's up." : "Finish the three talk titles.", s.mine ? "go" : "");
     } else if (ph === "pick") {
       api.status(role === "presenter" ? "Pick your talk" : role === "assistant" ? "Line up a slide" : "Next talk", t.presenterName, role === "audience" ? "" : "go");
-      api.hint(role === "presenter" ? `Pick a title. ${planOf(s).length} slides, no clock: the talk ends when you finish the closing slide.` : role === "assistant" ? "Pick their first text slide." : "");
+      api.hint(role === "presenter" ? (s.free ? "Pick a title. Free play: as many slides as you like, press Wrap up when you're ready to finish."
+        : `Pick a title. ${planOf(s).length} slides, no clock: the talk ends when you finish the closing slide.`) : role === "assistant" ? "Pick their first text slide." : "");
     } else if (ph === "talk") {
       api.status(role === "presenter" ? "You're on" : role === "assistant" ? "Behind the scenes" : "Talk", t.title || "", role === "audience" ? "" : "go");
       api.hint(role === "presenter" ? "Talk out loud. Read the text slides, make the photos fit. Space or Next for the next slide." : role === "assistant" ? "Pick each next slide." : t.canVote ? "Listen, and tap thumbs up or down." : "", role === "audience" ? "" : "go");
@@ -670,6 +731,7 @@
       { key: "talks", label: "Talks", choices: [["1", "Everyone presents once"], ["2", "Everyone presents twice"]] },
       { key: "length", label: "Talk length", choices: [["8", "8 slides a talk"], ["12", "Long talks: 12 slides"]] },
       { key: "twist", label: "Plot twist", choices: [["off", "No plot twist"], ["on", "Plot twist halfway through every talk"]] },
+      { key: "mode", label: "Mode", choices: [["scored", "Scored: crowd meter, points and awards"], ["free", "Free play: no points, talk for as long as you like"]] },
     ],
     myTurn: s => (s.phase === "prep" && !!s.mine && !s.mine.safe && !s.mine.fills.every(Boolean))
       || (s.phase === "awards" && !!s.myAward && !(s.myAward.name && s.myAward.to))
@@ -681,14 +743,15 @@
       return r ? `${r.score} pts` : "";
     },
     rules: `<ol>
-      <li><b>Fill in the blanks.</b> Everyone finishes three talk titles ("Why I Will Never Again ___"). They get shuffled out to the other players.</li>
+      <li><b>Fill in the blanks.</b> Everyone finishes three talk titles ("Why I Will Never Again ___"). They get shuffled out to the other players. Stuck on one? Press &#8635; to swap it for a different title (once each).</li>
       <li><b>Present.</b> On your turn you pick one of three titles and give the talk, out loud. Every talk has 8 slides in the same order: the intro, then text, photo, text, photo, text, photo, and a closing slide. Read each text slide out as it comes; when a photo comes up, say whatever it makes you think of. Press <b>Next slide</b> (or Space) when you're ready for the next one. There's no clock: the talk ends when you move on from the closing slide.</li>
       <li><b>Room options.</b> <i>Long talks</i> makes every talk 12 slides (two more text and photo pairs). <i>Plot twist</i> turns the text slide nearest the middle into a twist ("this was a cooking show the whole time"): the assistant picks it from two, and the presenter has to make the rest of the talk fit.</li>
+      <li><b>Free play.</b> The <i>Mode</i> option turns off points and awards. Talks have no set length: text and photo slides take turns until the presenter presses <b>Wrap up</b> (or W), then the closing slide comes next. Good for a warm-up or a big group that just wants to talk.</li>
       <li><b>Behind the scenes.</b> Another player is your assistant: before each slide they pick it from two (two photos, two closings, or text: a line, or a second line, a chart or a famous quote). If they don't pick, it's random. You never see a slide before it's up.</li>
       <li><b>Listen.</b> Everyone else taps thumbs up or thumbs down all talk long. That moves the crowd meter, which keeps sinking back unless people keep tapping. If the whole audience is at the top and keeps going, the meter stretches past 100.</li>
-      <li><b>Comments.</b> After each talk the audience writes a short comment for the presenter.</li>
+      <li><b>Comments.</b> After each talk the audience writes a short comment for the presenter (or taps one of the suggestions and tweaks it). The review shows the crowd meter while each slide was up, and which slide the crowd liked most.</li>
       <li><b>Scoring.</b> The presenter gets 8 points for every point of the crowd meter's average over the talk (up to 800, more if it stretched). The assistant gets half of that. If someone picks your filled-in title, you get 50.</li>
-      <li><b>Awards.</b> After the last talk everyone names an award and gives it to the talk they loved most. Each award is worth 250.</li>
+      <li><b>Awards.</b> After the last talk everyone names an award and gives it to the talk they loved most. Each award is worth 250. The end screen also shows highlights from the night (crowd favourite, best behind the scenes, best title writer, biggest fan…) and every talk to watch again with its crowd meter.</li>
       <li>Talk on your Discord call, or press <b>Voice</b> at the top to talk on this page (everyone hears everyone).</li>
     </ol>
     <p class="muted small">Stock titles, blanks, slides, comments and awards live in <code>party/wingit/slides.txt</code>. <a href="../context/pictures/credits.html" target="_blank" rel="noopener">Photo credits</a>.</p>`,
