@@ -109,6 +109,96 @@
   $("raiseBtn").addEventListener("click", () => send("raise", { to: Number($("raiseInput").value) }));
   $("showBtn").addEventListener("click", () => send("show"));
   $("nextBtn").addEventListener("click", () => send("next_hand"));
+  $("rabbitBtn").addEventListener("click", () => send("rabbit"));
+  $("rebuyBtn").addEventListener("click", () => send("rebuy"));
+
+  // ---- Quick bet sizes (Dec 29) ----------------------------------------------------------------
+  // Sizes from the pot like every poker app: a pot-sized raise is "call, then raise by the pot after
+  // your call", so raise-to = to call + share x (pot + what you owe). Before the flop with no raise yet
+  // there's also 3x the big blind, the usual opening raise. All snap to the slider's step and stay
+  // between the smallest legal raise and all in.
+  const PRESETS = [["Min", "min"], ["3 BB", "3bb"], ["½ pot", 0.5], ["⅔ pot", 2 / 3], ["Pot", 1]];
+  function presetTo(kind) {
+    const me = state.me || {}, step = Math.max(1, Math.floor(state.big / 2));
+    let to;
+    if (kind === "min") to = me.minTo;
+    else if (kind === "3bb") to = state.big * 3;
+    else to = state.toCall + kind * ((state.pot || 0) + (me.owe || 0));
+    to = Math.round(to / step) * step;
+    return Math.max(me.minTo, Math.min(me.maxTo, to));
+  }
+  function renderPresets() {
+    const box = $("betPresets"), me = state.me || {};
+    const opening = state.street === "preflop" && state.toCall <= state.big && !state.bomb;
+    box.innerHTML = "";
+    const used = new Set();                 // two sizes that come to the same amount (often all in): show the first
+    PRESETS.forEach(([label, kind]) => {
+      if (kind === "3bb" && !opening) return;
+      const to = presetTo(kind);
+      if (used.has(to)) return;
+      used.add(to);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn small";
+      b.textContent = to >= me.maxTo ? `${label} (all in)` : label;
+      b.title = `${state.toCall ? "Raise to" : "Bet"} ${fmt(to)}`;
+      b.addEventListener("click", () => { $("raiseInput").value = to; syncRaise(); $("raiseBtn").focus(); });
+      box.appendChild(b);
+    });
+  }
+
+  // ---- Pre-moves (Dec 29): choose before your turn, played the moment it comes ----------------------
+  // Check / Fold: check if free, else fold. Check: only if it's still free (cancelled once someone bets).
+  // Call any: call whatever it is (or check). They clear on each new card and each new hand.
+  const pre = { kind: null, street: "", toCall: 0 };
+  document.querySelectorAll("#preBar [data-pre]").forEach(b => b.addEventListener("click", () => {
+    pre.kind = pre.kind === b.dataset.pre ? null : b.dataset.pre;
+    pre.street = state.handNo + ":" + state.street;
+    pre.toCall = state.toCall;
+    drawPre();
+  }));
+  function drawPre() {
+    document.querySelectorAll("#preBar [data-pre]").forEach(b => {
+      const on = pre.kind === b.dataset.pre;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+    });
+  }
+  // Called on every redraw: drop stale pre-moves, show the bar when it's useful, play one when it's our turn.
+  function runPre(s, api, mine, myTurn) {
+    const here = s.handNo + ":" + s.street;
+    if (pre.kind && pre.street !== here) pre.kind = null;                     // new card or new hand
+    if (pre.kind === "check" && s.toCall !== pre.toCall) pre.kind = null;     // someone bet: no free check now
+    const inHand = api.inGame && s.phase === "betting" && mine && mine.cards && !mine.folded && !mine.allin && !mine.out;
+    $("preBar").hidden = !(inHand && !myTurn);
+    if (!$("preBar").hidden) {
+      const owe = s.toCall - (mine.bet || 0);
+      $("preCheck").hidden = owe > 0;
+      $("preCheckFold").textContent = owe > 0 ? "Fold" : "Check / Fold";
+      $("preCallAny").textContent = owe > 0 ? `Call ${fmt(Math.min(owe, mine.chips))}+` : "Call any";
+    }
+    drawPre();
+    if (!myTurn || !pre.kind) return;
+    const me = s.me || {}, kind = pre.kind;
+    pre.kind = null;
+    let move = null;
+    if (kind === "checkfold") move = me.canCheck ? "check" : "fold";
+    else if (kind === "check") move = me.canCheck ? "check" : null;
+    else if (kind === "callany") move = me.canCheck ? "check" : "call";
+    if (move) setTimeout(() => { if (state && state.turn === state.mySeat && state.phase === "betting") send(move); }, 300);
+  }
+
+  // ---- Keys (Dec 29): F fold, C (or K) check / call, R jumps to the raise box, Enter there raises ----
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || rv.data || !state || $("actionBar").hidden) return;
+    const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
+    if (e.target === $("raiseInput") && e.key === "Enter") { e.preventDefault(); if (!$("raiseBtn").disabled) $("raiseBtn").click(); return; }
+    if (typing) return;
+    const k = e.key.toLowerCase();
+    if (k === "f") { e.preventDefault(); $("foldBtn").click(); }
+    else if (k === "c" || k === "k") { e.preventDefault(); $("checkBtn").click(); }
+    else if (k === "r" && !$("raiseBox").hidden) { e.preventDefault(); $("raiseInput").focus(); $("raiseInput").select(); }
+  });
 
   function syncRaise() {
     const me = state && state.me || {};
@@ -221,7 +311,9 @@
       info.querySelector("b").textContent = x.name + (x.online ? "" : " (away)");
       if (playing && !t.out) info.querySelector(".chips").append(chips(t.chips, s.big, 5), fmt(t.chips));
       else info.querySelector(".chips").textContent = playing ? "out" : "";
-      const hand = s.results && s.results.hands && s.results.hands[String(i)];
+      const h2 = s.results && s.results.hands2 && s.results.hands2[String(i)];
+      const h1 = s.results && s.results.hands && s.results.hands[String(i)];
+      const hand = h1 && h2 && h2 !== h1 ? `${h1} / ${h2}` : h1;
       info.querySelector(".act").textContent = hand || (t.allin ? "All in" : t.action || "");
       plate.appendChild(info);
       d.appendChild(plate);
@@ -255,16 +347,39 @@
         const c = s.board[k];
         felt.appendChild(c ? spot(AceCards.make(c, { w: 50 }), c) : Object.assign(document.createElement("div"), { className: "pcard blank" }));
       }
+      // Rabbit hunt: the cards that would have come fill the empty spots, faded
+      (s.rabbit || []).forEach((c, k) => {
+        const slot = felt.children[(s.board || []).length + k];
+        if (!slot) return;
+        const el = AceCards.make(c, { w: 50 });
+        el.classList.add("rabbit");
+        el.title = "Rabbit hunt: this would have come";
+        felt.replaceChild(el, slot);
+      });
       if (s.pot) $("potChips").appendChild(chips(s.pot, s.big, 9));
       const side = (s.pots || []).length > 1 ? ` (main ${fmt(s.pots[0])}, side ${s.pots.slice(1).map(fmt).join(", ")})` : "";
-      $("potText").textContent = s.pot ? `Pot ${fmt(s.pot)}${side}` : "";
+      $("potText").textContent = s.pot ? `${s.bomb ? "BOMB POT · " : ""}Pot ${fmt(s.pot)}${side}` : "";
       $("potText").classList.toggle("result", !!(s.results && s.phase === "between"));
       if (s.results && s.phase === "between") {
-        $("potText").textContent = s.results.pots.map(pt => `${pt.winners.map(api.seatName).join(" & ")} won ${fmt(pt.amount)}${pt.hand ? " · " + pt.hand : ""}`).join(" | ");
+        $("potText").textContent = s.results.pots.map(pt => `${pt.winners.map(api.seatName).join(" & ")} won ${fmt(pt.amount)}${pt.hand ? " · " + pt.hand : ""}${pt.run ? ` (board ${pt.run})` : ""}`).join(" | ")
+          + (s.results.bounty ? ` | 7-2 bounty: ${api.seatName(s.results.bounty.seat)} +${fmt(s.results.bounty.amount)}` : "");
       }
     } else {
       $("potText").textContent = "Points only · no real money";
     }
+    $("table").classList.toggle("bomb", !!(playing && s.bomb && s.phase === "betting"));
+    // Run it twice: the second board, its winning cards lit like the first one's
+    const b2 = $("boardCards2"), r2 = res && res.board2;
+    b2.hidden = !r2;
+    b2.innerHTML = "";
+    if (r2) {
+      const win2 = new Set();
+      const pot2 = res.pots.find(pt => pt.run === 2);
+      (pot2 ? pot2.winners : []).forEach(w => ((res.best2 || {})[String(w)] || []).forEach(c => win2.add(c)));
+      r2.forEach(c => { const el = AceCards.make(c, { w: 42 }); el.classList.add(win2.has(c) ? "win" : "lose"); b2.appendChild(el); });
+      b2.setAttribute("aria-label", "Second board (run it twice)");
+    }
+    renderHouse(s, playing);
 
     // My hand, fanned, with the best five named after a showdown
     const mine = s.mySeat != null && table[s.mySeat];
@@ -282,7 +397,9 @@
       const label = document.createElement("span");
       label.className = "my-label";
       const real = mine.cards.every(c => c !== "??");
-      label.textContent = mine.folded ? "Folded" : (s.results && s.results.hands && s.results.hands[String(s.mySeat)])
+      const myH1 = s.results && s.results.hands && s.results.hands[String(s.mySeat)];
+      const myH2 = s.results && s.results.hands2 && s.results.hands2[String(s.mySeat)];
+      label.textContent = mine.folded ? "Folded" : (myH1 && myH2 && myH2 !== myH1 ? `${myH1} / ${myH2}` : myH1)
         || (real ? handName(mine.cards, s.board || []) : "Your cards");
       $("myHand").appendChild(label);
       const opps = table.filter((x, i) => i !== s.mySeat && !x.folded && !x.out && x.cards).length;
@@ -311,12 +428,20 @@
     const ps = $("pkStats");
     ps.hidden = !(s.over && s.pstats);
     if (s.over && s.pstats) {
-      ps.innerHTML = `<h3>How the night went</h3><table><thead><tr><th></th><th>Pots won</th><th>Biggest pot</th><th>Showdowns won</th><th>Knockouts</th><th>Most points</th></tr></thead><tbody></tbody></table>`;
+      // "Hands played" = hands they chose to put points in before the flop (not just a blind), of the
+      // hands dealt to them: tight players are low, loose ones high. Bounties / rebuys only when they're on.
+      const rules = s.rules || {};
+      const cols = [["Pots won", st => st.won], ["Biggest pot", st => fmt(st.biggest)], ["Showdowns won", st => st.showdowns],
+        ["Knockouts", st => st.ko], ["Most points", st => fmt(st.peak)],
+        ["Hands played", st => st.dealt ? `${st.played} of ${st.dealt} (${Math.round(st.played / st.dealt * 100)}%)` : "-"]];
+      if (rules.bounty) cols.push(["7-2 bounties", st => st.bounties || 0]);
+      if (rules.rebuy) cols.push(["Rebuys", st => st.rebuys || 0]);
+      ps.innerHTML = `<h3>How the night went</h3><div class="pk-stats-scroll"><table><thead><tr><th></th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`;
       const tb = ps.querySelector("tbody");
       s.seats.map((x, i) => i).sort((a, b) => (b === s.winner) - (a === s.winner) || s.pstats[b].won - s.pstats[a].won).forEach(i => {
         const st = s.pstats[i], tr = document.createElement("tr");
         if (i === s.winner) tr.className = "won";
-        [s.seats[i].name, st.won, fmt(st.biggest), st.showdowns, st.ko, fmt(st.peak)].forEach((v, k) => {
+        [s.seats[i].name, ...cols.map(c => c[1](st))].forEach((v, k) => {
           const c = document.createElement(k ? "td" : "th");
           c.textContent = v;
           tr.appendChild(c);
@@ -346,6 +471,17 @@
       }
       $("raiseInput").min = me.minTo; $("raiseInput").max = me.maxTo;
       syncRaise();
+      renderPresets();
+    }
+    runPre(s, api, mine, myTurn);
+
+    // Rebuy: out of points with rebuys left (any time, you come back in on the next deal)
+    const rb = s.myRebuy;
+    $("rebuyBar").hidden = !(api.inGame && rb && rb.can);
+    if (rb && rb.can) {
+      $("rebuyBtn").textContent = `Rebuy for ${fmt(s.options && s.options.stack)} points`;
+      $("rebuyNote").textContent = (s.rebuyWait ? "The game ends soon unless you rebuy. " : "")
+        + `${rb.left} rebuy${rb.left === 1 ? "" : "s"} left.`;
     }
 
     // Between hands
@@ -353,10 +489,14 @@
     $("afterBar").hidden = !between;
     if (between) {
       $("showBtn").hidden = !(mine && mine.cards && !(s.results && s.results.showdown && !mine.folded) && !mine.out);
+      $("showBtn").textContent = s.canClaim72 ? `Show 7-2 for the bounty (${fmt((s.rules || {}).bounty)} each)` : "Show my cards";
+      $("showBtn").classList.toggle("primary", !!s.canClaim72);
+      $("rabbitBtn").hidden = !(s.canRabbit && s.mySeat != null);
+      $("nextBtn").textContent = s.rebuyWait ? "End the game now" : "Deal next hand";
       $("nextBtn").hidden = !s.isHost;
       const until = Date.now() + (s.nextIn || 0) * 1000;
       clearInterval(nextTimer);
-      const tick = () => { $("nextNote").textContent = `Next hand in ${Math.max(0, Math.ceil((until - Date.now()) / 1000))}s`; };
+      const tick = () => { $("nextNote").textContent = `${s.rebuyWait ? "Game ends" : "Next hand"} in ${Math.max(0, Math.ceil((until - Date.now()) / 1000))}s`; };
       tick();
       nextTimer = setInterval(tick, 500);
     } else clearInterval(nextTimer);
@@ -373,7 +513,7 @@
       api.hint(s.mySeat == null ? "You're watching." : mine.out ? "You're out of points. Watch the rest, or wait for the next game." : "");
     } else {
       const streetName = { preflop: "Pre-flop", flop: "Flop", turn: "Turn", river: "River" }[s.street];
-      api.status(`Hand ${s.handNo} · ${streetName}`, `Blinds ${fmt(s.big / 2)} / ${fmt(s.big)} · ${api.seatName(s.turn)} to act`, myTurn ? "go" : "");
+      api.status(`Hand ${s.handNo} · ${s.bomb ? "Bomb pot · " : ""}${streetName}`, `Blinds ${fmt(s.big / 2)} / ${fmt(s.big)} · ${api.seatName(s.turn)} to act`, myTurn ? "go" : "");
       api.hint(s.mySeat == null ? "You're watching. Hole cards stay hidden until a showdown."
         : mine.out ? "You're out of points." : mine.folded ? "You folded this hand."
         : myTurn ? (me.canCheck ? "Your turn: check, bet or fold." : `Your turn: ${fmt(me.callAmount)} to call.`)
@@ -383,6 +523,22 @@
     if (playing) motion(prev, s, before);
     dealerVoice(prev, s, playing);
     prev = s;
+  }
+
+  // ---- House rules strip (Dec 29): the table's extras, so nobody is surprised by a bomb pot ----------
+  function renderHouse(s, playing) {
+    const r = s.rules || {}, bits = [];
+    if (r.bomb) {
+      const left = r.bomb - (s.handNo % r.bomb);
+      bits.push(s.bomb && s.phase === "betting" ? "💣 Bomb pot now" : `💣 Bomb pot every ${r.bomb} hands (next in ${left})`);
+    }
+    if (r.rit) bits.push("All in: run it twice");
+    if (r.bounty) bits.push(`7-2 bounty: ${fmt(r.bounty)} from each`);
+    if (r.rebuy) bits.push(`${r.rebuy === 1 ? "One rebuy" : `Up to ${r.rebuy} rebuys`} each`);
+    const box = $("houseRules");
+    box.hidden = !(playing && bits.length && !s.over);
+    box.innerHTML = "";
+    bits.forEach(b => { const el = document.createElement("span"); el.textContent = b; box.appendChild(el); });
   }
 
   // ---- The dealer's voice (Dec 27, ../voice.js) ---------------------------------------------------------
@@ -407,6 +563,9 @@
       if (s.results.showdown && hand) AceTableVoice.say(hand[1]);
       AceTableVoice.say((pot.winners || []).includes(s.mySeat) ? "you-win" : (pot.winners || []).length > 1 ? "split-pot" : "pot-goes");
     }
+    AceTableVoice.cue("bomb", s.bomb ? "bomb:" + s.handNo : "-", s.bomb ? "bomb-pot" : null);
+    AceTableVoice.cue("twice", s.results && s.results.board2 ? "rit:" + s.handNo : "-", s.results && s.results.board2 ? "run-twice" : null);
+    AceTableVoice.cue("bounty", s.results && s.results.bounty ? "b:" + s.handNo : "-", s.results && s.results.bounty ? "bounty" : null);
     AceTableVoice.cue("over", s.over ? "over" : "on", s.over ? "game-over" : null);
   }
 
@@ -519,7 +678,7 @@
     const st = f.step;
     let caption;
     const suit = { s: "♠", h: "♥", d: "♦", c: "♣" };
-    if (!st) caption = `Cards are dealt. Blinds ${fmt(d.big / 2)} / ${fmt(d.big)}.`;
+    if (!st) caption = d.bomb ? `Bomb pot: everyone puts in ${fmt(d.big * 2)} and it starts on the flop.` : `Cards are dealt. Blinds ${fmt(d.big / 2)} / ${fmt(d.big)}.`;
     else if (st.t === "street") caption = `The ${st.street}: ${st.cards.map(c => c[0].replace("T", "10") + suit[c[1]]).join(" ")}`;
     else caption = `${d.names[st.seat]}: ${st.text}`;
     if (last && rv.k > 0) caption = d.results && d.results.showdown ? `Last move: ${caption}. Showdown!` : `Last move: ${caption}.`;
@@ -578,10 +737,18 @@
       d.results.pots.forEach((pt, k) => {
         const p = document.createElement("p");
         p.className = "pk-rv-result";
-        const label = d.results.pots.length === 1 ? "the pot" : (k === 0 ? "the main pot" : `side pot ${k}`);
-        p.textContent = `${pt.winners.map(w => d.names[w]).join(" & ")} ${pt.winners.length > 1 ? "split" : "won"} ${label} (${fmt(pt.amount)})${pt.hand ? " with " + pt.hand : ""}.`;
+        const runs = d.results.board2 ? 2 : 1, j = Math.floor(k / runs), potCount = d.results.pots.length / runs;
+        const label = potCount === 1 ? "the pot" : (j === 0 ? "the main pot" : `side pot ${j}`);
+        p.textContent = `${pt.winners.map(w => d.names[w]).join(" & ")} ${pt.winners.length > 1 ? "split" : "won"} ${label}${pt.run ? ` on board ${pt.run}` : ""} (${fmt(pt.amount)})${pt.hand ? " with " + pt.hand : ""}.`;
         end.appendChild(p);
       });
+      if (d.results.board2) {                           // run it twice: show the second board too
+        const p = document.createElement("div");
+        p.className = "pk-rv-board pk-rv-board2";
+        p.setAttribute("aria-label", "Second board");
+        d.results.board2.forEach(c => p.appendChild(AceCards.make(c, { w: 36 })));
+        end.prepend(p);
+      }
       luckLines(d).forEach(line => { const p = document.createElement("p"); p.className = "pk-rv-luck"; p.textContent = line; end.appendChild(p); });
     }
     // Jump to a street
@@ -630,7 +797,12 @@
     }
     // New board cards come off the deck.
     const had = sameHand ? (p.board || []).length : 0;
-    const boardCards = document.querySelectorAll("#boardCards .pcard:not(.blank)");
+    const boardCards = document.querySelectorAll("#boardCards .pcard:not(.blank):not(.rabbit)");
+    // Rabbit hunt cards turn over once, when someone first asks (they aren't part of the real board)
+    if (sameHand && !p.rabbit && s.rabbit) {
+      document.querySelectorAll("#boardCards .pcard.rabbit").forEach((c, k) => { c.classList.add("flip-in"); c.style.animationDelay = k * 140 + "ms"; });
+      AceFX.sound("deal");
+    }
     boardCards.forEach((c, k) => {
       if (k >= had) flyFaceDown(deck, c, { delay: 250 + (k - had) * 140, sound: "deal", spin: 12 }, (k - had) * 160, "flip");
     });
@@ -712,6 +884,11 @@
       { key: "stack", label: "Starting points", choices: [["1000", "1,000 points each"], ["500", "500 points each"], ["2000", "2,000 points each"], ["5000", "5,000 points each"]] },
       { key: "blinds", label: "Blinds", choices: [["10", "Blinds 5 / 10"], ["20", "Blinds 10 / 20"], ["50", "Blinds 25 / 50"], ["100", "Blinds 50 / 100"]] },
       { key: "rise", label: "Blinds go up", choices: [["10", "Blinds double every 10 hands"], ["5", "Blinds double every 5 hands"], ["0", "Blinds never go up"]] },
+      // Home-game extras (Dec 29): all off unless the leader picks them
+      { key: "bomb", label: "Bomb pots", choices: [["0", "No bomb pots"], ["10", "Bomb pot every 10 hands"], ["5", "Bomb pot every 5 hands"]] },
+      { key: "rit", label: "All in", choices: [["off", "All in: deal the board once"], ["on", "All in: run it twice"]] },
+      { key: "seventwo", label: "7-2 bounty", choices: [["0", "No 7-2 bounty"], ["1", "7-2 bounty: 1 big blind from everyone"], ["3", "7-2 bounty: 3 big blinds from everyone"]] },
+      { key: "rebuy", label: "Rebuys", choices: [["0", "No rebuys"], ["1", "One rebuy each"], ["3", "Up to 3 rebuys each"]] },
       { key: "away", label: "Someone away", choices: [["120", "The house plays their go after 2 min"], ["60", "After 1 minute"], ["300", "After 5 minutes"], ["off", "Always wait for everyone"]] },
     ],
     seatTag: (i, s) => (s.table && s.table[i] ? (s.table[i].out ? "out" : fmt(s.table[i].chips)) : ""),
@@ -725,6 +902,14 @@
       <li>Hands from best to worst: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card. Your best hand so far is named under your cards.</li>
       <li><b>Odds</b> (your own switch): shows your chance of winning against everyone still in, and when you face a bet, the share of the pot the call costs. If your chance is bigger, the call pays in the long run.</li>
       <li><b>Hand replays</b> are only for people watching (the Watch button): every finished hand, move by move, with everyone's cards and chance of winning. Players at the table never see them, and nobody sees hole cards while a hand is being played.</li>
+      <li><b>Quick bets</b>: Min, 3 BB (opening raise), ½ pot, ⅔ pot and Pot fill in the raise box. Keys on a computer: <b>F</b> fold, <b>C</b> check or call, <b>R</b> raise box, <b>Enter</b> raises.</li>
+      <li><b>Before your turn</b> you can pick Check / Fold, Check or Call any, and it's played the moment your turn comes. It clears on each new card.</li>
+      <li><b>Rabbit hunt</b>: after a hand everyone folded, press Rabbit hunt to see what the rest of the board would have been.</li>
+      <li>House rules the leader can switch on in the lobby:
+        <b>Bomb pots</b> (every 5 or 10 hands everyone puts in two big blinds and the hand starts on the flop),
+        <b>Run it twice</b> (when everyone is all in before the river, the rest of the board is dealt twice and each half of the pot goes to that board's winner),
+        <b>7-2 bounty</b> (win a pot with 7-2, the worst starting hand, and show it: everyone else pays you the bounty) and
+        <b>Rebuys</b> (out of points? buy back in for a fresh starting stack).</li>
       <li>The bots play by those same odds, each with its own style (careful, loose or pushy), and they do bluff now and then.</li>
     </ol>
     <p class="muted small">Points only, no real money. The leader can skip someone who's away (they check or fold).</p>`,

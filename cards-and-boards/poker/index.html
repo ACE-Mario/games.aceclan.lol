@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../tablekit/tablekit.css?v=20261227u">
-<link rel="stylesheet" href="style.css?v=20261227u">
+<link rel="stylesheet" href="style.css?v=20261229p">
 </head>
 <body class="stage-felt stage-fit game-poker tk-den">
 <header class="sitebar">
@@ -33,10 +33,13 @@
           <div id="deck" class="deck" aria-hidden="true"></div>
           <div id="boardCards" class="board-cards"></div>
         </div>
+        <!-- Run it twice: the second board, under the first, after the showdown -->
+        <div id="boardCards2" class="board-cards board-two" hidden></div>
         <div class="pot"><span id="potChips" class="pot-chips" aria-hidden="true"></span><div id="potText" class="pot-text"></div></div>
       </div>
       <div id="seatsRing"></div>
     </div>
+    <div id="houseRules" class="pk-house" hidden></div>
     <div id="myHand" class="my-hand" hidden></div>
     <button id="oddsBtn" class="btn pk-odds-btn" type="button" aria-pressed="false" title="Show your chance of winning (only you see it)" hidden>Odds</button>
     <div id="pkStats" class="pk-stats" hidden></div>
@@ -45,14 +48,29 @@
       <button id="foldBtn" class="btn danger" type="button">Fold</button>
       <button id="checkBtn" class="btn" type="button">Check</button>
       <div id="raiseBox" class="raise-box">
+        <!-- Bet sizes worked out from the pot (filled in by poker.js) -->
+        <div id="betPresets" class="bet-presets" role="group" aria-label="Quick bet sizes"></div>
         <input id="raiseRange" type="range" aria-label="Raise amount">
         <input id="raiseInput" type="number" inputmode="numeric" aria-label="Raise to">
         <button id="raiseBtn" class="btn primary" type="button">Raise</button>
       </div>
       <button id="allinBtn" class="btn" type="button">All in</button>
+      <span class="pk-keys muted small" aria-hidden="true">Keys: F fold · C check/call · R raise</span>
+    </div>
+    <!-- Pre-moves: pick what to do before it's your turn, and it happens the moment it is -->
+    <div id="preBar" class="pre-bar" role="group" aria-label="Act in turn" hidden>
+      <span class="muted small">Before your turn:</span>
+      <button id="preCheckFold" class="btn small" type="button" aria-pressed="false" data-pre="checkfold">Check / Fold</button>
+      <button id="preCheck" class="btn small" type="button" aria-pressed="false" data-pre="check">Check</button>
+      <button id="preCallAny" class="btn small" type="button" aria-pressed="false" data-pre="callany">Call any</button>
+    </div>
+    <div id="rebuyBar" class="actions" hidden>
+      <button id="rebuyBtn" class="btn primary" type="button">Rebuy</button>
+      <span id="rebuyNote" class="muted small"></span>
     </div>
     <div id="afterBar" class="actions" hidden>
       <button id="showBtn" class="btn" type="button">Show my cards</button>
+      <button id="rabbitBtn" class="btn" type="button" title="See what the rest of the board would have been">Rabbit hunt</button>
       <button id="nextBtn" class="btn primary" type="button">Deal next hand</button>
       <span id="nextNote" class="muted small"></span>
     </div>
@@ -75,6 +93,6 @@
 <script src="../../shared/cards.js?v=20261129"></script>
 <script src="../voice.js?v=20261227u"></script>
 <script>AceTableVoice.init({ who: "Dealer" });   // recorded lines in voice/, silent until recorded</script>
-<script src="poker.js?v=20261227u"></script>
+<script src="poker.js?v=20261229p"></script>
 </body>
 </html>

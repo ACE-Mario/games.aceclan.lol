@@ -223,7 +223,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   ($100/hr, Jerry `!cash` + admin routes). Blackjack: insurance, even money, late surrender, resplit to 4. Craps: Come/Don't
   Come, place bets, lay odds, 3-4-5x odds. Roulette: racetrack called bets (`announce`) + last-200 stats. Baccarat: bead
   plate + big road. `Casino.rect` in `tables/round.js` places bets on a shrunk table
-- `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`
+- `poker/`: Ace Poker Night, hold'em for points; optional 3D (`shared/view3d.js`). `poker.py`. Dec 29 extras:
+  lobby house rules `bomb` (bomb pot every N hands: 2 BB each, starts on the flop), `rit` (run it twice when all in
+  before the river: `results.board2/hands2/best2`, pots get `run`), `seventwo` (7-2 bounty, paid at a showdown or
+  when the winner presses Show), `rebuy` (out players buy back in; table waits `REBUY_WAIT` s when one is left);
+  always-on rabbit hunt (`rabbit` action), quick bet sizes, pre-moves (Check/Fold, Check, Call any), keys F/C/R,
+  "hands played" end stat. Rules test: `server/playtest/poker_rules.py` (quick set)
 - `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
 - `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
 - `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
