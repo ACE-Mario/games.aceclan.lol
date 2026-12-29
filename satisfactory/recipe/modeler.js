@@ -313,7 +313,9 @@
       if (ev.target.closest(".mpop, .mbar, .ml input")) return;
       if (!pop.hidden) closePop();
       const portEl = ev.target.closest(".mp"), nodeEl = ev.target.closest(".mn"), lab = ev.target.closest(".mlab");
-      host.setPointerCapture(ev.pointerId);
+      // keep getting moves even when the pointer leaves the board; some browsers and embedded views refuse, which is fine
+      try { host.setPointerCapture(ev.pointerId); } catch (_) { /* window listeners below still see the moves */ }
+      ev.preventDefault();   // stops the browser starting a text selection or image drag instead
       const start = { x: ev.clientX, y: ev.clientY, moved: false, button: ev.button };
       if (portEl && ev.button === 0) {
         const id = +nodeEl.dataset.id, side = portEl.dataset.side, k = +portEl.dataset.k, n = byId(id);
@@ -333,7 +335,7 @@
         drag = Object.assign(start, { kind: ev.button === 2 ? "box" : "pan", vx: view.x, vy: view.y });
       }
     });
-    host.addEventListener("pointermove", (ev) => {
+    window.addEventListener("pointermove", (ev) => {
       if (!drag) return;
       const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
@@ -353,7 +355,7 @@
         Object.assign(b.style, { left: Math.min(drag.x, ev.clientX) - r.left + "px", top: Math.min(drag.y, ev.clientY) - r.top + "px", width: Math.abs(dx) + "px", height: Math.abs(dy) + "px" });
       }
     });
-    host.addEventListener("pointerup", (ev) => {
+    window.addEventListener("pointerup", (ev) => {
       const d = drag; drag = null; if (!d) return;
       if (d.kind === "pan" && !d.moved) { if (sel.size) { sel.clear(); draw(); } }
       else if (d.kind === "box") {
