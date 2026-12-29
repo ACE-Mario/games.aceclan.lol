@@ -177,7 +177,7 @@ export function drawLobby(g, show, v, ui, t) {
     fit(g, nm, x + 16, y, cw - 32, H * 0.08, { max: H * 0.045 });
   });
   const host = ui.hostName ? ui.hostName() : ui.name(v.host);
-  text(g, v.isHost ? "You're hosting: press Start the show when everyone's at a podium" : host ? `${host} is hosting. Waiting for them to start…` : "Waiting for the host…",
+  text(g, v.isHost ? "You're hosting: start the show from the host desk" : host ? `${host} is hosting. Waiting for them to start…` : "Waiting for the host…",
     W / 2, H * 0.9, H * 0.04, "#aab3e8", "center", 600);
 }
 

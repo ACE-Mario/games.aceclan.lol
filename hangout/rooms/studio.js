@@ -679,7 +679,7 @@ export default {
       let line = "";
       if (!S) line = "No show on right now. The host desk (on the left of the stage) puts one on for everyone here.";
       else if (!v) line = "Connecting to the show…";
-      else if (!v.started) line = v.result || `${S.title}: take a podium, then the host presses Start the show.`;
+      else if (!v.started) line = v.result || `${S.title}: take a podium, then the host starts the show from the desk.`;
       else line = S.line(v) || "";
       g.font = "600 40px Rajdhani, sans-serif";
       const words = String(line).split(/\s+/);
@@ -844,7 +844,7 @@ export default {
         });
         if (await studioAct("show", { game, room: code, title: S.title })) {
           fire({ sound: "fanfare", light: "reveal", cheer: 2 });
-          kit.toast(`${S.title} is on! Step up to a podium to play, then press Start the show.`, 5000);
+          kit.toast(`${S.title} is on! Step up to a podium to play, then start it from the host desk.`, 5000);
         }
       } catch (e) {
         kit.toast(e.message || "Couldn't start the show.", 5000);
@@ -858,12 +858,10 @@ export default {
       el.className = "st-hud";
       el.hidden = true;
       el.innerHTML = `<div class="st-top"><i class="st-dot"></i><b class="st-title"></b></div><p class="st-sub"></p>
-        <div class="st-btns"><button type="button" class="st-go">Start the show</button><button type="button" class="st-buzz">Buzz <kbd>B</kbd></button><button type="button" class="st-ans">Answer</button>
-        <button type="button" class="st-full">2D game <kbd>G</kbd></button><button type="button" class="st-cams">Cameras</button><button type="button" class="st-leave">Step down</button></div>
+        <div class="st-btns"><button type="button" class="st-buzz">Buzz <kbd>B</kbd></button><button type="button" class="st-ans">Answer</button>
+        <button type="button" class="st-full">Full screen <kbd>G</kbd></button><button type="button" class="st-cams">Cameras</button><button type="button" class="st-leave">Step down</button></div>
         <p class="st-tip">Around the stage: the TV cameras, the sound desk, the Hall of Fame and the posters can all be clicked.</p>`;
       el.querySelector(".st-buzz").addEventListener("click", () => buzz());
-      // The host can start straight from here (same "start" move the show's own page sends), no walk to the desk needed
-      el.querySelector(".st-go").addEventListener("click", () => showAct("start"));
       el.querySelector(".st-full").addEventListener("click", () => openFocus());
       el.querySelector(".st-leave").addEventListener("click", () => leavePodium());
       el.querySelector(".st-cams").addEventListener("click", () => (camMode >= 0 ? leaveCam() : viewCam(0)));
@@ -892,7 +890,6 @@ export default {
           el.querySelector(".st-buzz").classList.toggle("hot", canBuzz);
           el.querySelector(".st-ans").hidden = !ans || !!answerP;
           el.querySelector(".st-full").hidden = !N.code;
-          el.querySelector(".st-go").hidden = !(S && v && v.isHost && !v.started);
           el.querySelector(".st-leave").hidden = slot < 0 || !!(v && v.started);
           el.querySelector(".st-cams").textContent = camMode >= 0 ? `${CAMS[camMode].label}: step away` : "Cameras";
         },
