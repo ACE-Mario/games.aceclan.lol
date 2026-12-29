@@ -477,6 +477,19 @@ def ddb_parse(d):
             "stats": [score[k] for k in DDB_STATS]}
 
 
+
+def _level(ch):
+    """A character's level, read the way the sheet reads it (the level box)."""
+    try:
+        return max(1, int(ch.get("level") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _joat(ch):
+    """Jack of All Trades: a Bard of level 2 or more adds half proficiency to checks it isn't proficient in."""
+    return any(isinstance(c, dict) and c.get("n") == "Bard" and int(c.get("lv") or 0) >= 2 for c in (ch.get("cls") or []))
+
 class Tabletop:
     id = "dnd"
     name = "ACE Tabletop"
@@ -834,7 +847,14 @@ class Tabletop:
                 replace["img"], replace["hp"] = None, {}
                 for t in keep.values():
                     t["x"], t["y"] = min(t["x"], sc["cols"] - 1), min(t["y"], sc["rows"] - 1)
+                gone = [k for k in replace["tokens"] if k not in keep]
                 replace["tokens"] = {**sc["tokens"], **keep}
+                # Dec 29: the old map's monsters are gone, so their turn order entries go too (they used to stay,
+                # and once their token was gone players were shown them, hidden or not)
+                init = s["init"]
+                init["list"] = [e for e in init["list"] if e.get("tok") not in gone]
+                if init["cur"] and not any(e["id"] == init["cur"] for e in init["list"]):
+                    init["cur"] = init["list"][0]["id"] if init["list"] else None
                 sc = replace
             else:
                 s["scenes"][sc["id"]] = sc
@@ -974,7 +994,8 @@ class Tabletop:
             level = int(ch.get("level") or 1)
             pb = ch["pb"] if ch.get("pb") is not None else 2 + (level - 1) // 4
             skills, expert = ch.get("skills") or [], ch.get("expert") or []
-            pp = 10 + mod(abil.get("wis")) + (pb * (2 if "perception" in expert else 1) if "perception" in skills else 0)
+            pp = 10 + mod(abil.get("wis")) + (pb * (2 if "perception" in expert else 1) if "perception" in skills
+                                              else (pb // 2 if _joat(ch) else 0))   # Dec 29: like the sheet
             if isinstance(ch.get("pp"), int):                    # the sheet's own override (character sheets work)
                 pp = ch["pp"]
             t, here, where = token_for(lambda t, cid=ch["id"]: t.get("char") == cid)
@@ -1164,6 +1185,29 @@ class Tabletop:
 
     def _seen_by_players(self, sc, t):
         return not t.get("hidden") and (self._pc(t) or not self._covered(sc, t))
+
+    def _forget_tokens(self, s, sc, ids):
+        """Tokens that are gone from scene sc (Dec 29): their turn order entries and the triggers watching them go too.
+        If it was one of theirs turn, the turn passes on to whoever's next, like taking them out of the order does."""
+        ids = set(ids)
+        init = s["init"]
+        if init["cur"] and any(e["id"] == init["cur"] and e.get("tok") in ids for e in init["list"]):
+            ids_left = [e["id"] for e in init["list"] if e.get("tok") not in ids or e["id"] == init["cur"]]
+            i = ids_left.index(init["cur"])
+            nxt = [x for x in ids_left[i + 1:]] + [x for x in ids_left[:i]]
+            init["cur"] = nxt[0] if nxt else None
+        init["list"] = [e for e in init["list"] if e.get("tok") not in ids]
+        if not init["list"]:
+            init["cur"] = None
+        for k in [k for k, tr in sc.get("trig", {}).items() if tr.get("tok") in ids]:
+            del sc["trig"][k]
+
+    def _my_entry(self, s, pid, e):
+        """A turn order entry for a token this player controls (Dec 29): a fight a trigger starts adds the party
+        under the DM's name, and players couldn't then type in or re-roll their own initiative."""
+        sc = s["scenes"].get(e.get("sc") or "")
+        t = sc["tokens"].get(e.get("tok") or "") if sc else None
+        return bool(t) and self._controls(s, pid, t)
 
     def _controls(self, s, pid, t):
         if self.is_dm(s, pid):
@@ -1853,6 +1897,11 @@ class Tabletop:
             ch["c"] = colour(d["c"], ch["c"])
         if dm and "owner" in d and str(d["owner"]) in s["names"]:
             ch["owner"] = str(d["owner"])
+            # Dec 29: the character's tokens follow it to its new player (the old one could still move them)
+            for sc in s["scenes"].values():
+                for t in sc["tokens"].values():
+                    if t.get("char") == ch["id"]:
+                        t["owner"] = ch["owner"]
 
     def _char_more(self, ch, d):
         """The fuller sheet's fields (character builder and games.aceclan.lol/sheet). Old characters get them as
@@ -1923,7 +1972,10 @@ class Tabletop:
     def _init_bonus(self, s, t):
         ch = s["chars"].get(t.get("char"))
         if ch:
-            return ch["initb"] + (ch["abil"]["dex"] - 10) // 2
+            # Dec 29: Jack of All Trades (Bard 2+) adds half proficiency, as the sheet shows: rolled initiative
+            # used to come out 1-3 lower than the sheet's number for bards
+            pb = ch["pb"] if ch.get("pb") is not None else 2 + (_level(ch) - 1) // 4
+            return ch["initb"] + (ch["abil"]["dex"] - 10) // 2 + (pb // 2 if _joat(ch) else 0)
         return t.get("init") or 0
 
     # ---- Room actions ------------------------------------------------------------------------
@@ -2130,6 +2182,28 @@ class Tabletop:
                 return True                            # click: they stop on the trap
         return False
 
+    def _player_drop(self, s, sc, t, pid):
+        """Where a token a player adds may land (Dec 29). Placing a token used to clear the fog round any square the
+        player asked for, so a new token dropped behind a wall showed rooms nobody had found. With fog on, a square
+        that isn't already seen is swapped for the scene's player spawn, or a free square next to a token the
+        player already has here, or next to any square the party has seen."""
+        if not sc.get("fog"):
+            return
+        cols, seen, n = sc["cols"], sc.get("seen") or "", max(1, int(t["size"]))
+        cells = [(xx, yy) for yy in range(int(t["y"]), int(t["y"]) + n) for xx in range(int(t["x"]), int(t["x"]) + n)]
+        if all(0 <= xx < cols and 0 <= yy < sc["rows"] and seen[yy * cols + xx] == "1" for xx, yy in cells):
+            return                                        # somewhere the party can already see: fine as it is
+        spot = self._spawn_spot(sc, t)
+        if not spot:
+            mine = [o for o in sc["tokens"].values() if self._controls(s, pid, o)]
+            if mine:
+                spot = self._free_spot(sc, t, (int(mine[0]["x"]), int(mine[0]["y"])))
+            elif "1" in seen:
+                i = seen.index("1")
+                spot = self._free_spot(sc, t, (i % cols, i // cols))
+        if spot:
+            t["x"], t["y"] = spot
+
     def _spawn_spot(self, sc, t):
         """A free square for token t inside the scene's player spawn (or as close to it as it gets), or None."""
         sp = sc.get("spawn")
@@ -2222,12 +2296,17 @@ class Tabletop:
             s["at"].pop(fid, None)
             s["mine"].pop(fid, None)
             for sc in s["scenes"].values():
-                for t in [t for t in sc["tokens"].values() if t.get("owner") == fid]:
-                    del sc["tokens"][t["id"]]
-                    s["init"]["list"] = [e for e in s["init"]["list"] if e.get("tok") != t["id"]]
+                gone = [t["id"] for t in sc["tokens"].values() if t.get("owner") == fid]
+                for k in gone:
+                    del sc["tokens"][k]
+                self._forget_tokens(s, sc, gone)
             for ch in s["chars"].values():
                 if ch["owner"] == fid:
                     ch["owner"] = pid
+                    for sc2 in s["scenes"].values():          # Dec 29: and its tokens with it
+                        for t in sc2["tokens"].values():
+                            if t.get("char") == ch["id"]:
+                                t["owner"] = pid
             s["playas"] = {q: f for q, f in s["playas"].items() if f != fid}
             return None
         if action == "play_as":
@@ -2524,6 +2603,8 @@ class Tabletop:
                     t["owner"] = ch["owner"]
                 if self._pc(t) and t.get("sight") is None:
                     t["sight"] = PC_SIGHT
+                if not dm:                                # Dec 29: a player's new token can't land in the fog
+                    self._player_drop(s, sc, t, pid)
                 sc["tokens"][t["id"]] = t
                 self._reveal(sc, t["id"])
             self._triggers(s, sc)
@@ -2587,7 +2668,7 @@ class Tabletop:
             if op == "del":
                 for t in toks:
                     del sc["tokens"][t["id"]]
-                    s["init"]["list"] = [e for e in s["init"]["list"] if e.get("tok") != t["id"]]
+                self._forget_tokens(s, sc, [t["id"] for t in toks])
                 self._tidy_assets(s)
                 return None
             return "Unknown action."
@@ -2625,10 +2706,9 @@ class Tabletop:
                     self._char_fields(s, ch, {k: d[k] for k in ("hp", "mhp", "ac", "conds") if k in d}, dm)
                     d = {k: v for k, v in d.items() if k not in ("hp", "mhp", "ac")}
                 if not dm and ("x" in d or "y" in d):
-                    x = num(d.get("x", t["x"]), -50, MAX_GRID + 50, 2)
-                    y = num(d.get("y", t["y"]), -50, MAX_GRID + 50, 2)
-                    if x is not None and y is not None and self._blocked(sc, t, x, y):
-                        return "There's a wall in the way."
+                    # Dec 29: players move tokens with tok_move only, which walks the route (fog, traps, stairs and
+                    # triggers square by square). Moving by editing skipped all of that.
+                    d = {k: v for k, v in d.items() if k not in ("x", "y")}
                 if "x" in d or "y" in d:
                     t.pop("path", None)
                 if "hpd" in d:                                          # damage or healing
@@ -2653,7 +2733,7 @@ class Tabletop:
                 self._tidy_assets(s)
                 return None
             del sc["tokens"][t["id"]]
-            s["init"]["list"] = [e for e in s["init"]["list"] if e.get("tok") != t["id"]]
+            self._forget_tokens(s, sc, [t["id"]])
             self._tidy_assets(s)
             return None
 
@@ -3227,6 +3307,12 @@ class Tabletop:
                     ch["conds"] = [c for c in ch["conds"] if c != "exhausted"]
                 self._sys(s, f"{ch['name']} takes a long rest: HP, spell slots and abilities are back.")
                 return None
+            expr = line(data.get("expr"), 40)
+            res = None
+            if expr:                                    # Dec 29: roll first, so a typo changes nothing at all
+                res, err = roll_dice(expr)
+                if err:
+                    return err
             for r in ch.get("res", []):                  # short rest: abilities that come back on one
                 if r["rest"] == "short":
                     r["used"] = 0
@@ -3235,13 +3321,9 @@ class Tabletop:
             n = num(data.get("dice"), 0, 40)
             if n:
                 ch["hdu"] = min(40, ch.get("hdu", 0) + n)
-            expr = line(data.get("expr"), 40)
-            if not expr:
+            if not res:
                 self._sys(s, f"{ch['name']} takes a short rest.")
                 return None
-            res, err = roll_dice(expr)
-            if err:
-                return err
             heal = max(0, res["total"])
             ch["hp"] = min(ch["mhp"], max(ch["hp"], 0) + heal) if ch["mhp"] else ch["hp"] + heal
             self._log(s, {"kind": "roll", "by": pid, "who": ch["name"], "text": "Short rest: hit dice healing",
@@ -3318,7 +3400,7 @@ class Tabletop:
             if action in ("init_set", "init_del", "init_roll"):
                 if not e:
                     return "That isn't in the turn order any more."
-                if not dm and e["by"] != pid:
+                if not dm and e["by"] != pid and not self._my_entry(s, pid, e):
                     return need_dm
                 if action == "init_del":
                     i = init["list"].index(e)
@@ -3513,17 +3595,25 @@ class Tabletop:
             x, y = num(data.get("x"), -50, MAX_GRID + 50, 2), num(data.get("y"), -50, MAX_GRID + 50, 2)
             if x is None or y is None:
                 return None
-            return {"k": "ping", "sc": sc["id"], "x": x, "y": y, "by": pid}
+            # Dec 29: only to people looking at that scene (the DM and the players there), not the whole room
+            return {"k": "ping", "sc": sc["id"], "x": x, "y": y, "by": pid, "_to": self._watchers(room, sc)}
         if k == "ruler":
+            # Dec 29: a DM's ruler stays on DM screens unless they tick "Players see my ruler" (data.share): measuring
+            # to a monster in the fog used to show the players exactly where it stood. Players' rulers go to that
+            # scene's people, like pings.
+            to = self._watchers(room, sc)
+            if dm and not data.get("share"):
+                to = [q for q in to if self.is_dm(s, q)]
             if data.get("off"):
-                return {"k": "ruler", "sc": sc["id"], "by": pid, "off": True}
+                return {"k": "ruler", "sc": sc["id"], "by": pid, "off": True, "_to": self._watchers(room, sc)}
             p = data.get("p")
             if not isinstance(p, list) or len(p) < 4 or len(p) > 40 or len(p) % 2:
                 return None
             pts = [num(v, -50, MAX_GRID + 50, 2) for v in p]
             if any(v is None for v in pts):
                 return None
-            return {"k": "ruler", "sc": sc["id"], "by": pid, "p": pts, "shape": data.get("shape") if data.get("shape") in ("circle", "cone", "square") else None}
+            return {"k": "ruler", "sc": sc["id"], "by": pid, "p": pts, "shape": data.get("shape") if data.get("shape") in ("circle", "cone", "square") else None,
+                    "_to": to}
         if k == "drag":
             t = sc["tokens"].get(str(data.get("id", "")))
             # a hidden token's drag never leaves the DM's screen: not its spot, not even that it moved
@@ -3584,7 +3674,16 @@ class Tabletop:
         def clear(x, y):
             return dm or not sc["fog"] or seen[int(y) * cols + int(x)] == "1"
         if not dm and "S" in tiles:                     # secret doors look like wall
-            tiles = tiles.replace("S", ".")
+            # Dec 29: like whatever solid is beside them. Rock (".") in the middle of a painted wall line ("w")
+            # used to show players a gap exactly where the secret door was.
+            T = list(tiles)
+            for i, t in enumerate(T):
+                if t == "S":
+                    x, y = i % cols, i // cols
+                    near = [T[yy * cols + xx] for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+                            if 0 <= xx < cols and 0 <= yy < sc["rows"]]
+                    T[i] = "w" if near.count("w") + near.count("H") >= 2 else "."
+            tiles = "".join(T)
         if not dm and ("h" in tiles or "H" in tiles):   # a hidden wall looks like the floor beside it; a shown one is wall
             T = list(tiles.replace("H", "w"))
             for i, t in enumerate(T):
@@ -3730,7 +3829,11 @@ class Tabletop:
     def _cut(self, s):
         """The cutscene going on, if any (it ends by itself when the party moves to another scene)."""
         c = s.get("cut")
-        return c if c and c.get("sc") == s["active"] else None
+        if c and c.get("sc") != s["active"]:
+            # Dec 29: it's over for good once the party has gone elsewhere. It used to only look ended, so coming
+            # back to that scene later froze everyone in the old cutscene again.
+            s["cut"] = c = None
+        return c
 
     def _cut_on(self, s, sc):
         """The cutscene, if it's on this scene (players who went off elsewhere aren't held by it)."""
@@ -3839,6 +3942,8 @@ class Tabletop:
                 return True
             sc = s["scenes"].get(e.get("sc"))
             t = sc["tokens"].get(e.get("tok")) if sc else None
+            if e.get("tok") and not t:
+                return True                           # Dec 29: its token is gone: nothing for players to see
             return bool(t) and not self._seen_by_players(sc, t)
         order = [e for e in init["list"] if dm or not unseen(e)]
         cur = init["cur"]
@@ -3851,7 +3956,8 @@ class Tabletop:
             "names": names,
             "scenes": scenes, "active": s["active"] if dm else self._where(s, pid),
             "at": {q: self._where(s, q) for q in s["names"] if not self.is_dm(s, q)} if dm else {},
-            "chars": list(s["chars"].values()),
+            # Dec 29: a sheet's private notes only go to its own player and the DMs (everyone else's copy leaves them out)
+            "chars": [c if dm or c.get("owner") == pid else {k: v for k, v in c.items() if k != "notes"} for c in s["chars"].values()],
             "notes": [n for n in s["notes"].values() if dm or n["shared"]],
             "mine": s["mine"].get(pid, ""),
             "log": log,

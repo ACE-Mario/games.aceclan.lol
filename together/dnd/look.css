@@ -216,3 +216,6 @@ body.tt-page .camp-row:hover { transform: translateX(2px); }
   .tt-art-walk, .tt-art-ruler, .tt-art-d20, .tt-art-flame, #log > li.fresh, #rollPop:not([hidden]), .tt-pane,
   body.tt-page:not(.on-table) .start-hero, body.tt-page:not(.on-table) .box, body.tt-page:not(.on-table) #shelf { animation: none !important; }
 }
+
+/* Dec 29: the side panel (and the phone's bottom sheet) is solid, so the bright map doesn't show through its lower half */
+.tt-panel { background: #181411; }
