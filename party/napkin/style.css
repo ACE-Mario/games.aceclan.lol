@@ -78,6 +78,35 @@
 .napkin-problem { margin: 0; color: var(--text-2); display: flex; flex-direction: column; }
 .napkin-problem small { color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; }
 .napkin-selling { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+/* Selling points the inventor clicks through: the next ones are faded for them, hidden for everyone else. */
+.napkin-selling-box { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.napkin-selling li.out { animation: napkin-in .4s var(--ease) both; }
+.napkin-selling li.later { opacity: .4; font-style: italic; }
+.napkin-selling li.to-come { list-style: none; margin-left: -18px; color: var(--muted); font-size: .85rem; }
+
+/* Laid over the big-screen napkin: the laser pointer dot and the floating reactions. */
+.napkin-frame { position: relative; }
+.napkin-stage-pad.pointer { cursor: none; }
+.napkin-laser { position: absolute; width: 22px; height: 22px; margin: -2px 0 0 -2px; border-radius: 50%; pointer-events: none;
+  transform: translate(-50%, -50%); background: radial-gradient(circle, #ff3b3b 0 35%, rgb(255 59 59 / .35) 36% 100%);
+  box-shadow: 0 0 14px 4px rgb(255 59 59 / .45); transition: left .06s linear, top .06s linear; z-index: 2; }
+.napkin-laser[hidden] { display: none; }
+.napkin-floats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.napkin-float { position: absolute; bottom: 4%; padding: 4px 12px; border-radius: var(--r-pill); font-weight: 700; font-size: .95rem;
+  white-space: nowrap; background: var(--surface-3); color: var(--text); box-shadow: var(--shadow-1);
+  animation: napkin-float 2.4s ease-out both; }
+.napkin-float.r-want { background: var(--good); color: #0b1a10; }
+.napkin-float.r-ooh { background: var(--gold); color: #1d1606; }
+.napkin-float.r-yikes { background: var(--red); color: #fff; }
+@keyframes napkin-float { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 15% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-260px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .napkin-float { animation-duration: 1.2s; } .napkin-laser { transition: none; } }
+
+/* Questions: the inventor can tap one to put it in the spotlight. */
+.napkin-asks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.napkin-asks li.spot { padding: 4px 8px; margin-left: -8px; border-radius: var(--r); background: var(--accent-soft); font-size: 1.1rem; }
+.napkin-q { all: unset; cursor: pointer; }
+.napkin-q:hover, .napkin-q:focus-visible { text-decoration: underline; }
 
 .napkin-reacts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .napkin-react { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer;
@@ -102,9 +131,7 @@
 .napkin-deal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .napkin-deal-list > li { padding: 12px 16px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r);
   animation: napkin-in .5s var(--ease) both; }
-.napkin-deal-list > li:nth-child(2) { animation-delay: .5s; }
-.napkin-deal-list > li:nth-child(3) { animation-delay: 1s; }
-.napkin-deal-list > li:nth-child(n+4) { animation-delay: 1.5s; }
+/* (each row's delay is set by napkin.js: smallest raise first, biggest last) */
 .napkin-deals li.market { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--surface-2)); }
 .napkin-deals li.you { box-shadow: inset 3px 0 0 var(--accent); }
 .napkin-deal-head { display: flex; align-items: center; gap: 12px; }
@@ -115,7 +142,41 @@
 .napkin-backers span { padding: 2px 10px; border-radius: var(--r-pill); background: var(--surface-3); font-size: .85rem; }
 @keyframes napkin-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* ---- The end screen: every napkin of the night ---- */
+.napkin-mine { margin: 0; color: var(--text-2); }
+
+/* ---- The funding screen: every invention of the round, split your $1M ---- */
+.napkin-fund { display: flex; flex-direction: column; gap: 12px; }
+.napkin-fund-top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.napkin-fund-top p { margin: 0; max-width: 620px; color: var(--text-2); }
+.napkin-fund-left { display: flex; flex-direction: column; align-items: flex-end; }
+.napkin-fund-left small { color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; }
+.napkin-fund-left strong { font: 700 2rem var(--display); color: var(--gold); font-variant-numeric: tabular-nums; }
+.napkin-fund-left.zero strong { color: var(--good); }
+.napkin-fund-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.napkin-fund-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: var(--r-lg); }
+.napkin-fund-card.backed { border-color: var(--accent); }
+.napkin-fund-card.mine { opacity: .65; }
+.napkin-fund-card img, .napkin-fund-blank { width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; background: #fff;
+  box-shadow: 0 0 0 4px var(--paper); }
+.napkin-fund-blank { display: grid; place-items: center; color: #b9ae96; }
+.napkin-fund-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.napkin-fund-info b { font: 700 1.15rem var(--display); color: var(--gold); }
+.napkin-fund-info small { color: var(--muted); }
+.napkin-fund-info i { font-size: .85rem; color: var(--text-2); }
+.napkin-fund-amt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.napkin-fund-amt strong { flex: 1 0 64px; text-align: center; font: 700 1.3rem var(--display); font-variant-numeric: tabular-nums; }
+.napkin-fund-card p { margin: 0; }
+
+/* ---- The end screen: awards, then every napkin of the night ---- */
+.napkin-awards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.napkin-awards li { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r);
+  background: var(--surface-2); border: 1px solid var(--line); animation: napkin-in .5s var(--ease) both; }
+.napkin-awards li:nth-child(2) { animation-delay: .15s; } .napkin-awards li:nth-child(3) { animation-delay: .3s; }
+.napkin-awards li:nth-child(n+4) { animation-delay: .45s; }
+.napkin-awards small { color: var(--gold); text-transform: uppercase; letter-spacing: 1.5px; font-size: .7rem; font-weight: 700; }
+.napkin-awards b { font: 700 1.25rem var(--display); }
+.napkin-awards span { color: var(--text-2); font-size: .85rem; }
 .napkin-over { display: flex; flex-direction: column; gap: 14px; }
 .napkin-over h2 { margin: 0; }
 .napkin-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
@@ -133,6 +194,13 @@
   .napkin-banner { grid-template-columns: 1fr; }
   .napkin-card h2 { font-size: 1.5rem; }
   .napkin-deal-head { flex-wrap: wrap; }
+  .napkin-fund-left { align-items: flex-start; }
+  /* Funding on a phone: small napkin on the left of each card, and the Hand in bar stuck to the bottom. */
+  .napkin-fund-list { grid-template-columns: 1fr; }
+  .napkin-fund-card { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; }
+  .napkin-fund-card > .napkin-fund-amt, .napkin-fund-card > p { grid-column: 1 / -1; }
+  .napkin-fund > .napkin-row { position: sticky; bottom: 0; z-index: 4; padding: 10px 0;
+    background: linear-gradient(transparent, var(--bg, #0b0b10) 30%); }
 }
 
 /* Keep the napkin short enough that the tools / reactions / questions under it stay on screen on a laptop. */

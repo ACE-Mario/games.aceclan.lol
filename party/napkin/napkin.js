@@ -4,7 +4,8 @@
 // update and rebuilds the view, so anything that must survive an update is made ONCE up here and re-used:
 //   - the napkin drawing pad (its canvas keeps its picture when it's moved into the new view)
 //   - the pitch form (name, slogan, selling points), so typing isn't lost when someone else hands in
-//   - the big-screen canvas the pitched napkin is redrawn on
+//   - the big-screen canvas the pitched napkin is redrawn on (with the inventor's laser pointer dot over it)
+//   - the funding screen's split (what you've put on each invention), kept per round until you hand it in
 // Pen strokes go to the server as small "live" messages (like ACE Relay), never as moves: a move would send a fresh
 // view to everyone for every line drawn. The drawing code itself is ACE Relay's pad (../relay/pad.js).
 (() => {
@@ -21,6 +22,7 @@
     ["yikes", "Lawsuit waiting to happen"],
   ];
   const OFFERS = [0, 100, 200, 300, 500];        // quick offer buttons ($k); "All in" is added from your wallet
+  const BUDGET = 1000, STEP = 50;                // matches napkin.py: $1M a round, offers in steps of $50k
 
   let api = null;                                // room.js's api (send, socket, seatName ...), from the first render
   const live = m => api && api.socket && api.socket.connected && api.socket.emit("live", m);
@@ -237,6 +239,65 @@
   const stageCanvas = h("canvas", { class: "napkin-stage-pad", width: 1000, height: 750, "aria-label": "The napkin being pitched" });
   const stagePad = AcePad.make(stageCanvas);
   let stageKey = "";
+  // The frame is made once too, with two things laid over the napkin: the inventor's laser pointer dot and the
+  // reactions floating up from the bottom when investors tap them.
+  const laserDot = h("div", { class: "napkin-laser", hidden: true });
+  const floats = h("div", { class: "napkin-floats", "aria-hidden": "true" });
+  const stageFrame = h("div", { class: "napkin-frame" }, stageCanvas, laserDot, floats);
+
+  // Every napkin seen on the big screen this game, by "round:seat", so the funding screen can show them all as
+  // thumbnails without the server sending every drawing again. A page that missed some (a reload) asks for them.
+  const seen = new Map();
+  const thumbs = new Map();                      // "round:seat" -> picture (data URL), made once per napkin
+  function thumb(round, seat) {
+    const key = round + ":" + seat;
+    if (!thumbs.has(key) && seen.has(key)) thumbs.set(key, AcePad.picture(seen.get(key), 320));
+    return thumbs.get(key) || null;
+  }
+
+  // ---- The laser pointer: the inventor moves over their napkin, everyone sees a red dot there ----------------
+  let iPitch = false, laserSent = 0, laserOff = 0;
+  stageCanvas.addEventListener("pointermove", e => {
+    if (!iPitch) return;
+    const now = Date.now();
+    if (now - laserSent < 50) return;            // ~20 a second is smooth enough and light on the server
+    laserSent = now;
+    const r = stageCanvas.getBoundingClientRect();
+    const x = Math.round(Math.max(0, Math.min(1000, (e.clientX - r.left) * 1000 / r.width)));
+    const y = Math.round(Math.max(0, Math.min(750, (e.clientY - r.top) * 750 / r.height)));
+    live({ k: "laser", x, y });
+    showLaser([x, y]);                           // the server doesn't echo it back to the sender
+  });
+  stageCanvas.addEventListener("pointerleave", () => { if (iPitch) { live({ k: "laser", off: true }); showLaser(null); } });
+  function showLaser(at) {
+    clearTimeout(laserOff);
+    if (!at) { laserDot.hidden = true; return; }
+    laserDot.hidden = false;
+    laserDot.style.left = (at[0] / 10) + "%";
+    laserDot.style.top = (at[1] / 7.5) + "%";
+    laserOff = setTimeout(() => { laserDot.hidden = true; }, 2500);   // goes away if the inventor stops moving
+  }
+  let listening = false;
+  function listen() {                            // once the socket exists: laser messages from the inventor
+    if (listening || !api || !api.socket) return;
+    listening = true;
+    api.socket.on("live", m => { if (m && "laser" in m) showLaser(m.laser); });
+  }
+
+  // ---- Floating reactions: when a count goes up, that many bubbles float up over the napkin ------------------
+  let floatKey = "", floatSeen = null;
+  function floatReacts(key, reacts) {
+    if (key !== floatKey) { floatKey = key; floatSeen = { ...reacts }; return; }   // new pitch: start counting here
+    for (const [k, label] of REACTS) {
+      const more = Math.min(4, (reacts[k] || 0) - (floatSeen[k] || 0));
+      for (let i = 0; i < more; i++) {
+        const b = h("span", { class: "napkin-float r-" + k, style: { left: (10 + Math.random() * 75) + "%", animationDelay: (i * 0.15) + "s" } }, label);
+        floats.append(b);
+        setTimeout(() => b.remove(), 2600);
+      }
+    }
+    floatSeen = { ...reacts };
+  }
 
   // ==================================================================================================================
   // The host's voice cues (host.js). Each fires once when the game reaches that moment.
@@ -253,6 +314,7 @@
       lastReacts = null;
       if (s.over) {
         NapkinHost.say(Array.isArray(s.winner) && s.winner.length > 1 ? "winner_tie" : "winner", { now: true });
+        if ((pub.awards || []).length) NapkinHost.say("awards");
         NapkinHost.say("goodbye");
       } else if (s.phase === "write") {
         if (s.round === 1) { NapkinHost.say("welcome", { now: true }); NapkinHost.say("explain_short"); }
@@ -265,6 +327,8 @@
         if (was === "draw" && s.answered && s.answered.length >= s.seats.length) NapkinHost.say("draws_in", { now: true });
         NapkinHost.say("pitch_intro", { now: was !== "draw" });
         if (pub.stage && s.seats[pub.stage.seat] && s.seats[pub.stage.seat].bot) NapkinHost.say("pitch_bot");
+      } else if (s.phase === "fund") {
+        NapkinHost.say("fund", { now: true });
       } else if (s.phase === "invest") {
         const lastPitch = pub.order && pub.pitched && pub.pitched.length === pub.order.length - 1;
         NapkinHost.say(lastPitch ? "invest_last" : "invest", { now: true });
@@ -288,6 +352,7 @@
       }
       if (s.phase === "pitch") once("pitch_wrap", left <= 10 && left > 3);
       if (s.phase === "invest") once("invest_5", left <= 5 && left > 1);
+      if (s.phase === "fund") once("fund_10", left <= 10 && left > 3);
     }
     // The crowd: lots of one reaction since the last check, and now and then a nudge when a question comes in.
     if (s.phase === "pitch" && pub.reacts) {
@@ -381,15 +446,30 @@
     if (key !== stageKey) {                          // a new pitch: draw it again stroke by stroke
       stageKey = key;
       stagePad.replay(st.strokes || [], 2600);
+      seen.set(key, st.strokes || []);
+      showLaser(null);
     }
+    const mine = ui.seat === st.seat && s.phase === "pitch";
+    // Selling points: the inventor clicks through them. They see every one (the ones not out yet faded) and a
+    // button for the next; everyone else sees the ones that are out and how many are still to come.
+    const all = mine && Array.isArray(s.myPoints) ? s.myPoints : st.points;
+    const out = st.points.length, total = st.total != null ? st.total : out;
+    let selling = null;
+    if (all.length) {
+      selling = h("div", { class: "napkin-selling-box" },
+        h("ul", { class: "napkin-selling" }, all.map((p, i) => h("li", { class: i < out ? "out" : "later" }, p)),
+          !mine && total > out ? h("li", { class: "to-come" }, `${total - out} more to come...`) : null),
+        mine && out < all.length ? ui.button(`Show selling point ${out + 1}`, "reveal", {}, { class: "small" }) : null);
+    } else if (total > out) selling = h("p", { class: "muted small" }, `${total} selling point${total > 1 ? "s" : ""} to come...`);
     return h("div", { class: "napkin-stage" + (small ? " small" : "") },
-      h("div", { class: "napkin-frame" }, stageCanvas),
+      stageFrame,
       h("div", { class: "napkin-card" },
         h("span", { class: "ace-eyebrow" }, `${ui.name(st.seat)}'s invention`),
         h("h2", {}, st.name),
         st.slogan ? h("p", { class: "napkin-slogan" }, "“" + st.slogan + "”") : null,
         h("p", { class: "napkin-problem" }, h("small", {}, st.by != null ? `The problem, from ${ui.name(st.by)}` : "The problem"), st.problem),
-        st.points.length ? h("ul", { class: "napkin-selling" }, st.points.map(p => h("li", {}, p))) : null));
+        selling,
+        mine ? h("p", { class: "muted small" }, "Point at your napkin with the mouse: everyone sees a laser dot there.") : null));
   }
 
   function reactBar(s, ui) {
@@ -405,6 +485,14 @@
     const st = ui.pub.stage;
     const mine = ui.seat === st.seat;
     const asks = ui.pub.asks || [];
+    const spot = ui.pub.spot;
+    floatReacts(s.round + ":" + st.seat, ui.pub.reacts || {});
+    // A question: the inventor taps one to put it in the spotlight ("now answering") for everyone.
+    const question = (a, i) => h("li", { class: i === spot ? "spot" : "" },
+      mine ? h("button", { type: "button", class: "napkin-q", title: "Put this question in the spotlight",
+        onclick: () => ui.send("spot", { value: i }) }, h("b", {}, a.seat == null ? "Watcher" : ui.name(a.seat)), " ", a.text)
+        : [h("b", {}, a.seat == null ? "Watcher" : ui.name(a.seat)), " ", a.text],
+      i === spot ? h("span", { class: "ace-chip gold" }, "Now answering") : null);
     return h("div", { class: "napkin-pitch" },
       h("div", { class: "napkin-banner" + (mine ? " mine" : "") },
         mine ? h("b", {}, "You're on! Sell it out loud.") : h("b", {}, `${ui.name(st.seat)} is pitching`),
@@ -414,8 +502,9 @@
       reactBar(s, ui),
       h("div", { class: "napkin-asks" },
         h("span", { class: "ace-eyebrow" }, "Questions from the investors"),
-        asks.length ? h("ol", {}, asks.map(a => h("li", {}, h("b", {}, a.seat == null ? "Watcher" : ui.name(a.seat)), " ", a.text)))
+        asks.length ? h("ol", {}, asks.map(question))
           : h("p", { class: "muted small" }, mine ? "Questions show up here. Answer them out loud." : "Ask the inventor something."),
+        mine && asks.length ? h("p", { class: "muted small" }, "Tap a question to show everyone you're answering it.") : null,
         mine ? null : ui.field(`ask-${s.round}-${st.seat}`, { move: "ask", placeholder: "Is it dishwasher safe?", button: "Ask", max: 80, clear: true })));
   }
 
@@ -441,19 +530,116 @@
       stage(s, ui, true), reactBar(s, ui), offer, ui.waiting());
   }
 
+  // ---- The funding screen: every invention of the round, split your $1M across them ------------------------
+  // The +/- buttons change the split here in the page only (nothing is sent until Hand in), so they redraw just
+  // this screen, in place: fundBox is made once and refilled by fillFund() with the last update's s and ui.
+  let split = {}, splitKey = "", askedNapkins = "", fundS = null, fundUi = null;
+  const fundBox = h("div", { class: "napkin-fund" });
+  function fundView(s, ui) {
+    fundS = s; fundUi = ui;
+    fillFund();
+    return fundBox;
+  }
+  function fillFund() {
+    const s = fundS, ui = fundUi;
+    const list = ui.pub.fund || [];
+    const key = String(s.round);
+    if (key !== splitKey) {                          // a new round: start from what the server has (a reload), or nothing
+      splitKey = key;
+      split = s.myAnswer && typeof s.myAnswer === "object" ? { ...s.myAnswer } : {};
+    }
+    // Missing drawings (this page reloaded, or joined late): ask the server for this round's once.
+    if (list.some(f => !seen.has(f.round + ":" + f.seat)) && askedNapkins !== key && !ui.watching) {
+      askedNapkins = key;
+      ask("napkins").then(res => {
+        if (!res || !res.napkins) return;
+        for (const [seat, ink] of Object.entries(res.napkins)) seen.set(s.round + ":" + seat, ink);
+        if (fundS && fundS.phase === "fund") fillFund();
+      });
+    }
+    const spent = Object.values(split).reduce((a, b) => a + b, 0);
+    const left = BUDGET - spent;
+    const handed = s.myAnswer && typeof s.myAnswer === "object";
+    const same = handed && JSON.stringify(Object.entries(s.myAnswer).filter(([, v]) => v).sort())
+      === JSON.stringify(Object.entries(split).filter(([, v]) => v).sort());
+    const change = (seat, by) => {
+      const was = split[seat] || 0;
+      const now = Math.max(0, Math.min(was + left, was + by));
+      split = { ...split, [seat]: now - (now % STEP) };
+      if (!split[seat]) delete split[seat];
+      fillFund();
+    };
+    const cards = list.map(f => {
+      const mine = f.seat === ui.seat;
+      const amt = split[f.seat] || 0;
+      const pic = thumb(f.round, f.seat);
+      return h("li", { class: "napkin-fund-card" + (mine ? " mine" : "") + (amt ? " backed" : "") },
+        pic ? h("img", { src: pic, alt: f.name }) : h("div", { class: "napkin-fund-blank" }, "Napkin"),
+        h("div", { class: "napkin-fund-info" },
+          h("b", {}, f.name), h("small", {}, `by ${ui.name(f.seat)}`),
+          f.slogan ? h("i", {}, "“" + f.slogan + "”") : null),
+        mine || ui.watching ? h("p", { class: "muted small" }, mine ? "Yours. You can't back it." : "")
+          : h("div", { class: "napkin-fund-amt" },
+            h("button", { type: "button", class: "btn small", disabled: !amt, onclick: () => change(f.seat, -100) }, "−100k"),
+            h("strong", {}, money(amt)),
+            h("button", { type: "button", class: "btn small", disabled: left < STEP, onclick: () => change(f.seat, 100) }, "+100k"),
+            h("button", { type: "button", class: "btn small", disabled: left < STEP, onclick: () => change(f.seat, left) }, "Rest")));
+    });
+    fundBox.replaceChildren(
+      h("div", { class: "napkin-banner" }, h("b", {}, "Fund the inventions"), ui.clock()),
+      ui.watching ? h("p", { class: "muted" }, "The investors are splitting their money. Sealed until the deals.")
+        : h("div", { class: "napkin-fund-top" },
+          h("p", {}, "Split your ", h("b", {}, money(BUDGET)), " across the inventions you believe in. Back the one that raises the most and you get half your stake back as a bonus."),
+          h("div", { class: "napkin-fund-left" + (left ? "" : " zero") }, h("small", {}, "Left to invest"), h("strong", {}, money(left)))),
+      h("ol", { class: "napkin-fund-list" }, cards),
+      ui.watching ? null : h("div", { class: "napkin-row" },
+        h("button", { type: "button", class: "btn primary big", onclick: () => ui.send("fund", { split }) },
+          handed ? (same ? "Handed in" : "Hand in again (update it)") : "Hand in my offers"),
+        h("button", { type: "button", class: "btn", disabled: !spent, onclick: () => { split = {}; fillFund(); } }, "Start again"),
+        handed && same ? h("span", { class: "napkin-ok" }, "Offers in. You can change them until the clock runs out.") : null,
+        left && !handed ? h("span", { class: "muted small" }, "Money you don't invest this round is lost.") : null),
+      ui.waiting());
+  }
+
+  // The list is built once per round and re-used on later updates, so the reveal isn't restarted (or spoiled) by
+  // an update half-way through.
+  let dealsKey = "", dealsList = null;
   function dealsView(s, ui) {
     const rows = ui.pub.deals || [];
-    return h("div", { class: "napkin-deals" },
-      h("span", { class: "ace-eyebrow" }, `Round ${s.round} deals`), ui.clock(),
-      h("ol", { class: "napkin-deal-list" }, rows.map(r => h("li", { class: (r.market ? "market" : "") + (r.seat === ui.seat ? " you" : "") },
+    // The reveal: the smallest raise comes in first and the biggest last, each amount counting up as it lands.
+    const fresh = dealsKey !== String(s.round);
+    dealsKey = String(s.round);
+    const n = rows.length;
+    const list = !fresh && dealsList ? dealsList : dealsList = h("ol", { class: "napkin-deal-list" }, rows.map((r, i) => {
+      const at = (n - 1 - i) * 1.1;                  // seconds until this row slides in
+      const amount = h("strong", {}, money(r.raised));
+      if (fresh && window.AceFX && !AceFX.still()) {
+        amount.textContent = "$0";
+        setTimeout(() => {
+          AceFX.countUp(amount, 0, r.raised, money, 900);
+          if (i === 0 && r.raised) { AceFX.sound("win"); if (r.market && (r.seat === ui.seat || r.backers.some(b => b.seat === ui.seat))) AceFX.confetti(90); }
+        }, at * 1000 + 300);
+      }
+      return h("li", { class: (r.market ? "market" : "") + (r.seat === ui.seat ? " you" : ""), style: { animationDelay: (fresh ? at : 0) + "s" } },
         h("div", { class: "napkin-deal-head" },
           h("div", {}, h("b", {}, r.name), h("small", {}, `by ${ui.name(r.seat)} · ${r.problem}`)),
-          h("strong", {}, money(r.raised)),
+          amount,
           r.market ? h("span", { class: "ace-chip gold" }, "Goes to market") : null),
         r.backers.length ? h("p", { class: "napkin-backers" }, r.backers.map(b =>
           h("span", {}, `${ui.name(b.seat)} ${money(b.amount)}${r.market ? ` (+${money(Math.floor(b.amount / 2))} bonus)` : ""}`)))
-          : h("p", { class: "muted small" }, "No takers.")))),
-      scoreboard(s, ui));
+          : h("p", { class: "muted small" }, "No takers."));
+    }));
+    // My round at a glance: what I raised and what my backing earned me.
+    let mineLine = null;
+    if (!ui.watching && ui.seat != null) {
+      const own = rows.find(r => r.seat === ui.seat);
+      const bonus = rows.filter(r => r.market).flatMap(r => r.backers).filter(b => b.seat === ui.seat)
+        .reduce((a, b) => a + Math.floor(b.amount / 2), 0);
+      mineLine = h("p", { class: "napkin-mine" }, `This round you raised ${money(own ? own.raised : 0)}`,
+        bonus ? ` and earned ${money(bonus)} in bonuses from backing a hit.` : ".");
+    }
+    return h("div", { class: "napkin-deals" },
+      h("span", { class: "ace-eyebrow" }, `Round ${s.round} deals`), ui.clock(), list, mineLine, scoreboard(s, ui));
   }
 
   // The end screen: every napkin of the night with what it raised.
@@ -461,9 +647,12 @@
     const napkins = ui.pub.napkins || [];
     const ink = (round, seat) => (napkins.find(n => n.round === round && n.seat === seat) || {}).strokes || [];
     const gallery = (ui.pub.gallery || []).slice().sort((a, b) => b.raised - a.raised);
+    const awards = ui.pub.awards || [];
     return h("div", { class: "napkin-over" },
       h("h2", {}, "The expo"),
       scoreboard(s, ui),
+      awards.length ? h("ul", { class: "napkin-awards" }, awards.map(a => h("li", { class: "aw-" + a.key },
+        h("small", {}, a.title), h("b", {}, ui.name(a.seat)), h("span", {}, a.text)))) : null,
       h("div", { class: "napkin-gallery" }, gallery.map(g => h("figure", { class: g.market ? "market" : "" },
         h("img", { src: AcePad.picture(ink(g.round, g.seat), 360), alt: g.name }),
         h("figcaption", {}, h("b", {}, g.name), h("small", {}, `${ui.name(g.seat)} · ${money(g.raised)}`),
@@ -475,7 +664,10 @@
     game: "napkin",
     render(s, ui) {
       if (!api) api = ui.api;
+      listen();
       canDraw = !!(s.started && !s.over && s.phase === "draw" && !ui.watching);
+      iPitch = !!(s.started && !s.over && s.phase === "pitch" && ui.pub.stage && ui.seat === ui.pub.stage.seat);
+      stageCanvas.classList.toggle("pointer", iPitch);
       if (!s.started) return lobby(s, ui);
       if (s.phase === "write") {
         const key = `${s.round}`;
@@ -493,6 +685,7 @@
         case "draw": return drawView(s, ui);
         case "pitch": return pitchView(s, ui);
         case "invest": return investView(s, ui);
+        case "fund": return fundView(s, ui);
         case "deals": return dealsView(s, ui);
         default: return null;
       }

@@ -1,7 +1,9 @@
 // Browser playthrough of Back of the Napkin (party/napkin): three real browsers (Ann, Bo, Cy) + one bot play a whole
 // one-round game the way people would: write two problems, pick one someone else wrote, sketch with the mouse, name the invention, hand in, reload
-// mid-sketch (the drawing must come back), pitch and press I'm done, ask questions, react, make sealed offers, then
-// check the deals and the end gallery. Fails on any page error, a missing step or a blank napkin.
+// mid-sketch (the drawing must come back), pitch (click through the selling points, wave the laser pointer, put a
+// question in the spotlight) and press I'm done, ask questions, react, split the money on the funding screen (one
+// investor reloads there: the thumbnails must come back), then check the deals, the awards and the end gallery.
+// Fails on any page error, a missing step or a blank napkin.
 //
 //   python server/server.py --local            # in another terminal
 //   node server/playtest/napkin_browsers.js [width 1280] [height 800]
@@ -10,7 +12,8 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const [W = "1280", H = "800"] = process.argv.slice(2);
 const OUT = process.env.SHOTDIR || "/tmp/ace-napkin"; fs.mkdirSync(OUT, { recursive: true });
-const URL = "http://localhost:5050/party/napkin/";
+// ACE_BASE (set by tools/test/run.py) points at a throwaway test server; otherwise the usual local one.
+const URL = (process.env.ACE_BASE || "http://localhost:5050") + "/party/napkin/";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fails = [];
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails.push(what); };
@@ -114,13 +117,13 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   for (const p of pages) await p.click(".napkin-form button[type=submit]");
 
   // ---- Pitches: up to 4 (3 people + the bot). People press I'm done after a few seconds ----
-  let pitches = 0, asked = false, deals = [];
+  let pitches = 0, asked = false, deals = [], revealed = false, lasered = false, spotted = false, funded = 0, fundChecked = false;
   for (let guard = 0; guard < 400 && pitches < 9; guard++) {
     const phases = await Promise.all(pages.map(state));
     if (phases.some(s => /napkin-over/.test(s.phase))) break;
     if (phases.some(s => /napkin-deals/.test(s.phase))) {   // the deals: read them once they've all slid in
       if (!deals.length) {
-        await sleep(2500);
+        await sleep(6000);                    // the reveal: one row a second, smallest first, amounts counting up
         await shot(A, "04-deals");
         deals = await A.evaluate(() => [...document.querySelectorAll(".napkin-deal-list > li")].map(li => li.innerText.replace(/\s+/g, " ")));
       }
@@ -129,9 +132,55 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     }
     for (const [i, p] of pages.entries()) {
       const s = phases[i];
+      if (/napkin-fund/.test(s.phase)) {
+        if (!fundChecked && i === 1) {        // Bo reloads on the funding screen: every napkin's thumbnail comes back
+          fundChecked = true;
+          await B.reload();
+          check(await waitFor(B, "napkin-fund", 15000), "Bo is back on the funding screen after a reload");
+          await sleep(1500);
+          const n = await B.$$eval(".napkin-fund-card img", is => is.length);
+          check(n === 4, `the funding screen shows all 4 napkins after a reload (${n})`);
+          await shot(B, "04-fund");
+        }
+        if (await p.$(".napkin-fund-card:not(.mine) .napkin-fund-amt button:text-is('+100k')")) {
+          if (!(await p.innerText(".napkin-fund")).includes("Offers in")) {
+            const plus = p.locator(".napkin-fund-card:not(.mine) .napkin-fund-amt button:text-is('+100k')").first();
+            await plus.click(); await plus.click();     // (the screen redraws on each click, so a locator, not a handle)
+            await p.click(".napkin-fund-card:not(.mine) >> nth=1 >> button:text-is('Rest')");
+            const left = await p.innerText(".napkin-fund-left strong");
+            check(left === "$0", `${p.nm}'s whole $1M is split (left: ${left})`);
+            await p.click(".napkin-fund button:text-is('Hand in my offers')");
+            funded++;
+          }
+        }
+        continue;
+      }
       if (/napkin-pitch/.test(s.phase) && s.text.includes("You're on!")) {
-        await sleep(3000);
+        // The clicker: the selling point is hidden for the others until the inventor shows it.
+        const other = pages[(i + 1) % 3];
+        const hidden = await other.$$eval(".napkin-card", cs => cs.filter(c => /1 (more|selling point) to come/.test(c.innerText)).length);
+        const btn = await p.$("button:text-matches('Show selling point')");
+        if (btn) {
+          check(hidden === 1, `${other.nm} sees "1 more to come" before ${p.nm} shows the point (${hidden})`);
+          await btn.click(); await sleep(700);
+          const out = await other.$$eval(".napkin-selling li.out", ls => ls.map(l => l.innerText));
+          if (out.includes("It has a little light on it.")) revealed = true;
+        }
+        // The laser pointer: moving over the napkin puts a dot on another player's screen.
+        const r = await p.locator(".napkin-stage-pad").boundingBox();
+        await p.mouse.move(r.x + r.width * .3, r.y + r.height * .3);
+        await p.mouse.move(r.x + r.width * .5, r.y + r.height * .4, { steps: 5 });
+        await sleep(400);
+        if (await other.$eval(".napkin-laser", d => !d.hidden).catch(() => false)) lasered = true;
+        await sleep(1500);
+        if (!spotted && !(await p.$(".napkin-q"))) {     // make sure there's a question to put in the spotlight
+          await other.fill(".napkin-asks input", "Does it come in blue?", { timeout: 3000 })
+            .then(() => other.press(".napkin-asks input", "Enter")).then(() => sleep(600), () => {});
+        }
+        const q = await p.$(".napkin-q");
+        if (q) { await q.click(); await sleep(500); spotted = spotted || await other.$(".napkin-asks li.spot").then(Boolean); }
         await shot(p, `03-pitching-${++pitches}`);
+        await shot(other, `03-watching-${pitches}`);
         await p.click("button:text-is(\"I'm done\")").catch(() => {});
       } else if (/napkin-pitch/.test(s.phase) && s.text.includes("is pitching")) {
         await p.click(".napkin-react.r-ooh").catch(() => {});
@@ -147,6 +196,10 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
     await sleep(700);
   }
   check(asked, "an investor asked a question");
+  check(revealed, "an inventor clicked a selling point onto everyone's screen");
+  check(lasered, "the laser pointer showed on another player's screen");
+  check(spotted, "a question was put in the spotlight");
+  check(funded === 3, `all three people handed in on the funding screen (${funded})`);
   console.log("     deals:", deals);
   check(deals.length === 4, "four inventions in the deals");
   check(deals.some(d => /goes to market/i.test(d)), "one invention went to market");
@@ -158,6 +211,9 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
   await shot(A, "05-over");
   const gallery = await A.evaluate(() => [...document.querySelectorAll(".napkin-gallery img")].map(i => i.src.length));
   check(gallery.length === 4 && gallery.every(n => n > 3000), `gallery shows 4 drawn napkins (${gallery})`);
+  const awards = await A.$$eval(".napkin-awards li", ls => ls.map(l => l.innerText.replace(/\s+/g, " ")));
+  console.log("     awards:", awards);
+  check(awards.length >= 1, "the end screen hands out awards");
 
   for (const e of errs) fails.push(e);
   console.log(errs.size ? [...errs].join("\n") : "no page errors");
