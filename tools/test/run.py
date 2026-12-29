@@ -116,6 +116,8 @@ TESTS = [
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
          "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
+    Test("board-browsers", {"pr"}, node("server/playtest/board_browsers.js"),
+         "ACE Board with 2 browsers: notes, smart guides, nudge, laser, timer, dot vote, clear + bring back", needs="server", timeout=300),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
          "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
     *[Test(f"monkey-{g}", {"pr"}, node("server/playtest/party_monkey.js", g, path, "30"),

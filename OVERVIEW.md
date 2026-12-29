@@ -236,7 +236,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   (`../table3d/landlord.js`). Never use Monopoly's name, board or card text. `landlord.py`
 
 **together/** (named, saved rooms: `?b=` / `?c=` slugs, saved under `server/saved/`)
-- `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures). `board.py`
+- `board/`: ACE Board, live whiteboard (PDF/Word pages as pictures, frames, joined arrows, follow/present, templates).
+  Dec 29: smart guides when moving (snap to nearby edges/middles, Alt = free), arrow-key nudge, smooth pen curves
+  (`penPath`), diamond shape, laser pointer (L, live `laser` trails never kept), shared timer (`timer` action,
+  view sends seconds left), dot voting on notes/pictures (`vote_start`/`vote_end`/`vote_clear` + live `vote`,
+  dots kept on items as `v`, own dots only while open), leader's "Bring the board back" for 10 min after Clear
+  (`unclear`). Test: `node server/playtest/board_browsers.js` (run.py `board-browsers`). `board.py`
 - `bingo/`: ACE Bingo, prediction bingo made together (Game Awards). `bingo.py`
 - `dnd/`: ACE Tabletop, online D&D table. `dnd.js` (main, 5k lines), `charsheet.js` (sheets + SRD builder),
   `encounter.js`, `npcgen.js`, `treasure.js`, `gen/` (dungeon/town/wild map generators on `gen/core.js`),
