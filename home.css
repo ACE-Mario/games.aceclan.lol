@@ -135,6 +135,77 @@ html, body { overflow-x: clip; }
 .finder-empty b { font: 700 1.4rem var(--display); letter-spacing: 1px; color: var(--text); }
 .finder-empty .btn { margin-top: 6px; }
 
+/* "Pick for us" (shared/shelves.js): a random game from what's showing */
+.finder-pick {   /* icon only (a die); the hero has the worded "Pick for us" button */
+  flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 10px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2);
+  transition: border-color var(--dur-1), background var(--dur-1), color var(--dur-1);
+}
+.finder-pick:hover, .finder-pick:focus-visible { background: var(--surface-3); border-color: var(--line-strong); color: var(--text); }
+.finder-pick:disabled { opacity: .45; cursor: default; }
+.finder .finder-pick svg { margin: 0; width: 19px; height: 19px; }
+.finder-pick circle { fill: currentColor; stroke: none; }
+
+/* Kind chips (Drawing, Voice, Quiz...): built from the cards' tags; one at a time */
+.kinds { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 -24px; }   /* closer to the shelves than the shelves' 44px gap */
+.kinds[hidden] { display: none; }
+.kinds:first-child { margin-top: 4px; }
+.recent + .kinds { margin-top: -24px; }   /* and closer to Played lately */
+.kind-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: var(--r-pill); cursor: pointer;
+  background: transparent; border: 1px solid var(--line); color: var(--text-2); font: 600 .85rem var(--body);
+  transition: background var(--dur-1), border-color var(--dur-1), color var(--dur-1);
+}
+.kind-chip[hidden] { display: none; }
+.kind-chip small { font: 700 .72rem/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.kind-chip:hover { background: rgba(255,255,255,.04); border-color: var(--line-strong); color: var(--text); }
+.kind-chip[aria-pressed="true"] { background: var(--surface-3); border-color: var(--line-strong); color: var(--text); box-shadow: var(--edge); }
+.kind-chip[aria-pressed="true"] small { color: var(--text-2); }
+.kind-chip.new::before, .kind-chip.offline::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.kind-chip.offline::before { background: var(--good); }
+
+/* "New" on games added lately (data-added on the card), "Needs the server" while it's off */
+.new-badge, .needs-badge {
+  position: absolute; z-index: 2; top: 10px; left: 10px; padding: 5px 9px; border-radius: var(--r-pill);
+  font: 700 .7rem/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase;
+}
+.new-badge { color: #1d1606; background: var(--gold); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+/* 40-odd badges at once was noise: the dimmed art says it, the badge only shows on hover/focus (mouse) */
+.needs-badge { top: auto; bottom: 10px; color: var(--text-2); background: rgba(11,11,16,.82); border: 1px solid rgba(255,255,255,.12);
+  opacity: 0; transition: opacity var(--dur-2); }
+.game:hover .needs-badge, .game:focus-visible .needs-badge { opacity: 1; }
+@media (hover: none) { .needs-badge { display: none; } }
+.game.needs-server .art > :is(svg, img, .mini) { opacity: .5; filter: grayscale(.6) drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+.game.needs-server h3 { color: var(--text-2); }
+.pill.down { cursor: pointer; }
+.pill.down:hover { border-color: var(--line-strong); color: var(--text); }
+
+/* The "Pick for us" spotlight */
+.pick-spot { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: rgba(6,6,10,.72); }
+.pick-spot[hidden] { display: none; }
+.pick-card {
+  --g1: #20242f; --g2: #13161d; --glow: var(--accent);
+  position: relative; width: min(440px, 100%); border-radius: var(--r-lg); overflow: hidden;
+  background: var(--surface-1); border: 1px solid var(--line-strong); box-shadow: var(--shadow-2);
+}
+.pick-art { aspect-ratio: 16 / 8; display: grid; place-items: center; border-bottom: 1px solid rgba(0,0,0,.35);
+  background: radial-gradient(ellipse 70% 75% at 50% 40%, color-mix(in srgb, var(--glow) 18%, transparent), transparent 75%), linear-gradient(160deg, var(--g1), var(--g2)); }
+.pick-art svg, .pick-art img { width: 46%; height: auto; filter: drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+.pick-body { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; }
+.pick-body h3 { margin: 0; font-size: 2rem; line-height: 1; letter-spacing: .5px; }
+.pick-body p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.pick-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+.pick-meta span { font: 700 .7rem/1 var(--display); letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 9px; }
+.pick-meta span.needs { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.pick-btns { display: flex; gap: 8px; margin-top: 6px; }
+.pick-btns .btn { flex: 1; }
+.pick-btns .btn[hidden] { display: none; }
+.pick-x { position: absolute; z-index: 1; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 1.3rem; line-height: 1;
+  color: #fff; background: rgba(11,11,16,.7); border: 1px solid rgba(255,255,255,.14); }
+.pick-spot.rolled .pick-card { animation: pick-roll .35s var(--ease); }
+@keyframes pick-roll { from { opacity: .3; transform: translateY(8px) rotate(-1.5deg) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .pick-spot.rolled .pick-card { animation: none; } }
+
 /* Played lately: small chips of the last games opened from here */
 .recent[hidden], .recent:empty { display: none; }
 .recent h2 { margin: 0 0 10px; font-size: .82rem; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); }
@@ -240,6 +311,10 @@ html, body { overflow-x: clip; }
   .finder-tools { margin: 0 0 10px; flex: none; }
   .finder-search, .finder-size { height: 44px; }
   .finder-search kbd { display: none; }
+  .finder-pick { width: 44px; height: 44px; }
+  .kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -20px; padding-inline: 20px; }
+  .kinds::-webkit-scrollbar { display: none; }
+  .kind-chip { flex: none; }
   .shelf-tabs {
     position: sticky; top: 60px; z-index: 20; padding: 5px; margin: 0 -20px 4px; padding-inline: 20px; border-radius: 0;
     background: rgba(13,13,18,.92); border-block: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
