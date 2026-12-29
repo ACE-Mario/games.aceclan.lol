@@ -83,6 +83,8 @@ TESTS = [
     Test("squads-puzzles", {"quick"}, node("daily/squads/check.js"), "Squads hand-made puzzles: 4x4, no repeats"),
     Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
+    Test("punchline-rules", {"quick"}, py("server/playtest/punchline_rules.py"),
+         "Punchline: Last Laugh styles, gold/silver/bronze picks, prompt swap, recap, chest menus"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
     Test("court-cases", {"quick"}, py("party/court/tools/check_cases.py"), "Kangaroo Court cases.json shape + house rules"),
     Test("minecraft-rooms", {"quick"}, py("minecraft/rooms/check_all.py"), "hand-built Minecraft rooms use real 26.x blocks"),

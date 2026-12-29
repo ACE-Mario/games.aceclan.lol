@@ -595,11 +595,18 @@
 
     punchline(s, p, x) {
       if (s.phase === "write" && p.phase !== "write") { x.bump(`Round ${ord(s.round)}`, "Write something funny"); x.line("write"); }
-      if (s.phase === "final_write" && p.phase !== "final_write") { x.bump("The Last Laugh", "One prompt for everyone. Triple points."); x.line("final_write"); }
-      if ((s.phase === "vote" || s.phase === "final_vote") && p.phase !== s.phase) x.line("vote");
+      // The Last Laugh comes in three styles (s.kind): one answer each, Three of a kind, or Initials.
+      if (s.phase === "final_write" && p.phase !== "final_write") {
+        const sub = { three: "Three of a kind: three answers each", letters: "Initials: every word starts with the letters" }[s.kind] || "One prompt for everyone";
+        x.bump("The Last Laugh", sub); x.line(s.kind === "three" ? "final_three" : s.kind === "letters" ? "final_letters" : "final_write");
+      }
+      if (s.phase === "vote" && p.phase !== s.phase) x.line("vote");
+      if (s.phase === "final_vote" && p.phase !== s.phase) x.line("final_vote");
       if ((s.phase === "reveal" || s.phase === "final_reveal") && (p.phase !== s.phase || (s.match && p.match && s.match.num !== p.match.num))) {
         const a = (s.match && s.match.answers) || [], votes = a.map(v => (v.voters || []).length), tot = votes.reduce((m, v) => m + v, 0);
-        if (a.length === 2 && tot && Math.max(...votes) === tot) { x.mood("big"); x.line("sweep"); }
+        if (s.phase === "reveal" && s.match && s.match.note === "jinx") { x.mood("wrong"); x.line("jinx"); }
+        else if (s.phase === "reveal" && s.match && s.match.note === "walkover") { x.mood("right", 1400); x.line("walkover"); }
+        else if (a.length === 2 && tot && Math.max(...votes) === tot) { x.mood("big"); x.line("sweep"); }
         else { x.mood("right", 1600); if (Math.random() < 0.4) x.line("reveal"); }
       }
       if (s.phase === "scores" && p.phase !== "scores") x.line("scores");
