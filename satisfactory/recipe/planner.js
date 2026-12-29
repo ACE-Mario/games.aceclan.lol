@@ -121,13 +121,13 @@
       const scale = c.max ? x[c.S] : 1;
       const used = [], flow = {};
       const add = (it, k, v) => { const f = (flow[it] = flow[it] || { made: 0, used: 0, mined: 0, fed: 0, out: 0 }); f[k] += v; };
-      let power = 0, machines = 0, buildingsTotal = 0;
+      let power = 0, made = 0, machines = 0, buildingsTotal = 0;   // made = MW from power plants in the plan
       c.recList.forEach((id, j) => {
         const m = x[j];
         if (m < 1e-5) return;                          // dust left by the solver's tiny nudges
         const r = recipes[id];
         used.push({ id, machines: m, power: m * mw(id) });
-        power += m * mw(id); machines += m; buildingsTotal += Math.ceil(m - 1e-6);
+        power += m * mw(id); made += m * (r.gen || 0); machines += m; buildingsTotal += Math.ceil(m - 1e-6);
         for (const it in per[id]) per[id][it] > 0 ? add(it, "made", per[id][it] * m) : add(it, "used", -per[id][it] * m);
         void r;
       });
@@ -145,7 +145,7 @@
         if (extra > 1e-4) spare[it] = extra;
       }
       used.sort((a, b) => b.machines - a.machines);
-      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, machines, buildings: buildingsTotal, score };
+      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, made, machines, buildings: buildingsTotal, score };
     }
 
     // every recipe that makes `item`, each tried as the only way to make it (everything else may use any allowed recipe)

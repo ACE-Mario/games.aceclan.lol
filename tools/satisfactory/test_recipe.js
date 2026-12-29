@@ -57,7 +57,13 @@ global.setTimeout = (f) => f();
 P.alternatesWorth({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts }, (l) => {
   assert(l.length > 5, "several alternates should help");
   assert.strictEqual(l[0].id, "Alternate_ModularFrameHeavy");
-  console.log("recipe planner ok");
+  // nuclear: plutonium rods need Uranium Waste, which only a running Nuclear Power Plant gives
+{
+  const r = P.plan({ targets: [{ item: "PlutoniumFuelRod", rate: 1 }], mode: "rate", goal: "resources", have: [], limits: {}, alts: "all" });
+  assert.strictEqual(r.status, "optimal", "plutonium rods can be planned");
+  assert(r.recipes.some((x) => x.id === "Power_NuclearFuelRod") && r.made > 0, "burns uranium rods for the waste and reports the MW");
+}
+console.log("recipe planner ok");
 });
 
 // the factory board's calculator (modelcalc.js), same rules as the game

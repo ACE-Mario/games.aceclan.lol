@@ -25,7 +25,8 @@
   const WIKI_BUILD = { SmelterMk1: "Smelter", FoundryMk1: "Foundry", ConstructorMk1: "Constructor", AssemblerMk1: "Assembler",
     ManufacturerMk1: "Manufacturer", OilRefinery: "Refinery", Blender: "Blender", Packager: "Packager", HadronCollider: "Particle Accelerator",
     Converter: null, QuantumEncoder: "Quantum_Encoder_In-game.png", Miner: "Miner Mk.1", WaterPump: "Water Extractor", OilPump: "Oil Extractor",
-    Sink: "AWESOME Sink", Splitter: "Conveyor Splitter", Merger: "Conveyor Merger", Prio: "Priority_Merger.png" };
+    Sink: "AWESOME Sink", Splitter: "Conveyor Splitter", Merger: "Conveyor Merger", Prio: "Priority_Merger.png",
+    GeneratorNuclear: "Nuclear Power Plant" };
   const wikiUrl = (name) => WIKI + encodeURIComponent(String(name).replace(/ /g, "_")) + (/\.png$/i.test(name) ? "" : ".png");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

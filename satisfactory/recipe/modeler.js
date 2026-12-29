@@ -180,7 +180,7 @@
     // ---------------- summary panel: what the whole board makes, uses and needs ----------------
     function drawSummary() {
       const el = opts.summary, mach = {}, inputs = {}, outputs = {}, alts = new Set();
-      let power = 0, blanks = 0;
+      let power = 0, made = 0, blanks = 0;   // made = MW from power plants on the board
       for (const n of model.nodes) {
         const v = result.values[n.id], p = ports(n);
         if (typeof v !== "number") { if (v == null && settings.calc !== "none") blanks++; continue; }
@@ -189,6 +189,7 @@
           const m = (mach[b[0]] = mach[b[0]] || { exact: 0, built: 0, key: r.b }); m.exact += count; m.built += Math.ceil(count - 1e-6);
           // power grows faster than clock speed in the game (exponent 1.321929)
           power += count * (r.mw != null ? r.mw : b[1]) * Math.pow(c, 1.321929);
+          made += count * (r.gen || 0) * c;      // a plant's output scales straight with its clock
           if (r.alt) alts.add(r.n);
         }
         if (n.type === "miner") inputs[n.item] = (inputs[n.item] || 0) + v;
@@ -200,7 +201,7 @@
       }
       const list = (o, unit) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="srow"><span>${C2.item(k)}${esc(itemName(k))}</span><b title="${esc(C.fraction(v))}">${fmt(v)}${fluid(k) ? " m³" : ""}${unit}</b></div>`).join("") || '<div class="muted">None</div>';
       el.innerHTML = `<h3>Summary</h3>
-        <div class="skpis"><div class="skpi"><b>${fmt(power)}</b><span>MW</span></div><div class="skpi"><b>${Object.values(mach).reduce((a, m) => a + m.built, 0)}</b><span>machines</span></div></div>
+        <div class="skpis"><div class="skpi"><b>${fmt(power)}</b><span>MW</span></div>${made ? `<div class="skpi"><b>${fmt(made)}</b><span>MW made</span></div>` : ""}<div class="skpi"><b>${Object.values(mach).reduce((a, m) => a + m.built, 0)}</b><span>machines</span></div></div>
         <h4>Machines</h4>${Object.entries(mach).map(([k, m]) => `<div class="srow"><span>${C2.building(m.key)}${esc(k)}</span><b title="${esc(C.fraction(m.exact))} exactly">${m.built} <small>(${fmt(m.exact)})</small></b></div>`).join("") || '<div class="muted">None</div>'}
         <h4>Coming in</h4>${list(inputs, "/min")}
         <h4>Going out</h4>${list(outputs, "/min")}

@@ -77,9 +77,13 @@
     const parts = [];
     if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => `${fmt(v)}${unit(k)} ${esc(nameOf(k))}`).join(" + ")} a minute at most</span>`);
     parts.push(`<span class="kpi"><b>${fmt(r.power)}</b> MW</span>`, `<span class="kpi"><b>${r.buildings}</b> machines</span>`);
+    if (r.made) parts.push(`<span class="kpi gold" title="Nuclear Power Plants in this plan (they burn the rods to get the waste)"><b>${fmt(r.made)}</b> MW made</span>`);
     parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
     const spare = Object.entries(r.spare).filter(([, v]) => v >= 0.005);   // hide rounding dust
     if (spare.length) parts.push(`<span class="sumbreak"></span><span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
+    // waste (and anything else the AWESOME Sink refuses) can't just be sunk: say so, it has to be stored or used
+    const stuck = spare.filter(([k]) => D.items[k] && !D.items[k][1] && !D.items[k][2]);
+    if (stuck.length) parts.push(`<span class="chip2 bad" title="The AWESOME Sink won't take these">Can't be sunk, store or use it: ${stuck.map(([k]) => esc(nameOf(k))).join(", ")}</span>`);
     el.innerHTML = parts.join("");
   }
 

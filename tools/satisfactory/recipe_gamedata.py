@@ -9,7 +9,8 @@ Output shape (short keys keep the file small, the page reads it once):
   items:     { id: [name, isFluid 0/1, sinkPoints] }
   recipes:   { id: { n: name, alt: 0/1, t: seconds per cycle, b: building id,
                      i: [[item id, amount per cycle], ...], p: [[item id, amount], ...],
-                     mw: average power in MW (only for machines whose power swings, like the Particle Accelerator) } }
+                     mw: average power in MW (only for machines whose power swings, like the Particle Accelerator),
+                     gen: MW made (power plants only: they burn fuel and leave waste, see below) } }
   buildings: { id: [name, MW at 100%, [[item id, amount], ...] to build one] }
   resources: { id: about how much the whole map can give per minute }  (used to weigh how rare each resource is)
 Fluid amounts are in cubic metres (m³), the same unit the game shows.
@@ -47,6 +48,25 @@ for k, r in d["recipes"].items():
     if r.get("isVariablePower"):
         rec["mw"] = (r["minPower"] + r["maxPower"]) / 2
     recipes[short(k, "Recipe_")] = rec
+
+# Nuclear Power Plants as "recipes": a fuel rod (plus cooling water) goes in, waste comes out, and the plant makes
+# power instead of using it. Without these the planner can't make Plutonium Fuel Rods (they need Uranium Waste, which
+# only a running plant gives) and has no way to show what to do with the waste. Burn time = fuel energy / plant MW;
+# waste per rod is the game's 50 (uranium) and 10 (plutonium). Ficsonium rods leave no waste, so they need no entry.
+WASTE = {"NuclearFuelRod": ("NuclearWaste", 50), "PlutoniumFuelRod": ("PlutoniumWaste", 10)}
+for k, g in d.get("generators", {}).items():
+    if "Nuclear" not in k:
+        continue
+    mw, water = g["powerProduction"], g["powerProduction"] * g["waterToPowerRatio"] * 60 / 1000   # m³ a minute
+    for fuel_cls in g["fuel"]:
+        fuel = short(fuel_cls, "Desc_")
+        if fuel not in WASTE:
+            continue
+        secs = d["items"][fuel_cls]["energyValue"] / mw
+        waste, n = WASTE[fuel]
+        recipes["Power_" + fuel] = {"n": "Nuclear Power (" + items[fuel][0] + ")", "alt": 0, "t": secs,
+                                    "b": short(k, "Desc_"), "i": [[fuel, 1], ["Water", water * secs / 60]],
+                                    "p": [[waste, n]], "mw": 0, "gen": mw}
 
 used = {r["b"] for r in recipes.values()}
 buildings = {}
