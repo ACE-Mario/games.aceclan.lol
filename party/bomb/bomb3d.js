@@ -563,6 +563,50 @@ export function mount({ root, send, sound, pics, clock, ventLeft, onFocus }) {
         btn(g, -0.04, -0.37, 0.4, 0.11, "CLICK", { i, op: "click" });
         break;
       }
+      case "gears": {
+        // Dec 29: Gear Train. A row of meshed gears (tooth count on each), the lamp, then the motor's controls:
+        // speed lever (-/+ with a readout), which way it turns, and ENGAGE.
+        const lamp = new THREE.Mesh(geo("glamp", () => new THREE.SphereGeometry(0.045, 14, 10)), glowM(col(m.lamp), 1));
+        lamp.position.set(-0.36, 0.29, 0.07); g.add(lamp);
+        const n = m.teeth.length, span = 0.8, step = span / n;
+        m.teeth.forEach((t, k) => {
+          const r = Math.min(step * 0.52, 0.085 + t * 0.0016);
+          const gear = new THREE.Group();
+          gear.add(new THREE.Mesh(geo("gearBody" + r.toFixed(3), () => K.cyl(r, 0.04, 28, 0.006).rotateX(Math.PI / 2)), paint(k === 0 ? "#c8a04a" : "#9aa0a8", 0.45, 0.7)));
+          const label = screen(r * 1.1, r * 0.75, 128, textDraw(String(t), { bg: "#f2eee4", fg: "#16171a", font: "700 80px Rajdhani, sans-serif" }), { lit: true });
+          label.position.z = 0.024; label.raycast = () => {};
+          gear.add(label);
+          gear.position.set(-span / 2 + step * (k + 0.5), 0.12, 0.06);
+          g.add(gear);
+          // spin slowly, neighbours the opposite way, so it reads as a working train
+          live.push({ g, fn: tt => { gear.rotation.z = (k % 2 ? -1 : 1) * tt * 0.6; } });
+        });
+        const sp = screen(0.2, 0.1, 128, lcd(String(m.spd), { bg: "#120d06", fg: AMBER, font: "700 70px 'Courier New', monospace" }));
+        sp.position.set(-0.22, -0.11, 0.04); g.add(sp);
+        btn(g, -0.4, -0.11, 0.1, 0.1, "-", { i, op: "speed", d: -1 }, { font: "700 70px sans-serif" });
+        btn(g, -0.04, -0.11, 0.1, 0.1, "+", { i, op: "speed", d: 1 }, { font: "700 70px sans-serif" });
+        btn(g, 0.17, -0.11, 0.13, 0.11, "⟲", { i, op: "dir", d: -1 }, { color: m.dir === -1 ? "#e6b422" : "#d8d2c4", font: "700 64px sans-serif" });
+        btn(g, 0.33, -0.11, 0.13, 0.11, "⟳", { i, op: "dir", d: 1 }, { color: m.dir === 1 ? "#e6b422" : "#d8d2c4", font: "700 64px sans-serif" });
+        btn(g, 0, -0.34, 0.42, 0.12, "ENGAGE", { i, op: "engage" });
+        break;
+      }
+      case "cipher": {
+        // Dec 29: Cipher Wheel. The coded word on top, three letter wheels (turn each up or down), OPEN.
+        const top = screen(0.6, 0.15, 320, lcd(m.code.split("").join(" "), { font: "700 80px 'Courier New', monospace" }));
+        top.position.set(0, 0.26, 0.04); g.add(top);
+        const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        m.wheels.forEach((w, k) => {
+          const x = (k - 1) * 0.26;
+          const drum = new THREE.Mesh(geo("cdrum", () => K.cyl(0.09, 0.16, 24, 0.01).rotateZ(Math.PI / 2)), paint("#2b2e33", 0.5, 0.4));
+          drum.position.set(x, 0.0, 0.05); g.add(drum);
+          const face = screen(0.14, 0.12, 128, lcd(A[w], { bg: "#e9e4d8", fg: "#16171a", font: "700 90px 'Courier New', monospace" }), { lit: true });
+          face.position.set(x, 0.0, 0.142); face.raycast = () => {}; g.add(face);
+          btn(g, x, 0.13, 0.14, 0.07, "▲", { i, op: "turn", w: k, d: 1 }, { font: "700 50px sans-serif" });
+          btn(g, x, -0.13, 0.14, 0.07, "▼", { i, op: "turn", w: k, d: -1 }, { font: "700 50px sans-serif" });
+        });
+        btn(g, 0, -0.34, 0.4, 0.12, "OPEN", { i, op: "open" });
+        break;
+      }
     }
   }
 
@@ -660,6 +704,8 @@ export function mount({ root, send, sound, pics, clock, ventLeft, onFocus }) {
     bar.querySelector('[data-b3="prev"]').hidden = k == null;
     bar.querySelector('[data-b3="next"]').hidden = k == null;
     whereEl.textContent = k == null ? "" : slotName(slots[k].slot);
+    // leaning in on a module tells the Experts which one the Defuser is on (lights its manual tab)
+    if (k != null && typeof slots[k].slot === "number" && canDefuse()) send({ i: slots[k].slot, op: "look" });
     if (onFocus) onFocus(k != null);
   }
   function slotName(slot) {
@@ -788,6 +834,7 @@ export function mount({ root, send, sound, pics, clock, ventLeft, onFocus }) {
     const msg = { i, op: a.op };
     if (a.k != null) msg.k = a.k;
     if (a.d != null) msg.d = a.d;
+    if (a.w != null) msg.w = a.w;
     sound(a.op === "cut" ? "flick" : "chip");
     send(msg);
   }

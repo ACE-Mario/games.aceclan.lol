@@ -8,5 +8,18 @@
   {"id": "bomb-4", "text": "Next bomb. Stay calm, stay talking.", "context": "Tense, a new bomb arrives.", "on": "^BOMB \\d"},
   {"id": "end-1", "text": "Mission over. Let's see how many of you are still in one piece.", "context": "Debrief, end of the game.", "on": "^MISSION OVER"},
   {"id": "end-2", "text": "That's the end of the mission. Debrief time.", "context": "Debrief, end of the game.", "on": "^MISSION OVER"},
-  {"id": "end-3", "text": "Good work, squad. Mostly.", "context": "Debrief, end of the game.", "on": "^MISSION OVER"}
+  {"id": "end-3", "text": "Good work, squad. Mostly.", "context": "Debrief, end of the game.", "on": "^MISSION OVER"},
+  {"id": "defused-1", "text": "Defused. Everybody breathe.", "context": "Relieved, a little giddy, the bomb was just defused.", "on": "^DEFUSED!$"},
+  {"id": "defused-2", "text": "Green lights across the board. Nice work.", "context": "Relieved, a little giddy, the bomb was just defused.", "on": "^DEFUSED!$"},
+  {"id": "defused-3", "text": "And that's how it's done. Mostly by talking.", "context": "Relieved, a little giddy, the bomb was just defused.", "on": "^DEFUSED!$"},
+  {"id": "defused-4", "text": "Clean defuse. Somebody buy the Defuser a drink.", "context": "Relieved, a little giddy, the bomb was just defused.", "on": "^DEFUSED!$"},
+  {"id": "defused-5", "text": "Clock stopped. Fingers still attached. I'll take it.", "context": "Relieved, a little giddy, the bomb was just defused.", "on": "^DEFUSED!$"},
+  {"id": "boom-1", "text": "Well. That was loud.", "context": "Deadpan after an explosion, dusting yourself off, not angry.", "on": "^BOOM"},
+  {"id": "boom-2", "text": "So, the manual was right about that wire.", "context": "Deadpan after an explosion, dusting yourself off, not angry.", "on": "^BOOM"},
+  {"id": "boom-3", "text": "Nobody move. Actually, it's fine. It already happened.", "context": "Deadpan after an explosion, dusting yourself off, not angry.", "on": "^BOOM"},
+  {"id": "boom-4", "text": "Let's call that one a learning experience.", "context": "Deadpan after an explosion, dusting yourself off, not angry.", "on": "^BOOM"},
+  {"id": "boom-5", "text": "For the debrief: the bomb won that round.", "context": "Deadpan after an explosion, dusting yourself off, not angry.", "on": "^BOOM"},
+  {"id": "record-1", "text": "New squad record! Frame that manual.", "context": "Big, proud, a new squad record was just set.", "on": "NEW RECORD"},
+  {"id": "record-2", "text": "That is the fastest this squad has ever done it. Records board, updated.", "context": "Big, proud, a new squad record was just set.", "on": "NEW RECORD"},
+  {"id": "end-4", "text": "Debrief's on the screen. Check which module gave you the most grief.", "context": "Debrief, end of the game.", "on": "^MISSION OVER"}
 ]

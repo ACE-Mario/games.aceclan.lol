@@ -84,6 +84,8 @@ TESTS = [
     Test("spin-puzzles", {"quick"}, py("gameshows/spin/tools/check.py"), "Spin & Solve phrases fit the board"),
     Test("longshot-questions", {"quick"}, py("gameshows/longshot/tools/check.py"), "Long Shot answers parse, no near-duplicates"),
     Test("case-files", {"quick"}, py("party/case/tools/check_cases.py"), "Case Files: answers are choices, steps point at real cards"),
+    Test("bomb-rules", {"quick"}, py("party/bomb/tools/check.py"),
+         "Bomb Squad: new modules match their manual pages, whole bombs defuse, split manual, notepad, records"),
     Test("court-cases", {"quick"}, py("party/court/tools/check_cases.py"), "Kangaroo Court cases.json shape + house rules"),
     Test("minecraft-rooms", {"quick"}, py("minecraft/rooms/check_all.py"), "hand-built Minecraft rooms use real 26.x blocks"),
     Test("chess-rules", {"quick"}, node("hangout/rooms/chessroom/test.mjs"), "Chess Room move generator (perft counts)"),
@@ -112,6 +114,8 @@ TESTS = [
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
+    Test("bomb-browsers", {"pr"}, node("server/playtest/bomb_browsers.js"),
+         "4 browsers: Bomb Squad split manual, Experts' notepad, Gear Train + Cipher Wheel in 2D/3D, debrief", needs="server", timeout=300),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
@@ -164,7 +168,8 @@ class ThrowawayServer:
         shutil.copytree(ROOT, site, ignore=shutil.ignore_patterns(".git", "saved", "node_modules", "__pycache__"))
         self.port = free_port()
         self.base = f"http://localhost:{self.port}"
-        env = dict(os.environ, ACE_GAMES_PORT=str(self.port), PYTHONUNBUFFERED="1")
+        # ACE_BOMB_FORCE: every Bomb Squad bomb carries a Gear Train + Cipher Wheel, so bomb-browsers can test them
+        env = dict(os.environ, ACE_GAMES_PORT=str(self.port), PYTHONUNBUFFERED="1", ACE_BOMB_FORCE="gears,cipher")
         self.log = open(os.path.join(self.log_dir, "_server.log"), "w", encoding="utf-8")
         self.proc = subprocess.Popen([PY, "server/server.py", "--local"], cwd=site, env=env,
                                      stdout=self.log, stderr=subprocess.STDOUT, **HIDDEN)

@@ -97,7 +97,16 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;
   check with `python -I party/case/tools/check_cases.py`: ids, answers, card shapes, every suspect named on a card;
   browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, accuse, must be solved). `casefiles.py`
-- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
+- `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). 13 modules (Gear Train + Cipher Wheel added Dec 29)
+  + needy Pressure Vent. Lobby option "manual": `split` deals the pages round the Experts each bomb (`_deal`, view sends only
+  your pages + `holders`). Experts share casing notes (`note` move, `notes` + `checks` in the view: each casing rule's words ->
+  yes/no/unknown; page shows chips). Defuser's last touched module (`look` op = tap a module name / lean in on 3D) lights
+  its manual tab (`touch`). Result card = per-module debrief (`breakdown` in history), mission report = awards + records
+  board (best defuses per level in `server/saved/bomb_records.json`, env `ACE_BOMB_RECORDS`). `bomb3d.js` = optional 3D bomb
+  for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same
+  moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`. Rules test
+  `party/bomb/tools/check.py` (quick set); browser test `server/playtest/bomb_browsers.js` (needs `ACE_BOMB_FORCE=gears,cipher`
+  on the server, set by the test runner)
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
 - `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
   `library/` = Jerry's /dub_clips page; clips/YouTube links). `dub.py`
