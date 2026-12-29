@@ -288,21 +288,26 @@
   function saveSettings() { put("ace-recipe-settings", settings); }
 
   // ---------------- left side ----------------
+  // one wanted item (or free input): icon + name button that opens the item picker, amount, remove
   function itemRow(list, i, kind) {
     const t = list[i];
     return `<div class="irow" data-kind="${kind}" data-i="${i}">
-      <input class="iname" list="itemlist" value="${esc(nameOf(t.item))}" aria-label="Item" placeholder="Item">
+      <button class="ipick" data-pick title="Change item">${AceIcons.item(t.item)}<span>${esc(nameOf(t.item))}</span><i>▾</i></button>
       <input class="irate" type="number" min="0" step="any" value="${t.rate}" aria-label="Per minute"><span class="per">${plan.mode === "max" && kind === "t" ? "share" : "/min"}</span>
       <button class="x" data-del aria-label="Remove">×</button></div>`;
   }
   function drawSide() {
     $("pname").value = plan.name;
-    $("targets").innerHTML = plan.targets.map((_, i) => itemRow(plan.targets, i, "t")).join("");
-    $("haves").innerHTML = plan.have.map((_, i) => itemRow(plan.have, i, "h")).join("") || `<p class="note">Nothing yet. Add ingots or parts another line already makes, and the plan uses them first.</p>`;
+    $("targets").innerHTML = plan.targets.map((_, i) => itemRow(plan.targets, i, "t")).join("") || `<p class="note">Nothing yet. Add what you want the factory to make.</p>`;
+    $("haves").innerHTML = plan.have.map((_, i) => itemRow(plan.have, i, "h")).join("") || `<p class="note">Ingots or parts another line already makes. The plan uses these first.</p>`;
     document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === plan.mode));
     document.querySelectorAll("#altmode button").forEach((b) => b.classList.toggle("on", b.dataset.v === settings.alts));
     $("modeNote").textContent = plan.mode === "max" ? "Makes as much as your resource limits allow. The numbers are the mix (2 and 1 = twice as many of the first)." : "";
-    $("goal").value = plan.goal;
+    const g = $("goal");
+    if (!g.options.length) g.innerHTML = Object.keys(D.resources).sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) => `<option value="res:${esc(k)}">Use the least ${esc(nameOf(k))}</option>`).join("");
+    const isRes = plan.goal.startsWith("res:");
+    document.querySelectorAll("#goals button").forEach((b) => b.classList.toggle("on", isRes ? b.dataset.g === "res" : b.dataset.g === plan.goal));
+    g.hidden = !isRes; if (isRes) g.value = plan.goal;
     $("swaps").checked = !!settings.swaps;
     $("water").checked = !!plan.water;
     drawLimits();
@@ -310,16 +315,33 @@
   }
   function drawLimits() {
     $("limits").innerHTML = Object.keys(D.resources).filter((k) => k !== "Water").sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) =>
-      `<label><span class="iorow">${AceIcons.item(k)}${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${fmt(D.resources[k])}"></label>`).join("");
-    // the goal list gets one "least of <resource>" choice per resource
-    const g = $("goal");
-    if (!g.querySelector("[data-res]")) {
-      for (const k of Object.keys(D.resources).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
-        const o = document.createElement("option"); o.value = "res:" + k; o.dataset.res = k; o.textContent = "Least " + nameOf(k); g.appendChild(o);
-      }
-      g.value = plan.goal;
-    }
+      `<label class="lrow">${AceIcons.item(k)}<span>${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${fmt(D.resources[k])}"></label>`).join("");
   }
+  // the item picker: search + icon list, opened from a row's item button
+  let pickFor = null;
+  function openPicker(btn) {
+    const { t, row } = readRow(btn); pickFor = t;
+    const forTarget = row.dataset.kind === "t";
+    const keys = (forTarget ? itemsWithRecipes() : Object.keys(D.items)).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    const pop = $("ipop");
+    pop.innerHTML = `<input class="ipq" placeholder="Search items" aria-label="Search items"><div class="ipl"></div>`;
+    const q = pop.querySelector(".ipq"), list = pop.querySelector(".ipl");
+    const show = () => { const s = q.value.trim().toLowerCase();
+      list.innerHTML = keys.filter((k) => !s || nameOf(k).toLowerCase().includes(s)).slice(0, 150)
+        .map((k) => `<button data-k="${esc(k)}"${k === t.item ? ' class="on"' : ""}>${AceIcons.item(k)}<span>${esc(nameOf(k))}</span></button>`).join("") || '<p class="note">No item matches.</p>'; };
+    show(); q.oninput = show;
+    q.onkeydown = (ev) => { if (ev.key === "Enter") { const f = list.querySelector("button"); if (f) f.click(); } if (ev.key === "Escape") closePicker(); };
+    const side = $("side").getBoundingClientRect(), r = btn.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.top = Math.min(r.bottom - side.top + $("side").scrollTop + 4, $("side").scrollHeight - pop.offsetHeight - 8) + "px";
+    setTimeout(() => q.focus(), 0);
+  }
+  function closePicker() { $("ipop").hidden = true; pickFor = null; }
+  $("ipop").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-k]"); if (!b || !pickFor) return;
+    pickFor.item = b.dataset.k; plan.pos = {}; closePicker(); drawSide(); solve();
+  });
+  document.addEventListener("pointerdown", (ev) => { if (!$("ipop").hidden && !ev.target.closest("#ipop, [data-pick]")) closePicker(); });
   function drawSaved() {
     const plans = get("ace-recipe-plans", []);
     $("saved").innerHTML = `<option value="">Saved (${plans.length})</option>` + plans.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("");
@@ -331,24 +353,25 @@
   ["targets", "haves"].forEach((id) => {
     $(id).addEventListener("change", (ev) => {
       const { t } = readRow(ev.target);
-      if (ev.target.classList.contains("iname")) {
-        const k = byName[ev.target.value.trim().toLowerCase()];
-        if (k) { t.item = k; plan.pos = {}; } else { ev.target.value = nameOf(t.item); toast("Pick an item from the list"); return; }
-      } else t.rate = Math.max(0, +ev.target.value || 0);
+      if (!ev.target.classList.contains("irate")) return;
+      t.rate = Math.max(0, +ev.target.value || 0);
       solve();
     });
     $(id).addEventListener("click", (ev) => {
+      const pick = ev.target.closest("[data-pick]"); if (pick) { openPicker(pick); return; }
       if (!ev.target.closest("[data-del]")) return;
       const { row, list } = readRow(ev.target);
       list.splice(+row.dataset.i, 1); drawSide(); solve();
     });
   });
-  $("addTarget").onclick = () => { plan.targets.push({ item: "IronPlate", rate: 60 }); drawSide(); solve(); const all = document.querySelectorAll("#targets .iname"); all[all.length - 1].select(); };
-  $("addHave").onclick = () => { plan.have.push({ item: "IronIngot", rate: 60 }); drawSide(); solve(); const all = document.querySelectorAll("#haves .iname"); all[all.length - 1].select(); };
+  $("addTarget").onclick = () => { plan.targets.push({ item: "IronPlate", rate: 60 }); drawSide(); solve(); const all = document.querySelectorAll("#targets [data-pick]"); openPicker(all[all.length - 1]); };
+  $("addHave").onclick = () => { plan.have.push({ item: "IronIngot", rate: 60 }); drawSide(); solve(); const all = document.querySelectorAll("#haves [data-pick]"); openPicker(all[all.length - 1]); };
   $("mode").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; plan.mode = b.dataset.v; drawSide(); solve(); };
   $("altmode").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; settings.alts = b.dataset.v; saveSettings(); drawSide(); worth = null; solve();
     if (settings.alts === "mine" && !settings.mine.length) toast("Tick the alternates you have in My recipes"); };
   $("goal").onchange = () => { plan.goal = $("goal").value; worth = null; solve(); };
+  $("goals").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return;
+    plan.goal = b.dataset.g === "res" ? (plan.goal.startsWith("res:") ? plan.goal : "res:OreIron") : b.dataset.g; worth = null; drawSide(); solve(); };
   $("swaps").onchange = () => { settings.swaps = $("swaps").checked; saveSettings(); worth = null; solve(); };
   $("water").onchange = () => { plan.water = $("water").checked; solve(); };
   $("limits").addEventListener("change", (ev) => { const k = ev.target.dataset.res; if (!k) return; if (ev.target.value === "") delete plan.limits[k]; else plan.limits[k] = Math.max(0, +ev.target.value); soon(); });

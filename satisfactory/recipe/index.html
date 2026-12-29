@@ -32,55 +32,63 @@
 <div class="app" id="bestview" hidden>
   <!-- left: the wish list and how to plan it -->
   <aside class="side" id="side">
-    <section class="card">
-      <div class="row">
-        <input id="pname" class="pname" aria-label="Plan name" maxlength="60">
+    <!-- the plan: name, saved plans, share -->
+    <div class="phead">
+      <input id="pname" class="pname" aria-label="Plan name" maxlength="60">
+      <div class="pacts">
         <select id="saved" aria-label="Saved plans"></select>
+        <button id="pnew" class="tb" title="Start a new empty plan">New</button>
+        <button id="psave" class="tb" title="Save this plan in this browser">Save</button>
+        <button id="pshare" class="tb" title="Copy a link to this plan">Share</button>
+        <button id="pdel" class="tb danger" title="Delete this saved plan">Delete</button>
       </div>
-      <div class="row btns">
-        <button id="pnew" class="btn sm">New</button>
-        <button id="psave" class="btn sm">Save</button>
-        <button id="pshare" class="btn sm">Copy link</button>
-        <button id="pdel" class="btn sm ghost danger">Delete</button>
-      </div>
-    </section>
+    </div>
 
-    <section class="card">
-      <h3>What to make</h3>
+    <section class="step">
+      <h3><span class="n">1</span>What to make</h3>
       <div id="targets" class="rows"></div>
-      <button id="addTarget" class="btn sm ghost">+ Add an item</button>
+      <button id="addTarget" class="addrow">+ Add an item</button>
       <div class="seg2" id="mode" role="radiogroup" aria-label="How much">
-        <button data-v="rate" class="on">Make this much</button><button data-v="max">As much as I can</button>
+        <button data-v="rate" class="on">This much a minute</button><button data-v="max">As much as possible</button>
       </div>
       <p class="note" id="modeNote"></p>
-      <label class="lbl">Best means
-        <select id="goal">
-          <option value="resources">Fewest raw resources (rare ones count more)</option>
-          <option value="power">Least power</option>
-          <option value="machines">Fewest machines</option>
-        </select>
-      </label>
+    </section>
+
+    <section class="step">
+      <h3><span class="n">2</span>Best means</h3>
+      <div class="goals" id="goals">
+        <button data-g="resources"><span class="gi">⛏</span><b>Fewest resources</b><small>Rare ores count more</small></button>
+        <button data-g="power"><span class="gi">⚡</span><b>Least power</b><small>Lowest MW</small></button>
+        <button data-g="machines"><span class="gi">▦</span><b>Fewest machines</b><small>Smallest build</small></button>
+        <button data-g="res"><span class="gi">◎</span><b>Save one resource</b><small>Use as little as possible</small></button>
+      </div>
+      <select id="goal" class="goalres" aria-label="Resource to save" hidden></select>
+    </section>
+
+    <section class="step">
+      <h3><span class="n">3</span>Recipes</h3>
       <div class="seg2" id="altmode" role="radiogroup" aria-label="Which alternate recipes">
-        <button data-v="all" class="on">Every alternate</button><button data-v="mine">Only ones I have</button>
+        <button data-v="all" class="on">Every alternate</button><button data-v="mine">Only ones I've unlocked</button>
       </div>
-      <label class="chk"><input type="checkbox" id="swaps"> Allow Converter ore swaps (e.g. limestone into iron ore)</label>
+      <label class="switch"><input type="checkbox" id="swaps"><span class="sw"></span><span>Converter ore swaps <small>e.g. limestone into iron ore</small></span></label>
     </section>
 
-    <section class="card">
-      <h3>Already made elsewhere <span class="muted">(free inputs)</span></h3>
+    <section class="step">
+      <h3><span class="n">4</span>Already have <span class="muted">free inputs</span></h3>
       <div id="haves" class="rows"></div>
-      <div class="row btns">
-        <button id="addHave" class="btn sm ghost">+ Add an input</button>
-        <button id="fromLive" class="btn sm ghost" title="Spare output of the machines on our server right now">Use my factory's spare</button>
+      <div class="row2">
+        <button id="addHave" class="addrow">+ Add an input</button>
+        <button id="fromLive" class="addrow alt" title="Spare output of the machines on our server right now">Use our server's spare</button>
       </div>
     </section>
 
-    <details class="card" id="limitsBox">
-      <summary><h3>Resource limits</h3></summary>
-      <p class="note">Most a minute you can mine. Empty = the whole map.</p>
+    <details class="step" id="limitsBox">
+      <summary><h3><span class="n">5</span>Resource limits <span class="muted">optional</span></h3></summary>
+      <p class="note">The most you can mine a minute. Leave empty for the whole map.</p>
       <div id="limits" class="limits"></div>
-      <label class="chk"><input type="checkbox" id="water"> Count water as a resource</label>
+      <label class="switch"><input type="checkbox" id="water"><span class="sw"></span><span>Count water as a resource</span></label>
     </details>
+    <div class="ipop" id="ipop" hidden></div>
   </aside>
 
   <!-- right: the answer -->

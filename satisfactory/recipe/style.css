@@ -320,3 +320,90 @@ svg.ico.bld circle.acc, svg.ico.bld rect.acc { fill: var(--bc); stroke: #fff; }
 h3.iorow .ico { width: 30px; height: 30px; }
 .ritem { justify-content: flex-start; text-align: left; }
 .ritem .muted { margin-left: auto; }
+
+/* ---------------- Best recipes: left panel (Dec 29 redesign) ---------------- */
+.side { padding: 0; gap: 0; position: relative; background: #121319; }
+.side .btn, .side button { text-transform: none; letter-spacing: normal; }
+.phead { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; background: var(--surface-1); position: sticky; top: 0; z-index: 3; }
+.phead .pname { border: 0; background: transparent; padding: 2px 0; font: 700 22px var(--display); letter-spacing: .3px; border-radius: 0; border-bottom: 1px solid transparent; }
+.phead .pname:hover { border-bottom-color: var(--line-strong); }
+.phead .pname:focus { outline: 0; border-bottom-color: var(--gold); }
+.pacts { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.pacts select { padding: 5px 8px; font-size: 12.5px; border-radius: 8px; width: auto; max-width: 130px; margin-right: 2px; }
+.tb { border: 0; background: transparent; color: var(--text-2); font: 600 12.5px var(--body); padding: 6px 9px; border-radius: 8px; cursor: pointer; }
+.tb:hover { background: var(--surface-3); color: var(--text); }
+.tb.danger { color: #e0727c; margin-left: auto; }
+.step { padding: 16px; border-bottom: 1px solid var(--line); }
+.step h3 { display: flex; align-items: center; gap: 9px; font: 700 15px var(--display); letter-spacing: .4px; margin: 0 0 12px; }
+.step h3 .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(224, 179, 84, .15); color: var(--gold); font: 700 12px var(--body); flex: none; }
+.step h3 .muted { font: 500 12px var(--body); margin-left: 2px; }
+details.step summary { cursor: pointer; list-style: none; }
+details.step summary::-webkit-details-marker { display: none; }
+details.step summary h3 { margin: 0; }
+details.step summary h3::after { content: "▾"; margin-left: auto; color: var(--muted); font-size: 13px; }
+details.step[open] summary h3::after { content: "▴"; }
+details.step[open] summary { margin-bottom: 8px; }
+
+/* item rows */
+.side .rows { gap: 8px; margin-bottom: 10px; }
+.side .irow { grid-template-columns: minmax(0, 1fr) 72px auto 24px; gap: 6px; padding: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.ipick { display: flex; align-items: center; gap: 9px; min-width: 0; border: 0; background: transparent; color: var(--text); font: 600 14px var(--body); padding: 2px 4px; border-radius: 8px; cursor: pointer; text-align: left; }
+.ipick:hover { background: var(--surface-3); }
+.ipick .ico { width: 34px; height: 34px; }
+.ipick span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ipick i { font-style: normal; color: var(--muted); font-size: 11px; }
+.side .irow .irate { padding: 7px 8px; text-align: right; font: 700 14px var(--body); border-radius: 8px; background: var(--surface-1); }
+.addrow { width: 100%; border: 1px dashed var(--line-strong); background: transparent; color: var(--text-2); font: 600 13px var(--body); padding: 9px; border-radius: 12px; cursor: pointer; }
+.addrow:hover { border-color: var(--gold); color: var(--text); background: rgba(224, 179, 84, .05); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.addrow.alt { border-style: solid; }
+.side .seg2 { margin-top: 10px; }
+.side .seg2 button.on { background: var(--gold); color: #1a1408; }
+
+/* goal cards */
+.goals { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.goals button { display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 9px 10px; border-radius: 12px; cursor: pointer; }
+.goals button:hover { border-color: var(--line-strong); }
+.goals button.on { border-color: var(--gold); background: rgba(224, 179, 84, .1); }
+.goals .gi { grid-row: span 2; font-size: 18px; text-align: center; color: var(--gold); }
+.goals b { font: 700 13px var(--body); }
+.goals small { font-size: 11px; color: var(--muted); }
+.goalres { width: 100%; margin-top: 8px; box-sizing: border-box; }
+.goalres[hidden] { display: none; }
+
+/* switches */
+.switch { display: flex; align-items: center; gap: 10px; margin-top: 12px; cursor: pointer; font-size: 13px; color: var(--text); }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch .sw { width: 34px; height: 20px; border-radius: 999px; background: var(--surface-3); position: relative; flex: none; transition: background .15s; }
+.switch .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #cfd0d6; transition: transform .15s; }
+.switch input:checked + .sw { background: var(--gold); }
+.switch input:checked + .sw::after { transform: translateX(14px); background: #1a1408; }
+.switch input:focus-visible + .sw { outline: 2px solid var(--accent); }
+.switch small { display: block; color: var(--muted); font-size: 11.5px; }
+
+/* limits */
+.side .limits { display: flex; flex-direction: column; gap: 2px; }
+.lrow { display: grid; grid-template-columns: 26px 1fr 96px; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 8px; font-size: 13px; color: var(--text); }
+.lrow:hover { background: var(--surface-2); }
+.lrow .ico { width: 24px; height: 24px; }
+.lrow input { padding: 5px 8px; font-size: 13px; text-align: right; border-radius: 8px; }
+
+/* item picker */
+.ipop { position: absolute; left: 12px; right: 12px; z-index: 30; background: #1b1c23; border: 1px solid var(--line-strong); border-radius: 14px; padding: 8px; box-shadow: 0 16px 40px rgba(0, 0, 0, .55); }
+.ipop[hidden] { display: none; }
+.ipq { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.ipl { max-height: 320px; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; scrollbar-width: thin; }
+.ipl button { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text); font: 500 12.5px var(--body); padding: 5px 6px; border-radius: 8px; cursor: pointer; text-align: left; min-width: 0; }
+.ipl button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ipl button:hover, .ipl button.on { background: var(--surface-3); }
+.ipl .ico { width: 28px; height: 28px; }
+.side .limits label.lrow { display: grid; flex-direction: row; grid-template-columns: 26px 1fr 96px; gap: 8px; font-size: 13px; color: var(--text); }
+.pacts { flex-wrap: nowrap; }
+.pacts select { max-width: 100px; }
+.tb.danger { margin-left: auto; }
+.goals b { font-size: 12.5px; white-space: nowrap; }
+.goals small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goals button { min-width: 0; }
+.btn { text-transform: none; letter-spacing: normal; }
+.ipl button span, .ipick span { text-align: left; }
