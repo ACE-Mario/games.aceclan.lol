@@ -131,6 +131,10 @@ EXPORT_ASSET = re.compile(r"^[A-Za-z0-9]{16}\.(png|jpg|webp|gif)$")
 MAX_IMPORT_CHARS = 180_000_000    # a whole campaign file, pictures and all
 MAX_IMPORT_PART = 600_000         # one piece of it (socket.io takes about 1 MB a message)
 MAX_MARKS = 80                    # places on the world map
+MAX_TRAIL = 60                    # stops kept on the party's route across the world map (oldest drop off)
+# What a world map place can look like as a little model in the Hangout's Campaign Map Room (hangout/rooms/maproom.js).
+# Unset means the room guesses from the name ("Two Oxen Inn" -> inn); the DM can pick one there.
+MARK_LOOKS = ("village", "city", "castle", "tower", "inn", "temple", "ruin", "cave", "forest", "port", "mountain", "road")
 MAX_BOARD = 80                    # notes pinned on the handout board
 MAX_HP = 9999
 ITEM_KINDS = ("item", "key", "handout")
@@ -896,6 +900,8 @@ class Tabletop:
         if not isinstance(s.get("world"), dict):
             s["world"] = {"img": None, "marks": {}, "open": False}
         s["world"].setdefault("marks", {})
+        trail = s["world"].get("trail")
+        s["world"]["trail"] = [t for t in trail if t in s["world"]["marks"]][-MAX_TRAIL:] if isinstance(trail, list) else []
         if not isinstance(s.get("board"), dict):
             s["board"] = {}
         if not isinstance(s.get("purse"), dict):
@@ -2726,7 +2732,7 @@ class Tabletop:
             s["cut"] = {"sc": sc["id"], "x": x, "y": y, "z": num(data.get("z"), 8, 300) or None,
                         "text": line(data.get("text"), 120), "n": (s.get("cut") or {}).get("n", 0) + 1}
             return None
-        if action in ("world_img", "world_open", "mark_add", "mark_edit", "mark_del", "mark_go"):   # the world map
+        if action in ("world_img", "world_open", "mark_add", "mark_edit", "mark_del", "mark_go", "trail_undo", "trail_clear"):   # the world map
             if not dm:
                 return need_dm
             w = s["world"]
@@ -2743,6 +2749,13 @@ class Tabletop:
             if action == "world_open":
                 w["open"] = bool(data.get("open"))
                 return None
+            if action in ("trail_undo", "trail_clear"):     # the party's route: take the last stop off, or start it again
+                t = w.setdefault("trail", [])
+                if action == "trail_clear":
+                    t.clear()
+                elif t:
+                    t.pop()
+                return None
             if action == "mark_add":
                 if len(w["marks"]) >= MAX_MARKS:
                     return f"The world map can have {MAX_MARKS} places."
@@ -2752,6 +2765,7 @@ class Tabletop:
                 sid = str(data.get("sc") or "")
                 m = {"id": new_id(), "x": mx, "y": my, "name": line(data.get("name"), 40) or "Somewhere",
                      "sc": sid if sid in s["scenes"] else None, "shown": bool(data.get("shown", True))}
+                self._mark_extras(m, data)
                 w["marks"][m["id"]] = m
                 return None
             m = w["marks"].get(str(data.get("id", "")))
@@ -2759,6 +2773,7 @@ class Tabletop:
                 return "That place isn't there any more."
             if action == "mark_del":
                 del w["marks"][m["id"]]
+                w["trail"] = [t for t in w.get("trail", []) if t != m["id"]]
                 return None
             if action == "mark_go":
                 sc = s["scenes"].get(m.get("sc") or "")
@@ -2779,6 +2794,7 @@ class Tabletop:
                 mx, my = num(d["x"], 0, 1, 4), num(d["y"], 0, 1, 4)
                 if mx is not None and my is not None:
                     m["x"], m["y"] = mx, my
+            self._mark_extras(m, d)
             return None
         if action in ("board_add", "board_edit", "board_del", "board_move"):   # the handout board: anyone can use it
             board = s["board"]
@@ -3743,22 +3759,56 @@ class Tabletop:
             self._sys(s, f'{m["name"]} is on the world map now.')
 
     def _places_at(self, s, sid):
-        """The party got to a scene: the world map places that lead there aren't secret any more."""
+        """The party got to a scene: the world map places that lead there aren't secret any more, and the first of
+        them goes on the party's route (the dotted line the Campaign Map Room draws across the map)."""
+        stop = None
         for m in s["world"]["marks"].values():
-            if m.get("sc") == sid and not m.get("shown"):
-                m["shown"] = True
-                self._new_place(s, m)
+            if m.get("sc") == sid:
+                stop = stop or m["id"]
+                if not m.get("shown"):
+                    m["shown"] = True
+                    self._new_place(s, m)
+        if stop:
+            t = s["world"].setdefault("trail", [])
+            if not t or t[-1] != stop:                 # walking about inside one place isn't a new stop
+                t.append(stop)
+                del t[:-MAX_TRAIL]
+
+    @staticmethod
+    def _mark_extras(m, d):
+        """The optional bits of a world map place: what it looks like in the Map Room ("look", one of MARK_LOOKS, or
+        "" to guess from the name again) and a short note the players read when they click it ("about")."""
+        if "look" in d:
+            if d["look"] in MARK_LOOKS:
+                m["look"] = d["look"]
+            else:
+                m.pop("look", None)
+        if "about" in d:
+            about = text(d["about"] or "", 300).strip()
+            if about:
+                m["about"] = about
+            else:
+                m.pop("about", None)
 
     def _world_view(self, s, dm, here=None):
         w = s.get("world") or {}
+        marks = w.get("marks", {})
         if dm:
-            return {"img": w.get("img"), "open": bool(w.get("open")), "marks": list(w.get("marks", {}).values())}
+            return {"img": w.get("img"), "open": bool(w.get("open")), "marks": list(marks.values()),
+                    "trail": list(w.get("trail", []))}
         if not w.get("open"):
             return None
         here = here or s["active"]
-        return {"img": w.get("img"), "open": True,
-                "marks": [{"id": m["id"], "x": m["x"], "y": m["y"], "name": m["name"], "here": m.get("sc") == here}
-                          for m in w.get("marks", {}).values() if m.get("shown")]}
+        # players get the route through places they can see only, with repeats that hiding a place left side by side
+        # squashed together
+        trail = []
+        for t in w.get("trail", []):
+            if t in marks and marks[t].get("shown") and (not trail or trail[-1] != t):
+                trail.append(t)
+        return {"img": w.get("img"), "open": True, "trail": trail,
+                "marks": [{"id": m["id"], "x": m["x"], "y": m["y"], "name": m["name"], "here": m.get("sc") == here,
+                           **({"look": m["look"]} if m.get("look") else {}), **({"about": m["about"]} if m.get("about") else {})}
+                          for m in marks.values() if m.get("shown")]}
 
     def _show_scene(self, s, sc):
         """Everyone goes to this scene; with a spawn there, the party's tokens go too."""

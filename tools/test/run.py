@@ -118,6 +118,8 @@ TESTS = [
          "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
          "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
+    Test("maproom-route", {"pr"}, py("server/playtest/maproom_route.py"),
+         "World map route, place looks and notes for the Campaign Map Room (players only see found places)", needs="server", timeout=120),
     *[Test(f"monkey-{g}", {"pr"}, node("server/playtest/party_monkey.js", g, path, "30"),
            f"3 browsers click randomly around {g} for 30 s: no page errors", needs="server", timeout=300)
       for g, path in MONKEY_PR],

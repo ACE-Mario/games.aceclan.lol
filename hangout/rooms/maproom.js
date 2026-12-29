@@ -21,8 +21,16 @@ const MAXW = 6.1, MAXD = 4.3;                   // the most map that fits inside
 const TOP = TH + 0.014;                         // the map's surface
 const WOOD = "#6a4428", WOOD_DARK = "#33200f", BRASS = "#c89b3c", INK = "#2b1a0c";
 const WALL = "#33413c", PANEL = "#4a2e1a", BEAM = "#2a1a0e", IRON = "#2b2622", LEATHER = "#7a3e22", CLOTH = "#7a2630", NAVY = "#2c3e5e";
-const RISE = 2.6;
-const PIECE = 1.8;                              // landmark models are built ~0.2-0.4 m tall, then scaled up by this                               // seconds a place takes to rise out of the table
+const RISE = 2.6;                               // seconds a place takes to rise out of the table
+const PIECE = 1.8;                              // landmark models are built ~0.2-0.4 m tall, then scaled up by this
+const ZOOM_MAX = 3.5;                            // table view: how far in you can zoom (1 = the whole map)
+const TILT = 0.3;                               // table view: how far the camera leans back from straight down (radians)
+// The looks a DM can pick for a place (the same list as MARK_LOOKS in server/games/tabletop.py), with their names
+const LOOKS = [["village", "Village"], ["city", "City"], ["castle", "Castle"], ["tower", "Tower or keep"], ["inn", "Inn"],
+  ["temple", "Temple"], ["ruin", "Ruins"], ["cave", "Cave or lair"], ["forest", "Forest"], ["port", "Port"], ["mountain", "Mountain"], ["road", "Road or crossing"]];
+const LOOK_IDS = new Set(LOOKS.map(l => l[0]));
+// what a place looks like: the DM's pick if there is one, else a guess from its name
+const lookOf = m => LOOK_IDS.has(m.look) ? m.look : kindOf(m.name);
 
 export default {
   id: "maproom",
@@ -35,6 +43,9 @@ export default {
     const st = {
       here: false, slug: "", camps: [], online: null, socket: null, S: null, error: "", loading: false, askT: 0,
       viewing: null, ghosts: store.get("ace-map-ghosts") !== "0", first: true, img: "", mw: MAXW, md: MAXD, open: null,
+      route: store.get("ace-map-route") !== "0",      // draw the party's route on the map (your own choice, kept)
+      tv: { cx: 0, cz: 0, k: 1 },                     // table view camera: the map point in the middle, and the zoom
+      moving: null,                                   // DM: the place waiting for "click where it goes"
     };
     // the map's surface clips everything under it, so places come up through the table rather than out of its side
     if (engine && engine.renderer) engine.renderer.localClippingEnabled = true;
@@ -143,6 +154,7 @@ export default {
       mapMesh.scale.set(mw, md, 1);
       frame(mw, md);
       for (const p of places.values()) placeAt(p);
+      drawRoute();
     }
     function paintPlaceholder() {
       const c = placeholder.getContext("2d"), w = placeholder.width, h = placeholder.height;
@@ -227,6 +239,9 @@ export default {
     ring.rotation.x = Math.PI / 2;
     ring.position.y = lampY;
     kit.add(ring);
+    // Everything hanging over the table. In table view the camera looks down from above it, so on your own screen it's
+    // hidden while you look (its light is baked onto the room, so nothing gets darker); everyone else still sees it.
+    const chandelier = [ring];
     {
       const parts = [{ shape: "cyl", y: H - 0.16, r: 0.2, rTop: 0.14, h: 0.16, sides: 16, color: IRON, matOpts: { metalness: 0.3, roughness: 0.6 } }];
       for (let i = 0; i < 4; i++) {
@@ -245,12 +260,12 @@ export default {
           new THREE.Vector3(dir.x * Math.sin(q._tilt), Math.cos(q._tilt), dir.z * Math.sin(q._tilt))));
         q.rx = e.x; q.ry = e.y; q.rz = e.z;
       }
-      kit.model({ parts });
+      chandelier.push(kit.model({ parts }));
     }
     const lanternGlow = kit.glow("#ffd08a", 1.1);
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
-      lantern(kit, Math.cos(a) * 1.35, lampY - 0.42, Math.sin(a) * 1.35, lanternGlow);
+      chandelier.push(lantern(kit, Math.cos(a) * 1.35, lampY - 0.42, Math.sin(a) * 1.35, lanternGlow));
     }
     // wall lanterns on iron brackets, each with its own (baked) warm light
     for (const [x, z, ry] of [[-W / 2 + 0.14, -4.2, Math.PI / 2], [-W / 2 + 0.14, 4.2, Math.PI / 2], [W / 2 - 0.14, -7.2, -Math.PI / 2], [W / 2 - 0.14, 7.2, -Math.PI / 2]]) {
@@ -330,7 +345,7 @@ export default {
       p.g.position.z = (p.m.y - 0.5) * st.md;
     }
     function makePlace(m, ghost) {
-      const kind = kindOf(m.name);
+      const kind = lookOf(m);
       const g = new THREE.Group();
       const model = buildLandmark(THREE, kind, ghost ? ghostM : M, hashOf(m.id));
       model.scale.setScalar(PIECE);
@@ -340,8 +355,10 @@ export default {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * PIECE, 0.14 * PIECE, 0.025, 28), ghost ? ghostMat : M.base);
       base.position.y = 0.0125;
       g.add(base);
-      // the name on a little flag above it, always turned to you
-      const label = kit.text({ text: m.name + (ghost ? "\n(hidden)" : ""), w: 1.0, h: ghost ? 0.3 : 0.19, px: 512, size: 56, color: ghost ? "#dfe8ff" : "#2b1a0c",
+      // the name on a little flag above it, always turned to you. Its width follows the name, so a short name isn't on a
+      // wide board and a long one isn't squashed into tiny letters.
+      const lw = Math.max(0.42, Math.min(1.5, 0.16 + m.name.length * 0.034));
+      const label = kit.text({ text: m.name + (ghost ? "\n(hidden)" : ""), w: lw, h: ghost ? 0.3 : 0.19, px: Math.round(512 * lw), size: 56, color: ghost ? "#dfe8ff" : "#2b1a0c",
         bg: ghost ? "rgba(30,40,70,.78)" : "rgba(240,226,196,.95)", radius: 14 });
       label.mesh.material.transparent = true;
       label.mesh.material.depthWrite = false;
@@ -355,9 +372,11 @@ export default {
       const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * PIECE, 0.15 * PIECE, top + 0.3, 8), new THREE.MeshBasicMaterial({ visible: false }));
       hit.position.y = (top + 0.3) / 2;
       g.add(hit);
-      const p = { m, g, ghost, label, kind, h: top + 0.4, rise: null, sink: null, hit };
-      kit.click(hit, () => openPlace(p.m.id));
-      kit.hover(hit, h => { label.mesh.scale.setScalar(h ? 1.25 : 1); });
+      const p = { m, g, ghost, label, kind, h: top + 0.4, rise: null, sink: null, hit, lw, lh: ghost ? 0.3 : 0.19, hover: false, crowded: false, risenAt: 0 };
+      // in table view a press might be the start of a drag across the map, so there the click is worked out on release
+      // (tablePointer below); standing in the room it opens straight away
+      kit.click(hit, () => { if (!st.viewing) openPlace(p.m.id); });
+      kit.hover(hit, h => { p.hover = !!h; });
       placeAt(p);
       placeRoot.add(g);
       return p;
@@ -388,7 +407,7 @@ export default {
       for (const [id, p] of places) {
         const w2 = want.get(id);
         if (!w2) { if (!p.sink) { p.sink = { t: 0 }; p.rise = null; } continue; }
-        const kindNow = kindOf(w2.m.name);
+        const kindNow = lookOf(w2.m);
         if (p.ghost !== w2.ghost || kindNow !== p.kind || p.m.name !== w2.m.name) {
           const becameReal = p.ghost && !w2.ghost;
           dropPlace(p);
@@ -411,17 +430,22 @@ export default {
       saveSeen();
       st.first = false;
       updateHere();
+      drawRoute();
       legend.redraw();
     }
     function startRise(p, delay) {
       p.rise = { t: -delay, dusted: false };
+      p.risenAt = performance.now() / 1000 + delay;       // just-found places win when names crowd each other
       p.g.position.y = -p.h;
       p.label.mesh.visible = false;
     }
     function updateHere() {
       const S = st.S;
       const marks = (S && S.world && S.world.marks) || [];
-      const here = marks.find(m => S.dm ? m.sc && m.sc === S.active : m.here);
+      let here = marks.find(m => S.dm ? m.sc && m.sc === S.active : m.here);
+      // the party is somewhere that isn't on the world map (a side scene): the banner stays at the last place they were
+      const trail = (S && S.world && S.world.trail) || [];
+      if (!here && trail.length) here = marks.find(m => m.id === trail[trail.length - 1]);
       const p = here && places.get(here.id);
       partyFlag.visible = !!p && !p.ghost;
       if (p) partyFlag.userData.target = p;
@@ -447,6 +471,73 @@ export default {
       kit.add(unbaked(partyFlag));
     }
 
+    // ---- The party's route ------------------------------------------------------------------------------------------
+    // The server keeps the places the party has been to, in order (world.trail; players only get the stops they can see).
+    // It's inked on a see-through sheet lying on the map: a dashed line from stop to stop, bent a little like a hand drawn
+    // one, with a small arrowhead halfway along each leg so you can read which way they went. Nothing on it moves.
+    const routeCanvas = document.createElement("canvas");
+    const routeTex = new THREE.CanvasTexture(routeCanvas);
+    routeTex.colorSpace = THREE.SRGBColorSpace;
+    routeTex.anisotropy = mobile ? 2 : 4;
+    // lit the same way as the map under it, so the ink doesn't stand out brighter or darker than the drawing it's on
+    const routeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({
+      map: routeTex, color: "#b0aaa0", emissive: "#ffffff", emissiveMap: routeTex, emissiveIntensity: 0.2, roughness: 0.92,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    routeMesh.rotation.x = -Math.PI / 2;
+    routeMesh.position.set(0, TOP + 0.002, 0);
+    routeMesh.renderOrder = 1;
+    routeMesh.visible = false;
+    kit.add(unbaked(routeMesh));
+    function routeStops() {
+      const w = st.S && st.S.world;
+      if (!w || !w.img) return [];
+      const byId = new Map((w.marks || []).map(m => [m.id, m]));
+      return (w.trail || []).map(id => byId.get(id)).filter(Boolean);
+    }
+    function drawRoute() {
+      const stops = routeStops();
+      routeMesh.visible = st.route && stops.length > 1;
+      if (!routeMesh.visible) return;
+      routeMesh.scale.set(st.mw, st.md, 1);
+      const W = 2048, H = Math.max(256, Math.round(W * st.md / st.mw));
+      if (routeCanvas.width !== W || routeCanvas.height !== H) { routeCanvas.width = W; routeCanvas.height = H; }
+      const c = routeCanvas.getContext("2d");
+      c.clearRect(0, 0, W, H);
+      const px = W / st.mw;                                   // canvas pixels per metre of table
+      const gap = 0.15 * PIECE * px;                          // stop the line at the edge of each place's round base
+      c.lineCap = "round";
+      for (let i = 1; i < stops.length; i++) {
+        const a = stops[i - 1], b = stops[i];
+        const ax = a.x * W, ay = a.y * H, bx = b.x * W, by = b.y * H;
+        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+        if (len < gap * 2.2) continue;                        // two stops on top of each other: no room for a line
+        // bend each leg a little to one side; there and back again bend opposite ways, so the two lines don't overlap
+        const nx = -dy / len, ny = dx / len, bend = len * 0.12 * (hashOf(a.id + b.id) % 2 ? 1 : -1) * (a.id < b.id ? 1 : -1);
+        const qx = (ax + bx) / 2 + nx * bend, qy = (ay + by) / 2 + ny * bend;
+        // where the curve leaves a's base and reaches b's (worked out along the curve, close enough for short gaps)
+        const t0 = gap / len, t1 = 1 - gap / len;
+        const at = t => [(1 - t) * (1 - t) * ax + 2 * (1 - t) * t * qx + t * t * bx, (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * qy + t * t * by];
+        const recent = i >= stops.length - 3;                 // the last few legs are inked darker than the old ones
+        c.strokeStyle = recent ? "rgba(88,38,14,.92)" : "rgba(88,38,14,.55)";
+        c.lineWidth = W * 0.0042;
+        c.setLineDash([W * 0.011, W * 0.008]);
+        c.beginPath();
+        const steps = 32;
+        for (let k = 0; k <= steps; k++) { const [x, y] = at(t0 + (t1 - t0) * k / steps); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+        c.stroke();
+        // the arrowhead, halfway, pointing along the curve
+        c.setLineDash([]);
+        const [mx, my] = at(0.5), [fx, fy] = at(0.53), ang = Math.atan2(fy - my, fx - mx), s2 = W * 0.011;
+        c.fillStyle = c.strokeStyle;
+        c.beginPath();
+        c.moveTo(mx + Math.cos(ang) * s2, my + Math.sin(ang) * s2);
+        c.lineTo(mx + Math.cos(ang + 2.5) * s2, my + Math.sin(ang + 2.5) * s2);
+        c.lineTo(mx + Math.cos(ang - 2.5) * s2, my + Math.sin(ang - 2.5) * s2);
+        c.closePath(); c.fill();
+      }
+      routeTex.needsUpdate = true;
+    }
+
     // dust puffing out round a place as it comes up through the table
     const dustTex = softDot(THREE);
     function puff(x, z) {
@@ -467,31 +558,105 @@ export default {
     function dropDust(d) { kit.root.remove(d.pts); d.pts.geometry.dispose(); d.pts.material.dispose(); }
 
     // ---- Clicking a place -------------------------------------------------------------------------------------------
+    // Players: the place's name, whether the party is there or has been, and the DM's note about it.
+    // The DM: everything about the place in one window: reveal or hide it, send the party there, and change it (its
+    // name, the scene it leads to, what it looks like on the table, the note players read, where it sits).
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
     function openPlace(id) {
       const S = st.S;
       const m = S && S.world && (S.world.marks || []).find(x => x.id === id);
       if (!m) return;
       const dm = !!S.dm;
       const here = dm ? m.sc && m.sc === S.active : m.here;
-      const sc = dm && m.sc ? (S.scenes || []).find(x => x.id === m.sc) : null;
-      const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-      const lines = [
-        here ? `<p class="mr-here">The party is here.</p>` : "",
-        dm ? `<p class="muted" style="margin:0 0 6px">${m.shown ? "The players can see this place." : "Hidden: only you can see it. Revealing it makes it rise out of the table for everyone, and it shows up on their world map in Tabletop."}</p>` : `<p class="muted" style="margin:0 0 6px">Your party has found this place.</p>`,
-        dm ? `<p class="muted small" style="margin:0 0 12px">${sc ? `Leads to the scene <b>${esc(sc.name)}</b>.` : "It doesn't lead to a scene."}</p>` : "",
-      ];
-      const btns = dm ? `<div class="mr-acts">
+      const trail = S.world.trail || [];
+      const visits = trail.filter(t => t === id).length;
+      const beenText = here ? (visits > 1 ? `This is the party's visit number ${visits} here.` : "")
+        : visits ? `The party has been here${visits > 1 ? ` ${visits} times` : ""}.` : "";
+      const been = beenText ? `<p class="muted small" style="margin:0 0 8px">${beenText}</p>` : "";
+      const about = m.about ? `<p class="mr-about">${esc(m.about).replace(/\n/g, "<br>")}</p>` : "";
+      if (!dm) {
+        // (the panel puts its title through esc itself: passing an escaped name showed "&#39;" for an apostrophe)
+        kit.panel({ title: m.name, html: (here ? `<p class="mr-here">The party is here.</p>` : "") + about + (about ? "" : `<p class="muted" style="margin:0 0 6px">Your party has found this place.</p>`) + been });
+        return;
+      }
+      const sc = m.sc ? (S.scenes || []).find(x => x.id === m.sc) : null;
+      const guess = kindOf(m.name);
+      const lookOpts = `<option value="">Guess from the name (${esc((LOOKS.find(l => l[0] === guess) || [, guess])[1].toLowerCase())})</option>` +
+        LOOKS.map(([k, n]) => `<option value="${k}"${m.look === k ? " selected" : ""}>${n}</option>`).join("");
+      const scOpts = `<option value="">No scene</option>` + (S.scenes || []).map(x => `<option value="${esc(x.id)}"${x.id === m.sc ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+      const html = `
+        ${here ? `<p class="mr-here">The party is here.</p>` : ""}${been}
+        <p class="muted" style="margin:0 0 10px">${m.shown ? "The players can see this place." : "Hidden: only you can see it. Revealing it makes it rise out of the table for everyone, and it shows up on their world map in Tabletop."}</p>
+        <div class="mr-acts" style="margin-bottom:12px">
           ${m.shown ? `<button type="button" class="btn ghost" data-do="hide">Hide it again</button>` : `<button type="button" class="btn primary" data-do="show">Reveal to the players</button>`}
-          ${sc && !here ? `<button type="button" class="btn" data-do="go">Take the party there</button>` : ""}</div>` : "";
-      const pnl = kit.panel({ title: esc(m.name), html: lines.join("") + btns });
+          ${sc && !here ? `<button type="button" class="btn" data-do="go">Take the party there</button>` : ""}
+          <button type="button" class="btn ghost" data-do="move">Move it</button>
+        </div>
+        <form class="mr-form" data-form>
+          <label>Name<input name="name" maxlength="40" value="${esc(m.name)}" required></label>
+          <label>Leads to the scene<select name="sc">${scOpts}</select></label>
+          <label>Looks like<select name="look">${lookOpts}</select></label>
+          <label>What the players read when they click it <small>(optional, up to 300 letters)</small>
+            <textarea name="about" rows="3" maxlength="300" placeholder="A walled library-fortress on a cliff above the sea.">${esc(m.about || "")}</textarea></label>
+          ${m.text ? `<details class="mr-notes"><summary>Your notes (only you see these)</summary><p>${esc(m.text).replace(/\n/g, "<br>")}</p></details>` : ""}
+          <div class="mr-acts"><button type="submit" class="btn primary">Save</button><span style="flex:1"></span>
+            <button type="button" class="btn danger" data-do="del">Remove from the map</button></div>
+        </form>`;
+      const pnl = kit.panel({ title: m.name, html });
       pnl.el.addEventListener("click", e => {
         const b = e.target.closest("[data-do]");
         if (!b) return;
-        if (b.dataset.do === "go" && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Yes, everyone goes to ${sc.name}`; return; }
-        const act = b.dataset.do === "go" ? ["mark_go", { id }] : ["mark_edit", { id, set: { shown: b.dataset.do === "show" } }];
-        send(act[0], act[1]);
+        const d = b.dataset.do;
+        // two steps for the ones that change things for everyone at once
+        if ((d === "go" || d === "del") && !b.dataset.sure) {
+          b.dataset.sure = "1";
+          b.textContent = d === "go" ? `Yes, everyone goes to ${sc.name}` : "Yes, remove it";
+          return;
+        }
+        if (d === "move") { startMove(id); pnl.close(); return; }
+        if (d === "go") send("mark_go", { id });
+        else if (d === "del") send("mark_del", { id });
+        else send("mark_edit", { id, set: { shown: d === "show" } });
         pnl.close();
       });
+      pnl.el.querySelector("[data-form]").addEventListener("submit", e => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        const name = String(f.get("name") || "").trim() || m.name;
+        send("mark_edit", { id, set: { name, sc: f.get("sc") || "", look: f.get("look") || "", about: String(f.get("about") || "") } });
+        pnl.close();
+      });
+    }
+    // DM: click an empty spot on the map (table view) to put a new place there. It starts hidden, like in Tabletop.
+    function addPlaceAt(x, y) {
+      const S = st.S;
+      const scOpts = `<option value="">No scene</option>` + (S.scenes || []).map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join("");
+      const pnl = kit.panel({ title: "A new place", html: `
+        <form class="mr-form" data-form>
+          <label>Name<input name="name" maxlength="40" required placeholder="What is it called?"></label>
+          <label>Leads to the scene<select name="sc">${scOpts}</select></label>
+          <label>Looks like<select name="look"><option value="">Guess from the name</option>${LOOKS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
+          <label class="mr-check"><input type="checkbox" name="hidden" checked> Hidden from the players for now</label>
+          <div class="mr-acts"><button type="submit" class="btn primary">Put it on the map</button></div>
+        </form>` });
+      const form = pnl.el.querySelector("[data-form]");
+      setTimeout(() => form.elements.name.focus(), 50);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const f = new FormData(form);
+        const name = String(f.get("name") || "").trim();
+        if (!name) return;
+        send("mark_add", { x, y, name, sc: f.get("sc") || "", look: f.get("look") || "", shown: !f.get("hidden") });
+        pnl.close();
+      });
+    }
+    // DM: "Move it" waits for the next click on the map
+    function startMove(id) {
+      st.moving = id;
+      if (!st.viewing) tableView();
+      const m = st.S.world.marks.find(x => x.id === id);
+      kit.toast(`Click the map where ${m ? m.name : "it"} goes. Esc to stop.`, 5000);
+      updateHud();
     }
 
     // ---- The connection to the campaign --------------------------------------------------------------------------
@@ -580,7 +745,6 @@ export default {
     }
     async function pickCampaign() {
       await loadCamps();
-      const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
       const rows = st.camps.map(c => `<li${c.slug === st.slug ? ' class="on"' : ""}><div><b>${esc(c.name)}</b><small>${c.scenes} scene${c.scenes === 1 ? "" : "s"}${c.online ? ` · ${c.online} playing now` : ""}</small></div>
         <button type="button" class="btn ${c.slug === st.slug ? "ghost" : "primary"}" data-slug="${esc(c.slug)}">${c.slug === st.slug ? "On the table" : "Put on the table"}</button></li>`).join("");
       const p = kit.panel({ title: "Campaign on the table",
@@ -601,13 +765,211 @@ export default {
     });
 
     // ---- Table view ------------------------------------------------------------------------------------------------
-    function tableView() {
-      if (st.viewing) { st.viewing.release(); st.viewing = null; updateHud(); return; }
-      const aspect = innerWidth / innerHeight;
-      const fov = aspect < 1 ? Math.min(100, 2 * Math.atan((st.mw / 2 + 0.3) / 4.4 / aspect) * 180 / Math.PI) : 50;
-      st.viewing = kit.focus({ x: 0, y: aspect < 1 ? TOP + 4.4 : TOP + 4.1, z: aspect < 1 ? 0.6 : 2.6, look: [0, TOP, aspect < 1 ? 0.05 : 0.2], fov,
-        onExit: () => { st.viewing = null; updateHud(); } });
+    // Looking down at the map. It starts framed so the whole map fits between the top bar and the bar at the bottom;
+    // scroll (or pinch) to zoom in on a corner of the world, drag to slide across it, double-click to zoom in on a spot.
+    // Keys: + and - zoom, the arrow keys slide, 0 shows the whole map again. A click (not a drag) on a place opens it; the
+    // DM can click an empty spot to put a new place there.
+    const FOV = 50, upY = new THREE.Vector3(0, 1, 0);
+    const tablePlane = new THREE.Plane(upY, -TOP), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    // the part of the screen the map can use: under the top bar, above the bar at the bottom (on phones the bar is at the top)
+    function freeArea() {
+      let top = 64, bottom = innerHeight - 12;
+      if (hud) {
+        const r = hud.getBoundingClientRect();
+        if (r.top > innerHeight / 2) bottom = Math.min(bottom, r.top - 8); else top = Math.max(top, r.bottom + 8);
+      }
+      return { top, bottom, h: Math.max(120, bottom - top) };
+    }
+    // How far up the camera goes to fit the whole map, and with what field of view. It stays under the ceiling beams
+    // (a tall narrow window would otherwise put it up in the roof): when it can't go higher it widens its view instead.
+    const CAM_TOP = H - 0.9;
+    function fit() {
+      const fa = freeArea(), aspect = innerWidth / innerHeight;
+      const needH = (st.md / 2 + 0.12) / (fa.h / innerHeight), needW = (st.mw / 2 + 0.12) / (aspect * (innerWidth - 24) / innerWidth);
+      const need = Math.max(needH, needW) * 1.06;            // a little extra: the near edge looks bigger with the camera leaning back
+      let d = need / Math.tan(FOV * Math.PI / 360), fov = FOV;
+      const dMax = (CAM_TOP - TOP) / Math.cos(TILT);
+      if (d > dMax) { d = dMax; fov = Math.min(115, 2 * Math.atan(need / d) * 180 / Math.PI); }
+      return { d, fov };
+    }
+    const fitDist = () => fit().d;
+    const perPx = d => 2 * d * Math.tan(fit().fov * Math.PI / 360) / innerHeight;
+    function clampView() {
+      const tv = st.tv;
+      tv.k = Math.max(1, Math.min(ZOOM_MAX, tv.k));
+      const sx = st.mw / 2 * (1 - 1 / tv.k) + 0.1, sz = st.md / 2 * (1 - 1 / tv.k) + 0.1;   // don't slide off the map
+      tv.cx = Math.max(-sx, Math.min(sx, tv.cx));
+      tv.cz = Math.max(-sz, Math.min(sz, tv.cz));
+    }
+    function viewSpot() {
+      clampView();
+      const tv = st.tv, d = fitDist() / tv.k, fa = freeArea();
+      // put the middle of the map view in the middle of the free part of the screen, not the middle of the whole screen
+      const off = ((fa.top + fa.bottom) / 2 - innerHeight / 2) * perPx(d);
+      const lz = tv.cz - off;
+      return { x: tv.cx, y: TOP + d * Math.cos(TILT), z: lz + d * Math.sin(TILT), look: [tv.cx, TOP, lz], fov: fit().fov };
+    }
+    function showChandelier(on) { for (const o of chandelier) if (o) o.visible = on; }
+    function applyView() {
+      if (!st.viewing) return;
+      if (st.viewing.move) st.viewing.move(viewSpot());
       updateHud();
+    }
+    function tableView() {
+      if (st.viewing) { st.viewing.release(); st.viewing = null; st.moving = null; showChandelier(true); updateHud(); return; }
+      st.tv = { cx: 0, cz: 0, k: 1 };
+      st.viewing = kit.focus({ ...viewSpot(), onExit: () => { st.viewing = null; st.moving = null; showChandelier(true); updateHud(); } });
+      showChandelier(false);
+      updateHud();
+    }
+    function zoomAt(factor, px, py) {
+      const tv = st.tv, k0 = tv.k, k1 = Math.max(1, Math.min(ZOOM_MAX, k0 * factor));
+      if (k1 === k0) return;
+      const p = px === undefined ? null : tablePoint(px, py);
+      if (p) {                                           // keep the spot under the pointer where it is
+        tv.cx = p.x + (tv.cx - p.x) * k0 / k1;
+        tv.cz = p.z + (tv.cz - p.z) * k0 / k1;
+      }
+      tv.k = k1;
+      applyView();
+    }
+    function slide(dxPx, dyPx) {
+      const d = fitDist() / st.tv.k, m = perPx(d);
+      st.tv.cx -= dxPx * m;
+      st.tv.cz -= dyPx * m / Math.cos(TILT);
+      applyView();
+    }
+    // the point on the table under a screen position (null if it's off the table)
+    function tablePoint(px, py) {
+      const cam = engine && engine.camera;
+      if (!cam) return null;
+      const r = engine.renderer.domElement.getBoundingClientRect();
+      ndc.set((px - r.left) / r.width * 2 - 1, -(py - r.top) / r.height * 2 + 1);
+      ray.setFromCamera(ndc, cam);
+      const v = ray.ray.intersectPlane(tablePlane, new THREE.Vector3());
+      return v && Math.abs(v.x) <= st.mw / 2 + 0.3 && Math.abs(v.z) <= st.md / 2 + 0.3 ? v : null;
+    }
+    // what a click in table view landed on: a place (the nearest one under the pointer), else a spot on the map
+    function tableClick(px, py) {
+      const cam = engine && engine.camera;
+      if (!cam) return;
+      const r = engine.renderer.domElement.getBoundingClientRect();
+      ndc.set((px - r.left) / r.width * 2 - 1, -(py - r.top) / r.height * 2 + 1);
+      ray.setFromCamera(ndc, cam);
+      let best = null;
+      for (const p of places.values()) {
+        if (p.sink || (p.rise && p.rise.t < RISE * 0.6)) continue;
+        const h = ray.intersectObject(p.hit, false)[0];
+        if (h && (!best || h.distance < best.d)) best = { p, d: h.distance };
+      }
+      const S = st.S, dm = !!(S && S.dm);
+      const v = tablePoint(px, py);
+      const onMap = v && Math.abs(v.x) <= st.mw / 2 && Math.abs(v.z) <= st.md / 2;
+      const spot = onMap ? { x: +(v.x / st.mw + 0.5).toFixed(4), y: +(v.z / st.md + 0.5).toFixed(4) } : null;
+      if (st.moving) {                                  // DM moving a place: this click is where it goes
+        const id = st.moving;
+        if (spot) { st.moving = null; send("mark_edit", { id, set: spot }); updateHud(); }
+        else kit.toast("That's off the map. Click on the map where it goes.");
+        return;
+      }
+      if (best) { openPlace(best.p.m.id); return; }
+      if (dm && spot && S.world && S.world.img) addPlaceAt(spot.x, spot.y);
+    }
+    // the pointer in table view: drags slide the map, two fingers pinch-zoom, a press that doesn't move is a click
+    const ptrs = new Map();
+    let gesture = null;
+    function onPtrDown(e) {
+      if (!st.viewing || !st.here || (e.pointerType === "mouse" && e.button !== 0)) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 1) gesture = { x0: e.clientX, y0: e.clientY, moved: false, pinch: false };
+      else if (gesture) { gesture.pinch = true; gesture.moved = true; }
+    }
+    function onPtrMove(e) {
+      const q = ptrs.get(e.pointerId);
+      if (!q || !st.viewing || !gesture) return;
+      if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()], before = Math.hypot(a.x - b.x, a.y - b.y);
+        q.x = e.clientX; q.y = e.clientY;
+        const [a2, b2] = [...ptrs.values()], after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
+        if (before > 10) zoomAt(after / before, (a2.x + b2.x) / 2, (a2.y + b2.y) / 2);
+        return;
+      }
+      const dx = e.clientX - q.x, dy = e.clientY - q.y;
+      q.x = e.clientX; q.y = e.clientY;
+      if (!gesture.moved && Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 6) return;
+      gesture.moved = true;
+      if (!gesture.pinch) slide(dx, dy);
+    }
+    function onPtrUp(e) {
+      if (!ptrs.delete(e.pointerId)) return;
+      if (ptrs.size || !gesture) return;
+      const g = gesture;
+      gesture = null;
+      if (!g.moved && st.viewing && !document.querySelector(".panel-wrap")) tableClick(e.clientX, e.clientY);
+    }
+    function onWheel(e) {
+      if (!st.viewing || !st.here) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();                       // the Hangout's own wheel zooms the walking camera
+      zoomAt(Math.pow(1.0018, -e.deltaY), e.clientX, e.clientY);
+    }
+    function onDbl(e) { if (st.viewing && st.here) zoomAt(2, e.clientX, e.clientY); }
+    function onResize() { if (st.viewing) applyView(); }
+    function listen(on) {
+      const el = engine && engine.renderer && engine.renderer.domElement;
+      if (!el) return;
+      const f = on ? "addEventListener" : "removeEventListener";
+      el[f]("pointerdown", onPtrDown);
+      window[f]("pointermove", onPtrMove);
+      window[f]("pointerup", onPtrUp);
+      window[f]("pointercancel", onPtrUp);
+      el[f]("wheel", onWheel, { capture: true, passive: false });
+      el[f]("dblclick", onDbl);
+      window[f]("resize", onResize);
+    }
+    function onKey(e) {
+      if (!st.here || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = document.activeElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (document.querySelector(".panel-wrap:not([hidden])")) return;
+      const k = e.key.toLowerCase();
+      if (k === "v") { e.preventDefault(); tableView(); return; }
+      if (!st.viewing) return;
+      if (k === "escape" && st.moving) { st.moving = null; updateHud(); kit.toast("Not moving it."); e.stopImmediatePropagation(); return; }
+      if (k === "+" || k === "=") zoomAt(1.4);
+      else if (k === "-" || k === "_") zoomAt(1 / 1.4);
+      else if (k === "0") { st.tv = { cx: 0, cz: 0, k: 1 }; applyView(); }
+      else if (k.startsWith("arrow")) slide(k === "arrowleft" ? 90 : k === "arrowright" ? -90 : 0, k === "arrowup" ? 90 : k === "arrowdown" ? -90 : 0);
+      else return;
+      e.preventDefault();
+    }
+    kit.click(mapMesh, () => { if (!st.viewing) tableView(); });
+
+    // ---- The route window: show or hide the line; the DM can take the last stop off or start the route again --------
+    function openRoute() {
+      const S = st.S, dm = !!(S && S.dm);
+      const stops = routeStops();
+      const list = stops.length ? `<ol class="mr-route">${stops.map((m, i) => `<li${i === stops.length - 1 ? ' class="on"' : ""}>${esc(m.name)}</li>`).join("")}</ol>`
+        : `<p class="muted">No route yet. Each time the party arrives at a scene that a place on the map leads to, that place goes on the route.</p>`;
+      const pnl = kit.panel({ title: "The party's route", html: `
+        <label class="mr-check" style="margin-bottom:10px"><input type="checkbox" data-show ${st.route ? "checked" : ""}> Draw the route on the map</label>
+        ${list}
+        ${dm && stops.length ? `<div class="mr-acts" style="margin-top:12px"><button type="button" class="btn ghost" data-do="undo">Take off the last stop</button>
+          <button type="button" class="btn danger" data-do="clear">Start the route again</button></div>` : ""}` });
+      pnl.el.addEventListener("change", e => {
+        if (!e.target.matches("[data-show]")) return;
+        st.route = e.target.checked;
+        store.set("ace-map-route", st.route ? "1" : "0");
+        drawRoute();
+        updateHud();
+      });
+      pnl.el.addEventListener("click", e => {
+        const b = e.target.closest("[data-do]");
+        if (!b) return;
+        if (b.dataset.do === "clear" && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Yes, wipe the whole route"; return; }
+        send(b.dataset.do === "undo" ? "trail_undo" : "trail_clear", {});
+        pnl.close();
+      });
     }
 
     // ---- The bar at the bottom ---------------------------------------------------------------------------------------
@@ -619,6 +981,8 @@ export default {
       hud.innerHTML = `
         <button type="button" class="mr-camp" data-a="camp" title="Change the campaign on the table"><small>Campaign</small><b data-name>…</b></button>
         <button type="button" class="mr-btn" data-a="view" title="Look down at the map (V)"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Table view</span><kbd>V</kbd></button>
+        <button type="button" class="mr-btn" data-a="whole" hidden title="Show the whole map again (0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Whole map</span></button>
+        <button type="button" class="mr-btn" data-a="route" hidden title="The party's route across the map"><svg viewBox="0 0 24 24"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 17c4-1 2-6 6-7s3-3 4-3" stroke-dasharray="2.5 2.5"/></svg><span>Route</span></button>
         <button type="button" class="mr-btn" data-a="ghosts" data-dm hidden title="Show the places the players haven't found (only on your screen)"><svg viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.3 2-2.2-2-2.2 2-2.3-2z"/><circle cx="9.5" cy="10" r="1"/><circle cx="14.5" cy="10" r="1"/></svg><span>Hidden places</span></button>
         <button type="button" class="mr-btn primary" data-a="open" data-dm hidden title="Let the players see the world map (here and in Tabletop)"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Open the map to players</span></button>
         <p class="mr-tip" data-tip></p>`;
@@ -628,6 +992,8 @@ export default {
         if (!a) return;
         if (a.dataset.a === "camp") pickCampaign();
         if (a.dataset.a === "view") tableView();
+        if (a.dataset.a === "whole") { st.tv = { cx: 0, cz: 0, k: 1 }; applyView(); }
+        if (a.dataset.a === "route") openRoute();
         if (a.dataset.a === "ghosts") { st.ghosts = !st.ghosts; store.set("ace-map-ghosts", st.ghosts ? "1" : "0"); syncPlaces(); updateHud(); }
         if (a.dataset.a === "open") send("world_open", { open: true });
         a.blur();
@@ -643,24 +1009,21 @@ export default {
       gb.hidden = !dm || !(S.world && S.world.img);
       gb.classList.toggle("on", st.ghosts);
       hud.querySelector('[data-a="open"]').hidden = !dm || !S.world || S.world.open || !S.world.img;
+      hud.querySelector('[data-a="whole"]').hidden = !st.viewing || st.tv.k < 1.05;
+      const rb = hud.querySelector('[data-a="route"]');
+      rb.hidden = !(S && S.world && S.world.img && (dm || (S.world.trail || []).length));
+      rb.classList.toggle("on", st.route && routeStops().length > 1);
       const marks = (S && S.world && S.world.marks) || [];
       const found = dm ? marks.filter(m => m.shown).length : marks.length;
-      const tip = !S || !S.world || !S.world.img ? "" : dm
-        ? `${found} of ${marks.length} place${marks.length === 1 ? "" : "s"} found. Click a place to reveal it.`
+      const tip = !S || !S.world || !S.world.img ? ""
+        : st.moving ? "Click the map where it goes"
+        : st.viewing ? (dm ? "Scroll to zoom, drag to move. Click a place to change it, or an empty spot to add one." : "Scroll to zoom, drag to move. Click a place to read about it.")
+        : dm ? `${found} of ${marks.length} place${marks.length === 1 ? "" : "s"} found. Click a place to reveal it.`
         : `${found} place${found === 1 ? "" : "s"} found`;
       const t = hud.querySelector("[data-tip]");
       t.textContent = tip;
       t.hidden = !tip;
     }
-    function onKey(e) {
-      if (!st.here || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = document.activeElement;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (document.querySelector(".panel-wrap:not([hidden])")) return;
-      if (e.key.toLowerCase() === "v") { e.preventDefault(); tableView(); }
-    }
-    kit.click(mapMesh, () => { if (!st.viewing) tableView(); });
-
     // ---- The legend board ------------------------------------------------------------------------------------------
     function drawLegend(c, w, h) {
       c.fillStyle = "#e6d3ac"; c.fillRect(0, 0, w, h);
@@ -676,7 +1039,8 @@ export default {
       c.fillText(!S ? (st.slug ? "Unrolling the map…" : "No campaign on the table yet") : !S.world ? "The world map is still closed." : `Places found: ${found.length}${dm ? ` of ${marks.length}` : ""}`, 62, 172);
       c.strokeStyle = "rgba(90,50,20,.45)"; c.lineWidth = 3; c.beginPath(); c.moveTo(60, 200); c.lineTo(w - 60, 200); c.stroke();
       const list = dm ? [...marks].sort((a, b) => (b.shown ? 1 : 0) - (a.shown ? 1 : 0)) : found;
-      const cols = list.length > 6 ? 2 : 1, rows = 6, colW = (w - 120) / cols;
+      const stops = routeStops();
+      const rows = stops.length > 1 ? 5 : 6, cols = list.length > rows ? 2 : 1, colW = (w - 120) / cols;
       list.slice(0, rows * cols).forEach((m, i) => {
         const x = 64 + Math.floor(i / rows) * colW, y = 272 + (i % rows) * 64;
         const here = dm ? m.sc && m.sc === S.active : m.here;
@@ -691,6 +1055,18 @@ export default {
       });
       if (list.length > rows * cols) { c.font = "italic 30px Georgia, serif"; c.fillStyle = "#6b4423"; c.fillText(`…and ${list.length - rows * cols} more`, 64, h - 40); }
       if (S && S.world && !list.length) { c.font = "italic 36px Georgia, serif"; c.fillStyle = "#6b4423"; c.fillText(dm ? "No places on the world map yet." : "Nothing found yet. Go explore!", 64, 260); }
+      // the route, newest at the right; older stops drop off the left when it doesn't fit
+      if (stops.length > 1) {
+        c.font = "italic 600 34px Georgia, serif"; c.fillStyle = "#5c3a1e"; c.textAlign = "left";
+        const names = stops.map(m => m.name.length > 22 ? m.name.slice(0, 21) + "…" : m.name);
+        let from = 0, text = "";
+        for (; from < names.length - 1; from++) {
+          text = (from ? "… → " : "") + names.slice(from).join(" → ");
+          if (c.measureText("Route: " + text).width < w - 128) break;
+        }
+        if (from === names.length - 1) text = "… → " + names[names.length - 1];
+        c.fillText("Route: " + text, 64, h - 96);
+      }
       c.textAlign = "right"; c.font = "600 28px Georgia, serif"; c.fillStyle = "rgba(90,55,25,.8)";
       c.fillText("★ the party is here", w - 64, h - 40);
     }
@@ -700,6 +1076,7 @@ export default {
       if (EXPORT) return;                          // the export's table keeps its made-up chart (no campaign, no bar)
       st.here = true;
       window.addEventListener("keydown", onKey);
+      listen(true);
       makeHud();
       paintPlaceholder();
       fitMap(placeholder.width / placeholder.height);
@@ -719,12 +1096,35 @@ export default {
     kit.onLeave(() => {
       st.here = false;
       window.removeEventListener("keydown", onKey);
+      listen(false);
+      ptrs.clear(); gesture = null; st.moving = null;
       if (st.viewing) { st.viewing.release(); st.viewing = null; }
+      showChandelier(true);
       disconnect();
       if (hud) { hud.remove(); hud = null; }
     });
 
-    const camPos = new THREE.Vector3(), camQ = new THREE.Quaternion();
+    const camPos = new THREE.Vector3(), camQ = new THREE.Quaternion(), lp = new THREE.Vector3();
+    // Names that would sit on top of each other on screen: the most important one shows and the rest wait for hover.
+    // Most important: the party's place, then places found most recently, then real places before the DM's ghosts.
+    let declutterT = 0;
+    function declutter(cam) {
+      const here = partyFlag.visible ? partyFlag.userData.target : null;
+      const list = [...places.values()].filter(p => !p.sink && (!p.rise || p.rise.t / RISE > 0.6));
+      list.sort((a, b) => (b === here) - (a === here) || (a.ghost - b.ghost) || (b.risenAt - a.risenAt));
+      const boxes = [], halfH = innerHeight / 2, halfW = innerWidth / 2;
+      const t = Math.tan(cam.fov * Math.PI / 360);
+      for (const p of list) {
+        p.label.mesh.getWorldPosition(lp);
+        const d = lp.distanceTo(camPos);
+        lp.project(cam);
+        if (lp.z > 1) { p.crowded = false; continue; }      // behind the camera: nothing to compare
+        const k = p.labelK || 1, ppm = halfH / (d * t);          // screen pixels per metre at that distance
+        const b = { x: (lp.x + 1) * halfW, y: (1 - lp.y) * halfH, w: p.lw * k * ppm / 2, h: p.lh * k * ppm / 2 };
+        p.crowded = boxes.some(o => Math.abs(o.x - b.x) < o.w + b.w && Math.abs(o.y - b.y) < o.h + b.h);
+        if (!p.crowded) boxes.push(b);
+      }
+    }
     kit.onFrame((dt, t) => {
       const cam = engine && engine.camera;
       if (cam) { cam.getWorldPosition(camPos); cam.getWorldQuaternion(camQ); }
@@ -734,16 +1134,29 @@ export default {
           const k = Math.max(0, Math.min(1, p.rise.t / RISE));
           if (p.rise.t > 0 && !p.rise.dusted) { p.rise.dusted = true; puff(p.g.position.x, p.g.position.z); }
           p.g.position.y = -p.h * (1 - easeOut(k));
-          p.label.mesh.visible = k > 0.6;
-          if (k >= 1) { p.rise = null; p.g.position.y = 0; p.label.mesh.visible = true; }
+          if (k >= 1) { p.rise = null; p.g.position.y = 0; }
         } else if (p.sink) {
           p.sink.t += dt;
           const k = Math.min(1, p.sink.t / 1.4);
           p.g.position.y = -p.h * easeIn(k);
           if (k >= 1) { dropPlace(p); places.delete(id); }
         }
-        if (cam && p.label.mesh.visible) p.label.mesh.quaternion.copy(camQ);     // turned to the screen, the right way up
+        // the name shows once the place is most of the way up, unless it's crowded out by a nearer name (hover shows it)
+        const up = !p.rise || p.rise.t / RISE > 0.6;
+        p.label.mesh.visible = up && (!p.crowded || p.hover);
+        if (cam) {
+          // the same size on screen from near or far: zoomed right in, a name the size of a hand would cover the map
+          // (worked out for hidden names too: the crowding check below needs their size)
+          p.label.mesh.getWorldPosition(lp);
+          p.labelK = Math.max(0.15, Math.min(1.15, lp.distanceTo(camPos) / 5.5)) * (p.hover ? 1.25 : 1);
+          if (p.label.mesh.visible) {
+            p.label.mesh.quaternion.copy(camQ);   // turned to the screen, the right way up
+            p.label.mesh.scale.setScalar(p.labelK);
+          }
+        }
       }
+      declutterT -= dt;
+      if (declutterT <= 0 && cam) { declutterT = 0.15; declutter(cam); }
       // dust settles slowly
       for (const d of [...dust]) {
         d.t += dt;
@@ -821,7 +1234,17 @@ export default {
 .mr-camps li div{flex:1;display:flex;flex-direction:column;min-width:0}
 .mr-camps small{opacity:.7}
 .mr-here{margin:0 0 8px;color:#e9c46a;font-weight:700}
-.mr-acts{display:flex;gap:8px;flex-wrap:wrap}
+.mr-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mr-about{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(230,211,172,.08);border-left:3px solid #c89b3c;line-height:1.45}
+.mr-form{display:flex;flex-direction:column;gap:10px}
+.mr-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#d9c49a}
+.mr-form label small{opacity:.7}
+.mr-form input:not([type=checkbox]),.mr-form select,.mr-form textarea{font:inherit;font-size:15px;color:#f1e2c4;background:rgba(0,0,0,.3);border:1px solid rgba(200,155,60,.35);border-radius:9px;padding:8px 10px}
+.mr-form textarea{resize:vertical}
+.mr-check{display:flex !important;flex-direction:row !important;align-items:center;gap:8px}
+.mr-notes{font-size:13px;opacity:.85}.mr-notes summary{cursor:pointer}
+.mr-route{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:4px;max-height:45vh;overflow:auto}
+.mr-route li.on{color:#e9c46a;font-weight:700}
 body.touch .mr-hud{bottom:auto;top:58px;flex-wrap:wrap;justify-content:center;gap:5px;padding:5px}
 body.touch .mr-btn kbd,body.touch .mr-btn span{display:none}
 body.touch .mr-btn{width:40px;padding:0;justify-content:center}

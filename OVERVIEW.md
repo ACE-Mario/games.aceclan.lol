@@ -280,7 +280,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Cinema (synced videos, YouTube, OBS live) | `cinema.js`, `cinema-bingo.js`; `CINEMA.md` | `server/cinema.py`, `cinema_chrome.py`, `cinema_bingo.py` |
 | Game Show Studio | `studio.js`, `studio/` | `games/studio.py` |
 | Tabletop room (Tabletop on a 3D table) | `tabletop.js` | `tabletop.py` |
-| Campaign Map Room (world map war table) | `maproom.js` | `tabletop.py` |
+| Campaign Map Room (world map war table: places rise when found, party route, zoomable table view, DM edits places in the room; test `server/playtest/maproom_route.py`) | `maproom.js` | `tabletop.py` (world map marks, `trail`) |
 | Walk-in Dungeon (Tabletop scene as 3D level) | `dungeon.js`, `dungeon/` | `tabletop.py` |
 | Dub Off Booth | `dubbooth.js` | `dub.py` |
 | Town of ACE Square (3D village) | `townsquare.js` | `games/townsquare.py`, `town.py` |

@@ -874,7 +874,17 @@ function focus(area, o = {}) {
   S.focus = F;
   canvasSharp.value = CANVAS_SHARP.focused;            // the screen you stepped up to uses its full-size picture
   $("focusExit").hidden = false;
-  return { release() { if (S.focus === F) endFocus(false); } };
+  return {
+    release() { if (S.focus === F) endFocus(false); },
+    // Glide the camera to a new spot without leaving the screen (pan and zoom over a map table, say). Takes the same
+    // x, y, z, look and fov as kit.focus; anything left out stays where it is.
+    move(m = {}) {
+      if (S.focus !== F) return;
+      if (m.x !== undefined || m.y !== undefined || m.z !== undefined) F.pos.set(m.x ?? F.pos.x, m.y ?? F.pos.y, m.z ?? F.pos.z);
+      if (m.look) F.look.set(...m.look);
+      if (m.fov) F.fov = m.fov;
+    },
+  };
 }
 function endFocus(byUser) {
   const F = S.focus;
