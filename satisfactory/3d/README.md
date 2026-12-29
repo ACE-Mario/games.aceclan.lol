@@ -1,19 +1,20 @@
-# 3D factory view
+# Satisfactory 3D renderer (blueprint previews)
 
-Walk around the factory in first person: the **3D** button on the map (or double-click a spot, or `#3d`).
-`?sample` runs everything on made-up test data, no server needed.
+Draws Satisfactory builds in 3D with ACE's own models. Used by the blueprint library's 3D preview
+(`../blueprints/view3d.js`, map.aceclan.lol/blueprints) and, built from these same files, the ACE Blueprint
+Organiser app's 3D view (`tools/blueprint-organiser/`, which can swap in real models read from the player's own game
+install on their PC).
+
+The first-person walk-around view that used to open from the map (3D button, `#3d`) was switched off on Dec 23
+("too gimmicky") and its code (`view3d.js`, the whole-world map ground, live trains/players, blueprint ghost
+placement) was removed in the Dec 29 deep pass. Git history has it if it is ever wanted back.
 
 | File | What it does |
 | --- | --- |
-| `view3d.js` | The page part: first-person walking (WASD, Shift sprint, C slide, Space jump, hold Space in the air for the jetpack), jetpack fuel picker, free fly (V), "what's that?" card (click / E), blueprint ghost, graphics setting |
-| `factory3d.js` | The renderer, shared with other pages: `createFactoryView(el, opts)` -> `setWorld(world)`, `setLive(snapshot)`, `fit()`, `pickAt()`, `highlight()`, `setGhost(bp)`, `moveGhost()`, `groundAt()`. `worldFromSnapshot()` makes a rough world from ACE Stats 1.2's snapshot |
+| `factory3d.js` | The renderer: `createFactoryView(el, { models })` -> `setWorld(world)`, `fit()`, `pickAt()`, `highlight()`, `setFocus(target, radius)` (centres the sun's shadows on an orbit target), `renderOnce()`, `dispose()`. Frees the last world's GPU buffers on each `setWorld`, and stops drawing while its canvas is hidden or off screen |
 | `models.js` | ACE's own model kit: every machine type built in code (chamfered bodies, louvres, ladders, railings, belt ports, beacons, baked shading) and procedural textures. Not the game's models: Coffee Stain's art can't be shown on a public page |
 | `belts.js` | Belts, lifts, pipes, rails from spline points; scrolling belt surface; items riding at the tier's speed |
-| `sample.js` | Made-up test factory in the 1.3 world shape, plus a matching live snapshot |
-| `sample-blueprint.json` | A tiny blueprint in the ghost format, for testing "Try a blueprint" |
-
-Jetpack climb speeds per fuel and the walk/run speeds come from the Satisfactory wiki's Jetpack page
-(satisfactory.wiki.gg/wiki/Jetpack). Fuel is infinite.
+| `sample.js` | Made-up test factory in the world shape below, plus a matching live snapshot. The 2D map's `?sample` uses it |
 
 ## What ACE Stats 1.3 needs to send: `GET /api/satisfactory/world`
 
@@ -43,14 +44,5 @@ changes.
 Terrain: 1.3.0 sends one grid round the factory (4 m step, coarser if the factory is big), and only once over half
 of it has been traced; the page picks it up on its next once-a-minute check even if `v` hasn't changed. An empty
 world (`colors` only, no buildings) shows a "nothing built yet" note and fills in by itself after the first build. Belts, pipes and rails carry their tangents so
-curves come out exactly as built. Without `/world` the page falls back to a rough view from the 10 s snapshot.
-
-Live status (working / idle lights, info card) still comes from the normal 10 s snapshot, matched to buildings by
-`id` when both sides have one, otherwise by position (the snapshot point inside the building's footprint), so `buildings`, `generators`, `extractors`, `containers`, `stations` there should keep `x, y`
-and ideally gain `z`.
-
-## Blueprint ghost format
-
-Same as the world shape (`buildings`, `belts`, `lifts`, `pipes`), with positions relative to the blueprint's origin.
-"Try a blueprint" loads a JSON file; `?ghost=<https url>#3d` drops one in from another page, and `?ghostbp=<name>#3d` loads one from the server's blueprint library (`/api/blueprints/file`) through the blueprint site's parser (`blueprints/analyze.js` `toGhost`). R turns it (Shift+R
-by 15°), click pins it, Esc removes it, and it turns red where it would hit a building.
+curves come out exactly as built. The 2D map (`../app.js`) draws footprints and belts from this; `terrain` and `water` were only for the removed
+walk-around view and are ignored now.
