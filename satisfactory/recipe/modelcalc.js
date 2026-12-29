@@ -80,6 +80,29 @@
     const b = data.buildings[r.b] || [r.b, 0], base = r.mw != null ? r.mw : b[1];
     return base * Math.pow(clock, 1.321929) * Math.pow(boost(node, data), 2);
   }
+  // ---------------- what gets a raw resource out of the ground ----------------
+  // An input tile on a raw resource is worked by extractors: Miner Mk.1/2/3 on ore nodes (60/120/240 a minute on a
+  // normal node, 5/15/45 MW), Water Extractors (120 m³, 20 MW), Oil Extractors (120 m³ on a normal node, 40 MW) and,
+  // for Nitrogen Gas, Resource Well satellites (60 m³ on a normal one) run by 150 MW Pressurizers, up to 8 satellites
+  // each. Impure nodes give half, pure ones double. Numbers from the game data (SatisfactoryTools, MIT).
+  const PURITY = { impure: 0.5, normal: 1, pure: 2 };
+  const MINER = { 1: [60, 5], 2: [120, 15], 3: [240, 45] };
+  function extractor(node, data) {
+    if (node.type !== "miner" || node.have || !node.item || !data.resources || data.resources[node.item] == null) return null;
+    const it = node.item, pur = PURITY[node.purity] || 1;
+    if (it === "Water") return { key: "WaterPump", name: "Water Extractor", each: 120, mw: 20, purity: false, mk: false };
+    if (it === "LiquidOil") return { key: "OilPump", name: "Oil Extractor", each: 120 * pur, mw: 40, purity: true, mk: false };
+    if (it === "NitrogenGas") return { key: "OilPump", name: "Well satellite", each: 60 * pur, mw: 150, perPressurizer: 8, purity: true, mk: false };
+    const mk = MINER[node.mk] ? node.mk : 2;
+    return { key: "Miner", name: "Miner Mk." + mk, each: MINER[mk][0] * pur, mw: MINER[mk][1], purity: true, mk: true };
+  }
+  // how many extractors a rate needs at the tile's clock speed, and the MW they draw
+  function extractorUse(node, data, rate) {
+    const x = extractor(node, data); if (!x || !(rate > 0)) return null;
+    const c = (node.clock || 100) / 100, count = rate / (x.each * c), curve = Math.pow(c, 1.321929);
+    const power = x.perPressurizer ? Math.ceil(count / x.perPressurizer - 1e-9) * x.mw * curve : count * x.mw * curve;
+    return Object.assign({ count, power }, x);
+  }
   // Power Shards a machine needs for a clock speed: one per 50 % above 100 % (three at most, for 250 %)
   const shards = (clockPct) => Math.max(0, Math.min(3, Math.ceil((clockPct - 100 - 1e-6) / 50)));
 
@@ -207,7 +230,7 @@
   // the solver loosens each row by ~1e-7 to avoid going round in circles; round that dust away
   const clean = (v) => (Math.abs(v) < 1e-4 ? 0 : Math.round(v * 1e4) / 1e4);
 
-  const api = { calc, ports, parseAmount, fraction, boost, machinePower, shards, SLOOPS };
+  const api = { calc, ports, parseAmount, fraction, boost, machinePower, shards, SLOOPS, extractor, extractorUse, PURITY };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.AceModelCalc = api;
 })(typeof self !== "undefined" ? self : this);

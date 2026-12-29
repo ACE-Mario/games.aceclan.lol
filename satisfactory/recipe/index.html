@@ -65,6 +65,10 @@
       <select id="goal" class="goalres" aria-label="Resource to save" hidden></select>
       <label class="switch"><input type="checkbox" id="selfPower"><span class="sw"></span><span>Power the machines too <small>adds the generators and the coal, fuel or rods they burn</small></span></label>
       <select id="powerFrom" class="goalres" aria-label="Power from" hidden></select>
+      <!-- the miners and extractors: their MW is counted in the plan's power -->
+      <div class="minerow"><span>Mining with</span>
+        <select id="mineMk" aria-label="Miner"><option value="1">Miner Mk.1</option><option value="2">Miner Mk.2</option><option value="3">Miner Mk.3</option><option value="off">Don't count miners</option></select>
+        <select id="minePur" aria-label="Node purity"><option value="impure">on impure nodes</option><option value="normal">on normal nodes</option><option value="pure">on pure nodes</option></select></div>
     </section>
 
     <section class="step">

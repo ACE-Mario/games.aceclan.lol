@@ -24,7 +24,7 @@
   let D = null, P = null, G = null;                 // game data, planner, flow chart
   let plan = null, result = null;                   // the wish list on screen and its answer
   // swaps: false = keep the Converter's ore swaps (limestone -> iron ore and so on) out of plans unless asked for
-  let settings = Object.assign({ alts: "all", mine: [], banned: [], swaps: false, blankZero: true }, get("ace-recipe-settings", {}));
+  let settings = Object.assign({ alts: "all", mine: [], banned: [], swaps: false, blankZero: true, mineMk: "2", minePur: "normal" }, get("ace-recipe-settings", {}));
   const nameOf = (it) => (D.items[it] ? D.items[it][0] : it);
   const fluid = (it) => !!(D.items[it] && D.items[it][1]);
   const unit = (it) => (it === "Power" ? " MW" : fluid(it) ? " m³" : "");
@@ -56,7 +56,8 @@
     return out;
   }
   const planOpts = (extra) => Object.assign({ targets: plan.targets, mode: plan.mode, goal: plan.goal, have: plan.have, limits: limitsFor(),
-    water: plan.water, selfPower: plan.selfPower, force: plan.force, off: offSet() }, extra || {});
+    water: plan.water, selfPower: plan.selfPower, force: plan.force, off: offSet(),
+    mining: settings.mineMk === "off" ? null : { mk: +settings.mineMk || 2, purity: settings.minePur || "normal" } }, extra || {});
 
   // ---------------- solve + draw ----------------
   function solve() {
@@ -80,7 +81,7 @@
     const raw = Object.entries(r.raw).sort((a, b) => b[1] - a[1]);
     const parts = [];
     if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => amountOf(k, v)).join(" + ")} a minute at most</span>`);
-    parts.push(`<span class="kpi" title="What the machines in this plan use"><b>${fmt(r.power)}</b> MW${r.made ? " used" : ""}</span>`, `<span class="kpi"><b>${fmt(r.buildings)}</b> machines</span>`);
+    parts.push(`<span class="kpi" title="What the machines in this plan use${r.digPower ? `, ${fmt(r.digPower)} MW of it mining` : ""}"><b>${fmt(r.power)}</b> MW${r.made ? " used" : ""}</span>`, `<span class="kpi"><b>${fmt(r.buildings)}</b> machines</span>`);
     if (r.made) parts.push(`<span class="kpi good" title="What the power plants in this plan make"><b>${fmt(r.made)}</b> MW made</span>`);
     parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
     const spare = Object.entries(r.spare).filter(([, v]) => v >= 0.005);   // hide rounding dust
@@ -180,6 +181,13 @@
         h += `<tr><td><span class="iorow">${AceIcons.item(rec.p[0][0])}<span>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</span></span></td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
           <td class="n">${rec.gen ? `<span class="good">+${fmt(r.machines * rec.gen)} MW</span>` : fmt(r.power) + " MW"}</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
       }
+    }
+    // the miners and extractors that dig up the raw resources (their MW is in the plan's power)
+    const dig = Object.entries(result.mining || {});
+    if (dig.length) {
+      h += `<tr class="grp"><td colspan="5">${AceIcons.building("Miner")}Mining <span class="muted">· ${dig.reduce((s, [, d]) => s + Math.ceil(d.count - 1e-6), 0)} to build · ${fmt(result.digPower)} MW</span></td></tr>`;
+      for (const [k, d] of dig) h += `<tr><td><span class="iorow">${AceIcons.item(k)}<span>${esc(nameOf(k))}</span></span></td><td>${esc(AceGraph.machinesText(d.count, d.name))}<div class="muted">${fmt(d.count)} at 100%</div></td>
+        <td class="n">${fmt(d.power)} MW</td><td></td><td><span class="iorow">${AceIcons.item(k)}${fmt(result.raw[k])}${unit(k)} ${esc(nameOf(k))}</span></td></tr>`;
     }
     h += `</tbody></table></div>`;
     const shop = Object.entries(cost).sort((a, b) => b[1] - a[1]);
@@ -393,6 +401,7 @@
       ? (typedLimits() ? "Type how much of each you can mine a minute. Blank = none of it." : "Type how much of each you can mine a minute. Blank = none of it (until you type one, the whole map is used).")
       : "The most you can mine a minute. Blank = the whole map.";
     $("blankZero").checked = !!settings.blankZero;
+    $("mineMk").value = settings.mineMk; $("minePur").value = settings.minePur; $("minePur").hidden = settings.mineMk === "off";
   }
   // the item picker: search + icon list, opened from a row's item button
   let pickFor = null;
@@ -461,6 +470,9 @@
   $("goals").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return;
     plan.goal = b.dataset.g === "res" ? (plan.goal.startsWith("res:") ? plan.goal : "res:OreIron") : b.dataset.g; worth = null; drawSide(); solve(); };
   $("swaps").onchange = () => { settings.swaps = $("swaps").checked; saveSettings(); worth = null; solve(); };
+  // which miners and nodes the plan's mining power assumes (a setting for every plan, like the alternates)
+  $("mineMk").onchange = $("minePur").onchange = () => { settings.mineMk = $("mineMk").value; settings.minePur = $("minePur").value;
+    $("minePur").hidden = settings.mineMk === "off"; saveSettings(); worth = null; solve(); };
   $("blankZero").onchange = () => { settings.blankZero = $("blankZero").checked; saveSettings(); drawLimits(); worth = null; solve(); };
   $("selfPower").onchange = () => { plan.selfPower = $("selfPower").checked; $("powerFrom").hidden = !plan.selfPower; worth = null; solve(); };
   $("powerFrom").onchange = () => { if ($("powerFrom").value) plan.force.Power = $("powerFrom").value; else delete plan.force.Power; worth = null; solve(); };

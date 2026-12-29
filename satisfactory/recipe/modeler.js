@@ -122,7 +122,7 @@
     // ---------------- drawing ----------------
     function nodeHtml(n) {
       const p = ports(n), v = result.values[n.id], c = (n.clock || 100) / 100;
-      let title, big, unit = "", exact = "";
+      let title, big, unit = "", exact = "", xline = "";
       if (n.type === "recipe") {
         const r = data.recipes[n.recipe] || { n: "?", b: "" }, b = data.buildings[r.b] || [r.b];
         title = esc(r.n) + (r.alt ? ' <span class="tag alt">ALT</span>' : "") + (n.clock && n.clock !== 100 ? ` <span class="mclk">${fmt(n.clock)}%</span>` : "")
@@ -137,6 +137,10 @@
         big = v == null ? "" : v === "?" ? "?" : fmt(v);
         unit = (n.item && fluid(n.item) ? "m³" : "") + "/min";
         if (typeof v === "number") exact = C.fraction(v) + " a minute";
+        // a raw resource: how many miners/extractors that takes (right-click to change the Mk, node purity, clock)
+        const x = typeof v === "number" ? C.extractorUse(n, data, v) : null;
+        if (x) { xline = `${fmt(x.count)} × ${x.name}${x.purity ? " · " + (n.purity || "normal") : ""}${n.clock && n.clock !== 100 ? " · " + fmt(n.clock) + "%" : ""}`;
+          exact += ` · ${C.fraction(x.count)} × ${x.name} using ${fmt(x.power)} MW`; }
       }
       // one port = an item chip on the tile's edge with what flows through it beside it; drag it to make a belt
       const chip = (q, k, side) => {
@@ -154,7 +158,7 @@
       return `<div class="mn ${n.type}${longName ? " lname" : ""}${sel.has(n.id) ? " sel" : ""}${v == null && settings.calc !== "none" ? " blank" : ""}${v === 0 ? " zero" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px;--bc:${C2.buildingColor(tileBuilding(n))}">
         <div class="mh" title="${esc(n.type === "recipe" ? (data.recipes[n.recipe] || {}).n || "" : itemName(n.item))}">${title}</div>
         <div class="mc" style="top:${HEAD}px;height:${bodyH(n)}px"><span class="mbld">${C2.building(tileBuilding(n))}</span>
-          <div class="mv" title="${esc(exact)}">${big !== "" ? `<b>${big}</b><small>${unit}</small>` : '<span class="mdash" title="Nothing limits this yet">–</span>'}</div></div>
+          <div class="mv" title="${esc(exact)}">${big !== "" ? `<b>${big}</b><small>${unit}</small>` : '<span class="mdash" title="Nothing limits this yet">–</span>'}</div>${xline ? `<div class="mx">${esc(xline)}</div>` : ""}</div>
         ${p.ins.map((q, k) => chip(q, k, "in")).join("")}${p.outs.map((q, k) => chip(q, k, "out")).join("")}
         ${PREVIEW ? `<div class="ml ro">${esc(buildText(n, v))}</div>`
           : `<div class="ml"><input class="${bad ? "bad" : ""}" value="${esc(lim)}" placeholder="${settings.calc === "manual" ? "target" : "limit"}${n.type === "recipe" ? " machines" : " /min"}" aria-label="Limit"></div>`}
@@ -224,7 +228,12 @@
           sloopsN += built * (n.sloops || 0);
           if (r.alt) alts.set(r.n, r.p[0][0]);          // alternate's name -> its main product (for the icon)
         }
-        if (n.type === "miner" && n.item) inputs[n.item] = (inputs[n.item] || 0) + v;
+        if (n.type === "miner" && n.item) {
+          inputs[n.item] = (inputs[n.item] || 0) + v;
+          const x = C.extractorUse(n, data, v);        // miners and extractors draw power too
+          if (x) { const m = (mach[x.name] = mach[x.name] || { exact: 0, built: 0, key: x.key }); m.exact += x.count; m.built += Math.ceil(x.count - 1e-6);
+            power += x.power; shardsN += Math.ceil(x.count - 1e-6) * C.shards(n.clock || 100); }
+        }
         if (n.type === "out" && n.item) outputs[n.item] = (outputs[n.item] || 0) + v;
         if (n.type === "sink" && n.item) sunk[n.item] = (sunk[n.item] || 0) + v;
         p.outs.forEach((q, k) => {     // a loose output leaves the build: it's a product (power goes to the grid instead)
@@ -346,13 +355,21 @@
     function openMenu(n, cx, cy) {
       const r = n.type === "recipe" ? data.recipes[n.recipe] : null;
       const flowIcons = (rec) => `<span class="flow"><i>${rec.i.map(([it]) => C2.item(it)).join("") || "–"}</i>→<i>${rec.p.map(([it]) => C2.item(it)).join("")}</i></span>`;
-      let h = `<div class="mmenu"><div class="mmh">${r ? esc(r.n) : esc(NAMES[n.type] || "Input")}</div>`;
-      if (r) {
+      let h = `<div class="mmenu"><div class="mmh">${r ? esc(r.n) : esc((n.type === "miner" ? inputLabel(n.item) : NAMES[n.type]) + (n.item ? " · " + itemName(n.item) : ""))}</div>`;
+      const X = C.extractor(n, data);   // an input on a raw resource: its miners / extractors
+      if (X) {
+        h += `<div class="mml"><small>each ${esc(X.name)} gives ${fmt(X.each)}${fluid(n.item) ? " m³" : ""}/min at 100%${X.perPressurizer ? "; a 150 MW Pressurizer runs up to 8" : ""}</small></div>`;
+        if (X.mk) h += `<div class="mml">Miner</div><div class="mseg">${[1, 2, 3].map((k) => `<button data-mk="${k}"${(n.mk || 2) === k ? ' class="on"' : ""}>Mk.${k}</button>`).join("")}</div>`;
+        if (X.purity) h += `<div class="mml">Node</div><div class="mseg">${["impure", "normal", "pure"].map((k) => `<button data-pur="${k}"${(n.purity || "normal") === k ? ' class="on"' : ""}>${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>`;
+      }
+      if (r || X) {
         // clock speed and Somersloops first (the things you change most), other recipes after
         // clock speed: quick picks plus a box; each 50 % past 100 % needs a Power Shard in every machine
         const clk = n.clock || 100, sh = C.shards(clk);
         h += `<div class="mml">Clock speed</div><div class="mseg">${[50, 100, 150, 200, 250].map((c) => `<button data-clk="${c}"${Math.abs(clk - c) < 1e-6 ? ' class="on"' : ""}>${c}%</button>`).join("")}</div>
           <label class="mml mrowin"><input type="number" class="mclock" min="1" max="250" step="any" value="${clk}"><span>%</span><small>${sh ? `${C2.shard()} ${sh} Power Shard${sh > 1 ? "s" : ""} in each machine` : "no Power Shards needed"}</small></label>`;
+      }
+      if (r) {
         // Somersloops: only machines that have the slots
         const slots = C.SLOOPS[r.b] || 0;
         if (slots) h += `<div class="mml">Somersloops <small>each adds ${fmt(100 / slots)}% output; power grows with the square</small></div>
@@ -367,6 +384,8 @@
       pop.onclick = (ev) => {
         const b = ev.target.closest("button"); if (!b) return;
         if (b.dataset.clk) { change(() => (n.clock = +b.dataset.clk)); openMenu(n, cx, cy); return; }       // stay open to fine-tune
+        if (b.dataset.mk) { change(() => (n.mk = +b.dataset.mk)); openMenu(n, cx, cy); return; }
+        if (b.dataset.pur) { change(() => (n.purity = b.dataset.pur)); openMenu(n, cx, cy); return; }
         if (b.dataset.sl) { change(() => (n.sloops = +b.dataset.sl || 0)); openMenu(n, cx, cy); return; }
         if (b.dataset.swap) change(() => { n.recipe = b.dataset.swap; n.sloops = Math.min(n.sloops || 0, C.SLOOPS[data.recipes[n.recipe].b] || 0); const p = ports(n);
           // keep the belts whose item is still on the same side
@@ -707,7 +726,7 @@
         if (g.kind === "recipe" && !(g.machines > 1e-4)) continue;   // recipes the plan doesn't really use
         if (g.kind !== "recipe" && (g.outs[0] || g.ins[0] || {}).rate < 5e-3) continue;   // and the solver's rounding dust
         if (g.kind === "recipe") spec = { type: "recipe", recipe: g.id };
-        else if (g.kind === "res" || g.kind === "have") spec = { type: "miner", item: g.key.slice(2), limit: String(Math.ceil(g.outs[0].rate * 100 - 1e-6) / 100) };   // 2 decimals, rounded up so nothing runs short
+        else if (g.kind === "res" || g.kind === "have") spec = { type: "miner", item: g.key.slice(2), have: g.kind === "have" || undefined, mk: plan.miningSet ? plan.miningSet.mk : undefined, purity: plan.miningSet ? plan.miningSet.purity : undefined, limit: String(Math.ceil(g.outs[0].rate * 100 - 1e-6) / 100) };   // 2 decimals, rounded up so nothing runs short
         // wanted items and leftovers end in an Output tile. (They can't just be loose outputs: when the same machine
         // also feeds another machine, a belt has to take the rest away or that machine backs up and stops.)
         else if ((g.kind === "out" || g.kind === "spare") && g.key.slice(2) !== POWER) spec = { type: "out", item: g.key.slice(2), tag: g.kind === "spare" ? "spare" : "" };

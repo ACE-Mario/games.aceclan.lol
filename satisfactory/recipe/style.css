@@ -555,3 +555,7 @@ details.step[open] summary { margin-bottom: 8px; }
 .tabs button { white-space: nowrap; }
 .tabs .toboard { white-space: nowrap; }
 @media (max-width: 1250px) { .tabs .lg { display: none; } }
+/* an input tile's miners line: "2 × Miner Mk.2 · normal" */
+.mn .mx { font: 600 10px var(--body); color: var(--muted); white-space: nowrap; margin-top: 2px; }
+.minerow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.minerow select { padding: 6px 8px; font-size: 13px; }

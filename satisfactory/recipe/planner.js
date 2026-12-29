@@ -38,6 +38,26 @@
       for (const [it, n] of r.p) { net[it] = (net[it] || 0) + n * f; (made[it] = made[it] || []).push(id); }
       per[id] = net;
     }
+    // MW it takes to get one of a raw resource a minute out of the ground (miners, extractors, wells), for the
+    // chosen miner Mk and node purity; o.mining = { mk: 1|2|3, purity: "impure"|"normal"|"pure" } or null = don't count.
+    // Same numbers as modelcalc.js: Miner Mk.1/2/3 60/120/240 a minute for 5/15/45 MW, Water Extractor 120 m³ for
+    // 20 MW, Oil Extractor 120 m³ for 40 MW, Nitrogen Gas 60 m³ a satellite with a 150 MW Pressurizer per 8.
+    const PUR = { impure: 0.5, normal: 1, pure: 2 }, MINER = { 1: [60, 5], 2: [120, 15], 3: [240, 45] };
+    function digMW(k, mining) {
+      if (!mining || resources[k] == null) return 0;
+      const pur = PUR[mining.purity] || 1, m = MINER[mining.mk] || MINER[2];
+      if (k === "Water") return 20 / 120;
+      if (k === "LiquidOil") return 40 / (120 * pur);
+      if (k === "NitrogenGas") return 150 / (8 * 60 * pur);
+      return m[1] / (m[0] * pur);
+    }
+    function digCount(k, rate, mining) {
+      if (!mining || resources[k] == null) return null;
+      const pur = PUR[mining.purity] || 1, m = MINER[mining.mk] || MINER[2];
+      const each = k === "Water" ? 120 : k === "LiquidOil" ? 120 * pur : k === "NitrogenGas" ? 60 * pur : m[0] * pur;
+      const name = k === "Water" ? "Water Extractor" : k === "LiquidOil" ? "Oil Extractor" : k === "NitrogenGas" ? "Well satellite" : "Miner Mk." + (MINER[mining.mk] ? mining.mk : 2);
+      return { name, count: rate / each };
+    }
     const mw = (id) => { const r = recipes[id]; return r.mw != null ? r.mw : (buildings[r.b] ? buildings[r.b][1] : 0); };
 
     function plan(o) {
@@ -82,9 +102,10 @@
       }
       for (let j = 0; j < nE; j++) {
         const k = resList[j];
-        if (goal === "resources") cost[nR + j] = resCost(k);
+        if (goal === "power") cost[nR + j] = digMW(k, o.mining) + 1e-4 * resCost(k);   // mining power counts too
+        else if (goal === "resources") cost[nR + j] = resCost(k);
         else if (goal.startsWith("res:")) cost[nR + j] = k === goal.slice(4) ? 1 : 1e-4 * resCost(k);
-        else cost[nR + j] = 1e-4 * resCost(k);
+        else if (goal !== "power") cost[nR + j] = 1e-4 * resCost(k);
       }
       // free inputs cost nothing, but a whisker more than zero so the plan doesn't pull in unneeded ones
       for (let j = 0; j < nH; j++) cost[nR + nE + j] = 1e-9;
@@ -105,6 +126,8 @@
           if (v) a[j] = v;
         });
         const e = resList.indexOf(it); if (e >= 0) a[nR + e] = 1;
+        // with selfPower the miners' and extractors' MW has to be made too
+        if (selfPower && it === "Power" && o.mining) resList.forEach((k, j) => { const d = digMW(k, o.mining); if (d) a[nR + j] = -d; });
         haveList.forEach((h, j) => { if (h.item === it) a[nR + nE + j] = 1; });
         if (max) { if (want[it]) a[S] = -want[it]; rows.push({ a, op: ">=", b: 0 }); }
         else rows.push({ a, op: ">=", b: want[it] || 0 });
@@ -120,7 +143,16 @@
 
       const sol = LP.solve({ n, cost, rows });
       if (sol.status !== "optimal") return { status: sol.status, targets };
-      return summarise(sol.x, { recList, resList, haveList, nR, nE, max, S, targets, want });
+      const ctx = { recList, resList, haveList, nR, nE, max, S, targets, want, mining: o.mining || null };
+      const first = summarise(sol.x, ctx);
+      if (max) return first;
+      // the solver works to a small tolerance, so a wanted 60 can come back as 59.98: scale the whole answer up by
+      // that sliver (everything stays in proportion) so what's wanted is really made
+      let f = 1;
+      for (const it in want) { const fl = first.flow[it]; if (!fl) continue;
+        const net = fl.made + fl.mined + fl.fed - fl.used;
+        if (net > 0 && net < want[it]) f = Math.max(f, want[it] / net); }
+      return f > 1 && f < 1.01 ? summarise(sol.x.map((v) => v * f), ctx) : first;
     }
 
     // turn the solver's numbers into something the page can draw
@@ -140,7 +172,11 @@
       });
       const raw = {};
       let score = 0;
-      c.resList.forEach((k, j) => { const v = x[c.nR + j]; if (v > 1e-4) { raw[k] = v; add(k, "mined", v); score += v * weight[k]; } });
+      const mining = {};   // what digs the raw resources up: { item: { name, count } }, and their MW in power
+      let digPower = 0;
+      c.resList.forEach((k, j) => { const v = x[c.nR + j]; if (v > 1e-4) { raw[k] = v; add(k, "mined", v); score += v * weight[k];
+        const d = digCount(k, v, c.mining); if (d) { d.power = v * digMW(k, c.mining); mining[k] = d; digPower += d.power; } } });
+      power += digPower;
       const fed = {};
       c.haveList.forEach((h, j) => { const v = x[c.nR + c.nE + j]; if (v > 1e-4) { fed[h.item] = (fed[h.item] || 0) + v; add(h.item, "fed", v); } });
       const out = {};
@@ -152,7 +188,7 @@
         if (extra > 1e-4 && it !== "Power") spare[it] = extra;   // spare MW isn't a thing to carry away
       }
       used.sort((a, b) => b.machines - a.machines);
-      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, made, machines, buildings: buildingsTotal, score };
+      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, digPower, mining, miningSet: c.mining, made, machines, buildings: buildingsTotal, score };
     }
 
     // every recipe that makes `item`, each tried as the only way to make it (everything else may use any allowed recipe)
