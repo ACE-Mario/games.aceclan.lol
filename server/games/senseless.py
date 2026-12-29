@@ -1,304 +1,213 @@
-"""ACE Senseless: 3-player co-op escape (party/senseless/ on the site; party/senseless/SPEC.md is the full spec).
+"""ACE Senseless: 3-player co-op "keep the machine from blowing" game (party/senseless/ on the site).
 
-One player is blind, one deaf, one mute. Levels are grids (levels/*.json). The 3D world is drawn on each player's
-screen; this room keeps what matters for the puzzle and for fairness:
-  - roles, the level, every thing's state (doors, plates, keypads ...), the random codes, the checkpoint;
-  - positions, sent by each page ~15 times a second as quick "mv" live messages. Plates, zones, pits, beams,
-    checkpoints and the exit are worked out here from them;
-  - what each player may perceive. A client is never sent what its player can't sense: sign text, lights and
-    gesture visuals never go to the blind seat, sound clues (speaker tunes, tones, knocks, claps) never go to the
-    deaf seat (they get where a noise was, not what it was), and nobody gets typed chat.
-Voice is WebRTC straight between browsers; this room only passes the set-up messages ("rtc") along.
+Dec 29 rebuild (the person: "extremely hard, make it like Bombanana", "no longer the open 3D world"). Senseless is now
+short timed rounds in one room, all three players around one machine (the Kettle) that is about to blow:
+  - blind: the only one with hands on the machine. They see its shape (fuses, keys, switches, the valve handle) but
+    no colours, symbols, lamps or displays. They hear everything and can talk.
+  - deaf: sees the whole machine in full colour, but can't touch it and hears nothing: no game sound, no voices.
+    They can talk.
+  - mute: has the repair manual (the rules for every module) and hears everything, but can't see the machine and
+    can't talk. They answer with hand signals (only the deaf can see those) and knocks (heard by the blind).
+So a typical module goes: deaf reads the colours aloud -> mute looks the rule up -> mute signs the answer to the deaf
+or knocks it to the blind -> the blind does it. Sound clues (chime tunes, rattles) only reach the blind and the mute.
 
-Phases (s["phase"]): "lobby" -> "play" (a level is on) -> "done" (level clear, LEVEL_DONE_PAUSE s) -> the next
-level's "play" ... -> "won" after the last level.
+Each round is a few modules, a countdown and a few mistakes allowed. Blow up and the same round starts again at once
+with a new machine; clear it and the next round has one more module. Hazards from round 3: blackouts (the deaf's
+view goes dark) and steam (the hearers lose the machine's sound clues for a moment).
 
-State, besides base.py's (seats are keyed as strings "0", "1", "2" in roles/pos/tp):
-    picks           lobby role picks {pid: blind|deaf|mute|any}; roles = {seat: role} once the run starts
-    names           names fixed at the start (a rename can't be used to pass words along)
-    level_i, level_id, _lv   which level, and the parsed level (never sent as is: see level_view)
-    things          {thing id: on/off}; codes {keypad/dial id: [symbols]}; entry {keypad id: symbols pressed so far}
-    dial            {dial id: position}; crates {crate id: [col, row]}; held {button id: when it pops back}
-    pos             {seat: [x, y, z, yaw]} from "mv" messages; tp {seat: {"n", "at", "why"}} teleports (respawns)
-    cp              checkpoints reached; seen_notes; falls {role: count}; claps; presses
-    ev, evn         the last 40 events (sounds / captions / notes), numbered so pages play each once
-    t_level, t_total, done_at, splits   the level's start, the run's time, and each level's time
-    sig_times       {pid: recent signal times} for the rate limit; dirty = something to send
+The server keeps every secret and sends each role only what its senses allow (game_view). The manual's rules live here
+too (MANUAL) and only go to the mute (and practice players / watchers).
 
-Page -> server: pick_role / swap_role (lobby), use ({id, sym / dir}), push ({id, dir}), restart (respawn yourself),
-skip_level / goto_level / restart_level (leader). Live "relay" messages: mv (position), clap, sig (signals), rtc
-(voice set-up), each sent on to the others stripped of what their senses can't take.
+The old walk-around 3D escape ("the Quiet Works", levels/*.json) is still in senseless_works.py, not registered.
+
+Phases: lobby -> brief (BRIEF_SECONDS: "Round 2, 3 modules") -> play -> clear (next round) or boom (same round again)
+... -> won after the last round (or never, on Endless).
+
+Page -> server: pick_role / swap_role (lobby), act {m, a, i}. Live (relay) messages: sig (mute's hand signals, to the
+deaf), knock (mute -> heard by the blind), nudge (anyone), rtc (voice set-up).
 """
-import json
-import math
-import os
 import random
-import re
 import time
 
 from .base import SeatedGame
-from .paths import game_dir
-from .util import num as _num     # a number from the page, clamped (default if not finite)
+from .util import num as _num
 
 ROLES = ("blind", "deaf", "mute")
 ROLE_NAMES = {"blind": "Blind", "deaf": "Deaf", "mute": "Mute"}
-SEES = {"blind": False, "deaf": True, "mute": True, None: True}       # None = spectator (watches like the mute)
-HEARS = {"blind": True, "deaf": False, "mute": True, None: True}
-CELL = 2.0
-SYMBOLS = {
-    "shapes": ["circle", "triangle", "square", "star", "moon", "wave"],
-    "colors": ["red", "yellow", "green", "blue", "white", "purple"],
-    "digits": ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
+# What each role can do. "all" = practice players (see, hear, read and touch everything); None = watchers.
+SEES = {"blind": False, "deaf": True, "mute": False, "all": True, None: True}      # sees the machine
+HEARS = {"blind": True, "deaf": False, "mute": True, "all": True, None: True}
+READS = {"blind": False, "deaf": False, "mute": True, "all": True, None: True}     # has the manual
+HANDS = {"blind": True, "deaf": False, "mute": False, "all": True, None: False}    # can work the controls
+
+BRIEF_SECONDS = 5          # the round card before the clock starts
+BOOM_SECONDS = 5           # the explosion card before the same round starts again
+CLEAR_SECONDS = 5          # the "defused" card before the next round
+RATTLE_SUBMIT = 2.5        # seconds after the last press of the rattle button before the count is checked
+HAZARD_SECONDS = 7         # how long a blackout or a steam burst lasts
+SIG_RATE = 8               # live messages (signals, knocks, nudges) a second, at most, per person
+
+COLOURS = ["red", "blue", "yellow", "white", "black", "green"]          # fuse colours
+SHAPES = ["circle", "triangle", "square", "star", "moon", "wave"]
+VALVE_COLOURS = ["red", "blue", "yellow", "green"]
+LAMP_COLOURS = ["red", "green", "blue", "yellow"]
+
+# Chime tunes: name -> three notes (low / mid / high), and the keys the manual says to press for it.
+TUNES = {
+    "rising":  (["low", "mid", "high"], ["star", "circle", "wave"]),
+    "falling": (["high", "mid", "low"], ["moon", "square", "triangle"]),
+    "valley":  (["high", "low", "high"], ["circle", "moon", "star"]),
+    "hill":    (["low", "high", "low"], ["triangle", "wave", "square"]),
+    "stairs":  (["low", "low", "high"], ["square", "star", "moon"]),
+    "drop":    (["high", "high", "low"], ["wave", "triangle", "circle"]),
 }
-FLOORISH = set(".BDME~=")                 # plus any legend letter
-SOLID = set("#_w")
-PIT = set(" x")
-INPUT_TYPES = {"plate", "button", "lever", "keypad", "dial", "zone"}
-WHEN_TYPES = {"door", "bridge", "light", "speaker", "beam", "dark"}
-SEE_ONLY = {"sign", "light"}
-HEAR_ONLY = {"speaker"}
-USE_REACH = 2.4                           # metres from a thing's spot you can press it
-TAP_REACH = 2.5
-SIG_RATE = 8                              # signal messages per second per player
-MAX_SIG = 1500
-LEVEL_DONE_PAUSE = 6.0
-FALL_HEIGHT = 0.3                         # over a pit below this height (not mid-jump) = a fall
-PUSH_REACH = 1.9                          # metres from the spot behind a crate you can push it from
-SIG_RANGE = 40                            # a signal's point more than this far from the signaller is dropped
-MAX_RTC = 12000                           # bytes in one voice set-up message
-SETTLE_ROUNDS = 6                         # outputs that depend on outputs: this many passes at most
-ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
-TOKEN_RE = re.compile(r"[A-Za-z0-9_-]+|[&|!()]")
+TUNE_NAMES = {"rising": "Rising", "falling": "Falling", "valley": "Valley", "hill": "Hill", "stairs": "Stairs",
+              "drop": "Drop"}
+
+# Rattle patterns (s = short buzz, l = long buzz) -> how many times to press the big button.
+RATTLES = {"sss": 1, "ssl": 4, "sls": 2, "sll": 5, "lss": 3, "lsl": 1, "lls": 4, "lll": 2}
+
+# Module types by the round they first turn up in.
+FIRST_ROUND = {"fuses": 1, "valve": 1, "chimes": 2, "lamp": 3, "rattle": 4}
+TYPE_NAMES = {"fuses": "Fuse box", "valve": "Pressure valve", "chimes": "Chime lock", "lamp": "Signal lamp",
+              "rattle": "Rattle box"}
+
+GESTURES = ({f"num:{n}" for n in range(1, 10)} | {f"col:{c}" for c in COLOURS + ["purple"]}
+            | {f"sym:{x}" for x in SHAPES} | {"yes", "no", "up", "down", "left", "right", "wait", "again", "done",
+                                               "first", "last", "middle"})
 
 
-def _size(obj):
-    """How big a message is as JSON (huge if it can't be written as JSON), for the size limits."""
-    try:
-        return len(json.dumps(obj, separators=(",", ":")))
-    except (TypeError, ValueError):
-        return 10 ** 9
+# ---- The rules (the mute's manual). Text for the page + a solver the server uses -----------------------------------
+def _ordinal(n):
+    return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
 
 
-# ---- Logic expressions: "plate1 & (lever2 | !lever3)" ---------------------------------------------------------
-def parse_when(text):
-    """A small parser for `when`. Returns a nested tuple, or raises ValueError."""
-    toks = TOKEN_RE.findall(str(text))
-    pos = [0]
-
-    def peek():
-        return toks[pos[0]] if pos[0] < len(toks) else None
-
-    def take():
-        pos[0] += 1
-        return toks[pos[0] - 1]
-
-    def p_or():
-        node = p_and()
-        while peek() == "|":
-            take()
-            node = ("or", node, p_and())
-        return node
-
-    def p_and():
-        node = p_not()
-        while peek() == "&":
-            take()
-            node = ("and", node, p_not())
-        return node
-
-    def p_not():
-        if peek() == "!":
-            take()
-            return ("not", p_not())
-        if peek() == "(":
-            take()
-            node = p_or()
-            if peek() != ")":
-                raise ValueError("missing )")
-            take()
-            return node
-        t = peek()
-        if t is None or t in "&|!()":
-            raise ValueError(f"expected a name in {text!r}")
-        take()
-        return ("id", t)
-
-    if not toks:
-        raise ValueError("empty")
-    node = p_or()
-    if pos[0] != len(toks):
-        raise ValueError(f"unexpected {peek()!r} in {text!r}")
-    return node
+FUSE_RULES = {
+    3: [("there's no red fuse", "pull the 2nd fuse"),
+        ("the last fuse is white", "pull the last fuse"),
+        ("there's more than one blue fuse", "pull the last blue fuse"),
+        (None, "pull the 1st fuse")],
+    4: [("there's exactly one yellow fuse", "pull the yellow fuse"),
+        ("the 1st fuse is black", "pull the 2nd fuse"),
+        ("there's no green fuse", "pull the last fuse"),
+        (None, "pull the 3rd fuse")],
+    5: [("there's more than one red fuse", "pull the 1st red fuse"),
+        ("the last fuse is blue", "pull the 4th fuse"),
+        ("there's no white fuse and no black fuse", "pull the 1st fuse"),
+        (None, "pull the 2nd fuse")],
+    6: [("there's no yellow fuse", "pull the 3rd fuse"),
+        ("there's exactly one white fuse", "pull the 4th fuse"),
+        ("the 1st and last fuses are the same colour", "pull the 5th fuse"),
+        (None, "pull the last fuse")],
+}
 
 
-def eval_when(node, on):
-    """Is a parsed `when` true, with `on` = {thing id: on/off}?"""
-    k = node[0]
-    if k == "id":
-        return bool(on.get(node[1]))
-    if k == "not":
-        return not eval_when(node[1], on)
-    if k == "and":
-        return eval_when(node[1], on) and eval_when(node[2], on)
-    return eval_when(node[1], on) or eval_when(node[2], on)
+def solve_fuses(cols):
+    """The fuse to pull (0-based) for this row of colours, by FUSE_RULES (first rule that applies wins)."""
+    n = len(cols)
+    c = cols.count
+    if n == 3:
+        if c("red") == 0:
+            return 1
+        if cols[-1] == "white":
+            return 2
+        if c("blue") > 1:
+            return max(i for i, x in enumerate(cols) if x == "blue")
+        return 0
+    if n == 4:
+        if c("yellow") == 1:
+            return cols.index("yellow")
+        if cols[0] == "black":
+            return 1
+        if c("green") == 0:
+            return 3
+        return 2
+    if n == 5:
+        if c("red") > 1:
+            return cols.index("red")
+        if cols[-1] == "blue":
+            return 3
+        if c("white") == 0 and c("black") == 0:
+            return 0
+        return 1
+    if c("yellow") == 0:
+        return 2
+    if c("white") == 1:
+        return 3
+    if cols[0] == cols[-1]:
+        return 4
+    return 5
 
 
-def when_ids(node, out=None):
-    """Every thing id a parsed `when` names."""
-    out = set() if out is None else out
-    if node[0] == "id":
-        out.add(node[1])
+VALVE_RULES = {
+    "red": "the number, take away 1",
+    "blue": "half the number, rounded up",
+    "yellow": "9 take away the number",
+    "green": "the number; if that's 5 or more, take away 4",
+}
+
+
+def solve_valve(colour, number):
+    """How many clicks to turn the valve to (always 1-8)."""
+    if colour == "red":
+        v = number - 1
+    elif colour == "blue":
+        v = (number + 1) // 2
+    elif colour == "yellow":
+        v = 9 - number
     else:
-        for n in node[1:]:
-            when_ids(n, out)
-    return out
+        v = number - 4 if number >= 5 else number
+    return max(1, min(8, v))
 
 
-# ---- Levels -------------------------------------------------------------------------------------------------------
-def levels_dir():
-    """party/senseless/levels/ on the site."""
-    return os.path.join(game_dir("senseless"), "levels")
+LAMP_RULES = [
+    "Switch 1 UP if any flash is red. Otherwise down.",
+    "Switch 2 UP if the first and last flashes are the same colour. Otherwise down.",
+    "Switch 3 UP if there's exactly one blue flash. Otherwise down.",
+    "Then press SEND.",
+]
 
 
-def level_order():
-    """The level ids in play order (levels/index.json), or just the test level if that file is missing."""
-    try:
-        with open(os.path.join(levels_dir(), "index.json"), encoding="utf-8") as f:
-            ids = json.load(f).get("levels") or []
-    except (OSError, ValueError, AttributeError):
-        ids = []
-    ids = [i for i in ids if isinstance(i, str) and ID_RE.match(i)]
-    return ids or ["l0-test"]
+def solve_lamp(seq):
+    """The three switch positions (True = up) for a flash sequence."""
+    return [("red" in seq), seq[0] == seq[-1], seq.count("blue") == 1]
 
 
-_NAMES = {}
-
-
-def level_names():
-    """[(level id, level name)] in play order, for the lobby's "Start at" list. Names are cached per file change."""
-    out = []
-    for lid in level_order():
-        path = os.path.join(levels_dir(), lid + ".json")
-        try:
-            mt = os.path.getmtime(path)
-        except OSError:
-            continue
-        if _NAMES.get(lid, (None,))[0] != mt:
-            try:
-                with open(path, encoding="utf-8") as f:
-                    name = str(json.load(f).get("name") or lid)[:40]
-            except (OSError, ValueError, AttributeError):
-                name = lid
-            _NAMES[lid] = (mt, name)
-        out.append((lid, _NAMES[lid][1]))
-    return out
-
-
-def load_level(level_id):
-    """Read and check one level file (raises OSError / ValueError)."""
-    with open(os.path.join(levels_dir(), level_id + ".json"), encoding="utf-8") as f:
-        raw = json.load(f)
-    return check_level(raw)
-
-
-def at_cell(at):
-    """[c, r] or [c, r, side] -> (c, r, side|None)."""
-    if not isinstance(at, (list, tuple)) or len(at) < 2:
-        raise ValueError(f"bad at {at!r}")
-    side = at[2] if len(at) > 2 else None
-    if side not in (None, "n", "s", "e", "w"):
-        raise ValueError(f"bad side {side!r}")
-    return int(at[0]), int(at[1]), side
-
-
-def check_level(raw):
-    """Check a level file and return it with its expressions parsed (things[id]["_when"]). Raises ValueError with a
-    readable message if something is wrong (the bot test prints it)."""
-    if not isinstance(raw, dict):
-        raise ValueError("a level is a JSON object")
-    lv = dict(raw)
-    rows = lv.get("map")
-    if not isinstance(rows, list) or not rows or not all(isinstance(r, str) for r in rows):
-        raise ValueError("map must be a list of strings")
-    w = max(len(r) for r in rows)
-    lv["map"] = [r.ljust(w, "#") for r in rows]
-    lv["w"], lv["h"] = w, len(rows)
-    legend = lv.get("legend") or {}
-    if not isinstance(legend, dict):
-        raise ValueError("legend must be an object")
-    spawns = {}
-    for r, row in enumerate(lv["map"]):
-        for c, ch in enumerate(row):
-            if ch in "BDM":
-                spawns[{"B": "blind", "D": "deaf", "M": "mute"}[ch]] = [c, r]
-    for role in ROLES:
-        if role not in spawns:
-            raise ValueError(f"map has no spawn for {role} ({role[0].upper()})")
-    lv["spawns"] = spawns
-    things = {}
-    for t in lv.get("things") or []:
-        if not isinstance(t, dict) or not ID_RE.match(str(t.get("id", ""))):
-            raise ValueError(f"thing without a good id: {t!r}")
-        if t["id"] in things:
-            raise ValueError(f"two things called {t['id']}")
-        t = dict(t)
-        c, r, side = at_cell(t.get("at"))
-        if not (0 <= c < w and 0 <= r < len(rows)):
-            raise ValueError(f"{t['id']} is off the map at {t.get('at')}")
-        t["_cell"] = (c, r)
-        t["_side"] = side
-        typ = t.get("type")
-        if typ not in INPUT_TYPES | WHEN_TYPES | {"sign", "crate", "exit", "note"}:
-            raise ValueError(f"{t['id']}: unknown type {typ!r}")
-        things[t["id"]] = t
-    for t in things.values():
-        if "when" in t:
-            try:
-                t["_when"] = parse_when(t["when"])
-            except ValueError as e:
-                raise ValueError(f"{t['id']}.when: {e}")
-            missing = when_ids(t["_when"]) - set(things)
-            if missing:
-                raise ValueError(f"{t['id']}.when names things that don't exist: {', '.join(sorted(missing))}")
-        typ = t["type"]
-        if typ in ("keypad", "dial"):
-            sym = t.get("symbols") or ("digits" if typ == "dial" else "shapes")
-            if sym not in SYMBOLS:
-                raise ValueError(f"{t['id']}: unknown symbols {sym!r}")
-            t["symbols"] = sym
-        if typ == "keypad":
-            code = t.get("code", "random:4")
-            if isinstance(code, str):
-                m = re.match(r"^random:(\d)$", code)
-                if not m or not 1 <= int(m.group(1)) <= 8:
-                    raise ValueError(f"{t['id']}.code: use a list of symbols or 'random:N'")
-            elif not isinstance(code, list) or not code or any(x not in SYMBOLS[t["symbols"]] for x in code):
-                raise ValueError(f"{t['id']}.code: symbols must come from {t['symbols']}")
-        if typ == "dial":
-            t["positions"] = int(_num(t.get("positions", len(SYMBOLS[t["symbols"]])), 2, 24, 6))
-        for ref_key in ("show", "play"):
-            ref = t.get(ref_key)
-            if ref is not None:
-                parts = str(ref).split(":")
-                if len(parts) not in (2, 3) or parts[0] != "code" or parts[1] not in things:
-                    raise ValueError(f"{t['id']}.{ref_key}: {ref!r} isn't code:<keypad or dial id>[:n]")
-        for cell in t.get("cells") or []:
-            at_cell(cell)
-    for cp in lv.get("checkpoints") or []:
-        if not isinstance(cp, dict) or not isinstance(cp.get("at"), list) or len(cp["at"]) != 3:
-            raise ValueError("a checkpoint needs at: three [col, row] spots (blind, deaf, mute)")
-    lv["_things"] = things
-    return lv
-
-
-def cell_of(x, z):
-    """The map cell (col, row) a world position is in."""
-    return int(math.floor(x / CELL)), int(math.floor(z / CELL))
-
-
-def centre(c, r):
-    """The world position [x, z] of a cell's middle."""
-    return [c * CELL + CELL / 2, r * CELL + CELL / 2]
+MANUAL = {
+    "fuses": {
+        "title": "Fuse box",
+        "look": "A row of 3 to 6 coloured fuses. Ask the deaf player for the colours, left to right.",
+        "pages": [{"head": f"{n} fuses", "rules": [f"If {a}, {b}." if a else f"Otherwise, {b}." for a, b in FUSE_RULES[n]]}
+                  for n in (3, 4, 5, 6)],
+        "tip": "Count fuses from the left. Only pull one: a wrong pull is a mistake.",
+    },
+    "valve": {
+        "title": "Pressure valve",
+        "look": "A gauge with a coloured light and one number on it. Ask the deaf player for both.",
+        "pages": [{"head": f"{c.title()} light", "rules": [f"Turn to {VALVE_RULES[c]}."]} for c in VALVE_COLOURS],
+        "tip": "The blind player turns the handle one click at a time (they can count the clicks), then pulls the lock lever. Turns are always 1 to 8.",
+    },
+    "chimes": {
+        "title": "Chime lock",
+        "look": "Four keys, each with a shape. The machine plays a three note tune every few seconds: only the blind player and you can hear it.",
+        "pages": [{"head": TUNE_NAMES[t], "notes": TUNES[t][0], "tune": t,
+                   "rules": ["Press: " + ", then ".join(TUNES[t][1]) + "."], "symbols": TUNES[t][1]} for t in TUNES],
+        "tip": "Press Listen to hear each tune. Sign the shapes to the deaf player: they can see which key has which shape.",
+    },
+    "lamp": {
+        "title": "Signal lamp",
+        "look": "A lamp that flashes three colours, then pauses, over and over. Three switches and a SEND button.",
+        "pages": [{"head": "Setting the switches", "rules": LAMP_RULES}],
+        "tip": "Switches start down. The blind player can feel which way each one is.",
+    },
+    "rattle": {
+        "title": "Rattle box",
+        "look": "A box with one big button that buzzes three times, short or long, every few seconds. Only the blind player and you can hear it.",
+        "pages": [{"head": "Buzz pattern", "table": [[p.replace("s", "short ").replace("l", "long ").strip(), n, p]
+                                                     for p, n in RATTLES.items()]}],
+        "tip": "Press the big button that many times, then wait. Knock the number to the blind player.",
+    },
+}
 
 
 class Senseless(SeatedGame):
@@ -308,32 +217,31 @@ class Senseless(SeatedGame):
     max_players = 3
     spectate = True
     options = {
-        "mode": [("team", "Full team: blind, deaf and mute"), ("practice", "Practice: 1 or 2 players")],
-        "start": [("first", "From the first level"), ("pick", "Carry on from the furthest level reached")],
+        "mode": [("team", "Full team: blind, deaf and mute"), ("practice", "Practice: 1 or 2 players, no senses taken")],
+        "length": [("5", "A shift of 5 rounds"), ("3", "A quick shift: 3 rounds"), ("8", "A long shift: 8 rounds"),
+                   ("endless", "Endless: as far as you can get")],
+        "mistakes": [("3", "3 mistakes allowed a round"), ("5", "5 mistakes (relaxed)"), ("1", "1 mistake (hard)")],
+        "clock": [("normal", "Normal clock"), ("relaxed", "Relaxed clock (half as much again)"),
+                  ("tight", "Tight clock")],
     }
-    lobby_text = "Three players: pick who's blind, deaf and mute, then the leader starts."
-
-    def all_options(self):
-        """The room options, plus a chapter select: one "Start at" choice per level in levels/index.json, so a team
-        can replay any level (or jump to the one they got stuck on) without playing the whole run again."""
-        opts = dict(super().all_options())
-        opts["start"] = list(self.options["start"]) + [
-            (f"lv:{lid}", f"Start at {i + 1}: {name}") for i, (lid, name) in enumerate(level_names())]
-        return opts
+    lobby_text = "Three players: pick who's blind, deaf and mute, then the leader starts the shift."
 
     def __init__(self):
-        self.furthest = 0                      # furthest level any team has reached since the server started
+        self.rng = random.Random()
 
-    # ---- State ------------------------------------------------------------------------------------------------
+    # ---- State --------------------------------------------------------------------------------------------------
     def new_state(self, options=None, old=None):
-        """base.py's state plus the run's keys (see the top). Role picks carry over to the next game."""
+        """base.py's state plus the shift's keys. Role picks carry over to the next game."""
         s = super().new_state(options, old)
-        s.update({"picks": dict((old or {}).get("picks") or {}), "roles": {}, "phase": "lobby", "level_i": 0,
-                  "level_id": "", "things": {}, "codes": {}, "entry": {}, "dial": {}, "crates": {}, "pos": {},
-                  "cp": 0, "tp": {}, "ev": [], "evn": 0, "dirty": False, "falls": {r: 0 for r in ROLES},
-                  "claps": 0, "t_level": 0, "t_total": 0.0, "done_at": 0, "seen_notes": [], "splits": [],
-                  "sig_times": {}, "presses": 0})
+        s.update({"picks": dict((old or {}).get("picks") or {}), "roles": {}, "names": {}, "phase": "lobby",
+                  "round": 0, "attempt": 0, "modules": [], "strikes": 0, "t_end": 0.0, "t_phase": 0.0,
+                  "ev": [], "evn": 0, "dirty": False, "dark_until": 0.0, "steam_until": 0.0, "next_hazard": 0.0,
+                  "booms": 0, "best": 0, "t_total": 0.0, "splits": [], "sig_times": {}, "mid": 0})
         return s
+
+    @staticmethod
+    def option(s, key):
+        return (s.get("options") or {}).get(key)
 
     def check_start(self, room, pids):
         """A full team needs exactly three; practice works with one or two."""
@@ -344,14 +252,16 @@ class Senseless(SeatedGame):
             return "Take a seat first."
         return None
 
-    @staticmethod
-    def option(s, key):
-        """One of the leader's options (None if not set)."""
-        return (s.get("options") or {}).get(key)
+    def rounds(self, s):
+        """How many rounds this shift has (None = endless)."""
+        v = self.option(s, "length") or "5"
+        return None if v == "endless" else int(v)
 
-    # ---- Lobby: role picks -------------------------------------------------------------------------------------
+    def max_strikes(self, s):
+        return int(self.option(s, "mistakes") or "3")
+
+    # ---- Lobby: role picks (same as the old game) ----------------------------------------------------------------
     def handle(self, room, pid, action, data):
-        """Lobby role picks (anyone in the room); everything else goes through base.py to play()."""
         s = room.state
         if action == "pick_role":
             if self.in_game(s):
@@ -365,13 +275,12 @@ class Senseless(SeatedGame):
                         return f"{room.players[q]['name']} already picked {ROLE_NAMES[role]}."
             s["picks"][pid] = role
             return None
-        if action == "swap_role":                 # leader: set someone's role in the lobby
+        if action == "swap_role":
             if not room.is_host(pid):
                 return "Only the leader can set other people's roles."
             if self.in_game(s):
                 return "Roles are set for this game."
-            target = str(data.get("player", ""))
-            role = str(data.get("role", ""))
+            target, role = str(data.get("player", "")), str(data.get("role", ""))
             if target not in room.players or role not in ROLES + ("any",):
                 return "Pick a player and a role."
             for q, r in list(s["picks"].items()):
@@ -381,547 +290,340 @@ class Senseless(SeatedGame):
             return None
         return super().handle(room, pid, action, data)
 
-    # ---- Starting a level -------------------------------------------------------------------------------------------
     def begin(self, room, s):
-        """Hand out roles (picks first, the rest at random) and load the first level (or the furthest reached)."""
+        """Hand out roles (picks first, the rest at random; practice = everyone gets every sense) and brief round 1."""
         seats = s["seats"]
-        picks = {i: s["picks"].get(q, "any") for i, q in enumerate(seats)}
-        roles = {}
-        taken = set()
-        for i, r in picks.items():
-            if r in ROLES and r not in taken:
-                roles[i] = r
-                taken.add(r)
-        free = [r for r in ROLES if r not in taken]
-        random.shuffle(free)
-        for i in range(len(seats)):
-            if i not in roles:
-                roles[i] = free.pop()
-        s["roles"] = {str(i): r for i, r in roles.items()}
-        # names are fixed for the run: a rename mid-game can't smuggle words to the others
-        s["names"] = {q: room.players.get(q, {}).get("name", "Player") for q in seats}
-        order = level_order()
-        want = str(self.option(s, "start") or "first")
-        if want.startswith("lv:") and want[3:] in order:
-            start = order.index(want[3:])           # chapter select: straight to that level
+        if self.option(s, "mode") == "practice":
+            s["roles"] = {str(i): "all" for i in range(len(seats))}
         else:
-            start = min(self.furthest, len(order) - 1) if want == "pick" else 0
-        s["t_total"] = 0.0
-        err = self.load(s, start)
-        if err:
-            return err
-        names = ", ".join(f"{self.seat_name(room, s, i)} is {ROLE_NAMES[r].lower()}" for i, r in sorted(roles.items()))
-        self._log(s, f"Lights out. {names}.")
+            picks = {i: s["picks"].get(q, "any") for i, q in enumerate(seats)}
+            roles, taken = {}, set()
+            for i, r in picks.items():
+                if r in ROLES and r not in taken:
+                    roles[i] = r
+                    taken.add(r)
+            free = [r for r in ROLES if r not in taken]
+            self.rng.shuffle(free)
+            for i in range(len(seats)):
+                if i not in roles:
+                    roles[i] = free.pop()
+            s["roles"] = {str(i): r for i, r in roles.items()}
+        # names are fixed for the shift: a rename mid-game can't smuggle words to the others
+        s["names"] = {q: room.players.get(q, {}).get("name", "Player") for q in seats}
+        s["t_total"], s["booms"], s["splits"] = 0.0, 0, []
+        self.brief(s, 1)
+        who = ", ".join(f"{self.seat_name(room, s, int(k))} is {ROLE_NAMES.get(r, 'on everything').lower()}"
+                        for k, r in sorted(s["roles"].items()))
+        self._log(s, f"Shift starts. {who}.")
         return None
 
     def role_of(self, s, seat):
-        """The role of a seat (None for watchers)."""
         if seat is None:
             return None
         return s["roles"].get(str(seat))
 
-    def seat_of_role(self, s, role):
-        """The seat playing a role, or None (practice games leave roles empty)."""
-        for k, r in s["roles"].items():
-            if r == role:
-                return int(k)
-        return None
+    # ---- Building a machine --------------------------------------------------------------------------------------
+    def round_types(self, n):
+        """The module types for round n: one more module each round (2 to 5), every type that's unlocked by then
+        at least once, then a random mix."""
+        count = min(5, n + 1)
+        unlocked = [t for t, r in FIRST_ROUND.items() if r <= n]
+        newest = [t for t, r in FIRST_ROUND.items() if r == n]
+        types = list(newest)                                   # the new type always shows up the round it unlocks
+        rest = [t for t in unlocked if t not in types]
+        self.rng.shuffle(rest)
+        types += rest
+        # One chime lock and one rattle box at most: they're told apart by ear only, so two of a kind would leave the
+        # mute guessing which one a tune came from.
+        while len(types) < count:
+            pool = [t for t in unlocked if t not in ("chimes", "rattle") or t not in types]
+            types.append(self.rng.choice(pool))
+        types = types[:count]
+        self.rng.shuffle(types)
+        return types
 
-    def load(self, s, i):
-        """Start level i: fresh thing states, new random codes, everyone at their spawn. Returns an error or None."""
-        order = level_order()
-        if not 0 <= i < len(order):
-            return "There's no such level."
-        try:
-            lv = load_level(order[i])
-        except (OSError, ValueError) as e:
-            return f"Level {order[i]} couldn't load: {e}"
-        s["level_i"], s["level_id"] = i, order[i]
-        s["_lv"] = lv                     # parsed level (kept out of views; see level_view)
-        s["things"] = {}
-        s["codes"], s["entry"], s["dial"], s["crates"] = {}, {}, {}, {}
-        for tid, t in lv["_things"].items():
-            typ = t["type"]
-            if typ == "lever":
-                s["things"][tid] = bool(t.get("start"))
-            else:
-                s["things"][tid] = False
-            if typ == "keypad":
-                code = t.get("code", "random:4")
-                if isinstance(code, str):
-                    n = int(code.split(":")[1])
-                    code = [random.choice(SYMBOLS[t["symbols"]]) for _ in range(n)]
-                s["codes"][tid] = list(code)
-                s["entry"][tid] = []
-            if typ == "dial":
-                n = t["positions"]
-                s["dial"][tid] = int(t.get("startPos", 0)) % n
-            if typ == "crate":
-                s["crates"][tid] = list(t["_cell"])
-        for tid, t in lv["_things"].items():           # dial targets after the keypads exist (they can point at codes)
-            if t["type"] == "dial":
-                s["codes"][tid] = [self._dial_target(s, t)]
-        s["pos"] = {}
-        old_tp = s.get("tp") or {}
-        s["tp"] = {}
-        for k, role in s["roles"].items():
-            c, r = lv["spawns"][role]
-            x, z = centre(c, r)
-            s["pos"][k] = [x, 0, z, 0]
-            # the count carries over from the last level, so pages always see a new number and move
-            s["tp"][k] = {"n": (old_tp.get(k) or {}).get("n", 0) + 1, "at": [x, z]}
-        s["cp"] = 0
-        s["phase"] = "play"
-        s["t_level"] = time.time()
-        s["done_at"] = 0
-        s["seen_notes"] = []
-        s["held"] = {}
-        self.furthest = max(self.furthest, i)
-        self.settle(s, quiet=True)
-        self.event(s, "level_start", None, sense="both")
-        return None
+    def clock_for(self, s, count):
+        """Seconds on the clock for a machine of `count` modules."""
+        secs = 60 + 70 * count
+        k = {"relaxed": 1.5, "tight": 0.75}.get(self.option(s, "clock") or "normal", 1.0)
+        return int(round(secs * k / 5) * 5)
 
-    def _dial_target(self, s, t):
-        """The symbol a dial must be turned to: a fixed position, another keypad's code ("code:id:n"), or random."""
-        target = t.get("target", "random")
-        syms = SYMBOLS[t["symbols"]]
-        n = t["positions"]
-        if isinstance(target, (int, float)) and not isinstance(target, bool):
-            return syms[int(target) % n % len(syms)] if n <= len(syms) else str(int(target) % n)
-        if isinstance(target, str) and target.startswith("code:"):
-            val = self.code_ref(s, target)
-            if val:
-                return val[0]
-        pos = random.randrange(1, n)                  # never the start position, or it's solved already
-        return syms[pos % len(syms)] if n <= len(syms) else str(pos)
+    def make_module(self, s, typ):
+        """A new module of this type with random settings (the secret part never leaves the server as is)."""
+        s["mid"] += 1
+        m = {"id": f"m{s['mid']}", "type": typ, "solved": False}
+        r = self.rng
+        if typ == "fuses":
+            n = r.choice([3, 4, 5, 6])
+            m["cols"] = [r.choice(COLOURS) for _ in range(n)]
+            m["cut"] = []
+            m["answer"] = solve_fuses(m["cols"])
+        elif typ == "valve":
+            m["colour"], m["number"] = r.choice(VALVE_COLOURS), r.randint(1, 9)
+            m["pos"] = 0
+            m["answer"] = solve_valve(m["colour"], m["number"])
+        elif typ == "chimes":
+            tune = r.choice(list(TUNES))
+            need = TUNES[tune][1]
+            decoy = r.choice([x for x in SHAPES if x not in need])
+            keys = need + [decoy]
+            r.shuffle(keys)
+            m.update({"tune": tune, "keys": keys, "progress": 0})
+        elif typ == "lamp":
+            m["seq"] = [r.choice(LAMP_COLOURS) for _ in range(3)]
+            m["switches"] = [False, False, False]
+            m["answer"] = solve_lamp(m["seq"])
+        elif typ == "rattle":
+            m["pattern"] = r.choice(list(RATTLES))
+            m["answer"] = RATTLES[m["pattern"]]
+            m["presses"], m["last_press"] = 0, 0.0
+        return m
 
-    def dial_index(self, s, t, sym):
-        """The dial position a symbol is at (dials with more positions than symbols are numbered)."""
-        syms = SYMBOLS[t["symbols"]]
-        if sym in syms and t["positions"] <= len(syms):
-            return syms.index(sym)
-        try:
-            return int(sym) % t["positions"]
-        except (TypeError, ValueError):
-            return 0
+    def brief(self, s, n):
+        """Round n's card (BRIEF_SECONDS), with a fresh machine built now so the card can say what's on it."""
+        s["round"] = n
+        s["phase"] = "brief"
+        s["t_phase"] = time.time()
+        s["modules"] = [self.make_module(s, t) for t in self.round_types(n)]
+        s["strikes"] = 0
+        s["clock"] = self.clock_for(s, len(s["modules"]))
+        s["t_end"] = 0.0
+        s["dark_until"] = s["steam_until"] = 0.0
+        s["attempt"] += 1
+        self.event(s, "brief", "both", round=n)
 
-    def code_ref(self, s, ref):
-        """ "code:<id>" = that keypad/dial's whole code, "code:<id>:<n>" = just its nth symbol; None if missing."""
-        parts = str(ref).split(":")
-        code = s["codes"].get(parts[1]) if len(parts) > 1 else None
-        if code is None:
-            return None
-        if len(parts) == 3:
-            try:
-                return [code[int(parts[2])]]
-            except (ValueError, IndexError):
-                return None
-        return list(code)
-
-    # ---- The world's rules ----------------------------------------------------------------------------------------
-    def cell_char(self, s, c, r):
-        """The map letter at a cell ("#" = wall outside the map)."""
-        lv = s["_lv"]
-        if not (0 <= r < lv["h"] and 0 <= c < lv["w"]):
-            return "#"
-        return lv["map"][r][c]
-
-    def door_at(self, s, c, r):
-        """The id of the door in this cell, or None."""
-        for tid, t in s["_lv"]["_things"].items():
-            if t["type"] == "door" and t["_cell"] == (c, r):
-                return tid
-        return None
-
-    def bridged(self, s, c, r):
-        """Can you cross this pit cell: an extended bridge over it, or a crate pushed into it?"""
-        for tid, t in s["_lv"]["_things"].items():
-            if t["type"] == "bridge" and s["things"].get(tid):
-                if [c, r] in [list(x[:2]) for x in t.get("cells") or [list(t["_cell"])]]:
-                    return True
-        return any(v == [c, r] for v in s["crates"].values() if self.cell_char(s, *v) in PIT)
-
-    def is_pit(self, s, c, r):
-        """A pit you'd fall into."""
-        return self.cell_char(s, c, r) in PIT and not self.bridged(s, c, r)
-
-    def walkable(self, s, c, r):
-        """Not a wall and not a shut door (pits count as walkable: you can walk into them)."""
-        ch = self.cell_char(s, c, r)
-        if ch in SOLID:
-            return False
-        d = self.door_at(s, c, r)
-        if d and not s["things"].get(d):
-            return False
-        return True
-
-    def players_in(self, s, c, r, role=None):
-        """How many players (of one role, if given) stand in this cell."""
-        n = 0
-        for k, p in s["pos"].items():
-            if role and s["roles"].get(k) != role:
-                continue
-            if cell_of(p[0], p[2]) == (c, r):
-                n += 1
-        return n
-
-    def settle(self, s, quiet=False):
-        """Work out every thing's on/off from positions, inputs and `when`, and make the sounds of what changed."""
-        lv = s["_lv"]
-        before = dict(s["things"])
+    def start_clock(self, s):
         now = time.time()
-        for tid, t in lv["_things"].items():
-            typ = t["type"]
-            if typ == "plate":
-                c, r = t["_cell"]
-                n = self.players_in(s, c, r, t.get("role"))
-                n += sum(1 for v in s["crates"].values() if tuple(v) == (c, r))
-                s["things"][tid] = n >= int(_num(t.get("need", 1), 1, 3, 1))
-            elif typ == "zone":
-                cells = [tuple(x[:2]) for x in t.get("cells") or [list(t["_cell"])]]
-                s["things"][tid] = any(self.players_in(s, c, r, t.get("role")) for c, r in cells)
-            elif typ == "button" and t.get("hold") and s["things"].get(tid):
-                if now >= s["held"].get(tid, 0):
-                    s["things"][tid] = False
-            elif typ == "dial":
-                s["things"][tid] = self.dial_index(s, t, s["codes"][tid][0]) == s["dial"][tid]
-        for _ in range(SETTLE_ROUNDS):                # outputs can depend on outputs: settle a few rounds
-            changed = False
-            for tid, t in lv["_things"].items():
-                if t["type"] in WHEN_TYPES:
-                    # With no `when`, doors and dark zones start off (shut / lit) and the rest start on.
-                    v = eval_when(t["_when"], s["things"]) if "_when" in t else (t["type"] not in ("door", "dark"))
-                    if t["type"] == "door" and t.get("stay") and before.get(tid):    # a "stay" door never shuts again
-                        v = True
-                    if s["things"].get(tid) != v:
-                        s["things"][tid] = v
-                        changed = True
-            if not changed:
-                break
-        for tid, t in lv["_things"].items():
-            was, now_on = bool(before.get(tid)), bool(s["things"].get(tid))
-            if was == now_on or tid not in before or quiet:
-                continue
-            at = self.thing_pos(t)
-            typ = t["type"]
-            label = t.get("label") or {"door": "door", "bridge": "bridge", "plate": "plate"}.get(typ, typ)
-            if typ == "door":
-                self.event(s, "door_open" if now_on else "door_close", at, cap=f"{label} {'grinds open' if now_on else 'slams shut'}")
-            elif typ == "bridge":
-                self.event(s, "door_open" if now_on else "door_close", at, cap=f"{label} {'slides out' if now_on else 'retracts'}")
-            elif typ == "plate":
-                self.event(s, "plate_on" if now_on else "plate_off", at, cap="plate clicks")
-            elif typ == "button" and not now_on:
-                self.event(s, "plate_off", at, cap=f"{label} pops back")
-            elif typ == "dial" and now_on:
-                self.event(s, "keypad_ok", at, cap=f"{label} clunks into place")
-            elif typ == "dark":
-                self.event(s, "lights_on" if now_on else "lights_off", at, sense="both", cap=f"lights {'on' if now_on else 'off'}")
-            elif typ == "beam":
-                self.event(s, "beam_off" if not now_on else "beam_on", at, cap=f"laser {'off' if not now_on else 'on'}")
-            s["dirty"] = True
+        s["phase"] = "play"
+        s["t_phase"] = now
+        s["t_end"] = now + s["clock"]
+        s["next_hazard"] = now + self.rng.uniform(25, 45) if s["round"] >= 3 else 0.0
+        self.event(s, "go", "both")
 
-    def thing_pos(self, t):
-        """Where a thing is in the world [x, y, z]: its cell's middle, or on one wall of it (`side`)."""
-        c, r = t["_cell"]
-        x, z = centre(c, r)
-        side = t.get("_side")
-        off = {"n": (0, -0.9), "s": (0, 0.9), "e": (0.9, 0), "w": (-0.9, 0)}.get(side, (0, 0))
-        return [round(x + off[0], 2), float(t.get("y", 1.2 if side else 0.5)), round(z + off[1], 2)]
-
-    def event(self, s, sound, at, sense="hear", cap="", who=None, extra=None):
-        """Something happened that players notice: a sound (`sense` hear: the deaf only get a ripple and `cap`),
-        or both (level start). Kept as a short numbered list; pages play the ones they haven't yet."""
+    # ---- Events: one-shot sounds / flashes, each tagged with who may get it --------------------------------------
+    def event(self, s, name, sense, **extra):
+        """sense: see (never to the blind or the mute), hear (never to the deaf) or both."""
         s["evn"] += 1
-        e = {"n": s["evn"], "s": sound, "at": at, "sense": sense, "cap": cap}
-        if who is not None:
-            e["who"] = who
-        if extra:
-            e.update(extra)
+        e = {"n": s["evn"], "s": name, "sense": sense}
+        e.update(extra)
         s["ev"].append(e)
         del s["ev"][:-40]
         s["dirty"] = True
 
-    def respawn(self, s, k, why):
-        """Send seat k back to the last checkpoint (or their spawn): fell, hit a beam, or pressed Restart."""
-        lv = s["_lv"]
-        role = s["roles"][k]
-        cps = lv.get("checkpoints") or []
-        if s["cp"] > 0 and s["cp"] - 1 < len(cps):
-            c, r = cps[s["cp"] - 1]["at"][ROLES.index(role)][:2]
-        else:
-            c, r = lv["spawns"][role]
-        x, z = centre(c, r)
-        s["pos"][k] = [x, 0, z, s["pos"].get(k, [0, 0, 0, 0])[3]]
-        # A new teleport number: the page jumps there, and "mv" messages with the old number are ignored (see relay).
-        s["tp"][k] = {"n": (s["tp"].get(k) or {}).get("n", 0) + 1, "at": [x, z], "why": why}
-        s["falls"][role] = s["falls"].get(role, 0) + 1
-        self.event(s, "fall" if why == "fall" else "zap", None, cap="", who=int(k), sense="both",
-                   extra={"why": why, "role": role})
+    def strike(self, s, m, why):
+        s["strikes"] += 1
+        self.event(s, "strike", "both", m=m["id"], why=why)
+        if s["strikes"] >= self.max_strikes(s):
+            self.boom(s, "Too many mistakes.")
 
-    def on_move(self, s, k):
-        """A player moved: pits, beams, checkpoints, plates and the exit."""
-        if s.get("phase") != "play":
-            return
-        p = s["pos"][k]
-        c, r = cell_of(p[0], p[2])
-        lv = s["_lv"]
-        if self.is_pit(s, c, r) and p[1] < FALL_HEIGHT:
-            self.respawn(s, k, "fall")
-        else:
-            for tid, t in lv["_things"].items():
-                if t["type"] == "beam" and t["_cell"] == (c, r) and s["things"].get(tid):
-                    self.respawn(s, k, "beam")
-                    break
-        c, r = cell_of(s["pos"][k][0], s["pos"][k][2])
-        for i, cp in enumerate(lv.get("checkpoints") or [], start=1):
-            cells = cp.get("cells") or cp["at"]
-            if i > s["cp"] and [c, r] in [list(x[:2]) for x in cells]:
-                s["cp"] = i
-                self.event(s, "checkpoint", None, sense="both", cap="checkpoint")
-        for tid, t in lv["_things"].items():
-            if t["type"] == "note" and tid not in s["seen_notes"] and t["_cell"] == (c, r):
-                if not t.get("role") or t.get("role") == s["roles"][k]:
-                    s["seen_notes"].append(tid)
-                    self.event(s, "note", None, sense=t.get("sense", "both"), extra={"text": str(t.get("text", ""))[:400],
-                                                                               "role": t.get("role")})
-        self.settle(s)
-        self.check_exit(s)
+    def boom(self, s, why):
+        s["phase"] = "boom"
+        s["t_phase"] = time.time()
+        s["booms"] += 1
+        s["boom_why"] = why
+        self.event(s, "boom", "both", why=why)
+        self._log(s, f"BOOM on round {s['round']}. {why}", "bad")
 
-    def check_exit(self, s):
-        """Everyone on the exit: the level is clear."""
-        if s["phase"] != "play" or not s["pos"]:
-            return
-        for p in s["pos"].values():
-            c, r = cell_of(p[0], p[2])
-            if self.cell_char(s, c, r) != "E" and not any(
-                    t["type"] == "exit" and t["_cell"] == (c, r) for t in s["_lv"]["_things"].values()):
-                return
-        took = time.time() - s["t_level"]
-        s["t_total"] += took
-        s["splits"].append({"level": s["level_id"], "name": s["_lv"].get("name", s["level_id"]), "secs": round(took)})
-        s["phase"] = "done"
-        s["done_at"] = time.time()
-        self.event(s, "level_done", None, sense="both", cap="level clear")
-        self._log(s, f"{s['_lv'].get('name', 'Level')} cleared in {self.clock(took)}.", "good")
+    def solved(self, s, m):
+        m["solved"] = True
+        self.event(s, "solved", "both", m=m["id"])
+        if all(x["solved"] for x in s["modules"]):
+            took = time.time() - (s["t_end"] - s["clock"])
+            s["t_total"] += took
+            s["splits"].append({"round": s["round"], "took": round(took), "strikes": s["strikes"]})
+            s["best"] = max(s["best"], s["round"])
+            s["phase"] = "clear"
+            s["t_phase"] = time.time()
+            self.event(s, "clear", "both", round=s["round"])
+            self._log(s, f"Round {s['round']} defused with {self.clock_text(max(0, s['t_end'] - time.time()))} left.", "go")
 
     @staticmethod
-    def clock(secs):
-        """Seconds as m:ss."""
-        secs = int(secs)
+    def clock_text(secs):
+        secs = int(round(secs))
         return f"{secs // 60}:{secs % 60:02d}"
 
+    # ---- Moves -----------------------------------------------------------------------------------------------------
+    def play(self, room, s, seat, action, data):
+        """act {m, a, i}: a = cut / turn (i = +1 or -1) / lock / press / flip / send / buzz."""
+        if action != "act":
+            return "Unknown move."
+        role = self.role_of(s, seat)
+        if not HANDS.get(role):
+            return "Only the blind player can touch the machine." if role else "You're watching."
+        if s["phase"] != "play":
+            return "Hang on, the clock isn't running."
+        mod = next((x for x in s["modules"] if x["id"] == str(data.get("m", ""))), None)
+        if not mod:
+            return "There's no such module."
+        if mod["solved"]:
+            return "That one's done."
+        a = str(data.get("a", ""))
+        i = int(_num(data.get("i"), -9, 9, 0))
+        t = mod["type"]
+        if t == "fuses" and a == "cut":
+            if not 0 <= i < len(mod["cols"]) or i in mod["cut"]:
+                return "That fuse is already out."
+            mod["cut"].append(i)
+            self.event(s, "cut", "both", m=mod["id"], i=i)
+            if i == mod["answer"]:
+                self.solved(s, mod)
+            else:
+                self.strike(s, mod, "wrong fuse")
+        elif t == "valve" and a == "turn":
+            step = 1 if i >= 0 else -1
+            nxt = max(0, min(9, mod["pos"] + step))
+            if nxt == mod["pos"]:
+                self.event(s, "clunk", "hear", m=mod["id"])
+                return None
+            mod["pos"] = nxt
+            self.event(s, "click", "hear", m=mod["id"], pos=nxt)
+        elif t == "valve" and a == "lock":
+            if mod["pos"] == mod["answer"]:
+                self.event(s, "lock", "both", m=mod["id"])
+                self.solved(s, mod)
+            else:
+                mod["pos"] = 0
+                self.event(s, "spin", "both", m=mod["id"])
+                self.strike(s, mod, "wrong pressure")
+        elif t == "chimes" and a == "press":
+            if not 0 <= i < 4:
+                return "There are four keys."
+            sym = mod["keys"][i]
+            self.event(s, "key", "hear", m=mod["id"], i=i, sym=sym)
+            self.event(s, "keylit", "see", m=mod["id"], i=i)
+            need = TUNES[mod["tune"]][1]
+            if sym == need[mod["progress"]]:
+                mod["progress"] += 1
+                if mod["progress"] >= len(need):
+                    self.solved(s, mod)
+            else:
+                mod["progress"] = 0
+                self.strike(s, mod, "wrong key")
+        elif t == "lamp" and a == "flip":
+            if not 0 <= i < 3:
+                return "There are three switches."
+            mod["switches"][i] = not mod["switches"][i]
+            self.event(s, "flip", "both", m=mod["id"], i=i)
+        elif t == "lamp" and a == "send":
+            if mod["switches"] == mod["answer"]:
+                self.solved(s, mod)
+            else:
+                self.strike(s, mod, "wrong switches")
+        elif t == "rattle" and a == "buzz":
+            mod["presses"] += 1
+            mod["last_press"] = time.time()
+            self.event(s, "press", "both", m=mod["id"], n=mod["presses"])
+        else:
+            return "That doesn't work on this module."
+        s["dirty"] = True
+        return None
+
+    # ---- The clock -------------------------------------------------------------------------------------------------
     def tick(self, room, now):
-        """Pops held buttons back when their time's up, loads the next level after a clear, and sends any changes."""
         s = room.state
-        if not self.in_game(s) or "_lv" not in s:
+        if not self.in_game(s) or not s.get("modules"):
             return False
-        if s["phase"] == "play":
-            if any(s["_lv"]["_things"][t]["type"] == "button" and s["things"].get(t) and now >= s["held"].get(t, 1e18)
-                   for t in s["held"]):
-                self.settle(s)
-        elif s["phase"] == "done" and now - s["done_at"] >= LEVEL_DONE_PAUSE:
-            nxt = s["level_i"] + 1
-            if nxt >= len(level_order()):
+        ph = s["phase"]
+        if ph == "brief" and now - s["t_phase"] >= BRIEF_SECONDS:
+            self.start_clock(s)
+        elif ph == "play":
+            for m in s["modules"]:                     # a rattle count is checked once the presses stop
+                if m["type"] == "rattle" and not m["solved"] and m["presses"] and now - m["last_press"] >= RATTLE_SUBMIT:
+                    ok = m["presses"] == m["answer"]
+                    m["presses"] = 0
+                    if ok:
+                        self.solved(s, m)
+                    else:
+                        self.strike(s, m, "wrong count")
+                    if s["phase"] != "play":
+                        break
+            if s["phase"] == "play" and now >= s["t_end"]:
+                self.boom(s, "Out of time.")
+            elif s["phase"] == "play" and s["next_hazard"] and now >= s["next_hazard"]:
+                kinds = ["dark"] + (["steam"] if s["round"] >= 4 else [])
+                kind = self.rng.choice(kinds)
+                if kind == "dark":
+                    s["dark_until"] = now + HAZARD_SECONDS
+                    self.event(s, "dark", "both")
+                else:
+                    s["steam_until"] = now + HAZARD_SECONDS
+                    self.event(s, "steam", "both")
+                s["next_hazard"] = now + HAZARD_SECONDS + self.rng.uniform(30, 55)
+            if s["phase"] == "play" and (s["dark_until"] and now >= s["dark_until"]):
+                s["dark_until"] = 0.0
+                self.event(s, "light", "both")
+            if s["phase"] == "play" and (s["steam_until"] and now >= s["steam_until"]):
+                s["steam_until"] = 0.0
+                self.event(s, "calm", "both")
+        elif ph == "boom" and now - s["t_phase"] >= BOOM_SECONDS:
+            self.brief(s, s["round"])                  # same round again, new machine
+        elif ph == "clear" and now - s["t_phase"] >= CLEAR_SECONDS:
+            last = self.rounds(s)
+            if last and s["round"] >= last:
                 s["phase"] = "won"
-                self.finish(s, None, f"You escaped the Quiet Works in {self.clock(s['t_total'])}!", "good")
+                self.finish(s, None, f"Shift done! {last} rounds defused in {self.clock_text(s['t_total'])}"
+                                     f" with {s['booms']} explosion{'s' if s['booms'] != 1 else ''}.", "good")
                 s["dirty"] = True
             else:
-                err = self.load(s, nxt)
-                if err:
-                    self.finish(s, None, err, "bad")
+                self.brief(s, s["round"] + 1)
         if s.get("dirty"):
             s["dirty"] = False
             return True
         return False
 
     def skip(self, room, s):
-        """The leader's Skip turn: skip this level (the last one ends the run)."""
-        if s.get("phase") != "play":
-            return "The next level is already on its way."
-        nxt = s["level_i"] + 1
-        if nxt >= len(level_order()):
-            self.finish(s, None, "The leader ended the run on the last level.", "bad")
-            return None
-        return self.load(s, nxt)
-
-    def skip_label(self, room, s):
-        """For the "[Admin] X skipped ..." log line."""
-        return "this level"
-
-    # ---- Moves ----------------------------------------------------------------------------------------------------
-    def play(self, room, s, seat, action, data):
-        """A seated player's move: use a thing, push a crate, respawn, or (leader) change level."""
-        k = str(seat)
-        if action == "restart":
-            if s["phase"] != "play":
-                return "Hang on, the next level is loading."
-            self.respawn(s, k, "restart")
-            self.settle(s)
-            return None
-        if action == "skip_level" or action == "goto_level" or action == "restart_level":
-            if not room.is_host(room.state["seats"][seat]):
-                return "Only the leader can change level."
-            if action == "restart_level":
-                i = s["level_i"]
-            elif action == "skip_level":
-                i = s["level_i"] + 1
-                if i >= len(level_order()):
-                    return "This is the last level."
-            else:
-                i = int(_num(data.get("level"), 0, 99, 0))
-            name = self.seat_name(room, s, seat)
-            err = self.load(s, i)
-            if not err:
-                self._log(s, f"[Admin] {name} {'restarted the level' if action == 'restart_level' else 'changed level'}.", "admin")
-            return err
-        if s["phase"] != "play":
-            return "Hang on, the next level is loading."
-        if action == "use":
-            return self.use(room, s, k, data)
-        if action == "push":
-            return self.push(s, k, data)
-        return "Unknown move."
-
-    def near(self, s, k, t, reach=USE_REACH):
-        """Is seat k within reach of thing t? (Positions come from the page, so the server checks every use.)"""
-        p = s["pos"].get(k)
-        if not p:
-            return False
-        at = self.thing_pos(t)
-        return math.hypot(p[0] - at[0], p[2] - at[2]) <= reach
-
-    def use(self, room, s, k, data):
-        """Press a button, pull a lever, press a keypad pad or turn a dial."""
-        tid = str(data.get("id", ""))
-        t = s["_lv"]["_things"].get(tid)
-        if not t:
-            return "There's nothing like that here."
-        if not self.near(s, k, t):
-            return "Too far away to reach it."
-        typ = t["type"]
-        at = self.thing_pos(t)
-        label = t.get("label") or typ
-        s["presses"] += 1
-        if typ == "button":
-            s["things"][tid] = True
-            if t.get("hold"):
-                s["held"][tid] = time.time() + _num(t.get("hold"), 0.5, 120, 5)
-            self.event(s, "button", at, cap=f"{label} clicks")
-        elif typ == "lever":
-            s["things"][tid] = not s["things"].get(tid)
-            self.event(s, "lever", at, cap=f"{label} clanks")
-        elif typ == "keypad":
-            if s["things"].get(tid):
-                return "That keypad is already open."
-            syms = SYMBOLS[t["symbols"]]
-            sym = data.get("sym")
-            if isinstance(sym, (int, float)) and not isinstance(sym, bool) and 0 <= int(sym) < len(syms):
-                sym = syms[int(sym)]
-            if sym not in syms:
-                return "Press one of the pads."
-            entry = s["entry"][tid]
-            entry.append(sym)
-            self.event(s, "tone:" + sym, at, cap=f"{label} beeps", extra={"pad": tid, "sym": sym})
-            code = s["codes"][tid]
-            if len(entry) >= len(code):            # a whole code's worth pressed: right opens it, wrong starts over
-                if entry == code:
-                    s["things"][tid] = True
-                    self.event(s, "keypad_ok", at, cap=f"{label} accepts the code")
-                else:
-                    self.event(s, "keypad_bad", at, cap=f"{label} buzzes: wrong code")
-                s["entry"][tid] = []
-        elif typ == "dial":
-            d = 1 if _num(data.get("dir"), -1, 1, 1) >= 0 else -1
-            s["dial"][tid] = (s["dial"][tid] + d) % t["positions"]
-            self.event(s, "dial_tick", at, cap=f"{label} ticks", extra={"dial": tid, "pos": s["dial"][tid]})
-        else:
-            return "You can't use that."
-        self.settle(s)
+        """Leader's Skip turn: skip this round."""
+        if s["phase"] not in ("play", "brief"):
+            return "The next round is already on its way."
+        for m in s["modules"]:
+            m["solved"] = True
+        s["phase"] = "clear"
+        s["t_phase"] = time.time()
+        s["best"] = max(s["best"], s["round"])
+        self.event(s, "clear", "both", round=s["round"], skipped=True)
+        self._log(s, f"[Admin] Round {s['round']} skipped.", "admin")
+        s["dirty"] = True
         return None
 
-    def push(self, s, k, data):
-        """Push a crate one cell, from behind it. It stops at walls, shut doors, other crates and people."""
-        tid = str(data.get("id", ""))
-        if tid not in s["crates"]:
-            return "There's no crate like that."
-        d = str(data.get("dir", ""))
-        dc, dr = {"n": (0, -1), "s": (0, 1), "e": (1, 0), "w": (-1, 0)}.get(d, (None, None))
-        if dc is None:
-            return "Push which way?"
-        c, r = s["crates"][tid]
-        p = s["pos"].get(k)
-        if not p:
-            return "Too far away."
-        cx, cz = centre(c, r)
-        behind = (cx - dc * CELL, cz - dr * CELL)
-        if math.hypot(p[0] - behind[0], p[2] - behind[1]) > PUSH_REACH:
-            return "Stand behind the crate to push it."
-        nc, nr = c + dc, r + dr
-        if not self.walkable(s, nc, nr) or any(v == [nc, nr] for v in s["crates"].values()) or self.players_in(s, nc, nr):
-            self.event(s, "knock", [cx, 0.5, cz], cap="crate thuds")
-            return "It won't go that way."
-        s["crates"][tid] = [nc, nr]
-        x, z = centre(nc, nr)
-        self.event(s, "crate", [x, 0.5, z], cap="crate scrapes")
-        self.settle(s)
-        return None
-
-    # ---- Quick live messages: movement, voice set-up, signals, claps -----------------------------------------------
+    # ---- Live messages: signals, knocks, nudges, voice set-up ------------------------------------------------------
     def relay(self, room, pid, data):
-        """Quick live messages. Returns the message to pass on: to everyone, or {"_each": {pid: msg}} when each
-        person gets their own version, or {"_to": pid} for one person."""
         s = room.state
         t = data.get("t")
-        if t == "rtc":                            # voice set-up works in the lobby too
-            return self.rtc(room, pid, data)
-        if not self.in_game(s) or "_lv" not in s:
+        if t == "rtc":
+            to = str(data.get("to", ""))
+            if to == pid or to not in room.players or len(str(data.get("d"))) > 12000:
+                return None
+            return {"t": "rtc", "from": pid, "d": data.get("d"), "_to": to}
+        if not self.in_game(s):
             return None
         seat = self.seat_of(s, pid)
-        if seat is None:
+        if seat is None or not self._rate_ok(s, pid):
             return None
-        k = str(seat)
-        role = s["roles"].get(k)
-        if t == "mv":
-            p = data.get("p")
-            if not isinstance(p, list) or len(p) < 3:
+        role = self.role_of(s, seat)
+        out = {}
+        if t == "sig":                      # a hand signal: only eyes get it (the deaf, practice players, watchers)
+            g = str(data.get("g", ""))
+            if g not in GESTURES:
                 return None
-            lv = s["_lv"]
-            x = _num(p[0], 0, lv["w"] * CELL)
-            z = _num(p[1], 0, lv["h"] * CELL)
-            yaw = round(_num(p[2], -10, 10), 2)
-            if s["phase"] == "play" and s["tp"].get(k) and data.get("n") != s["tp"][k]["n"]:
-                return None                       # an old position from before a respawn
-            s["pos"][k] = [round(x, 2), 0, round(z, 2), yaw]
-            self.on_move(s, k)
-            return {"t": "mv", "id": pid, "p": [round(x, 2), round(z, 2), yaw], "m": round(_num(data.get("m"), 0, 2), 1),
-                    "q": 1 if data.get("q") else 0}
-        if not self._rate_ok(s, pid):             # claps and signals: SIG_RATE a second at most
-            return None
-        if t == "clap":                           # the blind's echo view; the deaf only see a ripple
-            p = s["pos"].get(k) or [0, 0, 0, 0]
-            s["claps"] += 1
-            at = [p[0], 1.3, p[2]]
-            out = {}
             for q in room.players:
-                if q == pid:
-                    continue
-                r = self.role_of(s, self.seat_of(s, q))
-                out[q] = {"t": "clap", "from": pid, "at": at} if HEARS.get(r, True) else {"t": "ripple", "from": pid, "at": at, "cap": "clap"}
-            return {"_each": out}
-        if t == "sig":
-            return self.signal(room, s, pid, k, role, data)
-        return None
-
-    def rtc(self, room, pid, data):
-        """A WebRTC set-up message for one other person in the room (offer / answer / ICE)."""
-        to = str(data.get("to", ""))
-        if to == pid or to not in room.players or _size(data.get("d")) > MAX_RTC:
+                if q != pid and SEES_PEOPLE.get(self.role_of(s, self.seat_of(s, q)), True):
+                    out[q] = {"t": "sig", "from": pid, "g": g}
+        elif t == "knock":                  # a knock on the bench: only ears get it
+            for q in room.players:
+                if q != pid and HEARS.get(self.role_of(s, self.seat_of(s, q)), True):
+                    out[q] = {"t": "knock", "from": pid}
+        elif t == "nudge":                  # an elbow: the deaf see the shove, the blind feel it, everyone notices
+            to = str(data.get("to", ""))
+            if to not in room.players or to == pid:
+                return None
+            for q in room.players:
+                if q != pid:
+                    out[q] = {"t": "nudge", "from": pid, "to": to}
+        else:
             return None
-        return {"t": "rtc", "from": pid, "d": data.get("d"), "_to": to}
+        return {"_each": out} if out else None
 
     def _rate_ok(self, s, pid):
-        """Fewer than SIG_RATE messages from this person in the last second (then this one counts)."""
         now = time.time()
         times = [x for x in s["sig_times"].get(pid, []) if now - x < 1.0]
         if len(times) >= SIG_RATE:
@@ -931,144 +633,92 @@ class Senseless(SeatedGame):
         s["sig_times"][pid] = times
         return True
 
-    def signal(self, room, s, pid, k, role, data):
-        """A hand signal / ping / mark / tap / knock (SPEC section 3), sent to each player with only the parts their
-        senses can take: no `see` for the blind, no `hear` for the deaf (a ripple instead), `feel` only to its target
-        when close enough."""
-        if _size(data) > MAX_SIG:
-            return None
-        kind = str(data.get("kind", ""))
-        if kind not in ("gesture", "ping", "mark", "tap", "knock"):
-            return None
-        me = s["pos"].get(k) or [0, 0, 0, 0]
-        at = data.get("at")
-        if isinstance(at, list) and len(at) == 3:
-            at = [round(_num(v, -1000, 1000), 2) for v in at]
-            if math.hypot(at[0] - me[0], at[2] - me[2]) > SIG_RANGE:
-                at = None
-        else:
-            at = None
-        base = {"t": "sig", "kind": kind, "g": str(data.get("g", ""))[:40], "at": at, "from": pid, "role": role}
-        see = data.get("see") if isinstance(data.get("see"), dict) else None
-        hear = data.get("hear") if isinstance(data.get("hear"), dict) else None
-        feel = data.get("feel") if isinstance(data.get("feel"), dict) else None
-        feel_to = None
-        if feel:
-            q = str(feel.get("to", ""))
-            qs = self.seat_of(s, q)
-            if qs is not None:
-                qp = s["pos"].get(str(qs))
-                if qp and math.hypot(qp[0] - me[0], qp[2] - me[2]) <= TAP_REACH:
-                    feel_to = q
-        out = {}
-        for q in room.players:
-            if q == pid:
-                continue
-            r = self.role_of(s, self.seat_of(s, q))
-            msg = dict(base)
-            parts = 0
-            if see and SEES.get(r, True):
-                msg["see"] = see
-                parts += 1
-            if hear:
-                if HEARS.get(r, True):
-                    msg["hear"] = hear
-                else:
-                    msg["hear"] = {"ripple": at or [me[0], 1.2, me[2]]}
-                parts += 1
-            if feel_to == q:
-                msg["feel"] = {k2: v for k2, v in feel.items() if k2 != "to"}
-                parts += 1
-            if parts:
-                out[q] = msg
-        return {"_each": out} if out else None
-
-    # ---- What each player gets ------------------------------------------------------------------------------------
-    def level_view(self, s, role):
-        """The level as this role may know it: geometry for everyone; sight-only things and resolved codes only for
-        people who can see; sound-only things only for people who can hear."""
-        lv = s["_lv"]
-        sees, hears = SEES.get(role, True), HEARS.get(role, True)
-        things = []
-        for tid, t in lv["_things"].items():
-            typ = t["type"]
-            sense = t.get("sense") or ("see" if typ in SEE_ONLY else "hear" if typ in HEAR_ONLY else "both")
-            if typ == "note":
-                continue                                  # notes arrive as events when someone reaches them
-            if sense == "see" and not sees:
-                continue
-            if sense == "hear" and not hears and typ == "beam":
-                continue                                  # humming wire: nothing about it reaches the deaf
-            out = {k2: v for k2, v in t.items() if not k2.startswith("_") and k2 not in ("when", "code", "target")}
-            out["at"] = list(t["at"])
-            if sense == "hear" and not hears:             # the deaf see the speaker box, never its tune
-                out.pop("sound", None)
-                out.pop("play", None)
-                out["silent"] = True
-            elif out.get("play"):
-                out["playRef"] = t["play"]                # which keypad/dial it belongs to (not the code itself)
-                out["play"] = self.code_ref(s, t["play"])
-            if out.get("show"):
-                out["showRef"] = t["show"]
-                out["show"] = self.code_ref(s, t["show"]) if sees else None
-            if not sees:
-                out.pop("text", None)
-                out.pop("icon", None)
-                out.pop("symbol", None)
-                out.pop("color", None)
-            things.append(out)
-        return {"id": lv.get("id", s["level_id"]), "name": lv.get("name", ""), "intro": lv.get("intro", ""),
-                "chapter": lv.get("chapter"), "palette": lv.get("palette", "works"), "map": lv["map"],
-                "w": lv["w"], "h": lv["h"], "legend": lv.get("legend") or {}, "things": things,
-                "spawns": lv["spawns"]}
-
-    def event_view(self, e, role, seat):
-        """One event as this role gets it: the deaf get a ripple + caption for a sound, the blind nothing for a sight,
-        and a note meant for another role is just its number (so the count stays in step)."""
-        sense = e["sense"]
-        sees, hears = SEES.get(role, True), HEARS.get(role, True)
-        if sense == "hear" and not hears:
-            return {"n": e["n"], "ripple": e.get("at"), "cap": e.get("cap", "")}
-        if sense == "see" and not sees:
-            return {"n": e["n"]}
-        out = dict(e)
-        if e["s"] == "note" and e.get("role") and e["role"] != role:
-            return {"n": e["n"]}
+    # ---- What each player gets -------------------------------------------------------------------------------------
+    def module_view(self, s, m, role, now):
+        """One module as this role may know it. Sight: colours, symbols, the lamp, the gauge. Shape (everyone who
+        sees the machine at all, the blind included): how many fuses / keys / switches, which fuse is out, the valve
+        handle, switch positions. Sound: the chime tune and the rattle pattern, only for people who hear."""
+        sees = SEES.get(role, True) and not (role == "deaf" and s["dark_until"] > now)
+        hears = HEARS.get(role, True) and not (s["steam_until"] > now and role != "all" and role is not None)
+        # Everyone at the machine knows its shape: the blind by touch, the deaf even in a blackout (just no colours).
+        if not (sees or role in ("blind", "deaf", "all", None)):
+            return None                     # the mute: not at the machine
+        t = m["type"]
+        out = {"id": m["id"], "type": t, "name": TYPE_NAMES[t], "solved": m["solved"]}
+        if t == "fuses":
+            out["n"] = len(m["cols"])
+            out["cut"] = list(m["cut"])
+            if sees:
+                out["cols"] = list(m["cols"])
+        elif t == "valve":
+            out["pos"] = m["pos"]
+            if sees:
+                out["colour"], out["number"] = m["colour"], m["number"]
+        elif t == "chimes":
+            out["progress"] = m["progress"]
+            if sees:
+                out["keys"] = list(m["keys"])
+            if hears:
+                out["notes"] = list(TUNES[m["tune"]][0])
+        elif t == "lamp":
+            out["switches"] = list(m["switches"])
+            if sees:
+                out["seq"] = list(m["seq"])
+        elif t == "rattle":
+            out["presses"] = m["presses"]
+            if hears:
+                out["pattern"] = m["pattern"]
         return out
 
+    def event_view(self, e, role):
+        sense = e["sense"]
+        if sense == "hear" and not HEARS.get(role, True):
+            return {"n": e["n"]}
+        if sense == "see" and not SEES.get(role, True):
+            return {"n": e["n"]}
+        return dict(e)
+
     def game_view(self, room, s, seat):
-        """Everything this seat's senses allow: the level (level_view), thing states without sight-only ones for the
-        blind, keypad entries as just a count for the blind, events filtered by event_view, and everyone's position."""
         role = self.role_of(s, seat)
-        roles_public = {}
-        for k, r in s["roles"].items():
-            i = int(k)
-            if i < len(s["seats"]):
-                roles_public[s["seats"][i]] = r
+        now = time.time()
+        roles_public = {s["seats"][int(k)]: r for k, r in s["roles"].items() if int(k) < len(s["seats"])}
         out = {"picks": {q: r for q, r in s["picks"].items() if q in room.players}, "roleOf": roles_public,
-               "names": dict(s.get("names") or {}),
-               "myRole": role, "phase": s.get("phase"), "levelI": s.get("level_i", 0), "levels": len(level_order()),
-               "furthest": self.furthest}
-        if "_lv" not in s:
+               "names": dict(s.get("names") or {}), "myRole": role, "phase": s.get("phase"),
+               "round": s.get("round", 0), "rounds": self.rounds(s), "best": s.get("best", 0)}
+        if not s.get("modules"):
             return out
-        sees = SEES.get(role, True)
+        machine = SEES.get(role, True) or HANDS.get(role, False)
+        sound_role = role
         out.update({
-            "level": self.level_view(s, role),
-            "things": {tid: v for tid, v in s["things"].items()
-                       if sees or s["_lv"]["_things"][tid]["type"] not in SEE_ONLY},
-            "entry": {tid: (list(v) if sees else len(v)) for tid, v in s["entry"].items()},
-            "codeLen": {tid: len(v) for tid, v in s["codes"].items() if s["_lv"]["_things"][tid]["type"] == "keypad"},
-            "dial": dict(s["dial"]),
-            "crates": dict(s["crates"]),
-            "cp": s["cp"],
-            "tp": s["tp"].get(str(seat)) if seat is not None else None,
-            "ev": [self.event_view(e, role, seat) for e in s["ev"][-30:]],
-            "pos": {s["seats"][int(k)]: [p[0], p[2], p[3]] for k, p in s["pos"].items() if int(k) < len(s["seats"])},
-            "tLevel": s["t_level"], "tTotal": round(s["t_total"]), "now": time.time(),
-            "falls": dict(s["falls"]), "claps": s["claps"], "splits": s["splits"][-12:],
+            "strikes": s["strikes"], "maxStrikes": self.max_strikes(s), "clock": s.get("clock", 0),
+            "tLeft": round(max(0.0, s["t_end"] - now), 1) if s["phase"] == "play" else (s.get("clock", 0) if s["phase"] == "brief" else 0),
+            "tPhase": round(now - s["t_phase"], 1), "now": now,
+            "solvedCount": sum(1 for m in s["modules"] if m["solved"]), "moduleCount": len(s["modules"]),
+            "dark": role == "deaf" and s["dark_until"] > now, "steam": HEARS.get(sound_role, True) and s["steam_until"] > now,
+            "booms": s["booms"], "attempt": s["attempt"], "boomWhy": s.get("boom_why", ""),
+            "splits": s["splits"][-12:], "tTotal": round(s["t_total"]),
+            "ev": [self.event_view(e, role) for e in s["ev"][-30:]], "evn": s["evn"],
         })
+        if machine:
+            mods = []
+            for m in s["modules"]:
+                v = self.module_view(s, m, role, now)
+                if v:
+                    mods.append(v)
+            out["modules"] = mods
+        elif HEARS.get(role, True):
+            # the mute can't see the machine but stands beside it: they hear its tunes and rattles
+            out["sounds"] = [self.module_view(s, m, "all", now) for m in s["modules"]
+                             if m["type"] in ("chimes", "rattle") and not s["steam_until"] > now]
+            out["sounds"] = [{"id": v["id"], "type": v["type"], "solved": v["solved"],
+                              "notes": v.get("notes"), "pattern": v.get("pattern")} for v in out["sounds"]]
+        if READS.get(role, True):
+            out["manual"] = MANUAL
         return out
 
     def spectator_view(self, room, view):
-        """Watchers see what an unseated player sees (role None = sees and hears everything)."""
         return view
+
+
+# Who can see the other players' hands (signals): everyone with eyes. The mute can see people (just not the machine).
+SEES_PEOPLE = {"blind": False, "deaf": True, "mute": True, "all": True, None: True}

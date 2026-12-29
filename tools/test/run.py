@@ -98,8 +98,8 @@ TESTS = [
          "bots join, watch, make random moves and play full games of every server game", timeout=600),
     Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
          "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
-    Test("senseless-levels", {"pr"}, py("server/playtest/senseless_bots.py", "--all", "--senses"),
-         "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
+    Test("senseless-machine", {"pr"}, py("server/playtest/senseless_machine_bots.py"),
+         "bots defuse Senseless machines by the blind/deaf/mute chain; each role only gets what it may perceive"),
 
     # ---- browser tests on the throwaway server ----
     Test("satisfactory-area", {"pr"}, node("tools/satisfactory/test_admin_area.js"),
@@ -127,8 +127,8 @@ TESTS = [
          "Kangaroo Court's animated How to play: captions match the lines, every scene renders, Listen/chapters/Stop", needs="server", timeout=300),
     Test("court-browsers", {"long"}, node("server/playtest/court_browsers.js", "--cases", "2"),
          "2 browsers + bots play two Kangaroo Court cases", needs="server", timeout=2400),
-    Test("senseless-browsers", {"long"}, node("server/playtest/senseless_browsers.js"),
-         "3 browsers play the whole Senseless run with voice", needs="server", timeout=3600),
+    Test("senseless-browsers", {"pr"}, node("server/playtest/senseless_machine_browsers.js", "--rounds", "3"),
+         "3 browsers (blind, deaf, mute) defuse three Senseless rounds by clicking the real controls", needs="server", timeout=600),
     *[Test(f"monkey-{g}-long", {"long"}, node("server/playtest/party_monkey.js", g, path, "90"),
            f"random clicks around {g} for 90 s", needs="server", timeout=600)
       for g, path in MONKEY_ALL],
