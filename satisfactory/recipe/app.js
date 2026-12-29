@@ -68,23 +68,24 @@
     const parts = [];
     if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => `${fmt(v)}${unit(k)} ${esc(nameOf(k))}`).join(" + ")} a minute at most</span>`);
     parts.push(`<span class="kpi"><b>${fmt(r.power)}</b> MW</span>`, `<span class="kpi"><b>${r.buildings}</b> machines</span>`);
-    parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
+    parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
     const spare = Object.entries(r.spare);
     if (spare.length) parts.push(`<span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
     el.innerHTML = parts.join("");
   }
 
+  // the flow chart is a read-only copy of the factory board (same tiles), rebuilt when the plan changes
+  let MP = null;
   function drawFlow() {
     if ($("v-flow").hidden || $("bestview").hidden) return;                 // drawn when its tab opens (it needs its real size to fit)
     const empty = $("gempty");
-    if (!result || result.status !== "optimal") { G.draw({ raw: {}, fed: {}, recipes: [], out: {}, spare: {} }, D, {}); empty.hidden = false;
-      empty.textContent = result && result.status === "empty" ? "Add an item on the left to see its factory." : "No factory for these settings."; return; }
+    if (!MP) MP = AceModeler.create($("gboard"), D, { preview: true, toast });
+    if (!result || result.status !== "optimal") { MP.loadPlan({ raw: {}, fed: {}, recipes: [], out: {}, spare: {} }, ""); empty.hidden = false;
+      empty.textContent = result && result.status === "empty" ? "Add an item on the left to see its factory." : "No factory for these settings."; drawFlow.lastKey = null; return; }
     empty.hidden = true;
-    const first = !G.model;
-    G.draw(result, D, plan.pos);
-    if (first || drawFlow.lastKey !== keyOf()) G.fit(0.55);
+    if (drawFlow.lastKey !== keyOf()) MP.loadPlan(result, "");
+    else MP.redraw();
     drawFlow.lastKey = keyOf();
-    if (picked) showPop(G.model.byKey[picked.key] || null);
   }
   // refit only when the plan's shape changes (not when a box is dragged)
   const keyOf = () => result && result.status === "optimal" ? result.recipes.map((r) => r.id).join(",") + "|" + Object.keys(result.raw).join(",") : "";
@@ -153,17 +154,17 @@
       const list = groups[b], whole = list.reduce((s, r) => s + Math.ceil(r.machines - 1e-6), 0);
       const bd = D.buildings[b] || [b, 0, []];
       for (const [it, n] of bd[2] || []) cost[it] = (cost[it] || 0) + n * whole;
-      h += `<tr class="grp"><td colspan="5">${esc(bd[0])} <span class="muted">· ${whole} to build · ${fmt(list.reduce((s, r) => s + r.power, 0))} MW</span></td></tr>`;
+      h += `<tr class="grp"><td colspan="5">${AceIcons.building(b)}${esc(bd[0])} <span class="muted">· ${whole} to build · ${fmt(list.reduce((s, r) => s + r.power, 0))} MW</span></td></tr>`;
       for (const r of list) {
         const rec = D.recipes[r.id], f = (60 / rec.t) * r.machines;
-        const io = (l) => l.map(([it, n]) => `${fmt(n * f)}${unit(it)} ${esc(nameOf(it))}`).join("<br>");
-        h += `<tr><td>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
+        const io = (l) => l.map(([it, n]) => `<span class="iorow">${AceIcons.item(it)}${fmt(n * f)}${unit(it)} ${esc(nameOf(it))}</span>`).join("");
+        h += `<tr><td><span class="iorow">${AceIcons.item(rec.p[0][0])}<span>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</span></span></td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
           <td class="n">${fmt(r.power)} MW</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
       }
     }
     h += `</tbody></table></div>`;
     const shop = Object.entries(cost).sort((a, b) => b[1] - a[1]);
-    if (shop.length) h += `<h3 class="h3">To build the machines</h3><div class="chips">${shop.map(([k, v]) => `<span class="chip2">${fmt(v)} ${esc(nameOf(k))}</span>`).join("")}</div>
+    if (shop.length) h += `<h3 class="h3">To build the machines</h3><div class="chips">${shop.map(([k, v]) => `<span class="chip2">${AceIcons.item(k)}${fmt(v)} ${esc(nameOf(k))}</span>`).join("")}</div>
       <p class="note">Machines only. Belts, pipes, foundations and power poles are on top.</p>`;
     v.innerHTML = h;
   }
@@ -174,7 +175,7 @@
   function drawResearchList() {
     const q = $("rq").value.trim().toLowerCase();
     const list = itemsWithRecipes().filter((k) => !q || nameOf(k).toLowerCase().includes(q));
-    $("ritems").innerHTML = list.map((k) => `<button class="ritem${k === rItem ? " on" : ""}" data-item="${esc(k)}">${esc(nameOf(k))}<span class="muted">${(P.made[k] || []).length}</span></button>`).join("") || `<div class="muted pad">Nothing found.</div>`;
+    $("ritems").innerHTML = list.map((k) => `<button class="ritem${k === rItem ? " on" : ""}" data-item="${esc(k)}">${AceIcons.item(k)}${esc(nameOf(k))}<span class="muted">${(P.made[k] || []).length}</span></button>`).join("") || `<div class="muted pad">Nothing found.</div>`;
   }
   function drawResearch() {
     drawResearchList();
@@ -200,7 +201,7 @@
     const list = P.research(item, planOpts({ rate, force: {}, off: new Set(settings.banned) }));
     const mine = new Set(settings.mine);
     const used = Object.keys(D.recipes).filter((id) => D.recipes[id].i.some(([it]) => it === item));
-    let h = `<section class="card wide"><div class="rhead"><h3>${esc(nameOf(item))}</h3><button class="btn sm" data-act="plan" data-item="${esc(item)}">Plan ${rate}/min of it</button></div>`;
+    let h = `<section class="card wide"><div class="rhead"><h3 class="iorow">${AceIcons.item(item)}${esc(nameOf(item))}</h3><button class="btn sm" data-act="plan" data-item="${esc(item)}">Plan ${rate}/min of it</button></div>`;
     if (D.resources[item] != null) h += `<p class="note">A raw resource: mined from nodes${list.length ? ", or converted from other resources" : ""}.</p>`;
     if (!list.length) h += `<p class="note">No machine recipe makes it.</p>`;
     else {
@@ -211,7 +212,7 @@
         const io = r.i.map(([it, n]) => `${fmt(n * f)} ${esc(nameOf(it))}`).join(" + ") + " → " + r.p.map(([it, n]) => `${fmt(n * f)} ${esc(nameOf(it))}`).join(" + ");
         const rawTxt = ok ? Object.entries(p.raw).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${fmt(v)} ${esc(nameOf(k))}`).join(", ") : "";
         const have = !r.alt || mine.has(x.id);
-        h += `<tr><td><b>${esc(r.n)}</b>${r.alt ? ' <span class="tag alt">ALT</span>' : ""}<div class="muted">${esc((D.buildings[r.b] || [r.b])[0])}</div></td><td class="io">${io}</td>
+        h += `<tr><td><b class="iorow">${AceIcons.building(r.b)}${esc(r.n)}</b>${r.alt ? ' <span class="tag alt">ALT</span>' : ""}<div class="muted">${esc((D.buildings[r.b] || [r.b])[0])}</div></td><td class="io">${io}</td>
           ${ok ? `<td class="n${x.best.score ? " best" : ""}">${fmt(p.score)}</td><td class="raw">${rawTxt}</td><td class="n${x.best.power ? " best" : ""}">${fmt(p.power)} MW</td><td class="n${x.best.buildings ? " best" : ""}">${p.buildings}</td>`
                : `<td colspan="4" class="muted">Can't be made (needs something with no allowed recipe)</td>`}
           <td>${r.alt ? `<label class="chk sm"><input type="checkbox" data-act="mine" data-id="${esc(x.id)}"${have ? " checked" : ""}> I have it</label>` : ""}</td></tr>`;
@@ -258,7 +259,7 @@
     for (const it of Object.keys(groups).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
       const ids = groups[it].filter((id) => !q || D.recipes[id].n.toLowerCase().includes(q) || nameOf(it).toLowerCase().includes(q));
       if (!ids.length) continue;
-      h += `<div class="rg"><div class="rgt">${esc(nameOf(it))}</div>${ids.map((id) => {
+      h += `<div class="rg"><div class="rgt iorow">${AceIcons.item(it)}${esc(nameOf(it))}</div>${ids.map((id) => {
         const r = D.recipes[id];
         return `<div class="rr${banned.has(id) ? " banned" : ""}"><span>${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""} <span class="muted">${esc((D.buildings[r.b] || [r.b])[0])}</span></span>
           ${r.alt ? `<label class="chk sm"><input type="checkbox" data-act="mine" data-id="${esc(id)}"${mine.has(id) ? " checked" : ""}> Have</label>` : "<span></span>"}
@@ -309,7 +310,7 @@
   }
   function drawLimits() {
     $("limits").innerHTML = Object.keys(D.resources).filter((k) => k !== "Water").sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) =>
-      `<label><span>${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${fmt(D.resources[k])}"></label>`).join("");
+      `<label><span class="iorow">${AceIcons.item(k)}${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${fmt(D.resources[k])}"></label>`).join("");
     // the goal list gets one "least of <resource>" choice per resource
     const g = $("goal");
     if (!g.querySelector("[data-res]")) {
@@ -413,7 +414,7 @@
   $("gtidy").onclick = () => { plan.pos = {}; G.tidy(); put("ace-recipe-current", plan); };
   $("gin").onclick = () => G.zoomBy(1.25);
   $("gout").onclick = () => G.zoomBy(0.8);
-  window.addEventListener("resize", () => { if (G && !$("v-flow").hidden) G.fit(0.55); });
+  window.addEventListener("resize", () => { if (MP && !$("v-flow").hidden) MP.fit(); });
 
   // on map.aceclan.lol the links stay on the server's own pages (/ and /blueprints)
   if (ON_MAP) {
@@ -427,7 +428,7 @@
     document.querySelectorAll("#modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
     $("boardview").hidden = m !== "board"; $("bestview").hidden = m !== "best";
     try { localStorage.setItem("ace-recipe-mode", m); } catch (e) {}
-    if (m === "best") solve(); else if (M) M.redraw();
+    if (m === "best") { if (plan) solve(); } else if (M) M.redraw();   // plan is null until data.json has loaded
   }
   $("modes").onclick = (ev) => { const b = ev.target.closest("button"); if (b) setMode(b.dataset.mode); };
   $("toBoard").onclick = () => {
@@ -437,8 +438,10 @@
   };
 
   // ---------------- start ----------------
-  fetch(BASE + "data.json").then((r) => r.json()).then((data) => {
-    D = data; P = AcePlan.create(D);
+  fetch(BASE + "data.json").then((r) => r.json()).then(async (data) => {
+    D = data;
+    await AceIcons.init(BASE, D);     // real icons on the owner's PC copy (else the wiki's, else our own drawings)
+    P = AcePlan.create(D);
     for (const k in D.items) byName[D.items[k][0].toLowerCase()] = k;
     $("itemlist").innerHTML = itemsWithRecipes().map((k) => `<option value="${esc(nameOf(k))}">`).join("");
     M = AceModeler.create($("board"), D, { summary: $("summary"), toast });
@@ -454,5 +457,5 @@
     let mode = "board"; try { mode = localStorage.getItem("ace-recipe-mode") || "board"; } catch (e) {}
     if (fromHash() || tab) mode = "best";
     setMode(mode);
-  }).catch(() => { $("sum").innerHTML = `<span class="bad">Couldn't load the recipe list.</span>`; });
+  }).catch((e) => { console.error(e); $("sum").innerHTML = `<span class="bad">Couldn't load the recipe list.</span>`; });
 })();

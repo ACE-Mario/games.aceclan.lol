@@ -15,7 +15,10 @@
 (function (root) {
   "use strict";
   const C = root.AceModelCalc, G = root.AceGraph;
-  const W = 250, WS = 190, HEAD = 70, ROWH = 24, FOOT = 40;   // sizes in board pixels (match modeler CSS)
+  const C2 = root.AceIcons;
+  // tile sizes in board pixels (match the .mn rules in style.css):
+  // title strip, then the body (input chips left, machine in the middle, output chips right), then the limit box
+  const W = 262, WS = 158, HEAD = 26, ROWH = 38, BODY = 92, FOOT = 38;
   const KEY = "ace-modeler";
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (v) => (v == null ? "" : v === "?" ? "?" : !isFinite(v) ? "" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100));
@@ -30,7 +33,9 @@
     const fluid = (it) => !!(data.items[it] && data.items[it][1]);
 
     // ---------------- saved state ----------------
-    const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+    // preview = a throwaway board (the Best recipes flow chart): nothing is saved and the board picker is hidden
+    const PREVIEW = !!opts.preview;
+    const saved = PREVIEW ? {} : (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
     const store = Object.assign({ boards: {}, current: "My factory", settings: {} }, saved);
     const settings = Object.assign({ calc: "full", style: "curve", snap: true, grid: 20 }, store.settings);
     let model = store.boards[store.current] || blankModel();
@@ -40,6 +45,7 @@
     const undo = [], redo = [];
     function blankModel() { return { nodes: [], edges: [], next: 1 }; }
     function persist() {
+      if (PREVIEW) return;
       model.view = view; store.boards[store.current] = model; store.settings = settings;
       try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
     }
@@ -52,9 +58,9 @@
     function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(model)); model = JSON.parse(redo.pop()); sel.clear(); recalc(); draw(); persist(); }
 
     // ---------------- page parts ----------------
-    host.classList.add("mhost");
+    host.classList.add("mhost"); if (PREVIEW) host.classList.add("preview");
     host.innerHTML = `
-      <div class="mworld"><svg class="mwires"></svg><div class="mnodes"></div></div>
+      <div class="mworld"><svg class="mwires"></svg><div class="mlabs"></div><div class="mnodes"></div></div>
       <div class="mbar glass">
         <select class="mboards" aria-label="Boards"></select>
         <button data-b="new" title="New empty board">New</button>
@@ -71,7 +77,7 @@
       <div class="mempty">Double-click the board to add a machine</div>
       <div class="mpop glass" hidden></div>`;
     const world = host.querySelector(".mworld"), svg = host.querySelector(".mwires"), layer = host.querySelector(".mnodes");
-    const pop = host.querySelector(".mpop"), note = host.querySelector(".mnote"), empty = host.querySelector(".mempty");
+    const labsEl = host.querySelector(".mlabs"), pop = host.querySelector(".mpop"), note = host.querySelector(".mnote"), empty = host.querySelector(".mempty");
     const NS = "http://www.w3.org/2000/svg";
     const applyView = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; host.style.backgroundPosition = `${view.x}px ${view.y}px`; host.style.backgroundSize = `${22 * view.k}px ${22 * view.k}px`; };
     const toWorld = (cx, cy) => { const r = host.getBoundingClientRect(); return { x: (cx - r.left - view.x) / view.k, y: (cy - r.top - view.y) / view.k }; };
@@ -81,8 +87,15 @@
     const byId = (id) => model.nodes.find((n) => n.id === id);
     const ports = (n) => C.ports(n, data);
     const width = (n) => (n.type === "recipe" ? W : WS);
-    const height = (n) => { const p = ports(n); return HEAD + ROWH * Math.max(1, p.ins.length, p.outs.length) + FOOT; };
-    const portXY = (n, side, k) => ({ x: n.x + (side === "in" ? 0 : width(n)), y: n.y + HEAD + ROWH * k + ROWH / 2 });
+    const bodyH = (n) => { const p = ports(n); return Math.max(BODY, 8 + ROWH * Math.max(p.ins.length, p.outs.length)); };
+    const height = (n) => HEAD + bodyH(n) + FOOT;
+    // a port's chips are centred on their side of the body, so a lone port sits in the middle like in the game tools
+    const portTop = (n, side, k) => { const cnt = ports(n)[side === "in" ? "ins" : "outs"].length; return HEAD + (bodyH(n) - ROWH * cnt) / 2 + ROWH * k; };
+    const portXY = (n, side, k) => ({ x: n.x + (side === "in" ? 0 : width(n)), y: n.y + portTop(n, side, k) + ROWH / 2 });
+    // the building drawn in the middle of a tile
+    const tileBuilding = (n) => n.type === "recipe" ? (data.recipes[n.recipe] || {}).b
+      : n.type === "miner" ? (n.item === "Water" ? "WaterPump" : n.item === "LiquidOil" ? "OilPump" : n.item && isRes(n.item) ? "Miner" : "Input")
+      : n.type === "sink" ? "Sink" : n.type === "prio" ? "Prio" : "Splitter";
 
     // ---------------- calculating ----------------
     function recalc() {
@@ -98,32 +111,34 @@
     // ---------------- drawing ----------------
     function nodeHtml(n) {
       const p = ports(n), v = result.values[n.id], c = (n.clock || 100) / 100;
-      let title, sub, big, exact = "";
+      let title, big, unit = "", exact = "";
       if (n.type === "recipe") {
         const r = data.recipes[n.recipe] || { n: "?", b: "" }, b = data.buildings[r.b] || [r.b];
-        title = esc(r.n) + (r.alt ? ' <span class="tag alt">ALT</span>' : "");
-        sub = esc(b[0]) + (n.clock && n.clock !== 100 ? ` · ${fmt(n.clock)}%` : "");
+        title = esc(r.n) + (r.alt ? ' <span class="tag alt">ALT</span>' : "") + (n.clock && n.clock !== 100 ? ` <span class="mclk">${fmt(n.clock)}%</span>` : "");
         const machines = typeof v === "number" ? v / c : v;
-        big = machines == null ? "" : machines === "?" ? "?" : `${fmt(machines)} <small>× ${esc(b[0])}</small>`;
-        if (typeof machines === "number") exact = C.fraction(machines) + " machines";
+        big = machines == null ? "" : machines === "?" ? "?" : fmt(machines);
+        unit = "× " + esc(b[0]);
+        if (typeof machines === "number") exact = C.fraction(machines) + " × " + b[0];
       } else {
-        title = esc(n.type === "miner" ? (n.item && isRes(n.item) ? "Miner" : "Input") : NAMES[n.type]);
-        sub = esc(itemName(n.item));
-        big = v == null ? "" : v === "?" ? "?" : `${fmt(v)}<small>${n.item && fluid(n.item) ? " m³" : ""}/min</small>`;
+        title = esc(n.type === "miner" ? (n.item && isRes(n.item) ? "Miner" : "Input") : NAMES[n.type]) + (n.item ? ` <span class="msub">${esc(itemName(n.item))}</span>` : "");
+        big = v == null ? "" : v === "?" ? "?" : fmt(v);
+        unit = (n.item && fluid(n.item) ? "m³" : "") + "/min";
         if (typeof v === "number") exact = C.fraction(v) + " a minute";
       }
-      const row = (q, k, side) => {
+      // one port = an item chip on the tile's edge with what flows through it beside it; drag it to make a belt
+      const chip = (q, k, side) => {
         const rate = typeof v === "number" ? v * q.k : null;
-        return `<div class="mp ${side}" data-side="${side}" data-k="${k}" style="top:${HEAD + ROWH * k}px" title="${esc(itemName(q.item))}${rate != null ? " · " + C.fraction(rate) + "/min" : ""}">
-          <i class="dot" style="--c:${q.item ? `hsl(${hue(q.item)} 70% 62%)` : "var(--muted)"}"></i><span>${esc(itemName(q.item))}</span><em>${rate != null ? fmt(rate) : v === "?" ? "?" : ""}</em></div>`;
+        return `<div class="mp ${side}" data-side="${side}" data-k="${k}" style="top:${portTop(n, side, k)}px" title="${esc(itemName(q.item))}${rate != null ? " · " + C.fraction(rate) + "/min" : ""} (drag to make a belt)">
+          <span class="chip" style="--c:${q.item ? `hsl(${hue(q.item)} 60% 55%)` : "var(--muted)"}">${C2.item(q.item)}</span><em>${rate != null ? fmt(rate) : v === "?" ? "?" : ""}</em></div>`;
       };
       const lim = n.limit || "";
       const bad = lim && isNaN(C.parseAmount(lim));
-      return `<div class="mn ${n.type}${sel.has(n.id) ? " sel" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px">
-        <div class="mh"><b>${title}</b><span>${sub}</span></div>
-        <div class="mv" title="${esc(exact)}">${big || '<span class="muted">–</span>'}</div>
-        ${p.ins.map((q, k) => row(q, k, "in")).join("")}${p.outs.map((q, k) => row(q, k, "out")).join("")}
-        <div class="ml"><input class="${bad ? "bad" : ""}" value="${esc(lim)}" placeholder="${settings.calc === "manual" ? "target" : "limit"}${n.type === "recipe" ? " (machines)" : " (per min)"}" aria-label="Limit"></div>
+      return `<div class="mn ${n.type}${sel.has(n.id) ? " sel" : ""}${v == null && settings.calc !== "none" ? " blank" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${width(n)}px;height:${height(n)}px">
+        <div class="mh" title="${esc(n.type === "recipe" ? (data.recipes[n.recipe] || {}).n || "" : itemName(n.item))}">${title}</div>
+        <div class="mc" style="top:${HEAD}px;height:${bodyH(n)}px"><span class="mbld">${C2.building(tileBuilding(n))}</span>
+          <div class="mv" title="${esc(exact)}">${big !== "" ? `<b>${big}</b><small>${unit}</small>` : '<span class="mdash" title="Nothing limits this yet">–</span>'}</div></div>
+        ${p.ins.map((q, k) => chip(q, k, "in")).join("")}${p.outs.map((q, k) => chip(q, k, "out")).join("")}
+        <div class="ml"><input class="${bad ? "bad" : ""}" value="${esc(lim)}" placeholder="${settings.calc === "manual" ? "target" : "limit"}${n.type === "recipe" ? " machines" : " /min"}" aria-label="Limit"></div>
       </div>`;
     }
     function wirePath(a, b, via) {
@@ -134,20 +149,21 @@
       return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`;
     }
     function drawWires() {
-      let h = "";
+      let h = "", labs = "";
       for (const e of model.edges) {
         const a = byId(e.from), b = byId(e.to); if (!a || !b) continue;
         const pa = portXY(a, "out", e.fp), pb = portXY(b, "in", e.tp);
         const item = (ports(a).outs[e.fp] || {}).item || (ports(b).ins[e.tp] || {}).item;
-        const f = result.flows[e.id], col = item ? `hsl(${hue(item)} 70% 62%)` : "#999";
+        const f = result.flows[e.id], col = item ? `hsl(${hue(item)} 60% 58%)` : "#999";
         const mid = e.via || { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
-        const label = f == null ? (settings.calc === "none" ? itemName(item) : "–") : `${fmt(f)}${item && fluid(item) ? " m³" : ""}/min`;
-        const tw = label.length * 6.4 + 14;
-        h += `<path class="mw${item && fluid(item) ? " fluid" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>
-          <g class="mlab" data-e="${esc(e.id)}" transform="translate(${mid.x},${mid.y})"><title>${esc(itemName(item))}${typeof f === "number" ? " · " + C.fraction(f) + "/min · " + G.carrier(f, item && fluid(item)) : ""}</title>
-          <rect x="${-tw / 2}" y="-10" width="${tw}" height="20" rx="7"/><text text-anchor="middle" y="4">${esc(label)}</text></g>`;
+        const label = f == null ? (settings.calc === "none" ? "" : "–") : fmt(f);
+        const tip = `${itemName(item)}${typeof f === "number" ? " · " + C.fraction(f) + "/min · " + G.carrier(f, item && fluid(item)) : ""}`;
+        h += `<path class="mw${item && fluid(item) ? " fluid" : ""}" d="${wirePath(pa, pb, e.via)}" stroke="${col}"/>`;
+        // the belt's label: what it carries and how much; drag it to bend the belt, right-click to remove the belt
+        labs += `<div class="mlab" data-e="${esc(e.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${esc(tip)}">${C2.item(item)}<b>${esc(label)}</b></div>`;
       }
       svg.innerHTML = h + '<path class="mw temp" d="" hidden/>';
+      labsEl.innerHTML = labs;
     }
     function draw() {
       layer.innerHTML = model.nodes.map(nodeHtml).join("");
@@ -170,7 +186,7 @@
         if (typeof v !== "number") { if (v == null && settings.calc !== "none") blanks++; continue; }
         if (n.type === "recipe") {
           const r = data.recipes[n.recipe], b = data.buildings[r.b] || [r.b, 0], c = (n.clock || 100) / 100, count = v / c;
-          const m = (mach[b[0]] = mach[b[0]] || { exact: 0, built: 0 }); m.exact += count; m.built += Math.ceil(count - 1e-6);
+          const m = (mach[b[0]] = mach[b[0]] || { exact: 0, built: 0, key: r.b }); m.exact += count; m.built += Math.ceil(count - 1e-6);
           // power grows faster than clock speed in the game (exponent 1.321929)
           power += count * (r.mw != null ? r.mw : b[1]) * Math.pow(c, 1.321929);
           if (r.alt) alts.add(r.n);
@@ -182,10 +198,10 @@
           const r = v * q.k; if (r > 1e-6) outputs[q.item] = (outputs[q.item] || 0) + r;
         });
       }
-      const list = (o, unit) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="srow"><span>${esc(itemName(k))}</span><b title="${esc(C.fraction(v))}">${fmt(v)}${fluid(k) ? " m³" : ""}${unit}</b></div>`).join("") || '<div class="muted">None</div>';
+      const list = (o, unit) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="srow"><span>${C2.item(k)}${esc(itemName(k))}</span><b title="${esc(C.fraction(v))}">${fmt(v)}${fluid(k) ? " m³" : ""}${unit}</b></div>`).join("") || '<div class="muted">None</div>';
       el.innerHTML = `<h3>Summary</h3>
-        <div class="skpi"><b>${fmt(power)}</b> MW</div>
-        <h4>Machines</h4>${Object.entries(mach).map(([k, m]) => `<div class="srow"><span>${esc(k)}</span><b title="${esc(C.fraction(m.exact))} exactly">${m.built} <small>(${fmt(m.exact)})</small></b></div>`).join("") || '<div class="muted">None</div>'}
+        <div class="skpis"><div class="skpi"><b>${fmt(power)}</b><span>MW</span></div><div class="skpi"><b>${Object.values(mach).reduce((a, m) => a + m.built, 0)}</b><span>machines</span></div></div>
+        <h4>Machines</h4>${Object.entries(mach).map(([k, m]) => `<div class="srow"><span>${C2.building(m.key)}${esc(k)}</span><b title="${esc(C.fraction(m.exact))} exactly">${m.built} <small>(${fmt(m.exact)})</small></b></div>`).join("") || '<div class="muted">None</div>'}
         <h4>Coming in</h4>${list(inputs, "/min")}
         <h4>Going out</h4>${list(outputs, "/min")}
         ${alts.size ? `<h4>Alternate recipes</h4>${[...alts].map((a) => `<div class="srow"><span>${esc(a)}</span></div>`).join("")}` : ""}
@@ -225,14 +241,15 @@
       if (!wire || wire.from) spec.push(["sink", "AWESOME Sink", "eats anything"]);
       spec.push(["split", "Splitter / Merger", "share one item"], ["prio", "Priority Splitter / Merger", "top side first"]);
       pop.innerHTML = `<input class="mq" placeholder="Search recipes${want ? " with " + esc(itemName(want)) : ""}" aria-label="Search recipes">
-        <div class="mch"><div class="mspec">${spec.map(([t, a, b]) => `<button data-t="${t}"><b>${a}</b><span>${esc(b)}</span></button>`).join("")}</div>
+        <div class="mch"><div class="mspec">${spec.map(([t, a, b]) => `<button data-t="${t}" class="row">${C2.building(t === "miner" ? "Miner" : t === "sink" ? "Sink" : t === "prio" ? "Prio" : "Splitter")}<div><b>${a}</b><span>${esc(b)}</span></div></button>`).join("")}</div>
         <div class="mrec"></div></div>`;
       const list = pop.querySelector(".mrec"), q = pop.querySelector(".mq");
       const show = () => {
         const s = q.value.trim().toLowerCase();
         const hit = ids.filter((id) => { const r = data.recipes[id]; return !s || r.n.toLowerCase().includes(s) || r.p.some(([it]) => itemName(it).toLowerCase().includes(s)) || (data.buildings[r.b] || [""])[0].toLowerCase().includes(s); });
         list.innerHTML = hit.slice(0, 120).map((id) => { const r = data.recipes[id];
-          return `<button data-r="${esc(id)}"><b>${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""}</b><span>${esc((data.buildings[r.b] || [r.b])[0])} · ${r.i.map(([it]) => esc(itemName(it))).join(" + ") || "nothing"} → ${r.p.map(([it]) => esc(itemName(it))).join(" + ")}</span></button>`; }).join("") || '<div class="muted pad">No recipe matches.</div>';
+          return `<button data-r="${esc(id)}" class="row" title="${esc((data.buildings[r.b] || [r.b])[0])} · ${esc(r.i.map(([it]) => itemName(it)).join(" + ") || "nothing")} → ${esc(r.p.map(([it]) => itemName(it)).join(" + "))}">${C2.item(r.p[0][0])}<div><b>${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""}</b>
+            <span class="flow">${C2.building(r.b)}<i>${r.i.map(([it, k]) => C2.item(it)).join("") || "–"}</i>→<i>${r.p.map(([it]) => C2.item(it)).join("")}</i></span></div></button>`; }).join("") || '<div class="muted pad">No recipe matches.</div>';
       };
       show(); q.oninput = show;
       placePop(cx, cy);
@@ -262,7 +279,7 @@
       const list = pop.querySelector(".mrec"), q = pop.querySelector(".mq");
       const show = () => { const s = q.value.trim().toLowerCase();
         list.innerHTML = [...res, ...other].filter((k) => !s || itemName(k).toLowerCase().includes(s)).slice(0, 100)
-          .map((k) => `<button data-i="${esc(k)}"><b>${esc(itemName(k))}</b><span>${isRes(k) ? "raw resource" : "made elsewhere"}</span></button>`).join(""); };
+          .map((k) => `<button data-i="${esc(k)}" class="row">${C2.item(k)}<div><b>${esc(itemName(k))}</b><span>${isRes(k) ? "raw resource" : "made elsewhere"}</span></div></button>`).join(""); };
       show(); q.oninput = show; setTimeout(() => q.focus(), 0);
       pop.onclick = (ev) => { const b = ev.target.closest("button[data-i]"); if (!b) return;
         change(() => { const n = addNode({ type: "miner", item: b.dataset.i }, at.x, at.y); sel.clear(); sel.add(n.id); }); closePop(); };
@@ -273,7 +290,7 @@
       if (n.type === "recipe") {
         const main = data.recipes[n.recipe].p[0][0];
         const others = Object.keys(data.recipes).filter((id) => id !== n.recipe && data.recipes[id].p.some(([it]) => it === main));
-        if (others.length) h += `<div class="mml">Other ways to make ${esc(itemName(main))}</div>` + others.map((id) => `<button data-swap="${esc(id)}">${esc(data.recipes[id].n)}${data.recipes[id].alt ? ' <span class="tag alt">ALT</span>' : ""}<span class="muted"> · ${esc((data.buildings[data.recipes[id].b] || [""])[0])}</span></button>`).join("");
+        if (others.length) h += `<div class="mml">Other ways to make ${esc(itemName(main))}</div>` + others.map((id) => `<button data-swap="${esc(id)}" class="row">${C2.building(data.recipes[id].b)}<span>${esc(data.recipes[id].n)}${data.recipes[id].alt ? ' <span class="tag alt">ALT</span>' : ""}<span class="muted"> · ${esc((data.buildings[data.recipes[id].b] || [""])[0])}</span></span></button>`).join("");
         h += `<label class="mml">Clock speed % <input type="number" class="mclock" min="1" max="250" step="any" value="${n.clock || 100}"></label>`;
       } else if (n.item) h += `<button data-any>Take any item again</button>`;
       h += `<button data-dup>Duplicate</button><button data-cut>Remove its belts</button><button data-del class="danger">Delete</button></div>`;
@@ -532,6 +549,14 @@
         nb.nodes.push(n); ids[g.key] = n.id;
       }
       for (const e of m.edges) if (ids[e.from.key] && ids[e.to.key]) nb.edges.push({ id: "e" + nb.next++, from: ids[e.from.key], fp: e.fi, to: ids[e.to.key], tp: e.ti });
+      // keep the chart's left-to-right columns, but stack each column again with this board's tile sizes
+      const cols = {};
+      nb.nodes.forEach((n) => (cols[n.x] = cols[n.x] || []).push(n));
+      Object.keys(cols).map(Number).sort((a, b) => a - b).forEach((x, ci) => {
+        let y = 0;
+        cols[x].sort((a, b) => a.y - b.y).forEach((n) => { n.x = ci * (W + 150); n.y = y; y += height(n) + 44; });
+      });
+      if (PREVIEW) { model = nb; undo.length = 0; redo.length = 0; sel.clear(); recalc(); draw(); setTimeout(fit, 0); return name; }
       let nm = name || "Plan"; let i = 2; while (store.boards[nm]) nm = (name || "Plan") + " " + i++;
       persist(); store.boards[nm] = nb; switchBoard(nm); setTimeout(fit, 0);
       return nm;

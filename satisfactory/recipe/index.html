@@ -94,15 +94,16 @@
       <button data-tab="recipes">My recipes</button>
     </nav>
     <section class="view" id="v-flow">
-      <div class="graphhost" id="graph"></div>
-      <div class="gbar glass">
+      <div class="board gprev" id="gboard"></div>
+      <div class="graphhost" id="graph" hidden></div>
+      <div class="gbar glass" hidden>
         <button id="gfit" class="seg" title="Fit to screen">Fit</button>
         <button id="gtidy" class="seg" title="Put every box back in neat columns">Tidy</button>
         <button id="gin" class="seg" title="Zoom in">+</button>
         <button id="gout" class="seg" title="Zoom out">−</button>
       </div>
       <div class="pop glass" id="pop" hidden></div>
-      <div class="hint">Drag boxes · drag the board to move · scroll to zoom · click a recipe for other ways to make it</div>
+      <div class="hint">The same tiles as the factory board. Changes here are only a preview: use "Put this plan on the board" to keep and edit it.</div>
       <div class="empty big" id="gempty" hidden></div>
     </section>
     <section class="view" id="v-build" hidden></section>
@@ -126,6 +127,7 @@
 <script src="lp.js"></script>
 <script src="planner.js"></script>
 <script src="graph.js"></script>
+<script src="icons.js"></script>
 <script src="modelcalc.js"></script>
 <script src="modeler.js"></script>
 <script src="app.js"></script>
