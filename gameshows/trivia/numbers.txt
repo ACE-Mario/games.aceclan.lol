@@ -133,3 +133,21 @@ How many hearts does a Minecraft player have at full health? | 10 | hearts
 How many Infinity Stones are there in the Marvel films? | 6 | stones
 How many seasons did the TV show Friends run for? | 10 | seasons
 How many dalmatians are in the title of the Disney film? | 101 | dalmatians
+# Dec 29 additions (games the clan plays, Australia, science)
+How many items fit in one Minecraft inventory stack, for most blocks? | 64 | items
+How many ender pearls fit in one stack? | 16 | pearls
+How many real-world minutes long is one full Minecraft day? | 20 | minutes
+How many bookshelves do you need around an enchanting table for level 30 enchantments? | 15 | bookshelves
+How many blocks tall is the Minecraft Overworld since the Caves & Cliffs update (1.18)? | 384 | blocks
+What is the fewest obsidian blocks you need for a Nether portal frame (corners left out)? | 10 | blocks
+In what year did Hypixel open? | 2013
+In what year did VALORANT come out? | 2020
+In what year did the first season of Arcane come out? | 2021
+How many lanes are on Summoner's Rift? | 3 | lanes
+How many players are on one League of Legends team? | 5 | players
+How long is the Murray River, roughly, in kilometres? | 2508 | km
+How tall is Uluru above the plain around it, roughly, in metres? | 348 | metres
+How fast does light travel, in kilometres per second (roughly)? | 299792 | km/s
+How many Pokémon were in the very first games (Red and Green)? | 151 | Pokémon
+In what year was Pluto reclassified as a dwarf planet? | 2006
+In what year did Sydney host the Summer Olympics? | 2000

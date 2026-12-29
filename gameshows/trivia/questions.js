@@ -385,6 +385,189 @@ window.TRIVIA_PACKS = {
     Who was the first person to reach the South Pole? | Roald Amundsen | Robert Falcon Scott | Ernest Shackleton | Douglas Mawson
     Who was the first person in space? | Yuri Gagarin | Neil Armstrong | Alan Shepard | John Glenn
   ` },
+  league: { name: "League & VALORANT", questions: `
+    In League of Legends, what is announced when the whole enemy team is dead at once? | Ace | Pentakill | Rampage | Legendary
+    What is it called when one player kills all five enemies in quick succession? | Pentakill | Ace | Quadra kill | Wipe
+    What is the big structure each team must destroy to win a game of League? | Nexus | Inhibitor | Core | Ancient
+    On which map is ARAM played? | Howling Abyss | Twisted Treeline | Crystal Scar | Summoner's Rift
+    Which summoner spell blinks you a short distance? | Flash | Ghost | Teleport | Cleanse
+    Which summoner spell does a jungler almost always take? | Smite | Ignite | Exhaust | Barrier
+    Which item brings you back to life after you die? | Guardian Angel | Zhonya's Hourglass | Spirit Visage | Warmog's Armor
+    Which item puts you in golden stasis, untargetable for a moment? | Zhonya's Hourglass | Guardian Angel | Banshee's Veil | Quicksilver Sash
+    Which champion is known as the Nine-Tailed Fox? | Ahri | Kitsune | Kindred | Neeko
+    Which champion is known as the Unforgiven? | Yasuo | Yone | Riven | Irelia
+    Which champion is known as the Darkin Blade? | Aatrox | Kayn | Varus | Naafiri
+    Which champion is known as the Might of Demacia? | Garen | Jarvan IV | Galio | Lucian
+    Which champion is Lux's older brother? | Garen | Jarvan IV | Xin Zhao | Lucian
+    Which champion is known as the Lady of Clockwork? | Orianna | Camille | Zeri | Seraphine
+    Which champion is known as the Chronokeeper? | Zilean | Ekko | Bard | Ryze
+    Which champion is known as the Fire below the Mountain? | Ornn | Volibear | Braum | Sion
+    Which champion is known as the Chain Warden? | Thresh | Mordekaiser | Hecarim | Yorick
+    Which champion is known as the Great Steam Golem? | Blitzcrank | Rumble | Galio | Urgot
+    What is the name of Annie's teddy bear? | Tibbers | Willump | Bear | Snuggles
+    What is the name of Nunu's yeti friend? | Willump | Tibbers | Braum | Poro
+    Which champion is Draven's brother? | Darius | Swain | Talon | Sion
+    Which champion is Xayah's partner? | Rakan | Kayn | Ezreal | Sett
+    Which champion is really two spirits, Lamb and Wolf? | Kindred | Nidalee | Warwick | Rengar
+    Which champion is known as the River King? | Tahm Kench | Fizz | Nautilus | Ivern
+    Which champion is known as the Mad Chemist? | Singed | Viktor | Twitch | Heimerdinger
+    Which champion is known as the Prodigal Explorer? | Ezreal | Taliyah | Sivir | Lucian
+    Which champion is known as the Boy Who Shattered Time? | Ekko | Zilean | Kled | Zeri
+    Which champion is known as the Ruined King? | Viego | Mordekaiser | Kalista | Hecarim
+    Which champion is obsessed with the number four? | Jhin | Jinx | Twisted Fate | Caitlyn
+    Which champion is known as the Saltwater Scourge? | Gangplank | Miss Fortune | Graves | Pyke
+    Gangplank and Miss Fortune come from which port city? | Bilgewater | Piltover | Zaun | Ionia
+    Which League region bans magic and hunts mages? | Demacia | Noxus | Ionia | Freljord
+    Kai'Sa is known as the Daughter of what? | The Void | The Stars | The Sun | The Shadow Isles
+    Which four champions make up the pop group K/DA? | Ahri, Akali, Evelynn, Kai'Sa | Ahri, Lux, Jinx, Seraphine | Akali, Qiyana, Sona, Kai'Sa | Evelynn, Miss Fortune, Ahri, Sona
+    In Arcane, which champion is Jinx's older sister? | Vi | Caitlyn | Sevika | Mel
+    In Arcane, which city lies beneath Piltover? | Zaun | Noxus | Bilgewater | Ixtal
+    On which streaming service is Arcane shown? | Netflix | Disney+ | Prime Video | Max
+    Which team does the legendary mid laner Faker play for? | T1 | Gen.G | DRX | Hanwha Life Esports
+    What does MSI stand for in League esports? | Mid-Season Invitational | Main Stage International | Masters Series Invitational | Mid-Split Invitational
+    In VALORANT, which side plants the Spike? | Attackers | Defenders | Both | Neither
+    Which VALORANT weapon is the big, expensive sniper rifle? | Operator | Marshal | Guardian | Sheriff
+    Which VALORANT map has one-way teleporters? | Bind | Haven | Split | Ascent
+    Which VALORANT map has three bomb sites? | Haven | Bind | Split | Icebox
+    Which VALORANT agent dashes with the wind and is from South Korea? | Jett | Neon | Yoru | Raze
+    Which German VALORANT agent builds turrets and gadgets? | Killjoy | Cypher | Deadlock | Chamber
+    Which VALORANT agent heals or slips away by eating the souls of enemies she kills? | Reyna | Fade | Clove | Viper
+    Which VALORANT agent spies with tripwires and a camera and comes from Morocco? | Cypher | Chamber | Killjoy | Sova
+    Which VALORANT agent scouts with a recon bolt from his bow? | Sova | Fade | Skye | Gekko
+  ` },
+  minecraft: { name: "Minecraft", questions: `
+    Who first created Minecraft? | Markus "Notch" Persson | Jens Bergensten | Gabe Newell | Hideo Kojima
+    Which company makes Minecraft? | Mojang | Valve | Epic Games | Ubisoft
+    Which company bought Mojang in 2014? | Microsoft | Sony | Google | Amazon
+    Which block do you need to build a Nether portal frame? | Obsidian | Netherrack | Crying obsidian | Blackstone
+    What is the weakest pickaxe that can mine obsidian? | Diamond | Iron | Gold | Stone
+    Netherite comes from which block found in the Nether? | Ancient Debris | Nether Quartz Ore | Magma Block | Gilded Blackstone
+    Which mob picks up blocks and hates water? | Enderman | Creeper | Phantom | Ghast
+    What do villagers use as money when trading? | Emeralds | Diamonds | Gold ingots | Iron ingots
+    Which mob guards villages? | Iron Golem | Snow Golem | Vindicator | Allay
+    Which floating Nether mob shoots fireballs and cries? | Ghast | Blaze | Wither | Phantom
+    Which mob drops the rods you need for brewing stands? | Blaze | Ghast | Wither Skeleton | Magma Cube
+    Where are blazes found? | Nether fortresses | Bastion remnants | Strongholds | End cities
+    Which three skulls do you need to summon the Wither? | Wither skeleton skulls | Skeleton skulls | Creeper heads | Zombie heads
+    Which blind mob in the Deep Dark tracks you by vibrations and sound? | The Warden | The Wither | The Evoker | The Ravager
+    Where do you find Elytra? | End ships | Ancient cities | Ocean monuments | Woodland mansions
+    Which mob drops the Totem of Undying? | Evoker | Vindicator | Witch | Pillager
+    In which cave biome do axolotls spawn? | Lush caves | Dripstone caves | Deep Dark | Mushroom fields
+    What red dust is used to make Minecraft circuits? | Redstone | Glowstone | Gunpowder | Blaze powder
+    What are the names of Minecraft's two default player skins? | Steve and Alex | Steve and Ann | Alex and Herobrine | Notch and Jeb
+    Which dimension is the Ender Dragon's home? | The End | The Nether | The Overworld | The Deep Dark
+    How do you find a stronghold? | Throw Eyes of Ender | Follow a compass | Dig straight down | Ask a cartographer
+    Which mob came from a mistake while making the pig's model? | Creeper | Slime | Zombie Pigman | Silverfish
+    What do you need to make a cake? | Milk, sugar, egg and wheat | Milk, cocoa and wheat | Sugar, egg and apples | Wheat, honey and milk
+    Which tool do you use to collect wool without killing a sheep? | Shears | Axe | Hoe | Bucket
+    Which Minecraft server is home to SkyBlock and Bed Wars? | Hypixel | Mineplex | 2b2t | Cubecraft
+    In Bed Wars, what happens when your bed is broken? | You can't respawn | You lose your items | Your team loses at once | Your island falls
+    What heals the Ender Dragon during the fight? | End Crystals | Obsidian pillars | Chorus fruit | Endermen
+    In Hypixel SkyBlock, where does every player start? | Their private island | The Hub | The Barn | The Park
+    In Hypixel SkyBlock, which winter island hosts the Season of Jerry? | Jerry's Workshop | Glacite Tunnels | Frosty Peaks | The Winter Hub
+  ` },
+  oz: { name: "Australia", questions: `
+    Adelaide is the capital of which state? | South Australia | Victoria | Western Australia | Tasmania
+    Hobart is the capital of which state? | Tasmania | Victoria | Queensland | South Australia
+    Darwin is the capital of which territory? | Northern Territory | Australian Capital Territory | Western Australia | Queensland
+    Which is Australia's largest state by area? | Western Australia | Queensland | New South Wales | South Australia
+    Which is Australia's smallest state? | Tasmania | Victoria | South Australia | New South Wales
+    Which is Australia's longest river? | Murray River | Darling River | Murrumbidgee River | Lachlan River
+    In which state does the Murray River reach the sea? | South Australia | Victoria | New South Wales | Queensland
+    Uluru is in which state or territory? | Northern Territory | South Australia | Western Australia | Queensland
+    What is Australia's national flower? | Golden wattle | Waratah | Kangaroo paw | Sturt's desert pea
+    Which two animals hold up Australia's coat of arms? | Kangaroo and emu | Koala and kangaroo | Emu and kookaburra | Platypus and wombat
+    Which Australian bird is famous for its laughing call? | Kookaburra | Galah | Magpie | Lyrebird
+    Which egg-laying mammal has a duck-like bill? | Platypus | Echidna | Wombat | Numbat
+    What do koalas eat? | Eucalyptus leaves | Bamboo | Wattle seeds | Grass
+    Which animals are on the Australian one dollar coin? | Kangaroos | Emus | Platypuses | Koalas
+    On what date is Australia Day? | 26 January | 25 April | 1 January | 26 December
+    On what date is Anzac Day? | 25 April | 11 November | 26 January | 1 July
+    The Melbourne Cup is run on which day? | The first Tuesday in November | The last Saturday in September | Boxing Day | The first Monday in March
+    Which hardware store is famous for its weekend sausage sizzles? | Bunnings | Mitre 10 | Kmart | Harvey Norman
+    Vegemite is made mostly from what? | Brewer's yeast extract | Malt and molasses | Beef stock | Soy sauce
+    What are the sprinkles on fairy bread called? | Hundreds and thousands | Freckles | Sprinkles | Jimmies
+    Which company makes Tim Tams? | Arnott's | Cadbury | Haigh's | Darrell Lea
+    Which chocolate maker started in Adelaide in 1915? | Haigh's | Cadbury | Darrell Lea | Arnott's
+    Farmers Union Iced Coffee is a cult favourite in which state? | South Australia | Queensland | Victoria | Tasmania
+    Which stadium hosts the AFL Grand Final? | The MCG | Adelaide Oval | The Gabba | Optus Stadium
+    Besides the Crows, which AFL club is from Adelaide? | Port Adelaide | Fremantle | Geelong | West Coast
+    Which country does Australia play for the Ashes? | England | New Zealand | India | South Africa
+    Who designed the Sydney Opera House? | Jørn Utzon | Frank Gehry | Walter Burley Griffin | Harry Seidler
+    Who was known as the Crocodile Hunter? | Steve Irwin | Paul Hogan | Bindi Irwin | Malcolm Douglas
+    Which Australian band sang Highway to Hell? | AC/DC | INXS | Midnight Oil | Cold Chisel
+    Which Australian TV show stars a family of Blue Heeler dogs? | Bluey | Hi-5 | The Wiggles | Play School
+    In which city is Bluey's family home? | Brisbane | Sydney | Adelaide | Melbourne
+    What is the Australian slang word for flip-flops? | Thongs | Jandals | Slippers | Pluggers
+    What is a "servo"? | A petrol station | A waiter | A bottle shop | A barbecue
+    What is a "bottle-o"? | A bottle shop | A recycling depot | A milk bar | A pub
+    In Aussie slang, what is "arvo"? | The afternoon | A barbecue | A friend | A holiday
+    Which city hosted the 2000 Summer Olympics? | Sydney | Melbourne | Brisbane | Perth
+    Which Australian city will host the 2032 Summer Olympics? | Brisbane | Sydney | Melbourne | Adelaide
+  ` },
+  science: { name: "Science & nature", questions: `
+    Which star is closest to Earth? | The Sun | Proxima Centauri | Sirius | Polaris
+    Which is the largest desert on Earth? | Antarctica | Sahara | Gobi | Arabian
+    Which part of a cell is called its powerhouse? | Mitochondria | Nucleus | Ribosome | Cell wall
+    What does DNA stand for? | Deoxyribonucleic acid | Dinitrogen acid | Dual nucleic atom | Deoxyribose nitrate acid
+    Which is the only mammal that can truly fly? | Bat | Flying squirrel | Sugar glider | Flying fish
+    Which gas makes up most of the air we breathe? | Nitrogen | Oxygen | Carbon dioxide | Argon
+    What is the pH of pure water? | 7 | 0 | 5 | 10
+    Who worked out the laws of motion and gravity in the 1680s? | Isaac Newton | Galileo Galilei | Albert Einstein | Johannes Kepler
+    Who came up with the theory of evolution by natural selection? | Charles Darwin | Gregor Mendel | Louis Pasteur | Alfred Nobel
+    Who was the first person to win two Nobel Prizes? | Marie Curie | Albert Einstein | Linus Pauling | Niels Bohr
+    What is the chemical name for table salt? | Sodium chloride | Potassium chloride | Calcium carbonate | Sodium bicarbonate
+    What is the chemical symbol for potassium? | K | P | Po | Pt
+    What are diamonds made of? | Carbon | Silicon | Quartz | Calcium
+    In 2006, Pluto was reclassified as what? | A dwarf planet | A comet | A moon | An asteroid
+    What are the names of Mars's two moons? | Phobos and Deimos | Io and Europa | Titan and Rhea | Castor and Pollux
+    Which planet has the Great Red Spot, a giant storm? | Jupiter | Saturn | Mars | Neptune
+    Why can't sound travel through space? | There's no air to carry it | It's too cold | It's too dark | Gravity stops it
+    What is a shark's skeleton made of? | Cartilage | Bone | Keratin | Chitin
+    Which green pigment lets plants make food from sunlight? | Chlorophyll | Melanin | Carotene | Haemoglobin
+    What do bees make honey from? | Nectar | Pollen | Sap | Water
+    Botanically, which of these is a fruit? | Tomato | Carrot | Potato | Onion
+    What is the hardest substance in the human body? | Tooth enamel | Bone | Fingernail | Skull
+    What colour is an octopus's blood? | Blue | Red | Green | Clear
+    What is the closest planet to Earth on average? | Mercury | Venus | Mars | The Moon
+    Which scale measures how hard minerals are? | Mohs scale | Richter scale | Kelvin scale | Beaufort scale
+    What is the coldest possible temperature called? | Absolute zero | Freezing point | Dew point | Triple point
+    Which organ makes insulin? | Pancreas | Liver | Kidney | Stomach
+  ` },
+  screen: { name: "Film, TV & music", questions: `
+    Who directed Jaws and Jurassic Park? | Steven Spielberg | George Lucas | James Cameron | Ridley Scott
+    Who directed Titanic and Avatar? | James Cameron | Steven Spielberg | Peter Jackson | Christopher Nolan
+    Which studio made Toy Story, the first fully computer-animated feature film? | Pixar | DreamWorks | Disney Animation | Illumination
+    In The Lion King, what is the name of Simba's father? | Mufasa | Scar | Rafiki | Zazu
+    In Frozen, what is the name of the snowman? | Olaf | Sven | Kristoff | Hans
+    In Star Wars, who is revealed to be Luke Skywalker's father? | Darth Vader | Obi-Wan Kenobi | Emperor Palpatine | Han Solo
+    What is the name of Han Solo's Wookiee co-pilot? | Chewbacca | Yoda | Lando | Greedo
+    In Harry Potter, which house is Harry sorted into? | Gryffindor | Slytherin | Ravenclaw | Hufflepuff
+    In which country were The Lord of the Rings films shot? | New Zealand | Australia | Ireland | Canada
+    In Breaking Bad, what subject did Walter White teach? | Chemistry | Physics | Biology | Maths
+    In The Office (US), what does Dunder Mifflin sell? | Paper | Printers | Insurance | Office chairs
+    In Stranger Things, what is the dark mirror world called? | The Upside Down | The Shadow Realm | The Other Side | The Void
+    In which town is Stranger Things set? | Hawkins | Derry | Twin Peaks | Riverdale
+    In Game of Thrones, what is the seat of the king made of swords called? | The Iron Throne | The Sword Chair | The Dragon Seat | The Steel Crown
+    In which town do The Simpsons live? | Springfield | Shelbyville | Quahog | South Park
+    Where does SpongeBob SquarePants live? | In a pineapple under the sea | In a rock | In a shell | In a tiki head
+    What is Iron Man's real name? | Tony Stark | Bruce Wayne | Steve Rogers | Peter Parker
+    What is the name of Thor's hammer? | Mjolnir | Stormbreaker | Gungnir | Excalibur
+    Where does Shrek live? | A swamp | A castle | A cave | A forest hut
+    Which city does Batman protect? | Gotham City | Metropolis | Star City | Central City
+    In Despicable Me, who is the Minions' boss? | Gru | Vector | Dr. Nefario | El Macho
+    In Finding Nemo, what kind of fish is Nemo? | Clownfish | Blue tang | Goldfish | Pufferfish
+    Which city were The Beatles from? | Liverpool | London | Manchester | Birmingham
+    Who was called the King of Pop? | Michael Jackson | Elvis Presley | Prince | Justin Timberlake
+    Who was the lead singer of Queen? | Freddie Mercury | Mick Jagger | David Bowie | Brian May
+    Which band released Bohemian Rhapsody? | Queen | The Beatles | Led Zeppelin | The Rolling Stones
+    What are Taylor Swift's fans called? | Swifties | Beliebers | Directioners | Little Monsters
+    Who sang Shape of You? | Ed Sheeran | Shawn Mendes | Harry Styles | Justin Bieber
+    Which rapper's real name is Marshall Mathers? | Eminem | Drake | Snoop Dogg | 50 Cent
+    In The Matrix, which pill does Neo take? | Red | Blue | Green | White
+    What is the name of the wizarding school in Harry Potter? | Hogwarts | Durmstrang | Beauxbatons | Ilvermorny
+    What type of animal is Scooby-Doo? | Great Dane | Labrador | Beagle | Bloodhound
+  ` },
   clan: { name: "Family Friendly", questions: `
     # Add your own clan questions here, one per line. Right answer first.
 

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../shared/room.css?v=20261227listen">
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
-<link rel="stylesheet" href="style.css?v=20261209g">
+<link rel="stylesheet" href="style.css?v=20261229a">
 <link rel="stylesheet" href="../showbook.css?v=20261209c">
 <link rel="stylesheet" href="../look.css?v=20261224gs">
 <link rel="stylesheet" href="../set.css?v=20261227a">
@@ -36,6 +36,23 @@
         <p class="tagline">Be right, be fast. Streak bonuses, closest-number questions and a Final where you bet your points.</p>
         <div id="lobbyPacks" class="packs"></div>
       </div>
+      <div class="lobby-grid">
+        <section class="lobby-card" id="clanCard">
+          <h3>ACE Clan (live stats)</h3>
+          <p class="muted small">Questions written from ACE's own League stats on the clan PC: records, who's best (and worst) at what, mains, ranks and bans. They change as the stats do.</p>
+          <p id="clanNote" class="clan-note"></p>
+        </section>
+        <section class="lobby-card own-pack">
+          <h3>ACE Custom pack</h3>
+          <p id="ownNote" class="muted small"></p>
+          <form id="ownForm" class="own-add" autocomplete="off" hidden>
+            <label class="sr" for="ownText">New questions for the ACE Custom pack</label>
+            <textarea id="ownText" rows="3" maxlength="50000" placeholder="One per line:  Question? | Right answer | Wrong | Wrong | Wrong&#10;or a closest-number question:  Question? | 1912"></textarea>
+            <button class="btn primary" type="submit">Add to pack</button>
+          </form>
+          <details id="ownWrap" hidden><summary>Show the questions (answers included)</summary><ul id="ownList" class="own-list"></ul></details>
+        </section>
+      </div>
     </div>
     <div id="quiz" class="show quiz" hidden>
       <div class="show-head">
@@ -45,12 +62,18 @@
       </div>
       <div class="screen">
         <div class="timer" aria-hidden="true"><i id="timerBar"></i></div>
+        <p id="qPack" class="q-pack" hidden></p>
         <h2 id="qText" class="q-text"></h2>
         <div id="answers" class="answers"></div>
         <p id="qNote" class="q-note" aria-live="polite"></p>
+        <p id="qFacts" class="q-facts" hidden></p>
       </div>
     </div>
     <div id="podium" class="podium" hidden></div>
+    <section id="endShow" class="end-show" hidden aria-label="Awards and recap">
+      <div id="awards" class="awards"></div>
+      <details class="recap"><summary>Every question, one by one</summary><ol id="recapList"></ol></details>
+    </section>
     <ol id="board" class="desks" aria-label="Leaderboard"></ol>
   </section>
   <aside id="panel" class="panel"></aside>
@@ -68,6 +91,6 @@
 <script src="questions.js?v=20261129"></script>
 <script src="../set.js?v=20261227a"></script>
 <script src="../showbook.js?v=20261209c"></script>
-<script src="trivia.js?v=20261224gs"></script>
+<script src="trivia.js?v=20261229a"></script>
 </body>
 </html>

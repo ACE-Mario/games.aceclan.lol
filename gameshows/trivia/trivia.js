@@ -110,6 +110,98 @@
     }
   }
 
+  // The lobby's two pack cards. ACE Clan: is the live stats pack ready (it's built on the clan PC from the
+  // stats API). ACE Custom: the leader types questions in (one per line, questions.js format) and they're
+  // saved on the server for every game; everyone else just sees how many there are.
+  let ownKey = null, ownWired = false;
+  function lobbyPacks(s) {
+    const c = s.clan || {};
+    const note = $("clanNote");
+    note.textContent = c.status === "ready" ? `${c.count} questions ready. Tick "ACE Clan (live stats)" in the Leader box to play them.`
+      : c.status === "loading" ? "Fetching the clan's stats…" : "The clan PC's stats aren't answering right now, so this pack is resting.";
+    note.className = "clan-note " + (c.status || "");
+    const mine = Array.isArray(s.own);
+    const ticked = String((s.options || {}).pack || "").split(",").includes("own");
+    $("ownNote").textContent = mine
+      ? `Your own questions, saved for every game (${s.ownCount || 0}). Tick "ACE Custom" in the Leader box to play them.${ticked ? " It's ticked." : ""}`
+      : `${s.ownCount || 0} saved question${s.ownCount === 1 ? "" : "s"}${ticked ? ", in play this game" : ""}. The leader can add more.`;
+    $("ownForm").hidden = !mine;
+    $("ownWrap").hidden = !mine || !s.own.length;
+    if (!ownWired) {
+      ownWired = true;
+      $("ownForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const text = $("ownText").value.trim();
+        if (!text) return;
+        send("pack_add", { text });
+        $("ownText").value = "";
+      });
+    }
+    const key = mine ? JSON.stringify(s.own) : "-";
+    if (key === ownKey) return;                      // only redraw when the pack changed
+    ownKey = key;
+    const list = $("ownList");
+    list.innerHTML = "";
+    (s.own || []).slice().reverse().forEach(q => {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="oq"></span><small class="oa"></small><button class="link-btn" type="button">Remove</button>';
+      li.querySelector(".oq").textContent = q.q;
+      li.querySelector(".oa").textContent = (q.num ? "Number: " : "") + q.a;
+      li.querySelector("button").addEventListener("click", () => send("pack_remove", { id: q.id }));
+      list.appendChild(li);
+    });
+  }
+
+  // The end screen: the awards (fastest fingers, sharpshooter...) and every question with how the room did.
+  let endKey = null;
+  function endShow(s) {
+    const box = $("endShow");
+    box.hidden = !s.over || !(s.awards || []).length && !(s.recap || []).length;
+    if (box.hidden) { endKey = null; return; }
+    const key = JSON.stringify([s.awards, s.recap]);
+    if (key === endKey) return;
+    endKey = key;
+    const aw = $("awards");
+    aw.innerHTML = "";
+    (s.awards || []).forEach((a, i) => {
+      const d = document.createElement("div");
+      d.className = "award";
+      d.style.setProperty("--d", i * 120 + "ms");
+      d.innerHTML = "<small></small><b></b><span></span>";
+      d.querySelector("small").textContent = a.title;
+      d.querySelector("b").textContent = a.name;
+      d.querySelector("span").textContent = a.detail;
+      aw.appendChild(d);
+    });
+    const ol = $("recapList");
+    ol.innerHTML = "";
+    (s.recap || []).forEach(r => {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="rq"></span><span class="ra"></span><small class="rs"></small>';
+      li.querySelector(".rq").textContent = r.q;
+      li.querySelector(".ra").textContent = r.answer;
+      li.querySelector(".rs").textContent = r.kind === "number"
+        ? (r.fastest ? `Closest: ${r.fastest}` : "Nobody guessed")
+        : `${r.right} of ${r.of} right` + (r.fastest ? ` · fastest ${r.fastest} (${Number(r.secs).toFixed(1)}s)` : "");
+      ol.appendChild(li);
+    });
+  }
+
+  // Under the answer at a reveal: who was fastest, and how ACE has done on this question before.
+  function facts(s) {
+    const box = $("qFacts");
+    const bits = [];
+    if (s.fastest) bits.push(`⚡ Fastest: <b></b> in ${Number(s.fastest.secs).toFixed(1)}s`);
+    if (s.hist && s.hist.asked) {
+      const pct = Math.round(100 * s.hist.right / s.hist.asked);
+      bits.push(`Before tonight ACE got this right ${s.hist.right} of ${s.hist.asked} times (${pct}%)` + (pct <= 25 ? ". A tough one!" : ""));
+    }
+    box.hidden = !bits.length;
+    box.innerHTML = bits.map(b => `<span>${b}</span>`).join("");
+    const nm = box.querySelector("b");
+    if (nm) nm.textContent = s.fastest.name;
+  }
+
   // The contestants' desks: avatar, name, a lamp (green once locked in; on the reveal green for
   // right and red for wrong), a streak flame and the score on a lit display.
   function desks(s) {
@@ -186,7 +278,8 @@
     // Reveal: the answer, then every guess, closest first.
     const ans = s.answer;
     const rows = s.board.filter(r => r.guess != null).sort((a, b) => Math.abs(a.guess - ans) - Math.abs(b.guess - ans));
-    box.innerHTML = `<div class="num-answer"><small>The answer</small><b></b>${q.unit ? "<span></span>" : ""}</div><ol class="num-guesses"></ol>`;
+    box.innerHTML = `<div class="num-answer"><small>The answer</small><b></b>${q.unit ? "<span></span>" : ""}</div><div class="num-line" aria-hidden="true"></div><ol class="num-guesses"></ol>`;
+    numberLine(box.querySelector(".num-line"), s, rows, ans);
     box.querySelector(".num-answer b").textContent = fmtNum(ans);
     if (q.unit) box.querySelector(".num-answer span").textContent = q.unit;
     const ol = box.querySelector(".num-guesses");
@@ -201,6 +294,26 @@
       li.querySelector(".gs").textContent = fmtNum(r.guess);
       li.querySelector(".pt").textContent = `+${r.gained || 0}`;
       ol.appendChild(li);
+    });
+  }
+
+  // A number line under the answer: the answer in the middle as a gold pin and everyone's guess as an avatar
+  // dropped where it landed, so you can see at a glance who was close (and who was miles off).
+  function numberLine(el, s, rows, ans) {
+    if (!rows.length) { el.remove(); return; }
+    const far = Math.max(...rows.map(r => Math.abs(r.guess - ans)), Math.abs(ans) * 0.05, 1);
+    // % across, answer at 50. Square-root scale: one wild guess doesn't squash the close ones onto the pin.
+    const at = v => 50 + 46 * Math.sign(v - ans) * Math.sqrt(Math.min(1, Math.abs(v - ans) / far));
+    el.innerHTML = '<i class="nl-axis"></i><i class="nl-pin" style="left:50%"></i>';
+    rows.forEach((r, k) => {
+      const av = AceFX.avatar(r.name, seatOf(s, r.id));
+      av.classList.add("nl-dot");
+      if (r.id === s.you) av.classList.add("me");
+      av.title = `${r.name}: ${fmtNum(r.guess)}`;
+      av.style.left = at(r.guess) + "%";
+      av.style.setProperty("--row", k % 3);
+      av.style.setProperty("--d", 300 + k * 90 + "ms");
+      el.appendChild(av);
     });
   }
 
@@ -255,7 +368,7 @@
 
     $("quiz").hidden = !s.started || s.over;            // the podium takes its place at the end
     $("lobbyShow").hidden = s.started;
-    if (!s.started) lobbyCard(s);
+    if (!s.started) { lobbyCard(s); lobbyPacks(s); }
     const ans = $("answers");
     if (s.started) {
       const q = s.question;
@@ -264,6 +377,9 @@
       $("qNum").textContent = s.phase === "ready" ? `${s.total} questions`
         : kind === "wager" || kind === "final" ? "The Final"
         : `Question ${s.index + 1} of ${s.total}${kind === "number" ? " · Closest wins" : ""}`;
+      const qPack = $("qPack");
+      qPack.hidden = !(q && q.pack) || kind === "wager";
+      if (q && q.pack) qPack.textContent = q.pack;
       const qText = $("qText");
       if (kind !== "wager" && (q || s.phase !== "ready")) { qText.textContent = q ? q.q : ""; delete qText.dataset.n; }
       qText.classList.toggle("ready", !q && kind !== "wager");
@@ -327,7 +443,12 @@
         else { note = `Wrong. ${fmtNum(s.myGained || 0)}`; tone = " bad"; }
       } else if (s.phase === "reveal" || s.over) {
         if (s.myChoice == null) note = seated ? "You didn't answer that one." : "";
-        else if (s.myChoice === s.right) { note = `Right! +${fmtNum(s.myGained)} points`; tone = " good"; }
+        else if (s.myChoice === s.right) {
+          // Show where the points came from: 500 for being right, the rest for speed (and a streak).
+          const p = s.myParts || {};
+          const extra = [p.speed ? `${fmtNum(p.speed)} speed` : "", p.streak ? `${fmtNum(p.streak)} streak` : ""].filter(Boolean);
+          note = `Right! +${fmtNum(s.myGained)} points${extra.length ? ` (500 + ${extra.join(" + ")})` : ""}`; tone = " good";
+        }
         else { note = "Not this time."; tone = " bad"; }
       }
       const qNote = $("qNote");
@@ -351,8 +472,10 @@
       if (phaseChanged && s.phase === "wager") AceFX.sound("win");
     }
 
+    if (s.started) facts(s.phase === "reveal" || s.over ? s : {});
     desks(s);
     podium(s);
+    endShow(s);
     prevPhase = s.phase;
     prevIndex = s.index;
 
@@ -378,6 +501,17 @@
     }
     tickClock();
   }
+
+  // Keys: 1-4 or A-D pick an answer (not while typing in a box). Number questions have their own box + Enter.
+  document.addEventListener("keydown", e => {
+    const s = state;
+    if (!s || !s.started || s.over || s.phase !== "question" || s.kind === "number" || s.myChoice != null) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+    const k = e.key.toLowerCase();
+    const i = /^[1-4]$/.test(k) ? Number(k) - 1 : /^[a-d]$/.test(k) ? "abcd".indexOf(k) : -1;
+    const btn = i >= 0 ? document.querySelectorAll("#answers .answer")[i] : null;
+    if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+  });
 
   // Big screens: zoom the show to fit the window with no scrolling. Phones scroll instead (zooming makes the text tiny).
   if (matchMedia("(min-width: 641px)").matches) document.body.classList.add("stage-fit");
@@ -405,6 +539,7 @@
       <li>A right answer scores 500 points, plus up to 500 more the faster you answer. Wrong or no answer scores 0.</li>
       <li>When time runs out, or everyone has answered, the right answer is shown and the next question follows.</li>
       <li>Most points after the last question wins. You can join mid-quiz from the Players panel.</li>
+      <li>On a keyboard, press 1 to 4 (or A to D) to answer.</li>
     </ol>
     <p><b>Show format</b> (the default) adds:</p>
     <ul>
@@ -412,7 +547,8 @@
       <li><b>Closest number:</b> every 4th question you type a number. Up to 1,000 points for being close (years: 10 points off for every year out), +250 for the closest guess, +500 for spot on.</li>
       <li><b>The Final:</b> before the last question you see its category and bet some or all of your points. Right: you win the bet. Wrong: you lose it. No points? A right answer is worth 500.</li>
     </ul>
-    <p class="muted small">The leader picks the categories (any mix), the number of questions and the time limit. Add your own clan questions to <code>trivia/questions.js</code>.</p>`,
+    <p><b>ACE Clan (live stats)</b> asks about the clan itself, written from ACE's League stats: records, who's best and worst at what, mains, ranks and bans. <b>ACE Custom</b> is your own pack: the leader adds questions in the lobby and they're kept for every game.</p>
+    <p class="muted small">The leader picks the categories (any mix), the number of questions and the time limit. At the end there are awards and a recap of every question.</p>`,
     render(s, api) {
       send = api.send;
       render(s, api);
