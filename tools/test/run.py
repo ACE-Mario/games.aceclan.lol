@@ -116,7 +116,7 @@ TESTS = [
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
     Test("crown-browsers", {"pr"}, node("server/playtest/crown_browsers.js"),
          "Crown Quest: 2 people + 2 bots play a quick game (locked-in hold, guess-along row, keys, awards, ACE brains)",
-         needs="server", timeout=900),
+         needs="server", timeout=1000),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),

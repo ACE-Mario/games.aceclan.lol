@@ -53,9 +53,12 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
   const shot = {};
   const snap = async (p, name) => { if (!shot[name]) { shot[name] = 1; await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 
-  // One game, Ann and Bo playing their own turns. Returns the final state.
+  // One game, Ann and Bo playing their own turns, until it ends or the test's time is up. Returns the final state.
+  // A 3-gem fast game is usually 3-4 minutes, but dice and wrong answers can drag one out (and GitHub's runners are
+  // slower than a PC), so the whole test gets 12 minutes rather than each game a fixed slice.
+  const testEnd = Date.now() + 12 * 60 * 1000;
   async function playGame() {
-    const end = Date.now() + 6 * 60 * 1000;
+    const end = testEnd;
     let lastQ = "";
     while (Date.now() < end) {
       const s = await st(A);
@@ -139,7 +142,7 @@ const check = (ok, m) => { console.log(ok ? "  ok  " : "  FAIL", m); if (!ok) pr
     s = await playGame();
     games++;
     console.log(`  game ${games}: ${s.result || "(still going)"}`);
-  } while (s.over && !seen.rivalPicked && games < 3);
+  } while (s.over && !seen.rivalPicked && games < 3 && testEnd - Date.now() > 6 * 60 * 1000);   // another game only if there's time
   console.log("  seen", JSON.stringify(seen));
   check(s.over, "the game finished: " + (s.result || "(still going)"));
   check(seen.lockedHold > 0 && seen.lockedHold >= seen.reveal - 1, `the locked-in hold showed before reveals (${seen.lockedHold} of ${seen.reveal})`);
