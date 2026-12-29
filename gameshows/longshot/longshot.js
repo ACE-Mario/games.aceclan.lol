@@ -388,7 +388,7 @@
 
     if (!s.started) {
       api.status("Lobby", "Find the answer nobody else would think of.");
-      api.hint(seated ? "You've got a seat. Waiting for the show to start." : "Take a seat in the Players panel to play.");
+      api.hint(seated ? (s.isHost ? "You've got a seat. Press Start game when everyone's in." : "You've got a seat. Waiting for the show to start.") : "Take a seat in the Players panel to play.");
     } else if (s.over) {
       api.status("Final scores", s.result, "win");
       api.hint(s.isHost ? "Press Play again for another show." : "Waiting for the leader to start another show.");

@@ -137,7 +137,7 @@
       const r = rng(23); const VAL = ["200", "400", "600", "800", "1,000"];
       const bank = (x0, cols) => {
         let out = "";
-        for (let c = 0; c < cols; c++) for (let row = 0; row < 7; row++) {
+        for (let c = 0; c < cols; c++) for (let row = 0; row < 6; row++) {
           const x = x0 + c * 86, y = 110 + row * 82, flip = r() < 0.25;
           out += `<g class="tile${flip ? " flip" : ""}" style="--d:${(r() * 14).toFixed(1)}s;transform-origin:${x + 39}px ${y + 34}px">`
             + `<rect x="${x}" y="${y}" width="78" height="68" rx="4" fill="#141c4e" stroke="#0a0f2e" stroke-width="3"/>`
@@ -461,10 +461,11 @@
         const v = toNum(txt);
         if (!c) { counters.set(n, { el: n, shown: v, target: v, fmt: txt }); return; }
         if (v === c.target) { if (c.raf) c.writing = n.textContent = c.render(c.shown); return; }   // page redrew mid-count
-        const from = c.raf ? c.shown : c.target;
+        const from = c.raf ? c.shown : c.target, before = c.target;
         c.target = v; c.fmt = txt;
         if (Math.abs(v - from) < 10 || REDUCED) { cancelAnimationFrame(c.raf); c.raf = 0; c.shown = v; return; }
-        if (v > from) gainChip(n, v - from);
+        // the chip shows the real change (last score -> new score), not the distance from a half-finished count
+        if (v > before) gainChip(n, v - before);
         countUp(c, from, v);
       });
     });
@@ -485,7 +486,7 @@
   function gainChip(n, amount) {
     const r = n.getBoundingClientRect();
     if (!r.width) return;
-    const chip = el("div", "gs-gain", `+${amount.toLocaleString("en-US")}`);
+    const chip = el("div", "gs-gain", `+${Math.round(amount).toLocaleString("en-US")}`);
     chip.style.left = `${r.left + r.width / 2}px`; chip.style.top = `${r.top}px`;
     document.body.appendChild(chip);
     setTimeout(() => chip.remove(), 1500);

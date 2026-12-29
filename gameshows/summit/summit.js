@@ -345,7 +345,7 @@
 
     if (!s.started) {
       a.status("Lobby", "Fifteen questions to a million points. The whole team climbs together.");
-      a.hint(me ? "You've got a seat. Waiting for the leader to start the show." : "Take a seat to join the climb.");
+      a.hint(me ? (s.isHost ? "You've got a seat. Press Start game when everyone's in." : "You've got a seat. Waiting for the leader to start the show.") : "Take a seat to join the climb.");
     } else if (s.over) {
       a.status("That's the show!", s.result, s.banked ? "win" : "");
       a.hint(s.isHost ? "Press Play again for another climb." : "Waiting for the leader to start another show.");

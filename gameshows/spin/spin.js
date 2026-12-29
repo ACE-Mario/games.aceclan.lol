@@ -638,6 +638,9 @@
       deadline = 0;
       paintKeys(s);
       $("ctrlNote").textContent = "";
+      // the lobby had an empty status card; say what the show is and who starts it, like the other shows
+      api.status("Lobby", "Spin the wheel, call letters, solve the puzzle.");
+      api.hint(a.me && a.me.role === "player" ? (s.isHost ? "You've got a seat. Press Start game when everyone's in." : "You've got a seat. Waiting for the leader to start the show.") : "Take a seat in the Room panel to play.");
       return;
     }
     if (s.phase !== "turn" || s.turn !== s.mySeat) buyMode = false;      // a turn that ran out in buy mode

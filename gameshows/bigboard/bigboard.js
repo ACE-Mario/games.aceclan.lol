@@ -213,7 +213,7 @@
     const box = $("console");
     const you = me(), phase = s.phase;
     let mode = "note", note = "";
-    if (!s.started) note = seated() ? "You're in! Waiting for the leader to start the show." : "Take a seat in the Room panel to play.";
+    if (!s.started) note = seated() ? (s.isHost ? "You're the leader: press Start game when everyone's in." : "You're in! Waiting for the leader to start the show.") : "Take a seat in the Room panel to play.";
     else if (s.over) note = "";
     else if (!seated()) note = "You're watching. Take a seat from the Room panel to join in (you start on 0).";
     else if (phase === "pick") note = s.control === you ? "Your pick! Choose a clue from the board." : `${nameOf(s.control)} is picking a clue…`;
