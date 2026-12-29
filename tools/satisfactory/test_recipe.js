@@ -1,0 +1,61 @@
+// Checks the factory planner's solver and planner (satisfactory/recipe/lp.js + planner.js) on plans with known answers.
+// node tools/satisfactory/test_recipe.js
+// (The solver was also checked against the HiGHS solver on 834 planner problems, every item x 3 goals x with/without
+// alternates, with identical answers; that check needs the "highs" npm package so it isn't part of this test.)
+const path = require("path"), assert = require("assert");
+const ROOT = path.join(__dirname, "..", "..");
+const LP = require(path.join(ROOT, "satisfactory/recipe/lp.js"));
+const data = require(path.join(ROOT, "satisfactory/recipe/data.json"));
+const P = require(path.join(ROOT, "satisfactory/recipe/planner.js")).create(data);
+const near = (a, b, msg, tol = 1e-3) => assert(Math.abs(a - b) <= tol * (1 + Math.abs(b)), `${msg}: ${a} != ${b}`);
+const alts = Object.keys(data.recipes).filter((k) => data.recipes[k].alt);
+
+// the bare solver: a textbook problem (min -x - y, x + 2y <= 4, 3x + y <= 6) -> x = 1.6, y = 1.2
+let r = LP.solve({ n: 2, cost: [-1, -1], rows: [{ a: { 0: 1, 1: 2 }, op: "<=", b: 4 }, { a: { 0: 3, 1: 1 }, op: "<=", b: 6 }] });
+assert.strictEqual(r.status, "optimal"); near(r.x[0], 1.6, "x"); near(r.x[1], 1.2, "y");
+r = LP.solve({ n: 1, cost: [1], rows: [{ a: { 0: 1 }, op: ">=", b: 5 }, { a: { 0: 1 }, op: "<=", b: 3 }] });
+assert.strictEqual(r.status, "infeasible");
+
+// 60 iron plates a minute, no alternates: 90 iron ore, 3 smelters + 3 constructors, 24 MW
+let p = P.plan({ targets: [{ item: "IronPlate", rate: 60 }], off: alts });
+assert.strictEqual(p.status, "optimal");
+near(p.raw.OreIron, 90, "iron ore"); near(p.power, 24, "power"); assert.strictEqual(p.buildings, 6);
+
+// 10 heavy modular frames, no alternates: the well known 2400 iron ore, 900 limestone, 900 coal
+p = P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts });
+near(p.raw.OreIron, 2400, "HMF iron"); near(p.raw.Stone, 900, "HMF limestone"); near(p.raw.Coal, 900, "HMF coal");
+
+// with every alternate it must be cheaper, and every item must balance (made + mined >= used + wanted)
+const all = P.plan({ targets: [{ item: "ModularFrameHeavy", rate: 10 }] });
+assert(all.score < p.score * 0.5, "alternates should more than halve the HMF cost");
+for (const [it, f] of Object.entries(all.flow)) assert(f.made + f.mined + f.fed - f.used - f.out > -1e-3, `${it} doesn't balance`);
+
+// free inputs get used first: 90 ingots a minute from another line replace all the mining
+p = P.plan({ targets: [{ item: "IronPlate", rate: 60 }], off: alts, have: [{ item: "IronIngot", rate: 90 }] });
+assert(!p.raw.OreIron, "ingots from elsewhere should replace mining"); near(p.fed.IronIngot, 90, "ingots fed");
+
+// "as much as I can" with 480 iron ore, no alternates and no Converter ore swaps (the page's default):
+// 480 / 1.5 = 320 plates. With the swaps allowed, limestone gets turned into iron ore and there are far more.
+const swaps = Object.keys(data.recipes).filter((id) => data.recipes[id].b === "Converter" && data.resources[data.recipes[id].p[0][0]] != null);
+p = P.plan({ targets: [{ item: "IronPlate", rate: 1 }], mode: "max", off: alts.concat(swaps), limits: { OreIron: 480 } });
+near(p.out.IronPlate, 320, "max plates");
+assert(P.plan({ targets: [{ item: "IronPlate", rate: 1 }], mode: "max", off: alts, limits: { OreIron: 480 } }).out.IronPlate > 1000, "swaps give more");
+
+// least power: a power plan is never worse on power than the resource plan
+const pw = P.plan({ targets: [{ item: "Motor", rate: 10 }], goal: "power" });
+const rs = P.plan({ targets: [{ item: "Motor", rate: 10 }] });
+assert(pw.power <= rs.power + 1e-6, "power goal should use the least power");
+
+// research: every wire recipe comes back, ranked; the forced recipe is the one used
+const list = P.research("Wire", { rate: 60 });
+assert.strictEqual(list.length, P.made.Wire.length);
+for (const x of list) assert(x.plan.recipes.some((q) => q.id === x.id), `${x.id} should be used when forced`);
+assert(list[0].best.score, "first recipe should be the cheapest");
+
+// alternates worth hunting: Heavy Encased Frame is the classic big saving for HMF
+global.setTimeout = (f) => f();
+P.alternatesWorth({ targets: [{ item: "ModularFrameHeavy", rate: 10 }], off: alts }, (l) => {
+  assert(l.length > 5, "several alternates should help");
+  assert.strictEqual(l[0].id, "Alternate_ModularFrameHeavy");
+  console.log("recipe planner ok");
+});

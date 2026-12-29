@@ -1,0 +1,440 @@
+// ACE factory planner page (map.aceclan.lol/recipe, also games.aceclan.lol/satisfactory/recipe/).
+//
+// Left side: the wish list (what to make, how much, what "best" means, free inputs, mining limits).
+// Right side: the answer as a flow chart (graph.js), a buildings list, recipe research and the person's own
+// alternate list. Every change re-plans straight away with planner.js (which uses the solver in lp.js).
+//
+// Saved in this browser (localStorage):
+//   ace-recipe-current   the plan on screen          ace-recipe-plans   saved plans (by name)
+//   ace-recipe-settings  { alts: "all"|"mine", mine: [alternate ids I have], banned: [recipe ids never to use] }
+// A shared link carries the plan in the address: #plan=<base64 JSON>.
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  // where this script lives, so data.json loads from the same folder on games.aceclan.lol and via map.aceclan.lol
+  const BASE = (document.currentScript && document.currentScript.src.replace(/[^/]*$/, "")) || "./";
+  const ON_MAP = location.hostname === "map.aceclan.lol";
+  const LIVE_API = ON_MAP ? "/api/satisfactory" : "https://map.aceclan.lol/api/satisfactory";
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v) => (v == null || !isFinite(v) ? "–" : v >= 1000 ? Math.round(v).toLocaleString() : v >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100));
+  const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2600); }
+
+  let D = null, P = null, G = null;                 // game data, planner, flow chart
+  let plan = null, result = null;                   // the wish list on screen and its answer
+  // swaps: false = keep the Converter's ore swaps (limestone -> iron ore and so on) out of plans unless asked for
+  let settings = Object.assign({ alts: "all", mine: [], banned: [], swaps: false }, get("ace-recipe-settings", {}));
+  const nameOf = (it) => (D.items[it] ? D.items[it][0] : it);
+  const fluid = (it) => !!(D.items[it] && D.items[it][1]);
+  const unit = (it) => (fluid(it) ? " m³" : "");
+  let byName = {};                                  // "Iron Plate" -> "IronPlate" (lower case keys)
+
+  const blank = () => ({ name: "New plan", targets: [{ item: "ModularFrameHeavy", rate: 10 }], mode: "rate", goal: "resources",
+    have: [], limits: {}, water: false, force: {}, pos: {} });
+
+  // ---------------- what the planner may use ----------------
+  function offSet() {
+    const off = new Set(settings.banned);
+    if (!settings.swaps) for (const id of oreSwaps()) off.add(id);
+    if (settings.alts === "mine") { const mine = new Set(settings.mine); for (const id in D.recipes) if (D.recipes[id].alt && !mine.has(id)) off.add(id); }
+    return off;
+  }
+  // Converter recipes that turn one raw resource into another (late game, and they make "best" plans look odd)
+  const oreSwaps = () => Object.keys(D.recipes).filter((id) => D.recipes[id].b === "Converter" && D.resources[D.recipes[id].p[0][0]] != null);
+  const planOpts = (extra) => Object.assign({ targets: plan.targets, mode: plan.mode, goal: plan.goal, have: plan.have, limits: plan.limits,
+    water: plan.water, force: plan.force, off: offSet() }, extra || {});
+
+  // ---------------- solve + draw ----------------
+  function solve() {
+    put("ace-recipe-current", plan);
+    result = P.plan(planOpts());
+    drawSummary();
+    const tab = document.querySelector("#tabs .on").dataset.tab;
+    if (tab === "flow") drawFlow(); else if (tab === "build") drawBuild(); else if (tab === "research") drawResearch(); else drawRecipes();
+  }
+  let solveT = 0;
+  const soon = () => { clearTimeout(solveT); solveT = setTimeout(solve, 120); };
+
+  function drawSummary() {
+    const r = result, el = $("sum");
+    if (!r || r.status === "empty") { el.innerHTML = `<span class="muted">Add something to make.</span>`; return; }
+    if (r.status !== "optimal") {
+      el.innerHTML = `<span class="bad">Can't be made with these settings.</span> <span class="muted">${r.status === "infeasible"
+        ? "Something needed has no allowed recipe (check My recipes and the resource limits), or it can't be made in machines at all." : "The solver gave up; try fewer limits."}</span>`;
+      return;
+    }
+    const raw = Object.entries(r.raw).sort((a, b) => b[1] - a[1]);
+    const parts = [];
+    if (plan.mode === "max") parts.push(`<span class="kpi gold">${Object.entries(r.out).map(([k, v]) => `${fmt(v)}${unit(k)} ${esc(nameOf(k))}`).join(" + ")} a minute at most</span>`);
+    parts.push(`<span class="kpi"><b>${fmt(r.power)}</b> MW</span>`, `<span class="kpi"><b>${r.buildings}</b> machines</span>`);
+    parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
+    const spare = Object.entries(r.spare);
+    if (spare.length) parts.push(`<span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
+    el.innerHTML = parts.join("");
+  }
+
+  function drawFlow() {
+    if ($("v-flow").hidden) return;                 // drawn when its tab opens (it needs its real size to fit)
+    const empty = $("gempty");
+    if (!result || result.status !== "optimal") { G.draw({ raw: {}, fed: {}, recipes: [], out: {}, spare: {} }, D, {}); empty.hidden = false;
+      empty.textContent = result && result.status === "empty" ? "Add an item on the left to see its factory." : "No factory for these settings."; return; }
+    empty.hidden = true;
+    const first = !G.model;
+    G.draw(result, D, plan.pos);
+    if (first || drawFlow.lastKey !== keyOf()) G.fit(0.55);
+    drawFlow.lastKey = keyOf();
+    if (picked) showPop(G.model.byKey[picked.key] || null);
+  }
+  // refit only when the plan's shape changes (not when a box is dragged)
+  const keyOf = () => result && result.status === "optimal" ? result.recipes.map((r) => r.id).join(",") + "|" + Object.keys(result.raw).join(",") : "";
+
+  // ---------------- the box someone clicked on the flow chart ----------------
+  let picked = null;
+  function showPop(n) {
+    picked = n;
+    const pop = $("pop");
+    if (!n) { pop.hidden = true; return; }
+    pop.hidden = false;
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><h4>${esc(n.title)}${n.alt ? ' <span class="tag alt">ALT</span>' : ""}</h4><div class="muted">${esc(n.sub)}</div>`;
+    if (n.kind === "recipe") {
+      const rec = D.recipes[n.id];
+      h += `<div class="muted">${n.power ? fmt(n.power) + " MW" : "No power"}</div>`;
+      // "other ways": rank the recipes for this box's main product, each costed for the amount this plan needs
+      const main = rec.p[0][0], need = n.outs[0].rate;
+      const list = P.research(main, planOpts({ rate: need, off: new Set(settings.banned.filter((x) => x !== n.id)) }));
+      h += `<div class="lbl2">Other ways to make ${esc(nameOf(main))} (${fmt(need)}${unit(main)}/min)</div><div class="alts">`;
+      for (const x of list.slice(0, 8)) {
+        const p = x.plan, ok = p.status === "optimal", here = x.id === n.id;
+        const locked = settings.alts === "mine" && D.recipes[x.id].alt && !settings.mine.includes(x.id);
+        h += `<div class="altrow${here ? " here" : ""}"><div><b>${esc(x.recipe.n)}</b>${x.recipe.alt ? ' <span class="tag alt">ALT</span>' : ""}${locked ? ' <span class="tag">not unlocked</span>' : ""}
+          <div class="muted">${ok ? `${fmt(p.score)} pts · ${fmt(p.power)} MW · ${p.buildings} machines` : "can't be made with your settings"}</div></div>
+          ${here ? '<span class="muted">in use</span>' : ok ? `<button class="btn sm" data-act="use" data-id="${esc(x.id)}" data-item="${esc(main)}">Use</button>` : ""}</div>`;
+      }
+      h += `</div><div class="row btns">`;
+      if (plan.force[main]) h += `<button class="btn sm" data-act="unforce" data-item="${esc(main)}">Let the planner pick</button>`;
+      h += `<button class="btn sm ghost danger" data-act="ban" data-id="${esc(n.id)}">Never use this recipe</button></div>
+        <p class="note">"pts" = raw resources used, with rare ones counting more (iron ore = 1 a piece, uranium about 44).</p>`;
+    } else if (n.kind === "res") {
+      const it = n.key.slice(2);
+      h += `<label class="lbl">Most I can mine a minute <input type="number" min="0" step="any" data-act="limit" data-item="${esc(it)}" value="${plan.limits[it] != null ? plan.limits[it] : ""}" placeholder="whole map"></label>`;
+    } else if (n.kind === "out") {
+      h += `<p class="note">Change the amount in the list on the left.</p>`;
+    } else if (n.kind === "spare") {
+      h += `<p class="note">Made as a byproduct and not used anywhere. Sink it${fluid(n.key.slice(2)) ? " (package it first), or feed it into another line" : ", or feed it into another line"}.</p>`;
+    }
+    pop.innerHTML = h;
+  }
+  $("pop").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-act]"); if (!b) return;
+    const act = b.dataset.act;
+    if (act === "close") showPop(null);
+    else if (act === "use") { plan.force[b.dataset.item] = b.dataset.id; settings.banned = settings.banned.filter((x) => x !== b.dataset.id); saveSettings();
+      if (settings.alts === "mine" && D.recipes[b.dataset.id].alt && !settings.mine.includes(b.dataset.id)) { settings.mine.push(b.dataset.id); saveSettings(); toast("Added to your alternates"); }
+      solve(); }
+    else if (act === "unforce") { delete plan.force[b.dataset.item]; solve(); }
+    else if (act === "ban") { settings.banned.push(b.dataset.id); for (const k in plan.force) if (plan.force[k] === b.dataset.id) delete plan.force[k]; saveSettings(); showPop(null); solve(); toast("Won't use that recipe (undo in My recipes)"); }
+  });
+  $("pop").addEventListener("change", (ev) => {
+    const t = ev.target; if (t.dataset.act !== "limit") return;
+    if (t.value === "") delete plan.limits[t.dataset.item]; else plan.limits[t.dataset.item] = Math.max(0, +t.value);
+    drawLimits(); solve();
+  });
+
+  // ---------------- Buildings tab ----------------
+  function drawBuild() {
+    const v = $("v-build");
+    if (!result || result.status !== "optimal") { v.innerHTML = `<div class="empty">No factory for these settings.</div>`; return; }
+    const groups = {};
+    for (const r of result.recipes) { const b = D.recipes[r.id].b; (groups[b] = groups[b] || []).push(r); }
+    const cost = {};
+    let h = `<div class="tablewrap"><table class="tbl"><thead><tr><th>Recipe</th><th>Machines</th><th class="n">Power</th><th>In (a minute)</th><th>Out (a minute)</th></tr></thead><tbody>`;
+    for (const b of Object.keys(groups).sort()) {
+      const list = groups[b], whole = list.reduce((s, r) => s + Math.ceil(r.machines - 1e-6), 0);
+      const bd = D.buildings[b] || [b, 0, []];
+      for (const [it, n] of bd[2] || []) cost[it] = (cost[it] || 0) + n * whole;
+      h += `<tr class="grp"><td colspan="5">${esc(bd[0])} <span class="muted">· ${whole} to build · ${fmt(list.reduce((s, r) => s + r.power, 0))} MW</span></td></tr>`;
+      for (const r of list) {
+        const rec = D.recipes[r.id], f = (60 / rec.t) * r.machines;
+        const io = (l) => l.map(([it, n]) => `${fmt(n * f)}${unit(it)} ${esc(nameOf(it))}`).join("<br>");
+        h += `<tr><td>${esc(rec.n)}${rec.alt ? ' <span class="tag alt">ALT</span>' : ""}</td><td>${esc(AceGraph.machinesText(r.machines, bd[0]))}<div class="muted">${fmt(r.machines)} at 100%</div></td>
+          <td class="n">${fmt(r.power)} MW</td><td>${io(rec.i)}</td><td>${io(rec.p)}</td></tr>`;
+      }
+    }
+    h += `</tbody></table></div>`;
+    const shop = Object.entries(cost).sort((a, b) => b[1] - a[1]);
+    if (shop.length) h += `<h3 class="h3">To build the machines</h3><div class="chips">${shop.map(([k, v]) => `<span class="chip2">${fmt(v)} ${esc(nameOf(k))}</span>`).join("")}</div>
+      <p class="note">Machines only. Belts, pipes, foundations and power poles are on top.</p>`;
+    v.innerHTML = h;
+  }
+
+  // ---------------- Research tab: every recipe for an item, side by side ----------------
+  let rItem = null, worth = null;
+  function itemsWithRecipes() { return Object.keys(D.items).filter((k) => P.made[k] || D.resources[k] != null).sort((a, b) => nameOf(a).localeCompare(nameOf(b))); }
+  function drawResearchList() {
+    const q = $("rq").value.trim().toLowerCase();
+    const list = itemsWithRecipes().filter((k) => !q || nameOf(k).toLowerCase().includes(q));
+    $("ritems").innerHTML = list.map((k) => `<button class="ritem${k === rItem ? " on" : ""}" data-item="${esc(k)}">${esc(nameOf(k))}<span class="muted">${(P.made[k] || []).length}</span></button>`).join("") || `<div class="muted pad">Nothing found.</div>`;
+  }
+  function drawResearch() {
+    drawResearchList();
+    const el = $("rmain");
+    let h = `<section class="card wide"><h3>Alternates worth hunting for this plan</h3>
+      <p class="note">Tries each alternate you don't have (or don't allow) one at a time and shows how much it would save on this plan. Handy when picking hard drive rewards.</p>`;
+    if (settings.alts !== "mine" && !settings.banned.length) h += `<p class="note">You're planning with every alternate, so there's nothing to compare. Switch to <b>Only ones I have</b> on the left (and tick yours in My recipes).</p>`;
+    else h += `<button class="btn sm" id="worthGo">Check now</button> <span id="worthProg" class="muted"></span><div id="worthOut">${worth ? worthHtml(worth) : ""}</div>`;
+    h += `</section>`;
+    if (!rItem) h += `<div class="empty">Pick an item on the left to compare every recipe that makes it.</div>`;
+    else h += researchHtml(rItem);
+    el.innerHTML = h;
+  }
+  function worthHtml(list) {
+    if (!list.length) return `<p class="note">None of them would make this plan better.</p>`;
+    const key = plan.mode === "max" ? "more output" : plan.goal === "power" ? "less power" : plan.goal === "machines" ? "fewer machines" : "fewer resources";
+    return `<div class="worth">${list.slice(0, 12).map((x) => `<div class="wrow"><b>${esc(D.recipes[x.id].n)}</b> <span class="muted">${esc(nameOf(D.recipes[x.id].p[0][0]))}</span>
+      <span class="bar"><i style="width:${Math.min(100, x.saving * 100).toFixed(1)}%"></i></span><b>${(x.saving * 100).toFixed(1)}%</b> <span class="muted">${key}</span>
+      <button class="btn sm ghost" data-act="have" data-id="${esc(x.id)}">I have it</button></div>`).join("")}</div>`;
+  }
+  function researchHtml(item) {
+    const rate = 60;
+    const list = P.research(item, planOpts({ rate, force: {}, off: new Set(settings.banned) }));
+    const mine = new Set(settings.mine);
+    const used = Object.keys(D.recipes).filter((id) => D.recipes[id].i.some(([it]) => it === item));
+    let h = `<section class="card wide"><div class="rhead"><h3>${esc(nameOf(item))}</h3><button class="btn sm" data-act="plan" data-item="${esc(item)}">Plan ${rate}/min of it</button></div>`;
+    if (D.resources[item] != null) h += `<p class="note">A raw resource: mined from nodes${list.length ? ", or converted from other resources" : ""}.</p>`;
+    if (!list.length) h += `<p class="note">No machine recipe makes it.</p>`;
+    else {
+      h += `<p class="note">Each recipe is tried as the only way to make ${rate}${unit(item)}/min, with the best choice for everything under it (every alternate allowed). Green = best at that.</p>
+        <div class="tablewrap"><table class="tbl"><thead><tr><th>Recipe</th><th>One machine a minute</th><th class="n">Raw pts</th><th>Raw resources for ${rate}/min</th><th class="n">Power</th><th class="n">Machines</th><th></th></tr></thead><tbody>`;
+      for (const x of list) {
+        const r = x.recipe, f = 60 / r.t, p = x.plan, ok = p.status === "optimal";
+        const io = r.i.map(([it, n]) => `${fmt(n * f)} ${esc(nameOf(it))}`).join(" + ") + " → " + r.p.map(([it, n]) => `${fmt(n * f)} ${esc(nameOf(it))}`).join(" + ");
+        const rawTxt = ok ? Object.entries(p.raw).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${fmt(v)} ${esc(nameOf(k))}`).join(", ") : "";
+        const have = !r.alt || mine.has(x.id);
+        h += `<tr><td><b>${esc(r.n)}</b>${r.alt ? ' <span class="tag alt">ALT</span>' : ""}<div class="muted">${esc((D.buildings[r.b] || [r.b])[0])}</div></td><td class="io">${io}</td>
+          ${ok ? `<td class="n${x.best.score ? " best" : ""}">${fmt(p.score)}</td><td class="raw">${rawTxt}</td><td class="n${x.best.power ? " best" : ""}">${fmt(p.power)} MW</td><td class="n${x.best.buildings ? " best" : ""}">${p.buildings}</td>`
+               : `<td colspan="4" class="muted">Can't be made (needs something with no allowed recipe)</td>`}
+          <td>${r.alt ? `<label class="chk sm"><input type="checkbox" data-act="mine" data-id="${esc(x.id)}"${have ? " checked" : ""}> I have it</label>` : ""}</td></tr>`;
+      }
+      h += `</tbody></table></div>`;
+    }
+    if (used.length) h += `<h3 class="h3">Used in ${used.length} recipe${used.length > 1 ? "s" : ""}</h3><div class="chips">${used.map((id) => `<button class="chip2 link" data-act="goitem" data-item="${esc(D.recipes[id].p[0][0])}">${esc(D.recipes[id].n)}${D.recipes[id].alt ? " (alt)" : ""}</button>`).join("")}</div>`;
+    return h + `</section>`;
+  }
+  $("rq").addEventListener("input", drawResearchList);
+  $("ritems").addEventListener("click", (ev) => { const b = ev.target.closest("[data-item]"); if (!b) return; rItem = b.dataset.item; drawResearch(); });
+  $("rmain").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-act], #worthGo"); if (!b) return;
+    if (b.id === "worthGo") {
+      b.disabled = true;
+      P.alternatesWorth(planOpts(), (list) => { worth = list; b.disabled = false; $("worthProg").textContent = ""; $("worthOut").innerHTML = worthHtml(list); },
+        (i, n) => { const pr = $("worthProg"); if (pr) pr.textContent = `${i} of ${n}…`; });
+      return;
+    }
+    const act = b.dataset.act;
+    if (act === "plan") { plan.targets = [{ item: b.dataset.item, rate: 60 }]; plan.force = {}; plan.pos = {}; plan.mode = "rate"; drawSide(); switchTab("flow"); solve(); }
+    else if (act === "goitem") { rItem = b.dataset.item; $("rq").value = ""; drawResearch(); $("rmain").scrollTop = 0; }
+    else if (act === "have") { if (!settings.mine.includes(b.dataset.id)) settings.mine.push(b.dataset.id); saveSettings(); worth = worth && worth.filter((x) => x.id !== b.dataset.id); solve(); }
+  });
+  $("rmain").addEventListener("change", (ev) => {
+    const t = ev.target; if (t.dataset.act !== "mine") return;
+    setMine(t.dataset.id, t.checked); solve();
+  });
+
+  // ---------------- My recipes tab: which alternates I have, and recipes never to use ----------------
+  let recQ = "";
+  function drawRecipes() {
+    const v = $("v-recipes");
+    const mine = new Set(settings.mine), banned = new Set(settings.banned);
+    const alts = Object.keys(D.recipes).filter((id) => D.recipes[id].alt);
+    const groups = {};
+    for (const id in D.recipes) { const it = D.recipes[id].p[0][0]; (groups[it] = groups[it] || []).push(id); }
+    const q = recQ.toLowerCase();
+    let h = `<div class="rtop"><input id="recq" class="q" type="search" placeholder="Search recipes or items" value="${esc(recQ)}" aria-label="Search recipes">
+      <span class="muted">${mine.size} of ${alts.length} alternates ticked</span>
+      <button class="btn sm" data-act="allmine">Tick all</button><button class="btn sm ghost" data-act="nomine">Untick all</button>
+      ${banned.size ? `<button class="btn sm ghost" data-act="unban">Allow every recipe again (${banned.size})</button>` : ""}</div>
+      <p class="note">Tick the alternates you've unlocked, then pick <b>Only ones I have</b> on the left. "Never" keeps a recipe out of every plan (handy for converter or nuclear recipes you don't want).</p><div class="rgroups">`;
+    for (const it of Object.keys(groups).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
+      const ids = groups[it].filter((id) => !q || D.recipes[id].n.toLowerCase().includes(q) || nameOf(it).toLowerCase().includes(q));
+      if (!ids.length) continue;
+      h += `<div class="rg"><div class="rgt">${esc(nameOf(it))}</div>${ids.map((id) => {
+        const r = D.recipes[id];
+        return `<div class="rr${banned.has(id) ? " banned" : ""}"><span>${esc(r.n)}${r.alt ? ' <span class="tag alt">ALT</span>' : ""} <span class="muted">${esc((D.buildings[r.b] || [r.b])[0])}</span></span>
+          ${r.alt ? `<label class="chk sm"><input type="checkbox" data-act="mine" data-id="${esc(id)}"${mine.has(id) ? " checked" : ""}> Have</label>` : "<span></span>"}
+          <label class="chk sm"><input type="checkbox" data-act="ban" data-id="${esc(id)}"${banned.has(id) ? " checked" : ""}> Never</label></div>`;
+      }).join("")}</div>`;
+    }
+    v.innerHTML = h + `</div>`;
+    const qi = $("recq");
+    qi.addEventListener("input", () => { recQ = qi.value; const pos = qi.selectionStart; drawRecipes(); const n = $("recq"); n.focus(); n.setSelectionRange(pos, pos); });
+  }
+  $("v-recipes").addEventListener("change", (ev) => {
+    const t = ev.target, id = t.dataset.id;
+    if (t.dataset.act === "mine") setMine(id, t.checked);
+    else if (t.dataset.act === "ban") { settings.banned = settings.banned.filter((x) => x !== id); if (t.checked) settings.banned.push(id); saveSettings(); }
+    else return;
+    worth = null; solve();
+  });
+  $("v-recipes").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-act]"); if (!b) return;
+    if (b.dataset.act === "allmine") settings.mine = Object.keys(D.recipes).filter((id) => D.recipes[id].alt);
+    else if (b.dataset.act === "nomine") settings.mine = [];
+    else if (b.dataset.act === "unban") settings.banned = [];
+    saveSettings(); worth = null; solve();
+  });
+  function setMine(id, on) { settings.mine = settings.mine.filter((x) => x !== id); if (on) settings.mine.push(id); saveSettings(); }
+  function saveSettings() { put("ace-recipe-settings", settings); }
+
+  // ---------------- left side ----------------
+  function itemRow(list, i, kind) {
+    const t = list[i];
+    return `<div class="irow" data-kind="${kind}" data-i="${i}">
+      <input class="iname" list="itemlist" value="${esc(nameOf(t.item))}" aria-label="Item" placeholder="Item">
+      <input class="irate" type="number" min="0" step="any" value="${t.rate}" aria-label="Per minute"><span class="per">${plan.mode === "max" && kind === "t" ? "share" : "/min"}</span>
+      <button class="x" data-del aria-label="Remove">×</button></div>`;
+  }
+  function drawSide() {
+    $("pname").value = plan.name;
+    $("targets").innerHTML = plan.targets.map((_, i) => itemRow(plan.targets, i, "t")).join("");
+    $("haves").innerHTML = plan.have.map((_, i) => itemRow(plan.have, i, "h")).join("") || `<p class="note">Nothing yet. Add ingots or parts another line already makes, and the plan uses them first.</p>`;
+    document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === plan.mode));
+    document.querySelectorAll("#altmode button").forEach((b) => b.classList.toggle("on", b.dataset.v === settings.alts));
+    $("modeNote").textContent = plan.mode === "max" ? "Makes as much as your resource limits allow. The numbers are the mix (2 and 1 = twice as many of the first)." : "";
+    $("goal").value = plan.goal;
+    $("swaps").checked = !!settings.swaps;
+    $("water").checked = !!plan.water;
+    drawLimits();
+    drawSaved();
+  }
+  function drawLimits() {
+    $("limits").innerHTML = Object.keys(D.resources).filter((k) => k !== "Water").sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((k) =>
+      `<label><span>${esc(nameOf(k))}</span><input type="number" min="0" step="any" data-res="${esc(k)}" value="${plan.limits[k] != null ? plan.limits[k] : ""}" placeholder="${fmt(D.resources[k])}"></label>`).join("");
+    // the goal list gets one "least of <resource>" choice per resource
+    const g = $("goal");
+    if (!g.querySelector("[data-res]")) {
+      for (const k of Object.keys(D.resources).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))) {
+        const o = document.createElement("option"); o.value = "res:" + k; o.dataset.res = k; o.textContent = "Least " + nameOf(k); g.appendChild(o);
+      }
+      g.value = plan.goal;
+    }
+  }
+  function drawSaved() {
+    const plans = get("ace-recipe-plans", []);
+    $("saved").innerHTML = `<option value="">Saved (${plans.length})</option>` + plans.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("");
+  }
+  function readRow(input) {
+    const row = input.closest(".irow"), list = row.dataset.kind === "t" ? plan.targets : plan.have, t = list[+row.dataset.i];
+    return { row, list, t };
+  }
+  ["targets", "haves"].forEach((id) => {
+    $(id).addEventListener("change", (ev) => {
+      const { t } = readRow(ev.target);
+      if (ev.target.classList.contains("iname")) {
+        const k = byName[ev.target.value.trim().toLowerCase()];
+        if (k) { t.item = k; plan.pos = {}; } else { ev.target.value = nameOf(t.item); toast("Pick an item from the list"); return; }
+      } else t.rate = Math.max(0, +ev.target.value || 0);
+      solve();
+    });
+    $(id).addEventListener("click", (ev) => {
+      if (!ev.target.closest("[data-del]")) return;
+      const { row, list } = readRow(ev.target);
+      list.splice(+row.dataset.i, 1); drawSide(); solve();
+    });
+  });
+  $("addTarget").onclick = () => { plan.targets.push({ item: "IronPlate", rate: 60 }); drawSide(); solve(); const all = document.querySelectorAll("#targets .iname"); all[all.length - 1].select(); };
+  $("addHave").onclick = () => { plan.have.push({ item: "IronIngot", rate: 60 }); drawSide(); solve(); const all = document.querySelectorAll("#haves .iname"); all[all.length - 1].select(); };
+  $("mode").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; plan.mode = b.dataset.v; drawSide(); solve(); };
+  $("altmode").onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; settings.alts = b.dataset.v; saveSettings(); drawSide(); worth = null; solve();
+    if (settings.alts === "mine" && !settings.mine.length) toast("Tick the alternates you have in My recipes"); };
+  $("goal").onchange = () => { plan.goal = $("goal").value; worth = null; solve(); };
+  $("swaps").onchange = () => { settings.swaps = $("swaps").checked; saveSettings(); worth = null; solve(); };
+  $("water").onchange = () => { plan.water = $("water").checked; solve(); };
+  $("limits").addEventListener("change", (ev) => { const k = ev.target.dataset.res; if (!k) return; if (ev.target.value === "") delete plan.limits[k]; else plan.limits[k] = Math.max(0, +ev.target.value); soon(); });
+  $("pname").oninput = () => { plan.name = $("pname").value || "Plan"; put("ace-recipe-current", plan); };
+
+  // saved plans: kept in this browser by name; "Copy link" puts the plan in the address for sharing
+  $("pnew").onclick = () => { plan = blank(); plan.targets = []; drawSide(); solve(); };
+  $("psave").onclick = () => {
+    const plans = get("ace-recipe-plans", []), i = plans.findIndex((p) => p.name === plan.name);
+    if (i >= 0) plans[i] = plan; else plans.push(plan);
+    put("ace-recipe-plans", JSON.parse(JSON.stringify(plans))); drawSaved(); toast(`Saved "${plan.name}"`);
+  };
+  $("pdel").onclick = () => {
+    const plans = get("ace-recipe-plans", []), i = plans.findIndex((p) => p.name === plan.name);
+    if (i < 0) { toast("This plan isn't saved"); return; }
+    plans.splice(i, 1); put("ace-recipe-plans", plans); drawSaved(); toast(`Deleted "${plan.name}"`);
+  };
+  $("saved").onchange = () => {
+    const plans = get("ace-recipe-plans", []), p = plans[+$("saved").value];
+    if (p) { plan = Object.assign(blank(), JSON.parse(JSON.stringify(p))); drawSide(); solve(); }
+  };
+  $("pshare").onclick = () => {
+    const s = btoa(unescape(encodeURIComponent(JSON.stringify(plan)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const url = location.href.split("#")[0] + "#plan=" + s;
+    history.replaceState(null, "", url);
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast("Link copied"), () => toast("Link is in the address bar"));
+  };
+  function fromHash() {
+    const m = location.hash.match(/plan=([A-Za-z0-9_-]+)/);
+    if (!m) return null;
+    try { return JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return null; }
+  }
+
+  // "Use my factory's spare": what the machines on our server make beyond what they use, right now
+  $("fromLive").onclick = async () => {
+    const b = $("fromLive"); b.disabled = true;
+    try {
+      const r = await fetch(LIVE_API, { cache: "no-store" }).then((x) => x.json());
+      const net = {};
+      const add = (name, v) => { const k = byName[String(name || "").toLowerCase()]; if (k) net[k] = (net[k] || 0) + v; };
+      for (const m of (r.factory && r.factory.buildings) || []) {
+        if (m.producing === false) continue;
+        (m.outputs || []).forEach((o) => add(o.item, +o.perMin || 0));
+        (m.inputs || []).forEach((o) => add(o.item, -(+o.perMin || 0)));
+      }
+      for (const e of (r.extractors && r.extractors.extractors) || []) if (e.producing !== false) add(e.resource, +e.perMin || 0);
+      const spare = Object.entries(net).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]);
+      if (!spare.length) { toast("Nothing spare on the server right now"); return; }
+      plan.have = spare.map(([item, v]) => ({ item, rate: Math.round(v * 100) / 100 }));
+      drawSide(); solve(); toast(`Added ${spare.length} spare item${spare.length > 1 ? "s" : ""} from the server`);
+    } catch (e) { toast("Couldn't reach the server"); }
+    finally { b.disabled = false; }
+  };
+
+  // ---------------- tabs ----------------
+  function switchTab(t) {
+    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    ["flow", "build", "research", "recipes"].forEach((k) => ($("v-" + k).hidden = k !== t));
+    if (t === "flow") { drawFlow(); } else if (t === "build") drawBuild(); else if (t === "research") drawResearch(); else drawRecipes();
+  }
+  $("tabs").onclick = (ev) => { const b = ev.target.closest("button"); if (b) switchTab(b.dataset.tab); };
+  $("gfit").onclick = () => G.fit();   // the whole chart, however small
+  $("gtidy").onclick = () => { plan.pos = {}; G.tidy(); put("ace-recipe-current", plan); };
+  $("gin").onclick = () => G.zoomBy(1.25);
+  $("gout").onclick = () => G.zoomBy(0.8);
+  window.addEventListener("resize", () => { if (G && !$("v-flow").hidden) G.fit(0.55); });
+
+  // on map.aceclan.lol the links stay on the server's own pages (/ and /blueprints)
+  if (ON_MAP) {
+    document.querySelectorAll("[data-map]").forEach((a) => (a.href = "/"));
+    document.querySelectorAll("[data-bp]").forEach((a) => (a.href = "/blueprints"));
+  }
+
+  // ---------------- start ----------------
+  fetch(BASE + "data.json").then((r) => r.json()).then((data) => {
+    D = data; P = AcePlan.create(D);
+    for (const k in D.items) byName[D.items[k][0].toLowerCase()] = k;
+    $("itemlist").innerHTML = itemsWithRecipes().map((k) => `<option value="${esc(nameOf(k))}">`).join("");
+    G = AceGraph.create($("graph"), {
+      onPick: (n) => showPop(n && n.kind !== "have" ? n : null),
+      onMoved: (pos) => { plan.pos = pos; put("ace-recipe-current", plan); },
+    });
+    plan = Object.assign(blank(), fromHash() || get("ace-recipe-current", null) || {});
+    if (!Array.isArray(plan.targets)) plan.targets = [];
+    drawSide();
+    const tab = (location.hash.match(/tab=(\w+)/) || [])[1];
+    if (tab && $("v-" + tab)) switchTab(tab);
+    solve();
+  }).catch(() => { $("sum").innerHTML = `<span class="bad">Couldn't load the recipe list.</span>`; });
+})();

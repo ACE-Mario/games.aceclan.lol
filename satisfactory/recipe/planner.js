@@ -1,0 +1,201 @@
+// ACE factory planner: turns a wish list ("60 Motors a minute") into machines, using the solver in lp.js.
+//
+//   const P = AcePlan.create(data)          data = data.json (see tools/satisfactory/recipe_gamedata.py)
+//   P.plan(opts)      -> one plan (machines per recipe, raw resources, power, every item's flow)
+//   P.research(item, opts) -> every recipe that makes `item`, each costed as if it were the only way to make it
+//   P.alternatesWorth(opts, done) -> for a plan, how much each alternate you DON'T have would save (async, chunks)
+//
+// opts (all optional except targets):
+//   targets  [{ item, rate }]   items wanted, per minute (in "max" mode, the rates are only the mix: 2:1 etc.)
+//   mode     "rate" (make exactly this much) | "max" (make as much as the resource limits allow)
+//   goal     "resources" (fewest raw resources, rare ones count more) | "power" | "machines" | "res:<id>" (least of one)
+//   off      Set or array of recipe ids that may NOT be used (alternates you haven't unlocked, recipes you dislike)
+//   force    { item: recipeId }  only this recipe may make that item
+//   limits   { resourceId: most per minute }   (missing = the whole map's amount)
+//   have     [{ item, rate }]    items you already make somewhere else and can feed in for free
+//   water    true = count water as a (cheap) resource; false = water is free
+//
+// Variables in the linear program: one per usable recipe (machines at 100 % clock), one per raw resource
+// (amount mined a minute), one per "have" item (amount fed in), plus a scale for "max" mode.
+(function (root) {
+  "use strict";
+  const LP = root.AceLP || (typeof require !== "undefined" ? require("./lp.js") : null);
+  const TINY = 1e-6;
+
+  function create(data) {
+    const items = data.items, recipes = data.recipes, buildings = data.buildings, resources = data.resources;
+    // how rare each resource is: iron (the most common solid) counts 1, uranium about 44, water ~0
+    const BASE = resources.OreIron || 92100;
+    const weight = {};
+    for (const k in resources) weight[k] = k === "Water" ? 0 : BASE / resources[k];
+
+    // made[item] = recipe ids that list the item as a product; rates per minute at 100 % clock
+    const made = {};
+    const per = {};                                  // per[recipe] = { item: net per minute for one machine }
+    for (const id in recipes) {
+      const r = recipes[id], f = 60 / r.t, net = {};
+      for (const [it, n] of r.i) net[it] = (net[it] || 0) - n * f;
+      for (const [it, n] of r.p) { net[it] = (net[it] || 0) + n * f; (made[it] = made[it] || []).push(id); }
+      per[id] = net;
+    }
+    const mw = (id) => { const r = recipes[id]; return r.mw != null ? r.mw : (buildings[r.b] ? buildings[r.b][1] : 0); };
+
+    function plan(o) {
+      const targets = (o.targets || []).filter((t) => items[t.item] && t.rate > 0);
+      if (!targets.length) return { status: "empty" };
+      const off = o.off instanceof Set ? o.off : new Set(o.off || []);
+      const force = o.force || {};
+      const usable = (rid, item) => {
+        if (off.has(rid) && !Object.values(force).includes(rid)) return false;
+        // a forced item may only come from its forced recipe (as main product or byproduct)
+        for (const it in force) if (force[it] !== rid && per[rid][it] > 0) return false;
+        return true;
+      };
+      // walk back from the targets to find every item and recipe that could matter
+      const itemSet = new Set(), recSet = new Set(), todo = targets.map((t) => t.item);
+      for (const h of o.have || []) if (items[h.item]) todo.push(h.item);
+      while (todo.length) {
+        const it = todo.pop();
+        if (itemSet.has(it)) continue;
+        itemSet.add(it);
+        for (const rid of made[it] || []) {
+          if (recSet.has(rid) || !usable(rid, it)) continue;
+          recSet.add(rid);
+          for (const k in per[rid]) if (!itemSet.has(k)) todo.push(k);
+        }
+      }
+      const recList = [...recSet], resList = [...itemSet].filter((k) => resources[k] != null);
+      const haveList = (o.have || []).filter((h) => items[h.item] && h.rate > 0);
+      const nR = recList.length, nE = resList.length, nH = haveList.length;
+      const max = o.mode === "max";
+      const n = nR + nE + nH + (max ? 1 : 0), S = n - 1;   // S = the scale column in max mode
+      const cost = new Array(n).fill(0);
+      const goal = o.goal || "resources";
+      const resCost = (k) => (k === "Water" ? (o.water ? 0.02 : 0) : weight[k]);
+      for (let j = 0; j < nR; j++) {
+        const id = recList[j];
+        // the goal, plus tiny tie-breakers so equal plans prefer fewer machines and less power
+        cost[j] = goal === "power" ? mw(id) + TINY : goal === "machines" ? 1 : TINY * (1 + mw(id) / 100);
+      }
+      for (let j = 0; j < nE; j++) {
+        const k = resList[j];
+        if (goal === "resources") cost[nR + j] = resCost(k);
+        else if (goal.startsWith("res:")) cost[nR + j] = k === goal.slice(4) ? 1 : 1e-4 * resCost(k);
+        else cost[nR + j] = 1e-4 * resCost(k);
+      }
+      // free inputs cost nothing, but a whisker more than zero so the plan doesn't pull in unneeded ones
+      for (let j = 0; j < nH; j++) cost[nR + nE + j] = 1e-9;
+      if (max) {
+        // the scale dwarfs everything else, so the solver grows output first, then saves resources
+        for (let j = 0; j < S; j++) cost[j] *= 1e-6;
+        cost[S] = -1;
+      }
+
+      const rows = [];
+      const want = {};
+      for (const t of targets) want[t.item] = (want[t.item] || 0) + t.rate;
+      for (const it of itemSet) {
+        const a = {};
+        recList.forEach((id, j) => { const v = per[id][it]; if (v) a[j] = v; });
+        const e = resList.indexOf(it); if (e >= 0) a[nR + e] = 1;
+        haveList.forEach((h, j) => { if (h.item === it) a[nR + nE + j] = 1; });
+        if (max) { if (want[it]) a[S] = -want[it]; rows.push({ a, op: ">=", b: 0 }); }
+        else rows.push({ a, op: ">=", b: want[it] || 0 });
+      }
+      // mining limits (or, without limits, still a cap so "max" mode can't run away)
+      const limits = o.limits || {};
+      resList.forEach((k, j) => {
+        let lim = limits[k] != null ? limits[k] : resources[k];
+        if (o.noLimits && !max && limits[k] == null) return;
+        if (lim < 9e15) rows.push({ a: { [nR + j]: 1 }, op: "<=", b: Math.max(0, lim) });
+      });
+      haveList.forEach((h, j) => rows.push({ a: { [nR + nE + j]: 1 }, op: "<=", b: h.rate }));
+
+      const sol = LP.solve({ n, cost, rows });
+      if (sol.status !== "optimal") return { status: sol.status, targets };
+      return summarise(sol.x, { recList, resList, haveList, nR, nE, max, S, targets, want });
+    }
+
+    // turn the solver's numbers into something the page can draw
+    function summarise(x, c) {
+      const scale = c.max ? x[c.S] : 1;
+      const used = [], flow = {};
+      const add = (it, k, v) => { const f = (flow[it] = flow[it] || { made: 0, used: 0, mined: 0, fed: 0, out: 0 }); f[k] += v; };
+      let power = 0, machines = 0, buildingsTotal = 0;
+      c.recList.forEach((id, j) => {
+        const m = x[j];
+        if (m < 1e-5) return;                          // dust left by the solver's tiny nudges
+        const r = recipes[id];
+        used.push({ id, machines: m, power: m * mw(id) });
+        power += m * mw(id); machines += m; buildingsTotal += Math.ceil(m - 1e-6);
+        for (const it in per[id]) per[id][it] > 0 ? add(it, "made", per[id][it] * m) : add(it, "used", -per[id][it] * m);
+        void r;
+      });
+      const raw = {};
+      let score = 0;
+      c.resList.forEach((k, j) => { const v = x[c.nR + j]; if (v > 1e-4) { raw[k] = v; add(k, "mined", v); score += v * weight[k]; } });
+      const fed = {};
+      c.haveList.forEach((h, j) => { const v = x[c.nR + c.nE + j]; if (v > 1e-4) { fed[h.item] = (fed[h.item] || 0) + v; add(h.item, "fed", v); } });
+      const out = {};
+      for (const it in c.want) { out[it] = c.want[it] * scale; add(it, "out", out[it]); }
+      // anything made beyond what's used and wanted is a leftover (sink it, or feed it back somewhere)
+      const spare = {};
+      for (const it in flow) {
+        const f = flow[it], extra = f.made + f.mined + f.fed - f.used - f.out;
+        if (extra > 1e-4) spare[it] = extra;
+      }
+      used.sort((a, b) => b.machines - a.machines);
+      return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, machines, buildings: buildingsTotal, score };
+    }
+
+    // every recipe that makes `item`, each tried as the only way to make it (everything else may use any allowed recipe)
+    function research(item, o) {
+      const rate = (o && o.rate) || 60;
+      const list = (made[item] || []).map((rid) => {
+        const p = plan(Object.assign({}, o, { targets: [{ item, rate }], mode: "rate", force: Object.assign({}, o && o.force, { [item]: rid }),
+          off: new Set([...(o && o.off ? o.off : [])].filter((x) => x !== rid)) }));
+        return { id: rid, recipe: recipes[rid], plan: p, locked: !!(o && o.off && new Set(o.off).has(rid)) };
+      });
+      const ok = list.filter((x) => x.plan.status === "optimal");
+      const best = (k) => Math.min(...ok.map((x) => x.plan[k]));
+      const b = { score: best("score"), power: best("power"), buildings: best("buildings") };
+      for (const x of list) x.best = x.plan.status !== "optimal" ? {} :
+        { score: x.plan.score <= b.score + 1e-6, power: x.plan.power <= b.power + 1e-6, buildings: x.plan.buildings <= b.buildings };
+      const key = { power: "power", machines: "buildings" }[(o && o.goal) || ""] || "score";
+      list.sort((a, b2) => (a.plan.status === "optimal" ? a.plan[key] : Infinity) - (b2.plan.status === "optimal" ? b2.plan[key] : Infinity));
+      return list;
+    }
+
+    // which switched-off recipes would make this plan cheaper? Runs one plan per recipe, a few at a time so the page
+    // stays responsive; done(list) gets [{ id, saving (0..1 of the goal), plan }] best first.
+    function alternatesWorth(o, done, progress) {
+      const base = plan(o);
+      const off = [...(o.off instanceof Set ? o.off : new Set(o.off || []))];
+      const key = o.goal === "power" ? "power" : o.goal === "machines" ? "buildings" : "score";
+      const out = [];
+      let i = 0;
+      function step() {
+        const end = Math.min(off.length, i + 6);
+        for (; i < end; i++) {
+          const id = off[i];
+          const p = plan(Object.assign({}, o, { off: off.filter((x) => x !== id) }));
+          if (p.status !== "optimal" || !p.recipes.some((r) => r.id === id)) continue;
+          if (base.status !== "optimal") { out.push({ id, saving: 1, plan: p }); continue; }
+          // share of the goal saved; in max mode, how much more comes out
+          const saving = o.mode === "max" ? (p.scale - base.scale) / (base.scale || 1) : (base[key] - p[key]) / (Math.abs(base[key]) || 1);
+          if (saving > 1e-4) out.push({ id, saving, plan: p });
+        }
+        if (progress) progress(i, off.length);
+        if (i < off.length) setTimeout(step, 0);
+        else done(out.sort((a, b) => b.saving - a.saving));
+      }
+      step();
+    }
+
+    return { plan, research, alternatesWorth, weight, made, per, mw };
+  }
+
+  const api = { create };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.AcePlan = api;
+})(typeof self !== "undefined" ? self : this);

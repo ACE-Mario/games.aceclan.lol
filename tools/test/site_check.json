@@ -1,9 +1,9 @@
 {
   "ignore_links": [
     [
-      "^satisfactory/(blueprints/)?shell\\.html$",
+      "^satisfactory/(blueprints/|recipe/)?shell\\.html$",
       "^/",
-      "shell.html pages are served by the ACE Stats mod on map.aceclan.lol, which has its own routes (/blueprints, /api/...)"
+      "shell.html pages are served by the ACE Stats mod on map.aceclan.lol, which has its own routes (/blueprints, /recipe, /api/...)"
     ],
     [
       "^tools/gamekit/templates/",
