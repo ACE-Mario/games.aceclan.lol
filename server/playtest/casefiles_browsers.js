@@ -1,7 +1,8 @@
 // Browser check for ACE Case Files cases: three real browsers (Ann, Bo, Cy) open a room, the leader opens a case from
 // the shelf, every player opens every card in their hand (a card with a bad shape fails to draw), the leader opens
 // every sealed lead, picks the right answer from cases.json, everyone readies up, and the reveal must say
-// "Case solved". Run it after adding or editing a case, alongside `python -I party/case/tools/check_cases.py`.
+// "Case solved". Along the way it also uses the Dec 29 tools: the Timeline view on every screen, a red string tied
+// between two board cards (and its tag), the Find box, a hunch, and the detective report after the reveal. Run it after adding or editing a case, alongside `python -I party/case/tools/check_cases.py`.
 //
 //   python server/server.py --local                       # in another terminal
 //   node server/playtest/casefiles_browsers.js [case ids, comma separated (default: all)] [width 1280] [height 800]
@@ -79,12 +80,45 @@ async function playCase(browser, c) {
   }
   await leader.screenshot({ path: `${OUT}/${c.id}-desk.png` });
 
+  // ---- The board tools: timeline, find, red string, hunch -------------------------------------------------
+  for (const page of pages) {
+    await tap(page, '[data-view="time"]');
+    await sleep(250);
+    if (!await page.$(".cf-timeline li, .cf-timeline .cf-empty")) errors.push(`${await page.evaluate(() => localStorage.getItem("ace-name"))}: the timeline didn't draw`);
+    await tap(page, '[data-view="cork"]');
+  }
+  await leader.fill("#find", c.suspects[0].name.split(" ")[0]);
+  await sleep(250);
+  await leader.fill("#find", "");
+  const boardIds = await leader.$$eval("#board .mini[data-card]", els => els.map(e => e.dataset.card));
+  if (boardIds.length >= 2) {
+    await tap(leader, `#board [data-card="${boardIds[0]}"]`);
+    await sleep(200);
+    await tap(leader, '[data-do="tie"]');
+    await sleep(200);
+    await tap(leader, `#board [data-card="${boardIds[1]}"]`);
+    await sleep(700);
+    if (await leader.$("#noteIn")) {
+      await leader.fill("#noteIn", "test tag");
+      await tap(leader, '[data-note="save"]');
+    }
+    await sleep(600);
+    const knots = await others[0].$$eval(".knot", els => els.map(e => e.textContent));
+    if (W > 860 && !knots.includes("test tag")) errors.push(`Bo can't see the red string's tag (${JSON.stringify(knots)})`);
+  }
+  await tap(others[0], '.nb-mode [data-mode="hunch"]');
+  await sleep(150);
+  await tap(others[0], `.nb-pick[data-part="who"][data-v="${c.answer.who}"]`);
+  await sleep(300);
+  await tap(others[0], '.nb-mode [data-mode="team"]');
+
   // ---- Open every lead (a lead needs two taps: arm, then confirm) -------------------------------------------
   for (let k = 0; k < (c.leads || []).length; k++) {
-    if (!await leader.$("[data-lead]")) break;
-    await tap(leader, "[data-lead]");
+    const LEAD = '[data-lead]:not([data-lead="hint"]):not([data-lead="check"])';      // not the chief's hint or theory check
+    if (!await leader.$(LEAD)) break;
+    await tap(leader, LEAD);
     await sleep(150);
-    if (await leader.$("[data-lead]")) await tap(leader, "[data-lead]");
+    if (await leader.$(LEAD)) await tap(leader, LEAD);
     await sleep(400);
   }
 
@@ -101,6 +135,8 @@ async function playCase(browser, c) {
   await leader.screenshot({ path: `${OUT}/${c.id}-reveal.png` });
   const reveal = (await leader.evaluate(() => document.querySelector(".cf-reveal")?.innerText || "")).replace(/\s+/g, " ");
   for (const page of pages) await page.context().close();
+  if (!/detective report/i.test(reveal)) errors.push("no detective report after the reveal");
+  if (!/suspected the culprit first/i.test(reveal)) errors.push("the report doesn't say who called it first (Bo's hunch)");
   return { solved: /case solved/i.test(reveal), reveal: reveal.slice(0, 160), errors };
 }
 

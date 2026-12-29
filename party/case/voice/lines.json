@@ -4,5 +4,17 @@
   {"id": "lobby-3", "text": "Welcome back to the office. The kettle's on.", "context": "Noir, the office at night.", "on": "^ACE Case Files"},
   {"id": "case-1", "text": "New case. Let's get to work.", "context": "Opening a new case, moody.", "on": "^Case No"},
   {"id": "case-2", "text": "Read your evidence. Somebody's lying.", "context": "Opening a new case, moody.", "on": "^Case No"},
-  {"id": "case-3", "text": "The clock's ticking on this one.", "context": "Opening a new case, moody.", "on": "^Case No"}
+  {"id": "case-3", "text": "The clock's ticking on this one.", "context": "Opening a new case, moody.", "on": "^Case No"},
+  {"id": "accuse-1", "text": "The accusation is made. Let's see if it holds.", "context": "The team has just locked in their accusation. Tense, slow.", "on": "^The accusation"},
+  {"id": "accuse-2", "text": "Everyone's locked in. No going back now.", "context": "The team has just locked in their accusation. Tense, slow.", "on": "^The accusation"},
+  {"id": "accuse-3", "text": "Who, how and why. Let's open the envelope.", "context": "The team has just locked in their accusation. Tense, slow.", "on": "^The accusation"},
+  {"id": "closed-1", "text": "Case closed. Every piece, right where it belongs.", "context": "Perfect solve, all three right. Quietly proud.", "on": "^Case closed"},
+  {"id": "closed-2", "text": "Clean work, detectives. The file goes in the cabinet.", "context": "Perfect solve, all three right. Quietly proud.", "on": "^Case closed"},
+  {"id": "closed-3", "text": "Three for three. Somebody buy these people a coffee.", "context": "Perfect solve, all three right. Dry humour.", "on": "^Case closed"},
+  {"id": "caught-1", "text": "You caught them. The details are a little fuzzy, but they're caught.", "context": "Right culprit, but how or why was wrong. Half pleased.", "on": "^Culprit caught"},
+  {"id": "caught-2", "text": "Right person. The rest of the story needs work.", "context": "Right culprit, but how or why was wrong. Half pleased.", "on": "^Culprit caught"},
+  {"id": "caught-3", "text": "Good enough for the judge. Not good enough for me.", "context": "Right culprit, but how or why was wrong. Gruff.", "on": "^Culprit caught"},
+  {"id": "unsolved-1", "text": "Wrong person. Somewhere out there, someone's laughing.", "context": "Wrong culprit. Disappointed, not cruel.", "on": "^Case unsolved"},
+  {"id": "unsolved-2", "text": "That's not our culprit. Read the file again.", "context": "Wrong culprit. Disappointed, not cruel.", "on": "^Case unsolved"},
+  {"id": "unsolved-3", "text": "This one got away from us. It happens.", "context": "Wrong culprit. Disappointed, not cruel.", "on": "^Case unsolved"}
 ]

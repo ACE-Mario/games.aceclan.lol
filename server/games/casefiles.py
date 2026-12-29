@@ -4,7 +4,15 @@ Every player is dealt different evidence (witness statements, camera stills, rec
 they can see. They talk it through on the call, pin the cards that matter to the shared board (the board only
 has so much room), cross suspects off the shared notebook, and can open sealed leads at a cost. When everyone
 has locked in the same accusation (who, how and why), the server reveals the answer one part at a time and
-scores it: 50 for who, 25 each for how and why, minus 10 for each lead opened.
+scores it: 50 for who, 25 each for how and why, minus 10 for each lead opened, 5 for each hint from the chief and
+10 for the one theory check.
+
+The cork board is a real board: anyone can drag the cards about (shared positions in s["spots"]) and tie red
+string between two cards with a short note (s["strings"]). Each detective also keeps their own hunch for who, how
+and why (s["hunch"]), shown as coloured dots on the shared accusation, so quieter players' views are on screen
+and the picks stop being a tug of war. The chief's hints name the cards behind each step of the solution (never
+the conclusion), and one theory check says how many of the current picks are right, not which. After the reveal
+a detective report says who held the key cards, which key cards never made the board, and who called it first.
 
 Cases are in case/cases.json (check them with case/tools/check_cases.py). Nothing a player shouldn't see
 leaves the server: other players' cards, which cards are key, sealed leads and the answer stay here until the
@@ -25,6 +33,10 @@ SAVE = os.environ.get("ACE_CASE_SAVE") or os.path.join(SITE, "server", "saved", 
 PARTS = ("who", "how", "why")
 POINTS = {"who": 50, "how": 25, "why": 25}
 LEAD_COST = 10
+HINT_COST = 5                 # each nudge from the chief: names the cards behind one step of the solution
+CHECK_COST = 10               # the one theory check per case: "2 of 3 are right"
+MAX_STRINGS = 40              # red strings on one board
+NOTE_LEN = 40                 # characters on a string's tag
 REVEAL_GAP = 3.2              # seconds between each part of the reveal
 BOARD = {"normal": 0.4, "tight": 0.25, "open": 1.0}
 
@@ -136,6 +148,11 @@ class CaseFiles(SeatedGame):
             "pinned": [], "opened": [], "picks": {p: None for p in PARTS}, "pick_by": {},
             "crossed": {p: [] for p in PARTS}, "ready": [], "t0": time.time(), "secs": None,
             "step": 0, "step_at": 0, "score": None, "names": {},
+            # the cork board: where each card sits (fractions of the board) and the red strings between cards
+            "spots": {}, "strings": [],
+            # each seat's own hunch {"who": id, ...}, the first seat to suspect the real culprit, every card that
+            # was ever pinned (for the report), hints taken and the one theory check
+            "hunch": {}, "called": None, "ever": [], "hints": 0, "check": None,
         })
         for i, pid in enumerate(s["seats"]):
             s["names"][str(i)] = room.players.get(pid, {}).get("name", "Someone")
@@ -156,6 +173,38 @@ class CaseFiles(SeatedGame):
             if lead["card"]["id"] == cid:
                 return lead["card"]
         return None
+
+    def _fresh(self, s):
+        """Rooms saved before the red-string board/hunches/hints existed: give them the new keys."""
+        for k, v in (("spots", {}), ("strings", []), ("hunch", {}), ("called", None), ("ever", []),
+                     ("hints", 0), ("check", None)):
+            s.setdefault(k, v)
+
+    def _on_board(self, s, case, cid):
+        """Is this card on the shared board right now (case file, pinned or an opened lead)?"""
+        if any(c["id"] == cid and c.get("public") for c in case["cards"]):
+            return True
+        if any(p["id"] == cid for p in s["pinned"]):
+            return True
+        opened = {o["id"] for o in s["opened"]}
+        return any(l["card"]["id"] == cid and l["id"] in opened for l in case.get("leads", []))
+
+    def _penalty(self, s):
+        return LEAD_COST * len(s["opened"]) + HINT_COST * s.get("hints", 0) + (CHECK_COST if s.get("check") else 0)
+
+    def _choices(self, case, part):
+        return case["suspects"] if part == "who" else case[part]
+
+    def _where(self, room, s, case, cid):
+        """Where a card is right now, for the chief's hints: never says what's on it."""
+        if self._on_board(s, case, cid):
+            return "on the board"
+        for i, hand in enumerate(s["hands"]):
+            if cid in hand:
+                return f"in {self.seat_name(room, s, i)}'s evidence"
+        if any(l["card"]["id"] == cid for l in case.get("leads", [])):
+            return "in a sealed lead"
+        return "in the case file"
 
     def _elapsed(self, s):
         if s.get("secs") is not None:
@@ -179,6 +228,7 @@ class CaseFiles(SeatedGame):
         case = self._case(s)
         if not case:
             return "This case has gone missing from the shelf."
+        self._fresh(s)
         name = self.seat_name(room, s, seat)
 
         if action == "pin":
@@ -190,6 +240,8 @@ class CaseFiles(SeatedGame):
             if len(s["pinned"]) >= s["limit"]:
                 return f"The board is full ({s['limit']} cards). Unpin one of yours to make room."
             s["pinned"].append({"id": cid, "seat": seat})
+            if cid not in s["ever"]:
+                s["ever"].append(cid)
             self._log(s, f"{name} pinned \"{self._card(case, cid)['title']}\" to the board.", "good")
             return None
 
@@ -201,6 +253,9 @@ class CaseFiles(SeatedGame):
             if hit["seat"] != seat:
                 return "Only the person who pinned a card can take it down."
             s["pinned"].remove(hit)
+            # the card leaves the board: so do its strings and its spot (it goes back to the next free place)
+            s["strings"] = [x for x in s["strings"] if cid not in (x["a"], x["b"])]
+            s["spots"].pop(cid, None)
             self._log(s, f"{name} took \"{self._card(case, cid)['title']}\" off the board.")
             return None
 
@@ -213,6 +268,77 @@ class CaseFiles(SeatedGame):
                 return None
             s["opened"].append({"id": lid, "seat": seat})
             self._log(s, f"{name} followed a lead: {lead['title']} (-{LEAD_COST} points).", "admin")
+            return None
+
+        if action == "move":
+            # drag a card about the cork board; x, y are fractions of the board (0 = left/top edge)
+            cid = str(data.get("card", ""))
+            if not self._on_board(s, case, cid):
+                return None                                   # it was taken down while being dragged: fine
+            try:
+                x, y = float(data.get("x")), float(data.get("y"))
+            except (TypeError, ValueError):
+                return "Bad spot."
+            if x != x or y != y:                              # NaN
+                return "Bad spot."
+            s["spots"][cid] = [round(min(1.0, max(0.0, x)), 4), round(min(1.0, max(0.0, y)), 4)]
+            return None
+
+        if action == "string":
+            # tie red string between two board cards, or cut it if it's already there
+            a, b = str(data.get("a", "")), str(data.get("b", ""))
+            if a == b or not (self._on_board(s, case, a) and self._on_board(s, case, b)):
+                return "Both cards have to be on the board."
+            old = next((x for x in s["strings"] if {x["a"], x["b"]} == {a, b}), None)
+            if old:
+                s["strings"].remove(old)
+                return None
+            if len(s["strings"]) >= MAX_STRINGS:
+                return f"The board has {MAX_STRINGS} strings already. Cut one first."
+            note = " ".join(str(data.get("note", "")).split())[:NOTE_LEN]
+            s["strings"].append({"a": a, "b": b, "note": note, "seat": seat})
+            self._log(s, f"{name} tied \"{self._card(case, a)['title']}\" to \"{self._card(case, b)['title']}\""
+                         + (f": {note}" if note else "."))
+            return None
+
+        if action == "string_note":
+            a, b = str(data.get("a", "")), str(data.get("b", ""))
+            old = next((x for x in s["strings"] if {x["a"], x["b"]} == {a, b}), None)
+            if not old:
+                return "That string has been cut."
+            old["note"] = " ".join(str(data.get("note", "")).split())[:NOTE_LEN]
+            return None
+
+        if action == "hunch":
+            # your own private-but-shown guess: one per part, tap again to drop it
+            part = data.get("part")
+            if part not in PARTS:
+                return "Pick who, how or why."
+            value = data.get("value")
+            if value is not None and value not in {c["id"] for c in self._choices(case, part)}:
+                return "That isn't one of the choices."
+            mine = s["hunch"].setdefault(str(seat), {})
+            mine[part] = None if mine.get(part) == value else value
+            if part == "who" and mine[part] == case["answer"]["who"] and not s["called"]:
+                s["called"] = {"seat": seat, "secs": round(self._elapsed(s))}    # kept secret until the reveal
+            return None
+
+        if action == "hint":
+            steps = case.get("steps", [])
+            if s["hints"] >= len(steps):
+                return "The chief has nothing more to tell you."
+            s["hints"] += 1
+            self._log(s, f"{name} asked the chief for a hint (-{HINT_COST} points).", "admin")
+            return None
+
+        if action == "check":
+            if s["check"]:
+                return "You've had your theory check for this case."
+            if any(s["picks"][p] is None for p in PARTS):
+                return "Pick a who, a how and a why first, then check them."
+            right = sum(1 for p in PARTS if s["picks"][p] == case["answer"][p])
+            s["check"] = {"picks": dict(s["picks"]), "right": right, "by": seat}
+            self._log(s, f"{name} checked the theory: {right} of 3 right (-{CHECK_COST} points).", "admin")
             return None
 
         if action == "pick":
@@ -277,7 +403,8 @@ class CaseFiles(SeatedGame):
         score = sum(POINTS[p] for p in PARTS if s["picks"][p] == ans[p])
         s["got"] = {p: s["picks"][p] == ans[p] for p in PARTS}
         s["raw"] = score
-        s["score"] = max(0, score - LEAD_COST * len(s["opened"]))
+        self._fresh(s)
+        s["score"] = max(0, score - self._penalty(s))
         self._log(s, "Everyone's locked in. The accusation is made...", "go")
 
     def tick(self, room, now):
@@ -362,6 +489,7 @@ class CaseFiles(SeatedGame):
         case = self._case(s) if s.get("case") else None
         if not case:
             return {"phase": "lobby", "shelf": self.shelf()}
+        self._fresh(s)
         names = {i: self.seat_name(room, s, i) for i in range(len(s["seats"]))}
         done = s.get("phase") == "done"
         lead_ids = {o["id"]: o["seat"] for o in s["opened"]}
@@ -392,6 +520,19 @@ class CaseFiles(SeatedGame):
             "leadCost": LEAD_COST, "points": POINTS,
             "picks": s["picks"], "pickBy": {p: names.get(v, "") for p, v in s["pick_by"].items()},
             "crossed": s["crossed"], "ready": s["ready"], "step": s.get("step", 0),
+            # the cork board: shared card spots and red strings (only between cards still on the board)
+            "spots": s["spots"],
+            "strings": [dict(x, by=names.get(x["seat"], "")) for x in s["strings"]],
+            # everyone's hunches, by seat, so the page can draw coloured dots on the accusation
+            "hunch": {k: v for k, v in s["hunch"].items()},
+            # the chief's hints so far: per step, the cards behind it and where they are (never the conclusion)
+            "hints": [{"n": i + 1, "cards": [{"id": cid, "title": (self._card(case, cid) or {}).get("title", "?"),
+                                              "where": self._where(room, s, case, cid)} for cid in st["cards"]]}
+                      for i, st in enumerate(case.get("steps", [])[:s["hints"]])],
+            "hintsLeft": max(0, len(case.get("steps", [])) - s["hints"]),
+            "hintCost": HINT_COST, "checkCost": CHECK_COST,
+            "check": ({"picks": s["check"]["picks"], "right": s["check"]["right"],
+                       "by": names.get(s["check"]["by"], "")} if s["check"] else None),
         }
         if s["phase"] in ("reveal", "done"):
             ans = case["answer"]
@@ -412,4 +553,35 @@ class CaseFiles(SeatedGame):
                 out["file"] = [dict(public_card(c), heldBy=held.get(c["id"], ""), key=bool(c.get("key")))
                                for c in case["cards"]] + [dict(public_card(l["card"]), lead=l["title"]) for l in case.get("leads", [])]
                 out["shelf"] = self.shelf()
+                out["report"] = self._report(s, case, names)
         return out
+
+    def _report(self, s, case, names):
+        """The detective report after the reveal: who held the key cards, which made the board, whose hunches
+        were right, who suspected the culprit first, and the key cards nobody pinned."""
+        keys = {c["id"] for c in case["cards"] if c.get("key") and not c.get("public")}
+        ever = set(s.get("ever", []))
+        ans = case["answer"]
+        people = []
+        for i, hand in enumerate(s["hands"]):
+            hunch = s["hunch"].get(str(i), {})
+            people.append({
+                "seat": i, "name": names.get(i, "Someone"), "cards": len(hand),
+                "keys": sum(1 for c in hand if c in keys),
+                "keysPinned": sum(1 for c in hand if c in keys and c in ever),
+                "pinned": sum(1 for c in hand if c in ever),
+                "hunch": {p: (hunch.get(p) == ans[p]) if hunch.get(p) else None for p in PARTS},
+            })
+        missed = []
+        for i, hand in enumerate(s["hands"]):
+            for cid in hand:
+                if cid in keys and cid not in ever:
+                    missed.append({"id": cid, "title": self._card(case, cid)["title"], "by": names.get(i, "")})
+        called = s.get("called")
+        return {
+            "people": people, "missed": missed,
+            "called": {"name": names.get(called["seat"], "Someone"), "secs": called["secs"]} if called else None,
+            "leads": len(s["opened"]), "hints": s.get("hints", 0), "checked": bool(s.get("check")),
+            "costs": {"leads": LEAD_COST * len(s["opened"]), "hints": HINT_COST * s.get("hints", 0),
+                      "check": CHECK_COST if s.get("check") else 0},
+        }

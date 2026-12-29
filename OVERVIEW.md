@@ -96,7 +96,14 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
 - `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;
   check with `python -I party/case/tools/check_cases.py`: ids, answers, card shapes, every suspect named on a card;
-  browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, accuse, must be solved). `casefiles.py`
+  browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, use the board tools, accuse, must be solved).
+  Desk tools (Dec 29): free cork board on wide screens (drag cards, shared `spots` as fractions; red `strings` with a tag, knot
+  = edit/cut; phones keep the grid + "Tied to" chips in the viewer), Timeline view (every clock time in the cards you can see,
+  read from the text client-side), Find box, per-player `hunch` dots (notebook "Team pick / My hunch" switch), Leads & hints
+  panel (sealed leads -10, chief's hints from `steps` naming cards + where they are -5, one theory check "N of 3 right" -10),
+  private notes (localStorage `ace-case-notes-<id>`), detective report after the reveal (key cards held/pinned, missed key
+  cards, who suspected the culprit first). Status words "The accusation" / "Case closed" / "Culprit caught" / "Case unsolved"
+  drive `voice/lines.json`. `casefiles.py`
 - `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
 - `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
