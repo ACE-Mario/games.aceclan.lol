@@ -3,8 +3,10 @@
 // The server (server/games/straightface.py) picks the facts, runs the clocks, builds the vote list and scores;
 // this page only draws what it sends. render() runs on every update and returns the whole view.
 //
-// Screens:  write  -> the fact with a blank, a box for your fake answer
-//           vote   -> every fake + the truth as big buttons, plus the once-a-game Bet switch
+// Screens:  pick   -> this round's picker chooses one of three topics (everyone else watches them choose)
+//           write  -> the fact with a blank, a box for your fake answer, and "Lie for me" for two ready-made ones
+//           vote   -> every fake + the truth as big buttons, a heart on each for fakes you liked, the Bet switch.
+//                     People watching the room get the same buttons as an audience guess (no points).
 //           reveal -> each answer in turn with who wrote it and who fell for it, the truth last
 //           over   -> awards, final scores and the last reveal
 //
@@ -35,6 +37,8 @@
     if (key !== heard && s.started) {
       heard = key;
       if (s.over) V.say(Array.isArray(s.winner) && s.winner.length > 1 ? "tie" : "game_over");
+      else if (s.phase === "pick") V.say(s.round === 1 ? "start" : "pick");
+      else if (s.phase === "write" && pub.picking && s.round === 1) V.say("write");   // "start" was said at the pick
       else if (s.phase === "write") {
         V.say(s.round === 1 ? "start" : pub.last ? (pub.double ? "last_double" : "last_same")
           : Math.random() < .5 ? "round" : "write");
@@ -92,9 +96,34 @@
     const { h, pub } = ui;
     return h("header", { class: "sf-head" },
       h("div", { class: "sf-meta" },
-        h("span", { class: "ace-eyebrow" }, `Fact ${s.round} of ${pub.rounds} · ${pub.topic || ""}`),
+        h("span", { class: "ace-eyebrow" }, `Fact ${s.round} of ${pub.rounds}` + (pub.topic ? ` · ${pub.topic}` : "")),
         pub.worth > 1 ? h("span", { class: "ace-chip gold" }, "Double points") : null),
       ui.clock());
+  }
+
+  // The picker taps one of three topics; everyone else sees the same three, waiting on them.
+  function pickScreen(s, ui) {
+    const { h, pub } = ui;
+    const mine = !ui.watching && pub.chooser === s.mySeat;
+    return [
+      h("section", { class: "sf-card" }, header(s, ui),
+        h("p", { class: "sf-fact sf-pickhead" }, mine ? "Your pick! Choose the topic for this fact." : `${ui.name(pub.chooser)} is picking the topic...`),
+        h("div", { class: "sf-topics" }, (pub.offer || []).map((topic, i) => h("button", {
+          type: "button", class: "sf-topic", disabled: !mine, onclick: () => ui.send("topic", { pick: i }),
+        }, topic)))),
+    ];
+  }
+
+  // "Lie for me": two ready-made fakes, only on this phone. Tapping one locks it in as your fake.
+  function ideasBox(s, ui) {
+    const { h, me } = ui;
+    if (!me.ideas) {
+      return h("button", { type: "button", class: "btn ghost sf-ideas-btn", onclick: () => ui.send("ideas", {}) }, "Stuck? Lie for me");
+    }
+    return h("div", { class: "sf-ideas" },
+      h("small", { class: "muted" }, "Ready-made fakes (only you can see these). Tap one to use it:"),
+      me.ideas.map(text => h("button", { type: "button", class: "sf-idea" + (s.myAnswer === text ? " on" : ""),
+        onclick: () => ui.send("fib", { value: text }) }, text)));
   }
 
   function writeScreen(s, ui) {
@@ -107,7 +136,8 @@
           h("label", { class: "sf-label" }, sent ? "Your fake (you can change it until the clock runs out)" : "Write a fake answer that sounds true"),
           ui.field("fib-" + s.round, { move: "fib", placeholder: "Something believable...", max: 60,
             button: sent ? "Change it" : "Lock in my lie" }),
-          ui.me.knew ? h("p", { class: "sf-knew" }, "You knew the real answer (+250). Now fool everyone with a fake one.") : null),
+          ui.me.knew ? h("p", { class: "sf-knew" }, "You knew the real answer (+250). Now fool everyone with a fake one.") : null,
+          ideasBox(s, ui)),
       ui.waiting(),
     ];
   }
@@ -115,19 +145,32 @@
   function voteScreen(s, ui) {
     const { h, pub, me } = ui;
     const mine = s.myAnswer;                                   // {pick, bet} once you've voted
-    const canBet = !ui.watching && (me.bets || 0) > 0;
+    const canBet = !ui.watching && (me && me.bets || 0) > 0;
+    const liked = (me && me.liked) || [];
+    const hearts = pub.likes || [];
     const cards = (pub.choices || []).map((text, i) => {
-      const own = me.own === i;
-      const picked = mine && mine.pick === i;
-      return h("button", {
-        type: "button", class: "sf-choice" + (picked ? " on" : "") + (own ? " own" : ""),
-        disabled: ui.watching || own,
-        onclick: () => ui.send("vote", { pick: i, bet: canBet && betting }),
-      }, h("b", {}, text), own ? h("small", {}, "Your fake") : picked ? h("small", {}, mine.bet ? "Your pick · Bet on it" : "Your pick") : null);
+      const own = !ui.watching && me.own === i;
+      // Players vote; watchers make an audience guess with the same buttons (it scores nothing).
+      const picked = ui.watching ? s.myGuess === i : mine && mine.pick === i;
+      const note = own ? "Your fake" : !picked ? null : ui.watching ? "Your guess"
+        : mine.bet ? "Your pick · Bet on it" : "Your pick";
+      return h("div", { class: "sf-choice" + (picked ? " on" : "") + (own ? " own" : "") },
+        h("button", {
+          type: "button", class: "sf-pick", disabled: own,
+          "data-spectate-ok": ui.watching ? "1" : null,       // the audience guess is open to watchers (room.css)
+          onclick: () => ui.watching ? ui.send("guess", { pick: i }) : ui.send("vote", { pick: i, bet: canBet && betting }),
+        }, h("b", {}, text), note ? h("small", {}, note) : null),
+        // The heart: for fakes that made you laugh. Not on your own (and watchers can't heart).
+        own || ui.watching ? null : h("button", {
+          type: "button", class: "sf-heart" + (liked.includes(i) ? " on" : ""),
+          "aria-label": liked.includes(i) ? "Take your heart back" : "Heart this one (it made me laugh)",
+          title: "Made me laugh", onclick: () => ui.send("like", { pick: i }),
+        }, "\u2665", hearts[i] ? h("span", {}, String(hearts[i])) : null));
     });
+    const crowd = pub.crowd && pub.crowd.count;
     return [
       h("section", { class: "sf-card" }, header(s, ui), fact(h, pub.fact, null)),
-      h("p", { class: "sf-label" }, ui.watching ? "Which one is true?" : mine ? "Locked in. You can change your pick until the clock runs out." : "Which one is the truth?"),
+      h("p", { class: "sf-label" }, ui.watching ? "Which one is true? Your guess counts for the audience." : mine ? "Locked in. You can change your pick until the clock runs out." : "Which one is the truth?"),
       h("div", { class: "sf-choices" }, cards),
       canBet ? h("label", { class: "sf-bet" + (betting ? " on" : "") },
         h("input", { type: "checkbox", checked: betting, onchange: e => {
@@ -135,6 +178,7 @@
           if (mine) ui.send("vote", { pick: mine.pick, bet: betting });     // flip the bet on the pick you made
         } }),
         h("span", {}, h("b", {}, "Bet on it"), " (once a game): right = double, wrong = -500")) : null,
+      crowd ? h("p", { class: "sf-crowd muted" }, `${crowd} watching ${crowd === 1 ? "has" : "have"} guessed`) : null,
       ui.waiting(),
     ];
   }
@@ -158,7 +202,11 @@
           h("small", { class: "sf-picked" }, row.picked.length
             ? (row.kind === "truth" ? "Found by " : "Fooled ") + names(ui, row.picked)
               + (row.picked.some(p => r.bets.includes(p)) ? " (bet!)" : "")
-            : row.kind === "truth" ? "Nobody found it" : "Nobody fell for it")))),
+            : row.kind === "truth" ? "Nobody found it" : "Nobody fell for it"),
+          (row.likes || row.crowd) ? h("small", { class: "sf-extra" },
+            row.likes ? h("span", { class: "sf-hearts" }, "\u2665 " + row.likes) : null,
+            row.crowd ? h("span", {}, `${row.crowd} in the audience ${row.kind === "truth" ? "found it" : "fell for it"}`) : null) : null))),
+      r.audience ? h("p", { class: "sf-crowd" }, `The audience: ${r.audience.found} of ${r.audience.total} found the truth.`) : null,
     ];
   }
 
@@ -169,7 +217,8 @@
         h("span", { class: "ace-eyebrow" }, "Game over"),
         h("h2", {}, s.result || "That's the game!"),
         (pub.awards || []).length ? h("ul", { class: "sf-awards" }, pub.awards.map(a =>
-          h("li", {}, h("b", {}, a.title), h("span", {}, names(ui, a.seats)), h("small", {}, a.text)))) : null),
+          h("li", {}, h("b", {}, a.title), h("span", {}, names(ui, a.seats)),
+            a.quote ? h("q", { class: "sf-quote" }, a.quote) : null, h("small", {}, a.text)))) : null),
       ...revealScreen(s, ui).slice(1),
     ];
   }
@@ -184,7 +233,7 @@
           h("p", { class: "muted" }, "Take a seat. The leader starts the game from the bar above."), voiceBar(h));
       }
       if (s.phase !== "vote") betting = false;                 // the switch starts off on every vote
-      const body = s.over ? endScreen(s, ui) : s.phase === "write" ? writeScreen(s, ui)
+      const body = s.over ? endScreen(s, ui) : s.phase === "pick" ? pickScreen(s, ui) : s.phase === "write" ? writeScreen(s, ui)
         : s.phase === "vote" ? voteScreen(s, ui) : revealScreen(s, ui);
       const gains = (ui.pub.reveal && (s.phase === "reveal" || s.over)) ? ui.pub.reveal.gains : null;
       return h("div", { class: "kit-board sf-board" }, ...body,

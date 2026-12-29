@@ -7,19 +7,24 @@
   "bot_fill": 4,
   "options": [
     {"key": "rounds", "label": "Rounds", "choices": [["7", "7 facts"], ["10", "10 facts"], ["5", "5 facts (quick)"]]},
+    {"key": "topic", "label": "Topic", "choices": [["turns", "Players take turns picking"], ["random", "Random facts"]]},
     {"key": "write_clock", "label": "Time to write", "choices": [["60", "60 seconds"], ["90", "90 seconds"], ["40", "40 seconds"]]},
     {"key": "vote_clock", "label": "Time to vote", "choices": [["30", "30 seconds"], ["45", "45 seconds"], ["20", "20 seconds"]]},
     {"key": "double", "label": "Last round", "choices": [["on", "Counts double"], ["off", "Counts the same"]]}
   ],
-  "phases": {"write": "Write a fake answer", "vote": "Find the truth", "reveal": "The reveal"},
+  "phases": {"pick": "Pick a topic", "write": "Write a fake answer", "vote": "Find the truth", "reveal": "The reveal"},
   "rules": [
+    "Before each fact one player picks the topic from three, taking turns round the table (the leader can switch this to random facts).",
     "Each round shows a strange but <b>true</b> fact with a bit missing.",
     "Everyone writes a <b>fake</b> answer that sounds like it could be true. If you type the real answer you get <b>+250</b>, but you still have to write a fake.",
+    "Stuck? <b>Lie for me</b> shows you two ready-made fakes, just on your screen.",
     "Then every fake and the truth are shown together. Pick the one you think is real (not your own).",
     "Picking the truth scores <b>1000</b>. Each player who falls for your fake scores you <b>500</b>.",
+    "Tap the <b>heart</b> on any fake that made you laugh. Hearts score nothing, but the most-loved liar gets an award.",
     "Once a game you can <b>Bet</b> on a pick: right doubles the truth's points, wrong costs <b>500</b>.",
     "With only a few players the house adds its own fakes, so there are always at least four to choose from.",
-    "The last round counts double (the leader can turn that off). Most points wins."
+    "The last round counts double (the leader can turn that off). Most points wins.",
+    "People watching the room can guess too. The audience scores nothing, but the reveal shows how they did."
   ],
   "made_with": "gamekit 2026-12-27"
 }
