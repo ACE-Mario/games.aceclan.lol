@@ -85,8 +85,9 @@ window.startLocalGame = function () {
 
   // ---- Game state (board host only) ----
   const storeKey = `aceagents:${pack}:${code}`;
-  const fresh = () => ({ revealed: [], turn: board.first, clue: null, left: null, log: [], winner: null, reason: "" });
+  const fresh = () => ({ revealed: [], turn: board.first, clue: null, left: null, log: [], winner: null, reason: "", clues: [] });
   let state = load() || fresh();
+  if (!Array.isArray(state.clues)) state.clues = [];     // games saved before clue history was kept
   let undoStack = [];
   let showKey = false;
   let lastRevealed = -1;
@@ -117,6 +118,9 @@ window.startLocalGame = function () {
     const word = board.words[i].toUpperCase();
     const what = role === "neutral" ? "a bystander" : role === "bomb" ? "the BOMB" : TEAMS[role] + "'s card";
     addLog(`${TEAMS[team]} picked ${word} (${coord(i)}): ${what}`, role);
+    // Credit the pick to this turn's clue (for "Clues so far" and the recap). No clue typed: nothing to credit.
+    const last = state.clues[state.clues.length - 1];
+    if (state.clue && last && last.team === team) last.picks.push({ word: board.words[i], role });
 
     if (role === "bomb") {
       finish(other(team), `${TEAMS[team]} hit the bomb.`);
@@ -143,6 +147,7 @@ window.startLocalGame = function () {
   }
 
   function passTurn(note) {
+    AgentsPick.clear();
     state.turn = other(state.turn);
     state.clue = null;
     state.left = null;
@@ -153,12 +158,17 @@ window.startLocalGame = function () {
     const w = word.trim().toLowerCase();
     if (!w) return "Type a clue word first.";
     if (/\s/.test(w)) return "Clues are one word.";
-    const hit = board.words.find((bw, i) => !state.revealed.includes(i) && (bw.includes(w) || w.includes(bw)));
+    const hit = board.words.find((bw, i) => !state.revealed.includes(i) && window.AGENTS_CLUE_CLASH(w, bw));
     if (hit) return `"${w.toUpperCase()}" is too close to ${hit.toUpperCase()} on the board.`;
     remember();
+    const fixing = !!state.clue;                         // a clue was already up this turn: this one replaces it
     const n = num === "inf" ? Infinity : Number(num);
     state.clue = { word: w, num: num === "inf" ? "∞" : String(n) };
     state.left = n === 0 || n === Infinity ? null : n + 1;
+    // A second clue in the same turn (the spymaster fixing a typo) replaces the first in the history.
+    const last = state.clues[state.clues.length - 1];
+    if (fixing && last && last.team === state.turn && !last.picks.length) state.clues.pop();
+    state.clues.push({ team: state.turn, word: w, num: state.clue.num, picks: [] });
     addLog(`${TEAMS[state.turn]} clue: ${w.toUpperCase()} ${state.clue.num}`, state.turn);
     save();
     render();
@@ -173,10 +183,12 @@ window.startLocalGame = function () {
     b.className = "card";
     b.innerHTML = `<span class="coord">${coord(i)}</span><span class="word"></span>`;
     b.querySelector(".word").textContent = w;
-    b.addEventListener("click", () => reveal(i));
+    b.addEventListener("click", () => { if (AgentsPick.tap(i)) reveal(i); });   // first tap only picks it out (pick.js)
     grid.appendChild(b);
     return b;
   });
+  AgentsPick.attach(cards, reveal);
+  AgentsPick.enabled = () => !state.winner;
 
   function render() {
     const over = !!state.winner;
@@ -192,6 +204,15 @@ window.startLocalGame = function () {
       b.setAttribute("aria-label", `${coord(i)} ${board.words[i]}${revealed ? ", " + role : ""}`);
     });
     lastRevealed = -1;
+    AgentsPick.paint();
+    AgentsRecap.history($("clueHistory"), state.clues, false);
+    $("recap").hidden = !over;
+    if (over) {
+      const again = document.createElement("button");
+      again.type = "button"; again.className = "btn primary"; again.textContent = "New game";
+      again.addEventListener("click", () => { location.href = linkFor(randomCode(), packSel.value); });
+      AgentsRecap.render($("recap"), { clues: state.clues, winner: state.winner, reason: state.reason, actions: [again] });
+    }
 
     const status = $("status");
     status.className = "status " + (over ? state.winner : state.turn);

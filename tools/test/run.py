@@ -114,6 +114,8 @@ TESTS = [
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),
          "Ace Agents' own Leader tools panel", needs="server"),
+    Test("agents-deep", {"pr"}, node("server/playtest/agents_deep_browsers.js"),
+         "Ace Agents: tap twice, spymaster plan, clue rule, recap, series, rematch, own words, one-screen recap", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
          "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),

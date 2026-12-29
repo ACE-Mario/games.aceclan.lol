@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../../shared/scene.css?v=20261227h">
-<link rel="stylesheet" href="style.css?v=20261227s">
+<link rel="stylesheet" href="style.css?v=20261229">
 </head>
 <body class="stage-desk stage-fit">
 <header class="sitebar">
@@ -64,6 +64,8 @@
     <div id="status" class="status" aria-live="polite">
       <div class="status-main"><span id="turnText"></span><span id="turnClock" class="turn-clock" hidden></span></div>
       <div id="clueText" class="status-clue"></div>
+      <!-- Games won tonight in this room (online; kept across New game / Rematch) -->
+      <div id="series" class="series" hidden title="Games won tonight in this room"></div>
     </div>
     <p id="youText" class="you-text only-online" hidden></p>
     <p id="connNote" class="conn-note" hidden></p>
@@ -72,7 +74,9 @@
       <div class="score purple"><b id="purpleLeft">8</b><span>Purple left</span></div>
     </div>
     <div id="grid" class="grid"></div>
-    <div id="clueHistory" class="clue-history only-online" hidden><h3>Clues so far</h3><ol></ol></div>
+    <!-- After the last card: who did what (recap.js) -->
+    <section id="recap" class="recap box" hidden aria-live="polite"></section>
+    <div id="clueHistory" class="clue-history" hidden><h3>Clues so far</h3><ol></ol></div>
     <p id="actionError" class="error" hidden></p>
     <div id="lobbyBar" class="lobby-bar" hidden>
       <p id="lobbyText" class="small"></p>
@@ -85,6 +89,10 @@
       <button id="endTurn" class="btn" type="button">End turn</button>
       <button id="undo" class="btn" type="button">Undo</button>
       <button id="spyToggle" class="btn only-local" type="button" aria-pressed="false">Show key here</button>
+      <!-- Off (default): the first tap only picks out a card ("tap again to pick"), so a slip can't lose the game -->
+      <label class="quick-pick small" title="Off: tap a card once to pick it out, again to turn it over">
+        <input id="quickPick" type="checkbox"> One tap turns a card
+      </label>
     </div>
     <div id="spyConfirm" class="confirm" hidden>
       <p>Show every card's colour on this screen? Operatives should look away, and stop sharing your screen first.</p>
@@ -179,6 +187,16 @@
           <option value="90">90 seconds a turn</option><option value="120">2 minutes a turn</option><option value="180">3 minutes a turn</option></select>
       </div>
       <button id="shuffleTeams" class="btn" type="button">Random teams for everyone</button>
+      <button id="rematch" class="btn" type="button" title="Same teams, the next person on each team gives the clues">Rematch, swap spymasters</button>
+      <details id="customBox" class="custom-box">
+        <summary class="small">Your own words</summary>
+        <label class="sr" for="customWords">Your own words</label>
+        <textarea id="customWords" rows="4" placeholder="Type or paste at least 25 words: inside jokes, people's names, anything. Spaces, commas or new lines between them."></textarea>
+        <div class="row">
+          <span id="customCount" class="small muted">0 words</span>
+          <button id="useCustom" class="btn" type="button">Deal with these words</button>
+        </div>
+      </details>
       <p class="muted small">New game deals a fresh board (with the words and turn clock picked here) and keeps everyone's teams; press Start game when you're ready. Random teams splits everyone online into two teams and picks spymasters (only before the game starts).</p>
     </div>
 
@@ -232,7 +250,8 @@
         <li>Your colour: keep guessing. Grey bystander or the other team's card: your turn ends. The <b class="t-bomb">bomb</b>: your team loses on the spot.</li>
         <li>The first team to find all its cards wins. The team that goes first has 9 cards, the other has 8.</li>
       </ol>
-      <p class="muted small">Clues can't be a word on the board or part of one. A clue of 0 or ∞ means guess as many as you like.</p>
+      <p class="muted small">Clues can't be a word on the board, the same word with another ending (BOOKS for BOOK), or a word glued to one (FIREMAN for FIRE). Letters that just happen to be inside a word are fine (ART next to HEART). A clue of 0 or ∞ means guess as many as you like.</p>
+      <p class="muted small">Tap a card once to pick it out, then again to turn it over (switch on "One tap turns a card" to skip that). Spymasters can tap their own cards to plan a clue: the number fills itself in. On a keyboard, type a square like B3.</p>
     </details>
   </aside>
 </main>
@@ -261,9 +280,11 @@
 <script src="../../shared/live.js?v=20261211a"></script>
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261224home"></script>
-<script src="words.js?v=20261224d"></script>
-<script src="local.js?v=20261129"></script>
-<script src="online.js?v=20261224p"></script>
+<script src="words.js?v=20261229"></script>
+<script src="recap.js?v=20261229"></script>
+<script src="pick.js?v=20261229"></script>
+<script src="local.js?v=20261229"></script>
+<script src="online.js?v=20261229"></script>
 <script src="main.js?v=20261211a"></script>
 <script src="../../shared/howto-video.js?v=20261228"></script>
 <script>

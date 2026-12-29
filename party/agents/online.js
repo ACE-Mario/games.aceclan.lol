@@ -28,7 +28,8 @@ window.startOnlineGame = function (opts, onFail) {
     b.style.setProperty("--i", String((i % 5) + Math.floor(i / 5)));   // diagonal light-up order
     b.addEventListener("click", e => {
       if (e.target.closest(".mark-btn") || e.shiftKey) { e.preventDefault(); send("mark", { index: i }); return; }
-      send("reveal", { index: i });
+      if (planning()) { togglePlan(i); return; }       // spymaster: tick it as one this clue is for
+      if (AgentsPick.tap(i)) send("reveal", { index: i });   // first tap only picks it out (pick.js)
     });
     b.addEventListener("contextmenu", e => {
       if (!b.classList.contains("markable")) return;
@@ -38,6 +39,29 @@ window.startOnlineGame = function (opts, onFail) {
     grid.appendChild(b);
     return b;
   });
+  AgentsPick.attach(cards, i => send("reveal", { index: i }));
+  AgentsPick.enabled = () => !!(state && canRevealNow(state));
+
+  // ---- Spymaster planning: tap your own cards to tick the ones a clue is meant for. Only on this
+  // screen (nobody else sees the ticks); the clue number fills itself in. Cleared when the clue is given.
+  const planned = new Set();
+  const planning = () => {
+    if (!state || !state.started || state.winner || state.spectating) return false;
+    const me = state.players.find(p => p.id === state.you) || {};
+    return me.role === "spymaster" && !!me.team;
+  };
+  function togglePlan(i) {
+    if (planned.has(i)) planned.delete(i); else planned.add(i);
+    const n = [...planned].filter(j => state.cards[j] && state.cards[j].role === myTeam()).length;
+    if (n && $("clueNum")) $("clueNum").value = String(Math.min(9, n));
+    render();
+  }
+  const myTeam = () => ((state && state.players.find(p => p.id === state.you)) || {}).team;
+  function canRevealNow(s) {
+    const me = s.players.find(p => p.id === s.you) || {};
+    return s.started && !s.winner && !s.spectating && me.team === s.turn && me.role === "operative" && !!s.clue;
+  }
+  let lastTurnKey = "";
 
   // ---- Talking to the server ----
   const socket = AceLive.connect();
@@ -115,12 +139,28 @@ window.startOnlineGame = function (opts, onFail) {
     e.preventDefault();
     const word = $("clueWord").value.trim();
     if (!word) return showError("Type a clue word first.");
+    // Same rule as the server (words.js / agents.py), checked here first so the spymaster sees it straight away.
+    const w = word.toLowerCase(), clash = state && state.cards.find(c => !c.revealed && c.word && AGENTS_CLUE_CLASH(w, c.word));
+    if (/\s/.test(w)) return showError("Clues are one word.");
+    if (clash) return showError(`"${w.toUpperCase()}" is too close to ${clash.word.toUpperCase()} on the board.`);
     send("clue", { word, num: $("clueNum").value });
     $("clueWord").value = "";
+    planned.clear();
   });
   $("endTurn").addEventListener("click", () => send("end_turn"));
   $("undo").addEventListener("click", () => send("undo"));
   $("newGame").addEventListener("click", () => send("new_game", { pack: $("roomPack").value, timer: $("roomTimer").value }));
+  // Rematch: same teams, words and clock; on each team the next person takes the spymaster's seat.
+  const rematch = () => send("new_game", { pack: $("roomPack").value, timer: $("roomTimer").value, rotate: true });
+  $("rematch").addEventListener("click", rematch);
+  // The leader's own words (inside jokes, names...). Counted as they type; dealt with "Deal with these words".
+  const countCustom = () => {
+    const n = new Set($("customWords").value.toLowerCase().split(/[\s,;]+/).filter(w => /^[a-z][a-z'-]{1,19}$/.test(w))).size;
+    $("customCount").textContent = `${n} word${n === 1 ? "" : "s"}${n < 25 ? ` (need ${25 - n} more)` : ""}`;
+  };
+  $("customWords").addEventListener("input", countCustom);
+  $("useCustom").addEventListener("click", () =>
+    send("new_game", { pack: "custom", custom_words: $("customWords").value, timer: $("roomTimer").value }));
   $("shuffleTeams").addEventListener("click", () => send("shuffle"));
   $("startGame").addEventListener("click", () => send("start"));
   document.querySelectorAll("[data-seat]").forEach(b => b.addEventListener("click", () => {
@@ -168,6 +208,12 @@ window.startOnlineGame = function (opts, onFail) {
     const myTurn = !lobby && !over && me.team === s.turn;
     const canReveal = myTurn && me.role === "operative" && !!s.clue;
     const spy = team => s.players.find(p => p.team === team && p.role === "spymaster");
+    const plan = planning();
+    // A new turn (or a new game) lets go of a picked-out card and the spymaster's plan.
+    const turnKey = [s.started, s.turn, (s.clues || []).length, s.winner].join("|");
+    if (turnKey !== lastTurnKey) { lastTurnKey = turnKey; AgentsPick.clear(); if (!plan || s.clue && me.team === s.turn) planned.clear(); }
+    for (const i of [...planned]) if (!s.cards[i] || s.cards[i].revealed) planned.delete(i);
+    grid.classList.toggle("can-plan", plan);
 
     // Board stays dark until the host presses Start game, then lights up.
     grid.classList.toggle("unlit", lobby);
@@ -204,11 +250,13 @@ window.startOnlineGame = function (opts, onFail) {
         (c.word.length >= 11 ? " xlong" : c.word.length >= 9 ? " long" : "");
       b.dataset.word = c.word;
       if (animate && drawnOnce) AceFX.sound(c.role === "bomb" ? "buzz" : "flip");
-      b.disabled = c.revealed || !canReveal;
+      b.disabled = c.revealed || !(canReveal || plan);
+      if (plan && planned.has(i) && !c.revealed) b.classList.add("planned");
       b.setAttribute("aria-label", `${coord(i)} ${c.word}${c.role ? ", " + c.role : ""}${c.revealed ? ", revealed" : ""}`);
     });
     lastAnimated = s.lastRevealed;
     drawnOnce = true;
+    AgentsPick.paint();
     // Marks: who's thinking which card (operatives on the clock can mark with the pin, right-click or Shift+click).
     const canMark = myTurn && me.role === "operative" && !!s.clue;
     s.cards.forEach((c, i) => {
@@ -224,28 +272,25 @@ window.startOnlineGame = function (opts, onFail) {
     clockEnd = s.timeLeft == null ? 0 : performance.now() + s.timeLeft * 1000;
     clockTotal = s.timer || 0;
     paintClock();
-    // Clue history: every clue so far and what it turned up.
-    const ch = $("clueHistory");
-    if (ch) {
-      const clues = s.clues || [];
-      ch.hidden = lobby || !clues.length;
-      const key = JSON.stringify(clues);
-      if (ch.dataset.key !== key) {
-        ch.dataset.key = key;
-        const ol = ch.querySelector("ol");
-        ol.innerHTML = "";
-        clues.slice().reverse().forEach(c => {
-          const li = document.createElement("li");
-          li.className = c.team;
-          const head = document.createElement("b");
-          head.textContent = `${c.word.toUpperCase()} ${c.num}`;
-          li.appendChild(head);
-          c.picks.forEach(p => { const sp = document.createElement("span"); sp.className = "pick " + p.role; sp.textContent = p.word; li.appendChild(sp); });
-          if (!c.picks.length) { const sp = document.createElement("span"); sp.className = "muted small"; sp.textContent = "no picks yet"; li.appendChild(sp); }
-          ol.appendChild(li);
-        });
+    // Clue history: every clue so far and what it turned up (recap.js). Then the recap when it's over.
+    AgentsRecap.history($("clueHistory"), s.clues || [], lobby);
+    $("recap").hidden = !over;
+    if (over) {
+      const acts = [];
+      if (s.isHost) {
+        const again = document.createElement("button");
+        again.type = "button"; again.className = "btn primary"; again.textContent = "Rematch, swap spymasters";
+        again.addEventListener("click", rematch);
+        const same = document.createElement("button");
+        same.type = "button"; same.className = "btn"; same.textContent = "New game, same spymasters";
+        same.addEventListener("click", () => $("newGame").click());
+        acts.push(again, same);
       }
+      AgentsRecap.render($("recap"), { clues: s.clues || [], winner: s.winner, reason: s.reason, series: s.series, actions: acts });
     }
+    const ser = s.series || {};
+    $("series").hidden = !(ser.red || ser.purple);
+    $("series").textContent = `Tonight ${ser.red || 0}–${ser.purple || 0}`;
     // Confetti for the winning team.
     if (wasOver === false && over) {
       if (me.team === s.winner) { AceFX.confetti(); AceFX.sound("win"); }
@@ -303,6 +348,11 @@ window.startOnlineGame = function (opts, onFail) {
     $("hostBox").hidden = !s.isHost;
     $("adminBox").hidden = !s.isHost;
     $("shuffleTeams").disabled = !!s.locked;
+    $("rematch").hidden = !over;
+    if (s.customWords && !$("customWords").value && document.activeElement !== $("customWords")) {
+      $("customWords").value = s.customWords;
+      countCustom();
+    }
     $("lockNote").hidden = !s.locked;
     document.querySelectorAll("[data-seat]").forEach(b => { b.disabled = !!s.locked || !!s.spectating; });
     if (s.isHost) leaderTools(s); else dropNote([]);
