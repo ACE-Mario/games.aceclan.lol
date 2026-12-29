@@ -170,13 +170,18 @@ window.DubEngine = (() => {
     const a = Math.max(0, fr(line.t - 0.6)), b = Math.min(feat.n, fr(line.t + line.d + 0.8));
     let first = -1, last = -1;
     for (let i = a; i < b; i++) if (mask[i]) { if (first < 0) first = i; last = i; }
-    if (first < 0) return { sync: 0, tone: 0, said: false };
+    if (first < 0) return { sync: 0, tone: 0, said: false, tips: ["I didn't hear you: check your mic, then speak when the words light up"] };
     const w0 = Math.max(0, fr(line.t)), w1 = Math.min(feat.n, fr(line.t + line.d));
     let cov = 0;
     for (let i = w0; i < w1; i++) cov += mask[i];
     const coverage = cov / Math.max(1, w1 - w0);
     const onset = at + first / FPS, offset = at + (last + 1) / FPS;
     const onErr = Math.abs(onset - line.t), offErr = Math.abs(offset - (line.t + line.d));
+    // Coaching: what cost this take the most points, as short tips ({ cost, text }, the biggest shown first).
+    // `cost` is roughly how many points out of 100 the problem took, so the tips come out in a useful order.
+    const tips = [];
+    const tip = (cost, text) => { if (cost >= 4) tips.push({ cost: Math.round(cost), text }); };
+    const secs = x => `${Math.abs(x).toFixed(1)}s`;
     let sync;
     if (line.ref) {
       const ref = line.ref, r0 = fr(line.t - 0.4);
@@ -192,9 +197,19 @@ window.DubEngine = (() => {
       const refFirst = refOn.indexOf(1);
       const refOnset = refFirst >= 0 ? line.t - 0.4 + refFirst / FPS : line.t;
       sync = 100 * (0.6 * clamp01(iou / 0.72) + 0.4 * clamp01(1 - Math.max(0, Math.abs(onset - refOnset) - 0.08) / 0.8));
+      const late = onset - refOnset;
+      tip(0.55 * 40 * (1 - clamp01(1 - Math.max(0, Math.abs(late) - 0.08) / 0.8)),
+        late > 0 ? `Came in ${secs(late)} late` : `Started ${secs(late)} early`);
+      tip(0.55 * 60 * (1 - clamp01(iou / 0.72)), "Talk and pause where the original does (hear it with 👂)");
     } else {
       sync = 100 * (0.45 * clamp01(1 - Math.max(0, onErr - 0.1) / 0.9) +
         0.25 * clamp01(1 - Math.max(0, offErr - 0.15) / 1.1) + 0.30 * clamp01(coverage / 0.7));
+      const late = onset - line.t, over = offset - (line.t + line.d);
+      tip(0.55 * 45 * (1 - clamp01(1 - Math.max(0, onErr - 0.1) / 0.9)),
+        late > 0 ? `Came in ${secs(late)} late: start as the words light up` : `Started ${secs(late)} early: wait for the playhead`);
+      tip(0.55 * 25 * (1 - clamp01(1 - Math.max(0, offErr - 0.15) / 1.1)),
+        over > 0 ? `Ran ${secs(over)} past the end: speed up a little` : `Finished ${secs(over)} early: stretch it to fill the box`);
+      tip(0.55 * 30 * (1 - clamp01(coverage / 0.7)), "Keep talking right through the line (no long gaps)");
     }
     // Tone: loudness and pitch of the voiced part.
     const dbs = [], sts = [];
@@ -239,8 +254,11 @@ window.DubEngine = (() => {
       }
       const r = corr(xs, ys);
       toneScore = 100 * (0.6 * pitchScore + 0.4 * clamp01((r + 0.1) / 0.8));
+      tip(0.45 * 60 * (1 - pitchScore), "Copy the original's ups and downs in pitch");
+      tip(0.45 * 40 * (1 - clamp01((r + 0.1) / 0.8)), "Hit the loud words where the original does");
     } else {
       const want = tone(line.tone);
+      let tonePitch = { level: 1, mg: 0, mt: 0 };     // (filled in by the pitch check below, for the tips)
       const loudScore = clamp01(1 - Math.abs(loud - want.loud) / 12);
       let pitchScore;
       if (!want.pts) {
@@ -261,10 +279,27 @@ window.DubEngine = (() => {
         const moved = Math.max(...got) - Math.min(...got);
         const follow = clamp01(corr(got, tgt)) * clamp01(moved / (range * 0.6));
         pitchScore = 0.35 * level + (0.65 - w) * shape + w * follow;
+        tonePitch = { level, mg, mt };
       }
       toneScore = 100 * (0.45 * loudScore + 0.55 * pitchScore);
+      const gap = want.loud - loud;                    // dB louder the line wanted than you were
+      tip(0.45 * 45 * (1 - loudScore), gap > 0
+        ? (line.tone === "shout" ? `Not loud enough: really SHOUT it (about ${Math.round(gap)} dB more)` : `A bit louder (about ${Math.round(gap)} dB)`)
+        : (line.tone === "whisper" ? "Too loud for a whisper: drop right down" : `Too loud for this line: bring it down (about ${Math.round(-gap)} dB)`));
+      if (!want.pts) tip(0.45 * 55 * (1 - pitchScore), "That had voice in it: breathe the words, no voice, for a whisper");
+      else if (sts.length >= 6) {
+        const lvl = tonePitch.level, d = tonePitch.mg - tonePitch.mt;
+        if (lvl < 0.7) tip(0.45 * 55 * 0.35 * (1 - lvl), d < 0 ? "Pitch it higher" : "Pitch it lower (deeper)");
+        tip(0.45 * 55 * (1 - pitchScore) * 0.6, {
+          question: "Let it rise at the end, like a question", sad: "Let your voice fall away at the end",
+          excited: "Bounce it: more up and down", evil: "Keep it low and steady", announce: "Build it up, louder and higher as it goes",
+          shout: "Keep it high and strong the whole way", normal: "Say it naturally, settling down at the end",
+        }[line.tone] || "Follow the dotted line's shape");
+      } else tip(0.45 * 55 * (1 - pitchScore), "Use more voice: I couldn't hear a clear pitch");
     }
-    return { sync: Math.round(sync), tone: Math.round(toneScore), said: true, loud, coverage };
+    tips.sort((a, b) => b.cost - a.cost);
+    return { sync: Math.round(sync), tone: Math.round(toneScore), said: true, loud, coverage,
+      tips: tips.slice(0, 2).map(x => x.text), onset, offset };
   }
 
   function corr(xs, ys) {
@@ -1228,10 +1263,13 @@ window.DubEngine = (() => {
     const sc = screen.scene, clip = screen.clip;
     const lineList = sc ? sc.lines : clip.lines;
     const charOf = i => sc ? lineList[i].who : "clip";
+    // opts.mute: the line (or lines, for a whole-scene take) being recorded now: no old take plays there, the clip's
+    // own sound is turned down there, and the speaking character's mouth follows the mic.
+    const muted = new Set([].concat(opts.mute ?? []));
     // Takes: each through its character's analyser (mouths follow the voice)
     for (const [k, tk] of Object.entries(opts.takes || {})) {
       const i = +k;
-      if (!tk || !tk.buffer || i === opts.mute) continue;
+      if (!tk || !tk.buffer || muted.has(i)) continue;
       const who = charOf(i);
       if (!analysers[who]) {
         const an = c.createAnalyser(); an.fftSize = 512;
@@ -1263,7 +1301,7 @@ window.DubEngine = (() => {
       ytv = screen.video;
       def.lines.forEach(i => {
         const ln = lineList[i];
-        if (ln && ((opts.takes && opts.takes[i]) || i === opts.mute)) ytWin.push([ln.t - 0.15, ln.t + ln.d + 0.25]);
+        if (ln && ((opts.takes && opts.takes[i]) || muted.has(i))) ytWin.push([ln.t - 0.15, ln.t + ln.d + 0.25]);
       });
       ytv.volume(1);
       const sceneNow = from + (c.currentTime - start);
@@ -1280,7 +1318,7 @@ window.DubEngine = (() => {
       def.lines.forEach(i => {
         const ln = lineList[i];
         if (!ln) return;
-        const dubbed = (opts.takes && opts.takes[i]) || i === opts.mute;
+        const dubbed = (opts.takes && opts.takes[i]) || muted.has(i);
         if (!dubbed) return;
         const a = start + (ln.t - 0.15 - from), b = start + (ln.t + ln.d + 0.25 - from);
         if (b < c.currentTime) return;
@@ -1312,8 +1350,10 @@ window.DubEngine = (() => {
         if (i >= 0 && !analysers[charOf(i)]) mouths[charOf(i)] = 0.25 + 0.55 * Math.abs(Math.sin(t * 13)) * Math.abs(Math.sin(t * 5.3));
       }
       if (opts.liveMouth && sc) {                       // recording: the line's character follows your mic
-        const ln = lineList[opts.mute];
-        if (ln && t >= ln.t - 0.3 && t <= ln.t + ln.d + 0.5) mouths[ln.who] = lerp(mouths[ln.who] || 0, clamp01((Mic.level + 48) / 30), 0.6);
+        for (const i of muted) {
+          const ln = lineList[i];
+          if (ln && t >= ln.t - 0.3 && t <= ln.t + ln.d + 0.5) mouths[ln.who] = lerp(mouths[ln.who] || 0, clamp01((Mic.level + 48) / 30), 0.6);
+        }
       }
       if (video && Math.abs(video.currentTime - Math.max(from, t)) > 0.25 && t > from && t < to) video.currentTime = t;
       if (ytv) {

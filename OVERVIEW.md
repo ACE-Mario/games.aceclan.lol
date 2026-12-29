@@ -99,8 +99,12 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
   browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, accuse, must be solved). `casefiles.py`
 - `bomb/`: ACE Bomb Squad, co-op defusal (one sees the bomb, others the manual). `bomb3d.js` = optional 3D bomb for the Defuser/watchers ("3D bomb" button, localStorage `ace-bomb-3d`; turn the case, tap a module to lean in, same moves as 2D; imports court `bake.js`/`textures.js` + Senseless `propkit.js`). `bomb.py`
 - `whoami/`: ACE Who Am I? (`packs.txt`). `whoami.py`
-- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring, `mic-worklet.js`, `scenes.json` (26 original scenes, 2-3 characters),
-  `library/` = Jerry's /dub_clips page; clips/YouTube links). `dub.py`
+- `dub/`: ACE Dub Off, voice dubbing (`engine.js` canvas scenes + mic scoring (`scoreLine` also returns coaching `tips`),
+  `mic-worklet.js`, `scenes.json` (34 original scenes, 2-3 characters; check with `python -I party/dub/tools/check_scenes.py`;
+  bump `scenes.json?v=` in `dub.js` + `hangout/rooms/dubbooth.js` after edits), `library/` = Jerry's /dub_clips page; clips/YouTube links).
+  Record screen: "Whole scene in one take" (one recording cut into per-line takes, `takeLines`), keys R / 1-9 / A / W / D.
+  Premiere reactions (`react`, open to watchers, floating emoji, keys 1-4) and end-of-game awards (`_awards` from `stats`).
+  Browser test: `node server/playtest/dub_browsers.js` (fake mic, one take, reactions, awards). `dub.py`
 - `agents/`: Ace Agents, two-team word game (`online.js`, `local.js` one-screen, `words.js` packs read by server too). Doesn't use `shared/room.js`, so `online.js` has its own copy of the Leader tools panel (Move to a team/role, Leader, Kick, "dropped out" card with Put X in = `admin_seat` with `replace`); kick = `team_kick` -> `kick_from_team` in `server.py`. Test: `node server/playtest/agents_leader_browsers.js`. `agents.py`
 - `kaboom/`: ACE Kaboom, pass-the-bomb word game (`words.txt.gz`; `table3d.js` = optional 3D table, "3D table" button, `ace-kaboom-3d`: court `CourtPerson` players, bomb passed hand to hand, blast; imports court `people.js`/`bake.js`). `kaboom.py`
 - `context/`: ACE Out of Context, answer an innocent prompt, another player sees only the answer and writes the context

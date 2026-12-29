@@ -328,3 +328,69 @@ body.set-on-booth .theatre, body.set-on-booth .rec-panel { background:
   radial-gradient(circle at 10px 10px, #4a4955 2.5px, transparent 3px), radial-gradient(circle at calc(100% - 10px) 10px, #4a4955 2.5px, transparent 3px),
   radial-gradient(circle at 10px calc(100% - 10px), #4a4955 2.5px, transparent 3px), radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #4a4955 2.5px, transparent 3px),
   var(--s-tex), var(--surface-1); }
+
+/* ---- Dec 29: coaching tips, whole-scene takes, premiere reactions, awards ---------------------------------- */
+/* The tip under a take's score ("Came in 0.4s late"), on the score pop and in the line list. */
+.score-pop .tip-line { margin-top: 8px; max-width: 420px; color: #fff; font-weight: 600; font-size: .95rem; line-height: 1.3; }
+.line-row .take .row-tip { color: var(--amber); font-size: .78rem; line-height: 1.25; margin-top: 2px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 761px) { .line-row { grid-template-columns: 150px 1fr 210px auto; } }
+/* Whole scene in one take: every line's score in one pop. */
+.score-pop.run { min-width: 340px; }
+.score-pop .run-lines { list-style: none; margin: 8px 0 0; padding: 0; text-align: left; font-size: .9rem; }
+.score-pop .run-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; padding: 2px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.score-pop .run-lines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; color: #cfc8e2; }
+.score-pop .run-lines b { color: #fff; font: 700 1.05rem/1 var(--display); }
+.score-pop .run-lines small { font-size: .75rem; color: var(--muted); }
+.score-pop .run-lines small.up { color: #3fdc8a; }
+.score-pop .run-lines small.down { color: #ff8b97; }
+/* The keys hint on the recording panel. */
+.tip .keys { display: block; margin-top: 4px; }
+kbd { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 5px; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(255,255,255,.06); font: 600 .78rem/1.5 var(--display); text-align: center; color: #fff; }
+/* Reactions: the bar under the screen in the premiere and the vote, and the emoji that float up the screen. */
+.react-bar { display: flex; gap: 8px; justify-content: center; margin: 2px 0 4px; transition: opacity .2s; }
+.react-bar.off { opacity: .35; }
+.react-btn { position: relative; font-size: 1.6rem; line-height: 1; padding: 8px 12px; border-radius: 14px; cursor: pointer;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); transition: transform .08s; }
+.react-btn:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+.react-btn:active:not(:disabled) { transform: scale(.9); }
+.react-btn b { position: absolute; right: -4px; top: -6px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--onair, #ff3b4e);
+  color: #fff; font: 700 .7rem/18px var(--display); }
+.react-btn b:empty { display: none; }
+.react-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.react-fly { position: absolute; bottom: 4%; font-style: normal; font-size: 2.6rem; animation: dub-fly 2.5s ease-out forwards;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+.react-fly.mine { font-size: 3.1rem; }
+@keyframes dub-fly {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  12% { transform: translate(0, -20px) scale(1.1); opacity: 1; }
+  100% { transform: translate(var(--drift, 0), -70vh) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .react-fly { animation-duration: 1.2s; } }
+.results td.rx, .history .rx { white-space: nowrap; }
+/* End-of-game awards over the list of every dub. */
+.awards { padding: 12px 16px; border-radius: 14px; background: rgba(15,13,24,.9); border: 1px solid rgba(255,255,255,.08); margin-bottom: 10px; }
+.awards h3 { margin: 0 0 8px; font: 700 1.2rem/1 var(--display); letter-spacing: 1px; }
+.awards ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.award { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.award i { grid-row: span 3; font-style: normal; font-size: 1.8rem; }
+.award b { font: 700 1rem/1.1 var(--display); letter-spacing: .5px; color: var(--amber); }
+.award span { font-weight: 700; }
+.award small { color: var(--muted); font-size: .78rem; }
+.award.me { border-color: var(--amber); }
+body.set-on-booth .awards { background: var(--s-tex), var(--surface-1); border-color: var(--line-strong); box-shadow: var(--s-slab); }
+@media (max-width: 560px) {
+  .react-btn { font-size: 1.3rem; padding: 6px 9px; }
+  /* The scene is small on a phone: a compact score (the line list below has every line's score and tip). */
+  .score-pop { padding: 6px 14px; }
+  .score-pop .stars { font-size: 1.1rem; letter-spacing: 3px; }
+  .score-pop .big { font-size: 2.2rem; }
+  .score-pop .word { font-size: .8rem; letter-spacing: 1px; }
+  .score-pop .parts, .score-pop .vs { font-size: .75rem; margin-top: 2px; }
+  .score-pop .tip-line { font-size: .75rem; margin-top: 4px; }
+  .score-pop.run { min-width: 0; }
+  .score-pop .run-lines { display: none; }
+  .tip .keys { display: none; }       /* no keyboard on a phone */
+}

@@ -11,7 +11,7 @@
   let api = null, state = null, screen = null, built = "", player = null, playing = "";
   let clockOff = 0;                         // server clock minus ours (ms)
   let scenes = {}, sceneList = [], scenesLoaded = false;
-  const scenesReady = fetch("scenes.json?v=20261224d").then(r => r.json()).then(d => {
+  const scenesReady = fetch("scenes.json?v=20261229a").then(r => r.json()).then(d => {
     sceneList = d.scenes || [];
     sceneList.forEach(s => { scenes[s.id] = s; });
   }).catch(() => {}).finally(() => { scenesLoaded = true; });
@@ -313,6 +313,7 @@
   // ---- Recording a line -------------------------------------------------------------------------------------------------
   // ctxInfo: { def, clip, key: line -> takes key, upload: bool, round }
   const rec = { busy: false };
+  // Record one line (i a number) or several in one go (i an array of line indexes: "Whole scene in one take").
   async function recordLine(info, i) {
     if (rec.busy) return;
     const sc = sceneOf(info.def, info.clip);
@@ -322,7 +323,7 @@
     document.body.classList.add("on-air");      // lights the ON AIR sign on the studio set (shared/scene.css)
     renderLines();
     try {
-      await takeLine(info, i, sc);
+      await takeLines(info, [].concat(i), sc);
     } catch (err) {
       stopPlayer();
       screen.over = null;
@@ -345,16 +346,33 @@
     api.error("Sound is switched off for this page. Click anywhere on the page, then press Record again.");
     return false;
   }
-  async function takeLine(info, i, sc) {
+  // The part of a run-through that belongs to line i: from 1.8 s before it to 1 s after it, but never into the
+  // neighbouring lines (so a whole-scene take cut into lines doesn't play anyone's words twice).
+  function lineWindow(sc, idxs, k, pre, end) {
+    const ln = sc.lines[idxs[k]], prev = sc.lines[idxs[k - 1]], next = sc.lines[idxs[k + 1]];
+    let a = Math.max(pre, ln.t - 1.8), b = Math.min(end, ln.t + ln.d + 1.0);
+    if (prev) a = Math.min(ln.t - 0.3, Math.max(a, prev.t + prev.d + 0.35));
+    if (next) b = Math.max(ln.t + ln.d + 0.2, Math.min(b, next.t - 0.35));
+    return [a, b];
+  }
+  // One recording: the count-in, the scene playing (old takes of the other lines included), your mic captured, then
+  // cut into one take per recorded line, each scored, kept and uploaded.
+  async function takeLines(info, idxs, sc) {
     stopPlayer();
     await show(info.def, info.clip);
     const c = E.audio();
-    const line = sc.lines[i];
-    const sceneEnd = sc.isClip ? sc.dur : sc.dur;
-    const pre = Math.max(0, line.t - 1.8), end = Math.min(sceneEnd, line.t + line.d + 1.0);
+    idxs = [...idxs].sort((x, y) => sc.lines[x].t - sc.lines[y].t);
+    const first = sc.lines[idxs[0]], last = sc.lines[idxs[idxs.length - 1]];
+    const pre = Math.max(0, first.t - 1.8), end = Math.min(sc.dur, last.t + last.d + 1.0);
+    E.Mic.keep = Math.max(E.Mic.keep || 30, end - pre + 8);      // a long run-through must still be in the mic's memory
+    // The line the lane follows at scene time t: the one being said, else the next one coming up.
+    const laneAt = t => {
+      for (const j of idxs) { const l = sc.lines[j]; if (t <= l.t + l.d + 0.4) return j; }
+      return idxs[idxs.length - 1];
+    };
     // Count in: 3, 2, 1
     for (const n of ["3", "2", "1"]) {
-      screen.over = { countdown: n, lane: { line: i, trail: [] } };
+      screen.over = { countdown: n, lane: { line: idxs[0], trail: [] } };
       screen.draw(pre, {});
       E.sfx("count");
       await new Promise(r => setTimeout(r, 550));
@@ -362,20 +380,24 @@
     const others = {};
     for (const j of info.def.lines) {
       const tk = myTakes.get(info.key(j));
-      if (j !== i && tk) others[j] = tk;
+      if (!idxs.includes(j) && tk) others[j] = tk;
     }
     const start = c.currentTime + 0.08;
     const trail = [];
     const off = E.Mic.listen((lvl, hz, t0) => {
       if (lvl < -55) return;
       trail.push({ t: pre + (t0 - start), st: hz ? E.toSt(hz) - voice().st : null, lvl: Math.max(0, Math.min(1, (lvl + 50) / 40)) });
+      if (trail.length > 2000) trail.splice(0, 500);
     });
     E.sfx("go", start - 0.05);
     let liveEnd = null;
     const ended = new Promise(r => { liveEnd = r; });
     player = E.play(screen, {
-      def: { from: pre, to: end, lines: info.def.lines }, takes: others, mute: i, start, liveMouth: true,
-      onFrame: t => { screen.over = { lane: { line: i, trail }, rec: t >= line.t - 0.4 && t <= line.t + line.d + 0.6 }; },
+      def: { from: pre, to: end, lines: info.def.lines }, takes: others, mute: idxs, start, liveMouth: true,
+      onFrame: t => {
+        const j = laneAt(t), l = sc.lines[j];
+        screen.over = { lane: { line: j, trail }, rec: t >= l.t - 0.4 && t <= l.t + l.d + 0.6 };
+      },
       onEnd: () => liveEnd(),
     });
     playing = "rec";
@@ -386,23 +408,34 @@
       await Promise.race([ended, new Promise(r => setTimeout(r, 3000))]);
     } finally { off(); }
     if (player === mine) { player = null; playing = ""; }      // (the premiere may have started meanwhile)
-    const feat = E.analyze(got.pcm);
-    const sco = E.scoreLine(feat, pre, line, voice());
-    const score = Math.round(0.55 * sco.sync + 0.45 * sco.tone);
-    const take = { buffer: toBuffer(got.full, got.rate), at: pre, sync: sco.sync, tone: sco.tone, score, said: sco.said };
-    const key = info.key(i);
-    const prev = myTakes.get(key);
-    myTakes.set(key, take);
-    result(take, prev);
+    const made = [];
+    idxs.forEach((i, k) => {
+      const [a, b] = idxs.length === 1 ? [pre, end] : lineWindow(sc, idxs, k, pre, end);
+      const pcm = got.pcm.subarray(Math.round((a - pre) * E.RATE), Math.round((b - pre) * E.RATE));
+      const full = got.full.slice(Math.round((a - pre) * got.rate), Math.round((b - pre) * got.rate));
+      const sco = E.scoreLine(E.analyze(pcm), a, sc.lines[i], voice());
+      const score = Math.round(0.55 * sco.sync + 0.45 * sco.tone);
+      const take = { buffer: toBuffer(full, got.rate), full, rate: got.rate, at: a, sync: sco.sync, tone: sco.tone, score,
+        said: sco.said, tips: sco.tips || [] };
+      const key = info.key(i);
+      made.push({ i, take, prev: myTakes.get(key) });
+      myTakes.set(key, take);
+    });
+    if (made.length === 1) result(made[0].take, made[0].prev);
+    else runResult(made, sc);
     if (info.upload) {
-      take.uploading = true;
+      made.forEach(m => { m.take.uploading = true; });
       renderLines();
-      const res = await upload(E.wav(got.full, got.rate), { kind: "take", round: info.round, line: i, at: pre.toFixed(3), sync: sco.sync, tone: sco.tone });
-      take.uploading = false;
-      if (res && res.file) take.file = res.file;
-      else { take.failed = true; api.error((res && res.error) || "Your take didn't upload. Record it again."); }
+      for (const { i, take } of made) {             // one at a time: the server keeps the newest take of each line
+        const res = await upload(E.wav(take.full, take.rate), { kind: "take", round: info.round, line: i, at: take.at.toFixed(3), sync: take.sync, tone: take.tone });
+        take.uploading = false;
+        if (res && res.file) take.file = res.file;
+        else { take.failed = true; api.error((res && res.error) || "Your take didn't upload. Record it again."); }
+        renderLines();
+      }
     }
-    if (!info.upload || (state && state.phase === "record")) still(info.def, info.clip, line.t + line.d * 0.5, null);
+    made.forEach(m => { delete m.take.full; });       // the buffer keeps the sound; the raw copy was only for the upload
+    if (!info.upload || (state && state.phase === "record")) still(info.def, info.clip, last.t + last.d * 0.5, null);
   }
   function toBuffer(pcm, rate = E.RATE) {
     const c = E.audio(), b = c.createBuffer(1, Math.max(1, pcm.length), rate);
@@ -437,12 +470,30 @@
       <div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>
       <div class="big">${take.score}</div><div class="word">${esc(word)}</div>
       <div class="parts"><span>Sync <b>${take.sync}</b></span><span>Tone <b>${take.tone}</b></span></div>
+      ${take.tips && take.tips.length && stars < 3 ? `<div class="tip-line">💡 ${esc(take.tips[0])}</div>` : ""}
       ${prev ? `<div class="vs">${take.score >= prev.score ? "▲" : "▼"} last take ${prev.score}</div>` : ""}
     </div>`;
     AceFX.sound(stars >= 2 ? "ding" : "tick");
     if (stars === 3) AceFX.confetti();
     clearTimeout(result.t);
-    result.t = setTimeout(() => { ov.innerHTML = ""; }, 2600);
+    result.t = setTimeout(() => { ov.innerHTML = ""; }, take.tips && take.tips.length && stars < 3 ? 3800 : 2600);
+  }
+  // After a whole-scene take: every line's score at once, with the weakest line's tip.
+  function runResult(made, sc) {
+    const ov = $("screenOver");
+    const avg = Math.round(made.reduce((t, m) => t + m.take.score, 0) / made.length);
+    const stars = avg >= 85 ? 3 : avg >= 65 ? 2 : avg >= 40 ? 1 : 0;
+    const worst = made.reduce((w, m) => (m.take.score < w.take.score ? m : w), made[0]);
+    ov.innerHTML = `<div class="score-pop run s${stars}">
+      <div class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>
+      <div class="big">${avg}</div><div class="word">Whole scene in one take</div>
+      <ol class="run-lines">${made.map(m => `<li><span>${esc(screen.lineText(m.i, sc.lines[m.i]) || "Line " + (m.i + 1))}</span><b>${m.take.score}</b>${m.prev ? `<small class="${m.take.score >= m.prev.score ? "up" : "down"}">${m.take.score >= m.prev.score ? "▲" : "▼"}${m.prev.score}</small>` : ""}</li>`).join("")}</ol>
+      ${worst.take.tips && worst.take.tips.length && stars < 3 ? `<div class="tip-line">💡 Line ${made.indexOf(worst) + 1}: ${esc(worst.take.tips[0])}</div>` : ""}
+    </div>`;
+    AceFX.sound(stars >= 2 ? "ding" : "tick");
+    if (stars === 3) AceFX.confetti();
+    clearTimeout(result.t);
+    result.t = setTimeout(() => { ov.innerHTML = ""; }, 5200);
   }
 
   // Plays your whole dub so far (or the scene with no voices).
@@ -469,14 +520,17 @@
           <div><h3>${esc(sc ? sc.title : "Scene")}</h3><p class="muted small" id="recSub"></p></div>
           <div class="rec-actions">
             <button id="micSetBtn" class="btn" type="button" title="Mic settings">🎙 Mic</button>
+            ${info.def.lines.length > 1 ? `<button id="runBtn" class="btn" type="button" title="Record every line in one go, the way actors do (key A)">⏺ Whole scene in one take</button>` : ""}
             <button id="watchBtn" class="btn" type="button">▶ Watch my dub</button>
             ${info.upload ? `<button id="doneBtn" class="btn primary" type="button">I'm done</button>` : `<button id="backBtn" class="btn" type="button">Back to the lobby</button>`}
           </div>
         </div>
         <ol id="lineList" class="line-list"></ol>
-        <p class="muted small tip">Headphones help: the scene's sound won't get into your mic. Press <b>Record</b>, wait for 3-2-1, and say the line when it reaches the red playhead.</p>
+        <p class="muted small tip">Headphones help: the scene's sound won't get into your mic. Press <b>Record</b>, wait for 3-2-1, and say the line when it reaches the red playhead.
+          <span class="keys">Keys: <kbd>R</kbd> next line · <kbd>1</kbd>-<kbd>9</kbd> that line${info.def.lines.length > 1 ? " · <kbd>A</kbd> whole scene" : ""} · <kbd>W</kbd> watch${info.upload ? " · <kbd>D</kbd> done" : ""}</span></p>
       </div>`;
     $("micSetBtn").addEventListener("click", micModal);
+    if ($("runBtn")) $("runBtn").addEventListener("click", () => recordLine(info, info.def.lines));
     $("watchBtn").addEventListener("click", () => {
       const takes = {};
       info.def.lines.forEach(j => { const tk = myTakes.get(info.key(j)); if (tk) takes[j] = tk; });
@@ -506,7 +560,8 @@
       li.innerHTML = `
         <span class="who"><i></i>${esc(ch.name)}</span>
         <span class="text">${esc(screen.lineText(i, ln) || "(no words written for this line)")}<small>${esc(toneLabel)} · ${ln.d.toFixed(1)}s</small></span>
-        <span class="take">${tk ? `<b class="sc">${tk.score}</b><small>sync ${tk.sync} · tone ${tk.tone}${tk.uploading ? " · saving…" : tk.failed ? " · not saved" : ""}</small>` : `<small class="muted">not recorded</small>`}</span>
+        <span class="take">${tk ? `<b class="sc">${tk.score}</b><small>sync ${tk.sync} · tone ${tk.tone}${tk.uploading ? " · saving…" : tk.failed ? " · not saved" : ""}</small>` : `<small class="muted">not recorded</small>`}
+          ${tk && tk.tips && tk.tips.length && tk.score < 85 ? `<small class="row-tip">💡 ${esc(tk.tips[0])}</small>` : ""}</span>
         <span class="btns">
           ${tk ? `<button class="btn icon" type="button" data-hear="${i}" title="Hear your take">▶</button>` : ""}
           ${sc.isClip ? `<button class="btn icon" type="button" data-orig="${i}" title="Hear the original">👂</button>` : ""}
@@ -531,7 +586,9 @@
       sub.textContent = `${got} of ${info.def.lines.length} lines recorded · dub score ${avg}` + (info.upload ? ` · ${state.done.length} of ${state.cast.length} players done` : "");
     }
     const ms = $("micSetBtn");
-    if (ms) ms.disabled = rec.busy;                // changing the mic mid-take would wipe the take
+    if (ms) ms.disabled = rec.busy;
+    const rb = $("runBtn");
+    if (rb) rb.disabled = rec.busy;                // changing the mic mid-take would wipe the take
     const done = $("doneBtn");
     if (done && state) {
       const me = state.done.includes(state.you);
@@ -539,6 +596,25 @@
       done.classList.toggle("primary", !me);
     }
   }
+
+  // Keys on the recording screen (and practice): R records the next line you haven't done (or the first one again),
+  // 1-9 that line, A the whole scene in one take, W watches your dub, D presses I'm done. Not while typing.
+  document.addEventListener("keydown", e => {
+    const info = recInfo;
+    if (!info || !$("lineList") || rec.busy || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (!$("modal").hidden) return;
+    const k = e.key.toLowerCase(), lines = info.def.lines;
+    let go = null;
+    if (k === "r") go = lines.find(j => !myTakes.has(info.key(j))) ?? lines[0];
+    else if (/^[1-9]$/.test(k) && +k <= lines.length) go = lines[+k - 1];
+    else if (k === "a" && lines.length > 1) go = lines;
+    else if (k === "w") { $("watchBtn").click(); e.preventDefault(); return; }
+    else if (k === "d" && $("doneBtn")) { $("doneBtn").click(); e.preventDefault(); return; }
+    if (go == null) return;
+    e.preventDefault();
+    recordLine(info, go);
+  });
 
   // ---- Lobby ------------------------------------------------------------------------------------------------------------
   let attract = 0;
@@ -1153,6 +1229,7 @@
     if (built !== key) {
       built = key;
       showing = -1;
+      onScreen = -1;
       stopPlayer();
       $("screenOver").innerHTML = `<div class="title-card dim"><small>Premiere</small><h2>${esc(s.def.title)}</h2><p>${s.entries.length} dub${s.entries.length === 1 ? "" : "s"}. Lights down…</p></div>`;
       showLoading = new Map(s.entries.map((e, k) => [k, loadTakes(e.takes)]));
@@ -1180,6 +1257,7 @@
       const c = E.audio();
       const startMs = s.show.start + k * s.show.each * 1000;
       const start = c.currentTime + (startMs - serverNow()) / 1000;
+      onScreen = k;
       screen.over = { label: `DUB ${k + 1} OF ${s.show.count}${entry.mine ? " · YOURS" : ""}` };
       screen.script = entry.script || null;
       playing = "show";
@@ -1193,7 +1271,8 @@
     if (built !== key) {
       built = key;
       stopPlayer();
-      $("screenOver").innerHTML = `<div class="title-card dim"><small>Vote</small><h2>Which dub was best?</h2><p>Watch any again, then vote. You can't vote for your own.</p></div>`;
+      onScreen = -1;
+      $("screenOver").innerHTML = `<div class="title-card dim"><small>Vote</small><h2>Which dub was best?</h2><p>Watch any again (and react), then vote. You can't vote for your own.</p></div>`;
     }
     strip(s, true);
   }
@@ -1203,10 +1282,15 @@
     const dock = $("dock");
     let row = dock.querySelector(".strip");
     if (!row || row.dataset.k !== built) {
-      dock.innerHTML = `<div class="strip-wrap"><p class="muted small" id="stripNote"></p><ol class="strip"></ol></div>`;
+      dock.innerHTML = `<div class="strip-wrap"><p class="muted small" id="stripNote"></p>
+        <div class="react-bar" id="reactBar" role="group" aria-label="React to this dub">
+          ${Object.entries(REACT_EMOJI).map(([k, em]) => `<button class="react-btn" type="button" data-react="${k}" title="${REACT_NAME[k]}">${em}<b data-rc="${k}"></b></button>`).join("")}
+        </div><ol class="strip"></ol></div>`;
       row = dock.querySelector(".strip");
       row.dataset.k = built;
+      dock.querySelectorAll("[data-react]").forEach(b => b.addEventListener("click", () => react(b.dataset.react)));
     }
+    reactBar(s);
     const note = $("stripNote");
     if (note) note.textContent = s.phase === "show" ? "Now showing. Sit back." : s.phase === "vote" ? `${s.voted} of ${s.voters} voted` : "";
     const sig = [s.phase, showing, s.myVote, voting, (s.entries || []).length].join("/");
@@ -1226,10 +1310,70 @@
     });
     row.querySelectorAll("[data-watch]").forEach(b => b.addEventListener("click", async () => {
       const k = +b.dataset.watch, takes = await loadTakes(s.entries[k].takes);
+      onScreen = k;
+      reactBar(state);
       watch({ def: s.def, clip: s.clip }, takes, `DUB ${k + 1}`, s.entries[k].script || null);
     }));
     row.querySelectorAll("[data-vote]").forEach(b => b.addEventListener("click", () => { api.send("vote", { entry: +b.dataset.vote }); AceFX.sound("tick"); }));
   }
+
+  // ---- Reactions (premiere and re-watching) ------------------------------------------------------------------------
+  // Tap an emoji while a dub plays: it floats up on everyone's screen, and the counts feed the end-of-game awards.
+  const REACT_EMOJI = { laugh: "😂", fire: "🔥", clap: "👏", cringe: "😬" };
+  const REACT_NAME = { laugh: "Funny (key 1)", fire: "Fire (key 2)", clap: "Applause (key 3)", cringe: "Cringe (key 4)" };
+  let onScreen = -1, feedSeen = -1;
+  function react(e) {
+    const s = state;
+    if (!s || !["show", "vote"].includes(s.phase) || onScreen < 0) return;
+    floatReact(e, true);                                      // your own shows straight away; the feed skips it later
+    api.socket.timeout(4000).emit("action", { type: "react", entry: onScreen, e }, () => {});
+    mineSent.push(e);
+  }
+  const mineSent = [];
+  function floatReact(e, mine) {
+    const layer = $("reactLayer");
+    if (!layer || layer.childElementCount > 40) return;
+    const el = document.createElement("i");
+    el.className = "react-fly" + (mine ? " mine" : "");
+    el.textContent = REACT_EMOJI[e] || "";
+    el.style.left = (8 + Math.random() * 84) + "%";
+    el.style.setProperty("--drift", (Math.random() * 80 - 40).toFixed(0) + "px");
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+  // The bar under the screen: which dub you're reacting to, and its counts so far.
+  function reactBar(s) {
+    const bar = $("reactBar");
+    if (!bar) return;
+    const live = onScreen >= 0 && (s.phase === "show" ? onScreen === showing : true);
+    bar.classList.toggle("off", !live);
+    bar.dataset.k = live ? onScreen : "";
+    const counts = (s.reacts || {})[String(onScreen)] || {};
+    bar.querySelectorAll("[data-rc]").forEach(b => { const n = counts[b.dataset.rc] || 0; b.textContent = n ? String(n) : ""; });
+    bar.querySelectorAll("button").forEach(b => { b.disabled = !live; });
+  }
+  // New reactions from everyone: float the ones for the dub on screen now (yours already floated when you tapped).
+  function reactFeed(s) {
+    const feed = s.reactFeed || [];
+    const top = feed.length ? feed[feed.length - 1].n : 0;
+    if (feedSeen < 0 || top < feedSeen) { feedSeen = top; return; }    // first look (or a new round): don't replay old ones
+    for (const r of feed) {
+      if (r.n <= feedSeen) continue;
+      if (r.k !== onScreen) continue;
+      const k = mineSent.indexOf(r.e);
+      if (k >= 0) { mineSent.splice(k, 1); continue; }
+      floatReact(r.e, false);
+    }
+    feedSeen = top;
+  }
+  document.addEventListener("keydown", e => {
+    if (!state || !["show", "vote"].includes(state.phase) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, select")) return;
+    const k = { 1: "laugh", 2: "fire", 3: "clap", 4: "cringe" }[e.key];
+    if (k) { e.preventDefault(); react(k); }
+  });
+
+  const reactText = rx => Object.entries(rx || {}).filter(([, n]) => n).map(([k, n]) => `${REACT_EMOJI[k] || ""}${n}`).join(" ");
 
   function results(s) {
     const key = "results" + s.round;
@@ -1247,9 +1391,9 @@
     }
     $("dock").innerHTML = `<div class="results">
       <h3>Round ${s.round}: ${esc(s.def.title)}</h3>
-      <table><thead><tr><th></th><th>Dubber</th><th>Sync</th><th>Tone</th><th>Votes</th><th>Points</th></tr></thead><tbody>
+      <table><thead><tr><th></th><th>Dubber</th><th>Sync</th><th>Tone</th><th>Votes</th><th>Reactions</th><th>Points</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr class="${r.id === s.you ? "me" : ""}"><td>${i + 1}</td><td>${esc(r.name)} ${r.fav ? '<span class="fav">👑 Crowd favourite</span>' : ""}</td>
-        <td>${r.sync}</td><td>${r.tone}</td><td>${r.votes}</td><td><b>+${r.pts}</b></td></tr>`).join("")}
+        <td>${r.sync}</td><td>${r.tone}</td><td>${r.votes}</td><td class="rx">${reactText(r.reacts) || '<span class="muted">-</span>'}</td><td><b>+${r.pts}</b></td></tr>`).join("")}
       </tbody></table></div>`;
     AceFX.sound("chime");
   }
@@ -1259,6 +1403,10 @@
     if (built === key) return;
     built = key;
     stopPlayer();
+    screen.over = null;                                       // the last round's WINNER label goes with it
+    screen.script = null;
+    const hist0 = (s.history || [])[0];
+    if (hist0) still(hist0.def, hist0.def.kind === "clip" ? (s.clips_used || {})[hist0.def.scene] : null, hist0.def.from + 0.3, { label: "FINAL CUT" });
     const ranked = [...s.seats].map(x => ({ ...x, pts: (s.scores || {})[x.id] || 0 })).sort((a, b) => b.pts - a.pts);
     const champs = ranked.filter(p => p.pts === (ranked[0] || {}).pts && p.pts > 0).map(p => p.name);
     $("screenOver").innerHTML = `<div class="title-card wrap-card"><small>That's a wrap</small><h2>${champs.length ? esc(champs.join(" & ")) + (champs.length > 1 ? " win!" : " wins!") : "Game over"}</h2>
@@ -1268,9 +1416,13 @@
       }).join("")}</div></div>`;
     const hist = s.history || [];
     const clipFor = h => h.def.kind === "clip" ? (s.clips_used || {})[h.def.scene] : null;
-    $("dock").innerHTML = `<div class="history"><h3>Every dub from this game</h3>
+    const awards = s.awards || [];
+    const awardIcon = { votes: "🎙", sync: "⏱", tone: "🎭", laugh: "😂", crowd: "🔥", retakes: "🔁" };
+    $("dock").innerHTML = (awards.length ? `<div class="awards"><h3>Awards</h3><ul>${awards.map(a => `<li class="award${a.ids.includes(s.you) ? " me" : ""}">
+        <i aria-hidden="true">${awardIcon[a.key] || "🏆"}</i><b>${esc(a.title)}</b><span>${esc(a.names.join(" & "))}</span><small>${esc(a.what)} · ${esc(a.value)}</small></li>`).join("")}</ul></div>` : "") +
+      `<div class="history"><h3>Every dub from this game</h3>
       ${hist.map((h, r) => `<div class="hist-round"><h4>Round ${h.round}: ${esc(h.def.title)}</h4><ul>
-        ${h.entries.map((e, k) => `<li><span>${esc(e.name)}${e.id === s.you ? " (you)" : ""}</span>
+        ${h.entries.map((e, k) => `<li><span>${esc(e.name)}${e.id === s.you ? " (you)" : ""}${reactText(e.reacts) ? ` <small class="rx">${reactText(e.reacts)}</small>` : ""}</span>
           <button class="btn icon" type="button" data-hw="${r}:${k}" title="Watch">▶</button>
           ${clipFor(h) && clipFor(h).yt ? "" : `<button class="btn" type="button" data-hs="${r}:${k}">Save video</button>`}</li>`).join("")}
       </ul></div>`).join("") || `<p class="muted">Nobody recorded anything.</p>`}
@@ -1360,8 +1512,8 @@
       if (ph === "intro") intro(s);
       else if (ph === "write") write(s);
       else if (ph === "record") record(s);
-      else if (ph === "show") premiere(s);
-      else if (ph === "vote") vote(s);
+      else if (ph === "show") { premiere(s); reactFeed(s); }
+      else if (ph === "vote") { vote(s); reactFeed(s); }
       else if (ph === "results") results(s);
     }
     desks(s);
@@ -1387,9 +1539,9 @@
     ],
     rules: `<ol>
       <li>Everyone gets the same scene. Record every line in your own voice: press <b>Record</b>, wait for 3-2-1, and speak when the line hits the red playhead.</li>
-      <li>Each take is scored for <b>sync</b> (talking while the line is on) and <b>tone</b> (how it should be said: shout, whisper, a question that rises, low and evil… or, on a clan clip, how close you are to the original voice). Retake as often as the clock allows.</li>
-      <li>The <b>premiere</b>: every dub plays for the whole room, one after another, without names.</li>
-      <li><b>Vote</b> for your favourite (not your own). Points: your dub score (up to 1000), +400 a vote, +200 for the crowd favourite.</li>
+      <li>Each take is scored for <b>sync</b> (talking while the line is on) and <b>tone</b> (how it should be said: shout, whisper, a question that rises, low and evil… or, on a clan clip, how close you are to the original voice). Retake as often as the clock allows: after every take you get a tip on what cost you points (came in late, not loud enough, didn't rise at the end). <b>Whole scene in one take</b> records every line in one go and cuts it into lines for you.</li>
+      <li>The <b>premiere</b>: every dub plays for the whole room, one after another, without names. Tap 😂 🔥 👏 😬 (or keys 1-4) to react: everyone sees them float up.</li>
+      <li><b>Vote</b> for your favourite (not your own). Points: your dub score (up to 1000), +400 a vote, +200 for the crowd favourite. At the end: awards for the most votes, best sync, best delivery, biggest laughs, most reactions and most retakes.</li>
       <li><b>Gag dub</b> (Script setting): before recording, everyone writes their own words for every line (same timing, same characters). Each dub plays with its own subtitles, so the jokes count as much as the voices. Lines left blank keep the original words.</li>
       <li>Upload your own clips in the lobby (your League plays, anything you filmed) and tick <b>Clan clips</b> to dub them.</li>
     </ol>`,
