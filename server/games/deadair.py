@@ -17,6 +17,17 @@ How a game flows (each phase's end_<phase> hook sets up the next one):
     final      Sign-Off: two-choice questions, every right answer is one step nearer the exit
     finalshow  after each Sign-Off question: the steps, then the next one or the winner
 
+Extras on top of that loop (Dec 29 pass):
+    no repeats    questions already asked in earlier games are dealt last (server/saved/deadair_seen.json), so
+                  the same group doesn't see the same questions night after night until the whole bank is used
+    back on air   if everyone is a ghost in the first half of the show, the station rescues them all ONCE
+                  (points kept), so a game never ends three minutes in
+    the last door a player one step from the exit gets the four-answer version of the Sign-Off question
+    stolen life   in the Sign-Off, a ghost who moves onto a living player's step swaps places with them: the
+                  ghost lives again and the living player becomes a ghost
+    listeners     people watching (no seat) answer along; the reveal shows how the listeners did
+    show log      per-player numbers (right answers, haunts that landed, escapes...) for the end-of-show card
+
 Who sees what:
     s["pub"]               everyone: the scoreboard bits, ghosts, curses, reveals, minigame boards
     s["hidden"][seat]["q"] the question as THAT player sees it (a cursed player's copy is blacked out or garbled),
@@ -26,10 +37,55 @@ Who sees what:
 Files: questions.txt next to the page ("question | right answer | wrong | wrong | wrong" per line; edit it while
 the server runs). Settings and rules text: game.json. Page: party/deadair/deadair.js.
 """
+import json
+import os
 import random
+import threading
 import time
 
 from .kit import KitGame, move, shuffled
+
+# ---- Questions already asked in earlier games ---------------------------------------------------------------------
+# A small group plays the same bank again and again, so every asked question is remembered here and dealt last next
+# time. Once every question in the bank has been asked, the list starts over. ACE_DEADAIR_SEEN moves the file (tests).
+_SITE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SEEN = os.environ.get("ACE_DEADAIR_SEEN") or os.path.join(_SITE, "server", "saved", "deadair_seen.json")
+_seen_lock = threading.Lock()
+
+
+def seen_questions():
+    """The question texts asked in earlier games (a set; empty if the file is missing or broken)."""
+    with _seen_lock:
+        try:
+            with open(SEEN, encoding="utf-8") as f:
+                data = json.load(f)
+            return set(data) if isinstance(data, list) else set()
+        except (OSError, ValueError):
+            return set()
+
+
+def mark_seen(texts, bank_texts):
+    """Add `texts` to the asked list. Questions edited out of the bank are forgotten, and once the whole bank has
+    been asked the list starts again from just these. Never raises: a read-only disk only means repeats."""
+    with _seen_lock:
+        try:
+            with open(SEEN, encoding="utf-8") as f:
+                old = json.load(f)
+            seen = set(old) if isinstance(old, list) else set()
+        except (OSError, ValueError):
+            seen = set()
+        seen &= bank_texts
+        if bank_texts and bank_texts <= seen | set(texts):
+            seen = set()                                   # every question has had its turn: start over
+        seen |= set(texts)
+        try:
+            os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+            tmp = SEEN + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(sorted(seen), f)
+            os.replace(tmp, SEEN)
+        except OSError:
+            pass
 
 # ---- Tuning: balanced with a 1,500-game bot sim per player count (bots know 60% of questions, 70% in the
 # Sign-Off). With these numbers a ghost wins about 1 game in 4 (3-5 players) or 1 in 6 (8 players), and the Sign-Off
@@ -47,6 +103,11 @@ LIVING_LEADER_START = 5   # ... the living player with the most points
 GHOST_START = 7           # ... a ghost
 GHOST_LEADER_START = 6    # ... the ghost with the most points
 LIVING_SLIP = True        # a living player who misses a Sign-Off question slips back a step (not past their start)
+LAST_DOOR = 1             # a player this many steps from the exit gets all four answers instead of two
+STEAL = True              # a ghost who moves onto a living player's step in the Sign-Off swaps places with them
+RESCUE_BY = 0.5           # everyone a ghost by this share of the questions: the station brings them all back (once)
+CALL_SHOW = 4             # seconds the Call Sign is on screen before it vanishes
+CALL_LEN = 5              # how many symbols in a Call Sign
 
 # The four Static Room minigames. Two are rigged by the ghosts, two are quick skill checks the ghosts bet on.
 MINIGAMES = {
@@ -54,6 +115,7 @@ MINIGAMES = {
     "lines": "Crossed Lines",     # pick a channel; jammed by a ghost, or shared with someone else = you're gone
     "count": "Count the Clicks",  # count one symbol in a burst of static
     "odd": "Odd Signal",          # tap the one cell that's different
+    "call": "Call Sign",          # a short run of symbols flashes up, then tap it back in the same order
 }
 
 # What a ghost's haunt does to a living player's next question (the page explains each).
@@ -64,6 +126,7 @@ CURSES = {
 }
 
 COUNT_SYMBOLS = ["▲", "●", "■", "◆"]
+CALL_SYMBOLS = ["▲", "●", "■", "◆", "★"]   # Call Sign's keypad, in this order (the page draws the same five)
 # Odd Signal pairs: (the many, the odd one). Close enough to need a proper look on a phone screen.
 ODD_PAIRS = [("O", "Q"), ("E", "F"), ("8", "B"), ("M", "N"), ("6", "G"), ("P", "R"), ("V", "Y"), ("C", "G"),
              ("I", "l"), ("5", "S"), ("W", "VV"), ("0", "O")]
@@ -93,18 +156,31 @@ class DeadAir(KitGame):
         bank = self.questions()
         if len(bank) < rounds + FINAL_MAX:
             return f"questions.txt only has {len(bank)} questions; this length needs {rounds + FINAL_MAX}."
-        deck = shuffled(bank)
+        # Fresh questions first, ones asked in earlier games after them (only reached if the fresh ones run out).
+        seen = seen_questions()
+        deck = shuffled([q for q in bank if q[0] not in seen]) + shuffled([q for q in bank if q[0] in seen])
         s["deck"] = deck[:rounds]                    # main questions (server only)
         s["final_deck"] = deck[rounds:rounds + FINAL_MAX]
+        s["bank_texts"] = sorted(q[0] for q in bank)  # for the asked list (questions edited away are forgotten)
         s["minis"] = shuffled(list(MINIGAMES))       # minigames come round in a shuffled order, no repeats till all played
+        s["listen"] = {}                             # watchers' answers to the current question: {player id: pick}
         s["pub"].update(
             rounds=rounds, qno=0,
             ghosts=[],          # seats that are ghosts now (they never leave s["seats"], they just play differently)
             curses={},          # {"seat": {"type", "by"}} on the question being asked
             next_curses={},     # curses won this question, applied to the next one
             reveal=None, static=None, final=None,
+            rescued=False,      # the once-a-show "back on air" rescue has been used
+            listeners={"answers": 0, "right": 0},    # watchers' running total for the night
+            # The show log, one per seat, for the end-of-show card. ghosted = the question they died on.
+            log=[{"right": 0, "haunts": 0, "escapes": 0, "ghosted": None, "steals": 0, "rigs": 0}
+                 for _ in s["seats"]],
         )
         self.next_question(room, s)
+
+    def remember(self, s, text):
+        """Note a question as asked, for the no-repeats list."""
+        mark_seen([text], set(s.get("bank_texts") or []))
 
     def living(self, s):
         """Seats still alive, in seat order."""
@@ -128,6 +204,8 @@ class DeadAir(KitGame):
         text, right, wrongs = s["deck"][pub["qno"] - 1]
         choices = shuffled([right] + wrongs)
         s["q"] = {"text": text, "choices": choices, "right": choices.index(right)}   # server copy with the answer
+        s["listen"] = {}
+        self.remember(s, text)
 
         # Curses won last question land now, but only on players who are still alive.
         pub["curses"] = {k: v for k, v in pub["next_curses"].items() if int(k) in self.living(s)}
@@ -170,6 +248,30 @@ class DeadAir(KitGame):
         return self.answer(s, seat, {"pick": pick, "t": round(time.time() - s["phase_at"], 2), "target": target},
                            change=False)
 
+    @move("listen", phase=("question", "final"), watchers=True)
+    def listen_move(self, room, s, seat, data):
+        """A watcher answering along at home: {pick}. Scores nothing for the players, but the reveal shows how the
+        listeners did. Seated players answer with "answer" / "final" instead."""
+        if seat is not None:
+            return "You're on the air: answer with the buttons above."
+        hi = 3 if s.get("phase") == "question" else 1
+        pick = self.num(data, "pick", 0, hi)
+        if pick is None:
+            return "Pick an answer."
+        pid = getattr(room, "current_pid", None) or f"w{len(s['listen'])}"
+        if pid in s["listen"]:
+            return "You've already answered this one."
+        s["listen"][pid] = pick
+        return None
+
+    def handle(self, room, pid, action, data):
+        # Kit moves get a seat, not a player id; note who sent it so one listener counts once per question.
+        room.current_pid = pid
+        try:
+            return super().handle(room, pid, action, data)
+        finally:
+            room.current_pid = None
+
     def end_question(self, room, s):
         """Score the question: living right = points (quicker = more), living wrong = Static Room, ghosts right =
         a curse on someone next question."""
@@ -180,6 +282,8 @@ class DeadAir(KitGame):
             a = got.get(seat)
             right = bool(a) and a["pick"] == q["right"]
             gain = 0
+            if right:
+                pub["log"][seat]["right"] += 1
             if self.is_ghost(s, seat):
                 if right:
                     gain = 300
@@ -197,12 +301,21 @@ class DeadAir(KitGame):
                     c = pub["curses"].get(str(seat))
                     if c:
                         self.points(s, c["by"], 250)
+                        pub["log"][c["by"]]["haunts"] += 1
             if gain:
                 self.points(s, seat, gain)
             picks.append({"seat": seat, "pick": a["pick"] if a else None, "right": right, "gain": gain,
                           "ghost": self.is_ghost(s, seat)})
+        # The listeners at home (watchers who answered along): how many, how many right, what they picked most.
+        heard = list(s.get("listen", {}).values())
+        listeners = None
+        if heard:
+            n_right = sum(1 for p in heard if p == q["right"])
+            pub["listeners"]["answers"] += len(heard)
+            pub["listeners"]["right"] += n_right
+            listeners = {"n": len(heard), "right": n_right, "top": max(set(heard), key=heard.count)}
         pub["reveal"] = {"text": q["text"], "choices": q["choices"], "right": q["right"], "picks": picks,
-                         "sent": sent, "curses": dict(pub["next_curses"])}
+                         "sent": sent, "curses": dict(pub["next_curses"]), "listeners": listeners}
         answer = q["choices"][q["right"]]
         if sent:
             names = ", ".join(self.who(room, s, i) for i in sent)
@@ -246,6 +359,11 @@ class DeadAir(KitGame):
             at = random.randrange(size)
             board["grid"] = [odd if i == at else many for i in range(size)]
             mini["answer"] = at
+        elif kind == "call":
+            # The run itself is secret: extra_view shows it only for the first CALL_SHOW seconds, so a page that
+            # reloads (or a slow phone) can't keep reading it.
+            mini["answer"] = [random.randrange(len(CALL_SYMBOLS)) for _ in range(CALL_LEN)]
+            board.update(length=CALL_LEN, symbols=CALL_SYMBOLS, show=CALL_SHOW)
         s["mini"] = mini
         s["pub"]["static"] = board
         s["must"] = players + ghosts                   # only these two groups move in the Static Room
@@ -258,6 +376,18 @@ class DeadAir(KitGame):
         if seat not in board["players"]:
             return "You're not in the Static Room this time."
         kind = board["kind"]
+        if kind == "call":
+            # {seq: [symbol index, ...]} the whole run at once (the page collects the taps)
+            seq = data.get("seq")
+            if not isinstance(seq, list) or len(seq) != board["length"]:
+                return f"Tap all {board['length']} symbols."
+            try:
+                seq = [int(x) for x in seq]
+            except (TypeError, ValueError):
+                return "That isn't a Call Sign."
+            if any(x < 0 or x >= len(CALL_SYMBOLS) for x in seq):
+                return "That isn't a Call Sign."
+            return self.answer(s, seat, {"value": seq}, change=False)
         hi = {"dial": board.get("dials", 3) - 1, "lines": board.get("channels", 5) - 1, "count": 99, "odd": 24}[kind]
         value = self.num(data, "value", 0, hi)
         if value is None:
@@ -309,6 +439,7 @@ class DeadAir(KitGame):
                 n = sum(1 for p in lost if plays.get(p) == r["value"])
                 if n:
                     self.points(s, g, 300 * n)
+                    s["pub"]["log"][g]["rigs"] += n
         elif kind == "lines":
             jammed = sorted({r["value"] for r in rigs.values()})
             if not jammed:                              # no ghosts yet: the station jams one channel itself
@@ -326,7 +457,8 @@ class DeadAir(KitGame):
                 n = sum(1 for p in lost if plays.get(p) == r["value"] and why[p] == "jammed")
                 if n:
                     self.points(s, g, 300 * n)
-        else:                                           # count / odd: right answer escapes
+                    s["pub"]["log"][g]["rigs"] += n
+        else:                                           # count / odd / call: right answer escapes
             board["answer"] = mini["answer"]
             for seat in board["players"]:
                 if plays.get(seat) != mini["answer"]:
@@ -334,22 +466,40 @@ class DeadAir(KitGame):
             for g, r in rigs.items():                   # a ghost's bet that came in
                 if r.get("target") in lost:
                     self.points(s, g, 300)
+                    s["pub"]["log"][g]["rigs"] += 1
 
+        pub = s["pub"]
         for seat in board["players"]:
             if seat not in lost:
                 self.points(s, seat, 200)               # a little something for getting out alive
+                pub["log"][seat]["escapes"] += 1
         for seat in lost:
-            s["pub"]["ghosts"].append(seat)
+            pub["ghosts"].append(seat)
+            pub["log"][seat]["ghosted"] = pub["qno"]
         board["result"] = {
             "plays": {str(k): v for k, v in plays.items()},
             "rigs": {str(k): v for k, v in rigs.items()},
             "lost": lost, "why": {str(k): v for k, v in why.items()},
+            "rescue": False,
         }
+        if kind == "call":
+            board["answer"] = mini["answer"]            # now everyone may see the run
         if lost:
             self.say(s, f"{board['name']}: {', '.join(self.who(room, s, i) for i in lost)} "
                         f"{'is' if len(lost) == 1 else 'are'} a ghost now.", "bad")
         else:
             self.say(s, f"{board['name']}: everyone made it out.", "good")
+
+        # Back on air: everyone is dead in the first half of the show. Once per game the station pulls them all
+        # back (points kept) instead of jumping straight to a Sign-Off with nobody alive.
+        if not self.living(s) and not pub["rescued"] and pub["qno"] < pub["rounds"] * RESCUE_BY:
+            pub["rescued"] = True
+            pub["ghosts"] = []
+            pub["next_curses"] = {}
+            for seat in lost:
+                pub["log"][seat]["ghosted"] = None
+            board["result"]["rescue"] = True
+            self.say(s, "Everyone's dead this early? The station pulls you all back on air. Once.", "good")
         self.phase(s, "aftermath", seconds=AFTER_SECONDS)
 
     def end_aftermath(self, room, s):
@@ -375,7 +525,10 @@ class DeadAir(KitGame):
         if not living:                                  # everyone died: a level race, best score a step ahead
             for i in ghosts:
                 pos[str(i)] = GHOST_LEADER_START if i == lead_g else GHOST_START
-        pub["final"] = {"pos": pos, "start": dict(pos), "n": 0, "max": FINAL_MAX, "q": None, "last": None}
+        pub["final"] = {"pos": pos, "start": dict(pos), "n": 0, "max": FINAL_MAX, "q": None, "last": None,
+                        "dead": ghosts,    # who was a ghost when the Sign-Off began (for "came back from the dead")
+                        "door": [],        # who faces the last door (four answers) on this question
+                        "far": max(pos.values()) if pos else GHOST_START}   # track length for the page
         pub["reveal"] = pub["static"] = None
         pub["curses"] = pub["next_curses"] = {}
         self.say(s, "Sign-Off: first to the exit wins. A ghost who gets there first comes back to life.", "good")
@@ -385,28 +538,40 @@ class DeadAir(KitGame):
         f = s["pub"]["final"]
         text, right, wrongs = s["final_deck"][f["n"]]
         f["n"] += 1
+        self.remember(s, text)
         choices = shuffled([right, random.choice(wrongs)])     # two choices: quick to read, quick to tap
         s["q"] = {"text": text, "choices": choices, "right": choices.index(right)}
         f["q"] = {"text": text, "choices": choices}               # no curses here, so everyone can see the same copy
         f["last"] = None
+        s["listen"] = {}
+        # The last door: anyone one step from the exit gets the same question with all four answers, so the
+        # leader can't coast through on a coin flip. Their copy goes in their own hidden slot.
+        four = shuffled([right] + list(wrongs))
+        s["q4"] = {"choices": four, "right": four.index(right)}
+        f["door"] = [i for i in range(len(s["seats"])) if 0 < f["pos"][str(i)] <= LAST_DOOR]
+        for seat in range(len(s["seats"])):
+            s["hidden"][seat]["fq"] = {"text": text, "choices": four} if seat in f["door"] else None
         s["must"] = list(range(len(s["seats"])))
         self.phase(s, "final", seconds=FINAL_SECONDS, everyone=True)
 
     @move("final", phase="final")
     def final_move(self, room, s, seat, data):
-        pick = self.num(data, "pick", 0, 1)
+        at_door = seat in s["pub"]["final"]["door"]
+        pick = self.num(data, "pick", 0, 3 if at_door else 1)
         if pick is None:
-            return "Pick one of the two."
+            return "Pick one of the four." if at_door else "Pick one of the two."
         return self.answer(s, seat, {"pick": pick, "t": round(time.time() - s["phase_at"], 2)}, change=False)
 
     def end_final(self, room, s):
-        f, q = s["pub"]["final"], s["q"]
+        f, q, pub = s["pub"]["final"], s["q"], s["pub"]
         got = self.answers(s)
         moved, slipped = [], []
+        before = dict(f["pos"])                       # where everyone stood before this question (for catches)
         for seat in range(len(s["seats"])):
             a = got.get(seat)
             key = str(seat)
-            if a and a["pick"] == q["right"]:
+            right = q["right"] if seat not in f["door"] else s["q4"]["right"]
+            if a and a["pick"] == right:
                 f["pos"][key] = max(0, f["pos"][key] - 1)
                 moved.append(seat)
             elif not self.is_ghost(s, seat) and LIVING_SLIP and f["pos"][key] < f["start"][key]:
@@ -414,8 +579,38 @@ class DeadAir(KitGame):
                 # just float. This is what gives the ghosts a real chance to catch up.
                 f["pos"][key] += 1
                 slipped.append(seat)
-        f["last"] = {"right": q["right"], "moved": moved, "slipped": slipped,
-                     "picks": {str(k): v["pick"] for k, v in got.items()}}
+
+        # Stolen life: a ghost who was behind a living player, and draws level with or passes them on a question that
+        # player MISSED, has caught them: the two swap who's alive (each keeps their own step). Each living player
+        # can only be taken once a question, someone who just lost their life can't steal it straight back, and a
+        # ghost on the exit has already won so it doesn't bother.
+        steals = []
+        if STEAL:
+            taken = set()
+            for g in moved:
+                if not self.is_ghost(s, g) or f["pos"][str(g)] == 0 or g in f.get("robbed", []):
+                    continue
+                gk = str(g)
+                prey = [i for i in self.living(s) if i not in taken and i not in moved
+                        and before[gk] > before[str(i)] and f["pos"][gk] <= f["pos"][str(i)]]
+                if not prey:
+                    continue
+                victim = max(prey, key=lambda i: (s["scores"][i], -i))   # the richest one on that step
+                taken.add(victim)
+                pub["ghosts"] = [victim if x == g else x for x in pub["ghosts"]]
+                # The new ghost floats from here; the one who came back can slip from here on (not further back
+                # than where they are now, so the swap itself never costs anyone a step).
+                f["start"][str(victim)] = f["start"][str(g)] = f["pos"][str(g)]
+                pub["log"][g]["steals"] += 1
+                steals.append([g, victim])
+                self.say(s, f"{self.who(room, s, g)} stole {self.who(room, s, victim)}'s life!", "bad")
+        f["robbed"] = [v for g, v in steals]           # can't steal back on the very next question
+
+        heard = list(s.get("listen", {}).values())
+        f["last"] = {"right": q["right"], "moved": moved, "slipped": slipped, "steals": steals,
+                     "door": list(f["door"]), "right4": s["q4"]["right"],
+                     "picks": {str(k): v["pick"] for k, v in got.items()},
+                     "listeners": {"n": len(heard), "right": sum(1 for p in heard if p == q["right"])} if heard else None}
         self.phase(s, "finalshow", seconds=FINAL_SHOW_SECONDS)
 
     def end_finalshow(self, room, s):
@@ -431,7 +626,9 @@ class DeadAir(KitGame):
             top = max(s["scores"][i] for i in pool)
             winners = [i for i in pool if s["scores"][i] == top]
             names = " and ".join(self.who(room, s, i) for i in winners)
-            if not alive:
+            # A ghost at the exit, or someone who stole their way back to life, "came back from the dead".
+            f["risen"] = [i for i in winners if self.is_ghost(s, i) or i in f.get("dead", [])]
+            if f["risen"]:
                 text = f"{names} came back from the dead and won!"
             else:
                 text = f"{names} signed off alive and won!"
@@ -467,6 +664,11 @@ class DeadAir(KitGame):
         out = {"must": s.get("must") or [], "waitingOn": self.waiting_on(room, s)}
         if seat is None and s.get("phase") == "question" and s.get("q"):
             out["watchQ"] = {"text": s["q"]["text"], "choices": s["q"]["choices"]}
+        if s.get("phase") == "static" and (s["pub"].get("static") or {}).get("kind") == "call":
+            left = s["phase_at"] + CALL_SHOW - time.time()
+            if left > 0:                                 # the run is only sent while it's meant to be on screen
+                out["callSign"] = s["mini"]["answer"]
+                out["callLeft"] = round(left, 2)
         if seat is not None:
             dead = self.rush_deadline(s, seat) if s.get("phase") == "question" else None
             out["rushLeft"] = round(max(0.0, dead - time.time()), 1) if dead else None
@@ -500,6 +702,12 @@ class DeadAir(KitGame):
                 if kind == "count":
                     ans = s["mini"]["answer"]
                     return "play", {"value": ans if random.random() < .6 else max(0, ans + random.choice([-1, 1]))}
+                if kind == "call":
+                    seq = list(s["mini"]["answer"])
+                    if random.random() >= .6:            # a bot that misremembers one symbol
+                        k = random.randrange(len(seq))
+                        seq[k] = (seq[k] + 1) % len(CALL_SYMBOLS)
+                    return "play", {"seq": seq}
                 ans = s["mini"]["answer"]
                 return "play", {"value": ans if random.random() < .65 else random.randrange(25)}
             if seat in board["ghosts"]:
@@ -510,6 +718,8 @@ class DeadAir(KitGame):
                 return "rig", {"target": random.choice(board["players"])}
             return None
         if ph == "final":
+            if seat in s["pub"]["final"]["door"]:          # the last door: four answers, so a guess is 1 in 4
+                return "final", {"pick": s["q4"]["right"] if random.random() < .7 else random.randrange(4)}
             right = s["q"]["right"]
             return "final", {"pick": right if random.random() < .7 else random.randrange(2)}
         return None

@@ -45,5 +45,10 @@
   {"id": "near_exit", "context": "Someone is one step from the exit.", "text": "Somebody's one step from the door. Stop them."},
   {"id": "win_alive", "context": "A living player wins.", "text": "And they're out the door, alive! That's our winner tonight. Everyone else, stay dead."},
   {"id": "win_ghost", "context": "A ghost wins and comes back to life.", "text": "Unbelievable. A ghost reached the exit first. Back from the dead, and the winner of Dead Air!"},
-  {"id": "goodnight", "context": "After the winner line, end of the show.", "text": "That's all for tonight. This has been Dead Air. Sleep tight, and keep your phone where you can see it."}
+  {"id": "goodnight", "context": "After the winner line, end of the show.", "text": "That's all for tonight. This has been Dead Air. Sleep tight, and keep your phone where you can see it."},
+  {"id": "mini_call", "context": "The Static Room minigame is Call Sign (remember a run of symbols, tap it back).", "text": "Call Sign. I'll flash it once. Just once. Remember it, and read it back to me."},
+  {"id": "back_on_air", "context": "Everyone became a ghost early, so the station brings them all back (once a show).", "text": "Everybody's dead already? That's no show at all. Fine. Back on air, all of you. Don't make me do that twice."},
+  {"id": "steal_1", "context": "In the Sign-Off, a ghost catches a living player and swaps places with them.", "text": "Oh, that's cold. A ghost just caught someone on the stairs and took their life for themselves."},
+  {"id": "steal_2", "context": "In the Sign-Off, a ghost steals a living player's place (another take).", "text": "One of the dead just traded places with one of the living. Mind your step out there."},
+  {"id": "last_door", "context": "In the Sign-Off, someone is one step from the exit and now gets all four answers.", "text": "Somebody's at the last door. No more coin flips. All four answers this time."}
 ]

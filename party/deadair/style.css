@@ -134,3 +134,43 @@ button.da-answer:hover:not(:disabled) { background: var(--surface-3); }
 }
 @media (prefers-reduced-motion: reduce) { .da-onair i { animation: none; } }
 .da-lane .steps i.slipped { outline: 2px solid var(--da-air); }
+
+/* ---- Dec 29 pass: your own result, listeners, Call Sign, last door, stolen lives, show log ---- */
+.da-mine { margin: 0; padding: 8px 12px; border-radius: var(--r); font-weight: 700; background: var(--surface-2); }
+.da-mine.good { color: var(--good); border-left: 3px solid var(--good); }
+.da-mine.bad { color: var(--da-air); border-left: 3px solid var(--da-air); }
+.da-listeners { margin: 0; color: var(--text-2); font-size: .92rem; }
+.da-rescue, .da-door { margin: 0; padding: 8px 12px; border-radius: var(--r); background: var(--surface-2); color: var(--text); }
+.da-door { border-left: 3px solid var(--good); }
+.da-steal { margin: 0; color: var(--da-ghost); font-weight: 600; }
+
+/* Call Sign: the run, the entry row and the keypad share one symbol size so the eye can match them up */
+.da-callsign { display: flex; gap: 10px; font-size: 2.2rem; line-height: 1; letter-spacing: 2px; min-height: 1.2em; }
+.da-callsign span { width: 1.3em; text-align: center; }
+.da-callsign.small { font-size: 1.4rem; }
+.da-callsign.gone { color: var(--surface-3); user-select: none; }
+.da-callsign.entry span { border-bottom: 2px solid var(--line-strong); }
+.da-callsign.entry span.empty { color: var(--muted); }
+.da-keypad { display: flex; flex-wrap: wrap; gap: 8px; }
+.da-key {
+  width: 58px; height: 58px; font-size: 1.6rem; cursor: pointer; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--edge);
+}
+.da-key:hover { background: var(--surface-3); }
+.da-key.back { font-size: 1.2rem; color: var(--muted); }
+.da-calls { margin: 0; padding-left: 18px; color: var(--text-2); }
+
+/* End-of-show log */
+.da-log { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.da-log h3 { margin: 0; font: 700 1.1rem var(--display); letter-spacing: 1px; text-transform: uppercase; }
+.da-log table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.da-log th, .da-log td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.da-log th:first-child, .da-log td:first-child { text-align: left; }
+.da-log th { color: var(--muted); font-weight: 600; font-size: .78rem; }
+.da-log tr.you td { color: var(--accent); }
+.da-awards { margin: 0; padding-left: 18px; }
+@media (max-width: 560px) {
+  .da-log table { font-size: .8rem; }
+  .da-log th:nth-child(6), .da-log td:nth-child(6), .da-log th:nth-child(7), .da-log td:nth-child(7) { display: none; }
+  .da-key { width: 52px; height: 52px; }
+}
