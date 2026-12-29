@@ -10,7 +10,7 @@
     { "id": "hallway", "name": "Hallway", "v": "20261224hq", "hall": false },
     { "id": "cinema", "name": "Cinema", "v": "20261224p" },
     { "id": "tabletop", "name": "Tabletop", "v": "20261223sr" },
-    { "id": "studio", "name": "Game Show Studio", "v": "20261224p" },
+    { "id": "studio", "name": "Game Show Studio", "v": "20261229gs" },
     { "id": "maproom", "name": "Campaign Map Room", "v": "20261223sr" },
     { "id": "dubbooth", "name": "Dub Off Booth", "v": "20261223sr" },
     { "id": "history", "name": "History Hall", "v": "20261224p" },

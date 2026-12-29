@@ -2,7 +2,7 @@
 
 One room, "hangout-studio", made the first time anyone walks into the studio (like the Hangout's own room).
 It doesn't run a show itself: the show is an ordinary room of one of the Game shows shelf games (Big Board, ACE
-Summit, Spin & Solve, Long Shot, Spotlight, Hunted), which the host's browser creates. This room only remembers:
+Summit, Spin & Solve, Long Shot, Spotlight, Hunted, Clan Trivia, ACE Punchline), which the host's browser creates. This room only remembers:
 
   show    {game, room, title, by, byId, at}: the show on stage now (None: the studio is free)
   spots   {player id: podium number}: who asked for which podium, so their name lights up there
@@ -20,7 +20,7 @@ import time
 from . import showbook
 
 STUDIO = "hangout-studio"
-SHOWS = {"bigboard", "summit", "spin", "longshot", "spotlight", "hunted"}
+SHOWS = {"bigboard", "summit", "spin", "longshot", "spotlight", "hunted", "trivia", "punchline"}
 ROOM_CODE = re.compile(r"^[A-Za-z0-9_:.-]{4,80}$")
 PODIUMS = 6
 CUES = {"applause", "fanfare", "drumroll", "rimshot", "correct", "wrong", "suspense", "reveal"}

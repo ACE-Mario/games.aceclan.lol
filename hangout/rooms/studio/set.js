@@ -429,7 +429,9 @@ export function jib(kit, { x, z, toward, len = 6.5 }) {
   yaw.position.y = 2.35;
   base.add(yaw);
   const arm = new THREE.Group();
-  arm.rotation.x = -0.28;                                // the camera end is up in the air
+  // The camera end is only a little up. (It used to rise to ~4 m, right across the sightline from the door and the
+  // audience to the right-hand side screen: Dec 29.)
+  arm.rotation.x = -0.07;
   yaw.add(arm);
   add(arm, rbox(kit, 0.2, 0.2, len + 1.6, 0.05), grey, 0, 0, len / 2 - 0.8);
   add(arm, rbox(kit, 0.52, 0.52, 0.52, 0.08), dark, 0, -0.1, -1.4);   // counterweights
@@ -451,7 +453,7 @@ export function jib(kit, { x, z, toward, len = 6.5 }) {
     group: base,
     /** Where the camera on the end is right now, and the way it's facing. */
     where(out) { cam.updateMatrixWorld(true); return cam.getWorldPosition(out); },
-    tick(t) { yaw.rotation.y = yaw0 + Math.sin(t * 0.09) * 0.3; arm.rotation.x = -0.28 + Math.sin(t * 0.07 + 1) * 0.06; },
+    tick(t) { yaw.rotation.y = yaw0 + Math.sin(t * 0.09) * 0.3; arm.rotation.x = -0.07 + Math.sin(t * 0.07 + 1) * 0.04; },
     tally(v) { if (v === on) return; on = v; tallyMat.color.set(v ? "#ff3030" : "#3a1010"); },
   };
 }
@@ -641,15 +643,17 @@ export function hallOfFame(kit, { x, z, ry, shows, onPick }) {
   const cupGeo = new THREE.LatheGeometry(pts, 24);
   const gold = matte(kit, "#d9a84a", { metalness: 0.4, roughness: 0.45 });
   const handleGeo = new THREE.TorusGeometry(0.08, 0.022, 8, 16, Math.PI);
+  // the trophies in rows of up to four (eight shows: four on the shelf, four on the cabinet's floor)
+  const PER = Math.min(4, Math.max(3, Math.ceil(shows.length / 2))), STEP = (W - 0.3) / PER;
   shows.forEach((s, i) => {
-    const col = i % 3, row = Math.floor(i / 3);
+    const col = i % PER, row = Math.floor(i / PER);
     const t = new THREE.Group();
-    t.position.set((col - 1) * 1.3, 0.3 + (row === 0 ? SHELF : 0.02), 0.02);
+    t.position.set((col - (PER - 1) / 2) * STEP, 0.3 + (row === 0 ? SHELF : 0.02), 0.02);
     const base = new THREE.Mesh(rbox(kit, 0.36, 0.18, 0.36, 0.04), matte(kit, s.color, { roughness: 0.7 }));
     base.position.y = 0.08; t.add(base);
     const cup = new THREE.Mesh(cupGeo, gold); cup.position.y = 0.16; cup.scale.setScalar(1.25); t.add(cup);
     for (const sx of [-1, 1]) { const h = new THREE.Mesh(handleGeo, gold); h.position.set(sx * 0.24, 0.74, 0); h.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2; t.add(h); }
-    const plate = kit.canvas({ w: 0.9, h: 0.16, px: 360, draw: (c, Wc, Hc) => {
+    const plate = kit.canvas({ w: Math.min(0.9, STEP - 0.08), h: 0.16, px: 360, draw: (c, Wc, Hc) => {
       c.fillStyle = "#b8893a"; c.fillRect(0, 0, Wc, Hc);
       c.fillStyle = "#2a1a08"; c.textAlign = "center"; c.textBaseline = "middle";
       let size = 40;
@@ -668,8 +672,8 @@ export function hallOfFame(kit, { x, z, ry, shows, onPick }) {
   const local = new THREE.Vector3();
   kit.click(g, hit => {
     g.worldToLocal(local.copy(hit.point));
-    const col = Math.max(0, Math.min(2, Math.round(local.x / 1.3) + 1)), row = local.y > 0.3 + SHELF - 0.05 ? 0 : 1;
-    const s = shows[row * 3 + col];
+    const col = Math.max(0, Math.min(PER - 1, Math.round(local.x / STEP + (PER - 1) / 2))), row = local.y > 0.3 + SHELF - 0.05 ? 0 : 1;
+    const s = shows[row * PER + col];
     if (s) onPick(s.id);
   });
   const f = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
@@ -706,6 +710,24 @@ const MOTIF = {
     const cx = W / 2, cy = H * 0.45;
     [0.32, 0.24, 0.16, 0.08].forEach((r, i) => { c.fillStyle = i % 2 ? "#0b3a44" : "#126a6a"; c.beginPath(); c.arc(cx, cy, W * r, 0, Math.PI * 2); c.fill(); });
     c.strokeStyle = col; c.lineWidth = W * 0.015; c.beginPath(); c.moveTo(W * 0.15, H * 0.2); c.lineTo(cx + W * 0.25, cy - W * 0.06); c.stroke();
+  },
+  trivia(c, W, H, col) {                                   // four answer tiles, A to D
+    const cols = ["#c0392b", "#2d5f8a", "#c08a2a", "#3f7a4a"];
+    "ABCD".split("").forEach((L, i) => {
+      const x = W * 0.14 + (i % 2) * W * 0.38, y = H * 0.24 + Math.floor(i / 2) * H * 0.2;
+      c.fillStyle = cols[i]; c.fillRect(x, y, W * 0.34, H * 0.16);
+      c.fillStyle = "#f4ead8"; c.font = `700 ${W * 0.12}px Rajdhani, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(L, x + W * 0.17, y + H * 0.085);
+    });
+    c.fillStyle = col; c.fillRect(W * 0.14, H * 0.645, W * 0.72, H * 0.008);
+  },
+  punchline(c, W, H, col) {                                // a microphone on a stand in front of a brick wall
+    c.fillStyle = "#5a2a22";
+    for (let r = 0; r < 7; r++) for (let k = -1; k < 5; k++) c.fillRect(W * 0.12 + k * W * 0.19 + (r % 2) * W * 0.095, H * 0.2 + r * H * 0.06, W * 0.17, H * 0.05);
+    c.fillStyle = "#1a1210"; c.fillRect(0, H * 0.2, W * 0.12, H * 0.45); c.fillRect(W * 0.88, H * 0.2, W * 0.12, H * 0.45);
+    c.fillStyle = "#2a2226"; c.fillRect(W * 0.49, H * 0.36, W * 0.02, H * 0.26); c.fillRect(W * 0.4, H * 0.615, W * 0.2, H * 0.012);
+    c.fillStyle = "#8a8a90"; c.beginPath(); c.ellipse(W * 0.5, H * 0.33, W * 0.045, H * 0.04, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = col; c.fillRect(W * 0.3, H * 0.645, W * 0.4, H * 0.008);
   },
   spotlight(c, W, H, col) {                                // a chair under one beam of light
     const gr = c.createLinearGradient(0, H * 0.15, 0, H * 0.65);

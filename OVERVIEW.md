@@ -278,7 +278,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
 | Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py`, `chessreview.py` (game reviews from browser Stockfish evals) |
 | Cinema (synced videos, YouTube, OBS live) | `cinema.js`, `cinema-bingo.js`; `CINEMA.md` | `server/cinema.py`, `cinema_chrome.py`, `cinema_bingo.py` |
-| Game Show Studio | `studio.js`, `studio/` | `games/studio.py` |
+| Game Show Studio (all 8 shelf shows on a 3D stage: docked answer window, host captions/voice from each show's `voice/lines.json`) | `studio.js`, `studio/` | `games/studio.py` |
 | Tabletop room (Tabletop on a 3D table) | `tabletop.js` | `tabletop.py` |
 | Campaign Map Room (world map war table) | `maproom.js` | `tabletop.py` |
 | Walk-in Dungeon (Tabletop scene as 3D level) | `dungeon.js`, `dungeon/` | `tabletop.py` |

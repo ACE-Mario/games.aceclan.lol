@@ -9,7 +9,11 @@
 //   podiums(v, ui)                  [{id, name, score, sub, lamp}] in seat order. lamp: turn | buzz | out | locked | win
 //   clock(v)                        {left, total} seconds (null: no clock)
 //   buzz(v, ui)                     the action a buzz sends now, or null if nobody can buzz
-//   answer(v, ui)                   {title, hint, send(text) -> [action, data], typing, pass} when you type an answer now
+//   answer(v, ui)                   what you can answer from the studio floor right now (null: nothing). Either typed:
+//                                   {title, hint, send(text) -> [action, data], typing, pass, keep}, or picked from
+//                                   buttons: {title, hint, choices: [label | {label, off}], pick(i) -> [action, data]}.
+//                                   The studio shows it in a small window docked under the LED wall, so the wall stays
+//                                   in view (and clickable) while you answer.
 //   events(prev, v, ui)             sounds and lights when something happens: [{sound, light}]
 //   line(v)                         the host's line (or the latest thing that happened) for the side screen
 // ui.zone(x, y, w, h, action, data) makes a part of the LED wall clickable (a clue, an answer).
@@ -44,11 +48,10 @@ export function fit(g, text, x, y, w, h, { max = 72, min = 14, weight = 700, col
   g.fillStyle = color;
   g.textAlign = align;
   g.textBaseline = "middle";
-  if (glow) { g.shadowColor = glow; g.shadowBlur = size * 0.5; }
+  // (glow is accepted for older callers but no longer drawn: the studio's look has no neon halos, STYLE.md)
   const top = y + h / 2 - (lines.length - 1) * size * lh / 2;
   const tx = align === "left" ? x : align === "right" ? x + w : x + w / 2;
   lines.forEach((l, i) => g.fillText(l, tx, top + i * size * lh));
-  g.shadowBlur = 0;
   return size;
 }
 function text(g, s, x, y, px, color = "#fff", align = "center", weight = 700) {
@@ -61,19 +64,21 @@ function text(g, s, x, y, px, color = "#fff", align = "center", weight = 700) {
 export function money(n, sign = "") { n = Number(n) || 0; return (n < 0 ? "-" : "") + sign + Math.abs(Math.round(n)).toLocaleString("en-GB"); }
 const LETTERS = "ABCD";
 
-/** The studio look every show shares: a deep gradient, a soft glow in the show's colour and a scan-line sheen. */
+/** The studio look every show shares: a deep, matte wash that takes a little of the show's colour at the top. It
+ *  holds still (no drifting glow blob behind the text: the person's no-glow rule, hangout/STYLE.md). t is unused but
+ *  kept so every show can call backdrop(g, color, t) the same way. */
 export function backdrop(g, color, t) {
   const { W, H } = g;
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#070a1c");
-  bg.addColorStop(1, "#02030a");
+  bg.addColorStop(0, "#0a0d1e");
+  bg.addColorStop(1, "#04050c");
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  const r = g.createRadialGradient(W * (0.5 + Math.sin(t * 0.3) * 0.15), H * 0.15, 10, W / 2, H * 0.2, W * 0.75);
-  r.addColorStop(0, hexA(color, 0.32));
-  r.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = r;
-  g.fillRect(0, 0, W, H);
+  const band = g.createLinearGradient(0, 0, 0, H * 0.55);
+  band.addColorStop(0, hexA(color, 0.2));
+  band.addColorStop(1, hexA(color, 0));
+  g.fillStyle = band;
+  g.fillRect(0, 0, W, H * 0.55);
 }
 export function hexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
@@ -268,7 +273,8 @@ const bigboard = {
   buzz: (v, ui) => (v.phase === "buzz" && (v.contestants || []).includes(ui.me) && !(v.locked || []).includes(ui.me) ? ["buzz", {}] : null),
   answer(v, ui) {
     if (v.phase === "answer" && v.buzzer === ui.me) {
-      return { title: "You buzzed in!", hint: "What is…? Type your answer.", send: text => ["respond", { text }], typing: text => ["typing", { text }] };
+      const cl = v.clue || {};
+      return { title: "You buzzed in!", hint: `${cl.q ? `${cl.q}  ` : ""}What is…? Type your answer.`, send: text => ["respond", { text }], typing: text => ["typing", { text }] };
     }
     return null;
   },
@@ -295,7 +301,7 @@ const summit = {
     const { W, H } = g;
     backdrop(g, "#1c3fa8", t);
     const ph = v.phase;
-    const label = { opening: "Here we go", intro: "Next climber", question: `For ${money(v.ladder[v.rung] || 0, "£")}`, suspense: "Locked in…",
+    const label = { opening: "Here we go", intro: "Next climber", question: `For ${`${money(v.ladder[v.rung] || 0)} pts`}`, suspense: "Locked in…",
       reveal: "The answer", result: "", poll: "Ask the Camp", radio: "Radio a Climber", done: "The climb is over" }[ph] || "";
     const top = header(g, this, label, ui, v);
     // The ladder on the right
@@ -306,12 +312,12 @@ const summit = {
       const cur = i === v.rung && ph !== "done", passed = i < v.rung, safe = (v.safe || []).includes(i + 1);
       if (cur) { rr(g, lx, y + 2, lw, rh - 4, 8); g.fillStyle = "#f59f00"; g.fill(); }
       text(g, i + 1, lx + lw * 0.1, y + rh / 2, rh * 0.5, cur ? "#1d1406" : passed ? "#8ce99a" : "#8a92c9", "center", 600);
-      text(g, money(amt, "£"), lx + lw * 0.92, y + rh / 2, rh * 0.56, cur ? "#1d1406" : safe ? "#fff" : passed ? "#8ce99a" : GOLD, "right");
+      text(g, money(amt), lx + lw * 0.92, y + rh / 2, rh * 0.56, cur ? "#1d1406" : safe ? "#fff" : passed ? "#8ce99a" : GOLD, "right");
     });
     // The question and answers
     const qx = W * 0.03, qw = W * 0.68;
     if (ph === "done" || !v.question) {
-      const big = ph === "done" ? `The team banked ${money(v.banked || 0, "£")}` : (v.host || "");
+      const big = ph === "done" ? `The team banked ${money(v.banked || 0)} points` : (v.host || "");
       fit(g, big || "Get ready to climb", qx, top + H * 0.2, qw, H * 0.4, { max: H * 0.09, glow: this.color });
       if (ph === "result" && v.how) fit(g, v.how, qx, top + H * 0.62, qw, H * 0.15, { max: H * 0.045, color: "#c9cff5" });
       return;
@@ -345,7 +351,14 @@ const summit = {
   },
   clock: v => (v.remaining != null ? { left: v.remaining, total: v.limit || v.remaining } : null),
   buzz: () => null,
-  answer: () => null,
+  answer(v, ui) {
+    const me = (v.climbers || []).find(c => c.id === ui.me && c.playing);
+    if (v.phase !== "question" || !v.question || !me || v.myVote != null) return null;
+    const hidden = v.hidden || [];
+    return { title: `For ${money(v.ladder[v.rung] || 0)} pts`, hint: v.question.q,
+      choices: v.question.answers.map((a, i) => ({ label: `${LETTERS[i]}: ${a}`, off: hidden.includes(i) })),
+      pick: i => ["vote", { choice: i }] };
+  },
   events: () => [],          // ACE Summit sends its own cues (sound, light, host line): see studio.js
   line: v => v.host || lastLog(v),
 };
@@ -592,6 +605,25 @@ const spotlight = {
 };
 
 // ---- ACE Hunted (outrun the Hunter) --------------------------------------------------------------------------------------
+/** The question this player can answer in Hunted right now (null: none): their Cash Builder, their head to head (or
+ *  the Hunter's side of it), the team's Final, the Hunter's turn in the Final, or a push back. Mirrors hunted.py. */
+function huntedTurn(v) {
+  const me = v.mySeat;
+  if (me == null) return null;
+  const ph = v.phase;
+  if (ph === "cash") return v.cb && v.cb.seat === me && v.cb.q ? v.cb.q : null;    // (the server ignores a click before "go")
+  if (!v.q) return null;
+  if (ph === "h2h") {
+    const b = v.board || {}, p = v.picks || {};
+    if (me === b.seat && !p.c) return v.q;
+    if (me === v.hunter && !p.h) return v.q;
+    return null;
+  }
+  const team = (v.final && v.final.team) || [];
+  if (ph === "final" || ph === "pushback") return team.includes(me) ? v.q : null;
+  if (ph === "final_hunt") return me === v.hunter ? v.q : null;
+  return null;
+}
 const hunted = {
   title: "ACE Hunted", color: "#ff3b4f", blurb: "Build your cash, then outrun the Hunter down the board.",
   draw(g, v, ui, t) {
@@ -629,13 +661,17 @@ const hunted = {
     }
     if (ph === "offer" || ph === "hunter_offer") {
       const o = v.offers || {};
+      const mine = ph === "offer" && v.mySeat != null && cont === v.mySeat;
       [["high", "Step closer", "#c92a2a"], ["mid", "Your cash", "#1971c2"], ["low", "Step back", "#2f9e44"]].forEach(([k, nm, c], i) => {
         const x = W * 0.1 + i * W * 0.28;
-        rr(g, x, top + H * 0.15, W * 0.24, H * 0.4, 20); g.fillStyle = hexA(c, 0.8); g.fill();
+        const lit = mine && ui.hover && ui.hover.offer === k;
+        rr(g, x, top + H * 0.15, W * 0.24, H * 0.4, 20); g.fillStyle = hexA(c, lit ? 0.95 : 0.8); g.fill();
+        if (lit) { g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); }
+        if (mine && o[k] != null) ui.zone(x, top + H * 0.15, W * 0.24, H * 0.4, "offer", { which: k }, { offer: k });
         text(g, nm, x + W * 0.12, top + H * 0.23, H * 0.045, "#fff");
         text(g, o[k] != null ? money(o[k], "£") : "…", x + W * 0.12, top + H * 0.38, H * 0.08, "#fff");
       });
-      text(g, ph === "hunter_offer" ? "The Hunter is naming a price…" : `${seatName(cont)} decides`, W / 2, H * 0.8, H * 0.045, "#fff", "center", 600);
+      text(g, ph === "hunter_offer" ? "The Hunter is naming a price…" : mine ? "Your call: click an offer" : `${seatName(cont)} decides`, W / 2, H * 0.8, H * 0.045, "#fff", "center", 600);
       return;
     }
     if (ph.startsWith("final") || ph === "pushback" || (ph === "done" && v.final)) {
@@ -646,7 +682,18 @@ const hunted = {
       text(g, `${f.hsteps || 0}`, W * 0.7, top + H * 0.3, H * 0.2, this.color);
       text(g, v.hunterName || "Hunter", W * 0.7, top + H * 0.45, H * 0.04, "#fff", "center", 600);
       if (f.clock != null) text(g, `${Math.floor(f.clock / 60)}:${String(Math.floor(f.clock % 60)).padStart(2, "0")}`, W / 2, top + H * 0.3, H * 0.09, f.running ? "#fff" : "#868e96");
-      if (v.q && (ph === "final" || ph === "final_hunt" || ph === "pushback")) fit(g, v.q.q, W * 0.08, H * 0.62, W * 0.84, H * 0.16, { max: H * 0.05 });
+      if (v.q && (ph === "final" || ph === "final_hunt" || ph === "pushback")) {
+        fit(g, v.q.q, W * 0.08, H * 0.56, W * 0.84, H * 0.12, { max: H * 0.05 });
+        // the options in a row under it (the Final used to show only the question, so nobody could answer from here)
+        const can = huntedTurn(v) != null;
+        const ow = W * 0.27, oh = H * 0.09;
+        (v.q.answers || []).forEach((a, i) => {
+          const x = W / 2 - (ow * 3 + 40) / 2 + i * (ow + 20), y = H * 0.7;
+          const off = ph === "pushback" && v.pushWrong === i;
+          lozenge(g, x, y, ow, oh, "ABC"[i], off ? "" : a, off ? "dim" : "", this.color);
+          if (can && !off) ui.zone(x, y, ow, oh, "answer", { qid: v.q.id, choice: i });
+        });
+      }
       if (f.result) banner(g, f.result, H * 0.88, f.result.toLowerCase().includes("caught") ? "#c92a2a" : "#2f9e44", H * 0.04);
       return;
     }
@@ -692,7 +739,14 @@ const hunted = {
   clock: v => (v.final && (v.phase === "final" || v.phase === "final_hunt") ? { left: v.final.clock, total: v.finalLimit || 120 }
     : v.phase === "cash" && v.cb ? null : v.remaining != null ? { left: v.remaining, total: v.phase === "h2h" ? v.h2hLimit : v.remaining } : null),
   buzz: () => null,
-  answer: () => null,
+  answer(v) {
+    // every question in Hunted is three buttons: the answer window offers them to whoever answers now
+    const q = huntedTurn(v);
+    if (!q) return null;
+    return { title: v.phase === "cash" ? "Cash Builder" : v.phase.startsWith("h2h") ? "Head to head" : "The Final Hunt", hint: q.q,
+      choices: q.answers.map((a, i) => ({ label: `${"ABC"[i]}: ${a}`, off: v.phase === "pushback" && v.pushWrong === i })),
+      pick: i => ["answer", { qid: q.id, choice: i }] };
+  },
   events(p, v) {
     const out = [];
     if (v.phase === "h2h_reveal" && p.phase !== "h2h_reveal") out.push({ sound: "reveal", light: "reveal" });
@@ -708,8 +762,209 @@ const hunted = {
   line: v => (v.line && v.line.text ? `${v.hunterName || "The Hunter"}: “${v.line.text}”` : lastLog(v)),
 };
 
-export const SHOWS = { bigboard, summit, spin, longshot, spotlight, hunted };
-export const ORDER = ["bigboard", "summit", "spin", "hunted", "longshot", "spotlight"];
+// ---- Clan Trivia (multiple choice against the clock; the Show format adds streaks, closest-number questions and a Final) ----
+const trivia = {
+  title: "Clan Trivia", color: "#3e7bfa", blurb: "Quick-fire multiple choice against the clock. Points for being right, more for being fast.",
+  draw(g, v, ui, t) {
+    const { W, H } = g;
+    backdrop(g, "#1c3a7a", t);
+    const ph = v.phase;
+    const kind = v.kind;
+    const qn = v.total ? `Question ${v.index + 1} of ${v.total}` : "";
+    const label = { ready: "Get ready", question: kind === "number" ? `${qn}  ·  Closest number wins` : kind === "final" ? "The Final" : qn,
+      reveal: kind === "final" ? "The Final" : qn, wager: "The Final: place your bets", done: "Final scores" }[ph] || "";
+    const top = header(g, this, label, ui, v);
+    const board = v.board || [];
+    if (ph === "done") {
+      standings(g, board.map(r => ({ name: r.name, score: r.score, win: (v.winners || []).includes(r.id) })), top + H * 0.06, this.color, n => `${money(n)} pts`);
+      return;
+    }
+    if (ph === "ready" || !v.question && ph !== "wager") {
+      fit(g, "Get ready…", W * 0.1, top + H * 0.2, W * 0.8, H * 0.3, { max: H * 0.12 });
+      text(g, `${board.filter(r => r.playing).length} playing`, W / 2, H * 0.72, H * 0.05, GOLD);
+      return;
+    }
+    if (ph === "wager") {
+      const w = v.wager || {};
+      fit(g, "THE FINAL", W * 0.1, top + H * 0.06, W * 0.8, H * 0.2, { max: H * 0.15, color: GOLD });
+      fit(g, `Category: ${w.pack || "General knowledge"}`, W * 0.1, top + H * 0.3, W * 0.8, H * 0.1, { max: H * 0.06 });
+      fit(g, "Bet some or all of your points. Win it if you're right, lose it if you're wrong.", W * 0.12, top + H * 0.43, W * 0.76, H * 0.12, { max: H * 0.04, weight: 600, color: "#c9cff5" });
+      text(g, `${w.in || 0} of ${w.of || 0} bets in`, W / 2, H * 0.84, H * 0.05, "#fff");
+      return;
+    }
+    const q = v.question;
+    const revealed = ph === "reveal";
+    // the question in a box across the top
+    rr(g, W * 0.05, top + H * 0.04, W * 0.9, H * 0.3, 24); g.fillStyle = "rgba(18,24,64,.92)"; g.fill();
+    g.lineWidth = 4; g.strokeStyle = this.color; g.stroke();
+    fit(g, q.q, W * 0.08, top + H * 0.05, W * 0.84, H * 0.28, { max: H * 0.07 });
+    if (kind === "number") {
+      if (!revealed) {
+        fit(g, q.unit ? `Answer in ${q.unit}` : "Type a number", W * 0.1, top + H * 0.38, W * 0.8, H * 0.08, { max: H * 0.05, color: "#c9cff5", weight: 600 });
+        text(g, `${board.filter(r => r.answered).length} of ${board.filter(r => r.playing).length} guesses in`, W / 2, H * 0.72, H * 0.06, "#fff");
+        if (this.answer(v, ui)) banner(g, "Type your guess in the answer box", H * 0.88, "#0ca678", H * 0.035);
+        return;
+      }
+      text(g, `${typeof v.answer === "number" ? v.answer.toLocaleString("en-GB") : v.answer}${q.unit ? ` ${q.unit}` : ""}`, W / 2, top + H * 0.42, H * 0.09, "#8ce99a");
+      // the closest guesses
+      board.filter(r => r.guess != null).sort((a, b) => Math.abs(a.guess - v.answer) - Math.abs(b.guess - v.answer)).slice(0, 5).forEach((r, i) => {
+        const y = top + H * 0.53 + i * H * 0.065;
+        text(g, `${r.name}: ${Number(r.guess).toLocaleString("en-GB")}  ·  +${r.gained || 0}`, W / 2, y, H * 0.04, i === 0 ? GOLD : "#fff", "center", 600);
+      });
+      return;
+    }
+    // four answers, Summit-style; clickable by anyone playing who hasn't answered yet
+    const can = !!this.answer(v, ui);
+    const bw = W * 0.43, bh = H * 0.12;
+    (q.answers || []).forEach((a, i) => {
+      const x = W * 0.05 + (i % 2) * (bw + W * 0.04), y = top + H * 0.39 + Math.floor(i / 2) * (bh + H * 0.03);
+      let st = "";
+      if (revealed) st = i === v.right ? "right" : i === v.myChoice ? "wrong" : "";
+      else if (v.myChoice === i) st = "pick";
+      lozenge(g, x, y, bw, bh, LETTERS[i], a, st, this.color, revealed && v.counts ? String(v.counts[i] || 0) : "");
+      if (can) ui.zone(x, y, bw, bh, "answer", { choice: i });
+    });
+    if (revealed) {
+      const right = board.filter(r => (r.gained || 0) > 0).length;
+      text(g, `${right} of ${board.filter(r => r.answered).length} got it${v.myGained > 0 ? `  ·  you +${v.myGained}` : ""}`, W / 2, H * 0.94, H * 0.035, "#c9cff5", "center", 600);
+    } else {
+      text(g, can ? "Click an answer, quick: faster answers score more" : `${board.filter(r => r.answered).length} of ${board.filter(r => r.playing).length} answered`, W / 2, H * 0.94, H * 0.034, "#aab3e8", "center", 600);
+    }
+  },
+  podiums(v) {
+    if (!v.started || !v.board) return null;
+    return v.board.filter(r => r.playing).map(r => ({
+      id: r.id, name: r.name, score: `${money(r.score)} pts`, sub: r.streak >= 2 ? `${r.streak} in a row` : "",
+      lamp: v.phase === "done" ? ((v.winners || []).includes(r.id) ? "win" : null)
+        : v.phase === "reveal" ? ((r.gained || 0) > 0 ? "locked" : "out") : r.answered ? "locked" : null,
+    }));
+  },
+  clock: v => (v.remaining != null && v.phase !== "done" && v.phase !== "ready" ? { left: v.remaining, total: v.limit || v.remaining } : null),
+  buzz: () => null,
+  answer(v, ui) {
+    const me = (v.board || []).find(r => r.id === ui.me);
+    if (!me || !me.playing) return null;
+    if (v.phase === "wager") {
+      const w = v.wager || {};
+      if (!(w.have > 0) || w.mine != null) return null;
+      return { title: "The Final: your bet", hint: `Category: ${w.pack || "General knowledge"}. You have ${money(w.have)} points: bet 0 to ${money(w.have)}.`,
+        send: text => ["wager", { bet: Math.max(0, Math.min(w.have, parseInt(String(text).replace(/[^0-9]/g, ""), 10) || 0)) }] };
+    }
+    if (v.phase !== "question" || !v.question || me.answered) return null;
+    if (v.kind === "number") {
+      return { title: "Closest number", hint: `${v.question.q}${v.question.unit ? ` (in ${v.question.unit})` : ""}`, send: text => ["answer", { value: text }] };
+    }
+    return { title: v.kind === "final" ? "The Final" : `Question ${v.index + 1}`, hint: v.question.q,
+      choices: (v.question.answers || []).map((a, i) => `${LETTERS[i]}: ${a}`), pick: i => ["answer", { choice: i }] };
+  },
+  events(p, v) {
+    const out = [];
+    if (v.phase === "question" && (p.phase !== "question" || p.index !== v.index)) out.push({ sound: "sting", light: "idle" });
+    if (v.phase === "reveal" && p.phase !== "reveal") {
+      const right = (v.board || []).filter(r => (r.gained || 0) > 0).length;
+      out.push(right ? { sound: "correct", light: "right", cheer: 1 } : { sound: "wrong", light: "wrong" });
+    }
+    if (v.phase === "wager" && p.phase !== "wager") out.push({ sound: "fanfare", light: "reveal" });
+    if (v.phase === "done" && p.phase !== "done") out.push({ sound: "fanfare", light: "win", cheer: 2 });
+    return out;
+  },
+  line: v => lastLog(v),
+};
+
+// ---- ACE Punchline (write the funniest answer, head to head, everyone votes: the studio audience too) -----------------------
+/** Two (or, in the Last Laugh, several) answer cards on the wall: who wrote them and the votes once shown. */
+function punchCards(g, answers, top, color, ui, can, myVote) {
+  const { W, H } = g;
+  const n = answers.length, cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const gap = W * 0.025, cw = (W * 0.9 - gap * (cols - 1)) / cols, ch = Math.min(H * 0.38, (H - top - H * 0.06 - gap * (rows - 1)) / rows);
+  answers.forEach((a, i) => {
+    const x = W * 0.05 + (i % cols) * (cw + gap), y = top + Math.floor(i / cols) * (ch + gap);
+    const lit = can && ui.hover && ui.hover.punch === i && !a.own;
+    rr(g, x, y, cw, ch, 22);
+    g.fillStyle = myVote === i ? hexA(color, 0.55) : lit ? "rgba(40,48,96,.95)" : "rgba(18,24,64,.92)"; g.fill();
+    g.lineWidth = myVote === i || lit ? 6 : 3; g.strokeStyle = myVote === i ? "#fff" : color; g.stroke();
+    fit(g, a.text || "(no answer)", x + 24, y + 14, cw - 48, ch * (a.name ? 0.62 : 0.86), { max: ch * 0.2, min: 12, color: a.text ? "#fff" : "#8a92c9" });
+    if (a.name) {
+      fit(g, `${a.name}${a.safe ? " (picked for them)" : ""}`, x + 16, y + ch * 0.68, cw - 32, ch * 0.16, { max: ch * 0.13, min: 12, color: GOLD, weight: 600 });
+      text(g, `${(a.voters || []).length} vote${(a.voters || []).length === 1 ? "" : "s"}${a.pts ? `  ·  +${a.pts}` : ""}`, x + cw / 2, y + ch * 0.9, ch * 0.1, "#c9cff5", "center", 600);
+    }
+    if (can && !a.own) ui.zone(x, y, cw, ch, "vote", { choice: i }, { punch: i });
+  });
+}
+const punchline = {
+  title: "ACE Punchline", color: "#d9a21b", blurb: "Write the funniest answer you can. Answers go head to head and the whole studio votes.",
+  draw(g, v, ui, t) {
+    const { W, H } = g;
+    backdrop(g, "#4a2a7a", t);
+    const ph = v.phase;
+    const label = { write: `Round ${v.round} of ${v.rounds}: writing`, final_write: "The Last Laugh: writing", vote: "Vote for the funniest",
+      reveal: "The votes are in", scores: "Scores", final_vote: "The Last Laugh: vote", final_reveal: "The Last Laugh", done: "Final scores" }[ph] || "";
+    const top = header(g, this, label, ui, v);
+    const board = v.board || [];
+    if (ph === "done" || ph === "scores") {
+      const rows = board.map(r => ({ name: r.name, score: r.score, win: ph === "done" && (v.winners || []).includes(r.id) }));
+      standings(g, rows, top + H * (ph === "done" && v.night ? 0.16 : 0.06), this.color, n => `${money(n)}`);
+      if (ph === "done" && v.night) fit(g, `Line of the night: “${v.night.text || v.night}”${v.night.name ? ` (${v.night.name})` : ""}`, W * 0.06, top + H * 0.02, W * 0.88, H * 0.12, { max: H * 0.04, color: GOLD, weight: 600 });
+      return;
+    }
+    if (ph === "write" || ph === "final_write") {
+      fit(g, ph === "final_write" ? "THE LAST LAUGH" : "WRITING TIME", W * 0.1, top + H * 0.1, W * 0.8, H * 0.2, { max: H * 0.14, color: GOLD });
+      fit(g, "Everyone's writing their funniest answers in secret. Then they go head to head and the whole studio votes.", W * 0.12, top + H * 0.34, W * 0.76, H * 0.14, { max: H * 0.045, weight: 600, color: "#c9cff5" });
+      text(g, v.writing ? `${v.writing} still writing…` : "All answers are in!", W / 2, H * 0.74, H * 0.06, "#fff");
+      if (this.answer(v, ui)) banner(g, "Write yours in the answer box", H * 0.88, "#0ca678", H * 0.035);
+      return;
+    }
+    const m = ph === "vote" || ph === "reveal" ? v.match : v.final;
+    if (!m) return;
+    // the prompt as a speech card, then the answers under it
+    rr(g, W * 0.08, top + H * 0.03, W * 0.84, H * 0.17, 22); g.fillStyle = "#f4ead8"; g.fill();
+    fit(g, m.prompt, W * 0.11, top + H * 0.04, W * 0.78, H * 0.15, { max: H * 0.055, color: "#2a1a10" });
+    const voting = ph === "vote" || ph === "final_vote";
+    const can = voting && !(ph === "vote" && m.iWrote);
+    const answers = (m.answers || []).map(a => ({ ...a }));
+    punchCards(g, answers, top + H * 0.25, this.color, ui, can, m.myVote);
+    if (voting) {
+      const note = ph === "vote" && m.iWrote ? "You wrote one of these: sit back and enjoy it" : can ? (m.myVote == null ? "Click the funniest one to vote" : "Voted. You can change your mind until it closes.") : "";
+      text(g, `${note}${note ? "  ·  " : ""}${m.voted || 0} of ${m.voters || 0} voted`, W / 2, H * 0.965, H * 0.032, "#aab3e8", "center", 600);
+    }
+  },
+  podiums(v) {
+    if (!v.started || !v.board) return null;
+    return v.board.filter(r => r.playing).map(r => ({
+      id: r.id, name: r.name, score: money(r.score), sub: r.todo ? "Writing…" : r.gained ? `+${r.gained}` : "",
+      lamp: v.phase === "done" ? ((v.winners || []).includes(r.id) ? "win" : null)
+        : (v.phase === "write" || v.phase === "final_write") ? (r.todo ? null : "locked") : null,
+    }));
+  },
+  clock: v => (v.remaining != null && v.phase !== "done" ? { left: v.remaining, total: v.limit || v.remaining } : null),
+  buzz: () => null,
+  answer(v) {
+    if (v.phase === "write" || v.phase === "final_write") {
+      const k = (v.mine || []).findIndex(m => !m.answer);
+      if (k < 0) return null;
+      const n = (v.mine || []).length;
+      return { title: n > 1 ? `Prompt ${k + 1} of ${n}` : v.phase === "final_write" ? "The Last Laugh" : "Your prompt", hint: v.mine[k].prompt,
+        send: text => ["answer", { prompt: k, text }], pass: () => ["pick_for_me", { prompt: k }], passLabel: "Pick for me" };
+    }
+    // voting from the answer window too: anyone in the studio may vote, not just the players
+    const m = v.phase === "vote" ? v.match : v.phase === "final_vote" ? v.final : null;
+    if (!m || m.myVote != null || (v.phase === "vote" && m.iWrote)) return null;
+    return { title: "Vote for the funniest", hint: m.prompt,
+      choices: (m.answers || []).map(a => ({ label: a.text || "(no answer)", off: !!a.own })), pick: i => ["vote", { choice: i }] };
+  },
+  events(p, v) {
+    const out = [];
+    if ((v.phase === "vote" || v.phase === "final_vote") && (p.phase !== v.phase || (v.match && p.match && v.match.num !== p.match.num))) out.push({ sound: "sting", light: "idle" });
+    if ((v.phase === "reveal" || v.phase === "final_reveal") && p.phase !== v.phase) out.push({ sound: "reveal", light: "reveal", cheer: 1.2 });
+    if (v.phase === "done" && p.phase !== "done") out.push({ sound: "fanfare", light: "win", cheer: 2 });
+    return out;
+  },
+  line: v => lastLog(v),
+};
+
+export const SHOWS = { bigboard, summit, spin, longshot, spotlight, hunted, trivia, punchline };
+// the order shows appear in: the host desk's picker, the Hall of Fame, the posters and the wall's attract loop
+export const ORDER = ["bigboard", "summit", "spin", "hunted", "longshot", "spotlight", "trivia", "punchline"];
 
 /** The wall when no show is on: the studio's own attract loop. */
 export function drawIdle(g, t) {
@@ -717,15 +972,6 @@ export function drawIdle(g, t) {
   const k = Math.floor(t / 4) % ORDER.length;
   const show = SHOWS[ORDER[k]];
   backdrop(g, show.color, t);
-  // light rays
-  g.save();
-  g.translate(W / 2, H * 1.1);
-  for (let i = 0; i < 14; i++) {
-    g.rotate(Math.PI / 14);
-    g.fillStyle = i % 2 ? "rgba(255,255,255,.025)" : hexA(show.color, 0.05);
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(-W * 0.08, -H * 1.6); g.lineTo(W * 0.08, -H * 1.6); g.fill();
-  }
-  g.restore();
   fit(g, "ACE GAME SHOW STUDIO", W * 0.06, H * 0.12, W * 0.88, H * 0.2, { max: H * 0.13, glow: "#a78bfa" });
   const local = (t % 4) / 4;
   const a = Math.min(1, local * 5, (1 - local) * 5);
