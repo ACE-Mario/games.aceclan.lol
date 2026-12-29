@@ -407,3 +407,8 @@ details.step[open] summary { margin-bottom: 8px; }
 .goals button { min-width: 0; }
 .btn { text-transform: none; letter-spacing: normal; }
 .ipl button span, .ipick span { text-align: left; }
+.side .irow { grid-template-columns: minmax(0, 1fr) 62px auto 22px; gap: 4px; }
+.ipick { font-size: 13.5px; gap: 7px; }
+.ipick .ico { width: 30px; height: 30px; }
+.sumbreak { flex-basis: 100%; height: 0; }
+.chip2.spare { border-style: dashed; }

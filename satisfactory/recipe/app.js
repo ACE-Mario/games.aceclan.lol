@@ -70,7 +70,7 @@
     parts.push(`<span class="kpi"><b>${fmt(r.power)}</b> MW</span>`, `<span class="kpi"><b>${r.buildings}</b> machines</span>`);
     parts.push(...raw.map(([k, v]) => `<span class="chip2 res">${AceIcons.item(k)}${esc(nameOf(k))} <b>${fmt(v)}${unit(k)}</b>/min</span>`));
     const spare = Object.entries(r.spare);
-    if (spare.length) parts.push(`<span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
+    if (spare.length) parts.push(`<span class="sumbreak"></span><span class="chip2 spare" title="Made but not used">Leftover: ${spare.map(([k, v]) => `${esc(nameOf(k))} ${fmt(v)}${unit(k)}`).join(", ")}</span>`);
     el.innerHTML = parts.join("");
   }
 

@@ -456,8 +456,11 @@
       const r = host.getBoundingClientRect();
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       model.nodes.forEach((n) => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + width(n)); y1 = Math.max(y1, n.y + height(n)); });
-      const k = Math.max(0.1, Math.min(1.2, (r.width - 80) / (x1 - x0), (r.height - 130) / (y1 - y0)));
+      const k = Math.max(PREVIEW ? 0.5 : 0.1, Math.min(1.2, (r.width - 80) / (x1 - x0), (r.height - 130) / (y1 - y0)));
       view = { k, x: (r.width - (x1 - x0) * k) / 2 - x0 * k, y: 60 + (r.height - 60 - (y1 - y0) * k) / 2 - y0 * k };
+      // the preview never shrinks tiles past readable: a big plan starts at its first column, drag to see the rest
+      if ((x1 - x0) * k > r.width - 40) view.x = 30 - x0 * k;
+      if ((y1 - y0) * k > r.height - 80) view.y = 70 - y0 * k;
       applyView(); persist();
     }
     host.querySelector(".mbar").addEventListener("click", (ev) => {
