@@ -92,7 +92,16 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 
 **party/**
 - `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`
-- `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
+- `relay/`: ACE Relay, drawings and guesses passed down a line. Modes (lobby option `mode`, steps from `kind_of` in `relay.py`):
+  Classic, Invisible ink (`secret`: page hides your own lines/letters, `body.rl-secret`), Flipbook (`animation`: theme, then
+  each step draws the next "frame" over an onion skin of the last; playback/album loop it), Copycat (`copycat`: "copy" steps
+  see the drawing for `PEEK` s, sent only during the peek, then redraw it; last step guesses). Playback: hearts, emoji
+  reactions (`react`, floated on every screen), Back (click pace). End: heart awards + Eagle eye / Clearest drawer (spot-on
+  guesses), moment of the game (most-hearted step), album (tap to replay a drawing, Save as image, Save GIF via `gif.js`,
+  own GIF encoder). `pad.js` = the drawing pad (smoothed lines, bucket fill that tucks under lines), also used by Napkin,
+  Ink Brawl and Forgery. Host voice: `voice/lines.json` ("on" patterns match the hidden status words set per step) +
+  `voice/howto.json`. `relay.py`. Tests: `python server/playtest/relay_rules.py` (quick set),
+  `node server/playtest/relay_browsers.js [classic|secret|animation|copycat]` (PR set runs copycat)
 - `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
 - `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;
   check with `python -I party/case/tools/check_cases.py`: ids, answers, card shapes, every suspect named on a card;

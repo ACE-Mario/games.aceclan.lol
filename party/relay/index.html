@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../../shared/scene.css?v=20261227h">
-<link rel="stylesheet" href="style.css?v=20261227s">
+<link rel="stylesheet" href="style.css?v=20261229a">
 </head>
 <body class="rl-page stage-fit">
 <header class="sitebar">
@@ -61,6 +61,12 @@
         <div class="paper">
           <div class="sheet">
             <canvas id="pad" width="1000" height="750" aria-label="Drawing paper"></canvas>
+            <!-- Flipbook: the frame before, faint on top of the paper (it never takes clicks) -->
+            <canvas id="onion" class="onion" width="1000" height="750" aria-hidden="true" hidden></canvas>
+            <!-- Invisible ink: only a dot where the pen is -->
+            <div id="inkDot" class="ink-dot" aria-hidden="true" hidden></div>
+            <!-- Copycat: "Remember it!" countdown while the drawing to copy is on screen -->
+            <div id="peekNote" class="peek-note" hidden><b>Remember it!</b><span id="peekSecs"></span></div>
             <div id="padNote" class="pad-note" hidden></div>
           </div>
         </div>
@@ -84,23 +90,35 @@
         </div>
         <div class="show-foot">
           <ol id="strip" class="strip" aria-label="This chain so far"></ol>
+          <div id="reactBar" class="react-bar" aria-label="React" hidden></div>
           <div class="show-btns">
             <button id="heartBtn" class="btn heart-btn" type="button" hidden><span aria-hidden="true">♥</span> <b>0</b></button>
+            <button id="backBtn" class="btn" type="button" title="Back a step (Left arrow)" hidden>Back</button>
             <button id="nextBtn" class="btn primary" type="button" hidden>Next</button>
           </div>
         </div>
+        <!-- Everyone's reactions float up from here -->
+        <div id="reactFloat" class="react-float-box" aria-hidden="true"></div>
       </div>
 
       <!-- Final: awards and the album -->
       <div id="doneView" class="rl-done" hidden>
-        <div id="awards" class="awards"></div>
+        <div class="done-side">
+          <div id="awards" class="awards"></div>
+          <!-- The most-hearted single drawing, prompt or guess of the game -->
+          <div id="bestMoment" class="best-moment" hidden></div>
+        </div>
         <div class="album">
           <div class="album-head">
             <h2>The album</h2>
             <div id="albumTabs" class="album-tabs" role="tablist"></div>
+            <button id="gifBtn" class="btn" type="button" title="An animated GIF of this chain, to share">Save GIF</button>
             <button id="saveBtn" class="btn" type="button">Save as image</button>
           </div>
+          <!-- Flipbook chains: the frames played as an animation -->
+          <div id="albumFlip" class="album-flip" hidden><div class="sheet"><canvas width="1000" height="750"></canvas></div></div>
           <ol id="albumRow" class="album-row"></ol>
+          <p class="album-tip muted small">Tap a drawing to watch it drawn again.</p>
         </div>
       </div>
     </div>
@@ -117,9 +135,12 @@
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261224home"></script>
 <script src="../../shared/room.js?v=20261228video"></script>
-<script src="pad.js?v=20261208g"></script>
-<script src="relay.js?v=20261224p"></script>
+<script src="pad.js?v=20261229a"></script>
+<script src="gif.js?v=20261229a"></script>
+<script src="relay.js?v=20261229a"></script>
 <script src="../../shared/hostlines.js?v=20261227h"></script>
-<script src="../../shared/scene.js?v=20261227h" data-set="post"></script>
+<!-- data-cards: only the start of the playback pops up a title card (a card over the paper at the start of a step
+     would hide the drawing, and Copycat only shows the drawing for a few seconds) -->
+<script src="../../shared/scene.js?v=20261227h" data-set="post" data-cards="^Playback"></script>
 </body>
 </html>

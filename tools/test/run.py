@@ -91,6 +91,8 @@ TESTS = [
     Test("satisfactory-blueprints", {"quick"}, node("tools/satisfactory/test_blueprints.js"), "blueprint analyser on sample .sbp files"),
     Test("critical-mass-pacing", {"quick"}, node("incremental/sim/check.js"),
          "Critical Mass: bot runs reach Meltdown in 15-50 min, no long waits, clean venting pays"),
+    Test("relay-rules", {"quick"}, py("server/playtest/relay_rules.py"),
+         "ACE Relay: steps per mode, no peeking, Copycat's peek, reactions, awards, whole games in every mode"),
     Test("satisfactory-recipes", {"quick"}, node("tools/satisfactory/test_recipe.js"), "factory planner solver on plans with known answers"),
 
     # ---- server bots: the real game rules with fake players, no browser ----
@@ -116,6 +118,9 @@ TESTS = [
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
          "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
+    Test("relay-browsers", {"pr"}, node("server/playtest/relay_browsers.js", "copycat"),
+         "ACE Relay: 4 browsers play Copycat (draw, reload, copy from memory, guess), playback, reactions, Save GIF",
+         needs="server", timeout=600),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
          "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
     *[Test(f"monkey-{g}", {"pr"}, node("server/playtest/party_monkey.js", g, path, "30"),
