@@ -275,7 +275,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |
 | History Hall (month by month) | `history.js` | `server/history_hall.py` |
 | Casino (3D tables) | `casino.js` | casino tables |
-| Card Room (poker + canasta felts) | `cardroom.js` | `games/cardroom.py` |
+| Card Room (poker + canasta felts) | `cardroom.js`, `cardroom/` (`hands.js` poker hand names, `sound.js` card/chip sounds, `test.mjs`) | `games/cardroom.py` |
 | Chess Room (Stockfish + bot personalities) | `chessroom.js`, `chessroom/` | `games/acechess.py`, `chessrules.py`, `chessreview.py` (game reviews from browser Stockfish evals) |
 | Cinema (synced videos, YouTube, OBS live) | `cinema.js`, `cinema-bingo.js`; `CINEMA.md` | `server/cinema.py`, `cinema_chrome.py`, `cinema_bingo.py` |
 | Game Show Studio | `studio.js`, `studio/` | `games/studio.py` |
