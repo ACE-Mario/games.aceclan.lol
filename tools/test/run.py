@@ -98,6 +98,8 @@ TESTS = [
          "bots join, watch, make random moves and play full games of every server game", timeout=600),
     Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
          "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
+    Test("town-rules", {"pr"}, py("server/playtest/town_rules.py"),
+         "Town of ACE: secrets (whispers, Medium), Framer, Executioner, lobby preview, bot games at every size"),
     Test("senseless-levels", {"pr"}, py("server/playtest/senseless_bots.py", "--all", "--senses"),
          "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
 
@@ -116,6 +118,8 @@ TESTS = [
          "Ace Agents' own Leader tools panel", needs="server"),
     Test("case-files-browsers", {"pr"}, node("server/playtest/casefiles_browsers.js"),
          "3 browsers open, play and solve every Case Files case", needs="server", timeout=1200),
+    Test("town-browsers", {"pr"}, node("server/playtest/town_browsers.js"),
+         "Town of ACE: deal preview, dawn news, whisper, player marks, trials, a whole game with bots", needs="server", timeout=600),
     Test("tabletop-fog", {"pr"}, py("server/playtest/tabletop_drag_leak.py"),
          "Tabletop drags never reveal hidden or fogged monsters", needs="server", timeout=120),
     *[Test(f"monkey-{g}", {"pr"}, node("server/playtest/party_monkey.js", g, path, "30"),

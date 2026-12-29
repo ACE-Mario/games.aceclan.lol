@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../../shared/scene.css?v=20261227h">
-<link rel="stylesheet" href="style.css?v=20261227s">
+<link rel="stylesheet" href="style.css?v=20261229d">
 </head>
 <body class="tw-page">
 <header class="sitebar">
@@ -34,6 +34,12 @@
         <li><span class="tw-step-ic trial" aria-hidden="true">⚖</span><b>Trial</b><span>The accused gets to defend themselves, then everyone votes guilty or innocent.</span></li>
       </ol>
       <p id="twLobbyNote" class="tw-lobby-note"></p>
+      <div id="twPreview" class="tw-preview" hidden>
+        <b>This deal</b>
+        <p id="twPreviewRoles"></p>
+        <div class="tw-meter" aria-hidden="true"><span class="w">Wolves</span><i><em id="twMeterPin"></em></i><span class="t">Town</span></div>
+        <small id="twMeterText" class="muted"></small>
+      </div>
     </div>
     <div id="town" class="town" hidden>
       <div class="tw-village">
@@ -66,6 +72,7 @@
             </svg>
           </div>
           <div id="twTrial" class="tw-trial" hidden></div>
+          <div id="twNews" class="tw-news" hidden aria-live="polite"></div>
           <div id="twActions" class="actions tw-actions" hidden></div>
         </div>
         <ul id="twGrid" class="tw-grid" aria-label="Players"></ul>
@@ -93,10 +100,13 @@
             <button type="button" class="tw-bt on" data-pane="chat" role="tab">Chat</button>
             <button type="button" class="tw-bt" data-pane="notes" role="tab">Notebook <i id="twNoteDot" class="dot" hidden></i></button>
             <button type="button" class="tw-bt" data-pane="will" role="tab">Last will</button>
+            <button type="button" class="tw-bt" data-pane="trials" role="tab">Trials</button>
           </div>
           <div class="tw-pane" data-pane="chat">
             <div id="twTabs" class="tw-tabs" role="tablist"></div>
             <ol id="twChat" class="tw-log" aria-live="polite"></ol>
+            <div id="twWhisperTo" class="tw-whisperto" hidden>🤫 Whispering to <b id="twWhisperName"></b>
+              <button id="twWhisperOff" type="button" class="tw-x" aria-label="Stop whispering">✕</button></div>
             <form id="twForm" class="guess-row" autocomplete="off">
               <label class="sr" for="twText">Message</label>
               <input id="twText" maxlength="300" placeholder="Say something…">
@@ -106,6 +116,10 @@
           <div class="tw-pane" data-pane="notes" hidden>
             <p class="tw-pane-note">Only you see this. Your night results land here.</p>
             <ol id="twNotes" class="tw-notes"></ol>
+          </div>
+          <div class="tw-pane" data-pane="trials" hidden>
+            <p class="tw-pane-note">Every trial so far, and who voted which way.</p>
+            <ol id="twTrials" class="tw-trials"></ol>
           </div>
           <div class="tw-pane" data-pane="will" hidden>
             <p class="tw-pane-note">Read out to everyone when you die.</p>
@@ -126,7 +140,7 @@
     </div>
     <div id="twSetup" class="box" hidden>
       <h2>In this town</h2>
-      <p id="twSetupText" class="small"></p>
+      <ul id="twSetupText" class="tw-roleref"></ul>
     </div>
   </section>
   <aside id="panel" class="panel"></aside>
@@ -141,7 +155,7 @@
 <script src="../../shared/fx.js?v=20261206r"></script>
 <script src="../../shared/stage.js?v=20261224home"></script>
 <script src="../../shared/room.js?v=20261228video"></script>
-<script src="town.js?v=20261224p"></script>
+<script src="town.js?v=20261229d"></script>
 <script src="../../shared/hostlines.js?v=20261227h"></script>
 <script src="../../shared/scene.js?v=20261227h" data-set="town"></script>
 </body>

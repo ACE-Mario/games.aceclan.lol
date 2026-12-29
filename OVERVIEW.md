@@ -93,7 +93,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 **party/**
 - `sketch/`: Sketch & Guess (word packs, gallery with Watch it drawn replay). `sketch.py`
 - `relay/`: ACE Relay, drawings and guesses passed down a line (`pad.js` drawing pad). `relay.py`
-- `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes)
+- `town/`: Town of ACE, Werewolf-style social deduction. `town.py` (bots reason only from what they could know: claims in chat, roles shown at death, trial votes).
+  16 roles incl. Medium (talks to the dead at night, shown to them only as "the Medium"), Framer (wolf who makes someone
+  look like a wolf to the Seer; becomes a killer if left alone), Executioner (neutral, wins alongside anyone if their town
+  target is executed, else turns Jester). Day whispers (`whisper` action: the pair see the text, everyone sees that it
+  happened). Lobby "This deal" preview + balance meter (`preview()`, `WEIGHTS`); dawn news card; Trials tab (`trialLog`);
+  private player marks on cards (page only, localStorage `ace-town-marks`, keyed by the view's `gameId`).
+  Tests: `python server/playtest/town_rules.py` (secrets, roles, preview, bot games), `node server/playtest/town_browsers.js`
 - `case/`: ACE Case Files, co-op detective (`cases.json`, 17 cases; No. 12-17 star ACE members as suspects, Adelaide settings;
   check with `python -I party/case/tools/check_cases.py`: ids, answers, card shapes, every suspect named on a card;
   browser test `node server/playtest/casefiles_browsers.js [ids]`: 3 browsers open, read, accuse, must be solved). `casefiles.py`

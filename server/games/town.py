@@ -84,19 +84,39 @@ ROLES = {
     "cursed": {"name": "Cursed", "team": "town", "act": None,
                "about": "You're on the town's side, but if the wolves attack you, you don't die: you turn into a "
                         "Werewolf and join the pack. You look like a villager to the Seer until then."},
+    "medium": {"name": "Medium", "team": "town", "act": None,
+               "about": "At night you can talk with the dead in the Graveyard (they see you only as \"the Medium\"). "
+                        "Ask them what they knew."},
     "wolf": {"name": "Werewolf", "team": "wolves", "act": "kill",
              "about": "Each night the wolves agree on one player to kill. By day, blend in and steer the votes."},
     "alpha": {"name": "Alpha Wolf", "team": "wolves", "act": "kill",
               "about": "A wolf who looks innocent: the Seer sees you as one of the town."},
+    "framer": {"name": "Framer", "team": "wolves", "act": "frame",
+               "about": "A wolf who doesn't kill. Each night, frame someone: if the Seer checks them tonight, they look "
+                        "like a wolf. If you're the last wolf standing, you start killing."},
+    "executioner": {"name": "Executioner", "team": "neutral", "act": None,
+                    "about": "You're given one target from the town. Get them executed by day and you win, whoever wins the "
+                             "game. If they die any other way, you become the Jester."},
     "jester": {"name": "Jester", "team": "neutral", "act": None,
                "about": "You win if the town votes to execute you. Act suspicious, but not too suspicious."},
 }
 ACT_WORDS = {"check": "Check", "heal": "Protect", "watch": "Watch", "stun": "Stun", "kill": "Kill",
-             "shoot": "Shoot", "guard": "Guard", "track": "Follow"}
-EXTRAS = ["hunter", "jester", "lookout", "stunner", "mayor", "alpha", "vigilante", "bodyguard", "tracker", "cursed"]
+             "shoot": "Shoot", "guard": "Guard", "track": "Follow",
+             "frame": "Frame"}
+EXTRAS = ["hunter", "jester", "lookout", "stunner", "mayor", "alpha", "vigilante", "bodyguard", "tracker", "cursed",
+          "medium", "framer", "executioner"]
+WOLF_EXTRAS = ("alpha", "framer")      # extras that turn one of the dealt wolves into something else
+# How much each role helps the town (+) or the wolves (-), in the spirit of the point values Werewolf moderators use
+# to balance a deal. Only used for the lobby's "balance" meter: a rough guide, not a promise. 0 is an even game.
+WEIGHTS = {"villager": 1, "seer": 7, "healer": 4, "hunter": 3, "lookout": 4, "stunner": 3, "mayor": 2,
+           "vigilante": 4, "bodyguard": 3, "tracker": 4, "cursed": -2, "medium": 2,
+           "wolf": -6, "alpha": -8, "framer": -7, "jester": -2, "executioner": -2}
+WHISPER_LEN = 200
 GOALS = {"town": "Find and execute every wolf.",
          "wolves": "Kill until the wolves match the rest of the town in number.",
          "neutral": "Get yourself executed by the town."}
+NEUTRAL_GOALS = {"jester": "Get yourself executed by the town.",
+                 "executioner": "Get your target executed by the town."}
 
 
 def wolf_count(n):
@@ -107,20 +127,56 @@ def wolf_count(n):
 def deal(n, wolves, extras):
     """Roles for n players: the wolves, a Seer and a Healer, then the extras ticked (as many as fit
     while keeping some plain villagers), and villagers for the rest."""
+    roles = deal_unshuffled(n, wolves, extras)
+    random.shuffle(roles)
+    return roles
+
+
+def deal_unshuffled(n, wolves, extras):
+    """deal() before the final shuffle (the lobby's preview uses it too). When more extras are ticked than there's
+    room for, which ones make it in is random."""
     w = wolf_count(n) if wolves == "auto" else max(1, min(int(wolves), (n - 1) // 2))
     roles = ["wolf"] * w
-    if "alpha" in extras and w >= 2:
-        roles[0] = "alpha"
+    # Wolf extras replace plain wolves, but there's always at least one wolf left who can kill (the Alpha kills too).
+    k = 0
+    for e in WOLF_EXTRAS:
+        if e in extras and w >= 2 and k < w:
+            roles[k] = e
+            k += 1
     town = n - w
     specials = ["seer"] + (["healer"] if n >= 5 else [])
     room = max(0, town - max(1, town // 3) - len(specials))         # keep about a third plain villagers
-    picks = [e for e in EXTRAS if e in extras and e != "alpha"]
+    picks = [e for e in EXTRAS if e in extras and e not in WOLF_EXTRAS]
     random.shuffle(picks)
     specials += picks[:room]
     roles += specials[:town]
     roles += ["villager"] * (n - len(roles))
-    random.shuffle(roles)
     return roles
+
+
+def preview(n, wolves, extras):
+    """What the lobby shows before the deal: the roles that are sure to be in (wolves, Seer, Healer, wolf extras),
+    how many of the ticked town/neutral extras fit, and a balance score (sum of WEIGHTS, extras averaged)."""
+    if n < Town.min_players:
+        return None
+    w = wolf_count(n) if wolves == "auto" else max(1, min(int(wolves), (n - 1) // 2))
+    fixed = [r for r in deal_unshuffled(n, wolves, []) if r != "villager"]
+    k = 0
+    for e in WOLF_EXTRAS:                                # same swap as deal_unshuffled, without the random picks
+        if e in extras and w >= 2 and k < w:
+            fixed[fixed.index("wolf")] = e
+            k += 1
+    town = n - w
+    specials = 1 + (1 if n >= 5 else 0)
+    room = max(0, town - max(1, town // 3) - specials)
+    ticked = [e for e in EXTRAS if e in extras and e not in WOLF_EXTRAS]
+    fit = min(room, len(ticked))
+    villagers = n - len(fixed) - fit
+    score = sum(WEIGHTS[r] for r in fixed) + villagers * WEIGHTS["villager"]
+    if ticked:
+        score += fit * sum(WEIGHTS[e] for e in ticked) / len(ticked)
+    return {"fixed": fixed, "extrasFit": fit, "extrasTicked": len(ticked), "villagers": villagers,
+            "score": round(score, 1), "wolves": w}
 
 
 class Town(SeatedGame):
@@ -135,8 +191,9 @@ class Town(SeatedGame):
     options = {
         "extras": [("hunter", "Hunter"), ("jester", "Jester"), ("lookout", "Lookout"), ("stunner", "Stunner"),
                    ("mayor", "Mayor"), ("alpha", "Alpha Wolf"), ("vigilante", "Vigilante"), ("bodyguard", "Bodyguard"),
-                   ("tracker", "Tracker"), ("cursed", "Cursed")],
-        "wolves": [("auto", "Wolves: about 1 in 4"), ("1", "1 wolf"), ("2", "2 wolves"), ("3", "3 wolves"), ("4", "4 wolves")],
+                   ("tracker", "Tracker"), ("cursed", "Cursed"), ("medium", "Medium"), ("framer", "Framer"),
+                   ("executioner", "Executioner")],
+        "wolves": [("auto", "Wolves: auto (1 for every 3 or 4 players)"), ("1", "1 wolf"), ("2", "2 wolves"), ("3", "3 wolves"), ("4", "4 wolves")],
         "day": [("120", "2 minute days"), ("90", "90 second days"), ("180", "3 minute days"), ("300", "5 minute days"),
                 ("60", "1 minute days")],
         "night": [("40", "40 second nights"), ("30", "30 second nights"), ("60", "1 minute nights")],
@@ -180,10 +237,17 @@ class Town(SeatedGame):
         """ "Name (Role)", for the post-game story only."""
         return f"{self._name(room, s, seat)} ({self._role(s, seat)['name']})"
 
-    def _say(self, s, ch, text, kind="sys", seat=None, name=""):
-        """A chat line on channel `ch` (town, wolves or dead); the last 200 are kept."""
-        s["chat"].append({"ch": ch, "text": text, "kind": kind, "seat": seat, "name": name, "day": s["day"]})
-        del s["chat"][:-200]
+    def _say(self, s, ch, text, kind="sys", seat=None, name="", to=None):
+        """A chat line on channel `ch` (town, wolves, dead or whisper); the last 250 are kept. `ph` is the phase it was
+        said in (the Medium only hears what the dead say at night); `to` is a whisper's listener."""
+        s["chat"].append({"ch": ch, "text": text, "kind": kind, "seat": seat, "name": name, "day": s["day"],
+                          "ph": s.get("phase", ""), "to": to})
+        del s["chat"][:-250]
+
+    def _goal(self, s, seat):
+        """This seat's goal line (neutral roles each have their own)."""
+        role = s["roles"][seat]
+        return NEUTRAL_GOALS.get(role) or GOALS[ROLES[role]["team"]]
 
     def _weight(self, s, seat):
         """How many votes this seat's vote is worth (a revealed Mayor's counts MAYOR_VOTES)."""
@@ -232,11 +296,24 @@ class Town(SeatedGame):
             "trials": 0, "accused": None, "dayLeft": 0, "after": "day", "lastNight": [],
             "phase": "", "until": 0, "started_at": 0, "bots_due": {}, "shorted": False,
             "dayLen": int(s["options"]["day"]), "nightLen": int(s["options"]["night"]),
-            "bullets": {}, "history": [], "guilt": [],
+            "bullets": {}, "history": [], "guilt": [], "exeTarget": {}, "alsoWon": [],
+            "gameId": "%08x" % random.getrandbits(32),       # the page keys its private player marks by this
         })
+        # Each Executioner is given a town target (never the Mayor: a revealed Mayor can't be framed into a trial).
+        for seat in range(n):
+            if s["roles"][seat] == "executioner":
+                pool = [i for i in range(n) if self._team(s, i) == "town" and s["roles"][i] != "mayor"]
+                if pool:
+                    s["exeTarget"][str(seat)] = random.choice(pool)
+                else:
+                    s["roles"][seat] = "jester"              # no one to hunt (tiny town): play as a Jester
         for seat in range(n):
             role = self._role(s, seat)
-            self._note(s, seat, f"You are the {role['name']}. {GOALS[role['team']]}", "role")
+            self._note(s, seat, f"You are the {role['name']}. {self._goal(s, seat)}", "role")
+            if str(seat) in s["exeTarget"]:
+                tgt = s["exeTarget"][str(seat)]
+                self._note(s, seat, f"Your target is {self._name(room, s, tgt)}. Get them executed by the town.", "wolf")
+                self._hist(s, f"{self._name(room, s, seat)} the Executioner was given {self._who(room, s, tgt)} as their target.", "")
             if role["team"] == "wolves":
                 mates = [self._name(room, s, w) for w in self._wolves(s) if w != seat]
                 if mates:
@@ -251,8 +328,15 @@ class Town(SeatedGame):
         return None
 
     def _night(self, room, s, now):
-        """Night falls: clear the day's votes and last night's actions."""
+        """Night falls: clear the day's votes and last night's actions. If only Framers are left in the pack, they
+        become Werewolves (somebody has to do the killing)."""
         s["acts"], s["wolfPicks"], s["votes"], s["judge"], s["accused"] = {}, {}, {}, {}, None
+        pack = self._wolves(s)
+        if pack and all(s["roles"][w] == "framer" for w in pack):
+            for w in pack:
+                s["roles"][w] = "wolf"
+                self._note(s, w, "You're the last of the pack. No more framing: from tonight you kill.", "wolf")
+                self._hist(s, f"{self._name(room, s, w)} the Framer was the last wolf left and took up the kill.", "wolf")
         self._set(s, "night", s["nightLen"], now)
         self._log(s, f"Night {s['day']} falls. Everyone close your eyes...", "night")
         self._say(s, "town", f"Night {s['day']} falls.", "night")
@@ -282,6 +366,9 @@ class Town(SeatedGame):
                 return "No kills on the first night."
             if self._team(s, target) == "wolves":
                 return "That's one of your pack."
+        elif act == "frame":
+            if self._team(s, target) == "wolves":
+                return "Frame someone outside the pack."
         elif act == "heal":
             if s["healLast"].get(seat) == target:
                 return "You protected them last night. Pick someone else."
@@ -313,6 +400,12 @@ class Town(SeatedGame):
             if seat not in stunned:
                 visits.setdefault(t, []).append(seat)
         went = {seat: t for seat, t in acts.items() if seat not in stunned}      # for the Tracker
+        framed = set()
+        for seat, t in acts.items():
+            if s["roles"][seat] == "framer" and seat not in stunned:
+                framed.add(t)
+                self._note(s, seat, f"You framed {self._name(room, s, t)}. Tonight they'd look like a wolf to the Seer.", "wolf")
+                self._hist(s, f"{self._who(room, s, seat)} framed {self._who(room, s, t)}.", "wolf")
         for seat, t in acts.items():
             if seat in stunned:
                 self._hist(s, f"{self._who(room, s, seat)} was stunned and couldn't use their power.", "bad")
@@ -409,7 +502,8 @@ class Town(SeatedGame):
             role = s["roles"][seat]
             tn = self._name(room, s, t)
             if role == "seer":
-                bad = s["roles"][t] in ("wolf",)        # an Alpha looks innocent, and so does a Cursed until bitten
+                # An Alpha looks innocent, and so does a Cursed until bitten; a framed player looks like a wolf tonight.
+                bad = s["roles"][t] in ("wolf", "framer") or t in framed
                 self._find(s, seat, {"kind": "seer", "target": t, "wolf": bad})
                 self._note(s, seat, f"{tn} is {'a WEREWOLF!' if bad else 'not a wolf.'}", "bad" if bad else "good")
             elif role == "lookout":
@@ -454,6 +548,7 @@ class Town(SeatedGame):
         for v in dead:
             self._kill(room, s, v, how.get(v, "the wolves"), now)
             s["lastNight"].append(v)
+        self._exe_check(room, s)
         s["acts"], s["wolfPicks"] = {}, {}
         if dead:
             for v in dead:
@@ -497,6 +592,27 @@ class Town(SeatedGame):
         s["votes"] = {k: v for k, v in s["votes"].items() if v != seat}
         s["acts"].pop(seat, None)
         s["wolfPicks"].pop(seat, None)
+        if how == "executed by the town":
+            for exe, tgt in s.get("exeTarget", {}).items():
+                exe = int(exe)
+                if tgt == seat and s["alive"][exe] and s["roles"][exe] == "executioner" and exe not in s["alsoWon"]:
+                    s["alsoWon"].append(exe)
+                    self._note(s, exe, f"{self._name(room, s, seat)} was executed. You've won! Stick around and "
+                                       "enjoy the rest of the show.", "good")
+                    self._hist(s, f"{self._name(room, s, exe)} the Executioner got their target executed and won.", "good")
+
+    def _exe_check(self, room, s):
+        """An Executioner whose target died some other way (at night, or shot) becomes a Jester. Run after every
+        batch of deaths that isn't an execution."""
+        for exe, tgt in s.get("exeTarget", {}).items():
+            exe = int(exe)
+            if s["roles"][exe] != "executioner" or s["alive"][tgt] or exe in s["alsoWon"]:
+                continue
+            s["roles"][exe] = "jester"
+            if s["alive"][exe]:
+                self._note(s, exe, f"Your target {self._name(room, s, tgt)} died before the town could execute them. "
+                                   "You're the Jester now: get YOURSELF executed.", "bad")
+            self._hist(s, f"{self._name(room, s, exe)}'s target died, so the Executioner became a Jester.", "")
 
     def _winner(self, s):
         """ "town" (no wolves left), "wolves" (as many wolves as everyone else) or None (play on)."""
@@ -518,6 +634,8 @@ class Town(SeatedGame):
         else:
             text = f"{why} The Jester wins!"
         roles = "; ".join(f"{self._name(room, s, i)}: {self._role(s, i)['name']}" for i in range(len(s["roles"])))
+        if s.get("alsoWon"):
+            text += " " + " ".join(f"{self._name(room, s, e)} the Executioner won too." for e in s["alsoWon"])
         self.finish(s, who, text)
         self._log(s, "Roles: " + roles + ".", "")
         self._say(s, "town", text, "win")
@@ -645,6 +763,7 @@ class Town(SeatedGame):
         s["shot"].append(h)
         hn, tn = self._name(room, s, h), self._name(room, s, t)
         self._kill(room, s, t, f"shot by {hn}", now)
+        self._exe_check(room, s)
         self._hist(s, f"{hn} the Hunter took {self._who(room, s, t)} down with them.", "bad")
         self._log(s, f"{hn} the Hunter shot {tn}{self._reveal_text(s, t)}.", "bad")
         self._say(s, "town", f"{hn} fired their last arrow at {tn}{self._reveal_text(s, t)}!", "death")
@@ -1033,6 +1152,8 @@ class Town(SeatedGame):
                     pick = min(calm, key=lambda i: sus.get(i, 0) + random.uniform(0, 2))
             elif act in ("track", "stun"):
                 pick = max(pool, key=lambda i: sus.get(i, 0) + random.uniform(0, 1))
+            elif act == "frame":                            # frame a loud town player, so a Seer check backfires
+                pick = max(pool, key=lambda i: self._threat(s, i))
             elif act == "shoot":                            # only fire with good reason
                 best = max(pool, key=lambda i: sus.get(i, -99))
                 if sus.get(best, 0) >= 5:
@@ -1067,6 +1188,8 @@ class Town(SeatedGame):
             acc = s["accused"]
             if wolf:
                 guilty = random.random() < (0.15 if self._team(s, acc) == "wolves" else 0.9)
+            elif role == "executioner":
+                guilty = acc == s["exeTarget"].get(str(seat)) or random.random() < 0.5
             elif team == "neutral":
                 guilty = random.random() < 0.6
             else:
@@ -1091,6 +1214,10 @@ class Town(SeatedGame):
             if led and led[0][1] in pool and random.random() < 0.6:
                 return led[0][1]
             return max(pool, key=lambda i: self._threat(s, i))
+        if s["roles"][seat] == "executioner":                 # always pile on the target
+            tgt = s["exeTarget"].get(str(seat))
+            if tgt in others:
+                return tgt
         if self._team(s, seat) == "neutral":
             return random.choice(others) if others else None
         if not sus:
@@ -1127,6 +1254,13 @@ class Town(SeatedGame):
             ch = data.get("ch")
             if not alive:
                 self._say(s, "dead", text, "chat", seat, name)
+            elif ch == "dead":
+                # The living Medium talks to the dead at night; the dead see "the Medium", never who it is.
+                if s["roles"][seat] != "medium":
+                    return "Only the dead (and the Medium) talk there."
+                if ph != "night":
+                    return "The Medium can only reach the dead at night."
+                self._say(s, "dead", text, "medium", seat, "The Medium")
             elif ch == "wolves":
                 if self._team(s, seat) != "wolves":
                     return "Only wolves can talk there."
@@ -1138,6 +1272,22 @@ class Town(SeatedGame):
             else:
                 self._say(s, "town", text, "chat", seat, name)
                 self._listen(room, s, seat, text, now)
+            return None
+
+        if action == "whisper":
+            # A private word with one living player by day. Everyone sees THAT you whispered (and to whom), not what.
+            if not alive:
+                return "The dead can't whisper."
+            if ph in ("night", "done", ""):
+                return "Whispers are for the daytime."
+            to = data.get("to")
+            if not isinstance(to, int) or not 0 <= to < len(s["roles"]) or not s["alive"][to] or to == seat:
+                return "Whisper to another living player."
+            text = re.sub(r"\s+", " ", str(data.get("text", ""))).strip()[:WHISPER_LEN]
+            if not text:
+                return None
+            self._say(s, "whisper", text, "whisper", seat, name, to=to)
+            self._say(s, "town", f"{name} whispers to {self._name(room, s, to)}.", "whisper")
             return None
 
         if action == "will":
@@ -1247,7 +1397,12 @@ class Town(SeatedGame):
     def game_view(self, room, s, seat):
         """What this seat may know (see the top of the file). role_of below is the one place roles are let out."""
         if not s["started"] or "roles" not in s:
-            return {"phase": ""}
+            # The lobby: a preview of the deal for the seats filled so far (and the balance meter).
+            o = s["options"]
+            return {"phase": "", "preview": preview(len(self.playing(room)), o["wolves"], o["extras"].split(",")),
+                    "roleNames": {k: v["name"] for k, v in ROLES.items()},
+                    "roleTeams": {k: v["team"] for k, v in ROLES.items()},
+                    "roleAbout": {k: v["about"] for k, v in ROLES.items()}}
         now = time.time()
         over = s["over"]
         me = seat if seat is not None and seat < len(s["roles"]) else None
@@ -1268,9 +1423,12 @@ class Town(SeatedGame):
                 return "mayor"
             return None
 
+        # The same count _count_votes uses: living voters who are here (someone who left doesn't count).
+        voters = set(self._voters(room, s))
         tally = {}
         for v, t in s["votes"].items():
-            tally[t] = tally.get(t, 0) + self._weight(s, v)
+            if v in voters:
+                tally[t] = tally.get(t, 0) + self._weight(s, v)
         players = []
         for i in range(len(s["roles"])):
             pid = s["seats"][i]
@@ -1298,14 +1456,39 @@ class Town(SeatedGame):
         chans = ["town"]
         if wolf_me or see_all:
             chans.append("wolves")
-        if dead_me or me is None or over:
+        medium_me = my_role == "medium" and not dead_me and not over
+        if dead_me or me is None or over or (medium_me and ph == "night"):
             chans.append("dead")
-        chat = [{k: m[k] for k in ("ch", "text", "kind", "seat", "name")} for m in s["chat"] if m["ch"] in chans][-150:]
+
+        def can_see(m):
+            ch = m["ch"]
+            if ch == "whisper":                               # only the two of them (and, after the game, everyone)
+                return see_all or me in (m.get("seat"), m.get("to"))
+            if ch not in chans:
+                return False
+            if ch == "dead" and medium_me and not dead_me:     # the Medium hears only what's said at night
+                return m.get("ph") == "night"
+            return True
+
+        def shown(m):
+            out = {k: m.get(k) for k in ("ch", "text", "kind", "seat", "name")}
+            if m["ch"] == "whisper":
+                out["to"] = m.get("to")
+                out["toName"] = self._name(room, s, m.get("to"))
+            if m.get("kind") == "medium" and not (see_all or me == m.get("seat")):
+                out["seat"] = None                            # the dead never learn who the Medium is
+            return out
+        chat = [shown(m) for m in s["chat"] if can_see(m)][-150:]
         role_info = None
         if my_role:
             r = ROLES[my_role]
             role_info = {"id": my_role, "name": r["name"], "team": r["team"], "about": r["about"],
-                         "goal": GOALS[r["team"]], "act": act, "verb": ACT_WORDS.get(act)}
+                         "goal": self._goal(s, me), "act": act, "verb": ACT_WORDS.get(act)}
+            tgt = s.get("exeTarget", {}).get(str(me))
+            if my_role == "executioner" and tgt is not None:
+                role_info["target"] = tgt
+            if me in s.get("alsoWon", []):
+                role_info["won"] = True
         hunter = s["hunters"][0] if ph == "hunter" and s["hunters"] else None
         return {
             "phase": ph, "day": s["day"], "remaining": max(0.0, round(s["until"] - now, 2)) if not over else 0,
@@ -1325,4 +1508,12 @@ class Town(SeatedGame):
             "lastNight": s["lastNight"] if ph == "dawn" else [],
             "bullets": s["bullets"].get(me, VIGILANTE_BULLETS) if my_role == "vigilante" else None,
             "history": s.get("history", []) if over else [],
+            "roleAbout": {k: v["about"] for k, v in ROLES.items()},
+            "alsoWon": s.get("alsoWon", []) if over else ([me] if me in s.get("alsoWon", []) else []),
+            # Every trial so far, with who voted which way (the votes are public once each verdict is in).
+            "trialLog": [{"day": x["day"], "seat": x["seat"], "dead": x["dead"],
+                          "guilty": x["guilty"], "innocent": x["innocent"]}
+                         for x in s.get("trialLog", [])],
+            "canWhisper": bool(me is not None and not dead_me and not over and ph not in ("night", "")),
+            "medium": medium_me, "gameId": s.get("gameId", ""),
         }
