@@ -5,7 +5,7 @@ FEEDBACK | Nourish the rear? That's a [response] | FEED{nourish} + BACK{rear}
 WEIGHT | [Heaviness] of wife and eight | W{wife} + EIGHT
 PREACH | Quietly arrive to [give a sermon] | P{quietly} + REACH{arrive}
 DEADLINE | Lifeless queue at the [cut-off] | DEAD{lifeless} + LINE{queue}
-RETAIN | [Keep] an alien in the shower | ins(ET{alien}, RAIN{shower})
+RETAIN | [Keep] extra time in the rain | ins(ET{extra time}, RAIN)
 REMARK | About a stain, a [comment] | RE{about} + MARK{stain}
 TEASING | Drink and carol for [banter] | TEA{drink} + SING{carol}
 STAGE | Saint's era: a [phase] | ST{saint} + AGE{era}
@@ -20,7 +20,7 @@ RAVEN | Party with a new [black bird] | RAVE{party} + N{new}
 PATCH | Tap church to [mend] | PAT{tap} + CH{church}
 RECOVER | [Get better] concerning a lid | RE{concerning} + COVER{lid}
 REACTOR | Creator reformed a [nuclear plant] | anag(CREATOR)
-FIREPLACE | Sack position by the [hearth] | FIRE{sack} + PLACE{position}
+FIREPLACE | Shoot position by the [hearth] | FIRE{shoot} + PLACE{position}
 BRITAIN | Mind with sex appeal inside? [Country] | ins(IT{sex appeal}, BRAIN{mind})
 THRILL | Hour in cash register? [Excite]! | ins(HR{hour}, TILL{cash register})
 FEVER | Loud always? [Temperature] | F{loud} + EVER{always}
@@ -45,7 +45,7 @@ PLAIN | Learner in pain? It's [simple] | ins(L{learner}, PAIN)
 RENTAL | Learnt about [hire] | anag(LEARNT)
 DUSTY | Study arranged? [Grimy] | anag(STUDY)
 SHAME | Hospital inside the same? [Disgrace] | ins(H{hospital}, SAME)
-OVERLAP | Finished circuit? [Coincide partly] | OVER{finished} + LAP{circuit}
+OVERLAP | [Coincide partly] across a circuit | OVER{across} + LAP{circuit}
 DREAM | Armed, oddly, with a [fantasy] | anag(ARMED)
 MENTAL | New in metal, it's [crazy] | ins(N{new}, METAL)
 TARGET | Sailor to obtain an [aim] | TAR{sailor} + GET{obtain}
@@ -122,7 +122,7 @@ ROOK | [Castle] [swindle] | dd
 BRIDGE | [Card game] [crossing] | dd
 CATKIN | Pet family produces a [hanging flower] | CAT{pet} + KIN{family}
 HAMLET | Bad actor to allow a [small village] | HAM{bad actor} + LET{allow}
-PENTAGON | Writer's label on [five-sided figure] | PEN{writer} + TAG{label} + ON
+PENTAGON | Writer's label on the [US defence building] | PEN{writer} + TAG{label} + ON
 BOOKCASE | Reserve suitcase for the [shelves] | BOOK{reserve} + CASE{suitcase}
 TANGO | [Dance]: brown, then turn | TAN{brown} + GO{turn}
 BANDAGE | [Dressing] of the group's era | BAND{group} + AGE{era}

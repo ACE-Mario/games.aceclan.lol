@@ -17,7 +17,7 @@ LOOPHOLE | Ring gap for an [escape clause] | LOOP{ring} + HOLE{gap}
 NIGHTINGALE | Evening in a storm? [Songbird]! | NIGHT{evening} + IN + GALE{storm}
 FIREWORK | Sack job for a [rocket] | FIRE{sack} + WORK{job}
 PATCHWORK | Mend function in a [quilt] | PATCH{mend} + WORK{function}
-TIMETABLE | Sentence list? [Schedule] | TIME{sentence} + TABLE{list}
+TIMETABLE | Period piece of furniture? [Schedule] | TIME{period} + TABLE{piece of furniture}
 BRAINWAVE | Mind breaker? A [sudden idea] | BRAIN{mind} + WAVE{breaker}
 PINSTRIPE | Fix a band on a [suit pattern] | PIN{fix} + STRIPE{band}
 MOUSETRAP | Timid one's mouth? A [snare for a rodent] | MOUSE{timid one} + TRAP{mouth}
@@ -49,14 +49,14 @@ SHARK | Son, listen! A [predator] | S{son} + HARK{listen}
 WHALE | Wife healthy as a [big swimmer] | W{wife} + HALE{healthy}
 SEAL | Sale rearranged? [Close] it! | anag(SALE)
 BLANKET | Empty alien's [bedcover] | BLANK{empty} + ET{alien}
-PICKET | Choose alien [demonstrator] | PICK{choose} + ET{alien}
+PICKET | Choose extra time on the [protest line] | PICK{choose} + ET{extra time}
 TORRENT | Hill split by a [flood] | TOR{hill} + RENT{split}
 PARASITE | Soldier's location for a [freeloader] | PARA{soldier} + SITE{location}
 PARAMOUNT | Soldier's horse is [supreme] | PARA{soldier} + MOUNT{horse}
 PARAPET | Soldier's favourite [wall along a roof] | PARA{soldier} + PET{favourite}
 BRACELET | Pair allow a [wrist ornament] | BRACE{pair} + LET{allow}
 NECKLACE | Snog and tie up a [string of pearls] | NECK{snog} + LACE{tie up}
-EARRING | Listener's call for a [lobe ornament] | EAR{listener} + RING{call}
+EARRING | Attention given to a call for [jewellery] | EAR{attention} + RING{call}
 SLIPPER | Error each? Wear a [house shoe] | SLIP{error} + PER{each}
 JUMPER | [Sweater] or [kangaroo] | dd
 CARDIGAN | Motor to dig a [woolly top] | CAR{motor} + DIG + AN{a}
@@ -76,7 +76,7 @@ BALLAD | Dance notice for a [folk song] | BALL{dance} + AD{notice}
 ENCORE | Measure heart for [another!] | EN{measure} + CORE{heart}
 USHER | Us and her? [Show to a seat] | US + HER
 AIRPORT | Tune wine at the [terminal] | AIR{tune} + PORT{wine}
-TEMPLE | Stand-in the French [place of worship] | TEMP{stand-in} + LE{the, in French}
+TEMPLE | [Place of worship] by the [side of the head] | dd
 CONVENT | Trick opening into the [nunnery] | CON{trick} + VENT{opening}
 COTTAGE | Bed label in English for a [country home] | COT{bed} + TAG{label} + E{English}
 CABIN | Taxi home to the [hut] | CAB{taxi} + IN{home}
@@ -109,8 +109,8 @@ SATIN | [Smooth fabric] was a tiny bit hidden | hid
 DENIM | [Jeans material] in golden image | hid
 EMIT | Time to turn back and [give off] | rev(TIME)
 TOOL | Loot back for an [implement] | rev(LOOT)
-GNAT | Tang returned with an [insect] | rev(TANG)
-TRAM | Mart sent back by [streetcar] | rev(MART)
+GNAT | Tang going off attracts a [fly] | anag(TANG)
+TRAM | Market's returned [streetcar] | rev(MART{market})
 SNUG | Guns turned? [Cosy] | rev(GUNS)
 SMUG | Gums brought back? [Self-satisfied] | rev(GUMS)
 AVID | Diva backs [keen] | rev(DIVA)

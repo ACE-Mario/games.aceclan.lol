@@ -4,7 +4,7 @@
 ACORN | A cereal for the [oak's seed] | A + CORN{cereal}
 BEDLAM | [Chaos] in bed? Beat it! | BED + LAM{beat}
 CASTLE | Players and the French [fortress] | CAST{players} + LE{the, in French}
-DEMON | [Devil] made monkey business, partly | hid
+DEMON | Part of trade monopoly is an [evil spirit] | hid
 EAGLE | [Bird] of English gale, whirling | E{English} + anag(GALE)
 LISTEN | Silent, unusually, to [pay attention] | anag(SILENT)
 TEARDROP | Parted or broken: a [sign of sorrow] | anag(PARTED + OR)
@@ -36,23 +36,23 @@ NEEDLE | Want the French [to wind up] | NEED{want} + LE{the, in French}
 OYSTER | Storey collapsed? There's a [pearl producer] | anag(STOREY)
 PARROT | Average rubbish from a [talking bird] | PAR{average} + ROT{rubbish}
 RABBIT | Religious teacher's time to [chatter] | RABBI{religious teacher} + T{time}
-TABLE | Bill the French for a [piece of furniture] | TAB{bill} + LE{the, in French}
+TABLE | [Propose] some of the suitable ideas | hid
 DONOR | Put on gold for the [giver] | DON{put on} + OR{gold}
 ABROAD | Sailor's road leads [overseas] | AB{sailor} + ROAD
 SHELL | Small inferno to [bombard] | S{small} + HELL{inferno}
 EVIDENT | Identity in event is [obvious] | ins(ID{identity}, EVENT)
 BEATEN | Ben's to eat inside, [defeated] | ins(EAT, BEN)
 GRAVE | Donated, holding right, a [tomb] | ins(R{right}, GAVE{donated})
-REVENUE | [Income] concerning location | RE{concerning} + VENUE{location}
-SPAIN | Small ache in a [European country] | S{small} + PAIN{ache}
+REVENUE | [Takings] about the place | RE{about} + VENUE{place}
+SPAIN | [Country] with little hurt | S{little} + PAIN{hurt}
 PASSPORT | Go by harbour with this [travel document] | PASS{go by} + PORT{harbour}
 SHORE | Quiet mineral on the [coast] | SH{quiet} + ORE{mineral}
 HONESTY | Darling with street inside, showing [candour] | ins(ST{street}, HONEY{darling})
 DIVIDEND | [Payout] split around new | ins(N{new}, DIVIDED{split})
-REMAIN | [Stay] concerning the chief | RE{concerning} + MAIN{chief}
+REMAIN | [Stay] on the subject of the sea | RE{on the subject of} + MAIN{sea}
 GREEN | Engineers in information are [inexperienced] | ins(RE{engineers}, GEN{information})
 DEALT | Delta altered, [shared out] | anag(DELTA)
-OVERNIGHT | [Until morning], finished with evening | OVER{finished} + NIGHT{evening}
+OVERNIGHT | Done for the evening [until morning] | OVER{done} + NIGHT{evening}
 NUCLEAR | Unclear, reformed and [atomic] | anag(UNCLEAR)
 OLIVE | Love to dwell in the [Mediterranean tree] | O{love} + LIVE{dwell}
 BOOTH | Both holding nothing: a [kiosk] | ins(O{nothing}, BOTH)
@@ -157,12 +157,12 @@ DECAF | Faced the other way? [Coffee without a kick] | rev(FACED)
 EDIT | Tide comes back to [revise] | rev(TIDE)
 SPAT | Taps returned for a [tiff] | rev(TAPS)
 STOP | Pots back? [Halt]! | rev(POTS)
-TRAP | Part returned to [snare] | rev(PART)
+TRAP | Part broken in a [snare] | anag(PART)
 GULP | [Swallow] a plug turned round | rev(PLUG)
 WARD | Draw back into the [hospital room] | rev(DRAW)
 REED | Deer back in the [marsh plant] | rev(DEER)
 DIAL | Laid back? [Phone]! | rev(LAID)
-DEVIL | Lived to turn into a [demon] | rev(LIVED)
+DEVIL | Lived the wrong way? [Fiend]! | rev(LIVED)
 PATIENT | [Calm] [hospital case] | dd
 CHARGE | [Fee] for [attack] | dd
 PRESENT | [Here]'s a [gift] | dd
