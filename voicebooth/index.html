@@ -8,17 +8,24 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://play.aceclan.lol http://localhost:5050 http://127.0.0.1:5050; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Voice Booth · ACE Games</title>
 <link rel="stylesheet" href="../shared/site.css?v=20261209d">
-<link rel="stylesheet" href="booth.css?v=20261227a">
+<link rel="stylesheet" href="booth.css?v=20261229a">
 </head>
 <body>
-<!-- ACE Voice Booth: the ACE host records the lines the games say (host lines, narrators, "How to play"), one at a
-     time, like Dub Off. Each kept take is turned into the Clammy voice on the PC (server/voicebooth.py) and saved
-     next to the game as voice/<id>.ogg. Owner only, unlisted. -->
+<!-- ACE Voice Booth: makes the lines the games say (host lines, narrators, "How to play"), one at a time. Two ways:
+     AI voice (ElevenLabs text to speech, with [tags] for the delivery) or the host's own mic turned into the Clammy
+     voice, like Dub Off. Either way the PC (server/voicebooth.py) saves it next to the game as voice/<id>.ogg at one
+     shared loudness. Owner only, unlisted. -->
 <header class="top">
   <a class="logo" href="/">ACE.<span>Games</span></a>
   <b class="title">Voice Booth</b>
   <span class="grow"></span>
+  <span id="busy" class="busy" hidden><span id="busyText"></span> <button id="stopBtn" class="btn ghost sm" type="button" title="Stop the lines still waiting">■ Stop</button></span>
   <span id="credits" class="ace-chip" hidden></span>
+  <div id="modeSwitch" class="mode" role="group" aria-label="How lines are made">
+    <button type="button" data-mode="ai" title="Make lines from their text with the AI voice">✨ AI voice</button>
+    <button type="button" data-mode="mic" title="Record lines yourself, made into the Clammy voice">🎙 My mic</button>
+  </div>
+  <button id="voiceBtn" class="btn ghost sm" type="button" title="Which AI voice, model and style">⚙ Voice</button>
   <button id="micBtn" class="btn ghost sm" type="button" title="Microphone settings (M)">🎙 Mic</button>
   <button id="publishBtn" class="btn sm" type="button" hidden>Publish</button>
 </header>
@@ -37,7 +44,7 @@
     <div class="overall" id="overall"></div>
     <input id="search" type="search" placeholder="Find a game" autocomplete="off">
     <div class="filters" role="group" aria-label="Show">
-      <button class="chip on" data-filter="todo" type="button">Still to record</button>
+      <button class="chip on" data-filter="todo" type="button">Still to do</button>
       <button class="chip" data-filter="all" type="button">All games</button>
     </div>
     <ol id="gameList" class="game-list"></ol>
@@ -51,7 +58,10 @@
           <span class="ace-eyebrow" id="gameCat"></span>
           <h1 id="gameName"></h1>
         </div>
-        <div class="sets" id="sets" role="tablist"></div>
+        <div class="head-right">
+          <div class="sets" id="sets" role="tablist"></div>
+          <button id="makeAllBtn" class="btn sm makeall" type="button" hidden title="Every line of this game not made yet (or changed): asks first, with the cost">✨ Make all</button>
+        </div>
       </div>
       <div class="strip" id="strip" aria-label="Lines"></div>
       <p id="fileErrors" class="error" hidden></p>
@@ -64,13 +74,49 @@
         <p class="script" id="script"></p>
         <div class="context" id="context"></div>
 
-        <div class="meter-row">
+        <!-- AI voice: what the voice actually says (the caption above stays what players read). -->
+        <div id="aiBox" class="ai-box" hidden>
+          <label for="say" class="ai-label">What the voice says <small>([tags] set the delivery; players never see them)</small></label>
+          <textarea id="say" rows="2" spellcheck="true"></textarea>
+          <div class="tag-row">
+            <div id="tags" class="tags" aria-label="Add a tag">
+              <button type="button" class="tag">[excited]</button>
+              <button type="button" class="tag">[shouts]</button>
+              <button type="button" class="tag">[laughs]</button>
+              <button type="button" class="tag">[chuckles]</button>
+              <button type="button" class="tag">[whispers]</button>
+              <button type="button" class="tag">[sighs]</button>
+              <button type="button" class="tag">[sarcastic]</button>
+              <button type="button" class="tag">[dramatic]</button>
+              <button type="button" class="tag">[mischievously]</button>
+              <button type="button" class="tag">[curious]</button>
+              <button type="button" class="tag" data-tag="…" title="A pause (v3 has no pause tag: dots do it)">… pause</button>
+            </div>
+            <span class="grow"></span>
+            <button id="sayReset" class="btn ghost sm" type="button" hidden>Use the caption as written</button>
+            <span id="cost" class="cost"></span>
+          </div>
+        </div>
+
+        <div id="waveBox" class="wave-box" hidden>
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <i id="playhead" class="playhead"></i>
+        </div>
+        <p id="warn" class="warn" hidden></p>
+
+        <div class="meter-row" id="micRow">
           <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
           <span id="timer" class="timer">0:00</span>
         </div>
         <p id="hint" class="hint"></p>
 
-        <div class="controls">
+        <div class="controls" id="aiControls" hidden>
+          <button id="makeBtn" class="btn primary big" type="button">✨ <span id="makeLabel">Make it</span> <kbd>G</kbd></button>
+          <button id="aiPlayBtn" class="btn" type="button" disabled>▶ Play <kbd>Space</kbd></button>
+          <button id="listenBtn" class="btn ghost" type="button" title="Play the finished lines one after another from here (L)">▶ Listen through</button>
+          <button id="versionsBtn" class="btn ghost sm" type="button" hidden>Older versions</button>
+        </div>
+        <div class="controls" id="micControls">
           <button id="recBtn" class="btn primary big rec" type="button"><span class="dot"></span><span id="recLabel">Record</span> <kbd>Space</kbd></button>
           <button id="playBtn" class="btn" type="button" disabled>▶ My take <kbd>P</kbd></button>
           <button id="keepBtn" class="btn good" type="button" disabled>✓ Keep → Clammy <kbd>Enter</kbd></button>
@@ -82,10 +128,10 @@
           <span class="grow"></span>
           <button id="oldTakeBtn" class="btn ghost sm" type="button" hidden>▶ Kept take</button>
           <button id="redoBtn" class="btn ghost sm" type="button" hidden>↻ Make Clammy again</button>
-          <label class="inline"><input type="checkbox" id="autoNext" checked> Next line after Keep</label>
+          <label class="inline" id="autoNextRow"><input type="checkbox" id="autoNext" checked> Next line after Keep</label>
         </div>
       </article>
-      <p class="keys">Space record / stop · P play your take · Enter keep · C play the Clammy line · ← → move · M mic</p>
+      <p class="keys" id="keys"></p>
     </div>
   </section>
 </main>
@@ -105,11 +151,34 @@
   <div class="buttons"><button class="btn primary" id="micClose" type="button">Done</button></div>
 </dialog>
 
+<dialog id="voiceDlg" class="ace-panel mic-dlg">
+  <h2>AI voice</h2>
+  <label class="field">Voice id
+    <input id="voiceId" type="text" autocomplete="off" spellcheck="false">
+  </label>
+  <p class="note">From the voice's page on ElevenLabs. It's kept on the PC only (server/saved/voicebooth/settings.json), never on the site or GitHub.</p>
+  <label class="field">Model
+    <select id="model"></select>
+  </label>
+  <label class="field">Style
+    <select id="stability"></select>
+  </label>
+  <p class="note">Creative = most acted, sometimes odd. Natural = closest to the voice. Robust = steady, follows [tags] less. About one credit a character; the booth stops at 10,000 credits so Jerry keeps some.</p>
+  <div class="buttons"><button class="btn ghost" id="voiceCancel" type="button">Cancel</button> <button class="btn primary" id="voiceSave" type="button">Save</button></div>
+</dialog>
+
+<dialog id="versionsDlg" class="ace-panel mic-dlg">
+  <h2>Older versions</h2>
+  <p class="note">Each time a line is made again, the one before is kept here (newest 6).</p>
+  <ol id="versionList" class="versions"></ol>
+  <div class="buttons"><button class="btn primary" id="versionsClose" type="button">Done</button></div>
+</dialog>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="../shared/paths.js?v=20261208"></script>
 <script src="../shared/live.js?v=20261224"></script>
 <script src="../party/dub/engine.js?v=20261227a"></script>
-<script src="booth.js?v=20261227a"></script>
+<script src="booth.js?v=20261229a"></script>
 </body>
 </html>
