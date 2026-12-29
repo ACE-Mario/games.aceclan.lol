@@ -28,6 +28,10 @@ State every game shares (the game adds its own keys next to these):
     log             [{"text", "kind"}], the last 120 lines ("kind" colours it: "go", "win", "bad", "admin"...)
     stand-in games also keep acted_at, away_key / away_at (the countdown) and away_for (whose turn the house is playing)
 
+Seats kept warm (`s["covering"]`, {seat number as text: player id}): when a bot takes the seat of someone who has
+gone (the "keepseat" option, or the leader's "Bot takes over" for someone who dropped out), the seat is still theirs.
+server.py calls came_back() when they join again and they're straight back in it; the bot leaves.
+
 Messages handled here for every game: seat, add_bot, fill_bots, start, new_game and the Leader tools (admin_seat,
 admin_give_seat, admin_skip, admin_end). Anything else goes to the game's play(). view() sends everyone the shared
 part (seats, log, options) and adds game_view() for that seat, which is where a game hides cards / answers.
@@ -41,6 +45,10 @@ DROP_GRACE = 20           # seconds someone who dropped out (a reload, Discord r
 AWAY_GONE = 15            # stand-in games: seconds after DROP_GRACE before the house plays for someone who left
 AWAY_CHOICES = [("120", "Away? The house plays after 2 min"), ("60", "After 1 minute"), ("300", "After 5 minutes"),
                 ("off", "Always wait for everyone")]
+# Games with bots whose turns aren't one-at-a-time (quiz shows, party games): when someone has been gone this long, a
+# bot sits in for them so rounds don't stall, and they get the seat straight back when they return (keep_seat_tick).
+KEEP_SEAT_CHOICES = [("60", "Someone leaves: a bot keeps their seat after 1 min"), ("180", "After 3 minutes"),
+                     ("off", "Leave their seat empty")]
 
 
 class SeatedGame:
@@ -85,8 +93,18 @@ class SeatedGame:
         return out
 
     def all_options(self):
-        """The game's own options, plus "away" for stand-in games."""
-        return {**self.options, "away": AWAY_CHOICES} if self.stand_in else self.options
+        """The game's own options, plus "away" for stand-in games or "keepseat" for other games with bots."""
+        if self.stand_in:
+            return {**self.options, "away": AWAY_CHOICES}
+        if self.keeps_seats():
+            return {**self.options, "keepseat": KEEP_SEAT_CHOICES}
+        return self.options
+
+    def keeps_seats(self):
+        """Does this game get the "keepseat" option? Games with bots, except stand-in games (the house already plays
+        an away player's turns there) and late-join games (trivia keeps scores by player id, so a bot couldn't carry
+        on with someone's score)."""
+        return self.bots and not self.stand_in and not self.late_join and "keepseat" not in self.options
 
     @staticmethod
     def _clean_multi(allowed, want, old):
@@ -133,9 +151,48 @@ class SeatedGame:
         """New players sit down if there's room. Mid-game they watch until the leader gives
         them a seat (except in late-join games like trivia)."""
         s = room.state
-        if (self.in_game(s) and not self.late_join) or len(self.playing(room)) >= self.max_players:
+        if self.in_game(s) and not self.late_join:
+            return {"role": None, "team": None}
+        if len(self.playing(room)) >= self.max_players and not self.bump_bot(room, s):
             return {"role": None, "team": None}
         return {"role": "player", "team": self.pick_team(room) if self.teams else None}
+
+    def bump_bot(self, room, s, name=None):
+        """The lobby is full but a bot has a seat: the newest bot leaves so a person can sit down instead (people
+        always come before bots). Returns True if a seat was freed. Never during a game (bots there hold real seats)."""
+        if self.in_game(s):
+            return False
+        bots = [pid for pid, p in room.players.items() if p.get("bot") and p.get("role") == "player"]
+        if not bots:
+            return False
+        gone = room.players.pop(bots[-1])                   # dicts keep insertion order: the last one added
+        self._log(s, f"{gone['name']} left to make room for {name or 'a new player'}.")
+        return True
+
+    def queue_for_next(self, room, pid):
+        """Someone without a seat asked to play while a game is on: they're seated when the next game starts
+        (seat_queued). Returns None (no error), like any move that worked."""
+        me = room.players[pid]
+        if me.get("next"):
+            return None
+        me["next"] = True
+        self._log(room.state, f"{me['name']} will play in the next game.")
+        return None
+
+    def seat_queued(self, room):
+        """Seat everyone who asked to play while the last game was on (queue_for_next), while there's room; bots
+        make room for them like they do for anyone in the lobby."""
+        s = room.state
+        for pid, p in list(room.players.items()):
+            if not p.get("next"):
+                continue
+            p.pop("next", None)
+            if p.get("role") == "player" or p.get("kicked") or p.get("spectator") or not p.get("sids"):
+                continue
+            if len(self.playing(room)) >= self.max_players and not self.bump_bot(room, s, p["name"]):
+                continue
+            p["role"] = "player"
+            p["team"] = self.pick_team(room, pid) if self.teams else None
 
     def pick_team(self, room, exclude=None):
         """The team with the fewest seated players (ties broken at random). `exclude` = don't count this player."""
@@ -178,10 +235,16 @@ class SeatedGame:
             s["acted_at"] = time.time()            # someone at the table did something: they're not away
 
         if action == "seat":
-            if self.in_game(s) and not self.late_join:
-                return "The game is on. Ask the leader if you want a seat."
             play = bool(data.get("play"))
-            if play and me.get("role") != "player" and len(self.playing(room)) >= self.max_players:
+            if self.in_game(s) and not self.late_join:
+                if pid in s["seats"]:
+                    return "You're playing in this game. Ask the leader if you want to swap seats."
+                if not play:                               # "Not next game after all"
+                    me.pop("next", None)
+                    return None
+                return self.queue_for_next(room, pid)      # play in the next game (seated when it starts)
+            if play and me.get("role") != "player" and len(self.playing(room)) >= self.max_players \
+                    and not self.bump_bot(room, s, name):
                 return f"All {self.max_players} seats are taken."
             me["role"] = "player" if play else None
             if self.teams:
@@ -255,6 +318,12 @@ class SeatedGame:
                 other = s["seats"][seat]
                 other_name = self.seat_name(room, s, seat)
                 s["seats"][seat], s["seats"][mine] = tid, other
+                cov = s.get("covering") or {}
+                a, b = cov.pop(str(seat), None), cov.pop(str(mine), None)   # a kept seat's mark moves with its bot
+                if a:
+                    cov[str(mine)] = a
+                if b:
+                    cov[str(seat)] = b
                 op = room.players.get(other)
                 if op is not None and self.teams:
                     target["team"], op["team"] = op.get("team"), target.get("team")
@@ -265,7 +334,9 @@ class SeatedGame:
             old = room.players.get(old_pid)
             old_name = self.seat_name(room, s, seat)
             s["seats"][seat] = tid
+            s.get("covering", {}).pop(str(seat), None)     # someone real has it now: it isn't kept for anyone
             target["role"] = "player"
+            target.pop("next", None)
             if old:
                 target["team"] = old.get("team")
                 old["role"], old["team"] = None, None
@@ -298,6 +369,7 @@ class SeatedGame:
             if self.in_game(s) and not data.get("confirm"):
                 return "A game is still on. End it from Leader tools first."
             room.state = self.new_state(data.get("options"), old=s)
+            self.seat_queued(room)
             return None
 
         if action == "start":
@@ -305,6 +377,7 @@ class SeatedGame:
                 return "Only the leader can start the game."
             if self.in_game(s):
                 return "The game has already started."
+            self.seat_queued(room)
             pids = self.playing(room)
             err = self.check_start(room, pids)
             if err:
@@ -401,18 +474,11 @@ class SeatedGame:
                 return "Pick the seat the bot should take over."
             if not 0 <= seat < len(s["seats"]):
                 return "Pick the seat the bot should take over."
-            old_pid = s["seats"][seat]
-            old = room.players.get(old_pid)
             old_name = self.seat_name(room, s, seat)
-            bot["role"] = "player"
-            room.players[pid] = bot
-            s["seats"][seat] = pid
-            if old:
-                bot["team"] = old.get("team")
-                old["role"], old["team"] = None, None
-                if old.get("bot"):
-                    del room.players[old_pid]
-            self._log(s, f"[Admin] {leader_name} gave {old_name}'s seat to {bot['name']}.", "admin")
+            self._bot_into_seat(room, s, seat, pid, bot)
+            self._log(s, f"[Admin] {leader_name} gave {old_name}'s seat to {bot['name']}."
+                         + (" It's theirs again if they come back." if s.get("covering", {}).get(str(seat)) else ""),
+                      "admin")
             return None
         if len(self.playing(room)) >= self.max_players:
             return f"All {self.max_players} seats are taken."
@@ -423,6 +489,79 @@ class SeatedGame:
         where = f" to {self.teams[bot['team']]}" if self.teams else ""
         self._log(s, f"{leader_name} added {bot['name']}{where}.")
         return None
+
+    def _bot_into_seat(self, room, s, seat, pid, bot):
+        """Put a new bot into `seat` mid-game. If the person it replaces has gone (not kicked, not just benched by
+        the leader while they're here), the seat is kept for them: s["covering"] remembers whose it is."""
+        old_pid = s["seats"][seat]
+        old = room.players.get(old_pid)
+        bot["role"] = "player"
+        room.players[pid] = bot
+        s["seats"][seat] = pid
+        cov = s.setdefault("covering", {})
+        keep = cov.pop(str(seat), None)                   # a bot replacing a bot keeps the same person's mark
+        if old and not old.get("bot") and not old.get("kicked") and not old.get("sids"):
+            keep = old_pid
+        if keep:
+            cov[str(seat)] = keep
+        if old:
+            bot["team"] = old.get("team")
+            old["role"], old["team"] = None, None
+            if old.get("bot"):
+                del room.players[old_pid]
+
+    def keep_seat_tick(self, room, now):
+        """The "keepseat" option: a seated person who has been gone for the chosen time gets a bot in their seat, so
+        the game carries on, and the seat is kept for them (came_back). Called by server.py's tick loop for every
+        room, so it works in games that have their own tick(). Returns True when the page needs an update."""
+        s = room.state
+        if not self.keeps_seats() or not isinstance(s, dict) or not self.in_game(s):
+            return False
+        limit = str(s.get("options", {}).get("keepseat", "off"))
+        if limit == "off":
+            return False
+        changed = False
+        for seat, pid in enumerate(list(s["seats"])):
+            p = room.players.get(pid)
+            if not p or p.get("bot") or p.get("sids") or p.get("kicked"):
+                continue
+            if now - p.get("left_at", now) < int(limit):
+                continue
+            if self._room_full(room):
+                break
+            bid, bot = self._new_bot(room)
+            self._bot_into_seat(room, s, seat, bid, bot)
+            self._log(s, f"{p['name']} left, so {bot['name']} is keeping their seat warm. "
+                         f"It's theirs again when they come back.", "bad")
+            changed = True
+        return changed
+
+    def came_back(self, room, pid):
+        """Someone whose seat a bot was keeping (s["covering"]) joined the room again: they're back in their seat and
+        the bot leaves. If the leader gave the seat to someone else meanwhile, they come back watching. Also works on
+        the end screen of that game, so they're seated for Play again. Returns True if they got a seat back."""
+        s = room.state
+        if not isinstance(s, dict) or not s.get("started"):
+            return False
+        cov = s.get("covering") or {}
+        for key, whose in list(cov.items()):
+            if whose != pid:
+                continue
+            cov.pop(key, None)
+            seat = int(key)
+            bid = s["seats"][seat] if seat < len(s["seats"]) else None
+            bot = room.players.get(bid)
+            me = room.players.get(pid)
+            if not bot or not bot.get("bot") or not me or me.get("kicked") or me.get("spectator"):
+                return False
+            s["seats"][seat] = pid
+            me["role"], me["team"] = "player", bot.get("team")
+            me.pop("next", None)
+            del room.players[bid]
+            s.pop("bot_key", None)                      # a bot move that was about to happen isn't theirs any more
+            self._log(s, f"{me['name']} is back and takes their seat from {bot['name']}.", "go")
+            return True
+        return False
 
     def bot_seat(self, room, s):
         """The seat a bot should move for now, or None. Games with simultaneous turns override it."""
@@ -570,7 +709,11 @@ class SeatedGame:
             "seats": [{"id": q, "name": room.players.get(q, {}).get("name", "Someone"),
                        "online": bool(room.players.get(q, {}).get("sids")) or self.is_bot(room, q),
                        "bot": self.is_bot(room, q),
-                       "team": room.players.get(q, {}).get("team")} for q in s["seats"]],
+                       "team": room.players.get(q, {}).get("team"),
+                       # a bot keeping this seat warm for someone who left (they get it back when they return)
+                       "keptFor": room.players.get((s.get("covering") or {}).get(str(i)), {}).get("name")}
+                      for i, q in enumerate(s["seats"])],
+            "playNext": bool(room.players.get(pid, {}).get("next")),   # you'll be seated when the next game starts
             "mySeat": seat, "log": s["log"][-80:],
             "minPlayers": self.min_players, "maxPlayers": self.max_players,
             "teams": self.teams, "lateJoin": self.late_join, "botsAllowed": self.bots,

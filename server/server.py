@@ -149,13 +149,14 @@ class Room:
         self.banned = {}           # player id -> until when they can't come back in (the leader kicked them, see kick)
 
     def is_host(self, pid):
-        """The leader (host) runs the room. If they have left, anyone still here can act as leader
-        (not bots, and not spectators: people who only came to watch)."""
-        host = self.players.get(self.host)
+        """The leader (host) runs the room. There is always exactly one: if the leader leaves, check_leader hands it
+        to someone still here after LEADER_GRACE (before, every page left behind got the leader's buttons at once
+        and two people could press Start or kick each other). Bots and spectators are never the leader.
+        Only while nobody holds the room (the leader isn't in it at all) can anyone here act as leader."""
         me = self.players.get(pid, {})
         if me.get("bot") or me.get("spectator"):
             return False
-        return pid == self.host or not host or not host["sids"]
+        return pid == self.host or self.host not in self.players
 
     def public_players(self):
         """The people in the room as every page may see them (names, roles, online or away)."""
@@ -163,6 +164,7 @@ class Room:
         return [{"id": pid, "name": p["name"], "team": p.get("team"), "role": p.get("role"),
                  "online": bool(p["sids"]) or bool(p.get("bot")), "bot": bool(p.get("bot")),
                  "spectator": bool(p.get("spectator")), "kicked": bool(p.get("kicked")),
+                 "next": bool(p.get("next")),       # down to play in the next game (base.queue_for_next)
                  # how long someone has been gone (the leader's "dropped out" notice waits out a quick reload)
                  "away": int(now - p.get("left_at", now)) if not p["sids"] and not p.get("bot") else 0}
                 for pid, p in self.players.items()]
@@ -189,12 +191,44 @@ def holds_place(room, pid):
     s = room.state
     if isinstance(s, dict) and pid in (s.get("seats") or []):
         return True
+    if isinstance(s, dict) and pid in (s.get("covering") or {}).values():
+        return True                                  # a bot is keeping their seat warm (base.came_back)
     return bool(p.get("role")) or bool(p.get("team"))
 
 
 def members(room):
     """Everyone in the room who counts towards its size: players and bots, not people who are only watching."""
     return sum(1 for p in room.players.values() if not p.get("spectator"))
+
+
+LEADER_GRACE = 30              # seconds the leader can be gone (a reload, Discord reopening) before someone else leads
+
+
+def leader_candidates(room):
+    """Who could lead this room, best first: people here now (not bots, spectators or kicked), players with a seat
+    in the game first (in seat order), then everyone else in the order they came in."""
+    here = [pid for pid, p in room.players.items()
+            if p["sids"] and not p.get("bot") and not p.get("spectator") and not p.get("kicked")]
+    s = room.state if isinstance(room.state, dict) else {}
+    seats = [q for q in (s.get("seats") or []) if isinstance(q, str)]
+    return [q for q in seats if q in here] + [q for q in here if q not in seats]
+
+
+def check_leader(room, now):
+    """The leader has been gone for LEADER_GRACE: the next person in line (leader_candidates) leads now, and the
+    log says so. The old leader doesn't get it back by returning (the new one can hand it back in Leader tools).
+    Returns True when the leader changed (everyone needs a fresh view: their buttons change)."""
+    host = room.players.get(room.host)
+    if host and not host.get("spectator") and not host.get("bot") and not host.get("kicked") and (
+            host["sids"] or now - host.get("left_at", now) < LEADER_GRACE):
+        return False
+    nxt = next(iter(leader_candidates(room)), None)
+    if not nxt or nxt == room.host:
+        return False
+    room.host = nxt
+    who = room.players[nxt]["name"]
+    note_leader(room, f"{host['name']} left, so {who} is the leader now." if host else f"{who} is the leader now.")
+    return True
 
 
 def can_spectate(game):
@@ -358,6 +392,7 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     if not spectate:
         pid = reclaim(room, pid, name)
     p = room.players.get(pid)
+    arrived = p is None or (bool(p.get("spectator")) and not spectate)   # new here, or a watcher pressing Play
     if p is not None and p.pop("kicked", None):          # kicked earlier and the wait is over: back as a watcher
         if pid not in ((room.state.get("seats") or []) if isinstance(room.state, dict) else []):
             p.update({"role": None, "team": None})
@@ -394,6 +429,15 @@ def seat_player(room, pid, name, sid, watch=False, spectate=False):
     p["sids"].add(sid)
     if (room.host is None or room.host not in room.players) and not p.get("spectator"):
         room.host = pid
+    if not p.get("spectator"):
+        try:
+            back = getattr(room.game, "came_back", None)
+            if back and not back(room, pid) and arrived and not watch and not p.get("role"):
+                queue = getattr(room.game, "queue_for_next", None)
+                if queue and in_progress(room):          # came to play while a game is on: in the next one
+                    queue(room, pid)
+        except Exception as e:                           # a bug here must never stop someone joining
+            log_error(f"room {room.code} came back error", e)
     sid_index[sid] = (room.code, pid)
     if not bridge.is_ext(sid):                           # outside players (bridge.py) have no socket to put in the room
         join_room(room.code)
@@ -457,22 +501,38 @@ def forget_call_room(room):
         call_sent.pop(call, None)
 
 
+def tick_room(room, now):
+    """One clock tick for one room: hand over leader if the leader left, let a bot keep a gone player's seat
+    (base.keep_seat_tick), then the game's own tick. Sends everyone a fresh view if anything changed."""
+    changed = False
+    try:
+        changed = check_leader(room, now)                # the leader left: someone else leads
+        keep = getattr(room.game, "keep_seat_tick", None)
+        if keep and keep(room, now):                     # someone left: a bot keeps their seat (base.py)
+            changed = True
+    except Exception as e:
+        log_error(f"room {room.code} leader/seat check error", e)
+    tick = getattr(room.game, "tick", None)
+    if tick:
+        try:
+            if tick(room, now):
+                changed = True
+        except Exception as e:                           # a bug in one game must not stop the clock
+            log_error(f"room {room.code} tick error", e)
+    if changed:
+        broadcast(room)
+
+
 def tick_loop():
     """Games with a clock (trivia timers, the pause between poker hands) get a tick a few
     times a second. A game's tick returns True when something changed and everyone needs
-    a fresh view."""
+    a fresh view. Every room also gets the leader and kept-seat checks (tick_room)."""
     while True:
         socketio.sleep(TICK_SECONDS)
         with lock:
             now = time.time()
             for room in list(rooms.values()):
-                tick = getattr(room.game, "tick", None)
-                if tick:
-                    try:
-                        if tick(room, now):
-                            broadcast(room)
-                    except Exception as e:                   # a bug in one game must not stop the clock
-                        log_error(f"room {room.code} tick error", e)
+                tick_room(room, now)
 
 
 def closes_when_empty(room):

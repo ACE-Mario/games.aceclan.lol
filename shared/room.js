@@ -606,6 +606,14 @@ window.AceRoom = (() => {
       $("seatCount").textContent = inGame ? "" : `${seated.length}/${s.maxPlayers}`;
       const btns = $("seatBtns");
       btns.innerHTML = "";
+      // Mid-game, someone without a seat can put themselves down for the next game (the server seats them at Start).
+      if (locked && !s.spectating && !s.lateJoin && !seatedIds.has(s.you)) {
+        const b = el("button", "seat" + (s.playNext ? " on" : ""), s.playNext ? "You're in the next game ✓" : "Play next game");
+        b.type = "button";
+        b.title = s.playNext ? "Press again if you'd rather keep watching" : "You'll get a seat when the next game starts";
+        b.addEventListener("click", () => send("seat", { play: !s.playNext }));
+        btns.appendChild(b);
+      }
       if (!locked && !s.spectating) {
         if (!s.teams && me.role !== "player") {
           const b = el("button", "seat", "Take a seat");
@@ -621,7 +629,8 @@ window.AceRoom = (() => {
         }
       }
       $("lockNote").hidden = !locked;
-      $("lockNote").textContent = "Seats are locked while the game is on. The leader can put someone watching into a seat from Leader tools.";
+      $("lockNote").textContent = "Seats are locked while the game is on. Press Play next game to get a seat when it ends, "
+        + "or the leader can put someone watching into a seat now from Leader tools.";
       const watchers = s.players.filter(p => !seatedIds.has(p.id) && !p.kicked && (inGame || p.role !== "player") && (!p.spectator || p.online));
       const wl = $("watchers");
       wl.innerHTML = "";
@@ -637,7 +646,7 @@ window.AceRoom = (() => {
         if (ho.dataset.built !== keys.join(",")) {
           ho.dataset.built = keys.join(",");
           ho.innerHTML = keys.map(k => {
-            const label = ((cfg.options || []).find(o => o.key === k) || {}).label || k;
+            const label = ((cfg.options || []).find(o => o.key === k) || {}).label || SHARED_OPTION_LABELS[k] || k;
             return optField(k, label, s.choices[k], (s.multi || []).includes(k));
           }).join("");
         }
@@ -804,7 +813,7 @@ window.AceRoom = (() => {
           () => send("admin_give_seat", { player: q.id, seat: x.i }))));
         if (free.length > 4) row.appendChild(menu("Someone else…", "Give this seat to someone else watching",
           free.slice(4).map(q => [q.id, q.name]), v => send("admin_give_seat", { player: v, seat: x.i })));
-        if (s.botsAllowed) row.appendChild(pill("Bot takes over", "", "A bot plays this seat until you give it to someone", () => send("add_bot", { seat: x.i })));
+        if (s.botsAllowed) row.appendChild(pill("Bot takes over", "", "A bot keeps this seat warm: it's theirs again if they come back", () => send("add_bot", { seat: x.i })));
         if (!free.length && !s.botsAllowed) row.appendChild(el("small", "muted", "Nobody is watching to take over. They can come back by reopening the game."));
         card.appendChild(row);
         alerts.appendChild(card);
@@ -873,6 +882,9 @@ window.AceRoom = (() => {
       noted = now;
     }
 
+    // Labels for the options every game gets from server/games/base.py (a game's own cfg.options label wins).
+    const SHARED_OPTION_LABELS = { away: "Someone away", keepseat: "Someone leaves" };
+
     function playerItem(p, s, seat) {
       const li = el("li", "player" + (p.online === false ? " away" : ""));
       if (p.team && s.teams) li.classList.add("team-" + p.team);
@@ -887,6 +899,10 @@ window.AceRoom = (() => {
       if (p.bot) tags.push(["bot", "bot"]);
       else if (p.kicked) tags.push(["kicked", "away"]);
       else if (p.online === false) tags.push(["away", "away"]);
+      // A bot keeping someone's seat warm (they get it back when they return), and who's down for the next game.
+      const kept = p.bot && seat != null && s.seats && s.seats[seat] && s.seats[seat].keptFor;
+      if (kept) tags.push([`keeping ${kept}'s seat`, "away"]);
+      if (p.next && seat == null) tags.push(["next game", "go"]);
       for (const [t, c] of tags) li.appendChild(el("small", "tag " + c, t));
       if (seat != null && cfg.seatTag) {
         const extra = cfg.seatTag(seat, s);
