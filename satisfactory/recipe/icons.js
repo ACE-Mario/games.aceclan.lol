@@ -21,12 +21,13 @@
   // the wiki's file for an item is usually its in-game name with spaces as underscores; the few that differ go here
   const WIKI = "https://satisfactory.wiki.gg/wiki/Special:FilePath/";
   // (checked against the wiki on Dec 29; null = the wiki has no real picture, so ours is used)
-  const WIKI_ITEM = { IronScrew: "Screws.png", SAMFluctuator: null };
+  const WIKI_ITEM = { IronScrew: "Screws.png", SAMFluctuator: null, Power: null };
   const WIKI_BUILD = { SmelterMk1: "Smelter", FoundryMk1: "Foundry", ConstructorMk1: "Constructor", AssemblerMk1: "Assembler",
     ManufacturerMk1: "Manufacturer", OilRefinery: "Refinery", Blender: "Blender", Packager: "Packager", HadronCollider: "Particle Accelerator",
     Converter: null, QuantumEncoder: "Quantum_Encoder_In-game.png", Miner: "Miner Mk.1", WaterPump: "Water Extractor", OilPump: "Oil Extractor",
     Sink: "AWESOME Sink", Splitter: "Conveyor Splitter", Merger: "Conveyor Merger", Prio: "Priority_Merger.png",
-    GeneratorNuclear: "Nuclear Power Plant" };
+    GeneratorNuclear: "Nuclear Power Plant", GeneratorCoal: "Coal-Powered Generator",
+    GeneratorFuel: "Fuel-Powered Generator", GeneratorBiomass_Automated: "Biomass Burner" };
   const wikiUrl = (name) => WIKI + encodeURIComponent(String(name).replace(/ /g, "_")) + (/\.png$/i.test(name) ? "" : ".png");
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

@@ -27,11 +27,11 @@
   let settings = Object.assign({ alts: "all", mine: [], banned: [], swaps: false, blankZero: true }, get("ace-recipe-settings", {}));
   const nameOf = (it) => (D.items[it] ? D.items[it][0] : it);
   const fluid = (it) => !!(D.items[it] && D.items[it][1]);
-  const unit = (it) => (fluid(it) ? " m³" : "");
+  const unit = (it) => (it === "Power" ? " MW" : fluid(it) ? " m³" : "");
   let byName = {};                                  // "Iron Plate" -> "IronPlate" (lower case keys)
 
   const blank = () => ({ name: "New plan", targets: [{ item: "ModularFrameHeavy", rate: 10 }], mode: "rate", goal: "resources",
-    have: [], limits: {}, water: false, force: {}, pos: {} });
+    have: [], limits: {}, water: false, selfPower: false, force: {}, pos: {} });
 
   // ---------------- what the planner may use ----------------
   function offSet() {
@@ -52,7 +52,7 @@
     return out;
   }
   const planOpts = (extra) => Object.assign({ targets: plan.targets, mode: plan.mode, goal: plan.goal, have: plan.have, limits: limitsFor(),
-    water: plan.water, force: plan.force, off: offSet() }, extra || {});
+    water: plan.water, selfPower: plan.selfPower, force: plan.force, off: offSet() }, extra || {});
 
   // ---------------- solve + draw ----------------
   function solve() {
@@ -370,6 +370,11 @@
     g.hidden = !isRes; if (isRes) g.value = plan.goal;
     $("swaps").checked = !!settings.swaps;
     $("water").checked = !!plan.water;
+    $("selfPower").checked = !!plan.selfPower;
+    // which fuel to burn: every power plant recipe, or let the planner pick (same as pinning a recipe for "Power")
+    const pf = $("powerFrom"), gens = Object.keys(D.recipes).filter((id) => D.recipes[id].gen);
+    pf.innerHTML = `<option value="">Power from: best mix</option>` + gens.map((id) => `<option value="${esc(id)}">Power from: ${esc(D.recipes[id].n.replace(/ Power$/, ""))} (${esc(D.buildings[D.recipes[id].b][0])})</option>`).join("");
+    pf.value = plan.force.Power || ""; pf.hidden = !plan.selfPower;
     drawLimits();
     drawSaved();
   }
@@ -447,6 +452,8 @@
     plan.goal = b.dataset.g === "res" ? (plan.goal.startsWith("res:") ? plan.goal : "res:OreIron") : b.dataset.g; worth = null; drawSide(); solve(); };
   $("swaps").onchange = () => { settings.swaps = $("swaps").checked; saveSettings(); worth = null; solve(); };
   $("blankZero").onchange = () => { settings.blankZero = $("blankZero").checked; saveSettings(); drawLimits(); worth = null; solve(); };
+  $("selfPower").onchange = () => { plan.selfPower = $("selfPower").checked; $("powerFrom").hidden = !plan.selfPower; worth = null; solve(); };
+  $("powerFrom").onchange = () => { if ($("powerFrom").value) plan.force.Power = $("powerFrom").value; else delete plan.force.Power; worth = null; solve(); };
   $("water").onchange = () => { plan.water = $("water").checked; solve(); };
   $("limits").addEventListener("change", (ev) => { const k = ev.target.dataset.res; if (!k) return; if (ev.target.value === "") delete plan.limits[k]; else plan.limits[k] = Math.max(0, +ev.target.value);
     const any = typedLimits(); if (any !== drawLimits.any) { drawLimits.any = any; const f = document.activeElement && document.activeElement.dataset.res; drawLimits(); if (f) { const el = document.querySelector(`#limits [data-res="${f}"]`); if (el) el.focus(); } }

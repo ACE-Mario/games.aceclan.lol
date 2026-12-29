@@ -54,6 +54,9 @@
       // walk back from the targets to find every item and recipe that could matter
       const itemSet = new Set(), recSet = new Set(), todo = targets.map((t) => t.item);
       for (const h of o.have || []) if (items[h.item]) todo.push(h.item);
+      // "power the machines too": the plan must also make the MW its own machines use, so pull in the power plants
+      const selfPower = !!o.selfPower && !!items.Power;
+      if (selfPower) todo.push("Power");
       while (todo.length) {
         const it = todo.pop();
         if (itemSet.has(it)) continue;
@@ -96,7 +99,11 @@
       for (const t of targets) want[t.item] = (want[t.item] || 0) + t.rate;
       for (const it of itemSet) {
         const a = {};
-        recList.forEach((id, j) => { const v = per[id][it]; if (v) a[j] = v; });
+        recList.forEach((id, j) => {
+          // the Power row: plants add their MW, and with selfPower every machine takes away what it uses
+          const v = (per[id][it] || 0) - (selfPower && it === "Power" ? mw(id) : 0);
+          if (v) a[j] = v;
+        });
         const e = resList.indexOf(it); if (e >= 0) a[nR + e] = 1;
         haveList.forEach((h, j) => { if (h.item === it) a[nR + nE + j] = 1; });
         if (max) { if (want[it]) a[S] = -want[it]; rows.push({ a, op: ">=", b: 0 }); }
@@ -142,7 +149,7 @@
       const spare = {};
       for (const it in flow) {
         const f = flow[it], extra = f.made + f.mined + f.fed - f.used - f.out;
-        if (extra > 1e-4) spare[it] = extra;
+        if (extra > 1e-4 && it !== "Power") spare[it] = extra;   // spare MW isn't a thing to carry away
       }
       used.sort((a, b) => b.machines - a.machines);
       return { status: "optimal", scale, recipes: used, raw, fed, out, spare, flow, power, made, machines, buildings: buildingsTotal, score };
