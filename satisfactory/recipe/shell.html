@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Factory planner · ACE Satisfactory</title>
+<meta name="description" content="Plan a Satisfactory factory: pick what to make, get the best recipe mix, machines, power and a flow chart you can move around. Compare every recipe and find the alternates worth hunting.">
+<link rel="stylesheet" href="https://games.aceclan.lol/shared/site.css">
+<link rel="stylesheet" href="https://games.aceclan.lol/satisfactory/recipe/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" data-map>
+    <span class="eyebrow">ACE · Satisfactory</span>
+    <span class="title">Factory planner</span>
+  </a>
+  <nav class="topnav"><a href="/" data-map>Live map</a><a href="/blueprints" data-bp>Blueprints</a><a class="on" href="/recipe">Recipes</a></nav>
+</header>
+
+<nav class="modes" id="modes">
+  <button data-mode="board" class="on">Factory board</button>
+  <button data-mode="best">Best recipes</button>
+</nav>
+
+<!-- the board: lay out machines yourself, like Satisfactory Modeler (modeler.js + modelcalc.js) -->
+<div class="boardview" id="boardview">
+  <div class="board" id="board"></div>
+  <aside class="summary" id="summary"></aside>
+</div>
+
+<!-- best recipes: tell it what you want and it picks the recipes (planner.js) -->
+<div class="app" id="bestview" hidden>
+  <!-- left: the wish list and how to plan it -->
+  <aside class="side" id="side">
+    <!-- the plan: name, saved plans, share -->
+    <div class="phead">
+      <input id="pname" class="pname" aria-label="Plan name" maxlength="60">
+      <div class="pacts">
+        <select id="saved" aria-label="Saved plans"></select>
+        <button id="pnew" class="tb" title="Start a new empty plan">New</button>
+        <button id="psave" class="tb" title="Save this plan in this browser">Save</button>
+        <button id="pshare" class="tb" title="Copy a link to this plan">Share</button>
+        <button id="pdel" class="tb danger" title="Delete this saved plan">Delete</button>
+      </div>
+    </div>
+
+    <section class="step">
+      <h3><span class="n">1</span>What to make</h3>
+      <div id="targets" class="rows"></div>
+      <button id="addTarget" class="addrow">+ Add an item</button>
+      <div class="seg2" id="mode" role="radiogroup" aria-label="How much">
+        <button data-v="rate" class="on">This much a minute</button><button data-v="max">As much as possible</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+    </section>
+
+    <section class="step">
+      <h3><span class="n">2</span>Best means</h3>
+      <div class="goals" id="goals">
+        <button data-g="resources"><span class="gi">⛏</span><b>Fewest resources</b><small>Rare ores count more</small></button>
+        <button data-g="power"><span class="gi">⚡</span><b>Least power</b><small>Lowest MW</small></button>
+        <button data-g="machines"><span class="gi">▦</span><b>Fewest machines</b><small>Smallest build</small></button>
+        <button data-g="res"><span class="gi">◎</span><b>Save one resource</b><small>Least of one ore</small></button>
+      </div>
+      <select id="goal" class="goalres" aria-label="Resource to save" hidden></select>
+      <label class="switch"><input type="checkbox" id="selfPower"><span class="sw"></span><span>Power the machines too <small>adds the generators and the coal, fuel or rods they burn</small></span></label>
+      <select id="powerFrom" class="goalres" aria-label="Power from" hidden></select>
+      <!-- the miners and extractors: their MW is counted in the plan's power -->
+      <div class="minerow"><span>Mining with</span>
+        <select id="mineMk" aria-label="Miner"><option value="1">Miner Mk.1</option><option value="2">Miner Mk.2</option><option value="3">Miner Mk.3</option><option value="off">Don't count miners</option></select>
+        <select id="minePur" aria-label="Node purity"><option value="impure">on impure nodes</option><option value="normal">on normal nodes</option><option value="pure">on pure nodes</option></select></div>
+    </section>
+
+    <section class="step">
+      <h3><span class="n">3</span>Recipes</h3>
+      <div class="seg2" id="altmode" role="radiogroup" aria-label="Which alternate recipes">
+        <button data-v="all" class="on">Every alternate</button><button data-v="mine">Only ones I've unlocked</button>
+      </div>
+      <label class="switch"><input type="checkbox" id="swaps"><span class="sw"></span><span>Converter ore swaps <small>e.g. limestone into iron ore</small></span></label>
+    </section>
+
+    <section class="step">
+      <h3><span class="n">4</span>Already have <span class="muted">free inputs</span></h3>
+      <div id="haves" class="rows"></div>
+      <div class="row2">
+        <button id="addHave" class="addrow">+ Add an input</button>
+        <button id="fromLive" class="addrow alt" title="Spare output of the machines on our server right now">Use our server's spare</button>
+      </div>
+    </section>
+
+    <details class="step" id="limitsBox">
+      <summary><h3><span class="n">5</span>What I can mine <span class="muted">optional</span></h3></summary>
+      <p class="note" id="limNote"></p>
+      <label class="switch"><input type="checkbox" id="blankZero"><span class="sw"></span><span>Blank means none <small>off = blank means the whole map</small></span></label>
+      <div id="limits" class="limits"></div>
+      <label class="switch"><input type="checkbox" id="water"><span class="sw"></span><span>Count water as a resource</span></label>
+    </details>
+    <div class="ipop" id="ipop" hidden></div>
+  </aside>
+
+  <!-- right: the answer -->
+  <main class="main">
+    <div class="sum" id="sum"></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="flow" class="on">Flow chart</button>
+      <button data-tab="build">Buildings</button>
+      <button data-tab="research">Research<span class="lg"> recipes</span></button>
+      <button data-tab="recipes">My recipes</button>
+      <button id="toBoard" class="btn sm toboard" title="Opens this plan as a new board you can change machine by machine">Put this plan on the board →</button>
+    </nav>
+    <section class="view" id="v-flow">
+      <div class="board gprev" id="gboard"></div>
+      <div class="graphhost" id="graph" hidden></div>
+      <div class="gbar glass" hidden>
+        <button id="gfit" class="seg" title="Fit to screen">Fit</button>
+        <button id="gtidy" class="seg" title="Put every box back in neat columns">Tidy</button>
+        <button id="gin" class="seg" title="Zoom in">+</button>
+        <button id="gout" class="seg" title="Zoom out">−</button>
+      </div>
+      <div class="pop glass" id="pop" hidden></div>
+      <div class="hint">The same tiles as the factory board. Changes here are only a preview: use "Put this plan on the board" to keep and edit it.</div>
+      <div class="empty big" id="gempty" hidden></div>
+    </section>
+    <section class="view" id="v-build" hidden></section>
+    <section class="view" id="v-research" hidden>
+      <div class="rgrid">
+        <div class="rlist">
+          <input id="rq" class="q" type="search" placeholder="Search an item, e.g. Motor" aria-label="Search items">
+          <div id="ritems" class="ritems"></div>
+        </div>
+        <div class="rmain" id="rmain"></div>
+      </div>
+    </section>
+    <section class="view" id="v-recipes" hidden></section>
+  </main>
+</div>
+
+<datalist id="itemlist"></datalist>
+<div id="toast" class="toast" role="status"></div>
+<footer class="credit">Satisfactory © Coffee Stain Studios. Recipe numbers from SatisfactoryTools (MIT). Unofficial page for our own server.</footer>
+
+<script src="https://games.aceclan.lol/satisfactory/recipe/lp.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/planner.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/graph.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/icons.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/modelcalc.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/modeler.js"></script>
+<script src="https://games.aceclan.lol/satisfactory/recipe/app.js"></script>
+</body>
+</html>

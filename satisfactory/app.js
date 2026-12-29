@@ -479,6 +479,12 @@
   document.querySelector(".brand > div").appendChild(bpLink);
   // once the server's mod serves the library itself (ACE Stats 1.3.0), keep people on map.aceclan.lol/blueprints
   if (location.hostname === "map.aceclan.lol") fetch("/api/blueprints", { method: "GET", cache: "no-store" }).then((r) => { if (r.ok) bpLink.href = "/blueprints"; }).catch(() => {});
+  // factory planner: map.aceclan.lol/recipe once the mod serves it (ACE Stats 1.7.0), otherwise the copy on this site
+  const rcLink = document.createElement("a");
+  rcLink.className = "bplink"; rcLink.textContent = "Recipes";
+  rcLink.href = location.hostname === "map.aceclan.lol" ? "https://games.aceclan.lol/satisfactory/recipe/" : ASSETS + "recipe/";
+  document.querySelector(".brand > div").appendChild(rcLink);
+  if (location.hostname === "map.aceclan.lol") fetch("/recipe", { method: "GET", cache: "no-store" }).then((r) => { if (r.ok) rcLink.href = "/recipe"; }).catch(() => {});
   // ---------------- plug-ins: other files (resources.js) add their own layers and side-panel tabs ----------------
   // addLayer(key, name, colour, { startOff }) -> a Leaflet layer group that the Layers box switches on and off.
   //   startOff: hidden the first time someone sees it (busy layers like collectibles); after that their choice sticks.

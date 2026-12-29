@@ -171,3 +171,4 @@ body.in3d #side, body.in3d #unfold, body.in3d #layers, body.in3d #coords, body.i
 .t tr.on td { background: rgba(255,179,71,.12); }
 .row a { color: var(--gold); text-decoration: none; }
 .row a:hover { text-decoration: underline; }
+.bplink + .bplink { margin-left: 6px; }
