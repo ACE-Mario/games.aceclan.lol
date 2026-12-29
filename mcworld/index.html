@@ -38,13 +38,19 @@
       <button id="modeBtn" class="pill" title="Fly or walk (F)">Fly</button>
       <button id="mapBtn" class="pill" title="Map (M)">Map</button>
       <button id="peopleBtn" class="pill" title="Players and places (P)">Places</button>
+      <button id="cutBtn" class="pill" title="Cut-away: slice the world at your height to see inside (C)">Cut</button>
       <button id="timeBtn" class="pill" title="Time of day (T)">Day</button>
+      <button id="photoBtn" class="pill" title="Save a picture of this view (O)">Photo</button>
       <button id="setBtn" class="pill" title="Settings">⚙</button>
       <button id="helpBtn" class="pill" title="Keys (H)">?</button>
     </div>
   </div>
   <div id="coords" class="coords glass"></div>
-  <div id="look" class="look glass" hidden></div>
+  <canvas id="mini" class="mini glass" width="180" height="180" aria-label="Minimap" title="Minimap (N) · click to open the Map"></canvas>
+  <div id="labels" class="labels" aria-hidden="true"></div>
+  <button id="look" class="look glass" hidden></button>
+  <div id="cutChip" class="cutchip glass" hidden></div>
+  <div id="toast" class="toast glass" hidden></div>
   <div id="loading" class="loading glass" hidden></div>
   <div id="cross" class="cross" aria-hidden="true"></div>
   <div id="clickToLook" class="click glass">Click to look around · WASD to move · Esc to get the mouse back</div>
@@ -58,8 +64,23 @@
       <input name="z" placeholder="z" inputmode="numeric" aria-label="z">
       <button class="btn small">Go</button>
     </form>
+    <h3>Saved places <small>(only on this device)</small></h3>
+    <form id="saveSpot" class="goto save">
+      <input name="name" placeholder="Name this spot, e.g. Our base" maxlength="40" aria-label="Name for this spot">
+      <button class="btn small">Save</button>
+    </form>
+    <div id="placeList" class="players"></div>
     <h3>Where everyone logged off</h3>
     <div id="playerList" class="players"><p class="note">No player files in this world.</p></div>
+    <h3>Signs</h3>
+    <input id="signSearch" class="search" type="search" placeholder="Search what's written on signs" aria-label="Search signs">
+    <p id="signNote" class="note"></p>
+    <div id="signList" class="players"></div>
+  </aside>
+
+  <aside id="thing" class="panel glass thing" hidden>
+    <button id="thingClose" class="iconbtn close" aria-label="Close">✕</button>
+    <div id="thingBody"></div>
   </aside>
 
   <aside id="settings" class="panel glass" hidden>
@@ -72,7 +93,13 @@
       <input id="sens" type="range" min="2" max="40" step="1"></label>
     <label class="slider">Field of view <output id="fovOut"></output>
       <input id="fov" type="range" min="50" max="110" step="1"></label>
+    <label class="slider">Far-away land <output id="farOut"></output>
+      <input id="far" type="range" min="0" max="4" step="1"></label>
+    <label class="slider">Time of day <output id="hourOut"></output>
+      <input id="hour" type="range" min="0" max="24" step="0.25"></label>
     <label class="check"><input id="fog" type="checkbox"> Fog at the edge</label>
+    <label class="check"><input id="signsOn" type="checkbox"> Show what signs say</label>
+    <label class="check"><input id="miniOn" type="checkbox"> Minimap</label>
     <label class="check"><input id="invert" type="checkbox"> Invert mouse</label>
   </aside>
 
@@ -88,6 +115,12 @@
       <dt>M</dt><dd>map: click anywhere on it to go there</dd>
       <dt>P</dt><dd>places and players</dd>
       <dt>T</dt><dd>time of day</dd>
+      <dt>C</dt><dd>cut-away: slice the world at your height to see into buildings and caves</dd>
+      <dt>[ ]</dt><dd>move the cut down / up a block (hold Ctrl for 8)</dd>
+      <dt>E</dt><dd>open the chest, sign or lectern you're looking at</dd>
+      <dt>N</dt><dd>minimap on or off</dd>
+      <dt>O</dt><dd>save a picture of this view</dd>
+      <dt>B</dt><dd>save this spot to your places</dd>
       <dt>Esc</dt><dd>get the mouse back</dd>
     </dl>
     <p class="note">On a phone: drag the left half to move, the right half to look, and use the ▲ ▼ buttons to fly.</p>
@@ -96,6 +129,17 @@
   <section id="map" class="mapview" hidden>
     <canvas id="mapCanvas"></canvas>
     <div class="maptip glass">Click to go there · drag to pan · scroll to zoom · M to close</div>
+    <div id="mapAt" class="mapat glass"></div>
+    <div class="mapzoom">
+      <button id="zoomIn" class="iconbtn" aria-label="Zoom in">+</button>
+      <button id="zoomOut" class="iconbtn" aria-label="Zoom out">−</button>
+      <button id="zoomMe" class="iconbtn" aria-label="Back to where I am" title="Back to where I am">◎</button>
+    </div>
+    <div class="maplegend glass">
+      <label><input id="mapPlayers" type="checkbox" checked> Players</label>
+      <label><input id="mapPlaces" type="checkbox" checked> Places</label>
+      <label><input id="mapSigns" type="checkbox"> Signs</label>
+    </div>
     <div id="mapWait" class="mapwait glass" hidden></div>
     <button id="mapClose" class="iconbtn mapclose" aria-label="Close the map">✕</button>
   </section>

@@ -19,6 +19,11 @@ Routes (all GET, all read-only):
   /api/mcsave/<id>/players                 where each player was standing when they last logged off
   /api/mcsave/<id>/<dim>/chunks?c=x,z;...  up to 64 chunks in one go, as raw region-file bytes (format below)
   /api/mcsave/<id>/<dim>/map/r.<x>.<z>     the overview map of one region (made once, then cached; 202 = not ready)
+  /api/mcsave/<id>/<dim>/signs             every sign with writing on it in that dimension, for the viewer's sign search.
+                                           The first ask starts one background reader that goes through every region
+                                           (only chunks with a sign in them are fully read), saving as it goes to
+                                           saved/mcsave/signs/<id>/<dim>.json; until it finishes, the answer has
+                                           "building": true and what's been found so far.
 
 Chunk batch format (big-endian), one record per chunk asked for, in the order asked:
   int32 chunk x, int32 chunk z, uint8 compression (0 = no chunk there, 1 gzip, 2 zlib, 3 none, 4 lz4),
@@ -187,6 +192,7 @@ class Saves:
         self.map_queue = []        # (region file, cache file) waiting to be turned into an overview map
         self.building = set()
         self.map_threads = []
+        self.sign_jobs = {}        # (world id, dim) -> {"done", "total"} while its sign reader runs
 
     def _settings(self):
         try:
@@ -367,6 +373,48 @@ class Saves:
                 with self.lock:
                     self.building.discard(cache)
 
+    def signs(self, wid, dim):
+        """{"signs": [...], "building": bool, "done": n, "total": n} for the sign search, or None if no such world."""
+        w = self.scan().get(wid)
+        if not w or dim not in w["folders"]:
+            return None
+        folder = w["folders"][dim]
+        cache_path = os.path.join(SIGNS, wid, dim + ".json")
+        cache = _read_json(cache_path, {"regions": {}})
+        regions = sorted(f for f in os.listdir(folder) if REGION_FILE.match(f)) if os.path.isdir(folder) else []
+        stale = [f for f in regions if (cache["regions"].get(f) or {}).get("mtime") != int(os.path.getmtime(os.path.join(folder, f)))]
+        key = (wid, dim)
+        with self.lock:
+            job = self.sign_jobs.get(key)
+            if stale and not job:
+                job = self.sign_jobs[key] = {"done": len(regions) - len(stale), "total": len(regions)}
+                threading.Thread(target=self._read_signs, args=(key, folder, stale, cache, cache_path), daemon=True,
+                                 name="mcsave-signs").start()
+        found = [sg for f in regions for sg in (cache["regions"].get(f) or {}).get("signs", [])]
+        out = {"signs": found, "building": bool(job), "done": job["done"] if job else len(regions), "total": len(regions)}
+        return out
+
+    def _read_signs(self, key, folder, todo, cache, cache_path):
+        """Background: reads the signs out of each region in todo, saving the cache every few regions."""
+        try:
+            for n, name in enumerate(todo, 1):
+                path = os.path.join(folder, name)
+                try:
+                    cache["regions"][name] = {"mtime": int(os.path.getmtime(path)), "signs": region_signs(path)}
+                except OSError:
+                    continue
+                with self.lock:
+                    self.sign_jobs[key]["done"] += 1
+                if n % 10 == 0 or n == len(todo):
+                    _write_json(cache_path, cache)
+        except Exception as e:
+            if self.log:
+                self.log(f"Minecraft saves: reading signs in {folder} failed: {e}")
+        finally:
+            _write_json(cache_path, cache)
+            with self.lock:
+                self.sign_jobs.pop(key, None)
+
     @staticmethod
     def _chunk(f, lx, lz, folder):
         """(compression, compressed bytes) of one chunk in an open region file. (0, b"") if it isn't there."""
@@ -507,7 +555,8 @@ def build_region_map(region_path):
                 if comp == 1: raw = gzip.decompress(body)
                 elif comp == 2: raw = zlib.decompress(body)
                 elif comp == 3: raw = body
-                else: continue                                      # LZ4 chunks: left blank on the map
+                elif comp == 4: raw = lz4_blocks(body)
+                else: continue
                 tops = _chunk_tops(read_nbt(raw), names, name_ids)
             except Exception:
                 continue
@@ -518,6 +567,147 @@ def build_region_map(region_path):
                 struct.pack_into(">HhB", cells, (z * 512 + x) * 5, pid, max(-32768, min(32767, h)), w)
     pal = json.dumps(names).encode()
     return b"ACEMAP1\n" + struct.pack(">I", len(pal)) + pal + zlib.compress(bytes(cells), 6)
+
+
+# ---- LZ4 ---------------------------------------------------------------------------------------------------------------
+# Servers from 1.20.5 can store chunks LZ4-compressed (region-file-compression=lz4). Minecraft writes them with
+# lz4-java's LZ4BlockOutputStream: "LZ4Block" frames, each holding a stored or LZ4-compressed block. Plain Python, so
+# nothing extra needs installing (mcworld/anvil.js does the same in the browser).
+
+def _lz4_raw(src, size):
+    """Decodes one raw LZ4 block (sequences of literals + back-references) into size bytes."""
+    dst = bytearray()
+    s, n = 0, len(src)
+    while s < n:
+        token = src[s]; s += 1
+        lit = token >> 4
+        if lit == 15:
+            while True:
+                b = src[s]; s += 1; lit += b
+                if b != 255:
+                    break
+        dst += src[s:s + lit]; s += lit
+        if s >= n:                                  # the last sequence has literals only
+            break
+        off = src[s] | (src[s + 1] << 8); s += 2
+        length = token & 15
+        if length == 15:
+            while True:
+                b = src[s]; s += 1; length += b
+                if b != 255:
+                    break
+        length += 4
+        start = len(dst) - off
+        if off >= length:                           # no overlap: one slice copy
+            dst += dst[start:start + length]
+        else:                                       # overlapping copy (a repeating run): repeat the pattern
+            pat = dst[start:]
+            dst += (pat * (length // off + 1))[:length]
+    return bytes(dst[:size])
+
+
+def lz4_blocks(data):
+    """A chunk stored as LZ4 (compression type 4) -> its NBT bytes."""
+    out, p = [], 0
+    while p + 21 <= len(data) and data[p:p + 8] == b"LZ4Block":
+        method = data[p + 8] & 0xF0
+        clen, dlen = struct.unpack_from("<ii", data, p + 9)
+        p += 21
+        if dlen == 0:
+            break
+        block = data[p:p + clen]; p += clen
+        out.append(bytes(block) if method == 0x10 else _lz4_raw(block, dlen))
+    return b"".join(out)
+
+
+# ---- Signs ------------------------------------------------------------------------------------------------------------
+SIGNS = os.path.join(os.path.dirname(SETTINGS), "signs")
+REGION_FILE = re.compile(r"^r\.(-?\d+)\.(-?\d+)\.mca$")
+SIGN_ID = re.compile(r"(^|:)(.*_)?(sign|hanging_sign)$|^Sign$")
+
+
+def _read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(path, value):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(value, f, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def plain_text(v):
+    """Any Minecraft text value (JSON string, NBT text component, plain string) -> plain text. Same as things.js."""
+    if v is None:
+        return ""
+    if isinstance(v, str):
+        t = v.strip()
+        if t[:1] in ("{", "[", '"'):
+            try:
+                return plain_text(json.loads(t))
+            except ValueError:
+                pass
+        return v
+    if isinstance(v, list):
+        return "".join(plain_text(x) for x in v)
+    if isinstance(v, dict):
+        out = ""
+        if "text" in v:
+            out += plain_text(v["text"])
+        elif "" in v:
+            out += plain_text(v[""])
+        if isinstance(v.get("extra"), list):
+            out += "".join(plain_text(x) for x in v["extra"])
+        return out
+    return str(v)
+
+
+def chunk_signs(root):
+    """The signs with writing on them in one chunk's NBT: [{"x", "y", "z", "front": [4 lines], "back": [...] or None}]."""
+    level = root.get("Level", root)
+    ents = root.get("block_entities", level.get("block_entities", level.get("TileEntities")))
+    out = []
+    for be in ents if isinstance(ents, list) else []:
+        if not isinstance(be, dict) or not SIGN_ID.search(str(be.get("id", ""))):
+            continue
+        def side(s):
+            m = s.get("messages") if isinstance(s, dict) else None
+            return [plain_text(x).strip() for x in m] if isinstance(m, list) else None
+        front = side(be.get("front_text")) or [plain_text(be.get(k)).strip() for k in ("Text1", "Text2", "Text3", "Text4")]
+        back = side(be.get("back_text")) or []
+        if not any(front) and not any(back):
+            continue
+        out.append({"x": int(be.get("x", 0)), "y": int(be.get("y", 0)), "z": int(be.get("z", 0)),
+                    "front": front, "back": back if any(back) else None})
+    return out
+
+
+def region_signs(region_path):
+    """Every sign in one region file. Chunks without the word "sign" anywhere in them are skipped unread."""
+    found = []
+    with open(region_path, "rb") as f:
+        head = f.read(4096)
+        for i in range(1024):
+            entry = head[4 * i:4 * i + 4]
+            if len(entry) < 4 or int.from_bytes(entry[:3], "big") < 2:
+                continue
+            try:
+                comp, body = Saves._chunk(f, i % 32, i // 32, os.path.dirname(region_path))
+                raw = (gzip.decompress(body) if comp == 1 else zlib.decompress(body) if comp == 2 else
+                       body if comp == 3 else lz4_blocks(body) if comp == 4 else b"")
+                if b"sign" not in raw and b"Sign" not in raw:
+                    continue
+                found += chunk_signs(read_nbt(raw))
+            except Exception:
+                continue
+    return found
 
 
 def parse_coords(text):
@@ -562,6 +752,17 @@ def register(app, log=None):
             abort(404)
         resp = Response(body, mimetype="application/octet-stream")
         resp.headers["Cache-Control"] = "public, max-age=3600"      # old worlds don't change
+        return resp
+
+    @app.route("/api/mcsave/<wid>/<dim>/signs")
+    def mcsave_signs(wid, dim):
+        if dim not in DIMS:
+            abort(404)
+        out = saves.signs(wid, dim)
+        if out is None:
+            abort(404)
+        resp = jsonify(out)
+        resp.headers["Cache-Control"] = "no-store"
         return resp
 
     @app.route("/api/mcsave/<wid>/<dim>/map/r.<int(signed=True):rx>.<int(signed=True):rz>")
