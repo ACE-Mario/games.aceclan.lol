@@ -104,6 +104,8 @@ TESTS = [
     # ---- browser tests on the throwaway server ----
     Test("satisfactory-area", {"pr"}, node("tools/satisfactory/test_admin_area.js"),
          "Satisfactory admin: draw a box, preview, keep a type, delete, undo (mock mod API)", needs="browser"),
+    Test("satisfactory-admin", {"pr"}, node("tools/satisfactory/test_admin_page.js"),
+         "Satisfactory admin: tabs, live pioneer card, noclip + collect everything, give shelves/stacks/kits, log filters, phone fit (mock mod API)", needs="browser"),
     Test("signals-room", {"pr"}, node("party/senseless/signals/test_room.cjs"),
          "three Senseless roles side by side: each cue reaches exactly who it should", needs="browser"),
     Test("daily-browsers", {"pr"}, node("server/playtest/daily_browsers.js"),
