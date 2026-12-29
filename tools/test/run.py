@@ -98,6 +98,8 @@ TESTS = [
          "bots join, watch, make random moves and play full games of every server game", timeout=600),
     Test("game-kit", {"pr"}, py("tools/gamekit/test_gamekit.py"),
          "Game Kit: a game made from each template is wired up everywhere, plays through, and removes cleanly"),
+    Test("dice-perfect", {"pr"}, py("server/playtest/dice_check.py"),
+         "ACE Dice: perfect-play table, Coach only for its owner, review, bot levels, Same dice ties", timeout=400),
     Test("senseless-levels", {"pr"}, py("server/playtest/senseless_bots.py", "--all", "--senses"),
          "bots solve every Senseless level and each role only gets what it may perceive", timeout=600),
 
@@ -110,6 +112,8 @@ TESTS = [
          "every daily game screen at desktop + phone size with mocked Riot data", needs="server", timeout=900),
     Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
+    Test("dice-coach", {"pr"}, node("server/playtest/dice_browsers.js"),
+         "ACE Dice: follow the Coach for a whole game in a browser, review shows 100%", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),
          "a Watch-link spectator can Cheer in Ink Brawl (moves open to watchers)", needs="server"),
     Test("agents-leader", {"pr"}, node("server/playtest/agents_leader_browsers.js"),

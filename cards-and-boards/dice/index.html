@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../../shared/fx.css?v=20261209d">
 <link rel="stylesheet" href="../../shared/stage.css?v=20261224p">
 <link rel="stylesheet" href="../tablekit/tablekit.css?v=20261227u">
-<link rel="stylesheet" href="style.css?v=20261227u">
+<link rel="stylesheet" href="style.css?v=20261229c">
 </head>
 <body class="ad-page stage-fit tk-den">
 <header class="sitebar">
@@ -39,8 +39,11 @@
           <div id="rollsLeft" class="ad-rolls" aria-label="Rolls left"><i></i><i></i><i></i></div>
           <button id="rollBtn" class="btn primary ad-roll" type="button">Roll the dice</button>
           <button id="oddsBtn" class="btn ad-odds-btn" type="button" aria-pressed="false" title="Show the chance of each box on your next roll (only you see it)" hidden>Odds</button>
+          <button id="coachBtn" class="btn ad-odds-btn ad-coach-btn" type="button" aria-pressed="false" title="Coach: shows the perfect hold or box for your dice and what every other pick costs (only you see it)" hidden>Coach</button>
         </div>
         <p id="note" class="ad-note"></p>
+        <p id="coach" class="ad-coach" hidden></p>
+        <div id="review" class="ad-review" hidden></div>
         <div id="records" class="ad-records" hidden></div>
       </div>
       <div class="ad-pad">
@@ -63,6 +66,6 @@
 <script src="../table3d/hook.js?v=20261224p" data-game="dice" data-host=".ad-tray"></script>
 <script src="../voice.js?v=20261227u"></script>
 <script>AceTableVoice.init({ who: "Host" });   // recorded lines in voice/, silent until recorded</script>
-<script src="dice.js?v=20261227u"></script>
+<script src="dice.js?v=20261229c"></script>
 </body>
 </html>

@@ -227,7 +227,13 @@ Game id = its folder name. Client logic is usually `<game>.js` in the folder; se
 - `canasta/`: Canasta, 2-4 players; optional 3D (`shared/view3d.js`). `canasta.py`
 - `snakes/`: Snakes & Ladders; optional 3D (`../table3d/snakes.js`). `snakes.py`
 - `crown/`: ACE Crown Quest, roll-and-move trivia board (`questions.js`); optional 3D (`../table3d/crown.js`). `crown.py`
-- `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`
+- `dice/`: ACE Dice, Yacht-style scorecard; optional 3D (`../table3d/dice.js`). `dice.py`. Perfect play (Dec 29):
+  `server/games/dice_solver.py` + `dice_table.bin.gz` (expected points from every turn start, built by
+  `tools/dice_solver/solve.c`, see its header; empty card = 254.59) power the per-player Coach (`coach` action, advice
+  only in that seat's view: glowing holds, starred box, cost of every other box), the end-of-game review
+  (`review`: accuracy, points left on the table, biggest slip, luck) and the Bots option (easy/good/perfect). Dice
+  option `same`: one shared dice stream per round (same holds = same rolls). Tests: `python server/playtest/dice_check.py`,
+  `node server/playtest/dice_browsers.js` (local server, follows the Coach for a whole game)
 - `cryptic/`: ACE Cryptic, co-op cryptic crosswords (`puzzles.json`, `clues/`, `tools/` grid builder + checker). `cryptic.py`
 - `landlord/`: ACE Landlord, Monopoly-style property trading on ACE's own 40-space board (own names, prices, rents,
   Loot Box / Patch Notes cards): houses + hotels (bank supply 32/12), Jail, auctions, trades any time, mortgages,
