@@ -13,7 +13,7 @@ import { STYLES } from "../../hangout/avatar.js?v=20261209d";
 import { Avatar } from "./character.js?v=20261224r";
 import { buildWorld, makeEnv, echo, echoMaterial, CELL, SYMBOLS, SYMBOL_NAME, cellCentre, drawSymbol } from "./world.js?v=20261227a";
 import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from "../../shared/vendor/three-extras.min.js";
-import { makeSounds, SOUNDS } from "./sounds.js?v=20261223s";
+import { makeSounds, SOUNDS, CLICK_GAP } from "./sounds.js?v=20261229a";
 import { Voice } from "./voice.js?v=20261224a";
 import { settings, set as setSetting, onChange as onSettingsChange, keyOf, ACTION } from "./ui/settings.js?v=20261223m";
 import { makeInput } from "./ui/input.js?v=20261223m";
@@ -1311,12 +1311,20 @@ export function mount({ root, api }) {
         let next = speakerNext.get(sp.id);
         if (next == null) { next = t + 1.5 + (hash(sp.id) % 30) / 10; speakerNext.set(sp.id, next); }
         if (t >= next) {
-          speakerNext.set(sp.id, t + (sp.every || 6) + sp.play.length * 0.55);
-          sp.play.forEach((sym, i) => setTimeout(() => {
-            if (!alive) return;
-            play("tone:" + sym, at, { range: sp.range || 10, volume: sp.volume ?? 1, echo: 2.5 });
-            rec.kick = 1;
-          }, i * (/^\d$/.test(sym) ? 1300 : 550)));
+          // Each symbol starts once the one before it has finished plus a clear pause, so digits (that many clicks)
+          // never run into each other: a 9 used to still be clicking when the next number began.
+          let ms = 0;
+          sp.play.forEach(sym => {
+            const startAt = ms;
+            setTimeout(() => {
+              if (!alive) return;
+              play("tone:" + sym, at, { range: sp.range || 10, volume: sp.volume ?? 1, echo: 2.5 });
+              rec.kick = 1;
+            }, startAt);
+            ms += /^\d$/.test(sym) ? (+sym - 1) * CLICK_GAP * 1000 + 1600 : 750;
+          });
+          // The quiet gap ("every") is counted from the END of the tune, so the next play never overlaps this one.
+          speakerNext.set(sp.id, t + (sp.every || 6) + ms / 1000);
         }
       }
     }
