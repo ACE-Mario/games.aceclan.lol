@@ -283,7 +283,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 | Campaign Map Room (world map war table) | `maproom.js` | `tabletop.py` |
 | Walk-in Dungeon (Tabletop scene as 3D level) | `dungeon.js`, `dungeon/` | `tabletop.py` |
 | Dub Off Booth | `dubbooth.js` | `dub.py` |
-| Town of ACE Square (3D village) | `townsquare.js` | `games/townsquare.py`, `town.py` |
+| Town of ACE Square (3D village: houses per seat, day/night, gallows trials; HUD town chat + speech bubbles, notebook + will, graves with last wills, bots walk to watch trials) | `townsquare.js` | `games/townsquare.py`, `town.py` |
 | Minecraft World (live MC region) | `mcworld.js` | `games/mcworld.py`, `mcskin.py`, `server/mclink.py` |
 | Minecraft Import Room / garden | via `_vox.js` + `build/schematic.js` | |
 
