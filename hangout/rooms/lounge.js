@@ -2,16 +2,15 @@
 // table (pick a game for everyone there), a stone fireplace with reading chairs and bookcases, a proper bar, a pool
 // table under its own lamp, the jukebox, and big windows on the city. Doors to the Arcade (east), the Trophy Room
 // (west), the Casino (north) and the Hallway (south), where every other room has its own door.
+//
+// Things to do here (Dec 29 pass): the coffee table and the card table open a picker with every ACE game (read from
+// the games site's home page, with what's on now and whether it fits the group: lounge/picker.js), the pool table is
+// playable and shared (lounge/pool.js, its chalkboard keeps the rack's score), the north screens show who's in which
+// room and which games are on right now.
+import { openPicker } from "./lounge/picker.js?v=20261229lg";
+import { poolTable, poolBoard } from "./lounge/pool.js?v=20261229lg";
 import { batch, at, parquet, wallpaper, wainscot, pendant, sconce, frame, armchair, sofa, table, bookcase, fireplace, plant, nameBoard, rug } from "./_clubhouse.js?v=20261223r";
 
-const GAMES = [
-  ["sketch", "Sketch & Guess", "Draw it, everyone guesses"], ["punchline", "Punchline", "Write the funniest answer"],
-  ["town", "Town of ACE", "Find the werewolves"], ["kaboom", "Kaboom", "Pass the bomb with a word"],
-  ["whoami", "Who Am I?", "Guess the name on your head"], ["relay", "Relay", "Drawing telephone"],
-  ["trivia", "Clan Trivia", "Questions about the clan"], ["bigboard", "Big Board", "Jeopardy-style quiz"],
-  ["poker", "Poker Night", "Texas hold'em, play money"], ["crown", "Crown Quest", "The trivia board game"],
-  ["dice", "ACE Dice", "Five dice, one scorecard"], ["cryptic", "Cryptic", "Co-op cryptic crosswords"],
-];
 
 export default {
   id: "lounge",
@@ -47,32 +46,20 @@ export default {
       Bn.box({ x, z: -D / 2 + 0.06, y: 1.42, w: 5.5, h: 3.16, d: 0.12, color: "#3a2416" });
       Bn.box({ x, z: -D / 2 + 0.13, y: 1.5, w: 5.2, h: 3.0, d: 0.04, color: "#120c08" });
     }
-    kit.canvas({ w: 5, h: 2.8, x: -6.6, y: 3.0, z: -D / 2 + 0.16, px: 800, fps: 1, draw(ctx, w, h) {
-      bg(ctx, w, h, "#2a1a14", "#3a2418");
-      ctx.fillStyle = "#e9c88a"; ctx.font = "700 54px Rajdhani, sans-serif"; ctx.fillText("IN THE HANGOUT", 40, 80);
-      const me = kit.me();
-      const all = [{ name: me.name || "You", here: "lounge" }, ...kit.engine && peopleAll(kit)];
-      ctx.font = "600 38px Rajdhani, sans-serif";
-      all.slice(0, 7).forEach((p, i) => {
-        ctx.fillStyle = "#8fcf7a"; ctx.beginPath(); ctx.arc(54, 140 + i * 50, 9, 0, 7); ctx.fill();
-        ctx.fillStyle = "#f6ead6"; ctx.fillText(p.name, 80, 152 + i * 50);
-      });
-      if (all.length > 7) { ctx.fillStyle = "#b9a58a"; ctx.fillText(`+${all.length - 7} more`, 80, 152 + 7 * 50); }
-    } });
-    kit.canvas({ w: 5, h: 2.8, x: 6.6, y: 3.0, z: -D / 2 + 0.16, px: 800, fps: 1, draw(ctx, w, h) {
-      bg(ctx, w, h, "#1e2226", "#2a2a2a");
-      const d = new Date();
-      ctx.fillStyle = "#f6ead6"; ctx.font = "700 150px Rajdhani, sans-serif";
-      ctx.fillText(d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), 40, 180);
-      ctx.fillStyle = "#e9c88a"; ctx.font = "700 40px Rajdhani, sans-serif";
-      ctx.fillText(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), 44, 240);
-      const tips = ["Sit on the sofas and press E at the coffee table to start a game for everyone",
-        "The Arcade (east door) has a cabinet for every ACE game", "The Trophy Room (west door) has the clan's best ever League games",
-        "Turn on Voice and walk over to someone to talk", "Press 1-8 for emotes, Enter to chat",
-        "The Hallway (south door) has a door for every room, and the Cinema at the far end", "The jukebox by the arcade door changes your music"];
-      ctx.fillStyle = "#e8dccb"; ctx.font = "600 30px system-ui, sans-serif";
-      wrap(ctx, tips[Math.floor(Date.now() / 8000) % tips.length], 44, 320, 720, 38);
-    } });
+    // Left screen: everyone in the Hangout and the room each of them is in (you first). Redrawn only when that changes.
+    let whoList = [], whoKey = "", liveList = [], nowAt = 0;      // (before the canvases: they draw straight away)
+    const who = kit.canvas({ w: 5, h: 2.8, x: -6.6, y: 3.0, z: -D / 2 + 0.16, px: 800, draw(ctx, w, h) { drawWho(ctx, w, h, whoList) } });
+    // Right screen: the clock, games that are on right now (with who's playing), and a tip. Redrawn once a second while in view.
+    const now = kit.canvas({ w: 5, h: 2.8, x: 6.6, y: 3.0, z: -D / 2 + 0.16, px: 800, draw(ctx, w, h) { drawNow(ctx, w, h, liveList) } });
+    kit.onFrame((dt, t) => {
+      if (t - nowAt < 1) return;                       // check once a second, redraw only if something changed
+      nowAt = t;
+      if (!kit.inView(who.mesh, 30) && !kit.inView(now.mesh, 30)) return;
+      const list = everyone(kit), key = JSON.stringify(list);
+      if (key !== whoKey) { whoKey = key; whoList = list; who.redraw(); }
+      liveList = liveGames(kit);
+      now.redraw();                                    // the clock and the tip change by themselves
+    });
     for (const x of [-10.6, -2.6, 2.6, 10.6]) sconce(kit, Bn, { x, y: 2.5, z: -D / 2 + 0.02, facing: 0 });
 
     // ---- The pit: chesterfields round a coffee table on a big rug ----
@@ -143,8 +130,6 @@ export default {
     kit.block({ x: px, z: pz, w: 2.6, d: 1.5, h: 0.9 });
     Bn.box({ x: px, z: pz, y: 0.78, w: 2.3, d: 1.2, h: 0.04, color: "#2a5a3a", matOpts: { roughness: 1 } });
     for (const [x, z, w, d] of [[0, -0.68, 2.6, 0.14], [0, 0.68, 2.6, 0.14], [-1.23, 0, 0.14, 1.5], [1.23, 0, 0.14, 1.5]]) B.box({ x: px + x, z: pz + z, y: 0.78, w, d, h: 0.1, color: "#5c3a21" });
-    const ballCols = ["#e0b84a", "#3e6bb0", "#b5403a", "#6a3a8a", "#d8862a", "#2f7a44", "#6a2020", "#151515", "#f2ead8"];
-    ballCols.forEach((c, i) => Bn.geo(new THREE.SphereGeometry(0.05, 12, 8), { x: px - 0.5 + (i % 4) * 0.13 + (i > 7 ? 0.9 : 0), z: pz - 0.2 + Math.floor(i / 4) * 0.13, y: 0.87, color: c }));
     Bn.box({ x: px, z: pz, y: 3.05, w: 1.9, d: 0.5, h: 0.22, color: "#2a4a32" });
     Bn.box({ x: px, z: pz, y: 3.03, w: 1.7, d: 0.36, h: 0.02, material: kit.glow("#fff1c8", 1.0) });
     for (const sx of [-0.7, 0.7]) Bn.cyl({ x: px + sx, z: pz, y: 3.27, r: 0.012, h: H - 3.27, sides: 6, color: "#2a2018" });
@@ -152,7 +137,9 @@ export default {
     // cue rack on the east wall
     Bn.box({ x: W / 2 - 0.06, z: 6.2, y: 0.5, w: 0.08, d: 1.1, h: 1.9, color: "#3a2214" });
     for (let i = 0; i < 5; i++) Bn.cyl({ x: W / 2 - 0.14, z: 5.8 + i * 0.2, y: 0.55, r: 0.014, rTop: 0.008, h: 1.75, sides: 6, color: "#8a6a40" });
-    frame(kit, Bn, { x: W / 2, y: 2.9, z: 3.6, facing: -Math.PI / 2, w: 1.0, h: 1.3, px: 360, draw: (ctx, w, h) => chalkboard(ctx, w, h) });
+    // The chalkboard keeps the score of the rack being played (pool.js draws it), the table itself is playable.
+    const board = frame(kit, Bn, { x: W / 2, y: 2.9, z: 3.6, facing: -Math.PI / 2, w: 1.0, h: 1.3, px: 360, draw: poolBoard });
+    poolTable(kit, { cx: px, cz: pz, top: 0.82, board });
 
     // ---- South wall: windows on the city with curtains either side ----
     const sky = skyline(THREE);
@@ -175,6 +162,10 @@ export default {
       chair(kit, B, sx, sz, a + Math.PI);
     }
     pendant(kit, Bn, { x: 8.2, z: -6.8, ceil: H, y: 2.5, r: 0.3, shade: "#2a4a32", intensity: 3, distance: 6 });
+    // E between the chairs (or a click on the felt) deals a card or board game for the table.
+    const deal = () => openPicker(kit, { title: "Deal a game at the card table", cats: ["cards-and-boards"],
+      note: "Cards and board games. Everyone in the Lounge gets asked to join." });
+    kit.use({ x: 8.2, z: -6.8, r: 1.7, label: "Deal a card game", onUse: deal });
 
     // ---- Plants and a pair of armchairs by the windows ----
     for (const [x, z] of [[-11.9, -10.2], [11.9, -10.2], [11.9, 10.2], [-2.0, 10.2], [2.0, 10.2], [-3.7, -10.2], [3.7, -10.2]]) plant(kit, { x, z, scale: 3.8 });
@@ -196,20 +187,7 @@ function gamesNight(kit, B, x, z, top) {
   B.geo(new THREE.BoxGeometry(0.08, 0.08, 0.08), { x: x + 0.7, z: z + 0.12, y: top + 0.04, ry: 1.1, color: "#efe6d4" });
   B.cyl({ x: x + 0.1, z: z + 0.3, y: top, r: 0.05, h: 0.12, sides: 10, color: "#c8b48a" });     // a candle
   B.cyl({ x: x + 0.1, z: z + 0.3, y: top + 0.12, r: 0.012, rTop: 0, h: 0.04, sides: 6, material: kit.glow("#ffd9a0", 1.1) });
-  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const open = () => {
-    const list = GAMES.filter(([g]) => !kit.engine.isHidden?.(g));
-    const panel = kit.panel({ title: "Start a game for everyone", html: `<p class="muted">Everyone in the Lounge gets asked to join.</p><div>` +
-      list.map(([g, t, d]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.08)">` +
-        `<span style="flex:1;min-width:0"><b>${esc(t)}</b><br><small class="muted">${esc(d)}</small></span>` +
-        `<button type="button" class="btn primary" data-game="${esc(g)}" data-title="${esc(t)}">Start</button></div>`).join("") + `</div>` });
-    panel.el.addEventListener("click", e => {
-      const b = e.target.closest("button[data-game]");
-      if (!b) return;
-      panel.close();
-      kit.launch(b.dataset.game, b.dataset.title);
-    });
-  };
+  const open = () => openPicker(kit);                  // every game, what's on now, what fits the group
   kit.use({ x, z: z + 1.0, r: 1.3, label: "Start a game for everyone", onUse: open });
   kit.use({ x, z: z - 1.0, r: 1.0, label: "Start a game for everyone", onUse: open });
 }
@@ -237,20 +215,96 @@ function painting(ctx, w, h) {
   ctx.fillStyle = "rgba(246,230,192,.25)"; ctx.fillRect(w * 0.66, h * 0.66, w * 0.12, 3); ctx.fillRect(w * 0.68, h * 0.7, w * 0.08, 2);
 }
 
-function chalkboard(ctx, w, h) {
-  ctx.fillStyle = "#1e2a22"; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(255,255,255,.04)"; for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % w, (i * 53) % h, 30, 2);
-  ctx.fillStyle = "#e8e4d8"; ctx.font = "700 46px Rajdhani, sans-serif"; ctx.textAlign = "center";
-  ctx.fillText("HOUSE RULES", w / 2, 64);
-  ctx.font = "500 30px Rajdhani, sans-serif"; ctx.textAlign = "left";
-  ["Loser racks", "Call your pocket", "No jumping on the felt", "Winner stays on"].forEach((t, i) => ctx.fillText("· " + t, 30, 130 + i * 52));
+/** Everyone in the Hangout with the room they're in, you first: [{ name, room, me }]. Minecraft and Roblox players
+ *  (server/worlds.py) show with their world's name. */
+function everyone(kit) {
+  const e = kit.engine;
+  const me = kit.me();
+  const out = [{ name: me.name || "You", room: "Lounge", me: true }];
+  const ids = (e.areas ? e.areas().map(a => a.id) : ["lounge"]).concat(["minecraft", "roblox"]);
+  const WORLD = { minecraft: "Minecraft", roblox: "Roblox" };
+  for (const id of ids) for (const p of e.peopleIn(id)) out.push({ name: p.name || "Someone", room: WORLD[id] || e.areaName(id) });
+  // people in this room first, then by room name, then by name, so the list doesn't shuffle as people move about
+  return [out[0], ...out.slice(1).sort((a, b) => (b.room === "Lounge") - (a.room === "Lounge") || a.room.localeCompare(b.room) || a.name.localeCompare(b.name))];
 }
-function peopleAll(kit) {
-  // Everyone online in every room, for the lounge's "In the hangout" screen.
+
+/** Games on right now, anywhere (site, Minecraft, Roblox): [{ title, seats }]. From the engine's /api/worlds/tables poll. */
+function liveGames(kit) {
   const e = kit.engine;
   const out = [];
-  for (const id of e.areas ? e.areas().map(a => a.id) : ["lounge", "arcade", "trophies"]) out.push(...e.peopleIn(id));
-  return out;
+  for (const id of LIVE_IDS) for (const t of (e.liveTables ? e.liveTables(id) : [])) out.push({ title: LIVE_NAMES[id] || id, seats: t.seats || [] });
+  return out.slice(0, 4);
+}
+// Ids to check for live games, with a short display name (the picker has the full titles; this screen only needs a label).
+const LIVE_NAMES = { sketch: "Sketch & Guess", relay: "Relay", town: "Town of ACE", case: "Case Files", bomb: "Bomb Squad", whoami: "Who Am I?",
+  dub: "Dub Off", agents: "Ace Agents", kaboom: "Kaboom", context: "Out of Context", senseless: "Senseless", court: "Kangaroo Court",
+  wingit: "Winging It", forgery: "Forgery", blendin: "Blend In", straightface: "Straight Face", inkbrawl: "Ink Brawl", deadair: "Dead Air",
+  yearbook: "Yearbook", micdrop: "Mic Drop", readroom: "Read the Room", napkin: "Back of the Napkin", summit: "Summit", spin: "Spin & Solve",
+  bigboard: "Big Board", hunted: "Hunted", trivia: "Clan Trivia", punchline: "Punchline", longshot: "Long Shot", spotlight: "Spotlight",
+  poker: "Poker Night", canasta: "Canasta", snakes: "Snakes & Ladders", crown: "Crown Quest", dice: "ACE Dice", cryptic: "Cryptic",
+  landlord: "Landlord", board: "ACE Board", bingo: "Bingo" };
+const LIVE_IDS = Object.keys(LIVE_NAMES);
+
+function drawWho(ctx, w, h, list) {
+  bg(ctx, w, h, "#2a1a14", "#3a2418");
+  ctx.fillStyle = "#e9c88a"; ctx.font = "700 54px Rajdhani, sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("IN THE HANGOUT", 40, 80);
+  ctx.fillStyle = "#b9a58a"; ctx.font = "600 34px Rajdhani, sans-serif"; ctx.textAlign = "right";
+  ctx.fillText(`${list.length} online`, w - 40, 80);
+  ctx.textAlign = "left";
+  const rows = list.slice(0, 7);
+  rows.forEach((p, i) => {
+    const y = 152 + i * 50;
+    ctx.fillStyle = p.room === "Lounge" ? "#8fcf7a" : "#c9a86a"; ctx.beginPath(); ctx.arc(54, y - 12, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = "#f6ead6"; ctx.font = "600 38px Rajdhani, sans-serif";
+    ctx.fillText(clip(ctx, p.me ? `${p.name} (you)` : p.name, 430), 80, y);
+    ctx.fillStyle = "#b9a58a"; ctx.font = "500 32px Rajdhani, sans-serif"; ctx.textAlign = "right";
+    ctx.fillText(clip(ctx, p.room, 250), w - 40, y);
+    ctx.textAlign = "left";
+  });
+  if (list.length > 7) { ctx.fillStyle = "#b9a58a"; ctx.font = "600 34px Rajdhani, sans-serif"; ctx.fillText(`+${list.length - 7} more`, 80, 152 + 7 * 50); }
+  if (list.length === 1) { ctx.fillStyle = "#b9a58a"; ctx.font = "500 30px system-ui, sans-serif"; ctx.fillText("Just you so far. Friends show up here as they join.", 44, 230); }
+}
+
+function drawNow(ctx, w, h, live) {
+  bg(ctx, w, h, "#1e2226", "#2a2a2a");
+  const d = new Date();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f6ead6"; ctx.font = "700 110px Rajdhani, sans-serif";
+  ctx.fillText(d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), 40, 130);
+  ctx.fillStyle = "#e9c88a"; ctx.font = "700 34px Rajdhani, sans-serif";
+  ctx.fillText(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase(), 44, 178);
+  if (live.length) {
+    ctx.fillStyle = "#e9c88a"; ctx.font = "700 34px Rajdhani, sans-serif"; ctx.fillText("ON NOW", 44, 240);
+    live.slice(0, 3).forEach((g, i) => {
+      const y = 286 + i * 44;
+      ctx.fillStyle = "#c8645a"; ctx.beginPath(); ctx.arc(54, y - 10, 8, 0, 7); ctx.fill();   // a steady dot, never blinking
+      ctx.fillStyle = "#f6ead6"; ctx.font = "600 32px Rajdhani, sans-serif"; ctx.fillText(g.title, 74, y);
+      const tw = ctx.measureText(g.title).width;
+      ctx.fillStyle = "#b9a58a"; ctx.font = "500 28px Rajdhani, sans-serif";
+      ctx.fillText(clip(ctx, g.seats.join(", "), w - 120 - tw), 90 + tw, y);
+    });
+    ctx.fillStyle = "#b9a58a"; ctx.font = "500 26px system-ui, sans-serif";
+    ctx.fillText("Watch or join from the coffee table", 44, h - 30);
+    return;
+  }
+  const tips = ["Press E at the coffee table to start any ACE game for everyone here",
+    "The pool table is playable: press E next to it, point and click to shoot",
+    "The card table deals Poker, Canasta, Landlord and the board games",
+    "Press Tab (or the map button) to jump straight to any room",
+    "The Arcade (east door) has a cabinet for every ACE game", "The Trophy Room (west door) has the clan's best ever League games",
+    "Turn on Voice and walk over to someone to talk", "Press 1-8 for emotes, Enter to chat",
+    "The Hallway (south door) has a door for every room, and the Cinema at the far end", "The jukebox by the arcade door changes your music"];
+  ctx.fillStyle = "#e8dccb"; ctx.font = "600 30px system-ui, sans-serif";
+  wrap(ctx, tips[Math.floor(Date.now() / 8000) % tips.length], 44, 260, 720, 40);
+}
+
+/** Cut text with an ellipsis so it fits max pixels in the current font. */
+function clip(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
+  return t + "…";
 }
 
 function bg(ctx, w, h, a, b) {

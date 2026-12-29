@@ -269,7 +269,7 @@ three.js. One shared instance for web + Discord. Server: `server/games/hangout.p
 
 | Room | File | Server side |
 | --- | --- | --- |
-| Lounge (arrival) | `lounge.js` | |
+| Lounge (arrival): game picker at the coffee/card tables, playable shared pool, who's-where + on-now screens | `lounge.js`, `lounge/picker.js` (games read from the home page), `lounge/pool.js` (pool physics + kit.net sync) | |
 | Hallway (door per room) | `hallway.js` | |
 | Arcade (cabinet per party game) | `arcade.js` | |
 | Trophy Room (best League games) | `trophies.js` | clan API via `/api/hangout/lookup/clan` |

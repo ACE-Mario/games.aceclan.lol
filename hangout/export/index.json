@@ -1,12 +1,12 @@
 {
  "start": "lounge",
  "units": "metres",
- "made": "2026-12-23T08:47:46.989Z",
+ "made": "2026-12-29T20:00:05.200Z",
  "rooms": [
   {
    "id": "lounge",
    "name": "Lounge",
-   "shapes": 697,
+   "shapes": 710,
    "bounds": {
     "min": [
      -13.4,

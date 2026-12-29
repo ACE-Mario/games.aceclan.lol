@@ -3,7 +3,7 @@
   "server": "/api/hangoutbuild/list",
   "world": "/api/hangoutbuild/lookup/world",
   "rooms": [
-    { "id": "lounge", "name": "Lounge", "v": "20261224hq", "hall": false },
+    { "id": "lounge", "name": "Lounge", "v": "20261229lg", "hall": false },
     { "id": "arcade", "name": "Arcade", "v": "20261224pa", "hall": false },
     { "id": "trophies", "name": "Trophy Room", "v": "20261223r", "hall": false },
     { "id": "casino", "name": "Casino", "v": "20261223gr", "hall": false },
