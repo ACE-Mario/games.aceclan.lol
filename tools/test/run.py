@@ -108,6 +108,9 @@ TESTS = [
          "three Senseless roles side by side: each cue reaches exactly who it should", needs="browser"),
     Test("daily-browsers", {"pr"}, node("server/playtest/daily_browsers.js"),
          "every daily game screen at desktop + phone size with mocked Riot data", needs="server", timeout=900),
+    Test("admin-panel", {"pr"}, py("server/playtest/admin_panel_check.py"),
+         "admin page: every admin action on its own test server, then the page in a browser (Sure? buttons, room "
+         "messages, filter, phone size)", timeout=300),
     Test("leader-tools", {"pr"}, node("server/playtest/leader_tools_browsers.js"),
          "Leader tools: dropped-out card, give seat, kick, move, spectator into a seat", needs="server", timeout=600),
     Test("watch-cheer", {"pr"}, node("server/playtest/watch_cheer_browsers.js"),

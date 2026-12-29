@@ -18,7 +18,7 @@ body { font-family: var(--body); color: var(--text); min-height: 100vh; }
 .stats > div { flex: 1 1 140px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; }
 .stats .up b { color: var(--good); }
 .stats .down b { color: var(--red); }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 18px; }
 .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .head .ace-eyebrow { margin: 0; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: .9rem; margin-bottom: 14px; }
@@ -36,7 +36,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .btn.armed { background: var(--red); color: #fff; border-color: transparent; }
 .pending { margin: 4px 0 6px; padding: 10px 12px; border-radius: var(--r); background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
 .room { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .room.live { border-color: color-mix(in srgb, var(--good) 40%, transparent); }
 .room h3 { margin: 0; font: 700 1.1rem/1.1 var(--display); letter-spacing: .5px; display: flex; gap: 8px; align-items: baseline; }
@@ -71,4 +71,60 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 20; background: var(--surface-3); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 10px 16px; box-shadow: var(--shadow-2); max-width: calc(100vw - 30px); }
 .toast.bad { border-color: var(--red); color: #ffb3ba; }
-@media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } .app { padding: 12px; } #room-filter { min-width: 0; width: 100%; } }
+
+
+/* ---- Dec 29 additions -------------------------------------------------------------------- */
+/* "live" / "updated 12s ago" / "not answering" next to the title */
+.updated { font-size: .78rem; color: var(--good); display: inline-flex; align-items: center; gap: 6px; }
+.updated::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.updated.stale { color: var(--gold); }
+.updated.bad { color: var(--red); }
+.who small { color: var(--muted); }
+
+/* The strip of "not normal right now" notes under the top bar */
+.alerts { position: sticky; top: 55px; z-index: 4; display: flex; flex-direction: column; gap: 6px; max-width: 1280px; margin: 10px auto 0; padding: 0 20px; }
+.alert { padding: 8px 12px; border-radius: var(--r-sm); font-size: .88rem; border: 1px solid var(--line-strong); background: var(--surface-2); }
+.alert.warn { background: color-mix(in srgb, var(--gold) 14%, var(--surface-1)); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
+.alert.bad { background: color-mix(in srgb, var(--red) 16%, var(--surface-1)); border-color: color-mix(in srgb, var(--red) 55%, transparent); color: #ffd0d5; }
+.alert a { color: inherit; font-weight: 700; }
+
+/* People-on graph */
+.graph { min-height: 20px; }
+.graph svg { height: 90px !important; }
+.graph svg { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.graph .line { fill: none; stroke: var(--good); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.graph .area { fill: color-mix(in srgb, var(--good) 16%, transparent); }
+.graph .note { margin: 0; }
+.head .note { margin: 0; }
+.tip { color: var(--text-2); }
+
+/* Messages sent before, as chips you can press to reuse */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { background: var(--surface-3); border: 1px solid var(--line); color: var(--text-2); border-radius: var(--r-pill); padding: 3px 10px; font: inherit; font-size: .78rem; cursor: pointer; }
+.chip:hover { color: var(--text); border-color: var(--line-strong); }
+
+/* Leader star and remove × on each person; removed people waiting out their ban */
+.person button.lead { font-size: 13px; }
+.person button.lead:hover { color: var(--gold); }
+.person button.lead.armed { background: var(--gold); color: #1a1406; }
+.person.kicked { text-decoration: line-through; opacity: .5; }
+.bans { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8rem; color: var(--muted); }
+.ban { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 9px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--text-2); }
+.ban button { background: var(--surface-3); border: 0; color: var(--text); border-radius: var(--r-pill); padding: 2px 8px; font: inherit; font-size: .75rem; cursor: pointer; }
+.btn.on { border-color: var(--gold); color: var(--gold); }
+.msgrow { display: flex; gap: 6px; align-items: center; }
+.msgrow input:not([type=checkbox]) { flex: 1; min-width: 0; padding: 6px 8px; }
+
+#game-filter { width: 170px; padding: 6px 9px; }
+#log-search { width: 100%; margin-bottom: 8px; padding: 6px 9px; }
+#room-filter:focus, #game-filter:focus, #log-search:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--gold) 60%, transparent); outline-offset: 1px; }
+
+@media (max-width: 600px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .app { padding: 12px; }
+  .alerts { padding: 0 12px; top: 50px; }
+  #room-filter, #game-filter { min-width: 0; width: 100%; }
+  .rooms { grid-template-columns: 1fr; }
+  .top { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  .who span { display: none; }
+}

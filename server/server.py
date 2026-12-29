@@ -750,10 +750,12 @@ def kick(room, pid, tid, admin=None):
     admin: the ACE host's name when it comes from the admin page (pid is None then, and any game can do it)."""
     game = room.game
     target = room.players.get(tid)
+    # A team game (ACE Agents) first, for the admin page too: remove_anywhere would keep them on their team as an
+    # empty, offline place nobody could fill (holds_place counts a team), so they leave the team properly instead.
+    if getattr(game, "team_kick", False) and isinstance(room.state, dict):
+        return kick_from_team(room, pid, tid, admin=admin)
     if admin and target and (not isinstance(game, SeatedGame) or not isinstance(room.state, dict)):
         return remove_anywhere(room, tid, admin)
-    if getattr(game, "team_kick", False) and isinstance(room.state, dict):
-        return kick_from_team(room, pid, tid)
     if not isinstance(game, SeatedGame) or not isinstance(room.state, dict):
         return "This game has no kick."
     if not admin and not room.is_host(pid):
@@ -812,25 +814,30 @@ def send_out(room, target, message, notice=False):
     target["left_at"] = time.time()
 
 
-def kick_from_team(room, pid, tid):
+def kick_from_team(room, pid, tid, admin=None):
     """Kick in a team game with no seats (ACE Agents): they leave the room and their team; a spymaster's place
-    stays empty for the leader to fill from Leader tools."""
-    if not room.is_host(pid):
+    stays empty for the leader to fill from Leader tools.
+    admin: the ACE host's name when it comes from the admin page (pid is None then: no leader check)."""
+    if not admin and not room.is_host(pid):
         return "Only the leader can kick people."
     target = room.players.get(tid)
     if not target:
         return "That player isn't in this room any more."
     if tid == pid:
         return "You can't kick yourself. Hand over leader first if you want to go."
-    send_out(room, target, "The leader removed you from this room.")
+    send_out(room, target, "The ACE host removed you from this room." if admin
+             else "The leader removed you from this room.")
     ban(room, tid)
     for new, old in list(room.alias.items()):
         if old == tid:
             room.alias.pop(new, None)
     del room.players[tid]
     if room.host == tid:
-        room.host = pid
-    note_leader(room, f"[Admin] {room.players[pid]['name']} kicked {target['name']} out of the room.")
+        # the leader stays the leader; when the admin page removes the leader, the next person still here takes over
+        room.host = pid if pid else next((q for q, p in room.players.items() if p["sids"] and not p.get("bot")
+                                          and not p.get("spectator")), None)
+    me = admin or room.players[pid]["name"]
+    note_leader(room, f"[Admin] {me} kicked {target['name']} out of the room.")
     return None
 
 
