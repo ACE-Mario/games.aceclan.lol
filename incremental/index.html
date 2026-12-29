@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Critical Mass</title>
+<meta name="description" content="Critical Mass: run a reactor, ride the heat, vent it by hand and push it to Meltdown.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261229a">
+</head>
+<body>
+<!-- Critical Mass. Rules: core.js. Page: ui.js draws everything into the ids below. -->
+
+<header class="bar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/>
+      <path d="M20 20 L20 5 A15 15 0 0 1 33 12.5 Z M20 20 L7 27.5 A15 15 0 0 1 7 12.5 Z M20 20 L33 27.5 A15 15 0 0 1 20 35 Z" fill="currentColor" transform="rotate(30 20 20)"/>
+      <circle cx="20" cy="20" r="3.2" fill="var(--paper-dark)" stroke="currentColor" stroke-width="2"/>
+    </svg>
+    <div>
+      <div class="brand-name">Critical Mass</div>
+      <div class="brand-sub" id="runLabel">Run 1 · Station 1</div>
+    </div>
+  </div>
+  <div class="res" id="resBar">
+    <div class="r r-energy"><span class="r-k">Energy</span><b id="rEnergy">10</b><small id="rRate">0 /s</small></div>
+    <div class="r r-steam"><span class="r-k">Steam</span><b id="rSteam">0</b></div>
+    <div class="r r-iso" id="rIsoBox"><span class="r-k">Isotopes</span><b id="rIso">0</b></div>
+    <div class="r r-fall" id="rFallBox" hidden><span class="r-k">Fallout</span><b id="rFall">0</b></div>
+  </div>
+</header>
+
+<div class="goal" id="goal"><span class="goal-k">Next</span><span id="goalText">Buy a Fuel Rod</span><span class="goal-bar"><i id="goalFill"></i></span></div>
+
+<main class="wrap">
+  <!-- Left: the reactor itself. The drawing is plain SVG; ui.js only changes colours, heights and classes. -->
+  <section class="plant" aria-label="Reactor">
+    <div class="plant-card">
+      <svg id="reactor" viewBox="0 -36 360 436" role="img" aria-label="Reactor vessel">
+        <defs>
+          <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#2a2724"/><rect width="3" height="8" fill="#332f2b"/>
+          </pattern>
+          <pattern id="warn" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="16" height="16" fill="#1f1d1b"/><rect width="8" height="16" fill="#d9a441"/>
+          </pattern>
+          <clipPath id="windowClip"><rect x="122" y="150" width="116" height="160" rx="10"/></clipPath>
+        </defs>
+
+        <!-- floor + plinth -->
+        <rect x="0" y="352" width="360" height="48" fill="url(#hatch)"/>
+        <rect x="0" y="350" width="360" height="4" fill="#3b3631"/>
+        <rect x="78" y="334" width="204" height="20" rx="3" fill="#3a352f" stroke="#1a1816" stroke-width="2"/>
+        <rect x="70" y="346" width="220" height="8" fill="url(#warn)" opacity=".85"/>
+
+        <!-- stack + steam puffs (ui.js adds .puff to the group when venting) -->
+        <g id="stack">
+          <rect x="248" y="18" width="30" height="74" fill="#4a443d" stroke="#1a1816" stroke-width="2"/>
+          <rect x="244" y="14" width="38" height="9" rx="2" fill="#5a534a" stroke="#1a1816" stroke-width="2"/>
+          <rect x="248" y="44" width="30" height="5" fill="#d9a441" opacity=".7"/>
+          <path d="M263 92 L263 112 Q263 122 253 122 L232 122" fill="none" stroke="#4a443d" stroke-width="12"/>
+          <path d="M263 92 L263 112 Q263 122 253 122 L232 122" fill="none" stroke="#1a1816" stroke-width="2" stroke-dasharray="0" opacity=".35"/>
+        </g>
+        <g id="puffs" aria-hidden="true">
+          <circle class="pf" cx="263" cy="8" r="10"/>
+          <circle class="pf" cx="256" cy="2" r="13"/>
+          <circle class="pf" cx="272" cy="0" r="9"/>
+          <circle class="pf" cx="262" cy="-8" r="15"/>
+        </g>
+
+        <!-- coolant loop (left) -->
+        <path id="loopPipe" d="M110 300 L52 300 Q40 300 40 288 L40 176 Q40 164 52 164 L110 164" fill="none" stroke="#3f5f61" stroke-width="14" stroke-linejoin="round"/>
+        <path d="M110 300 L52 300 Q40 300 40 288 L40 176 Q40 164 52 164 L110 164" fill="none" stroke="#1a1816" stroke-width="2" opacity=".5" transform="translate(0 7)"/>
+        <path id="loopFlow" d="M110 300 L52 300 Q40 300 40 288 L40 176 Q40 164 52 164 L110 164" fill="none" stroke="#8fb9b3" stroke-width="3" stroke-dasharray="6 14" opacity=".8"/>
+        <rect x="30" y="220" width="20" height="26" rx="3" fill="#5a534a" stroke="#1a1816" stroke-width="2"/>
+        <circle cx="40" cy="233" r="5" fill="#2a2724" stroke="#8a8172" stroke-width="2"/>
+
+        <!-- vessel -->
+        <path d="M100 120 Q100 70 180 66 Q260 70 260 120 L260 330 Q260 340 250 340 L110 340 Q100 340 100 330 Z" fill="#5e574d" stroke="#1a1816" stroke-width="3"/>
+        <path d="M108 124 Q110 80 180 76 Q250 80 252 124" fill="none" stroke="#776e61" stroke-width="3"/>
+        <rect x="100" y="128" width="160" height="8" fill="#4a443d"/>
+        <rect x="100" y="316" width="160" height="8" fill="#4a443d"/>
+        <g fill="#2e2a26">
+          <circle cx="110" cy="132" r="2.4"/><circle cx="130" cy="132" r="2.4"/><circle cx="150" cy="132" r="2.4"/><circle cx="170" cy="132" r="2.4"/><circle cx="190" cy="132" r="2.4"/><circle cx="210" cy="132" r="2.4"/><circle cx="230" cy="132" r="2.4"/><circle cx="250" cy="132" r="2.4"/>
+          <circle cx="110" cy="320" r="2.4"/><circle cx="130" cy="320" r="2.4"/><circle cx="150" cy="320" r="2.4"/><circle cx="170" cy="320" r="2.4"/><circle cx="190" cy="320" r="2.4"/><circle cx="210" cy="320" r="2.4"/><circle cx="230" cy="320" r="2.4"/><circle cx="250" cy="320" r="2.4"/>
+        </g>
+        <!-- name plate on the dome -->
+        <rect x="146" y="92" width="68" height="20" rx="3" fill="#d8cdb4" stroke="#1a1816" stroke-width="2"/>
+        <text x="180" y="106.5" text-anchor="middle" class="plate-t" id="plateText">CM-1</text>
+
+        <!-- window into the core: background colour = heat, one rod column per tier -->
+        <rect x="118" y="146" width="124" height="168" rx="12" fill="#2a2724" stroke="#1a1816" stroke-width="3"/>
+        <g clip-path="url(#windowClip)">
+          <rect id="coreGlow" x="122" y="150" width="116" height="160" fill="#2f4a4c"/>
+          <g id="ripples" opacity=".35">
+            <path d="M122 290 Q151 282 180 290 T238 290" fill="none" stroke="#e9e1cf" stroke-width="2"/>
+            <path d="M122 250 Q151 242 180 250 T238 250" fill="none" stroke="#e9e1cf" stroke-width="2"/>
+            <path d="M122 210 Q151 202 180 210 T238 210" fill="none" stroke="#e9e1cf" stroke-width="2"/>
+          </g>
+          <g id="rods"></g>
+          <rect x="122" y="150" width="116" height="18" fill="#1a1816" opacity=".35"/>
+        </g>
+        <!-- window frame bolts -->
+        <g fill="#8a8172" stroke="#1a1816" stroke-width="1.5">
+          <circle cx="124" cy="152" r="3.5"/><circle cx="236" cy="152" r="3.5"/><circle cx="124" cy="308" r="3.5"/><circle cx="236" cy="308" r="3.5"/>
+        </g>
+
+        <!-- right: hot leg to the valve -->
+        <path d="M260 250 L300 250 Q312 250 312 262 L312 300" fill="none" stroke="#7a4a3a" stroke-width="14" stroke-linejoin="round"/>
+        <path d="M260 250 L300 250 Q312 250 312 262 L312 300" fill="none" stroke="#1a1816" stroke-width="2" opacity=".45" transform="translate(0 7)"/>
+        <rect x="300" y="296" width="24" height="14" rx="2" fill="#5a534a" stroke="#1a1816" stroke-width="2"/>
+
+        <!-- SCRAM tape across the window -->
+        <g id="scramTape" opacity="0">
+          <rect x="96" y="214" width="168" height="30" fill="url(#warn)" stroke="#1a1816" stroke-width="2" transform="rotate(-8 180 229)"/>
+          <rect x="138" y="219" width="84" height="20" fill="#1f1d1b" transform="rotate(-8 180 229)"/>
+          <text x="180" y="234" text-anchor="middle" class="scram-t" transform="rotate(-8 180 229)">SCRAM</text>
+        </g>
+      </svg>
+
+      <!-- Heat gauge: fill height = heat, green band = clean vent zone, red tip = SCRAM -->
+      <div class="gauge" id="gauge" aria-label="Heat">
+        <div class="g-scale"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+        <div class="g-tube">
+          <div class="g-band" id="gBand"></div>
+          <div class="g-hot"></div>
+          <div class="g-fill" id="gFill"></div>
+          <div class="g-needle" id="gNeedle"></div>
+        </div>
+        <div class="g-read"><b id="heatPct">0%</b><small id="heatRate">+0%/s</small></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="vent" id="ventBtn" title="Vent (Space)">
+        <svg class="wheel" id="wheel" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#b5432f" stroke-width="9"/>
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#1a1816" stroke-width="1.5" opacity=".5"/>
+          <g stroke="#b5432f" stroke-width="7" stroke-linecap="round">
+            <line x1="50" y1="12" x2="50" y2="88"/><line x1="12" y1="50" x2="88" y2="50"/>
+            <line x1="23" y1="23" x2="77" y2="77"/><line x1="77" y1="23" x2="23" y2="77"/>
+          </g>
+          <circle cx="50" cy="50" r="12" fill="#d8cdb4" stroke="#1a1816" stroke-width="2"/>
+          <circle cx="50" cy="50" r="4" fill="#1a1816"/>
+          <g fill="#d8cdb4"><circle cx="50" cy="8" r="4"/><circle cx="92" cy="50" r="4"/><circle cx="50" cy="92" r="4"/><circle cx="8" cy="50" r="4"/></g>
+        </svg>
+        <span class="vent-t"><b>Vent</b><small id="ventHint">Space · hit the green</small></span>
+      </button>
+      <div class="readout">
+        <div><span>Heat bonus</span><b id="hotMult">x1.00</b></div>
+        <div><span>Next vent</span><b id="ventPreview">0 Steam</b></div>
+        <div><span>Criticality</span><b id="critMult">x1</b></div>
+      </div>
+    </div>
+    <div class="floaters" id="floaters" aria-live="polite"></div>
+  </section>
+
+  <!-- Right: what you buy -->
+  <section class="desk">
+    <nav class="tabs" id="tabs">
+      <button data-tab="tiers" class="on">Reactor</button>
+      <button data-tab="shop">Steam Shop</button>
+      <button data-tab="lab" id="tabLab">Lab</button>
+      <button data-tab="fallout" id="tabFallout" hidden>Fallout</button>
+      <button data-tab="log">Logbook</button>
+    </nav>
+
+    <div class="pane on" id="pane-tiers">
+      <div class="crit" id="critCard">
+        <div class="crit-l">
+          <div class="crit-k">Criticality <span id="critNum">0</span></div>
+          <div class="crit-d" id="critDesc">Own 20 Piles to go critical: all tiers and Energy reset, everything after makes x2 and a new tier opens.</div>
+          <div class="crit-bar"><i id="critFill"></i></div>
+        </div>
+        <button class="btn btn-crit" id="critBtn" disabled>Go Critical</button>
+      </div>
+      <div class="melt" id="meltCard" hidden>
+        <div class="crit-l">
+          <div class="crit-k">Meltdown</div>
+          <div class="crit-d" id="meltDesc">Let it all go for Fallout.</div>
+        </div>
+        <button class="btn btn-melt" id="meltBtn">Meltdown</button>
+      </div>
+      <div class="tier-head">
+        <span>Tier</span><span>Owned</span><span>Makes</span>
+        <span class="buymode">
+          <button data-mode="1" class="on">x1</button><button data-mode="10">to 10</button><button data-mode="max">Max</button>
+        </span>
+      </div>
+      <div id="tierList"></div>
+      <div class="tier-foot"><button class="btn ghost" id="maxAll" title="M">Max all (M)</button></div>
+    </div>
+
+    <div class="pane" id="pane-shop">
+      <p class="pane-note">Paid in Energy <i>and</i> Steam. Kept when you go critical, lost at Meltdown.</p>
+      <div class="cards" id="shopList"></div>
+    </div>
+
+    <div class="pane" id="pane-lab">
+      <p class="pane-note">Isotopes breed while the gauge is above 75%. Run hot, but don't let it SCRAM.</p>
+      <div class="cards" id="labList"></div>
+    </div>
+
+    <div class="pane" id="pane-fallout">
+      <p class="pane-note">Fallout stays forever. Everything else resets at a Meltdown.</p>
+      <div class="cards" id="fallList"></div>
+    </div>
+
+    <div class="pane" id="pane-log">
+      <div class="stats" id="statList"></div>
+      <h3 class="sub">Save</h3>
+      <div class="saverow">
+        <button class="btn ghost" id="exportBtn">Copy save</button>
+        <button class="btn ghost" id="importBtn">Load save</button>
+        <button class="btn ghost" id="soundBtn">Sound: on</button>
+        <button class="btn ghost danger" id="wipeBtn">Wipe save</button>
+      </div>
+      <textarea id="saveText" spellcheck="false" placeholder="Paste a save here, then Load save" hidden></textarea>
+      <h3 class="sub">How it works</h3>
+      <ol class="howto">
+        <li><b>Fuel Rods</b> make Energy. Every tier above makes the tier below it, so they snowball.</li>
+        <li>Every <b>10</b> of one tier doubles that tier.</li>
+        <li>The core heats up. Hotter = more of everything, and above 75% it breeds <b>Isotopes</b>. At 100% it <b>SCRAMs</b> and stops for a few seconds.</li>
+        <li><b>Vent</b> (Space) turns heat into <b>Steam</b> and a burst of Energy. Vent inside the green band for a clean vent: double Steam.</li>
+        <li><b>Go Critical</b> with enough of your top tier: a reset that doubles everything and opens the next tier.</li>
+        <li>Reach <b>1e80</b> Energy to <b>Meltdown</b> for Fallout, which buys upgrades that last forever.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="welcome" hidden>
+  <div class="modal-card">
+    <div class="crit-k">While you were away</div>
+    <p id="welcomeText"></p>
+    <button class="btn" id="welcomeOk">Back to work</button>
+  </div>
+</div>
+
+<script src="core.js?v=20261229a"></script>
+<script src="ui.js?v=20261229a"></script>
+</body>
+</html>

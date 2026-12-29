@@ -1,5 +1,5 @@
 # Cloudflare Tunnel for the ACE Games live server.
-# play.aceclan.lol and map.aceclan.lol (Satisfactory dashboard) go to this PC; games.aceclan.lol itself stays on GitHub Pages.
+# play.aceclan.lol, map.aceclan.lol (Satisfactory dashboard) and incremental.aceclan.lol (Critical Mass) go to this PC; games.aceclan.lol itself stays on GitHub Pages.
 # server.py starts and stops this tunnel by itself. The credentials file is private and
 # stays in C:\Users\User\.cloudflared (never put it in this folder).
 tunnel: 90d4af26-0f60-4d29-b394-b9f2f33a0bec
@@ -11,5 +11,7 @@ ingress:
   - hostname: map.aceclan.lol                  # Satisfactory dashboard (satisfactory/ + /api/satisfactory)
     service: http://127.0.0.1:5050
   - hostname: satisfactory.aceclan.lol         # same dashboard, if that address is ever pointed here
+    service: http://127.0.0.1:5050
+  - hostname: incremental.aceclan.lol         # Critical Mass incremental game (incremental/)
     service: http://127.0.0.1:5050
   - service: http_status:404

@@ -1030,6 +1030,8 @@ mcsave.register(app, log)
 # Live stats from ACE's Satisfactory server (ACE Stats mod), the admin token stays on this PC: /api/satisfactory
 satisfactory.register(app, log)
 SATISFACTORY_HOSTS = ("map.aceclan.lol", "satisfactory.aceclan.lol")
+# incremental.aceclan.lol is the Critical Mass incremental game (incremental/), a plain static page
+INCREMENTAL_HOSTS = ("incremental.aceclan.lol",)
 
 # Players from the ACE Roblox experience and the Minecraft plugin, seated in normal rooms: /api/bridge/poll
 bridge.register(app, sys.modules[__name__])
@@ -1158,9 +1160,11 @@ def game_asset(game_id, key):
 @app.route("/<path:path>")
 def site(path):
     """The website's own files (GitHub Pages serves the real site; this is for local testing, Discord and the
-    Satisfactory addresses). Never anything under server/."""
+    Satisfactory and incremental addresses). Never anything under server/."""
     if request.host.split(":")[0] in SATISFACTORY_HOSTS and not path.startswith(("shared/", "satisfactory/")):
         path = "satisfactory/" + path              # those addresses are only the Satisfactory dashboard
+    if request.host.split(":")[0] in INCREMENTAL_HOSTS and not path.startswith(("shared/", "incremental/")):
+        path = "incremental/" + path               # same idea: that address is only the incremental game
     parts = path.split("/")
     if any(p.startswith(".") for p in parts):
         abort(404)
