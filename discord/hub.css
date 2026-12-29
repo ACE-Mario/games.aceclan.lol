@@ -3,7 +3,9 @@ body.dc-hub {
   min-height: 100vh;
   background: radial-gradient(ellipse 90% 60% at 50% -20%, rgba(139,123,255,.08), transparent 70%), var(--bg);
 }
-.hub { max-width: 1280px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 18px 40px; }
+/* Safe areas on every side: phone notches, curved edges and the gesture bar never cover a button. */
+.hub { max-width: 1280px; margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
 .hub-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 16px; }
 .hub-top .brand { display: flex; align-items: baseline; gap: 8px; }
 .hub-top .ace { font: 700 2rem/1 var(--display); letter-spacing: 3px; }
@@ -101,3 +103,84 @@ body.playing .hub { visibility: hidden; }
 .elsewhere[hidden] { display: none; }
 .elsewhere h2 { margin: 0 0 12px; font-size: .85rem; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); }
 .dc-hub .finder-search kbd { display: none; }
+
+/* ---- Dec 29 pass ------------------------------------------------------------------------------------------- */
+
+/* "In this call" header: the count and the Invite button (Discord's own invite window) */
+.call-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.call-head h2 { margin: 0; }
+.call-head .count { margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--text); letter-spacing: 0; }
+.call-head .count:empty { display: none; }
+.invite-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font: 700 .8rem var(--display); letter-spacing: 1.2px; text-transform: uppercase; }
+.invite-btn[hidden] { display: none; }
+.invite-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.invite-btn.nudge { animation: hub-nudge 1.4s var(--ease) 2; border-color: var(--accent); }
+@keyframes hub-nudge { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
+
+/* Rooms in the call: lobby vs mid-game. The dot is green in the lobby (seats free), gold mid-game. */
+.live-room .state { font-style: normal; font-weight: 700; color: var(--text-2, #c9ccd6); }
+.live-room .pulse.busy { background: var(--gold); }
+
+/* "Needs 3+" / "Up to 8": the game doesn't fit the number of people in the call. Still clickable, just quieter. */
+.picker .game .fit { display: inline-block; padding: 4px 8px; border-radius: 999px; align-self: center;
+  font: 700 .7rem/1 var(--display); letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold); border: 1px dashed color-mix(in srgb, var(--gold) 55%, transparent); }
+.picker .game.no-fit:not(.has-room) .art { filter: saturate(.55) brightness(.8); }
+.picker .game.no-fit:not(.has-room):hover .art, .picker .game.no-fit:focus-visible .art { filter: none; }
+
+/* Keyboard focus that you can actually see on the dark cards (Tab moves through the picker; Discord keeps Tab too). */
+.picker .game:focus-visible, .live-room:focus-visible, .watch-btn:focus-visible, .hub .btn:focus-visible, .hub-toast .btn:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* Join countdown bar along the top of the toast */
+.hub-toast { overflow: hidden; }
+.toast-bar { position: absolute; left: 0; top: 0; height: 3px; width: 0; background: var(--accent); transition: width 1s linear; }
+
+/* Placeholder cards while the games load */
+.skeleton { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.skeleton i { display: block; aspect-ratio: 4 / 3.3; border-radius: var(--r-lg); background: linear-gradient(100deg, var(--surface-1) 40%, var(--surface-2) 50%, var(--surface-1) 60%) 0 0 / 300% 100%;
+  border: 1px solid var(--line); animation: hub-shimmer 1.4s linear infinite; }
+@keyframes hub-shimmer { to { background-position: -150% 0; } }
+
+/* A friend opened another game while you play: a small note above the game frame (z-index over .game-frame) */
+.hub-ping { position: fixed; z-index: 120; top: max(10px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 24px); padding: 8px 8px 8px 10px; border-radius: 999px; background: rgba(27,27,36,.96); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-2); font-weight: 600; animation: hub-down .3s var(--ease); }
+.hub-ping[hidden] { display: none; }
+.hub-ping img { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+.hub-ping span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hub-ping .btn { padding: 6px 12px; white-space: nowrap; }
+@keyframes hub-down { from { translate: -50% -20px; opacity: 0; } }
+
+/* Phones: the call strip is one compact panel, so the games start near the top of the screen. */
+@media (max-width: 720px) {
+  .call-strip { gap: 0; margin-bottom: 18px; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--edge); }
+  .call-strip > div { background: none; border: 0; box-shadow: none; padding: 12px 14px; border-radius: 0; }
+  .call-strip > div + div { border-top: 1px solid var(--line); }
+  .faces { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .faces li { flex: none; width: 52px; }
+  .faces img, .faces .initial { width: 38px; height: 38px; }
+  .call-live h2 { margin-bottom: 8px; }
+  .call-live .live-rooms > p { font-size: .88rem; }
+  .live-rooms { grid-template-columns: 1fr; }
+}
+
+/* Discord's small pop-out (layout mode 1, while you look at other channels): only the call and what's playing. */
+body.dc-pip .hub { padding: 8px; }
+body.dc-pip .hub-top, body.dc-pip .finder, body.dc-pip #shelves, body.dc-pip .elsewhere, body.dc-pip .note.small, body.dc-pip .invite-btn { display: none !important; }
+body.dc-pip .call-strip { grid-template-columns: 1fr; gap: 8px; margin: 0; }
+body.dc-pip .call-strip > div { padding: 10px; }
+body.dc-pip .faces li { width: 40px; }
+body.dc-pip .faces li span:not(.initial) { display: none; }
+body.dc-pip .faces img, body.dc-pip .faces .initial { width: 32px; height: 32px; }
+body.dc-pip .live-rooms { grid-template-columns: 1fr; }
+body.dc-pip .live-room .mini-art { display: none; }
+body.dc-pip .hub-toast, body.dc-pip .resume-bar { left: 6px; right: 6px; width: auto; translate: none; animation: none; bottom: 6px; padding: 8px; gap: 8px; flex-wrap: nowrap; }
+body.dc-pip .hub-toast small, body.dc-pip .resume-bar small, body.dc-pip #resumeLeave, body.dc-pip .hub-toast img { display: none; }
+body.dc-pip .hub-toast b, body.dc-pip .resume-bar b { font-size: .95rem; }
+body.dc-pip .hub-toast .t-text, body.dc-pip .resume-bar .t-text { flex-basis: auto; }
+body.dc-pip .hub-toast .btn, body.dc-pip .resume-bar .btn { flex: none; padding: 6px 10px; font-size: .8rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton i, .invite-btn.nudge, .hub-toast, .hub-ping, .resume-bar { animation: none; }
+  .toast-bar { transition: none; }
+}
