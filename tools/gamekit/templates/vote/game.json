@@ -1,0 +1,19 @@
+{
+  "id": "__ID__",
+  "name": "__NAME__",
+  "blurb": "A prompt, everyone writes the funniest answer, then everyone votes for the best one.",
+  "players": [3, 10],
+  "bots": true,
+  "options": [
+    {"key": "rounds", "label": "Prompts", "choices": [["5", "5 prompts"], ["8", "8 prompts"], ["3", "3 prompts (quick)"]]},
+    {"key": "clock", "label": "Time to write", "choices": [["60", "1 minute"], ["90", "90 seconds"], ["40", "40 seconds"]]}
+  ],
+  "phases": {"write": "Everyone writes", "vote": "Vote for the best", "reveal": "Who wrote what"},
+  "rules": [
+    "Each round there's a prompt. Everyone writes an answer before the clock runs out.",
+    "Then all the answers go up, with no names on them. Vote for your favourite (not your own).",
+    "Every vote you get is <b>100</b> points. The answer with the most votes gets <b>+200</b>.",
+    "The last round counts double. Most points at the end wins."
+  ],
+  "made_with": "gamekit __DATE__"
+}
